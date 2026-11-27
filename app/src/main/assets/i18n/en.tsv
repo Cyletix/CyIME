@@ -5123,3 +5123,6 @@ TLS 握手失败	TLS handshake failed
 未能连上对端设备	Could not reach the other device
 验证码已过期，未能连上对端设备	Verification code expired before reaching the other device
 {0}（验证码仅走局域网直连，不经网盘）	{0} (verification codes use direct LAN only, never cloud drive)
+自动识别语音语言	Detect spoken language automatically
+开启后可输入粤语，关闭时使用普通话	Enable for Cantonese dictation. Turn off to use Mandarin.
+仅普通话和英语用 X-ASR 定稿；检测到粤语等其他语言时，整次录音保留首遍文字	X-ASR finalizes Mandarin and English. If another language is detected, the entire recording keeps its first transcript.
