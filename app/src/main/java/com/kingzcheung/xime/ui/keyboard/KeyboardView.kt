@@ -2537,6 +2537,8 @@ fun KeyboardView(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         TextButton(onClick = { callbacks.onSwitchKeyboard?.invoke() }) {
+                            // 放在按钮里不放外层：KeyboardView 内容 lambda 的寄存器数贴着上限。
+                            SplitGapTouchCover()
                             Text("切换输入法", color = keyTextColor)
                         }
                         TextButton(onClick = { callbacks.onHideKeyboard?.invoke() }) {
@@ -2982,6 +2984,7 @@ private class PinCardAction(val label: String, val tag: String, val icon: PinCar
 @Composable
 private fun CandidatePinCard(word: String, note: String?, actions: List<PinCardAction>, modifier: Modifier,
     onCancel: () -> Unit, parts: List<String>?, onPart: (Int) -> Unit) {
+    SplitGapTouchCover()
     val cardColors = keyboardCardColors()
     val tag = "forget-learning-confirm"
     Box(
@@ -3076,6 +3079,7 @@ internal fun KeyboardConfirmCard(title: String, message: String, confirmLabel: S
     extra2Label: String? = null, onExtra2: () -> Unit = {},
     /** 长按首选整句时拆出的词；点一个只重选它。 */
     parts: List<String>? = null, onPart: (Int) -> Unit = {}) {
+    SplitGapTouchCover()
     val cardColors = keyboardCardColors()
     Box(
         modifier = modifier
