@@ -132,6 +132,8 @@ data class PersonalLearningData(
         private val SRT_TIME = Regex("""^\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->""")
         /** 一份文字最多学这么多组（每种），合进本机后不把自己平时打字学到的挤掉太多。 */
         const val TEXT_KEPT = 50_000
+        /** 导入文字文件学到的个人语料方案的名字（本机已有名字时保留原来的）。 */
+        const val TEXT_PROFILE_NAME = "导入的文字"
         /** 网址和 Markdown 链接目标不是打出来的字。 */
         private val LINK = Regex("""https?://\S+|www\.\S+|\]\([^)]*\)""")
 
@@ -143,6 +145,8 @@ data class PersonalLearningData(
          * 打字时一个词一个词上屏，还会记「上一个词 → 下一个词」（[TypedPhraseTable]），联想整词给出。文字里没有上屏的边界，
          * 给了 [isWord]（内置词库的词，见 [WordContinuationTable.lexicon]）时按它把每段连着的汉字切成词（词越少越好），
          * 相邻两个词照打字的规矩记成词组接续；不给时只学字的搭配（以前导入文字从来不学词组，和打一遍学到的不一样）。
+         * 这些词组接续放进「个人语料方案」（[continuations]）：导入的文字就是自己的语料，设置页那一行的条数跟着涨；
+         * 以前 app 里没有任何地方能往这里写，普通用户永远看到 0 条（他 12-02 截图）。
          */
         fun fromText(text: String, isWord: ((String) -> Boolean)? = null): PersonalLearningData {
             val bigrams = HashMap<List<String>, Int>()
@@ -157,15 +161,16 @@ data class PersonalLearningData(
                 tokens.windowed(3).forEach { trigrams.merge(it, 1, Int::plus) }
                 if (isWord != null) for (run in hanRuns(cleaned)) {
                     segmentWords(run, isWord).zipWithNext().forEach { (previous, next) ->
-                        if (TypedPhraseTable.learns(previous, next)) phrases.merge(previous to next, 1, Int::plus)
+                        if (TypedPhraseTable.learns(previous, next) && previous.length <= 8) phrases.merge(previous to next, 1, Int::plus)
                     }
                 }
             }
             fun rows(counts: Map<List<String>, Int>) = counts.entries.sortedByDescending { it.value }.take(TEXT_KEPT)
                 .map { LearnedSequence(it.key, it.value.coerceAtMost(MAX_COUNT)) }
-            val phraseRows = phrases.entries.sortedByDescending { it.value }.take(PHRASES_KEPT)
+            val profileRows = phrases.entries.sortedByDescending { it.value }.take(TEXT_KEPT)
                 .map { PersonalContinuation(it.key.first, it.key.second, it.value.coerceAtMost(MAX_COUNT)) }
-            return PersonalLearningData(rows(bigrams), rows(trigrams), phrases = phraseRows)
+            return PersonalLearningData(rows(bigrams), rows(trigrams),
+                profileName = if (profileRows.isEmpty()) "" else TEXT_PROFILE_NAME, continuations = profileRows)
         }
 
         /** 一行里每段连着的汉字（标点、字母、空格都断开，和打字时标点单独上屏、接不上词一样）。 */
