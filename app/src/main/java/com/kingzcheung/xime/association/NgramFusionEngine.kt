@@ -14,6 +14,21 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
         const val USER_WEIGHT = 0.15f
         /** Typed observations reach full weight after this many events on the same context. */
         const val USER_CONFIDENCE_EVENTS = 8f
+
+        /**
+         * 打包时 .gz 资源会被解压、去掉 .gz 后缀放进安装包（AssetManager 只认去掉后缀的名字），
+         * 所以先按去掉后缀的名字读纯文本，找不到再按原名读 gzip。
+         */
+        internal fun openTextAsset(context: Context, name: String): java.io.Reader {
+            val plain = name.removeSuffix(".gz")
+            if (plain != name) {
+                try {
+                    return context.assets.open(plain).reader(Charsets.UTF_8)
+                } catch (_: java.io.FileNotFoundException) {
+                }
+            }
+            return java.util.zip.GZIPInputStream(context.assets.open(name)).reader(Charsets.UTF_8)
+        }
     }
     
     private var lambda = DEFAULT_LAMBDA
@@ -57,20 +72,7 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
         return isInitialized
     }
     
-    /**
-     * 打包时 .gz 资源会被解压、去掉 .gz 后缀放进安装包（AssetManager 只认去掉后缀的名字），
-     * 所以先按去掉后缀的名字读纯文本，找不到再按原名读 gzip。
-     */
-    private fun openTextAsset(name: String): java.io.Reader {
-        val plain = name.removeSuffix(".gz")
-        if (plain != name) {
-            try {
-                return context.assets.open(plain).reader(Charsets.UTF_8)
-            } catch (_: java.io.FileNotFoundException) {
-            }
-        }
-        return java.util.zip.GZIPInputStream(context.assets.open(name)).reader(Charsets.UTF_8)
-    }
+    private fun openTextAsset(name: String): java.io.Reader = openTextAsset(context, name)
 
     fun recordUserInput(text: String, preceding: String = "", previousCommit: String = "") {
         userNgramCache.recordInput(text, preceding, previousCommit)
@@ -135,4 +137,7 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
     suspend fun importLearningData(data: PersonalLearningData, merge: Boolean = false) = userNgramCache.importData(data, merge)
     
     fun isInitialized(): Boolean = isInitialized
+
+    /** 已经读进来的整词接续表（导入文字切词也用它，不再读一遍）。 */
+    internal fun wordTable(): WordContinuationTable? = wordTable
 }
