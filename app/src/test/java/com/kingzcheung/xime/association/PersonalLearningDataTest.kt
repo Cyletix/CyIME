@@ -186,7 +186,10 @@ class PersonalLearningDataTest {
     @Test fun importedTextLearnsWordContinuationsLikeTyping() {
         val words = setOf("明天", "下午", "开会", "我们", "研究", "研究生", "生命", "起源", "一起")
         val data = PersonalLearningData.fromText("明天开会。我们研究生命起源\n明天开会，我们一起\n", words::contains)
-        val phrases = data.phrases.associate { (it.context to it.text) to it.count }
+        // 学到的词组接续进「个人语料方案」，设置页那一行的条数跟着涨（以前普通用户永远 0 条）。
+        assertTrue(data.phrases.isEmpty())
+        assertEquals(PersonalLearningData.TEXT_PROFILE_NAME, data.profileName)
+        val phrases = data.continuations.associate { (it.context to it.text) to it.count }
         assertEquals(2, phrases["明天" to "开会"])
         assertEquals(1, phrases["我们" to "研究"])
         assertEquals(1, phrases["研究" to "生命"])
@@ -196,7 +199,11 @@ class PersonalLearningDataTest {
         assertFalse(phrases.keys.any { it.first == "研究生" })
         // 字的搭配照旧学；不给词表时不学词组（和以前一样）。
         assertEquals(2, pairs(data)["明天"])
-        assertTrue(PersonalLearningData.fromText("明天开会", null).phrases.isEmpty())
+        assertTrue(PersonalLearningData.fromText("明天开会", null).continuations.isEmpty())
+        // 「新增」合进本机：本机的个人语料方案多出这些条，名字没有时用「导入的文字」。
+        val merged = PersonalLearningData().mergedWith(data)
+        assertEquals(data.continuations.size, merged.continuations.size)
+        assertEquals(PersonalLearningData.TEXT_PROFILE_NAME, merged.profileName)
         // 导出再导入原样读回。
         assertEquals(data, PersonalLearningData.decode(data.encode()))
     }
