@@ -2955,7 +2955,7 @@ index 459f31da..ba242aba 100644
  
  }  // namespace rime
 diff --git a/src/rime/gear/script_translator.cc b/src/rime/gear/script_translator.cc
-index 99e45117..89be86ab 100644
+index 99e45117..41dcb3ee 100644
 --- a/src/rime/gear/script_translator.cc
 +++ b/src/rime/gear/script_translator.cc
 @@ -7,6 +7,9 @@
@@ -4222,10 +4222,10 @@ index 99e45117..89be86ab 100644
               !y.second.exhausted()) {
 +        if (!take_corrected()) break;
 +        if (enrolled == 0) first_weight = y.second.Peek()->weight;
-+        homophones.push_back(y.second.Peek());
+         homophones.push_back(y.second.Peek());
 +        ++enrolled;
-+        if (!y.second.Next())
-+          break;
+         if (!y.second.Next())
+           break;
 +        skip_doubled();
 +      }
 +      const auto is_char = [](const string& text) {
@@ -4255,9 +4255,9 @@ index 99e45117..89be86ab 100644
 +      const size_t chars = static_cast<size_t>(std::max(0, translator_->sentence_char_homophones()));
 +      while (typed_count() < chars && take_corrected() &&
 +             is_char(y.second.Peek()->text)) {
-         homophones.push_back(y.second.Peek());
-         if (!y.second.Next())
-           break;
++        homophones.push_back(y.second.Peek());
++        if (!y.second.Next())
++          break;
 +        skip_doubled();
 +      }
 +      if (enable_correction_) {
@@ -4389,7 +4389,7 @@ index 99e45117..89be86ab 100644
        T9_INC_LOG("T9 incremental MISS (%s): '%s'", miss, input.c_str());
      return false;
    }
-@@ -841,6 +1880,155 @@ void ScriptTranslator::CommitIncremental(const string& input,
+@@ -841,6 +1880,157 @@ void ScriptTranslator::CommitIncremental(const string& input,
      inc->lattice.reset();
  }
  
@@ -4466,14 +4466,16 @@ index 99e45117..89be86ab 100644
 +  auto corrected = [&](const an<Sentence>& sentence) {
 +    return syllabifier_->IsCorrection(sentence->code(), sentence->end() - start_);
 +  };
-+  // A corrected sentence that led keeps the lead it had (the rules after this weigh it against the typed one); the
-+  // typed readings follow in the order of the search without corrections, then the other corrected sentences.
++  // Corrected sentences keep their places in the list (the rules after this, and the word model, weigh them as
++  // before; the ones past translator/max_sentences are dropped there, so they must not be pushed back). The places of
++  // typed sentences take the typed readings in the order of the search without corrections; the rest follow.
 +  deque<an<Sentence>> merged;
-+  const bool corrected_lead = !sentences.empty() && corrected(sentences.front());
-+  if (corrected_lead) merged.push_back(sentences.front());
-+  for (auto& sentence : typed) merged.push_back(sentence);
-+  for (size_t i = corrected_lead ? 1 : 0; i < sentences.size(); ++i)
-+    if (corrected(sentences[i])) merged.push_back(sentences[i]);
++  size_t next = 0;
++  for (auto& sentence : sentences) {
++    if (corrected(sentence)) merged.push_back(sentence);
++    else if (next < typed.size()) merged.push_back(typed[next++]);
++  }
++  while (next < typed.size()) merged.push_back(typed[next++]);
 +  return merged;
 +}
 +
@@ -4545,7 +4547,7 @@ index 99e45117..89be86ab 100644
  an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
                                               UserDictionary* user_dict) {
    const auto& syllable_graph = syllabifier_->syllable_graph();
-@@ -851,10 +2039,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -851,10 +2041,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
    auto* inc = translator_->incremental_state();
    size_t old_interpreted = 0;
    const bool use_incremental =
@@ -4559,7 +4561,7 @@ index 99e45117..89be86ab 100644
  
    if (use_incremental) {
      DLOG(INFO) << "T9 incremental MakeSentence: " << old_interpreted
-@@ -877,6 +2066,14 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -877,6 +2068,14 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
        sentence->Offset(start_);
        sentence->set_syllabifier(syllabifier_);
      }
@@ -4574,7 +4576,7 @@ index 99e45117..89be86ab 100644
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
      return sentence;
-@@ -884,16 +2081,16 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -884,16 +2083,16 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
  
    WordGraph graph = PrepareForMakingSentence(dict, user_dict);
    an<Sentence> sentence;
@@ -4593,7 +4595,7 @@ index 99e45117..89be86ab 100644
    } else {
      sentence = poet_->MakeSentence(graph, interpreted, preceding);
    }
-@@ -901,6 +2098,15 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -901,6 +2100,15 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
      sentence->Offset(start_);
      sentence->set_syllabifier(syllabifier_);
    }
@@ -4609,7 +4611,7 @@ index 99e45117..89be86ab 100644
    return sentence;
  }
  
-@@ -915,10 +2121,11 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -915,10 +2123,11 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
    auto* inc = translator_->incremental_state();
    size_t old_interpreted = 0;
    const bool use_incremental =
@@ -4623,7 +4625,7 @@ index 99e45117..89be86ab 100644
  
    if (use_incremental) {
      // 多句 Poet 算法的 states 列表没有增量接口，但它在缓存图上整体
-@@ -928,11 +2135,18 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -928,11 +2137,18 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
      T9IncTimer t("stage-inc-poet-multi");
      auto sentences = poet_->MakeSentences(
          inc->graph, interpreted, preceding,
@@ -4643,7 +4645,7 @@ index 99e45117..89be86ab 100644
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
      return sentences;
-@@ -946,11 +2160,21 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -946,11 +2162,21 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
                                     cacheable);
    auto sentences = poet_->MakeSentences(
        inc && cacheable ? inc->graph : graph, interpreted, preceding,
@@ -4666,7 +4668,7 @@ index 99e45117..89be86ab 100644
    return sentences;
  }
  
-@@ -980,13 +2204,16 @@ void ScriptTranslation::EnrollIncrementalBuckets(
+@@ -980,13 +2206,16 @@ void ScriptTranslation::EnrollIncrementalBuckets(
          max_span * kMaxSyllablesForUserPhraseQuery;
      const size_t min_start =
          old_interpreted > kReach ? old_interpreted - kReach : 0;
@@ -4684,7 +4686,7 @@ index 99e45117..89be86ab 100644
      }
    }
    {
-@@ -999,7 +2226,7 @@ void ScriptTranslation::EnrollIncrementalBuckets(
+@@ -999,7 +2228,7 @@ void ScriptTranslation::EnrollIncrementalBuckets(
                                         &translator_->blacklist(), false,
                                         old_interpreted + 1);
      for (auto& kv : sys_buckets)
@@ -4693,7 +4695,7 @@ index 99e45117..89be86ab 100644
    }
  }
  
-@@ -1011,24 +2238,43 @@ WordGraph ScriptTranslation::PrepareForMakingSentence(
+@@ -1011,24 +2240,43 @@ WordGraph ScriptTranslation::PrepareForMakingSentence(
      UserDictionary* user_dict) {
    const int kMaxSyllablesForUserPhraseQuery = 5;
    const auto& syllable_graph = syllabifier_->syllable_graph();
