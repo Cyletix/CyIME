@@ -1166,6 +1166,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.CANDIDATE_EMOJI_KEY,
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.DATETIME_CANDIDATES_KEY,
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.SYMBOL_NAMES_KEY,
+                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.CHEMICAL_FORMULAS_KEY,
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.GREEK_LETTERS_KEY,
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.CYLM_LONG_ALTERNATIVE_KEY,
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.RARE_CHARACTERS_KEY,
@@ -4066,6 +4067,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         endGlidePreview()
         super.onStartInput(attribute, restarting)
+        keyRouter.selectedEnglishCompletion.clear()
         digitSeparatorGuess.reset()
         editorStartedAt = android.os.SystemClock.uptimeMillis()
         val preview = KeyboardPanelLaunch.isPreview(attribute, packageName)
@@ -4421,6 +4423,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 先对上回执，下面再问光标前文字时才知道记住的那份还算不算数。
         (currentInputConnection as? TrackedInputConnection)?.memory
             ?.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        keyRouter.selectedEnglishCompletion.onSelection(newSelStart, newSelEnd) {
+            if (isSecretEditor() || com.kingzcheung.xime.settings.IncognitoState.active) null
+            else SelectedEnglishCompletion.caret(currentInputConnection)
+        }
         inlineComposition.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         val restored = if (candidateState.value.isComposing && !uiState.value.inputTarget.isInternal &&
             !uiState.value.isVoiceMode && !isSecretEditor())
@@ -4821,6 +4827,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         EnterKeyAction.label(editorInfo.imeOptions, appSend = SettingsPreferences.isEnterSendsEnabled(this))
 
     override fun onFinishInput() {
+        keyRouter.selectedEnglishCompletion.clear()
         gameShowExplicit = false
         suspendCompositionForScreenOff()
         endGlidePreview()

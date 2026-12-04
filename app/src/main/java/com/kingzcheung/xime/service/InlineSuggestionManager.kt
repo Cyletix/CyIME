@@ -1,7 +1,6 @@
 package com.kingzcheung.xime.service
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -18,7 +17,6 @@ import android.widget.inline.InlineContentView
 import android.widget.inline.InlinePresentationSpec
 import androidx.annotation.RequiresApi
 import androidx.autofill.inline.UiVersions
-import androidx.autofill.inline.common.ImageViewStyle
 import androidx.autofill.inline.common.TextViewStyle
 import androidx.autofill.inline.common.ViewStyle
 import androidx.autofill.inline.v1.InlineSuggestionUi
@@ -132,16 +130,6 @@ class InlineSuggestionManager(private val context: Context) {
                     TextViewStyle.Builder()
                         .setTextColor(altTextColor)
                         .setTextSize(12f)
-                        .build()
-                )
-                .setStartIconStyle(
-                    ImageViewStyle.Builder()
-                        .setTintList(ColorStateList.valueOf(altTextColor))
-                        .build()
-                )
-                .setEndIconStyle(
-                    ImageViewStyle.Builder()
-                        .setTintList(ColorStateList.valueOf(altTextColor))
                         .build()
                 )
                 .build()

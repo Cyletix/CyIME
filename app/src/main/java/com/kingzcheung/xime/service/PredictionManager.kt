@@ -131,6 +131,7 @@ class PredictionManager(
 
     fun clearCommittedText() {
         _lastCommittedText = ""
+        previousLearnedCommit = ""
     }
     
     fun deleteLastChar() {

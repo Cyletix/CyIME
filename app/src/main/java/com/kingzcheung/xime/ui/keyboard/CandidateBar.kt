@@ -1501,8 +1501,8 @@ fun CandidateItem(
     fit: CandidateFit? = null,
 ) {
     // 登记位置给 Shift 拖动：从 Shift 拖到这里松手，按住 Shift 选它（释义模式上屏英文）。
-    val dropId = remember { Any() }
     val dragSpace = LocalKeyDragSpace.current
+    val dropBounds = remember(dragSpace) { CandidateHitBounds(dragSpace::bounds) }
     val currentClick by rememberUpdatedState(onClick)
     val currentLongClick by rememberUpdatedState(onLongClick)
     val currentSentenceSelection by rememberUpdatedState(onSentenceSelection)
@@ -1511,12 +1511,16 @@ fun CandidateItem(
     var textLayout by remember(text) { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     var dragSelection by remember(text) { mutableStateOf<IntRange?>(null) }
     var magnifierPosition by remember(text) { mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
-    DisposableEffect(dropId) { onDispose { CandidateDropTargets.shared.remove(dropId) } }
-    if (!interactive) SideEffect { CandidateDropTargets.shared.remove(dropId) }
+    DisposableEffect(dropBounds, interactive) {
+        if (interactive) CandidateDropTargets.shared.register(dropBounds, dropBounds::read) { currentClick() }
+        onDispose {
+            CandidateDropTargets.shared.remove(dropBounds)
+            dropBounds.placed(null)
+        }
+    }
     Row(
         modifier = modifier
-            .then(if (interactive) Modifier.onGloballyPositioned {
-                CandidateDropTargets.shared.put(dropId, dragSpace.bounds(it)) { currentClick() } } else Modifier)
+            .then(if (interactive) Modifier.onGloballyPositioned(dropBounds::placed) else Modifier)
             .height(if (fit?.twoLines == true) maxOf(candidateItemHeight(fontSize), LocalCandidateRowHeight.current - 4.dp)
                 else candidateItemHeight(fontSize))
             .clip(RoundedCornerShape(5.dp))
@@ -1817,8 +1821,10 @@ private fun PreeditPreview(text: String, visuals: CandidateBarVisuals, onEdit: (
     // 窗口宽摆位置：平板横屏长句时气泡比屏幕宽，又从键盘左边开始，第一行右边被屏幕切掉（11-30 平板 r9 截图）。
     val root = LocalView.current.rootView
     val rootWidthPx = { root.width.takeIf { it > 0 } }
+    // 开着翻译栏、工具面板时摆到它们上面，不压在上面（见 [LocalPreeditPopupLiftPx]）。
+    val lift = LocalPreeditPopupLiftPx.current
     // 气泡默认贴着键盘左边（用户 10-20 要求恢复）：不跟光标，所有应用位置一样；11-21 起可选居中、靠右。
-    val positionProvider = remember(margin, gap, align) {
+    val positionProvider = remember(margin, gap, align, lift) {
         object : PopupPositionProvider {
             override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize,
                 layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
@@ -1832,7 +1838,7 @@ private fun PreeditPreview(text: String, visuals: CandidateBarVisuals, onEdit: (
                 return IntOffset(
                     x.coerceIn(margin,
                         (width - popupContentSize.width - margin).coerceAtLeast(margin)),
-                    (anchorBounds.top - popupContentSize.height - gap).coerceIn(0,
+                    (anchorBounds.top - lift - popupContentSize.height - gap).coerceIn(0,
                         (windowSize.height - popupContentSize.height).coerceAtLeast(0)),
                 ).also { offset ->
                     val bounds = IntRect(offset, popupContentSize)
@@ -1901,7 +1907,9 @@ private fun PreeditTab(text: androidx.compose.ui.text.AnnotatedString, textColor
     val cardCornerPx = with(density) { cardCorner.toPx() }
     val stripWidthPx = with(density) { (if (cardWidth > 0.dp) cardWidth else screenWidth).toPx() }
     val notch = if (fillLeft || fillRight) cardCornerPx.roundToInt() else 0
-    val positionProvider = remember(strip, align, shift, notch) {
+    // 开着翻译栏、工具面板时贴在它们顶上（键盘最上沿），不压住它们（见 [LocalPreeditPopupLiftPx]）。
+    val lift = LocalPreeditPopupLiftPx.current
+    val positionProvider = remember(strip, align, shift, notch, lift) {
         object : PopupPositionProvider {
             override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize,
                 layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
@@ -1912,7 +1920,7 @@ private fun PreeditTab(text: androidx.compose.ui.text.AnnotatedString, textColor
                     else -> anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
                 }
                 return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
-                    (anchorBounds.top - tabHeight).coerceIn(0,
+                    (anchorBounds.top - lift - tabHeight).coerceIn(0,
                         (windowSize.height - popupContentSize.height).coerceAtLeast(0)))
                     .also { offset ->
                         val bounds = IntRect(offset, IntSize(popupContentSize.width, tabHeight))
@@ -2372,7 +2380,8 @@ internal fun FixedCandidateStrip(
      */
     firstScreenOnly: Boolean = false,
 ) {
-    val measurer = rememberTextMeasurer()
+    // 首尾长候选连同注释会试十多种换行排版，候选列表局部更新时复用这些结果。
+    val measurer = rememberTextMeasurer(cacheSize = 32)
     var stripOriginX by remember { mutableStateOf(Float.NaN) }
     val density = LocalDensity.current
     // 排窗口只要宽度：只算固有宽度、跨按键记着（见 CandidateTextWidths）；两行排版仍用 measurer。
