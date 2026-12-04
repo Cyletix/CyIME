@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CyIME 输入法</title>
-<meta name="description" content="CyIME 中文输入法：九键、14 键、26 键、双拼、五笔，离线语音、手写、拍照识字和实时字幕。Android 可下载，Windows、Linux 版在做。">
+<meta name="description" content="下载 CyIME 开源 Android 输入法，体验离线拼音、语音和手写。预览 2.0 Agent 改设置、加短语和制作日期插件，查看 Windows、Linux、iOS 和 macOS 进展。">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:title" content="CyIME 输入法">
-<meta property="og:description" content="打字、说话、手写，都在你的设备上完成。">
+<meta property="og:description" content="预览 CyIME 2.0 Agent，下载 Android 正式版，查看五个平台的开发进度。">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#F6F5FB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#15161A" media="(prefers-color-scheme: dark)">
@@ -257,6 +257,93 @@ footer a:hover { color: var(--ink); }
 .code img { display: block; height: 300px; width: auto; max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 .code figcaption { font-size: 14px; color: var(--ink-2); }
 .support-link { color: var(--brand); font-weight: 700; }
+
+/* 2.0 预览沿用键帽、主题色和实拍图 */
+:root { --accent: color-mix(in srgb, var(--brand) 80%, var(--ink)); }
+.eyebrow, .agent-link, .news a, .platform-list a { color: var(--accent); font-weight: 700; }
+.eyebrow { font-size: 14px; letter-spacing: .06em; }
+.hero .wrap { grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; gap: 52px; }
+.hero h1 { font-size: clamp(38px,4.55vw,56px); }
+.hero-text { gap: 20px; }
+.hero-meta, .hero-shot figcaption, .note { color: var(--ink-2); font-size: 14px; }
+.hero-shot { grid-column: 1 / -1; }
+.hero-shot img { max-width: 100%; }
+.hero a, .news a, .platform-list a, .agent-link { text-underline-offset: 4px; }
+.hero .btn-primary { background: var(--accent); }
+.demo { min-width:0; padding: 22px; background: var(--surface); border-radius: 24px; border: 1px solid var(--line); box-shadow: 0 22px 54px -30px color-mix(in srgb,var(--brand) 52%,transparent), 0 4px 0 var(--key-shadow); }
+.demo-head, .demo-bottom, .change { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.demo-head b { display:flex; align-items:center; gap:8px; font: 700 19px var(--font-display); }
+.demo-head img { width:26px; height:26px; }
+.demo button { font: inherit; font-weight: 500; color:var(--ink); cursor:pointer; border:0; border-radius:9px; padding:9px 6px; }
+.demo-tabs { margin:18px 0; background:var(--bg-2); display:grid; grid-template-columns:repeat(3,1fr); gap:3px; padding:4px; border-radius:12px; }
+.demo-tabs button { background:transparent; }
+.demo-tabs [aria-pressed="true"] { background:var(--surface); color:var(--accent); box-shadow:0 2px 3px var(--key-shadow); font-weight:700; }
+.request { margin:0 0 16px auto; max-width:93%; background:var(--brand-soft); padding:11px 16px; border-radius:16px 16px 3px 16px; }
+.change { padding:9px 0; border-bottom:1px solid var(--line); }
+.change b { text-align:right; }
+.change s { color:var(--ink-2); font-weight:400; margin-right:10px; }
+.demo-bottom { margin-top:18px; }
+.demo-bottom button { flex:none; background:var(--accent); color:var(--brand-ink); padding:9px 16px; }
+.demo button:hover { filter:brightness(.94); }
+.demo button:active { transform:translateY(1px); }
+.demo-output { padding: 12px 0 0; color:var(--accent); font-weight:700; overflow-wrap:anywhere; }
+.demo-output:empty { display:none; }
+#agent { padding-top:42px; }
+#agent .sec-head, #updates .sec-head { max-width: 49em; }
+.guard { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; }
+.guard article { border-top:2px solid var(--line); padding-top:20px; }
+.guard h3 { font-size:21px; margin-bottom:10px; }
+.guard p, .news p, .platform-list p, .more p { color:var(--ink-2); }
+.more { border-block:1px solid var(--line); margin-top:26px; padding:15px 0; }
+.more summary { cursor:pointer; color:var(--accent); font-weight:700; }
+.more p { padding-top:12px; max-width:56em; }
+.news { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 48px; }
+.news article { border-top:1px solid var(--line); padding:20px 0 8px; }
+.news h3 { margin-bottom:9px; font-size:21px; }
+.news strong { color:var(--accent); }
+.news .note { margin-top:8px; }
+.preview-line { margin-top:28px; background:var(--bg-2); padding:22px 26px; border-radius:16px; }
+.preview-line h3 { margin-bottom:8px; }
+.preview-line p + p { margin-top:10px; }
+.platform-list { border-bottom:1px solid var(--line); }
+.platform-list article { display:grid; grid-template-columns:145px 130px 1fr; gap:20px; align-items:baseline; padding:21px 0; border-top:1px solid var(--line); }
+.platform-list h3 { font:700 22px var(--font-display); }
+.platform-list span { font-size:15px; font-weight:700; color:var(--ink-2); }
+.platform-list .available { color:var(--accent); }
+@media(max-width:950px) {
+  .hero .wrap { grid-template-columns:minmax(0,1fr) !important; gap:36px; }
+  .hero-text { max-width:680px; }
+  .demo { width:100%; max-width:680px; }
+  .nav-links { gap:14px; }
+  .guard { gap:18px; }
+}
+@media(max-width:760px) {
+  .nav-links { display:none; }
+  .nav-cta { margin-left:auto; }
+  .guard,.news { grid-template-columns:1fr; gap:16px; }
+  .platform-list article { grid-template-columns:1fr auto; gap:8px; }
+  .platform-list p { grid-column:1/-1; }
+  section.block { padding-block:54px 10px; }
+  .sec-head { margin-bottom:24px; }
+  .hero { padding-block:34px 24px; }
+  .hero h1 { font-size:clamp(30px,8.65vw,46px); }
+  .hero-text { gap:16px; }
+  .lead { font-size:16px; }
+  .demo { padding:16px; border-radius:18px; }
+  .demo-tabs button, .demo-bottom button { font-size:15px; }
+  .demo-head b { font-size:17px; }
+  .preview-line { padding:18px; }
+  .hero .btn { padding:11px 14px; font-size:15px; }
+  .hero .cta-row { gap:9px; }
+  .hero .btn small { display:none; }
+  .nav .wrap { gap:12px; }
+}
+@media(max-width:370px) {
+  .demo-head { flex-wrap:wrap; }
+  .demo-tabs button { font-size:14px; padding-inline:1px; }
+  .demo-bottom { flex-wrap:wrap; }
+}
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
 </style>
 </head>
 <body>
@@ -268,10 +355,11 @@ footer a:hover { color: var(--ink); }
       CyIME
     </a>
     <nav class="nav-links" aria-label="页面导航">
+      <a href="#agent">2.0 Agent</a>
+      <a href="#updates">近期更新</a>
       <a href="#layouts">打字</a>
       <a href="#features">功能</a>
       <a href="#platforms">平台</a>
-      <a href="#download">下载</a>
       <a href="#support">支持</a>
       <a href="https://github.com/Cyletix/CyIME" target="_blank" rel="noopener">GitHub</a>
     </nav>
@@ -283,14 +371,32 @@ footer a:hover { color: var(--ink); }
   <section class="hero">
     <div class="wrap">
       <div class="hero-text">
-        <div class="eyebrow">中文输入法 · ANDROID / WINDOWS / LINUX</div>
-        <h1>打字、说话、手写，<br><em>都在你的设备上完成</em></h1>
-        <p class="lead">CyIME 把词库、语音识别、手写和拍照识字放进手机，装上完整版就能离线用。九键、14 键、26 键、双拼、五笔都有，长句一口气打完。</p>
+        <div class="eyebrow">CyIME 开源输入法 · 2.0 开发预告</div>
+        <h1>键盘哪里不顺手？<br><em>直接告诉它。</em></h1>
+        <p class="lead">“把按键音关了，按字母时冒出来的气泡也关掉。”<br>不用记住开关叫什么。CyIME 2.0 的 Agent 能听懂你的要求，找到对应设置，改完还能撤销。</p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="#download">下载 Android 版 <small class="ver">1.15.108</small></a>
-          <a class="btn btn-ghost" href="#platforms">电脑版进度</a>
+          <a class="btn btn-primary" href="#agent">了解 2.0 Agent</a>
+          <a class="btn btn-ghost" href="#download">下载 Android 版 <small class="ver">1.15.110</small></a>
         </div>
-        <p class="hero-meta">Android 9 及以上 · <span id="reldate">2026 年 11 月 26 日</span>更新</p>
+        <p class="hero-meta">当前公开版不含 Agent。<a href="#platforms">查看各平台进度</a></p>
+      </div>
+      <div class="demo" id="demo" role="group" aria-label="Agent 操作示例">
+        <div class="demo-head"><b><img src="favicon.svg" alt="">CyIME Agent</b><span class="note">交互示例 · 不调用模型</span></div>
+        <div class="demo-tabs" role="group" aria-label="选择演示场景">
+          <button type="button" aria-pressed="true">改设置</button>
+          <button type="button" aria-pressed="false">加短语</button>
+          <button type="button" aria-pressed="false">做插件</button>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <p class="request">把按键音和字母上方的气泡都关掉。</p>
+          <div class="note" id="demo-device">Android 2.0 开发版 · 已修改</div>
+          <div id="demo-changes">
+            <div class="change">按键音<b><s>开</s>关</b></div>
+            <div class="change">点按弹出气泡<b><s>开</s>关</b></div>
+          </div>
+          <div class="demo-output"></div>
+        </div>
+        <div class="demo-bottom"><span class="note" id="demo-hint">这两项无需确认，可以撤销。</span><button type="button">撤销修改</button></div>
       </div>
       <figure class="shot hero-shot">
         <picture>
@@ -299,6 +405,64 @@ footer a:hover { color: var(--ink); }
         </picture>
         <figcaption>平板实拍：26 键全拼打完这一句，第一个候选就是整句。</figcaption>
       </figure>
+    </div>
+  </section>
+
+  <section class="block" id="agent">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">CyIME 2.0 · Agent 框架</div>
+        <h2>你说想怎么改，键盘负责动手</h2>
+        <p>Android 开发版可以查找和修改设置。Windows 内测版还能把常用词加进个人短语，或按模板做一个日期插件。<a class="agent-link" href="#demo">试试上面的三个例子</a>，看看哪一步需要你点头。</p>
+      </div>
+      <div class="guard">
+        <article><h3>模型提议，本机把关</h3><p>助手只能用输入法开放的工具。比如，负责改设置的助手可以调音量，却没有读取剪贴板的工具。即使模型要求这样做，本机也不会执行。</p></article>
+        <article><h3>发给谁，先看清楚</h3><p>选择在线模型时，你发出的指令会交给它。模型还需要当前设置值时，输入法会列出接收方和具体内容。你可以拒绝，已发出的数据无法撤回。</p></article>
+        <article><h3>改完能查，也能撤销</h3><p>Android 对少量外观、按键音和振动选项允许直接修改。其他可改项和 Windows 设置都要先确认。撤销前会核对当前值，避免覆盖你后来做的修改。</p></article>
+      </div>
+      <details class="more"><summary>助手三原则和数字签名怎样保护你的设置？</summary>
+        <p>Android 和 Windows 的助手遵循同一份规则，依次保护人和数据、遵从明确授权、维护系统完整性。两端都在本机验证规则原文的 ML-DSA-87 签名。校验失败时，助手停用，普通打字照常。</p>
+        <p>签名用于检查规则是否被改动。每次操作还要经过本机权限检查。Windows 目前只开放日期插件模板，必须先试运行、再确认，模型不能直接安装任意代码。</p>
+      </details>
+      <aside class="preview-line"><h3>下一步，自己做一份专业词库</h3><p>设想一下，把一篇游戏更新公告交给助手，让它挑出新角色和地名，标好读音。你只要核对多音字，划掉不想要的词，就能把剩下的加入词库。批量制词还在规划中，当前 Windows 助手可逐条添加自定义短语。</p></aside>
+    </div>
+  </section>
+
+  <section class="block" id="updates">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">2026 年 11 月 7 日至 12 月 5 日 · Android</div>
+        <h2>这一个月，打字有哪些变化？</h2>
+        <p>从九键长句到剪贴板翻译，下面四组改动都已进入公开版。<a href="https://github.com/Cyletix/CyIME/releases" target="_blank" rel="noopener">查看各版更新记录</a></p>
+      </div>
+      <div class="news">
+        <article><h3>九键长句，少做重复查找</h3><p>输入新音节时，前面已经读通的拼音不用再逐个当声母猜。电脑端固定回放中，引擎平均每键从 <strong>3.1 毫秒降到 2.2 毫秒</strong>，第 95 百分位从 12.2 降到 4.9 毫秒。</p><p class="note">测的是电脑端引擎耗时，手机触屏到显示候选还要算上其他步骤。</p></article>
+        <article><h3>打对的字，纠错不再抢位</h3><p>开着邻键纠错，打对的字和整句保留原来的位置。展开候选后，可以逐段选读音。九键双拼在编辑条里按实际按键退格，光标也能留在原处。</p></article>
+        <article><h3>切换方案少等一会儿</h3><p>启用新方案时，只更新方案列表和新开的方案。平板上原来要等 19～21 秒，优化后开启「乱序十七」的一次实测用了 <strong>298 毫秒</strong>。</p><p class="note">这里只比较启停输入方案，完整部署仍需要时间。</p></article>
+        <article><h3>玻璃键帽和离线翻译</h3><p>液态玻璃的加强和最强两档加入了折射、色散和高光，背景线条会沿键帽边缘弯曲。64 位版装好离线模型后，长按剪贴板里的文字就能中英互译，无需填写 API 密钥。</p></article>
+      </div>
+      <div class="preview-line">
+        <h3>1.16 开发版正在试什么？</h3>
+        <p><b>按下就查词，抬手再显示。</b>点按字母时，输入法可以趁手指还在屏幕上提前计算候选。如果改成上滑输入符号，它会丢弃刚才的结果。</p>
+        <p><b>宽屏九键可以左右换手。</b>数字和拼音分居两侧，点中间的按钮就能对调。还有播放手机音频时的悬浮字幕、通过 WebDAV 备份和同步剪贴板，以及利用个人词汇改善人名和术语识别的语音输入。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="platforms">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">各平台进度 · 2026 年 12 月 5 日</div>
+        <h2>你的设备上能用了吗？</h2>
+        <p>目前只有 Android 版提供公开下载。其他平台的进度和可用范围如下。</p>
+      </div>
+      <div class="platform-list">
+        <article><h3>Android</h3><span class="available">已发布</span><p><a href="#download">下载正式版 <b class="ver">1.15.110</b></a>。支持九键、14 键、26 键、双拼和五笔，语音、手写和拍照识字可离线使用。1.16 和 2.0 正在开发。</p></article>
+        <article><h3>Windows</h3><span>内部测试</span><p>已接入 Windows 原生输入框架 TSF，支持离线语音和手机剪贴板配对。Agent 正在测试设置预览、自定义短语、语音纠错和日期插件。</p></article>
+        <article><h3>Linux</h3><span>开发验证</span><p>IBus 和 Fcitx5 共用输入引擎与词库。在 Ubuntu 的 WSL 测试环境里，两套框架都已走通中英混输、展开选词和自定义双拼，仍需验证真实桌面环境。</p></article>
+        <article><h3>iOS</h3><span>早期原型</span><p>已搭起键盘扩展和设置应用，包含拼音、九键、双拼与日语输入。已有自动构建，仍需在 Apple 设备上调试，暂未上架。</p></article>
+        <article><h3>macOS</h3><span>尚未开工</span><p>还缺一台用于开发和测试的 Mac，暂时没有可试用的版本，也没有确定的发布日期。</p></article>
+      </div>
     </div>
   </section>
 
@@ -355,68 +519,12 @@ footer a:hover { color: var(--ink); }
         <div class="feat"><h3>离线语音</h3><p>长按空格说话，SenseVoice 本地识别，带标点。下载 Paraformer 后可以边说边出字。</p></div>
         <div class="feat"><h3>拍照识字</h3><p>在剪贴板里拍照或选一张图，离线认出上面的文字。</p></div>
         <div class="feat"><h3>实时字幕</h3><p>把周围的话转成字幕，自动区分说话人，通话时也能用。有人叫你名字时手机会振动。</p></div>
-        <div class="feat"><h3>剪贴板</h3><p>历史、固定、搜索、分组；短信验证码在候选栏提示。和电脑版扫码配对后两边剪贴板互通。</p></div>
+        <div class="feat"><h3>剪贴板</h3><p>历史、固定、搜索、分组；短信验证码在候选栏提示。可与 Windows 内测版在局域网内扫码配对，同步剪贴板。</p></div>
       </div>
 
       <div class="quality">
         <div class="num">每一版</div>
-        <p>改词库、解码或排序时，<b>首选率</b>和<b>每键耗时</b>都和上一版对比，任一项变差就不合入。测试题只用来打分，不拿去训练。</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="block" id="platforms">
-    <div class="wrap">
-      <div class="sec-head">
-        <div class="eyebrow">手机和电脑</div>
-        <h2>一套输入法，三个平台</h2>
-        <p>Android 版可以下载。Windows 和 Linux 版正在做，用的是同一套词库和学习数据。</p>
-      </div>
-      <div class="plats">
-        <div class="plat">
-          <div class="plat-top">
-            <h3>Android</h3>
-            <span class="status ok">可以下载</span>
-          </div>
-          <ul>
-            <li>上面写到的功能全部可用</li>
-            <li>轻量版、完整版两种安装包，可保留数据覆盖安装</li>
-            <li>应用里检查更新，国内走魔搭下载</li>
-          </ul>
-          <div class="foot">最新版 <span class="ver">1.15.108</span> · <a href="#download">去下载</a></div>
-        </div>
-        <div class="plat">
-          <div class="plat-top">
-            <h3>Windows</h3>
-            <span class="status wip">内测中</span>
-          </div>
-          <ul>
-            <li>系统原生输入法（TSF），不靠模拟按键</li>
-            <li>和手机版同一套词库、固定词</li>
-            <li>扫码配对手机，剪贴板互通</li>
-            <li>离线语音输入</li>
-          </ul>
-          <div class="foot">还没公开下载，做好后在这里发布</div>
-        </div>
-        <div class="plat">
-          <div class="plat-top">
-            <h3>Linux</h3>
-            <span class="status wip">开发中</span>
-          </div>
-          <ul>
-            <li>IBus 和 Fcitx5 都支持，一个安装包自动识别</li>
-            <li>候选窗和设置窗口与 Windows 版一致</li>
-            <li>先出 Ubuntu / Debian 安装包</li>
-          </ul>
-          <div class="foot">还没公开下载，做好后在这里发布</div>
-        </div>
-      </div>
-
-      <div class="sync">
-        <div>
-          <h3>手机复制，电脑粘贴</h3>
-          <p>手机和电脑在同一个局域网里，用电脑上的二维码配对一次，之后两边复制的文字会出现在对方的剪贴板里，不经过服务器。</p>
-        </div>
+        <p>改词库、解码或排序时，同时对比<b>整句首选率</b>和<b>每键耗时</b>，还会检查已经学过个人词汇的情况。测试题只用来打分，不拿去训练。</p>
       </div>
     </div>
   </section>
@@ -425,31 +533,31 @@ footer a:hover { color: var(--ink); }
     <div class="wrap">
       <div class="sec-head">
         <div class="eyebrow">下载</div>
-        <h2>Android <span class="ver">1.15.108</span></h2>
-        <p>两个包的功能一样，区别只在带不带离线模型。不确定就选完整版。</p>
+        <h2>Android <span class="ver">1.15.110</span></h2>
+        <p>Android 9 及以上 · <span id="reldate">2026 年 12 月 5 日</span>更新。64 位手机可选完整版或轻量版，32 位手机请选对应的轻量版。</p>
       </div>
       <div class="dl">
         <div class="pkg pick" data-kind="full">
           <span class="badge">推荐</span>
           <h3>完整版</h3>
-          <div class="size">470 <small>MB</small></div>
+          <div class="size">520 <small>MB</small></div>
           <p>内置语音、手写、声纹、联想和九键词组模型，装上就能离线用。</p>
-          <div class="file">CyIME-1.15.108-full-arm64-v8a.apk</div>
-          <a class="btn btn-primary" href="https://github.com/Cyletix/CyIME/releases/download/1.15.108/CyIME-1.15.108-full-arm64-v8a.apk" target="_blank" rel="noopener">下载完整版</a>
+          <div class="file">CyIME-1.15.110-full-arm64-v8a.apk</div>
+          <a class="btn btn-primary" href="https://github.com/Cyletix/CyIME/releases/download/1.15.110/CyIME-1.15.110-full-arm64-v8a.apk" target="_blank" rel="noopener">下载完整版</a>
         </div>
         <div class="pkg" data-kind="lite">
           <h3>轻量版</h3>
           <div class="size">78 <small>MB</small></div>
           <p>不带模型，用到语音、手写时在「扩展 › 模型」里下载。</p>
-          <div class="file">CyIME-1.15.108-arm64-v8a.apk</div>
-          <a class="btn btn-ghost" href="https://github.com/Cyletix/CyIME/releases/download/1.15.108/CyIME-1.15.108-arm64-v8a.apk" target="_blank" rel="noopener">下载轻量版</a>
+          <div class="file">CyIME-1.15.110-arm64-v8a.apk</div>
+          <a class="btn btn-ghost" href="https://github.com/Cyletix/CyIME/releases/download/1.15.110/CyIME-1.15.110-arm64-v8a.apk" target="_blank" rel="noopener">下载轻量版</a>
         </div>
         <div class="pkg" data-kind="v7a">
           <h3>32 位轻量版</h3>
           <div class="size">75 <small>MB</small></div>
           <p>给只支持 32 位的老手机。没有离线翻译，其余和轻量版相同。</p>
-          <div class="file">CyIME-1.15.108-armeabi-v7a.apk</div>
-          <a class="btn btn-ghost" href="https://github.com/Cyletix/CyIME/releases/download/1.15.108/CyIME-1.15.108-armeabi-v7a.apk" target="_blank" rel="noopener">下载 32 位版</a>
+          <div class="file">CyIME-1.15.110-armeabi-v7a.apk</div>
+          <a class="btn btn-ghost" href="https://github.com/Cyletix/CyIME/releases/download/1.15.110/CyIME-1.15.110-armeabi-v7a.apk" target="_blank" rel="noopener">下载 32 位版</a>
         </div>
       </div>
       <div class="dl-notes">
@@ -488,6 +596,67 @@ footer a:hover { color: var(--ink); }
 </footer>
 
 <script>
+// 页面内演示只使用固定示例和本机日期，不发送指令或更改系统设置。
+(function () {
+  const demo = document.querySelector('#demo');
+  const buttons = [...demo.querySelectorAll('.demo-tabs button')];
+  const action = demo.querySelector('.demo-bottom button');
+  const prompts = ['把按键音和字母上方的气泡都关掉。', '打 cysrf 的时候，给我出「CyIME 输入法」。', '做个叫 rq 的日期插件，中、英、日三种格式，都带星期。'];
+  let index = 0, step = 0;
+  function render() {
+    buttons.forEach((b,i) => b.setAttribute('aria-pressed', String(i === index)));
+    const state = [
+      ['已修改', '已撤销'],
+      ['等待确认', '已添加'],
+      ['等待试运行', '等待确认', '已添加']
+    ];
+    const labels = [['撤销修改','重新修改'], ['确认添加','撤销添加'], ['试运行','确认添加','移除插件']];
+    const hints = [
+      ['这两项无需确认，可以撤销。','已恢复原来的按键反馈。'],
+      ['先核对编码和短语，再添加。','在当前会话中可以撤销。'],
+      ['先试运行，预览今天的日期。','核对三种格式后再添加。','右键工具栏齿轮，选择「插入日期」。']
+    ];
+    demo.querySelector('.request').textContent = prompts[index];
+    demo.querySelector('#demo-device').textContent = (index ? 'Windows 内测版' : 'Android 2.0 开发版') + ' · ' + state[index][step];
+    const values = [
+      [['按键音',step ? '开' : '关'],['点按弹出气泡',step ? '开' : '关']],
+      [['输入编码','cysrf'],['自定义短语','CyIME 输入法']],
+      [['菜单名称','rq'],['日期格式','中文、英文、日文 · 含星期']]
+    ];
+    const changes = demo.querySelector('#demo-changes');
+    changes.replaceChildren();
+    for (const [key,value] of values[index]) {
+      const row = document.createElement('div'), bold = document.createElement('b');
+      row.className = 'change';
+      if (!index) {
+        const old = document.createElement('s');
+        old.textContent = step ? '关' : '开';
+        bold.append(old);
+      }
+      bold.append(value);
+      row.append(key,bold);
+      changes.append(row);
+    }
+    const output = demo.querySelector('.demo-output');
+    output.replaceChildren();
+    if (index === 1 && step) output.textContent = '候选示例　1. CyIME 输入法';
+    if (index === 2 && step) {
+      const today = new Date();
+      for (const locale of ['zh-CN','en-US','ja-JP']) {
+        const line = document.createElement('div');
+        line.textContent = today.toLocaleDateString(locale,{dateStyle:'full'});
+        output.append(line);
+      }
+    }
+    demo.querySelector('#demo-hint').textContent = hints[index][step];
+    action.textContent = labels[index][step];
+  }
+  buttons.forEach((b,i) => b.addEventListener('click', () => {
+    if (i !== index) { index = i; step = 0; render(); }
+  }));
+  action.addEventListener('click', () => { step = (step + 1) % (index === 2 ? 3 : 2); render(); });
+  render();
+})();
 // 打开页面时读 GitHub 上最新的正式版，换掉版本号、日期、大小和下载链接；读不到就保留页面里写好的版本。
 (function () {
   var repo = "Cyletix/CyIME";
