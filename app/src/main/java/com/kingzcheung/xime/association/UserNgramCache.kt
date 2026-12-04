@@ -179,7 +179,9 @@ class UserNgramCache(context: Context) {
             ?.filter { it.isFile && it.name.endsWith(".json") && it.name != "$current.json" }
             ?.forEach { if (!it.delete()) Log.w("UserNgramCache", "Unable to remove old learning profile ${it.name}") }
     }
-    suspend fun save() {
+    suspend fun save() = save(PersonalLearningData::boundedForStorage)
+
+    internal suspend fun save(bound: (PersonalLearningData) -> PersonalLearningData) {
         val caller = currentCoroutineContext()[Job]
         synchronized(stateLock) {
             if (pendingSave !== caller) pendingSave?.cancel()
@@ -189,9 +191,11 @@ class UserNgramCache(context: Context) {
             check(loaded) { "学习数据尚未成功读取，不能覆盖保存" }
             val data = synchronized(stateLock) { dirty = false; snapshot() }
             try {
-                val bounded = data.boundedForStorage()
-                // 越过上限时内存里也换成裁剪后的数据，否则下次保存又要整份排序一次。
-                if (bounded !== data) replaceInMemory(bounded)
+                val bounded = bound(data)
+                // 裁剪期间仍能打字。只在内存未变时换回快照，新输入或清空操作已安排自己的保存。
+                if (bounded !== data) synchronized(stateLock) {
+                    if (!dirty) replaceInMemory(bounded)
+                }
                 write(bounded)
             } catch (error: Throwable) {
                 synchronized(stateLock) { dirty = true }
@@ -210,10 +214,13 @@ class UserNgramCache(context: Context) {
             replaceInMemory(result)
         }
     }
-    fun clear() = synchronized(stateLock) {
+    fun clear() { clearAndSave() }
+
+    internal fun clearAndSave(): Job = synchronized(stateLock) {
         replaceInMemory(PersonalLearningData())
+        dirty = true
         pendingSave?.cancel()
-        pendingSave = saveScope.launch { save() }
+        saveScope.launch { save() }.also { pendingSave = it }
     }
     fun getCacheSize(): Int = synchronized(stateLock) { bigramTrie.size() + trigramTrie.size() }
 

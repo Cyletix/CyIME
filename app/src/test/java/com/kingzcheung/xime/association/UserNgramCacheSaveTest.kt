@@ -91,6 +91,46 @@ class UserNgramCacheSaveTest {
         assertFalse(file.exists())
     }
 
+    @Config(sdk = [29], application = Application::class)
+    @Test fun aPhraseLearnedDuringCompactionSurvivesTheNextSaveAndReopen() = runBlocking<Unit> {
+        val cache = UserNgramCache(app).apply { saveDelayMs = 600_000L }
+        cache.initialize()
+        cache.importData(PersonalLearningData(bigrams = listOf(
+            LearnedSequence(listOf("明", "天"), PersonalLearningData.MAX_COUNT)
+        )))
+        cache.recordInput("明天")
+        cache.save { snapshot ->
+            cache.recordInput("开会", preceding = "明天", previousCommit = "明天")
+            snapshot.boundedForStorage().also { assertNotSame(snapshot, it) }
+        }
+        assertEquals(listOf("开会"), cache.phraseCandidates("明天").words.map { it.first })
+        cache.save()
+        val reopened = UserNgramCache(app)
+        reopened.initialize()
+        assertEquals(listOf(PersonalContinuation("明天", "开会", 1)), reopened.snapshot().phrases)
+        assertTrue(reopened.snapshot().bigrams.all { it.count <= PersonalLearningData.MAX_COUNT })
+    }
+
+    @Config(sdk = [29], application = Application::class)
+    @Test fun clearingDuringCompactionCannotRestoreTheOldObservations() = runBlocking<Unit> {
+        val cache = UserNgramCache(app)
+        cache.initialize()
+        cache.importData(PersonalLearningData(bigrams = listOf(
+            LearnedSequence(listOf("明", "天"), PersonalLearningData.MAX_COUNT)
+        )))
+        cache.recordInput("明天")
+        lateinit var clearing: kotlinx.coroutines.Job
+        cache.save { snapshot ->
+            clearing = cache.clearAndSave()
+            snapshot.boundedForStorage().also { assertNotSame(snapshot, it) }
+        }
+        clearing.join()
+        assertFalse(clearing.isCancelled)
+        val reopened = UserNgramCache(app)
+        reopened.initialize()
+        assertEquals(PersonalLearningData(), reopened.snapshot())
+    }
+
     @Test fun referenceIsWrittenInTheSameEncodeAsBefore() {
         val data = PersonalLearningData(bigrams = listOf(LearnedSequence(listOf("你", "好"), 3)), recentInputs = listOf("你"))
         val ref = "a".repeat(64)

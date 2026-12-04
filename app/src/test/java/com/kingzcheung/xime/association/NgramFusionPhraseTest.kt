@@ -2,6 +2,7 @@ package com.kingzcheung.xime.association
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.kingzcheung.xime.service.PredictionManager
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Before
@@ -47,5 +48,25 @@ class NgramFusionPhraseTest {
         assertEquals("开会", twice.first())
         // 同一次打字记下的「天→开」不再让单字「开」排在整词前面。
         assertTrue("开" !in twice || twice.indexOf("开") > twice.indexOf("开会"))
+    }
+
+    @Test fun aNewFieldWithTheSameEndingDoesNotInheritThePreviousFieldsWord() = runBlocking<Unit> {
+        assertTrue(AssociationManager.initialize(app))
+        AssociationManager.importLearningData(app, PersonalLearningData(), merge = false)
+        try {
+            val manager = PredictionManager(app, this, {})
+            manager.appendCommittedText("明天")
+            manager.recordInput("明天")
+            manager.clearCommittedText()
+            // 新框里本来就写着「明天」，宿主在上屏后返回完整的光标前内容。
+            manager.replaceCommittedText("明天开会")
+            manager.recordInput("开会")
+            manager.appendCommittedText("讨论")
+            manager.recordInput("讨论")
+            assertEquals(listOf(PersonalContinuation("开会", "讨论", 1)), AssociationManager.learningData(app).phrases)
+        } finally {
+            AssociationManager.saveUserData()
+            AssociationManager.release()
+        }
     }
 }
