@@ -3207,7 +3207,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     private fun unlearnRejectedCommit(word: String) {
         com.kingzcheung.xime.report.TypoReports.onWholeDeleted(word)
         if (!SettingsPreferences.isUnlearnRejectedCommit(service)) return
-        val taken = service.rimeEngine.unlearn("$word\t1" + service.rimeEngine.rejectedCommit.takePairUndo(word))
+        // 繁体输出时词库里记的是简体（#698），减学习要按简体对；输入框里比对仍用显示的 word。
+        val taken = service.rimeEngine.unlearn("${service.rimeEngine.learnedText(word)}\t1" +
+            service.rimeEngine.rejectedCommit.takePairUndo(word))
         Log.d(XimeInputMethodService.TAG, "rejected commit unlearned: $taken")
     }
 
