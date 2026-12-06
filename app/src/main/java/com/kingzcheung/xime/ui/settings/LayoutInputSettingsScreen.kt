@@ -10,6 +10,7 @@ import androidx.compose.material.icons.twotone.SpaceBar
 import androidx.compose.material.icons.twotone.ContentCut
 import androidx.compose.material.icons.twotone.KeyboardCapslock
 import androidx.compose.material.icons.twotone.Gesture
+import androidx.compose.material.icons.twotone.GridView
 import androidx.compose.material.icons.twotone.Abc
 import androidx.compose.material.icons.twotone.Spellcheck
 import androidx.compose.material.icons.twotone.Hearing
@@ -235,6 +236,13 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                     // 用户 11-17 转来：笔画键盘的 0 键用的也是九键那个键，给它一个同款开关。默认关，原来的排法不变。
                     SettingsSection(title = "笔画按键", content = {
                         // 「去掉 0 键，回车加高」12-07 并进上面九键那一个，笔画跟着生效。
+                        // 六键布局（GitHub #802）：笔画键只留六个，两行三列，键面更大。默认关，九键排法不变。
+                        SettingsToggleItem(Icons.TwoTone.GridView, "笔画六键布局",
+                            strokeSixKeySubtitle(),
+                            checked = settings.strokeSixKeyLayout, onCheckedChange = {
+                                settings = settings.copy(strokeSixKeyLayout = it); settings.save(context)
+                            })
+                        HorizontalDivider()
                         StrokeGlyphPreeditToggle()
                     })
                     SettingsSection(title = "九键手势", content = {
@@ -694,6 +702,13 @@ internal fun t9MergeZeroSubtitle(cornerSymbolInput: Boolean, reverseSymbolSwipe:
     val zero = if (cornerSymbolInput) "0 改在回车上${if (reverseSymbolSwipe) "上滑" else "下滑"}输入" else "0 到数字键盘里打"
     return "没有「下一项」键，$zero"
 }
+
+/**
+ * 笔画六键布局的说明（GitHub #802）：只留五个笔画和一个通配 ＊，两行三列、键面更大；
+ * 原来的第三行撤掉，「分词」挪到底排做小键（词组照样打），逗号句号在左边符号栏里。
+ */
+internal fun strokeSixKeySubtitle(): String =
+    "主键区只留五个笔画和 ＊，两行三列、键面更大；分词挪到底排小键，逗号句号在左边符号栏"
 
 /** 「空格上滑输入 0」的说明：去掉了 0 键时没有右边那个键，只说空格。 */
 internal fun t9SpaceUpZeroSubtitle(mergeZero: Boolean): String =
