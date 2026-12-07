@@ -26,5 +26,6 @@ internal fun t9CandidateMetrics(widthDp: Float, panelHeightDp: Float,
         (rowHeight - 6f).coerceAtLeast(1f) / (fontScale.coerceAtLeast(0.1f) * 1.4f),
         (widthDp - 6f).coerceAtLeast(1f) / fontScale.coerceAtLeast(0.1f))
     val size = candidateSp / SettingsPreferences.DEFAULT_CANDIDATE_TEXT_SIZE
-    return T9CandidateMetrics(rowHeight, fit(SYMBOL_RAIL_BASE_SP * size * growth), fit(candidateSp * growth * pinyinPercent / 100f))
+    return T9CandidateMetrics(rowHeight, fit(SYMBOL_RAIL_BASE_SP * size * growth), fit(candidateSp * growth *
+        pinyinPercent.coerceIn(SettingsPreferences.MIN_T9_RAIL_PINYIN_PERCENT, SettingsPreferences.MAX_T9_RAIL_PINYIN_PERCENT) / 100f))
 }
