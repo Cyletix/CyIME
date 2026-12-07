@@ -283,13 +283,14 @@ private fun CandidatePageContent(
             val qwerty = state.qwertyGeometry
             val matchKeyboard = t9 || qwerty != null
             val compactRail = matchKeyboard || isLandscape || maxHeight < 226.dp
-            val leftWidth = qwerty?.let { maxWidth * it.modeFraction }
-                ?: if (t9) maxWidth * (0.8f / 5f) else leftRailWidth
+            // 九键的左右栏按权重分（见下面的 Row），这两个宽度只给其他布局用。
+            val leftWidth = qwerty?.let { maxWidth * it.modeFraction } ?: leftRailWidth
             val deleteWidth = qwerty?.deleteWidth(maxWidth.value)?.dp
             val enterWidth = qwerty?.let { maxWidth * it.enterFraction }
+            val leftRailShown = !t9 || railItems.isNotEmpty() || callbacks.onToggleSingleCharFilter != null
             val rightWidth = qwerty?.let {
                 maxOf(maxWidth * it.enterFraction, it.deleteWidth(maxWidth.value).dp + it.deleteEndInsetDp.dp)
-            } ?: if (t9) maxWidth * (0.8f / 5f) else rightRailWidth
+            } ?: rightRailWidth
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -300,9 +301,11 @@ private fun CandidatePageContent(
                 // 条目 ≤4 均分填满；>4 最多显示 4 条、LazyColumn 滚动（对齐九键左栏）──
                 if (matchKeyboard) {
                     // 九键同音换字时没有可切换的拼音、符号或单字筛选，候选区用满左侧空位。
-                    if (!t9 || railItems.isNotEmpty() || callbacks.onToggleSingleCharFilter != null) {
+                    if (leftRailShown) {
+                        // 九键按九键页同一组权重分宽（不按 0.8/5 算 dp）：取整和九键页一样，左栏不再窄 1 像素。
                         SizedExpandedLeftRail(state, callbacks, railItems, keyBg,
-                            Modifier.width(leftWidth).fillMaxHeight().testTag("candidate-left-rail"))
+                            (if (t9) Modifier.weight(NineGridFrame.SIDE) else Modifier.width(leftWidth))
+                                .fillMaxHeight().testTag("candidate-left-rail"))
                     }
                 } else {
                 Column(
@@ -401,7 +404,8 @@ private fun CandidatePageContent(
                 }
                 // ── 中间：候选行分组列表（LazyColumn 只渲染可见行），联想词在末尾
                 // 随内容一并滚动 ──
-                BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().swipeToCollapse(callbacks.onCollapse)) {
+                BoxWithConstraints(Modifier.weight(if (!t9) 1f else NineGridFrame.MAIN + if (leftRailShown) 0f else NineGridFrame.SIDE)
+                    .fillMaxHeight().swipeToCollapse(callbacks.onCollapse)) {
                     val showComments = candidateCommentsVisible(maxWidth.value, LocalDensity.current.fontScale,
                         candidateTextSize.toFloat(), rememberCandidateCommentsAllowed())
                     val rowWidthUnits = with(LocalDensity.current) {
@@ -505,7 +509,7 @@ private fun CandidatePageContent(
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(rightWidth)
+                        .then(if (t9) Modifier.weight(NineGridFrame.ACTION) else Modifier.width(rightWidth))
                         .testTag("candidate-right-rail")
                         .padding(vertical = if (matchKeyboard) 0.dp else 6.dp),
                     horizontalAlignment = Alignment.End,
@@ -513,6 +517,9 @@ private fun CandidatePageContent(
                         else Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                 ) {
                     val railKeyModifier = if (compactRail) Modifier.weight(1f) else Modifier.size(46.dp)
+                    // 退格、回车和键盘页一样画按键阴影（只在对齐键盘时），两边看着一样高；上下翻页不是键盘上的键，不画。
+                    val keyShadow = com.kingzcheung.xime.settings.KeysConfigHelper.getKeyboardShadow()
+                    val shadowOn = matchKeyboard && keyShadow.enabled
                     CompositionLocalProvider(
                         LocalKeyCornerRadius provides if (matchKeyboard) LocalKeyCornerRadius.current else KeyShapes.current.radius(14.dp),
                         LocalKeyVisualPadding provides if (matchKeyboard) LocalKeyVisualPadding.current else PaddingValues(0.dp),
@@ -544,7 +551,8 @@ private fun CandidatePageContent(
                                 .offset(x = -(qwerty?.deleteEndInsetDp ?: 0f).dp) else Modifier)
                                 .semantics { contentDescription = "退格" }
                                 .testTag("expanded-delete-key"),
-                            shadowEnabled = false,
+                            shadowEnabled = shadowOn, shadowElevation = keyShadow.elevation.dp,
+                            shadowShapeRadius = keyShadow.shapeRadius.dp,
                             visualPadding = if (matchKeyboard) null else PaddingValues(0.dp),
                         )
                         }
@@ -569,7 +577,8 @@ private fun CandidatePageContent(
                                 .testTag("expanded-enter-key"),
                             onPress = { callbacks.onKeyPressDown?.invoke("enter") },
                             onRelease = { callbacks.onKeyRelease?.invoke("enter") },
-                            shadowEnabled = false,
+                            shadowEnabled = shadowOn, shadowElevation = keyShadow.elevation.dp,
+                            shadowShapeRadius = keyShadow.shapeRadius.dp,
                         )
                     }
                 }
@@ -960,8 +969,11 @@ private fun CandidatePagingButton(
 @Composable
 private fun SizedExpandedLeftRail(state: CandidatePageState, callbacks: CandidatePageCallbacks,
     items: List<String>, keyBg: Color, modifier: Modifier) {
+    // 和九键页左栏一样画按键阴影，两边一样高。
+    val shadow = com.kingzcheung.xime.settings.KeysConfigHelper.getKeyboardShadow()
     Column(modifier) {
         BoxWithConstraints(Modifier.weight(3f).fillMaxWidth().padding(scaledKeyVisualPadding())
+            .then(railShadow(shadow.enabled, shadow.elevation.dp, shadow.shapeRadius.dp, keyBg))
             .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
             .background(frostedKeyColor(keyBg, state.textColor, LocalKeyboardInputPreferences.current.frostedGlass))) {
             val metrics = t9CandidateMetrics(maxWidth.value, maxHeight.value, LocalDensity.current.fontScale,
@@ -998,6 +1010,7 @@ private fun SizedExpandedLeftRail(state: CandidatePageState, callbacks: Candidat
             text = if (state.singleCharFilter) "候选" else "单字", onClick = callbacks.onToggleSingleCharFilter,
             backgroundColor = LocalFunctionKeyColors.current?.background ?: keyBg,
             textColor = LocalFunctionKeyColors.current?.foreground ?: state.textColor,
-            modifier = Modifier.weight(1f).fillMaxWidth().testTag("expanded-filter-key"), shadowEnabled = false)
+            modifier = Modifier.weight(1f).fillMaxWidth().testTag("expanded-filter-key"), shadowEnabled = shadow.enabled,
+            shadowElevation = shadow.elevation.dp, shadowShapeRadius = shadow.shapeRadius.dp)
     }
 }
