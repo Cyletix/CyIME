@@ -579,6 +579,26 @@ private fun LayoutDisplayPage(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
 
+                    // 左栏打字时的读音（九键左栏、各布局展开候选的左栏）：默认和候选字一样大，可调小（按候选字大小的百分比）。
+                    var railPinyinPercent by remember {
+                        mutableStateOf(SettingsPreferences.getT9RailPinyinPercent(context).toFloat())
+                    }
+                    Column(Modifier.settingsSearchAnchor("左栏候选大小").padding(16.dp)) {
+                        Text("左栏候选大小 - ${railPinyinPercent.toInt()}% 候选大小",
+                            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Slider(value = railPinyinPercent, modifier = Modifier.testTag("t9-rail-pinyin-percent"),
+                            valueRange = SettingsPreferences.MIN_T9_RAIL_PINYIN_PERCENT.toFloat()..
+                                SettingsPreferences.MAX_T9_RAIL_PINYIN_PERCENT.toFloat(),
+                            steps = (SettingsPreferences.MAX_T9_RAIL_PINYIN_PERCENT - SettingsPreferences.MIN_T9_RAIL_PINYIN_PERCENT) / 5 - 1,
+                            // 刻度值是浮点插值（95 会是 94.99999），先取整再显示和保存。
+                            onValueChange = { railPinyinPercent = kotlin.math.round(it) },
+                            onValueChangeFinished = {
+                                SettingsPreferences.setT9RailPinyinPercent(context, kotlin.math.round(railPinyinPercent).toInt())
+                            })
+                    }
+                    HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
                     CandidateWeightSetting()
                     HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))

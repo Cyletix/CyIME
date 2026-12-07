@@ -554,21 +554,7 @@ private fun T9KeyboardContent(
     val density = LocalDensity.current
     val dragSpace = LocalKeyDragSpace.current
     val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
-    val candidateShadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, keyBackgroundColor, frostedGlass.enabled) {
-        if (shadowEnabled && !frostedGlass.enabled) {
-            val offsetPx = with(density) { shadowElevation.toPx() }
-            val cornerPx = with(density) { KeyShapes.current.radius(shadowShapeRadius).toPx() }
-            val color = crispShadowColor(keyBackgroundColor)
-            Modifier.drawBehind {
-                drawRoundRect(
-                    color = color,
-                    topLeft = Offset(0f, offsetPx),
-                    size = size,
-                    cornerRadius = CornerRadius(cornerPx)
-                )
-            }
-        } else Modifier
-    }
+    val candidateShadowModifier = railShadow(shadowEnabled, shadowElevation, shadowShapeRadius, keyBackgroundColor)
 
     Row(
         modifier = Modifier
@@ -617,7 +603,7 @@ private fun T9KeyboardContent(
                 // One four-slot scale for letters and syllables, independent of option count.
                 val metrics = t9CandidateMetrics(maxWidth.value, maxHeight.value,
                     LocalDensity.current.fontScale, rememberCandidateTextSize().toFloat(),
-                    keyContentScale(maxWidth.value, maxHeight.value / 4f))
+                    keyContentScale(maxWidth.value, maxHeight.value / 4f), rememberT9RailPinyinPercent())
                 val sample = rememberTextMeasurer().measure("shuang",
                     TextStyle(fontSize = metrics.fontSizeSp.sp, fontFamily = AppFonts.candidateFontFamily),
                     maxLines = 1, softWrap = false)
@@ -1294,6 +1280,27 @@ internal fun T9CandidateItem(
             FittedRailText(shown, if (approximate) approximateRailColor(textColor) else textColor, fontSize,
                 FontWeight.Normal, approximate, if (fitWidth) available else null, modifierWithMeaning, fitTo = fitTo, slotHeight = railHeight)
         }
+    }
+}
+
+/**
+ * 左栏整块键帽下面那条 1dp 阴影，和按键同一画法。九键左栏和展开候选的左栏共用，两边看着一样高
+ * （展开候选原来没画，看着比九键页矮一截）。
+ */
+@Composable
+internal fun railShadow(enabled: Boolean, elevation: Dp, shapeRadius: Dp, background: Color): Modifier {
+    val density = LocalDensity.current
+    val shapes = KeyShapes.current
+    val glass = LocalKeyboardInputPreferences.current.frostedGlass.enabled
+    return remember(enabled, elevation, shapeRadius, shapes, density, background, glass) {
+        if (enabled && !glass) {
+            val offsetPx = with(density) { elevation.toPx() }
+            val cornerPx = with(density) { shapes.radius(shapeRadius).toPx() }
+            val color = crispShadowColor(background)
+            Modifier.drawBehind {
+                drawRoundRect(color = color, topLeft = Offset(0f, offsetPx), size = size, cornerRadius = CornerRadius(cornerPx))
+            }
+        } else Modifier
     }
 }
 
