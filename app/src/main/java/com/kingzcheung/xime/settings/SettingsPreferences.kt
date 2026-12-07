@@ -1936,12 +1936,18 @@ object SettingsPreferences {
         getPrefs(context).edit().putInt(KEY_CANDIDATE_TEXT_SIZE, size).apply()
     }
 
-    /** 九键左栏读音字号，按「候选字大小」的百分比（默认 100 = 和候选字一样大）。 */
+    /**
+     * 左栏读音字号（九键左栏，和各布局展开候选的左栏），按「候选字大小」的百分比，只能调小（默认 100 = 和候选字一样大）。
+     * 读出来时夹到范围里：备份导入的值不经过滑条。
+     */
     const val T9_RAIL_PINYIN_PERCENT_KEY = "t9_rail_pinyin_percent"
     const val DEFAULT_T9_RAIL_PINYIN_PERCENT = 100
+    const val MIN_T9_RAIL_PINYIN_PERCENT = 50
+    const val MAX_T9_RAIL_PINYIN_PERCENT = 100
 
     fun getT9RailPinyinPercent(context: Context): Int =
         getPrefs(context).getInt(T9_RAIL_PINYIN_PERCENT_KEY, DEFAULT_T9_RAIL_PINYIN_PERCENT)
+            .coerceIn(MIN_T9_RAIL_PINYIN_PERCENT, MAX_T9_RAIL_PINYIN_PERCENT)
 
     fun setT9RailPinyinPercent(context: Context, percent: Int) {
         getPrefs(context).edit().putInt(T9_RAIL_PINYIN_PERCENT_KEY, percent).apply()
