@@ -617,7 +617,7 @@ private fun T9KeyboardContent(
                 // One four-slot scale for letters and syllables, independent of option count.
                 val metrics = t9CandidateMetrics(maxWidth.value, maxHeight.value,
                     LocalDensity.current.fontScale, rememberCandidateTextSize().toFloat(),
-                    keyContentScale(maxWidth.value, maxHeight.value / 4f))
+                    keyContentScale(maxWidth.value, maxHeight.value / 4f), rememberT9RailPinyinPercent())
                 val sample = rememberTextMeasurer().measure("shuang",
                     TextStyle(fontSize = metrics.fontSizeSp.sp, fontFamily = AppFonts.candidateFontFamily),
                     maxLines = 1, softWrap = false)

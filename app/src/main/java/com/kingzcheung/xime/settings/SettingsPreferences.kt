@@ -1936,6 +1936,17 @@ object SettingsPreferences {
         getPrefs(context).edit().putInt(KEY_CANDIDATE_TEXT_SIZE, size).apply()
     }
 
+    /** 九键左栏读音字号，按「候选字大小」的百分比（默认 100 = 和候选字一样大）。 */
+    const val T9_RAIL_PINYIN_PERCENT_KEY = "t9_rail_pinyin_percent"
+    const val DEFAULT_T9_RAIL_PINYIN_PERCENT = 100
+
+    fun getT9RailPinyinPercent(context: Context): Int =
+        getPrefs(context).getInt(T9_RAIL_PINYIN_PERCENT_KEY, DEFAULT_T9_RAIL_PINYIN_PERCENT)
+
+    fun setT9RailPinyinPercent(context: Context, percent: Int) {
+        getPrefs(context).edit().putInt(T9_RAIL_PINYIN_PERCENT_KEY, percent).apply()
+    }
+
     // ── 方案市场「已安装」的持久记录 ──
     // 记录用户通过市场主动安装过的方案 id；与本地文件存在性解耦（方案可能仅作为依赖落盘，
     // 文件存在不代表用户装过它），且跨重启保持。

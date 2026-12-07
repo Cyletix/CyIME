@@ -965,7 +965,8 @@ private fun SizedExpandedLeftRail(state: CandidatePageState, callbacks: Candidat
             .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
             .background(frostedKeyColor(keyBg, state.textColor, LocalKeyboardInputPreferences.current.frostedGlass))) {
             val metrics = t9CandidateMetrics(maxWidth.value, maxHeight.value, LocalDensity.current.fontScale,
-                rememberCandidateTextSize().toFloat(), keyContentScale(maxWidth.value, maxHeight.value / 4f))
+                rememberCandidateTextSize().toFloat(), keyContentScale(maxWidth.value, maxHeight.value / 4f),
+                rememberT9RailPinyinPercent())
             val sample = androidx.compose.ui.text.rememberTextMeasurer().measure(if (state.choosingMergedLetter) "W" else "shuang",
                 TextStyle(fontSize = metrics.fontSizeSp.sp, fontFamily = AppFonts.candidateFontFamily),
                 maxLines = 1, softWrap = false)

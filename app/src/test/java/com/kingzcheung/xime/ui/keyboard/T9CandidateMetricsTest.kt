@@ -40,4 +40,9 @@ class T9CandidateMetricsTest {
         assertTrue(metrics.fontSizeSp > 0f)
         assertTrue(metrics.fontSizeSp * 2 * 1.4f <= metrics.rowHeightDp - 4f)
     }
+    @Test fun pinyinPercentScalesOnlyTheRailPinyin() {
+        val small = t9CandidateMetrics(54f, 168f, 1f, 19f, 1f, pinyinPercent = 70)
+        assertEquals(19f * 0.7f, small.pinyinFontSizeSp, 0.01f)
+        assertEquals(t9CandidateMetrics(54f, 168f, 1f, 19f, 1f).fontSizeSp, small.fontSizeSp, 0.01f)
+    }
 }

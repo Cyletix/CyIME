@@ -18,7 +18,7 @@ private const val SYMBOL_RAIL_BASE_SP = 15f
  * ([candidateBarScale]); [contentScale] is the key content growth of the rail cells.
  */
 internal fun t9CandidateMetrics(widthDp: Float, panelHeightDp: Float,
-    fontScale: Float, candidateSp: Float, contentScale: Float): T9CandidateMetrics {
+    fontScale: Float, candidateSp: Float, contentScale: Float, pinyinPercent: Int = 100): T9CandidateMetrics {
     val rowHeight = (panelHeightDp / 4f).coerceAtLeast(32f)
     val growth = 1f + (contentScale - 1f) / 2f
     // Width is fitted against the real font in Compose, not an ASCII-width estimate.
@@ -26,5 +26,5 @@ internal fun t9CandidateMetrics(widthDp: Float, panelHeightDp: Float,
         (rowHeight - 6f).coerceAtLeast(1f) / (fontScale.coerceAtLeast(0.1f) * 1.4f),
         (widthDp - 6f).coerceAtLeast(1f) / fontScale.coerceAtLeast(0.1f))
     val size = candidateSp / SettingsPreferences.DEFAULT_CANDIDATE_TEXT_SIZE
-    return T9CandidateMetrics(rowHeight, fit(SYMBOL_RAIL_BASE_SP * size * growth), fit(candidateSp * growth))
+    return T9CandidateMetrics(rowHeight, fit(SYMBOL_RAIL_BASE_SP * size * growth), fit(candidateSp * growth * pinyinPercent / 100f))
 }

@@ -579,6 +579,22 @@ private fun LayoutDisplayPage(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
 
+                    // 九键左栏打字时的读音：默认和候选字一样大，可单独调小/调大（按候选字大小的百分比）。
+                    var railPinyinPercent by remember {
+                        mutableStateOf(SettingsPreferences.getT9RailPinyinPercent(context).toFloat())
+                    }
+                    Column(Modifier.settingsSearchAnchor("九键左栏拼音大小").padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Text("九键左栏拼音大小 - ${railPinyinPercent.toInt()}% 候选大小", style = MaterialTheme.typography.titleSmall)
+                        Slider(value = railPinyinPercent, modifier = Modifier.testTag("t9-rail-pinyin-percent"),
+                            valueRange = 50f..120f, steps = 13,
+                            onValueChange = { railPinyinPercent = it },
+                            onValueChangeFinished = {
+                                SettingsPreferences.setT9RailPinyinPercent(context, kotlin.math.round(railPinyinPercent).toInt())
+                            })
+                    }
+                    HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
                     CandidateWeightSetting()
                     HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
