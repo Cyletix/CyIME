@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
+import com.kingzcheung.xime.service.InlineSuggestionKey
 import com.kingzcheung.xime.service.InlineSuggestionViews
 import com.kingzcheung.xime.platform.AndroidPlatform
 
@@ -38,6 +39,7 @@ fun InlineSuggestionView(
     if (!AndroidPlatform.inlineSuggestions) return
 
     val realSuggestion = suggestion as? InlineSuggestion ?: return
+    val suggestionKey = InlineSuggestionKey(realSuggestion)
     val context = LocalContext.current
     val density = LocalDensity.current
 
@@ -48,7 +50,7 @@ fun InlineSuggestionView(
         // 已 inflate 的结果由进程级缓存保存，避免重组/进出组合时重复 inflate 崩溃。
         // 宽度按内容（WRAP_CONTENT）：原来每条固定 180dp，账号、邮箱长一点就被截掉（GitHub #117）。
         // 最宽多少由请求建议时的 InlinePresentationSpec 定（InlineSuggestionManager，按「<」和收起键之间的宽度）。
-        LaunchedEffect(realSuggestion) {
+        LaunchedEffect(suggestionKey) {
             InlineSuggestionViews.inflate(
                 realSuggestion,
                 context,
@@ -56,10 +58,10 @@ fun InlineSuggestionView(
             )
         }
 
-        val view = InlineSuggestionViews.views[realSuggestion]
+        val view = InlineSuggestionViews.views[suggestionKey]
         if (view != null) {
             val widthLimit = if (maxWidthPx > 0) Modifier.widthIn(max = with(density) { maxWidthPx.toDp() }) else Modifier
-            key(System.identityHashCode(realSuggestion)) {
+            key(suggestionKey) {
                 AndroidView(
                     factory = { view },
                     modifier = Modifier.fillMaxHeight().then(widthLimit),

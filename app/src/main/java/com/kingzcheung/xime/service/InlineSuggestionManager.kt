@@ -28,6 +28,12 @@ import com.kingzcheung.xime.R
 import java.util.concurrent.Executor
 import com.kingzcheung.xime.platform.AndroidPlatform
 
+// Android 14 的 inflate() 会改写参与 InlineSuggestion.hashCode() 的回调字段。
+internal class InlineSuggestionKey(val suggestion: InlineSuggestion) {
+    override fun equals(other: Any?) = other is InlineSuggestionKey && suggestion === other.suggestion
+    override fun hashCode() = System.identityHashCode(suggestion)
+}
+
 /**
  * 进程内共享的 InlineSuggestion 视图缓存。
  *
@@ -37,7 +43,7 @@ import com.kingzcheung.xime.platform.AndroidPlatform
  * 释放旧视图对应的 surface。
  */
 internal object InlineSuggestionViews {
-    val views = mutableStateMapOf<InlineSuggestion, InlineContentView?>()
+    val views = mutableStateMapOf<InlineSuggestionKey, InlineContentView?>()
 
     /**
      * 候选栏现在的样子，由键盘报上来（[CandidateBar] 每次重组时更新）；下次向系统要建议时按它画胶囊。
@@ -54,17 +60,18 @@ internal object InlineSuggestionViews {
 
     @RequiresApi(Build.VERSION_CODES.R)
     fun inflate(suggestion: InlineSuggestion, context: Context, size: Size) {
-        if (views.containsKey(suggestion)) return
+        val key = InlineSuggestionKey(suggestion)
+        if (views.containsKey(key)) return
         // null 表示已向系统请求。撤下建议时会移除此项，迟到的回调不能把它加回来。
-        views[suggestion] = null
+        views[key] = null
         suggestion.inflate(context, size, inflateExecutor) { contentView ->
-            if (views.containsKey(suggestion)) views[suggestion] = contentView
+            if (views.containsKey(key)) views[key] = contentView
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
     fun retain(keep: Collection<InlineSuggestion>) {
-        val keepSet = keep.toSet()
+        val keepSet = keep.mapTo(mutableSetOf(), ::InlineSuggestionKey)
         views.keys.filter { it !in keepSet }.forEach { release(it) }
     }
 
@@ -74,8 +81,8 @@ internal object InlineSuggestionViews {
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
-    private fun release(suggestion: InlineSuggestion) {
-        views.remove(suggestion)?.surfaceControl?.let { sc ->
+    private fun release(key: InlineSuggestionKey) {
+        views.remove(key)?.surfaceControl?.let { sc ->
             SurfaceControl.Transaction().reparent(sc, null).apply()
         }
     }
