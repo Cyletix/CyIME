@@ -1605,6 +1605,10 @@ CyIME 自己的格式，拼音按字用空格隔开：	CyIME's own format, with 
 删除词库	Delete dictionary
 无法打开浏览器	Can't open the browser
 剪贴板分组	Clipboard groups
+默认打开分组	Default group
+每次打开剪贴板时显示哪个标签页	Tab shown each time clipboard opens
+记住上次	Remember last
+打开时回到上次浏览的位置	Return to the last tab you viewed
 分组	Groups
 新建分组	New group
 比如常用语、工作、家人	e.g. Phrases, Work, Family

@@ -278,3 +278,43 @@ internal fun clipboardImageCardHeight(mode: ClipboardImageHeight, widthDp: Float
         else ClipboardThumbnailAspectRatio
     return (widthDp.coerceAtLeast(0f) / shape).coerceIn(ClipboardImageMinHeight, most)
 }
+
+/**
+ * Preference (board prefs): 每次普通打开剪贴板时默认停在哪个标签页。
+ * null / 空串表示「记住上次」（沿用内存里的 [ClipboardBoardPosition]）；
+ * 非空表示固定回到指定标签页（如 `"ALL"` 或 `"group:<id>"`），不恢复也不记录上次切换的标签页。
+ */
+internal const val CLIPBOARD_DEFAULT_TAB_KEY = "default_tab"
+
+internal const val CLIPBOARD_DEFAULT_TAB_REMEMBER_LABEL = "记住上次"
+
+/**
+ * 解析剪贴板默认打开的标签页 key：
+ * - null / 空白：返回 null，表示记住上次位置；
+ * - 有效标签页 key：原样返回；
+ * - 原分组/分类已不存在或已隐藏：回退到 `"ALL"`（全部）。
+ */
+internal fun resolveClipboardDefaultTabKey(stored: String?, groups: ClipboardGroupState): String? {
+    val key = stored?.takeIf { it.isNotBlank() } ?: return null
+    val tabs = clipboardTabs(groups)
+    return if (tabs.any { it.key == key }) key else ClipboardFilter.ALL.name
+}
+
+/** 设置页「默认打开分组」右侧及弹窗里显示的当前标签名。 */
+internal fun clipboardDefaultTabLabel(stored: String?, groups: ClipboardGroupState): String {
+    val key = resolveClipboardDefaultTabKey(stored, groups) ?: return CLIPBOARD_DEFAULT_TAB_REMEMBER_LABEL
+    return clipboardTabs(groups).firstOrNull { it.key == key }?.label ?: ClipboardFilter.ALL.label
+}
+
+/** 弹窗里的可选项：(偏好保存值, 显示标题)；按「记住上次 → 全部 → 自建分组 → 可见分类」排序。 */
+internal fun clipboardDefaultTabOptions(groups: ClipboardGroupState): List<Pair<String?, String>> {
+    val tabs = clipboardTabs(groups)
+    val customGroups = tabs.filterIsInstance<ClipboardTab.Group>()
+    val categories = tabs.filterIsInstance<ClipboardTab.Category>().filterNot { it.filter == ClipboardFilter.ALL }
+    return buildList {
+        add(null to CLIPBOARD_DEFAULT_TAB_REMEMBER_LABEL)
+        add(ClipboardFilter.ALL.name to ClipboardFilter.ALL.label)
+        customGroups.forEach { add(it.key to it.label) }
+        categories.forEach { add(it.key to it.label) }
+    }
+}

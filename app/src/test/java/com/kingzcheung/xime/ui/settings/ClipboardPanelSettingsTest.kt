@@ -2,6 +2,7 @@ package com.kingzcheung.xime.ui.settings
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -11,17 +12,20 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.kingzcheung.xime.clipboard.CLIPBOARD_DEFAULT_TAB_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_PREVIEW_LINES_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_SHOW_IN_BAR_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_LAYOUT_KEY
 import com.kingzcheung.xime.clipboard.migrateClipboardDisplayPrefs
 import com.kingzcheung.xime.ui.menubar.CLIPBOARD_CARD_TEXT_SIZE_KEY
+import com.kingzcheung.xime.clipboard.ClipboardGroupStore
 import com.kingzcheung.xime.ui.menubar.CLIPBOARD_CLOSE_AFTER_PASTE_KEY
 import com.kingzcheung.xime.ui.theme.XimeTheme
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.After
 import org.junit.Before
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +46,7 @@ class ClipboardPanelSettingsTest {
 
     private val prefs get() = ApplicationProvider.getApplicationContext<Context>()
         .getSharedPreferences("clipboard_board", Context.MODE_PRIVATE)
+
 
     @Test fun everyClipboardSettingIsOnThePageAndWritesThePanelsValue() {
         prefs.edit().clear().commit()
@@ -104,5 +109,39 @@ class ClipboardPanelSettingsTest {
         }
         rule.onNodeWithText("剪贴板同步").performScrollTo().performClick()
         assertEquals(1, syncOpened)
+    }
+
+    @Test fun defaultOpenGroupSelectionWritesPreferenceAndUpdatesStatus() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = ClipboardGroupStore.getInstance(context)
+        prefs.edit().clear().commit()
+        store.state.value.groups.forEach { store.delete(it.id) }
+        store.add("常用语")
+        val phrasesId = store.state.value.groups.single { it.name == "常用语" }.id
+        try {
+            rule.setContent { XimeTheme(darkTheme = false) { ClipboardPanelSettingsContent(onBack = {}, onNavigateToGroups = {}) } }
+            rule.onNodeWithTag("settings-status:默认打开分组", useUnmergedTree = true).assertTextEquals("记住上次")
+
+            rule.onNodeWithText("默认打开分组").performScrollTo().performClick()
+            rule.onNodeWithTag("clipboard-default-tab:ALL").performScrollTo().performClick()
+            rule.waitForIdle()
+            assertEquals("ALL", prefs.getString(CLIPBOARD_DEFAULT_TAB_KEY, null))
+            rule.onNodeWithTag("settings-status:默认打开分组", useUnmergedTree = true).assertTextEquals("全部")
+
+            rule.onNodeWithText("默认打开分组").performScrollTo().performClick()
+            rule.onNodeWithTag("clipboard-default-tab:group:$phrasesId").performScrollTo().performClick()
+            rule.waitForIdle()
+            assertEquals("group:$phrasesId", prefs.getString(CLIPBOARD_DEFAULT_TAB_KEY, null))
+            rule.onNodeWithTag("settings-status:默认打开分组", useUnmergedTree = true).assertTextEquals("常用语")
+
+            rule.onNodeWithText("默认打开分组").performScrollTo().performClick()
+            rule.onNodeWithTag("clipboard-default-tab:LAST").performScrollTo().performClick()
+            rule.waitForIdle()
+            assertNull(prefs.getString(CLIPBOARD_DEFAULT_TAB_KEY, null))
+            rule.onNodeWithTag("settings-status:默认打开分组", useUnmergedTree = true).assertTextEquals("记住上次")
+        } finally {
+            store.state.value.groups.forEach { store.delete(it.id) }
+            prefs.edit().clear().commit()
+        }
     }
 }
