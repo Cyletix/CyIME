@@ -1048,6 +1048,36 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      * 内容和这份一样就不再把胶囊放回来（用户已经打过字或收起过它），收起期间复制了新的才显示。
      */
     private var clipboardBarSeen: Triple<List<com.kingzcheung.xime.clipboard.ClipboardItem>, Any?, String?>? = null
+
+    /**
+     * 删字后要给同音字候选时先让开的建议条：同音字优先占候选栏，选完、点叉或超时再放回来（#929）。
+     * 只有 [parkClipboardStrip] 记下的才放；条本来就没显示时一直为 null。
+     */
+    private var parkedClipboardStrip: CandidateState? = null
+
+    /** 把正在显示的建议条挪到一边，给同音字候选让位。主线程调用。 */
+    internal fun parkClipboardStrip(strip: CandidateState) {
+        if (!strip.isShowingRecentClipboard) return
+        parkedClipboardStrip = strip
+    }
+
+    /** 同音字候选用完（选中、点叉、超时）：把让开的建议条放回候选栏。主线程调用。 */
+    internal fun restoreParkedClipboardStrip() {
+        val strip = parkedClipboardStrip ?: return
+        parkedClipboardStrip = null
+        val current = candidateState.value
+        // 还有别的东西要用候选栏（编码、联想、英文待确认）就不抢，等它自己收掉再说。
+        if (current.isShowingRecentClipboard || current.isComposing || current.inputText.isNotEmpty() ||
+            current.associationCandidates.isNotEmpty() || current.pendingEnglishText.isNotEmpty()) return
+        candidateState.value = current.copy(
+            candidates = strip.candidates,
+            candidateComments = strip.candidateComments,
+            clipboardImage = strip.clipboardImage,
+            clipboardExtractedCount = strip.clipboardExtractedCount,
+            smsVerificationCode = strip.smsVerificationCode,
+            isShowingRecentClipboard = true,
+        )
+    }
     
     internal val feedbackManager = FeedbackManager(this)
 
@@ -4526,7 +4556,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     candidateState.value.pendingEnglishText, inputCommands.hasPendingCommands)) return@collect
             val image = clipboardManager.images.preview.value?.takeIf { showCopied && it.timestamp >= (items.maxOfOrNull { item -> item.timestamp } ?: 0) }
             val seen = Triple(items, image, clipboardManager.verificationCode.value?.text)
-            if (seen == clipboardBarSeen) return@collect
+            // 打开「退格不删建议条」后，验证码那 10 秒里收起过键盘（失焦/切应用又回来）也照旧显示：
+            // 它没被用过就不算「给过了」。开关关着时和以前一样，不重复给。
+            val liveCode = items.firstOrNull()?.takeIf { it.text == clipboardManager.verificationCode.value?.text }
+            val reofferCode = com.kingzcheung.xime.clipboard.clipboardBarKeepsOnDelete(this@XimeInputMethodService) &&
+                liveCode != null && !candidateState.value.isShowingRecentClipboard
+            if (seen == clipboardBarSeen && !reofferCode) return@collect
             clipboardBarSeen = seen
             // combine 首次订阅会重放当前值，输入框初始化已经显示过同一条时不再清引擎。
             val state = candidateState.value
@@ -5422,6 +5457,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     private fun clearInputState() {
+        // 换输入框/收起键盘：让开的建议条作废，不带到下一个框（#929）。
+        parkedClipboardStrip = null
         deleteDragGeneration++
         deleteDragActive.value = false
         newInputGeneration()

@@ -45,6 +45,7 @@ import com.kingzcheung.xime.clipboard.ClipboardGroupStore
 import com.kingzcheung.xime.clipboard.ClipboardImages
 import com.kingzcheung.xime.clipboard.ImageAccessActivity
 import com.kingzcheung.xime.settings.PerformanceCosts
+import com.kingzcheung.xime.clipboard.CLIPBOARD_BAR_KEEP_ON_DELETE_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_IMAGE_HEIGHT_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_SHOW_IN_BAR_KEY
 import com.kingzcheung.xime.clipboard.clipboardShowsInCandidateBar
@@ -242,9 +243,21 @@ private fun ClipboardPasteSettings() {
     val prefs = remember(context) { context.getSharedPreferences("clipboard_board", Context.MODE_PRIVATE) }
     // Same switch as the clipboard's own ⋯ menu (same preference).
     var closeAfterPaste by remember { mutableStateOf(clipboardClosesAfterPaste(prefs)) }
+    var keepBarOnDelete by remember { mutableStateOf(prefs.getBoolean(CLIPBOARD_BAR_KEEP_ON_DELETE_KEY, false)) }
     var showInBar by remember { mutableStateOf(clipboardShowsInCandidateBar(context)) }
     var pasteToTop by remember { mutableStateOf(prefs.getBoolean(CLIPBOARD_PASTE_TO_TOP_KEY, false)) }
     SettingsSection(title = "粘贴", content = {
+        // #929：默认关＝和以前一样（退格先收起建议条）；打开后才是「只删字、同音字优先、框空才收、验证码 10 秒」。
+        SettingsToggleItem(
+            icon = Icons.TwoTone.ContentPaste,
+            title = "退格不删建议条",
+            subtitle = "打开后：框里有字时退格只删字，同音字优先，框空了才收起建议条；验证码建议条改常驻 10 秒",
+            checked = keepBarOnDelete,
+            onCheckedChange = {
+                keepBarOnDelete = it
+                prefs.edit().putBoolean(CLIPBOARD_BAR_KEEP_ON_DELETE_KEY, it).apply()
+            },
+        )
         // 用户 11-20 转来的反馈：最新复制的内容要能选不显示。默认开，和以前一样。
         SettingsToggleItem(
             icon = Icons.TwoTone.ContentPaste,

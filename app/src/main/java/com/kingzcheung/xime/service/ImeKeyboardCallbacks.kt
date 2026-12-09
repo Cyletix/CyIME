@@ -175,6 +175,8 @@ internal fun rememberImeKeyboardCallbacks(
                     deletionRecovery = emptyList(),
                     pendingEnglishText = ""
                 )
+                // 点了叉：刚才让开的建议条放回来（#929）。
+                service.restoreParkedClipboardStrip()
             },
             onToggleDarkMode = { service.toggleDarkMode() },
             // 角标、长按、空格两侧标点键和符号面板上屏的符号：第三方方案把它当编码键时同样先交给 Rime（#87）。

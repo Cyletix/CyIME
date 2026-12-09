@@ -2106,7 +2106,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.CLEAR_BEFORE_CURSOR_ONLY_KEY, false)
                     // 「退格直接删字」同时管滑动清空（原「滑动清空时跳过联想」11-08 并入）。
                     val skipAssociation = SettingsPreferences.isDeleteSkipsAssociation(service)
-                    val scope = ClearAllScope.of(hasInputState(candState, includeAssociation = !skipAssociation), wholeField)
+                    // 打开「退格不删建议条」后建议条不算输入内容：上滑清空该清框里的字，不能只收起条（#929）。
+                    val keepBar = com.kingzcheung.xime.clipboard.clipboardBarKeepsOnDelete(service)
+                    val scopeState = if (keepBar) candState.copy(isShowingRecentClipboard = false) else candState
+                    val scope = ClearAllScope.of(hasInputState(scopeState, includeAssociation = !skipAssociation), wholeField)
                     service.lastClearedComposition = null
                     service.rimeEngine.discardClearUndo()
                     val savedPartials = service.t9PartialSegments.toList()
@@ -2153,15 +2156,20 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         // 清空 partial 累积，避免残留词被 buildT9DisplayState 拼进下一轮 preedit。
                         service.t9PartialSegments.clear()
                         endQueuedComposition()
+                        // 建议条留着：上滑清空只清框里的内容（#929）。开关关着时照旧清掉。
+                        val stripNow = if (keepBar) clipboardStripOnly(service.candidateState.value) else CandidateState()
                         service.candidateState.value = service.candidateState.value.copy(
-                            candidates = emptyList(),
-                            candidateComments = emptyList(),
+                            candidates = stripNow.candidates,
+                            candidateComments = stripNow.candidateComments,
                             associationCandidates = emptyList(),
                             pendingEnglishText = "",
                             englishFirstCompletionPending = false,
                             inputText = "",
                             isComposing = false,
-                            isShowingRecentClipboard = false,
+                            clipboardImage = stripNow.clipboardImage,
+                            clipboardExtractedCount = stripNow.clipboardExtractedCount,
+                            smsVerificationCode = stripNow.smsVerificationCode,
+                            isShowingRecentClipboard = stripNow.isShowingRecentClipboard,
                             candidateActions = emptyList()
                         )
                         var rejected: String? = null
@@ -3138,6 +3146,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val pending = if (nextWordPick && !autoSpace && picked != null && EnglishNextWords.key(picked) != null) picked else ""
         service.candidateState.value = service.candidateState.value.copy(
             pendingEnglishText = pending, associationCandidates = emptyList(), deletionRecovery = emptyList())
+        // 选了同音字：刚才让开的建议条放回来（#929）。
+        if (state.isDeletionRecovery) service.restoreParkedClipboardStrip()
         hardwareNavigation.clear()
         publishHardwareCandidateSelection()
         // 自动加了空格：光标前已是「词 + 空格」，直接出下一批（补全词也一样）。
@@ -3163,6 +3173,31 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (next === current) return
         service.candidateState.value = next
         if (current.isDeletionRecovery) service.maybeCollapseCandidatePage()
+        // 同音字收起了：刚才让开的建议条放回来（#929）。
+        service.restoreParkedClipboardStrip()
+    }
+
+    /** 框里彻底没内容（没选区、光标前一个字符也没有）。主线程调用；读不到时按「有内容」处理，不误收建议条。 */
+    private fun editorIsEmpty(): Boolean {
+        val ic = service.currentInputConnection ?: return false
+        return runCatching {
+            ic.getSelectedText(0).isNullOrEmpty() && ic.getTextBeforeCursor(1, 0).isNullOrEmpty()
+        }.getOrDefault(false)
+    }
+
+    /** 框里已经空了、这一下退格按设置收起候选栏上的建议条。主线程调用。 */
+    private fun dismissClipboardStrip() {
+        // 验证码那种会自动复制的：这一下算用过了，换个输入框也不要再冒出来。
+        if (service.candidateState.value.smsVerificationCode != null) service.clipboardManager.dismissVerificationCode()
+        service.candidateState.value = service.candidateState.value.copy(
+            candidates = emptyList(),
+            candidateComments = emptyList(),
+            clipboardImage = null,
+            clipboardExtractedCount = 0,
+            smsVerificationCode = null,
+            isShowingRecentClipboard = false,
+        )
+        service.maybeCollapseCandidatePage()
     }
 
     /**
@@ -3277,6 +3312,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         // 先作废再读候选：联想恰好在两步之间送达时，要么算“在等”，要么已经看得到，不会落成删正文。
         val predictionWasPending = service.predictionManager.invalidatePendingPredictions()
         val candState = service.candidateState.value
+        // 「退格不删建议条」打开时条不算挡退格的候选（#929）；关着（默认）时和以前一样，退格先收起条。
+        val keepBar = com.kingzcheung.xime.clipboard.clipboardBarKeepsOnDelete(service)
+        val strip = if (keepBar) clipboardStripOnly(candState) else CandidateState()
         val target = deletionTarget(
             engineComposing = service.rimeEngine.compositionActiveForDeletion(),
             uiComposing = candState.isComposing || candState.inputText.isNotEmpty() || candState.preeditText.isNotEmpty(),
@@ -3285,9 +3323,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             // 删字后放回的那一组、打数字给的短语不挡退格：接着删照常删字（见 DeletionRecovery、DigitPhrases）。
             candidatesVisible = (candState.associationCandidates.isNotEmpty() && !candState.isDeletionRecovery &&
                 !candState.isDigitPhraseList) ||
-                candState.isShowingRecentClipboard,
+                (candState.isShowingRecentClipboard && !keepBar),
             predictionPending = predictionWasPending,
-        ).skippingAssociation(SettingsPreferences.isDeleteSkipsAssociation(service), candState.isShowingRecentClipboard)
+        ).skippingAssociation(SettingsPreferences.isDeleteSkipsAssociation(service),
+            candState.isShowingRecentClipboard && !keepBar)
         if (target == DeletionTarget.WAIT) return
         if (hold?.allowsDeletion(target.consumesImeContent) == false) return
         if (target == DeletionTarget.COMPOSITION && chineseGlideDeleteEnabled()) {
@@ -3356,10 +3395,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         service.sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
                         service.candidateState.value = service.candidateState.value.copy(
                             pendingEnglishText = "",
-                            candidates = emptyList(),
-                            candidateComments = emptyList(),
+                            candidates = strip.candidates,
+                            candidateComments = strip.candidateComments,
                             associationCandidates = emptyList(),
-                            isShowingRecentClipboard = false,
+                            clipboardImage = strip.clipboardImage,
+                            clipboardExtractedCount = strip.clipboardExtractedCount,
+                            smsVerificationCode = strip.smsVerificationCode,
+                            isShowingRecentClipboard = strip.isShowingRecentClipboard,
                             candidateActions = emptyList()
                         )
                     }
@@ -3422,6 +3464,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 // 一次编辑器操作内完成删除和发布。撤销学习可能阻塞，不能等它结束后再回写旧候选。
                 val rejected = withEditor {
                     if (owner != service.uiState.value.inputSessionId) return@withEditor null
+                    // 框里彻底空了：这一下退格才收起建议条（「退格不删建议条」开着、条还在时）。框里还有字就删字。
+                    if (strip.isShowingRecentClipboard && editorIsEmpty()) {
+                        dismissClipboardStrip()
+                        return@withEditor null
+                    }
                     val word = rejectedCommitBefore(clearing = false)
                     val digitsBefore = if (candState.isDigitPhraseList) digitPhraseContext() else null
                     val offer = SettingsPreferences.isDeleteRecovery(service) &&
@@ -3440,10 +3487,19 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             if (it.isNotEmpty()) service.predictionManager.replaceCommittedText(remaining)
                         }
                     }.orEmpty()
+                    if (recovery.isNotEmpty()) {
+                        // 同音字优先：建议条先躲开，选中同音字、点叉或超时再放回来（#929）。
+                        service.parkClipboardStrip(strip)
+                    }
                     service.candidateState.value = current.copy(
-                        candidates = emptyList(), candidateComments = emptyList(),
+                        candidates = if (recovery.isEmpty()) strip.candidates else emptyList(),
+                        candidateComments = if (recovery.isEmpty()) strip.candidateComments else emptyList(),
                         associationCandidates = recovery, deletionRecovery = recovery,
-                        digitPhrases = emptyList(), digitPhraseText = "", isShowingRecentClipboard = false,
+                        digitPhrases = emptyList(), digitPhraseText = "",
+                        clipboardImage = if (recovery.isEmpty()) strip.clipboardImage else null,
+                        clipboardExtractedCount = if (recovery.isEmpty()) strip.clipboardExtractedCount else 0,
+                        smsVerificationCode = if (recovery.isEmpty()) strip.smsVerificationCode else null,
+                        isShowingRecentClipboard = recovery.isEmpty() && strip.isShowingRecentClipboard,
                         candidateFocus = null,
                     )
                     if (recovery.isNotEmpty()) {
@@ -3452,7 +3508,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         }, DeletionRecovery.VISIBLE_MS)
                     }
                     digitsBefore?.let { refreshDigitPhrasesAfterDelete(it.dropLastCharacter()) }
-                    service.maybeCollapseCandidatePage()
+                    // 开关关着时照上游一律收起；打开时建议条留着，收起页面会把条也带走，所以只在没有同音字时收。
+                    if (!keepBar || recovery.isEmpty()) service.maybeCollapseCandidatePage()
                     word
                 }
                 rejected?.let(::unlearnRejectedCommit)
@@ -3782,20 +3839,26 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
      * 输入框模式清 composing 区；T9 方案重置左侧候选区（其他键盘无左栏，跳过）。
      */
     private suspend fun clearInputStateForKeys(keepInlineText: Boolean = false) {
+        // 打开「退格不删建议条」后：上滑清空、清空编码只清输入内容，候选栏上的建议条留着（#929）。
+        val strip = if (com.kingzcheung.xime.clipboard.clipboardBarKeepsOnDelete(service))
+            clipboardStripOnly(service.candidateState.value) else CandidateState()
         service.predictionManager.invalidatePendingPredictions()
         service.calculatorEngine.clear()
         updateCalculatorCandidates()
         service.t9PartialSegments.clear()
         endQueuedComposition()
         service.candidateState.value = service.candidateState.value.copy(
-            candidates = emptyList(),
-            candidateComments = emptyList(),
+            candidates = strip.candidates,
+            candidateComments = strip.candidateComments,
             associationCandidates = emptyList(),
             pendingEnglishText = "",
             inputText = "",
             preeditText = "",
             isComposing = false,
-            isShowingRecentClipboard = false,
+            clipboardImage = strip.clipboardImage,
+            clipboardExtractedCount = strip.clipboardExtractedCount,
+            smsVerificationCode = strip.smsVerificationCode,
+            isShowingRecentClipboard = strip.isShowingRecentClipboard,
             candidateActions = emptyList(),
             expandedCandidates = emptyList(),
             expandedCandidatesLoaded = false,
