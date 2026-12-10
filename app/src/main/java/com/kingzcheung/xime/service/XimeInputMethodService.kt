@@ -4548,9 +4548,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         // 重启输入（没经过 onFinishInput）时编码还在，先记下；接不上原框再看新框里是不是带着它（InlineHandoff）。
         captureInlineHandoff()
+        // #648 输入框建议的语言在这里解析一次（没建议的框直接 null，不读偏好），下面的续接判断、进框会话都用这一份。
+        val hint = EditorHintLocales.resolve(attribute, this)
         // 宿主在打拼音时重启了同一个输入框（QQ 留言板等每改一次字就重设文字）：编码原样还在就接着打。
         val resumingAfterLock = lockCompositionSuspended
-        if (resumeCompositionAfterRestart(attribute, restarting, resumingAfterLock)) {
+        if (resumeCompositionAfterRestart(attribute, restarting, resumingAfterLock, hint)) {
             inlineHandoff = null
             clipboardBarObserver.update(imeWindowShown, ::clipboardManager.isInitialized)
             lockCompositionSuspended = false
@@ -4625,7 +4627,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         setInputLifecycleResumed(true)
         loadDarkModePreference()
 
-        val editorPresentation = beginEditorField(attribute, restarting)
+        val editorPresentation = beginEditorField(attribute, restarting, hint)
         // 新输入框从框架给的初始光标开始记；刚撤掉过定格的编码时光标已变，等宿主报来。密码框、终端不记。
         (currentInputConnection as? TrackedInputConnection)?.memory?.started(
             if (detachedComposition == null) attribute?.initialSelStart ?: -1 else -1,
@@ -5641,7 +5643,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     /** uiState 的方案已换、空格上的方案名还是旧的；输入框准备好后重读名字。只在主线程读写。 */
     internal var schemaNameStale = false
 
-    private fun beginEditorField(attribute: EditorInfo?, restarting: Boolean): EditorSessionPresentation {
+    private fun beginEditorField(attribute: EditorInfo?, restarting: Boolean,
+        hint: EditorHintLocales.Hint? = null): EditorSessionPresentation {
         // 敏感输入框（密码等）判定；插件派发读同一结果，这里只重置 composing 去重
         pluginEvents.onStartInput()
         privacy.beginEditor(attribute)
@@ -5652,7 +5655,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         TerminalEditor.active = EditorInfoClassifier.isTerminalEditor(attribute)
         return editorInputPolicy.begin(attribute, restarting, uiState.value.isAsciiMode, uiState.value.currentSchemaId,
             addressEnglish = SettingsPreferences.getPrefsPublic(this).getBoolean(
-                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ADDRESS_FIELDS_ENGLISH_KEY, true))
+                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ADDRESS_FIELDS_ENGLISH_KEY, true),
+            hint = hint)
     }
 
     private fun clearInputState() {
@@ -6034,9 +6038,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      * 宿主在拼音组合中重启同一个输入框（文字一变就 setText、改回车键等），框架已把编码定格成普通文字。
      * 原来一律撤掉编码、清空拼音，宿主每打一个字母重启一次时就是「打一两个字母全没了」。
      * 编码原样还在原处时把它重新标成组合区，拼音、候选和引擎都不动，接着打。
-     * 换了框、成了密码/网址/数字等框、不在打拼音、找不到原编码时返回 false，照原来的流程重启。
+     * 换了框、成了密码/网址/数字等框、换了建议语言（#648 换题换课）、不在打拼音、找不到原编码时返回 false，照原来的流程重启。
      */
-    private fun resumeCompositionAfterRestart(attribute: EditorInfo?, restarting: Boolean, afterLock: Boolean = false): Boolean {
+    private fun resumeCompositionAfterRestart(attribute: EditorInfo?, restarting: Boolean, afterLock: Boolean = false,
+        hint: EditorHintLocales.Hint? = null): Boolean {
         val code = inlineComposition.text
         val ic = currentInputConnection
         val last = lastEditorIdentity
@@ -6045,6 +6050,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             attribute.packageName.isNullOrEmpty() || attribute.packageName != last.first || attribute.fieldId != last.second ||
             (afterLock && attribute.inputType != last.third) ||
             editorInputPolicy.field.scoped || EditorFieldPolicy.from(attribute).scoped ||
+            // #648 宿主在打字中间换了建议语言（同一个框换题、换课）：不算同一个会话接着打，
+            // 走完整流程把语言切过去；编码照重启输入的常规处理撤掉，不留在旧语言里。
+            hint != editorInputPolicy.hint ||
             EditorInfoClassifier.isSecretEditor(attribute) || EditorInfoClassifier.isTerminalEditor(attribute) ||
             state.inputTarget.isInternal || state.isVoiceMode || voiceRecordingStarted) return false
         val selStart = attribute.initialSelStart
@@ -6058,7 +6066,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             // 框里没有我们写的编码，宿主的初始光标可信：之后的编码、上屏从这里接着写。
             (ic as? TrackedInputConnection)?.memory?.started(selStart, selEnd, enabled = true)
             inlineComposition.selectionReported(selStart, selEnd, -1, -1)
-            continueFieldAfterRestart(attribute, restarting)
+            continueFieldAfterRestart(attribute, restarting, hint)
             FileLogger.w("InputLifecycle", "composition kept after restart: composing=${candidateState.value.isComposing} " +
                 "queued=${inputCommands.hasPendingCommands}")
             voiceHostCaretBefore = -1
@@ -6088,7 +6096,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             } finally { ic.endBatchEdit() }
         }.getOrDefault(false)
         if (!adopted) return false
-        continueFieldAfterRestart(attribute, restarting)
+        continueFieldAfterRestart(attribute, restarting, hint)
         // 只记长度与位置，不记文字内容。
         FileLogger.w("InputLifecycle", "inline composition resumed after restart: len=${code.length} " +
             "sel=$selStart/$selEnd at=${region.start}")
@@ -6096,9 +6104,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     /** 接着用上一个连接里的输入会话：只换成新连接的框属性，拼音、候选、队列都不动。 */
-    private fun continueFieldAfterRestart(attribute: EditorInfo, restarting: Boolean) {
+    private fun continueFieldAfterRestart(attribute: EditorInfo, restarting: Boolean, hint: EditorHintLocales.Hint? = null) {
         lastEditorIdentity = Triple(attribute.packageName, attribute.fieldId, attribute.inputType)
-        beginEditorField(attribute, restarting)
+        beginEditorField(attribute, restarting, hint)
         englishEditorReadCapability.clear()
         uiState.value = uiState.value.copy(cursorAnchor = null, editorBounds = null)
         updateHardwareKeyboardConnection()

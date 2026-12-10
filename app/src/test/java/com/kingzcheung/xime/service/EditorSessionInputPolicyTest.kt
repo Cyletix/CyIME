@@ -375,4 +375,78 @@ class EditorSessionInputPolicyTest {
         assertTrue(policy.typedLiteral("a中").isEmpty())
         assertTrue(policy.typedLiteral("\n").isEmpty())
     }
+
+    /** #648 Duolingo、Anki 一类的应用给输入框设了建议语言（imeHintLocales）：进框就切，只对这个框生效。 */
+    @Test fun hintLocalesEnterTheSuggestedLanguageAndRestoreOnLeaving() {
+        val session = EditorSessionInputPolicy()
+        val answer = editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        val entered = session.begin(answer, false, false, "rime_ice",
+            hint = EditorHintLocales.Hint(com.kingzcheung.xime.settings.InputLanguage.JAPANESE, "japanese"))
+        assertEquals(EditorSessionPresentation(false, "japanese"), entered)
+        assertTrue(session.scoped)
+        assertFalse(session.directInput)
+        assertFalse(session.locksNativeInput)
+        // 语言键仍能在这个框里换语言（换成英文直接输入），同一框重启不丢。
+        assertTrue(session.choose(true))
+        assertEquals(EditorSessionPresentation(true, "japanese"),
+            session.begin(answer, true, true, "japanese",
+                hint = EditorHintLocales.Hint(com.kingzcheung.xime.settings.InputLanguage.JAPANESE, "japanese")))
+        // 离开后回到进框前的语言。
+        val left = session.begin(editor(InputType.TYPE_CLASS_TEXT, 2), false, true, "japanese")
+        assertEquals(EditorSessionPresentation(false, "rime_ice"), left)
+        assertFalse(session.scoped)
+        assertEquals(false, session.engineAsciiOverride())
+    }
+
+    /** #648 建议英文：进框就是英文直接输入；密码框那些照旧由字段用途决定，建议不进门。 */
+    @Test fun englishHintLocalesEnterDirectEnglishAndRestoreThePreviousLanguageOnLeaving() {
+        val session = EditorSessionInputPolicy()
+        val english = editor(InputType.TYPE_CLASS_TEXT)
+        val entered = session.begin(english, false, false, "rime_ice",
+            hint = EditorHintLocales.Hint(com.kingzcheung.xime.settings.InputLanguage.ENGLISH, null))
+        assertTrue(entered.isAsciiMode)
+        assertTrue(session.scoped)
+        assertFalse(session.locksNativeInput)
+        // 英文框里也能切回中文（只对这个框），同一框重启不丢。
+        assertTrue(session.choose(false, "rime_ice"))
+        assertFalse(session.begin(english, true, false, "rime_ice",
+            hint = EditorHintLocales.Hint(com.kingzcheung.xime.settings.InputLanguage.ENGLISH, null)).isAsciiMode)
+        // 离开后恢复原来的语言状态。
+        val left = session.begin(editor(InputType.TYPE_CLASS_TEXT, 2), false, false, "rime_ice")
+        assertFalse(left.isAsciiMode)
+        assertEquals("rime_ice", left.currentSchemaId)
+        assertFalse(session.scoped)
+        assertEquals(false, session.engineAsciiOverride())
+    }
+
+    /** #648 应用在同一个框上换了建议语言（换课、换题）：跟着换，不困在旧建议里。 */
+    @Test fun changedHintLocalesOnTheSameFieldReswitchTheLanguage() {
+        val session = EditorSessionInputPolicy()
+        val field = editor(InputType.TYPE_CLASS_TEXT)
+        session.begin(field, false, false, "rime_ice",
+            hint = EditorHintLocales.Hint(com.kingzcheung.xime.settings.InputLanguage.JAPANESE, "japanese"))
+        assertEquals("japanese", session.schemaOverride)
+        val reswitched = session.begin(field, true, false, "japanese",
+            hint = EditorHintLocales.Hint(com.kingzcheung.xime.settings.InputLanguage.KOREAN, "korean"))
+        assertEquals(EditorSessionPresentation(false, "korean"), reswitched)
+        assertEquals("korean", session.schemaOverride)
+        // 应用撤掉了建议（框还是那个框）：回到进框前的语言。
+        val restored = session.begin(field, true, false, "korean")
+        assertEquals(EditorSessionPresentation(false, "rime_ice"), restored)
+        assertNull(session.schemaOverride)
+        assertFalse(session.scoped)
+    }
+
+    /** #648 从建议语言的框再进密码框：照旧英文；从密码框出来，回到建议语言之前记下的原语言。 */
+    @Test fun hintLocaleSessionsChainWithScopedFieldsLikeScopedOnesDo() {
+        val session = EditorSessionInputPolicy()
+        session.begin(editor(InputType.TYPE_CLASS_TEXT, 1), false, false, "rime_ice",
+            hint = EditorHintLocales.Hint(com.kingzcheung.xime.settings.InputLanguage.JAPANESE, "japanese"))
+        val password = editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, 2)
+        assertTrue(session.begin(password, false, false, "japanese").isAsciiMode)
+        assertTrue(session.directInput)
+        val restored = session.begin(editor(InputType.TYPE_CLASS_TEXT, 3), false, true, "japanese")
+        assertEquals(EditorSessionPresentation(false, "rime_ice"), restored)
+        assertFalse(session.scoped)
+    }
 }

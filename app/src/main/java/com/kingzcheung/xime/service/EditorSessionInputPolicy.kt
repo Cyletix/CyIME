@@ -2,6 +2,7 @@ package com.kingzcheung.xime.service
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import com.kingzcheung.xime.settings.InputLanguage
 
 /** Field constraints belong to one editor session, never to the user's saved language/profile. */
 internal data class EditorFieldPolicy(
@@ -127,18 +128,24 @@ internal class EditorSessionInputPolicy {
     @Volatile var field = EditorFieldPolicy(); private set
     @Volatile var asciiOverride: Boolean? = null; private set
     @Volatile var schemaOverride: String? = null; private set
+    /** #648 应用给这个框建议的语言（EditorInfo.hintLocales）：进框期间语言只对本框生效，离开即恢复。 */
+    @Volatile var hint: EditorHintLocales.Hint? = null; private set
     @Volatile private var restoreAscii: Boolean? = null
     /** Search-or-address bars, and email/URL fields when 「网址、邮箱框自动切英文」 is off, keep the current language. */
     @Volatile private var keepsLanguage = false
     private var original: EditorSessionPresentation? = null
     private var editorIdentity: Triple<String?, Int, Int>? = null
 
-    val scoped: Boolean get() = this.field.scoped
+    /** 本框自己定了语言（密码/网址等字段，或 #648 的建议语言）：会话期间不写全局方案。 */
+    val scoped: Boolean get() = this.field.scoped || hint != null
     val locksNativeInput: Boolean get() = this.field.locksNativeInput
     val directInput: Boolean get() = this.field.scoped && this.field.kind != EditorFieldPolicy.Kind.SEARCH_OR_ADDRESS && asciiOverride == true
 
     fun begin(info: EditorInfo?, restarting: Boolean, currentAscii: Boolean, currentSchema: String,
-        addressEnglish: Boolean = true): EditorSessionPresentation {
+        addressEnglish: Boolean = true,
+        // #648 应用建议的语言（imeHintLocales）：服务在 onStartInput 里解析好传进来（XimeInputMethodService），
+        // 不在参数默认值里隐式解析，也不用全局注册的上下文。
+        hint: EditorHintLocales.Hint? = null): EditorSessionPresentation {
         val identity = info?.let { Triple(it.packageName, it.fieldId, it.inputType) }
         val next = EditorFieldPolicy.from(info)
         // Browsers can restart a named navigation bar as a new connection and change
@@ -146,25 +153,31 @@ internal class EditorSessionInputPolicy {
         val sameNavigationBar = next.kind == EditorFieldPolicy.Kind.SEARCH_OR_ADDRESS && field == next &&
             identity != null && !identity.first.isNullOrEmpty() && (restarting || identity.second > 0) &&
             editorIdentity?.first == identity.first && editorIdentity?.second == identity.second
-        if ((restarting && identity == editorIdentity && field == next) || sameNavigationBar) {
+        if ((restarting && identity == editorIdentity && field == next && this.hint == hint) || sameNavigationBar) {
             editorIdentity = identity
             return EditorSessionPresentation(asciiOverride ?: currentAscii, schemaOverride ?: currentSchema)
         }
-        val wasScoped = field.scoped
+        val wasSessionScoped = field.scoped || this.hint != null
         val previous = original ?: EditorSessionPresentation(currentAscii, currentSchema)
         field = next
         editorIdentity = identity
-        schemaOverride = null
+        schemaOverride = hint?.schemaId
+        this.hint = hint
         keepsLanguage = next.kind == EditorFieldPolicy.Kind.SEARCH_OR_ADDRESS ||
             next.kind == EditorFieldPolicy.Kind.ADDRESS && !addressEnglish
         asciiOverride = when {
-            !next.scoped -> null
-            keepsLanguage -> previous.isAsciiMode.takeIf { wasScoped }
+            !next.scoped -> when {
+                // #648 建议英文：进框就给英文直接输入；建议别的语言：不带英文模式。
+                hint?.language == InputLanguage.ENGLISH -> true
+                hint != null -> false
+                else -> null
+            }
+            keepsLanguage -> previous.isAsciiMode.takeIf { wasSessionScoped }
             else -> true
         }
-        restoreAscii = previous.isAsciiMode.takeIf { wasScoped && !field.scoped }
-        original = previous.takeIf { field.scoped }
-        return EditorSessionPresentation(asciiOverride ?: previous.isAsciiMode, previous.currentSchemaId)
+        restoreAscii = previous.isAsciiMode.takeIf { wasSessionScoped && !next.scoped }
+        original = previous.takeIf { next.scoped || hint != null }
+        return EditorSessionPresentation(asciiOverride ?: previous.isAsciiMode, schemaOverride ?: previous.currentSchemaId)
     }
 
     /** Explicit internationalized email/URL input is allowed, and remains local to this field. */
