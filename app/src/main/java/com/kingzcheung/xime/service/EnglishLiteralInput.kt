@@ -91,14 +91,41 @@ internal fun spellingWithoutAutoCap(input: String): String =
 /** 英文单词方案选词后自动加的空格只跟在词后面：候选里没有字母（标点、数字、符号）不加。 */
 internal fun takesWordsAutoSpace(text: String): Boolean = text.isNotEmpty() && text.any { it.isLetter() } && !text.last().isWhitespace()
 
-/** 「首字母大写」：英文和西、德、法、意、俄语键盘共用这一个开关（键名沿用英文时的旧名，已有的开关状态不变）。 */
+/** 「首字母大写」旧布尔键：只在没存过三选一的新键 [ENGLISH_SENTENCE_CAPS_MODE] 时当迁移依据（true 自动大写，false 旧默认不自动大写）。 */
 internal const val ENGLISH_SENTENCE_CAPS = "english_sentence_caps"
+
+/**
+ * 「首字母大写」的三个选项（12-09 三选一）：
+ * - [ALWAYS] 自动大写：不看输入框声明，文字框就大写（旧版开关打开时的行为）。
+ * - [FOLLOW_FIELD] 跟随输入框设定：只在输入框自己声明了句首大写（TYPE_TEXT_FLAG_CAP_SENTENCES）的框里大写，
+ *   恢复 12-04 之前的老规则；没声明的框连开头符号回退也不做。
+ * - [NEVER] 不自动大写：关（旧版开关关闭时的行为，也是旧版默认值，新版默认不变）。
+ */
+enum class SentenceCapsMode(val prefValue: String, val label: String) {
+    ALWAYS("on", "自动大写"),
+    FOLLOW_FIELD("follow", "跟随输入框设定"),
+    NEVER("off", "不自动大写");
+
+    companion object {
+        /** 读三选一：新键存了合法值就只认新键；没存过或值不对时按旧布尔键 [ENGLISH_SENTENCE_CAPS] 迁移（true 自动大写，false 旧默认不自动大写）。 */
+        fun fromPrefs(prefs: android.content.SharedPreferences): SentenceCapsMode =
+            entries.firstOrNull { it.prefValue == prefs.getString(ENGLISH_SENTENCE_CAPS_MODE, null) }
+                ?: if (prefs.getBoolean(ENGLISH_SENTENCE_CAPS, false)) ALWAYS else NEVER
+    }
+}
+
+/** 「首字母大写」三选一的设置键（on / follow / off，见 [SentenceCapsMode]）。 */
+internal const val ENGLISH_SENTENCE_CAPS_MODE = "english_sentence_caps_mode"
+
+/** 逻辑层读「首字母大写」三选一；设置界面由 KeyboardInputPreferences.read 用同一套 [SentenceCapsMode.fromPrefs] 读。 */
+internal fun englishSentenceCapsMode(context: Context): SentenceCapsMode =
+    SentenceCapsMode.fromPrefs(SettingsPreferences.getPrefsPublic(context))
 
 /**
  * Ask the editor about the real insertion point, including text the user moved into or selected.
  * [wordStart]：光标前不是正在打的词，才再看一眼光标前是不是 ¿ ¡ « „ 这些句首开头符号（打到词中间不多读输入框）。
  */
-/** 句首自动大写能用在这个输入框：文字框，且不是网址、邮箱、密码框。不看输入框有没有声明 CAP_SENTENCES。 */
+/** 句首自动大写能用的输入框：文字框，且不是网址、邮箱、密码框；这一点三种模式都一样，声明不看模式。 */
 internal fun sentenceCapsField(inputType: Int): Boolean {
     if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
     return when (inputType and InputType.TYPE_MASK_VARIATION) {
@@ -110,10 +137,14 @@ internal fun sentenceCapsField(inputType: Int): Boolean {
 }
 
 internal fun englishSentenceStart(context: Context, connection: InputConnection?, inputType: Int, wordStart: Boolean = false): Boolean {
-    // 只跟设置走（12-04 他）：微信、QQ 这类输入框不声明 CAP_SENTENCES，开关开着也照样大写；
-    // 只有不是文字框，或网址、邮箱、密码框才不大写。
     if (!sentenceCapsField(inputType)) return false
-    if (!SettingsPreferences.getPrefsPublic(context).getBoolean(ENGLISH_SENTENCE_CAPS, false)) return false
+    // 「自动大写」只跟设置走（12-04 他）：不看输入框有没有声明 CAP_SENTENCES，开着都照样大写；
+    // 「跟随输入框设定」回到老规则：输入框自己声明了句首大写才大写，没声明的连开头符号回退也不做。
+    when (englishSentenceCapsMode(context)) {
+        SentenceCapsMode.NEVER -> return false
+        SentenceCapsMode.FOLLOW_FIELD -> if (inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES == 0) return false
+        SentenceCapsMode.ALWAYS -> {}
+    }
     val sentences = TextUtils.CAP_MODE_SENTENCES
     return try {
         // TextUtils returns CAP_MODE_WORDS at the start of a paragraph even when only

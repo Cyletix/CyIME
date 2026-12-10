@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import com.kingzcheung.xime.service.CandidateState
 import com.kingzcheung.xime.service.PredictionManager
+import com.kingzcheung.xime.service.SentenceCapsMode
 import com.kingzcheung.xime.service.TrackedInputConnection
 import com.kingzcheung.xime.service.commitEnglishCompletion
 import com.kingzcheung.xime.service.commitAssociationSelection
@@ -28,7 +29,7 @@ import com.kingzcheung.xime.viewmodel.KeyboardViewModel
 
 /** Called after tapping the real settings row. Writes only to this process's EditText. */
 fun verifyEnglishEditor(app: Application, enabled: Boolean) {
-    check(KeyboardInputPreferences.read(app).englishSentenceCaps == enabled)
+    check((KeyboardInputPreferences.read(app).englishSentenceCapsMode == SentenceCapsMode.ALWAYS) == enabled)
     val editor = EditText(app)
     editor.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
     val connection = checkNotNull(editor.onCreateInputConnection(EditorInfo()))

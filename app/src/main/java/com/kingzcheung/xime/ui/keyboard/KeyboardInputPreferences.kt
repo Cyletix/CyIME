@@ -162,7 +162,8 @@ data class KeyboardInputPreferences(
     /** 底排 123 在左、!@# 在右（#499，默认关），见 [com.kingzcheung.xime.keyboard.modeSlotOrder]。 */
     val swapModeKeys: Boolean = false,
     val handwritingWubiHints: Boolean = false,
-    val englishSentenceCaps: Boolean = false,
+    /** 「首字母大写」三选一（12-09）：自动大写、跟随输入框设定（只在大写标志声明的框里）、不自动大写；默认不自动大写（旧默认）。 */
+    val englishSentenceCapsMode: com.kingzcheung.xime.service.SentenceCapsMode = com.kingzcheung.xime.service.SentenceCapsMode.NEVER,
     /** 逗号键分词（默认关）：空格旁的标点键左下角放 '，打拼音时它和字母键角标里的 ' 都是分词，见 [syllableSplitActive]。 */
     val syllableSplitKey: Boolean = false,
     /** Shift 键分词（默认关）：打拼音时点 Shift 插入 '，键面写「分词」；没在打拼音时照旧大小写。 */
@@ -528,7 +529,7 @@ data class KeyboardInputPreferences(
                 JAPANESE_KANJI_KEY, KOREAN_HANJA_KEY, CANTONESE_CHARACTERS_KEY,
                 "fourteen_letter_swipe", "fourteen_letter_swipe_dp", SYMBOL_SWIPE_DP_KEY, "reverse_symbol_swipe", CLEAR_ALL_WHILE_COMPOSING_KEY, CLEAR_BEFORE_CURSOR_ONLY_KEY, SWIPE_DISTANCE_DELETE_KEY, com.kingzcheung.xime.keyboard.DeleteRepeatSpeed.KEY, REVERSE_DELETE_SWIPE_KEY, CLEAR_SWIPE_PERCENT_KEY, JAPANESE_LONG_VOWEL_KEY, "syllable_split_key", "shift_syllable_split", SHIFT_TAP_LOCKS_KEY, "kana_direction_hints", "flick_direction_disc", "flick_direction_disc_v2",
                 "glide_typing", "glide_typing_v2", "letter_long_press_menu", "t9_flick_letters", "t9_glide_typing", "language_key_hold_seconds", "language_key_hold_seconds_v2", LANGUAGE_KEY_IME_PICKER_KEY, "symbol_key_hold_seconds", "t9_candidate_drag_percent", T9_MERGE_ZERO_ENTER_KEY, STROKE_MERGE_ZERO_ENTER_KEY, T9_SPACE_UP_ZERO_KEY,
-                SettingsPreferences.KEY_HANDWRITING_WUBI_HINTS, "qwerty_stagger_mode", "qwerty_stagger_custom", "qwerty_comma_key", "qwerty_period_key", "qwerty_period_key_v2", "bottom_punctuation_swipe_up_v3", SWAP_MODE_KEYS_KEY, com.kingzcheung.xime.service.ENGLISH_SENTENCE_CAPS,
+                SettingsPreferences.KEY_HANDWRITING_WUBI_HINTS, "qwerty_stagger_mode", "qwerty_stagger_custom", "qwerty_comma_key", "qwerty_period_key", "qwerty_period_key_v2", "bottom_punctuation_swipe_up_v3", SWAP_MODE_KEYS_KEY, com.kingzcheung.xime.service.ENGLISH_SENTENCE_CAPS, com.kingzcheung.xime.service.ENGLISH_SENTENCE_CAPS_MODE,
                 DOUBLE_PINYIN_KEY_HINTS_KEY, DOUBLE_PINYIN_KEY_HINTS_WITH_CORNERS_KEY, DOUBLE_PINYIN_SEMICOLON_ON_SHIFT_KEY,
                 com.kingzcheung.xime.settings.SpellingPatches.AUX_CODE_KEY,
                 com.kingzcheung.xime.service.AuxCodeController.ENABLED_KEY,
@@ -593,7 +594,8 @@ data class KeyboardInputPreferences(
                 bottomPunctuationSwipeUp = prefs.getBoolean("bottom_punctuation_swipe_up_v3", true),
                 swapModeKeys = prefs.getBoolean(SWAP_MODE_KEYS_KEY, false),
                 handwritingWubiHints = prefs.getBoolean(SettingsPreferences.KEY_HANDWRITING_WUBI_HINTS, false),
-                englishSentenceCaps = prefs.getBoolean(com.kingzcheung.xime.service.ENGLISH_SENTENCE_CAPS, false),
+                // 「首字母大写」12-09 起三选一；没存过新键时按旧布尔键迁移：true 自动大写，false（旧默认）不自动大写。
+                englishSentenceCapsMode = com.kingzcheung.xime.service.SentenceCapsMode.fromPrefs(prefs),
                 qwertyCommaKey = prefs.getBoolean("qwerty_comma_key", true),
                 // 句号键 10-19 起默认开。旧键会被 save() 连同其他设置一起写成旧默认 false，
                 // 分不出是不是用户自己关的，所以只认新键；没有新键就是默认开。
@@ -801,7 +803,11 @@ data class KeyboardInputPreferences(
             .putFloat("qwerty_stagger_custom", qwertyStaggerCustom.coerceIn(QWERTY_STAGGER_MIN, QWERTY_STAGGER_MAX))
             .putBoolean("bottom_punctuation_swipe_up_v3", bottomPunctuationSwipeUp)
             .putBoolean(SWAP_MODE_KEYS_KEY, swapModeKeys)
-            .putBoolean(com.kingzcheung.xime.service.ENGLISH_SENTENCE_CAPS, englishSentenceCaps)
+            .putString(com.kingzcheung.xime.service.ENGLISH_SENTENCE_CAPS_MODE, englishSentenceCapsMode.prefValue)
+            // 旧布尔键照旧镜像写入，「跟随输入框设定」也算开：英文单词方案的句首判断（ImeKeyRouter）
+            // 读旧键先过这道闸，再走 capitalizeEnglishHere→englishSentenceStart 里同一套模式判断；
+            // 读只认新键，见 fromPrefs。旧版降级读到「跟随输入框设定」开关显示为开（旧版表达不了跟随语义）。
+            .putBoolean(com.kingzcheung.xime.service.ENGLISH_SENTENCE_CAPS, englishSentenceCapsMode != com.kingzcheung.xime.service.SentenceCapsMode.NEVER)
             .putBoolean("qwerty_comma_key", qwertyCommaKey)
             .putBoolean("qwerty_period_key_v2", qwertyPeriodKey)
             .putBoolean("syllable_split_key", syllableSplitKey)

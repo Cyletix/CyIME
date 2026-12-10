@@ -8,7 +8,8 @@ import org.mockito.kotlin.*
 class EnglishLiteralInputTest {
     private val sentenceField = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
 
-    /** 开关开着就大写，不看输入框有没有声明 CAP_SENTENCES（微信、QQ 不声明）；只有非文字框和网址、邮箱、密码框不大写。 */
+    /** 自动大写就大写，不看输入框有没有声明 CAP_SENTENCES；只有非文字框和网址、邮箱、密码框不大写。
+     *  这里用旧布尔键设置：旧版升级过来没存过新键时，true 迁移成自动大写，行为不变。 */
     @Test fun followsTheSettingInTextFieldsWithoutSentenceFlagButNotInUrlEmailPassword() {
         val app = mock<android.content.Context>()
         val editor = mock<android.view.inputmethod.InputConnection>()
@@ -49,6 +50,48 @@ class EnglishLiteralInputTest {
         val unsupported = requireNotNull(commitEnglishLetter(state, "l", false, { false }) { true })
         assertTrue(unsupported.associationCandidates.isEmpty())
     }
+    /** 12-09 三选一：跟随输入框设定只在声明了 CAP_SENTENCES 的框里大写；没声明的回到老规则，
+     *  连光标大写查询和开头符号回退都不做。 */
+    @Test fun followFieldModeCapitalizesOnlyWhereTheFieldDeclaresSentenceCaps() {
+        val app = mock<android.content.Context>()
+        val editor = mock<android.view.inputmethod.InputConnection>()
+        val prefs = mock<android.content.SharedPreferences>()
+        whenever(app.getSharedPreferences("kime_settings", 0)).thenReturn(prefs)
+        whenever(prefs.getString(ENGLISH_SENTENCE_CAPS_MODE, null)).thenReturn(SentenceCapsMode.FOLLOW_FIELD.prefValue)
+        whenever(editor.getCursorCapsMode(any())).thenReturn(android.text.TextUtils.CAP_MODE_SENTENCES)
+        whenever(editor.getTextBeforeCursor(any(), any())).thenReturn("«")
+        assertTrue(englishSentenceStart(app, editor, sentenceField, wordStart = true))
+        clearInvocations(editor)
+        assertFalse(englishSentenceStart(app, editor, InputType.TYPE_CLASS_TEXT, wordStart = true))
+        verify(editor, never()).getCursorCapsMode(any())
+        verify(editor, never()).getTextBeforeCursor(any(), any())
+        assertFalse(englishSentenceStart(app, editor, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, wordStart = true))
+    }
+
+    /** 旧布尔设置的兼容：没存过新键时按旧键迁移（true 自动大写、false 旧默认不自动大写），
+     *  存过合法的新键就只认新键；非法值当没存过，照旧按旧键走。 */
+    @Test fun legacyBooleanSettingMigratesToTheNewModes() {
+        val app = mock<android.content.Context>()
+        val editor = mock<android.view.inputmethod.InputConnection>()
+        val prefs = mock<android.content.SharedPreferences>()
+        whenever(app.getSharedPreferences("kime_settings", 0)).thenReturn(prefs)
+        whenever(editor.getCursorCapsMode(any())).thenReturn(android.text.TextUtils.CAP_MODE_SENTENCES)
+        // 没存过新键：旧键 true 迁移成自动大写，不带标志的框也大写。
+        whenever(prefs.getBoolean(ENGLISH_SENTENCE_CAPS, false)).thenReturn(true)
+        assertTrue(englishSentenceStart(app, editor, InputType.TYPE_CLASS_TEXT, wordStart = true))
+        // 存过新键：旧键不再起作用。
+        whenever(prefs.getString(ENGLISH_SENTENCE_CAPS_MODE, null)).thenReturn(SentenceCapsMode.NEVER.prefValue)
+        assertFalse(englishSentenceStart(app, editor, InputType.TYPE_CLASS_TEXT, wordStart = true))
+        whenever(prefs.getString(ENGLISH_SENTENCE_CAPS_MODE, null)).thenReturn(SentenceCapsMode.ALWAYS.prefValue)
+        assertTrue(englishSentenceStart(app, editor, InputType.TYPE_CLASS_TEXT, wordStart = true))
+        // 旧键 false（旧默认）迁移成不自动大写；非法的新键值同样按旧键走。
+        whenever(prefs.getString(ENGLISH_SENTENCE_CAPS_MODE, null)).thenReturn(null)
+        whenever(prefs.getBoolean(ENGLISH_SENTENCE_CAPS, false)).thenReturn(false)
+        assertFalse(englishSentenceStart(app, editor, sentenceField, wordStart = true))
+        whenever(prefs.getString(ENGLISH_SENTENCE_CAPS_MODE, null)).thenReturn("broken")
+        assertFalse(englishSentenceStart(app, editor, sentenceField, wordStart = true))
+    }
+
     @Test fun sentenceCapsHonorsParagraphResponsesWithoutRequestingWordCapitalization() {
         val app = mock<android.content.Context>()
         val prefs = mock<android.content.SharedPreferences>()
@@ -85,7 +128,7 @@ class EnglishLiteralInputTest {
         val editor = mock<android.view.inputmethod.InputConnection>()
         whenever(app.getSharedPreferences("kime_settings", 0)).thenReturn(prefs)
         whenever(editor.getTextBeforeCursor(any(), any())).thenReturn("Да. «")
-        // 开关关着：俄语、西班牙语键盘也不自动大写，不碰输入框。
+        // 关着（旧布尔键 false 迁移成不自动大写）：俄语、西班牙语键盘也不自动大写，不碰输入框。
         assertFalse(englishSentenceStart(app, editor, sentenceField, wordStart = true))
         verifyNoInteractions(editor)
         whenever(prefs.getBoolean(ENGLISH_SENTENCE_CAPS, false)).thenReturn(true)

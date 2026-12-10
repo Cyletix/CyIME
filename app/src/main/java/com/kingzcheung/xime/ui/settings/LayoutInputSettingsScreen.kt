@@ -3,6 +3,7 @@ package com.kingzcheung.xime.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.twotone.SwapHoriz
 import androidx.compose.material.icons.twotone.OpenWith
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
@@ -88,11 +90,7 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                 LayoutInputCategory.Qwerty -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 // 邻键纠错、模糊音 11-01 搬到「语言与方案」（跟着方案走，九键和 26 键页不再各放一份）。
                 SettingsSection(title = "大小写", content = {
-                    SettingsToggleItem(Icons.TwoTone.Abc, "首字母大写",
-                        "英文等键盘句首字母自动大写",
-                        checked = settings.englishSentenceCaps, onCheckedChange = {
-                            settings = settings.copy(englishSentenceCaps = it); settings.save(context)
-                        })
+                    EnglishSentenceCapsSettings(settings) { settings = it; it.save(context) }
                 })
                 // 中英混输 12-01 起全拼、双拼、14 键都有（引擎 mixed_input.cc），九键与 14 键页放同一个开关。
                 SettingsSection(title = "混输", content = {
@@ -597,6 +595,42 @@ internal fun FuzzyPinyinSection() {
                     })
             }
         })
+    }
+}
+
+/**
+ * 「首字母大写」三选一（12-09）：自动大写、跟随输入框设定、不自动大写，单选样式同「卡片显示行数」。
+ * 旧版的开关状态原样迁到对应选项（开→自动大写，关→不自动大写），见 SentenceCapsMode.fromPrefs。
+ */
+@Composable
+private fun EnglishSentenceCapsSettings(
+    settings: com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences,
+    onChange: (com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences) -> Unit,
+) {
+    Column(Modifier.settingsSearchAnchor("首字母大写").fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text("首字母大写", style = MaterialTheme.typography.titleSmall)
+        Text("英文等键盘上，新句子、新段落第一个字母什么时候自动大写；网址、邮箱、密码框任何选项都不大写。",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        com.kingzcheung.xime.service.SentenceCapsMode.entries.forEach { mode ->
+            Row(Modifier.fillMaxWidth().testTag("english-sentence-caps:${mode.prefValue}")
+                .selectable(settings.englishSentenceCapsMode == mode, role = Role.RadioButton) {
+                    if (settings.englishSentenceCapsMode != mode) onChange(settings.copy(englishSentenceCapsMode = mode))
+                }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = settings.englishSentenceCapsMode == mode, onClick = null)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(mode.label, style = MaterialTheme.typography.titleSmall)
+                    Text(when (mode) {
+                        com.kingzcheung.xime.service.SentenceCapsMode.ALWAYS ->
+                            "不看输入框声明，句首就大写"
+                        com.kingzcheung.xime.service.SentenceCapsMode.FOLLOW_FIELD ->
+                            "只在应用自己声明了句首大写的输入框里生效"
+                        com.kingzcheung.xime.service.SentenceCapsMode.NEVER ->
+                            "从不自动大写"
+                    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
 
