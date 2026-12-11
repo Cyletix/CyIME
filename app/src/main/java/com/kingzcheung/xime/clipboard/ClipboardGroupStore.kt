@@ -171,7 +171,9 @@ class ClipboardGroupStore private constructor(context: Context) {
 
     /** 工具栏「常用语」：这次打开剪贴板落在排在最前的分组上；没有分组时照常是「全部」。 */
     fun openFirstGroup() {
-        clipboardTabs(state.value).firstOrNull { it is ClipboardTab.Group }?.let { setReturnTab(it.key) }
+        val target = clipboardTabs(state.value).firstOrNull { it is ClipboardTab.Group }
+            ?: ClipboardTab.Category(ClipboardFilter.ALL)
+        setReturnTab(target.key)
     }
 
     fun setReturnTab(key: String) {

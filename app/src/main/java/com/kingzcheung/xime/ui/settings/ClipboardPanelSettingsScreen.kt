@@ -5,23 +5,32 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.twotone.Bookmarks
 import androidx.compose.material.icons.twotone.ContentPaste
 import androidx.compose.material.icons.twotone.Folder
 import androidx.compose.material.icons.twotone.Sync
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -33,18 +42,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.kingzcheung.xime.clipboard.CLIPBOARD_DEFAULT_TAB_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_LAYOUT_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_PREVIEW_CHOICES
 import com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_PREVIEW_LINES_KEY
-import com.kingzcheung.xime.clipboard.clipboardListPreviewLines
 import com.kingzcheung.xime.clipboard.ClipboardGroupStore
 import com.kingzcheung.xime.clipboard.ClipboardImages
+import com.kingzcheung.xime.clipboard.ClipboardManager
 import com.kingzcheung.xime.clipboard.ImageAccessActivity
+import com.kingzcheung.xime.clipboard.clipboardDefaultTabLabel
+import com.kingzcheung.xime.clipboard.clipboardDefaultTabOptions
+import com.kingzcheung.xime.clipboard.clipboardListPreviewLines
 import com.kingzcheung.xime.clipboard.migrateClipboardDisplayPrefs
+import com.kingzcheung.xime.clipboard.resolveClipboardDefaultTabKey
 import com.kingzcheung.xime.settings.PerformanceCosts
 import com.kingzcheung.xime.clipboard.CLIPBOARD_BAR_KEEP_ON_DELETE_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_SHOW_IN_BAR_KEY
@@ -130,6 +147,8 @@ private fun ClipboardLookSettings(onNavigateToGroups: () -> Unit) {
     var listPreviewLines by remember { mutableStateOf(clipboardListPreviewLines(prefs.getInt(CLIPBOARD_LIST_PREVIEW_LINES_KEY, 1))) }
     var textPercent by remember { mutableStateOf(clipboardCardTextPercent(prefs.getInt(CLIPBOARD_CARD_TEXT_SIZE_KEY, 100))) }
     val groups by remember(context) { ClipboardGroupStore.getInstance(context) }.state.collectAsState()
+    var defaultTab by remember { mutableStateOf(prefs.getString(CLIPBOARD_DEFAULT_TAB_KEY, null)) }
+    var pickingDefaultTab by remember { mutableStateOf(false) }
     val images = remember(context) { ClipboardImages.getInstance(context) }
     // 和剪贴板 ⋯ 菜单里的「启用/关闭最近截图」是同一个值；去系统里给了权限回来时在 resume 里刷新。
     val screenshotsOn by images.photoAccess.collectAsState()
@@ -217,7 +236,56 @@ private fun ClipboardLookSettings(onNavigateToGroups: () -> Unit) {
             showArrow = true,
             status = groups.groups.size.takeIf { it > 0 }?.let { "$it 个" },
         )
+        SettingsItem(
+            icon = Icons.TwoTone.Bookmarks,
+            title = "默认打开分组",
+            subtitle = "每次打开剪贴板时显示哪个标签页",
+            onClick = { pickingDefaultTab = true },
+            status = clipboardDefaultTabLabel(defaultTab, groups),
+        )
     })
+    if (pickingDefaultTab) {
+        val selectedKey = resolveClipboardDefaultTabKey(defaultTab, groups)
+        val options = remember(groups) { clipboardDefaultTabOptions(groups) }
+        AlertDialog(
+            onDismissRequest = { pickingDefaultTab = false },
+            title = { Text("默认打开分组") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    options.forEach { (key, label) ->
+                        val selected = key == selectedKey
+                        val choose = {
+                            pickingDefaultTab = false
+                            defaultTab = key
+                            prefs.edit().apply {
+                                if (key == null) remove(CLIPBOARD_DEFAULT_TAB_KEY)
+                                else putString(CLIPBOARD_DEFAULT_TAB_KEY, key)
+                            }.apply()
+                            if (key != null) ClipboardManager.getInstance(context).clearBoardPosition()
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .selectable(selected = selected, role = Role.RadioButton, onClick = choose)
+                                .testTag("clipboard-default-tab:${key ?: "LAST"}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = selected, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(label, style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
+                                if (key == null) {
+                                    Text("打开时回到上次浏览的位置", style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pickingDefaultTab = false }) { Text("关闭") } },
+        )
+    }
 }
 
 @Composable

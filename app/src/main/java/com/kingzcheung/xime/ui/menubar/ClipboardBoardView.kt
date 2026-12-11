@@ -127,8 +127,12 @@ internal fun ConnectedClipboardBoard(
     val targetTab = returnTab ?: phrasesTab
     val normalBoard = liveQuery == null && boardQuery.isBlank() && !initialImages && !incognito && !phrases
     val pendingCopy by manager.pendingBoardCopy.collectAsState()
-    val resume = remember(manager, phrases) {
-        manager.boardPosition?.takeIf { normalBoard && targetTab == null && clipboardTabs(groups).any { tab -> tab.key == it.tabKey } }
+    val defaultTabKey = remember(prefs, groups) {
+        resolveClipboardDefaultTabKey(prefs.getString(CLIPBOARD_DEFAULT_TAB_KEY, null), groups)
+    }
+    val resume = remember(manager, phrases, defaultTabKey) {
+        if (defaultTabKey != null) null
+        else manager.boardPosition?.takeIf { normalBoard && targetTab == null && clipboardTabs(groups).any { tab -> tab.key == it.tabKey } }
     }
     DisposableEffect(manager) {
         if (resume != null) manager.restoreHistoryWindow(resume.historySize)
@@ -222,11 +226,11 @@ internal fun ConnectedClipboardBoard(
             closeAfterPaste = value
             prefs.edit().putBoolean(CLIPBOARD_CLOSE_AFTER_PASTE_KEY, value).apply()
         },
-        groups = groups, initialTabKey = targetTab,
+        groups = groups, initialTabKey = targetTab ?: defaultTabKey.takeIf { normalBoard },
         initialPosition = resume,
         newCopyAt = pendingCopy.takeIf { normalBoard && targetTab == null },
         onCopyLocated = manager::acknowledgeBoardCopy,
-        onRememberPosition = if (normalBoard) manager::rememberBoardPosition else null,
+        onRememberPosition = if (normalBoard && defaultTabKey == null) manager::rememberBoardPosition else null,
         // Source changes must not reuse grid animation state from the text-only board.
         galleryPhotosEnabled = galleryPhotosEnabled,
         onAssignGroup = groupStore::assign,

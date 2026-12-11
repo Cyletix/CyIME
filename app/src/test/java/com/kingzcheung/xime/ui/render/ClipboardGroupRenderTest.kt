@@ -262,6 +262,71 @@ class ClipboardGroupRenderTest {
         assertEquals(null, remaining.value)
     }
 
+    @Test fun defaultTabOpensConfiguredTabInsteadOfRememberingLastTab() {
+        val context = rule.activity
+        KeyboardThemes.initFromConfig(context)
+        val prefs = context.getSharedPreferences("clipboard_board", Context.MODE_PRIVATE)
+        val groupStore = ClipboardGroupStore.getInstance(context)
+        val manager = ClipboardManager.getInstance(context)
+        prefs.edit().clear().commit()
+        groupStore.state.value.groups.forEach { groupStore.delete(it.id) }
+        try {
+            // 即使之前在内存里记住过别的标签页，设置「默认回到全部」后也应直接打开「全部」。
+            manager.rememberBoardPosition(ClipboardBoardPosition("IMAGE", false, null, 0, 0, 0))
+            prefs.edit().putString(com.kingzcheung.xime.clipboard.CLIPBOARD_DEFAULT_TAB_KEY, "ALL").commit()
+            val visible = mutableStateOf(true)
+            rule.setContent {
+                if (visible.value) {
+                    XimeTheme(darkTheme = true) {
+                        ConnectedClipboardBoard(text, false, false,
+                            onBack = {}, onQuickSend = {}, onSelectText = {}, onRemoveText = {}, onAddQuick = {},
+                            onSplit = { _, _ -> }, onImageSelect = {}, onImageShare = { _, _ -> }, onSystemPaste = {},
+                            onPullRemote = null, modifier = Modifier.width(360.dp).height(220.dp))
+                    }
+                }
+            }
+            rule.onNodeWithTag("clipboard-filter:ALL").assertIsSelected()
+            // 切到「文本」后关闭再打开，应仍回到「全部」而不是记住「文本」。
+            rule.onNodeWithTag("clipboard-filter:TEXT").performScrollTo().performClick()
+            rule.onNodeWithTag("clipboard-filter:TEXT").assertIsSelected()
+            rule.runOnIdle { visible.value = false }
+            rule.waitForIdle()
+            rule.runOnIdle { visible.value = true }
+            rule.waitForIdle()
+            rule.onNodeWithTag("clipboard-filter:ALL").assertIsSelected()
+
+            // 设置为指定自建分组后，切走再重开应回到该分组。
+            groupStore.add("常用语")
+            val phrasesId = groupStore.state.value.groups.single { it.name == "常用语" }.id
+            prefs.edit().putString(com.kingzcheung.xime.clipboard.CLIPBOARD_DEFAULT_TAB_KEY, "group:$phrasesId").commit()
+            rule.runOnIdle { visible.value = false }
+            rule.waitForIdle()
+            rule.runOnIdle { visible.value = true }
+            rule.waitForIdle()
+            rule.onNodeWithTag("clipboard-filter:group:$phrasesId").assertIsSelected()
+
+            rule.onNodeWithTag("clipboard-filter:TEXT").performScrollTo().performClick()
+            rule.onNodeWithTag("clipboard-filter:TEXT").assertIsSelected()
+            rule.runOnIdle { visible.value = false }
+            rule.waitForIdle()
+            rule.runOnIdle { visible.value = true }
+            rule.waitForIdle()
+            rule.onNodeWithTag("clipboard-filter:group:$phrasesId").assertIsSelected()
+
+            // 删除原默认分组后，应安全回退到「全部」。
+            groupStore.delete(phrasesId)
+            rule.runOnIdle { visible.value = false }
+            rule.waitForIdle()
+            rule.runOnIdle { visible.value = true }
+            rule.waitForIdle()
+            rule.onNodeWithTag("clipboard-filter:ALL").assertIsSelected()
+        } finally {
+            groupStore.state.value.groups.forEach { groupStore.delete(it.id) }
+            prefs.edit().clear().commit()
+            com.kingzcheung.xime.clipboard.ClipboardTestReset.reset()
+        }
+    }
+
     @Test fun renderGroups() {
         val out = System.getenv("CYIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
