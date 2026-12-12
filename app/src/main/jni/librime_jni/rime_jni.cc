@@ -2304,11 +2304,14 @@ public:
         LOGI("setOption: %s = %s", option, value ? "true" : "false");
     }
 
-    void setNeighborMap(const char* value) {
+    void setNeighborMap(const char* value, const std::string& hints) {
         if (!rime || !session_id_) return;
         char existing[512] = {};
         rime->get_property(session_id_, "cyime_neighbors", existing, sizeof(existing));
         if (std::string(existing) != value) rime->set_property(session_id_, "cyime_neighbors", value);
+        char previous[84] = {};
+        rime->get_property(session_id_, "_cyime_touch_hints", previous, sizeof(previous));
+        if (hints != previous) rime->set_property(session_id_, "_cyime_touch_hints", hints.c_str());
     }
 
     // 组词前已上屏的文字（"\x1e" + 文字），九键词组模型用作第一个词的上文；空串表示未知。
@@ -4074,10 +4077,10 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetIncognito(
 
 // 读取 Rime 选项
 JNIEXPORT void JNICALL
-Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetNeighborMap(JNIEnv* env, jobject, jstring value) {
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetNeighborMap(JNIEnv* env, jobject, jstring value, jstring hints) {
     const char* encoded = env->GetStringUTFChars(value, nullptr);
     if (!encoded) return;
-    Rime::Instance().setNeighborMap(encoded);
+    Rime::Instance().setNeighborMap(encoded, CandidateUtf8(env, hints));
     env->ReleaseStringUTFChars(value, encoded);
 }
 
