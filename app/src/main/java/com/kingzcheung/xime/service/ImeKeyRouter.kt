@@ -3415,7 +3415,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         // 先作废再读候选：联想恰好在两步之间送达时，要么算“在等”，要么已经看得到，不会落成删正文。
         val predictionWasPending = service.predictionManager.invalidatePendingPredictions()
         val candState = service.candidateState.value
-        // 「退格不删建议条」打开时条不算挡退格的候选（#929）；关着（默认）时和以前一样，退格先收起条。
+        // 「退格不删建议条」打开时条不算挡退格的候选（#929）；关着（默认）时条照旧挡，
+        // 但「退格直接删字」开着时也照样跳过：那一下退格删字的同时收起条，不再先耗一下只收条（#929）。
         val keepBar = com.kingzcheung.xime.clipboard.clipboardBarKeepsOnDelete(service)
         val strip = if (keepBar) clipboardStripOnly(candState) else CandidateState()
         val target = deletionTarget(
@@ -3428,8 +3429,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 !candState.isDigitPhraseList) ||
                 (candState.isShowingRecentClipboard && !keepBar),
             predictionPending = predictionWasPending,
-        ).skippingAssociation(SettingsPreferences.isDeleteSkipsAssociation(service),
-            candState.isShowingRecentClipboard && !keepBar)
+        ).skippingAssociation(SettingsPreferences.isDeleteSkipsAssociation(service))
         if (target == DeletionTarget.WAIT) return
         if (hold?.allowsDeletion(target.consumesImeContent) == false) return
         if (target == DeletionTarget.COMPOSITION && consumeAuxDelete()) {
@@ -3462,6 +3462,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             withEditor {
                 if (owner != service.uiState.value.inputSessionId) return@withEditor
                 dismissDeletionRecovery()
+                // 框里彻底空了：这一下退格只收起建议条（「退格不删建议条」开着、条还在时）。框里还有字就删字。
+                if (strip.isShowingRecentClipboard && editorIsEmpty()) {
+                    dismissClipboardStrip()
+                    return@withEditor
+                }
                 val digitsBefore = if (candState.isDigitPhraseList) digitPhraseContext() else null
                 // 正在改的那串数字不按打的记（接着打时从输入框里重新读整串）；早就打完的那串这时记下。
                 finishNumberRunBeforeDelete()
@@ -3470,6 +3475,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 if (digitsBefore != null) refreshDigitPhrasesAfterDelete(digitsBefore.dropLastCharacter())
                 else if (candState.isDigitPhraseList) service.candidateState.value = service.candidateState.value.copy(
                     associationCandidates = emptyList(), digitPhrases = emptyList(), digitPhraseText = "")
+                // 「退格不删建议条」关着时：这一下退格删字的同时收起建议条，数字/符号键盘上不能只删字留着条（#929）。
+                if (candState.isShowingRecentClipboard && !keepBar) dismissClipboardStrip()
             }
         } else when {
             // 1. 英文待处理文本：逐个删除字符，重新加载联想
