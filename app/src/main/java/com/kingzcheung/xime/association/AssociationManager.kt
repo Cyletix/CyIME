@@ -90,6 +90,13 @@ object AssociationManager {
     fun recordInput(text: String, preceding: String = "", previousCommit: String = "", wordContext: String = "") {
         fusionEngine?.recordUserInput(text, preceding, previousCommit, wordContext)
     }
+
+    fun recordSelection(context: String, text: String) { fusionEngine?.recordSelection(context, text) }
+
+    internal fun compositionChoices(prefix: String?, repeatedOnly: Boolean = true): List<AssociationPreference> {
+        if (prefix.isNullOrEmpty() || com.kingzcheung.xime.settings.IncognitoState.active) return emptyList()
+        return fusionEngine?.compositionChoices(prefix, repeatedOnly).orEmpty()
+    }
     
     /** Keyboard hidden: save typed observations now (typing saves at most every 30 s). */
     fun flushLearning() {

@@ -246,6 +246,8 @@ data class CandidateBarCallbacks(
     val onSaveQuickActions: (() -> Unit)? = null,
     val onEditQuickActions: (() -> Unit)? = null,
     val allowSingleCharacterEdit: Boolean = false,
+    /** The caller retains the rendered engine snapshot and resolves it on the engine queue. */
+    val onCandidatePressSelect: ((Int) -> Unit)? = null,
 )
 
 /** 空间充足时均匀排布，项目溢出时保留完整触控尺寸并允许滚动。 */
@@ -302,7 +304,26 @@ fun CandidateBar(
     auxCodeShown: Boolean = false,
     auxCodeOpen: Boolean = false,
     onAuxCode: (() -> Unit)? = null,
+    selectionOwner: Any? = null,
 ) {
+    val pressLatch = remember { CandidatePressLatch() }
+    val incoming = CandidatePressFrame(state, callbacks, selectionOwner)
+    val latestFrame by rememberUpdatedState(incoming)
+    val frame = pressLatch.shown(incoming)
+    val state = frame.state
+    val callbacks = frame.callbacks.copy(
+        onCandidateSelect = { pressLatch.select(latestFrame, it) },
+        onAssociationSelect = frame.callbacks.onAssociationSelect?.let { _ ->
+            { index -> pressLatch.action(latestFrame) { it.onAssociationSelect?.invoke(index) } }
+        },
+        onCandidateLongPress = frame.callbacks.onCandidateLongPress?.let { _ ->
+            { index -> pressLatch.action(latestFrame) { it.onCandidateLongPress?.invoke(index) } }
+        },
+    )
+    val modifier = modifier.candidatePressLatch(pressLatch) { latestFrame }.drawWithContent {
+        drawContent()
+        pressLatch.drawn = frame
+    }
     // 自动填充建议（密码框、账号框里密码管理器给的账号）在未开始输入时优先显示，不被 30 秒内复制过的旧剪贴板预览挡住；点「<」收起后仍可看到剪贴板或工具栏。
     val autofillChips = if (state is CandidateBarState.Idle || state is CandidateBarState.ClipboardDisplay) inlineSuggestions else emptyList<Any>()
     val glass = LocalKeyboardInputPreferences.current.frostedGlass

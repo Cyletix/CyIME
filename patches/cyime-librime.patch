@@ -2232,7 +2232,7 @@ index 56d4eef1..4fa85592 100644
  
    uint32_t dict_file_checksum() const;
 diff --git a/src/rime/dict/user_dictionary.cc b/src/rime/dict/user_dictionary.cc
-index 953c59cf..6a1ba900 100644
+index 953c59cf..f0433ed9 100644
 --- a/src/rime/dict/user_dictionary.cc
 +++ b/src/rime/dict/user_dictionary.cc
 @@ -7,9 +7,11 @@
@@ -2247,7 +2247,7 @@ index 953c59cf..6a1ba900 100644
  #include <rime/language.h>
  #include <rime/schema.h>
  #include <rime/service.h>
-@@ -21,6 +23,7 @@
+@@ -21,10 +23,12 @@
  #include <rime/dict/table.h>
  #include <rime/dict/user_dictionary.h>
  #include <rime/dict/vocabulary.h>
@@ -2255,7 +2255,12 @@ index 953c59cf..6a1ba900 100644
  
  namespace rime {
  
-@@ -42,7 +45,8 @@ struct DfsState {
+ struct DfsState {
++  size_t alternate_abbreviations = 0;
+   size_t depth_limit;
+   size_t predict_word_from_depth;
+   TickCount present_tick;
+@@ -42,7 +46,8 @@ struct DfsState {
    size_t depth() const { return code.size(); }
  
    bool IsExactMatch(const string& prefix) {
@@ -2265,7 +2270,7 @@ index 953c59cf..6a1ba900 100644
    }
    bool IsPrefixMatch(const string& prefix) {
      return boost::starts_with(key, prefix);
-@@ -74,7 +78,7 @@ struct DfsState {
+@@ -74,7 +79,7 @@ struct DfsState {
  };
  
  void DfsState::RecruitEntry(size_t pos,
@@ -2274,7 +2279,7 @@ index 953c59cf..6a1ba900 100644
    string full_code;
    auto e = UserDictionary::CreateDictEntry(
        key, value, present_tick, credibility.back(), quality_len.back(),
-@@ -170,6 +174,7 @@ void UserDictionary::Attach(const an<Table>& table, const an<Prism>& prism) {
+@@ -170,6 +175,7 @@ void UserDictionary::Attach(const an<Table>& table, const an<Prism>& prism) {
  }
  
  bool UserDictionary::Load() {
@@ -2282,7 +2287,7 @@ index 953c59cf..6a1ba900 100644
    if (!db_ || db_->disabled())
      return false;
    if (!db_->loaded() && !db_->Open()) {
-@@ -182,6 +187,7 @@ bool UserDictionary::Load() {
+@@ -182,6 +188,7 @@ bool UserDictionary::Load() {
      }
      return false;
    }
@@ -2290,7 +2295,7 @@ index 953c59cf..6a1ba900 100644
    return FetchTickCount() || Initialize();
  }
  
-@@ -220,7 +226,8 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -220,7 +227,8 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
                                 size_t current_pos,
                                 const string& current_prefix,
                                 DfsState* state) {
@@ -2300,7 +2305,7 @@ index 953c59cf..6a1ba900 100644
    if (index == syll_graph.indices.end()) {
      return;
    }
-@@ -235,12 +242,51 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -235,12 +243,50 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
        state->code.pop_back();
      }
      BOOST_SCOPE_EXIT_END
@@ -2344,10 +2349,9 @@ index 953c59cf..6a1ba900 100644
      for (size_t i = 0; i < spelling.second.size(); ++i) {
        auto props = spelling.second[i];
 -      if (i > 0 && props->type >= kAbbreviation)
-+      // As upstream, later abbreviated spellings are skipped once one edge was looked up, but a
-+      // neighbour-corrected edge listed first (ending elsewhere) must not hide the typed one:
-+      // with correction on, zdky never found the learned 这都可以.
-+      if (i > 0 && props->type >= kAbbreviation && typed_taken)
++      // A syllable may consume sh or s. Both must reach learned words (zsh -> z/s/h),
++      // while a bounded number of alternate edges keeps long ambiguous input cheap.
++      if (i > 0 && props->type >= kAbbreviation && typed_taken && ++state->alternate_abbreviations > 64)
          continue;
 +      if (!props->is_correction)
 +        typed_taken = true;
