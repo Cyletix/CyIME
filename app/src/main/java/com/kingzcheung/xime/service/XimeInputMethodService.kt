@@ -1486,6 +1486,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     override fun onCreate() {
         super.onCreate()
+        com.kingzcheung.xime.model.ContextPrediction.attach(this) { revision ->
+            sessionController.onContextPredictionReady(revision)
+        }
         ImeServiceLiveness.alive = true
         if (BuildConfig.DEV_TOOLS) EnterProbe.service = java.lang.ref.WeakReference(this)
         com.kingzcheung.xime.stats.TypingStats.init(this)
@@ -4636,6 +4639,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     private var lastStartWantedNumberPanel: Boolean? = null
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        com.kingzcheung.xime.model.ContextPrediction.invalidate()
         endGlidePreview()
         super.onStartInput(attribute, restarting)
         keyRouter.selectedEnglishCompletion.clear()
@@ -4898,6 +4902,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        com.kingzcheung.xime.model.ContextPrediction.keyboardShown()
+        com.kingzcheung.xime.settings.DictionarySubscriptions.keyboardShown()
         if (AuxCodeController.directEnabled(SettingsPreferences.getPrefsPublic(this)))
             inputCommands.submit { keyRouter.auxCode.prepareDirect(refresh = true) }
         if (SettingsPreferences.isDeleteRecovery(this) && !isEditorRestricted()) DeletionHomophones.warmUp(this)
@@ -5512,6 +5518,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     override fun onFinishInput() {
         // 在清拼音之前记下：宿主换了个框接着用这段字时，新框开始输入时接回来（InlineHandoff）。
         captureInlineHandoff()
+        com.kingzcheung.xime.model.ContextPrediction.invalidate()
         clipboardBarObserver.stop()
         keyRouter.selectedEnglishCompletion.clear()
         gameShowExplicit = false
@@ -5601,6 +5608,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         mainHandler.postDelayed(releaseHandwritingWhileHidden, HANDWRITING_RELEASE_DELAY_MS)
         // 词库在线更新：键盘收起后才查、才部署，打字时不联网也不重编词库；每天最多一次。
         com.kingzcheung.xime.settings.CellWordAutoUpdate.onKeyboardHidden(this)
+        com.kingzcheung.xime.model.ContextPrediction.keyboardHidden()
     }
 
     /** 键盘收起一段时间仍没弹出：卸载手写模型；见 [onFinishInputView]。 */
@@ -5674,6 +5682,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     override fun onWindowShown() {
         super.onWindowShown()
+        com.kingzcheung.xime.settings.DictionarySubscriptions.keyboardShown()
         // 键盘重新弹出：上次收起时没收到的 Shift 抬起不再算按住（否则候选一直中英对调，空格上屏英文）。
         com.kingzcheung.xime.gloss.CandidateGlossary.physicalShiftHeld.value = false
         // 键盘一出来 CPU 测速就停（设置页里测到一半也停），不和打字抢 CPU。
@@ -6343,6 +6352,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     override fun onDestroy() {
+        com.kingzcheung.xime.model.ContextPrediction.detach()
         ImeServiceLiveness.alive = false
         if (EnterProbe.service?.get() === this) EnterProbe.service = null
         if (com.kingzcheung.xime.ui.keyboard.ImeHighRefresh.apply === highRefreshVote) {

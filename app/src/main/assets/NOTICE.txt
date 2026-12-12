@@ -167,3 +167,9 @@ Built-in character decomposition data for plugin-core (chaizi_data.tsv.gz) combi
 - Supplemental Ideographic Description Sequences from BabelStone IDS by Andrew West
   (https://www.babelstone.co.uk/CJK/IDS.TXT), permitted for personal or commercial use
   without restriction.
+
+Context candidate models (optional downloads):
+- msime/pinyin-ime-keystroke-reranker-25M, Apache-2.0.
+- shenmin/cassotis-ime character language model and inference code, GPL-3.0.
+Full licenses and data attribution: licenses/context-models/.
+Context inference includes SIMDe (MIT) and nlohmann/json (MIT); copyright and license notices are retained in their headers.
