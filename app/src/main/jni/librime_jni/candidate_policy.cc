@@ -25,6 +25,7 @@
 #include <rime/schema.h>
 #include <rime/translator.h>
 #include <rime/dict/dictionary.h>
+#include <rime/gear/grammar.h>
 #include <rime/gear/memory.h>
 #include <rime/gear/translator_commons.h>
 #include <rime/language.h>
@@ -117,6 +118,23 @@ bool SameLastWord(const an<Phrase>& phrase, const an<Phrase>& best) {
     return false;
   return a->components().back().text == b->components().back().text &&
          a->word_lengths().back() == b->word_lengths().back();
+}
+
+// Joining words saves one grammar penalty even if the replacement changes a
+// homophone outside the mistyped syllable. Neither an eager setting nor a tap
+// near the edge of one key is evidence for rewriting that other syllable.
+// The native score already charges 1:100 for one slip, so only the rest
+// of the word-boundary advantage needs to be covered.
+double RecompositionFloor(const an<Sentence>& typed, const an<Sentence>& fixed) {
+  if (typed->components().size() <= fixed->components().size() ||
+      typed->code().size() != fixed->code().size() || !typed->spelt_in_full()) return 0;
+  const auto a = HanCharacters(typed->text()), b = HanCharacters(fixed->text());
+  if (a.size() != typed->code().size() || b.size() != a.size()) return 0;
+  for (size_t i = 0; i < a.size(); ++i) {
+    if (typed->code()[i] == fixed->code()[i] && a[i] != b[i])
+      return -Grammar::Evaluate({}, {}, 0, false, nullptr) - std::log(100.0);
+  }
+  return 0;
 }
 
 // A word reached through a spelling correction (neighbour key, swapped letters…): some syllable reads "typed=correct".
@@ -1005,7 +1023,9 @@ class PolicyTranslation : public Translation {
           !MatchesLanding(input, hints, p->correction_marks())) continue;
       // The native weight already includes the slip penalty. Use a smaller
       // margin only for the indicated neighbour, still honouring the user's bias.
-      const double margin = sentence ? 2.3 + bias : bias - std::log(100.0);
+      const double margin = sentence
+          ? std::max(2.3 + bias, RecompositionFloor(As<Sentence>(first), As<Sentence>(p)))
+          : bias - std::log(100.0);
       if (p->weight() > first->weight() + margin) {
         std::swap(head_[0], head_[i]);
         return;
