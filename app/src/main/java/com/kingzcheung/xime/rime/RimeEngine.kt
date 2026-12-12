@@ -1,5 +1,8 @@
 package com.kingzcheung.xime.rime
 
+import com.kingzcheung.xime.keyboard.LetterTouch
+import com.kingzcheung.xime.keyboard.LetterKeyContext
+import com.kingzcheung.xime.keyboard.LetterTouchTrace
 import com.kingzcheung.xime.settings.EnglishWordMemory
 import com.kingzcheung.xime.util.FileLogger
 import android.util.Log
@@ -172,7 +175,11 @@ class RimeEngine {
      */
     private val sessionGeneration = java.util.concurrent.atomic.AtomicLong(0L)
     @Volatile private var schemaAppliedGeneration = -1L
-    private fun sessionReplaced() { sessionGeneration.incrementAndGet() }
+    private fun sessionReplaced() {
+        touchTrace.clear()
+        appliedTouch = null
+        sessionGeneration.incrementAndGet()
+    }
 
     /** 当前会话已完整切过方案时返回它的代号；没有会话、或会话之后被换过时返回 null。 */
     internal fun liveSchemaGeneration(): Long? {
@@ -341,6 +348,8 @@ class RimeEngine {
 
     /** 最近一次写进引擎的邻键表（锁内读写）；先算时用的那张和抬手时的对不上就不取用。 */
     private var appliedNeighbors = ""
+    private val touchTrace = LetterTouchTrace()
+    private var appliedTouch: LetterTouch? = null
 
     /** 有先算的键挂着时撤掉（会话没了就直接丢）。进锁的操作默认都先调它，见 [locked]。 */
     private fun settleSpeculation() {
@@ -357,7 +366,7 @@ class RimeEngine {
      * 把这个键先送进引擎，结果留给抬手时的 [processQueuedKeyAndGetResult]。返回有没有先算。
      */
     @androidx.annotation.WorkerThread
-    internal fun speculateKey(keycode: Int, schemaId: String, neighbors: String, leftContext: String? = null): Boolean {
+    internal fun speculateKey(keycode: Int, schemaId: String, measured: LetterKeyContext, leftContext: String? = null): Boolean {
         if (!isInitialized) return false
         return locked {
             if (!nativeHasSession() || nativeIsMaintaining() || nativeIsAsciiMode() ||
@@ -365,8 +374,8 @@ class RimeEngine {
                 !nativeT9GetRemainingDigits().isNullOrEmpty() || nativeHasPrevPage()) return@locked false
             // 重设编码会清除候选页内的手动高亮；绑定为选词、上屏等操作的字母也只能在抬手时执行。
             if (!nativeCanSpeculatePinyinKey(keycode) || nativePinyinSyllablesChosen() != 0) return@locked false
-            nativeSetNeighborMap(neighbors)
-            appliedNeighbors = neighbors
+            val neighbors = measured.neighbors
+            applyNeighbors(neighbors, measured.touch)
             // 首键（12-08）：和抬手时 processQueuedLetterKeyAndGetResult 一样先把光标前的上文交给词组模型。
             // 抬手时会再读一遍上文，和这里的对不上就撤掉重算，候选不会因为先算而变。
             if (nativeGetInput().isNullOrEmpty()) {
@@ -715,11 +724,32 @@ class RimeEngine {
     )
 
     /** Called on the serial input executor; properties affect the next native query only. */
-    internal fun setNeighborMap(encoded: String) = locked(keepSpeculation = true) {
-        // 和先算时用的同一张表：属性没变，先算的结果仍然作数；换了表才撤掉。
-        if (encoded != appliedNeighbors) settleSpeculation()
+    internal fun setNeighborMap(encoded: String) = setLetterKeyContext(LetterKeyContext(encoded))
+
+    internal fun setLetterKeyContext(measured: LetterKeyContext) = locked(keepSpeculation = true) {
+        val (encoded, touch) = measured
+        val active = touch?.takeIf { encoded.isNotEmpty() && !learningOff }
+        if (encoded != appliedNeighbors || active != appliedTouch) settleSpeculation()
+        if (!keySpeculation.hasPending) applyNeighbors(encoded, touch)
+    }
+
+    private fun clearTouches() {
+        touchTrace.clear()
+        if (appliedTouch != null && nativeHasSession()) nativeSetTouchHints("")
+        appliedTouch = null
+    }
+
+    private fun applyNeighbors(encoded: String, touch: LetterTouch?) {
+        if (encoded != appliedNeighbors) touchTrace.clear()
+        val active = touch?.takeIf { encoded.isNotEmpty() && !learningOff }
+        val hints = if (active == null) {
+            touchTrace.clear()
+            ""
+        } else touchTrace.append(nativeGetInput().orEmpty(), active)
         nativeSetNeighborMap(encoded)
+        if (active != null || appliedTouch != null) nativeSetTouchHints(hints)
         appliedNeighbors = encoded
+        appliedTouch = active
     }
 
     fun getProcessResult(processed: Boolean): RimeProcessResult {
@@ -1021,12 +1051,14 @@ class RimeEngine {
 
     /** 用户取消输入从后台按键队列调用：等待引擎锁，不能把清空操作静默丢掉。 */
     internal fun clearQueuedComposition() = mutateLocked {
+        clearTouches()
         if (nativeHasSession()) nativeClearComposition()
     }
 
     fun clearComposition() {
         if (!nativeHasSession()) return
         tryMutating(Unit) {
+            clearTouches()
             nativeClearComposition()
         }
     }
@@ -1038,6 +1070,7 @@ class RimeEngine {
      * zhishaoyao, Enter, then 64 showed zhi'qian'yao'ni). [t9] clears that state too.
      */
     internal fun endQueuedComposition(t9: Boolean) = mutateLocked {
+        clearTouches()
         if (!nativeHasSession()) return@mutateLocked
         if (t9 && isInitialized) nativeT9ClearComposition(1)
         nativeClearComposition()
@@ -1047,6 +1080,7 @@ class RimeEngine {
     fun endComposition(t9: Boolean) {
         if (!nativeHasSession()) return
         tryMutating(Unit) {
+            clearTouches()
             if (t9 && isInitialized) nativeT9ClearComposition(1)
             nativeClearComposition()
         }
@@ -1066,6 +1100,7 @@ class RimeEngine {
         if (!isInitialized) return false
         return tryMutating(false) {
             if (!nativeHasSession() && !createSession()) return@tryMutating false
+            clearTouches()
             val japanese = !nativeIsAsciiMode() && com.kingzcheung.xime.settings.InputProfiles
                 .describe(nativeGetCurrentSchema().orEmpty()).capabilities.japaneseConversion
             nativeSetInput(if (japanese) canonicalJapaneseRomaji(input) else input)
@@ -1342,6 +1377,7 @@ class RimeEngine {
 
     /** 无痕：引擎不从上屏学习；会话重建后由原生层自动补设。 */
     fun setIncognito(on: Boolean) = locked {
+        clearTouches()
         learningOff = on
         nativeSetIncognito(on)
     }
@@ -1354,6 +1390,7 @@ class RimeEngine {
     /** 每段 Rime 上屏文字只从原生层取出一次，在这里记下；没有上屏时不动。 */
     private fun noteCommit(text: String) {
         if (text.isEmpty()) return
+        clearTouches()
         rejectedCommit.committed(text, learned = !learningOff)
         if (typoTracking) synchronized(typoLock) {
             typoCommit = TypoKeys(text, typoInput, typoShown)
@@ -1423,6 +1460,7 @@ class RimeEngine {
 
     private fun switchSchemaLocked(schemaId: String): Boolean {
         mutateLocked {
+            clearTouches()
             if (!nativeHasSession()) {
                 FileLogger.w(TAG, "switchSchema($schemaId) failed: no rime session")
                 return false
@@ -1878,6 +1916,7 @@ class RimeEngine {
     private external fun nativeToggleAsciiMode(): Boolean
     private external fun nativeIsAsciiMode(): Boolean
     private external fun nativeSetOption(option: String, value: Boolean)
+    private external fun nativeSetTouchHints(hints: String)
     private external fun nativeSetNeighborMap(encoded: String)
     private external fun nativeSetT9LeftContext(text: String?)
     private external fun nativeGetOption(option: String): Boolean
