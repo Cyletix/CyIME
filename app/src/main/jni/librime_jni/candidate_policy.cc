@@ -25,6 +25,7 @@
 #include <rime/schema.h>
 #include <rime/translator.h>
 #include <rime/dict/dictionary.h>
+#include <rime/gear/grammar.h>
 #include <rime/gear/memory.h>
 #include <rime/gear/translator_commons.h>
 #include <rime/language.h>
@@ -117,6 +118,24 @@ bool SameLastWord(const an<Phrase>& phrase, const an<Phrase>& best) {
     return false;
   return a->components().back().text == b->components().back().text &&
          a->word_lengths().back() == b->word_lengths().back();
+}
+
+// Joining words saves a grammar penalty even if it changes a homophone in
+// the fully spelled prefix. A slip can legitimately change the reading of
+// following syllables (e.g. 所得 → 做的), so protect only the preceding ones.
+// The native score already charges 1:100 for one slip, so only the rest
+// of the word-boundary advantage needs to be covered.
+double RecompositionFloor(const an<Sentence>& typed, const an<Sentence>& fixed) {
+  if (typed->components().size() <= fixed->components().size() ||
+      typed->code().size() != fixed->code().size() || !typed->spelt_in_full()) return 0;
+  const auto a = HanCharacters(typed->text()), b = HanCharacters(fixed->text());
+  if (a.size() != typed->code().size() || b.size() != a.size()) return 0;
+  for (size_t i = 0; i < a.size(); ++i) {
+    if (typed->code()[i] != fixed->code()[i]) break;
+    if (a[i] != b[i])
+      return -Grammar::Evaluate({}, {}, 0, false, nullptr) - std::log(100.0);
+  }
+  return 0;
 }
 
 // A word reached through a spelling correction (neighbour key, swapped letters…): some syllable reads "typed=correct".
@@ -283,6 +302,57 @@ class EditLookup : public Engine {
         neighbor : nullptr;
   }
 
+  // The swap prism only derives variants within one syllable. Check the two
+  // sides of a possible boundary before asking the isolated translator.
+  an<Phrase> BoundarySwap(const string& input) {
+    if (!translator_ || input.size() < 5 || input.size() > 24 ||
+        input.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != string::npos) return nullptr;
+    auto* memory = dynamic_cast<Memory*>(translator_.get());
+    auto* dict = memory ? memory->dict() : nullptr;
+    if (!dict || dict->tables().empty()) return nullptr;
+    if (syllables_.empty() && !dict->primary_table()->GetSyllabary(&syllables_)) return nullptr;
+    const size_t n = input.size();
+    // Mark the unchanged prefixes and suffixes that can be fully spelled.
+    vector<bool> left(n + 1), right(n + 1);
+    left[0] = right[n] = true;
+    for (size_t i = 0; i < n; ++i) {
+      for (size_t k = 1; k <= 6 && i + k <= n; ++k) {
+        if (left[i] && syllables_.count(input.substr(i, k))) left[i + k] = true;
+        if (right[n - i] && syllables_.count(input.substr(n - i - k, k))) right[n - i - k] = true;
+      }
+    }
+    an<Phrase> best;
+    size_t probes = 0;
+    string swapped = input;
+    for (size_t cut = 1; cut < n && probes < 4; ++cut) {
+      if (input[cut - 1] == input[cut]) continue;
+      std::swap(swapped[cut - 1], swapped[cut]);
+      bool a = false, b = false;
+      for (size_t k = 1; k <= 6 && k <= cut && !a; ++k)
+        a = left[cut - k] && syllables_.count(swapped.substr(cut - k, k));
+      for (size_t k = 1; a && k <= 6 && cut + k <= n && !b; ++k)
+        b = right[cut + k] && syllables_.count(swapped.substr(cut, k));
+      if (b) {
+        ++probes;
+        auto word = As<Phrase>(Lookup(swapped));
+        vector<string> codes;
+        if (word && !As<Sentence>(word) && word->is_exact_match() && !hidden.count(word->text()) &&
+            !HanCharacters(word->text()).empty() && dict->Decode(word->code(), &codes)) {
+          string spelling;
+          bool boundary = false;
+          for (const auto& syllable : codes) {
+            spelling += syllable;
+            if (spelling.size() == cut) boundary = true;
+          }
+          // Reject partial readings and combinations with a second spelling edit.
+          if (boundary && spelling == swapped && (!best || word->weight() > best->weight())) best = word;
+        }
+      }
+      std::swap(swapped[cut - 1], swapped[cut]);
+    }
+    return best;
+  }
+
  private:
   an<Candidate> Lookup(const string& input) {
     if (!translator_) return nullptr;
@@ -295,6 +365,7 @@ class EditLookup : public Engine {
   }
 
   string dictionary_, tap_schema_;
+  Syllabary syllables_;
   the<Translator> translator_;
   the<EditLookup> taps_;
 };
@@ -309,7 +380,77 @@ struct PhraseContext {
   // Explicit auxiliary filter (cyime_aux) or double-pinyin direct auxiliary table (cyime_aux_auto) is active.
   bool explicit_aux = false;
   bool auto_aux = false;
+  double slip_margin = 0;
+  bool boundary_swap = false;
 };
+
+bool HasLearning(const an<Phrase>& phrase) {
+  if (phrase->type() == "user_phrase" || phrase->entry().commit_count > 0) return true;
+  const auto sentence = As<Sentence>(phrase);
+  return sentence && std::any_of(sentence->components().begin(), sentence->components().end(),
+      [](const auto& word) { return word.commit_count > 0; });
+}
+
+// A sentence can win by correcting two keys when a whole dictionary word
+// needs only one. Compare edit counts here, never sentence vs. word weights.
+void PreferFewerEdits(CandidateList& head, const string& input, const an<Sentence>& first) {
+  const auto marks = first->correction_marks();
+  if (std::count(marks.begin(), marks.end(), '=') < 2) return;
+  const auto limit = head.begin() + std::min<size_t>(head.size(), 5);
+  for (auto it = head.begin() + 1; it != limit; ++it) {
+    const auto p = As<Phrase>(Candidate::GetGenuineCandidate(*it));
+    if (!p || p->start() || p->end() != input.size()) return;
+    if (HasLearning(p) || p->spelt_in_full()) return;
+    if (As<Sentence>(p) || !p->is_exact_match() || p->fuzzy_spelling() ||
+        !Language::intelligible(first, p) || HanCharacters(p->text()).size() < 3) continue;
+    const auto spelling = p->correction_marks();
+    if (std::count(spelling.begin(), spelling.end(), '=') != 1 || !OneKeySubstitution(spelling)) continue;
+    // Correction marks also echo unchanged initials (n si hi=ji). Require one
+    // difference against the dictionary's full spelling, not against that echo.
+    size_t offset = 0, changes = 0;
+    for (char ch : p->comment()) {
+      if (ch < 'a' || ch > 'z') continue;
+      if (offset >= input.size()) { ++offset; break; }
+      changes += input[offset++] != ch;
+    }
+    if (offset == input.size() && changes == 1) {
+      std::rotate(head.begin(), it, it + 1);
+      return;
+    }
+  }
+}
+
+// Only two native whole-sentence readings have comparable weights. The
+// sentence weights already include the cost of the changed key.
+void PreferSingleSlip(CandidateList& head, const string& input, const PhraseContext& context) {
+  if (context.slip_margin <= 0 || head.size() < 2 || input.size() < 5 || input.size() > 80) return;
+  const auto typed = As<Sentence>(Candidate::GetGenuineCandidate(head[0]));
+  if (!typed || typed->start() || typed->end() != input.size() || typed->fuzzy_spelling() ||
+      HasLearning(typed)) return;
+  if (Corrected(typed)) return PreferFewerEdits(head, input, typed);
+  const auto fixed = As<Sentence>(Candidate::GetGenuineCandidate(head[1]));
+  if (!fixed || fixed->start() ||
+      fixed->end() != input.size() || fixed->weight() - typed->weight() <= context.slip_margin ||
+      !Language::intelligible(typed, fixed) || fixed->fuzzy_spelling() || HasLearning(fixed) ||
+      HanCharacters(typed->text()).size() < 3 || HanCharacters(fixed->text()).size() < 3) return;
+  const auto marks = fixed->correction_marks();
+  if (std::count(marks.begin(), marks.end(), '=') != 1 || !OneKeySubstitution(marks)) return;
+  if (fixed->weight() - typed->weight() <= RecompositionFloor(typed, fixed)) return;
+  if (context.model) {
+    vector<int32_t> history;
+    if (context.left.size() > 1 && context.left.front() == '\x1e')
+      context.model->Decompose(context.left.substr(1), &history);
+    const auto prev = history.empty() ? T9NgramModel::kUnseen : history.back();
+    const auto prev2 = history.size() < 2 ? T9NgramModel::kUnseen : history[history.size() - 2];
+    auto score = [&](const string& text) {
+      vector<int32_t> parts;
+      context.model->Decompose(text, &parts);
+      return context.model->Chain(prev2, prev, history.empty(), true, parts, nullptr, nullptr);
+    };
+    if (score(fixed->text()) <= score(typed->text())) return;
+  }
+  std::swap(head[0], head[1]);
+}
 
 // 14 keys (2026-12-08, 「14 键本身就有这种重码，所以尽可能用权重去修」): a key covers two letters, so the keys typed
 // spell many readings, and the one read through a fuzzy spelling is often the word meant: DO is 佛 (fo) as typed and
@@ -725,6 +866,7 @@ class PolicyTranslation : public Translation {
           std::rotate(head_.begin(), exact, exact + 1);
       }
     }
+    PreferSingleSlip(head_, input, context);
     // 2026-11-09「打完前面有 B站，顿一下被挤到后面」: the readings added after a pause (omission, swapped letters)
     // never push down a 26-key mixed word whose code is the whole typed input (bzhan B站, txu T恤): it keeps its
     // place among the first ten and the added readings go before or after it. Chinese words, learned ones too, still
@@ -836,7 +978,22 @@ class PolicyTranslation : public Translation {
         }
       }
     }
-    if (edits && head_.size() >= 2) edit = edits->Best(input, false, head_.front()->text());
+    bool boundary_leads = false;
+    if (edits && head_.size() >= 2) {
+      edit = edits->Best(input, false, head_.front()->text());
+      const auto first = As<Phrase>(Candidate::GetGenuineCandidate(head_.front()));
+      if (context.boundary_swap && first && !HasLearning(first) && !first->fuzzy_spelling() &&
+          !HanCharacters(first->text()).empty() &&
+          (Corrected(first) || !WholeAndSpelt(head_.front(), end_))) {
+        const auto swapped = edits->BoundarySwap(input);
+        if (swapped && (!edit || swapped->weight() > weight(edit))) {
+          edit = swapped;
+          boundary_leads = context.slip_margin > 0 && Corrected(first) &&
+              (As<Sentence>(first) || first->end() < end_) &&
+              (!completion_leads || completion_leads(swapped, first));
+        }
+      }
+    }
     if (edit && head_.size() >= 2 && !hidden.count(edit->text()) && !HanCharacters(edit->text()).empty()) {
       auto same = [&](const auto& c) { return c->text() == edit->text(); };
       auto original = std::find_if(head_.begin(), head_.end(), same);
@@ -853,8 +1010,10 @@ class PolicyTranslation : public Translation {
         while (at < std::min<size_t>(5 + inserted, head_.size()) &&
                (head_[at]->type() == "cyime_omission" || corrected(head_[at])) && weight(head_[at]) >= own)
           ++at;
+        if (boundary_leads) at = 0;
         head_.insert(head_.begin() + std::min(at, head_.size()), New<ShadowCandidate>(
             edit, "cyime_spelling_edit", edit->text(), numeric ? edit->comment() : "纠错", false));
+        if (boundary_leads) completion_led = true;
         omission_inserted = true;
       }
     }
@@ -1137,6 +1296,9 @@ class CandidatePolicy : public Filter {
     bool swap_enabled = false;
     full_pinyin_ = ticket.schema->config()->GetBool("translator/cyime_transposition_correction", &swap_enabled) &&
                    (swap_enabled || ticket.schema->config()->IsMap("full_pinyin"));
+    boundary_swap_ = swap_enabled && ticket.schema->config()->IsMap("full_pinyin");
+    if (ticket.schema->config()->IsMap("full_pinyin"))
+      ticket.schema->config()->GetDouble("t9/slip_correction_margin", &slip_margin_);
     // Double pinyin's mixed-word table (cn_en/dictionary: cyime_cn_en_<scheme>, before 12-04 cn_en/user_dict:
     // en_dicts/cn_en_<scheme>); see PolicyTranslation.
     {
@@ -1318,6 +1480,13 @@ class CandidatePolicy : public Filter {
     context.fuzzy_lead_margin = fuzzy_lead_margin_;
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
+    if (whole && !numeric && !explicit_aux && !auto_aux && !engine_->context()->get_option("ascii_mode") &&
+        !engine_->context()->get_property("cyime_neighbors").empty() &&
+        input.find_first_not_of("abcdefghijklmnopqrstuvwxyz") == string::npos) {
+      if (slip_margin_ > 0 && correction_lead_bias_ < 90)
+        context.slip_margin = std::max(0.01, slip_margin_ + correction_lead_bias_);
+      context.boundary_swap = boundary_swap_ && !engine_->context()->get_option("_cyime_pause_swap_off");
+    }
     return New<PolicyTranslation>(source, input, numeric, omission,
                                   edits, idle && numeric ? pending_digit_edit : nullptr,
                                   whole || tail ? &particles_ : nullptr, tail ? comp.back().start : 0, short_letters,
@@ -1365,6 +1534,8 @@ class CandidatePolicy : public Filter {
   BasicParticleChoices particles_;
   bool selected_tail_ = false;
   bool full_pinyin_ = false;
+  bool boundary_swap_ = false;
+  double slip_margin_ = 0;
   bool mixed_table_ = false;
 };
 
@@ -1464,7 +1635,9 @@ bool RefineOmission(rime::Context* context) {
     auto before = original.menu->GetCandidateAt(0);
     auto after = menu->GetCandidateAt(0);
     auto second = menu->GetCandidateAt(1);
-    keep = before && after && second && after->type() == "cyime_omission" && second->text() == before->text();
+    keep = before && after && second &&
+        (after->type() == "cyime_omission" || after->type() == "cyime_spelling_edit") &&
+        second->text() == before->text();
   }
   if (!keep && sentences) {
     auto before = original.menu->GetCandidateAt(0);
