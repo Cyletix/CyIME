@@ -25,11 +25,16 @@ internal object NumberHistory {
 
     /** 关掉时清空已经记下的数字。 */
     fun setEnabled(context: Context, on: Boolean) {
-        com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context).edit().putBoolean(PREF_KEY, on).apply()
-        if (!on) clear(context)
+        // 和 record 用同一把锁：开关、清空、记一次排成一列，关掉前已经在路上的记录不会在清空之后又写回去。
+        synchronized(this) {
+            com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context).edit().putBoolean(PREF_KEY, on).apply()
+            if (!on) clear(context)
+        }
     }
 
     @Volatile private var memory: NumberMemory? = null
+    /** 每清空一次加一；排队写文件时带着，写之前对不上（中间清空过）就不写。只在持锁时改。 */
+    @Volatile private var generation = 0
     private val saver by lazy { Executors.newSingleThreadExecutor { Thread(it, "number-history").apply { isDaemon = true } } }
 
     private fun file(context: Context) = File(context.noBackupFilesDir, FILE_NAME)
@@ -42,19 +47,36 @@ internal object NumberHistory {
     /** 已经读过时给内存里的那份（主线程用，不碰文件）；还没读过返回 null。 */
     fun loaded(): NumberMemory? = memory
 
-    /** 记一次用到 [number]，在后台写文件。 */
+    /**
+     * 记一次用到 [number]，在后台写文件。调用方可能先看过开关、挂起读输入框后才来记，
+     * 所以这里持锁再看一次开关：中间关掉了就不记；排队写文件时再对一次清空代次。
+     */
     fun record(context: Context, number: String, now: Long = System.currentTimeMillis()) {
-        val m = load(context)
-        if (!m.record(number, now)) return
-        val target = file(context)
-        val text = m.serialize()
-        saver.execute { NumberMemory.write(target, text) }
+        synchronized(this) {
+            if (!isEnabled(context)) return
+            val m = load(context)
+            if (!m.record(number, now)) return
+            val target = file(context)
+            val text = m.serialize()
+            val gen = generation
+            saver.execute {
+                if (gen == generation && isEnabled(context)) NumberMemory.write(target, text)
+            }
+        }
     }
 
     fun clear(context: Context) {
-        memory?.clear()
-        val target = file(context)
-        saver.execute { target.delete() }
+        synchronized(this) {
+            generation++
+            // 还没读过文件时放一份空的，免得删文件的任务排到之前有人又把旧文件读进内存。
+            val m = memory
+            if (m != null) m.clear() else memory = NumberMemory()
+            val target = file(context)
+            saver.execute {
+                target.delete()
+                File(target.path + ".tmp").delete()
+            }
+        }
     }
 }
 
