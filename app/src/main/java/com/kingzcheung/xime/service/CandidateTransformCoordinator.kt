@@ -335,9 +335,10 @@ internal class CandidateTransformCoordinator(private val service: XimeInputMetho
     }
 
     /** 诊断日志：hotPath 每键调用。调用点只传原始值（零字符串操作），
-     *  isLoggable 未开启时立即返回（唯一开销是一次 int 读+比较，~1ns）。 */
+     *  isLoggable 未开启时立即返回（唯一开销是一次 int 读+比较，~1ns）。
+     *  只记输入长度，不记原文：普通输入框里打的私人内容不能进 logcat（#1037）。 */
     private fun logTransform(mode: String, pluginId: String?, input: String, state: String, count: Int) {
         if (!Log.isLoggable(XimeInputMethodService.TAG, Log.DEBUG)) return
-        Log.d(XimeInputMethodService.TAG, "candidate_transform[$mode] plugin=$pluginId input='$input' $state=$count")
+        Log.d(XimeInputMethodService.TAG, "candidate_transform[$mode] plugin=$pluginId input_len=${input.length} $state=$count")
     }
 }
