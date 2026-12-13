@@ -953,7 +953,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         ViewModelProvider(
             _viewModelStore,
             androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory(applicationContext as android.app.Application)
-        ).get(KeyboardViewModel::class.java)
+        ).get(KeyboardViewModel::class.java).also { vm ->
+            // 键盘中英切换、面板来回后重估句首自动大写（#682），见 [reevaluateSentenceCapsShift]。
+            vm.reevaluateAutoCaps = ::reevaluateSentenceCapsShift
+        }
     }
 
     /** 候选展开页自动收起：候选与联想均空（编码删空）时收起在位展开页，不留空页。
@@ -4896,6 +4899,17 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
     }
     
+    /**
+     * 句首自动大写预按（#682）：光标、输入框或键盘状态变化后重估——「首字母大写」开着、光标在句首时，
+     * 先把 Shift 预按成单次大写，Shift 键和键帽跟着显示大写，用户不再猜下一字母会不会被换成大写。
+     * 大小写照旧走同一条 Shift 通道：预按的单次大写打一个字符即复位（[KeyboardShiftState.setAutoCaps]），
+     * 光标离开句首自动撤掉。按键线程输入后再转换大写那条老路留着兜底（预按没赶上的漏网场景，结果一致）。
+     * 在主线程（onStartInputView / onUpdateSelection）与键盘状态切换回调里调用。
+     */
+    internal fun reevaluateSentenceCapsShift() {
+        keyboardViewModel.setAutoCaps(keyRouter.armSentenceCapsShift())
+    }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (AuxCodeController.directEnabled(SettingsPreferences.getPrefsPublic(this)))
@@ -4956,6 +4970,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         com.kingzcheung.xime.rime.AuxCodeComments.prepare(this)
         // 通讯录插件：启用且授权时后台读入（只在内存），关了就丢掉。
         com.kingzcheung.xime.contacts.ContactSuggestions.sync(this)
+        // 键盘弹在输入框上：句首预按一次（#682），首帧键帽就是对的。
+        reevaluateSentenceCapsShift()
     }
 
     /** 手写上次是全屏就直接全屏打开（11-05）；首次和上次半屏都照旧半屏。 */
@@ -5138,6 +5154,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (hasHardwareKeyboard && hardwareCursorImmediateOnly) {
             try { currentInputConnection?.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE) } catch (_: Exception) { }
         }
+        // 光标或文字变了：句首自动大写的预按跟着重估（#682）——每打一个字符（单次大写已复位）、
+        // 删到句首、点别处挪了光标，都在这里重新对齐 Shift 键和键帽的显示。
+        reevaluateSentenceCapsShift()
     }
 
     override fun onUpdateCursorAnchorInfo(info: CursorAnchorInfo) {
@@ -5577,6 +5596,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         suspendCompositionForScreenOff()
         KeyboardPanelLaunch.previewVisible = false
         DictionaryPrefetch.onHide()
+        // 键盘收起：句首预按的 Shift 一并撤掉，换输入框时 onStartInputView 会重新预按（#682）。
+        keyboardViewModel.setAutoCaps(false)
         // 九键换回 26 键后收起：九键词组模型读进来的页不再算在输入法头上。
         serviceScope.launch(Dispatchers.IO) { rimeEngine.releaseT9ModelIfUnused(rimeEngine.getCurrentSchema()) }
         if (!lockCompositionSuspended) discardInlinePinyinBeforeFrameworkFinish()

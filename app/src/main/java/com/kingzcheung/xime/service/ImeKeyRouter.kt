@@ -1224,6 +1224,28 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             wordStart = service.candidateState.value.pendingEnglishText.isEmpty())
     }
 
+    /**
+     * 句首自动大写的预按（#682）：「首字母大写」开着、光标在句首、当前键盘打的是逐字直接上屏的字母
+     * （英文和西、德、法、意、俄语键盘）时，[XimeInputMethodService.reevaluateSentenceCapsShift] 在打字前
+     * 先把 Shift 预按成单次大写——Shift 键和键帽跟着显示大写，字母的大小写照旧走同一条 Shift 通道，
+     * 不再等打完一个字母才把它换成大写。
+     * 中文拼音（字母是编码）、英文单词方案（首字母大写进组字区，另有 [wordsSentenceCap] 一套）不预按；
+     * 韩语键盘的 Shift 是双辅音（ㄱ→ㄲ），也不按。九键、数字、符号面板上没有字母键，不按。
+     */
+    internal fun armSentenceCapsShift(): Boolean {
+        val state = service.uiState.value
+        val keyboard = service.keyboardViewModel.keyboardState.value
+        if (state.isVoiceMode ||
+            keyboard !is KeyboardLayoutState.Chinese && keyboard !is KeyboardLayoutState.English) return false
+        if (!state.isAsciiMode) {
+            val profile = state.inputProfile
+            if (!profile.typesLettersDirectly) return false
+            if (com.kingzcheung.xime.settings.LetterLanguage.of(profile.language) ==
+                com.kingzcheung.xime.settings.LetterLanguage.KOREAN) return false
+        }
+        return capitalizeEnglishHere()
+    }
+
     private fun glideCase(case: (String) -> String, start: Boolean): (String) -> String =
         if (start) { word -> case(word).replaceFirstChar(Char::uppercaseChar) } else case
 
@@ -2039,7 +2061,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     // Japanese 英数 follows 全角／半角, so full-width letters can be typed directly.
                     val fullWidthLetter = service.textCommit.isJapaneseProfile() && service.textCommit.isFullWidthPunctuation()
                     // 西、德、法、意、俄语键盘和英文同一个「首字母大写」开关（以前只有英文会自动大写）；韩文没有大小写。
-                    val autoCaps = hardwareEvent == null && !isShifted && !ExplicitLowercase.consume(key) && capitalizeEnglishHere()
+                    // 用户点一下 Shift 取消过句首预按的，这一次预按机会内兜底也让位（Codex P2，#682）：
+                    // 键帽已回小写，打出来的下一个字母就是小写，不再被这条兜底路换成大写。
+                    val autoCaps = hardwareEvent == null && !isShifted && !ExplicitLowercase.consume(key) &&
+                        capitalizeEnglishHere() && !service.keyboardViewModel.sentenceCapsDismissedByUser()
                     // 越南语 Telex：这个字母给光标前的词加声调或变音（vieet → viêt），换掉光标前的词；只是追加字母时照常往下走。
                     if (letterLanguage == com.kingzcheung.xime.settings.LetterLanguage.VIETNAMESE && !afterGlide && !fullWidthLetter) {
                         val typed = if (isShifted || autoCaps) key.uppercase().takeIf { it.length == 1 } ?: key else key.lowercase()

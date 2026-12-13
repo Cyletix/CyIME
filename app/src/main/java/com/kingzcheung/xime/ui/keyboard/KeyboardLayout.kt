@@ -2070,7 +2070,10 @@ internal fun ShiftCapsKeyButton(
                     suppressCursorMove.value = true
                     currentPress?.invoke("shift")
                     // Typing consumed the previous one-shot Shift; it cannot start a double tap.
-                    if (viewModel.shiftMode.value != ShiftMode.SINGLE) lastTap = Long.MIN_VALUE
+                    // 判据用「点按之间隔了打字/重置」而非「模式是否仍是 Single」（#682）：预按点亮的
+                    // Single 被点一下关掉后模式是 OFF，但它仍是双击的第一下——连点第二下照旧锁定，
+                    // 不误当两次单点。
+                    if (viewModel.shiftTapInterrupted()) lastTap = Long.MIN_VALUE
                     // 点按另有用途时（长音键、打拼音时的 Shift 分词）不一按下就亮 Shift：
                     // 按满时限或拖出按键才进入 Shift 按住/拖选，短按松手不闪大写（#464），同时保留组词中 Shift 拖选大写/候选转英文与按住大写。
                     val tapOutput = currentTapKey
