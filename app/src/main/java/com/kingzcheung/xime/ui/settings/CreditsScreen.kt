@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,83 +15,112 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 
-/** 鸣谢里的一项：名称、作者（不清楚时留空）、用在哪里、许可证（设计参考没有许可证），点开是项目主页。 */
-data class CreditItem(
-    val name: String,
-    val author: String,
-    val use: String,
-    val license: String?,
-    val url: String,
+private data class CreditUiSpec(
+    @StringRes val nameRes: Int = 0,
+    @StringRes val authorRes: Int = 0,
+    @StringRes val useRes: Int = 0,
+    @StringRes val licenseRes: Int = 0,
 )
 
-/**
- * 设置 › 关于 › 鸣谢：只列主要的引擎、词库、数据、模型和设计参考，开发基础放最后。
- * 完整清单（每个依赖、语料及其许可证）在 README 的「鸣谢」，两边改一处要同步另一处。
- */
-object Credits {
-    const val README_URL = "https://github.com/Cyletix/CyIME#%E9%B8%A3%E8%B0%A2" // README 的「鸣谢」一节
+private val CREDIT_UI_BY_URL: Map<String, CreditUiSpec> = mapOf(
+    "https://github.com/rime/librime" to CreditUiSpec(
+        authorRes = R.string.settings_about_credits_author_rime,
+        useRes = R.string.settings_about_credits_engine,
+    ),
+    "https://github.com/BYVoid/OpenCC" to CreditUiSpec(useRes = R.string.settings_about_credits_use_opencc),
+    "https://github.com/k2-fsa/sherpa-onnx" to CreditUiSpec(useRes = R.string.settings_about_credits_use_sherpa),
+    "https://github.com/microsoft/onnxruntime" to CreditUiSpec(useRes = R.string.settings_about_credits_use_onnx),
+    "https://github.com/azooKey/AzooKeyKanaKanjiConverter" to CreditUiSpec(useRes = R.string.settings_about_credits_use_azookey),
+    "https://github.com/jerinphilip/slimt" to CreditUiSpec(useRes = R.string.settings_about_credits_use_slimt),
+    "https://github.com/iDvel/rime-ice" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_rime_ice,
+        useRes = R.string.settings_about_credits_use_rime_ice,
+    ),
+    "https://github.com/amzxyz/RIME-LMDG" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_wanxiang,
+        useRes = R.string.settings_about_credits_use_wanxiang,
+    ),
+    "https://github.com/thu-coai/CDial-GPT" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_lccc,
+        authorRes = R.string.settings_about_credits_author_lccc,
+        useRes = R.string.settings_about_credits_use_lccc,
+    ),
+    "https://github.com/azooKey/azooKey_dictionary_storage" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_azookey_dict,
+        useRes = R.string.settings_about_credits_use_azookey_dict,
+    ),
+    "https://github.com/google/mozc" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_mozc_dict,
+        authorRes = R.string.settings_about_credits_author_mozc,
+        useRes = R.string.settings_about_credits_use_mozc,
+    ),
+    "https://github.com/lazyfoxchan/rime-jaroomaji" to CreditUiSpec(useRes = R.string.settings_about_credits_use_jaroomaji),
+    "https://github.com/Jackchows/Cangjie5" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_cangjie5,
+        useRes = R.string.settings_about_credits_use_cangjie5,
+    ),
+    "https://github.com/rime/rime-stroke" to CreditUiSpec(useRes = R.string.settings_about_credits_use_stroke),
+    "https://github.com/openvanilla/McBopomofo" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_mcbopomofo,
+        useRes = R.string.settings_about_credits_use_mcbopomofo,
+    ),
+    "https://github.com/skywind3000/ECDICT" to CreditUiSpec(useRes = R.string.settings_about_credits_use_ecdict),
+    "https://github.com/FunAudioLLM/SenseVoice" to CreditUiSpec(
+        authorRes = R.string.settings_about_credits_author_sensevoice,
+        useRes = R.string.settings_about_credits_use_sensevoice,
+        licenseRes = R.string.settings_about_credits_license_funasr,
+    ),
+    "https://github.com/modelscope/FunASR" to CreditUiSpec(
+        authorRes = R.string.settings_about_credits_author_paraformer,
+        useRes = R.string.settings_about_credits_use_paraformer,
+    ),
+    "https://github.com/modelscope/3D-Speaker" to CreditUiSpec(
+        authorRes = R.string.settings_about_credits_author_speaker,
+        useRes = R.string.settings_about_credits_use_speaker,
+    ),
+    "https://github.com/PaddlePaddle/PaddleOCR" to CreditUiSpec(useRes = R.string.settings_about_credits_use_ocr),
+    "https://www.modelscope.cn/models/bikeand/ochwpro" to CreditUiSpec(useRes = R.string.settings_about_credits_use_ochwpro),
+    "https://github.com/mozilla/translations" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_firefox_mt,
+        useRes = R.string.settings_about_credits_use_firefox_mt,
+    ),
+    "https://www.samsung.com/" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_samsung,
+        useRes = R.string.settings_about_credits_use_keyboard_ux,
+    ),
+    "https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin" to CreditUiSpec(
+        useRes = R.string.settings_about_credits_use_keyboard_ux,
+    ),
+    "https://www.typewise.app/" to CreditUiSpec(useRes = R.string.settings_about_credits_use_typewise),
+    "https://sspai.com/post/108949" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_shoudao,
+        useRes = R.string.settings_about_credits_use_shoudao,
+    ),
+    "https://flypy.cc/" to CreditUiSpec(
+        nameRes = R.string.settings_about_credits_name_xiaohe,
+        authorRes = R.string.settings_about_credits_author_xiaohe,
+        useRes = R.string.settings_about_credits_use_xiaohe,
+    ),
+    "https://github.com/ximeiorg/Xime" to CreditUiSpec(useRes = R.string.settings_about_credits_use_xime),
+)
 
-    val groups: List<Pair<String, List<CreditItem>>> = listOf(
-        "输入引擎" to listOf(
-            CreditItem("Rime(librime)", "佛振及 Rime 社区", "输入引擎", "BSD-3-Clause", "https://github.com/rime/librime"),
-            CreditItem("OpenCC", "BYVoid", "简繁转换", "Apache-2.0", "https://github.com/BYVoid/OpenCC"),
-            CreditItem("sherpa-onnx", "k2-fsa", "本地语音识别", "Apache-2.0", "https://github.com/k2-fsa/sherpa-onnx"),
-            CreditItem("ONNX Runtime", "Microsoft", "手写、识字的模型推理", "MIT",
-                "https://github.com/microsoft/onnxruntime"),
-            CreditItem("azooKey", "Miwa / Ensan", "日语假名汉字转换", "MIT",
-                "https://github.com/azooKey/AzooKeyKanaKanjiConverter"),
-            CreditItem("slimt", "Jerin Philip；David Ventura", "离线翻译", "GPL-2.0", "https://github.com/jerinphilip/slimt"),
-        ),
-        "词库与数据" to listOf(
-            CreditItem("雾凇拼音", "iDvel", "拼音词库和方案", "GPL-3.0", "https://github.com/iDvel/rime-ice"),
-            CreditItem("万象语言模型", "amzxyz", "九键语法增强", "CC BY 4.0", "https://github.com/amzxyz/RIME-LMDG"),
-            CreditItem("LCCC 中文对话语料", "清华大学 CoAI 小组", "训练整句模型和联想", "MIT",
-                "https://github.com/thu-coai/CDial-GPT"),
-            CreditItem("azooKey 词典", "Miwa / Ensan", "日语词库", "Apache-2.0",
-                "https://github.com/azooKey/azooKey_dictionary_storage"),
-            CreditItem("Mozc 词典", "Google / IPAdic / 沖縄辞書", "日语人名地名", "BSD-3-Clause",
-                "https://github.com/google/mozc"),
-            CreditItem("rime-jaroomaji", "lazy fox chan", "日语方案", "Apache-2.0",
-                "https://github.com/lazyfoxchan/rime-jaroomaji"),
-            CreditItem("倉頡五代", "Jackchows", "仓颉码表", "MIT", "https://github.com/Jackchows/Cangjie5"),
-            CreditItem("rime-stroke", "Rime", "笔画方案", "LGPL-3.0", "https://github.com/rime/rime-stroke"),
-            CreditItem("小麦注音", "OpenVanilla", "台湾词和读音", "MIT", "https://github.com/openvanilla/McBopomofo"),
-            CreditItem("ECDICT、CC-CEDICT", "skywind3000；MDBG", "候选中英释义", "MIT、CC BY-SA 4.0",
-                "https://github.com/skywind3000/ECDICT"),
-        ),
-        "模型" to listOf(
-            CreditItem("SenseVoice", "阿里巴巴 FunAudioLLM", "语音识别", "FunASR 模型许可",
-                "https://github.com/FunAudioLLM/SenseVoice"),
-            CreditItem("Paraformer", "阿里巴巴达摩院 FunASR", "边说边出字的语音识别", "Apache-2.0",
-                "https://github.com/modelscope/FunASR"),
-            CreditItem("3D-Speaker CAM++", "阿里巴巴 3D-Speaker", "字幕区分说话人", "Apache-2.0",
-                "https://github.com/modelscope/3D-Speaker"),
-            CreditItem("PP-OCRv5", "PaddlePaddle；RapidAI", "拍照识字", "Apache-2.0", "https://github.com/PaddlePaddle/PaddleOCR"),
-            CreditItem("ochwpro", "bikeand(ModelScope)", "中文手写识别",
-                "MIT", "https://www.modelscope.cn/models/bikeand/ochwpro"),
-            CreditItem("Firefox 翻译模型", "Mozilla", "离线翻译（中英互译）", "MPL-2.0", "https://github.com/mozilla/translations"),
-        ),
-        "设计参考" to listOf(
-            CreditItem("三星键盘", "Samsung", "键盘交互和外观", null, "https://www.samsung.com/"),
-            CreditItem("Gboard", "Google", "键盘交互和外观", null,
-                "https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin"),
-            CreditItem("Typewise", "", "蜂窝六边形布局", null, "https://www.typewise.app/"),
-            CreditItem("首道双拼", "", "首道双拼键位", null, "https://sspai.com/post/108949"),
-            CreditItem("小鹤双拼", "小鹤音形", "小鹤双拼键位", null, "https://flypy.cc/"),
-        ),
-        "开发基础" to listOf(
-            CreditItem("Xime", "", "CyIME 基于它开发", "GPL-3.0", "https://github.com/ximeiorg/Xime"),
-        ),
-    )
-}
+private val CREDIT_GROUP_TITLE_RES: List<Int> = listOf(
+    R.string.settings_about_credits_engine,
+    R.string.settings_about_credits_dictionaries_section,
+    R.string.settings_about_credits_models_section,
+    R.string.settings_about_credits_design_section,
+    R.string.settings_about_credits_foundation_section,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,10 +130,13 @@ fun CreditsContent(onBack: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("鸣谢") },
+                title = { Text(stringResource(R.string.settings_about_credits_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_content_desc_back),
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -117,12 +150,18 @@ fun CreditsContent(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).settingsVerticalScroll(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Credits.groups.forEach { (title, items) ->
-                SettingsSection(title = title) {
+            Credits.groups.forEachIndexed { groupIdx, (title, items) ->
+                val groupTitle = CREDIT_GROUP_TITLE_RES.getOrNull(groupIdx)?.let { stringResource(it) } ?: title
+                SettingsSection(title = groupTitle, searchKey = "settings_about_credits_group_$groupIdx") {
                     items.forEachIndexed { index, item ->
                         if (index > 0) SettingsRowDivider()
-                        val detail = listOfNotNull(item.author, item.use, item.license).filter { it.isNotBlank() }.joinToString(" · ")
-                        SettingsListRow(item.name, detail, Modifier.clickable { uriHandler.openUri(item.url) }) {
+                        val spec = CREDIT_UI_BY_URL[item.url]
+                        val name = spec?.nameRes?.takeIf { it != 0 }?.let { stringResource(it) } ?: item.name
+                        val author = spec?.authorRes?.takeIf { it != 0 }?.let { stringResource(it) } ?: item.author
+                        val use = spec?.useRes?.takeIf { it != 0 }?.let { stringResource(it) } ?: item.use
+                        val license = spec?.licenseRes?.takeIf { it != 0 }?.let { stringResource(it) } ?: item.license
+                        val detail = listOfNotNull(author, use, license).filter { it.isNotBlank() }.joinToString(" · ")
+                        SettingsListRow(name, detail, Modifier.clickable { uriHandler.openUri(item.url) }) {
                             Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(end = 12.dp).size(18.dp))
@@ -131,15 +170,18 @@ fun CreditsContent(onBack: () -> Unit) {
                 }
             }
             Column {
-                SettingsSection(title = "完整清单") {
-                    SettingsListRow("GitHub 上的 README「鸣谢」", "每个依赖、语料、模型的作者、用途和许可证",
-                        Modifier.clickable { uriHandler.openUri(Credits.README_URL) }) {
+                SettingsSection(titleRes = R.string.settings_about_credits_full_list_section, searchKey = "settings_about_credits_full_list") {
+                    SettingsListRow(
+                        titleRes = R.string.settings_about_credits_readme_title,
+                        detailRes = R.string.settings_about_credits_readme_summary,
+                        modifier = Modifier.clickable { uriHandler.openUri(Credits.README_URL) },
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(end = 12.dp).size(18.dp))
                     }
                 }
-                SettingsNote("点一项打开它的主页。")
+                SettingsNote(R.string.settings_about_credits_note)
             }
         }
     }

@@ -284,7 +284,7 @@ class SettingsSearchTest {
             .filter { "\"$it\"" !in source }
         assertTrue("页面上找不到：$missingLegacy", missingLegacy.isEmpty())
 
-        val missingIds = SettingsSearchIndex.mapNotNull { it.anchorId }.distinct()
+        val missingIds = SettingsSearchIndex.flatMap { listOfNotNull(it.anchorId, it.sectionId) }.distinct()
             .filter { id ->
                 val constRef = constByValue[id]
                 (constRef == null || constRef !in source) && "\"$id\"" !in source
@@ -343,10 +343,18 @@ class SettingsSearchTest {
             com.kingzcheung.xime.R.string.settings_app_language to "Language · 语言",
             com.kingzcheung.xime.R.string.section_system to "System",
             com.kingzcheung.xime.R.string.item_other_title to "More settings",
+            com.kingzcheung.xime.R.string.item_about_title to "About CyIME",
+            com.kingzcheung.xime.R.string.settings_about_feedback_title to "Report a problem",
+            com.kingzcheung.xime.R.string.settings_about_storage_title to "Storage",
+            com.kingzcheung.xime.R.string.settings_about_github_issues_title to "GitHub Issues",
         )
         val resResults = searchSettings("Typing stats", resolveString = { fakeEn[it].orEmpty() })
         assertTrue(resResults.any { it.entryId == SettingsAnchors.HomeTypingStats })
         val langResults = searchSettings("More settings", resolveString = { fakeEn[it].orEmpty() })
         assertTrue(langResults.any { it.anchorId == SettingsAnchors.OtherAppLanguage })
+        val feedbackResults = searchSettings("Report a problem", resolveString = { fakeEn[it].orEmpty() })
+        assertTrue(feedbackResults.any { it.entryId == SettingsAnchors.AboutFeedback })
+        val issuesResults = searchSettings("GitHub Issues", resolveString = { fakeEn[it].orEmpty() })
+        assertTrue(issuesResults.any { it.anchorId == SettingsAnchors.FeedbackGithubIssues })
     }
 }

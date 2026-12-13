@@ -18,7 +18,7 @@ class SettingsSearchCoverageTest {
         SettingsRowScanner.scan(dir.listFiles { f -> f.extension == "kt" }!!.associate { it.name to it.readText() })
     }
     private val covered by lazy {
-        SettingsSearchIndex.flatMap { listOfNotNull(it.anchorId, it.entryId, it.title, it.anchor, it.section) }.toSet()
+        SettingsSearchIndex.flatMap { listOfNotNull(it.anchorId, it.entryId, it.sectionId, it.title, it.anchor, it.section) }.toSet()
     }
 
     @Test fun scannerSeesThePages() {

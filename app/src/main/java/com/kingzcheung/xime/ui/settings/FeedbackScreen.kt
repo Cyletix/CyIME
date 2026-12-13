@@ -1,7 +1,10 @@
 package com.kingzcheung.xime.ui.settings
 
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -44,6 +47,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -61,12 +65,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.feedback.FeedbackDevice
 import androidx.lifecycle.repeatOnLifecycle
 import com.kingzcheung.xime.feedback.FeedbackReport
@@ -74,8 +81,6 @@ import com.kingzcheung.xime.feedback.Feedbacks
 import com.kingzcheung.xime.feedback.FeedbackRecorder
 import com.kingzcheung.xime.feedback.Recording
 import com.kingzcheung.xime.report.ContribUpload
-import com.kingzcheung.xime.ui.i18n.Text
-import com.kingzcheung.xime.ui.i18n.UiTexts
 import com.kingzcheung.xime.util.FileLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -121,14 +126,14 @@ fun FeedbackScreen(onBack: () -> Unit) {
         }
     }
 
-    fun say(message: String) { scope.launch { snackbar.showSnackbar(UiTexts.text(context, message)) } }
+    fun say(@StringRes messageRes: Int) { scope.launch { snackbar.showSnackbar(context.getString(messageRes)) } }
 
     fun finishManual() {
         busy = true
         scope.launch {
             val rec = withContext(Dispatchers.IO) { runCatching { Feedbacks.finishManual(app) }.getOrNull() }
             busy = false
-            if (rec != null) { selected = setOf(rec.id); formIds = listOf(rec.id) } else say("未记录到日志")
+            if (rec != null) { selected = setOf(rec.id); formIds = listOf(rec.id) } else say(R.string.settings_feedback_empty_manual_toast)
         }
     }
 
@@ -137,7 +142,7 @@ fun FeedbackScreen(onBack: () -> Unit) {
         scope.launch {
             val rec = withContext(Dispatchers.IO) { runCatching { Feedbacks.saveRecent(app) }.getOrNull() }
             busy = false
-            if (rec != null) { selected = setOf(rec.id); formIds = listOf(rec.id) } else say("暂无可保存的日志")
+            if (rec != null) { selected = setOf(rec.id); formIds = listOf(rec.id) } else say(R.string.settings_feedback_empty_recent_toast)
         }
     }
 
@@ -161,9 +166,11 @@ fun FeedbackScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("问题反馈") },
+                title = { Text(stringResource(R.string.settings_about_feedback_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_content_desc_back))
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -179,11 +186,16 @@ fun FeedbackScreen(onBack: () -> Unit) {
             ) {
                 if (selected.isNotEmpty()) OutlinedButton(enabled = !busy, onClick = { confirmDelete = true }) {
                     Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("删除 ${selected.size} 段")
+                    Text(pluralStringResource(R.plurals.settings_feedback_delete_selected_action, selected.size, selected.size))
                 }
                 Button(enabled = !busy, modifier = Modifier.weight(1f), onClick = {
                     formIds = recordings.filter { it.id in selected }.map { it.id }
-                }) { Text(if (selected.isEmpty()) "填写问题（不带日志）" else "填写问题（附 ${selected.size} 段日志）") }
+                }) {
+                    Text(
+                        if (selected.isEmpty()) stringResource(R.string.settings_feedback_write_no_logs)
+                        else pluralStringResource(R.plurals.settings_feedback_write_with_logs, selected.size, selected.size)
+                    )
+                }
             }
         },
     ) { innerPadding ->
@@ -198,20 +210,22 @@ fun FeedbackScreen(onBack: () -> Unit) {
                     onAlways = { Feedbacks.startAlways(app) },
                     onSaveRecent = { saveRecent() },
                     onStopAlways = { Feedbacks.stopAlways(app) })
-                SettingsNote("日志仅记录键盘功能的使用情况、错误信息和所在应用。" +
-                    "输入内容会在记录前替换为字数标记（如“〔3字〕”）。无痕模式和密码框中不记录。日志保存在本机，发送前可预览。")
-                SettingsSection(title = "公开问题追踪") {
+                SettingsNote(R.string.settings_feedback_privacy_note)
+                SettingsSection(titleRes = R.string.settings_feedback_tracker_section, searchKey = SettingsAnchors.FeedbackTrackerSection) {
                     SettingsItem(
                         icon = Icons.TwoTone.BugReport,
-                        title = "GitHub Issues",
-                        subtitle = "查看已知问题与修复进度，或直接在 GitHub 提交反馈",
+                        titleRes = R.string.settings_about_github_issues_title,
+                        subtitleRes = R.string.settings_feedback_github_issues_summary,
+                        searchKey = SettingsAnchors.FeedbackGithubIssues,
                         onClick = { uriHandler.openUri(GITHUB_ISSUES_URL) },
                         showArrow = true,
                     )
                 }
             }
-            if (recordings.isEmpty()) item { DictionaryEmptyLine("暂无日志") }
-            else item { SettingsGroupTitle("已保存的日志（已选 ${selected.size} / ${recordings.size} 段）") }
+            if (recordings.isEmpty()) item { DictionaryEmptyLine(stringResource(R.string.settings_feedback_logs_empty)) }
+            else item {
+                SettingsGroupTitle(stringResource(R.string.settings_feedback_saved_logs_section, selected.size, recordings.size))
+            }
             itemsIndexed(recordings, key = { _, r -> r.id }) { row, rec ->
                 val checked = rec.id in selected
                 SettingsGroupRow(row, recordings.size) {
@@ -226,17 +240,27 @@ fun FeedbackScreen(onBack: () -> Unit) {
     viewing?.let { rec ->
         var text by remember(rec.id) { mutableStateOf<String?>(null) }
         LaunchedEffect(rec.id) { text = withContext(Dispatchers.IO) { Feedbacks.readLog(app, rec.id) } }
-        TextPreviewDialog(title = "${rec.mode.label} · ${timeLabel(rec.startedAt)}", text = text, onDismiss = { viewing = null })
+        TextPreviewDialog(
+            title = "${stringResource(rec.mode.labelRes())} · ${timeLabel(rec.startedAt)}",
+            text = text,
+            onDismiss = { viewing = null },
+        )
     }
 
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("删除选中的 ${selected.size} 段日志？") },
-        text = { Text("仅删除本机日志。删除后无法恢复。") },
+        title = { Text(pluralStringResource(R.plurals.settings_feedback_delete_dialog_title, selected.size, selected.size)) },
+        text = { Text(stringResource(R.string.settings_feedback_delete_dialog_body)) },
         confirmButton = {
-            TextButton(onClick = { Feedbacks.remove(app, selected); selected = emptySet(); confirmDelete = false }) { Text("删除") }
+            TextButton(onClick = { Feedbacks.remove(app, selected); selected = emptySet(); confirmDelete = false }) {
+                Text(stringResource(R.string.common_action_delete))
+            }
         },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } },
+        dismissButton = {
+            TextButton(onClick = { confirmDelete = false }) {
+                Text(stringResource(R.string.common_action_cancel))
+            }
+        },
     )
 }
 
@@ -246,6 +270,7 @@ private fun RecordCard(
     live: FeedbackRecorder.Live?, now: Long, busy: Boolean,
     onStart: () -> Unit, onFinish: () -> Unit, onAlways: () -> Unit, onSaveRecent: () -> Unit, onStopAlways: () -> Unit,
 ) {
+    val context = LocalContext.current
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         shape = RoundedCornerShape(16.dp),
@@ -253,33 +278,49 @@ private fun RecordCard(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (live == null) {
-                Text("记录问题日志", style = MaterialTheme.typography.titleMedium)
-                Text(if (ContribUpload.available())
-                    "1. 点击「开始记录」\n2. 重现问题\n3. 返回此页，点击「结束，填写问题」。填写说明后，点击「上传」或「分享」。"
-                else
-                    "1. 点击「开始记录」\n2. 重现问题\n3. 返回此页，点击「结束，填写问题」。填写说明后，点击「提 GitHub Issue」或「分享」。",
-                    style = MaterialTheme.typography.bodyMedium)
-                Text("也可通过键盘菜单中的「记录日志」开始或停止记录。", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(enabled = !busy, onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("开始记录") }
-                TextButton(enabled = !busy, onClick = onAlways) { Text("持续记录偶发问题") }
+                Text(stringResource(R.string.settings_feedback_record_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(
+                        if (ContribUpload.available()) R.string.settings_feedback_record_steps_upload
+                        else R.string.settings_feedback_record_steps_github
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    stringResource(R.string.settings_feedback_record_menu_tip),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(enabled = !busy, onClick = onStart, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.settings_feedback_start_action))
+                }
+                TextButton(enabled = !busy, onClick = onAlways) {
+                    Text(stringResource(R.string.settings_feedback_always_start))
+                }
             } else when (live.mode) {
                 Recording.Mode.MANUAL -> {
-                    RecordingDot("正在记录 · ${durationLabel(now - live.startedAt)}")
-                    Text("重现问题后，请返回此页点击「结束，填写问题」。", style = MaterialTheme.typography.bodyMedium)
+                    RecordingDot(stringResource(R.string.settings_feedback_recording_live, durationLabel(context, now - live.startedAt)))
+                    Text(stringResource(R.string.settings_feedback_recording_manual_hint), style = MaterialTheme.typography.bodyMedium)
                     Button(enabled = !busy, onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (busy) "正在整理…" else "结束，填写问题")
+                        Text(stringResource(if (busy) R.string.settings_feedback_preparing else R.string.settings_feedback_finish_describe))
                     }
                 }
                 else -> {
                     val left = FeedbackRecorder.MAX_ALWAYS_MS - (now - live.startedAt)
-                    RecordingDot("持续记录中 · 已运行 ${durationLabel(now - live.startedAt)}")
-                    Text("仅保留最近一段日志。问题出现后，请点击「保存近期日志并填写问题」。应用崩溃或无响应时会自动保存日志。" +
-                        "${durationLabel(left.coerceAtLeast(0))}后自动停止。", style = MaterialTheme.typography.bodyMedium)
+                    RecordingDot(stringResource(R.string.settings_feedback_recording_always, durationLabel(context, now - live.startedAt)))
+                    Text(
+                        stringResource(
+                            R.string.settings_feedback_recording_always_hint,
+                            durationLabel(context, left.coerceAtLeast(0)),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                     Button(enabled = !busy, onClick = onSaveRecent, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (busy) "正在整理…" else "保存近期日志并填写问题")
+                        Text(stringResource(if (busy) R.string.settings_feedback_preparing else R.string.settings_feedback_save_recent_describe))
                     }
-                    TextButton(enabled = !busy, onClick = onStopAlways) { Text("停止持续记录") }
+                    TextButton(enabled = !busy, onClick = onStopAlways) {
+                        Text(stringResource(R.string.settings_feedback_stop_always_action))
+                    }
                 }
             }
         }
@@ -300,13 +341,24 @@ private fun RecordingRow(rec: Recording, checked: Boolean, enabled: Boolean, onC
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = checked, enabled = enabled, onCheckedChange = { onCheck() })
         Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("${timeLabel(rec.startedAt)} · ${durationLabel(rec.endedAt - rec.startedAt)}", style = MaterialTheme.typography.bodyLarge)
-            val tail = if (rec.uploaded) " · 已上传" else ""
-            Text("${rec.mode.label} · ${rec.lines} 行$tail", style = MaterialTheme.typography.bodySmall, color = muted)
-            if (rec.crash.isNotEmpty()) androidx.compose.material3.Text(rec.crash, style = MaterialTheme.typography.bodySmall,
+            Text("${timeLabel(rec.startedAt)} · ${durationLabel(LocalContext.current, rec.endedAt - rec.startedAt)}", style = MaterialTheme.typography.bodyLarge)
+            val modeText = stringResource(rec.mode.labelRes())
+            Text(
+                pluralStringResource(
+                    if (rec.uploaded) R.plurals.settings_feedback_log_meta_uploaded else R.plurals.settings_feedback_log_meta,
+                    rec.lines,
+                    modeText,
+                    rec.lines,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+            )
+            if (rec.crash.isNotEmpty()) Text(rec.crash, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error)
         }
-        IconButton(onClick = onView) { Icon(Icons.TwoTone.Visibility, contentDescription = "查看日志", tint = muted) }
+        IconButton(onClick = onView) {
+            Icon(Icons.TwoTone.Visibility, contentDescription = stringResource(R.string.settings_feedback_view_log_content_desc), tint = muted)
+        }
     }
 }
 
@@ -333,7 +385,12 @@ private fun FeedbackForm(initial: List<String>, recordings: List<Recording>, onB
     LaunchedEffect(Unit) {
         summary = withContext(Dispatchers.IO) {
             val d = FeedbackDevice.device(app).toMap()
-            "${d["机型"].orEmpty()} · ${d["系统"].orEmpty()} · 键盘设置 ${FeedbackDevice.settings(app).size} 项"
+            app.getString(
+                R.string.settings_feedback_device_summary,
+                d[FeedbackDevice.KEY_DEVICE].orEmpty(),
+                d[FeedbackDevice.KEY_SYSTEM].orEmpty(),
+                FeedbackDevice.settings(app).size,
+            )
         }
     }
     val ready = problem.trim().length >= FeedbackReport.MIN_PROBLEM && !busy
@@ -345,9 +402,11 @@ private fun FeedbackForm(initial: List<String>, recordings: List<Recording>, onB
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("填写问题") },
+                title = { Text(stringResource(R.string.settings_feedback_form_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_content_desc_back))
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -373,11 +432,16 @@ private fun FeedbackForm(initial: List<String>, recordings: List<Recording>, onB
                                 throw cancelled
                             } catch (e: Exception) {
                                 FileLogger.e(TAG, "upload failed", e)
-                                snackbar.showSnackbar(UiTexts.text(context, "上传失败：${e.message ?: "未知错误"}。可以点「分享」发给作者"))
+                                snackbar.showSnackbar(
+                                    context.getString(
+                                        R.string.settings_feedback_upload_failed,
+                                        e.message ?: context.getString(R.string.settings_feedback_unknown_error),
+                                    )
+                                )
                             } finally { busy = false }
                         }
                     }
-                }) { Text("上传") }
+                }) { Text(stringResource(R.string.settings_feedback_upload_action)) }
                 OutlinedButton(enabled = ready, modifier = Modifier.weight(1f), onClick = {
                     withConsent {
                         scope.launch {
@@ -385,22 +449,28 @@ private fun FeedbackForm(initial: List<String>, recordings: List<Recording>, onB
                                 val r = report()
                                 if (chosen.isNotEmpty()) {
                                     clipboard.setText(AnnotatedString(r.toShareText(BuildConfig.VERSION_NAME, System.currentTimeMillis())))
-                                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(
-                                        context, "完整诊断内容已复制到剪贴板，可在 GitHub Issue 中粘贴", android.widget.Toast.LENGTH_LONG,
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.settings_feedback_copied_for_github_toast),
+                                        Toast.LENGTH_LONG,
                                     ).show()
                                 }
                                 val title = problem.trim().lineSequence().firstOrNull().orEmpty().take(80)
                                 val body = buildString {
-                                    append("### 问题描述\n")
+                                    append("### ").append(context.getString(R.string.settings_feedback_problem_label)).append('\n')
                                     append(problem.trim()).append("\n\n")
                                     if (steps.isNotBlank()) {
-                                        append("### 重现步骤\n")
+                                        append("### ").append(context.getString(R.string.settings_feedback_issue_heading_steps)).append('\n')
                                         append(steps.trim()).append("\n\n")
                                     }
-                                    append("### 环境信息\n")
-                                    append("- CyIME 版本：").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.GIT_HASH).append(")\n")
-                                    if (summary.isNotBlank()) append("- 设备与设置：").append(summary).append('\n')
-                                    if (chosen.isNotEmpty()) append("\n> 脱敏运行日志已复制到剪贴板，可在此粘贴补充。\n")
+                                    append("### ").append(context.getString(R.string.settings_feedback_issue_heading_env)).append('\n')
+                                    append(context.getString(R.string.settings_feedback_issue_env_version, BuildConfig.VERSION_NAME, BuildConfig.GIT_HASH)).append('\n')
+                                    if (summary.isNotBlank()) {
+                                        append(context.getString(R.string.settings_feedback_issue_env_device, summary)).append('\n')
+                                    }
+                                    if (chosen.isNotEmpty()) {
+                                        append("\n> ").append(context.getString(R.string.settings_feedback_issue_logs_copied_note)).append('\n')
+                                    }
                                 }
                                 val url = android.net.Uri.parse(GITHUB_NEW_ISSUE_URL).buildUpon()
                                     .appendQueryParameter("title", title)
@@ -411,11 +481,16 @@ private fun FeedbackForm(initial: List<String>, recordings: List<Recording>, onB
                                 throw cancelled
                             } catch (e: Exception) {
                                 FileLogger.e(TAG, "open github issue failed", e)
-                                snackbar.showSnackbar(UiTexts.text(context, "打开 GitHub 失败：${e.message ?: "未知错误"}"))
+                                snackbar.showSnackbar(
+                                    context.getString(
+                                        R.string.settings_feedback_github_open_failed,
+                                        e.message ?: context.getString(R.string.settings_feedback_unknown_error),
+                                    )
+                                )
                             }
                         }
                     }
-                }) { Text("提 GitHub Issue") }
+                }) { Text(stringResource(R.string.settings_feedback_github_issue_button)) }
                 OutlinedButton(enabled = ready, modifier = Modifier.weight(1f), onClick = {
                     withConsent {
                         scope.launch {
@@ -429,16 +504,23 @@ private fun FeedbackForm(initial: List<String>, recordings: List<Recording>, onB
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     clipData = android.content.ClipData.newRawUri(null, uri)
                                 }
-                                context.startActivity(Intent.createChooser(intent, UiTexts.text(context, "分享问题反馈")))
+                                context.startActivity(
+                                    Intent.createChooser(intent, context.getString(R.string.settings_feedback_share_chooser_title))
+                                )
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (e: Exception) {
                                 FileLogger.e(TAG, "share failed", e)
-                                snackbar.showSnackbar(UiTexts.text(context, "分享失败：${e.message ?: "未知错误"}"))
+                                snackbar.showSnackbar(
+                                    context.getString(
+                                        R.string.settings_feedback_share_failed,
+                                        e.message ?: context.getString(R.string.settings_feedback_unknown_error),
+                                    )
+                                )
                             }
                         }
                     }
-                }) { Text("分享") }
+                }) { Text(stringResource(R.string.common_action_share)) }
             }
         },
     ) { innerPadding ->
@@ -447,58 +529,83 @@ private fun FeedbackForm(initial: List<String>, recordings: List<Recording>, onB
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             OutlinedTextField(value = problem, onValueChange = { problem = it.take(FeedbackReport.MAX_PROBLEM) },
-                label = { Text("问题描述") }, minLines = 3, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("例如：在微信中使用九键输入时，候选栏突然消失") })
+                label = { Text(stringResource(R.string.settings_feedback_problem_label)) }, minLines = 3, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.settings_feedback_problem_hint)) })
             OutlinedTextField(value = steps, onValueChange = { steps = it.take(FeedbackReport.MAX_STEPS) },
-                label = { Text("重现步骤（选填）") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-            Text("请勿填写手机号、密码等敏感信息。", style = MaterialTheme.typography.bodySmall,
+                label = { Text(stringResource(R.string.settings_feedback_steps_label)) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.settings_feedback_sensitive_note), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SettingsGroupTitle("附加日志")
-            if (recordings.isEmpty()) Text("未附加日志，可直接发送问题描述。", style = MaterialTheme.typography.bodyMedium)
+            SettingsGroupTitle(R.string.settings_feedback_attached_logs_section)
+            if (recordings.isEmpty()) Text(stringResource(R.string.settings_feedback_no_attached_logs), style = MaterialTheme.typography.bodyMedium)
             recordings.forEach { rec ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = rec.id in picked, onCheckedChange = { on -> picked = if (on) picked + rec.id else picked - rec.id })
-                    Text("${timeLabel(rec.startedAt)} · ${rec.mode.label} · ${rec.lines} 行", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        pluralStringResource(
+                            R.plurals.settings_feedback_form_log_row,
+                            rec.lines,
+                            timeLabel(rec.startedAt),
+                            stringResource(rec.mode.labelRes()),
+                            rec.lines,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
-            Text("自动附加的信息：$summary", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.settings_feedback_auto_included, summary), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = {
                 previewOpen = true
                 preview = null
                 scope.launch { preview = report().toShareText(BuildConfig.VERSION_NAME, System.currentTimeMillis()) }
-            }) { Text("预览完整反馈") }
+            }) { Text(stringResource(R.string.settings_feedback_preview_action)) }
             Spacer(Modifier.heightIn(min = 24.dp))
         }
     }
 
-    if (previewOpen) TextPreviewDialog(title = "反馈内容", text = preview, onDismiss = { previewOpen = false })
+    if (previewOpen) TextPreviewDialog(
+        title = stringResource(R.string.settings_feedback_preview_title),
+        text = preview,
+        onDismiss = { previewOpen = false },
+    )
 
     consentFor?.let { pending ->
         AlertDialog(
             onDismissRequest = { consentFor = null },
-            title = { Text("发给作者") },
-            text = { Text(Feedbacks.CONSENT_TEXT) },
+            title = { Text(stringResource(R.string.settings_feedback_consent_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_feedback_consent_dialog_body)) },
             confirmButton = {
-                TextButton(onClick = { Feedbacks.setConsented(app); consentFor = null; pending() }) { Text("同意") }
+                TextButton(onClick = { Feedbacks.setConsented(app); consentFor = null; pending() }) {
+                    Text(stringResource(R.string.settings_feedback_consent_confirm))
+                }
             },
-            dismissButton = { TextButton(onClick = { consentFor = null }) { Text("取消") } },
+            dismissButton = {
+                TextButton(onClick = { consentFor = null }) {
+                    Text(stringResource(R.string.common_action_cancel))
+                }
+            },
         )
     }
 
     if (sent) AlertDialog(
         onDismissRequest = { sent = false; onSent() },
-        title = { Text("反馈已上传") },
+        title = { Text(stringResource(R.string.settings_feedback_sent_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("反馈编号")
-                androidx.compose.material3.Text(code, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Monospace)
-                Text("在反馈群中提供此编号，便于作者查找对应的反馈和日志。")
+                Text(stringResource(R.string.settings_feedback_sent_code_label))
+                Text(code, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Monospace)
+                Text(stringResource(R.string.settings_feedback_sent_code_note))
             }
         },
         confirmButton = {
-            TextButton(onClick = { clipboard.setText(AnnotatedString(code)); sent = false; onSent() }) { Text("复制编号") }
+            TextButton(onClick = { clipboard.setText(AnnotatedString(code)); sent = false; onSent() }) {
+                Text(stringResource(R.string.settings_feedback_copy_code_action))
+            }
         },
-        dismissButton = { TextButton(onClick = { sent = false; onSent() }) { Text("确定") } },
+        dismissButton = {
+            TextButton(onClick = { sent = false; onSent() }) {
+                Text(stringResource(R.string.common_action_ok))
+            }
+        },
     )
 }
 
@@ -510,28 +617,42 @@ private fun TextPreviewDialog(title: String, text: String?, onDismiss: () -> Uni
         title = { Text(title) },
         text = {
             Column(Modifier.heightIn(max = 480.dp)) {
-                if (text == null) Text("正在读取…")
+                if (text == null) Text(stringResource(R.string.common_status_reading))
                 else {
-                    if (text.length > PREVIEW_CHARS) Text("预览仅显示末尾部分，发送时将包含完整内容。",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (text.length > PREVIEW_CHARS) Text(
+                        stringResource(R.string.settings_feedback_preview_truncated),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     // 日志原样显示，不进界面翻译表。
-                    androidx.compose.material3.Text(text.takeLast(PREVIEW_CHARS), fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+                    Text(text.takeLast(PREVIEW_CHARS), fontFamily = FontFamily.Monospace, fontSize = 11.sp,
                         modifier = Modifier.verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()))
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_action_close))
+            }
+        },
     )
+}
+
+@StringRes
+private fun Recording.Mode.labelRes(): Int = when (this) {
+    Recording.Mode.MANUAL -> R.string.settings_feedback_mode_manual
+    Recording.Mode.ALWAYS -> R.string.settings_feedback_mode_always
+    Recording.Mode.CRASH -> R.string.settings_feedback_mode_crash
 }
 
 private fun timeLabel(ms: Long): String = SimpleDateFormat("MM-dd HH:mm", Locale.ROOT).format(Date(ms))
 
-private fun durationLabel(ms: Long): String {
+private fun durationLabel(context: Context, ms: Long): String {
     val s = ms / 1000
     return when {
-        s < 60 -> "$s 秒"
-        s < 3600 -> "${s / 60} 分 ${s % 60} 秒"
-        s < 86_400 -> "${s / 3600} 小时 ${s % 3600 / 60} 分"
-        else -> "${s / 86_400} 天 ${s % 86_400 / 3600} 小时"
+        s < 60 -> context.getString(R.string.settings_feedback_duration_seconds, s)
+        s < 3600 -> context.getString(R.string.settings_feedback_duration_minutes, s / 60, s % 60)
+        s < 86_400 -> context.getString(R.string.settings_feedback_duration_hours, s / 3600, s % 3600 / 60)
+        else -> context.getString(R.string.settings_feedback_duration_days, s / 86_400, s % 86_400 / 3600)
     }
 }

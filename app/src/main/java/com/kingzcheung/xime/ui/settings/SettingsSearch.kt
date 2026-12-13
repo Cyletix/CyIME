@@ -79,6 +79,7 @@ internal data class SettingsSearchEntry(
     val pathRes: List<Int> = emptyList(),
     val anchorId: String? = null,
     val entryId: String? = anchorId,
+    val sectionId: String? = null,
 )
 
 /** 字幕插件的那一页（字幕的设置都在这里）。 */
@@ -569,21 +570,21 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("语音二次校正空闲后释放", performance, SettingsRoutes.Performance, "SenseVoice X-ASR 释放 空闲 内存 语音"),
         SettingsSearchEntry("语音模型空闲后全部释放", performance, SettingsRoutes.Performance, "Paraformer 释放 常驻 空闲 内存 语音 永不"),
         // 系统 › 关于 CyIME
-        SettingsSearchEntry("开源仓库", about, SettingsRoutes.About, "源码 源代码 github 仓库 开源 repository", section = "项目与开源"),
-        SettingsSearchEntry("GitHub Issues", "$about › 问题反馈", SettingsRoutes.Feedback, "github issue issues 缺陷 bug 公开追踪 反馈 提单", section = "公开问题追踪"),
-        SettingsSearchEntry("开发者主页", about, SettingsRoutes.About, "作者 开发者 Cyletix github 主页", section = "项目与开源"),
-        SettingsSearchEntry("使用文档", about, SettingsRoutes.About, "说明 帮助 文档 教程 用法", section = "更新与诊断"),
-        SettingsSearchEntry("检查更新", about, SettingsRoutes.About, "更新 升级 新版本 最新版本 下载 安装 版本号"),
-        SettingsSearchEntry("自动检查更新", about, SettingsRoutes.About, "自动 更新 升级 新版本 提醒"),
-        SettingsSearchEntry("更新后提示更新内容", "$about › 更新内容", SettingsRoutes.ReleaseNotes, "更新内容 更新日志 新功能 改了什么 公告 提示 首页", section = "提示设置"),
-        SettingsSearchEntry("启用开屏广告", about, SettingsRoutes.About, "广告 开屏 启动 全屏", section = "许可与声明"),
-        page("更新内容", about, SettingsRoutes.ReleaseNotes, "更新内容 更新日志 更新说明 发布说明 新功能 改了什么 公告 changelog"),
-        page("隐私策略", about, SettingsRoutes.Privacy, "隐私 数据 联网 收集"),
-        page("鸣谢", about, SettingsRoutes.Credits, "致谢 感谢 鸣谢 上游 Xime 雾凇 参考 来源 作者 credits"),
-        page("开源许可证", about, SettingsRoutes.Licenses, "许可 开源 license 第三方"),
-        page("问题反馈", about, SettingsRoutes.Feedback, "反馈 问题 bug 报错 日志 录日志 记录日志 复现 闪退 卡死 卡顿 上传 发给作者 一直记着 github issue"),
-        page("日志查看器", about, SettingsRoutes.LogViewer, "日志 log 崩溃 错误"),
-        page("存储空间", about, SettingsRoutes.StorageSpace, "存储 空间 本地存储 占用 清理 缓存 容量 内存 运行内存 RAM 释放 安装包 体积 录音 样本 手写模型"),
+        SettingsSearchEntry("开源仓库", about, SettingsRoutes.About, "源码 源代码 github 仓库 开源 repository", anchor = null, titleRes = R.string.settings_about_repo_title, pathRes = listOf(R.string.section_system, R.string.item_about_title), anchorId = SettingsAnchors.AboutRepo, sectionId = SettingsAnchors.AboutProjectSection),
+        SettingsSearchEntry("GitHub Issues", "$about › 问题反馈", SettingsRoutes.Feedback, "github issue issues 缺陷 bug 公开追踪 反馈 提单", anchor = null, titleRes = R.string.settings_about_github_issues_title, pathRes = listOf(R.string.section_system, R.string.item_about_title, R.string.settings_about_feedback_title), anchorId = SettingsAnchors.FeedbackGithubIssues, sectionId = SettingsAnchors.FeedbackTrackerSection),
+        SettingsSearchEntry("开发者主页", about, SettingsRoutes.About, "作者 开发者 Cyletix github 主页", anchor = null, titleRes = R.string.settings_about_developer_title, pathRes = listOf(R.string.section_system, R.string.item_about_title), anchorId = SettingsAnchors.AboutDeveloper, sectionId = SettingsAnchors.AboutProjectSection),
+        SettingsSearchEntry("使用文档", about, SettingsRoutes.About, "说明 帮助 文档 教程 用法", anchor = null, titleRes = R.string.settings_about_docs_title, pathRes = listOf(R.string.section_system, R.string.item_about_title), anchorId = SettingsAnchors.AboutDocs, sectionId = SettingsAnchors.AboutDiagnosticsSection),
+        SettingsSearchEntry("检查更新", about, SettingsRoutes.About, "更新 升级 新版本 最新版本 下载 安装 版本号", pathRes = listOf(R.string.section_system, R.string.item_about_title)),
+        SettingsSearchEntry("自动检查更新", about, SettingsRoutes.About, "自动 更新 升级 新版本 提醒", pathRes = listOf(R.string.section_system, R.string.item_about_title)),
+        SettingsSearchEntry("更新后提示更新内容", "$about › 更新内容", SettingsRoutes.ReleaseNotes, "更新内容 更新日志 新功能 改了什么 公告 提示 首页", section = "提示设置", pathRes = listOf(R.string.section_system, R.string.item_about_title, R.string.settings_about_release_notes_title)),
+        SettingsSearchEntry("启用开屏广告", about, SettingsRoutes.About, "广告 开屏 启动 全屏", anchor = null, titleRes = R.string.settings_about_launch_ad_title, pathRes = listOf(R.string.section_system, R.string.item_about_title), anchorId = SettingsAnchors.AboutLaunchAd, sectionId = SettingsAnchors.AboutLegalSection),
+        page("更新内容", about, SettingsRoutes.ReleaseNotes, "更新内容 更新日志 更新说明 发布说明 新功能 改了什么 公告 changelog", R.string.settings_about_release_notes_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutReleaseNotes),
+        page("隐私策略", about, SettingsRoutes.Privacy, "隐私 数据 联网 收集", R.string.settings_about_privacy_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutPrivacy),
+        page("鸣谢", about, SettingsRoutes.Credits, "致谢 感谢 鸣谢 上游 Xime 雾凇 参考 来源 作者 credits", R.string.settings_about_credits_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutCredits),
+        page("开源许可证", about, SettingsRoutes.Licenses, "许可 开源 license 第三方", R.string.settings_about_licenses_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutLicenses),
+        page("问题反馈", about, SettingsRoutes.Feedback, "反馈 问题 bug 报错 日志 录日志 记录日志 复现 闪退 卡死 卡顿 上传 发给作者 一直记着 github issue", R.string.settings_about_feedback_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutFeedback),
+        page("日志查看器", about, SettingsRoutes.LogViewer, "日志 log 崩溃 错误", R.string.settings_about_log_viewer_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutLogViewer),
+        page("存储空间", about, SettingsRoutes.StorageSpace, "存储 空间 本地存储 占用 清理 缓存 容量 内存 运行内存 RAM 释放 安装包 体积 录音 样本 手写模型", R.string.settings_about_storage_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutStorageSpace),
         // 入口在首页「智能」组最后一行（带开关，关了统计也在），标题栏右边的小字只在开着时显示。
         page("打字统计", smart, SettingsRoutes.TypingStats, "统计 字数 打字速度 码长 纠错 按错 首选率 称号 输入统计 typing stats", R.string.settings_home_typing_stats_title, listOf(R.string.section_smart), SettingsAnchors.HomeTypingStats),
         SettingsSearchEntry("记录打字统计", "$smart › 打字统计", SettingsRoutes.TypingStats, "统计 记录 关闭统计 停止计数 字数 隐私"),
@@ -887,7 +888,8 @@ internal object SettingsSearchFocus {
 
     fun open(entry: SettingsSearchEntry) {
         val primaryAnchor = entry.anchorId ?: entry.anchor
-        val keys = listOfNotNull(primaryAnchor, entry.section).distinct()
+        val sectionAnchor = entry.sectionId ?: entry.section
+        val keys = listOfNotNull(primaryAnchor, sectionAnchor).distinct()
         request = if (keys.isEmpty()) null else Request(keys, nowMs())
     }
 

@@ -25,7 +25,7 @@ class SettingsAnchorTest {
     }
 
     @Test fun everyItemAnchorIsIndexedOrExempt() {
-        val indexedIds = SettingsSearchIndex.flatMap { listOfNotNull(it.anchorId, it.entryId) }.toSet()
+        val indexedIds = SettingsSearchIndex.flatMap { listOfNotNull(it.anchorId, it.entryId, it.sectionId) }.toSet()
         val sectionOnlyIds = setOf(
             SettingsAnchors.HomeModelDownload,
             SettingsAnchors.HomeSetupSection,

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_performance_storage_clear_dialog_title">清理<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_performance_storage_clear_action">清理</string>
+    <string name="settings_performance_storage_local_section">本地存储</string>
+    <string name="settings_performance_storage_scanning">正在扫描…</string>
+    <string name="settings_performance_storage_excludes_app">不含应用本身</string>
+    <string name="settings_performance_storage_apk_size">· 应用本身另占 <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_performance_storage_memory_section">运行内存</string>
+    <string name="settings_performance_storage_device_ram">本机可用 <xliff:g id="avail">%1$s</xliff:g> / 共 <xliff:g id="total">%2$s</xliff:g></string>
+    <string name="settings_performance_storage_device_ram_low">本机可用 <xliff:g id="avail">%1$s</xliff:g> / 共 <xliff:g id="total">%2$s</xliff:g>，内存不足</string>
+    <string name="settings_performance_storage_release_action">释放</string>
+    <string name="settings_performance_storage_voice_idle">语音模型未加载到内存</string>
+    <string name="settings_performance_storage_perf_summary">语音模型空闲多久从内存卸掉</string>
+
+    <string name="settings_performance_proc_main">键盘与设置</string>
+    <string name="settings_performance_proc_voice">语音与字幕</string>
+    <string name="settings_performance_proc_inference">AI 模型</string>
+    <string name="settings_performance_proc_ocr">文字识别</string>
+
+    <string name="settings_performance_storage_cat_models_title">离线模型</string>
+    <string name="settings_performance_storage_cat_models_summary">整句、手写和语音模型，清理后可重新下载</string>
+    <string name="settings_performance_storage_cat_models_dialog_body">删除已下载的整句、手写和语音模型？重新下载前对应离线功能不可用。</string>
+
+    <string name="settings_performance_storage_cat_speech_tuning_title">语音调优录音</string>
+    <string name="settings_performance_storage_cat_speech_tuning_summary">本机保存的调优录音片段，不影响语音输入</string>
+    <string name="settings_performance_storage_cat_speech_tuning_dialog_body">删除本机保存的全部语音调优录音？不影响语音识别。</string>
+
+    <string name="settings_performance_storage_cat_personal_hw_title">个人手写模型</string>
+    <string name="settings_performance_storage_cat_personal_hw_summary">导入的个人手写与公式模型，删除后改用默认模型</string>
+    <string name="settings_performance_storage_cat_personal_hw_dialog_body">删除导入的个人手写与公式模型？删除后将改用内置或已下载模型。</string>
+
+    <string name="settings_performance_storage_cat_hw_samples_title">手写训练样本</string>
+    <string name="settings_performance_storage_cat_hw_samples_summary">本机录制的笔迹样本与外置题库，不影响手写识别</string>
+    <string name="settings_performance_storage_cat_hw_samples_dialog_body">删除本机手写训练样本与外置题库？已导出的样本与手写识别不受影响。</string>
+
+    <string name="settings_performance_storage_cat_dev_exports_title">导出与临时数据</string>
+    <string name="settings_performance_storage_cat_dev_exports_summary">导出的词库快照、触控统计与临时文件</string>
+    <string name="settings_performance_storage_cat_dev_exports_dialog_body">清理外部目录中的导出快照与临时数据？不影响词库和设置。</string>
+
+    <string name="settings_performance_storage_cat_saved_captions_title">已保存的字幕</string>
+    <string name="settings_performance_storage_cat_saved_captions_summary">实时字幕导出的本地文本记录</string>
+    <string name="settings_performance_storage_cat_saved_captions_dialog_body">删除应用私有目录中的实时字幕记录？系统「下载」目录文件不受影响。</string>
+
+    <string name="settings_performance_storage_cat_schema_cache_title">方案编译缓存</string>
+    <string name="settings_performance_storage_cat_schema_cache_summary">输入方案编译产物，清理后自动重建</string>
+    <string name="settings_performance_storage_cat_schema_cache_dialog_body">清除输入方案编译缓存？不影响词库与配置，下次启动自动重建。</string>
+
+    <string name="settings_performance_storage_cat_schemas_title">方案与词库</string>
+    <string name="settings_performance_storage_cat_schemas_summary">已安装的方案、个人词库和自定义配置</string>
+
+    <string name="settings_performance_storage_cat_plugins_title">插件</string>
+    <string name="settings_performance_storage_cat_plugins_summary">已安装的扩展插件，点此前往插件管理卸载</string>
+
+    <string name="settings_performance_storage_cat_market_packages_title">已下载方案包</string>
+    <string name="settings_performance_storage_cat_market_packages_summary">方案市场缓存的安装包，不影响已安装方案</string>
+    <string name="settings_performance_storage_cat_market_packages_dialog_body">删除方案市场缓存的安装包？已安装方案不受影响。</string>
+
+    <string name="settings_performance_storage_cat_clipboard_title">剪贴板历史</string>
+    <string name="settings_performance_storage_cat_clipboard_summary">未固定且未分组的剪贴板记录与图片</string>
+    <string name="settings_performance_storage_cat_clipboard_dialog_body">清空剪贴板历史？已固定与分组的内容保留，其余无法恢复。</string>
+
+    <string name="settings_performance_storage_cat_logs_title">日志</string>
+    <string name="settings_performance_storage_cat_logs_summary">运行日志与反馈录制的日志（保留当日活跃文件）</string>
+    <string name="settings_performance_storage_cat_logs_dialog_body">删除历史运行日志与反馈录制的日志？当日活跃日志会保留。</string>
+
+    <string name="settings_performance_storage_cat_cache_title">缓存</string>
+    <string name="settings_performance_storage_cat_cache_summary">图片与临时下载缓存</string>
+    <string name="settings_performance_storage_cat_cache_dialog_body">清除图片与临时文件缓存？</string>
+
+    <string name="settings_performance_storage_cat_speaker_title">说话人声纹</string>
+    <string name="settings_performance_storage_cat_speaker_summary">实时字幕保存的声纹特征，删除后可重建</string>
+    <string name="settings_performance_storage_cat_speaker_dialog_body">删除实时字幕保存的说话人声纹？开启区分说话人时会重新建立。</string>
+
+    <string name="settings_performance_storage_cat_ocr_models_title">文字识别模型</string>
+    <string name="settings_performance_storage_cat_ocr_models_summary">随包解出的本地文字识别资源</string>
+
+    <string name="settings_performance_storage_cat_other_title">其他数据</string>
+    <string name="settings_performance_storage_cat_other_summary">设置、联想词频和数据库</string>
+
+    <string name="settings_performance_storage_clear_dialog_body_default">确定清理该项数据吗？</string>
+
+    <string name="settings_performance_storage_voice_busy_toast">正在使用语音或字幕，无法释放</string>
+    <string name="settings_performance_storage_voice_released_mb_toast">语音模型已释放，空出 <xliff:g id="mb">%1$d</xliff:g> MB</string>
+    <string name="settings_performance_storage_voice_released_toast">语音模型已释放</string>
+    <string name="settings_performance_storage_cleared_toast"><xliff:g id="name">%1$s</xliff:g> 已清理</string>
+    <string name="settings_performance_storage_clear_failed_toast"><xliff:g id="name">%1$s</xliff:g> 清理失败，稍后重试</string>
+    <string name="settings_performance_storage_clear_error_toast"><xliff:g id="name">%1$s</xliff:g> 清理出错</string>
+</resources>

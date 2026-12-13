@@ -1453,12 +1453,7 @@ M月d日 HH:mm	=
 自己写（可以用手写键盘）	Type your own (handwriting keyboard works too)
 紧急求助	Emergency help
 拨打120	Call 120
-Xime(CyIME 基于它开发)	Xime (CyIME is built on it)
-关于	About
 Cyletix 开发的 Android 输入法。拼音、九键、双拼、五笔、仓颉、注音、日语、英文都能打；词库、手写、语音、拍照识字和实时字幕都在手机上运行，不联网也能全部使用。以 GNU GPLv3 开源，致谢与许可见下方。	An Android keyboard developed by Cyletix. Type pinyin, 9-key, Shuangpin, Wubi, Cangjie, Zhuyin, Japanese and English; dictionaries, handwriting, voice, photo text recognition and live captions all run on the phone and work fully offline. Open source under GNU GPLv3; credits and licenses below.
-版本 {0} ({1})	Version {0} ({1})
-构建: {0}	Build: {0}
-查看最新版本	Check for the latest version
 Cyletix · 维护与开发	Cyletix · Maintainer & developer
 CyIME 源代码	CyIME source code
 信息与工具	Info & tools
@@ -1471,14 +1466,9 @@ CyIME 源代码	CyIME source code
 存储空间	Storage
 启动广告（彩蛋）	Launch ad (Easter egg)
 每次打开设置先看 5 秒假广告，可以跳过。画着玩的，不联网。	Shows a 5-second fake ad each time you open settings, which you can skip. Just for fun, no internet.
-调试日志	Debug logs
-设备信息	Device info
-系统版本	System version
-设备型号	Device model
 CyIME隐私策略	CyIME privacy policy
 数据收集	Data collection
 CyIME 默认使用本地输入与识别。主动启用在线语音或其他联网服务时，相应音频或文本会发送给您选择的服务商。手写贡献和贡献滑行轨迹须同意 CC0 1.0 才能向魔搭上传。手写包含题目、笔迹、时间、识别结果（如有）、机型、版本及随机编号。滑行只在「贡献滑行轨迹」页开启贡献时发送题目、布局、轨迹及随机编号，平时打字不记录。贡献样本可公开使用。在「贡献词库」页分享或上传时，只有列表里勾选的词、拼音和次数，用于改进 CyIME 词库。平时手写和打字的原文不会上传。	CyIME uses on-device input and recognition by default. When you turn on online voice or other network services, the related audio or text is sent to the provider you choose. Handwriting and glide-path contributions require agreeing to CC0 1.0 before uploading to ModelScope. Handwriting includes prompts, strokes, timing, recognition results (if any), device model, version and a random ID. Glide data is only sent when contribution is turned on in “Contribute glide paths”, with prompts, layout, paths and a random ID; everyday typing isn't recorded. Contributed samples may be used publicly. When sharing or uploading from “Contribute dictionary”, only the ticked words, pinyin and counts in the list are sent, to improve CyIME's dictionary. What you normally handwrite and type is never uploaded.
-本地存储	Local storage
 CyIME 默认在本地存储设置、词库和剪贴板历史。主动启用剪贴板同步插件时，剪贴板内容会按插件配置传输；备份只导出到您选择的本地文件。您可以随时清除本地数据。	CyIME stores settings, dictionaries and clipboard history locally by default. When you turn on a clipboard sync plugin, clipboard content is transferred as that plugin is configured; backups are only exported to local files you choose. You can clear local data at any time.
 网络权限	Network permission
 网络权限用于下载输入方案和模型、检查和下载新版本，以及您主动启用的在线服务。检查更新只向 GitHub 查询版本号，不发送输入内容；只有您点「检查更新」或打开「自动检查更新」时才联网查询，新版本由系统安装程序安装。本地 Rime、手写和离线语音模型在设备上运行。	Network permission is used to download input schemes and models, check for and download new versions, and for online services you turn on. Update checks only ask GitHub for the version number and never send what you type; they go online only when you tap “Check for updates” or turn on “Check for updates automatically”, and new versions are installed by the system installer. Local Rime, handwriting and offline voice models run on the device.
@@ -1489,7 +1479,6 @@ CyIME 默认在本地存储设置、词库和剪贴板历史。主动启用剪�
 开源	Open source
 CyIME是开源软件，源代码公开可审计。您可以在 GitHub 上查看完整源代码。	CyIME is open-source software; its source code is public and auditable. You can view the full source code on GitHub.
 更新日期：2026年9月23日	Last updated: September 23, 2026
-CyIME(由 Cyletix 维护开发)	CyIME (maintained and developed by Cyletix)
 检查更新	Check for updates
 请允许 CyIME 安装应用，回来后再点一次「检查更新」	Please allow CyIME to install apps, then come back and tap “Check for updates” again
 自动检查更新	Check for updates automatically
@@ -1681,10 +1670,6 @@ CyIME 自己的格式，拼音按字用空格隔开：	CyIME's own format, with 
 显示按键右上角的小符号	Show the small symbol at the top right of keys
 下方角标提示	Bottom corner hints
 显示按键左下角的小符号	Show the small symbol at the bottom left of keys
-完整清单	Full list
-GitHub 上的 README「鸣谢」	“Credits” in the README on GitHub
-每个依赖、语料、模型的作者、用途和许可证	Author, use and license of every dependency, corpus and model
-点一项打开它的主页。	Tap an item to open its home page.
 输入引擎	Input engine
 佛振及 Rime 社区	Fozhen and the Rime community
 简繁转换	Simplified/Traditional conversion
@@ -2424,21 +2409,7 @@ Shift 键分词	Shift key separator
 分词	=
 按键排列：	Key arrangement:
 刷新	Refresh
-清空所有日志	Clear all logs
 重新加载	Reload
-返回列表	Back to list
-删除此日志	Delete this log
-日志文件为空	Log file is empty
-日志较大，这里只显示最后 512 KB；完整内容请分享或保存	The log is large; only the last 512 KB is shown here. Share or save it for the full content
-暂无日志文件	No log files yet
-应用运行正常，没有 WARNING 或 ERROR 日志	The app is running normally; no WARNING or ERROR logs
-日志目录: {0}/logs/	Log folder: {0}/logs/
-日志文件 ({0})	Log files ({0})
-日志位置: {0}/logs/	Log location: {0}/logs/
-APP日志	App logs
-RIME日志	RIME logs
-分享日志	Share logs
-已保存到 {0}	Saved to {0}
 依赖	Dependencies
 版本历史	Version history
 暂无版本信息	No version info
@@ -3263,18 +3234,8 @@ API 密钥	API key
 密钥保存在本机。检测连接会向所选服务发送一秒测试静音。	Keys are stored on this device. Testing the connection sends one second of silence to the chosen service.
 优先使用在线语音	Prefer online voice
 说话时压低或暂停正在放的音乐、视频	Lower or pause music and videos while you speak
-清理{0}	Clear {0}
-清理	Clear
 数据目录占用	Data folder usage
-正在扫描…	Scanning…
 分类占用	Usage by category
-运行内存	Runtime memory
-正在读取…	Reading…
-本机可用 {0} / 共 {1}	{0} available / {1} total on this device
-，内存不足	, low on memory
-释放	Release
-语音模型没在内存里	Voice models aren't in memory
-语音模型空闲多久从内存卸掉	How long idle before voice models unload from memory
 确定清理吗？	Clear now?
 没有删掉的候选	No removed candidates
 放回	Put back
@@ -3400,8 +3361,6 @@ GitHub 暂时限制了查询次数，过一会儿再试	GitHub is temporarily li
 ，跳过 {0} 行（单字或没有拼音）	, {0} lines skipped (single characters or no pinyin)
 已导入「{0}」{1} 个词{2}，点「应用更改」后生效	Imported “{0}” with {1} words{2}; tap “Apply changes” to use it
 已导入「{0}」{1} 个词{2}，其中 {3} 个笔画编码的词只给笔画输入用，点「应用更改」后生效	Imported “{0}” with {1} words{2}; {3} of them have stroke codes and are for stroke input only. Tap “Apply changes” to use it
-CyIME 日志 - {0}	CyIME log - {0}
-分享失败: {0}	Sharing failed: {0}
 已安装，重新启动输入法后生效	Installed; takes effect after restarting the keyboard
 模型下载完成	Model downloaded
 模型已删除	Model deleted
@@ -3447,12 +3406,6 @@ sha256 校验不通过，文件可能不完整，请重新下载	sha256 check fa
 已新增导入	Imported (added)
 已导入并替换	Imported and replaced
 无法读取所选文件	Can't read the chosen file
-{0} 已清理	{0} cleared
-{0} 清理失败，请重试	Failed to clear {0}; please try again
-{0} 清理出错	Error clearing {0}
-正在用语音或字幕，没有释放	Voice or captions are in use, so nothing was released
-语音模型已释放，空出 {0} MB	Voice models released, freeing {0} MB
-语音模型已释放	Voice models released
 # 1.15.94 之后新加的设置文字（1.15.100 补）
 接收端暂不支持这份语料，可以稍后重试或分享文件	The receiver doesn't support this corpus yet; try again later or share the file
 接收端未确认这 {0} 条，请重试或分享文件	The receiver didn't confirm these {0} items; try again or share the file
@@ -3733,7 +3686,6 @@ Shift、Ctrl、空格、删除键的小技巧	Tips for Shift, Ctrl, Space and De
 下载公式手写模型后可用，见「手写 › 已安装的手写模型」。	Available after downloading the formula model in “Handwriting › Installed handwriting models”.
 下载失败会自动换线路。	If a download fails, another source is tried.
 下面至少开一组才起作用	Turn on at least one group below
-不含应用本身	Not including the app itself
 不学习打过的词，不记录剪贴板	Don't learn what you type or keep clipboard history
 两个字母打反也能出想打的词，如 shenem 出“什么”	Get the intended word when two letters are swapped, e.g. shenem → 什么
 中英混输、字母错位、标点键、分词键	Mixed input, letter stagger, punctuation keys, split key
@@ -4319,7 +4271,6 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 这次没有录到日志	Nothing was logged this time
 还没有记下东西	Nothing recorded yet
 删掉 {0} 段	Delete {0}
-填写问题（不带日志）	Describe the problem (no logs)
 填写问题，带上 {0} 段日志	Describe the problem with {0} logs
 只记键盘自己的运行情况：用到哪些功能、出了什么错、在哪个应用里用的。你打的字在记下来之前就换成了「〔3字〕」这样的记号；无痕和密码框里不记。日志保存在本机，发送前可查看内容。	The log records which keyboard features you used, what went wrong and in which app. It replaces typed text with placeholders like “〔3字〕” before saving it. Nothing is logged in incognito mode or password fields. Logs stay on this device and you can review them before sending.
 还没有录下的日志	No logs yet
@@ -4331,11 +4282,8 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 1. 点「开始记录」\n2. 重现问题\n3. 回来点「结束，填写问题」，写好后点「分享」，选择发送方式	1. Tap “Start logging”\n2. Reproduce the problem\n3. Return and tap “Stop and describe the problem”. Write what happened, tap “Share” and choose how to send it.
 1. 点「开始记录」\n2. 重现问题\n3. 回来点「结束，填写问题」，写好后点「上传」或「分享」	1. Tap “Start logging”\n2. Reproduce the problem\n3. Return and tap “Stop and describe the problem”. Write what happened and tap “Upload” or “Share”.
 也可以在键盘菜单里点「记录日志」开始、结束。	You can also start and stop with “Log” in the keyboard menu.
-开始记录	Start logging
 问题偶尔才出？一直记着	Only happens now and then? Keep logging
-正在记录 · {0}	Logging · {0}
 重现问题后，回来点「结束，填写问题」。	Reproduce the problem, then return and tap “Stop and describe the problem”.
-结束，填写问题	Stop and describe the problem
 一直记着 · 已开 {0}	Keep logging · on for {0}
 只留最近一段。问题出现后回到这里点「存下刚才这段」；闪退、卡死时会自动存一段。{0}后自动关。	Only the most recent part is kept. When the problem happens, come back and tap “Save what just happened”; a part is also saved automatically after a crash or freeze. Turns off by itself in {0}.
 存下刚才这段，填写问题	Save what just happened and describe it
@@ -4345,8 +4293,6 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 出错时自动存	Saved on error
 已上传	Uploaded
 看看内容	View
-填写问题	Describe the problem
-分享问题反馈	Share problem report
 出了什么问题	What went wrong
 比如：在微信里用九键，打着打着候选栏不见了	e.g. In WeChat with the 9-key layout, the candidate bar disappeared while typing
 怎么弄出来的（可以不写）	How to make it happen (optional)
@@ -4359,16 +4305,12 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 要发的内容	What will be sent
 会把这份反馈发给作者，只用来查问题：你写的问题、勾选的日志、机型和系统、键盘设置、在哪些应用里用过键盘（应用名）、应用版本和一个随机编号。日志里没有你打的字：文字在记下来之前就换成了「〔3字〕」这样的记号。	This report is sent to the author only to track down the problem: what you wrote, the ticked logs, device model and system, keyboard settings, the names of the apps where you used the keyboard, app version and a random ID. The logs contain nothing you typed: text is replaced by placeholders like “〔3字〕” before it is written.
 传好了，谢谢	Sent, thank you
-反馈编号	Report number
 到群里说这个编号，作者就能找到这份反馈和日志。	Mention this number in the group and the author can find this report and its logs.
-复制编号	Copy number
 正在读…	Loading…
 太长了，这里只显示最后一部分；发出去的是整份。	Too long; only the last part is shown here. The whole thing is sent.
 关上	Close
 太大了，请少选几段	Too large; pick fewer logs
 {0} 分 {1} 秒	{0} min {1} s
-{0} 小时 {1} 分	{0} h {1} min
-{0} 天 {1} 小时	{0} d {1} h
 {0} {1} {2}，点一下看更新内容	{0} {1} {2}. Tap to see what's new
 改下{0}	Download the {0} build instead
 {0} {1} {2}，带内置模型，不联网也能用，点一下下载	{0} {1} {2}, with built-in models that work offline. Tap to download
@@ -4577,46 +4519,15 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 请选择预期输入的文字，或点击右侧的编辑按钮手动填写。此项可留空。	Select the intended text or tap Edit to enter it. This field is optional.
 编辑预期输入内容	Edit intended text
 删除此记录	Delete this record
-删除 {0} 段	Delete {0} logs
-填写问题（附 {0} 段日志）	Describe the problem with {0} logs
 日志仅记录键盘功能的使用情况、错误信息和所在应用。	Logs include only keyboard features used, errors and the app in use.
-输入内容会在记录前替换为字数标记（如“〔3字〕”）。无痕模式和密码框中不记录。日志保存在本机，发送前可预览。	Text is replaced by a character count before logging. Private mode and password fields are excluded. Logs stay on this device and can be reviewed before sending.
-暂无日志	No logs
-已保存的日志（已选 {0} / {1} 段）	Saved logs ({0} of {1} selected)
-删除选中的 {0} 段日志？	Delete {0} selected logs?
-仅删除本机日志。删除后无法恢复。	Only local logs will be deleted. This cannot be undone.
-记录问题日志	Record diagnostic logs
-也可通过键盘菜单中的「记录日志」开始或停止记录。	You can also start or stop logging from the keyboard menu.
-持续记录偶发问题	Keep logging intermittent issues
-持续记录中 · 已运行 {0}	Continuous logging · {0} elapsed
 仅保留最近一段日志。问题出现后，请点击「保存近期日志并填写问题」。应用崩溃或无响应时会自动保存日志。	Only recent activity is kept. Select Save recent logs and describe the problem when the issue occurs. Logs are saved automatically on a crash or freeze.
-{0}后自动停止。	Stops automatically in {0}.
-保存近期日志并填写问题	Save recent logs and describe the problem
-停止持续记录	Stop continuous logging
-查看日志	View logs
-问题描述	Problem description
-例如：在微信中使用九键输入时，候选栏突然消失	Example: The candidate bar disappears while typing with nine keys in WeChat
-重现步骤（选填）	Steps to reproduce (optional)
-请勿填写手机号、密码等敏感信息。	Do not include sensitive information such as phone numbers or passwords.
-附加日志	Attached logs
-未附加日志，可直接发送问题描述。	No logs attached. You can send the description alone.
-自动附加的信息：{0}	Automatically included: {0}
-预览完整反馈	Preview full report
-反馈内容	Report contents
-反馈已上传	Report uploaded
-在反馈群中提供此编号，便于作者查找对应的反馈和日志。	Share this ID in the support group so the developer can locate the report and logs.
-预览仅显示末尾部分，发送时将包含完整内容。	Only the end is shown here. The full contents will be sent.
-未记录到日志	No logs recorded
-暂无可保存的日志	No logs to save
 持续记录	Continuous logging
-重现问题后，请返回此页点击「结束，填写问题」。	Reproduce the problem, then return and tap “Stop and describe the problem”.
 已开始记录。重现问题后，请再次点击键盘菜单中的「记录日志」结束记录。	Logging started. Reproduce the problem, then tap the logging button again to stop.
 当前使用移动数据。{0} {1} 安装包大小约为 {2}。	Using mobile data. The {0} {1} package is about {2}.
 {0} {1} {2}，点击查看更新内容	{0} {1} {2}. Tap to view changes
 内置模型，可离线使用	Includes models for offline use
 不含模型，可按需下载	Models are available separately
 ，点击下载	. Tap to download
-1. 点击「开始记录」\n2. 重现问题\n3. 返回此页，点击「结束，填写问题」。填写说明后，点击「上传」或「分享」。	1. Tap “Start logging”\n2. Reproduce the problem\n3. Return and tap “Stop and describe the problem”. Write what happened and tap “Upload” or “Share”.
 1. 点击「开始记录」\n2. 重现问题\n3. 返回此页，点击「结束，填写问题」。填写说明后，点击「分享」并选择发送方式。	1. Tap “Start logging”\n2. Reproduce the problem\n3. Return and tap “Stop and describe the problem”. Write what happened, tap “Share” and choose how to send it.
 省电模式已停用系统模糊效果。退出省电模式后将恢复原有强度。	Battery saver disables blur across the system. Your blur strength will be restored when it ends.
 开发者选项中的「停用窗口级模糊」已开启。关闭该选项后将恢复原有强度。	Turn off Disable window-level blurs in Developer options to restore the saved blur strength.
@@ -4792,8 +4703,6 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 以下模型删除失败：{0}。请在“扩展 → 已安装的模型”中重试。	Could not remove these models: {0}. Retry under Extensions → Installed models.
 输入单字拼音后，按「辅」添加声调、起始笔画或形码，筛选匹配的候选字。可为句中任意字添加辅助码，不影响整句输入。	After entering pinyin, tap 辅 to filter candidates by tone, starting strokes or shape code. Add a hint to any character without interrupting sentence input.
 输入拼音后，按 1–5 添加声调（5 为轻声）。数字键不再用于选词，请使用空格键和方向键。关闭后，需先按 ` 再按 1–5	Press 1–5 after pinyin to add a tone (5 for neutral). Use Space and arrow keys instead of numbers to select candidates. When off, press ` before 1–5
-日志仅记录键盘功能的使用情况、错误信息和所在应用。输入内容会在记录前替换为字数标记（如“〔3字〕”）。无痕模式和密码框中不记录。日志保存在本机，发送前可预览。	Logs include only keyboard features used, errors and the app in use. Text is replaced by a character count before logging. Private mode and password fields are excluded. Logs stay on this device and can be reviewed before sending.
-仅保留最近一段日志。问题出现后，请点击「保存近期日志并填写问题」。应用崩溃或无响应时会自动保存日志。{0}后自动停止。	Only recent activity is kept. Select Save recent logs and describe the problem when the issue occurs. Logs are saved automatically on a crash or freeze. Stops automatically in {0}.
 候选栏中没有所需文字时，可点击键盘菜单中的「错词反馈」记录当前句子。密码框和无痕模式下不记录，也不记录疑似包含电话号码、验证码或网址的句子。	If a candidate is missing, tap “Typo reports” in the keyboard menu to record the sentence. Password fields, private mode and sentences that may contain phone numbers, verification codes or URLs are excluded.
 整句模型版本	Sentence model version
 下载量较小，适合日常输入	Smaller download for everyday typing
@@ -5125,14 +5034,7 @@ TLS 握手失败	TLS handshake failed
 {0}（验证码仅走局域网直连，不经网盘）	{0} (verification codes use direct LAN only, never cloud drive)
 
 提示设置	Notification settings
-公开问题追踪	Public issue tracker
-查看已知问题与修复进度，或直接在 GitHub 提交反馈	Browse known issues and fix progress, or open a new issue on GitHub
-1. 点击「开始记录」\n2. 重现问题\n3. 返回此页，点击「结束，填写问题」。填写说明后，点击「提 GitHub Issue」或「分享」。	1. Tap "Start recording"\n2. Reproduce the issue\n3. Return here and tap "Finish and describe". Fill in the details, then tap "Open GitHub Issue" or "Share".
-提 GitHub Issue	Open GitHub Issue
 完整诊断日志已复制到剪贴板，可在 GitHub Issue 中粘贴	Full diagnostic log copied to clipboard; paste it into the GitHub Issue
-本地存储	Local storage
-不含应用本身	Excludes the app itself
-· 应用本身另占 {0}	· App binary takes another {0}
 说话人声纹	Speaker voiceprint
 本机声纹识别与防误触特征	On-device speaker profile for voice filtering
 语音调优录音	Speech tuning recordings
@@ -5145,44 +5047,9 @@ TLS 握手失败	TLS handshake failed
 外部专属目录中的调试快照、导出文件与其他残留数据	Debug snapshots, exports, and leftover files in external app storage
 已保存的字幕	Saved captions
 实时字幕保存的文字记录	Transcripts saved from live captions
-删除已下载的整句、手写和语音模型？重新下载前对应离线功能不可用。	Delete downloaded sentence, handwriting, and speech models? Those offline features will be unavailable until re-downloaded.
-删除本机保存的全部语音调优录音片段？不影响语音识别功能。	Delete all locally saved speech tuning recordings? Normal voice recognition is unaffected.
-删除导入本机的个人手写与公式模型？删除后将回退到内置或已下载模型。	Delete personal handwriting and math models imported onto this device? CyIME will fall back to built-in or downloaded models.
-删除本机录制的手写训练样本与外置题库？已导出的样本不受影响，日常手写识别不受影响。	Delete locally recorded handwriting training samples and external prompt sets? Exported samples and normal handwriting recognition are unaffected.
-删除应用私有目录中保存的实时字幕记录？系统「下载」公共目录中的文件不受影响。	Delete live caption transcripts saved in app storage? Files in the system Downloads folder are unaffected.
-清理外部目录中的导出快照与临时数据？不影响当前生效的词库和设置。	Clear exported snapshots and temporary files in external app storage? Active dictionaries and settings are unaffected.
-删除实时字幕保存的说话人声纹特征？之后开启区分说话人时会重新建立。	Delete saved speaker voiceprints for live captions? They will be rebuilt next time speaker separation is used.
-清除输入方案编译缓存？不影响词库和自定义配置，下次启动自动重建。	Clear compiled input scheme cache? Dictionaries and custom configs are kept and rebuilt automatically on next launch.
-删除方案市场缓存的安装包？已安装的方案不受影响。	Delete cached scheme packages from the market? Installed schemes are unaffected.
-清空剪贴板历史？已固定和已分组的内容会保留，其余删除后无法恢复。	Clear clipboard history? Pinned and grouped items are kept; other items cannot be recovered.
-删除历史运行日志与问题反馈录制的日志？当日活跃日志文件会保留。	Delete historical runtime logs and recorded feedback logs? Today's active log file is kept.
-清除图片与临时文件缓存？	Clear image and temporary file cache?
-确定清理该项数据吗？	Clear this data item?
-Cyletix 维护开发的开源输入法。支持全拼、双拼、九键、十四键与自建合并键，以及五笔、仓颉、注音、日语、英文与拆字；提供本地手写、滑行输入、离线语音识别、拍照识字与实时字幕。核心打字与本地模型完全离线运行，在线语音、文本校正、翻译、剪贴板跨设备同步与更新检查仅在主动开启或触发时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。	An open-source keyboard maintained by Cyletix. Supports full and double Pinyin, 9-key, 14-key, and custom merged layouts, plus Wubi, Cangjie, Zhuyin, Japanese, English, and radical decomposition; includes on-device handwriting, glide typing, offline speech recognition, OCR, and live captions. Core typing and local models run fully offline, while online speech, text correction, translation, cross-device clipboard sync, and update checks connect only when explicitly enabled or triggered. Powered by Rime under GNU GPLv3.
-项目与开源	Project & open source
 开源仓库	Source repository
-公开缺陷追踪与功能建议	Public bug tracker and feature requests
 开发者主页	Developer profile
-更新与诊断	Updates & diagnostics
-本机内置各版本更新说明与提示开关	Built-in release notes and update prompt toggle
-提交 GitHub Issue 或导出脱敏诊断包	Open a GitHub Issue or export a redacted diagnostic bundle
-查看运行内存、本地存储占用并按项清理	Inspect runtime memory, local storage breakdown, and clear items
-查看或导出本机运行与崩溃日志	View or export on-device runtime and crash logs
-查看在线功能说明与常见问题	Read online user guide and FAQ
-记录详细调试信息用于本机排查	Record verbose debug logs for local troubleshooting
-许可与声明	Licenses & notices
-本地处理边界、可选联网功能与数据同步说明	On-device processing boundaries, optional network features, and sync details
-GNU GPLv3 及第三方开源组件许可清单	GNU GPLv3 and third-party open-source component licenses
-上游项目、词库方案与社区贡献致谢	Credits to upstream projects, dictionary schemes, and contributors
 趣味彩蛋，默认关闭；开启后启动设置页展示模拟开屏	Easter egg (off by default); shows a mock splash screen when opening Settings
-CyIME 隐私策略	CyIME Privacy Policy
-本地处理与存储	On-device processing & storage
-可选联网服务	Optional online services
-剪贴板与跨设备同步	Clipboard & cross-device sync
-更新检查与下载源	Update checks & download mirrors
-诊断反馈与自愿贡献	Diagnostics & voluntary contributions
-开源可审计	Open source & auditable
-更新日期：2026年12月10日	Last updated: December 10, 2026
 # 1.16.10 辅助码解耦、中排分号键与滑动距离统一
 辅助码方案	Auxiliary code schemes
 触发方式	Trigger methods

@@ -39,6 +39,26 @@ internal object SettingsAnchors {
     const val OtherPerformance = "settings_other_performance"
     const val OtherAppLanguage = "settings_other_app_language"
 
+    // 关于与问题反馈
+    const val AboutProjectSection = "settings_about_project"
+    const val AboutRepo = "settings_about_repo"
+    const val AboutGithubIssues = "settings_about_github_issues"
+    const val AboutDeveloper = "settings_about_developer"
+    const val AboutDiagnosticsSection = "settings_about_diagnostics"
+    const val AboutReleaseNotes = "settings_about_release_notes"
+    const val AboutFeedback = "settings_about_feedback"
+    const val AboutStorageSpace = "settings_about_storage_space"
+    const val AboutLogViewer = "settings_about_log_viewer"
+    const val AboutDocs = "settings_about_docs"
+    const val AboutVerboseLogging = "settings_about_verbose_logging"
+    const val AboutLegalSection = "settings_about_legal"
+    const val AboutPrivacy = "settings_about_privacy"
+    const val AboutLicenses = "settings_about_licenses"
+    const val AboutCredits = "settings_about_credits"
+    const val AboutLaunchAd = "settings_about_launch_ad"
+    const val FeedbackTrackerSection = "settings_feedback_tracker"
+    const val FeedbackGithubIssues = "settings_feedback_github_issues"
+
     /** 所有已定义的锚点常量值，供单元测试校验与扫描器识别。 */
     val ALL: Set<String> = setOf(
         HomeModelDownload, HomeWaitWifi, HomeSetupSection, HomeEnableIme, HomeSelectIme,
@@ -47,6 +67,11 @@ internal object SettingsAnchors {
         HomeDictionary, HomeSmartPrediction, HomeSpeech, HomeHandwriting, HomeTypingStats,
         HomeSystemSection, HomeClipboard, HomeExtensions, HomeOther, HomeAbout,
         OtherSection, OtherBackup, OtherPerformance, OtherAppLanguage,
+        AboutProjectSection, AboutRepo, AboutGithubIssues, AboutDeveloper,
+        AboutDiagnosticsSection, AboutReleaseNotes, AboutFeedback, AboutStorageSpace,
+        AboutLogViewer, AboutDocs, AboutVerboseLogging, AboutLegalSection,
+        AboutPrivacy, AboutLicenses, AboutCredits, AboutLaunchAd,
+        FeedbackTrackerSection, FeedbackGithubIssues,
     )
 
     /** 迁移过渡期映射：旧中文标题 -> 稳定锚点 ID。 */
