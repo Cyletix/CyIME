@@ -103,8 +103,16 @@ internal object SettingsRowScanner {
     private val IF_LITERALS = Regex("^if\\s*\\(.*\\)\\s*\"((?:[^\"\\\\$]|\\\\.)*)\"\\s*else\\s*\"((?:[^\"\\\\$]|\\\\.)*)\"$", RegexOption.DOT_MATCHES_ALL)
     private fun unescape(s: String) = s.replace("\\\"", "\"").replace("\\\\", "\\")
 
-    private fun keyExpr(rf: RowFn, c: Call): String? =
-        (if (rf.hasSearchKey) c.named["searchKey"] else null) ?: c.named[rf.param] ?: c.positional.getOrNull(rf.index)
+    private fun keyExpr(rf: RowFn, c: Call): String? {
+        if (rf.hasSearchKey) {
+            c.named["searchKey"]?.let { return it }
+            val titleArg = c.named[rf.param] ?: c.positional.getOrNull(rf.index)
+            if (titleArg != null && titleArg.startsWith("R.string.")) {
+                c.positional.getOrNull(rf.index + 2)?.let { return it }
+            }
+        }
+        return c.named[rf.param] ?: c.positional.getOrNull(rf.index)
+    }
 
     private fun calls(s: String, name: String): List<Call> {
         val pattern = if (name == "settingsSearchAnchor") Regex("\\.$name\\s*\\(") else Regex("(?<![A-Za-z0-9_.])$name\\s*\\(")

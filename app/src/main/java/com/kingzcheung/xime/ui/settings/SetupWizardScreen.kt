@@ -10,15 +10,16 @@ import android.util.Log
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.rime.PreparationProgress
 import com.kingzcheung.xime.rime.PreparationService
 import com.kingzcheung.xime.rime.RimeConfigHelper
@@ -85,15 +86,22 @@ private fun exportPreparationLog(context: Context) {
         val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "CyIME 准备词库日志 - ${file.name}")
+            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.settings_wizard_export_log_subject, file.name))
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             clipData = android.content.ClipData.newRawUri(null, uri)
         }
-        context.startActivity(Intent.createChooser(send, "导出日志").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(
+            Intent.createChooser(send, context.getString(R.string.settings_wizard_export_log_action))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     } catch (e: Exception) {
         Log.e("SetupWizard", "Could not export the log", e)
-        android.widget.Toast.makeText(context, "导出日志失败：${e.message}", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(
+            context,
+            context.getString(R.string.settings_wizard_export_log_failed, e.message.orEmpty()),
+            android.widget.Toast.LENGTH_LONG,
+        ).show()
     }
 }
 
@@ -116,12 +124,37 @@ private fun restartForPreparation(context: Context) {
  * 「选择输入法」框可能一个输入法都不列，只剩「取消」（OriginOS 6 用户反馈，CyIME 已启用）。
  * 这类系统上第 3 步改为先去系统输入法设置里选默认输入法，返回 null 表示系统选择框可用、保持原样。
  */
-internal fun imePickerFallbackHint(vendor: DeviceVendor): String? {
-    return if (vendor == DeviceVendor.VIVO) "vivo / iQOO(OriginOS)的输入法选择框可能是空的。请点下面按钮打开系统输入法设置，" +
-        "在「默认输入法」(或「当前输入法」)里选 CyIME；如果打开的页面里没有，就进" +
-        "「设置 → 系统管理(或更多设置)→ 语言与输入法 → 默认输入法」，也可以在设置顶部搜索「默认输入法」。"
-    else null
-}
+internal fun imePickerFallbackHint(vendor: DeviceVendor): Int? =
+    if (vendor == DeviceVendor.VIVO) R.string.settings_wizard_vivo_fallback_hint else null
+
+private fun preparationStepLabel(context: Context, step: PreparationProgress.Step): String = context.getString(
+    when (step) {
+        PreparationProgress.Step.COPY -> R.string.settings_wizard_prep_step_copy
+        PreparationProgress.Step.ENGINE -> R.string.settings_wizard_prep_step_engine
+        PreparationProgress.Step.COMPILE -> R.string.settings_wizard_prep_step_compile
+        PreparationProgress.Step.DONE -> R.string.common_action_done
+    }
+)
+
+private fun preparationStallAdvice(context: Context, step: PreparationProgress.Step?, vendor: DeviceVendor, lowStorage: Boolean): List<String> =
+    buildList {
+        add(context.getString(R.string.settings_wizard_stall_advice_stay))
+        if (lowStorage || step == PreparationProgress.Step.COPY) {
+            add(context.getString(R.string.settings_wizard_stall_advice_storage))
+        }
+        add(
+            context.getString(
+                when (vendor) {
+                    DeviceVendor.XIAOMI -> R.string.settings_wizard_stall_advice_xiaomi
+                    DeviceVendor.VIVO, DeviceVendor.OPPO, DeviceVendor.HUAWEI, DeviceVendor.HONOR ->
+                        R.string.settings_wizard_stall_advice_oem
+                    else -> R.string.settings_wizard_stall_advice_other
+                }
+            )
+        )
+        add(context.getString(R.string.settings_wizard_stall_advice_restart))
+        add(context.getString(R.string.settings_wizard_stall_advice_export))
+    }
 
 /** 打开系统输入法设置；个别系统没有这个页面时退回设置首页。 */
 private fun openImeSettings(context: Context) {
@@ -144,7 +177,7 @@ fun SetupWizardScreen(
     var attempt by remember { mutableIntStateOf(0) }
     // 后台线程写的重试原因单独放一个状态：status 由主线程每 500ms 整体改写，混写会互相覆盖。
     var preparationDetail by remember { mutableStateOf<String?>(null) }
-    val pickerFallbackHint = remember { imePickerFallbackHint(AndroidPlatform.vendor) }
+    val pickerFallbackHint = remember { imePickerFallbackHint(AndroidPlatform.vendor)?.let { context.getString(it) } }
     // 准备到哪一步（应用启动时的预准备和这里共用一份），每秒刷新一次已用时间；很久没动静就提示超时。
     val progress by PreparationProgress.state.collectAsState()
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
@@ -193,7 +226,7 @@ fun SetupWizardScreen(
             val schemas = withContext(Dispatchers.IO) {
                 // 准备没过时会一直自动重试；把原因摆出来，不再只有一根进度条转十几分钟看不出卡在哪（GitHub #36）。
                 RimeConfigHelper.prepareAutomatically(context) { message ->
-                    preparationDetail = message.takeIf { "重试" in it }
+                    preparationDetail = message.takeIf { "重试" in it } // i18n-allow
                 }
                 // 用方案文件里的名字（小鹤双拼等），和「语言与方案」页一致；读不到才退回内置名或 ID。
                 val names = SchemaManager.discoverSchemas(context).associate { it.schemaId to it.name }
@@ -204,11 +237,11 @@ fun SetupWizardScreen(
             }
             preparationDetail = null
             status = status.copy(preparing = false, schemas = schemas,
-                error = if (schemas.isEmpty()) "请至少启用一个输入方案" else null)
+                error = if (schemas.isEmpty()) context.getString(R.string.settings_wizard_no_schema_error) else null)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Exception) {
             Log.e("SetupWizard", "Automatic preparation failed", e)
-            status = status.copy(preparing = false, error = "词库准备失败，请重试")
+            status = status.copy(preparing = false, error = context.getString(R.string.settings_wizard_prepare_failed_error))
         }
     }
     LaunchedEffect(visible, status.preparing) {
@@ -232,14 +265,15 @@ fun SetupWizardScreen(
     LaunchedEffect(quiet, lastChange) {
         if (!quiet) { stall = null; return@LaunchedEffect }
         val seconds = (now - lastChange) / 1000
-        val where = progress.step?.let { "${it.label}${progress.detail.takeIf { d -> d.isNotEmpty() }?.let { d -> "：$d" }.orEmpty()}" }
-            ?: "还没开始（在等另一项准备结束）"
+        val where = progress.step?.let {
+            preparationStepLabel(context, it) + progress.detail.takeIf { d -> d.isNotEmpty() }?.let { d -> "：$d" }.orEmpty()
+        } ?: context.getString(R.string.settings_wizard_stall_not_started)
         val lowStorage = context.filesDir.usableSpace < 300L * 1024 * 1024
         stall = withContext(Dispatchers.IO) {
             PreparationProgress.logStall(seconds)
             Log.w("SetupWizard", "Preparation stalled ${seconds}s at $where")
             PreparationStall(seconds, where, readPreparationLogTail(),
-                PreparationProgress.stallAdvice(progress.step, AndroidPlatform.vendor, lowStorage))
+                preparationStallAdvice(context, progress.step, AndroidPlatform.vendor, lowStorage))
         }
     }
     if (visible) SetupWizardContent(
@@ -297,33 +331,59 @@ internal fun SetupWizardContent(
     showSkipDetection: Boolean = false,
     onSkipDetection: () -> Unit = {},
 ) {
-    Scaffold(topBar = { TopAppBar(title = { Text("设置向导") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_wizard_title)) }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).settingsVerticalScroll()
             .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("按顺序完成下面三项，即可开始输入。", style = MaterialTheme.typography.bodyLarge)
-            SetupCard(1, "启用 CyIME", status.imeEnabled,
-                if (status.imeEnabled) "已启用" else "待启用") {
+            Text(stringResource(R.string.settings_wizard_intro), style = MaterialTheme.typography.bodyLarge)
+            SetupCard(1, stringResource(R.string.settings_wizard_step1_title), status.imeEnabled,
+                stringResource(if (status.imeEnabled) R.string.common_status_enabled else R.string.settings_wizard_step1_pending)) {
                 if (!status.imeEnabled) {
-                    Text("在系统输入法列表中打开 CyIME，返回后会自动检查。")
-                    Button(onClick = onEnable) { Text("去系统设置启用") }
+                    Text(stringResource(R.string.settings_wizard_step1_desc))
+                    Button(onClick = onEnable) { Text(stringResource(R.string.settings_wizard_step1_action)) }
                 }
             }
-            SetupCard(2, "准备输入方案", status.ready,
-                when { status.preparing -> "准备中"; status.error != null -> "需要处理"; status.ready -> "已就绪"; else -> "待准备" }) {
+            SetupCard(2, stringResource(R.string.settings_wizard_step2_title), status.ready,
+                stringResource(
+                    when {
+                        status.preparing -> R.string.settings_wizard_step2_preparing
+                        status.error != null -> R.string.settings_wizard_step2_error_status
+                        status.ready -> R.string.settings_wizard_step2_ready
+                        else -> R.string.settings_wizard_step2_pending
+                    }
+                )) {
                 when {
                     status.preparing -> {
                         val step = progress.step?.takeIf { it != PreparationProgress.Step.DONE }
                         if (step == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                         else LinearProgressIndicator(progress = { PreparationProgress.fraction(progress) }, modifier = Modifier.fillMaxWidth())
-                        Text("正在准备词库，首次使用可能需要几分钟…")
+                        Text(stringResource(R.string.settings_wizard_preparing_note))
                         // 现在在做哪一步、哪个文件、这一步用了多久：卡住时一眼看出停在哪（11-20 用户反馈）。
                         if (step != null) {
-                            Text("第 ${step.ordinal + 1}/${PreparationProgress.Step.entries.size - 1} 步：${step.label}（${stepElapsedMs / 1000} 秒）",
-                                style = MaterialTheme.typography.bodyMedium)
+                            val stepLabel = stringResource(
+                                when (step) {
+                                    PreparationProgress.Step.COPY -> R.string.settings_wizard_prep_step_copy
+                                    PreparationProgress.Step.ENGINE -> R.string.settings_wizard_prep_step_engine
+                                    PreparationProgress.Step.COMPILE -> R.string.settings_wizard_prep_step_compile
+                                    PreparationProgress.Step.DONE -> R.string.common_action_done
+                                }
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.settings_wizard_step_progress,
+                                    step.ordinal + 1,
+                                    PreparationProgress.Step.entries.size - 1,
+                                    stepLabel,
+                                    stepElapsedMs / 1000,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                             if (step == PreparationProgress.Step.COMPILE && progress.total > 0)
-                                Text("已编译词典 ${progress.done}/${progress.total}", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    stringResource(R.string.settings_wizard_compiled_dicts, progress.done, progress.total),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             if (progress.detail.isNotEmpty()) Text(progress.detail, style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -335,42 +395,50 @@ internal fun SetupWizardContent(
                     }
                     status.error != null -> {
                         Text(status.error, color = MaterialTheme.colorScheme.error)
-                        OutlinedButton(onClick = onRetry) { Text("重试准备") }
+                        OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.settings_wizard_retry_prepare_action)) }
                     }
                     else -> Text(status.schemas.joinToString(" · "))
                 }
                 // 老人包不出下一页（按设备推荐配置）。
-                if (!com.kingzcheung.xime.BuildConfig.ELDER) Text("用全拼、双拼还是五笔，26 键、14 键还是九键，完成后下一页会问你。",
+                if (!com.kingzcheung.xime.BuildConfig.ELDER) Text(stringResource(R.string.settings_wizard_next_page_hint),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onSchemas, enabled = !status.preparing) { Text("选择其他方案(可选)") }
+                TextButton(onClick = onSchemas, enabled = !status.preparing) {
+                    Text(stringResource(R.string.settings_wizard_other_schemes_action))
+                }
             }
-            SetupCard(3, "切换到 CyIME", status.imeEnabled && status.imeSelected,
-                if (status.imeEnabled && status.imeSelected) "已切换" else "待切换") {
+            SetupCard(3, stringResource(R.string.settings_wizard_step3_title), status.imeEnabled && status.imeSelected,
+                stringResource(if (status.imeEnabled && status.imeSelected) R.string.settings_wizard_step3_switched else R.string.settings_wizard_step3_pending)) {
                 if (!status.imeEnabled || !status.imeSelected) {
                     val canSwitch = status.imeEnabled && status.ready
                     if (pickerFallbackHint == null) {
-                        Text("启用并准备完成后，在输入法选择器中选中 CyIME。")
-                        Button(onClick = onSwitch, enabled = canSwitch) { Text("选择 CyIME") }
+                        Text(stringResource(R.string.settings_wizard_step3_desc))
+                        Button(onClick = onSwitch, enabled = canSwitch) { Text(stringResource(R.string.settings_wizard_step3_select_action)) }
                     } else {
                         Text(pickerFallbackHint)
-                        Button(onClick = onOpenImeSettings, enabled = canSwitch) { Text("去系统设置选择 CyIME") }
-                        TextButton(onClick = onSwitch, enabled = canSwitch) { Text("仍用输入法选择框") }
+                        Button(onClick = onOpenImeSettings, enabled = canSwitch) {
+                            Text(stringResource(R.string.settings_wizard_step3_settings_action))
+                        }
+                        TextButton(onClick = onSwitch, enabled = canSwitch) {
+                            Text(stringResource(R.string.settings_wizard_step3_picker_action))
+                        }
                     }
                 }
             }
             if (status.complete) {
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
-                    Text("✓ 设置成功，可以开始输入了", Modifier.fillMaxWidth().padding(16.dp),
+                    Text(stringResource(R.string.settings_wizard_complete_banner), Modifier.fillMaxWidth().padding(16.dp),
                         color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
                 }
             }
             Button(onClick = onFinish, enabled = status.complete, modifier = Modifier.fillMaxWidth()) {
-                Text(if (status.complete) "开始使用" else "完成三项后即可开始使用")
+                Text(stringResource(if (status.complete) R.string.settings_wizard_start_action else R.string.settings_wizard_finish_pending_action))
             }
             if (showSkipDetection) {
-                Text("部分设备无法读取启用状态。若已在系统设置中启用 CyIME 且可正常输入，可跳过此步骤。",
+                Text(stringResource(R.string.settings_wizard_skip_detection_note),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onSkipDetection, modifier = Modifier.fillMaxWidth()) { Text("跳过检测并开始使用") }
+                TextButton(onClick = onSkipDetection, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.settings_wizard_skip_detection_action))
+                }
             }
         }
     }
@@ -381,16 +449,20 @@ private fun PreparationStallNotice(stall: PreparationStall, onExportLog: () -> U
     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val minutes = stall.seconds / 60
-            Text(if (minutes > 0) "超时了：已经 $minutes 分钟没有新进展" else "超时了：已经 ${stall.seconds} 秒没有新进展",
-                color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.SemiBold)
-            Text("停在：${stall.where}", color = MaterialTheme.colorScheme.onErrorContainer)
+            Text(
+                if (minutes > 0) stringResource(R.string.settings_wizard_stall_minutes, minutes)
+                else stringResource(R.string.settings_wizard_stall_seconds, stall.seconds),
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(stringResource(R.string.settings_wizard_stall_where, stall.where), color = MaterialTheme.colorScheme.onErrorContainer)
             if (stall.logTail.isNotEmpty()) {
-                Text("最近的日志：", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                Text(stringResource(R.string.settings_wizard_stall_log_label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onErrorContainer)
                 Text(stall.logTail.joinToString("\n"), style = MaterialTheme.typography.bodySmall,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onErrorContainer)
             }
-            Text("可以这样做：", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+            Text(stringResource(R.string.settings_wizard_stall_advice_label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onErrorContainer)
             stall.advice.forEach { line ->
                 Row {
                     Text("•", Modifier.padding(end = 6.dp), style = MaterialTheme.typography.bodySmall,
@@ -399,8 +471,8 @@ private fun PreparationStallNotice(stall: PreparationStall, onExportLog: () -> U
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onRestart) { Text("重新开始准备") }
-                OutlinedButton(onClick = onExportLog) { Text("导出日志") }
+                Button(onClick = onRestart) { Text(stringResource(R.string.settings_wizard_restart_prepare_action)) }
+                OutlinedButton(onClick = onExportLog) { Text(stringResource(R.string.settings_wizard_export_log_action)) }
             }
         }
     }

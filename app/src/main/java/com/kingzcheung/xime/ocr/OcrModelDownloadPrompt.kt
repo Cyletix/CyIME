@@ -3,7 +3,7 @@ package com.kingzcheung.xime.ocr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,8 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.model.BuiltinModelCatalog
 import com.kingzcheung.xime.model.ModelDownloadState
 import com.kingzcheung.xime.model.ModelManager
@@ -45,15 +47,22 @@ internal fun OcrModelDownloadPrompt(textColor: Color, accent: Color, modifier: M
         Text(
             when {
                 downloading != null ->
-                    if (downloading.progress > 0f) "正在下载拍照识别模型 ${(downloading.progress * 100).toInt()}%…" else "正在下载拍照识别模型…"
-                failed != null -> "下载失败：${failed.message}"
-                else -> "拍照识别要先下载识别模型（约 $size），下载一次以后不联网也能用。"
+                    if (downloading.progress > 0f) {
+                        stringResource(R.string.settings_extensions_ocr_downloading_pct, (downloading.progress * 100).toInt())
+                    } else {
+                        stringResource(R.string.settings_extensions_ocr_downloading)
+                    }
+                failed != null -> stringResource(R.string.settings_extensions_ocr_failed, failed.message)
+                else -> stringResource(R.string.settings_extensions_ocr_prompt, size)
             },
             color = textColor, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
         )
         if (downloading == null && missing.isNotEmpty()) {
             TextButton(onClick = { missing.forEach { ModelManager.downloadModelInBackground(context, it) } }) {
-                Text(if (failed != null) "重试" else "下载", color = accent)
+                Text(
+                    text = stringResource(if (failed != null) R.string.common_action_retry else R.string.common_action_download),
+                    color = accent,
+                )
             }
         }
     }

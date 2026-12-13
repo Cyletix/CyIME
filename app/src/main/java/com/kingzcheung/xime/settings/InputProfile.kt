@@ -56,6 +56,30 @@ data class InputLayout(val id: String, val displayName: String, val kind: Layout
         val HANDWRITING = InputLayout("handwriting", "手写板", LayoutKind.HANDWRITING)
         val NUMBER = InputLayout("number", "数字键盘", LayoutKind.NUMBER)
         val ZHUYIN = InputLayout("zhuyin", "大千", LayoutKind.ZHUYIN)
+
+        fun displayNameRes(layoutId: String): Int? = when (layoutId) {
+            QWERTY.id -> com.kingzcheung.xime.R.string.settings_language_layout_qwerty
+            T9.id -> com.kingzcheung.xime.R.string.settings_language_layout_t9
+            MERGED14.id -> com.kingzcheung.xime.R.string.settings_language_layout_14
+            KANA.id -> com.kingzcheung.xime.R.string.settings_language_layout_kana
+            STROKE.id -> com.kingzcheung.xime.R.string.settings_language_layout_stroke
+            HANDWRITING.id -> com.kingzcheung.xime.R.string.settings_language_layout_handwriting
+            NUMBER.id -> com.kingzcheung.xime.R.string.settings_language_layout_number
+            ZHUYIN.id -> com.kingzcheung.xime.R.string.settings_language_layout_zhuyin
+            else -> null
+        }
+
+        fun displayNameResByName(name: String): Int? = when (name) {
+            QWERTY.displayName -> com.kingzcheung.xime.R.string.settings_language_layout_qwerty
+            T9.displayName -> com.kingzcheung.xime.R.string.settings_language_layout_t9
+            MERGED14.displayName -> com.kingzcheung.xime.R.string.settings_language_layout_14
+            KANA.displayName -> com.kingzcheung.xime.R.string.settings_language_layout_kana
+            STROKE.displayName -> com.kingzcheung.xime.R.string.settings_language_layout_stroke
+            HANDWRITING.displayName -> com.kingzcheung.xime.R.string.settings_language_layout_handwriting
+            NUMBER.displayName -> com.kingzcheung.xime.R.string.settings_language_layout_number
+            ZHUYIN.displayName -> com.kingzcheung.xime.R.string.settings_language_layout_zhuyin
+            else -> null
+        }
     }
 }
 

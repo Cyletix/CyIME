@@ -303,12 +303,12 @@ class SettingsSearchTest {
         // 行和组都在：组让给行，行亮一次后请求清空。
         SettingsSearchFocus.open(entry)
         val second = SettingsSearchFocus.request!!
-        SettingsSearchFocus.register("移动光标时振动")
+        SettingsSearchFocus.register(SettingsAnchors.InputCursorStepHaptic)
         assertFalse(SettingsSearchFocus.claim("光标与空格", second))
-        assertTrue(SettingsSearchFocus.claim("移动光标时振动", second))
-        assertFalse(SettingsSearchFocus.claim("移动光标时振动", second))
+        assertTrue(SettingsSearchFocus.claim(SettingsAnchors.InputCursorStepHaptic, second))
+        assertFalse(SettingsSearchFocus.claim(SettingsAnchors.InputCursorStepHaptic, second))
         SettingsSearchFocus.unregister("光标与空格")
-        SettingsSearchFocus.unregister("移动光标时振动")
+        SettingsSearchFocus.unregister(SettingsAnchors.InputCursorStepHaptic)
         // 整页条目不带定位。
         SettingsSearchFocus.open(SettingsSearchIndex.first { it.title == "主题与外观" })
         assertNull(SettingsSearchFocus.request)

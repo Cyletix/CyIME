@@ -25,10 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 
 /*
  * 开关下面的图例（用户 10-31「能用图例的多用图例」，11-02「之前／之后这种在大屏幕上极其丑陋」）：
@@ -171,7 +173,7 @@ internal fun CandidateExtraLegend(tag: String, code: String, words: List<String>
 internal fun DoublePinyinAbbreviationLegend(on: Boolean) {
     ToggleRowLegend("double-pinyin-abbreviation-legend") {
         CandidateLine("wxzf", emptyList(), "微信支付".takeIf { on })
-        if (!on) LegendCaption("只打声母不出词", active = false)
+        if (!on) LegendCaption(stringResource(R.string.settings_dp_abbr_off_caption), active = false)
     }
 }
 

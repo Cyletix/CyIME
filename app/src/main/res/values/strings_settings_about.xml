@@ -115,4 +115,63 @@
     <string name="settings_about_credits_use_shoudao">首道双拼键位</string>
     <string name="settings_about_credits_use_xiaohe">小鹤双拼键位</string>
     <string name="settings_about_credits_use_xime">CyIME 基于它开发</string>
+
+    <string name="settings_about_update_section">版本更新</string>
+    <string name="settings_about_update_check_title">检查更新</string>
+    <string name="settings_about_update_auto_title">自动检查更新</string>
+    <string name="settings_about_update_auto_summary">有新版本时提示，不自动下载</string>
+    <string name="settings_about_update_switch_edition_title">改下<xliff:g id="edition">%1$s</xliff:g></string>
+    <string name="settings_about_update_switch_edition_summary"><xliff:g id="version">%1$s</xliff:g> <xliff:g id="edition">%2$s</xliff:g> <xliff:g id="size">%3$s</xliff:g>，<xliff:g id="note">%4$s</xliff:g>，点击下载</string>
+    <string name="settings_about_update_edition_full">完整版</string>
+    <string name="settings_about_update_edition_lite">轻量版</string>
+    <string name="settings_about_update_edition_full_note">内置模型，可离线使用</string>
+    <string name="settings_about_update_edition_lite_note">不含模型，可按需下载</string>
+    <string name="settings_about_update_idle_summary">当前版本 <xliff:g id="version">%1$s</xliff:g>，点击检查更新</string>
+    <string name="settings_about_update_checking_summary">正在检查…</string>
+    <string name="settings_about_update_no_stable_summary">暂无正式版</string>
+    <string name="settings_about_update_up_to_date_summary">已是最新版本。当前版本 <xliff:g id="current">%1$s</xliff:g>，最新正式版 <xliff:g id="latest">%2$s</xliff:g></string>
+    <string name="settings_about_update_available_summary"><xliff:g id="version">%1$s</xliff:g> <xliff:g id="edition">%2$s</xliff:g> <xliff:g id="size">%3$s</xliff:g>，点击查看更新内容</string>
+    <string name="settings_about_update_available_private_summary"><xliff:g id="version">%1$s</xliff:g> 已发布，点击查看发布页</string>
+    <string name="settings_about_update_available_no_pkg_summary"><xliff:g id="version">%1$s</xliff:g> 暂无适用于此设备的安装包，点击查看发布页</string>
+    <string name="settings_about_update_downloading_total_summary">正在下载 <xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g>：<xliff:g id="downloaded">%3$s</xliff:g> / <xliff:g id="total">%4$s</xliff:g>，点击暂停</string>
+    <string name="settings_about_update_downloading_summary">正在下载 <xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g>：<xliff:g id="downloaded">%3$s</xliff:g>，点击暂停</string>
+    <string name="settings_about_update_ready_summary"><xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g> 已下载，点击安装</string>
+    <string name="settings_about_update_failed_summary"><xliff:g id="message">%1$s</xliff:g>，点击重试</string>
+    <string name="settings_about_update_status_checking">检查中</string>
+    <string name="settings_about_update_status_latest">已是最新</string>
+    <string name="settings_about_update_status_new">新版本</string>
+    <string name="settings_about_update_status_downloading">下载中</string>
+    <string name="settings_about_update_status_ready">可安装</string>
+    <string name="settings_about_update_status_failed">失败</string>
+    <string name="settings_about_update_install_perm_toast">允许 CyIME 安装应用后，再点击「检查更新」</string>
+    <string name="settings_about_update_metered_dialog_title">用移动数据下载？</string>
+    <string name="settings_about_update_metered_dialog_body">当前使用移动数据。<xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g> 安装包大小约为 <xliff:g id="size">%3$s</xliff:g>。</string>
+    <string name="settings_about_update_wait_wifi_action">等 Wi-Fi</string>
+    <string name="settings_about_update_available_title">CyIME <xliff:g id="version">%1$s</xliff:g> 可以更新</string>
+    <string name="settings_about_update_notes_multi">当前版本 <xliff:g id="current">%1$s</xliff:g>，另有 <xliff:g id="count">%2$d</xliff:g> 个历史版本。按发布时间倒序排列，点击版本号可展开详情。</string>
+    <string name="settings_about_update_notes_single">当前版本 <xliff:g id="current">%1$s</xliff:g>，以下为本次更新内容</string>
+    <string name="settings_about_update_notes_none">当前版本 <xliff:g id="current">%1$s</xliff:g>，最新版本 <xliff:g id="latest">%2$s</xliff:g></string>
+    <string name="settings_about_update_apk_size">安装包约 <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_about_update_notes_unavailable">无法获取更新说明，点击前往发布页查看</string>
+    <string name="settings_about_update_open_release_action">查看发布页</string>
+    <string name="settings_about_update_skip_action">跳过此版本</string>
+    <string name="settings_about_update_later_action">稍后</string>
+    <string name="settings_about_update_home_downloading_pct">下载进度 <xliff:g id="percent">%1$d</xliff:g>%%，点击前往「关于」查看</string>
+    <string name="settings_about_update_home_downloading">正在下载，点击前往「关于」查看</string>
+    <string name="settings_about_update_home_ready">下载完成，点击前往「关于」安装</string>
+    <string name="settings_about_update_home_whats_new">新内容：<xliff:g id="summary">%1$s</xliff:g></string>
+    <string name="settings_about_update_home_current">当前版本 <xliff:g id="version">%1$s</xliff:g>，点击查看更新内容</string>
+    <string name="settings_about_release_notes_home_title">已更新到 CyIME <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_about_release_notes_home_summary">查看本次更新内容</string>
+    <string name="settings_about_release_notes_dismiss_content_desc">不再提示这一版</string>
+    <string name="settings_about_release_notes_prompt_section">提示设置</string>
+    <string name="settings_about_release_notes_prompt_title">更新后提示更新内容</string>
+    <string name="settings_about_release_notes_prompt_summary">更新后在设置首页提示一次</string>
+    <string name="settings_about_release_notes_missing_title">这一版的说明没有带在安装包里</string>
+    <string name="settings_about_release_notes_missing_detail">前往发布页查看</string>
+    <string name="settings_about_release_notes_earlier_section">更早的版本</string>
+    <string name="settings_about_release_notes_page_title">发布页</string>
+    <string name="settings_about_release_notes_page_detail">全部版本的说明和安装包</string>
+    <string name="settings_about_release_notes_tag_current">当前版本</string>
+    <string name="settings_about_release_notes_tag_newer">比当前版本新</string>
 </resources>

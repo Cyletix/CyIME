@@ -24,7 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.model.DownloadMirrors
 import com.kingzcheung.xime.update.AppUpdateCatalog
 import com.kingzcheung.xime.update.ReleaseNote
@@ -77,10 +79,10 @@ fun ReleaseNotesContent(onBack: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("更新内容") },
+                title = { Text(stringResource(R.string.settings_about_release_notes_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -95,11 +97,15 @@ fun ReleaseNotesContent(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (com.kingzcheung.xime.update.AppUpdater.supported) {
-                SettingsSection(title = "提示设置") {
+                SettingsSection(
+                    titleRes = R.string.settings_about_release_notes_prompt_section,
+                    searchKey = SettingsAnchors.ReleaseNotesPromptSection,
+                ) {
                     SettingsToggleItem(
                         icon = Icons.TwoTone.NewReleases,
-                        title = "更新后提示更新内容",
-                        subtitle = "更新后在设置首页提示一次",
+                        titleRes = R.string.settings_about_release_notes_prompt_title,
+                        subtitleRes = R.string.settings_about_release_notes_prompt_summary,
+                        searchKey = SettingsAnchors.ReleaseNotesPrompt,
                         checked = notesPrompt,
                         onCheckedChange = { enabled ->
                             notesPrompt = enabled
@@ -113,18 +119,27 @@ fun ReleaseNotesContent(onBack: () -> Unit) {
                 ReleaseNotes.expandedVersions(list.map { it.version }, current, seenBefore)
             }
             if (list.none { it.version == current }) {
-                SettingsSection(title = "CyIME $current") {
-                    SettingsListRow("这一版的说明没有带在安装包里", "前往发布页查看",
-                        Modifier.clickable { uriHandler.openUri(releasesPage) }) { OpenIcon() }
+                SettingsSection(title = "CyIME $current", searchKey = "release_notes_missing_$current") {
+                    SettingsListRow(
+                        titleRes = R.string.settings_about_release_notes_missing_title,
+                        detailRes = R.string.settings_about_release_notes_missing_detail,
+                        modifier = Modifier.clickable { uriHandler.openUri(releasesPage) },
+                    ) { OpenIcon() }
                 }
             }
             list.forEach { note ->
                 ReleaseNoteCard(note, current, initiallyExpanded = note.version in expandedAtOpen)
             }
             Column {
-                SettingsSection(title = "更早的版本") {
-                    SettingsListRow("发布页", "全部版本的说明和安装包",
-                        Modifier.clickable { uriHandler.openUri(releasesPage) }) { OpenIcon() }
+                SettingsSection(
+                    titleRes = R.string.settings_about_release_notes_earlier_section,
+                    searchKey = "release_notes_earlier",
+                ) {
+                    SettingsListRow(
+                        titleRes = R.string.settings_about_release_notes_page_title,
+                        detailRes = R.string.settings_about_release_notes_page_detail,
+                        modifier = Modifier.clickable { uriHandler.openUri(releasesPage) },
+                    ) { OpenIcon() }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -158,8 +173,8 @@ internal fun ReleaseNoteCard(note: ReleaseNote, current: String, initiallyExpand
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("CyIME ${note.version}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         val tag = when {
-                            note.version == current -> "当前版本"
-                            newer -> "比当前版本新"
+                            note.version == current -> stringResource(R.string.settings_about_release_notes_tag_current)
+                            newer -> stringResource(R.string.settings_about_release_notes_tag_newer)
                             else -> null
                         }
                         if (tag != null) {
@@ -174,7 +189,7 @@ internal fun ReleaseNoteCard(note: ReleaseNote, current: String, initiallyExpand
                     }
                 }
                 Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = if (expanded) "收起" else "展开",
+                    contentDescription = stringResource(if (expanded) R.string.common_content_desc_collapse else R.string.common_content_desc_expand),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (expanded) {

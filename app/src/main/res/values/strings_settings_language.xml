@@ -1,0 +1,503 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- InputLanguage display names -->
+    <string name="settings_language_name_zh">中文</string>
+    <string name="settings_language_name_ja">日语</string>
+    <string name="settings_language_name_en">英文</string>
+    <string name="settings_language_name_es">西班牙语</string>
+    <string name="settings_language_name_de">德语</string>
+    <string name="settings_language_name_fr">法语</string>
+    <string name="settings_language_name_it">意大利语</string>
+    <string name="settings_language_name_ru">俄语</string>
+    <string name="settings_language_name_ko">韩语</string>
+    <string name="settings_language_name_vi">越南语</string>
+    <string name="settings_language_name_ms">马来语</string>
+    <string name="settings_language_name_und">未标注语言</string>
+
+    <!-- InputScheme & InputLayout -->
+    <string name="settings_language_scheme_pinyin">拼音</string>
+    <string name="settings_language_scheme_wubi_pinyin">五笔拼音混输</string>
+    <string name="settings_language_scheme_stroke">笔画</string>
+    <string name="settings_language_scheme_romaji">罗马字</string>
+    <string name="settings_language_scheme_kana">假名</string>
+    <string name="settings_language_scheme_direct">直接输入</string>
+    <string name="settings_language_scheme_external">自定义编码</string>
+    <string name="settings_language_scheme_zhuyin">注音</string>
+    <string name="settings_language_scheme_cangjie">仓颉</string>
+    <string name="settings_language_scheme_words">单词</string>
+    <string name="settings_language_layout_qwerty">26键</string>
+    <string name="settings_language_layout_t9">九键</string>
+    <string name="settings_language_layout_14">14键</string>
+    <string name="settings_language_layout_kana">假名九键</string>
+    <string name="settings_language_layout_stroke">笔画键盘</string>
+    <string name="settings_language_layout_handwriting">手写板</string>
+    <string name="settings_language_layout_number">数字键盘</string>
+    <string name="settings_language_layout_zhuyin">大千</string>
+    <string name="settings_language_profile_summary"><xliff:g id="scheme">%1$s</xliff:g> · <xliff:g id="layout">%2$s</xliff:g></string>
+
+    <!-- LanguageSettingsScreen -->
+    <string name="settings_language_tip">点开语言选择方案和布局，长按调整顺序</string>
+    <string name="settings_language_preparing_combos">正在准备可用组合</string>
+    <string name="settings_language_expand_desc">展开<xliff:g id="language">%1$s</xliff:g>设置</string>
+    <string name="settings_language_collapse_desc">收起<xliff:g id="language">%1$s</xliff:g>设置</string>
+    <string name="settings_language_toggled_on">已开启</string>
+    <string name="settings_language_toggled_off">已关闭，已下载词库保留</string>
+    <string name="settings_language_save_failed">保存失败，稍后再试</string>
+    <string name="settings_language_saved_next_time">已保存：<xliff:g id="lang">%1$s</xliff:g> · <xliff:g id="scheme">%2$s</xliff:g>，下次切换到该语言时使用</string>
+    <string name="settings_language_saved_active">已保存：<xliff:g id="lang">%1$s</xliff:g> · <xliff:g id="scheme">%2$s</xliff:g>，键盘跟着换</string>
+    <string name="settings_language_enabled_active">已打开：<xliff:g id="lang">%1$s</xliff:g> · <xliff:g id="scheme">%2$s</xliff:g>，预计几秒后生效</string>
+    <string name="settings_language_enabled_next_time">已打开：<xliff:g id="lang">%1$s</xliff:g> · <xliff:g id="scheme">%2$s</xliff:g>，下次切换到该语言时使用</string>
+    <string name="settings_language_enable_failed">打开方案失败，稍后再试</string>
+    <string name="settings_language_schemes_section">方案</string>
+    <string name="settings_language_import_schema_title">导入方案</string>
+    <string name="settings_language_import_schema_summary">选 Rime 方案文件或压缩包导入</string>
+    <string name="settings_language_installed_schemas_title">已安装的方案</string>
+    <string name="settings_language_installed_schemas_summary">启用、停用和排序输入方案</string>
+    <string name="settings_language_double_pinyin_title">双拼方案</string>
+    <string name="settings_language_double_pinyin_summary">选择双拼方案，或自建方案</string>
+    <string name="settings_language_aux_code_title">辅助码</string>
+    <string name="settings_language_aux_code_summary">打完拼音再补声调、笔画或形码筛字，整句可用</string>
+    <string name="settings_language_imported_section">导入方案的语言</string>
+    <string name="settings_language_imported_summary">方案没标语言，点开选择</string>
+    <string name="settings_language_imported_auto_status"><xliff:g id="language">%1$s</xliff:g>(自动)</string>
+    <string name="settings_language_imported_reset_toast">已改回未标注语言</string>
+    <string name="settings_language_imported_set_toast">已设置为<xliff:g id="language">%1$s</xliff:g>，下次切换到此方案时生效</string>
+    <string name="settings_language_input_section">输入设置</string>
+    <string name="settings_language_chinese_input_title">中文输入</string>
+    <string name="settings_language_chinese_input_summary">繁体、生僻字、拼音纠错、模糊音</string>
+    <string name="settings_language_english_input_title">英文输入</string>
+    <string name="settings_language_english_input_summary">自动切英文、自动加空格、邮箱后缀</string>
+    <string name="settings_language_more_title">更多语言</string>
+    <string name="settings_language_more_expand_desc">展开更多语言</string>
+    <string name="settings_language_more_collapse_desc">收起更多语言</string>
+
+    <!-- LanguageKeySwitchSettings -->
+    <string name="settings_language_key_switch_title">语言键切换方式</string>
+    <string name="settings_language_key_switch_expand_desc">展开语言键切换方式</string>
+    <string name="settings_language_key_switch_collapse_desc">收起语言键切换方式</string>
+    <string name="settings_language_key_switch_cycle_title">按已启用语言顺序循环切换</string>
+    <string name="settings_language_key_switch_pair_title">两种语言互切(默认)</string>
+    <string name="settings_language_key_switch_pair_summary"><xliff:g id="first">%1$s</xliff:g> ↔ <xliff:g id="second">%2$s</xliff:g></string>
+    <string name="settings_language_key_switch_current">当前语言</string>
+    <string name="settings_language_key_switch_tip_current">点语言键切换，长按打开语言列表。从列表换到德语、俄语这类字母语言后，点语言键回到排第一的语言</string>
+    <string name="settings_language_key_switch_tip">点语言键切换，长按打开语言列表</string>
+    <string name="settings_language_key_switch_first_label">第一种</string>
+    <string name="settings_language_key_switch_second_label">另一种</string>
+    <string name="settings_language_key_switch_need_other">先在上面打开其他语言。</string>
+
+    <!-- InputProfileSelectors -->
+    <string name="settings_language_scheme_row_label">方案</string>
+    <string name="settings_language_scheme_manage_action">方案管理</string>
+    <string name="settings_language_switch_hint"><xliff:g id="layout">%1$s</xliff:g>没有<xliff:g id="current">%2$s</xliff:g>，已换成<xliff:g id="target">%3$s</xliff:g></string>
+    <string name="settings_language_switch_merged_note">这个方案没有对应的合并键规则</string>
+    <string name="settings_language_unavailable_note">不能用<xliff:g id="current">%1$s</xliff:g>\n点击切换<xliff:g id="target">%2$s</xliff:g></string>
+
+    <!-- JapanesePackStatus & WordListStatus -->
+    <string name="settings_language_ja_ready">日语已装好，在「语言与方案」里开关。</string>
+    <string name="settings_language_ja_downloading_pct">正在下载日语词库 <xliff:g id="percent">%1$d</xliff:g>%%…</string>
+    <string name="settings_language_ja_downloading">正在下载日语词库…</string>
+    <string name="settings_language_ja_failed">日语词库下载失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_language_ja_preparing">正在准备日语词库…</string>
+    <string name="settings_language_ja_need_hw">日语手写要先下载假名模板（约 <xliff:g id="size">%1$s</xliff:g>）。</string>
+    <string name="settings_language_ja_need_dict">日语要先下载词库（约 <xliff:g id="size">%1$s</xliff:g>）。</string>
+    <string name="settings_language_wordlist_downloading_pct">正在下载补全词表 <xliff:g id="percent">%1$d</xliff:g>%%…</string>
+    <string name="settings_language_wordlist_downloading">正在下载补全词表…</string>
+    <string name="settings_language_wordlist_failed">补全词表下载失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_language_wordlist_missing">补全词表还没下载(约 <xliff:g id="size">%1$s</xliff:g>)，暂时没有单词补全。</string>
+
+    <!-- LanguageInputPages (Chinese & English) -->
+    <string name="settings_language_zh_output_section">中文输出</string>
+    <string name="settings_language_cylm_long_title">全拼长句备选</string>
+    <string name="settings_language_cylm_long_summary">打长句时多给一个整句候选</string>
+    <string name="settings_language_traditional_summary">候选和上屏都用繁体字</string>
+    <string name="settings_language_rare_summary">在常用字后面给出中文生僻字</string>
+    <string name="settings_language_ja_kanji_title">日文汉字</string>
+    <string name="settings_language_ja_kanji_summary">在中文字后面给出日本用字和人名地名</string>
+    <string name="settings_language_ko_hanja_title">韩文汉字</string>
+    <string name="settings_language_ko_hanja_summary">在中文字后面给出韩国自造的汉字</string>
+    <string name="settings_language_yue_chars_title">粤语字</string>
+    <string name="settings_language_yue_chars_summary">在中文字后面给出粤语用字</string>
+    <string name="settings_language_datetime_title">时间日期候选</string>
+    <string name="settings_language_datetime_summary">打“时间”“日期”“星期”时给出当前时间</string>
+    <string name="settings_language_emoji_summary">给出对应的表情，最多一个、最早排第三，长按换肤色</string>
+    <string name="settings_language_symbol_names_title">打符号名出符号</string>
+    <string name="settings_language_symbol_names_summary">打符号名时给出符号，如 加号 +、平方 ²</string>
+    <string name="settings_language_chemical_title">化学式</string>
+    <string name="settings_language_chemical_summary">打物质名时给出化学式，如 硫酸亚铁 FeSO₄</string>
+    <string name="settings_language_greek_title">希腊字母</string>
+    <string name="settings_language_greek_summary">打 xita、pi、alpha 时给出 θ、π、α</string>
+    <string name="settings_language_legend_rare_code" translatable="false">chan</string>
+    <string name="settings_language_legend_rare_w1" translatable="false">缠</string>
+    <string name="settings_language_legend_rare_w2" translatable="false">馋</string>
+    <string name="settings_language_legend_rare_w3" translatable="false">产</string>
+    <string name="settings_language_legend_rare_extra" translatable="false">瀺</string>
+    <string name="settings_language_legend_ja_code" translatable="false">ze</string>
+    <string name="settings_language_legend_ja_w1" translatable="false">泽</string>
+    <string name="settings_language_legend_ja_w2" translatable="false">则</string>
+    <string name="settings_language_legend_ja_w3" translatable="false">责</string>
+    <string name="settings_language_legend_ja_extra" translatable="false">沢</string>
+    <string name="settings_language_legend_ko_code" translatable="false">jia</string>
+    <string name="settings_language_legend_ko_w1" translatable="false">家</string>
+    <string name="settings_language_legend_ko_w2" translatable="false">加</string>
+    <string name="settings_language_legend_ko_w3" translatable="false">假</string>
+    <string name="settings_language_legend_ko_extra" translatable="false">乫</string>
+    <string name="settings_language_legend_yue_code" translatable="false">qu</string>
+    <string name="settings_language_legend_yue_w1" translatable="false">去</string>
+    <string name="settings_language_legend_yue_w2" translatable="false">区</string>
+    <string name="settings_language_legend_yue_w3" translatable="false">取</string>
+    <string name="settings_language_legend_yue_extra" translatable="false">佢</string>
+    <string name="settings_language_legend_time_code" translatable="false">shijian</string>
+    <string name="settings_language_legend_time_word">时间</string>
+    <string name="settings_language_legend_emoji_code" translatable="false">kaixin</string>
+    <string name="settings_language_legend_emoji_w1">开心</string>
+    <string name="settings_language_legend_emoji_w2" translatable="false">凯欣</string>
+    <string name="settings_language_legend_symbol_code" translatable="false">sheshidu</string>
+    <string name="settings_language_legend_symbol_word">摄氏度</string>
+    <string name="settings_language_legend_chem_code" translatable="false">liusuanyatie</string>
+    <string name="settings_language_legend_chem_word">硫酸亚铁</string>
+    <string name="settings_language_legend_greek_code" translatable="false">pi</string>
+    <string name="settings_language_legend_greek_w1" translatable="false">批</string>
+    <string name="settings_language_legend_greek_w2" translatable="false">皮</string>
+
+    <string name="settings_language_en_completion_title">英文补全建议</string>
+    <string name="settings_language_en_completion_summary">按已打字母补全英文等单词</string>
+    <string name="settings_language_en_next_word_title">英文下一词</string>
+    <string name="settings_language_en_next_word_summary">按空格后提示下一个英文单词</string>
+    <string name="settings_language_en_leave_on_open_title">打开键盘时退出英文</string>
+    <string name="settings_language_en_leave_on_open_summary">换输入框或回到应用时，从英文切回原来的语言</string>
+    <string name="settings_language_en_address_title">网址、邮箱框自动切英文</string>
+    <string name="settings_language_en_address_summary">在网址和邮箱输入框里自动用英文</string>
+    <string name="settings_language_en_auto_space_title">选词后自动加空格</string>
+    <string name="settings_language_en_auto_space_summary">英文选词后自动加一个空格</string>
+    <string name="settings_language_en_auto_space_legend_label">点 world</string>
+    <string name="settings_language_en_punct_space_title">标点后自动加空格</string>
+    <string name="settings_language_en_punct_space_summary">英文打 , . ? ! 后自动加一个空格</string>
+    <string name="settings_language_en_punct_space_legend_label">打 ,</string>
+    <string name="settings_language_en_typo_title">拼错时给正确的词</string>
+    <string name="settings_language_en_typo_summary">打错时给出常用词，如 teh → the</string>
+    <string name="settings_language_en_cap_i_title">单独的 i 改成 I</string>
+    <string name="settings_language_en_cap_i_summary">句中单独打的 i 按空格时改成 I</string>
+    <string name="settings_language_en_email_title">打 @ 时给邮箱后缀</string>
+    <string name="settings_language_en_email_summary">打 @ 后给出 gmail.com 等常用后缀</string>
+
+    <!-- SchemaSettingsScreen & SchemaLanguageDialog & SchemaApplyStatus & ViewModels -->
+    <string name="settings_schema_language_dialog_title">「<xliff:g id="name">%1$s</xliff:g>」的语言</string>
+    <string name="settings_schema_language_detected">方案未指定语言，已根据名称识别为<xliff:g id="language">%1$s</xliff:g>。键盘布局、语音和手写识别将使用所选语言。</string>
+    <string name="settings_schema_language_undetected">方案未指定语言。键盘布局、语音和手写识别将使用所选语言。</string>
+    <string name="settings_schema_language_unspecified">不指定(<xliff:g id="label">%1$s</xliff:g>)</string>
+    <string name="settings_schema_apply_applying">正在应用…</string>
+    <string name="settings_schema_apply_applied">已生效</string>
+    <string name="settings_schema_apply_pending">还没生效，稍等自动应用</string>
+    <string name="settings_schema_apply_failed">没生效：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_schema_import_dialog_intro">可以导入：</string>
+    <string name="settings_schema_import_dialog_formats">· Rime 方案压缩包(.zip、.tar.gz)\n· 单个方案或词库文件(.schema.yaml、.dict.yaml)</string>
+    <string name="settings_schema_import_dialog_auto">导入后自动安装启用，同名文件会先问你。</string>
+    <string name="settings_schema_import_dialog_market">五笔等常用方案在「扩展 › 方案」里获取。</string>
+    <string name="settings_schema_import_dialog_market_jump">扩展 › 方案</string>
+    <string name="settings_schema_import_dialog_builtin_tip">自带拼音装上整句模型后更准。</string>
+    <string name="settings_schema_import_dont_show">不再显示</string>
+    <string name="settings_schema_import_choose_file_action">选择文件</string>
+    <string name="settings_schema_import_result_title">方案导入结果</string>
+    <string name="settings_schema_conflict_title">更新共用文件</string>
+    <string name="settings_schema_conflict_body">以下 <xliff:g id="count">%1$d</xliff:g> 个同名文件会先备份再更新：\n<xliff:g id="files">%2$s</xliff:g>\n卸载新方案时会恢复原文件。</string>
+    <string name="settings_schema_conflict_confirm">备份并更新</string>
+    <string name="settings_schema_missing_line"><xliff:g id="id">%1$s</xliff:g>：<xliff:g id="reason">%2$s</xliff:g></string>
+    <string name="settings_schema_enabled_group">已启用的输入组合</string>
+    <string name="settings_schema_enabled_empty">暂未启用任何方案</string>
+    <string name="settings_schema_order_note">长按可在同一语言里排序；语言的先后和默认组合在「语言与方案」里改。</string>
+    <string name="settings_schema_auto_apply_note">安装或启停方案后自动生效。</string>
+    <string name="settings_schema_disabled_empty">没有其他可用方案</string>
+    <string name="settings_schema_packages_group">导入和下载的方案包</string>
+    <string name="settings_schema_file_browser_action">Rime 配置文件(高级)</string>
+    <string name="settings_schema_redeploy_action">重新部署(修复)</string>
+    <string name="settings_schema_redeploying">正在重新部署…</string>
+    <string name="settings_schema_applying">正在应用方案更改…</string>
+    <string name="settings_schema_current_desc">当前方案</string>
+    <string name="settings_schema_change_lang_action">修改语言</string>
+    <string name="settings_schema_choose_lang_action">选择语言</string>
+    <string name="settings_schema_builtin_en_note">内置英文模式 · 始终开启</string>
+    <string name="settings_schema_pkg_files_suffix"> · <xliff:g id="count">%1$d</xliff:g> 个文件</string>
+    <string name="settings_schema_pkg_delete_desc">删除下载文件</string>
+    <string name="settings_schema_deploy_failed_default">方案没有应用成功，原因见「关于 › 日志查看器」。点列表底部「重新部署(修复)」再试。</string>
+    <string name="settings_schema_keep_one_toast">至少启用一个方案</string>
+    <string name="settings_schema_switched_toast">已切换到<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_schema_deploying_wait_toast">词库部署中，稍后再切换方案</string>
+    <string name="settings_schema_applying_wait_toast">正在应用方案更改，稍等再选</string>
+    <string name="settings_schema_plugin_installed_toast">插件「<xliff:g id="name">%1$s</xliff:g>」安装成功</string>
+    <string name="settings_schema_unsupported_file_toast">不支持的文件类型</string>
+    <string name="settings_schema_deploy_done_toast">部署完成</string>
+    <string name="settings_schema_deploy_partial_toast">部署完成，没生效的方案在那一行写了原因</string>
+    <string name="settings_schema_deploy_repair_failed">部署失败，原因见「关于 › 日志查看器」。</string>
+    <string name="settings_schema_local_builtin_name">CyIME 内置资源</string>
+    <string name="settings_schema_local_install_error">安装异常: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_schema_local_installed_toast">已安装「<xliff:g id="name">%1$s</xliff:g>」，正在应用，稍等就能在键盘上用</string>
+    <string name="settings_schema_local_kept_existing">\n保留了已有的 <xliff:g id="files">%1$s</xliff:g>，没有覆盖，要换单独导入这个文件</string>
+    <string name="settings_schema_local_install_failed">安装失败</string>
+    <string name="settings_schema_local_builtin_no_delete">内置方案不可删除</string>
+    <string name="settings_schema_local_builtin_no_uninstall">内置方案不可卸载</string>
+
+    <!-- DoublePinyinSettingsScreen -->
+    <string name="settings_dp_raw_preedit_title">双拼编码显示全拼</string>
+    <string name="settings_dp_raw_preedit_summary">编码显示成全拼，如 shuang pin</string>
+    <string name="settings_dp_copy_default_name">我的双拼</string>
+    <string name="settings_dp_copy_numbered_name">我的双拼 <xliff:g id="num">%1$d</xliff:g></string>
+    <string name="settings_dp_edit_title">编辑双拼方案</string>
+    <string name="settings_dp_load_failed">无法读取双拼方案：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_dp_apply_failed_hint">没有应用成功，原因见「已安装的方案」</string>
+    <string name="settings_dp_schema_not_effective"><xliff:g id="name">%1$s</xliff:g>没生效：<xliff:g id="reason">%2$s</xliff:g></string>
+    <string name="settings_dp_applied_choose_hint">已应用，可在「语言与方案」的方案一栏选择</string>
+    <string name="settings_dp_applied">已应用</string>
+    <string name="settings_dp_intro">在「语言与方案」里切换双拼。内置方案可以复制后改键位。</string>
+    <string name="settings_dp_hints_note">键盘上的双拼键位提示在「主题与外观 › 角标与气泡」</string>
+    <string name="settings_dp_hints_jump">主题与外观 › 角标与气泡</string>
+    <string name="settings_dp_general_section">通用</string>
+    <string name="settings_dp_abbr_title">双拼简拼</string>
+    <string name="settings_dp_abbr_summary">只打声母也出词，如 wxzf 出“微信支付”</string>
+    <string name="settings_dp_abbr_off_caption">只打声母不出词</string>
+    <string name="settings_dp_aux_note">辅助码（形码、笔画、声调）在「语言与方案 › 辅助码」</string>
+    <string name="settings_dp_aux_jump">语言与方案 › 辅助码</string>
+    <string name="settings_dp_new_action">新建双拼方案</string>
+    <string name="settings_dp_kind_custom">自定义</string>
+    <string name="settings_dp_kind_builtin">内置</string>
+    <string name="settings_dp_preview_example">“双拼”打作 <xliff:g id="example">%1$s</xliff:g></string>
+    <string name="settings_dp_collisions_suffix"> · <xliff:g id="count">%1$d</xliff:g> 组同码</string>
+    <string name="settings_dp_show_in_bar_title">在方案栏显示</string>
+    <string name="settings_dp_show_in_bar_summary">在「语言与方案」里可以选它</string>
+    <string name="settings_dp_t9_version_title">九键版本</string>
+    <string name="settings_dp_t9_version_summary">在九键上用<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_dp_enabled_applying">已打开，正在应用</string>
+    <string name="settings_dp_hidden_from_bar">已从方案栏隐藏</string>
+    <string name="settings_dp_set_failed">设置失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_dp_ing_shift_title">ing 放在 Shift 键上</string>
+    <string name="settings_dp_ing_shift_summary">打了声母后 Shift 键变成 ing</string>
+    <string name="settings_dp_semicolon_note">未放到 Shift 键时，26 键默认开启「键盘布局 › 26 键」中的中排显示分号键。</string>
+    <string name="settings_dp_copy_edit_action">复制修改</string>
+    <string name="settings_dp_name_label">方案名称</string>
+    <string name="settings_dp_keys_section">键位</string>
+    <string name="settings_dp_keys_hint">选择声母或韵母，再点击要分配的按键。</string>
+    <string name="settings_dp_plain_initials_note">其他声母就在本字母键上。</string>
+    <string name="settings_dp_zero_section">零声母音节</string>
+    <string name="settings_dp_zero_hint">没有声母的音节，每个打两个字母。</string>
+    <string name="settings_dp_check_section">检查</string>
+    <string name="settings_dp_collisions_detail">同码音节：<xliff:g id="detail">%1$s</xliff:g></string>
+    <string name="settings_dp_saving">正在保存…</string>
+    <string name="settings_dp_saved_applying">已保存，正在应用</string>
+    <string name="settings_dp_save_failed">保存失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_dp_save_action">保存方案</string>
+    <string name="settings_dp_saving_btn">保存中…</string>
+    <string name="settings_dp_discard_title">放弃未保存的修改？</string>
+    <string name="settings_dp_discard_confirm">放弃</string>
+    <string name="settings_dp_discard_cancel">继续编辑</string>
+    <string name="settings_dp_delete_title">删除此双拼方案？</string>
+    <string name="settings_dp_delete_body">只删除键位，不删词库。正在用的话会换回小鹤双拼。</string>
+    <string name="settings_dp_key_desc"><xliff:g id="key">%1$s</xliff:g>键：<xliff:g id="items">%2$s</xliff:g></string>
+    <string name="settings_dp_problem_name_len">方案名称需要 1 至 32 个字</string>
+    <string name="settings_dp_problem_bad_id">方案编号无效</string>
+    <string name="settings_dp_problem_initial_missing"><xliff:g id="initial">%1$s</xliff:g> 还没有按键</string>
+    <string name="settings_dp_problem_initial_conflict"><xliff:g id="initial">%1$s</xliff:g> 不能用 <xliff:g id="key1">%2$s</xliff:g> 键：<xliff:g id="key2">%3$s</xliff:g> 本身是声母</string>
+    <string name="settings_dp_problem_distinct_specials">zh、ch、sh 需要三个不同的键</string>
+    <string name="settings_dp_problem_finals_missing">这些韵母还没有按键：<xliff:g id="finals">%1$s</xliff:g></string>
+    <string name="settings_dp_problem_zero_missing">这些零声母音节需要两个字母的编码：<xliff:g id="zeros">%1$s</xliff:g></string>
+
+    <!-- AuxCodeSettingsScreen & DoublePinyinAuxCodeSetting -->
+    <string name="settings_aux_intro">字形、笔画与声调可各自独立开启，均不会自动显示「辅」键，所有辅助码均按正常字符逐键退格回删。独立四码音形方案（小鹤音形、五笔、仓颉）在「语言与方案」中直接启用。</string>
+    <string name="settings_aux_cursor_slide_lock">「滑动移动光标」已选为键盘滑动，需在「按键与手势」改回长按空格或关闭后才能用键盘滑动筛笔画</string>
+    <string name="settings_aux_shape_section">字形辅助</string>
+    <string name="settings_aux_shape_table_title">形码表</string>
+    <string name="settings_aux_shape_table_summary">全拼与双拼通用（26 键、14 键及自建字母/合并键）；选择形码表本身不会强制显示候选栏「辅」键，配合下方触发方式使用。</string>
+    <string name="settings_aux_shape_table_off">关</string>
+    <string name="settings_aux_table_ziranma_title">自然码辅助码</string>
+    <string name="settings_aux_table_ziranma_example">取字头、字尾两个部件读音的声母，如“好”（女子）是 nz</string>
+    <string name="settings_aux_table_flypy_title">小鹤形码</string>
+    <string name="settings_aux_table_flypy_example">小鹤音形的形码，如“好”是 nz、“我”是 pd</string>
+    <string name="settings_aux_direct_title">双拼直接辅助</string>
+    <string name="settings_aux_direct_off">关闭 · 不做无引导直接拆码</string>
+    <string name="settings_aux_direct_shape">直接辅助 · 双拼两码后直接敲 1–2 键形码（如 xnld），切回全拼自动停用，不显示「辅」键</string>
+    <string name="settings_aux_direct_stroke">直接辅助 · 双拼两码后直接敲五笔画 hspnz，不显示「辅」键</string>
+    <string name="settings_aux_direct_lock">先选择形码表或开启笔画筛选</string>
+    <string name="settings_aux_uppercase_title">大写字母输入形码</string>
+    <string name="settings_aux_uppercase_summary">全拼与双拼打拼音时用 Shift 或长按输入大写字母筛形码（如 xiaoLD、xnLD；开启后组词中按 Shift 不再直接切英文首字母），空闲与大写锁定仍正常输入英文</string>
+    <string name="settings_aux_uppercase_lock">先选择形码表</string>
+    <string name="settings_aux_stroke_section">笔画辅助</string>
+    <string name="settings_aux_stroke_filter_title">笔画筛选</string>
+    <string name="settings_aux_stroke_filter_summary">全拼、九键、14 键与双拼通用：展开候选页底部显示五笔画筛选，也可配合引导键输入 hspnz 筛字</string>
+    <string name="settings_aux_stroke_slide_title">键盘滑动筛笔画</string>
+    <string name="settings_aux_stroke_slide_summary">打拼音时在键盘上划横、竖、撇、点、折直接筛当前候选字（与「按键与手势 › 键盘滑动」同步）</string>
+    <string name="settings_aux_tone_section">声调辅助</string>
+    <string name="settings_aux_tone_filter_title">声调筛选</string>
+    <string name="settings_aux_tone_filter_summary">配合分号键、「辅」键或实体键盘 ` 引导输入 1–5（或右手对称 6–9、0）按声调筛字</string>
+    <string name="settings_aux_tone_digits_title">数字键直接打声调</string>
+    <string name="settings_aux_tone_digits_summary">全布局通用：打拼音后输入左手 1–5 或右手对称 6–9、0 直接给当前音节标 1–5 声（含九键长按数字、角标数字、数字行与物理键盘），无需引导键</string>
+    <string name="settings_aux_guide_section">引导入口</string>
+    <string name="settings_aux_semicolon_title">分号键引导辅助码</string>
+    <string name="settings_aux_semicolon_summary_ing">当前双拼方案已将 ; 用作 ing 韵母，打字中分号优先输入韵母；全拼与其他双拼可按 ; 引导已开启的形码、笔画或声调</string>
+    <string name="settings_aux_semicolon_summary_plain">打拼音时按 ; 引导已开启的形码、五笔画 hspnz 或声调（如 xiao;ld），空闲按 ; 正常输入分号，不显示「辅」键</string>
+    <string name="settings_aux_guide_lock">先选择形码表，或开启笔画筛选、声调筛选</string>
+    <string name="settings_aux_semicolon_note_on">26 键中排分号键已开启，可在「键盘布局 › 26 键」或自定义布局编辑中统一调整</string>
+    <string name="settings_aux_semicolon_note_off">也可使用 V 键角标或物理键盘输入分号；需要在 26 键中排常驻分号键可前往「键盘布局 › 26 键」开启</string>
+    <string name="settings_aux_qwerty_jump">键盘布局 › 26 键</string>
+    <string name="settings_aux_chip_title">候选栏显示「辅」键</string>
+    <string name="settings_aux_chip_summary">打拼音时候选栏右侧显示独立「辅」按钮，点按后输入形码或弹出已开启的笔画/声调小键盘</string>
+
+    <!-- ExternalGlideSettings -->
+    <string name="settings_input_external_glide_off">不滑行</string>
+    <string name="settings_input_external_glide_title"><xliff:g id="name">%1$s</xliff:g> 滑行</string>
+    <string name="settings_input_external_glide_summary_on">导入的方案，选它用的拼音规则</string>
+    <string name="settings_input_external_glide_summary_off">导入方案，先打开「中文滑行」</string>
+    <string name="settings_input_external_glide_hint">选择与输入方案匹配的拼音规则，减少滑行误识别。</string>
+
+    <!-- InputExperienceSettings & CornerHintVisibilitySettings -->
+    <string name="settings_input_common_title">共通输入</string>
+    <string name="settings_input_collapse_named">收起<xliff:g id="title">%1$s</xliff:g></string>
+    <string name="settings_input_expand_named">展开<xliff:g id="title">%1$s</xliff:g></string>
+    <string name="settings_input_symbols_swipe_title">上下滑输入符号</string>
+    <string name="settings_input_symbols_swipe_on">上下滑动按键输入角标里的符号和数字</string>
+    <string name="settings_input_symbols_swipe_off">关着时不输入角标，键上也不显示</string>
+    <string name="settings_input_corner_choice_swipe">滑动输入</string>
+    <string name="settings_input_corner_choice_bubble">滑动＋字母气泡</string>
+    <string name="settings_input_corner_choice_long">长按输入</string>
+    <string name="settings_input_corner_note_swipe">滑动输入角标，松手上屏。</string>
+    <string name="settings_input_corner_note_bubble">长按字母弹出大小写和声调，九键弹出大写、数字、小写。</string>
+    <string name="settings_input_corner_note_long_glide">长按弹出上下角标，松手出上方的，右移一格出下方的。九键长按出数字。</string>
+    <string name="settings_input_corner_note_long_plain">长按输入上方角标。九键长按出数字。</string>
+    <string name="settings_input_corner_hidden_note_suffix">隐藏角标后仍可输入对应符号。</string>
+    <string name="settings_input_corner_lock_t9">：九键改为长按输入数字和角标</string>
+    <string name="settings_input_corner_lock_all">：角标改为长按输入</string>
+    <string name="settings_input_long_press_label">长按时长：<xliff:g id="seconds">%1$s</xliff:g> 秒</string>
+    <string name="settings_input_long_press_note_with_corner">长按输入角标 <xliff:g id="corners">%1$s</xliff:g> 秒，字母键长按列表 <xliff:g id="letters">%2$s</xliff:g> 秒，九键长按数字 <xliff:g id="digits">%3$s</xliff:g> 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算</string>
+    <string name="settings_input_long_press_note_plain">字母键长按列表 <xliff:g id="letters">%1$s</xliff:g> 秒，九键长按数字 <xliff:g id="digits">%2$s</xliff:g> 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算</string>
+    <string name="settings_input_reverse_swipe_title">反转上下滑方向</string>
+    <string name="settings_input_reverse_swipe_summary">上滑出上角标，下滑出下角标，删除键也反过来</string>
+    <string name="settings_input_swipe_distance_hint">角标与动作滑动距离、选字母与拂动距离在「按键与手势 › 键盘滑动」统一调整。</string>
+    <string name="settings_input_swipe_distance_jump">按键与手势 › 键盘滑动</string>
+    <string name="settings_input_corner_hints_title">键上显示的角标</string>
+    <string name="settings_input_corner_hints_disabled">「上下滑输入符号」关着</string>
+    <string name="settings_input_corner_hints_both_desc">右上角和左下角的小符号都画</string>
+    <string name="settings_input_corner_hints_up_desc">只画右上角的小符号</string>
+    <string name="settings_input_corner_hints_down_desc">只画左下角的小符号</string>
+    <string name="settings_input_corner_hints_none_desc">键上只有主字，干净；滑动照样能输入符号</string>
+    <string name="settings_input_corner_hints_both">都显示</string>
+    <string name="settings_input_corner_hints_up">只上方</string>
+    <string name="settings_input_corner_hints_down">只下方</string>
+    <string name="settings_input_corner_hints_none">不显示</string>
+
+    <string name="settings_input_swipe_delete_title">左右滑动删除</string>
+    <string name="settings_input_swipe_delete_summary">按住删除键左右滑动，连续删除光标前后的字</string>
+    <string name="settings_input_delete_speed_label">长按删除速度：<xliff:g id="speed">%1$s</xliff:g></string>
+    <string name="settings_input_delete_speed_summary">按住删除键时连续删除的快慢</string>
+    <string name="settings_input_delete_speed_slow">慢</string>
+    <string name="settings_input_delete_speed_slower">较慢</string>
+    <string name="settings_input_delete_speed_faster">较快</string>
+    <string name="settings_input_delete_speed_fast">快</string>
+    <string name="settings_input_reverse_delete_title">删除键单独反向</string>
+    <string name="settings_input_reverse_delete_summary">只反转删除键的上下滑，角标方向不变</string>
+    <string name="settings_input_clear_swipe_pct_label">清空滑动距离：<xliff:g id="value">%1$s</xliff:g></string>
+    <string name="settings_input_clear_swipe_pct_value"><xliff:g id="pct">%1$d</xliff:g>%%</string>
+    <string name="settings_input_clear_swipe_summary">删除键滑动清空要滑多远</string>
+    <string name="settings_input_clear_composing_title">打字中清空整个输入框</string>
+    <string name="settings_input_clear_composing_summary">打字时滑动清空，输入框里的字也清掉</string>
+    <string name="settings_input_clear_before_summary">清空时保留光标后面的字</string>
+    <string name="settings_input_delete_skips_assoc_summary">有联想词时，退格直接删字</string>
+    <string name="settings_input_delete_skips_assoc_disabled">「智能联想」关着，这项不起作用。</string>
+    <string name="settings_input_delete_recovery_title">删字后给同音字</string>
+    <string name="settings_input_delete_recovery_summary">单删汉字时短暂显示其他同音字，连删不显示</string>
+
+    <string name="settings_input_flick_disc_title">拂动时显示方向圆盘</string>
+    <string name="settings_input_flick_disc_summary">拂动时在键上方显示方向圆盘</string>
+    <string name="settings_input_kana_hints_title">假名方向提示</string>
+    <string name="settings_input_kana_hints_summary">日语九键按键四周显示各方向的假名</string>
+    <string name="settings_input_edge_exclusion_title">贴边按键不触发返回手势</string>
+    <string name="settings_input_edge_exclusion_on">打开后在键盘两边不能侧滑返回</string>
+    <string name="settings_input_edge_exclusion_unsupported">需要 Android 10 及以上</string>
+
+    <string name="settings_input_space_hold_title">长按空格</string>
+    <string name="settings_input_space_action_cursor">移动光标</string>
+    <string name="settings_input_space_action_repeat">连续空格</string>
+    <string name="settings_input_space_action_voice">语音开关</string>
+    <string name="settings_input_space_voice_lock">打开「语音转文本」后可用</string>
+    <string name="settings_input_voice_swipe_cancel_title">上滑取消</string>
+    <string name="settings_input_voice_swipe_cancel_summary">说话时上滑松手，不上屏</string>
+    <string name="settings_input_keyboard_swipe_cursor_title">键盘面板滑动光标</string>
+    <string name="settings_input_keyboard_swipe_cursor_summary">在键盘上（含空格）左右滑动移动光标，按住 Shift 滑动是选中文字</string>
+    <string name="settings_input_keyboard_swipe_space_lock">长按空格已经用来移动光标，上面换成连续空格或语音才能开</string>
+    <string name="settings_input_bottom_lift_cursor_title">底部留白滑动移动光标</string>
+    <string name="settings_input_bottom_lift_cursor_summary">在「键盘尺寸与位置」里拖出底部留白后，在留白处左右滑动移动光标，按住 Shift 滑动是选中文字</string>
+    <string name="settings_input_cursor_step_haptic_title">移动光标时振动</string>
+    <string name="settings_input_cursor_step_haptic_summary">光标每移一字振动一下</string>
+    <string name="settings_input_cursor_step_sound_title">移动光标时播放按键音</string>
+    <string name="settings_input_cursor_step_sound_summary">光标每移一字响一下</string>
+
+    <string name="settings_input_space_hold_action_repeat">连续输入空格</string>
+    <string name="settings_input_space_hold_action_voice">说话</string>
+    <string name="settings_input_space_hold_slider_label">长按空格多久开始<xliff:g id="action">%1$s</xliff:g>：<xliff:g id="sec">%2$s</xliff:g> 秒</string>
+    <string name="settings_input_cursor_swipe_lines_label">从中间滑到屏幕边缘走：<xliff:g id="lines">%1$s</xliff:g> 行</string>
+    <string name="settings_input_cursor_swipe_lines_summary">按输入框宽度算</string>
+    <string name="settings_input_cursor_step_dp_label">光标移动一字的距离：<xliff:g id="dp">%1$d</xliff:g> 档(约 <xliff:g id="mm">%2$s</xliff:g> 毫米)</string>
+    <string name="settings_input_cursor_step_dp_summary">越小越灵敏</string>
+    <string name="settings_input_lang_key_title">长按语言键</string>
+    <string name="settings_input_lang_key_ime_summary">弹出系统的输入法列表，换到别的输入法；语言靠点按语言键轮换</string>
+    <string name="settings_input_lang_key_list_summary">弹出语言列表，选要打的语言</string>
+    <string name="settings_input_lang_key_ime_chip">输入法列表</string>
+    <string name="settings_input_lang_key_list_chip">语言列表</string>
+    <string name="settings_input_lang_key_hold_sec">按住 <xliff:g id="sec">%1$s</xliff:g> 秒弹出</string>
+    <string name="settings_input_symbol_ctrl_hold_label">符号键变 Ctrl 的时长：<xliff:g id="sec">%1$s</xliff:g> 秒</string>
+    <string name="settings_input_symbol_ctrl_hold_summary">长按 !@# 达到设定时间后切换为 Ctrl</string>
+
+    <string name="settings_input_hw_pause_label">手写停顿识别：<xliff:g id="sec">%1$s</xliff:g> 秒</string>
+    <string name="settings_input_hw_pause_summary">停笔这么久后开始识别</string>
+    <string name="settings_input_hw_live_summary">每写一笔就识别，不用等停顿</string>
+    <string name="settings_input_hw_formula_title">手写公式两边的标记</string>
+    <string name="settings_input_hw_formula_summary">公式上屏时两边加的标记</string>
+    <string name="settings_input_hw_formula_missing">下载公式手写模型后可用，见「手写 › 已安装的手写模型」。</string>
+    <string name="settings_input_hw_formula_missing_jump">手写 › 已安装的手写模型</string>
+    <string name="settings_input_formula_none">不加</string>
+
+    <string name="settings_input_key_text_size_label">按键字号：<xliff:g id="pct">%1$d</xliff:g>%%</string>
+    <string name="settings_input_key_text_sample">a b c  A B C  拼音</string>
+    <string name="settings_input_blind_title">盲打模式</string>
+    <string name="settings_input_blind_summary">隐藏字母、数字和角标，保留功能键</string>
+    <string name="settings_input_key_case_title">键帽字母大小写</string>
+    <string name="settings_input_key_case_lower">小写</string>
+    <string name="settings_input_key_case_upper">大写</string>
+    <string name="settings_input_key_case_zh_upper">中文大写</string>
+    <string name="settings_input_key_case_note">只改键上显示，不改输入</string>
+
+    <string name="settings_input_slide_section">键盘滑动</string>
+    <string name="settings_input_symbol_swipe_dp_label">角标与动作滑动距离：<xliff:g id="dp">%1$d</xliff:g> dp</string>
+    <string name="settings_input_symbol_swipe_dp_summary">26 键、14 键、九键输入角标数字或触发按键滑动动作的距离，越大越不容易误触</string>
+    <string name="settings_input_letter_swipe_dp_label">选字母与拂动距离：<xliff:g id="dp">%1$d</xliff:g> dp</string>
+    <string name="settings_input_letter_swipe_dp_summary">双字母键左右滑、九键拂动、日语假名拂动选字母的距离，越大越不容易误触</string>
+    <string name="settings_input_slide_corner_title">角标符号</string>
+    <string name="settings_input_slide_corner_summary">上下滑动按键输入角标里的符号和数字；开启滑行或手写的按键自动改为长按弹出角标</string>
+    <string name="settings_input_slide_fourteen_title">双字母键左右滑</string>
+    <string name="settings_input_slide_fourteen_summary">14 键与合并键左滑输入左边的字母、右滑输入右边的，与角标上下滑同时生效</string>
+    <string name="settings_input_slide_flick_title">拂动输入</string>
+    <string name="settings_input_slide_flick_summary">九键上下左右滑选字母，数字改为长按</string>
+    <string name="settings_input_slide_glide_summary">一笔划过多个按键输入整词；英文、中文 26 键与九键可在「键盘布局 › 滑行输入」分别开关</string>
+    <string name="settings_input_glide_jump">键盘布局 › 滑行输入</string>
+    <string name="settings_input_slide_stroke_summary">打拼音时在键盘上划横竖撇点折筛候选字，未打拼音时不影响角标滑动与键盘手写</string>
+    <string name="settings_input_slide_handwriting_title">键盘手写</string>
+    <string name="settings_input_slide_handwriting_summary">中文 26 键未打拼音时直接在字母区手写认字，点按照常打字母，可与英文滑行和笔画辅助并存</string>
+
+    <string name="settings_input_locked_by">已被「<xliff:g id="by">%1$s</xliff:g>」锁定</string>
+    <string name="settings_input_lock_by_t9_glide">九键滑行</string>
+    <string name="settings_input_lock_by_corner_long">按键角标的符号和数字：长按输入</string>
+    <string name="settings_input_lock_by_shift_split">Shift 键分词</string>
+    <string name="settings_input_lock_by_t9_zero">九键与 14 键 › 空格上滑输入 0</string>
+    <string name="settings_input_lock_by_voice_swipe_cancel">长按空格 › 上滑取消</string>
+
+    <string name="settings_input_long_press_title">长按时长</string>
+    <string name="settings_input_long_press_bubble_title">长按弹出字母气泡</string>
+    <string name="settings_input_delete_speed_title">长按删除速度</string>
+    <string name="settings_input_clear_swipe_title">清空滑动距离</string>
+    <string name="settings_input_space_hold_duration_title">长按空格多久开始</string>
+    <string name="settings_input_cursor_swipe_lines_title">从中间滑到边缘走几行</string>
+    <string name="settings_input_cursor_step_distance_title">光标每移动一字所需距离</string>
+    <string name="settings_input_symbol_ctrl_hold_title">符号键变 Ctrl 的时长</string>
+    <string name="settings_input_hw_pause_title">手写停顿识别</string>
+    <string name="settings_input_key_text_size_title">按键字号</string>
+    <string name="settings_input_symbol_swipe_distance_title">角标与动作滑动距离</string>
+    <string name="settings_input_letter_swipe_distance_title">选字母与拂动距离</string>
+    <string name="settings_input_swipe_up">上滑</string>
+    <string name="settings_input_swipe_down">下滑</string>
+</resources>

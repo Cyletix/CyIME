@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.render
 
+import com.kingzcheung.xime.ui.settings.SettingsAnchors
+
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
@@ -96,7 +98,7 @@ class CandidateCancelSettingRenderTest {
         KeyboardThemes.initFromConfig(context)
         rule.setContent { XimeTheme(darkTheme = false, themeId = "soft_blue") {
             LayoutDisplaySettingsContent(onBack = {}, initialPage = "candidates") } }
-        val settingTag = hasTestTag("settings-search-anchor:双拼编码显示全拼")
+        val settingTag = hasTestTag("settings-search-anchor:${SettingsAnchors.DpRawPreedit}")
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(settingTag)
         val setting = rule.onNode(isToggleable() and hasAnyAncestor(settingTag))
         setting.assertIsOff()

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_extensions_model_local_title">Model management</string>
+    <string name="settings_extensions_model_installed_section">Installed models (<xliff:g id="count">%1$d</xliff:g>)</string>
+    <string name="settings_extensions_model_checking">Checking downloaded models…</string>
+    <string name="settings_extensions_model_power_note">Models run on device and use battery and heat.</string>
+    <string name="settings_extensions_model_auto_update_section">Auto update</string>
+    <string name="settings_extensions_model_auto_update_title">Auto-update models</string>
+    <string name="settings_extensions_model_auto_update_summary">Update over Wi-Fi when a new version is available</string>
+    <string name="settings_extensions_model_delete_unknown_title">Delete file</string>
+    <string name="settings_extensions_model_delete_unknown_body">Delete <xliff:g id="files">%1$s</xliff:g>? CyIME doesn\'t recognize this version; this cannot be undone.</string>
+    <string name="settings_extensions_model_unknown_file_note">Found an unrecognized <xliff:g id="files">%1$s</xliff:g> in the keyboard folder. Tap Get to replace it</string>
+    <string name="settings_extensions_model_replace_dialog_title">Replace existing file</string>
+    <string name="settings_extensions_model_replace_dialog_body">Found an unrecognized <xliff:g id="files">%1$s</xliff:g> in the keyboard folder. Replacing deletes it and installs the downloaded “<xliff:g id="model">%2$s</xliff:g>”.</string>
+    <string name="settings_extensions_model_delete_dialog_title">Delete model</string>
+    <string name="settings_extensions_model_delete_dialog_body">Delete “<xliff:g id="model">%1$s</xliff:g>”? This cannot be undone.</string>
+    <string name="settings_extensions_model_delete_dialog_body_with_note">Delete “<xliff:g id="model">%1$s</xliff:g>”? This cannot be undone.\n<xliff:g id="note">%2$s</xliff:g></string>
+    <string name="settings_extensions_model_delete_lang_note"><xliff:g id="language">%1$s</xliff:g> is still enabled and will re-download when you type <xliff:g id="language_again">%2$s</xliff:g>.</string>
+    <string name="settings_extensions_model_route_section">Download route</string>
+    <string name="settings_extensions_model_route_auto_label"><xliff:g id="label">%1$s</xliff:g> (current: <xliff:g id="region">%2$s</xliff:g>)</string>
+    <string name="settings_extensions_model_route_china">Mainland China</string>
+    <string name="settings_extensions_model_route_overseas">Global</string>
+    <string name="settings_extensions_model_route_note">If a download fails, another route is tried automatically.</string>
+    <string name="settings_extensions_model_region_auto_label">Auto</string>
+    <string name="settings_extensions_model_region_auto_desc">Detect Mainland China from SIM, carrier, and time zone</string>
+    <string name="settings_extensions_model_region_china_label">Mainland China first</string>
+    <string name="settings_extensions_model_region_china_desc">Try ModelScope and China HuggingFace mirrors first, then fall back to origin</string>
+    <string name="settings_extensions_model_region_global_label">Global first</string>
+    <string name="settings_extensions_model_region_global_desc">Try GitHub and HuggingFace first, then fall back to China mirrors</string>
+    <string name="settings_extensions_model_import_section">Import from device</string>
+    <string name="settings_extensions_model_import_hint">Select model files, archives, or folders; the model is detected automatically.</string>
+    <string name="settings_extensions_model_import_files_action">Choose files</string>
+    <string name="settings_extensions_model_import_folder_action">Choose folder</string>
+    <string name="settings_extensions_model_importing">Importing…</string>
+    <string name="settings_extensions_model_builtin_ocr_name">Photo OCR model</string>
+    <string name="settings_extensions_model_builtin_ocr_detail">Chinese, English · built into Full edition</string>
+    <string name="settings_extensions_model_version_prefix">Version <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_delete_content_desc">Delete <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_unknown_tag">Unknown version</string>
+    <string name="settings_extensions_model_unknown_detail">Conflicts with “<xliff:g id="model">%1$s</xliff:g>”, blocking installation</string>
+    <string name="settings_extensions_model_cat_candidate">Candidate boost</string>
+    <string name="settings_extensions_model_cat_asr">Speech</string>
+    <string name="settings_extensions_model_cat_handwriting">Handwriting</string>
+    <string name="settings_extensions_model_cat_speaker">Voiceprint</string>
+    <string name="settings_extensions_model_cat_other">Other</string>
+    <string name="settings_extensions_model_installed_active_toast">Installed and active</string>
+    <string name="settings_extensions_model_installed_restart_toast">Installed; takes effect after restarting the keyboard</string>
+    <string name="settings_extensions_model_downloaded_toast">Model downloaded</string>
+    <string name="settings_extensions_model_deleted_toast">Model deleted</string>
+    <string name="settings_extensions_model_delete_failed_toast">Delete failed</string>
+    <string name="settings_extensions_model_deleted_short_toast">Deleted</string>
+    <string name="settings_extensions_model_import_failed_toast">Import failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_installed">Imported: <xliff:g id="items">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_failed_items">Failed to import: <xliff:g id="items">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_unmatched_more"><xliff:g id="items">%1$s</xliff:g>, etc.</string>
+    <string name="settings_extensions_model_import_unmatched"><xliff:g id="count">%1$d</xliff:g> files don\'t match any known model (<xliff:g id="items">%2$s</xliff:g>)</string>
+    <string name="settings_extensions_model_import_none">No importable files found</string>
+
+    <string name="settings_extensions_ocr_downloading_pct">Downloading OCR model <xliff:g id="percent">%1$d</xliff:g>%%…</string>
+    <string name="settings_extensions_ocr_downloading">Downloading OCR model…</string>
+    <string name="settings_extensions_ocr_failed">Download failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_ocr_prompt">Photo text recognition needs its model (about <xliff:g id="size">%1$s</xliff:g>) and works offline afterwards.</string>
+    <string name="settings_extensions_models_category">Models</string>
+    <string name="settings_extensions_models_installed_title">Installed models</string>
+</resources>

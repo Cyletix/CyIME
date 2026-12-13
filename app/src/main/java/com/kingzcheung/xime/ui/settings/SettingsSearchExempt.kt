@@ -13,7 +13,10 @@ internal object SettingsSearchExempt {
         "输入偏好" to "跨端备份恢复时弹出的对话框里的选项，不在设置页上",
         "外观与显示" to "跨端备份恢复时弹出的对话框里的选项，不在设置页上",
         "个人数据" to "跨端备份恢复时弹出的对话框里的选项，不在设置页上",
-        "已更新提示" to "更新后首页临时出现的提示，看过就没了；更新内容搜「更新内容」",
+        SettingsAnchors.HomeReleaseNotice to "更新后首页临时出现的提示，看过就没了；更新内容搜「更新内容」",
+        SettingsAnchors.AboutSwitchEdition to "版本更新里换另一种安装包的按钮，名字跟着当前版本变；搜「检查更新」到那一组",
+        SettingsAnchors.HomeUpdateNotice to "有新版本时才出现的提示",
+        SettingsAnchors.InputSlideGlide to "搜「滑行输入」已有独立设置页，键盘滑动组里的总开关随整页同步",
         SettingsAnchors.HomeWaitWifi to "首页临时提示，只在有模型等 Wi-Fi 时出现",
         SettingsAnchors.HomeEnableIme to "首页引导，只在输入法还没启用时出现，启用后这一行不在",
         SettingsAnchors.HomeSelectIme to "首页引导，只在没选中本输入法时出现，选中后这一行不在",
@@ -48,8 +51,6 @@ internal object SettingsSearchExempt {
     /** 标题是拼出来的、故意不进搜索的行 → 理由。 */
     val dynamicReasons: Map<String, String> = mapOf(
         "LayoutInputSettingsScreen.kt: item.title" to "模糊音每一对一行（z 和 zh…），搜「模糊音」或「zh」定位到模糊音那一组",
-        "AppUpdateSettings.kt: \"改下\${editionName(other)}\"" to "版本更新里换另一种安装包的按钮，名字跟着当前版本变；搜「检查更新」到那一组",
-        "AppUpdateSettings.kt: \"CyIME \${release.version} 可以更新\"" to "有新版本时才出现的提示",
         "LanguageSettingsScreen.kt: \"导入方案的语言:\${schema.schemaId}\"" to "每个导入的方案一行，名字是用户自己的方案；搜「导入方案的语言」到语言与方案页",
         "SpeechToTextSettingsScreen.kt: pluginNames[id] ?: id" to "每个装了的语音插件一行，名字来自插件",
         "ClipboardGroupSettingsScreen.kt: tab.label" to "用户自己建的剪贴板分组，名字是用户起的",

@@ -23,7 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w320dp-h740dp-hdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w320dp-h740dp-hdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SpeechModelPickerTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()

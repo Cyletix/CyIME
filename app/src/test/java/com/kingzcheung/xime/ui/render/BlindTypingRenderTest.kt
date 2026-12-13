@@ -72,7 +72,7 @@ class BlindTypingRenderTest {
                 InputExperienceSettings(setOf(InputExperiencePart.KEY_TEXT), "键盘上显示的字")
             }
         }
-        val toggle = rule.onNodeWithTag("settings-search-anchor:盲打模式")
+        val toggle = rule.onNodeWithTag("settings-search-anchor:${com.kingzcheung.xime.ui.settings.SettingsAnchors.InputBlindTyping}")
         toggle.assertIsOff().performClick().assertIsOn()
         assertTrue(KeyboardInputPreferences.read(app).blindTyping)
         capture("settings")

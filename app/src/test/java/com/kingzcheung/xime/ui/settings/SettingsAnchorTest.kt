@@ -34,6 +34,13 @@ class SettingsAnchorTest {
             SettingsAnchors.HomeSmartSection,
             SettingsAnchors.HomeSystemSection,
             SettingsAnchors.OtherSection,
+            SettingsAnchors.HomeUpdateNoticeSection,
+            SettingsAnchors.HomeReleaseNoticeSection,
+            SettingsAnchors.ModelInstalledSection,
+            SettingsAnchors.ModelRouteSection,
+            SettingsAnchors.ModelImportSection,
+            SettingsAnchors.LanguageImportedSection,
+            SettingsAnchors.LanguageInputSection,
         )
         val unlinked = SettingsAnchors.ALL
             .filter { it !in sectionOnlyIds && it !in indexedIds && it !in SettingsSearchExempt.rows }

@@ -27,4 +27,62 @@
     <string name="settings_smart_dict_export_format_baidu_mobile_note">百度输入法手机版 › 词库 › 导入</string>
     <string name="settings_smart_dict_export_format_gboard_label" translatable="false">Gboard</string>
     <string name="settings_smart_dict_export_format_gboard_note">Gboard › 词典 › 个人词典 › 导入</string>
+
+    <string name="settings_smart_speech_language_section"><xliff:g id="language">%1$s</xliff:g>语音</string>
+    <string name="settings_smart_speech_next_time_note">下次说话时生效。</string>
+    <string name="settings_smart_speech_while_speaking_title">说话时：<xliff:g id="model">%1$s</xliff:g></string>
+    <string name="settings_smart_speech_not_downloaded_suffix"> (未下载)</string>
+    <string name="settings_smart_speech_change_model_content_desc">换<xliff:g id="language">%1$s</xliff:g>说话时用的模型</string>
+    <string name="settings_smart_speech_after_no_correction_title">说完后：不再校正</string>
+    <string name="settings_smart_speech_after_pause_is_final">停顿时出的字就是结果</string>
+    <string name="settings_smart_speech_after_no_second_pass"><xliff:g id="language">%1$s</xliff:g>没有二次校正</string>
+    <string name="settings_smart_speech_after_section">说完后</string>
+    <string name="settings_smart_speech_finish_none_title">不校正</string>
+    <string name="settings_smart_speech_finish_none_pause_summary">停顿时直接出字</string>
+    <string name="settings_smart_speech_finish_none_live_summary">直接用说话时出的字</string>
+    <string name="settings_smart_speech_finish_sensevoice_title">SenseVoice 校正</string>
+    <string name="settings_smart_speech_finish_sensevoice_summary">每次停顿时再认一遍</string>
+    <string name="settings_smart_speech_needs_sensevoice_suffix"> (需下载 SenseVoice)</string>
+    <string name="settings_smart_speech_finish_whole_xasr_title">整句定稿 · X-ASR</string>
+    <string name="settings_smart_speech_finish_whole_xasr_summary">说完后用 X-ASR 整句再认一遍</string>
+    <string name="settings_smart_speech_finish_whole_sensevoice_title">整句定稿 · SenseVoice</string>
+    <string name="settings_smart_speech_finish_whole_sensevoice_summary">说完后整句再认一遍，更准但稍慢</string>
+    <string name="settings_smart_speech_compare_xasr_suffix">; 也可下载 X-ASR 对比</string>
+    <string name="settings_smart_speech_picker_title"><xliff:g id="language">%1$s</xliff:g>说话时用的模型</string>
+    <string name="settings_smart_speech_downloading_pct">下载中 <xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_smart_speech_model_downloading_pct"><xliff:g id="model">%1$s</xliff:g> 下载中 <xliff:g id="percent">%2$d</xliff:g>%%</string>
+    <string name="settings_smart_speech_retry_download_action">重试下载 <xliff:g id="model">%1$s</xliff:g></string>
+    <string name="settings_smart_speech_download_action">下载 <xliff:g id="model">%1$s</xliff:g> (<xliff:g id="size">%2$s</xliff:g>)</string>
+    <string name="settings_smart_speech_timing_paraformer">边说边出字 (226 MB)</string>
+    <string name="settings_smart_speech_timing_sensevoice">停顿后出字 (228 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer">边说边出字 (133 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer_ja_int8">说话中先出预览 (153 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer_ja">说话中先出预览 (586 MB)</string>
+    <string name="settings_smart_speech_facts_paraformer">中英 · 边说边出字 · 226 MB</string>
+    <string name="settings_smart_speech_facts_sensevoice">中英日粤韩 · 停顿后出字 · 228 MB</string>
+    <string name="settings_smart_speech_facts_zipformer">中文 · 边说边出字 · 133 MB</string>
+    <string name="settings_smart_speech_facts_zipformer_ja_int8">日语 · 说话中先出预览 · 153 MB</string>
+    <string name="settings_smart_speech_facts_zipformer_ja">日语 · 说话中先出预览 · 586 MB</string>
+    <string name="settings_smart_speech_facts_xasr">中英 · 说完整句定稿 · 136 MB</string>
+    <string name="settings_smart_speech_model_name_zipformer">Zipformer · 中文</string>
+    <string name="settings_smart_speech_model_name_zipformer_ja">Zipformer · 日语原版</string>
+    <string name="settings_smart_speech_model_name_zipformer_ja_int8">Zipformer · 日语轻量</string>
+    <string name="settings_smart_speech_model_name_paraformer">Paraformer · 中英</string>
+    <string name="settings_smart_speech_model_name_sensevoice">SenseVoice · 多语言</string>
+    <string name="settings_smart_speech_auto_punct_title">自动加标点</string>
+    <string name="settings_smart_speech_auto_punct_summary">按意思自动加标点。本地中文要在「说完后」选整句定稿</string>
+    <string name="settings_smart_speech_punct_comma">逗号、顿号、分号</string>
+    <string name="settings_smart_speech_punct_period">句号</string>
+    <string name="settings_smart_speech_punct_question">问号、感叹号</string>
+    <string name="settings_smart_speech_punct_trailing">末尾的标点</string>
+    <string name="settings_smart_speech_punct_trailing_on">整段话最后保留句号、问号等标点。</string>
+    <string name="settings_smart_speech_punct_trailing_off">整段话最后不带标点，中间的保留。</string>
+    <string name="settings_smart_speech_punct_keep">保留模型打的<xliff:g id="punct">%1$s</xliff:g>。</string>
+    <string name="settings_smart_speech_punct_drop">不带<xliff:g id="punct">%1$s</xliff:g>。</string>
+    <string name="settings_smart_speech_pause_space_title">停顿处加空格</string>
+    <string name="settings_smart_speech_pause_space_on">说话停顿、没加标点的地方空一格。</string>
+    <string name="settings_smart_speech_pause_space_off">中文里不加空格；英文单词之间照常空一格。</string>
+    <string name="settings_smart_speech_arabic_numbers_title">数字转阿拉伯数字</string>
+    <string name="settings_smart_speech_arabic_numbers_summary">将口述数字转换为阿拉伯数字，例如 325、3.5、50%</string>
+    <string name="settings_smart_speech_whole_sentence_title">整句定稿</string>
 </resources>

@@ -12,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,10 +19,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.*
 import com.kingzcheung.xime.ui.theme.liquidGlassEdge
 import kotlin.math.roundToInt
@@ -44,24 +45,35 @@ internal fun InputProfileSelectors(
     val schemes = SchemaPicking.schemeRow(entries, selected)
     val layouts = InputProfileSelection.languageLayouts(entries, selected)
     val switches = layouts.associate { it.id to InputProfileSelection.switchLayout(entries, selected, it.id) }
+    val localizedUnavailableNotes = switches.mapNotNull { (id, switch) ->
+        switch?.takeIf { !it.keepsScheme }?.let {
+            id to stringResource(R.string.settings_language_unavailable_note, selected.localizedSchemeLabel(), it.entry.localizedSchemeLabel())
+        }
+    }.toMap()
     Column(modifier.fillMaxWidth().testTag("profile-settings-selectors")) {
         LayoutPreviewChoices(layouts, profile.language, profile.layout.id, "layout-choice:${profile.language.id}",
             containerColor = containerColor, contentColor = contentColor, accentColor = accentColor,
             unavailableIds = switches.filterValues { it?.keepsScheme == false }.keys,
-            unavailableNotes = InputProfileSelection.unavailableNotes(selected, switches)) { id ->
+            unavailableNotes = localizedUnavailableNotes) { id ->
             // 与键盘里的选择面板一致：没有当前方案的布局标灰，点了换成它有的方案并提示。
             switches[id]?.let { switch ->
                 if (!switch.keepsScheme) layouts.firstOrNull { it.id == id }?.let { layout ->
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, InputProfileSelection.switchHint(layout, selected, switch.entry),
-                        android.widget.Toast.LENGTH_LONG).show()
+                    val mergedCustom = CustomKeyboardLayouts.find(layout.id)?.mergedGroups?.isNotEmpty() == true
+                    val hint = context.getString(
+                        R.string.settings_language_switch_hint,
+                        layout.localizedDisplayName(context),
+                        selected.localizedSchemeLabel(context),
+                        switch.entry.localizedSchemeLabel(context),
+                    ) + if (mergedCustom) "\n" + context.getString(R.string.settings_language_switch_merged_note) else ""
+                    android.widget.Toast.makeText(context, hint, android.widget.Toast.LENGTH_LONG).show()
                 }
                 LetterLayouts.selectFor(context, switch.entry, id)
                 onSelect(switch.entry)
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 4.dp), color = contentColor.copy(alpha = .15f))
-        ProfileChoiceRow("方案", "scheme-choice:${profile.language.id}",
-            schemes.map { it.schemaId to it.schemeLabel }, selected.schemaId,
+        ProfileChoiceRow(stringResource(R.string.settings_language_scheme_row_label), "scheme-choice:${profile.language.id}",
+            schemes.map { it.schemaId to it.localizedSchemeLabel() }, selected.schemaId,
             previews = schemes.associate { it.schemaId to InputProfiles.schemePreview(it.profile) },
             containerColor = containerColor, contentColor = contentColor, accentColor = accentColor) { id ->
             schemes.firstOrNull { it.schemaId == id }?.let(onSelect)
@@ -113,7 +125,7 @@ internal fun ProfileChoiceRow(
             }
             if (onManage != null) item(key = "scheme-management") {
                 Box(Modifier.choiceRowSlideIn(scroll)) {
-                SchemeTextCard("方案管理", "", false, "profile-scheme-management",
+                SchemeTextCard(stringResource(R.string.settings_language_scheme_manage_action), "", false, "profile-scheme-management",
                     containerColor, contentColor, accentColor, isAction = true,
                     width = managementWidth, height = rowHeight, onClick = onManage)
                 }
@@ -146,7 +158,7 @@ private fun SchemeTextCard(label: String, preview: String, chosen: Boolean, tag:
                     textAlign = TextAlign.Center, maxLines = 1)
                 Text(label, style = MaterialTheme.typography.bodyMedium, color = contentColor, textAlign = TextAlign.Center, maxLines = 1)
             }
-            if (chosen) Icon(Icons.Default.Check, "已选中", Modifier.align(Alignment.TopEnd).size(14.dp), tint = accentColor)
+            if (chosen) Icon(Icons.Default.Check, stringResource(R.string.common_content_desc_selected), Modifier.align(Alignment.TopEnd).size(14.dp), tint = accentColor)
         }
     }
 }

@@ -35,6 +35,7 @@ internal fun settingsJumpByAnchorId(
     index: List<SettingsSearchEntry> = SettingsSearchIndex,
 ): SettingsSearchEntry? =
     index.firstOrNull { it.anchorId == anchorId || it.entryId == anchorId || it.anchor == anchorId }
+        ?: index.firstOrNull { it.title == anchorId }
 
 private val Bracketed = Regex("「([^「」]+)」")
 

@@ -296,7 +296,9 @@ fun SettingsToggleItem(
     onClick: (() -> Unit)? = null,
     showArrow: Boolean = false,
     lockMessage: String? = null,
+    lockJumps: List<JumpSpec> = emptyList(),
     subtitleJumps: List<String> = emptyList(),
+    subtitleJumpSpecs: List<JumpSpec> = emptyList(),
     costItem: com.kingzcheung.xime.settings.PerformanceCosts.Item? = null,
     extraCost: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
@@ -309,8 +311,10 @@ fun SettingsToggleItem(
     onClick = onClick,
     showArrow = showArrow,
     lockMessage = lockMessage,
+    lockJumps = lockJumps,
     searchKey = searchKey,
     subtitleJumps = subtitleJumps,
+    subtitleJumpSpecs = subtitleJumpSpecs,
     costItem = costItem,
     extraCost = extraCost,
     enabled = enabled,
@@ -327,10 +331,12 @@ fun SettingsToggleItem(
     showArrow: Boolean = false,
     /** 被别的设置锁住时的原因（如「已被『按键角标的符号和数字：长按输入』锁定」）：开关置灰不可点，并在说明下显示这句。 */
     lockMessage: String? = null,
+    lockJumps: List<JumpSpec> = emptyList(),
     /** 搜索定位用的名字，见 [SettingsSection]。 */
     searchKey: String = title,
     /** 说明里可点的「」指路，见 [settingsJumpText]。 */
     subtitleJumps: List<String> = emptyList(),
+    subtitleJumpSpecs: List<JumpSpec> = emptyList(),
     /** 耗性能的开关：说明下面多一行实测代价（没测过不显示），见 [PerformanceCostNote]。 */
     costItem: com.kingzcheung.xime.settings.PerformanceCosts.Item? = null,
     /** [costItem] 下面再加的代价行（如同一组模糊音在九键上的代价）。 */
@@ -375,11 +381,18 @@ fun SettingsToggleItem(
             )
             // 说明为空时不占一行（如「启用开屏广告」，用户 11-16 要求不写说明）。
             if (subtitle.isNotEmpty()) Text(
-                text = settingsJumpText(subtitle, subtitleJumps, MaterialTheme.colorScheme.primary),
+                text = if (subtitleJumpSpecs.isNotEmpty()) {
+                    settingsJumpSpecText(subtitle, subtitleJumpSpecs, MaterialTheme.colorScheme.primary)
+                } else {
+                    settingsJumpText(subtitle, subtitleJumps, MaterialTheme.colorScheme.primary)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (lockMessage != null) SettingsLockNote(lockMessage)
+            if (lockMessage != null) {
+                if (lockJumps.isEmpty()) SettingsLockNote(lockMessage)
+                else SettingsLockNote(lockMessage, lockJumps)
+            }
             costItem?.let { PerformanceCostNote(it) }
             extraCost?.invoke()
         }
@@ -420,6 +433,20 @@ internal fun settingsSwitchColors(): SwitchColors {
         disabledUncheckedTrackColor = faded(scheme.surfaceContainerHighest),
         disabledUncheckedIconColor = faded(scheme.surfaceContainerHighest),
         disabledUncheckedBorderColor = faded(scheme.outline),
+    )
+}
+
+@Composable
+fun SettingsLockNote(
+    message: String,
+    jumps: List<JumpSpec>,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.Text(
+        settingsJumpSpecText(message, jumps, MaterialTheme.colorScheme.error),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = modifier.padding(top = 2.dp).testTag("settings-lock:$message"),
     )
 }
 

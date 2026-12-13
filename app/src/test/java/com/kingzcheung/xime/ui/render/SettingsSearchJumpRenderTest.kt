@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.settings.FrostedGlassPreferences
 import com.kingzcheung.xime.ui.settings.LayoutDisplaySettingsContent
+import com.kingzcheung.xime.ui.settings.SettingsAnchors
 import com.kingzcheung.xime.ui.settings.SettingsSearchFocus
 import com.kingzcheung.xime.ui.settings.SettingsSearchIndex
 import com.kingzcheung.xime.ui.settings.ThemeSettingsContent
@@ -69,7 +70,7 @@ class SettingsSearchJumpRenderTest {
         rule.setContent { XimeTheme(darkTheme = false, themeId = "soft_blue") { Page("theme") } }
         rule.mainClock.advanceTimeBy(2_000)
         rule.waitForIdle()
-        rule.onNodeWithTag("settings-search-anchor:按键字号").assertIsDisplayed()
+        rule.onNodeWithTag("settings-search-anchor:${SettingsAnchors.InputKeyTextSize}").assertIsDisplayed()
         assertNull("定位后请求要清掉，只亮一次", SettingsSearchFocus.request)
     }
 

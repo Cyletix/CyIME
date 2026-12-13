@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.StatFs
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.runtime.adaptation.DeviceCapabilityProbe
 import com.kingzcheung.xime.ui.keyboard.InputGestureLock
 import com.kingzcheung.xime.ui.keyboard.InputGestureLocks
@@ -100,7 +101,7 @@ object SetupGuide {
             tier = DeviceModelProfiles.choose(hardware).tier,
             performanceTier = com.kingzcheung.xime.runtime.adaptation.PerformanceTiers.classify(hardware),
             // 和键盘一样按最短边 600dp 分手机、平板。
-            device = if (context.resources.configuration.smallestScreenWidthDp >= 600) "平板" else "手机",
+            device = if (context.resources.configuration.smallestScreenWidthDp >= 600) "平板" else "手机", // i18n-allow
             memoryBytes = hardware.totalMemoryBytes,
             cores = hardware.processors,
             maxCpuKHz = hardware.maxCpuKHz,
@@ -185,7 +186,8 @@ object SetupGuide {
         /** 打字方式这一块改好的、没改成的，白话一句一行。 */
         val inputDone: List<String> = emptyList(), val inputFailed: List<String> = emptyList(),
         /** 在下载的、从安装包取出的模型，完成页写「语音、手写模型正在下载」。 */
-        val downloadingIds: List<String> = emptyList(), val unpackingIds: List<String> = emptyList())
+        val downloadingIds: List<String> = emptyList(), val unpackingIds: List<String> = emptyList(),
+        val failedIds: List<String> = emptyList())
 
     /**
      * 照 [plan] 设置：改语音选项，删掉 [removeIds]（安装包里的不再解压），
@@ -207,6 +209,7 @@ object SetupGuide {
         val removing = plan.remove.filter { it.id in removeIds }
         BundledModelInstaller.skip(app, removing.map { it.id }.filter { it in BundledModelInstaller.modelIds }.toSet())
         val failed = mutableListOf<String>()
+        val failedIds = mutableListOf<String>()
         var freed = 0L
         for (item in removing) {
             // 安装包带的九键词组模型还没放进词库目录：关掉它，启动时就不会再放进去。
@@ -215,7 +218,10 @@ object SetupGuide {
                 continue
             }
             if (ModelManager.deleteModel(app, item.id)) freed += item.bytes
-            else failed += item.title
+            else {
+                failed += item.title
+                failedIds += item.id
+            }
         }
 
         val missing = plan.keep.filter { it.id !in facts.installed }
@@ -246,18 +252,31 @@ object SetupGuide {
         // 候选栏右边的键：和设置页选卡片写同一处；没改就不动（不把记下的左右滑开关冲掉）。
         val rightKeyLine = plan.answers.candidateRightKey.takeIf { it != SettingsPreferences.candidateRightKey(app) }?.let {
             SettingsPreferences.setCandidateRightKey(app, it)
-            "候选栏右边的键改成「${com.kingzcheung.xime.ui.settings.candidateRightKeyName(it)}」。"
+            app.getString(
+                R.string.settings_guide_plan_result_right_key,
+                app.getString(com.kingzcheung.xime.ui.settings.candidateRightKeyNameRes(it)),
+            )
         }
-        val inputDone = (plan.input.lines + listOfNotNull(rightKeyLine, plan.input.hideLine?.takeIf { hideDoublePinyin },
-            plan.turnOff.takeIf { it.isNotEmpty() }?.let { off -> "为省内存关掉了：${off.joinToString("、") { it.title }}。" }))
-            .filterNot { it.startsWith("打字方式还是") }
-            .filterNot { line -> "五笔" in line && inputFailed.any { "五笔" in it } }
+        val localizedPlanLines = com.kingzcheung.xime.ui.settings.localizedInputPlanLines(app, facts, plan.answers, plan.input)
+        val localizedHideLine = com.kingzcheung.xime.ui.settings.localizedHideDoublePinyinLine(app, facts, plan.input)
+        val wubiTag = app.getString(R.string.settings_guide_typing_wubi)
+        val keepWayPrefix = app.getString(R.string.settings_guide_plan_input_keep_way, "").substringBefore("%1\$s")
+        val inputDone = (localizedPlanLines + listOfNotNull(
+            rightKeyLine,
+            localizedHideLine?.takeIf { hideDoublePinyin },
+            plan.turnOff.takeIf { it.isNotEmpty() }?.let { off ->
+                val names = off.joinToString("、") { com.kingzcheung.xime.ui.settings.localizedMemoryExtraTitle(app, it) }
+                app.getString(R.string.settings_guide_plan_result_turn_off, names)
+            },
+        ))
+            .filterNot { it.startsWith(keepWayPrefix) && plan.answers.typing == TypingWay.KEEP }
+            .filterNot { line -> wubiTag in line && inputFailed.any { wubiTag in it } }
         markShown(app)
-        FileLogger.i("SetupGuide", "按推荐设置：语音=${plan.voiceMode} 九键=${plan.t9Model} " +
-            "删除=${removing.map { it.id }} 取回=${fromPackage.map { it.id }} 下载=${fromNetwork.map { it.id }} 打字=${plan.input} " +
-            "省内存=${plan.answers.memorySaver} 语音卸载=${plan.voiceIdleMinutes} 关掉=${plan.turnOff.map { it.id }}")
+        FileLogger.i("SetupGuide", "Applied plan: voice=${plan.voiceMode} t9=${plan.t9Model} " +
+            "removed=${removing.map { it.id }} bundled=${fromPackage.map { it.id }} download=${fromNetwork.map { it.id }} input=${plan.input} " +
+            "memorySaver=${plan.answers.memorySaver} voiceIdle=${plan.voiceIdleMinutes} turnOff=${plan.turnOff.map { it.id }}")
         return Result(removing.count { it.source == SetupSource.ON_PHONE } - failed.size, freed, fromNetwork.sumOf { it.bytes }, waiting, failed,
-            inputDone, inputFailed, fromNetwork.map { it.id }, fromPackage.map { it.id })
+            inputDone, inputFailed, fromNetwork.map { it.id }, fromPackage.map { it.id }, failedIds)
     }
 
     /** 「更多配置」要问的现在的值；在 IO 线程调用（玻璃效果的实测代价要读文件）。 */
@@ -347,7 +366,7 @@ object SetupGuide {
         }
         if (to.autoPunctuation != from.autoPunctuation) SettingsPreferences.setSttAutoPunctuation(app, to.autoPunctuation)
         val changes = SetupMore.changes(from, to)
-        if (changes.isNotEmpty()) FileLogger.i("SetupGuide", "更多配置：$from → $to")
+        if (changes.isNotEmpty()) FileLogger.i("SetupGuide", "SetupMore updated: $from -> $to")
         return changes
     }
 
@@ -362,25 +381,34 @@ object SetupGuide {
                 if (item.id in input.fuzzyOn) SpellingPatches.setFuzzy(app, item, true)
                 if (item.id in input.fuzzyOff) SpellingPatches.setFuzzy(app, item, false)
             }
-            runCatching { SpellingPatches.apply(app) }.onFailure { failed += "模糊音没改成：${it.message}" }
+            runCatching { SpellingPatches.apply(app) }.onFailure {
+                failed += app.getString(R.string.settings_guide_apply_fail_fuzzy, it.message.orEmpty())
+            }
         }
 
         var wubiReady = !input.useWubi
         var redeploy = false
         val wubi = input.wubiId
-        val wubiName = SetupGuidePlanner.wubiName(wubi)
         if (input.useWubi) {
             if (input.downloadWubi) {
                 val scheme = com.kingzcheung.xime.settings.CuratedRimeSchemes.merge(emptyList()).first { it.id == wubi }
                 val download = if (online) com.kingzcheung.xime.settings.XimeIndexSource.downloadScheme(app, scheme) else null
                 val install = if (download?.success == true) com.kingzcheung.xime.settings.XimeIndexSource.installFromMarket(app, scheme) else null
+                val wubiLocalized = app.getString(
+                    if (wubi == SetupGuidePlanner.WUBI98) R.string.settings_guide_wubi_98_title
+                    else R.string.settings_guide_wubi_86_title
+                )
                 if (install?.success == true) {
                     com.kingzcheung.xime.settings.MarketVersionStore.setSchemeVersion(app, scheme.id, scheme.currentVersion)
                     wubiReady = true
                     redeploy = true
                 } else failed += when {
-                    !online -> "${wubiName}方案没下载：现在没联网。可以连上网后再来这页，或在 扩展 → 方案 里获取。"
-                    else -> "${wubiName}方案没装上(${install?.failureReason ?: download?.failureReason ?: "下载失败"})，可以在 扩展 → 方案 里再获取。"
+                    !online -> app.getString(R.string.settings_guide_apply_fail_wubi_offline, wubiLocalized)
+                    else -> app.getString(
+                        R.string.settings_guide_apply_fail_wubi_install,
+                        wubiLocalized,
+                        install?.failureReason ?: download?.failureReason ?: app.getString(R.string.settings_guide_apply_fail_download),
+                    )
                 }
             } else wubiReady = true
             // 装过但从方案栏关掉了：打开它。
@@ -402,7 +430,9 @@ object SetupGuide {
             // 双拼的九键版本走双拼页同一个开关（排在九键后面）；双拼的 14 键版本随双拼和中文14键自动出现。
             val missing = input.enable.filterNot { it in SchemaManager.getEnabledSchemas(app) }
             missing.filter(DoublePinyinSchemes::isT9).forEach { t9 ->
-                runCatching { DoublePinyinSchemes.setEnabled(app, t9, true) }.onFailure { failed += "九键双拼没打开：${it.message}" }
+                runCatching { DoublePinyinSchemes.setEnabled(app, t9, true) }.onFailure {
+                    failed += app.getString(R.string.settings_guide_apply_fail_t9_dp, it.message.orEmpty())
+                }
             }
             val others = missing.filterNot(DoublePinyinSchemes::isT9)
             if (others.isNotEmpty()) {
@@ -414,7 +444,9 @@ object SetupGuide {
             InputModes.selectProfile(app, id, InputLanguage.CHINESE)
         }
         input.showDoublePinyin?.let { id ->
-            runCatching { DoublePinyinSchemes.setEnabled(app, id, true) }.onFailure { failed += "双拼没打开：${it.message}" }
+            runCatching { DoublePinyinSchemes.setEnabled(app, id, true) }.onFailure {
+                failed += app.getString(R.string.settings_guide_apply_fail_dp, it.message.orEmpty())
+            }
         }
         // 和双拼方案页的开关是同一个设置，正在显示的键盘监听它，马上生效。
         if (input.keyHintsOn && canEnableKeyHints(KeyboardInputPreferences.read(app))) {
@@ -428,7 +460,7 @@ object SetupGuide {
                 com.kingzcheung.xime.ui.theme.KeyboardThemes.reload(app)
                 com.kingzcheung.xime.rime.RimeConfigHelper.redeploy(app)
             }.getOrDefault(false)
-            if (!deployed) failed += "方案没部署成功；到 设置 → 已安装的方案 点「重新部署(修复)」。"
+            if (!deployed) failed += app.getString(R.string.settings_guide_apply_fail_deploy)
         }
         // 方案已经部署好时直接切过去；还没部署的，输入法部署完按当前方案切。
         if (switchTo != null && com.kingzcheung.xime.rime.RimeEngine.isInitialized()) runCatching {
@@ -439,11 +471,11 @@ object SetupGuide {
         input.captionIcon?.let { on ->
             // 字幕是插件（11-05）：要用就先从随包目录装上（不联网），入口才出现；不用只关图标，插件不动。
             if (on && !com.kingzcheung.xime.ui.caption.CaptionPlugin.install(app)) {
-                failed += "「字幕」插件安装失败。请前往“设置 → 扩展 → 插件”重新安装。"
+                failed += app.getString(R.string.settings_guide_apply_fail_caption_install)
                 return@let
             }
             runCatching { withContext(Dispatchers.Main) { com.kingzcheung.xime.ui.caption.CaptionLauncherIcon.setEnabled(app, on) } }
-                .onFailure { failed += "桌面「字幕」图标没改成，可以在 设置 → 扩展 → 插件 → 字幕 里开关。" }
+                .onFailure { failed += app.getString(R.string.settings_guide_apply_fail_caption_icon) }
         }
         return failed
     }

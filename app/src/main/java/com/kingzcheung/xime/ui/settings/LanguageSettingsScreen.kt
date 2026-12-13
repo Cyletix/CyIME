@@ -15,16 +15,17 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.*
 import com.kingzcheung.xime.ui.menubar.rememberDragOrder
 import com.kingzcheung.xime.ui.menubar.dragOrderItem
@@ -87,13 +88,13 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    KeyboardSettingsScaffold("语言与方案", onBack, preview = true, modifier = Modifier.testTag("language-settings")) { modifier ->
+    KeyboardSettingsScaffold(stringResource(R.string.item_languages_title), onBack, preview = true, modifier = Modifier.testTag("language-settings")) { modifier ->
         SettingsSearchAutoScroll(dragOrder.list)
         LazyColumn(modifier = modifier.settingsGutterScroll(dragOrder.list).testTag("language-settings-list")
             .padding(horizontal = 16.dp, vertical = 8.dp),
             state = dragOrder.list, verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = keyboardPreviewContentPadding()) {
-            item { Text("点开语言选择方案和布局，长按调整顺序",
+            item { Text(stringResource(R.string.settings_language_tip),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant) }
             // 拖动顺序要等下一帧才跟上开关：刚关掉的语言还在 dragOrder.order 里，又出现在未启用那段，
@@ -105,6 +106,7 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
                     return@items
                 }
                 val language = InputLanguage.entries.first { it.id == id }
+                val langName = stringResource(language.displayNameRes())
                 val checked = language in languages
                 val canChange = language != InputLanguage.ENGLISH && !saving
                 val selected = InputProfileSelection.preferred(availableProfiles, language,
@@ -122,14 +124,25 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
                             .clickable(enabled = checked) { expandedLanguage = if (expanded) null else language }
                             .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text(language.displayName, style = MaterialTheme.typography.titleMedium)
-                                Text(if (!checked) "未启用" else selected?.selectionLabel ?: "正在准备可用组合",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(langName, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    when {
+                                        !checked -> stringResource(R.string.common_status_not_enabled)
+                                        selected != null -> selected.localizedSelectionLabel()
+                                        else -> stringResource(R.string.settings_language_preparing_combos)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             if (checked) IconButton(onClick = { expandedLanguage = if (expanded) null else language },
                                 modifier = Modifier.testTag("language-expand:${language.id}")) {
                                 Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    if (expanded) "收起${language.displayName}设置" else "展开${language.displayName}设置")
+                                    stringResource(
+                                        if (expanded) R.string.settings_language_collapse_desc
+                                        else R.string.settings_language_expand_desc,
+                                        langName,
+                                    ))
                             }
                             Switch(checked, enabled = canChange, colors = settingsSwitchColors(), modifier = Modifier.testTag("language-toggle:${language.id}"),
                                 onCheckedChange = { enabled ->
@@ -142,9 +155,14 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
                                         profilesModel.refresh()
                                         remembered = InputModes.rememberedModes(context)
                                         if (enabled) expandedLanguage = language
-                                        message = if (enabled) "已开启" else "已关闭，已下载词库保留"
+                                        message = context.getString(
+                                            if (enabled) R.string.settings_language_toggled_on
+                                            else R.string.settings_language_toggled_off
+                                        )
                                     } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                                    catch (error: Exception) { message = error.message ?: "保存失败，请稍后再试" }
+                                    catch (error: Exception) {
+                                        message = error.message ?: context.getString(R.string.settings_language_save_failed)
+                                    }
                                     finally { saving = false }
                                 }
                             })
@@ -162,14 +180,22 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
                                 InputModes.languageOf(current, availableProfiles) == language
                             if (entry.schemaId == InputModes.ENGLISH) {
                                 // 英文直接输入不是 Rime 方案，不启用、不部署、不写成当前方案；切到英文时按这里的选择开 ascii。
-                                message = "已保存：${language.displayName} · ${entry.selectionLabel}，下次切换到该语言时使用"
+                                message = context.getString(
+                                    R.string.settings_language_saved_next_time,
+                                    langName,
+                                    entry.localizedSelectionLabel(context),
+                                )
                             } else if (entry.schemaId in profilesState.enabledSchemas) {
                                 if (active) {
                                     SettingsPreferences.setCurrentSchema(context, entry.schemaId, language)
                                     ImeSchemaRequests.pick(entry.schemaId)
                                 }
-                                message = "已保存：${language.displayName} · ${entry.selectionLabel}，" +
-                                    if (active) "键盘跟着换" else "下次切换到该语言时使用"
+                                message = context.getString(
+                                    if (active) R.string.settings_language_saved_active
+                                    else R.string.settings_language_saved_next_time,
+                                    langName,
+                                    entry.localizedSelectionLabel(context),
+                                )
                             } else if (!saving) scope.launch {
                                 saving = true
                                 try {
@@ -184,10 +210,16 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
                                             ImeSchemaRequests.pick(entry.schemaId)
                                         }
                                     }
-                                    message = "已打开：${language.displayName} · ${entry.selectionLabel}，" +
-                                        if (active) "预计几秒后生效" else "下次切换到该语言时使用"
+                                    message = context.getString(
+                                        if (active) R.string.settings_language_enabled_active
+                                        else R.string.settings_language_enabled_next_time,
+                                        langName,
+                                        entry.localizedSelectionLabel(context),
+                                    )
                                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                                catch (error: Exception) { message = error.message ?: "打开方案失败，请稍后再试" }
+                                catch (error: Exception) {
+                                    message = error.message ?: context.getString(R.string.settings_language_enable_failed)
+                                }
                                 finally { saving = false }
                             }
                         }
@@ -201,29 +233,41 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
             // 页面从上往下按做事的先后（用户 11-19：顺序诡异、找不到导入方案）：
             // 语言 → 方案（导入、已安装、双拼）→ 导入方案的语言 → 输入设置（中文、英文、语言键）。
             item(key = "schema-resources") {
-                SettingsSection(title = "方案") {
-                    SettingsItem(Icons.TwoTone.Download, "导入方案", "选 Rime 方案文件或压缩包导入",
+                SettingsSection(
+                    titleRes = R.string.settings_language_schemes_section,
+                    searchKey = SettingsAnchors.LanguageSchemesSection,
+                ) {
+                    SettingsItem(Icons.TwoTone.Download, R.string.settings_language_import_schema_title,
+                        R.string.settings_language_import_schema_summary, SettingsAnchors.LanguageImportSchema,
                         onClick = onImportSchema, showArrow = true)
-                    SettingsItem(Icons.TwoTone.Inventory, "已安装的方案",
-                        "启用、停用和排序输入方案", onClick = onOpenSchemaResources, showArrow = true)
-                    SettingsItem(Icons.TwoTone.ViewModule, "双拼方案",
-                        "选择双拼方案，或自建方案", onClick = onOpenDoublePinyin, showArrow = true)
-                    SettingsItem(Icons.TwoTone.FilterAlt, "辅助码",
-                        "打完拼音再补声调、笔画或形码筛字，整句也能用", onClick = onOpenAuxCode, showArrow = true)
+                    SettingsItem(Icons.TwoTone.Inventory, R.string.settings_language_installed_schemas_title,
+                        R.string.settings_language_installed_schemas_summary, SettingsAnchors.LanguageInstalledSchemas,
+                        onClick = onOpenSchemaResources, showArrow = true)
+                    SettingsItem(Icons.TwoTone.ViewModule, R.string.settings_language_double_pinyin_title,
+                        R.string.settings_language_double_pinyin_summary, SettingsAnchors.LanguageDoublePinyin,
+                        onClick = onOpenDoublePinyin, showArrow = true)
+                    SettingsItem(Icons.TwoTone.FilterAlt, R.string.settings_language_aux_code_title,
+                        R.string.settings_language_aux_code_summary, SettingsAnchors.LanguageAuxCode,
+                        onClick = onOpenAuxCode, showArrow = true)
                 }
             }
             // 没写语言的导入方案（声笔等，GitHub #86）：在这里选一次语言，字母布局、语音、手写跟着走。
             val unlabeled = profilesState.allSchemas.filter { it.languageAssignable }
             if (unlabeled.isNotEmpty()) item(key = "imported-schema-language") {
                 var picking by remember { mutableStateOf<SchemaMeta?>(null) }
-                SettingsSection(title = "导入方案的语言") {
+                SettingsSection(
+                    titleRes = R.string.settings_language_imported_section,
+                    searchKey = SettingsAnchors.LanguageImportedSection,
+                ) {
                     unlabeled.forEachIndexed { index, schema ->
                         if (index > 0) HorizontalDivider()
-                        SettingsItem(Icons.TwoTone.Translate, schema.name, "方案没标语言，点开选择",
+                        val schemaLangName = stringResource(schema.language.displayNameRes())
+                        SettingsItem(Icons.TwoTone.Translate, schema.name,
+                            stringResource(R.string.settings_language_imported_summary),
                             onClick = { picking = schema }, showArrow = true,
-                            status = if (schema.languageChosen || schema.language == InputLanguage.UNSPECIFIED) schema.language.displayName
-                                else "${schema.language.displayName}(自动)",
-                            searchKey = "导入方案的语言:${schema.schemaId}")
+                            status = if (schema.languageChosen || schema.language == InputLanguage.UNSPECIFIED) schemaLangName
+                            else stringResource(R.string.settings_language_imported_auto_status, schemaLangName),
+                            searchKey = "导入方案的语言:${schema.schemaId}") // i18n-allow
                     }
                 }
                 picking?.let { target ->
@@ -232,17 +276,29 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
                         profilesModel.setSchemaLanguage(target.schemaId, language) {
                             languages = LanguagePreferences.enabled(context)
                             orderedLanguages = InputModes.languageOrder(context)
-                            message = if (language == null) "已改回未标注语言" else "已设置为${language.displayName}，下次切换到此方案时生效"
+                            message = if (language == null) {
+                                context.getString(R.string.settings_language_imported_reset_toast)
+                            } else {
+                                context.getString(
+                                    R.string.settings_language_imported_set_toast,
+                                    context.getString(language.displayNameRes()),
+                                )
+                            }
                         }
                     }, onDismiss = { picking = null })
                 }
             }
             // 中文输出、拼音纠错、模糊音和英文输入 11-02 各收进一页（原样搬过去，名字和存的值不变），这页只留入口。
             item(key = "input-settings") {
-                SettingsSection(title = "输入设置") {
-                    SettingsItem(Icons.TwoTone.Translate, "中文输入", "繁体、生僻字、拼音纠错、模糊音",
+                SettingsSection(
+                    titleRes = R.string.settings_language_input_section,
+                    searchKey = SettingsAnchors.LanguageInputSection,
+                ) {
+                    SettingsItem(Icons.TwoTone.Translate, R.string.settings_language_chinese_input_title,
+                        R.string.settings_language_chinese_input_summary, SettingsAnchors.LanguageChineseInput,
                         onClick = onOpenChineseInput, showArrow = true)
-                    SettingsItem(Icons.TwoTone.Abc, "英文输入", "自动切英文、自动加空格、邮箱后缀",
+                    SettingsItem(Icons.TwoTone.Abc, R.string.settings_language_english_input_title,
+                        R.string.settings_language_english_input_summary, SettingsAnchors.LanguageEnglishInput,
                         onClick = onOpenEnglishInput, showArrow = true)
                 }
             }
@@ -271,17 +327,20 @@ internal fun languageListRows(rows: List<String>, enabled: Set<InputLanguage>, m
 
 @Composable
 private fun MoreLanguagesRow(folded: List<String>, open: Boolean, onToggle: () -> Unit) {
-    val names = folded.mapNotNull { InputLanguage.fromId(it)?.displayName }.joinToString("、")
+    val names = folded.mapNotNull { id ->
+        InputLanguage.fromId(id)?.let { stringResource(it.displayNameRes()) }
+    }.joinToString(", ")
     Surface(modifier = Modifier.fillMaxWidth().testTag("language-more"), shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Row(Modifier.fillMaxWidth().visualMaterial(VisualStyles.current, 12.dp, level = MaterialLevel.RAISED)
             .heightIn(min = 72.dp).clickable(onClick = onToggle).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text("更多语言", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_language_more_title), style = MaterialTheme.typography.titleMedium)
                 Text(names, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "收起更多语言" else "展开更多语言")
+            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                stringResource(if (open) R.string.settings_language_more_collapse_desc else R.string.settings_language_more_expand_desc))
         }
     }
 }

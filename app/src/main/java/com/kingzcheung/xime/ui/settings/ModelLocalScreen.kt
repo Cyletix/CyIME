@@ -39,7 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -54,11 +54,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.viewmodel.ModelItemState
 import com.kingzcheung.xime.viewmodel.PendingReplace
 import com.kingzcheung.xime.viewmodel.ModelManagementViewModel
@@ -75,7 +77,7 @@ fun ModelLocalContent(
 
     LaunchedEffect(uiState.toastMessage) {
         uiState.toastMessage?.let { message ->
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             viewModel.clearToast()
         }
     }
@@ -97,30 +99,30 @@ fun ModelLocalContent(
     pendingUnknownDelete?.let { item ->
         AlertDialog(
             onDismissRequest = { pendingUnknownDelete = null },
-            title = { Text("删除文件") },
-            text = { Text("删除 ${item.unknownFiles.joinToString("、")}？它不是 CyIME 认得的版本，删除后不能恢复。") },
+            title = { Text(stringResource(R.string.settings_extensions_model_delete_unknown_title)) },
+            text = { Text(stringResource(R.string.settings_extensions_model_delete_unknown_body, item.unknownFiles.joinToString("、"))) },
             confirmButton = {
                 TextButton(modifier = Modifier.testTag("model-unknown-delete-confirm"), onClick = {
                     pendingUnknownDelete = null
                     viewModel.deleteUnknownFiles(item.model.id)
-                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.common_action_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { pendingUnknownDelete = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { pendingUnknownDelete = null }) { Text(stringResource(R.string.common_action_cancel)) } },
         )
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("模型管理") },
+                title = { Text(stringResource(R.string.settings_extensions_model_local_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.refresh() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.common_action_refresh))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -150,7 +152,10 @@ fun ModelLocalContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "models") {
-                SettingsSection(title = "已安装模型(${localModels.size + if (builtinOcr) 1 else 0})") {
+                SettingsSection(
+                    title = stringResource(R.string.settings_extensions_model_installed_section, localModels.size + if (builtinOcr) 1 else 0),
+                    searchKey = SettingsAnchors.ModelInstalledSection,
+                ) {
                     if (builtinOcr) BuiltinOcrModelRow()
                     localModels.forEachIndexed { index, item ->
                         if (builtinOcr || index > 0) ModelRowDivider()
@@ -162,18 +167,22 @@ fun ModelLocalContent(
                     }
                     if (localModels.isEmpty() && uiState.isLoading) {
                         ModelRowDivider()
-                        ModelSectionNote("正在检查已下载的模型…")
+                        ModelSectionNote(stringResource(R.string.settings_extensions_model_checking))
                     }
                     ModelRowDivider()
-                    ModelSectionNote("模型在手机上运行，会耗电、发热。")
+                    ModelSectionNote(stringResource(R.string.settings_extensions_model_power_note))
                 }
             }
             item(key = "model-auto-update") {
-                SettingsSection(title = "自动更新") {
+                SettingsSection(
+                    titleRes = R.string.settings_extensions_model_auto_update_section,
+                    searchKey = SettingsAnchors.ModelAutoUpdateSection,
+                ) {
                     SettingsToggleItem(
                         icon = Icons.TwoTone.Update,
-                        title = "自动更新模型",
-                        subtitle = "有新版本时连着 Wi-Fi 自动更新",
+                        titleRes = R.string.settings_extensions_model_auto_update_title,
+                        subtitleRes = R.string.settings_extensions_model_auto_update_summary,
+                        searchKey = SettingsAnchors.ModelAutoUpdate,
                         checked = autoUpdate,
                         onCheckedChange = { enabled ->
                             autoUpdate = enabled
@@ -200,10 +209,6 @@ fun ModelLocalContent(
     }
 }
 
-/** 模型页上说明认不出版本的同名文件：模型商店的卡片和模型详情页共用。 */
-internal fun unknownFileNote(files: List<String>): String =
-    "输入法目录里有一份认不出版本的 ${files.joinToString("、")}，点获取可以替换"
-
 /** 点获取时目录里有认不出版本的同名文件：说清楚再替换。模型商店和模型详情页共用。 */
 @Composable
 internal fun ModelReplaceUnknownDialog(
@@ -213,19 +218,19 @@ internal fun ModelReplaceUnknownDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("替换同名文件") },
+        title = { Text(stringResource(R.string.settings_extensions_model_replace_dialog_title)) },
         text = {
             val files = pending.files.joinToString("、")
-            Text("输入法目录里已有一份 $files，认不出是哪一版（可能是自己放进去的，或从别处拷来的）。替换会删掉它，换成下载的「${pending.modelName}」。")
+            Text(stringResource(R.string.settings_extensions_model_replace_dialog_body, files, pending.modelName))
         },
         confirmButton = {
             TextButton(modifier = Modifier.testTag("model-replace-confirm"), onClick = onConfirm) {
-                Text("替换", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.common_action_replace), color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(stringResource(R.string.common_action_cancel))
             }
         },
     )
@@ -240,21 +245,27 @@ internal fun ModelDeleteDialog(
 ) {
     val context = LocalContext.current
     val note = remember(item.model.id) { modelDeleteNote(context, item.model.id) }
+    val modelName = modelLocalizedName(item.model.id, item.model.name)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("删除模型") },
+        title = { Text(stringResource(R.string.settings_extensions_model_delete_dialog_title)) },
         text = {
-            Text("删除「${item.model.name}」？删除后不能恢复。" +
-                (note?.let { "\n$it" } ?: ""))
+            Text(
+                if (note != null) {
+                    stringResource(R.string.settings_extensions_model_delete_dialog_body_with_note, modelName, note)
+                } else {
+                    stringResource(R.string.settings_extensions_model_delete_dialog_body, modelName)
+                }
+            )
         },
         confirmButton = {
             TextButton(modifier = Modifier.testTag("model-delete-confirm"), onClick = onConfirm) {
-                Text("删除", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.common_action_delete), color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(stringResource(R.string.common_action_cancel))
             }
         },
     )
@@ -268,8 +279,8 @@ internal fun modelDeleteNote(context: android.content.Context, modelId: String):
     val letters = com.kingzcheung.xime.settings.LetterLanguage.entries
         .firstOrNull { it.wordsModel == modelId } ?: return null
     if (letters.language !in com.kingzcheung.xime.settings.LanguagePreferences.enabled(context)) return null
-    val name = letters.language.displayName
-    return "${name}还开着，打${name}时会重新下载。"
+    val name = context.getString(letters.language.displayNameRes())
+    return context.getString(R.string.settings_extensions_model_delete_lang_note, name, name)
 }
 
 /** 下载线路：网络慢或无法访问时换线路。 */
@@ -279,28 +290,45 @@ private fun DownloadRegionSection(
     detectedChina: Boolean,
     onRegion: (DownloadRegion) -> Unit,
 ) {
-    SettingsSection(title = "下载线路") {
+    SettingsSection(
+        titleRes = R.string.settings_extensions_model_route_section,
+        searchKey = SettingsAnchors.ModelRouteSection,
+    ) {
         Column(Modifier.selectableGroup().testTag("model-source")) {
             DownloadRegion.entries.forEachIndexed { index, option ->
                 if (index > 0) ModelRowDivider()
+                val labelText = stringResource(option.labelRes())
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
                     .testTag("model-source:${option.name}")
                     .selectable(region == option, role = Role.RadioButton) { onRegion(option) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (option == DownloadRegion.AUTO)
-                            "${option.label}(当前：${if (detectedChina) "中国大陆" else "海外"})" else option.label,
-                            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                        Text(option.description, style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            if (option == DownloadRegion.AUTO) {
+                                val detected = stringResource(
+                                    if (detectedChina) R.string.settings_extensions_model_route_china
+                                    else R.string.settings_extensions_model_route_overseas
+                                )
+                                stringResource(R.string.settings_extensions_model_route_auto_label, labelText, detected)
+                            } else {
+                                labelText
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            stringResource(option.descriptionRes()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     Spacer(Modifier.width(8.dp))
                     RadioButton(selected = region == option, onClick = null)
                 }
             }
             ModelRowDivider()
-            ModelSectionNote("下载失败会自动换线路。")
+            ModelSectionNote(stringResource(R.string.settings_extensions_model_route_note))
         }
     }
 }
@@ -318,17 +346,24 @@ private fun ModelImportSection(
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let(onImportFolder)
     }
-    SettingsSection(title = "从本机导入") {
+    SettingsSection(
+        titleRes = R.string.settings_extensions_model_import_section,
+        searchKey = SettingsAnchors.ModelImportSection,
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("选模型文件、压缩包或文件夹，自动识别是哪个模型。",
+            Text(stringResource(R.string.settings_extensions_model_import_hint),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { filesLauncher.launch(arrayOf("*/*")) }, enabled = !isImporting,
-                    modifier = Modifier.testTag("model-import-files")) { Text("选择文件") }
+                    modifier = Modifier.testTag("model-import-files")) {
+                    Text(stringResource(R.string.settings_extensions_model_import_files_action))
+                }
                 OutlinedButton(onClick = { folderLauncher.launch(null) }, enabled = !isImporting,
-                    modifier = Modifier.testTag("model-import-folder")) { Text("选择文件夹") }
-                if (isImporting) Text("正在导入…", style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("model-import-folder")) {
+                    Text(stringResource(R.string.settings_extensions_model_import_folder_action))
+                }
+                if (isImporting) Text(stringResource(R.string.settings_extensions_model_importing), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -339,9 +374,9 @@ private fun ModelImportSection(
 @Composable
 private fun BuiltinOcrModelRow() {
     ModelRow(
-        name = "拍照识别模型",
-        tag = "文字识别",
-        detail = "中文、英文 · 完整版内置，无需下载",
+        name = stringResource(R.string.settings_extensions_model_builtin_ocr_name),
+        tag = stringResource(R.string.settings_performance_proc_ocr),
+        detail = stringResource(R.string.settings_extensions_model_builtin_ocr_detail),
         modifier = Modifier.testTag("builtin-ocr-model"),
     )
 }
@@ -356,8 +391,10 @@ private fun ModelLocalRow(
     val updateNote = remember(item.model.id, item.installedVersion, autoUpdate) {
         com.kingzcheung.xime.model.ModelAutoUpdater.updateNote(context, item.model, item.installedVersion)
     }
+    val modelName = modelLocalizedName(item.model.id, item.model.name)
+    val versionPrefix = item.installedVersion?.let { stringResource(R.string.settings_extensions_model_version_prefix, it) }
     val detail = buildString {
-        item.installedVersion?.let { append("版本 $it") }
+        versionPrefix?.let { append(it) }
         if (item.diskSize > 0) {
             if (isNotEmpty()) append(" · ")
             append(modelFormatSize(item.diskSize))
@@ -365,12 +402,12 @@ private fun ModelLocalRow(
         updateNote?.let { append(" · $it") }
     }
     ModelRow(
-        name = item.model.name,
-        tag = modelCategoryLabel(item.model.category),
+        name = modelName,
+        tag = stringResource(item.model.category.labelRes()),
         detail = detail,
     ) {
         IconButton(onClick = onDelete) {
-            Icon(Icons.Default.Delete, contentDescription = "删除${item.model.name}",
+            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.settings_extensions_model_delete_content_desc, modelName),
                 tint = MaterialTheme.colorScheme.error)
         }
     }
@@ -383,17 +420,35 @@ private fun UnknownFileRow(
     onDelete: () -> Unit,
 ) {
     val files = item.unknownFiles.joinToString("、")
+    val modelName = modelLocalizedName(item.model.id, item.model.name)
     ModelRow(
         name = files,
-        tag = "认不出版本",
-        detail = "和「${item.model.name}」同名，挡着它安装",
+        tag = stringResource(R.string.settings_extensions_model_unknown_tag),
+        detail = stringResource(R.string.settings_extensions_model_unknown_detail, modelName),
         modifier = Modifier.testTag("model-unknown-file"),
     ) {
         IconButton(onClick = onDelete) {
-            Icon(Icons.Default.Delete, contentDescription = "删除$files",
+            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.settings_extensions_model_delete_content_desc, files),
                 tint = MaterialTheme.colorScheme.error)
         }
     }
+}
+
+@Composable
+private fun modelLocalizedName(id: String, fallback: String): String = when (id) {
+    com.kingzcheung.xime.model.BuiltinModelCatalog.OCR_MODEL -> stringResource(R.string.settings_extensions_model_builtin_ocr_name)
+    com.kingzcheung.xime.model.BuiltinModelCatalog.SPEAKER_MODEL -> stringResource(R.string.settings_guide_plan_model_name_speaker)
+    com.kingzcheung.xime.model.CandidateModelCatalog.NGRAM -> stringResource(R.string.settings_guide_plan_model_ngram_full_title)
+    com.kingzcheung.xime.model.CandidateModelCatalog.NGRAM_SMALL -> stringResource(R.string.settings_guide_plan_model_ngram_small_title)
+    com.kingzcheung.xime.model.CandidateModelCatalog.NGRAM_LITE -> stringResource(R.string.settings_guide_plan_model_ngram_lite_title)
+    com.kingzcheung.xime.model.CandidateModelCatalog.GRAMMAR -> stringResource(R.string.settings_guide_plan_model_grammar_title)
+    com.kingzcheung.xime.model.SetupGuidePlanner.HANDWRITING -> stringResource(R.string.settings_guide_plan_model_name_handwriting)
+    com.kingzcheung.xime.speech.SpeechModelCatalog.ZIPFORMER -> stringResource(R.string.settings_smart_speech_model_name_zipformer)
+    com.kingzcheung.xime.speech.SpeechModelCatalog.ZIPFORMER_JA -> stringResource(R.string.settings_smart_speech_model_name_zipformer_ja)
+    com.kingzcheung.xime.speech.SpeechModelCatalog.ZIPFORMER_JA_INT8 -> stringResource(R.string.settings_smart_speech_model_name_zipformer_ja_int8)
+    com.kingzcheung.xime.speech.SpeechModelCatalog.PARAFORMER -> stringResource(R.string.settings_smart_speech_model_name_paraformer)
+    com.kingzcheung.xime.speech.SpeechModelCatalog.SENSEVOICE -> stringResource(R.string.settings_smart_speech_model_name_sensevoice)
+    else -> fallback
 }
 
 @Composable

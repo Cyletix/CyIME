@@ -114,4 +114,63 @@
     <string name="settings_about_credits_use_shoudao">Shoudao Double Pinyin key map</string>
     <string name="settings_about_credits_use_xiaohe">Xiaohe Double Pinyin key map</string>
     <string name="settings_about_credits_use_xime">CyIME is built on it</string>
+
+    <string name="settings_about_update_section">App updates</string>
+    <string name="settings_about_update_check_title">Check for updates</string>
+    <string name="settings_about_update_auto_title">Auto check updates</string>
+    <string name="settings_about_update_auto_summary">Notify about new versions without auto-downloading</string>
+    <string name="settings_about_update_switch_edition_title">Get <xliff:g id="edition">%1$s</xliff:g></string>
+    <string name="settings_about_update_switch_edition_summary"><xliff:g id="version">%1$s</xliff:g> <xliff:g id="edition">%2$s</xliff:g> <xliff:g id="size">%3$s</xliff:g>, <xliff:g id="note">%4$s</xliff:g>. Tap to download</string>
+    <string name="settings_about_update_edition_full">Full</string>
+    <string name="settings_about_update_edition_lite">Lite</string>
+    <string name="settings_about_update_edition_full_note">includes offline models</string>
+    <string name="settings_about_update_edition_lite_note">models downloaded on demand</string>
+    <string name="settings_about_update_idle_summary">Current version <xliff:g id="version">%1$s</xliff:g>. Tap to check for updates</string>
+    <string name="settings_about_update_checking_summary">Checking…</string>
+    <string name="settings_about_update_no_stable_summary">No stable releases available</string>
+    <string name="settings_about_update_up_to_date_summary">Up to date. Current <xliff:g id="current">%1$s</xliff:g>, latest stable <xliff:g id="latest">%2$s</xliff:g></string>
+    <string name="settings_about_update_available_summary"><xliff:g id="version">%1$s</xliff:g> <xliff:g id="edition">%2$s</xliff:g> <xliff:g id="size">%3$s</xliff:g>. Tap to view changes</string>
+    <string name="settings_about_update_available_private_summary"><xliff:g id="version">%1$s</xliff:g> released. Tap to view release page</string>
+    <string name="settings_about_update_available_no_pkg_summary">No compatible package for <xliff:g id="version">%1$s</xliff:g>. Tap to view release page</string>
+    <string name="settings_about_update_downloading_total_summary">Downloading <xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g>: <xliff:g id="downloaded">%3$s</xliff:g> / <xliff:g id="total">%4$s</xliff:g>. Tap to pause</string>
+    <string name="settings_about_update_downloading_summary">Downloading <xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g>: <xliff:g id="downloaded">%3$s</xliff:g>. Tap to pause</string>
+    <string name="settings_about_update_ready_summary"><xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g> downloaded. Tap to install</string>
+    <string name="settings_about_update_failed_summary"><xliff:g id="message">%1$s</xliff:g>. Tap to retry</string>
+    <string name="settings_about_update_status_checking">Checking</string>
+    <string name="settings_about_update_status_latest">Up to date</string>
+    <string name="settings_about_update_status_new">New version</string>
+    <string name="settings_about_update_status_downloading">Downloading</string>
+    <string name="settings_about_update_status_ready">Ready to install</string>
+    <string name="settings_about_update_status_failed">Failed</string>
+    <string name="settings_about_update_install_perm_toast">Allow CyIME to install apps, then tap Check for updates again</string>
+    <string name="settings_about_update_metered_dialog_title">Download on mobile data?</string>
+    <string name="settings_about_update_metered_dialog_body">Using mobile data. The <xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g> package is about <xliff:g id="size">%3$s</xliff:g>.</string>
+    <string name="settings_about_update_wait_wifi_action">Wait for Wi-Fi</string>
+    <string name="settings_about_update_available_title">CyIME <xliff:g id="version">%1$s</xliff:g> is available</string>
+    <string name="settings_about_update_notes_multi">Current version <xliff:g id="current">%1$s</xliff:g>. Tap any of the <xliff:g id="count">%2$d</xliff:g> intermediate releases, newest first, for details.</string>
+    <string name="settings_about_update_notes_single">Current version <xliff:g id="current">%1$s</xliff:g>. Changes in this release:</string>
+    <string name="settings_about_update_notes_none">Current version <xliff:g id="current">%1$s</xliff:g>, latest version <xliff:g id="latest">%2$s</xliff:g></string>
+    <string name="settings_about_update_apk_size">Download size about <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_about_update_notes_unavailable">Release notes unavailable. Tap to view the release page</string>
+    <string name="settings_about_update_open_release_action">Release page</string>
+    <string name="settings_about_update_skip_action">Skip version</string>
+    <string name="settings_about_update_later_action">Later</string>
+    <string name="settings_about_update_home_downloading_pct">Downloading <xliff:g id="percent">%1$d</xliff:g>%%. Tap to view progress in About</string>
+    <string name="settings_about_update_home_downloading">Downloading. Tap to view progress in About</string>
+    <string name="settings_about_update_home_ready">Downloaded. Tap to install from About</string>
+    <string name="settings_about_update_home_whats_new">What\'s new: <xliff:g id="summary">%1$s</xliff:g></string>
+    <string name="settings_about_update_home_current">Current version <xliff:g id="version">%1$s</xliff:g>. Tap to view changes</string>
+    <string name="settings_about_release_notes_home_title">Updated to CyIME <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_about_release_notes_home_summary">View changes in this release</string>
+    <string name="settings_about_release_notes_dismiss_content_desc">Don\'t show again for this version</string>
+    <string name="settings_about_release_notes_prompt_section">Notification settings</string>
+    <string name="settings_about_release_notes_prompt_title">Post-update prompt</string>
+    <string name="settings_about_release_notes_prompt_summary">Show what\'s new once on settings home after updating</string>
+    <string name="settings_about_release_notes_missing_title">Notes for this version aren\'t included</string>
+    <string name="settings_about_release_notes_missing_detail">View release page</string>
+    <string name="settings_about_release_notes_earlier_section">Earlier versions</string>
+    <string name="settings_about_release_notes_page_title">Release page</string>
+    <string name="settings_about_release_notes_page_detail">Notes and installers for all versions</string>
+    <string name="settings_about_release_notes_tag_current">Current version</string>
+    <string name="settings_about_release_notes_tag_newer">Newer than current</string>
 </resources>
