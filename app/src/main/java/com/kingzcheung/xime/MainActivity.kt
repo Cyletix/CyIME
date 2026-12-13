@@ -40,6 +40,7 @@ import com.kingzcheung.xime.settings.ImportManager
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.settings.SharedThemeImages
 import com.kingzcheung.xime.ui.settings.SettingsScreen
 import com.kingzcheung.xime.ui.settings.SettingsNavigationRequest
 import com.kingzcheung.xime.ui.settings.SetupWizardScreen
@@ -74,6 +75,8 @@ class MainActivity : ComponentActivity() {
     
     companion object {
         private const val TAG = "MainActivity"
+        /** 分享导入的背景图边长上限（像素）。 */
+        private const val MAX_THEME_IMAGE_SIDE = 16384
         /** A real permission dialog takes the user longer than this to answer. */
         private const val NO_DIALOG_MS = 500L
 
@@ -440,31 +443,41 @@ class MainActivity : ComponentActivity() {
                     "image/webp" -> "webp"
                     else -> "jpg"
                 }
-                val name = "custom_${System.currentTimeMillis()}.$ext"
-                val target = File(themesDir, name)
+                val name = "${SharedThemeImages.PREFIX}${System.currentTimeMillis()}.$ext"
                 try {
+                    // 边读边数：单张和分享进来的图合计都有上限，超了删掉写了一半的文件（#1038）。
                     contentResolver.openInputStream(uri)?.use { input ->
-                        target.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    name
+                        SharedThemeImages.save(input, themesDir, name, valid = { isUsableImage(it) })
+                    } ?: SharedThemeImages.Result.Failed
                 } catch (e: Exception) {
                     Log.w(TAG, "importThemeImage failed", e)
-                    null
+                    File(themesDir, name).delete()
+                    SharedThemeImages.Result.Failed
                 }
             }
             launch(Dispatchers.Main) {
-                if (result == null) {
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, "背景图导入失败", Toast.LENGTH_LONG).show()
-                } else {
-                    copyThemeConfigTemplate(result)
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(
-                        this@MainActivity,
-                        "背景图已导入 rime/themes/$result，配置模板已复制到剪贴板",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                val mb = 1024 * 1024
+                val message = when (result) {
+                    is SharedThemeImages.Result.Saved -> {
+                        copyThemeConfigTemplate(result.name)
+                        "背景图已导入 rime/themes/${result.name}，配置模板已复制到剪贴板"
+                    }
+                    SharedThemeImages.Result.TooLarge ->
+                        "背景图超过 ${SharedThemeImages.MAX_FILE_BYTES / mb}MB，没有导入"
+                    SharedThemeImages.Result.QuotaExceeded ->
+                        "分享导入的背景图合计超过 ${SharedThemeImages.MAX_TOTAL_BYTES / mb}MB，请先删掉 rime/themes 里不用的 custom_ 图片"
+                    SharedThemeImages.Result.Failed -> "背景图导入失败"
                 }
+                com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    /** 存下的文件能解出图片尺寸，且边长不离谱（防止伪装成图片的文件或超大尺寸的图撑爆内存）。 */
+    private fun isUsableImage(file: File): Boolean {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+        return bounds.outWidth in 1..MAX_THEME_IMAGE_SIDE && bounds.outHeight in 1..MAX_THEME_IMAGE_SIDE
     }
 
     /** 生成可在 xime.custom.yaml 中使用的主题配置模板并复制到剪贴板。 */

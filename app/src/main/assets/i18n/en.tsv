@@ -5308,3 +5308,5 @@ CyIME 隐私策略	CyIME Privacy Policy
 · 可以连接自己填写的网址	· Can connect to URLs you enter
 插件「{0}」已安装但未启用，可在「插件」页打开	Plugin “{0}” is installed but not enabled. You can turn it on in Plugins
 插件「{0}」已启用	Plugin “{0}” enabled
+背景图超过 {0}MB，没有导入	Background image is larger than {0} MB and wasn't imported
+分享导入的背景图合计超过 {0}MB，请先删掉 rime/themes 里不用的 custom_ 图片	Shared background images exceed {0} MB in total. Delete unused custom_ images in rime/themes first
