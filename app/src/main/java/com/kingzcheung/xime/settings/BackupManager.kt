@@ -195,6 +195,30 @@ object BackupManager {
         return root.toString()
     }
 
+    /**
+     * 备份里的振动时长、振幅：不是整数的去掉（保留本机原值），超出范围的钳回合法范围。
+     * 这些值会直接交给系统振动 API，越界会让按键反馈抛异常。
+     */
+    internal fun sanitizeHapticPrefs(json: String): String {
+        val root = org.json.JSONObject(json)
+        for ((key, max) in VibrationStrength.PREF_LIMITS) {
+            if (!root.has(key)) continue
+            val entry = root.optJSONObject(key)
+            if (entry == null) {
+                root.remove(key)
+                continue
+            }
+            val value = entry.opt("v")
+            if (entry.optString("t") != "i" || value !is Number || value is Double || value is Float) {
+                root.remove(key)
+                continue
+            }
+            val raw = value.toLong()
+            entry.put("v", raw.coerceIn(0L, max.toLong()).toInt())
+        }
+        return root.toString()
+    }
+
     /** 写本地备份包到 [output]，返回写入的文件数（不含设置 JSON）。[clipboard]：剪贴板记录 JSON，null 不写。 */
     fun writeLocalBackup(context: Context, output: OutputStream, includePersonal: Boolean, clipboard: String? = null): Int {
         val settingsPrefs = context.getSharedPreferences(PREFS_NAME_SETTINGS, Context.MODE_PRIVATE)
@@ -349,7 +373,8 @@ object BackupManager {
             // 回滚快照（replace）原样写回；备份内容不覆盖本机部署状态
             val data = when {
                 replace -> json
-                name == PREFS_NAME_SETTINGS -> stripDeviceState(json.toString(Charsets.UTF_8)).toByteArray(Charsets.UTF_8)
+                name == PREFS_NAME_SETTINGS ->
+                    sanitizeHapticPrefs(stripDeviceState(json.toString(Charsets.UTF_8))).toByteArray(Charsets.UTF_8)
                 // 只认允许的键，备份包写不进固定条目
                 name in PARTIAL_PREFS -> keepKeys(json.toString(Charsets.UTF_8), PARTIAL_PREFS.getValue(name)).toByteArray(Charsets.UTF_8)
                 else -> json

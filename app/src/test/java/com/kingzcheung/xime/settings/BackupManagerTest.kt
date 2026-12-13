@@ -613,4 +613,33 @@ class BackupManagerTest {
         val randomBytes = "plain text".toByteArray(Charsets.UTF_8)
         assertEquals("所选文件不是 CyIME 备份", BackupManager.unrecognizedBackupMessage(randomBytes))
     }
+
+    @Test
+    fun `restore clamps or drops invalid haptic values from a backup`() {
+        val json = org.json.JSONObject()
+            .put("vibration_press_duration", org.json.JSONObject().put("t", "i").put("v", -5))
+            .put("vibration_long_press_duration", org.json.JSONObject().put("t", "i").put("v", Int.MAX_VALUE))
+            .put("vibration_press_amplitude", org.json.JSONObject().put("t", "i").put("v", 1000))
+            .put("vibration_long_press_amplitude", org.json.JSONObject().put("t", "s").put("v", "x"))
+            .put("keyboard_theme", org.json.JSONObject().put("t", "s").put("v", "auto"))
+            .toString()
+        val prefs = BackupManager.parsePrefs(BackupManager.sanitizeHapticPrefs(json).toByteArray())
+        assertEquals(0, prefs["vibration_press_duration"])
+        assertEquals(VibrationStrength.MAX_DURATION_MS, prefs["vibration_long_press_duration"])
+        assertEquals(VibrationStrength.MAX_AMPLITUDE, prefs["vibration_press_amplitude"])
+        // 类型不对的去掉，保留本机原值。
+        assertTrue("vibration_long_press_amplitude" !in prefs)
+        assertEquals("auto", prefs["keyboard_theme"])
+    }
+
+    @Test
+    fun `restore keeps valid haptic values unchanged`() {
+        val json = org.json.JSONObject()
+            .put("vibration_press_duration", org.json.JSONObject().put("t", "i").put("v", 22))
+            .put("vibration_press_amplitude", org.json.JSONObject().put("t", "i").put("v", 150))
+            .toString()
+        val prefs = BackupManager.parsePrefs(BackupManager.sanitizeHapticPrefs(json).toByteArray())
+        assertEquals(22, prefs["vibration_press_duration"])
+        assertEquals(150, prefs["vibration_press_amplitude"])
+    }
 }

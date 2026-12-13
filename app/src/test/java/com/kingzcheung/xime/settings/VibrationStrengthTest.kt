@@ -32,4 +32,13 @@ class VibrationStrengthTest {
         assertEquals(4, VibrationStrength.levelOf(0, 190, primitives = false))
         assertEquals(1, VibrationStrength.levelOf(5, 0, primitives = false))
     }
+
+    /** #1035：恢复的备份里可能有越界值，读写都钳回原来滑条的范围。 */
+    @Test fun storedValuesAreClampedToTheSliderRange() {
+        assertEquals(0, VibrationStrength.clampDuration(-1))
+        assertEquals(45, VibrationStrength.clampDuration(45))
+        assertEquals(VibrationStrength.MAX_DURATION_MS, VibrationStrength.clampDuration(Int.MAX_VALUE))
+        assertEquals(0, VibrationStrength.clampAmplitude(Int.MIN_VALUE))
+        assertEquals(255, VibrationStrength.clampAmplitude(256))
+    }
 }
