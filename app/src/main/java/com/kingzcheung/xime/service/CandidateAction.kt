@@ -11,6 +11,8 @@ package com.kingzcheung.xime.service
  * [isPrivate]：通讯录插件的人名。上屏不学习：不进词库、联想、打字统计和插件事件。
  *
  * [glideInput]：中文滑行的备选（[GlideAlternatives]）。26 键按新编码选中所点文字，九键直接上屏。
+ *
+ * [rememberedDigits]：九键「强行上屏」自造词的记忆候选。点它按 T9 全清上屏，并给这条记忆加一次计数。
  */
 data class CandidateAction(
     val engineIndex: Int,
@@ -19,8 +21,11 @@ data class CandidateAction(
     val glideInput: String? = null,
     /** 插件面板候选（[CandidateTransformCoordinator] 在插件面板里打字时给的）：点了上屏到应用并关面板，不进面板输入框。 */
     val panelCommit: Boolean = false,
+    /** 九键自造词记忆候选对应的数字串（见 [com.kingzcheung.xime.settings.T9RawWordMemory]）。 */
+    val rememberedDigits: String? = null,
 ) {
     val isPluginCandidate: Boolean get() = engineIndex < 0
+    val isRememberedCandidate: Boolean get() = rememberedDigits != null
 
     companion object {
         fun engine(index: Int) = CandidateAction(engineIndex = index, commitText = "")
@@ -28,5 +33,7 @@ data class CandidateAction(
             CandidateAction(engineIndex = -1, commitText = text, panelCommit = panelCommit)
         fun contact(text: String) = CandidateAction(engineIndex = -1, commitText = text, isPrivate = true)
         fun glide(text: String, input: String) = CandidateAction(engineIndex = -1, commitText = text, glideInput = input)
+        fun remembered(text: String, digits: String) =
+            CandidateAction(engineIndex = -1, commitText = text, rememberedDigits = digits)
     }
 }
