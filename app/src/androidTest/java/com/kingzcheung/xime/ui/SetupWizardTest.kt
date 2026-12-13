@@ -23,7 +23,7 @@ class SetupWizardTest {
         } }
         listOf("启用 CyIME", "准备输入方案", "切换到 CyIME").forEach { rule.onNodeWithText(it).assertExists() }
         rule.onNodeWithText("选择 CyIME").assertIsNotEnabled()
-        rule.onNodeWithText("完成三项后即可开始使用").assertIsNotEnabled()
+        rule.onNodeWithText("完成三项后开始使用").assertIsNotEnabled()
         rule.runOnIdle { state.value = SetupStatus(imeEnabled = true, preparing = false, schemas = listOf("中文26键", "中文九键")) }
         rule.onNodeWithText("已启用").assertExists()
         rule.onNodeWithText("已就绪").assertExists()
@@ -41,7 +41,7 @@ class SetupWizardTest {
         bitmap.recycle()
         rule.runOnIdle { state.value = state.value.copy(imeEnabled = false) }
         rule.onNodeWithText("✓ 设置成功，可以开始输入了").assertDoesNotExist()
-        rule.onNodeWithText("完成三项后即可开始使用").assertIsNotEnabled()
+        rule.onNodeWithText("完成三项后开始使用").assertIsNotEnabled()
     }
     @Test fun preparationFailureHasRetryAndCannotClaimSuccess() {
         var retries = 0
@@ -51,7 +51,7 @@ class SetupWizardTest {
         rule.onNodeWithText("需要处理").assertExists()
         rule.onNodeWithText("重试准备").performScrollTo().performClick()
         assertEquals(1, retries)
-        rule.onNodeWithText("完成三项后即可开始使用").assertIsNotEnabled()
+        rule.onNodeWithText("完成三项后开始使用").assertIsNotEnabled()
         rule.onNodeWithText("✓ 设置成功，可以开始输入了").assertDoesNotExist()
     }
     @Test fun pickerFallbackOpensSystemSettingsAndKeepsPickerAsSecondary() {

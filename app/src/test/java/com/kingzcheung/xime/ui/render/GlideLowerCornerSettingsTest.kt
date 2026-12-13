@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
  * 12-04 起这些设置在「自定义按键」页（原来在「按键与手势」）。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w420dp-h1000dp-xhdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w420dp-h1000dp-xhdpi")
 class GlideLowerCornerSettingsTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 

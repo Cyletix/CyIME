@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_smart_dict_export_dialog_title">Export dictionary</string>
+    <string name="settings_smart_dict_export_source_section">Words to export</string>
+    <string name="settings_smart_dict_export_user_words_title">Words I\'ve learned</string>
+    <string name="settings_smart_dict_export_user_words_summary">Words recorded while typing with the current input scheme</string>
+    <plurals name="settings_smart_dict_export_pack_summary">
+        <item quantity="one">Imported dictionary, <xliff:g id="count">%1$d</xliff:g> word</item>
+        <item quantity="other">Imported dictionary, <xliff:g id="count">%1$d</xliff:g> words</item>
+    </plurals>
+    <string name="settings_smart_dict_export_format_section">Export as</string>
+    <string name="settings_smart_dict_export_note">Exports multi-character Chinese words with pinyin only; English words are included only in Text and Rime formats.</string>
+    <string name="settings_smart_dict_export_fallback_name">Dictionary</string>
+
+    <string name="settings_smart_dict_export_format_cyime_label">CyIME dictionary</string>
+    <string name="settings_smart_dict_export_format_cyime_note">Imports directly on both phone and PC versions</string>
+    <string name="settings_smart_dict_export_format_text_label">Text</string>
+    <string name="settings_smart_dict_export_format_text_note">One word, pinyin, and count per line, tab-separated, UTF-8</string>
+    <string name="settings_smart_dict_export_format_rime_label">Rime dictionary</string>
+    <string name="settings_smart_dict_export_format_rime_note">Weasel, Squirrel, Trime, and other Rime input methods</string>
+    <string name="settings_smart_dict_export_format_sogou_label">Sogou Pinyin</string>
+    <string name="settings_smart_dict_export_format_sogou_note">Sogou input › Dictionary › Import</string>
+    <string name="settings_smart_dict_export_format_qq_label">QQ Pinyin</string>
+    <string name="settings_smart_dict_export_format_qq_note">QQ input › Dictionary › Import</string>
+    <string name="settings_smart_dict_export_format_baidu_label">Baidu (PC)</string>
+    <string name="settings_smart_dict_export_format_baidu_note">Baidu input for PC › Dictionary › Import</string>
+    <string name="settings_smart_dict_export_format_baidu_mobile_label">Baidu (mobile)</string>
+    <string name="settings_smart_dict_export_format_baidu_mobile_note">Baidu input for mobile › Dictionary › Import</string>
+    <string name="settings_smart_dict_export_format_gboard_note">Gboard › Dictionary › Personal dictionary › Import</string>
+
+    <string name="settings_smart_speech_language_section"><xliff:g id="language">%1$s</xliff:g> speech</string>
+    <string name="settings_smart_speech_next_time_note">Takes effect the next time you speak.</string>
+    <string name="settings_smart_speech_while_speaking_title">While speaking: <xliff:g id="model">%1$s</xliff:g></string>
+    <string name="settings_smart_speech_not_downloaded_suffix"> (not downloaded)</string>
+    <string name="settings_smart_speech_change_model_content_desc">Change <xliff:g id="language">%1$s</xliff:g> live speech model</string>
+    <string name="settings_smart_speech_after_no_correction_title">After speaking: no correction</string>
+    <string name="settings_smart_speech_after_pause_is_final">Text at pauses is final</string>
+    <string name="settings_smart_speech_after_no_second_pass"><xliff:g id="language">%1$s</xliff:g> has no second-pass correction</string>
+    <string name="settings_smart_speech_after_section">After speaking</string>
+    <string name="settings_smart_speech_finish_none_title">No correction</string>
+    <string name="settings_smart_speech_finish_none_pause_summary">Outputs text directly at each pause</string>
+    <string name="settings_smart_speech_finish_none_live_summary">Use live recognition text as is</string>
+    <string name="settings_smart_speech_finish_sensevoice_title">SenseVoice correction</string>
+    <string name="settings_smart_speech_finish_sensevoice_summary">Re-check at every pause</string>
+    <string name="settings_smart_speech_needs_sensevoice_suffix"> (needs SenseVoice)</string>
+    <string name="settings_smart_speech_finish_whole_xasr_title">Sentence finalizing · X-ASR</string>
+    <string name="settings_smart_speech_finish_whole_xasr_summary">Re-check the full sentence with X-ASR after speaking</string>
+    <string name="settings_smart_speech_finish_whole_sensevoice_title">Sentence finalizing · SenseVoice</string>
+    <string name="settings_smart_speech_finish_whole_sensevoice_summary">Re-check the full sentence after speaking; more accurate, slightly slower</string>
+    <string name="settings_smart_speech_compare_xasr_suffix">; or download X-ASR to compare</string>
+    <string name="settings_smart_speech_picker_title"><xliff:g id="language">%1$s</xliff:g> live speech model</string>
+    <string name="settings_smart_speech_downloading_pct">Downloading <xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_smart_speech_model_downloading_pct"><xliff:g id="model">%1$s</xliff:g> downloading <xliff:g id="percent">%2$d</xliff:g>%%</string>
+    <string name="settings_smart_speech_retry_download_action">Retry downloading <xliff:g id="model">%1$s</xliff:g></string>
+    <string name="settings_smart_speech_download_action">Download <xliff:g id="model">%1$s</xliff:g> (<xliff:g id="size">%2$s</xliff:g>)</string>
+    <string name="settings_smart_speech_timing_paraformer">Text as you speak (226 MB)</string>
+    <string name="settings_smart_speech_timing_sensevoice">Text after pauses (228 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer">Text as you speak (133 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer_ja_int8">Preview while speaking (153 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer_ja">Preview while speaking (586 MB)</string>
+    <string name="settings_smart_speech_facts_paraformer">ZH/EN · text as you speak · 226 MB</string>
+    <string name="settings_smart_speech_facts_sensevoice">ZH/EN/JA/YUE/KO · text after pauses · 228 MB</string>
+    <string name="settings_smart_speech_facts_zipformer">Chinese · text as you speak · 133 MB</string>
+    <string name="settings_smart_speech_facts_zipformer_ja_int8">Japanese · preview while speaking · 153 MB</string>
+    <string name="settings_smart_speech_facts_zipformer_ja">Japanese · preview while speaking · 586 MB</string>
+    <string name="settings_smart_speech_facts_xasr">ZH/EN · sentence finalizing · 136 MB</string>
+    <string name="settings_smart_speech_model_name_zipformer">Zipformer · Chinese</string>
+    <string name="settings_smart_speech_model_name_zipformer_ja">Zipformer · Japanese original</string>
+    <string name="settings_smart_speech_model_name_zipformer_ja_int8">Zipformer · Japanese light</string>
+    <string name="settings_smart_speech_model_name_paraformer">Paraformer · ZH/EN</string>
+    <string name="settings_smart_speech_model_name_sensevoice">SenseVoice · Multilingual</string>
+    <string name="settings_smart_speech_auto_punct_title">Auto punctuation</string>
+    <string name="settings_smart_speech_auto_punct_summary">Add punctuation by meaning. For local Chinese, choose sentence finalizing under “After speaking”</string>
+    <string name="settings_smart_speech_punct_comma">Commas, enumeration commas, semicolons</string>
+    <string name="settings_smart_speech_punct_period">Periods</string>
+    <string name="settings_smart_speech_punct_question">Question and exclamation marks</string>
+    <string name="settings_smart_speech_punct_trailing">Final punctuation</string>
+    <string name="settings_smart_speech_punct_trailing_on">Keep period, question mark, etc. at the end of the passage.</string>
+    <string name="settings_smart_speech_punct_trailing_off">No punctuation at the very end; middle punctuation stays.</string>
+    <string name="settings_smart_speech_punct_keep">Keep the model\'s <xliff:g id="punct">%1$s</xliff:g>.</string>
+    <string name="settings_smart_speech_punct_drop">Omit <xliff:g id="punct">%1$s</xliff:g>.</string>
+    <string name="settings_smart_speech_pause_space_title">Space at pauses</string>
+    <string name="settings_smart_speech_pause_space_on">Insert a space where you pause without punctuation.</string>
+    <string name="settings_smart_speech_pause_space_off">No spaces in Chinese; English words still use spaces.</string>
+    <string name="settings_smart_speech_arabic_numbers_title">Numbers to digits</string>
+    <string name="settings_smart_speech_arabic_numbers_summary">Convert spoken numbers to digits, e.g. 325, 3.5, 50%</string>
+    <string name="settings_smart_speech_whole_sentence_title">Sentence finalizing</string>
+</resources>

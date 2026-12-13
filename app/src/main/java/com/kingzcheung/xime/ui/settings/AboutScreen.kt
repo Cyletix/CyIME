@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +49,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -62,11 +63,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.theme.MaterialLevel
 import com.kingzcheung.xime.ui.theme.VisualStyles
@@ -77,9 +81,10 @@ import com.kingzcheung.xime.util.FileLogger
 import com.kingzcheung.xime.platform.AndroidPlatform
 
 data class LicenseItem(
-    val name: String,
+    val name: String = "",
     val license: String,
-    val url: String
+    val url: String,
+    @StringRes val nameRes: Int = 0,
 )
 
 object AppInfo {
@@ -92,9 +97,9 @@ object AppInfo {
     
     val dependencies = listOf(
         LicenseItem(
-            name = "CyIME(由 Cyletix 维护开发)",
             license = "GPL-3.0",
-            url = "https://github.com/Cyletix/CyIME/blob/main/LICENSE"
+            url = "https://github.com/Cyletix/CyIME/blob/main/LICENSE",
+            nameRes = R.string.settings_about_license_cyime,
         ),
         LicenseItem(
             name = "librime",
@@ -147,9 +152,9 @@ object AppInfo {
             url = "https://github.com/KaTeX/KaTeX"
         ),
         LicenseItem(
-            name = "Xime(CyIME 基于它开发)",
             license = "GPL-3.0",
-            url = "https://github.com/ximeiorg/Xime"
+            url = "https://github.com/ximeiorg/Xime",
+            nameRes = R.string.settings_about_license_xime,
         )
     )
 }
@@ -178,12 +183,12 @@ fun AboutContent(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("关于") },
+                title = { Text(stringResource(R.string.settings_about_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.common_content_desc_back),
                         )
                     }
                 },
@@ -217,26 +222,26 @@ fun AboutContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "CyIME",
+                            text = stringResource(R.string.app_name),
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Cyletix 维护开发的开源输入法。支持全拼、双拼、九键、十四键与自建合并键，以及五笔、仓颉、注音、日语、英文与拆字；提供本地手写、滑行输入、离线语音识别、拍照识字与实时字幕。核心打字与本地模型完全离线运行，在线语音、文本校正、翻译、剪贴板跨设备同步与更新检查仅在主动开启或触发时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。",
+                            text = stringResource(R.string.settings_about_intro),
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "版本 ${AppInfo.versionName} (${AppInfo.versionCode})",
+                            text = stringResource(R.string.settings_about_version, AppInfo.versionName, AppInfo.versionCode),
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "构建: ${AppInfo.gitHash}",
+                            text = stringResource(R.string.settings_about_build, AppInfo.gitHash),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -258,7 +263,7 @@ fun AboutContent(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "查看最新版本",
+                                text = stringResource(R.string.settings_about_latest_release),
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -266,11 +271,12 @@ fun AboutContent(
                     }
                 }
             
-            SettingsSection(title = "项目与开源") {
+            SettingsSection(titleRes = R.string.settings_about_project_section, searchKey = SettingsAnchors.AboutProjectSection) {
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Code,
-                    title = "开源仓库",
+                    titleRes = R.string.settings_about_repo_title,
                     subtitle = "github.com/Cyletix/CyIME",
+                    searchKey = SettingsAnchors.AboutRepo,
                     onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME") },
                     trailing = {
                         Icon(
@@ -288,8 +294,9 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.BugReport,
-                    title = "GitHub Issues",
-                    subtitle = "公开缺陷追踪与功能建议",
+                    titleRes = R.string.settings_about_github_issues_title,
+                    subtitleRes = R.string.settings_about_github_issues_summary,
+                    searchKey = SettingsAnchors.AboutGithubIssues,
                     onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME/issues") },
                     trailing = {
                         Icon(
@@ -307,8 +314,9 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.PersonOutline,
-                    title = "开发者主页",
+                    titleRes = R.string.settings_about_developer_title,
                     subtitle = "Cyletix · github.com/Cyletix",
+                    searchKey = SettingsAnchors.AboutDeveloper,
                     onClick = { uriHandler.openUri("https://github.com/Cyletix") },
                     trailing = {
                         Icon(
@@ -323,11 +331,12 @@ fun AboutContent(
 
             AppUpdateSection()
 
-            SettingsSection(title = "更新与诊断") {
+            SettingsSection(titleRes = R.string.settings_about_diagnostics_section, searchKey = SettingsAnchors.AboutDiagnosticsSection) {
                 AboutSettingsRow(
                     icon = Icons.TwoTone.NewReleases,
-                    title = "更新内容",
-                    subtitle = "本机内置各版本更新说明与提示开关",
+                    titleRes = R.string.settings_about_release_notes_title,
+                    subtitleRes = R.string.settings_about_release_notes_summary,
+                    searchKey = SettingsAnchors.AboutReleaseNotes,
                     onClick = onNavigateToReleaseNotes
                 )
                 HorizontalDivider(
@@ -337,8 +346,9 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Feedback,
-                    title = "问题反馈",
-                    subtitle = "提交 GitHub Issue 或导出脱敏诊断包",
+                    titleRes = R.string.settings_about_feedback_title,
+                    subtitleRes = R.string.settings_about_feedback_summary,
+                    searchKey = SettingsAnchors.AboutFeedback,
                     onClick = onNavigateToFeedback
                 )
                 HorizontalDivider(
@@ -348,8 +358,9 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Storage,
-                    title = "存储空间",
-                    subtitle = "查看运行内存、本地存储占用并按项清理",
+                    titleRes = R.string.settings_about_storage_title,
+                    subtitleRes = R.string.settings_about_storage_summary,
+                    searchKey = SettingsAnchors.AboutStorageSpace,
                     onClick = onNavigateToStorageSpace
                 )
                 HorizontalDivider(
@@ -359,8 +370,9 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.BugReport,
-                    title = "日志查看器",
-                    subtitle = "查看或导出本机运行与崩溃日志",
+                    titleRes = R.string.settings_about_log_viewer_title,
+                    subtitleRes = R.string.settings_about_log_viewer_summary,
+                    searchKey = SettingsAnchors.AboutLogViewer,
                     onClick = onNavigateToLogViewer
                 )
                 HorizontalDivider(
@@ -370,8 +382,9 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Description,
-                    title = "使用文档",
-                    subtitle = "查看在线功能说明与常见问题",
+                    titleRes = R.string.settings_about_docs_title,
+                    subtitleRes = R.string.settings_about_docs_summary,
+                    searchKey = SettingsAnchors.AboutDocs,
                     onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME/blob/main/docs/usage.md") },
                     trailing = {
                         Icon(
@@ -390,8 +403,9 @@ fun AboutContent(
                     )
                     SettingsToggleItem(
                         icon = Icons.TwoTone.BugReport,
-                        title = "调试日志",
-                        subtitle = "记录详细调试信息用于本机排查",
+                        titleRes = R.string.settings_about_verbose_logging_title,
+                        subtitleRes = R.string.settings_about_verbose_logging_summary,
+                        searchKey = SettingsAnchors.AboutVerboseLogging,
                         checked = verboseLoggingEnabled,
                         onCheckedChange = { enabled ->
                             verboseLoggingEnabled = enabled
@@ -402,11 +416,12 @@ fun AboutContent(
                 }
             }
 
-            SettingsSection(title = "许可与声明") {
+            SettingsSection(titleRes = R.string.settings_about_legal_section, searchKey = SettingsAnchors.AboutLegalSection) {
                 AboutSettingsRow(
                     icon = Icons.TwoTone.PrivacyTip,
-                    title = "隐私策略",
-                    subtitle = "本地处理边界、可选联网功能与数据同步说明",
+                    titleRes = R.string.settings_about_privacy_title,
+                    subtitleRes = R.string.settings_about_privacy_summary,
+                    searchKey = SettingsAnchors.AboutPrivacy,
                     onClick = onNavigateToPrivacy
                 )
                 HorizontalDivider(
@@ -416,8 +431,9 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Description,
-                    title = "开源许可证",
-                    subtitle = "GNU GPLv3 及第三方开源组件许可清单",
+                    titleRes = R.string.settings_about_licenses_title,
+                    subtitleRes = R.string.settings_about_licenses_summary,
+                    searchKey = SettingsAnchors.AboutLicenses,
                     onClick = onNavigateToLicenses
                 )
                 HorizontalDivider(
@@ -427,8 +443,9 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Favorite,
-                    title = "鸣谢",
-                    subtitle = "上游项目、词库方案与社区贡献致谢",
+                    titleRes = R.string.settings_about_credits_title,
+                    subtitleRes = R.string.settings_about_credits_summary,
+                    searchKey = SettingsAnchors.AboutCredits,
                     onClick = onNavigateToCredits
                 )
                 if (!BuildConfig.ELDER) {
@@ -439,8 +456,9 @@ fun AboutContent(
                     )
                     SettingsToggleItem(
                         icon = Icons.TwoTone.EmojiEmotions,
-                        title = "启用开屏广告",
-                        subtitle = "",
+                        titleRes = R.string.settings_about_launch_ad_title,
+                        subtitleRes = 0,
+                        searchKey = SettingsAnchors.AboutLaunchAd,
                         checked = launchAdEgg,
                         onCheckedChange = { enabled ->
                             launchAdEgg = enabled
@@ -465,13 +483,17 @@ fun AboutContent(
                             .padding(16.dp)
                     ) {
                         Text(
-                            text = "设备信息",
+                            text = stringResource(R.string.settings_about_device_info_section),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        InfoRow(label = "系统版本", value = AppInfo.androidVersion)
-                        InfoRow(label = "设备型号", value = AppInfo.deviceModel)
+                        InfoRow(label = stringResource(R.string.settings_about_system_version_label), value = AppInfo.androidVersion)
+                        InfoRow(
+                            label = stringResource(R.string.settings_about_device_model_label),
+                            value = AppInfo.deviceModel,
+                            modifier = Modifier.testTag("about-device-model"),
+                        )
                     }
                 }
         }
@@ -480,15 +502,18 @@ fun AboutContent(
 
 @Composable
 private fun AboutSettingsRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
+    icon: ImageVector,
+    @StringRes titleRes: Int,
+    @StringRes subtitleRes: Int = 0,
     subtitle: String? = null,
+    searchKey: String,
     onClick: () -> Unit,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
 ) {
+    val resolvedSubtitle = subtitle ?: if (subtitleRes != 0) stringResource(subtitleRes) else null
     Row(
         modifier = Modifier
-            .settingsSearchAnchor(title)
+            .settingsSearchAnchor(searchKey)
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(16.dp),
@@ -511,13 +536,13 @@ private fun AboutSettingsRow(
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = title,
+                text = stringResource(titleRes),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium
             )
-            if (!subtitle.isNullOrBlank()) {
+            if (!resolvedSubtitle.isNullOrBlank()) {
                 Text(
-                    text = subtitle,
+                    text = resolvedSubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -537,9 +562,9 @@ private fun AboutSettingsRow(
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+private fun InfoRow(label: String, value: String, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
@@ -566,12 +591,12 @@ fun PrivacyPolicyContent(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("隐私策略") },
+                title = { Text(stringResource(R.string.settings_about_privacy_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.common_content_desc_back),
                         )
                     }
                 },
@@ -603,45 +628,45 @@ fun PrivacyPolicyContent(
                             .padding(16.dp)
                     ) {
                         Text(
-                            text = "CyIME 隐私策略",
+                            text = stringResource(R.string.settings_about_privacy_header),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(16.dp))
 
                         PrivacySection(
-                            title = "本地处理与存储",
-                            content = "日常打字、词库、个人调频、手写识别、滑行输入、离线语音识别与拍照识字均在设备本地运行。设置、用户词库、短语与剪贴板历史默认仅保存在本机，备份文件仅导出至您手动选择的路径。您可随时在「存储空间」中查看并按项清理本地数据。"
+                            title = stringResource(R.string.settings_about_privacy_local_title),
+                            content = stringResource(R.string.settings_about_privacy_local_body),
                         )
 
                         PrivacySection(
-                            title = "可选联网服务",
-                            content = "网络权限仅用于下载输入方案与离线模型、检查与下载应用更新，以及您主动开启的联网功能。启用在线语音识别、语音 AI 文本校正或在线翻译时，相应的音频或待处理文本会发往您所配置的服务接口，其数据处理遵循对应服务商的隐私政策；未开启时不会外传任何输入音频或文本。"
+                            title = stringResource(R.string.settings_about_privacy_network_title),
+                            content = stringResource(R.string.settings_about_privacy_network_body),
                         )
 
                         PrivacySection(
-                            title = "剪贴板与跨设备同步",
-                            content = "剪贴板历史默认仅存于本机，密码与验证码等敏感记录按设置自动遮罩或定时清理。仅当您主动配置剪贴板同步时，数据才会在局域网配对设备间通过 TLS 加密直传，或经端到端加密后同步至您自行配置的 WebDAV 服务器，不经过任何第三方中转服务。"
+                            title = stringResource(R.string.settings_about_privacy_clipboard_title),
+                            content = stringResource(R.string.settings_about_privacy_clipboard_body),
                         )
 
                         PrivacySection(
-                            title = "更新检查与下载源",
-                            content = "仅当您点击「检查更新」或开启「自动检查更新」「自动更新模型」时，应用才会向 GitHub 或魔搭社区（ModelScope）查询版本号并下载对应安装包或模型文件，查询过程不包含任何个人输入内容。"
+                            title = stringResource(R.string.settings_about_privacy_updates_title),
+                            content = stringResource(R.string.settings_about_privacy_updates_body),
                         )
 
                         PrivacySection(
-                            title = "诊断反馈与自愿贡献",
-                            content = "「问题反馈」与「记录日志」仅在您手动开启时记录运行状态，按键与输入正文在落盘前即做脱敏替换；日志默认仅存于本机，只有在您主动分享诊断文件或跳转提交 GitHub Issue 时才会对外发出。「手写贡献」「贡献滑行轨迹」「贡献词库」与「错词反馈」均默认关闭，仅在您明确勾选条目或同意 CC0 1.0 协议后上传所选样本，日常输入原文绝不自动上传。"
+                            title = stringResource(R.string.settings_about_privacy_feedback_title),
+                            content = stringResource(R.string.settings_about_privacy_feedback_body),
                         )
 
                         PrivacySection(
-                            title = "开源可审计",
-                            content = "CyIME 基于 GNU GPLv3 协议开源，完整源代码公开于 GitHub，任何人均可通过源码核验上述本地存储与网络传输行为。"
+                            title = stringResource(R.string.settings_about_privacy_opensource_title),
+                            content = stringResource(R.string.settings_about_privacy_opensource_body),
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "更新日期：2026年12月10日",
+                            text = stringResource(R.string.settings_about_privacy_updated),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -681,12 +706,12 @@ fun LicensesContent(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("开源许可证") },
+                title = { Text(stringResource(R.string.settings_about_licenses_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.common_content_desc_back),
                         )
                     }
                 },
@@ -728,7 +753,7 @@ fun LicensesContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = item.name,
+                                text = if (item.nameRes != 0) stringResource(item.nameRes) else item.name,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Medium
                             )

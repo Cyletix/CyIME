@@ -1,11 +1,13 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -21,6 +23,19 @@ import androidx.compose.ui.text.withLink
  * 由 [SettingsScreen] 提供；不在设置导航图里的页面拿到 null，照旧显示成普通文字。
  */
 internal val LocalSettingsJump = staticCompositionLocalOf<((SettingsSearchEntry) -> Unit)?> { null }
+
+/** 资源化指路描述：[labelRes] 为本地化后的显示文本，[anchorId] 为稳定锚点 ID。 */
+data class JumpSpec(
+    @StringRes val labelRes: Int,
+    val anchorId: String,
+)
+
+internal fun settingsJumpByAnchorId(
+    anchorId: String,
+    index: List<SettingsSearchEntry> = SettingsSearchIndex,
+): SettingsSearchEntry? =
+    index.firstOrNull { it.anchorId == anchorId || it.entryId == anchorId || it.anchor == anchorId }
+        ?: index.firstOrNull { it.title == anchorId }
 
 private val Bracketed = Regex("「([^「」]+)」")
 
@@ -89,6 +104,44 @@ private fun settingsJumpLinks(text: String, jumps: List<String>?, linkColor: Col
 internal fun SettingsJumpText(text: String, jumps: List<String>, style: TextStyle, color: Color = Color.Unspecified,
                               modifier: Modifier = Modifier) {
     Text(settingsJumpText(text, jumps, MaterialTheme.colorScheme.primary), style = style, color = color, modifier = modifier)
+}
+
+@Composable
+internal fun settingsJumpSpecText(text: String, jumps: List<JumpSpec>, linkColor: Color): AnnotatedString {
+    val jump = LocalSettingsJump.current ?: return AnnotatedString(text)
+    if (jumps.isEmpty()) return AnnotatedString(text)
+    val style = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
+    val resolved = jumps.mapNotNull { spec ->
+        val entry = settingsJumpByAnchorId(spec.anchorId) ?: return@mapNotNull null
+        stringResource(spec.labelRes) to entry
+    }.filter { it.first.isNotEmpty() }.distinctBy { it.first }
+    return buildAnnotatedString {
+        append(text)
+        for ((label, entry) in resolved) {
+            var from = text.indexOf(label)
+            while (from >= 0) {
+                val end = from + label.length
+                addLink(LinkAnnotation.Clickable("settings-jump:${entry.anchorId ?: entry.title}", style) { jump(entry) }, from, end)
+                from = text.indexOf(label, end)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsJumpText(
+    @StringRes textRes: Int,
+    jumps: List<JumpSpec>,
+    style: TextStyle,
+    color: Color = Color.Unspecified,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.Text(
+        settingsJumpSpecText(stringResource(textRes), jumps, MaterialTheme.colorScheme.primary),
+        style = style,
+        color = color,
+        modifier = modifier,
+    )
 }
 
 /**

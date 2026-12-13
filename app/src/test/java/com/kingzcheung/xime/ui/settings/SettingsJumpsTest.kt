@@ -18,14 +18,30 @@ class SettingsJumpsTest {
     /** 页面源码里每个 `jumps = listOf(...)` 列出的指路都认得，而且确实写在那段说明的「」里。 */
     @Test fun everyListedJumpResolves() {
         val dir = java.io.File("src/main/java/com/kingzcheung/xime/ui/settings")
+        val anchorsText = java.io.File(dir, "SettingsAnchors.kt").readText()
+        val anchorMap = Regex("""const\s+val\s+(\w+)\s*=\s*"([^"]+)"""").findAll(anchorsText)
+            .associate { "SettingsAnchors.${it.groupValues[1]}" to it.groupValues[2] }
         val source = dir.listFiles { f -> f.extension == "kt" }!!.joinToString("\n") { it.readText() }
-        val labels = Regex("""(?:jumps|subtitleJumps) = listOf\(([^)]*)\)""").findAll(source)
+        // 旧式字符串指路：jumps = listOf("...")
+        val legacyLabels = Regex("""(?:jumps|subtitleJumps)\s*=\s*listOf\(((?:[^()]*))\)""").findAll(source)
             .flatMap { m -> Regex("\"([^\"]+)\"").findAll(m.groupValues[1]).map { it.groupValues[1] } }.toList()
-        assertTrue("没找到任何指路，扫描写法变了？", labels.size >= 15)
-        val missing = labels.filter { settingsJumpEntry(it) == null }
-        assertTrue("认不出：$missing", missing.isEmpty())
-        val unwritten = labels.filter { "「$it」" !in source }
+        val missingLegacy = legacyLabels.filter { settingsJumpEntry(it) == null }
+        assertTrue("认不出：$missingLegacy", missingLegacy.isEmpty())
+        val unwritten = legacyLabels.filter { "「$it」" !in source }
         assertTrue("说明里没有写成「」：$unwritten", unwritten.isEmpty())
+        // 资源化指路：JumpSpec(R.string.*, anchorIdOrConst)
+        val specTargets = Regex("""JumpSpec\(\s*R\.string\.\w+\s*,\s*([^)]+?)\s*\)""").findAll(source)
+            .mapNotNull { m ->
+                val raw = m.groupValues[1].trim()
+                when {
+                    raw.startsWith("SettingsAnchors.") -> anchorMap[raw]
+                    raw.startsWith("\"") && raw.endsWith("\"") -> raw.removeSurrounding("\"")
+                    else -> null
+                }
+            }.toList()
+        assertTrue("没找到任何指路，扫描写法变了？", legacyLabels.size + specTargets.size >= 15)
+        val missingSpecs = specTargets.filter { settingsJumpByAnchorId(it) == null }
+        assertTrue("JumpSpec 目标认不出：$missingSpecs", missingSpecs.isEmpty())
     }
 
     @Test fun keyTipJumpsResolveAndAppearInTheirText() {
@@ -60,7 +76,7 @@ class SettingsJumpsTest {
 
     @Test fun resolvesRowsGroupsAndPages() {
         val space = settingsJumpEntry("按键与手势 › 长按空格")!!
-        assertEquals("长按空格", space.anchor)
+        assertEquals(SettingsAnchors.InputSpaceHold, space.anchorId ?: space.anchor)
         assertEquals(SettingsSearchIndex.first { it.title == "按键与手势" }.target, space.target)
         // 组名：跳到那一页，亮整组。
         val delete = settingsJumpEntry("按键与手势 › 删除键")!!

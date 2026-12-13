@@ -1690,6 +1690,9 @@ internal fun pluginCategoryLabel(pluginType: String): String = when (pluginType)
     else -> "其他"
 }
 
+internal fun unknownFileNote(files: List<String>): String =
+    "输入法目录里有一份认不出版本的 ${files.joinToString("、")}，点获取可以替换"
+
 internal fun modelCategoryLabel(category: ModelCategory): String = when (category) {
     ModelCategory.CANDIDATE -> "候选增强"
     ModelCategory.ASR -> "语音"

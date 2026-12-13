@@ -9,7 +9,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -21,8 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.settings.SpellingPatches
 import com.kingzcheung.xime.ui.keyboard.InputGestureLock
@@ -51,8 +53,8 @@ internal fun DoublePinyinAuxCodeSetting(keyboardPrefs: KeyboardInputPreferences)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("double-pinyin-aux-code")) {
-        Text("形码表", style = MaterialTheme.typography.bodyLarge)
-        Text("全拼与双拼通用（26 键、14 键及自建字母/合并键）；选择形码表本身不会强制显示候选栏「辅」键，请配合下方触发方式使用。",
+        Text(stringResource(R.string.settings_aux_shape_table_title), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.settings_aux_shape_table_summary),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.selectableGroup()) {
             (listOf(null) + SpellingPatches.AuxCode.entries).forEach { code ->
@@ -78,9 +80,15 @@ internal fun DoublePinyinAuxCodeSetting(keyboardPrefs: KeyboardInputPreferences)
                     }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = selected == code, onClick = null, enabled = true)
                     Column(Modifier.weight(1f)) {
-                        Text(code?.title ?: "关", style = MaterialTheme.typography.bodyMedium)
-                        if (code != null) Text(code.example, style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(code?.titleRes() ?: R.string.settings_aux_shape_table_off),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        if (code != null) Text(
+                            stringResource(code.exampleRes()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

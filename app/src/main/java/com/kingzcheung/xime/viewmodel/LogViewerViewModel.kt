@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.util.FileLogger
 import java.io.File
 import com.kingzcheung.xime.platform.AndroidPlatform
@@ -114,7 +115,7 @@ class LogViewerViewModel(application: Application) : AndroidViewModel(applicatio
                 Log.e(TAG, "Error reading log file", e)
                 _uiState.update { it.copy(
                     isLoading = false,
-                    errorMsg = "读取日志失败: ${e.message}"
+                    errorMsg = context.getString(R.string.settings_feedback_log_read_failed, e.message.orEmpty()),
                 )}
             }
         }
@@ -185,12 +186,16 @@ class LogViewerViewModel(application: Application) : AndroidViewModel(applicatio
                 )
                 _events.emit(LogViewerEvent.ShareFile(
                     uri = uri,
-                    subject = "CyIME 日志 - ${file.name}",
+                    subject = context.getString(R.string.settings_feedback_log_share_subject, file.name),
                     mimeType = "text/plain"
                 ))
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to share log file", e)
-                _events.emit(LogViewerEvent.ShowError("分享失败: ${e.message}"))
+                _events.emit(
+                    LogViewerEvent.ShowError(
+                        context.getString(R.string.settings_feedback_share_failed, e.message.orEmpty())
+                    )
+                )
             }
         }
     }
@@ -222,7 +227,11 @@ class LogViewerViewModel(application: Application) : AndroidViewModel(applicatio
                 _events.emit(LogViewerEvent.SavedToDownloads("Download/${file.name}"))
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to save log file", e)
-                _events.emit(LogViewerEvent.ShowError("保存失败: ${e.message}"))
+                _events.emit(
+                    LogViewerEvent.ShowError(
+                        context.getString(R.string.settings_feedback_log_save_failed, e.message.orEmpty())
+                    )
+                )
             }
         }
     }

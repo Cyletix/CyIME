@@ -65,7 +65,7 @@ import java.io.File
  * 出图时再存一张选中切换到一半的画面，看过渡是否放慢到看得清。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w880dp-h3200dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w880dp-h3200dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SetupGuideRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_extensions_model_local_title">模型管理</string>
+    <string name="settings_extensions_model_installed_section">已安装模型 (<xliff:g id="count">%1$d</xliff:g>)</string>
+    <string name="settings_extensions_model_checking">正在检查已下载的模型…</string>
+    <string name="settings_extensions_model_power_note">模型在手机上运行，会耗电、发热。</string>
+    <string name="settings_extensions_model_auto_update_section">自动更新</string>
+    <string name="settings_extensions_model_auto_update_title">自动更新模型</string>
+    <string name="settings_extensions_model_auto_update_summary">有新版本时连着 Wi-Fi 自动更新</string>
+    <string name="settings_extensions_model_delete_unknown_title">删除文件</string>
+    <string name="settings_extensions_model_delete_unknown_body">删除 <xliff:g id="files">%1$s</xliff:g>？它不是 CyIME 认得的版本，删除后不能恢复。</string>
+    <string name="settings_extensions_model_unknown_file_note">输入法目录里有一份认不出版本的 <xliff:g id="files">%1$s</xliff:g>，点获取可替换</string>
+    <string name="settings_extensions_model_replace_dialog_title">替换同名文件</string>
+    <string name="settings_extensions_model_replace_dialog_body">输入法目录里已有一份 <xliff:g id="files">%1$s</xliff:g>，认不出是哪一版。替换会删掉它，换成下载的「<xliff:g id="model">%2$s</xliff:g>」。</string>
+    <string name="settings_extensions_model_delete_dialog_title">删除模型</string>
+    <string name="settings_extensions_model_delete_dialog_body">删除「<xliff:g id="model">%1$s</xliff:g>」？删除后不能恢复。</string>
+    <string name="settings_extensions_model_delete_dialog_body_with_note">删除「<xliff:g id="model">%1$s</xliff:g>」？删除后不能恢复。\n<xliff:g id="note">%2$s</xliff:g></string>
+    <string name="settings_extensions_model_delete_lang_note"><xliff:g id="language">%1$s</xliff:g>还开着，打<xliff:g id="language_again">%2$s</xliff:g>时会重新下载。</string>
+    <string name="settings_extensions_model_route_section">下载线路</string>
+    <string name="settings_extensions_model_route_auto_label"><xliff:g id="label">%1$s</xliff:g> (当前：<xliff:g id="region">%2$s</xliff:g>)</string>
+    <string name="settings_extensions_model_route_china">中国大陆</string>
+    <string name="settings_extensions_model_route_overseas">海外</string>
+    <string name="settings_extensions_model_route_note">下载失败会自动换线路。</string>
+    <string name="settings_extensions_model_region_auto_label">自动</string>
+    <string name="settings_extensions_model_region_auto_desc">按 SIM 卡、网络运营商和时区判断是否在中国大陆</string>
+    <string name="settings_extensions_model_region_china_label">中国大陆优先</string>
+    <string name="settings_extensions_model_region_china_desc">先用魔搭、HuggingFace 国内镜像等线路，失败再用原站</string>
+    <string name="settings_extensions_model_region_global_label">海外优先</string>
+    <string name="settings_extensions_model_region_global_desc">先用 GitHub、HuggingFace 等原站，失败再用国内线路</string>
+    <string name="settings_extensions_model_import_section">从本机导入</string>
+    <string name="settings_extensions_model_import_hint">选模型文件、压缩包或文件夹，自动识别所属模型。</string>
+    <string name="settings_extensions_model_import_files_action">选择文件</string>
+    <string name="settings_extensions_model_import_folder_action">选择文件夹</string>
+    <string name="settings_extensions_model_importing">正在导入…</string>
+    <string name="settings_extensions_model_builtin_ocr_name">拍照识别模型</string>
+    <string name="settings_extensions_model_builtin_ocr_detail">中文、英文 · 完整版内置，无需下载</string>
+    <string name="settings_extensions_model_version_prefix">版本 <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_delete_content_desc">删除<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_unknown_tag">认不出版本</string>
+    <string name="settings_extensions_model_unknown_detail">和「<xliff:g id="model">%1$s</xliff:g>」同名，挡着它安装</string>
+    <string name="settings_extensions_model_cat_candidate">候选增强</string>
+    <string name="settings_extensions_model_cat_asr">语音</string>
+    <string name="settings_extensions_model_cat_handwriting">手写</string>
+    <string name="settings_extensions_model_cat_speaker">声纹</string>
+    <string name="settings_extensions_model_cat_other">其他</string>
+    <string name="settings_extensions_model_installed_active_toast">已安装，已生效</string>
+    <string name="settings_extensions_model_installed_restart_toast">已安装，重新启动输入法后生效</string>
+    <string name="settings_extensions_model_downloaded_toast">模型下载完成</string>
+    <string name="settings_extensions_model_deleted_toast">模型已删除</string>
+    <string name="settings_extensions_model_delete_failed_toast">删除失败</string>
+    <string name="settings_extensions_model_deleted_short_toast">已删除</string>
+    <string name="settings_extensions_model_import_failed_toast">导入失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_installed">已导入：<xliff:g id="items">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_failed_items">导入失败：<xliff:g id="items">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_unmatched_more"><xliff:g id="items">%1$s</xliff:g> 等</string>
+    <string name="settings_extensions_model_import_unmatched"><xliff:g id="count">%1$d</xliff:g> 个文件不属于任何已知模型 (<xliff:g id="items">%2$s</xliff:g>)</string>
+    <string name="settings_extensions_model_import_none">没有找到可导入的文件</string>
+
+    <string name="settings_extensions_ocr_downloading_pct">正在下载拍照识别模型 <xliff:g id="percent">%1$d</xliff:g>%%…</string>
+    <string name="settings_extensions_ocr_downloading">正在下载拍照识别模型…</string>
+    <string name="settings_extensions_ocr_failed">下载失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_ocr_prompt">拍照识别需下载识别模型（约 <xliff:g id="size">%1$s</xliff:g>），下载后可离线使用。</string>
+    <string name="settings_extensions_models_category">模型</string>
+    <string name="settings_extensions_models_installed_title">已安装的模型</string>
+</resources>

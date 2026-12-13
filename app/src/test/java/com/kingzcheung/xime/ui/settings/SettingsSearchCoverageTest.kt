@@ -18,14 +18,21 @@ class SettingsSearchCoverageTest {
         SettingsRowScanner.scan(dir.listFiles { f -> f.extension == "kt" }!!.associate { it.name to it.readText() })
     }
     private val covered by lazy {
-        SettingsSearchIndex.flatMap { listOfNotNull(it.title, it.anchor, it.section) }.toSet()
+        SettingsSearchIndex.flatMap { listOfNotNull(it.anchorId, it.entryId, it.sectionId, it.title, it.anchor, it.section) }.toSet()
     }
 
     @Test fun scannerSeesThePages() {
         // 扫描器坏了（一行都认不出）时这一条先失败，免得下面「全都搜得到」是假的。
         assertTrue("只认出 ${rows.size} 行", rows.size > 250)
         val keys = rows.mapNotNull { it.key }.toSet()
-        for (k in listOf("笔画筛选", "声调筛选", "点按振动", "工具快捷键", "深色遮罩", "拂动提示")) assertTrue("没认出「$k」", k in keys)
+        for (k in listOf(
+            SettingsAnchors.AuxStrokeFilter,
+            SettingsAnchors.AuxToneFilter,
+            "点按振动",
+            "工具快捷键",
+            "深色遮罩",
+            "左右滑动选字母",
+        )) assertTrue("没认出「$k」", k in keys)
     }
 
     @Test fun everySettingRowIsSearchable() {

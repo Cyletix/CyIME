@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_intro">Open-source keyboard maintained by Cyletix, powered by Rime under GNU GPLv3. Core typing and local models run offline; online features connect only when enabled.</string>
+    <string name="settings_about_version">Version <xliff:g id="version_name">%1$s</xliff:g> (<xliff:g id="version_code">%2$d</xliff:g>)</string>
+    <string name="settings_about_build">Build: <xliff:g id="git_hash">%1$s</xliff:g></string>
+    <string name="settings_about_latest_release">Latest release</string>
+
+    <string name="settings_about_project_section">Project &amp; open source</string>
+    <string name="settings_about_repo_title">Source repository</string>
+    <string name="settings_about_github_issues_summary">Public bug tracker and feature requests</string>
+    <string name="settings_about_developer_title">Developer profile</string>
+
+    <string name="settings_about_diagnostics_section">Updates &amp; diagnostics</string>
+    <string name="settings_about_release_notes_title">What\'s new</string>
+    <string name="settings_about_release_notes_summary">Built-in release notes and update prompt toggle</string>
+    <string name="settings_about_feedback_title">Report a problem</string>
+    <string name="settings_about_feedback_summary">Open a GitHub Issue or export a redacted diagnostic bundle</string>
+    <string name="settings_about_storage_title">Storage</string>
+    <string name="settings_about_storage_summary">Inspect memory, local storage breakdown, and clear items</string>
+    <string name="settings_about_log_viewer_title">Log viewer</string>
+    <string name="settings_about_log_viewer_summary">View or export on-device runtime and crash logs</string>
+    <string name="settings_about_docs_title">Documentation</string>
+    <string name="settings_about_docs_summary">Online user guide and FAQ</string>
+    <string name="settings_about_verbose_logging_title">Debug logs</string>
+    <string name="settings_about_verbose_logging_summary">Record verbose debug logs for local troubleshooting</string>
+
+    <string name="settings_about_legal_section">Licenses &amp; notices</string>
+    <string name="settings_about_privacy_title">Privacy policy</string>
+    <string name="settings_about_privacy_summary">On-device boundaries, online features, and sync details</string>
+    <string name="settings_about_licenses_title">Open source licenses</string>
+    <string name="settings_about_licenses_summary">GNU GPLv3 and third-party component licenses</string>
+    <string name="settings_about_credits_title">Credits</string>
+    <string name="settings_about_credits_summary">Upstream projects, dictionary schemes, and contributors</string>
+    <string name="settings_about_launch_ad_title">Enable splash ad</string>
+
+    <string name="settings_about_device_info_section">Device info</string>
+    <string name="settings_about_system_version_label">System version</string>
+    <string name="settings_about_device_model_label">Device model</string>
+
+    <string name="settings_about_privacy_header">CyIME Privacy Policy</string>
+    <string name="settings_about_privacy_local_title">On-device processing and storage</string>
+    <string name="settings_about_privacy_local_body">Typing, dictionaries, learning, handwriting, glide typing, offline voice, and OCR run on your device. Settings, user dictionaries, phrases, and clipboard history stay local by default; backups export only to paths you choose. View or clear local data anytime in Storage.</string>
+    <string name="settings_about_privacy_network_title">Optional online services</string>
+    <string name="settings_about_privacy_network_body">Network access is used only to download schemes and models, check for updates, and run online features you enable. When online speech, AI text correction, or online translation is enabled, the relevant audio or text is sent to your configured provider; otherwise no input is sent.</string>
+    <string name="settings_about_privacy_clipboard_title">Clipboard and device sync</string>
+    <string name="settings_about_privacy_clipboard_body">Clipboard history stays on this device by default, with passwords and verification codes masked or auto-cleared per your settings. Only when you configure sync is data transferred directly between paired LAN devices over TLS or end-to-end encrypted to your own WebDAV server, with no third-party relay.</string>
+    <string name="settings_about_privacy_updates_title">Update checks and mirrors</string>
+    <string name="settings_about_privacy_updates_body">Only when you check for updates or enable automatic updates does the app query GitHub or ModelScope for versions and download packages or models, without any personal input data.</string>
+    <string name="settings_about_privacy_feedback_title">Diagnostics and voluntary contributions</string>
+    <string name="settings_about_privacy_feedback_body">Diagnostic logs record app state only when you turn them on; typed text is redacted before saving and stays local unless you share or submit a report. Handwriting, glide, dictionary contributions, and typo reports are off by default and upload only selected samples after your confirmation.</string>
+    <string name="settings_about_privacy_opensource_title">Open source and auditable</string>
+    <string name="settings_about_privacy_opensource_body">CyIME is open source under GNU GPLv3 on GitHub, so anyone can verify its local storage and network behavior.</string>
+    <string name="settings_about_privacy_updated">Last updated: December 10, 2026</string>
+
+    <string name="settings_about_license_cyime">CyIME (maintained by Cyletix)</string>
+    <string name="settings_about_license_xime">Xime (CyIME is built on it)</string>
+
+    <string name="settings_about_credits_engine">Input engine</string>
+    <string name="settings_about_credits_dictionaries_section">Dictionaries &amp; data</string>
+    <string name="settings_about_credits_models_section">Models</string>
+    <string name="settings_about_credits_design_section">Design references</string>
+    <string name="settings_about_credits_foundation_section">Foundation</string>
+    <string name="settings_about_credits_full_list_section">Full list</string>
+    <string name="settings_about_credits_readme_title">“Credits” in the README on GitHub</string>
+    <string name="settings_about_credits_readme_summary">Author, use, and license of every dependency, corpus, and model</string>
+    <string name="settings_about_credits_note">Tap an item to open its home page.</string>
+
+    <string name="settings_about_credits_author_rime">Fozhen and the Rime community</string>
+    <string name="settings_about_credits_author_lccc">Tsinghua University CoAI group</string>
+    <string name="settings_about_credits_author_mozc">Google / IPAdic / Okinawa dictionary</string>
+    <string name="settings_about_credits_author_sensevoice">Alibaba FunAudioLLM</string>
+    <string name="settings_about_credits_author_paraformer">Alibaba DAMO Academy FunASR</string>
+    <string name="settings_about_credits_author_speaker">Alibaba 3D-Speaker</string>
+    <string name="settings_about_credits_author_xiaohe">Xiaohe Yinxing</string>
+
+    <string name="settings_about_credits_name_rime_ice">rime-ice</string>
+    <string name="settings_about_credits_name_wanxiang">Wanxiang language model</string>
+    <string name="settings_about_credits_name_lccc">LCCC Chinese dialogue corpus</string>
+    <string name="settings_about_credits_name_azookey_dict">azooKey dictionary</string>
+    <string name="settings_about_credits_name_mozc_dict">Mozc dictionary</string>
+    <string name="settings_about_credits_name_cangjie5">Cangjie 5</string>
+    <string name="settings_about_credits_name_mcbopomofo">McBopomofo</string>
+    <string name="settings_about_credits_name_firefox_mt">Firefox translation models</string>
+    <string name="settings_about_credits_name_samsung">Samsung Keyboard</string>
+    <string name="settings_about_credits_name_shoudao">Shoudao Double Pinyin</string>
+    <string name="settings_about_credits_name_xiaohe">Xiaohe Double Pinyin</string>
+
+    <string name="settings_about_credits_license_funasr">FunASR model license</string>
+
+    <string name="settings_about_credits_use_opencc">Simplified/Traditional conversion</string>
+    <string name="settings_about_credits_use_sherpa">On-device speech recognition</string>
+    <string name="settings_about_credits_use_onnx">Model inference for handwriting and text recognition</string>
+    <string name="settings_about_credits_use_azookey">Japanese kana–kanji conversion</string>
+    <string name="settings_about_credits_use_slimt">Offline translation</string>
+    <string name="settings_about_credits_use_rime_ice">Pinyin dictionary and scheme</string>
+    <string name="settings_about_credits_use_wanxiang">9-key grammar boost</string>
+    <string name="settings_about_credits_use_lccc">Trained the sentence model and prediction</string>
+    <string name="settings_about_credits_use_azookey_dict">Japanese dictionary</string>
+    <string name="settings_about_credits_use_mozc">Japanese names and places</string>
+    <string name="settings_about_credits_use_jaroomaji">Japanese scheme</string>
+    <string name="settings_about_credits_use_cangjie5">Cangjie table</string>
+    <string name="settings_about_credits_use_stroke">Stroke scheme</string>
+    <string name="settings_about_credits_use_mcbopomofo">Taiwanese words and readings</string>
+    <string name="settings_about_credits_use_ecdict">Candidate Chinese–English meanings</string>
+    <string name="settings_about_credits_use_sensevoice">Speech recognition</string>
+    <string name="settings_about_credits_use_paraformer">As-you-speak speech recognition</string>
+    <string name="settings_about_credits_use_speaker">Telling speakers apart in captions</string>
+    <string name="settings_about_credits_use_ocr">Photo text recognition</string>
+    <string name="settings_about_credits_use_ochwpro">Chinese handwriting recognition</string>
+    <string name="settings_about_credits_use_firefox_mt">Offline translation (Chinese ↔ English)</string>
+    <string name="settings_about_credits_use_keyboard_ux">Keyboard interaction and look</string>
+    <string name="settings_about_credits_use_typewise">Honeycomb hexagon layout</string>
+    <string name="settings_about_credits_use_shoudao">Shoudao Double Pinyin key map</string>
+    <string name="settings_about_credits_use_xiaohe">Xiaohe Double Pinyin key map</string>
+    <string name="settings_about_credits_use_xime">CyIME is built on it</string>
+
+    <string name="settings_about_update_section">App updates</string>
+    <string name="settings_about_update_check_title">Check for updates</string>
+    <string name="settings_about_update_auto_title">Auto check updates</string>
+    <string name="settings_about_update_auto_summary">Notify about new versions without auto-downloading</string>
+    <string name="settings_about_update_switch_edition_title">Get <xliff:g id="edition">%1$s</xliff:g></string>
+    <string name="settings_about_update_switch_edition_summary"><xliff:g id="version">%1$s</xliff:g> <xliff:g id="edition">%2$s</xliff:g> <xliff:g id="size">%3$s</xliff:g>, <xliff:g id="note">%4$s</xliff:g>. Tap to download</string>
+    <string name="settings_about_update_edition_full">Full</string>
+    <string name="settings_about_update_edition_lite">Lite</string>
+    <string name="settings_about_update_edition_full_note">includes offline models</string>
+    <string name="settings_about_update_edition_lite_note">models downloaded on demand</string>
+    <string name="settings_about_update_idle_summary">Current version <xliff:g id="version">%1$s</xliff:g>. Tap to check for updates</string>
+    <string name="settings_about_update_checking_summary">Checking…</string>
+    <string name="settings_about_update_no_stable_summary">No stable releases available</string>
+    <string name="settings_about_update_up_to_date_summary">Up to date. Current <xliff:g id="current">%1$s</xliff:g>, latest stable <xliff:g id="latest">%2$s</xliff:g></string>
+    <string name="settings_about_update_available_summary"><xliff:g id="version">%1$s</xliff:g> <xliff:g id="edition">%2$s</xliff:g> <xliff:g id="size">%3$s</xliff:g>. Tap to view changes</string>
+    <string name="settings_about_update_available_private_summary"><xliff:g id="version">%1$s</xliff:g> released. Tap to view release page</string>
+    <string name="settings_about_update_available_no_pkg_summary">No compatible package for <xliff:g id="version">%1$s</xliff:g>. Tap to view release page</string>
+    <string name="settings_about_update_downloading_total_summary">Downloading <xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g>: <xliff:g id="downloaded">%3$s</xliff:g> / <xliff:g id="total">%4$s</xliff:g>. Tap to pause</string>
+    <string name="settings_about_update_downloading_summary">Downloading <xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g>: <xliff:g id="downloaded">%3$s</xliff:g>. Tap to pause</string>
+    <string name="settings_about_update_ready_summary"><xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g> downloaded. Tap to install</string>
+    <string name="settings_about_update_failed_summary"><xliff:g id="message">%1$s</xliff:g>. Tap to retry</string>
+    <string name="settings_about_update_status_checking">Checking</string>
+    <string name="settings_about_update_status_latest">Up to date</string>
+    <string name="settings_about_update_status_new">New version</string>
+    <string name="settings_about_update_status_downloading">Downloading</string>
+    <string name="settings_about_update_status_ready">Ready to install</string>
+    <string name="settings_about_update_status_failed">Failed</string>
+    <string name="settings_about_update_install_perm_toast">Allow CyIME to install apps, then tap Check for updates again</string>
+    <string name="settings_about_update_metered_dialog_title">Download on mobile data?</string>
+    <string name="settings_about_update_metered_dialog_body">Using mobile data. The <xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g> package is about <xliff:g id="size">%3$s</xliff:g>.</string>
+    <string name="settings_about_update_wait_wifi_action">Wait for Wi-Fi</string>
+    <string name="settings_about_update_available_title">CyIME <xliff:g id="version">%1$s</xliff:g> is available</string>
+    <string name="settings_about_update_notes_multi">Current version <xliff:g id="current">%1$s</xliff:g>. Tap any of the <xliff:g id="count">%2$d</xliff:g> intermediate releases, newest first, for details.</string>
+    <string name="settings_about_update_notes_single">Current version <xliff:g id="current">%1$s</xliff:g>. Changes in this release:</string>
+    <string name="settings_about_update_notes_none">Current version <xliff:g id="current">%1$s</xliff:g>, latest version <xliff:g id="latest">%2$s</xliff:g></string>
+    <string name="settings_about_update_apk_size">Download size about <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_about_update_notes_unavailable">Release notes unavailable. Tap to view the release page</string>
+    <string name="settings_about_update_open_release_action">Release page</string>
+    <string name="settings_about_update_skip_action">Skip version</string>
+    <string name="settings_about_update_later_action">Later</string>
+    <string name="settings_about_update_home_downloading_pct">Downloading <xliff:g id="percent">%1$d</xliff:g>%%. Tap to view progress in About</string>
+    <string name="settings_about_update_home_downloading">Downloading. Tap to view progress in About</string>
+    <string name="settings_about_update_home_ready">Downloaded. Tap to install from About</string>
+    <string name="settings_about_update_home_whats_new">What\'s new: <xliff:g id="summary">%1$s</xliff:g></string>
+    <string name="settings_about_update_home_current">Current version <xliff:g id="version">%1$s</xliff:g>. Tap to view changes</string>
+    <string name="settings_about_release_notes_home_title">Updated to CyIME <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_about_release_notes_home_summary">View changes in this release</string>
+    <string name="settings_about_release_notes_dismiss_content_desc">Don\'t show again for this version</string>
+    <string name="settings_about_release_notes_prompt_section">Notification settings</string>
+    <string name="settings_about_release_notes_prompt_title">Post-update prompt</string>
+    <string name="settings_about_release_notes_prompt_summary">Show what\'s new once on settings home after updating</string>
+    <string name="settings_about_release_notes_missing_title">Notes for this version aren\'t included</string>
+    <string name="settings_about_release_notes_missing_detail">View release page</string>
+    <string name="settings_about_release_notes_earlier_section">Earlier versions</string>
+    <string name="settings_about_release_notes_page_title">Release page</string>
+    <string name="settings_about_release_notes_page_detail">Notes and installers for all versions</string>
+    <string name="settings_about_release_notes_tag_current">Current version</string>
+    <string name="settings_about_release_notes_tag_newer">Newer than current</string>
+</resources>

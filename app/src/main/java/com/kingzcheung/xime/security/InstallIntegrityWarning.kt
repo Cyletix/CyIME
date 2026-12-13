@@ -1,7 +1,7 @@
 package com.kingzcheung.xime.security
 
 import androidx.compose.material3.AlertDialog
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,7 +11,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogProperties
+import com.kingzcheung.xime.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -28,16 +30,16 @@ fun InstallIntegrityWarning() {
     AlertDialog(
         onDismissRequest = { dismissed = true },
         properties = DialogProperties(dismissOnClickOutside = false),
-        title = { Text("非官方安装包") },
-        text = { Text("当前安装包未经官方签名，可能已被修改。输入法可读取输入内容，请卸载此版本并从官方下载页重新安装 CyIME。") },
+        title = { Text(stringResource(R.string.settings_guide_integrity_title)) },
+        text = { Text(stringResource(R.string.settings_guide_integrity_body)) },
         confirmButton = {
             TextButton(onClick = {
                 dismissed = true
                 runCatching { uriHandler.openUri(InstallIntegrity.DOWNLOAD_URL) }
-            }) { Text("去下载") }
+            }) { Text(stringResource(R.string.settings_guide_integrity_download_action)) }
         },
         dismissButton = {
-            TextButton(onClick = { dismissed = true }) { Text("知道了") }
+            TextButton(onClick = { dismissed = true }) { Text(stringResource(R.string.common_action_got_it)) }
         },
     )
 }

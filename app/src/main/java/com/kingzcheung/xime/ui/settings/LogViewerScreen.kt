@@ -38,7 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -49,11 +49,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.viewmodel.LogViewerEvent
 import com.kingzcheung.xime.viewmodel.LogViewerViewModel
 import java.io.File
@@ -81,14 +83,19 @@ fun LogViewerScreen(
                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         clipData = android.content.ClipData.newRawUri(null, event.uri)
                     }
-                    val chooser = android.content.Intent.createChooser(shareIntent, "分享日志")
+                    val chooser = android.content.Intent.createChooser(
+                        shareIntent,
+                        context.getString(R.string.settings_feedback_log_share_action),
+                    )
                     context.startActivity(chooser)
                 }
                 is LogViewerEvent.SavedToDownloads -> {
-                    snackbarHostState.showSnackbar(com.kingzcheung.xime.ui.i18n.UiTexts.text(context, "已保存到 ${event.path}"))
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.settings_feedback_log_saved_to, event.path)
+                    )
                 }
                 is LogViewerEvent.ShowError -> {
-                    snackbarHostState.showSnackbar(com.kingzcheung.xime.ui.i18n.UiTexts.text(context, event.message))
+                    snackbarHostState.showSnackbar(event.message)
                 }
             }
         }
@@ -99,12 +106,12 @@ fun LogViewerScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("日志查看器") },
+                title = { Text(stringResource(R.string.settings_about_log_viewer_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.common_content_desc_back),
                         )
                     }
                 },
@@ -115,24 +122,24 @@ fun LogViewerScreen(
                         IconButton(onClick = { viewModel.shareLogFile(targetFile) }) {
                             Icon(
                                 imageVector = Icons.Default.Share,
-                                contentDescription = "分享日志"
+                                contentDescription = stringResource(R.string.settings_feedback_log_share_action),
                             )
                         }
                         TextButton(onClick = { viewModel.saveToDownloads(targetFile) }) {
-                            Text("保存")
+                            Text(stringResource(R.string.common_action_save))
                         }
                     }
                     IconButton(onClick = { viewModel.loadLogFiles() }) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "刷新"
+                            contentDescription = stringResource(R.string.common_action_refresh),
                         )
                     }
                     if (uiState.logFiles.isNotEmpty()) {
                         IconButton(onClick = { viewModel.clearAllLogs() }) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = "清空所有日志"
+                                contentDescription = stringResource(R.string.settings_feedback_log_clear_all_content_desc),
                             )
                         }
                     }
@@ -169,7 +176,7 @@ fun LogViewerScreen(
                         color = MaterialTheme.colorScheme.error
                     )
                     Button(onClick = { viewModel.loadLogFiles() }) {
-                        Text("重新加载")
+                        Text(stringResource(R.string.common_action_reload))
                     }
                 }
             }
@@ -223,22 +230,22 @@ private fun LogContentSection(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onBackToList) {
-                    Text("返回列表")
+                    Text(stringResource(R.string.settings_feedback_log_back_list_action))
                 }
                 TextButton(onClick = onSave) {
-                    Text("保存")
+                    Text(stringResource(R.string.common_action_save))
                 }
                 IconButton(onClick = onShare) {
                     Icon(
                         Icons.Default.Share,
-                        contentDescription = "分享",
+                        contentDescription = stringResource(R.string.common_action_share),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Default.Delete,
-                        contentDescription = "删除此日志",
+                        contentDescription = stringResource(R.string.settings_feedback_log_delete_content_desc),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -252,7 +259,7 @@ private fun LogContentSection(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Text("日志文件为空")
+                Text(stringResource(R.string.settings_feedback_log_file_empty))
             }
         } else {
             val listState = rememberLazyListState()
@@ -264,7 +271,7 @@ private fun LogContentSection(
             ) {
                 if (isTruncated) item(key = "truncated") {
                     Text(
-                        text = "日志较大，这里只显示最后 512 KB；完整内容请分享或保存",
+                        text = stringResource(R.string.settings_feedback_log_truncated),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -321,17 +328,17 @@ private fun LogFilesList(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
                         Text(
-                            text = "暂无日志文件",
+                            text = stringResource(R.string.settings_feedback_log_none_title),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "应用运行正常，没有 WARNING 或 ERROR 日志",
+                            text = stringResource(R.string.settings_feedback_log_none_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
                         Text(
-                            text = "日志目录: ${context.filesDir.absolutePath}/logs/",
+                            text = stringResource(R.string.settings_feedback_log_dir_label, context.filesDir.absolutePath + "/logs/"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
@@ -341,7 +348,7 @@ private fun LogFilesList(
         } else {
             item {
                 Text(
-                    text = "日志文件 (${logFiles.size})",
+                    text = stringResource(R.string.settings_feedback_log_files_count, logFiles.size),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -360,7 +367,7 @@ private fun LogFilesList(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "日志位置: ${context.filesDir.absolutePath}/logs/",
+                    text = stringResource(R.string.settings_feedback_log_location_label, context.filesDir.absolutePath + "/logs/"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
@@ -417,44 +424,39 @@ private fun LogFileItem(
                     )
                 }
                 
-                val logType = when {
-                    file.name.contains("WARNING") -> "WARNING"
-                    file.name.contains("ERROR") -> "ERROR"
-                    file.name.contains("FATAL") -> "FATAL"
-                    file.name.startsWith("kime_") -> "APP日志"
-                    file.name.contains("rime.kime") -> "RIME日志"
-                    else -> "LOG"
+                val (logType, logColor) = when {
+                    file.name.contains("WARNING") -> "WARNING" to MaterialTheme.colorScheme.secondary
+                    file.name.contains("ERROR") -> "ERROR" to MaterialTheme.colorScheme.error
+                    file.name.contains("FATAL") -> "FATAL" to MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
+                    file.name.startsWith("kime_") ->
+                        stringResource(R.string.settings_feedback_log_type_app) to MaterialTheme.colorScheme.primary
+                    file.name.contains("rime.kime") ->
+                        stringResource(R.string.settings_feedback_log_type_rime) to MaterialTheme.colorScheme.tertiary
+                    else -> "LOG" to MaterialTheme.colorScheme.onSurfaceVariant
                 }
-                
+
                 Text(
                     text = logType,
                     style = MaterialTheme.typography.labelSmall,
-                    color = when (logType) {
-                        "ERROR" -> MaterialTheme.colorScheme.error
-                        "WARNING" -> MaterialTheme.colorScheme.secondary
-                        "FATAL" -> MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                        "APP日志" -> MaterialTheme.colorScheme.primary
-                        "RIME日志" -> MaterialTheme.colorScheme.tertiary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    color = logColor,
                 )
             }
             
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = onSave) {
-                    Text("保存", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.common_action_save), style = MaterialTheme.typography.labelSmall)
                 }
                 IconButton(onClick = onShare) {
                     Icon(
                         Icons.Default.Share,
-                        contentDescription = "分享",
+                        contentDescription = stringResource(R.string.common_action_share),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Default.Delete,
-                        contentDescription = "删除",
+                        contentDescription = stringResource(R.string.common_action_delete),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }

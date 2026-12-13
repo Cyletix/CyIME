@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_performance_storage_clear_dialog_title">Clear <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_performance_storage_clear_action">Clear</string>
+    <string name="settings_performance_storage_local_section">Local storage</string>
+    <string name="settings_performance_storage_scanning">Scanning…</string>
+    <string name="settings_performance_storage_excludes_app">Excludes the app itself</string>
+    <string name="settings_performance_storage_apk_size">· App binary takes <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_performance_storage_memory_section">Runtime memory</string>
+    <string name="settings_performance_storage_device_ram"><xliff:g id="avail">%1$s</xliff:g> free / <xliff:g id="total">%2$s</xliff:g> total</string>
+    <string name="settings_performance_storage_device_ram_low"><xliff:g id="avail">%1$s</xliff:g> free / <xliff:g id="total">%2$s</xliff:g> total, low memory</string>
+    <string name="settings_performance_storage_release_action">Release</string>
+    <string name="settings_performance_storage_voice_idle">Voice models aren\'t in memory</string>
+    <string name="settings_performance_storage_perf_summary">Idle timeout before unloading voice models</string>
+
+    <string name="settings_performance_proc_main">Keyboard &amp; settings</string>
+    <string name="settings_performance_proc_voice">Voice &amp; captions</string>
+    <string name="settings_performance_proc_inference">AI models</string>
+    <string name="settings_performance_proc_ocr">Text recognition</string>
+
+    <string name="settings_performance_storage_cat_models_title">Offline models</string>
+    <string name="settings_performance_storage_cat_models_summary">Sentence, handwriting, and speech models; can be re-downloaded</string>
+    <string name="settings_performance_storage_cat_models_dialog_body">Delete downloaded sentence, handwriting, and speech models? Offline features stay unavailable until re-downloaded.</string>
+
+    <string name="settings_performance_storage_cat_speech_tuning_title">Speech tuning audio</string>
+    <string name="settings_performance_storage_cat_speech_tuning_summary">Locally saved tuning audio clips; speech input is unaffected</string>
+    <string name="settings_performance_storage_cat_speech_tuning_dialog_body">Delete all saved speech tuning audio? Voice recognition is unaffected.</string>
+
+    <string name="settings_performance_storage_cat_personal_hw_title">Personal handwriting model</string>
+    <string name="settings_performance_storage_cat_personal_hw_summary">Imported personal handwriting and math models; falls back to default</string>
+    <string name="settings_performance_storage_cat_personal_hw_dialog_body">Delete imported personal handwriting and math models? Falls back to built-in or downloaded models.</string>
+
+    <string name="settings_performance_storage_cat_hw_samples_title">Handwriting samples</string>
+    <string name="settings_performance_storage_cat_hw_samples_summary">Recorded handwriting samples and prompt sets; recognition is unaffected</string>
+    <string name="settings_performance_storage_cat_hw_samples_dialog_body">Delete local handwriting training samples and external prompt sets? Exported samples and recognition are unaffected.</string>
+
+    <string name="settings_performance_storage_cat_dev_exports_title">Exports &amp; temp data</string>
+    <string name="settings_performance_storage_cat_dev_exports_summary">Exported dictionary snapshots, touch stats, and temp files</string>
+    <string name="settings_performance_storage_cat_dev_exports_dialog_body">Clear exported snapshots and temp files in external storage? Active dictionaries and settings are unaffected.</string>
+
+    <string name="settings_performance_storage_cat_saved_captions_title">Saved captions</string>
+    <string name="settings_performance_storage_cat_saved_captions_summary">Local text transcripts exported from live captions</string>
+    <string name="settings_performance_storage_cat_saved_captions_dialog_body">Delete live caption transcripts in app storage? Files in system Downloads are unaffected.</string>
+
+    <string name="settings_performance_storage_cat_schema_cache_title">Scheme compile cache</string>
+    <string name="settings_performance_storage_cat_schema_cache_summary">Compiled scheme files; rebuilt automatically on next launch</string>
+    <string name="settings_performance_storage_cat_schema_cache_dialog_body">Clear compiled scheme cache? Dictionaries and configs stay intact and rebuild on next launch.</string>
+
+    <string name="settings_performance_storage_cat_schemas_title">Schemes &amp; dictionaries</string>
+    <string name="settings_performance_storage_cat_schemas_summary">Installed schemes, personal dictionaries, and custom configs</string>
+
+    <string name="settings_performance_storage_cat_plugins_title">Plugins</string>
+    <string name="settings_performance_storage_cat_plugins_summary">Installed plugins; open plugin manager to uninstall</string>
+
+    <string name="settings_performance_storage_cat_market_packages_title">Downloaded scheme packages</string>
+    <string name="settings_performance_storage_cat_market_packages_summary">Cached scheme packages from the market; installed schemes stay intact</string>
+    <string name="settings_performance_storage_cat_market_packages_dialog_body">Delete cached scheme packages from the market? Installed schemes are unaffected.</string>
+
+    <string name="settings_performance_storage_cat_clipboard_title">Clipboard history</string>
+    <string name="settings_performance_storage_cat_clipboard_summary">Unpinned, ungrouped clipboard entries and images</string>
+    <string name="settings_performance_storage_cat_clipboard_dialog_body">Clear clipboard history? Pinned and grouped items remain; others cannot be recovered.</string>
+
+    <string name="settings_performance_storage_cat_logs_title">Logs</string>
+    <string name="settings_performance_storage_cat_logs_summary">Runtime and feedback logs (keeps today\'s active file)</string>
+    <string name="settings_performance_storage_cat_logs_dialog_body">Delete past runtime and feedback logs? Today\'s active log file is kept.</string>
+
+    <string name="settings_performance_storage_cat_cache_title">Cache</string>
+    <string name="settings_performance_storage_cat_cache_summary">Image and temporary download cache</string>
+    <string name="settings_performance_storage_cat_cache_dialog_body">Clear image and temporary file cache?</string>
+
+    <string name="settings_performance_storage_cat_speaker_title">Speaker voiceprints</string>
+    <string name="settings_performance_storage_cat_speaker_summary">Saved speaker features for live captions; rebuilt when enabled</string>
+    <string name="settings_performance_storage_cat_speaker_dialog_body">Delete saved speaker voiceprints for live captions? They rebuild when speaker separation is used.</string>
+
+    <string name="settings_performance_storage_cat_ocr_models_title">Text recognition model</string>
+    <string name="settings_performance_storage_cat_ocr_models_summary">On-device text recognition resources bundled with the app</string>
+
+    <string name="settings_performance_storage_cat_other_title">Other data</string>
+    <string name="settings_performance_storage_cat_other_summary">Settings, prediction data, and databases</string>
+
+    <string name="settings_performance_storage_clear_dialog_body_default">Clear this data item?</string>
+
+    <string name="settings_performance_storage_voice_busy_toast">Voice or captions are in use, so nothing was released</string>
+    <string name="settings_performance_storage_voice_released_mb_toast">Voice models released, freeing <xliff:g id="mb">%1$d</xliff:g> MB</string>
+    <string name="settings_performance_storage_voice_released_toast">Voice models released</string>
+    <string name="settings_performance_storage_cleared_toast"><xliff:g id="name">%1$s</xliff:g> cleared</string>
+    <string name="settings_performance_storage_clear_failed_toast">Failed to clear <xliff:g id="name">%1$s</xliff:g>; try again</string>
+    <string name="settings_performance_storage_clear_error_toast">Error clearing <xliff:g id="name">%1$s</xliff:g></string>
+</resources>

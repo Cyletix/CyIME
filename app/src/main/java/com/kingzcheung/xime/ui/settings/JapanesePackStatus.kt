@@ -2,7 +2,7 @@ package com.kingzcheung.xime.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.model.ModelDownloadState
 import com.kingzcheung.xime.model.ModelInfo
 import com.kingzcheung.xime.model.ModelManager
@@ -49,19 +51,25 @@ internal fun JapanesePackStatus(modifier: Modifier = Modifier, showReady: Boolea
     if (isReady && !showReady) return
     Column(modifier.testTag("japanese-pack-status")) {
         val text = when {
-            isReady -> "日语已装好，在「语言与方案」里开关。"
-            downloading != null -> if (downloading.progress > 0f) "正在下载日语词库 ${(downloading.progress * 100).toInt()}%…" else "正在下载日语词库…"
-            failed != null -> "日语词库下载失败：${failed.message}"
-            missing.isEmpty() -> "正在准备日语词库…"
+            isReady -> stringResource(R.string.settings_language_ja_ready)
+            downloading != null -> if (downloading.progress > 0f) {
+                stringResource(R.string.settings_language_ja_downloading_pct, (downloading.progress * 100).toInt())
+            } else {
+                stringResource(R.string.settings_language_ja_downloading)
+            }
+            failed != null -> stringResource(R.string.settings_language_ja_failed, failed.message)
+            missing.isEmpty() -> stringResource(R.string.settings_language_ja_preparing)
             // 1.16 起轻量版的日语手写模板也是下载的：只缺它时日语打字不受影响。
             missing.all { it.id == com.kingzcheung.xime.model.BuiltinModelCatalog.JAPANESE_HANDWRITING } ->
-                "日语手写要先下载假名模板（约 ${formatModelMegabytes(JapanesePack.downloadBytes(missing))}）。"
-            else -> "日语要先下载词库（约 ${formatModelMegabytes(JapanesePack.downloadBytes(missing))}）。"
+                stringResource(R.string.settings_language_ja_need_hw, formatModelMegabytes(JapanesePack.downloadBytes(missing)))
+            else -> stringResource(R.string.settings_language_ja_need_dict, formatModelMegabytes(JapanesePack.downloadBytes(missing)))
         }
         Text(text, style = MaterialTheme.typography.bodySmall,
             color = if (failed != null && downloading == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         if (!isReady && downloading == null && missing.isNotEmpty()) {
-            TextButton(onClick = { JapanesePack.request(context) }) { Text(if (failed != null) "重试" else "下载") }
+            TextButton(onClick = { JapanesePack.request(context) }) {
+                Text(stringResource(if (failed != null) R.string.common_action_retry else R.string.common_action_download))
+            }
         }
     }
 }

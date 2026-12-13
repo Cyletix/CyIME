@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_home_typing_stats_title">Typing stats</string>
+    <string name="settings_home_typing_stats_summary">Counts characters, speed, and keys per character locally; no content recorded</string>
+    <string name="settings_home_today_chars"><xliff:g id="count">%1$s</xliff:g> chars today</string>
+    <string name="settings_home_search_hint">Search settings, e.g. “flick”, “hold”, “text size”</string>
+    <string name="settings_home_search_empty">No settings found for “<xliff:g id="query">%1$s</xliff:g>”</string>
+    <string name="settings_home_search_results_section">Search results</string>
+
+    <string name="settings_home_sentence_model_dialog_title">Download sentence model</string>
+    <string name="settings_home_sentence_model_dialog_body">Improves long-sentence accuracy for 9-key, 14-key, and double pinyin. Needs download in the Lite edition.</string>
+    <string name="settings_home_sentence_model_lite_action">Compact model<xliff:g id="size">%1$s</xliff:g> (recommended)</string>
+    <string name="settings_home_sentence_model_lite_summary">Downloads fast, same typing speed, much higher accuracy.</string>
+    <string name="settings_home_sentence_model_full_action">Full model<xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_home_sentence_model_full_summary">Higher accuracy, especially on 9-key and 14-key; best downloaded on Wi-Fi.</string>
+</resources>

@@ -1,6 +1,8 @@
 package com.kingzcheung.xime.ui.settings
 
 import com.kingzcheung.xime.ui.theme.LocalSelectedCandidateWeight
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +48,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.ui.keyboard.preeditTabOutline
@@ -65,8 +68,15 @@ import com.kingzcheung.xime.ui.keyboard.legibleForTheme
 
 @Composable
 fun SettingsSection(
+    @StringRes titleRes: Int,
+    searchKey: String,
+    content: @Composable ColumnScope.() -> Unit,
+) = SettingsSection(title = stringResource(titleRes), searchKey = searchKey, content = content)
+
+@Composable
+fun SettingsSection(
     title: String,
-    /** 设置搜索跳转用的定位名；标题随界面语言翻译时传中文原名，搜索仍能找到这里。 */
+    /** 设置搜索跳转用的定位名；标题随界面语言翻译时传稳定锚点 ID 或中文原名，搜索仍能找到这里。 */
     searchKey: String = title,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -113,11 +123,29 @@ internal fun SettingsRowDivider(modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 }
 
+@Composable
+internal fun SettingsGroupTitle(@StringRes titleRes: Int, modifier: Modifier = Modifier) =
+    SettingsGroupTitle(title = stringResource(titleRes), modifier = modifier)
+
 /** 卡片上方的组名，和 [SettingsSection] 的标题同一个样子。 */
 @Composable
 internal fun SettingsGroupTitle(title: String, modifier: Modifier = Modifier) {
     Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
         modifier = modifier.padding(top = 8.dp, bottom = 8.dp))
+}
+
+@Composable
+internal fun SettingsNote(
+    @StringRes textRes: Int,
+    modifier: Modifier = Modifier,
+    jumps: List<JumpSpec> = emptyList(),
+) {
+    androidx.compose.material3.Text(
+        settingsJumpSpecText(stringResource(textRes), jumps, MaterialTheme.colorScheme.primary),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+    )
 }
 
 /** 卡片下面的一句说明：小字、次要色。提醒色只留给真正的警告。[jumps] 里列出的「」指路点一下跳到那一项（见 [settingsJumpText]）。 */
@@ -126,6 +154,21 @@ internal fun SettingsNote(text: String, modifier: Modifier = Modifier, jumps: Li
     Text(settingsJumpText(text, jumps, MaterialTheme.colorScheme.primary), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.padding(horizontal = 4.dp, vertical = 4.dp))
 }
+
+@Composable
+internal fun SettingsListRow(
+    @StringRes titleRes: Int,
+    @StringRes detailRes: Int = 0,
+    modifier: Modifier = Modifier,
+    detailColor: Color = Color.Unspecified,
+    trailing: @Composable () -> Unit = {},
+) = SettingsListRow(
+    title = stringResource(titleRes),
+    detail = if (detailRes != 0) stringResource(detailRes) else "",
+    modifier = modifier,
+    detailColor = detailColor,
+    trailing = trailing,
+)
 
 /** 卡片里的一行：标题、灰色第二行，右边放这一行的开关或按钮。和 [SettingsItem] 同样的字号字重，只是不带图标。 */
 @Composable
@@ -143,6 +186,27 @@ internal fun SettingsListRow(title: String, detail: String, modifier: Modifier =
         trailing()
     }
 }
+
+@Composable
+fun SettingsItem(
+    icon: ImageVector,
+    @StringRes titleRes: Int,
+    @StringRes subtitleRes: Int = 0,
+    searchKey: String,
+    onClick: () -> Unit,
+    showArrow: Boolean = false,
+    status: String? = null,
+    statusTone: SettingsStatusTone = SettingsStatusTone.NEUTRAL,
+) = SettingsItem(
+    icon = icon,
+    title = stringResource(titleRes),
+    subtitle = if (subtitleRes != 0) stringResource(subtitleRes) else "",
+    onClick = onClick,
+    showArrow = showArrow,
+    status = status,
+    statusTone = statusTone,
+    searchKey = searchKey,
+)
 
 @Composable
 fun SettingsItem(
@@ -224,6 +288,41 @@ private fun SettingsStatusTone.color(): Color {
 @Composable
 fun SettingsToggleItem(
     icon: ImageVector,
+    @StringRes titleRes: Int,
+    @StringRes subtitleRes: Int = 0,
+    searchKey: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    onClick: (() -> Unit)? = null,
+    showArrow: Boolean = false,
+    lockMessage: String? = null,
+    lockJumps: List<JumpSpec> = emptyList(),
+    subtitleJumps: List<String> = emptyList(),
+    subtitleJumpSpecs: List<JumpSpec> = emptyList(),
+    costItem: com.kingzcheung.xime.settings.PerformanceCosts.Item? = null,
+    extraCost: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+) = SettingsToggleItem(
+    icon = icon,
+    title = stringResource(titleRes),
+    subtitle = if (subtitleRes != 0) stringResource(subtitleRes) else "",
+    checked = checked,
+    onCheckedChange = onCheckedChange,
+    onClick = onClick,
+    showArrow = showArrow,
+    lockMessage = lockMessage,
+    lockJumps = lockJumps,
+    searchKey = searchKey,
+    subtitleJumps = subtitleJumps,
+    subtitleJumpSpecs = subtitleJumpSpecs,
+    costItem = costItem,
+    extraCost = extraCost,
+    enabled = enabled,
+)
+
+@Composable
+fun SettingsToggleItem(
+    icon: ImageVector,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -232,10 +331,12 @@ fun SettingsToggleItem(
     showArrow: Boolean = false,
     /** 被别的设置锁住时的原因（如「已被『按键角标的符号和数字：长按输入』锁定」）：开关置灰不可点，并在说明下显示这句。 */
     lockMessage: String? = null,
+    lockJumps: List<JumpSpec> = emptyList(),
     /** 搜索定位用的名字，见 [SettingsSection]。 */
     searchKey: String = title,
     /** 说明里可点的「」指路，见 [settingsJumpText]。 */
     subtitleJumps: List<String> = emptyList(),
+    subtitleJumpSpecs: List<JumpSpec> = emptyList(),
     /** 耗性能的开关：说明下面多一行实测代价（没测过不显示），见 [PerformanceCostNote]。 */
     costItem: com.kingzcheung.xime.settings.PerformanceCosts.Item? = null,
     /** [costItem] 下面再加的代价行（如同一组模糊音在九键上的代价）。 */
@@ -280,11 +381,18 @@ fun SettingsToggleItem(
             )
             // 说明为空时不占一行（如「启用开屏广告」，用户 11-16 要求不写说明）。
             if (subtitle.isNotEmpty()) Text(
-                text = settingsJumpText(subtitle, subtitleJumps, MaterialTheme.colorScheme.primary),
+                text = if (subtitleJumpSpecs.isNotEmpty()) {
+                    settingsJumpSpecText(subtitle, subtitleJumpSpecs, MaterialTheme.colorScheme.primary)
+                } else {
+                    settingsJumpText(subtitle, subtitleJumps, MaterialTheme.colorScheme.primary)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (lockMessage != null) SettingsLockNote(lockMessage)
+            if (lockMessage != null) {
+                if (lockJumps.isEmpty()) SettingsLockNote(lockMessage)
+                else SettingsLockNote(lockMessage, lockJumps)
+            }
             costItem?.let { PerformanceCostNote(it) }
             extraCost?.invoke()
         }
@@ -325,6 +433,35 @@ internal fun settingsSwitchColors(): SwitchColors {
         disabledUncheckedTrackColor = faded(scheme.surfaceContainerHighest),
         disabledUncheckedIconColor = faded(scheme.surfaceContainerHighest),
         disabledUncheckedBorderColor = faded(scheme.outline),
+    )
+}
+
+@Composable
+fun SettingsLockNote(
+    message: String,
+    jumps: List<JumpSpec>,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.Text(
+        settingsJumpSpecText(message, jumps, MaterialTheme.colorScheme.error),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = modifier.padding(top = 2.dp).testTag("settings-lock:$message"),
+    )
+}
+
+@Composable
+fun SettingsLockNote(
+    @StringRes messageRes: Int,
+    jumps: List<JumpSpec> = emptyList(),
+    modifier: Modifier = Modifier,
+) {
+    val message = stringResource(messageRes)
+    androidx.compose.material3.Text(
+        settingsJumpSpecText(message, jumps, MaterialTheme.colorScheme.error),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = modifier.padding(top = 2.dp).testTag("settings-lock:$message"),
     )
 }
 

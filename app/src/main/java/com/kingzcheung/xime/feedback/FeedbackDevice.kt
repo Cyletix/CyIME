@@ -13,6 +13,9 @@ import com.kingzcheung.xime.platform.AndroidPlatform
  * 在录完的那一刻取一次，存进那段日志的 device.json（之后改了设置，发出去的还是出问题时的样子）。
  */
 object FeedbackDevice {
+    const val KEY_DEVICE = "机型"
+    const val KEY_SYSTEM = "系统"
+
     /** 带进「键盘设置」的几份设置文件：主设置、语音模型选择。别的（剪贴板、配对、插件配置）不带。 */
     private val PREFS = listOf("kime_settings" to "", "asr_model" to "asr_model.")
 

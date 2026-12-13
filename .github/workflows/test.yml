@@ -74,6 +74,20 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Check i18n resources and migrated files
+        run: |
+          python3 tools/i18n/check_resources.py
+          python3 tools/i18n/check_hardcoded_zh.py
+          python3 tools/i18n/audit_copy.py --report build/i18n/copy-audit.tsv
+
+      - name: Upload i18n copy audit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: i18n-copy-audit
+          path: build/i18n/copy-audit.tsv
+          retention-days: 7
+
       - name: Run Unit Tests
         run: ./gradlew :app:testDebugUnitTest :plugin-core:testDebugUnitTest --no-daemon
         

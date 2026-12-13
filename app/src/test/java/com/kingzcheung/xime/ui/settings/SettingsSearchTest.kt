@@ -273,11 +273,23 @@ class SettingsSearchTest {
         val typoTitles = java.io.File("src/main/java/com/kingzcheung/xime/settings/SpellingPatches.kt")
         // 语音转文本页每种语言一组，标题按 "${language.displayName}语音" 拼出来（中文语音、英文语音…）。
         val speechSections = com.kingzcheung.xime.settings.InputLanguage.speech.joinToString("\n") { "\"${it.displayName}语音\"" }
-        val source = (dir.listFiles { f -> f.extension == "kt" && f.name != "SettingsSearch.kt" }!! + typoTitles)
-            .joinToString("\n") { it.readText() } + "\n" + speechSections
-        val missing = SettingsSearchIndex.flatMap { listOfNotNull(it.anchor, it.section) }.distinct()
+        val source = (dir.listFiles { f ->
+            f.extension == "kt" && f.name != "SettingsSearch.kt" && f.name != "SettingsAnchors.kt"
+        }!! + typoTitles).joinToString("\n") { it.readText() } + "\n" + speechSections
+        val anchorsSource = java.io.File("src/main/java/com/kingzcheung/xime/ui/settings/SettingsAnchors.kt").readText()
+        val constByValue = Regex("""const\s+val\s+(\w+)\s*=\s*"([^"]+)"""").findAll(anchorsSource)
+            .associate { it.groupValues[2] to "SettingsAnchors.${it.groupValues[1]}" }
+
+        val missingLegacy = SettingsSearchIndex.flatMap { listOfNotNull(it.anchor, it.section) }.distinct()
             .filter { "\"$it\"" !in source }
-        assertTrue("页面上找不到：$missing", missing.isEmpty())
+        assertTrue("页面上找不到：$missingLegacy", missingLegacy.isEmpty())
+
+        val missingIds = SettingsSearchIndex.flatMap { listOfNotNull(it.anchorId, it.sectionId) }.distinct()
+            .filter { id ->
+                val constRef = constByValue[id]
+                (constRef == null || constRef !in source) && "\"$id\"" !in source
+            }
+        assertTrue("页面上找不到锚点 ID：$missingIds", missingIds.isEmpty())
     }
 
     @Test fun focusPrefersTheRowAndFallsBackToItsGroup() {
@@ -291,12 +303,12 @@ class SettingsSearchTest {
         // 行和组都在：组让给行，行亮一次后请求清空。
         SettingsSearchFocus.open(entry)
         val second = SettingsSearchFocus.request!!
-        SettingsSearchFocus.register("移动光标时振动")
+        SettingsSearchFocus.register(SettingsAnchors.InputCursorStepHaptic)
         assertFalse(SettingsSearchFocus.claim("光标与空格", second))
-        assertTrue(SettingsSearchFocus.claim("移动光标时振动", second))
-        assertFalse(SettingsSearchFocus.claim("移动光标时振动", second))
+        assertTrue(SettingsSearchFocus.claim(SettingsAnchors.InputCursorStepHaptic, second))
+        assertFalse(SettingsSearchFocus.claim(SettingsAnchors.InputCursorStepHaptic, second))
         SettingsSearchFocus.unregister("光标与空格")
-        SettingsSearchFocus.unregister("移动光标时振动")
+        SettingsSearchFocus.unregister(SettingsAnchors.InputCursorStepHaptic)
         // 整页条目不带定位。
         SettingsSearchFocus.open(SettingsSearchIndex.first { it.title == "主题与外观" })
         assertNull(SettingsSearchFocus.request)
@@ -324,5 +336,25 @@ class SettingsSearchTest {
         // 中文照样能搜，没有英文表时英文词搜不到页面标题。
         assertTrue(searchSettings("主题", english = english).any { it.title == "主题与外观" })
         assertFalse(searchSettings("appearance").any { it.title == "主题与外观" })
+        // 已迁移到资源 key 的条目通过 resolveString 可不依赖 en.tsv 按英文检索。
+        val fakeEn = mapOf(
+            com.kingzcheung.xime.R.string.settings_home_typing_stats_title to "Typing stats",
+            com.kingzcheung.xime.R.string.section_smart to "Smart",
+            com.kingzcheung.xime.R.string.settings_app_language to "Language · 语言",
+            com.kingzcheung.xime.R.string.section_system to "System",
+            com.kingzcheung.xime.R.string.item_other_title to "More settings",
+            com.kingzcheung.xime.R.string.item_about_title to "About CyIME",
+            com.kingzcheung.xime.R.string.settings_about_feedback_title to "Report a problem",
+            com.kingzcheung.xime.R.string.settings_about_storage_title to "Storage",
+            com.kingzcheung.xime.R.string.settings_about_github_issues_title to "GitHub Issues",
+        )
+        val resResults = searchSettings("Typing stats", resolveString = { fakeEn[it].orEmpty() })
+        assertTrue(resResults.any { it.entryId == SettingsAnchors.HomeTypingStats })
+        val langResults = searchSettings("More settings", resolveString = { fakeEn[it].orEmpty() })
+        assertTrue(langResults.any { it.anchorId == SettingsAnchors.OtherAppLanguage })
+        val feedbackResults = searchSettings("Report a problem", resolveString = { fakeEn[it].orEmpty() })
+        assertTrue(feedbackResults.any { it.entryId == SettingsAnchors.AboutFeedback })
+        val issuesResults = searchSettings("GitHub Issues", resolveString = { fakeEn[it].orEmpty() })
+        assertTrue(issuesResults.any { it.anchorId == SettingsAnchors.FeedbackGithubIssues })
     }
 }

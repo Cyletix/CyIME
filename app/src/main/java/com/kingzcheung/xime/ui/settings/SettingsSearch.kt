@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -57,7 +58,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 
 /**
  * 设置搜索的一条索引：[title] 是页面上的原名，[path] 是去那里的路径，[target] 是导航路由，
@@ -72,6 +75,11 @@ internal data class SettingsSearchEntry(
     val keywords: String = "",
     val anchor: String? = title,
     val section: String? = null,
+    @StringRes val titleRes: Int = 0,
+    val pathRes: List<Int> = emptyList(),
+    val anchorId: String? = null,
+    val entryId: String? = anchorId,
+    val sectionId: String? = null,
 )
 
 /** 字幕插件的那一页（字幕的设置都在这里）。 */
@@ -141,71 +149,88 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
     val layoutIndex = SettingsRoutes.LayoutDisplay
     val gesturePage = layoutPage("gestures")
     val candidatePage = layoutPage("candidates")
-    fun page(title: String, path: String, target: String, keywords: String) =
-        SettingsSearchEntry(title, path, target, keywords, anchor = null)
+    fun page(
+        title: String,
+        path: String,
+        target: String,
+        keywords: String,
+        @StringRes titleRes: Int = 0,
+        pathRes: List<Int> = emptyList(),
+        entryId: String? = null,
+    ) = SettingsSearchEntry(
+        title = title,
+        path = path,
+        target = target,
+        keywords = keywords,
+        anchor = null,
+        titleRes = titleRes,
+        pathRes = pathRes,
+        anchorId = null,
+        entryId = entryId,
+    )
     listOf(
         // 首页入口（整页）
-        page("语言与方案", input, "languages", "语言 输入方案 键盘布局 切换方式 双拼 五笔 形码 笔画 仓颉 速成 注音 大千 日语 英语 九键 26键 14键 语言管理 中文 日文 英文 拼音 导入方案的语言 未标注语言 方案语言"),
-        page("键盘布局", input, layoutIndex, "布局 26键 九键 14键 布局与显示 自定义布局 按键符号 分体"),
-        page("按键与手势", input, gesturePage, "手势 角标 光标 空格 长按 上滑 下滑 滑动"),
+        page("语言与方案", input, "languages", "语言 输入方案 键盘布局 切换方式 双拼 五笔 形码 笔画 仓颉 速成 注音 大千 日语 英语 九键 26键 14键 语言管理 中文 日文 英文 拼音 导入方案的语言 未标注语言 方案语言 languages input methods schemes", R.string.item_languages_title, listOf(R.string.section_input), SettingsAnchors.HomeLanguages),
+        page("键盘布局", input, layoutIndex, "布局 26键 九键 14键 布局与显示 自定义布局 按键符号 分体 keyboard layout", R.string.item_layouts_title, listOf(R.string.section_input), SettingsAnchors.HomeLayouts),
+        page("按键与手势", input, gesturePage, "手势 角标 光标 空格 长按 上滑 下滑 滑动 keys gestures", R.string.item_gestures_title, listOf(R.string.section_input), SettingsAnchors.HomeGestures),
         page("按键技巧", gestures, layoutPage("key_tips"), "技巧 说明 教程 帮助 Shift Ctrl 大写 锁定 快捷键 复制 粘贴 隐藏 功能 拖动 九键 数字键"),
-        page("物理键盘", input, SettingsRoutes.HardwareKeyboard, "实体键盘 蓝牙键盘 外接键盘 硬键盘 语言切换快捷键 候选跟随 浮条 浮窗"),
-        page("主题与外观", look, SettingsRoutes.Theme, "主题 皮肤 颜色 配色 深色 浅色 夜间 玻璃 背景 外观 视觉样式 定制"),
-        page("候选词", look, candidatePage, "候选 候选栏 字号 候选注释 每页候选数"),
-        page("按键效果", look, SettingsRoutes.KeyEffect, "按键音 声音 音效 振动 震动 反馈 发光 动画 炫光"),
-        page("词库", smart, SettingsRoutes.Dictionary, "我的短语 导入的词库 分类词库 删掉的候选 查词 个人词库 用户词 自定义短语 方案词库 词典 词库管理 导入词库"),
-        page("智能联想", smart, SettingsRoutes.SmartPrediction, "中文联想 英文联想 中英文联想 分开 预测 个人学习 下一个词"),
-        page("语音转文本", smart, SettingsRoutes.SpeechToText, "语音 识别 麦克风 说话 听写 在线 本地 语音输入 开关 字幕 语音在哪 语音输入在哪 怎么说话"),
-        page("手写", smart, SettingsRoutes.Handwriting, "手写 写字 笔迹 公式 手写模型"),
-        page("剪贴板", system, SettingsRoutes.ClipboardPanel, "剪贴板 剪贴板面板 剪贴板与同步 菜单 更多 设置 面板 验证码 短信 复制"),
-        page("扩展", system, SettingsRoutes.Market, "下载 输入方案 模型 插件 商店 扩展商店"),
-        page("其他设置", system, SettingsRoutes.Other, "其他 更多 备份 性能 省电 界面语言 显示语言 Language"),
-        SettingsSearchEntry("界面语言", other, SettingsRoutes.Other, "界面语言 显示语言 语言 中文 英文 English Language 设置语言 菜单语言"),
-        page("备份与恢复", other, SettingsRoutes.Backup, "备份 恢复 导出 导入 本地备份 换机 迁移"),
+        page("物理键盘", input, SettingsRoutes.HardwareKeyboard, "实体键盘 蓝牙键盘 外接键盘 硬键盘 语言切换快捷键 候选跟随 浮条 浮窗 physical hardware keyboard", R.string.item_hardware_title, listOf(R.string.section_input), SettingsAnchors.HomeHardware),
+        page("主题与外观", look, SettingsRoutes.Theme, "主题 皮肤 颜色 配色 深色 浅色 夜间 玻璃 背景 外观 视觉样式 定制", R.string.item_theme_title, listOf(R.string.section_look), SettingsAnchors.HomeTheme),
+        page("候选词", look, candidatePage, "候选 候选栏 字号 候选注释 每页候选数 candidates", R.string.item_candidates_title, listOf(R.string.section_look), SettingsAnchors.HomeCandidates),
+        page("按键效果", look, SettingsRoutes.KeyEffect, "按键音 声音 音效 振动 震动 反馈 发光 动画 炫光 key feedback sound vibration", R.string.item_key_effect_title, listOf(R.string.section_look), SettingsAnchors.HomeKeyEffect),
+        page("词库", smart, SettingsRoutes.Dictionary, "我的短语 导入的词库 分类词库 删掉的候选 查词 个人词库 用户词 自定义短语 方案词库 词典 词库管理 导入词库 dictionaries", R.string.item_dictionary_title, listOf(R.string.section_smart), SettingsAnchors.HomeDictionary),
+        page("智能联想", smart, SettingsRoutes.SmartPrediction, "中文联想 英文联想 中英文联想 分开 预测 个人学习 下一个词 smart prediction", R.string.item_prediction_title, listOf(R.string.section_smart), SettingsAnchors.HomeSmartPrediction),
+        page("语音转文本", smart, SettingsRoutes.SpeechToText, "语音 识别 麦克风 说话 听写 在线 本地 语音输入 开关 字幕 语音在哪 语音输入在哪 怎么说话 voice speech to text", R.string.item_speech_title, listOf(R.string.section_smart), SettingsAnchors.HomeSpeech),
+        page("手写", smart, SettingsRoutes.Handwriting, "手写 写字 笔迹 公式 手写模型 handwriting", R.string.item_handwriting_title, listOf(R.string.section_smart), SettingsAnchors.HomeHandwriting),
+        page("剪贴板", system, SettingsRoutes.ClipboardPanel, "剪贴板 剪贴板面板 剪贴板与同步 菜单 更多 设置 面板 验证码 短信 复制 clipboard", R.string.item_clipboard_title, listOf(R.string.section_system), SettingsAnchors.HomeClipboard),
+        page("扩展", system, SettingsRoutes.Market, "下载 输入方案 模型 插件 商店 扩展商店 extensions", R.string.item_extensions_title, listOf(R.string.section_system), SettingsAnchors.HomeExtensions),
+        page("其他设置", system, SettingsRoutes.Other, "其他 更多 备份 性能 省电 界面语言 显示语言 Language more settings", R.string.item_other_title, listOf(R.string.section_system), SettingsAnchors.HomeOther),
+        SettingsSearchEntry("界面语言", other, SettingsRoutes.Other, "界面语言 显示语言 语言 中文 英文 English Language 设置语言 菜单语言 app language display language", anchor = null, titleRes = R.string.settings_app_language, pathRes = listOf(R.string.section_system, R.string.item_other_title), anchorId = SettingsAnchors.OtherAppLanguage),
+        page("备份与恢复", other, SettingsRoutes.Backup, "备份 恢复 导出 导入 本地备份 换机 迁移 backup restore", R.string.item_backup_title, listOf(R.string.section_system, R.string.item_other_title), SettingsAnchors.OtherBackup),
         page("WebDAV 同步与备份", backup, SettingsRoutes.WebDav, "WebDAV 坚果云 网盘 云端 云备份 云同步 上传备份 剪贴板同步 Nextcloud 群晖"),
         SettingsSearchEntry("云端备份包含剪贴板历史", "$backup › WebDAV 同步与备份", SettingsRoutes.WebDav, "包含剪贴板历史 剪贴板 历史 云端备份 WebDAV 没固定 记录", anchor = "包含剪贴板历史", section = "云端备份"),
-        page("性能与省电", other, SettingsRoutes.Performance, "性能 省电 内存 卡顿 高配 中配 低配 自动 动效 炫光 语音常驻 释放 SenseVoice Paraformer"),
-        page("按设备推荐配置", "配置选择", SettingsRoutes.SetupGuide, "推荐 自动 检测 手机 平板 配置 引导 向导 不会设置 不懂 省空间 删模型 体积 太大 占空间 语音模型 整句模型 词组模型 九键模型 怎么选 打字习惯 全拼 双拼 小鹤 自然码 微软双拼 五笔 模糊音 平翘舌 前后鼻音 字幕 桌面图标"),
-        page("关于 CyIME", system, SettingsRoutes.About, "版本 开发者 联系 许可 检查更新 最新版本 源代码 更新内容"),
+        page("性能与省电", other, SettingsRoutes.Performance, "性能 省电 内存 卡顿 高配 中配 低配 自动 动效 炫光 语音常驻 释放 SenseVoice Paraformer performance battery", R.string.item_performance_title, listOf(R.string.section_system, R.string.item_other_title), SettingsAnchors.OtherPerformance),
+        page("按设备推荐配置", "配置选择", SettingsRoutes.SetupGuide, "推荐 自动 检测 手机 平板 配置 引导 向导 不会设置 不懂 省空间 删模型 体积 太大 占空间 语音模型 整句模型 词组模型 九键模型 怎么选 打字习惯 全拼 双拼 小鹤 自然码 微软双拼 五笔 模糊音 平翘舌 前后鼻音 字幕 桌面图标 recommended setup guide", R.string.item_setup_guide_title, listOf(R.string.section_setup), SettingsAnchors.HomeSetupGuide),
+        page("关于 CyIME", system, SettingsRoutes.About, "版本 开发者 联系 许可 检查更新 最新版本 源代码 更新内容 about", R.string.item_about_title, listOf(R.string.section_system), SettingsAnchors.HomeAbout),
         // 输入 › 语言与方案
-        SettingsSearchEntry("语言键切换方式", languages, "languages", "语言键 切换语言 中英切换 循环切换 指定语言 英文 地球键 点按语言键"),
-        SettingsSearchEntry("繁体输出", chinesePath, chinese, "繁体 繁體 正体 简繁 简繁切换 简体 台湾 转换 注音简体 注音繁体 注音转简体 大千 ㄅㄆㄇ"),
-        SettingsSearchEntry("全拼长句备选", chinesePath, chinese, "长句 整句 句子 备选 多一个 第二个整句 全拼 候选", section = "中文输出"),
-        SettingsSearchEntry("生僻字", chinesePath, chinese, "生僻字 罕用字 缺字 打不出 大字表 扩展字 字库 冷僻字"),
-        SettingsSearchEntry("日文汉字", chinesePath, chinese, "日文汉字 日语汉字 日本汉字 日本字 新字体 和制汉字 国字 日本人名 日本地名 打不出 字库"),
-        SettingsSearchEntry("韩文汉字", chinesePath, chinese, "韩文汉字 韩语汉字 韩国汉字 韩国字 朝鲜汉字 国字 打不出 字库"),
-        SettingsSearchEntry("粤语字", chinesePath, chinese, "粤语字 粤语 广东话 白话 香港字 佢 嘅 咗 打不出 字库"),
-        SettingsSearchEntry("时间日期候选", chinesePath, chinese, "时间 日期 星期 今天 几点 当前时间 当前日期 年月日 联想 候选 ts 时间戳 unix"),
-        SettingsSearchEntry("网址、邮箱框自动切英文", englishPath, english, "网址 邮箱 链接 地址栏 url email 自动英文 自动切英文 切成英文 变英文 中文 换软件 输入框"),
-        SettingsSearchEntry("选词后自动加空格", englishPath, english, "英文 英语 空格 自动空格 自动加空格 补全 标点 iOS 苹果 西班牙语"),
-        SettingsSearchEntry("打开键盘时退出英文", englishPath, english, "英文 中文 切回中文 回到中文 默认中文 固定中文 打开键盘 弹出键盘 换应用 回到应用 换输入框 中英 每次"),
-        SettingsSearchEntry("拼错时给正确的词", englishPath, english, "英文 英语 拼错 拼写 纠错 纠正 错别字 打错 自动纠错 typo spell 补全"),
-        SettingsSearchEntry("英文下一词", englishPath, english, "英文 英语 联想 下一个词 下一词 预测 联想词 next word 候选 Gboard"),
-        SettingsSearchEntry("标点后自动加空格", englishPath, english, "英文 英语 空格 自动空格 自动加空格 标点 逗号 句号 问号 英文标点 标点空格 西班牙语"),
-        SettingsSearchEntry("单独的 i 改成 I", englishPath, english, "英文 英语 大写 i I 小写 我 自动大写 代词"),
-        SettingsSearchEntry("打 @ 时给邮箱后缀", englishPath, english, "邮箱 邮件 电子邮件 email 后缀 @ 艾特 qq.com 163 gmail 补全 联想 域名"),
-        SettingsSearchEntry("候选里显示表情", chinesePath, chinese, "表情 emoji 联想表情 候选表情 开心 爱心 笑脸 肤色 表情太多 表情靠前"),
-        SettingsSearchEntry("打符号名出符号", chinesePath, chinese, "符号 符号名 加号 减号 等号 问号 括号 引号 百分号 标点 打字出符号 数学符号 带圈数字 圆圈数字 ① ②"),
-        SettingsSearchEntry("化学式", chinesePath, chinese, "化学式 化学 分子式 硫酸亚铁 硫酸铁 硫酸铜 高锰酸钾 氢氧化钙 碱式碳酸铜 二氧化碳 FeSO4 H2O CO2"),
-        SettingsSearchEntry("希腊字母", chinesePath, chinese, "希腊 希腊字母 西塔 派 圆周率 阿尔法 贝塔 伽马 德尔塔 兰姆达 西格玛 欧米伽 xita pi alpha theta 数学符号 物理符号"),
-        page("中文输入", languages, chinese, "中文 拼音 繁体 生僻字 日文汉字 韩文汉字 粤语字 时间日期 表情 符号名 化学式 希腊字母 纠错 模糊音 候选"),
-        page("英文输入", languages, english, "英文 英语 网址 邮箱 自动空格 空格 邮箱后缀 西班牙语 拼错 纠错 大写"),
-        SettingsSearchEntry("导入方案", languages, "languages", "导入 导入方案 rime 方案文件 压缩包 zip yaml 外部方案 第三方方案 自定义方案 万象 雾凇 白霜 怎么导入 导入在哪"),
-        page("已安装的方案", languages, SettingsRoutes.Schema, "下载 导入 启停 方案 部署 输入资源 排序 方案资源 启用14键 中文14键"),
-        page("双拼方案", languages, SettingsRoutes.DoublePinyin, "双拼 自定义双拼 首道双拼 小鹤双拼 自然码 智能ABC 拼音加加 微软双拼 分号 九键双拼 14键双拼 键位 韵母 零声母 新建 编辑 小鹤14 小鹤14键 双拼14键"),
+        SettingsSearchEntry("语言键切换方式", languages, "languages", "语言键 切换语言 中英切换 循环切换 指定语言 英文 地球键 点按语言键", anchor = null, titleRes = R.string.settings_language_key_switch_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title), anchorId = SettingsAnchors.LanguageKeySwitch),
+        SettingsSearchEntry("繁体输出", chinesePath, chinese, "繁体 繁體 正体 简繁 简繁切换 简体 台湾 转换 注音简体 注音繁体 注音转简体 大千 ㄅㄆㄇ", anchor = null, titleRes = R.string.settings_guide_plan_extra_trad_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageTraditionalOutput),
+        SettingsSearchEntry("全拼长句备选", chinesePath, chinese, "长句 整句 句子 备选 多一个 第二个整句 全拼 候选", anchor = null, titleRes = R.string.settings_language_cylm_long_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageCylmLong, sectionId = SettingsAnchors.LanguageZhOutputSection),
+        SettingsSearchEntry("生僻字", chinesePath, chinese, "生僻字 罕用字 缺字 打不出 大字表 扩展字 字库 冷僻字", anchor = null, titleRes = R.string.settings_guide_plan_extra_rare_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageRareCharacters),
+        SettingsSearchEntry("日文汉字", chinesePath, chinese, "日文汉字 日语汉字 日本汉字 日本字 新字体 和制汉字 国字 日本人名 日本地名 打不出 字库", anchor = null, titleRes = R.string.settings_language_ja_kanji_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageJapaneseKanji),
+        SettingsSearchEntry("韩文汉字", chinesePath, chinese, "韩文汉字 韩语汉字 韩国汉字 韩国字 朝鲜汉字 国字 打不出 字库", anchor = null, titleRes = R.string.settings_language_ko_hanja_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageKoreanHanja),
+        SettingsSearchEntry("粤语字", chinesePath, chinese, "粤语字 粤语 广东话 白话 香港字 佢 嘅 咗 打不出 字库", anchor = null, titleRes = R.string.settings_language_yue_chars_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageCantoneseChars),
+        SettingsSearchEntry("时间日期候选", chinesePath, chinese, "时间 日期 星期 今天 几点 当前时间 当前日期 年月日 联想 候选 ts 时间戳 unix", anchor = null, titleRes = R.string.settings_language_datetime_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageDatetime),
+        SettingsSearchEntry("网址、邮箱框自动切英文", englishPath, english, "网址 邮箱 链接 地址栏 url email 自动英文 自动切英文 切成英文 变英文 中文 换软件 输入框", anchor = null, titleRes = R.string.settings_language_en_address_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_english_input_title), anchorId = SettingsAnchors.LanguageEnAddress, sectionId = SettingsAnchors.LanguageEnInputSection),
+        SettingsSearchEntry("选词后自动加空格", englishPath, english, "英文 英语 空格 自动空格 自动加空格 补全 标点 iOS 苹果 西班牙语", anchor = null, titleRes = R.string.settings_language_en_auto_space_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_english_input_title), anchorId = SettingsAnchors.LanguageEnAutoSpace, sectionId = SettingsAnchors.LanguageEnInputSection),
+        SettingsSearchEntry("打开键盘时退出英文", englishPath, english, "英文 中文 切回中文 回到中文 默认中文 固定中文 打开键盘 弹出键盘 换应用 回到应用 换输入框 中英 每次", anchor = null, titleRes = R.string.settings_language_en_leave_on_open_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_english_input_title), anchorId = SettingsAnchors.LanguageEnLeaveOnOpen, sectionId = SettingsAnchors.LanguageEnInputSection),
+        SettingsSearchEntry("拼错时给正确的词", englishPath, english, "英文 英语 拼错 拼写 纠错 纠正 错别字 打错 自动纠错 typo spell 补全", anchor = null, titleRes = R.string.settings_language_en_typo_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_english_input_title), anchorId = SettingsAnchors.LanguageEnTypo, sectionId = SettingsAnchors.LanguageEnInputSection),
+        SettingsSearchEntry("英文下一词", englishPath, english, "英文 英语 联想 下一个词 下一词 预测 联想词 next word 候选 Gboard", anchor = null, titleRes = R.string.settings_language_en_next_word_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_english_input_title), anchorId = SettingsAnchors.LanguageEnNextWord, sectionId = SettingsAnchors.LanguageEnInputSection),
+        SettingsSearchEntry("标点后自动加空格", englishPath, english, "英文 英语 空格 自动空格 自动加空格 标点 逗号 句号 问号 英文标点 标点空格 西班牙语", anchor = null, titleRes = R.string.settings_language_en_punct_space_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_english_input_title), anchorId = SettingsAnchors.LanguageEnPunctSpace, sectionId = SettingsAnchors.LanguageEnInputSection),
+        SettingsSearchEntry("单独的 i 改成 I", englishPath, english, "英文 英语 大写 i I 小写 我 自动大写 代词", anchor = null, titleRes = R.string.settings_language_en_cap_i_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_english_input_title), anchorId = SettingsAnchors.LanguageEnCapI, sectionId = SettingsAnchors.LanguageEnInputSection),
+        SettingsSearchEntry("打 @ 时给邮箱后缀", englishPath, english, "邮箱 邮件 电子邮件 email 后缀 @ 艾特 qq.com 163 gmail 补全 联想 域名", anchor = null, titleRes = R.string.settings_language_en_email_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_english_input_title), anchorId = SettingsAnchors.LanguageEnEmail, sectionId = SettingsAnchors.LanguageEnInputSection),
+        SettingsSearchEntry("候选里显示表情", chinesePath, chinese, "表情 emoji 联想表情 候选表情 开心 爱心 笑脸 肤色 表情太多 表情靠前", anchor = null, titleRes = R.string.settings_guide_plan_extra_emoji_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageCandidateEmoji),
+        SettingsSearchEntry("打符号名出符号", chinesePath, chinese, "符号 符号名 加号 减号 等号 问号 括号 引号 百分号 标点 打字出符号 数学符号 带圈数字 圆圈数字 ① ②", anchor = null, titleRes = R.string.settings_language_symbol_names_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageSymbolNames),
+        SettingsSearchEntry("化学式", chinesePath, chinese, "化学式 化学 分子式 硫酸亚铁 硫酸铁 硫酸铜 高锰酸钾 氢氧化钙 碱式碳酸铜 二氧化碳 FeSO4 H2O CO2", anchor = null, titleRes = R.string.settings_language_chemical_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageChemicalFormulas),
+        SettingsSearchEntry("希腊字母", chinesePath, chinese, "希腊 希腊字母 西塔 派 圆周率 阿尔法 贝塔 伽马 德尔塔 兰姆达 西格玛 欧米伽 xita pi alpha theta 数学符号 物理符号", anchor = null, titleRes = R.string.settings_language_greek_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_chinese_input_title), anchorId = SettingsAnchors.LanguageGreekLetters),
+        page("中文输入", languages, chinese, "中文 拼音 繁体 生僻字 日文汉字 韩文汉字 粤语字 时间日期 表情 符号名 化学式 希腊字母 纠错 模糊音 候选", R.string.settings_language_chinese_input_title, listOf(R.string.section_input, R.string.item_languages_title), SettingsAnchors.LanguageChineseInput),
+        page("英文输入", languages, english, "英文 英语 网址 邮箱 自动空格 空格 邮箱后缀 西班牙语 拼错 纠错 大写", R.string.settings_language_english_input_title, listOf(R.string.section_input, R.string.item_languages_title), SettingsAnchors.LanguageEnglishInput),
+        SettingsSearchEntry("导入方案", languages, "languages", "导入 导入方案 rime 方案文件 压缩包 zip yaml 外部方案 第三方方案 自定义方案 万象 雾凇 白霜 怎么导入 导入在哪", anchor = null, titleRes = R.string.settings_language_import_schema_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title), anchorId = SettingsAnchors.LanguageImportSchema, sectionId = SettingsAnchors.LanguageSchemesSection),
+        page("已安装的方案", languages, SettingsRoutes.Schema, "下载 导入 启停 方案 部署 输入资源 排序 方案资源 启用14键 中文14键", R.string.settings_language_installed_schemas_title, listOf(R.string.section_input, R.string.item_languages_title), SettingsAnchors.LanguageInstalledSchemas),
+        page("双拼方案", languages, SettingsRoutes.DoublePinyin, "双拼 自定义双拼 首道双拼 小鹤双拼 自然码 智能ABC 拼音加加 微软双拼 分号 九键双拼 14键双拼 键位 韵母 零声母 新建 编辑 小鹤14 小鹤14键 双拼14键", R.string.settings_language_double_pinyin_title, listOf(R.string.section_input, R.string.item_languages_title), SettingsAnchors.LanguageDoublePinyin),
         SettingsSearchEntry("双拼键位提示", theme, SettingsRoutes.Theme, "双拼 键位 提示 键位图 记不住 韵母 声母 显示 键盘上 主题 双拼主题 小鹤 自然码 角标 一起显示 和角标一起显示", section = "角标与气泡"),
-        SettingsSearchEntry("ing 放在 Shift 键上", "$languages › 双拼方案", SettingsRoutes.DoublePinyin, "微软双拼 分号 ing Shift 大写键 分词键 L 最右边 布局 搜狗 讯飞 微信"),
-        SettingsSearchEntry("双拼简拼", "$languages › 双拼方案", SettingsRoutes.DoublePinyin, "简拼 双拼简拼 首字母 声母 缩写 只打声母 全拼简拼 小鹤 自然码 微软双拼 zgrm", section = "通用"),
-        page("辅助码", languages, SettingsRoutes.AuxCode, "辅助码 辅码 形码 音形 自然码辅助码 小鹤形码 鹤形 双拼辅助码 声调 笔画 横竖撇点折 1234 67890 整句 万象 筛选 选字 分号 大写"),
-        SettingsSearchEntry("形码表", "$languages › 辅助码", SettingsRoutes.AuxCode, "形码 自然码辅助码 小鹤形码 鹤形 双拼辅助码 全拼形码 手心", section = "字形辅助", anchor = "形码"),
-        SettingsSearchEntry("双拼直接辅助", "$languages › 辅助码", SettingsRoutes.AuxCode, "直接辅助 间接辅助 双拼自动识别 辅助码 形码 不按辅 直辅 间辅 隐藏辅键 候选栏辅键 四键", section = "字形辅助"),
-        SettingsSearchEntry("大写字母输入形码", "$languages › 辅助码", SettingsRoutes.AuxCode, "大写字母 大写形码 Shift形码 Shift辅助码 全拼辅助码 双拼辅助码 万象 xiaoLD xnLD 不按辅", section = "字形辅助"),
-        SettingsSearchEntry("笔画筛选", "$languages › 辅助码", SettingsRoutes.AuxCode, "按笔画筛选 笔画辅助 笔画与声调辅助 横竖撇点折 hspnz 一丨丿丶乛 筛字 选字 展开候选", section = "笔画辅助"),
-        SettingsSearchEntry("键盘滑动筛笔画", "$languages › 辅助码", SettingsRoutes.AuxCode, "划笔画 手写笔画 横竖撇点折 一丨丿丶乛 键盘滑动 筛字", section = "笔画辅助"),
-        SettingsSearchEntry("声调筛选", "$languages › 辅助码", SettingsRoutes.AuxCode, "按声调筛选 声调辅助 笔画与声调辅助 第几声 四声 轻声 12345 67890 同音字", section = "声调辅助"),
-        SettingsSearchEntry("数字键直接打声调", "$languages › 辅助码", SettingsRoutes.AuxCode, "实体键盘 电脑 九键 26键 14键 滑行 声调 1234 12345 67890 对称 数字 第几声 直接打声调", section = "声调辅助"),
-        SettingsSearchEntry("分号键引导辅助码", "$languages › 辅助码", SettingsRoutes.AuxCode, "分号 分号引导 间接辅助码 引导键 全拼辅助码 双拼辅助码 xiao;ld xn;ld 不按辅", section = "引导入口"),
-        SettingsSearchEntry("候选栏显示「辅」键", "$languages › 辅助码", SettingsRoutes.AuxCode, "辅键 辅按钮 候选栏辅键 隐藏辅键 关闭辅键 间接辅助 小键盘", section = "引导入口"),
+        SettingsSearchEntry("ing 放在 Shift 键上", "$languages › 双拼方案", SettingsRoutes.DoublePinyin, "微软双拼 分号 ing Shift 大写键 分词键 L 最右边 布局 搜狗 讯飞 微信", anchor = null, titleRes = R.string.settings_dp_ing_shift_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_double_pinyin_title), anchorId = SettingsAnchors.DpSemicolonOnShift),
+        SettingsSearchEntry("双拼简拼", "$languages › 双拼方案", SettingsRoutes.DoublePinyin, "简拼 双拼简拼 首字母 声母 缩写 只打声母 全拼简拼 小鹤 自然码 微软双拼 zgrm", anchor = null, titleRes = R.string.settings_dp_abbr_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_double_pinyin_title), anchorId = SettingsAnchors.DpAbbreviation, sectionId = SettingsAnchors.DpGeneralSection),
+        page("辅助码", languages, SettingsRoutes.AuxCode, "辅助码 辅码 形码 音形 自然码辅助码 小鹤形码 鹤形 双拼辅助码 声调 笔画 横竖撇点折 1234 67890 整句 万象 筛选 选字 分号 大写", R.string.settings_language_aux_code_title, listOf(R.string.section_input, R.string.item_languages_title), SettingsAnchors.LanguageAuxCode),
+        SettingsSearchEntry("形码表", "$languages › 辅助码", SettingsRoutes.AuxCode, "形码 自然码辅助码 小鹤形码 鹤形 双拼辅助码 全拼形码 手心", anchor = null, titleRes = R.string.settings_aux_shape_table_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_aux_code_title), anchorId = SettingsAnchors.AuxShapeTable, sectionId = SettingsAnchors.AuxShapeSection),
+        SettingsSearchEntry("双拼直接辅助", "$languages › 辅助码", SettingsRoutes.AuxCode, "直接辅助 间接辅助 双拼自动识别 辅助码 形码 不按辅 直辅 间辅 隐藏辅键 候选栏辅键 四键", anchor = null, titleRes = R.string.settings_aux_direct_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_aux_code_title), anchorId = SettingsAnchors.AuxDirect, sectionId = SettingsAnchors.AuxShapeSection),
+        SettingsSearchEntry("大写字母输入形码", "$languages › 辅助码", SettingsRoutes.AuxCode, "大写字母 大写形码 Shift形码 Shift辅助码 全拼辅助码 双拼辅助码 万象 xiaoLD xnLD 不按辅", anchor = null, titleRes = R.string.settings_aux_uppercase_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_aux_code_title), anchorId = SettingsAnchors.AuxUppercase, sectionId = SettingsAnchors.AuxShapeSection),
+        SettingsSearchEntry("笔画筛选", "$languages › 辅助码", SettingsRoutes.AuxCode, "按笔画筛选 笔画辅助 笔画与声调辅助 横竖撇点折 hspnz 一丨丿丶乛 筛字 选字 展开候选", anchor = null, titleRes = R.string.settings_aux_stroke_filter_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_aux_code_title), anchorId = SettingsAnchors.AuxStrokeFilter, sectionId = SettingsAnchors.AuxStrokeSection),
+        SettingsSearchEntry("键盘滑动筛笔画", "$languages › 辅助码", SettingsRoutes.AuxCode, "划笔画 手写笔画 横竖撇点折 一丨丿丶乛 键盘滑动 筛字", anchor = null, titleRes = R.string.settings_aux_stroke_slide_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_aux_code_title), anchorId = SettingsAnchors.AuxStrokeSlide, sectionId = SettingsAnchors.AuxStrokeSection),
+        SettingsSearchEntry("声调筛选", "$languages › 辅助码", SettingsRoutes.AuxCode, "按声调筛选 声调辅助 笔画与声调辅助 第几声 四声 轻声 12345 67890 同音字", anchor = null, titleRes = R.string.settings_aux_tone_filter_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_aux_code_title), anchorId = SettingsAnchors.AuxToneFilter, sectionId = SettingsAnchors.AuxToneSection),
+        SettingsSearchEntry("数字键直接打声调", "$languages › 辅助码", SettingsRoutes.AuxCode, "实体键盘 电脑 九键 26键 14键 滑行 声调 1234 12345 67890 对称 数字 第几声 直接打声调", anchor = null, titleRes = R.string.settings_aux_tone_digits_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_aux_code_title), anchorId = SettingsAnchors.AuxToneDigits, sectionId = SettingsAnchors.AuxToneSection),
+        SettingsSearchEntry("分号键引导辅助码", "$languages › 辅助码", SettingsRoutes.AuxCode, "分号 分号引导 间接辅助码 引导键 全拼辅助码 双拼辅助码 xiao;ld xn;ld 不按辅", anchor = null, titleRes = R.string.settings_aux_semicolon_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_aux_code_title), anchorId = SettingsAnchors.AuxSemicolon, sectionId = SettingsAnchors.AuxGuideSection),
+        SettingsSearchEntry("候选栏显示「辅」键", "$languages › 辅助码", SettingsRoutes.AuxCode, "辅键 辅按钮 候选栏辅键 隐藏辅键 关闭辅键 间接辅助 小键盘", anchor = null, titleRes = R.string.settings_aux_chip_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_aux_code_title), anchorId = SettingsAnchors.AuxShowChip, sectionId = SettingsAnchors.AuxGuideSection),
         // 输入 › 键盘布局
         page("26 键", layouts, qwerty, "26键 全键盘 全拼 qwerty 中英混输"),
         page("九键与 14 键", layouts, nine, "九键 9键 14键 拂动 假名 触发距离 中英混输"),
@@ -278,36 +303,36 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("九键滑动动作与左栏符号", ninePath, nine, "九键滑动动作 左栏符号 反转上下滑方向 自定义按键 九键"),
         SettingsSearchEntry("九键滑动动作", keyEditor, SEARCH_TARGET_KEY_EDITOR_T9, "九键 下滑 上滑 全选 复制 粘贴 剪切 撤销 剪贴板 快捷 森林集 反转方向"),
         SettingsSearchEntry("左右滑动选字母", ninePath, nine, "14键 双字母键 滑动 选字母 小鹤 双拼 左滑 右滑 自建 合并 18键"),
-        SettingsSearchEntry("拂动时显示方向圆盘", ninePath, nine, "圆盘 方向 箭头 拂动 提示 假名 日语"),
-        SettingsSearchEntry("假名方向提示", ninePath, nine, "日语 日文 假名 灰色小字 方向"),
+        SettingsSearchEntry("拂动时显示方向圆盘", ninePath, nine, "圆盘 方向 箭头 拂动 提示 假名 日语", anchor = null, titleRes = R.string.settings_input_flick_disc_title, anchorId = SettingsAnchors.InputFlickDisc),
+        SettingsSearchEntry("假名方向提示", ninePath, nine, "日语 日文 假名 灰色小字 方向", anchor = null, titleRes = R.string.settings_input_kana_hints_title, anchorId = SettingsAnchors.InputKanaHints),
         SettingsSearchEntry("拂动提示", ninePath, nine, "拂动 提示 圆盘 方向 九键 滑动 字母"),
         SettingsSearchEntry("拂动与假名提示", ninePath, nine, "拂动 假名 提示 圆盘 方向 日语 日文 九键"),
         // 输入 › 按键与手势
-        SettingsSearchEntry("按键角标的符号和数字", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 角标输入方式 滑动输入 长按输入 符号 数字 上滑 下滑 输入方式 手势预设 预设 关闭角标滑动"),
+        SettingsSearchEntry("按键角标的符号和数字", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 角标输入方式 滑动输入 长按输入 符号 数字 上滑 下滑 输入方式 手势预设 预设 关闭角标滑动", anchor = null, titleRes = R.string.settings_guide_more_corner_locked_heading, anchorId = SettingsAnchors.InputCornerSymbols),
         SettingsSearchEntry("怎么输入", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 符号 输入方式 上滑 下滑 长按 怎么打符号 符号怎么输入"),
-        SettingsSearchEntry("长按时长", keyEditor, SEARCH_TARGET_KEY_EDITOR, "长按时间 长按时长 长按触发 触发时间 长按快慢 长按速度 长按多久 长按列表 长按气泡 九键数字 长按输入角标", section = "按键角标的符号和数字"),
-        SettingsSearchEntry("长按弹出字母气泡", keyEditor, SEARCH_TARGET_KEY_EDITOR, "长按 字母 大写 小写 音调 气泡 弹出 拼音声调 九键 字母键长按弹出大小写 字母菜单 滑动＋字母气泡", section = "按键角标的符号和数字"),
-        SettingsSearchEntry("反转上下滑方向", keyEditor, SEARCH_TARGET_KEY_EDITOR, "反转 方向 上滑 下滑 上拉 下拉 删除键 清空 撤销"),
-        SettingsSearchEntry("左右滑动删除", gestures, gesturePage, "删除键 左滑 右滑 滑动删除 按距离 向后删 Delete 光标后 连删 长按 误触 撤回 恢复", section = "删除键"),
-        SettingsSearchEntry("长按删除速度", gestures, gesturePage, "删除键 长按 按住 连删 连续删除 速度 快慢 振动 震动 退格 回删", section = "删除键"),
-        SettingsSearchEntry("删除键单独反向", gestures, gesturePage, "删除键 反向 反转 对调 上滑 下滑 清空 撤回 撤销 方向", section = "删除键"),
-        SettingsSearchEntry("清空滑动距离", gestures, gesturePage, "删除键 清空 撤回 撤销 上滑 下滑 距离 灵敏度 滑不到 屏幕边缘", section = "删除键"),
-        SettingsSearchEntry("打字中清空整个输入框", gestures, gesturePage, "清空 删除键 上滑 拼音 候选 输入框 全部 一次 跳过候选", section = "删除键"),
-        SettingsSearchEntry("只清空光标前的内容", gestures, gesturePage, "清空 删除键 上滑 下滑 光标前 光标后 保留 部分 一半", section = "删除键"),
+        SettingsSearchEntry("长按时长", keyEditor, SEARCH_TARGET_KEY_EDITOR, "长按时间 长按时长 长按触发 触发时间 长按快慢 长按速度 长按多久 长按列表 长按气泡 九键数字 长按输入角标", anchor = null, titleRes = R.string.settings_input_long_press_title, anchorId = SettingsAnchors.InputLongPressDuration, sectionId = SettingsAnchors.InputCornerSymbols),
+        SettingsSearchEntry("长按弹出字母气泡", keyEditor, SEARCH_TARGET_KEY_EDITOR, "长按 字母 大写 小写 音调 气泡 弹出 拼音声调 九键 字母键长按弹出大小写 字母菜单 滑动＋字母气泡", anchor = null, titleRes = R.string.settings_input_long_press_bubble_title, anchorId = SettingsAnchors.InputLongPressBubble, sectionId = SettingsAnchors.InputCornerSymbols),
+        SettingsSearchEntry("反转上下滑方向", keyEditor, SEARCH_TARGET_KEY_EDITOR, "反转 方向 上滑 下滑 上拉 下拉 删除键 清空 撤销", anchor = null, titleRes = R.string.settings_input_reverse_swipe_title, anchorId = SettingsAnchors.InputReverseSwipe),
+        SettingsSearchEntry("左右滑动删除", gestures, gesturePage, "删除键 左滑 右滑 滑动删除 按距离 向后删 Delete 光标后 连删 长按 误触 撤回 恢复", anchor = null, section = "删除键", titleRes = R.string.settings_input_swipe_delete_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSwipeDelete),
+        SettingsSearchEntry("长按删除速度", gestures, gesturePage, "删除键 长按 按住 连删 连续删除 速度 快慢 振动 震动 退格 回删", anchor = null, section = "删除键", titleRes = R.string.settings_input_delete_speed_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputDeleteSpeed),
+        SettingsSearchEntry("删除键单独反向", gestures, gesturePage, "删除键 反向 反转 对调 上滑 下滑 清空 撤回 撤销 方向", anchor = null, section = "删除键", titleRes = R.string.settings_input_reverse_delete_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputReverseDeleteSwipe),
+        SettingsSearchEntry("清空滑动距离", gestures, gesturePage, "删除键 清空 撤回 撤销 上滑 下滑 距离 灵敏度 滑不到 屏幕边缘", anchor = null, section = "删除键", titleRes = R.string.settings_input_clear_swipe_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputClearSwipeDistance),
+        SettingsSearchEntry("打字中清空整个输入框", gestures, gesturePage, "清空 删除键 上滑 拼音 候选 输入框 全部 一次 跳过候选", anchor = null, section = "删除键", titleRes = R.string.settings_input_clear_composing_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputClearComposing),
+        SettingsSearchEntry("只清空光标前的内容", gestures, gesturePage, "清空 删除键 上滑 下滑 光标前 光标后 保留 部分 一半", anchor = null, section = "删除键", titleRes = R.string.settings_guide_more_clear_before_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputClearBeforeCursor),
         // 12-07：「长按语言键切换输入法」「长按语言键弹出列表」合成一行。
-        SettingsSearchEntry("长按语言键", gestures, gesturePage, "语言键 地球键 长按 切换输入法 选择输入法 其他输入法 系统输入法 KeePassDX 密码键盘 长按语言键切换输入法 长按语言键弹出列表 切换语言 时长 语言列表 秒", section = "时长与距离"),
-        SettingsSearchEntry("符号键变 Ctrl 的时长", gestures, gesturePage, "符号键 !@# Ctrl 控制键 快捷键 复制 粘贴 剪切 撤销 全选 长按 时长 时限 过期 秒", section = "时长与距离"),
-        SettingsSearchEntry("键盘面板滑动光标", gestures, gesturePage, "光标 移动 滑动 整个键盘 键盘滑动 滑动移动光标 整个键盘滑动移动光标 关闭 空格滑动 空格横滑 选择 选中 扩选 Shift", section = "光标与空格"),
-        SettingsSearchEntry("底部留白滑动移动光标", gestures, gesturePage, "光标 移动 滑动 底部 留白 抬高 键盘下面 空白 选择 选中 扩选 Shift", section = "光标与空格"),
-        SettingsSearchEntry("贴边按键不触发返回手势", gestures, gesturePage, "边缘 侧滑 返回 手势 防误触 误触 丢字 吞字 侧边栏 分屏 荣耀 华为 贴边 a键", section = "屏幕边缘"),
-        SettingsSearchEntry("长按空格多久开始", gestures, gesturePage, "长按空格 时长 秒 延迟 移动光标 连续输入空格 开关语音 说话", section = "时长与距离"),
-        SettingsSearchEntry("从中间滑到边缘走几行", gestures, gesturePage, "光标 一行 行数 灵敏 灵敏度 速度 平板 大屏 滑到边缘", section = "时长与距离"),
-        SettingsSearchEntry("光标每移动一字所需距离", gestures, gesturePage, "光标 距离 灵敏 灵敏度 速度 dp 毫米", section = "时长与距离"),
-        SettingsSearchEntry("移动光标时振动", gestures, gesturePage, "光标 振动 震动 触感", section = "光标与空格"),
-        SettingsSearchEntry("移动光标时播放按键音", gestures, gesturePage, "光标 声音 按键音", section = "光标与空格"),
-        SettingsSearchEntry("长按空格", gestures, gesturePage, "空格 长按 移动光标 连续空格 语音 语音开关 按住说话 麦克风 上滑取消 松手取消 取消语音", section = "光标与空格"),
+        SettingsSearchEntry("长按语言键", gestures, gesturePage, "语言键 地球键 长按 切换输入法 选择输入法 其他输入法 系统输入法 KeePassDX 密码键盘 长按语言键切换输入法 长按语言键弹出列表 切换语言 时长 语言列表 秒", anchor = null, section = "时长与距离", titleRes = R.string.settings_input_lang_key_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputLangKeyHold),
+        SettingsSearchEntry("符号键变 Ctrl 的时长", gestures, gesturePage, "符号键 !@# Ctrl 控制键 快捷键 复制 粘贴 剪切 撤销 全选 长按 时长 时限 过期 秒", anchor = null, section = "时长与距离", titleRes = R.string.settings_input_symbol_ctrl_hold_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSymbolCtrlHold),
+        SettingsSearchEntry("键盘面板滑动光标", gestures, gesturePage, "光标 移动 滑动 整个键盘 键盘滑动 滑动移动光标 整个键盘滑动移动光标 关闭 空格滑动 空格横滑 选择 选中 扩选 Shift", anchor = null, section = "光标与空格", titleRes = R.string.settings_input_keyboard_swipe_cursor_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputKeyboardSwipeCursor),
+        SettingsSearchEntry("底部留白滑动移动光标", gestures, gesturePage, "光标 移动 滑动 底部 留白 抬高 键盘下面 空白 选择 选中 扩选 Shift", anchor = null, section = "光标与空格", titleRes = R.string.settings_input_bottom_lift_cursor_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputBottomLiftCursor),
+        SettingsSearchEntry("贴边按键不触发返回手势", gestures, gesturePage, "边缘 侧滑 返回 手势 防误触 误触 丢字 吞字 侧边栏 分屏 荣耀 华为 贴边 a键", anchor = null, section = "屏幕边缘", titleRes = R.string.settings_input_edge_exclusion_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputEdgeExclusion),
+        SettingsSearchEntry("长按空格多久开始", gestures, gesturePage, "长按空格 时长 秒 延迟 移动光标 连续输入空格 开关语音 说话", anchor = null, section = "时长与距离", titleRes = R.string.settings_input_space_hold_duration_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSpaceHoldDuration),
+        SettingsSearchEntry("从中间滑到边缘走几行", gestures, gesturePage, "光标 一行 行数 灵敏 灵敏度 速度 平板 大屏 滑到边缘", anchor = null, section = "时长与距离", titleRes = R.string.settings_input_cursor_swipe_lines_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputCursorSwipeLines),
+        SettingsSearchEntry("光标每移动一字所需距离", gestures, gesturePage, "光标 距离 灵敏 灵敏度 速度 dp 毫米", anchor = null, section = "时长与距离", titleRes = R.string.settings_input_cursor_step_distance_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputCursorStepDistance),
+        SettingsSearchEntry("移动光标时振动", gestures, gesturePage, "光标 振动 震动 触感", anchor = null, section = "光标与空格", titleRes = R.string.settings_input_cursor_step_haptic_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputCursorStepHaptic),
+        SettingsSearchEntry("移动光标时播放按键音", gestures, gesturePage, "光标 声音 按键音", anchor = null, section = "光标与空格", titleRes = R.string.settings_input_cursor_step_sound_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputCursorStepSound),
+        SettingsSearchEntry("长按空格", gestures, gesturePage, "空格 长按 移动光标 连续空格 语音 语音开关 按住说话 麦克风 上滑取消 松手取消 取消语音", anchor = null, section = "光标与空格", titleRes = R.string.settings_input_space_hold_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSpaceHold),
         // 只在长按空格选了语音时显示；不显示时亮「光标与空格」那一组。
-        SettingsSearchEntry("上滑取消", gestures, gesturePage, "空格 按住说话 语音 上滑 松手取消 取消语音 不上屏", section = "光标与空格"),
+        SettingsSearchEntry("上滑取消", gestures, gesturePage, "空格 按住说话 语音 上滑 松手取消 取消语音 不上屏", anchor = null, section = "光标与空格", titleRes = R.string.settings_input_voice_swipe_cancel_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputVoiceSwipeCancel),
         // 输入 › 物理键盘
         SettingsSearchEntry("Ctrl + 空格", hardware, SettingsRoutes.HardwareKeyboard, "ctrl 空格 语言切换 快捷键 循环切换"),
         SettingsSearchEntry("单独轻按 Shift", hardware, SettingsRoutes.HardwareKeyboard, "shift 中英切换 快捷键 语言切换"),
@@ -352,20 +377,20 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("轮播图片", theme, SettingsRoutes.Theme, "轮播 多张图片 多图 幻灯片 图片切换 换图 相册 背景图 加图片 清空轮播 删除轮播 删掉一张", section = "背景图片"),
         SettingsSearchEntry("视觉样式", theme, SettingsRoutes.Theme, "样式 圆角 扁平 立体 材质"),
         SettingsSearchEntry("按键形状", theme, SettingsRoutes.Theme, "形状 圆角 方形 方角 直角 方块 键帽 按键外形 iOS"),
-        SettingsSearchEntry("按键字号", theme, SettingsRoutes.Theme, "字号 字体 文字大小 按键文字 字体大小"),
-        SettingsSearchEntry("盲打模式", theme, SettingsRoutes.Theme, "盲打 空白键帽 隐藏字母 数字 角标 按键文字 无字键盘"),
-        SettingsSearchEntry("键帽字母大小写", theme, SettingsRoutes.Theme, "大写 小写 大小写 字母 键帽 按键文字 显示 干净 简洁 中英 中文 英文 分辨 区分 搜狗 盲打 大写QWER 字母键显示大写 中文键盘字母显示大写"),
+        SettingsSearchEntry("按键字号", theme, SettingsRoutes.Theme, "字号 字体 文字大小 按键文字 字体大小", anchor = null, titleRes = R.string.settings_input_key_text_size_title, pathRes = listOf(R.string.section_look, R.string.item_theme_title), anchorId = SettingsAnchors.InputKeyTextSize),
+        SettingsSearchEntry("盲打模式", theme, SettingsRoutes.Theme, "盲打 空白键帽 隐藏字母 数字 角标 按键文字 无字键盘", anchor = null, titleRes = R.string.settings_input_blind_title, pathRes = listOf(R.string.section_look, R.string.item_theme_title), anchorId = SettingsAnchors.InputBlindTyping),
+        SettingsSearchEntry("键帽字母大小写", theme, SettingsRoutes.Theme, "大写 小写 大小写 字母 键帽 按键文字 显示 干净 简洁 中英 中文 英文 分辨 区分 搜狗 盲打 大写QWER 字母键显示大写 中文键盘字母显示大写", anchor = null, titleRes = R.string.settings_input_key_case_title, pathRes = listOf(R.string.section_look, R.string.item_theme_title), anchorId = SettingsAnchors.InputKeyLabelCase),
         SettingsSearchEntry("键盘上显示的字", theme, SettingsRoutes.Theme, "按键文字 键帽文字 字母 显示 键上 字"),
-        SettingsSearchEntry("键盘滑动", gestures, gesturePage, "并存 共存 字母键上滑动 角标符号 双字母键左右滑 拂动输入 滑行输入 笔画辅助 键盘手写 键盘上手写 滑动手写 直接手写 滑动"),
-        SettingsSearchEntry("角标符号", gestures, gesturePage, "上下滑输入符号 角标 符号 数字 上滑 下滑 键盘滑动", section = "键盘滑动"),
-        SettingsSearchEntry("双字母键左右滑", gestures, gesturePage, "14键 18键 合并键 双字母键 左右滑 左右滑动选字母 左滑 右滑 选字母 角标并存 键盘滑动", section = "键盘滑动"),
-        SettingsSearchEntry("拂动输入", gestures, gesturePage, "拂动 九键拂动 选字母 上下左右 键盘滑动", section = "键盘滑动"),
-        SettingsSearchEntry("笔画辅助", gestures, gesturePage, "笔画筛选 划笔画 手写笔画 横竖撇点折 hspnz 一丨丿丶乛 筛字 选字 键盘滑动", section = "键盘滑动"),
-        SettingsSearchEntry("键盘手写", gestures, gesturePage, "键盘上手写 手写 滑动手写 直接手写 在键盘上写字 26键 全拼 双拼 不用切手写 键盘滑动", section = "键盘滑动"),
-        SettingsSearchEntry("角标与动作滑动距离", gestures, gesturePage, "上下滑输入符号的距离 上滑 下滑 符号 角标 动作 九键滑动距离 26键滑动距离 误触 灵敏 灵敏度 距离 滑动距离 打拼音 不小心", section = "键盘滑动"),
-        SettingsSearchEntry("选字母与拂动距离", gestures, gesturePage, "滑动触发距离 双字母键 14键 合并键 九键拂动 假名 选字母 左右滑 距离 灵敏度 误触 拂动 滑动 dp", section = "键盘滑动"),
-        SettingsSearchEntry("上下滑输入符号", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 符号 上滑 下滑 上下滑 拖动 滑动 关闭 关掉 误触 滑到哪个键 三星 滑动按键 手势"),
-        SettingsSearchEntry("键上显示的角标", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 提示 符号 显示 上方 下方 上方角标提示 下方角标提示 干净 干净模式 简洁 隐藏"),
+        SettingsSearchEntry("键盘滑动", gestures, gesturePage, "并存 共存 字母键上滑动 角标符号 双字母键左右滑 拂动输入 滑行输入 笔画辅助 键盘手写 键盘上手写 滑动手写 直接手写 滑动", anchor = null, titleRes = R.string.settings_input_slide_section, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputKeySlideSection),
+        SettingsSearchEntry("角标符号", gestures, gesturePage, "上下滑输入符号 角标 符号 数字 上滑 下滑 键盘滑动", anchor = null, titleRes = R.string.settings_input_slide_corner_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSlideCorner, sectionId = SettingsAnchors.InputKeySlideSection),
+        SettingsSearchEntry("双字母键左右滑", gestures, gesturePage, "14键 18键 合并键 双字母键 左右滑 左右滑动选字母 左滑 右滑 选字母 角标并存 键盘滑动", anchor = null, titleRes = R.string.settings_input_slide_fourteen_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSlideFourteen, sectionId = SettingsAnchors.InputKeySlideSection),
+        SettingsSearchEntry("拂动输入", gestures, gesturePage, "拂动 九键拂动 选字母 上下左右 键盘滑动", anchor = null, titleRes = R.string.settings_input_slide_flick_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSlideFlick, sectionId = SettingsAnchors.InputKeySlideSection),
+        SettingsSearchEntry("笔画辅助", gestures, gesturePage, "笔画筛选 划笔画 手写笔画 横竖撇点折 hspnz 一丨丿丶乛 筛字 选字 键盘滑动", anchor = null, titleRes = R.string.settings_aux_stroke_section, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSlideStrokeAssist, sectionId = SettingsAnchors.InputKeySlideSection),
+        SettingsSearchEntry("键盘手写", gestures, gesturePage, "键盘上手写 手写 滑动手写 直接手写 在键盘上写字 26键 全拼 双拼 不用切手写 键盘滑动", anchor = null, titleRes = R.string.settings_input_slide_handwriting_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSlideHandwriting, sectionId = SettingsAnchors.InputKeySlideSection),
+        SettingsSearchEntry("角标与动作滑动距离", gestures, gesturePage, "上下滑输入符号的距离 上滑 下滑 符号 角标 动作 九键滑动距离 26键滑动距离 误触 灵敏 灵敏度 距离 滑动距离 打拼音 不小心", anchor = null, titleRes = R.string.settings_input_symbol_swipe_distance_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSymbolSwipeDistance, sectionId = SettingsAnchors.InputKeySlideSection),
+        SettingsSearchEntry("选字母与拂动距离", gestures, gesturePage, "滑动触发距离 双字母键 14键 合并键 九键拂动 假名 选字母 左右滑 距离 灵敏度 误触 拂动 滑动 dp", anchor = null, titleRes = R.string.settings_input_letter_swipe_distance_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputLetterSwipeDistance, sectionId = SettingsAnchors.InputKeySlideSection),
+        SettingsSearchEntry("上下滑输入符号", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 符号 上滑 下滑 上下滑 拖动 滑动 关闭 关掉 误触 滑到哪个键 三星 滑动按键 手势", anchor = null, titleRes = R.string.settings_input_symbols_swipe_title, anchorId = SettingsAnchors.InputSymbolsSwipe),
+        SettingsSearchEntry("键上显示的角标", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 提示 符号 显示 上方 下方 上方角标提示 下方角标提示 干净 干净模式 简洁 隐藏", anchor = null, titleRes = R.string.settings_input_corner_hints_title, anchorId = SettingsAnchors.InputCornerHints),
         SettingsSearchEntry("角标不透明度", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 透明度 不透明度 淡 变淡 减淡 颜色 灰 玻璃 层次 突出 主字"),
         SettingsSearchEntry("功能键不显示提示字", theme, SettingsRoutes.Theme, "空格 方案名 方案名称 隐藏 不显示 删除键 清空 重输 提示 小字 功能键 干净"),
         SettingsSearchEntry("点按弹出气泡", theme, SettingsRoutes.Theme, "气泡 预览 弹出 按键放大"),
@@ -394,14 +419,14 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("候选注释", candidates, candidatePage, "注释 显示 自动 隐藏 候选显示"),
         SettingsSearchEntry("候选注释内容", candidates, candidatePage, "注释 拼音 释义 辅助码 形码 编码提示 双拼辅助码 自然码 小鹤形码 helpcode hint 翻译 编码 中英 英文意思 词典 英文 单词 英文单词 选英文 出英文 上屏英文 打英文 中译英 下一项 长按下一项 shift"),
         SettingsSearchEntry("手写候选显示五笔编码", candidates, candidatePage, "手写 五笔 编码 注释 拆字 学五笔 字根", section = "注释"),
-        SettingsSearchEntry("英文补全建议", englishPath, english, "英语 英文补全单词 字母前缀 单词补全 联想 字词建议 prefix completion Gboard"),
+        SettingsSearchEntry("英文补全建议", englishPath, english, "英语 英文补全单词 字母前缀 单词补全 联想 字词建议 prefix completion Gboard", anchor = null, titleRes = R.string.settings_language_en_completion_title, pathRes = listOf(R.string.section_input, R.string.item_languages_title, R.string.settings_language_english_input_title), anchorId = SettingsAnchors.LanguageEnCompletion, sectionId = SettingsAnchors.LanguageEnInputSection),
         // 九键的「下一项」键：搜「下一项」时排在上面「候选注释内容」后面（同分按先后）
         SettingsSearchEntry("去掉 0 键，回车加高", ninePath, nine, "九键 笔画 笔画去掉 0 键 0键 零键 数字0 去掉0 大回车 回车加高 合并 下一项 上一项 回车键 确定键"),
         SettingsSearchEntry("空格上滑输入 0", ninePath, nine, "九键 空格 上滑 0 零 数字0 0键 零键 下一项 箭头 光标"),
         SettingsSearchEntry("笔画编码显示成 一丨丿丶乛", ninePath, nine, "笔画 编码 输入串 hspnz 字母 横竖撇点折 一丨丿丶乛 笔画显示 部首 乛 乙"),
         SettingsSearchEntry("显示纠错标记", candidates, candidatePage, "纠错 拼音 标注 红字 隐藏", section = "拼音显示"),
         SettingsSearchEntry("编码显示", candidates, candidatePage, "预编辑 输入框 候选栏 编码位置 拼音显示 拼音框 拼音浮框 拼音气泡"),
-        SettingsSearchEntry("双拼编码显示全拼", candidates, candidatePage, "编码 显示 双拼键 原始按键 按键 字母 全拼 拼音 ul pb 小鹤 九键", section = "拼音显示"),
+        SettingsSearchEntry("双拼编码显示全拼", candidates, candidatePage, "编码 显示 双拼键 原始按键 按键 字母 全拼 拼音 ul pb 小鹤 九键", anchor = null, section = "拼音显示", titleRes = R.string.settings_dp_raw_preedit_title, pathRes = listOf(R.string.section_look, R.string.item_candidates_title), anchorId = SettingsAnchors.DpRawPreedit),
         SettingsSearchEntry("显示拼音编辑栏", candidates, candidatePage, "关闭 隐藏 顶部 拼音浮条 编码"),
         SettingsSearchEntry("拼音位置", candidates, candidatePage, "拼音放在键盘内 候选上方 紧贴 小签 小标签 标签 气泡 浮在上方 贴边 方块 顶上一行 整行 微信 拼音 编辑 遮挡 挡住 输入框 底栏 抢戏"),
         SettingsSearchEntry("拼音靠哪边", candidates, candidatePage, "拼音 小签 气泡 方块 靠左 居中 靠右 左边 中间 右边 位置 光标"),
@@ -437,8 +462,8 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         // 智能 › 智能联想
         SettingsSearchEntry("中文上屏联想", prediction, SettingsRoutes.SmartPrediction, "启用智能联想 联想 开关 预测 基础联想 中文接续 下一词"),
         SettingsSearchEntry("空格上屏联想候选", prediction, SettingsRoutes.SmartPrediction, "空格 联想 上屏", section = "功能开关"),
-        SettingsSearchEntry("退格直接删字", gestures, gesturePage, "退格 删除 删除键 删字 联想 收起联想 按两下 清空 正文 上滑 下滑 滑动清空时跳过联想 跳过联想", section = "删除键"),
-        SettingsSearchEntry("删字后给同音字", gestures, gesturePage, "退格 删除 删除键 删错 恢复 撤销 同音字 纠错", section = "删除键"),
+        SettingsSearchEntry("退格直接删字", gestures, gesturePage, "退格 删除 删除键 删字 联想 收起联想 按两下 清空 正文 上滑 下滑 滑动清空时跳过联想 跳过联想", anchor = null, section = "删除键", titleRes = R.string.settings_guide_more_delete_direct_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputDeleteSkipsAssoc),
+        SettingsSearchEntry("删字后给同音字", gestures, gesturePage, "退格 删除 删除键 删错 恢复 撤销 同音字 纠错", anchor = null, section = "删除键", titleRes = R.string.settings_input_delete_recovery_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputDeleteRecovery),
         SettingsSearchEntry("联想方式", prediction, SettingsRoutes.SmartPrediction, "连续联想 单次联想 连续 单次 联想 推理 停止",
             anchor = "连续联想", section = "功能开关"),
         SettingsSearchEntry("无痕模式", prediction, SettingsRoutes.SmartPrediction, "无痕 隐私 不学习 不记录 剪贴板 私密 密码"),
@@ -452,12 +477,12 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("隔空输入", speech, SettingsRoutes.SpeechToText, "隔空输入 电脑 Windows 发到电脑 手机说话 电脑打字 远程 光标 微信", section = "语音输入"),
         SettingsSearchEntry("用蓝牙耳机的麦克风", speech, SettingsRoutes.SpeechToText, "蓝牙 耳机 麦克风 收音 话筒 airpods 通话音质 音乐变差", section = "语音输入"),
         SettingsSearchEntry("保存语音调优录音", speech, SettingsRoutes.SpeechToText, "录音 保存 调优 回放 分析", section = "本地识别"),
-        SettingsSearchEntry("X-ASR", speech, SettingsRoutes.SpeechToText, "X-ASR XASR 中文 定稿 整句 准确 错字 模型 下载 语音", anchor = "整句定稿", section = "中文语音"),
-        SettingsSearchEntry("整句定稿", speech, SettingsRoutes.SpeechToText, "整句 定稿 校正 二次校正 不校正 说完后 断句 分段 准确 SenseVoice X-ASR 说完", section = "中文语音"),
+        SettingsSearchEntry("X-ASR", speech, SettingsRoutes.SpeechToText, "X-ASR XASR 中文 定稿 整句 准确 错字 模型 下载 语音", anchor = null, section = "中文语音", pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechWholeSentence, sectionId = SettingsAnchors.SpeechChineseSection),
+        SettingsSearchEntry("整句定稿", speech, SettingsRoutes.SpeechToText, "整句 定稿 校正 二次校正 不校正 说完后 断句 分段 准确 SenseVoice X-ASR 说完", anchor = null, section = "中文语音", titleRes = R.string.settings_smart_speech_whole_sentence_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechWholeSentence, sectionId = SettingsAnchors.SpeechChineseSection),
         SettingsSearchEntry("语音模型", speech, SettingsRoutes.SpeechToText, "语音模型 说话时 主模型 边说边出字 Paraformer SenseVoice Zipformer 日语 英文 二次校正 SenseVoice 校正 换模型 本地识别 本地 离线 无需网络", anchor = null, section = "中文语音"),
-        SettingsSearchEntry("自动加标点", speech, SettingsRoutes.SpeechToText, "标点 逗号 句号 问号 感叹号 顿号 分号 自动标点 去掉标点 不加标点 部分标点 只要逗号 不要句号 末尾标点 句末标点 最后不带标点 空格 在线接口 语音", section = "语音标点"),
-        SettingsSearchEntry("停顿处加空格", speech, SettingsRoutes.SpeechToText, "空格 不加空格 去掉空格 没有空格 不要空格 停顿 断句 中文空格 语音", section = "语音标点"),
-        SettingsSearchEntry("数字转阿拉伯数字", speech, SettingsRoutes.SpeechToText, "数字 阿拉伯数字 中文数字 大写数字 小写数字 ITN 金额 年份 电话 百分比 小数 时间 语音", section = "数字"),
+        SettingsSearchEntry("自动加标点", speech, SettingsRoutes.SpeechToText, "标点 逗号 句号 问号 感叹号 顿号 分号 自动标点 去掉标点 不加标点 部分标点 只要逗号 不要句号 末尾标点 句末标点 最后不带标点 空格 在线接口 语音", anchor = null, section = "语音标点", titleRes = R.string.settings_smart_speech_auto_punct_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechAutoPunctuation),
+        SettingsSearchEntry("停顿处加空格", speech, SettingsRoutes.SpeechToText, "空格 不加空格 去掉空格 没有空格 不要空格 停顿 断句 中文空格 语音", anchor = null, section = "语音标点", titleRes = R.string.settings_smart_speech_pause_space_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechPauseSpace),
+        SettingsSearchEntry("数字转阿拉伯数字", speech, SettingsRoutes.SpeechToText, "数字 阿拉伯数字 中文数字 大写数字 小写数字 ITN 金额 年份 电话 百分比 小数 时间 语音", anchor = null, section = "数字", titleRes = R.string.settings_smart_speech_arabic_numbers_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechArabicNumbers),
         SettingsSearchEntry("语音纠错", speech, SettingsRoutes.SpeechToText, "纠错 错词 正词 替换 同音字 识别错 认错 改词 映射 纠错词库 语音", section = "纠错"),
         // 字幕是插件（11-05）：设置在字幕插件那一页；没装时搜索结果换成去插件市场（[withCaptionPluginState]）。
         SettingsSearchEntry("字幕", captionPage, CAPTION_PLUGIN_TARGET, "字幕 听障 老人 对话 实时字幕 插件"),
@@ -472,9 +497,9 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("优先使用在线语音", speech, SettingsRoutes.SpeechToText, "在线 本地 优先 识别 失败 改用本地 联网", section = "在线语音"),
         // 智能 › 手写
         SettingsSearchEntry("已安装的手写模型", handwriting, SettingsRoutes.Handwriting, "手写模型 公式 个人手写 下载 切换 删除"),
-        SettingsSearchEntry("手写停顿识别", handwriting, SettingsRoutes.Handwriting, "手写 停顿 识别 延迟 时长 秒"),
-        SettingsSearchEntry("手写边写边识别", handwriting, SettingsRoutes.Handwriting, "手写 边写边识别 提前 延迟 慢 等待 快"),
-        SettingsSearchEntry("手写公式两边的标记", handwriting, SettingsRoutes.Handwriting, "公式 latex 美元 数学"),
+        SettingsSearchEntry("手写停顿识别", handwriting, SettingsRoutes.Handwriting, "手写 停顿 识别 延迟 时长 秒", anchor = null, titleRes = R.string.settings_input_hw_pause_title, pathRes = listOf(R.string.section_smart, R.string.item_handwriting_title), anchorId = SettingsAnchors.InputHwPause),
+        SettingsSearchEntry("手写边写边识别", handwriting, SettingsRoutes.Handwriting, "手写 边写边识别 提前 延迟 慢 等待 快", anchor = null, titleRes = R.string.settings_guide_plan_extra_hw_live_title, pathRes = listOf(R.string.section_smart, R.string.item_handwriting_title), anchorId = SettingsAnchors.InputHwLive),
+        SettingsSearchEntry("手写公式两边的标记", handwriting, SettingsRoutes.Handwriting, "公式 latex 美元 数学", anchor = null, titleRes = R.string.settings_input_hw_formula_title, pathRes = listOf(R.string.section_smart, R.string.item_handwriting_title), anchorId = SettingsAnchors.InputHwFormulaDelimiter),
         SettingsSearchEntry("手写训练", handwriting, SettingsRoutes.HandwritingTraining, "手写 训练 训练模式 样本 假名 字母 公式 贡献 上传 分享 采集 数据采集 笔迹 标注 自己的文字", anchor = null),
         // 自用包里贡献题并进「手写训练」的题库菜单，搜索只留上面那条
         SettingsSearchEntry("贡献手写样本", handwriting, SettingsRoutes.HandwritingContribute, "手写 贡献 样本 上传 分享 训练 改进 认不出", anchor = null),
@@ -521,14 +546,14 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("新建分组", "$clipboard › 剪贴板分组", SettingsRoutes.ClipboardGroups, "分组 新建 添加分组 常用语 工作 家人 分类"),
         page("插件市场", "$system › 扩展 › 插件", SettingsRoutes.MarketPlugins, "插件商店 下载 安装 API AI 翻译 帮写 回复 改写 润色 在线语音"),
         page("已安装的插件", "$system › 扩展 › 插件", SettingsRoutes.Plugins, "插件 已安装 插件管理 文件导入 xipk"),
-        page("已安装的模型", "$system › 扩展 › 模型", SettingsRoutes.ModelLocal, "模型 识字 语音 手写 本地 下载 模型管理"),
+        page("已安装的模型", "$system › 扩展 › 模型", SettingsRoutes.ModelLocal, "模型 识字 语音 手写 本地 下载 模型管理", R.string.settings_extensions_models_installed_title, listOf(R.string.section_system, R.string.item_extensions_title, R.string.settings_extensions_models_category)),
         SettingsSearchEntry("自动更新模型", "$system › 扩展 › 模型", SettingsRoutes.ModelLocal,
-            "模型 自动更新 新版本 升级 更新 Wi-Fi 手写 九键 整句模型 词组模型 语音", section = "自动更新"),
+            "模型 自动更新 新版本 升级 更新 Wi-Fi 手写 九键 整句模型 词组模型 语音", anchor = null, titleRes = R.string.settings_extensions_model_auto_update_title, pathRes = listOf(R.string.section_system, R.string.item_extensions_title, R.string.settings_extensions_models_category), anchorId = SettingsAnchors.ModelAutoUpdate, sectionId = SettingsAnchors.ModelAutoUpdateSection),
         // 轻量版第一次用时下载，打开下载页；完整版内置在安装包里，打开已安装的模型。
         page("拍照识别模型", "$system › 扩展 › 模型",
             if (com.kingzcheung.xime.BuildConfig.BUNDLED_MODELS) SettingsRoutes.ModelLocal
             else "model_market_detail/${com.kingzcheung.xime.model.BuiltinModelCatalog.OCR_MODEL}",
-            "拍照 识字 拍照识字 OCR 扫描 文字识别 图片转文字 相机 下载"),
+            "拍照 识字 拍照识字 OCR 扫描 文字识别 图片转文字 相机 下载", R.string.settings_extensions_model_builtin_ocr_name, listOf(R.string.section_system, R.string.item_extensions_title, R.string.settings_extensions_models_category)),
         // 系统 › 备份与恢复
         SettingsSearchEntry("包含词库和学习记录", backup, SettingsRoutes.Backup, "包含个人词库与学习数据 个人词库 学习数据 自造词 调频 隐私"),
         SettingsSearchEntry("导出备份", backup, SettingsRoutes.Backup, "导出 备份 zip 换机", anchor = "手机备份（ZIP）"),
@@ -545,23 +570,23 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("语音二次校正空闲后释放", performance, SettingsRoutes.Performance, "SenseVoice X-ASR 释放 空闲 内存 语音"),
         SettingsSearchEntry("语音模型空闲后全部释放", performance, SettingsRoutes.Performance, "Paraformer 释放 常驻 空闲 内存 语音 永不"),
         // 系统 › 关于 CyIME
-        SettingsSearchEntry("开源仓库", about, SettingsRoutes.About, "源码 源代码 github 仓库 开源 repository", section = "项目与开源"),
-        SettingsSearchEntry("GitHub Issues", "$about › 问题反馈", SettingsRoutes.Feedback, "github issue issues 缺陷 bug 公开追踪 反馈 提单", section = "公开问题追踪"),
-        SettingsSearchEntry("开发者主页", about, SettingsRoutes.About, "作者 开发者 Cyletix github 主页", section = "项目与开源"),
-        SettingsSearchEntry("使用文档", about, SettingsRoutes.About, "说明 帮助 文档 教程 用法", section = "更新与诊断"),
-        SettingsSearchEntry("检查更新", about, SettingsRoutes.About, "更新 升级 新版本 最新版本 下载 安装 版本号"),
-        SettingsSearchEntry("自动检查更新", about, SettingsRoutes.About, "自动 更新 升级 新版本 提醒"),
-        SettingsSearchEntry("更新后提示更新内容", "$about › 更新内容", SettingsRoutes.ReleaseNotes, "更新内容 更新日志 新功能 改了什么 公告 提示 首页", section = "提示设置"),
-        SettingsSearchEntry("启用开屏广告", about, SettingsRoutes.About, "广告 开屏 启动 全屏", section = "许可与声明"),
-        page("更新内容", about, SettingsRoutes.ReleaseNotes, "更新内容 更新日志 更新说明 发布说明 新功能 改了什么 公告 changelog"),
-        page("隐私策略", about, SettingsRoutes.Privacy, "隐私 数据 联网 收集"),
-        page("鸣谢", about, SettingsRoutes.Credits, "致谢 感谢 鸣谢 上游 Xime 雾凇 参考 来源 作者 credits"),
-        page("开源许可证", about, SettingsRoutes.Licenses, "许可 开源 license 第三方"),
-        page("问题反馈", about, SettingsRoutes.Feedback, "反馈 问题 bug 报错 日志 录日志 记录日志 复现 闪退 卡死 卡顿 上传 发给作者 一直记着 github issue"),
-        page("日志查看器", about, SettingsRoutes.LogViewer, "日志 log 崩溃 错误"),
-        page("存储空间", about, SettingsRoutes.StorageSpace, "存储 空间 本地存储 占用 清理 缓存 容量 内存 运行内存 RAM 释放 安装包 体积 录音 样本 手写模型"),
+        SettingsSearchEntry("开源仓库", about, SettingsRoutes.About, "源码 源代码 github 仓库 开源 repository", anchor = null, titleRes = R.string.settings_about_repo_title, pathRes = listOf(R.string.section_system, R.string.item_about_title), anchorId = SettingsAnchors.AboutRepo, sectionId = SettingsAnchors.AboutProjectSection),
+        SettingsSearchEntry("GitHub Issues", "$about › 问题反馈", SettingsRoutes.Feedback, "github issue issues 缺陷 bug 公开追踪 反馈 提单", anchor = null, titleRes = R.string.settings_about_github_issues_title, pathRes = listOf(R.string.section_system, R.string.item_about_title, R.string.settings_about_feedback_title), anchorId = SettingsAnchors.FeedbackGithubIssues, sectionId = SettingsAnchors.FeedbackTrackerSection),
+        SettingsSearchEntry("开发者主页", about, SettingsRoutes.About, "作者 开发者 Cyletix github 主页", anchor = null, titleRes = R.string.settings_about_developer_title, pathRes = listOf(R.string.section_system, R.string.item_about_title), anchorId = SettingsAnchors.AboutDeveloper, sectionId = SettingsAnchors.AboutProjectSection),
+        SettingsSearchEntry("使用文档", about, SettingsRoutes.About, "说明 帮助 文档 教程 用法", anchor = null, titleRes = R.string.settings_about_docs_title, pathRes = listOf(R.string.section_system, R.string.item_about_title), anchorId = SettingsAnchors.AboutDocs, sectionId = SettingsAnchors.AboutDiagnosticsSection),
+        SettingsSearchEntry("检查更新", about, SettingsRoutes.About, "更新 升级 新版本 最新版本 下载 安装 版本号", anchor = null, titleRes = R.string.settings_about_update_check_title, pathRes = listOf(R.string.section_system, R.string.item_about_title), anchorId = SettingsAnchors.AboutCheckUpdate, sectionId = SettingsAnchors.AboutUpdateSection),
+        SettingsSearchEntry("自动检查更新", about, SettingsRoutes.About, "自动 更新 升级 新版本 提醒", anchor = null, titleRes = R.string.settings_about_update_auto_title, pathRes = listOf(R.string.section_system, R.string.item_about_title), anchorId = SettingsAnchors.AboutAutoUpdate, sectionId = SettingsAnchors.AboutUpdateSection),
+        SettingsSearchEntry("更新后提示更新内容", "$about › 更新内容", SettingsRoutes.ReleaseNotes, "更新内容 更新日志 新功能 改了什么 公告 提示 首页", anchor = null, titleRes = R.string.settings_about_release_notes_prompt_title, pathRes = listOf(R.string.section_system, R.string.item_about_title, R.string.settings_about_release_notes_title), anchorId = SettingsAnchors.ReleaseNotesPrompt, sectionId = SettingsAnchors.ReleaseNotesPromptSection),
+        SettingsSearchEntry("启用开屏广告", about, SettingsRoutes.About, "广告 开屏 启动 全屏", anchor = null, titleRes = R.string.settings_about_launch_ad_title, pathRes = listOf(R.string.section_system, R.string.item_about_title), anchorId = SettingsAnchors.AboutLaunchAd, sectionId = SettingsAnchors.AboutLegalSection),
+        page("更新内容", about, SettingsRoutes.ReleaseNotes, "更新内容 更新日志 更新说明 发布说明 新功能 改了什么 公告 changelog", R.string.settings_about_release_notes_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutReleaseNotes),
+        page("隐私策略", about, SettingsRoutes.Privacy, "隐私 数据 联网 收集", R.string.settings_about_privacy_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutPrivacy),
+        page("鸣谢", about, SettingsRoutes.Credits, "致谢 感谢 鸣谢 上游 Xime 雾凇 参考 来源 作者 credits", R.string.settings_about_credits_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutCredits),
+        page("开源许可证", about, SettingsRoutes.Licenses, "许可 开源 license 第三方", R.string.settings_about_licenses_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutLicenses),
+        page("问题反馈", about, SettingsRoutes.Feedback, "反馈 问题 bug 报错 日志 录日志 记录日志 复现 闪退 卡死 卡顿 上传 发给作者 一直记着 github issue", R.string.settings_about_feedback_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutFeedback),
+        page("日志查看器", about, SettingsRoutes.LogViewer, "日志 log 崩溃 错误", R.string.settings_about_log_viewer_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutLogViewer),
+        page("存储空间", about, SettingsRoutes.StorageSpace, "存储 空间 本地存储 占用 清理 缓存 容量 内存 运行内存 RAM 释放 安装包 体积 录音 样本 手写模型", R.string.settings_about_storage_title, listOf(R.string.section_system, R.string.item_about_title), SettingsAnchors.AboutStorageSpace),
         // 入口在首页「智能」组最后一行（带开关，关了统计也在），标题栏右边的小字只在开着时显示。
-        page("打字统计", smart, SettingsRoutes.TypingStats, "统计 字数 打字速度 码长 纠错 按错 首选率 称号 输入统计"),
+        page("打字统计", smart, SettingsRoutes.TypingStats, "统计 字数 打字速度 码长 纠错 按错 首选率 称号 输入统计 typing stats", R.string.settings_home_typing_stats_title, listOf(R.string.section_smart), SettingsAnchors.HomeTypingStats),
         SettingsSearchEntry("记录打字统计", "$smart › 打字统计", SettingsRoutes.TypingStats, "统计 记录 关闭统计 停止计数 字数 隐私"),
     ).filter {
         // Developer-only tools (handwriting training, speech tuning recordings, raw Rime file manager)
@@ -706,6 +731,7 @@ internal fun searchSettings(
     query: String,
     index: List<SettingsSearchEntry> = SettingsSearchIndex,
     english: com.kingzcheung.xime.ui.i18n.UiTranslations? = null,
+    resolveString: ((Int) -> String)? = null,
 ): List<SettingsSearchEntry> {
     val terms = query.trim().split(Regex("\\s+")).map(::normalizeSearchText).filter { it.isNotEmpty() }
     if (terms.isEmpty()) return emptyList()
@@ -713,12 +739,21 @@ internal fun searchSettings(
         val title = normalizeSearchText(entry.title)
         val keywords = normalizeSearchText(entry.keywords)
         val path = normalizeSearchText(entry.path)
-        val enTitle = english?.let { normalizeSearchText(it.translate(entry.title)) }
-        val enPath = english?.let { normalizeSearchText(it.translate(entry.path)) }
+        val locTitle = when {
+            resolveString != null && entry.titleRes != 0 -> normalizeSearchText(resolveString(entry.titleRes))
+            english != null -> normalizeSearchText(english.translate(entry.title))
+            else -> null
+        }
+        val locPath = when {
+            resolveString != null && entry.pathRes.isNotEmpty() ->
+                normalizeSearchText(entry.pathRes.joinToString(" › ") { resolveString(it) })
+            english != null -> normalizeSearchText(english.translate(entry.path))
+            else -> null
+        }
         var total = 0
         for (term in terms) {
             var s = termScore(term, title, keywords, path)
-            if (enTitle != null && enPath != null) s = maxOf(s, englishTermScore(term, enTitle, enPath))
+            if (locTitle != null && locPath != null) s = maxOf(s, englishTermScore(term, locTitle, locPath))
             if (s == 0) return@mapNotNull null
             total += s
         }
@@ -745,19 +780,23 @@ internal fun searchTextFor(
     text: String,
     composition: TextRange?,
     english: com.kingzcheung.xime.ui.i18n.UiTranslations? = null,
+    resolveString: ((Int) -> String)? = null,
 ): String {
     val committed = committedSearchText(text, composition)
-    if (committed == text || text.isBlank() || searchSettings(text, english = english).isNotEmpty()) return text
+    if (committed == text || text.isBlank() || searchSettings(text, english = english, resolveString = resolveString).isNotEmpty()) return text
     return committed
 }
 
 @Composable
 internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
     val english = com.kingzcheung.xime.ui.i18n.LocalUiTranslations.current
     // 外面改了搜索词（点清除、返回时恢复）才同步回输入框；拼音还在拼时 query 不变，不打断输入法。
     LaunchedEffect(query) {
-        if (searchTextFor(field.text, field.composition, english) != query) field = TextFieldValue(query, TextRange(query.length))
+        if (searchTextFor(field.text, field.composition, english, context::getString) != query) {
+            field = TextFieldValue(query, TextRange(query.length))
+        }
     }
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
@@ -770,16 +809,21 @@ internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit,
         Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
             BasicTextField(value = field, onValueChange = {
                     field = it
-                    val next = searchTextFor(it.text, it.composition, english)
+                    val next = searchTextFor(it.text, it.composition, english, context::getString)
                     if (next != query) onQueryChange(next)
                 }, singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.fillMaxWidth().testTag("settings-search"))
-            if (field.text.isEmpty()) Text("搜索设置，如“拂动”“长按”“字号”", style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+            if (field.text.isEmpty()) androidx.compose.material3.Text(
+                stringResource(R.string.settings_home_search_hint),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            )
         }
-        if (field.text.isNotEmpty()) IconButton(onClick = { field = TextFieldValue(""); onQueryChange("") }) { Icon(Icons.Default.Close, "清除搜索") }
+        if (field.text.isNotEmpty()) IconButton(onClick = { field = TextFieldValue(""); onQueryChange("") }) {
+            Icon(Icons.Default.Close, stringResource(R.string.common_content_desc_clear_search))
+        }
         else Spacer(Modifier.size(48.dp))
     }
 }
@@ -788,21 +832,35 @@ internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit,
 internal fun SettingsSearchResults(query: String, onOpen: (SettingsSearchEntry) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val english = com.kingzcheung.xime.ui.i18n.LocalUiTranslations.current
-    val results = withJapaneseState(withCaptionPluginState(searchSettings(query, english = english),
+    val results = withJapaneseState(withCaptionPluginState(searchSettings(query, english = english, resolveString = context::getString),
         com.kingzcheung.xime.ui.caption.CaptionPlugin.isActive(context)),
         com.kingzcheung.xime.settings.LanguagePreferences.japaneseOn(context))
     if (results.isEmpty()) {
-        Text("没有找到「$query」相关的设置", style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+        androidx.compose.material3.Text(
+            stringResource(R.string.settings_home_search_empty, query),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp),
+        )
         return
     }
-    SettingsSection(title = "搜索结果", content = {
+    SettingsSection(titleRes = R.string.settings_home_search_results_section, searchKey = "settings_search_results", content = {
         results.take(30).forEachIndexed { index, entry ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            Column(Modifier.fillMaxWidth().clickable { SettingsSearchFocus.open(entry); onOpen(entry) }.testTag("settings-search-result:${entry.title}")
+            Column(Modifier.fillMaxWidth().clickable { SettingsSearchFocus.open(entry); onOpen(entry) }
+                .testTag("settings-search-result:${entry.anchorId ?: entry.entryId ?: entry.title}")
                 .padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(entry.title, style = MaterialTheme.typography.bodyLarge)
-                Text(entry.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (entry.titleRes != 0) {
+                    androidx.compose.material3.Text(stringResource(entry.titleRes), style = MaterialTheme.typography.bodyLarge)
+                } else {
+                    Text(entry.title, style = MaterialTheme.typography.bodyLarge)
+                }
+                if (entry.pathRes.isNotEmpty()) {
+                    val pathText = entry.pathRes.map { stringResource(it) }.joinToString(" › ")
+                    androidx.compose.material3.Text(pathText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(entry.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     })
@@ -829,7 +887,9 @@ internal object SettingsSearchFocus {
     private val shown = mutableMapOf<String, Int>()
 
     fun open(entry: SettingsSearchEntry) {
-        val keys = listOfNotNull(entry.anchor, entry.section)
+        val primaryAnchor = entry.anchorId ?: entry.anchor
+        val sectionAnchor = entry.sectionId ?: entry.section
+        val keys = listOfNotNull(primaryAnchor, sectionAnchor).distinct()
         request = if (keys.isEmpty()) null else Request(keys, nowMs())
     }
 

@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w390dp-h800dp-mdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w390dp-h800dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ImportedLayoutAndAuxTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()

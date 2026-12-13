@@ -8,7 +8,7 @@ internal sealed class SchemaApplyStatus(val text: String, val isError: Boolean =
     object Applying : SchemaApplyStatus("正在应用…")
     object Applied : SchemaApplyStatus("已生效")
     object Pending : SchemaApplyStatus("还没生效，稍等自动应用")
-    class Failed(reason: String) : SchemaApplyStatus("没生效：$reason", isError = true)
+    class Failed(val reason: String) : SchemaApplyStatus("没生效：$reason", isError = true)
 
     companion object {
         /** 关着的方案、内置英文不显示。正在应用时，还没进列表的方案显示「正在应用」，已生效的保持「已生效」。 */

@@ -18,14 +18,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.model.CandidateModelCatalog
 import com.kingzcheung.xime.model.SentenceModelPrompt
 import com.kingzcheung.xime.model.SetupGuidePlanner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 设置首页：轻量版没装整句模型时问一次下哪一档（[SentenceModelPrompt]），小模型强烈推荐。 */
+/** 设置首页：轻量版没装整句模型时问一次下哪一档（[SentenceModelPrompt]），小模型推荐。 */
 @Composable
 fun SentenceModelPromptDialog() {
     val context = LocalContext.current
@@ -40,25 +42,44 @@ fun SentenceModelPromptDialog() {
     AlertDialog(
         onDismissRequest = { choose(null) },
         modifier = Modifier.testTag("sentence-model-prompt"),
-        title = { Text("下载整句模型") },
+        title = { Text(stringResource(R.string.settings_home_sentence_model_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("整句模型让九键、14 键、26 键和双拼打长句更准。轻量版没有自带，建议现在下载；以后也可以在「模型管理」里下。",
-                    style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = { choose(CandidateModelCatalog.NGRAM_LITE) },
-                    modifier = Modifier.fillMaxWidth().testTag("sentence-model-prompt:lite")) {
-                    Text("小模型${size(CandidateModelCatalog.NGRAM_LITE)}（强烈推荐）")
+                Text(
+                    stringResource(R.string.settings_home_sentence_model_dialog_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Button(
+                    onClick = { choose(CandidateModelCatalog.NGRAM_LITE) },
+                    modifier = Modifier.fillMaxWidth().testTag("sentence-model-prompt:lite"),
+                ) {
+                    Text(stringResource(R.string.settings_home_sentence_model_lite_action, size(CandidateModelCatalog.NGRAM_LITE)))
                 }
-                Text("下得快，打字一样快，比不装准得多。", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { choose(CandidateModelCatalog.NGRAM) },
-                    modifier = Modifier.fillMaxWidth().testTag("sentence-model-prompt:full")) {
-                    Text("完整模型${size(CandidateModelCatalog.NGRAM)}")
+                Text(
+                    stringResource(R.string.settings_home_sentence_model_lite_summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = { choose(CandidateModelCatalog.NGRAM) },
+                    modifier = Modifier.fillMaxWidth().testTag("sentence-model-prompt:full"),
+                ) {
+                    Text(stringResource(R.string.settings_home_sentence_model_full_action, size(CandidateModelCatalog.NGRAM)))
                 }
-                Text("再准一些，九键和 14 键最明显；建议连着 Wi-Fi 下。", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.settings_home_sentence_model_full_summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
-        confirmButton = { TextButton(onClick = { choose(null) }, modifier = Modifier.testTag("sentence-model-prompt:later")) { Text("以后再说") } },
+        confirmButton = {
+            TextButton(
+                onClick = { choose(null) },
+                modifier = Modifier.testTag("sentence-model-prompt:later"),
+            ) {
+                Text(stringResource(R.string.common_action_later))
+            }
+        },
     )
 }

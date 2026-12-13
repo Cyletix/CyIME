@@ -1,9 +1,6 @@
 package com.kingzcheung.xime.ui.render
 
 import android.graphics.Bitmap
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -25,7 +22,7 @@ import java.io.File
 
 /** 「导入词库」顶上的「导出」：选词库和格式后交给 onExport。设了 CYIME_RENDER_OUT 时出一张手机宽度的对话框图。 */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp-xhdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w411dp-h891dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DictionaryExportRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
@@ -51,7 +48,7 @@ class DictionaryExportRenderTest {
                 File(out, "dictionary-export.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
         }
-        rule.onNode(hasText("导出") and hasAnyAncestor(isDialog())).performClick()
+        rule.onNodeWithTag("dictionary-export-confirm").performClick()
         rule.runOnIdle { assertEquals(listOf(Triple(pack.id, pack.name, DictionaryExport.Format.GBOARD)), exported) }
     }
 }
