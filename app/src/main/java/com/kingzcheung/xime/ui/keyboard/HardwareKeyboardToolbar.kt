@@ -176,6 +176,8 @@ internal fun HardwareKeyboardToolbar(
     /** 贴底候选条是否展开为多行候选网格（解决窄屏长整句占满单行后看不全其余候选）。 */
     candidatesExpanded: Boolean = false,
     bottomExpandedCandidateContent: (@Composable (headerLeading: (@Composable () -> Unit)?, keyboardAction: @Composable () -> Unit) -> Unit)? = null,
+    /** 报告工具条当前是否实际停靠在底部且未处于拖动中。 */
+    onBottomDockChanged: (Boolean) -> Unit = {},
 ) {
     val themeKey = com.kingzcheung.xime.ui.theme.LocalKeyboardPalette.current?.key ?: backgroundColor
     val shadowRadius = with(LocalDensity.current) { 1.dp.toPx() }
@@ -187,6 +189,7 @@ internal fun HardwareKeyboardToolbar(
     val currentPositionCallback by rememberUpdatedState(onPositionChange)
     val currentPosition by rememberUpdatedState(position)
     val currentCoversTyping by rememberUpdatedState(onCoversTyping)
+    val currentBottomDockChanged by rememberUpdatedState(onBottomDockChanged)
     DisposableEffect(Unit) { onDispose { currentBoundsCallback(null); currentCoversTyping(false) } }
     // 打字中（含停手后 [HARDWARE_TOOLS_RETURN_MS] 内）：右侧按钮收成细边，条子宽度、位置都不变（用户 11-20）。
     var typingHold by remember { mutableStateOf(false) }
@@ -297,6 +300,12 @@ internal fun HardwareKeyboardToolbar(
         }
         val currentGeometry by rememberUpdatedState(geometry)
         var dragging by remember { mutableStateOf<HardwareToolbarOffset?>(null) }
+        if (bottomDocked && dragging == null) {
+            DisposableEffect(Unit) {
+                currentBottomDockChanged(true)
+                onDispose { currentBottomDockChanged(false) }
+            }
+        }
         val shape = if (samsung) androidx.compose.ui.graphics.RectangleShape
             else RoundedCornerShape(HardwareCandidateCornerRadius)
         val languageMenuActive = LocalSuppressCursorMove.current
