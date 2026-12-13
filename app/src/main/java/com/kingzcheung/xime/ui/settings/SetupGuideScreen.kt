@@ -825,8 +825,8 @@ private fun MoreQuestions(facts: SetupMoreFacts, answers: SetupMoreChoices, onAn
             style = GuideText.body(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else GuideQuestion("角标输入方式", com.kingzcheung.xime.ui.keyboard.CornerInputChoice.entries.map { choice ->
         Triple(choice, choice.label, when (choice) {
-            com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE -> "${upper}输入上角标，${lower}输入下角标。长按无操作。"
-            com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE_BUBBLE -> "${upper}输入上角标，${lower}输入下角标。长按可选择大小写字母或带声调的元音。"
+            com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE -> "${upper}输入上角标，${lower}输入下角标。长按无操作；定义「长按-其它」的键长按弹角标和它们。"
+            com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE_BUBBLE -> "${upper}输入上角标，${lower}输入下角标。长按弹出字母气泡（九键：大写、数字、小写）。"
             com.kingzcheung.xime.ui.keyboard.CornerInputChoice.LONG_PRESS -> "长按输入上角标，${lower}输入下角标。九键长按输入数字。"
         })
     }, answers.corner, "setup-more-corner") { onAnswers(answers.copy(corner = it)) }

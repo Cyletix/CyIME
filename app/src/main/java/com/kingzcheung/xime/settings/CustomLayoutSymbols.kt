@@ -20,6 +20,8 @@ internal object CustomLayoutSymbols {
     /** 有合并键才按合并键规则出角标（InputProfile 里就是 MERGED），才在这里改。 */
     fun editable(layout: CustomKeyboardLayout) = layout.mergedGroups.isNotEmpty()
     private fun slotIds(layout: CustomKeyboardLayout) = listOf("up", "down").flatMap { direction -> keys(layout).map { "$direction.$it" } }
+    /** 「长按-其它」（#1013）：extra.<键>，同一前缀下存。 */
+    private fun extraSlotIds(layout: CustomKeyboardLayout) = keys(layout).map { "extra.$it" }
 
     fun load(context: Context, layout: CustomKeyboardLayout): Map<String, String> {
         val prefs = SettingsPreferences.getPrefsPublic(context)
@@ -29,13 +31,21 @@ internal object CustomLayoutSymbols {
         }
     }
 
-    /** null 清掉修改回到预设；这个布局里已经没有的键，旧修改一并清掉。 */
+    fun loadExtras(context: Context, layout: CustomKeyboardLayout): Map<String, String> {
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        val prefix = prefix(layout.id)
+        return buildMap {
+            for (id in extraSlotIds(layout)) if (prefs.contains(prefix + id)) put(id, prefs.getString(prefix + id, "").orEmpty())
+        }
+    }
+
+    /** null 清掉修改回到预设；这个布局里已经没有的键，旧修改一并清掉。extra.<键>（长按-其它）一并读写。 */
     fun save(context: Context, layout: CustomKeyboardLayout, values: Map<String, String>) {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val prefix = prefix(layout.id)
         val edit = prefs.edit()
         prefs.all.orEmpty().keys.filter { it.startsWith(prefix) }.forEach { edit.remove(it) }
-        for (id in slotIds(layout)) values[id]?.let { edit.putString(prefix + id, it) }
+        for (id in slotIds(layout) + extraSlotIds(layout)) values[id]?.let { edit.putString(prefix + id, it) }
         check(edit.commit()) { "无法保存符号设置" }
         KeysConfigHelper.loadConfig(context)
     }

@@ -26,6 +26,8 @@ internal object FourteenKeySymbols {
     private const val PREFIX = "k14_symbols_zh_"
     /** 28 个位置：先全部上方，再全部下方。 */
     val slotIds: List<String> get() = listOf("up", "down").flatMap { direction -> keys.map { "$direction.$it" } }
+    /** 「长按-其它」（#1013）：14 个位置 extra.<键>，同一前缀下存。 */
+    val extraSlotIds: List<String> get() = keys.map { "extra.$it" }
 
     fun load(context: Context): Map<String, String> {
         val prefs = SettingsPreferences.getPrefsPublic(context)
@@ -34,10 +36,17 @@ internal object FourteenKeySymbols {
         }
     }
 
-    /** 和 26 键一样只存与预设不同的位置；null 清掉修改回到预设。 */
+    fun loadExtras(context: Context): Map<String, String> {
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        return buildMap {
+            for (id in extraSlotIds) if (prefs.contains(PREFIX + id)) put(id, prefs.getString(PREFIX + id, "").orEmpty())
+        }
+    }
+
+    /** 和 26 键一样只存与预设不同的位置；null 清掉修改回到预设。extra.<键>（长按-其它）一并读写。 */
     fun save(context: Context, values: Map<String, String>) {
         val edit = SettingsPreferences.getPrefsPublic(context).edit()
-        for (id in slotIds) {
+        for (id in slotIds + extraSlotIds) {
             val value = values[id]
             if (value == null) edit.remove(PREFIX + id) else edit.putString(PREFIX + id, value)
         }

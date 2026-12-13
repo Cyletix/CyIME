@@ -94,6 +94,8 @@ data class KeyGestureConfig(
     val swipeUp: GestureDef? = null,
     val swipeDown: GestureDef? = null,
     val longPress: LongPressConfig? = null,
+    /** 「长按-其它」（#1013）：用户在符号设置页给这个键存的一串符号，长按气泡里排在上下角标之后，逐个字符一格。 */
+    val longPressExtra: String = "",
 )
 
 data class KeyboardConfig(
@@ -972,9 +974,16 @@ object KeysConfigHelper {
     private var symbolFollowsZh: Map<CornerVariant, Set<String>> = emptyMap()
     private var symbolCustomZh: Map<String, KeyGestureConfig> = emptyMap()
     private var symbolCustomEn: Map<String, KeyGestureConfig> = emptyMap()
+    /** 「长按-其它」（#1013）：中英 26 键各一套，不分 variant（不画在键上）。 */
+    private var symbolExtraZh: Map<String, String> = emptyMap()
+    private var symbolExtraEn: Map<String, String> = emptyMap()
     private var symbolOverridesK14: Map<String, String> = emptyMap()
+    /** 14 键的「长按-其它」。 */
+    private var symbolExtraK14: Map<String, String> = emptyMap()
     /** 自建双字母布局各自的角标修改，按布局 id。 */
     private var symbolOverridesCustom: Map<String, Map<String, String>> = emptyMap()
+    /** 自建双字母布局各自的「长按-其它」。 */
+    private var symbolExtraCustom: Map<String, Map<String, String>> = emptyMap()
 
     private fun loadXimeConfig(context: Context) {
         try {
@@ -998,11 +1007,16 @@ object KeysConfigHelper {
             symbolOverridesZh = CornerVariant.entries.associateWith { QwertySwipeSymbols.load(context, false, it) }
             // 英文26键有自己的半角预设，只用英文页的修改。
             symbolOverridesEn = CornerVariant.entries.associateWith { QwertySwipeSymbols.load(context, true, it) }
+            symbolExtraZh = QwertyLongPressExtraSymbols.load(context, false)
+            symbolExtraEn = QwertyLongPressExtraSymbols.load(context, true)
             symbolFollowsZh = CornerVariant.entries.associateWith {
                 QwertySwipeSymbols.follows(false, it, QwertySwipeSymbols.loadFollows(context, false, it)) }
             symbolOverridesK14 = FourteenKeySymbols.load(context)
+            symbolExtraK14 = FourteenKeySymbols.loadExtras(context)
             symbolOverridesCustom = customLayouts.filter(CustomLayoutSymbols::editable)
                 .associate { it.id to CustomLayoutSymbols.load(context, it) }
+            symbolExtraCustom = customLayouts.filter(CustomLayoutSymbols::editable)
+                .associate { it.id to CustomLayoutSymbols.loadExtras(context, it) }
             // 键盘手势（从原始 YAML 手动解析）
             val parsed = parseKeyboardFromAssets(context)
             _keyGestureConfigZhBase = parsed?.first ?: emptyMap()
@@ -1926,40 +1940,55 @@ object KeysConfigHelper {
     internal fun qwertySymbolEditorValues(context: Context, english: Boolean,
         variant: CornerVariant = cornerVariant): Map<String, String> {
         val overrides = QwertySwipeSymbols.load(context, english, variant)
+        val extras = QwertyLongPressExtraSymbols.load(context, english)
         val custom = if (english) symbolCustomEn else symbolCustomZh
         return buildMap {
             for (key in QwertySwipeSymbols.keys.map(Char::toString)) {
-                val gesture = QwertySwipeSymbols.apply(key, null, overrides, custom[key], english, variant = variant)!!
+                val gesture = QwertySwipeSymbols.apply(key, null, overrides, custom[key], english, variant = variant,
+                    extra = extras["extra.$key"].orEmpty())!!
                 put("up.$key", gesture.swipeUp!!.value.ifEmpty { gesture.swipeUp.label })
                 put("down.$key", gesture.swipeDown!!.value.ifEmpty { gesture.swipeDown.label })
+                put("extra.$key", gesture.longPressExtra)
             }
         }
     }
 
     internal fun customLayoutSymbolEditorValues(context: Context, layout: CustomKeyboardLayout): Map<String, String> {
         val overrides = CustomLayoutSymbols.load(context, layout)
+        val extras = CustomLayoutSymbols.loadExtras(context, layout)
         val keys = CustomLayoutSymbols.keys(layout)
         return buildMap {
             for (key in keys) {
                 // 和键盘上一样：自建布局的手势表按旧位置填过 swipe，不算用户写的，只看预设和这里的修改。
-                val gesture = MergedKeySymbols.apply(keys, key, null, overrides)!!
+                val gesture = MergedKeySymbols.apply(keys, key, null, overrides, extras["extra.$key"].orEmpty())!!
                 put("up.$key", gesture.swipeUp!!.value)
                 put("down.$key", gesture.swipeDown!!.value)
+                put("extra.$key", gesture.longPressExtra)
             }
         }
     }
 
     internal fun fourteenSymbolEditorValues(context: Context): Map<String, String> {
         val overrides = FourteenKeySymbols.load(context)
+        val extras = FourteenKeySymbols.loadExtras(context)
         val custom = _mergedGestureConfigs[InputLayout.MERGED14.id].orEmpty()
         return buildMap {
             for (key in FourteenKeySymbols.keys) {
-                val gesture = FourteenKeySymbols.apply(key, custom[key], overrides)!!
+                val gesture = FourteenKeySymbols.apply(key, custom[key], overrides)
+                    ?.copy(longPressExtra = extras["extra.$key"].orEmpty()) ?: continue
                 put("up.$key", gesture.swipeUp!!.value.ifEmpty { gesture.swipeUp.label })
                 put("down.$key", gesture.swipeDown!!.value.ifEmpty { gesture.swipeDown.label })
+                put("extra.$key", gesture.longPressExtra)
             }
         }
     }
+
+    /**
+     * 「长按-其它」（#1013）：这个键长按气泡里排在上下角标后面的那串符号，每个字符一格、选中单个上屏；
+     * 没定义（默认）为空。中英 26 键、14 键、自建双字母布局都在各自的「自定义按键」页里改。
+     */
+    fun getLongPressExtraSymbols(key: String, isAsciiMode: Boolean): List<String> =
+        QwertyLongPressExtraSymbols.split(getKeyGesture(key, isAsciiMode)?.longPressExtra.orEmpty())
 
     /**
      * 西班牙、德、法、俄、韩语键盘（[LetterLanguage]）长按字母总是弹出 á ä ß ё ㄲ 这些字母（打这些语言离不开），
@@ -2026,7 +2055,8 @@ object KeysConfigHelper {
                 QwertySwipeSymbols.apply(owner, config[normalized],
                     (if (english) symbolOverridesEn else symbolOverridesZh)[variant].orEmpty(),
                     (if (english) symbolCustomEn else symbolCustomZh)[owner], english, variant = variant,
-                    follows = if (english) emptySet() else symbolFollowsZh[variant].orEmpty(), fullWidth = cornerFullWidth)
+                    follows = if (english) emptySet() else symbolFollowsZh[variant].orEmpty(), fullWidth = cornerFullWidth,
+                    extra = (if (english) symbolExtraEn else symbolExtraZh)[owner].orEmpty())
             }
             // 合并键（14/17/18 键、自建双字母布局）：按键的读顺序用同一张表（MergedKeySymbols），14 键可在设置页改。
             // Shift 或分体把双字母键拆成单字母时，两个字母都沿用原来那个键的角标，符号位置不跟着变。
@@ -2041,9 +2071,11 @@ object KeysConfigHelper {
                 val configured = config[owner]?.let { if (custom != null) it.copy(swipeUp = null, swipeDown = null) else it }
                 // 14 键和自建布局在符号设置页改的；17/18 键没有设置页。
                 val overrides = if (fourteen) symbolOverridesK14 else custom?.let { symbolOverridesCustom[it.id] }.orEmpty()
-                val symbols = MergedKeySymbols.apply(keys, owner, configured, overrides)
+                val extraOverrides = if (fourteen) symbolExtraK14 else custom?.let { symbolExtraCustom[it.id] }.orEmpty()
+                val symbols = MergedKeySymbols.apply(keys, owner, configured, overrides, extraOverrides[owner].orEmpty())
                 if (owner == normalized) symbols
-                else (config[normalized] ?: KeyGestureConfig()).copy(swipeUp = symbols?.swipeUp, swipeDown = symbols?.swipeDown)
+                else (config[normalized] ?: KeyGestureConfig()).copy(swipeUp = symbols?.swipeUp, swipeDown = symbols?.swipeDown,
+                    longPressExtra = symbols?.longPressExtra.orEmpty())
             }
             else -> config[normalized]
         }

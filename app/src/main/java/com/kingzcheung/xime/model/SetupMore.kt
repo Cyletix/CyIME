@@ -44,7 +44,7 @@ data class SetupMoreChoices(
     val feedback: FeedbackChoice,
     val glass: Boolean,
     val autoPunctuation: Boolean,
-    /** 按键角标：滑动、滑动＋字母气泡、长按（设置页「按键角标的符号和数字」三张卡）。 */
+    /** 按键角标：滑动、滑动＋字母气泡、长按（设置页「按键角标的符号和数字」三张卡；第三张 #1013 后剩九键和自定义 YAML 在用）。 */
     val corner: CornerInputChoice = CornerInputChoice.SWIPE,
     /** 「反转上下滑方向」：默认关是下滑出上角标、上滑出下角标。 */
     val reverseSwipe: Boolean = false,

@@ -115,9 +115,9 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
             else if (custom != null) KeysConfigHelper.customLayoutSymbolEditorValues(context, custom)
             else KeysConfigHelper.qwertySymbolEditorValues(context, english, variant)
         }
-        originalOverrides = if (merged == FOURTEEN) FourteenKeySymbols.load(context)
-            else if (custom != null) CustomLayoutSymbols.load(context, custom)
-            else QwertySwipeSymbols.load(context, english, variant)
+        originalOverrides = if (merged == FOURTEEN) FourteenKeySymbols.load(context) + FourteenKeySymbols.loadExtras(context)
+            else if (custom != null) CustomLayoutSymbols.load(context, custom) + CustomLayoutSymbols.loadExtras(context, custom)
+            else QwertySwipeSymbols.load(context, english, variant) + QwertyLongPressExtraSymbols.load(context, english)
         followOverrides = if (merged == null) QwertySwipeSymbols.loadFollows(context, english, variant) else emptyMap()
         val boardKeys = if (merged == FOURTEEN) FourteenKeySymbols.keys
             else custom?.let(CustomLayoutSymbols::keys) ?: QwertySwipeSymbols.keys.map(Char::toString)
@@ -134,6 +134,7 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     fun persist(next: Map<String, String>, nextSwipes: Map<String, String>, done: String = "",
         nextFollows: Map<String, Boolean> = followOverrides) {
         busy = true
+        // 「长按-其它」（#1013）跟 up/down 一起进 snapshot：26 键存到不分 variant 的键名下，14 键、自建布局各自带。
         val snapshot = originalOverrides + next.filter { (key, value) -> originalValues[key] != value }
         val board = fourteen
         val custom = customLayout
@@ -256,6 +257,7 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
                 line("浅色角标在键盘上隐藏，仍可输入对应符号。")
                 if (!english) line("带下划线的跟随全角半角。")
             }
+            line("「长按-其它」的符号只在长按气泡里，不占哪个方向。")
         }
         val boardRows = if (fourteen) FourteenKeySymbols.rows
             else customLayout?.let(CustomLayoutSymbols::rows)
@@ -302,6 +304,7 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     }
     editing?.takeIf { side == null && loaded }?.let { key ->
         KeySymbolDialog(key, tabName, values["up.$key"].orEmpty(), values["down.$key"].orEmpty(),
+            values["extra.$key"].orEmpty(),
             swipes.takeIf { merged == null },
             // 滑行开着时字母键的滑动给了滑行，键自己的滑动动作不起作用（见 detectExclusiveKeyGestures 的 reserveDragForGlide）。
             glideOwnsSwipes = (if (english) inputSettings.glideTyping else inputSettings.chineseGlideTyping) &&
@@ -314,9 +317,9 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
             followUp = ("up.$key" in follows).takeIf { merged == null && !english },
             followDown = ("down.$key" in follows).takeIf { merged == null && !english },
             onDismiss = { editing = null },
-            onDone = { up, down, nextSwipes, followUp, followDown ->
+            onDone = { up, down, extra, nextSwipes, followUp, followDown ->
                 editing = null
-                val next = values + ("up.$key" to up) + ("down.$key" to down)
+                val next = values + ("up.$key" to up) + ("down.$key" to down) + ("extra.$key" to extra)
                 var nextFollows = followOverrides
                 if (followUp != null && followUp != ("up.$key" in follows)) nextFollows = nextFollows + ("up.$key" to followUp)
                 if (followDown != null && followDown != ("down.$key" in follows)) nextFollows = nextFollows + ("down.$key" to followDown)
@@ -388,7 +391,10 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
                     Row(Modifier.fillMaxWidth().testTag("symbol-version:$name"), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, Modifier.weight(1f).clickable {
                             choosingVersion = false
-                            persist(versions.getValue(name), swipes, "已载入「$name」")
+                            // 载入：预设里有什么恢复什么；旧预设（#1013 之前存的 52 位）没有 extra，
+                            // 「长按-其它」保持现在的，不被清掉。
+                            val loaded = versions.getValue(name)
+                            persist(loaded + values.filterKeys { it.startsWith("extra.") && it !in loaded }, swipes, "已载入「$name」")
                         }.padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
                         IconButton(onClick = {
                             runCatching { QwertySwipeSymbols.deleteVersion(context, name, english) }
@@ -499,22 +505,24 @@ internal fun LetterSymbolBoardPreview(
  * 上方、下方那两下在同一行里选「输入符号」或一个动作，二选一（原来符号和滑动动作分两处设，设了动作符号就不起作用，只能靠一行小字提醒）。
  * 顶上的小键帽跟着改动实时变，角标位置和键盘上一样。点「完成」才写入，「取消」不改；改了还没保存时往下拉、点外面或返回，先问。
  * [swipes] 为 null 时（14 键、自建布局）没有滑动动作，只改两个符号。[upperSlot] 为 null 表示上方符号靠长按（长按输入）。
+ * 最后还有一行「长按-其它」（#1013）：一串符号，不占哪个方向，只在长按气泡里上下角标后面逐个字符一格，选中单个上屏。
  */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun KeySymbolDialog(key: String, subtitle: String, up: String, down: String,
+private fun KeySymbolDialog(key: String, subtitle: String, up: String, down: String, extra: String,
     swipes: Map<String, String>?, upperSlot: String?, lowerSlot: String, glideOwnsSwipes: Boolean = false,
     upShown: Boolean = true, downShown: Boolean = true, followUp: Boolean? = null, followDown: Boolean? = null,
-    onDismiss: () -> Unit, onDone: (String, String, Map<String, String>?, Boolean?, Boolean?) -> Unit) {
+    onDismiss: () -> Unit, onDone: (String, String, String, Map<String, String>?, Boolean?, Boolean?) -> Unit) {
     var upText by rememberSaveable(key) { mutableStateOf(up) }
     var downText by rememberSaveable(key) { mutableStateOf(down) }
+    var extraText by rememberSaveable(key) { mutableStateOf(extra) }
     // 跟随全角半角：null 表示这一页不分全角半角（英文、14 键、自建布局），不显示开关。
     var upFollows by rememberSaveable(key) { mutableStateOf(followUp == true) }
     var downFollows by rememberSaveable(key) { mutableStateOf(followDown == true) }
     var swipeDraft by remember(key) { mutableStateOf(swipes) }
     val letter = key.lowercase()
-    fun finish() = onDone(upText, downText, swipeDraft, upFollows.takeIf { followUp != null }, downFollows.takeIf { followDown != null })
-    val changed = upText != up || downText != down || swipeDraft != swipes ||
+    fun finish() = onDone(upText, downText, extraText, swipeDraft, upFollows.takeIf { followUp != null }, downFollows.takeIf { followDown != null })
+    val changed = upText != up || downText != down || extraText != extra || swipeDraft != swipes ||
         (followUp != null && upFollows != (followUp == true)) || (followDown != null && downFollows != (followDown == true))
     fun bind(direction: String, binding: String) {
         val current = swipeDraft ?: return
@@ -570,6 +578,9 @@ private fun KeySymbolDialog(key: String, subtitle: String, up: String, down: Str
                         SymbolGestureRow("lower", lowerSlot, "下方角标", downShown, downText, { downText = it },
                             followDown?.let { downFollows }, { downFollows = it }, swipeDraft, letter, open == "lower",
                             { open = if (open == "lower") "" else "lower" }, ::bind, "symbol-editor-down")
+                        SettingsRowDivider()
+                        LongPressExtraRow(extraText, { extraText = it }, open == "extra",
+                            { open = if (open == "extra") "" else "extra" })
                         freeDirections.forEach { direction ->
                             SettingsRowDivider()
                             FreeGestureRow(direction, swipeDraft.orEmpty()["$letter.$direction"].orEmpty(),
@@ -650,6 +661,30 @@ private fun SymbolGestureRow(id: String, slot: String?, place: String, shown: Bo
                 FollowWidthRow(text, follows, "$tag-follow", onFollows)
             }
         } else if (binding.startsWith("text:")) SwipeTextField(binding) { bind(slot!!, it) }
+    }
+}
+
+/**
+ * 「长按-其它」（#1013）：一串符号，只进长按气泡。上下角标各占一格在前、这串符号每个字符一格在后，
+ * 选哪个上屏哪个；角标仍是成组输入（这里不参与）。空着（默认）长按气泡里就没有这一段。
+ */
+@Composable
+private fun LongPressExtraRow(text: String, onText: (String) -> Unit, expanded: Boolean, onToggle: () -> Unit) {
+    GestureRowHeader("长按-其它",
+        "长按气泡里排在上下角标后面",
+        text.ifEmpty { "留空不出" },
+        valueDim = text.isEmpty(), valueLarge = text.isNotEmpty(),
+        expanded = expanded, tag = "symbol-gesture:extra", onClick = onToggle)
+    if (!expanded) return
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        OutlinedTextField(value = text, onValueChange = onText, singleLine = true,
+            placeholder = { Text("留空不出，如 āáǎà、Ⅰ Ⅱ Ⅲ") },
+            textStyle = MaterialTheme.typography.titleLarge,
+            trailingIcon = if (text.isEmpty()) null else {
+                { IconButton(onClick = { onText("") }) { Icon(Icons.Default.Close, "清空") } }
+            },
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("symbol-editor-extra"))
     }
 }
 

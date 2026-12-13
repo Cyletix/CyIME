@@ -16,6 +16,7 @@ import java.io.ByteArrayOutputStream
  * 自定义按键独立备份与快照恢复：
  * - 覆盖中英文 26 键全部六种 [CornerVariant]（12 × 52 个角标位）及全角半角跟随、中英文符号预设、
  *   四向字母键滑动动作、九键数字滑动动作、中文 14 键角标、自建合并键布局角标、七类固定符号栏及必要的滑动/长按手势开关；
+ * - 「长按-其它」（#1013）中英 26 键、14 键、自建合并键布局的每个键各一格，随角标一起备份、恢复；
  * - 严格保留「键不存在 = 默认」「空串 "" = 用户显式清空」「非空字符串 = 用户显式符号」三态语义；
  * - 恢复时按本次备份范围精确删除源备份中不存在的覆盖键，不影响其他设置、词库、主题和未涉及的其他自建布局。
  */
@@ -29,7 +30,7 @@ internal object KeySettingsBackup {
     private const val RECORD = '\u001E'
     private const val FIELD = '\u001F'
     private val CUSTOM_ID_REGEX = Regex("custom_pinyin_[a-f0-9]{32}")
-    private val customPattern = Regex("""custom_layout_symbols_(.+)_(up|down)\.([a-z]{1,2})""")
+    private val customPattern = Regex("""custom_layout_symbols_(.+)_(up|down|extra)\.([a-z]{1,2})""")
 
     private val migrationKeys = setOf(
         "qwerty_symbol_versions_legacy_saved",
@@ -52,8 +53,11 @@ internal object KeySettingsBackup {
                 }
                 put("qwerty_symbol_follow_${language}_${variant.id}", "ss")
             }
+            // 「长按-其它」不分 variant，中英各 26 个键（#1013）。
+            for (slot in QwertyLongPressExtraSymbols.extraSlotIds) put("qwerty_symbols_${language}_$slot", "s")
         }
         FourteenKeySymbols.slotIds.forEach { put("k14_symbols_zh_$it", "s") }
+        FourteenKeySymbols.extraSlotIds.forEach { put("k14_symbols_zh_$it", "s") }
         SideSymbolTarget.entries.forEach { put(it.prefKey, "s") }
         listOf(
             "qwerty_symbol_versions",
@@ -292,11 +296,14 @@ internal object KeySettingsBackup {
 
     private fun validateVersionsString(raw: String, key: String) {
         if (raw.isEmpty()) return
+        // 旧预设 52 个位置（无 extra）；新预设 78 个（含「长按-其它」），两种都认（#1013）。
         val expectedFields = QwertySwipeSymbols.slotIds.size + 1
+        val expectedFieldsWithExtra = QwertySwipeSymbols.versionSlotIds.size + 1
         val seenNames = HashSet<String>()
         for (record in raw.split(RECORD)) {
             val fields = record.split(FIELD)
-            require(fields.size == expectedFields && fields[0].trim().isNotEmpty()) {
+            require((fields.size == expectedFields || fields.size == expectedFieldsWithExtra) &&
+                fields[0].trim().isNotEmpty()) {
                 "符号预设记录格式无效：$key"
             }
             require(seenNames.add(fields[0])) { "符号预设名称重复：${fields[0]}" }

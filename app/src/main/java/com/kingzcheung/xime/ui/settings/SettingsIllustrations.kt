@@ -470,9 +470,9 @@ private fun LegendNote(text: String) {
 }
 
 /**
- * 角标输入方式三选一：键上的两个角标各用什么手势输入，长按做什么。
+ * 角标输入方式三选一：键上的两个角标各用什么手势输入，长按弹什么。
  * 随「反转上下滑方向」和「上方／下方角标提示」变化（用户 11-08）：关掉的角标键上不画，对应那一行也不列；
- * 角标提示只管显示，手势照样能输入，这句写在卡片下面的说明里。长按输入卡不再列「→ 无」那一行。
+ * 角标提示只管显示，手势照样能输入，这句写在卡片下面的说明里。长按输入卡不列「→ 无」那一行。
  */
 @Composable
 internal fun CornerInputIllustration(
@@ -495,12 +495,12 @@ internal fun CornerInputIllustration(
             com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE -> {
                 if (upHint) GestureLine(top, upperSymbol)
                 if (downHint) GestureLine(bottom, lowerSymbol)
-                GestureLine("长按", "无")
+                GestureLine("长按", "角标＋其它")
             }
             com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE_BUBBLE -> {
                 if (upHint) GestureLine(top, upperSymbol)
                 if (downHint) GestureLine(bottom, lowerSymbol)
-                GestureLine("长按", "A á")
+                GestureLine("长按", "A 5 a")
             }
             com.kingzcheung.xime.ui.keyboard.CornerInputChoice.LONG_PRESS -> {
                 if (upHint) GestureLine("长按", upperSymbol)

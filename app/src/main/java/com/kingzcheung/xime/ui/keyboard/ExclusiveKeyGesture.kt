@@ -44,11 +44,11 @@ internal data class KeyGestureActions(
      */
     val longPressMenuCells: ((Int, Boolean) -> LongPressMenuCells)? = null,
     /**
-     * 长按到点时要排在手指底下、默认选中的项，按先后（26 键字母键：先大写、再小写，见 [letterMenuCenterItems]）。
+     * 长按到点时要排在手指底下、默认选中的项，按先后（长按气泡：上角标、下角标，再「长按-其它」的符号）。
      * 第一项放在手指下那格并选中，后面的挨着放，其余项按原顺序从左往右填剩下的格（[arrangeLongPressMenu]）。空的照旧。
      */
     val longPressCenterItems: List<String> = emptyList(),
-    /** 文字长按菜单原样排、不按左右半边翻转（九键「J K L 5 j k l」数字居中），默认项是 [longPressCenterItems] 第一项。 */
+    /** 文字长按菜单原样排、不按左右半边翻转，默认项是 [longPressCenterItems] 第一项。 */
     val longPressFixedOrder: Boolean = false,
     /**
      * 文字长按菜单怎么排、每格多宽（[KeyboardKeyMetrics.longPressMenuOrder]、[KeyboardKeyMetrics.longPressTextMenuCells]），

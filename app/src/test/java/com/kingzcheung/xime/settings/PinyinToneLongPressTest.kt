@@ -1,14 +1,15 @@
 package com.kingzcheung.xime.settings
 
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * 中文 26 键长按字母的气泡（角标选「滑动＋字母气泡」时）：大小写加拼音四声（用户 11-08：长按字母要能出带调拼音）。
- * 西文变音（â ö ß ç…）不放在中文键盘上，中文只多留一个 ø（用户 11-24「中文去掉 仅英文支持 最多留一个 ø」「英语 西欧对应的键盘才需要」）；
- * 英文键盘长按要能打出这些西文变音（用户 12-01「你英文键盘上反而打不出来了」：11-25 曾把 ø 挪到英文、其余全删，做反了）。
+ * #1013 起内置布局的字母键不再配 long_press：26 键大小写、拼音四声、西文变音的长按气泡已删，
+ * 长按统一弹上下角标和「长按-其它」（符号设置页定义，默认为空）。
+ * 字母语言键盘（西、德、法、意、俄、韩等）的变音字母是打这些语言离不开的，照旧保留；
+ * 标点键（'）和地球键（earth）的长按气泡也照旧。
  */
 class PinyinToneLongPressTest {
     private fun repoFile(rel: String): File {
@@ -19,56 +20,42 @@ class PinyinToneLongPressTest {
         error("file not found: $rel")
     }
 
-    /** 中文 26 键（keyboard.qwerty）或英文（qwerty_en）里某个字母的长按列表。 */
-    private fun longPress(key: String, english: Boolean): List<String> {
+    private fun section(name: String): String {
         val text = repoFile("src/main/assets/xime.yaml").readText()
-        val section = if (english) text.substringAfter("\n  qwerty_en:\n").substringBefore("\n  qwerty_")
-            else text.substringAfter("\n  qwerty:\n").substringBefore("\n  qwerty_en:\n")
-        val line = section.lines().first { it.trimStart().startsWith("$key: { tap: \"$key\"") }
-        val values = line.substringAfter("long_press:").substringAfter("values: [").substringBefore("]")
-        return Regex("\"([^\"]*)\"").findAll(values).map { it.groupValues[1] }.toList()
+        // 子键至少缩进四格，"\n  "（换行＋两格）是每个子行的前缀，substringBefore 会在第一个子行就截断；
+        // 换行＋恰好两格缩进＋非空白才是同层的下一个键，到那里停。
+        val body = text.substringAfter("\n  $name:\n")
+        return body.substring(0, Regex("\n  \\S").find(body)?.range?.first ?: body.length)
     }
 
-    @Test fun chineseVowelsOfferOnlyCaseAndPinyinTones() {
-        val expected = mapOf(
-            "a" to listOf("a", "A", "ā", "á", "ǎ", "à"),
-            "e" to listOf("e", "E", "ē", "é", "ě", "è"),
-            "i" to listOf("i", "I", "ī", "í", "ǐ", "ì"),
-            "o" to listOf("o", "O", "ō", "ó", "ǒ", "ò", "ø"),
-            "u" to listOf("u", "U", "ū", "ú", "ǔ", "ù", "ü"),
-            "v" to listOf("v", "V", "ü", "ǖ", "ǘ", "ǚ", "ǜ"),
-        )
-        for ((key, list) in expected) assertEquals(key, list, longPress(key, english = false))
+    /** 这些 section 的字母键不再配 long_press（#1013 删除）。 */
+    private val letterOnlySections =
+        listOf("qwerty", "qwerty_en", "qwerty_14", "qwerty_17", "qwerty_18", "qwerty_lxsq17", "qwerty_cangjie")
+
+    @Test fun builtInLetterKeyboardsHaveNoLongPress() {
+        for (name in letterOnlySections) {
+            val letters = section(name).lines().filter {
+                Regex("""^\s+[a-z]{1,2}:\s*\{""").matches(it)
+            }
+            assertTrue("$name 仍有字母键", letters.isNotEmpty())
+            for (line in letters) assertFalse("$name 的字母键不该再有 long_press：${line.trim()}", "long_press" in line)
+        }
     }
 
-    @Test fun chineseConsonantsHaveNoWesternAccents() {
-        for (key in "bcdfghjklmnpqrstwxyz".map { it.toString() })
-            assertEquals(key, listOf(key, key.uppercase()), longPress(key, english = false))
+    @Test fun punctuationAndEarthKeysKeepTheirLongPress() {
+        for (name in letterOnlySections) {
+            val text = section(name)
+            assertTrue("$name 的 earth 键长按气泡还在", text.substringAfter("earth: {").contains("show_ime_picker"))
+        }
+        // 注音逗号键的标点气泡照旧。
+        assertTrue(section("zhuyin").substringAfter("\"'\": {").contains("long_press"))
     }
 
-    @Test fun chineseHasNoWesternAccentsBesidesOSlash() {
-        val western = "âãäåæêëîïôõöûÿçñß".map { it.toString() }
-        for (key in "aeiouvycns".map { it.toString() })
-            assertTrue("$key 中文键盘不该有西文变音", longPress(key, english = false).none { it in western })
-        assertTrue(longPress("o", english = false).contains("ø"))
-    }
-
-    @Test fun englishOffersWesternAccents() {
-        val expected = mapOf(
-            "a" to listOf("a", "A", "à", "á", "â", "ã", "ä", "å", "æ"),
-            "e" to listOf("e", "E", "è", "é", "ê", "ë"),
-            "i" to listOf("i", "I", "ì", "í", "î", "ï"),
-            "o" to listOf("o", "O", "ò", "ó", "ô", "õ", "ö", "ø"),
-            "u" to listOf("u", "U", "ù", "ú", "û", "ü"),
-            "y" to listOf("y", "Y", "ÿ"),
-            "c" to listOf("c", "C", "ç"),
-            "n" to listOf("n", "N", "ñ"),
-            "s" to listOf("s", "S", "ß"),
-        )
-        for ((key, list) in expected) assertEquals(key, list, longPress(key, english = true))
-        // 英文键盘不放拼音四声。
-        val tones = "āǎēěīǐōǒūǔǖǘǚǜ".map { it.toString() }
-        for (key in "aeiouv".map { it.toString() })
-            assertTrue("$key 英文键盘不该有拼音声调", longPress(key, english = true).none { it in tones })
+    @Test fun languageKeyboardsKeepTheirAccentLetters() {
+        // 西语长按 e 出 é、俄语长按 е 出 ё、韩语长按 ㄱ 出 ㄲ：这些字母打这些语言离不开。
+        // 西语键名不带引号（俄语、韩语的带），按行找；其余照键名带引号取。
+        assertTrue(section("qwerty_spanish").lines().any { it.trimStart().startsWith("e: {") && "\"é\"" in it })
+        assertTrue(section("jcuken_russian").substringAfter("\"е\": {").substringBefore("\n").contains("\"ё\""))
+        assertTrue(section("dubeolsik_korean").substringAfter("\"ㄱ\": {").substringBefore("\n").contains("\"ㄲ\""))
     }
 }

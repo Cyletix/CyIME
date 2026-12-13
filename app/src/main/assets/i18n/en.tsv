@@ -2013,8 +2013,6 @@ Ctrl + .：切换中英文标点(英文模式固定半角)。\nCtrl + 回车：�
 长按多久输入角标：{0} 秒	Hold time for hints: {0} s
 长按时长：{0} 秒	Long-press time: {0} s
 长按时长	Long-press time
-长按输入角标 {0} 秒，字母键长按列表 {1} 秒，九键长按数字 {2} 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算	Hints {0} s, letter long-press list {1} s, T9 digits {2} s. Applies to all keyboards; delete repeat, space, candidates and the toolbar have their own timing
-字母键长按列表 {0} 秒，九键长按数字 {1} 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算	Letter long-press list {0} s, T9 digits {1} s. Applies to all keyboards; delete repeat, space, candidates and the toolbar have their own timing
 反转上下滑方向	Reverse swipe directions
 上滑清空、下滑撤销	swipe up to clear, down to undo
 左右滑动删除	Swipe left/right to delete
@@ -4037,7 +4035,6 @@ Shift、Ctrl、空格、删除键的小技巧	Tips for Shift, Ctrl, Space and De
 释放后再用时稍慢	Slightly slower the next time after release
 锁定后不能移动或缩放，长按底部横条解锁	Can't move or resize when locked; long-press the bottom bar to unlock
 键盘贴到屏幕最底边	The keyboard reaches the very bottom of the screen
-长按字母弹出大小写和声调，九键弹出大写、数字、小写。	Long-press a letter for its cases and tones; on 9-key, capitals, the digit and lower case.
 长按拖动调整顺序。关掉的分类不显示，记录仍在「全部」里。	Long-press and drag to reorder. Hidden categories' items stay in “All”.
 长按时长、光标灵敏度	Long-press time, cursor sensitivity
 长按输入上方角标。	Long-press types the top hint.
@@ -4773,8 +4770,6 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 在 26 键上滑动输入英文单词、全拼或双拼	Glide to enter English words, full pinyin or double pinyin on 26 keys
 滑行输入已开启，请长按输入角标。	Glide typing is on. Hold a key to enter its corner symbol.
 角标输入方式	Corner symbol input
-{0}输入上角标，{1}输入下角标。长按无操作。	{0} for the upper symbol and {1} for the lower symbol. Holding has no action.
-{0}输入上角标，{1}输入下角标。长按可选择大小写字母或带声调的元音。	{0} for the upper symbol and {1} for the lower symbol. Hold for case variants or accented vowels.
 长按输入上角标，{0}输入下角标。九键长按输入数字。	Hold for the upper symbol and {0} for the lower symbol. Hold a nine-key button for a number.
 对应设置中的「反转上下滑方向」。	Corresponds to Reverse vertical swipes in Settings.
 是否显示候选栏左侧的取消键？	Show the cancel key on the left of the candidate bar?
@@ -5297,3 +5292,17 @@ CyIME 隐私策略	CyIME Privacy Policy
 已识别为「跨端备份（JSON）」，请选择要合并的项	Recognized as "Cross-device backup (JSON)"; choose items to merge
 所选文件是「自定义按键备份」（.cyime-keys.json），请使用下方「自定义按键备份 → 导入按键」恢复	Selected file is a "Custom key backup" (.cyime-keys.json); use "Custom key backup → Import keys" below
 所选文件是「跨端备份（JSON）」，请使用下方「跨端备份（JSON） → 导入 JSON」恢复	Selected file is a "Cross-device backup (JSON)"; use "Cross-device backup (JSON) → Import JSON" below
+
+长按-其它	Long-press extras
+长按气泡里排在上下角标后面	Appended after both corner marks in the long-press bubble
+留空不出	Empty for none
+留空不出，如 āáǎà、Ⅰ Ⅱ Ⅲ	Empty for none, e.g. āáǎà, Ⅰ Ⅱ Ⅲ
+「长按-其它」的符号只在长按气泡里，不占哪个方向。	“Long-press extras” symbols live only in the long-press bubble and take no swipe direction.
+滑动输入角标，松手上屏；定义了「长按-其它」的键长按弹出角标和它们。	Swipe for the corner symbols and release to type; keys with long-press extras defined also show them on hold.
+九键长按弹出大写、数字、小写；26 键长按弹出 xime.custom.yaml 里配的字母气泡。	On 9-key, hold for capitals, the digit and lower case; on 26-key, hold for the letter bubble set in xime.custom.yaml.
+长按输入上方角标；定义了「长按-其它」时弹出上下角标和它们。	Hold to type the upper mark; with long-press extras defined, the bubble shows them too.
+长按输入角标、弹出长按气泡 {0} 秒，字母键长按列表 {1} 秒，九键长按数字 {2} 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算	Hold {0} s for corner marks and the bubble, {1} s for the letter long-press list, {2} s for T9 digits. Applies to all keyboards; delete repeat, space, candidates and the toolbar have their own timing
+长按弹出角标和「长按-其它」的气泡 {0} 秒，字母键长按列表 {1} 秒，九键长按数字 {2} 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算	Hold {0} s for the corner-and-extras bubble, {1} s for the letter long-press list, {2} s for T9 digits. Applies to all keyboards; delete repeat, space, candidates and the toolbar have their own timing
+{0}输入上角标，{1}输入下角标。长按无操作；定义「长按-其它」的键长按弹角标和它们。	{0} for the upper symbol and {1} for the lower symbol. Holding does nothing; keys with long-press extras defined hold to open their bubble.
+{0}输入上角标，{1}输入下角标。长按弹出字母气泡（九键：大写、数字、小写）。	{0} for the upper symbol and {1} for the lower symbol. Hold for the letter bubble (9-key: capitals, the digit and lower case).
+角标＋其它	Corners + extras

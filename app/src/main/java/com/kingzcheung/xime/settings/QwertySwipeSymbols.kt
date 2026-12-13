@@ -3,6 +3,32 @@ package com.kingzcheung.xime.settings
 import android.content.Context
 
 /**
+ * 「长按-其它」（#1013）：26 键每个字母另存的一串符号，长按气泡里排在上下角标之后，每个字符一格、选中单个上屏。
+ * 不跟上下角标分六套布局（[CornerVariant]）：它只进气泡、不画在键上，哪种情形都一样。
+ * 存在同一套 SharedPreferences：键名是 [extraSlotIds]，不带 variant 后缀。
+ * 默认为空；载入旧预设（没有这一项）时按空处理。
+ */
+internal object QwertyLongPressExtraSymbols {
+    /** 长按-其它：一个键一组符号，跟 [QwertySwipeSymbols.prefix] 同一个前缀，不分 variant。 */
+    internal fun extraPrefix(english: Boolean) = "qwerty_symbols_${if (english) "en" else "zh"}_"
+
+    /** 26 个位置：extra.<字母>。 */
+    val extraSlotIds: List<String> get() = QwertySwipeSymbols.keys.map { "extra.$it" }
+
+    fun load(context: Context, english: Boolean): Map<String, String> {
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        val prefix = extraPrefix(english)
+        return buildMap {
+            for (id in extraSlotIds) if (prefs.contains(prefix + id)) put(id, prefs.getString(prefix + id, "").orEmpty())
+        }
+    }
+
+    /** 把一串符号拆成一个个字符（代码点），长按气泡里每个字符一格；空串拆开也是空。 */
+    fun split(text: String): List<String> =
+        text.codePoints().toArray().map { code -> String(Character.toChars(code)) }.filter { it.isNotBlank() }
+}
+
+/**
  * 角标默认是固定字符，印什么上屏什么；打开了「跟随全角半角」的格子按全角或半角换成对应写法（见 [width]）。
  * 中文：上角标是数字和常用全角符号，下角标是半角符号；英文上角标同位置换半角，下角标放补充符号。
  * 开没开数字行、显示哪边角标一共六套布局（[CornerVariant]），各自保存、各有预设。
@@ -134,15 +160,24 @@ internal object QwertySwipeSymbols {
     private const val FIELD = '\u001F'
     /** 一个版本的 52 个位置：先全部上方，再全部下方。 */
     val slotIds: List<String> get() = listOf("up", "down").flatMap { direction -> keys.map { "$direction.$it" } }
+    /** 预设里连「长按-其它」一起存（#1013）：52 个角标位 + 26 个 extra 位，共 78 个。 */
+    val versionSlotIds: List<String> get() = slotIds + QwertyLongPressExtraSymbols.extraSlotIds
 
-    /** 用户另存的整套角标，按保存顺序；[english] 为 true 时是英文26键的版本。 */
+    /** 用户另存的整套角标，按保存顺序；[english] 为 true 时是英文26键的版本。
+     *  旧版存的是 52 个位置（没有 extra）；新版存 78 个。两种都认：旧预设的 extra 全部按空读出。 */
     fun versions(context: Context, english: Boolean = false): Map<String, Map<String, String>> {
         val raw = SettingsPreferences.getPrefsPublic(context).getString(versionsKey(english), null).orEmpty()
-        val ids = slotIds
+        val legacyIds = slotIds
+        val fullIds = versionSlotIds
         return raw.split(RECORD).mapNotNull { record ->
             val fields = record.split(FIELD)
-            if (fields.size != ids.size + 1 || fields[0].isEmpty()) null
-            else fields[0] to ids.zip(fields.drop(1)).toMap()
+            val ids = when (fields.size) {
+                legacyIds.size + 1 -> legacyIds
+                fullIds.size + 1 -> fullIds
+                else -> return@mapNotNull null
+            }
+            if (fields[0].isEmpty()) return@mapNotNull null
+            fields[0] to ids.zip(fields.drop(1)).toMap()
         }.toMap(LinkedHashMap<String, Map<String, String>>())
     }
 
@@ -155,7 +190,8 @@ internal object QwertySwipeSymbols {
     fun versionName(name: String) = name.filter { it != RECORD && it != FIELD }.trim()
 
     private fun writeVersions(context: Context, all: Map<String, Map<String, String>>, english: Boolean = false) {
-        val ids = slotIds
+        // 新版一律写 78 个位置（含 extra）；存进来的旧 52 位预设另存时会补上空的 extra。
+        val ids = versionSlotIds
         val raw = all.entries.joinToString(RECORD.toString()) { (name, values) ->
             (listOf(name) + ids.map { values[it].orEmpty().filter { c -> c != RECORD && c != FIELD } })
                 .joinToString(FIELD.toString())
@@ -245,7 +281,8 @@ internal object QwertySwipeSymbols {
         }
     }
 
-    /** [follows] 不为 null 时一并写入这一套里改过的「跟随全角半角」（格子 → 开或关）。 */
+    /** [follows] 不为 null 时一并写入这一套里改过的「跟随全角半角」（格子 → 开或关）。
+     *  values 里 extra.<字母>（长按-其它）不分 variant，一并写到不带 variant 的键名下（#1013）。 */
     fun save(context: Context, english: Boolean, values: Map<String, String>, swipes: Map<String, String>? = null,
         variant: CornerVariant = CornerVariant.BOTH, follows: Map<String, Boolean>? = null) {
         val edit = SettingsPreferences.getPrefsPublic(context).edit()
@@ -254,6 +291,11 @@ internal object QwertySwipeSymbols {
             val id = "$direction.$key"
             val value = values[id]
             if (value == null) edit.remove(prefix + id) else edit.putString(prefix + id, value)
+        }
+        QwertyLongPressExtraSymbols.extraSlotIds.forEach { id ->
+            val value = values[id]
+            if (value == null) edit.remove(QwertyLongPressExtraSymbols.extraPrefix(english) + id)
+            else edit.putString(QwertyLongPressExtraSymbols.extraPrefix(english) + id, value)
         }
         if (swipes != null) edit.putStringSet(LetterSwipeBindings.key(english),
             swipes.map { (slot, value) -> "$slot\t$value" }.toSet())
@@ -266,11 +308,12 @@ internal object QwertySwipeSymbols {
     /**
      * [variant] 是键盘现在的情形（开没开数字行、显示哪边角标），[overrides] 是这一套里用户改过的格子。
      * [fullWidth] 不为 null 时，[follows] 里的格子按全角或半角换成对应写法；null（设置页）时给出存着的原样。
+     * [extra] 是「长按-其它」那一串符号（#1013），原样带进结果，长按气泡里逐个字符一格。
      */
     fun apply(key: String, original: KeyGestureConfig?, overrides: Map<String, String>,
         custom: KeyGestureConfig?, english: Boolean = false, numberRow: Boolean = false,
         variant: CornerVariant = if (numberRow) CornerVariant.NR_BOTH else CornerVariant.BOTH,
-        follows: Set<String> = emptySet(), fullWidth: Boolean? = null): KeyGestureConfig? {
+        follows: Set<String> = emptySet(), fullWidth: Boolean? = null, extra: String = ""): KeyGestureConfig? {
         if (key !in up) return original
         fun gesture(direction: String, preset: String, configured: GestureDef?): GestureDef {
             val override = overrides["$direction.$key"]
@@ -284,7 +327,8 @@ internal object QwertySwipeSymbols {
         }
         return (original ?: KeyGestureConfig()).copy(
             swipeUp = gesture("up", up(english, variant).getValue(key), custom?.swipeUp),
-            swipeDown = gesture("down", down(english, variant).getValue(key), custom?.swipeDown))
+            swipeDown = gesture("down", down(english, variant).getValue(key), custom?.swipeDown),
+            longPressExtra = extra)
     }
 }
 

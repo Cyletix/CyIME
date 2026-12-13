@@ -300,13 +300,19 @@ class CustomKeyboardLayoutTest {
         assertNull(CustomKeyboardLayouts.refreshedSchema(base.replace("cyime_neighbor_correction: true", ""), old, null))
     }
     @Test fun mergedKeyLongPressListsEachLettersOwnChoices() {
-        // 用户 11-17：长按自建合并键只出 w、e 两个字母，带声调的字母、大写出不来。
+        // 用户 11-17：合并键长按把组内字母各自写的气泡依次排开；原版给没写的字母补大小写的设计已删（#1013）。
         val layout = CustomKeyboardLayout.fresh().merge("w")
         assertEquals("we", layout.rows.first()[1])
         val e = listOf("e", "E", "é", "è").map { GestureDef(label = it, value = it) }
         val base = mapOf("e" to KeyGestureConfig(longPress = LongPressConfig("bubble", e)))
-        val longPress = layout.gestures(base)["we"]?.longPress
-        assertEquals("bubble", longPress?.display)
-        assertEquals(listOf("w", "W", "e", "E", "é", "è"), longPress?.values?.map { it.label })
+        val merged = layout.gestures(base)["we"]?.longPress
+        assertEquals("bubble", merged?.display)
+        assertEquals(listOf("e", "E", "é", "è"), merged?.values?.map { it.label })
+        // 组内字母都没写就不弹；换排列后单字母键自己写的（xime.custom.yaml）照旧带上，不丢。
+        assertNull(layout.gestures(base)["r"]?.longPress)
+        assertNull(layout.gestures(emptyMap())["we"]?.longPress)
+        val custom = mapOf("r" to KeyGestureConfig(longPress = LongPressConfig("bubble",
+            listOf(GestureDef(label = "r", value = "r"), GestureDef(label = "®", value = "®")))))
+        assertEquals(listOf("r", "®"), layout.gestures(custom)["r"]?.longPress?.values?.map { it.label })
     }
 }

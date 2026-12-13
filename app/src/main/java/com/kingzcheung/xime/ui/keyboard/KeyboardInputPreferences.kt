@@ -320,7 +320,8 @@ data class KeyboardInputPreferences(
     val externalGlideEncodings: Map<String, String> = emptyMap(),
     /** 滑行时在输入框实时显示识别结果；滑动中反复识别，多占 CPU，默认关。 */
     val glidePreview: Boolean = false,
-    /** 长按弹出字母气泡（26/14 键大小写和带音调字母、九键本键字母）；默认关，免得打断上下拖动输入角标。 */
+    /** 长按弹出字母气泡（九键本键字母、自定义 YAML 配的字母气泡）；默认关，免得打断上下拖动输入角标。
+     *  内置 26/14 键字母的大小写、声调气泡已随 #1013 删除，这个开关只剩九键和自定义 YAML 在用。 */
     val letterLongPressMenu: Boolean = false,
     /**
      * 上下滑（和「长按输入」的长按）输入角标符号；默认开，和以前一样（用户 11-14：要能真的关掉）。

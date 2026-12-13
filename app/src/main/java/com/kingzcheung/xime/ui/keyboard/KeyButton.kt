@@ -330,6 +330,8 @@ fun SwipeableKeyButton(
     onRelease: (() -> Unit)? = null,
     onLongPressSelect: ((String) -> Unit)? = null,
     longPressItems: List<String>? = null,
+    /** 「长按-其它」（#1013）：长按气泡里排在上下角标后面的符号，每个字符一格、选中单个上屏。 */
+    longPressExtraItems: List<String> = emptyList(),
     /** 长按到点时排在手指下、默认选中的项（见 [KeyGestureActions.longPressCenterItems]）。 */
     longPressCenterItems: List<String> = emptyList(),
     /** 长按菜单原样排、不按左右半边翻转（见 [KeyGestureActions.longPressFixedOrder]）。 */
@@ -570,10 +572,12 @@ fun SwipeableKeyButton(
         val menuLower = boundMenuCorners.second ?: symbolInputDownText
         val hasBoundCorners = boundMenuCorners.first != null || boundMenuCorners.second != null
         // 凡当前键的上下滑确实被本键盘的滑行、键盘手写或激活中的笔画辅助接管（排除九键数字键与四向拂动键），
-        // 不论是 26 键单字母键还是 14/合并键，一律用两格长按气泡同时提供上角标和下角标，绝不让画在键面上的下角标变成死角标。
+        // 不论是 26 键单字母键还是 14/合并键，一律用长按气泡同时提供上角标、下角标和「长按-其它」，
+        // 绝不让画在键面上的下角标变成死角标；九键滑行仍走 T9DigitKey 自己的「大写 数字 小写」长按排（1.16.11 行为不变）。
+        val menuExtras = longPressExtraItems
         val twoCornerLongPressMenu = nonCornerSlide && !t9GlideOwnsDrag && flick == null &&
-            (menuUpper != null || menuLower != null)
-        val adapted = if (!cornerSymbols && !hasBoundCorners) actions
+            (menuUpper != null || menuLower != null || menuExtras.isNotEmpty())
+        val adapted = if (!cornerSymbols && !hasBoundCorners && menuExtras.isEmpty()) actions
         else if (longPressMenuFirst && !longPressItems.isNullOrEmpty()) actions
         // 九键滑行接管 2～9 键时，T9DigitKey 已提供「大写 数字 小写」长按气泡并默认选中数字、松手触发，不被立即上屏覆盖。
         else if (t9GlideOwnsDrag && !longPressItems.isNullOrEmpty()) actions
@@ -581,13 +585,23 @@ fun SwipeableKeyButton(
             actions.withGlideCornerMenu(
                 menuUpper.takeIf { cornerSymbols || boundMenuCorners.first != null },
                 menuLower.takeIf { cornerSymbols || boundMenuCorners.second != null },
+                menuExtras,
                 inputPreferences.symbolLongPressMs,
             )
+        // 开着「滑动＋字母气泡」且键已排好长按项（九键的字母排、自定义 YAML 的字母气泡）时照旧不顶掉，
+        // 只把上下角标（和「长按-其它」）附在气泡后面（九键的数字本就在排里，去重后不变）。
         else if (!nonCornerSlide && cornerSymbols && symbolInputMode == SymbolInputMode.SWIPE_UP && !longPressItems.isNullOrEmpty())
-            actions.withLetterBubbleCorners(symbolInputText, symbolInputDownText)
+            actions.withLetterBubbleCorners(symbolInputText, symbolInputDownText, menuExtras)
         // 底排标点固定上滑（空格两侧标点、数字键盘点键）：角标滑动开启时上滑和长按都输入角标；其他滑动功能开启时只留长按。
-        else actions.withSymbolInput(if (keepSymbolSwipeOnLongPress && !nonCornerSlide) SymbolInputMode.LONG_PRESS else symbolInputMode,
-            symbolInputText, keepSymbolSwipeOnLongPress && !nonCornerSlide, inputPreferences.symbolLongPressMs)
+        // 没定义「长按-其它」的键走的仍是原来的「长按输入」（九键数字、各键盘同，行为不变）；
+        // 定义了的弹上下角标加「长按-其它」的气泡。
+        else if (menuExtras.isEmpty())
+            actions.withSymbolInput(if (keepSymbolSwipeOnLongPress && !nonCornerSlide) SymbolInputMode.LONG_PRESS else symbolInputMode,
+                symbolInputText, keepSymbolSwipeOnLongPress && !nonCornerSlide, inputPreferences.symbolLongPressMs)
+        else actions.withLongPressCornerMenu(
+            if (keepSymbolSwipeOnLongPress && !nonCornerSlide) SymbolInputMode.LONG_PRESS else symbolInputMode,
+            symbolInputText, symbolInputDownText, menuExtras,
+            keepSymbolSwipeOnLongPress && !nonCornerSlide, inputPreferences.symbolLongPressMs)
         // 非「角标符号」滑动功能真正接管当前键时，长按已从 onUp/onDown 取走回调，剩下的键上滑动清零让位，保持同一时刻只有一种滑动功能。
         if (nonCornerSlide) adapted.copy(
             onUp = if (upSymbol != null || boundMenuCorners.first != null) null else adapted.onUp,

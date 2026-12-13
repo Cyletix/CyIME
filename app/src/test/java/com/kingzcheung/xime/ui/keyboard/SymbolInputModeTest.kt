@@ -55,6 +55,7 @@ class SymbolInputModeTest {
     @Test fun `long press blocks the physical direction of the top slot in either habit`() {
         for (reverse in listOf(false, true)) {
             val events = mutableListOf<String>()
+            // 没定义「长按-其它」的键走的仍是原「长按输入」（withSymbolInput，1.16.11 行为）。
             val mapped = actions(events).withSymbolInput(SymbolInputMode.LONG_PRESS, "2")
                 .withSymbolSwipeDirection(reverse)
             if (reverse) { assertNull(mapped.onUp); assertTrue(mapped.blockUpSwipe); assertNotNull(mapped.onDown) }
@@ -69,7 +70,7 @@ class SymbolInputModeTest {
         for (reverse in listOf(false, true)) {
             val events = mutableListOf<String>()
             val mapped = actions(events).copy(longPressItems = emptyList(), onLongPressSelect = null)
-                .withGlideCornerMenu("1", "!", 300L).withSymbolSwipeDirection(reverse)
+                .withGlideCornerMenu("1", "!", timeoutMillis = 300L).withSymbolSwipeDirection(reverse)
             // 上下滑都给了滑行：两个方向都不出角标。
             assertNull(mapped.onUp); assertNull(mapped.onDown)
             assertTrue(mapped.blockUpSwipe && mapped.blockDownSwipe)
@@ -107,7 +108,7 @@ class SymbolInputModeTest {
         val mapped = actions(events).copy(
             longPressItems = listOf("q", "Q"),
             longPressCenterItems = listOf("Q", "q"),
-        ).withGlideCornerMenu("1", "!", 300L)
+        ).withGlideCornerMenu("1", "!", timeoutMillis = 300L)
         assertEquals(listOf("1", "!", "q", "Q"), mapped.longPressItems)
         assertEquals(listOf("1", "!", "Q", "q"), mapped.longPressCenterItems)
         mapped.onLongPressSelect!!("1")
@@ -115,6 +116,19 @@ class SymbolInputModeTest {
         mapped.onLongPressSelect!!("Q")
         mapped.onLongPressSelect!!("q")
         assertEquals(listOf("symbol:1", "down:!", "letter:Q", "letter:q"), events)
+    }
+
+    @Test fun `glide long press appends extras after corners and keeps existing items`() {
+        val events = mutableListOf<String>()
+        val mapped = actions(events).copy(longPressItems = emptyList(), onLongPressSelect = null)
+            .withGlideCornerMenu("1", "!", extras = listOf("ā", "á", "！"))
+        // extras 里和上下角标相同的（！）不重复排。
+        assertEquals(listOf("1", "!", "ā", "á"), mapped.longPressItems)
+        assertEquals(listOf("1", "!", "ā", "á"), mapped.longPressCenterItems)
+        assertNull(mapped.onLongPress)
+        mapped.onLongPressSelect!!("1")
+        mapped.onLongPressSelect!!("ā")
+        assertEquals(listOf("symbol:1"), events)
     }
 
     @Test fun `letter bubble appends upper and lower corner symbols while keeping swipes`() {
@@ -131,6 +145,56 @@ class SymbolInputModeTest {
         mapped.onLongPressSelect!!("（")
         mapped.onLongPressSelect!!("(")
         assertEquals(listOf("letter:K", "symbol:（", "down:("), events)
+    }
+
+    @Test fun `letter bubble appends extras after the corners`() {
+        // 开着「滑动＋字母气泡」的键还定义了「长按-其它」（#1013）：其它符号排在气泡末尾。
+        val events = mutableListOf<String>()
+        val mapped = actions(events).copy(
+            longPressItems = listOf("k", "K"),
+            longPressCenterItems = listOf("K", "k"),
+        ).withLetterBubbleCorners("（", "(", extras = listOf("ā", "（"))
+        // extras 里和角标相同的（（）不重复排。
+        assertEquals(listOf("k", "K", "（", "(", "ā"), mapped.longPressItems)
+        mapped.onLongPressSelect!!("ā")
+        assertEquals(listOf("letter:ā"), events)
+    }
+
+    @Test fun `swipe mode corner bubble keeps both swipes and commits the chosen corner or extra`() {
+        val events = mutableListOf<String>()
+        val mapped = actions(events).copy(longPressItems = emptyList())
+            .withLongPressCornerMenu(SymbolInputMode.SWIPE_UP, "（", "(")
+        // 滑动输入：上下滑照旧能出角标，长按气泡 [上角标 下角标]。
+        assertNotNull(mapped.onUp); assertNotNull(mapped.onDown)
+        assertFalse(mapped.blockUpSwipe || mapped.blockDownSwipe)
+        assertEquals(listOf("（", "("), mapped.longPressItems)
+        assertNull(mapped.onLongPress)
+        mapped.onLongPressSelect!!("（")
+        mapped.onLongPressSelect!!("(")
+        assertEquals(listOf("symbol:（", "down:("), events)
+    }
+
+    @Test fun `corner bubble lists corners then one cell per extra symbol`() {
+        val events = mutableListOf<String>()
+        val mapped = actions(events).copy(longPressItems = emptyList())
+            .withLongPressCornerMenu(SymbolInputMode.SWIPE_UP, "1", "!", listOf("ā", "á", "ǎ", "à", "1"))
+        assertEquals(listOf("1", "!", "ā", "á", "ǎ", "à"), mapped.longPressItems)
+        assertEquals(listOf("1", "!", "ā", "á", "ǎ", "à"), mapped.longPressCenterItems)
+        // 角标仍走上下滑那两条路（成组输入由 onUp/onDown 闭包决定），extras 选哪个上屏哪个。
+        mapped.onLongPressSelect!!("1")
+        mapped.onLongPressSelect!!("!")
+        mapped.onLongPressSelect!!("ǎ")
+        assertEquals(listOf("symbol:1", "down:!", "letter:ǎ"), events)
+    }
+
+    @Test fun `single extra without corners commits it at once`() {
+        val events = mutableListOf<String>()
+        val mapped = actions(events).copy(longPressItems = emptyList(), upText = null)
+            .withLongPressCornerMenu(SymbolInputMode.SWIPE_UP, null, null, listOf("ā"))
+        assertTrue(mapped.longPressItems.isEmpty())
+        assertEquals("ā", mapped.longPressBubbleText)
+        mapped.onLongPress!!()
+        assertEquals(listOf("letter:ā"), events)
     }
 
     @Test fun `disabled symbol stays disabled after direction flip`() {
@@ -183,30 +247,69 @@ class SymbolInputModeTest {
         assertNull(swipe.longPressBubbleText)
     }
 
-    @Test fun `swipe mode preserves the complete original behavior`() {
+    @Test fun `long press input with multiple items opens a menu with the top corner first`() {
+        val events = mutableListOf<String>()
+        val held = actions(events).copy(longPressItems = emptyList(), onLongPressSelect = null)
+            .withLongPressCornerMenu(SymbolInputMode.LONG_PRESS, "1", "!", listOf("ā"))
+        assertNull(held.onUp)
+        assertTrue(held.blockUpSwipe)
+        assertEquals(listOf("1", "!", "ā"), held.longPressItems)
+        assertNull(held.onLongPress)
+        held.onLongPressSelect!!("1")
+        held.onLongPressSelect!!("ā")
+        assertEquals(listOf("symbol:1", "letter:ā"), events)
+    }
+
+    @Test fun `keep swipe keeps the up swipe while long press also opens the bubble`() {
+        // 底排标点固定上滑（keepSwipe）：上滑照旧出角标，长按气泡也有它。
+        val events = mutableListOf<String>()
+        val kept = actions(events).copy(longPressItems = emptyList(), onLongPressSelect = null)
+            .withLongPressCornerMenu(SymbolInputMode.LONG_PRESS, "。", null, keepSwipe = true)
+        assertNotNull(kept.onUp)
+        assertFalse(kept.blockUpSwipe)
+        assertEquals("。", kept.longPressBubbleText)
+        kept.onLongPress?.invoke()
+        kept.onUp?.invoke("。")
+        assertEquals(listOf("symbol:。", "symbol:。"), events)
+    }
+
+    @Test fun `keys with their own long press menu keep it in swipe mode`() {
+        // xime.yaml 的 long_press 气泡（如西语变音、注音标点、自定义 YAML）：滑动输入模式下不动。
         val events = mutableListOf<String>()
         val original = actions(events)
-        assertSame(original, original.withSymbolInput(SymbolInputMode.SWIPE_UP, "2"))
+        assertSame(original, original.withLongPressCornerMenu(SymbolInputMode.SWIPE_UP, "2", null))
         assertEquals(listOf("A", "B", "C"), original.longPressItems)
         original.onLongPressSelect?.invoke("B")
         assertEquals(listOf("letter:B"), events)
+    }
+
+    @Test fun `long press input takes over from a custom yaml bubble when the top corner is reachable`() {
+        // 长按输入优先于 YAML 气泡（原 withSymbolInput 的行为）：选了长按输入、上角标可输入时顶掉 YAML 项。
+        val events = mutableListOf<String>()
+        val held = actions(events).withLongPressCornerMenu(SymbolInputMode.LONG_PRESS, "2", null)
+        assertTrue(held.longPressItems.isEmpty())
+        held.onLongPress?.invoke()
+        assertEquals(listOf("symbol:2"), events)
+        // 但上角标输入不了（如西语变音键）时，YAML 气泡照旧。
+        val accent = actions(mutableListOf())
+        assertSame(accent, accent.withLongPressCornerMenu(SymbolInputMode.LONG_PRESS, null, null))
     }
 
     @Test fun `function keys and dedicated menus do not opt in by their labels`() {
         val original = actions(mutableListOf())
         for (key in listOf(original.copy(onUp = null), original.copy(onLongPress = {}),
             original.copy(longPressDrawableIds = listOf(1, 2)))) {
-            assertSame(key, key.withSymbolInput(SymbolInputMode.LONG_PRESS, "2"))
+            assertSame(key, key.withLongPressCornerMenu(SymbolInputMode.LONG_PRESS, "2", null))
         }
         for (label in listOf(null, "", " ")) {
-            assertSame(original, original.withSymbolInput(SymbolInputMode.LONG_PRESS, label))
+            assertSame(original, original.withLongPressCornerMenu(SymbolInputMode.LONG_PRESS, label, null))
         }
     }
 
     @Test fun `hidden hints and absent letter menus still use the actual configured input`() {
         val events = mutableListOf<String>()
-        val hidden = actions(events).copy(upText = null, longPressItems = emptyList())
-            .withSymbolInput(SymbolInputMode.LONG_PRESS, "！")
+        val hidden = actions(events).copy(upText = null, longPressItems = emptyList(), onLongPressSelect = null)
+            .withLongPressCornerMenu(SymbolInputMode.LONG_PRESS, "！", null)
         assertTrue(hidden.longPressItems.isEmpty())
         assertNull(hidden.onLongPressSelect)
         hidden.onLongPress?.invoke()

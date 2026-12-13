@@ -100,6 +100,7 @@ internal fun InputExperienceSettings(
             if (settings.cornerSymbolInput) {
             HorizontalDivider()
             // 原「角标输入方式」两张卡和「长按弹出字母气泡」开关合成三选一（11-01）：两者互锁，管的都是长按字母键做什么。
+            // 第三张卡（#1013 后）只剩九键的「大写 数字 小写」长按排和自定义 YAML 的字母气泡在用。
             Column(Modifier.settingsSearchAnchor("按键角标的符号和数字", bleed = 16.dp, bleedVertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("按键角标的符号和数字", style = MaterialTheme.typography.titleSmall)
                 val corner = com.kingzcheung.xime.ui.keyboard.CornerInputChoice.of(settings)
@@ -117,7 +118,7 @@ internal fun InputExperienceSettings(
                             modifier = Modifier.weight(1f).then(if (choice == com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE_BUBBLE)
                                 Modifier.settingsSearchAnchor("长按弹出字母气泡") else Modifier),
                             tag = "corner-input:${choice.name}", titleMaxLines = 2, illustrationPadding = 2.dp) {
-                            // 被滑行锁成长按时字母键下滑用来滑词：长按卡不画「下滑出下角标」那一行，下角标改在长按弹出的两格里选（用户 11-11）。
+                            // 被滑行锁成长按时字母键下滑用来滑词：长按卡不画「下滑出下角标」那一行，下角标改在长按气泡里选（用户 11-11）。
                             val lowerReachable = glideLock == null || t9OnlyLock || choice != com.kingzcheung.xime.ui.keyboard.CornerInputChoice.LONG_PRESS
                             if (cornerSample != null) CornerInputIllustration(choice, settings.reverseSymbolSwipe, hints.up,
                                 hints.down && lowerReachable, cornerSample)
@@ -129,12 +130,13 @@ internal fun InputExperienceSettings(
                 val hiddenNote = if (hints.up && hints.down) "" else "隐藏角标后仍可输入对应符号。"
                 Text(when (corner) {
                     // 空格两边的标点键长按也输入角标（用户 11-09），写出来，和执行一致（用户 11-14）。
-                    com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE -> "滑动输入角标，松手上屏。"
+                    com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE ->
+                        "滑动输入角标，松手上屏；定义了「长按-其它」的键长按弹出角标和它们。"
                     com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE_BUBBLE ->
-                        "长按字母弹出大小写和声调，九键弹出大写、数字、小写。"
+                        "九键长按弹出大写、数字、小写；26 键长按弹出 xime.custom.yaml 里配的字母气泡。"
                     com.kingzcheung.xime.ui.keyboard.CornerInputChoice.LONG_PRESS -> (if (glideLock != null && !t9OnlyLock)
                         "长按弹出上下角标，松手出上方的，右移一格出下方的。"
-                        else "长按输入上方角标。") +
+                        else "长按输入上方角标；定义了「长按-其它」时弹出上下角标和它们。") +
                             "九键长按出数字。"
                 } + hiddenNote, style = MaterialTheme.typography.bodySmall)
                 glideLock?.let { SettingsLockNote(if (t9OnlyLock) "${it.message}：九键改为长按输入数字和角标"
@@ -580,11 +582,12 @@ internal fun InputExperienceSettings(
 internal fun longPressDurationNote(settings: com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences, cornerLongPress: Boolean): String {
     val letters = millisLabel(settings.scaledLongPressMs(com.kingzcheung.xime.ui.keyboard.LETTER_BUBBLE_LONG_PRESS_MS))
     val digits = millisLabel(settings.scaledLongPressMs(com.kingzcheung.xime.ui.keyboard.T9_DIGIT_LONG_PRESS_MS))
+    val corners = symbolLongPressLabel(settings.symbolLongPressSeconds)
     // 每种情况一整句字面量：界面英文表按整句匹配（en.tsv）。
+    // 角标和「长按-其它」气泡跟「长按时长」滑条；字母键长按列表（九键的字母排、自定义 YAML 气泡）仍是字母 0.4 秒那档。
     return if (cornerLongPress) {
-        val corners = symbolLongPressLabel(settings.symbolLongPressSeconds)
-        "长按输入角标 $corners 秒，字母键长按列表 $letters 秒，九键长按数字 $digits 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算"
-    } else "字母键长按列表 $letters 秒，九键长按数字 $digits 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算"
+        "长按输入角标、弹出长按气泡 $corners 秒，字母键长按列表 $letters 秒，九键长按数字 $digits 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算"
+    } else "长按弹出角标和「长按-其它」的气泡 $corners 秒，字母键长按列表 $letters 秒，九键长按数字 $digits 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算"
 }
 
 private fun millisLabel(ms: Long): String =

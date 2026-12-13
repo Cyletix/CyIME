@@ -1051,6 +1051,9 @@ fun KeyboardLayout(
                                     val swipeDownBubbleText = if (swipeDownDisplay != DisplayMode.KEY && swipeDownHintsEnabled) swipeDownLabel else null
                                     val longPressConfig =
                                         KeysConfigHelper.getKeyGesture(key, isAsciiMode)?.longPress
+                                    // 长按气泡只剩字母语言键盘（西、德、法、俄、韩等）自己的变音字母（打这些语言离不开）和
+                                    // xime.custom.yaml 自定义的气泡；26 键大小写、拼音声调已删（#1013），
+                                    // 长按统一弹上下角标加「长按-其它」的符号（[withLongPressCornerMenu]）。
                                     val longPressDisplay = (longPressConfig?.display ?: "key").takeIf {
                 letterLongPressMenuAllowed(key, LocalKeyboardInputPreferences.current.letterLongPressMenu ||
                     LocalLetterGlide.current ||
@@ -1062,6 +1065,7 @@ fun KeyboardLayout(
                                     val longPressGestureMap = if (longPressDisplay == "bubble") {
                                         longPressConfig?.values?.associateBy { longPressShownLabel(it.label, isShifted, KeysConfigHelper.longPressLetters(isAsciiMode)) }
                                     } else null
+                                    val longPressExtraItems = KeysConfigHelper.getLongPressExtraSymbols(key, isAsciiMode)
 
                                     val rawCommitValue = KeysConfigHelper.getKeyCommitValue(key, isAsciiMode)
                                     val commitValue = com.kingzcheung.xime.rime.MergedLetterInput.tapValue(
@@ -1135,8 +1139,7 @@ fun KeyboardLayout(
                                         onRelease = onRelease,
                                         onLongPressSelect = onLongPressSelect,
                                         longPressItems = longPressLabels,
-                                        longPressCenterItems = letterMenuCenterItems(key, longPressLabels, isShifted,
-                                            KeysConfigHelper.longPressLetters(isAsciiMode)),
+                                        longPressExtraItems = longPressExtraItems,
                                         shadowEnabled = shadowEnabled,
                                         shadowElevation = shadowElevation,
                                         shadowShapeRadius = shadowShapeRadius,
@@ -1859,7 +1862,7 @@ fun KeyboardRowWithConfig(
             val swipeDownBubbleText =
                 if (swipeDownDisplay != DisplayMode.KEY && swipeDownHintsEnabled) swipeDownLabel else null
 
-            // 长按选项
+            // 长按选项：字母语言键盘自己的变音气泡照旧；26 键大小写、声调已删（#1013），长按弹上下角标加「长按-其它」。
             val longPressConfig = KeysConfigHelper.getKeyGesture(key, isAsciiMode)?.longPress
             val longPressDisplay = (longPressConfig?.display ?: "key").takeIf {
                 letterLongPressMenuAllowed(key, LocalKeyboardInputPreferences.current.letterLongPressMenu ||
@@ -1872,6 +1875,7 @@ fun KeyboardRowWithConfig(
             val longPressGestureMap = if (longPressDisplay == "bubble") {
                 longPressConfig?.values?.associateBy { longPressShownLabel(it.label, isShifted, KeysConfigHelper.longPressLetters(isAsciiMode)) }
             } else null
+            val longPressExtraItems = KeysConfigHelper.getLongPressExtraSymbols(key, isAsciiMode)
 
             // 键帽显示文本
             val rawCommitValue = KeysConfigHelper.getKeyCommitValue(key, isAsciiMode)
@@ -1951,8 +1955,7 @@ fun KeyboardRowWithConfig(
                 onRelease = onRelease,
                 onLongPressSelect = onLongPressSelect,
                 longPressItems = longPressLabels,
-                longPressCenterItems = letterMenuCenterItems(key, longPressLabels, isShifted,
-                    KeysConfigHelper.longPressLetters(isAsciiMode)),
+                longPressExtraItems = longPressExtraItems,
                 fontSize = config.fontSize,
                 swipeFontSize = config.swipeFontSize,
                 shadowEnabled = config.shadowEnabled,
@@ -2210,7 +2213,8 @@ fun SwipeableKeyButtonLandscape(
     onRelease: (() -> Unit)? = null,
     onLongPressSelect: ((String) -> Unit)? = null,
     longPressItems: List<String>? = null,
-    longPressCenterItems: List<String> = emptyList(),
+    /** 「长按-其它」（#1013）：长按气泡里排在上下角标后面的符号，每个字符一格。 */
+    longPressExtraItems: List<String> = emptyList(),
     fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
     swipeFontSize: androidx.compose.ui.unit.TextUnit = 10.sp,
     onSwipeStateChange: ((SwipeState, Rect) -> Unit)? = null,
@@ -2225,7 +2229,7 @@ fun SwipeableKeyButtonLandscape(
         symbolInputText = symbolInputText, symbolInputDownText = symbolInputDownText,
         swipeUpKeyLabel = swipeUpKeyLabel, swipeDownKeyLabel = swipeDownKeyLabel,
         onSwipe = onSwipe, onSwipeDown = onSwipeDown, onPress = onPress, onRelease = onRelease,
-        onLongPressSelect = onLongPressSelect, longPressItems = longPressItems, longPressCenterItems = longPressCenterItems,
+        onLongPressSelect = onLongPressSelect, longPressItems = longPressItems, longPressExtraItems = longPressExtraItems,
         fontSize = if (fontSize == TextUnit.Unspecified) 14.sp else fontSize, swipeFontSize = swipeFontSize,
         onSwipeStateChange = onSwipeStateChange, shadowEnabled = shadowEnabled,
         shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius)
@@ -2273,6 +2277,7 @@ fun CompactKeyboardRowWithConfig(
                 ?: if ((swipeDownDisplay == DisplayMode.KEY || swipeDownDisplay == DisplayMode.BOTH) && swipeDownHintsEnabled) swipeDownLabel else null
 
             val longPressConfig = KeysConfigHelper.getKeyGesture(key, isAsciiMode)?.longPress
+            // 长按选项：字母语言键盘自己的变音气泡照旧；26 键大小写、声调已删（#1013），长按弹上下角标加「长按-其它」。
             val longPressDisplay = (longPressConfig?.display ?: "key").takeIf {
                 letterLongPressMenuAllowed(key, LocalKeyboardInputPreferences.current.letterLongPressMenu ||
                     LocalLetterGlide.current ||
@@ -2284,6 +2289,7 @@ fun CompactKeyboardRowWithConfig(
             val longPressGestureMap = if (longPressDisplay == "bubble") {
                 longPressConfig?.values?.associateBy { longPressShownLabel(it.label, isShifted, KeysConfigHelper.longPressLetters(isAsciiMode)) }
             } else null
+            val compactLongPressExtraItems = KeysConfigHelper.getLongPressExtraSymbols(key, isAsciiMode)
 
             val rawCommitValue = KeysConfigHelper.getKeyCommitValue(key, isAsciiMode)
             val commitValue = com.kingzcheung.xime.rime.MergedLetterInput.tapValue(
@@ -2351,8 +2357,7 @@ fun CompactKeyboardRowWithConfig(
                 onRelease = compactOnRelease,
                 onLongPressSelect = compactOnLongPressSelect,
                 longPressItems = longPressLabels,
-                longPressCenterItems = letterMenuCenterItems(key, longPressLabels, isShifted,
-                    KeysConfigHelper.longPressLetters(isAsciiMode)),
+                longPressExtraItems = compactLongPressExtraItems,
                 fontSize = config.fontSize,
                 swipeFontSize = config.swipeFontSize,
                 shadowEnabled = config.shadowEnabled,
@@ -2426,22 +2431,9 @@ internal fun shiftedKeyPress(key: String, shift: com.kingzcheung.xime.viewmodel.
     else shift.applyToKey(key) to shift.isShifted
 
 /**
- * 26 键中文、英文的单字母键长按气泡里排在手指下的项：点按得不到的那个大小写在先（平时点按是小写，长按松手就是大写；
- * Shift 按着时反过来），另一个挨着。带声调、变音的字母往外排（群友 11-23）。气泡里没有这对大小写、
- * 或是字母语言键盘（[accentLetters] 不空：西班牙、德、俄语等，长按要的是 ñ、ä 这类）时不排，照旧。
- */
-internal fun letterMenuCenterItems(key: String, labels: List<String>?, isShifted: Boolean, accentLetters: String): List<String> {
-    if (labels == null || accentLetters.isNotEmpty() || key.length !in 1..2 || !key.all { it.lowercaseChar() in 'a'..'z' }) return emptyList()
-    // 14 键合并键（qw）：两个大写在前、两个小写在后，松手不挪是左边那个字母的大写（11-24 长按方案）。
-    val upper = key.map { it.uppercase() }
-    val lower = key.map { it.lowercase() }
-    if (!labels.containsAll(upper) || !labels.containsAll(lower)) return emptyList()
-    return if (isShifted) lower + upper else upper + lower
-}
-
-/**
- * 字母键长按的大小写（及带音调字母）气泡默认关：它会打断上下拖动输入角标（用户 10-20）。
- * 打开“长按弹出字母气泡”才恢复；非字母键（标点、地球键等）的长按不受影响。
+ * 字母键不再有内置的大小写、声调长按气泡（#1013 删除）：长按一律弹上下角标和「长按-其它」的符号。
+ * 字母语言键盘（[enabled]：西班牙、德、俄语等，长按要的是 ñ、ä 这类变音字母）和 xime.custom.yaml 自定义气泡照旧；
+ * 非字母键（标点、地球键等）的长按不受影响。
  */
 internal fun letterLongPressMenuAllowed(key: String, enabled: Boolean): Boolean =
     // 字母键是 1～2 个字母（26 键 q、14 键 qw）；earth 之类的功能键名不算。

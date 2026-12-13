@@ -25,8 +25,10 @@ internal object MergedKeySymbols {
     fun ownerOf(keys: List<String>, key: String): String =
         if (key in keys) key else keys.firstOrNull { key.length == 1 && key in it } ?: key
 
-    /** 设置页的修改 > xime.custom.yaml 里给这个键写的 swipe_up/swipe_down > 预设。不是这个布局的字母键原样返回。 */
-    fun apply(keys: List<String>, key: String, original: KeyGestureConfig?, overrides: Map<String, String>): KeyGestureConfig? {
+    /** 设置页的修改 > xime.custom.yaml 里给这个键写的 swipe_up/swipe_down > 预设。不是这个布局的字母键原样返回。
+     *  [extra] 是「长按-其它」那一串符号（#1013），原样带进结果，长按气泡里逐个字符一格。 */
+    fun apply(keys: List<String>, key: String, original: KeyGestureConfig?, overrides: Map<String, String>,
+        extra: String = ""): KeyGestureConfig? {
         if (key !in keys) return original
         fun gesture(direction: String, preset: String, configured: GestureDef?): GestureDef {
             val override = overrides["$direction.$key"]
@@ -38,6 +40,7 @@ internal object MergedKeySymbols {
         }
         return (original ?: KeyGestureConfig()).copy(
             swipeUp = gesture("up", up(keys).getValue(key), original?.swipeUp),
-            swipeDown = gesture("down", down(keys).getValue(key), original?.swipeDown))
+            swipeDown = gesture("down", down(keys).getValue(key), original?.swipeDown),
+            longPressExtra = extra)
     }
 }
