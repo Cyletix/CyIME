@@ -11,6 +11,21 @@ import kotlin.math.abs
  */
 internal object VibrationStrength {
     val LEVELS = 0..5
+    /** 存着的时长、振幅的合法范围（原来滑条的范围）。备份等外来值超出时钳到这里，免得系统振动 API 抛异常。 */
+    const val MAX_DURATION_MS = 100
+    const val MAX_AMPLITUDE = 255
+
+    fun clampDuration(ms: Int): Int = ms.coerceIn(0, MAX_DURATION_MS)
+
+    fun clampAmplitude(amplitude: Int): Int = amplitude.coerceIn(0, MAX_AMPLITUDE)
+
+    /** 四个设置键各自的上限（恢复备份时用来校验）。 */
+    val PREF_LIMITS: Map<String, Int> = mapOf(
+        "vibration_press_duration" to MAX_DURATION_MS,
+        "vibration_long_press_duration" to MAX_DURATION_MS,
+        "vibration_press_amplitude" to MAX_AMPLITUDE,
+        "vibration_long_press_amplitude" to MAX_AMPLITUDE,
+    )
     private val DURATION_MS = intArrayOf(0, 8, 14, 22, 32, 45)
     private val AMPLITUDE = intArrayOf(0, 50, 100, 150, 200, 255)
 

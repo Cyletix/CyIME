@@ -1118,36 +1118,40 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_HAPTIC_ON_KEYUP, enabled).apply()
     }
 
+    /** 振动参数可能来自恢复的备份：类型不对时按 0（默认）读，不让按键反馈抛异常。 */
+    private fun hapticInt(context: Context, key: String): Int =
+        try { getPrefs(context).getInt(key, 0) } catch (_: ClassCastException) { 0 }
+
     fun getVibrationPressDuration(context: Context): Int {
-        return getPrefs(context).getInt(KEY_VIBRATION_PRESS_DURATION, 0)
+        return VibrationStrength.clampDuration(hapticInt(context, KEY_VIBRATION_PRESS_DURATION))
     }
 
     fun setVibrationPressDuration(context: Context, duration: Int) {
-        getPrefs(context).edit().putInt(KEY_VIBRATION_PRESS_DURATION, duration).apply()
+        getPrefs(context).edit().putInt(KEY_VIBRATION_PRESS_DURATION, VibrationStrength.clampDuration(duration)).apply()
     }
 
     fun getVibrationLongPressDuration(context: Context): Int {
-        return getPrefs(context).getInt(KEY_VIBRATION_LONG_PRESS_DURATION, 0)
+        return VibrationStrength.clampDuration(hapticInt(context, KEY_VIBRATION_LONG_PRESS_DURATION))
     }
 
     fun setVibrationLongPressDuration(context: Context, duration: Int) {
-        getPrefs(context).edit().putInt(KEY_VIBRATION_LONG_PRESS_DURATION, duration).apply()
+        getPrefs(context).edit().putInt(KEY_VIBRATION_LONG_PRESS_DURATION, VibrationStrength.clampDuration(duration)).apply()
     }
 
     fun getVibrationPressAmplitude(context: Context): Int {
-        return getPrefs(context).getInt(KEY_VIBRATION_PRESS_AMPLITUDE, 0)
+        return VibrationStrength.clampAmplitude(hapticInt(context, KEY_VIBRATION_PRESS_AMPLITUDE))
     }
 
     fun setVibrationPressAmplitude(context: Context, amplitude: Int) {
-        getPrefs(context).edit().putInt(KEY_VIBRATION_PRESS_AMPLITUDE, amplitude).apply()
+        getPrefs(context).edit().putInt(KEY_VIBRATION_PRESS_AMPLITUDE, VibrationStrength.clampAmplitude(amplitude)).apply()
     }
 
     fun getVibrationLongPressAmplitude(context: Context): Int {
-        return getPrefs(context).getInt(KEY_VIBRATION_LONG_PRESS_AMPLITUDE, 0)
+        return VibrationStrength.clampAmplitude(hapticInt(context, KEY_VIBRATION_LONG_PRESS_AMPLITUDE))
     }
 
     fun setVibrationLongPressAmplitude(context: Context, amplitude: Int) {
-        getPrefs(context).edit().putInt(KEY_VIBRATION_LONG_PRESS_AMPLITUDE, amplitude).apply()
+        getPrefs(context).edit().putInt(KEY_VIBRATION_LONG_PRESS_AMPLITUDE, VibrationStrength.clampAmplitude(amplitude)).apply()
     }
 
     /** 新安装使用配置中的默认配色；保留已有主题选择及原迁移标记。 */

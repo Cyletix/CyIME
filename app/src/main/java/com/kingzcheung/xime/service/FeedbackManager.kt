@@ -117,6 +117,18 @@ class FeedbackManager(private val context: Context) {
             if (samsungTuned || !hasAmplitudeControl) plainMotorDurationMs(longPress, light)
             else linearMotorDurationMs(longPress, light)
 
+        /**
+         * 交给 [VibrationEffect.createOneShot] 的振幅：只有 1~255 能用，0 或越界（比如恢复了坏备份）时用系统默认振幅，
+         * 不让按键反馈抛 IllegalArgumentException。
+         */
+        fun oneShotAmplitude(hasAmplitudeControl: Boolean, amplitude: Int): Int =
+            if (hasAmplitudeControl && amplitude in 1..com.kingzcheung.xime.settings.VibrationStrength.MAX_AMPLITUDE) amplitude
+            else VibrationEffect.DEFAULT_AMPLITUDE
+
+        /** 自定义振动时长钳到设置允许的范围（0 = 没调）；createOneShot 只收正数。 */
+        fun customDurationMs(duration: Long): Long =
+            duration.coerceIn(0L, com.kingzcheung.xime.settings.VibrationStrength.MAX_DURATION_MS.toLong())
+
         /** 按键触感按三星实测调过（原语 click/tick、转子马达 45 ms）；其他厂商默认交给系统按键触感。 */
         fun isSamsungTuned(vendor: DeviceVendor): Boolean = vendor == DeviceVendor.SAMSUNG
 
@@ -427,7 +439,7 @@ class FeedbackManager(private val context: Context) {
         // 自定义时长、振幅只在「启用」模式下显示，跟随系统时不使用残留值。
         val custom = hapticMode == HapticMode.Enabled
         val useLong = longPress || (deleteRepeat && (longPressDuration != 0L || longPressAmplitude != 0))
-        val duration = if (!custom) 0L else if (useLong) longPressDuration else pressDuration
+        val duration = customDurationMs(if (!custom) 0L else if (useLong) longPressDuration else pressDuration)
         val amplitude = if (!custom) 0 else if (useLong) longPressAmplitude else pressAmplitude
         val hfc: Int = if (longPress) {
             HapticFeedbackConstants.LONG_PRESS
@@ -456,14 +468,13 @@ class FeedbackManager(private val context: Context) {
         // 改用与三星系统界面相同量级的短震（按键 45 ms、光标/抬起 30 ms、长按 70 ms）。
         // 其他厂商能调振幅的马达（自定义了振幅，或系统触感关着时的「启用」）只给十几毫秒，避免线性马达嗡嗡响。
         if (duration == 0L && (AndroidPlatform.hapticQuery || bypassPrimitives) && vibrator.hasVibrator()) {
-            val amp = if (hasAmplitudeControl && amplitude != 0) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
+            val amp = oneShotAmplitude(hasAmplitudeControl, amplitude)
             vibrateTouch(VibrationEffect.createOneShot(fallbackPulseMs(samsungTuned, hasAmplitudeControl, longPress, light), amp))
             return
         }
         if (duration != 0L) {
             // 自定义时长只在「启用」里有；和上面一样经 vibrateTouch 标用途（三星照旧不标）。
-            vibrateTouch(VibrationEffect.createOneShot(duration,
-                if (hasAmplitudeControl && amplitude != 0) amplitude else VibrationEffect.DEFAULT_AMPLITUDE))
+            vibrateTouch(VibrationEffect.createOneShot(duration, oneShotAmplitude(hasAmplitudeControl, amplitude)))
         } else {
             view.performHapticFeedback(hfc, systemHapticFlags())
         }
@@ -561,9 +572,10 @@ class FeedbackManager(private val context: Context) {
         if (vibratePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, pressAmp)) return
         if (!samsungTuned && pressAmp == 0 && !(custom && pressDuration != 0L) &&
             vibratePredefined(VibrationEffect.EFFECT_CLICK)) return
-        val duration = if (custom && pressDuration != 0L) pressDuration
+        val customDuration = if (custom) customDurationMs(pressDuration) else 0L
+        val duration = if (customDuration != 0L) customDuration
             else fallbackPulseMs(samsungTuned, hasAmplitudeControl, longPress = false, light = false)
-        val amplitude = if (hasAmplitudeControl && pressAmp != 0) pressAmp else VibrationEffect.DEFAULT_AMPLITUDE
+        val amplitude = oneShotAmplitude(hasAmplitudeControl, pressAmp)
         vibrator.vibrate(VibrationEffect.createOneShot(duration, amplitude))
     }
 }

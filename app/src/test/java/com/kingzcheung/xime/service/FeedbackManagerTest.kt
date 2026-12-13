@@ -279,4 +279,17 @@ class FeedbackManagerTest {
             "handwriting_erase" to KeyFeedbackType.HANDWRITING_ERASE,
         ).forEach { (action, expected) -> org.junit.Assert.assertEquals(action, expected, KeyFeedbackType.fromKey(action)) }
     }
+
+    /** #1035：createOneShot 只收 1~255 或 DEFAULT_AMPLITUDE，正数时长；越界值不能让按键反馈抛异常。 */
+    @Test fun `one shot arguments stay in the range the system accepts`() {
+        val default = android.os.VibrationEffect.DEFAULT_AMPLITUDE
+        org.junit.Assert.assertEquals(150, FeedbackManager.oneShotAmplitude(true, 150))
+        org.junit.Assert.assertEquals(default, FeedbackManager.oneShotAmplitude(true, 0))
+        org.junit.Assert.assertEquals(default, FeedbackManager.oneShotAmplitude(true, 256))
+        org.junit.Assert.assertEquals(default, FeedbackManager.oneShotAmplitude(true, -7))
+        org.junit.Assert.assertEquals(default, FeedbackManager.oneShotAmplitude(false, 150))
+        org.junit.Assert.assertEquals(0L, FeedbackManager.customDurationMs(-10L))
+        org.junit.Assert.assertEquals(45L, FeedbackManager.customDurationMs(45L))
+        org.junit.Assert.assertEquals(100L, FeedbackManager.customDurationMs(Long.MAX_VALUE))
+    }
 }

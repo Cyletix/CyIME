@@ -40,6 +40,7 @@ import com.kingzcheung.xime.settings.ImportManager
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.settings.SharedThemeImages
 import com.kingzcheung.xime.ui.settings.SettingsScreen
 import com.kingzcheung.xime.ui.settings.SettingsNavigationRequest
 import com.kingzcheung.xime.ui.settings.SetupWizardScreen
@@ -55,6 +56,8 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
     private var settingsNavigationRequest by mutableStateOf<SettingsNavigationRequest?>(null)
+    /** 分享装好、还关着等用户确认的插件（#1036），一次问一个。 */
+    private var pendingSharedPlugins by mutableStateOf<List<ImportManager.ImportResult.Plugin>>(emptyList())
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -72,6 +75,8 @@ class MainActivity : ComponentActivity() {
     
     companion object {
         private const val TAG = "MainActivity"
+        /** 分享导入的背景图边长上限（像素）。 */
+        private const val MAX_THEME_IMAGE_SIDE = 16384
         /** A real permission dialog takes the user longer than this to answer. */
         private const val NO_DIALOG_MS = 500L
 
@@ -308,6 +313,17 @@ class MainActivity : ComponentActivity() {
                     // 装的不是作者签名的包就提示（每次打开设置一次）。
                     com.kingzcheung.xime.security.InstallIntegrityWarning()
 
+                    // 分享来的插件装好后先关着，确认来源可信后才启用。
+                    pendingSharedPlugins.firstOrNull()?.let { pending ->
+                        val info = pending.pluginInfo
+                        if (info != null) com.kingzcheung.xime.ui.settings.SharedPluginActivationDialog(
+                            info = info,
+                            replaced = pending.replaced,
+                            onConfirm = { resolveSharedPlugin(pending, enable = true) },
+                            onDismiss = { resolveSharedPlugin(pending, enable = false) },
+                        )
+                    }
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -357,7 +373,8 @@ class MainActivity : ComponentActivity() {
     
     private fun importSchema(uri: android.net.Uri) {
         prewarmScope.launch {
-            when (val result = ImportManager.import(this@MainActivity, uri)) {
+            // 分享来的文件没经用户在 CyIME 里选过：插件装好后先不启用，等确认（#1036）。
+            when (val result = ImportManager.import(this@MainActivity, uri, confirmPluginActivation = true)) {
                 is ImportManager.ImportResult.Content -> {
                     launch(Dispatchers.Main) {
                         // 同名文件确认在「已安装的方案」页；装好的方案由 ImportManager 自动应用（#340）。
@@ -367,13 +384,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 is ImportManager.ImportResult.Plugin -> {
-                    com.kingzcheung.xime.plugin.core.runtime.PluginManager.loadEnabledPlugins()
-                    launch(Dispatchers.Main) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(
-                            this@MainActivity,
-                            "插件「${result.pluginInfo?.name}」安装成功",
-                            Toast.LENGTH_LONG
-                        ).show()
+                    val sharedId = result.pluginInfo?.id
+                    if (result.needsActivation && sharedId != null) {
+                        launch(Dispatchers.Main) {
+                            pendingSharedPlugins = pendingSharedPlugins.filter { it.pluginInfo?.id != sharedId } + result
+                        }
+                    } else {
+                        com.kingzcheung.xime.plugin.core.runtime.PluginManager.loadEnabledPlugins()
+                        launch(Dispatchers.Main) {
+                            com.kingzcheung.xime.ui.i18n.UiToast.makeText(
+                                this@MainActivity,
+                                "插件「${result.pluginInfo?.name}」安装成功",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 }
                 is ImportManager.ImportResult.Failed -> {
@@ -390,6 +414,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** 分享插件的确认框：确认就启用并加载（和「已安装」里打开开关一样），取消就保持停用。主线程调用。 */
+    private fun resolveSharedPlugin(pending: ImportManager.ImportResult.Plugin, enable: Boolean) {
+        pendingSharedPlugins = pendingSharedPlugins - pending
+        val info = pending.pluginInfo ?: return
+        if (!enable) {
+            com.kingzcheung.xime.ui.i18n.UiToast.makeText(this,
+                "插件「${info.name}」已安装但未启用，可在「插件」页打开", Toast.LENGTH_LONG).show()
+            return
+        }
+        prewarmScope.launch {
+            com.kingzcheung.xime.ui.settings.setToolPluginEnabled(applicationContext, info.id, true)
+            launch(Dispatchers.Main) {
+                com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity,
+                    "插件「${info.name}」已启用", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     /** 分享图片到 Xime：保存到 rime/themes/ 并提示用户如何引用。 */
     private fun importThemeImage(uri: android.net.Uri, mimeType: String) {
         prewarmScope.launch {
@@ -401,31 +443,41 @@ class MainActivity : ComponentActivity() {
                     "image/webp" -> "webp"
                     else -> "jpg"
                 }
-                val name = "custom_${System.currentTimeMillis()}.$ext"
-                val target = File(themesDir, name)
+                val name = "${SharedThemeImages.PREFIX}${System.currentTimeMillis()}.$ext"
                 try {
+                    // 边读边数：单张和分享进来的图合计都有上限，超了删掉写了一半的文件（#1038）。
                     contentResolver.openInputStream(uri)?.use { input ->
-                        target.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    name
+                        SharedThemeImages.save(input, themesDir, name, valid = { isUsableImage(it) })
+                    } ?: SharedThemeImages.Result.Failed
                 } catch (e: Exception) {
                     Log.w(TAG, "importThemeImage failed", e)
-                    null
+                    File(themesDir, name).delete()
+                    SharedThemeImages.Result.Failed
                 }
             }
             launch(Dispatchers.Main) {
-                if (result == null) {
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, "背景图导入失败", Toast.LENGTH_LONG).show()
-                } else {
-                    copyThemeConfigTemplate(result)
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(
-                        this@MainActivity,
-                        "背景图已导入 rime/themes/$result，配置模板已复制到剪贴板",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                val mb = 1024 * 1024
+                val message = when (result) {
+                    is SharedThemeImages.Result.Saved -> {
+                        copyThemeConfigTemplate(result.name)
+                        "背景图已导入 rime/themes/${result.name}，配置模板已复制到剪贴板"
+                    }
+                    SharedThemeImages.Result.TooLarge ->
+                        "背景图超过 ${SharedThemeImages.MAX_FILE_BYTES / mb}MB，没有导入"
+                    SharedThemeImages.Result.QuotaExceeded ->
+                        "分享导入的背景图合计超过 ${SharedThemeImages.MAX_TOTAL_BYTES / mb}MB，请先删掉 rime/themes 里不用的 custom_ 图片"
+                    SharedThemeImages.Result.Failed -> "背景图导入失败"
                 }
+                com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    /** 存下的文件能解出图片尺寸，且边长不离谱（防止伪装成图片的文件或超大尺寸的图撑爆内存）。 */
+    private fun isUsableImage(file: File): Boolean {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+        return bounds.outWidth in 1..MAX_THEME_IMAGE_SIDE && bounds.outHeight in 1..MAX_THEME_IMAGE_SIDE
     }
 
     /** 生成可在 xime.custom.yaml 中使用的主题配置模板并复制到剪贴板。 */

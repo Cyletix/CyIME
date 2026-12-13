@@ -143,4 +143,14 @@ class CandidateTransformCoordinatorTest {
         )!!
         assertFalse(plain.actions[0].panelCommit)
     }
+
+    /** #1037：DEBUG 诊断日志不记用户输入原文。 */
+    @Test
+    fun debugLogNeverContainsTypedInput() {
+        val src = java.io.File("src/main/java/com/kingzcheung/xime/service/CandidateTransformCoordinator.kt").readText()
+        val body = src.substringAfter("private fun logTransform(").substringBefore("\n    }\n")
+        assertTrue(body.contains("Log.d("))
+        assertFalse(body.contains("\$input"))
+        assertFalse(body.contains("\${input}"))
+    }
 }
