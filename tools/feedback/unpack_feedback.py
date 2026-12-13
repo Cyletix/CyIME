@@ -15,12 +15,15 @@ import argparse
 import gzip
 import json
 import pathlib
+import re
 import sys
 
 DATA = pathlib.Path("D:/CyIME-Data")
 DEFAULT_CLOUD = DATA / "dict_contrib/cloud/feedback"
 DEFAULT_OUT = DATA / "feedback"
 MODES = {"manual": "手动录", "always": "一直记着", "crash": "出错时自动存"}
+# 反馈编号会拼进输出目录名：只认字母数字（客户端是 6 位大写字母数字），防止 ../ 之类把路径带出 --out。
+ID_RE = re.compile(r"[0-9A-Za-z]{1,32}")
 
 
 def load(cloud: pathlib.Path):
@@ -30,12 +33,30 @@ def load(cloud: pathlib.Path):
         except (OSError, ValueError) as e:
             print(f"跳过坏文件 {path}: {e}", file=sys.stderr)
             continue
-        if o.get("format") == "cyime-feedback" and isinstance(o.get("id"), str):
-            yield path, o
+        if o.get("format") != "cyime-feedback" or not isinstance(o.get("id"), str):
+            continue
+        if not ID_RE.fullmatch(o["id"]):
+            print(f"跳过编号不对的反馈 {path}: {o['id']!r}", file=sys.stderr)
+            continue
+        yield path, o
 
 
 def folder_name(o) -> str:
-    return f"{str(o.get('sent', ''))[:10].replace('-', '')}-{o['id']}"
+    # 日期部分也来自上传内容，只留数字。
+    date = re.sub(r"[^0-9]", "", str(o.get("sent", ""))[:10])
+    return f"{date}-{o['id']}"
+
+
+def safe_target(out: pathlib.Path, name: str):
+    """out 下的 name；规范化后不在 out 里面、或者已经是符号链接的，返回 None。"""
+    target = out / name
+    if target.is_symlink():
+        return None
+    root = out.resolve()
+    resolved = target.resolve()
+    if resolved.parent != root:
+        return None
+    return target
 
 
 def write_one(o, target: pathlib.Path):
@@ -92,9 +113,12 @@ def main(argv=None) -> int:
         return 0
     args.out.mkdir(parents=True, exist_ok=True)
     reports, new = [], []
-    for _, o in load(args.cloud):
+    for path, o in load(args.cloud):
+        target = safe_target(args.out, folder_name(o))
+        if target is None:
+            print(f"跳过输出位置不对的反馈 {path}: {folder_name(o)!r}", file=sys.stderr)
+            continue
         reports.append(o)
-        target = args.out / folder_name(o)
         if not target.exists():
             write_one(o, target)
             new.append(o["id"])

@@ -42,6 +42,39 @@ class UnpackTest(unittest.TestCase):
         unpack_feedback.main(["--cloud", str(tmp / "cloud"), "--out", str(out)])
         self.assertEqual((folder / "report.md").read_text(encoding="utf-8"), "我的笔记")
 
+    def test_rejects_ids_and_dates_that_escape_out(self):
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        d = tmp / "cloud/v1/0123456789abcdef"
+        d.mkdir(parents=True)
+        bad = [("../../../../escaped", "2026-11-26T09:12:00Z"), ("a/b", "2026-11-26T09:12:00Z"),
+               ("..", "2026-11-26T09:12:00Z"), ("OK1234", "../../../x")]
+        for i, (code, sent) in enumerate(bad):
+            (d / f"x-{i}.json.gz").write_bytes(gzip.compress(json.dumps(report(code, sent), ensure_ascii=False).encode()))
+        out = tmp / "deep/out"
+        unpack_feedback.main(["--cloud", str(tmp / "cloud"), "--out", str(out)])
+        self.assertFalse((tmp / "escaped").exists())
+        self.assertFalse(any(p.name.endswith("escaped") for p in tmp.rglob("*")))
+        # 日期里的非数字被去掉，编号合法的那份还是拆在 out 里面。
+        self.assertEqual(sorted(p.name for p in out.iterdir() if p.is_dir()), ["-OK1234"])
+        for p in tmp.rglob("report.md"):
+            self.assertEqual(p.resolve().parent.parent, out.resolve())
+
+    def test_skips_existing_symlink_target(self):
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        d = tmp / "cloud/v1/0123456789abcdef"
+        d.mkdir(parents=True)
+        (d / "x-K3F9QX.json.gz").write_bytes(gzip.compress(json.dumps(report("K3F9QX", "2026-11-26T09:12:00Z")).encode()))
+        out = tmp / "out"
+        out.mkdir()
+        elsewhere = tmp / "elsewhere"
+        elsewhere.mkdir()
+        try:
+            (out / "20261126-K3F9QX").symlink_to(elsewhere, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("不能建符号链接")
+        unpack_feedback.main(["--cloud", str(tmp / "cloud"), "--out", str(out)])
+        self.assertEqual(list(elsewhere.iterdir()), [])
+
     def test_missing_cloud_is_fine(self):
         self.assertEqual(unpack_feedback.main(["--cloud", "/nonexistent/x", "--out", tempfile.mkdtemp()]), 0)
 
