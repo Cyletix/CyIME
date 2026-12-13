@@ -316,7 +316,8 @@ class InstallerManager(
     }
 
     sealed class InstallResult {
-        data class Success(val pluginInfo: PluginInfo) : InstallResult()
+        /** [replaced]：覆盖了已经装着的同名插件。 */
+        data class Success(val pluginInfo: PluginInfo, val replaced: Boolean = false) : InstallResult()
         data class Failure(val reason: String, val exception: Throwable? = null) : InstallResult()
     }
 
@@ -331,6 +332,11 @@ class InstallerManager(
         source: PluginSource = PluginSource.FILE,
         expectedId: String? = null,
         expectedVersion: String? = null,
+        /**
+         * false：装好后先不启用（新装的和覆盖的都关着），等用户确认后再由调用方启用。
+         * 用于来源未经用户在 CyIME 里确认的安装（比如别的应用分享过来的 .xipk，#1036）。
+         */
+        activate: Boolean = true,
     ): InstallResult = withContext(Dispatchers.IO) {
         if (!pluginFile.exists()) {
             return@withContext InstallResult.Failure("插件文件不存在")
@@ -380,13 +386,13 @@ class InstallerManager(
         }
 
         installationLock.withLock {
-            installValidated(pluginFile, pluginConfig, pluginDir, entryScript, forceOverwrite, source)
+            installValidated(pluginFile, pluginConfig, pluginDir, entryScript, forceOverwrite, source, activate)
         }
     }
 
     private fun installValidated(
         pluginFile: File, pluginConfig: PluginConfig, pluginDir: File, entryScript: String,
-        forceOverwrite: Boolean, source: PluginSource,
+        forceOverwrite: Boolean, source: PluginSource, activate: Boolean = true,
     ): InstallResult {
         val pluginId = pluginConfig.id
         val existingPlugin = xmlManager.getPluginById(pluginId)
@@ -401,6 +407,11 @@ class InstallerManager(
 
         val staging = File(pluginsDir, ".$pluginId.installing")
         val previous = File(pluginsDir, ".$pluginId.previous")
+        // 不立即启用：换文件之前先把开关关上，免得换完到关开关之间有人按旧开关把新代码加载起来；装失败时恢复原来的开关。
+        val enablement = com.kingzcheung.xime.plugin.core.config.PluginEnablementStore
+        val hadChoice = enablement.hasChoice(context, pluginId)
+        val previousChoice = enablement.isEnabled(context, pluginId, existingPlugin?.enabled ?: true)
+        if (!activate) enablement.setEnabled(context, pluginId, false)
         return try {
             if (previous.exists() && !pluginDir.exists()) check(previous.renameTo(pluginDir))
             check(staging.deleteRecursively() && staging.mkdirs())
@@ -425,7 +436,7 @@ class InstallerManager(
                 versionName = pluginConfig.version,
                 path = entryFile.absolutePath,
                 type = pluginConfig.type,
-                enabled = existingPlugin?.enabled ?: (source != PluginSource.REMOTE),
+                enabled = if (!activate) false else existingPlugin?.enabled ?: (source != PluginSource.REMOTE),
                 installTime = existingPlugin?.installTime ?: System.currentTimeMillis(),
                 source = source,
                 minHostVersion = pluginConfig.minHostVersion,
@@ -450,8 +461,11 @@ class InstallerManager(
             xmlManager.flushToDisk()
             previous.deleteRecursively()
 
-            InstallResult.Success(pluginInfo)
+            InstallResult.Success(pluginInfo, replaced = existingPlugin != null)
         } catch (e: Exception) {
+            if (!activate) {
+                if (hadChoice) enablement.setEnabled(context, pluginId, previousChoice) else enablement.clear(context, pluginId)
+            }
             InstallResult.Failure("插件安装失败: ${e.message}", e)
         } finally {
             staging.deleteRecursively()
@@ -472,17 +486,18 @@ class InstallerManager(
         }
     }
 
-    suspend fun installPluginFromUri(uri: Uri): InstallResult = withContext(Dispatchers.IO) {
+    /** [activate]：见 [installPlugin]。 */
+    suspend fun installPluginFromUri(uri: Uri, activate: Boolean = true): InstallResult = withContext(Dispatchers.IO) {
         if (uri.scheme == "file") {
             val file = File(uri.path ?: return@withContext InstallResult.Failure("无法解析文件路径"))
-            installPlugin(file, forceOverwrite = true, source = PluginSource.FILE)
+            installPlugin(file, forceOverwrite = true, source = PluginSource.FILE, activate = activate)
         } else {
             val tempFile = File(context.cacheDir, "plugin_import_${System.currentTimeMillis()}.xipk")
             try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     tempFile.outputStream().use { output -> input.copyTo(output) }
                 } ?: return@withContext InstallResult.Failure("无法读取文件")
-                installPlugin(tempFile, forceOverwrite = true, source = PluginSource.FILE)
+                installPlugin(tempFile, forceOverwrite = true, source = PluginSource.FILE, activate = activate)
             } catch (e: Exception) {
                 InstallResult.Failure("插件导入失败: ${e.message}", e)
             } finally {

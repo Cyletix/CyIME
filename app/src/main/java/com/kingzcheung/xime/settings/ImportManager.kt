@@ -34,8 +34,15 @@ object ImportManager {
             val message: String = if (success) "导入成功" else "导入失败",
         ) : ImportResult()
 
-        /** 插件（.xipk）安装结果。 */
-        data class Plugin(val pluginInfo: PluginInfo?) : ImportResult()
+        /**
+         * 插件（.xipk）安装结果。[needsActivation]：按 [import] 的要求装好后先关着，调用方要请用户确认后再启用；
+         * [replaced]：覆盖了已装的同名插件。
+         */
+        data class Plugin(
+            val pluginInfo: PluginInfo?,
+            val needsActivation: Boolean = false,
+            val replaced: Boolean = false,
+        ) : ImportResult()
 
         data class Failed(val reason: String) : ImportResult()
         data class Unsupported(val fileName: String) : ImportResult()
@@ -45,13 +52,18 @@ object ImportManager {
     fun isPluginFile(name: String): Boolean =
         name.endsWith(".xipk", ignoreCase = true)
 
-    /** 从 URI 导入（文件选择器、分享等）。按文件名自动路由；方案、词库装好后自动应用（#340），不用再点「应用方案更改」。 */
-    suspend fun import(context: Context, uri: Uri): ImportResult = route(context, uri).also { result ->
+    /**
+     * 从 URI 导入（文件选择器、分享等）。按文件名自动路由；方案、词库装好后自动应用（#340），不用再点「应用方案更改」。
+     * [confirmPluginActivation]：来源没经用户在 CyIME 里选过（别的应用分享来的）时传 true，插件装好后先不启用、
+     * 正在运行的旧版停掉，返回的 [ImportResult.Plugin.needsActivation] 为 true，由调用方请用户确认后再启用（#1036）。
+     */
+    suspend fun import(context: Context, uri: Uri, confirmPluginActivation: Boolean = false): ImportResult =
+        route(context, uri, confirmPluginActivation).also { result ->
         if (result is ImportResult.Content && result.success && result.installedDirect)
             com.kingzcheung.xime.rime.SchemaChangeApplier.request(context)
     }
 
-    private suspend fun route(context: Context, uri: Uri): ImportResult = withContext(Dispatchers.IO) {
+    private suspend fun route(context: Context, uri: Uri, confirmPluginActivation: Boolean): ImportResult = withContext(Dispatchers.IO) {
         val displayName = queryDisplayName(context, uri)
             ?: return@withContext ImportResult.Failed("无法识别文件名")
         val name = SchemaManager.sanitizeDisplayName(displayName)
@@ -63,11 +75,17 @@ object ImportManager {
         }
 
         if (isPluginFile(name)) {
-            when (val r = PluginManager.installerManager.installPluginFromUri(uri)) {
+            when (val r = PluginManager.installerManager.installPluginFromUri(uri, activate = !confirmPluginActivation)) {
                 is InstallerManager.InstallResult.Success -> {
-                    // 覆盖安装：正在运行的旧版立刻换成新版
-                    PluginManager.reloadIfRunning(r.pluginInfo.id)
-                    ImportResult.Plugin(r.pluginInfo)
+                    if (confirmPluginActivation) {
+                        // 等用户确认：正在运行的旧版也停掉，不让没确认的新代码或旧实例继续跑
+                        PluginManager.unloadPlugin(r.pluginInfo.id)
+                        ImportResult.Plugin(r.pluginInfo, needsActivation = true, replaced = r.replaced)
+                    } else {
+                        // 覆盖安装：正在运行的旧版立刻换成新版
+                        PluginManager.reloadIfRunning(r.pluginInfo.id)
+                        ImportResult.Plugin(r.pluginInfo, replaced = r.replaced)
+                    }
                 }
                 is InstallerManager.InstallResult.Failure -> ImportResult.Failed(r.reason)
             }

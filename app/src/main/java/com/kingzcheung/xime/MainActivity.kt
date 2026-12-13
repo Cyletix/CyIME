@@ -55,6 +55,8 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
     private var settingsNavigationRequest by mutableStateOf<SettingsNavigationRequest?>(null)
+    /** 分享装好、还关着等用户确认的插件（#1036），一次问一个。 */
+    private var pendingSharedPlugins by mutableStateOf<List<ImportManager.ImportResult.Plugin>>(emptyList())
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -308,6 +310,17 @@ class MainActivity : ComponentActivity() {
                     // 装的不是作者签名的包就提示（每次打开设置一次）。
                     com.kingzcheung.xime.security.InstallIntegrityWarning()
 
+                    // 分享来的插件装好后先关着，确认来源可信后才启用。
+                    pendingSharedPlugins.firstOrNull()?.let { pending ->
+                        val info = pending.pluginInfo
+                        if (info != null) com.kingzcheung.xime.ui.settings.SharedPluginActivationDialog(
+                            info = info,
+                            replaced = pending.replaced,
+                            onConfirm = { resolveSharedPlugin(pending, enable = true) },
+                            onDismiss = { resolveSharedPlugin(pending, enable = false) },
+                        )
+                    }
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -357,7 +370,8 @@ class MainActivity : ComponentActivity() {
     
     private fun importSchema(uri: android.net.Uri) {
         prewarmScope.launch {
-            when (val result = ImportManager.import(this@MainActivity, uri)) {
+            // 分享来的文件没经用户在 CyIME 里选过：插件装好后先不启用，等确认（#1036）。
+            when (val result = ImportManager.import(this@MainActivity, uri, confirmPluginActivation = true)) {
                 is ImportManager.ImportResult.Content -> {
                     launch(Dispatchers.Main) {
                         // 同名文件确认在「已安装的方案」页；装好的方案由 ImportManager 自动应用（#340）。
@@ -367,13 +381,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 is ImportManager.ImportResult.Plugin -> {
-                    com.kingzcheung.xime.plugin.core.runtime.PluginManager.loadEnabledPlugins()
-                    launch(Dispatchers.Main) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(
-                            this@MainActivity,
-                            "插件「${result.pluginInfo?.name}」安装成功",
-                            Toast.LENGTH_LONG
-                        ).show()
+                    val sharedId = result.pluginInfo?.id
+                    if (result.needsActivation && sharedId != null) {
+                        launch(Dispatchers.Main) {
+                            pendingSharedPlugins = pendingSharedPlugins.filter { it.pluginInfo?.id != sharedId } + result
+                        }
+                    } else {
+                        com.kingzcheung.xime.plugin.core.runtime.PluginManager.loadEnabledPlugins()
+                        launch(Dispatchers.Main) {
+                            com.kingzcheung.xime.ui.i18n.UiToast.makeText(
+                                this@MainActivity,
+                                "插件「${result.pluginInfo?.name}」安装成功",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 }
                 is ImportManager.ImportResult.Failed -> {
@@ -386,6 +407,24 @@ class MainActivity : ComponentActivity() {
                         com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, "不支持的文件类型", Toast.LENGTH_LONG).show()
                     }
                 }
+            }
+        }
+    }
+
+    /** 分享插件的确认框：确认就启用并加载（和「已安装」里打开开关一样），取消就保持停用。主线程调用。 */
+    private fun resolveSharedPlugin(pending: ImportManager.ImportResult.Plugin, enable: Boolean) {
+        pendingSharedPlugins = pendingSharedPlugins - pending
+        val info = pending.pluginInfo ?: return
+        if (!enable) {
+            com.kingzcheung.xime.ui.i18n.UiToast.makeText(this,
+                "插件「${info.name}」已安装但未启用，可在「插件」页打开", Toast.LENGTH_LONG).show()
+            return
+        }
+        prewarmScope.launch {
+            com.kingzcheung.xime.ui.settings.setToolPluginEnabled(applicationContext, info.id, true)
+            launch(Dispatchers.Main) {
+                com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity,
+                    "插件「${info.name}」已启用", Toast.LENGTH_LONG).show()
             }
         }
     }
