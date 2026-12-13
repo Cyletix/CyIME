@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -57,7 +58,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 
 /**
  * 设置搜索的一条索引：[title] 是页面上的原名，[path] 是去那里的路径，[target] 是导航路由，
@@ -72,6 +75,10 @@ internal data class SettingsSearchEntry(
     val keywords: String = "",
     val anchor: String? = title,
     val section: String? = null,
+    @StringRes val titleRes: Int = 0,
+    val pathRes: List<Int> = emptyList(),
+    val anchorId: String? = null,
+    val entryId: String? = anchorId,
 )
 
 /** 字幕插件的那一页（字幕的设置都在这里）。 */
@@ -141,32 +148,49 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
     val layoutIndex = SettingsRoutes.LayoutDisplay
     val gesturePage = layoutPage("gestures")
     val candidatePage = layoutPage("candidates")
-    fun page(title: String, path: String, target: String, keywords: String) =
-        SettingsSearchEntry(title, path, target, keywords, anchor = null)
+    fun page(
+        title: String,
+        path: String,
+        target: String,
+        keywords: String,
+        @StringRes titleRes: Int = 0,
+        pathRes: List<Int> = emptyList(),
+        entryId: String? = null,
+    ) = SettingsSearchEntry(
+        title = title,
+        path = path,
+        target = target,
+        keywords = keywords,
+        anchor = null,
+        titleRes = titleRes,
+        pathRes = pathRes,
+        anchorId = null,
+        entryId = entryId,
+    )
     listOf(
         // 首页入口（整页）
-        page("语言与方案", input, "languages", "语言 输入方案 键盘布局 切换方式 双拼 五笔 形码 笔画 仓颉 速成 注音 大千 日语 英语 九键 26键 14键 语言管理 中文 日文 英文 拼音 导入方案的语言 未标注语言 方案语言"),
-        page("键盘布局", input, layoutIndex, "布局 26键 九键 14键 布局与显示 自定义布局 按键符号 分体"),
-        page("按键与手势", input, gesturePage, "手势 角标 光标 空格 长按 上滑 下滑 滑动"),
+        page("语言与方案", input, "languages", "语言 输入方案 键盘布局 切换方式 双拼 五笔 形码 笔画 仓颉 速成 注音 大千 日语 英语 九键 26键 14键 语言管理 中文 日文 英文 拼音 导入方案的语言 未标注语言 方案语言 languages input methods schemes", R.string.item_languages_title, listOf(R.string.section_input), SettingsAnchors.HomeLanguages),
+        page("键盘布局", input, layoutIndex, "布局 26键 九键 14键 布局与显示 自定义布局 按键符号 分体 keyboard layout", R.string.item_layouts_title, listOf(R.string.section_input), SettingsAnchors.HomeLayouts),
+        page("按键与手势", input, gesturePage, "手势 角标 光标 空格 长按 上滑 下滑 滑动 keys gestures", R.string.item_gestures_title, listOf(R.string.section_input), SettingsAnchors.HomeGestures),
         page("按键技巧", gestures, layoutPage("key_tips"), "技巧 说明 教程 帮助 Shift Ctrl 大写 锁定 快捷键 复制 粘贴 隐藏 功能 拖动 九键 数字键"),
-        page("物理键盘", input, SettingsRoutes.HardwareKeyboard, "实体键盘 蓝牙键盘 外接键盘 硬键盘 语言切换快捷键 候选跟随 浮条 浮窗"),
-        page("主题与外观", look, SettingsRoutes.Theme, "主题 皮肤 颜色 配色 深色 浅色 夜间 玻璃 背景 外观 视觉样式 定制"),
-        page("候选词", look, candidatePage, "候选 候选栏 字号 候选注释 每页候选数"),
-        page("按键效果", look, SettingsRoutes.KeyEffect, "按键音 声音 音效 振动 震动 反馈 发光 动画 炫光"),
-        page("词库", smart, SettingsRoutes.Dictionary, "我的短语 导入的词库 分类词库 删掉的候选 查词 个人词库 用户词 自定义短语 方案词库 词典 词库管理 导入词库"),
-        page("智能联想", smart, SettingsRoutes.SmartPrediction, "中文联想 英文联想 中英文联想 分开 预测 个人学习 下一个词"),
-        page("语音转文本", smart, SettingsRoutes.SpeechToText, "语音 识别 麦克风 说话 听写 在线 本地 语音输入 开关 字幕 语音在哪 语音输入在哪 怎么说话"),
-        page("手写", smart, SettingsRoutes.Handwriting, "手写 写字 笔迹 公式 手写模型"),
-        page("剪贴板", system, SettingsRoutes.ClipboardPanel, "剪贴板 剪贴板面板 剪贴板与同步 菜单 更多 设置 面板 验证码 短信 复制"),
-        page("扩展", system, SettingsRoutes.Market, "下载 输入方案 模型 插件 商店 扩展商店"),
-        page("其他设置", system, SettingsRoutes.Other, "其他 更多 备份 性能 省电 界面语言 显示语言 Language"),
-        SettingsSearchEntry("界面语言", other, SettingsRoutes.Other, "界面语言 显示语言 语言 中文 英文 English Language 设置语言 菜单语言"),
-        page("备份与恢复", other, SettingsRoutes.Backup, "备份 恢复 导出 导入 本地备份 换机 迁移"),
+        page("物理键盘", input, SettingsRoutes.HardwareKeyboard, "实体键盘 蓝牙键盘 外接键盘 硬键盘 语言切换快捷键 候选跟随 浮条 浮窗 physical hardware keyboard", R.string.item_hardware_title, listOf(R.string.section_input), SettingsAnchors.HomeHardware),
+        page("主题与外观", look, SettingsRoutes.Theme, "主题 皮肤 颜色 配色 深色 浅色 夜间 玻璃 背景 外观 视觉样式 定制", R.string.item_theme_title, listOf(R.string.section_look), SettingsAnchors.HomeTheme),
+        page("候选词", look, candidatePage, "候选 候选栏 字号 候选注释 每页候选数 candidates", R.string.item_candidates_title, listOf(R.string.section_look), SettingsAnchors.HomeCandidates),
+        page("按键效果", look, SettingsRoutes.KeyEffect, "按键音 声音 音效 振动 震动 反馈 发光 动画 炫光 key feedback sound vibration", R.string.item_key_effect_title, listOf(R.string.section_look), SettingsAnchors.HomeKeyEffect),
+        page("词库", smart, SettingsRoutes.Dictionary, "我的短语 导入的词库 分类词库 删掉的候选 查词 个人词库 用户词 自定义短语 方案词库 词典 词库管理 导入词库 dictionaries", R.string.item_dictionary_title, listOf(R.string.section_smart), SettingsAnchors.HomeDictionary),
+        page("智能联想", smart, SettingsRoutes.SmartPrediction, "中文联想 英文联想 中英文联想 分开 预测 个人学习 下一个词 smart prediction", R.string.item_prediction_title, listOf(R.string.section_smart), SettingsAnchors.HomeSmartPrediction),
+        page("语音转文本", smart, SettingsRoutes.SpeechToText, "语音 识别 麦克风 说话 听写 在线 本地 语音输入 开关 字幕 语音在哪 语音输入在哪 怎么说话 voice speech to text", R.string.item_speech_title, listOf(R.string.section_smart), SettingsAnchors.HomeSpeech),
+        page("手写", smart, SettingsRoutes.Handwriting, "手写 写字 笔迹 公式 手写模型 handwriting", R.string.item_handwriting_title, listOf(R.string.section_smart), SettingsAnchors.HomeHandwriting),
+        page("剪贴板", system, SettingsRoutes.ClipboardPanel, "剪贴板 剪贴板面板 剪贴板与同步 菜单 更多 设置 面板 验证码 短信 复制 clipboard", R.string.item_clipboard_title, listOf(R.string.section_system), SettingsAnchors.HomeClipboard),
+        page("扩展", system, SettingsRoutes.Market, "下载 输入方案 模型 插件 商店 扩展商店 extensions", R.string.item_extensions_title, listOf(R.string.section_system), SettingsAnchors.HomeExtensions),
+        page("其他设置", system, SettingsRoutes.Other, "其他 更多 备份 性能 省电 界面语言 显示语言 Language more settings", R.string.item_other_title, listOf(R.string.section_system), SettingsAnchors.HomeOther),
+        SettingsSearchEntry("界面语言", other, SettingsRoutes.Other, "界面语言 显示语言 语言 中文 英文 English Language 设置语言 菜单语言 app language display language", anchor = null, titleRes = R.string.settings_app_language, pathRes = listOf(R.string.section_system, R.string.item_other_title), anchorId = SettingsAnchors.OtherAppLanguage),
+        page("备份与恢复", other, SettingsRoutes.Backup, "备份 恢复 导出 导入 本地备份 换机 迁移 backup restore", R.string.item_backup_title, listOf(R.string.section_system, R.string.item_other_title), SettingsAnchors.OtherBackup),
         page("WebDAV 同步与备份", backup, SettingsRoutes.WebDav, "WebDAV 坚果云 网盘 云端 云备份 云同步 上传备份 剪贴板同步 Nextcloud 群晖"),
         SettingsSearchEntry("云端备份包含剪贴板历史", "$backup › WebDAV 同步与备份", SettingsRoutes.WebDav, "包含剪贴板历史 剪贴板 历史 云端备份 WebDAV 没固定 记录", anchor = "包含剪贴板历史", section = "云端备份"),
-        page("性能与省电", other, SettingsRoutes.Performance, "性能 省电 内存 卡顿 高配 中配 低配 自动 动效 炫光 语音常驻 释放 SenseVoice Paraformer"),
-        page("按设备推荐配置", "配置选择", SettingsRoutes.SetupGuide, "推荐 自动 检测 手机 平板 配置 引导 向导 不会设置 不懂 省空间 删模型 体积 太大 占空间 语音模型 整句模型 词组模型 九键模型 怎么选 打字习惯 全拼 双拼 小鹤 自然码 微软双拼 五笔 模糊音 平翘舌 前后鼻音 字幕 桌面图标"),
-        page("关于 CyIME", system, SettingsRoutes.About, "版本 开发者 联系 许可 检查更新 最新版本 源代码 更新内容"),
+        page("性能与省电", other, SettingsRoutes.Performance, "性能 省电 内存 卡顿 高配 中配 低配 自动 动效 炫光 语音常驻 释放 SenseVoice Paraformer performance battery", R.string.item_performance_title, listOf(R.string.section_system, R.string.item_other_title), SettingsAnchors.OtherPerformance),
+        page("按设备推荐配置", "配置选择", SettingsRoutes.SetupGuide, "推荐 自动 检测 手机 平板 配置 引导 向导 不会设置 不懂 省空间 删模型 体积 太大 占空间 语音模型 整句模型 词组模型 九键模型 怎么选 打字习惯 全拼 双拼 小鹤 自然码 微软双拼 五笔 模糊音 平翘舌 前后鼻音 字幕 桌面图标 recommended setup guide", R.string.item_setup_guide_title, listOf(R.string.section_setup), SettingsAnchors.HomeSetupGuide),
+        page("关于 CyIME", system, SettingsRoutes.About, "版本 开发者 联系 许可 检查更新 最新版本 源代码 更新内容 about", R.string.item_about_title, listOf(R.string.section_system), SettingsAnchors.HomeAbout),
         // 输入 › 语言与方案
         SettingsSearchEntry("语言键切换方式", languages, "languages", "语言键 切换语言 中英切换 循环切换 指定语言 英文 地球键 点按语言键"),
         SettingsSearchEntry("繁体输出", chinesePath, chinese, "繁体 繁體 正体 简繁 简繁切换 简体 台湾 转换 注音简体 注音繁体 注音转简体 大千 ㄅㄆㄇ"),
@@ -561,7 +585,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         page("日志查看器", about, SettingsRoutes.LogViewer, "日志 log 崩溃 错误"),
         page("存储空间", about, SettingsRoutes.StorageSpace, "存储 空间 本地存储 占用 清理 缓存 容量 内存 运行内存 RAM 释放 安装包 体积 录音 样本 手写模型"),
         // 入口在首页「智能」组最后一行（带开关，关了统计也在），标题栏右边的小字只在开着时显示。
-        page("打字统计", smart, SettingsRoutes.TypingStats, "统计 字数 打字速度 码长 纠错 按错 首选率 称号 输入统计"),
+        page("打字统计", smart, SettingsRoutes.TypingStats, "统计 字数 打字速度 码长 纠错 按错 首选率 称号 输入统计 typing stats", R.string.settings_home_typing_stats_title, listOf(R.string.section_smart), SettingsAnchors.HomeTypingStats),
         SettingsSearchEntry("记录打字统计", "$smart › 打字统计", SettingsRoutes.TypingStats, "统计 记录 关闭统计 停止计数 字数 隐私"),
     ).filter {
         // Developer-only tools (handwriting training, speech tuning recordings, raw Rime file manager)
@@ -706,6 +730,7 @@ internal fun searchSettings(
     query: String,
     index: List<SettingsSearchEntry> = SettingsSearchIndex,
     english: com.kingzcheung.xime.ui.i18n.UiTranslations? = null,
+    resolveString: ((Int) -> String)? = null,
 ): List<SettingsSearchEntry> {
     val terms = query.trim().split(Regex("\\s+")).map(::normalizeSearchText).filter { it.isNotEmpty() }
     if (terms.isEmpty()) return emptyList()
@@ -713,12 +738,21 @@ internal fun searchSettings(
         val title = normalizeSearchText(entry.title)
         val keywords = normalizeSearchText(entry.keywords)
         val path = normalizeSearchText(entry.path)
-        val enTitle = english?.let { normalizeSearchText(it.translate(entry.title)) }
-        val enPath = english?.let { normalizeSearchText(it.translate(entry.path)) }
+        val locTitle = when {
+            resolveString != null && entry.titleRes != 0 -> normalizeSearchText(resolveString(entry.titleRes))
+            english != null -> normalizeSearchText(english.translate(entry.title))
+            else -> null
+        }
+        val locPath = when {
+            resolveString != null && entry.pathRes.isNotEmpty() ->
+                normalizeSearchText(entry.pathRes.joinToString(" › ") { resolveString(it) })
+            english != null -> normalizeSearchText(english.translate(entry.path))
+            else -> null
+        }
         var total = 0
         for (term in terms) {
             var s = termScore(term, title, keywords, path)
-            if (enTitle != null && enPath != null) s = maxOf(s, englishTermScore(term, enTitle, enPath))
+            if (locTitle != null && locPath != null) s = maxOf(s, englishTermScore(term, locTitle, locPath))
             if (s == 0) return@mapNotNull null
             total += s
         }
@@ -745,19 +779,23 @@ internal fun searchTextFor(
     text: String,
     composition: TextRange?,
     english: com.kingzcheung.xime.ui.i18n.UiTranslations? = null,
+    resolveString: ((Int) -> String)? = null,
 ): String {
     val committed = committedSearchText(text, composition)
-    if (committed == text || text.isBlank() || searchSettings(text, english = english).isNotEmpty()) return text
+    if (committed == text || text.isBlank() || searchSettings(text, english = english, resolveString = resolveString).isNotEmpty()) return text
     return committed
 }
 
 @Composable
 internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
     val english = com.kingzcheung.xime.ui.i18n.LocalUiTranslations.current
     // 外面改了搜索词（点清除、返回时恢复）才同步回输入框；拼音还在拼时 query 不变，不打断输入法。
     LaunchedEffect(query) {
-        if (searchTextFor(field.text, field.composition, english) != query) field = TextFieldValue(query, TextRange(query.length))
+        if (searchTextFor(field.text, field.composition, english, context::getString) != query) {
+            field = TextFieldValue(query, TextRange(query.length))
+        }
     }
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
@@ -770,16 +808,21 @@ internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit,
         Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
             BasicTextField(value = field, onValueChange = {
                     field = it
-                    val next = searchTextFor(it.text, it.composition, english)
+                    val next = searchTextFor(it.text, it.composition, english, context::getString)
                     if (next != query) onQueryChange(next)
                 }, singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.fillMaxWidth().testTag("settings-search"))
-            if (field.text.isEmpty()) Text("搜索设置，如“拂动”“长按”“字号”", style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+            if (field.text.isEmpty()) androidx.compose.material3.Text(
+                stringResource(R.string.settings_home_search_hint),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            )
         }
-        if (field.text.isNotEmpty()) IconButton(onClick = { field = TextFieldValue(""); onQueryChange("") }) { Icon(Icons.Default.Close, "清除搜索") }
+        if (field.text.isNotEmpty()) IconButton(onClick = { field = TextFieldValue(""); onQueryChange("") }) {
+            Icon(Icons.Default.Close, stringResource(R.string.common_content_desc_clear_search))
+        }
         else Spacer(Modifier.size(48.dp))
     }
 }
@@ -788,21 +831,35 @@ internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit,
 internal fun SettingsSearchResults(query: String, onOpen: (SettingsSearchEntry) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val english = com.kingzcheung.xime.ui.i18n.LocalUiTranslations.current
-    val results = withJapaneseState(withCaptionPluginState(searchSettings(query, english = english),
+    val results = withJapaneseState(withCaptionPluginState(searchSettings(query, english = english, resolveString = context::getString),
         com.kingzcheung.xime.ui.caption.CaptionPlugin.isActive(context)),
         com.kingzcheung.xime.settings.LanguagePreferences.japaneseOn(context))
     if (results.isEmpty()) {
-        Text("没有找到「$query」相关的设置", style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+        androidx.compose.material3.Text(
+            stringResource(R.string.settings_home_search_empty, query),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp),
+        )
         return
     }
-    SettingsSection(title = "搜索结果", content = {
+    SettingsSection(titleRes = R.string.settings_home_search_results_section, searchKey = "settings_search_results", content = {
         results.take(30).forEachIndexed { index, entry ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            Column(Modifier.fillMaxWidth().clickable { SettingsSearchFocus.open(entry); onOpen(entry) }.testTag("settings-search-result:${entry.title}")
+            Column(Modifier.fillMaxWidth().clickable { SettingsSearchFocus.open(entry); onOpen(entry) }
+                .testTag("settings-search-result:${entry.anchorId ?: entry.entryId ?: entry.title}")
                 .padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(entry.title, style = MaterialTheme.typography.bodyLarge)
-                Text(entry.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (entry.titleRes != 0) {
+                    androidx.compose.material3.Text(stringResource(entry.titleRes), style = MaterialTheme.typography.bodyLarge)
+                } else {
+                    Text(entry.title, style = MaterialTheme.typography.bodyLarge)
+                }
+                if (entry.pathRes.isNotEmpty()) {
+                    val pathText = entry.pathRes.map { stringResource(it) }.joinToString(" › ")
+                    androidx.compose.material3.Text(pathText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(entry.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     })
@@ -829,7 +886,8 @@ internal object SettingsSearchFocus {
     private val shown = mutableMapOf<String, Int>()
 
     fun open(entry: SettingsSearchEntry) {
-        val keys = listOfNotNull(entry.anchor, entry.section)
+        val primaryAnchor = entry.anchorId ?: entry.anchor
+        val keys = listOfNotNull(primaryAnchor, entry.section).distinct()
         request = if (keys.isEmpty()) null else Request(keys, nowMs())
     }
 

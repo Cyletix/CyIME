@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_home_typing_stats_title">打字统计</string>
+    <string name="settings_home_typing_stats_summary">只在本机记字数、速度和码长，不记内容</string>
+    <string name="settings_home_today_chars">今天 <xliff:g id="count">%1$s</xliff:g> 字</string>
+    <string name="settings_home_search_hint">搜索设置，如“拂动”“长按”“字号”</string>
+    <string name="settings_home_search_empty">没有找到「<xliff:g id="query">%1$s</xliff:g>」相关的设置</string>
+    <string name="settings_home_search_results_section">搜索结果</string>
+
+    <string name="settings_home_sentence_model_dialog_title">下载整句模型</string>
+    <string name="settings_home_sentence_model_dialog_body">提升九键、14 键和双拼的长句准确率。轻量版需下载。</string>
+    <string name="settings_home_sentence_model_lite_action">小模型<xliff:g id="size">%1$s</xliff:g>（推荐）</string>
+    <string name="settings_home_sentence_model_lite_summary">下载快，速度不变，准确率大幅提升。</string>
+    <string name="settings_home_sentence_model_full_action">完整模型<xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_home_sentence_model_full_summary">准确率更高，九键和 14 键尤其明显；适合在 Wi-Fi 下下载。</string>
+</resources>

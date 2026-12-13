@@ -28,10 +28,19 @@ internal object SettingsRowScanner {
         "SettingsChoiceRow" to RowFn(0, "title", true),
         "settingsSearchAnchor" to RowFn(0, "key", false),
     )
-    /** 这几个文件定义组件本身，不是页面。 */
-    private val COMPONENT_FILES = setOf("SettingsComponents.kt", "SettingsChoiceControls.kt", "SettingsSearch.kt")
+    /** 这几个文件定义组件或锚点本身，不是页面。 */
+    private val COMPONENT_FILES = setOf("SettingsComponents.kt", "SettingsChoiceControls.kt", "SettingsSearch.kt", "SettingsAnchors.kt")
+
+    private fun parseAnchors(source: String?): Map<String, String> {
+        if (source == null) return emptyMap()
+        return ANCHOR_CONST.findAll(source).associate {
+            "SettingsAnchors.${it.groupValues[1]}" to it.groupValues[2]
+        }
+    }
+    private val ANCHOR_CONST = Regex("""const\s+val\s+(\w+)\s*=\s*"([^"]+)"""")
 
     fun scan(files: Map<String, String>): List<Row> {
+        val anchors = parseAnchors(files["SettingsAnchors.kt"])
         val pages = files.filterKeys { it !in COMPONENT_FILES }
         val fns = pages.flatMap { (f, s) -> functions(f, s) }
         val rowFns = BASE.toMutableMap()
@@ -67,7 +76,7 @@ internal object SettingsRowScanner {
                 }
                 if (inside) continue
                 val line = s.substring(0, c.start).count { it == '\n' } + 1
-                val keys = literalKeys(expr) ?: localValue(s, c.start, expr)?.let(::literalKeys)
+                val keys = literalKeys(expr, anchors) ?: localValue(s, c.start, expr)?.let { literalKeys(it, anchors) }
                 if (keys == null) rows += Row(f, line, name, null, expr)
                 else keys.forEach { rows += Row(f, line, name, it, expr) }
             }
@@ -83,8 +92,9 @@ internal object SettingsRowScanner {
     }
     private val IDENT = Regex("^[A-Za-z_]\\w*$")
 
-    /** 写死的字：一个字符串，或 `if (…) "甲" else "乙"` 两个都算；拼出来的返回 null。 */
-    private fun literalKeys(expr: String): List<String>? {
+    /** 写死的字或稳定锚点常量：一个字符串、`SettingsAnchors.*`，或 `if (…) "甲" else "乙"`；拼出来的返回 null。 */
+    private fun literalKeys(expr: String, anchors: Map<String, String> = emptyMap()): List<String>? {
+        anchors[expr]?.let { return listOf(it) }
         LITERAL.matchEntire(expr)?.let { return listOf(unescape(it.groupValues[1])) }
         IF_LITERALS.matchEntire(expr)?.let { return listOf(unescape(it.groupValues[1]), unescape(it.groupValues[2])) }
         return null

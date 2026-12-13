@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +38,21 @@ import kotlin.math.roundToInt
  * 一行标题 + 一句现在选的是什么意思，下面一条分段按钮：一眼看到全部档位和选中的那档，不再一档占一行。
  * 档位是数量、时长这类本来就是几个固定值的用它；大小、强弱这种连续的用 [SettingsStepSlider]。
  */
+@Composable
+internal fun SettingsChoiceRow(
+    @StringRes titleRes: Int,
+    @StringRes detailRes: Int = 0,
+    searchKey: String,
+    modifier: Modifier = Modifier,
+    control: @Composable () -> Unit,
+) = SettingsChoiceRow(
+    title = stringResource(titleRes),
+    detail = if (detailRes != 0) stringResource(detailRes) else "",
+    modifier = modifier,
+    searchKey = searchKey,
+    control = control,
+)
+
 @Composable
 internal fun SettingsChoiceRow(
     title: String,

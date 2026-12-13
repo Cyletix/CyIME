@@ -14,7 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -37,7 +37,10 @@ fun OtherSettingsContent(onBack: () -> Unit, onNavigateToRoute: (String) -> Unit
                 title = { Text(stringResource(R.string.item_other_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_content_desc_back),
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -55,11 +58,12 @@ fun OtherSettingsContent(onBack: () -> Unit, onNavigateToRoute: (String) -> Unit
                 .settingsVerticalScroll(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            SettingsSection(title = stringResource(R.string.section_system), searchKey = "其他设置", content = {
+            SettingsSection(titleRes = R.string.section_system, searchKey = SettingsAnchors.OtherSection, content = {
                 SettingsItem(
                     icon = Icons.TwoTone.Backup,
-                    title = stringResource(R.string.item_backup_title), searchKey = "备份与恢复",
-                    subtitle = stringResource(R.string.item_backup_summary),
+                    titleRes = R.string.item_backup_title,
+                    subtitleRes = R.string.item_backup_summary,
+                    searchKey = SettingsAnchors.OtherBackup,
                     onClick = { onNavigateToRoute(SettingsRoutes.Backup) },
                     showArrow = true
                 )
@@ -70,8 +74,9 @@ fun OtherSettingsContent(onBack: () -> Unit, onNavigateToRoute: (String) -> Unit
                 )
                 SettingsItem(
                     icon = Icons.TwoTone.Speed,
-                    title = stringResource(R.string.item_performance_title), searchKey = "性能与省电",
-                    subtitle = stringResource(R.string.item_performance_summary),
+                    titleRes = R.string.item_performance_title,
+                    subtitleRes = R.string.item_performance_summary,
+                    searchKey = SettingsAnchors.OtherPerformance,
                     onClick = { onNavigateToRoute(SettingsRoutes.Performance) },
                     showArrow = true
                 )

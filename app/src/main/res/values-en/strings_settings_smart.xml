@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_smart_dict_export_dialog_title">Export dictionary</string>
+    <string name="settings_smart_dict_export_source_section">Words to export</string>
+    <string name="settings_smart_dict_export_user_words_title">Words I\'ve learned</string>
+    <string name="settings_smart_dict_export_user_words_summary">Words recorded while typing with the current input scheme</string>
+    <plurals name="settings_smart_dict_export_pack_summary">
+        <item quantity="one">Imported dictionary, <xliff:g id="count">%1$d</xliff:g> word</item>
+        <item quantity="other">Imported dictionary, <xliff:g id="count">%1$d</xliff:g> words</item>
+    </plurals>
+    <string name="settings_smart_dict_export_format_section">Export as</string>
+    <string name="settings_smart_dict_export_note">Exports multi-character Chinese words with pinyin only; English words are included only in Text and Rime formats.</string>
+    <string name="settings_smart_dict_export_fallback_name">Dictionary</string>
+
+    <string name="settings_smart_dict_export_format_cyime_label">CyIME dictionary</string>
+    <string name="settings_smart_dict_export_format_cyime_note">Imports directly on both phone and PC versions</string>
+    <string name="settings_smart_dict_export_format_text_label">Text</string>
+    <string name="settings_smart_dict_export_format_text_note">One word, pinyin, and count per line, tab-separated, UTF-8</string>
+    <string name="settings_smart_dict_export_format_rime_label">Rime dictionary</string>
+    <string name="settings_smart_dict_export_format_rime_note">Weasel, Squirrel, Trime, and other Rime input methods</string>
+    <string name="settings_smart_dict_export_format_sogou_label">Sogou Pinyin</string>
+    <string name="settings_smart_dict_export_format_sogou_note">Sogou input › Dictionary › Import</string>
+    <string name="settings_smart_dict_export_format_qq_label">QQ Pinyin</string>
+    <string name="settings_smart_dict_export_format_qq_note">QQ input › Dictionary › Import</string>
+    <string name="settings_smart_dict_export_format_baidu_label">Baidu (PC)</string>
+    <string name="settings_smart_dict_export_format_baidu_note">Baidu input for PC › Dictionary › Import</string>
+    <string name="settings_smart_dict_export_format_baidu_mobile_label">Baidu (mobile)</string>
+    <string name="settings_smart_dict_export_format_baidu_mobile_note">Baidu input for mobile › Dictionary › Import</string>
+    <string name="settings_smart_dict_export_format_gboard_note">Gboard › Dictionary › Personal dictionary › Import</string>
+</resources>

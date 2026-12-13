@@ -15,7 +15,7 @@ import androidx.compose.material.icons.twotone.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,10 +46,10 @@ internal fun AppLanguageItem() {
     val supported = AppLanguages.supported
     SettingsItem(
         icon = Icons.TwoTone.Translate,
-        title = stringResource(R.string.settings_app_language),
-        subtitle = stringResource(if (supported) R.string.settings_app_language_summary
-            else R.string.settings_app_language_summary_old_android),
-        searchKey = "界面语言",
+        titleRes = R.string.settings_app_language,
+        subtitleRes = if (supported) R.string.settings_app_language_summary
+            else R.string.settings_app_language_summary_old_android,
+        searchKey = SettingsAnchors.OtherAppLanguage,
         status = current.label(),
         onClick = {
             if (supported) picking = true
