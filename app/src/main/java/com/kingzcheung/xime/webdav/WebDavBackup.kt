@@ -30,17 +30,20 @@ object WebDavBackup {
     internal fun portableName(now: Date = Date()): String =
         "CyIME-Android-" + SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.ROOT).format(now) + ".json"
 
-    internal suspend fun uploadPortable(context: Context, includePersonal: Boolean): String {
+    /** 上传一份新的跨端 JSON，返回文件名和导出时跳过的短语条数（界面按复数显示）。 */
+    data class PortableUpload(val name: String, val skipped: Int)
+
+    internal suspend fun uploadPortable(context: Context, includePersonal: Boolean): PortableUpload {
         val config = WebDav.config(context)
         val export = PortableBackupIO.build(context, includePersonal)
         return uploadPortable(config, export)
     }
 
-    internal fun uploadPortable(config: WebDav.Config, export: PortableBackupIO.Export): String {
+    internal fun uploadPortable(config: WebDav.Config, export: PortableBackupIO.Export): PortableUpload {
         val name = portableName()
         val response = WebDavClient(config).put(DIR + name, export.bytes, "application/json", createOnly = true)
         if (!response.ok) throw DavException(davStatusMessage(response.status), response.status)
-        return export.message("已上传「$name」")
+        return PortableUpload(name, export.skipped)
     }
 
     internal fun downloadPortable(config: WebDav.Config, name: String): PortableBackup.Plan {

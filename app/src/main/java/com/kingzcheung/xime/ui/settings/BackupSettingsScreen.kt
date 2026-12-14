@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.ui.settings
 
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
@@ -32,7 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -45,17 +46,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.BackupManager
 import com.kingzcheung.xime.settings.KeySettingsBackup
 import com.kingzcheung.xime.settings.PortableBackup
 import com.kingzcheung.xime.settings.PortableBackupIO
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private const val TAG = "BackupSettings"
 
 /**
  * 备份与恢复：把设置导出为本地 zip，或从 zip 恢复。
@@ -73,12 +79,12 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
     // 当前操作（"export"/"import"）：loading 只出现在触发它的按钮上，其余按钮仅禁用
     var busyOp by remember { mutableStateOf<String?>(null) }
     val busy = busyOp != null
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<BackupMessage?>(null) }
     var pendingImport by remember { mutableStateOf<ByteArray?>(null) }
     var pendingKeyImport by remember { mutableStateOf<KeySettingsBackup.Plan?>(null) }
-    var keyMessage by remember { mutableStateOf<String?>(null) }
+    var keyMessage by remember { mutableStateOf<BackupMessage?>(null) }
     var pendingPortable by remember { mutableStateOf<PortableBackup.Plan?>(null) }
-    var portableMessage by remember { mutableStateOf<String?>(null) }
+    var portableMessage by remember { mutableStateOf<BackupMessage?>(null) }
 
     val keyExport = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -89,8 +95,11 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
         scope.launch {
             keyMessage = runCatching { withContext(Dispatchers.IO) { KeySettingsBackup.exportTo(context, uri) } }
                 .fold(
-                    onSuccess = { it },
-                    onFailure = { "导出失败：${it.message ?: "请检查所选位置后重试"}" },
+                    onSuccess = { BackupMessage(R.string.settings_backup_keys_export_done) },
+                    onFailure = { error ->
+                        Log.w(TAG, "key export failed", error)
+                        keyBackupFailureMessage(error)
+                    },
                 )
             busyOp = null
         }
@@ -105,7 +114,10 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { KeySettingsBackup.readFrom(context, uri) } }
                 .onSuccess { pendingKeyImport = it }
-                .onFailure { keyMessage = "无法导入：${it.message ?: "请检查文件后重试"}" }
+                .onFailure { error ->
+                    Log.w(TAG, "key import failed", error)
+                    keyMessage = keyBackupFailureMessage(error)
+                }
             busyOp = null
         }
     }
@@ -113,8 +125,8 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
     pendingKeyImport?.let { plan ->
         AlertDialog(
             onDismissRequest = { pendingKeyImport = null },
-            title = { Text("恢复自定义按键") },
-            text = { Text("将覆盖当前的自定义按键符号、滑动动作、符号栏及符号预设。词库、主题和其他设置不会改变。") },
+            title = { Text(stringResource(R.string.settings_backup_restore_keys_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_backup_restore_keys_dialog_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingKeyImport = null
@@ -123,39 +135,46 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                     scope.launch {
                         keyMessage = runCatching { withContext(Dispatchers.IO) { KeySettingsBackup.apply(context, plan) } }
                             .fold(
-                                onSuccess = { "自定义按键已恢复" },
-                                onFailure = { "恢复失败：${it.message ?: "未知错误"}" },
+                                onSuccess = { BackupMessage(R.string.settings_backup_restore_keys_done) },
+                                onFailure = { error ->
+                                    Log.w(TAG, "key restore failed", error)
+                                    keyBackupFailureMessage(error)
+                                },
                             )
                         busyOp = null
                     }
-                }) { Text("覆盖并恢复") }
+                }) { Text(stringResource(R.string.settings_backup_restore_dialog_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { pendingKeyImport = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { pendingKeyImport = null }) { Text(stringResource(R.string.common_action_cancel)) } },
         )
     }
 
-    fun portableOperation(operation: String, work: suspend () -> String?) {
+    fun portableOperation(operation: String, work: suspend () -> BackupMessage?) {
         busyOp = operation
         portableMessage = null
         scope.launch {
             try {
                 portableMessage = work()
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                val reason = e.message ?: "请检查文件后重试"
-                portableMessage = if (operation == "merge") "未全部合并，已导入的内容会保留。$reason" else reason
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                Log.w(TAG, "portable $operation failed", error)
+                portableMessage = if (operation == "merge") BackupMessage(R.string.settings_backup_merge_partial)
+                else backupFailureMessage(error)
             } finally { busyOp = null }
         }
     }
 
     val portableExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) portableOperation("writeJson") {
-            withContext(Dispatchers.IO) { PortableBackupIO.export(context, uri, includePersonal) }
+            val export = withContext(Dispatchers.IO) { PortableBackupIO.export(context, uri, includePersonal) }
+            BackupMessage(R.string.settings_backup_portable_export_done,
+                suffix = skippedPhrasesMessage(export.skipped))
         }
     }
     val portableImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) portableOperation("readJson") {
-            pendingPortable = withContext(Dispatchers.IO) { PortableBackupIO.read(context, uri) }
+            val plan = withContext(Dispatchers.IO) { PortableBackupIO.read(context, uri) }
+            pendingPortable = plan
             null
         }
     }
@@ -163,7 +182,13 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
     pendingPortable?.let { plan ->
         PortableMergeDialog(plan, onDismiss = { pendingPortable = null }) { selected ->
             pendingPortable = null
-            portableOperation("merge") { withContext(Dispatchers.IO) { PortableBackupIO.merge(context, selected) } }
+            portableOperation("merge") {
+                val result = withContext(Dispatchers.IO) { PortableBackupIO.merge(context, selected) }
+                BackupMessage(R.string.settings_backup_merge_done,
+                    suffix = if (result.added > 0) {
+                        BackupMessage(R.plurals.settings_backup_merge_added, listOf(result.added), quantity = result.added)
+                    } else null)
+            }
         }
     }
 
@@ -177,8 +202,14 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
             val result = withContext(Dispatchers.IO) { BackupManager.exportTo(context, uri, includePersonal, includeClipboardHistory) }
             busyOp = null
             message = result.fold(
-                onSuccess = { "备份已导出" + if (includePersonal) "(含个人词库与学习数据)" else "" },
-                onFailure = { "导出失败：${it.message ?: "未知错误"}" }
+                onSuccess = {
+                    BackupMessage(if (includePersonal) R.string.settings_backup_export_done_personal
+                    else R.string.settings_backup_export_done)
+                },
+                onFailure = { error ->
+                    Log.w(TAG, "zip export failed", error)
+                    BackupMessage(R.string.settings_backup_export_failed)
+                },
             )
         }
     }
@@ -205,11 +236,12 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                 keyResult.fold(
                     onSuccess = {
                         pendingKeyImport = it
-                        message = "已识别为「自定义按键备份」，确认后将仅恢复按键配置"
+                        message = BackupMessage(R.string.settings_backup_keys_recognized)
                     },
-                    onFailure = {
-                        message = "所选文件是「自定义按键备份」，但无法导入：${it.message ?: "请检查文件后重试"}"
-                    }
+                    onFailure = { error ->
+                        Log.w(TAG, "key backup detected but unreadable", error)
+                        message = BackupMessage(R.string.settings_backup_keys_recognized_failed)
+                    },
                 )
                 return@launch
             }
@@ -219,11 +251,12 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                 portableResult.fold(
                     onSuccess = {
                         pendingPortable = it
-                        message = "已识别为「跨端备份（JSON）」，请选择要合并的项"
+                        message = BackupMessage(R.string.settings_backup_portable_recognized)
                     },
-                    onFailure = {
-                        message = "所选文件是「跨端备份（JSON）」，但无法导入：${it.message ?: "请检查文件后重试"}"
-                    }
+                    onFailure = { error ->
+                        Log.w(TAG, "portable backup detected but unreadable", error)
+                        message = BackupMessage(R.string.settings_backup_portable_invalid)
+                    },
                 )
                 return@launch
             }
@@ -231,7 +264,10 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
             busyOp = null
             result.fold(
                 onSuccess = { pendingImport = it },
-                onFailure = { message = "无法导入：${it.message ?: "未知错误"}" }
+                onFailure = { error ->
+                    Log.w(TAG, "zip import failed", error)
+                    message = BackupMessage(R.string.settings_backup_import_invalid)
+                },
             )
         }
     }
@@ -239,8 +275,8 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
     pendingImport?.let { bytes ->
         AlertDialog(
             onDismissRequest = { pendingImport = null },
-            title = { Text("从备份恢复") },
-            text = { Text("备份里的设置和词库会覆盖现在的，剪贴板记录会合并。") },
+            title = { Text(stringResource(R.string.settings_backup_restore_zip)) },
+            text = { Text(stringResource(R.string.settings_backup_restore_dialog_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingImport = null
@@ -250,13 +286,16 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                         val result = withContext(Dispatchers.IO) { BackupManager.importBackup(context, bytes) }
                         busyOp = null
                         message = result.fold(
-                            onSuccess = { "恢复完成，设置已生效" },
-                            onFailure = { "恢复失败：${it.message ?: "未知错误"}" }
+                            onSuccess = { BackupMessage(R.string.settings_backup_restore_done) },
+                            onFailure = { error ->
+                                Log.w(TAG, "zip restore failed", error)
+                                BackupMessage(R.string.settings_backup_restore_failed)
+                            },
                         )
                     }
-                }) { Text("覆盖并恢复") }
+                }) { Text(stringResource(R.string.settings_backup_restore_dialog_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { pendingImport = null }) { Text(stringResource(R.string.common_action_cancel)) } },
         )
     }
 
@@ -264,12 +303,12 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("备份与恢复") },
+                title = { Text(stringResource(R.string.item_backup_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.common_content_desc_back)
                         )
                     }
                 },
@@ -289,33 +328,35 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             SettingsSection(
-                title = "备份内容",
+                titleRes = R.string.settings_backup_contents_section,
+                searchKey = SettingsAnchors.BackupContentsSection,
                 content = {
                     SettingsToggleItem(
                         icon = Icons.TwoTone.Person,
-                        title = "包含词库和学习记录",
-                        subtitle = "自造词、词频和个人词库",
+                        titleRes = R.string.settings_backup_include_personal_title,
+                        subtitleRes = R.string.settings_backup_include_personal_summary,
+                        searchKey = SettingsAnchors.BackupIncludePersonal,
                         checked = includePersonal,
                         onCheckedChange = { includePersonal = it; BackupChoices.setIncludePersonal(context, it) }
                     )
                     SettingsToggleItem(
                         icon = Icons.TwoTone.ContentPaste,
-                        title = "包含剪贴板历史",
-                        subtitle = "没固定的剪贴板记录也备份",
+                        titleRes = R.string.settings_backup_include_clipboard_title,
+                        subtitleRes = R.string.settings_backup_include_clipboard_summary,
+                        searchKey = SettingsAnchors.BackupIncludeClipboard,
                         checked = includeClipboardHistory,
                         onCheckedChange = { includeClipboardHistory = it; BackupChoices.setIncludeClipboardHistory(context, it) }
                     )
-                    Text(
-                        text = "手机 ZIP 备份总会包含设置、主题、布局和固定的剪贴板记录。不含插件、模型、图片和密码。",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    SettingsNote(
+                        R.string.settings_backup_zip_note,
+                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                     )
                 }
             )
 
             SettingsSection(
-                title = "手机备份（ZIP）",
+                titleRes = R.string.settings_backup_zip_section,
+                searchKey = SettingsAnchors.BackupZipSection,
                 content = {
                     Column(
                         modifier = Modifier
@@ -330,7 +371,7 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                             Button(
                                 onClick = {
                                     val date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-                                    exportLauncher.launch("CyIME备份-$date.zip")
+                                    exportLauncher.launch("CyIME-backup-$date.zip") // i18n-allow（文件名，导出后显示在用户选的文件夹里）
                                 },
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
@@ -339,7 +380,7 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                                 BusyIcon(busyOp == "export") {
                                     Icon(Icons.TwoTone.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                                 }
-                                Text("导出备份", modifier = Modifier.padding(start = 6.dp))
+                                Text(stringResource(R.string.settings_backup_export_zip), modifier = Modifier.padding(start = 6.dp))
                             }
                             OutlinedButton(
                                 // 不按类型过滤：别处传来的 zip 可能被标成 application/x-zip-compressed 等别的类型，
@@ -352,17 +393,17 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                                 BusyIcon(busyOp == "import") {
                                     Icon(Icons.TwoTone.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 }
-                                Text("从备份恢复", modifier = Modifier.padding(start = 6.dp))
+                                Text(stringResource(R.string.settings_backup_restore_zip), modifier = Modifier.padding(start = 6.dp))
                             }
                         }
                         Text(
-                            text = "备份只存到你选的位置；要传到网盘，用下面的 WebDAV。",
+                            text = stringResource(R.string.settings_backup_zip_note_local),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.outline
                         )
                         message?.let {
                             Text(
-                                text = it,
+                                text = backupMessageText(it),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -372,14 +413,15 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
             )
 
             SettingsSection(
-                title = "自定义按键备份",
+                titleRes = R.string.settings_backup_keys_section,
+                searchKey = SettingsAnchors.BackupKeysSection,
                 content = {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            "单独保存上下角标符号、滑动动作、固定符号栏和符号预设，不影响词库、主题及其他设置。",
+                            stringResource(R.string.settings_backup_keys_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -390,7 +432,7 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                             Button(
                                 onClick = {
                                     val date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-                                    keyExport.launch("CyIME-按键配置-$date${KeySettingsBackup.FILE_SUFFIX}")
+                                    keyExport.launch("CyIME-keys-$date${KeySettingsBackup.FILE_SUFFIX}") // i18n-allow（文件名）
                                 },
                                 modifier = Modifier.weight(1f).testTag("backup-keys-export"),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
@@ -399,7 +441,7 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                                 BusyIcon(busyOp == "exportKeys") {
                                     Icon(Icons.TwoTone.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                                 }
-                                Text("导出按键", modifier = Modifier.padding(start = 6.dp))
+                                Text(stringResource(R.string.settings_backup_keys_export), modifier = Modifier.padding(start = 6.dp))
                             }
                             OutlinedButton(
                                 onClick = { keyImport.launch(arrayOf("*/*")) },
@@ -410,12 +452,12 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                                 BusyIcon(busyOp == "readKeys" || busyOp == "importKeys") {
                                     Icon(Icons.TwoTone.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 }
-                                Text("导入按键", modifier = Modifier.padding(start = 6.dp))
+                                Text(stringResource(R.string.settings_backup_keys_import), modifier = Modifier.padding(start = 6.dp))
                             }
                         }
                         keyMessage?.let {
                             Text(
-                                text = it,
+                                text = backupMessageText(it),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.testTag("backup-keys-message"),
@@ -424,49 +466,58 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                     }
                     HorizontalDivider()
                     KeyEditorJumpRow(
-                        title = "管理符号预设",
-                        detail = "在「$KEY_EDITOR_TITLE」查看、保存和载入符号预设",
+                        title = stringResource(R.string.settings_backup_manage_presets),
+                        detail = stringResource(R.string.settings_backup_manage_presets_detail,
+                            stringResource(R.string.settings_keys_editor_title)),
                         tag = "backup-key-editor-jump",
-                        modifier = Modifier.settingsSearchAnchor("管理符号预设"),
+                        searchKey = SettingsAnchors.BackupManagePresets,
                     )
                 },
             )
 
             SettingsSection(
-                title = "跨端备份（JSON）",
+                titleRes = R.string.settings_backup_portable_section,
+                searchKey = SettingsAnchors.BackupPortableSection,
                 content = {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            "与其他设备共享输入偏好、配色和候选显示。开启「包含词库和学习记录」后，还会导出拼音词库、短语、联想和兼容的 Rime 选词记录。导入时可分项选择，保留本机布局。",
+                        SettingsJumpText(
+                            R.string.settings_backup_portable_note,
+                            jumps = listOf(JumpSpec(R.string.settings_backup_include_personal_title,
+                                SettingsAnchors.BackupIncludePersonal)),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(onClick = { portableExport.launch("CyIME-Android.json") },
+                            Button(onClick = { portableExport.launch("CyIME-Android.json") }, // i18n-allow（文件名）
                                 modifier = Modifier.weight(1f), enabled = !busy) {
-                                Text(if (busyOp == "writeJson") "导出中…" else "导出 JSON")
+                                Text(stringResource(if (busyOp == "writeJson") R.string.settings_backup_portable_exporting
+                                else R.string.settings_backup_portable_export))
                             }
                             OutlinedButton(onClick = { portableImport.launch(arrayOf("*/*")) },
                                 modifier = Modifier.weight(1f), enabled = !busy) {
-                                Text(if (busyOp == "readJson" || busyOp == "merge") "处理中…" else "导入 JSON")
+                                Text(stringResource(if (busyOp == "readJson" || busyOp == "merge")
+                                    R.string.settings_backup_portable_importing
+                                else R.string.settings_backup_portable_import))
                             }
                         }
-                        portableMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        portableMessage?.let { Text(backupMessageText(it), style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             )
 
             SettingsSection(
-                title = "云端",
+                titleRes = R.string.settings_backup_cloud_section,
+                searchKey = SettingsAnchors.BackupCloudSection,
                 content = {
                     val configured = remember { com.kingzcheung.xime.webdav.WebDav.isConfigured(context) }
                     SettingsItem(
                         icon = Icons.TwoTone.Sync,
-                        title = "WebDAV 云端备份",
-                        subtitle = "填一次服务器，备份传到网盘，剪贴板同步也能用",
+                        titleRes = R.string.settings_backup_cloud_entry_title,
+                        subtitleRes = R.string.settings_backup_cloud_entry_summary,
+                        searchKey = SettingsAnchors.BackupCloudEntry,
                         onClick = onOpenWebDav,
                         showArrow = true,
-                        status = if (configured) "已设置" else "未设置",
+                        status = stringResource(if (configured) R.string.common_status_set else R.string.common_status_not_set),
                     )
                 }
             )
@@ -481,32 +532,44 @@ internal fun PortableMergeDialog(plan: PortableBackup.Plan, onDismiss: () -> Uni
     var personal by remember(plan) { mutableStateOf(plan.hasPersonal) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("合并跨端备份") },
+        title = { Text(stringResource(R.string.settings_backup_merge_dialog_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("只更新选中的项目。本机布局、账号和剪贴板保持不变。")
+                Text(stringResource(R.string.settings_backup_merge_dialog_body))
                 if (plan.hasInput) SettingsToggleItem(
-                    icon = Icons.TwoTone.Keyboard, title = "输入偏好",
-                    subtitle = "应用备份中兼容的输入设置", checked = input, onCheckedChange = { input = it })
+                    icon = Icons.TwoTone.Keyboard,
+                    titleRes = R.string.settings_backup_merge_input_title,
+                    subtitleRes = R.string.settings_backup_merge_input_summary,
+                    searchKey = SettingsAnchors.BackupMergeInput,
+                    checked = input, onCheckedChange = { input = it })
                 if (plan.hasDisplay) SettingsToggleItem(
-                    icon = Icons.TwoTone.Palette, title = "外观与显示",
-                    subtitle = "应用兼容的主题和候选样式", checked = display, onCheckedChange = { display = it })
+                    icon = Icons.TwoTone.Palette,
+                    titleRes = R.string.settings_backup_merge_display_title,
+                    subtitleRes = R.string.settings_backup_merge_display_summary,
+                    searchKey = SettingsAnchors.BackupMergeDisplay,
+                    checked = display, onCheckedChange = { display = it })
                 if (plan.hasPersonal) {
                     SettingsToggleItem(
-                        icon = Icons.TwoTone.Person, title = "个人数据",
-                        subtitle = "合并词库、短语和记忆", checked = personal, onCheckedChange = { personal = it })
-                    Text("拼音词库 ${plan.cells.size} 个，短语 ${plan.phrases.size} 条，选词库 ${plan.databases.size} 个。")
-                    if (plan.learning != null) Text("重复的联想记录取较高次数。")
+                        icon = Icons.TwoTone.Person,
+                        titleRes = R.string.settings_backup_merge_personal_title,
+                        subtitleRes = R.string.settings_backup_merge_personal_summary,
+                        searchKey = SettingsAnchors.BackupMergePersonal,
+                        checked = personal, onCheckedChange = { personal = it })
+                    Text(stringResource(R.string.settings_backup_merge_counts,
+                        plan.cells.size, plan.phrases.size, plan.databases.size))
+                    if (plan.learning != null) Text(stringResource(R.string.settings_backup_merge_learning))
                 }
-                if (plan.skipped > 0) Text("将跳过 ${plan.skipped} 项不兼容或已停用的内容。")
+                if (plan.skipped > 0) Text(stringResource(R.plurals.settings_backup_merge_skipped, plan.skipped, plan.skipped))
             }
         },
         confirmButton = {
             TextButton(enabled = input || display || personal, onClick = { onMerge(plan.select(input, display, personal)) }) {
-                Text("合并")
+                Text(stringResource(R.string.settings_backup_merge_confirm))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_action_cancel)) }
+        },
     )
 }
 

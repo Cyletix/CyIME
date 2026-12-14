@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- 备份与恢复页 -->
+    <string name="settings_backup_contents_section">备份内容</string>
+    <string name="settings_backup_zip_section">手机备份（ZIP）</string>
+    <string name="settings_backup_keys_section">自定义按键备份</string>
+    <string name="settings_backup_portable_section">跨端备份（JSON）</string>
+    <string name="settings_backup_cloud_section">云端</string>
+
+    <string name="settings_backup_include_personal_title">包含词库和学习记录</string>
+    <string name="settings_backup_include_personal_summary">自造词、词频和个人词库</string>
+    <string name="settings_backup_include_clipboard_title">包含剪贴板历史</string>
+    <string name="settings_backup_include_clipboard_summary">没固定的剪贴板记录也备份</string>
+    <string name="settings_backup_zip_note">手机 ZIP 备份总会包含设置、主题、布局和固定的剪贴板记录。不含插件、模型、图片和密码。</string>
+
+    <string name="settings_backup_export_zip">导出备份</string>
+    <string name="settings_backup_restore_zip">从备份恢复</string>
+    <string name="settings_backup_zip_note_local">备份只存到你选的位置；要传到网盘，用下面的 WebDAV。</string>
+    <string name="settings_backup_export_done">备份已导出</string>
+    <string name="settings_backup_export_done_personal">备份已导出，含个人词库和学习数据</string>
+    <string name="settings_backup_export_failed">导出失败，检查所选位置后再试。</string>
+    <string name="settings_backup_restore_done">恢复完成，设置已生效</string>
+    <string name="settings_backup_restore_failed">恢复失败，换一个备份文件再试。</string>
+    <string name="settings_backup_import_invalid">这个文件不是 CyIME 备份，或备份已损坏。</string>
+    <string name="settings_backup_restore_dialog_body">备份里的设置和词库会覆盖现在的，剪贴板记录会合并。</string>
+    <string name="settings_backup_restore_dialog_confirm">覆盖并恢复</string>
+
+    <!-- 自定义按键备份 -->
+    <string name="settings_backup_keys_note">单独保存上下角标符号、滑动动作、固定符号栏和符号预设，不影响词库、主题及其他设置。</string>
+    <string name="settings_backup_keys_export">导出按键</string>
+    <string name="settings_backup_keys_import">导入按键</string>
+    <string name="settings_backup_keys_export_done">自定义按键备份已导出</string>
+    <string name="settings_backup_manage_presets">管理符号预设</string>
+    <string name="settings_backup_manage_presets_detail">在「<xliff:g id="editor">%1$s</xliff:g>」查看、保存和载入符号预设</string>
+    <string name="settings_backup_restore_keys_dialog_title">恢复自定义按键</string>
+    <string name="settings_backup_restore_keys_dialog_body">将覆盖当前的自定义按键符号、滑动动作、符号栏及符号预设。词库、主题和其他设置不会改变。</string>
+    <string name="settings_backup_restore_keys_done">自定义按键已恢复</string>
+    <string name="settings_backup_keys_recognized">已识别为「自定义按键备份」，确认后只恢复按键配置。</string>
+    <string name="settings_backup_keys_recognized_failed">这个文件是「自定义按键备份」，但内容读不出来。</string>
+    <string name="settings_backup_key_error_empty">按键备份文件是空的。</string>
+    <string name="settings_backup_key_error_too_large">按键备份文件超过 4 MB。</string>
+    <string name="settings_backup_key_error_format">不是 CyIME 的自定义按键备份。</string>
+    <string name="settings_backup_key_error_version">按键备份的版本不支持。</string>
+    <string name="settings_backup_key_error_layout">本机没有备份里的自建布局，先恢复对应的手机备份。</string>
+    <string name="settings_backup_key_error_invalid">按键备份内容不完整或已损坏。</string>
+    <string name="settings_backup_key_error_read">无法读取所选文件，换一个再试。</string>
+    <string name="settings_backup_key_error_restore">恢复后键盘配置没能重新加载，重启输入法再试。</string>
+
+    <!-- 跨端备份（JSON） -->
+    <string name="settings_backup_portable_note">与其他设备共享输入偏好、配色和候选显示。开启「包含词库和学习记录」后，还会导出拼音词库、短语、联想和兼容的 Rime 选词记录。导入时可分项选择，保留本机布局。</string>
+    <string name="settings_backup_portable_export">导出 JSON</string>
+    <string name="settings_backup_portable_exporting">导出中…</string>
+    <string name="settings_backup_portable_import">导入 JSON</string>
+    <string name="settings_backup_portable_importing">处理中…</string>
+    <string name="settings_backup_portable_export_done">已导出跨端备份</string>
+    <string name="settings_backup_portable_recognized">已识别为「跨端备份（JSON）」，选好要合并的项再确认。</string>
+    <string name="settings_backup_portable_invalid">这个文件不是 CyIME 跨端备份，或备份已损坏。</string>
+    <plurals name="settings_backup_skipped_phrases">
+        <item quantity="other">，跳过 <xliff:g id="count">%1$d</xliff:g> 条不兼容的短语</item>
+    </plurals>
+    <string name="settings_backup_error_too_large">跨端备份超过 32 MB，分开导出词库和学习数据</string>
+    <string name="settings_backup_error_open">无法打开这个文件，换一个再试。</string>
+    <string name="settings_backup_error_cell_count">词库条数不符，重新导入那个词库再导出。</string>
+    <string name="settings_backup_error_invalid">文件里的内容不兼容，换一个再试。</string>
+    <string name="settings_backup_write_failed">无法写入所选位置，换一个再试。</string>
+
+    <!-- 合并跨端备份对话框 -->
+    <string name="settings_backup_merge_dialog_title">合并跨端备份</string>
+    <string name="settings_backup_merge_dialog_body">只更新选中的项目。本机布局、账号和剪贴板保持不变。</string>
+    <string name="settings_backup_merge_input_title">输入偏好</string>
+    <string name="settings_backup_merge_input_summary">应用备份中兼容的输入设置</string>
+    <string name="settings_backup_merge_display_title">外观与显示</string>
+    <string name="settings_backup_merge_display_summary">应用兼容的主题和候选样式</string>
+    <string name="settings_backup_merge_personal_title">个人数据</string>
+    <string name="settings_backup_merge_personal_summary">合并词库、短语和记忆</string>
+    <string name="settings_backup_merge_counts">拼音词库 <xliff:g id="cells">%1$d</xliff:g> 个，短语 <xliff:g id="phrases">%2$d</xliff:g> 条，选词库 <xliff:g id="databases">%3$d</xliff:g> 个。</string>
+    <string name="settings_backup_merge_learning">重复的联想记录取较高次数。</string>
+    <plurals name="settings_backup_merge_skipped">
+        <item quantity="other">将跳过 <xliff:g id="count">%1$d</xliff:g> 项不兼容或已停用的内容。</item>
+    </plurals>
+    <string name="settings_backup_merge_confirm">合并</string>
+    <string name="settings_backup_merge_done">合并完成</string>
+    <plurals name="settings_backup_merge_added">
+        <item quantity="other">，新增 <xliff:g id="count">%1$d</xliff:g> 个词库，到词库管理应用更改</item>
+    </plurals>
+    <string name="settings_backup_merge_partial">未全部合并，已导入的内容会保留，稍后可再合并一次。</string>
+
+    <!-- 云端的入口 -->
+    <string name="settings_backup_cloud_entry_title">WebDAV 云端备份</string>
+    <string name="settings_backup_cloud_entry_summary">填一次服务器，备份传到网盘，剪贴板同步也能用</string>
+
+    <!-- WebDAV 同步与备份页 -->
+    <string name="settings_backup_webdav_server_section">服务器</string>
+    <string name="settings_backup_webdav_jianguoyun_note">坚果云：地址填 <xliff:g id="url">%1$s</xliff:g>，账号是登录邮箱，密码在坚果云网页「账户信息 › 安全选项 › 第三方应用管理」里生成，不是登录密码。</string>
+    <string name="settings_backup_webdav_url_label">服务器地址</string>
+    <string name="settings_backup_webdav_user_label">账号</string>
+    <string name="settings_backup_webdav_password_label">应用密码</string>
+    <string name="settings_backup_webdav_folder_label">网盘里的文件夹</string>
+    <string name="settings_backup_webdav_save_test">保存并测试</string>
+    <string name="settings_backup_webdav_connecting">正在连接…</string>
+    <string name="settings_backup_webdav_saved_ok">已保存，连接正常</string>
+    <string name="settings_backup_webdav_connect_failed">连不上，检查地址、账号和应用密码。</string>
+    <string name="settings_backup_webdav_need_url">先填服务器地址（以 https:// 开头）</string>
+    <string name="settings_backup_webdav_cloud_section">云端备份</string>
+    <string name="settings_backup_webdav_location_note">手机 ZIP 和跨端 JSON 存在网盘「<xliff:g id="folder">%1$s</xliff:g>」。JSON 不含剪贴板和密码，文件本身不加密。</string>
+    <string name="settings_backup_webdav_upload_zip">上传 ZIP</string>
+    <string name="settings_backup_webdav_restore">从云端恢复</string>
+    <string name="settings_backup_webdav_upload_json">上传跨端备份（JSON）</string>
+    <string name="settings_backup_webdav_busy">正在处理…</string>
+    <string name="settings_backup_webdav_empty">云端还没有备份</string>
+    <plurals name="settings_backup_webdav_count">
+        <item quantity="other">云端有 <xliff:g id="count">%1$d</xliff:g> 份备份</item>
+    </plurals>
+    <string name="settings_backup_webdav_uploaded">已上传「<xliff:g id="name">%1$s</xliff:g>」</string>
+    <string name="settings_backup_webdav_deleted">已删除</string>
+    <string name="settings_backup_webdav_restore_dialog_body">「<xliff:g id="name">%1$s</xliff:g>」里的设置和词库会覆盖现在的，剪贴板记录会合并。</string>
+    <string name="settings_backup_webdav_delete_dialog_title">删除云端备份</string>
+    <string name="settings_backup_webdav_delete_dialog_body">从网盘上删掉「<xliff:g id="name">%1$s</xliff:g>」，删了找不回来。</string>
+    <string name="settings_backup_webdav_restore_item">恢复</string>
+    <string name="settings_backup_webdav_error_auth">账号或应用密码不对。</string>
+    <string name="settings_backup_webdav_error_not_found">找不到这个地址，检查服务器地址和文件夹。</string>
+    <string name="settings_backup_webdav_error_conflict">网盘上已有同名备份，稍后再试。</string>
+    <string name="settings_backup_webdav_error_busy">网盘请求太频繁，等几分钟再试。</string>
+    <string name="settings_backup_webdav_error_http">网盘连不上（HTTP <xliff:g id="status">%1$d</xliff:g>），稍后再试。</string>
+    <string name="settings_backup_webdav_error">网盘连不上，稍后再试。</string>
+</resources>

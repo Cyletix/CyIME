@@ -339,19 +339,21 @@ internal object KeySettingsBackup {
             .put("settings", JSONObject(settings))
             .toString(2)
             .toByteArray(Charsets.UTF_8)
-            .also { require(it.size <= MAX_BYTES) { "按键备份文件过大" } }
+            .also {
+                if (it.size > MAX_BYTES) throw KeyBackupFailure(KeyBackupFailure.Reason.TOO_LARGE, "over $MAX_BYTES bytes")
+            }
     }
 
     fun decode(bytes: ByteArray): Plan {
-        require(bytes.isNotEmpty()) { "按键备份文件为空" }
-        require(bytes.size <= MAX_BYTES) { "按键备份文件过大" }
+        if (bytes.isEmpty()) throw KeyBackupFailure(KeyBackupFailure.Reason.EMPTY)
+        if (bytes.size > MAX_BYTES) throw KeyBackupFailure(KeyBackupFailure.Reason.TOO_LARGE, "over $MAX_BYTES bytes")
         val text = bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
         val root = JSONObject(text)
-        require(root.has("format") && root.get("format") is String && root.getString("format") == FORMAT) {
-            "不是 CyIME 自定义按键备份"
+        if (!(root.has("format") && root.get("format") is String && root.getString("format") == FORMAT)) {
+            throw KeyBackupFailure(KeyBackupFailure.Reason.NOT_KEY_BACKUP, root.optString("format"))
         }
-        require(root.has("version") && root.get("version") is Int && root.getInt("version") == VERSION) {
-            "不支持此按键备份版本"
+        if (!(root.has("version") && root.get("version") is Int && root.getInt("version") == VERSION)) {
+            throw KeyBackupFailure(KeyBackupFailure.Reason.UNSUPPORTED_VERSION, root.optString("version"))
         }
         require(root.has("layouts") && root.get("layouts") is JSONObject) { "按键备份缺少布局声明" }
         require(root.has("settings") && root.get("settings") is JSONObject) { "按键备份缺少设置内容" }
@@ -378,8 +380,8 @@ internal object KeySettingsBackup {
 
     fun checkLayouts(context: Context, plan: Plan) {
         val current = layouts(context)
-        require(plan.layouts.all { (id, rows) -> current[id] == rows }) {
-            "存在不匹配的自建布局，请先恢复对应手机备份"
+        if (!plan.layouts.all { (id, rows) -> current[id] == rows }) {
+            throw KeyBackupFailure(KeyBackupFailure.Reason.LAYOUT_MISMATCH, plan.layouts.keys.joinToString(","))
         }
     }
 
@@ -407,14 +409,15 @@ internal object KeySettingsBackup {
         }
         val revision = KeysConfigHelper.configVersion.value
         KeysConfigHelper.loadConfig(context)
-        check(KeysConfigHelper.configVersion.value != revision) { "按键设置已恢复，但键盘配置重新加载失败" }
+        if (KeysConfigHelper.configVersion.value == revision) {
+            throw KeyBackupFailure(KeyBackupFailure.Reason.RESTORE_FAILED, "config reload kept revision $revision")
+        }
     }
 
-    fun exportTo(context: Context, uri: Uri): String {
-        val bytes = encode(context)
-        val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("无法写入所选位置")
-        output.use { it.write(bytes) }
-        return "自定义按键备份已导出"
+    fun exportTo(context: Context, uri: Uri) {
+        val output = context.contentResolver.openOutputStream(uri, "wt")
+            ?: throw KeyBackupFailure(KeyBackupFailure.Reason.WRITE_FAILED, uri.toString())
+        output.use { it.write(encode(context)) }
     }
 
     fun readFrom(context: Context, uri: Uri): Plan {
@@ -426,12 +429,18 @@ internal object KeySettingsBackup {
                 val read = input.read(chunk)
                 if (read < 0) break
                 total += read
-                require(total <= MAX_BYTES) { "按键备份文件过大" }
+                if (total > MAX_BYTES) throw KeyBackupFailure(KeyBackupFailure.Reason.TOO_LARGE, "over $MAX_BYTES bytes")
                 buffer.write(chunk, 0, read)
             }
             buffer.toByteArray()
-        } ?: error("无法读取所选文件")
-        val plan = decode(bytes)
+        } ?: throw KeyBackupFailure(KeyBackupFailure.Reason.READ_FAILED, uri.toString())
+        val plan = try {
+            decode(bytes)
+        } catch (failure: KeyBackupFailure) {
+            throw failure
+        } catch (error: Exception) {
+            throw KeyBackupFailure(KeyBackupFailure.Reason.INVALID, error.message, error)
+        }
         checkLayouts(context, plan)
         return plan
     }

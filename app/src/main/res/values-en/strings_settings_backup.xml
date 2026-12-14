@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Backup and restore page -->
+    <string name="settings_backup_contents_section">Backup contents</string>
+    <string name="settings_backup_zip_section">Phone backup (ZIP)</string>
+    <string name="settings_backup_keys_section">Custom key backup</string>
+    <string name="settings_backup_portable_section">Cross-device backup (JSON)</string>
+    <string name="settings_backup_cloud_section">Cloud</string>
+
+    <string name="settings_backup_include_personal_title">Include dictionaries and learning data</string>
+    <string name="settings_backup_include_personal_summary">Your own words, word frequency and personal dictionaries</string>
+    <string name="settings_backup_include_clipboard_title">Include clipboard history</string>
+    <string name="settings_backup_include_clipboard_summary">Back up unpinned clipboard items too</string>
+    <string name="settings_backup_zip_note">Phone ZIP backups always include settings, themes, layouts and pinned clipboard items. Plugins, models, images and passwords are not included.</string>
+
+    <string name="settings_backup_export_zip">Export backup</string>
+    <string name="settings_backup_restore_zip">Restore from backup</string>
+    <string name="settings_backup_zip_note_local">Backups are saved only where you choose. To send one to a cloud drive, use WebDAV below.</string>
+    <string name="settings_backup_export_done">Backup exported</string>
+    <string name="settings_backup_export_done_personal">Backup exported with personal dictionaries and learning data</string>
+    <string name="settings_backup_export_failed">Export failed. Check the chosen location and try again.</string>
+    <string name="settings_backup_restore_done">Restored; settings are in effect</string>
+    <string name="settings_backup_restore_failed">Restore failed. Try another backup file.</string>
+    <string name="settings_backup_import_invalid">This file is not a CyIME backup, or it is damaged.</string>
+    <string name="settings_backup_restore_dialog_body">Settings and dictionaries in the backup replace the current ones; clipboard items are merged.</string>
+    <string name="settings_backup_restore_dialog_confirm">Overwrite and restore</string>
+
+    <!-- Custom key backup -->
+    <string name="settings_backup_keys_note">Save corner symbols, swipe actions, symbol bars and symbol presets separately without changing dictionaries, themes or other settings.</string>
+    <string name="settings_backup_keys_export">Export keys</string>
+    <string name="settings_backup_keys_import">Import keys</string>
+    <string name="settings_backup_keys_export_done">Custom key backup exported</string>
+    <string name="settings_backup_manage_presets">Manage symbol presets</string>
+    <string name="settings_backup_manage_presets_detail">View, save and load symbol presets in “<xliff:g id="editor">%1$s</xliff:g>”</string>
+    <string name="settings_backup_restore_keys_dialog_title">Restore custom keys</string>
+    <string name="settings_backup_restore_keys_dialog_body">This replaces your current custom key symbols, swipe actions, symbol bars and symbol presets. Dictionaries, themes and other settings stay unchanged.</string>
+    <string name="settings_backup_restore_keys_done">Custom keys restored</string>
+    <string name="settings_backup_keys_recognized">Recognized as a custom key backup; confirming restores key settings only.</string>
+    <string name="settings_backup_keys_recognized_failed">This file is a custom key backup, but its content cannot be read.</string>
+    <string name="settings_backup_key_error_empty">The key backup file is empty.</string>
+    <string name="settings_backup_key_error_too_large">The key backup file is larger than 4 MB.</string>
+    <string name="settings_backup_key_error_format">Not a CyIME custom key backup.</string>
+    <string name="settings_backup_key_error_version">This key backup version is not supported.</string>
+    <string name="settings_backup_key_error_layout">A custom layout from the backup is missing here. Restore the matching phone backup first.</string>
+    <string name="settings_backup_key_error_invalid">The key backup is incomplete or damaged.</string>
+    <string name="settings_backup_key_error_read">Could not read the selected file. Try another one.</string>
+    <string name="settings_backup_key_error_restore">The keyboard configuration did not reload after restoring. Restart the keyboard and try again.</string>
+
+    <!-- Cross-device backup (JSON) -->
+    <string name="settings_backup_portable_note">Share typing preferences, colors and candidate display settings. With “Include dictionaries and learning data” on, pinyin dictionaries, phrases, predictions and compatible Rime selections are exported too. Choose what to merge and keep this device layout.</string>
+    <string name="settings_backup_portable_export">Export JSON</string>
+    <string name="settings_backup_portable_exporting">Exporting…</string>
+    <string name="settings_backup_portable_import">Import JSON</string>
+    <string name="settings_backup_portable_importing">Working…</string>
+    <string name="settings_backup_portable_export_done">Cross-device backup exported</string>
+    <string name="settings_backup_portable_recognized">Recognized as a cross-device backup (JSON). Choose the items to merge.</string>
+    <string name="settings_backup_portable_invalid">This file is not a CyIME cross-device backup, or it is damaged.</string>
+    <plurals name="settings_backup_skipped_phrases">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> incompatible phrase skipped</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> incompatible phrases skipped</item>
+    </plurals>
+    <string name="settings_backup_error_too_large">The cross-device backup exceeds 32 MB. Export dictionaries and learning data separately.</string>
+    <string name="settings_backup_error_open">Could not open this file. Try another one.</string>
+    <string name="settings_backup_error_cell_count">The dictionary entry count does not match. Import that dictionary again, then export.</string>
+    <string name="settings_backup_error_invalid">The content is not compatible. Try another file.</string>
+    <string name="settings_backup_write_failed">Could not write to the chosen location. Try another one.</string>
+
+    <!-- Merge cross-device backup dialog -->
+    <string name="settings_backup_merge_dialog_title">Merge cross-device backup</string>
+    <string name="settings_backup_merge_dialog_body">Only selected items are updated. Your layout, accounts and clipboard stay unchanged.</string>
+    <string name="settings_backup_merge_input_title">Typing preferences</string>
+    <string name="settings_backup_merge_input_summary">Use compatible typing settings from the backup</string>
+    <string name="settings_backup_merge_display_title">Appearance</string>
+    <string name="settings_backup_merge_display_summary">Use compatible themes and candidate styles</string>
+    <string name="settings_backup_merge_personal_title">Personal data</string>
+    <string name="settings_backup_merge_personal_summary">Merge dictionaries, phrases and learning</string>
+    <string name="settings_backup_merge_counts"><xliff:g id="cells">%1$d</xliff:g> pinyin dictionaries, <xliff:g id="phrases">%2$d</xliff:g> phrases and <xliff:g id="databases">%3$d</xliff:g> Rime selection databases.</string>
+    <string name="settings_backup_merge_learning">Keep the higher count for matching predictions.</string>
+    <plurals name="settings_backup_merge_skipped">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> unsupported or disabled item will be skipped.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> unsupported or disabled items will be skipped.</item>
+    </plurals>
+    <string name="settings_backup_merge_confirm">Merge</string>
+    <string name="settings_backup_merge_done">Merge complete</string>
+    <plurals name="settings_backup_merge_added">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> dictionary added; apply it in Dictionary management</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> dictionaries added; apply them in Dictionary management</item>
+    </plurals>
+    <string name="settings_backup_merge_partial">Partial merge. Imported items were kept; merge again later.</string>
+
+    <!-- Cloud entry -->
+    <string name="settings_backup_cloud_entry_title">WebDAV cloud backup</string>
+    <string name="settings_backup_cloud_entry_summary">Set up a server once to upload backups to your cloud drive; clipboard sync can use it too</string>
+
+    <!-- WebDAV sync and backup page -->
+    <string name="settings_backup_webdav_server_section">Server</string>
+    <string name="settings_backup_webdav_jianguoyun_note">Jianguoyun: use <xliff:g id="url">%1$s</xliff:g> as the address and your login email as the account. Generate the password under “Account info › Security options › Third-party app management” on the Jianguoyun website; it is not your login password.</string>
+    <string name="settings_backup_webdav_url_label">Server address</string>
+    <string name="settings_backup_webdav_user_label">Account</string>
+    <string name="settings_backup_webdav_password_label">App password</string>
+    <string name="settings_backup_webdav_folder_label">Folder on the drive</string>
+    <string name="settings_backup_webdav_save_test">Save and test</string>
+    <string name="settings_backup_webdav_connecting">Connecting…</string>
+    <string name="settings_backup_webdav_saved_ok">Saved, connection works</string>
+    <string name="settings_backup_webdav_connect_failed">Cannot connect. Check the address, account and app password.</string>
+    <string name="settings_backup_webdav_need_url">Enter the server address first (it starts with https://)</string>
+    <string name="settings_backup_webdav_cloud_section">Cloud backup</string>
+    <string name="settings_backup_webdav_location_note">Phone ZIP and cross-device JSON files are stored in “<xliff:g id="folder">%1$s</xliff:g>” on the cloud drive. JSON excludes clipboard items and passwords; the files are not encrypted.</string>
+    <string name="settings_backup_webdav_upload_zip">Upload ZIP</string>
+    <string name="settings_backup_webdav_restore">Restore from cloud</string>
+    <string name="settings_backup_webdav_upload_json">Upload cross-device backup (JSON)</string>
+    <string name="settings_backup_webdav_busy">Working…</string>
+    <string name="settings_backup_webdav_empty">No backups in the cloud yet</string>
+    <plurals name="settings_backup_webdav_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> backup in the cloud</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> backups in the cloud</item>
+    </plurals>
+    <string name="settings_backup_webdav_uploaded">Uploaded “<xliff:g id="name">%1$s</xliff:g>”</string>
+    <string name="settings_backup_webdav_deleted">Deleted</string>
+    <string name="settings_backup_webdav_restore_dialog_body">Settings and dictionaries in “<xliff:g id="name">%1$s</xliff:g>” replace the current ones; clipboard items are merged.</string>
+    <string name="settings_backup_webdav_delete_dialog_title">Delete cloud backup</string>
+    <string name="settings_backup_webdav_delete_dialog_body">Delete “<xliff:g id="name">%1$s</xliff:g>” from the cloud drive. This cannot be undone.</string>
+    <string name="settings_backup_webdav_restore_item">Restore</string>
+    <string name="settings_backup_webdav_error_auth">The account or app password is wrong.</string>
+    <string name="settings_backup_webdav_error_not_found">Address not found. Check the server address and folder.</string>
+    <string name="settings_backup_webdav_error_conflict">A backup with this name already exists. Try again shortly.</string>
+    <string name="settings_backup_webdav_error_busy">Too many requests to the cloud drive. Wait a few minutes and try again.</string>
+    <string name="settings_backup_webdav_error_http">Cannot reach the cloud drive (HTTP <xliff:g id="status">%1$d</xliff:g>). Try again shortly.</string>
+    <string name="settings_backup_webdav_error">Cannot reach the cloud drive. Try again shortly.</string>
+</resources>
