@@ -1,0 +1,437 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- InstallIntegrityWarning -->
+    <string name="settings_guide_integrity_title">Unofficial installer</string>
+    <string name="settings_guide_integrity_body">This package lacks the official signature and may have been modified. An input method can read what you type. Uninstall this version and reinstall CyIME from the official download page.</string>
+    <string name="settings_guide_integrity_download_action">Download</string>
+
+    <!-- SetupWizardScreen -->
+    <string name="settings_wizard_title">Setup wizard</string>
+    <string name="settings_wizard_intro">Complete the three steps below in order to start typing.</string>
+    <string name="settings_wizard_step1_title">Enable CyIME</string>
+    <string name="settings_wizard_step1_pending">To enable</string>
+    <string name="settings_wizard_step1_desc">Turn on CyIME in the system keyboard list; it\'s checked automatically when you come back.</string>
+    <string name="settings_wizard_step1_action">Enable in system settings</string>
+    <string name="settings_wizard_step2_title">Prepare input schemes</string>
+    <string name="settings_wizard_step2_preparing">Preparing</string>
+    <string name="settings_wizard_step2_error_status">Action needed</string>
+    <string name="settings_wizard_step2_ready">Ready</string>
+    <string name="settings_wizard_step2_pending">To prepare</string>
+    <string name="settings_wizard_preparing_note">Preparing dictionaries; the first time may take a few minutes…</string>
+    <string name="settings_wizard_step_progress">Step <xliff:g id="step">%1$d</xliff:g>/<xliff:g id="total">%2$d</xliff:g>: <xliff:g id="label">%3$s</xliff:g> (<xliff:g id="sec">%4$d</xliff:g> s)</string>
+    <string name="settings_wizard_compiled_dicts">Dictionaries compiled: <xliff:g id="done">%1$d</xliff:g>/<xliff:g id="total">%2$d</xliff:g></string>
+    <string name="settings_wizard_retry_prepare_action">Retry preparation</string>
+    <string name="settings_wizard_next_page_hint">Full pinyin, Double pinyin or Wubi, QWERTY, 14-key or 9-key: the next page asks once this is done.</string>
+    <string name="settings_wizard_other_schemes_action">Choose other schemes (optional)</string>
+    <string name="settings_wizard_step3_title">Switch to CyIME</string>
+    <string name="settings_wizard_step3_switched">Switched</string>
+    <string name="settings_wizard_step3_pending">To switch</string>
+    <string name="settings_wizard_step3_desc">Once enabled and prepared, choose CyIME in the keyboard picker.</string>
+    <string name="settings_wizard_step3_select_action">Select CyIME</string>
+    <string name="settings_wizard_step3_settings_action">Choose CyIME in system settings</string>
+    <string name="settings_wizard_step3_picker_action">Use the keyboard picker anyway</string>
+    <string name="settings_wizard_complete_banner">✓ All set; you can start typing</string>
+    <string name="settings_wizard_start_action">Get started</string>
+    <string name="settings_wizard_finish_pending_action">Start once all three steps are done</string>
+    <string name="settings_wizard_skip_detection_note">Some devices cannot report keyboard status. If CyIME is enabled and working, skip this step.</string>
+    <string name="settings_wizard_skip_detection_action">Skip detection and start</string>
+    <string name="settings_wizard_no_schema_error">Enable at least one input scheme</string>
+    <string name="settings_wizard_prepare_failed_error">Dictionary preparation failed. Try again.</string>
+    <string name="settings_wizard_stall_not_started">Not started yet (waiting for another preparation to finish)</string>
+    <string name="settings_wizard_stall_minutes">Timed out: no progress for <xliff:g id="minutes">%1$d</xliff:g> min</string>
+    <string name="settings_wizard_stall_seconds">Timed out: no progress for <xliff:g id="seconds">%1$d</xliff:g> s</string>
+    <string name="settings_wizard_stall_where">Stopped at: <xliff:g id="where">%1$s</xliff:g></string>
+    <string name="settings_wizard_stall_log_label">Recent log:</string>
+    <string name="settings_wizard_stall_advice_label">What you can do:</string>
+    <string name="settings_wizard_restart_prepare_action">Restart preparation</string>
+    <string name="settings_wizard_export_log_action">Export log</string>
+    <string name="settings_wizard_export_log_subject">CyIME dictionary preparation log - <xliff:g id="file">%1$s</xliff:g></string>
+    <string name="settings_wizard_export_log_failed">Failed to export log: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_wizard_vivo_fallback_hint">On vivo / iQOO (OriginOS) the keyboard picker may be empty. Open system keyboard settings and choose CyIME under “Default keyboard” (or “Current keyboard”); if it\'s not there, go to “Settings → System management (or More settings) → Languages &amp; input → Default keyboard”, or search “Default keyboard” in Settings.</string>
+    <string name="settings_wizard_prep_step_copy">Copying bundled dictionary files</string>
+    <string name="settings_wizard_prep_step_engine">Starting input engine</string>
+    <string name="settings_wizard_prep_step_compile">Compiling dictionaries</string>
+    <string name="settings_wizard_stall_advice_stay">Stay on this page without switching apps: backgrounding may pause CyIME and halt preparation.</string>
+    <string name="settings_wizard_stall_advice_storage">Check free space: less than 300 MB may block copying or compiling dictionaries.</string>
+    <string name="settings_wizard_stall_advice_xiaomi">Xiaomi / Redmi (HyperOS, MIUI): set Battery saver to “No restrictions” and allow auto-start in System Settings › Apps › CyIME.</string>
+    <string name="settings_wizard_stall_advice_oem">Allow background running / unrestricted battery in System Settings › Apps › CyIME.</string>
+    <string name="settings_wizard_stall_advice_other">Set battery usage to “Unrestricted” in System Settings › Apps › CyIME › Battery.</string>
+    <string name="settings_wizard_stall_advice_restart">Then tap “Restart preparation” below: CyIME restarts and resumes; compiled dictionaries won\'t be rebuilt.</string>
+    <string name="settings_wizard_stall_advice_export">Still stuck? Tap “Export log” to send us where it paused.</string>
+
+    <!-- SetupGuideScreen -->
+    <string name="settings_guide_intro">Configure the keyboard and remove unneeded models.</string>
+    <string name="settings_guide_metered_title">Download using mobile data</string>
+    <string name="settings_guide_metered_summary">Download size: <xliff:g id="size">%1$s</xliff:g>. When off, downloads start automatically on Wi-Fi.</string>
+    <string name="settings_guide_applying">Setting up…</string>
+    <string name="settings_guide_apply_action">Apply</string>
+    <string name="settings_guide_redo_note">You can redo this any time.</string>
+
+    <string name="settings_guide_device_phone">phone</string>
+    <string name="settings_guide_device_tablet">tablet</string>
+    <string name="settings_guide_device_heading">This <xliff:g id="device">%1$s</xliff:g></string>
+    <string name="settings_guide_tier_high">High tier</string>
+    <string name="settings_guide_tier_medium">Medium tier</string>
+    <string name="settings_guide_tier_low">Low tier</string>
+    <string name="settings_guide_tier_low_suffix">, saving memory first</string>
+    <string name="settings_guide_fact_ram"><xliff:g id="gb">%1$d</xliff:g> GB RAM</string>
+    <string name="settings_guide_fact_cores"><xliff:g id="cores">%1$d</xliff:g> cores</string>
+    <string name="settings_guide_fact_cpu_ghz">up to <xliff:g id="ghz">%1$s</xliff:g> GHz</string>
+    <string name="settings_guide_fact_cpu_line">CPU benchmark <xliff:g id="line">%1$s</xliff:g></string>
+    <string name="settings_guide_cpu_measured"><xliff:g id="tier">%1$s</xliff:g> · 1-thread <xliff:g id="single">%2$s</xliff:g> · 2-thread <xliff:g id="dual">%3$s</xliff:g></string>
+    <string name="settings_guide_cpu_unmeasured">Not tested</string>
+    <string name="settings_guide_fact_avail_ram">Available memory now <xliff:g id="gb">%1$s</xliff:g></string>
+    <string name="settings_guide_fact_soc">Processor <xliff:g id="soc">%1$s</xliff:g></string>
+    <string name="settings_guide_fact_free_space">Free space <xliff:g id="gb">%1$s</xliff:g></string>
+    <string name="settings_guide_fact_network">Network <xliff:g id="state">%1$s</xliff:g></string>
+    <string name="settings_guide_network_offline">Offline</string>
+    <string name="settings_guide_network_metered">Mobile data</string>
+    <string name="settings_guide_fact_system_lang">System language <xliff:g id="lang">%1$s</xliff:g></string>
+    <string name="settings_guide_perf_card_summary">Key animations, lighting and speech model retention</string>
+
+    <string name="settings_guide_typing_question">Chinese input method</string>
+    <string name="settings_guide_typing_full_pinyin">Full pinyin</string>
+    <string name="settings_guide_typing_full_pinyin_desc">Enter full pinyin, e.g. zhongguo for “<xliff:g id="sample">%1$s</xliff:g>”</string>
+    <string name="settings_guide_typing_double_pinyin">Double pinyin</string>
+    <string name="settings_guide_typing_double_pinyin_desc">Enter two letters per syllable, e.g. vsgo for “<xliff:g id="sample">%1$s</xliff:g>” in Xiaohe. Requires learning the key layout.</string>
+    <string name="settings_guide_typing_wubi">Wubi</string>
+    <string name="settings_guide_typing_wubi_desc">Enter character components without pinyin. <xliff:g id="status">%1$s</xliff:g></string>
+    <string name="settings_guide_wubi_current">Currently using Wubi</string>
+    <string name="settings_guide_wubi_both_installed">Wubi 86 and 98 are both on the <xliff:g id="device">%1$s</xliff:g></string>
+    <string name="settings_guide_wubi_86_installed">Wubi 86 is on the <xliff:g id="device">%1$s</xliff:g></string>
+    <string name="settings_guide_wubi_98_installed">Wubi 98 is on the <xliff:g id="device">%1$s</xliff:g></string>
+    <string name="settings_guide_wubi_need_download">Requires a 1–2 MB Wubi download</string>
+    <string name="settings_guide_typing_keep">Keep current <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_guide_typing_keep_desc">Keep current input method</string>
+
+    <string name="settings_guide_wubi_question">Wubi scheme</string>
+    <string name="settings_guide_wubi_86_title">Wubi 86</string>
+    <string name="settings_guide_wubi_98_title">Wubi 98</string>
+    <string name="settings_guide_wubi_86_desc">The most widely used version; <xliff:g id="where">%1$s</xliff:g></string>
+    <string name="settings_guide_wubi_98_desc">Another set of radicals; includes Traditional characters; <xliff:g id="where">%1$s</xliff:g></string>
+    <string name="settings_guide_wubi_where_installed">on the <xliff:g id="device">%1$s</xliff:g></string>
+    <string name="settings_guide_wubi_where_download">needs download, about <xliff:g id="mb">%1$d</xliff:g> MB</string>
+    <string name="settings_guide_wubi_note">Wubi requires 26 keys. On 14-key and 9-key, several radical groups share a key.</string>
+
+    <string name="settings_guide_dp_example">“Shuangpin” is typed <xliff:g id="example">%1$s</xliff:g></string>
+    <string name="settings_guide_dp_example_custom">“Shuangpin” is typed <xliff:g id="example">%1$s</xliff:g> (custom)</string>
+
+    <string name="settings_guide_kb_qwerty">QWERTY</string>
+    <string name="settings_guide_kb_14">14-key</string>
+    <string name="settings_guide_kb_t9">9-key</string>
+    <string name="settings_guide_kb_fallback">Keyboard</string>
+    <string name="settings_guide_kb_qwerty_desc">One letter per key in a standard computer layout</string>
+    <string name="settings_guide_kb_qwerty_dp_desc">One letter per key in a standard computer layout; two keys per character</string>
+    <string name="settings_guide_kb_14_desc">Two letters per key. Tap to compose or swipe sideways to select a letter.</string>
+    <string name="settings_guide_kb_t9_desc">Use the corresponding number keys for one-handed input</string>
+    <string name="settings_guide_kb_t9_dp_desc">Press two number keys per double pinyin syllable for one-handed input</string>
+    <string name="settings_guide_kb_keep_desc">Don\'t change keyboard</string>
+    <string name="settings_guide_kb_switch_note">Switch layouts at any time under Input method on the keyboard.</string>
+    <string name="settings_guide_kb_dp_qwerty_only_note"><xliff:g id="name">%1$s</xliff:g> is QWERTY only (ing is on the semicolon key, which 14-key and 9-key don\'t have).</string>
+    <string name="settings_guide_kb_dp_generic_name">This double pinyin</string>
+
+    <string name="settings_guide_fuzzy_question">Which sounds should be matched together?</string>
+    <string name="settings_guide_fuzzy_note">Match similar sounds in full pinyin on 26-key, 14-key and 9-key.</string>
+    <string name="settings_guide_fuzzy_none_title">I can tell them apart</string>
+    <string name="settings_guide_fuzzy_none_desc">Match standard pinyin only</string>
+    <string name="settings_guide_fuzzy_retroflex_title">Flat/retroflex: z/zh, c/ch, s/sh</string>
+    <string name="settings_guide_fuzzy_retroflex_example">zi also matches zhi; si also matches shi</string>
+    <string name="settings_guide_fuzzy_nl_title">n and l</string>
+    <string name="settings_guide_fuzzy_nl_example">nan also matches lan; lan also matches nan</string>
+    <string name="settings_guide_fuzzy_nasal_title">Front/back nasals: an/ang, en/eng, in/ing</string>
+    <string name="settings_guide_fuzzy_nasal_example">fan also matches fang; xin also matches xing</string>
+    <string name="settings_guide_fuzzy_fh_title">f and h</string>
+    <string name="settings_guide_fuzzy_fh_example">fu also matches hu; hu also matches fu</string>
+
+    <string name="settings_guide_right_key_question">Right-side candidate bar button</string>
+    <string name="settings_guide_right_key_expand">Default</string>
+    <string name="settings_guide_right_key_close">Classic</string>
+    <string name="settings_guide_right_key_hide">Hide on right</string>
+    <string name="settings_guide_right_key_gesture_note"><xliff:g id="device">%1$s</xliff:g> uses gesture navigation. Choose Classic or Hide on right to dismiss the keyboard easily. Change in Settings → Candidates.</string>
+    <string name="settings_guide_right_key_three_btn_note"><xliff:g id="device">%1$s</xliff:g> uses 3-button navigation. Keep Default and use Back to dismiss the keyboard. Change in Settings → Candidates.</string>
+    <string name="settings_guide_right_key_unknown_note">Use Default with navigation buttons, or Classic or Hide on right with gestures. Change in Settings → Candidates.</string>
+
+    <string name="settings_guide_t9_question">Use 9-key input?</string>
+    <string name="settings_guide_t9_yes_title">Use 9-key</string>
+    <string name="settings_guide_t9_yes_desc">Uses the sentence model to improve 9-key long-sentence suggestions</string>
+    <string name="settings_guide_t9_no_title">No 9-key</string>
+    <string name="settings_guide_t9_no_pinyin_desc">Use 26-key, 14-key or handwriting. Pinyin still uses the sentence model</string>
+    <string name="settings_guide_t9_no_other_desc">Use 26-key, 14-key or handwriting without keeping the sentence model</string>
+
+    <string name="settings_guide_sentence_question">Sentence model version</string>
+    <string name="settings_guide_sentence_lite_title">Lite<xliff:g id="size">%1$s</xliff:g> (recommended)</string>
+    <string name="settings_guide_sentence_lite_desc">Smaller download for everyday typing</string>
+    <string name="settings_guide_sentence_full_title">Full<xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_sentence_full_desc">Higher accuracy on 9-key and 14-key; download over Wi-Fi</string>
+    <string name="settings_guide_sentence_note">The sentence model improves long-sentence suggestions for 9-key, 14-key, 26-key and double pinyin.</string>
+
+    <string name="settings_guide_voice_question">Speech input mode</string>
+    <string name="settings_guide_voice_often_title">Text as you speak</string>
+    <string name="settings_guide_voice_often_desc">Show text as you speak, then correct and punctuate at pauses</string>
+    <string name="settings_guide_voice_sometimes_title">Text after pauses</string>
+    <string name="settings_guide_voice_sometimes_desc">Show punctuated text after each sentence with a smaller model</string>
+    <string name="settings_guide_voice_never_title">No voice</string>
+    <string name="settings_guide_voice_never_desc">Disable dictation and keep only speech models required for captions</string>
+
+    <string name="settings_guide_caption_question">Enable captions?</string>
+    <string name="settings_guide_caption_icon_fixed">Keep the Captions shortcut on home screen</string>
+    <string name="settings_guide_caption_icon_exists">Captions shortcut already on the home screen</string>
+    <string name="settings_guide_caption_icon_add">Confirm the system prompt to add a Captions shortcut</string>
+    <string name="settings_guide_caption_yes_title">Use captions</string>
+    <string name="settings_guide_caption_yes_desc"><xliff:g id="icon">%1$s</xliff:g>. Also available from the keyboard menu. Keeps speaker recognition model<xliff:g id="size">%2$s</xliff:g></string>
+    <string name="settings_guide_caption_no_title">No captions</string>
+    <string name="settings_guide_caption_no_desc_shortcut">No shortcut will be added; existing shortcuts gray out and can be removed by holding. Removes speaker model. Reinstall Captions under Settings → Extensions → Plugins.</string>
+    <string name="settings_guide_caption_no_desc_plain">Removes speaker recognition model. Reinstall Captions under Settings → Extensions → Plugins.</string>
+    <string name="settings_guide_caption_note">Captions shows what people around you say in large text in real time, ideal for meetings, classes or talking with hard-of-hearing people.</string>
+
+    <string name="settings_guide_memory_question">Memory usage</string>
+    <string name="settings_guide_memory_saver_title">Reduce memory usage</string>
+    <string name="settings_guide_memory_saver_desc">Keep essential models, use the lite sentence model and release idle speech models promptly</string>
+    <string name="settings_guide_memory_auto_title">Automatic</string>
+    <string name="settings_guide_memory_auto_desc">Choose automatically based on <xliff:g id="device">%1$s</xliff:g> performance</string>
+    <string name="settings_guide_memory_extras_note">Turn off these features to save memory</string>
+    <string name="settings_guide_memory_extra_turn_off">Turn off <xliff:g id="title">%1$s</xliff:g></string>
+    <string name="settings_guide_memory_extra_mb_suffix">; memory +<xliff:g id="mb">%1$d</xliff:g> MB</string>
+    <string name="settings_guide_memory_storage_note">See usage in Settings → About → Storage.</string>
+
+    <string name="settings_guide_input_changes_heading">Input method changes</string>
+    <string name="settings_guide_hide_dp_title">Scheme bar keeps only what you use</string>
+    <string name="settings_guide_keep_heading">Recommended to keep</string>
+    <string name="settings_guide_remove_heading">Can be deleted</string>
+    <string name="settings_guide_model_name_in_settings">Called “<xliff:g id="name">%1$s</xliff:g>” in settings</string>
+    <string name="settings_guide_model_name_in_settings_period">Called “<xliff:g id="name">%1$s</xliff:g>” in settings.</string>
+    <string name="settings_guide_source_on_phone">On the <xliff:g id="device">%1$s</xliff:g>\n<xliff:g id="size">%2$s</xliff:g></string>
+    <string name="settings_guide_source_in_package">Restore from installer\n<xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_source_download">Download\n<xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_remove_phone_saving">Deleting saves <xliff:g id="size">%1$s</xliff:g>.</string>
+    <string name="settings_guide_remove_package_saving">Not extracting from the installer saves <xliff:g id="size">%1$s</xliff:g>.</string>
+
+    <string name="settings_guide_result_heading">✓ Set up as recommended</string>
+    <string name="settings_guide_result_removed">Removed <xliff:g id="count">%1$d</xliff:g> unused models and freed <xliff:g id="size">%2$s</xliff:g>.</string>
+    <string name="settings_guide_result_wait_wifi"><xliff:g id="kinds">%1$s</xliff:g> requires <xliff:g id="size">%2$s</xliff:g>. Download will start on Wi-Fi.</string>
+    <string name="settings_guide_result_downloading">Downloading <xliff:g id="kinds">%1$s</xliff:g> (<xliff:g id="size">%2$s</xliff:g>) in the background. Available when complete.</string>
+    <string name="settings_guide_result_unpacking">Extracting <xliff:g id="kinds">%1$s</xliff:g> from package. Available when complete.</string>
+    <string name="settings_guide_result_failed">Could not remove these models: <xliff:g id="items">%1$s</xliff:g>. Retry under Extensions → Installed models.</string>
+
+    <string name="settings_guide_more_title">More settings</string>
+    <string name="settings_guide_more_entry_summary">Optional settings for glide typing, corner labels, deletion, font size, sounds and vibration</string>
+    <string name="settings_guide_more_applied_heading">✓ Applied</string>
+    <string name="settings_guide_more_intro">Current settings are selected. Changes take effect immediately.</string>
+    <string name="settings_guide_more_clipboard_sync_title">Clipboard sync</string>
+    <string name="settings_guide_more_clipboard_sync_summary">Sync clipboard contents across phones, computers and tablets</string>
+    <string name="settings_guide_more_resize_title">Keyboard size &amp; position</string>
+    <string name="settings_guide_more_resize_summary">Drag to adjust keyboard height, width and position</string>
+
+    <string name="settings_guide_more_glide_heading">Glide typing</string>
+    <string name="settings_guide_more_glide_locked"><xliff:g id="lock">%1$s</xliff:g>: dragging currently moves the cursor. Assign cursor movement to holding Space or disable drag to move cursor in Settings → Input → Keys and gestures before enabling glide typing.</string>
+    <string name="settings_guide_more_glide_off_title">No glide typing</string>
+    <string name="settings_guide_more_glide_off_desc">Tap individual keys</string>
+    <string name="settings_guide_more_glide_en_title">English glide only</string>
+    <string name="settings_guide_more_glide_en_desc">Glide over letters on English 26-key; swipes on letter keys glide words, and hints use hold</string>
+    <string name="settings_guide_more_glide_zh_title">Chinese glide only</string>
+    <string name="settings_guide_more_glide_zh_desc">Glide to enter full or double pinyin on 26-key; swipes on letter keys glide words, and hints use hold</string>
+    <string name="settings_guide_more_glide_both_title">Glide for Chinese &amp; English</string>
+    <string name="settings_guide_more_glide_both_desc">Glide English words, full pinyin or double pinyin on 26-key; swipes on letter keys glide words, and hints use hold</string>
+
+    <string name="settings_guide_more_corner_locked_heading">Corner symbols on keys</string>
+    <string name="settings_guide_more_corner_locked_note">Glide typing is on. Hold a key to enter its corner symbol.</string>
+    <string name="settings_guide_more_corner_heading">Corner symbol input</string>
+    <string name="settings_guide_more_corner_swipe_desc"><xliff:g id="upper">%1$s</xliff:g> for the upper symbol and <xliff:g id="lower">%2$s</xliff:g> for the lower symbol. Holding has no action.</string>
+    <string name="settings_guide_more_corner_bubble_desc"><xliff:g id="upper">%1$s</xliff:g> for the upper symbol and <xliff:g id="lower">%2$s</xliff:g> for the lower symbol. Hold for case variants or accented vowels.</string>
+    <string name="settings_guide_more_corner_long_desc">Hold for the upper symbol and <xliff:g id="lower">%1$s</xliff:g> for the lower symbol. Hold a 9-key button for a number.</string>
+
+    <string name="settings_guide_more_swipe_dir_heading">Swipe direction</string>
+    <string name="settings_guide_more_swipe_dir_down_top_title">Swipe down for top hint</string>
+    <string name="settings_guide_more_swipe_dir_down_top_desc">Swipe up for bottom hint; delete key: <xliff:g id="del">%1$s</xliff:g></string>
+    <string name="settings_guide_more_swipe_dir_up_top_title">Swipe up for top hint</string>
+    <string name="settings_guide_more_swipe_dir_up_top_desc">Swipe down for bottom hint; delete key: <xliff:g id="del">%1$s</xliff:g></string>
+    <string name="settings_guide_more_delete_swipe_up_clear">swipe up to clear, down to undo</string>
+    <string name="settings_guide_more_delete_swipe_down_clear">swipe down to clear, up to undo</string>
+    <string name="settings_guide_more_swipe_dir_note">Corresponds to Reverse vertical swipes in Settings.</string>
+
+    <string name="settings_guide_more_cancel_question">Show cancel key on left of candidate bar?</string>
+    <string name="settings_guide_more_cancel_yes_title">Show</string>
+    <string name="settings_guide_more_cancel_yes_desc">Tap the leftmost arrow to cancel input</string>
+    <string name="settings_guide_more_cancel_no_title">Hide</string>
+    <string name="settings_guide_more_cancel_no_desc">Hide the cancel key to make room for candidates</string>
+
+    <string name="settings_guide_more_space_heading">Hold Space</string>
+    <string name="settings_guide_more_space_cursor_desc">Hold Space and swipe sideways to move the cursor</string>
+    <string name="settings_guide_more_space_repeat_desc">Insert repeated spaces</string>
+    <string name="settings_guide_more_space_voice_desc">Hold Space to dictate and release to insert text</string>
+    <string name="settings_guide_more_space_voice_need_stt">Hold Space to dictate and release to insert text. Enable Speech to text first</string>
+
+    <string name="settings_guide_more_delete_heading">Backspace with predictions</string>
+    <string name="settings_guide_more_delete_dismiss_title">Dismiss predictions first</string>
+    <string name="settings_guide_more_delete_dismiss_desc">Press again to delete text</string>
+    <string name="settings_guide_more_delete_direct_title">Backspace deletes right away</string>
+    <string name="settings_guide_more_delete_direct_desc">Press once to delete text</string>
+
+    <string name="settings_guide_more_clear_heading">When delete key <xliff:g id="dir">%1$s</xliff:g> clears</string>
+    <string name="settings_guide_more_clear_all_title">Clear whole field</string>
+    <string name="settings_guide_more_clear_all_desc">Clears text before and after the cursor; <xliff:g id="undo">%1$s</xliff:g> right after to undo</string>
+    <string name="settings_guide_more_clear_before_title">Clear before cursor only</string>
+    <string name="settings_guide_more_clear_before_desc">Keep text after the cursor</string>
+
+    <string name="settings_guide_more_text_size_heading">Text size</string>
+    <string name="settings_guide_more_text_size_standard">Standard</string>
+    <string name="settings_guide_more_text_size_large">Large text</string>
+    <string name="settings_guide_more_text_size_custom">Keep current</string>
+    <string name="settings_guide_more_text_size_desc">Candidates <xliff:g id="cand">%1$d</xliff:g>, key labels <xliff:g id="pct">%2$d</xliff:g>%%</string>
+    <string name="settings_guide_more_text_size_sample">Abc 123</string>
+
+    <string name="settings_guide_more_feedback_heading">Key sound and vibration</string>
+    <string name="settings_guide_more_feedback_both">Sound and vibration</string>
+    <string name="settings_guide_more_feedback_vibrate">Vibration only</string>
+    <string name="settings_guide_more_feedback_sound">Sound only</string>
+    <string name="settings_guide_more_feedback_none">All off</string>
+
+    <string name="settings_guide_more_glass_question">Enable the glass effect?</string>
+    <string name="settings_guide_more_glass_off_desc">Opaque keyboard</string>
+    <string name="settings_guide_more_glass_on_title">Glass effect</string>
+    <string name="settings_guide_more_glass_on_desc">Translucent keyboard showing what\'s behind</string>
+    <string name="settings_guide_more_glass_on_cost_desc">Translucent keyboard showing what\'s behind. <xliff:g id="cost">%1$s</xliff:g></string>
+
+    <string name="settings_guide_more_punct_question">Add punctuation automatically during dictation?</string>
+    <string name="settings_guide_more_punct_off_title">Don\'t add automatically</string>
+    <string name="settings_guide_more_punct_off_desc">Insert spaces at pauses and keep dictated punctuation</string>
+    <string name="settings_guide_more_punct_on_title">Auto punctuation</string>
+    <string name="settings_guide_more_punct_on_desc">Keep punctuation added by the recognition model</string>
+
+    <!-- SetupGuidePlan / SetupMore UI mapping strings -->
+    <string name="settings_guide_plan_model_sensevoice_title">Speech: text after pauses</string>
+    <string name="settings_guide_plan_model_paraformer_title">Speech: text as you speak</string>
+    <string name="settings_guide_plan_model_xasr_title">Sentence finalizing (Chinese)</string>
+    <string name="settings_guide_plan_model_zipformer_title">Legacy Chinese text-as-you-speak</string>
+    <string name="settings_guide_plan_model_zipformer_ja_title">Japanese speech model</string>
+    <string name="settings_guide_plan_model_speaker_title">Captions: speaker recognition</string>
+    <string name="settings_guide_plan_model_ngram_full_title">Sentence model (full)</string>
+    <string name="settings_guide_plan_model_ngram_small_title">Sentence model (compact)</string>
+    <string name="settings_guide_plan_model_ngram_lite_title">Sentence model (lite)</string>
+    <string name="settings_guide_plan_model_grammar_title">9-key grammar boost (old)</string>
+    <string name="settings_guide_plan_model_handwriting_title">Handwriting recognition</string>
+
+    <string name="settings_guide_plan_model_name_speaker">Voiceprint model</string>
+    <string name="settings_guide_plan_model_name_grammar">9-key grammar boost</string>
+    <string name="settings_guide_plan_model_name_handwriting">Handwriting model</string>
+
+    <string name="settings_guide_plan_kind_voice">Speech</string>
+    <string name="settings_guide_plan_kind_caption">Captions</string>
+    <string name="settings_guide_plan_kind_sentence">Sentence</string>
+    <string name="settings_guide_plan_kind_handwriting">Handwriting</string>
+    <string name="settings_guide_plan_kinds_suffix"><xliff:g id="kinds">%1$s</xliff:g> model</string>
+
+    <string name="settings_guide_plan_extra_glass_title">Glass effect</string>
+    <string name="settings_guide_plan_extra_glass_loss">Keyboard is no longer translucent</string>
+    <string name="settings_guide_plan_extra_glide_en_title">English glide typing</string>
+    <string name="settings_guide_plan_extra_glide_en_loss">English can only be typed key by key</string>
+    <string name="settings_guide_plan_extra_rare_title">Rare characters</string>
+    <string name="settings_guide_plan_extra_rare_loss">Hide rare characters in candidates</string>
+    <string name="settings_guide_plan_extra_glide_zh_title">Chinese glide typing</string>
+    <string name="settings_guide_plan_extra_glide_zh_loss">Chinese can only be typed key by key</string>
+    <string name="settings_guide_plan_extra_glide_t9_title">9-key glide typing</string>
+    <string name="settings_guide_plan_extra_glide_t9_loss">9-key can only be typed key by key</string>
+    <string name="settings_guide_plan_extra_trad_title">Traditional output</string>
+    <string name="settings_guide_plan_extra_trad_loss">Output Simplified Chinese</string>
+    <string name="settings_guide_plan_extra_emoji_title">Emoji in candidates</string>
+    <string name="settings_guide_plan_extra_emoji_loss">Candidates no longer include emoji; emoji panel still works</string>
+    <string name="settings_guide_plan_extra_glow_title">Key glow</string>
+    <string name="settings_guide_plan_extra_glow_loss">Keys no longer light up when pressed</string>
+    <string name="settings_guide_plan_extra_hw_live_title">Recognize while writing</string>
+    <string name="settings_guide_plan_extra_hw_live_loss">Text appears only after you pause</string>
+    <string name="settings_guide_plan_extra_bubble_title">Key press popup</string>
+    <string name="settings_guide_plan_extra_bubble_loss">No enlarged letter pops up above letter keys</string>
+    <string name="settings_guide_plan_extra_bg_motion_title">Animated background</string>
+    <string name="settings_guide_plan_extra_bg_motion_loss">Image backgrounds no longer pan and zoom</string>
+
+    <string name="settings_guide_plan_keep_sensevoice_caption">Captions use it to hear other people.</string>
+    <string name="settings_guide_plan_keep_sensevoice_stream">After you stop, it re-recognizes the last sentence to fix typos and add punctuation.</string>
+    <string name="settings_guide_plan_keep_sensevoice_plain">Text appears after each pause with automatic punctuation; supports Chinese, English, Japanese and Cantonese.</string>
+    <string name="settings_guide_plan_keep_paraformer_voice">Text appears as you speak.</string>
+    <string name="settings_guide_plan_keep_paraformer_caption">Generates live captions.</string>
+    <string name="settings_guide_plan_keep_xasr">Downloaded and kept. Pick it under After speaking in voice settings to finalize whole sentences.</string>
+    <string name="settings_guide_plan_keep_ja">You already chose it for Japanese, so it\'s kept.</string>
+    <string name="settings_guide_plan_keep_speaker">Tells who is speaking in captions.</string>
+    <string name="settings_guide_plan_keep_ngram_full">Ranks whole sentences by common phrasing across 9-key, 14-key, 26-key and double pinyin.</string>
+    <string name="settings_guide_plan_keep_ngram_small">Supports 9-key, 14-key, 26-key and double pinyin; uses about 49 MB.</string>
+    <string name="settings_guide_plan_keep_ngram_lite">Supports 9-key, 14-key, 26-key and double pinyin; uses 24 MB.</string>
+    <string name="settings_guide_plan_keep_handwriting">Needed for handwriting input; uses 7 MB.</string>
+
+    <string name="settings_guide_plan_saver_paraformer">Save memory: use “text after pauses” first. You can download text-as-you-speak later in voice settings.</string>
+    <string name="settings_guide_plan_saver_xasr">Save memory: remove sentence finalizing model (136 MB). Re-download anytime in voice settings.</string>
+    <string name="settings_guide_plan_saver_ngram">Save memory by using the lite sentence model (24 MB).</string>
+
+    <string name="settings_guide_plan_remove_unused_voice">You don\'t use voice or captions.</string>
+    <string name="settings_guide_plan_remove_paraformer_pause">“Text after pauses” doesn\'t need this model.</string>
+    <string name="settings_guide_plan_remove_xasr_caption_only">Captions only; this isn\'t needed.</string>
+    <string name="settings_guide_plan_remove_xasr_space">Low storage. Removing frees 136 MB; sentence finalizing still works.</string>
+    <string name="settings_guide_plan_remove_zipformer">Does the same job as “text as you speak”.</string>
+    <string name="settings_guide_plan_remove_ja_fallback">Japanese works with “text after pauses”.</string>
+    <string name="settings_guide_plan_remove_ja_unused">You don\'t use Japanese.</string>
+    <string name="settings_guide_plan_remove_speaker">You don\'t use captions.</string>
+    <string name="settings_guide_plan_remove_no_pinyin">You don\'t type pinyin.</string>
+    <string name="settings_guide_plan_remove_other_ngram">Only the selected sentence model version is kept.</string>
+    <string name="settings_guide_plan_remove_grammar">Replaced by the sentence model.</string>
+
+    <string name="settings_guide_plan_size_unchanged">Models now use <xliff:g id="now">%1$s</xliff:g>; nothing to download or delete.</string>
+    <string name="settings_guide_plan_size_download">download <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_plan_size_unpack">extract <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_plan_size_remove">delete <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_plan_size_summary">Models now use <xliff:g id="now">%1$s</xliff:g>. Plan will <xliff:g id="steps">%2$s</xliff:g>, totaling <xliff:g id="after">%3$s</xliff:g><xliff:g id="saved">%4$s</xliff:g></string>
+    <string name="settings_guide_plan_size_less_suffix"> (<xliff:g id="diff">%1$s</xliff:g> less than now).</string>
+    <string name="settings_guide_plan_note_light">This <xliff:g id="device">%1$s</xliff:g> (<xliff:g id="mem">%2$s</xliff:g>) may lag with two speech models; “text after pauses” is used first.</string>
+    <string name="settings_guide_plan_note_mem_unavailable">memory unknown</string>
+    <string name="settings_guide_plan_note_saver_streaming">Memory saver enabled: using “text after pauses” first saves 226 MB.</string>
+    <string name="settings_guide_plan_note_tight_streaming"><xliff:g id="device">%1$s</xliff:g> has under 3 GB free; using “text after pauses” first saves 226 MB.</string>
+    <string name="settings_guide_plan_note_downgraded"><xliff:g id="device">%1$s</xliff:g> has only <xliff:g id="free">%2$s</xliff:g> free; a smaller setup was chosen.</string>
+    <string name="settings_guide_plan_note_offline">Offline. The <xliff:g id="size">%1$s</xliff:g> download will start when connected.</string>
+    <string name="settings_guide_plan_note_metered">Using mobile data. The <xliff:g id="size">%1$s</xliff:g> download will start on Wi-Fi.</string>
+    <string name="settings_guide_plan_note_in_package">Only removes the unpacked copy; it can be restored from the installer anytime.</string>
+    <string name="settings_guide_plan_note_voice_idle">Speech unloads after <xliff:g id="min">%1$d</xliff:g> idle min; slightly slower to start next time.</string>
+    <string name="settings_guide_plan_note_turn_off_mem">Turn off <xliff:g id="items">%1$s</xliff:g>, saving about <xliff:g id="mb">%2$d</xliff:g> MB RAM per Performance &amp; battery. Re-enable each in Settings.</string>
+    <string name="settings_guide_plan_note_turn_off">Turn off <xliff:g id="items">%1$s</xliff:g>. Re-enable each in Settings.</string>
+
+    <string name="settings_guide_plan_input_download_wubi">Download <xliff:g id="name">%1$s</xliff:g> (about <xliff:g id="mb">%2$d</xliff:g> MB, needs internet), then enable in scheme bar.</string>
+    <string name="settings_guide_plan_input_switch_qwerty">Chinese QWERTY switches to <xliff:g id="name">%1$s</xliff:g>.</string>
+    <string name="settings_guide_plan_input_switch_other">Chinese changes to <xliff:g id="kb">%1$s</xliff:g> using <xliff:g id="name">%2$s</xliff:g>.</string>
+    <string name="settings_guide_plan_input_enable_wubi">Enable <xliff:g id="name">%1$s</xliff:g> in the scheme bar and switch to Chinese QWERTY; current layout stays the same.</string>
+    <string name="settings_guide_plan_input_keep_way">Typing method stays <xliff:g id="name">%1$s</xliff:g>.</string>
+    <string name="settings_guide_plan_input_hide_dp">Hide <xliff:g id="count">%1$d</xliff:g> unused double pinyin schemes: <xliff:g id="names">%2$s</xliff:g>. Re-enable in Settings → Double pinyin.</string>
+    <string name="settings_guide_plan_input_fuzzy_on">Turn on fuzzy pinyin: <xliff:g id="title">%1$s</xliff:g>.</string>
+    <string name="settings_guide_plan_input_fuzzy_off">Turn off fuzzy pinyin: <xliff:g id="title">%1$s</xliff:g>.</string>
+    <string name="settings_guide_plan_input_key_hints_on">Turn on double pinyin key hints to show zh, ch, sh and finals on QWERTY keys.</string>
+    <string name="settings_guide_plan_input_caption_on">Install the Captions plugin and add a home-screen shortcut after system confirmation.</string>
+    <string name="settings_guide_plan_input_caption_off">Turn off the home-screen Captions shortcut. Hold the grayed icon to remove it.</string>
+    <string name="settings_guide_plan_result_right_key">Right-side candidate bar button set to “<xliff:g id="name">%1$s</xliff:g>”.</string>
+    <string name="settings_guide_plan_result_turn_off">Turned off to save memory: <xliff:g id="items">%1$s</xliff:g>.</string>
+
+    <string name="settings_guide_more_change_glide_off">Turned off glide typing.</string>
+    <string name="settings_guide_more_change_glide_on">Glide typing set to “<xliff:g id="title">%1$s</xliff:g>”.</string>
+    <string name="settings_guide_more_change_corner_glide">Glide typing enabled; corner symbols set to hold.</string>
+    <string name="settings_guide_more_change_corner">Corner symbol input set to “<xliff:g id="label">%1$s</xliff:g>”.</string>
+    <string name="settings_guide_more_change_reverse_on">Turned on “Reverse vertical swipes”: swipe up for top hint, down for bottom hint; delete key reversed too.</string>
+    <string name="settings_guide_more_change_reverse_off">Turned off “Reverse vertical swipes”: swipe down for top hint, up for bottom hint.</string>
+    <string name="settings_guide_more_change_cancel_on">Turned on cancel key on the left of the candidate bar.</string>
+    <string name="settings_guide_more_change_cancel_off">Hid cancel key; candidates start from the left.</string>
+    <string name="settings_guide_more_change_space">Hold Space action set to “<xliff:g id="label">%1$s</xliff:g>”.</string>
+    <string name="settings_guide_more_change_delete_direct">Turned on “Backspace deletes right away”.</string>
+    <string name="settings_guide_more_change_delete_dismiss">Turned off “Backspace deletes right away”: first press dismisses predictions.</string>
+    <string name="settings_guide_more_change_clear_before">Turned on “Clear before cursor only”.</string>
+    <string name="settings_guide_more_change_clear_all">Delete-key clear now clears the whole field.</string>
+    <string name="settings_guide_more_change_text_size">Text size set to <xliff:g id="title">%1$s</xliff:g>: candidates <xliff:g id="cand">%2$d</xliff:g>, key labels <xliff:g id="pct">%3$d</xliff:g>%%.</string>
+    <string name="settings_guide_more_change_feedback">Key sound and vibration set to “<xliff:g id="title">%1$s</xliff:g>”.</string>
+    <string name="settings_guide_more_change_glass_on">Turned on “Glass effect”.</string>
+    <string name="settings_guide_more_change_glass_off">Turned off “Glass effect”.</string>
+    <string name="settings_guide_more_change_punct_on">Turned on “Auto punctuation” for voice input.</string>
+    <string name="settings_guide_more_change_punct_off">Turned off “Auto punctuation” for voice input.</string>
+
+    <string name="settings_guide_apply_fail_fuzzy">Fuzzy pinyin not changed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_guide_apply_fail_wubi_offline"><xliff:g id="name">%1$s</xliff:g> scheme not downloaded: offline. Come back when online, or get it in Extensions → Schemes.</string>
+    <string name="settings_guide_apply_fail_wubi_install"><xliff:g id="name">%1$s</xliff:g> scheme wasn\'t installed (<xliff:g id="reason">%2$s</xliff:g>). Get it in Extensions → Schemes.</string>
+    <string name="settings_guide_apply_fail_download">Download failed</string>
+    <string name="settings_guide_apply_fail_t9_dp">9-key double pinyin not enabled: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_guide_apply_fail_dp">Double pinyin not enabled: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_guide_apply_fail_deploy">Scheme deployment failed. Go to Settings → Installed schemes and tap “Redeploy (repair)”.</string>
+    <string name="settings_guide_apply_fail_caption_install">Captions plugin install failed. Reinstall in Settings → Extensions → Plugins.</string>
+    <string name="settings_guide_apply_fail_caption_icon">Home-screen Captions icon not changed. Toggle it in Settings → Extensions → Plugins → Captions.</string>
+</resources>

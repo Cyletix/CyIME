@@ -198,6 +198,7 @@ data class SetupPlan(
     val voiceIdleMinutes: Int? = null,
     /** 有内存焦虑时要关掉的功能；没答“有”时为空。 */
     val turnOff: List<MemoryExtra> = emptyList(),
+    val downgradedSpace: Boolean = false,
 ) {
     val downloadBytes: Long get() = keep.filter { it.source == SetupSource.DOWNLOAD }.sumOf { it.bytes }
     val freedBytes: Long get() = remove.filter { it.source == SetupSource.ON_PHONE }.sumOf { it.bytes }
@@ -477,6 +478,7 @@ object SetupGuidePlanner {
         }
         fun downloadBytes() = needed().filterNot(::available).sumOf { facts.sizes[it] ?: 0L }
 
+        var downgraded = false
         // 要下载的放不下：按“少了影响最小”的顺序换成更省空间的。
         if (free != null) {
             val steps = listOf(
@@ -485,7 +487,6 @@ object SetupGuidePlanner {
                 { if (t9Model == CandidateModelCatalog.NGRAM && !available(CandidateModelCatalog.NGRAM)) {
                     t9Model = CandidateModelCatalog.NGRAM_LITE; true } else false },
             )
-            var downgraded = false
             for (step in steps) {
                 if (free - downloadBytes() >= RESERVE_AFTER_DOWNLOAD) break
                 if (step()) downgraded = true
@@ -530,7 +531,7 @@ object SetupGuidePlanner {
             (turnOff.mapNotNull { it.memoryMb }.sum().takeIf { it >= 1 }?.let { "，按「性能与省电」里的表约省 ${it.roundToInt()} MB 内存" } ?: "") +
             "。以后想开，在设置里各自的开关打开。"
         return SetupPlan(answers, answers.voice != VoiceUse.NEVER, voiceMode, t9Model, keep, remove, notes,
-            inputPlan(facts, answers), voiceIdle, turnOff)
+            inputPlan(facts, answers), voiceIdle, turnOff, downgraded)
     }
 
     private fun keepReason(id: String, facts: SetupFacts, answers: SetupAnswers, streaming: Boolean): String = when (id) {

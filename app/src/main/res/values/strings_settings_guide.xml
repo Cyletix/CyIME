@@ -1,0 +1,438 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- InstallIntegrityWarning -->
+    <string name="settings_guide_integrity_title">非官方安装包</string>
+    <string name="settings_guide_integrity_body">当前安装包未经官方签名，可能已被修改。输入法可读取输入内容，卸载此版本并从官方下载页重新安装 CyIME 更安全。</string>
+    <string name="settings_guide_integrity_download_action">去下载</string>
+
+    <!-- SetupWizardScreen -->
+    <string name="settings_wizard_title">设置向导</string>
+    <string name="settings_wizard_intro">按顺序完成下面三项后开始输入。</string>
+    <string name="settings_wizard_step1_title">启用 CyIME</string>
+    <string name="settings_wizard_step1_pending">待启用</string>
+    <string name="settings_wizard_step1_desc">在系统输入法列表中打开 CyIME，返回后会自动检查。</string>
+    <string name="settings_wizard_step1_action">去系统设置启用</string>
+    <string name="settings_wizard_step2_title">准备输入方案</string>
+    <string name="settings_wizard_step2_preparing">准备中</string>
+    <string name="settings_wizard_step2_error_status">需要处理</string>
+    <string name="settings_wizard_step2_ready">已就绪</string>
+    <string name="settings_wizard_step2_pending">待准备</string>
+    <string name="settings_wizard_preparing_note">正在准备词库，首次使用可能需要几分钟…</string>
+    <string name="settings_wizard_step_progress">第 <xliff:g id="step">%1$d</xliff:g>/<xliff:g id="total">%2$d</xliff:g> 步：<xliff:g id="label">%3$s</xliff:g>（<xliff:g id="sec">%4$d</xliff:g> 秒）</string>
+    <string name="settings_wizard_compiled_dicts">已编译词典 <xliff:g id="done">%1$d</xliff:g>/<xliff:g id="total">%2$d</xliff:g></string>
+    <string name="settings_wizard_retry_prepare_action">重试准备</string>
+    <string name="settings_wizard_next_page_hint">用全拼、双拼还是五笔，26 键、14 键还是九键，完成后下一页会问你。</string>
+    <string name="settings_wizard_other_schemes_action">选择其他方案(可选)</string>
+    <string name="settings_wizard_step3_title">切换到 CyIME</string>
+    <string name="settings_wizard_step3_switched">已切换</string>
+    <string name="settings_wizard_step3_pending">待切换</string>
+    <string name="settings_wizard_step3_desc">启用并准备完成后，在输入法选择器中选中 CyIME。</string>
+    <string name="settings_wizard_step3_select_action">选择 CyIME</string>
+    <string name="settings_wizard_step3_settings_action">去系统设置选择 CyIME</string>
+    <string name="settings_wizard_step3_picker_action">仍用输入法选择框</string>
+    <string name="settings_wizard_complete_banner">✓ 设置成功，可以开始输入了</string>
+    <string name="settings_wizard_start_action">开始使用</string>
+    <string name="settings_wizard_finish_pending_action">完成三项后开始使用</string>
+    <string name="settings_wizard_skip_detection_note">部分设备无法读取启用状态。若已在系统设置中启用 CyIME 且可正常输入，可跳过此步骤。</string>
+    <string name="settings_wizard_skip_detection_action">跳过检测并开始使用</string>
+    <string name="settings_wizard_no_schema_error">至少启用一个输入方案</string>
+    <string name="settings_wizard_prepare_failed_error">词库准备失败，重试一次</string>
+    <string name="settings_wizard_stall_not_started">还没开始（在等另一项准备结束）</string>
+    <string name="settings_wizard_stall_minutes">超时了：已经 <xliff:g id="minutes">%1$d</xliff:g> 分钟没有新进展</string>
+    <string name="settings_wizard_stall_seconds">超时了：已经 <xliff:g id="seconds">%1$d</xliff:g> 秒没有新进展</string>
+    <string name="settings_wizard_stall_where">停在：<xliff:g id="where">%1$s</xliff:g></string>
+    <string name="settings_wizard_stall_log_label">最近的日志：</string>
+    <string name="settings_wizard_stall_advice_label">可以这样做：</string>
+    <string name="settings_wizard_restart_prepare_action">重新开始准备</string>
+    <string name="settings_wizard_export_log_action">导出日志</string>
+    <string name="settings_wizard_export_log_subject">CyIME 准备词库日志 - <xliff:g id="file">%1$s</xliff:g></string>
+    <string name="settings_wizard_export_log_failed">导出日志失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_wizard_vivo_fallback_hint">vivo / iQOO(OriginOS) 的输入法选择框可能是空的。打开系统输入法设置，在「默认输入法」(或「当前输入法」) 里选 CyIME；若页面里没有，进「设置 → 系统管理(或更多设置)→ 语言与输入法 → 默认输入法」，也可在设置顶部搜索「默认输入法」。</string>
+    <string name="settings_wizard_prep_step_copy">复制安装包里的词库文件</string>
+    <string name="settings_wizard_prep_step_engine">启动输入引擎</string>
+    <string name="settings_wizard_prep_step_compile">编译词库</string>
+    <string name="settings_wizard_stall_advice_stay">别切到别的应用，留在这一页等：切到后台时系统可能会暂停 CyIME，准备就停在那里。</string>
+    <string name="settings_wizard_stall_advice_storage">看看手机剩余空间：少于 300 MB 时词库可能写不下，复制、编译都会停住，先清理空间。</string>
+    <string name="settings_wizard_stall_advice_xiaomi">小米 / 红米（HyperOS、MIUI）：在系统设置 › 应用 › CyIME › 省电策略里选「无限制」，并允许自启动。</string>
+    <string name="settings_wizard_stall_advice_oem">在系统设置 › 应用 › CyIME 里把电池 / 耗电管理设为「允许后台运行」或「不限制」。</string>
+    <string name="settings_wizard_stall_advice_other">在系统设置 › 应用 › CyIME › 电池里选「不限制」。</string>
+    <string name="settings_wizard_stall_advice_restart">然后点下面的「重新开始准备」：CyIME 会关掉重开再接着准备，已经编好的词库一般不用重编。</string>
+    <string name="settings_wizard_stall_advice_export">还是不动，点「导出日志」发给我们，日志里有停在哪一步。</string>
+
+    <!-- SetupGuideScreen -->
+    <string name="settings_guide_intro">根据输入习惯配置键盘，并清理不需要的模型。</string>
+    <string name="settings_guide_metered_title">使用移动数据下载</string>
+    <string name="settings_guide_metered_summary">需下载 <xliff:g id="size">%1$s</xliff:g>。关闭后将在连接 Wi-Fi 时自动下载。</string>
+    <string name="settings_guide_applying">正在应用设置…</string>
+    <string name="settings_guide_apply_action">按推荐设置</string>
+    <string name="settings_guide_redo_note">以后可以随时重新设置。</string>
+
+    <string name="settings_guide_device_phone">手机</string>
+    <string name="settings_guide_device_tablet">平板</string>
+    <string name="settings_guide_device_heading">这台<xliff:g id="device">%1$s</xliff:g></string>
+    <string name="settings_guide_tier_high">高配</string>
+    <string name="settings_guide_tier_medium">中配</string>
+    <string name="settings_guide_tier_low">低配</string>
+    <string name="settings_guide_tier_low_suffix">，优先省内存</string>
+    <string name="settings_guide_fact_ram">内存 <xliff:g id="gb">%1$d</xliff:g> GB</string>
+    <string name="settings_guide_fact_cores"><xliff:g id="cores">%1$d</xliff:g> 核</string>
+    <string name="settings_guide_fact_cpu_ghz">最高 <xliff:g id="ghz">%1$s</xliff:g> GHz</string>
+    <string name="settings_guide_fact_cpu_line">CPU 实测 <xliff:g id="line">%1$s</xliff:g></string>
+    <string name="settings_guide_cpu_measured"><xliff:g id="tier">%1$s</xliff:g> · 单线程 <xliff:g id="single">%2$s</xliff:g> · 双线程 <xliff:g id="dual">%3$s</xliff:g></string>
+    <string name="settings_guide_cpu_unmeasured">未测</string>
+    <string name="settings_guide_fact_avail_ram">现在可用内存 <xliff:g id="gb">%1$s</xliff:g></string>
+    <string name="settings_guide_fact_soc">处理器 <xliff:g id="soc">%1$s</xliff:g></string>
+    <string name="settings_guide_fact_free_space">剩余空间 <xliff:g id="gb">%1$s</xliff:g></string>
+    <string name="settings_guide_fact_network">网络 <xliff:g id="state">%1$s</xliff:g></string>
+    <string name="settings_guide_network_offline">未联网</string>
+    <string name="settings_guide_network_metered">移动数据</string>
+    <string name="settings_guide_network_wifi" translatable="false">Wi-Fi</string>
+    <string name="settings_guide_fact_system_lang">系统语言 <xliff:g id="lang">%1$s</xliff:g></string>
+    <string name="settings_guide_perf_card_summary">按键动效、炫光和语音模型的内存保留时间</string>
+
+    <string name="settings_guide_typing_question">中文输入方式</string>
+    <string name="settings_guide_typing_full_pinyin">全拼</string>
+    <string name="settings_guide_typing_full_pinyin_desc">输入完整拼音，例如输入 zhongguo 得到“<xliff:g id="sample">%1$s</xliff:g>”</string>
+    <string name="settings_guide_typing_double_pinyin">双拼</string>
+    <string name="settings_guide_typing_double_pinyin_desc">每个音节输入两个字母，例如小鹤双拼输入 vsgo 得到“<xliff:g id="sample">%1$s</xliff:g>”。需熟悉双拼键位。</string>
+    <string name="settings_guide_typing_wubi">五笔</string>
+    <string name="settings_guide_typing_wubi_desc">按字形拆分字根输入，无需拼音。<xliff:g id="status">%1$s</xliff:g></string>
+    <string name="settings_guide_wubi_current">当前使用五笔</string>
+    <string name="settings_guide_wubi_both_installed">五笔86、98 都已在<xliff:g id="device">%1$s</xliff:g>上</string>
+    <string name="settings_guide_wubi_86_installed">五笔86 已在<xliff:g id="device">%1$s</xliff:g>上</string>
+    <string name="settings_guide_wubi_98_installed">五笔98 已在<xliff:g id="device">%1$s</xliff:g>上</string>
+    <string name="settings_guide_wubi_need_download">需下载五笔方案，约 1–2 MB</string>
+    <string name="settings_guide_typing_keep">保持现在的<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_guide_typing_keep_desc">保留当前输入方式</string>
+
+    <string name="settings_guide_wubi_question">五笔方案</string>
+    <string name="settings_guide_wubi_86_title">五笔86</string>
+    <string name="settings_guide_wubi_98_title">五笔98</string>
+    <string name="settings_guide_wubi_86_desc">用的人最多的一版；<xliff:g id="where">%1$s</xliff:g></string>
+    <string name="settings_guide_wubi_98_desc">另一版字根，方案带繁体字；<xliff:g id="where">%1$s</xliff:g></string>
+    <string name="settings_guide_wubi_where_installed">已在<xliff:g id="device">%1$s</xliff:g>上</string>
+    <string name="settings_guide_wubi_where_download">要下载，约 <xliff:g id="mb">%1$d</xliff:g> MB</string>
+    <string name="settings_guide_wubi_note">五笔仅支持 26 键布局。14 键和九键的单个按键对应多组字根，无法用于五笔输入。</string>
+
+    <string name="settings_guide_dp_example">“双拼”两个字打 <xliff:g id="example">%1$s</xliff:g></string>
+    <string name="settings_guide_dp_example_custom">“双拼”两个字打 <xliff:g id="example">%1$s</xliff:g>（自定义）</string>
+
+    <string name="settings_guide_kb_qwerty">26 键</string>
+    <string name="settings_guide_kb_14">14 键</string>
+    <string name="settings_guide_kb_t9">九键</string>
+    <string name="settings_guide_kb_fallback">键盘</string>
+    <string name="settings_guide_kb_qwerty_desc">每键对应一个字母，排列与电脑键盘相同</string>
+    <string name="settings_guide_kb_qwerty_dp_desc">每键对应一个字母，排列与电脑键盘相同；每个字按两个键</string>
+    <string name="settings_guide_kb_14_desc">每键对应两个字母。点击自动组词，左右滑动可选择单个字母。</string>
+    <string name="settings_guide_kb_t9_desc">按字母对应的数字键，适合单手输入</string>
+    <string name="settings_guide_kb_t9_dp_desc">按双拼字母对应的数字键，每个音节按两次，适合单手输入</string>
+    <string name="settings_guide_kb_keep_desc">不换键盘</string>
+    <string name="settings_guide_kb_switch_note">可随时在键盘的「输入方式」中切换布局。</string>
+    <string name="settings_guide_kb_dp_qwerty_only_note"><xliff:g id="name">%1$s</xliff:g>只有 26 键(ing 在分号键上，14 键、九键没有分号键)。</string>
+    <string name="settings_guide_kb_dp_generic_name">这种双拼</string>
+
+    <string name="settings_guide_fuzzy_question">哪些读音需要模糊匹配？</string>
+    <string name="settings_guide_fuzzy_note">启用后，相近读音可匹配同一组候选字。支持 26 键、14 键和九键全拼。</string>
+    <string name="settings_guide_fuzzy_none_title">都分得清</string>
+    <string name="settings_guide_fuzzy_none_desc">仅匹配标准拼音</string>
+    <string name="settings_guide_fuzzy_retroflex_title">平翘舌：z 和 zh、c 和 ch、s 和 sh</string>
+    <string name="settings_guide_fuzzy_retroflex_example">zi 也出“知”，si 也出“是”</string>
+    <string name="settings_guide_fuzzy_nl_title">n 和 l</string>
+    <string name="settings_guide_fuzzy_nl_example">nan 也出“蓝”，lan 也出“南”</string>
+    <string name="settings_guide_fuzzy_nasal_title">前后鼻音：an 和 ang、en 和 eng、in 和 ing</string>
+    <string name="settings_guide_fuzzy_nasal_example">fan 也出“方”，xin 也出“星”</string>
+    <string name="settings_guide_fuzzy_fh_title">f 和 h</string>
+    <string name="settings_guide_fuzzy_fh_example">fu 也出“湖”，hu 也出“福”</string>
+
+    <string name="settings_guide_right_key_question">候选栏右侧按键</string>
+    <string name="settings_guide_right_key_expand">默认</string>
+    <string name="settings_guide_right_key_close">经典</string>
+    <string name="settings_guide_right_key_hide">右侧收起</string>
+    <string name="settings_guide_right_key_gesture_note"><xliff:g id="device">%1$s</xliff:g>使用手势导航，选择「经典」或「右侧收起」，方便收起键盘。可在“设置 → 候选词”中更改。</string>
+    <string name="settings_guide_right_key_three_btn_note"><xliff:g id="device">%1$s</xliff:g>使用三键导航，可通过返回键收起键盘，保留「默认」。可在“设置 → 候选词”中更改。</string>
+    <string name="settings_guide_right_key_unknown_note">三键导航用「默认」，手势导航用「经典」或「右侧收起」，方便收起键盘。可在“设置 → 候选词”中更改。</string>
+
+    <string name="settings_guide_t9_question">是否使用九键输入？</string>
+    <string name="settings_guide_t9_yes_title">用九键</string>
+    <string name="settings_guide_t9_yes_desc">使用整句模型改善九键长句选词</string>
+    <string name="settings_guide_t9_no_title">不用九键</string>
+    <string name="settings_guide_t9_no_pinyin_desc">使用 26 键、14 键或手写，拼音输入仍使用整句模型</string>
+    <string name="settings_guide_t9_no_other_desc">使用 26 键、14 键或手写，不保留整句模型</string>
+
+    <string name="settings_guide_sentence_question">整句模型版本</string>
+    <string name="settings_guide_sentence_lite_title">轻量版<xliff:g id="size">%1$s</xliff:g>（推荐）</string>
+    <string name="settings_guide_sentence_lite_desc">下载量较小，适合日常输入</string>
+    <string name="settings_guide_sentence_full_title">完整版<xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_sentence_full_desc">提升九键和 14 键选词准确率，可在 Wi-Fi 下下载</string>
+    <string name="settings_guide_sentence_note">整句模型用于改善九键、14 键、26 键和双拼的长句选词。</string>
+
+    <string name="settings_guide_voice_question">语音输入模式</string>
+    <string name="settings_guide_voice_often_title">边说边出字</string>
+    <string name="settings_guide_voice_often_desc">说话时实时显示文字，停顿后自动纠错并添加标点</string>
+    <string name="settings_guide_voice_sometimes_title">停顿后出字</string>
+    <string name="settings_guide_voice_sometimes_desc">说完一句后显示带标点的识别结果，模型占用空间较小</string>
+    <string name="settings_guide_voice_never_title">不用语音</string>
+    <string name="settings_guide_voice_never_desc">关闭语音输入，仅保留字幕所需的语音模型</string>
+
+    <string name="settings_guide_caption_question">是否启用字幕？</string>
+    <string name="settings_guide_caption_icon_fixed">保留桌面上的「字幕」快捷方式</string>
+    <string name="settings_guide_caption_icon_exists">桌面已添加「字幕」快捷方式</string>
+    <string name="settings_guide_caption_icon_add">添加「字幕」桌面快捷方式，需在系统提示中确认</string>
+    <string name="settings_guide_caption_yes_title">用字幕</string>
+    <string name="settings_guide_caption_yes_desc"><xliff:g id="icon">%1$s</xliff:g>。也可从键盘菜单打开字幕。将保留说话人识别模型<xliff:g id="size">%2$s</xliff:g></string>
+    <string name="settings_guide_caption_no_title">不用字幕</string>
+    <string name="settings_guide_caption_no_desc_shortcut">不添加桌面快捷方式，已有图标将变灰，可长按移除。将删除说话人识别模型。可在“设置 → 扩展 → 插件”重新安装「字幕」。</string>
+    <string name="settings_guide_caption_no_desc_plain">将删除说话人识别模型。可在“设置 → 扩展 → 插件”重新安装「字幕」。</string>
+    <string name="settings_guide_caption_note">「字幕」把身边的人说的话实时变成大字，适合开会、上课或和听力不好的人交流。</string>
+
+    <string name="settings_guide_memory_question">内存使用偏好</string>
+    <string name="settings_guide_memory_saver_title">优先节省内存</string>
+    <string name="settings_guide_memory_saver_desc">仅保留必要模型，使用轻量版整句模型，语音空闲后尽快释放内存</string>
+    <string name="settings_guide_memory_auto_title">自动选择</string>
+    <string name="settings_guide_memory_auto_desc">根据<xliff:g id="device">%1$s</xliff:g>性能自动选择</string>
+    <string name="settings_guide_memory_extras_note">可关闭以下功能以节省内存</string>
+    <string name="settings_guide_memory_extra_turn_off">关掉<xliff:g id="title">%1$s</xliff:g></string>
+    <string name="settings_guide_memory_extra_mb_suffix">；内存 +<xliff:g id="mb">%1$d</xliff:g> MB</string>
+    <string name="settings_guide_memory_storage_note">占用情况见 设置 → 关于 → 存储空间。</string>
+
+    <string name="settings_guide_input_changes_heading">输入方式变更</string>
+    <string name="settings_guide_hide_dp_title">方案栏只留用得到的</string>
+    <string name="settings_guide_keep_heading">推荐留下的</string>
+    <string name="settings_guide_remove_heading">可以删掉的</string>
+    <string name="settings_guide_model_name_in_settings">设置里叫「<xliff:g id="name">%1$s</xliff:g>」</string>
+    <string name="settings_guide_model_name_in_settings_period">设置里叫「<xliff:g id="name">%1$s</xliff:g>」。</string>
+    <string name="settings_guide_source_on_phone">已在<xliff:g id="device">%1$s</xliff:g>上\n<xliff:g id="size">%2$s</xliff:g></string>
+    <string name="settings_guide_source_in_package">从安装包取出\n<xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_source_download">要下载\n<xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_remove_phone_saving">删掉省 <xliff:g id="size">%1$s</xliff:g>。</string>
+    <string name="settings_guide_remove_package_saving">不从安装包解压，省 <xliff:g id="size">%1$s</xliff:g>。</string>
+
+    <string name="settings_guide_result_heading">✓ 已按推荐设置好</string>
+    <string name="settings_guide_result_removed">已删除 <xliff:g id="count">%1$d</xliff:g> 个不需要的模型，释放 <xliff:g id="size">%2$s</xliff:g>。</string>
+    <string name="settings_guide_result_wait_wifi"><xliff:g id="kinds">%1$s</xliff:g>还需下载 <xliff:g id="size">%2$s</xliff:g>，连接 Wi-Fi 后将自动下载。</string>
+    <string name="settings_guide_result_downloading">正在后台下载<xliff:g id="kinds">%1$s</xliff:g>（<xliff:g id="size">%2$s</xliff:g>），完成后可用。</string>
+    <string name="settings_guide_result_unpacking">正在从安装包提取<xliff:g id="kinds">%1$s</xliff:g>，完成后可用。</string>
+    <string name="settings_guide_result_failed">以下模型删除失败：<xliff:g id="items">%1$s</xliff:g>。在“扩展 → 已安装的模型”中重试。</string>
+
+    <string name="settings_guide_more_title">更多配置</string>
+    <string name="settings_guide_more_entry_summary">可选设置包括滑行输入、角标、删除键、字号、声音和振动</string>
+    <string name="settings_guide_more_applied_heading">✓ 已应用</string>
+    <string name="settings_guide_more_intro">已选中当前设置，点击其他选项可立即生效。</string>
+    <string name="settings_guide_more_clipboard_sync_title">剪贴板同步</string>
+    <string name="settings_guide_more_clipboard_sync_summary">在手机、电脑和平板之间同步剪贴板内容</string>
+    <string name="settings_guide_more_resize_title">键盘尺寸与位置</string>
+    <string name="settings_guide_more_resize_summary">拖动调整键盘的高度、宽度和位置</string>
+
+    <string name="settings_guide_more_glide_heading">滑行输入</string>
+    <string name="settings_guide_more_glide_locked"><xliff:g id="lock">%1$s</xliff:g>：拖动手势已用于移动光标。将「长按空格」设为「移动光标」，或在“设置 → 输入 → 按键与手势”中关闭拖动光标后再开启滑行输入。</string>
+    <string name="settings_guide_more_glide_off_title">不用滑行</string>
+    <string name="settings_guide_more_glide_off_desc">逐键输入</string>
+    <string name="settings_guide_more_glide_en_title">仅英文滑行</string>
+    <string name="settings_guide_more_glide_en_desc">在英文 26 键上连续滑过字母输入单词；字母键的滑动都用来滑词，角标改成长按输入</string>
+    <string name="settings_guide_more_glide_zh_title">仅中文滑行</string>
+    <string name="settings_guide_more_glide_zh_desc">在中文 26 键上滑动输入全拼或双拼；字母键的滑动都用来滑词，角标改成长按输入</string>
+    <string name="settings_guide_more_glide_both_title">中英文滑行</string>
+    <string name="settings_guide_more_glide_both_desc">在 26 键上滑动输入英文单词、全拼或双拼；字母键的滑动都用来滑词，角标改成长按输入</string>
+
+    <string name="settings_guide_more_corner_locked_heading">按键角标的符号和数字</string>
+    <string name="settings_guide_more_corner_locked_note">滑行输入已开启，长按输入角标。</string>
+    <string name="settings_guide_more_corner_heading">角标输入方式</string>
+    <string name="settings_guide_more_corner_swipe_desc"><xliff:g id="upper">%1$s</xliff:g>输入上角标，<xliff:g id="lower">%2$s</xliff:g>输入下角标。长按无操作。</string>
+    <string name="settings_guide_more_corner_bubble_desc"><xliff:g id="upper">%1$s</xliff:g>输入上角标，<xliff:g id="lower">%2$s</xliff:g>输入下角标。长按可选择大小写字母或带声调的元音。</string>
+    <string name="settings_guide_more_corner_long_desc">长按输入上角标，<xliff:g id="lower">%1$s</xliff:g>输入下角标。九键长按输入数字。</string>
+
+    <string name="settings_guide_more_swipe_dir_heading">上下滑的方向</string>
+    <string name="settings_guide_more_swipe_dir_down_top_title">下滑出上角标</string>
+    <string name="settings_guide_more_swipe_dir_down_top_desc">上滑出下角标；删除键<xliff:g id="del">%1$s</xliff:g></string>
+    <string name="settings_guide_more_swipe_dir_up_top_title">上滑出上角标</string>
+    <string name="settings_guide_more_swipe_dir_up_top_desc">下滑出下角标；删除键<xliff:g id="del">%1$s</xliff:g></string>
+    <string name="settings_guide_more_delete_swipe_up_clear">上滑清空、下滑撤回</string>
+    <string name="settings_guide_more_delete_swipe_down_clear">下滑清空、上滑撤回</string>
+    <string name="settings_guide_more_swipe_dir_note">对应设置中的「反转上下滑方向」。</string>
+
+    <string name="settings_guide_more_cancel_question">是否显示候选栏左侧的取消键？</string>
+    <string name="settings_guide_more_cancel_yes_title">要</string>
+    <string name="settings_guide_more_cancel_yes_desc">点击候选栏最左侧的箭头可取消当前输入</string>
+    <string name="settings_guide_more_cancel_no_title">不要</string>
+    <string name="settings_guide_more_cancel_no_desc">隐藏取消键，增加候选词显示空间</string>
+
+    <string name="settings_guide_more_space_heading">长按空格键</string>
+    <string name="settings_guide_more_space_cursor_desc">按住空格键左右滑动可移动光标</string>
+    <string name="settings_guide_more_space_repeat_desc">连续输入空格</string>
+    <string name="settings_guide_more_space_voice_desc">按住空格键说话，松开后插入文字</string>
+    <string name="settings_guide_more_space_voice_need_stt">按住空格键说话，松开后插入文字。需先开启「语音转文本」</string>
+
+    <string name="settings_guide_more_delete_heading">显示联想词时的退格操作</string>
+    <string name="settings_guide_more_delete_dismiss_title">先收起联想词</string>
+    <string name="settings_guide_more_delete_dismiss_desc">再按一次删除文字</string>
+    <string name="settings_guide_more_delete_direct_title">退格直接删字</string>
+    <string name="settings_guide_more_delete_direct_desc">按一次即删除文字</string>
+
+    <string name="settings_guide_more_clear_heading">删除键<xliff:g id="dir">%1$s</xliff:g>清空时</string>
+    <string name="settings_guide_more_clear_all_title">清空整个输入框</string>
+    <string name="settings_guide_more_clear_all_desc">光标前后的字都清；清完立刻<xliff:g id="undo">%1$s</xliff:g>能撤回</string>
+    <string name="settings_guide_more_clear_before_title">只清空光标前的内容</string>
+    <string name="settings_guide_more_clear_before_desc">保留光标后的文字</string>
+
+    <string name="settings_guide_more_text_size_heading">字大小</string>
+    <string name="settings_guide_more_text_size_standard">标准</string>
+    <string name="settings_guide_more_text_size_large">大字</string>
+    <string name="settings_guide_more_text_size_custom">保留当前设置</string>
+    <string name="settings_guide_more_text_size_desc">候选字 <xliff:g id="cand">%1$d</xliff:g>，按键字号 <xliff:g id="pct">%2$d</xliff:g>%%</string>
+    <string name="settings_guide_more_text_size_sample">中国 中 种</string>
+
+    <string name="settings_guide_more_feedback_heading">按键声音和振动</string>
+    <string name="settings_guide_more_feedback_both">声音和振动</string>
+    <string name="settings_guide_more_feedback_vibrate">仅振动</string>
+    <string name="settings_guide_more_feedback_sound">仅声音</string>
+    <string name="settings_guide_more_feedback_none">全部关闭</string>
+
+    <string name="settings_guide_more_glass_question">是否启用玻璃效果？</string>
+    <string name="settings_guide_more_glass_off_desc">键盘不透明</string>
+    <string name="settings_guide_more_glass_on_title">玻璃效果</string>
+    <string name="settings_guide_more_glass_on_desc">键盘半透明，透出后面的内容</string>
+    <string name="settings_guide_more_glass_on_cost_desc">键盘半透明，透出后面的内容。<xliff:g id="cost">%1$s</xliff:g></string>
+
+    <string name="settings_guide_more_punct_question">语音输入时是否自动添加标点？</string>
+    <string name="settings_guide_more_punct_off_title">不自动加</string>
+    <string name="settings_guide_more_punct_off_desc">停顿处插入空格，口述“逗号”“句号”时仍输入对应标点</string>
+    <string name="settings_guide_more_punct_on_title">自动加标点</string>
+    <string name="settings_guide_more_punct_on_desc">保留识别模型加上的标点</string>
+
+    <!-- SetupGuidePlan / SetupMore UI mapping strings -->
+    <string name="settings_guide_plan_model_sensevoice_title">语音识别：停顿后出字</string>
+    <string name="settings_guide_plan_model_paraformer_title">语音识别：边说边出字</string>
+    <string name="settings_guide_plan_model_xasr_title">整句定稿(中文)</string>
+    <string name="settings_guide_plan_model_zipformer_title">旧版中文边说边出字</string>
+    <string name="settings_guide_plan_model_zipformer_ja_title">日语专用语音模型</string>
+    <string name="settings_guide_plan_model_speaker_title">字幕：说话人识别</string>
+    <string name="settings_guide_plan_model_ngram_full_title">整句模型（完整版）</string>
+    <string name="settings_guide_plan_model_ngram_small_title">整句模型（精简版）</string>
+    <string name="settings_guide_plan_model_ngram_lite_title">整句模型（轻量版）</string>
+    <string name="settings_guide_plan_model_grammar_title">九键语法增强(旧)</string>
+    <string name="settings_guide_plan_model_handwriting_title">手写识别</string>
+
+    <string name="settings_guide_plan_model_name_speaker">声纹模型</string>
+    <string name="settings_guide_plan_model_name_grammar">九键语法增强</string>
+    <string name="settings_guide_plan_model_name_handwriting">手写模型</string>
+
+    <string name="settings_guide_plan_kind_voice">语音</string>
+    <string name="settings_guide_plan_kind_caption">字幕</string>
+    <string name="settings_guide_plan_kind_sentence">整句</string>
+    <string name="settings_guide_plan_kind_handwriting">手写</string>
+    <string name="settings_guide_plan_kinds_suffix"><xliff:g id="kinds">%1$s</xliff:g>模型</string>
+
+    <string name="settings_guide_plan_extra_glass_title">玻璃效果</string>
+    <string name="settings_guide_plan_extra_glass_loss">键盘不再半透明</string>
+    <string name="settings_guide_plan_extra_glide_en_title">英文滑行</string>
+    <string name="settings_guide_plan_extra_glide_en_loss">英文只能一个键一个键点</string>
+    <string name="settings_guide_plan_extra_rare_title">生僻字</string>
+    <string name="settings_guide_plan_extra_rare_loss">候选栏不再显示生僻字</string>
+    <string name="settings_guide_plan_extra_glide_zh_title">中文滑行</string>
+    <string name="settings_guide_plan_extra_glide_zh_loss">中文只能一个键一个键点</string>
+    <string name="settings_guide_plan_extra_glide_t9_title">九键滑行</string>
+    <string name="settings_guide_plan_extra_glide_t9_loss">九键只能一个键一个键点</string>
+    <string name="settings_guide_plan_extra_trad_title">繁体输出</string>
+    <string name="settings_guide_plan_extra_trad_loss">输出简体中文</string>
+    <string name="settings_guide_plan_extra_emoji_title">候选里显示表情</string>
+    <string name="settings_guide_plan_extra_emoji_loss">候选栏不再显示表情，表情面板仍可使用</string>
+    <string name="settings_guide_plan_extra_glow_title">键内炫光</string>
+    <string name="settings_guide_plan_extra_glow_loss">关闭按键发光效果</string>
+    <string name="settings_guide_plan_extra_hw_live_title">手写边写边识别</string>
+    <string name="settings_guide_plan_extra_hw_live_loss">停笔后显示识别结果</string>
+    <string name="settings_guide_plan_extra_bubble_title">点按弹出气泡</string>
+    <string name="settings_guide_plan_extra_bubble_loss">点字母键时上方不再弹出放大的字母</string>
+    <string name="settings_guide_plan_extra_bg_motion_title">动态背景</string>
+    <string name="settings_guide_plan_extra_bg_motion_loss">图片背景不再缓慢平移、缩放</string>
+
+    <string name="settings_guide_plan_keep_sensevoice_caption">用于识别字幕中的语音。</string>
+    <string name="settings_guide_plan_keep_sensevoice_stream">停顿后重新识别整句，修正文字并添加标点。</string>
+    <string name="settings_guide_plan_keep_sensevoice_plain">停顿后整句出字并自动加标点，支持中文、英语、日语和粤语。</string>
+    <string name="settings_guide_plan_keep_paraformer_voice">说话时文字跟着出来。</string>
+    <string name="settings_guide_plan_keep_paraformer_caption">实时生成字幕。</string>
+    <string name="settings_guide_plan_keep_xasr">已下载并保留。可在语音设置的「说完后」中选它整句定稿。</string>
+    <string name="settings_guide_plan_keep_ja">保留当前使用的日语识别模型。</string>
+    <string name="settings_guide_plan_keep_speaker">用于区分字幕中的说话人。</string>
+    <string name="settings_guide_plan_keep_ngram_full">根据常用表达调整整句候选顺序，支持九键、14 键、26 键和双拼。</string>
+    <string name="settings_guide_plan_keep_ngram_small">支持九键、14 键、26 键和双拼，占用约 49 MB。</string>
+    <string name="settings_guide_plan_keep_ngram_lite">支持九键、14 键、26 键和双拼，占用 24 MB。</string>
+    <string name="settings_guide_plan_keep_handwriting">手写输入所需，占用 7 MB。</string>
+
+    <string name="settings_guide_plan_saver_paraformer">优先节省内存：先用「停顿后出字」。可在语音设置中再下载边说边出字的模型。</string>
+    <string name="settings_guide_plan_saver_xasr">优先节省内存：移除整句定稿模型（136 MB）。可在语音设置中重新下载。</string>
+    <string name="settings_guide_plan_saver_ngram">优先节省内存：改用轻量版整句模型（24 MB）。</string>
+
+    <string name="settings_guide_plan_remove_unused_voice">语音输入和字幕均未启用。</string>
+    <string name="settings_guide_plan_remove_paraformer_pause">「停顿后出字」用不到此模型。</string>
+    <string name="settings_guide_plan_remove_xasr_caption_only">字幕功能无需此模型。</string>
+    <string name="settings_guide_plan_remove_xasr_space">剩余空间不足。移除此模型可释放 136 MB，整句定稿照常可用。</string>
+    <string name="settings_guide_plan_remove_zipformer">和「边说边出字」模型作用重复。</string>
+    <string name="settings_guide_plan_remove_ja_fallback">日语用「停顿后出字」的模型就能识别。</string>
+    <string name="settings_guide_plan_remove_ja_unused">未使用日语识别。</string>
+    <string name="settings_guide_plan_remove_speaker">未启用字幕。</string>
+    <string name="settings_guide_plan_remove_no_pinyin">未使用拼音输入。</string>
+    <string name="settings_guide_plan_remove_other_ngram">仅保留所选版本的整句模型。</string>
+    <string name="settings_guide_plan_remove_grammar">已使用整句模型，无需此模型。</string>
+
+    <string name="settings_guide_plan_size_unchanged">模型现在占 <xliff:g id="now">%1$s</xliff:g>，不用下载，也不用删。</string>
+    <string name="settings_guide_plan_size_download">下载 <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_plan_size_unpack">从安装包取出 <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_plan_size_remove">删掉 <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_guide_plan_size_summary">模型现在占 <xliff:g id="now">%1$s</xliff:g>。按推荐要<xliff:g id="steps">%2$s</xliff:g>，设好后共占 <xliff:g id="after">%3$s</xliff:g><xliff:g id="saved">%4$s</xliff:g></string>
+    <string name="settings_guide_plan_size_less_suffix">，比现在少 <xliff:g id="diff">%1$s</xliff:g>。</string>
+    <string name="settings_guide_plan_note_light">这台<xliff:g id="device">%1$s</xliff:g><xliff:g id="mem">%2$s</xliff:g>。同时运行两个语音模型可能卡顿，先用「停顿后出字」。</string>
+    <string name="settings_guide_plan_note_mem_unavailable">内存信息不可用</string>
+    <string name="settings_guide_plan_note_saver_streaming">已选择优先节省内存，先用「停顿后出字」可少占 226 MB。</string>
+    <string name="settings_guide_plan_note_tight_streaming"><xliff:g id="device">%1$s</xliff:g>剩余空间不到 3 GB，先用「停顿后出字」可少占 226 MB。</string>
+    <string name="settings_guide_plan_note_downgraded"><xliff:g id="device">%1$s</xliff:g>剩余空间只有 <xliff:g id="free">%2$s</xliff:g>，选了更省空间的搭配。</string>
+    <string name="settings_guide_plan_note_offline">当前无网络连接。联网后将自动下载 <xliff:g id="size">%1$s</xliff:g>。</string>
+    <string name="settings_guide_plan_note_metered">当前使用移动数据。连接 Wi-Fi 后将自动下载 <xliff:g id="size">%1$s</xliff:g>。</string>
+    <string name="settings_guide_plan_note_in_package">仅删除已解压的副本，仍可从安装包恢复。</string>
+    <string name="settings_guide_plan_note_voice_idle">语音模型将在空闲 <xliff:g id="min">%1$d</xliff:g> 分钟后卸载，下次使用时需重新加载。</string>
+    <string name="settings_guide_plan_note_turn_off_mem">关掉<xliff:g id="items">%1$s</xliff:g>，按「性能与省电」里的表约省 <xliff:g id="mb">%2$d</xliff:g> MB 内存。以后想开，在设置里各自的开关打开。</string>
+    <string name="settings_guide_plan_note_turn_off">关掉<xliff:g id="items">%1$s</xliff:g>。以后想开，在设置里各自的开关打开。</string>
+
+    <string name="settings_guide_plan_input_download_wubi">下载<xliff:g id="name">%1$s</xliff:g>方案(约 <xliff:g id="mb">%2$d</xliff:g> MB，要联网)，装好后在方案栏中启用。</string>
+    <string name="settings_guide_plan_input_switch_qwerty">中文 26 键改用<xliff:g id="name">%1$s</xliff:g>。</string>
+    <string name="settings_guide_plan_input_switch_other">中文换成<xliff:g id="kb">%1$s</xliff:g>，用<xliff:g id="name">%2$s</xliff:g>打。</string>
+    <string name="settings_guide_plan_input_enable_wubi">在方案栏中启用<xliff:g id="name">%1$s</xliff:g>，切换至中文 26 键后可用，当前键盘保持不变。</string>
+    <string name="settings_guide_plan_input_keep_way">保留当前输入方式：<xliff:g id="name">%1$s</xliff:g>。</string>
+    <string name="settings_guide_plan_input_hide_dp">在方案栏中隐藏未使用的 <xliff:g id="count">%1$d</xliff:g> 种双拼：<xliff:g id="names">%2$s</xliff:g>。可在“设置 → 双拼”中重新启用。</string>
+    <string name="settings_guide_plan_input_fuzzy_on">打开模糊音：<xliff:g id="title">%1$s</xliff:g>。</string>
+    <string name="settings_guide_plan_input_fuzzy_off">关掉模糊音：<xliff:g id="title">%1$s</xliff:g>。</string>
+    <string name="settings_guide_plan_input_key_hints_on">打开双拼键位提示，双拼 26 键的键面会标出 zh、ch、sh 和韵母。</string>
+    <string name="settings_guide_plan_input_caption_on">安装「字幕」插件，并在系统确认后添加桌面快捷方式。</string>
+    <string name="settings_guide_plan_input_caption_off">停用「字幕」桌面快捷方式。图标变灰后可长按移除。</string>
+    <string name="settings_guide_plan_result_right_key">候选栏右边的键改成「<xliff:g id="name">%1$s</xliff:g>」。</string>
+    <string name="settings_guide_plan_result_turn_off">为省内存关掉了：<xliff:g id="items">%1$s</xliff:g>。</string>
+
+    <string name="settings_guide_more_change_glide_off">已关闭滑行输入。</string>
+    <string name="settings_guide_more_change_glide_on">滑行输入已设为「<xliff:g id="title">%1$s</xliff:g>」。</string>
+    <string name="settings_guide_more_change_corner_glide">已启用滑行输入，改为长按输入角标。</string>
+    <string name="settings_guide_more_change_corner">角标输入方式已设为「<xliff:g id="label">%1$s</xliff:g>」。</string>
+    <string name="settings_guide_more_change_reverse_on">已开启「反转上下滑方向」。上滑输入上角标，下滑输入下角标，删除键的滑动方向同步反转。</string>
+    <string name="settings_guide_more_change_reverse_off">已关闭「反转上下滑方向」。下滑输入上角标，上滑输入下角标。</string>
+    <string name="settings_guide_more_change_cancel_on">已显示候选栏左侧的取消键，点击可取消当前输入。</string>
+    <string name="settings_guide_more_change_cancel_off">已隐藏取消键，候选词从左侧开始排列。</string>
+    <string name="settings_guide_more_change_space">长按空格键的操作已设为「<xliff:g id="label">%1$s</xliff:g>」。</string>
+    <string name="settings_guide_more_change_delete_direct">已开启「退格直接删字」。显示联想词时，按一次退格键可删除文字。</string>
+    <string name="settings_guide_more_change_delete_dismiss">已关闭「退格直接删字」。按一次退格键先收起联想词。</string>
+    <string name="settings_guide_more_change_clear_before">已开启「只清空光标前的内容」。</string>
+    <string name="settings_guide_more_change_clear_all">清空范围已改为整个输入框。</string>
+    <string name="settings_guide_more_change_text_size">字大小改成<xliff:g id="title">%1$s</xliff:g>：候选字 <xliff:g id="cand">%2$d</xliff:g>，按键字号 <xliff:g id="pct">%3$d</xliff:g>%%。</string>
+    <string name="settings_guide_more_change_feedback">按键声音和振动已设为「<xliff:g id="title">%1$s</xliff:g>」。</string>
+    <string name="settings_guide_more_change_glass_on">已开启「玻璃效果」。</string>
+    <string name="settings_guide_more_change_glass_off">已关闭「玻璃效果」。</string>
+    <string name="settings_guide_more_change_punct_on">语音输入已开启「自动加标点」。</string>
+    <string name="settings_guide_more_change_punct_off">语音输入已关闭「自动加标点」。</string>
+
+    <string name="settings_guide_apply_fail_fuzzy">模糊音没改成：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_guide_apply_fail_wubi_offline"><xliff:g id="name">%1$s</xliff:g>方案没下载：现在没联网。连上网后再来这页，或在 扩展 → 方案 里获取。</string>
+    <string name="settings_guide_apply_fail_wubi_install"><xliff:g id="name">%1$s</xliff:g>方案没装上(<xliff:g id="reason">%2$s</xliff:g>)，可在 扩展 → 方案 里再获取。</string>
+    <string name="settings_guide_apply_fail_download">下载失败</string>
+    <string name="settings_guide_apply_fail_t9_dp">九键双拼没打开：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_guide_apply_fail_dp">双拼没打开：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_guide_apply_fail_deploy">方案没部署成功；到 设置 → 已安装的方案 点「重新部署(修复)」。</string>
+    <string name="settings_guide_apply_fail_caption_install">「字幕」插件安装失败。前往“设置 → 扩展 → 插件”重新安装。</string>
+    <string name="settings_guide_apply_fail_caption_icon">桌面「字幕」图标没改成，可在 设置 → 扩展 → 插件 → 字幕 里开关。</string>
+</resources>
