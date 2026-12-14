@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.util.PermissionHelper
 import com.kingzcheung.xime.platform.AndroidPlatform
 
@@ -33,7 +34,7 @@ class CaptionActivity : ComponentActivity() {
     private var exitRequested = false
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) controller.start()
-        else com.kingzcheung.xime.ui.i18n.UiToast.makeText(this, "没有麦克风权限就听不到，请在系统设置里允许", Toast.LENGTH_LONG).show()
+        else Toast.makeText(this, getString(R.string.caption_mic_permission_denied), Toast.LENGTH_LONG).show()
     }
 
     /**
@@ -99,8 +100,8 @@ class CaptionActivity : ComponentActivity() {
         // Background: release the microphone; resume on return.
         if (active && !exitRequested && !controller.toldAboutFloat && !isChangingConfigurations) {
             controller.toldAboutFloat = true
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(this, if (controller.floatOn) "字幕暂停了：要先在系统无障碍里打开“CyIME 通话字幕”才能在后台继续"
-                else "字幕暂停了。想离开后继续看：字幕页「更多」→「离开字幕页后继续显示」", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(if (controller.floatOn) R.string.caption_paused_needs_call_service
+                else R.string.caption_paused_background_hint), Toast.LENGTH_LONG).show()
         }
         if (active) {
             controller.resumeOnForeground = true

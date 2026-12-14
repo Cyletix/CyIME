@@ -41,7 +41,6 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.kingzcheung.xime.R
 import com.kingzcheung.xime.platform.AndroidPlatform
-import com.kingzcheung.xime.ui.i18n.UiToast
 import com.kingzcheung.xime.util.FileLogger
 import com.kingzcheung.xime.util.PermissionHelper
 import java.util.concurrent.CopyOnWriteArraySet
@@ -86,7 +85,7 @@ internal object CaptionCapture {
 
     /** Opens the system page for 「显示在其他应用上层」. */
     fun askOverlay(context: Context) {
-        UiToast.makeText(context, "请允许 CyIME 显示在其他应用上层，字幕才能浮在视频上", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.caption_capture_overlay_toast), Toast.LENGTH_LONG).show()
         runCatching {
             context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -133,7 +132,7 @@ class CaptionCaptureActivity : ComponentActivity() {
     private var done = false
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) askSystem() else finishWith(false, "没有录音权限就听不到声音，请在手机设置里允许")
+        if (allowed) askSystem() else finishWith(false, getString(R.string.caption_capture_mic_denied))
     }
 
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -151,7 +150,7 @@ class CaptionCaptureActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         float = intent.getBooleanExtra(EXTRA_FLOAT, false)
         if (savedInstanceState != null) return
-        if (!CaptionCapture.supported) { finishWith(false, "这台手机的系统版本（Android 10 以下）不能抓手机里的声音"); return }
+        if (!CaptionCapture.supported) { finishWith(false, getString(R.string.caption_capture_needs_android_10)); return }
         // From the tile the bar has to float at once; without a window to float in, ask for one first.
         if (float && !CaptionCapture.canFloat(this)) { done = true; CaptionCapture.askOverlay(this); CaptionCapture.denied(); finish(); return }
         if (PermissionHelper.hasRecordAudioPermission(this)) askSystem() else permission.launch(Manifest.permission.RECORD_AUDIO)
@@ -162,12 +161,14 @@ class CaptionCaptureActivity : ComponentActivity() {
         // The bar is for any app, so the system is asked for the whole screen, not one app.
         val intent = if (AndroidPlatform.screenCaptureConfig) manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
             else manager.createScreenCaptureIntent()
-        runCatching { consent.launch(intent) }.onFailure { finishWith(false, "打不开系统的确认框：${it.message}") }
+        runCatching { consent.launch(intent) }.onFailure {
+            finishWith(false, getString(R.string.caption_capture_dialog_failed, it.message))
+        }
     }
 
     private fun finishWith(ok: Boolean, message: String?) {
         done = true
-        if (message != null) UiToast.makeText(this, message, Toast.LENGTH_LONG).show()
+        if (message != null) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         if (!ok) CaptionCapture.denied()
         finish()
     }
@@ -246,22 +247,23 @@ class CaptionCaptureService : Service(), LifecycleOwner, SavedStateRegistryOwner
     private fun notification(): Notification {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (manager.getNotificationChannel(CHANNEL) == null)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "悬浮字幕", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "悬浮字幕在听手机里的声音时显示，点「停止」关掉"
-                setShowBadge(false)
-            })
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL, getString(R.string.caption_float_short_label), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = getString(R.string.caption_capture_channel_description)
+                    setShowBadge(false)
+                })
         val stop = PendingIntent.getService(this, 0, Intent(this, CaptionCaptureService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val open = PendingIntent.getActivity(this, 0, Intent(this, CaptionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_caption_notification)
-            .setContentTitle("悬浮字幕")
-            .setContentText("正在听手机里放的声音，只出字，不录音")
+            .setContentTitle(getString(R.string.caption_float_short_label))
+            .setContentText(getString(R.string.caption_capture_notification_text))
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(open)
-            .addAction(0, "停止", stop)
+            .addAction(0, getString(R.string.caption_action_stop), stop)
             .build()
     }
 

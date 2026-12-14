@@ -126,7 +126,12 @@ internal fun Modifier.fadeTopEdge(height: Dp = 24.dp): Modifier = graphicsLayer 
  * 「请在手机设置里允许」 (PC tablet check 2026-12-01).
  */
 internal fun deviceWord(context: android.content.Context): String =
-    if (context.resources.configuration.smallestScreenWidthDp >= 600) "平板" else "手机"
+    context.getString(if (context.resources.configuration.smallestScreenWidthDp >= 600)
+        com.kingzcheung.xime.R.string.caption_device_tablet else com.kingzcheung.xime.R.string.caption_device_phone)
 
-/** The ready-made replies and labels written for a phone, said for the device in hand. */
-internal fun forDevice(text: String, context: android.content.Context): String = text.replace("手机", deviceWord(context))
+/**
+ * The ready-made replies were written for a phone (中文内容，不跟界面语言翻译): say 手机 or 平板 for the
+ * device in hand.
+ */
+internal fun forDevice(text: String, context: android.content.Context): String =
+    if (context.resources.configuration.smallestScreenWidthDp >= 600) text.replace("手机", "平板") else text

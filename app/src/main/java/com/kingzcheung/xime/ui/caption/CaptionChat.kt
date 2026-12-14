@@ -33,7 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -50,9 +50,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
+import com.kingzcheung.xime.ui.settings.captionSpeakerName
 import com.kingzcheung.xime.ui.theme.MaterialLevel
 import com.kingzcheung.xime.ui.theme.VisualStyles
 import com.kingzcheung.xime.ui.theme.visualMaterial
@@ -174,8 +178,8 @@ internal fun CaptionChat(controller: CaptionController, fontSp: Int, continuous:
     }) {
         if (turns.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("等对方说话，字会出现在这里。", fontSize = fontSp.sp, lineHeight = (fontSp * 1.3f).sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp))
+                Text(stringResource(R.string.caption_transcript_empty), fontSize = fontSp.sp, lineHeight = (fontSp * 1.3f).sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
             }
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -186,7 +190,8 @@ internal fun CaptionChat(controller: CaptionController, fontSp: Int, continuous:
             LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(if (continuous) 4.dp else 12.dp)) {
                 if (hidden > 0) item(key = "hidden") {
-                    Text("（电视声 ×$hidden 已折叠）", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(pluralStringResource(R.plurals.caption_hidden_television, hidden, hidden), fontSize = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 items(turns.size, key = { turns[it].key }) { index ->
                     val turn = turns[index]
@@ -214,7 +219,8 @@ internal fun CaptionChat(controller: CaptionController, fontSp: Int, continuous:
         AnimatedVisibility(visible = !following && !atBottom && !selection.active, enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
             val fresh = if (awayFrom < 0) 0 else (turns.size - awayFrom).coerceAtLeast(0)
-            CaptionButton(if (fresh > 0) "回到最新（新 $fresh 条）" else "回到最新", icon = Icons.Filled.KeyboardArrowDown,
+            CaptionButton(if (fresh > 0) pluralStringResource(R.plurals.caption_back_to_latest_new, fresh, fresh)
+                else stringResource(R.string.caption_back_to_latest), icon = Icons.Filled.KeyboardArrowDown,
                 emphasis = CaptionEmphasis.Primary) { returnRequest++ }
         }
     }
@@ -233,13 +239,15 @@ private fun Message(turn: Turn, mine: Boolean, fontSp: Int, picked: Boolean, mul
             .padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(14.dp).clip(CircleShape).background(accent))
             Spacer(Modifier.width(6.dp))
-            Text(speaker?.name ?: "正在说", fontSize = 18.sp, fontWeight = FontWeight.Medium,
+            Text(speaker?.let { captionSpeakerName(it) } ?: stringResource(R.string.caption_speaker_speaking), fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
                 color = if (speaker == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.width(8.dp))
-            Text(time + marksOf(turn.segments), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(time + marksOf(turn.segments, stringResource(R.string.caption_action_edited)), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (multi) {
                 Spacer(Modifier.width(8.dp))
-                Text(if (picked) "✓ 已选" else "○", fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                Text(stringResource(if (picked) R.string.caption_message_selected else R.string.caption_message_unselected),
+                    fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     color = if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -283,7 +291,7 @@ private fun Paragraph(turn: Turn, showName: Boolean, showClock: Boolean, labelle
             .padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(12.dp).clip(CircleShape).background(accent))
             Spacer(Modifier.width(6.dp))
-            Text(speaker.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = accent)
+            Text(captionSpeakerName(speaker), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = accent)
             Spacer(Modifier.width(8.dp))
             Text(time, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (showClock) Text(time, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -299,8 +307,10 @@ private fun Paragraph(turn: Turn, showName: Boolean, showClock: Boolean, labelle
                 val translated = translationOf(turn.segments)
                 if (translated.isNotEmpty()) androidx.compose.material3.Text(translated, fontSize = (fontSp * .75f).sp,
                     lineHeight = (fontSp * 1f).sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-                val marks = marksOf(turn.segments).trim()
-                if (marks.isNotEmpty() || multi) Text((if (multi) (if (picked) "✓ 已选  " else "○  ") else "") + marks, fontSize = 13.sp,
+                val marks = marksOf(turn.segments, stringResource(R.string.caption_action_edited)).trim()
+                val pickedMark = if (multi) stringResource(
+                    if (picked) R.string.caption_message_selected else R.string.caption_message_unselected) + "  " else ""
+                if (marks.isNotEmpty() || multi) Text(pickedMark + marks, fontSize = 13.sp,
                     color = if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

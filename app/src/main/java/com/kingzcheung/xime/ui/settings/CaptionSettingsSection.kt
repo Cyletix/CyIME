@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,8 +15,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.ui.caption.CaptionLauncherIcon
 
 /**
@@ -26,19 +28,19 @@ import com.kingzcheung.xime.ui.caption.CaptionLauncherIcon
 @Composable
 internal fun CaptionSettingsSection() {
     val context = LocalContext.current
-    SettingsSection(title = "字幕") {
+    SettingsSection(titleRes = R.string.caption_settings_section, searchKey = SettingsAnchors.CaptionSettingsSection) {
         // CaptionController.chineseMode：字幕自己挑模型，和语音输入的选择分开，这里写明，免得两处看起来矛盾。
         Text(
-            text = "自动使用已下载的模型。",
+            text = stringResource(R.string.caption_settings_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)
         )
         var captionIcon by remember { mutableStateOf(CaptionLauncherIcon.isEnabled(context)) }
-        Column(Modifier.settingsSearchAnchor("桌面显示“字幕”图标").fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.settingsSearchAnchor(SettingsAnchors.CaptionDesktopIcon).fillMaxWidth().padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "桌面显示“字幕”图标",
+                    text = stringResource(R.string.caption_settings_icon_title),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
@@ -52,16 +54,16 @@ internal fun CaptionSettingsSection() {
                 )
             }
             Text(
-                text = "在桌面添加字幕快捷方式",
+                text = stringResource(R.string.caption_settings_icon_summary),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         var captionAutoSave by remember { mutableStateOf(com.kingzcheung.xime.ui.caption.CaptionAutoSave.isOn(context)) }
-        Column(Modifier.settingsSearchAnchor("自动保存字幕").fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.settingsSearchAnchor(SettingsAnchors.CaptionAutoSave).fillMaxWidth().padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "自动保存字幕",
+                    text = stringResource(R.string.caption_settings_autosave_title),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
@@ -75,16 +77,16 @@ internal fun CaptionSettingsSection() {
                 )
             }
             Text(
-                text = "每次的字幕自动存到“下载/CyIME字幕”",
+                text = stringResource(R.string.caption_settings_autosave_summary),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         var keepThreeDays by remember { mutableStateOf(com.kingzcheung.xime.ui.caption.CaptionAutoSave.keepsThreeDays(context)) }
-        Column(Modifier.settingsSearchAnchor("字幕只保留 3 天").fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.settingsSearchAnchor(SettingsAnchors.CaptionKeepThreeDays).fillMaxWidth().padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "字幕只保留 3 天",
+                    text = stringResource(R.string.caption_settings_keep_days_title),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
@@ -98,17 +100,17 @@ internal fun CaptionSettingsSection() {
                 )
             }
             Text(
-                text = "超过 3 天的字幕记录自动删除",
+                text = stringResource(R.string.caption_settings_keep_days_summary),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         var nameAlert by remember { mutableStateOf(com.kingzcheung.xime.ui.caption.CaptionNameAlert.isOn(context)) }
         var alertNames by remember { mutableStateOf(com.kingzcheung.xime.ui.caption.CaptionNameAlert.names(context)) }
-        Column(Modifier.settingsSearchAnchor("有人叫我名字时振动").fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.settingsSearchAnchor(SettingsAnchors.CaptionNameVibrate).fillMaxWidth().padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "有人叫我名字时振动",
+                    text = stringResource(R.string.caption_settings_name_title),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
@@ -122,7 +124,7 @@ internal fun CaptionSettingsSection() {
                 )
             }
             Text(
-                text = "别人说到这些名字时振动，多个用空格隔开",
+                text = stringResource(R.string.caption_settings_name_summary),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -132,17 +134,17 @@ internal fun CaptionSettingsSection() {
                     alertNames = it
                     com.kingzcheung.xime.ui.caption.CaptionNameAlert.setNames(context, it)
                 },
-                label = { Text("我的名字") },
+                label = { Text(stringResource(R.string.caption_settings_name_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
         }
         var captionFloat by remember { mutableStateOf(com.kingzcheung.xime.ui.caption.CaptionFloat.isOn(context)) }
         val callCaptionOn = remember(captionFloat) { com.kingzcheung.xime.ui.caption.CallCaptionService.isEnabled(context) }
-        Column(Modifier.settingsSearchAnchor("后台浮窗").fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.settingsSearchAnchor(SettingsAnchors.CaptionFloat).fillMaxWidth().padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "后台浮窗",
+                    text = stringResource(R.string.caption_settings_float_title),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
@@ -161,8 +163,8 @@ internal fun CaptionSettingsSection() {
                 )
             }
             Text(
-                text = "离开字幕页后，字幕继续在屏幕底部显示。" +
-                    if (callCaptionOn) "" else "需先在系统无障碍里打开“通话字幕”。",
+                text = stringResource(if (callCaptionOn) R.string.caption_settings_float_summary
+                    else R.string.caption_settings_float_summary_service),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

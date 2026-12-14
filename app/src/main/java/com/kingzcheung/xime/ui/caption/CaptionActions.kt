@@ -2,6 +2,8 @@ package com.kingzcheung.xime.ui.caption
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -41,6 +43,7 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -55,6 +58,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -64,8 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.kingzcheung.xime.ui.i18n.Text
-import com.kingzcheung.xime.ui.i18n.UiToast
+import com.kingzcheung.xime.R
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -110,21 +114,21 @@ internal class CaptionSelection {
 internal fun CaptionController.onPage(line: SegmentUi): Boolean =
     line.text.isNotEmpty() && shows(line) && speakers.none { it.id == line.speakerId && it.ignored }
 
-internal enum class TurnAction(val label: String, val icon: ImageVector) {
-    Copy("复制", Icons.Rounded.ContentCopy),
-    Share("分享", Icons.Rounded.Share),
-    Edit("改字", Icons.Rounded.Edit),
-    Speak("朗读", Icons.AutoMirrored.Rounded.VolumeUp),
-    Translate("翻译", Icons.Rounded.Translate),
-    Multi("多选", Icons.Rounded.SelectAll),
-    Who("是谁说的", Icons.Rounded.Person),
-    Split("从这拆开", Icons.Rounded.ContentCut),
-    Join("并到上一句", Icons.Rounded.KeyboardArrowUp),
-    Delete("删除", Icons.Rounded.Delete),
+internal enum class TurnAction(@StringRes val labelRes: Int, val icon: ImageVector) {
+    Copy(R.string.common_action_copy, Icons.Rounded.ContentCopy),
+    Share(R.string.common_action_share, Icons.Rounded.Share),
+    Edit(R.string.caption_action_edit, Icons.Rounded.Edit),
+    Speak(R.string.caption_action_speak, Icons.AutoMirrored.Rounded.VolumeUp),
+    Translate(R.string.caption_action_translate, Icons.Rounded.Translate),
+    Multi(R.string.caption_action_multi, Icons.Rounded.SelectAll),
+    Who(R.string.caption_action_who, Icons.Rounded.Person),
+    Split(R.string.caption_action_split, Icons.Rounded.ContentCut),
+    Join(R.string.caption_action_join, Icons.Rounded.KeyboardArrowUp),
+    Delete(R.string.common_action_delete, Icons.Rounded.Delete),
 }
 
 internal class EditRequest(val ids: List<Long>, val split: Boolean)
-internal class WhoRequest(val ids: List<Long>, val title: String)
+internal class WhoRequest(val ids: List<Long>, @StringRes val titleRes: Int)
 internal class UndoNote(val text: String, val undo: () -> Unit)
 
 /** The page's open sheets and dialogs for picked lines, and what each action does. */
@@ -149,24 +153,34 @@ internal class CaptionActions(val controller: CaptionController, val selection: 
         val several = lines.size > 1 && selection.multi
         val text = controller.textOf(ids, withNames = several)
         val unfinished = lines.any { !it.confirmed }
-        fun toast(message: String) = UiToast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+        fun toast(resId: Int) = Toast.makeText(context, resId, android.widget.Toast.LENGTH_SHORT).show()
+        fun toast(message: String) = Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
         when (action) {
-            TurnAction.Copy -> { if (controller.copy(text)) toast(if (several) "已复制 ${lines.size} 句" else "已复制"); selection.clear() }
+            TurnAction.Copy -> {
+                if (controller.copy(text)) toast(if (several)
+                    context.resources.getQuantityString(R.plurals.caption_action_copied_many, lines.size, lines.size)
+                else context.getString(R.string.caption_action_copied))
+                selection.clear()
+            }
             TurnAction.Share -> { share(context, text); selection.clear() }
-            TurnAction.Edit -> if (unfinished) toast("这句还没说完，说完再改") else editing = EditRequest(ids, split = false)
+            TurnAction.Edit -> if (unfinished) toast(R.string.caption_action_unfinished_edit) else editing = EditRequest(ids, split = false)
             TurnAction.Speak -> controller.speak(controller.textOf(ids, withNames = false))
             TurnAction.Translate -> controller.translate(ids)?.let(::toast)
             TurnAction.Multi -> selection.startMulti()
-            TurnAction.Who -> who = WhoRequest(ids, if (several) "这些话是谁说的？" else "这句话是谁说的？")
-            TurnAction.Split -> if (unfinished) toast("这句还没说完，说完再拆") else editing = EditRequest(ids, split = true)
+            TurnAction.Who -> who = WhoRequest(ids, if (several) R.string.caption_whodialog_title_many else R.string.caption_whodialog_title_one)
+            TurnAction.Split -> if (unfinished) toast(R.string.caption_action_unfinished_split) else editing = EditRequest(ids, split = true)
             TurnAction.Join -> {
-                if (controller.joinWithPrevious(ids)) { toast("已并到上一句"); selection.clear() }
-                else toast(if (unfinished) "这句还没说完，说完再并" else "前面没有能并上的句子")
+                if (controller.joinWithPrevious(ids)) { toast(R.string.caption_action_joined); selection.clear() }
+                else toast(if (unfinished) R.string.caption_action_unfinished_join else R.string.caption_action_join_missing)
             }
             TurnAction.Delete -> {
                 val back = controller.delete(ids)
-                if (back == null) toast("这句还没说完，说完再删")
-                else { undo = UndoNote("已删除 ${lines.count { it.confirmed }} 句", back); selection.clear() }
+                if (back == null) toast(R.string.caption_action_unfinished_delete)
+                else {
+                    val count = lines.count { it.confirmed }
+                    val note = context.resources.getQuantityString(R.plurals.caption_action_deleted, count, count)
+                    undo = UndoNote(note, back); selection.clear()
+                }
             }
         }
     }
@@ -175,7 +189,8 @@ internal class CaptionActions(val controller: CaptionController, val selection: 
 private fun share(context: Context, text: String) {
     if (text.isEmpty()) return
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    runCatching { context.startActivity(Intent.createChooser(send, "分享字幕").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    val chooser = Intent.createChooser(send, context.getString(R.string.caption_share_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(chooser) }
 }
 
 /**
@@ -193,8 +208,8 @@ internal fun CaptionSelectionBars(actions: CaptionActions) {
             // 朗读时看得见、随时能停；朗读时别人插的话照常出字。
             if (controller.speaking) CaptionPanel(Modifier.fillMaxWidth(), padding = 8.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("正在朗读…", fontSize = 19.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                    CaptionButton("停止", height = 48.dp, fontSize = 18.sp, emphasis = CaptionEmphasis.Primary) { controller.stopSpeaking() }
+                    Text(stringResource(R.string.caption_action_speaking), fontSize = 19.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    CaptionButton(stringResource(R.string.caption_action_stop), height = 48.dp, fontSize = 18.sp, emphasis = CaptionEmphasis.Primary) { controller.stopSpeaking() }
                 }
             }
             actions.undo?.let { note ->
@@ -202,7 +217,7 @@ internal fun CaptionSelectionBars(actions: CaptionActions) {
                 CaptionPanel(Modifier.fillMaxWidth(), padding = 8.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(note.text, fontSize = 19.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                        CaptionButton("撤销", height = 48.dp, fontSize = 18.sp, emphasis = CaptionEmphasis.Primary) {
+                        CaptionButton(stringResource(R.string.caption_action_undo), height = 48.dp, fontSize = 18.sp, emphasis = CaptionEmphasis.Primary) {
                             note.undo(); actions.undo = null
                         }
                     }
@@ -217,8 +232,8 @@ internal fun CaptionSelectionBars(actions: CaptionActions) {
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     // 点一句只给最常用的：复制、改字；其余在「更多」（GPT 审计 11-30：只想复制的老人不必先读一屏按钮）。
                     BarRow(listOf(TurnAction.Copy, TurnAction.Edit), onAction = { actions.run(it, ids, context) }) {
-                        BarButton("更多", Icons.Rounded.MoreHoriz) { actions.sheet = ids }
-                        BarButton("取消", Icons.Rounded.Close) { selection.clear() }
+                        BarButton(stringResource(R.string.caption_more_action), Icons.Rounded.MoreHoriz) { actions.sheet = ids }
+                        BarButton(stringResource(R.string.common_action_cancel), Icons.Rounded.Close) { selection.clear() }
                     }
                 }
             }
@@ -226,7 +241,9 @@ internal fun CaptionSelectionBars(actions: CaptionActions) {
                 CaptionPanel(Modifier.fillMaxWidth(), padding = 8.dp) {
                     BarRow(listOf(TurnAction.Copy, TurnAction.Share, TurnAction.Delete), enabled = ids.isNotEmpty(),
                         onAction = { actions.run(it, ids, context) }) {
-                        BarButton("改成某人", Icons.Rounded.Person, enabled = ids.isNotEmpty()) { actions.run(TurnAction.Who, ids, context) }
+                        BarButton(stringResource(R.string.caption_action_reassign), Icons.Rounded.Person, enabled = ids.isNotEmpty()) {
+                            actions.run(TurnAction.Who, ids, context)
+                        }
                     }
                 }
             }
@@ -234,10 +251,12 @@ internal fun CaptionSelectionBars(actions: CaptionActions) {
         if (selection.multi) {
             CaptionPanel(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(8.dp), padding = 8.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CaptionButton("取消", height = 48.dp, fontSize = 18.sp) { selection.clear() }
-                    Text(if (ids.isEmpty()) "点要选的话" else "已选 ${ids.size} 句", fontSize = 20.sp, fontWeight = FontWeight.Medium,
+                    CaptionButton(stringResource(R.string.common_action_cancel), height = 48.dp, fontSize = 18.sp) { selection.clear() }
+                    val picked = if (ids.isEmpty()) stringResource(R.string.caption_action_pick_hint)
+                        else pluralStringResource(R.plurals.caption_action_selected_count, ids.size, ids.size)
+                    Text(picked, fontSize = 20.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    CaptionButton("全选", height = 48.dp, fontSize = 18.sp) { selection.selectAll(controller) }
+                    CaptionButton(stringResource(R.string.caption_action_select_all), height = 48.dp, fontSize = 18.sp) { selection.selectAll(controller) }
                 }
             }
         }
@@ -248,7 +267,7 @@ internal fun CaptionSelectionBars(actions: CaptionActions) {
 private fun BarRow(items: List<TurnAction>, enabled: Boolean = true, onAction: (TurnAction) -> Unit,
     extra: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (action in items) BarButton(action.label, action.icon, enabled = enabled) { onAction(action) }
+        for (action in items) BarButton(stringResource(action.labelRes), action.icon, enabled = enabled) { onAction(action) }
         extra()
     }
 }
@@ -287,22 +306,22 @@ private fun ActionSheet(actions: CaptionActions, ids: List<Long>, onDismiss: () 
                     Column(Modifier.heightIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(speaker?.name ?: "正在说", fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                            Text(speaker?.name ?: stringResource(R.string.caption_speaker_speaking), fontSize = 18.sp, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.width(8.dp))
-                            Text(time + marksOf(lines),
+                            Text(time + marksOf(lines, stringResource(R.string.caption_action_edited)),
                                 fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         androidx.compose.material3.Text(lines.joinToString("") { it.text }, fontSize = 22.sp, lineHeight = 30.sp,
                             maxLines = 4, overflow = TextOverflow.Ellipsis)
                         // 复制在最前、最大：长按多半就是为了复制这一句（user 2026-11-29）。
-                        CaptionButton("复制这句", Modifier.fillMaxWidth(), icon = TurnAction.Copy.icon, emphasis = CaptionEmphasis.Primary) {
+                        CaptionButton(stringResource(R.string.caption_action_copy_this), Modifier.fillMaxWidth(), icon = TurnAction.Copy.icon, emphasis = CaptionEmphasis.Primary) {
                             onDismiss(); actions.run(TurnAction.Copy, ids, context)
                         }
                         val rest = TurnAction.entries.filter { it != TurnAction.Copy }
                         for (row in rest.chunked(columns)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 for (action in row) {
-                                    CaptionButton(action.label, Modifier.weight(1f), icon = action.icon, height = 72.dp, fontSize = 15.sp, stacked = true,
+                                    CaptionButton(stringResource(action.labelRes), Modifier.weight(1f), icon = action.icon, height = 72.dp, fontSize = 15.sp, stacked = true,
                                         emphasis = if (action == TurnAction.Delete) CaptionEmphasis.DangerQuiet else CaptionEmphasis.Normal) {
                                         onDismiss()
                                         actions.run(action, ids, context)
@@ -312,7 +331,7 @@ private fun ActionSheet(actions: CaptionActions, ids: List<Long>, onDismiss: () 
                                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
-                        BigButton("取消", Modifier.fillMaxWidth(), outlined = true, onClick = ::close)
+                        BigButton(stringResource(R.string.common_action_cancel), Modifier.fillMaxWidth(), outlined = true, onClick = ::close)
                     }
                 }
             }
@@ -335,32 +354,35 @@ private fun EditDialog(actions: CaptionActions, request: EditRequest, onDismiss:
     var value by remember(request) { mutableStateOf(TextFieldValue(original, TextRange(if (request.split) original.length / 2 else original.length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    fun toast(message: String) = UiToast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+    fun toast(resId: Int) = Toast.makeText(context, resId, android.widget.Toast.LENGTH_SHORT).show()
     fun save() {
         if (value.text.isBlank()) { onDismiss(); actions.run(TurnAction.Delete, request.ids, context); return }
-        if (controller.editText(request.ids, value.text)) { onDismiss(); actions.selection.clear() } else toast("这句还没说完，说完再改")
+        if (controller.editText(request.ids, value.text)) { onDismiss(); actions.selection.clear() }
+        else toast(R.string.caption_action_unfinished_edit)
     }
     fun split() {
         val id = controller.splitAt(request.ids, value.text, value.selection.start)
-        if (id == null) { toast("把光标放在两段字中间再拆"); return }
+        if (id == null) { toast(R.string.caption_action_split_no_cursor); return }
         onDismiss()
-        actions.who = WhoRequest(listOf(id), "后半句是谁说的？")
+        actions.who = WhoRequest(listOf(id), R.string.caption_whodialog_title_second_half)
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth(.94f).widthIn(max = 760.dp), shape = RoundedCornerShape(28.dp), color = captionDialogColor(),
             contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (request.split) "从哪里拆开？" else "改字", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(if (request.split) "把光标放到要拆开的地方，点「从光标处拆开」" else "改好点「保存」；也可以选一段字复制",
+                Text(stringResource(if (request.split) R.string.caption_dialog_split_title else R.string.caption_action_edit),
+                    fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(if (request.split) R.string.caption_dialog_split_hint else R.string.caption_dialog_edit_hint),
                     fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth().focusRequester(focus), minLines = 3,
                     textStyle = TextStyle(fontSize = 22.sp, lineHeight = 30.sp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CaptionButton("保存", Modifier.weight(1f), emphasis = if (request.split) CaptionEmphasis.Normal else CaptionEmphasis.Primary, onClick = ::save)
-                    CaptionButton("从光标处拆开", Modifier.weight(1.4f), emphasis = if (request.split) CaptionEmphasis.Primary else CaptionEmphasis.Normal,
-                        onClick = ::split)
+                    CaptionButton(stringResource(R.string.common_action_save), Modifier.weight(1f),
+                        emphasis = if (request.split) CaptionEmphasis.Normal else CaptionEmphasis.Primary, onClick = ::save)
+                    CaptionButton(stringResource(R.string.caption_action_split_at_cursor), Modifier.weight(1.4f),
+                        emphasis = if (request.split) CaptionEmphasis.Primary else CaptionEmphasis.Normal, onClick = ::split)
                 }
-                BigButton("取消", Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
+                BigButton(stringResource(R.string.common_action_cancel), Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
             }
         }
     }
@@ -376,15 +398,17 @@ private fun WhoDialog(controller: CaptionController, request: WhoRequest, onDism
         Surface(Modifier.fillMaxWidth(.9f).padding(16.dp), shape = RoundedCornerShape(28.dp), color = captionDialogColor(),
             contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(request.title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(request.titleRes), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 androidx.compose.material3.Text(lines.joinToString("") { it.text }, fontSize = 22.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (speaker in controller.speakers.filter { it.id != CaptionController.REPLY_SPEAKER && !it.ignored }) {
                         BigButton(speaker.name, outlined = speaker.id != current) { controller.reassignAll(request.ids, speaker.id); onDismiss() }
                     }
                 }
-                BigButton(if (current != null) "就是${controller.speakers.firstOrNull { it.id == current }?.name ?: "这个人"}" else "关闭",
-                    Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
+                val currentName = current?.let { id -> controller.speakers.firstOrNull { it.id == id }?.name }
+                val close = if (currentName != null) stringResource(R.string.caption_action_speaker_current,
+                    currentName ?: stringResource(R.string.caption_action_speaker_unknown)) else stringResource(R.string.common_action_close)
+                BigButton(close, Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
             }
         }
     }
@@ -397,15 +421,17 @@ internal fun OnlySpeakerBanner(controller: CaptionController) {
     val name = controller.speakers.firstOrNull { it.id == id }?.name ?: return
     CaptionPanel(Modifier.fillMaxWidth().padding(vertical = 4.dp), padding = 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("只看：$name", fontSize = 19.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 8.dp),
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            CaptionButton("显示全部", height = 48.dp, fontSize = 18.sp, emphasis = CaptionEmphasis.Primary) { controller.showOnly(null) }
+            Text(stringResource(R.string.caption_action_only_speaker, name), fontSize = 19.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            CaptionButton(stringResource(R.string.caption_speaker_show_all), height = 48.dp, fontSize = 18.sp, emphasis = CaptionEmphasis.Primary) {
+                controller.showOnly(null)
+            }
         }
     }
 }
 
-/** 「已改」 after a message's time. */
-internal fun marksOf(lines: List<SegmentUi>): String = if (lines.any { it.edited }) "  已改" else ""
+/** 「已改」 after a message's time; [editedMark] is the word in the reader's language. */
+internal fun marksOf(lines: List<SegmentUi>, editedMark: String): String = if (lines.any { it.edited }) "  $editedMark" else ""
 
 /** Translations asked for on these lines, in order; "" when none. */
 internal fun translationOf(lines: List<SegmentUi>): String = lines.mapNotNull { it.translation }.joinToString(" ")

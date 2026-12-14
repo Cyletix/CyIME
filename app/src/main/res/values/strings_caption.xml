@@ -1,0 +1,314 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- 字幕页：状态行与说话人 -->
+    <string name="caption_status_listening">正在听</string>
+    <string name="caption_status_paused">已暂停</string>
+    <string name="caption_status_paused_resume">已暂停，点这里继续</string>
+    <string name="caption_status_preparing">正在准备…</string>
+    <string name="caption_status_mic_taken">麦克风正被其他应用占用，暂时无法识别语音</string>
+    <string name="caption_status_mic_muted"><xliff:g id="device">%1$s</xliff:g>的麦克风被关了，请家人看一下</string>
+    <string name="caption_status_quiet"><xliff:g id="device">%1$s</xliff:g>这会儿没在放声音</string>
+    <string name="caption_speaker_me_typed">我（写）</string>
+    <string name="caption_speaker_me_holder">我（拿手机的人）</string>
+    <string name="caption_speaker_single">说话的人</string>
+    <string name="caption_speaker_nth">第 <xliff:g id="number">%1$d</xliff:g> 个人</string>
+    <string name="caption_speaker_speaking">正在说</string>
+    <string name="caption_speaker_television">电视</string>
+
+    <!-- 字幕正文区 -->
+    <string name="caption_transcript_empty">等对方说话，字会出现在这里。</string>
+    <plurals name="caption_hidden_television">
+        <item quantity="one">（电视声 ×%1$d 已折叠）</item>
+        <item quantity="other">（电视声 ×%1$d 已折叠）</item>
+    </plurals>
+    <string name="caption_back_to_latest">回到最新</string>
+    <plurals name="caption_back_to_latest_new">
+        <item quantity="one">回到最新（新 %1$d 条）</item>
+        <item quantity="other">回到最新（新 %1$d 条）</item>
+    </plurals>
+    <string name="caption_message_selected">✓ 已选</string>
+    <string name="caption_message_unselected">○</string>
+
+    <!-- 底部动作条 -->
+    <string name="caption_reply_action">回复</string>
+    <string name="caption_repeat_action">请再说一遍</string>
+    <string name="caption_repeat_short">再说一遍</string>
+    <string name="caption_more_action">更多</string>
+
+    <!-- 「更多」面板 -->
+    <string name="caption_more_section_listen">听</string>
+    <string name="caption_more_section_look">看</string>
+    <string name="caption_more_section_keep">记录</string>
+    <string name="caption_continue_listening_action">继续听</string>
+    <string name="caption_pause_action">暂停</string>
+    <string name="caption_model_button">识别模型：<xliff:g id="model">%1$s</xliff:g> ▾</string>
+    <string name="caption_model_none_selected">选择</string>
+    <string name="caption_speaker_split_title">区分说话人</string>
+    <string name="caption_speaker_split_summary">按声音分人、标名字；会多占手机算力，一个人说话时关掉更省</string>
+    <string name="caption_speaker_split_summary_off">关着时所有字连成一段，不标名字，出字更快更准</string>
+    <string name="caption_speaker_count_title">几个人在说话</string>
+    <string name="caption_speaker_count_auto">自动</string>
+    <string name="caption_model_downloading">正在下载：<xliff:g id="model">%1$s</xliff:g></string>
+    <string name="caption_model_download_button">下载模型：<xliff:g id="models">%1$s</xliff:g>（<xliff:g id="size">%2$d</xliff:g> MB）</string>
+    <string name="caption_font_small">小</string>
+    <string name="caption_font_medium">中</string>
+    <string name="caption_font_large">大</string>
+    <string name="caption_font_xlarge">特大</string>
+    <string name="caption_font_huge">巨大</string>
+    <string name="caption_display_continuous">连续字幕</string>
+    <string name="caption_display_chat">分人对话</string>
+    <string name="caption_display_timeline">时间轴</string>
+    <string name="caption_display_continuous_hint">整屏大字，换人时标名字</string>
+    <string name="caption_display_chat_hint">像聊天记录，一人一条</string>
+    <string name="caption_display_timeline_hint">每人一行，看谁同时说话</string>
+    <string name="caption_save_share_action">保存和分享</string>
+    <string name="caption_search_short_action">搜索</string>
+    <string name="caption_new_segment_action">新开一段</string>
+    <string name="caption_exit_action">退出字幕</string>
+
+    <!-- 离开字幕页后继续显示 -->
+    <string name="caption_float_title">离开字幕页后继续显示</string>
+    <string name="caption_float_summary_on">切换到其他应用后，字幕仍在屏幕底部显示，支持通话和微信视频。</string>
+    <string name="caption_float_summary_needs_service">需要在系统无障碍里打开“CyIME 通话字幕”，打开后通话时也会显示字幕</string>
+    <string name="caption_float_enable_toast">打开“CyIME 通话字幕”后回到这里</string>
+
+    <!-- 加载与失败 -->
+    <string name="caption_loading_title">正在加载语音模型</string>
+    <string name="caption_loading_initializing">正在初始化...</string>
+    <string name="caption_loading_summary">首次打开或更新后需要一点时间，加载完成后自动开始显示字幕</string>
+    <string name="caption_error_restart_action">重新开始</string>
+
+    <!-- 退出确认 -->
+    <string name="caption_exit_confirm_title">真的退出字幕吗？</string>
+    <string name="caption_exit_confirm_yes">退出</string>
+
+    <!-- 保存与以前的字幕 -->
+    <string name="caption_save_dialog_title">字幕记录</string>
+    <string name="caption_save_empty">这次还没有字幕。</string>
+    <string name="caption_save_where">这次的字幕已保存在“<xliff:g id="path">%1$s</xliff:g>”，边听边更新，一次只有这一个文件。</string>
+    <string name="caption_save_keeps_days">字幕记录保留 3 天。</string>
+    <string name="caption_copy_all_action">复制全部</string>
+    <string name="caption_copied_all_toast">已复制全部字幕</string>
+    <string name="caption_share_chooser">分享字幕</string>
+    <string name="caption_search_title">搜索字幕</string>
+    <string name="caption_history_action">以前的字幕</string>
+    <string name="caption_dialog_ok_action">好</string>
+    <string name="caption_search_hint">要找的词</string>
+    <string name="caption_search_empty">没有找到。</string>
+    <string name="caption_search_this_session">这次</string>
+    <string name="caption_date_month_day">M月d日</string>
+    <string name="caption_date_month_day_time">M月d日 HH:mm</string>
+    <string name="caption_history_empty">还没有保存过的字幕。</string>
+    <string name="caption_clip_label">字幕</string>
+    <string name="caption_new_segment_toast">已开始新的一段，刚才的字幕已保存</string>
+
+    <!-- 听哪里 -->
+    <string name="caption_source_title">字幕听哪里的声音？</string>
+    <string name="caption_source_mic_label">周围</string>
+    <string name="caption_source_playback_label">手机声音</string>
+    <string name="caption_source_mic_choice">周围的人说话</string>
+    <string name="caption_source_playback_choice"><xliff:g id="device">%1$s</xliff:g>里放的声音</string>
+    <string name="caption_source_mic_hint">用麦克风，和以前一样</string>
+    <string name="caption_source_playback_hint">视频、直播、网课、会议；离开字幕页会浮在上面</string>
+
+    <!-- 听哪种语言 -->
+    <string name="caption_language_title">字幕听哪种语言？</string>
+    <string name="caption_language_needs_download">（先下载 <xliff:g id="size">%1$s</xliff:g>）</string>
+    <string name="caption_language_chinese">中文</string>
+    <string name="caption_language_japanese">日本語</string>
+    <string name="caption_language_english">English</string>
+
+    <!-- 模型下载提示 -->
+    <string name="caption_model_language_banner"><xliff:g id="language">%1$s</xliff:g>字幕要用的语音模型</string>
+    <string name="caption_model_redownload_action">重新下载</string>
+    <string name="caption_model_download_failed">下载失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="caption_model_dismiss_action">不用了</string>
+    <string name="caption_model_streaming">边说边出字</string>
+    <string name="caption_model_refinement">少错字、加标点</string>
+    <string name="caption_model_speaker">分清是谁在说</string>
+    <string name="caption_list_separator">、</string>
+    <string name="caption_optional_models_notice">想要<xliff:g id="models">%1$s</xliff:g>，可以下载模型（共 <xliff:g id="size">%2$d</xliff:g> MB）</string>
+    <string name="caption_model_dialog_title">用哪个模型听<xliff:g id="language">%1$s</xliff:g>？</string>
+    <string name="caption_model_downloading_percent">（下载中 <xliff:g id="percent">%1$d</xliff:g>%%）</string>
+    <string name="caption_model_needs_download">（先下载 <xliff:g id="size">%1$d</xliff:g> MB）</string>
+
+    <!-- 这是谁 -->
+    <string name="caption_speaker_menu_title">这是谁？</string>
+    <string name="caption_speaker_name_hint">写名字，比如：大孙子</string>
+    <string name="caption_speaker_name_confirm">确认</string>
+    <string name="caption_speaker_or_preset">或者点一个：</string>
+    <string name="caption_speaker_this_is_tv">这是电视</string>
+    <string name="caption_speaker_same_as">和谁是同一个人？点了合成一个</string>
+    <string name="caption_speaker_show_only">只看这个人</string>
+    <string name="caption_speaker_show_all">显示全部人</string>
+    <string name="caption_speaker_copy_action">复制此人的话</string>
+    <string name="caption_speaker_copied_toast">已复制<xliff:g id="name">%1$s</xliff:g>说的话</string>
+    <string name="caption_speaker_remember_title">记住这个人的声音</string>
+    <string name="caption_speaker_remember_summary">下次打开字幕自动认出来；声音特征只存在这部<xliff:g id="device">%1$s</xliff:g>里</string>
+    <string name="caption_speaker_forget_action">忘掉这个人的声音</string>
+    <string name="caption_flipped_prefix">对方看到的是：<xliff:g id="text">%1$s</xliff:g>　点一下关闭</string>
+
+    <!-- 快捷回复 -->
+    <string name="caption_reply_type_own">自己写</string>
+    <string name="caption_reply_collapse">收起</string>
+    <string name="caption_reply_emergency">紧急：打120</string>
+    <string name="caption_reply_dial">拨号 120</string>
+    <string name="caption_reply_title">快捷回复</string>
+    <string name="caption_reply_flip">倒过来</string>
+    <string name="caption_reply_unflip">正过来</string>
+    <string name="caption_reply_empty_hint">点下面的话，或者自己写</string>
+    <string name="caption_reply_type_hint">自己写（可以用手写键盘）</string>
+    <string name="caption_reply_emergency_grid">紧急求助</string>
+    <string name="caption_reply_call_120">拨打120</string>
+    <string name="caption_reply_speak_action">念出来</string>
+    <string name="caption_reply_send_action">发送</string>
+
+    <!-- 通话字幕条 / 悬浮字幕 -->
+    <string name="caption_call_waiting">悬浮字幕 · 等声音</string>
+    <string name="caption_call_hint_earpiece">开免提后，这里会显示对方说的话</string>
+    <string name="caption_call_hint_headset">戴着耳机时手机听不到对方，改用免提</string>
+    <string name="caption_call_hint_paused">字幕已暂停，点击返回字幕页</string>
+    <string name="caption_call_hint_mic_taken">麦克风正被其他应用占用，暂时无法识别对方的语音</string>
+    <string name="caption_call_self_question">这个颜色的话是你自己说的吗？</string>
+    <string name="caption_call_self_yes">是我，不显示</string>
+    <string name="caption_call_self_no">不是</string>
+    <string name="caption_call_empty_call">通话字幕已开启，对方说的话会显示在这里</string>
+    <string name="caption_call_empty_playback">手机放出说话的声音时，字会显示在这里</string>
+    <string name="caption_call_empty_background">字幕在后台继续，说的话会显示在这里</string>
+    <string name="caption_call_close_action">关闭字幕条</string>
+
+    <!-- 字幕设置 -->
+    <string name="caption_settings_section">字幕</string>
+    <string name="caption_settings_note">自动使用已下载的模型。</string>
+    <string name="caption_settings_icon_title">桌面显示“字幕”图标</string>
+    <string name="caption_settings_icon_summary">在桌面添加字幕快捷方式</string>
+    <string name="caption_settings_autosave_title">自动保存字幕</string>
+    <string name="caption_settings_autosave_summary">每次的字幕自动存到“下载/CyIME字幕”</string>
+    <string name="caption_settings_keep_days_title">字幕只保留 3 天</string>
+    <string name="caption_settings_keep_days_summary">超过 3 天的字幕记录自动删除</string>
+    <string name="caption_settings_name_title">有人叫我名字时振动</string>
+    <string name="caption_settings_name_summary">别人说到这些名字时振动，多个用空格隔开</string>
+    <string name="caption_settings_name_label">我的名字</string>
+    <string name="caption_settings_float_title">后台浮窗</string>
+    <string name="caption_settings_float_summary">离开字幕页后，字幕继续在屏幕底部显示。</string>
+    <string name="caption_settings_float_summary_service">离开字幕页后，字幕继续在屏幕底部显示。需先在系统无障碍里打开“通话字幕”。</string>
+
+    <!-- 句子动作条 / 长按面板 / 改字与选人（Batch 8A2） -->
+    <string name="caption_action_copy_this">复制这句</string>
+    <string name="caption_action_edit">改字</string>
+    <string name="caption_action_speak">朗读</string>
+    <string name="caption_action_translate">翻译</string>
+    <string name="caption_action_multi">多选</string>
+    <string name="caption_action_who">是谁说的</string>
+    <string name="caption_action_split">从这拆开</string>
+    <string name="caption_action_join">并到上一句</string>
+    <string name="caption_action_reassign">改成某人</string>
+    <string name="caption_action_speaking">正在朗读…</string>
+    <string name="caption_action_stop">停止</string>
+    <string name="caption_action_undo">撤销</string>
+    <string name="caption_action_select_all">全选</string>
+    <string name="caption_action_pick_hint">点要选的话</string>
+    <plurals name="caption_action_selected_count">
+        <item quantity="one">已选 %1$d 句</item>
+        <item quantity="other">已选 %1$d 句</item>
+    </plurals>
+    <plurals name="caption_action_copied_many">
+        <item quantity="one">已复制 %1$d 句</item>
+        <item quantity="other">已复制 %1$d 句</item>
+    </plurals>
+    <string name="caption_action_copied">已复制</string>
+    <plurals name="caption_action_deleted">
+        <item quantity="one">已删除 %1$d 句</item>
+        <item quantity="other">已删除 %1$d 句</item>
+    </plurals>
+    <string name="caption_action_joined">已并到上一句</string>
+    <string name="caption_action_join_missing">前面没有能并上的句子</string>
+    <string name="caption_action_unfinished_edit">这句还没说完，说完再改</string>
+    <string name="caption_action_unfinished_split">这句还没说完，说完再拆</string>
+    <string name="caption_action_unfinished_join">这句还没说完，说完再并</string>
+    <string name="caption_action_unfinished_delete">这句还没说完，说完再删</string>
+    <string name="caption_action_split_no_cursor">把光标放在两段字中间再拆</string>
+    <string name="caption_action_edited">已改</string>
+    <string name="caption_action_only_speaker">只看：<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="caption_action_speaker_current">就是<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="caption_action_speaker_unknown">这个人</string>
+
+    <!-- 「是谁说的」和「从哪里拆开」 -->
+    <string name="caption_whodialog_title_one">这句话是谁说的？</string>
+    <string name="caption_whodialog_title_many">这些话是谁说的？</string>
+    <string name="caption_whodialog_title_second_half">后半句是谁说的？</string>
+    <string name="caption_dialog_split_title">从哪里拆开？</string>
+    <string name="caption_dialog_edit_hint">改好点「保存」；也可以选一段字复制</string>
+    <string name="caption_dialog_split_hint">把光标放到要拆开的地方，点「从光标处拆开」</string>
+    <string name="caption_action_split_at_cursor">从光标处拆开</string>
+
+    <!-- 说话人预设名：「这是我」再把名字写成「我」 -->
+    <string name="caption_speaker_self_name">我</string>
+    <string-array name="caption_speaker_presets">
+        <item>这是我</item>
+        <item>儿子</item>
+        <item>女儿</item>
+        <item>老伴</item>
+        <item>孙子</item>
+        <item>孙女</item>
+        <item>医生</item>
+        <item>邻居</item>
+    </string-array>
+
+    <!-- 识别模型（说给选模型的人听） -->
+    <string name="caption_model_choice_two_pass_label">边说边出字，停顿后纠错</string>
+    <string name="caption_model_choice_two_pass_hint">Paraformer 先出字，SenseVoice 再改错字、加标点</string>
+    <string name="caption_model_choice_sensevoice_label">说完一句整句出字</string>
+    <string name="caption_model_choice_sensevoice_hint">只用 SenseVoice：错字少，要等一句说完</string>
+    <string name="caption_model_choice_paraformer_label">只边说边出字</string>
+    <string name="caption_model_choice_paraformer_hint">只用 Paraformer：最快，不改错字、没有标点</string>
+    <string name="caption_model_choice_ja_fp32_label">ReazonSpeech 原版</string>
+    <string name="caption_model_choice_ja_fp32_hint">日语专用，最准，加载慢一点</string>
+    <string name="caption_model_choice_ja_int8_label">ReazonSpeech 轻量</string>
+    <string name="caption_model_choice_ja_int8_hint">日语专用，压缩版，长句偶尔漏词</string>
+    <string name="caption_model_choice_ja_sensevoice_label">SenseVoice 日语</string>
+    <string name="caption_model_choice_ja_sensevoice_hint">多语言模型，说完一句整句出字，带标点</string>
+
+    <!-- 控制器状态与启动失败（Batch 8A2） -->
+    <string name="caption_status_grant_capture">在系统的确认框里点「开始」</string>
+    <string name="caption_status_loading_model">正在加载语音模型…</string>
+    <string name="caption_status_dictation_hold">键盘语音在用，说完字幕自动继续</string>
+    <string name="caption_status_translate_download">正在下载离线翻译模型（<xliff:g id="size">%1$d</xliff:g> MB），下完再点「翻译」</string>
+    <string name="caption_status_translate_progress">离线翻译模型正在下载（<xliff:g id="percent">%1$d</xliff:g>%%）</string>
+    <string name="caption_status_tv_sound">（电视声）</string>
+    <string name="caption_status_laughter">（笑）</string>
+    <string name="caption_status_unclear_speech">（机器没听清）</string>
+    <string name="caption_error_service_unreachable">无法连接语音服务</string>
+    <string name="caption_error_model_start">语音模型启动失败</string>
+    <string name="caption_error_capture_start">抓<xliff:g id="device">%1$s</xliff:g>声音启动失败</string>
+    <string name="caption_error_capture_stopped">系统停掉了抓<xliff:g id="device">%1$s</xliff:g>声音（比如锁屏或点了系统的停止），点「重新开始」再开</string>
+    <string name="caption_error_mic_start">麦克风启动失败</string>
+    <string name="caption_error_start">字幕启动失败</string>
+    <string name="caption_error_service_lost">语音服务中断了，点「重新开始」</string>
+    <string name="caption_error_voice_sample">语音样本不足，请在对方继续说话后重试</string>
+    <string name="caption_error_tts_missing">这部<xliff:g id="device">%1$s</xliff:g>没有可用的朗读（文字转语音），可以在系统设置里装一个</string>
+    <string name="caption_error_translate_unsupported">用不了离线翻译</string>
+    <string name="caption_error_translate_failed">翻译没成功，稍后再试</string>
+    <string name="caption_error_missing_ja_model">日语字幕要先下载日语语音模型（<xliff:g id="size">%1$d</xliff:g> MB）</string>
+    <string name="caption_error_missing_en_model">英语字幕要先下载 SenseVoice（<xliff:g id="size">%1$d</xliff:g> MB）</string>
+    <string name="caption_error_missing_zh_model">还没有中文语音模型，请在 设置 → 语音转文本 里下载</string>
+
+    <!-- 悬浮字幕：采集服务、通知、快捷开关（Batch 8B） -->
+    <string name="caption_float_short_label">悬浮字幕</string>
+    <string name="caption_capture_overlay_toast">在系统设置里允许 CyIME 显示在其他应用上层后，字幕才能浮在视频上</string>
+    <string name="caption_capture_mic_denied">没有录音权限就听不到声音，在手机设置里允许</string>
+    <string name="caption_capture_needs_android_10">这台手机的系统版本（Android 10 以下）不能抓手机里的声音</string>
+    <string name="caption_capture_dialog_failed">打不开系统的确认框：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="caption_capture_channel_description">悬浮字幕在听手机里的声音时显示，点「停止」关掉</string>
+    <string name="caption_capture_notification_text">正在听手机里放的声音，只出字，不录音</string>
+    <string name="caption_mic_permission_denied">没有麦克风权限就听不到，在系统设置里允许</string>
+    <string name="caption_paused_needs_call_service">字幕暂停了：先在系统无障碍里打开“CyIME 通话字幕”，才能在后台继续</string>
+    <string name="caption_paused_background_hint">字幕暂停了。想离开后继续看：字幕页「更多」→「离开字幕页后继续显示」</string>
+
+    <!-- 桌面图标与设备词 -->
+    <string name="caption_launcher_short_label">字幕</string>
+    <string name="caption_launcher_disabled_message">字幕图标已关闭，可长按移除</string>
+    <string name="caption_device_phone">手机</string>
+    <string name="caption_device_tablet">平板</string>
+</resources>

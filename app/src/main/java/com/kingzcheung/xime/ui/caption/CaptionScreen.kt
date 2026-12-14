@@ -65,9 +65,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +93,19 @@ import com.kingzcheung.xime.ui.theme.visualMaterial
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kingzcheung.xime.model.ModelDownloadState
+import com.kingzcheung.xime.ui.settings.CaptionStatusText
+import com.kingzcheung.xime.ui.settings.captionDeviceWord
+import com.kingzcheung.xime.ui.settings.captionFontLabelRes
+import com.kingzcheung.xime.ui.settings.captionPhraseIsLong
+import com.kingzcheung.xime.ui.settings.captionSpeakerName
+import com.kingzcheung.xime.ui.settings.captionSpeakerPresets
+import com.kingzcheung.xime.ui.settings.hintRes
+import com.kingzcheung.xime.ui.settings.labelRes
+import com.kingzcheung.xime.ui.settings.modelErrorText
+import com.kingzcheung.xime.ui.settings.textRes
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.kingzcheung.xime.R
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -182,7 +195,7 @@ private fun CaptionPage(controller: CaptionController, onExit: () -> Unit) {
     // Why 朗读 / 翻译 did not work, said once.
     LaunchedEffect(controller.notice) {
         if (controller.notice.isNotEmpty()) {
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, controller.notice, android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(context, controller.notice, android.widget.Toast.LENGTH_LONG).show()
             controller.notice = ""
         }
     }
@@ -193,7 +206,8 @@ private fun CaptionPage(controller: CaptionController, onExit: () -> Unit) {
         // 换成没下载过的语言时：在这里看下载进度，下完自动开始听。
         val languageDownload = controller.languageDownload(controller.language)
         if (languageDownload !is ModelDownloadState.Idle && controller.missingModel(controller.language) != null)
-            ModelBanner("${controller.language.label}字幕要用的语音模型", "重新下载", languageDownload) { controller.downloadLanguage(controller.language) }
+            ModelBanner(stringResource(R.string.caption_model_language_banner, stringResource(controller.language.labelRes())),
+                stringResource(R.string.caption_model_redownload_action), languageDownload) { controller.downloadLanguage(controller.language) }
         OptionalModelsNotice(controller)
     }
     val transcript: @Composable (Modifier) -> Unit = { modifier ->
@@ -220,7 +234,8 @@ private fun CaptionPage(controller: CaptionController, onExit: () -> Unit) {
 
     // 常驻只有一条：状态（点一下暂停/继续）、回复、请再说一遍、更多。横竖屏同一个样子。
     val reply = { replying = true }
-    val askAgain = { flipped = "请再说一遍" }
+    val repeatText = stringResource(R.string.caption_repeat_action)
+    val askAgain = { flipped = repeatText }
     var choosingLanguage by remember { mutableStateOf(false) }
     var choosingSource by remember { mutableStateOf(false) }
     var choosingModel by remember { mutableStateOf(false) }
@@ -256,7 +271,9 @@ private fun CaptionPage(controller: CaptionController, onExit: () -> Unit) {
         SpeakerMenu(speaker, controller, onDismiss = { menuSpeaker = null })
     }
     CaptionActionDialogs(actions)
-    if (confirmExit) BigChoiceDialog("真的退出字幕吗？", "退出", "继续听", onYes = { confirmExit = false; controller.exit(); onExit() }, onNo = { confirmExit = false })
+    if (confirmExit) BigChoiceDialog(stringResource(R.string.caption_exit_confirm_title), stringResource(R.string.caption_exit_confirm_yes),
+        stringResource(R.string.caption_continue_listening_action), onYes = { confirmExit = false; controller.exit(); onExit() },
+        onNo = { confirmExit = false })
     if (replying && !sideRail) ReplyDialog(controller, fontSp, onDismiss = { replying = false })
     // 横屏要自己写字：要弹出键盘，才打开整页回话。
     if (writing) ReplyDialog(controller, fontSp, onDismiss = { writing = false })
@@ -270,7 +287,8 @@ private fun CaptionPage(controller: CaptionController, onExit: () -> Unit) {
         onNewSegment = {
             more = false
             controller.newSegment()
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "已开始新的一段，刚才的字幕已保存", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(context, context.getString(R.string.caption_new_segment_toast),
+                android.widget.Toast.LENGTH_SHORT).show()
         },
         onExit = { more = false; confirmExit = true })
 }
@@ -285,26 +303,28 @@ private fun SaveDialog(controller: CaptionController, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(28.dp), color = captionDialogColor(), contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("字幕记录", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(if (where == null) "这次还没有字幕。" else "这次的字幕已保存在“$where”，边听边更新，一次只有这一个文件。" +
-                    if (CaptionAutoSave.keepsThreeDays(context)) "字幕记录保留 3 天。" else "",
-                    fontSize = 18.sp, lineHeight = 26.sp)
+                Text(stringResource(R.string.caption_save_dialog_title), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                val summary = if (where == null) stringResource(R.string.caption_save_empty)
+                    else stringResource(R.string.caption_save_where, where) +
+                        if (CaptionAutoSave.keepsThreeDays(context)) stringResource(R.string.caption_save_keeps_days) else ""
+                Text(summary, fontSize = 18.sp, lineHeight = 26.sp)
                 if (where != null) {
-                    CaptionButton("复制全部", Modifier.fillMaxWidth()) {
-                        if (controller.copyAll()) com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "已复制全部字幕", android.widget.Toast.LENGTH_SHORT).show()
+                    CaptionButton(stringResource(R.string.caption_copy_all_action), Modifier.fillMaxWidth()) {
+                        if (controller.copyAll()) android.widget.Toast.makeText(context,
+                            context.getString(R.string.caption_copied_all_toast), android.widget.Toast.LENGTH_SHORT).show()
                         onDismiss()
                     }
-                    CaptionButton("分享", Modifier.fillMaxWidth()) {
+                    CaptionButton(stringResource(R.string.common_action_share), Modifier.fillMaxWidth()) {
                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(android.content.Intent.EXTRA_TEXT, controller.transcriptText())
-                        runCatching { context.startActivity(android.content.Intent.createChooser(send, "分享字幕")
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        runCatching { context.startActivity(android.content.Intent.createChooser(send,
+                            context.getString(R.string.caption_share_chooser)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         onDismiss()
                     }
                 }
-                CaptionButton("搜索字幕", Modifier.fillMaxWidth()) { searching = true }
-                CaptionButton("以前的字幕", Modifier.fillMaxWidth()) { history = true }
-                BigButton("好", Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
+                CaptionButton(stringResource(R.string.caption_search_title), Modifier.fillMaxWidth()) { searching = true }
+                CaptionButton(stringResource(R.string.caption_history_action), Modifier.fillMaxWidth()) { history = true }
+                BigButton(stringResource(R.string.caption_dialog_ok_action), Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
             }
         }
     }
@@ -318,7 +338,8 @@ private fun SearchDialog(controller: CaptionController, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<Pair<SavedCaption?, String>>>(emptyList()) }
     var open by remember { mutableStateOf<SavedCaption?>(null) }
-    val clock = remember { SimpleDateFormat("M月d日", Locale.getDefault()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val clock = remember { SimpleDateFormat(context.getString(R.string.caption_date_month_day), Locale.getDefault()) }
     LaunchedEffect(query) {
         kotlinx.coroutines.delay(250)
         hits = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { controller.search(query) }
@@ -327,24 +348,25 @@ private fun SearchDialog(controller: CaptionController, onDismiss: () -> Unit) {
         Surface(Modifier.fillMaxWidth(.94f).fillMaxHeight(.9f), shape = RoundedCornerShape(28.dp), color = captionDialogColor(),
             contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("搜索字幕", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.caption_search_title), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 androidx.compose.material3.OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
-                    placeholder = { Text("要找的词", fontSize = 19.sp) }, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 20.sp),
+                    placeholder = { Text(stringResource(R.string.caption_search_hint), fontSize = 19.sp) },
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 20.sp),
                     modifier = Modifier.fillMaxWidth())
-                if (query.isNotBlank() && hits.isEmpty()) Text("没有找到。", fontSize = 18.sp)
+                if (query.isNotBlank() && hits.isEmpty()) Text(stringResource(R.string.caption_search_empty), fontSize = 18.sp)
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(hits.size) { i ->
                         val (saved, line) = hits[i]
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .combinedClickableNoRipple { if (saved != null) open = saved }.padding(12.dp)) {
-                            Text(if (saved == null) "这次" else clock.format(Date(saved.modifiedMs)), fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (saved == null) stringResource(R.string.caption_search_this_session) else clock.format(Date(saved.modifiedMs)),
+                                fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(highlight(line, query), fontSize = 19.sp, lineHeight = 26.sp)
                         }
                     }
                 }
-                BigButton("返回", Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
+                BigButton(stringResource(R.string.common_action_back), Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
             }
         }
     }
@@ -376,19 +398,20 @@ private fun highlight(line: String, query: String): androidx.compose.ui.text.Ann
 private fun HistoryDialog(controller: CaptionController, onDismiss: () -> Unit) {
     val files = remember { controller.savedCaptions() }
     var open by remember { mutableStateOf<SavedCaption?>(null) }
-    val clock = remember { SimpleDateFormat("M月d日 HH:mm", Locale.getDefault()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val clock = remember { SimpleDateFormat(context.getString(R.string.caption_date_month_day_time), Locale.getDefault()) }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(28.dp), color = captionDialogColor(), contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("以前的字幕", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                if (files.isEmpty()) Text("还没有保存过的字幕。", fontSize = 18.sp)
+                Text(stringResource(R.string.caption_history_action), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                if (files.isEmpty()) Text(stringResource(R.string.caption_history_empty), fontSize = 18.sp)
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(files.size) { i ->
                         val f = files[i]
                         CaptionButton("${clock.format(Date(f.modifiedMs))}　${(f.sizeBytes + 1023) / 1024} KB", Modifier.fillMaxWidth()) { open = f }
                     }
                 }
-                BigButton("返回", Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
+                BigButton(stringResource(R.string.common_action_back), Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
             }
         }
     }
@@ -408,18 +431,19 @@ private fun SavedCaptionDialog(controller: CaptionController, saved: SavedCaptio
                     Text(text, fontSize = 19.sp, lineHeight = 28.sp, modifier = Modifier.verticalScroll(rememberScrollState()))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CaptionButton("复制全部", Modifier.weight(1f)) {
+                    CaptionButton(stringResource(R.string.caption_copy_all_action), Modifier.weight(1f)) {
                         val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("字幕", text))
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "已复制全部字幕", android.widget.Toast.LENGTH_SHORT).show()
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(context.getString(R.string.caption_clip_label), text))
+                        android.widget.Toast.makeText(context, context.getString(R.string.caption_copied_all_toast),
+                            android.widget.Toast.LENGTH_SHORT).show()
                     }
-                    CaptionButton("分享", Modifier.weight(1f)) {
+                    CaptionButton(stringResource(R.string.common_action_share), Modifier.weight(1f)) {
                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(android.content.Intent.EXTRA_TEXT, text)
-                        runCatching { context.startActivity(android.content.Intent.createChooser(send, "分享字幕")
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        runCatching { context.startActivity(android.content.Intent.createChooser(send,
+                            context.getString(R.string.caption_share_chooser)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
-                    CaptionButton("返回", Modifier.weight(1f), onClick = onDismiss)
+                    CaptionButton(stringResource(R.string.common_action_back), Modifier.weight(1f), onClick = onDismiss)
                 }
             }
         }
@@ -460,27 +484,25 @@ internal fun StatusRow(language: String?, dotColor: Color, text: String, onPickL
     }
 }
 
-private fun sourceLabel(source: CaptionSource) = when (source) {
-    CaptionSource.Mic -> "周围"
-    CaptionSource.Playback -> "手机声音"
-}
-
 /** 听哪里：两个整行大按钮（和选语言同一个样子），当前的那个打勾。 */
 @Composable
 private fun SourceDialog(current: CaptionSource, onPick: (CaptionSource) -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(28.dp), color = captionDialogColor(), contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("字幕听哪里的声音？", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.caption_source_title), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 for ((source, hint) in listOf(
-                    CaptionSource.Mic to "用麦克风，和以前一样",
-                    CaptionSource.Playback to "视频、直播、网课、会议；离开字幕页会浮在上面")) {
+                    CaptionSource.Mic to R.string.caption_source_mic_hint,
+                    CaptionSource.Playback to R.string.caption_source_playback_hint)) {
                     val chosen = source == current
-                    CaptionButton((if (chosen) "✓ " else "") + (if (source == CaptionSource.Mic) "周围的人说话" else "${deviceWord(androidx.compose.ui.platform.LocalContext.current)}里放的声音"),
+                    val name = if (source == CaptionSource.Mic) stringResource(R.string.caption_source_mic_choice)
+                        else stringResource(R.string.caption_source_playback_choice, captionDeviceWord())
+                    CaptionButton((if (chosen) "✓ " else "") + name,
                         Modifier.fillMaxWidth(), emphasis = if (chosen) CaptionEmphasis.Primary else CaptionEmphasis.Normal) { onPick(source) }
-                    Text(hint, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(hint), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp))
                 }
-                BigButton("取消", Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
+                BigButton(stringResource(R.string.common_action_cancel), Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
             }
         }
     }
@@ -497,33 +519,38 @@ private fun LanguageDialog(current: CaptionLanguage, missing: (CaptionLanguage) 
 internal fun LanguagePickerCard(current: CaptionLanguage, missing: (CaptionLanguage) -> String?, onPick: (CaptionLanguage) -> Unit, onDismiss: () -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = captionDialogColor(), contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("字幕听哪种语言？", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.caption_language_title), fontSize = 26.sp, fontWeight = FontWeight.Bold)
             for (language in CaptionLanguage.supported) {
                 val size = missing(language)
-                val label = (if (language == current) "✓ " else "") + language.label + (size?.let { "（先下载 $it）" } ?: "")
+                val label = (if (language == current) "✓ " else "") + stringResource(language.labelRes()) +
+                    (size?.let { stringResource(R.string.caption_language_needs_download, it) } ?: "")
                 CaptionButton(label, Modifier.fillMaxWidth(),
                     emphasis = if (language == current) CaptionEmphasis.Primary else CaptionEmphasis.Normal) { onPick(language) }
             }
-            BigButton("取消", Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
+            BigButton(stringResource(R.string.common_action_cancel), Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
         }
     }
 }
 
 
 @Composable
-private fun statusOf(controller: CaptionController): Pair<Color, String> = statusOf(controller, deviceWord(androidx.compose.ui.platform.LocalContext.current))
-
-@Composable
-private fun statusOf(controller: CaptionController, device: String): Pair<Color, String> = when {
-    controller.micTaken -> MaterialTheme.colorScheme.error to "麦克风正被其他应用占用，暂时无法识别语音"
-    controller.micMuted -> MaterialTheme.colorScheme.error to "${device}的麦克风被关了，请家人看一下"
-    controller.quiet && controller.status == CaptionController.Status.Listening -> MaterialTheme.colorScheme.outline to "${device}这会儿没在放声音"
-    controller.status == CaptionController.Status.Listening -> MaterialTheme.colorScheme.primary to "正在听"
-    controller.status == CaptionController.Status.Starting -> MaterialTheme.colorScheme.tertiary to controller.message.ifEmpty { "正在准备…" }
-    controller.status == CaptionController.Status.Paused -> MaterialTheme.colorScheme.outline to "已暂停"
-    controller.status == CaptionController.Status.Held -> MaterialTheme.colorScheme.outline to controller.message
-    controller.status == CaptionController.Status.Error -> MaterialTheme.colorScheme.error to controller.message
-    else -> MaterialTheme.colorScheme.outline to ""
+private fun statusOf(controller: CaptionController): Pair<Color, String> {
+    val device = captionDeviceWord()
+    return when {
+        controller.micTaken -> MaterialTheme.colorScheme.error to stringResource(CaptionStatusText.MicTaken.textRes())
+        controller.micMuted -> MaterialTheme.colorScheme.error to stringResource(CaptionStatusText.MicMuted.textRes(), device)
+        controller.quiet && controller.status == CaptionController.Status.Listening ->
+            MaterialTheme.colorScheme.outline to stringResource(CaptionStatusText.Quiet.textRes(), device)
+        controller.status == CaptionController.Status.Listening ->
+            MaterialTheme.colorScheme.primary to stringResource(CaptionStatusText.Listening.textRes())
+        controller.status == CaptionController.Status.Starting ->
+            MaterialTheme.colorScheme.tertiary to controller.message.ifEmpty { stringResource(CaptionStatusText.Preparing.textRes()) }
+        controller.status == CaptionController.Status.Paused ->
+            MaterialTheme.colorScheme.outline to stringResource(CaptionStatusText.Paused.textRes())
+        controller.status == CaptionController.Status.Held -> MaterialTheme.colorScheme.outline to controller.message
+        controller.status == CaptionController.Status.Error -> MaterialTheme.colorScheme.error to controller.message
+        else -> MaterialTheme.colorScheme.outline to ""
+    }
 }
 
 @Composable
@@ -537,7 +564,8 @@ internal fun ModelBanner(message: String, action: String, state: ModelDownloadSt
                 Text(message, style = MaterialTheme.typography.bodyLarge, fontSize = 18.sp)
                 when (state) {
                     is ModelDownloadState.Downloading -> LinearProgressIndicator(progress = { state.progress }, Modifier.fillMaxWidth().padding(top = 6.dp))
-                    is ModelDownloadState.Error -> Text("下载失败：${state.message}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    is ModelDownloadState.Error -> Text(stringResource(R.string.caption_model_download_failed, modelErrorText(state)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     else -> {}
                 }
             }
@@ -548,13 +576,13 @@ internal fun ModelBanner(message: String, action: String, state: ModelDownloadSt
                     if (onDismiss == null) BigButton(action, Modifier.fillMaxWidth(), onClick = onDownload)
                     else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         BigButton(action, Modifier.weight(1f), onClick = onDownload)
-                        BigButton("不用了", outlined = true, onClick = onDismiss)
+                        BigButton(stringResource(R.string.caption_model_dismiss_action), outlined = true, onClick = onDismiss)
                     }
                 }
             } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) { text() }
                 if (state !is ModelDownloadState.Downloading) BigButton(action, onClick = onDownload)
-                if (onDismiss != null) BigButton("不用了", outlined = true, onClick = onDismiss)
+                if (onDismiss != null) BigButton(stringResource(R.string.caption_model_dismiss_action), outlined = true, onClick = onDismiss)
             }
         }
     }
@@ -616,17 +644,23 @@ private fun Transcript(controller: CaptionController, fontSp: Int, onSpeakerTap:
     Box(Modifier.fillMaxSize()) {
         if (turns.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("等对方说话，字会出现在这里。", fontSize = fontSp.sp, lineHeight = (fontSp * 1.3f).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.caption_transcript_empty), fontSize = fontSp.sp, lineHeight = (fontSp * 1.3f).sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (hidden > 0) item(key = "hidden") { Text("（电视声 ×$hidden 已折叠）", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (hidden > 0) item(key = "hidden") {
+                Text(pluralStringResource(R.plurals.caption_hidden_television, hidden, hidden), fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             items(turns.size, key = { turns[it].key }) { index ->
                 TurnRow(turns[index], fontSp, onSpeakerTap, onTurnLongPress)
             }
         }
         if (!follow && turns.isNotEmpty()) {
-            Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { BigButton("回到最新") { follow = true } }
+            Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
+                BigButton(stringResource(R.string.caption_back_to_latest)) { follow = true }
+            }
         }
     }
 }
@@ -643,7 +677,8 @@ private fun TurnRow(turn: Turn, fontSp: Int, onSpeakerTap: (SpeakerUi) -> Unit, 
         // Name column: the whole block is the tap target for "这是谁？".
         Column(Modifier.width(150.dp).fillMaxHeight().heightIn(min = 72.dp)
             .combinedClickable(onClick = { speaker?.let(onSpeakerTap) }).padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(speaker?.name ?: "正在说", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+            Text(speaker?.let { captionSpeakerName(it) } ?: stringResource(R.string.caption_speaker_speaking), fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
                 color = if (speaker == null) Color.Gray else Color.Unspecified, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(time, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -664,10 +699,12 @@ private fun CaptionBar(controller: CaptionController, compact: Boolean, onReply:
     val size = if (compact) 17.sp else 18.sp
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StatusButton(controller, Modifier.weight(1f), height)
-        CaptionButton("回复", icon = if (compact) null else Icons.Rounded.Forum, height = height, fontSize = size, onClick = onReply)
-        CaptionButton(if (compact) "再说一遍" else "请再说一遍", icon = if (compact) null else Icons.Rounded.Replay, height = height,
-            fontSize = size, onClick = onRepeat)
-        CaptionButton("更多", icon = if (compact) null else Icons.Rounded.MoreHoriz, height = height, fontSize = size, onClick = onMore)
+        CaptionButton(stringResource(R.string.caption_reply_action), icon = if (compact) null else Icons.Rounded.Forum,
+            height = height, fontSize = size, onClick = onReply)
+        CaptionButton(stringResource(if (compact) R.string.caption_repeat_short else R.string.caption_repeat_action),
+            icon = if (compact) null else Icons.Rounded.Replay, height = height, fontSize = size, onClick = onRepeat)
+        CaptionButton(stringResource(R.string.caption_more_action), icon = if (compact) null else Icons.Rounded.MoreHoriz,
+            height = height, fontSize = size, onClick = onMore)
     }
 }
 
@@ -692,7 +729,7 @@ private fun StatusButton(controller: CaptionController, modifier: Modifier, heig
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(12.dp).clip(CircleShape).background(if (paused) colors.onPrimaryContainer else dot))
             Spacer(Modifier.width(8.dp))
-            val label = if (paused) "已暂停，点这里继续" else text
+            val label = if (paused) stringResource(R.string.caption_status_paused_resume) else text
             if (listening && !controller.quiet && !controller.micMuted && !controller.micTaken) {
                 Text(label, fontSize = 16.sp, maxLines = 1)
                 Spacer(Modifier.width(10.dp))
@@ -706,10 +743,11 @@ private fun StatusButton(controller: CaptionController, modifier: Modifier, heig
 /** A model that makes the captions better but is not needed for them to work. */
 private class OptionalModel(val what: String, val megabytes: Int, val state: ModelDownloadState, val download: () -> Unit)
 
+@Composable
 private fun optionalModels(controller: CaptionController): List<OptionalModel> = buildList {
-    if (!controller.streamingReady) add(OptionalModel("边说边出字", 226, controller.streamingDownload) { controller.downloadStreaming() })
-    if (!controller.refinementReady) add(OptionalModel("少错字、加标点", 228, controller.refinementDownload) { controller.downloadRefinement() })
-    if (controller.separateSpeakers && !controller.speakerModelReady) add(OptionalModel("分清是谁在说", 27, controller.downloadState) { controller.downloadSpeakerModel() })
+    if (!controller.streamingReady) add(OptionalModel(stringResource(R.string.caption_model_streaming), 226, controller.streamingDownload) { controller.downloadStreaming() })
+    if (!controller.refinementReady) add(OptionalModel(stringResource(R.string.caption_model_refinement), 228, controller.refinementDownload) { controller.downloadRefinement() })
+    if (controller.separateSpeakers && !controller.speakerModelReady) add(OptionalModel(stringResource(R.string.caption_model_speaker), 27, controller.downloadState) { controller.downloadSpeakerModel() })
 }
 
 private const val KEY_OPTIONAL_DISMISSED = "optional_models_dismissed"
@@ -724,7 +762,8 @@ private fun OptionalModelsNotice(controller: CaptionController) {
     val busy = missing.firstOrNull { it.state is ModelDownloadState.Downloading }
     if (missing.isEmpty() || (dismissed && busy == null)) return
     val failed = missing.firstOrNull { it.state is ModelDownloadState.Error }
-    ModelBanner("想要${missing.joinToString("、") { it.what }}，可以下载模型（共 ${missing.sumOf { it.megabytes }} MB）", "下载",
+    ModelBanner(stringResource(R.string.caption_optional_models_notice, missing.joinToString(stringResource(R.string.caption_list_separator)) { it.what },
+        missing.sumOf { it.megabytes }), stringResource(R.string.common_action_download),
         busy?.state ?: failed?.state ?: ModelDownloadState.Idle,
         onDismiss = { dismissed = true; prefs.edit().putBoolean(KEY_OPTIONAL_DISMISSED, true).apply() }) {
         missing.forEach { it.download() }
@@ -738,7 +777,6 @@ private fun OptionalModelsNotice(controller: CaptionController) {
 @Composable
 private fun MoreSheet(controller: CaptionController, onDismiss: () -> Unit, onPickLanguage: () -> Unit, onPickSource: () -> Unit,
     onPickModel: () -> Unit, onSave: () -> Unit, onSearch: () -> Unit, onNewSegment: () -> Unit, onExit: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             contentAlignment = Alignment.BottomCenter) {
@@ -753,34 +791,38 @@ private fun MoreSheet(controller: CaptionController, onDismiss: () -> Unit, onPi
                         Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp))
                     }
-                    section("听")
+                    section(stringResource(R.string.caption_more_section_listen))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (CaptionLanguage.supported.size > 1)
-                            CaptionButton("${controller.language.label} ▾", Modifier.weight(1f), height = 52.dp, fontSize = 18.sp, onClick = onPickLanguage)
+                            CaptionButton(stringResource(controller.language.labelRes()) + " ▾", Modifier.weight(1f), height = 52.dp, fontSize = 18.sp, onClick = onPickLanguage)
                         if (CaptionCapture.supported)
-                            CaptionButton("${forDevice(sourceLabel(controller.source), context)} ▾", Modifier.weight(1f), height = 52.dp, fontSize = 18.sp,
-                                onClick = onPickSource)
+                            CaptionButton(controller.source.labelRes().let { stringResource(it) } + " ▾", Modifier.weight(1f), height = 52.dp,
+                                fontSize = 18.sp, onClick = onPickSource)
                         if (controller.status == CaptionController.Status.Paused)
-                            CaptionButton("继续听", Modifier.weight(1f), icon = Icons.Rounded.PlayArrow, emphasis = CaptionEmphasis.Primary,
-                                height = 52.dp, fontSize = 18.sp) { controller.resume(); onDismiss() }
-                        else CaptionButton("暂停", Modifier.weight(1f), icon = Icons.Rounded.Pause, height = 52.dp, fontSize = 18.sp) {
-                            controller.pause(); onDismiss() }
+                            CaptionButton(stringResource(R.string.caption_continue_listening_action), Modifier.weight(1f), icon = Icons.Rounded.PlayArrow,
+                                emphasis = CaptionEmphasis.Primary, height = 52.dp, fontSize = 18.sp) { controller.resume(); onDismiss() }
+                        else CaptionButton(stringResource(R.string.caption_pause_action), Modifier.weight(1f), icon = Icons.Rounded.Pause,
+                            height = 52.dp, fontSize = 18.sp) { controller.pause(); onDismiss() }
                     }
                     val choices = controller.modelChoices(controller.language)
                     if (choices.isNotEmpty()) {
                         val inUse = controller.modelInUse(controller.language)
-                        val label = choices.firstOrNull { it.id == inUse }?.label ?: "选择"
-                        CaptionButton("识别模型：$label ▾", Modifier.fillMaxWidth(), height = 52.dp, fontSize = 18.sp, maxLines = 2, onClick = onPickModel)
+                        val label = choices.firstOrNull { it.id == inUse }?.let { stringResource(it.labelRes) }
+                            ?: stringResource(R.string.caption_model_none_selected)
+                        CaptionButton(stringResource(R.string.caption_model_button, label), Modifier.fillMaxWidth(), height = 52.dp, fontSize = 18.sp, maxLines = 2, onClick = onPickModel)
                     }
-                    SwitchRow("区分说话人", if (controller.separateSpeakers) "按声音分人、标名字；会多占手机算力，一个人说话时建议关掉"
-                        else "关着时所有字连成一段，不标名字，出字更快更准", controller.separateSpeakers) { controller.chooseSeparateSpeakers(it) }
+                    SwitchRow(stringResource(R.string.caption_speaker_split_title),
+                        stringResource(if (controller.separateSpeakers) R.string.caption_speaker_split_summary
+                            else R.string.caption_speaker_split_summary_off),
+                        controller.separateSpeakers) { controller.chooseSeparateSpeakers(it) }
                     if (controller.separateSpeakers && controller.speakerModelReady) {
                         // Too many people found in a noisy room: saying how many talk fixes the grouping.
-                        Text("几个人在说话", fontSize = 17.sp)
+                        Text(stringResource(R.string.caption_speaker_count_title), fontSize = 17.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (count in 0..CaptionController.PEOPLE_MAX) {
                                 val on = controller.people == count
-                                CaptionButton(if (count == 0) "自动" else "$count", Modifier.weight(if (count == 0) 1.6f else 1f), height = 48.dp, fontSize = 17.sp,
+                                CaptionButton(if (count == 0) stringResource(R.string.caption_speaker_count_auto) else "$count",
+                                    Modifier.weight(if (count == 0) 1.6f else 1f), height = 48.dp, fontSize = 17.sp,
                                     emphasis = if (on) CaptionEmphasis.Primary else CaptionEmphasis.Normal) { controller.choosePeople(count) }
                             }
                         }
@@ -789,37 +831,43 @@ private fun MoreSheet(controller: CaptionController, onDismiss: () -> Unit, onPi
                     if (missing.isNotEmpty()) {
                         val busy = missing.firstOrNull { it.state is ModelDownloadState.Downloading }
                         if (busy != null) {
-                            Text("正在下载：${busy.what}", fontSize = 17.sp)
+                            Text(stringResource(R.string.caption_model_downloading, busy.what), fontSize = 17.sp)
                             LinearProgressIndicator(progress = { (busy.state as ModelDownloadState.Downloading).progress }, Modifier.fillMaxWidth())
-                        } else CaptionButton("下载模型：${missing.joinToString("、") { it.what }}（${missing.sumOf { it.megabytes }} MB）",
+                        } else CaptionButton(stringResource(R.string.caption_model_download_button,
+                            missing.joinToString(stringResource(R.string.caption_list_separator)) { it.what }, missing.sumOf { it.megabytes }),
                             Modifier.fillMaxWidth(), height = 52.dp, fontSize = 17.sp, maxLines = 2) { missing.forEach { it.download() } }
                     }
-                    section("看")
+                    section(stringResource(R.string.caption_more_section_look))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CaptionController.FONT_LABEL.forEachIndexed { level, label ->
+                        CaptionController.FONT_SP.indices.forEach { level ->
                             val on = controller.fontLevel == level
-                            CaptionButton(label, Modifier.weight(1f), height = 48.dp, fontSize = 17.sp,
+                            CaptionButton(stringResource(captionFontLabelRes(level)), Modifier.weight(1f), height = 48.dp, fontSize = 17.sp,
                                 emphasis = if (on) CaptionEmphasis.Primary else CaptionEmphasis.Normal) { controller.chooseFont(level) }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (choice in CaptionDisplay.entries) {
                             val on = controller.display == choice
-                            CaptionButton(if (on) "✓ ${choice.label}" else choice.label, Modifier.weight(1f), height = 48.dp, fontSize = 17.sp,
+                            val label = stringResource(choice.labelRes())
+                            CaptionButton(if (on) "✓ $label" else label, Modifier.weight(1f), height = 48.dp, fontSize = 17.sp,
                                 emphasis = if (on) CaptionEmphasis.Primary else CaptionEmphasis.Normal) { controller.chooseDisplay(choice) }
                         }
                     }
-                    Text(controller.display.hint, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(controller.display.hintRes()), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     BackgroundRow(controller)
-                    section("记录")
+                    section(stringResource(R.string.caption_more_section_keep))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CaptionButton("保存和分享", Modifier.weight(1f), icon = Icons.Rounded.Save, height = 52.dp, fontSize = 17.sp, onClick = onSave)
-                        CaptionButton("搜索", Modifier.weight(1f), icon = Icons.Rounded.Search, height = 52.dp, fontSize = 17.sp, onClick = onSearch)
-                        CaptionButton("新开一段", Modifier.weight(1f), icon = Icons.Rounded.Add, height = 52.dp, fontSize = 17.sp, onClick = onNewSegment)
+                        CaptionButton(stringResource(R.string.caption_save_share_action), Modifier.weight(1f), icon = Icons.Rounded.Save,
+                            height = 52.dp, fontSize = 17.sp, onClick = onSave)
+                        CaptionButton(stringResource(R.string.caption_search_short_action), Modifier.weight(1f), icon = Icons.Rounded.Search,
+                            height = 52.dp, fontSize = 17.sp, onClick = onSearch)
+                        CaptionButton(stringResource(R.string.caption_new_segment_action), Modifier.weight(1f), icon = Icons.Rounded.Add,
+                            height = 52.dp, fontSize = 17.sp, onClick = onNewSegment)
                     }
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CaptionButton("退出字幕", Modifier.weight(1f), icon = Icons.Rounded.Close, height = 52.dp, fontSize = 17.sp, onClick = onExit)
-                        CaptionButton("关闭", Modifier.weight(1f), height = 52.dp, fontSize = 17.sp, onClick = onDismiss)
+                        CaptionButton(stringResource(R.string.caption_exit_action), Modifier.weight(1f), icon = Icons.Rounded.Close,
+                            height = 52.dp, fontSize = 17.sp, onClick = onExit)
+                        CaptionButton(stringResource(R.string.common_action_close), Modifier.weight(1f), height = 52.dp, fontSize = 17.sp, onClick = onDismiss)
                     }
                 }
             }
@@ -846,24 +894,24 @@ private fun ModelDialog(controller: CaptionController, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(28.dp), color = captionDialogColor(), contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("用哪个模型听${language.label}？", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.caption_model_dialog_title, stringResource(language.labelRes())), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 val inUse = controller.modelInUse(language)
                 for (choice in controller.modelChoices(language)) {
                     val chosen = choice.id == inUse
                     val state = controller.modelDownload(choice.id)
                     val extra = when {
-                        state is ModelDownloadState.Downloading -> "（下载中 ${(state.progress * 100).toInt()}%）"
-                        !controller.modelReady(choice.id) -> "（先下载 ${choice.megabytes} MB）"
+                        state is ModelDownloadState.Downloading -> stringResource(R.string.caption_model_downloading_percent, (state.progress * 100).toInt())
+                        !controller.modelReady(choice.id) -> stringResource(R.string.caption_model_needs_download, choice.megabytes)
                         else -> ""
                     }
-                    CaptionButton((if (chosen) "✓ " else "") + choice.label + extra, Modifier.fillMaxWidth(), maxLines = 2,
+                    CaptionButton((if (chosen) "✓ " else "") + stringResource(choice.labelRes) + extra, Modifier.fillMaxWidth(), maxLines = 2,
                         emphasis = if (chosen) CaptionEmphasis.Primary else CaptionEmphasis.Normal) {
                         controller.chooseModel(language, choice.id)
                         if (controller.modelReady(choice.id)) onDismiss()
                     }
-                    Text(choice.hint, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(choice.hintRes), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
                 }
-                BigButton("关闭", Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
+                BigButton(stringResource(R.string.common_action_close), Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
             }
         }
     }
@@ -878,7 +926,7 @@ private fun BackgroundRow(controller: CaptionController) {
     val context = androidx.compose.ui.platform.LocalContext.current
     fun openAccessibility() = runCatching {
         context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-        com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "打开“CyIME 通话字幕”后回到这里", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(context, context.getString(R.string.caption_float_enable_toast), android.widget.Toast.LENGTH_LONG).show()
     }
     Row(Modifier.fillMaxWidth().clickable {
             val on = !controller.floatOn
@@ -886,9 +934,8 @@ private fun BackgroundRow(controller: CaptionController) {
             if (on && !controller.callCaptionEnabled) openAccessibility()
         }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("离开字幕页后继续显示", fontSize = 20.sp, fontWeight = FontWeight.Medium)
-            Text(if (controller.callCaptionEnabled) "切换到其他应用后，字幕仍在屏幕底部显示，支持通话和微信视频。"
-                else "需要在系统无障碍里打开“CyIME 通话字幕”，打开后通话时也会显示字幕",
+            Text(stringResource(R.string.caption_float_title), fontSize = 20.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(if (controller.callCaptionEnabled) R.string.caption_float_summary_on else R.string.caption_float_summary_needs_service),
                 fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.material3.Switch(controller.floatOn && controller.callCaptionEnabled, onCheckedChange = { on ->
@@ -911,14 +958,14 @@ private fun LoadingOverlay(message: String) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 1f)).clickable(
         interactionSource = remember { MutableInteractionSource() }, indication = null) {}, contentAlignment = Alignment.Center) {
         Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("正在加载语音模型", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.caption_loading_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(Modifier.width(180.dp), color = MaterialTheme.colorScheme.onSurface,
                 trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f))
             Spacer(Modifier.height(10.dp))
-            Text(message.ifEmpty { "正在初始化..." }, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            Text(message.ifEmpty { stringResource(R.string.caption_loading_initializing) }, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-            Text("首次打开或更新后需要一点时间，加载完成后自动开始显示字幕",
+            Text(stringResource(R.string.caption_loading_summary),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         }
@@ -930,7 +977,7 @@ private fun ErrorOverlay(message: String, onRestart: () -> Unit) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = .78f)), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(message, fontSize = 24.sp, modifier = Modifier.padding(horizontal = 24.dp))
-            CaptionButton("重新开始", Modifier.fillMaxWidth(.6f), icon = Icons.Rounded.Replay,
+            CaptionButton(stringResource(R.string.caption_error_restart_action), Modifier.fillMaxWidth(.6f), icon = Icons.Rounded.Replay,
                 emphasis = CaptionEmphasis.Primary, height = 90.dp, fontSize = 28.sp, onClick = onRestart)
         }
     }
@@ -943,62 +990,69 @@ private fun SpeakerMenu(speaker: SpeakerUi, controller: CaptionController, onDis
     // 起了名字就默认记住声音（只存在这部手机里），下次打开字幕直接认出来。
     var remember by remember { mutableStateOf(true) }
     val others = controller.speakers.filter { it.id != speaker.id && it.id != CaptionController.REPLY_SPEAKER }
+    val speakerName = captionSpeakerName(speaker)
     fun name(value: String) { controller.rename(speaker.id, value, remember); onDismiss() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth(.9f).padding(16.dp), shape = RoundedCornerShape(28.dp), color = captionDialogColor(), contentColor = MaterialTheme.colorScheme.onSurface) {
             // 横屏高度不够时整页可滚动，确认按钮永远够得着。
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("这是谁？", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.caption_speaker_menu_title), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 // 自己写名字：一个真正的输入框，“确认”在同一排，和下面的名字标签一眼分得开。
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(custom, { custom = it }, Modifier.weight(1f), singleLine = true,
                         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 24.sp),
-                        placeholder = { Text("写名字，比如：大孙子", fontSize = 20.sp) },
+                        placeholder = { Text(stringResource(R.string.caption_speaker_name_hint), fontSize = 20.sp) },
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (custom.isNotBlank()) name(custom.trim()) }),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done))
-                    CaptionButton("确认", emphasis = CaptionEmphasis.Primary, onClick = { if (custom.isNotBlank()) name(custom.trim()) })
+                    CaptionButton(stringResource(R.string.caption_speaker_name_confirm), emphasis = CaptionEmphasis.Primary,
+                        onClick = { if (custom.isNotBlank()) name(custom.trim()) })
                 }
-                Text("或者点一个：", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.caption_speaker_or_preset), fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (preset in CaptionController.PRESET_NAMES) {
-                        if (others.any { it.name == preset && it.named }) continue
-                        BigButton(preset, outlined = true) { name(if (preset == "这是我") "我" else preset) }
+                    val presets = captionSpeakerPresets()
+                    for (preset in presets) {
+                        if (others.any { it.name == preset.first && it.named }) continue
+                        BigButton(preset.first, outlined = true) { name(preset.second) }
                     }
-                    BigButton("这是电视", outlined = true) { controller.markTelevision(speaker.id); onDismiss() }
+                    BigButton(stringResource(R.string.caption_speaker_this_is_tv), outlined = true) { controller.markTelevision(speaker.id); onDismiss() }
                 }
                 // 和谁是同一个人：页面上每个别的人（有名字的、「第 N 个人」都在），点了两行合成一行。
                 val sameAs = others.filter { !it.ignored }
                 if (sameAs.isNotEmpty()) {
-                    Text("和谁是同一个人？点了合成一个", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.caption_speaker_same_as), fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (other in sameAs) BigButton(other.name, outlined = !other.named) { controller.mergeInto(speaker.id, other.id); onDismiss() }
+                        for (other in sameAs) BigButton(captionSpeakerName(other), outlined = !other.named) { controller.mergeInto(speaker.id, other.id); onDismiss() }
                     }
                 }
                 // 只看这个人 / 复制这个人说的全部。
                 val context = androidx.compose.ui.platform.LocalContext.current
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val only = controller.onlySpeaker == speaker.id
-                    BigButton(if (only) "显示全部人" else "只看这个人", Modifier.weight(1f), outlined = true) {
+                    BigButton(stringResource(if (only) R.string.caption_speaker_show_all else R.string.caption_speaker_show_only),
+                        Modifier.weight(1f), outlined = true) {
                         controller.showOnly(if (only) null else speaker.id); onDismiss()
                     }
-                    BigButton("复制此人的话", Modifier.weight(1f), outlined = true) {
+                    BigButton(stringResource(R.string.caption_speaker_copy_action), Modifier.weight(1f), outlined = true) {
                         if (controller.copy(controller.textOfSpeaker(speaker.id)))
-                            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "已复制${speaker.name}说的话", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context,
+                                context.getString(R.string.caption_speaker_copied_toast, speakerName),
+                                android.widget.Toast.LENGTH_SHORT).show()
                         onDismiss()
                     }
                 }
                 // 整行开关（设置页同一写法）：标题 + 一行说明 + 右侧开关。
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("记住这个人的声音", fontSize = 20.sp, fontWeight = FontWeight.Medium)
-                        Text("下次打开字幕自动认出来；声音特征只存在这部${deviceWord(androidx.compose.ui.platform.LocalContext.current)}里", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.caption_speaker_remember_title), fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.caption_speaker_remember_summary, captionDeviceWord()), fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     androidx.compose.material3.Switch(remember, { remember = it })
                 }
                 if (controller.isRemembered(speaker.id)) {
-                    BigButton("忘掉这个人的声音", Modifier.fillMaxWidth(), outlined = true) { controller.forgetVoice(speaker.id); onDismiss() }
+                    BigButton(stringResource(R.string.caption_speaker_forget_action), Modifier.fillMaxWidth(), outlined = true) { controller.forgetVoice(speaker.id); onDismiss() }
                 }
-                BigButton("关闭", Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
+                BigButton(stringResource(R.string.common_action_close), Modifier.fillMaxWidth(), outlined = true, onClick = onDismiss)
             }
         }
     }
@@ -1026,7 +1080,7 @@ private fun FlippedCard(text: String, onDismiss: () -> Unit) {
         Box(Modifier.fillMaxSize().captionPageBackground().combinedClickableNoRipple(onDismiss), contentAlignment = Alignment.Center) {
             Text(text, fontSize = 64.sp, lineHeight = 80.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.graphicsLayer { rotationZ = 180f }.padding(32.dp))
-            Text("对方看到的是：$text　点一下关闭", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(stringResource(R.string.caption_flipped_prefix, text), fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
         }
     }
@@ -1042,7 +1096,7 @@ private fun FlippedCard(text: String, onDismiss: () -> Unit) {
 private fun ReplyStrip(controller: CaptionController, onShow: (String) -> Unit, onWrite: () -> Unit, onClose: () -> Unit) {
     var group by remember { mutableStateOf(0) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val groups = CaptionController.PHRASE_GROUPS.map { (title, phrases) -> title to phrases.map { forDevice(it, context) } }
+    val groups = CaptionPhrases.GROUPS.map { (title, phrases) -> title to phrases.map { forDevice(it, context) } }
     fun say(phrase: String) { controller.addReply(phrase); onShow(phrase) }
     val underline = MaterialTheme.colorScheme.onSurface
     CaptionPanel(Modifier.fillMaxWidth(), padding = 8.dp) {
@@ -1062,16 +1116,16 @@ private fun ReplyStrip(controller: CaptionController, onShow: (String) -> Unit, 
                             })
                 }
             }
-            CaptionButton("自己写", height = 44.dp, fontSize = 17.sp, onClick = onWrite)
-            CaptionButton("收起", height = 44.dp, fontSize = 17.sp, onClick = onClose)
+            CaptionButton(stringResource(R.string.caption_reply_type_own), height = 44.dp, fontSize = 17.sp, onClick = onWrite)
+            CaptionButton(stringResource(R.string.caption_reply_collapse), height = 44.dp, fontSize = 17.sp, onClick = onClose)
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // 和竖屏一样：紧急求助在“回答”这一组里，不单独占位置。
             if (group == 0) {
-                CaptionButton("紧急：打120", icon = Icons.Rounded.Warning, emphasis = CaptionEmphasis.Danger, height = 52.dp, fontSize = 19.sp) {
-                    say(CaptionController.EMERGENCY_TEXT)
+                CaptionButton(stringResource(R.string.caption_reply_emergency), icon = Icons.Rounded.Warning, emphasis = CaptionEmphasis.Danger, height = 52.dp, fontSize = 19.sp) {
+                    say(CaptionPhrases.EMERGENCY_TEXT)
                 }
-                CaptionButton("拨号 120", icon = Icons.Rounded.Call, emphasis = CaptionEmphasis.DangerQuiet, height = 52.dp, fontSize = 19.sp) {
+                CaptionButton(stringResource(R.string.caption_reply_dial), icon = Icons.Rounded.Call, emphasis = CaptionEmphasis.DangerQuiet, height = 52.dp, fontSize = 19.sp) {
                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:120"))
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
@@ -1103,7 +1157,7 @@ private fun ReplyDialog(controller: CaptionController, fontSp: Int, onDismiss: (
     val turn by androidx.compose.animation.core.animateFloatAsState(if (controller.replyFlipped) 180f else 0f,
         androidx.compose.animation.core.tween(450, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "flip")
     val context = androidx.compose.ui.platform.LocalContext.current
-    val emergency = text == CaptionController.EMERGENCY_TEXT
+    val emergency = text == CaptionPhrases.EMERGENCY_TEXT
     // A phrase is shown at once and kept in the conversation for the family.
     fun say(phrase: String) {
         if (phrase == text) { text = ""; return }
@@ -1117,8 +1171,8 @@ private fun ReplyDialog(controller: CaptionController, fontSp: Int, onDismiss: (
             .padding(horizontal = CaptionStyle.Edge, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // 倒过来 / 正过来：一个随时能按的按钮（以前卡片倒过来、字又清掉后就点不动，正不过来）。
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("快捷回复", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                CaptionButton(if (controller.replyFlipped) "正过来" else "倒过来", height = 48.dp, fontSize = 18.sp,
+                Text(stringResource(R.string.caption_reply_title), fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                CaptionButton(stringResource(if (controller.replyFlipped) R.string.caption_reply_unflip else R.string.caption_reply_flip), height = 48.dp, fontSize = 18.sp,
                     icon = Icons.AutoMirrored.Rounded.RotateRight) { controller.turnReplyCard(!controller.replyFlipped) }
             }
             // The display card: turned the way the user last left it (remembered), upright at first.
@@ -1129,7 +1183,7 @@ private fun ReplyDialog(controller: CaptionController, fontSp: Int, onDismiss: (
                     contentAlignment = Alignment.Center) {
                     // 卡片矮时（小屏、横屏）字跟着缩，至少两行写得下，不被切掉。
                     val cardSp = (maxHeight.value / 2.6f).coerceIn(24f, 56f)
-                    Text(text.ifEmpty { "点下面的话，或者自己写" }, fontSize = cardSp.sp, lineHeight = (cardSp * 1.25f).sp, fontWeight = FontWeight.Bold,
+                    Text(text.ifEmpty { stringResource(R.string.caption_reply_empty_hint) }, fontSize = cardSp.sp, lineHeight = (cardSp * 1.25f).sp, fontWeight = FontWeight.Bold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         color = when {
                             text.isEmpty() -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -1143,14 +1197,14 @@ private fun ReplyDialog(controller: CaptionController, fontSp: Int, onDismiss: (
             CaptionPanel(Modifier.fillMaxWidth(), padding = 10.dp) {
                 androidx.compose.material3.TextField(text, { text = it }, Modifier.fillMaxWidth(), singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp),
-                    placeholder = { Text("自己写（可以用手写键盘）", fontSize = 19.sp) }, shape = RoundedCornerShape(CaptionStyle.Corner),
+                    placeholder = { Text(stringResource(R.string.caption_reply_type_hint), fontSize = 19.sp) }, shape = RoundedCornerShape(CaptionStyle.Corner),
                     colors = androidx.compose.material3.TextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
                 // Groups as underlined tabs: clearly not phrases. 下面的话也可以左右滑动换组，和标签同步。
                 val device = androidx.compose.ui.platform.LocalContext.current
-                val groups = CaptionController.PHRASE_GROUPS.map { (title, phrases) -> title to phrases.map { forDevice(it, device) } }
+                val groups = CaptionPhrases.GROUPS.map { (title, phrases) -> title to phrases.map { forDevice(it, device) } }
                 val pager = androidx.compose.foundation.pager.rememberPagerState { groups.size }
                 val pageScope = androidx.compose.runtime.rememberCoroutineScope()
                 androidx.compose.material3.PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 0.dp,
@@ -1177,7 +1231,7 @@ private fun ReplyDialog(controller: CaptionController, fontSp: Int, onDismiss: (
                         // 回答组里带上紧急求助：不再单独占一排屏幕。
                         val phrases = if (page == 0) listOf(EMERGENCY_CHOICE, DIAL_CHOICE) + groups[page].second else groups[page].second
                         // 这一组里有长句就少分一列，两行内写得下。
-                        val long = groups[page].second.any { it.length > 5 }
+                        val long = groups[page].second.any { captionPhraseIsLong(it) }
                         val columns = (if (maxWidth >= 600.dp) 4 else 3) - if (long) 1 else 0
                         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (row in phrases.chunked(columns)) {
@@ -1186,12 +1240,12 @@ private fun ReplyDialog(controller: CaptionController, fontSp: Int, onDismiss: (
                                         // The phrase on screen is filled and ticked; the rest are plain.
                                         when (phrase) {
                                             // 和其他话同样宽的格子里要写得下：不放图标，红底就是紧急。
-                                            EMERGENCY_CHOICE -> CaptionButton("紧急求助", Modifier.weight(1f),
+                                            EMERGENCY_CHOICE -> CaptionButton(stringResource(R.string.caption_reply_emergency_grid), Modifier.weight(1f),
                                                 emphasis = CaptionEmphasis.Danger, height = 52.dp, fontSize = 17.sp) {
-                                                if (text != CaptionController.EMERGENCY_TEXT) { say(CaptionController.EMERGENCY_TEXT); controller.turnReplyCard(true) }
-                                                else say(CaptionController.EMERGENCY_TEXT)
+                                                if (text != CaptionPhrases.EMERGENCY_TEXT) { say(CaptionPhrases.EMERGENCY_TEXT); controller.turnReplyCard(true) }
+                                                else say(CaptionPhrases.EMERGENCY_TEXT)
                                             }
-                                            DIAL_CHOICE -> CaptionButton("拨打120", Modifier.weight(1f),
+                                            DIAL_CHOICE -> CaptionButton(stringResource(R.string.caption_reply_call_120), Modifier.weight(1f),
                                                 emphasis = CaptionEmphasis.DangerQuiet, height = 52.dp, fontSize = 17.sp) {
                                                 runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:120"))
                                                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -1209,16 +1263,16 @@ private fun ReplyDialog(controller: CaptionController, fontSp: Int, onDismiss: (
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CaptionButton("返回", Modifier.weight(1f), height = 52.dp, fontSize = 19.sp, onClick = onDismiss)
+                    CaptionButton(stringResource(R.string.common_action_back), Modifier.weight(1f), height = 52.dp, fontSize = 19.sp, onClick = onDismiss)
                     // 念出来：手机替不能说话的人把写好的话念给对方听（GPT 审计 11-30：朗读先服务「我写的回复」）。
-                    CaptionButton("念出来", Modifier.weight(1f), height = 52.dp, fontSize = 19.sp, icon = Icons.AutoMirrored.Rounded.VolumeUp) {
+                    CaptionButton(stringResource(R.string.caption_reply_speak_action), Modifier.weight(1f), height = 52.dp, fontSize = 19.sp, icon = Icons.AutoMirrored.Rounded.VolumeUp) {
                         if (text.isNotBlank()) {
                             if (text != sent) { controller.addReply(text); sent = text }
                             controller.speak(text)
                         }
                     }
                     // 发送：写进对话（点过的常用句已经记过，不重复），然后回到字幕；识别一直在跑。
-                    CaptionButton("发送", Modifier.weight(1f), height = 52.dp, fontSize = 19.sp) {
+                    CaptionButton(stringResource(R.string.caption_reply_send_action), Modifier.weight(1f), height = 52.dp, fontSize = 19.sp) {
                         if (text.isNotBlank() && text != sent) controller.addReply(text)
                         onDismiss()
                     }

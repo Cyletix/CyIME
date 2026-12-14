@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,8 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 
 /** Why the bar is not listening: the call is on the earpiece or a headset. */
 internal enum class CallRoute { Speaker, Earpiece, Headset }
@@ -68,7 +72,7 @@ private fun QuietPill(onOpen: (() -> Unit)?) {
         .padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF8BD38B)))
         Spacer(Modifier.width(8.dp))
-        Text("悬浮字幕 · 等声音", color = Color.White, fontSize = 15.sp)
+        Text(stringResource(R.string.caption_call_waiting), color = Color.White, fontSize = 15.sp)
     }
 }
 
@@ -77,6 +81,7 @@ private fun FullBar(controller: CaptionController, route: CallRoute, onDrag: (Fl
     floating: Boolean, onOpen: (() -> Unit)?, choosing: SpeakerUi?, setChoosing: (SpeakerUi?) -> Unit) {
     // Answered "不是" once: tapping that voice again does not ask again.
     val notSelf = remember { mutableStateListOf<Int>() }
+    val closeLabel = stringResource(R.string.caption_call_close_action)
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = .66f))
         .pointerInput(Unit) { detectVerticalDragGestures { change, dy -> change.consume(); onDrag(dy) } }
         // Floating: a tap on the words goes back to the full caption page.
@@ -84,12 +89,12 @@ private fun FullBar(controller: CaptionController, route: CallRoute, onDrag: (Fl
         .padding(start = 16.dp, end = 44.dp, top = 10.dp, bottom = 10.dp)) {
         Column {
             val hint = when (route) {
-                CallRoute.Earpiece -> "开免提后，这里会显示对方说的话"
-                CallRoute.Headset -> "戴着耳机时手机听不到对方，请改用免提"
+                CallRoute.Earpiece -> stringResource(R.string.caption_call_hint_earpiece)
+                CallRoute.Headset -> stringResource(R.string.caption_call_hint_headset)
                 CallRoute.Speaker -> when {
                     controller.status == CaptionController.Status.Error || controller.status == CaptionController.Status.Held -> controller.message
-                    floating && controller.status == CaptionController.Status.Paused -> "字幕已暂停，点击返回字幕页"
-                    controller.micTaken -> "麦克风正被其他应用占用，暂时无法识别对方的语音"
+                    floating && controller.status == CaptionController.Status.Paused -> stringResource(R.string.caption_call_hint_paused)
+                    controller.micTaken -> stringResource(R.string.caption_call_hint_mic_taken)
                     else -> null
                 }
             }
@@ -98,13 +103,15 @@ private fun FullBar(controller: CaptionController, route: CallRoute, onDrag: (Fl
             choosing?.let { speaker ->
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("这个颜色的话是你自己说的吗？", color = Color.White, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                    BarButton("是我，不显示") { controller.markSelf(speaker.id); setChoosing(null) }
-                    BarButton("不是") { notSelf += speaker.id; setChoosing(null) }
+                    Text(stringResource(R.string.caption_call_self_question), color = Color.White, fontSize = 18.sp,
+                        modifier = Modifier.weight(1f))
+                    BarButton(stringResource(R.string.caption_call_self_yes)) { controller.markSelf(speaker.id); setChoosing(null) }
+                    BarButton(stringResource(R.string.caption_call_self_no)) { notSelf += speaker.id; setChoosing(null) }
                 }
             }
         }
         Text("×", color = Color.White, fontSize = 24.sp, modifier = Modifier.align(Alignment.TopEnd).padding(start = 8.dp)
+            .semantics { contentDescription = closeLabel }
             .clickable(onClick = onClose).padding(horizontal = 6.dp))
     }
 }
@@ -120,9 +127,9 @@ private fun CallLines(controller: CaptionController, floating: Boolean, onSpeake
     val lineHeight = (CALL_FONT * 1.3f)
     if (lines.isEmpty()) {
         Text(when {
-            !floating -> "通话字幕已开启，对方说的话会显示在这里"
-            controller.source == CaptionSource.Playback -> "手机放出说话的声音时，字会显示在这里"
-            else -> "字幕在后台继续，说的话会显示在这里"
+            !floating -> stringResource(R.string.caption_call_empty_call)
+            controller.source == CaptionSource.Playback -> stringResource(R.string.caption_call_empty_playback)
+            else -> stringResource(R.string.caption_call_empty_background)
         },
             color = Color.White.copy(alpha = .8f), fontSize = 20.sp)
         return

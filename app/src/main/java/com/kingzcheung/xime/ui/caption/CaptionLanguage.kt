@@ -3,12 +3,12 @@ package com.kingzcheung.xime.ui.caption
 /**
  * The language the captions listen for. Each time the captions open it follows the app's interface
  * language (user 11-14: opening in English was wrong; Chinese UI → Chinese captions); the picker on the
- * caption page changes it for that session only.
+ * caption page changes it for that session only. The display name is a resource (CaptionStrings).
  */
-enum class CaptionLanguage(val id: String, val label: String) {
-    CHINESE("zh", "中文"),
-    JAPANESE("ja", "日本語"),
-    ENGLISH("en", "English");
+enum class CaptionLanguage(val id: String) {
+    CHINESE("zh"),
+    JAPANESE("ja"),
+    ENGLISH("en");
 
     companion object {
         /** The elder package's captions are Chinese only (docs/development/elder-pack-spec.md). */

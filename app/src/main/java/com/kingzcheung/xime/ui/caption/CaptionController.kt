@@ -4,11 +4,13 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.model.BuiltinModelCatalog
 import com.kingzcheung.xime.model.ModelDownloadState
 import com.kingzcheung.xime.model.ModelManager
@@ -32,32 +34,39 @@ import java.io.File
 import java.util.concurrent.Executors
 import com.kingzcheung.xime.platform.AndroidPlatform
 
+/** 说话人的默认名（「我（写）」「第 3 个人」…）按手机当前语言；用户起的名字和识别出的真实名字不经这里。 */
+class SpeakerNames(context: Context) {
+    private val app = context.applicationContext
+
+    fun default(id: Int, ordinal: Int): String = when (id) {
+        CaptionController.REPLY_SPEAKER -> app.getString(R.string.caption_speaker_me_typed)
+        CaptionController.SELF_SPEAKER -> app.getString(R.string.caption_speaker_me_holder)
+        CaptionController.SINGLE_SPEAKER -> app.getString(R.string.caption_speaker_single)
+        else -> nth(ordinal)
+    }
+
+    fun nth(ordinal: Int): String = app.getString(R.string.caption_speaker_nth, ordinal)
+
+    fun television(): String = app.getString(R.string.caption_speaker_television)
+}
+
 /** One speaker row on the caption page; ids come from the :asr labeler, names from the user. */
-class SpeakerUi(val id: Int, ordinal: Int) {
+class SpeakerUi(val id: Int, ordinal: Int, private val names: SpeakerNames) {
     /** The number in "第 N 个人" (and the colour); a merge can hand this row an earlier number. */
     var ordinal by mutableStateOf(ordinal); private set
-    var name by mutableStateOf(defaultName(id, ordinal))
+    var name by mutableStateOf(names.default(id, ordinal))
     var named by mutableStateOf(false)
     /** Takes [next] as its number; a name the user or "电视" gave stays as it is. */
     fun renumber(next: Int) {
-        val plain = !named && name == defaultName(id, ordinal)
+        val plain = !named && name == names.default(id, ordinal)
         ordinal = next
-        if (plain) name = defaultName(id, next)
+        if (plain) name = names.default(id, next)
     }
     var ignored by mutableStateOf(false)
     val colorIndex: Int get() = when (id) {
         CaptionController.REPLY_SPEAKER, CaptionController.SELF_SPEAKER -> 7
         CaptionController.SINGLE_SPEAKER -> 0
         else -> (ordinal - 1).mod(SpeakerColors.COUNT)
-    }
-
-    private companion object {
-        fun defaultName(id: Int, ordinal: Int) = when (id) {
-            CaptionController.REPLY_SPEAKER -> "我（写）"
-            CaptionController.SELF_SPEAKER -> "我（拿手机的人）"
-            CaptionController.SINGLE_SPEAKER -> "说话的人"
-            else -> "第 $ordinal 个人"
-        }
     }
 }
 
@@ -94,6 +103,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
     enum class Status { Idle, Starting, Listening, Paused, Held, Error }
 
     private val app = context.applicationContext
+    private val speakerNames = SpeakerNames(app)
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor { Thread(it, "CyIME-CaptionCtl").apply { isDaemon = true } }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -138,7 +148,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
     fun releaseCapture() { if (source == CaptionSource.Playback) CaptionCapture.stop(app) }
     private val captureLost: () -> Unit = {
         if (source == CaptionSource.Playback && (status == Status.Listening || status == Status.Starting))
-            fail("系统停掉了抓${deviceWord(app)}声音（比如锁屏或点了系统的停止），点「重新开始」再开")
+            fail(app.getString(R.string.caption_error_capture_stopped, deviceWord(app)))
     }
     init {
         CaptionCapture.addLostListener(captureLost)
@@ -281,7 +291,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
         if (source == CaptionSource.Playback && CaptionCapture.projection == null) {
             // The phone's sound needs the system's yes first (every time on Android 14+).
             status = Status.Starting
-            message = "在系统的确认框里点「开始」"
+            message = app.getString(R.string.caption_status_grant_capture)
             awaitingGrant = true
             CaptionCapture.request(app) { granted ->
                 awaitingGrant = false
@@ -297,7 +307,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
             return
         }
         status = Status.Starting
-        message = "正在加载语音模型…"
+        message = app.getString(R.string.caption_status_loading_model)
         micMuted = false
         lastLoudAt = SystemClock.elapsedRealtime()
         val epoch = ++sessionEpoch
@@ -315,15 +325,17 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
                     streamingReady = picked || chosen != CaptionLanguage.CHINESE || mode != SpeechModelCatalog.SENSEVOICE
                 }
                 val speakerPath = if (withSpeakers) speakerModelFile()?.absolutePath.orEmpty() else ""
-                check(client.bind()) { "无法连接语音服务" }
+                check(client.bind()) { app.getString(R.string.caption_error_service_unreachable) }
                 check(client.start(mode, speakerPath, sessionListener(epoch), chosen.id)) {
-                    if (client.isHeld()) HELD_FOR_DICTATION else "语音模型启动失败" }
+                    if (client.isHeld()) HELD_FOR_DICTATION else app.getString(R.string.caption_error_model_start) }
                 client.setPeopleCount(people)
                 // Closed or paused while the model loaded: the page already stopped the recorder, so
                 // a microphone opened now would stay on with nobody to close it.
-                val grant = if (source == CaptionSource.Playback) checkNotNull(CaptionCapture.projection) { "系统停掉了抓${deviceWord(app)}声音，点「重新开始」再开" } else null
+                val grant = if (source == CaptionSource.Playback) checkNotNull(CaptionCapture.projection) {
+                    app.getString(R.string.caption_error_capture_stopped, deviceWord(app)) } else null
                 check(startUnlessStale({ epoch == sessionEpoch }, { recorder.start(grant) }, recorder::stop)) {
-                    if (grant != null) "抓${deviceWord(app)}声音启动失败" else "麦克风启动失败" }
+                    if (grant != null) app.getString(R.string.caption_error_capture_start, deviceWord(app))
+                    else app.getString(R.string.caption_error_mic_start) }
             }
             main.post {
                 if (epoch != sessionEpoch) return@post
@@ -335,7 +347,12 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
                     main.removeCallbacks(diagnostics); main.postDelayed(diagnostics, 5_000)
                     recordingCallback?.let { callback -> audioManager.registerAudioRecordingCallback(callback, main) }
                     FileLogger.i(TAG, "session started speakers=${separateSpeakers && speakerModelReady} source=$source")
-                }.onFailure { if (it.message == HELD_FOR_DICTATION) hold() else fail(it.message ?: "字幕启动失败") }
+                }.onFailure {
+                    if (it.message == HELD_FOR_DICTATION) { hold(); return@onFailure }
+                    // Our own checks carry a sentence for the page; anything else only goes to the log.
+                    FileLogger.w(TAG, "session start failed", it)
+                    fail(it.message ?: app.getString(R.string.caption_error_start))
+                }
             }
         }
     }
@@ -362,7 +379,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
         stopDiagnostics()
         main.removeCallbacks(muteCheck)
         status = Status.Held
-        message = "键盘语音在用，说完字幕自动继续"
+        message = app.getString(R.string.caption_status_dictation_hold)
         FileLogger.i(TAG, "held for dictation")
     }
 
@@ -489,9 +506,12 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
         }
     }
 
-    override fun onError(message: String) { main.post { this.message = message } }
+    override fun onError(message: String) {
+        FileLogger.w(TAG, "asr error: $message")
+        main.post { fail(app.getString(R.string.caption_error_service_lost)) }
+    }
 
-    override fun onLost() { main.post { fail("语音服务中断了，点“重新开始”") } }
+    override fun onLost() { main.post { fail(app.getString(R.string.caption_error_service_lost)) } }
 
     private fun stopDiagnostics() {
         main.removeCallbacks(diagnostics)
@@ -505,9 +525,9 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
         if (line.text.isNotEmpty() && !isNoise(line.text)) return line.text
         if (!line.confirmed) return ""
         return when {
-            line.event.equals("BGM", ignoreCase = true) -> "（电视声）"
-            line.event.equals("Laughter", ignoreCase = true) -> "（笑）"
-            line.endMs - line.startMs >= 1000 -> "（机器没听清）"
+            line.event.equals("BGM", ignoreCase = true) -> app.getString(R.string.caption_status_tv_sound)
+            line.event.equals("Laughter", ignoreCase = true) -> app.getString(R.string.caption_status_laughter)
+            line.endMs - line.startMs >= 1000 -> app.getString(R.string.caption_status_unclear_speech)
             else -> ""
         }
     }
@@ -522,7 +542,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
     private val knownNames = HashMap<Int, String>().apply { KnownVoices.list(app).forEach { put(it.id, it.name) } }
 
     private fun ensureSpeaker(id: Int): SpeakerUi =
-        speakers.firstOrNull { it.id == id } ?: SpeakerUi(id, if (id <= SINGLE_SPEAKER) 0 else freeOrdinal()).also { speaker ->
+        speakers.firstOrNull { it.id == id } ?: SpeakerUi(id, if (id <= SINGLE_SPEAKER) 0 else freeOrdinal(), speakerNames).also { speaker ->
             knownNames[id]?.let { speaker.name = it; speaker.named = true }
             speakers.add(speaker)
         }
@@ -551,7 +571,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
             if (!remember) return@execute
             val id = client.rememberSpeaker(speakerId, name)
             main.post {
-                if (id <= 0) { message = "语音样本不足，请在对方继续说话后重试"; return@post }
+                if (id <= 0) { message = app.getString(R.string.caption_error_voice_sample); return@post }
                 knownNames[id] = name
                 if (id != speakerId) {
                     transcript.mergeSpeakers(speakerId, id)
@@ -573,7 +593,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
     // ---- this session's transcript file ----
     // One file per session (opening the page until 退出), rewritten in place as lines arrive, so
     // tapping 保存 again never adds another file (user 2026-10-27: every tap made a new one).
-    private fun newSessionName() = "字幕_" + java.text.SimpleDateFormat("yyyy-MM-dd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date()) + ".txt"
+    private fun newSessionName() = "字幕_" + java.text.SimpleDateFormat("yyyy-MM-dd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date()) + ".txt" // i18n-allow 文件名
     private var sessionName = newSessionName()
     /** Lines that scrolled out of [segments] (kept to [MAX_LINES]), already written out. */
     private val archived = StringBuilder()
@@ -650,7 +670,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
                 })).also { savedUri = it }
             // "wt": replace the contents, the same file every time.
             checkNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
-            "下载/$SAVE_FOLDER/$sessionName"
+            "下载/$SAVE_FOLDER/$sessionName" // i18n-allow 保存路径（系统下载目录名）
         } else {
             // Android 9 has no Downloads collection without storage permission: keep it in the app's own folder.
             val dir = java.io.File(checkNotNull(app.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)), SAVE_FOLDER).apply { mkdirs() }
@@ -723,7 +743,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
         val text = transcriptText()
         if (text.isEmpty()) return false
         val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("字幕", text))
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(app.getString(R.string.caption_clip_label), text))
         return true
     }
 
@@ -753,14 +773,18 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
     }
 
     fun forgetSelf() {
-        speakers.firstOrNull { it.id == SELF_SPEAKER }?.let { it.name = "第 ${it.ordinal} 个人" }
+        speakers.firstOrNull { it.id == SELF_SPEAKER }?.let { speaker ->
+            // The voice is no longer known: the row is one more person on the page, not "me".
+            speaker.name = speakerNames.nth(if (speaker.ordinal > 0) speaker.ordinal else freeOrdinal())
+            speaker.named = true
+        }
         io.execute { client.forgetSelf() }
     }
 
     fun markTelevision(speakerId: Int) {
         val speaker = ensureSpeaker(speakerId)
         speaker.ignored = true
-        speaker.name = "电视"
+        speaker.name = speakerNames.television()
         io.execute { client.setSpeakerIgnored(speakerId, true) }
     }
 
@@ -812,7 +836,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
     fun copy(text: String): Boolean {
         if (text.isEmpty()) return false
         val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("字幕", text))
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(app.getString(R.string.caption_clip_label), text))
         return true
     }
 
@@ -929,7 +953,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
             main.post {
                 ttsReady = status == android.speech.tts.TextToSpeech.SUCCESS
                 if (!ttsReady) {
-                    notice = "这部${deviceWord(app)}没有可用的朗读（文字转语音），可以在系统设置里装一个"
+                    notice = app.getString(R.string.caption_error_tts_missing, deviceWord(app))
                     ttsPending = null; tts?.shutdown(); tts = null
                     return@post
                 }
@@ -961,18 +985,25 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
         val translation = com.kingzcheung.xime.translate.OfflineTranslation
         val status = translation.status(app, from, to)
         when (status.state) {
-            com.kingzcheung.xime.plugin.core.lua.OfflineTranslateHostApi.STATE_UNSUPPORTED ->
-                return "用不了离线翻译" + status.reason.let { if (it.isEmpty()) "" else "：$it" }
+            com.kingzcheung.xime.plugin.core.lua.OfflineTranslateHostApi.STATE_UNSUPPORTED -> {
+                // The reason is a plugin/model detail: log it, tell the reader only what it means.
+                FileLogger.i(TAG, "translate unsupported: ${status.reason}")
+                return app.getString(R.string.caption_error_translate_unsupported)
+            }
             com.kingzcheung.xime.plugin.core.lua.OfflineTranslateHostApi.STATE_MISSING -> {
                 translation.download(app, from, to)
-                return "正在下载离线翻译模型（${status.sizeMb} MB），下完再点「翻译」"
+                return app.getString(R.string.caption_status_translate_download, status.sizeMb)
             }
-            com.kingzcheung.xime.plugin.core.lua.OfflineTranslateHostApi.STATE_DOWNLOADING -> return "离线翻译模型正在下载（${status.progress}%）"
+            com.kingzcheung.xime.plugin.core.lua.OfflineTranslateHostApi.STATE_DOWNLOADING ->
+                return app.getString(R.string.caption_status_translate_progress, status.progress)
         }
         first.translation = "…"
         translation.translate(app, text, from, to, object : com.kingzcheung.xime.plugin.core.lua.OfflineTranslateListener {
             override fun onDone(text: String) { main.post { first.translation = text.trim() } }
-            override fun onError(message: String) { main.post { first.translation = null; notice = "翻译没成功：$message" } }
+            override fun onError(message: String) {
+                FileLogger.w(TAG, "translate failed: $message")
+                main.post { first.translation = null; notice = app.getString(R.string.caption_error_translate_failed) }
+            }
         })
         return null
     }
@@ -1023,7 +1054,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
     }
 
     /** A recognizer the reader can pick for one caption language; [megabytes] is the download when it is not on the phone. */
-    class ModelChoice(val id: String, val label: String, val hint: String, val megabytes: Int)
+    class ModelChoice(val id: String, @StringRes val labelRes: Int, @StringRes val hintRes: Int, val megabytes: Int)
 
     /**
      * What each language can be read with (user 2026-12-07: 「日语效果很差 无法选择模型」). English has
@@ -1031,13 +1062,19 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
      */
     fun modelChoices(language: CaptionLanguage): List<ModelChoice> = when (language) {
         CaptionLanguage.CHINESE -> listOf(
-            ModelChoice(SpeechModelCatalog.TWO_PASS, "边说边出字，停顿后纠错", "Paraformer 先出字，SenseVoice 再改错字、加标点", 454),
-            ModelChoice(SpeechModelCatalog.SENSEVOICE, "说完一句整句出字", "只用 SenseVoice：错字少，要等一句说完", 228),
-            ModelChoice(SpeechModelCatalog.PARAFORMER, "只边说边出字", "只用 Paraformer：最快，不改错字、没有标点", 226))
+            ModelChoice(SpeechModelCatalog.TWO_PASS, R.string.caption_model_choice_two_pass_label,
+                R.string.caption_model_choice_two_pass_hint, 454),
+            ModelChoice(SpeechModelCatalog.SENSEVOICE, R.string.caption_model_choice_sensevoice_label,
+                R.string.caption_model_choice_sensevoice_hint, 228),
+            ModelChoice(SpeechModelCatalog.PARAFORMER, R.string.caption_model_choice_paraformer_label,
+                R.string.caption_model_choice_paraformer_hint, 226))
         CaptionLanguage.JAPANESE -> listOf(
-            ModelChoice(SpeechModelCatalog.ZIPFORMER_JA, "ReazonSpeech 原版", "日语专用，最准，加载慢一点", 586),
-            ModelChoice(SpeechModelCatalog.ZIPFORMER_JA_INT8, "ReazonSpeech 轻量", "日语专用，压缩版，长句偶尔漏词", 153),
-            ModelChoice(SpeechModelCatalog.SENSEVOICE, "SenseVoice 日语", "多语言模型，说完一句整句出字，带标点", 228))
+            ModelChoice(SpeechModelCatalog.ZIPFORMER_JA, R.string.caption_model_choice_ja_fp32_label,
+                R.string.caption_model_choice_ja_fp32_hint, 586),
+            ModelChoice(SpeechModelCatalog.ZIPFORMER_JA_INT8, R.string.caption_model_choice_ja_int8_label,
+                R.string.caption_model_choice_ja_int8_hint, 153),
+            ModelChoice(SpeechModelCatalog.SENSEVOICE, R.string.caption_model_choice_ja_sensevoice_label,
+                R.string.caption_model_choice_ja_sensevoice_hint, 228))
         CaptionLanguage.ENGLISH -> emptyList()
     }
 
@@ -1080,9 +1117,9 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
     /** The recognizer a session in [language] uses: the reader's pick when it is on the phone, else the automatic one. */
     private fun captionMode(language: CaptionLanguage): String = chosenModel(language)?.takeIf { ready(it) } ?: when (language) {
         CaptionLanguage.JAPANESE -> listOf(SpeechModelCatalog.ZIPFORMER_JA_INT8, SpeechModelCatalog.ZIPFORMER_JA).firstOrNull { ready(it) }
-            ?: error("日语字幕要先下载日语语音模型（153 MB）")
+            ?: error(app.getString(R.string.caption_error_missing_ja_model, 153))
         CaptionLanguage.ENGLISH -> SpeechModelCatalog.SENSEVOICE.takeIf { ready(it) }
-            ?: error("英语字幕要先下载 SenseVoice（228 MB）")
+            ?: error(app.getString(R.string.caption_error_missing_en_model, 228))
         CaptionLanguage.CHINESE -> chineseMode()
     }
 
@@ -1092,7 +1129,7 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
         if (ready(SpeechModelCatalog.SENSEVOICE)) return SpeechModelCatalog.SENSEVOICE
         val keyboard = runCatching { manager.getSelectedModelId(InputLanguage.CHINESE) }.getOrNull()
         return listOfNotNull(keyboard, SpeechModelCatalog.PARAFORMER).firstOrNull { ready(it) }
-            ?: error("还没有中文语音模型，请在 设置 → 语音转文本 里下载")
+            ?: error(app.getString(R.string.caption_error_missing_zh_model))
     }
 
     private fun usesSenseVoice(mode: String) = mode == SpeechModelCatalog.TWO_PASS || mode == SpeechModelCatalog.SENSEVOICE ||
@@ -1201,27 +1238,13 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
         private const val KEY_MODEL_PREFIX = "model_"
         /** After 「朗读」 ends, the room echo and the last words still in the recognizer belong to the phone. */
         private const val TTS_ECHO_MS = 800L
-        const val SAVE_FOLDER = "CyIME字幕"
+        const val SAVE_FOLDER = "CyIME字幕" // i18n-allow 目录名
         /** Choices of 「几个人在说话」 besides 「自动」. */
         const val PEOPLE_MAX = 6
         val FONT_SP = intArrayOf(16, 20, 24, 32, 44)
-        val FONT_LABEL = arrayOf("小", "中", "大", "特大", "巨大")
         /** 特大, the size every page opened with before. */
         const val DEFAULT_FONT = 3
         private const val KEY_FONT = "font_size"
-        /** Okabe-Ito colour-blind safe palette: orange, sky blue, bluish green, blue, vermillion, reddish purple, yellow, grey. */
-        val PRESET_NAMES = listOf("这是我", "儿子", "女儿", "老伴", "孙子", "孙女", "医生", "邻居")
-        /** Ready-made replies for a hard-of-hearing reader, by situation; one tap shows them to the other person. */
-        val PHRASE_GROUPS: List<Pair<String, List<String>>> = listOf(
-            "回答" to listOf("好的", "是", "不是", "对", "不对", "可以", "不要", "知道了", "谢谢", "没关系", "等一下", "我再想想"),
-            "听不清" to listOf("请再说一遍", "说慢一点", "大声一点", "写下来给我看", "我听不见，请看手机", "请对着手机说", "我没听懂"),
-            "生活" to listOf("我饿了，想吃饭", "我渴了，想喝水", "我想睡觉", "我要上厕所", "我冷", "我热", "我累了，想歇一会儿",
-                "我想出去走走", "帮我开灯", "帮我关电视", "我想洗澡", "我想换衣服"),
-            "家人" to listOf("我想见儿子", "我想见女儿", "我想见孙子", "我想见孙女", "我想孩子们了", "帮我给家里打个电话", "孩子什么时候来？", "你们吃饭了吗？", "路上小心"),
-            "身体" to listOf("我不舒服", "我头疼", "我头晕", "胸口难受", "喘不上气", "我摔倒了", "我肚子疼", "该吃药了吗？", "帮我量一下血压"),
-        )
-        const val EMERGENCY_TEXT = "请马上帮我打120！"
-
     }
 }
 

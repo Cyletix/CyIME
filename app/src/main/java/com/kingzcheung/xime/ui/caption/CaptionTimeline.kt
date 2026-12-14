@@ -33,7 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -51,6 +51,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.rememberCoroutineScope
@@ -158,8 +161,8 @@ internal fun CaptionTimeline(controller: CaptionController, fontSp: Int, selecti
 
     if (speakers.isEmpty() && live.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("等对方说话，字会出现在这里。", fontSize = fontSp.sp, lineHeight = (fontSp * 1.3f).sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp))
+            Text(stringResource(R.string.caption_transcript_empty), fontSize = fontSp.sp, lineHeight = (fontSp * 1.3f).sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
         }
         return
     }
@@ -258,12 +261,13 @@ internal fun CaptionTimeline(controller: CaptionController, fontSp: Int, selecti
         Column(Modifier.fillMaxSize().verticalScroll(vertical, enabled = false)) {
             // Centred when the tracks do not fill the page.
             Spacer(Modifier.height(((boxHeight - contentHeight) / 2).coerceAtLeast(0.dp)))
-            if (hidden > 0) Text("（电视声 ×$hidden 已折叠）", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.height(28.dp))
+            if (hidden > 0) Text(pluralStringResource(R.plurals.caption_hidden_television, hidden, hidden), fontSize = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.height(28.dp))
             Row(Modifier.fillMaxWidth()) {
                 Column(Modifier.width(LABEL_WIDTH), verticalArrangement = Arrangement.spacedBy(TRACK_SPACING)) {
                     speakers.forEachIndexed { index, speaker -> TrackLabel(speaker, index, trackHeight, onSpeakerTap) }
                     if (showLive) Box(Modifier.height(trackHeight).fillMaxWidth().padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
-                        Text("正在说", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.caption_speaker_speaking), fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 // Tap a block: quick bar; long-press: every action (复制、改字、是谁说的…).
@@ -289,7 +293,7 @@ internal fun CaptionTimeline(controller: CaptionController, fontSp: Int, selecti
         }
         // Only when the reader has moved away; new words arriving must not flash it (1.13.10).
         AnimatedVisibility(visible = !following && !atEnd, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
-            CaptionButton("回到最新", icon = Icons.AutoMirrored.Filled.KeyboardArrowRight, emphasis = CaptionEmphasis.Primary) { returnRequest++ }
+            CaptionButton(stringResource(R.string.caption_back_to_latest), icon = Icons.AutoMirrored.Filled.KeyboardArrowRight, emphasis = CaptionEmphasis.Primary) { returnRequest++ }
         }
     }
 }
@@ -318,7 +322,8 @@ private fun TrackLabel(speaker: SpeakerUi, index: Int, height: Dp, onTap: (Speak
 @Composable
 private fun TimelineBlock(turn: Turn, left: Dp, width: Dp, height: Dp, accent: Color, fontSp: Int, picked: Boolean,
     onTap: (Turn) -> Unit, onLongPress: (Turn) -> Unit) {
-    val time = remember(turn.key) { clock.format(Date(turn.segments.first().wallMs)) } + marksOf(turn.segments)
+    val time = remember(turn.key) { clock.format(Date(turn.segments.first().wallMs)) } +
+        marksOf(turn.segments, stringResource(R.string.caption_action_edited))
     Row(Modifier.offset(x = left).width(width).height(height)
         .clip(RoundedCornerShape(CaptionStyle.Corner)).background(MaterialTheme.colorScheme.surfaceContainerHigh.translucent(.86f))
         .then(if (picked) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(CaptionStyle.Corner)) else Modifier)

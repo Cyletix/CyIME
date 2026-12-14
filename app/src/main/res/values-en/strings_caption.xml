@@ -1,0 +1,314 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- Caption page: status line and speakers -->
+    <string name="caption_status_listening">Listening</string>
+    <string name="caption_status_paused">Paused</string>
+    <string name="caption_status_paused_resume">Paused. Tap here to resume</string>
+    <string name="caption_status_preparing">Getting ready…</string>
+    <string name="caption_status_mic_taken">Microphone in use by another app. Speech recognition is temporarily unavailable</string>
+    <string name="caption_status_mic_muted">The <xliff:g id="device">%1$s</xliff:g>\'s microphone is off; ask a family member to check</string>
+    <string name="caption_status_quiet">The <xliff:g id="device">%1$s</xliff:g> isn\'t playing any sound right now</string>
+    <string name="caption_speaker_me_typed">Me (typed)</string>
+    <string name="caption_speaker_me_holder">Me (holding the phone)</string>
+    <string name="caption_speaker_single">Speaker</string>
+    <string name="caption_speaker_nth">Person <xliff:g id="number">%1$d</xliff:g></string>
+    <string name="caption_speaker_speaking">Speaking</string>
+    <string name="caption_speaker_television">TV</string>
+
+    <!-- Transcript -->
+    <string name="caption_transcript_empty">Waiting for someone to speak; the words will appear here.</string>
+    <plurals name="caption_hidden_television">
+        <item quantity="one">(TV sound ×%1$d folded away)</item>
+        <item quantity="other">(TV sound ×%1$d folded away)</item>
+    </plurals>
+    <string name="caption_back_to_latest">Back to latest</string>
+    <plurals name="caption_back_to_latest_new">
+        <item quantity="one">Back to latest (%1$d new)</item>
+        <item quantity="other">Back to latest (%1$d new)</item>
+    </plurals>
+    <string name="caption_message_selected">✓ Selected</string>
+    <string name="caption_message_unselected">○</string>
+
+    <!-- Bottom action bar -->
+    <string name="caption_reply_action">Reply</string>
+    <string name="caption_repeat_action">Say it again</string>
+    <string name="caption_repeat_short">Say it again</string>
+    <string name="caption_more_action">More</string>
+
+    <!-- More sheet -->
+    <string name="caption_more_section_listen">Listen</string>
+    <string name="caption_more_section_look">Look</string>
+    <string name="caption_more_section_keep">History</string>
+    <string name="caption_continue_listening_action">Keep listening</string>
+    <string name="caption_pause_action">Pause</string>
+    <string name="caption_model_button">Model: <xliff:g id="model">%1$s</xliff:g> ▾</string>
+    <string name="caption_model_none_selected">Choose</string>
+    <string name="caption_speaker_split_title">Tell speakers apart</string>
+    <string name="caption_speaker_split_summary">Splits voices and labels names; uses more processing. Turn it off when one person talks</string>
+    <string name="caption_speaker_split_summary_off">When off, all words run together without names, and text comes out faster and more accurately</string>
+    <string name="caption_speaker_count_title">How many people are talking</string>
+    <string name="caption_speaker_count_auto">Auto</string>
+    <string name="caption_model_downloading">Downloading: <xliff:g id="model">%1$s</xliff:g></string>
+    <string name="caption_model_download_button">Download models: <xliff:g id="models">%1$s</xliff:g> (<xliff:g id="size">%2$d</xliff:g> MB)</string>
+    <string name="caption_font_small">Small</string>
+    <string name="caption_font_medium">Medium</string>
+    <string name="caption_font_large">Large</string>
+    <string name="caption_font_xlarge">Extra large</string>
+    <string name="caption_font_huge">Huge</string>
+    <string name="caption_display_continuous">Continuous</string>
+    <string name="caption_display_chat">Chat</string>
+    <string name="caption_display_timeline">Timeline</string>
+    <string name="caption_display_continuous_hint">Full-width large text; a name marks a change of speaker</string>
+    <string name="caption_display_chat_hint">Like a chat log, one message each</string>
+    <string name="caption_display_timeline_hint">One lane per person, showing who talks at the same time</string>
+    <string name="caption_save_share_action">Save and share</string>
+    <string name="caption_search_short_action">Search</string>
+    <string name="caption_new_segment_action">New section</string>
+    <string name="caption_exit_action">Exit captions</string>
+
+    <!-- Keep showing after leaving the captions page -->
+    <string name="caption_float_title">Keep showing after leaving</string>
+    <string name="caption_float_summary_on">Captions stay at the bottom of the screen in other apps, including calls and WeChat video.</string>
+    <string name="caption_float_summary_needs_service">Turn on “CyIME call captions” in system accessibility; calls will show captions too</string>
+    <string name="caption_float_enable_toast">Turn on “CyIME call captions”, then come back here</string>
+
+    <!-- Loading and failure -->
+    <string name="caption_loading_title">Loading voice model</string>
+    <string name="caption_loading_initializing">Initializing...</string>
+    <string name="caption_loading_summary">The first launch or one after an update takes a moment; captions start automatically once loaded</string>
+    <string name="caption_error_restart_action">Restart</string>
+
+    <!-- Exit confirmation -->
+    <string name="caption_exit_confirm_title">Really exit captions?</string>
+    <string name="caption_exit_confirm_yes">Exit</string>
+
+    <!-- Saving and earlier captions -->
+    <string name="caption_save_dialog_title">Caption history</string>
+    <string name="caption_save_empty">No captions this time yet.</string>
+    <string name="caption_save_where">This session\'s captions are saved in “<xliff:g id="path">%1$s</xliff:g>” and update as you listen; there is only this one file at a time.</string>
+    <string name="caption_save_keeps_days">Caption history is kept for 3 days.</string>
+    <string name="caption_copy_all_action">Copy all</string>
+    <string name="caption_copied_all_toast">All captions copied</string>
+    <string name="caption_share_chooser">Share captions</string>
+    <string name="caption_search_title">Search captions</string>
+    <string name="caption_history_action">Earlier captions</string>
+    <string name="caption_dialog_ok_action">OK</string>
+    <string name="caption_search_hint">Word to find</string>
+    <string name="caption_search_empty">Nothing found.</string>
+    <string name="caption_search_this_session">This time</string>
+    <string name="caption_date_month_day">MMM d</string>
+    <string name="caption_date_month_day_time">MMM d HH:mm</string>
+    <string name="caption_history_empty">No saved captions yet.</string>
+    <string name="caption_clip_label">Captions</string>
+    <string name="caption_new_segment_toast">Started a new section; the previous captions are saved</string>
+
+    <!-- Where the captions listen -->
+    <string name="caption_source_title">What should captions listen to?</string>
+    <string name="caption_source_mic_label">Around</string>
+    <string name="caption_source_playback_label">Phone sound</string>
+    <string name="caption_source_mic_choice">People around you</string>
+    <string name="caption_source_playback_choice">Sound playing on the <xliff:g id="device">%1$s</xliff:g></string>
+    <string name="caption_source_mic_hint">Uses the microphone, as before</string>
+    <string name="caption_source_playback_hint">Videos, livestreams, online classes, meetings; floats above other apps after you leave</string>
+
+    <!-- Which language the captions listen for -->
+    <string name="caption_language_title">Which language should captions listen for?</string>
+    <string name="caption_language_needs_download">" (download <xliff:g id="size">%1$s</xliff:g> first)"</string>
+    <string name="caption_language_chinese">Chinese</string>
+    <string name="caption_language_japanese">Japanese</string>
+    <string name="caption_language_english">English</string>
+
+    <!-- Model download notices -->
+    <string name="caption_model_language_banner">Voice models for <xliff:g id="language">%1$s</xliff:g> captions</string>
+    <string name="caption_model_redownload_action">Download again</string>
+    <string name="caption_model_download_failed">Download failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="caption_model_dismiss_action">No thanks</string>
+    <string name="caption_model_streaming">Words as they speak</string>
+    <string name="caption_model_refinement">Fewer mistakes, punctuation</string>
+    <string name="caption_model_speaker">Tell who is speaking</string>
+    <string name="caption_list_separator">", "</string>
+    <string name="caption_optional_models_notice">Want <xliff:g id="models">%1$s</xliff:g>? Download the models (<xliff:g id="size">%2$d</xliff:g> MB total)</string>
+    <string name="caption_model_dialog_title">Which model should listen for <xliff:g id="language">%1$s</xliff:g>?</string>
+    <string name="caption_model_downloading_percent">" (<xliff:g id="percent">%1$d</xliff:g>%% downloaded)"</string>
+    <string name="caption_model_needs_download">" (download <xliff:g id="size">%1$d</xliff:g> MB first)"</string>
+
+    <!-- Who is this -->
+    <string name="caption_speaker_menu_title">Who is this?</string>
+    <string name="caption_speaker_name_hint">Type a name, e.g. Eldest grandson</string>
+    <string name="caption_speaker_name_confirm">Confirm</string>
+    <string name="caption_speaker_or_preset">Or tap one:</string>
+    <string name="caption_speaker_this_is_tv">This is the TV</string>
+    <string name="caption_speaker_same_as">Same as someone else? Tap to merge</string>
+    <string name="caption_speaker_show_only">Only this person</string>
+    <string name="caption_speaker_show_all">Show everyone</string>
+    <string name="caption_speaker_copy_action">Copy their words</string>
+    <string name="caption_speaker_copied_toast">Copied what <xliff:g id="name">%1$s</xliff:g> said</string>
+    <string name="caption_speaker_remember_title">Remember this person\'s voice</string>
+    <string name="caption_speaker_remember_summary">Recognized next time captions open; the voice stays on this <xliff:g id="device">%1$s</xliff:g> only</string>
+    <string name="caption_speaker_forget_action">Forget this person\'s voice</string>
+    <string name="caption_flipped_prefix">The other person sees: <xliff:g id="text">%1$s</xliff:g>　Tap to close</string>
+
+    <!-- Quick replies -->
+    <string name="caption_reply_type_own">Type my own</string>
+    <string name="caption_reply_collapse">Collapse</string>
+    <string name="caption_reply_emergency">Emergency: call 120</string>
+    <string name="caption_reply_dial">Dial 120</string>
+    <string name="caption_reply_title">Quick replies</string>
+    <string name="caption_reply_flip">Turn around</string>
+    <string name="caption_reply_unflip">Turn back</string>
+    <string name="caption_reply_empty_hint">Tap a phrase below, or type your own</string>
+    <string name="caption_reply_type_hint">Type your own (handwriting keyboard works too)</string>
+    <string name="caption_reply_emergency_grid">Emergency help</string>
+    <string name="caption_reply_call_120">Call 120</string>
+    <string name="caption_reply_speak_action">Read aloud</string>
+    <string name="caption_reply_send_action">Send</string>
+
+    <!-- Call captions bar / floating captions -->
+    <string name="caption_call_waiting">Floating captions · waiting for sound</string>
+    <string name="caption_call_hint_earpiece">Turn on speaker and the other person\'s words will show here</string>
+    <string name="caption_call_hint_headset">The phone can\'t hear the other person while you wear headphones; use speaker</string>
+    <string name="caption_call_hint_paused">Captions paused. Tap to return to the captions page</string>
+    <string name="caption_call_hint_mic_taken">Microphone in use by another app. The other person\'s speech can\'t be recognized for now</string>
+    <string name="caption_call_self_question">Were the words in this color said by you?</string>
+    <string name="caption_call_self_yes">Yes, hide them</string>
+    <string name="caption_call_self_no">No</string>
+    <string name="caption_call_empty_call">Call captions are on; the other person\'s words will show here</string>
+    <string name="caption_call_empty_playback">When the phone plays speech, the words will show here</string>
+    <string name="caption_call_empty_background">Captions continue in the background; what is said will show here</string>
+    <string name="caption_call_close_action">Close the captions bar</string>
+
+    <!-- Caption settings -->
+    <string name="caption_settings_section">Captions</string>
+    <string name="caption_settings_note">Uses the downloaded models automatically.</string>
+    <string name="caption_settings_icon_title">Show “Captions” icon on home screen</string>
+    <string name="caption_settings_icon_summary">Add a captions shortcut to the home screen</string>
+    <string name="caption_settings_autosave_title">Save captions automatically</string>
+    <string name="caption_settings_autosave_summary">Save each session\'s captions to “Download/CyIME captions”</string>
+    <string name="caption_settings_keep_days_title">Keep captions for 3 days only</string>
+    <string name="caption_settings_keep_days_summary">Caption files older than 3 days are deleted</string>
+    <string name="caption_settings_name_title">Vibrate when someone says my name</string>
+    <string name="caption_settings_name_summary">Vibrates when someone says these names; separate several with spaces</string>
+    <string name="caption_settings_name_label">My names</string>
+    <string name="caption_settings_float_title">Background floating captions</string>
+    <string name="caption_settings_float_summary">After leaving the captions page, captions keep showing at the bottom of the screen.</string>
+    <string name="caption_settings_float_summary_service">After leaving the captions page, captions keep showing at the bottom of the screen. Turn on “Call captions” in system accessibility first.</string>
+
+    <!-- Line actions / long-press sheet / edit and pick a speaker (Batch 8A2) -->
+    <string name="caption_action_copy_this">Copy this line</string>
+    <string name="caption_action_edit">Edit text</string>
+    <string name="caption_action_speak">Read aloud</string>
+    <string name="caption_action_translate">Translate</string>
+    <string name="caption_action_multi">Select</string>
+    <string name="caption_action_who">Who said it</string>
+    <string name="caption_action_split">Split here</string>
+    <string name="caption_action_join">Join above</string>
+    <string name="caption_action_reassign">Give to someone</string>
+    <string name="caption_action_speaking">Reading aloud…</string>
+    <string name="caption_action_stop">Stop</string>
+    <string name="caption_action_undo">Undo</string>
+    <string name="caption_action_select_all">Select all</string>
+    <string name="caption_action_pick_hint">Tap the lines to pick</string>
+    <plurals name="caption_action_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="caption_action_copied_many">
+        <item quantity="one">Copied %1$d line</item>
+        <item quantity="other">Copied %1$d lines</item>
+    </plurals>
+    <string name="caption_action_copied">Copied</string>
+    <plurals name="caption_action_deleted">
+        <item quantity="one">Deleted %1$d line</item>
+        <item quantity="other">Deleted %1$d lines</item>
+    </plurals>
+    <string name="caption_action_joined">Joined to the line above</string>
+    <string name="caption_action_join_missing">No line above to join</string>
+    <string name="caption_action_unfinished_edit">Still being said; edit it when it ends</string>
+    <string name="caption_action_unfinished_split">Still being said; split it when it ends</string>
+    <string name="caption_action_unfinished_join">Still being said; join it when it ends</string>
+    <string name="caption_action_unfinished_delete">Still being said; delete it when it ends</string>
+    <string name="caption_action_split_no_cursor">Put the cursor between the two parts, then split</string>
+    <string name="caption_action_edited">Edited</string>
+    <string name="caption_action_only_speaker">Only: <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="caption_action_speaker_current">This is <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="caption_action_speaker_unknown">this person</string>
+
+    <!-- Who said it / where to split -->
+    <string name="caption_whodialog_title_one">Who said this?</string>
+    <string name="caption_whodialog_title_many">Who said these?</string>
+    <string name="caption_whodialog_title_second_half">Who said the second half?</string>
+    <string name="caption_dialog_split_title">Where to split?</string>
+    <string name="caption_dialog_edit_hint">Tap “Save” when done; you can also select and copy part of it</string>
+    <string name="caption_dialog_split_hint">Put the cursor where the split goes, then tap “Split at cursor”</string>
+    <string name="caption_action_split_at_cursor">Split at cursor</string>
+
+    <!-- Speaker presets: “This is me” names the speaker “Me” -->
+    <string name="caption_speaker_self_name">Me</string>
+    <string-array name="caption_speaker_presets">
+        <item>This is me</item>
+        <item>Son</item>
+        <item>Daughter</item>
+        <item>Spouse</item>
+        <item>Grandson</item>
+        <item>Granddaughter</item>
+        <item>Doctor</item>
+        <item>Neighbor</item>
+    </string-array>
+
+    <!-- Recognition models -->
+    <string name="caption_model_choice_two_pass_label">Words as they speak, fixed after a pause</string>
+    <string name="caption_model_choice_two_pass_hint">Paraformer writes first, SenseVoice then fixes mistakes and adds punctuation</string>
+    <string name="caption_model_choice_sensevoice_label">A whole sentence after each pause</string>
+    <string name="caption_model_choice_sensevoice_hint">SenseVoice only: fewer mistakes, waits for the sentence to end</string>
+    <string name="caption_model_choice_paraformer_label">Words as they speak only</string>
+    <string name="caption_model_choice_paraformer_hint">Paraformer only: fastest, no fixes, no punctuation</string>
+    <string name="caption_model_choice_ja_fp32_label">ReazonSpeech original</string>
+    <string name="caption_model_choice_ja_fp32_hint">Japanese only, most accurate, loads slower</string>
+    <string name="caption_model_choice_ja_int8_label">ReazonSpeech light</string>
+    <string name="caption_model_choice_ja_int8_hint">Japanese only, compressed; long sentences may drop words</string>
+    <string name="caption_model_choice_ja_sensevoice_label">SenseVoice Japanese</string>
+    <string name="caption_model_choice_ja_sensevoice_hint">Multilingual: a whole sentence after each pause, with punctuation</string>
+
+    <!-- Controller states and start-up failures (Batch 8A2) -->
+    <string name="caption_status_grant_capture">Tap “Start” in the system prompt</string>
+    <string name="caption_status_loading_model">Loading the voice model…</string>
+    <string name="caption_status_dictation_hold">Keyboard dictation is in use; captions continue when you finish</string>
+    <string name="caption_status_translate_download">Downloading the offline translation model (<xliff:g id="size">%1$d</xliff:g> MB); tap “Translate” when it is done</string>
+    <string name="caption_status_translate_progress">The offline translation model is downloading (<xliff:g id="percent">%1$d</xliff:g>%%)</string>
+    <string name="caption_status_tv_sound">(TV sound)</string>
+    <string name="caption_status_laughter">(Laughter)</string>
+    <string name="caption_status_unclear_speech">(Couldn\'t catch that)</string>
+    <string name="caption_error_service_unreachable">Can\'t reach the speech service</string>
+    <string name="caption_error_model_start">The voice model didn\'t start</string>
+    <string name="caption_error_capture_start">Couldn\'t start capturing the <xliff:g id="device">%1$s</xliff:g>\'s sound</string>
+    <string name="caption_error_capture_stopped">The system stopped capturing the <xliff:g id="device">%1$s</xliff:g>\'s sound (screen lock, or the system stop). Tap “Restart”</string>
+    <string name="caption_error_mic_start">Couldn\'t start the microphone</string>
+    <string name="caption_error_start">Captions didn\'t start</string>
+    <string name="caption_error_service_lost">The speech service stopped. Tap “Restart”</string>
+    <string name="caption_error_voice_sample">Not enough voice to remember yet; try again after they talk a little longer</string>
+    <string name="caption_error_tts_missing">This <xliff:g id="device">%1$s</xliff:g> has no text-to-speech voice; you can install one in system settings</string>
+    <string name="caption_error_translate_unsupported">Offline translation isn\'t available</string>
+    <string name="caption_error_translate_failed">Translation didn\'t work; try again later</string>
+    <string name="caption_error_missing_ja_model">Japanese captions need the Japanese voice model (<xliff:g id="size">%1$d</xliff:g> MB) first</string>
+    <string name="caption_error_missing_en_model">English captions need SenseVoice (<xliff:g id="size">%1$d</xliff:g> MB) first</string>
+    <string name="caption_error_missing_zh_model">No Chinese voice model yet; download one in Settings → Speech to text</string>
+
+    <!-- Floating captions: capture service, notification, quick-settings tile (Batch 8B) -->
+    <string name="caption_float_short_label">Floating captions</string>
+    <string name="caption_capture_overlay_toast">Allow CyIME to show over other apps in system settings so captions can float above videos</string>
+    <string name="caption_capture_mic_denied">Captions can\'t hear without microphone access; allow it in phone settings</string>
+    <string name="caption_capture_needs_android_10">This phone\'s system (below Android 10) can\'t capture the phone\'s sound</string>
+    <string name="caption_capture_dialog_failed">Couldn\'t open the system prompt: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="caption_capture_channel_description">Shows while floating captions listen to the phone\'s sound; tap “Stop” to turn it off</string>
+    <string name="caption_capture_notification_text">Listening to the phone\'s sound; words only, nothing recorded</string>
+    <string name="caption_mic_permission_denied">Captions can\'t hear without microphone access; allow it in system settings</string>
+    <string name="caption_paused_needs_call_service">Captions paused: turn on “CyIME call captions” in system accessibility to keep them in the background</string>
+    <string name="caption_paused_background_hint">Captions paused. To keep them after leaving: More → Keep showing after leaving</string>
+
+    <!-- Home-screen icon and device words -->
+    <string name="caption_launcher_short_label">Captions</string>
+    <string name="caption_launcher_disabled_message">Captions icon turned off; hold it to remove</string>
+    <string name="caption_device_phone">phone</string>
+    <string name="caption_device_tablet">tablet</string>
+</resources>

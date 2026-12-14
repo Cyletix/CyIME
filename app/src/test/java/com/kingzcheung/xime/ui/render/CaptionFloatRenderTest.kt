@@ -40,9 +40,11 @@ class CaptionFloatRenderTest {
     @Test fun renderFloatingBar() {
         val out = System.getenv("CYIME_RENDER_OUT")
         assumeTrue(!out.isNullOrEmpty())
-        val controller = CaptionController(ApplicationProvider.getApplicationContext<Context>())
-        controller.speakers.add(com.kingzcheung.xime.ui.caption.SpeakerUi(1, 1))
-        controller.speakers.add(com.kingzcheung.xime.ui.caption.SpeakerUi(2, 2))
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val controller = CaptionController(context)
+        val names = com.kingzcheung.xime.ui.caption.SpeakerNames(context)
+        controller.speakers.add(com.kingzcheung.xime.ui.caption.SpeakerUi(1, 1, names))
+        controller.speakers.add(com.kingzcheung.xime.ui.caption.SpeakerUi(2, 2, names))
         listOf("孙子周末回来吃饭吗？" to 1, "回来的，周六中午到，想吃您做的红烧肉。" to 2, "好好好，我明天就去买肉。" to 1).forEachIndexed { i, (text, who) ->
             controller.segments.add(com.kingzcheung.xime.ui.caption.SegmentUi(i.toLong(), 0L).apply {
                 this.text = text; confirmed = true; reveal.showAll(); speakerId = who })

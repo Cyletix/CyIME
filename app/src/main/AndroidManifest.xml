@@ -290,7 +290,7 @@
         <!-- 整屏实时字幕：常亮、横竖屏切换不重建（老人页面不能因为转屏丢字幕） -->
         <activity android:name="com.kingzcheung.xime.ui.caption.CaptionActivity"
             android:exported="false" android:launchMode="singleTask"
-            android:taskAffinity="com.kingzcheung.xime.caption" android:label="字幕"
+            android:taskAffinity="com.kingzcheung.xime.caption" android:label="@string/caption_launcher_short_label"
             android:icon="@mipmap/caption_launcher"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|uiMode"
             android:windowSoftInputMode="adjustResize"
@@ -298,7 +298,7 @@
         <!-- 桌面上单独的“字幕”图标：默认关闭，在“语音转文本 → 字幕”里打开（CaptionLauncherIcon） -->
         <activity-alias android:name="com.kingzcheung.xime.ui.caption.CaptionLauncher"
             android:targetActivity="com.kingzcheung.xime.ui.caption.CaptionActivity"
-            android:enabled="false" android:exported="true" android:label="字幕" android:icon="@mipmap/caption_launcher">
+            android:enabled="false" android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@mipmap/caption_launcher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -307,7 +307,7 @@
         <!-- 字幕桌面入口的主题色版本：已打开字幕图标时，换主题只启用对应颜色的一个（CaptionLauncherIcon） -->
         <activity-alias android:name="com.kingzcheung.xime.ui.caption.CaptionLauncherLavender"
             android:targetActivity="com.kingzcheung.xime.ui.caption.CaptionActivity"
-            android:enabled="false" android:exported="true" android:label="字幕" android:icon="@mipmap/caption_launcher_lavender">
+            android:enabled="false" android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@mipmap/caption_launcher_lavender">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -315,7 +315,7 @@
         </activity-alias>
         <activity-alias android:name="com.kingzcheung.xime.ui.caption.CaptionLauncherSoftblue"
             android:targetActivity="com.kingzcheung.xime.ui.caption.CaptionActivity"
-            android:enabled="false" android:exported="true" android:label="字幕" android:icon="@mipmap/caption_launcher_softblue">
+            android:enabled="false" android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@mipmap/caption_launcher_softblue">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -323,7 +323,7 @@
         </activity-alias>
         <activity-alias android:name="com.kingzcheung.xime.ui.caption.CaptionLauncherSakura"
             android:targetActivity="com.kingzcheung.xime.ui.caption.CaptionActivity"
-            android:enabled="false" android:exported="true" android:label="字幕" android:icon="@mipmap/caption_launcher_sakura">
+            android:enabled="false" android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@mipmap/caption_launcher_sakura">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -331,7 +331,7 @@
         </activity-alias>
         <activity-alias android:name="com.kingzcheung.xime.ui.caption.CaptionLauncherSunset"
             android:targetActivity="com.kingzcheung.xime.ui.caption.CaptionActivity"
-            android:enabled="false" android:exported="true" android:label="字幕" android:icon="@mipmap/caption_launcher_sunset">
+            android:enabled="false" android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@mipmap/caption_launcher_sunset">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -339,7 +339,7 @@
         </activity-alias>
         <activity-alias android:name="com.kingzcheung.xime.ui.caption.CaptionLauncherAurora"
             android:targetActivity="com.kingzcheung.xime.ui.caption.CaptionActivity"
-            android:enabled="false" android:exported="true" android:label="字幕" android:icon="@mipmap/caption_launcher_aurora">
+            android:enabled="false" android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@mipmap/caption_launcher_aurora">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -347,7 +347,7 @@
         </activity-alias>
         <activity-alias android:name="com.kingzcheung.xime.ui.caption.CaptionLauncherMint"
             android:targetActivity="com.kingzcheung.xime.ui.caption.CaptionActivity"
-            android:enabled="false" android:exported="true" android:label="字幕" android:icon="@mipmap/caption_launcher_mint">
+            android:enabled="false" android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@mipmap/caption_launcher_mint">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -355,7 +355,7 @@
         </activity-alias>
         <activity-alias android:name="com.kingzcheung.xime.ui.caption.CaptionLauncherCream"
             android:targetActivity="com.kingzcheung.xime.ui.caption.CaptionActivity"
-            android:enabled="false" android:exported="true" android:label="字幕" android:icon="@mipmap/caption_launcher_cream">
+            android:enabled="false" android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@mipmap/caption_launcher_cream">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -363,7 +363,7 @@
         </activity-alias>
         <activity-alias android:name="com.kingzcheung.xime.ui.caption.CaptionLauncherDesert"
             android:targetActivity="com.kingzcheung.xime.ui.caption.CaptionActivity"
-            android:enabled="false" android:exported="true" android:label="字幕" android:icon="@mipmap/caption_launcher_desert">
+            android:enabled="false" android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@mipmap/caption_launcher_desert">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -371,7 +371,7 @@
         </activity-alias>
         <activity-alias android:name="com.kingzcheung.xime.ui.caption.CaptionLauncherMono"
             android:targetActivity="com.kingzcheung.xime.ui.caption.CaptionActivity"
-            android:enabled="false" android:exported="true" android:label="字幕" android:icon="@mipmap/caption_launcher_mono">
+            android:enabled="false" android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@mipmap/caption_launcher_mono">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -385,7 +385,7 @@
         <service android:name="com.kingzcheung.xime.ui.caption.CaptionCaptureService"
             android:exported="false" android:foregroundServiceType="mediaProjection" />
         <service android:name="com.kingzcheung.xime.ui.caption.FloatCaptionTileService"
-            android:exported="true" android:label="悬浮字幕" android:icon="@drawable/ic_caption_notification"
+            android:exported="true" android:label="@string/caption_float_short_label" android:icon="@drawable/ic_caption_notification"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -393,7 +393,7 @@
         </service>
         <!-- 下拉快捷开关里的“字幕” -->
         <service android:name="com.kingzcheung.xime.ui.caption.CaptionTileService"
-            android:exported="true" android:label="字幕" android:icon="@drawable/caption_launcher_foreground"
+            android:exported="true" android:label="@string/caption_launcher_short_label" android:icon="@drawable/caption_launcher_foreground"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

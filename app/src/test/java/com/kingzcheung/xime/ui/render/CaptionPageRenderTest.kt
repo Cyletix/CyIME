@@ -10,6 +10,7 @@ import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.caption.CaptionController
 import com.kingzcheung.xime.ui.caption.CaptionScreen
 import com.kingzcheung.xime.ui.caption.SegmentUi
+import com.kingzcheung.xime.ui.caption.SpeakerNames
 import com.kingzcheung.xime.ui.caption.SpeakerUi
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import org.junit.Assume.assumeTrue
@@ -93,9 +94,10 @@ class CaptionPageRenderTest {
 
     private fun fill(controller: CaptionController, oneSpeaker: Boolean) {
         val base = Calendar.getInstance().apply { set(2026, 11, 7, 14, 3, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-        val staff = SpeakerUi(1, 1)
-        val patient = SpeakerUi(2, 2)
-        val me = SpeakerUi(CaptionController.REPLY_SPEAKER, 0)
+        val names = SpeakerNames(ApplicationProvider.getApplicationContext<Context>())
+        val staff = SpeakerUi(1, 1, names)
+        val patient = SpeakerUi(2, 2, names)
+        val me = SpeakerUi(CaptionController.REPLY_SPEAKER, 0, names)
         controller.speakers.addAll(if (oneSpeaker) listOf(staff) else listOf(staff, patient, me))
         var id = 1L
         fun say(who: SpeakerUi?, atS: Int, durS: Int, text: String, final: Boolean = true) {

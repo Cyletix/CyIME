@@ -72,7 +72,7 @@ object CaptionLauncherIcon {
         if (!enabled) {
             setAlias(context, false)
             // A pinned icon cannot be removed by the app; disabling greys it out until the user removes it.
-            runCatching { ShortcutManagerCompat.disableShortcuts(context, listOf(SHORTCUT_ID), "字幕图标已关闭，可长按移除") }
+            runCatching { ShortcutManagerCompat.disableShortcuts(context, listOf(SHORTCUT_ID), context.getString(R.string.caption_launcher_disabled_message)) }
             return
         }
         val info = shortcut(context, SettingsPreferences.getKeyboardTheme(context))
@@ -98,7 +98,7 @@ object CaptionLauncherIcon {
     }
 
     private fun shortcut(context: Context, themeId: String) = ShortcutInfoCompat.Builder(context, SHORTCUT_ID)
-        .setShortLabel("字幕")
+        .setShortLabel(context.getString(R.string.caption_launcher_short_label))
         .setIcon(IconCompat.createWithResource(context, icon(ThemeIconColors.forTheme(themeId))))
         .setIntent(Intent(Intent.ACTION_MAIN).setClass(context, CaptionActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
