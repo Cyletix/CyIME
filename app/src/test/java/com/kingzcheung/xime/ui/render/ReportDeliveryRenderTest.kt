@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -28,17 +27,28 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w800dp-h800dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w800dp-h800dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReportDeliveryRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun guidanceMatchesTheAvailableActionsInBothLanguages() {
-        val english = mutableStateOf(false)
-        val translations = UiTexts.english(rule.activity)
+    @Test
+    @Config(qualifiers = "zh-rCN-w800dp-h800dp-mdpi")
+    fun guidanceMatchesTheAvailableActionsInChinese() {
+        runGuidanceCheck(english = false)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w800dp-h800dp-mdpi")
+    fun guidanceMatchesTheAvailableActionsInEnglish() {
+        runGuidanceCheck(english = true)
+    }
+
+    private fun runGuidanceCheck(english: Boolean) {
+        val translations = if (english) UiTexts.english(rule.activity) else null
         rule.setContent {
             XimeTheme(darkTheme = false) {
-                CompositionLocalProvider(LocalUiTranslations provides if (english.value) translations else null) {
+                CompositionLocalProvider(LocalUiTranslations provides translations) {
                     Row {
                         Box(Modifier.weight(1f).fillMaxHeight()) { FeedbackScreen {} }
                         Box(Modifier.weight(1f).fillMaxHeight()) { TypoReportScreen {} }
@@ -47,20 +57,20 @@ class ReportDeliveryRenderTest {
             }
         }
         val uploads = ContribUpload.available()
-        for (en in listOf(false, true)) {
-            rule.runOnIdle { english.value = en }
-            rule.onNodeWithText(if (en) "Stop and describe the problem" else "结束，填写问题", substring = true)
-                .assertIsDisplayed()
-            rule.onNodeWithText(if (en) "“Share”" else "「分享」", substring = true).assertIsDisplayed()
-            rule.onNodeWithText(if (en) "Select which ones to" else "勾选后可", substring = true).assertIsDisplayed()
-            if (!uploads) rule.onNodeWithText(if (en) "upload" else "上传", substring = true, ignoreCase = true)
-                .assertDoesNotExist()
-            capture(if (en) "en" else "zh")
+        rule.onNodeWithText(if (english) "Stop and describe the problem" else "结束，填写问题", substring = true)
+            .assertIsDisplayed()
+        rule.onNodeWithText(if (english) "“Share”" else "「分享」", substring = true).assertIsDisplayed()
+        rule.onNodeWithText(if (english) "Select which ones to" else "勾选后可", substring = true).assertIsDisplayed()
+        if (!uploads) rule.onNodeWithText(if (english) "upload" else "上传", substring = true, ignoreCase = true)
+            .assertDoesNotExist()
+        capture(if (english) "en" else "zh")
+
+        if (english) {
+            rule.onNodeWithText("Describe the problem (no logs)").performClick()
+            rule.onNodeWithText("Share").assertIsDisplayed()
+            val upload = rule.onNodeWithText("Upload")
+            if (uploads) upload.assertIsDisplayed() else upload.assertDoesNotExist()
         }
-        rule.onNodeWithText("Describe the problem (no logs)").performClick()
-        rule.onNodeWithText("Share").assertIsDisplayed()
-        val upload = rule.onNodeWithText("Upload")
-        if (uploads) upload.assertIsDisplayed() else upload.assertDoesNotExist()
     }
 
     private fun capture(language: String) {

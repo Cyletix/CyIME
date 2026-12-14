@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_feedback_empty_manual_toast">No logs recorded</string>
+    <string name="settings_feedback_empty_recent_toast">No logs to save</string>
+    <plurals name="settings_feedback_delete_selected_action">
+        <item quantity="one">Delete <xliff:g id="count">%1$d</xliff:g> log</item>
+        <item quantity="other">Delete <xliff:g id="count">%1$d</xliff:g> logs</item>
+    </plurals>
+    <string name="settings_feedback_write_no_logs">Describe the problem (no logs)</string>
+    <plurals name="settings_feedback_write_with_logs">
+        <item quantity="one">Describe the problem with <xliff:g id="count">%1$d</xliff:g> log</item>
+        <item quantity="other">Describe the problem with <xliff:g id="count">%1$d</xliff:g> logs</item>
+    </plurals>
+    <string name="settings_feedback_privacy_note">Logs include only keyboard features used, errors, and the app in use. Typed text is replaced with a character count before logging; private mode and password fields are excluded. Logs stay on this device and can be reviewed before sending.</string>
+    <string name="settings_feedback_tracker_section">Public issue tracker</string>
+    <string name="settings_feedback_github_issues_summary">Browse known issues and progress, or open an issue on GitHub</string>
+    <string name="settings_feedback_logs_empty">No logs</string>
+    <string name="settings_feedback_saved_logs_section">Saved logs (<xliff:g id="selected">%1$d</xliff:g> of <xliff:g id="total">%2$d</xliff:g> selected)</string>
+    <plurals name="settings_feedback_delete_dialog_title">
+        <item quantity="one">Delete <xliff:g id="count">%1$d</xliff:g> selected log?</item>
+        <item quantity="other">Delete <xliff:g id="count">%1$d</xliff:g> selected logs?</item>
+    </plurals>
+    <string name="settings_feedback_delete_dialog_body">Only local logs will be deleted. This cannot be undone.</string>
+
+    <string name="settings_feedback_record_title">Record diagnostic logs</string>
+    <string name="settings_feedback_record_steps_upload">1. Tap “Start logging”\n2. Reproduce the problem\n3. Return and tap “Stop and describe the problem”. Write what happened and tap “Upload” or “Share”.</string>
+    <string name="settings_feedback_record_steps_github">1. Tap “Start logging”\n2. Reproduce the problem\n3. Return and tap “Stop and describe the problem”. Fill in the details, then tap “Open GitHub Issue” or “Share”.</string>
+    <string name="settings_feedback_record_menu_tip">You can also start or stop logging from the keyboard menu.</string>
+    <string name="settings_feedback_start_action">Start logging</string>
+    <string name="settings_feedback_always_start">Keep logging intermittent issues</string>
+    <string name="settings_feedback_recording_live">Logging · <xliff:g id="duration">%1$s</xliff:g></string>
+    <string name="settings_feedback_recording_manual_hint">Reproduce the problem, then return and tap “Stop and describe the problem”.</string>
+    <string name="settings_feedback_preparing">Preparing…</string>
+    <string name="settings_feedback_finish_describe">Stop and describe the problem</string>
+    <string name="settings_feedback_recording_always">Continuous logging · <xliff:g id="duration">%1$s</xliff:g> elapsed</string>
+    <string name="settings_feedback_recording_always_hint">Only recent activity is kept. Tap “Save recent logs and describe” when the issue occurs; logs are saved automatically on crash or freeze. Stops in <xliff:g id="remaining">%1$s</xliff:g>.</string>
+    <string name="settings_feedback_save_recent_describe">Save recent logs and describe</string>
+    <string name="settings_feedback_stop_always_action">Stop logging</string>
+
+    <plurals name="settings_feedback_log_meta">
+        <item quantity="one"><xliff:g id="mode">%1$s</xliff:g> · <xliff:g id="lines">%2$d</xliff:g> line</item>
+        <item quantity="other"><xliff:g id="mode">%1$s</xliff:g> · <xliff:g id="lines">%2$d</xliff:g> lines</item>
+    </plurals>
+    <plurals name="settings_feedback_log_meta_uploaded">
+        <item quantity="one"><xliff:g id="mode">%1$s</xliff:g> · <xliff:g id="lines">%2$d</xliff:g> line · Uploaded</item>
+        <item quantity="other"><xliff:g id="mode">%1$s</xliff:g> · <xliff:g id="lines">%2$d</xliff:g> lines · Uploaded</item>
+    </plurals>
+    <plurals name="settings_feedback_form_log_row">
+        <item quantity="one"><xliff:g id="time">%1$s</xliff:g> · <xliff:g id="mode">%2$s</xliff:g> · <xliff:g id="lines">%3$d</xliff:g> line</item>
+        <item quantity="other"><xliff:g id="time">%1$s</xliff:g> · <xliff:g id="mode">%2$s</xliff:g> · <xliff:g id="lines">%3$d</xliff:g> lines</item>
+    </plurals>
+    <string name="settings_feedback_view_log_content_desc">View logs</string>
+    <string name="settings_feedback_mode_manual">Manual</string>
+    <string name="settings_feedback_mode_always">Continuous</string>
+    <string name="settings_feedback_mode_crash">Saved on error</string>
+
+    <string name="settings_feedback_form_title">Describe the problem</string>
+    <string name="settings_feedback_upload_action">Upload</string>
+    <string name="settings_feedback_upload_failed">Upload failed: <xliff:g id="reason">%1$s</xliff:g>. Tap “Share” to send to the author</string>
+    <string name="settings_feedback_unknown_error">Unknown error</string>
+    <string name="settings_feedback_copied_for_github_toast">Full diagnostic report copied; paste it into the GitHub Issue</string>
+    <string name="settings_feedback_github_issue_button">Open GitHub Issue</string>
+    <string name="settings_feedback_github_open_failed">Failed to open GitHub: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_feedback_share_chooser_title">Share problem report</string>
+    <string name="settings_feedback_share_failed">Sharing failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_feedback_problem_label">Problem description</string>
+    <string name="settings_feedback_problem_hint">Example: Candidate bar disappears while typing 9-key in WeChat</string>
+    <string name="settings_feedback_steps_label">Steps to reproduce (optional)</string>
+    <string name="settings_feedback_sensitive_note">Do not include phone numbers, passwords, or other sensitive info.</string>
+    <string name="settings_feedback_attached_logs_section">Attached logs</string>
+    <string name="settings_feedback_no_attached_logs">No logs attached. You can send the description alone.</string>
+    <string name="settings_feedback_device_summary"><xliff:g id="device">%1$s</xliff:g> · <xliff:g id="system">%2$s</xliff:g> · <xliff:g id="count">%3$d</xliff:g> keyboard settings</string>
+    <string name="settings_feedback_auto_included">Automatically included: <xliff:g id="summary">%1$s</xliff:g></string>
+    <string name="settings_feedback_preview_action">Preview report</string>
+    <string name="settings_feedback_preview_title">Report contents</string>
+    <string name="settings_feedback_consent_dialog_title">Send to the author</string>
+    <string name="settings_feedback_consent_dialog_body">This sends your description, selected logs, device and OS info, keyboard settings, app names where the keyboard was used, app version, and a random ID for troubleshooting only. Typed text is replaced with placeholders like “[3 chars]” before logging.</string>
+    <string name="settings_feedback_consent_confirm">Agree</string>
+    <string name="settings_feedback_sent_dialog_title">Report uploaded</string>
+    <string name="settings_feedback_sent_code_label">Report ID</string>
+    <string name="settings_feedback_sent_code_note">Share this ID in the support group so the developer can locate your report and logs.</string>
+    <string name="settings_feedback_copy_code_action">Copy ID</string>
+    <string name="settings_feedback_preview_truncated">Only the end is shown here; the full report will be sent.</string>
+
+    <string name="settings_feedback_issue_heading_steps">Steps to reproduce</string>
+    <string name="settings_feedback_issue_heading_env">Environment</string>
+    <string name="settings_feedback_issue_env_version">- CyIME version: <xliff:g id="version">%1$s</xliff:g> (<xliff:g id="hash">%2$s</xliff:g>)</string>
+    <string name="settings_feedback_issue_env_device">- Device &amp; settings: <xliff:g id="summary">%1$s</xliff:g></string>
+    <string name="settings_feedback_issue_logs_copied_note">Redacted logs were copied to your clipboard; paste them here if needed.</string>
+
+    <string name="settings_feedback_duration_seconds"><xliff:g id="sec">%1$d</xliff:g> s</string>
+    <string name="settings_feedback_duration_minutes"><xliff:g id="min">%1$d</xliff:g> min <xliff:g id="sec">%2$d</xliff:g> s</string>
+    <string name="settings_feedback_duration_hours"><xliff:g id="hr">%1$d</xliff:g> h <xliff:g id="min">%2$d</xliff:g> min</string>
+    <string name="settings_feedback_duration_days"><xliff:g id="day">%1$d</xliff:g> d <xliff:g id="hr">%2$d</xliff:g> h</string>
+
+    <string name="settings_feedback_log_share_action">Share logs</string>
+    <string name="settings_feedback_log_saved_to">Saved to <xliff:g id="path">%1$s</xliff:g></string>
+    <string name="settings_feedback_log_clear_all_content_desc">Clear all logs</string>
+    <string name="settings_feedback_log_back_list_action">Back to list</string>
+    <string name="settings_feedback_log_delete_content_desc">Delete this log</string>
+    <string name="settings_feedback_log_file_empty">Log file is empty</string>
+    <string name="settings_feedback_log_truncated">Large log: showing only the last 512 KB. Share or save for the full file</string>
+    <string name="settings_feedback_log_none_title">No log files</string>
+    <string name="settings_feedback_log_none_note">The app is running normally; no WARNING or ERROR logs</string>
+    <string name="settings_feedback_log_dir_label">Log folder: <xliff:g id="path">%1$s</xliff:g></string>
+    <string name="settings_feedback_log_files_count">Log files (<xliff:g id="count">%1$d</xliff:g>)</string>
+    <string name="settings_feedback_log_location_label">Log location: <xliff:g id="path">%1$s</xliff:g></string>
+    <string name="settings_feedback_log_type_app">App logs</string>
+    <string name="settings_feedback_log_type_rime">RIME logs</string>
+    <string name="settings_feedback_log_read_failed">Failed to read log: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_feedback_log_share_subject">CyIME log - <xliff:g id="file">%1$s</xliff:g></string>
+    <string name="settings_feedback_log_save_failed">Save failed: <xliff:g id="reason">%1$s</xliff:g></string>
+</resources>
