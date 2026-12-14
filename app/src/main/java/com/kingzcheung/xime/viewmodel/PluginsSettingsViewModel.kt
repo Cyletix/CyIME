@@ -4,8 +4,10 @@ import android.app.Application
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.ExtensionManager
 import com.kingzcheung.xime.plugin.core.api.PluginIcon
 import com.kingzcheung.xime.plugin.core.model.PluginInfo
@@ -24,8 +26,17 @@ data class PluginsUiState(
     val extensions: List<PluginInfo> = emptyList(),
     val icons: Map<String, PluginIcon> = emptyMap(),
     val isLoading: Boolean = true,
-    val errorMsg: String? = null
+    /** 加载失败的原因只写日志；界面上一句通用提示，不显示异常原文。 */
+    @StringRes val errorMsgRes: Int? = null
 )
+
+/** 从文件安装插件的结果：界面按类型取资源，插件名和失败原因都是数据。 */
+sealed interface PluginImportMessage {
+    data class Installed(val pluginName: String) : PluginImportMessage
+    data class Failed(val reason: ImportManager.ImportResult.Failed.Reason) : PluginImportMessage
+    data object InvalidFile : PluginImportMessage
+    data object UnknownFailure : PluginImportMessage
+}
 
 class PluginsSettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application.applicationContext
@@ -36,8 +47,8 @@ class PluginsSettingsViewModel(application: Application) : AndroidViewModel(appl
     
     val loadedPlugins = PluginManager.loadedPluginsFlow
 
-    private val _importMessage = MutableStateFlow<String?>(null)
-    val importMessage: StateFlow<String?> = _importMessage.asStateFlow()
+    private val _importMessage = MutableStateFlow<PluginImportMessage?>(null)
+    val importMessage: StateFlow<PluginImportMessage?> = _importMessage.asStateFlow()
 
     init {
         refreshPlugins()
@@ -47,20 +58,19 @@ class PluginsSettingsViewModel(application: Application) : AndroidViewModel(appl
         viewModelScope.launch {
             val displayName = queryDisplayName(uri)
             if (displayName == null || !ImportManager.isPluginFile(displayName)) {
-                _importMessage.value = "请选择有效的插件文件"
+                _importMessage.value = PluginImportMessage.InvalidFile
                 return@launch
             }
             when (val result = ImportManager.import(context, uri)) {
                 is ImportManager.ImportResult.Plugin -> {
                     PluginManager.loadEnabledPlugins()
                     refreshPlugins()
-                    _importMessage.value = "插件「${result.pluginInfo?.name ?: ""}」安装成功"
+                    _importMessage.value = PluginImportMessage.Installed(result.pluginInfo?.name.orEmpty())
                 }
                 is ImportManager.ImportResult.Failed -> {
-                    _importMessage.value = "安装失败：${result.reason}"
-                }
-                else -> {
-                    _importMessage.value = "安装失败：未知错误"
+                    _importMessage.value = PluginImportMessage.Failed(result.reason)
+                }                else -> {
+                    _importMessage.value = PluginImportMessage.UnknownFailure
                 }
             }
         }
@@ -87,7 +97,9 @@ class PluginsSettingsViewModel(application: Application) : AndroidViewModel(appl
     
     fun refreshPlugins() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMsg = null) }
+            _uiState.update {
+                it.copy(isLoading = true, errorMsgRes = null)
+            }
             
             try {
                 withContext(Dispatchers.IO) {
@@ -120,7 +132,7 @@ class PluginsSettingsViewModel(application: Application) : AndroidViewModel(appl
                 Log.e(TAG, "Error loading plugins", e)
                 _uiState.update { it.copy(
                     isLoading = false,
-                    errorMsg = e.message
+                    errorMsgRes = R.string.settings_extensions_plugin_page_load_failed
                 )}
             }
         }

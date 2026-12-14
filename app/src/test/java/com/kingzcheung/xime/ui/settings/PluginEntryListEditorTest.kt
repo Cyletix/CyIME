@@ -32,7 +32,7 @@ import java.io.File
 
 /** 11-19「每个都是一条可编辑删改重命名调整顺序的条目」：插件设置里的条目列表（AI 改写的提示词）。 */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w390dp-h800dp-hdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w390dp-h800dp-hdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PluginEntryListEditorTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()

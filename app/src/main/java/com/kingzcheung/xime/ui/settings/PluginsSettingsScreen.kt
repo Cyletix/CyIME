@@ -55,7 +55,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -77,11 +77,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.core.api.PluginIcon
 import com.kingzcheung.xime.plugin.core.model.Activation
 import com.kingzcheung.xime.plugin.core.model.PluginCategory
@@ -109,18 +111,22 @@ fun PluginsSettingsContent(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("插件管理") },
+                title = { Text(stringResource(R.string.settings_extensions_plugin_page_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.common_content_desc_back)
                         )
                     }
                 },
                 actions = {
-                    IconButton(onClick = onNavigateToPluginMarket) {
-                        Icon(Icons.TwoTone.Storefront, contentDescription = "插件市场")
+                    IconButton(
+                        onClick = onNavigateToPluginMarket,
+                        modifier = Modifier.settingsSearchAnchor(SettingsAnchors.PluginMarketEntry)
+                    ) {
+                        Icon(Icons.TwoTone.Storefront,
+                            contentDescription = stringResource(R.string.settings_extensions_plugin_page_market))
                     }
                     InstalledPluginActions()
                 },
@@ -155,11 +161,13 @@ internal fun InstalledPluginActions() {
     IconButton(onClick = { viewModel.refreshPlugins() }) {
         Icon(
             imageVector = Icons.Default.Refresh,
-            contentDescription = "刷新"
+            contentDescription = stringResource(R.string.common_action_refresh)
         )
     }
     IconButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
-        Icon(Icons.Default.FileOpen, contentDescription = "从文件安装插件")
+        Icon(Icons.Default.FileOpen,
+            contentDescription = stringResource(R.string.settings_extensions_plugin_page_install_file),
+            modifier = Modifier.settingsSearchAnchor(SettingsAnchors.PluginInstallFile))
     }
 }
 
@@ -180,8 +188,8 @@ internal fun InstalledPluginsList(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPlugins() }
 
     LaunchedEffect(importMessage) {
-        if (importMessage != null) {
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, importMessage.orEmpty(), Toast.LENGTH_SHORT).show()
+        importMessage?.let { message ->
+            Toast.makeText(context, pluginImportMessageText(context, message), Toast.LENGTH_SHORT).show()
             viewModel.consumeImportMessage()
         }
     }
@@ -191,6 +199,7 @@ internal fun InstalledPluginsList(
         state = listState,
         modifier = modifier.settingsGutterScroll(listState)
             .fillMaxSize()
+            .settingsSearchAnchor(SettingsAnchors.PluginsPage)
             .background(MaterialTheme.colorScheme.surface),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
@@ -204,12 +213,11 @@ internal fun InstalledPluginsList(
                     CircularProgressIndicator()
                 }
             }
-        } else if (uiState.errorMsg != null) {
+        } else if (uiState.errorMsgRes != null) {
             item {
-                Text(
-                    text = "加载失败: ${uiState.errorMsg}",
-                    color = MaterialTheme.colorScheme.error
-                )
+                uiState.errorMsgRes?.let { res ->
+                    Text(text = stringResource(res), color = MaterialTheme.colorScheme.error)
+                }
             }
         } else {
             if (uiState.extensions.isEmpty()) {
@@ -232,11 +240,13 @@ internal fun InstalledPluginsList(
                             )
                             // 不留一句空话：直接给去装的路（11-05「你不能光在那空着吧」）。
                             Text(
-                                text = "暂未安装插件",
+                                text = stringResource(R.string.settings_extensions_plugin_page_empty),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            TextButton(onClick = onNavigateToPluginMarket) { Text("去插件市场") }
+                            TextButton(onClick = onNavigateToPluginMarket) {
+                                Text(stringResource(R.string.settings_extensions_plugin_page_go_market))
+                            }
                         }
                     }
                 }
@@ -370,7 +380,7 @@ private fun ExtensionItem(
                     if (hasErrors) {
                         Icon(
                             Icons.Default.Warning,
-                            contentDescription = "有错误",
+                            contentDescription = stringResource(R.string.settings_extensions_plugin_page_has_errors),
                             tint = MaterialTheme.colorScheme.error,
                             // 点红色感叹号看错误（以前这个对话框打不开）
                             modifier = Modifier.clickable { showErrorDialog = true }.padding(4.dp).size(14.dp)
@@ -380,7 +390,7 @@ private fun ExtensionItem(
                     if (hasPendingNetwork) {
                         Icon(
                             Icons.Default.Wifi,
-                            contentDescription = "网络访问待授权",
+                            contentDescription = stringResource(R.string.settings_extensions_plugin_page_network_pending),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(14.dp)
                         )
@@ -389,7 +399,7 @@ private fun ExtensionItem(
                     if (!hostCompatible) {
                         Icon(
                             Icons.Default.Warning,
-                            contentDescription = "与主应用版本不兼容",
+                            contentDescription = stringResource(R.string.settings_extensions_plugin_page_incompatible),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(14.dp)
                         )
@@ -404,7 +414,7 @@ private fun ExtensionItem(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = extension.category.label,
+                    text = stringResource(pluginCategoryLabelRes(extension.category)),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isEnabled) MaterialTheme.colorScheme.primary 
                            else MaterialTheme.colorScheme.onSurfaceVariant
@@ -418,13 +428,13 @@ private fun ExtensionItem(
                 )
                 
                 // 信任徽标
-                val trustBadge = trustBadge(extension.trustLevel)
+                val trustBadgeColor = trustBadgeColor(extension.trustLevel)
                 Text("•", style = MaterialTheme.typography.bodySmall,
                      color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                 Text(
-                    text = trustBadge.first,
+                    text = stringResource(trustLevelLabelRes(extension.trustLevel)),
                     style = MaterialTheme.typography.bodySmall,
-                    color = trustBadge.second
+                    color = trustBadgeColor
                 )
             }
             
@@ -457,8 +467,11 @@ private fun ExtensionItem(
                 // 入口说明、联网授权、设置、卸载都在点进去的那一页（11-03 一个插件一页）。
                 if (!hostCompatible) {
                     Text(
-                        text = "插件和当前版本不兼容，没有加载" +
-                            if (hostRange.isNotEmpty()) "(要求 $hostRange)" else "。请更新 CyIME。",
+                        text = if (hostRange.isNotEmpty()) {
+                            stringResource(R.string.settings_extensions_plugin_page_incompatible_body_with_range, hostRange)
+                        } else {
+                            stringResource(R.string.settings_extensions_plugin_page_incompatible_body)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
                     )
@@ -474,13 +487,16 @@ private fun ExtensionItem(
                         // 单选分类：激活在对应功能设置页完成，插件中心不显示启用开关
                         if (!hostCompatible) {
                             Text(
-                                text = "与主应用版本不兼容",
+                                text = stringResource(R.string.settings_extensions_plugin_page_incompatible),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error
                             )
                         } else {
                             Text(
-                                text = if (isActive) "当前使用中" else "未使用",
+                                text = stringResource(
+                                    if (isActive) R.string.settings_extensions_plugin_page_active
+                                    else R.string.settings_extensions_plugin_page_inactive
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (isActive) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant
@@ -491,7 +507,7 @@ private fun ExtensionItem(
 
                         if (!hostCompatible && hostRange.isNotEmpty()) {
                             Text(
-                                text = "要求 $hostRange",
+                                text = stringResource(R.string.settings_extensions_plugin_page_requires_host, hostRange),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
@@ -507,16 +523,17 @@ private fun ExtensionItem(
                                 },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) {
-                                Text("去选择", style = MaterialTheme.typography.labelMedium)
+                                Text(stringResource(R.string.settings_extensions_plugin_page_choose),
+                                    style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     } else {
                         // 多选分类（表情、工具等）：使用处没有开关，就在这里启用/停用。
                         Text(
                             text = when {
-                                !hostCompatible -> "不兼容"
-                                isEnabled && !contactsUnauthorized -> "已启用"
-                                else -> "未启用"
+                                !hostCompatible -> stringResource(R.string.settings_extensions_plugin_page_incompatible)
+                                isEnabled && !contactsUnauthorized -> stringResource(R.string.common_status_enabled)
+                                else -> stringResource(R.string.common_status_not_enabled)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (!hostCompatible)
@@ -542,20 +559,21 @@ private fun ExtensionItem(
     }
 
     if (showTrustConfirm) {
-        val badge = trustBadge(extension.trustLevel)
+        val badge = stringResource(trustLevelLabelRes(extension.trustLevel))
         AlertDialog(
             onDismissRequest = {
                 showTrustConfirm = false
                 trustConfirmAction = null
             },
-            title = { Text("启用非官方插件") },
+            title = { Text(stringResource(R.string.settings_extensions_plugin_page_untrusted_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("插件「${extension.name}」未被标记为官方(${badge?.first ?: "未知来源"})。")
-                    Text("非官方插件可能访问您输入的内容或网络，请确认来源可信后再启用。")
+                    Text(stringResource(R.string.settings_extensions_plugin_page_untrusted_source, extension.name, badge))
+                    Text(stringResource(R.string.settings_extensions_plugin_page_untrusted_body))
                     if (extension.description.isNotEmpty()) {
                         Text(
-                            text = "描述：${extension.description}",
+                            text = stringResource(
+                                R.string.settings_extensions_plugin_page_untrusted_description, extension.description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -571,7 +589,7 @@ private fun ExtensionItem(
                         action?.invoke()
                     }
                 ) {
-                    Text("继续启用")
+                    Text(stringResource(R.string.settings_extensions_plugin_page_untrusted_confirm))
                 }
             },
             dismissButton = {
@@ -579,7 +597,7 @@ private fun ExtensionItem(
                     showTrustConfirm = false
                     trustConfirmAction = null
                 }) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
@@ -613,7 +631,7 @@ fun NetworkAccessSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (showTitle) Text(
-                text = "网络访问",
+                text = stringResource(R.string.settings_extensions_plugin_page_network_access),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -624,7 +642,7 @@ fun NetworkAccessSection(
                     modifier = Modifier.padding(start = if (showTitle) 8.dp else 0.dp)
                 ) {
                     Text(
-                        text = "${unauthorized.size} 个域名待授权",
+                        text = stringResource(R.string.settings_extensions_plugin_page_network_pending_count, unauthorized.size),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -647,7 +665,7 @@ fun NetworkAccessSection(
                     )
                     if (host in pending) {
                         Text(
-                            text = "访问被拒，等待授权",
+                            text = stringResource(R.string.settings_extensions_plugin_page_network_denied),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -655,7 +673,7 @@ fun NetworkAccessSection(
                 }
                 if (host in authorized) {
                     Text(
-                        text = "已授权",
+                        text = stringResource(R.string.settings_extensions_plugin_page_network_allowed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -663,17 +681,18 @@ fun NetworkAccessSection(
                         SettingsPreferences.revokePluginHost(context, pluginId, host)
                         authorized = authorized - host
                     }) {
-                        Text("撤销", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.settings_extensions_plugin_page_network_revoke),
+                            style = MaterialTheme.typography.bodySmall)
                     }
                 } else {
                     Text(
-                        text = "未授权",
+                        text = stringResource(R.string.settings_extensions_plugin_page_network_not_allowed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
                     TextButton(onClick = { pendingHost = host }) {
                         Text(
-                            text = "授权",
+                            text = stringResource(R.string.settings_extensions_plugin_page_network_allow),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -686,8 +705,10 @@ fun NetworkAccessSection(
     pendingHost?.let { host ->
         AlertDialog(
             onDismissRequest = { pendingHost = null },
-            title = { Text("授权网络访问") },
-            text = { Text("允许插件「$pluginName」连接 $host 并发送数据？\n\n数据将发送到该域名，请确认信任此插件。") },
+            title = { Text(stringResource(R.string.settings_extensions_plugin_page_network_dialog_title)) },
+            text = {
+                Text(stringResource(R.string.settings_extensions_plugin_page_network_dialog_body, pluginName, host))
+            },
             confirmButton = {
                 TextButton(onClick = {
                     SettingsPreferences.authorizePluginHost(context, pluginId, host)
@@ -695,24 +716,25 @@ fun NetworkAccessSection(
                     pending = pending - host
                     pendingHost = null
                 }) {
-                    Text("允许", color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.settings_extensions_plugin_page_network_dialog_confirm),
+                        color = MaterialTheme.colorScheme.primary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingHost = null }) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
     }
 }
 
-// 信任徽标：返回 (标签, 颜色)
-private fun trustBadge(level: TrustLevel): Pair<String, Color> {
+// 信任徽标的颜色，文字走 trustLevelLabelRes
+private fun trustBadgeColor(level: TrustLevel): Color {
     return when (level) {
-        TrustLevel.TRUSTED -> Pair("官方", Color(0xFF4CAF50))
-        TrustLevel.THIRD_PARTY -> Pair("第三方", Color(0xFFF57C00))
-        TrustLevel.UNKNOWN -> Pair("未知来源", Color(0xFFE53935))
+        TrustLevel.TRUSTED -> Color(0xFF4CAF50)
+        TrustLevel.THIRD_PARTY -> Color(0xFFF57C00)
+        TrustLevel.UNKNOWN -> Color(0xFFE53935)
     }
 }
 
@@ -813,7 +835,7 @@ private fun PluginErrorDialog(
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("$pluginName 错误日志")
+                Text(stringResource(R.string.settings_extensions_plugin_page_error_log_title, pluginName))
             }
         },
         text = {
@@ -856,12 +878,13 @@ private fun PluginErrorDialog(
         },
         confirmButton = {
             TextButton(onClick = onClear) {
-                Text("清除日志", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.settings_extensions_plugin_page_error_log_clear),
+                    color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("关闭")
+                Text(stringResource(R.string.common_action_close))
             }
         }
     )

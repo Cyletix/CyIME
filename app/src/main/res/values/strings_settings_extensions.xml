@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_extensions_model_local_title">模型管理</string>
+    <string name="settings_extensions_model_installed_section">已安装模型 (<xliff:g id="count">%1$d</xliff:g>)</string>
+    <string name="settings_extensions_model_checking">正在检查已下载的模型…</string>
+    <string name="settings_extensions_model_power_note">模型在手机上运行，会耗电、发热。</string>
+    <string name="settings_extensions_model_auto_update_section">自动更新</string>
+    <string name="settings_extensions_model_auto_update_title">自动更新模型</string>
+    <string name="settings_extensions_model_auto_update_summary">有新版本时连着 Wi-Fi 自动更新</string>
+    <string name="settings_extensions_model_delete_unknown_title">删除文件</string>
+    <string name="settings_extensions_model_delete_unknown_body">删除 <xliff:g id="files">%1$s</xliff:g>？它不是 CyIME 认得的版本，删除后不能恢复。</string>
+    <string name="settings_extensions_model_unknown_file_note">输入法目录里有一份认不出版本的 <xliff:g id="files">%1$s</xliff:g>，点获取可替换</string>
+    <string name="settings_extensions_model_replace_dialog_title">替换同名文件</string>
+    <string name="settings_extensions_model_replace_dialog_body">输入法目录里已有一份 <xliff:g id="files">%1$s</xliff:g>，认不出是哪一版。替换会删掉它，换成下载的「<xliff:g id="model">%2$s</xliff:g>」。</string>
+    <string name="settings_extensions_model_delete_dialog_title">删除模型</string>
+    <string name="settings_extensions_model_delete_dialog_body">删除「<xliff:g id="model">%1$s</xliff:g>」？删除后不能恢复。</string>
+    <string name="settings_extensions_model_delete_dialog_body_with_note">删除「<xliff:g id="model">%1$s</xliff:g>」？删除后不能恢复。\n<xliff:g id="note">%2$s</xliff:g></string>
+    <string name="settings_extensions_model_delete_lang_note"><xliff:g id="language">%1$s</xliff:g>还开着，打<xliff:g id="language_again">%2$s</xliff:g>时会重新下载。</string>
+    <string name="settings_extensions_model_route_section">下载线路</string>
+    <string name="settings_extensions_model_route_auto_label"><xliff:g id="label">%1$s</xliff:g> (当前：<xliff:g id="region">%2$s</xliff:g>)</string>
+    <string name="settings_extensions_model_route_china">中国大陆</string>
+    <string name="settings_extensions_model_route_overseas">海外</string>
+    <string name="settings_extensions_model_route_note">下载失败会自动换线路。</string>
+    <string name="settings_extensions_model_region_auto_label">自动</string>
+    <string name="settings_extensions_model_region_auto_desc">按 SIM 卡、网络运营商和时区判断是否在中国大陆</string>
+    <string name="settings_extensions_model_region_china_label">中国大陆优先</string>
+    <string name="settings_extensions_model_region_china_desc">先用魔搭、HuggingFace 国内镜像等线路，失败再用原站</string>
+    <string name="settings_extensions_model_region_global_label">海外优先</string>
+    <string name="settings_extensions_model_region_global_desc">先用 GitHub、HuggingFace 等原站，失败再用国内线路</string>
+    <string name="settings_extensions_model_import_section">从本机导入</string>
+    <string name="settings_extensions_model_import_hint">选模型文件、压缩包或文件夹，自动识别所属模型。</string>
+    <string name="settings_extensions_model_import_files_action">选择文件</string>
+    <string name="settings_extensions_model_import_folder_action">选择文件夹</string>
+    <string name="settings_extensions_model_importing">正在导入…</string>
+    <string name="settings_extensions_model_builtin_ocr_name">拍照识别模型</string>
+    <string name="settings_extensions_model_builtin_ocr_detail">中文、英文 · 完整版内置，无需下载</string>
+    <string name="settings_extensions_model_version_prefix">版本 <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_delete_content_desc">删除<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_unknown_tag">认不出版本</string>
+    <string name="settings_extensions_model_unknown_detail">和「<xliff:g id="model">%1$s</xliff:g>」同名，挡着它安装</string>
+    <string name="settings_extensions_model_cat_candidate">候选增强</string>
+    <string name="settings_extensions_model_cat_asr">语音</string>
+    <string name="settings_extensions_model_cat_handwriting">手写</string>
+    <string name="settings_extensions_model_cat_speaker">声纹</string>
+    <string name="settings_extensions_model_cat_other">其他</string>
+    <string name="settings_extensions_model_installed_active_toast">已安装，已生效</string>
+    <string name="settings_extensions_model_installed_restart_toast">已安装，重新启动输入法后生效</string>
+    <string name="settings_extensions_model_downloaded_toast">模型下载完成</string>
+    <string name="settings_extensions_model_deleted_toast">模型已删除</string>
+    <string name="settings_extensions_model_delete_failed_toast">删除失败</string>
+    <string name="settings_extensions_model_deleted_short_toast">已删除</string>
+    <string name="settings_extensions_model_import_failed_toast">导入失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_installed">已导入：<xliff:g id="items">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_failed_items">导入失败：<xliff:g id="items">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_unmatched_more"><xliff:g id="items">%1$s</xliff:g> 等</string>
+    <string name="settings_extensions_model_import_unmatched"><xliff:g id="count">%1$d</xliff:g> 个文件不属于任何已知模型 (<xliff:g id="items">%2$s</xliff:g>)</string>
+    <string name="settings_extensions_model_import_none">没有找到可导入的文件</string>
+
+    <string name="settings_extensions_ocr_downloading_pct">正在下载拍照识别模型 <xliff:g id="percent">%1$d</xliff:g>%%…</string>
+    <string name="settings_extensions_ocr_downloading">正在下载拍照识别模型…</string>
+    <string name="settings_extensions_ocr_failed">下载失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_ocr_prompt">拍照识别需下载识别模型（约 <xliff:g id="size">%1$s</xliff:g>），下载后可离线使用。</string>
+    <string name="settings_extensions_models_category">模型</string>
+    <string name="settings_extensions_models_installed_title">已安装的模型</string>
+
+    <!-- 扩展市场外壳（Batch 7C1） -->
+    <string name="settings_extensions_market_tab_schemes">方案</string>
+    <string name="settings_extensions_market_tab_models">模型</string>
+    <string name="settings_extensions_market_tab_plugins">插件</string>
+    <string name="settings_extensions_market_schemes_page_title">方案市场</string>
+    <string name="settings_extensions_market_models_page_title">模型市场</string>
+    <string name="settings_extensions_market_schemes_loading">正在加载方案市场…</string>
+    <string name="settings_extensions_market_models_loading">正在加载模型市场…</string>
+    <string name="settings_extensions_market_load_failed">加载失败</string>
+    <string name="settings_extensions_market_schemes_empty">没有匹配的方案</string>
+    <string name="settings_extensions_market_models_empty">暂无模型</string>
+    <string name="settings_extensions_market_section_installed">已安装</string>
+    <string name="settings_extensions_market_section_available">可安装</string>
+    <string name="settings_extensions_market_scheme_author">作者：<xliff:g id="author">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_source">来源：<xliff:g id="source">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_source_default">来自 CyIME 官方源</string>
+    <plurals name="settings_extensions_market_schemes_footer">
+        <item quantity="other">共 <xliff:g id="count">%1$d</xliff:g> 个方案（<xliff:g id="source">%2$s</xliff:g>）</item>
+    </plurals>
+    <string name="settings_extensions_market_footer_updated">更新于 <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_builtin_title">已内置，不用下载</string>
+    <string name="settings_extensions_market_builtin_summary">全拼、九键、14 键，小鹤、自然码、微软等 6 种双拼</string>
+    <string name="settings_extensions_market_builtin_action">去选</string>
+    <string name="settings_extensions_market_requires_app">需 App ≥ <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_action_get">获取</string>
+    <string name="settings_extensions_market_action_redownload">重新下载</string>
+    <string name="settings_extensions_market_version">版本 <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_version_select">选择版本</string>
+    <string name="settings_extensions_market_version_current">当前版本</string>
+    <string name="settings_extensions_market_approx_size">约 <xliff:g id="size">%1$s</xliff:g></string>
+    <plurals name="settings_extensions_market_models_footer">
+        <item quantity="other">共 <xliff:g id="count">%1$d</xliff:g> 个模型 · 在本机运行，较耗电</item>
+    </plurals>
+    <string name="settings_extensions_market_download_failed_retry">下载失败，重试</string>
+    <string name="settings_extensions_market_category_all">全部</string>
+    <string name="settings_extensions_market_scheme_detail_title">方案详情</string>
+    <string name="settings_extensions_market_model_detail_title">模型详情</string>
+    <string name="settings_extensions_market_scheme_not_found">未找到该方案</string>
+    <string name="settings_extensions_market_model_not_found">未找到该模型</string>
+    <string name="settings_extensions_market_scheme_dependencies">依赖</string>
+    <string name="settings_extensions_market_version_history">版本历史</string>
+    <string name="settings_extensions_market_no_versions">暂无版本信息</string>
+    <string name="settings_extensions_market_meta_app_version">APP 版本要求</string>
+    <string name="settings_extensions_market_meta_license">许可证</string>
+    <string name="settings_extensions_market_meta_homepage">主页</string>
+    <string name="settings_extensions_market_meta_size">大小</string>
+
+    <!-- 方案市场提示（Batch 7C1） -->
+    <string name="settings_extensions_market_schemes_empty_error">未获取到方案（来源：<xliff:g id="source">%1$s</xliff:g>），检查网络后刷新</string>
+    <string name="settings_extensions_market_schemes_empty_toast">未获取到方案（来源：<xliff:g id="source">%1$s</xliff:g>）</string>
+    <string name="settings_extensions_market_refresh_empty_kept">刷新未获取到方案，已保留当前列表</string>
+    <string name="settings_extensions_market_refreshed">已刷新 · 来源：<xliff:g id="source">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_load_failed_toast">加载方案市场失败</string>
+    <string name="settings_extensions_market_refresh_failed_kept">刷新失败，已保留当前列表</string>
+    <string name="settings_extensions_market_download_busy">有其他方案正在下载，稍候再试</string>
+    <string name="settings_extensions_market_update_busy">有其他方案正在操作，稍候再试</string>
+    <string name="settings_extensions_market_checksum_failed">文件不完整，重新下载一次</string>
+    <string name="settings_extensions_market_download_failed">下载失败</string>
+    <string name="settings_extensions_market_downloaded_not_installed">「<xliff:g id="scheme">%1$s</xliff:g>」没装上：<xliff:g id="reason">%2$s</xliff:g></string>
+    <string name="settings_extensions_market_unknown_reason">未知原因</string>
+    <string name="settings_extensions_market_installed_applying">已安装「<xliff:g id="scheme">%1$s</xliff:g>」，正在应用</string>
+    <string name="settings_extensions_market_update_checksum_failed">下载的文件不完整</string>
+    <string name="settings_extensions_market_updated">已更新「<xliff:g id="scheme">%1$s</xliff:g>」</string>
+    <string name="settings_extensions_market_install_failed">安装失败</string>
+
+    <!-- 插件分类与插件详情（Batch 7C1） -->
+    <string name="settings_extensions_plugin_category_emoji">表情</string>
+    <string name="settings_extensions_plugin_category_speech">语音转文本</string>
+    <string name="settings_extensions_plugin_category_prediction">智能预测</string>
+    <string name="settings_extensions_plugin_category_clipboard_sync">剪贴板同步</string>
+    <string name="settings_extensions_plugin_category_backup">备份</string>
+    <string name="settings_extensions_plugin_category_tool">工具</string>
+    <string name="settings_extensions_plugin_category_other">其他</string>
+    <string name="settings_extensions_plugin_fallback">插件</string>
+    <string name="settings_extensions_plugin_detail_title">插件详情</string>
+    <string name="settings_extensions_plugin_not_found">未找到该插件</string>
+    <string name="settings_extensions_plugin_detail_version">版本</string>
+    <string name="settings_extensions_plugin_detail_settings">设置</string>
+    <string name="settings_extensions_plugin_network_access">网络权限</string>
+    <string name="settings_extensions_plugin_uninstall_title">卸载插件</string>
+    <string name="settings_extensions_plugin_uninstall_body">确定要卸载「<xliff:g id="plugin">%1$s</xliff:g>」吗？插件文件和配置会删掉。</string>
+    <string name="settings_extensions_plugin_retired_ai_translate">已并入「AI 改写」，可以卸载。翻译栏是插件市场里的「翻译」</string>
+    <string name="settings_extensions_plugin_retired_ai_write">已并入「AI 改写」，可以卸载</string>
+    <string name="settings_extensions_plugin_retired_online_asr">已内置：语音转文本 › 在线语音，可以卸载</string>
+    <string name="settings_extensions_plugin_retired_typing_stats">已内置：打字统计，可以卸载</string>
+    <string name="settings_extensions_plugin_retired_kaomoji">已内置：颜文字键盘，可以卸载</string>
+    <string name="settings_extensions_plugin_retired_generic">已不再提供，可以卸载</string>
+
+    <!-- 插件市场（Batch 7C1） -->
+    <string name="settings_extensions_plugin_market_title">插件市场</string>
+    <string name="settings_extensions_plugin_market_catalog_unavailable">目录暂不可用，点击重试</string>
+    <string name="settings_extensions_plugin_market_installing">安装中</string>
+    <string name="settings_extensions_plugin_market_incompatible">不兼容</string>
+    <string name="settings_extensions_plugin_market_open_settings">打开设置</string>
+    <string name="settings_extensions_plugin_market_install_version">安装此版本</string>
+    <string name="settings_extensions_plugin_market_requires">需要 CyIME <xliff:g id="version">%1$s</xliff:g> 或更高版本</string>
+    <string name="settings_extensions_plugin_market_note_caption">装好后在键盘菜单里，不用联网。</string>
+    <string name="settings_extensions_plugin_market_note_japanese">装好后日语出现在键盘的语言切换里。</string>
+    <string name="settings_extensions_plugin_market_note_japanese_download">要下载日语词库和转换引擎（约 <xliff:g id="size">%1$s</xliff:g>）。</string>
+    <string name="settings_extensions_plugin_market_note_japanese_no_download">不用下载。</string>
+    <string name="settings_extensions_plugin_market_note_tool">安装后可从键盘菜单打开，接口和密钥在插件设置里配置。</string>
+    <string name="settings_extensions_plugin_market_note_installed">装好后到「已安装」点它，启用和设置都在那一页。</string>
+    <string name="settings_extensions_plugin_market_source">目录来源 · <xliff:g id="source">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_market_source_bundled">随包目录</string>
+    <string name="settings_extensions_plugin_market_install_done">「<xliff:g id="plugin">%1$s</xliff:g>」已装好</string>
+    <string name="settings_extensions_plugin_market_install_done_tool">「<xliff:g id="plugin">%1$s</xliff:g>」已装好，在键盘菜单里</string>
+    <string name="settings_extensions_plugin_market_catalog_failed">插件目录加载失败</string>
+
+    <!-- 已安装插件 / 插件配置 / 条目编辑器（Batch 7C2） -->
+    <string name="settings_extensions_plugin_page_title">插件管理</string>
+    <string name="settings_extensions_plugin_page_market">插件市场</string>
+    <string name="settings_extensions_plugin_page_install_file">从文件安装插件</string>
+    <string name="settings_extensions_plugin_page_empty">暂未安装插件</string>
+    <string name="settings_extensions_plugin_page_go_market">去插件市场</string>
+    <string name="settings_extensions_plugin_page_load_failed">插件列表加载失败</string>
+    <string name="settings_extensions_plugin_page_has_errors">有错误</string>
+    <string name="settings_extensions_plugin_page_network_pending">网络访问待授权</string>
+    <string name="settings_extensions_plugin_page_incompatible">与主应用版本不兼容</string>
+    <string name="settings_extensions_plugin_page_incompatible_body">插件和当前版本不兼容，没有加载。请更新 CyIME。</string>
+    <string name="settings_extensions_plugin_page_incompatible_body_with_range">插件和当前版本不兼容，没有加载（要求 <xliff:g id="range">%1$s</xliff:g>）。</string>
+    <string name="settings_extensions_plugin_page_requires_host">要求 <xliff:g id="range">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_active">当前使用中</string>
+    <string name="settings_extensions_plugin_page_inactive">未使用</string>
+    <string name="settings_extensions_plugin_page_choose">去选择</string>
+    <string name="settings_extensions_plugin_page_trust_official">官方</string>
+    <string name="settings_extensions_plugin_page_trust_third_party">第三方</string>
+    <string name="settings_extensions_plugin_page_trust_unknown">未知来源</string>
+    <string name="settings_extensions_plugin_page_untrusted_title">启用非官方插件</string>
+    <string name="settings_extensions_plugin_page_untrusted_source">插件「<xliff:g id="plugin">%1$s</xliff:g>」未被标记为官方（<xliff:g id="source">%2$s</xliff:g>）。</string>
+    <string name="settings_extensions_plugin_page_untrusted_body">非官方插件可能访问你输入的内容或网络。确认来源可信后再启用。</string>
+    <string name="settings_extensions_plugin_page_untrusted_description">描述：<xliff:g id="description">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_untrusted_confirm">继续启用</string>
+    <string name="settings_extensions_plugin_page_network_access">网络访问</string>
+    <string name="settings_extensions_plugin_page_network_pending_count"><xliff:g id="count">%1$d</xliff:g> 个域名待授权</string>
+    <string name="settings_extensions_plugin_page_network_denied">访问被拒，等待授权</string>
+    <string name="settings_extensions_plugin_page_network_allowed">已授权</string>
+    <string name="settings_extensions_plugin_page_network_revoke">撤销</string>
+    <string name="settings_extensions_plugin_page_network_not_allowed">未授权</string>
+    <string name="settings_extensions_plugin_page_network_allow">授权</string>
+    <string name="settings_extensions_plugin_page_network_dialog_title">授权网络访问</string>
+    <string name="settings_extensions_plugin_page_network_dialog_body">允许插件「<xliff:g id="plugin">%1$s</xliff:g>」连接 <xliff:g id="host">%2$s</xliff:g> 并发送数据？\n\n数据将发送到该域名，确认信任该插件。</string>
+    <string name="settings_extensions_plugin_page_network_dialog_confirm">允许</string>
+    <string name="settings_extensions_plugin_page_error_log_title"><xliff:g id="plugin">%1$s</xliff:g> 错误日志</string>
+    <string name="settings_extensions_plugin_page_error_log_clear">清除日志</string>
+    <string name="settings_extensions_plugin_page_config_section">插件配置</string>
+    <string name="settings_extensions_plugin_page_config_saved">配置已保存</string>
+    <string name="settings_extensions_plugin_page_config_required">请填写必填配置</string>
+    <string name="settings_extensions_plugin_page_config_no_options">暂无可用选项</string>
+    <string name="settings_extensions_plugin_page_config_no_action">未配置动作</string>
+    <string name="settings_extensions_plugin_page_config_working">处理中…</string>
+    <string name="settings_extensions_plugin_page_config_failed">出错：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_config_result">结果：<xliff:g id="result">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_config_result_success">结果：成功</string>
+    <string name="settings_extensions_plugin_page_config_hide_secret">隐藏</string>
+    <string name="settings_extensions_plugin_page_config_show_secret">显示</string>
+    <string name="settings_extensions_plugin_page_version">版本 <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_plugin_section">插件</string>
+    <string name="settings_extensions_plugin_page_enable">启用</string>
+    <string name="settings_extensions_plugin_page_network_section">联网</string>
+    <string name="settings_extensions_plugin_page_network_configured_only">仅连接指定的接口地址</string>
+    <string name="settings_extensions_plugin_page_uninstall_from_app_info">请在应用信息页面卸载</string>
+    <string name="settings_extensions_plugin_page_caption_label">字幕</string>
+    <string name="settings_extensions_plugin_page_install_invalid_file">请选择有效的插件文件</string>
+    <string name="settings_extensions_plugin_page_install_done">插件「<xliff:g id="plugin">%1$s</xliff:g>」安装成功</string>
+    <string name="settings_extensions_plugin_page_install_failed">安装失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_install_failed_unknown">安装失败：未知错误</string>
+    <string name="settings_extensions_plugin_page_settings_title">插件设置</string>
+    <string name="settings_extensions_plugin_page_not_found">插件未找到</string>
+    <string name="settings_extensions_plugin_page_load_error">插件加载失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_load_error_plain">插件加载失败</string>
+    <string name="settings_extensions_plugin_page_open_settings_failed">无法打开插件设置：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_no_options">此插件没有可配置的选项</string>
+
+    <string name="settings_extensions_plugin_entry_empty">一条也没有：点下面「添加」</string>
+    <string name="settings_extensions_plugin_entry_unnamed">未命名</string>
+    <string name="settings_extensions_plugin_entry_prompt_empty">（提示词空着，面板上不显示）</string>
+    <string name="settings_extensions_plugin_entry_drag">长按拖动排序</string>
+    <string name="settings_extensions_plugin_entry_reset_dialog_title">恢复默认</string>
+    <string name="settings_extensions_plugin_entry_reset_dialog_body">现在的条目会换成默认的几条，自己加的和改过的都会去掉。</string>
+    <string name="settings_extensions_plugin_entry_name_label">名字</string>
+    <string name="settings_extensions_plugin_entry_name_hint">按钮上显示的字</string>
+    <string name="settings_extensions_plugin_entry_prompt_label">提示词</string>
+    <string name="settings_extensions_plugin_entry_hint_disabled">入口：打开开关后，键盘菜单 › <xliff:g id="label">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_entry_hint_toolbar">入口：键盘工具栏 › <xliff:g id="label">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_entry_hint_menu">入口：键盘菜单 › <xliff:g id="label">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_entry_hint_bottom">入口：键盘底部按钮 › <xliff:g id="label">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_entry_hint_arrange">入口：键盘菜单 › 排列，把「<xliff:g id="label">%1$s</xliff:g>」拖进工具栏或菜单</string>
+    <string name="settings_extensions_plugin_entry_hint_japanese_on">入口：键盘上切换语言；日语也可以在「语言与方案」里关掉</string>
+    <string name="settings_extensions_plugin_entry_hint_japanese_off">入口：打开开关后，日语出现在键盘的语言切换里</string>
+
+    <!-- 安装、下载、导入失败原因（Batch 7F3） -->
+    <string name="settings_extensions_failure_archive_missing">压缩包不存在</string>
+    <string name="settings_extensions_failure_archive_empty">归档中没有文件</string>
+    <string name="settings_extensions_failure_install_failed">安装失败</string>
+    <string name="settings_extensions_failure_install_exception">安装时出错</string>
+    <string name="settings_extensions_failure_schema_nested">方案文件分散在子目录中，把要用的 .schema.yaml 和配套词库按 Rime 用户目录结构打成一个包</string>
+    <string name="settings_extensions_failure_schema_unreadable"><xliff:g id="file">%1$s</xliff:g> 读不到 schema/schema_id</string>
+    <string name="settings_extensions_failure_schema_misnamed"><xliff:g id="file">%1$s</xliff:g> 应命名为 <xliff:g id="expected">%2$s</xliff:g></string>
+    <string name="settings_extensions_failure_file_conflict">有和已装方案同名的文件，先处理冲突再安装</string>
+    <string name="settings_extensions_failure_no_version">没有可用版本</string>
+    <string name="settings_extensions_failure_no_download_url">索引里没有下载地址</string>
+    <string name="settings_extensions_failure_checksum">文件不完整，重新下载一次</string>
+    <string name="settings_extensions_failure_download">下载失败</string>
+    <string name="settings_extensions_failure_import_unknown_name">无法识别文件名</string>
+    <string name="settings_extensions_failure_import_unpack_first">先解开「<xliff:g id="file">%1$s</xliff:g>」，把含 .schema.yaml 的 Rime 目录连同词库、Lua 等子目录重新压成 .zip 再导入</string>
+    <string name="settings_extensions_failure_import_not_scheme">「<xliff:g id="file">%1$s</xliff:g>」是应用安装程序，要选 Rime 方案包</string>
+    <string name="settings_extensions_failure_import_invalid_name">文件名不能包含目录</string>
+    <string name="settings_extensions_failure_import_read_failed">无法读取「<xliff:g id="file">%1$s</xliff:g>」</string>
+    <string name="settings_extensions_failure_import_plugin_incompatible">插件和当前版本不兼容</string>
+    <string name="settings_extensions_failure_import_plugin_damaged">插件包损坏，重新下载或换一份</string>
+    <string name="settings_extensions_failure_import_plugin_failed">插件安装失败</string>
+    <string name="settings_extensions_import_confirm_in_page"><xliff:g id="result">%1$s</xliff:g>：到「已安装的方案」页确认</string>
+
+    <!-- 模型下载失败原因（Batch 7F3） -->
+    <string name="settings_extensions_model_error_network">连不上下载服务器，检查网络后重试</string>
+    <string name="settings_extensions_model_error_timeout">下载超时，点重试</string>
+    <string name="settings_extensions_model_error_no_space">存储空间不够，清理后重试</string>
+    <string name="settings_extensions_model_error_checksum">文件不完整，点重试重新下载</string>
+    <string name="settings_extensions_model_error_no_version">没有可用版本</string>
+    <string name="settings_extensions_model_error_unknown_file">输入法目录里有一份认不出版本的同名文件，为免覆盖没有安装；点重试可以替换</string>
+    <string name="settings_extensions_model_error_download">下载中断，点重试</string>
+    <string name="settings_extensions_model_error_unknown">未知原因</string>
+</resources>

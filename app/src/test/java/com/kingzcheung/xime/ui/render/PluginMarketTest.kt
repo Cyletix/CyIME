@@ -69,7 +69,8 @@ class PluginMarketTest {
             image.recycle()
         }
         rule.onNodeWithText(plugin.name).performClick()
-        rule.onNodeWithText("安装此版本").performClick()
+        rule.onNodeWithText(app.resources.getString(
+            com.kingzcheung.xime.R.string.settings_extensions_plugin_market_install_version)).performClick()
         // 装进列表之后才在后台线程里拨开关：等两件事都做完再看，整套跑时机器忙也不会抢在前面。
         rule.waitUntil(10_000) {
             PluginManager.getAllInstallPlugins().any { it.id == plugin.id } && SettingsPreferences.isPluginEnabled(app, plugin.id)
@@ -80,7 +81,7 @@ class PluginMarketTest {
         // 市场第一次装工具类插件直接启用（11-02 AI 插件找得到）；授权的网址仍要用户自己点。
         assertTrue(SettingsPreferences.isPluginEnabled(app, plugin.id))
         assertTrue(SettingsPreferences.getPluginAuthorizedHosts(app, plugin.id).isEmpty())
-        rule.onNodeWithTag("market-installed").performClick()
+        rule.onNodeWithTag(com.kingzcheung.xime.ui.settings.SettingsAnchors.MarketInstalledSection).performClick()
         rule.onNodeWithText("插件管理").assertIsDisplayed()
     }
 

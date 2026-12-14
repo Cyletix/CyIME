@@ -116,8 +116,8 @@ class MarketPackageCompatibilityTest {
 
         val installed = SchemaManager.installPackageFromMarketDir(context, packageId, "雾凇拼音", fromMarket = true,
             replaceConflictingFiles = true)
-        assertTrue(installed.failureReason, installed.success)
-        assertTrue(installed.parseFailures.toString(), installed.parseFailures.isEmpty())
+        assertTrue(installed.failure.toString(), installed.success)
+        assertTrue(installed.parseIssues.toString(), installed.parseIssues.isEmpty())
         marketFiles.forEach { (relative, bytes) ->
             assertEquals(relative, SchemaManager.sha256Hex(bytes), hash(relative))
         }

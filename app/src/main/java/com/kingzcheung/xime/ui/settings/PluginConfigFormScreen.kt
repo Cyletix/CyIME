@@ -38,7 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.OutlinedButton
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -55,11 +55,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.ExtensionManager
 import com.kingzcheung.xime.plugin.PluginConfigStoreImpl
 import com.kingzcheung.xime.plugin.PluginNetworkAuthHelper
@@ -132,7 +134,7 @@ fun PluginConfigFormScreen(
     @Composable
     fun sectionContent(section: String, sectionFields: List<UiNode>) {
         SettingsSection(
-            title = section.ifBlank { "插件配置" },
+            title = section.ifBlank { stringResource(R.string.settings_extensions_plugin_page_config_section) },
             content = {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -169,11 +171,11 @@ fun PluginConfigFormScreen(
                     }
                 }
                 if (!allValid) {
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "请填写必填配置", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, R.string.settings_extensions_plugin_page_config_required, Toast.LENGTH_SHORT).show()
                     return@Button
                 }
                 autoAuthorizeConfiguredHosts()
-                com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "配置已保存", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.settings_extensions_plugin_page_config_saved, Toast.LENGTH_SHORT).show()
                 if (!embedded) onBack()
             },
             modifier = Modifier.fillMaxWidth(),
@@ -182,7 +184,7 @@ fun PluginConfigFormScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary
             )
         ) {
-            Text("保存")
+            Text(stringResource(R.string.common_action_save))
         }
     }
 
@@ -204,8 +206,13 @@ fun PluginConfigFormScreen(
     var confirmUninstall by remember { mutableStateOf(false) }
     if (confirmUninstall && installedInfo != null) AlertDialog(
         onDismissRequest = { confirmUninstall = false },
-        title = { Text("卸载插件") },
-        text = { Text("确定要卸载「${installedInfo.name.ifEmpty { installedInfo.id }}」吗？插件文件和配置会删掉。") },
+        title = { Text(stringResource(R.string.settings_extensions_plugin_uninstall_title)) },
+        text = {
+            Text(stringResource(
+                R.string.settings_extensions_plugin_uninstall_body,
+                installedInfo.name.ifEmpty { installedInfo.id }
+            ))
+        },
         confirmButton = {
             TextButton(onClick = {
                 confirmUninstall = false
@@ -214,9 +221,13 @@ fun PluginConfigFormScreen(
                     uninstallPluginCompletely(context, pluginId)
                     onBack()
                 }
-            }) { Text("卸载", color = MaterialTheme.colorScheme.error) }
+            }) { Text(stringResource(R.string.common_action_uninstall), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = { confirmUninstall = false }) { Text("取消") } },
+        dismissButton = {
+            TextButton(onClick = { confirmUninstall = false }) {
+                Text(stringResource(R.string.common_action_cancel))
+            }
+        },
     )
 
     if (embedded) {
@@ -240,7 +251,7 @@ fun PluginConfigFormScreen(
                         IconButton(onClick = onBack) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "返回"
+                                contentDescription = stringResource(R.string.common_content_desc_back)
                             )
                         }
                     },
@@ -265,18 +276,21 @@ fun PluginConfigFormScreen(
                 if (installedInfo != null) item {
                     val about = listOfNotNull(
                         installedInfo.description.takeIf { it.isNotBlank() },
-                        installedInfo.versionName.takeIf { it.isNotBlank() }?.let { "版本 $it" },
+                        installedInfo.versionName.takeIf { it.isNotBlank() }?.let {
+                            stringResource(R.string.settings_extensions_plugin_page_version, it)
+                        },
                     ).joinToString("\n")
                     if (about.isNotEmpty()) SettingsNote(about)
                 }
                 if (note != null) item { SettingsNote(note) }
                 if (installedInfo != null && canEnableFromSettings(installedInfo)) item {
-                    SettingsSection(title = "插件") {
+                    SettingsSection(title = stringResource(R.string.settings_extensions_plugin_page_plugin_section)) {
                         SettingsToggleItem(
                             icon = Icons.Default.Extension,
-                            title = "启用",
+                            title = stringResource(R.string.settings_extensions_plugin_page_enable),
                             subtitle = entryHint.orEmpty(),
                             checked = pluginEnabled,
+                            searchKey = SettingsAnchors.PluginPageEnable,
                             onCheckedChange = { on ->
                                 contactsGate(on) {
                                     pluginEnabled = on
@@ -308,9 +322,10 @@ fun PluginConfigFormScreen(
                         ExtensionManager.getConfiguredNetworkHosts(context, pluginId) +
                         SettingsPreferences.getPluginPendingHosts(context, pluginId)).distinct()
                     if (trusted || hosts.isNotEmpty()) item {
-                        SettingsSection(title = "联网") {
+                        SettingsSection(title = stringResource(R.string.settings_extensions_plugin_page_network_section)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (trusted) Text("仅连接指定的接口地址",
+                                if (trusted) Text(stringResource(
+                                    R.string.settings_extensions_plugin_page_network_configured_only),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (hosts.isNotEmpty()) NetworkAccessSection(
@@ -332,11 +347,11 @@ fun PluginConfigFormScreen(
                                         android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                         android.net.Uri.parse("package:$pluginId"),
                                     ))
-                                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "请在应用信息页面卸载", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, R.string.settings_extensions_plugin_page_uninstall_from_app_info, Toast.LENGTH_SHORT).show()
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("卸载", color = MaterialTheme.colorScheme.error) }
+                        ) { Text(stringResource(R.string.common_action_uninstall), color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
@@ -455,7 +470,10 @@ private fun UiNodeEditor(
                     IconButton(onClick = { showSecret = !showSecret }) {
                         Icon(
                             imageVector = if (showSecret) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = if (showSecret) "隐藏" else "显示"
+                            contentDescription = stringResource(
+                                if (showSecret) R.string.settings_extensions_plugin_page_config_hide_secret
+                                else R.string.settings_extensions_plugin_page_config_show_secret
+                            )
                         )
                     }
                 },
@@ -514,7 +532,7 @@ private fun UiNodeEditor(
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                     },
                     supportingText = if (options.isEmpty() && field.options.isEmpty())
-                        { { Text("暂无可用选项") } }
+                        { { Text(stringResource(R.string.settings_extensions_plugin_page_config_no_options)) } }
                     else
                         field.helpText?.let { { Text(it) } },
                     modifier = Modifier
@@ -566,7 +584,7 @@ private fun UiNodeEditor(
                 }
                 if (options.isEmpty()) {
                     Text(
-                        text = "暂无可用选项",
+                        text = stringResource(R.string.settings_extensions_plugin_page_config_no_options),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -599,7 +617,7 @@ private fun UiNodeEditor(
                 onClick = {
                     val action = key
                     if (action.isNullOrBlank()) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "未配置动作", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.settings_extensions_plugin_page_config_no_action, Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     runCatching { beforeAction() }
@@ -608,7 +626,12 @@ private fun UiNodeEditor(
                     scope.launch {
                         val error = withContext(Dispatchers.IO) {
                             runCatching { plugin.onAction(action.toString()) }
-                                .getOrElse { e -> "出错：${e.message ?: e.javaClass.simpleName}" }
+                                .getOrElse { e ->
+                                    context.getString(
+                                        R.string.settings_extensions_plugin_page_config_failed,
+                                        e.message ?: e.javaClass.simpleName
+                                    )
+                                }
                         }
                         buttonBusy = false
                         buttonResult = error.orEmpty()
@@ -621,14 +644,16 @@ private fun UiNodeEditor(
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
-                Text(if (buttonBusy) "处理中…" else field.label ?: "")
+                Text(if (buttonBusy) stringResource(R.string.settings_extensions_plugin_page_config_working)
+                    else field.label ?: "")
             }
             val result = buttonResult
             // 下载模型的按钮：结果就是下面每个模型的状态（下载中带进度条），插件那句「进度在『扩展 › 模型』」不再显示
             if (showTranslateModels) OfflineTranslateModelRows()
             else if (!buttonBusy && result != null) {
                 Text(
-                    text = if (result.isEmpty()) "结果：成功" else "结果：$result",
+                    text = if (result.isEmpty()) stringResource(R.string.settings_extensions_plugin_page_config_result_success)
+                        else stringResource(R.string.settings_extensions_plugin_page_config_result, result),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (result.isEmpty()) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.error,

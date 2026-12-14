@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.model.ModelStorage
+import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.settings.LanguagePreferences
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.settings.SettingsScreen
@@ -34,6 +35,7 @@ class ModelDetailDeleteTest {
     private val wordList get() = File(ModelStorage.getModelDir(app, modelId), "cyime-words-ru-v1.txt")
 
     @Before fun setup() {
+        PluginManager.initialize(app)
         File(app.filesDir, "rime/xime.custom.yaml").apply {
             parentFile!!.mkdirs()
             writeText("xime_index:\n  base_urls: []\n")
@@ -46,6 +48,7 @@ class ModelDetailDeleteTest {
 
     @After fun cleanUp() {
         ModelStorage.getModelDir(app, modelId).deleteRecursively()
+        File(app.filesDir, "rime/xime.custom.yaml").delete()
         SettingsPreferences.getPrefsPublic(app).edit().remove(LanguagePreferences.KEY).commit()
     }
 
@@ -53,7 +56,8 @@ class ModelDetailDeleteTest {
         val source = listOf(File("tools/wordlists/${wordList.name}"), File("../tools/wordlists/${wordList.name}"))
             .first { it.isFile }
         wordList.parentFile!!.mkdirs()
-        source.copyTo(wordList, overwrite = true)
+        // The catalog records LF size/hash; a Windows checkout may have CRLF.
+        wordList.writeBytes(source.readText().replace("\r\n", "\n").toByteArray())
     }
 
     @Test fun installedModelCanBeDeletedFromDetailPage() {

@@ -31,22 +31,6 @@ internal fun modelDownloadRequest(url: String): Request.Builder {
     return builder
 }
 
-/** 把下载/安装失败换成用户看得懂、知道下一步做什么的一句话。 */
-internal fun modelFailureText(error: Throwable): String {
-    val chain = generateSequence(error) { it.cause }.take(8).toList()
-    val text = chain.mapNotNull { it.message }.joinToString(" ")
-    return when {
-        chain.any { it is java.net.UnknownHostException || it is java.net.ConnectException ||
-            it is java.net.SocketTimeoutException || it is javax.net.ssl.SSLException } ->
-            "连不上下载服务器，请检查网络后点重试"
-        "ENOSPC" in text || "No space left" in text -> "存储空间不够，清理一些空间后点重试"
-        // 这条的 cause 是旧文件的校验失败，要先于“不完整”判断。
-        "保留已有不同版本" in text -> "输入法目录里有一份认不出版本的同名文件，为免覆盖没有安装；点重试可以替换它"
-        "校验失败" in text || "不完整" in text -> "下载的文件不完整，请点重试重新下载"
-        else -> "下载失败：${chain.firstNotNullOfOrNull { it.message } ?: "未知原因"}。可点重试"
-    }
-}
-
 /** 这条线路明显太慢，还有没试过的线路时先换过去（见 [SlowRouteGuard]）。 */
 internal class SlowRouteException(message: String) : IOException(message)
 
@@ -102,7 +86,7 @@ object ModelDownloader {
 
         val target = version ?: modelInfo.resolvedVersion()
         if (target == null) {
-            onProgress(ModelDownloadState.Error("模型没有可用版本"))
+            onProgress(ModelDownloadState.Error(ModelFailureReason.NO_VERSION))
             return@withContext
         }
 
@@ -129,7 +113,7 @@ object ModelDownloader {
             throw e
         } catch (e: Exception) {
             FileLogger.e(TAG, "Download failed: ${modelInfo.id}: ${e.message}", e)
-            onProgress(ModelDownloadState.Error(modelFailureText(e)))
+            onProgress(ModelDownloadState.Error(modelFailureReason(e), e.message))
         } finally {
             staging.deleteRecursively()
         }

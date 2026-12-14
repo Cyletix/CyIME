@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.model.DownloadMirrors
 import com.kingzcheung.xime.model.DownloadRegion
 import com.kingzcheung.xime.model.ModelCategory
@@ -13,6 +14,7 @@ import com.kingzcheung.xime.model.ModelInfo
 import com.kingzcheung.xime.model.ModelManager
 import com.kingzcheung.xime.model.ModelVersion
 import com.kingzcheung.xime.settings.MarketVersionStore
+import com.kingzcheung.xime.ui.settings.modelErrorText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -195,7 +197,7 @@ class ModelManagementViewModel(application: Application) : AndroidViewModel(appl
                         updateModelState(index) { it.copy(downloadState = state) }
                     }
                     is ModelDownloadState.Error -> {
-                        downloadError = state.message
+                        downloadError = modelErrorText(context, state)
                         updateModelState(index) { it.copy(downloadState = state) }
                     }
                     else -> {}
@@ -241,10 +243,10 @@ class ModelManagementViewModel(application: Application) : AndroidViewModel(appl
                     // 词组模型键盘马上换上（RimeEngine.reloadT9ModelIfChanged），其他候选模型仍要重启输入法。
                     val ngram = modelId in com.kingzcheung.xime.model.CandidateModelCatalog.NGRAM_TIERS
                     val message = when {
-                        ngram -> "已安装，已生效"
+                        ngram -> context.getString(R.string.settings_extensions_model_installed_active_toast)
                         ModelManager.getModel(modelId)?.category == com.kingzcheung.xime.model.ModelCategory.CANDIDATE ->
-                            "已安装，重新启动输入法后生效"
-                        else -> "模型下载完成"
+                            context.getString(R.string.settings_extensions_model_installed_restart_toast)
+                        else -> context.getString(R.string.settings_extensions_model_downloaded_toast)
                     }
                     _uiState.update { s -> s.copy(toastMessage = message) }
                 }
@@ -268,10 +270,10 @@ class ModelManagementViewModel(application: Application) : AndroidViewModel(appl
                         it.copy(isDownloaded = false, diskSize = 0, installedVersion = null)
                     }
                 }
-                _uiState.update { s -> s.copy(toastMessage = "模型已删除") }
+                _uiState.update { s -> s.copy(toastMessage = context.getString(R.string.settings_extensions_model_deleted_toast)) }
             } else {
                 // 以前删不掉时什么都不提示，看起来像按钮没反应。
-                _uiState.update { s -> s.copy(toastMessage = "删除失败") }
+                _uiState.update { s -> s.copy(toastMessage = context.getString(R.string.settings_extensions_model_delete_failed_toast)) }
             }
         }
     }
@@ -293,7 +295,14 @@ class ModelManagementViewModel(application: Application) : AndroidViewModel(appl
         viewModelScope.launch {
             val success = withContext(Dispatchers.IO) { ModelManager.deleteUnknownRuntimeFiles(context, model) }
             loadModels()
-            _uiState.update { s -> s.copy(toastMessage = if (success) "已删除" else "删除失败") }
+            _uiState.update { s ->
+                s.copy(
+                    toastMessage = context.getString(
+                        if (success) R.string.settings_extensions_model_deleted_short_toast
+                        else R.string.settings_extensions_model_delete_failed_toast
+                    )
+                )
+            }
         }
     }
 
@@ -311,10 +320,35 @@ class ModelManagementViewModel(application: Application) : AndroidViewModel(appl
         if (_uiState.value.isImporting) return
         _uiState.update { it.copy(isImporting = true) }
         viewModelScope.launch {
-            val message = try { block().message() } catch (e: Exception) { "导入失败：${e.message}" }
+            val message = try {
+                formatImportReport(block())
+            } catch (e: Exception) {
+                context.getString(R.string.settings_extensions_model_import_failed_toast, e.message.orEmpty())
+            }
             loadModels()
             _uiState.update { it.copy(isImporting = false, toastMessage = message) }
         }
+    }
+
+    private fun formatImportReport(report: ModelImporter.Report): String {
+        val parts = mutableListOf<String>()
+        if (report.installed.isNotEmpty()) {
+            parts += context.getString(R.string.settings_extensions_model_import_installed, report.installed.joinToString("、"))
+        }
+        if (report.failed.isNotEmpty()) {
+            parts += context.getString(R.string.settings_extensions_model_import_failed_items, report.failed.joinToString("、"))
+        }
+        if (report.unmatched.isNotEmpty()) {
+            val preview = report.unmatched.take(3).joinToString("、")
+            val shown = if (report.unmatched.size > 3) {
+                context.getString(R.string.settings_extensions_model_import_unmatched_more, preview)
+            } else {
+                preview
+            }
+            parts += context.getString(R.string.settings_extensions_model_import_unmatched, report.unmatched.size, shown)
+        }
+        return if (parts.isEmpty()) context.getString(R.string.settings_extensions_model_import_none)
+        else parts.joinToString("；")
     }
 
     fun clearToast() {

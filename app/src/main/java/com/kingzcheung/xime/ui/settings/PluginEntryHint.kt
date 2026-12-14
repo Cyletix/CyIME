@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.ui.settings
 
 import android.content.Context
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.core.model.PluginInfo
 import com.kingzcheung.xime.plugin.core.model.PluginSource
 import com.kingzcheung.xime.plugin.core.model.TrustLevel
@@ -15,23 +16,29 @@ import kotlinx.coroutines.withContext
  */
 internal fun pluginEntryHint(context: Context, info: PluginInfo?, enabled: Boolean): String? {
     // 字幕插件用内置的「字幕」按钮，manifest 里没有按钮。
-    if (info?.id == com.kingzcheung.xime.ui.caption.CaptionPlugin.ID) return pluginEntryHintText("字幕",
-        if (enabled) SettingsPreferences.pluginButtonPlace(context, com.kingzcheung.xime.ui.caption.CaptionPlugin.BUTTON_ID) else null)
+    if (info?.id == com.kingzcheung.xime.ui.caption.CaptionPlugin.ID) return pluginEntryHintText(
+        context,
+        context.getString(R.string.settings_extensions_plugin_page_caption_label),
+        if (enabled) SettingsPreferences.pluginButtonPlace(context, com.kingzcheung.xime.ui.caption.CaptionPlugin.BUTTON_ID) else null
+    )
     // 日语插件没有按钮：装好启用后日语在键盘的语言切换里。
     if (info?.id == com.kingzcheung.xime.settings.JapanesePlugin.ID)
-        return if (enabled) "入口：键盘上切换语言；日语也可以在「语言与方案」里关掉" else "入口：打开开关后，日语出现在键盘的语言切换里"
+        return context.getString(
+            if (enabled) R.string.settings_extensions_plugin_entry_hint_japanese_on
+            else R.string.settings_extensions_plugin_entry_hint_japanese_off
+        )
     val button = info?.toolbarButtons?.firstOrNull() ?: return null
     val place = if (enabled) SettingsPreferences.pluginButtonPlace(context, button.id) else null
-    return pluginEntryHintText(button.label.ifBlank { info.name }, place)
+    return pluginEntryHintText(context, button.label.ifBlank { info.name }, place)
 }
 
 /** [place]：toolbar / menu / bottom / unused；null = 插件没启用。 */
-internal fun pluginEntryHintText(label: String, place: String?): String = when (place) {
-    null -> "入口：打开开关后，键盘菜单 › $label"
-    "toolbar" -> "入口：键盘工具栏 › $label"
-    "menu" -> "入口：键盘菜单 › $label"
-    "bottom" -> "入口：键盘底部按钮 › $label"
-    else -> "入口：键盘菜单 › 排列，把「$label」拖进工具栏或菜单"
+internal fun pluginEntryHintText(context: Context, label: String, place: String?): String = when (place) {
+    null -> context.getString(R.string.settings_extensions_plugin_entry_hint_disabled, label)
+    "toolbar" -> context.getString(R.string.settings_extensions_plugin_entry_hint_toolbar, label)
+    "menu" -> context.getString(R.string.settings_extensions_plugin_entry_hint_menu, label)
+    "bottom" -> context.getString(R.string.settings_extensions_plugin_entry_hint_bottom, label)
+    else -> context.getString(R.string.settings_extensions_plugin_entry_hint_arrange, label)
 }
 
 /**

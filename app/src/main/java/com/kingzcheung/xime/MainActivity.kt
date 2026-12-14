@@ -361,8 +361,9 @@ class MainActivity : ComponentActivity() {
                 is ImportManager.ImportResult.Content -> {
                     launch(Dispatchers.Main) {
                         // 同名文件确认在「已安装的方案」页；装好的方案由 ImportManager 自动应用（#340）。
-                        val msg = if (result.pendingPackageId != null) "${result.message}：到「已安装的方案」页确认"
-                            else result.message
+                        val text = com.kingzcheung.xime.ui.settings.importContentText(this@MainActivity, result)
+                        val msg = if (result.pendingPackageId != null) getString(
+                            R.string.settings_extensions_import_confirm_in_page, text) else text
                         com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -378,7 +379,12 @@ class MainActivity : ComponentActivity() {
                 }
                 is ImportManager.ImportResult.Failed -> {
                     launch(Dispatchers.Main) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, "导入失败：${result.reason}", Toast.LENGTH_LONG).show()
+                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(
+                            this@MainActivity,
+                            getString(R.string.settings_extensions_model_import_failed_toast,
+                                com.kingzcheung.xime.ui.settings.importFailureText(this@MainActivity, result)),
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
                 is ImportManager.ImportResult.Unsupported -> {

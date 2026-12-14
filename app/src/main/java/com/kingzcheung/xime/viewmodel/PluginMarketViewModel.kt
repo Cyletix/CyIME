@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.settings.MarketPluginItem
 import com.kingzcheung.xime.settings.PluginsDirectIndex
@@ -38,11 +39,14 @@ class PluginMarketViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val local = withContext(Dispatchers.IO) { XimeIndexSource.bundledPlugins(context) }
-                if (state.value.plugins.isEmpty()) showCatalog("随包目录", local)
+                if (state.value.plugins.isEmpty()) showCatalog(
+                    context.getString(R.string.settings_extensions_plugin_market_source_bundled), local)
                 val remote = XimeIndexSource.remotePlugins(context)
                 if (remote != null) showCatalog(remote.first, XimeIndexSource.withBundledPlugins(remote.second, local))
             } catch (e: java.io.IOException) {
-                state.update { it.copy(message = e.message) }
+                state.update {
+                    it.copy(message = context.getString(R.string.settings_extensions_plugin_market_catalog_failed))
+                }
             } finally {
                 state.update { it.copy(refreshing = false) }
             }
@@ -76,12 +80,16 @@ class PluginMarketViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 XimeIndexSource.installMarketPlugin(context, item.plugin.id, version)
                 refreshInstalled()
-                val where = if (item.plugin.pluginType == "tool") "，在键盘菜单里" else ""
-                state.update { it.copy(message = "「${item.plugin.name}」已装好$where") }
+                val message = if (item.plugin.pluginType == "tool")
+                    context.getString(R.string.settings_extensions_plugin_market_install_done_tool, item.plugin.name)
+                else context.getString(R.string.settings_extensions_plugin_market_install_done, item.plugin.name)
+                state.update { it.copy(message = message) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                state.update { it.copy(message = e.message ?: "安装失败") }
+                state.update {
+                    it.copy(message = context.getString(R.string.settings_extensions_market_install_failed))
+                }
             } finally {
                 state.update { it.copy(installing = null) }
             }

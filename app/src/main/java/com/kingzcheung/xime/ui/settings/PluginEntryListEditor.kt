@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,11 +36,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.kingzcheung.xime.ui.i18n.Text
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.ui.i18n.UntranslatedContent
 import com.kingzcheung.xime.ui.menubar.reorderOnLongPress
 import org.json.JSONArray
@@ -126,7 +128,8 @@ internal fun PluginEntryListEditor(
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (entries.isEmpty()) {
-            Text("一条也没有：点下面「添加」", style = MaterialTheme.typography.bodyMedium,
+            Text(stringResource(R.string.settings_extensions_plugin_entry_empty),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         entries.forEachIndexed { index, entry -> key(entry.uid) {
@@ -170,15 +173,17 @@ internal fun PluginEntryListEditor(
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         UntranslatedContent {
-                            Text(entry.name.ifBlank { "未命名" }, style = MaterialTheme.typography.bodyLarge,
+                            Text(entry.name.ifBlank { stringResource(R.string.settings_extensions_plugin_entry_unnamed) },
+                                style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(entry.text.ifBlank { "（提示词空着，面板上不显示）" },
+                            Text(entry.text.ifBlank { stringResource(R.string.settings_extensions_plugin_entry_prompt_empty) },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Icon(Icons.Default.DragHandle, contentDescription = "长按拖动排序",
+                    Icon(Icons.Default.DragHandle,
+                        contentDescription = stringResource(R.string.settings_extensions_plugin_entry_drag),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 8.dp).size(20.dp))
                 }
@@ -199,26 +204,32 @@ internal fun PluginEntryListEditor(
             OutlinedButton(onClick = { editing = PluginEntries.Entry(-1, "", "") }, enabled = editing == null) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("添加")
+                Text(stringResource(R.string.common_action_add))
             }
             Spacer(Modifier.weight(1f))
-            if (defaultValue != null) TextButton(onClick = { confirmReset = true }) { Text("恢复默认") }
+            if (defaultValue != null) TextButton(onClick = { confirmReset = true }) {
+                Text(stringResource(R.string.common_action_restore_defaults))
+            }
         }
     }
 
     if (confirmReset && defaultValue != null) AlertDialog(
         onDismissRequest = { confirmReset = false },
-        title = { Text("恢复默认") },
-        text = { Text("现在的条目会换成默认的几条，自己加的和改过的都会去掉。") },
+        title = { Text(stringResource(R.string.settings_extensions_plugin_entry_reset_dialog_title)) },
+        text = { Text(stringResource(R.string.settings_extensions_plugin_entry_reset_dialog_body)) },
         confirmButton = {
             TextButton(onClick = {
                 val defaults = PluginEntries.parse(defaultValue, nextUid)
                 nextUid += defaults.size
                 save(defaults)
                 confirmReset = false
-            }) { Text("恢复默认") }
+            }) { Text(stringResource(R.string.common_action_restore_defaults)) }
         },
-        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("取消") } },
+        dismissButton = {
+            TextButton(onClick = { confirmReset = false }) {
+                Text(stringResource(R.string.common_action_cancel))
+            }
+        },
     )
 }
 
@@ -241,18 +252,22 @@ private fun EntryEditorCard(
         Column(Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
-                label = { Text("名字") }, placeholder = { Text("按钮上显示的字") },
+                label = { Text(stringResource(R.string.settings_extensions_plugin_entry_name_label)) },
+                placeholder = { Text(stringResource(R.string.settings_extensions_plugin_entry_name_hint)) },
                 modifier = Modifier.fillMaxWidth().testTag("entry-name"))
             OutlinedTextField(value = text, onValueChange = { text = it }, minLines = 2, maxLines = 8,
-                label = { Text("提示词") }, placeholder = placeholder?.let { { Text(it) } },
+                label = { Text(stringResource(R.string.settings_extensions_plugin_entry_prompt_label)) },
+                placeholder = placeholder?.let { { Text(it) } },
                 modifier = Modifier.fillMaxWidth().testTag("entry-text"))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (onDelete != null) TextButton(onClick = onDelete) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.common_action_delete), color = MaterialTheme.colorScheme.error)
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onCancel) { Text("取消") }
-                TextButton(onClick = { onSave(name.trim(), text.trim()) }, enabled = text.isNotBlank()) { Text("保存") }
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.common_action_cancel)) }
+                TextButton(onClick = { onSave(name.trim(), text.trim()) }, enabled = text.isNotBlank()) {
+                    Text(stringResource(R.string.common_action_save))
+                }
             }
         }
     }

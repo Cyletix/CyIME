@@ -54,7 +54,8 @@ object ModelManager {
                 _downloadStates.update { it + (id to ModelDownloadState.Complete) }
                 notifyInstalledModelsChanged()
             } catch (error: Exception) {
-                _downloadStates.update { it + (id to ModelDownloadState.Error(error.message ?: "内置模型准备失败")) }
+                _downloadStates.update { it + (id to ModelDownloadState.Error(
+                    ModelFailureReason.UNKNOWN, error.message)) }
                 throw error
             } finally { if (staging.exists()) staging.deleteRecursively() }
         }
@@ -198,7 +199,7 @@ object ModelManager {
     ) {
         val model = getModel(id)
         if (model == null) {
-            onProgress(ModelDownloadState.Error("未知模型: $id"))
+            onProgress(ModelDownloadState.Error(ModelFailureReason.UNKNOWN, id))
             return
         }
         downloadModel(context, model, onProgress)
@@ -318,7 +319,7 @@ object ModelManager {
                 }
                 throw cancelled
             } catch (error: Exception) {
-                val state = ModelDownloadState.Error(modelFailureText(error))
+                val state = ModelDownloadState.Error(modelFailureReason(error), error.message)
                 _downloadStates.update { it + (model.id to state) }
                 onProgress(state)
             }

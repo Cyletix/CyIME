@@ -58,7 +58,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -81,6 +81,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,6 +91,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.model.ModelCategory
 import com.kingzcheung.xime.model.ModelDownloadState
 import com.kingzcheung.xime.model.ModelInfo
@@ -131,19 +134,22 @@ fun MarketHubContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("扩展") },
+                title = { Text(stringResource(R.string.item_extensions_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 actions = {
-                    TextButton(modifier = Modifier.testTag("market-installed"), onClick = when (tabIndex) {
+                    TextButton(modifier = Modifier.testTag(SettingsAnchors.MarketInstalledSection),
+                        onClick = when (tabIndex) {
                         0 -> onNavigateToLocal
                         1 -> onNavigateToModelLocal
                         else -> onNavigateToPlugins
                     }) {
-                        Text("已安装", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.common_status_installed),
+                            style = MaterialTheme.typography.labelMedium)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -160,19 +166,22 @@ fun MarketHubContent(
         ) {
             PrimaryTabRow(selectedTabIndex = tabIndex) {
                 Tab(
+                    modifier = Modifier.testTag(SettingsAnchors.MarketSchemesTab),
                     selected = tabIndex == 0,
                     onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
-                    text = { Text("方案") },
+                    text = { Text(stringResource(R.string.settings_extensions_market_tab_schemes)) },
                 )
                 Tab(
+                    modifier = Modifier.testTag(SettingsAnchors.MarketModelsTab),
                     selected = tabIndex == 1,
                     onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                    text = { Text("模型") },
+                    text = { Text(stringResource(R.string.settings_extensions_market_tab_models)) },
                 )
                 Tab(
+                    modifier = Modifier.testTag(SettingsAnchors.MarketPluginsTab),
                     selected = tabIndex == 2,
                     onClick = { scope.launch { pagerState.animateScrollToPage(2) } },
-                    text = { Text("插件") },
+                    text = { Text(stringResource(R.string.settings_extensions_market_tab_plugins)) },
                 )
             }
             androidx.compose.foundation.pager.HorizontalPager(
@@ -212,7 +221,7 @@ private fun SchemesMarketTab(
 
     LaunchedEffect(uiState.toastMessage) {
         uiState.toastMessage?.let { message ->
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             viewModel.clearToast()
         }
     }
@@ -255,7 +264,8 @@ private fun SchemesMarketTab(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     CircularProgressIndicator()
                                     Spacer(Modifier.height(12.dp))
-                                    Text("正在加载方案市场…", style = MaterialTheme.typography.bodyMedium)
+                                    Text(stringResource(R.string.settings_extensions_market_schemes_loading),
+                                        style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         )
@@ -267,12 +277,15 @@ private fun SchemesMarketTab(
                             content = {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        uiState.errorMessage ?: "加载失败",
+                                        uiState.errorMessage
+                                            ?: stringResource(R.string.settings_extensions_market_load_failed),
                                         color = MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                     Spacer(Modifier.height(12.dp))
-                                    Button(onClick = { viewModel.loadSchemes() }) { Text("重试") }
+                                    Button(onClick = { viewModel.loadSchemes() }) {
+                                        Text(stringResource(R.string.common_action_retry))
+                                    }
                                 }
                             }
                         )
@@ -282,7 +295,8 @@ private fun SchemesMarketTab(
                         MarketCenterBox(
                             modifier = Modifier.fillParentMaxSize(),
                             content = {
-                                Text("没有匹配的方案", style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.settings_extensions_market_schemes_empty),
+                                    style = MaterialTheme.typography.bodyMedium)
                             }
                         )
                     }
@@ -290,9 +304,14 @@ private fun SchemesMarketTab(
                     else -> {
                         // 同一页上面是已安装、下面是可安装；哪段为空就不显示。
                         val (installedGroup, availableGroup) = uiState.filteredSchemes.partition { it.installedVersion != null }
-                        listOf("已安装" to installedGroup, "可安装" to availableGroup).forEach { (sectionLabel, group) ->
+                        listOf(
+                            R.string.settings_extensions_market_section_installed to installedGroup,
+                            R.string.settings_extensions_market_section_available to availableGroup,
+                        ).forEach { (sectionRes, group) ->
                             if (group.isNotEmpty()) {
-                                item(key = "section:$sectionLabel") { MarketSectionLabel(sectionLabel) }
+                                item(key = "section:$sectionRes") {
+                                    MarketSectionLabel(stringResource(sectionRes))
+                                }
                                 items(group, key = { it.scheme.id }) { item ->
                             val (iconContainer, iconContent) = schemeCategoryColors(item.scheme.tags.firstOrNull())
                             MarketStoreCard(
@@ -302,7 +321,8 @@ private fun SchemesMarketTab(
                                 title = item.scheme.name.ifEmpty { item.scheme.id },
                                 subtitle = item.scheme.description,
                                 metaLine = buildString {
-                                    if (item.scheme.author.isNotEmpty()) append("作者：${item.scheme.author}")
+                                    if (item.scheme.author.isNotEmpty()) append(stringResource(
+                                        R.string.settings_extensions_market_scheme_author, item.scheme.author))
                                     val totalBytes = item.scheme.versions
                                         .firstOrNull { it.version == uiState.selectedVersions[item.scheme.id] }
                                         ?.downloadUrls?.sumOf { dl ->
@@ -334,11 +354,18 @@ private fun SchemesMarketTab(
                         item {
                             Spacer(Modifier.height(8.dp))
                             val updatedAt = uiState.updatedAt.takeIf { it.isNotBlank() }
-                            val sourceLabel = if (uiState.source.isNotBlank()) "来源：${uiState.source}" else "来自 CyIME 官方源"
+                            val sourceLabel = if (uiState.source.isNotBlank())
+                                stringResource(R.string.settings_extensions_market_source, uiState.source)
+                            else stringResource(R.string.settings_extensions_market_source_default)
+                            val count = uiState.filteredSchemes.size
                             val footerText = buildString {
-                                append("共 ${uiState.filteredSchemes.size} 个方案($sourceLabel")
-                                if (updatedAt != null) append(" · 更新于 $updatedAt")
-                                append(")")
+                                append(pluralStringResource(
+                                    R.plurals.settings_extensions_market_schemes_footer, count, count, sourceLabel))
+                                if (updatedAt != null) {
+                                    append(" · ")
+                                    append(stringResource(
+                                        R.string.settings_extensions_market_footer_updated, updatedAt))
+                                }
                             }
                             Text(
                                 footerText,
@@ -358,14 +385,18 @@ private fun SchemesMarketTab(
 @Composable
 private fun BuiltinSchemesCard(onOpen: () -> Unit) {
     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().testTag("market-builtin-schemes")) {
+        modifier = Modifier.fillMaxWidth().testTag(SettingsAnchors.MarketBuiltinSchemes)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text("已内置，不用下载", style = MaterialTheme.typography.titleSmall)
-                Text("全拼、九键、14 键，小鹤、自然码、微软等 6 种双拼", style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(R.string.settings_extensions_market_builtin_title),
+                    style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.settings_extensions_market_builtin_summary),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            FilledTonalButton(onClick = onOpen) { Text("去选") }
+            FilledTonalButton(onClick = onOpen) {
+                Text(stringResource(R.string.settings_extensions_market_builtin_action))
+            }
         }
     }
 }
@@ -390,7 +421,7 @@ private fun SchemeTrailingButton(
         }
 
         !item.compatible -> OutlinedButton(onClick = {}, enabled = false) {
-            Text("需 App ≥ ${item.minAppVersion}")
+            Text(stringResource(R.string.settings_extensions_market_requires_app, item.minAppVersion))
         }
 
         scheme.id in uiState.downloadedIds && item.hasUpdate -> Button(
@@ -404,13 +435,13 @@ private fun SchemeTrailingButton(
         ) {
             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("更新")
+            Text(stringResource(R.string.common_action_update))
         }
 
         scheme.id in uiState.downloadedIds -> {
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    "已安装",
+                    stringResource(R.string.common_status_installed),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline,
                 )
@@ -435,7 +466,7 @@ private fun SchemeTrailingButton(
         ) {
             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("获取")
+            Text(stringResource(R.string.settings_extensions_market_action_get))
         }
     }
 }
@@ -468,7 +499,7 @@ private fun ModelsMarketTab(
 
     LaunchedEffect(uiState.toastMessage) {
         uiState.toastMessage?.let { message ->
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             viewModel.clearToast()
         }
     }
@@ -481,12 +512,12 @@ private fun ModelsMarketTab(
     }
 
     val categories = listOf(
-        null to "全部",
-        ModelCategory.CANDIDATE to "候选增强",
-        ModelCategory.HANDWRITING to "手写",
-        ModelCategory.ASR to "语音",
-        ModelCategory.SPEAKER to "声纹",
-        ModelCategory.OTHER to "其他",
+        null to stringResource(R.string.settings_extensions_market_category_all),
+        ModelCategory.CANDIDATE to modelCategoryLabel(ModelCategory.CANDIDATE),
+        ModelCategory.HANDWRITING to modelCategoryLabel(ModelCategory.HANDWRITING),
+        ModelCategory.ASR to modelCategoryLabel(ModelCategory.ASR),
+        ModelCategory.SPEAKER to modelCategoryLabel(ModelCategory.SPEAKER),
+        ModelCategory.OTHER to modelCategoryLabel(ModelCategory.OTHER),
     )
 
     PullToRefreshBox(
@@ -525,7 +556,8 @@ private fun ModelsMarketTab(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     CircularProgressIndicator()
                                     Spacer(Modifier.height(12.dp))
-                                    Text("正在加载模型市场…", style = MaterialTheme.typography.bodyMedium)
+                                    Text(stringResource(R.string.settings_extensions_market_models_loading),
+                                        style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         )
@@ -535,7 +567,8 @@ private fun ModelsMarketTab(
                         MarketCenterBox(
                             modifier = Modifier.fillParentMaxSize(),
                             content = {
-                                Text("暂无模型", style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.settings_extensions_market_models_empty),
+                                    style = MaterialTheme.typography.bodyMedium)
                             }
                         )
                     }
@@ -543,9 +576,14 @@ private fun ModelsMarketTab(
                     else -> {
                         // 同一页上面是已安装、下面是可安装；哪段为空就不显示。
                         val (installedGroup, availableGroup) = uiState.filteredModels.partition { it.isDownloaded }
-                        listOf("已安装" to installedGroup, "可安装" to availableGroup).forEach { (sectionLabel, group) ->
+                        listOf(
+                            R.string.settings_extensions_market_section_installed to installedGroup,
+                            R.string.settings_extensions_market_section_available to availableGroup,
+                        ).forEach { (sectionRes, group) ->
                             if (group.isNotEmpty()) {
-                                item(key = "section:$sectionLabel") { MarketSectionLabel(sectionLabel) }
+                                item(key = "section:$sectionRes") {
+                                    MarketSectionLabel(stringResource(sectionRes))
+                                }
                                 items(group, key = { it.model.id }) { item ->
                             val (iconContainer, iconContent) = modelCategoryColors(item.model.category)
                             MarketStoreCard(
@@ -560,7 +598,9 @@ private fun ModelsMarketTab(
                                     val sizeLabel = if (item.isDownloaded && item.diskSize > 0) {
                                         modelFormatSize(item.diskSize)
                                     } else {
-                                        item.model.size.ifEmpty { null }?.let { "约 $it" }
+                                        item.model.size.ifEmpty { null }?.let {
+                                            stringResource(R.string.settings_extensions_market_approx_size, it)
+                                        }
                                     }
                                     if (sizeLabel != null) {
                                         append("  ·  $sizeLabel")
@@ -584,7 +624,9 @@ private fun ModelsMarketTab(
                         item {
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "共 ${uiState.filteredModels.size} 个模型 · 在本机运行，较耗电",
+                                pluralStringResource(
+                                    R.plurals.settings_extensions_market_models_footer,
+                                    uiState.filteredModels.size, uiState.filteredModels.size),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline,
                                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
@@ -625,7 +667,8 @@ private fun ModelTrailingButton(
         }
         downloadState is ModelDownloadState.Error -> {
             TextButton(onClick = onDownload) {
-                Text("下载失败，重试", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.settings_extensions_market_download_failed_retry),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
         }
         item.isDownloaded && item.hasUpdate -> {
@@ -641,7 +684,7 @@ private fun ModelTrailingButton(
                 ) {
                     Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("更新")
+                    Text(stringResource(R.string.common_action_update))
                 }
                 Text(
                     item.installedVersion.orEmpty(),
@@ -652,7 +695,7 @@ private fun ModelTrailingButton(
             }
         }
         item.isDownloaded -> Text(
-            "已安装",
+            stringResource(R.string.common_status_installed),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline,
         )
@@ -667,7 +710,7 @@ private fun ModelTrailingButton(
         ) {
             Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("获取")
+            Text(stringResource(R.string.settings_extensions_market_action_get))
         }
     }
 }
@@ -802,13 +845,14 @@ internal fun MarketVersionSelector(
             modifier = Modifier.height(IntrinsicSize.Min),
         ) {
             Text(
-                "版本 ${selectedVersion.ifEmpty { versions.first() }}",
+                stringResource(R.string.settings_extensions_market_version,
+                    selectedVersion.ifEmpty { versions.first() }),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
             Icon(
                 Icons.Default.ArrowDropDown,
-                contentDescription = "选择版本",
+                contentDescription = stringResource(R.string.settings_extensions_market_version_select),
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.primary,
             )
@@ -930,7 +974,7 @@ fun MarketSchemeDetailContent(
 
     LaunchedEffect(uiState.toastMessage) {
         uiState.toastMessage?.let { message ->
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             viewModel.clearToast()
         }
     }
@@ -940,10 +984,11 @@ fun MarketSchemeDetailContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("方案详情") },
+                title = { Text(stringResource(R.string.settings_extensions_market_scheme_detail_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -961,12 +1006,14 @@ fun MarketSchemeDetailContent(
             item == null -> MarketCenterBox {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "未找到该方案",
+                        stringResource(R.string.settings_extensions_market_scheme_not_found),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = { viewModel.loadSchemes() }) { Text("重新加载") }
+                    Button(onClick = { viewModel.loadSchemes() }) {
+                        Text(stringResource(R.string.common_action_reload))
+                    }
                 }
             }
 
@@ -1057,7 +1104,7 @@ private fun SchemeDetailBody(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "依赖",
+                        stringResource(R.string.settings_extensions_market_scheme_dependencies),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1086,7 +1133,7 @@ private fun SchemeDetailBody(
 
         item {
             Text(
-                "版本历史",
+                stringResource(R.string.settings_extensions_market_version_history),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -1095,7 +1142,7 @@ private fun SchemeDetailBody(
         if (scheme.versions.isEmpty()) {
             item {
                 Text(
-                    "暂无版本信息",
+                    stringResource(R.string.settings_extensions_market_no_versions),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline,
                 )
@@ -1121,13 +1168,13 @@ private fun SchemeDetailBody(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (scheme.appVersion.isNotEmpty()) {
-                    DetailMetaRow("APP 版本要求", scheme.appVersion)
+                    DetailMetaRow(stringResource(R.string.settings_extensions_market_meta_app_version), scheme.appVersion)
                 }
                 if (scheme.license.isNotEmpty()) {
-                    DetailMetaRow("许可证", scheme.license)
+                    DetailMetaRow(stringResource(R.string.settings_extensions_market_meta_license), scheme.license)
                 }
                 if (scheme.homepage.isNotEmpty()) {
-                    DetailMetaRow("主页", scheme.homepage)
+                    DetailMetaRow(stringResource(R.string.settings_extensions_market_meta_homepage), scheme.homepage)
                 }
             }
         }
@@ -1166,7 +1213,8 @@ private fun SchemeVersionDownloadButton(
             shape = RoundedCornerShape(12.dp),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) {
-            Text("需 App ≥ ${item.minAppVersion}", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.settings_extensions_market_requires_app, item.minAppVersion),
+                style = MaterialTheme.typography.labelSmall)
         }
 
         scheme.id in uiState.downloadedIds -> OutlinedButton(
@@ -1174,7 +1222,8 @@ private fun SchemeVersionDownloadButton(
             shape = RoundedCornerShape(12.dp),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) {
-            Text("重新下载", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.settings_extensions_market_action_redownload),
+                style = MaterialTheme.typography.labelSmall)
         }
 
         else -> Button(
@@ -1186,7 +1235,8 @@ private fun SchemeVersionDownloadButton(
             ),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
         ) {
-            Text("下载", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.common_action_download),
+                style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -1228,7 +1278,7 @@ private fun SchemeVersionCard(
                 if (selected) {
                     Icon(
                         Icons.Default.Check,
-                        contentDescription = "当前版本",
+                        contentDescription = stringResource(R.string.settings_extensions_market_version_current),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(16.dp),
                     )
@@ -1280,7 +1330,7 @@ fun MarketModelDetailContent(
 
     LaunchedEffect(uiState.toastMessage) {
         uiState.toastMessage?.let { message ->
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             viewModel.clearToast()
         }
     }
@@ -1290,10 +1340,11 @@ fun MarketModelDetailContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("模型详情") },
+                title = { Text(stringResource(R.string.settings_extensions_market_model_detail_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -1311,12 +1362,14 @@ fun MarketModelDetailContent(
             item == null -> MarketCenterBox {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "未找到该模型",
+                        stringResource(R.string.settings_extensions_market_model_not_found),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = { viewModel.refresh() }) { Text("重新加载") }
+                    Button(onClick = { viewModel.refresh() }) {
+                        Text(stringResource(R.string.common_action_reload))
+                    }
                 }
             }
 
@@ -1422,7 +1475,7 @@ private fun ModelDetailBody(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "模型在手机上运行，会耗电、发热。",
+                        stringResource(R.string.settings_extensions_model_power_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                     )
@@ -1432,11 +1485,11 @@ private fun ModelDetailBody(
 
         if (selectedVersionObj != null && selectedVersionObj.size.isNotEmpty()) {
             item {
-                DetailMetaRow("大小", selectedVersionObj.size)
+                DetailMetaRow(stringResource(R.string.settings_extensions_market_meta_size), selectedVersionObj.size)
             }
         } else if (model.size.isNotEmpty()) {
             item {
-                DetailMetaRow("大小", model.size)
+                DetailMetaRow(stringResource(R.string.settings_extensions_market_meta_size), model.size)
             }
         }
 
@@ -1446,13 +1499,13 @@ private fun ModelDetailBody(
                 OutlinedButton(
                     modifier = Modifier.testTag("model-detail-delete"),
                     onClick = { confirmDelete = true },
-                ) { Text("删除") }
+                ) { Text(stringResource(R.string.common_action_delete)) }
             }
         }
 
         item {
             Text(
-                "版本历史",
+                stringResource(R.string.settings_extensions_market_version_history),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -1471,7 +1524,7 @@ private fun ModelDetailBody(
         (item.downloadState as? ModelDownloadState.Error)?.let { failure ->
             item {
                 Text(
-                    failure.message,
+                    modelErrorText(failure),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -1481,7 +1534,7 @@ private fun ModelDetailBody(
         if (model.downloadableVersions.isEmpty()) {
             item {
                 Text(
-                    "暂无版本信息",
+                    stringResource(R.string.settings_extensions_market_no_versions),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline,
                 )
@@ -1532,12 +1585,13 @@ private fun ModelVersionDownloadButton(
 
         downloadState is ModelDownloadState.Error -> {
             TextButton(onClick = onDownload) {
-                Text("重试", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.common_action_retry),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
         }
 
         item.isDownloaded -> Text(
-            "已安装",
+            stringResource(R.string.common_status_installed),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline,
         )
@@ -1551,7 +1605,8 @@ private fun ModelVersionDownloadButton(
             ),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
         ) {
-            Text("下载", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.common_action_download),
+                style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -1593,7 +1648,7 @@ private fun ModelVersionCard(
                 if (selected) {
                     Icon(
                         Icons.Default.Check,
-                        contentDescription = "当前版本",
+                        contentDescription = stringResource(R.string.settings_extensions_market_version_current),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(16.dp),
                     )
@@ -1681,22 +1736,15 @@ internal fun pluginCategoryColors(pluginType: String): Pair<Color, Color> {
     }
 }
 
-internal fun pluginCategoryLabel(pluginType: String): String = when (pluginType) {
-    "emoji" -> "表情"
-    "speech" -> "语音转文本"
-    "prediction" -> "智能预测"
-    "clipboard_sync" -> "剪贴板同步"
-    "tool" -> "工具"
-    else -> "其他"
-}
+@Composable
+internal fun pluginCategoryLabel(pluginType: String): String = stringResource(pluginCategoryLabelRes(pluginType))
 
-internal fun modelCategoryLabel(category: ModelCategory): String = when (category) {
-    ModelCategory.CANDIDATE -> "候选增强"
-    ModelCategory.ASR -> "语音"
-    ModelCategory.HANDWRITING -> "手写"
-    ModelCategory.SPEAKER -> "声纹"
-    ModelCategory.OTHER -> "其他"
-}
+@Composable
+internal fun unknownFileNote(files: List<String>): String =
+    stringResource(R.string.settings_extensions_model_unknown_file_note, files.joinToString("、"))
+
+@Composable
+internal fun modelCategoryLabel(category: ModelCategory): String = stringResource(modelCategoryLabelRes(category))
 
 internal fun modelFormatSize(bytes: Long): String {
     return when {
@@ -1722,8 +1770,11 @@ fun PluginDetailContent(
     var confirmUninstall by remember { mutableStateOf(false) }
     if (confirmUninstall && plugin != null) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirmUninstall = false },
-        title = { Text("卸载插件") },
-        text = { Text("确定要卸载「${plugin.name.ifEmpty { plugin.id }}」吗？插件文件和配置会删掉。") },
+        title = { Text(stringResource(R.string.settings_extensions_plugin_uninstall_title)) },
+        text = {
+            Text(stringResource(R.string.settings_extensions_plugin_uninstall_body,
+                plugin.name.ifEmpty { plugin.id }))
+        },
         confirmButton = {
             TextButton(onClick = {
                 confirmUninstall = false
@@ -1731,17 +1782,24 @@ fun PluginDetailContent(
                     uninstallPluginCompletely(context, plugin.id)
                     onBack()
                 }
-            }) { Text("卸载", color = MaterialTheme.colorScheme.error) }
+            }) {
+                Text(stringResource(R.string.common_action_uninstall), color = MaterialTheme.colorScheme.error)
+            }
         },
-        dismissButton = { TextButton(onClick = { confirmUninstall = false }) { Text("取消") } },
+        dismissButton = {
+            TextButton(onClick = { confirmUninstall = false }) {
+                Text(stringResource(R.string.common_action_cancel))
+            }
+        },
     )
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("插件详情") },
+                title = { Text(stringResource(R.string.settings_extensions_plugin_detail_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -1754,7 +1812,7 @@ fun PluginDetailContent(
         if (plugin == null) {
             MarketCenterBox {
                 Text(
-                    "未找到该插件",
+                    stringResource(R.string.settings_extensions_plugin_not_found),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1800,7 +1858,7 @@ fun PluginDetailContent(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            pluginCategoryLabel(pluginType).ifEmpty { "插件" },
+                            pluginCategoryLabel(pluginType),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1817,7 +1875,7 @@ fun PluginDetailContent(
                 }
             }
             if (plugin.versionName.isNotEmpty()) {
-                item { DetailMetaRow("版本", plugin.versionName) }
+                item { DetailMetaRow(stringResource(R.string.settings_extensions_plugin_detail_version), plugin.versionName) }
             }
             // 详情页以前只有介绍，点进来什么都做不了（11-03 截图）：这里直接能进设置、能卸载。
             val retired = plugin.id in com.kingzcheung.xime.settings.XimeIndexSource.RETIRED_PLUGIN_IDS
@@ -1827,14 +1885,18 @@ fun PluginDetailContent(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!retired) FilledTonalButton(onClick = { onOpenSettings(plugin.id) }) { Text("设置") }
-                    OutlinedButton(onClick = { confirmUninstall = true }) { Text("卸载") }
+                    if (!retired) FilledTonalButton(onClick = { onOpenSettings(plugin.id) }) {
+                        Text(stringResource(R.string.settings_extensions_plugin_detail_settings))
+                    }
+                    OutlinedButton(onClick = { confirmUninstall = true }) {
+                        Text(stringResource(R.string.common_action_uninstall))
+                    }
                 }
             }
             if (networkHosts.isNotEmpty()) {
                 item {
                     Text(
-                        "网络权限",
+                        stringResource(R.string.settings_extensions_plugin_network_access),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1860,11 +1922,5 @@ fun PluginDetailContent(
 }
 
 /** 已下架插件在详情页的一句说明：功能去了哪里。 */
-internal fun retiredPluginNote(id: String): String = when (id.substringAfterLast('.')) {
-    "ai_translate" -> "已并入「AI 改写」，可以卸载。翻译栏是插件市场里的「翻译」"
-    "ai_write" -> "已并入「AI 改写」，可以卸载"
-    "online_asr" -> "已内置：语音转文本 › 在线语音，可以卸载"
-    "typing_stats" -> "已内置：打字统计，可以卸载"
-    "kaomoji" -> "已内置：颜文字键盘，可以卸载"
-    else -> "已不再提供，可以卸载"
-}
+@Composable
+internal fun retiredPluginNote(id: String): String = stringResource(retiredPluginNoteRes(id))

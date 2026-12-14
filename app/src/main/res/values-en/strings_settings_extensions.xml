@@ -1,0 +1,290 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_extensions_model_local_title">Model management</string>
+    <string name="settings_extensions_model_installed_section">Installed models (<xliff:g id="count">%1$d</xliff:g>)</string>
+    <string name="settings_extensions_model_checking">Checking downloaded models…</string>
+    <string name="settings_extensions_model_power_note">Models run on device and use battery and heat.</string>
+    <string name="settings_extensions_model_auto_update_section">Auto update</string>
+    <string name="settings_extensions_model_auto_update_title">Auto-update models</string>
+    <string name="settings_extensions_model_auto_update_summary">Update over Wi-Fi when a new version is available</string>
+    <string name="settings_extensions_model_delete_unknown_title">Delete file</string>
+    <string name="settings_extensions_model_delete_unknown_body">Delete <xliff:g id="files">%1$s</xliff:g>? CyIME doesn\'t recognize this version; this cannot be undone.</string>
+    <string name="settings_extensions_model_unknown_file_note">Found an unrecognized <xliff:g id="files">%1$s</xliff:g> in the keyboard folder. Tap Get to replace it</string>
+    <string name="settings_extensions_model_replace_dialog_title">Replace existing file</string>
+    <string name="settings_extensions_model_replace_dialog_body">Found an unrecognized <xliff:g id="files">%1$s</xliff:g> in the keyboard folder. Replacing deletes it and installs the downloaded “<xliff:g id="model">%2$s</xliff:g>”.</string>
+    <string name="settings_extensions_model_delete_dialog_title">Delete model</string>
+    <string name="settings_extensions_model_delete_dialog_body">Delete “<xliff:g id="model">%1$s</xliff:g>”? This cannot be undone.</string>
+    <string name="settings_extensions_model_delete_dialog_body_with_note">Delete “<xliff:g id="model">%1$s</xliff:g>”? This cannot be undone.\n<xliff:g id="note">%2$s</xliff:g></string>
+    <string name="settings_extensions_model_delete_lang_note"><xliff:g id="language">%1$s</xliff:g> is still enabled and will re-download when you type <xliff:g id="language_again">%2$s</xliff:g>.</string>
+    <string name="settings_extensions_model_route_section">Download route</string>
+    <string name="settings_extensions_model_route_auto_label"><xliff:g id="label">%1$s</xliff:g> (current: <xliff:g id="region">%2$s</xliff:g>)</string>
+    <string name="settings_extensions_model_route_china">Mainland China</string>
+    <string name="settings_extensions_model_route_overseas">Global</string>
+    <string name="settings_extensions_model_route_note">If a download fails, another route is tried automatically.</string>
+    <string name="settings_extensions_model_region_auto_label">Auto</string>
+    <string name="settings_extensions_model_region_auto_desc">Detect Mainland China from SIM, carrier, and time zone</string>
+    <string name="settings_extensions_model_region_china_label">Mainland China first</string>
+    <string name="settings_extensions_model_region_china_desc">Try ModelScope and China HuggingFace mirrors first, then fall back to origin</string>
+    <string name="settings_extensions_model_region_global_label">Global first</string>
+    <string name="settings_extensions_model_region_global_desc">Try GitHub and HuggingFace first, then fall back to China mirrors</string>
+    <string name="settings_extensions_model_import_section">Import from device</string>
+    <string name="settings_extensions_model_import_hint">Select model files, archives, or folders; the model is detected automatically.</string>
+    <string name="settings_extensions_model_import_files_action">Choose files</string>
+    <string name="settings_extensions_model_import_folder_action">Choose folder</string>
+    <string name="settings_extensions_model_importing">Importing…</string>
+    <string name="settings_extensions_model_builtin_ocr_name">Photo OCR model</string>
+    <string name="settings_extensions_model_builtin_ocr_detail">Chinese, English · built into Full edition</string>
+    <string name="settings_extensions_model_version_prefix">Version <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_delete_content_desc">Delete <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_unknown_tag">Unknown version</string>
+    <string name="settings_extensions_model_unknown_detail">Conflicts with “<xliff:g id="model">%1$s</xliff:g>”, blocking installation</string>
+    <string name="settings_extensions_model_cat_candidate">Candidate boost</string>
+    <string name="settings_extensions_model_cat_asr">Speech</string>
+    <string name="settings_extensions_model_cat_handwriting">Handwriting</string>
+    <string name="settings_extensions_model_cat_speaker">Voiceprint</string>
+    <string name="settings_extensions_model_cat_other">Other</string>
+    <string name="settings_extensions_model_installed_active_toast">Installed and active</string>
+    <string name="settings_extensions_model_installed_restart_toast">Installed; takes effect after restarting the keyboard</string>
+    <string name="settings_extensions_model_downloaded_toast">Model downloaded</string>
+    <string name="settings_extensions_model_deleted_toast">Model deleted</string>
+    <string name="settings_extensions_model_delete_failed_toast">Delete failed</string>
+    <string name="settings_extensions_model_deleted_short_toast">Deleted</string>
+    <string name="settings_extensions_model_import_failed_toast">Import failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_installed">Imported: <xliff:g id="items">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_failed_items">Failed to import: <xliff:g id="items">%1$s</xliff:g></string>
+    <string name="settings_extensions_model_import_unmatched_more"><xliff:g id="items">%1$s</xliff:g>, etc.</string>
+    <string name="settings_extensions_model_import_unmatched"><xliff:g id="count">%1$d</xliff:g> files don\'t match any known model (<xliff:g id="items">%2$s</xliff:g>)</string>
+    <string name="settings_extensions_model_import_none">No importable files found</string>
+
+    <string name="settings_extensions_ocr_downloading_pct">Downloading OCR model <xliff:g id="percent">%1$d</xliff:g>%%…</string>
+    <string name="settings_extensions_ocr_downloading">Downloading OCR model…</string>
+    <string name="settings_extensions_ocr_failed">Download failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_ocr_prompt">Photo text recognition needs its model (about <xliff:g id="size">%1$s</xliff:g>) and works offline afterwards.</string>
+    <string name="settings_extensions_models_category">Models</string>
+    <string name="settings_extensions_models_installed_title">Installed models</string>
+
+    <!-- Extension market shell (Batch 7C1) -->
+    <string name="settings_extensions_market_tab_schemes">Schemes</string>
+    <string name="settings_extensions_market_tab_models">Models</string>
+    <string name="settings_extensions_market_tab_plugins">Plugins</string>
+    <string name="settings_extensions_market_schemes_page_title">Scheme market</string>
+    <string name="settings_extensions_market_models_page_title">Model market</string>
+    <string name="settings_extensions_market_schemes_loading">Loading schemes…</string>
+    <string name="settings_extensions_market_models_loading">Loading models…</string>
+    <string name="settings_extensions_market_load_failed">Couldn\'t load</string>
+    <string name="settings_extensions_market_schemes_empty">No matching schemes</string>
+    <string name="settings_extensions_market_models_empty">No models yet</string>
+    <string name="settings_extensions_market_section_installed">Installed</string>
+    <string name="settings_extensions_market_section_available">Available</string>
+    <string name="settings_extensions_market_scheme_author">By <xliff:g id="author">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_source">Source: <xliff:g id="source">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_source_default">From the official CyIME source</string>
+    <plurals name="settings_extensions_market_schemes_footer">
+        <item quantity="one">%1$d scheme (<xliff:g id="source">%2$s</xliff:g>)</item>
+        <item quantity="other">%1$d schemes (<xliff:g id="source">%2$s</xliff:g>)</item>
+    </plurals>
+    <string name="settings_extensions_market_footer_updated">Updated <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_builtin_title">Built in, no download needed</string>
+    <string name="settings_extensions_market_builtin_summary">Full Pinyin, 9-key, 14-key and 6 double-pinyin layouts including Xiaohe, Ziranma and Microsoft</string>
+    <string name="settings_extensions_market_builtin_action">Choose</string>
+    <string name="settings_extensions_market_requires_app">Requires app <xliff:g id="version">%1$s</xliff:g> or later</string>
+    <string name="settings_extensions_market_action_get">Get</string>
+    <string name="settings_extensions_market_action_redownload">Download again</string>
+    <string name="settings_extensions_market_version">Version <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_version_select">Choose version</string>
+    <string name="settings_extensions_market_version_current">Current version</string>
+    <string name="settings_extensions_market_approx_size">About <xliff:g id="size">%1$s</xliff:g></string>
+    <plurals name="settings_extensions_market_models_footer">
+        <item quantity="one">%1$d model · runs on device, uses extra battery</item>
+        <item quantity="other">%1$d models · run on device, use extra battery</item>
+    </plurals>
+    <string name="settings_extensions_market_download_failed_retry">Download failed, retry</string>
+    <string name="settings_extensions_market_category_all">All</string>
+    <string name="settings_extensions_market_scheme_detail_title">Scheme details</string>
+    <string name="settings_extensions_market_model_detail_title">Model details</string>
+    <string name="settings_extensions_market_scheme_not_found">Scheme not found</string>
+    <string name="settings_extensions_market_model_not_found">Model not found</string>
+    <string name="settings_extensions_market_scheme_dependencies">Dependencies</string>
+    <string name="settings_extensions_market_version_history">Version history</string>
+    <string name="settings_extensions_market_no_versions">No version information</string>
+    <string name="settings_extensions_market_meta_app_version">Required app version</string>
+    <string name="settings_extensions_market_meta_license">License</string>
+    <string name="settings_extensions_market_meta_homepage">Homepage</string>
+    <string name="settings_extensions_market_meta_size">Size</string>
+
+    <!-- Scheme market messages (Batch 7C1) -->
+    <string name="settings_extensions_market_schemes_empty_error">No schemes found (source: <xliff:g id="source">%1$s</xliff:g>). Check the connection and refresh</string>
+    <string name="settings_extensions_market_schemes_empty_toast">No schemes found (source: <xliff:g id="source">%1$s</xliff:g>)</string>
+    <string name="settings_extensions_market_refresh_empty_kept">Refresh found no schemes; the current list is kept</string>
+    <string name="settings_extensions_market_refreshed">Refreshed · source: <xliff:g id="source">%1$s</xliff:g></string>
+    <string name="settings_extensions_market_load_failed_toast">Couldn\'t load the scheme market</string>
+    <string name="settings_extensions_market_refresh_failed_kept">Refresh failed; the current list is kept</string>
+    <string name="settings_extensions_market_download_busy">Another scheme is downloading; try again shortly</string>
+    <string name="settings_extensions_market_update_busy">Another scheme is being updated; try again shortly</string>
+    <string name="settings_extensions_market_checksum_failed">The file is incomplete. Download it again</string>
+    <string name="settings_extensions_market_download_failed">Download failed</string>
+    <string name="settings_extensions_market_downloaded_not_installed">“<xliff:g id="scheme">%1$s</xliff:g>” didn\'t install: <xliff:g id="reason">%2$s</xliff:g></string>
+    <string name="settings_extensions_market_unknown_reason">unknown reason</string>
+    <string name="settings_extensions_market_installed_applying">“<xliff:g id="scheme">%1$s</xliff:g>” installed, applying now</string>
+    <string name="settings_extensions_market_update_checksum_failed">The downloaded file is incomplete</string>
+    <string name="settings_extensions_market_updated">“<xliff:g id="scheme">%1$s</xliff:g>” updated</string>
+    <string name="settings_extensions_market_install_failed">Installation failed</string>
+
+    <!-- Plugin categories and plugin details (Batch 7C1) -->
+    <string name="settings_extensions_plugin_category_emoji">Emoji</string>
+    <string name="settings_extensions_plugin_category_speech">Speech to text</string>
+    <string name="settings_extensions_plugin_category_prediction">Smart prediction</string>
+    <string name="settings_extensions_plugin_category_clipboard_sync">Clipboard sync</string>
+    <string name="settings_extensions_plugin_category_backup">Backup</string>
+    <string name="settings_extensions_plugin_category_tool">Tools</string>
+    <string name="settings_extensions_plugin_category_other">Other</string>
+    <string name="settings_extensions_plugin_fallback">Plugin</string>
+    <string name="settings_extensions_plugin_detail_title">Plugin details</string>
+    <string name="settings_extensions_plugin_not_found">Plugin not found</string>
+    <string name="settings_extensions_plugin_detail_version">Version</string>
+    <string name="settings_extensions_plugin_detail_settings">Settings</string>
+    <string name="settings_extensions_plugin_network_access">Network access</string>
+    <string name="settings_extensions_plugin_uninstall_title">Uninstall plugin</string>
+    <string name="settings_extensions_plugin_uninstall_body">Uninstall “<xliff:g id="plugin">%1$s</xliff:g>”? The plugin files and its settings are deleted.</string>
+    <string name="settings_extensions_plugin_retired_ai_translate">Merged into “AI rewrite” and can be uninstalled. The translation bar is “Translate” in the plugin market</string>
+    <string name="settings_extensions_plugin_retired_ai_write">Merged into “AI rewrite” and can be uninstalled</string>
+    <string name="settings_extensions_plugin_retired_online_asr">Built in: Speech to text › Online speech; can be uninstalled</string>
+    <string name="settings_extensions_plugin_retired_typing_stats">Built in: Typing stats; can be uninstalled</string>
+    <string name="settings_extensions_plugin_retired_kaomoji">Built in: Kaomoji keyboard; can be uninstalled</string>
+    <string name="settings_extensions_plugin_retired_generic">No longer offered; can be uninstalled</string>
+
+    <!-- Plugin market (Batch 7C1) -->
+    <string name="settings_extensions_plugin_market_title">Plugin market</string>
+    <string name="settings_extensions_plugin_market_catalog_unavailable">Catalog unavailable. Tap to retry</string>
+    <string name="settings_extensions_plugin_market_installing">Installing</string>
+    <string name="settings_extensions_plugin_market_incompatible">Incompatible</string>
+    <string name="settings_extensions_plugin_market_open_settings">Open settings</string>
+    <string name="settings_extensions_plugin_market_install_version">Install this version</string>
+    <string name="settings_extensions_plugin_market_requires">Requires CyIME <xliff:g id="version">%1$s</xliff:g> or later</string>
+    <string name="settings_extensions_plugin_market_note_caption">After install it is in the keyboard menu and needs no network.</string>
+    <string name="settings_extensions_plugin_market_note_japanese">After install, Japanese appears in the keyboard language switcher.</string>
+    <string name="settings_extensions_plugin_market_note_japanese_download">Downloads the Japanese dictionary and conversion engine (about <xliff:g id="size">%1$s</xliff:g>).</string>
+    <string name="settings_extensions_plugin_market_note_japanese_no_download">No download needed.</string>
+    <string name="settings_extensions_plugin_market_note_tool">Opens from the keyboard menu after install; set the endpoint and key in plugin settings.</string>
+    <string name="settings_extensions_plugin_market_note_installed">After install, open it from Installed; enable and configure it there.</string>
+    <string name="settings_extensions_plugin_market_source">Catalog source · <xliff:g id="source">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_market_source_bundled">Bundled catalog</string>
+    <string name="settings_extensions_plugin_market_install_done">“<xliff:g id="plugin">%1$s</xliff:g>” installed</string>
+    <string name="settings_extensions_plugin_market_install_done_tool">“<xliff:g id="plugin">%1$s</xliff:g>” installed; open it from the keyboard menu</string>
+    <string name="settings_extensions_plugin_market_catalog_failed">Couldn\'t load the plugin catalog</string>
+
+    <!-- Installed plugins / plugin settings / entry editor (Batch 7C2) -->
+    <string name="settings_extensions_plugin_page_title">Plugin management</string>
+    <string name="settings_extensions_plugin_page_market">Plugin market</string>
+    <string name="settings_extensions_plugin_page_install_file">Install plugin from file</string>
+    <string name="settings_extensions_plugin_page_empty">No plugins installed</string>
+    <string name="settings_extensions_plugin_page_go_market">Go to plugin market</string>
+    <string name="settings_extensions_plugin_page_load_failed">Couldn\'t load the plugin list</string>
+    <string name="settings_extensions_plugin_page_has_errors">Has errors</string>
+    <string name="settings_extensions_plugin_page_network_pending">Network access pending</string>
+    <string name="settings_extensions_plugin_page_incompatible">Incompatible with the app version</string>
+    <string name="settings_extensions_plugin_page_incompatible_body">Incompatible with this version and not loaded. Update CyIME.</string>
+    <string name="settings_extensions_plugin_page_incompatible_body_with_range">Incompatible with this version and not loaded (requires <xliff:g id="range">%1$s</xliff:g>).</string>
+    <string name="settings_extensions_plugin_page_requires_host">Requires <xliff:g id="range">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_active">In use</string>
+    <string name="settings_extensions_plugin_page_inactive">Not in use</string>
+    <string name="settings_extensions_plugin_page_choose">Choose</string>
+    <string name="settings_extensions_plugin_page_trust_official">Official</string>
+    <string name="settings_extensions_plugin_page_trust_third_party">Third-party</string>
+    <string name="settings_extensions_plugin_page_trust_unknown">Unknown source</string>
+    <string name="settings_extensions_plugin_page_untrusted_title">Enable unofficial plugin</string>
+    <string name="settings_extensions_plugin_page_untrusted_source">Plugin “<xliff:g id="plugin">%1$s</xliff:g>” isn\'t marked as official (<xliff:g id="source">%2$s</xliff:g>).</string>
+    <string name="settings_extensions_plugin_page_untrusted_body">Unofficial plugins may access what you type or the network. Make sure the source is trustworthy before enabling.</string>
+    <string name="settings_extensions_plugin_page_untrusted_description">Description: <xliff:g id="description">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_untrusted_confirm">Enable anyway</string>
+    <string name="settings_extensions_plugin_page_network_access">Network access</string>
+    <string name="settings_extensions_plugin_page_network_pending_count"><xliff:g id="count">%1$d</xliff:g> domains pending</string>
+    <string name="settings_extensions_plugin_page_network_denied">Access denied, waiting for permission</string>
+    <string name="settings_extensions_plugin_page_network_allowed">Allowed</string>
+    <string name="settings_extensions_plugin_page_network_revoke">Revoke</string>
+    <string name="settings_extensions_plugin_page_network_not_allowed">Not allowed</string>
+    <string name="settings_extensions_plugin_page_network_allow">Allow</string>
+    <string name="settings_extensions_plugin_page_network_dialog_title">Allow network access</string>
+    <string name="settings_extensions_plugin_page_network_dialog_body">Allow plugin “<xliff:g id="plugin">%1$s</xliff:g>” to connect to <xliff:g id="host">%2$s</xliff:g> and send data?\n\nData is sent to that domain; make sure you trust this plugin.</string>
+    <string name="settings_extensions_plugin_page_network_dialog_confirm">Allow</string>
+    <string name="settings_extensions_plugin_page_error_log_title"><xliff:g id="plugin">%1$s</xliff:g> error log</string>
+    <string name="settings_extensions_plugin_page_error_log_clear">Clear log</string>
+    <string name="settings_extensions_plugin_page_config_section">Plugin settings</string>
+    <string name="settings_extensions_plugin_page_config_saved">Settings saved</string>
+    <string name="settings_extensions_plugin_page_config_required">Fill in the required settings</string>
+    <string name="settings_extensions_plugin_page_config_no_options">No options available</string>
+    <string name="settings_extensions_plugin_page_config_no_action">No action configured</string>
+    <string name="settings_extensions_plugin_page_config_working">Working…</string>
+    <string name="settings_extensions_plugin_page_config_failed">Error: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_config_result">Result: <xliff:g id="result">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_config_result_success">Result: success</string>
+    <string name="settings_extensions_plugin_page_config_hide_secret">Hide</string>
+    <string name="settings_extensions_plugin_page_config_show_secret">Show</string>
+    <string name="settings_extensions_plugin_page_version">Version <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_plugin_section">Plugin</string>
+    <string name="settings_extensions_plugin_page_enable">Enable</string>
+    <string name="settings_extensions_plugin_page_network_section">Network</string>
+    <string name="settings_extensions_plugin_page_network_configured_only">Connects only to the configured endpoint</string>
+    <string name="settings_extensions_plugin_page_uninstall_from_app_info">Uninstall it from the app info page</string>
+    <string name="settings_extensions_plugin_page_caption_label">Captions</string>
+    <string name="settings_extensions_plugin_page_install_invalid_file">Choose a valid plugin file</string>
+    <string name="settings_extensions_plugin_page_install_done">Plugin “<xliff:g id="plugin">%1$s</xliff:g>” installed</string>
+    <string name="settings_extensions_plugin_page_install_failed">Install failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_install_failed_unknown">Install failed: unknown error</string>
+    <string name="settings_extensions_plugin_page_settings_title">Plugin settings</string>
+    <string name="settings_extensions_plugin_page_not_found">Plugin not found</string>
+    <string name="settings_extensions_plugin_page_load_error">Plugin failed to load: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_load_error_plain">Plugin failed to load</string>
+    <string name="settings_extensions_plugin_page_open_settings_failed">Can\'t open plugin settings: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_page_no_options">This plugin has no options to configure</string>
+
+    <string name="settings_extensions_plugin_entry_empty">Nothing here yet: tap “Add” below</string>
+    <string name="settings_extensions_plugin_entry_unnamed">Unnamed</string>
+    <string name="settings_extensions_plugin_entry_prompt_empty">(No prompt; hidden from the panel)</string>
+    <string name="settings_extensions_plugin_entry_drag">Long-press and drag to reorder</string>
+    <string name="settings_extensions_plugin_entry_reset_dialog_title">Restore defaults</string>
+    <string name="settings_extensions_plugin_entry_reset_dialog_body">Current entries are replaced by the defaults; entries you added or edited are removed.</string>
+    <string name="settings_extensions_plugin_entry_name_label">Name</string>
+    <string name="settings_extensions_plugin_entry_name_hint">Text on the button</string>
+    <string name="settings_extensions_plugin_entry_prompt_label">Prompt</string>
+    <string name="settings_extensions_plugin_entry_hint_disabled">Entry: once switched on, keyboard menu › <xliff:g id="label">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_entry_hint_toolbar">Entry: keyboard toolbar › <xliff:g id="label">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_entry_hint_menu">Entry: keyboard menu › <xliff:g id="label">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_entry_hint_bottom">Entry: bottom keyboard buttons › <xliff:g id="label">%1$s</xliff:g></string>
+    <string name="settings_extensions_plugin_entry_hint_arrange">Entry: keyboard menu › Order; drag “<xliff:g id="label">%1$s</xliff:g>” into the toolbar or menu</string>
+    <string name="settings_extensions_plugin_entry_hint_japanese_on">Entry: switch language on the keyboard; Japanese can also be turned off in “Languages &amp; schemes”</string>
+    <string name="settings_extensions_plugin_entry_hint_japanese_off">Entry: once switched on, Japanese appears in the keyboard\'s language switching</string>
+
+    <!-- 安装、下载、导入失败原因（Batch 7F3） -->
+    <string name="settings_extensions_failure_archive_missing">Archive doesn\'t exist</string>
+    <string name="settings_extensions_failure_archive_empty">No files in the archive</string>
+    <string name="settings_extensions_failure_install_failed">Install failed</string>
+    <string name="settings_extensions_failure_install_exception">Something went wrong during install</string>
+    <string name="settings_extensions_failure_schema_nested">Scheme files are in subfolders. Put the .schema.yaml and its dictionaries in one zip laid out like the Rime user folder</string>
+    <string name="settings_extensions_failure_schema_unreadable"><xliff:g id="file">%1$s</xliff:g>: can\'t read schema/schema_id</string>
+    <string name="settings_extensions_failure_schema_misnamed"><xliff:g id="file">%1$s</xliff:g> must be named <xliff:g id="expected">%2$s</xliff:g></string>
+    <string name="settings_extensions_failure_file_conflict">Files with the same names are used by other schemes; resolve that before installing</string>
+    <string name="settings_extensions_failure_no_version">No version is available</string>
+    <string name="settings_extensions_failure_no_download_url">The index has no download URL</string>
+    <string name="settings_extensions_failure_checksum">The file is incomplete. Download it again</string>
+    <string name="settings_extensions_failure_download">Download failed</string>
+    <string name="settings_extensions_failure_import_unknown_name">Can\'t recognize the file name</string>
+    <string name="settings_extensions_failure_import_unpack_first">Unpack “<xliff:g id="file">%1$s</xliff:g>” and zip the Rime folder that contains .schema.yaml, together with its dictionaries and Lua subfolders</string>
+    <string name="settings_extensions_failure_import_not_scheme">“<xliff:g id="file">%1$s</xliff:g>” is an app installer. Choose a Rime scheme package</string>
+    <string name="settings_extensions_failure_import_invalid_name">The file name can\'t contain folders</string>
+    <string name="settings_extensions_failure_import_read_failed">Can\'t read “<xliff:g id="file">%1$s</xliff:g>”</string>
+    <string name="settings_extensions_failure_import_plugin_incompatible">The plugin doesn\'t work with this version</string>
+    <string name="settings_extensions_failure_import_plugin_damaged">The plugin package is damaged; download it again or use another copy</string>
+    <string name="settings_extensions_failure_import_plugin_failed">The plugin didn\'t install</string>
+    <string name="settings_extensions_import_confirm_in_page"><xliff:g id="result">%1$s</xliff:g>: confirm it on the “Installed schemes” page</string>
+
+    <!-- 模型下载失败原因（Batch 7F3） -->
+    <string name="settings_extensions_model_error_network">Can\'t reach the download server. Check the connection and retry</string>
+    <string name="settings_extensions_model_error_timeout">Download timed out. Tap Retry</string>
+    <string name="settings_extensions_model_error_no_space">Not enough storage. Free up some space and retry</string>
+    <string name="settings_extensions_model_error_checksum">The file is incomplete. Tap Retry to download it again</string>
+    <string name="settings_extensions_model_error_no_version">No version is available</string>
+    <string name="settings_extensions_model_error_unknown_file">A file with the same name in an unknown version is in the IME folder; it wasn\'t replaced. Tap Retry to replace it</string>
+    <string name="settings_extensions_model_error_download">Download interrupted. Tap Retry</string>
+    <string name="settings_extensions_model_error_unknown">Unknown reason</string>
+</resources>

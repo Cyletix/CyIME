@@ -59,6 +59,6 @@ sealed class ModelDownloadState {
         val bytesDownloaded: Long,
         val totalBytes: Long
     ) : ModelDownloadState()
-    data class Error(val message: String) : ModelDownloadState()
+    data class Error(val reason: ModelFailureReason, val detail: String? = null) : ModelDownloadState()
     data object Complete : ModelDownloadState()
 }

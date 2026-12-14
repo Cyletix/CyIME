@@ -11,7 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.ExtensionManager
 import com.kingzcheung.xime.plugin.core.api.EmojiPlugin
 import com.kingzcheung.xime.plugin.core.config.IPluginConfigurable
@@ -45,12 +47,12 @@ fun PluginSettingsContent(
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("插件设置") },
+                    title = { Text(stringResource(R.string.settings_extensions_plugin_page_settings_title)) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "返回"
+                                contentDescription = stringResource(R.string.common_content_desc_back)
                             )
                         }
                     },
@@ -65,7 +67,7 @@ fun PluginSettingsContent(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Text("插件未找到")
+                Text(stringResource(R.string.settings_extensions_plugin_page_not_found))
             }
         }
         return
@@ -79,7 +81,8 @@ fun PluginSettingsContent(
             pluginName = pluginInfo.name,
             onBack = onBack,
             note = com.kingzcheung.xime.plugin.core.security.PluginErrorLog.getLastError(pluginId)
-                ?.let { "插件加载失败：${it.message}" } ?: "插件加载失败",
+                ?.let { context.getString(R.string.settings_extensions_plugin_page_load_error, it.message) }
+                ?: context.getString(R.string.settings_extensions_plugin_page_load_error_plain),
         )
         return
     }
@@ -114,7 +117,7 @@ fun PluginSettingsContent(
                             IconButton(onClick = onBack) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "返回"
+                                    contentDescription = stringResource(R.string.common_content_desc_back)
                                 )
                             }
                         },
@@ -130,7 +133,11 @@ fun PluginSettingsContent(
                         (pluginInstance as EmojiPlugin).openSettings(context)
                         onBack()
                     } catch (e: Exception) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "无法打开插件设置: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.settings_extensions_plugin_page_open_settings_failed, e.message.orEmpty()),
+                            Toast.LENGTH_LONG
+                        ).show()
                         onBack()
                     }
                 }
@@ -144,7 +151,8 @@ fun PluginSettingsContent(
                 pluginName = pluginInfo.name,
                 onBack = onBack,
                 // 字幕、日语插件的设置由宿主画在这一页（hasHostSettings），不能再说没有设置项（11-12 平板）。
-                note = if (hasHostSettings(pluginId)) null else "此插件没有可配置的选项",
+                note = if (hasHostSettings(pluginId)) null
+                else stringResource(R.string.settings_extensions_plugin_page_no_options),
             )
         }
     }

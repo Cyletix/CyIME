@@ -4,11 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.MarketSchemeItem
 import com.kingzcheung.xime.settings.MarketVersionStore
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SchemaManifestManager
 import com.kingzcheung.xime.settings.XimeIndexSource
+import com.kingzcheung.xime.ui.settings.schemaFailureText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,8 +30,6 @@ data class SchemaMarketUiState(
     val downloadedIds: Set<String> = emptySet(),
     /** 已下载方案的版本号：schemeId → version */
     val downloadedVersions: Map<String, String> = emptyMap(),
-    /** sha256 校验状态：null=未提供sha256, true=校验通过, false=校验不通过 */
-    val sha256Status: Map<String, Boolean?> = emptyMap(),
     val errorMessage: String? = null,
     val toastMessage: String? = null,
     val searchQuery: String = "",
@@ -98,9 +98,13 @@ class SchemaMarketViewModel(application: Application) : AndroidViewModel(applica
                             isLoading = false,
                             source = fetch.source,
                             errorMessage = if (it.schemes.isEmpty())
-                                "未获取到方案（来源：${fetch.source}），请检查网络后刷新" else it.errorMessage,
-                            toastMessage = if (it.schemes.isEmpty()) "未获取到方案（来源：${fetch.source}）"
-                                else "刷新未获取到方案，已保留当前列表",
+                                context.getString(
+                                    R.string.settings_extensions_market_schemes_empty_error, fetch.source)
+                            else it.errorMessage,
+                            toastMessage = if (it.schemes.isEmpty())
+                                context.getString(
+                                    R.string.settings_extensions_market_schemes_empty_toast, fetch.source)
+                            else context.getString(R.string.settings_extensions_market_refresh_empty_kept),
                         )
                     }
                 } else {
@@ -127,18 +131,21 @@ class SchemaMarketViewModel(application: Application) : AndroidViewModel(applica
                             downloadedIds = downloadedIds,
                             downloadedVersions = allVersions,
                             selectedVersions = mergedSel,
-                            toastMessage = if (manual) "已刷新 · 来源：${fetch.source}" else it.toastMessage,
+                            toastMessage = if (manual)
+                                context.getString(R.string.settings_extensions_market_refreshed, fetch.source)
+                            else it.toastMessage,
                         )
                     }
                 }
-            }.onFailure { e ->
-                val msg = e.message ?: "加载方案市场失败"
+            }.onFailure {
                 // 失败一律弹 toast；已有列表时还保留旧数据，空列表时另外保留整页错误+重试
+                val message = context.getString(R.string.settings_extensions_market_load_failed_toast)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = if (it.schemes.isEmpty()) msg else it.errorMessage,
-                        toastMessage = if (it.schemes.isEmpty()) msg else "刷新失败：$msg",
+                        errorMessage = if (it.schemes.isEmpty()) message else it.errorMessage,
+                        toastMessage = if (it.schemes.isEmpty()) message
+                        else context.getString(R.string.settings_extensions_market_refresh_failed_kept),
                     )
                 }
             }
@@ -158,11 +165,11 @@ class SchemaMarketViewModel(application: Application) : AndroidViewModel(applica
     /** 下载方案到 market 目录（仅下载，不解压）。[version] 为空时使用已选版本。 */
     fun downloadScheme(item: MarketSchemeItem, version: String? = null) {
         if (_uiState.value.downloadingId != null) {
-            showToast("有其他方案正在下载，请稍候")
+            showToast(context.getString(R.string.settings_extensions_market_download_busy))
             return
         }
         if (!item.compatible) {
-            showToast("需 App ≥ ${item.minAppVersion}")
+            showToast(context.getString(R.string.settings_extensions_market_requires_app, item.minAppVersion))
             return
         }
         viewModelScope.launch {
@@ -204,21 +211,21 @@ class SchemaMarketViewModel(application: Application) : AndroidViewModel(applica
                             s.copy(installedVersion = actualVersion)
                         } else s
                     },
-                    sha256Status = if (result.success || result.sha256Status == false)
-                        st.sha256Status + (item.scheme.id to result.sha256Status)
-                    else st.sha256Status,
                 )
             }
             // 装好的方案自动编译进去（#340），不用再去「已安装的方案」点「应用方案更改」。
             if (install?.success == true) com.kingzcheung.xime.rime.SchemaChangeApplier.request(context)
             val toast = when {
-                !result.success && result.sha256Status == false ->
-                    "sha256 校验不通过，文件可能不完整，请重新下载"
-                !result.success -> result.failureReason ?: "下载失败"
-                install?.success != true ->
-                    "已下载「${item.scheme.name}」但没装上：${install?.failureReason ?: "未知原因"}。可到「已安装的方案」页重新安装"
+                !result.success -> result.failure?.let { schemaFailureText(context, it) }
+                    ?: context.getString(R.string.settings_extensions_market_download_failed)
+                install?.success != true -> context.getString(
+                    R.string.settings_extensions_market_downloaded_not_installed,
+                    item.scheme.name,
+                    install?.failure?.let { schemaFailureText(context, it) }
+                        ?: context.getString(R.string.settings_extensions_market_unknown_reason))
                 else -> buildString {
-                    append("已安装「${item.scheme.name}」，正在应用，稍等就能在键盘上用")
+                    append(context.getString(
+                        R.string.settings_extensions_market_installed_applying, item.scheme.name))
                     append(com.kingzcheung.xime.settings.RimeDependencyResolver.missingFilesNote(install?.unresolvedDeps.orEmpty()))
                 }
             }
@@ -232,11 +239,11 @@ class SchemaMarketViewModel(application: Application) : AndroidViewModel(applica
      */
     fun updateScheme(item: MarketSchemeItem) {
         if (_uiState.value.downloadingId != null) {
-            showToast("有其他方案正在操作，请稍候")
+            showToast(context.getString(R.string.settings_extensions_market_update_busy))
             return
         }
         if (!item.compatible) {
-            showToast("需 App ≥ ${item.minAppVersion}")
+            showToast(context.getString(R.string.settings_extensions_market_requires_app, item.minAppVersion))
             return
         }
         viewModelScope.launch {
@@ -253,8 +260,8 @@ class SchemaMarketViewModel(application: Application) : AndroidViewModel(applica
                 )
             }
             if (!download.success) {
-                val reason = if (download.sha256Status == false)
-                    "下载校验失败，文件可能不完整" else (download.failureReason ?: "下载失败")
+                val reason = download.failure?.let { schemaFailureText(context, it) }
+                    ?: context.getString(R.string.settings_extensions_market_download_failed)
                 _uiState.update { it.copy(downloadingId = null, downloadProgress = 0f) }
                 showToast(reason)
                 return@launch
@@ -286,12 +293,13 @@ class SchemaMarketViewModel(application: Application) : AndroidViewModel(applica
                     )
                 }
                 val msg = buildString {
-                    append("已更新「${item.scheme.name}」")
+                    append(context.getString(R.string.settings_extensions_market_updated, item.scheme.name))
                     append(com.kingzcheung.xime.settings.RimeDependencyResolver.missingFilesNote(install.unresolvedDeps))
                 }
                 showToast(msg)
             } else {
-                showToast(install.failureReason ?: "安装失败")
+                showToast(install.failure?.let { schemaFailureText(context, it) }
+                    ?: context.getString(R.string.settings_extensions_market_install_failed))
             }
         }
     }
