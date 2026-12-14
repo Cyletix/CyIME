@@ -34,8 +34,7 @@ object DictContribution {
     const val UPLOAD_URL = HandwritingContribution.UPLOAD_URL
     const val MAX_UPLOAD_BYTES = 1L * 1024 * 1024
 
-    const val CONSENT_TEXT = "这些词只用于改进 CyIME 词库，整理出的词库会随 CyIME 公开发布。" +
-        "发送前可逐词取消。魔搭接收勾选的词、拼音、次数、方案、应用版本及独立随机编号；原始贡献按此用途处理，公开的是汇总后的词库。"
+    // 同意正文在资源里（settings_smart_dict_contribute_consent），页面用 stringResource 显示。
 
     private const val PREFS = "dict_contribute"
     private const val DIR = "dict_contribute"
@@ -81,9 +80,9 @@ object DictContribution {
     /** 读当前方案的用户词库并挑词。在 IO 线程调用；键盘引擎还没起来时抛异常。 */
     @WorkerThread
     suspend fun load(context: Context): Loaded {
-        check(RimeConfigHelper.prepareEngine(context)) { "词库还没准备好" }
+        check(RimeConfigHelper.prepareEngine(context)) { "Dictionary isn't ready yet" }
         val engine = RimeEngine.getInstance()
-        check(engine.ensureSession(10_000L)) { "词库还没准备好" }
+        check(engine.ensureSession(10_000L)) { "Dictionary isn't ready yet" }
         val schema = engine.getCurrentSchema()
         val own = buildSet {
             PersonalDictManager.loadCustomPhrases(context).forEach { add(it.word) }
@@ -94,9 +93,9 @@ object DictContribution {
         }
         val raw = File(context.cacheDir, "dict_contribute_userdb.txt")
         try {
-            check(engine.exportUserDict(raw.path)) { "读不到用户词库" }
+            check(engine.exportUserDict(raw.path)) { "Can't read the user dictionary" }
             // 方案词库里有的词不算人名。查词不可用时（连「我们」都查不到）像人名的一律去掉。
-            val lookupWorks = engine.lookupText("我们").isNotEmpty()
+            val lookupWorks = engine.lookupText("我们").isNotEmpty() // i18n-allow：查词探针，不是界面文字
             val inDictionary: (String) -> Boolean = { lookupWorks && engine.lookupText(it).isNotEmpty() }
             val selection = raw.useLines(Charsets.UTF_8) { DictContributionRules.select(it, own, inDictionary) }
             return Loaded(schema, selection)
@@ -119,10 +118,10 @@ object DictContribution {
     /** 上传整份文件（接收端按 contributor 只留最新一份）。在 IO 线程调用；接收端返回 2xx 才算成功。 */
     @WorkerThread
     fun upload(context: Context, file: File, appVersion: String) {
-        check(uploadAvailable()) { "还不能上传" }
-        check(consented(context)) { "还没同意" }
+        check(uploadAvailable()) { "Upload isn't available" }
+        check(consented(context)) { "Consent required" }
         val body = gzip(file.readBytes())
-        check(body.size <= MAX_UPLOAD_BYTES) { "文件太大，请改用分享" }
+        check(body.size <= MAX_UPLOAD_BYTES) { "File too large; use Share instead" }
         val request = Request.Builder().url(UPLOAD_URL)
             .header("User-Agent", "CyIME/$appVersion")
             .header("X-CyIME-Writer", contributorId(context))
@@ -133,7 +132,7 @@ object DictContribution {
             val receipt = runCatching { JSONObject(response.body.string()) }.getOrNull()
             if (!response.isSuccessful || receipt?.optBoolean("ok") != true || receipt.optInt("count", 0) < 1) {
                 throw IllegalStateException(receipt?.optString("error")?.takeIf { it.isNotBlank() }
-                    ?: "上传未获确认（${response.code}）")
+                    ?: "Upload not confirmed (HTTP ${response.code})")
             }
         }
     }

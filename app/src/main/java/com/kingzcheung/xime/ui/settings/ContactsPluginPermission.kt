@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.contacts.ContactSuggestions
 
 /**
@@ -24,7 +25,8 @@ internal fun rememberContactsPermissionGate(pluginId: String): (Boolean, () -> U
         val proceed = pending
         pending = null
         if (granted) proceed?.invoke()
-        else com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, CONTACTS_DENIED, Toast.LENGTH_LONG).show()
+        else Toast.makeText(context,
+            context.getString(R.string.settings_smart_contacts_permission_denied), Toast.LENGTH_LONG).show()
     }
     return { turnOn, proceed ->
         if (!turnOn || ContactSuggestions.hasPermission(context) || !ContactSuggestions.isContactsPlugin(pluginId)) proceed()
@@ -34,5 +36,3 @@ internal fun rememberContactsPermissionGate(pluginId: String): (Boolean, () -> U
         }
     }
 }
-
-internal const val CONTACTS_DENIED = "需要通讯录权限，请在系统设置里允许"

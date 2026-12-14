@@ -2,6 +2,7 @@ package com.kingzcheung.xime.speech
 
 import android.app.Application
 import android.content.Context
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.PluginConfigStoreImpl
 import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.settings.SettingsPreferences
@@ -54,11 +55,11 @@ object OnlineSpeechApi {
     val presets = listOf(
         Preset("OpenAI", DEFAULT_BASE_URL, DEFAULT_MODEL),
         Preset("Groq", "https://api.groq.com/openai/v1", "whisper-large-v3-turbo"),
-        Preset("硅基流动", "https://api.siliconflow.cn/v1", "FunAudioLLM/SenseVoiceSmall"),
-        Preset("小米 MiMo", "https://api.xiaomimimo.com/v1", "mimo-v2.5-asr"),
-        Preset("阿里百炼", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen3-asr-flash"),
-        Preset("腾讯 TokenHub", "https://tokenhub.tencentmaas.com/v1/wand/asrproxy/sync_transcribe", "hy-asr-3.0-preview"),
-        Preset("火山引擎（豆包）", "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async", VolcengineSpeechApi.DEFAULT_STREAM_RESOURCE),
+        Preset("硅基流动", "https://api.siliconflow.cn/v1", "FunAudioLLM/SenseVoiceSmall"), // i18n-allow 服务商名
+        Preset("小米 MiMo", "https://api.xiaomimimo.com/v1", "mimo-v2.5-asr"), // i18n-allow 服务商名
+        Preset("阿里百炼", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen3-asr-flash"), // i18n-allow 服务商名
+        Preset("腾讯 TokenHub", "https://tokenhub.tencentmaas.com/v1/wand/asrproxy/sync_transcribe", "hy-asr-3.0-preview"), // i18n-allow 服务商名
+        Preset("火山引擎（豆包）", "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async", VolcengineSpeechApi.DEFAULT_STREAM_RESOURCE), // i18n-allow 服务商名
         // DeepSeek 语音识别没有模型名：模型一栏留空（11-26 用户要的预设）。
         Preset("DeepSeek", DEEPSEEK_ASR_URL, ""),
     )
@@ -117,18 +118,23 @@ object OnlineSpeechApi {
     fun isActive(context: Context): Boolean =
         isSelected(context) && !SettingsPreferences.isSttUseLocal(context) && isConfigured(context)
 
-    fun status(context: Context): String = prefs(context)?.getString(KEY_STATUS, null)
-        ?: if (isConfigured(context)) "未测试" else "未填写密钥"
+    fun status(context: Context): SpeechApiStatus = SpeechApiStatus.decode(prefs(context)?.getString(KEY_STATUS, null))
+        ?: SpeechApiStatus(if (isConfigured(context)) SpeechApiStatus.Kind.UNTESTED else SpeechApiStatus.Kind.MISSING_KEY)
 
     /** 用一秒静音真正调用一次转写接口：地址、密钥、模型都对才算可用。在后台线程调用。 */
-    fun test(context: Context): String {
+    fun test(context: Context): SpeechApiStatus {
         val time = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date())
         val tested = config(context)
-        val status = if (!isConfigured(context)) "未填写密钥"
-            else transcribe(context, ByteArray(SAMPLE_RATE * 2), InputLanguage.CHINESE)
-                .fold({ "可用（$time 测试）" }, { "不可用：${it.message}（$time 测试）" })
+        val status = if (!isConfigured(context)) SpeechApiStatus(SpeechApiStatus.Kind.MISSING_KEY)
+            else transcribe(context, ByteArray(SAMPLE_RATE * 2), InputLanguage.CHINESE).fold(
+                onSuccess = { SpeechApiStatus(SpeechApiStatus.Kind.AVAILABLE, testedAt = time) },
+                onFailure = {
+                    SpeechApiStatus(SpeechApiStatus.Kind.UNAVAILABLE, reason = speechApiFailureReason(it),
+                        detail = speechApiFailureDetail(it), testedAt = time)
+                },
+            )
         if (config(context) != tested) return status(context)
-        prefs(context)?.edit()?.putString(KEY_STATUS, status)?.apply()
+        prefs(context)?.edit()?.putString(KEY_STATUS, status.encode())?.apply()
         return status
     }
 
@@ -214,9 +220,9 @@ object OnlineSpeechApi {
         }
     }
 
-    /** HTTP 失败：带上请求地址，404 时能说出试的是哪个地址。 */
-    private class HttpFailure(val code: Int, val url: String, message: String, val detail: String? = null,
-        val modelMissing: Boolean = false) : IllegalStateException(message)
+    /** HTTP 失败：带上请求地址，404 时能说出试的是哪个地址。原始回包只进日志，不显示。 */
+    private class HttpFailure(val code: Int, val url: String, message: String, detail: String? = null,
+        val modelMissing: Boolean = false) : SpeechApiFailure(httpFailureReason(code), message, detail)
 
     /** 404 回包说的是模型不存在（OpenAI/Groq：error.code = model_not_found，或 message 提到 model）。 */
     internal fun isModelMissing(json: JSONObject?): Boolean {
@@ -228,9 +234,9 @@ object OnlineSpeechApi {
     /** [pcm] 为 16 kHz 单声道 16 位小端 PCM。在后台线程调用。 */
     fun transcribe(context: Context, pcm: ByteArray, language: InputLanguage): Result<String> = runCatching {
         val config = config(context)
-        require(config.apiKey.isNotBlank()) { "未填写密钥" }
+        require(config.apiKey.isNotBlank()) { "missing api key" }
         // 请求头只能是英文字符；密钥里混进中文或符号时 OkHttp 会把整个密钥写进报错，这里先拦下。
-        require(config.apiKey.all { it in '!'..'~' }) { "密钥里有多余的文字，请重新粘贴密钥" }
+        require(config.apiKey.all { it in '!'..'~' }) { "api key contains non-ascii characters" }
         if (config.bodyTemplate.isNotBlank()) {
             return@runCatching post(config.baseUrl, config, wav(pcm), language)
         }
@@ -245,18 +251,21 @@ object OnlineSpeechApi {
         } catch (e: HttpFailure) {
             // 不认识的服务商：OpenAI 式地址 404，换成对话接口再试一次；还不行就把两个地址都写出来。
             // 服务商明说是模型名不对（Groq：The model `x` does not exist）时不换接口，直接说模型名。
-            if (e.modelMissing) error("模型名不对（404）：${config.model}" + (e.detail?.let { "（$it）" } ?: ""))
+            if (e.modelMissing) throw SpeechApiFailure(SpeechApiStatus.Reason.NOT_FOUND,
+                "model not found: ${config.model}", e.detail)
             val fallback = if (e.code == 404 && !isChatAudio(config.baseUrl, config.model)) chatFallback(config.baseUrl) else null
             if (fallback == null) throw e
             try {
                 post(fallback, config, wav, language)
             } catch (second: HttpFailure) {
                 if (second.code != 404) throw second
-                error("接口地址或模型名不对（404）：试过 ${e.url} 和 ${second.url}" + (e.detail?.let { "（$it）" } ?: ""))
+                throw SpeechApiFailure(SpeechApiStatus.Reason.NOT_FOUND,
+                    "both endpoints returned 404: ${e.url} ${second.url}", e.detail ?: second.detail)
             }
         }
     }.recoverCatching { error ->
-        throw if (error is java.io.IOException) IllegalStateException("连不上服务器", error) else error
+        throw if (error is java.io.IOException) SpeechApiFailure(speechApiFailureReason(error),
+            "request failed", error.message, error) else error
     }
 
     /**
@@ -278,8 +287,8 @@ object OnlineSpeechApi {
                 val body = config.bodyTemplate.replace("\"{{audio}}\"", JSONObject.quote(Base64.getEncoder().encodeToString(wav)))
                     .replace("\"{{model}}\"", JSONObject.quote(config.model))
                     .replace("\"{{language}}\"", JSONObject.quote(language.id))
-                require("\"{{audio}}\"" in config.bodyTemplate) { "请求体缺少 {{audio}} 字段值" }
-                require(runCatching { JSONObject(body) }.isSuccess) { "请求体不是有效的 JSON 对象" }
+                require("\"{{audio}}\"" in config.bodyTemplate) { "custom body has no {{audio}}" }
+                require(runCatching { JSONObject(body) }.isSuccess) { "custom body is not valid json" }
                 body.toRequestBody("application/json".toMediaType())
             }
             // 语种不传：中英混说、方言都交给接口自己认。
@@ -304,13 +313,12 @@ object OnlineSpeechApi {
             val json = runCatching { JSONObject(text) }.getOrNull()
             if (!response.isSuccessful) {
                 val detail = serverMessage(json, text)
-                // 404 时写出试的完整地址，一眼看出是地址错了还是模型名错了。
-                val message = if (response.code == 404) "接口地址或模型名不对（404）：$url" + (detail?.let { "（$it）" } ?: "")
-                    else httpError(response.code, detail)
+                // 404 时带上试的完整地址，日志里一眼看出是地址错了还是模型名错了。
+                val message = if (response.code == 404) "HTTP 404 $url" else "HTTP ${response.code}"
                 throw HttpFailure(response.code, url, message, detail, response.code == 404 && isModelMissing(json))
             }
-            checkNotNull(json) { "接口返回的格式看不懂" }
-            businessError(json)?.let { error(it) }
+            if (json == null) throw SpeechApiFailure(SpeechApiStatus.Reason.BAD_RESPONSE, "response is not json", text)
+            businessError(json)?.let { throw SpeechApiFailure(SpeechApiStatus.Reason.SERVER, "service reported error", it) }
             if (config.bodyTemplate.isNotBlank() && config.textPath.isNotBlank()) {
                 var value: Any? = json
                 for (key in config.textPath.split('.')) value = when (val obj = value) {
@@ -318,10 +326,13 @@ object OnlineSpeechApi {
                     is JSONArray -> key.toIntOrNull()?.let { obj.opt(it) }
                     else -> null
                 }
-                return value as? String ?: error("响应中找不到指定的文字字段")
+                return value as? String
+                    ?: throw SpeechApiFailure(SpeechApiStatus.Reason.BAD_RESPONSE, "no text at path ${config.textPath}")
             }
-            if (chat) return (chatText(json) ?: error("接口返回的格式看不懂")).trim()
-            return (extractText(json, 0) ?: if (json.optString("status") == "completed") "" else error("接口返回的格式看不懂")).trim()
+            if (chat) return (chatText(json)
+                ?: throw SpeechApiFailure(SpeechApiStatus.Reason.BAD_RESPONSE, "chat response has no text")).trim()
+            return (extractText(json, 0) ?: if (json.optString("status") == "completed") ""
+                else throw SpeechApiFailure(SpeechApiStatus.Reason.BAD_RESPONSE, "response has no text")).trim()
         }
     }
 
@@ -330,17 +341,8 @@ object OnlineSpeechApi {
         .addFormDataPart("file", "speech.wav", wav.toRequestBody("audio/wav".toMediaType()))
         .build()
 
-    private fun httpError(code: Int, detail: String?): String {
-        val base = when (code) {
-            401, 403 -> "密钥不对或没有权限（$code）"
-            404 -> "接口地址或模型名不对（404）"
-            413 -> "这段录音太长（413）"
-            429 -> "请求太多或余额不足（429）"
-            400 -> "请求格式错误（400）"
-            else -> "接口返回 $code"
-        }
-        return if (detail != null) "$base：$detail" else base
-    }
+    private fun httpError(code: Int, detail: String?): String =
+        "HTTP $code" + (detail?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
 
     /** 接口自己给的出错原因（OpenAI：error.message；腾讯：message / msg / Response.Error.Message）。 */
     internal fun serverMessage(json: JSONObject?, raw: String): String? {
@@ -354,14 +356,13 @@ object OnlineSpeechApi {
 
     private fun shorten(text: String): String = text.replace(Regex("\\s+"), " ").trim().let { if (it.length > 60) it.take(60) + "…" else it }
 
-    /** HTTP 200 但 code 不为 0、带 error、或 status 为 failed 也算失败。 */
+    /** HTTP 200 但 code 不为 0、带 error、或 status 为 failed 也算失败；返回接口自己给的说明。 */
     private fun businessError(json: JSONObject): String? {
         val code = json.opt("code")?.takeIf { it != JSONObject.NULL }?.toString()
         val failed = code != null && code !in setOf("0", "200") || json.has("error") && !json.isNull("error") ||
             json.optString("status") == "failed" || json.optJSONObject("Response")?.has("Error") == true
         if (!failed) return null
-        val head = "接口报错" + (code?.let { "（$it）" } ?: "")
-        return serverMessage(json, "")?.let { "$head：$it" } ?: head
+        return serverMessage(json, "") ?: code?.let { "code=$it" } ?: "failed"
     }
 
     private val TEXT_KEYS = listOf("text", "transcript", "Text", "Transcript")
@@ -405,7 +406,7 @@ class OnlineApiAsrBackend(
     private val localFallback: () -> AsrBackend? = { null },
     private val onNotice: (String) -> Unit = {},
 ) : AsrBackend {
-    override val name: String = "在线语音"
+    override val name: String get() = context.getString(R.string.settings_smart_speech_online_section)
     override val finishTimeoutMs: Long = 30_000L
 
     /** 接口给的文字自带标点；本地补识别的那段没有。 */
@@ -457,17 +458,17 @@ class OnlineApiAsrBackend(
         onState?.invoke(RecognitionState.PROCESSING)
         (session?.let { runCatching { it.finish() } } ?: OnlineSpeechApi.transcribe(context, pcm, language))
             .onSuccess { keepsPunctuation = true; onResult?.invoke(it); onState?.invoke(RecognitionState.IDLE) }
-            .onFailure { error ->
+            .onFailure {
                 val localText = recognizeLocally(pcm)
                 val preview = session?.latestTranscript.orEmpty()
                 if (localText != null || preview.isNotBlank()) {
                     keepsPunctuation = localText == null
                     onResult?.invoke(localText ?: preview)
                     onState?.invoke(RecognitionState.IDLE)
-                    onNotice(if (localText != null) "在线语音没识别出来（${error.message}），这次已改用本地模型"
-                        else "在线语音未能定稿，已保留断开前识别到的文字")
+                    onNotice(context.getString(if (localText != null) R.string.settings_smart_speech_notice_online_fallback
+                        else R.string.settings_smart_speech_notice_online_partial))
                 } else {
-                    onError?.invoke("在线语音：${error.message}；本地模型也没能识别")
+                    onError?.invoke(context.getString(R.string.settings_smart_speech_problem_online_failed))
                     onState?.invoke(RecognitionState.ERROR)
                 }
             }

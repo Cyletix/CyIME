@@ -75,21 +75,25 @@ class CellDictionaryTest {
         val entry = store.install(scelFixture(), offer)
         store.select(entry.id, true)
         assertEquals(entry, store.install(scelFixture(), offer))
-        assertThrows(Exception::class.java) { store.install(byteArrayOf(1, 2)) }
+        assertEquals(CellDictionaryFailure.Reason.NO_WORDS,
+            assertThrows(CellDictionaryFailure::class.java) { store.install(byteArrayOf(1, 2)) }.reason)
         assertEquals(listOf(entry), store.read().installed)
         assertEquals(setOf(entry.id), store.read().selected)
         assertTrue(store.dictionaryFile(entry.id).readText().contains("你好\tni hao"))
-        assertThrows(IllegalArgumentException::class.java) { store.dictionaryFile("../../unsafe") }
+        assertEquals(CellDictionaryFailure.Reason.INVALID_ID,
+            assertThrows(CellDictionaryFailure::class.java) { store.dictionaryFile("../../unsafe") }.reason)
     }
 
     @Test fun `unavailable dictionaries cannot be selected or partially applied`() {
         val store = store()
-        assertThrows(IllegalArgumentException::class.java) { store.select("sogou_999", true) }
+        assertEquals(CellDictionaryFailure.Reason.NOT_DOWNLOADED,
+            assertThrows(CellDictionaryFailure::class.java) { store.select("sogou_999", true) }.reason)
         val rime = temp.newFolder()
         val custom = File(rime, "t9_pinyin.custom.yaml").apply { writeText("patch:\n  x: y\n") }
-        assertThrows(IllegalArgumentException::class.java) {
-            CellDictionaryRime.prepare(rime, store, listOf(SchemaMeta("t9_pinyin", "九键")), setOf("sogou_999"))
-        }
+        assertEquals(CellDictionaryFailure.Reason.INSTALLED_BROKEN,
+            assertThrows(CellDictionaryFailure::class.java) {
+                CellDictionaryRime.prepare(rime, store, listOf(SchemaMeta("t9_pinyin", "九键")), setOf("sogou_999"))
+            }.reason)
         assertEquals("patch:\n  x: y\n", custom.readText())
     }
 
@@ -110,7 +114,9 @@ class CellDictionaryTest {
         }
         for (source in listOf("patch: {other: 42}", "patch:\n  translator/packs/+: [someone_else]\n",
             "patch:\n  translator/packs/@next: someone_else\n")) {
-            assertThrows(Exception::class.java) { CellDictionaryRime.patch(source, pack) }
+            val failure = assertThrows(CellDictionaryFailure::class.java) { CellDictionaryRime.patch(source, pack) }
+            assertTrue(failure.toString(), failure.reason in setOf(
+                CellDictionaryFailure.Reason.SCHEMA_BROKEN, CellDictionaryFailure.Reason.SCHEMA_CUSTOM))
         }
     }
 
@@ -235,7 +241,10 @@ class CellDictionaryTest {
         val full = phrase + "  \"engine/translators/@next\": other\n"
         assertTrue(CellDictionaryRime.patch(full, pack, CellDictionaryEnglish.Kind.ALPHABETIC).contains("engine/translators/@after last"))
         val occupied = full + "  \"engine/translators/@after last\": another\n"
-        assertThrows(IllegalArgumentException::class.java) { CellDictionaryRime.patch(occupied, pack, CellDictionaryEnglish.Kind.ALPHABETIC) }
+        assertEquals(CellDictionaryFailure.Reason.SCHEMA_CUSTOM,
+            assertThrows(CellDictionaryFailure::class.java) {
+                CellDictionaryRime.patch(occupied, pack, CellDictionaryEnglish.Kind.ALPHABETIC)
+            }.reason)
         assertTrue(CellDictionaryRime.patch(full, pack, CellDictionaryEnglish.Kind.T9).contains("@before last"))
     }
 
@@ -246,7 +255,10 @@ class CellDictionaryTest {
         val schemas = listOf(SchemaMeta("t9_pinyin", "九键"), SchemaMeta("pinyin_simp", "拼音"))
         schemas.forEach { File(rime, "${it.schemaId}.schema.yaml").writeText("translator:\n  dictionary: rime_ice\n") }
         File(rime, "pinyin_simp.custom.yaml").writeText("patch: {translator/packs: [custom]}\n")
-        assertThrows(Exception::class.java) { CellDictionaryRime.prepare(rime, store, schemas, setOf(entry.id)) }
+        assertEquals(CellDictionaryFailure.Reason.SCHEMA_CUSTOM,
+            assertThrows(CellDictionaryFailure::class.java) {
+                CellDictionaryRime.prepare(rime, store, schemas, setOf(entry.id))
+            }.reason)
         assertFalse(File(rime, "t9_pinyin.custom.yaml").exists())
         assertFalse(File(rime, "$pack.dict.yaml").exists())
     }
@@ -336,7 +348,7 @@ class CellDictionaryTest {
 
     @Test fun `every bundled dictionary is a valid pinyin table with one syllable per character`() {
         for (builtin in CellDictionaryCatalog.builtins) {
-            val text = File("src/main/assets/${builtin.asset}").readText()
+            val text = File("src/main/assets/${builtin.asset}").readText().replace("\r\n", "\n")
             assertTrue(builtin.id, text.contains("\nname: cell_${builtin.id}\n"))
             val rows = text.substringAfter("\n...\n").lines().filter { it.isNotBlank() }.map { it.split('\t') }
             assertTrue(builtin.id, rows.size >= 200)
@@ -347,7 +359,7 @@ class CellDictionaryTest {
     }
 
     @Test fun `bundled arknights dictionary is a valid pinyin table with the core community terms`() {
-        val text = File("src/main/assets/cell_dictionaries/cell_builtin_arknights.dict.yaml").readText()
+        val text = File("src/main/assets/cell_dictionaries/cell_builtin_arknights.dict.yaml").readText().replace("\r\n", "\n")
         assertTrue(text.contains("\nname: cell_builtin_arknights\n"))
         val rows = text.substringAfter("\n...\n").lines().filter { it.isNotBlank() }.map { it.split('\t') }
         assertTrue(rows.size > 1000)
@@ -412,8 +424,8 @@ class CellDictionaryTest {
             "\"scheme\": \"pinyin\", \"entries\": [{\"word\": \"你好\", \"code\": \"ni hao\"}]}"
         assertEquals("我的词库", store.installFile(("  \n" + json).byteInputStream()).name)
         val big = ByteArray(ScelDictionary.MAX_BYTES + 1) { ' '.code.toByte() }.also { it[it.size - 1] = '{'.code.toByte() }
-        val error = assertThrows(IllegalArgumentException::class.java) { store.installFile(big.inputStream()) }
-        assertEquals("SCEL 和 JSON 词库最大 16 MB", error.message)
+        val error = assertThrows(CellDictionaryFailure::class.java) { store.installFile(big.inputStream()) }
+        assertEquals(CellDictionaryFailure.Reason.JSON_TOO_LARGE, error.reason)
         assertTrue(directoryHasNoTemp(store.directory))
     }
 

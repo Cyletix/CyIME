@@ -48,6 +48,7 @@ class HandwritingLanguagesTest {
     }
 
     @Test fun missingMetadataIsDistinctFromAnUnsupportedKnownLanguage() {
-        assertTrue(HandwritingLanguages.unavailableMessage(InputLanguage.UNSPECIFIED).contains("未标注语言"))
+        assertFalse(HandwritingLanguages.supports(InputLanguage.UNSPECIFIED))
+        assertFalse(HandwritingLanguages.supports(InputLanguage.KOREAN))
     }
 }

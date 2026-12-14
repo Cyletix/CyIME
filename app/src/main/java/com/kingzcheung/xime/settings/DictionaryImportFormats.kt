@@ -37,7 +37,7 @@ object DictionaryImportFormats {
         val names = open().use { zip -> generateSequence { zip.nextEntry }.filterNot { it.isDirectory }.map { it.name }.toList() }
         val wanted = names.firstOrNull { it.substringAfterLast('/') == "dictionary.txt" }
             ?: names.firstOrNull { it.endsWith(".txt", ignoreCase = true) }
-            ?: throw IllegalArgumentException("压缩包里没有词库文本（Gboard 导出的应有 dictionary.txt）")
+            ?: throw CellDictionaryFailure(CellDictionaryFailure.Reason.WRONG_CONTENT, "no dictionary.txt in the zip")
         open().use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -49,7 +49,8 @@ object DictionaryImportFormats {
                         val count = zip.read(buffer)
                         if (count < 0) break
                         total += count
-                        require(total <= TxtCellDictionary.MAX_BYTES) { "词库超过 128 MB，请拆分后导入" }
+                        if (total > TxtCellDictionary.MAX_BYTES) throw CellDictionaryFailure(
+                            CellDictionaryFailure.Reason.TEXT_TOO_LARGE, "over $total bytes")
                         output.write(buffer, 0, count)
                     }
                 }
@@ -62,7 +63,8 @@ object DictionaryImportFormats {
         "<(?:\\w+:)?InputString>([^<]*)</(?:\\w+:)?InputString>\\s*<(?:\\w+:)?OutputString>([^<]*)</(?:\\w+:)?OutputString>")
 
     private fun dctxText(source: File, out: File) {
-        require(source.length() <= MAX_DCTX_BYTES) { "微软拼音词库超过 32 MB，请拆分后导入" }
+        if (source.length() > MAX_DCTX_BYTES) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.FILE_TOO_LARGE, "dctx over ${source.length()} bytes")
         out.writeText(dctxLines(source.readText(Charsets.UTF_8).removePrefix("﻿")), Charsets.UTF_8)
     }
 

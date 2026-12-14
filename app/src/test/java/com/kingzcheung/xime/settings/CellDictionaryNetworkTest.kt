@@ -49,12 +49,14 @@ class CellDictionaryNetworkTest {
 
     @Test fun manualCheckAndOfferBothFailBeforeRequestWithoutPermission() {
         val context = contextWithInternet(false)
-        val check = assertThrows(IOException::class.java) { runBlocking { CellDictionaryManager.checkWordUpdates(context) } }
-        val download = assertThrows(IOException::class.java) {
+        val check = assertThrows(CellDictionaryFailure::class.java) {
+            runBlocking { CellDictionaryManager.checkWordUpdates(context) }
+        }
+        val download = assertThrows(CellDictionaryFailure::class.java) {
             runBlocking { CellDictionaryManager.download(context, CellDictionaryCatalog.offers.first()) }
         }
-        assertEquals(CellDictionaryManager.NETWORK_UNAVAILABLE, check.message)
-        assertEquals(check.message, download.message)
+        assertEquals(CellDictionaryFailure.Reason.NETWORK_UNAVAILABLE, check.reason)
+        assertEquals(CellDictionaryFailure.Reason.NETWORK_UNAVAILABLE, download.reason)
     }
 
     @Test fun permissionFailureInDispatcherReachesTheCallbackAsIoFailure() {
@@ -72,7 +74,7 @@ class CellDictionaryNetworkTest {
             })
             val failure = received.get(5, TimeUnit.SECONDS)
             assertSame(denied, failure.cause)
-            assertEquals(CellDictionaryManager.NETWORK_UNAVAILABLE, failure.message)
+            assertTrue(failure is CellDictionaryManager.NetworkDenied)
         } finally {
             client.dispatcher.executorService.shutdown()
         }

@@ -57,13 +57,14 @@ class SupplementaryHanDictionaryTest {
             "main":[{"word":"𬜯","code":"liang","weight":10}]}""".toByteArray())
         assertEquals("𬜯", update.main.single().word)
         assertEquals("𬜯村", update.dictionaries.getValue("builtin_towns").single().word)
-        assertThrows(IllegalArgumentException::class.java) { CellPinyinWord("𬜯", "liang").validate() }
-        assertThrows(IllegalArgumentException::class.java) { CellMainWord("𬜯", "li ang", 10).validate() }
-        assertThrows(IllegalArgumentException::class.java) { CellPinyinWord("𬜯🌚", "liang yue").validate() }
+        fun brokenEntry(validate: () -> Unit) =
+            assertThrows(CellDictionaryFailure::class.java) { validate() }.reason
+        assertEquals(CellDictionaryFailure.Reason.ENTRY_BROKEN, brokenEntry { CellPinyinWord("𬜯", "liang").validate() })
+        assertEquals(CellDictionaryFailure.Reason.ENTRY_BROKEN, brokenEntry { CellMainWord("𬜯", "li ang", 10).validate() })
+        assertEquals(CellDictionaryFailure.Reason.ENTRY_BROKEN, brokenEntry { CellPinyinWord("𬜯🌚", "liang yue").validate() })
         CellPinyinWord("𬜯".repeat(32), "liang ".repeat(32).trim()).validate()
-        assertThrows(IllegalArgumentException::class.java) {
-            CellPinyinWord("𬜯".repeat(33), "liang ".repeat(33).trim()).validate()
-        }
+        assertEquals(CellDictionaryFailure.Reason.ENTRY_BROKEN,
+            brokenEntry { CellPinyinWord("𬜯".repeat(33), "liang ".repeat(33).trim()).validate() })
     }
 
     @Test fun strokeAndScelRecognizeSupplementaryHan() {

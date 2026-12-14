@@ -22,7 +22,4 @@ object HandwritingLanguages {
     /** 手写打开时切换语言：新语言也能手写（内置手写模型在）就留在手写，换成新语言的识别。 */
     fun keepsHandwritingOnSwitch(language: InputLanguage, hasBuiltinModel: Boolean): Boolean =
         hasBuiltinModel && supports(language)
-
-    fun unavailableMessage(language: InputLanguage): String = if (language == InputLanguage.UNSPECIFIED)
-        "当前方案未标注语言，请在「已安装的方案」里给它选语言后再手写" else "暂不支持${language.displayName}手写，请先切换到中文"
 }

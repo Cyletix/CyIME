@@ -95,8 +95,8 @@ class SpeechLanguagesTest {
         assertEquals(SpeechModelCatalog.ZIPFORMER_JA, manager.selectionForLanguage(ja).mode)
         File(files.root, "models/${SpeechModelCatalog.ZIPFORMER_JA}/tokens.txt").writeText("")
         val problem = assertThrows(IllegalStateException::class.java) { manager.selectionForLanguage(ja) }
-        assertTrue(problem.message!!.contains("日语轻量"))
-        assertTrue(SpeechStartProblems.opensSettings(problem.message!!))
+        assertEquals(SpeechStartProblem.MODEL_NOT_DOWNLOADED, problem.speechStartProblem())
+        assertTrue(problem.speechStartProblem()!!.opensSettings)
         verify(prefs, never()).edit()
     }
 
@@ -123,7 +123,7 @@ class SpeechLanguagesTest {
             SpeechLanguages.select(InputLanguage.CHINESE, SpeechModelCatalog.ZIPFORMER) { checked += it; false }
         }
         assertEquals(listOf(SpeechModelCatalog.ZIPFORMER), checked)
-        assertTrue(error.message!!.contains("尚未完整下载"))
+        assertEquals(SpeechStartProblem.MODEL_NOT_DOWNLOADED, error.speechStartProblem())
     }
 
     @Test fun incompatibleLanguageSelectsAnInstalledRecognizerWithoutUsingAnUnsupportedFirstPass() {
@@ -146,8 +146,8 @@ class SpeechLanguagesTest {
         val error = assertThrows(IllegalStateException::class.java) {
             SpeechLanguages.select(InputLanguage.JAPANESE, SpeechModelCatalog.TWO_PASS) { false }
         }
-        assertTrue(error.message!!.contains("日语"))
-        assertTrue(error.message!!.contains("SenseVoice"))
+        assertEquals(SpeechStartProblem.NO_SUPPORTED_MODEL, error.speechStartProblem())
+        assertEquals(InputLanguage.JAPANESE, error.speechStartLanguage())
     }
 
     @Test fun multilingualSelectionPreservesPreferencesAndSharesLanguageDetectionModel() {

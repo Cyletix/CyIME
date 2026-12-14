@@ -55,7 +55,7 @@ class SpeechOnlineCorrectionRenderTest {
         }
 
         rule.onNodeWithText("在线文本校正").assertIsDisplayed()
-        rule.onNodeWithText("本地识别后在线校正").assertIsDisplayed()
+        rule.onNodeWithText("识别后在线校正").assertIsDisplayed()
         rule.onNodeWithText("校正等待上限").assertIsDisplayed()
         rule.onNodeWithTag("speech-correction-timeout:200").assertIsDisplayed().assertIsEnabled()
         rule.onNodeWithTag("speech-correction-timeout:600").assertIsDisplayed().assertIsEnabled()

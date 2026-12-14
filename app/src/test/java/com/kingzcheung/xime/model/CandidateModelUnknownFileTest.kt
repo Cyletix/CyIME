@@ -62,7 +62,7 @@ class CandidateModelUnknownFileTest {
         assertEquals(listOf("t9_unknown.lm"), ModelManager.unknownRuntimeFiles(context, model))
         val refused = mutableListOf<ModelDownloadState>()
         ModelManager.downloadModel(context, model, refused::add)
-        assertTrue((refused.last() as ModelDownloadState.Error).message.contains("点重试可以替换"))
+        assertEquals(ModelFailureReason.UNKNOWN_FILE, (refused.last() as ModelDownloadState.Error).reason)
         assertEquals("mine!", target.readText())
         assertFalse(ModelManager.isModelDownloaded(context, model))
 

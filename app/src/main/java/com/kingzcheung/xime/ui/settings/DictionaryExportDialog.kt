@@ -69,7 +69,7 @@ internal fun DictionaryExportDialog(
                 installed.forEach { pack ->
                     val wordCount = pack.count + pack.english
                     ExportChoice(
-                        title = pack.name,
+                        title = cellDictionaryName(pack.name),
                         note = pluralStringResource(R.plurals.settings_smart_dict_export_pack_summary, wordCount, wordCount),
                         selected = source == pack.id,
                         tag = "dictionary-export-source:${pack.id}",

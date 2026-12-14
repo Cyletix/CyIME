@@ -76,9 +76,9 @@ object VoiceTextCorrectionApi {
         Preset("OpenAI", DEFAULT_BASE_URL, DEFAULT_MODEL),
         Preset("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
         Preset("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
-        Preset("硅基流动", "https://api.siliconflow.cn/v1", "Qwen/Qwen2.5-7B-Instruct"),
-        Preset("阿里百炼", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-turbo"),
-        Preset("小米 MiMo", "https://api.xiaomimimo.com/v1", "mimo-v2-flash"),
+        Preset("硅基流动", "https://api.siliconflow.cn/v1", "Qwen/Qwen2.5-7B-Instruct"), // i18n-allow 服务商名
+        Preset("阿里百炼", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-turbo"), // i18n-allow 服务商名
+        Preset("小米 MiMo", "https://api.xiaomimimo.com/v1", "mimo-v2-flash"), // i18n-allow 服务商名
     )
 
     internal const val BASE_SYSTEM_PROMPT =
@@ -165,18 +165,19 @@ object VoiceTextCorrectionApi {
         else -> timeoutMs.coerceIn(200, 1500)
     }
 
-    fun status(context: Context): String {
+    fun status(context: Context): SpeechApiStatus {
         val cfg = config(context)
-        if (resolveEndpointUrl(cfg.baseUrl) == null) return "接口地址须使用 HTTPS"
-        if (!isValidApiKey(cfg.apiKey)) return "未填写密钥"
-        if (cfg.model.isBlank()) return "未填写模型"
-        return prefs(context)?.getString(KEY_STATUS, null) ?: "未测试"
+        if (resolveEndpointUrl(cfg.baseUrl) == null) return SpeechApiStatus(SpeechApiStatus.Kind.INSECURE_URL)
+        if (!isValidApiKey(cfg.apiKey)) return SpeechApiStatus(SpeechApiStatus.Kind.MISSING_KEY)
+        if (cfg.model.isBlank()) return SpeechApiStatus(SpeechApiStatus.Kind.MISSING_MODEL)
+        return SpeechApiStatus.decode(prefs(context)?.getString(KEY_STATUS, null)) ?: SpeechApiStatus.UNTESTED
     }
 
-    fun providerLabel(context: Context): String {
+    /** 服务商名：预设的名字或域名；认不出时返回 null，界面写「自定义接口」。 */
+    fun providerLabel(context: Context): String? {
         val url = config(context).baseUrl.trim().trimEnd('/')
         presets.firstOrNull { it.url.trimEnd('/') == url }?.let { return it.name }
-        return resolveEndpointUrl(url)?.toHttpUrlOrNull()?.host ?: "自定义接口"
+        return resolveEndpointUrl(url)?.toHttpUrlOrNull()?.host
     }
 
     fun createCorrector(
@@ -272,23 +273,26 @@ object VoiceTextCorrectionApi {
         context: Context,
         baseClient: OkHttpClient = sharedClient,
         offlineBuild: Boolean = BuildConfig.BUILD_TYPE == "offline",
-    ): String {
-        if (!isSupported(offlineBuild)) return "离线版不支持在线校正"
+    ): SpeechApiStatus {
+        if (!isSupported(offlineBuild)) return SpeechApiStatus(SpeechApiStatus.Kind.UNSUPPORTED)
         val time = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date())
         val tested = config(context)
         val endpoint = resolveEndpointUrl(tested.baseUrl)
         val resultStatus = when {
-            endpoint == null -> "接口地址须使用 HTTPS"
-            !isValidApiKey(tested.apiKey) -> "未填写密钥"
-            tested.model.isBlank() -> "未填写模型"
+            endpoint == null -> SpeechApiStatus(SpeechApiStatus.Kind.INSECURE_URL)
+            !isValidApiKey(tested.apiKey) -> SpeechApiStatus(SpeechApiStatus.Kind.MISSING_KEY)
+            tested.model.isBlank() -> SpeechApiStatus(SpeechApiStatus.Kind.MISSING_MODEL)
             else -> runProbe(endpoint, tested.apiKey, tested.model, baseClient).fold(
-                onSuccess = { "可用（$time 测试）" },
-                onFailure = { "不可用：${it.message}（$time 测试）" },
+                onSuccess = { SpeechApiStatus(SpeechApiStatus.Kind.AVAILABLE, testedAt = time) },
+                onFailure = {
+                    SpeechApiStatus(SpeechApiStatus.Kind.UNAVAILABLE, reason = speechApiFailureReason(it),
+                        detail = speechApiFailureDetail(it), testedAt = time)
+                },
             )
         }
         if (config(context) != tested) return status(context)
         if (endpoint != null && isValidApiKey(tested.apiKey) && tested.model.isNotBlank()) {
-            prefs(context)?.edit()?.putString(KEY_STATUS, resultStatus)?.apply()
+            prefs(context)?.edit()?.putString(KEY_STATUS, resultStatus.encode())?.apply()
         }
         return resultStatus
     }
@@ -307,7 +311,7 @@ object VoiceTextCorrectionApi {
             .followRedirects(false)
             .followSslRedirects(false)
             .build()
-        val payload = buildRequestPayload("持续学席", model, InputLanguage.CHINESE)
+        val payload = buildRequestPayload("持续学席", model, InputLanguage.CHINESE) // i18n-allow 探测用合成词，不显示
         val req = Request.Builder()
             .url(endpoint)
             .header("Authorization", "Bearer $apiKey")
@@ -316,21 +320,17 @@ object VoiceTextCorrectionApi {
             .build()
         probeClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
-                error("HTTP ${resp.code}")
+                throw SpeechApiFailure(httpFailureReason(resp.code), "HTTP ${resp.code}")
             }
-            val bytes = readBoundedBytes(resp) ?: error("响应过大或为空")
-            parseCompletionText(bytes) ?: error("响应格式不兼容")
+            val bytes = readBoundedBytes(resp)
+                ?: throw SpeechApiFailure(SpeechApiStatus.Reason.TOO_LARGE, "response empty or too large")
+            parseCompletionText(bytes)
+                ?: throw SpeechApiFailure(SpeechApiStatus.Reason.BAD_RESPONSE, "response has no text")
         }
     }.recoverCatching { err ->
-        throw IllegalStateException(
-            when (err) {
-                is IllegalStateException -> err.message ?: "请求失败"
-                is java.net.SocketTimeoutException -> "连接超时"
-                is javax.net.ssl.SSLException -> "TLS 握手失败"
-                is IOException -> "网络不可达"
-                else -> "请求失败"
-            }
-        )
+        // 内部说明只用于排查：不把响应正文、密钥或识别文字带进状态。
+        throw if (err is SpeechApiFailure) err
+        else SpeechApiFailure(speechApiFailureReason(err), err.message ?: "request failed", cause = err)
     }
 }
 

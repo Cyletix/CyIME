@@ -32,18 +32,21 @@ object CellDictionaryRime {
     internal fun patch(original: String, pack: String?, english: CellDictionaryEnglish.Kind? = null): String {
         val beginCount = original.lineSequence().count { it.trim() == START }
         val endCount = original.lineSequence().count { it.trim() == END }
-        require(beginCount == endCount && beginCount <= 1) { "词库配置标记损坏，请检查方案自定义文件" }
+        if (beginCount != endCount || beginCount > 1) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.SCHEMA_BROKEN, "cell block markers $beginCount/$endCount")
         val managed = Regex("(?m)^[ \\t]*${Regex.escape(START)}\\r?\\n[\\s\\S]*?^[ \\t]*${Regex.escape(END)}(?:\\r?\\n|$)")
-        require(beginCount == 0 || managed.containsMatchIn(original)) { "词库配置标记顺序损坏" }
+        if (beginCount != 0 && !managed.containsMatchIn(original)) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.SCHEMA_BROKEN, "cell block order")
         val base = original.replace(managed, "")
         if (pack == null) return base
         require(pack.matches(Regex("user_cyime_cells_[a-f0-9]{16}")))
         val map = patchMap(base)
-        require(map?.node("translator/packs/+") == null && map?.node("translator/packs/@next") == null) {
-            "方案已自定义追加词库，暂不能自动合并；原配置已保留"
+        if (map?.node("translator/packs/+") != null || map?.node("translator/packs/@next") != null) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.SCHEMA_CUSTOM, "custom translator/packs")
         }
         val englishLines = english?.let { kind -> CellDictionaryEnglish.patchLines(kind) { map?.node(it) != null } }
-        require(english == null || englishLines != null) { "方案已自定义追加翻译器，暂不能自动合并英文词；原配置已保留" }
+        if (english != null && englishLines == null) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.SCHEMA_CUSTOM, "custom English translator")
         // user_* also satisfies the legacy T9 pack validator; the file already exists before deployment.
         return withBlock(base, listOf("\"translator/packs/+\": [\"$pack\"]") + englishLines.orEmpty())
     }
@@ -53,7 +56,9 @@ object CellDictionaryRime {
         val base = patch(original, null)
         if (!enabled) return base
         val map = patchMap(base)
-        require(map?.node("schema/dependencies") == null && map?.node("schema/dependencies/+") == null) { "方案已自定义依赖，暂不能自动合并；原配置已保留" }
+        if (map?.node("schema/dependencies") != null || map?.node("schema/dependencies/+") != null) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.SCHEMA_CUSTOM, "custom schema dependencies")
+        }
         return withBlock(base, listOf("\"schema/dependencies/+\": [${StrokeCellDictionary.NAME}]"))
     }
 
@@ -63,7 +68,8 @@ object CellDictionaryRime {
         if (kind == null) return base
         val map = patchMap(base)
         val lines = CellDictionaryEnglish.patchLines(kind) { map?.node(it) != null }
-        require(lines != null) { "方案已自定义追加翻译器，暂不能自动合并英文词；原配置已保留" }
+        if (lines == null) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.SCHEMA_CUSTOM, "custom English translator")
         return withBlock(base, lines)
     }
 
@@ -71,21 +77,31 @@ object CellDictionaryRime {
         if (base.lineSequence().all { it.isBlank() || it.trimStart().startsWith('#') })
             base + (if (base.isEmpty() || base.endsWith('\n')) "" else "\n") + "patch:\n" else base
 
+    /** 用户自己的 YAML 写坏了就是 [CellDictionaryFailure]：kaml 的报错带行号和英文原文，不能直接给用户看。 */
+    private fun parseYaml(source: String): YamlNode = try {
+        SchemaManager.yaml.parseToYamlNode(source)
+    } catch (e: Exception) {
+        throw CellDictionaryFailure(CellDictionaryFailure.Reason.SCHEMA_BROKEN, e.message, e)
+    }
+
     private fun patchMap(base: String): YamlMap? {
-        val node = SchemaManager.yaml.parseToYamlNode(patchSource(base))
-        require(node is YamlMap || node is YamlNull) { "方案自定义文件不是 YAML 映射" }
+        val node = parseYaml(patchSource(base))
+        if (node !is YamlMap && node !is YamlNull) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.SCHEMA_BROKEN, "custom patch is not a map")
         return (node as? YamlMap)?.node("patch") as? YamlMap
     }
 
     /** 把 [lines] 作为受管块插在 patch: 下面（[base] 已去掉旧块）。 */
     private fun withBlock(base: String, lines: List<String>): String {
         val source = patchSource(base)
-        val root = SchemaManager.yaml.parseToYamlNode(source) as? YamlMap
+        val root = parseYaml(source) as? YamlMap
         val patchNode = root?.node("patch")
         val map = patchNode as? YamlMap
         // Reject flow maps/aliases instead of rewriting third-party YAML and losing its semantics.
         val line = Regex("(?m)^patch:[ \\t]*(?:#[^\\r\\n]*)?(?:\\r?\\n|$)").find(source)
-        require(line != null || patchNode == null) { "无法自动修改这个方案的配置文件，原配置已保留" }
+        // patch 写成流式映射（patch: {…}）时没法往里插受管块，保留用户写法。
+        if (line == null && patchNode != null) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.SCHEMA_CUSTOM, "patch is not a block map")
         val newline = if (source.contains("\r\n")) "\r\n" else "\n"
         val indentation = if (map != null && map.entries.isNotEmpty()) {
             val following = source.substring(requireNotNull(line).range.last + 1)
@@ -99,22 +115,25 @@ object CellDictionaryRime {
             val at = line.range.last + 1
             source.substring(0, at).trimEnd('\r', '\n') + newline + block + source.substring(at)
         }
-        SchemaManager.yaml.parseToYamlNode(output) // validate before any write
+        parseYaml(output) // validate before any write
         return output
     }
 
     private fun dictionary(schema: String, custom: String): String {
-        val root = SchemaManager.yaml.parseToYamlNode(schema) as? YamlMap ?: error("无法读取方案")
+        val root = parseYaml(schema) as? YamlMap
+            ?: throw CellDictionaryFailure(CellDictionaryFailure.Reason.SCHEMA_BROKEN, "no scheme map")
         val base = (root.node("translator") as? YamlMap)?.node("dictionary") as? YamlScalar
         val customRoot = custom.takeIf { text -> text.lineSequence().any {
             it.isNotBlank() && !it.trimStart().startsWith('#')
-        } }?.let { SchemaManager.yaml.parseToYamlNode(it) as? YamlMap }
+        } }?.let { parseYaml(it) as? YamlMap }
         val patches = customRoot?.node("patch") as? YamlMap
         val value = patches?.node("translator/dictionary") as? YamlScalar
             ?: (patches?.node("translator") as? YamlMap)?.node("dictionary") as? YamlScalar ?: base
-        return requireNotNull(value) { "方案没有可扩展的拼音词典" }.content.also {
-            require(it.matches(Regex("[a-zA-Z0-9_/.-]+")) && !it.contains("..")) { "无效的方案词典名" }
-        }
+        val name = value?.content ?: throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.SCHEMA_BROKEN, "no pinyin dictionary")
+        if (!name.matches(Regex("[a-zA-Z0-9_/.-]+")) || name.contains("..")) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.SCHEMA_BROKEN, "bad dictionary name")
+        return name
     }
 
     data class Binding(val schemaId: String, val pack: String)
@@ -127,8 +146,9 @@ object CellDictionaryRime {
     internal fun prepare(rimeDir: File, store: CellDictionaryStore, schemas: List<SchemaMeta>, ids: Set<String>,
         includeEnglish: Boolean = false, updates: CellWordUpdates = CellWordUpdates.empty): List<Binding> {
         val state = store.read()
-        require(ids.all { id -> state.installed.any { it.id == id } && store.dictionaryFile(id).isFile }) {
-            "已启用的词库文件缺失，请重新导入"
+        if (!ids.all { id -> state.installed.any { it.id == id } && store.dictionaryFile(id).isFile }) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.INSTALLED_BROKEN,
+                ids.filterNot { id -> state.installed.any { it.id == id } }.joinToString(","))
         }
         val writes = linkedMapOf<File, String>()
         val bindings = mutableListOf<Binding>()

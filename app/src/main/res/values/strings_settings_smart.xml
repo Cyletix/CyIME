@@ -27,4 +27,804 @@
     <string name="settings_smart_dict_export_format_baidu_mobile_note">百度输入法手机版 › 词库 › 导入</string>
     <string name="settings_smart_dict_export_format_gboard_label" translatable="false">Gboard</string>
     <string name="settings_smart_dict_export_format_gboard_note">Gboard › 词典 › 个人词典 › 导入</string>
+
+    <string name="settings_smart_speech_language_section"><xliff:g id="language">%1$s</xliff:g>语音</string>
+    <string name="settings_smart_speech_next_time_note">下次说话时生效。</string>
+    <string name="settings_smart_speech_while_speaking_title">说话时：<xliff:g id="model">%1$s</xliff:g></string>
+    <string name="settings_smart_speech_not_downloaded_suffix"> (未下载)</string>
+    <string name="settings_smart_speech_change_model_content_desc">换<xliff:g id="language">%1$s</xliff:g>说话时用的模型</string>
+    <string name="settings_smart_speech_after_no_correction_title">说完后：不再校正</string>
+    <string name="settings_smart_speech_after_pause_is_final">停顿时出的字就是结果</string>
+    <string name="settings_smart_speech_after_no_second_pass"><xliff:g id="language">%1$s</xliff:g>没有二次校正</string>
+    <string name="settings_smart_speech_after_section">说完后</string>
+    <string name="settings_smart_speech_finish_none_title">不校正</string>
+    <string name="settings_smart_speech_finish_none_pause_summary">停顿时直接出字</string>
+    <string name="settings_smart_speech_finish_none_live_summary">直接用说话时出的字</string>
+    <string name="settings_smart_speech_finish_sensevoice_title">SenseVoice 校正</string>
+    <string name="settings_smart_speech_finish_sensevoice_summary">每次停顿时再认一遍</string>
+    <string name="settings_smart_speech_needs_sensevoice_suffix"> (需下载 SenseVoice)</string>
+    <string name="settings_smart_speech_finish_whole_xasr_title">整句定稿 · X-ASR</string>
+    <string name="settings_smart_speech_finish_whole_xasr_summary">说完后用 X-ASR 整句再认一遍</string>
+    <string name="settings_smart_speech_finish_whole_sensevoice_title">整句定稿 · SenseVoice</string>
+    <string name="settings_smart_speech_finish_whole_sensevoice_summary">说完后整句再认一遍，更准但稍慢</string>
+    <string name="settings_smart_speech_compare_xasr_suffix">; 也可下载 X-ASR 对比</string>
+    <string name="settings_smart_speech_picker_title"><xliff:g id="language">%1$s</xliff:g>说话时用的模型</string>
+    <string name="settings_smart_speech_downloading_pct">下载中 <xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_smart_speech_model_downloading_pct"><xliff:g id="model">%1$s</xliff:g> 下载中 <xliff:g id="percent">%2$d</xliff:g>%%</string>
+    <string name="settings_smart_speech_retry_download_action">重试下载 <xliff:g id="model">%1$s</xliff:g></string>
+    <string name="settings_smart_speech_download_action">下载 <xliff:g id="model">%1$s</xliff:g> (<xliff:g id="size">%2$s</xliff:g>)</string>
+    <string name="settings_smart_speech_timing_paraformer">边说边出字 (226 MB)</string>
+    <string name="settings_smart_speech_timing_sensevoice">停顿后出字 (228 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer">边说边出字 (133 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer_ja_int8">说话中先出预览 (153 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer_ja">说话中先出预览 (586 MB)</string>
+    <string name="settings_smart_speech_facts_paraformer">中英 · 边说边出字 · 226 MB</string>
+    <string name="settings_smart_speech_facts_sensevoice">中英日粤韩 · 停顿后出字 · 228 MB</string>
+    <string name="settings_smart_speech_facts_zipformer">中文 · 边说边出字 · 133 MB</string>
+    <string name="settings_smart_speech_facts_zipformer_ja_int8">日语 · 说话中先出预览 · 153 MB</string>
+    <string name="settings_smart_speech_facts_zipformer_ja">日语 · 说话中先出预览 · 586 MB</string>
+    <string name="settings_smart_speech_facts_xasr">中英 · 说完整句定稿 · 136 MB</string>
+    <string name="settings_smart_speech_model_name_zipformer">Zipformer · 中文</string>
+    <string name="settings_smart_speech_model_name_zipformer_ja">Zipformer · 日语原版</string>
+    <string name="settings_smart_speech_model_name_zipformer_ja_int8">Zipformer · 日语轻量</string>
+    <string name="settings_smart_speech_model_name_paraformer">Paraformer · 中英</string>
+    <string name="settings_smart_speech_model_name_sensevoice">SenseVoice · 多语言</string>
+    <string name="settings_smart_speech_auto_punct_title">自动加标点</string>
+    <string name="settings_smart_speech_auto_punct_summary">按意思自动加标点。本地中文要在「说完后」选整句定稿</string>
+    <string name="settings_smart_speech_punct_comma">逗号、顿号、分号</string>
+    <string name="settings_smart_speech_punct_period">句号</string>
+    <string name="settings_smart_speech_punct_question">问号、感叹号</string>
+    <string name="settings_smart_speech_punct_trailing">末尾的标点</string>
+    <string name="settings_smart_speech_punct_trailing_on">整段话最后保留句号、问号等标点。</string>
+    <string name="settings_smart_speech_punct_trailing_off">整段话最后不带标点，中间的保留。</string>
+    <string name="settings_smart_speech_punct_keep">保留模型打的<xliff:g id="punct">%1$s</xliff:g>。</string>
+    <string name="settings_smart_speech_punct_drop">不带<xliff:g id="punct">%1$s</xliff:g>。</string>
+    <string name="settings_smart_speech_pause_space_title">停顿处加空格</string>
+    <string name="settings_smart_speech_pause_space_on">说话停顿、没加标点的地方空一格。</string>
+    <string name="settings_smart_speech_pause_space_off">中文里不加空格；英文单词之间照常空一格。</string>
+    <string name="settings_smart_speech_arabic_numbers_title">数字转阿拉伯数字</string>
+    <string name="settings_smart_speech_arabic_numbers_summary">将口述数字转换为阿拉伯数字，例如 325、3.5、50%</string>
+    <string name="settings_smart_speech_whole_sentence_title">整句定稿</string>
+
+    <!-- 分类词库（Batch 6A1） -->
+    <string name="settings_smart_cell_page_title">导入的词库</string>
+    <string name="settings_smart_cell_search_hint">搜索词库</string>
+    <string name="settings_smart_cell_import_action">导入文件</string>
+    <string name="settings_smart_cell_empty">没有找到词库</string>
+    <string name="settings_smart_cell_more_source_action">到搜狗词库网站找更多</string>
+    <string name="settings_smart_cell_settings_section">设置</string>
+    <string name="settings_smart_cell_auto_update_title">自动更新词库</string>
+    <string name="settings_smart_cell_auto_update_summary">每天查一次新词，只下载不上传</string>
+    <string name="settings_smart_cell_english_candidates_title">分类词库英文候选</string>
+    <string name="settings_smart_cell_english_candidates_summary">中文键盘里也给出词库里的英文词</string>
+    <string name="settings_smart_cell_busy_lock">正在处理词库</string>
+    <string name="settings_smart_cell_check_builtin_action">检查内置词库更新</string>
+    <string name="settings_smart_cell_import_supported">支持搜狗、QQ、百度、Gboard、微软拼音、Rime 等格式</string>
+    <string name="settings_smart_cell_formats_action">格式与示例</string>
+    <string name="settings_smart_cell_apply_action">应用更改</string>
+    <plurals name="settings_smart_cell_total_cost">
+        <item quantity="other">开着 <xliff:g id="count">%1$d</xliff:g> 个词库，<xliff:g id="words">%2$s</xliff:g>，打字最多慢 <xliff:g id="percent">%3$s</xliff:g></item>
+    </plurals>
+    <string name="settings_smart_cell_level_noticeable">，偏慢</string>
+    <string name="settings_smart_cell_level_heavy">，会明显卡顿</string>
+    <plurals name="settings_smart_cell_words">
+        <item quantity="other">约 <xliff:g id="count">%1$s</xliff:g> 词</item>
+    </plurals>
+    <string name="settings_smart_cell_detail_not_installed"><xliff:g id="words">%1$s</xliff:g> · 最多慢 <xliff:g id="percent">%2$s</xliff:g> · 需下载</string>
+    <string name="settings_smart_cell_detail_pending"><xliff:g id="words">%1$s</xliff:g> · 最多慢 <xliff:g id="percent">%2$s</xliff:g> · 应用后生效</string>
+    <string name="settings_smart_cell_detail"><xliff:g id="words">%1$s</xliff:g> · 最多慢 <xliff:g id="percent">%2$s</xliff:g></string>
+    <string name="settings_smart_cell_toggle_content_desc">启用<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_smart_cell_more_actions_content_desc"><xliff:g id="name">%1$s</xliff:g>的更多操作</string>
+    <string name="settings_smart_cell_view_source_action">查看来源</string>
+    <string name="settings_smart_cell_remove_builtin">内置词库，可关闭</string>
+    <string name="settings_smart_cell_remove_needs_off">删除前请关闭词库并应用更改</string>
+    <string name="settings_smart_cell_remove_needs_apply">应用更改后可删除</string>
+    <string name="settings_smart_cell_remove_action">删除词库</string>
+    <string name="settings_smart_cell_heavy_dialog_title">词库较多</string>
+    <string name="settings_smart_cell_heavy_dialog_body">开启的词库共<xliff:g id="words">%1$s</xliff:g>，打字最多慢 <xliff:g id="percent">%2$s</xliff:g>，候选里也会多一些不常用的词。仍要应用吗？</string>
+    <string name="settings_smart_cell_heavy_confirm">仍然应用</string>
+    <string name="settings_smart_cell_link_error">无法打开浏览器</string>
+    <string name="settings_smart_cell_export_file_prefix">CyIME词库</string>
+
+    <string name="settings_smart_cell_category_builtin">内置词库</string>
+    <string name="settings_smart_cell_category_programming_ai">编程与 AI</string>
+    <string name="settings_smart_cell_category_games">电子游戏</string>
+    <string name="settings_smart_cell_category_science">自然科学</string>
+    <string name="settings_smart_cell_category_humanities">人文科学</string>
+    <string name="settings_smart_cell_category_entertainment">娱乐</string>
+    <string name="settings_smart_cell_category_city">城市信息大全</string>
+    <string name="settings_smart_cell_category_social_science">社会科学</string>
+    <string name="settings_smart_cell_category_engineering">工程与应用科学</string>
+    <string name="settings_smart_cell_category_agriculture">农林渔畜</string>
+    <string name="settings_smart_cell_category_medicine">医学</string>
+    <string name="settings_smart_cell_category_art">艺术</string>
+    <string name="settings_smart_cell_category_sports">运动休闲</string>
+    <string name="settings_smart_cell_category_life">生活</string>
+    <string name="settings_smart_cell_category_imported">我导入的</string>
+    <string name="settings_smart_cell_category_local_import">本地导入</string>
+    <string name="settings_smart_cell_category_cross_device">跨端导入</string>
+    <string name="settings_smart_cell_name_local">本地词库</string>
+
+    <string name="settings_smart_cell_guide_title">导入词库</string>
+    <string name="settings_smart_cell_guide_how_section">怎么导入</string>
+    <string name="settings_smart_cell_guide_step_save">1. 先把词库文件存到手机上：搜狗词库网站下载的、微信或 QQ 收到的文件、用数据线从电脑拷过来的都可以。</string>
+    <string name="settings_smart_cell_guide_step_pick">2. 点「导入文件」，在文件选择器里找到它。</string>
+    <string name="settings_smart_cell_guide_step_apply">3. 导入后自动打开，点底部「应用更改」生效。</string>
+    <string name="settings_smart_cell_guide_formats_section">支持的格式</string>
+    <string name="settings_smart_cell_guide_format_scel">搜狗细胞词库(.scel)</string>
+    <string name="settings_smart_cell_guide_format_scel_detail">搜狗词库网站下载的文件，直接导入。</string>
+    <string name="settings_smart_cell_guide_format_text">文本词库(.txt)</string>
+    <string name="settings_smart_cell_guide_format_text_detail">每行一个词，词和拼音用空格、Tab 或逗号隔开。各输入法导出的文本一般可以直接导入。</string>
+    <string name="settings_smart_cell_guide_example_text" translatable="false">你好 ni hao\nnihao 你好\n\'shang\'hai 上海\n计算机\tji suan ji\t100\nTeam Spirit</string>
+    <string name="settings_smart_cell_guide_format_text_note">没有汉字的行当作英文词，# 开头的行跳过。</string>
+    <string name="settings_smart_cell_guide_format_stroke">笔画词库(.txt)</string>
+    <string name="settings_smart_cell_guide_format_stroke_detail">每行「词 笔画编码」，编码只用 h s p n z（横竖撇点折）。</string>
+    <string name="settings_smart_cell_guide_format_stroke_detail_2">每字首笔、整串笔画或用 \' 隔开都行。这些词只给笔画输入的分词打词用，拼音打不出来。</string>
+    <string name="settings_smart_cell_guide_example_stroke" translatable="false">骆驼 zz\n猫娘 pzpshhsszhsh\'zphnzhhzpn</string>
+    <string name="settings_smart_cell_guide_format_rime">Rime 词典(.dict.yaml)</string>
+    <string name="settings_smart_cell_guide_format_rime_detail">每行「词⇥拼音⇥权重」。</string>
+    <string name="settings_smart_cell_guide_format_gboard">Gboard 个人词典(.zip)</string>
+    <string name="settings_smart_cell_guide_format_gboard_detail">Gboard 导出的压缩包直接导入。</string>
+    <string name="settings_smart_cell_guide_format_ms_pinyin">微软拼音(.dctx)</string>
+    <string name="settings_smart_cell_guide_format_ms_pinyin_detail">微软拼音导出的词库文件，声调去掉后导入。</string>
+    <string name="settings_smart_cell_guide_unsupported_note">搜狗 .bin 和微软拼音 .dat 读不了，先在原输入法里导出成文本。</string>
+    <string name="settings_smart_cell_guide_format_json">JSON(.json)</string>
+    <string name="settings_smart_cell_guide_format_json_detail">CyIME 自己的格式，拼音按字用空格隔开：</string>
+    <string name="settings_smart_cell_guide_example_json" translatable="false">{"format": "cyime.dictionary.v1", "name": "我的词库",\n "language": "zh", "scheme": "pinyin",\n "entries": [{"word": "你好", "code": "ni hao"}]}</string>
+    <string name="settings_smart_cell_guide_limits_section">限制</string>
+    <string name="settings_smart_cell_guide_limits_text">文本和 Rime 词典最多 200 万个词，搜狗词库和 JSON 最多 25 万个词。</string>
+    <string name="settings_smart_cell_guide_limits_note">单字会跳过；形码只认笔画，五笔等形码词库不能从这里导入。</string>
+    <string name="settings_smart_cell_guide_pick_action">选择文件导入</string>
+
+    <string name="settings_smart_cell_status_reading">读取词库…</string>
+    <string name="settings_smart_cell_status_downloading">正在下载 <xliff:g id="name">%1$s</xliff:g>…</string>
+    <string name="settings_smart_cell_status_downloaded">已下载，点「应用更改」后生效</string>
+    <string name="settings_smart_cell_status_importing">正在导入词库…</string>
+    <string name="settings_smart_cell_status_exporting">正在导出词库…</string>
+    <string name="settings_smart_cell_status_checking_updates">正在检查词库更新…</string>
+    <string name="settings_smart_cell_status_removing">正在删除词库…</string>
+    <string name="settings_smart_cell_status_applying">正在应用词库，输入法会短暂暂停…</string>
+    <string name="settings_smart_cell_status_applied">词库更改已生效</string>
+    <string name="settings_smart_cell_status_removed">已删除</string>
+    <string name="settings_smart_cell_status_up_to_date">词库已是最新</string>
+    <string name="settings_smart_cell_status_updates_downloaded">词库更新已下载，点「应用更改」后生效</string>
+    <string name="settings_smart_cell_status_updates_pending">没有更新的词表，已有更改尚未应用</string>
+    <string name="settings_smart_cell_error_generic">操作失败，请重试</string>
+    <string name="settings_smart_cell_error_save">保存失败，请重试</string>
+    <string name="settings_smart_cell_error_open_file">无法打开文件</string>
+    <string name="settings_smart_cell_error_write_file">无法写入文件</string>
+    <string name="settings_smart_cell_error_no_words_export">没有可导出的词</string>
+    <string name="settings_smart_cell_error_export_english_text_only">没有能导出的词：英文词请导出成「文本」或「Rime 词典」</string>
+    <string name="settings_smart_cell_error_export_nothing">没有能导出的词：只导出两个字以上、带拼音的词</string>
+    <string name="settings_smart_cell_network_unavailable">此版本无法联网更新词库，可从本地导入</string>
+    <!-- 词库失败提示（Batch 6F）：每条说清下一步做什么 -->
+    <string name="settings_smart_cell_error_download">下载失败，请检查网络后重试</string>
+    <string name="settings_smart_cell_error_empty_file">文件是空的，请重新选择</string>
+    <string name="settings_smart_cell_error_file_too_large">词库文件过大，请选择较小的文件</string>
+    <string name="settings_smart_cell_error_scel_too_large">搜狗词库最多 16 MB，请选择较小的词库</string>
+    <string name="settings_smart_cell_error_text_too_large">文本词库最多 128 MB，请拆分后导入</string>
+    <string name="settings_smart_cell_error_json_too_large">JSON 词库最多 16 MB，请选择较小的词库</string>
+    <string name="settings_smart_cell_error_too_many_250k">搜狗和 JSON 词库最多 25 万条词语，请拆分后导入</string>
+    <string name="settings_smart_cell_error_too_many_2m">文本和 Rime 词典最多 200 万个词，请拆分后导入</string>
+    <string name="settings_smart_cell_error_unsupported_format">不支持这种词库格式，请换一个文件</string>
+    <string name="settings_smart_cell_error_wrong_content">这不是词库文件，可能是没下载完的网页，请重新选择</string>
+    <string name="settings_smart_cell_error_broken">词库文件不完整，请重新下载或换一个文件</string>
+    <string name="settings_smart_cell_error_pinyin_table">词库拼音表损坏，请换一个文件</string>
+    <string name="settings_smart_cell_error_entry">有的词条文字或拼音不对，请换一个文件</string>
+    <string name="settings_smart_cell_error_no_entries">词库里没有能用的词条，请换一个文件</string>
+    <string name="settings_smart_cell_error_content_conflict">同一版本的词库内容不一致，请稍后重试</string>
+    <string name="settings_smart_cell_error_update_version">词库更新版本不符，请稍后重试</string>
+    <string name="settings_smart_cell_error_update_invalid">词库更新文件有误，请稍后重试</string>
+    <string name="settings_smart_cell_error_invalid_id">词库标识无效，请重新导入</string>
+    <string name="settings_smart_cell_error_source_updated">来源词库已更新，请当作本地文件导入</string>
+    <string name="settings_smart_cell_error_installed_broken">已安装的词库已损坏，请删除后重新导入</string>
+    <string name="settings_smart_cell_error_name_conflict">已有同名词库文件，原文件已保留</string>
+    <string name="settings_smart_cell_error_not_downloaded">先下载词库才能启用</string>
+    <string name="settings_smart_cell_error_builtin_protected">内置词库不能删除，可以关闭</string>
+    <string name="settings_smart_cell_error_apply_required">先关闭词库并应用更改，然后才能删除</string>
+    <string name="settings_smart_cell_error_schema_custom">方案已自定义词库配置，无法自动合并，原配置已保留</string>
+    <string name="settings_smart_cell_error_schema_broken">方案配置文件损坏，请检查方案自定义文件</string>
+    <string name="settings_smart_cell_error_read">读取词库失败，请重试</string>
+    <string name="settings_smart_cell_error_deploy_failed">词库编译失败，选择已保留，请重试</string>
+    <plurals name="settings_smart_cell_import_done">
+        <item quantity="other">已导入「<xliff:g id="name">%1$s</xliff:g>」<xliff:g id="words">%2$d</xliff:g> 个词<xliff:g id="skipped">%3$s</xliff:g>，点「应用更改」后生效</item>
+    </plurals>
+    <plurals name="settings_smart_cell_import_done_stroke">
+        <item quantity="other">已导入「<xliff:g id="name">%1$s</xliff:g>」<xliff:g id="words">%2$d</xliff:g> 个词<xliff:g id="skipped">%3$s</xliff:g>，其中 <xliff:g id="stroke">%4$d</xliff:g> 个笔画编码的词只给笔画输入用，点「应用更改」后生效</item>
+    </plurals>
+    <plurals name="settings_smart_cell_import_annotated">
+        <item quantity="other">，其中 <xliff:g id="count">%1$d</xliff:g> 个没写拼音，按内置词库注上</item>
+    </plurals>
+    <plurals name="settings_smart_cell_import_known">
+        <item quantity="other">，<xliff:g id="count">%1$d</xliff:g> 个单字内置词库里已有</item>
+    </plurals>
+    <plurals name="settings_smart_cell_import_skipped">
+        <item quantity="other">，跳过 <xliff:g id="count">%1$d</xliff:g> 行（读不出拼音）</item>
+    </plurals>
+    <plurals name="settings_smart_cell_export_done">
+        <item quantity="other">已导出 <xliff:g id="count">%1$d</xliff:g> 个词<xliff:g id="skipped">%2$s</xliff:g></item>
+    </plurals>
+    <plurals name="settings_smart_cell_export_skipped">
+        <item quantity="other">，跳过 <xliff:g id="count">%1$d</xliff:g> 条（单字、整句或拼音对不上）</item>
+    </plurals>
+
+    <!-- 词库页：我的短语 / 删掉的候选 / 查词（Batch 6A2） -->
+    <string name="settings_smart_dict_contribute_action">贡献</string>
+    <string name="settings_smart_dict_tab_phrases">我的短语</string>
+    <string name="settings_smart_dict_tab_imported">导入词库</string>
+    <string name="settings_smart_dict_tab_deleted">删掉的候选</string>
+    <string name="settings_smart_dict_tab_lookup">查词</string>
+
+    <string name="settings_smart_dict_phrase_add_title">添加短语</string>
+    <string name="settings_smart_dict_phrase_edit_title">编辑短语</string>
+    <string name="settings_smart_dict_phrases_search_hint">搜索短语或编码</string>
+    <string name="settings_smart_dict_phrases_file_format">每行：短语 Tab 编码 Tab 排序 Tab 固定在第几位，后两列可不填（只填固定位置时排序留空）。也认 Gboard 导出的个人词库、搜狗和 QQ 拼音的短语（编码,位置=短语）</string>
+    <string name="settings_smart_dict_phrases_import_action">从文件导入短语</string>
+    <string name="settings_smart_dict_phrases_export_action">导出短语</string>
+    <string name="settings_smart_dict_phrases_export_file_name">我的短语.txt</string>
+    <string name="settings_smart_dict_phrases_empty">还没有短语，点 + 添加</string>
+    <string name="settings_smart_dict_no_results">没有找到</string>
+    <string name="settings_smart_dict_phrase_delete_content_desc">删除<xliff:g id="word">%1$s</xliff:g></string>
+    <string name="settings_smart_dict_pins_section">固定的词</string>
+    <string name="settings_smart_dict_pins_filter_all">全部</string>
+    <string name="settings_smart_dict_pins_filter_current">当前方案</string>
+    <string name="settings_smart_dict_pins_empty">这一组没有固定的词</string>
+    <string name="settings_smart_dict_unpin_action">取消固定</string>
+    <string name="settings_smart_dict_phrase_word_label">短语</string>
+    <string name="settings_smart_dict_phrase_code_label">编码，例如 dz</string>
+    <string name="settings_smart_dict_phrase_weight_label">排序(可不填，数字大的在前)</string>
+    <string name="settings_smart_dict_phrase_place_label">固定在第几位(可不填，1–<xliff:g id="max">%1$d</xliff:g>)</string>
+
+    <string name="settings_smart_dict_lookup_search_hint">输入要查的词</string>
+    <string name="settings_smart_dict_lookup_error">暂时查不了，请稍后再试</string>
+    <string name="settings_smart_dict_lookup_deleted_section">已删除的字词</string>
+    <string name="settings_smart_dict_lookup_candidates_section">候选</string>
+    <string name="settings_smart_dict_lookup_empty">没有候选</string>
+    <string name="settings_smart_dict_restore_action">恢复</string>
+    <string name="settings_smart_dict_put_back_action">放回</string>
+    <string name="settings_smart_dict_keyboard_t9">九键</string>
+    <string name="settings_smart_dict_keyboard_all">全部键盘</string>
+    <string name="settings_smart_dict_restore_failed">恢复失败，请重试</string>
+    <string name="settings_smart_dict_restored_toast">已恢复「<xliff:g id="word">%1$s</xliff:g>」</string>
+    <string name="settings_smart_dict_delete_failed">删除失败，请重试</string>
+    <string name="settings_smart_dict_deleted_toast">已加入删除列表；清空搜索框或切到「删掉的候选」可随时恢复</string>
+    <string name="settings_smart_dict_add_phrase_failed">加入失败，请重试</string>
+    <string name="settings_smart_dict_learn_failed">没能添加：这个读音打不出这个词，改一下读音再试</string>
+    <string name="settings_smart_dict_pin_failed">没改成，请重试</string>
+    <string name="settings_smart_dict_card_learned_title">学习</string>
+    <string name="settings_smart_dict_card_learned_detail">学到的词</string>
+    <string name="settings_smart_dict_card_rank_title">排第几</string>
+    <string name="settings_smart_dict_card_reading_label">读音</string>
+    <string name="settings_smart_dict_card_reading_hint">多音字可改</string>
+    <string name="settings_smart_dict_add_to_phrases_action">加入短语</string>
+    <string name="settings_smart_dict_card_delete_note">删除会在所有键盘隐藏该字词；若只想换掉首选，可点下方目标字选「固定在第一」</string>
+    <string name="settings_smart_dict_tag_deleted">删除</string>
+    <string name="settings_smart_dict_tag_unlisted">未收录</string>
+    <string name="settings_smart_dict_tag_pinned">固定</string>
+    <string name="settings_smart_dict_tag_learned">学习</string>
+    <string name="settings_smart_dict_tag_builtin">内置</string>
+    <string name="settings_smart_dict_tag_imported">导入</string>
+    <string name="settings_smart_dict_tag_phrase">短语</string>
+    <string name="settings_smart_dict_tag_single">单字</string>
+    <string name="settings_smart_dict_tag_new">新加</string>
+    <string name="settings_smart_dict_pin_first_action">固定在第一</string>
+    <string name="settings_smart_dict_lookup_again_action">查词</string>
+    <string name="settings_smart_dict_source_builtin">内置词库</string>
+    <string name="settings_smart_dict_source_imported">导入「<xliff:g id="name">%1$s</xliff:g>」</string>
+    <string name="settings_smart_dict_source_weight">权重 <xliff:g id="weight">%1$s</xliff:g></string>
+    <string name="settings_smart_dict_source_present">有</string>
+    <string name="settings_smart_dict_source_on">已开启</string>
+    <string name="settings_smart_dict_source_off">未开启</string>
+
+    <string name="settings_smart_dict_deleted_error">暂时读不到，请稍后再试</string>
+    <string name="settings_smart_dict_deleted_search_hint">搜索已删除的字词</string>
+    <string name="settings_smart_dict_deleted_empty">没有删掉的候选</string>
+
+    <string name="settings_smart_dict_phrases_open_failed">无法打开文件</string>
+    <string name="settings_smart_dict_phrases_write_failed">无法写入文件</string>
+    <string name="settings_smart_dict_phrases_list_separator">、</string>
+    <plurals name="settings_smart_dict_phrases_export_done">
+        <item quantity="other">已导出 <xliff:g id="count">%1$d</xliff:g> 条短语<xliff:g id="pinned">%2$s</xliff:g></item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_export_pinned">
+        <item quantity="other">，其中 <xliff:g id="count">%1$d</xliff:g> 条固定了位置</item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_done">
+        <item quantity="other">已导入 <xliff:g id="count">%1$d</xliff:g> 条短语<xliff:g id="rest">%2$s</xliff:g></item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_updated">
+        <item quantity="other">，<xliff:g id="count">%1$d</xliff:g> 条改了排序</item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_pinned">
+        <item quantity="other">，固定了 <xliff:g id="count">%1$d</xliff:g> 条</item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_existing">
+        <item quantity="other">，<xliff:g id="count">%1$d</xliff:g> 条已经有了</item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_bad_place">
+        <item quantity="other">，<xliff:g id="count">%1$d</xliff:g> 条的固定位置不在 1–<xliff:g id="max">%2$d</xliff:g>，没有固定</item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_skipped">
+        <item quantity="other">，跳过 <xliff:g id="count">%1$d</xliff:g> 行（没有编码，或编码不是字母）：<xliff:g id="lines">%2$s</xliff:g></item>
+    </plurals>
+
+    <!-- 错词反馈 (Batch 6A2b) -->
+    <string name="settings_smart_dict_typo_title">错词反馈</string>
+    <plurals name="settings_smart_dict_typo_upload_action">
+        <item quantity="other">上传 <xliff:g id="count">%1$d</xliff:g> 条</item>
+    </plurals>
+    <plurals name="settings_smart_dict_typo_uploaded">
+        <item quantity="other">已上传 <xliff:g id="count">%1$d</xliff:g> 条记录</item>
+    </plurals>
+    <string name="settings_smart_dict_typo_upload_failed">上传失败，可以点「分享」发给作者</string>
+    <string name="settings_smart_dict_typo_share_failed">分享失败，稍后再试</string>
+    <string name="settings_smart_dict_typo_share_chooser">分享错词反馈</string>
+    <string name="settings_smart_dict_typo_record_section">记录设置</string>
+    <string name="settings_smart_dict_typo_auto_record_title">自动记录错词</string>
+    <string name="settings_smart_dict_typo_auto_record_summary_upload">删除后重新输入或首选词有误的句子仅保存在本机，勾选后可上传或分享。</string>
+    <string name="settings_smart_dict_typo_auto_record_summary_share">删除后重新输入或首选词有误的句子仅保存在本机，勾选后可分享。</string>
+    <string name="settings_smart_dict_typo_note">候选栏中没有所需文字时，可点击键盘菜单中的「错词反馈」记录当前句子。密码框和无痕模式下不记录，也不记录疑似包含电话号码、验证码或网址的句子。</string>
+    <string name="settings_smart_dict_typo_empty">暂无记录</string>
+    <string name="settings_smart_dict_typo_selected">已选 <xliff:g id="picked">%1$d</xliff:g> / <xliff:g id="total">%2$d</xliff:g> 条</string>
+    <string name="settings_smart_dict_typo_row_meta" translatable="false">%1$s · %2$s · %3$s</string>
+    <string name="settings_smart_dict_typo_kind_stuck">打不出来</string>
+    <string name="settings_smart_dict_typo_kind_retyped">删了重打</string>
+    <string name="settings_smart_dict_typo_kind_picked">首选不对</string>
+    <string name="settings_smart_dict_typo_choose_hint">可选择预期输入的文字，或点右侧的编辑按钮手动填写。此项可留空。</string>
+    <string name="settings_smart_dict_typo_edit_dialog_title">预期输入内容</string>
+    <string name="settings_smart_dict_typo_edit_invalid">不支持包含长串数字或网址的句子</string>
+    <string name="settings_smart_dict_typo_edit_placeholder">可选填</string>
+    <string name="settings_smart_dict_typo_edit_content_desc">编辑预期输入内容</string>
+    <string name="settings_smart_dict_typo_delete_content_desc">删除此记录</string>
+    <string name="settings_smart_dict_typo_consent_dialog_title">发给作者</string>
+    <string name="settings_smart_dict_typo_consent">会把勾选的这几条发给作者，只用来改进打字：打的字母或数字、出来的句子、想打的句子、候选栏前几个、输入方式、哪一天、应用版本和一个随机编号。不发你在哪个应用里打的、前后文字和几点钟。</string>
+    <string name="settings_smart_dict_typo_consent_confirm">同意</string>
+
+    <!-- 贡献词库 (Batch 6A2b) -->
+    <string name="settings_smart_dict_contribute_title">贡献词库</string>
+    <string name="settings_smart_dict_contribute_load_error">暂时读不到词库，打开一次键盘再来</string>
+    <string name="settings_smart_dict_contribute_share_chooser">分享词库</string>
+    <string name="settings_smart_dict_contribute_upload_action">上传</string>
+    <plurals name="settings_smart_dict_contribute_uploaded">
+        <item quantity="other">已上传 <xliff:g id="count">%1$d</xliff:g> 个词</item>
+    </plurals>
+    <string name="settings_smart_dict_contribute_upload_failed">上传失败，稍后再试</string>
+    <string name="settings_smart_dict_contribute_share_failed">分享失败，稍后再试</string>
+    <string name="settings_smart_dict_contribute_rules_note">只列出你选过 <xliff:g id="min">%1$d</xliff:g> 次以上的 2～<xliff:g id="max">%2$d</xliff:g> 字词和次数。整句、带数字字母的、像人名的、你自己加的短语和个人词库都不在里面。不想给的词取消勾选，或点右边删掉，以后不再列出（不会删你自己的词库）。</string>
+    <string name="settings_smart_dict_contribute_empty_deleted">剩下的词都删掉了</string>
+    <string name="settings_smart_dict_contribute_empty">还没有可贡献的词</string>
+    <string name="settings_smart_dict_contribute_selected_title">已选 <xliff:g id="picked">%1$d</xliff:g> / <xliff:g id="total">%2$d</xliff:g> 个词，去掉 <xliff:g id="dropped">%3$d</xliff:g> 条</string>
+    <plurals name="settings_smart_dict_contribute_word_count">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 次</item>
+    </plurals>
+    <string name="settings_smart_dict_contribute_delete_content_desc">删掉<xliff:g id="word">%1$s</xliff:g></string>
+    <plurals name="settings_smart_dict_contribute_restore_action">
+        <item quantity="other">恢复删掉的 <xliff:g id="count">%1$d</xliff:g> 个词</item>
+    </plurals>
+    <string name="settings_smart_dict_contribute_consent_dialog_title">词的用途</string>
+    <string name="settings_smart_dict_contribute_consent">这些词只用于改进 CyIME 词库，整理出的词库会随 CyIME 公开发布。发送前可逐词取消。魔搭接收勾选的词、拼音、次数、方案、应用版本及独立随机编号；原始贡献按此用途处理，公开的是汇总后的词库。</string>
+    <string name="settings_smart_dict_contribute_consent_confirm">同意</string>
+
+    <!-- 词库页：固定的词分组、查词键盘名（Batch 6A2c） -->
+    <string name="settings_smart_dict_pin_group_t9">中文九键</string>
+    <string name="settings_smart_dict_pin_group_letters_old">字母键盘（旧）</string>
+    <string name="settings_smart_dict_pin_codes">编码 <xliff:g id="codes">%1$s</xliff:g></string>
+    <string name="settings_smart_dict_pin_place_first">排第一</string>
+    <string name="settings_smart_dict_pin_place">第 <xliff:g id="place">%1$d</xliff:g> 位</string>
+    <string name="settings_smart_dict_pin_detail" translatable="false">%1$s · %2$s · %3$s</string>
+    <string name="settings_smart_dict_keyboard_dp_qwerty">双拼26键</string>
+    <string name="settings_smart_dict_keyboard_dp_t9">双拼九键</string>
+    <string name="settings_smart_dict_keyboard_dp_14">双拼14键</string>
+
+    <!-- 智能联想页（Batch 6B1） -->
+    <string name="settings_smart_prediction_switches_section">功能开关</string>
+    <string name="settings_smart_prediction_chinese_title">中文上屏联想</string>
+    <string name="settings_smart_prediction_chinese_summary">上屏后提示常接的中文词语</string>
+
+    <string name="settings_smart_prediction_behavior_section">联想行为</string>
+    <string name="settings_smart_prediction_space_commit_title">空格上屏联想候选</string>
+    <string name="settings_smart_prediction_space_commit_summary">有联想词时，按空格上屏第一个</string>
+    <string name="settings_smart_prediction_mode_title">联想方式</string>
+    <string name="settings_smart_prediction_mode_chain">连续联想</string>
+    <string name="settings_smart_prediction_mode_single">单次联想</string>
+    <string name="settings_smart_prediction_mode_chain_summary">选了联想词后接着出下一批，接不上时自动停</string>
+    <string name="settings_smart_prediction_mode_single_summary">选一个联想词就停，下次打字再出</string>
+    <string name="settings_smart_prediction_delete_note">退格直接删字、删字后给同音字在「按键与手势 › 删除键」。</string>
+    <string name="settings_smart_prediction_delete_jump">按键与手势 › 删除键</string>
+
+    <string name="settings_smart_prediction_incognito_section">无痕</string>
+    <string name="settings_smart_prediction_incognito_title">无痕模式</string>
+    <string name="settings_smart_prediction_incognito_summary">不学习打过的词，不记录剪贴板</string>
+    <string name="settings_smart_prediction_unlearn_title">删掉刚打的词不学习</string>
+    <string name="settings_smart_prediction_unlearn_summary">刚上屏就删掉的词不记进词库</string>
+    <string name="settings_smart_prediction_lock_order_title">锁定词序</string>
+    <string name="settings_smart_prediction_lock_order_summary">候选顺序固定，不随使用改变，也不记新词</string>
+    <string name="settings_smart_prediction_locked_by_incognito">无痕模式开着时不需要</string>
+    <string name="settings_smart_prediction_learned_mark_title">学习标记</string>
+    <string name="settings_smart_prediction_learned_mark_summary">学过的词在候选右上角做个记号，只是显示，照常学习。</string>
+    <string name="settings_smart_prediction_mark_pen">笔</string>
+    <string name="settings_smart_prediction_mark_dot">点</string>
+    <string name="settings_smart_prediction_mark_off">关</string>
+
+    <string name="settings_smart_prediction_data_section">用户学习数据</string>
+    <string name="settings_smart_prediction_data_counts">本机学习：<xliff:g id="unique">%1$d</xliff:g> 种组合 · 累计 <xliff:g id="observations">%2$d</xliff:g> 次</string>
+    <string name="settings_smart_prediction_data_profile">个人语料方案：<xliff:g id="profile">%1$d</xliff:g> 条联想</string>
+    <string name="settings_smart_prediction_data_note">打字时自动学习，可导入导出。</string>
+    <string name="settings_smart_prediction_export_action">导出文件</string>
+    <string name="settings_smart_prediction_import_action">导入学习文件</string>
+    <string name="settings_smart_prediction_import_dialog_title">导入学习文件或文字</string>
+    <string name="settings_smart_prediction_import_dialog_body">新增：保留已学的，加入文件里的内容。\n替换：用文件内容替换已学的。\n也可以选普通文字文件，当作打过一遍来学。</string>
+    <string name="settings_smart_prediction_import_merge_action">新增</string>
+
+    <string name="settings_smart_prediction_status_working">处理中…</string>
+    <string name="settings_smart_prediction_status_reading_error">读取失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_smart_prediction_status_failed">操作失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_smart_prediction_status_exported">已导出学习文件</string>
+    <string name="settings_smart_prediction_status_merged">已新增导入</string>
+    <string name="settings_smart_prediction_status_replaced">已导入并替换</string>
+    <string name="settings_smart_prediction_status_saved">已保存到本机</string>
+    <string name="settings_smart_prediction_status_refreshed">已刷新统计</string>
+    <string name="settings_smart_prediction_status_learned_from_text">已从文字学到 <xliff:g id="count">%1$d</xliff:g> 组搭配</string>
+    <string name="settings_smart_prediction_status_learned_from_text_keep">已从文字学到 <xliff:g id="count">%1$d</xliff:g> 组搭配（文字文件只新增，没有替换）</string>
+    <string name="settings_smart_prediction_error_write">无法写入所选位置</string>
+    <string name="settings_smart_prediction_error_read">无法读取所选文件</string>
+    <string name="settings_smart_prediction_error_too_large">学习文件超过 <xliff:g id="size">%1$d</xliff:g> MB</string>
+    <string name="settings_smart_prediction_error_not_learning">这不是学习文件，也不是文字文件。词库请在「词库」页的「导入词库」导入</string>
+    <string name="settings_smart_prediction_error_no_text">文件里没有能学的文字</string>
+    <string name="settings_smart_prediction_load_failed">联想加载失败</string>
+
+    <string name="settings_smart_contacts_permission_denied">需要通讯录权限，请在系统设置里允许</string>
+
+    <!-- 语音转文本页（Batch 6B2） -->
+    <string name="settings_smart_speech_input_section">语音输入</string>
+    <string name="settings_smart_speech_enabled_on">点工具栏麦克风说话，转成文字</string>
+    <string name="settings_smart_speech_enabled_off">关着时不显示麦克风，也不下载语音模型</string>
+    <string name="settings_smart_speech_other_audio_title">屏蔽外放音</string>
+    <string name="settings_smart_speech_other_audio_summary">说话时压低或暂停正在放的音乐、视频</string>
+    <string name="settings_smart_speech_other_audio_duck">压低音量</string>
+    <string name="settings_smart_speech_other_audio_pause">暂停播放</string>
+    <string name="settings_smart_speech_other_audio_off">不屏蔽</string>
+    <string name="settings_smart_speech_other_audio_note">选暂停播放时，有的应用说完不会接着放；这类应用选压低音量。</string>
+    <string name="settings_smart_speech_pill_resume_title">连续语音</string>
+    <string name="settings_smart_speech_pill_resume_summary">发完消息后在同一个输入框里接着听</string>
+    <string name="settings_smart_speech_bluetooth_title">蓝牙耳机麦克风</string>
+    <string name="settings_smart_speech_bluetooth_summary">连着耳机时用耳机收音，说话时耳机里的音乐变成通话音质</string>
+    <string name="settings_smart_speech_remote_title">隔空输入</string>
+    <string name="settings_smart_speech_remote_need_computer">说的话发到电脑上，需先在「剪贴板同步」连上电脑</string>
+    <string name="settings_smart_speech_remote_ready">说的话发到电脑上，不在手机上屏</string>
+
+    <string name="settings_smart_speech_choice_section">不知道怎么选</string>
+    <string name="settings_smart_speech_setup_summary">回答几个问题，选好语音模型</string>
+
+    <string name="settings_smart_speech_punctuation_section">语音标点</string>
+    <string name="settings_smart_speech_numbers_section">数字</string>
+    <string name="settings_smart_speech_correction_section">纠错</string>
+
+    <string name="settings_smart_speech_offline_section">本地识别</string>
+    <string name="settings_smart_speech_tuning_title">保存语音调优录音</string>
+    <string name="settings_smart_speech_tuning_summary">录音只存在本机，用来改进断句和模型；最多留 300 段或 500 MB，不会上传。</string>
+
+    <string name="settings_smart_speech_correction_online_section">在线文本校正</string>
+    <string name="settings_smart_speech_correction_toggle_title">识别后在线校正</string>
+    <string name="settings_smart_speech_correction_toggle_summary">松手后把识别文字发给在线模型校正同音字（服务商：<xliff:g id="provider">%1$s</xliff:g>）</string>
+    <string name="settings_smart_speech_correction_locked_online">已被「优先使用在线语音」锁定：只在本地识别时生效</string>
+    <string name="settings_smart_speech_correction_locked_key">先在下方填写 API 密钥</string>
+    <string name="settings_smart_speech_correction_timeout_title">校正等待上限</string>
+    <string name="settings_smart_speech_correction_timeout_detail">超过 <xliff:g id="limit">%1$s</xliff:g>仍未返回时立即上屏本地结果，不阻塞打字</string>
+    <string name="settings_smart_speech_correction_timeout_1s">1 秒</string>
+    <string name="settings_smart_speech_correction_timeout_ms"><xliff:g id="millis">%1$d</xliff:g> 毫秒</string>
+    <string name="settings_smart_speech_correction_edit">修改校正接口配置</string>
+    <string name="settings_smart_speech_correction_hide">收起校正接口配置</string>
+    <string name="settings_smart_speech_correction_model_label">校正模型</string>
+    <string name="settings_smart_speech_correction_privacy">密钥仅保存在本机，不随备份导出。只发送当次识别文字与语种，不上传原始录音、输入框上下文或剪贴板；无痕模式、密码框及超时自动用本地结果，第三方接口的数据留存由所选服务商决定。</string>
+
+    <string name="settings_smart_speech_custom_api">自定义接口</string>
+    <string name="settings_smart_speech_api_url_label">接口地址</string>
+    <string name="settings_smart_speech_api_key_label">API 密钥</string>
+    <string name="settings_smart_speech_api_status_line">状态：<xliff:g id="status">%1$s</xliff:g></string>
+    <string name="settings_smart_speech_api_status_untested">未测试</string>
+    <string name="settings_smart_speech_api_status_testing">测试中…</string>
+    <string name="settings_smart_speech_api_status_available">可用（<xliff:g id="time">%1$s</xliff:g> 测试）</string>
+    <string name="settings_smart_speech_api_status_unavailable">检测失败：<xliff:g id="reason">%1$s</xliff:g>（<xliff:g id="time">%2$s</xliff:g> 检测）</string>
+    <!-- 在线接口失败原因（Batch 6F2）：界面只按机器码取这一组，服务商原文不进界面 -->
+    <string name="settings_smart_speech_api_reason_http_error">服务返回错误</string>
+    <string name="settings_smart_speech_api_reason_empty_response">服务没有返回内容</string>
+    <string name="settings_smart_speech_api_reason_too_large">录音太长或返回内容过大</string>
+    <string name="settings_smart_speech_api_reason_bad_response">返回内容看不懂</string>
+    <string name="settings_smart_speech_api_reason_timeout">连接超时</string>
+    <string name="settings_smart_speech_api_reason_tls">加密连接失败</string>
+    <string name="settings_smart_speech_api_reason_network">连不上服务器</string>
+    <string name="settings_smart_speech_api_reason_auth">密钥不对或没有权限</string>
+    <string name="settings_smart_speech_api_reason_not_found">接口地址或模型名不对</string>
+    <string name="settings_smart_speech_api_reason_server">服务端出错</string>
+    <string name="settings_smart_speech_api_reason_unknown">原因不明</string>
+    <string name="settings_smart_speech_api_status_unsupported">离线版不支持在线校正</string>
+    <string name="settings_smart_speech_api_status_https">接口地址须使用 HTTPS</string>
+    <string name="settings_smart_speech_api_status_missing_key">未填写密钥</string>
+    <string name="settings_smart_speech_api_status_missing_model">未填写模型</string>
+    <string name="settings_smart_speech_api_test_action">检测连接</string>
+
+    <string name="settings_smart_speech_online_section">在线语音</string>
+    <string name="settings_smart_speech_api_edit">修改接口配置</string>
+    <string name="settings_smart_speech_api_hide">收起接口配置</string>
+    <string name="settings_smart_speech_api_app_id_label" translatable="false">App ID</string>
+    <string name="settings_smart_speech_api_key_short_label" translatable="false">API Key</string>
+    <string name="settings_smart_speech_api_token_label" translatable="false">Access Token</string>
+    <string name="settings_smart_speech_api_model_label">模型名</string>
+    <string name="settings_smart_speech_api_resource_id_label">资源 ID</string>
+    <string name="settings_smart_speech_api_body_label">自定义 POST 请求体（可选）</string>
+    <string name="settings_smart_speech_api_body_hint">留空沿用服务商格式。自定义时填完整地址，JSON 里可用 {{audio}}、{{model}} 和 {{language}}</string>
+    <string name="settings_smart_speech_api_text_path_label">响应文字路径（可选）</string>
+    <string name="settings_smart_speech_api_text_path_placeholder">例如 data.text</string>
+    <string name="settings_smart_speech_api_note_volcengine">新版填 API Key。旧版在接口设置里填 App ID 和 Access Token。</string>
+    <string name="settings_smart_speech_api_note">密钥保存在本机。检测连接会向所选服务发送一秒测试静音。</string>
+    <string name="settings_smart_speech_route_builtin_title">上面填的接口</string>
+    <string name="settings_smart_speech_route_builtin_summary">在线语音用这一路</string>
+    <string name="settings_smart_speech_route_switch_summary">点击切换语音服务</string>
+    <string name="settings_smart_speech_route_in_use">正在用</string>
+    <string name="settings_smart_speech_plugin_switch_prompt">点击切换到此插件</string>
+    <string name="settings_smart_speech_plugin_active">当前在线语音插件</string>
+    <string name="settings_smart_speech_plugin_configure">需要在「扩展 › 插件」里打开插件设置，填好服务接口</string>
+    <string name="settings_smart_speech_online_prefer_title">优先使用在线语音</string>
+    <string name="settings_smart_speech_online_prefer_summary">在线识别失败时改用本地模型</string>
+
+    <!-- 键盘语音起不来时的提示（Batch 6F2）：每条说清原因和下一步 -->
+    <string name="settings_smart_speech_problem_model_missing"><xliff:g id="language">%1$s</xliff:g>语音模型还没下载好，下载好才能说话。前往设置</string>
+    <string name="settings_smart_speech_problem_language_unsupported">现在选的语音模型不支持<xliff:g id="language">%1$s</xliff:g>，换一个支持的模型。前往设置</string>
+    <string name="settings_smart_speech_problem_language_switch_failed">没能切换到<xliff:g id="language">%1$s</xliff:g>，换一个已下载的模型。前往设置</string>
+    <string name="settings_smart_speech_problem_load_failed">语音模型加载出错，文件可能坏了，删掉重新下载这个模型。前往设置</string>
+    <string name="settings_smart_speech_problem_runtime_missing">语音识别运行库加载不了，重新安装 CyIME 再试；还不行把手机型号反馈给我们</string>
+    <string name="settings_smart_speech_problem_service_unavailable">语音服务没能启动：系统可能拦了 CyIME 在后台启动，在手机设置里允许 CyIME 自启动、后台运行后再试</string>
+    <string name="settings_smart_speech_problem_process_died">加载语音模型时进程意外退出。关闭部分应用释放内存；还不行重新下载语音模型。前往设置</string>
+    <string name="settings_smart_speech_problem_local_off">本地语音已关闭，又没有能用的在线语音。前往设置</string>
+    <string name="settings_smart_speech_problem_not_ready">语音没能准备好：本地语音模型还没下载好，或在线语音没配置。前往设置</string>
+    <string name="settings_smart_speech_problem_unknown">语音引擎启动失败。重试一次；还不行检查语音模型是否下载完整。前往设置</string>
+    <string name="settings_smart_speech_problem_language_not_marked">当前方案未标注语言，在「已安装的方案」里给它选语言</string>
+    <string name="settings_smart_speech_problem_no_recognizer">暂时没有<xliff:g id="language">%1$s</xliff:g>语音识别</string>
+    <string name="settings_smart_speech_problem_model_not_downloaded">所选<xliff:g id="language">%1$s</xliff:g>语音模型还没下载完整，在模型管理里下载。前往设置</string>
+    <string name="settings_smart_speech_problem_no_supported_model">没装能认<xliff:g id="language">%1$s</xliff:g>的语音模型，在模型管理里下载 SenseVoice。前往设置</string>
+    <string name="settings_smart_speech_problem_online_plugin_language">当前在线语音插件不支持<xliff:g id="language">%1$s</xliff:g>，改用本机多语言模型</string>
+    <string name="settings_smart_speech_problem_microphone_unavailable">麦克风打不开：检查 CyIME 的录音权限，或关掉正在用麦克风的应用</string>
+    <string name="settings_smart_speech_problem_microphone_start_failed">麦克风没能开始录音：可能被其他应用占用，或没有录音权限</string>
+    <string name="settings_smart_speech_problem_engine_busy">语音引擎准备时间过长，已停止录音，重试一次</string>
+    <string name="settings_smart_speech_problem_recording_stopped">录音已停止</string>
+    <string name="settings_smart_speech_problem_online_failed">在线语音失败，本地模型也没能识别</string>
+    <string name="settings_smart_speech_notice_online_fallback">在线语音没识别出来，这次已改用本地模型</string>
+    <string name="settings_smart_speech_notice_online_partial">在线语音未能定稿，已保留断开前识别到的文字</string>
+    <string name="settings_smart_speech_provider_local">本地离线语音</string>
+    <string name="settings_smart_speech_provider_unconfigured">未配置</string>
+    <string name="settings_smart_speech_default_recognizer_name">语音识别</string>
+
+    <!-- 手写页 / 手写训练 / 贡献手写样本（Batch 6C1） -->
+    <string name="settings_smart_handwriting_models_section">手写模型</string>
+    <string name="settings_smart_handwriting_models_installed_title">已安装的手写模型</string>
+    <string name="settings_smart_handwriting_models_installed_summary">切换或删除手写模型</string>
+    <string name="settings_smart_handwriting_improve_section">改进手写</string>
+    <string name="settings_smart_handwriting_training_title">手写训练</string>
+    <string name="settings_smart_handwriting_training_summary">按题写字，导出训练或贡献给作者</string>
+    <string name="settings_smart_handwriting_contribute_title">贡献手写样本</string>
+    <string name="settings_smart_handwriting_contribute_summary">按题写字，分享或上传给作者训练手写模型</string>
+
+    <string name="settings_smart_handwriting_exit_content_desc">退出</string>
+    <string name="settings_smart_handwriting_switch_bank_content_desc">切换题库</string>
+    <string name="settings_smart_handwriting_bank_missing">未安装题库</string>
+    <string name="settings_smart_handwriting_bank_contribute_summary">分享或上传给作者</string>
+    <string name="settings_smart_handwriting_more_content_desc">更多</string>
+    <string name="settings_smart_handwriting_share_samples_action">分享样本文件</string>
+    <string name="settings_smart_handwriting_export_samples_action">导出到下载目录</string>
+    <string name="settings_smart_handwriting_clear_all_action">清空全部样本</string>
+    <string name="settings_smart_handwriting_change_text_action">换一段文字</string>
+    <string name="settings_smart_handwriting_delete_char_samples_action">删除此字的样本</string>
+    <string name="settings_smart_handwriting_import_formula_action">导入公式题库(CSV)</string>
+    <string name="settings_smart_handwriting_import_bank_action">导入题库文件(.tsv)</string>
+    <string name="settings_smart_handwriting_import_backup_action">导入样本备份(.jsonl)</string>
+    <string name="settings_smart_handwriting_use_builtin_model_action">换回内置手写模型</string>
+    <string name="settings_smart_handwriting_use_personal_model_action">换成个人手写模型</string>
+
+    <string name="settings_smart_handwriting_progress_question">第 <xliff:g id="number">%1$d</xliff:g> 题</string>
+    <string name="settings_smart_handwriting_progress_saved">已存 <xliff:g id="count">%1$d</xliff:g></string>
+    <string name="settings_smart_handwriting_progress_line"><xliff:g id="position">%1$d</xliff:g>/<xliff:g id="total">%2$d</xliff:g> · 已存 <xliff:g id="count">%3$d</xliff:g></string>
+
+    <string name="settings_smart_handwriting_loading">正在载入题库…</string>
+    <string name="settings_smart_handwriting_formula_empty">还没有导入公式题库</string>
+    <string name="settings_smart_handwriting_import_formula_short_action">导入 CSV(file_name,LaTeX)</string>
+    <string name="settings_smart_handwriting_bank_empty_title">未安装此题库</string>
+    <string name="settings_smart_handwriting_bank_empty_note">题库要单独导入：在电脑上生成 .tsv 文件，传到手机后选它，或换一个题库。</string>
+    <string name="settings_smart_handwriting_pick_bank_file_action">选择题库文件</string>
+    <string name="settings_smart_handwriting_missed_empty">暂无识别错误记录。认错后跳过的字会自动来到这里。</string>
+    <string name="settings_smart_handwriting_paragraph_hint">粘贴或输入一段话</string>
+    <string name="settings_smart_handwriting_own_hint">想写的字或词，空格隔开</string>
+    <string name="settings_smart_handwriting_start_action">开始</string>
+    <string name="settings_smart_handwriting_bank_empty_prompts">此分类暂无题目</string>
+    <string name="settings_smart_handwriting_tag_pasted">粘贴的题</string>
+    <string name="settings_smart_handwriting_tag_derivation">推导 · 整段写完</string>
+    <string name="settings_smart_handwriting_tag_long">长句 · 整句写完</string>
+    <plurals name="settings_smart_handwriting_written_times">
+        <item quantity="other">这题已写 <xliff:g id="count">%1$d</xliff:g> 次</item>
+    </plurals>
+    <plurals name="settings_smart_handwriting_missed_hint">
+        <item quantity="other">认错 <xliff:g id="count">%1$d</xliff:g> 次，上次认成「<xliff:g id="wrong">%2$s</xliff:g>」</item>
+    </plurals>
+    <string name="settings_smart_handwriting_check_wrong">认成了「<xliff:g id="wrong">%1$s</xliff:g>」，再写一遍，写到认对为止</string>
+    <plurals name="settings_smart_handwriting_check_retries">
+        <item quantity="other">又认成了「<xliff:g id="wrong">%1$s</xliff:g>」，再写一遍（已重写 <xliff:g id="count">%2$d</xliff:g> 遍）</item>
+    </plurals>
+
+    <string name="settings_smart_handwriting_pen_hint">正在用笔：手指不会在画板上写字，插回笔或重新进入可恢复</string>
+    <string name="settings_smart_handwriting_pen_only_hint">刚才用笔写过，手指不在画板上写字（防手掌误触）。继续用笔写，或把笔插回去后用手指写</string>
+    <string name="settings_smart_handwriting_empty_board_hint">先在框里写「<xliff:g id="prompt">%1$s</xliff:g>」再点下一题；不想写这题就点「跳过」</string>
+    <string name="settings_smart_handwriting_next_action">下一题</string>
+    <string name="settings_smart_handwriting_save_and_check_action">保存并识别</string>
+    <string name="settings_smart_handwriting_previous_action">上一题</string>
+    <string name="settings_smart_handwriting_undo_content_desc">撤销</string>
+    <string name="settings_smart_handwriting_rewrite_action">重写</string>
+
+    <string name="settings_smart_handwriting_share_contribute_chooser">分享手写样本</string>
+    <string name="settings_smart_handwriting_share_training_chooser">分享训练样本</string>
+    <string name="settings_smart_handwriting_clear_dialog_title">清空全部样本？</string>
+    <string name="settings_smart_handwriting_clear_dialog_body">已保存的 <xliff:g id="count">%1$d</xliff:g> 条样本会被删除，没导出的就找不回来了。</string>
+
+    <string name="settings_smart_handwriting_choice_label">写什么</string>
+    <string name="settings_smart_handwriting_choice_content_desc">选择写什么</string>
+    <string name="settings_smart_handwriting_choice_new_batch_action">换一批</string>
+    <string name="settings_smart_handwriting_choice_random">随机</string>
+    <string name="settings_smart_handwriting_choice_common">常用字</string>
+    <string name="settings_smart_handwriting_choice_rare">少用字</string>
+    <string name="settings_smart_handwriting_choice_words">词语</string>
+    <string name="settings_smart_handwriting_choice_latin">英文字母</string>
+    <string name="settings_smart_handwriting_choice_kana">假名</string>
+    <string name="settings_smart_handwriting_choice_japanese">日文汉字</string>
+    <string name="settings_smart_handwriting_choice_symbol">数学符号</string>
+    <string name="settings_smart_handwriting_choice_formula">公式</string>
+    <string name="settings_smart_handwriting_choice_paragraph">一段话</string>
+    <string name="settings_smart_handwriting_choice_own">自己输入</string>
+    <string name="settings_smart_handwriting_choice_random_note">字、词、少用字穿插，每人不同</string>
+    <string name="settings_smart_handwriting_choice_latin_note">大小写字母和数字</string>
+    <string name="settings_smart_handwriting_choice_kana_note">平假名、片假名</string>
+    <string name="settings_smart_handwriting_choice_japanese_note">日语常用汉字</string>
+    <string name="settings_smart_handwriting_choice_formula_note">一整条公式写完再点下一题</string>
+    <string name="settings_smart_handwriting_choice_paragraph_note">粘贴或输入一段话，逐字写</string>
+    <string name="settings_smart_handwriting_choice_own_note">想写的字或词，空格隔开</string>
+
+    <string name="settings_smart_handwriting_contribute_how_to">照着上方的字在框里写，点「下一题」保存。写几条就能上传。</string>
+    <plurals name="settings_smart_handwriting_status_uploaded">
+        <item quantity="other">已写 <xliff:g id="total">%1$d</xliff:g> 条，都已上传</item>
+    </plurals>
+    <plurals name="settings_smart_handwriting_status_pending">
+        <item quantity="other">已写 <xliff:g id="total">%1$d</xliff:g> 条，<xliff:g id="pending">%2$d</xliff:g> 条还没上传</item>
+    </plurals>
+    <string name="settings_smart_handwriting_upload_action">上传</string>
+    <string name="settings_smart_handwriting_uploading_action">上传中…</string>
+
+    <string name="settings_smart_handwriting_license_dialog_title">样本的用途</string>
+    <string name="settings_smart_handwriting_consent_text">分享或上传的是贡献页选定的手写样本，包括题目、笔迹与时间、画布、识别结果（如有）、随机书写人编号、机型和应用版本。上传由魔搭接收，日常输入不会随样本发送。</string>
+    <string name="settings_smart_handwriting_license_text">我有权贡献这些样本，同意按 CC0 1.0 将其贡献至公共领域。样本可公开，任何人可复制、修改、再发布或商用。已经授予的许可无法撤回。</string>
+    <string name="settings_smart_handwriting_license_read_action">阅读 CC0 1.0 条款</string>
+    <string name="settings_smart_handwriting_license_agree_action">同意</string>
+    <string name="settings_smart_handwriting_license_decline_action">暂不贡献</string>
+
+    <string name="settings_smart_handwriting_bank_formula">公式</string>
+    <string name="settings_smart_handwriting_bank_japanese">日语句子</string>
+    <string name="settings_smart_handwriting_bank_english">英语</string>
+    <string name="settings_smart_handwriting_bank_kana">假名</string>
+    <string name="settings_smart_handwriting_bank_latin">英文字母</string>
+    <string name="settings_smart_handwriting_bank_symbol">数学符号</string>
+    <string name="settings_smart_handwriting_bank_chinese">中文汉字</string>
+    <string name="settings_smart_handwriting_bank_text">自己的文字</string>
+    <string name="settings_smart_handwriting_bank_missed">认错的字</string>
+    <string name="settings_smart_handwriting_bank_imported_formula">导入公式</string>
+    <string name="settings_smart_handwriting_bank_random_formula">随机公式</string>
+    <string name="settings_smart_handwriting_type_kana">假名</string>
+    <string name="settings_smart_handwriting_type_latin">英文字母</string>
+    <string name="settings_smart_handwriting_type_symbol">数学符号</string>
+    <string name="settings_smart_handwriting_type_formula">公式</string>
+    <string name="settings_smart_handwriting_type_japanese">日语</string>
+    <string name="settings_smart_handwriting_type_english">英语</string>
+    <string name="settings_smart_handwriting_type_chinese">中文汉字</string>
+    <string name="settings_smart_handwriting_type_custom">自定义</string>
+
+    <string name="settings_smart_handwriting_own_too_long">每个最多 <xliff:g id="max">%1$d</xliff:g> 个字，用空格分开</string>
+    <plurals name="settings_smart_handwriting_own_too_long_skipped">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 个超过 <xliff:g id="max">%2$d</xliff:g> 个字，没有出题</item>
+    </plurals>
+    <string name="settings_smart_handwriting_own_empty">先输入想写的字或词</string>
+    <string name="settings_smart_handwriting_paragraph_empty">先粘贴或输入一段话</string>
+    <string name="settings_smart_handwriting_clipboard_empty">剪贴板里没有文字</string>
+    <string name="settings_smart_handwriting_no_char_samples">此字暂无样本</string>
+    <plurals name="settings_smart_handwriting_samples_deleted">
+        <item quantity="other">已删除「<xliff:g id="prompt">%1$s</xliff:g>」的 <xliff:g id="count">%2$d</xliff:g> 个样本</item>
+    </plurals>
+    <string name="settings_smart_handwriting_save_failed">保存失败，再试一次</string>
+    <string name="settings_smart_handwriting_switched_personal">已换成个人手写模型</string>
+    <string name="settings_smart_handwriting_switched_builtin">已换回内置手写模型</string>
+    <string name="settings_smart_handwriting_round_done_training">这一组写完一轮了，从头再来</string>
+    <string name="settings_smart_handwriting_round_done_typed">填的内容写完一轮了，可以上传，或者点「换一批」</string>
+    <string name="settings_smart_handwriting_round_done_contribute">全部写完了，点上方「上传」交给作者</string>
+    <string name="settings_smart_handwriting_formula_import_empty">没有读到公式，确认是 file_name,LaTeX 两列的 CSV</string>
+    <plurals name="settings_smart_handwriting_formula_imported">
+        <item quantity="other">已导入 <xliff:g id="count">%1$d</xliff:g> 道公式题，导入题库共 <xliff:g id="total">%2$d</xliff:g> 道</item>
+    </plurals>
+    <string name="settings_smart_handwriting_import_failed">导入失败，确认文件后再试</string>
+    <string name="settings_smart_handwriting_bank_import_none">没有可用的题库文件</string>
+    <plurals name="settings_smart_handwriting_bank_imported">
+        <item quantity="other">已导入 <xliff:g id="count">%1$d</xliff:g> 个题库文件</item>
+    </plurals>
+    <string name="settings_smart_handwriting_backup_import_none">没有新样本：文件不是样本备份，或这些样本已经在了</string>
+    <plurals name="settings_smart_handwriting_backup_imported">
+        <item quantity="other">已导入 <xliff:g id="count">%1$d</xliff:g> 条样本</item>
+    </plurals>
+    <string name="settings_smart_handwriting_formula_model_needed">英文、日语手写还要在「模型管理」下载公式手写模型</string>
+    <string name="settings_smart_handwriting_unavailable_unspecified">当前方案未标注语言，请在「已安装的方案」里给它选语言后再手写</string>
+    <string name="settings_smart_handwriting_unavailable_language">暂不支持<xliff:g id="language">%1$s</xliff:g>手写，请先切换到中文</string>
+    <string name="settings_smart_handwriting_unavailable_formula">需先下载公式手写模型：设置 › 扩展 › 模型</string>
+    <string name="settings_smart_handwriting_unavailable_formula_language"><xliff:g id="language">%1$s</xliff:g>手写需先在 设置 › 扩展 › 模型 下载「公式手写模型」</string>
+    <string name="settings_smart_handwriting_missing_model">请先下载手写模型</string>
+    <string name="settings_smart_handwriting_no_samples">还没有样本</string>
+    <string name="settings_smart_handwriting_cleared">已清空样本</string>
+    <string name="settings_smart_handwriting_exported">已导出 <xliff:g id="count">%1$d</xliff:g> 条到 <xliff:g id="path">%2$s</xliff:g></string>
+    <string name="settings_smart_handwriting_export_failed">导出失败，再试一次</string>
+    <plurals name="settings_smart_handwriting_uploaded">
+        <item quantity="other">已上传 <xliff:g id="count">%1$d</xliff:g> 条</item>
+    </plurals>
+    <plurals name="settings_smart_handwriting_upload_held">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 条太长，服务器收不了；可以用「分享样本文件」发给作者</item>
+    </plurals>
+    <string name="settings_smart_handwriting_upload_no_new">没有新写的样本</string>
+    <string name="settings_smart_handwriting_upload_failed">上传失败，可以改用「分享」发给作者</string>
+    <string name="settings_smart_handwriting_upload_failed_http">上传失败（HTTP <xliff:g id="code">%1$d</xliff:g>），可以改用「分享」发给作者</string>
+    <string name="settings_smart_handwriting_upload_sleeping">服务器在启动，过一分钟再试</string>
+    <string name="settings_smart_handwriting_upload_too_large">样本太多，先分享文件</string>
+    <string name="settings_smart_handwriting_upload_not_ready">还不能上传</string>
+
+    <!-- 贡献滑行轨迹（Batch 6C2） -->
+    <string name="settings_smart_glide_contribute_title">贡献滑行轨迹</string>
+    <string name="settings_smart_glide_contribute_summary">出题后用键盘正常滑，自愿上传给作者改进滑行识别。</string>
+    <string name="settings_smart_glide_mode_english_title">英文 26 键</string>
+    <string name="settings_smart_glide_mode_chinese_title">中文 26 键</string>
+    <string name="settings_smart_glide_mode_nine_title">九键</string>
+    <string name="settings_smart_glide_mode_off_hint"><xliff:g id="mode">%1$s</xliff:g>没开</string>
+    <string name="settings_smart_glide_mode_on_required_summary">打开后键盘滑动才归滑行</string>
+    <string name="settings_smart_glide_exit_content_desc">退出</string>
+    <string name="settings_smart_glide_switch_keyboard_content_desc">切换键盘</string>
+    <string name="settings_smart_glide_progress">第 <xliff:g id="number">%1$d</xliff:g> 题 · 已滑 <xliff:g id="count">%2$d</xliff:g> 条</string>
+    <plurals name="settings_smart_glide_accepted">
+        <item quantity="other">已滑 <xliff:g id="count">%1$d</xliff:g> 条</item>
+    </plurals>
+
+    <string name="settings_smart_glide_auto_title">自动贡献</string>
+    <string name="settings_smart_glide_auto_summary">上传题目、布局和轨迹，改进滑行识别；关闭后丢弃待传</string>
+    <string name="settings_smart_glide_consent_text">开启后，本页滑的题目、布局、键盘比例、轨迹坐标与时间、随机编号和应用版本会自动发往魔搭。关闭或退出后停止贡献，平时打字的滑行不会上传。</string>
+
+    <string name="settings_smart_glide_choice_label">滑什么</string>
+    <string name="settings_smart_glide_choice_content_desc">选择滑什么</string>
+    <string name="settings_smart_glide_choice_random">随机</string>
+    <string name="settings_smart_glide_choice_own">自己输入</string>
+    <string name="settings_smart_glide_choice_random_note">常用词，每人不同</string>
+    <string name="settings_smart_glide_choice_own_note">输入想滑的词</string>
+    <string name="settings_smart_glide_choice_new_batch_action">换一批</string>
+    <string name="settings_smart_glide_own_hint_english">输入想滑的英文词，空格隔开</string>
+    <string name="settings_smart_glide_own_hint">输入想滑的词，汉字或拼音，空格隔开</string>
+    <string name="settings_smart_glide_start_action">开始</string>
+    <plurals name="settings_smart_glide_own_unknown">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 个查不到，改输拼音或英文</item>
+    </plurals>
+    <plurals name="settings_smart_glide_own_too_long">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 个太长，没有出题</item>
+    </plurals>
+    <string name="settings_smart_glide_own_empty">先输入想滑的词</string>
+
+    <string name="settings_smart_glide_loading">正在出题…</string>
+    <string name="settings_smart_glide_prompt">滑出 <xliff:g id="letters">%1$s</xliff:g></string>
+    <string name="settings_smart_glide_prompt_labeled">滑出 <xliff:g id="letters">%1$s</xliff:g>（<xliff:g id="word">%2$s</xliff:g>）</string>
+    <string name="settings_smart_glide_field_hint">在这里用键盘滑</string>
+    <string name="settings_smart_glide_tip_english">把键盘换成英文 26 键，从题目第一个字母滑到最后一个字母。</string>
+    <string name="settings_smart_glide_tip_chinese">把键盘换成中文全拼 26 键，从题目第一个字母滑到最后一个字母。</string>
+    <string name="settings_smart_glide_tip_nine">把键盘换成九键，从第一个字母的键滑到最后一个字母的键。</string>
+    <string name="settings_smart_glide_wrong_layout">现在是<xliff:g id="current">%1$s</xliff:g>，这一页要<xliff:g id="needed">%2$s</xliff:g>。</string>
+    <string name="settings_smart_glide_missed">没算上：从 <xliff:g id="first">%1$s</xliff:g> 滑到 <xliff:g id="last">%2$s</xliff:g>。</string>
+    <string name="settings_smart_glide_pending_full">待传已满，先重试上传或关掉贡献。</string>
+    <string name="settings_smart_glide_upload_failed">上传失败</string>
+    <string name="settings_smart_glide_upload_unconfirmed">接收端未确认上传（<xliff:g id="code">%1$d</xliff:g>）</string>
+    <string name="settings_smart_glide_status">已上传 <xliff:g id="uploaded">%1$d</xliff:g> 条，待传 <xliff:g id="pending">%2$d</xliff:g> 条</string>
+    <string name="settings_smart_glide_retry_action">重试上传</string>
 </resources>

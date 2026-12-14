@@ -24,17 +24,26 @@ class JsonCellDictionaryTest {
     }
 
     @Test fun `rejects wrong language format control characters and missing syllables`() {
-        for (bad in listOf(valid.replace("\"zh\"", "\"ja\""), valid.replace("\"pinyin\"", "\"romaji\""),
-            valid.replace("dictionary.v1", "dictionary.v2"), valid.replace("yin hang", "yin"),
-            valid.replace("银行", "银\\n行"), valid.replace("yin hang", "yin1 hang2"),
-            valid.dropLast(1))) {
-            assertThrows(Exception::class.java) { JsonCellDictionary.parse(bad.toByteArray()) }
+        val cases = listOf(
+            valid.replace("\"zh\"", "\"ja\"") to CellDictionaryFailure.Reason.WRONG_CONTENT,
+            valid.replace("\"pinyin\"", "\"romaji\"") to CellDictionaryFailure.Reason.WRONG_CONTENT,
+            valid.replace("dictionary.v1", "dictionary.v2") to CellDictionaryFailure.Reason.UNSUPPORTED_FORMAT,
+            valid.replace("yin hang", "yin") to CellDictionaryFailure.Reason.ENTRY_BROKEN,
+            valid.replace("银行", "银\\n行") to CellDictionaryFailure.Reason.ENTRY_BROKEN,
+            valid.replace("yin hang", "yin1 hang2") to CellDictionaryFailure.Reason.ENTRY_BROKEN,
+            valid.dropLast(1) to CellDictionaryFailure.Reason.DATA_BROKEN,
+        )
+        for ((bad, reason) in cases) {
+            assertEquals(reason, assertThrows(CellDictionaryFailure::class.java) {
+                JsonCellDictionary.parse(bad.toByteArray())
+            }.reason)
         }
     }
 
     @Test fun `raw model reply cannot bypass the export and validation stage`() {
         val reply = """{"format":"cyime.lexicon.v1","entries":[{"word":"银行","pinyin":"yin2 xing2"}]}"""
-        assertThrows(Exception::class.java) { JsonCellDictionary.parse(reply.toByteArray()) }
+        assertEquals(CellDictionaryFailure.Reason.DATA_BROKEN,
+            assertThrows(CellDictionaryFailure::class.java) { JsonCellDictionary.parse(reply.toByteArray()) }.reason)
     }
 
     /** Optional local integration corpus, produced by real Cline calls; tests never call the API. */

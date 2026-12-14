@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.twotone.Upload
 import androidx.compose.material.icons.twotone.Gesture
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,8 +19,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.glide.GlideSampleRecorder
 import com.kingzcheung.xime.handwriting.training.ContributePromptDeck
 import com.kingzcheung.xime.handwriting.training.HandwritingContribution
@@ -73,7 +75,7 @@ private suspend fun uploadPractice(context: Context, samples: List<String>) {
                     if (it.isSuccessful && receipt?.optBoolean("ok") == true && receipt.optInt("count") == samples.size)
                         result.resume(Unit)
                     else result.resumeWithException(IOException(receipt?.optString("error")?.takeIf(String::isNotBlank)
-                        ?: "接收端未确认上传（${it.code}）"))
+                        ?: context.getString(R.string.settings_smart_glide_upload_unconfirmed, it.code)))
                 }
             }
         })
@@ -83,13 +85,14 @@ private suspend fun uploadPractice(context: Context, samples: List<String>) {
 /**
  * 「贡献滑行轨迹」页的三种键盘（用户 11-09：顶上选模式，跟手写贡献一样）。[layout] 是上传样本里的 layout，
  * 和原来练习板的一样（26 键中英文都是 qwerty）。题目见 [deck]；[prompts] 只在词表读不到时用。
+ * 名字、提示在 [GlideStrings] 里按资源取，这里只留数据层的键。
  */
-internal enum class GlideContributeMode(val title: String, val layout: String, val switchTitle: String, val prompts: List<String>) {
-    English("英文 26 键", "qwerty", "英文滑行",
+internal enum class GlideContributeMode(val layout: String, val prompts: List<String>) {
+    English("qwerty",
         listOf("hello", "world", "good", "after", "thanks", "people", "because", "think")),
-    Chinese("中文 26 键", "qwerty", "中文滑行",
+    Chinese("qwerty",
         listOf("nihao", "shuru", "women", "xihuan", "jintian", "pengyou", "shijian", "zhongguo")),
-    Nine("九键", "t9", "九键滑行",
+    Nine("t9",
         listOf("nihao", "shuru", "women", "xihuan", "jintian", "pengyou", "shijian", "zhongguo"));
 
     fun on(prefs: KeyboardInputPreferences): Boolean = when (this) {
@@ -145,12 +148,6 @@ internal enum class GlideContributeMode(val title: String, val layout: String, v
     /** 自己输入的题；没填过为空。在 IO 线程调用。 */
     fun ownDeck(context: Context): List<ContributePromptDeck.GlidePrompt> =
         ownText(context).takeIf { it.isNotBlank() }?.let { parseOwn(context, it).prompts }.orEmpty()
-
-    val keyboardHint: String get() = when (this) {
-        English -> "把键盘换成英文 26 键，从题目第一个字母滑到最后一个字母。"
-        Chinese -> "把键盘换成中文全拼 26 键，按全拼滑，从第一个字母滑到最后一个字母。"
-        Nine -> "把键盘换成九键，从题目第一个字母的键滑到最后一个字母的键。"
-    }
 }
 
 private const val GLIDE_PREFS = "glide_contribute"
@@ -166,8 +163,8 @@ private fun glidePinyin(context: Context): (String) -> String? = glidePinyinCach
     }
 }.getOrElse { { _: String -> null } }.also { glidePinyinCache = it }
 
-/** 滑什么：每人随机，或者自己输入（用户 11-12：要能自己选）。 */
-internal enum class GlideChoice(val title: String) { Random("随机"), Own("自己输入") }
+/** 滑什么：每人随机，或者自己输入（用户 11-12：要能自己选）。名字见 [GlideChoice.labelRes]。 */
+internal enum class GlideChoice { Random, Own }
 
 private fun glideChoice(context: Context): GlideChoice {
     val name = context.getSharedPreferences(GLIDE_PREFS, Context.MODE_PRIVATE).getString("choice", null)
@@ -184,8 +181,9 @@ private fun setGlideChoice(context: Context, choice: GlideChoice) {
  */
 @Composable
 internal fun GlidePracticeItem(onOpen: () -> Unit) {
-    SettingsItem(Icons.TwoTone.Gesture, "贡献滑行轨迹", "给改进滑行识别收集数据：出题后用键盘正常滑，自愿上传到魔搭。",
-        onOpen, showArrow = true)
+    SettingsItem(Icons.TwoTone.Gesture, R.string.settings_smart_glide_contribute_title,
+        R.string.settings_smart_glide_contribute_summary, searchKey = SettingsAnchors.GlideContributePage,
+        onClick = onOpen, showArrow = true)
 }
 
 /**
@@ -241,9 +239,14 @@ internal fun GlideContributeScreen(
         if (focusedRound != round || prompt.isEmpty()) return@rememberUpdatedState
         val sample = if (stroke.layout == mode.layout) GlideSampleRecorder.sample(stroke, prompt) else null
         when {
-            stroke.layout != mode.layout -> { hint = "现在是${if (stroke.layout == "t9") "九键" else "26 键"}，这一页要${mode.title}。" }
-            sample == null -> { hint = "没算上：请从 ${prompt.first()} 滑到 ${prompt.last()}。" }
-            enabled && pending.size >= 40 -> { hint = "待传已满，请先重试上传或关闭贡献。" }
+            stroke.layout != mode.layout -> {
+                hint = context.getString(R.string.settings_smart_glide_wrong_layout,
+                    context.getString(glideLayoutTitleRes(stroke.layout)), context.getString(mode.titleRes()))
+            }
+            sample == null -> {
+                hint = context.getString(R.string.settings_smart_glide_missed, prompt.first(), prompt.last())
+            }
+            enabled && pending.size >= 40 -> { hint = context.getString(R.string.settings_smart_glide_pending_full) }
             else -> {
                 if (enabled) pending.add(sample)
                 accepted++
@@ -271,7 +274,7 @@ internal fun GlideContributeScreen(
                 pending.removeAll(batch.toSet())
                 uploaded += batch.size
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { error = e.message ?: "上传失败"; break }
+            catch (e: Exception) { error = e.message ?: context.getString(R.string.settings_smart_glide_upload_failed); break }
         }
     }
 
@@ -279,45 +282,65 @@ internal fun GlideContributeScreen(
         Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = 12.dp)
             .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // 顶栏：退出、键盘切换（同手写贡献的题库切换）、第几题
+            // 顶栏：退出、键盘切换（同手写贡献的题库切换）、第几题
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "退出") }
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.settings_smart_glide_exit_content_desc))
+                }
                 Box {
                     TextButton(onClick = { modeMenu = true }, modifier = Modifier.testTag("glide-contribute-mode")) {
-                        Text(mode.title, fontSize = 16.sp)
-                        Icon(Icons.Filled.ArrowDropDown, contentDescription = "切换键盘")
+                        Text(stringResource(mode.titleRes()), fontSize = 16.sp)
+                        Icon(Icons.Filled.ArrowDropDown,
+                            contentDescription = stringResource(R.string.settings_smart_glide_switch_keyboard_content_desc))
                     }
                     CompactDropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
-                        for (m in GlideContributeMode.entries) CompactMenuRow(label = m.title, selected = m == mode,
-                            supportingText = if (m.on(settings)) null else "${m.switchTitle}没开",
+                        for (m in GlideContributeMode.entries) CompactMenuRow(label = stringResource(m.titleRes()),
+                            selected = m == mode,
+                            supportingText = if (m.on(settings)) null
+                            else stringResource(R.string.settings_smart_glide_mode_off_hint, stringResource(m.switchTitleRes())),
                             onClick = { modeMenu = false; if (m != mode) { mode = m; round++; hint = "" } })
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Text(if (deck.isEmpty()) "已滑 $accepted 条" else "第 ${index % deck.size + 1} 题 · 已滑 $accepted 条", fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (deck.isEmpty()) pluralStringResource(R.plurals.settings_smart_glide_accepted, accepted, accepted)
+                    else stringResource(R.string.settings_smart_glide_progress, index % deck.size + 1, accepted),
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
             }
             // 这种键盘的滑行没开时就在这里开，不用跑回设置页。
-            if (!mode.on(settings)) SettingsToggleItem(Icons.TwoTone.Gesture, mode.switchTitle, "要先打开才能滑。",
-                checked = false, onCheckedChange = { settings = mode.with(settings, it); settings.save(context) },
-                lockMessage = com.kingzcheung.xime.ui.keyboard.InputGestureLocks.lockFor(settings,
-                    com.kingzcheung.xime.ui.keyboard.InputGestureLock.Option.GLIDE_TYPING, true)?.message)
-            SettingsToggleItem(Icons.TwoTone.Upload, "自动贡献",
-                "把题目、键盘布局、轨迹和随机贡献编号上传到魔搭，用于改进滑行识别。关闭或退出会丢弃待传轨迹。",
-                enabled, { turnOn ->
+            if (!mode.on(settings)) {
+                val glideLock = com.kingzcheung.xime.ui.keyboard.InputGestureLocks.lockFor(settings,
+                    com.kingzcheung.xime.ui.keyboard.InputGestureLock.Option.GLIDE_TYPING, true)
+                    ?.let { localizedLockMessage(it) }
+                SettingsToggleItem(Icons.TwoTone.Gesture,
+                    titleRes = mode.switchTitleRes(),
+                    subtitleRes = R.string.settings_smart_glide_mode_on_required_summary,
+                    searchKey = mode.searchAnchor(),
+                    checked = false, onCheckedChange = { settings = mode.with(settings, it); settings.save(context) },
+                    lockMessage = glideLock?.first,
+                    lockJumps = glideLock?.second.orEmpty())
+            }
+            SettingsToggleItem(Icons.TwoTone.Upload, titleRes = R.string.settings_smart_glide_auto_title,
+                subtitleRes = R.string.settings_smart_glide_auto_summary,
+                searchKey = SettingsAnchors.GlideAutoContribute,
+                checked = enabled, onCheckedChange = { turnOn ->
                     if (turnOn) showLicense = true else { enabled = false; pending.clear(); error = "" }
                 })
             // 滑什么：随机，或者自己输入的词
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("滑什么", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().settingsSearchAnchor(SettingsAnchors.GlideChoiceRow)) {
+                Text(stringResource(R.string.settings_smart_glide_choice_label), fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Box {
                     TextButton(onClick = { choiceMenu = true }, modifier = Modifier.testTag("glide-contribute-choice")) {
-                        Text(choice.title)
-                        Icon(Icons.Filled.ArrowDropDown, contentDescription = "选择滑什么")
+                        Text(stringResource(choice.labelRes()))
+                        Icon(Icons.Filled.ArrowDropDown,
+                            contentDescription = stringResource(R.string.settings_smart_glide_choice_content_desc))
                     }
                     CompactDropdownMenu(expanded = choiceMenu, onDismissRequest = { choiceMenu = false }) {
-                        for (c in GlideChoice.entries) CompactMenuRow(label = c.title, selected = c == choice,
-                            supportingText = if (c == GlideChoice.Random) "常用词，每人不同" else "输入想滑的词",
+                        for (c in GlideChoice.entries) CompactMenuRow(label = stringResource(c.labelRes()),
+                            selected = c == choice, supportingText = stringResource(c.noteRes()),
                             onClick = {
                                 choiceMenu = false
                                 if (c != choice) { choice = c; setGlideChoice(context, c); round++; hint = "" }
@@ -327,12 +350,14 @@ internal fun GlideContributeScreen(
                 Spacer(Modifier.weight(1f))
                 if (own && deck.isNotEmpty()) TextButton(onClick = {
                     mode.setOwnText(context, ""); ownDraft = ""; ownVersion++; round++; hint = ""
-                }, modifier = Modifier.testTag("glide-contribute-own-clear")) { Text("换一批") }
+                }, modifier = Modifier.testTag("glide-contribute-own-clear")) {
+                    Text(stringResource(R.string.settings_smart_glide_choice_new_batch_action))
+                }
             }
             if (own && ready && deck.isEmpty()) {
                 // 自己输入还没填：先填词，再出题
-                Text(if (mode == GlideContributeMode.English) "输入想滑的英文词，空格隔开"
-                    else "输入想滑的词（汉字或拼音），空格隔开", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(if (mode == GlideContributeMode.English) R.string.settings_smart_glide_own_hint_english
+                    else R.string.settings_smart_glide_own_hint), style = MaterialTheme.typography.bodyMedium)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(ownDraft, { ownDraft = it }, Modifier.weight(1f).testTag("glide-contribute-own-input"),
                         singleLine = true)
@@ -343,24 +368,32 @@ internal fun GlideContributeScreen(
                         scope.launch {
                             val parsed = withContext(Dispatchers.IO) { forMode.parseOwn(context, text) }
                             if (forMode != mode) return@launch
+                            // 回调里不能取 Compose 资源，用同一个上下文按当前语言取
+                            val resources = context.resources
                             hint = listOfNotNull(
-                                "${parsed.unknown} 个查不到，请改输拼音或英文".takeIf { parsed.unknown > 0 },
-                                "${parsed.tooLong} 个太长".takeIf { parsed.tooLong > 0 },
-                            ).joinToString("；")
-                            if (parsed.prompts.isEmpty()) { if (hint.isEmpty()) hint = "先输入想滑的词"; return@launch }
+                                if (parsed.unknown > 0) resources.getQuantityString(
+                                    R.plurals.settings_smart_glide_own_unknown, parsed.unknown, parsed.unknown) else null,
+                                if (parsed.tooLong > 0) resources.getQuantityString(
+                                    R.plurals.settings_smart_glide_own_too_long, parsed.tooLong, parsed.tooLong) else null,
+                            ).joinToString("\n")
+                            if (parsed.prompts.isEmpty()) {
+                                if (hint.isEmpty()) hint = context.getString(R.string.settings_smart_glide_own_empty)
+                                return@launch
+                            }
                             mode.setOwnText(context, text)
                             ownVersion++
                             round++
                         }
-                    }) { Text("开始") }
+                    }) { Text(stringResource(R.string.settings_smart_glide_start_action)) }
                 }
             } else {
                 Text(when {
-                    current == null -> "正在出题…"
-                    current.label.isEmpty() -> "请滑出 $prompt"
-                    else -> "请滑出 $prompt（${current.label}）"
+                    current == null -> stringResource(R.string.settings_smart_glide_loading)
+                    current.label.isEmpty() -> stringResource(R.string.settings_smart_glide_prompt, prompt)
+                    else -> stringResource(R.string.settings_smart_glide_prompt_labeled, prompt, current.label)
                 }, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
-                Text(mode.keyboardHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(mode.keyboardHintRes()), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 key(round) {
                     val thisRound = round
                     var text by remember { mutableStateOf("") }
@@ -369,7 +402,7 @@ internal fun GlideContributeScreen(
                     OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus)
                         .onFocusChanged { if (it.isFocused) focusedRound = thisRound else if (focusedRound == thisRound) focusedRound = -1 }
                         .testTag("glide-contribute-field"),
-                        placeholder = { Text("在这里用键盘滑") }, singleLine = true)
+                        placeholder = { Text(stringResource(R.string.settings_smart_glide_field_hint)) }, singleLine = true)
                     LaunchedEffect(Unit) {
                         runCatching { focus.requestFocus() }
                         keyboard?.show()
@@ -377,15 +410,15 @@ internal fun GlideContributeScreen(
                 }
             }
             if (hint.isNotEmpty()) Text(hint, color = MaterialTheme.colorScheme.error)
-            if (enabled) Text("已上传 $uploaded 条，待传 ${pending.size} 条")
+            if (enabled) Text(stringResource(R.string.settings_smart_glide_status, uploaded, pending.size))
             if (error.isNotBlank()) {
                 Text(error)
-                TextButton(onClick = { error = "" }) { Text("重试上传") }
+                TextButton(onClick = { error = "" }) { Text(stringResource(R.string.settings_smart_glide_retry_action)) }
             }
         }
     }
     if (showLicense) SampleLicenseDialog(
-        "开启后，本页滑的题目、布局、键盘比例、轨迹坐标与时间、随机编号和应用版本会自动发往魔搭。关闭或退出后停止贡献，平时打字的滑行不会上传。",
+        stringResource(R.string.settings_smart_glide_consent_text),
         onDismiss = { showLicense = false },
     ) { showLicense = false; enabled = true }
 }

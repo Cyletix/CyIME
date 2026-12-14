@@ -12,6 +12,8 @@ import android.util.Log
 import android.webkit.WebView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,7 +52,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -89,6 +91,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,6 +109,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.handwriting.training.ContributePromptDeck
 import com.kingzcheung.xime.handwriting.training.BuiltinTrainingPrompts
 import com.kingzcheung.xime.handwriting.training.FormulaGenerator
@@ -226,6 +231,13 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
     private val _events = MutableSharedFlow<TrainingEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<TrainingEvent> = _events
 
+    /** 提示行和顶部消息都在这里取资源，换界面语言后照样是当前语言。 */
+    private fun text(@StringRes id: Int, vararg args: Any): String =
+        getApplication<android.app.Application>().getString(id, *args)
+
+    private fun quantity(@PluralsRes id: Int, count: Int, vararg args: Any): String =
+        getApplication<android.app.Application>().resources.getQuantityString(id, count, *args)
+
     private var misses: List<TrainingMiss> = emptyList()
 
     /** 内置手写模型能认的字；只有单个字且在这里面的题才做识别检查（假名、长句模型不认识，检查没有意义）。 */
@@ -274,7 +286,8 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
         // 日语只出单词和语法点：整句太长，而且没有日语手写模型，单字认不了的话整句也用不上
         TrainingBank.Japanese -> assetBanks[PromptBankFile.Japanese].orEmpty().filter { !it.long && it.kind != "sentence" }
         TrainingBank.English, TrainingBank.Chinese -> assetBanks[assetFor(bank)].orEmpty()
-        TrainingBank.Missed -> misses.map { it.prompt.copy(hint = "认错 ${it.misses} 次，上次认成「${it.lastWrong}」") }
+        TrainingBank.Missed -> misses.map { it.prompt.copy(hint = quantity(
+            R.plurals.settings_smart_handwriting_missed_hint, it.misses, it.misses, it.lastWrong)) }
         TrainingBank.RandomFormula -> randomFormulas
         TrainingBank.ImportedFormula -> formulaBank
         TrainingBank.Contribute -> contributeChoicePrompts()
@@ -372,8 +385,9 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
     fun setOwn(text: String) {
         val own = ContributePromptDeck.ownHandwriting(text)
         if (own.prompts.isEmpty()) {
-            _events.tryEmit(TrainingEvent.Message(
-                if (own.tooLong > 0) "每个最多 ${ContributePromptDeck.MAX_OWN_CHARS} 个字，用空格分开" else "先输入想写的字或词"))
+            _events.tryEmit(TrainingEvent.Message(if (own.tooLong > 0)
+                text(R.string.settings_smart_handwriting_own_too_long, ContributePromptDeck.MAX_OWN_CHARS)
+            else text(R.string.settings_smart_handwriting_own_empty)))
             return
         }
         val app = getApplication<android.app.Application>()
@@ -381,13 +395,14 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
         HandwritingContribution.setPosition(app, ContributePromptDeck.Choice.Own, 0)
         selectBank(TrainingBank.Contribute)
         if (own.tooLong > 0) _events.tryEmit(TrainingEvent.Message(
-            "${own.tooLong} 个超过 ${ContributePromptDeck.MAX_OWN_CHARS} 个字，没有出题"))
+            quantity(R.plurals.settings_smart_handwriting_own_too_long_skipped, own.tooLong, own.tooLong,
+                ContributePromptDeck.MAX_OWN_CHARS)))
     }
 
     /** 「一段话」：换成这段话，从第一个字写起。 */
     fun setParagraph(text: String) {
         if (ContributePromptDeck.paragraph(text).isEmpty()) {
-            _events.tryEmit(TrainingEvent.Message("先粘贴或输入一段话"))
+            _events.tryEmit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_paragraph_empty)))
             return
         }
         val app = getApplication<android.app.Application>()
@@ -427,7 +442,7 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
     fun pasteCustom(text: String?) {
         val value = text?.trim().orEmpty()
         if (value.isEmpty()) {
-            _events.tryEmit(TrainingEvent.Message("剪贴板里没有文字"))
+            _events.tryEmit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_clipboard_empty)))
             return
         }
         _state.update { it.copy(custom = BuiltinTrainingPrompts.custom(value)) }
@@ -437,7 +452,7 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
     fun setText(text: String) {
         val value = text.trim()
         if (textPrompts(value).isEmpty()) {
-            _events.tryEmit(TrainingEvent.Message("先粘贴或输入一段话"))
+            _events.tryEmit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_paragraph_empty)))
             return
         }
         store.textBank = value
@@ -458,7 +473,8 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val removed = withContext(Dispatchers.IO) { store.removeSamples(prompt.id) }
             _state.update { it.copy(counts = it.counts - prompt.id) }
-            _events.emit(TrainingEvent.Message(if (removed == 0) "此字暂无样本" else "已删除「${prompt.label}」的 $removed 个样本"))
+            _events.emit(TrainingEvent.Message(if (removed == 0) text(R.string.settings_smart_handwriting_no_char_samples)
+            else quantity(R.plurals.settings_smart_handwriting_samples_deleted, removed, prompt.label, removed)))
         }
     }
 
@@ -522,7 +538,7 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
             } catch (e: Exception) {
                 Log.e(TRAINING_TAG, "save sample failed", e)
                 FileLogger.e(TRAINING_TAG, "save sample failed", e)
-                _events.emit(TrainingEvent.Message("保存失败：${e.message}"))
+                _events.emit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_save_failed)))
             } finally {
                 _state.update { it.copy(checking = false) }
             }
@@ -562,7 +578,8 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
             val target = _state.value.personalModel != true
             val active = withContext(Dispatchers.IO) { HandwritingEngine.setPersonalModelEnabled(app, target) }
             _state.update { it.copy(personalModel = personalModelState()) }
-            _events.emit(TrainingEvent.Message(if (active) "已换成个人手写模型" else "已换回内置手写模型"))
+            _events.emit(TrainingEvent.Message(if (active) text(R.string.settings_smart_handwriting_switched_personal)
+            else text(R.string.settings_smart_handwriting_switched_builtin)))
         }
     }
 
@@ -595,9 +612,9 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
         savePosition(s.bank, index)
         _state.update { it.copy(index = index) }
         if (wrapped) _events.tryEmit(TrainingEvent.Message(when {
-            !contribute -> "这一组写完一轮了，从头再来"
-            choice.typed -> "填的内容写完一轮了，可以上传，或者点「换一批」"
-            else -> "全部写完了，点上方「上传」交给作者"
+            !contribute -> text(R.string.settings_smart_handwriting_round_done_training)
+            choice.typed -> text(R.string.settings_smart_handwriting_round_done_typed)
+            else -> text(R.string.settings_smart_handwriting_round_done_contribute)
         }))
     }
 
@@ -607,31 +624,24 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
                 val app = getApplication<android.app.Application>()
                 val (result, merged) = withContext(Dispatchers.IO) {
                     val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: throw IllegalStateException("无法读取文件")
+                        ?: throw java.io.IOException("read $uri failed")
                     val name = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null } ?: "import.csv"
                     val parsed = FormulaCsvParser.parse(bytes, name)
                     parsed to (if (parsed.prompts.isEmpty()) null else store.mergeFormulaBank(name, parsed.prompts))
                 }
                 merged?.let { formulaBank = it }
                 if (result.prompts.isEmpty()) {
-                    _events.emit(TrainingEvent.Message("没有读到公式，请确认是 file_name,LaTeX 两列的 CSV"))
+                    _events.emit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_formula_import_empty)))
                     return@launch
                 }
                 selectBank(TrainingBank.MathFormula)
-                val extra = buildList {
-                    if (result.repairedRows > 0) add("${result.repairedRows} 条有坏字节已修复")
-                    if (result.skippedRows > 0) add("${result.skippedRows} 行跳过")
-                }.joinToString("，")
-                _events.emit(
-                    TrainingEvent.Message(
-                        "已导入 ${result.prompts.size} 道公式题" + (if (extra.isEmpty()) "" else "($extra)") +
-                            "，导入题库共 ${formulaBank.size} 道"
-                    )
-                )
+                val imported = result.prompts.size
+                _events.emit(TrainingEvent.Message(quantity(R.plurals.settings_smart_handwriting_formula_imported,
+                    imported, imported, formulaBank.size)))
             } catch (e: Exception) {
                 Log.e(TRAINING_TAG, "import csv failed", e)
                 FileLogger.e(TRAINING_TAG, "import csv failed", e)
-                _events.emit(TrainingEvent.Message("导入失败：${e.message}"))
+                _events.emit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_import_failed)))
             }
         }
     }
@@ -641,13 +651,11 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val app = getApplication<android.app.Application>()
             val imported = mutableListOf<PromptBankFile>()
-            val ignored = mutableListOf<String>()
             withContext(Dispatchers.IO) {
                 val dir = PromptBankFile.dir(app).apply { mkdirs() }
                 for (uri in uris) {
                     val name = displayName(app, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: ""
-                    val bank = PromptBankFile.byFileName(name)
-                    if (bank == null) { ignored += name; continue }
+                    val bank = PromptBankFile.byFileName(name) ?: continue
                     val tmp = java.io.File(dir, bank.fileName + ".tmp")
                     app.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } }
                     val target = java.io.File(dir, bank.fileName)
@@ -656,11 +664,9 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
                     imported += bank
                 }
             }
-            val text = buildString {
-                append(if (imported.isEmpty()) "没有可用的题库文件" else "已导入 ${imported.joinToString("、") { it.fileName }}")
-                if (ignored.isNotEmpty()) append("；不认识的文件：${ignored.joinToString("、")}")
-            }
-            _events.emit(TrainingEvent.Message(text))
+            _events.emit(TrainingEvent.Message(if (imported.isEmpty())
+                text(R.string.settings_smart_handwriting_bank_import_none)
+            else quantity(R.plurals.settings_smart_handwriting_bank_imported, imported.size, imported.size)))
             if (imported.isNotEmpty()) selectBank(_state.value.bank)
         }
     }
@@ -685,21 +691,18 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
             }
             val added = result.getOrElse { e ->
                 Log.e(TRAINING_TAG, "import samples failed", e)
-                _events.emit(TrainingEvent.Message("导入失败：${e.message}"))
+                _events.emit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_import_failed)))
                 return@launch
             }
             val total = added.values.sum()
-            val text = buildString {
-                if (total == 0) append("没有新样本(文件不是样本备份，或这些样本已经在了)")
-                else {
-                    append("已导入 $total 条样本")
-                    val parts = listOfNotNull(added["kana"]?.let { "假名 $it" }, added["latin"]?.let { "字母 $it" })
-                    if (parts.isNotEmpty()) append("(${parts.joinToString("、")})")
-                }
-                if (total > 0 && !com.kingzcheung.xime.handwriting.FormulaRecognizer.isAvailable(app))
-                    append("；英文、日语手写还要在 模型管理 下载「公式手写模型」")
+            if (total == 0) {
+                _events.emit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_backup_import_none)))
+            } else {
+                _events.emit(TrainingEvent.Message(
+                    quantity(R.plurals.settings_smart_handwriting_backup_imported, total, total)))
+                if (!com.kingzcheung.xime.handwriting.FormulaRecognizer.isAvailable(app))
+                    _events.emit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_formula_model_needed)))
             }
-            _events.emit(TrainingEvent.Message(text))
             if (total > 0) {
                 val counts = withContext(Dispatchers.IO) { store.countsByPrompt() }
                 _state.update { it.copy(counts = counts) }
@@ -718,7 +721,7 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
                 val app = getApplication<android.app.Application>()
                 val file = withContext(Dispatchers.IO) { store.snapshotForExport(licensedShare = contribute && share) }
                 if (file == null) {
-                    _events.emit(TrainingEvent.Message("还没有样本"))
+                    _events.emit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_no_samples)))
                     return@launch
                 }
                 if (share) {
@@ -726,12 +729,13 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
                     _events.emit(TrainingEvent.Share(uri))
                 } else {
                     val path = withContext(Dispatchers.IO) { store.saveToDownloads(file) }
-                    _events.emit(TrainingEvent.Message("已导出 ${_state.value.totalSamples} 条到 $path"))
+                    _events.emit(TrainingEvent.Message(
+                        text(R.string.settings_smart_handwriting_exported, _state.value.totalSamples, path)))
                 }
             } catch (e: Exception) {
                 Log.e(TRAINING_TAG, "export failed", e)
                 FileLogger.e(TRAINING_TAG, "export failed", e)
-                _events.emit(TrainingEvent.Message("导出失败：${e.message}"))
+                _events.emit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_export_failed)))
             }
         }
     }
@@ -747,16 +751,16 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
                     HandwritingContribution.upload(app, store.samples(), BuildConfig.VERSION_NAME)
                 }
                 _state.update { it.copy(uploaded = HandwritingContribution.uploadedCount(app)) }
-                val heldNote = if (result.held > 0) "；${result.held} 条(长公式、一段话)服务器暂时收不了，可以用右上角「分享样本文件」发给作者" else ""
-                _events.emit(TrainingEvent.Message(when {
-                    result.count > 0 -> "已上传 ${result.count} 条，谢谢$heldNote"
-                    result.held > 0 -> "没有能上传的新样本$heldNote"
-                    else -> "没有新写的样本"
-                }))
+                if (result.count > 0) _events.emit(TrainingEvent.Message(
+                    quantity(R.plurals.settings_smart_handwriting_uploaded, result.count, result.count)))
+                if (result.held > 0) _events.emit(TrainingEvent.Message(
+                    quantity(R.plurals.settings_smart_handwriting_upload_held, result.held, result.held)))
+                if (result.count == 0 && result.held == 0) _events.emit(TrainingEvent.Message(
+                    text(R.string.settings_smart_handwriting_upload_no_new)))
             } catch (e: Exception) {
                 Log.w(TRAINING_TAG, "upload failed", e)
                 FileLogger.e(TRAINING_TAG, "upload failed", e)
-                _events.emit(TrainingEvent.Message("上传失败：${e.message}，可以改用分享"))
+                _events.emit(TrainingEvent.Message(uploadFailureText(e)))
             } finally {
                 // 分批上传中途失败时，已确认的批次也算传了
                 _state.update { it.copy(uploading = false, uploaded = HandwritingContribution.uploadedCount(app)) }
@@ -781,7 +785,23 @@ class HandwritingTrainingViewModel @JvmOverloads constructor(
             misses = emptyList()
             _state.update { it.copy(counts = emptyMap(), check = null, uploaded = 0) }
             if (_state.value.bank == TrainingBank.Missed) selectBank(TrainingBank.Missed)
-            _events.emit(TrainingEvent.Message("已清空样本"))
+            _events.emit(TrainingEvent.Message(text(R.string.settings_smart_handwriting_cleared)))
+        }
+    }
+
+    /** 上传失败的提示按类型取文案，不把服务器返回的原话显示给用户。 */
+    private fun uploadFailureText(e: Throwable): String {
+        val failure = e as? HandwritingContribution.UploadFailure
+        return when (failure?.reason) {
+            HandwritingContribution.UploadFailure.Reason.SERVER_SLEEPING ->
+                text(R.string.settings_smart_handwriting_upload_sleeping)
+            HandwritingContribution.UploadFailure.Reason.TOO_LARGE ->
+                text(R.string.settings_smart_handwriting_upload_too_large)
+            HandwritingContribution.UploadFailure.Reason.REJECTED ->
+                text(R.string.settings_smart_handwriting_upload_failed_http, failure.code)
+            HandwritingContribution.UploadFailure.Reason.NOT_AVAILABLE ->
+                text(R.string.settings_smart_handwriting_upload_not_ready)
+            else -> text(R.string.settings_smart_handwriting_upload_failed)
         }
     }
 }
@@ -875,6 +895,8 @@ private fun HandwritingTrainingBody(
         if (hintJob?.isActive == true) return
         hintJob = hintScope.launch { snackbarHostState.showSnackbar(text) }
     }
+    // 手势回调里不在 Compose 作用域，提示文字先在这里取好
+    val penOnlyHint = stringResource(R.string.settings_smart_handwriting_pen_only_hint)
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: android.content.Context, intent: Intent) {
@@ -913,7 +935,7 @@ private fun HandwritingTrainingBody(
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is TrainingEvent.Message -> snackbarHostState.showSnackbar(com.kingzcheung.xime.ui.i18n.UiTexts.text(context, event.text))
+                is TrainingEvent.Message -> snackbarHostState.showSnackbar(event.text)
                 is TrainingEvent.Share -> {
                     val intent = Intent(Intent.ACTION_SEND).apply {
                         type = "application/octet-stream"
@@ -921,7 +943,9 @@ private fun HandwritingTrainingBody(
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         clipData = android.content.ClipData.newRawUri(null, event.uri)
                     }
-                    context.startActivity(Intent.createChooser(intent, if (contribute) "分享手写样本" else "分享训练样本"))
+                    val chooser = context.getString(if (contribute) R.string.settings_smart_handwriting_share_contribute_chooser
+                    else R.string.settings_smart_handwriting_share_training_chooser)
+                    context.startActivity(Intent.createChooser(intent, chooser))
                 }
             }
         }
@@ -942,20 +966,24 @@ private fun HandwritingTrainingBody(
             // 顶栏：退出、题库切换、进度、更多
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "退出")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.settings_smart_handwriting_exit_content_desc))
                 }
-                if (!bankMenu) Text(TrainingBank.Contribute.title, fontSize = 16.sp)
+                if (!bankMenu) Text(stringResource(TrainingBank.Contribute.labelRes()), fontSize = 16.sp)
                 else Box {
                     TextButton(onClick = { bankMenuOpen = true }) {
-                        Text(if (contribute) TrainingBank.Contribute.title else state.bank.title, fontSize = 16.sp)
-                        Icon(Icons.Filled.ArrowDropDown, contentDescription = "切换题库")
+                        Text(stringResource(if (contribute) TrainingBank.Contribute.labelRes() else state.bank.labelRes()),
+                            fontSize = 16.sp)
+                        Icon(Icons.Filled.ArrowDropDown,
+                            contentDescription = stringResource(R.string.settings_smart_handwriting_switch_bank_content_desc))
                     }
                     CompactDropdownMenu(expanded = bankMenuOpen, onDismissRequest = { bankMenuOpen = false }) {
                         for (bank in TrainingBank.entries.filter { it.inMenu }) {
                             CompactMenuRow(
-                                label = bank.title,
+                                label = stringResource(bank.labelRes()),
                                 selected = !contribute && bank == state.bank,
-                                supportingText = if (viewModel.bankMissing(bank)) "未安装题库" else null,
+                                supportingText = if (viewModel.bankMissing(bank))
+                                    stringResource(R.string.settings_smart_handwriting_bank_missing) else null,
                                 onClick = {
                                     bankMenuOpen = false
                                     if (contribute) onSwitch(bank) else viewModel.selectBank(bank)
@@ -964,9 +992,9 @@ private fun HandwritingTrainingBody(
                         }
                         // 贡献题放最后：样本另存，可分享或上传给作者
                         CompactMenuRow(
-                            label = TrainingBank.Contribute.title,
+                            label = stringResource(TrainingBank.Contribute.labelRes()),
                             selected = contribute,
-                            supportingText = "分享或上传给作者",
+                            supportingText = stringResource(R.string.settings_smart_handwriting_bank_contribute_summary),
                             onClick = {
                                 bankMenuOpen = false
                                 if (!contribute) onSwitch(TrainingBank.Contribute)
@@ -977,71 +1005,88 @@ private fun HandwritingTrainingBody(
                 Spacer(Modifier.weight(1f))
                 Text(
                     // 贡献题的条数写在下面那一行，这里只留第几题
-                    text = if (contribute && state.prompts.isNotEmpty()) "第 ${state.index + 1} 题"
-                    else if (state.prompts.isEmpty()) "已存 ${state.totalSamples}"
-                    else "${state.index + 1}/${state.prompts.size} · 已存 ${state.totalSamples}",
+                    text = if (contribute && state.prompts.isNotEmpty())
+                        stringResource(R.string.settings_smart_handwriting_progress_question, state.index + 1)
+                    else if (state.prompts.isEmpty())
+                        stringResource(R.string.settings_smart_handwriting_progress_saved, state.totalSamples)
+                    else stringResource(R.string.settings_smart_handwriting_progress_line,
+                        state.index + 1, state.prompts.size, state.totalSamples),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Box {
                     IconButton(onClick = { moreMenu = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "更多")
+                        Icon(Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.settings_smart_handwriting_more_content_desc))
                     }
                     if (contribute) CompactDropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                         // 上传在顶栏下面那一行，这里只放分享、导出和清空
                         CompactMenuRow(
-                            label = "分享样本文件", icon = Icons.Filled.IosShare,
+                            label = stringResource(R.string.settings_smart_handwriting_share_samples_action),
+                            icon = Icons.Filled.IosShare,
                             onClick = { moreMenu = false; withConsent { viewModel.export(share = true) } },
                         )
                         CompactMenuRow(
-                            label = "导出到下载目录", icon = Icons.Filled.SaveAlt,
+                            label = stringResource(R.string.settings_smart_handwriting_export_samples_action),
+                            icon = Icons.Filled.SaveAlt,
                             onClick = { moreMenu = false; viewModel.export(share = false) },
                         )
                         CompactMenuRow(
-                            label = "清空全部样本", icon = Icons.Filled.Delete,
+                            label = stringResource(R.string.settings_smart_handwriting_clear_all_action),
+                            icon = Icons.Filled.Delete,
                             tint = MaterialTheme.colorScheme.error,
                             onClick = { moreMenu = false; confirmClear = true },
                         )
                     } else CompactDropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                         if (state.bank == TrainingBank.Text && state.prompts.isNotEmpty()) {
                             CompactMenuRow(
-                                label = "换一段文字", icon = Icons.Filled.Edit,
+                                label = stringResource(R.string.settings_smart_handwriting_change_text_action),
+                                icon = Icons.Filled.Edit,
                                 onClick = { moreMenu = false; textDraft = ""; viewModel.clearText() },
                             )
                             if ((state.current?.let { state.counts[it.id] } ?: 0) > 0) CompactMenuRow(
-                                label = "删除此字的样本", icon = Icons.Filled.Delete,
+                                label = stringResource(R.string.settings_smart_handwriting_delete_char_samples_action),
+                                icon = Icons.Filled.Delete,
                                 tint = MaterialTheme.colorScheme.error,
                                 onClick = { moreMenu = false; viewModel.removeCurrentSamples() },
                             )
                         }
                         CompactMenuRow(
-                            label = "导入公式题库(CSV)", icon = Icons.Filled.FileOpen,
+                            label = stringResource(R.string.settings_smart_handwriting_import_formula_action),
+                            icon = Icons.Filled.FileOpen,
                             onClick = { moreMenu = false; importLauncher.launch(arrayOf("text/*", "application/octet-stream", "*/*")) },
                         )
                         CompactMenuRow(
-                            label = "导入题库文件(.tsv)", icon = Icons.Filled.FileOpen,
+                            label = stringResource(R.string.settings_smart_handwriting_import_bank_action),
+                            icon = Icons.Filled.FileOpen,
                             onClick = { moreMenu = false; bankLauncher.launch(arrayOf("*/*")) },
                         )
                         CompactMenuRow(
-                            label = "导入样本备份(.jsonl)", icon = Icons.Filled.FileOpen,
+                            label = stringResource(R.string.settings_smart_handwriting_import_backup_action),
+                            icon = Icons.Filled.FileOpen,
                             onClick = { moreMenu = false; sampleBackupLauncher.launch(arrayOf("*/*")) },
                         )
                         CompactMenuRow(
-                            label = "导出到下载目录", icon = Icons.Filled.SaveAlt,
+                            label = stringResource(R.string.settings_smart_handwriting_export_samples_action),
+                            icon = Icons.Filled.SaveAlt,
                             onClick = { moreMenu = false; viewModel.export(share = false) },
                         )
                         CompactMenuRow(
-                            label = "分享样本文件", icon = Icons.Filled.IosShare,
+                            label = stringResource(R.string.settings_smart_handwriting_share_samples_action),
+                            icon = Icons.Filled.IosShare,
                             onClick = { moreMenu = false; viewModel.export(share = true) },
                         )
                         state.personalModel?.let { active ->
                             CompactMenuRow(
-                                label = if (active) "换回内置手写模型" else "换成个人手写模型", icon = Icons.Filled.SwapHoriz,
+                                label = stringResource(if (active) R.string.settings_smart_handwriting_use_builtin_model_action
+                                else R.string.settings_smart_handwriting_use_personal_model_action),
+                                icon = Icons.Filled.SwapHoriz,
                                 onClick = { moreMenu = false; viewModel.togglePersonalModel() },
                             )
                         }
                         CompactMenuRow(
-                            label = "清空全部样本", icon = Icons.Filled.Delete,
+                            label = stringResource(R.string.settings_smart_handwriting_clear_all_action),
+                            icon = Icons.Filled.Delete,
                             tint = MaterialTheme.colorScheme.error,
                             onClick = { moreMenu = false; confirmClear = true },
                         )
@@ -1075,29 +1120,32 @@ private fun HandwritingTrainingBody(
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    state.loading -> Text("正在载入题库…", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    state.loading -> Text(stringResource(R.string.settings_smart_handwriting_loading),
+                        fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     prompt == null && state.bank == TrainingBank.ImportedFormula -> Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("还没有导入公式题库", fontSize = 16.sp)
+                        Text(stringResource(R.string.settings_smart_handwriting_formula_empty), fontSize = 16.sp)
                         Spacer(Modifier.height(6.dp))
                         OutlinedButton(onClick = {
                             importLauncher.launch(arrayOf("text/*", "application/octet-stream", "*/*"))
-                        }) { Text("导入 CSV(file_name,LaTeX)") }
+                        }) { Text(stringResource(R.string.settings_smart_handwriting_import_formula_short_action)) }
                     }
                     prompt == null && state.bank.isExternal() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("未安装此题库", fontSize = 16.sp)
+                        Text(stringResource(R.string.settings_smart_handwriting_bank_empty_title), fontSize = 16.sp)
                         Text(
-                            "此题库需单独导入。请在电脑上生成 .tsv 文件并传至手机，然后选择该文件，或切换至其他题库。",
+                            stringResource(R.string.settings_smart_handwriting_bank_empty_note),
                             fontSize = 12.sp,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = { bankLauncher.launch(arrayOf("*/*")) }) { Text("选择题库文件") }
+                        OutlinedButton(onClick = { bankLauncher.launch(arrayOf("*/*")) }) {
+                            Text(stringResource(R.string.settings_smart_handwriting_pick_bank_file_action))
+                        }
                     }
                     prompt == null && state.bank == TrainingBank.Missed -> Text(
-                        "暂无识别错误记录。手写识别有误且已跳过的汉字将自动添加至此处。",
+                        stringResource(R.string.settings_smart_handwriting_missed_empty),
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1110,7 +1158,10 @@ private fun HandwritingTrainingBody(
                             value = textDraft,
                             onValueChange = { textDraft = it },
                             modifier = Modifier.weight(1f).testTag("contribute-own-input"),
-                            label = { Text(if (paragraph) "粘贴或输入一段话" else "想写的字或词，空格隔开") },
+                            label = {
+                                Text(stringResource(if (paragraph) R.string.settings_smart_handwriting_paragraph_hint
+                                else R.string.settings_smart_handwriting_own_hint))
+                            },
                             singleLine = !paragraph,
                             maxLines = if (paragraph) 3 else 1,
                         )
@@ -1118,11 +1169,15 @@ private fun HandwritingTrainingBody(
                         TextButton(onClick = {
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
                             val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
-                            // 空剪贴板时 pasteCustom 只提示「剪贴板里没有文字」
+                            // 空剪贴板时 pasteCustom 只提示剪贴板为空
                             if (text.isNullOrBlank()) viewModel.pasteCustom(null) else textDraft = text
-                        }, modifier = Modifier.testTag("contribute-own-paste")) { Text("粘贴") }
+                        }, modifier = Modifier.testTag("contribute-own-paste")) {
+                            Text(stringResource(R.string.common_action_paste))
+                        }
                         Button(onClick = { if (paragraph) viewModel.setParagraph(textDraft) else viewModel.setOwn(textDraft) },
-                            enabled = textDraft.isNotBlank()) { Text("开始") }
+                            enabled = textDraft.isNotBlank()) {
+                            Text(stringResource(R.string.settings_smart_handwriting_start_action))
+                        }
                     }
                     prompt == null && state.bank == TrainingBank.Text -> Row(
                         verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth(),
@@ -1131,13 +1186,15 @@ private fun HandwritingTrainingBody(
                             value = textDraft,
                             onValueChange = { textDraft = it },
                             modifier = Modifier.weight(1f).testTag("training-text-input"),
-                            label = { Text("粘贴或输入一段话") },
+                            label = { Text(stringResource(R.string.settings_smart_handwriting_paragraph_hint)) },
                             singleLine = true,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Button(onClick = { viewModel.setText(textDraft) }, enabled = textDraft.isNotBlank()) { Text("开始") }
+                        Button(onClick = { viewModel.setText(textDraft) }, enabled = textDraft.isNotBlank()) {
+                            Text(stringResource(R.string.settings_smart_handwriting_start_action))
+                        }
                     }
-                    prompt == null -> Text("此分类暂无题目", fontSize = 16.sp)
+                    prompt == null -> Text(stringResource(R.string.settings_smart_handwriting_bank_empty_prompts), fontSize = 16.sp)
                     prompt.latex != null && prompt.type != TrainingPromptType.Symbol -> Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -1179,9 +1236,9 @@ private fun HandwritingTrainingBody(
                 }
                 val written = prompt?.let { state.counts[it.id] } ?: 0
                 val tag = when {
-                    state.custom != null -> "粘贴的题"
-                    prompt?.kind == "derivation" -> "推导 · 整段写完"
-                    long -> "长句 · 整句写完"
+                    state.custom != null -> stringResource(R.string.settings_smart_handwriting_tag_pasted)
+                    prompt?.kind == "derivation" -> stringResource(R.string.settings_smart_handwriting_tag_derivation)
+                    long -> stringResource(R.string.settings_smart_handwriting_tag_long)
                     else -> null
                 }
                 if (tag != null) {
@@ -1194,7 +1251,7 @@ private fun HandwritingTrainingBody(
                 }
                 if (written > 0) {
                     Text(
-                        text = "这题已写 $written 次",
+                        text = pluralStringResource(R.plurals.settings_smart_handwriting_written_times, written, written),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.align(Alignment.TopEnd),
@@ -1202,10 +1259,11 @@ private fun HandwritingTrainingBody(
                 }
             }
             state.check?.takeIf { it.promptId == prompt?.id }?.let { check ->
-                val text = if (check.retries == 0) "认成了「${check.wrong}」，再写一遍，写到认对为止"
-                else "又认成了「${check.last}」，再写一遍(已重写 ${check.retries} 遍)"
                 Text(
-                    text = text,
+                    text = if (check.retries == 0)
+                        stringResource(R.string.settings_smart_handwriting_check_wrong, check.wrong)
+                    else pluralStringResource(R.plurals.settings_smart_handwriting_check_retries,
+                        check.retries, check.last, check.retries),
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.error,
@@ -1303,7 +1361,7 @@ private fun HandwritingTrainingBody(
                             fun start(change: PointerInputChange, event: PointerEvent) {
                                 if (stylusPresence.rejectsTouch(change.type, change.uptimeMillis)) return
                                 if (change.type == PointerType.Touch && penSeen.value) {
-                                    hint("刚才用笔写过，手指不在画板上写字(防手掌误触)。继续用笔写，或把笔插回去后用手指写")
+                                    hint(penOnlyHint)
                                     return
                                 }
                                 active = change.id
@@ -1393,7 +1451,7 @@ private fun HandwritingTrainingBody(
             } // 画板 Box
 
             Text(
-                text = if (fingerBlocked) "正在用笔：手指不会在画板上写字，插回笔或重新进入可恢复" else " ",
+                text = if (fingerBlocked) stringResource(R.string.settings_smart_handwriting_pen_hint) else " ",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
@@ -1412,7 +1470,8 @@ private fun HandwritingTrainingBody(
                     onClick = {
                         // 画板空着时也能点：不保存，提示先写或点「跳过」（以前灰着，看不出是要先写，像坏了）
                         if (strokes.isEmpty()) {
-                            hint("先在框里写「${prompt?.label.orEmpty()}」再点下一题；不想写这题就点「跳过」")
+                            hint(context.getString(R.string.settings_smart_handwriting_empty_board_hint,
+                                prompt?.label.orEmpty()))
                             return@Button
                         }
                         viewModel.submit(
@@ -1426,16 +1485,18 @@ private fun HandwritingTrainingBody(
                     enabled = prompt != null && !state.checking,
                     modifier = noKeyFocus,
                 ) {
-                    Text(if (state.check?.promptId == prompt?.id && state.check != null) "保存并识别" else "下一题")
+                    Text(stringResource(if (state.check?.promptId == prompt?.id && state.check != null)
+                        R.string.settings_smart_handwriting_save_and_check_action
+                    else R.string.settings_smart_handwriting_next_action))
                 }
                 OutlinedButton(onClick = { resetBoard(); viewModel.skip() }, enabled = prompt != null, modifier = noKeyFocus) {
-                    Text("跳过")
+                    Text(stringResource(R.string.common_action_skip))
                 }
                 TextButton(
                     onClick = { resetBoard(); viewModel.back() },
                     enabled = state.custom != null || state.index > 0,
                     modifier = noKeyFocus,
-                ) { Text("上一题") }
+                ) { Text(stringResource(R.string.settings_smart_handwriting_previous_action)) }
                 IconButton(
                     onClick = {
                         history.removeLastOrNull()?.let { previous ->
@@ -1445,20 +1506,26 @@ private fun HandwritingTrainingBody(
                     },
                     enabled = history.isNotEmpty(),
                     modifier = noKeyFocus,
-                ) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "撤销") }
-                TextButton(onClick = { resetBoard() }, enabled = strokes.isNotEmpty(), modifier = noKeyFocus) { Text("重写") }
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Undo,
+                        contentDescription = stringResource(R.string.settings_smart_handwriting_undo_content_desc))
+                }
+                TextButton(onClick = { resetBoard() }, enabled = strokes.isNotEmpty(), modifier = noKeyFocus) {
+                    Text(stringResource(R.string.settings_smart_handwriting_rewrite_action))
+                }
                 if (!contribute) TextButton(modifier = noKeyFocus, onClick = {
                     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
                     val clip = clipboard.primaryClip
                     val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context)?.toString() else null
                     viewModel.pasteCustom(text)
-                }) { Text("粘贴") }
+                }) { Text(stringResource(R.string.common_action_paste)) }
             }
         }
     }
 
     consentFor?.let { pending ->
-        SampleLicenseDialog(HandwritingContribution.CONSENT_TEXT, onDismiss = { consentFor = null }) {
+        SampleLicenseDialog(stringResource(R.string.settings_smart_handwriting_consent_text),
+            onDismiss = { consentFor = null }) {
             HandwritingContribution.setConsented(context)
             consentFor = null
             pending()
@@ -1468,14 +1535,18 @@ private fun HandwritingTrainingBody(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("清空全部样本？") },
-            text = { Text("已保存的 ${state.totalSamples} 条样本会被删除，没导出的就找不回来了。") },
+            title = { Text(stringResource(R.string.settings_smart_handwriting_clear_dialog_title)) },
+            text = {
+                Text(stringResource(R.string.settings_smart_handwriting_clear_dialog_body, state.totalSamples))
+            },
             confirmButton = {
                 TextButton(onClick = { confirmClear = false; viewModel.clearSamples() }) {
-                    Text("清空", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.common_action_clear), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("取消") } },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.common_action_cancel)) }
+            },
         )
     }
 }
@@ -1517,6 +1588,7 @@ internal fun KatexView(latex: String, modifier: Modifier = Modifier, color: Colo
 
 private fun katexHtml(latex: String, color: String): String {
     val texJs = JSONObject.quote(latex)
+    // 公式过宽/过高时整体缩小；视口尺寸可能稍后才确定，尺寸变化时重算
     return """
         <!doctype html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1530,7 +1602,6 @@ private fun katexHtml(latex: String, color: String): String {
           var m=document.getElementById('m');
           try{katex.render($texJs,m,{displayMode:true,throwOnError:false,strict:false});}
           catch(e){m.textContent=$texJs;}
-          // 公式过宽/过高时整体缩小；视口尺寸可能稍后才确定，尺寸变化时重算
           function fit(){
             var w=innerWidth-8,h=innerHeight-4;
             if(w<=0||h<=0)return;
@@ -1557,23 +1628,27 @@ private fun ContributeChoiceRow(
 ) {
     var open by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 4.dp)) {
-        Text("写什么", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.settings_smart_handwriting_choice_label),
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box {
             TextButton(onClick = { open = true }, modifier = Modifier.testTag("contribute-choice")) {
-                Text(choice.title)
-                Icon(Icons.Filled.ArrowDropDown, contentDescription = "选择写什么")
+                Text(stringResource(choice.labelRes()))
+                Icon(Icons.Filled.ArrowDropDown,
+                    contentDescription = stringResource(R.string.settings_smart_handwriting_choice_content_desc))
             }
             CompactDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 for (c in ContributePromptDeck.Choice.entries) CompactMenuRow(
-                    label = c.title,
+                    label = stringResource(c.labelRes()),
                     selected = c == choice,
-                    supportingText = c.note,
+                    supportingText = c.noteRes().takeIf { it != 0 }?.let { stringResource(it) },
                     onClick = { open = false; if (c != choice) onChoose(c) },
                 )
             }
         }
         Spacer(Modifier.weight(1f))
-        if (canClearOwn) TextButton(onClick = onClearOwn, modifier = Modifier.testTag("contribute-own-clear")) { Text("换一批") }
+        if (canClearOwn) TextButton(onClick = onClearOwn, modifier = Modifier.testTag("contribute-own-clear")) {
+            Text(stringResource(R.string.settings_smart_handwriting_choice_new_batch_action))
+        }
     }
 }
 
@@ -1596,9 +1671,9 @@ private fun ContributeStatusRow(
     ) {
         Text(
             text = when {
-                total == 0 -> "请在框内书写上方显示的字，点击「下一题」保存。完成部分题目后即可上传。"
-                pending == 0 -> "已写 $total 条，都已上传"
-                else -> "已写 $total 条，$pending 条还没上传"
+                total == 0 -> stringResource(R.string.settings_smart_handwriting_contribute_how_to)
+                pending == 0 -> pluralStringResource(R.plurals.settings_smart_handwriting_status_uploaded, total, total)
+                else -> pluralStringResource(R.plurals.settings_smart_handwriting_status_pending, total, total, pending)
             },
             fontSize = 13.sp,
             lineHeight = 17.sp,
@@ -1612,9 +1687,10 @@ private fun ContributeStatusRow(
         ) {
             Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.width(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(if (uploading) "上传中…" else "上传")
+            Text(stringResource(if (uploading) R.string.settings_smart_handwriting_uploading_action
+            else R.string.settings_smart_handwriting_upload_action))
         } else if (total > 0) OutlinedButton(onClick = onShare, modifier = Modifier.padding(start = 8.dp)) {
-            Text("分享")
+            Text(stringResource(R.string.common_action_share))
         }
     }
 }

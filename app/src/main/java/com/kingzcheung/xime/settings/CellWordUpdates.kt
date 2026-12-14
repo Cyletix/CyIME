@@ -23,14 +23,25 @@ internal data class CellWordUpdates(val format: String, val revision: Int,
         val empty = CellWordUpdates("cyime.cell-words.v1", 0, emptyMap())
 
         fun parse(bytes: ByteArray): CellWordUpdates {
-            require(bytes.size <= MAX_BYTES) { "词库更新超过 512 KiB" }
-            val update = json.decodeFromString<CellWordUpdates>(bytes.decodeToString(throwOnInvalidSequence = true))
-            require(update.format == empty.format && update.revision > 0) { "不支持的词库更新格式或版本" }
-            require(update.dictionaries.values.sumOf { it.size } + update.main.size <= 4096) { "词库更新条数过多" }
-            require(update.main.map { it.word to it.code }.distinct().size == update.main.size) { "主词库更新有重复条目" }
+            if (bytes.size > MAX_BYTES) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.FILE_TOO_LARGE, "update over $MAX_BYTES bytes")
+            val update = try {
+                json.decodeFromString<CellWordUpdates>(bytes.decodeToString(throwOnInvalidSequence = true))
+            } catch (e: IllegalArgumentException) {
+                throw CellDictionaryFailure(CellDictionaryFailure.Reason.DATA_BROKEN, "not an update document", e)
+            }
+            if (update.format != empty.format || update.revision <= 0) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.UNSUPPORTED_FORMAT, "${update.format} r${update.revision}")
+            if (update.dictionaries.values.sumOf { it.size } + update.main.size > 4096) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.UPDATE_INVALID, "too many rows")
+            if (update.main.map { it.word to it.code }.distinct().size != update.main.size) {
+                throw CellDictionaryFailure(CellDictionaryFailure.Reason.UPDATE_INVALID, "duplicate main rows")
+            }
             update.main.forEach(CellMainWord::validate)
             update.dictionaries.forEach { (id, words) ->
-                require(id.matches(Regex("builtin_[a-z0-9]+")) && words.distinct().size == words.size) { "无效或重复的词库更新条目" }
+                if (!id.matches(Regex("builtin_[a-z0-9]+")) || words.distinct().size != words.size) {
+                    throw CellDictionaryFailure(CellDictionaryFailure.Reason.UPDATE_INVALID, "bad dictionary $id")
+                }
                 words.forEach(CellPinyinWord::validate)
             }
             return update
@@ -67,8 +78,10 @@ internal data class CellWordUpdates(val format: String, val revision: Int,
 @Serializable
 internal data class CellMainWord(val word: String, val code: String, val weight: Int) {
     fun validate() {
-        require(word.isDictionaryHanWord(min = 1) && codes.matches(code) && code.count { it == ' ' } + 1 == word.codePointLength() &&
-            weight in 1..MAX_WEIGHT) { "主词库更新条目格式有误：$word" }
+        if (!word.isDictionaryHanWord(min = 1) || !codes.matches(code) ||
+            code.count { it == ' ' } + 1 != word.codePointLength() || weight !in 1..MAX_WEIGHT) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.ENTRY_BROKEN, word)
+        }
     }
 
     companion object {

@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.speech.AsrMemoryPressure
 import com.kingzcheung.xime.speech.AsrModelManager
 import com.kingzcheung.xime.speech.LocalSpeechSession
@@ -14,6 +15,9 @@ import com.kingzcheung.xime.speech.ResidentSpeechSessionOwner
 import com.kingzcheung.xime.speech.SherpaSpeechEngine
 import com.kingzcheung.xime.speech.SpeechBoundary
 import com.kingzcheung.xime.speech.SpeechModelSelection
+import com.kingzcheung.xime.speech.SpeechStartFailure
+import com.kingzcheung.xime.speech.SpeechStartProblem
+import com.kingzcheung.xime.speech.speechStartMessage
 import com.kingzcheung.xime.speech.SpeechTuningRecorder
 import com.kingzcheung.xime.speech.caption.KnownVoices
 import com.kingzcheung.xime.speech.caption.CaptionSpeechSession
@@ -152,7 +156,7 @@ class AsrInferenceService : Service() {
         override fun startAsrForLanguage(modelId: String, languageId: String, callback: IInferenceAsrCallback): Boolean {
             val language = InputLanguage.fromId(languageId)
             if (language == null || language == InputLanguage.UNSPECIFIED) {
-                callback.onError("当前方案未标注可用的语音语言")
+                callback.onError(SpeechStartProblem.LANGUAGE_NOT_MARKED.text(this@AsrInferenceService))
                 return false
             }
             return startSession(modelId, language, callback)
@@ -229,12 +233,13 @@ class AsrInferenceService : Service() {
             } catch (e: Exception) {
                 FileLogger.e("AsrInferenceService", "startAsr failed", e)
                 recorders.remove(callback.asBinder())?.close("start_failed", "")
-                if (generation.get() == token) callback.onError(startFailureMessage(e))
+                if (generation.get() == token) callback.onError(speechStartMessage(this@AsrInferenceService, e,
+                    SpeechStartProblem.LOAD_FAILED))
                 scheduleRelease()
                 false
             } catch (e: LinkageError) {
                 FileLogger.e("AsrInferenceService", "startAsr runtime missing", e)
-                if (generation.get() == token) callback.onError(com.kingzcheung.xime.speech.SpeechStartProblems.runtimeMissing(e.message))
+                if (generation.get() == token) callback.onError(SpeechStartProblem.RUNTIME_MISSING.text(this@AsrInferenceService))
                 scheduleRelease()
                 false
             }
@@ -355,7 +360,7 @@ class AsrInferenceService : Service() {
                     "en" -> base.copy(recognitionLanguage = "en")
                     else -> base.copy(recognitionLanguage = "zh")
                 }
-                check(selection.ready) { "所选语音模型尚未完整下载" }
+                check(selection.ready) { SpeechStartProblem.MODEL_MISSING.name }
                 val tracker = if (speakerModelPath.isNotEmpty() && java.io.File(speakerModelPath).isFile) {
                     loadSpeakerModel(speakerModelPath)
                     readSelfPrint()?.let(speakerTracker::seedSelf)
@@ -386,12 +391,16 @@ class AsrInferenceService : Service() {
             } catch (e: Exception) {
                 releaseCaptionClaim(owner, token)
                 FileLogger.e("AsrInferenceService", "caption start failed", e)
-                if (captionGeneration.get() == token) try { callback.onError(e.message ?: "离线语音模型加载失败") } catch (_: Exception) { }
+                if (captionGeneration.get() == token) try {
+                    callback.onError(speechStartMessage(this@AsrInferenceService, e, SpeechStartProblem.LOAD_FAILED))
+                } catch (_: Exception) { }
                 scheduleRelease()
                 false
             } catch (e: LinkageError) {
                 releaseCaptionClaim(owner, token)
-                if (captionGeneration.get() == token) try { callback.onError("识别运行库无法加载：${e.message}") } catch (_: Exception) { }
+                if (captionGeneration.get() == token) try {
+                    callback.onError(SpeechStartProblem.RUNTIME_MISSING.text(this@AsrInferenceService))
+                } catch (_: Exception) { }
                 scheduleRelease()
                 false
             }
@@ -465,16 +474,14 @@ class AsrInferenceService : Service() {
     }
 }
 
-/** 已经换成用户能看懂的话的启动失败（见 [com.kingzcheung.xime.speech.SpeechStartProblems]）。 */
-private class SpeechStartProblem(message: String) : IllegalStateException(message)
-
 /** 这次要用的模型：不支持这门语言、没下载完时直接说清，并指向语音设置。 */
 internal fun startSelection(manager: AsrModelManager, modelId: String, language: InputLanguage?): AsrModelManager.Selection {
-    val chosen = try { manager.selection(modelId, language) } catch (e: IllegalArgumentException) {
-        throw SpeechStartProblem(language?.let { com.kingzcheung.xime.speech.SpeechStartProblems.languageUnsupported(it.displayName) }
-            ?: com.kingzcheung.xime.speech.SpeechStartProblems.loadFailed(e.message))
+    val chosen = try {
+        manager.selection(modelId, language)
+    } catch (e: IllegalArgumentException) {
+        throw SpeechStartFailure(SpeechStartProblem.LANGUAGE_UNSUPPORTED, language)
     }
-    if (!chosen.ready) throw SpeechStartProblem(com.kingzcheung.xime.speech.SpeechStartProblems.modelMissing(language?.displayName))
+    if (!chosen.ready) throw SpeechStartFailure(SpeechStartProblem.MODEL_MISSING, language)
     return chosen
 }
 
@@ -492,6 +499,3 @@ internal fun dictationSelection(
         SpeechModelSelection.wholeSentenceApplies(chosen.mode, chosen.recognitionLanguage == "zh")
     return (if (wholeSentence) manager.wholeSentenceFinalizer(chosen, finalizer) else chosen) to wholeSentence
 }
-
-internal fun startFailureMessage(error: Exception): String =
-    if (error is SpeechStartProblem) error.message.orEmpty() else com.kingzcheung.xime.speech.SpeechStartProblems.loadFailed(error.message)

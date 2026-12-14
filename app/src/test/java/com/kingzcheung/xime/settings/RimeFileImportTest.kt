@@ -94,12 +94,15 @@ class RimeFileImportTest {
         val rar = File(app.cacheDir, "example.rar").apply { writeText("unsupported") }
         val wrong = File(app.cacheDir, "download.schema.yaml").apply { writeText(schema) }
         val refused = ImportManager.import(app, Uri.fromFile(rar)) as ImportManager.ImportResult.Failed
-        assertTrue(refused.reason.contains(".zip"))
+        assertEquals(ImportManager.ImportResult.Failed.Reason.UNPACK_FIRST, refused.reason)
+        assertEquals("example.rar", refused.fileName)
         val imported = ImportManager.import(app, Uri.fromFile(wrong))
         assertTrue(imported.toString(), imported is ImportManager.ImportResult.Content)
         val report = imported as ImportManager.ImportResult.Content
         assertFalse(report.success)
-        assertTrue(report.message, report.message.contains("example.schema.yaml"))
+        assertEquals(SchemaFailure.Reason.SCHEMA_INVALID, report.failure?.reason)
+        assertEquals("download.schema.yaml", report.failure?.parseIssues?.first()?.name)
+        assertEquals("example.schema.yaml", report.failure?.parseIssues?.first()?.expected)
         assertFalse(File(SchemaManager.getRimeDir(app), wrong.name).exists())
         assertFalse("download" in SchemaManager.getEnabledSchemas(app))
     }

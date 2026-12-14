@@ -6,8 +6,9 @@ import kotlinx.serialization.json.Json
 @Serializable
 internal data class CellPinyinWord(val word: String, val code: String) {
     fun validate() {
-        require(word.isDictionaryHanWord() && codes.matches(code) && code.count { it == ' ' } + 1 == word.codePointLength()) {
-            "词条文字或拼音格式有误"
+        if (!word.isDictionaryHanWord() || !codes.matches(code) ||
+            code.count { it == ' ' } + 1 != word.codePointLength()) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.ENTRY_BROKEN, word)
         }
     }
 
@@ -25,14 +26,23 @@ object JsonCellDictionary {
     )
 
     fun parse(bytes: ByteArray): ScelDictionary.Parsed {
-        require(bytes.size <= ScelDictionary.MAX_BYTES) { "词库超过 16 MB" }
-        val document = Json.decodeFromString<Document>(bytes.toString(Charsets.UTF_8))
-        require(document.format == "cyime.dictionary.v1") { "不支持的 JSON 词库格式" }
-        require(document.language == "zh" && document.scheme == "pinyin") { "此词库入口仅支持中文拼音词条" }
-        require(document.name.isNotBlank() && document.name.length <= 100 && document.name.none { it.isISOControl() }) {
-            "词库名称无效"
+        if (bytes.size > ScelDictionary.MAX_BYTES) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.JSON_TOO_LARGE, "over ${bytes.size} bytes")
+        val document = try {
+            Json.decodeFromString<Document>(bytes.toString(Charsets.UTF_8))
+        } catch (e: IllegalArgumentException) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.DATA_BROKEN, "not a dictionary document", e)
         }
-        require(document.entries.size in 1..ScelDictionary.MAX_ENTRIES) { "词库必须包含 1 至 25 万条词语" }
+        if (document.format != "cyime.dictionary.v1") throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.UNSUPPORTED_FORMAT, document.format)
+        if (document.language != "zh" || document.scheme != "pinyin") throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.WRONG_CONTENT, "${document.language}/${document.scheme}")
+        if (document.name.isBlank() || document.name.length > 100 || document.name.any { it.isISOControl() }) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.WRONG_CONTENT, "bad name")
+        }
+        if (document.entries.isEmpty()) throw CellDictionaryFailure(CellDictionaryFailure.Reason.NO_WORDS)
+        if (document.entries.size > ScelDictionary.MAX_ENTRIES) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.TOO_MANY_WORDS_250K, "${document.entries.size} entries")
         val entries = document.entries.map { entry ->
             entry.validate()
             DictEntry(entry.word, entry.code, 100)

@@ -57,10 +57,8 @@ object PinGroups {
         inGroup && (query.isEmpty() || row.word.contains(query) || row.codes.any { it.contains(query, ignoreCase = true) })
     }
 
-    /** 行下面的灰字：「编码 dfa · 小鹤双拼 · 排第一」，短语是「我的短语 · 编码 a / b · 第 2 位」。 */
-    fun detail(row: Row): String {
-        val place = if (row.place == 0) "排第一" else "第 ${row.place} 位"
-        val codes = "编码 " + row.codes.joinToString(" / ")
-        return if (row.group == PHRASES) "$PHRASES · $codes · $place" else "$codes · ${row.group} · $place"
-    }
+    /** 行下面灰字的零件：编码、组名、位置。文字由界面按当前语言拼。 */
+    data class Detail(val fromPhrases: Boolean, val codes: List<String>, val group: String, val place: Int)
+
+    fun detail(row: Row): Detail = Detail(row.group == PHRASES, row.codes, row.group, row.place)
 }

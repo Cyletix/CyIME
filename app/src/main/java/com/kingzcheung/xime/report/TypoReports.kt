@@ -36,8 +36,7 @@ object TypoReports {
     private const val FILE_NAME = "typo_reports.jsonl"
     private const val PREFS = "typo_report"
 
-    const val CONSENT_TEXT = "会把勾选的这几条发给作者，只用来改进打字：打的字母或数字、出来的句子、想打的句子、" +
-        "候选栏前几个、输入方式、哪一天、应用版本和一个随机编号。不发你在哪个应用里打的、前后文字和几点钟。"
+    // 同意正文在资源里（settings_smart_dict_typo_consent），页面用 stringResource 显示。
 
     @Volatile private var appContext: Context? = null
     @Volatile private var recording = false
@@ -138,9 +137,9 @@ object TypoReports {
     /** 上传选中的几条，成功后从手机上删掉。在 IO 线程调用；接收端回 ok 才算成功，否则抛异常（页面提示改用分享）。 */
     @WorkerThread
     fun upload(context: Context, reports: List<TypoReport>, appVersion: String) {
-        check(consented(context)) { "还没同意" }
+        check(consented(context)) { "Consent required" }
         val body = ContribUpload.gzip(encode(context, reports, appVersion).toByteArray(Charsets.UTF_8))
-        check(body.size <= MAX_UPLOAD_BYTES) { "太多了，请分几次传" }
+        check(body.size <= MAX_UPLOAD_BYTES) { "Too many; upload in a few batches" }
         ContribUpload.post(body, "${TypoReport.FORMAT}/${TypoReport.VERSION}", writerId(context), appVersion)
         remove(reports.map { it.id }.toSet())
     }

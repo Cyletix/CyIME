@@ -10,6 +10,7 @@ import android.os.Looper
 import android.util.Log
 
 import androidx.annotation.RequiresPermission
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.ExtensionManager
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.settings.InputLanguage
@@ -130,8 +131,8 @@ class SpeechRecognitionManager(
             language != InputLanguage.CHINESE && !SettingsPreferences.isSttUseLocal(context) &&
             !OnlineSpeechPlugin.supports(context, language) && backendFactory == null) {
             releasePreStart()
-            errorCallback?.invoke(if (language == InputLanguage.UNSPECIFIED) "当前方案未标注语言，请在「已安装的方案」里给它选语言"
-                else "当前在线语音插件不支持${language.displayName}，请改用本机多语言模型", true)
+            errorCallback?.invoke(if (language == InputLanguage.UNSPECIFIED) SpeechStartProblem.LANGUAGE_NOT_MARKED.text(context)
+                else SpeechStartProblem.ONLINE_PLUGIN_LANGUAGE.text(context, language), true)
             setState(RecognitionState.ERROR)
             return
         }
@@ -168,7 +169,7 @@ class SpeechRecognitionManager(
                             loadPending = false
                             stopAfterLoad = false
                             releasePreStart()
-                            errorCallback?.invoke(SpeechStartProblems.NOT_READY, true)
+                            errorCallback?.invoke(SpeechStartProblem.NOT_READY.text(context), true)
                             setState(RecognitionState.ERROR)
                         }
                         return@Thread
@@ -495,7 +496,9 @@ class SpeechRecognitionManager(
 
         val backend = plugin.createBackend(context.applicationContext)
         val pluginName = ExtensionManager.getAllInstalledPlugins()
-            .firstOrNull { it.id == selected?.first }?.name ?: selected?.first ?: "语音识别"
+            .firstOrNull { it.id == selected?.first }?.name
+            ?: selected?.first
+            ?: context.getString(R.string.settings_smart_speech_default_recognizer_name)
         return PluginAsrBackendAdapter(pluginName, backend, plugin.getCapabilities(),
             localFallback = { AsrBackendFactory.create(context) },
             onNotice = { message -> mainHandler.post { noticeCallback?.invoke(message) } })
@@ -614,7 +617,7 @@ class SpeechRecognitionManager(
         }
 
         private fun enqueue(chunk: CapturedAudio) {
-            if (!audioQueue.offer(chunk)) error("语音引擎准备时间过长，已停止录音，请重试")
+            if (!audioQueue.offer(chunk)) throw SpeechStartFailure(SpeechStartProblem.ENGINE_BUSY)
         }
 
         /** Each recognizer segment owns its callbacks; late results cannot overwrite a new segment. */
@@ -659,8 +662,7 @@ class SpeechRecognitionManager(
             if (!cancelRequested && !released && (duringDelivery || !stopRequested)) mainHandler.post {
                 if (!released && session == sessionId) {
                     // 没起来就不是「录音已停止」：直接说没起来的原因和去哪弄好（11-25 用户）。
-                    errorCallback?.invoke(if (error is SpeechStartFailure) error.message.orEmpty()
-                        else "录音已停止：${error.message.orEmpty()}", true)
+                    errorCallback?.invoke(speechStartMessage(context, error, SpeechStartProblem.RECORDING_STOPPED), true)
                     setState(RecognitionState.ERROR)
                 }
             }
@@ -679,7 +681,8 @@ class SpeechRecognitionManager(
                 attempted = true
                 backendOperationStartedAt = System.nanoTime()
                 // The later failure line replaces the backend's toast/notice, so it must carry the backend's reason.
-                if (!currentBackend.start(language)) throw SpeechStartFailure(callbacks.reportedError ?: SpeechStartProblems.UNKNOWN)
+                if (!currentBackend.start(language)) throw SpeechStartFailure(SpeechStartProblem.UNKNOWN,
+                    displayText = callbacks.reportedError)
                 backendOperationStartedAt = 0L
                 FileLogger.i(TAG, "ASR backend ready session=$session elapsedMs=${TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - requestedAt)}")
                 while (!cancelRequested && !released) {
@@ -695,8 +698,8 @@ class SpeechRecognitionManager(
                                 val prefix = callbacks.parts
                                 if (cancelRequested || released) break
                                 callbacks = SegmentCallbacks(prefix, chunk.language).also { it.bind() }
-                                if (!currentBackend.start(chunk.language)) throw SpeechStartFailure(callbacks.reportedError
-                                    ?: "无法切换到${chunk.language.displayName}语音，请检查该语言模型。${SpeechStartProblems.OPEN_SETTINGS}")
+                                if (!currentBackend.start(chunk.language)) throw SpeechStartFailure(
+                                    SpeechStartProblem.LANGUAGE_SWITCH_FAILED, chunk.language, callbacks.reportedError)
                             }
                             activeLanguage = chunk.language
                         }
@@ -751,13 +754,13 @@ class SpeechRecognitionManager(
                     bluetoothRouted = headset != null
                     createAudioRecord(preferred = headset)
                 }
-                    ?: if (stopRequested) return else error("麦克风打不开：请检查 CyIME 的录音权限，或关掉正在用麦克风的应用")
+                    ?: if (stopRequested) return else throw SpeechStartFailure(SpeechStartProblem.MICROPHONE_UNAVAILABLE)
                 if (stopRequested) return
                 // 麦克风启动失败不能悄无声息地结束：报给用户（键盘上会显示）。
                 val started = microphone.start {
                     if (drainBytes < 0 && !stopRequested) audioFocus.acquire(otherAudioOwner)
                 }
-                if (!started) error("麦克风没能开始录音：可能被其他应用占用，或没有录音权限")
+                if (!started) throw SpeechStartFailure(SpeechStartProblem.MICROPHONE_START_FAILED)
                 FileLogger.i(TAG, "Microphone ready session=$session elapsedMs=${TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - requestedAt)}")
                 // 用的是哪个麦、什么格式：手机和平板认得不一样时先比这一行（用户 11-22）。
                 FileLogger.i(TAG, "Microphone route session=$session ${runCatching { describeRoute(audioRecord) }.getOrElse { "unknown" }}")
@@ -892,6 +895,3 @@ class SpeechRecognitionManager(
         )
     }
 }
-
-/** 识别后端没起来（不是录到一半停的）：提示直接说原因，不加「录音已停止」。 */
-internal class SpeechStartFailure(message: String) : IllegalStateException(message)

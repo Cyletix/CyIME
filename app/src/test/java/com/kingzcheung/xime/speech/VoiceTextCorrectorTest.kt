@@ -275,9 +275,11 @@ class VoiceTextCorrectorTest {
 
         val probeStatus = VoiceTextCorrectionApi.test(context, baseClient = failingClient, offlineBuild = false)
         FileLogger.flushNow()
-        assertTrue(probeStatus.startsWith("不可用：HTTP 500"))
-        assertFalse(probeStatus.contains(secretKey))
-        assertFalse(probeStatus.contains(secretTranscript))
+        assertEquals(SpeechApiStatus.Kind.UNAVAILABLE, probeStatus.kind)
+        assertEquals(SpeechApiStatus.Reason.HTTP_ERROR, probeStatus.reason)
+        assertTrue(probeStatus.detail.orEmpty().startsWith("HTTP 500"))
+        assertFalse(probeStatus.detail.orEmpty().contains(secretKey))
+        assertFalse(probeStatus.detail.orEmpty().contains(secretTranscript))
 
         // Verify Android Logcat contains zero trace of key or transcript
         val allLogcat = ShadowLog.getLogs().joinToString("\n") { "${it.tag}: ${it.msg} ${it.throwable?.message.orEmpty()}" }

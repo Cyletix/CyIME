@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,16 +50,16 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.LookupCandidate
 import com.kingzcheung.xime.settings.LookupKeyboard
 import com.kingzcheung.xime.settings.WordLookup
 import com.kingzcheung.xime.settings.WordLookupResult
-import com.kingzcheung.xime.ui.i18n.Text
-import com.kingzcheung.xime.ui.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -86,6 +87,14 @@ internal fun DictionaryLookupPanel() {
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var deletedWords by remember { mutableStateOf<List<Pair<String, Boolean>>>(emptyList()) }
+    // 按钮动作失败时的固定提示；「已恢复」带上具体那个词，在动作里按当前语言拼。
+    val restoreFailed = stringResource(R.string.settings_smart_dict_restore_failed)
+    val deleteFailed = stringResource(R.string.settings_smart_dict_delete_failed)
+    val deletedDone = stringResource(R.string.settings_smart_dict_deleted_toast)
+    val addPhraseFailed = stringResource(R.string.settings_smart_dict_add_phrase_failed)
+    val learnFailed = stringResource(R.string.settings_smart_dict_learn_failed)
+    val pinFailed = stringResource(R.string.settings_smart_dict_pin_failed)
+    fun restoredToast(word: String) = context.getString(R.string.settings_smart_dict_restored_toast, word)
 
     LaunchedEffect(refresh) {
         runCatching { withContext(Dispatchers.IO) { WordLookup.deletedEntries(context) } }
@@ -103,7 +112,7 @@ internal fun DictionaryLookupPanel() {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            error = "暂时查不了，请稍后再试"
+            error = context.getString(R.string.settings_smart_dict_lookup_error)
         } finally { searching = false }
     }
 
@@ -123,6 +132,8 @@ internal fun DictionaryLookupPanel() {
     }
 
     val listState = rememberLazyListState()
+    val t9Label = stringResource(R.string.settings_smart_dict_keyboard_t9)
+    val allKeyboardsLabel = stringResource(R.string.settings_smart_dict_keyboard_all)
     LazyColumn(state = listState, modifier = Modifier.settingsGutterScroll(listState).fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item {
@@ -135,15 +146,17 @@ internal fun DictionaryLookupPanel() {
         if (trimmedQuery.isEmpty()) {
             note?.let { item { SettingsNote(it) } }
             if (deletedWords.isNotEmpty()) {
-                item { SettingsGroupTitle("已删除的字词", Modifier.padding(top = 4.dp)) }
+                item {
+                    SettingsGroupTitle(R.string.settings_smart_dict_lookup_deleted_section, Modifier.padding(top = 4.dp))
+                }
                 itemsIndexed(deletedWords, key = { _, (word, t9) -> (if (t9) "t9:" else "all:") + word }) { i, (word, t9) ->
                     SettingsGroupRow(i, deletedWords.size) {
-                        SettingsListRow(word, if (t9) "九键" else "全部键盘",
+                        SettingsListRow(word, if (t9) t9Label else allKeyboardsLabel,
                             modifier = Modifier.clickable { query = word; picked = null; note = null }) {
                             androidx.compose.material3.TextButton(
                                 enabled = !busy,
-                                onClick = { act("恢复失败，请重试", "已恢复「$word」") { WordLookup.restore(context, word) } },
-                            ) { Text("恢复") }
+                                onClick = { act(restoreFailed, restoredToast(word)) { WordLookup.restore(context, word) } },
+                            ) { Text(stringResource(R.string.settings_smart_dict_restore_action)) }
                         }
                     }
                 }
@@ -153,27 +166,25 @@ internal fun DictionaryLookupPanel() {
                 WordCard(shown, busy = busy, readingEdit = readingEdit ?: shown.reading,
                     onReadingChange = { readingEdit = it },
                     onDelete = {
-                        act("删除失败，请重试", "已加入删除列表；清空搜索框或切到「删掉的候选」可随时恢复") {
-                            WordLookup.delete(context, shown.word)
-                        }
+                        act(deleteFailed, deletedDone) { WordLookup.delete(context, shown.word) }
                     },
-                    onRestore = { act("恢复失败，请重试", "已恢复「${shown.word}」") { WordLookup.restore(context, shown.word) } },
-                    onAddPhrase = { act("加入失败，请重试") { WordLookup.addPhrase(context, shown.word, shown.reading) } },
-                    onLearn = { act("没能添加：这个读音打不出这个词，改一下读音再试") {
-                        WordLookup.learn(context, shown.word, shown.keyboards)
-                    } })
+                    onRestore = { act(restoreFailed, restoredToast(shown.word)) { WordLookup.restore(context, shown.word) } },
+                    onAddPhrase = { act(addPhraseFailed) { WordLookup.addPhrase(context, shown.word, shown.reading) } },
+                    onLearn = { act(learnFailed) { WordLookup.learn(context, shown.word, shown.keyboards) } })
             }
             note?.let { item { SettingsNote(it) } }
             if (shown.keyboards.isNotEmpty()) {
                 val index = keyboardIndex.coerceIn(0, shown.keyboards.lastIndex)
                 val keyboard = shown.keyboards[index]
-                item { SettingsGroupTitle("候选", Modifier.padding(top = 8.dp)) }
+                item {
+                    SettingsGroupTitle(R.string.settings_smart_dict_lookup_candidates_section, Modifier.padding(top = 8.dp))
+                }
                 item {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         shown.keyboards.forEachIndexed { i, k ->
                             FilterChip(selected = i == index, onClick = { keyboardIndex = i; picked = null },
-                                label = { Text(k.label) }, modifier = Modifier.testTag("lookup-keyboard-$i"))
+                                label = { Text(lookupKeyboardLabel(k.label)) }, modifier = Modifier.testTag("lookup-keyboard-$i"))
                         }
                     }
                     // 编码不写进按钮（长词会超出屏幕，他 11-30），单独一行、可换行。
@@ -181,18 +192,18 @@ internal fun DictionaryLookupPanel() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 6.dp))
                 }
                 val rows = shown.candidates[index]
-                if (rows.isEmpty()) item { DictionaryEmptyLine("没有候选") }
+                if (rows.isEmpty()) item {
+                    DictionaryEmptyLine(stringResource(R.string.settings_smart_dict_lookup_empty))
+                }
                 itemsIndexed(rows, key = { _, row -> "${keyboard.label}:${row.text}" }) { i, row ->
                     SettingsGroupRow(i, rows.size) {
                         CandidateLine(row, highlighted = row.text == shown.word, onClick = { picked = row })
                         if (picked?.text == row.text) CandidateActions(row, keyboard, busy,
-                            onPin = { pin -> act("没改成，请重试") { WordLookup.setPinned(context, keyboard, row.text, pin) } },
+                            onPin = { pin -> act(pinFailed) { WordLookup.setPinned(context, keyboard, row.text, pin) } },
                             onDelete = {
-                                act("删除失败，请重试", "已加入删除列表；清空搜索框或切到「删掉的候选」可随时恢复") {
-                                    WordLookup.delete(context, row.text)
-                                }
+                                act(deleteFailed, deletedDone) { WordLookup.delete(context, row.text) }
                             },
-                            onRestore = { act("恢复失败，请重试", "已恢复「${row.text}」") { WordLookup.restore(context, row.text) } },
+                            onRestore = { act(restoreFailed, restoredToast(row.text)) { WordLookup.restore(context, row.text) } },
                             onLookUp = { query = row.text; picked = null; note = null })
                     }
                 }
@@ -206,12 +217,17 @@ private const val LOOKUP_DEBOUNCE_MS = 300L
 /** 带放大镜的圆角搜索框，右边一个清空。进页面不抢焦点（同 [DictionarySearchField]）。 */
 @Composable
 private fun LookupSearchField(value: String, onValueChange: (String) -> Unit) {
-    DictionarySearchField(value = value, onValueChange = onValueChange, placeholder = "输入要查的词",
+    DictionarySearchField(value = value, onValueChange = onValueChange,
+        placeholder = stringResource(R.string.settings_smart_dict_lookup_search_hint),
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("lookup-search"),
         shape = RoundedCornerShape(28.dp),
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         trailingIcon = if (value.isEmpty()) null else {
-            { IconButton(onClick = { onValueChange("") }) { Icon(Icons.Default.Clear, contentDescription = tr("清空")) } }
+            {
+                IconButton(onClick = { onValueChange("") }) {
+                    Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.common_content_desc_clear_search))
+                }
+            }
         })
 }
 
@@ -230,35 +246,49 @@ private fun WordCard(result: WordLookupResult, busy: Boolean, readingEdit: Strin
                     modifier = Modifier.padding(start = 10.dp, bottom = 4.dp))
                 Spacer(Modifier.width(8.dp))
                 when {
-                    result.deleted -> LookupTag("删除", MaterialTheme.colorScheme.error, Modifier.padding(bottom = 6.dp))
-                    result.unlisted -> LookupTag("未收录", MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(bottom = 6.dp))
+                    result.deleted -> LookupTag(stringResource(R.string.settings_smart_dict_tag_deleted),
+                        MaterialTheme.colorScheme.error, Modifier.padding(bottom = 6.dp))
+                    result.unlisted -> LookupTag(stringResource(R.string.settings_smart_dict_tag_unlisted),
+                        MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(bottom = 6.dp))
                 }
             }
-            result.sources.forEach { CardRow(it.name, it.detail) }
-            if (result.learned) CardRow("学习", "学到的词")
-            if (result.keyboards.isNotEmpty() && !result.unlisted) CardRow("排第几", result.ranks, MaterialTheme.colorScheme.primary)
+            result.sources.forEach { CardRow(lookupSourceName(it), lookupSourceDetail(it)) }
+            if (result.learned) CardRow(stringResource(R.string.settings_smart_dict_card_learned_title),
+                stringResource(R.string.settings_smart_dict_card_learned_detail))
+            if (result.keyboards.isNotEmpty() && !result.unlisted) CardRow(
+                stringResource(R.string.settings_smart_dict_card_rank_title), lookupRankLine(result), MaterialTheme.colorScheme.primary)
             if (result.unlisted) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("读音", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.settings_smart_dict_card_reading_label),
+                        modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = readingEdit, onValueChange = onReadingChange, singleLine = true,
                         modifier = Modifier.widthIn(max = 200.dp).testTag("lookup-reading"))
                 }
-                Text("多音字可改", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text(stringResource(R.string.settings_smart_dict_card_reading_hint),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp))
             }
             FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
-                    result.deleted -> FilledTonalButton(onClick = onRestore, enabled = !busy) { Text("恢复") }
+                    result.deleted -> FilledTonalButton(onClick = onRestore, enabled = !busy) {
+                        Text(stringResource(R.string.settings_smart_dict_restore_action))
+                    }
                     result.unlisted -> FilledTonalButton(onClick = onLearn, enabled = !busy && result.keyboards.isNotEmpty() &&
-                        readingEdit.isNotBlank()) { Text("添加") }
+                        readingEdit.isNotBlank()) {
+                        Text(stringResource(R.string.common_action_add))
+                    }
                     else -> {
-                        OutlinedButton(onClick = onDelete, enabled = !busy) { Text("删除") }
-                        if (!result.inPhrases && result.reading.isNotEmpty()) OutlinedButton(onClick = onAddPhrase, enabled = !busy) { Text("加入短语") }
+                        OutlinedButton(onClick = onDelete, enabled = !busy) {
+                            Text(stringResource(R.string.common_action_delete))
+                        }
+                        if (!result.inPhrases && result.reading.isNotEmpty()) OutlinedButton(onClick = onAddPhrase, enabled = !busy) {
+                            Text(stringResource(R.string.settings_smart_dict_add_to_phrases_action))
+                        }
                     }
                 }
             }
             if (!result.deleted && !result.unlisted && result.keyboards.isNotEmpty()) {
-                Text("删除会在所有键盘隐藏该字词；若只想换掉首选，可点下方目标字选「固定在第一」",
+                Text(stringResource(R.string.settings_smart_dict_card_delete_note),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp))
             }
@@ -296,17 +326,23 @@ private fun CandidateLine(row: LookupCandidate, highlighted: Boolean, onClick: (
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.Center) {
             Text(row.text, style = MaterialTheme.typography.titleMedium,
                 textDecoration = if (row.deleted) TextDecoration.LineThrough else null)
-            if (row.pinned) LookupTag("固定", MaterialTheme.colorScheme.tertiary, Modifier.align(Alignment.CenterVertically))
-            if (row.deleted) LookupTag("删除", MaterialTheme.colorScheme.error, Modifier.align(Alignment.CenterVertically))
-            if (row.learned) LookupTag("学习", MaterialTheme.colorScheme.primary, Modifier.align(Alignment.CenterVertically))
-            if (row.builtIn && !row.single) LookupTag("内置", muted, Modifier.align(Alignment.CenterVertically))
-            if (row.imported) LookupTag("导入", muted, Modifier.align(Alignment.CenterVertically))
-            if (row.phrase) LookupTag("短语", muted, Modifier.align(Alignment.CenterVertically))
+            if (row.pinned) LookupTag(stringResource(R.string.settings_smart_dict_tag_pinned),
+                MaterialTheme.colorScheme.tertiary, Modifier.align(Alignment.CenterVertically))
+            if (row.deleted) LookupTag(stringResource(R.string.settings_smart_dict_tag_deleted),
+                MaterialTheme.colorScheme.error, Modifier.align(Alignment.CenterVertically))
+            if (row.learned) LookupTag(stringResource(R.string.settings_smart_dict_tag_learned),
+                MaterialTheme.colorScheme.primary, Modifier.align(Alignment.CenterVertically))
+            if (row.builtIn && !row.single) LookupTag(stringResource(R.string.settings_smart_dict_tag_builtin),
+                muted, Modifier.align(Alignment.CenterVertically))
+            if (row.imported) LookupTag(stringResource(R.string.settings_smart_dict_tag_imported),
+                muted, Modifier.align(Alignment.CenterVertically))
+            if (row.phrase) LookupTag(stringResource(R.string.settings_smart_dict_tag_phrase),
+                muted, Modifier.align(Alignment.CenterVertically))
         }
         Text(when {
-            row.single -> tr("单字")
+            row.single -> stringResource(R.string.settings_smart_dict_tag_single)
             row.weight != null -> row.weight.toString()
-            row.learned -> tr("新加")
+            row.learned -> stringResource(R.string.settings_smart_dict_tag_new)
             else -> ""
         }, style = MaterialTheme.typography.bodySmall, color = muted)
     }
@@ -318,15 +354,24 @@ private fun CandidateLine(row: LookupCandidate, highlighted: Boolean, onClick: (
 private fun CandidateActions(row: LookupCandidate, keyboard: LookupKeyboard, busy: Boolean, onPin: (Boolean) -> Unit,
                              onDelete: () -> Unit, onRestore: () -> Unit, onLookUp: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = 48.dp, end = 16.dp, bottom = 12.dp).testTag("lookup-actions")) {
-        Text("${keyboard.label} · ${keyboard.code}", style = MaterialTheme.typography.bodySmall,
+        Text("${lookupKeyboardLabel(keyboard.label)} · ${keyboard.code}", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!row.deleted) {
-                if (row.pinned) FilledTonalButton(onClick = { onPin(false) }, enabled = !busy) { Text("取消固定") }
-                else OutlinedButton(onClick = { onPin(true) }, enabled = !busy) { Text("固定在第一") }
-                OutlinedButton(onClick = onDelete, enabled = !busy) { Text("删除") }
-            } else FilledTonalButton(onClick = onRestore, enabled = !busy) { Text("恢复") }
-            OutlinedButton(onClick = onLookUp, enabled = !busy) { Text("查词") }
+                if (row.pinned) FilledTonalButton(onClick = { onPin(false) }, enabled = !busy) {
+                    Text(stringResource(R.string.settings_smart_dict_unpin_action))
+                } else OutlinedButton(onClick = { onPin(true) }, enabled = !busy) {
+                    Text(stringResource(R.string.settings_smart_dict_pin_first_action))
+                }
+                OutlinedButton(onClick = onDelete, enabled = !busy) {
+                    Text(stringResource(R.string.common_action_delete))
+                }
+            } else FilledTonalButton(onClick = onRestore, enabled = !busy) {
+                Text(stringResource(R.string.settings_smart_dict_restore_action))
+            }
+            OutlinedButton(onClick = onLookUp, enabled = !busy) {
+                Text(stringResource(R.string.settings_smart_dict_lookup_again_action))
+            }
         }
     }
 }

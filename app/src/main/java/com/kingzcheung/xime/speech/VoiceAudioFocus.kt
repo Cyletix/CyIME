@@ -11,10 +11,10 @@ import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.util.FileLogger
 
 /** 屏蔽外放音的三种做法（用户 11-04 截图的选项和叫法）；默认不屏蔽，和以前一样（用户「默认不变」）。 */
-enum class VoiceOtherAudio(val id: String, val label: String) {
-    DUCK("duck", "压低音量"),
-    PAUSE("pause", "暂停播放"),
-    OFF("off", "不屏蔽");
+enum class VoiceOtherAudio(val id: String) {
+    DUCK("duck"),
+    PAUSE("pause"),
+    OFF("off");
 
     companion object {
         val DEFAULT = OFF

@@ -8,6 +8,7 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.widget.Toast
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.ExtensionManager
 import com.kingzcheung.xime.speech.AsrBackendFactory
 import com.kingzcheung.xime.speech.CorrectionGuard
@@ -204,7 +205,7 @@ class VoiceRecognitionHandler(
         // 转换表第一次用要从文件加载：开始说话时在后台先载好，第一个临时结果不在主线程等。
         if (!traditionalWarmed && language == InputLanguage.CHINESE) traditionalConverter()?.let { convert ->
             traditionalWarmed = true
-            Thread({ convert("语音") }, "voice-traditional-warm").start()
+            Thread({ convert("语音") }, "voice-traditional-warm").start() // i18n-allow 预热用的样例文字，不显示
         }
 
         speechRecognitionManager.startRecognition(language)
@@ -244,11 +245,11 @@ class VoiceRecognitionHandler(
     private fun resolveProviderName(): String {
         // 用户开启"本地识别"且当前构建支持离线语音时，优先显示本地引擎名
         if (SettingsPreferences.isSttUseLocal(context)) {
-            val localName = AsrBackendFactory.getLocalName()
-            if (localName != null) return localName
+            if (AsrBackendFactory.getLocalName() != null) return context.getString(R.string.settings_smart_speech_provider_local)
         }
         if (com.kingzcheung.xime.speech.OnlineSpeechApi.isSelected(context) &&
-            com.kingzcheung.xime.speech.OnlineSpeechApi.isConfigured(context)) return "在线语音"
+            com.kingzcheung.xime.speech.OnlineSpeechApi.isConfigured(context))
+            return context.getString(R.string.settings_smart_speech_online_section)
         val enabledPlugins = ExtensionManager.getEnabledAsrPlugins(context)
         if (enabledPlugins.isNotEmpty()) {
             val selectedId = SettingsPreferences.getSttOnlinePluginId(context)
@@ -259,7 +260,7 @@ class VoiceRecognitionHandler(
                     .firstOrNull { it.id == selected.first }?.name ?: selected.first
             }
         }
-        return "未配置"
+        return context.getString(R.string.settings_smart_speech_provider_unconfigured)
     }
 
     private var inputSession: Long? = null
@@ -489,8 +490,8 @@ class VoiceRecognitionHandler(
                     ic.finishComposingText()
                 } else if (
                     cleanText.isNotEmpty() &&
-                    !pending.original.trimStart().startsWith("错误:") &&
-                    !pending.original.trimStart().startsWith("错误：")
+                    !pending.original.trimStart().startsWith("错误:") && // i18n-allow 引擎错误前缀，仅用于判断
+                    !pending.original.trimStart().startsWith("错误：") // i18n-allow 引擎错误前缀，仅用于判断
                 ) {
                     commitFinal(ic, cleanText, if (TerminalEditor.active) "" else lastPartialText)
                 }
@@ -678,7 +679,7 @@ class VoiceRecognitionHandler(
         val cleanText = normalizeResult(text, parts, isFinal = true)
         remoteSink?.let { sink ->
             // 隔空输入：整句发到电脑；规则同本机上屏（错误文字不发，工具栏模式 stop 时重发的上一句只发一次）。
-            val error = text.trimStart().startsWith("错误:") || text.trimStart().startsWith("错误：")
+            val error = text.trimStart().startsWith("错误:") || text.trimStart().startsWith("错误：") // i18n-allow 引擎错误前缀，仅用于判断
             val repeated = toolbarSession && wasFinishing && lastPartialText.isEmpty() && cleanText == lastToolbarFinal
             val piece = when {
                 error || repeated -> ""
@@ -699,7 +700,7 @@ class VoiceRecognitionHandler(
         }
         if (toolbarSession) {
             // 部分引擎 stop 时重发上一句 final；没有新 partial 时只保留一次。
-            if (cleanText.isNotEmpty() && !text.trimStart().startsWith("错误:") && !text.trimStart().startsWith("错误：") &&
+            if (cleanText.isNotEmpty() && !text.trimStart().startsWith("错误:") && !text.trimStart().startsWith("错误：") && // i18n-allow 引擎错误前缀，仅用于判断
                 !(wasFinishing && lastPartialText.isEmpty() && cleanText == lastToolbarFinal)) {
                 getInputConnection()?.let { updateToolbarText(it, cleanText) }
                 lastToolbarFinal = cleanText
@@ -722,7 +723,7 @@ class VoiceRecognitionHandler(
         if (ic != null && cleanText.isEmpty() && SettingsPreferences.isSttUseLocal(context)) {
             ic.setComposingText("", 1); ic.finishComposingText()
         }
-        if (ic != null && cleanText.isNotEmpty() && !text.trimStart().startsWith("错误:") && !text.trimStart().startsWith("错误：")) {
+        if (ic != null && cleanText.isNotEmpty() && !text.trimStart().startsWith("错误:") && !text.trimStart().startsWith("错误：")) { // i18n-allow 引擎错误前缀，仅用于判断
             // 终端里临时结果没写进去（见 handlePartialResult），整句按新文字上屏。
             commitFinal(ic, cleanText, if (TerminalEditor.active) "" else lastPartialText)
         }
@@ -917,18 +918,20 @@ class VoiceRecognitionHandler(
             errorToast?.show()
         }
         onVoiceComplete()
-        if (userVisible && error.isNotBlank()) showVoiceNotice(error)
+        // 语音失败时点提示去 设置 → 语音转文本：模型下载、换模型都在那页。
+        if (userVisible && error.isNotBlank()) showVoiceNotice(error, opensSettings = true)
     }
 
-    private val clearVoiceNotice = Runnable { onStateChanged(getState().copy(voiceNotice = null)) }
+    private val clearVoiceNotice = Runnable {
+        onStateChanged(getState().copy(voiceNotice = null, voiceNoticeOpensSettings = false))
+    }
 
     /** 键盘上的一行提示：有的手机（如 vivo）会拦下输入法的 Toast，语音出错不能悄无声息。 */
-    fun showVoiceNotice(message: String) {
+    fun showVoiceNotice(message: String, opensSettings: Boolean = false) {
         mainHandler.removeCallbacks(clearVoiceNotice)
-        onStateChanged(getState().copy(voiceNotice = message))
-        // 带「点这里去设置」的多留一会儿，来得及点（11-25）。
-        mainHandler.postDelayed(clearVoiceNotice,
-            if (com.kingzcheung.xime.speech.SpeechStartProblems.opensSettings(message)) 10_000 else 5000)
+        onStateChanged(getState().copy(voiceNotice = message, voiceNoticeOpensSettings = opensSettings))
+        // 能点开设置的提示多留一会儿，来得及点（11-25）。
+        mainHandler.postDelayed(clearVoiceNotice, if (opensSettings) 10_000 else 5000)
     }
 
     private fun handleAmplitudeUpdate(amplitude: Float) {

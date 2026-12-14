@@ -43,11 +43,14 @@ object TxtCellDictionary {
     }
 
     fun parse(bytes: ByteArray): ScelDictionary.Parsed {
-        require(bytes.size <= MAX_BYTES) { "词库超过 128 MB，请拆分后导入" }
+        if (bytes.size > MAX_BYTES) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.TEXT_TOO_LARGE, "over ${bytes.size} bytes")
         val entries = ArrayList<DictEntry>()
         val summary = read({ bytes.inputStream() }) { entries += it }
         // 这条路不存笔画词（只有 installFile 存），只有笔画编码时照旧报没读到词，不装一个空词库。
-        require(entries.isNotEmpty() || summary.english.isNotEmpty()) { "没有读到带拼音的词条（每行“词 拼音”或“拼音 词”）" }
+        if (entries.isEmpty() && summary.english.isEmpty()) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.NO_WORDS, "no pinyin rows")
+        }
         return ScelDictionary.Parsed("", entries, summary.skipped, summary.english)
     }
 
@@ -111,11 +114,13 @@ object TxtCellDictionary {
                 pending += text
                 if (weight != DEFAULT_WEIGHT && text !in pendingWeights) pendingWeights[text] = weight
                 if (text.codePointLength() == 1) singleCode(line, text)?.let { singleCodes[text] = it }
-                require(seen.size + pending.size + english.size + strokeSeen.size <= MAX_ENTRIES) { "词库超过 200 万条词语，请拆分后导入" }
+                if (seen.size + pending.size + english.size + strokeSeen.size > MAX_ENTRIES) throw CellDictionaryFailure(
+                    CellDictionaryFailure.Reason.TOO_MANY_WORDS_2M, "over $MAX_ENTRIES words")
                 return@lines
             }
             if (seen.add(key(entry.word, entry.code))) sink(entry)
-            require(seen.size + english.size + strokeSeen.size <= MAX_ENTRIES) { "词库超过 200 万条词语，请拆分后导入" }
+            if (seen.size + english.size + strokeSeen.size > MAX_ENTRIES) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.TOO_MANY_WORDS_2M, "over $MAX_ENTRIES words")
         }
         var annotated = 0
         var known = 0
@@ -135,8 +140,8 @@ object TxtCellDictionary {
                 if (seen.add(key(text, code))) sink(DictEntry(text, code, pendingWeights[text] ?: DEFAULT_WEIGHT))
             }
         }
-        require(seen.size > 0 || english.isNotEmpty() || strokeSeen.size > 0 || known > 0) {
-            "没有读到带拼音或笔画编码的词条（每行“词 拼音”“拼音 词”或“词 笔画编码”）"
+        if (seen.size == 0 && english.isEmpty() && strokeSeen.size == 0 && known == 0) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.NO_WORDS, "no pinyin, stroke or English rows")
         }
         return Summary(seen.size, skipped, english.toList(), strokeSeen.size, annotated, known)
     }

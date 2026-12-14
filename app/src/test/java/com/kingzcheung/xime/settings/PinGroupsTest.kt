@@ -30,9 +30,9 @@ class PinGroupsTest {
         val phrase = rows.first()
         assertEquals(PinGroups.PHRASES, phrase.group)
         assertEquals(2, phrase.pins.size)
-        assertEquals("我的短语 · 编码 963334944 / wodedizhi · 第 2 位", PinGroups.detail(phrase))
+        assertEquals(PinGroups.Detail(true, listOf("963334944", "wodedizhi"), PinGroups.PHRASES, 2), PinGroups.detail(phrase))
         // 在双拼里长按固定的那条记了方案，单独一行。
-        assertEquals("编码 wddz · 小鹤双拼 · 排第一", PinGroups.detail(rows[1]))
+        assertEquals(PinGroups.Detail(false, listOf("wddz"), "小鹤双拼", 0), PinGroups.detail(rows[1]))
     }
 
     @Test fun filtersByGroupCurrentSchemaAndSearch() {

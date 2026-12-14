@@ -105,8 +105,9 @@ class HandwritingUploadTest {
         try {
             HandwritingContribution.upload(context, file, "test")
             fail("second batch should fail")
-        } catch (e: IllegalStateException) {
-            assertEquals("服务器暂时存不了", e.message)
+        } catch (e: HandwritingContribution.UploadFailure) {
+            assertEquals(HandwritingContribution.UploadFailure.Reason.REJECTED, e.reason)
+            assertEquals(503, e.code)
         }
         // 第一批已确认，下次只传剩下的 10 条
         assertEquals(HandwritingContribution.UPLOAD_CHUNK_LINES, HandwritingContribution.uploadedLines(context))

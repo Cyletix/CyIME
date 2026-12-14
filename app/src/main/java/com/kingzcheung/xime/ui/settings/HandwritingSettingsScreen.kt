@@ -16,13 +16,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 
 /**
  * 手写的设置都放在这一页（用户 10-21 要求和语音分开）：停顿识别、公式标记、手写模型。
@@ -40,26 +42,36 @@ fun HandwritingSettingsContent(
 ) {
     Scaffold(modifier = Modifier.testTag("handwriting-settings"), containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(title = { Text("手写") }, navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
+            TopAppBar(title = { Text(stringResource(R.string.item_handwriting_title)) }, navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_content_desc_back))
+                }
             }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface))
         }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             HandwritingSettings()
-            SettingsSection(title = "手写模型", content = {
-                SettingsItem(Icons.TwoTone.Inventory, "已安装的手写模型",
-                    "切换或删除手写模型", onClick = onOpenModels, showArrow = true)
-            })
-            SettingsSection(title = "改进手写", content = {
+            SettingsSection(R.string.settings_smart_handwriting_models_section,
+                searchKey = SettingsAnchors.HandwritingModelsSection) {
+                SettingsItem(Icons.TwoTone.Inventory,
+                    R.string.settings_smart_handwriting_models_installed_title,
+                    R.string.settings_smart_handwriting_models_installed_summary,
+                    SettingsAnchors.HandwritingModels, onClick = onOpenModels, showArrow = true)
+            }
+            SettingsSection(R.string.settings_smart_handwriting_improve_section,
+                searchKey = SettingsAnchors.HandwritingImproveSection) {
                 if (devTools) {
-                    SettingsItem(Icons.TwoTone.ModelTraining, "手写训练",
-                        "按题写字，导出训练或贡献给作者", onClick = onOpenTraining, showArrow = true)
+                    SettingsItem(Icons.TwoTone.ModelTraining,
+                        R.string.settings_smart_handwriting_training_title,
+                        R.string.settings_smart_handwriting_training_summary,
+                        SettingsAnchors.HandwritingTrainingPage, onClick = onOpenTraining, showArrow = true)
                 } else {
-                    SettingsItem(Icons.TwoTone.VolunteerActivism, "贡献手写样本",
-                        "按题写字，分享或上传给作者训练手写模型", onClick = onOpenContribute, showArrow = true)
+                    SettingsItem(Icons.TwoTone.VolunteerActivism,
+                        R.string.settings_smart_handwriting_contribute_title,
+                        R.string.settings_smart_handwriting_contribute_summary,
+                        SettingsAnchors.HandwritingContributePage, onClick = onOpenContribute, showArrow = true)
                 }
-            })
+            }
         }
     }
 }

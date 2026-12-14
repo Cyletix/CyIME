@@ -27,4 +27,826 @@
     <string name="settings_smart_dict_export_format_baidu_mobile_label">Baidu (mobile)</string>
     <string name="settings_smart_dict_export_format_baidu_mobile_note">Baidu input for mobile › Dictionary › Import</string>
     <string name="settings_smart_dict_export_format_gboard_note">Gboard › Dictionary › Personal dictionary › Import</string>
+
+    <string name="settings_smart_speech_language_section"><xliff:g id="language">%1$s</xliff:g> speech</string>
+    <string name="settings_smart_speech_next_time_note">Takes effect the next time you speak.</string>
+    <string name="settings_smart_speech_while_speaking_title">While speaking: <xliff:g id="model">%1$s</xliff:g></string>
+    <string name="settings_smart_speech_not_downloaded_suffix"> (not downloaded)</string>
+    <string name="settings_smart_speech_change_model_content_desc">Change <xliff:g id="language">%1$s</xliff:g> live speech model</string>
+    <string name="settings_smart_speech_after_no_correction_title">After speaking: no correction</string>
+    <string name="settings_smart_speech_after_pause_is_final">Text at pauses is final</string>
+    <string name="settings_smart_speech_after_no_second_pass"><xliff:g id="language">%1$s</xliff:g> has no second-pass correction</string>
+    <string name="settings_smart_speech_after_section">After speaking</string>
+    <string name="settings_smart_speech_finish_none_title">No correction</string>
+    <string name="settings_smart_speech_finish_none_pause_summary">Outputs text directly at each pause</string>
+    <string name="settings_smart_speech_finish_none_live_summary">Use live recognition text as is</string>
+    <string name="settings_smart_speech_finish_sensevoice_title">SenseVoice correction</string>
+    <string name="settings_smart_speech_finish_sensevoice_summary">Re-check at every pause</string>
+    <string name="settings_smart_speech_needs_sensevoice_suffix"> (needs SenseVoice)</string>
+    <string name="settings_smart_speech_finish_whole_xasr_title">Sentence finalizing · X-ASR</string>
+    <string name="settings_smart_speech_finish_whole_xasr_summary">Re-check the full sentence with X-ASR after speaking</string>
+    <string name="settings_smart_speech_finish_whole_sensevoice_title">Sentence finalizing · SenseVoice</string>
+    <string name="settings_smart_speech_finish_whole_sensevoice_summary">Re-check the full sentence after speaking; more accurate, slightly slower</string>
+    <string name="settings_smart_speech_compare_xasr_suffix">; or download X-ASR to compare</string>
+    <string name="settings_smart_speech_picker_title"><xliff:g id="language">%1$s</xliff:g> live speech model</string>
+    <string name="settings_smart_speech_downloading_pct">Downloading <xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_smart_speech_model_downloading_pct"><xliff:g id="model">%1$s</xliff:g> downloading <xliff:g id="percent">%2$d</xliff:g>%%</string>
+    <string name="settings_smart_speech_retry_download_action">Retry downloading <xliff:g id="model">%1$s</xliff:g></string>
+    <string name="settings_smart_speech_download_action">Download <xliff:g id="model">%1$s</xliff:g> (<xliff:g id="size">%2$s</xliff:g>)</string>
+    <string name="settings_smart_speech_timing_paraformer">Text as you speak (226 MB)</string>
+    <string name="settings_smart_speech_timing_sensevoice">Text after pauses (228 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer">Text as you speak (133 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer_ja_int8">Preview while speaking (153 MB)</string>
+    <string name="settings_smart_speech_timing_zipformer_ja">Preview while speaking (586 MB)</string>
+    <string name="settings_smart_speech_facts_paraformer">ZH/EN · text as you speak · 226 MB</string>
+    <string name="settings_smart_speech_facts_sensevoice">ZH/EN/JA/YUE/KO · text after pauses · 228 MB</string>
+    <string name="settings_smart_speech_facts_zipformer">Chinese · text as you speak · 133 MB</string>
+    <string name="settings_smart_speech_facts_zipformer_ja_int8">Japanese · preview while speaking · 153 MB</string>
+    <string name="settings_smart_speech_facts_zipformer_ja">Japanese · preview while speaking · 586 MB</string>
+    <string name="settings_smart_speech_facts_xasr">ZH/EN · sentence finalizing · 136 MB</string>
+    <string name="settings_smart_speech_model_name_zipformer">Zipformer · Chinese</string>
+    <string name="settings_smart_speech_model_name_zipformer_ja">Zipformer · Japanese original</string>
+    <string name="settings_smart_speech_model_name_zipformer_ja_int8">Zipformer · Japanese light</string>
+    <string name="settings_smart_speech_model_name_paraformer">Paraformer · ZH/EN</string>
+    <string name="settings_smart_speech_model_name_sensevoice">SenseVoice · Multilingual</string>
+    <string name="settings_smart_speech_auto_punct_title">Auto punctuation</string>
+    <string name="settings_smart_speech_auto_punct_summary">Add punctuation by meaning. For local Chinese, choose sentence finalizing under “After speaking”</string>
+    <string name="settings_smart_speech_punct_comma">Commas, enumeration commas, semicolons</string>
+    <string name="settings_smart_speech_punct_period">Periods</string>
+    <string name="settings_smart_speech_punct_question">Question and exclamation marks</string>
+    <string name="settings_smart_speech_punct_trailing">Final punctuation</string>
+    <string name="settings_smart_speech_punct_trailing_on">Keep period, question mark, etc. at the end of the passage.</string>
+    <string name="settings_smart_speech_punct_trailing_off">No punctuation at the very end; middle punctuation stays.</string>
+    <string name="settings_smart_speech_punct_keep">Keep the model\'s <xliff:g id="punct">%1$s</xliff:g>.</string>
+    <string name="settings_smart_speech_punct_drop">Omit <xliff:g id="punct">%1$s</xliff:g>.</string>
+    <string name="settings_smart_speech_pause_space_title">Space at pauses</string>
+    <string name="settings_smart_speech_pause_space_on">Insert a space where you pause without punctuation.</string>
+    <string name="settings_smart_speech_pause_space_off">No spaces in Chinese; English words still use spaces.</string>
+    <string name="settings_smart_speech_arabic_numbers_title">Numbers to digits</string>
+    <string name="settings_smart_speech_arabic_numbers_summary">Convert spoken numbers to digits, e.g. 325, 3.5, 50%</string>
+    <string name="settings_smart_speech_whole_sentence_title">Sentence finalizing</string>
+
+    <!-- 分类词库（Batch 6A1） -->
+    <string name="settings_smart_cell_page_title">Imported dictionaries</string>
+    <string name="settings_smart_cell_search_hint">Search dictionaries</string>
+    <string name="settings_smart_cell_import_action">Import file</string>
+    <string name="settings_smart_cell_empty">No dictionaries found</string>
+    <string name="settings_smart_cell_more_source_action">Find more on the Sogou dictionary site</string>
+    <string name="settings_smart_cell_settings_section">Settings</string>
+    <string name="settings_smart_cell_auto_update_title">Update dictionaries automatically</string>
+    <string name="settings_smart_cell_auto_update_summary">Checks for new words once a day; download only, nothing uploaded</string>
+    <string name="settings_smart_cell_english_candidates_title">English candidates from category dictionaries</string>
+    <string name="settings_smart_cell_english_candidates_summary">Also offer English words from these dictionaries on the Chinese keyboard</string>
+    <string name="settings_smart_cell_busy_lock">Processing dictionaries</string>
+    <string name="settings_smart_cell_check_builtin_action">Check for built-in dictionary updates</string>
+    <string name="settings_smart_cell_import_supported">Sogou, QQ, Baidu, Gboard, Microsoft Pinyin, Rime and more</string>
+    <string name="settings_smart_cell_formats_action">Formats &amp; examples</string>
+    <string name="settings_smart_cell_apply_action">Apply changes</string>
+    <plurals name="settings_smart_cell_total_cost">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> dictionary on, <xliff:g id="words">%2$s</xliff:g>, typing up to <xliff:g id="percent">%3$s</xliff:g> slower</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> dictionaries on, <xliff:g id="words">%2$s</xliff:g>, typing up to <xliff:g id="percent">%3$s</xliff:g> slower</item>
+    </plurals>
+    <string name="settings_smart_cell_level_noticeable">, a bit slow</string>
+    <string name="settings_smart_cell_level_heavy">, will lag noticeably</string>
+    <plurals name="settings_smart_cell_words">
+        <item quantity="one">About <xliff:g id="count">%1$s</xliff:g> word</item>
+        <item quantity="other">About <xliff:g id="count">%1$s</xliff:g> words</item>
+    </plurals>
+    <string name="settings_smart_cell_detail_not_installed"><xliff:g id="words">%1$s</xliff:g> · up to <xliff:g id="percent">%2$s</xliff:g> slower · needs download</string>
+    <string name="settings_smart_cell_detail_pending"><xliff:g id="words">%1$s</xliff:g> · up to <xliff:g id="percent">%2$s</xliff:g> slower · takes effect after applying</string>
+    <string name="settings_smart_cell_detail"><xliff:g id="words">%1$s</xliff:g> · up to <xliff:g id="percent">%2$s</xliff:g> slower</string>
+    <string name="settings_smart_cell_toggle_content_desc">Turn on <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_smart_cell_more_actions_content_desc">More actions for <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_smart_cell_view_source_action">View source</string>
+    <string name="settings_smart_cell_remove_builtin">Built-in dictionary; can be turned off</string>
+    <string name="settings_smart_cell_remove_needs_off">Turn the dictionary off and apply changes before deleting</string>
+    <string name="settings_smart_cell_remove_needs_apply">Can be deleted after applying changes</string>
+    <string name="settings_smart_cell_remove_action">Delete dictionary</string>
+    <string name="settings_smart_cell_heavy_dialog_title">Many dictionaries</string>
+    <string name="settings_smart_cell_heavy_dialog_body">The enabled dictionaries total <xliff:g id="words">%1$s</xliff:g>, typing up to <xliff:g id="percent">%2$s</xliff:g> slower, and candidates will include more uncommon words. Apply anyway?</string>
+    <string name="settings_smart_cell_heavy_confirm">Apply anyway</string>
+    <string name="settings_smart_cell_link_error">Can\'t open the browser</string>
+    <string name="settings_smart_cell_export_file_prefix">CyIME dictionary</string>
+
+    <string name="settings_smart_cell_category_builtin">Built-in</string>
+    <string name="settings_smart_cell_category_programming_ai">Programming &amp; AI</string>
+    <string name="settings_smart_cell_category_games">Games</string>
+    <string name="settings_smart_cell_category_science">Science</string>
+    <string name="settings_smart_cell_category_humanities">Humanities</string>
+    <string name="settings_smart_cell_category_entertainment">Entertainment</string>
+    <string name="settings_smart_cell_category_city">City information</string>
+    <string name="settings_smart_cell_category_social_science">Social science</string>
+    <string name="settings_smart_cell_category_engineering">Engineering</string>
+    <string name="settings_smart_cell_category_agriculture">Farming and fishing</string>
+    <string name="settings_smart_cell_category_medicine">Medicine</string>
+    <string name="settings_smart_cell_category_art">Art</string>
+    <string name="settings_smart_cell_category_sports">Sports and leisure</string>
+    <string name="settings_smart_cell_category_life">Life</string>
+    <string name="settings_smart_cell_category_imported">Imported by me</string>
+    <string name="settings_smart_cell_category_local_import">Local import</string>
+    <string name="settings_smart_cell_category_cross_device">From another device</string>
+    <string name="settings_smart_cell_name_local">Local dictionary</string>
+
+    <string name="settings_smart_cell_guide_title">Import dictionary</string>
+    <string name="settings_smart_cell_guide_how_section">How to import</string>
+    <string name="settings_smart_cell_guide_step_save">1. Save the dictionary file on your phone first: files from the Sogou dictionary site, received via WeChat or QQ, or copied from a computer over USB all work.</string>
+    <string name="settings_smart_cell_guide_step_pick">2. Tap “Import file” and find it in the file picker.</string>
+    <string name="settings_smart_cell_guide_step_apply">3. It turns on after import; tap “Apply changes” at the bottom to use it.</string>
+    <string name="settings_smart_cell_guide_formats_section">Supported formats</string>
+    <string name="settings_smart_cell_guide_format_scel">Sogou cell dictionary (.scel)</string>
+    <string name="settings_smart_cell_guide_format_scel_detail">Files downloaded from the Sogou dictionary site; import them directly.</string>
+    <string name="settings_smart_cell_guide_format_text">Text dictionary (.txt)</string>
+    <string name="settings_smart_cell_guide_format_text_detail">One word per line, word and pinyin separated by a space, tab or comma. Text exported from other keyboards usually works as is.</string>
+    <string name="settings_smart_cell_guide_format_text_note">Lines without Chinese characters are treated as English words; lines starting with # are skipped.</string>
+    <string name="settings_smart_cell_guide_format_stroke">Stroke dictionary (.txt)</string>
+    <string name="settings_smart_cell_guide_format_stroke_detail">One “word strokes” per line, using only h s p n z (horizontal, vertical, left-falling, dot, turning).</string>
+    <string name="settings_smart_cell_guide_format_stroke_detail_2">The first stroke of each character, the full strokes, or strokes split with \' all work. These words are for word segmentation in stroke input only; pinyin can\'t type them.</string>
+    <string name="settings_smart_cell_guide_format_rime">Rime dictionary (.dict.yaml)</string>
+    <string name="settings_smart_cell_guide_format_rime_detail">One “word⇥pinyin⇥weight” per line.</string>
+    <string name="settings_smart_cell_guide_format_gboard">Gboard personal dictionary (.zip)</string>
+    <string name="settings_smart_cell_guide_format_gboard_detail">Import the archive exported from Gboard as is.</string>
+    <string name="settings_smart_cell_guide_format_ms_pinyin">Microsoft Pinyin (.dctx)</string>
+    <string name="settings_smart_cell_guide_format_ms_pinyin_detail">Dictionary file exported from Microsoft Pinyin; tones are removed on import.</string>
+    <string name="settings_smart_cell_guide_unsupported_note">Sogou .bin and Microsoft Pinyin .dat can\'t be read; export them as text in that keyboard first.</string>
+    <string name="settings_smart_cell_guide_format_json">JSON (.json)</string>
+    <string name="settings_smart_cell_guide_format_json_detail">CyIME\'s own format, with pinyin separated by spaces per character:</string>
+    <string name="settings_smart_cell_guide_limits_section">Limits</string>
+    <string name="settings_smart_cell_guide_limits_text">Text and Rime dictionaries hold up to 2 million words; Sogou and JSON up to 250,000.</string>
+    <string name="settings_smart_cell_guide_limits_note">Single characters are skipped; of shape codes only strokes are read, so Wubi and similar dictionaries can\'t be imported here.</string>
+    <string name="settings_smart_cell_guide_pick_action">Choose a file to import</string>
+
+    <string name="settings_smart_cell_status_reading">Reading dictionaries…</string>
+    <string name="settings_smart_cell_status_downloading">Downloading <xliff:g id="name">%1$s</xliff:g>…</string>
+    <string name="settings_smart_cell_status_downloaded">Downloaded; tap “Apply changes” to use it</string>
+    <string name="settings_smart_cell_status_importing">Importing dictionary…</string>
+    <string name="settings_smart_cell_status_exporting">Exporting dictionary…</string>
+    <string name="settings_smart_cell_status_checking_updates">Checking for dictionary updates…</string>
+    <string name="settings_smart_cell_status_removing">Deleting dictionary…</string>
+    <string name="settings_smart_cell_status_applying">Applying dictionaries; the keyboard pauses briefly…</string>
+    <string name="settings_smart_cell_status_applied">Dictionary changes applied</string>
+    <string name="settings_smart_cell_status_removed">Deleted</string>
+    <string name="settings_smart_cell_status_up_to_date">Dictionaries are up to date</string>
+    <string name="settings_smart_cell_status_updates_downloaded">Dictionary updates downloaded; tap “Apply changes” to use them</string>
+    <string name="settings_smart_cell_status_updates_pending">No newer word lists; existing changes not applied yet</string>
+    <string name="settings_smart_cell_error_generic">Operation failed; try again</string>
+    <string name="settings_smart_cell_error_save">Save failed; try again</string>
+    <string name="settings_smart_cell_error_open_file">Can\'t open the file</string>
+    <string name="settings_smart_cell_error_write_file">Can\'t write the file</string>
+    <string name="settings_smart_cell_error_no_words_export">No words to export</string>
+    <string name="settings_smart_cell_error_export_english_text_only">Nothing to export: export English words as Text or Rime dictionary</string>
+    <string name="settings_smart_cell_error_export_nothing">Nothing to export: only words of two or more characters with pinyin are exported</string>
+    <string name="settings_smart_cell_network_unavailable">This build can\'t update dictionaries online; import them from local files instead</string>
+    <string name="settings_smart_cell_error_download">Download failed; check the network and try again</string>
+    <string name="settings_smart_cell_error_empty_file">The file is empty; choose another one</string>
+    <string name="settings_smart_cell_error_file_too_large">The dictionary is too large; choose a smaller file</string>
+    <string name="settings_smart_cell_error_scel_too_large">Sogou dictionaries can be at most 16 MB; choose a smaller one</string>
+    <string name="settings_smart_cell_error_text_too_large">Text dictionaries can be at most 128 MB; split the file before importing</string>
+    <string name="settings_smart_cell_error_json_too_large">JSON dictionaries can be at most 16 MB; choose a smaller one</string>
+    <string name="settings_smart_cell_error_too_many_250k">Sogou and JSON dictionaries hold at most 250,000 words; split the file before importing</string>
+    <string name="settings_smart_cell_error_too_many_2m">Text and Rime dictionaries hold at most 2 million words; split the file before importing</string>
+    <string name="settings_smart_cell_error_unsupported_format">Unsupported dictionary format; choose another file</string>
+    <string name="settings_smart_cell_error_wrong_content">This isn\'t a dictionary; it may be an unfinished download or a web page</string>
+    <string name="settings_smart_cell_error_broken">The dictionary file is incomplete; download it again or choose another file</string>
+    <string name="settings_smart_cell_error_pinyin_table">The dictionary\'s pinyin table is damaged; choose another file</string>
+    <string name="settings_smart_cell_error_entry">A word or its pinyin is malformed; choose another file</string>
+    <string name="settings_smart_cell_error_no_entries">The dictionary has no usable words; choose another file</string>
+    <string name="settings_smart_cell_error_content_conflict">The download for this dictionary version differs from the local copy; try again later</string>
+    <string name="settings_smart_cell_error_update_version">Dictionary update version mismatch; try again later</string>
+    <string name="settings_smart_cell_error_update_invalid">The dictionary update file is invalid; try again later</string>
+    <string name="settings_smart_cell_error_invalid_id">Invalid dictionary ID; import the file again</string>
+    <string name="settings_smart_cell_error_source_updated">The source dictionary changed; import it as a local file</string>
+    <string name="settings_smart_cell_error_installed_broken">The installed dictionary is damaged; delete it and import it again</string>
+    <string name="settings_smart_cell_error_name_conflict">A dictionary file with this name already exists; the original was kept</string>
+    <string name="settings_smart_cell_error_not_downloaded">Download the dictionary to enable it</string>
+    <string name="settings_smart_cell_error_builtin_protected">Built-in dictionaries can\'t be deleted, only turned off</string>
+    <string name="settings_smart_cell_error_apply_required">Turn the dictionary off and apply the change before deleting it</string>
+    <string name="settings_smart_cell_error_schema_custom">Your scheme has custom dictionary settings that can\'t be merged automatically; the original settings were kept</string>
+    <string name="settings_smart_cell_error_schema_broken">The scheme settings are damaged; check the scheme\'s custom file</string>
+    <string name="settings_smart_cell_error_read">Can\'t read the dictionary; try again</string>
+    <string name="settings_smart_cell_error_deploy_failed">Couldn\'t compile the dictionary; your selection was kept, try again</string>
+    <plurals name="settings_smart_cell_import_done">
+        <item quantity="one">Imported “<xliff:g id="name">%1$s</xliff:g>” with <xliff:g id="words">%2$d</xliff:g> word<xliff:g id="skipped">%3$s</xliff:g>; tap “Apply changes” to use it</item>
+        <item quantity="other">Imported “<xliff:g id="name">%1$s</xliff:g>” with <xliff:g id="words">%2$d</xliff:g> words<xliff:g id="skipped">%3$s</xliff:g>; tap “Apply changes” to use it</item>
+    </plurals>
+    <plurals name="settings_smart_cell_import_done_stroke">
+        <item quantity="one">Imported “<xliff:g id="name">%1$s</xliff:g>” with <xliff:g id="words">%2$d</xliff:g> word<xliff:g id="skipped">%3$s</xliff:g>; <xliff:g id="stroke">%4$d</xliff:g> has a stroke code and is for stroke input only. Tap “Apply changes” to use it</item>
+        <item quantity="other">Imported “<xliff:g id="name">%1$s</xliff:g>” with <xliff:g id="words">%2$d</xliff:g> words<xliff:g id="skipped">%3$s</xliff:g>; <xliff:g id="stroke">%4$d</xliff:g> have stroke codes and are for stroke input only. Tap “Apply changes” to use it</item>
+    </plurals>
+    <plurals name="settings_smart_cell_import_annotated">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> had no pinyin and got it from the built-in dictionaries</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> had no pinyin and got it from the built-in dictionaries</item>
+    </plurals>
+    <plurals name="settings_smart_cell_import_known">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> single character was already in the built-in dictionaries</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> single characters were already in the built-in dictionaries</item>
+    </plurals>
+    <plurals name="settings_smart_cell_import_skipped">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> line skipped (no pinyin could be found)</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> lines skipped (no pinyin could be found)</item>
+    </plurals>
+    <plurals name="settings_smart_cell_export_done">
+        <item quantity="one">Exported <xliff:g id="count">%1$d</xliff:g> word<xliff:g id="skipped">%2$s</xliff:g></item>
+        <item quantity="other">Exported <xliff:g id="count">%1$d</xliff:g> words<xliff:g id="skipped">%2$s</xliff:g></item>
+    </plurals>
+    <plurals name="settings_smart_cell_export_skipped">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> skipped (single character, sentence or pinyin mismatch)</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> skipped (single characters, sentences or pinyin mismatch)</item>
+    </plurals>
+
+    <!-- 词库页：我的短语 / 删掉的候选 / 查词（Batch 6A2） -->
+    <string name="settings_smart_dict_contribute_action">Contribute</string>
+    <string name="settings_smart_dict_tab_phrases">My phrases</string>
+    <string name="settings_smart_dict_tab_imported">Imported</string>
+    <string name="settings_smart_dict_tab_deleted">Removed</string>
+    <string name="settings_smart_dict_tab_lookup">Look up</string>
+
+    <string name="settings_smart_dict_phrase_add_title">Add phrase</string>
+    <string name="settings_smart_dict_phrase_edit_title">Edit phrase</string>
+    <string name="settings_smart_dict_phrases_search_hint">Search phrases or codes</string>
+    <string name="settings_smart_dict_phrases_file_format">One line each: phrase, code, order, position, tab-separated. The last two columns are optional; leave order empty when you only set a position. Gboard personal dictionaries and Sogou or QQ Pinyin phrases (code,position=phrase) also work</string>
+    <string name="settings_smart_dict_phrases_import_action">Import phrases from a file</string>
+    <string name="settings_smart_dict_phrases_export_action">Export phrases</string>
+    <string name="settings_smart_dict_phrases_export_file_name">My phrases.txt</string>
+    <string name="settings_smart_dict_phrases_empty">No phrases yet. Tap + to add one</string>
+    <string name="settings_smart_dict_no_results">Not found</string>
+    <string name="settings_smart_dict_phrase_delete_content_desc">Delete <xliff:g id="word">%1$s</xliff:g></string>
+    <string name="settings_smart_dict_pins_section">Pinned words</string>
+    <string name="settings_smart_dict_pins_filter_all">All</string>
+    <string name="settings_smart_dict_pins_filter_current">Current scheme</string>
+    <string name="settings_smart_dict_pins_empty">No pinned words in this group</string>
+    <string name="settings_smart_dict_unpin_action">Unpin</string>
+    <string name="settings_smart_dict_phrase_word_label">Phrase</string>
+    <string name="settings_smart_dict_phrase_code_label">Code, e.g. dz</string>
+    <string name="settings_smart_dict_phrase_weight_label">Order (optional; larger numbers come first)</string>
+    <string name="settings_smart_dict_phrase_place_label">Position (optional, 1–<xliff:g id="max">%1$d</xliff:g>)</string>
+
+    <string name="settings_smart_dict_lookup_search_hint">Enter a word to look up</string>
+    <string name="settings_smart_dict_lookup_error">Can\'t look up right now; try again later</string>
+    <string name="settings_smart_dict_lookup_deleted_section">Deleted words &amp; characters</string>
+    <string name="settings_smart_dict_lookup_candidates_section">Candidates</string>
+    <string name="settings_smart_dict_lookup_empty">No candidates</string>
+    <string name="settings_smart_dict_restore_action">Restore</string>
+    <string name="settings_smart_dict_put_back_action">Put back</string>
+    <string name="settings_smart_dict_keyboard_t9">9-key</string>
+    <string name="settings_smart_dict_keyboard_all">All keyboards</string>
+    <string name="settings_smart_dict_restore_failed">Couldn\'t restore; try again</string>
+    <string name="settings_smart_dict_restored_toast">Restored “<xliff:g id="word">%1$s</xliff:g>”</string>
+    <string name="settings_smart_dict_delete_failed">Couldn\'t delete; try again</string>
+    <string name="settings_smart_dict_deleted_toast">Added to the deleted list; clear the search box or open “Removed” to restore it anytime</string>
+    <string name="settings_smart_dict_add_phrase_failed">Couldn\'t add; try again</string>
+    <string name="settings_smart_dict_learn_failed">Couldn\'t add: this reading doesn\'t type the word. Change the reading and try again</string>
+    <string name="settings_smart_dict_pin_failed">Couldn\'t change it; try again</string>
+    <string name="settings_smart_dict_card_learned_title">Learned</string>
+    <string name="settings_smart_dict_card_learned_detail">Learned word</string>
+    <string name="settings_smart_dict_card_rank_title">Rank</string>
+    <string name="settings_smart_dict_card_reading_label">Reading</string>
+    <string name="settings_smart_dict_card_reading_hint">Change the reading for polyphonic characters</string>
+    <string name="settings_smart_dict_add_to_phrases_action">Add to phrases</string>
+    <string name="settings_smart_dict_card_delete_note">Deleting hides this word on all keyboards. To change only the first candidate, tap the word below and choose “Pin first”</string>
+    <string name="settings_smart_dict_tag_deleted">Deleted</string>
+    <string name="settings_smart_dict_tag_unlisted">Not listed</string>
+    <string name="settings_smart_dict_tag_pinned">Pinned</string>
+    <string name="settings_smart_dict_tag_learned">Learned</string>
+    <string name="settings_smart_dict_tag_builtin">Built-in</string>
+    <string name="settings_smart_dict_tag_imported">Imported</string>
+    <string name="settings_smart_dict_tag_phrase">Phrase</string>
+    <string name="settings_smart_dict_tag_single">Single char</string>
+    <string name="settings_smart_dict_tag_new">New</string>
+    <string name="settings_smart_dict_pin_first_action">Pin first</string>
+    <string name="settings_smart_dict_lookup_again_action">Look up</string>
+    <string name="settings_smart_dict_source_builtin">Built-in dictionary</string>
+    <string name="settings_smart_dict_source_imported">Imported “<xliff:g id="name">%1$s</xliff:g>”</string>
+    <string name="settings_smart_dict_source_weight">Weight <xliff:g id="weight">%1$s</xliff:g></string>
+    <string name="settings_smart_dict_source_present">Yes</string>
+    <string name="settings_smart_dict_source_on">On</string>
+    <string name="settings_smart_dict_source_off">Off</string>
+
+    <string name="settings_smart_dict_deleted_error">Can\'t read the list right now; try again later</string>
+    <string name="settings_smart_dict_deleted_search_hint">Search deleted words &amp; characters</string>
+    <string name="settings_smart_dict_deleted_empty">No removed candidates</string>
+
+    <string name="settings_smart_dict_phrases_open_failed">Can\'t open the file</string>
+    <string name="settings_smart_dict_phrases_write_failed">Can\'t write the file</string>
+    <string name="settings_smart_dict_phrases_list_separator">, </string>
+    <plurals name="settings_smart_dict_phrases_export_done">
+        <item quantity="one">Exported <xliff:g id="count">%1$d</xliff:g> phrase<xliff:g id="pinned">%2$s</xliff:g></item>
+        <item quantity="other">Exported <xliff:g id="count">%1$d</xliff:g> phrases<xliff:g id="pinned">%2$s</xliff:g></item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_export_pinned">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> pinned</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> pinned</item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_done">
+        <item quantity="one">Imported <xliff:g id="count">%1$d</xliff:g> phrase<xliff:g id="rest">%2$s</xliff:g></item>
+        <item quantity="other">Imported <xliff:g id="count">%1$d</xliff:g> phrases<xliff:g id="rest">%2$s</xliff:g></item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_updated">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> order updated</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> orders updated</item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_pinned">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> pinned</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> pinned</item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_existing">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> already existed</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> already existed</item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_bad_place">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> had a position outside 1–<xliff:g id="max">%2$d</xliff:g> and wasn\'t pinned</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> had positions outside 1–<xliff:g id="max">%2$d</xliff:g> and weren\'t pinned</item>
+    </plurals>
+    <plurals name="settings_smart_dict_phrases_import_skipped">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> line skipped (no code, or the code isn\'t letters): <xliff:g id="lines">%2$s</xliff:g></item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> lines skipped (no code, or the code isn\'t letters): <xliff:g id="lines">%2$s</xliff:g></item>
+    </plurals>
+
+    <!-- 错词反馈 (Batch 6A2b) -->
+    <string name="settings_smart_dict_typo_title">Typo reports</string>
+    <plurals name="settings_smart_dict_typo_upload_action">
+        <item quantity="one">Upload <xliff:g id="count">%1$d</xliff:g> item</item>
+        <item quantity="other">Upload <xliff:g id="count">%1$d</xliff:g> items</item>
+    </plurals>
+    <plurals name="settings_smart_dict_typo_uploaded">
+        <item quantity="one">Uploaded <xliff:g id="count">%1$d</xliff:g> record</item>
+        <item quantity="other">Uploaded <xliff:g id="count">%1$d</xliff:g> records</item>
+    </plurals>
+    <string name="settings_smart_dict_typo_upload_failed">Upload failed. Tap Share to send it to the author.</string>
+    <string name="settings_smart_dict_typo_share_failed">Sharing failed. Try again later.</string>
+    <string name="settings_smart_dict_typo_share_chooser">Share typo reports</string>
+    <string name="settings_smart_dict_typo_record_section">Recording settings</string>
+    <string name="settings_smart_dict_typo_auto_record_title">Record wrong words automatically</string>
+    <string name="settings_smart_dict_typo_auto_record_summary_upload">Retyped sentences and incorrect first suggestions are saved locally. Select which ones to upload or share.</string>
+    <string name="settings_smart_dict_typo_auto_record_summary_share">Retyped sentences and incorrect first suggestions are saved locally. Select which ones to share.</string>
+    <string name="settings_smart_dict_typo_note">If a candidate is missing, tap “Typo reports” in the keyboard menu to record the sentence. Password fields, private mode and sentences that may contain phone numbers, verification codes or URLs are not recorded.</string>
+    <string name="settings_smart_dict_typo_empty">No records</string>
+    <string name="settings_smart_dict_typo_selected"><xliff:g id="picked">%1$d</xliff:g> / <xliff:g id="total">%2$d</xliff:g> selected</string>
+    <string name="settings_smart_dict_typo_kind_stuck">Couldn\'t type it</string>
+    <string name="settings_smart_dict_typo_kind_retyped">Retyped</string>
+    <string name="settings_smart_dict_typo_kind_picked">Wrong first choice</string>
+    <string name="settings_smart_dict_typo_choose_hint">Choose the intended text, or tap Edit to enter it. This field is optional.</string>
+    <string name="settings_smart_dict_typo_edit_dialog_title">Intended text</string>
+    <string name="settings_smart_dict_typo_edit_invalid">Sentences with long number strings or URLs aren\'t supported</string>
+    <string name="settings_smart_dict_typo_edit_placeholder">Optional</string>
+    <string name="settings_smart_dict_typo_edit_content_desc">Edit intended text</string>
+    <string name="settings_smart_dict_typo_delete_content_desc">Delete this record</string>
+    <string name="settings_smart_dict_typo_consent_dialog_title">Send to the author</string>
+    <string name="settings_smart_dict_typo_consent">The ticked items are sent to the author only to improve typing: the letters or digits typed, the sentence that came out, the sentence you meant, the top candidates, input method, date, app version and a random ID. The app you typed in, surrounding text and time of day are not sent.</string>
+    <string name="settings_smart_dict_typo_consent_confirm">Agree</string>
+
+    <!-- 贡献词库 (Batch 6A2b) -->
+    <string name="settings_smart_dict_contribute_title">Contribute dictionary</string>
+    <string name="settings_smart_dict_contribute_load_error">Can\'t read the dictionary yet. Open the keyboard once, then come back.</string>
+    <string name="settings_smart_dict_contribute_share_chooser">Share dictionary</string>
+    <string name="settings_smart_dict_contribute_upload_action">Upload</string>
+    <plurals name="settings_smart_dict_contribute_uploaded">
+        <item quantity="one">Uploaded <xliff:g id="count">%1$d</xliff:g> word</item>
+        <item quantity="other">Uploaded <xliff:g id="count">%1$d</xliff:g> words</item>
+    </plurals>
+    <string name="settings_smart_dict_contribute_upload_failed">Upload failed. Try again later.</string>
+    <string name="settings_smart_dict_contribute_share_failed">Sharing failed. Try again later.</string>
+    <string name="settings_smart_dict_contribute_rules_note">Only words of 2–<xliff:g id="max">%2$d</xliff:g> characters you chose <xliff:g id="min">%1$d</xliff:g>+ times, with their counts, are listed. Whole sentences, words with digits or letters, name-like words, your own phrases and personal dictionary aren\'t included. Untick words you don\'t want to give, or delete them on the right so they\'re never listed again (your own dictionary isn\'t touched).</string>
+    <string name="settings_smart_dict_contribute_empty_deleted">All remaining words were deleted</string>
+    <string name="settings_smart_dict_contribute_empty">No words to contribute yet</string>
+    <string name="settings_smart_dict_contribute_selected_title"><xliff:g id="picked">%1$d</xliff:g> of <xliff:g id="total">%2$d</xliff:g> words selected, <xliff:g id="dropped">%3$d</xliff:g> removed</string>
+    <plurals name="settings_smart_dict_contribute_word_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> time</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> times</item>
+    </plurals>
+    <string name="settings_smart_dict_contribute_delete_content_desc">Delete <xliff:g id="word">%1$s</xliff:g></string>
+    <plurals name="settings_smart_dict_contribute_restore_action">
+        <item quantity="one">Restore <xliff:g id="count">%1$d</xliff:g> deleted word</item>
+        <item quantity="other">Restore <xliff:g id="count">%1$d</xliff:g> deleted words</item>
+    </plurals>
+    <string name="settings_smart_dict_contribute_consent_dialog_title">How the words are used</string>
+    <string name="settings_smart_dict_contribute_consent">These words are only used to improve CyIME\'s dictionary, and the compiled dictionary is published with CyIME. You can untick any word before sending. ModelScope receives the ticked words, pinyin, counts, scheme, app version and a separate random ID; raw contributions are handled for this purpose only, and only the aggregated dictionary is published.</string>
+    <string name="settings_smart_dict_contribute_consent_confirm">Agree</string>
+
+    <string name="settings_smart_dict_pin_group_t9">Chinese 9-key</string>
+    <string name="settings_smart_dict_pin_group_letters_old">Letter keyboards (old)</string>
+    <string name="settings_smart_dict_pin_codes">Code <xliff:g id="codes">%1$s</xliff:g></string>
+    <string name="settings_smart_dict_pin_place_first">First</string>
+    <string name="settings_smart_dict_pin_place">Position <xliff:g id="place">%1$d</xliff:g></string>
+    <string name="settings_smart_dict_keyboard_dp_qwerty">QWERTY double pinyin</string>
+    <string name="settings_smart_dict_keyboard_dp_t9">9-key double pinyin</string>
+    <string name="settings_smart_dict_keyboard_dp_14">14-key double pinyin</string>
+
+    <string name="settings_smart_prediction_switches_section">Features</string>
+    <string name="settings_smart_prediction_chinese_title">Chinese next-word suggestions</string>
+    <string name="settings_smart_prediction_chinese_summary">Suggests Chinese words that often follow what you enter</string>
+
+    <string name="settings_smart_prediction_behavior_section">Prediction behavior</string>
+    <string name="settings_smart_prediction_space_commit_title">Space commits prediction</string>
+    <string name="settings_smart_prediction_space_commit_summary">With predictions showing, space enters the first one</string>
+    <string name="settings_smart_prediction_mode_title">Prediction mode</string>
+    <string name="settings_smart_prediction_mode_chain">Continuous prediction</string>
+    <string name="settings_smart_prediction_mode_single">Single prediction</string>
+    <string name="settings_smart_prediction_mode_chain_summary">After choosing a prediction, the next batch follows, stopping automatically when nothing fits</string>
+    <string name="settings_smart_prediction_mode_single_summary">Stops after choosing one prediction; shows again next time you type</string>
+    <string name="settings_smart_prediction_delete_note">Backspace deleting right away and homophones after deleting live under “Keys and gestures › Delete key”.</string>
+    <string name="settings_smart_prediction_delete_jump">Keys and gestures › Delete key</string>
+
+    <string name="settings_smart_prediction_incognito_section">Incognito</string>
+    <string name="settings_smart_prediction_incognito_title">Incognito mode</string>
+    <string name="settings_smart_prediction_incognito_summary">Doesn\'t learn what you type or keep clipboard history</string>
+    <string name="settings_smart_prediction_unlearn_title">Don\'t learn words you delete right after typing</string>
+    <string name="settings_smart_prediction_unlearn_summary">Words deleted right after entering aren\'t learned</string>
+    <string name="settings_smart_prediction_lock_order_title">Lock word order</string>
+    <string name="settings_smart_prediction_lock_order_summary">Candidate order stays fixed, new words are not learned</string>
+    <string name="settings_smart_prediction_locked_by_incognito">Not needed while incognito is on</string>
+    <string name="settings_smart_prediction_learned_mark_title">Learned-word mark</string>
+    <string name="settings_smart_prediction_learned_mark_summary">Marks learned words at the top right of candidates. Display only; learning continues.</string>
+    <string name="settings_smart_prediction_mark_pen">Pen</string>
+    <string name="settings_smart_prediction_mark_dot">Dot</string>
+    <string name="settings_smart_prediction_mark_off">Off</string>
+
+    <string name="settings_smart_prediction_data_section">Learning data</string>
+    <string name="settings_smart_prediction_data_counts">Learned on this device: <xliff:g id="unique">%1$d</xliff:g> combinations · <xliff:g id="observations">%2$d</xliff:g> times total</string>
+    <string name="settings_smart_prediction_data_profile">Personal corpus scheme: <xliff:g id="profile">%1$d</xliff:g> predictions</string>
+    <string name="settings_smart_prediction_data_note">Learned as you type; can be imported and exported.</string>
+    <string name="settings_smart_prediction_export_action">Export file</string>
+    <string name="settings_smart_prediction_import_action">Import learning file</string>
+    <string name="settings_smart_prediction_import_dialog_title">Import learning file or text</string>
+    <string name="settings_smart_prediction_import_dialog_body">Add: keep what\'s learned and add the file\'s entries.\nReplace: replace what\'s learned with the file.\nYou can also pick a plain text file to learn from.</string>
+    <string name="settings_smart_prediction_import_merge_action">Add</string>
+
+    <string name="settings_smart_prediction_status_working">Working…</string>
+    <string name="settings_smart_prediction_status_reading_error">Read failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_smart_prediction_status_failed">Operation failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_smart_prediction_status_exported">Learning file exported</string>
+    <string name="settings_smart_prediction_status_merged">Imported (added)</string>
+    <string name="settings_smart_prediction_status_replaced">Imported and replaced</string>
+    <string name="settings_smart_prediction_status_saved">Saved on this device</string>
+    <string name="settings_smart_prediction_status_refreshed">Stats refreshed</string>
+    <string name="settings_smart_prediction_status_learned_from_text">Learned <xliff:g id="count">%1$d</xliff:g> pairings from the text</string>
+    <string name="settings_smart_prediction_status_learned_from_text_keep">Learned <xliff:g id="count">%1$d</xliff:g> pairings from the text (text files are added only, never replaced)</string>
+    <string name="settings_smart_prediction_error_write">Can\'t write to the chosen location</string>
+    <string name="settings_smart_prediction_error_read">Can\'t read the chosen file</string>
+    <string name="settings_smart_prediction_error_too_large">Learning file is larger than <xliff:g id="size">%1$d</xliff:g> MB</string>
+    <string name="settings_smart_prediction_error_not_learning">This isn\'t a learning file or a text file. Import dictionaries from “Dictionaries › Import dictionary”.</string>
+    <string name="settings_smart_prediction_error_no_text">No text in the file to learn from</string>
+    <string name="settings_smart_prediction_load_failed">Prediction failed to load</string>
+
+    <string name="settings_smart_contacts_permission_denied">Contacts permission is needed; allow it in system settings</string>
+
+    <string name="settings_smart_speech_input_section">Voice input</string>
+    <string name="settings_smart_speech_enabled_on">Tap the mic in the toolbar and speak to turn speech into text</string>
+    <string name="settings_smart_speech_enabled_off">No mic and no voice model downloads while off</string>
+    <string name="settings_smart_speech_other_audio_title">Mute other audio</string>
+    <string name="settings_smart_speech_other_audio_summary">Lower or pause music and videos while you speak</string>
+    <string name="settings_smart_speech_other_audio_duck">Lower volume</string>
+    <string name="settings_smart_speech_other_audio_pause">Pause playback</string>
+    <string name="settings_smart_speech_other_audio_off">Don\'t mute</string>
+    <string name="settings_smart_speech_other_audio_note">With pause playback, some apps don\'t resume after you stop. Choose lower volume for those.</string>
+    <string name="settings_smart_speech_pill_resume_title">Continuous voice</string>
+    <string name="settings_smart_speech_pill_resume_summary">Keep listening in the same field after sending a message</string>
+    <string name="settings_smart_speech_bluetooth_title">Bluetooth headset mic</string>
+    <string name="settings_smart_speech_bluetooth_summary">Uses the headset mic when connected; music in the headset drops to call quality while you talk</string>
+    <string name="settings_smart_speech_remote_title">Remote typing</string>
+    <string name="settings_smart_speech_remote_need_computer">Speech goes to the computer; connect one in “Clipboard sync” first</string>
+    <string name="settings_smart_speech_remote_ready">Speech goes to the computer instead of appearing on this phone</string>
+
+    <string name="settings_smart_speech_choice_section">Not sure what to choose</string>
+    <string name="settings_smart_speech_setup_summary">Answer a few questions to pick voice models</string>
+
+    <string name="settings_smart_speech_punctuation_section">Voice punctuation</string>
+    <string name="settings_smart_speech_numbers_section">Numbers</string>
+    <string name="settings_smart_speech_correction_section">Correction</string>
+
+    <string name="settings_smart_speech_offline_section">On-device recognition</string>
+    <string name="settings_smart_speech_tuning_title">Save voice tuning recordings</string>
+    <string name="settings_smart_speech_tuning_summary">Recordings stay on this device to improve segmentation and models; up to 300 clips or 500 MB, never uploaded.</string>
+
+    <string name="settings_smart_speech_correction_online_section">Online text correction</string>
+    <string name="settings_smart_speech_correction_toggle_title">Online correction after recognition</string>
+    <string name="settings_smart_speech_correction_toggle_summary">Sends the transcript on release to an online model that fixes homophones (provider: <xliff:g id="provider">%1$s</xliff:g>)</string>
+    <string name="settings_smart_speech_correction_locked_online">Locked by “Prefer online voice”: works only with on-device recognition</string>
+    <string name="settings_smart_speech_correction_locked_key">Enter an API key below first</string>
+    <string name="settings_smart_speech_correction_timeout_title">Correction wait limit</string>
+    <string name="settings_smart_speech_correction_timeout_detail">Commit the local result once <xliff:g id="limit">%1$s</xliff:g> passes, so typing isn\'t blocked</string>
+    <string name="settings_smart_speech_correction_timeout_1s">1 s</string>
+    <string name="settings_smart_speech_correction_timeout_ms"><xliff:g id="millis">%1$d</xliff:g> ms</string>
+    <string name="settings_smart_speech_correction_edit">Edit correction API</string>
+    <string name="settings_smart_speech_correction_hide">Hide correction API</string>
+    <string name="settings_smart_speech_correction_model_label">Correction model</string>
+    <string name="settings_smart_speech_correction_privacy">The key stays on this device and is excluded from backups. Only the current transcript and language are sent—never raw audio, editor context, or clipboard; incognito, password fields, and timeouts fall back to the local result, and data retention follows the provider you choose.</string>
+
+    <string name="settings_smart_speech_custom_api">Custom API</string>
+    <string name="settings_smart_speech_api_url_label">API URL</string>
+    <string name="settings_smart_speech_api_key_label">API key</string>
+    <string name="settings_smart_speech_api_status_line">Status: <xliff:g id="status">%1$s</xliff:g></string>
+    <string name="settings_smart_speech_api_status_untested">Not tested</string>
+    <string name="settings_smart_speech_api_status_testing">Testing…</string>
+    <string name="settings_smart_speech_api_status_available">Works (tested <xliff:g id="time">%1$s</xliff:g>)</string>
+    <string name="settings_smart_speech_api_status_unavailable">Test failed: <xliff:g id="reason">%1$s</xliff:g> (tested <xliff:g id="time">%2$s</xliff:g>)</string>
+    <string name="settings_smart_speech_api_reason_http_error">The service returned an error</string>
+    <string name="settings_smart_speech_api_reason_empty_response">The service returned nothing</string>
+    <string name="settings_smart_speech_api_reason_too_large">Recording too long or response too large</string>
+    <string name="settings_smart_speech_api_reason_bad_response">Unrecognized response</string>
+    <string name="settings_smart_speech_api_reason_timeout">Connection timed out</string>
+    <string name="settings_smart_speech_api_reason_tls">Secure connection failed</string>
+    <string name="settings_smart_speech_api_reason_network">Cannot reach the server</string>
+    <string name="settings_smart_speech_api_reason_auth">Wrong key or no permission</string>
+    <string name="settings_smart_speech_api_reason_not_found">Wrong endpoint URL or model name</string>
+    <string name="settings_smart_speech_api_reason_server">Server error</string>
+    <string name="settings_smart_speech_api_reason_unknown">Unknown reason</string>
+    <string name="settings_smart_speech_api_status_unsupported">Online correction is unavailable in the offline edition</string>
+    <string name="settings_smart_speech_api_status_https">Endpoint URL must use HTTPS</string>
+    <string name="settings_smart_speech_api_status_missing_key">No key entered</string>
+    <string name="settings_smart_speech_api_status_missing_model">No model entered</string>
+    <string name="settings_smart_speech_api_test_action">Test connection</string>
+
+    <string name="settings_smart_speech_online_section">Online voice</string>
+    <string name="settings_smart_speech_api_edit">Edit API settings</string>
+    <string name="settings_smart_speech_api_hide">Hide API settings</string>
+    <string name="settings_smart_speech_api_model_label">Model name</string>
+    <string name="settings_smart_speech_api_resource_id_label">Resource ID</string>
+    <string name="settings_smart_speech_api_body_label">Custom POST body (optional)</string>
+    <string name="settings_smart_speech_api_body_hint">Leave empty to keep the provider format. With a custom body, enter the full URL; the JSON can use {{audio}}, {{model}} and {{language}}</string>
+    <string name="settings_smart_speech_api_text_path_label">Response text path (optional)</string>
+    <string name="settings_smart_speech_api_text_path_placeholder">e.g. data.text</string>
+    <string name="settings_smart_speech_api_note_volcengine">New console: enter an API Key. Old auth: enter App ID and Access Token in the API settings.</string>
+    <string name="settings_smart_speech_api_note">The key stays on this device. Testing sends one second of silence to the chosen service.</string>
+    <string name="settings_smart_speech_route_builtin_title">The API above</string>
+    <string name="settings_smart_speech_route_builtin_summary">Online voice uses this endpoint</string>
+    <string name="settings_smart_speech_route_switch_summary">Tap to switch speech services</string>
+    <string name="settings_smart_speech_route_in_use">In use</string>
+    <string name="settings_smart_speech_plugin_switch_prompt">Tap to use this plugin</string>
+    <string name="settings_smart_speech_plugin_active">Active online speech plugin</string>
+    <string name="settings_smart_speech_plugin_configure">Open the plugin\'s settings under Extensions › Plugins and fill in the endpoint</string>
+    <string name="settings_smart_speech_online_prefer_title">Prefer online voice</string>
+    <string name="settings_smart_speech_online_prefer_summary">Falls back to the on-device model when online recognition fails</string>
+
+    <string name="settings_smart_speech_problem_model_missing"><xliff:g id="language">%1$s</xliff:g> speech model isn\'t downloaded yet. Download it to start dictation. Open settings</string>
+    <string name="settings_smart_speech_problem_language_unsupported">The selected speech model doesn\'t support <xliff:g id="language">%1$s</xliff:g>. Choose a supported model. Open settings</string>
+    <string name="settings_smart_speech_problem_language_switch_failed">Couldn\'t switch to <xliff:g id="language">%1$s</xliff:g>. Choose a downloaded model. Open settings</string>
+    <string name="settings_smart_speech_problem_load_failed">The speech model failed to load. The file may be damaged; delete and download it again. Open settings</string>
+    <string name="settings_smart_speech_problem_runtime_missing">The speech runtime won\'t load. Reinstall CyIME and try again; if it still fails, tell us your phone model</string>
+    <string name="settings_smart_speech_problem_service_unavailable">The speech service didn\'t start: the system may block CyIME from running in the background. Allow background running in phone settings and try again</string>
+    <string name="settings_smart_speech_problem_process_died">The speech process exited while loading the model. Close some apps to free memory; if it still fails, download the model again. Open settings</string>
+    <string name="settings_smart_speech_problem_local_off">On-device voice is off and no online voice is available. Open settings</string>
+    <string name="settings_smart_speech_problem_not_ready">Voice isn\'t ready: the on-device model isn\'t downloaded or online voice isn\'t set up. Open settings</string>
+    <string name="settings_smart_speech_problem_unknown">Voice failed to start. Try again; if it still fails, check that the speech model is fully downloaded. Open settings</string>
+    <string name="settings_smart_speech_problem_language_not_marked">This scheme has no language. Pick one under Installed schemes</string>
+    <string name="settings_smart_speech_problem_no_recognizer">No <xliff:g id="language">%1$s</xliff:g> speech recognition yet</string>
+    <string name="settings_smart_speech_problem_model_not_downloaded">The selected <xliff:g id="language">%1$s</xliff:g> speech model isn\'t fully downloaded. Download it in model management. Open settings</string>
+    <string name="settings_smart_speech_problem_no_supported_model">No installed speech model understands <xliff:g id="language">%1$s</xliff:g>. Download SenseVoice in model management. Open settings</string>
+    <string name="settings_smart_speech_problem_online_plugin_language">The active online speech plugin doesn\'t support <xliff:g id="language">%1$s</xliff:g>. Use the on-device multilingual model</string>
+    <string name="settings_smart_speech_problem_microphone_unavailable">Can\'t open the microphone. Check CyIME\'s recording permission or close apps that use it</string>
+    <string name="settings_smart_speech_problem_microphone_start_failed">The microphone didn\'t start. Another app may be using it, or recording permission is missing</string>
+    <string name="settings_smart_speech_problem_engine_busy">The voice engine took too long to get ready, so recording stopped. Try again</string>
+    <string name="settings_smart_speech_problem_recording_stopped">Recording stopped</string>
+    <string name="settings_smart_speech_problem_online_failed">Online voice failed and the on-device model couldn\'t recognize it</string>
+    <string name="settings_smart_speech_notice_online_fallback">Online voice didn\'t recognize this; the on-device model was used instead</string>
+    <string name="settings_smart_speech_notice_online_partial">Online voice didn\'t finish; kept the text recognized before the connection dropped</string>
+    <string name="settings_smart_speech_provider_local">On-device voice</string>
+    <string name="settings_smart_speech_provider_unconfigured">Not set up</string>
+    <string name="settings_smart_speech_default_recognizer_name">Speech recognition</string>
+
+    <!-- 手写页 / 手写训练 / 贡献手写样本（Batch 6C1） -->
+    <string name="settings_smart_handwriting_models_section">Handwriting models</string>
+    <string name="settings_smart_handwriting_models_installed_title">Installed handwriting models</string>
+    <string name="settings_smart_handwriting_models_installed_summary">Switch or delete handwriting models</string>
+    <string name="settings_smart_handwriting_improve_section">Improve handwriting</string>
+    <string name="settings_smart_handwriting_training_title">Handwriting training</string>
+    <string name="settings_smart_handwriting_training_summary">Write from prompts, then export or contribute</string>
+    <string name="settings_smart_handwriting_contribute_title">Contribute handwriting samples</string>
+    <string name="settings_smart_handwriting_contribute_summary">Write from prompts, then share or upload to train handwriting models</string>
+
+    <string name="settings_smart_handwriting_exit_content_desc">Exit</string>
+    <string name="settings_smart_handwriting_switch_bank_content_desc">Switch prompt bank</string>
+    <string name="settings_smart_handwriting_bank_missing">Not installed</string>
+    <string name="settings_smart_handwriting_bank_contribute_summary">Share or upload to the author</string>
+    <string name="settings_smart_handwriting_more_content_desc">More</string>
+    <string name="settings_smart_handwriting_share_samples_action">Share sample file</string>
+    <string name="settings_smart_handwriting_export_samples_action">Export to Downloads</string>
+    <string name="settings_smart_handwriting_clear_all_action">Delete all samples</string>
+    <string name="settings_smart_handwriting_change_text_action">Change the text</string>
+    <string name="settings_smart_handwriting_delete_char_samples_action">Delete samples for this character</string>
+    <string name="settings_smart_handwriting_import_formula_action">Import formula bank (CSV)</string>
+    <string name="settings_smart_handwriting_import_bank_action">Import prompt bank (.tsv)</string>
+    <string name="settings_smart_handwriting_import_backup_action">Import sample backup (.jsonl)</string>
+    <string name="settings_smart_handwriting_use_builtin_model_action">Switch back to the built-in model</string>
+    <string name="settings_smart_handwriting_use_personal_model_action">Switch to the personal model</string>
+
+    <string name="settings_smart_handwriting_progress_question">Question <xliff:g id="number">%1$d</xliff:g></string>
+    <string name="settings_smart_handwriting_progress_saved">Saved <xliff:g id="count">%1$d</xliff:g></string>
+    <string name="settings_smart_handwriting_progress_line"><xliff:g id="position">%1$d</xliff:g>/<xliff:g id="total">%2$d</xliff:g> · Saved <xliff:g id="count">%3$d</xliff:g></string>
+
+    <string name="settings_smart_handwriting_loading">Loading prompt bank…</string>
+    <string name="settings_smart_handwriting_formula_empty">No formula bank imported yet</string>
+    <string name="settings_smart_handwriting_import_formula_short_action">Import CSV (file_name,LaTeX)</string>
+    <string name="settings_smart_handwriting_bank_empty_title">This bank isn\'t installed</string>
+    <string name="settings_smart_handwriting_bank_empty_note">Import it separately: create a .tsv file on a computer, copy it to the phone, then pick it — or pick another bank.</string>
+    <string name="settings_smart_handwriting_pick_bank_file_action">Choose bank file</string>
+    <string name="settings_smart_handwriting_missed_empty">No recognition errors. Characters skipped after a wrong match show up here.</string>
+    <string name="settings_smart_handwriting_paragraph_hint">Paste or type a passage</string>
+    <string name="settings_smart_handwriting_own_hint">Characters or words to write, space-separated</string>
+    <string name="settings_smart_handwriting_start_action">Start</string>
+    <string name="settings_smart_handwriting_bank_empty_prompts">No prompts in this category</string>
+    <string name="settings_smart_handwriting_tag_pasted">Pasted prompt</string>
+    <string name="settings_smart_handwriting_tag_derivation">Derivation · write the whole thing</string>
+    <string name="settings_smart_handwriting_tag_long">Long sentence · write the whole sentence</string>
+    <plurals name="settings_smart_handwriting_written_times">
+        <item quantity="one">Written <xliff:g id="count">%1$d</xliff:g> time</item>
+        <item quantity="other">Written <xliff:g id="count">%1$d</xliff:g> times</item>
+    </plurals>
+    <plurals name="settings_smart_handwriting_missed_hint">
+        <item quantity="one">Misread <xliff:g id="count">%1$d</xliff:g> time; last time as “<xliff:g id="wrong">%2$s</xliff:g>”</item>
+        <item quantity="other">Misread <xliff:g id="count">%1$d</xliff:g> times; last time as “<xliff:g id="wrong">%2$s</xliff:g>”</item>
+    </plurals>
+    <string name="settings_smart_handwriting_check_wrong">Recognized as “<xliff:g id="wrong">%1$s</xliff:g>”. Write it again until it matches</string>
+    <plurals name="settings_smart_handwriting_check_retries">
+        <item quantity="one">Recognized as “<xliff:g id="wrong">%1$s</xliff:g>” again. Write it again (rewritten <xliff:g id="count">%2$d</xliff:g> time)</item>
+        <item quantity="other">Recognized as “<xliff:g id="wrong">%1$s</xliff:g>” again. Write it again (rewritten <xliff:g id="count">%2$d</xliff:g> times)</item>
+    </plurals>
+
+    <string name="settings_smart_handwriting_pen_hint">Pen in use: fingers don\'t write here. Put the pen back or reopen the page</string>
+    <string name="settings_smart_handwriting_pen_only_hint">You just wrote with the pen, so fingers are ignored here (palm rejection). Keep using the pen, or put it back to write with a finger</string>
+    <string name="settings_smart_handwriting_empty_board_hint">Write “<xliff:g id="prompt">%1$s</xliff:g>” in the box before tapping Next; tap Skip to move on</string>
+    <string name="settings_smart_handwriting_next_action">Next</string>
+    <string name="settings_smart_handwriting_save_and_check_action">Save &amp; check</string>
+    <string name="settings_smart_handwriting_previous_action">Previous</string>
+    <string name="settings_smart_handwriting_undo_content_desc">Undo</string>
+    <string name="settings_smart_handwriting_rewrite_action">Rewrite</string>
+
+    <string name="settings_smart_handwriting_share_contribute_chooser">Share handwriting samples</string>
+    <string name="settings_smart_handwriting_share_training_chooser">Share training samples</string>
+    <string name="settings_smart_handwriting_clear_dialog_title">Delete all samples?</string>
+    <string name="settings_smart_handwriting_clear_dialog_body">All <xliff:g id="count">%1$d</xliff:g> saved samples are deleted. Ones you didn\'t export can\'t be recovered.</string>
+
+    <string name="settings_smart_handwriting_choice_label">What to write</string>
+    <string name="settings_smart_handwriting_choice_content_desc">Choose what to write</string>
+    <string name="settings_smart_handwriting_choice_new_batch_action">New batch</string>
+    <string name="settings_smart_handwriting_choice_random">Random</string>
+    <string name="settings_smart_handwriting_choice_common">Common characters</string>
+    <string name="settings_smart_handwriting_choice_rare">Rare characters</string>
+    <string name="settings_smart_handwriting_choice_words">Words</string>
+    <string name="settings_smart_handwriting_choice_latin">Letters</string>
+    <string name="settings_smart_handwriting_choice_kana">Kana</string>
+    <string name="settings_smart_handwriting_choice_japanese">Japanese kanji</string>
+    <string name="settings_smart_handwriting_choice_symbol">Math symbols</string>
+    <string name="settings_smart_handwriting_choice_formula">Formulas</string>
+    <string name="settings_smart_handwriting_choice_paragraph">A passage</string>
+    <string name="settings_smart_handwriting_choice_own">Your own</string>
+    <string name="settings_smart_handwriting_choice_random_note">Characters, words and rare characters mixed; different for everyone</string>
+    <string name="settings_smart_handwriting_choice_latin_note">Upper- and lowercase letters and digits</string>
+    <string name="settings_smart_handwriting_choice_kana_note">Hiragana and katakana</string>
+    <string name="settings_smart_handwriting_choice_japanese_note">Kanji used in everyday Japanese</string>
+    <string name="settings_smart_handwriting_choice_formula_note">Write the whole formula before tapping Next</string>
+    <string name="settings_smart_handwriting_choice_paragraph_note">Paste or type a passage and write it character by character</string>
+    <string name="settings_smart_handwriting_choice_own_note">Characters or words to write, space-separated</string>
+
+    <string name="settings_smart_handwriting_contribute_how_to">Write the character shown above in the box and tap Next to save. A few samples are enough to upload.</string>
+    <plurals name="settings_smart_handwriting_status_uploaded">
+        <item quantity="one"><xliff:g id="total">%1$d</xliff:g> sample written, all uploaded</item>
+        <item quantity="other"><xliff:g id="total">%1$d</xliff:g> samples written, all uploaded</item>
+    </plurals>
+    <plurals name="settings_smart_handwriting_status_pending">
+        <item quantity="one"><xliff:g id="total">%1$d</xliff:g> sample written, <xliff:g id="pending">%2$d</xliff:g> not uploaded</item>
+        <item quantity="other"><xliff:g id="total">%1$d</xliff:g> samples written, <xliff:g id="pending">%2$d</xliff:g> not uploaded</item>
+    </plurals>
+    <string name="settings_smart_handwriting_upload_action">Upload</string>
+    <string name="settings_smart_handwriting_uploading_action">Uploading…</string>
+
+    <string name="settings_smart_handwriting_license_dialog_title">How the samples are used</string>
+    <string name="settings_smart_handwriting_consent_text">What you share or upload are the handwriting samples chosen on the contribute page: prompts, strokes and timing, canvas, recognition results (if any), a random writer ID, device model and app version. Uploads are received by ModelScope; your everyday typing is never sent with the samples.</string>
+    <string name="settings_smart_handwriting_license_text">I have the right to contribute these samples and agree to dedicate them to the public domain under CC0 1.0. Samples may be published, and anyone may copy, modify, redistribute or use them commercially. A license once granted can\'t be withdrawn.</string>
+    <string name="settings_smart_handwriting_license_read_action">Read the CC0 1.0 terms</string>
+    <string name="settings_smart_handwriting_license_agree_action">Agree</string>
+    <string name="settings_smart_handwriting_license_decline_action">Not now</string>
+
+    <string name="settings_smart_handwriting_bank_formula">Formulas</string>
+    <string name="settings_smart_handwriting_bank_japanese">Japanese sentences</string>
+    <string name="settings_smart_handwriting_bank_english">English</string>
+    <string name="settings_smart_handwriting_bank_kana">Kana</string>
+    <string name="settings_smart_handwriting_bank_latin">Letters</string>
+    <string name="settings_smart_handwriting_bank_symbol">Math symbols</string>
+    <string name="settings_smart_handwriting_bank_chinese">Chinese characters</string>
+    <string name="settings_smart_handwriting_bank_text">Your own text</string>
+    <string name="settings_smart_handwriting_bank_missed">Misrecognized characters</string>
+    <string name="settings_smart_handwriting_bank_imported_formula">Imported formulas</string>
+    <string name="settings_smart_handwriting_bank_random_formula">Random formulas</string>
+    <string name="settings_smart_handwriting_type_kana">Kana</string>
+    <string name="settings_smart_handwriting_type_latin">Letters</string>
+    <string name="settings_smart_handwriting_type_symbol">Math symbols</string>
+    <string name="settings_smart_handwriting_type_formula">Formula</string>
+    <string name="settings_smart_handwriting_type_japanese">Japanese</string>
+    <string name="settings_smart_handwriting_type_english">English</string>
+    <string name="settings_smart_handwriting_type_chinese">Chinese characters</string>
+    <string name="settings_smart_handwriting_type_custom">Custom</string>
+
+    <string name="settings_smart_handwriting_own_too_long">Up to <xliff:g id="max">%1$d</xliff:g> characters each, separated by spaces</string>
+    <plurals name="settings_smart_handwriting_own_too_long_skipped">
+        <item quantity="one">Skipped <xliff:g id="count">%1$d</xliff:g> entry over <xliff:g id="max">%2$d</xliff:g> characters</item>
+        <item quantity="other">Skipped <xliff:g id="count">%1$d</xliff:g> entries over <xliff:g id="max">%2$d</xliff:g> characters</item>
+    </plurals>
+    <string name="settings_smart_handwriting_own_empty">Enter the characters or words to write first</string>
+    <string name="settings_smart_handwriting_paragraph_empty">Paste or type a passage first</string>
+    <string name="settings_smart_handwriting_clipboard_empty">Nothing to paste: the clipboard is empty</string>
+    <string name="settings_smart_handwriting_no_char_samples">No samples for this character yet</string>
+    <plurals name="settings_smart_handwriting_samples_deleted">
+        <item quantity="one">Deleted <xliff:g id="count">%2$d</xliff:g> sample for “<xliff:g id="prompt">%1$s</xliff:g>”</item>
+        <item quantity="other">Deleted <xliff:g id="count">%2$d</xliff:g> samples for “<xliff:g id="prompt">%1$s</xliff:g>”</item>
+    </plurals>
+    <string name="settings_smart_handwriting_save_failed">Couldn\'t save. Try again.</string>
+    <string name="settings_smart_handwriting_switched_personal">Switched to the personal handwriting model</string>
+    <string name="settings_smart_handwriting_switched_builtin">Switched back to the built-in handwriting model</string>
+    <string name="settings_smart_handwriting_round_done_training">That\'s a full round. Starting over.</string>
+    <string name="settings_smart_handwriting_round_done_typed">You finished the text you entered. Upload now, or tap “New batch”.</string>
+    <string name="settings_smart_handwriting_round_done_contribute">All done. Tap Upload above to send them to the author.</string>
+    <string name="settings_smart_handwriting_formula_import_empty">No formulas found. Check that the CSV has file_name and LaTeX columns.</string>
+    <plurals name="settings_smart_handwriting_formula_imported">
+        <item quantity="one">Imported <xliff:g id="count">%1$d</xliff:g> formula; the imported bank now has <xliff:g id="total">%2$d</xliff:g></item>
+        <item quantity="other">Imported <xliff:g id="count">%1$d</xliff:g> formulas; the imported bank now has <xliff:g id="total">%2$d</xliff:g></item>
+    </plurals>
+    <string name="settings_smart_handwriting_import_failed">Couldn\'t import. Check the file and try again.</string>
+    <string name="settings_smart_handwriting_bank_import_none">No usable prompt bank files</string>
+    <plurals name="settings_smart_handwriting_bank_imported">
+        <item quantity="one">Imported <xliff:g id="count">%1$d</xliff:g> prompt bank file</item>
+        <item quantity="other">Imported <xliff:g id="count">%1$d</xliff:g> prompt bank files</item>
+    </plurals>
+    <string name="settings_smart_handwriting_backup_import_none">No new samples: not a sample backup, or they\'re already here</string>
+    <plurals name="settings_smart_handwriting_backup_imported">
+        <item quantity="one">Imported <xliff:g id="count">%1$d</xliff:g> sample</item>
+        <item quantity="other">Imported <xliff:g id="count">%1$d</xliff:g> samples</item>
+    </plurals>
+    <string name="settings_smart_handwriting_formula_model_needed">English and Japanese handwriting also need the formula handwriting model from model management</string>
+    <string name="settings_smart_handwriting_unavailable_unspecified">This scheme doesn\'t say which language it uses; pick one under “Installed schemes” and try handwriting again</string>
+    <string name="settings_smart_handwriting_unavailable_language"><xliff:g id="language">%1$s</xliff:g> handwriting isn\'t supported yet; switch to Chinese first</string>
+    <string name="settings_smart_handwriting_unavailable_formula">Download the formula handwriting model first: Settings › Extensions › Models</string>
+    <string name="settings_smart_handwriting_unavailable_formula_language"><xliff:g id="language">%1$s</xliff:g> handwriting needs the formula handwriting model: Settings › Extensions › Models</string>
+    <string name="settings_smart_handwriting_missing_model">Download the handwriting model first</string>
+    <string name="settings_smart_handwriting_no_samples">No samples yet</string>
+    <string name="settings_smart_handwriting_cleared">All samples deleted</string>
+    <string name="settings_smart_handwriting_exported">Exported <xliff:g id="count">%1$d</xliff:g> samples to <xliff:g id="path">%2$s</xliff:g></string>
+    <string name="settings_smart_handwriting_export_failed">Couldn\'t export. Try again.</string>
+    <plurals name="settings_smart_handwriting_uploaded">
+        <item quantity="one">Uploaded <xliff:g id="count">%1$d</xliff:g> sample</item>
+        <item quantity="other">Uploaded <xliff:g id="count">%1$d</xliff:g> samples</item>
+    </plurals>
+    <plurals name="settings_smart_handwriting_upload_held">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> sample is too long for the server; use “Share sample file” instead</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> samples are too long for the server; use “Share sample file” instead</item>
+    </plurals>
+    <string name="settings_smart_handwriting_upload_no_new">No new samples to upload</string>
+    <string name="settings_smart_handwriting_upload_failed">Upload failed. Use Share to send the file instead.</string>
+    <string name="settings_smart_handwriting_upload_failed_http">Upload failed (HTTP <xliff:g id="code">%1$d</xliff:g>). Use Share to send the file instead.</string>
+    <string name="settings_smart_handwriting_upload_sleeping">The server is waking up. Try again in a minute.</string>
+    <string name="settings_smart_handwriting_upload_too_large">Too many samples. Share the file instead.</string>
+    <string name="settings_smart_handwriting_upload_not_ready">Upload isn\'t available yet</string>
+
+    <!-- 贡献滑行轨迹（Batch 6C2） -->
+    <string name="settings_smart_glide_contribute_title">Contribute glide traces</string>
+    <string name="settings_smart_glide_contribute_summary">Glide the prompts on the keyboard; uploading to the author is voluntary.</string>
+    <string name="settings_smart_glide_mode_english_title">English 26-key</string>
+    <string name="settings_smart_glide_mode_chinese_title">Chinese 26-key</string>
+    <string name="settings_smart_glide_mode_nine_title">9-key</string>
+    <string name="settings_smart_glide_mode_off_hint"><xliff:g id="mode">%1$s</xliff:g> is off</string>
+    <string name="settings_smart_glide_mode_on_required_summary">Glide typing works only while this is on</string>
+    <string name="settings_smart_glide_exit_content_desc">Exit</string>
+    <string name="settings_smart_glide_switch_keyboard_content_desc">Switch keyboard</string>
+    <string name="settings_smart_glide_progress">Question <xliff:g id="number">%1$d</xliff:g> · <xliff:g id="count">%2$d</xliff:g> glided</string>
+    <plurals name="settings_smart_glide_accepted">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> glided</item>
+    </plurals>
+
+    <string name="settings_smart_glide_auto_title">Contribute automatically</string>
+    <string name="settings_smart_glide_auto_summary">Uploads prompts, layout and traces to improve glide recognition; pending ones are dropped when off</string>
+    <string name="settings_smart_glide_consent_text">When on, the prompts you glide here, layout, keyboard proportions, point coordinates and timing, random ID and app version are sent to ModelScope. Turning it off or leaving stops contribution; glide typing in normal use is never uploaded.</string>
+
+    <string name="settings_smart_glide_choice_label">What to glide</string>
+    <string name="settings_smart_glide_choice_content_desc">Choose what to glide</string>
+    <string name="settings_smart_glide_choice_random">Random</string>
+    <string name="settings_smart_glide_choice_own">Enter my own</string>
+    <string name="settings_smart_glide_choice_random_note">Common words, different for everyone</string>
+    <string name="settings_smart_glide_choice_own_note">Words to glide</string>
+    <string name="settings_smart_glide_choice_new_batch_action">New words</string>
+    <string name="settings_smart_glide_own_hint_english">English words to glide, space-separated</string>
+    <string name="settings_smart_glide_own_hint">Words to glide (Chinese or Pinyin), space-separated</string>
+    <string name="settings_smart_glide_start_action">Start</string>
+    <plurals name="settings_smart_glide_own_unknown">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> word not found; type Pinyin or English instead</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> words not found; type Pinyin or English instead</item>
+    </plurals>
+    <plurals name="settings_smart_glide_own_too_long">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> word is too long and was skipped</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> words are too long and were skipped</item>
+    </plurals>
+    <string name="settings_smart_glide_own_empty">Type the words to glide first</string>
+
+    <string name="settings_smart_glide_loading">Preparing prompts…</string>
+    <string name="settings_smart_glide_prompt">Glide <xliff:g id="letters">%1$s</xliff:g></string>
+    <string name="settings_smart_glide_prompt_labeled">Glide <xliff:g id="letters">%1$s</xliff:g> (<xliff:g id="word">%2$s</xliff:g>)</string>
+    <string name="settings_smart_glide_field_hint">Glide here with the keyboard</string>
+    <string name="settings_smart_glide_tip_english">Switch to English 26-key, then glide from the first letter to the last.</string>
+    <string name="settings_smart_glide_tip_chinese">Switch to Chinese full Pinyin 26-key, then glide from the first letter to the last.</string>
+    <string name="settings_smart_glide_tip_nine">Switch to 9-key, then glide from the first letter\'s key to the last letter\'s key.</string>
+    <string name="settings_smart_glide_wrong_layout">You\'re on <xliff:g id="current">%1$s</xliff:g>; this page needs <xliff:g id="needed">%2$s</xliff:g>.</string>
+    <string name="settings_smart_glide_missed">Not counted: glide from <xliff:g id="first">%1$s</xliff:g> to <xliff:g id="last">%2$s</xliff:g>.</string>
+    <string name="settings_smart_glide_pending_full">Upload queue is full. Retry the upload or turn contribution off.</string>
+    <string name="settings_smart_glide_upload_failed">Upload failed</string>
+    <string name="settings_smart_glide_upload_unconfirmed">Upload not confirmed by the receiver (<xliff:g id="code">%1$d</xliff:g>)</string>
+    <string name="settings_smart_glide_status"><xliff:g id="uploaded">%1$d</xliff:g> uploaded, <xliff:g id="pending">%2$d</xliff:g> pending</string>
+    <string name="settings_smart_glide_retry_action">Retry upload</string>
 </resources>

@@ -85,6 +85,8 @@ class VoiceRecognitionHandlerFinishTest {
     @Before
     fun setup() {
         whenever(mockContext.getSharedPreferences(any(), anyInt())).thenReturn(mockPrefs)
+        // 引擎名、提示都按资源取；单测没有真实资源，给个固定文本。
+        whenever(mockContext.getString(any())).thenAnswer { "message" }
         // 所有布尔设置返回默认值；isSttUseLocal 置 true 使 resolveProviderName 走本地引擎
         // 早退（不触碰未初始化的 PluginManager/ExtensionManager），warmup 分支为异步线程无副作用
         whenever(mockPrefs.getBoolean(any(), any<Boolean>())).thenAnswer { it.getArgument(1) }

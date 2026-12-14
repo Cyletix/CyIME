@@ -27,7 +27,17 @@ data class LookupCandidate(
     val deleted: Boolean,
 )
 
-data class LookupSource(val name: String, val detail: String)
+/** 查词页「在哪些词库」那一行的来源；名字和说明由界面换成当前语言的文字。 */
+sealed interface LookupSource {
+    /** 内置词库：[weight] 是这个词的权重，没有权重时只说明收录了。 */
+    data class BuiltIn(val weight: Long?) : LookupSource
+
+    /** 导入的词库：[applied] 是它有没有在键盘上开启。 */
+    data class Imported(val name: String, val applied: Boolean) : LookupSource
+
+    /** 我的短语：[codes] 是这个词在短语里的几条编码。 */
+    data class Phrase(val codes: List<String>) : LookupSource
+}
 
 data class WordLookupResult(
     val word: String,
@@ -46,10 +56,12 @@ data class WordLookupResult(
 ) {
     /** 词库、我的短语、学到的词里都没有。 */
     val unlisted: Boolean get() = sources.isEmpty() && !learned
-    /** 「排第几」那一行：26键 1 · 双拼 1 · 九键 2；没出现的键盘写「—」。 */
-    val ranks: String get() = keyboards.indices.joinToString(" · ") { i ->
-        "${keyboards[i].label} ${candidates[i].firstOrNull { it.text == word && it.rank != null }?.rank ?: "—"}"
+    /** 每个键盘和这个词在它上面的名次（没出现是 null）；文字由界面按当前语言拼。 */
+    val rankRows: List<Pair<LookupKeyboard, Int?>> get() = keyboards.indices.map { i ->
+        keyboards[i] to candidates[i].firstOrNull { it.text == word && it.rank != null }?.rank
     }
+    /** 「排第几」那一行：26键 1 · 双拼 1 · 九键 2；没出现的键盘写「—」。 */
+    val ranks: String get() = rankRows.joinToString(" · ") { (keyboard, rank) -> "${keyboard.label} ${rank ?: "—"}" }
 }
 
 /** 不碰 Android 和引擎的部分，单测直接测。 */
@@ -172,9 +184,9 @@ object WordLookup {
             WordLookupCore.candidates(rows[i], target, builtIn, inImported, phraseTexts, pinned, hidden)
         }
         val sources = buildList {
-            builtIn[target]?.let { add(LookupSource("内置词库", it.weight?.let { w -> "权重 $w" } ?: "有")) }
-            importedHits.forEach { add(LookupSource("导入「${it.name}」", if (it.applied) "已开启" else "未开启")) }
-            if (target in phraseTexts) add(LookupSource("我的短语", phrases.filter { it.word == target }.joinToString("；") { it.code }))
+            builtIn[target]?.let { add(LookupSource.BuiltIn(it.weight)) }
+            importedHits.forEach { add(LookupSource.Imported(it.name, it.applied)) }
+            if (target in phraseTexts) add(LookupSource.Phrase(phrases.filter { it.word == target }.map { it.code }))
         }
         return WordLookupResult(
             word = target, reading = reading, readingGuessed = guessed && builtIn[target] == null,

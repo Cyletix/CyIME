@@ -20,8 +20,8 @@ class AsrModelManager(private val context: Context) {
         /** 内置默认 ASR 模型（远程索引加载前/失败时的兜底）。 */
         val DEFAULT_MODEL = AsrModelInfo(
             id = "zipformer-zh-int8",
-            name = "Zipformer · 中文",
-            description = "Zipformer 架构，适合实时语音识别，int8 量化",
+            name = "Zipformer · 中文", // i18n-allow 模型名
+            description = "Zipformer 架构，适合实时语音识别，int8 量化", // i18n-allow 模型清单描述
             language = "zh",
             size = "132.63MB",
             downloadUrl = "https://www.modelscope.cn/models/bikeand/asr/resolve/master/sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30.tar.bz2",
@@ -95,8 +95,8 @@ class AsrModelManager(private val context: Context) {
     }
 
     fun selection(mode: String = getSelectedModelId(), language: InputLanguage? = null): Selection {
-        if (language != null) require(SpeechLanguages.supports(mode, language)) {
-            SpeechStartProblems.languageUnsupported(language.displayName)
+        if (language != null && !SpeechLanguages.supports(mode, language)) {
+            throw SpeechLanguageFailure(SpeechStartProblem.LANGUAGE_UNSUPPORTED, language)
         }
         // SenseVoice's automatic language detection turns short, phone-quality Mandarin into Japanese
         // (2026-10-18: up to 23% of 0.5 s telephone-band clips with "auto", none with "zh"). Chinese and
@@ -119,7 +119,7 @@ class AsrModelManager(private val context: Context) {
         }
         if (firstId != null) return Selection(mode,
             getAsrModels().first { it.id == firstId }, dir(firstId), dir(SpeechModelCatalog.SENSEVOICE), languageId)
-        val info = getAsrModels().firstOrNull { it.id == mode } ?: error("不支持的语音模型：$mode")
+        val info = getAsrModels().firstOrNull { it.id == mode } ?: error("Unsupported speech model: $mode")
         return if (info.modelType == "sensevoice") Selection(mode, null, null, dir(mode), languageId)
         else Selection(mode, info, dir(mode), null, languageId)
     }
@@ -146,9 +146,9 @@ class AsrModelManager(private val context: Context) {
         if (language == InputLanguage.JAPANESE) {
             // 语言页手选的模型不可用时不偷偷换模型，也别让已下载另一版的用户再去下载。
             val installed = SpeechLanguages.japaneseModels.firstOrNull { it != mode && selection(it, language).ready }
-            if (installed != null) error("选中的日语模型未下载完整，可切换到已安装的${SpeechModelSelection.displayName(installed)}。${SpeechStartProblems.OPEN_SETTINGS}")
+            if (installed != null) throw SpeechStartFailure(SpeechStartProblem.MODEL_NOT_DOWNLOADED, language)
         }
-        error(SpeechStartProblems.modelMissing(language.displayName))
+        throw SpeechStartFailure(SpeechStartProblem.MODEL_MISSING, language)
     }
 
     private val preferences get() = context.getSharedPreferences("asr_model", Context.MODE_PRIVATE)
@@ -161,8 +161,9 @@ class AsrModelManager(private val context: Context) {
 
     /** Language choices are independent. Legacy global choices remain a read-only migration fallback. */
     fun getSelectedModelId(language: InputLanguage): String {
-        require(language in InputLanguage.speech) {
-            if (language == InputLanguage.UNSPECIFIED) "当前方案未标注语言，请在「已安装的方案」里给它选语言" else "暂时没有${language.displayName}语音识别"
+        if (language !in InputLanguage.speech) {
+            throw SpeechLanguageFailure(if (language == InputLanguage.UNSPECIFIED) SpeechStartProblem.LANGUAGE_NOT_MARKED
+                else SpeechStartProblem.NO_RECOGNIZER, language)
         }
         preferences.getString("selected_model_${language.id}", null)?.let { stored ->
             val mode = SpeechModelSelection.withoutRetiredCorrector(stored)
@@ -205,7 +206,9 @@ class AsrModelManager(private val context: Context) {
         else mode
 
     fun setModel(modelId: String, language: InputLanguage) {
-        require(SpeechLanguages.supports(modelId, language)) { "所选模型不支持${language.displayName}语音" }
+        if (!SpeechLanguages.supports(modelId, language)) {
+            throw SpeechLanguageFailure(SpeechStartProblem.LANGUAGE_UNSUPPORTED, language)
+        }
         preferences.edit().putString("selected_model_${language.id}", modelId).apply()
     }
 

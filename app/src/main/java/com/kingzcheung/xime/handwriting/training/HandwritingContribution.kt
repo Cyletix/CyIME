@@ -34,8 +34,11 @@ object HandwritingContribution {
 
     const val LICENSE = "CC0-1.0"
     const val LICENSE_URL = "https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans"
-    const val CONSENT_TEXT = "分享或上传的是贡献页选定的手写样本，包括题目、笔迹与时间、画布、识别结果（如有）、随机书写人编号、机型和应用版本。上传由魔搭接收，日常输入不会随样本发送。"
-    const val LICENSE_TEXT = "我有权贡献这些样本，同意按 CC0 1.0 将其贡献至公共领域。样本可公开，任何人可复制、修改、再发布或商用。已经授予的许可无法撤回。"
+
+    /** 上传失败的类型：界面按类型取本地化文案，服务器返回的文字只进日志。 */
+    class UploadFailure(val reason: Reason, val code: Int = 0, cause: Throwable? = null) : Exception(cause) {
+        enum class Reason { NOT_AVAILABLE, NOT_CONSENTED, SERVER_SLEEPING, TOO_LARGE, REJECTED }
+    }
 
     internal fun licensedSample(line: String): String =
         JSONObject(line).put("license", LICENSE).toString()
@@ -203,8 +206,8 @@ object HandwritingContribution {
      * 服务器收不了的条目（[Limits]）不放进请求，记下 id 留着，不再让一条卡住后面所有的；接收端放宽后下次补传。
      */
     fun upload(context: Context, samples: File, appVersion: String): UploadResult {
-        check(uploadAvailable()) { "还不能上传" }
-        check(consented(context)) { "还没同意" }
+        if (!uploadAvailable()) throw UploadFailure(UploadFailure.Reason.NOT_AVAILABLE)
+        if (!consented(context)) throw UploadFailure(UploadFailure.Reason.NOT_CONSENTED)
         val lines = if (samples.isFile) samples.readLines(Charsets.UTF_8).filter { it.isNotBlank() } else emptyList()
         val limits = limits(appVersion)
         var done = uploadedLines(context).coerceIn(0, lines.size)
@@ -237,7 +240,7 @@ object HandwritingContribution {
 
     private fun post(context: Context, batch: List<String>, appVersion: String) {
         val body = gzip(batch.joinToString("\n", postfix = "\n", transform = ::licensedSample).toByteArray(Charsets.UTF_8))
-        check(body.size <= MAX_UPLOAD_BYTES) { "样本太多，请先分享文件" }
+        if (body.size > MAX_UPLOAD_BYTES) throw UploadFailure(UploadFailure.Reason.TOO_LARGE)
         val request = Request.Builder().url(endpoint)
             .header("User-Agent", "CyIME/$appVersion")
             .header("X-CyIME-Writer", writerId(context))
@@ -248,13 +251,12 @@ object HandwritingContribution {
             client.newCall(request).execute()
         } catch (e: java.io.InterruptedIOException) {
             // 魔搭创空间闲置会休眠，第一次请求要等它醒
-            throw IllegalStateException("服务器在启动，过一分钟再点上传", e)
+            throw UploadFailure(UploadFailure.Reason.SERVER_SLEEPING, cause = e)
         }
         response.use {
             val receipt = runCatching { JSONObject(it.body.string()) }.getOrNull()
             if (!it.isSuccessful || receipt?.optBoolean("ok") != true || receipt.optInt("count", -1) != batch.size) {
-                throw IllegalStateException(receipt?.optString("error")?.takeIf { e -> e.isNotBlank() }
-                    ?: "上传未获确认（${it.code}）")
+                throw UploadFailure(UploadFailure.Reason.REJECTED, it.code)
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.service
 
 import com.kingzcheung.xime.model.ModelDownloadState
+import com.kingzcheung.xime.model.ModelFailureReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -12,7 +13,7 @@ class LiveBarDownloadProgressTest {
         val signature = modelDownloadSignature(mapOf(
             "translate-zh-en" to ModelDownloadState.Downloading(0.374f, 10, 100),
             "translate-en-zh" to ModelDownloadState.Complete,
-            "sensevoice" to ModelDownloadState.Error("断网"),
+            "sensevoice" to ModelDownloadState.Error(ModelFailureReason.NETWORK),
             "paraformer" to ModelDownloadState.Idle,
         ))
         assertEquals(mapOf("translate-zh-en" to 37, "translate-en-zh" to MODEL_DOWNLOAD_DONE,

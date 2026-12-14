@@ -1,6 +1,5 @@
 package com.kingzcheung.xime.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,9 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.GraphicEq
 import androidx.compose.material.icons.twotone.Tune
@@ -21,7 +18,6 @@ import androidx.compose.material.icons.twotone.RecordVoiceOver
 import androidx.compose.material.icons.twotone.Computer
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.twotone.VolumeOff
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TextButton
@@ -33,34 +29,28 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.ExtensionManager
-import com.kingzcheung.xime.plugin.core.api.PluginIcon
-import com.kingzcheung.xime.plugin.core.model.PluginCategory
-import com.kingzcheung.xime.plugin.core.api.AsrPlugin
-import com.kingzcheung.xime.plugin.core.runtime.PluginManager
-import com.kingzcheung.xime.speech.AsrBackendFactory
+import com.kingzcheung.xime.speech.SpeechApiStatus
 import com.kingzcheung.xime.settings.SettingsPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,11 +62,14 @@ private fun VoiceOtherAudioItem() {
     val context = LocalContext.current
     var current by remember { mutableStateOf(SettingsPreferences.getSttOtherAudio(context)) }
     var picking by remember { mutableStateOf(false) }
-    SettingsItem(icon = Icons.AutoMirrored.TwoTone.VolumeOff, title = "屏蔽外放音",
-        subtitle = "说话时压低或暂停正在放的音乐、视频", status = current.label, onClick = { picking = true })
+    SettingsItem(icon = Icons.AutoMirrored.TwoTone.VolumeOff,
+        titleRes = R.string.settings_smart_speech_other_audio_title,
+        subtitleRes = R.string.settings_smart_speech_other_audio_summary,
+        searchKey = SettingsAnchors.SpeechOtherAudio,
+        status = stringResource(current.labelRes()), onClick = { picking = true })
     if (picking) AlertDialog(
         onDismissRequest = { picking = false },
-        title = { Text("屏蔽外放音") },
+        title = { Text(stringResource(R.string.settings_smart_speech_other_audio_title)) },
         text = {
             Column {
                 VoiceOtherAudio.entries.forEach { mode ->
@@ -88,17 +81,17 @@ private fun VoiceOtherAudioItem() {
                         .testTag("voice-other-audio:${mode.id}"), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = mode == current, onClick = choose)
                         Spacer(Modifier.width(8.dp))
-                        Text(mode.label, style = MaterialTheme.typography.bodyLarge,
+                        Text(stringResource(mode.labelRes()), style = MaterialTheme.typography.bodyLarge,
                             fontWeight = if (mode == current) FontWeight.Medium else FontWeight.Normal)
                     }
                 }
                 // 用户 11-12 转来：抖音暂停后不会接着放。接着放要播放的应用自己做，输入法替不了。
-                Text("暂停播放：有的应用说完后不会接着放，这时选「压低音量」。",
+                Text(stringResource(R.string.settings_smart_speech_other_audio_note),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp))
             }
         },
-        confirmButton = { TextButton(onClick = { picking = false }) { Text("关闭") } },
+        confirmButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.common_action_close)) } },
     )
 }
 
@@ -120,13 +113,13 @@ fun SpeechToTextSettingsContent(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("语音转文本", style = MaterialTheme.typography.titleMedium,
+                title = { Text(stringResource(R.string.item_speech_title), style = MaterialTheme.typography.titleMedium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.common_content_desc_back)
                         )
                     }
                 },
@@ -149,11 +142,13 @@ fun SpeechToTextSettingsContent(
 
             // 语音总开关放在页内最上面（以前挂在首页那一行上，进来反而找不到）。
             var sttEnabled by remember { mutableStateOf(SettingsPreferences.isSttEnabled(context)) }
-            SettingsSection(title = "语音输入") {
-                SettingsToggleItem(icon = Icons.TwoTone.GraphicEq, title = "语音转文本",
-                    subtitle = if (sttEnabled) "点工具栏麦克风说话，转成文字"
-                        else "关着时不显示麦克风，也不下载语音模型",
-                    subtitleJumps = listOf("按键与手势 › 长按空格"),
+            SettingsSection(titleRes = R.string.settings_smart_speech_input_section,
+                searchKey = SettingsAnchors.SpeechInputSection) {
+                SettingsToggleItem(icon = Icons.TwoTone.GraphicEq,
+                    title = stringResource(R.string.item_speech_title),
+                    subtitle = stringResource(if (sttEnabled) R.string.settings_smart_speech_enabled_on
+                        else R.string.settings_smart_speech_enabled_off),
+                    searchKey = SettingsAnchors.HomeSpeech,
                     checked = sttEnabled, onCheckedChange = { sttEnabled = it; SettingsPreferences.setSttEnabled(context, it) })
                 // 连续语音：别人提的需求，默认关（VoicePillResume）。只在语音打开时生效，关着语音就不显示。
                 // 原名「开车连续语音」：开车只是用户举的例子（11-12），改叫连续语音、换掉汽车图标；设置键名不变。
@@ -161,38 +156,49 @@ fun SpeechToTextSettingsContent(
                     // 屏蔽外放音：用户 11-04 要的，选项照他的截图，默认不屏蔽（VoiceAudioFocus）。
                     VoiceOtherAudioItem()
                     var pillResume by remember { mutableStateOf(SettingsPreferences.isSttPillResume(context)) }
-                    SettingsToggleItem(icon = Icons.TwoTone.RecordVoiceOver, title = "连续语音",
-                        subtitle = "发完消息后在同一个输入框里接着听",
+                    SettingsToggleItem(icon = Icons.TwoTone.RecordVoiceOver,
+                        titleRes = R.string.settings_smart_speech_pill_resume_title,
+                        subtitleRes = R.string.settings_smart_speech_pill_resume_summary,
+                        searchKey = SettingsAnchors.SpeechPillResume,
                         checked = pillResume, onCheckedChange = { pillResume = it; SettingsPreferences.setSttPillResume(context, it) })
                     // #309：骑车等手不方便时戴蓝牙耳机说话。默认关，用手机麦克风。
                     var bluetoothMic by remember { mutableStateOf(SettingsPreferences.isSttBluetoothMic(context)) }
-                    SettingsToggleItem(icon = Icons.TwoTone.RecordVoiceOver, title = "用蓝牙耳机的麦克风",
-                        subtitle = "连着蓝牙耳机时用耳机收音；说话时耳机里的音乐会暂时变成通话音质",
+                    SettingsToggleItem(icon = Icons.TwoTone.RecordVoiceOver,
+                        titleRes = R.string.settings_smart_speech_bluetooth_title,
+                        subtitleRes = R.string.settings_smart_speech_bluetooth_summary,
+                        searchKey = SettingsAnchors.SpeechBluetoothMic,
                         checked = bluetoothMic, onCheckedChange = { bluetoothMic = it; SettingsPreferences.setSttBluetoothMic(context, it) })
                     // 隔空输入（用户 11-02 要的，参照微信）：默认关；走剪贴板同步已配对的电脑。
                     var remoteTyping by remember { mutableStateOf(SettingsPreferences.isSttRemoteTyping(context)) }
                     val computers = com.kingzcheung.xime.clipboard.sync.WindowsDevices.saved.value
-                    SettingsToggleItem(icon = Icons.TwoTone.Computer, title = "隔空输入",
-                        subtitle = if (computers.isEmpty()) "说的话发到电脑上，需先在「剪贴板同步」连上电脑"
-                            else "说的话发到电脑上，不在手机上屏",
+                    SettingsToggleItem(icon = Icons.TwoTone.Computer,
+                        title = stringResource(R.string.settings_smart_speech_remote_title),
+                        subtitle = stringResource(if (computers.isEmpty()) R.string.settings_smart_speech_remote_need_computer
+                            else R.string.settings_smart_speech_remote_ready),
+                        searchKey = SettingsAnchors.SpeechRemoteTyping,
+                        subtitleJumpSpecs = listOf(JumpSpec(R.string.settings_guide_more_clipboard_sync_title,
+                            SettingsAnchors.HomeClipboard)),
                         checked = remoteTyping, onCheckedChange = { remoteTyping = it; SettingsPreferences.setSttRemoteTyping(context, it) })
                 }
             }
 
             // 模型名（Paraformer、SenseVoice…）多数人看不懂：先给一个按手机和用法自动选好的入口。
-            SettingsSection(title = "不知道怎么选") {
-                SettingsItem(icon = Icons.TwoTone.Tune, title = "按设备推荐配置",
-                    subtitle = "回答几个问题，选好语音模型",
+            SettingsSection(titleRes = R.string.settings_smart_speech_choice_section,
+                searchKey = SettingsAnchors.SpeechChoiceSection) {
+                SettingsItem(icon = Icons.TwoTone.Tune, titleRes = R.string.item_setup_guide_title,
+                    subtitleRes = R.string.settings_smart_speech_setup_summary,
+                    searchKey = SettingsAnchors.HomeSetupGuide,
                     onClick = onNavigateToSetupGuide, showArrow = true)
             }
 
-            SettingsSection(title = "语音标点") { SpeechPunctuationSettings() }
+            SettingsSection(titleRes = R.string.settings_smart_speech_punctuation_section,
+                searchKey = SettingsAnchors.SpeechPunctuationSection) { SpeechPunctuationSettings() }
 
-            SettingsSection(title = "数字") { SpeechNumberSettings() }
+            SettingsSection(titleRes = R.string.settings_smart_speech_numbers_section,
+                searchKey = SettingsAnchors.SpeechNumbersSection) { SpeechNumberSettings() }
 
-            SettingsSection(title = "纠错") { SpeechCorrectionSettings() }
-
-            val scope = rememberCoroutineScope()
+            SettingsSection(titleRes = R.string.settings_smart_speech_correction_section,
+                searchKey = SettingsAnchors.SpeechCorrectionSection) { SpeechCorrectionSettings() }
 
             if (OfflineAsrSettings.isSupported()) {
                 // 不再有「使用本地模型」开关：一律先用本地模型；在线接口测试通过后才可选「优先使用在线接口」。
@@ -200,11 +206,13 @@ fun SpeechToTextSettingsContent(
                     // 「本地识别」一组公开版里只剩一句「常驻、释放在性能与省电里设置」的提示，什么也改不了，排版还上松下紧
                     // （用户 11-12「不明所以」）：去掉。常驻与释放照旧只在「性能与省电」设置，那页搜「语音」能找到。
                     // 调优录音是开发者工具：只在自用测试包和调试包里显示，这组也只在那时出现。
-                    if (com.kingzcheung.xime.BuildConfig.DEV_TOOLS || com.kingzcheung.xime.BuildConfig.DEBUG) SettingsSection(title = "本地识别") {
-                        Column(Modifier.settingsSearchAnchor("保存语音调优录音").fillMaxWidth().padding(16.dp)) {
+                    if (com.kingzcheung.xime.BuildConfig.DEV_TOOLS || com.kingzcheung.xime.BuildConfig.DEBUG)
+                        SettingsSection(titleRes = R.string.settings_smart_speech_offline_section,
+                            searchKey = SettingsAnchors.SpeechOfflineSection) {
+                        Column(Modifier.settingsSearchAnchor(SettingsAnchors.SpeechTuningRecord).fillMaxWidth().padding(16.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "保存语音调优录音",
+                                    text = stringResource(R.string.settings_smart_speech_tuning_title),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f)
@@ -218,7 +226,7 @@ fun SpeechToTextSettingsContent(
                                 )
                             }
                             Text(
-                                text = "录音只存在本机，用来改进断句和模型；最多留 300 段或 500 MB，不会上传。",
+                                text = stringResource(R.string.settings_smart_speech_tuning_summary),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -238,11 +246,6 @@ fun SpeechToTextSettingsContent(
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
-}
-
-private fun formatCorrectionTimeout(ms: Int): String = when (ms) {
-    1000 -> "1 秒"
-    else -> "$ms 毫秒"
 }
 
 /**
@@ -285,16 +288,23 @@ internal fun OnlineTextCorrectionSection(
     }
 
     val lockReason = when {
-        !useLocal -> "已被『优先使用在线语音』锁定：仅在本地识别启用时生效"
-        !configured -> "请先在下方填写 API 密钥"
+        !useLocal -> stringResource(R.string.settings_smart_speech_correction_locked_online)
+        !configured -> stringResource(R.string.settings_smart_speech_correction_locked_key)
         else -> null
     }
+    val customApi = stringResource(R.string.settings_smart_speech_custom_api)
+    val statusText = if (testing) stringResource(R.string.settings_smart_speech_api_status_testing)
+        else speechApiStatusText(context, status)
+    val timeoutLabels = api.TIMEOUT_OPTIONS_MS.associateWith { correctionTimeoutText(context, it) }
 
-    SettingsSection(title = "在线文本校正") {
+    SettingsSection(titleRes = R.string.settings_smart_speech_correction_online_section,
+        searchKey = SettingsAnchors.SpeechCorrectionOnlineSection) {
         SettingsToggleItem(
             icon = Icons.TwoTone.Tune,
-            title = "本地识别后在线校正",
-            subtitle = "本地边说边出字，松手后将识别文字发给在线模型校正同音字（服务商：$providerLabel）；不上传录音，无痕模式、密码框及超时自动用本地结果",
+            title = stringResource(R.string.settings_smart_speech_correction_toggle_title),
+            subtitle = stringResource(R.string.settings_smart_speech_correction_toggle_summary,
+                providerLabel ?: customApi),
+            searchKey = SettingsAnchors.SpeechCorrectionToggle,
             checked = enabled && useLocal && configured,
             lockMessage = lockReason,
             onCheckedChange = { next ->
@@ -305,13 +315,15 @@ internal fun OnlineTextCorrectionSection(
             },
         )
         SettingsChoiceRow(
-            title = "校正等待上限",
-            detail = "超过 ${formatCorrectionTimeout(timeoutMs)} 仍未返回时立即上屏本地结果，不阻塞打字",
+            title = stringResource(R.string.settings_smart_speech_correction_timeout_title),
+            detail = stringResource(R.string.settings_smart_speech_correction_timeout_detail,
+                correctionTimeoutText(context, timeoutMs)),
+            searchKey = SettingsAnchors.SpeechCorrectionTimeout,
         ) {
             SettingsSegmented(
                 options = api.TIMEOUT_OPTIONS_MS,
                 selected = timeoutMs,
-                label = ::formatCorrectionTimeout,
+                label = { timeoutLabels.getValue(it) },
                 tag = "speech-correction-timeout",
                 enabled = useLocal,
                 onSelect = { next ->
@@ -331,8 +343,8 @@ internal fun OnlineTextCorrectionSection(
                     modifier = Modifier.testTag("speech-correction-preset"),
                 ) {
                     Text(
-                        if (custom) "自定义接口"
-                        else api.presets.firstOrNull { it.url == baseUrl }?.name ?: "自定义接口"
+                        if (custom) customApi
+                        else api.presets.firstOrNull { it.url == baseUrl }?.name ?: customApi
                     )
                 }
                 androidx.compose.material3.DropdownMenu(
@@ -354,7 +366,7 @@ internal fun OnlineTextCorrectionSection(
                         )
                     }
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text("自定义接口") },
+                        text = { Text(customApi) },
                         onClick = {
                             custom = true
                             expanded = true
@@ -364,13 +376,14 @@ internal fun OnlineTextCorrectionSection(
                 }
             }
             TextButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) "收起校正接口配置" else "修改校正接口配置")
+                Text(stringResource(if (expanded) R.string.settings_smart_speech_correction_hide
+                    else R.string.settings_smart_speech_correction_edit))
             }
             if (expanded) {
                 androidx.compose.material3.OutlinedTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it; save() },
-                    label = { Text("接口地址") },
+                    label = { Text(stringResource(R.string.settings_smart_speech_api_url_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("speech-correction-api-url"),
                 )
@@ -378,7 +391,7 @@ internal fun OnlineTextCorrectionSection(
             androidx.compose.material3.OutlinedTextField(
                 value = apiKey,
                 onValueChange = { apiKey = it; save() },
-                label = { Text("API 密钥") },
+                label = { Text(stringResource(R.string.settings_smart_speech_api_key_label)) },
                 singleLine = true,
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth().testTag("speech-correction-api-key"),
@@ -387,16 +400,16 @@ internal fun OnlineTextCorrectionSection(
                 androidx.compose.material3.OutlinedTextField(
                     value = model,
                     onValueChange = { model = it; save() },
-                    label = { Text("校正模型") },
+                    label = { Text(stringResource(R.string.settings_smart_speech_correction_model_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("speech-correction-api-model"),
                 )
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "状态：$status",
+                    stringResource(R.string.settings_smart_speech_api_status_line, statusText),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (status.startsWith("可用")) MaterialTheme.colorScheme.primary
+                    color = if (status.kind == SpeechApiStatus.Kind.AVAILABLE) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).testTag("speech-correction-api-status"),
                 )
@@ -405,7 +418,6 @@ internal fun OnlineTextCorrectionSection(
                     onClick = {
                         save()
                         testing = true
-                        status = "测试中…"
                         scope.launch {
                             status = withContext(Dispatchers.IO) { api.test(context) }
                             testing = false
@@ -413,11 +425,11 @@ internal fun OnlineTextCorrectionSection(
                     },
                     modifier = Modifier.testTag("speech-correction-api-test"),
                 ) {
-                    Text("检测连接")
+                    Text(stringResource(R.string.settings_smart_speech_api_test_action))
                 }
             }
             Text(
-                "密钥仅保存在本机，不随备份导出。仅发送当次识别文本与语种，不上传原始音频、输入框上下文或剪贴板；第三方接口的数据留存受所选服务商约束。",
+                stringResource(R.string.settings_smart_speech_correction_privacy),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -486,11 +498,15 @@ internal fun OnlineSpeechApiSection(onUseLocalChanged: (Boolean) -> Unit = {}) {
     }
     // 火山引擎(豆包)：密钥一栏是 API Key 或 Access Token，模型一栏是资源 ID，旧版鉴权多一栏 App ID。
     val volcengine = com.kingzcheung.xime.speech.VolcengineSpeechApi.isVolcengine(baseUrl)
-    SettingsSection(title = "在线语音") {
+    val customApi = stringResource(R.string.settings_smart_speech_custom_api)
+    val statusText = if (testing) stringResource(R.string.settings_smart_speech_api_status_testing)
+        else speechApiStatusText(context, status)
+    SettingsSection(titleRes = R.string.settings_smart_speech_online_section,
+        searchKey = SettingsAnchors.SpeechOnlineSection) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
                 androidx.compose.material3.OutlinedButton(onClick = { menu = true }, enabled = !testing) {
-                    Text(if (custom) "自定义接口" else api.presets.firstOrNull { it.url == baseUrl }?.name ?: "自定义接口")
+                    Text(if (custom) customApi else api.presets.firstOrNull { it.url == baseUrl }?.name ?: customApi)
                 }
                 androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     api.presets.forEach { preset ->
@@ -500,63 +516,87 @@ internal fun OnlineSpeechApiSection(onUseLocalChanged: (Boolean) -> Unit = {}) {
                             custom = false; expanded = false; menu = false; save()
                         })
                     }
-                    androidx.compose.material3.DropdownMenuItem(text = { Text("自定义接口") }, onClick = {
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(customApi) }, onClick = {
                         custom = true; expanded = true; menu = false
                     })
                 }
             }
-            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起接口配置" else "修改接口配置") }
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(stringResource(if (expanded) R.string.settings_smart_speech_api_hide else R.string.settings_smart_speech_api_edit))
+            }
             if (expanded) androidx.compose.material3.OutlinedTextField(value = baseUrl, onValueChange = { baseUrl = it; save() },
-                label = { Text("接口地址") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("speech-api-url"))
+                label = { Text(stringResource(R.string.settings_smart_speech_api_url_label)) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("speech-api-url"))
             if (volcengine && (expanded || appId.isNotBlank())) androidx.compose.material3.OutlinedTextField(value = appId, onValueChange = { appId = it; save() },
-                label = { Text("App ID") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("speech-api-app-id"))
+                label = { Text(stringResource(R.string.settings_smart_speech_api_app_id_label)) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("speech-api-app-id"))
             androidx.compose.material3.OutlinedTextField(value = apiKey, onValueChange = { apiKey = it; save() },
-                label = { Text(if (!volcengine) "API 密钥" else if (appId.isBlank()) "API Key" else "Access Token") }, singleLine = true,
+                label = {
+                    Text(stringResource(if (!volcengine) R.string.settings_smart_speech_api_key_label
+                        else if (appId.isBlank()) R.string.settings_smart_speech_api_key_short_label
+                        else R.string.settings_smart_speech_api_token_label))
+                }, singleLine = true,
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth().testTag("speech-api-key"))
             if (expanded) androidx.compose.material3.OutlinedTextField(value = model, onValueChange = { model = it; save() },
-                label = { Text(if (volcengine) "资源 ID" else "模型") }, singleLine = true,
+                label = {
+                    Text(stringResource(if (volcengine) R.string.settings_smart_speech_api_resource_id_label
+                        else R.string.settings_smart_speech_api_model_label))
+                }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("speech-api-model"))
             if (expanded && !volcengine) {
                 androidx.compose.material3.OutlinedTextField(value = bodyTemplate, onValueChange = { bodyTemplate = it; save() },
-                    label = { Text("自定义 POST 请求体（可选）") }, supportingText = { Text("留空沿用服务商格式。自定义时填完整地址，JSON 可用 {{audio}}、{{model}} 和 {{language}} 作为字符串值。") },
+                    label = { Text(stringResource(R.string.settings_smart_speech_api_body_label)) },
+                    supportingText = { Text(stringResource(R.string.settings_smart_speech_api_body_hint)) },
                     modifier = Modifier.fillMaxWidth())
                 if (bodyTemplate.isNotBlank()) androidx.compose.material3.OutlinedTextField(value = textPath, onValueChange = { textPath = it; save() },
-                    label = { Text("响应文字路径（可选）") }, placeholder = { Text("例如 data.text") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text(stringResource(R.string.settings_smart_speech_api_text_path_label)) },
+                    placeholder = { Text(stringResource(R.string.settings_smart_speech_api_text_path_placeholder)) },
+                    modifier = Modifier.fillMaxWidth())
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("状态：$status", style = MaterialTheme.typography.bodyMedium,
-                    color = if (status.startsWith("可用")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                Text(stringResource(R.string.settings_smart_speech_api_status_line, statusText),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (status.kind == SpeechApiStatus.Kind.AVAILABLE) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).testTag("speech-api-status"))
                 androidx.compose.material3.OutlinedButton(enabled = !testing && configured, onClick = {
-                    save(); testing = true; status = "测试中…"
+                    save(); testing = true
                     scope.launch {
                         status = withContext(Dispatchers.IO) { api.test(context) }
                         testing = false
                     }
-                }, modifier = Modifier.testTag("speech-api-test")) { Text("检测连接") }
+                }, modifier = Modifier.testTag("speech-api-test")) {
+                    Text(stringResource(R.string.settings_smart_speech_api_test_action))
+                }
             }
-            Text(if (volcengine) "新版填 API Key。旧版在接口配置里填写 App ID 和 Access Token。" else "密钥保存在本机。检测连接会向所选服务发送一秒测试静音。",
+            Text(stringResource(if (volcengine) R.string.settings_smart_speech_api_note_volcengine
+                else R.string.settings_smart_speech_api_note),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // 装了语音插件才出现：上面的内置接口和每个插件各一行，点哪行用哪一路；插件的接口在它自己的插件页里填。
         if (plugins.isNotEmpty()) {
-            SettingsItem(icon = Icons.TwoTone.GraphicEq, title = "上面填的接口",
-                subtitle = if (route == api.BUILTIN_ID) "在线语音用这一路" else "点击切换语音服务",
-                status = if (route == api.BUILTIN_ID) "正在用" else null,
+            SettingsItem(icon = Icons.TwoTone.GraphicEq,
+                titleRes = R.string.settings_smart_speech_route_builtin_title,
+                subtitleRes = if (route == api.BUILTIN_ID) R.string.settings_smart_speech_route_builtin_summary
+                else R.string.settings_smart_speech_route_switch_summary,
+                searchKey = SettingsAnchors.SpeechOnlineRoute,
+                status = if (route == api.BUILTIN_ID) stringResource(R.string.settings_smart_speech_route_in_use) else null,
                 onClick = { choose(api.BUILTIN_ID) })
             plugins.forEach { (id, _) ->
                 val chosen = id == route
                 SettingsItem(icon = Icons.TwoTone.GraphicEq, title = pluginNames[id] ?: id,
-                    subtitle = if (!chosen) "点击切换到此插件"
-                        else if (routeReady(id)) "当前在线语音插件"
-                        else "请先在「扩展 › 插件」中打开插件设置，配置服务接口",
-                    status = if (chosen) "正在用" else null,
+                    subtitle = if (!chosen) stringResource(R.string.settings_smart_speech_plugin_switch_prompt)
+                        else if (routeReady(id)) stringResource(R.string.settings_smart_speech_plugin_active)
+                        else stringResource(R.string.settings_smart_speech_plugin_configure),
+                    status = if (chosen) stringResource(R.string.settings_smart_speech_route_in_use) else null,
                     onClick = { choose(id) })
             }
         }
-        if (routeReady(route)) SettingsToggleItem(icon = Icons.TwoTone.GraphicEq, title = "优先使用在线语音",
-            subtitle = "在线识别失败时改用本地模型",
+        if (routeReady(route)) SettingsToggleItem(icon = Icons.TwoTone.GraphicEq,
+            titleRes = R.string.settings_smart_speech_online_prefer_title,
+            subtitleRes = R.string.settings_smart_speech_online_prefer_summary,
+            searchKey = SettingsAnchors.SpeechOnlinePrefer,
             checked = preferOnline, onCheckedChange = {
                 preferOnline = it
                 if (it) SettingsPreferences.setSttOnlinePluginId(context, route)

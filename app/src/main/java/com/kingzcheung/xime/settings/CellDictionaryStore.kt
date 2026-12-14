@@ -2,6 +2,7 @@ package com.kingzcheung.xime.settings
 
 import com.kingzcheung.xime.settings.ScelDictionary.rimeLine
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -63,13 +64,17 @@ class CellDictionaryStore(val directory: File) {
         /** Like [writeAtomic], streamed: a 40 MB imported list is copied, never read into one string. */
         internal fun copyAtomic(source: File, file: File) {
             if (file.isFile && file.length() == source.length() && sameBytes(source, file)) return
-            file.parentFile?.mkdirs()
-            val temp = File.createTempFile(".cell-", ".tmp", file.parentFile)
             try {
-                source.inputStream().use { input -> temp.outputStream().use { input.copyTo(it, 1 shl 16) } }
-                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE)
-            } finally { temp.delete() }
+                file.parentFile?.mkdirs()
+                val temp = File.createTempFile(".cell-", ".tmp", file.parentFile)
+                try {
+                    source.inputStream().use { input -> temp.outputStream().use { input.copyTo(it, 1 shl 16) } }
+                    Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE)
+                } finally { temp.delete() }
+            } catch (e: IOException) {
+                throw CellDictionaryFailure(CellDictionaryFailure.Reason.WRITE_FAILED, file.name, e)
+            }
         }
 
         private fun sameBytes(a: File, b: File): Boolean = a.inputStream().buffered(1 shl 16).use { x ->
@@ -83,19 +88,27 @@ class CellDictionaryStore(val directory: File) {
 
         internal fun writeAtomic(file: File, text: String) {
             if (file.isFile && file.readText() == text) return
-            file.parentFile?.mkdirs()
-            val temp = File.createTempFile(".cell-", ".tmp", file.parentFile)
             try {
-                temp.writeText(text, Charsets.UTF_8)
-                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE)
-            } finally { temp.delete() }
+                file.parentFile?.mkdirs()
+                val temp = File.createTempFile(".cell-", ".tmp", file.parentFile)
+                try {
+                    temp.writeText(text, Charsets.UTF_8)
+                    Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE)
+                } finally { temp.delete() }
+            } catch (e: IOException) {
+                throw CellDictionaryFailure(CellDictionaryFailure.Reason.WRITE_FAILED, file.name, e)
+            }
         }
     }
 
     fun read(): CellDictionaryState = synchronized(lock) {
         val file = File(directory, "state.json")
-        if (file.exists()) json.decodeFromString<CellDictionaryState>(file.readText()) else CellDictionaryState()
+        try {
+            if (file.exists()) json.decodeFromString<CellDictionaryState>(file.readText()) else CellDictionaryState()
+        } catch (e: IOException) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.READ_FAILED, "state.json", e)
+        }
     }
 
     private fun save(state: CellDictionaryState) {
@@ -116,8 +129,10 @@ class CellDictionaryStore(val directory: File) {
             if (update.revision <= bundled.revision || update.revision < old.downloadedWordRevision) return@synchronized false
             val file = updateFile(update.revision)
             val existing = if (file.isFile) runCatching { readWordFile(file) }.getOrNull() else null
-            if (existing != null) require(existing == update) { "同一词库版本的内容不一致" }
-            else writeAtomic(file, bytes.decodeToString())
+            if (existing != null) {
+                if (existing != update) throw CellDictionaryFailure(
+                    CellDictionaryFailure.Reason.CONTENT_CONFLICT, "revision ${update.revision}")
+            } else writeAtomic(file, bytes.decodeToString())
             if (old.downloadedWordRevision == update.revision) return@synchronized false
             save(old.copy(downloadedWordRevision = update.revision))
             if (old.downloadedWordRevision != old.appliedWordRevision) updateFile(old.downloadedWordRevision).delete()
@@ -127,12 +142,15 @@ class CellDictionaryStore(val directory: File) {
 
     internal fun wordUpdates(revision: Int, bundled: CellWordUpdates): CellWordUpdates = synchronized(lock) {
         if (revision <= bundled.revision) bundled else readWordFile(updateFile(revision)).also {
-            require(it.revision == revision) { "词库更新版本不符" }
+            if (it.revision != revision) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.UPDATE_VERSION_MISMATCH, "expected $revision, found ${it.revision}")
         }
     }
 
     fun dictionaryFile(id: String): File {
-        require(id.matches(Regex("(sogou_[0-9]+|local_[a-f0-9]{24}|builtin_[a-z0-9]+)"))) { "无效词库标识" }
+        if (!id.matches(Regex("(sogou_[0-9]+|local_[a-f0-9]{24}|builtin_[a-z0-9]+)"))) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.INVALID_ID, id)
+        }
         return File(directory, "cell_$id.dict.yaml")
     }
 
@@ -177,7 +195,8 @@ class CellDictionaryStore(val directory: File) {
         // An installed source is immutable while selected/applied; a failed download never damages it.
         old.installed.firstOrNull { it.id == id }?.let {
             if (dictionaryFile(id).isFile) return@synchronized it
-            require(it.sha256 == hash) { "来源词库已更新，请作为本地新词库导入" }
+            if (it.sha256 != hash) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.SOURCE_UPDATED, offer?.sourceUrl.orEmpty())
         }
         val scel = bytes.size >= 4 && bytes[0] == 0x40.toByte() && bytes[1] == 0x15.toByte() &&
             bytes[2] == 0.toByte() && bytes[3] == 0.toByte()
@@ -209,17 +228,23 @@ class CellDictionaryStore(val directory: File) {
         val source = File.createTempFile(".import-", ".tmp", directory)
         try {
             val digest = MessageDigest.getInstance("SHA-256")
-            source.outputStream().use { output ->
-                val buffer = ByteArray(1 shl 16)
-                var total = 0L
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    require(total <= TxtCellDictionary.MAX_BYTES) { "词库超过 128 MB，请拆分后导入" }
-                    digest.update(buffer, 0, count)
-                    output.write(buffer, 0, count)
+            try {
+                source.outputStream().use { output ->
+                    val buffer = ByteArray(1 shl 16)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > TxtCellDictionary.MAX_BYTES) {
+                            throw CellDictionaryFailure(CellDictionaryFailure.Reason.TEXT_TOO_LARGE, "over $total bytes")
+                        }
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
                 }
+            } catch (e: IOException) {
+                throw CellDictionaryFailure(CellDictionaryFailure.Reason.READ_FAILED, null, e)
             }
             val (scel, json) = source.inputStream().buffered().use { stream ->
                 val head = ByteArray(4)
@@ -233,7 +258,9 @@ class CellDictionaryStore(val directory: File) {
                     head[3] == 0.toByte()) to (first == '{'.code)
             }
             if (scel || json) {
-                require(source.length() <= ScelDictionary.MAX_BYTES) { "SCEL 和 JSON 词库最大 16 MB" }
+                if (source.length() > ScelDictionary.MAX_BYTES) throw CellDictionaryFailure(
+                    if (json) CellDictionaryFailure.Reason.JSON_TOO_LARGE else CellDictionaryFailure.Reason.SCEL_TOO_LARGE,
+                    "over ${source.length()} bytes")
                 return install(source.readBytes())
             }
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
@@ -333,11 +360,13 @@ class CellDictionaryStore(val directory: File) {
                 val file = dictionaryFile(id)
                 val existing = installed.find { it.id == id }
                 if (existing != null) {
-                    require(existing.sha256 == cell.hash && file.isFile) { "已安装词库损坏，请先检查本地词库" }
+                    if (existing.sha256 != cell.hash || !file.isFile) throw CellDictionaryFailure(
+                        CellDictionaryFailure.Reason.INSTALLED_BROKEN, cell.name)
                     continue
                 }
                 if (cell.hash in localRows) continue
-                require(!file.exists()) { "存在同名词库文件，已保留原文件" }
+                if (file.exists()) throw CellDictionaryFailure(
+                    CellDictionaryFailure.Reason.NAME_CONFLICT, cell.name)
                 writeAtomic(file, ScelDictionary.rimeHeader("cell_$id") + cell.rows)
                 added += file
                 installed += InstalledCellDictionary(id, cell.name, "跨端导入", cell.count, sha256 = cell.hash,
@@ -354,7 +383,9 @@ class CellDictionaryStore(val directory: File) {
 
     fun select(id: String, enabled: Boolean) = synchronized(lock) {
         val old = read()
-        require(old.installed.any { it.id == id } && (!enabled || dictionaryFile(id).isFile)) { "请先下载词库" }
+        if (!old.installed.any { it.id == id } || (enabled && !dictionaryFile(id).isFile)) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.NOT_DOWNLOADED, id)
+        }
         save(old.copy(selected = if (enabled) old.selected + id else old.selected - id))
     }
 
@@ -365,8 +396,9 @@ class CellDictionaryStore(val directory: File) {
     /** Removes a downloaded or imported dictionary that is not in use; built-ins stay. */
     fun remove(id: String) = synchronized(lock) {
         val old = read()
-        require(!id.startsWith("builtin_")) { "内置词库不能删除，可以关闭" }
-        require(id !in old.applied) { "请先停用此词库并应用更改，然后再删除" }
+        if (id.startsWith("builtin_")) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.BUILTIN_PROTECTED, id)
+        if (id in old.applied) throw CellDictionaryFailure(CellDictionaryFailure.Reason.APPLY_REQUIRED, id)
         dictionaryFile(id).delete()
         englishFile(id).delete()
         strokeWordsFile(id).delete()
@@ -375,7 +407,9 @@ class CellDictionaryStore(val directory: File) {
 
     fun markApplied(ids: Set<String>, english: Boolean? = null, wordRevision: Int? = null) = synchronized(lock) {
         val old = read()
-        require(ids.all { id -> old.installed.any { it.id == id } })
+        if (!ids.all { id -> old.installed.any { it.id == id } }) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.INSTALLED_BROKEN, ids.joinToString(","))
+        }
         // 只有 activate 部署成功会传入词表版本。启动时单独恢复英文开关不能清掉重新导入的标记。
         save(old.copy(applied = ids, appliedEnglish = english ?: old.appliedEnglish,
             reimportPending = old.reimportPending && wordRevision == null,

@@ -54,6 +54,7 @@ class VoiceTargetTest {
     @Before
     fun setup() {
         whenever(mockContext.getSharedPreferences(any(), anyInt())).thenReturn(mockPrefs)
+        whenever(mockContext.getString(anyInt())).thenReturn("provider")
         whenever(mockPrefs.getBoolean(any(), any<Boolean>())).thenAnswer { it.getArgument(1) }
         whenever(mockPrefs.getBoolean(eq(SettingsPreferences.KEY_STT_USE_LOCAL), any<Boolean>())).thenReturn(true)
         whenever(mockManager.finishTimeoutMs).thenReturn(8000L)

@@ -58,8 +58,14 @@ class CellWordUpdatesTest {
         assertEquals(next, reopened.read().appliedWordRevision)
         assertTrue(reopened.read().pending)
         assertFalse(reopened.stageWordUpdates(update(next + 1, "精二队", "jing er dui"), bundled))
-        assertThrows(IllegalArgumentException::class.java) { reopened.stageWordUpdates(update(next + 1), bundled) }
-        assertThrows(Exception::class.java) { reopened.stageWordUpdates(update(next + 2, code = "!!"), bundled) }
+        assertEquals(CellDictionaryFailure.Reason.CONTENT_CONFLICT,
+            assertThrows(CellDictionaryFailure::class.java) {
+                reopened.stageWordUpdates(update(next + 1), bundled)
+            }.reason)
+        assertEquals(CellDictionaryFailure.Reason.ENTRY_BROKEN,
+            assertThrows(CellDictionaryFailure::class.java) {
+                reopened.stageWordUpdates(update(next + 2, code = "!!"), bundled)
+            }.reason)
         assertEquals(next + 1, reopened.read().downloadedWordRevision)
         assertTrue(reopened.read().selected.isEmpty())
     }
@@ -103,11 +109,17 @@ class CellWordUpdatesTest {
     }
 
     @Test fun `bad or duplicate main rows are refused`() {
-        for (rows in listOf("""{"word":"在线","code":"zai xian ci","weight":1}""",
-            """{"word":"在线","code":"zai xian","weight":0}""",
-            """{"word":"abc","code":"a b c","weight":1}""",
-            """{"word":"在线","code":"zai xian","weight":1},{"word":"在线","code":"zai xian","weight":2}""")) {
-            assertThrows(IllegalArgumentException::class.java) { CellWordUpdates.parse(withMain(2, rows)) }
+        val cases = listOf(
+            """{"word":"在线","code":"zai xian ci","weight":1}""" to CellDictionaryFailure.Reason.ENTRY_BROKEN,
+            """{"word":"在线","code":"zai xian","weight":0}""" to CellDictionaryFailure.Reason.ENTRY_BROKEN,
+            """{"word":"abc","code":"a b c","weight":1}""" to CellDictionaryFailure.Reason.ENTRY_BROKEN,
+            """{"word":"在线","code":"zai xian","weight":1},{"word":"在线","code":"zai xian","weight":2}""" to
+                CellDictionaryFailure.Reason.UPDATE_INVALID,
+        )
+        for ((rows, reason) in cases) {
+            assertEquals(reason, assertThrows(CellDictionaryFailure::class.java) {
+                CellWordUpdates.parse(withMain(2, rows))
+            }.reason)
         }
         assertNull(CellWordUpdates.empty.mainTable())
     }

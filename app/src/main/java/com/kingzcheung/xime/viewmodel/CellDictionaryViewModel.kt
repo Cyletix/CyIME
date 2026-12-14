@@ -2,15 +2,21 @@ package com.kingzcheung.xime.viewmodel
 
 import android.app.Application
 import android.net.Uri
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.rime.RimeConfigHelper
+import com.kingzcheung.xime.settings.CellDictionaryFailure
 import com.kingzcheung.xime.settings.CellDictionaryManager
 import com.kingzcheung.xime.settings.CellDictionaryOffer
 import com.kingzcheung.xime.settings.CellDictionaryState
 import com.kingzcheung.xime.settings.CellWordAutoUpdate
 import com.kingzcheung.xime.settings.DictionaryExport
 import com.kingzcheung.xime.settings.DictionaryExportSources
+import com.kingzcheung.xime.ui.settings.cellDictionaryErrorRes
+import com.kingzcheung.xime.util.FileLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,12 +43,18 @@ class CellDictionaryViewModel(application: Application) : AndroidViewModel(appli
 
     init {
         state.update { it.copy(autoUpdate = CellWordAutoUpdate.isEnabled(context)) }
-        work("读取词库…", initially = true) { null }
+        work(string(R.string.settings_smart_cell_status_reading), initially = true) { null }
     }
+
+    private fun string(@StringRes id: Int, vararg args: Any): String = context.getString(id, *args)
+
+    private fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): String =
+        context.resources.getQuantityString(id, count, *args)
 
     fun setAutoUpdate(enabled: Boolean) {
         if (enabled && !CellDictionaryManager.canDownload(context)) {
-            state.update { it.copy(autoUpdate = false, message = CellDictionaryManager.NETWORK_UNAVAILABLE, error = true) }
+            state.update { it.copy(autoUpdate = false, message = string(R.string.settings_smart_cell_network_unavailable),
+                error = true) }
             return
         }
         CellWordAutoUpdate.setEnabled(context, enabled)
@@ -51,6 +63,22 @@ class CellDictionaryViewModel(application: Application) : AndroidViewModel(appli
 
     /** 开关的保存排队写，下载、导入、应用等等它们写完再读，读到的一定是最后拨的样子。 */
     private val writes = Mutex()
+
+    /** 界面已经拼好的文案：导出时没有词这类消息只和这一次操作有关，不必绕回数据层。 */
+    private class LocalizedFailure(val text: String) : Exception()
+
+    /**
+     * 数据层只给原因，界面在这里换成当前语言的资源；原始异常只进日志，不显示。
+     * 文案要说明用户下一步做什么（换小文件、先下载、先关闭再删）。
+     */
+    private fun failureText(error: Throwable, @StringRes fallback: Int): String {
+        FileLogger.w("CellDictionary", "Cell dictionary action failed", error)
+        return when (error) {
+            is LocalizedFailure -> error.text
+            is CellDictionaryFailure -> string(cellDictionaryErrorRes(error.reason))
+            else -> string(fallback)
+        }
+    }
 
     private fun work(message: String, initially: Boolean = false, action: suspend () -> String?) {
         if (state.value.busy && !initially) return
@@ -62,51 +90,62 @@ class CellDictionaryViewModel(application: Application) : AndroidViewModel(appli
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                state.update { it.copy(message = error.message ?: "操作失败，请重试", error = true) }
+                state.update { it.copy(message = failureText(error, R.string.settings_smart_cell_error_generic),
+                    error = true) }
             } finally { state.update { it.copy(busy = false) } }
         }
     }
 
-    fun download(offer: CellDictionaryOffer) = work("正在下载 ${offer.name}…") {
+    fun download(offer: CellDictionaryOffer) = work(string(R.string.settings_smart_cell_status_downloading, offer.name)) {
         val installed = store.install(CellDictionaryManager.download(context, offer), offer)
         store.select(installed.id, true)
-        "已下载，点「应用更改」后生效"
+        string(R.string.settings_smart_cell_status_downloaded)
     }
 
-    fun import(uri: Uri) = work("正在导入词库…") {
+    fun import(uri: Uri) = work(string(R.string.settings_smart_cell_status_importing)) {
         // 没写拼音的词按这台手机上的内置词库注音（1.16）；还没部署过词库时照旧跳过。
         val annotator = com.kingzcheung.xime.settings.PinyinAnnotation.fromRimeDir(
             com.kingzcheung.xime.settings.SchemaManager.getRimeDir(context))
-        val entry = requireNotNull(context.contentResolver.openInputStream(uri)) { "无法打开文件" }
+        val entry = (context.contentResolver.openInputStream(uri)
+            ?: throw CellDictionaryFailure(CellDictionaryFailure.Reason.FILE_UNREADABLE, uri.toString()))
             .use { store.installFile(it, annotator) }
         store.select(entry.id, true)
         val skipped = buildString {
-            if (entry.annotated > 0) append("，其中 ${entry.annotated} 个没写拼音，按内置词库注上")
-            if (entry.known > 0) append("，${entry.known} 个单字内置词库里已有")
-            if (entry.skipped > 0) append("，跳过 ${entry.skipped} 行（读不出拼音）")
+            if (entry.annotated > 0) append(plural(R.plurals.settings_smart_cell_import_annotated, entry.annotated,
+                entry.annotated))
+            if (entry.known > 0) append(plural(R.plurals.settings_smart_cell_import_known, entry.known, entry.known))
+            if (entry.skipped > 0) append(plural(R.plurals.settings_smart_cell_import_skipped, entry.skipped,
+                entry.skipped))
         }
         val total = entry.count + entry.english + entry.stroke
         // 笔画词库的词（「词 笔画编码」）只给笔画输入用，拼音打不出来，说清楚（11-19）。
-        if (entry.stroke > 0) "已导入「${entry.name}」$total 个词$skipped，其中 ${entry.stroke} 个笔画编码的词只给笔画输入用，点「应用更改」后生效"
-        else "已导入「${entry.name}」$total 个词$skipped，点「应用更改」后生效"
+        if (entry.stroke > 0) plural(R.plurals.settings_smart_cell_import_done_stroke, total,
+            entry.name, total, skipped, entry.stroke)
+        else plural(R.plurals.settings_smart_cell_import_done, total, entry.name, total, skipped)
     }
 
     /** 导出词库：[source] 为 null 时是当前方案学到的词，否则是这个导入的词库；写进用户选好的 [uri]。 */
-    fun export(uri: Uri, source: String?, format: DictionaryExport.Format) = work("正在导出词库…") {
-        val (name, words) = if (source == null) "我学到的词" to DictionaryExportSources.userWords(context)
-        else (store.read().installed.firstOrNull { it.id == source }?.name ?: "导入的词库") to
-            DictionaryExportSources.packWords(store, source)
-        require(words.isNotEmpty()) { "没有可导出的词" }
-        val result = DictionaryExport.write(format, name, words)
-        require(result.written > 0) {
-            if (words.any { it.code.isBlank() } && !DictionaryExport.keepsEnglish(format))
-                "没有能导出的词：英文词请导出成「文本」或「Rime 词典」"
-            else "没有能导出的词：只导出两个字以上、带拼音的词"
+    fun export(uri: Uri, source: String?, format: DictionaryExport.Format) =
+        work(string(R.string.settings_smart_cell_status_exporting)) {
+            val (name, words) = if (source == null)
+                string(R.string.settings_smart_dict_export_user_words_title) to DictionaryExportSources.userWords(context)
+            else (store.read().installed.firstOrNull { it.id == source }?.name
+                ?: string(R.string.settings_smart_cell_page_title)) to DictionaryExportSources.packWords(store, source)
+            if (words.isEmpty()) {
+                throw LocalizedFailure(string(R.string.settings_smart_cell_error_no_words_export))
+            }
+            val result = DictionaryExport.write(format, name, words)
+            if (result.written <= 0) throw LocalizedFailure(
+                if (words.any { it.code.isBlank() } && !DictionaryExport.keepsEnglish(format))
+                    string(R.string.settings_smart_cell_error_export_english_text_only)
+                else string(R.string.settings_smart_cell_error_export_nothing))
+            val output = context.contentResolver.openOutputStream(uri, "wt")
+                ?: throw CellDictionaryFailure(CellDictionaryFailure.Reason.WRITE_FAILED, uri.toString())
+            output.use { it.write(result.bytes) }
+            val skipped = if (result.skipped > 0)
+                plural(R.plurals.settings_smart_cell_export_skipped, result.skipped, result.skipped) else ""
+            plural(R.plurals.settings_smart_cell_export_done, result.written, result.written, skipped)
         }
-        requireNotNull(context.contentResolver.openOutputStream(uri, "wt")) { "无法写入文件" }.use { it.write(result.bytes) }
-        val skipped = if (result.skipped > 0) "，跳过 ${result.skipped} 条（单字、整句或拼音对不上）" else ""
-        "已导出 ${result.written} 个词$skipped"
-    }
 
     /**
      * 拨开关只记下选择：页面立刻按新选择显示，后台写入，不进忙碌状态、不出「保存…」提示。
@@ -123,7 +162,7 @@ class CellDictionaryViewModel(application: Application) : AndroidViewModel(appli
             } catch (error: Exception) {
                 val actual = runCatching { withContext(Dispatchers.IO) { store.read() } }.getOrNull()
                 state.update { it.copy(dictionaries = actual ?: it.dictionaries,
-                    message = error.message ?: "保存失败，请重试", error = true) }
+                    message = failureText(error, R.string.settings_smart_cell_error_save), error = true) }
             }
         }
     }
@@ -135,19 +174,19 @@ class CellDictionaryViewModel(application: Application) : AndroidViewModel(appli
         store.selectEnglish(selected)
     }
 
-    fun checkWordUpdates() = work("正在检查词库更新…") {
-        if (CellDictionaryManager.checkWordUpdates(context)) "词库更新已下载，点「应用更改」后生效"
-        else if (store.read().pending) "没有更新的词表，已有更改尚未应用"
-        else "词库已是最新"
+    fun checkWordUpdates() = work(string(R.string.settings_smart_cell_status_checking_updates)) {
+        if (CellDictionaryManager.checkWordUpdates(context)) string(R.string.settings_smart_cell_status_updates_downloaded)
+        else if (store.read().pending) string(R.string.settings_smart_cell_status_updates_pending)
+        else string(R.string.settings_smart_cell_status_up_to_date)
     }
 
-    fun remove(id: String) = work("删除词库…") {
+    fun remove(id: String) = work(string(R.string.settings_smart_cell_status_removing)) {
         store.remove(id)
-        "已删除"
+        string(R.string.settings_smart_cell_status_removed)
     }
 
-    fun apply() = work("正在应用词库，输入法会短暂暂停…") {
+    fun apply() = work(string(R.string.settings_smart_cell_status_applying)) {
         RimeConfigHelper.applyCellDictionaries(context)
-        "词库更改已生效"
+        string(R.string.settings_smart_cell_status_applied)
     }
 }

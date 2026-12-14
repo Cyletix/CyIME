@@ -71,10 +71,16 @@ class ScelDictionaryTest {
 
     @Test fun `rejects html foreign headers and truncated records`() {
         // Odd word length in the first record; a group that claims more codes than the file holds.
-        for (bytes in listOf("<html>access denied</html>".toByteArray(), scelFixture().dropLast(1).toByteArray(),
-            scelFixture().also { it[6] = 0x46 }, scelFixture().also { it[FIXTURE_WORDS + 8] = 99 },
-            scelFixture().also { it[FIXTURE_WORDS + 2] = 0x7e; it[FIXTURE_WORDS + 3] = 0 })) {
-            assertThrows(Exception::class.java) { ScelDictionary.parse(bytes) }
+        val cases = listOf(
+            "<html>access denied</html>".toByteArray() to CellDictionaryFailure.Reason.WRONG_CONTENT,
+            scelFixture().dropLast(1).toByteArray() to CellDictionaryFailure.Reason.DATA_BROKEN,
+            scelFixture().also { it[6] = 0x46 } to CellDictionaryFailure.Reason.WRONG_CONTENT,
+            scelFixture().also { it[FIXTURE_WORDS + 8] = 99 } to CellDictionaryFailure.Reason.DATA_BROKEN,
+            scelFixture().also { it[FIXTURE_WORDS + 2] = 0x7e; it[FIXTURE_WORDS + 3] = 0 } to
+                CellDictionaryFailure.Reason.DATA_BROKEN,
+        )
+        for ((bytes, reason) in cases) {
+            assertEquals(reason, assertThrows(CellDictionaryFailure::class.java) { ScelDictionary.parse(bytes) }.reason)
         }
     }
 
@@ -134,7 +140,8 @@ class ScelDictionaryTest {
             override fun read() = 0
             override fun read(b: ByteArray, off: Int, len: Int): Int { b.fill(0, off, off + len); return len }
         }
-        assertThrows(IllegalArgumentException::class.java) { ScelDictionary.readBounded(oversized) }
+        assertEquals(CellDictionaryFailure.Reason.SCEL_TOO_LARGE,
+            assertThrows(CellDictionaryFailure::class.java) { ScelDictionary.readBounded(oversized) }.reason)
     }
 
     /** Optional integration corpus: downloaded once from the public catalog, never fetched by tests. */

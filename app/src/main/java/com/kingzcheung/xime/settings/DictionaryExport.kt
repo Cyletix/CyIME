@@ -22,15 +22,15 @@ import java.util.zip.ZipOutputStream
  * 编码是词的小写字母和数字（同 26 键英文候选），手机再导入时照样认成英文词。别的格式是拼音词库，英文词跳过。
  */
 object DictionaryExport {
-    enum class Format(val label: String, val note: String, val extension: String) {
-        CYIME("CyIME 词库", "手机版、电脑版都能直接导入", "json"),
-        TEXT("文本", "每行 词、拼音、次数，Tab 隔开，UTF-8", "txt"),
-        RIME("Rime 词典", "小狼毫、鼠须管、同文等 Rime 输入法", "dict.yaml"),
-        SOGOU("搜狗拼音", "搜狗输入法 › 词库 › 导入", "txt"),
-        QQ("QQ 拼音", "QQ 输入法 › 词库 › 导入", "txt"),
-        BAIDU("百度电脑版", "百度输入法电脑版 › 词库 › 导入", "txt"),
-        BAIDU_MOBILE("百度手机版", "百度输入法手机版 › 词库 › 导入", "txt"),
-        GBOARD("Gboard", "Gboard › 词典 › 个人词典 › 导入", "zip"),
+    enum class Format(val extension: String) {
+        CYIME("json"),
+        TEXT("txt"),
+        RIME("dict.yaml"),
+        SOGOU("txt"),
+        QQ("txt"),
+        BAIDU("txt"),
+        BAIDU_MOBILE("txt"),
+        GBOARD("zip"),
     }
 
     class Result(val bytes: ByteArray, val written: Int, val skipped: Int)

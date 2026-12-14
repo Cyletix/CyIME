@@ -20,7 +20,9 @@ object ScelDictionary {
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
-            require(output.size() + count <= limit) { if (limit == MAX_BYTES) "词库超过 16 MB，请选择较小的词库" else "词库更新文件过大" }
+            if (output.size() + count > limit) throw CellDictionaryFailure(
+                if (limit == MAX_BYTES) CellDictionaryFailure.Reason.SCEL_TOO_LARGE
+                else CellDictionaryFailure.Reason.FILE_TOO_LARGE, "over $limit bytes")
             output.write(buffer, 0, count)
         }
         return output.toByteArray()
@@ -60,18 +62,20 @@ object ScelDictionary {
      */
     fun parse(bytes: ByteArray): Parsed {
         // The magic varies (44 43 53 01, 45 43 53 01, d2 6d 53 01); the first four bytes are always offset 0x1540.
-        require(bytes.size in PINYIN_TABLE + 4..MAX_BYTES && bytes.take(4) == listOf<Byte>(0x40, 0x15, 0, 0) &&
-            bytes[6] == 0x53.toByte() && bytes[7] == 1.toByte()) {
-            "文件不是支持的搜狗 SCEL 词库，可能是下载失败或网页内容"
+        if (bytes.size !in PINYIN_TABLE + 4..MAX_BYTES || bytes.take(4) != listOf<Byte>(0x40, 0x15, 0, 0) ||
+            bytes[6] != 0x53.toByte() || bytes[7] != 1.toByte()) {
+            throw CellDictionaryFailure(CellDictionaryFailure.Reason.WRONG_CONTENT, "not a SCEL header")
         }
         fun u16(at: Int): Int {
-            require(at >= 0 && at + 2 <= bytes.size) { "词库数据不完整" }
+            if (at < 0 || at + 2 > bytes.size) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.DATA_BROKEN, "u16 at $at")
             return (bytes[at].toInt() and 255) or ((bytes[at + 1].toInt() and 255) shl 8)
         }
         fun u32(at: Int): Long = u16(at).toLong() or (u16(at + 2).toLong() shl 16)
         /** Null when the text is not valid UTF-16: that record is skipped, the file is not rejected. */
         fun decode(start: Int, length: Int): String? {
-            require(length % 2 == 0 && start >= 0 && length <= bytes.size - start) { "词库数据不完整" }
+            if (length % 2 != 0 || start < 0 || length > bytes.size - start) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.DATA_BROKEN, "text at $start length $length")
             return try {
                 Charsets.UTF_16LE.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
@@ -83,13 +87,15 @@ object ScelDictionary {
         val name = decode(0x130, nameEnd - 0x130).orEmpty().trim().take(100)
 
         val listed = u32(PINYIN_TABLE)
-        require(listed <= 1000) { "词库拼音表损坏" }
+        if (listed > 1000) throw CellDictionaryFailure(
+            CellDictionaryFailure.Reason.PINYIN_TABLE_BROKEN, "$listed syllables")
         val syllables = mutableMapOf<Int, String?>()
         var at = PINYIN_TABLE + 4
         repeat(listed.toInt()) {
             val index = u16(at)
             val length = u16(at + 2)
-            require(length in 2..32 && index !in syllables) { "词库拼音表损坏" }
+            if (length !in 2..32 || index in syllables) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.PINYIN_TABLE_BROKEN, "syllable length $length")
             // Newer lists append A-Z (kept as letters, as before) and 0-9 (no pinyin: words using them are skipped).
             val syllable = decode(at + 4, length)?.lowercase()?.replace('ü', 'v')
             syllables[index] = when (syllable) {
@@ -112,7 +118,8 @@ object ScelDictionary {
         var total = 0
         var skipped = 0
         fun add(word: String?, code: String?, needsHan: Boolean = false) {
-            require(++total <= MAX_ENTRIES) { "词库超过 25 万条，请拆分后导入" }
+            if (++total > MAX_ENTRIES) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.TOO_MANY_WORDS_250K, "over $MAX_ENTRIES entries")
             // SCEL's extra field is not a calibrated Rime weight. Keep supplemental terms modest.
             if (word == null || code == null || word.isBlank() || word.length > 128 || word.startsWith('#') ||
                 word.any { it.isISOControl() } || word.contains('�') ||
@@ -138,8 +145,10 @@ object ScelDictionary {
             val count = u16(at)
             val codeBytes = u16(at + 2)
             at += 4
-            require(count > 0 && codeBytes > 0 && codeBytes % 2 == 0 && codeBytes <= 256) { "词库词条结构损坏" }
-            require(codeBytes <= bytes.size - at) { "词库数据不完整" }
+            if (count <= 0 || codeBytes <= 0 || codeBytes % 2 != 0 || codeBytes > 256) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.ENTRY_BROKEN, "group $group count $count codes $codeBytes")
+            if (codeBytes > bytes.size - at) throw CellDictionaryFailure(
+                CellDictionaryFailure.Reason.DATA_BROKEN, "codes at $at")
             val code = code(at, codeBytes)
             at += codeBytes
             repeat(count) {
@@ -148,7 +157,8 @@ object ScelDictionary {
                 at += 2 + length
                 val extraLength = u16(at)
                 at += 2
-                require(extraLength >= 2 && extraLength <= bytes.size - at) { "词库数据不完整" }
+                if (extraLength < 2 || extraLength > bytes.size - at) throw CellDictionaryFailure(
+                    CellDictionaryFailure.Reason.DATA_BROKEN, "entry at $at")
                 at += extraLength
                 add(word, code)
             }
@@ -166,18 +176,20 @@ object ScelDictionary {
                 at += 17
                 val codeBytes = u16(at)
                 at += 2
-                require(codeBytes <= end - at - 2) { "词库数据不完整" }
+                if (codeBytes > end - at - 2) throw CellDictionaryFailure(
+                    CellDictionaryFailure.Reason.DATA_BROKEN, "phrase codes at $at")
                 val code = if (pinyin && codeBytes % 2 == 0 && codeBytes in 2..256) code(at, codeBytes) else null
                 at += codeBytes
                 val length = u16(at)
                 at += 2
-                require(length <= end - at) { "词库数据不完整" }
+                if (length > end - at) throw CellDictionaryFailure(
+                    CellDictionaryFailure.Reason.DATA_BROKEN, "phrase text at $at")
                 val word = if (length % 2 == 0) decode(at, length) else null
                 at += length
                 add(word, code, needsHan = true)
             }
         }
-        require(entries.isNotEmpty()) { "词库没有可用词条" }
+        if (entries.isEmpty()) throw CellDictionaryFailure(CellDictionaryFailure.Reason.NO_WORDS, name)
         return Parsed(name, entries.values.toList(), skipped)
     }
 

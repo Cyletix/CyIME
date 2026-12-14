@@ -1,63 +1,36 @@
 package com.kingzcheung.xime.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.twotone.AutoAwesome
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.twotone.Backspace
-import androidx.compose.material.icons.automirrored.twotone.Undo
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.twotone.Lock
 import androidx.compose.material.icons.twotone.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import com.kingzcheung.xime.ui.i18n.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.viewmodel.SmartPredictionSettingsViewModel
 
@@ -80,15 +53,23 @@ fun SmartPredictionSettingsContent(
     pendingImport?.let { uri ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { pendingImport = null },
-            title = { Text("导入学习文件或文字") },
-            text = { Text("新增：保留已学的，加入文件里的内容。\n替换：用文件内容替换已学的。\n也可以选普通文字文件，当作打过一遍来学。") },
+            title = { Text(stringResource(R.string.settings_smart_prediction_import_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_smart_prediction_import_dialog_body)) },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pendingImport = null; viewModel.importLearningData(uri, merge = false) }) { Text("替换") }
-                    Button(onClick = { pendingImport = null; viewModel.importLearningData(uri, merge = true) }) { Text("新增") }
+                    OutlinedButton(onClick = { pendingImport = null; viewModel.importLearningData(uri, merge = false) }) {
+                        Text(stringResource(R.string.common_action_replace))
+                    }
+                    Button(onClick = { pendingImport = null; viewModel.importLearningData(uri, merge = true) }) {
+                        Text(stringResource(R.string.settings_smart_prediction_import_merge_action))
+                    }
                 }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { pendingImport = null }) { Text("取消") } }
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingImport = null }) {
+                    Text(stringResource(R.string.common_action_cancel))
+                }
+            }
         )
     }
 
@@ -99,7 +80,7 @@ fun SmartPredictionSettingsContent(
         }
     }
 
-    KeyboardSettingsScaffold("智能联想", onBack, preview = pendingImport == null,
+    KeyboardSettingsScaffold(R.string.item_prediction_title, onBack, preview = pendingImport == null,
         example = if (uiState.isEnabled) com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Example.Associations
             else com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Example.Keyboard) { modifier ->
         val listState = rememberSettingsSearchListState()
@@ -122,35 +103,43 @@ fun SmartPredictionSettingsContent(
                     var singleMode by remember {
                         mutableStateOf(SettingsPreferences.isSingleAssociationMode(context))
                     }
-                    Column { SettingsSection(title = "联想行为", content = {
-                        SettingsToggleItem(
-                            icon = Icons.TwoTone.AutoAwesome,
-                            title = "空格上屏联想候选",
-                            subtitle = "有联想词时，按空格上屏第一个",
-                            checked = spaceCommitEnabled,
-                            onCheckedChange = {
-                                spaceCommitEnabled = it
-                                SettingsPreferences.setSpaceCommitAssociationEnabled(context, it)
-                            }
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 16.dp),
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        )
-                        // 12-07：「连续联想」「单次联想」原来是两行单选，合成一行分段按钮，说明跟着选中的那个走。
-                        SettingsChoiceRow("联想方式",
-                            if (singleMode) "选一个联想词就停，下次打字再出" else "选了联想词后接着出下一批，接不上时自动停",
-                            searchKey = "连续联想") {
-                            SettingsSegmented(listOf(false, true), singleMode, { if (it) "单次联想" else "连续联想" },
-                                "association-mode", key = { if (it) "single" else "chain" }) {
-                                singleMode = it
-                                SettingsPreferences.setAssociationSingleMode(context, it)
+                    Column {
+                        SettingsSection(titleRes = R.string.settings_smart_prediction_behavior_section,
+                            searchKey = SettingsAnchors.PredictionBehaviorSection) {
+                            SettingsToggleItem(
+                                icon = Icons.TwoTone.AutoAwesome,
+                                titleRes = R.string.settings_smart_prediction_space_commit_title,
+                                subtitleRes = R.string.settings_smart_prediction_space_commit_summary,
+                                searchKey = SettingsAnchors.PredictionSpaceCommit,
+                                checked = spaceCommitEnabled,
+                                onCheckedChange = {
+                                    spaceCommitEnabled = it
+                                    SettingsPreferences.setSpaceCommitAssociationEnabled(context, it)
+                                }
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+                            // 12-07：「连续联想」「单次联想」原来是两行单选，合成一行分段按钮，说明跟着选中的那个走。
+                            SettingsChoiceRow(R.string.settings_smart_prediction_mode_title,
+                                if (singleMode) R.string.settings_smart_prediction_mode_single_summary
+                                else R.string.settings_smart_prediction_mode_chain_summary,
+                                searchKey = SettingsAnchors.PredictionMode) {
+                                val chain = stringResource(R.string.settings_smart_prediction_mode_chain)
+                                val single = stringResource(R.string.settings_smart_prediction_mode_single)
+                                SettingsSegmented(listOf(false, true), singleMode, { if (it) single else chain },
+                                    "association-mode", key = { if (it) "single" else "chain" }) {
+                                    singleMode = it
+                                    SettingsPreferences.setAssociationSingleMode(context, it)
+                                }
                             }
                         }
-                    })
-                    // 「退格直接删字」「删字后给同音字」11-01 搬到 按键与手势 › 删除键，这里只指个路，不放第二个开关。
-                    SettingsNote("退格直接删字、删字后给同音字在「按键与手势 › 删除键」。", jumps = listOf("按键与手势 › 删除键"))
+                        // 「退格直接删字」「删字后给同音字」11-01 搬到 按键与手势 › 删除键，这里只指个路，不放第二个开关。
+                        SettingsNote(R.string.settings_smart_prediction_delete_note,
+                            jumps = listOf(JumpSpec(R.string.settings_smart_prediction_delete_jump,
+                                SettingsAnchors.GesturesDelete)))
                     }
                 }
             }
@@ -158,11 +147,13 @@ fun SmartPredictionSettingsContent(
             item {
                 // 与键盘菜单「无痕」是同一个开关，两边改动立即互相反映。
                 val toggles = com.kingzcheung.xime.ui.keyboard.rememberQuickToggleStates()
-                SettingsSection(title = "无痕", content = {
+                SettingsSection(titleRes = R.string.settings_smart_prediction_incognito_section,
+                    searchKey = SettingsAnchors.PredictionIncognitoSection) {
                     SettingsToggleItem(
                         icon = Icons.TwoTone.VisibilityOff,
-                        title = "无痕模式",
-                        subtitle = "不学习打过的词，不记录剪贴板",
+                        titleRes = R.string.settings_smart_prediction_incognito_title,
+                        subtitleRes = R.string.settings_smart_prediction_incognito_summary,
+                        searchKey = SettingsAnchors.PredictionIncognito,
                         checked = toggles.incognito,
                         onCheckedChange = { SettingsPreferences.setIncognito(context, it) }
                     )
@@ -173,16 +164,19 @@ fun SmartPredictionSettingsContent(
                     )
                     // 删掉刚上屏的词不学习（B站反馈 10-31，默认关）；无痕开着时本来就什么都不学，置灰。
                     var unlearnRejected by remember { mutableStateOf(SettingsPreferences.isUnlearnRejectedCommit(context)) }
+                    val lockedByIncognito = if (toggles.incognito)
+                        stringResource(R.string.settings_smart_prediction_locked_by_incognito) else null
                     SettingsToggleItem(
                         icon = Icons.AutoMirrored.TwoTone.Backspace,
-                        title = "删掉刚打的词不学习",
-                        subtitle = "刚上屏就删掉的词不记进词库",
+                        titleRes = R.string.settings_smart_prediction_unlearn_title,
+                        subtitleRes = R.string.settings_smart_prediction_unlearn_summary,
+                        searchKey = SettingsAnchors.PredictionUnlearnRejected,
                         checked = unlearnRejected,
                         onCheckedChange = {
                             unlearnRejected = it
                             SettingsPreferences.setUnlearnRejectedCommit(context, it)
                         },
-                        lockMessage = if (toggles.incognito) "无痕模式开着时不需要" else null,
+                        lockMessage = lockedByIncognito,
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 16.dp),
@@ -193,14 +187,15 @@ fun SmartPredictionSettingsContent(
                     var lockWordOrder by remember { mutableStateOf(SettingsPreferences.isLockWordOrder(context)) }
                     SettingsToggleItem(
                         icon = Icons.TwoTone.Lock,
-                        title = "锁定词序",
-                        subtitle = "候选顺序固定，不随使用改变，也不记新词",
+                        titleRes = R.string.settings_smart_prediction_lock_order_title,
+                        subtitleRes = R.string.settings_smart_prediction_lock_order_summary,
+                        searchKey = SettingsAnchors.PredictionLockWordOrder,
                         checked = lockWordOrder,
                         onCheckedChange = {
                             lockWordOrder = it
                             SettingsPreferences.setLockWordOrder(context, it)
                         },
-                        lockMessage = if (toggles.incognito) "无痕模式开着时不需要" else null,
+                        lockMessage = lockedByIncognito,
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 16.dp),
@@ -213,7 +208,7 @@ fun SmartPredictionSettingsContent(
                         learnedMarkStyle = it
                         SettingsPreferences.setLearnedMarkStyle(context, it)
                     }
-                })
+                }
             }
 
             item {
@@ -233,11 +228,13 @@ fun SmartPredictionSettingsContent(
 
 @Composable
 internal fun PredictionSwitches(chineseEnabled: Boolean, loading: Boolean, onChineseChange: (Boolean) -> Unit) {
-    SettingsSection(title = "功能开关") {
+    SettingsSection(titleRes = R.string.settings_smart_prediction_switches_section,
+        searchKey = SettingsAnchors.PredictionSwitchesSection) {
         SettingsToggleItem(
             icon = Icons.TwoTone.AutoAwesome,
-            title = "中文上屏联想",
-            subtitle = "上屏后提示常接的中文词语",
+            titleRes = R.string.settings_smart_prediction_chinese_title,
+            subtitleRes = R.string.settings_smart_prediction_chinese_summary,
+            searchKey = SettingsAnchors.PredictionChinese,
             checked = chineseEnabled,
             onCheckedChange = onChineseChange,
             costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.PREDICTION,
@@ -255,15 +252,21 @@ internal fun LearningDataControls(
     unique: Int, observations: Long, profileSize: Int, busy: Boolean, status: String,
     onSave: () -> Unit, onRefresh: () -> Unit, onExport: () -> Unit, onImport: () -> Unit,
 ) {
-    SettingsSection(title = "用户学习数据") {
+    SettingsSection(titleRes = R.string.settings_smart_prediction_data_section,
+        searchKey = SettingsAnchors.PredictionLearningDataSection) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("本机学习：$unique 种组合 · 累计 $observations 次")
-            Text("个人语料方案：$profileSize 条联想", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("打字时自动学习，可导入导出。",
+            Text(stringResource(R.string.settings_smart_prediction_data_counts, unique, observations))
+            Text(stringResource(R.string.settings_smart_prediction_data_profile, profileSize),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.settings_smart_prediction_data_note),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Stack actions so large fonts and narrow keyboards cannot clip labels.
-            Button(onClick = onExport, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("导出文件") }
-            OutlinedButton(onClick = onImport, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("导入学习文件") }
+            Button(onClick = onExport, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_smart_prediction_export_action))
+            }
+            OutlinedButton(onClick = onImport, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_smart_prediction_import_action))
+            }
             if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
         }
     }

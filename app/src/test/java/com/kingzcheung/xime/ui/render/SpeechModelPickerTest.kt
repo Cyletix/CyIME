@@ -8,6 +8,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.model.ModelDownloadState
+import com.kingzcheung.xime.model.ModelFailureReason
+import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.speech.SpeechModelCatalog
 import com.kingzcheung.xime.ui.settings.SpeechModelPicker
@@ -23,7 +25,7 @@ import org.robolectric.RuntimeEnvironment
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w320dp-h740dp-hdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w320dp-h740dp-hdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SpeechModelPickerTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
@@ -31,6 +33,7 @@ class SpeechModelPickerTest {
     @Test fun providerPresetIsEditableAndDoesNotTransferAnotherProvidersKey() {
         val api = com.kingzcheung.xime.speech.OnlineSpeechApi
         val context = rule.activity
+        PluginManager.initialize(context.application)
         api.save(context, com.kingzcheung.xime.speech.OnlineSpeechApi.Config(api.DEFAULT_BASE_URL, "synthetic-key", api.DEFAULT_MODEL))
         rule.setContent {
             XimeTheme(darkTheme = true) { com.kingzcheung.xime.ui.settings.OnlineSpeechApiSection() }
@@ -89,8 +92,8 @@ class SpeechModelPickerTest {
         rule.runOnIdle { downloads[target] = ModelDownloadState.Downloading(.42f, 42, 100) }
         rule.onNodeWithText("下载中 42%", useUnmergedTree = true).assertExists()
         button.assertDoesNotExist()
-        rule.runOnIdle { downloads[target] = ModelDownloadState.Error("连接中断") }
-        rule.onNodeWithText("连接中断", useUnmergedTree = true).assertExists()
+        rule.runOnIdle { downloads[target] = ModelDownloadState.Error(ModelFailureReason.NETWORK) }
+        rule.onNodeWithText("连不上下载服务器，检查网络后重试", useUnmergedTree = true).assertExists()
         button.performScrollTo().performClick()
         assertEquals(listOf("get:$target", "get:$target"), calls)
         rule.runOnIdle { downloads[target] = ModelDownloadState.Complete; ready.add(target) }

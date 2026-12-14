@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -46,15 +47,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.report.TypoPrivacy
 import com.kingzcheung.xime.report.TypoReport
 import com.kingzcheung.xime.report.TypoReports
-import com.kingzcheung.xime.ui.i18n.Text
 import com.kingzcheung.xime.util.FileLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -88,9 +91,12 @@ fun TypoReportScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("错词反馈") },
+                title = { Text(stringResource(R.string.settings_smart_dict_typo_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_content_desc_back))
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -111,17 +117,17 @@ fun TypoReportScreen(onBack: () -> Unit) {
                             val count = picked.size
                             val message = try {
                                 withContext(Dispatchers.IO) { TypoReports.upload(app, picked, BuildConfig.VERSION_NAME) }
-                                "已上传 $count 条记录"
+                                context.resources.getQuantityString(R.plurals.settings_smart_dict_typo_uploaded, count, count)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (e: Exception) {
                                 FileLogger.e(TAG, "upload failed", e)
-                                "上传失败：${e.message ?: "未知错误"}。可以点「分享」发给作者"
+                                context.getString(R.string.settings_smart_dict_typo_upload_failed)
                             } finally { busy = false }
-                            snackbar.showSnackbar(com.kingzcheung.xime.ui.i18n.UiTexts.text(context, message))
+                            snackbar.showSnackbar(message)
                         }
                     }
-                }) { Text("上传 ${picked.size} 条") }
+                }) { Text(pluralStringResource(R.plurals.settings_smart_dict_typo_upload_action, picked.size, picked.size)) }
                 OutlinedButton(enabled = !busy && picked.isNotEmpty(), modifier = Modifier.weight(1f), onClick = {
                     withConsent {
                         scope.launch {
@@ -134,16 +140,17 @@ fun TypoReportScreen(onBack: () -> Unit) {
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     clipData = android.content.ClipData.newRawUri(null, uri)
                                 }
-                                context.startActivity(Intent.createChooser(intent, com.kingzcheung.xime.ui.i18n.UiTexts.text(context, "分享错词反馈")))
+                                context.startActivity(Intent.createChooser(intent,
+                                    context.getString(R.string.settings_smart_dict_typo_share_chooser)))
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (e: Exception) {
                                 FileLogger.e(TAG, "share failed", e)
-                                snackbar.showSnackbar(com.kingzcheung.xime.ui.i18n.UiTexts.text(context, "分享失败：${e.message ?: "未知错误"}"))
+                                snackbar.showSnackbar(context.getString(R.string.settings_smart_dict_typo_share_failed))
                             }
                         }
                     }
-                }) { Text("分享") }
+                }) { Text(stringResource(R.string.common_action_share)) }
             }
         },
     ) { innerPadding ->
@@ -152,23 +159,28 @@ fun TypoReportScreen(onBack: () -> Unit) {
             modifier = Modifier.settingsGutterScroll(listState).fillMaxSize().padding(innerPadding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
             item {
-                SettingsSection(title = "记录设置", content = {
+                SettingsSection(
+                    title = stringResource(R.string.settings_smart_dict_typo_record_section),
+                    searchKey = SettingsAnchors.TypoReportPage,
+                ) {
                     SettingsToggleItem(
                         icon = Icons.TwoTone.ReportProblem,
-                        title = "自动记录错词",
-                        subtitle = if (TypoReports.uploadAvailable())
-                            "删除后重新输入或首选词有误的句子仅保存在本机，勾选后可上传或分享。"
+                        titleRes = R.string.settings_smart_dict_typo_auto_record_title,
+                        subtitleRes = if (TypoReports.uploadAvailable())
+                            R.string.settings_smart_dict_typo_auto_record_summary_upload
                         else
-                            "删除后重新输入或首选词有误的句子仅保存在本机，勾选后可分享。",
+                            R.string.settings_smart_dict_typo_auto_record_summary_share,
+                        searchKey = SettingsAnchors.TypoReportAutoRecord,
                         checked = recording,
                         onCheckedChange = { recording = it; TypoReports.setRecording(app, it) },
                     )
-                })
-                SettingsNote("候选栏中没有所需文字时，可点击键盘菜单中的「错词反馈」记录当前句子。" +
-                    "密码框和无痕模式下不记录，也不记录疑似包含电话号码、验证码或网址的句子。")
+                }
+                SettingsNote(stringResource(R.string.settings_smart_dict_typo_note))
             }
-            if (reports.isEmpty()) item { DictionaryEmptyLine("暂无记录") }
-            else item { SettingsGroupTitle("已选 ${picked.size} / ${reports.size} 条") }
+            if (reports.isEmpty()) item { DictionaryEmptyLine(stringResource(R.string.settings_smart_dict_typo_empty)) }
+            else item {
+                SettingsGroupTitle(stringResource(R.string.settings_smart_dict_typo_selected, picked.size, reports.size))
+            }
             itemsIndexed(reports, key = { _, r -> r.id }) { row, report ->
                 val checked = report.id !in unchecked
                 SettingsGroupRow(row, reports.size) {
@@ -187,35 +199,36 @@ fun TypoReportScreen(onBack: () -> Unit) {
         val ok = TypoPrivacy.allowed(text)
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text("预期输入内容") },
+            title = { Text(stringResource(R.string.settings_smart_dict_typo_edit_dialog_title)) },
             text = {
                 OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = false,
-                    isError = !ok, supportingText = { if (!ok) Text("不支持包含长串数字或网址的句子") },
-                    placeholder = { Text("可选填") })
+                    isError = !ok,
+                    supportingText = { if (!ok) Text(stringResource(R.string.settings_smart_dict_typo_edit_invalid)) },
+                    placeholder = { Text(stringResource(R.string.settings_smart_dict_typo_edit_placeholder)) })
             },
             confirmButton = {
                 TextButton(enabled = ok, onClick = {
                     TypoReports.update(report.withRight(text, TypoReport.RightFrom.TYPED))
                     editing = null
-                }) { Text("确定") }
+                }) { Text(stringResource(R.string.common_action_ok)) }
             },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.common_action_cancel)) } },
         )
     }
 
     consentFor?.let { pending ->
         AlertDialog(
             onDismissRequest = { consentFor = null },
-            title = { Text("发给作者") },
-            text = { Text(TypoReports.CONSENT_TEXT) },
+            title = { Text(stringResource(R.string.settings_smart_dict_typo_consent_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_smart_dict_typo_consent)) },
             confirmButton = {
                 TextButton(onClick = {
                     TypoReports.setConsented(app)
                     consentFor = null
                     pending()
-                }) { Text("同意") }
+                }) { Text(stringResource(R.string.settings_smart_dict_typo_consent_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { consentFor = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { consentFor = null }) { Text(stringResource(R.string.common_action_cancel)) } },
         )
     }
 }
@@ -231,7 +244,8 @@ private fun TypoReportRow(
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
         Checkbox(checked = checked, enabled = enabled, onCheckedChange = { onCheck() })
         Column(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("${report.kind.label} · ${report.methodName} · ${report.day}", style = MaterialTheme.typography.labelSmall, color = muted)
+            Text(typoReportMeta(report.kind, report.methodName, report.day),
+                style = MaterialTheme.typography.labelSmall, color = muted)
             // 用户打的句子原样显示，不进界面翻译表。
             androidx.compose.material3.Text(report.wrong, style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.error, textDecoration = TextDecoration.LineThrough)
@@ -239,7 +253,8 @@ private fun TypoReportRow(
                 androidx.compose.material3.Text(report.right, style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary)
             } else {
-                Text("请选择预期输入的文字，或点击右侧的编辑按钮手动填写。此项可留空。", style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(stringResource(R.string.settings_smart_dict_typo_choose_hint),
+                    style = MaterialTheme.typography.bodySmall, color = muted)
                 val others = report.shown.filter { it != report.wrong }
                 if (others.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     others.forEach { candidate ->
@@ -252,10 +267,10 @@ private fun TypoReportRow(
                 style = MaterialTheme.typography.bodySmall, color = muted, fontFamily = FontFamily.Monospace)
         }
         IconButton(enabled = enabled, onClick = onEdit) {
-            Icon(Icons.TwoTone.Edit, contentDescription = "编辑预期输入内容", tint = muted)
+            Icon(Icons.TwoTone.Edit, contentDescription = stringResource(R.string.settings_smart_dict_typo_edit_content_desc), tint = muted)
         }
         IconButton(enabled = enabled, onClick = onDelete) {
-            Icon(Icons.Default.Delete, contentDescription = "删除此记录", tint = muted)
+            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.settings_smart_dict_typo_delete_content_desc), tint = muted)
         }
     }
 }

@@ -27,7 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -40,9 +40,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.DictContribution
 import com.kingzcheung.xime.settings.DictContributionRules
 import com.kingzcheung.xime.util.FileLogger
@@ -65,7 +68,7 @@ fun DictContributeScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var loaded by remember { mutableStateOf<DictContribution.Loaded?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var loadFailed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
     var unchecked by remember { mutableStateOf(emptySet<DictContributionRules.Word>()) }
     var consentFor by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -78,7 +81,7 @@ fun DictContributeScreen(onBack: () -> Unit) {
             throw cancelled
         } catch (e: Exception) {
             FileLogger.e(TAG, "load failed", e)
-            error = "暂时读不到词库，打开一次键盘再来"
+            loadFailed = true
         } finally { busy = false }
     }
 
@@ -94,10 +97,11 @@ fun DictContributeScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("贡献词库") },
+                title = { Text(stringResource(R.string.settings_smart_dict_contribute_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -125,36 +129,40 @@ fun DictContributeScreen(onBack: () -> Unit) {
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     clipData = android.content.ClipData.newRawUri(null, uri)
                                 }
-                                context.startActivity(Intent.createChooser(intent, "分享词库"))
+                                context.startActivity(Intent.createChooser(intent,
+                                    context.getString(R.string.settings_smart_dict_contribute_share_chooser)))
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (e: Exception) {
                                 FileLogger.e(TAG, "share failed", e)
-                                snackbarHostState.showSnackbar(com.kingzcheung.xime.ui.i18n.UiTexts.text(context, "分享失败：${e.message ?: "未知错误"}"))
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.settings_smart_dict_contribute_share_failed))
                             } finally { busy = false }
                         }
                     }
-                }) { Text("分享") }
+                }) { Text(stringResource(R.string.common_action_share)) }
                 if (DictContribution.uploadAvailable()) OutlinedButton(enabled = !busy && picked.isNotEmpty(),
                     modifier = Modifier.weight(1f), onClick = {
                         withConsent {
                             busy = true
                             scope.launch {
+                                val count = picked.size
                                 val message = try {
                                     withContext(Dispatchers.IO) {
                                         DictContribution.upload(app, writePicked(), BuildConfig.VERSION_NAME)
                                     }
-                                    "已上传 ${picked.size} 个词"
+                                    context.resources.getQuantityString(
+                                        R.plurals.settings_smart_dict_contribute_uploaded, count, count)
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (e: Exception) {
                                     FileLogger.e(TAG, "upload failed", e)
-                                    "上传失败：${e.message ?: "未知错误"}"
+                                    context.getString(R.string.settings_smart_dict_contribute_upload_failed)
                                 } finally { busy = false }
-                                snackbarHostState.showSnackbar(com.kingzcheung.xime.ui.i18n.UiTexts.text(context, message))
+                                snackbarHostState.showSnackbar(message)
                             }
                         }
-                    }) { Text("上传") }
+                    }) { Text(stringResource(R.string.settings_smart_dict_contribute_upload_action)) }
             }
         }
     ) { innerPadding ->
@@ -163,23 +171,31 @@ fun DictContributeScreen(onBack: () -> Unit) {
             modifier = Modifier.settingsGutterScroll(listState).fillMaxSize().padding(innerPadding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
             item {
-                SettingsNote("只列出你选过 ${DictContributionRules.MIN_COUNT} 次以上的 2～${DictContributionRules.MAX_CHARS} 字词和次数。" +
-                    "整句、带数字字母的、像人名的、你自己加的短语和个人词库都不在里面。" +
-                    "不想给的词取消勾选，或点右边删掉，以后不再列出（不会删你自己的词库）。")
+                SettingsNote(stringResource(R.string.settings_smart_dict_contribute_rules_note,
+                    DictContributionRules.MIN_COUNT, DictContributionRules.MAX_CHARS))
             }
             if (busy && loaded == null) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 16.dp)) }
-            error?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 16.dp)) } }
+            if (loadFailed) item {
+                Text(stringResource(R.string.settings_smart_dict_contribute_load_error),
+                    color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 16.dp))
+            }
             loaded?.let { result ->
-                if (words.isEmpty()) item { DictionaryEmptyLine(if (deletedCount > 0) "剩下的词都删掉了" else "还没有可贡献的词") }
+                if (words.isEmpty()) item {
+                    DictionaryEmptyLine(stringResource(if (deletedCount > 0)
+                        R.string.settings_smart_dict_contribute_empty_deleted
+                    else R.string.settings_smart_dict_contribute_empty))
+                }
                 else item {
-                    SettingsGroupTitle("已选 ${picked.size} / ${words.size} 个词，去掉 ${result.selection.dropped} 条")
+                    SettingsGroupTitle(stringResource(R.string.settings_smart_dict_contribute_selected_title,
+                        picked.size, words.size, result.selection.dropped))
                 }
             }
             itemsIndexed(words, key = { _, w -> w.text + "\t" + w.pinyin }) { row, word ->
                 val checked = word !in unchecked
                 fun toggle() { unchecked = if (checked) unchecked + word else unchecked - word }
-                val countText = com.kingzcheung.xime.ui.i18n.tr("${word.count} 次")
-                SettingsGroupRow(row, words.size) { com.kingzcheung.xime.ui.i18n.UntranslatedContent {
+                val countText = pluralStringResource(
+                    R.plurals.settings_smart_dict_contribute_word_count, word.count, word.count)
+                SettingsGroupRow(row, words.size) {
                     SettingsListRow(word.text, listOf(word.pinyin, countText).filter { it.isNotEmpty() }.joinToString(" · "),
                         Modifier.clickable(enabled = !busy) { toggle() }) {
                         Checkbox(checked = checked, enabled = !busy, onCheckedChange = { toggle() })
@@ -187,17 +203,22 @@ fun DictContributeScreen(onBack: () -> Unit) {
                             excluded = DictContribution.exclude(app, word)
                             unchecked = unchecked - word
                         }) {
-                            Icon(Icons.Default.Delete, contentDescription = "删掉${word.text}",
+                            Icon(Icons.Default.Delete,
+                                contentDescription = stringResource(
+                                    R.string.settings_smart_dict_contribute_delete_content_desc, word.text),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                } }
+                }
             }
             if (deletedCount > 0) item {
                 TextButton(enabled = !busy, modifier = Modifier.padding(top = 4.dp), onClick = {
                     DictContribution.clearExcluded(app)
                     excluded = emptySet()
-                }) { Text("恢复删掉的 $deletedCount 个词") }
+                }) {
+                    Text(pluralStringResource(
+                        R.plurals.settings_smart_dict_contribute_restore_action, deletedCount, deletedCount))
+                }
             }
         }
     }
@@ -205,16 +226,16 @@ fun DictContributeScreen(onBack: () -> Unit) {
     consentFor?.let { pending ->
         AlertDialog(
             onDismissRequest = { consentFor = null },
-            title = { Text("词的用途") },
-            text = { Text(DictContribution.CONSENT_TEXT) },
+            title = { Text(stringResource(R.string.settings_smart_dict_contribute_consent_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_smart_dict_contribute_consent)) },
             confirmButton = {
                 TextButton(onClick = {
                     DictContribution.setConsented(app)
                     consentFor = null
                     pending()
-                }) { Text("同意") }
+                }) { Text(stringResource(R.string.settings_smart_dict_contribute_consent_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { consentFor = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { consentFor = null }) { Text(stringResource(R.string.common_action_cancel)) } },
         )
     }
 }

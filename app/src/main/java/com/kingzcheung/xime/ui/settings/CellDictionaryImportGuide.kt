@@ -15,15 +15,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 
 /**
  * 「导入词库」的格式说明：怎么导入、认哪几种文件、每种长什么样。内容按 ScelDictionary、TxtCellDictionary、
@@ -40,36 +42,42 @@ internal fun CellDictionaryImportGuide(onDismiss: () -> Unit, onImport: () -> Un
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
             .padding(horizontal = 24.dp).padding(bottom = 16.dp).testTag("cell-dictionary-import-guide"),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("导入词库", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.settings_smart_cell_guide_title), style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold)
 
-            GuideHeading("怎么导入")
-            GuideText("1. 先把词库文件存到手机上：搜狗词库网站下载的、微信或 QQ 收到的文件、用数据线从电脑拷过来的都可以。")
-            GuideText("2. 点「导入文件」，在文件选择器里找到它。")
-            GuideText("3. 导入后自动打开，点底部「应用更改」生效。")
+            GuideHeading(stringResource(R.string.settings_smart_cell_guide_how_section))
+            GuideText(stringResource(R.string.settings_smart_cell_guide_step_save))
+            GuideText(stringResource(R.string.settings_smart_cell_guide_step_pick))
+            GuideText(stringResource(R.string.settings_smart_cell_guide_step_apply))
 
-            GuideHeading("支持的格式")
-            GuideFormat("搜狗细胞词库(.scel)", "搜狗词库网站下载的文件，直接导入。")
-            GuideFormat("文本词库(.txt)",
-                "每行一个词，词和拼音用空格、Tab 或逗号隔开。各输入法导出的文本一般可以直接导入。")
-            GuideExample("你好 ni hao\nnihao 你好\n'shang'hai 上海\n计算机\tji suan ji\t100\nTeam Spirit")
-            GuideText("没有汉字的行当作英文词，# 开头的行跳过。")
-            GuideFormat("笔画词库(.txt)", "每行「词 笔画编码」，编码只用 h s p n z(横竖撇点折)，每字首笔、整串笔画或用 ' 隔开都行。" +
-                "这些词只给笔画输入的分词打词用，拼音打不出来。")
-            GuideExample("骆驼 zz\n猫娘 pzpshhsszhsh'zphnzhhzpn")
-            GuideFormat("Rime 词典(.dict.yaml)", "每行「词⇥拼音⇥权重」。")
-            GuideFormat("Gboard 个人词典(.zip)", "Gboard 导出的压缩包直接导入。")
-            GuideFormat("微软拼音(.dctx)", "微软拼音导出的词库文件，声调去掉后导入。")
-            GuideText("搜狗 .bin 和微软拼音 .dat 读不了，请先在原输入法里导出成文本。")
-            GuideFormat("JSON(.json)", "CyIME 自己的格式，拼音按字用空格隔开：")
-            GuideExample("{\"format\": \"cyime.dictionary.v1\", \"name\": \"我的词库\",\n" +
-                " \"language\": \"zh\", \"scheme\": \"pinyin\",\n" +
-                " \"entries\": [{\"word\": \"你好\", \"code\": \"ni hao\"}]}")
+            GuideHeading(stringResource(R.string.settings_smart_cell_guide_formats_section))
+            GuideFormat(stringResource(R.string.settings_smart_cell_guide_format_scel),
+                stringResource(R.string.settings_smart_cell_guide_format_scel_detail))
+            GuideFormat(stringResource(R.string.settings_smart_cell_guide_format_text),
+                stringResource(R.string.settings_smart_cell_guide_format_text_detail))
+            GuideExample(stringResource(R.string.settings_smart_cell_guide_example_text))
+            GuideText(stringResource(R.string.settings_smart_cell_guide_format_text_note))
+            GuideFormat(stringResource(R.string.settings_smart_cell_guide_format_stroke),
+                stringResource(R.string.settings_smart_cell_guide_format_stroke_detail))
+            GuideText(stringResource(R.string.settings_smart_cell_guide_format_stroke_detail_2))
+            GuideExample(stringResource(R.string.settings_smart_cell_guide_example_stroke))
+            GuideFormat(stringResource(R.string.settings_smart_cell_guide_format_rime),
+                stringResource(R.string.settings_smart_cell_guide_format_rime_detail))
+            GuideFormat(stringResource(R.string.settings_smart_cell_guide_format_gboard),
+                stringResource(R.string.settings_smart_cell_guide_format_gboard_detail))
+            GuideFormat(stringResource(R.string.settings_smart_cell_guide_format_ms_pinyin),
+                stringResource(R.string.settings_smart_cell_guide_format_ms_pinyin_detail))
+            GuideText(stringResource(R.string.settings_smart_cell_guide_unsupported_note))
+            GuideFormat(stringResource(R.string.settings_smart_cell_guide_format_json),
+                stringResource(R.string.settings_smart_cell_guide_format_json_detail))
+            GuideExample(stringResource(R.string.settings_smart_cell_guide_example_json))
 
-            GuideHeading("限制")
-            GuideText("文本和 Rime 词典最多 200 万个词，搜狗词库和 JSON 最多 25 万个词。单字会跳过；形码只认笔画，五笔等形码词库不能从这里导入。")
+            GuideHeading(stringResource(R.string.settings_smart_cell_guide_limits_section))
+            GuideText(stringResource(R.string.settings_smart_cell_guide_limits_text))
+            GuideText(stringResource(R.string.settings_smart_cell_guide_limits_note))
 
             Button(onClick = { onDismiss(); onImport() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                .heightIn(min = 48.dp)) { Text("选择文件导入") }
+                .heightIn(min = 48.dp)) { Text(stringResource(R.string.settings_smart_cell_guide_pick_action)) }
         }
     }
 }

@@ -87,12 +87,17 @@ class NgramVariantTest {
         assertEquals("my own model", target.readText())
     }
 
-    @Test fun failureTextTellsWhatToDoNext() {
-        assertEquals("连不上下载服务器，请检查网络后点重试",
-            modelFailureText(java.io.IOException("x", java.net.UnknownHostException("github.com"))))
-        assertEquals("下载的文件不完整，请点重试重新下载", modelFailureText(java.io.IOException("模型校验失败：a.onnx")))
-        assertEquals("存储空间不够，清理一些空间后点重试", modelFailureText(java.io.IOException("write failed: ENOSPC")))
-        assertEquals("输入法目录里有一份认不出版本的同名文件，为免覆盖没有安装；点重试可以替换它",
-            modelFailureText(java.io.IOException("保留已有不同版本的 t9_ngram.lm，未覆盖", java.io.IOException("模型校验失败：t9_ngram.lm"))))
+    @Test fun failureReasonTellsWhatToDoNext() {
+        assertEquals(ModelFailureReason.NETWORK,
+            modelFailureReason(java.io.IOException("x", java.net.UnknownHostException("github.com"))))
+        assertEquals(ModelFailureReason.CHECKSUM,
+            modelFailureReason(java.io.IOException("模型校验失败：a.onnx")))
+        assertEquals(ModelFailureReason.NO_SPACE,
+            modelFailureReason(java.io.IOException("write failed: ENOSPC")))
+        assertEquals(ModelFailureReason.UNKNOWN_FILE,
+            modelFailureReason(java.io.IOException("保留已有不同版本的 t9_ngram.lm，未覆盖",
+                java.io.IOException("模型校验失败：t9_ngram.lm"))))
+        assertEquals(ModelFailureReason.TIMEOUT,
+            modelFailureReason(java.net.SocketTimeoutException("read timed out")))
     }
 }

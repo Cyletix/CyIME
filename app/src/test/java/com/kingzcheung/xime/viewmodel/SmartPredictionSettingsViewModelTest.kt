@@ -22,7 +22,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN")
 class SmartPredictionSettingsViewModelTest {
     @Test fun importingWhileDisabledAlwaysUsesTheCurrentLearningDirectory() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()

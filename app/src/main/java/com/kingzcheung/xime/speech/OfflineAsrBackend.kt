@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.speech
 
 import android.content.Context
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.service.AsrInferenceClient
 import com.kingzcheung.xime.util.FileLogger
 import com.kingzcheung.xime.settings.InputLanguage
@@ -40,7 +41,7 @@ class OfflineAsrBackend(
         }
     }
 
-    override val name: String get() = "本地离线语音"
+    override val name: String get() = context.getString(R.string.settings_smart_speech_provider_local)
     @Volatile override var finishTimeoutMs: Long = 8000L
         private set
 
@@ -168,7 +169,7 @@ class OfflineAsrBackend(
     @Synchronized
     override fun start(language: InputLanguage): Boolean {
         if (!initialized || retired) {
-            errorCallback?.invoke(SpeechStartProblems.LOCAL_OFF)
+            errorCallback?.invoke(SpeechStartProblem.LOCAL_OFF.text(context))
             return false
         }
         sessionGeneration.incrementAndGet()
@@ -187,7 +188,7 @@ class OfflineAsrBackend(
             // 否则 preload 预热时 stop() 清空的 callback 会导致 partial 结果丢失
             runBlocking {
                 if (!client.ensureBound()) {
-                    problem = SpeechStartProblems.SERVICE_UNAVAILABLE
+                    problem = SpeechStartProblem.SERVICE_UNAVAILABLE.text(context)
                     return@runBlocking false
                 }
                 client.setKeepModelAlive(SettingsPreferences.isSttKeepEngineAlive(context))
@@ -207,8 +208,7 @@ class OfflineAsrBackend(
         } catch (e: Exception) {
             FileLogger.e(TAG, "start failed", e)
             // 选模型这一步的话已经说清原因（没下载、不支持这门语言）；别的异常按加载出错说。
-            problem = if (e is IllegalStateException || e is IllegalArgumentException) e.message ?: SpeechStartProblems.UNKNOWN
-                else SpeechStartProblems.loadFailed(e.message)
+            problem = speechStartMessage(context, e, SpeechStartProblem.LOAD_FAILED)
             false
         }
         // 当场报出原因：录音线程马上拿它当失败提示，不能等服务那头的单向回调。

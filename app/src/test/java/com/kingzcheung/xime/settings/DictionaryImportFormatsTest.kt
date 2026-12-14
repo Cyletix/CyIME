@@ -34,7 +34,7 @@ class DictionaryImportFormatsTest {
 
     @Test fun `zip without a word list is refused`() {
         val error = runCatching { withFile(zip("a.png" to "x")) { DictionaryImportFormats.toText(it) } }.exceptionOrNull()
-        assertTrue(error?.message.orEmpty().contains("dictionary.txt"))
+        assertEquals(CellDictionaryFailure.Reason.WRONG_CONTENT, (error as CellDictionaryFailure).reason)
     }
 
     @Test fun `Microsoft Pinyin dctx drops tone numbers`() {

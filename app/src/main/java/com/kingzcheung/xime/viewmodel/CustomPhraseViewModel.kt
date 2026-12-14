@@ -3,6 +3,7 @@ package com.kingzcheung.xime.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.ChineseSchemas
 import com.kingzcheung.xime.settings.DictEntry
 import com.kingzcheung.xime.settings.DoublePinyinScheme
@@ -113,7 +114,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                 Triple(pins, rows, name(SettingsPreferences.getCurrentSchema(context)))
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { null }
+            } catch (_: Throwable) { null }
         } ?: return
         _uiState.update { it.copy(pins = loaded.first, pinRows = loaded.second, currentPinGroup = loaded.third) }
     }
@@ -141,7 +142,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                     PersonalDictManager.phraseTypedCodes(context, new.code).forEach { engine.pinCode(it, new.word, place) }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {}
+            } catch (_: Throwable) {}
         }
         loadPins()
     }
@@ -157,7 +158,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                     }
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {}
+                } catch (_: Throwable) {}
             }
             loadPins()
         }
@@ -193,7 +194,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                 }.getOrNull()?.let { com.kingzcheung.xime.settings.PhraseImport.parse(com.kingzcheung.xime.settings.PhraseImport.decode(it)) }
             }
             if (result == null) {
-                _uiState.update { it.copy(importMessage = "无法打开文件") }
+                _uiState.update { it.copy(importMessage = context.getString(R.string.settings_smart_dict_phrases_open_failed)) }
                 return@launch
             }
             val current = _uiState.value.entries
@@ -205,11 +206,31 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                 withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
             }
             val pinned = pinAll(plan.pins)
-            _uiState.update {
-                it.copy(importMessage = com.kingzcheung.xime.settings.PhraseImport.message(
-                    plan.added.size, plan.existing, result.skipped, plan.updated.size, pinned, result.badPlaces))
+            val message = importMessage(plan.added.size, plan.existing, result.skipped, plan.updated.size, pinned,
+                result.badPlaces)
+            _uiState.update { it.copy(importMessage = message) }
+        }
+    }
+
+    /** 导入结果的一句话：主句是导入条数，后面按需要接上改排序、固定、已有、位置无效和跳过的行。 */
+    private fun importMessage(added: Int, existing: Int, skipped: List<String>, updated: Int, pinned: Int,
+                              badPlaces: Int): String {
+        val res = context.resources
+        val separator = context.getString(R.string.settings_smart_dict_phrases_list_separator)
+        val rest = buildString {
+            if (updated > 0) append(res.getQuantityString(R.plurals.settings_smart_dict_phrases_import_updated, updated, updated))
+            if (pinned > 0) append(res.getQuantityString(R.plurals.settings_smart_dict_phrases_import_pinned, pinned, pinned))
+            if (existing > 0) append(res.getQuantityString(R.plurals.settings_smart_dict_phrases_import_existing, existing, existing))
+            if (badPlaces > 0) append(res.getQuantityString(R.plurals.settings_smart_dict_phrases_import_bad_place, badPlaces,
+                badPlaces, com.kingzcheung.xime.settings.PhraseImport.MAX_PLACE))
+            if (skipped.isNotEmpty()) {
+                val lines = skipped.take(com.kingzcheung.xime.settings.PhraseImport.SHOWN_SKIPPED).joinToString(separator) +
+                    if (skipped.size > com.kingzcheung.xime.settings.PhraseImport.SHOWN_SKIPPED) "…" else ""
+                append(res.getQuantityString(R.plurals.settings_smart_dict_phrases_import_skipped, skipped.size,
+                    skipped.size, lines))
             }
         }
+        return res.getQuantityString(R.plurals.settings_smart_dict_phrases_import_done, added, added, rest)
     }
 
     /** 导出我的短语到文件：每行「短语 Tab 编码 Tab 排序 Tab 固定在第几位」，再导入原样还原。 */
@@ -224,9 +245,14 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                     context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
                 }.getOrDefault(false)
             }
+            val res = context.resources
             _uiState.update {
-                it.copy(importMessage = if (!ok) "无法写入文件"
-                    else "已导出 ${entries.size} 条短语" + if (pinned > 0) "，其中 $pinned 条固定了位置" else "")
+                it.copy(importMessage = if (!ok) context.getString(R.string.settings_smart_dict_phrases_write_failed)
+                    else {
+                        val suffix = if (pinned > 0)
+                            res.getQuantityString(R.plurals.settings_smart_dict_phrases_export_pinned, pinned, pinned) else ""
+                        res.getQuantityString(R.plurals.settings_smart_dict_phrases_export_done, entries.size, entries.size, suffix)
+                    })
             }
         }
     }
@@ -247,7 +273,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { 0 }
+            } catch (_: Throwable) { 0 }
         }
         loadPins()
         return count

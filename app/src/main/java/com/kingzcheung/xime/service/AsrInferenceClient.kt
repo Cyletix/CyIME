@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import com.kingzcheung.xime.speech.SpeechStartProblem
 import com.kingzcheung.xime.util.FileLogger
 import com.kingzcheung.xime.settings.InputLanguage
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,7 @@ class AsrInferenceClient(
 
     @Volatile private var service: IInferenceAsrService? = null
     @Volatile private var sessionFailure: String? = null
-    /** 上一次 [startAsr] 没起来的原因（给用户看的话，见 SpeechStartProblems）；起来了或被新会话顶掉时是 null。 */
+    /** 上一次 [startAsr] 没起来的原因（给用户看的话，见 [SpeechStartProblem]）；起来了或被新会话顶掉时是 null。 */
     @Volatile var startProblem: String? = null
         private set
     private var binding: Binding? = null
@@ -164,7 +165,7 @@ class AsrInferenceClient(
         startProblem = null
         try {
             if (!ensureBound()) {
-                startProblem = com.kingzcheung.xime.speech.SpeechStartProblems.SERVICE_UNAVAILABLE
+                startProblem = SpeechStartProblem.SERVICE_UNAVAILABLE.text(context)
                 return@withContext false
             }
             if (callbackGeneration.get() != token) return@withContext false
@@ -178,7 +179,7 @@ class AsrInferenceClient(
                 remote.cancelAsr(active.callback.asBinder())
                 false
             } else {
-                if (!ready) startProblem = awaitStartFailure(token) ?: com.kingzcheung.xime.speech.SpeechStartProblems.UNKNOWN
+                if (!ready) startProblem = awaitStartFailure(token) ?: SpeechStartProblem.UNKNOWN.text(context)
                 ready
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
@@ -186,8 +187,8 @@ class AsrInferenceClient(
             FileLogger.e(TAG, "startAsr failed", e)
             callbackGeneration.compareAndSet(token, token + 1)
             // 语音进程在加载模型时没了（内存不够被收回、模型文件坏了崩掉）：调用这头只看到连接断了。
-            startProblem = if (e is android.os.DeadObjectException) com.kingzcheung.xime.speech.SpeechStartProblems.PROCESS_DIED
-                else com.kingzcheung.xime.speech.SpeechStartProblems.UNKNOWN
+            startProblem = if (e is android.os.DeadObjectException) SpeechStartProblem.PROCESS_DIED.text(context)
+                else SpeechStartProblem.UNKNOWN.text(context)
             false
         }
     }
@@ -207,8 +208,8 @@ class AsrInferenceClient(
 
     fun pushAsrAudio(audioData: ByteArray) {
         sessionFailure?.let { throw IllegalStateException(it) }
-        val active = checkNotNull(session) { "语音会话尚未启动" }
-        check(active.generation == callbackGeneration.get()) { "语音会话已结束" }
+        val active = checkNotNull(session) { "voice session not started" }
+        check(active.generation == callbackGeneration.get()) { "voice session ended" }
         try {
             requireService().pushAsrAudio(active.callback.asBinder(), audioData)
         } catch (error: Exception) {

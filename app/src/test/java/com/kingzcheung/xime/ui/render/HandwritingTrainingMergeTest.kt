@@ -39,7 +39,7 @@ import org.robolectric.annotation.Config
  * 公开包：手写页只有「贡献手写样本」，写字页没有题库菜单。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w400dp-h860dp-xhdpi")
 class HandwritingTrainingMergeTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
@@ -72,7 +72,7 @@ class HandwritingTrainingMergeTest {
         rule.waitForIdle()
         // 不用翻右上角菜单：顶栏下面一行说怎么写，右边就是「上传」，还没写时不能点
         rule.onNodeWithTag("contribute-status").assertExists()
-        rule.onNodeWithText("请在框内书写上方显示的字", substring = true).assertExists()
+        rule.onNodeWithText("照着上方的字在框里写", substring = true).assertExists()
         rule.onNodeWithTag("contribute-upload").assertIsNotEnabled()
     }
 

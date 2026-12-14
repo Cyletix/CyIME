@@ -16,16 +16,11 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-/** 下载校验状态：null=未提供sha256, true=校验通过, false=校验不通过。 */
-typealias Sha256Status = Boolean?
-
-/** 安装结果（带失败原因 + 未解决依赖 + sha256 校验状态）。 */
+/** 安装结果（带失败原因 + 未解决依赖）。 */
 data class InstallResult(
     val success: Boolean,
     val unresolvedDeps: List<String> = emptyList(),
-    val failureReason: String? = null,
-    /** null=未提供sha256, true=校验通过, false=校验不通过 */
-    val sha256Status: Sha256Status = null,
+    val failure: SchemaFailure? = null,
 )
 
 /** 方案列表拉取结果（含命中的来源主机名，供 UI 显示「从哪个端点拉的」）。 */
@@ -302,15 +297,16 @@ object XimeIndexSource {
             scheme.versions.firstOrNull { it.version == version }
         } else {
             scheme.resolvedVersion()
-        } ?: return@withContext InstallResult(false, failureReason = "无可用版本")
+        } ?: return@withContext InstallResult(false,
+            failure = SchemaFailure(SchemaFailure.Reason.NO_VERSION, "no version for ${scheme.id}"))
         if (v.downloadUrls.isEmpty() || v.downloadUrls.all { it.url.isBlank() }) {
-            return@withContext InstallResult(false, failureReason = "缺少下载地址")
+            return@withContext InstallResult(false,
+                failure = SchemaFailure(SchemaFailure.Reason.NO_DOWNLOAD_URL, "${scheme.id}@${v.version}"))
         }
 
         val items = v.downloadUrls.filter { it.url.isNotBlank() }
         val totalBytesAll = items.sumOf { it.sizeBytes }
         var accumulatedBytes = 0L
-        var anyVerified = false
 
         for (dl in items) {
             val sha = dl.sha256?.takeIf { it.isNotBlank() }
@@ -330,16 +326,11 @@ object XimeIndexSource {
             if (!result.success) {
                 val schemeDir = SchemaManager.getMarketDir(context, scheme.id)
                 if (schemeDir.exists()) schemeDir.deleteRecursively()
-                val reason = if (result.sha256Verified == false)
-                    "文件校验失败(sha256 不匹配)，文件可能不完整" else "下载失败"
-                return@withContext InstallResult(
-                    false, failureReason = reason, sha256Status = result.sha256Verified
-                )
-            } else if (result.sha256Verified == true) {
-                anyVerified = true
+                return@withContext InstallResult(false,
+                    failure = result.failure ?: SchemaFailure(SchemaFailure.Reason.DOWNLOAD_FAILED, dl.fileName))
             }
         }
-        InstallResult(success = true, sha256Status = if (anyVerified) true else null)
+        InstallResult(success = true)
     }
 
     /**
@@ -353,7 +344,8 @@ object XimeIndexSource {
         switchEnabled: Boolean = true,
     ): InstallResult = withContext(Dispatchers.IO) {
         if (!SchemaManager.isSchemeDownloaded(context, scheme.id)) {
-            return@withContext InstallResult(false, failureReason = "压缩包不存在，请先下载")
+            return@withContext InstallResult(false,
+                failure = SchemaFailure(SchemaFailure.Reason.ARCHIVE_MISSING, scheme.id))
         }
         val result = SchemaManager.installPackageFromMarketDir(
             context = context,
@@ -366,10 +358,10 @@ object XimeIndexSource {
             switchEnabled = switchEnabled,
         )
         if (!result.success) {
-            val reason = result.failureReason ?: result.conflicts.joinToString("、") { c ->
-                "${c.fileName}(已被 ${c.claimedBy.joinToString("、")} 使用)"
-            }
-            return@withContext InstallResult(false, failureReason = reason)
+            val failure = result.failure
+                ?: SchemaFailure(if (result.conflicts.isNotEmpty()) SchemaFailure.Reason.FILE_CONFLICT
+                    else SchemaFailure.Reason.INSTALL_FAILED, scheme.id)
+            return@withContext InstallResult(false, failure = failure)
         }
         InstallResult(success = true, unresolvedDeps = result.unresolvedDeps)
     }

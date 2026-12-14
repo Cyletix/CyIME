@@ -19,8 +19,11 @@ import okhttp3.Request
 import okhttp3.Response
 
 object CellDictionaryManager {
-    internal const val NETWORK_UNAVAILABLE = "此版本无法联网更新词库，可从本地导入"
-    private class NetworkDenied(cause: Throwable? = null) : IOException(NETWORK_UNAVAILABLE, cause)
+    /**
+     * 联网被拒（离线包或没有网络权限）：OkHttp 的拦截器只能抛 IOException，先当这个类型带出去，
+     * 到 [downloadBytes] 的回调里换成 [CellDictionaryFailure]；提示文案在 UI 层取。
+     */
+    class NetworkDenied internal constructor(cause: Throwable? = null) : IOException(cause)
 
     fun canDownload(context: Context): Boolean =
         BuildConfig.BUILD_TYPE != "offline" &&
@@ -44,25 +47,31 @@ object CellDictionaryManager {
     fun store(context: Context) = CellDictionaryStore(File(context.filesDir, "cell-dictionaries"))
 
     suspend fun download(context: Context, offer: CellDictionaryOffer): ByteArray {
-        if (!canDownload(context)) throw NetworkDenied()
+        if (!canDownload(context)) throw CellDictionaryFailure(CellDictionaryFailure.Reason.NETWORK_UNAVAILABLE)
         return downloadBytes(Request.Builder().url(offer.downloadUrl).header("Referer", offer.sourceUrl).build(),
-            ScelDictionary.MAX_BYTES, "搜狗暂时无法下载，可从来源页下载后导入")
+            ScelDictionary.MAX_BYTES, offer.downloadUrl)
     }
 
-    private suspend fun downloadBytes(request: Request, limit: Int, failure: String): ByteArray = suspendCancellableCoroutine { continuation ->
+    private suspend fun downloadBytes(request: Request, limit: Int, detail: String?): ByteArray = suspendCancellableCoroutine { continuation ->
         val call = client.newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                if (continuation.isActive) continuation.resumeWithException(e)
+                val failure = if (e is NetworkDenied) CellDictionaryFailure(
+                    CellDictionaryFailure.Reason.NETWORK_UNAVAILABLE, detail, e)
+                else CellDictionaryFailure(CellDictionaryFailure.Reason.DOWNLOAD_FAILED, detail, e)
+                if (continuation.isActive) continuation.resumeWithException(failure)
             }
             override fun onResponse(call: Call, response: Response) {
                 try {
                     val bytes = response.use {
-                        if (!it.isSuccessful || !it.request.url.isHttps) throw IOException("$failure（${it.code}）")
-                        val body = requireNotNull(it.body) { "下载内容为空" }
-                        require(body.contentLength() <= limit) { "词库文件过大" }
-                        body.byteStream().use { input -> ScelDictionary.readBounded(input, limit) }
+                        if (!it.isSuccessful || !it.request.url.isHttps) throw CellDictionaryFailure(
+                            CellDictionaryFailure.Reason.DOWNLOAD_FAILED, "$detail (HTTP ${it.code})")
+                        if (it.body.contentLength() == 0L) throw CellDictionaryFailure(
+                            CellDictionaryFailure.Reason.EMPTY_FILE, detail)
+                        if (it.body.contentLength() > limit) throw CellDictionaryFailure(
+                            CellDictionaryFailure.Reason.FILE_TOO_LARGE, detail)
+                        it.body.byteStream().use { input -> ScelDictionary.readBounded(input, limit) }
                     }
                     if (continuation.isActive) continuation.resumeWith(Result.success(bytes))
                 } catch (error: Exception) {
@@ -78,19 +87,23 @@ object CellDictionaryManager {
 
     /** Runs only when requested in settings. A failed check leaves the active dictionary alone. */
     suspend fun checkWordUpdates(context: Context): Boolean {
-        if (!canDownload(context)) throw NetworkDenied()
+        if (!canDownload(context)) throw CellDictionaryFailure(CellDictionaryFailure.Reason.NETWORK_UNAVAILABLE)
         val bundled = bundledUpdates(context)
-        var lastError: IOException? = null
+        var lastError: CellDictionaryFailure? = null
         for (base in CYIME_STORE_BASE_URLS) {
             val url = base.removeSuffix("store/") + "app/src/main/assets/" + CellWordUpdates.ASSET
             try {
-                val bytes = downloadBytes(Request.Builder().url(url).build(), CellWordUpdates.MAX_BYTES, "词库更新源暂不可用")
+                val bytes = downloadBytes(Request.Builder().url(url).build(), CellWordUpdates.MAX_BYTES, url)
                 return store(context).stageWordUpdates(bytes, bundled)
             } catch (e: CancellationException) { throw e }
-            catch (e: NetworkDenied) { throw e }
-            catch (e: IOException) { lastError = e }
+            catch (e: CellDictionaryFailure) {
+                if (e.reason == CellDictionaryFailure.Reason.NETWORK_UNAVAILABLE) throw e
+                lastError = e
+            } catch (e: IOException) {
+                lastError = CellDictionaryFailure(CellDictionaryFailure.Reason.DOWNLOAD_FAILED, url, e)
+            }
         }
-        throw lastError ?: IOException("词库更新源暂不可用")
+        throw lastError ?: CellDictionaryFailure(CellDictionaryFailure.Reason.DOWNLOAD_FAILED)
     }
 
     /** Copy bundled dictionaries into the store before the applied set is prepared for Rime. */

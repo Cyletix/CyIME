@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.os.Handler
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.settings.SettingsPreferences
 import org.junit.Assert.*
@@ -165,8 +166,10 @@ class SpeechRecognitionLanguageSessionTest {
         val allocations: Int get() = microphones.size
         @Volatile var keepAlive = initialKeepAlive
         val manager: SpeechRecognitionManager
+        val context: Context
         init {
-            val context = mock<Context>()
+            context = mock<Context>()
+            whenever(context.getString(any())).thenAnswer { "res#${it.getArgument<Int>(0)}" }
             val prefs = mock<SharedPreferences>()
             whenever(context.getSharedPreferences(any(), any())).thenReturn(prefs)
             whenever(prefs.getBoolean(any(), any())).thenAnswer { it.getArgument(1) }
@@ -575,8 +578,7 @@ class SpeechRecognitionLanguageSessionTest {
         repeat(650) { waitingMicrophone.feed(300 + it) } // 60 s queue (600 chunks) must overflow
         f.await { f.errors.isNotEmpty() && waitingMicrophone.released.get() }
 
-        assertTrue(f.errors.single().contains("准备时间过长"))
-        assertTrue(f.errors.single().contains("已停止录音"))
+        assertTrue(f.errors.single(), f.errors.single() == f.context.getString(R.string.settings_smart_speech_problem_engine_busy))
         assertTrue("Overflow must not start another recognizer session", f.backend.sessions.isEmpty())
         assertTrue("Failed buffered speech must not leak into the previous session", f.backend.audio.isEmpty())
         f.backend.allowClose.countDown()
@@ -616,7 +618,7 @@ class SpeechRecognitionLanguageSessionTest {
         val failedMicrophone = f.microphones.single()
         repeat(650) { failedMicrophone.feed(500 + it) } // past the 60 s queue
         f.await { f.errors.isNotEmpty() && failedMicrophone.released.get() }
-        assertTrue(f.errors.single().contains("准备时间过长"))
+        assertEquals(f.context.getString(R.string.settings_smart_speech_problem_engine_busy), f.errors.single())
         assertEquals("The test must not unblock startup or issue a UI stop", 1L, blockedStart.count)
         assertTrue(f.backend.audio.isEmpty())
 
@@ -659,7 +661,7 @@ class SpeechRecognitionLanguageSessionTest {
         blockedStart.countDown()
         f.await { f.errors.isNotEmpty() && f.backend.completedStops.get() == 1 }
 
-        assertEquals(SpeechStartProblems.UNKNOWN, f.errors.single())
+        assertEquals(f.context.getString(R.string.settings_smart_speech_problem_unknown), f.errors.single())
         assertEquals(RecognitionState.ERROR, f.manager.getState())
         assertEquals(1, f.microphones.single().releases.get())
         assertTrue(f.backend.audio.isEmpty())
@@ -726,7 +728,7 @@ class SpeechRecognitionLanguageSessionTest {
         assertEquals(0, f.allocations)
         assertTrue(f.backend.sessions.isEmpty())
         assertEquals(RecognitionState.ERROR, f.manager.getState())
-        assertTrue(f.errors.single().contains("未标注语言"))
+        assertEquals(f.context.getString(R.string.settings_smart_speech_problem_language_not_marked), f.errors.single())
         assertTrue(f.results.isEmpty())
     }
 
@@ -782,6 +784,7 @@ class SpeechRecognitionLanguageSessionTest {
         whenever(prefs.getBoolean(eq(SettingsPreferences.KEY_STT_USE_LOCAL), any())).thenReturn(true)
         whenever(prefs.getBoolean(eq(SettingsPreferences.KEY_STT_ONLINE_CORRECTION), any())).thenReturn(true)
         whenever(prefs.getString(eq(SettingsPreferences.KEY_STT_ONLINE_PLUGIN_ID), any())).thenReturn(OnlineSpeechApi.BUILTIN_ID)
+        whenever(context.getString(any())).thenAnswer { "res#${it.getArgument<Int>(0)}" }
         // Configure OnlineSpeechApi credentials so an accidental fallback WOULD find a configured online ASR backend!
         whenever(onlinePrefs.getBoolean(eq("plugin_migrated"), any())).thenReturn(true)
         whenever(onlinePrefs.getString(eq("base_url"), any())).thenReturn("https://api.openai.com/v1")

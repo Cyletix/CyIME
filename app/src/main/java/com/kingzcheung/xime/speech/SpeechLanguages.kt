@@ -17,10 +17,10 @@ object SpeechLanguages {
 
     /** Keep a compatible saved choice. A language fallback is session-local, never persisted. */
     fun select(language: InputLanguage, preferred: String, isReady: (String) -> Boolean): String {
-        require(language != InputLanguage.UNSPECIFIED) { "当前方案未标注语言，请在「已安装的方案」里给它选语言" }
-        require(language in InputLanguage.speech) { "暂时没有${language.displayName}语音识别" }
+        if (language == InputLanguage.UNSPECIFIED) throw SpeechLanguageFailure(SpeechStartProblem.LANGUAGE_NOT_MARKED, language)
+        if (language !in InputLanguage.speech) throw SpeechLanguageFailure(SpeechStartProblem.NO_RECOGNIZER, language)
         if (supports(preferred, language)) {
-            check(isReady(preferred)) { "所选${language.displayName}语音模型尚未完整下载，请在模型管理中下载" }
+            if (!isReady(preferred)) throw SpeechStartFailure(SpeechStartProblem.MODEL_NOT_DOWNLOADED, language)
             return preferred
         }
         val alternatives = when (language) {
@@ -34,7 +34,6 @@ object SpeechLanguages {
         val candidates = if (SpeechModelSelection.hasCorrection(preferred))
             listOf(SpeechModelCatalog.SENSEVOICE) + alternatives else alternatives
         return candidates.distinct().firstOrNull { supports(it, language) && isReady(it) }
-            ?: error("未安装支持${language.displayName}的语音模型，请在模型管理中下载 SenseVoice" +
-                when (language) { InputLanguage.ENGLISH -> " 或 Paraformer"; InputLanguage.JAPANESE -> " 或 Zipformer 日语"; else -> "" })
+            ?: throw SpeechStartFailure(SpeechStartProblem.NO_SUPPORTED_MODEL, language)
     }
 }

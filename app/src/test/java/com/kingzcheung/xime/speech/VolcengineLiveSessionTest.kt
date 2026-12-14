@@ -2,6 +2,9 @@ package com.kingzcheung.xime.speech
 
 import okhttp3.OkHttpClient
 import org.json.JSONObject
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,7 +170,7 @@ class VolcengineLiveSessionTest {
         server.replies = { index, _ -> serverFrame("未说完", index + 1) }
         val session = VolcengineSpeechApi.LiveSession(client, "ws://127.0.0.1:${server.port}/api/v3/sauc/bigmodel", "", "test", "x",
             { code, _ -> "HTTP $code" }) { seen.countDown() }
-        val backend = OnlineApiAsrBackend(org.mockito.kotlin.mock<android.content.Context>(), { fallbackCalls++; null }, notices::add)
+        val backend = OnlineApiAsrBackend(fileNameContext(), { fallbackCalls++; null }, notices::add)
         backend.setCallbacks(finals::add, onStateChange = {}, onError = { fail(it) })
         installLoopbackSession(backend, session)
         backend.processAudioChunk(ByteArray(9600))
@@ -183,6 +186,12 @@ class VolcengineLiveSessionTest {
         // The product accepts only the official host for live sessions. Install the loopback transport for this recording.
         OnlineApiAsrBackend::class.java.getDeclaredField("live").apply { isAccessible = true }.set(backend, session)
     }
+
+    /** 提示文字按资源取；单元测试没有真实资源，给个固定文本就够断言条数。 */
+    private fun fileNameContext(): android.content.Context =
+        mock {
+            on { getString(any()) } doAnswer { "message" }
+        }
 
     @Test fun disconnectAfterPreviewWithNoModelKeepsLatestRevisionOnce() =
         assertDisconnectOutcome(null, "明天见，下午开会。", expectedServerPunctuation = true)
@@ -235,7 +244,7 @@ class VolcengineLiveSessionTest {
             partials += it
             if (it == preview) previewArrived.countDown()
         }
-        val backend = OnlineApiAsrBackend(org.mockito.kotlin.mock<android.content.Context>(), { local }, notices::add)
+        val backend = OnlineApiAsrBackend(fileNameContext(), { local }, notices::add)
         backend.setCallbacks(finals::add, onStateChange = {}, onError = errors::add)
         installLoopbackSession(backend, session)
         val pcm = ByteArray(3200 * 7) { (it % 123).toByte() }

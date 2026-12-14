@@ -25,7 +25,7 @@ import java.io.File
  * 键盘那边交来的一笔用 [GlideSampleRecorder.record] 模拟。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h800dp-xhdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w400dp-h800dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GlideContributeTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
@@ -88,19 +88,19 @@ class GlideContributeTest {
     @Test fun realKeyboardStrokesAdvanceAndUploadOnlyAfterConsent() {
         val sent = mutableListOf<String>()
         rule.setContent { MaterialTheme { GlideContributeScreen(onBack = {}, upload = { _, rows -> sent.addAll(rows) }, deckOf = fixedDeck) } }
-        waitFor("请滑出 hello")
+        waitFor("滑出 hello")
         rule.onNodeWithTag("glide-contribute-field").performClick()
-        rule.onNodeWithText("请滑出 hello").assertExists()
+        rule.onNodeWithText("滑出 hello").assertExists()
         // 滑错：题目不换，写原因。
         send(stroke("qwerty", qwerty, 'g', 'o'))
-        rule.onNodeWithText("请滑出 hello").assertExists()
-        rule.onNodeWithText("没算上：请从 h 滑到 o。").assertExists()
+        rule.onNodeWithText("滑出 hello").assertExists()
+        rule.onNodeWithText("没算上：从 h 滑到 o。").assertExists()
         // 键盘不对：九键的轨迹不算英文 26 键的题。
         send(stroke("t9", nine, '4', '6'))
         rule.onNodeWithText("现在是九键，这一页要英文 26 键。").assertExists()
         // 滑对：换下一题；没开贡献不上传。
         send(stroke("qwerty", qwerty, 'h', 'o'))
-        rule.onNodeWithText("请滑出 world").assertExists()
+        rule.onNodeWithText("滑出 world").assertExists()
         rule.mainClock.advanceTimeBy(2000)
         rule.runOnIdle { assertTrue(sent.isEmpty()) }
         // 开贡献要先同意协议；不同意就不开。
@@ -108,11 +108,11 @@ class GlideContributeTest {
         rule.onNodeWithText("暂不贡献").performClick()
         rule.onNodeWithText("已上传 0 条，待传 0 条").assertDoesNotExist()
         rule.onNodeWithText("自动贡献").performClick()
-        rule.onNodeWithText("同意协议").performClick()
+        rule.onNodeWithText("同意").performClick()
         rule.onNodeWithText("已上传 0 条，待传 0 条").assertExists()
         rule.onNodeWithTag("glide-contribute-field").performClick()
         send(stroke("qwerty", qwerty, 'w', 'd'))
-        rule.onNodeWithText("请滑出 good").assertExists()
+        rule.onNodeWithText("滑出 good").assertExists()
         rule.waitUntil(8000) {
             rule.mainClock.advanceTimeBy(100)
             sent.isNotEmpty()
@@ -135,14 +135,14 @@ class GlideContributeTest {
 
     @Test fun modeMenuSwitchesToNineKeyPrompts() {
         rule.setContent { MaterialTheme { GlideContributeScreen(onBack = {}, upload = { _, _ -> }, deckOf = fixedDeck) } }
-        waitFor("请滑出 hello")
+        waitFor("滑出 hello")
         rule.onNodeWithTag("glide-contribute-mode").performClick()
         rule.onNodeWithText("九键").performClick()
-        waitFor("请滑出 nihao")
-        rule.onNodeWithText("请滑出 nihao").assertExists()
+        waitFor("滑出 nihao")
+        rule.onNodeWithText("滑出 nihao").assertExists()
         rule.onNodeWithTag("glide-contribute-field").performClick()
         send(stroke("t9", nine, '6', '6'))  // n、o 都在 6
-        rule.onNodeWithText("请滑出 shuru").assertExists()
+        rule.onNodeWithText("滑出 shuru").assertExists()
         // 滑到哪一题记下来，下次进来接着滑。
         assertEquals(1, GlideContributeMode.Nine.position(rule.activity.applicationContext))
         GlideSampleRecorder.listener?.let { } ?: fail("页面开着时要有人收轨迹")
@@ -157,27 +157,27 @@ class GlideContributeTest {
         assertTrue(english.all { it.label.isEmpty() } && chinese.all { it.label.isNotEmpty() })
         assertNotEquals(chinese.take(20), nine.take(20))
         rule.setContent { MaterialTheme { GlideContributeScreen(onBack = {}, upload = { _, _ -> }) } }
-        waitFor("请滑出 ${english.first().letters}")
+        waitFor("滑出 ${english.first().letters}")
         rule.onNodeWithText("第 1 题 · 已滑 0 条").assertExists()
         rule.onNodeWithTag("glide-contribute-mode").performClick()
         rule.onNodeWithText("中文 26 键").performClick()
-        waitFor("请滑出 ${chinese.first().letters}（${chinese.first().label}）")
+        waitFor("滑出 ${chinese.first().letters}（${chinese.first().label}）")
     }
 
     /** 用户 11-12：滑什么也能自己选。英文页只收英文词，查不到的说一声。 */
     @Test fun ownWordsComeInTheOrderTyped() {
         rule.setContent { MaterialTheme { GlideContributeScreen(onBack = {}, upload = { _, _ -> }, deckOf = fixedDeck) } }
-        waitFor("请滑出 hello")
+        waitFor("滑出 hello")
         rule.onNodeWithTag("glide-contribute-choice").performClick()
         rule.onNodeWithText("自己输入").performClick()
         rule.waitUntil(5000) { rule.onAllNodesWithTag("glide-contribute-own-input").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("glide-contribute-own-input").performTextInput("apple 你好 banana")
         rule.onNodeWithText("开始").performClick()
-        waitFor("请滑出 apple")
-        rule.onNodeWithText("1 个查不到，请改输拼音或英文").assertExists()
+        waitFor("滑出 apple")
+        rule.onNodeWithText("1 个查不到，改输拼音或英文").assertExists()
         rule.onNodeWithTag("glide-contribute-field").performClick()
         send(stroke("qwerty", qwerty, 'a', 'e'))
-        rule.onNodeWithText("请滑出 banana").assertExists()
+        rule.onNodeWithText("滑出 banana").assertExists()
         rule.onNodeWithText("第 2 题 · 已滑 1 条").assertExists()
         // 换一批：回到填词
         rule.onNodeWithTag("glide-contribute-own-clear").performClick()

@@ -19,6 +19,17 @@ import org.junit.runner.RunWith
 class OnlineSpeechApiTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
 
+    @Test fun `status stores only machine codes and reads legacy chinese reasons as unknown`() {
+        val status = SpeechApiStatus(SpeechApiStatus.Kind.UNAVAILABLE, SpeechApiStatus.Reason.AUTH, "denied", "12-01 10:00")
+        assertEquals(status, SpeechApiStatus.decode(status.encode()))
+        val legacy = JSONObject().put("k", "UNAVAILABLE").put("r", "密钥不对或没有权限（401）")
+            .put("t", "12-01 10:00").toString()
+        val decoded = SpeechApiStatus.decode(legacy)!!
+        assertEquals(SpeechApiStatus.Reason.UNKNOWN, decoded.reason)
+        // 旧中文原因只能留在 detail 里排查，界面按 UNKNOWN 显示通用句。
+        assertEquals("密钥不对或没有权限（401）", decoded.detail)
+    }
+
     @Test fun `OpenAI 地址填到 v1 或填全都行，TokenHub 原样用`() {
         assertEquals("https://api.groq.com/openai/v1/audio/transcriptions", OnlineSpeechApi.endpoint("https://api.groq.com/openai/v1/"))
         assertEquals("https://x.cn/v1/audio/transcriptions", OnlineSpeechApi.endpoint("https://x.cn/v1/audio/transcriptions"))
@@ -166,16 +177,30 @@ class OnlineSpeechApiTest {
             val config = OnlineSpeechApi.Config(server.base + "/custom", "test-key", "custom-model",
                 bodyTemplate = """{"model":"{{model}}","audio":"{{audio}}"}""", textPath = "data.0.value")
             OnlineSpeechApi.save(app, config)
-            assertTrue(OnlineSpeechApi.test(app).startsWith("可用"))
+            assertEquals(SpeechApiStatus.Kind.AVAILABLE, OnlineSpeechApi.test(app).kind)
             val request = JSONObject(server.bodies.single())
             assertEquals("custom-model", request.getString("model"))
             assertTrue(request.getString("audio").startsWith("UklGR"))
             OnlineSpeechApi.save(app, config.copy(textPath = "data.0.missing"))
-            assertTrue(OnlineSpeechApi.test(app).startsWith("不可用"))
+            val missingPath = OnlineSpeechApi.test(app)
+            assertEquals(SpeechApiStatus.Kind.UNAVAILABLE, missingPath.kind)
+            assertEquals(SpeechApiStatus.Reason.BAD_RESPONSE, missingPath.reason)
         }
         FakeServer { 401 to """{"error":{"message":"denied"}}""" }.use { server ->
             configure(server.base, "whisper-1")
-            assertTrue(OnlineSpeechApi.test(app).startsWith("不可用"))
+            val denied = OnlineSpeechApi.test(app)
+            assertEquals(SpeechApiStatus.Kind.UNAVAILABLE, denied.kind)
+            assertEquals(SpeechApiStatus.Reason.AUTH, denied.reason)
+            // 服务商原文只留在 detail 里给排查，界面按原因取资源。
+            assertEquals("denied", denied.detail)
+        }
+        FakeServer { 500 to """{"error":{"message":"boom"}}""" }.use { server ->
+            configure(server.base, "whisper-1")
+            val broken = OnlineSpeechApi.test(app)
+            assertEquals(SpeechApiStatus.Kind.UNAVAILABLE, broken.kind)
+            assertEquals(SpeechApiStatus.Reason.HTTP_ERROR, broken.reason)
+            // 服务商原文只留在 detail 里排查，界面只显示按原因取的一句话。
+            assertEquals("boom", broken.detail)
         }
     }
 
@@ -262,7 +287,7 @@ class OnlineSpeechApiTest {
             val message = OnlineSpeechApi.transcribe(app, ByteArray(3200), com.kingzcheung.xime.settings.InputLanguage.CHINESE)
                 .exceptionOrNull()!!.message!!
             assertEquals(listOf("/v1/audio/transcriptions"), server.paths)
-            assertTrue(message, message.startsWith("模型名不对（404）：whisper-lerga-v3"))
+            assertTrue(message, message.startsWith("model not found: whisper-lerga-v3"))
         }
     }
 
@@ -272,7 +297,7 @@ class OnlineSpeechApiTest {
             OnlineSpeechApi.save(app, OnlineSpeechApi.Config(server.base, "sk-secret粘贴", "whisper-1"))
             val message = OnlineSpeechApi.transcribe(app, ByteArray(3200), com.kingzcheung.xime.settings.InputLanguage.CHINESE)
                 .exceptionOrNull()!!.message!!
-            assertEquals("密钥里有多余的文字，请重新粘贴密钥", message)
+            assertEquals("api key contains non-ascii characters", message)
             assertFalse(message.contains("secret"))
             assertTrue(server.paths.isEmpty())
         }

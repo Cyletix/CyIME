@@ -103,7 +103,7 @@ internal class EditorInputPreparation(private val service: XimeInputMethodServic
                 if (refreshName) service.sessionController.updateSchemaName()
                 else service.sessionController.refreshSchemaSwitches()
                 service.keyRouter.offerEmptyFieldPhrases(fieldPhrases)
-                if (missingHandwriting) android.widget.Toast.makeText(service, "请先下载手写模型", android.widget.Toast.LENGTH_LONG).show()
+                if (missingHandwriting) android.widget.Toast.makeText(service, com.kingzcheung.xime.R.string.settings_smart_handwriting_missing_model, android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }

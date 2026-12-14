@@ -54,6 +54,8 @@ import com.kingzcheung.xime.handwriting.rememberHandwritingInk
 import com.kingzcheung.xime.handwriting.rememberSPenInk
 import com.kingzcheung.xime.model.ModelDownloadState
 import com.kingzcheung.xime.model.ModelManager
+import com.kingzcheung.xime.ui.settings.handwritingFormulaModelMessage
+import com.kingzcheung.xime.ui.settings.handwritingUnavailableMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -114,7 +116,7 @@ internal fun HandwritingLanguageHint(text: String, background: Color, foreground
 
 @Composable
 internal fun HandwritingUnavailable(language: InputLanguage, modifier: Modifier, onExit: () -> Unit,
-    exitLabel: String = "返回键盘", message: String = HandwritingLanguages.unavailableMessage(language)) {
+    exitLabel: String = "返回键盘", message: String = handwritingUnavailableMessage(language)) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("handwriting-unavailable"),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(message, color = MaterialTheme.colorScheme.onSurface)
@@ -161,8 +163,8 @@ fun HandwritingKeyboardLayout(
         // 日语手写靠公式模型算特征来比对假名：缺的是这个模型时，直接说去哪下载。
         val missingModel = HandwritingTemplates.Script.forLanguage(language) != null
         HandwritingUnavailable(language, modifier, onUnsupportedExit, unsupportedExitLabel,
-            message = if (missingModel) "${language.displayName}手写需要先在 设置 → 扩展 → 模型 下载「公式手写模型」"
-                else HandwritingLanguages.unavailableMessage(language))
+            message = if (missingModel) handwritingFormulaModelMessage(language)
+                else handwritingUnavailableMessage(language))
         return
     }
     val configVersion by KeysConfigHelper.configVersion.collectAsState()
