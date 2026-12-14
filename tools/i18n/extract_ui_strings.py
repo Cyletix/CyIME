@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
-"""列出 Kotlin 源码里显示给用户的中文字面量，和 app/src/main/assets/i18n/en.tsv 对照。
+"""列出 Kotlin 源码里显示给用户的中文字面量，供 check_hardcoded_zh.py 与 --dump 审计使用。
 
-界面英文用「中文原文当键」的做法（gettext 式，见 ui/i18n/UiTranslations.kt）：
-设置页照旧写中文，显示时 [com.kingzcheung.xime.ui.i18n.Text] 按 en.tsv 换成英文。
 这个脚本把源码里的中文字面量按运行时的样子还原出来（转义、字符串模板写成 {0}{1}、
-相邻的 "a" + "b" 拼起来、trimIndent），再报告哪些还没有英文。
+相邻的 "a" + "b" 拼起来、trimIndent），便于排查残留的硬编码中文。
 
 用法：
-  python tools/i18n/extract_ui_strings.py --missing        # 列出还没翻译的（新加的中文设置文字）
   python tools/i18n/extract_ui_strings.py --dump out.tsv   # 全部字面量（键、文件:行）
 只读源码，不改文件。
 """
@@ -21,7 +18,6 @@ import textwrap
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SRC = os.path.join(ROOT, "app", "src", "main", "java", "com", "kingzcheung", "xime")
-TABLE = os.path.join(ROOT, "app", "src", "main", "assets", "i18n", "en.tsv")
 
 # 设置 app 里能显示出来的文字所在目录。键盘本身（ui/keyboard、ui/menubar）不翻：键上的「空格」「中」是中文键盘的一部分。
 SCAN_DIRS = [
@@ -214,39 +210,19 @@ def esc(s: str) -> str:
     return "\\" + s if s.startswith("#") else s  # 行首 # 是注释，原文以 # 开头时写成 \#
 
 
-def load_table(path: str = TABLE) -> dict[str, str]:
-    table: dict[str, str] = {}
-    if not os.path.exists(path):
-        return table
-    for raw in open(path, encoding="utf-8"):
-        raw = raw.rstrip("\n")
-        if not raw or raw.startswith("#") or "\t" not in raw:
-            continue
-        k, v = raw.split("\t", 1)
-        table[unesc(k)] = unesc(v)
-    return table
-
-
-def unesc(s: str) -> str:
-    return re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), s)
-
-
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--dump")
-    ap.add_argument("--missing", action="store_true")
+    ap = argparse.ArgumentParser(description="导出 Kotlin 源码中的中文字面量")
+    ap.add_argument("--dump", help="输出 TSV 文件路径")
     a = ap.parse_args()
     found = collect()
     if a.dump:
         with open(a.dump, "w", encoding="utf-8") as f:
             for k in sorted(found, key=lambda k: found[k][0]):
                 f.write("%s\t%s\n" % (esc(k), found[k][0]))
-    if a.missing:
-        table = load_table()
-        miss = [k for k in found if k not in table]
-        for k in sorted(miss, key=lambda k: found[k][0]):
+    else:
+        for k in sorted(found, key=lambda k: found[k][0]):
             print("%s\t%s" % (found[k][0], esc(k)))
-        print("共 %d 条，缺英文 %d 条" % (len(found), len(miss)), file=sys.stderr)
+        print("共 %d 条" % len(found), file=sys.stderr)
     return 0
 
 

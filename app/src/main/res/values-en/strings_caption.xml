@@ -311,4 +311,9 @@
     <string name="caption_launcher_disabled_message">Captions icon turned off; hold it to remove</string>
     <string name="caption_device_phone">phone</string>
     <string name="caption_device_tablet">tablet</string>
+
+    <!-- Pull to start a new section (Batch 9) -->
+    <string name="caption_pull_release_new_section">Release to start a new section</string>
+    <string name="caption_pull_keep_new_section">Keep pulling to start a new section</string>
+    <string name="caption_pull_saved_hint">Current captions will be saved; listening continues after the screen clears</string>
 </resources>

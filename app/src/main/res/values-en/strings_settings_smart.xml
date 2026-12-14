@@ -849,4 +849,14 @@
     <string name="settings_smart_glide_upload_unconfirmed">Upload not confirmed by the receiver (<xliff:g id="code">%1$d</xliff:g>)</string>
     <string name="settings_smart_glide_status"><xliff:g id="uploaded">%1$d</xliff:g> uploaded, <xliff:g id="pending">%2$d</xliff:g> pending</string>
     <string name="settings_smart_glide_retry_action">Retry upload</string>
+
+    <!-- Voice correction and speech search completion (Batch 9) -->
+    <string name="settings_smart_speech_correction_title">Voice correction</string>
+    <string name="settings_smart_speech_correction_summary">One per line: wrong word, space, correct word.</string>
+    <string name="settings_smart_speech_correction_list_label">Correction list</string>
+    <plurals name="settings_smart_speech_correction_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> entry</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> entries</item>
+    </plurals>
+    <string name="settings_smart_speech_models_title">Voice models</string>
 </resources>

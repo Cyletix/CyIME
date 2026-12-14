@@ -311,4 +311,9 @@
     <string name="caption_launcher_disabled_message">字幕图标已关闭，可长按移除</string>
     <string name="caption_device_phone">手机</string>
     <string name="caption_device_tablet">平板</string>
+
+    <!-- 拉动开始新一段（Batch 9） -->
+    <string name="caption_pull_release_new_section">松手，开始新的一段</string>
+    <string name="caption_pull_keep_new_section">继续拉，开始新的一段</string>
+    <string name="caption_pull_saved_hint">现在的字幕会存好，屏幕清空后接着听</string>
 </resources>

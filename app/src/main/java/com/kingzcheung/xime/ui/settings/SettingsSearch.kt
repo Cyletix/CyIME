@@ -51,7 +51,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -331,16 +331,16 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("九键滑动动作与左栏符号", ninePath, nine, "九键滑动动作 左栏符号 反转上下滑方向 自定义按键 九键", anchor = null, titleRes = R.string.settings_layout_nine_key_editor_jump_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_layout_cat_nine_title), anchorId = SettingsAnchors.NineKeyEditor),
         SettingsSearchEntry("九键滑动动作", keyEditor, SEARCH_TARGET_KEY_EDITOR_T9, "九键 下滑 上滑 全选 复制 粘贴 剪切 撤销 剪贴板 快捷 森林集 反转方向", anchor = null, titleRes = R.string.settings_keys_t9_swipe_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_keys_editor_title), anchorId = SettingsAnchors.KeyT9Swipe),
         SettingsSearchEntry("左右滑动选字母", ninePath, nine, "14键 双字母键 滑动 选字母 小鹤 双拼 左滑 右滑 自建 合并 18键", anchor = null, titleRes = R.string.settings_layout_nine_double_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_layout_cat_nine_title), anchorId = SettingsAnchors.NineDoubleLetter, sectionId = SettingsAnchors.NineDoubleSection),
-        SettingsSearchEntry("拂动时显示方向圆盘", ninePath, nine, "圆盘 方向 箭头 拂动 提示 假名 日语", anchor = null, titleRes = R.string.settings_input_flick_disc_title, anchorId = SettingsAnchors.InputFlickDisc),
-        SettingsSearchEntry("假名方向提示", ninePath, nine, "日语 日文 假名 灰色小字 方向", anchor = null, titleRes = R.string.settings_input_kana_hints_title, anchorId = SettingsAnchors.InputKanaHints),
+        SettingsSearchEntry("拂动时显示方向圆盘", ninePath, nine, "圆盘 方向 箭头 拂动 提示 假名 日语", anchor = null, titleRes = R.string.settings_input_flick_disc_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_layout_cat_nine_title), anchorId = SettingsAnchors.InputFlickDisc),
+        SettingsSearchEntry("假名方向提示", ninePath, nine, "日语 日文 假名 灰色小字 方向", anchor = null, titleRes = R.string.settings_input_kana_hints_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_layout_cat_nine_title), anchorId = SettingsAnchors.InputKanaHints),
         SettingsSearchEntry("拂动提示", ninePath, nine, "拂动 提示 圆盘 方向 九键 滑动 字母", anchor = null, titleRes = R.string.settings_layout_nine_flick_disc_title_no_ja, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_layout_cat_nine_title), anchorId = SettingsAnchors.NineFlickDiscGroup),
         SettingsSearchEntry("拂动与假名提示", ninePath, nine, "拂动 假名 提示 圆盘 方向 日语 日文 九键", anchor = null, titleRes = R.string.settings_layout_nine_flick_disc_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_layout_cat_nine_title), anchorId = SettingsAnchors.NineFlickDiscGroup),
         // 输入 › 按键与手势
-        SettingsSearchEntry("按键角标的符号和数字", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 角标输入方式 滑动输入 长按输入 符号 数字 上滑 下滑 输入方式 手势预设 预设 关闭角标滑动", anchor = null, titleRes = R.string.settings_guide_more_corner_locked_heading, anchorId = SettingsAnchors.InputCornerSymbols),
+        SettingsSearchEntry("按键角标的符号和数字", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 角标输入方式 滑动输入 长按输入 符号 数字 上滑 下滑 输入方式 手势预设 预设 关闭角标滑动", anchor = null, titleRes = R.string.settings_guide_more_corner_locked_heading, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_keys_editor_title), anchorId = SettingsAnchors.InputCornerSymbols),
         SettingsSearchEntry("怎么输入", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 符号 输入方式 上滑 下滑 长按 怎么打符号 符号怎么输入", anchor = null, titleRes = R.string.settings_keys_how_to_type_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_keys_editor_title), anchorId = SettingsAnchors.KeyHowToType),
-        SettingsSearchEntry("长按时长", keyEditor, SEARCH_TARGET_KEY_EDITOR, "长按时间 长按时长 长按触发 触发时间 长按快慢 长按速度 长按多久 长按列表 长按气泡 九键数字 长按输入角标", anchor = null, titleRes = R.string.settings_input_long_press_title, anchorId = SettingsAnchors.InputLongPressDuration, sectionId = SettingsAnchors.InputCornerSymbols),
-        SettingsSearchEntry("长按弹出字母气泡", keyEditor, SEARCH_TARGET_KEY_EDITOR, "长按 字母 大写 小写 音调 气泡 弹出 拼音声调 九键 字母键长按弹出大小写 字母菜单 滑动＋字母气泡", anchor = null, titleRes = R.string.settings_input_long_press_bubble_title, anchorId = SettingsAnchors.InputLongPressBubble, sectionId = SettingsAnchors.InputCornerSymbols),
-        SettingsSearchEntry("反转上下滑方向", keyEditor, SEARCH_TARGET_KEY_EDITOR, "反转 方向 上滑 下滑 上拉 下拉 删除键 清空 撤销", anchor = null, titleRes = R.string.settings_input_reverse_swipe_title, anchorId = SettingsAnchors.InputReverseSwipe),
+        SettingsSearchEntry("长按时长", keyEditor, SEARCH_TARGET_KEY_EDITOR, "长按时间 长按时长 长按触发 触发时间 长按快慢 长按速度 长按多久 长按列表 长按气泡 九键数字 长按输入角标", anchor = null, titleRes = R.string.settings_input_long_press_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_keys_editor_title), anchorId = SettingsAnchors.InputLongPressDuration, sectionId = SettingsAnchors.InputCornerSymbols),
+        SettingsSearchEntry("长按弹出字母气泡", keyEditor, SEARCH_TARGET_KEY_EDITOR, "长按 字母 大写 小写 音调 气泡 弹出 拼音声调 九键 字母键长按弹出大小写 字母菜单 滑动＋字母气泡", anchor = null, titleRes = R.string.settings_input_long_press_bubble_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_keys_editor_title), anchorId = SettingsAnchors.InputLongPressBubble, sectionId = SettingsAnchors.InputCornerSymbols),
+        SettingsSearchEntry("反转上下滑方向", keyEditor, SEARCH_TARGET_KEY_EDITOR, "反转 方向 上滑 下滑 上拉 下拉 删除键 清空 撤销", anchor = null, titleRes = R.string.settings_input_reverse_swipe_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_keys_editor_title), anchorId = SettingsAnchors.InputReverseSwipe),
         SettingsSearchEntry("左右滑动删除", gestures, gesturePage, "删除键 左滑 右滑 滑动删除 按距离 向后删 Delete 光标后 连删 长按 误触 撤回 恢复", anchor = null, titleRes = R.string.settings_input_swipe_delete_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSwipeDelete, sectionId = SettingsAnchors.GesturesDelete),
         SettingsSearchEntry("长按删除速度", gestures, gesturePage, "删除键 长按 按住 连删 连续删除 速度 快慢 振动 震动 退格 回删", anchor = null, titleRes = R.string.settings_input_delete_speed_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputDeleteSpeed, sectionId = SettingsAnchors.GesturesDelete),
         SettingsSearchEntry("删除键单独反向", gestures, gesturePage, "删除键 反向 反转 对调 上滑 下滑 清空 撤回 撤销 方向", anchor = null, titleRes = R.string.settings_input_reverse_delete_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputReverseDeleteSwipe, sectionId = SettingsAnchors.GesturesDelete),
@@ -457,8 +457,8 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("键盘手写", gestures, gesturePage, "键盘上手写 手写 滑动手写 直接手写 在键盘上写字 26键 全拼 双拼 不用切手写 键盘滑动", anchor = null, titleRes = R.string.settings_input_slide_handwriting_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSlideHandwriting, sectionId = SettingsAnchors.InputKeySlideSection),
         SettingsSearchEntry("角标与动作滑动距离", gestures, gesturePage, "上下滑输入符号的距离 上滑 下滑 符号 角标 动作 九键滑动距离 26键滑动距离 误触 灵敏 灵敏度 距离 滑动距离 打拼音 不小心", anchor = null, titleRes = R.string.settings_input_symbol_swipe_distance_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputSymbolSwipeDistance, sectionId = SettingsAnchors.InputKeySlideSection),
         SettingsSearchEntry("选字母与拂动距离", gestures, gesturePage, "滑动触发距离 双字母键 14键 合并键 九键拂动 假名 选字母 左右滑 距离 灵敏度 误触 拂动 滑动 dp", anchor = null, titleRes = R.string.settings_input_letter_swipe_distance_title, pathRes = listOf(R.string.section_input, R.string.item_gestures_title), anchorId = SettingsAnchors.InputLetterSwipeDistance, sectionId = SettingsAnchors.InputKeySlideSection),
-        SettingsSearchEntry("上下滑输入符号", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 符号 上滑 下滑 上下滑 拖动 滑动 关闭 关掉 误触 滑到哪个键 三星 滑动按键 手势", anchor = null, titleRes = R.string.settings_input_symbols_swipe_title, anchorId = SettingsAnchors.InputSymbolsSwipe),
-        SettingsSearchEntry("键上显示的角标", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 提示 符号 显示 上方 下方 上方角标提示 下方角标提示 干净 干净模式 简洁 隐藏", anchor = null, titleRes = R.string.settings_input_corner_hints_title, anchorId = SettingsAnchors.InputCornerHints, sectionId = SettingsAnchors.KeyShownSection),
+        SettingsSearchEntry("上下滑输入符号", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 符号 上滑 下滑 上下滑 拖动 滑动 关闭 关掉 误触 滑到哪个键 三星 滑动按键 手势", anchor = null, titleRes = R.string.settings_input_symbols_swipe_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_keys_editor_title), anchorId = SettingsAnchors.InputSymbolsSwipe),
+        SettingsSearchEntry("键上显示的角标", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 提示 符号 显示 上方 下方 上方角标提示 下方角标提示 干净 干净模式 简洁 隐藏", anchor = null, titleRes = R.string.settings_input_corner_hints_title, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_keys_editor_title), anchorId = SettingsAnchors.InputCornerHints, sectionId = SettingsAnchors.KeyShownSection),
         SettingsSearchEntry("角标不透明度", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 透明度 不透明度 淡 变淡 减淡 颜色 灰 玻璃 层次 突出 主字", anchor = null, titleRes = R.string.settings_keys_corner_opacity_plain, pathRes = listOf(R.string.section_input, R.string.item_layouts_title, R.string.settings_keys_editor_title), anchorId = SettingsAnchors.KeyCornerOpacity),
         SettingsSearchEntry("功能键不显示提示字", theme, SettingsRoutes.Theme, "空格 方案名 方案名称 隐藏 不显示 删除键 清空 重输 提示 小字 功能键 干净", anchor = null, titleRes = R.string.settings_keys_hide_function_hints_title, pathRes = listOf(R.string.section_look, R.string.item_theme_title), anchorId = SettingsAnchors.KeyHideFunctionHints),
         SettingsSearchEntry("点按弹出气泡", theme, SettingsRoutes.Theme, "气泡 预览 弹出 按键放大", anchor = null, titleRes = R.string.settings_keys_press_bubble_title, pathRes = listOf(R.string.section_look, R.string.item_theme_title), anchorId = SettingsAnchors.KeyPressBubble),
@@ -479,10 +479,10 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         // 11-24 他定名：两张卡「默认」「经典」（没有小标题），开关「左右滑展开候选」；以前的名字留作关键词。
         // 「经典」这一条也是「左右滑展开候选」锁定说明里「经典」的跳转目标。
         SettingsSearchEntry("经典", candidates, candidatePage, "候选栏右边的键 默认 右边 展开 关闭 关闭键 关闭键位置 叉 叉号 箭头 展开箭头 收起键盘 全面屏手势 关闭联想 右边一处关",
-            anchor = null, anchorId = SettingsAnchors.CandidatesRightKey),
+            anchor = null, titleRes = R.string.settings_guide_right_key_close, pathRes = listOf(R.string.section_look, R.string.item_candidates_title), anchorId = SettingsAnchors.CandidatesRightKey),
         // 11-24 第三张卡「收键盘」（= 1.15.103）：右边一直收起键盘。
         SettingsSearchEntry("右侧收起", candidates, candidatePage, "候选栏右边的键 收键盘 103 右边 收起键盘 关闭键盘 隐藏键盘 下箭头 左右滑 取消",
-            anchor = null, anchorId = SettingsAnchors.CandidatesRightKey),
+            anchor = null, titleRes = R.string.settings_guide_right_key_hide, pathRes = listOf(R.string.section_look, R.string.item_candidates_title), anchorId = SettingsAnchors.CandidatesRightKey),
         SettingsSearchEntry("左右滑展开候选", candidates, candidatePage, "候选 滑动展开 左滑 右滑 拉 回弹 弹回 滑到头 候选滑到头回弹展开 展开候选 收起候选 收回候选 手势展开", anchor = null, titleRes = R.string.settings_layout_swipe_expand_title, pathRes = listOf(R.string.section_look, R.string.item_candidates_title), anchorId = SettingsAnchors.CandidatesSwipeExpand, sectionId = SettingsAnchors.CandidatesButtonsSection),
         SettingsSearchEntry("左右滑展开距离", candidates, candidatePage, "左右滑 灵敏 灵敏度 距离 阈值 滑动距离 拉开距离 展开候选 滑动展开 调短 误触", anchor = null, titleRes = R.string.settings_layout_swipe_distance_title, pathRes = listOf(R.string.section_look, R.string.item_candidates_title), anchorId = SettingsAnchors.CandidatesSwipeDistance),
         // 11-24 他：局部修改默认关，只给长句。
@@ -644,13 +644,13 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
             titleRes = R.string.settings_smart_speech_tuning_title,
             pathRes = listOf(R.string.section_smart, R.string.item_speech_title),
             anchorId = SettingsAnchors.SpeechTuningRecord, sectionId = SettingsAnchors.SpeechOfflineSection),
-        SettingsSearchEntry("X-ASR", speech, SettingsRoutes.SpeechToText, "X-ASR XASR 中文 定稿 整句 准确 错字 模型 下载 语音", anchor = null, section = "中文语音", pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechWholeSentence, sectionId = SettingsAnchors.SpeechChineseSection),
+        SettingsSearchEntry("X-ASR", speech, SettingsRoutes.SpeechToText, "X-ASR XASR 中文 定稿 整句 准确 错字 模型 下载 语音", anchor = null, section = "中文语音", titleRes = R.string.settings_smart_speech_xasr_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechWholeSentence, sectionId = SettingsAnchors.SpeechChineseSection),
         SettingsSearchEntry("整句定稿", speech, SettingsRoutes.SpeechToText, "整句 定稿 校正 二次校正 不校正 说完后 断句 分段 准确 SenseVoice X-ASR 说完", anchor = null, section = "中文语音", titleRes = R.string.settings_smart_speech_whole_sentence_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechWholeSentence, sectionId = SettingsAnchors.SpeechChineseSection),
-        SettingsSearchEntry("语音模型", speech, SettingsRoutes.SpeechToText, "语音模型 说话时 主模型 边说边出字 Paraformer SenseVoice Zipformer 日语 英文 二次校正 SenseVoice 校正 换模型 本地识别 本地 离线 无需网络", anchor = null, section = "中文语音", pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechChineseSection, sectionId = SettingsAnchors.SpeechChineseSection),
+        SettingsSearchEntry("语音模型", speech, SettingsRoutes.SpeechToText, "语音模型 说话时 主模型 边说边出字 Paraformer SenseVoice Zipformer 日语 英文 二次校正 SenseVoice 校正 换模型 本地识别 本地 离线 无需网络", anchor = null, section = "中文语音", titleRes = R.string.settings_smart_speech_models_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechChineseSection, sectionId = SettingsAnchors.SpeechChineseSection),
         SettingsSearchEntry("自动加标点", speech, SettingsRoutes.SpeechToText, "标点 逗号 句号 问号 感叹号 顿号 分号 自动标点 去掉标点 不加标点 部分标点 只要逗号 不要句号 末尾标点 句末标点 最后不带标点 空格 在线接口 语音", anchor = null, titleRes = R.string.settings_smart_speech_auto_punct_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechAutoPunctuation, sectionId = SettingsAnchors.SpeechPunctuationSection),
         SettingsSearchEntry("停顿处加空格", speech, SettingsRoutes.SpeechToText, "空格 不加空格 去掉空格 没有空格 不要空格 停顿 断句 中文空格 语音", anchor = null, titleRes = R.string.settings_smart_speech_pause_space_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechPauseSpace, sectionId = SettingsAnchors.SpeechPunctuationSection),
         SettingsSearchEntry("数字转阿拉伯数字", speech, SettingsRoutes.SpeechToText, "数字 阿拉伯数字 中文数字 大写数字 小写数字 ITN 金额 年份 电话 百分比 小数 时间 语音", anchor = null, titleRes = R.string.settings_smart_speech_arabic_numbers_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechArabicNumbers, sectionId = SettingsAnchors.SpeechNumbersSection),
-        SettingsSearchEntry("语音纠错", speech, SettingsRoutes.SpeechToText, "纠错 错词 正词 替换 同音字 识别错 认错 改词 映射 纠错词库 语音", anchor = "语音纠错", pathRes = listOf(R.string.section_smart, R.string.item_speech_title), sectionId = SettingsAnchors.SpeechCorrectionSection),
+        SettingsSearchEntry("语音纠错", speech, SettingsRoutes.SpeechToText, "纠错 错词 正词 替换 同音字 识别错 认错 改词 映射 纠错词库 语音", anchor = null, titleRes = R.string.settings_smart_speech_correction_title, pathRes = listOf(R.string.section_smart, R.string.item_speech_title), anchorId = SettingsAnchors.SpeechCorrection, sectionId = SettingsAnchors.SpeechCorrectionSection),
         // 字幕是插件（11-05）：设置在字幕插件那一页；没装时搜索结果换成去插件市场（[withCaptionPluginState]）。
         SettingsSearchEntry("字幕", captionPage, CAPTION_PLUGIN_TARGET, "字幕 听障 老人 对话 实时字幕 插件", anchor = null,
             titleRes = R.string.caption_settings_section, pathRes = captionPagePathRes,
@@ -1029,12 +1029,11 @@ private fun englishTermScore(term: String, title: String, path: String): Int = w
 
 /**
  * 按空格分词，每个词都要匹配上；得分高的在前，同分保持索引顺序（整页在前，页内按页面顺序）。
- * [english] 不为 null（英文界面）时英文标题、路径也算，界面上看到的英文名能搜到；中文照样能搜。
+ * 提供 [resolveString] 时同时匹配当前语言的标题和路径，中文照样能搜。
  */
 internal fun searchSettings(
     query: String,
     index: List<SettingsSearchEntry> = SettingsSearchIndex,
-    english: com.kingzcheung.xime.ui.i18n.UiTranslations? = null,
     resolveString: ((Int) -> String)? = null,
 ): List<SettingsSearchEntry> {
     val terms = query.trim().split(Regex("\\s+")).map(::normalizeSearchText).filter { it.isNotEmpty() }
@@ -1043,17 +1042,10 @@ internal fun searchSettings(
         val title = normalizeSearchText(entry.title)
         val keywords = normalizeSearchText(entry.keywords)
         val path = normalizeSearchText(entry.path)
-        val locTitle = when {
-            resolveString != null && entry.titleRes != 0 -> normalizeSearchText(resolveString(entry.titleRes))
-            english != null -> normalizeSearchText(english.translate(entry.title))
-            else -> null
-        }
-        val locPath = when {
-            resolveString != null && entry.pathRes.isNotEmpty() ->
-                normalizeSearchText(entry.pathRes.joinToString(" › ") { resolveString(it) })
-            english != null -> normalizeSearchText(english.translate(entry.path))
-            else -> null
-        }
+        val locTitle = if (resolveString != null && entry.titleRes != 0) normalizeSearchText(resolveString(entry.titleRes)) else null
+        val locPath = if (resolveString != null && entry.pathRes.isNotEmpty()) {
+            normalizeSearchText(entry.pathRes.joinToString(" › ") { resolveString(it) })
+        } else null
         var total = 0
         for (term in terms) {
             var s = termScore(term, title, keywords, path)
@@ -1083,11 +1075,10 @@ internal fun committedSearchText(text: String, composition: TextRange?): String 
 internal fun searchTextFor(
     text: String,
     composition: TextRange?,
-    english: com.kingzcheung.xime.ui.i18n.UiTranslations? = null,
     resolveString: ((Int) -> String)? = null,
 ): String {
     val committed = committedSearchText(text, composition)
-    if (committed == text || text.isBlank() || searchSettings(text, english = english, resolveString = resolveString).isNotEmpty()) return text
+    if (committed == text || text.isBlank() || searchSettings(text, resolveString = resolveString).isNotEmpty()) return text
     return committed
 }
 
@@ -1095,10 +1086,9 @@ internal fun searchTextFor(
 internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
-    val english = com.kingzcheung.xime.ui.i18n.LocalUiTranslations.current
     // 外面改了搜索词（点清除、返回时恢复）才同步回输入框；拼音还在拼时 query 不变，不打断输入法。
     LaunchedEffect(query) {
-        if (searchTextFor(field.text, field.composition, english, context::getString) != query) {
+        if (searchTextFor(field.text, field.composition, context::getString) != query) {
             field = TextFieldValue(query, TextRange(query.length))
         }
     }
@@ -1113,13 +1103,13 @@ internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit,
         Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
             BasicTextField(value = field, onValueChange = {
                     field = it
-                    val next = searchTextFor(it.text, it.composition, english, context::getString)
+                    val next = searchTextFor(it.text, it.composition, context::getString)
                     if (next != query) onQueryChange(next)
                 }, singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.fillMaxWidth().testTag("settings-search"))
-            if (field.text.isEmpty()) androidx.compose.material3.Text(
+            if (field.text.isEmpty()) Text(
                 stringResource(R.string.settings_home_search_hint),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
@@ -1135,12 +1125,11 @@ internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit,
 @Composable
 internal fun SettingsSearchResults(query: String, onOpen: (SettingsSearchEntry) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val english = com.kingzcheung.xime.ui.i18n.LocalUiTranslations.current
-    val results = withJapaneseState(withCaptionPluginState(searchSettings(query, english = english, resolveString = context::getString),
+    val results = withJapaneseState(withCaptionPluginState(searchSettings(query, resolveString = context::getString),
         com.kingzcheung.xime.ui.caption.CaptionPlugin.isActive(context)),
         com.kingzcheung.xime.settings.LanguagePreferences.japaneseOn(context))
     if (results.isEmpty()) {
-        androidx.compose.material3.Text(
+        Text(
             stringResource(R.string.settings_home_search_empty, query),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1155,13 +1144,13 @@ internal fun SettingsSearchResults(query: String, onOpen: (SettingsSearchEntry) 
                 .testTag("settings-search-result:${entry.anchorId ?: entry.entryId ?: entry.title}")
                 .padding(horizontal = 16.dp, vertical = 12.dp)) {
                 if (entry.titleRes != 0) {
-                    androidx.compose.material3.Text(stringResource(entry.titleRes), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(entry.titleRes), style = MaterialTheme.typography.bodyLarge)
                 } else {
                     Text(entry.title, style = MaterialTheme.typography.bodyLarge)
                 }
                 if (entry.pathRes.isNotEmpty()) {
                     val pathText = entry.pathRes.map { stringResource(it) }.joinToString(" › ")
-                    androidx.compose.material3.Text(pathText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(pathText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text(entry.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

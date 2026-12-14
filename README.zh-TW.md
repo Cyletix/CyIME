@@ -78,7 +78,8 @@
 
 **設置**
 
-- 設置搜索（認同義詞、錯別字、繁體字）、按設備推薦配置、性能檔位。
+- 設置搜索、按設備推薦配置、性能檔位。
+- 介面語言：簡體中文與 English 完整覆蓋設定、引導、字幕等介面。
 - 擴展頁：下載輸入方案和模型；導入 Lua 插件（`.xipk`），倉庫 `plugins/` 裡有顏文字、在線語音識別、WebDAV 備份等示例。
 
 ## 構建
@@ -94,7 +95,7 @@ git submodule update --init --recursive
 ./gradlew assembleDebug
 ./gradlew assembleRelease
 
-# 離線包（高敏感環境）：同發佈包，但移除 INTERNET 權限，系統層面禁止聯網
+# 離線包（高敏感環境）：同發佈包，但移除 INTERNET 權限
 ./gradlew assembleOffline
 ```
 

@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +31,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.*
 import com.kingzcheung.xime.ui.keyboard.japaneseKanaKeys
 import com.kingzcheung.xime.ui.keyboard.letterKeyboardFrame
@@ -119,7 +120,7 @@ internal fun LayoutPreviewChoices(
     val list = scroll.list
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     Row(modifier.fillMaxWidth().testTag(tag), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(if (rowHeight != null) "布\n局" else "布局",
+        Text(stringResource(if (rowHeight != null) R.string.settings_layout_preview_label_vertical else R.string.settings_layout_preview_label),
             Modifier.then(if (rowHeight != null) Modifier.align(Alignment.CenterVertically) else Modifier.padding(top = 3.dp)),
             color = contentColor.copy(alpha = .75f), textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelMedium, maxLines = if (rowHeight != null) 2 else 1)
@@ -150,7 +151,7 @@ internal fun LayoutPreviewChoices(
                     PreviewChoiceCard(layout.displayName, chosen, width, previewHeight,
                         containerColor, contentColor, accentColor, "$itemTagPrefix${layout.id}", { scroll.picked(); onSelect(layout.id) },
                         unavailable = layout.id in unavailableIds, note = unavailableNotes[layout.id]) {
-                                if (rows.isEmpty()) Icon(Icons.Outlined.Keyboard, "${layout.displayName}布局", tint = contentColor)
+                                if (rows.isEmpty()) Icon(Icons.Outlined.Keyboard, stringResource(R.string.settings_layout_preview_cd_layout, layout.displayName), tint = contentColor)
                                 else MiniatureKeyboard(rows, layout.kind in setOf(LayoutKind.ALPHABETIC, LayoutKind.MERGED, LayoutKind.ZHUYIN),
                                     contentColor, Modifier.testTag("layout-preview:${layout.id}"), fillKeys = !containerColor.isNearBlack(),
                                     equalMergedKeys = layout.kind == LayoutKind.MERGED && CustomKeyboardLayouts.find(layout.id) == null,
@@ -161,7 +162,7 @@ internal fun LayoutPreviewChoices(
                 }
                 if (onManage != null) item(key = "layout-management") {
                     Box(Modifier.choiceRowSlideIn(scroll)) {
-                    PreviewChoiceCard("布局管理", false, actionWidth, previewHeight, containerColor, contentColor,
+                    PreviewChoiceCard(stringResource(R.string.settings_layout_manage_title), false, actionWidth, previewHeight, containerColor, contentColor,
                         accentColor, "profile-layout-management", onManage, isAction = true) {
                         Icon(Icons.Outlined.Settings, null, Modifier.size(24.dp), tint = contentColor)
                     }
@@ -182,9 +183,11 @@ internal fun PreviewChoiceCard(label: String, chosen: Boolean, width: Dp, previe
     // 同方案卡片：键盘里开着液态玻璃时，没选中的卡片用细亮边代替灰描边。
     val liquid = !chosen && com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
     val explained = unavailable && note != null
+    val noSchemeDesc = stringResource(R.string.settings_layout_preview_no_scheme)
+    val selectedDesc = stringResource(R.string.common_content_desc_selected)
     Surface(modifier = when {
             explained -> Modifier.semantics { stateDescription = note!!.replace("\n", "，") }
-            unavailable -> Modifier.alpha(.4f).semantics { stateDescription = "没有当前方案" }
+            unavailable -> Modifier.alpha(.4f).semantics { stateDescription = noSchemeDesc }
             else -> Modifier
         },
         shape = RoundedCornerShape(14.dp), color = containerColor,
@@ -197,7 +200,7 @@ internal fun PreviewChoiceCard(label: String, chosen: Boolean, width: Dp, previe
                     Box(Modifier.fillMaxSize().alpha(.25f), contentAlignment = Alignment.Center) { preview() }
                     UnavailableNote(note!!, contentColor, Modifier.testTag("$tag:note"))
                 } else preview()
-                if (chosen) Icon(Icons.Default.CheckCircle, "已选中", Modifier.align(Alignment.TopEnd).size(14.dp), tint = accentColor)
+                if (chosen) Icon(Icons.Default.CheckCircle, selectedDesc, Modifier.align(Alignment.TopEnd).size(14.dp), tint = accentColor)
             }
             HorizontalDivider(Modifier.testTag("$tag:divider"), color = contentColor.copy(alpha = .22f))
             Row(Modifier.fillMaxWidth()
@@ -227,9 +230,9 @@ private fun UnavailableNote(note: String, contentColor: Color, modifier: Modifie
 private fun previewRows(layout: InputLayout, language: InputLanguage, @Suppress("UNUSED_PARAMETER") revision: Int,
     numberPadTop789: Boolean): List<List<String>> =
     when (layout.kind) {
-        LayoutKind.T9 -> listOf(listOf("分词", "ABC", "DEF"), listOf("GHI", "JKL", "MNO"), listOf("PQRS", "TUV", "WXYZ"))
+        LayoutKind.T9 -> listOf(listOf("分词", "ABC", "DEF"), listOf("GHI", "JKL", "MNO"), listOf("PQRS", "TUV", "WXYZ")) // i18n-allow
         LayoutKind.KANA_KEYPAD -> japaneseKanaKeys.take(9).map { it.center.label }.chunked(3)
-        LayoutKind.STROKE_KEYPAD -> listOf(listOf("一", "丨", "丿"), listOf("丶", "乛", "*"), listOf("分词", "，", "。"))
+        LayoutKind.STROKE_KEYPAD -> listOf(listOf("一", "丨", "丿"), listOf("丶", "乛", "*"), listOf("分词", "，", "。")) // i18n-allow
         LayoutKind.NUMBER -> numberPadRows(numberPadTop789)
         else -> KeysConfigHelper.previewKeyRows(layout, language)
     }
@@ -247,10 +250,11 @@ internal fun MiniatureKeyboard(rows: List<List<String>>, letterLayout: Boolean, 
     val referenceWidth = columns * (if (letterLayout) 32f else 72f) + (columns - 1) * 4f
     val referenceHeight = rows.size * 48f + (rows.size - 1) * 4f
     val aspect = referenceWidth / referenceHeight
+    val keyOrderCd = stringResource(R.string.settings_layout_preview_key_order_cd, rows.joinToString(" / ") { it.joinToString(" ") })
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     val height = minOf(maxHeight, maxWidth / aspect)
     Canvas(modifier.size(height * aspect, height).semantics {
-        contentDescription = "按键排列：" + rows.joinToString(" / ") { it.joinToString(" ") }
+        contentDescription = keyOrderCd
     }) {
         val gap = size.width / referenceWidth * 4f
         val unit = (size.width - gap * (columns - 1)) / columns

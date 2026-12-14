@@ -78,7 +78,8 @@ Features marked "off by default" have to be turned on in the settings.
 
 **Settings**
 
-- Settings search (synonyms, typos, Traditional characters), device-based recommended setup, performance levels.
+- Settings search, device-based recommended setup, performance levels.
+- App language: Simplified Chinese and English cover settings, setup, captions and other screens.
 - Extensions: download schemes and models; import Lua plugins (`.xipk`). The repo's `plugins/` folder has examples such as kaomoji, online speech recognition and WebDAV backup.
 
 ## Build

@@ -62,7 +62,7 @@
     <string name="settings_app_language_summary">設定頁的顯示語言</string>
     <string name="settings_app_language_summary_old_android">跟隨系統語言，點選前往系統設定</string>
     <string name="settings_app_language_system">跟隨系統</string>
-    <string name="settings_app_language_note">English 已翻譯設定各頁；繁體中文、日本語目前只翻了設定首頁，其餘頁面先顯示簡體中文。只改介面文字，不影響輸入語言和繁體輸出。</string>
+    <string name="settings_app_language_note">English 完整覆蓋設定、引導、字幕等介面；繁體中文、日本語目前為部分翻譯，未翻譯部分顯示簡體中文。只改介面文字，不影響輸入語言和繁體輸出。</string>
     <string name="action_close">關閉</string>
     <string name="subtype_label_pinyin">拼音</string>
     <string name="call_caption_service_label">CyIME 通話字幕</string>

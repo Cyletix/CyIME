@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,11 +31,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -77,14 +80,15 @@ fun LaunchAdPoster(secondsLeft: Int, blink: Boolean, poked: Int, onSkip: () -> U
         Box(Modifier.align(Alignment.Center).requiredSize(360.dp, 720.dp).scale(fit)) {
             // 顶上的通知条。
             Box(Modifier.fillMaxWidth().height(34.dp).background(navy), contentAlignment = Alignment.Center) {
-                Text("★★★ 系统紧急通知 ★★★", color = if (blink) yellow else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                Text(stringResource(R.string.settings_about_launch_ad_notice), color = if (blink) yellow else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
             }
             // 大标题：红字，后面一层黄色的硬影子。
+            val wonText = stringResource(R.string.settings_about_launch_ad_won)
             Box(Modifier.offset(18.dp, 44.dp).rotate(-7f)) {
-                Text("恭喜您中奖了!!", color = navy, fontSize = 44.sp, fontWeight = FontWeight.Black, modifier = Modifier.offset(4.dp, 4.dp))
-                Text("恭喜您中奖了!!", color = if (blink) red else magenta, fontSize = 44.sp, fontWeight = FontWeight.Black)
+                Text(wonText, color = navy, fontSize = 44.sp, fontWeight = FontWeight.Black, modifier = Modifier.offset(4.dp, 4.dp))
+                Text(wonText, color = if (blink) red else magenta, fontSize = 44.sp, fontWeight = FontWeight.Black)
             }
-            Text("您是第 1000000 位幸运用户", color = navy, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+            Text(stringResource(R.string.settings_about_launch_ad_lucky), color = navy, fontSize = 19.sp, fontWeight = FontWeight.Bold,
                 textDecoration = TextDecoration.Underline,
                 modifier = Modifier.offset(56.dp, 122.dp).rotate(3f).background(Color.White).padding(horizontal = 6.dp, vertical = 2.dp))
             // 奖品：一个十六角的红星。
@@ -102,42 +106,43 @@ fun LaunchAdPoster(secondsLeft: Int, blink: Boolean, poked: Int, onSkip: () -> U
                 drawPath(star, red)
             }, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.rotate(-12f)) {
-                    Text("一等奖", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    Text("999999 元", color = yellow, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                    Text("外加拖拉机一台", color = Color.White, fontSize = 11.sp)
+                    Text(stringResource(R.string.settings_about_launch_ad_first_prize), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Text(stringResource(R.string.settings_about_launch_ad_amount), color = yellow, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    Text(stringResource(R.string.settings_about_launch_ad_tractor), color = Color.White, fontSize = 11.sp)
                 }
             }
             // 「立即领取」：歪着，比旁边的东西都大，一明一暗换颜色。
             Box(Modifier.offset(166.dp, 190.dp).rotate(6f).size(186.dp, 78.dp).background(if (blink) green else magenta)
                 .border(5.dp, if (blink) magenta else cyan), contentAlignment = Alignment.Center) {
-                Text("立 即 领 取 >>", color = if (blink) Color.Black else yellow, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                Text(stringResource(R.string.settings_about_launch_ad_claim), color = if (blink) Color.Black else yellow, fontSize = 25.sp, fontWeight = FontWeight.Black)
             }
-            Text("仅剩 3 个名额   仅剩 3 个名额", color = red, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            Text(stringResource(R.string.settings_about_launch_ad_spots), color = red, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.offset(150.dp, 284.dp).rotate(-3f).background(cyan).padding(horizontal = 4.dp))
             // 第一个假对话框：病毒警告。
             Column(Modifier.offset(26.dp, 330.dp).rotate(-2f).width(300.dp).background(Color(0xFFC0C0C0)).border(3.dp, Color.White)) {
                 Row(Modifier.fillMaxWidth().background(navy).padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("病毒警告.exe", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_about_launch_ad_virus_title), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text("×", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.background(Color(0xFFC0C0C0)).padding(horizontal = 6.dp))
                 }
                 Column(Modifier.padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 10.dp)) {
-                    Text("您的手机已中毒！！！", color = if (blink) red else Color.Black, fontSize = 23.sp, fontWeight = FontWeight.Black)
-                    Text("发现 99+ 个病毒，内存只剩 1%，电池正在融化", color = Color.Black, fontSize = 13.sp)
+                    Text(stringResource(R.string.settings_about_launch_ad_infected), color = if (blink) red else Color.Black, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                    Text(stringResource(R.string.settings_about_launch_ad_virus_detail), color = Color.Black, fontSize = 13.sp)
                     // 扫描进度：一格一格的绿块，停在 87%。
                     Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(18.dp).background(Color.White).border(2.dp, Color(0xFF606060))
                         .padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         repeat(17) { Box(Modifier.width(11.dp).height(12.dp).background(Color(0xFF00A000))) }
                     }
-                    Text("正在扫描… 87%", color = Color.Black, fontSize = 11.sp)
+                    Text(stringResource(R.string.settings_about_launch_ad_scanning), color = Color.Black, fontSize = 11.sp)
                     // 三个按钮大小不一、高低不齐。
+                    val removeText = stringResource(R.string.settings_about_launch_ad_remove)
                     Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(58.dp)) {
-                        Text("立即查杀", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black,
+                        Text(removeText, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black,
                             modifier = Modifier.offset(0.dp, 6.dp).rotate(-4f).background(red).border(3.dp, yellow).padding(horizontal = 14.dp, vertical = 8.dp))
-                        Text("立即查杀", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        Text(removeText, color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.offset(132.dp, 0.dp).background(green).padding(horizontal = 10.dp, vertical = 5.dp))
-                        Text("取消", color = Color(0xFF909090), fontSize = 8.sp,
+                        Text(stringResource(R.string.common_action_cancel), color = Color(0xFF909090), fontSize = 8.sp,
                             modifier = Modifier.offset(236.dp, 40.dp).border(1.dp, Color(0xFF909090)).padding(horizontal = 3.dp))
                     }
                 }
@@ -145,9 +150,9 @@ fun LaunchAdPoster(secondsLeft: Int, blink: Boolean, poked: Int, onSkip: () -> U
             // 第二个假对话框，压在第一个上面。
             Column(Modifier.offset(118.dp, 520.dp).rotate(5f).width(226.dp).background(Color.White).border(4.dp, magenta)
                 .padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("检测到您的手机运行太快", color = navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("点击下方按钮一键减速", color = Color.Black, fontSize = 12.sp)
-                Text("确定", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black,
+                Text(stringResource(R.string.settings_about_launch_ad_too_fast), color = navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.settings_about_launch_ad_slow_down), color = Color.Black, fontSize = 12.sp)
+                Text(stringResource(R.string.common_action_ok), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black,
                     modifier = Modifier.padding(top = 6.dp).offset(38.dp, 0.dp).background(navy).padding(horizontal = 22.dp, vertical = 4.dp))
             }
             // 到处都是的假关闭钮。
@@ -158,16 +163,21 @@ fun LaunchAdPoster(secondsLeft: Int, blink: Boolean, poked: Int, onSkip: () -> U
                 }
             }
             // 底下一行滚动字样；点过以后老实交代。
-            Text(if (poked > 0) "点了 $poked 下，什么都不会发生" else "今日已有 9999 人领取！！！机不可失！！！",
+            Text(
+                if (poked > 0) pluralStringResource(R.plurals.settings_about_launch_ad_poked, poked, poked)
+                else stringResource(R.string.settings_about_launch_ad_ticker),
                 color = if (blink) magenta else navy, fontSize = 16.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1,
                 modifier = Modifier.offset(0.dp, 626.dp).fillMaxWidth().background(cyan).padding(vertical = 5.dp).testTag("launch-ad-egg-ticker"))
             // 这一行是真话，字小但看得清。
-            Text("彩蛋：这是画出来的假广告。CyIME 没有广告，这一页不联网、不收集任何东西。在「关于 CyIME」里可以关掉。",
+            Text(stringResource(R.string.settings_about_launch_ad_disclaimer),
                 color = Color.White, fontSize = 11.sp, lineHeight = 15.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.offset(0.dp, 668.dp).fillMaxWidth().background(Color(0xD9000000)).padding(horizontal = 12.dp, vertical = 6.dp))
         }
         // 真的跳过：不跟着版面缩放，永远在右上角，随时能点。
-        Text(if (secondsLeft > 0) "跳过 $secondsLeft" else "跳过", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+        Text(
+            if (secondsLeft > 0) stringResource(R.string.settings_about_launch_ad_skip_countdown, secondsLeft)
+            else stringResource(R.string.common_action_skip),
+            color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp).background(Color(0xCC000000), RoundedCornerShape(50))
                 .clickable(onClick = onSkip).padding(horizontal = 14.dp, vertical = 7.dp).testTag("launch-ad-egg-skip"))
     }

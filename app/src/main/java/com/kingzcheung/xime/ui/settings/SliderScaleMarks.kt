@@ -13,7 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import kotlin.math.roundToInt
 
 /** 滑条下的一个刻度：[value] 是滑条上的值，[label] 画在刻度线下，[note] 再写一行小字（如「默认」）。 */

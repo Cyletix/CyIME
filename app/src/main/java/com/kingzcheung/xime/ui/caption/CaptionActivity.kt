@@ -70,7 +70,7 @@ class CaptionActivity : ComponentActivity() {
         controller = CaptionFloat.giveBack() ?: CaptionController(this)
         CaptionFloat.pageAlive = true
         CaptionFloat.pageController = controller
-        setContent { com.kingzcheung.xime.ui.i18n.ProvideUiTranslations { CaptionScreen(controller, onExit = { exitRequested = true; finish() }) }}
+        setContent { CaptionScreen(controller, onExit = { exitRequested = true; finish() }) }
     }
 
     override fun onStart() {

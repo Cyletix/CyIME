@@ -518,14 +518,11 @@ class SettingsSearchTest {
     }
 
     @Test fun `english screen finds settings by the English names it shows`() {
-        val english = com.kingzcheung.xime.ui.i18n.UiTranslations.parse(java.io.File("src/main/assets/i18n/en.tsv").readText())
-        assertTrue(searchSettings("theme", english = english).any { it.title == "主题与外观" })
-        assertTrue(searchSettings("key label", english = english).any { it.title == "按键字号" })
-        // 中文照样能搜，没有英文表时英文词搜不到页面标题。
-        assertTrue(searchSettings("主题", english = english).any { it.title == "主题与外观" })
-        assertFalse(searchSettings("appearance").any { it.title == "主题与外观" })
-        // 已迁移到资源 key 的条目通过 resolveString 可不依赖 en.tsv 按英文检索。
+        // 全部设置条目通过 resolveString 按当前语言标题和路径检索，同时中文照样能搜。
         val fakeEn = mapOf(
+            com.kingzcheung.xime.R.string.section_look to "Look",
+            com.kingzcheung.xime.R.string.item_theme_title to "Theme & appearance",
+            com.kingzcheung.xime.R.string.settings_input_key_text_size_title to "Key label size",
             com.kingzcheung.xime.R.string.settings_home_typing_stats_title to "Typing stats",
             com.kingzcheung.xime.R.string.section_smart to "Smart",
             com.kingzcheung.xime.R.string.settings_app_language to "Language · 语言",
@@ -535,7 +532,13 @@ class SettingsSearchTest {
             com.kingzcheung.xime.R.string.settings_about_feedback_title to "Report a problem",
             com.kingzcheung.xime.R.string.settings_about_storage_title to "Storage",
             com.kingzcheung.xime.R.string.settings_about_github_issues_title to "GitHub Issues",
+            com.kingzcheung.xime.R.string.item_speech_title to "Speech to text",
+            com.kingzcheung.xime.R.string.settings_smart_speech_correction_title to "Voice correction",
         )
+        assertTrue(searchSettings("theme", resolveString = { fakeEn[it].orEmpty() }).any { it.title == "主题与外观" })
+        assertTrue(searchSettings("key label", resolveString = { fakeEn[it].orEmpty() }).any { it.title == "按键字号" })
+        assertTrue(searchSettings("主题", resolveString = { fakeEn[it].orEmpty() }).any { it.title == "主题与外观" })
+        assertFalse(searchSettings("appearance").any { it.title == "主题与外观" })
         val resResults = searchSettings("Typing stats", resolveString = { fakeEn[it].orEmpty() })
         assertTrue(resResults.any { it.entryId == SettingsAnchors.HomeTypingStats })
         val langResults = searchSettings("More settings", resolveString = { fakeEn[it].orEmpty() })
@@ -544,6 +547,15 @@ class SettingsSearchTest {
         assertTrue(feedbackResults.any { it.entryId == SettingsAnchors.AboutFeedback })
         val issuesResults = searchSettings("GitHub Issues", resolveString = { fakeEn[it].orEmpty() })
         assertTrue(issuesResults.any { it.anchorId == SettingsAnchors.FeedbackGithubIssues })
+        val voiceCorrResults = searchSettings("Voice correction", resolveString = { fakeEn[it].orEmpty() })
+        assertTrue(voiceCorrResults.any { it.anchorId == SettingsAnchors.SpeechCorrection })
+    }
+
+    @Test fun everySearchEntryHasResourceTitleAndPath() {
+        val missingTitle = SettingsSearchIndex.filter { it.titleRes == 0 }.map { it.title }
+        val missingPath = SettingsSearchIndex.filter { it.pathRes.isEmpty() }.map { it.title }
+        assertEquals("搜索索引条目缺少 titleRes", emptyList<String>(), missingTitle)
+        assertEquals("搜索索引条目缺少 pathRes", emptyList<String>(), missingPath)
     }
 
     @Test fun liquidGlassStrengthHasItsOwnAnchorAndEnglishName() {

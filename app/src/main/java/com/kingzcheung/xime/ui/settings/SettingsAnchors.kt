@@ -446,6 +446,7 @@ internal object SettingsAnchors {
     const val SpeechPunctuationSection = "settings_smart_speech_punctuation_section"
     const val SpeechNumbersSection = "settings_smart_speech_numbers_section"
     const val SpeechCorrectionSection = "settings_smart_speech_correction_section"
+    const val SpeechCorrection = "settings_smart_speech_correction"
     const val SpeechOfflineSection = "settings_smart_speech_offline_section"
     const val SpeechTuningRecord = "settings_smart_speech_tuning_record"
     const val SpeechCorrectionOnlineSection = "settings_smart_speech_correction_online_section"
@@ -647,7 +648,7 @@ internal object SettingsAnchors {
         PredictionMode, PredictionIncognitoSection, PredictionIncognito, PredictionUnlearnRejected,
         PredictionLockWordOrder, PredictionLearnedMark, PredictionLearningDataSection,
         SpeechInputSection, SpeechOtherAudio, SpeechPillResume, SpeechBluetoothMic, SpeechRemoteTyping,
-        SpeechChoiceSection, SpeechPunctuationSection, SpeechNumbersSection, SpeechCorrectionSection,
+        SpeechChoiceSection, SpeechPunctuationSection, SpeechNumbersSection, SpeechCorrectionSection, SpeechCorrection,
         SpeechOfflineSection, SpeechTuningRecord, SpeechCorrectionOnlineSection, SpeechCorrectionToggle,
         SpeechCorrectionTimeout, SpeechOnlineSection, SpeechOnlineRoute, SpeechOnlinePrefer,
         HandwritingModelsSection, HandwritingModels, HandwritingImproveSection,

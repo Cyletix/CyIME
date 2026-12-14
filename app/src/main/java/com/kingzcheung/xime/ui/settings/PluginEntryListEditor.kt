@@ -42,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.kingzcheung.xime.R
-import com.kingzcheung.xime.ui.i18n.UntranslatedContent
 import com.kingzcheung.xime.ui.menubar.reorderOnLongPress
 import org.json.JSONArray
 import org.json.JSONObject
@@ -172,15 +171,13 @@ internal fun PluginEntryListEditor(
                 Row(Modifier.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        UntranslatedContent {
-                            Text(entry.name.ifBlank { stringResource(R.string.settings_extensions_plugin_entry_unnamed) },
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(entry.text.ifBlank { stringResource(R.string.settings_extensions_plugin_entry_prompt_empty) },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
+                        Text(entry.name.ifBlank { stringResource(R.string.settings_extensions_plugin_entry_unnamed) },
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(entry.text.ifBlank { stringResource(R.string.settings_extensions_plugin_entry_prompt_empty) },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Icon(Icons.Default.DragHandle,
                         contentDescription = stringResource(R.string.settings_extensions_plugin_entry_drag),

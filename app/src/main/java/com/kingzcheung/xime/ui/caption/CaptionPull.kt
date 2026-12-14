@@ -11,7 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,10 +31,12 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 
 /** How far past the newest words a pull must go: long on purpose, so reading back never triggers it. */
 internal val NEW_SEGMENT_PULL = 240.dp
@@ -91,11 +93,12 @@ internal fun NewSegmentPull(modifier: Modifier, onNewSegment: () -> Unit, conten
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     val ready = progress >= 1f
-                    Text(if (ready) "松手，开始新的一段" else "继续拉，开始新的一段", fontSize = 20.sp,
+                    Text(stringResource(if (ready) R.string.caption_pull_release_new_section else R.string.caption_pull_keep_new_section),
+                        fontSize = 20.sp,
                         fontWeight = if (ready) FontWeight.Bold else FontWeight.Medium,
                         color = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(.7f).height(8.dp))
-                    Text("现在的字幕会存好，屏幕清空后接着听", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.caption_pull_saved_hint), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

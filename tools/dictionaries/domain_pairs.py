@@ -19,10 +19,9 @@ TERM = re.compile("[一-鿿]{4,8}")
 
 
 def corpus():
-    labels = {line.split("\t")[0].strip() for line in
-              (ASSETS / "i18n/en.tsv").read_text(encoding="utf8").splitlines() if "\t" in line}
-    labels.update("".join(item.itertext()).strip() for item in
-                  ET.parse(ASSETS.parent / "res/values/strings.xml").findall("string"))
+    labels = set()
+    for path in sorted((ASSETS.parent / "res/values").glob("strings*.xml")):
+        labels.update("".join(item.itertext()).strip() for item in ET.parse(path).findall("string"))
     lines = set()
     for path in [ROOT / "README.md", *(ROOT / "docs").glob("1.*.md")]:
         lines.update(line.strip() for line in path.read_text(encoding="utf8").splitlines())

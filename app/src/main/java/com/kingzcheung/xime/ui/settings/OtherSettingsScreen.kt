@@ -80,7 +80,7 @@ fun OtherSettingsContent(onBack: () -> Unit, onNavigateToRoute: (String) -> Unit
                     onClick = { onNavigateToRoute(SettingsRoutes.Performance) },
                     showArrow = true
                 )
-                // 界面语言：默认跟随系统；选英文时设置各页按 assets/i18n/en.tsv 显示英文。
+                // 界面语言：默认跟随系统；切换语言后按 Android strings 资源加载。
                 HorizontalDivider(
                     modifier = Modifier.padding(start = 56.dp),
                     thickness = 0.5.dp,

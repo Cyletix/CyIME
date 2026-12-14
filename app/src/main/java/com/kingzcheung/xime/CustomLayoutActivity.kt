@@ -74,7 +74,7 @@ class CustomLayoutActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { com.kingzcheung.xime.ui.i18n.ProvideUiTranslations {
+        setContent {
             var darkMode by remember { mutableIntStateOf(SettingsPreferences.getDarkMode(this)) }
             var themeId by remember { mutableStateOf(SettingsPreferences.getKeyboardTheme(this)) }
             DisposableEffect(Unit) {
@@ -103,7 +103,7 @@ class CustomLayoutActivity : ComponentActivity() {
                         createNew = savedInstanceState == null && intent.getBooleanExtra("create_layout", false)) { finish() }
                 } }
             }
-        }}
+        }
     }
 }
 

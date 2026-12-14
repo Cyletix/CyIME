@@ -150,12 +150,12 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val level = if (messageField) 2 else 1
         if (prefs.getInt(seen, 0) >= level) return
         prefs.edit().putInt(seen, level).apply()
-        if (!used) com.kingzcheung.xime.ui.i18n.UiToast.makeText(service,
+        if (!used) android.widget.Toast.makeText(service,
             com.kingzcheung.xime.R.string.settings_misc_ime_ctrl_enter_tip, android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun suggestAppSendButton() {
-        com.kingzcheung.xime.ui.i18n.UiToast.makeText(service,
+        android.widget.Toast.makeText(service,
             com.kingzcheung.xime.R.string.settings_misc_ime_check_send_button, android.widget.Toast.LENGTH_LONG).show()
     }
 

@@ -102,7 +102,8 @@ GitHub 上有很多 fork 在发自己改过的安装包，有的也叫 CyIME、�
 
 **扩展与设置**
 
-- 设置搜索（认同义词、错别字、繁体字）、按设备推荐配置、性能档位。
+- 设置搜索、按设备推荐配置、性能档位。
+- 界面语言：简体中文与 English 完整覆盖设置、引导、字幕等界面。
 - 扩展页可以下载输入方案和模型，也可以在插件市场按需安装 AI 翻译、帮写、智能回复和输入统计，或从文件导入 Lua 插件（`.xipk`）。
 
 ## 更多
@@ -126,7 +127,7 @@ git submodule update --init --recursive
 ./gradlew assembleDebug
 ./gradlew assembleRelease
 
-# 离线包（高敏感环境）：同发布包，但移除 INTERNET 权限，系统层面禁止联网
+# 离线包（高敏感环境）：同发布包，但移除 INTERNET 权限
 ./gradlew assembleOffline
 ```
 

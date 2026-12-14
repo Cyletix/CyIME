@@ -483,4 +483,12 @@
     <string name="settings_layout_legend_space_hold_repeat">按住一直出空格</string>
     <string name="settings_layout_legend_space_hold_voice">按住说，松手上屏</string>
     <string name="settings_layout_legend_voice_listening">说话中…</string>
+
+    <!-- 图例与布局缩略卡补齐（Batch 9） -->
+    <string name="settings_layout_legend_email_suffix_off">候选栏不给后缀</string>
+    <string name="settings_layout_preview_label">布局</string>
+    <string name="settings_layout_preview_label_vertical">布\n局</string>
+    <string name="settings_layout_preview_cd_layout"><xliff:g id="name">%1$s</xliff:g>布局</string>
+    <string name="settings_layout_preview_no_scheme">没有当前方案</string>
+    <string name="settings_layout_preview_key_order_cd">按键排列：<xliff:g id="keys">%1$s</xliff:g></string>
 </resources>

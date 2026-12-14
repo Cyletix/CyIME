@@ -223,4 +223,13 @@
     <string name="settings_misc_translate_failed"><xliff:g id="name">%1$s</xliff:g>: download failed (<xliff:g id="reason">%2$s</xliff:g>); tap the button above to retry</string>
     <string name="settings_misc_translate_missing"><xliff:g id="name">%1$s</xliff:g>: not downloaded</string>
     <string name="settings_misc_translate_missing_size"><xliff:g id="name">%1$s</xliff:g>: not downloaded (about <xliff:g id="size">%2$d</xliff:g> MB)</string>
+
+    <!-- MainActivity permission and shared import toasts (Batch 9) -->
+    <string name="settings_misc_mic_denied_previously">Microphone permission was denied before. Please allow the microphone under Permissions in system settings</string>
+    <string name="settings_misc_mic_granted_toast">Microphone permission granted</string>
+    <string name="settings_misc_mic_denied_toast">Microphone permission denied; voice input can\'t be used</string>
+    <string name="settings_misc_plugin_installed_toast">Plugin “<xliff:g id="name">%1$s</xliff:g>” installed</string>
+    <string name="settings_misc_unsupported_file_type_toast">Unsupported file type</string>
+    <string name="settings_misc_bg_import_failed_toast">Background image import failed</string>
+    <string name="settings_misc_bg_imported_toast">Background image imported to rime/themes/<xliff:g id="file">%1$s</xliff:g>; the config template is copied to the clipboard</string>
 </resources>

@@ -483,4 +483,12 @@
     <string name="settings_layout_legend_space_hold_repeat">Hold for repeated spaces</string>
     <string name="settings_layout_legend_space_hold_voice">Hold to talk; release to insert</string>
     <string name="settings_layout_legend_voice_listening">Listening…</string>
+
+    <!-- Legend and layout preview completion (Batch 9) -->
+    <string name="settings_layout_legend_email_suffix_off">No domain suggestions in the candidate bar</string>
+    <string name="settings_layout_preview_label">Layout</string>
+    <string name="settings_layout_preview_label_vertical">Layout</string>
+    <string name="settings_layout_preview_cd_layout"><xliff:g id="name">%1$s</xliff:g> layout</string>
+    <string name="settings_layout_preview_no_scheme">No current scheme</string>
+    <string name="settings_layout_preview_key_order_cd">Key arrangement: <xliff:g id="keys">%1$s</xliff:g></string>
 </resources>

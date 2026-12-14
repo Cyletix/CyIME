@@ -687,7 +687,7 @@ internal fun longPressDurationNoteText(
 internal fun longPressDurationNote(settings: com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences, cornerLongPress: Boolean): String {
     val letters = millisLabel(settings.scaledLongPressMs(com.kingzcheung.xime.ui.keyboard.LETTER_BUBBLE_LONG_PRESS_MS))
     val digits = millisLabel(settings.scaledLongPressMs(com.kingzcheung.xime.ui.keyboard.T9_DIGIT_LONG_PRESS_MS))
-    // 每种情况一整句字面量：界面英文表按整句匹配（en.tsv）。
+    // 仅纯 JVM 单测（LongPressDurationTest）调用，界面展示使用 longPressDurationNoteText。
     return if (cornerLongPress) {
         val corners = symbolLongPressLabel(settings.symbolLongPressSeconds)
         "长按输入角标 $corners 秒，字母键长按列表 $letters 秒，九键长按数字 $digits 秒。所有键盘共用；删除键连删、空格、候选和工具栏的长按另算" // i18n-allow

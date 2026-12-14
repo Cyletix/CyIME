@@ -173,4 +173,28 @@
     <string name="settings_about_release_notes_page_detail">Notes and installers for all versions</string>
     <string name="settings_about_release_notes_tag_current">Current version</string>
     <string name="settings_about_release_notes_tag_newer">Newer than current</string>
+
+    <!-- Launch ad easter egg (Batch 9) -->
+    <string name="settings_about_launch_ad_notice">★★★ URGENT SYSTEM NOTICE ★★★</string>
+    <string name="settings_about_launch_ad_won">Congratulations, you won!!</string>
+    <string name="settings_about_launch_ad_lucky">You are our 1,000,000th lucky user</string>
+    <string name="settings_about_launch_ad_first_prize">First prize</string>
+    <string name="settings_about_launch_ad_amount">¥999,999</string>
+    <string name="settings_about_launch_ad_tractor">Plus a free tractor</string>
+    <string name="settings_about_launch_ad_claim">C L A I M   N O W &gt;&gt;</string>
+    <string name="settings_about_launch_ad_spots">Only 3 spots left   Only 3 spots left</string>
+    <string name="settings_about_launch_ad_virus_title">VIRUS_WARNING.exe</string>
+    <string name="settings_about_launch_ad_infected">Your phone is infected!!!</string>
+    <string name="settings_about_launch_ad_virus_detail" formatted="false">99+ viruses found, only 1% memory left, battery is melting</string>
+    <string name="settings_about_launch_ad_scanning" formatted="false">Scanning… 87%</string>
+    <string name="settings_about_launch_ad_remove">Remove now</string>
+    <string name="settings_about_launch_ad_too_fast">Your phone is running too fast</string>
+    <string name="settings_about_launch_ad_slow_down">Tap the button below to slow it down</string>
+    <plurals name="settings_about_launch_ad_poked">
+        <item quantity="one">Tapped <xliff:g id="count">%1$d</xliff:g> time; nothing will happen</item>
+        <item quantity="other">Tapped <xliff:g id="count">%1$d</xliff:g> times; nothing will happen</item>
+    </plurals>
+    <string name="settings_about_launch_ad_ticker">9,999 people claimed today!!! Don\'t miss out!!!</string>
+    <string name="settings_about_launch_ad_disclaimer">Easter egg: this is a drawn fake ad. CyIME has no ads; this page doesn\'t go online or collect anything. You can turn it off in “About CyIME”.</string>
+    <string name="settings_about_launch_ad_skip_countdown">Skip <xliff:g id="seconds">%1$d</xliff:g></string>
 </resources>

@@ -827,4 +827,15 @@
     <string name="settings_smart_glide_upload_unconfirmed">接收端未确认上传（<xliff:g id="code">%1$d</xliff:g>）</string>
     <string name="settings_smart_glide_status">已上传 <xliff:g id="uploaded">%1$d</xliff:g> 条，待传 <xliff:g id="pending">%2$d</xliff:g> 条</string>
     <string name="settings_smart_glide_retry_action">重试上传</string>
+
+    <!-- 语音纠错与语音搜索补齐（Batch 9） -->
+    <string name="settings_smart_speech_correction_title">语音纠错</string>
+    <string name="settings_smart_speech_correction_summary">每行一条：错词 空格 正词。</string>
+    <string name="settings_smart_speech_correction_list_label">纠错词表</string>
+    <string name="settings_smart_speech_correction_list_hint" translatable="false">南崩 难绷\n塞伯朋克 赛博朋克</string>
+    <plurals name="settings_smart_speech_correction_count">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 条</item>
+    </plurals>
+    <string name="settings_smart_speech_xasr_title" translatable="false">X-ASR</string>
+    <string name="settings_smart_speech_models_title">语音模型</string>
 </resources>

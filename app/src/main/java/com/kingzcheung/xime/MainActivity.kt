@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
             android.os.SystemClock.uptimeMillis() - permissionAskedAt < NO_DIALOG_MS
         if (noDialog) {
             PermissionHelper.onSentToAppSettings()
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(this, "麦克风权限之前被拒绝过，请在设置的「权限」里允许麦克风", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.settings_misc_mic_denied_previously), Toast.LENGTH_LONG).show()
             try {
                 // Its own task: finishAndRemoveTask below must not take the settings page with it.
                 startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -151,9 +151,9 @@ class MainActivity : ComponentActivity() {
         } else {
             PermissionHelper.onRecordAudioResult(isGranted)
             if (isGranted) {
-                com.kingzcheung.xime.ui.i18n.UiToast.makeText(this, "麦克风权限已授权", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.settings_misc_mic_granted_toast), Toast.LENGTH_SHORT).show()
             } else {
-                com.kingzcheung.xime.ui.i18n.UiToast.makeText(this, "麦克风权限被拒绝，无法使用语音输入", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.settings_misc_mic_denied_toast), Toast.LENGTH_SHORT).show()
             }
         }
         finishAndRemoveTask()
@@ -192,7 +192,7 @@ class MainActivity : ComponentActivity() {
                 permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             } else {
                 PermissionHelper.onRecordAudioResult(true)
-                com.kingzcheung.xime.ui.i18n.UiToast.makeText(this, "麦克风权限已授权", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.settings_misc_mic_granted_toast), Toast.LENGTH_SHORT).show()
                 finishAndRemoveTask()
             }
             return
@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
 
         com.kingzcheung.xime.model.DefaultModelInstaller.start(applicationContext)
 
-        setContent { com.kingzcheung.xime.ui.i18n.ProvideUiTranslations {
+        setContent {
             val context = this
             val setupCompleted = SettingsPreferences.isSetupCompleted(context)
             var showWizard by remember { mutableStateOf(!setupCompleted) }
@@ -327,7 +327,7 @@ class MainActivity : ComponentActivity() {
                     com.kingzcheung.xime.ui.settings.LaunchAdEasterEgg(launchAdAllowed, blocked = showWizard || showGuide)
                 }
             }
-        }}
+        }
     }
     
     private fun handleSharedIntent(intent: Intent?) {
@@ -364,22 +364,22 @@ class MainActivity : ComponentActivity() {
                         val text = com.kingzcheung.xime.ui.settings.importContentText(this@MainActivity, result)
                         val msg = if (result.pendingPackageId != null) getString(
                             R.string.settings_extensions_import_confirm_in_page, text) else text
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
                     }
                 }
                 is ImportManager.ImportResult.Plugin -> {
                     com.kingzcheung.xime.plugin.core.runtime.PluginManager.loadEnabledPlugins()
                     launch(Dispatchers.Main) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(
+                        Toast.makeText(
                             this@MainActivity,
-                            "插件「${result.pluginInfo?.name}」安装成功",
+                            getString(R.string.settings_misc_plugin_installed_toast, result.pluginInfo?.name.orEmpty()),
                             Toast.LENGTH_LONG
                         ).show()
                     }
                 }
                 is ImportManager.ImportResult.Failed -> {
                     launch(Dispatchers.Main) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(
+                        Toast.makeText(
                             this@MainActivity,
                             getString(R.string.settings_extensions_model_import_failed_toast,
                                 com.kingzcheung.xime.ui.settings.importFailureText(this@MainActivity, result)),
@@ -389,7 +389,7 @@ class MainActivity : ComponentActivity() {
                 }
                 is ImportManager.ImportResult.Unsupported -> {
                     launch(Dispatchers.Main) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, "不支持的文件类型", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, getString(R.string.settings_misc_unsupported_file_type_toast), Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -421,12 +421,12 @@ class MainActivity : ComponentActivity() {
             }
             launch(Dispatchers.Main) {
                 if (result == null) {
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, "背景图导入失败", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.settings_misc_bg_import_failed_toast), Toast.LENGTH_LONG).show()
                 } else {
                     copyThemeConfigTemplate(result)
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(
+                    Toast.makeText(
                         this@MainActivity,
-                        "背景图已导入 rime/themes/$result，配置模板已复制到剪贴板",
+                        getString(R.string.settings_misc_bg_imported_toast, result),
                         Toast.LENGTH_LONG,
                     ).show()
                 }

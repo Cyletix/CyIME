@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -115,7 +115,7 @@ internal fun ShiftSyllableSplitLegend(on: Boolean) {
     val primary = MaterialTheme.colorScheme.primary
     ToggleRowLegend("shift-syllable-split-legend") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            LegendKey(if (on) "分词" else "⇧", mainColor = if (on) primary else null)
+            LegendKey(if (on) "分词" else "⇧", mainColor = if (on) primary else null) // i18n-allow
             LegendKey("z"); LegendKey("x")
         }
     }
@@ -173,7 +173,7 @@ internal fun CandidateExtraLegend(tag: String, code: String, words: List<String>
 @Composable
 internal fun DoublePinyinAbbreviationLegend(on: Boolean) {
     ToggleRowLegend("double-pinyin-abbreviation-legend") {
-        CandidateLine("wxzf", emptyList(), "微信支付".takeIf { on })
+        CandidateLine("wxzf", emptyList(), "微信支付".takeIf { on }) // i18n-allow
         if (!on) LegendCaption(stringResource(R.string.settings_dp_abbr_off_caption), active = false)
     }
 }
@@ -255,6 +255,6 @@ internal fun EmailSuffixLegend(on: Boolean) {
                 LegendAdded("163.com")
             }
         }
-        if (!on) LegendCaption("候选栏不给后缀", active = false)
+        if (!on) LegendCaption(stringResource(R.string.settings_layout_legend_email_suffix_off), active = false)
     }
 }

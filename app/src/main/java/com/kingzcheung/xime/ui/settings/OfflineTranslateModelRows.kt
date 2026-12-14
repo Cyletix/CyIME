@@ -23,7 +23,7 @@ import com.kingzcheung.xime.model.ModelManager
 import com.kingzcheung.xime.plugin.core.lua.OfflineTranslateHostApi
 import com.kingzcheung.xime.plugin.core.lua.OfflineTranslateStatus
 import com.kingzcheung.xime.translate.OfflineTranslation
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

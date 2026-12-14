@@ -221,4 +221,13 @@
     <string name="settings_misc_translate_failed"><xliff:g id="name">%1$s</xliff:g>：下载失败（<xliff:g id="reason">%2$s</xliff:g>），再点上面的按钮重试</string>
     <string name="settings_misc_translate_missing"><xliff:g id="name">%1$s</xliff:g>：没下载</string>
     <string name="settings_misc_translate_missing_size"><xliff:g id="name">%1$s</xliff:g>：没下载（约 <xliff:g id="size">%2$d</xliff:g> MB）</string>
+
+    <!-- MainActivity 权限与分享导入提示（Batch 9） -->
+    <string name="settings_misc_mic_denied_previously">麦克风权限之前被拒绝过，请在设置的「权限」里允许麦克风</string>
+    <string name="settings_misc_mic_granted_toast">麦克风权限已授权</string>
+    <string name="settings_misc_mic_denied_toast">麦克风权限被拒绝，无法使用语音输入</string>
+    <string name="settings_misc_plugin_installed_toast">插件「<xliff:g id="name">%1$s</xliff:g>」安装成功</string>
+    <string name="settings_misc_unsupported_file_type_toast">不支持的文件类型</string>
+    <string name="settings_misc_bg_import_failed_toast">背景图导入失败</string>
+    <string name="settings_misc_bg_imported_toast">背景图已导入 rime/themes/<xliff:g id="file">%1$s</xliff:g>，配置模板已复制到剪贴板</string>
 </resources>

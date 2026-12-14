@@ -56,7 +56,6 @@ import com.kingzcheung.xime.keyboard.ToolbarButton
 import com.kingzcheung.xime.keyboard.ToolbarButtonItem
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.SettingsPreferences
-import com.kingzcheung.xime.ui.i18n.tr
 import com.kingzcheung.xime.ui.keyboard.LocalEdgeButtonStrength
 import com.kingzcheung.xime.ui.keyboard.ToolbarButtonIcon
 import com.kingzcheung.xime.ui.keyboard.candidateDividerColor
@@ -189,22 +188,20 @@ private fun glyphIcon(ch: Char): ImageVector? = when (ch) {
 }
 
 /**
- * 一行字，里面的 ‹ ▾ ⌄ × ⊗ 换成候选栏上的图标。先整句翻译（en.tsv 里整句一条），再换图标；
- * 读屏和测试读到的仍是原来的字符。
+ * 一行字，里面的 ‹ ▾ ⌄ × ⊗ 换成候选栏上的图标；读屏和测试读到的仍是原来的字符。
  */
 @Composable
 internal fun GlyphText(
-    zh: String,
+    text: String,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     fontWeight: FontWeight? = null,
 ) {
-    val shown = tr(zh)
     val tint = color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } }
     val icons = HashMap<String, InlineTextContent>()
-    val text = buildAnnotatedString {
-        for (ch in shown) {
+    val annotated = buildAnnotatedString {
+        for (ch in text) {
             val icon = glyphIcon(ch)
             if (icon == null) { append(ch); continue }
             val id = "glyph-$ch"
@@ -216,7 +213,7 @@ internal fun GlyphText(
             }
         }
     }
-    androidx.compose.material3.Text(text, modifier, color = tint, style = style, fontWeight = fontWeight, inlineContent = icons)
+    androidx.compose.material3.Text(annotated, modifier, color = tint, style = style, fontWeight = fontWeight, inlineContent = icons)
 }
 
 /**
@@ -250,7 +247,7 @@ internal fun CandidateModeCard(
         androidx.compose.foundation.layout.Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                com.kingzcheung.xime.ui.i18n.Text(name, style = MaterialTheme.typography.titleMedium,
+                androidx.compose.material3.Text(name, style = MaterialTheme.typography.titleMedium,
                     color = if (selected) primary else onSurface, maxLines = 1)
                 // 11-25 他：默认适合三键导航；右侧收起也是给全面屏这种返回不好按的。两张全面屏的卡用后半句分开。
                 val tagRes = when (mode) {
@@ -259,7 +256,7 @@ internal fun CandidateModeCard(
                     com.kingzcheung.xime.settings.CandidateRightKey.HIDE -> R.string.settings_layout_mode_tag_hide
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    com.kingzcheung.xime.ui.i18n.Text(stringResource(tagRes), style = MaterialTheme.typography.labelMedium,
+                    androidx.compose.material3.Text(stringResource(tagRes), style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 androidx.compose.material3.RadioButton(selected = selected, onClick = null)
