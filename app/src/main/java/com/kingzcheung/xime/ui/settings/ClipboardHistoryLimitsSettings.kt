@@ -6,7 +6,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,11 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.clipboard.CLIPBOARD_IMAGE_CACHE_MB_OPTIONS
 import com.kingzcheung.xime.clipboard.ClipboardHistoryLimits
 import com.kingzcheung.xime.clipboard.ClipboardImages
-import com.kingzcheung.xime.clipboard.clipboardImageCacheMbLabel
 import com.kingzcheung.xime.clipboard.ClipboardManager
 import com.kingzcheung.xime.clipboard.ClipboardRetention
 import kotlinx.coroutines.Dispatchers
@@ -59,20 +61,27 @@ internal fun ClipboardHistoryLimitsSetting() {
     val textCount by manager.unpinnedCount.collectAsState()
     var imageBytes by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(imageMb) { imageBytes = withContext(Dispatchers.IO) { runCatching { images.cacheUsedBytes() }.getOrNull() } }
-    SettingsSection(title = "保存", searchKey = "历史记录", content = {
+    // 分段按钮的每格文案：不在 lambda 里取资源（label 是普通函数），先按档位算好。
+    val countLabels = ClipboardRetention.COUNT_OPTIONS.associateWith { clipboardCountLabel(it) }
+    val dayLabels = ClipboardRetention.DAY_OPTIONS.associateWith { clipboardDaysLabel(it) }
+    val mbLabels = CLIPBOARD_IMAGE_CACHE_MB_OPTIONS.associateWith { clipboardImageCacheMbLabel(it) }
+    SettingsSection(titleRes = R.string.settings_clipboard_history_section, searchKey = SettingsAnchors.ClipboardHistorySection, content = {
         Text(clipboardUsageLine(textCount, imageBytes), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp).testTag("clipboard-usage"))
-        SettingsChoiceRow("数量上限", "超出时删最早的，固定和分组的不算") {
-            SettingsSegmented(ClipboardRetention.COUNT_OPTIONS, shown.maxCount, ::shortCountLabel, "clipboard-max-count",
-                enabled = limits != null) { choose(shown.copy(maxCount = it)) }
+        SettingsChoiceRow(R.string.settings_clipboard_max_count_title, R.string.settings_clipboard_max_count_summary,
+            searchKey = SettingsAnchors.ClipboardMaxCount) {
+            SettingsSegmented(ClipboardRetention.COUNT_OPTIONS, shown.maxCount, { countLabels.getValue(it) },
+                "clipboard-max-count", enabled = limits != null) { choose(shown.copy(maxCount = it)) }
         }
-        SettingsChoiceRow("保留时间", "到期自动删，固定和分组的保留") {
-            SettingsSegmented(ClipboardRetention.DAY_OPTIONS, shown.keepDays, ClipboardRetention::daysLabel, "clipboard-keep-days",
-                enabled = limits != null) { choose(shown.copy(keepDays = it)) }
+        SettingsChoiceRow(R.string.settings_clipboard_keep_days_title, R.string.settings_clipboard_keep_days_summary,
+            searchKey = SettingsAnchors.ClipboardKeepDays) {
+            SettingsSegmented(ClipboardRetention.DAY_OPTIONS, shown.keepDays, { dayLabels.getValue(it) },
+                "clipboard-keep-days", enabled = limits != null) { choose(shown.copy(keepDays = it)) }
         }
-        SettingsChoiceRow("图片占用上限", "超出时删最早的图片，固定的保留") {
-            SettingsSegmented(CLIPBOARD_IMAGE_CACHE_MB_OPTIONS, imageMb, ::clipboardImageCacheMbLabel, "clipboard-image-cache") {
+        SettingsChoiceRow(R.string.settings_clipboard_image_cache_title, R.string.settings_clipboard_image_cache_summary,
+            searchKey = SettingsAnchors.ClipboardImageCache) {
+            SettingsSegmented(CLIPBOARD_IMAGE_CACHE_MB_OPTIONS, imageMb, { mbLabels.getValue(it) }, "clipboard-image-cache") {
                 imageMb = it
                 images.setCacheLimitMb(it)
             }
@@ -81,23 +90,10 @@ internal fun ClipboardHistoryLimitsSetting() {
     pending?.let { (next, removed) ->
         AlertDialog(
             onDismissRequest = { pending = null },
-            title = { Text("删掉 $removed 条记录？") },
-            text = { Text("按新设置，较早的 $removed 条历史记录会被删掉，固定和分组的保留。") },
-            confirmButton = { Button(onClick = { pending = null; save(next) }) { Text("删除") } },
-            dismissButton = { OutlinedButton(onClick = { pending = null }) { Text("取消") } },
+            title = { Text(pluralStringResource(R.plurals.settings_clipboard_delete_title, removed, removed)) },
+            text = { Text(pluralStringResource(R.plurals.settings_clipboard_delete_body, removed, removed)) },
+            confirmButton = { Button(onClick = { pending = null; save(next) }) { Text(stringResource(R.string.common_action_delete)) } },
+            dismissButton = { OutlinedButton(onClick = { pending = null }) { Text(stringResource(R.string.common_action_cancel)) } },
         )
     }
 }
-
-/** 「保存」顶上那句：现在存了几条文字、图片占多大（还没读到就只说文字）。 */
-internal fun clipboardUsageLine(textCount: Int, imageBytes: Long?): String {
-    val text = "现在存着 ${textCount.coerceAtLeast(0)} 条未固定的文字"
-    val mb = imageBytes ?: return text
-    val size = if (mb >= 1024L * 1024 * 1024) "%.1f GB".format(mb / (1024.0 * 1024 * 1024))
-        else "${(mb + 512 * 1024) / (1024 * 1024)} MB"
-    return "$text，图片占 $size"
-}
-
-/** 分段按钮一格放得下的叫法：「1000」不带「条」，「不限」照旧。 */
-private fun shortCountLabel(count: Int): String =
-    if (count == ClipboardRetention.UNLIMITED) "不限" else count.toString()

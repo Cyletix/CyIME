@@ -11,7 +11,6 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -34,6 +34,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.RGBLuminanceSource
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.camera.CameraLuminance
 import com.kingzcheung.xime.camera.CameraPreviewSession
 import com.kingzcheung.xime.clipboard.sync.PairingQrDecoder
@@ -49,7 +50,7 @@ internal fun WindowsPairingScanner(onDismiss: () -> Unit, onCode: (String) -> Un
     val scope = rememberCoroutineScope()
     fun cameraAllowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     var allowed by remember { mutableStateOf(cameraAllowed()) }
-    var message by remember { mutableStateOf("对准电脑 CyIME 的配对二维码，识别后自动连接") }
+    var message by remember { mutableStateOf<Int?>(null) }
     var importing by remember { mutableStateOf(false) }
     var torch by remember { mutableStateOf(false) }
     var hasFlash by remember { mutableStateOf(false) }
@@ -62,9 +63,9 @@ internal fun WindowsPairingScanner(onDismiss: () -> Unit, onCode: (String) -> Un
         when (result) {
             is PairingQrDecoder.Result.PairingCode -> if (delivered.compareAndSet(false, true)) latestCode(result.text)
             is PairingQrDecoder.Result.RelayCode -> if (delivered.compareAndSet(false, true)) latestCode(result.text)
-            PairingQrDecoder.Result.OtherCode -> message = "已识别二维码，但不是 CyIME 配对码；请打开电脑的“手机与电脑互联”"
-            PairingQrDecoder.Result.InvalidPairingCode -> message = "配对码格式不完整或版本不支持，请在电脑刷新二维码"
-            null -> if (fromImage) message = "图片中未识别到二维码，请保留完整二维码和四周白边"
+            PairingQrDecoder.Result.OtherCode -> message = R.string.settings_clipboard_sync_scan_not_pairing
+            PairingQrDecoder.Result.InvalidPairingCode -> message = R.string.settings_clipboard_sync_scan_invalid
+            null -> if (fromImage) message = R.string.settings_clipboard_sync_scan_no_qr_in_image
         }
     }
     val latestAccept by rememberUpdatedState<(PairingQrDecoder.Result?) -> Unit>({ accept(it) })
@@ -105,8 +106,9 @@ internal fun WindowsPairingScanner(onDismiss: () -> Unit, onCode: (String) -> Un
         Surface(Modifier.widthIn(max = 640.dp).fillMaxWidth(.94f).fillMaxHeight(.85f)
             .testTag("pairing-scanner"), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("扫码连接", style = MaterialTheme.typography.titleLarge)
-                Text(if (importing) "正在识别图片…" else message, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.settings_clipboard_sync_scan_title), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(message ?: if (importing) R.string.settings_clipboard_sync_scan_reading_image
+                    else R.string.settings_clipboard_sync_scan_hint), style = MaterialTheme.typography.bodyMedium)
                 Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
                     if (allowed && !importing) {
                         val previewView = remember { PreviewView(context).apply {
@@ -127,7 +129,8 @@ internal fun WindowsPairingScanner(onDismiss: () -> Unit, onCode: (String) -> Un
                             drawRect(Color.Black.copy(alpha = .28f), Offset(left + edge, top), DrawSize(left, edge))
                             drawRect(accent, Offset(left, top), DrawSize(edge, edge), style = Stroke(2.dp.toPx()))
                         }
-                        Text("靠近二维码 · 点画面对焦", color = Color.White, style = MaterialTheme.typography.labelMedium,
+                        Text(stringResource(R.string.settings_clipboard_sync_scan_framing), color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
                         if (viewSize.width > 0 && viewSize.height > 0) DisposableEffect(owner, previewView, viewSize, retry) {
                             val active = AtomicBoolean(true)
@@ -152,22 +155,30 @@ internal fun WindowsPairingScanner(onDismiss: () -> Unit, onCode: (String) -> Un
                                     if (result != null) main.execute { if (active.get()) latestAccept(result) }
                                 }
                             }, onError = {
-                                cameraFailed = true; message = "相机无法启动，请重试或从图片识别"
+                                cameraFailed = true; message = R.string.settings_clipboard_sync_scan_camera_failed
                             }, onReady = { flash -> hasFlash = flash; session?.setTorch(torch) })
                             session = camera
                             onDispose { active.set(false); camera.close(); session = null; hasFlash = false }
                         }
                         LaunchedEffect(torch, session) { session?.setTorch(torch) }
                     } else if (!allowed) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("扫码需要相机权限")
-                        TextButton(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text("允许相机") }
+                        Text(stringResource(R.string.settings_clipboard_sync_scan_need_permission))
+                        TextButton(onClick = { permission.launch(Manifest.permission.CAMERA) }) {
+                            Text(stringResource(R.string.settings_clipboard_sync_scan_allow_camera))
+                        }
                     } else CircularProgressIndicator(Modifier.align(Alignment.Center))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(enabled = !importing, onClick = { gallery.launch("image/*") }) { Text("从图片识别") }
-                    if (cameraFailed) TextButton(onClick = { retry++ }) { Text("重试") }
-                    else if (hasFlash) TextButton(onClick = { torch = !torch }) { Text(if (torch) "关灯" else "开灯") }
-                    TextButton(onClick = onDismiss) { Text("关闭") }
+                    TextButton(enabled = !importing, onClick = { gallery.launch("image/*") }) {
+                        Text(stringResource(R.string.settings_clipboard_sync_scan_from_image))
+                    }
+                    if (cameraFailed) TextButton(onClick = { retry++ }) {
+                        Text(stringResource(R.string.common_action_retry))
+                    } else if (hasFlash) TextButton(onClick = { torch = !torch }) {
+                        Text(stringResource(if (torch) R.string.settings_clipboard_sync_scan_torch_off
+                        else R.string.settings_clipboard_sync_scan_torch_on))
+                    }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_action_close)) }
                 }
             }
         }

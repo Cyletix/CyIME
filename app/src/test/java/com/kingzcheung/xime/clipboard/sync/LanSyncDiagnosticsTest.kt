@@ -23,7 +23,7 @@ class LanSyncDiagnosticsTest {
             LocalLanInfo(hasWifiOrLan = false, ipv4Addresses = emptyList()),
         )
         assertEquals("手机未连接 Wi-Fi", noWifi.summary)
-        assertTrue(noWifi.hint.contains("移动数据"))
+        assertEquals(LanSyncHint.NO_WIFI, noWifi.hint)
         assertTrue(noWifi.suggestWebDav)
 
         val mismatch = LanSyncDiagnostics.diagnose(
@@ -32,7 +32,7 @@ class LanSyncDiagnosticsTest {
             LocalLanInfo(hasWifiOrLan = true, ipv4Addresses = listOf("172.18.33.80" to 17)),
         )
         assertEquals("不在同一网段或电脑已换地址", mismatch.summary)
-        assertTrue(mismatch.hint.contains("通过网盘同步"))
+        assertEquals(LanSyncHint.SUBNET_MISMATCH, mismatch.hint)
         assertTrue(mismatch.suggestWebDav)
     }
 
@@ -46,6 +46,7 @@ class LanSyncDiagnosticsTest {
             sameLan,
         )
         assertEquals("电脑未响应同步端口", refused.summary)
+        assertEquals(LanSyncHint.PC_NOT_RUNNING, refused.hint)
         assertFalse(refused.suggestWebDav)
 
         val timeout = LanSyncDiagnostics.diagnose(
@@ -54,8 +55,7 @@ class LanSyncDiagnosticsTest {
             sameLan,
         )
         assertEquals("连接超时或被网络拦截", timeout.summary)
-        assertTrue(timeout.hint.contains("设备隔离"))
-        assertTrue(timeout.hint.contains("公用网络"))
+        assertEquals(LanSyncHint.NETWORK_BLOCKED, timeout.hint)
         assertTrue(timeout.suggestWebDav)
     }
 
@@ -63,7 +63,7 @@ class LanSyncDiagnosticsTest {
         val sameLan = LocalLanInfo(hasWifiOrLan = true, ipv4Addresses = listOf("172.18.33.80" to 17))
         val ssl = LanSyncDiagnostics.diagnose(SSLHandshakeException("电脑证书已变化，请重新配对"), pc.origin, sameLan)
         assertEquals("电脑证书已变化，请重新配对", ssl.summary)
-        assertTrue(ssl.hint.contains("重新扫码"))
+        assertEquals(LanSyncHint.CERT_CHANGED, ssl.hint)
         assertFalse(ssl.suggestWebDav)
 
         val transfer = LanSyncDiagnostics.diagnose(WindowsSecureTransport.TransferFailure(401), pc.origin, sameLan)

@@ -1,0 +1,365 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- 剪贴板设置页 -->
+    <string name="settings_clipboard_look_section">外观</string>
+    <string name="settings_clipboard_paste_section">粘贴</string>
+    <string name="settings_clipboard_history_section">保存</string>
+    <string name="settings_clipboard_privacy_section">隐私</string>
+    <string name="settings_clipboard_sync_section">同步与备份</string>
+
+    <!-- 外观与预览 -->
+    <string name="settings_clipboard_layout_title">排列</string>
+    <string name="settings_clipboard_layout_summary_list">一条一行，图片排成一排左右滑</string>
+    <string name="settings_clipboard_layout_summary_grid">按宽度分几列，长文字多露几行</string>
+    <string name="settings_clipboard_layout_option_list">列表</string>
+    <string name="settings_clipboard_layout_option_grid">平铺</string>
+    <string name="settings_clipboard_preview_lines_title">列表文字预览</string>
+    <string name="settings_clipboard_preview_lines_summary_auto">按当前卡片高度和字号自动多行显示</string>
+    <plurals name="settings_clipboard_preview_lines_summary">
+        <item quantity="other">每条记录最多显示 <xliff:g id="lines">%1$d</xliff:g> 行，短内容仍只占一行</item>
+    </plurals>
+    <string name="settings_clipboard_preview_lines_option_auto">自动</string>
+    <plurals name="settings_clipboard_preview_lines_option">
+        <item quantity="other"><xliff:g id="lines">%1$d</xliff:g> 行</item>
+    </plurals>
+    <string name="settings_clipboard_text_size_title">文字大小</string>
+    <string name="settings_clipboard_text_size_summary">只改剪贴板里的字，候选和按键不变</string>
+    <string name="settings_clipboard_text_size_standard">标准</string>
+    <string name="settings_clipboard_text_size_large">较大</string>
+    <string name="settings_clipboard_text_size_big">大</string>
+    <string name="settings_clipboard_text_size_huge">特大</string>
+    <string name="settings_clipboard_recent_images_title">最近图片</string>
+    <string name="settings_clipboard_recent_images_summary_off">只显示复制过的图片</string>
+    <string name="settings_clipboard_recent_images_summary_screenshots">刚截的图不用复制，直接能贴</string>
+    <string name="settings_clipboard_recent_images_summary_photos">截图和相册里最新的照片都直接能贴</string>
+    <string name="settings_clipboard_recent_images_option_off">不显示</string>
+    <string name="settings_clipboard_recent_images_option_screenshots">截图</string>
+    <string name="settings_clipboard_recent_images_option_photos">截图和照片</string>
+    <string name="settings_clipboard_groups_title">剪贴板分组</string>
+    <string name="settings_clipboard_groups_summary">分类和自建分组</string>
+    <plurals name="settings_clipboard_groups_count">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 个</item>
+    </plurals>
+
+    <!-- 面板预览 -->
+    <string name="settings_clipboard_preview_content_desc">剪贴板预览</string>
+    <string name="settings_clipboard_preview_tab_all">全部</string>
+    <string name="settings_clipboard_preview_tab_text">文字</string>
+    <string name="settings_clipboard_preview_tab_links">链接</string>
+    <string name="settings_clipboard_preview_tab_images">图片</string>
+    <string name="settings_clipboard_preview_screenshot">截图</string>
+    <string name="settings_clipboard_preview_photo">照片</string>
+
+    <!-- 保存 -->
+    <plurals name="settings_clipboard_usage_text">
+        <item quantity="other">现在存着 <xliff:g id="count">%1$d</xliff:g> 条未固定的文字</item>
+    </plurals>
+    <string name="settings_clipboard_usage_images">%1$s，图片占 %2$s</string>
+    <string name="settings_clipboard_max_count_title">数量上限</string>
+    <string name="settings_clipboard_max_count_summary">超出时删最早的，固定和分组的不算</string>
+    <string name="settings_clipboard_keep_days_title">保留时间</string>
+    <string name="settings_clipboard_keep_days_summary">到期自动删，固定和分组的保留</string>
+    <string name="settings_clipboard_image_cache_title">图片占用上限</string>
+    <string name="settings_clipboard_image_cache_summary">超出时删最早的图片，固定的保留</string>
+    <string name="settings_clipboard_count_unlimited">不限</string>
+    <string name="settings_clipboard_days_never">不过期</string>
+    <plurals name="settings_clipboard_days_label">
+        <item quantity="other"><xliff:g id="days">%1$d</xliff:g> 天</item>
+    </plurals>
+    <plurals name="settings_clipboard_delete_title">
+        <item quantity="other">删掉 <xliff:g id="count">%1$d</xliff:g> 条记录？</item>
+    </plurals>
+    <plurals name="settings_clipboard_delete_body">
+        <item quantity="other">按新设置，较早的 <xliff:g id="count">%1$d</xliff:g> 条历史记录会被删掉，固定和分组的保留。</item>
+    </plurals>
+
+    <!-- 粘贴 -->
+    <string name="settings_clipboard_keep_bar_title">退格不删建议条</string>
+    <string name="settings_clipboard_keep_bar_summary">框里有字时退格只删字，同音字优先，框空了才收起建议条；验证码建议条常驻 10 秒</string>
+    <string name="settings_clipboard_show_in_bar_title">候选栏显示刚复制的内容</string>
+    <string name="settings_clipboard_show_in_bar_summary">复制后打开键盘，候选栏先给出这条</string>
+    <string name="settings_clipboard_close_after_paste_title">上屏后自动关闭剪贴板</string>
+    <string name="settings_clipboard_close_after_paste_summary">关掉后可以连续粘贴多条</string>
+    <string name="settings_clipboard_paste_to_top_title">粘贴后移到最前</string>
+    <string name="settings_clipboard_paste_to_top_summary">点一条记录上屏后，这条排到最前面</string>
+
+    <!-- 验证码 -->
+    <string name="settings_clipboard_verification_section">验证码</string>
+    <string name="settings_clipboard_sms_code_title">新短信验证码自动复制</string>
+    <string name="settings_clipboard_sms_code_summary">只复制新短信里的验证码，不读历史短信、不进剪贴板历史，10 分钟后删除</string>
+    <string name="settings_clipboard_sms_not_received">开启后还没收到过新短信。</string>
+    <string name="settings_clipboard_sms_blocked_hint">收到验证码短信后这里没有变化，就是短信没送到 CyIME：多半是系统的「验证码保护」拦下了（小米、华为、荣耀、OPPO、vivo 等默认开着），在系统短信或隐私设置里关掉它。</string>
+    <string name="settings_clipboard_sms_permission_denied">未获得短信权限。在系统设置 → 应用 → CyIME → 权限里允许接收短信，再回到这里。</string>
+    <string name="settings_clipboard_sms_receive_recognized">最近收到短信：%1$s，认出了验证码</string>
+    <string name="settings_clipboard_sms_receive_unrecognized">最近收到短信：%1$s，里面没认出验证码</string>
+    <string name="settings_clipboard_sms_code_recognized">最近认出验证码：%1$s</string>
+    <string name="settings_clipboard_sms_send_title">验证码发到其他设备</string>
+    <string name="settings_clipboard_sms_send_summary">只发给已配对的设备，不进历史，3 分钟后清除</string>
+    <string name="settings_clipboard_sms_send_lock_sms">需先打开「新短信验证码自动复制」</string>
+    <string name="settings_clipboard_sms_send_lock_sync">需先在「剪贴板同步」里打开同步</string>
+    <string name="settings_clipboard_sms_send_none">开启后还没有发送过验证码（仅通过局域网直连发送，不经网盘）。</string>
+    <string name="settings_clipboard_sms_send_delivered">最近发送验证码：%1$s，已发到其他设备</string>
+    <string name="settings_clipboard_sms_send_failed">最近发送验证码失败（%1$s）：%2$s</string>
+    <string name="settings_clipboard_sms_send_failed_fallback">最近发送验证码失败（%1$s）：未能连上对端设备</string>
+
+    <!-- 敏感内容 -->
+    <string name="settings_clipboard_sensitive_section">敏感内容</string>
+    <string name="settings_clipboard_sensitive_title">记录密码等敏感内容</string>
+    <string name="settings_clipboard_sensitive_summary">复制的密码也记下来，显示成圆点，1 小时后自动删除</string>
+    <string name="settings_clipboard_sensitive_dialog_title">记录密码等敏感内容？</string>
+    <string name="settings_clipboard_sensitive_dialog_body">密码将保存在本机剪贴板历史中。任何能解锁设备的人都可以长按查看密码。</string>
+    <string name="settings_clipboard_sensitive_dialog_confirm">打开</string>
+
+    <!-- 同步与备份 -->
+    <string name="settings_clipboard_sync_title">剪贴板同步</string>
+    <string name="settings_clipboard_sync_summary">扫码连接电脑、手机或平板</string>
+
+    <!-- 同步页 -->
+    <string name="settings_clipboard_sync_advanced_show">备用：手动连接与其他服务</string>
+    <string name="settings_clipboard_sync_advanced_hide">收起手动连接与其他服务</string>
+    <string name="settings_clipboard_sync_advanced_hint">连电脑、手机或平板，用上面的「扫码连接」。</string>
+    <string name="settings_clipboard_sync_services_section">同步服务</string>
+    <string name="settings_clipboard_sync_services_preparing">正在准备同步服务…</string>
+    <string name="settings_clipboard_sync_plugin_not_started">插件没有启动，到已安装的插件里查看。</string>
+    <string name="settings_clipboard_sync_enable_failed">无法启用服务，稍后再试。</string>
+    <string name="settings_clipboard_sync_webdav_section" translatable="false">WebDAV</string>
+    <string name="settings_clipboard_sync_webdav_title">WebDAV 同步与备份</string>
+    <string name="settings_clipboard_sync_webdav_summary">网盘账户用于跨网络同步和云端备份</string>
+    <string name="settings_clipboard_sync_webdav_configured">已填</string>
+    <string name="settings_clipboard_sync_manage_services">管理其他同步服务</string>
+    <string name="settings_clipboard_sync_enable_section">同步开关</string>
+    <string name="settings_clipboard_sync_enable_title">启用所选服务</string>
+    <string name="settings_clipboard_sync_enable_summary">开启后剪贴板文字会发送到所选服务</string>
+    <string name="settings_clipboard_sync_select_first">先选同步服务，再完成连接配置。</string>
+    <string name="settings_clipboard_sync_pull_section">自动拉取</string>
+    <string name="settings_clipboard_sync_pull_title">拉取间隔</string>
+    <string name="settings_clipboard_sync_pull_summary">打开键盘时，离上次同步超过这么久就重新拉取</string>
+    <plurals name="settings_clipboard_sync_pull_option">
+        <item quantity="other"><xliff:g id="seconds">%1$d</xliff:g> 秒</item>
+    </plurals>
+    <string name="settings_clipboard_sync_keep_pulling_title">键盘开着时也拉取</string>
+    <string name="settings_clipboard_sync_keep_pulling_summary">按上面的间隔反复拉，请求会变多</string>
+
+    <!-- 设备同步 -->
+    <string name="settings_clipboard_sync_devices_section">连接状态</string>
+    <string name="settings_clipboard_sync_devices_hint_auto">自动查找同一 Wi-Fi 下的电脑，首次连接要核对连接码。</string>
+    <plurals name="settings_clipboard_sync_devices_hint_paused">
+        <item quantity="other">已记住 <xliff:g id="count">%1$d</xliff:g> 台设备；本机同步已暂停，可在下方开启。</item>
+    </plurals>
+    <plurals name="settings_clipboard_sync_devices_hint_many">
+        <item quantity="other">已记住 <xliff:g id="count">%1$d</xliff:g> 台设备，自动连接当前网络里能连上的那台。</item>
+    </plurals>
+    <string name="settings_clipboard_sync_devices_hint_saved">已记住 %1$s，设备可用时自动重连。</string>
+    <string name="settings_clipboard_sync_devices_code_title">%1$s · 连接码</string>
+    <string name="settings_clipboard_sync_devices_code_hint">和电脑上显示的连接码一致再确认。</string>
+    <string name="settings_clipboard_sync_devices_confirm">确认连接</string>
+    <string name="settings_clipboard_sync_devices_save_failed">连接保存失败，重试一次。</string>
+    <string name="settings_clipboard_sync_devices_mine_section">我的设备</string>
+    <string name="settings_clipboard_sync_devices_state_syncing">正在同步</string>
+    <string name="settings_clipboard_sync_devices_state_active_offline">当前选用 · 暂未连通</string>
+    <string name="settings_clipboard_sync_devices_state_reachable">可连接</string>
+    <string name="settings_clipboard_sync_devices_state_other_network">不在当前网络</string>
+    <string name="settings_clipboard_sync_devices_state_saved">已记住</string>
+    <string name="settings_clipboard_sync_devices_use">改用</string>
+    <string name="settings_clipboard_sync_devices_unpair">取消配对</string>
+    <string name="settings_clipboard_sync_devices_sync_title">同步剪贴板</string>
+    <string name="settings_clipboard_sync_devices_sync_summary">自动同步复制的文字，暂不同步图片。</string>
+    <string name="settings_clipboard_sync_devices_reconnect">重新连接</string>
+    <string name="settings_clipboard_sync_devices_connect_section">连接电脑或手机</string>
+    <string name="settings_clipboard_sync_devices_add_section">添加设备</string>
+    <string name="settings_clipboard_sync_devices_scan">扫码连接</string>
+    <string name="settings_clipboard_sync_devices_scan_hint">电脑：在电脑上选“使用二维码连接”再扫。手机、平板：在它的「让其他手机或平板连接本机」里点「显示连接二维码」再扫。</string>
+    <string name="settings_clipboard_sync_devices_scan_hint_more">扫码可以再添加一台设备；手机、平板的二维码在它的「让其他手机或平板连接本机」里。</string>
+    <string name="settings_clipboard_sync_devices_connect_peer">连接 %1$s</string>
+    <string name="settings_clipboard_sync_devices_search_again">重新查找附近电脑</string>
+    <string name="settings_clipboard_sync_device_name_fallback">CyIME 设备</string>
+
+    <!-- 同步状态行与失败提示 -->
+    <string name="settings_clipboard_sync_status_searching">正在寻找附近电脑</string>
+    <string name="settings_clipboard_sync_status_searching_hint">正在寻找附近电脑 · 请在 Windows CyIME 开启手机互联，并连接同一 Wi-Fi</string>
+    <string name="settings_clipboard_sync_status_searching_again">正在重新寻找附近电脑…</string>
+    <string name="settings_clipboard_sync_status_discovery_failed">附近设备发现失败（%1$s），正在重试；也可以扫码连接</string>
+    <string name="settings_clipboard_sync_status_discovery_start_failed">无法开始发现，正在重试；请检查局域网连接</string>
+    <string name="settings_clipboard_sync_status_address_unresolved">发现电脑但无法解析地址，请更新电脑端或使用扫码连接</string>
+    <string name="settings_clipboard_sync_status_credentials_unreadable">配对凭据无法读取，请重新配对；原记录已保留</string>
+    <string name="settings_clipboard_sync_status_paired">已配对 %1$s，同网自动重连</string>
+    <plurals name="settings_clipboard_sync_status_paired_many">
+        <item quantity="other">已配对 <xliff:g id="count">%1$d</xliff:g> 台设备，同网自动重连</item>
+    </plurals>
+    <string name="settings_clipboard_sync_status_paired_checking">已配对 %1$s，正在检查连接…</string>
+    <string name="settings_clipboard_sync_status_connecting">正在连接 %1$s…</string>
+    <string name="settings_clipboard_sync_status_connecting_qr">正在连接二维码中的电脑…</string>
+    <string name="settings_clipboard_sync_status_connected">已连接 %1$s · 电脑允许双向同步</string>
+    <string name="settings_clipboard_sync_status_connected_paused">已连接 %1$s · 电脑已暂停同步</string>
+    <string name="settings_clipboard_sync_status_connected_computer_only">已连接 %1$s · 电脑仅允许电脑 → 手机</string>
+    <string name="settings_clipboard_sync_status_connected_phone_only">已连接 %1$s · 电脑仅允许手机 → 电脑</string>
+    <string name="settings_clipboard_sync_status_not_connected">%1$s 暂未连通</string>
+    <string name="settings_clipboard_sync_status_save_failed">已连接 %1$s，新地址保存失败；稍后自动重试</string>
+    <string name="settings_clipboard_sync_status_switched">%1$s 不在当前网络，已切换到 %2$s</string>
+    <string name="settings_clipboard_sync_status_pairing_cancelled">已取消连接，可重新选择电脑或扫码连接</string>
+    <string name="settings_clipboard_sync_status_forgotten">已取消 %1$s，请在对方设备列表移除此手机以撤销授权</string>
+    <string name="settings_clipboard_sync_status_disconnected">已断开，请在对方设备列表移除此手机以撤销授权</string>
+    <string name="settings_clipboard_sync_status_qr_invalid">二维码无效，刷新电脑二维码后再试</string>
+    <string name="settings_clipboard_sync_status_qr_expired">二维码已过期，请刷新电脑二维码</string>
+    <string name="settings_clipboard_sync_status_qr_failed">二维码过期或配对失败（%1$s），请刷新电脑二维码</string>
+    <string name="settings_clipboard_sync_status_too_many_devices">最多保存 %1$s 台设备，请先取消一台再添加</string>
+    <string name="settings_clipboard_sync_status_waiting_code">等待电脑响应，请核对自己电脑上的连接码</string>
+    <string name="settings_clipboard_sync_status_peer_ready">对方已响应；请核对自己电脑上显示的连接码，再在此确认</string>
+    <string name="settings_clipboard_sync_status_peer_unreachable">连不上这台电脑：可能是电脑当前网络为「公用网络」被防火墙拦截，或校园/研究室 Wi-Fi 开启了设备隔离。可在电脑改为「专用网络」重试，或改用下方「通过网盘同步」</string>
+    <string name="settings_clipboard_sync_status_peer_rejected">电脑未允许连接（%1$s），请开启加密连接和附近发现</string>
+    <string name="settings_clipboard_sync_status_peer_cert_changed">电脑证书已变化，请重新配对</string>
+    <string name="settings_clipboard_sync_status_pairing_timeout">连接确认已超时，请重新选择电脑或扫码连接</string>
+    <string name="settings_clipboard_sync_status_connect_failed">无法连接电脑</string>
+    <string name="settings_clipboard_sync_status_host_on">已开启，同一 Wi-Fi 的其他设备可连接本机</string>
+    <string name="settings_clipboard_sync_status_host_failed">无法开启本机连接，请稍后重试</string>
+    <string name="settings_clipboard_sync_status_host_no_wifi">未连接 Wi-Fi，无法显示二维码</string>
+    <string name="settings_clipboard_sync_status_host_connected">已连接 %1$s</string>
+    <string name="settings_clipboard_sync_status_relay_off">未开启</string>
+    <string name="settings_clipboard_sync_status_relay_wait">已开启，等打开键盘时连接网盘</string>
+    <string name="settings_clipboard_sync_status_relay_connected">已连接网盘</string>
+    <string name="settings_clipboard_sync_status_relay_uploaded">已上传到网盘</string>
+    <string name="settings_clipboard_sync_status_relay_fetched">已从网盘取回新内容</string>
+    <string name="settings_clipboard_sync_status_relay_ready">网盘已连通</string>
+    <string name="settings_clipboard_sync_status_relay_error_network">网盘同步失败，请检查网络</string>
+    <string name="settings_clipboard_sync_status_relay_error_auth">网盘同步失败，账号或密码不对</string>
+    <string name="settings_clipboard_sync_status_relay_error_http">网盘同步失败（HTTP %1$s）</string>
+    <string name="settings_clipboard_sync_status_relay_key_unreadable">网盘同步的密码或密钥读不出来，请重新填写</string>
+    <string name="settings_clipboard_sync_status_relay_error">网盘同步失败，稍后再试</string>
+
+    <string name="settings_clipboard_sync_hint_cert_changed">电脑证书可能已变化，请在电脑上刷新二维码重新扫码配对。</string>
+    <string name="settings_clipboard_sync_hint_no_wifi">手机当前不在局域网（可能在使用移动数据）。局域网直连需要同一 Wi-Fi；跨网络同步请开启下方「通过网盘同步」。</string>
+    <string name="settings_clipboard_sync_hint_subnet_mismatch">手机与已保存的电脑地址不在同一网段（可能换了 Wi-Fi，且校园/研究室网络屏蔽了自动发现）。请确认在同一 Wi-Fi 后重新扫码，或开启下方「通过网盘同步」跨网络同步。</string>
+    <string name="settings_clipboard_sync_hint_pc_not_running">电脑端 CyIME 可能未启动、未开启互联，或端口与地址已变化。请确认电脑端已开启互联，必要时重新扫码连接。</string>
+    <string name="settings_clipboard_sync_hint_network_blocked">可能原因：1) 校园/研究室或公共 Wi-Fi 开启了设备隔离，禁止局域网设备互连；2) 电脑当前网络设为「公用网络」，被 Windows 防火墙拦截；3) 电脑已休眠或关机。若无法直连，建议开启下方「通过网盘同步」。</string>
+
+    <!-- 本机作为主机 -->
+    <string name="settings_clipboard_sync_host_section">让其他手机或平板连接本机</string>
+    <string name="settings_clipboard_sync_host_title">允许其他设备连接</string>
+    <string name="settings_clipboard_sync_host_summary">同一 Wi-Fi 下的手机、平板直接同步复制的文字</string>
+    <string name="settings_clipboard_sync_host_show_code">显示连接二维码</string>
+    <string name="settings_clipboard_sync_host_hint">在另一台设备的剪贴板同步页点击「扫码连接」并扫描二维码。两台设备需连接同一 Wi-Fi。</string>
+    <string name="settings_clipboard_sync_host_remove">移除</string>
+    <string name="settings_clipboard_sync_host_dialog_title">扫码连接 %1$s</string>
+    <string name="settings_clipboard_sync_host_qr_content_desc">连接二维码</string>
+    <plurals name="settings_clipboard_sync_host_code_validity">
+        <item quantity="other"><xliff:g id="seconds">%1$d</xliff:g> 秒内有效，只能使用一次</item>
+    </plurals>
+
+    <!-- 跨网络同步 -->
+    <string name="settings_clipboard_sync_relay_section">跨网络同步</string>
+    <string name="settings_clipboard_sync_relay_title">通过网盘同步</string>
+    <string name="settings_clipboard_sync_relay_summary">不在同一个 Wi-Fi 时，经你自己的网盘（WebDAV）同步，内容加密后才上传。</string>
+    <string name="settings_clipboard_sync_relay_need_account">先在「WebDAV 同步与备份」填好网盘地址、账号和应用密码，这里不用再填。</string>
+    <string name="settings_clipboard_sync_relay_open_webdav">去填网盘账号</string>
+    <string name="settings_clipboard_sync_relay_account">网盘：%1$s · %2$s</string>
+    <string name="settings_clipboard_sync_relay_code_filled">同步码已填写，保存后加入同步。</string>
+    <string name="settings_clipboard_sync_relay_code_label">同步码（可选）</string>
+    <string name="settings_clipboard_sync_relay_code_hint">加入已有同步时，在另一台设备上点「显示同步码」，再扫码或粘贴。留空新建同步。</string>
+    <string name="settings_clipboard_sync_relay_connecting">正在连接网盘…</string>
+    <string name="settings_clipboard_sync_relay_save_connect">保存并连接</string>
+    <string name="settings_clipboard_sync_relay_interval_hint">打开键盘时取一次，键盘开着时每 30 秒取一次；复制时上传。</string>
+    <string name="settings_clipboard_sync_relay_show_code">显示同步码</string>
+    <string name="settings_clipboard_sync_relay_change_account">修改网盘账号</string>
+    <string name="settings_clipboard_sync_relay_code_title">同步码</string>
+    <string name="settings_clipboard_sync_relay_code_content_desc">同步码</string>
+    <string name="settings_clipboard_sync_relay_code_body">在另一台设备上扫码或粘贴这串字加入。同步码就是钥匙，不要发给别人。</string>
+    <string name="settings_clipboard_sync_relay_error_account">先在「WebDAV 同步与备份」填好网盘地址、账号和应用密码。</string>
+    <string name="settings_clipboard_sync_relay_error_http">网盘连不上（HTTP %1$d），稍后再试。</string>
+    <string name="settings_clipboard_sync_relay_error">网盘连不上，稍后再试。</string>
+
+    <!-- 扫码连接 -->
+    <string name="settings_clipboard_sync_scan_title">扫码连接</string>
+    <string name="settings_clipboard_sync_scan_hint">对准电脑 CyIME 的配对二维码，识别后自动连接</string>
+    <string name="settings_clipboard_sync_scan_reading_image">正在识别图片…</string>
+    <string name="settings_clipboard_sync_scan_not_pairing">已识别二维码，但不是 CyIME 配对码。打开电脑的“手机与电脑互联”再扫。</string>
+    <string name="settings_clipboard_sync_scan_invalid">配对码格式不完整或版本不支持，在电脑上刷新二维码。</string>
+    <string name="settings_clipboard_sync_scan_no_qr_in_image">图片里没认出二维码，保留完整二维码和四周白边再试。</string>
+    <string name="settings_clipboard_sync_scan_framing">靠近二维码 · 点画面对焦</string>
+    <string name="settings_clipboard_sync_scan_camera_failed">相机无法启动，重试或从图片识别。</string>
+    <string name="settings_clipboard_sync_scan_need_permission">扫码需要相机权限</string>
+    <string name="settings_clipboard_sync_scan_allow_camera">允许相机</string>
+    <string name="settings_clipboard_sync_scan_from_image">从图片识别</string>
+    <string name="settings_clipboard_sync_scan_torch_on">开灯</string>
+    <string name="settings_clipboard_sync_scan_torch_off">关灯</string>
+
+    <!-- 剪贴板分组页 -->
+    <string name="settings_clipboard_group_section">分组</string>
+    <plurals name="settings_clipboard_group_count">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 条</item>
+    </plurals>
+    <string name="settings_clipboard_group_new">新建分组</string>
+    <string name="settings_clipboard_group_new_summary">比如常用语、工作、家人</string>
+    <string name="settings_clipboard_group_note">长按拖动调整顺序。关掉的分类不显示，记录仍在「全部」里。</string>
+    <string name="settings_clipboard_group_rename">改名</string>
+    <string name="settings_clipboard_group_name_label">分组名称</string>
+    <string name="settings_clipboard_group_name_required">请输入分组名称</string>
+    <plurals name="settings_clipboard_group_name_too_long">
+        <item quantity="other">分组名称最多 <xliff:g id="count">%1$d</xliff:g> 个字</item>
+    </plurals>
+    <string name="settings_clipboard_group_name_builtin">「%1$s」是自带分类</string>
+    <string name="settings_clipboard_group_name_duplicate">已经有「%1$s」分组</string>
+    <string name="settings_clipboard_group_name_invalid">名称不能用，换一个。</string>
+    <string name="settings_clipboard_group_delete_title">删除分组「%1$s」？</string>
+    <string name="settings_clipboard_group_delete_empty">分组里没有记录。</string>
+    <plurals name="settings_clipboard_group_delete_body">
+        <item quantity="other">里面的 <xliff:g id="count">%1$d</xliff:g> 条记录不会删除，仍在「全部」里。</item>
+    </plurals>
+    <string name="settings_clipboard_group_filter_all">全部</string>
+    <string name="settings_clipboard_group_filter_text">文本</string>
+    <string name="settings_clipboard_group_filter_link">链接</string>
+    <string name="settings_clipboard_group_filter_ungrouped">未分类</string>
+    <string name="settings_clipboard_group_filter_address">地址</string>
+    <string name="settings_clipboard_group_filter_phone">电话</string>
+    <string name="settings_clipboard_group_filter_email">邮箱</string>
+    <string name="settings_clipboard_group_filter_image">图片</string>
+    <string name="settings_clipboard_group_category_text">所有文字记录</string>
+    <string name="settings_clipboard_group_category_link">含网址的记录</string>
+    <string name="settings_clipboard_group_category_address">含地址的记录</string>
+    <string name="settings_clipboard_group_category_phone">含电话号码的记录</string>
+    <string name="settings_clipboard_group_category_email">含邮箱的记录</string>
+    <string name="settings_clipboard_group_category_image">复制的图片和最近截图</string>
+
+    <!-- 导出与导入 -->
+    <string name="settings_clipboard_export_title">导出剪贴板</string>
+    <string name="settings_clipboard_export_summary">存成 TXT、Markdown 或 JSON 文件，不含图片</string>
+    <string name="settings_clipboard_export_busy">正在导出…</string>
+    <plurals name="settings_clipboard_export_done">
+        <item quantity="other">已导出 <xliff:g id="count">%1$d</xliff:g> 条</item>
+    </plurals>
+    <string name="settings_clipboard_export_failed">导出失败，稍后再试。</string>
+    <string name="settings_clipboard_export_format">格式</string>
+    <string name="settings_clipboard_export_include_pinned">包含固定内容</string>
+    <string name="settings_clipboard_import_title">导入剪贴板</string>
+    <string name="settings_clipboard_import_summary">选导出过的文件，已有的不会重复</string>
+    <string name="settings_clipboard_import_busy">正在导入…</string>
+    <string name="settings_clipboard_import_failed">导入失败，稍后再试。</string>
+    <string name="settings_clipboard_import_empty">文件里没有能导入的记录</string>
+    <plurals name="settings_clipboard_import_added">
+        <item quantity="other">已导入 <xliff:g id="count">%1$d</xliff:g> 条</item>
+    </plurals>
+    <plurals name="settings_clipboard_import_added_pinned">
+        <item quantity="other">，其中固定 <xliff:g id="count">%1$d</xliff:g> 条</item>
+    </plurals>
+    <plurals name="settings_clipboard_import_existing">
+        <item quantity="other">，<xliff:g id="count">%1$d</xliff:g> 条已经有了，没再加</item>
+    </plurals>
+    <plurals name="settings_clipboard_import_not_saved">
+        <item quantity="other">，还有 <xliff:g id="count">%1$d</xliff:g> 条剪贴板放不下，没有导入</item>
+    </plurals>
+    <plurals name="settings_clipboard_import_trimmed">
+        <item quantity="other">，按数量上限和保留时间删掉了较早的 <xliff:g id="count">%1$d</xliff:g> 条</item>
+    </plurals>
+    <string name="settings_clipboard_incognito_copy_notice">无痕模式开着：复制的内容不记进键盘剪贴板，粘贴照常能用。在键盘菜单点「无痕」可以关掉</string>
+
+    <!-- 键盘上的剪贴板表单、搜索与无痕确认（Batch 8F2）：分组名是数据 -->
+    <string name="settings_clipboard_form_title_edit">编辑剪贴板</string>
+    <string name="settings_clipboard_form_title_add_to_group">新增到「<xliff:g id="group">%1$s</xliff:g>」</string>
+    <string name="settings_clipboard_form_title_add">新增固定</string>
+    <string name="settings_clipboard_search_title_emoji">搜索表情</string>
+    <string name="settings_clipboard_search_title_text">搜索剪贴板</string>
+    <string name="settings_clipboard_search_hint_emoji">中文、拼音首字母或英文</string>
+    <string name="settings_clipboard_search_hint_text">文字或拼音首字母</string>
+    <string name="settings_clipboard_incognito_confirm_title">开启无痕模式？</string>
+    <string name="settings_clipboard_incognito_confirm_message">开启后打字不学新词、不调选词顺序，新复制的内容不会记进剪贴板；已有的剪贴板记录照常能用。再点一次「无痕」就关闭。</string>
+    <string name="settings_clipboard_incognito_confirm_action">开启</string>
+</resources>

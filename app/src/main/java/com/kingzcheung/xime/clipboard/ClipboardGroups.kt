@@ -112,15 +112,35 @@ internal const val CLIPBOARD_GROUP_NAME_MAX = 10
 
 internal fun cleanClipboardGroupName(name: String): String = name.filterNot { it.isISOControl() }.trim()
 
+/** 分组名不能用的原因：界面按自己的语言说，数据层不带界面文案。 */
+internal enum class ClipboardGroupNameProblem { EMPTY, TOO_LONG, BUILT_IN, DUPLICATE }
+
 /** Null when [name] can be used (for a new group, or for group [renaming]); otherwise why not. */
-internal fun clipboardGroupNameError(name: String, groups: List<ClipboardGroup>, renaming: String? = null): String? {
+internal fun clipboardGroupNameProblem(name: String, groups: List<ClipboardGroup>,
+                                       renaming: String? = null,
+                                       builtInNames: Set<String> = ClipboardFilter.legacyLabels)
+        : ClipboardGroupNameProblem? {
     val clean = cleanClipboardGroupName(name)
     return when {
-        clean.isEmpty() -> "请输入分组名称"
-        clean.codePointCount(0, clean.length) > CLIPBOARD_GROUP_NAME_MAX -> "分组名称最多 $CLIPBOARD_GROUP_NAME_MAX 个字"
-        ClipboardFilter.entries.any { it.label == clean } -> "「$clean」是自带分类"
-        groups.any { it.id != renaming && it.name == clean } -> "已经有「$clean」分组"
+        clean.isEmpty() -> ClipboardGroupNameProblem.EMPTY
+        clean.codePointCount(0, clean.length) > CLIPBOARD_GROUP_NAME_MAX -> ClipboardGroupNameProblem.TOO_LONG
+        // 分类名按 key 取当前语言的名字比，不拿存盘的旧中文；英文界面下「Text」也不能再建一个。
+        builtInNames.any { it.equals(clean, ignoreCase = true) } -> ClipboardGroupNameProblem.BUILT_IN
+        groups.any { it.id != renaming && it.name == clean } -> ClipboardGroupNameProblem.DUPLICATE
         else -> null
+    }
+}
+
+/** 键盘面板等还没改用资源的调用方仍拿中文；设置页改用 [clipboardGroupNameProblem]。 */
+internal fun clipboardGroupNameError(name: String, groups: List<ClipboardGroup>, renaming: String? = null,
+                                     builtInNames: Set<String> = ClipboardFilter.legacyLabels): String? {
+    val clean = cleanClipboardGroupName(name)
+    return when (clipboardGroupNameProblem(name, groups, renaming, builtInNames)) {
+        ClipboardGroupNameProblem.EMPTY -> "请输入分组名称"
+        ClipboardGroupNameProblem.TOO_LONG -> "分组名称最多 $CLIPBOARD_GROUP_NAME_MAX 个字"
+        ClipboardGroupNameProblem.BUILT_IN -> "「$clean」是自带分类"
+        ClipboardGroupNameProblem.DUPLICATE -> "已经有「$clean」分组"
+        null -> null
     }
 }
 

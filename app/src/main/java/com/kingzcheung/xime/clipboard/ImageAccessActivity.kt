@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.platform.AndroidPlatform
 
 /** Permission and picker UI runs in an Activity, never steals focus inside the IME window. */
@@ -20,7 +21,8 @@ class ImageAccessActivity : ComponentActivity() {
         else lifecycleScope.launch {
             runCatching { ClipboardImages.getInstance(this@ImageAccessActivity).prepare(
                 ClipboardImage(uri.toString(), "image/png", System.currentTimeMillis())) }
-                .onFailure { android.widget.Toast.makeText(this@ImageAccessActivity, "无法读取图片，请重新选择（最大 32 MiB）", android.widget.Toast.LENGTH_LONG).show() }
+                .onFailure { android.widget.Toast.makeText(this@ImageAccessActivity,
+                    getString(R.string.settings_misc_image_error_read), android.widget.Toast.LENGTH_LONG).show() }
             finish()
         }
     }

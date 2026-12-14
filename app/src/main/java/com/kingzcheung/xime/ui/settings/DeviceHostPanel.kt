@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -14,13 +13,17 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.clipboard.sync.DeviceHost
 import com.kingzcheung.xime.clipboard.sync.HostedDevice
+import com.kingzcheung.xime.clipboard.sync.SyncStatus
 import kotlinx.coroutines.delay
 
 /** Lets another CyIME phone or tablet scan this device and sync clipboards without a computer. */
@@ -38,31 +41,34 @@ fun DeviceHostPanel() {
 
 @Composable
 internal fun DeviceHostPanelContent(
-    enabled: Boolean, devices: List<HostedDevice>, offer: String?, status: String, name: String,
+    enabled: Boolean, devices: List<HostedDevice>, offer: String?, status: SyncStatus, name: String,
     onEnabled: (Boolean) -> Unit, onShowCode: () -> Unit, onCloseCode: () -> Unit, onRemove: (HostedDevice) -> Unit,
 ) {
-    SettingsSection(title = "让其他手机或平板连接本机", content = {
+    SettingsSection(titleRes = R.string.settings_clipboard_sync_host_section,
+        searchKey = SettingsAnchors.ClipboardSyncHostSection, content = {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("允许其他设备连接")
-                    Text("同一 Wi-Fi 下的手机、平板直接同步复制的文字",
+                    Text(stringResource(R.string.settings_clipboard_sync_host_title))
+                    Text(stringResource(R.string.settings_clipboard_sync_host_summary),
                         style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(checked = enabled, onCheckedChange = onEnabled, modifier = Modifier.testTag("device-host-switch"))
             }
             if (enabled) {
-                if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodyMedium)
+                if (status.visible) Text(syncStatusText(status), style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = onShowCode, modifier = Modifier.fillMaxWidth().testTag("device-host-show-code")) {
-                    Text("显示连接二维码")
+                    Text(stringResource(R.string.settings_clipboard_sync_host_show_code))
                 }
-                Text("在另一台设备的剪贴板同步页点击「扫码连接」并扫描二维码。两台设备需连接同一 Wi-Fi。",
+                Text(stringResource(R.string.settings_clipboard_sync_host_hint),
                     style = MaterialTheme.typography.bodyMedium)
                 devices.forEach { device ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(device.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = { onRemove(device) }) { Text("移除") }
+                        TextButton(onClick = { onRemove(device) }) {
+                            Text(stringResource(R.string.settings_clipboard_sync_host_remove))
+                        }
                     }
                 }
             }
@@ -75,13 +81,16 @@ internal fun DeviceHostPanelContent(
             onCloseCode()
         }
         val bitmap = remember(offer) { qrBitmap(offer) }
-        AlertDialog(onDismissRequest = onCloseCode, confirmButton = { TextButton(onClick = onCloseCode) { Text("关闭") } },
-            title = { Text("扫码连接 $name") },
+        AlertDialog(onDismissRequest = onCloseCode,
+            confirmButton = { TextButton(onClick = onCloseCode) { Text(stringResource(R.string.common_action_close)) } },
+            title = { Text(stringResource(R.string.settings_clipboard_sync_host_dialog_title, name)) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Image(bitmap, "连接二维码", Modifier.size(240.dp).background(Color.White).testTag("device-host-qr"),
+                    Image(bitmap, stringResource(R.string.settings_clipboard_sync_host_qr_content_desc),
+                        Modifier.size(240.dp).background(Color.White).testTag("device-host-qr"),
                         filterQuality = FilterQuality.None)
-                    Text("$remaining 秒内有效，只能使用一次", style = MaterialTheme.typography.bodyMedium)
+                    Text(pluralStringResource(R.plurals.settings_clipboard_sync_host_code_validity, remaining, remaining),
+                        style = MaterialTheme.typography.bodyMedium)
                 }
             })
     }

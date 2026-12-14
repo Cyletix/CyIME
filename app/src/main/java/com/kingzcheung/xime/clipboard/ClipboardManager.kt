@@ -81,9 +81,7 @@ class ClipboardManager private constructor(private val context: Context) {
         internal fun smsCodeExpiresAt(timestamp: Long, expiresAt: Long): Long =
             if (expiresAt > 0) minOf(expiresAt, timestamp + SMS_CODE_LIFETIME_MS) else timestamp + SMS_CODE_LIFETIME_MS
 
-        /** 开着无痕时第一次复制的提示（剪贴板面板顶上另有一行同样意思的说明）。 */
-        internal const val INCOGNITO_COPY_NOTICE =
-            "无痕模式开着：复制的内容不记进键盘剪贴板，粘贴照常能用。在键盘菜单点「无痕」可以关掉"
+        /** 开着无痕时第一次复制的提示在 strings_settings_clipboard.xml（settings_clipboard_incognito_copy_notice）。 */
 
         /** The candidate-bar pill shows a code only shortly after the SMS arrived. */
         internal fun smsCodeSuggested(timestamp: Long, now: Long, windowMs: Long = SMS_CODE_SUGGESTION_MS): Boolean =
@@ -198,7 +196,9 @@ class ClipboardManager private constructor(private val context: Context) {
         incognitoCopyNoticed = true
         Handler(Looper.getMainLooper()).post {
             runCatching {
-                android.widget.Toast.makeText(context, INCOGNITO_COPY_NOTICE, android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(context,
+                    com.kingzcheung.xime.R.string.settings_clipboard_incognito_copy_notice,
+                    android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }

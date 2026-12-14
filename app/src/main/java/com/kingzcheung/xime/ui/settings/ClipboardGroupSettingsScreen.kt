@@ -37,7 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -53,17 +53,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.clipboard.ClipboardFilter
 import com.kingzcheung.xime.clipboard.ClipboardGroup
 import com.kingzcheung.xime.clipboard.ClipboardGroupStore
 import com.kingzcheung.xime.clipboard.ClipboardTab
-import com.kingzcheung.xime.clipboard.clipboardGroupNameError
+import com.kingzcheung.xime.clipboard.clipboardBuiltInNames
+import com.kingzcheung.xime.clipboard.clipboardGroupNameProblem
+import com.kingzcheung.xime.clipboard.labelRes
 import com.kingzcheung.xime.ui.menubar.dragOrderItem
 import com.kingzcheung.xime.ui.menubar.rememberDragOrder
 import com.kingzcheung.xime.ui.theme.MaterialLevel
@@ -97,10 +102,10 @@ fun ClipboardGroupSettingsContent(onBack: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("剪贴板分组") },
+                title = { Text(stringResource(R.string.settings_clipboard_groups_title)) },
                 navigationIcon = {
                     IconButton(onClick = leave) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -118,59 +123,70 @@ fun ClipboardGroupSettingsContent(onBack: () -> Unit) {
                 contentPadding = keyboardPreviewContentPadding(bottom = 24.dp),
             ) {
                 item(key = "heading") {
-                    Text("分组", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.settingsSearchAnchor("分组").padding(bottom = 8.dp))
+                    Text(stringResource(R.string.settings_clipboard_group_section), style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.settingsSearchAnchor(SettingsAnchors.ClipboardGroupsSection).padding(bottom = 8.dp))
                 }
                 itemsIndexed(rows, key = { _, tab -> tab.key }) { index, tab ->
                     ClipboardSettingsRow(first = index == 0, last = false, lifted = dragOrder.dragging == tab.key,
                         modifier = dragOrderItem(dragOrder, tab.key).testTag("clipboard-order:${tab.key}")) {
                         when (tab) {
                             is ClipboardTab.Category -> SettingsToggleItem(
-                                icon = tab.filter.icon(), title = tab.label, subtitle = tab.filter.description(),
+                                icon = tab.filter.icon(), title = stringResource(tab.filter.labelRes()),
+                                subtitle = tab.filter.groupSummaryRes()?.let { stringResource(it) }.orEmpty(),
                                 checked = tab.filter !in state.hidden,
                                 onCheckedChange = { if (dragOrder.dragging == null) store.setHidden(tab.filter, !it) },
                             )
-                            is ClipboardTab.Group -> ClipboardGroupRow(tab.label, "${state.count(tab.group.id)} 条",
-                                Modifier.testTag("clipboard-group-row:${tab.group.id}"),
-                                onRename = { if (dragOrder.dragging == null) naming = tab.group },
-                                onDelete = { if (dragOrder.dragging == null) deleting = tab.group })
+                            is ClipboardTab.Group -> {
+                                val count = state.count(tab.group.id)
+                                ClipboardGroupRow(tab.label,
+                                    pluralStringResource(R.plurals.settings_clipboard_group_count, count, count),
+                                    Modifier.testTag("clipboard-group-row:${tab.group.id}"),
+                                    onRename = { if (dragOrder.dragging == null) naming = tab.group },
+                                    onDelete = { if (dragOrder.dragging == null) deleting = tab.group })
+                            }
                         }
                     }
                 }
                 item(key = "add") {
                     ClipboardSettingsRow(first = false, last = true) {
-                        SettingsItem(icon = Icons.TwoTone.CreateNewFolder, title = "新建分组",
-                            subtitle = "比如常用语、工作、家人", onClick = { naming = ClipboardGroup("", "") })
+                        SettingsItem(icon = Icons.TwoTone.CreateNewFolder,
+                            titleRes = R.string.settings_clipboard_group_new,
+                            subtitleRes = R.string.settings_clipboard_group_new_summary,
+                            searchKey = SettingsAnchors.ClipboardGroupNew,
+                            onClick = { naming = ClipboardGroup("", "") })
                     }
                 }
                 item(key = "note") {
-                    SettingsNote("长按拖动调整顺序。关掉的分类不显示，记录仍在「全部」里。")
+                    SettingsNote(R.string.settings_clipboard_group_note)
                 }
             }
         }
     }
     naming?.let { group ->
         ClipboardGroupNameDialog(group, state.groups, onDismiss = { naming = null }) { name ->
-            val error = if (group.id.isEmpty()) store.add(name, listOfNotNull(pendingRecord)) else store.rename(group.id, name)
-            if (error == null) {
+            val saved = if (group.id.isEmpty()) store.add(name, listOfNotNull(pendingRecord)) == null
+                else store.rename(group.id, name) == null
+            if (saved) {
                 naming = null
                 if (group.id.isEmpty()) pendingRecord = null
             }
-            error
+            saved
         }
     }
     deleting?.let { group ->
         val count = state.count(group.id)
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("删除分组「${group.name}」？") },
-            text = { Text(if (count == 0) "分组里没有记录。" else "里面的 $count 条记录不会删除，仍在「全部」里。") },
+            title = { Text(stringResource(R.string.settings_clipboard_group_delete_title, group.name)) },
+            text = { Text(if (count == 0) stringResource(R.string.settings_clipboard_group_delete_empty)
+                else pluralStringResource(R.plurals.settings_clipboard_group_delete_body, count, count)) },
             confirmButton = {
                 TextButton(onClick = { store.delete(group.id); deleting = null }, Modifier.testTag("clipboard-group-delete-confirm")) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.common_action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.common_action_cancel)) } },
         )
     }
 }
@@ -222,36 +238,44 @@ private fun ClipboardGroupRow(name: String, detail: String, modifier: Modifier =
         }
         Spacer(Modifier.width(12.dp))
         IconButton(onClick = onRename) {
-            Icon(Icons.Default.Edit, contentDescription = "改名", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.settings_clipboard_group_rename),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = onDelete) {
-            Icon(Icons.Default.DeleteOutline, contentDescription = "删除", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.common_action_delete),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-/** [save] returns null when saved, otherwise why the name cannot be used (shown under the field). */
+/** [save] returns false when the store refused the name; the dialog then says the name cannot be used. */
 @Composable
 private fun ClipboardGroupNameDialog(group: ClipboardGroup, groups: List<ClipboardGroup>, onDismiss: () -> Unit,
-                                     save: (String) -> String?) {
+                                     save: (String) -> Boolean) {
     var name by remember(group.id) { mutableStateOf(group.name) }
-    var error by remember(group.id) { mutableStateOf<String?>(null) }
+    var rejected by remember(group.id) { mutableStateOf(false) }
+    val builtInNames = clipboardBuiltInNames(LocalContext.current.resources)
     // A name that only repeats the current one, or is still empty, is not an error worth showing yet.
-    val problem = if (name.isBlank() || name.trim() == group.name) null else clipboardGroupNameError(name, groups, group.id.ifEmpty { null })
+    val problem = if (name.isBlank() || name.trim() == group.name) null
+        else clipboardGroupNameProblem(name, groups, group.id.ifEmpty { null }, builtInNames)
+    val problemText = problem?.let { clipboardGroupProblemText(it, name) }
+        ?: if (rejected) stringResource(R.string.settings_clipboard_group_name_invalid) else null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (group.id.isEmpty()) "新建分组" else "改名") },
+        title = { Text(stringResource(
+            if (group.id.isEmpty()) R.string.settings_clipboard_group_new else R.string.settings_clipboard_group_rename)) },
         text = {
-            OutlinedTextField(value = name, onValueChange = { name = it; error = null },
-                label = { Text("分组名称") }, singleLine = true, isError = (error ?: problem) != null,
-                supportingText = (error ?: problem)?.let { { Text(it) } },
+            OutlinedTextField(value = name, onValueChange = { name = it; rejected = false },
+                label = { Text(stringResource(R.string.settings_clipboard_group_name_label)) }, singleLine = true,
+                isError = problemText != null,
+                supportingText = problemText?.let { { Text(it) } },
                 modifier = Modifier.fillMaxWidth().testTag("clipboard-group-name"))
         },
         confirmButton = {
-            TextButton(onClick = { error = save(name) }, enabled = name.isNotBlank() && problem == null,
-                modifier = Modifier.testTag("clipboard-group-name-save")) { Text("确定") }
+            TextButton(onClick = { rejected = !save(name) }, enabled = name.isNotBlank() && problem == null,
+                modifier = Modifier.testTag("clipboard-group-name-save")) { Text(stringResource(R.string.common_action_ok)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_action_cancel)) } },
     )
 }
 
@@ -262,14 +286,4 @@ private fun ClipboardFilter.icon(): ImageVector = when (this) {
     ClipboardFilter.EMAIL -> Icons.TwoTone.Email
     ClipboardFilter.IMAGE -> Icons.TwoTone.Image
     else -> Icons.TwoTone.TextFields
-}
-
-private fun ClipboardFilter.description(): String = when (this) {
-    ClipboardFilter.TEXT -> "所有文字记录"
-    ClipboardFilter.LINK -> "含网址的记录"
-    ClipboardFilter.ADDRESS -> "含地址的记录"
-    ClipboardFilter.PHONE -> "含电话号码的记录"
-    ClipboardFilter.EMAIL -> "含邮箱的记录"
-    ClipboardFilter.IMAGE -> "复制的图片和最近截图"
-    else -> ""
 }

@@ -21,7 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -33,10 +33,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_LAYOUT_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_PREVIEW_CHOICES
 import com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_PREVIEW_LINES_KEY
@@ -78,10 +81,10 @@ fun ClipboardPanelSettingsContent(onBack: () -> Unit, onNavigateToGroups: () -> 
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("剪贴板") },
+                title = { Text(stringResource(R.string.item_clipboard_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -98,16 +101,19 @@ fun ClipboardPanelSettingsContent(onBack: () -> Unit, onNavigateToGroups: () -> 
             ClipboardLookSettings(onNavigateToGroups)
             ClipboardPasteSettings()
             ClipboardHistoryLimitsSetting()
-            SettingsSection(title = "隐私", content = {
+            SettingsSection(titleRes = R.string.settings_clipboard_privacy_section,
+                searchKey = SettingsAnchors.ClipboardPrivacySection, content = {
                 VerificationCodeSettings(inSection = false)
                 SettingsRowDivider()
                 ClipboardSensitiveSetting(inSection = false)
             })
-            SettingsSection(title = "同步与备份", content = {
+            SettingsSection(titleRes = R.string.settings_clipboard_sync_section,
+                searchKey = SettingsAnchors.ClipboardSyncSection, content = {
                 SettingsItem(
                     icon = Icons.TwoTone.Sync,
-                    title = "剪贴板同步",
-                    subtitle = "扫码连接电脑、手机或平板",
+                    titleRes = R.string.settings_clipboard_sync_title,
+                    subtitleRes = R.string.settings_clipboard_sync_summary,
+                    searchKey = SettingsAnchors.ClipboardSyncPage,
                     onClick = onNavigateToSync,
                     showArrow = true,
                 )
@@ -145,25 +151,50 @@ private fun ClipboardLookSettings(onNavigateToGroups: () -> Unit) {
         photosWanted -> ClipboardRecentImages.WITH_PHOTOS
         else -> ClipboardRecentImages.SCREENSHOTS
     }
-    SettingsSection(title = "外观", searchKey = "剪贴板外观", content = {
+    // 分段按钮和滑条的每格文案：label 是普通函数，资源在这里先取好。
+    val layoutLabels = mapOf(
+        false to stringResource(R.string.settings_clipboard_layout_option_grid),
+        true to stringResource(R.string.settings_clipboard_layout_option_list),
+    )
+    val lineLabels = CLIPBOARD_LIST_PREVIEW_CHOICES.associateWith {
+        if (it == 8) stringResource(R.string.settings_clipboard_preview_lines_option_auto)
+        else pluralStringResource(R.plurals.settings_clipboard_preview_lines_option, it, it)
+    }
+    val textSizeLabels = CLIPBOARD_CARD_TEXT_SIZE_CHOICES.associateWith {
+        when (it) {
+            100 -> stringResource(R.string.settings_clipboard_text_size_standard)
+            115 -> stringResource(R.string.settings_clipboard_text_size_large)
+            130 -> stringResource(R.string.settings_clipboard_text_size_big)
+            else -> stringResource(R.string.settings_clipboard_text_size_huge)
+        }
+    }
+    val recentLabels = ClipboardRecentImages.entries.associateWith { stringResource(it.labelRes()) }
+    SettingsSection(titleRes = R.string.settings_clipboard_look_section, searchKey = SettingsAnchors.ClipboardLookSection, content = {
         Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
             ClipboardLivePreview(textPercent, list, recent, listPreviewLines)
         }
-        SettingsChoiceRow("排列", if (list) "一条一行，图片排成一排左右滑" else "按宽度分几列，长文字多露几行") {
-            SettingsSegmented(listOf(false, true), list, { if (it) "列表" else "平铺" }, "clipboard-layout-choice",
+        SettingsChoiceRow(
+            R.string.settings_clipboard_layout_title,
+            if (list) R.string.settings_clipboard_layout_summary_list else R.string.settings_clipboard_layout_summary_grid,
+            searchKey = SettingsAnchors.ClipboardLayout,
+        ) {
+            SettingsSegmented(listOf(false, true), list, { layoutLabels.getValue(it) }, "clipboard-layout-choice",
                 key = { if (it) "list" else "grid" }) {
                 list = it
                 prefs.edit().putBoolean(CLIPBOARD_LIST_LAYOUT_KEY, it).apply()
             }
         }
         if (list) {
-            val detail = if (listPreviewLines == 8) "按当前卡片高度和字号自动多行显示"
-            else "每条记录最多显示 $listPreviewLines 行，短内容仍只占一行"
-            SettingsChoiceRow("列表文字预览", detail) {
+            SettingsChoiceRow(
+                title = stringResource(R.string.settings_clipboard_preview_lines_title),
+                detail = if (listPreviewLines == 8) stringResource(R.string.settings_clipboard_preview_lines_summary_auto)
+                else pluralStringResource(R.plurals.settings_clipboard_preview_lines_summary, listPreviewLines, listPreviewLines),
+                searchKey = SettingsAnchors.ClipboardPreviewLines,
+            ) {
                 SettingsSegmented(
                     CLIPBOARD_LIST_PREVIEW_CHOICES,
                     listPreviewLines,
-                    { if (it == 8) "自动" else "$it 行" },
+                    { lineLabels.getValue(it) },
                     "clipboard-list-preview-lines",
                 ) { lines ->
                     listPreviewLines = lines
@@ -172,28 +203,21 @@ private fun ClipboardLookSettings(onNavigateToGroups: () -> Unit) {
             }
         }
         // #497：给老人用时卡片的字太小。只放大卡片里的字，候选、按键的字不变。
-        SettingsChoiceRow("文字大小", "只改剪贴板里的字，候选和按键不变") {
+        SettingsChoiceRow(R.string.settings_clipboard_text_size_title, R.string.settings_clipboard_text_size_summary,
+            searchKey = SettingsAnchors.ClipboardTextSize) {
             SettingsStepSlider(CLIPBOARD_CARD_TEXT_SIZE_CHOICES, textPercent,
-                label = { when (it) { 100 -> "标准"; 115 -> "较大"; 130 -> "大"; else -> "特大" } }, default = 100,
+                label = { textSizeLabels.getValue(it) }, default = 100,
                 tag = "clipboard-card-text", onChange = { textPercent = it },
                 onCommit = { prefs.edit().putInt(CLIPBOARD_CARD_TEXT_SIZE_KEY, it).apply() },
                 start = { Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { Text("A", fontSize = 13.sp) } },
                 end = { Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { Text("A", fontSize = 22.sp) } })
         }
         // 用户 11-14：不只截图，相册最近几张也要。照片默认不放：别人用键盘时不突然露出自己的照片。
-        SettingsChoiceRow("最近图片", when (recent) {
-            ClipboardRecentImages.OFF -> "只显示复制过的图片"
-            ClipboardRecentImages.SCREENSHOTS -> "刚截的图不用复制，直接能贴"
-            ClipboardRecentImages.WITH_PHOTOS -> "截图和相册里最新的照片都直接能贴"
-        }) {
+        SettingsChoiceRow(R.string.settings_clipboard_recent_images_title, recent.summaryRes(),
+            searchKey = SettingsAnchors.ClipboardRecentImages) {
             Column {
-                SettingsSegmented(ClipboardRecentImages.entries, recent, {
-                    when (it) {
-                        ClipboardRecentImages.OFF -> "不显示"
-                        ClipboardRecentImages.SCREENSHOTS -> "截图"
-                        ClipboardRecentImages.WITH_PHOTOS -> "截图和照片"
-                    }
-                }, "clipboard-recent-images", key = { it.name.lowercase() }) { choice ->
+                SettingsSegmented(ClipboardRecentImages.entries, recent, { recentLabels.getValue(it) },
+                    "clipboard-recent-images", key = { it.name.lowercase() }) { choice ->
                     if (choice == ClipboardRecentImages.OFF) images.enableRecentScreenshots(false)
                     else {
                         val photos = choice == ClipboardRecentImages.WITH_PHOTOS
@@ -211,11 +235,14 @@ private fun ClipboardLookSettings(onNavigateToGroups: () -> Unit) {
         SettingsRowDivider()
         SettingsItem(
             icon = Icons.TwoTone.Folder,
-            title = "剪贴板分组",
-            subtitle = "分类和自建分组",
+            titleRes = R.string.settings_clipboard_groups_title,
+            subtitleRes = R.string.settings_clipboard_groups_summary,
+            searchKey = SettingsAnchors.ClipboardGroupsPage,
             onClick = onNavigateToGroups,
             showArrow = true,
-            status = groups.groups.size.takeIf { it > 0 }?.let { "$it 个" },
+            status = groups.groups.size.takeIf { it > 0 }?.let {
+                pluralStringResource(R.plurals.settings_clipboard_groups_count, it, it)
+            },
         )
     })
 }
@@ -229,12 +256,13 @@ private fun ClipboardPasteSettings() {
     var keepBarOnDelete by remember { mutableStateOf(prefs.getBoolean(CLIPBOARD_BAR_KEEP_ON_DELETE_KEY, false)) }
     var showInBar by remember { mutableStateOf(clipboardShowsInCandidateBar(context)) }
     var pasteToTop by remember { mutableStateOf(prefs.getBoolean(CLIPBOARD_PASTE_TO_TOP_KEY, false)) }
-    SettingsSection(title = "粘贴", content = {
+    SettingsSection(titleRes = R.string.settings_clipboard_paste_section, searchKey = SettingsAnchors.ClipboardPasteSection, content = {
         // #929：默认关＝和以前一样（退格先收起建议条）；打开后才是「只删字、同音字优先、框空才收、验证码 10 秒」。
         SettingsToggleItem(
             icon = Icons.TwoTone.ContentPaste,
-            title = "退格不删建议条",
-            subtitle = "打开后：框里有字时退格只删字，同音字优先，框空了才收起建议条；验证码建议条改常驻 10 秒",
+            titleRes = R.string.settings_clipboard_keep_bar_title,
+            subtitleRes = R.string.settings_clipboard_keep_bar_summary,
+            searchKey = SettingsAnchors.ClipboardKeepBar,
             checked = keepBarOnDelete,
             onCheckedChange = {
                 keepBarOnDelete = it
@@ -244,8 +272,9 @@ private fun ClipboardPasteSettings() {
         // 用户 11-20 转来的反馈：最新复制的内容要能选不显示。默认开，和以前一样。
         SettingsToggleItem(
             icon = Icons.TwoTone.ContentPaste,
-            title = "候选栏显示刚复制的内容",
-            subtitle = "复制后打开键盘，候选栏先给出这条",
+            titleRes = R.string.settings_clipboard_show_in_bar_title,
+            subtitleRes = R.string.settings_clipboard_show_in_bar_summary,
+            searchKey = SettingsAnchors.ClipboardShowInBar,
             checked = showInBar,
             onCheckedChange = {
                 showInBar = it
@@ -254,8 +283,9 @@ private fun ClipboardPasteSettings() {
         )
         SettingsToggleItem(
             icon = Icons.TwoTone.ContentPaste,
-            title = "上屏后自动关闭剪贴板",
-            subtitle = "关掉后可以连续粘贴多条",
+            titleRes = R.string.settings_clipboard_close_after_paste_title,
+            subtitleRes = R.string.settings_clipboard_close_after_paste_summary,
+            searchKey = SettingsAnchors.ClipboardCloseAfterPaste,
             checked = closeAfterPaste,
             onCheckedChange = {
                 closeAfterPaste = it
@@ -265,8 +295,9 @@ private fun ClipboardPasteSettings() {
         // #299：点选上屏后这条排回最前。默认关，顺序照复制时间。
         SettingsToggleItem(
             icon = Icons.TwoTone.ContentPaste,
-            title = "粘贴后移到最前",
-            subtitle = "点一条记录上屏后，这条排到最前面",
+            titleRes = R.string.settings_clipboard_paste_to_top_title,
+            subtitleRes = R.string.settings_clipboard_paste_to_top_summary,
+            searchKey = SettingsAnchors.ClipboardPasteToTop,
             checked = pasteToTop,
             onCheckedChange = {
                 pasteToTop = it

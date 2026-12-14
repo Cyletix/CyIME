@@ -51,7 +51,7 @@ object ClipboardRelayChannel {
     private var lastPollAt = Long.MIN_VALUE
     private var retryAt = Long.MIN_VALUE
 
-    private val _status = MutableStateFlow("未开启")
+    private val _status = MutableStateFlow(SyncStatus(SyncStatus.Kind.RELAY_OFF))
     val status = _status.asStateFlow()
     private val _failed = MutableStateFlow(false)
     val failed = _failed.asStateFlow()
@@ -68,7 +68,7 @@ object ClipboardRelayChannel {
         prefs = appContext.getSharedPreferences("clipboard_relay", Context.MODE_PRIVATE)
         _configured.value = isConfigured()
         _enabled.value = prefs.getBoolean(KEY_ENABLED, false) && _configured.value
-        if (_enabled.value) _status.value = "已开启，等打开键盘时连接网盘"
+        if (_enabled.value) _status.value = SyncStatus(SyncStatus.Kind.RELAY_WAIT)
     }
 
     private fun isConfigured() = WebDav.isConfigured(appContext) &&
@@ -137,7 +137,7 @@ object ClipboardRelayChannel {
             sync = if (clipboard != null) createSync() else null
             retryAt = Long.MIN_VALUE
         }
-        succeed("已连接网盘")
+        succeed(SyncStatus(SyncStatus.Kind.RELAY_CONNECTED))
         if (visible) pollSoon(force = true)
     }
 
@@ -150,7 +150,7 @@ object ClipboardRelayChannel {
                 _enabled.value = prefs.getBoolean(KEY_ENABLED, false) && _configured.value
                 sync = if (clipboard != null && _enabled.value) createSync() else null
                 retryAt = Long.MIN_VALUE
-                if (!_enabled.value) { _status.value = "未开启"; _failed.value = false }
+                if (!_enabled.value) { _status.value = SyncStatus(SyncStatus.Kind.RELAY_OFF); _failed.value = false }
             }
             if (_enabled.value && visible) pollSoon(force = true)
         }
@@ -162,11 +162,11 @@ object ClipboardRelayChannel {
         _enabled.value = on && isConfigured()
         if (_enabled.value) {
             if (clipboard != null && sync == null) sync = createSync()
-            _status.value = "已开启，等打开键盘时连接网盘"
+            _status.value = SyncStatus(SyncStatus.Kind.RELAY_WAIT)
             if (visible) pollSoon(force = true)
         } else {
             sync = null; loop?.cancel(); loop = null
-            _status.value = "未开启"; _failed.value = false
+            _status.value = SyncStatus(SyncStatus.Kind.RELAY_OFF); _failed.value = false
         }
     }
 
@@ -175,7 +175,7 @@ object ClipboardRelayChannel {
         initialize(context)
         clipboard = manager
         sync = if (_enabled.value) createSync() else null
-        if (_enabled.value && sync == null) fail("网盘同步的密码或密钥读不出来，请重新填写。")
+        if (_enabled.value && sync == null) fail(SyncStatus(SyncStatus.Kind.RELAY_KEY_UNREADABLE))
     }
 
     fun detach() {
@@ -220,9 +220,9 @@ object ClipboardRelayChannel {
             try {
                 lock.withLock { current.upload(item) }
                 saveSeen(current)
-                succeed("已上传到网盘")
-            } catch (e: RelayFailure) { fail(e.message ?: "上传失败") }
-            catch (e: IllegalArgumentException) { fail(e.message ?: "上传失败") }
+                succeed(SyncStatus(SyncStatus.Kind.RELAY_UPLOADED))
+            } catch (e: RelayFailure) { fail(relayFailure(e)) }
+            catch (e: IllegalArgumentException) { fail(SyncStatus(SyncStatus.Kind.RELAY_ERROR)) }
         }
     }
 
@@ -236,12 +236,12 @@ object ClipboardRelayChannel {
             saveSeen(current)
             if (item != null && ClipboardClock.accept(item.hash, item.stamp)) {
                 clipboard?.copyReceivedToSystemClipboard(item.text)
-                succeed("已从网盘取回新内容")
-            } else succeed("网盘已连通")
+                succeed(SyncStatus(SyncStatus.Kind.RELAY_FETCHED))
+            } else succeed(SyncStatus(SyncStatus.Kind.RELAY_READY))
         } catch (e: RelayFailure) {
             // 不记 URL、账号和内容。
             Log.w(TAG, "relay poll failed (HTTP-${e.status})")
-            fail(e.message ?: "读取失败")
+            fail(relayFailure(e))
         }
     }
 
@@ -249,12 +249,19 @@ object ClipboardRelayChannel {
         if (sync === current && prefs.getLong(KEY_SEEN, 0) < current.seen) prefs.edit().putLong(KEY_SEEN, current.seen).apply()
     }
 
-    private fun succeed(text: String) { retryAt = Long.MIN_VALUE; _failed.value = false; _status.value = text }
+    private fun succeed(status: SyncStatus) { retryAt = Long.MIN_VALUE; _failed.value = false; _status.value = status }
 
-    private fun fail(text: String) {
+    /** 网盘只有账号、网络和 HTTP 状态三类原因，界面按这些取文案，不显示数据层原话。 */
+    private fun relayFailure(e: RelayFailure): SyncStatus = when {
+        e.status == 401 -> SyncStatus(SyncStatus.Kind.RELAY_ERROR_AUTH)
+        e.status > 0 -> SyncStatus(SyncStatus.Kind.RELAY_ERROR_HTTP, e.status.toString())
+        else -> SyncStatus(SyncStatus.Kind.RELAY_ERROR_NETWORK)
+    }
+
+    private fun fail(status: SyncStatus) {
         retryAt = SystemClock.elapsedRealtime() + BACKOFF_MS
         _failed.value = true
-        _status.value = "网盘同步失败：$text"
+        _status.value = status
     }
 
     private const val KEY_ENABLED = "enabled"

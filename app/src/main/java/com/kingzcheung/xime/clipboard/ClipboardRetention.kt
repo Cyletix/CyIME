@@ -22,9 +22,6 @@ internal object ClipboardRetention {
     val DAY_OPTIONS = listOf(1, 7, 30, 90, NEVER)
     const val DEFAULT_DAYS = NEVER
 
-    fun countLabel(count: Int): String = if (count == UNLIMITED) "不限" else "$count 条"
-    fun daysLabel(days: Int): String = if (days == NEVER) "不过期" else "$days 天"
-
     /**
      * The first time: the default, or the smallest choice that holds the history already there, so
      * updating the app deletes nothing; more than the largest choice means 不限.

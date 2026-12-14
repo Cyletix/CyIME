@@ -68,6 +68,27 @@ class RemoteTypingSenderTest {
         val result = sender.deliver("s1", "x")
         assertEquals(1, tries)
         assertFalse(result.typed)
-        assertTrue(result.error!!.contains("DESKTOP-PC"))
+        assertEquals(RemoteTypingError.ReceivingOff, result.error)
+        assertEquals("DESKTOP-PC", result.computer)
+    }
+
+    /** 电脑回的每个错误码对应一种原因，界面按原因取文案，不再按中文句子判断。 */
+    @Test fun eachStatusCodeMapsToAnError() = runBlocking {
+        fun deliverWith(code: Int) = runBlocking {
+            RemoteTypingSender({ listOf(computer) }, { typeStatus }, { typeStatus },
+                { _, _, _, _, _ -> code to null }, longArrayOf(0)).deliver("s1", "x")
+        }
+        assertEquals(RemoteTypingError.PairingRevoked, deliverWith(401).error)
+        assertEquals(RemoteTypingError.Outdated, deliverWith(404).error)
+        assertEquals(RemoteTypingError.TooLong, deliverWith(413).error)
+        assertEquals(RemoteTypingError.VersionMismatch, deliverWith(415).error)
+        assertEquals(RemoteTypingError.Refused(500), deliverWith(500).error)
+    }
+
+    /** 存过的设备都不接收隔空输入：原因是「没有目标」，界面能说清要更新电脑端。 */
+    @Test fun noComputerTakesTypingReportsNoTarget() = runBlocking {
+        val sender = RemoteTypingSender({ emptyList() }, { null }, { null },
+            { _, _, _, _, _ -> error("must not send") }, longArrayOf(0))
+        assertEquals(RemoteTypingError.NoTarget, sender.deliver("s1", "x").error)
     }
 }

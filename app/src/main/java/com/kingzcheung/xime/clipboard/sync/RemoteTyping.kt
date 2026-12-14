@@ -19,6 +19,26 @@ import org.json.JSONObject
  * 只发给一台电脑；不写剪贴板历史，不走 [ClipboardClock] 和推送，不转给其他手机平板。
  * 按说话顺序一句一句发；同一句重发带同一个 id，电脑不会输两遍。
  */
+/** 没发到电脑的原因；界面按这些分支取文案，电脑名和状态码另行带给界面。 */
+sealed interface RemoteTypingError {
+    /** 存过的电脑里没有一台接收隔空输入。 */
+    data object NoTarget : RemoteTypingError
+    /** 电脑撤销了配对。 */
+    data object PairingRevoked : RemoteTypingError
+    /** 电脑关了接收，或暂停了这台手机。 */
+    data object ReceivingOff : RemoteTypingError
+    /** 电脑上的 CyIME 太旧。 */
+    data object Outdated : RemoteTypingError
+    /** 这段超过 64 KiB。 */
+    data object TooLong : RemoteTypingError
+    /** 两端版本不匹配。 */
+    data object VersionMismatch : RemoteTypingError
+    /** 电脑回了别的错误码。 */
+    data class Refused(val code: Int) : RemoteTypingError
+    /** 连不上。 */
+    data object Unreachable : RemoteTypingError
+}
+
 class RemoteTypingSender internal constructor(
     /** Saved devices to try, the active one first. */
     private val candidates: () -> List<WindowsPeer>,
@@ -30,7 +50,7 @@ class RemoteTypingSender internal constructor(
     private val retryWaits: LongArray = longArrayOf(0, 1_000, 3_000),
 ) {
     /** What became of one piece: typed at the cursor, left on the computer's clipboard, or [error]. */
-    data class Result(val typed: Boolean, val copied: Boolean, val error: String?, val computer: String?)
+    data class Result(val typed: Boolean, val copied: Boolean, val error: RemoteTypingError?, val computer: String?)
 
     private fun supports(p: WindowsPeer) = lastStatus(p)?.optBoolean("type") == true
 
@@ -44,26 +64,26 @@ class RemoteTypingSender internal constructor(
     }
 
     suspend fun deliver(id: String, text: String): Result {
-        var failure: String? = null
+        var failure: RemoteTypingError? = null
         var name: String? = null
         for (wait in retryWaits) {
             if (wait > 0) delay(wait)
-            val peer = target() ?: return Result(false, false, failure ?: "没有连上支持隔空输入的电脑（电脑端 CyIME 需开着手机互联并更新到新版）", null)
+            val peer = target() ?: return Result(false, false, failure ?: RemoteTypingError.NoTarget, null)
             name = peer.name
             val body = JSONObject().put("v", 1).put("id", id).put("text", text)
             try {
                 val (code, reply) = exchange(peer, "/api/type", body, true, null)
                 when (code) {
                     200 -> return Result(reply?.optBoolean("typed") == true, reply?.optBoolean("copied") == true, null, peer.name)
-                    401 -> return Result(false, false, "${peer.name} 已撤销配对，请重新连接", peer.name)
-                    403 -> return Result(false, false, "${peer.name} 关了「接收手机内容」或暂停了这台手机", peer.name)
-                    404 -> return Result(false, false, "${peer.name} 上的 CyIME 版本太旧，不支持隔空输入", peer.name)
-                    413 -> return Result(false, false, "这段太长，最多 64 KiB", peer.name)
-                    400, 415 -> return Result(false, false, "两端版本不匹配，请更新 CyIME", peer.name)
-                    else -> failure = "${peer.name} 暂时无法输入（$code）"
+                    401 -> return Result(false, false, RemoteTypingError.PairingRevoked, peer.name)
+                    403 -> return Result(false, false, RemoteTypingError.ReceivingOff, peer.name)
+                    404 -> return Result(false, false, RemoteTypingError.Outdated, peer.name)
+                    413 -> return Result(false, false, RemoteTypingError.TooLong, peer.name)
+                    400, 415 -> return Result(false, false, RemoteTypingError.VersionMismatch, peer.name)
+                    else -> failure = RemoteTypingError.Refused(code)
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { failure = "连不上 ${peer.name}" }
+            catch (e: Exception) { failure = RemoteTypingError.Unreachable }
         }
         return Result(false, false, failure, name)
     }
@@ -90,7 +110,8 @@ object RemoteTyping {
         scope.launch {
             for (piece in queue) {
                 val result = runCatching { sender.deliver(piece.id, piece.text) }
-                    .getOrElse { if (it is CancellationException) throw it; RemoteTypingSender.Result(false, false, "连不上电脑", null) }
+                    .getOrElse { if (it is CancellationException) throw it
+                        RemoteTypingSender.Result(false, false, RemoteTypingError.Unreachable, null) }
                 main.post { piece.done(piece.text, result) }
             }
         }

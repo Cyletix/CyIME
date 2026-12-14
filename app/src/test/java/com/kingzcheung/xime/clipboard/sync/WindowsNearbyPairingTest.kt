@@ -13,14 +13,14 @@ class WindowsNearbyPairingTest {
     private fun reply(p: WindowsPeer = peer) = JSONObject().put("v", 2).put("server_id", p.id)
         .put("device_id", "11223344-5566-7788-99aa-bbccddeeff00").put("access_token", "b".repeat(43))
 
-    private class Harness(val pairing: WindowsNearbyPairing, val saved: MutableList<WindowsPeer>, val messages: MutableList<String>)
+    private class Harness(val pairing: WindowsNearbyPairing, val saved: MutableList<WindowsPeer>, val messages: MutableList<SyncStatus>)
     private fun TestScope.harness(
         now: () -> Long = { testScheduler.currentTime },
         exchange: suspend (WindowsPeer, JSONObject) -> Pair<Int, JSONObject?> = { _, _ -> 201 to reply() },
         store: ((WindowsPeer) -> Unit)? = null,
     ): Harness {
         val saved = mutableListOf<WindowsPeer>()
-        val messages = mutableListOf<String>()
+        val messages = mutableListOf<SyncStatus>()
         return Harness(WindowsNearbyPairing(backgroundScope, { JSONObject().put("secret", it) }, exchange,
             { store?.invoke(it); saved.add(it) }, messages::add, now), saved, messages)
     }
@@ -70,12 +70,14 @@ class WindowsNearbyPairingTest {
         val h = harness(exchange = { _, _ -> throw java.net.SocketTimeoutException("failed to connect to /192.168.1.5 (port 18740) after 4000ms") })
         h.pairing.connect(peer); runCurrent()
         assertNull(h.pairing.confirmation.value)
-        assertEquals(WindowsNearbyPairing.UNREACHABLE, h.messages.last())
+        assertEquals(SyncStatus.Kind.PEER_UNREACHABLE, h.messages.last().kind)
         // A changed certificate keeps its own reason.
-        assertEquals("电脑证书已变化，请重新配对",
-            WindowsNearbyPairing.failureMessage(javax.net.ssl.SSLHandshakeException("电脑证书已变化，请重新配对")))
-        assertEquals("电脑未允许连接（403），请开启加密连接和附近发现",
-            WindowsNearbyPairing.failureMessage(IllegalStateException("电脑未允许连接（403），请开启加密连接和附近发现")))
+        assertEquals(SyncStatus.Kind.PEER_CERT_CHANGED,
+            WindowsNearbyPairing.failureStatus(javax.net.ssl.SSLHandshakeException("电脑证书已变化，请重新配对")).kind)
+        assertEquals(SyncStatus.Kind.PEER_UNREACHABLE,
+            WindowsNearbyPairing.failureStatus(java.io.IOException("timeout")).kind)
+        assertEquals(SyncStatus.Kind.CONNECT_FAILED,
+            WindowsNearbyPairing.failureStatus(IllegalStateException("unexpected reply")).kind)
     }
 
     @Test fun cancellationDiscardsUnconfirmedCredentials() = runTest {
@@ -97,7 +99,7 @@ class WindowsNearbyPairingTest {
         assertNull(h.pairing.confirmation.value)
         assertFalse(h.pairing.confirm(id))
         assertTrue(h.saved.isEmpty())
-        assertTrue(h.messages.last().contains("超时"))
+        assertEquals(SyncStatus.Kind.PAIRING_TIMEOUT, h.messages.last().kind)
     }
 
     @Test fun wakingFromSleepCannotConfirmBeforeTheTimeoutCallbackRuns() = runTest {

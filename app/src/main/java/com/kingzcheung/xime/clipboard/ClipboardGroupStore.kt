@@ -13,8 +13,12 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class ClipboardGroupStore private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("clipboard_board", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
     private val _state = MutableStateFlow(read())
     val state: StateFlow<ClipboardGroupState> = _state.asStateFlow()
+
+    /** 自带分类在当前语言下的名字：新建 / 改名按它判断重名，换了语言也认得出来（[clipboardBuiltInNames]）。 */
+    private fun builtInNames(): Set<String> = clipboardBuiltInNames(appContext.resources)
 
     /** Group chosen when 新增固定内容 was pressed on a group's tab; the new record goes into it. */
     @Volatile private var addTarget: Pair<String, Long>? = null
@@ -61,7 +65,7 @@ class ClipboardGroupStore private constructor(context: Context) {
      */
     @Synchronized fun add(name: String, records: Collection<String> = emptyList()): String? {
         val groups = _state.value.groups
-        clipboardGroupNameError(name, groups)?.let { return it }
+        clipboardGroupNameError(name, groups, builtInNames = builtInNames())?.let { return it }
         var id = "g" + System.currentTimeMillis().toString(36)
         while (groups.any { it.id == id }) id += "x"
         update { it.withGroup(ClipboardGroup(id, cleanClipboardGroupName(name))).let { state ->
@@ -72,7 +76,7 @@ class ClipboardGroupStore private constructor(context: Context) {
 
     /** Null when renamed; otherwise why the name cannot be used. */
     @Synchronized fun rename(id: String, name: String): String? {
-        clipboardGroupNameError(name, _state.value.groups, renaming = id)?.let { return it }
+        clipboardGroupNameError(name, _state.value.groups, renaming = id, builtInNames = builtInNames())?.let { return it }
         update { it.renamed(id, cleanClipboardGroupName(name)) }
         return null
     }

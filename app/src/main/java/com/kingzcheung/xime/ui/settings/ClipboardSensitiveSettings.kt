@@ -5,9 +5,11 @@ import androidx.compose.material.icons.twotone.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.SettingsPreferences
 
 /**
@@ -29,23 +31,24 @@ internal fun ClipboardSensitiveSetting(inSection: Boolean = true) {
     }
     if (confirming) AlertDialog(
         onDismissRequest = { confirming = false },
-        title = { Text("记录密码等敏感内容？") },
-        text = { Text("密码将保存在本机剪贴板历史中。任何能解锁设备的人都可以长按查看密码。") },
+        title = { Text(stringResource(R.string.settings_clipboard_sensitive_dialog_title)) },
+        text = { Text(stringResource(R.string.settings_clipboard_sensitive_dialog_body)) },
         confirmButton = { Button(onClick = {
             confirming = false
             enabled = true
             SettingsPreferences.setClipboardSensitiveCaptureEnabled(context, true)
-        }) { Text("打开") } },
-        dismissButton = { OutlinedButton(onClick = { confirming = false }) { Text("取消") } },
+        }) { Text(stringResource(R.string.settings_clipboard_sensitive_dialog_confirm)) } },
+        dismissButton = { OutlinedButton(onClick = { confirming = false }) { Text(stringResource(R.string.common_action_cancel)) } },
     )
 }
 
 @Composable
 internal fun ClipboardSensitiveSettingCard(enabled: Boolean, inSection: Boolean = true, onToggle: (Boolean) -> Unit) {
     val row = @Composable {
-        SettingsToggleItem(Icons.TwoTone.Lock, "记录密码等敏感内容",
-            "复制的密码也记下来，显示成圆点，1 小时后自动删除",
-            enabled, onToggle)
+        SettingsToggleItem(Icons.TwoTone.Lock, R.string.settings_clipboard_sensitive_title,
+            R.string.settings_clipboard_sensitive_summary,
+            searchKey = SettingsAnchors.ClipboardSensitive, checked = enabled, onCheckedChange = onToggle)
     }
-    if (inSection) SettingsSection(title = "敏感内容", content = { row() }) else row()
+    if (inSection) SettingsSection(titleRes = R.string.settings_clipboard_sensitive_section,
+        searchKey = SettingsAnchors.ClipboardSensitiveSection, content = { row() }) else row()
 }

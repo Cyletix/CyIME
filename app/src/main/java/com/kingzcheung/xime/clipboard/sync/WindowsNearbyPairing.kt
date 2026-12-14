@@ -21,7 +21,7 @@ internal class WindowsNearbyPairing(
     private val makeRequest: (String) -> JSONObject,
     private val exchange: suspend (WindowsPeer, JSONObject) -> Pair<Int, JSONObject?>,
     private val commit: (WindowsPeer) -> Unit,
-    private val status: (String) -> Unit,
+    private val status: (SyncStatus) -> Unit,
     private val now: () -> Long,
 ) {
     private class Attempt(val id: Long, val deadline: Long) {
@@ -41,7 +41,7 @@ internal class WindowsNearbyPairing(
         val current = Attempt(++nextId, now() + 120_000)
         attempt = current
         _confirmation.value = WindowsPairingConfirmation(current.id, peer.name, code)
-        status("等待电脑响应，请核对自己电脑上的连接码")
+        status(SyncStatus(SyncStatus.Kind.WAITING_CODE))
         job = scope.launch {
             try {
                 withTimeout(120_000) {
@@ -56,12 +56,12 @@ internal class WindowsNearbyPairing(
                         if (httpStatus == 201) {
                             current.candidate = WindowsPairingProtocol.received(peer, requireNotNull(json))
                             _confirmation.value = _confirmation.value?.copy(ready = true)
-                            status("对方已响应；请核对自己电脑上显示的连接码，再在此确认")
+                            status(SyncStatus(SyncStatus.Kind.PEER_READY))
                             // The response is not proof of consent. Keep the original deadline
                             // running while waiting for an explicit action on this device.
                             awaitCancellation()
                         }
-                        check(httpStatus == 202) { "电脑未允许连接（$httpStatus），请开启加密连接和附近发现" }
+                        if (httpStatus != 202) throw PeerRejected(httpStatus)
                         delay(8_000)
                     }
                 }
@@ -72,7 +72,7 @@ internal class WindowsNearbyPairing(
             } catch (e: Exception) {
                 if (attempt === current) {
                     clear(current)
-                    status(failureMessage(e))
+                    status(failureStatus(e))
                 }
             }
         }
@@ -99,12 +99,17 @@ internal class WindowsNearbyPairing(
         /**
          * 搜得到电脑、连不上（#500）：发现靠电脑往外发的广播，连接是手机连进电脑，电脑的网络是「公用网络」时
          * Windows 防火墙只挡后者，手机原来只显示 OkHttp 的英文超时。证书不对（SSLException）照旧说原因。
+         * 底层原文只进日志，界面按 [SyncStatus.Kind] 取文案。
          */
-        const val UNREACHABLE = "连不上这台电脑：可能是电脑当前网络为「公用网络」被防火墙拦截，或校园/研究室 Wi-Fi 开启了设备隔离。可在电脑改为「专用网络」重试，或改用下方「通过网盘同步」"
-
-        fun failureMessage(e: Exception, fallback: String = "无法连接电脑"): String =
-            if (e is java.io.IOException && e !is javax.net.ssl.SSLException) UNREACHABLE else e.message ?: fallback
+        fun failureStatus(e: Exception): SyncStatus = when {
+            e is PeerRejected -> SyncStatus(SyncStatus.Kind.PEER_REJECTED, e.status.toString())
+            e is javax.net.ssl.SSLException -> SyncStatus(SyncStatus.Kind.PEER_CERT_CHANGED)
+            e is java.io.IOException -> SyncStatus(SyncStatus.Kind.PEER_UNREACHABLE)
+            else -> SyncStatus(SyncStatus.Kind.CONNECT_FAILED)
+        }
     }
+
+    private class PeerRejected(val status: Int) : Exception("pairing rejected ($status)")
 
     private fun clear(current: Attempt) {
         current.candidate = null
@@ -114,7 +119,7 @@ internal class WindowsNearbyPairing(
     private fun expire(current: Attempt) {
         if (attempt === current) {
             clear(current)
-            status("连接确认已超时，请重新选择电脑或扫码连接")
+            status(SyncStatus(SyncStatus.Kind.PAIRING_TIMEOUT))
         }
     }
 }

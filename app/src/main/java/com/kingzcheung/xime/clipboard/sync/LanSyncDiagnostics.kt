@@ -13,9 +13,21 @@ internal data class LocalLanInfo(
     val ipv4Addresses: List<Pair<String, Int>>,
 )
 
+/** 连不上电脑时给用户的下一条线索；文案在 `ui/settings/SyncStatusStrings.kt`。 */
+enum class LanSyncHint {
+    CERT_CHANGED,
+    NO_WIFI,
+    SUBNET_MISMATCH,
+    PC_NOT_RUNNING,
+    NETWORK_BLOCKED,
+}
+
+/**
+ * [summary] 是底层原因（细节，进日志或旧的提示通道）；界面只按 [hint] 取本地化文案。
+ */
 internal data class LanFailureDiagnosis(
     val summary: String,
-    val hint: String,
+    val hint: LanSyncHint?,
     val suggestWebDav: Boolean,
 )
 
@@ -61,7 +73,7 @@ internal object LanSyncDiagnostics {
         if (error is WindowsSecureTransport.TransferFailure) {
             return LanFailureDiagnosis(
                 summary = error.message ?: "电脑暂时无法同步",
-                hint = "",
+                hint = null,
                 suggestWebDav = false,
             )
         }
@@ -72,14 +84,14 @@ internal object LanSyncDiagnostics {
                 ?: "安全证书校验失败，请重新扫码配对"
             return LanFailureDiagnosis(
                 summary = message,
-                hint = "电脑证书可能已变化，请在电脑上刷新二维码重新扫码配对。",
+                hint = LanSyncHint.CERT_CHANGED,
                 suggestWebDav = false,
             )
         }
         if (error is IllegalStateException || error is IllegalArgumentException) {
             return LanFailureDiagnosis(
                 summary = error.message?.takeIf { it.isNotBlank() } ?: "无法连接电脑",
-                hint = "",
+                hint = null,
                 suggestWebDav = false,
             )
         }
@@ -92,30 +104,30 @@ internal object LanSyncDiagnostics {
             return when {
                 !lan.hasWifiOrLan -> LanFailureDiagnosis(
                     summary = "手机未连接 Wi-Fi",
-                    hint = "手机当前不在局域网（可能在使用移动数据）。局域网直连需要同一 Wi-Fi；跨网络同步请开启下方「通过网盘同步」。",
+                    hint = LanSyncHint.NO_WIFI,
                     suggestWebDav = true,
                 )
                 peerHost != null && parseIpv4(peerHost) != null && lan.ipv4Addresses.isNotEmpty() &&
                     lan.ipv4Addresses.none { sameSubnet(peerHost, it.first, it.second) } -> LanFailureDiagnosis(
                     summary = "不在同一网段或电脑已换地址",
-                    hint = "手机与已保存的电脑地址不在同一网段（可能换了 Wi-Fi，且校园/研究室网络屏蔽了自动发现）。请确认在同一 Wi-Fi 后重新扫码，或开启下方「通过网盘同步」跨网络同步。",
+                    hint = LanSyncHint.SUBNET_MISMATCH,
                     suggestWebDav = true,
                 )
                 refused -> LanFailureDiagnosis(
                     summary = "电脑未响应同步端口",
-                    hint = "电脑端 CyIME 可能未启动、未开启互联，或端口与地址已变化。请确认电脑端已开启互联，必要时重新扫码连接。",
+                    hint = LanSyncHint.PC_NOT_RUNNING,
                     suggestWebDav = false,
                 )
                 else -> LanFailureDiagnosis(
                     summary = "连接超时或被网络拦截",
-                    hint = "可能原因：1) 校园/研究室或公共 Wi-Fi 开启了设备隔离，禁止局域网设备互连；2) 电脑当前网络设为「公用网络」，被 Windows 防火墙拦截；3) 电脑已休眠或关机。若无法直连，建议开启下方「通过网盘同步」。",
+                    hint = LanSyncHint.NETWORK_BLOCKED,
                     suggestWebDav = true,
                 )
             }
         }
         return LanFailureDiagnosis(
             summary = error.message?.takeIf { it.isNotBlank() } ?: "无法连接电脑",
-            hint = "",
+            hint = null,
             suggestWebDav = false,
         )
     }

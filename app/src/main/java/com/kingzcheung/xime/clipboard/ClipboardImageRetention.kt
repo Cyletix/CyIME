@@ -15,8 +15,6 @@ internal val CLIPBOARD_IMAGE_CACHE_MB_OPTIONS = listOf(100, 200, 500, 1000)
 internal fun clipboardImageCacheMb(stored: Int): Int =
     stored.takeIf { it in CLIPBOARD_IMAGE_CACHE_MB_OPTIONS } ?: DEFAULT_CLIPBOARD_IMAGE_CACHE_MB
 
-internal fun clipboardImageCacheMbLabel(mb: Int): String = if (mb >= 1000) "${mb / 1000} GB" else "$mb MB"
-
 /** Copied images kept in the app cache may use at most this much space in total (default 「图片占用上限」). */
 internal const val CLIPBOARD_IMAGE_CACHE_BYTES = DEFAULT_CLIPBOARD_IMAGE_CACHE_MB * 1024L * 1024
 

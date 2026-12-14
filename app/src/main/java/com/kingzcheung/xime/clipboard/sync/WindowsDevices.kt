@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.SystemClock
 import com.kingzcheung.xime.plugin.SecureValueCipher
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.util.FileLogger
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -34,13 +35,14 @@ object WindowsDevices {
     /** Upper bound on saved devices: home, office, laptop, tablet… */
     const val MAX_SAVED = 8
     const val ID = "builtin.windows.secure"
+    private const val TAG = "WindowsDevices"
     private lateinit var context: Context
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _nearby = MutableStateFlow<List<WindowsPeer>>(emptyList())
     val nearby = _nearby.asStateFlow()
-    private val _status = MutableStateFlow("正在寻找附近电脑")
+    private val _status = MutableStateFlow(SyncStatus(SyncStatus.Kind.SEARCHING))
     val status = _status.asStateFlow()
-    private val _failureHint = MutableStateFlow<String?>(null)
+    private val _failureHint = MutableStateFlow<LanSyncHint?>(null)
     val failureHint = _failureHint.asStateFlow()
     /** The saved device the transport currently talks to. Non-null whenever anything is saved. */
     private val _paired = MutableStateFlow<WindowsPeer?>(null)
@@ -99,8 +101,9 @@ object WindowsDevices {
             _saved.value = list.distinctBy { it.id }.take(MAX_SAVED)
             _paired.value = _saved.value.firstOrNull()
             persisted = _saved.value
-            if (_saved.value.isNotEmpty()) _status.value = "已配对 ${savedNames()}，同网自动重连"
-        } catch (_: Exception) { _status.value = "配对凭据无法读取，请重新配对；原记录已保留" }
+            _status.value = if (_saved.value.size > 1) SyncStatus(SyncStatus.Kind.PAIRED_MANY, _saved.value.size.toString())
+                else _saved.value.firstOrNull()?.let { SyncStatus(SyncStatus.Kind.PAIRED, it.name) } ?: _status.value
+        } catch (_: Exception) { _status.value = SyncStatus(SyncStatus.Kind.CREDENTIALS_UNREADABLE) }
         // 只记一个“该报到了”，不连网：等键盘弹出时再连。
         runCatching {
             ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
@@ -123,7 +126,6 @@ object WindowsDevices {
     private fun peerFrom(json: JSONObject) = WindowsPeer(json.getString("id"), json.getString("name"),
         WindowsPairingProtocol.localOrigin(json.getString("origin")),
         WindowsPairingProtocol.fingerprint(json.getString("fingerprint")), json.getString("token"), json.optString("client_id"))
-    private fun savedNames() = _saved.value.joinToString("、") { it.name }
     /** Replace one saved record in place (address refresh or rename) without changing trust. */
     private fun updateSaved(peer: WindowsPeer) {
         _saved.value = _saved.value.map { if (it.id == peer.id) peer else it }
@@ -159,7 +161,7 @@ object WindowsDevices {
                 if (epoch != generation) break
                 if (result == null) {
                     if (!isPairing && _paired.value == null)
-                        _status.value = "发现电脑但无法解析地址，请更新电脑端或使用扫码连接"
+                        _status.value = SyncStatus(SyncStatus.Kind.ADDRESS_UNRESOLVED)
                     continue
                 }
                 runCatching {
@@ -179,7 +181,7 @@ object WindowsDevices {
                         if (active?.id == id || activeFailures > 0) {
                             // The active device is unreachable: a saved one announcing itself here takes over.
                             if (active?.id != id) { _paired.value = moved; activeFailures = 0 }
-                            _status.value = "正在连接 ${known.name}…"
+                            _status.value = SyncStatus(SyncStatus.Kind.CONNECTING, known.name)
                             reconnect.trySend(Unit)
                         }
                     }
@@ -196,7 +198,7 @@ object WindowsDevices {
             override fun onDiscoveryStarted(type: String) {}
             override fun onDiscoveryStopped(type: String) {}
             override fun onStartDiscoveryFailed(type: String, code: Int) {
-                scope.launch { if (epoch == generation) discoveryFailed("附近设备发现失败（$code），正在重试；也可以扫码连接") }
+                scope.launch { if (epoch == generation) discoveryFailed(SyncStatus(SyncStatus.Kind.DISCOVERY_FAILED, code.toString())) }
             }
             override fun onStopDiscoveryFailed(type: String, code: Int) {}
             override fun onServiceFound(info: NsdServiceInfo) { queue.trySend(info) }
@@ -207,7 +209,7 @@ object WindowsDevices {
         }
         listener = discovery
         try { nsd.discoverServices("_cyime-clip._tcp.", NsdManager.PROTOCOL_DNS_SD, discovery) }
-        catch (_: Exception) { discoveryFailed("无法开始发现，正在重试；请检查局域网连接"); return }
+        catch (_: Exception) { discoveryFailed(SyncStatus(SyncStatus.Kind.DISCOVERY_START_FAILED)); return }
     }
 
     /**
@@ -234,28 +236,29 @@ object WindowsDevices {
                             discoveryFailures = 0
                             _failureHint.value = null
                         } else {
-                            _failureHint.value = transport.lastDiagnosis?.hint?.takeIf { it.isNotBlank() }
+                            _failureHint.value = transport.lastDiagnosis?.hint
+                            FileLogger.w(TAG, "check-in failed: ${transport.lastDiagnosis?.summary.orEmpty()}")
                         }
-                        _status.value = if (failure == null) "已连接 ${peer.name}" + when {
-                            !transport.sendAllowed && !transport.receiveAllowed -> " · 电脑已暂停同步"
-                            !transport.sendAllowed -> " · 电脑仅允许电脑 → 手机"
-                            !transport.receiveAllowed -> " · 电脑仅允许手机 → 电脑"
-                            else -> " · 电脑允许双向同步"
-                        } else "${peer.name} 暂未连通 · $failure"
+                        _status.value = if (failure == null) when {
+                            !transport.sendAllowed && !transport.receiveAllowed -> SyncStatus(SyncStatus.Kind.CONNECTED_PAUSED, peer.name)
+                            !transport.sendAllowed -> SyncStatus(SyncStatus.Kind.CONNECTED_COMPUTER_ONLY, peer.name)
+                            !transport.receiveAllowed -> SyncStatus(SyncStatus.Kind.CONNECTED_PHONE_ONLY, peer.name)
+                            else -> SyncStatus(SyncStatus.Kind.CONNECTED, peer.name)
+                        } else SyncStatus(SyncStatus.Kind.NOT_CONNECTED, peer.name)
                         if (failure == null) runCatching { markConnected(peer) }.onFailure {
-                            _status.value = "已连接 ${peer.name}，新地址保存失败；稍后自动重试"
+                            _status.value = SyncStatus(SyncStatus.Kind.CONNECTED_SAVE_FAILED, peer.name)
                         }
                         if (failure == null) evaluate(peer, transport.lastStatus(peer)) else discoverBriefly()
                         // On another network the active device is gone: try the other saved ones.
                         if (failure != null) switchToReachable(peer)?.let { other ->
                             failures = 0; activeFailures = 0
                             _failureHint.value = null
-                            _status.value = "${peer.name} 不在当前网络，已切换到 ${other.name}"
+                            _status.value = SyncStatus(SyncStatus.Kind.SWITCHED, peer.name, other.name)
                             reconnect.trySend(Unit)
                         }
                     }
                 } else if (_nearby.value.isEmpty() && !isPairing) {
-                    _status.value = "正在寻找附近电脑 · 请在 Windows CyIME 开启手机互联，并连接同一 Wi-Fi"
+                    _status.value = SyncStatus(SyncStatus.Kind.SEARCHING_HINT)
                 }
                 if (failures > CHECK_RETRIES.size) failures = 0 // Gave up: wait for the next event.
             }
@@ -367,7 +370,7 @@ object WindowsDevices {
             SettingsPreferences.getClipboardSyncPluginId(context) == ID
         if (settingsUsers == 0 && !inUse) stop()
     }
-    fun retryDiscovery() { stop(); _status.value = "正在重新寻找附近电脑…"; start() }
+    fun retryDiscovery() { stop(); _status.value = SyncStatus(SyncStatus.Kind.SEARCHING_AGAIN); start() }
     /**
      * 键盘弹出时不再每次找电脑、查连接：只有亮屏或换网络后的第一次才报到（返回 true，键盘随后拉一次最新）。
      * 旧版电脑不会推送，仍在键盘显示时照旧查询。收起（设置页也没开）就全部停掉。
@@ -399,8 +402,8 @@ object WindowsDevices {
         catchUpDue = false
         startMonitor(); reconnect.trySend(Unit); onCatchUp?.invoke()
     }
-    private fun discoveryFailed(message: String) {
-        stopDiscovery(); _status.value = message
+    private fun discoveryFailed(status: SyncStatus) {
+        stopDiscovery(); _status.value = status
         val wait = longArrayOf(1000, 3000, 8000, 15000, 30000, 60000)[discoveryFailures.coerceAtMost(5)]
         discoveryFailures++
         retryDiscovery = scope.launch {
@@ -435,7 +438,7 @@ object WindowsDevices {
         val pending = isPairing
         pairing?.cancel(); pairing = null
         nearbyPairing.cancel()
-        if (pending) _status.value = "已取消连接，可重新选择电脑或扫码连接"
+        if (pending) _status.value = SyncStatus(SyncStatus.Kind.PAIRING_CANCELLED)
     }
     fun pairQr(text: String) {
         cancelPairing()
@@ -443,13 +446,13 @@ object WindowsDevices {
             var lastOrigin: String? = null
             try {
                 val data = WindowsPairingProtocol.offer(text)
-                require(data.optLong("expires_at", Long.MAX_VALUE) >= System.currentTimeMillis() / 1000 - 10) { "二维码已过期，请刷新电脑二维码" }
+                if (data.optLong("expires_at", Long.MAX_VALUE) < System.currentTimeMillis() / 1000 - 10)
+                    throw PairProblem(SyncStatus.Kind.QR_EXPIRED)
                 // 电脑一答应就作废这台设备原来的凭据，所以存不下的情况要在连电脑之前就拦住。
-                check(_saved.value.any { it.id == data.getString("server_id") } || _saved.value.size < MAX_SAVED) {
-                    "最多保存 $MAX_SAVED 台设备，请先取消一台再添加"
-                }
+                if (_saved.value.none { it.id == data.getString("server_id") } && _saved.value.size >= MAX_SAVED)
+                    throw PairProblem(SyncStatus.Kind.TOO_MANY_DEVICES, MAX_SAVED.toString())
                 _failureHint.value = null
-                _status.value = "正在连接二维码中的电脑…"
+                _status.value = SyncStatus(SyncStatus.Kind.CONNECTING_QR)
                 val endpoints = data.getJSONArray("endpoints")
                 var failure: Exception? = null
                 for (i in 0 until endpoints.length()) {
@@ -457,7 +460,7 @@ object WindowsDevices {
                     lastOrigin = peer.origin
                     try {
                         val response = withContext(Dispatchers.IO) { WindowsSecureTransport.request(peer, "/api/pair", request(data.getString("pairing_id"), data.getString("secret"))) }
-                        check(response.first == 201) { "二维码过期或配对失败（${response.first}），请刷新电脑二维码" }
+                        if (response.first != 201) throw PairProblem(SyncStatus.Kind.QR_FAILED, response.first.toString())
                         // Scanning the user's computer supplies the pin and secret out of band.
                         commitPairing(WindowsPairingProtocol.received(peer, requireNotNull(response.second)))
                         return@launch
@@ -467,19 +470,25 @@ object WindowsDevices {
             } catch (e: CancellationException) { throw e }
             // 扫码同样要手机连进电脑，被防火墙挡住时说一样的原因（#500）。
             catch (e: Exception) {
-                _status.value = WindowsNearbyPairing.failureMessage(e, "二维码无效")
+                FileLogger.w(TAG, "qr pairing failed (${e.javaClass.simpleName})")
+                _status.value = when (e) {
+                    is PairProblem -> SyncStatus(e.kind, e.arg)
+                    else -> WindowsNearbyPairing.failureStatus(e)
+                }
                 val diagOrigin = lastOrigin ?: runCatching {
                     WindowsPairingProtocol.offer(text).getJSONArray("endpoints").optString(0).ifBlank { null }
                 }.getOrNull()
-                _failureHint.value = LanSyncDiagnostics.diagnose(e, diagOrigin).hint.takeIf { it.isNotBlank() }
+                _failureHint.value = LanSyncDiagnostics.diagnose(e, diagOrigin).hint
             }
         }
     }
     fun confirmConnection(requestId: Long) = nearbyPairing.confirm(requestId)
+    /** 扫码时的原因：二维码本身、设备名额和电脑返回的状态各有各的说法。 */
+    private class PairProblem(val kind: SyncStatus.Kind, val arg: String? = null) : Exception()
     private fun commitPairing(peer: WindowsPeer) {
         // A new device is added beside the saved ones; re-pairing the same id refreshes it.
         val others = _saved.value.filterNot { it.id == peer.id }
-        check(others.size < MAX_SAVED) { "最多保存 $MAX_SAVED 台设备，请先取消一台再添加" }
+        check(others.size < MAX_SAVED) { "too many saved devices" }
         persist(listOf(peer) + others)
         _saved.value = listOf(peer) + others
         _paired.value = peer
@@ -487,7 +496,7 @@ object WindowsDevices {
         _failureHint.value = null
         SettingsPreferences.setClipboardSyncPluginId(context, ID)
         SettingsPreferences.setClipboardSyncEnabled(context, true)
-        _status.value = "已配对 ${peer.name}，正在检查连接…"
+        _status.value = SyncStatus(SyncStatus.Kind.PAIRED_CHECKING, peer.name)
         reconnect.trySend(Unit)
     }
     private fun persist(list: List<WindowsPeer>) {
@@ -497,7 +506,7 @@ object WindowsDevices {
             array.put(JSONObject().put("id", peer.id).put("name", peer.name).put("origin", peer.origin)
                 .put("fingerprint", peer.fingerprint).put("token", peer.token).put("client_id", peer.clientId))
         }
-        check(prefs.edit().putString("peers", SecureValueCipher.encrypt(array.toString())).remove("peer").commit()) { "配对保存失败" }
+        check(prefs.edit().putString("peers", SecureValueCipher.encrypt(array.toString())).remove("peer").commit()) { "pairing save failed" }
         persisted = list
     }
     /** The last connected device moves to the front, so it is tried first next time. */
@@ -525,7 +534,7 @@ object WindowsDevices {
     fun use(peer: WindowsPeer) {
         val chosen = _saved.value.firstOrNull { it.id == peer.id } ?: return
         _paired.value = chosen; activeFailures = 0
-        _status.value = "正在连接 ${chosen.name}…"
+        _status.value = SyncStatus(SyncStatus.Kind.CONNECTING, chosen.name)
         connectNow()
     }
     /** Forget one saved device; with none left, sync is turned off as before. */
@@ -538,7 +547,7 @@ object WindowsDevices {
         _reachable.value = _reachable.value - peer.id
         pushReady.remove(peer.id); updatePolling()
         if (_paired.value?.id == peer.id) { _paired.value = remaining.first(); activeFailures = 0; reconnect.trySend(Unit) }
-        _status.value = "已取消 ${peer.name}，请在对方设备列表移除此手机以撤销授权"
+        _status.value = SyncStatus(SyncStatus.Kind.FORGOTTEN, peer.name)
     }
     /** It can no longer push here, and a device that registered here can no longer reach this one. */
     private fun revokeGrants(peer: WindowsPeer) {
@@ -552,7 +561,7 @@ object WindowsDevices {
         _failureHint.value = null
         pushReady.clear(); updatePolling()
         prefs.edit().remove("peer").remove("peers").apply()
-        _status.value = "已断开，请在对方设备列表移除此手机以撤销授权"
+        _status.value = SyncStatus(SyncStatus.Kind.DISCONNECTED)
         if (settingsUsers > 0) start()
     }
 }

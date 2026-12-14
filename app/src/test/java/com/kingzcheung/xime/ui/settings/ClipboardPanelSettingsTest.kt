@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_PREVIEW_LINES_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_SHOW_IN_BAR_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_LAYOUT_KEY
@@ -104,5 +105,20 @@ class ClipboardPanelSettingsTest {
         }
         rule.onNodeWithText("剪贴板同步").performScrollTo().performClick()
         assertEquals(1, syncOpened)
+    }
+
+    /** 数量、时长的档位和用量行来自资源：数字照旧，单位走复数，「不限」「不过期」各有条目。 */
+    @Test fun retentionLabelsComeFromResources() {
+        val res = ApplicationProvider.getApplicationContext<Context>().resources
+        assertEquals("不限", res.getString(R.string.settings_clipboard_count_unlimited))
+        assertEquals("不过期", res.getString(R.string.settings_clipboard_days_never))
+        assertEquals("1 天", res.getQuantityString(R.plurals.settings_clipboard_days_label, 1, 1))
+        assertEquals("30 天", res.getQuantityString(R.plurals.settings_clipboard_days_label, 30, 30))
+        assertEquals("现在存着 3 条未固定的文字",
+            res.getQuantityString(R.plurals.settings_clipboard_usage_text, 3, 3))
+        assertEquals("现在存着 3 条未固定的文字，图片占 200 MB", res.getString(
+            R.string.settings_clipboard_usage_images,
+            res.getQuantityString(R.plurals.settings_clipboard_usage_text, 3, 3), "200 MB"))
+        assertEquals("删掉 3 条记录？", res.getQuantityString(R.plurals.settings_clipboard_delete_title, 3, 3))
     }
 }

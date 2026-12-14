@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.clipboard.SmsCodeInbox
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -9,19 +10,29 @@ import org.junit.Test
 class VerificationCodeReceiveStatusTest {
     private val fmt: (Long) -> String = { "T$it" }
 
+    private fun line(res: Int, vararg args: Any) = ClipboardStatusLine(res, args.toList())
+
     @Test fun offShowsNothing() {
         assertTrue(verificationCodeReceiveStatus(false, SmsCodeInbox.Status(5, 5), fmt).isEmpty())
     }
 
     @Test fun neverReceivedPointsAtSystemProtection() {
-        assertEquals(listOf(SMS_NOT_RECEIVED, SMS_BLOCKED_HINT), verificationCodeReceiveStatus(true, SmsCodeInbox.Status(0, 0), fmt))
+        assertEquals(
+            listOf(line(R.string.settings_clipboard_sms_not_received), line(R.string.settings_clipboard_sms_blocked_hint)),
+            verificationCodeReceiveStatus(true, SmsCodeInbox.Status(0, 0), fmt),
+        )
     }
 
     @Test fun lastSmsSaysWhetherACodeWasRecognized() {
-        assertEquals(listOf("最近收到短信：T9，认出了验证码"), verificationCodeReceiveStatus(true, SmsCodeInbox.Status(9, 9), fmt))
-        assertEquals(listOf("最近收到短信：T9，里面没认出验证码"), verificationCodeReceiveStatus(true, SmsCodeInbox.Status(9, 0), fmt))
-        assertEquals(listOf("最近收到短信：T9，里面没认出验证码", "最近认出验证码：T4"),
-            verificationCodeReceiveStatus(true, SmsCodeInbox.Status(9, 4), fmt))
+        assertEquals(listOf(line(R.string.settings_clipboard_sms_receive_recognized, "T9")),
+            verificationCodeReceiveStatus(true, SmsCodeInbox.Status(9, 9), fmt))
+        assertEquals(listOf(line(R.string.settings_clipboard_sms_receive_unrecognized, "T9")),
+            verificationCodeReceiveStatus(true, SmsCodeInbox.Status(9, 0), fmt))
+        assertEquals(
+            listOf(line(R.string.settings_clipboard_sms_receive_unrecognized, "T9"),
+                line(R.string.settings_clipboard_sms_code_recognized, "T4")),
+            verificationCodeReceiveStatus(true, SmsCodeInbox.Status(9, 4), fmt),
+        )
     }
 
     @Test fun sendStatusShowsDeliveryResultOrReason() {
@@ -30,16 +41,22 @@ class VerificationCodeReceiveStatusTest {
         assertTrue(verificationCodeSendStatus(true, false, true, relay, fmt).isEmpty())
         assertTrue(verificationCodeSendStatus(true, true, false, relay, fmt).isEmpty())
         assertEquals(
-            listOf("开启后还没有发送过验证码（仅通过局域网直连发送，不经网盘）。"),
+            listOf(line(R.string.settings_clipboard_sms_send_none)),
             verificationCodeSendStatus(true, true, true, com.kingzcheung.xime.clipboard.sync.VerificationCodeRelay.DeliveryStatus(), fmt),
         )
         assertEquals(
-            listOf("最近发送验证码：T9，已发到其他设备"),
+            listOf(line(R.string.settings_clipboard_sms_send_delivered, "T9")),
             verificationCodeSendStatus(true, true, true, com.kingzcheung.xime.clipboard.sync.VerificationCodeRelay.DeliveryStatus(9, true), fmt),
         )
         assertEquals(
-            listOf("最近发送验证码失败（T9）：不在同一网段"),
+            listOf(line(R.string.settings_clipboard_sms_send_failed, "T9", "不在同一网段").copy(error = true)),
             verificationCodeSendStatus(true, true, true, relay, fmt),
+        )
+        // 对端没给原因时用固定的那句，同样按失败显示。
+        assertEquals(
+            listOf(line(R.string.settings_clipboard_sms_send_failed_fallback, "T9").copy(error = true)),
+            verificationCodeSendStatus(true, true, true,
+                com.kingzcheung.xime.clipboard.sync.VerificationCodeRelay.DeliveryStatus(9, false, ""), fmt),
         )
     }
 }

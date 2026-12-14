@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.clipboard.ClipboardManager
 import com.kingzcheung.xime.clipboard.VerificationCodeSmsReceiver
 import com.kingzcheung.xime.plugin.SecureValueCipher
@@ -82,7 +83,7 @@ object DeviceHost {
     val enabled = _enabled.asStateFlow()
     private val _devices = MutableStateFlow<List<HostedDevice>>(emptyList())
     val devices = _devices.asStateFlow()
-    private val _status = MutableStateFlow("")
+    private val _status = MutableStateFlow(SyncStatus(SyncStatus.Kind.IDLE))
     val status = _status.asStateFlow()
     /** The QR text of the pairing window that is currently open, or null. */
     private val _offer = MutableStateFlow<String?>(null)
@@ -130,7 +131,7 @@ object DeviceHost {
         val socket = server ?: return
         // Only “允许其他设备连接本机” announces this device and offers a code.
         if (_enabled.value && nsdListener == null) register(socket.localPort)
-        if (!_enabled.value) { unregister(); closeOffer(); _status.value = "" }
+        if (!_enabled.value) { unregister(); closeOffer(); _status.value = SyncStatus(SyncStatus.Kind.IDLE) }
     }
 
     /** Port and certificate pin other devices push to, or null when this device cannot listen. */
@@ -167,7 +168,7 @@ object DeviceHost {
         if (existing == null && _devices.value.size >= MAX_DEVICES) return null
         val token = token()
         val device = HostedDevice(existing?.deviceId ?: UUID.randomUUID().toString(), clientId,
-            name.filterNot { it.isISOControl() }.take(64).ifBlank { "CyIME 设备" }, hash(token))
+            name.filterNot { it.isISOControl() }.take(64).ifBlank { defaultDeviceName() }, hash(token))
         val updated = listOf(device) + _devices.value.filterNot { it.clientId == clientId }
         saveDevices(updated); _devices.value = updated
         token
@@ -189,6 +190,9 @@ object DeviceHost {
         val name = runCatching { Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
         return (name?.takeIf { it.isNotBlank() } ?: Build.MODEL).filterNot { it.isISOControl() }.take(64)
     }
+
+    /** 对端没有报名字时，界面和设备列表里先显示这个。 */
+    private fun defaultDeviceName(): String = context.getString(R.string.settings_clipboard_sync_device_name_fallback)
 
     @Synchronized
     private fun start() {
@@ -223,11 +227,11 @@ object DeviceHost {
             FileLogger.w(TAG, "listening on port ${socket.localPort}")
             if (_enabled.value) {
                 register(socket.localPort)
-                _status.value = "已开启，同一 Wi-Fi 的其他设备可连接本机"
+                _status.value = SyncStatus(SyncStatus.Kind.HOST_ON)
             }
         } catch (e: Exception) {
             Log.w(TAG, "host start failed (${e.javaClass.simpleName})")
-            _status.value = "无法开启本机连接，请稍后重试"
+            _status.value = SyncStatus(SyncStatus.Kind.HOST_START_FAILED)
             stop()
         }
     }
@@ -236,7 +240,7 @@ object DeviceHost {
     fun stop() {
         closeServer()
         closeOffer()
-        if (!_enabled.value) _status.value = ""
+        if (!_enabled.value) _status.value = SyncStatus(SyncStatus.Kind.IDLE)
     }
 
     /** Drops the socket (and its announcement, which names the port) but keeps an open pairing window. */
@@ -323,7 +327,7 @@ object DeviceHost {
         val socket = server ?: return null
         val endpoints = JSONArray()
         localAddresses().take(8).forEach { endpoints.put("https://$it:${socket.localPort}") }
-        if (endpoints.length() == 0) { _status.value = "未连接 Wi-Fi，无法显示二维码"; return null }
+        if (endpoints.length() == 0) { _status.value = SyncStatus(SyncStatus.Kind.HOST_NO_WIFI); return null }
         val offer = Offer(UUID.randomUUID().toString(), token(), SystemClock.elapsedRealtime() + OFFER_MS)
         synchronized(lock) { pending = offer }
         val json = JSONObject().put("v", 2).put("server_id", serverId()).put("name", deviceName())
@@ -369,7 +373,7 @@ object DeviceHost {
         val array = JSONArray()
         list.forEach { array.put(JSONObject().put("device_id", it.deviceId).put("client_id", it.clientId)
             .put("name", it.name).put("token_hash", it.tokenHash)) }
-        check(prefs.edit().putString("devices", SecureValueCipher.encrypt(array.toString())).commit()) { "保存失败" }
+        check(prefs.edit().putString("devices", SecureValueCipher.encrypt(array.toString())).commit()) { "save failed" }
     }
 
     private suspend fun accept(socket: ServerSocket) {
@@ -480,7 +484,7 @@ object DeviceHost {
                 val token = request.getString("token")
                 require(token.matches(Regex("[A-Za-z0-9_-]{43}")))
                 val peer = WindowsPeer(UUID.fromString(request.getString("id")).toString(),
-                    request.optString("name").filterNot { it.isISOControl() }.take(64).ifBlank { "CyIME 设备" },
+                    request.optString("name").filterNot { it.isISOControl() }.take(64).ifBlank { defaultDeviceName() },
                     WindowsPairingProtocol.localOrigin(request.getString("origin")),
                     WindowsPairingProtocol.fingerprint(request.getString("fingerprint")), token)
                 if (peer.id == serverId()) return Response(400)
@@ -567,7 +571,7 @@ object DeviceHost {
             return Response(401)
         }
         val clientId = runCatching { UUID.fromString(request.getString("client_id")).toString() }.getOrNull() ?: return Response(400)
-        val name = request.optString("client_name").filterNot { it.isISOControl() }.take(64).ifBlank { "CyIME 设备" }
+        val name = request.optString("client_name").filterNot { it.isISOControl() }.take(64).ifBlank { defaultDeviceName() }
         val existing = _devices.value.firstOrNull { it.clientId == clientId }
         if (existing == null && _devices.value.size >= MAX_DEVICES) return Response(409)
         val token = token()
@@ -576,7 +580,7 @@ object DeviceHost {
         val updated = listOf(device) + _devices.value.filterNot { it.clientId == clientId }
         saveDevices(updated); _devices.value = updated
         closeOffer()
-        _status.value = "已连接 $name"
+        _status.value = SyncStatus(SyncStatus.Kind.HOST_CONNECTED, name)
         return Response(201, JSONObject().put("v", 2).put("server_id", serverId()).put("server_name", deviceName())
             .put("device_id", device.deviceId).put("access_token", token))
     }

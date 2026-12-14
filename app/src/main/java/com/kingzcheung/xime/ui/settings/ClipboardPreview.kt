@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.clipboard.ClipboardCardLineHeightSp
 import com.kingzcheung.xime.clipboard.clipboardAutoCardLines
 
@@ -85,7 +89,7 @@ internal fun ClipboardLivePreview(
         }
     }
     @Composable
-    fun PictureCard(label: String, height: Dp, modifier: Modifier = Modifier, photo: Boolean = false) {
+    fun PictureCard(@StringRes labelRes: Int, height: Dp, modifier: Modifier = Modifier, photo: Boolean = false) {
         val top = if (photo) Color(0xFF7FB3D5) else lerp(colors.primary, colors.surface, .55f)
         val bottom = if (photo) Color(0xFFF5CBA7) else lerp(colors.tertiary, colors.surface, .65f)
         Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(10.dp))
@@ -97,20 +101,23 @@ internal fun ClipboardLivePreview(
                         .background(Color.White.copy(alpha = .55f)))
                 }
             }
-            com.kingzcheung.xime.ui.i18n.Text(label, Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp))
+            Text(stringResource(labelRes), Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp))
                 .background(Color.Black.copy(alpha = .35f)).padding(horizontal = 4.dp, vertical = 1.dp),
                 color = Color.White, fontSize = 10.sp)
         }
     }
+    val previewDesc = stringResource(R.string.settings_clipboard_preview_content_desc)
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel)
         .border(.5.dp, outline, RoundedCornerShape(16.dp)).padding(8.dp)
-        .semantics { contentDescription = "剪贴板预览" }.testTag("clipboard-live-preview"),
+        .semantics { contentDescription = previewDesc }.testTag("clipboard-live-preview"),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // 顶栏：分类 + 右边几个按钮，和面板一样。
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf("全部", "文字", "链接", "图片").forEachIndexed { i, tab ->
+            listOf(R.string.settings_clipboard_preview_tab_all, R.string.settings_clipboard_preview_tab_text,
+                R.string.settings_clipboard_preview_tab_links, R.string.settings_clipboard_preview_tab_images)
+                .forEachIndexed { i, tabRes ->
                 val on = i == 0
-                com.kingzcheung.xime.ui.i18n.Text(tab, Modifier.clip(RoundedCornerShape(6.dp))
+                Text(stringResource(tabRes), Modifier.clip(RoundedCornerShape(6.dp))
                     .background(if (on) colors.secondaryContainer else Color.Transparent)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                     color = if (on) colors.onSecondaryContainer else colors.onSurfaceVariant, fontSize = 12.sp,
@@ -122,28 +129,28 @@ internal fun ClipboardLivePreview(
                 Icon(it, null, Modifier.padding(horizontal = 3.dp).size(14.dp), tint = colors.onSurfaceVariant)
             }
         }
-        TextCard("收货地址：上海市徐汇区漕溪北路 88 号", pinned = true, maxLines = 1)
-        val long = "明天下午三点在三楼会议室开会，记得带上周的数据和打印好的方案，会后一起去吃饭，地点我再发你。"
+        TextCard("收货地址：上海市徐汇区漕溪北路 88 号", pinned = true, maxLines = 1) // i18n-allow（示例内容，用户数据）
+        val long = "明天下午三点在三楼会议室开会，记得带上周的数据和打印好的方案，会后一起去吃饭，地点我再发你。" // i18n-allow（示例内容，用户数据）
         val link = "https://cyletix.github.io/CyIME/"
         val showPhoto = recentImages == ClipboardRecentImages.WITH_PHOTOS
         if (list) {
             TextCard(long)
             TextCard(link)
             if (recentImages != ClipboardRecentImages.OFF) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PictureCard("截图", 64.dp, Modifier.width(64.dp))
-                if (showPhoto) PictureCard("照片", 64.dp, Modifier.width(64.dp), photo = true)
+                PictureCard(R.string.settings_clipboard_preview_screenshot, 64.dp, Modifier.width(64.dp))
+                if (showPhoto) PictureCard(R.string.settings_clipboard_preview_photo, 64.dp, Modifier.width(64.dp), photo = true)
             }
-            TextCard("验证码 482916，5 分钟内有效")
+            TextCard("验证码 482916，5 分钟内有效") // i18n-allow（示例内容，用户数据）
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextCard(long)
-                    TextCard("验证码 482916，5 分钟内有效")
+                    TextCard("验证码 482916，5 分钟内有效") // i18n-allow（示例内容，用户数据）
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextCard(link)
-                    if (recentImages != ClipboardRecentImages.OFF) PictureCard("截图", 120.dp)
-                    if (showPhoto) PictureCard("照片", 72.dp, photo = true)
+                    if (recentImages != ClipboardRecentImages.OFF) PictureCard(R.string.settings_clipboard_preview_screenshot, 120.dp)
+                    if (showPhoto) PictureCard(R.string.settings_clipboard_preview_photo, 72.dp, photo = true)
                 }
             }
         }

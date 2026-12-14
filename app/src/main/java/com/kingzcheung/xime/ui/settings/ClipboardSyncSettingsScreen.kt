@@ -24,9 +24,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.Composable
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.plugin.ExtensionManager
 import com.kingzcheung.xime.plugin.core.model.PluginCategory
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,7 +76,7 @@ fun ClipboardSyncSettingsContent(
 
     var selecting by remember { mutableStateOf(false) }
     var advanced by remember { mutableStateOf(false) }
-    var selectionError by remember { mutableStateOf<String?>(null) }
+    var selectionError by remember { mutableStateOf<Int?>(null) }
     val pluginInstances by PluginManager.pluginInstancesFlow.collectAsState()
     val windowsPeer by com.kingzcheung.xime.clipboard.sync.WindowsDevices.paired.collectAsState()
     DisposableEffect(context) {
@@ -106,12 +109,12 @@ fun ClipboardSyncSettingsContent(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("剪贴板同步") },
+                title = { Text(stringResource(R.string.settings_clipboard_sync_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.common_content_desc_back)
                         )
                     }
                 },
@@ -133,14 +136,18 @@ fun ClipboardSyncSettingsContent(
         ) {
             WindowsDevicesPanel()
             ClipboardRelayPanel(onOpenWebDav = onOpenWebDav)
-            androidx.compose.material3.TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "收起手动连接与其他服务" else "备用：手动连接与其他服务") }
+            androidx.compose.material3.TextButton(onClick = { advanced = !advanced }) {
+                Text(stringResource(if (advanced) R.string.settings_clipboard_sync_advanced_hide
+                else R.string.settings_clipboard_sync_advanced_show))
+            }
             if (advanced) {
-            Text("连电脑、手机或平板，用上面的「扫码连接」。",
+            Text(stringResource(R.string.settings_clipboard_sync_advanced_hint),
                 style = MaterialTheme.typography.bodyMedium)
-            SettingsSection(title = "同步服务", content = {
+            SettingsSection(titleRes = R.string.settings_clipboard_sync_services_section,
+                searchKey = SettingsAnchors.ClipboardSyncServicesSection, content = {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     if (clipboardPlugins.isEmpty()) {
-                        Text("正在准备同步服务…")
+                        Text(stringResource(R.string.settings_clipboard_sync_services_preparing))
                     }
                     clipboardPlugins.forEach { plugin ->
                         val isActive = plugin.id == selectedPluginId
@@ -162,16 +169,16 @@ fun ClipboardSyncSettingsContent(
                                         }
                                         selectedPluginId = plugin.id
                                         activePlugin = instance
-                                        if (instance == null) selectionError = "插件没有启动，到已安装的插件里查看。"
+                                        if (instance == null) selectionError = R.string.settings_clipboard_sync_plugin_not_started
                                     } catch (error: Exception) {
                                         activePlugin = null
-                                        selectionError = "无法启用服务：${error.message}"
+                                        selectionError = R.string.settings_clipboard_sync_enable_failed
                                     } finally { selecting = false }
                                 }
                             }
                         }
                     }
-                    selectionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    selectionError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                 }
             })
             activePlugin?.takeUnless { it.first == com.kingzcheung.xime.clipboard.sync.WindowsDevices.ID }?.let { selected ->
@@ -182,26 +189,32 @@ fun ClipboardSyncSettingsContent(
                     onBack = {}, embedded = true
                 )
             }
-            SettingsSection(title = "WebDAV", content = {
+            SettingsSection(titleRes = R.string.settings_clipboard_sync_webdav_section,
+                searchKey = SettingsAnchors.ClipboardSyncWebdavSection, content = {
                 SettingsItem(
                     icon = Icons.TwoTone.Sync,
-                    title = "WebDAV 同步与备份",
-                    subtitle = "网盘账户用于跨网络同步和云端备份",
+                    titleRes = R.string.settings_clipboard_sync_webdav_title,
+                    subtitleRes = R.string.settings_clipboard_sync_webdav_summary,
+                    searchKey = SettingsAnchors.ClipboardSyncWebdav,
                     onClick = onOpenWebDav,
                     showArrow = true,
-                    status = if (com.kingzcheung.xime.webdav.WebDav.isConfigured(context)) "已填" else null,
+                    status = if (com.kingzcheung.xime.webdav.WebDav.isConfigured(context))
+                        stringResource(R.string.settings_clipboard_sync_webdav_configured) else null,
                 )
             })
-            Button(onClick = onNavigateToPlugins) { Text("管理其他同步服务") }
-            if (activePlugin != null && activePlugin?.first != com.kingzcheung.xime.clipboard.sync.WindowsDevices.ID) SettingsSection(title = "同步开关", content = {
+            Button(onClick = onNavigateToPlugins) { Text(stringResource(R.string.settings_clipboard_sync_manage_services)) }
+            if (activePlugin != null && activePlugin?.first != com.kingzcheung.xime.clipboard.sync.WindowsDevices.ID)
+                SettingsSection(titleRes = R.string.settings_clipboard_sync_enable_section,
+                    searchKey = SettingsAnchors.ClipboardSyncEnableSection, content = {
                 SettingsToggleItem(
                     icon = Icons.TwoTone.Sync,
-                    title = "启用所选服务",
-                    subtitle = "开启后剪贴板文字会发送到所选服务",
+                    titleRes = R.string.settings_clipboard_sync_enable_title,
+                    subtitleRes = R.string.settings_clipboard_sync_enable_summary,
+                    searchKey = SettingsAnchors.ClipboardSyncEnable,
                     checked = enabled,
                     onCheckedChange = { checked ->
                         if (checked && activePlugin == null) {
-                            selectionError = "请先选择同步服务并完成连接配置。"
+                            selectionError = R.string.settings_clipboard_sync_select_first
                         } else {
                             enabled = checked
                             SettingsPreferences.setClipboardSyncEnabled(context, checked)
@@ -222,10 +235,16 @@ internal fun ClipboardPullIntervalSetting() {
     val context = LocalContext.current
     var seconds by remember { mutableStateOf(SettingsPreferences.getClipboardSyncPullIntervalS(context)) }
     var keepPulling by remember { mutableStateOf(SettingsPreferences.isClipboardSyncKeepPulling(context)) }
-    SettingsSection(title = "自动拉取", content = {
+    val intervalChoices = com.kingzcheung.xime.clipboard.sync.PULL_INTERVAL_CHOICES_S.toList()
+    val intervalLabels = intervalChoices.associateWith {
+        pluralStringResource(R.plurals.settings_clipboard_sync_pull_option, it, it)
+    }
+    SettingsSection(titleRes = R.string.settings_clipboard_sync_pull_section,
+        searchKey = SettingsAnchors.ClipboardSyncPullSection, content = {
         // 12-07：四档一档一行的单选改成一条分段按钮。
-        SettingsChoiceRow("拉取间隔", "打开键盘时，离上次同步超过这么久就重新拉取") {
-            SettingsSegmented(com.kingzcheung.xime.clipboard.sync.PULL_INTERVAL_CHOICES_S.toList(), seconds, { "$it 秒" },
+        SettingsChoiceRow(R.string.settings_clipboard_sync_pull_title, R.string.settings_clipboard_sync_pull_summary,
+            searchKey = SettingsAnchors.ClipboardSyncPullInterval) {
+            SettingsSegmented(intervalChoices, seconds, { intervalLabels.getValue(it) },
                 "clipboard-sync-pull-interval") {
                 seconds = it
                 SettingsPreferences.setClipboardSyncPullIntervalS(context, it)
@@ -233,8 +252,9 @@ internal fun ClipboardPullIntervalSetting() {
         }
         SettingsToggleItem(
             icon = Icons.TwoTone.Download,
-            title = "键盘开着时一直拉取",
-            subtitle = "按上面的间隔反复拉，请求会变多",
+            titleRes = R.string.settings_clipboard_sync_keep_pulling_title,
+            subtitleRes = R.string.settings_clipboard_sync_keep_pulling_summary,
+            searchKey = SettingsAnchors.ClipboardSyncKeepPulling,
             checked = keepPulling,
             onCheckedChange = {
                 keepPulling = it
@@ -262,10 +282,11 @@ internal fun ClipboardExportSetting() {
     var format by remember { mutableStateOf(com.kingzcheung.xime.clipboard.ClipboardExportFormat.TXT) }
     var includePinned by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var exportedCount by remember { mutableStateOf<Int?>(null) }
+    var failed by remember { mutableStateOf(false) }
     fun export(uri: android.net.Uri?) {
         if (uri == null) return
-        busy = true; message = null
+        busy = true; exportedCount = null; failed = false
         scope.launch {
             val chosen = format
             val result = withContext(Dispatchers.IO) {
@@ -283,7 +304,7 @@ internal fun ClipboardExportSetting() {
                 }
             }
             busy = false
-            message = result.fold({ "已导出 $it 条" }, { "导出失败：${it.message ?: "未知错误"}" })
+            result.fold({ exportedCount = it }, { failed = true })
         }
     }
     val launchers = com.kingzcheung.xime.clipboard.ClipboardExportFormat.entries.associateWith { f ->
@@ -292,19 +313,25 @@ internal fun ClipboardExportSetting() {
     }
     // 12-07：原来是一整组（三个格式单选 + 一个开关 + 一个按钮）。改成一行，点了再在对话框里选格式。
     var choosing by remember { mutableStateOf(false) }
+    val done = exportedCount?.let { pluralStringResource(R.plurals.settings_clipboard_export_done, it, it) }
     SettingsItem(
         icon = Icons.TwoTone.Upload,
-        title = "导出剪贴板",
-        subtitle = message ?: if (busy) "正在导出…" else "存成 TXT、Markdown 或 JSON 文件，不含图片",
+        title = stringResource(R.string.settings_clipboard_export_title),
+        subtitle = done ?: when {
+            failed -> stringResource(R.string.settings_clipboard_export_failed)
+            busy -> stringResource(R.string.settings_clipboard_export_busy)
+            else -> stringResource(R.string.settings_clipboard_export_summary)
+        },
+        searchKey = SettingsAnchors.ClipboardExport,
         onClick = { if (!busy) choosing = true },
     )
     if (choosing) androidx.compose.material3.AlertDialog(
         onDismissRequest = { choosing = false },
-        title = { Text("导出剪贴板") },
+        title = { Text(stringResource(R.string.settings_clipboard_export_title)) },
         text = {
             Column {
-                Text("格式", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp))
+                Text(stringResource(R.string.settings_clipboard_export_format), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                 SettingsSegmented(com.kingzcheung.xime.clipboard.ClipboardExportFormat.entries, format,
                     { it.label }, "clipboard-export-format", key = { it.extension }) { format = it }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp)
@@ -312,7 +339,8 @@ internal fun ClipboardExportSetting() {
                     .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Checkbox(checked = includePinned, onCheckedChange = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("包含固定内容", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_clipboard_export_include_pinned),
+                        style = MaterialTheme.typography.bodyLarge)
                 }
             }
         },
@@ -320,10 +348,14 @@ internal fun ClipboardExportSetting() {
             Button(onClick = {
                 choosing = false
                 launchers.getValue(format).launch(com.kingzcheung.xime.clipboard.ClipboardExport.fileName(format, System.currentTimeMillis()))
-            }, modifier = Modifier.testTag("clipboard-export")) { Text("导出") }
+            }, modifier = Modifier.testTag("clipboard-export")) {
+                Text(stringResource(R.string.common_action_export))
+            }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = { choosing = false }) { Text("取消") }
+            androidx.compose.material3.TextButton(onClick = { choosing = false }) {
+                Text(stringResource(R.string.common_action_cancel))
+            }
         },
     )
 }
@@ -337,13 +369,14 @@ internal fun ClipboardImportSetting() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<com.kingzcheung.xime.clipboard.ClipboardImportResult?>(null) }
+    var failed by remember { mutableStateOf(false) }
     val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        busy = true; message = null
+        busy = true; result = null; failed = false
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
+            val outcome = withContext(Dispatchers.IO) {
                 runCatching {
                     val bytes = context.contentResolver.openInputStream(uri)!!.use { input ->
                         val out = java.io.ByteArrayOutputStream()
@@ -352,7 +385,7 @@ internal fun ClipboardImportSetting() {
                             val n = input.read(buffer)
                             if (n < 0) break
                             out.write(buffer, 0, n)
-                            check(out.size() <= com.kingzcheung.xime.clipboard.ClipboardImport.MAX_FILE_BYTES) { "文件太大" }
+                            check(out.size() <= com.kingzcheung.xime.clipboard.ClipboardImport.MAX_FILE_BYTES) { "file too large" }
                         }
                         out.toByteArray()
                     }
@@ -361,14 +394,20 @@ internal fun ClipboardImportSetting() {
                 }
             }
             busy = false
-            message = result.fold({ it.message }, { "导入失败：${it.message ?: "未知错误"}" })
+            outcome.fold({ result = it }, { failed = true })
         }
     }
     // 12-07：原来是一整组带说明和大按钮；改成一行，点了直接选文件。
+    val done = result?.let { clipboardImportMessage(it) }
     SettingsItem(
         icon = Icons.TwoTone.Download,
-        title = "导入剪贴板",
-        subtitle = message ?: if (busy) "正在导入…" else "选导出过的文件，已有的不会重复",
+        title = stringResource(R.string.settings_clipboard_import_title),
+        subtitle = done ?: when {
+            failed -> stringResource(R.string.settings_clipboard_import_failed)
+            busy -> stringResource(R.string.settings_clipboard_import_busy)
+            else -> stringResource(R.string.settings_clipboard_import_summary)
+        },
+        searchKey = SettingsAnchors.ClipboardImport,
         onClick = { if (!busy) launcher.launch(arrayOf("text/*", "application/json", "application/octet-stream")) },
     )
 }

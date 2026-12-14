@@ -84,11 +84,4 @@ class ClipboardRetentionTest {
         assertEquals(30, ClipboardRetention.removedBy(history = 120, expired = 30, maxCount = 100))
         assertEquals(30, ClipboardRetention.removedBy(history = 120, expired = 30, maxCount = ClipboardRetention.UNLIMITED))
     }
-
-    @Test fun labelsMatchWindows() {
-        assertEquals(listOf("100 条", "300 条", "1000 条", "5000 条", "不限"),
-            ClipboardRetention.COUNT_OPTIONS.map(ClipboardRetention::countLabel))
-        assertEquals(listOf("1 天", "7 天", "30 天", "90 天", "不过期"),
-            ClipboardRetention.DAY_OPTIONS.map(ClipboardRetention::daysLabel))
-    }
 }

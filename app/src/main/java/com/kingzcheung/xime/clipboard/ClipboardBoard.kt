@@ -1,7 +1,12 @@
 package com.kingzcheung.xime.clipboard
 
 enum class ClipboardFilter(val label: String) {
-    ALL("全部"), TEXT("文本"), LINK("链接"), UNGROUPED("未分类"), ADDRESS("地址"), PHONE("电话"), EMAIL("邮箱"), IMAGE("图片")
+    ALL("全部"), TEXT("文本"), LINK("链接"), UNGROUPED("未分类"), ADDRESS("地址"), PHONE("电话"), EMAIL("邮箱"), IMAGE("图片");
+
+    companion object {
+        /** 旧版写死的中文名：键盘面板还按它显示，旧数据里的分组也按它认重名（见 [clipboardBuiltInNames]）。 */
+        val legacyLabels: Set<String> = entries.mapTo(HashSet()) { it.label }
+    }
 }
 
 /** 只在进程内记住普通剪贴板的位置。没有卡片内容、搜索词、选中项或解锁状态。 */

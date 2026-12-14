@@ -69,7 +69,7 @@ import java.io.File
  * 只在设置了环境变量 CYIME_RENDER_OUT=<目录> 时出图（平时跳过）。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1400dp-h1600dp-hdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w1400dp-h1600dp-hdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ClipboardGroupRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()

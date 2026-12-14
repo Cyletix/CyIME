@@ -1,0 +1,385 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Clipboard settings page -->
+    <string name="settings_clipboard_look_section">Appearance</string>
+    <string name="settings_clipboard_paste_section">Paste</string>
+    <string name="settings_clipboard_history_section">Save</string>
+    <string name="settings_clipboard_privacy_section">Privacy</string>
+    <string name="settings_clipboard_sync_section">Sync &amp; backup</string>
+
+    <!-- Appearance and preview -->
+    <string name="settings_clipboard_layout_title">Layout</string>
+    <string name="settings_clipboard_layout_summary_list">One item per row; images line up sideways</string>
+    <string name="settings_clipboard_layout_summary_grid">Columns by width; long text shows more lines</string>
+    <string name="settings_clipboard_layout_option_list">List</string>
+    <string name="settings_clipboard_layout_option_grid">Grid</string>
+    <string name="settings_clipboard_preview_lines_title">Preview lines</string>
+    <string name="settings_clipboard_preview_lines_summary_auto">Fits lines to the current card height and text size</string>
+    <plurals name="settings_clipboard_preview_lines_summary">
+        <item quantity="one">Up to <xliff:g id="lines">%1$d</xliff:g> line per item; short items still take one line</item>
+        <item quantity="other">Up to <xliff:g id="lines">%1$d</xliff:g> lines per item; short items still take one line</item>
+    </plurals>
+    <string name="settings_clipboard_preview_lines_option_auto">Auto</string>
+    <plurals name="settings_clipboard_preview_lines_option">
+        <item quantity="one"><xliff:g id="lines">%1$d</xliff:g> line</item>
+        <item quantity="other"><xliff:g id="lines">%1$d</xliff:g> lines</item>
+    </plurals>
+    <string name="settings_clipboard_text_size_title">Text size</string>
+    <string name="settings_clipboard_text_size_summary">Only clipboard text; candidates and keys stay the same</string>
+    <string name="settings_clipboard_text_size_standard">Standard</string>
+    <string name="settings_clipboard_text_size_large">Larger</string>
+    <string name="settings_clipboard_text_size_big">Large</string>
+    <string name="settings_clipboard_text_size_huge">Extra large</string>
+    <string name="settings_clipboard_recent_images_title">Recent images</string>
+    <string name="settings_clipboard_recent_images_summary_off">Only images you copied</string>
+    <string name="settings_clipboard_recent_images_summary_screenshots">Paste a fresh screenshot without copying it</string>
+    <string name="settings_clipboard_recent_images_summary_photos">Paste screenshots and the newest photos directly</string>
+    <string name="settings_clipboard_recent_images_option_off">Off</string>
+    <string name="settings_clipboard_recent_images_option_screenshots">Screenshots</string>
+    <string name="settings_clipboard_recent_images_option_photos">Screenshots &amp; photos</string>
+    <string name="settings_clipboard_groups_title">Clipboard groups</string>
+    <string name="settings_clipboard_groups_summary">Categories and your own groups</string>
+    <plurals name="settings_clipboard_groups_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> group</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> groups</item>
+    </plurals>
+
+    <!-- Panel preview -->
+    <string name="settings_clipboard_preview_content_desc">Clipboard preview</string>
+    <string name="settings_clipboard_preview_tab_all">All</string>
+    <string name="settings_clipboard_preview_tab_text">Text</string>
+    <string name="settings_clipboard_preview_tab_links">Links</string>
+    <string name="settings_clipboard_preview_tab_images">Images</string>
+    <string name="settings_clipboard_preview_screenshot">Screenshot</string>
+    <string name="settings_clipboard_preview_photo">Photo</string>
+
+    <!-- Saving -->
+    <plurals name="settings_clipboard_usage_text">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> unfixed text item saved</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> unfixed text items saved</item>
+    </plurals>
+    <string name="settings_clipboard_usage_images">%1$s; images use %2$s</string>
+    <string name="settings_clipboard_max_count_title">Item limit</string>
+    <string name="settings_clipboard_max_count_summary">Oldest go first; fixed and grouped don\'t count</string>
+    <string name="settings_clipboard_keep_days_title">Keep for</string>
+    <string name="settings_clipboard_keep_days_summary">Deleted when expired; fixed and grouped stay</string>
+    <string name="settings_clipboard_image_cache_title">Image storage limit</string>
+    <string name="settings_clipboard_image_cache_summary">Oldest images go first; fixed ones stay</string>
+    <string name="settings_clipboard_count_unlimited">Unlimited</string>
+    <string name="settings_clipboard_days_never">Never</string>
+    <plurals name="settings_clipboard_days_label">
+        <item quantity="one"><xliff:g id="days">%1$d</xliff:g> day</item>
+        <item quantity="other"><xliff:g id="days">%1$d</xliff:g> days</item>
+    </plurals>
+    <plurals name="settings_clipboard_delete_title">
+        <item quantity="one">Delete <xliff:g id="count">%1$d</xliff:g> item?</item>
+        <item quantity="other">Delete <xliff:g id="count">%1$d</xliff:g> items?</item>
+    </plurals>
+    <plurals name="settings_clipboard_delete_body">
+        <item quantity="one">With these settings, the oldest <xliff:g id="count">%1$d</xliff:g> item will be deleted; fixed and grouped items stay.</item>
+        <item quantity="other">With these settings, the oldest <xliff:g id="count">%1$d</xliff:g> items will be deleted; fixed and grouped items stay.</item>
+    </plurals>
+
+    <!-- Pasting -->
+    <string name="settings_clipboard_keep_bar_title">Keep suggestions on Backspace</string>
+    <string name="settings_clipboard_keep_bar_summary">While the field has text, Backspace only deletes text and homophones come first; the bar closes once the field is empty. Code suggestions stay for 10 seconds.</string>
+    <string name="settings_clipboard_show_in_bar_title">Show the latest copy in the candidate bar</string>
+    <string name="settings_clipboard_show_in_bar_summary">After copying, the candidate bar offers it first</string>
+    <string name="settings_clipboard_close_after_paste_title">Close the clipboard after pasting</string>
+    <string name="settings_clipboard_close_after_paste_summary">When off, you can paste several items in a row</string>
+    <string name="settings_clipboard_paste_to_top_title">Move to top after pasting</string>
+    <string name="settings_clipboard_paste_to_top_summary">A pasted item moves to the front</string>
+
+    <!-- Verification codes -->
+    <string name="settings_clipboard_verification_section">Verification codes</string>
+    <string name="settings_clipboard_sms_code_title">Auto-copy codes from new SMS</string>
+    <string name="settings_clipboard_sms_code_summary">Copies only the code from new messages; old messages aren\'t read, nothing enters clipboard history, deleted after 10 minutes</string>
+    <string name="settings_clipboard_sms_not_received">No new SMS received since this was turned on.</string>
+    <string name="settings_clipboard_sms_blocked_hint">If this line doesn\'t change after a code SMS arrives, the message never reached CyIME: the system\'s verification-code protection usually holds it back (on by default on Xiaomi, Huawei, Honor, OPPO and vivo). Turn it off in the system Messages or privacy settings.</string>
+    <string name="settings_clipboard_sms_permission_denied">SMS permission not granted. Allow receiving SMS in System settings → Apps → CyIME → Permissions, then come back.</string>
+    <string name="settings_clipboard_sms_receive_recognized">Last SMS received: %1$s, code recognized</string>
+    <string name="settings_clipboard_sms_receive_unrecognized">Last SMS received: %1$s, no code recognized</string>
+    <string name="settings_clipboard_sms_code_recognized">Last code recognized: %1$s</string>
+    <string name="settings_clipboard_sms_send_title">Send codes to other devices</string>
+    <string name="settings_clipboard_sms_send_summary">Sent only to paired devices; kept out of history and cleared after 3 minutes</string>
+    <string name="settings_clipboard_sms_send_lock_sms">Turn on “Auto-copy codes from new SMS” first</string>
+    <string name="settings_clipboard_sms_send_lock_sync">Turn on sync in “Clipboard sync” first</string>
+    <string name="settings_clipboard_sms_send_none">No codes sent yet since enabling (sent over direct LAN only, never via cloud drive).</string>
+    <string name="settings_clipboard_sms_send_delivered">Last code sent: %1$s, delivered to other devices</string>
+    <string name="settings_clipboard_sms_send_failed">Last code failed (%1$s): %2$s</string>
+    <string name="settings_clipboard_sms_send_failed_fallback">Last code failed (%1$s): couldn\'t reach the other device</string>
+
+    <!-- Sensitive content -->
+    <string name="settings_clipboard_sensitive_section">Sensitive content</string>
+    <string name="settings_clipboard_sensitive_title">Record passwords and other sensitive content</string>
+    <string name="settings_clipboard_sensitive_summary">Also saves copied passwords, shown as dots and deleted after 1 hour</string>
+    <string name="settings_clipboard_sensitive_dialog_title">Record passwords and other sensitive content?</string>
+    <string name="settings_clipboard_sensitive_dialog_body">Passwords are saved in local clipboard history. Anyone who can unlock the device can long-press to view them.</string>
+    <string name="settings_clipboard_sensitive_dialog_confirm">Turn on</string>
+
+    <!-- Sync and backup -->
+    <string name="settings_clipboard_sync_title">Clipboard sync</string>
+    <string name="settings_clipboard_sync_summary">Scan to connect a computer, phone or tablet</string>
+
+    <!-- Sync page -->
+    <string name="settings_clipboard_sync_advanced_show">Backup: manual connection and other services</string>
+    <string name="settings_clipboard_sync_advanced_hide">Hide manual connection and other services</string>
+    <string name="settings_clipboard_sync_advanced_hint">To connect a computer, phone or tablet, use “Scan to connect” above.</string>
+    <string name="settings_clipboard_sync_services_section">Sync services</string>
+    <string name="settings_clipboard_sync_services_preparing">Preparing sync services…</string>
+    <string name="settings_clipboard_sync_plugin_not_started">The plugin didn\'t start; check Installed plugins.</string>
+    <string name="settings_clipboard_sync_enable_failed">Couldn\'t turn on the service. Try again shortly.</string>
+    <string name="settings_clipboard_sync_webdav_title">WebDAV sync &amp; backup</string>
+    <string name="settings_clipboard_sync_webdav_summary">One cloud account for cross-network sync and backups</string>
+    <string name="settings_clipboard_sync_webdav_configured">Set</string>
+    <string name="settings_clipboard_sync_manage_services">Manage other sync services</string>
+    <string name="settings_clipboard_sync_enable_section">Sync switch</string>
+    <string name="settings_clipboard_sync_enable_title">Turn on the selected service</string>
+    <string name="settings_clipboard_sync_enable_summary">Clipboard text is sent to the selected service</string>
+    <string name="settings_clipboard_sync_select_first">Pick a sync service and finish its connection setup first.</string>
+    <string name="settings_clipboard_sync_pull_section">Auto pull</string>
+    <string name="settings_clipboard_sync_pull_title">Pull interval</string>
+    <string name="settings_clipboard_sync_pull_summary">When the keyboard opens, pull again if the last sync is this old</string>
+    <plurals name="settings_clipboard_sync_pull_option">
+        <item quantity="one"><xliff:g id="seconds">%1$d</xliff:g> s</item>
+        <item quantity="other"><xliff:g id="seconds">%1$d</xliff:g> s</item>
+    </plurals>
+    <string name="settings_clipboard_sync_keep_pulling_title">Keep pulling while the keyboard is open</string>
+    <string name="settings_clipboard_sync_keep_pulling_summary">Pulls again at the interval above, which means more requests</string>
+
+    <!-- Device sync -->
+    <string name="settings_clipboard_sync_devices_section">Connection status</string>
+    <string name="settings_clipboard_sync_devices_hint_auto">Finds computers on the same Wi-Fi; the first connection asks you to check a code.</string>
+    <plurals name="settings_clipboard_sync_devices_hint_paused">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> device remembered; sync on this phone is paused and can be turned on below.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> devices remembered; sync on this phone is paused and can be turned on below.</item>
+    </plurals>
+    <plurals name="settings_clipboard_sync_devices_hint_many">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> device remembered; connects to whichever is reachable on this network.</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> devices remembered; connects to whichever is reachable on this network.</item>
+    </plurals>
+    <string name="settings_clipboard_sync_devices_hint_saved">%1$s remembered; reconnects when the device is available.</string>
+    <string name="settings_clipboard_sync_devices_code_title">%1$s · connection code</string>
+    <string name="settings_clipboard_sync_devices_code_hint">Confirm only if it matches the code on the computer.</string>
+    <string name="settings_clipboard_sync_devices_confirm">Confirm and connect</string>
+    <string name="settings_clipboard_sync_devices_save_failed">Couldn\'t save the connection. Try again.</string>
+    <string name="settings_clipboard_sync_devices_mine_section">My devices</string>
+    <string name="settings_clipboard_sync_devices_state_syncing">Syncing</string>
+    <string name="settings_clipboard_sync_devices_state_active_offline">Selected · not reachable</string>
+    <string name="settings_clipboard_sync_devices_state_reachable">Available</string>
+    <string name="settings_clipboard_sync_devices_state_other_network">Not on this network</string>
+    <string name="settings_clipboard_sync_devices_state_saved">Remembered</string>
+    <string name="settings_clipboard_sync_devices_use">Switch to</string>
+    <string name="settings_clipboard_sync_devices_unpair">Unpair</string>
+    <string name="settings_clipboard_sync_devices_sync_title">Sync clipboard</string>
+    <string name="settings_clipboard_sync_devices_sync_summary">Syncs copied text automatically; images aren\'t synced yet.</string>
+    <string name="settings_clipboard_sync_devices_reconnect">Reconnect</string>
+    <string name="settings_clipboard_sync_devices_connect_section">Connect a computer or phone</string>
+    <string name="settings_clipboard_sync_devices_add_section">Add a device</string>
+    <string name="settings_clipboard_sync_devices_scan">Scan to connect</string>
+    <string name="settings_clipboard_sync_devices_scan_hint">Computer: choose “Connect with QR code” there, then scan it. Phone or tablet: tap “Show connection QR code” under “Let other phones or tablets connect to this one”, then scan it.</string>
+    <string name="settings_clipboard_sync_devices_scan_hint_more">Scan a code to add another device; a phone or tablet shows its code under “Let other phones or tablets connect to this one”.</string>
+    <string name="settings_clipboard_sync_devices_connect_peer">Connect %1$s</string>
+    <string name="settings_clipboard_sync_devices_search_again">Search for nearby computers again</string>
+    <string name="settings_clipboard_sync_device_name_fallback">CyIME device</string>
+
+    <!-- Sync status line and failure hints -->
+    <string name="settings_clipboard_sync_status_searching">Looking for nearby computers</string>
+    <string name="settings_clipboard_sync_status_searching_hint">Looking for nearby computers · Turn on phone link in CyIME for Windows and join the same Wi-Fi</string>
+    <string name="settings_clipboard_sync_status_searching_again">Looking for nearby computers again…</string>
+    <string name="settings_clipboard_sync_status_discovery_failed">Nearby device discovery failed (%1$s). Retrying; you can also connect by QR code</string>
+    <string name="settings_clipboard_sync_status_discovery_start_failed">Can\'t start discovery. Retrying; check your local network</string>
+    <string name="settings_clipboard_sync_status_address_unresolved">Found a computer but couldn\'t resolve its address. Update CyIME on the computer or connect by QR code</string>
+    <string name="settings_clipboard_sync_status_credentials_unreadable">Can\'t read the saved pairing; pair again. The old record is kept</string>
+    <string name="settings_clipboard_sync_status_paired">Paired with %1$s; reconnects automatically on the same network</string>
+    <plurals name="settings_clipboard_sync_status_paired_many">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> device paired; reconnects automatically on the same network</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> devices paired; reconnect automatically on the same network</item>
+    </plurals>
+    <string name="settings_clipboard_sync_status_paired_checking">Paired with %1$s, checking the connection…</string>
+    <string name="settings_clipboard_sync_status_connecting">Connecting to %1$s…</string>
+    <string name="settings_clipboard_sync_status_connecting_qr">Connecting to the computer in the QR code…</string>
+    <string name="settings_clipboard_sync_status_connected">Connected to %1$s · Computer allows two-way sync</string>
+    <string name="settings_clipboard_sync_status_connected_paused">Connected to %1$s · Computer paused sync</string>
+    <string name="settings_clipboard_sync_status_connected_computer_only">Connected to %1$s · Computer allows computer → phone only</string>
+    <string name="settings_clipboard_sync_status_connected_phone_only">Connected to %1$s · Computer allows phone → computer only</string>
+    <string name="settings_clipboard_sync_status_not_connected">%1$s isn\'t reachable yet</string>
+    <string name="settings_clipboard_sync_status_save_failed">Connected to %1$s, but saving the new address failed; will retry automatically</string>
+    <string name="settings_clipboard_sync_status_switched">%1$s isn\'t on this network; switched to %2$s</string>
+    <string name="settings_clipboard_sync_status_pairing_cancelled">Connection canceled. Choose a computer again or connect by QR code</string>
+    <string name="settings_clipboard_sync_status_forgotten">Removed %1$s. Remove this phone from the other device\'s list to revoke access</string>
+    <string name="settings_clipboard_sync_status_disconnected">Disconnected. Remove this phone from the other device\'s list to revoke access</string>
+    <string name="settings_clipboard_sync_status_qr_invalid">Invalid QR code. Refresh the QR code on the computer and try again</string>
+    <string name="settings_clipboard_sync_status_qr_expired">QR code expired. Refresh the QR code on the computer</string>
+    <string name="settings_clipboard_sync_status_qr_failed">QR code expired or pairing failed (%1$s). Refresh the QR code on the computer</string>
+    <string name="settings_clipboard_sync_status_too_many_devices">Up to %1$s devices can be saved. Remove one before adding another</string>
+    <string name="settings_clipboard_sync_status_waiting_code">Waiting for the computer. Check the connection code on your computer</string>
+    <string name="settings_clipboard_sync_status_peer_ready">The computer responded. Check that the code on your computer matches, then confirm here</string>
+    <string name="settings_clipboard_sync_status_peer_unreachable">Can\'t reach this computer: it may be on a “Public” network blocked by Windows Firewall, or this Wi-Fi may isolate devices. Set the computer\'s network to “Private” and retry, or use “Sync through a cloud drive” below</string>
+    <string name="settings_clipboard_sync_status_peer_rejected">The computer didn\'t allow the connection (%1$s). Turn on encrypted connections and nearby discovery</string>
+    <string name="settings_clipboard_sync_status_peer_cert_changed">The computer\'s certificate changed; pair again</string>
+    <string name="settings_clipboard_sync_status_pairing_timeout">Connection confirmation timed out. Choose a computer again or connect by QR code</string>
+    <string name="settings_clipboard_sync_status_connect_failed">Can\'t connect to the computer</string>
+    <string name="settings_clipboard_sync_status_host_on">On. Other devices on the same Wi-Fi can connect to this phone</string>
+    <string name="settings_clipboard_sync_status_host_failed">Can\'t start the local connection. Try again shortly</string>
+    <string name="settings_clipboard_sync_status_host_no_wifi">Not on Wi-Fi, so the QR code can\'t be shown</string>
+    <string name="settings_clipboard_sync_status_host_connected">Connected %1$s</string>
+    <string name="settings_clipboard_sync_status_relay_off">Off</string>
+    <string name="settings_clipboard_sync_status_relay_wait">On. Connects to the cloud drive when the keyboard opens</string>
+    <string name="settings_clipboard_sync_status_relay_connected">Connected to the cloud drive</string>
+    <string name="settings_clipboard_sync_status_relay_uploaded">Uploaded to the cloud drive</string>
+    <string name="settings_clipboard_sync_status_relay_fetched">Fetched new content from the cloud drive</string>
+    <string name="settings_clipboard_sync_status_relay_ready">Cloud drive reachable</string>
+    <string name="settings_clipboard_sync_status_relay_error_network">Cloud drive sync failed. Check the network</string>
+    <string name="settings_clipboard_sync_status_relay_error_auth">Cloud drive sync failed: wrong account or password</string>
+    <string name="settings_clipboard_sync_status_relay_error_http">Cloud drive sync failed (HTTP %1$s)</string>
+    <string name="settings_clipboard_sync_status_relay_key_unreadable">Can\'t read the cloud drive password or key; fill it in again</string>
+    <string name="settings_clipboard_sync_status_relay_error">Cloud drive sync failed. Try again shortly</string>
+
+    <string name="settings_clipboard_sync_hint_cert_changed">The computer\'s certificate may have changed. Refresh the QR code on the computer and scan it again.</string>
+    <string name="settings_clipboard_sync_hint_no_wifi">This phone isn\'t on the local network (it may be using mobile data). Direct LAN sync needs the same Wi-Fi; for cross-network sync, turn on “Sync through a cloud drive” below.</string>
+    <string name="settings_clipboard_sync_hint_subnet_mismatch">This phone and the saved computer address are on different subnets (you may have switched Wi-Fi while campus/lab Wi-Fi blocks auto-discovery). Check that both are on the same Wi-Fi and scan again, or turn on “Sync through a cloud drive” below.</string>
+    <string name="settings_clipboard_sync_hint_pc_not_running">CyIME on the computer may not be running, device link may be off, or its address changed. Check device link there and scan again if needed.</string>
+    <string name="settings_clipboard_sync_hint_network_blocked">Possible causes: 1) campus, lab or public Wi-Fi isolates devices; 2) the computer is set to a “Public” network and blocked by Windows Firewall; 3) the computer is asleep or off. If a direct connection doesn\'t work, turn on “Sync through a cloud drive” below.</string>
+
+    <!-- This phone as host -->
+    <string name="settings_clipboard_sync_host_section">Let other phones or tablets connect to this one</string>
+    <string name="settings_clipboard_sync_host_title">Allow other devices to connect</string>
+    <string name="settings_clipboard_sync_host_summary">Phones and tablets on the same Wi-Fi share copied text directly</string>
+    <string name="settings_clipboard_sync_host_show_code">Show connection QR code</string>
+    <string name="settings_clipboard_sync_host_hint">On the other device, tap “Scan to connect” in Clipboard sync and scan the code. Both devices need the same Wi-Fi.</string>
+    <string name="settings_clipboard_sync_host_remove">Remove</string>
+    <string name="settings_clipboard_sync_host_dialog_title">Scan to connect %1$s</string>
+    <string name="settings_clipboard_sync_host_qr_content_desc">Connection QR code</string>
+    <plurals name="settings_clipboard_sync_host_code_validity">
+        <item quantity="one">Valid for <xliff:g id="seconds">%1$d</xliff:g> second, single use</item>
+        <item quantity="other">Valid for <xliff:g id="seconds">%1$d</xliff:g> seconds, single use</item>
+    </plurals>
+
+    <!-- Cross-network sync -->
+    <string name="settings_clipboard_sync_relay_section">Cross-network sync</string>
+    <string name="settings_clipboard_sync_relay_title">Sync through your cloud drive</string>
+    <string name="settings_clipboard_sync_relay_summary">When not on the same Wi-Fi, sync through your own cloud drive (WebDAV); content is encrypted before upload.</string>
+    <string name="settings_clipboard_sync_relay_need_account">Enter the server address, account and app password once under “WebDAV sync &amp; backup”; no need to repeat them here.</string>
+    <string name="settings_clipboard_sync_relay_open_webdav">Enter cloud account</string>
+    <string name="settings_clipboard_sync_relay_account">Cloud drive: %1$s · %2$s</string>
+    <string name="settings_clipboard_sync_relay_code_filled">Sync code filled in; save to join.</string>
+    <string name="settings_clipboard_sync_relay_code_label">Sync code (optional)</string>
+    <string name="settings_clipboard_sync_relay_code_hint">To join an existing sync, tap “Show sync code” on the other device, then scan or paste the code. Leave blank to start a new sync.</string>
+    <string name="settings_clipboard_sync_relay_connecting">Connecting to cloud drive…</string>
+    <string name="settings_clipboard_sync_relay_save_connect">Save and connect</string>
+    <string name="settings_clipboard_sync_relay_interval_hint">Fetches once when the keyboard opens, then every 30 seconds while it stays open; uploads on copy.</string>
+    <string name="settings_clipboard_sync_relay_show_code">Show sync code</string>
+    <string name="settings_clipboard_sync_relay_change_account">Change cloud account</string>
+    <string name="settings_clipboard_sync_relay_code_title">Sync code</string>
+    <string name="settings_clipboard_sync_relay_code_content_desc">Sync code</string>
+    <string name="settings_clipboard_sync_relay_code_body">Scan this or paste the text on another device to join. The sync code is the key: don\'t share it.</string>
+    <string name="settings_clipboard_sync_relay_error_account">Enter the server address, account and app password under “WebDAV sync &amp; backup” first.</string>
+    <string name="settings_clipboard_sync_relay_error_http">Can\'t reach the cloud drive (HTTP %1$d). Try again shortly.</string>
+    <string name="settings_clipboard_sync_relay_error">Can\'t reach the cloud drive. Try again shortly.</string>
+
+    <!-- Scan to connect -->
+    <string name="settings_clipboard_sync_scan_title">Scan to connect</string>
+    <string name="settings_clipboard_sync_scan_hint">Point at the pairing QR code in CyIME on the computer; it connects once read</string>
+    <string name="settings_clipboard_sync_scan_reading_image">Reading image…</string>
+    <string name="settings_clipboard_sync_scan_not_pairing">A QR code was read, but it isn\'t a CyIME pairing code. Open “Phone &amp; PC link” on the computer and scan again.</string>
+    <string name="settings_clipboard_sync_scan_invalid">Pairing code incomplete or unsupported version; refresh the QR code on the computer.</string>
+    <string name="settings_clipboard_sync_scan_no_qr_in_image">No QR code found in the image; keep the whole code and its white border and try again.</string>
+    <string name="settings_clipboard_sync_scan_framing">Move closer · tap to focus</string>
+    <string name="settings_clipboard_sync_scan_camera_failed">Camera didn\'t start; retry or read from an image.</string>
+    <string name="settings_clipboard_sync_scan_need_permission">Scanning needs camera permission</string>
+    <string name="settings_clipboard_sync_scan_allow_camera">Allow camera</string>
+    <string name="settings_clipboard_sync_scan_from_image">Read from image</string>
+    <string name="settings_clipboard_sync_scan_torch_on">Light on</string>
+    <string name="settings_clipboard_sync_scan_torch_off">Light off</string>
+
+    <!-- Clipboard groups page -->
+    <string name="settings_clipboard_group_section">Groups</string>
+    <plurals name="settings_clipboard_group_count">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> item</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> items</item>
+    </plurals>
+    <string name="settings_clipboard_group_new">New group</string>
+    <string name="settings_clipboard_group_new_summary">Like phrases, work or family</string>
+    <string name="settings_clipboard_group_note">Long-press and drag to reorder. Hidden categories don\'t show, but their items stay in All.</string>
+    <string name="settings_clipboard_group_rename">Rename</string>
+    <string name="settings_clipboard_group_name_label">Group name</string>
+    <string name="settings_clipboard_group_name_required">Enter a group name</string>
+    <plurals name="settings_clipboard_group_name_too_long">
+        <item quantity="one">Group names can be at most <xliff:g id="count">%1$d</xliff:g> character</item>
+        <item quantity="other">Group names can be at most <xliff:g id="count">%1$d</xliff:g> characters</item>
+    </plurals>
+    <string name="settings_clipboard_group_name_builtin">“%1$s” is a built-in category</string>
+    <string name="settings_clipboard_group_name_duplicate">A group named “%1$s” already exists</string>
+    <string name="settings_clipboard_group_name_invalid">That name can\'t be used. Pick another.</string>
+    <string name="settings_clipboard_group_delete_title">Delete group “%1$s”?</string>
+    <string name="settings_clipboard_group_delete_empty">The group has no items.</string>
+    <plurals name="settings_clipboard_group_delete_body">
+        <item quantity="one">Its <xliff:g id="count">%1$d</xliff:g> item is kept and stays in All.</item>
+        <item quantity="other">Its <xliff:g id="count">%1$d</xliff:g> items are kept and stay in All.</item>
+    </plurals>
+    <string name="settings_clipboard_group_filter_all">All</string>
+    <string name="settings_clipboard_group_filter_text">Text</string>
+    <string name="settings_clipboard_group_filter_link">Links</string>
+    <string name="settings_clipboard_group_filter_ungrouped">Ungrouped</string>
+    <string name="settings_clipboard_group_filter_address">Addresses</string>
+    <string name="settings_clipboard_group_filter_phone">Phone</string>
+    <string name="settings_clipboard_group_filter_email">Email</string>
+    <string name="settings_clipboard_group_filter_image">Images</string>
+    <string name="settings_clipboard_group_category_text">All text items</string>
+    <string name="settings_clipboard_group_category_link">Items with a web address</string>
+    <string name="settings_clipboard_group_category_address">Items with an address</string>
+    <string name="settings_clipboard_group_category_phone">Items with a phone number</string>
+    <string name="settings_clipboard_group_category_email">Items with an email address</string>
+    <string name="settings_clipboard_group_category_image">Copied images and recent screenshots</string>
+
+    <!-- Export and import -->
+    <string name="settings_clipboard_export_title">Export clipboard</string>
+    <string name="settings_clipboard_export_summary">Save as TXT, Markdown or JSON; images aren\'t included</string>
+    <string name="settings_clipboard_export_busy">Exporting…</string>
+    <plurals name="settings_clipboard_export_done">
+        <item quantity="one">Exported <xliff:g id="count">%1$d</xliff:g> item</item>
+        <item quantity="other">Exported <xliff:g id="count">%1$d</xliff:g> items</item>
+    </plurals>
+    <string name="settings_clipboard_export_failed">Export failed. Try again shortly.</string>
+    <string name="settings_clipboard_export_format">Format</string>
+    <string name="settings_clipboard_export_include_pinned">Include fixed items</string>
+    <string name="settings_clipboard_import_title">Import clipboard</string>
+    <string name="settings_clipboard_import_summary">Pick an exported file; nothing is added twice</string>
+    <string name="settings_clipboard_import_busy">Importing…</string>
+    <string name="settings_clipboard_import_failed">Import failed. Try again shortly.</string>
+    <string name="settings_clipboard_import_empty">No records in the file can be imported</string>
+    <plurals name="settings_clipboard_import_added">
+        <item quantity="one">Imported <xliff:g id="count">%1$d</xliff:g> item</item>
+        <item quantity="other">Imported <xliff:g id="count">%1$d</xliff:g> items</item>
+    </plurals>
+    <plurals name="settings_clipboard_import_added_pinned">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> fixed</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> fixed</item>
+    </plurals>
+    <plurals name="settings_clipboard_import_existing">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> already here</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> already here</item>
+    </plurals>
+    <plurals name="settings_clipboard_import_not_saved">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> didn\'t fit in the clipboard</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> didn\'t fit in the clipboard</item>
+    </plurals>
+    <plurals name="settings_clipboard_import_trimmed">
+        <item quantity="one">, <xliff:g id="count">%1$d</xliff:g> older item removed by the limits</item>
+        <item quantity="other">, <xliff:g id="count">%1$d</xliff:g> older items removed by the limits</item>
+    </plurals>
+    <string name="settings_clipboard_incognito_copy_notice">Incognito is on: copies stay out of the keyboard clipboard, pasting still works. Tap “Incognito” in the keyboard menu to turn it off</string>
+
+    <!-- Clipboard form, search and incognito confirmation on the keyboard (Batch 8F2): the group name is data -->
+    <string name="settings_clipboard_form_title_edit">Edit clipboard item</string>
+    <string name="settings_clipboard_form_title_add_to_group">Add to “<xliff:g id="group">%1$s</xliff:g>”</string>
+    <string name="settings_clipboard_form_title_add">New fixed item</string>
+    <string name="settings_clipboard_search_title_emoji">Search emoji</string>
+    <string name="settings_clipboard_search_title_text">Search clipboard</string>
+    <string name="settings_clipboard_search_hint_emoji">Chinese, pinyin initials, or English</string>
+    <string name="settings_clipboard_search_hint_text">Text or pinyin initials</string>
+    <string name="settings_clipboard_incognito_confirm_title">Turn on incognito?</string>
+    <string name="settings_clipboard_incognito_confirm_message">Typing won\'t learn new words or reorder suggestions, and new copies stay out of the clipboard; existing clipboard items still work. Tap “Incognito” again to turn it off.</string>
+    <string name="settings_clipboard_incognito_confirm_action">Turn on</string>
+</resources>

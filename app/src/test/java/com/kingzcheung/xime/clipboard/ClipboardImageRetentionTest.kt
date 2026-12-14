@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.clipboard
 
+import com.kingzcheung.xime.ui.settings.clipboardImageCacheMbLabel
 import org.junit.Assert.*
 import org.junit.Test
 
