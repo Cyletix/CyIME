@@ -1,8 +1,14 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.selection.selectableGroup
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.KeyFaceLight
+import com.kingzcheung.xime.settings.KeyGapLightConfig
+import com.kingzcheung.xime.settings.KeyGapLightPreferences
+import com.kingzcheung.xime.settings.KeyGapLightStyle
 import com.kingzcheung.xime.settings.PerformanceCosts
+import com.kingzcheung.xime.settings.VibrationStrength
 import com.kingzcheung.xime.viewmodel.KeyEffectUiState
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import androidx.compose.foundation.selection.toggleable
@@ -28,7 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,6 +42,7 @@ import com.kingzcheung.xime.ui.keyboard.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +61,7 @@ fun KeyEffectSettingsContent(
     val viewModel: KeyEffectSettingsViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    KeyboardSettingsScaffold("按键效果", onBack, preview = true) { modifier ->
+    KeyboardSettingsScaffold(R.string.item_key_effect_title, onBack, preview = true) { modifier ->
         val listState = rememberSettingsSearchListState()
         LazyColumn(
             state = listState,
@@ -64,21 +71,21 @@ fun KeyEffectSettingsContent(
             contentPadding = keyboardPreviewContentPadding()
         ) {
             item {
-                SettingsSection(title = "按键音效", content = {
+                SettingsSection(R.string.settings_theme_effect_sound_section, SettingsAnchors.EffectSoundSection, content = {
                     Row(
-                        modifier = Modifier.settingsSearchAnchor("启用按键音")
+                        modifier = Modifier.settingsSearchAnchor(SettingsAnchors.EffectSoundEnabled)
                             .fillMaxWidth()
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "启用按键音",
+                                text = stringResource(R.string.settings_theme_effect_sound_enabled_title),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "按键时播放音效",
+                                text = stringResource(R.string.settings_theme_effect_sound_enabled_summary),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -103,20 +110,20 @@ fun KeyEffectSettingsContent(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         )
                         Column(
-                            modifier = Modifier.settingsSearchAnchor("音量大小").padding(16.dp)
+                            modifier = Modifier.settingsSearchAnchor(SettingsAnchors.EffectSoundVolume).padding(16.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "音量大小",
+                                    text = stringResource(R.string.settings_theme_effect_sound_volume_title),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "${uiState.soundVolume}%",
+                                    text = stringResource(R.string.settings_theme_effect_percent_value, uiState.soundVolume),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -140,16 +147,16 @@ fun KeyEffectSettingsContent(
             }
 
             item {
-                SettingsSection(title = "振动反馈", content = {
-                    Column(modifier = Modifier.settingsSearchAnchor("触觉反馈模式").padding(16.dp)) {
+                SettingsSection(R.string.settings_theme_effect_haptic_section, SettingsAnchors.EffectHapticSection, content = {
+                    Column(modifier = Modifier.settingsSearchAnchor(SettingsAnchors.EffectHapticMode).padding(16.dp)) {
                         Text(
-                            text = "触觉反馈模式",
+                            text = stringResource(R.string.settings_theme_effect_haptic_mode_title),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             // 有人调了半天不知道强弱在哪调（用户转述 10-31）：直接说强弱归谁管。
-                            text = "跟随系统：强弱在系统设置里调",
+                            text = stringResource(R.string.settings_theme_effect_haptic_mode_summary),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -162,12 +169,8 @@ fun KeyEffectSettingsContent(
                             modifier = Modifier.fillMaxWidth().height(maxOf(104.dp, hapticRowHeight)),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            listOf(
-                                "following_system" to "跟随系统",
-                                "enabled" to "启用",
-                                "disabled" to "关闭"
-                            ).forEach { (value, label) ->
-                                IllustratedChoiceCard(label, uiState.hapticMode == value,
+                            listOf("following_system", "enabled", "disabled").forEach { value ->
+                                IllustratedChoiceCard(stringResource(hapticModeLabelRes(value)), uiState.hapticMode == value,
                                     onClick = { viewModel.setHapticMode(value) },
                                     modifier = Modifier.weight(1f), tag = "haptic-mode:$value") {
                                     HapticModeIllustration(value)
@@ -183,19 +186,19 @@ fun KeyEffectSettingsContent(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         )
                         Row(
-                            modifier = Modifier.settingsSearchAnchor("按键抬起振动")
+                            modifier = Modifier.settingsSearchAnchor(SettingsAnchors.EffectHapticKeyUp)
                                 .fillMaxWidth()
                                 .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "按键抬起振动",
+                                    text = stringResource(R.string.settings_theme_effect_haptic_key_up_title),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = "手指抬起时也振动一下",
+                                    text = stringResource(R.string.settings_theme_effect_haptic_key_up_summary),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -217,20 +220,21 @@ fun KeyEffectSettingsContent(
                         }
                         androidx.compose.runtime.DisposableEffect(feedback) { onDispose { feedback.release() } }
                         @Composable
-                        fun StrengthRow(title: String, detail: String, longPress: Boolean, duration: Int, amplitude: Int,
-                            tag: String, save: (Int, Int) -> Unit) {
+                        fun StrengthRow(@StringRes titleRes: Int, @StringRes detailRes: Int, searchKey: String,
+                            longPress: Boolean, duration: Int, amplitude: Int, tag: String, save: (Int, Int) -> Unit) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(start = 16.dp),
                                 thickness = 0.5.dp,
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                             )
-                            val level = com.kingzcheung.xime.settings.VibrationStrength.levelOf(duration, amplitude, uiState.hapticPrimitives)
-                            SettingsChoiceRow(title, detail) {
-                                SettingsStepSlider(com.kingzcheung.xime.settings.VibrationStrength.LEVELS.toList(), level,
-                                    label = com.kingzcheung.xime.settings.VibrationStrength::label, default = 0, tag = tag,
+                            val level = VibrationStrength.levelOf(duration, amplitude, uiState.hapticPrimitives)
+                            val labels = VibrationStrength.LEVELS.map { it to stringResource(VibrationStrength.labelRes(it)) }.toMap()
+                            SettingsChoiceRow(titleRes, detailRes, searchKey = searchKey) {
+                                SettingsStepSlider(VibrationStrength.LEVELS.toList(), level,
+                                    label = labels::getValue, default = 0, tag = tag,
                                     onChange = { next ->
                                         if (next != level) {
-                                            val (d, a) = com.kingzcheung.xime.settings.VibrationStrength.values(next,
+                                            val (d, a) = VibrationStrength.values(next,
                                                 uiState.hapticPrimitives, uiState.hasAmplitudeControl)
                                             save(d, a)
                                             // 每换一档振一下，手上感觉到就是键盘里的样子。
@@ -240,12 +244,18 @@ fun KeyEffectSettingsContent(
                                     onCommit = {})
                             }
                         }
-                        StrengthRow("点按振动", "打字时每个键的振动", false, uiState.pressDuration, uiState.pressAmplitude,
-                            "vibration-press-strength") { d, a ->
+                        StrengthRow(R.string.settings_theme_effect_haptic_press_title,
+                            R.string.settings_theme_effect_haptic_press_summary,
+                            SettingsAnchors.EffectHapticPress,
+                            longPress = false, duration = uiState.pressDuration, amplitude = uiState.pressAmplitude,
+                            tag = "vibration-press-strength") { d, a ->
                             viewModel.setPressDuration(d); viewModel.setPressAmplitude(a)
                         }
-                        StrengthRow("长按振动", "长按出符号、连删时的振动", true, uiState.longPressDuration, uiState.longPressAmplitude,
-                            "vibration-long-press-strength") { d, a ->
+                        StrengthRow(R.string.settings_theme_effect_haptic_long_press_title,
+                            R.string.settings_theme_effect_haptic_long_press_summary,
+                            SettingsAnchors.EffectHapticLongPress,
+                            longPress = true, duration = uiState.longPressDuration, amplitude = uiState.longPressAmplitude,
+                            tag = "vibration-long-press-strength") { d, a ->
                             viewModel.setLongPressDuration(d); viewModel.setLongPressAmplitude(a)
                         }
                     }
@@ -267,31 +277,34 @@ internal fun KeyVisualEffectSettings(
     onLightChange: (KeyFaceLight) -> Unit,
     onAnimationChange: (Boolean) -> Unit,
     onGapLightChange: (Boolean) -> Unit,
-    onGapLightConfigChange: (com.kingzcheung.xime.settings.KeyGapLightConfig) -> Unit,
+    onGapLightConfigChange: (KeyGapLightConfig) -> Unit,
 ) {
     val light = KeyFaceLight.from(state.keyHighlightEnabled, state.keyGlowEnabled)
     val gapLight = state.gapLight
-    SettingsSection(title = "键面光效") {
+    SettingsSection(R.string.settings_theme_effect_face_light_section, SettingsAnchors.EffectFaceLightSection) {
         Column(Modifier.selectableGroup()) {
-            TierRow("关闭", "按下时键面颜色不变。", light == KeyFaceLight.OFF) { onLightChange(KeyFaceLight.OFF) }
+            TierRow(stringResource(R.string.settings_theme_effect_off_title),
+                stringResource(R.string.settings_theme_effect_face_light_off_summary), light == KeyFaceLight.OFF) { onLightChange(KeyFaceLight.OFF) }
             SettingsRowDivider()
-            TierRow("仅亮灭", "按下变色，松手立即恢复。", light == KeyFaceLight.HIGHLIGHT) { onLightChange(KeyFaceLight.HIGHLIGHT) }
+            TierRow(stringResource(R.string.settings_theme_effect_face_light_highlight_title),
+                stringResource(R.string.settings_theme_effect_face_light_highlight_summary), light == KeyFaceLight.HIGHLIGHT) { onLightChange(KeyFaceLight.HIGHLIGHT) }
             SettingsRowDivider()
-            TierRow("炫光", "按住发光，松手后逐渐淡出。", light == KeyFaceLight.GLOW) { onLightChange(KeyFaceLight.GLOW) }
+            TierRow(stringResource(R.string.settings_theme_effect_face_light_glow_title),
+                stringResource(R.string.settings_theme_effect_face_light_glow_summary), light == KeyFaceLight.GLOW) { onLightChange(KeyFaceLight.GLOW) }
             PerformanceCostNote(PerformanceCosts.Item.KEY_GLOW, Modifier.padding(start = 56.dp, end = 12.dp, bottom = 8.dp))
         }
     }
     Spacer(Modifier.height(16.dp))
-    SettingsSection(title = "其他动效", content = {
+    SettingsSection(R.string.settings_theme_effect_motion_section, SettingsAnchors.EffectMotionSection, content = {
         Column(Modifier.padding(16.dp)) {
-            KeyVisualEffectToggle("键帽回弹", "点按时键帽缩放回弹。",
-                state.keyAnimationEnabled, onAnimationChange, PerformanceCosts.Item.KEY_ANIMATION)
+            KeyVisualEffectToggle(R.string.settings_theme_effect_key_bounce_title, R.string.settings_theme_effect_key_bounce_summary,
+                SettingsAnchors.EffectKeyBounce, state.keyAnimationEnabled, onAnimationChange, PerformanceCosts.Item.KEY_ANIMATION)
             Spacer(Modifier.height(12.dp))
-            KeyVisualEffectToggle("键缝动效", "点按时光沿键缝扩散",
-                gapLight.enabled, onGapLightChange, PerformanceCosts.Item.KEY_GAP_LIGHT)
+            KeyVisualEffectToggle(R.string.settings_theme_effect_gap_light_title, R.string.settings_theme_effect_gap_light_summary,
+                SettingsAnchors.EffectGapLight, gapLight.enabled, onGapLightChange, PerformanceCosts.Item.KEY_GAP_LIGHT)
             if (gapLight.enabled) KeyGapLightDetailSettings(gapLight, onGapLightConfigChange)
             Spacer(Modifier.height(12.dp))
-            Text("点按下方按键预览。",
+            Text(stringResource(R.string.settings_theme_effect_preview_hint),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             val preview = rememberKeyboardInputPreferences().copy(
@@ -309,7 +322,7 @@ internal fun KeyVisualEffectSettings(
                                 KeyButton(label, {}, MaterialTheme.colorScheme.secondaryContainer,
                                     MaterialTheme.colorScheme.onSecondaryContainer, Modifier.weight(1f))
                             }
-                            ActionKeyButton("删除", {}, MaterialTheme.colorScheme.primaryContainer,
+                            ActionKeyButton("删除", {}, MaterialTheme.colorScheme.primaryContainer, // i18n-allow（键盘键面示意）
                                 MaterialTheme.colorScheme.onPrimaryContainer, Modifier.weight(1f))
                         }
                     }
@@ -320,89 +333,108 @@ internal fun KeyVisualEffectSettings(
 }
 
 @Composable
-private fun KeyVisualEffectToggle(title: String, description: String, enabled: Boolean, onChange: (Boolean) -> Unit,
-    costItem: PerformanceCosts.Item) {
-    Row(Modifier.settingsSearchAnchor(title, bleed = 16.dp).fillMaxWidth().heightIn(min = 48.dp)
+private fun KeyVisualEffectToggle(@StringRes titleRes: Int, @StringRes descriptionRes: Int, searchKey: String,
+    enabled: Boolean, onChange: (Boolean) -> Unit, costItem: PerformanceCosts.Item) {
+    Row(Modifier.settingsSearchAnchor(searchKey, bleed = 16.dp).fillMaxWidth().heightIn(min = 48.dp)
         .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(titleRes), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(descriptionRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             PerformanceCostNote(costItem)
         }
         Switch(checked = enabled, onCheckedChange = null)
     }
 }
 
+/** 键缝样式的示意符号：一个方框 / 菱形，沿键缝走的画一个十字。 */
+private val KeyGapLightStyle.glyph: String get() = when (this) {
+    KeyGapLightStyle.TRACE -> "┼"
+    KeyGapLightStyle.FRAME -> "□"
+    KeyGapLightStyle.DIAMOND -> "◇"
+}
+
 /** 键缝动效的细调项：样式、六根滑条、七个分项开关。改了立即生效，下面的预览行可以直接点着看。 */
 @Composable
 private fun KeyGapLightDetailSettings(
-    config: com.kingzcheung.xime.settings.KeyGapLightConfig,
-    onChange: (com.kingzcheung.xime.settings.KeyGapLightConfig) -> Unit,
+    config: KeyGapLightConfig,
+    onChange: (KeyGapLightConfig) -> Unit,
 ) {
-    val ranges = com.kingzcheung.xime.settings.KeyGapLightPreferences
+    val ranges = KeyGapLightPreferences
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text("样式", style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.settings_theme_effect_gap_style_section), style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(8.dp))
         val rowHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
             HAPTIC_CARD_TEXT_HEIGHT.toDp() + MaterialTheme.typography.bodyMedium.lineHeight.toDp()
         } + 4.dp + 32.dp + 6.dp + 4.dp
         Row(Modifier.fillMaxWidth().height(maxOf(96.dp, rowHeight)), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                com.kingzcheung.xime.settings.KeyGapLightStyle.TRACE to ("┼" to "沿键缝走"),
-                com.kingzcheung.xime.settings.KeyGapLightStyle.FRAME to ("□" to "方框扩开"),
-                com.kingzcheung.xime.settings.KeyGapLightStyle.DIAMOND to ("◇" to "菱形扩开"),
-            ).forEach { (style, art) ->
-                IllustratedChoiceCard(style.title, config.style == style, onClick = { onChange(config.copy(style = style)) },
+            KeyGapLightStyle.entries.forEach { style ->
+                IllustratedChoiceCard(stringResource(style.titleRes()), config.style == style,
+                    onClick = { onChange(config.copy(style = style)) },
                     modifier = Modifier.weight(1f), tag = "key-gap-light-style:${style.id}") {
                     val primary = MaterialTheme.colorScheme.primary
-                    Text(art.first, fontSize = 20.sp, lineHeight = 24.sp, color = primary)
+                    Text(style.glyph, fontSize = 20.sp, lineHeight = 24.sp, color = primary)
                     Spacer(Modifier.height(4.dp))
-                    Text(art.second, fontSize = 12.sp, lineHeight = 16.sp, color = primary, maxLines = 1)
+                    Text(stringResource(style.detailRes()), fontSize = 12.sp, lineHeight = 16.sp, color = primary, maxLines = 1)
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
-        KeyGapLightSlider("速度", "%.2f 倍".format(config.speed), config.speed, ranges.SPEED_RANGE, 5) {
+        KeyGapLightSlider(R.string.settings_theme_effect_gap_speed_title,
+            stringResource(R.string.settings_theme_effect_gap_speed_value, config.speed), config.speed, ranges.SPEED_RANGE, 5) {
             onChange(config.copy(speed = it))
         }
-        KeyGapLightSlider("范围", "%.1f 个键".format(config.reach), config.reach, ranges.REACH_RANGE, 5) {
+        KeyGapLightSlider(R.string.settings_theme_effect_gap_reach_title,
+            stringResource(R.string.settings_theme_effect_gap_reach_value, config.reach), config.reach, ranges.REACH_RANGE, 5) {
             onChange(config.copy(reach = it))
         }
-        KeyGapLightSlider("线宽", "%.1f".format(config.widthDp), config.widthDp, ranges.WIDTH_RANGE, 5) {
+        KeyGapLightSlider(R.string.settings_theme_effect_gap_width_title,
+            stringResource(R.string.settings_theme_effect_gap_width_value, config.widthDp), config.widthDp, ranges.WIDTH_RANGE, 5) {
             onChange(config.copy(widthDp = it))
         }
-        KeyGapLightSlider("亮度", "${Math.round(config.brightness * 100)}%", config.brightness, ranges.BRIGHTNESS_RANGE, 6) {
+        KeyGapLightSlider(R.string.settings_theme_effect_gap_brightness_title,
+            stringResource(R.string.settings_theme_effect_percent_value, Math.round(config.brightness * 100)),
+            config.brightness, ranges.BRIGHTNESS_RANGE, 6) {
             onChange(config.copy(brightness = it))
         }
-        KeyGapLightSlider("拖尾", "${Math.round(config.tail * 100)}%", config.tail, ranges.TAIL_RANGE, 9) {
+        KeyGapLightSlider(R.string.settings_theme_effect_gap_tail_title,
+            stringResource(R.string.settings_theme_effect_percent_value, Math.round(config.tail * 100)),
+            config.tail, ranges.TAIL_RANGE, 9) {
             onChange(config.copy(tail = it))
         }
-        KeyGapLightSlider("层数", "${config.layers} 道", config.layers.toFloat(),
+        KeyGapLightSlider(R.string.settings_theme_effect_gap_layers_title,
+            stringResource(R.string.settings_theme_effect_gap_layers_value, config.layers), config.layers.toFloat(),
             ranges.LAYERS_RANGE.first.toFloat()..ranges.LAYERS_RANGE.last.toFloat(), ranges.LAYERS_RANGE.last - ranges.LAYERS_RANGE.first - 1) {
             onChange(config.copy(layers = Math.round(it)))
         }
         // 画多少跟这三根滑条走：调大了每帧要画的线段更多。
-        Text("调大更耗电。", style = MaterialTheme.typography.bodySmall,
+        Text(stringResource(R.string.settings_theme_effect_gap_power_summary), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
         // 每一种单独记性能开销（用户 11-11「性能一定要分的细一点」）：觉得卡可以只关最费的那种。
         // 每种动效的代价项见 PerformanceCosts.Item.KEY_GAP_LIGHT_*。
-        KeyGapLightEventToggle("打字", "按键时光线往四周走。", config.typing, PerformanceCosts.Item.KEY_GAP_LIGHT_TYPING) { onChange(config.copy(typing = it)) }
-        KeyGapLightEventToggle("删除", "删除时光线往回收。", config.delete, PerformanceCosts.Item.KEY_GAP_LIGHT_DELETE) { onChange(config.copy(delete = it)) }
-        KeyGapLightEventToggle("上屏和发送", "点空格、回车时的光效", config.commit, PerformanceCosts.Item.KEY_GAP_LIGHT_COMMIT) { onChange(config.copy(commit = it)) }
-        KeyGapLightEventToggle("切换大小写", "切换大小写、中英、语言和符号页时整块键盘的光效", config.switch, PerformanceCosts.Item.KEY_GAP_LIGHT_SWITCH) { onChange(config.copy(switch = it)) }
-        KeyGapLightEventToggle("长按进度", "按住时沿键边显示进度", config.hold, PerformanceCosts.Item.KEY_GAP_LIGHT_HOLD) { onChange(config.copy(hold = it)) }
-        KeyGapLightEventToggle("空格移光标", "滑动空格移动光标时的光效", config.space, PerformanceCosts.Item.KEY_GAP_LIGHT_SPACE) { onChange(config.copy(space = it)) }
-        KeyGapLightEventToggle("语音音量", "说话时键缝显示音量", config.voice, PerformanceCosts.Item.KEY_GAP_LIGHT_VOICE) { onChange(config.copy(voice = it)) }
+        KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_typing_title,
+            R.string.settings_theme_effect_gap_event_typing_summary, config.typing, PerformanceCosts.Item.KEY_GAP_LIGHT_TYPING) { onChange(config.copy(typing = it)) }
+        KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_delete_title,
+            R.string.settings_theme_effect_gap_event_delete_summary, config.delete, PerformanceCosts.Item.KEY_GAP_LIGHT_DELETE) { onChange(config.copy(delete = it)) }
+        KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_commit_title,
+            R.string.settings_theme_effect_gap_event_commit_summary, config.commit, PerformanceCosts.Item.KEY_GAP_LIGHT_COMMIT) { onChange(config.copy(commit = it)) }
+        KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_switch_title,
+            R.string.settings_theme_effect_gap_event_switch_summary, config.switch, PerformanceCosts.Item.KEY_GAP_LIGHT_SWITCH) { onChange(config.copy(switch = it)) }
+        KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_hold_title,
+            R.string.settings_theme_effect_gap_event_hold_summary, config.hold, PerformanceCosts.Item.KEY_GAP_LIGHT_HOLD) { onChange(config.copy(hold = it)) }
+        KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_space_title,
+            R.string.settings_theme_effect_gap_event_space_summary, config.space, PerformanceCosts.Item.KEY_GAP_LIGHT_SPACE) { onChange(config.copy(space = it)) }
+        KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_voice_title,
+            R.string.settings_theme_effect_gap_event_voice_summary, config.voice, PerformanceCosts.Item.KEY_GAP_LIGHT_VOICE) { onChange(config.copy(voice = it)) }
     }
 }
 
 @Composable
-private fun KeyGapLightSlider(title: String, valueText: String, value: Float, range: ClosedFloatingPointRange<Float>,
+private fun KeyGapLightSlider(@StringRes titleRes: Int, valueText: String, value: Float, range: ClosedFloatingPointRange<Float>,
     steps: Int, onChange: (Float) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(titleRes), style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.width(8.dp))
             Text(valueText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
@@ -412,14 +444,14 @@ private fun KeyGapLightSlider(title: String, valueText: String, value: Float, ra
 
 /** 整行开关：标题、一行说明、这一种的性能开销、右侧 Switch。 */
 @Composable
-private fun KeyGapLightEventToggle(title: String, description: String, checked: Boolean,
-    costItem: com.kingzcheung.xime.settings.PerformanceCosts.Item, onChange: (Boolean) -> Unit) {
+private fun KeyGapLightEventToggle(@StringRes titleRes: Int, @StringRes descriptionRes: Int, checked: Boolean,
+    costItem: PerformanceCosts.Item, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
         .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(titleRes), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(descriptionRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             PerformanceCostNote(costItem)
         }
         Switch(checked = checked, onCheckedChange = null)
@@ -441,11 +473,13 @@ private fun KeySoundCapturableSetting() {
         capturable = it
         prefs.edit().putBoolean("key_sound_capturable", it).apply()
     }
-    Row(Modifier.settingsSearchAnchor("录屏时包含按键音").fillMaxWidth().toggleable(value = capturable, role = Role.Switch, onValueChange = onChange).padding(16.dp),
+    Row(Modifier.settingsSearchAnchor(SettingsAnchors.EffectSoundCapturable).fillMaxWidth()
+        .toggleable(value = capturable, role = Role.Switch, onValueChange = onChange).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text("录屏时包含按键音", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text("录屏时能录到按键音",
+            Text(stringResource(R.string.settings_theme_effect_sound_capturable_title),
+                style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.settings_theme_effect_sound_capturable_summary),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = capturable, onCheckedChange = null)
@@ -463,9 +497,10 @@ private fun KeySoundStyleSetting() {
         androidx.compose.runtime.mutableStateOf(com.kingzcheung.xime.service.FeedbackManager.resolveKeySoundStyle(
             prefs.getString(key, null), hardware = false))
     }
-    Column(modifier = Modifier.settingsSearchAnchor("按键音色").padding(16.dp)) {
-        Text(text = "按键音色", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        Text(text = "选好立即生效", style = MaterialTheme.typography.bodySmall,
+    Column(modifier = Modifier.settingsSearchAnchor(SettingsAnchors.EffectSoundStyle).padding(16.dp)) {
+        Text(text = stringResource(R.string.settings_theme_effect_sound_style_title),
+            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        Text(text = stringResource(R.string.settings_theme_effect_sound_style_summary), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(modifier = Modifier.height(8.dp))
         val rowHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
@@ -474,15 +509,15 @@ private fun KeySoundStyleSetting() {
         } + 4.dp + 32.dp + 6.dp + 4.dp
         Row(modifier = Modifier.fillMaxWidth().height(maxOf(104.dp, rowHeight)),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(Triple("mahjong", "Rain75 紫薇轴", "▣" to "默认 · 线性轴"), Triple("default", "经典音色", "♪" to "屏幕键盘原音")).forEach { (value, label, art) ->
-                IllustratedChoiceCard(label, style == value, onClick = {
+            listOf("mahjong" to "▣", "default" to "♪").forEach { (value, glyph) ->
+                IllustratedChoiceCard(stringResource(keySoundStyleTitleRes(value)), style == value, onClick = {
                     style = value
                     prefs.edit().putString(key, value).apply()
                 }, modifier = Modifier.weight(1f), tag = "key-sound-style:$value", titleMaxLines = 2) {
                     val primary = MaterialTheme.colorScheme.primary
-                    Text(art.first, fontSize = 20.sp, lineHeight = 24.sp, color = primary)
+                    Text(glyph, fontSize = 20.sp, lineHeight = 24.sp, color = primary)
                     Spacer(Modifier.height(4.dp))
-                    Text(art.second, fontSize = 12.sp, lineHeight = 16.sp, color = primary, maxLines = 1)
+                    Text(stringResource(keySoundStyleDetailRes(value)), fontSize = 12.sp, lineHeight = 16.sp, color = primary, maxLines = 1)
                 }
             }
         }

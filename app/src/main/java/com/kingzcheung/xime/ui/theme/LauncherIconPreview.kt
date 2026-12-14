@@ -38,10 +38,11 @@ internal fun renderLauncherIcon(context: Context, style: VisualStyle, framed: Bo
 }
 
 @Composable
-internal fun LauncherIconPreview(style: VisualStyle, framed: Boolean, modifier: Modifier = Modifier) {
+internal fun LauncherIconPreview(style: VisualStyle, framed: Boolean, modifier: Modifier = Modifier,
+                                 contentDescription: String? = null) {
     val context = LocalContext.current
     val bitmap = remember(context, style, framed) { renderLauncherIcon(context, style, framed).asImageBitmap() }
-    Image(bitmap, "${style.title} · ${if (framed) "带底板" else "无底板"}", modifier)
+    Image(bitmap, contentDescription, modifier)
 }
 
 /** 「跟随主题色」时的桌面图标（带底板），[color] 是 [ThemeIconColors.forTheme] 的配色名。 */
@@ -59,7 +60,7 @@ internal fun themeLauncherIconResource(color: String): Int = when (color) {
 
 /** 设置页预览「跟随主题色」的桌面图标：画的是当前键盘主题对应的那个图标资源。 */
 @Composable
-internal fun ThemeLauncherIconPreview(themeId: String, modifier: Modifier = Modifier) {
+internal fun ThemeLauncherIconPreview(themeId: String, modifier: Modifier = Modifier, contentDescription: String? = null) {
     val context = LocalContext.current
     val color = ThemeIconColors.forTheme(themeId)
     val bitmap = remember(context, color) {
@@ -69,5 +70,5 @@ internal fun ThemeLauncherIconPreview(themeId: String, modifier: Modifier = Modi
             drawable.draw(Canvas(bitmap))
         }.asImageBitmap()
     }
-    Image(bitmap, "跟随主题色", modifier)
+    Image(bitmap, contentDescription, modifier)
 }

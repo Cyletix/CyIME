@@ -6,14 +6,17 @@ import androidx.compose.material.icons.twotone.DarkMode
 import androidx.compose.material.icons.twotone.LightMode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.keyboard.builtinStateIcon
 import com.kingzcheung.xime.ui.keyboard.stateLabel
+import com.kingzcheung.xime.ui.settings.SettingsAnchors
 import com.kingzcheung.xime.ui.settings.SettingsRoutes
 import com.kingzcheung.xime.ui.settings.menuSettingsEntry
 import com.kingzcheung.xime.ui.settings.searchSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -55,10 +58,12 @@ class DayNightMenuButtonTest {
 
     @Test fun longPressOpensDisplayModeAndSearchFindsIt() {
         val entry = menuSettingsEntry(ToolbarButtonItem.Builtin(ToolbarButton.DAY_NIGHT))
-        assertEquals("显示模式", entry?.anchor)
+        assertNull(entry?.anchor)
+        assertEquals(SettingsAnchors.ThemeDisplayMode, entry?.anchorId)
+        assertEquals(R.string.settings_theme_display_mode_section, entry?.titleRes)
         assertEquals(SettingsRoutes.Theme, entry?.target)
-        assertEquals("显示模式", searchSettings("深色模式").first().title)
-        assertEquals("显示模式", searchSettings("夜间模式").first().title)
+        assertEquals(R.string.settings_theme_display_mode_section, searchSettings("深色模式").first().titleRes)
+        assertEquals(R.string.settings_theme_display_mode_section, searchSettings("夜间模式").first().titleRes)
     }
 
     /** 已保存过菜单的人：放进去一次，紧跟玻璃；拿掉以后不再放回。 */

@@ -1,8 +1,9 @@
 package com.kingzcheung.xime.ui.settings
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -12,9 +13,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.FrostedGlassConfig
 import com.kingzcheung.xime.ui.keyboard.legibleForTheme
 import com.kingzcheung.xime.ui.theme.SamsungWindowBlur
@@ -32,17 +35,20 @@ internal fun FrostedThemeControls(config: FrostedGlassConfig, isDark: Boolean,
         themeId?.let { runCatching { config.legibleForTheme(it, isDark) }.getOrNull() }
     }
     Column(verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 8.dp)) {
-        if (!compact) Text(if (isDark) "深色玻璃效果" else "浅色玻璃效果", style = MaterialTheme.typography.titleMedium)
+        if (!compact) Text(stringResource(if (isDark) R.string.settings_theme_frosted_dark_title
+            else R.string.settings_theme_frosted_light_title), style = MaterialTheme.typography.titleMedium)
         // 系统中途关掉模糊（多半是省电模式）时滑条照样能调，存下的值等模糊回来就用上；下面写出是谁关的、怎么打开（11-25 群友反馈）。
         val context = LocalContext.current
         val blurOff = if (blurAvailable) null else remember(blurAvailable) { blurOffReason(context) }
         // 「我的图片」开玻璃时背景图保持清楚（959b56d5c，用户 10-31），模糊对它不起作用：写明，免得拖了半天以为坏了。
         val ownImage = themeId == com.kingzcheung.xime.ui.theme.CustomImageTheme.ID
-        GlassSlider("模糊强度", "${config.blurRadiusDp.roundToInt()} dp" + when {
-            ownImage -> " · 我的图片不模糊"
-            blurOff != null -> " · 现在没有模糊"
-            else -> ""
-        }, config.blurRadiusDp, 0f..40f, enabled = AndroidPlatform.windowBlur && !ownImage) {
+        val blurValue = when {
+            ownImage -> stringResource(R.string.settings_theme_blur_value_image, config.blurRadiusDp.roundToInt())
+            blurOff != null -> stringResource(R.string.settings_theme_blur_value_no_blur, config.blurRadiusDp.roundToInt())
+            else -> "${config.blurRadiusDp.roundToInt()} dp"
+        }
+        GlassSlider(stringResource(R.string.settings_theme_blur_strength_title), blurValue,
+            config.blurRadiusDp, 0f..40f, enabled = AndroidPlatform.windowBlur && !ownImage) {
             onChange(config.copy(blurRadiusDp = it.roundToInt().toFloat()))
         }
         if (blurOff != null && !ownImage) Text(blurOff, style = MaterialTheme.typography.bodySmall,
@@ -52,27 +58,30 @@ internal fun FrostedThemeControls(config: FrostedGlassConfig, isDark: Boolean,
         val whiteGlassFloor = com.kingzcheung.xime.ui.keyboard.WHITE_GLASS_PANEL_OPACITY
         val backgroundActual = effective?.backgroundOpacity
             ?: if (!isDark && !config.lightPanelCustom && config.backgroundOpacity < whiteGlassFloor) whiteGlassFloor else null
-        GlassSlider("背景不透明度", "${(config.backgroundOpacity * 100).roundToInt()}%" +
-            actualSuffix(config.backgroundOpacity, backgroundActual),
+        GlassSlider(stringResource(R.string.settings_theme_background_opacity_title),
+            "${(config.backgroundOpacity * 100).roundToInt()}%" +
+            actualSuffix(config.backgroundOpacity, backgroundActual, stringResource(R.string.settings_theme_actual_status)),
             config.backgroundOpacity) {
             onChange(config.copy(backgroundOpacity = (it * 100).roundToInt() / 100f,
                 lightPanelCustom = config.lightPanelCustom || !isDark))
         }
-        GlassSlider("按键不透明度", "${(config.keyOpacity * 100).roundToInt()}%" +
-            actualSuffix(config.keyOpacity, effective?.keyOpacity), config.keyOpacity) {
+        GlassSlider(stringResource(R.string.settings_theme_key_opacity_title),
+            "${(config.keyOpacity * 100).roundToInt()}%" +
+            actualSuffix(config.keyOpacity, effective?.keyOpacity, stringResource(R.string.settings_theme_actual_status)),
+            config.keyOpacity) {
             onChange(config.copy(keyOpacity = (it * 100).roundToInt() / 100f))
         }
-        if (!compact) Text("浅色、深色分别保存。太透时自动加深。",
+        if (!compact) Text(stringResource(R.string.settings_theme_frosted_summary),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 /** 实际用的值比滑条高（自动加深、白色玻璃补底）时写「· 实际 N%」；差不到 1% 不写。 */
-internal fun actualSuffix(set: Float, actual: Float?): String {
+internal fun actualSuffix(set: Float, actual: Float?, statusFormat: String): String {
     if (actual == null || !actual.isFinite()) return ""
     val shown = (set * 100).roundToInt()
     val real = (actual * 100).roundToInt()
-    return if (real > shown) " · 实际 $real%" else ""
+    return if (real > shown) " · " + String.format(java.util.Locale.getDefault(), statusFormat, real) else ""
 }
 
 @Composable
@@ -112,23 +121,34 @@ internal fun rememberCrossWindowBlurAvailable(): Boolean {
     return available || SamsungWindowBlur.isAvailable
 }
 
+internal enum class BlurOffCause { OLD_ANDROID, POWER_SAVE, DEVELOPER_OPTION, UNAVAILABLE }
+
+@StringRes
+internal fun BlurOffCause.summaryRes(): Int = when (this) {
+    BlurOffCause.OLD_ANDROID -> R.string.settings_theme_blur_off_old_android_summary
+    BlurOffCause.POWER_SAVE -> R.string.settings_theme_blur_off_power_save_summary
+    BlurOffCause.DEVELOPER_OPTION -> R.string.settings_theme_blur_off_developer_summary
+    BlurOffCause.UNAVAILABLE -> R.string.settings_theme_blur_off_unavailable_summary
+}
+
+/** 省电优先、开发者选项其次，其余按系统暂时不给处理。 */
+internal fun blurOffCause(powerSave: Boolean, developerOff: Boolean): BlurOffCause = when {
+    powerSave -> BlurOffCause.POWER_SAVE
+    developerOff -> BlurOffCause.DEVELOPER_OPTION
+    else -> BlurOffCause.UNAVAILABLE
+}
+
 /**
  * 系统为什么不给窗口模糊。安卓 12 起系统在这几种情况下关掉所有应用的窗口模糊（isCrossWindowBlurEnabled 变 false）：
  * 省电模式、开发者选项「停用窗口级模糊」、正在用硬件通道播放视频，还有机器本身不支持。前两种能查到，直接说怎么打开。
  */
-internal fun blurOffReason(context: android.content.Context): String {
-    if (!AndroidPlatform.windowBlur) return "安卓 12 起系统才支持窗口模糊，这台手机的系统用不了"
+internal fun blurOffReason(context: Context): String {
+    if (!AndroidPlatform.windowBlur) return context.getString(R.string.settings_theme_blur_off_old_android_summary)
     val powerSave = runCatching {
         context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
     }.getOrDefault(false)
     val developerOff = runCatching {
         android.provider.Settings.Global.getInt(context.contentResolver, "disable_window_blurs", 0) != 0
     }.getOrDefault(false)
-    return blurOffText(powerSave, developerOff)
-}
-
-internal fun blurOffText(powerSave: Boolean, developerOff: Boolean): String = when {
-    powerSave -> "省电模式已停用系统模糊效果。退出省电模式后将恢复原有强度。"
-    developerOff -> "开发者选项中的「停用窗口级模糊」已开启。关闭该选项后将恢复原有强度。"
-    else -> "系统暂时停用模糊效果，或此设备不支持该效果。恢复后将自动应用原有强度。"
+    return context.getString(blurOffCause(powerSave, developerOff).summaryRes())
 }

@@ -8,12 +8,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Material only. Theme owns brightness, colors and background. IDs remain upgrade compatible. */
-enum class VisualStyle(val id: String, val title: String, val dark: Boolean? = null) {
-    ORIGINAL("original", "原有外观"),
-    NEON("neon", "霓光描边"),
-    GLASS("glass", "流光玻璃"),
-    FACET("facet", "柔光折面"),
-    FROST("frost", "毛玻璃");
+enum class VisualStyle(val id: String, val dark: Boolean? = null) {
+    ORIGINAL("original"),
+    NEON("neon"),
+    GLASS("glass"),
+    FACET("facet"),
+    FROST("frost");
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: ORIGINAL

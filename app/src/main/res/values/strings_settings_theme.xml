@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- 主题名（按 id 映射；xime.yaml 自定义主题继续用配置名） -->
+    <string name="settings_theme_name_transparent_glass">iOS 渐变</string>
+    <string name="settings_theme_name_pure_black">黑白</string>
+    <string name="settings_theme_name_lavender_purple">薰衣草紫</string>
+    <string name="settings_theme_name_soft_blue">柔和蓝</string>
+    <string name="settings_theme_name_dynamic">莫奈取色</string>
+    <string name="settings_theme_name_sakura_pink">樱花粉黛</string>
+    <string name="settings_theme_name_sunset_gradient">落日余晖</string>
+    <string name="settings_theme_name_aurora_gradient">极光青蓝</string>
+    <string name="settings_theme_name_mint_green">薄荷浅绿</string>
+    <string name="settings_theme_name_cream_beige">奶油米白</string>
+    <string name="settings_theme_name_olivcelso_desert">大漠流金</string>
+    <string name="settings_theme_name_custom_image">我的图片</string>
+
+    <!-- 显示模式 -->
+    <string name="settings_theme_display_mode_section">显示模式</string>
+    <string name="settings_theme_display_follow_system">跟随系统</string>
+    <string name="settings_theme_display_light">浅色</string>
+    <string name="settings_theme_display_dark">深色</string>
+
+    <!-- 材质效果 -->
+    <string name="settings_theme_material_section">材质效果</string>
+    <string name="settings_theme_glass_effect_title">玻璃效果</string>
+    <string name="settings_theme_glass_effect_opaque_summary">键盘不透明</string>
+    <string name="settings_theme_glass_effect_image_summary">图片保持清楚，只有按键半透明</string>
+    <string name="settings_theme_glass_effect_no_blur_summary">系统没开窗口模糊，只半透明</string>
+    <string name="settings_theme_glass_effect_liquid_summary">半透明玻璃，按键有亮边，按住更亮</string>
+    <string name="settings_theme_glass_effect_glass_summary">键盘半透明，换主题时保留</string>
+    <string name="settings_theme_glass_level_opaque_title">不透明</string>
+    <string name="settings_theme_glass_level_glass_title">玻璃</string>
+    <string name="settings_theme_glass_level_liquid_title">液态玻璃</string>
+    <string name="settings_theme_glass_settings_title">透明度与模糊</string>
+    <string name="settings_theme_glass_settings_summary">浅色、深色分开设置</string>
+    <string name="settings_theme_liquid_glass_strength_title">液态玻璃强度</string>
+    <string name="settings_theme_liquid_glass_strength_standard_title">标准</string>
+    <string name="settings_theme_liquid_glass_strength_strong_title">加强</string>
+    <string name="settings_theme_liquid_glass_strength_strongest_title">最强</string>
+    <string name="settings_theme_liquid_glass_strength_standard_summary">原来的样子：按键一道细亮边。模糊和透明度不跟着变。</string>
+    <string name="settings_theme_liquid_glass_strength_strong_summary">按键边缘像透镜，带一点彩虹色。模糊和透明度不跟着变。</string>
+    <string name="settings_theme_liquid_glass_strength_strongest_summary">透镜更宽，彩虹色和高光更明显。模糊和透明度不跟着变。</string>
+
+    <!-- 配色方案 -->
+    <string name="settings_theme_schemes_section">配色方案</string>
+    <string name="settings_theme_scheme_dynamic_summary">%1$s跟随系统壁纸取色，点击预览</string>
+    <string name="settings_theme_scheme_static_summary">%1$s在各设备上颜色相同，点击预览</string>
+
+    <!-- 背景图片 -->
+    <string name="settings_theme_background_section">背景图片</string>
+    <string name="settings_theme_background_use_own_title">用自己的图片</string>
+    <string name="settings_theme_background_use_own_summary">从相册选择照片或 GIF 动图</string>
+    <string name="settings_theme_background_keep_summary">换配色时保留背景图片</string>
+    <string name="settings_theme_background_off_summary">关着时用配色的底色</string>
+    <string name="settings_theme_background_slides_title">轮播图片</string>
+    <string name="settings_theme_background_hint_off">开关关着，键盘用配色的底色，图片保留</string>
+    <string name="settings_theme_background_hint_one">点图片调整位置或换一张；点 ＋ 加几张，轮流显示</string>
+    <string name="settings_theme_background_hint_motion">共 %1$d 张，背景动完一圈换下一张</string>
+    <string name="settings_theme_background_hint_static">共 %1$d 张，打开「动态背景」后轮流显示</string>
+    <string name="settings_theme_veil_section">遮罩</string>
+    <string name="settings_theme_veil_summary">越高图片越淡、字越清楚</string>
+    <string name="settings_theme_veil_light_title">浅色遮罩</string>
+    <string name="settings_theme_veil_dark_title">深色遮罩</string>
+    <string name="settings_theme_slide_first_title">第一张</string>
+    <string name="settings_theme_slide_adjust_action">调整位置</string>
+    <string name="settings_theme_slide_replace_action">换一张</string>
+    <string name="settings_theme_slide_apply_all_action">其余同此</string>
+    <string name="settings_theme_slide_adjust_content_desc">调整或换一张</string>
+    <string name="settings_theme_slide_add_content_desc">加图片</string>
+    <string name="settings_theme_slide_remove_content_desc">删掉这张</string>
+    <string name="settings_theme_delete_image_dialog_title">删除图片</string>
+    <string name="settings_theme_delete_image_dialog_body">这是最后一张，删掉后就没有背景图片了。</string>
+    <string name="settings_theme_image_unreadable_toast">读不出这张图片，换一张</string>
+    <string name="settings_theme_slides_limit_toast">最多 %1$d 张</string>
+    <string name="settings_theme_slides_skipped_toast">有 %1$d 张没有加上</string>
+    <string name="settings_theme_image_delete_failed_toast">没删掉，再试一次</string>
+    <string name="settings_theme_image_save_failed_toast">图片没保存，再试一次</string>
+    <string name="settings_theme_slide_save_failed_toast">没保存，再试一次</string>
+
+    <!-- 背景图片调整页 -->
+    <string name="settings_theme_image_editor_title">调整图片</string>
+    <string name="settings_theme_image_editor_hint">拖动移动，双指缩放。</string>
+    <string name="settings_theme_image_editor_current">当前：%1$s</string>
+    <string name="settings_theme_image_fit_cover_title">铺满</string>
+    <string name="settings_theme_image_fit_height_title">上下对齐</string>
+    <string name="settings_theme_image_fit_width_title">左右对齐</string>
+    <string name="settings_theme_image_placement_cover_zoom">铺满（已放大）</string>
+    <string name="settings_theme_image_placement_fit_height">上下对齐，两边留白</string>
+    <string name="settings_theme_image_placement_fit_width">左右对齐，上下留白</string>
+    <string name="settings_theme_image_placement_free">自由大小，四周留白</string>
+    <string name="settings_theme_image_editor_apply_action">应用</string>
+
+    <!-- 动态背景 -->
+    <string name="settings_theme_motion_title">动态背景</string>
+    <string name="settings_theme_motion_summary">背景图片缓慢移动，省电时停</string>
+    <string name="settings_theme_motion_effects_section">动态效果</string>
+    <string name="settings_theme_motion_speed_title">速度</string>
+    <string name="settings_theme_motion_effect_zoom_in_title">放大</string>
+    <string name="settings_theme_motion_effect_zoom_out_title">缩小</string>
+    <string name="settings_theme_motion_effect_pan_title">平移</string>
+    <string name="settings_theme_motion_effect_cycle_title">组合</string>
+    <string name="settings_theme_motion_speed_slow_title">慢</string>
+    <string name="settings_theme_motion_speed_normal_title">中</string>
+    <string name="settings_theme_motion_speed_fast_title">快</string>
+
+    <!-- 视觉样式 / 按键形状 -->
+    <string name="settings_theme_visual_style_title">视觉样式</string>
+    <string name="settings_theme_visual_style_summary">只改材质，颜色跟随主题。</string>
+    <string name="settings_theme_visual_style_example" translatable="false">拼音    你好</string>
+    <string name="settings_theme_visual_style_original_title">原有外观</string>
+    <string name="settings_theme_visual_style_neon_title">霓光描边</string>
+    <string name="settings_theme_visual_style_glass_title">流光玻璃</string>
+    <string name="settings_theme_visual_style_facet_title">柔光折面</string>
+    <string name="settings_theme_visual_style_frost_title">毛玻璃</string>
+    <string name="settings_theme_selected_status">已选</string>
+    <string name="settings_theme_key_shape_title">按键形状</string>
+    <string name="settings_theme_key_shape_selected_title">按键形状：%1$s</string>
+    <string name="settings_theme_key_shape_summary">所有布局的按键一起改。</string>
+    <string name="settings_theme_key_shape_rounded_title">圆角</string>
+    <string name="settings_theme_key_shape_rounder_title">大圆角</string>
+    <string name="settings_theme_key_shape_square_title">方形</string>
+    <string name="settings_theme_key_shape_sharp_title">直角</string>
+
+    <!-- 桌面图标 -->
+    <string name="settings_theme_icons_title">图标设置</string>
+    <string name="settings_theme_icons_section">桌面图标</string>
+    <string name="settings_theme_icons_summary_linked">与视觉样式同步</string>
+    <string name="settings_theme_icons_summary_independent">独立选择</string>
+    <string name="settings_theme_icon_choice_theme_title">跟随主题色</string>
+    <string name="settings_theme_icon_choice_visual_title">跟随视觉样式</string>
+    <string name="settings_theme_icon_choice_custom_title">自己选</string>
+    <string name="settings_theme_icon_choice_theme_summary">图标颜色跟随键盘主题。</string>
+    <string name="settings_theme_icon_choice_visual_summary">图标跟随视觉样式设置。</string>
+    <string name="settings_theme_icon_choice_custom_summary">从下面选一个图标。</string>
+    <string name="settings_theme_icon_update_summary">桌面图标可能稍后才更新，位置可能会变。</string>
+    <string name="settings_theme_icon_caption_summary">字幕的桌面图标在「字幕 › 桌面显示“字幕”图标」。</string>
+    <string name="settings_theme_icon_caption_link">桌面显示“字幕”图标</string>
+    <string name="settings_theme_icon_frame_section">桌面图标底板</string>
+    <string name="settings_theme_icon_frame_on_title">带底板</string>
+    <string name="settings_theme_icon_frame_off_title">无底板</string>
+    <string name="settings_theme_icon_frame_summary">带底板时和其他图标大小一致</string>
+    <string name="settings_theme_icon_style_section">图标样式</string>
+    <string name="settings_theme_icon_original_status">原有图标 · 已选</string>
+    <string name="settings_theme_icon_original_restore_action">恢复图标</string>
+    <string name="settings_theme_icon_change_failed_toast">图标没换成，这次选择没保存</string>
+    <string name="settings_theme_icon_preview_desc">%1$s · %2$s</string>
+
+    <!-- 玻璃效果细调 -->
+    <string name="settings_theme_frosted_light_title">浅色玻璃效果</string>
+    <string name="settings_theme_frosted_dark_title">深色玻璃效果</string>
+    <string name="settings_theme_blur_strength_title">模糊强度</string>
+    <string name="settings_theme_blur_value_image">%1$d dp · 我的图片不模糊</string>
+    <string name="settings_theme_blur_value_no_blur">%1$d dp · 现在没有模糊</string>
+    <string name="settings_theme_background_opacity_title">背景不透明度</string>
+    <string name="settings_theme_key_opacity_title">按键不透明度</string>
+    <string name="settings_theme_actual_status">实际 %1$d%%</string>
+    <string name="settings_theme_frosted_summary">浅色、深色分开保存，太透会自动加深</string>
+    <string name="settings_theme_blur_off_old_android_summary">安卓 12 起系统才支持窗口模糊，这台设备用不了</string>
+    <string name="settings_theme_blur_off_power_save_summary">省电模式关掉了系统模糊，退出后恢复</string>
+    <string name="settings_theme_blur_off_developer_summary">开发者选项关了窗口模糊，关掉该选项后恢复</string>
+    <string name="settings_theme_blur_off_unavailable_summary">系统暂时没有模糊，或这台设备不支持</string>
+
+    <!-- 主题预览 -->
+    <string name="settings_theme_preview_apply_action">应用</string>
+    <string name="settings_theme_preview_space_title">空格</string>
+    <string name="settings_theme_preview_enter_title">确定</string>
+    <string name="settings_theme_preview_candidate_title">输入法</string>
+
+    <!-- 按键效果：按键音效 -->
+    <string name="settings_theme_effect_sound_section">按键音效</string>
+    <string name="settings_theme_effect_sound_enabled_title">启用按键音</string>
+    <string name="settings_theme_effect_sound_enabled_summary">按键时播放音效</string>
+    <string name="settings_theme_effect_sound_style_title">按键音色</string>
+    <string name="settings_theme_effect_sound_style_summary">选好立即生效</string>
+    <string name="settings_theme_effect_sound_style_classic_title">经典音色</string>
+    <string name="settings_theme_effect_sound_style_classic_detail">屏幕键盘原音</string>
+    <string name="settings_theme_effect_sound_style_rain75_title">Rain75 紫薇轴</string>
+    <string name="settings_theme_effect_sound_style_rain75_detail">默认 · 线性轴</string>
+    <string name="settings_theme_effect_sound_volume_title">音量大小</string>
+    <string name="settings_theme_effect_sound_capturable_title">录屏时包含按键音</string>
+    <string name="settings_theme_effect_sound_capturable_summary">录屏时能录到按键音</string>
+    <string name="settings_theme_effect_percent_value">%1$d%%</string>
+
+    <!-- 按键效果：振动反馈 -->
+    <string name="settings_theme_effect_haptic_section">振动反馈</string>
+    <string name="settings_theme_effect_haptic_mode_title">触觉反馈模式</string>
+    <string name="settings_theme_effect_haptic_mode_summary">跟随系统：强弱在系统设置里调</string>
+    <string name="settings_theme_effect_haptic_follow_title">跟随系统</string>
+    <string name="settings_theme_effect_haptic_on_title">启用</string>
+    <string name="settings_theme_effect_off_title">关闭</string>
+    <string name="settings_theme_effect_haptic_key_up_title">按键抬起振动</string>
+    <string name="settings_theme_effect_haptic_key_up_summary">手指抬起时也振动一下</string>
+    <string name="settings_theme_effect_haptic_press_title">点按振动</string>
+    <string name="settings_theme_effect_haptic_press_summary">打字时每个键的振动</string>
+    <string name="settings_theme_effect_haptic_long_press_title">长按振动</string>
+    <string name="settings_theme_effect_haptic_long_press_summary">长按出符号、连删时的振动</string>
+    <string name="settings_theme_effect_vibration_default">默认</string>
+    <string name="settings_theme_effect_vibration_lightest">很轻</string>
+    <string name="settings_theme_effect_vibration_light">轻</string>
+    <string name="settings_theme_effect_vibration_medium">中</string>
+    <string name="settings_theme_effect_vibration_strong">强</string>
+    <string name="settings_theme_effect_vibration_strongest">很强</string>
+
+    <!-- 按键效果：键面光效 -->
+    <string name="settings_theme_effect_face_light_section">键面光效</string>
+    <string name="settings_theme_effect_face_light_off_summary">按下时键面颜色不变。</string>
+    <string name="settings_theme_effect_face_light_highlight_title">仅亮灭</string>
+    <string name="settings_theme_effect_face_light_highlight_summary">按下变色，松手立即恢复。</string>
+    <string name="settings_theme_effect_face_light_glow_title">炫光</string>
+    <string name="settings_theme_effect_face_light_glow_summary">按住发光，松手后逐渐淡出。</string>
+
+    <!-- 按键效果：其他动效 -->
+    <string name="settings_theme_effect_motion_section">其他动效</string>
+    <string name="settings_theme_effect_key_bounce_title">键帽回弹</string>
+    <string name="settings_theme_effect_key_bounce_summary">点按时键帽缩放回弹。</string>
+    <string name="settings_theme_effect_gap_light_title">键缝动效</string>
+    <string name="settings_theme_effect_gap_light_summary">点按时光沿键缝扩散</string>
+    <string name="settings_theme_effect_gap_style_section">样式</string>
+    <string name="settings_theme_effect_gap_style_trace_title">线路</string>
+    <string name="settings_theme_effect_gap_style_trace_detail">沿键缝走</string>
+    <string name="settings_theme_effect_gap_style_frame_title">方框</string>
+    <string name="settings_theme_effect_gap_style_frame_detail">方框扩开</string>
+    <string name="settings_theme_effect_gap_style_diamond_title">菱形</string>
+    <string name="settings_theme_effect_gap_style_diamond_detail">菱形扩开</string>
+    <string name="settings_theme_effect_gap_speed_title">速度</string>
+    <string name="settings_theme_effect_gap_speed_value">%1$.2f 倍</string>
+    <string name="settings_theme_effect_gap_reach_title">范围</string>
+    <string name="settings_theme_effect_gap_reach_value">%1$.1f 个键</string>
+    <string name="settings_theme_effect_gap_width_title">线宽</string>
+    <string name="settings_theme_effect_gap_width_value">%1$.1f</string>
+    <string name="settings_theme_effect_gap_brightness_title">亮度</string>
+    <string name="settings_theme_effect_gap_tail_title">拖尾</string>
+    <string name="settings_theme_effect_gap_layers_title">层数</string>
+    <string name="settings_theme_effect_gap_layers_value">%1$d 道</string>
+    <string name="settings_theme_effect_gap_power_summary">调大更耗电。</string>
+    <string name="settings_theme_effect_gap_event_typing_title">打字</string>
+    <string name="settings_theme_effect_gap_event_typing_summary">按键时光线往四周走。</string>
+    <string name="settings_theme_effect_gap_event_delete_title">删除</string>
+    <string name="settings_theme_effect_gap_event_delete_summary">删除时光线往回收。</string>
+    <string name="settings_theme_effect_gap_event_commit_title">上屏和发送</string>
+    <string name="settings_theme_effect_gap_event_commit_summary">点空格、回车时的光效</string>
+    <string name="settings_theme_effect_gap_event_switch_title">切换大小写</string>
+    <string name="settings_theme_effect_gap_event_switch_summary">切换大小写、中英、语言和符号页时整块键盘的光效</string>
+    <string name="settings_theme_effect_gap_event_hold_title">长按进度</string>
+    <string name="settings_theme_effect_gap_event_hold_summary">按住时沿键边显示进度</string>
+    <string name="settings_theme_effect_gap_event_space_title">空格移光标</string>
+    <string name="settings_theme_effect_gap_event_space_summary">滑动空格移动光标时的光效</string>
+    <string name="settings_theme_effect_gap_event_voice_title">语音音量</string>
+    <string name="settings_theme_effect_gap_event_voice_summary">说话时键缝显示音量</string>
+    <string name="settings_theme_effect_preview_hint">点按下方按键预览。</string>
+</resources>

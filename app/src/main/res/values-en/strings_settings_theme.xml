@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Theme names (mapped by id; themes from xime.yaml keep their configured name) -->
+    <string name="settings_theme_name_transparent_glass">iOS gradient</string>
+    <string name="settings_theme_name_pure_black">Black and white</string>
+    <string name="settings_theme_name_lavender_purple">Lavender</string>
+    <string name="settings_theme_name_soft_blue">Soft blue</string>
+    <string name="settings_theme_name_dynamic">Monet colors</string>
+    <string name="settings_theme_name_sakura_pink">Sakura pink</string>
+    <string name="settings_theme_name_sunset_gradient">Sunset glow</string>
+    <string name="settings_theme_name_aurora_gradient">Aurora teal</string>
+    <string name="settings_theme_name_mint_green">Mint green</string>
+    <string name="settings_theme_name_cream_beige">Cream beige</string>
+    <string name="settings_theme_name_olivcelso_desert">Desert gold</string>
+    <string name="settings_theme_name_custom_image">My image</string>
+
+    <!-- Display mode -->
+    <string name="settings_theme_display_mode_section">Display mode</string>
+    <string name="settings_theme_display_follow_system">Follow system</string>
+    <string name="settings_theme_display_light">Light</string>
+    <string name="settings_theme_display_dark">Dark</string>
+
+    <!-- Material effects -->
+    <string name="settings_theme_material_section">Material effects</string>
+    <string name="settings_theme_glass_effect_title">Glass effect</string>
+    <string name="settings_theme_glass_effect_opaque_summary">Opaque keyboard</string>
+    <string name="settings_theme_glass_effect_image_summary">Images stay sharp; only keys are translucent</string>
+    <string name="settings_theme_glass_effect_no_blur_summary">Window blur is off, so it is see-through only</string>
+    <string name="settings_theme_glass_effect_liquid_summary">See-through glass; keys have a bright edge and light up when held</string>
+    <string name="settings_theme_glass_effect_glass_summary">Translucent keyboard, kept when switching themes</string>
+    <string name="settings_theme_glass_level_opaque_title">Opaque</string>
+    <string name="settings_theme_glass_level_glass_title">Glass</string>
+    <string name="settings_theme_glass_level_liquid_title">Liquid glass</string>
+    <string name="settings_theme_glass_settings_title">Transparency &amp; blur</string>
+    <string name="settings_theme_glass_settings_summary">Separate light and dark settings</string>
+    <string name="settings_theme_liquid_glass_strength_title">Liquid glass strength</string>
+    <string name="settings_theme_liquid_glass_strength_standard_title">Standard</string>
+    <string name="settings_theme_liquid_glass_strength_strong_title">Strong</string>
+    <string name="settings_theme_liquid_glass_strength_strongest_title">Strongest</string>
+    <string name="settings_theme_liquid_glass_strength_standard_summary">Original look: a thin bright edge on keys. Blur and transparency stay the same.</string>
+    <string name="settings_theme_liquid_glass_strength_strong_summary">Key edges act like a lens with a hint of rainbow. Blur and transparency stay the same.</string>
+    <string name="settings_theme_liquid_glass_strength_strongest_summary">A wider lens with stronger rainbow and highlights. Blur and transparency stay the same.</string>
+
+    <!-- Color schemes -->
+    <string name="settings_theme_schemes_section">Color scheme</string>
+    <string name="settings_theme_scheme_dynamic_summary">%1$s takes colors from the system wallpaper. Tap to preview.</string>
+    <string name="settings_theme_scheme_static_summary">%1$s looks the same on every device. Tap to preview.</string>
+
+    <!-- Background image -->
+    <string name="settings_theme_background_section">Background image</string>
+    <string name="settings_theme_background_use_own_title">Use my own image</string>
+    <string name="settings_theme_background_use_own_summary">Choose a photo or an animated GIF</string>
+    <string name="settings_theme_background_keep_summary">Keep the background image when changing colors</string>
+    <string name="settings_theme_background_off_summary">Off: use the color scheme\'s background</string>
+    <string name="settings_theme_background_slides_title">Rotating images</string>
+    <string name="settings_theme_background_hint_off">The switch is off: the keyboard uses the color scheme\'s background; images are kept</string>
+    <string name="settings_theme_background_hint_one">Tap an image to adjust or replace it; tap + to add several that take turns</string>
+    <string name="settings_theme_background_hint_motion">%1$d images; switches to the next one after each loop</string>
+    <string name="settings_theme_background_hint_static">%1$d images; turn on “Animated background” to rotate them</string>
+    <string name="settings_theme_veil_section">Overlay</string>
+    <string name="settings_theme_veil_summary">Higher makes the image fainter and text clearer</string>
+    <string name="settings_theme_veil_light_title">Light overlay</string>
+    <string name="settings_theme_veil_dark_title">Dark overlay</string>
+    <string name="settings_theme_slide_first_title">First image</string>
+    <string name="settings_theme_slide_adjust_action">Adjust position</string>
+    <string name="settings_theme_slide_replace_action">Replace</string>
+    <string name="settings_theme_slide_apply_all_action">Apply to others</string>
+    <string name="settings_theme_slide_adjust_content_desc">Adjust or replace</string>
+    <string name="settings_theme_slide_add_content_desc">Add images</string>
+    <string name="settings_theme_slide_remove_content_desc">Remove this image</string>
+    <string name="settings_theme_delete_image_dialog_title">Delete image</string>
+    <string name="settings_theme_delete_image_dialog_body">This is the last one; deleting it leaves no background image.</string>
+    <string name="settings_theme_image_unreadable_toast">Can\'t read this image; try another one</string>
+    <string name="settings_theme_slides_limit_toast">At most %1$d images</string>
+    <string name="settings_theme_slides_skipped_toast">%1$d images couldn\'t be added</string>
+    <string name="settings_theme_image_delete_failed_toast">Couldn\'t delete; try again</string>
+    <string name="settings_theme_image_save_failed_toast">Couldn\'t save the image; try again</string>
+    <string name="settings_theme_slide_save_failed_toast">Couldn\'t save; try again</string>
+
+    <!-- Background image editor -->
+    <string name="settings_theme_image_editor_title">Adjust image</string>
+    <string name="settings_theme_image_editor_hint">Drag to move, pinch to zoom.</string>
+    <string name="settings_theme_image_editor_current">Current: %1$s</string>
+    <string name="settings_theme_image_fit_cover_title">Fill</string>
+    <string name="settings_theme_image_fit_height_title">Fit height</string>
+    <string name="settings_theme_image_fit_width_title">Fit width</string>
+    <string name="settings_theme_image_placement_cover_zoom">Fill (zoomed in)</string>
+    <string name="settings_theme_image_placement_fit_height">Fit height, margins on the sides</string>
+    <string name="settings_theme_image_placement_fit_width">Fit width, margins top and bottom</string>
+    <string name="settings_theme_image_placement_free">Free size, margins all around</string>
+    <string name="settings_theme_image_editor_apply_action">Apply</string>
+
+    <!-- Animated background -->
+    <string name="settings_theme_motion_title">Animated background</string>
+    <string name="settings_theme_motion_summary">The background image moves slowly; stops in battery saver</string>
+    <string name="settings_theme_motion_effects_section">Motion effect</string>
+    <string name="settings_theme_motion_speed_title">Speed</string>
+    <string name="settings_theme_motion_effect_zoom_in_title">Zoom in</string>
+    <string name="settings_theme_motion_effect_zoom_out_title">Zoom out</string>
+    <string name="settings_theme_motion_effect_pan_title">Pan</string>
+    <string name="settings_theme_motion_effect_cycle_title">Combined</string>
+    <string name="settings_theme_motion_speed_slow_title">Slow</string>
+    <string name="settings_theme_motion_speed_normal_title">Medium</string>
+    <string name="settings_theme_motion_speed_fast_title">Fast</string>
+
+    <!-- Visual style / key shape -->
+    <string name="settings_theme_visual_style_title">Visual style</string>
+    <string name="settings_theme_visual_style_summary">Changes only the material; colors follow the theme.</string>
+    <string name="settings_theme_visual_style_original_title">Original</string>
+    <string name="settings_theme_visual_style_neon_title">Neon edge</string>
+    <string name="settings_theme_visual_style_glass_title">Glossy glass</string>
+    <string name="settings_theme_visual_style_facet_title">Soft facets</string>
+    <string name="settings_theme_visual_style_frost_title">Frosted glass</string>
+    <string name="settings_theme_selected_status">Selected</string>
+    <string name="settings_theme_key_shape_title">Key shape</string>
+    <string name="settings_theme_key_shape_selected_title">Key shape: %1$s</string>
+    <string name="settings_theme_key_shape_summary">Applies to keys on all layouts.</string>
+    <string name="settings_theme_key_shape_rounded_title">Rounded</string>
+    <string name="settings_theme_key_shape_rounder_title">Extra round</string>
+    <string name="settings_theme_key_shape_square_title">Soft square</string>
+    <string name="settings_theme_key_shape_sharp_title">Square</string>
+
+    <!-- Launcher icon -->
+    <string name="settings_theme_icons_title">Icon settings</string>
+    <string name="settings_theme_icons_section">Launcher icon</string>
+    <string name="settings_theme_icons_summary_linked">Sync with visual style</string>
+    <string name="settings_theme_icons_summary_independent">Choose separately</string>
+    <string name="settings_theme_icon_choice_theme_title">Follow theme color</string>
+    <string name="settings_theme_icon_choice_visual_title">Follow visual style</string>
+    <string name="settings_theme_icon_choice_custom_title">Pick your own</string>
+    <string name="settings_theme_icon_choice_theme_summary">The icon color follows the keyboard theme.</string>
+    <string name="settings_theme_icon_choice_visual_summary">The icon follows the visual style setting.</string>
+    <string name="settings_theme_icon_choice_custom_summary">Pick an icon below.</string>
+    <string name="settings_theme_icon_update_summary">The home screen may take a moment to update, and the icon may move.</string>
+    <string name="settings_theme_icon_caption_summary">The Captions launcher icon is under “Captions › Show “Captions” icon on home screen”.</string>
+    <string name="settings_theme_icon_caption_link">Show “Captions” icon on home screen</string>
+    <string name="settings_theme_icon_frame_section">Icon background</string>
+    <string name="settings_theme_icon_frame_on_title">With background</string>
+    <string name="settings_theme_icon_frame_off_title">No background</string>
+    <string name="settings_theme_icon_frame_summary">With a background, it matches other icons in size</string>
+    <string name="settings_theme_icon_style_section">Icon style</string>
+    <string name="settings_theme_icon_original_status">Original icon · selected</string>
+    <string name="settings_theme_icon_original_restore_action">Restore icon</string>
+    <string name="settings_theme_icon_change_failed_toast">Icon switch failed; this choice wasn\'t saved</string>
+    <string name="settings_theme_icon_preview_desc">%1$s · %2$s</string>
+
+    <!-- Glass tuning -->
+    <string name="settings_theme_frosted_light_title">Light glass effect</string>
+    <string name="settings_theme_frosted_dark_title">Dark glass effect</string>
+    <string name="settings_theme_blur_strength_title">Blur strength</string>
+    <string name="settings_theme_blur_value_image">%1$d dp · my image stays sharp</string>
+    <string name="settings_theme_blur_value_no_blur">%1$d dp · no blur right now</string>
+    <string name="settings_theme_background_opacity_title">Background opacity</string>
+    <string name="settings_theme_key_opacity_title">Key opacity</string>
+    <string name="settings_theme_actual_status">actual %1$d%%</string>
+    <string name="settings_theme_frosted_summary">Saved separately for light and dark; darkened when too transparent</string>
+    <string name="settings_theme_blur_off_old_android_summary">Window blur needs Android 12 or later; this device can\'t use it</string>
+    <string name="settings_theme_blur_off_power_save_summary">Battery saver turns off system blur; it returns when you exit</string>
+    <string name="settings_theme_blur_off_developer_summary">Turn off “Disable window-level blurs” in Developer options to restore blur</string>
+    <string name="settings_theme_blur_off_unavailable_summary">Blur is temporarily off or unsupported on this device</string>
+
+    <!-- Theme preview -->
+    <string name="settings_theme_preview_apply_action">Apply</string>
+    <string name="settings_theme_preview_space_title">Space</string>
+    <string name="settings_theme_preview_enter_title">OK</string>
+    <string name="settings_theme_preview_candidate_title">Keyboard</string>
+
+    <!-- Key effects: key sound -->
+    <string name="settings_theme_effect_sound_section">Key sound</string>
+    <string name="settings_theme_effect_sound_enabled_title">Enable key sound</string>
+    <string name="settings_theme_effect_sound_enabled_summary">Play a sound when a key is pressed</string>
+    <string name="settings_theme_effect_sound_style_title">Sound style</string>
+    <string name="settings_theme_effect_sound_style_summary">Takes effect as soon as you pick</string>
+    <string name="settings_theme_effect_sound_style_classic_title">Classic</string>
+    <string name="settings_theme_effect_sound_style_classic_detail">Original on-screen keyboard sound</string>
+    <string name="settings_theme_effect_sound_style_rain75_title">Rain75 Lavender switch</string>
+    <string name="settings_theme_effect_sound_style_rain75_detail">Default · linear switch</string>
+    <string name="settings_theme_effect_sound_volume_title">Volume</string>
+    <string name="settings_theme_effect_sound_capturable_title">Include key sounds in screen recordings</string>
+    <string name="settings_theme_effect_sound_capturable_summary">Key sounds are included in screen recordings</string>
+    <string name="settings_theme_effect_percent_value">%1$d%%</string>
+
+    <!-- Key effects: haptic feedback -->
+    <string name="settings_theme_effect_haptic_section">Haptic feedback</string>
+    <string name="settings_theme_effect_haptic_mode_title">Haptic mode</string>
+    <string name="settings_theme_effect_haptic_mode_summary">Follow system: adjust the strength in system settings</string>
+    <string name="settings_theme_effect_haptic_follow_title">Follow system</string>
+    <string name="settings_theme_effect_haptic_on_title">On</string>
+    <string name="settings_theme_effect_off_title">Off</string>
+    <string name="settings_theme_effect_haptic_key_up_title">Vibrate on key release</string>
+    <string name="settings_theme_effect_haptic_key_up_summary">Also vibrate when your finger lifts</string>
+    <string name="settings_theme_effect_haptic_press_title">Tap vibration</string>
+    <string name="settings_theme_effect_haptic_press_summary">Vibration on each key while typing</string>
+    <string name="settings_theme_effect_haptic_long_press_title">Long-press vibration</string>
+    <string name="settings_theme_effect_haptic_long_press_summary">Vibration for symbols and repeat delete on hold</string>
+    <string name="settings_theme_effect_vibration_default">Default</string>
+    <string name="settings_theme_effect_vibration_lightest">Very light</string>
+    <string name="settings_theme_effect_vibration_light">Light</string>
+    <string name="settings_theme_effect_vibration_medium">Medium</string>
+    <string name="settings_theme_effect_vibration_strong">Strong</string>
+    <string name="settings_theme_effect_vibration_strongest">Very strong</string>
+
+    <!-- Key effects: key face lighting -->
+    <string name="settings_theme_effect_face_light_section">Key face lighting</string>
+    <string name="settings_theme_effect_face_light_off_summary">Key color stays the same when pressed.</string>
+    <string name="settings_theme_effect_face_light_highlight_title">Highlight only</string>
+    <string name="settings_theme_effect_face_light_highlight_summary">Color changes while held, restores on release.</string>
+    <string name="settings_theme_effect_face_light_glow_title">Glow</string>
+    <string name="settings_theme_effect_face_light_glow_summary">Glows while held, fades out on release.</string>
+
+    <!-- Key effects: other animations -->
+    <string name="settings_theme_effect_motion_section">Other animations</string>
+    <string name="settings_theme_effect_key_bounce_title">Key bounce</string>
+    <string name="settings_theme_effect_key_bounce_summary">Keycaps shrink and bounce back when tapped.</string>
+    <string name="settings_theme_effect_gap_light_title">Key-gap animation</string>
+    <string name="settings_theme_effect_gap_light_summary">Light spreads along the key gaps when you tap</string>
+    <string name="settings_theme_effect_gap_style_section">Style</string>
+    <string name="settings_theme_effect_gap_style_trace_title">Trace</string>
+    <string name="settings_theme_effect_gap_style_trace_detail">Along the gaps</string>
+    <string name="settings_theme_effect_gap_style_frame_title">Squares</string>
+    <string name="settings_theme_effect_gap_style_frame_detail">Expanding squares</string>
+    <string name="settings_theme_effect_gap_style_diamond_title">Diamonds</string>
+    <string name="settings_theme_effect_gap_style_diamond_detail">Expanding diamonds</string>
+    <string name="settings_theme_effect_gap_speed_title">Speed</string>
+    <string name="settings_theme_effect_gap_speed_value">%1$.2f×</string>
+    <string name="settings_theme_effect_gap_reach_title">Range</string>
+    <string name="settings_theme_effect_gap_reach_value">%1$.1f keys</string>
+    <string name="settings_theme_effect_gap_width_title">Line width</string>
+    <string name="settings_theme_effect_gap_width_value">%1$.1f</string>
+    <string name="settings_theme_effect_gap_brightness_title">Brightness</string>
+    <string name="settings_theme_effect_gap_tail_title">Trail</string>
+    <string name="settings_theme_effect_gap_layers_title">Layers</string>
+    <string name="settings_theme_effect_gap_layers_value">%1$d</string>
+    <string name="settings_theme_effect_gap_power_summary">Higher values use more power.</string>
+    <string name="settings_theme_effect_gap_event_typing_title">Typing</string>
+    <string name="settings_theme_effect_gap_event_typing_summary">Light runs outward when you press a key.</string>
+    <string name="settings_theme_effect_gap_event_delete_title">Delete</string>
+    <string name="settings_theme_effect_gap_event_delete_summary">Light pulls back when deleting.</string>
+    <string name="settings_theme_effect_gap_event_commit_title">Commit and send</string>
+    <string name="settings_theme_effect_gap_event_commit_summary">Light effect when tapping Space or Enter</string>
+    <string name="settings_theme_effect_gap_event_switch_title">Shift</string>
+    <string name="settings_theme_effect_gap_event_switch_summary">Whole-keyboard light when switching case, Chinese/English, language or the symbols page</string>
+    <string name="settings_theme_effect_gap_event_hold_title">Hold progress</string>
+    <string name="settings_theme_effect_gap_event_hold_summary">Show progress along the key edge while holding</string>
+    <string name="settings_theme_effect_gap_event_space_title">Space cursor</string>
+    <string name="settings_theme_effect_gap_event_space_summary">Light effect when sliding Space to move the cursor</string>
+    <string name="settings_theme_effect_gap_event_voice_title">Voice level</string>
+    <string name="settings_theme_effect_gap_event_voice_summary">Key gaps show the volume while speaking</string>
+    <string name="settings_theme_effect_preview_hint">Tap the keys below to preview.</string>
+</resources>

@@ -79,6 +79,8 @@ data class KeyboardUiState(
     val voiceRightActive: Boolean = false,
     val voicePluginName: String = "",
     val voiceNotice: String? = null,
+    /** 这条提示点一下能去 设置 → 语音转文本。 */
+    val voiceNoticeOpensSettings: Boolean = false,
     val forgetUndoMessage: String? = null,
     val schemePreparing: String? = null,
     val voiceRecognitionState: RecognitionState = RecognitionState.IDLE,

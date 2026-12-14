@@ -1,21 +1,21 @@
 package com.kingzcheung.xime.ui.settings
 
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BlurOffReasonTest {
     @Test
     fun powerSaveIsNamedFirst() {
-        assertTrue(blurOffText(powerSave = true, developerOff = true).startsWith("省电模式"))
+        assertEquals(BlurOffCause.POWER_SAVE, blurOffCause(powerSave = true, developerOff = true))
     }
 
     @Test
     fun developerOptionIsNamed() {
-        assertTrue(blurOffText(powerSave = false, developerOff = true).contains("停用窗口级模糊"))
+        assertEquals(BlurOffCause.DEVELOPER_OPTION, blurOffCause(powerSave = false, developerOff = true))
     }
 
     @Test
     fun otherCasesSayItComesBack() {
-        assertTrue(blurOffText(powerSave = false, developerOff = false).contains("恢复后将自动应用"))
+        assertEquals(BlurOffCause.UNAVAILABLE, blurOffCause(powerSave = false, developerOff = false))
     }
 }

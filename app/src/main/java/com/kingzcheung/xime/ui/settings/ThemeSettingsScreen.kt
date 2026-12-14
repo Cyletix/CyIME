@@ -1,8 +1,10 @@
 package com.kingzcheung.xime.ui.settings
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,7 +25,7 @@ import androidx.compose.material.icons.twotone.Image
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,9 +35,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.ui.theme.KeyboardColorScheme
 import com.kingzcheung.xime.viewmodel.ThemeSettingsViewModel
 import androidx.compose.ui.platform.LocalContext
@@ -99,7 +103,7 @@ private fun ThemeSettingsPage(
             viewModel.setColorTheme(com.kingzcheung.xime.ui.theme.CustomImageTheme.ID)
         } else viewModel.setColorTheme(theme.id)
     }
-    KeyboardSettingsScaffold("主题与外观", onBack, preview = previewTheme == null && !showGlassSettings) { modifier ->
+    KeyboardSettingsScaffold(R.string.item_theme_title, onBack, preview = previewTheme == null && !showGlassSettings) { modifier ->
         val listState = rememberSettingsSearchListState()
         LazyColumn(
             state = listState,
@@ -110,7 +114,7 @@ private fun ThemeSettingsPage(
         ) {
             item {
                 Text(
-                    text = "显示模式",
+                    text = stringResource(R.string.settings_theme_display_mode_section),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -121,7 +125,7 @@ private fun ThemeSettingsPage(
                 val currentTheme = uiState.colorThemes.firstOrNull { it.id == uiState.colorTheme }
                     ?: com.kingzcheung.xime.ui.theme.KeyboardThemes.getThemeById(uiState.colorTheme)
                 Row(
-                    modifier = Modifier.settingsSearchAnchor("显示模式", bleed = 6.dp, bleedVertical = 6.dp).fillMaxWidth(),
+                    modifier = Modifier.settingsSearchAnchor(SettingsAnchors.ThemeDisplayMode, bleed = 6.dp, bleedVertical = 6.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     KeyboardThemeCard(
@@ -133,13 +137,13 @@ private fun ThemeSettingsPage(
                             changeAppearance(context, onThemeChanged) { viewModel.setDarkMode(2) }
                         },
                         modifier = Modifier.weight(1f),
-                        title = "跟随系统"
+                        title = stringResource(R.string.settings_theme_display_follow_system)
                     )
                     KeyboardThemeCard(
                         theme = currentTheme,
                         glass = glass,
                         previewAspectRatio = 1.3f,
-                        title = "浅色",
+                        title = stringResource(R.string.settings_theme_display_light),
                         isSelected = uiState.darkMode == 0,
                         previewDark = false,
                         onClick = {
@@ -151,7 +155,7 @@ private fun ThemeSettingsPage(
                         theme = currentTheme,
                         glass = glass,
                         previewAspectRatio = 1.3f,
-                        title = "深色",
+                        title = stringResource(R.string.settings_theme_display_dark),
                         isSelected = uiState.darkMode == 1,
                         previewDark = true,
                         onClick = {
@@ -163,7 +167,8 @@ private fun ThemeSettingsPage(
             }
             
             item {
-                SettingsSection(title = "材质效果") {
+                SettingsSection(titleRes = R.string.settings_theme_material_section,
+                    searchKey = SettingsAnchors.ThemeMaterialSection) {
                     // 开着玻璃却看不出模糊的两种情况直接写在这里（11-26 OPPO 用户：「玻璃效果不生效」）：
                     // 背景是「我的图片」时图本来就不模糊；系统不给窗口模糊时只剩半透明。
                     val blurAvailable = rememberCrossWindowBlurAvailable()
@@ -171,17 +176,25 @@ private fun ThemeSettingsPage(
                     // 其实是同一件事的三档。合成一行三选一：不透明 / 玻璃 / 液态玻璃；存的值不变。
                     val liquidOn = glass.dark.enabled && com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(context)
                     val material = when { !glass.dark.enabled -> 0; liquidOn -> 2; else -> 1 }
-                    SettingsChoiceRow("玻璃效果", when {
-                        material == 0 -> "键盘不透明"
+                    val detailRes = when {
+                        material == 0 -> R.string.settings_theme_glass_effect_opaque_summary
                         uiState.colorTheme == com.kingzcheung.xime.ui.theme.CustomImageTheme.ID ->
-                            "背景是我的图片：图保持清楚，只有按键半透明"
-                        !blurAvailable -> "系统没开窗口模糊：只半透明，不模糊"
-                        material == 2 -> "半透明玻璃，按键加亮边，按住时变亮"
-                        else -> "键盘变成半透明玻璃，换主题时保留"
-                    }) {
+                            R.string.settings_theme_glass_effect_image_summary
+                        !blurAvailable -> R.string.settings_theme_glass_effect_no_blur_summary
+                        material == 2 -> R.string.settings_theme_glass_effect_liquid_summary
+                        else -> R.string.settings_theme_glass_effect_glass_summary
+                    }
+                    val opaqueLabel = stringResource(R.string.settings_theme_glass_level_opaque_title)
+                    val glassLabel = stringResource(R.string.settings_theme_glass_level_glass_title)
+                    val liquidLabel = stringResource(R.string.settings_theme_glass_level_liquid_title)
+                    SettingsChoiceRow(
+                        titleRes = R.string.settings_theme_glass_effect_title,
+                        detailRes = detailRes,
+                        searchKey = SettingsAnchors.ThemeGlassEffect,
+                    ) {
                         Column {
                             SettingsSegmented(listOf(0, 1, 2), material,
-                                { when (it) { 0 -> "不透明"; 1 -> "玻璃"; else -> "液态玻璃" } }, "glass-material",
+                                { when (it) { 0 -> opaqueLabel; 1 -> glassLabel; else -> liquidLabel } }, "glass-material",
                                 key = { when (it) { 0 -> "off"; 1 -> "glass"; else -> "liquid" } }) { next ->
                                 changeAppearance(context, onThemeChanged) {
                                     if ((next > 0) != glass.dark.enabled) FrostedGlassPreferences.saveProfiles(context, glass.withEnabled(next > 0))
@@ -199,8 +212,11 @@ private fun ThemeSettingsPage(
                         }
                     }
                     if (glass.dark.enabled) {
-                        SettingsItem(icon = Icons.TwoTone.Opacity, title = "透明度与模糊",
-                            subtitle = "浅色、深色分开设置", showArrow = true,
+                        SettingsItem(icon = Icons.TwoTone.Opacity,
+                            titleRes = R.string.settings_theme_glass_settings_title,
+                            subtitleRes = R.string.settings_theme_glass_settings_summary,
+                            searchKey = SettingsAnchors.ThemeGlassSettings,
+                            showArrow = true,
                             onClick = { showGlassSettings = true })
                         // 「柔化顶部边缘」11-01 并进本页下面的「键盘顶部样式」（圆角／直角／柔化三选一）。
                     }
@@ -210,10 +226,10 @@ private fun ThemeSettingsPage(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "配色方案",
+                    text = stringResource(R.string.settings_theme_schemes_section),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.settingsSearchAnchor("配色方案", bleed = 6.dp, bleedVertical = 4.dp).fillMaxWidth().padding(bottom = 6.dp)
+                    modifier = Modifier.settingsSearchAnchor(SettingsAnchors.ThemeSchemesSection, bleed = 6.dp, bleedVertical = 4.dp).fillMaxWidth().padding(bottom = 6.dp)
                 )
             }
             
@@ -222,8 +238,10 @@ private fun ThemeSettingsPage(
                     ?: com.kingzcheung.xime.ui.theme.KeyboardThemes.getThemeById(schemeId)
                 Text(
                     // 莫奈取色按每台设备的壁纸取色，不能说各设备相同。
-                    text = if (shownTheme.isDynamic) "${shownTheme.name}跟随系统壁纸取色。点击可预览。"
-                        else "${shownTheme.name}在各设备上颜色相同。点击可预览。",
+                    text = stringResource(
+                        if (shownTheme.isDynamic) R.string.settings_theme_scheme_dynamic_summary
+                        else R.string.settings_theme_scheme_static_summary,
+                        themeDisplayName(shownTheme)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 6.dp)
@@ -244,7 +262,8 @@ private fun ThemeSettingsPage(
                                 onClick = {
                                     previewTheme = theme
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                title = themeDisplayName(theme)
                             )
                         }
                         repeat(3 - rowThemes.size) {
@@ -305,9 +324,14 @@ private fun ThemeSettingsPage(
             }
             item { KeyboardAppearanceSettings() }
             item {
-                SettingsSection(title = "桌面图标") {
-                    SettingsItem(icon = Icons.TwoTone.Apps, title = "图标设置",
-                        subtitle = if (com.kingzcheung.xime.ui.theme.IconAppearance.linked) "与视觉样式同步" else "独立选择",
+                SettingsSection(titleRes = R.string.settings_theme_icons_section,
+                    searchKey = SettingsAnchors.ThemeIconsSection) {
+                    SettingsItem(icon = Icons.TwoTone.Apps,
+                        titleRes = R.string.settings_theme_icons_title,
+                        subtitleRes = if (com.kingzcheung.xime.ui.theme.IconAppearance.linked)
+                            R.string.settings_theme_icons_summary_linked
+                        else R.string.settings_theme_icons_summary_independent,
+                        searchKey = SettingsAnchors.ThemeIcons,
                         onClick = openIcons, showArrow = true)
                 }
             }
@@ -347,13 +371,21 @@ private fun ThemeSettingsPage(
  * 拖动时只改数字，松手才存并刷新键盘；默认 72%，与原来一样。
  */
 @Composable
-internal fun CustomImageVeilSlider(dark: Boolean, onChanged: () -> Unit) {
+internal fun CustomImageVeilSlider(
+    dark: Boolean,
+    @StringRes titleRes: Int = if (dark) R.string.settings_theme_veil_dark_title
+        else R.string.settings_theme_veil_light_title,
+    searchKey: String = if (dark) SettingsAnchors.ThemeVeilDark else SettingsAnchors.ThemeVeilLight,
+    onChanged: () -> Unit,
+) {
     val context = LocalContext.current
-    val title = if (dark) "深色遮罩" else "浅色遮罩"
+    val title = stringResource(titleRes)
     var veil by remember { mutableStateOf(com.kingzcheung.xime.ui.theme.CustomImageTheme.veil(context, dark)) }
-    Row(Modifier.settingsSearchAnchor(title).fillMaxWidth().padding(horizontal = 16.dp),
+    Row(Modifier.settingsSearchAnchor(searchKey).fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text(if (dark) "深色" else "浅色", style = MaterialTheme.typography.bodyMedium,
+        Text(
+            stringResource(if (dark) R.string.settings_theme_display_dark else R.string.settings_theme_display_light),
+            style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.width(40.dp))
         androidx.compose.material3.Slider(
             value = veil,
@@ -405,7 +437,7 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
             }
             imported.onSuccess { editing = it to base }.onFailure {
                 com.kingzcheung.xime.util.FileLogger.e("Appearance", "Custom background failed", it)
-                com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "这张图片读不出来，换一张试试", android.widget.Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.settings_theme_image_unreadable_toast), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -414,24 +446,31 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
             val added = withContext(Dispatchers.IO) { com.kingzcheung.xime.ui.theme.CustomImageTheme.addSlides(context, uris) }
-            if (added < uris.size) com.kingzcheung.xime.ui.i18n.UiToast.makeText(context,
+            if (added < uris.size) Toast.makeText(context,
                 if (added == 0 && slides.size >= com.kingzcheung.xime.settings.BackgroundMotionPreferences.MAX_SLIDES)
-                    "最多 ${com.kingzcheung.xime.settings.BackgroundMotionPreferences.MAX_SLIDES + 1} 张"
-                else "有 ${uris.size - added} 张没有加上", android.widget.Toast.LENGTH_LONG).show()
+                    context.getString(R.string.settings_theme_slides_limit_toast,
+                        com.kingzcheung.xime.settings.BackgroundMotionPreferences.MAX_SLIDES + 1)
+                else context.getString(R.string.settings_theme_slides_skipped_toast, uris.size - added),
+                Toast.LENGTH_LONG).show()
         }
     }
     fun pickOne() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    SettingsSection(title = "背景图片") {
+    SettingsSection(titleRes = R.string.settings_theme_background_section,
+        searchKey = SettingsAnchors.ThemeBackgroundSection) {
         // 主图换了（调整页确认后 editing 清空）、顶上来或删了，这里跟着重组，图片排的第一张随之换。
         val main = if (hasImage) com.kingzcheung.xime.ui.theme.CustomImageTheme.imageSource(context) else null
         if (main == null) {
-            SettingsItem(icon = Icons.TwoTone.Image, title = "用自己的图片",
-                subtitle = "从相册选择照片或 GIF 动图",
+            SettingsItem(icon = Icons.TwoTone.Image,
+                titleRes = R.string.settings_theme_background_use_own_title,
+                subtitleRes = R.string.settings_theme_background_use_own_summary,
+                searchKey = SettingsAnchors.ThemeBackgroundOwnImage,
                 onClick = { pickOne() }, showArrow = true)
         } else {
-            SettingsToggleItem(icon = Icons.TwoTone.Image, title = "用自己的图片",
-                subtitle = if (imageOn) "换配色时保留背景图片"
-                    else "关着时用配色的底色",
+            SettingsToggleItem(icon = Icons.TwoTone.Image,
+                titleRes = R.string.settings_theme_background_use_own_title,
+                subtitleRes = if (imageOn) R.string.settings_theme_background_keep_summary
+                    else R.string.settings_theme_background_off_summary,
+                searchKey = SettingsAnchors.ThemeBackgroundOwnImage,
                 checked = imageOn, onCheckedChange = onUseImage)
             BackgroundImageStrip(
                 main = main, slides = slides, imageOn = imageOn, motionOn = motion.enabled,
@@ -454,7 +493,7 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
                             onImageChanged()
                         }.onFailure {
                             com.kingzcheung.xime.util.FileLogger.e("Appearance", "Custom background promote failed", it)
-                            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "没有删除成功，请重试", android.widget.Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.settings_theme_image_delete_failed_toast), Toast.LENGTH_LONG).show()
                         }
                     }
                 },
@@ -475,13 +514,15 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
             // 遮罩只管「我的图片」：图片关着时调它看不到任何变化，不放出来。
             if (imageOn) {
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
-                    Text("遮罩", style = MaterialTheme.typography.bodyLarge,
+                    Text(stringResource(R.string.settings_theme_veil_section), style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(horizontal = 16.dp))
-                    Text("越高图片越淡、字越清楚",
+                    Text(stringResource(R.string.settings_theme_veil_summary),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp))
-                    CustomImageVeilSlider(dark = false, onChanged = onImageChanged)
-                    CustomImageVeilSlider(dark = true, onChanged = onImageChanged)
+                    CustomImageVeilSlider(dark = false, onChanged = onImageChanged,
+                        searchKey = SettingsAnchors.ThemeVeilLight)
+                    CustomImageVeilSlider(dark = true, onChanged = onImageChanged,
+                        searchKey = SettingsAnchors.ThemeVeilDark)
                 }
             }
         }
@@ -506,7 +547,7 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
                         onSaved()
                     }.onFailure {
                         com.kingzcheung.xime.util.FileLogger.e("Appearance", "Custom background save failed", it)
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "图片没有保存成功，请重试", android.widget.Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.settings_theme_image_save_failed_toast), Toast.LENGTH_LONG).show()
                     }
                 }
             },
@@ -528,7 +569,7 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
                     }
                     saved.onSuccess { editingSlide = null }.onFailure {
                         com.kingzcheung.xime.util.FileLogger.e("Appearance", "Slide placement save failed", it)
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "没有保存成功，请重试", android.widget.Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.settings_theme_slide_save_failed_toast), Toast.LENGTH_LONG).show()
                     }
                 }
             },
@@ -538,8 +579,8 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("删除图片") },
-            text = { Text("这是最后一张，删掉后就没有背景图片了。") },
+            title = { Text(stringResource(R.string.settings_theme_delete_image_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_theme_delete_image_dialog_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -553,12 +594,12 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
                             onDeleted(base)
                         }.onFailure {
                             com.kingzcheung.xime.util.FileLogger.e("Appearance", "Custom background delete failed", it)
-                            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "没有删除成功，请重试", android.widget.Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.settings_theme_image_delete_failed_toast), Toast.LENGTH_LONG).show()
                         }
                     }
-                }) { Text("删除") }
+                }) { Text(stringResource(R.string.common_action_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.common_action_cancel)) } },
         )
     }
 }

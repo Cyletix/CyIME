@@ -44,7 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -64,10 +64,13 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.keyboard.LocalKeyCornerRadius
@@ -90,7 +93,7 @@ fun ThemePreviewSheet(
 ) {
     val context = LocalContext.current
     val glass = remember(theme.id) { FrostedGlassPreferences.readProfiles(context) }
-    AppearancePreviewSheet(theme.name, theme, glass, onApply, onDismiss)
+    AppearancePreviewSheet(themeDisplayName(theme), theme, glass, onApply, onDismiss)
 }
 
 @Composable
@@ -109,7 +112,7 @@ internal fun FrostedGlassSettingsSheet(
             dark = FrostedGlassConfig(it[0] as Boolean, it[4] as Float, it[5] as Float, it[6] as Float),
         ) },
     )) { mutableStateOf(FrostedGlassPreferences.readProfiles(context)) }
-    AppearancePreviewSheet("透明度与模糊", theme, glass, { onApply(glass) }, onDismiss) { isDark ->
+    AppearancePreviewSheet(stringResource(R.string.settings_theme_glass_settings_title), theme, glass, { onApply(glass) }, onDismiss) { isDark ->
         Spacer(Modifier.height(12.dp))
         FrostedThemeControls(glass.forAppearance(isDark), isDark, themeId = theme.id) {
             glass = glass.withAppearance(it, isDark)
@@ -170,7 +173,7 @@ private fun AppearancePreviewSheet(
                         .height(48.dp),
                     shape = RoundedCornerShape(24.dp),
                 ) {
-                    Text("取消", fontSize = 16.sp)
+                    Text(stringResource(R.string.common_action_cancel), fontSize = 16.sp)
                 }
                 Button(
                     onClick = onApply,
@@ -179,18 +182,18 @@ private fun AppearancePreviewSheet(
                         .height(48.dp),
                     shape = RoundedCornerShape(24.dp),
                 ) {
-                    Text("应用", fontSize = 16.sp)
+                    Text(stringResource(R.string.settings_theme_preview_apply_action), fontSize = 16.sp)
                 }
             }
         }
     }
 }
 
-private data class PreviewPage(val label: String, val isDark: Boolean)
+private data class PreviewPage(@StringRes val labelRes: Int, val isDark: Boolean)
 
 private val PREVIEW_PAGES = listOf(
-    PreviewPage("浅色", false),
-    PreviewPage("深色", true),
+    PreviewPage(R.string.settings_theme_display_light, false),
+    PreviewPage(R.string.settings_theme_display_dark, true),
 )
 
 @Composable
@@ -206,7 +209,7 @@ private fun ThemePreviewPager(
             PREVIEW_PAGES.forEachIndexed { index, preview ->
                 TextButton(onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
                     modifier = Modifier.testTag(if (preview.isDark) "theme-preview-dark" else "theme-preview-light")) {
-                    Text(preview.label,
+                    Text(stringResource(preview.labelRes),
                         fontWeight = if (pagerState.currentPage == index) FontWeight.Bold else FontWeight.Normal,
                         color = if (pagerState.currentPage == index) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -310,6 +313,8 @@ internal fun ThemeKeyboardPreview(
         ?: if (isDark) theme.candidateSelectedTextColorDark else theme.candidateSelectedTextColorLight
     val context = LocalContext.current
     val candidateTextSize = SettingsPreferences.getCandidateTextSize(context)
+    val spaceTitle = stringResource(R.string.settings_theme_preview_space_title)
+    val enterTitle = stringResource(R.string.settings_theme_preview_enter_title)
 
     val cornerRadius = KeysConfigHelper.getKeyboardKeyConfig().cornerRadius.dp
 
@@ -421,11 +426,11 @@ internal fun ThemeKeyboardPreview(
                         PreviewKey("!@#", specialKeyColor, specialTextColor, bottom.mode, extraModifier = keyPad)
                         PreviewKey("123", specialKeyColor, specialTextColor, bottom.mode, extraModifier = keyPad)
                         PreviewKey("，", keyColor, textColor, bottom.punctuation, extraModifier = keyPad)
-                        PreviewKey("空格", keyColor, textColor, bottom.space - bottom.punctuation, fontSize = 9.sp, extraModifier = keyPad)
+                        PreviewKey(spaceTitle, keyColor, textColor, bottom.space - bottom.punctuation, fontSize = 9.sp, extraModifier = keyPad)
                         PreviewKey("。", keyColor, textColor, bottom.punctuation, extraModifier = keyPad)
                         PreviewKey("", specialKeyColor, specialTextColor, bottom.language,
                             icon = rememberVectorPainter(Icons.Default.Language), extraModifier = keyPad)
-                        PreviewKey("确定", enterKeyColor, specialTextColor, bottom.enter, extraModifier = keyPad)
+                        PreviewKey(enterTitle, enterKeyColor, specialTextColor, bottom.enter, extraModifier = keyPad)
                     }
                 }
             }
@@ -461,7 +466,7 @@ private fun CandidateBarPreview(
             )
             Spacer(modifier = Modifier.width(4.dp))
             PreviewCandidate(
-                text = "输入法",
+                text = stringResource(R.string.settings_theme_preview_candidate_title),
                 isSelected = false,
                 accent = accent,
                 textColor = textColor,

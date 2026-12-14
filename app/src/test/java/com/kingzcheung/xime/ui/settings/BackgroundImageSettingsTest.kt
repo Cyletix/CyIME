@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.BackgroundMotionPreferences
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SettingsPreferences
@@ -25,7 +26,6 @@ import com.kingzcheung.xime.ui.theme.XimeTheme
 import com.kingzcheung.xime.viewmodel.ThemeSettingsViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,10 +54,14 @@ class BackgroundImageSettingsTest {
     }
 
     @Test fun hintSaysTheNextStepForEachState() {
-        assertTrue(backgroundImageHint(1, imageOn = true, motionOn = false).contains("＋"))
-        assertTrue(backgroundImageHint(3, imageOn = true, motionOn = false).contains("「动态背景」"))
-        assertTrue(backgroundImageHint(3, imageOn = true, motionOn = true).contains("换下一张"))
-        assertTrue(backgroundImageHint(3, imageOn = false, motionOn = true).contains("图片保留"))
+        assertEquals(R.string.settings_theme_background_hint_one,
+            backgroundImageHintRes(1, imageOn = true, motionOn = false))
+        assertEquals(R.string.settings_theme_background_hint_static,
+            backgroundImageHintRes(3, imageOn = true, motionOn = false))
+        assertEquals(R.string.settings_theme_background_hint_motion,
+            backgroundImageHintRes(3, imageOn = true, motionOn = true))
+        assertEquals(R.string.settings_theme_background_hint_off,
+            backgroundImageHintRes(3, imageOn = false, motionOn = true))
     }
 
     @Test fun everyImageHasItsOwnRemoveAndTheFirstOneAdjustsOrReplaces() {

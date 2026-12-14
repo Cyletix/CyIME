@@ -29,7 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -59,11 +59,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.FrostedGlassPreferences
 import com.kingzcheung.xime.settings.KeyboardHeightProfiles
 import com.kingzcheung.xime.settings.SettingsPreferences
@@ -124,14 +126,14 @@ internal fun CustomImageEditorSheet(
                 .padding(bottom = 32.dp),
         ) {
             Text(
-                text = "调整图片",
+                text = stringResource(R.string.settings_theme_image_editor_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
             Text(
-                text = "拖动移动，双指缩放。",
+                text = stringResource(R.string.settings_theme_image_editor_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp),
@@ -146,7 +148,7 @@ internal fun CustomImageEditorSheet(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "当前：${placementLabel(placement)}",
+                text = stringResource(R.string.settings_theme_image_editor_current, placementLabel(placement)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("custom-image-fit"),
@@ -154,15 +156,15 @@ internal fun CustomImageEditorSheet(
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
-                    "铺满" to ThemeImagePlacement("cover"),
-                    "上下对齐" to ThemeImagePlacement("fit_height"),
-                    "左右对齐" to ThemeImagePlacement("fit_width"),
-                ).forEach { (label, target) ->
+                    R.string.settings_theme_image_fit_cover_title to ThemeImagePlacement("cover"),
+                    R.string.settings_theme_image_fit_height_title to ThemeImagePlacement("fit_height"),
+                    R.string.settings_theme_image_fit_width_title to ThemeImagePlacement("fit_width"),
+                ).forEach { (labelRes, target) ->
                     OutlinedButton(
                         onClick = { placement = target },
                         modifier = Modifier.weight(1f).height(40.dp),
                         shape = RoundedCornerShape(20.dp),
-                    ) { Text(label, fontSize = 14.sp, maxLines = 1) }
+                    ) { Text(stringResource(labelRes), fontSize = 14.sp, maxLines = 1) }
                 }
             }
 
@@ -172,23 +174,25 @@ internal fun CustomImageEditorSheet(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f).height(48.dp),
                     shape = RoundedCornerShape(24.dp),
-                ) { Text("取消", fontSize = 16.sp) }
+                ) { Text(stringResource(R.string.common_action_cancel), fontSize = 16.sp) }
                 Button(
                     onClick = { onConfirm(placement) },
                     enabled = bitmap != null,
                     modifier = Modifier.weight(1f).height(48.dp),
                     shape = RoundedCornerShape(24.dp),
-                ) { Text("应用", fontSize = 16.sp) }
+                ) { Text(stringResource(R.string.settings_theme_image_editor_apply_action), fontSize = 16.sp) }
             }
         }
     }
 }
 
+@Composable
 private fun placementLabel(placement: ThemeImagePlacement): String = when (placement.fit) {
-    "cover" -> if (placement.zoom > 1.001f) "铺满(已放大)" else "铺满"
-    "fit_height" -> "上下对齐，两边留白"
-    "fit_width" -> "左右对齐，上下留白"
-    else -> "自由大小，四周留白"
+    "cover" -> stringResource(if (placement.zoom > 1.001f) R.string.settings_theme_image_placement_cover_zoom
+        else R.string.settings_theme_image_fit_cover_title)
+    "fit_height" -> stringResource(R.string.settings_theme_image_placement_fit_height)
+    "fit_width" -> stringResource(R.string.settings_theme_image_placement_fit_width)
+    else -> stringResource(R.string.settings_theme_image_placement_free)
 }
 
 @Composable

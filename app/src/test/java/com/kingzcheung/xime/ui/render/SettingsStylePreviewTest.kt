@@ -23,6 +23,7 @@ import com.kingzcheung.xime.service.VoiceKeyboardContainer
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.ui.keyboard.*
 import com.kingzcheung.xime.ui.settings.KeyboardPanelSettingsContent
+import com.kingzcheung.xime.ui.settings.SettingsAnchors
 import com.kingzcheung.xime.ui.settings.HardwareKeyboardSettingsContent
 import com.kingzcheung.xime.ui.settings.LayoutDisplaySettingsContent
 import com.kingzcheung.xime.ui.settings.LayoutInputCategory
@@ -44,7 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "sw390dp-w390dp-h800dp-mdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-sw390dp-w390dp-h800dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsStylePreviewTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
@@ -205,7 +206,7 @@ class SettingsStylePreviewTest {
         save("gestures-floating-button")
         repeat(30) { list.performTouchInput { swipeUp() } }
         rule.waitForIdle()
-        val last = rule.onNodeWithTag("settings-search-anchor:按键技巧入口").fetchSemanticsNode().boundsInRoot
+        val last = rule.onNodeWithTag("settings-search-anchor:${SettingsAnchors.LayoutKeyTipsPage}").fetchSemanticsNode().boundsInRoot
         assertTrue("最后一项底边 ${last.bottom}，按钮上沿 ${button.top}", last.bottom <= button.top)
         save("gestures-end")
     }

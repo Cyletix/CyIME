@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -18,11 +18,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.ui.theme.MaterialLevel
 import com.kingzcheung.xime.ui.theme.VisualStyle
 import com.kingzcheung.xime.ui.theme.VisualStyles
@@ -39,11 +41,12 @@ import kotlin.math.roundToInt
 internal fun VisualStylePicker(selected: VisualStyle, onSelect: (VisualStyle) -> Unit) {
     val keyboard = LocalKeyboardPalette.current
     val keyRadius = KeysConfigHelper.getKeyboardKeyConfig().cornerRadius.dp
-    Column(Modifier.settingsSearchAnchor("视觉样式", bleed = 6.dp, bleedVertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("视觉样式", style = MaterialTheme.typography.labelLarge,
+    Column(Modifier.settingsSearchAnchor(SettingsAnchors.ThemeVisualStyle, bleed = 6.dp, bleedVertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.settings_theme_visual_style_title), style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
-        Text("只改材质，颜色跟随主题。",
+        Text(stringResource(R.string.settings_theme_visual_style_summary),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val selectedBadge = stringResource(R.string.settings_theme_selected_status)
         VisualStyle.offered.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { style ->
@@ -61,7 +64,7 @@ internal fun VisualStylePicker(selected: VisualStyle, onSelect: (VisualStyle) ->
                             accent.copy(alpha = if (selected == style) 1f else .24f), shape)
                         .clickable { onSelect(style) }.padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("拼音    你好", color = keyboard?.candidateText ?: ink, fontSize = 13.sp,
+                        Text(stringResource(R.string.settings_theme_visual_style_example), color = keyboard?.candidateText ?: ink, fontSize = 13.sp,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp)
                                 .visualMaterial(style, 6.dp, level = MaterialLevel.BASE)
                                 .padding(horizontal = 7.dp, vertical = 6.dp))
@@ -74,7 +77,7 @@ internal fun VisualStylePicker(selected: VisualStyle, onSelect: (VisualStyle) ->
                                 }
                             }
                         }
-                        Text(style.title + if (selected == style) " · 已选" else "",
+                        Text(stringResource(style.titleRes()) + if (selected == style) " · $selectedBadge" else "",
                             color = ink, style = MaterialTheme.typography.labelLarge)
                     }
                     }
@@ -100,10 +103,11 @@ internal fun KeyShapePicker(selected: KeyShape, onSelect: (KeyShape) -> Unit) {
     val stops = KEY_SHAPE_SLIDER_STOPS
     var position by remember(selected) { mutableFloatStateOf(stops.indexOf(selected).coerceAtLeast(0).toFloat()) }
     val shown = stops[position.roundToInt().coerceIn(0, stops.lastIndex)]
-    Column(Modifier.settingsSearchAnchor("按键形状", bleed = 6.dp, bleedVertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("按键形状：${shown.title}", style = MaterialTheme.typography.labelLarge,
+    val shownTitle = stringResource(shown.titleRes())
+    Column(Modifier.settingsSearchAnchor(SettingsAnchors.ThemeKeyShape, bleed = 6.dp, bleedVertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.settings_theme_key_shape_selected_title, shownTitle), style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary)
-        Text("所有布局的按键一起改。",
+        Text(stringResource(R.string.settings_theme_key_shape_summary),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val palette = MaterialTheme.colorScheme
         val surface = keyboard?.background ?: palette.surface
@@ -132,11 +136,11 @@ internal fun KeyShapePicker(selected: KeyShape, onSelect: (KeyShape) -> Unit) {
             },
             valueRange = 0f..stops.lastIndex.toFloat(), steps = stops.size - 2,
             modifier = Modifier.fillMaxWidth().testTag("key-shape-slider")
-                .semantics { stateDescription = shown.title })
+                .semantics { stateDescription = shownTitle })
         // Stop names under the track: first and last at the ends, the two middle ones evenly between, like the ticks.
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             stops.forEach { shape ->
-                Text(shape.title, style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(shape.titleRes()), style = MaterialTheme.typography.bodySmall,
                     color = if (shape == shown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

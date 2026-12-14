@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.annotation.StringRes
 import com.kingzcheung.xime.ui.theme.BackgroundMotionTransform
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.Animation
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
@@ -60,7 +61,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.BackgroundMotionEffect
 import com.kingzcheung.xime.settings.BackgroundMotionPreferences
 import com.kingzcheung.xime.settings.BackgroundMotionSpeed
@@ -80,19 +83,21 @@ import com.kingzcheung.xime.ui.theme.withBackgroundMotion
 internal fun ColumnScope.BackgroundMotionSettingsItems() {
     val context = LocalContext.current
     val settings = rememberBackgroundMotionSettings()
-    SettingsToggleItem(icon = Icons.TwoTone.Animation, title = "动态背景",
-        subtitle = "背景图片缓慢移动，省电时停止",
+    SettingsToggleItem(icon = Icons.TwoTone.Animation,
+        titleRes = R.string.settings_theme_motion_title,
+        subtitleRes = R.string.settings_theme_motion_summary,
+        searchKey = SettingsAnchors.ThemeBackgroundMotion,
         checked = settings.enabled,
         onCheckedChange = { BackgroundMotionPreferences.setEnabled(context, it) },
         costItem = PerformanceCosts.Item.BACKGROUND_MOTION)
     if (!settings.enabled) return
     // 效果要看动画才分得清，留四张小卡，按选中的速度动：一排同时看出怎么动、多快。
     // 速度只差快慢，原来三张大卡动作一样、占一整排（用户 11-13：好多按钮没用），改成一排三个字。
-    Column(Modifier.settingsSearchAnchor("动态效果").fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+    Column(Modifier.settingsSearchAnchor(SettingsAnchors.ThemeMotionEffects).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().choiceCardRowHeight(72.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BackgroundMotionEffect.entries.forEach { effect ->
-                IllustratedChoiceCard(effect.label, settings.effect == effect,
+                IllustratedChoiceCard(stringResource(effect.titleRes()), settings.effect == effect,
                     onClick = { BackgroundMotionPreferences.setEffect(context, effect) },
                     modifier = Modifier.weight(1f), tag = "background-motion-effect:${effect.name}") {
                     // 示意图按真实速度的比例放快，换速度时小图跟着变快变慢。
@@ -109,7 +114,7 @@ internal fun ColumnScope.BackgroundMotionSettingsItems() {
 private fun MotionSpeedRow(selected: BackgroundMotionSpeed, onSelect: (BackgroundMotionSpeed) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("速度", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 4.dp))
+        Text(stringResource(R.string.settings_theme_motion_speed_title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 4.dp))
         BackgroundMotionSpeed.entries.forEach { speed ->
             val chosen = speed == selected
             Surface(onClick = { onSelect(speed) },
@@ -120,7 +125,7 @@ private fun MotionSpeedRow(selected: BackgroundMotionSpeed, onSelect: (Backgroun
                 border = BorderStroke(if (chosen) 1.5.dp else 1.dp,
                     if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
                 Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
-                    Text(speed.label, style = MaterialTheme.typography.bodyMedium,
+                    Text(stringResource(speed.titleRes()), style = MaterialTheme.typography.bodyMedium,
                         color = if (chosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                 }
             }
@@ -150,8 +155,14 @@ internal fun BackgroundImageStrip(
     onAdjustSlide: (String) -> Unit = {},
     onApplySlideToOthers: (String) -> Unit = {},
 ) {
-    Column(Modifier.settingsSearchAnchor("轮播图片").fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+    Column(Modifier.settingsSearchAnchor(SettingsAnchors.ThemeBackgroundSlides).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
         // 一行四张、全部摊开，不横向滚动：最多 9 张加一格 ＋ 三行内看全，＋ 总在看得见的地方。
+        val firstLabel = stringResource(R.string.settings_theme_slide_first_title)
+        val adjustLabel = stringResource(R.string.settings_theme_slide_adjust_action)
+        val replaceLabel = stringResource(R.string.settings_theme_slide_replace_action)
+        val applyAllLabel = stringResource(R.string.settings_theme_slide_apply_all_action)
+        val adjustClickLabel = stringResource(R.string.settings_theme_slide_adjust_content_desc)
+        val addLabel = stringResource(R.string.settings_theme_slide_add_content_desc)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val tileWidth = (maxWidth - THUMB_GAP * (THUMBS_PER_ROW - 1)) / THUMBS_PER_ROW
             val tileHeight = tileWidth * 2 / 3
@@ -159,12 +170,12 @@ internal fun BackgroundImageStrip(
                 verticalArrangement = Arrangement.spacedBy(THUMB_GAP), maxItemsInEachRow = THUMBS_PER_ROW) {
                 var menu by remember { mutableStateOf(false) }
                 Box {
-                    SlideThumb(main, tileWidth, tileHeight, label = "第一张", onClick = { menu = true },
-                        onRemove = onRemoveMain, clickLabel = "调整或换一张")
+                    SlideThumb(main, tileWidth, tileHeight, label = firstLabel, onClick = { menu = true },
+                        onRemove = onRemoveMain, clickLabel = adjustClickLabel)
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("调整位置") }, onClick = { menu = false; onAdjust() },
+                        DropdownMenuItem(text = { Text(adjustLabel) }, onClick = { menu = false; onAdjust() },
                             modifier = Modifier.testTag("background-image-adjust"))
-                        DropdownMenuItem(text = { Text("换一张") }, onClick = { menu = false; onReplace() },
+                        DropdownMenuItem(text = { Text(replaceLabel) }, onClick = { menu = false; onReplace() },
                             modifier = Modifier.testTag("background-image-replace"))
                     }
                 }
@@ -172,11 +183,11 @@ internal fun BackgroundImageStrip(
                     var slideMenu by remember(src) { mutableStateOf(false) }
                     Box {
                         SlideThumb(src, tileWidth, tileHeight, onClick = { slideMenu = true },
-                            onRemove = { onRemoveSlide(src) }, clickLabel = "调整位置")
+                            onRemove = { onRemoveSlide(src) }, clickLabel = adjustLabel)
                         DropdownMenu(expanded = slideMenu, onDismissRequest = { slideMenu = false }) {
-                            DropdownMenuItem(text = { Text("调整位置") }, onClick = { slideMenu = false; onAdjustSlide(src) },
+                            DropdownMenuItem(text = { Text(adjustLabel) }, onClick = { slideMenu = false; onAdjustSlide(src) },
                                 modifier = Modifier.testTag("background-slide-adjust:$src"))
-                            if (slides.size > 1) DropdownMenuItem(text = { Text("将此布局应用到其余图片") },
+                            if (slides.size > 1) DropdownMenuItem(text = { Text(applyAllLabel) },
                                 onClick = { slideMenu = false; onApplySlideToOthers(src) },
                                 modifier = Modifier.testTag("background-slide-apply-all:$src"))
                         }
@@ -185,25 +196,32 @@ internal fun BackgroundImageStrip(
                 if (slides.size < BackgroundMotionPreferences.MAX_SLIDES) {
                     Box(Modifier.size(tileWidth, tileHeight).clip(RoundedCornerShape(8.dp))
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                        .clickable(onClick = onAdd).semantics { contentDescription = "加图片" }
+                        .clickable(onClick = onAdd).semantics { contentDescription = addLabel }
                         .testTag("background-slides-add"), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
         }
-        SettingsJumpText(backgroundImageHint(slides.size + 1, imageOn, motionOn), jumps = listOf("动态背景"),
+        val hintCount = slides.size + 1
+        Text(
+            settingsJumpSpecText(
+                stringResource(backgroundImageHintRes(hintCount, imageOn, motionOn), hintCount),
+                listOf(JumpSpec(R.string.settings_theme_motion_title, SettingsAnchors.ThemeBackgroundMotion)),
+                MaterialTheme.colorScheme.primary,
+            ),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp).testTag("background-image-hint"))
     }
 }
 
 /** 图片排下面那行字：按现在的状态只说下一步该做什么。 */
-internal fun backgroundImageHint(count: Int, imageOn: Boolean, motionOn: Boolean): String = when {
-    !imageOn -> "开关关着，键盘用配色的底色，图片保留"
-    count < 2 -> "点图片调整位置或换一张；点 ＋ 加几张，轮流显示"
-    motionOn -> "共 $count 张，背景动完一圈换下一张"
-    else -> "共 $count 张，打开「动态背景」后轮流显示"
+@StringRes
+internal fun backgroundImageHintRes(count: Int, imageOn: Boolean, motionOn: Boolean): Int = when {
+    !imageOn -> R.string.settings_theme_background_hint_off
+    count < 2 -> R.string.settings_theme_background_hint_one
+    motionOn -> R.string.settings_theme_background_hint_motion
+    else -> R.string.settings_theme_background_hint_static
 }
 
 private const val THUMBS_PER_ROW = 4
@@ -214,6 +232,7 @@ private fun SlideThumb(src: String, width: Dp, height: Dp, label: String? = null
     onRemove: () -> Unit, clickLabel: String? = null) {
     val context = LocalContext.current
     val maxPx = with(LocalDensity.current) { height.roundToPx() }
+    val removeLabel = stringResource(R.string.settings_theme_slide_remove_content_desc)
     val image by produceState<ImageBitmap?>(null, src, maxPx) {
         value = withContext(Dispatchers.IO) {
             runCatching { CustomImageTheme.thumbnail(context, src, maxPx)?.asImageBitmap() }.getOrNull()
@@ -229,7 +248,7 @@ private fun SlideThumb(src: String, width: Dp, height: Dp, label: String? = null
                 RoundedCornerShape(topEnd = 6.dp)).padding(horizontal = 4.dp))
         // 叉的点按范围 32dp：小图上也好点中，不会误点到图片本身。
         Box(Modifier.align(Alignment.TopEnd).size(32.dp).clickable(onClick = onRemove)
-            .semantics { contentDescription = "删掉这张" }.testTag("background-slide-remove:$src"),
+            .semantics { contentDescription = removeLabel }.testTag("background-slide-remove:$src"),
             contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Close, null, tint = Color.White,
                 modifier = Modifier.size(20.dp).background(Color.Black.copy(alpha = .55f), CircleShape).padding(2.dp))
