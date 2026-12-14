@@ -31,7 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -67,6 +67,9 @@ import com.kingzcheung.xime.ui.keyboard.numberPadRows
 import com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.strokeMainLabels
 import com.kingzcheung.xime.ui.keyboard.symbolGridGeometry
+import com.kingzcheung.xime.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.stringResource
 
 /** 「按键符号」里一页编辑哪几条栏：手写侧栏和全屏手写那一排同属手写键盘，合成一页「手写」（用户 11-16）。 */
 internal fun sideSymbolPageTargets(target: SideSymbolTarget): List<SideSymbolTarget> = when (target) {
@@ -78,9 +81,11 @@ internal fun sideSymbolPageTargets(target: SideSymbolTarget): List<SideSymbolTar
 /** 这条栏在「按键符号」里归哪一页（手写展开栏归「手写」页）。 */
 internal fun sideSymbolPage(target: SideSymbolTarget): SideSymbolTarget = sideSymbolPageTargets(target).first()
 
-/** 页签名：手写两条栏合成一页，叫「手写」；其余沿用栏名。 */
-internal fun sideSymbolPageLabel(target: SideSymbolTarget): String =
-    if (sideSymbolPage(target) == SideSymbolTarget.HANDWRITING) "手写" else target.label
+/** 页签名资源：手写两条栏合成一页，叫「手写」；其余沿用栏名。 */
+@androidx.annotation.StringRes
+internal fun sideSymbolPageLabelRes(target: SideSymbolTarget): Int =
+    if (sideSymbolPage(target) == SideSymbolTarget.HANDWRITING) R.string.settings_keys_side_handwriting_page
+    else target.labelRes()
 
 /** 示意图里一排键的高度。 */
 private val SketchRow = 48.dp
@@ -149,44 +154,44 @@ internal fun SideSymbolEditor(target: SideSymbolTarget, onResetReady: ((() -> Un
     }
 
     Column(
-        modifier = if (page == SideSymbolTarget.T9) Modifier.settingsSearchAnchor("九键滑动动作") else Modifier,
+        modifier = if (page == SideSymbolTarget.T9) Modifier.settingsSearchAnchor(SettingsAnchors.KeyT9Swipe) else Modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (page == SideSymbolTarget.T9) {
-            Text("左栏四格点格子改符号；1–9 键：" + prefs.t9SwipeEditorHint(),
+            Text(stringResource(R.string.settings_keys_side_t9_hint, prefs.t9SwipeEditorHintText()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Text("点有颜色的格子修改", style = MaterialTheme.typography.bodySmall,
+            Text(stringResource(R.string.settings_keys_side_tap_hint), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         when (page) {
             SideSymbolTarget.T9 -> {
-                SketchCaption("左栏符号与九键滑动动作")
+                SketchCaption(stringResource(R.string.settings_keys_side_caption_t9))
                 NineGridSketch(page, items(page).size, page.slots == null, prefs = prefs,
                     onEditT9Digit = { editingT9Digit = it }) { index, modifier -> cell(page, index, modifier) }
             }
             SideSymbolTarget.STROKE -> {
-                SketchCaption(page.where)
+                SketchCaption(stringResource(page.whereRes()))
                 NineGridSketch(page, items(page).size, page.slots == null) { index, modifier -> cell(page, index, modifier) }
             }
             SideSymbolTarget.NUMBER -> {
-                SketchCaption(page.where)
+                SketchCaption(stringResource(page.whereRes()))
                 NumberSketch(items(page).size) { index, modifier -> cell(page, index, modifier) }
             }
             SideSymbolTarget.HANDWRITING -> {
-                SketchCaption("手写键盘：右侧删除键下面三格")
+                SketchCaption(stringResource(R.string.settings_keys_side_caption_handwriting))
                 HandwritingSketch { index, modifier -> cell(SideSymbolTarget.HANDWRITING, index, modifier) }
                 Spacer(Modifier.height(8.dp))
-                SketchCaption("全屏手写：底部删除键左边一排")
+                SketchCaption(stringResource(R.string.settings_keys_side_caption_expanded))
                 ExpandedHandwritingSketch { index, modifier -> cell(SideSymbolTarget.HANDWRITING_ROW, index, modifier) }
             }
             SideSymbolTarget.COMMON -> {
-                SketchCaption(page.where + "，后面浅色的是自带的常用符号")
+                SketchCaption(stringResource(page.whereRes()) + stringResource(R.string.settings_keys_side_caption_common_suffix))
                 CommonSymbolSketch(items(page)) { index, modifier -> cell(page, index, modifier) }
             }
             SideSymbolTarget.NUMBER_ROW -> {
-                SketchCaption(page.where)
+                SketchCaption(stringResource(page.whereRes()))
                 NumberRowSketch(items(page).size) { index, modifier -> cell(page, index, modifier) }
             }
             else -> Unit
@@ -210,11 +215,15 @@ internal fun SideSymbolEditor(target: SideSymbolTarget, onResetReady: ((() -> Un
         val changed = SideSymbolTarget.cellText(draft) != (if (adding) "" else list[index])
         AlertDialog(onDismissRequest = { if (changed) leaving = true else editingKey = null },
             modifier = Modifier.testTag("side-symbol-dialog"),
-            title = { Text(if (adding) "加一格" else if (targets.size > 1) "${of.label}第 ${index + 1} 格" else "第 ${index + 1} 格") },
+            title = { Text(when {
+                adding -> stringResource(R.string.settings_keys_side_add_title)
+                targets.size > 1 -> stringResource(R.string.settings_keys_side_slot_named, stringResource(of.labelRes()), index + 1)
+                else -> stringResource(R.string.settings_keys_side_slot_title, index + 1)
+            }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = draft, onValueChange = { draft = it }, singleLine = true,
-                        placeholder = { Text("符号或短语") },
+                        placeholder = { Text(stringResource(R.string.settings_keys_side_field_hint)) },
                         modifier = Modifier.fillMaxWidth().testTag("side-symbol-field"))
                     // 前后移动、删除马上生效，背后的键盘跟着变；框里的字点「完成」才写入。
                     if (!adding) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -228,12 +237,14 @@ internal fun SideSymbolEditor(target: SideSymbolTarget, onResetReady: ((() -> Un
                         // 常用符号栏可以删空（只剩默认符号）；其他栏删空会退回默认内容，至少留一格。
                         if (canGrow) IconButton(enabled = list.size > 1 || of == SideSymbolTarget.COMMON, onClick = {
                             save(of, list.toMutableList().also { it.removeAt(index) }); editingKey = null
-                        }, modifier = Modifier.testTag("side-symbol-delete")) { Icon(Icons.Default.Delete, "删除这一格") }
+                        }, modifier = Modifier.testTag("side-symbol-delete")) {
+                            Icon(Icons.Default.Delete, stringResource(R.string.settings_keys_side_delete_cd))
+                        }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { finish() }) { Text("完成") } },
-            dismissButton = { TextButton(onClick = { editingKey = null }) { Text("取消") } })
+            confirmButton = { TextButton(onClick = { finish() }) { Text(stringResource(R.string.common_action_done)) } },
+            dismissButton = { TextButton(onClick = { editingKey = null }) { Text(stringResource(R.string.common_action_cancel)) } })
         if (leaving) UnsavedChangesDialog(onSave = { leaving = false; finish() },
             onDiscard = { leaving = false; editingKey = null }, onKeepEditing = { leaving = false })
     }
@@ -267,8 +278,10 @@ private fun SlotCell(text: String?, active: Boolean, tag: String, modifier: Modi
             if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer, shape)
         .clickable(onClick = onClick).padding(horizontal = 4.dp).testTag(tag),
         contentAlignment = Alignment.Center) {
-        if (text == null) Icon(Icons.Default.Add, "加一格", tint = MaterialTheme.colorScheme.onSecondaryContainer)
-        else androidx.compose.material3.Text(if (text.isBlank()) com.kingzcheung.xime.ui.i18n.tr("空") else text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        if (text == null) Icon(Icons.Default.Add, stringResource(R.string.settings_keys_side_add_title),
+            tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        else androidx.compose.material3.Text(if (text.isBlank()) stringResource(R.string.settings_keys_side_blank) else text,
+            fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             color = if (text.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSecondaryContainer)
     }
 }
@@ -287,7 +300,7 @@ private fun FixedKey(label: String, modifier: Modifier, dim: Boolean = false) {
 /** 示意图里键面写的字：图标键写成文字，其余用键盘本身的名字。 */
 @Composable
 private fun sketchLabel(action: String): String = when (action) {
-    "delete" -> "删除"; "enter" -> "回车"; "ime_switch" -> "语言"; "expand" -> "全屏"; "collapse" -> "收起"
+    "delete" -> "删除"; "enter" -> "回车"; "ime_switch" -> "语言"; "expand" -> "全屏"; "collapse" -> "收起" // i18n-allow（示意图键面与键盘一致）
     else -> handwritingKeyLabel(action)
 }
 
@@ -330,7 +343,7 @@ private fun NineGridSketch(
     val editableT9 = !stroke && prefs != null && onEditT9Digit != null
     val rowHeight = if (editableT9) 60.dp else SketchRow
     val mainRows = if (stroke) strokeMainLabels().chunked(3)
-        else listOf(listOf("分词", "ABC", "DEF"), listOf("GHI", "JKL", "MNO"), listOf("PQRS", "TUV", "WXYZ"))
+        else listOf(listOf("分词", "ABC", "DEF"), listOf("GHI", "JKL", "MNO"), listOf("PQRS", "TUV", "WXYZ")) // i18n-allow
     Row(Modifier.fillMaxWidth().height(rowHeight * 4).testTag("side-symbol-sketch:${target.key}")) {
         Column(Modifier.weight(NineGridFrame.SIDE).fillMaxHeight()) {
             SlotRail(count, canGrow, fillWhenFew = stroke,
@@ -361,12 +374,12 @@ private fun NineGridSketch(
             Row(Modifier.fillMaxWidth().weight(1f)) {
                 FixedKey(modeSlotTarget(KeyboardInputPage.TEXT, 2, LocalTextModeLabel.current).label,
                     Modifier.weight(NineGridFrame.BOTTOM_MODE).fillMaxHeight())
-                FixedKey("空格", Modifier.weight(NineGridFrame.BOTTOM_SPACE).fillMaxHeight())
-                FixedKey("语言", Modifier.weight(NineGridFrame.BOTTOM_LANGUAGE).fillMaxHeight())
+                FixedKey("空格", Modifier.weight(NineGridFrame.BOTTOM_SPACE).fillMaxHeight()) // i18n-allow
+                FixedKey("语言", Modifier.weight(NineGridFrame.BOTTOM_LANGUAGE).fillMaxHeight()) // i18n-allow
             }
         }
         Column(Modifier.weight(NineGridFrame.ACTION).fillMaxHeight()) {
-            listOf("删除", "重输", "0", "确定").forEach { FixedKey(it, Modifier.fillMaxWidth().weight(1f)) }
+            listOf("删除", "重输", "0", "确定").forEach { FixedKey(it, Modifier.fillMaxWidth().weight(1f)) } // i18n-allow
         }
     }
 }
@@ -386,7 +399,7 @@ private fun NumberSketch(count: Int, cell: @Composable (Int, Modifier) -> Unit) 
                 }
             }
             Column(Modifier.weight(NineGridFrame.ACTION).fillMaxHeight()) {
-                listOf("删除", "空格", "@").forEach { FixedKey(it, Modifier.fillMaxWidth().weight(1f)) }
+                listOf("删除", "空格", "@").forEach { FixedKey(it, Modifier.fillMaxWidth().weight(1f)) } // i18n-allow
             }
         }
         Row(Modifier.fillMaxWidth().weight(1f)) {
@@ -394,7 +407,7 @@ private fun NumberSketch(count: Int, cell: @Composable (Int, Modifier) -> Unit) 
                 Modifier.weight(NineGridFrame.BOTTOM_MODE).fillMaxHeight())
             FixedKey("0", Modifier.weight(NineGridFrame.MAIN - 2 * NineGridFrame.BOTTOM_MODE).fillMaxHeight())
             FixedKey(".", Modifier.weight(NineGridFrame.ACTION).fillMaxHeight())
-            FixedKey("确定", Modifier.weight(NineGridFrame.ACTION).fillMaxHeight())
+            FixedKey("确定", Modifier.weight(NineGridFrame.ACTION).fillMaxHeight()) // i18n-allow
         }
     }
 }
@@ -427,7 +440,7 @@ private fun HandwritingSketch(cell: @Composable (Int, Modifier) -> Unit) {
         val footer = total * HandwritingFrame.FOOTER_FRACTION
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().weight(1f)) {
-                HandwritingPad("手写区", Modifier.weight(1f).fillMaxHeight())
+                HandwritingPad(stringResource(R.string.settings_keys_sketch_writing_area), Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.width(sideWidth).fillMaxHeight()) {
                     FixedKey(sketchLabel("delete"), Modifier.fillMaxWidth().weight(1f))
                     repeat(SideSymbolTarget.HANDWRITING.slots ?: 0) { cell(it, Modifier.fillMaxWidth().weight(1f)) }
@@ -444,8 +457,8 @@ private fun ExpandedHandwritingSketch(cell: @Composable (Int, Modifier) -> Unit)
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("side-symbol-sketch:handwriting_row")) {
         val sideWidth = maxWidth * HandwritingFrame.sideKeyFraction
         Column(Modifier.fillMaxWidth()) {
-            HandwritingPad("全屏手写区", Modifier.fillMaxWidth().height(SketchRow * 2))
-            FixedKey("候选栏", Modifier.fillMaxWidth().height(28.dp), dim = true)
+            HandwritingPad(stringResource(R.string.settings_keys_sketch_full_area), Modifier.fillMaxWidth().height(SketchRow * 2))
+            FixedKey(stringResource(R.string.settings_keys_sketch_candidate_bar), Modifier.fillMaxWidth().height(28.dp), dim = true)
             Row(Modifier.fillMaxWidth().height(SketchRow)) {
                 repeat(SideSymbolTarget.HANDWRITING_ROW.slots ?: 0) { cell(it, Modifier.weight(1f).fillMaxHeight()) }
                 FixedKey(sketchLabel("delete"), Modifier.width(sideWidth).fillMaxHeight())
@@ -482,7 +495,7 @@ private fun CommonSymbolSketch(own: List<String>, cell: @Composable (Int, Modifi
             Row(Modifier.fillMaxWidth().height(SketchRow)) {
                 for (slot in 1..2) FixedKey(modeSlotTarget(KeyboardInputPage.SYMBOLS, slot, text).label,
                     Modifier.weight(bottom.mode).fillMaxHeight())
-                FixedKey((listOf("常用", "最近") + SymbolData.categories.map { it.name }).joinToString("  "),
+                FixedKey((listOf("常用", "最近") + SymbolData.categories.map { it.name }).joinToString("  "), // i18n-allow
                     Modifier.weight(bottom.total - 2 * bottom.mode - bottom.enter).fillMaxHeight())
                 FixedKey(sketchLabel("delete"), Modifier.weight(bottom.enter).fillMaxHeight())
             }
@@ -519,6 +532,7 @@ private fun RowScope.MoveButton(enabled: Boolean, vertical: Boolean, earlier: Bo
             vertical -> Icons.Default.KeyboardArrowDown
             earlier -> Icons.AutoMirrored.Filled.KeyboardArrowLeft
             else -> Icons.AutoMirrored.Filled.KeyboardArrowRight
-        }, if (vertical) (if (earlier) "上移" else "下移") else (if (earlier) "左移" else "右移"))
+        }, stringResource(if (vertical) (if (earlier) R.string.settings_keys_move_up else R.string.settings_keys_move_down)
+            else (if (earlier) R.string.settings_keys_move_left else R.string.settings_keys_move_right)))
     }
 }

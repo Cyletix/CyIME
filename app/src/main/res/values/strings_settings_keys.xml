@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- 自定义按键入口 -->
+    <string name="settings_keys_editor_title">自定义按键</string>
+    <string name="settings_keys_corner_opacity_title">角标不透明度</string>
+    <string name="settings_keys_corner_opacity_plain">角标不透明度</string>
+    <string name="settings_keys_corner_opacity_value">角标不透明度：<xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_keys_how_to_type_title">怎么输入</string>
+
+    <!-- 自定义按键页（QwertySymbolEditor） -->
+    <string name="settings_keys_tab_zh_qwerty">中文26键</string>
+    <string name="settings_keys_tab_en_qwerty">英文26键</string>
+    <string name="settings_keys_tab_k14">中文14键</string>
+    <string name="settings_keys_tab_variant_name"><xliff:g id="tab">%1$s</xliff:g>（<xliff:g id="variant">%2$s</xliff:g>）</string>
+    <string name="settings_keys_menu_more_cd">更多</string>
+    <string name="settings_keys_menu_follow_all">有两种写法的符号都跟随全角半角</string>
+    <string name="settings_keys_menu_follow_none">所有符号都不跟随全角半角</string>
+    <string name="settings_keys_menu_save_version">保存符号预设</string>
+    <string name="settings_keys_menu_load_version">载入符号预设</string>
+    <string name="settings_keys_msg_saved_default">已恢复默认</string>
+    <string name="settings_keys_msg_save_failed">保存失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_keys_msg_follow_all">有全角半角两种写法的符号都已设为跟随</string>
+    <string name="settings_keys_msg_follow_none">所有符号都已设为固定字符</string>
+    <string name="settings_keys_msg_row_changed">已整排修改</string>
+    <string name="settings_keys_msg_copied">已把「<xliff:g id="from">%1$s</xliff:g>」这一套复制到「<xliff:g id="to">%2$s</xliff:g>」</string>
+    <string name="settings_keys_msg_version_saved">已存为「<xliff:g id="name">%1$s</xliff:g>」</string>
+    <string name="settings_keys_msg_version_loaded">已载入「<xliff:g id="name">%1$s</xliff:g>」</string>
+    <string name="settings_keys_msg_delete_failed">删除失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_keys_legend_gesture_line">右上角的符号<xliff:g id="upper">%1$s</xliff:g>输入，左下角的<xliff:g id="lower">%2$s</xliff:g>输入。点一个键改它。</string>
+    <string name="settings_keys_legend_split_caption">打拼音时<xliff:g id="direction">%1$s</xliff:g>插入分词</string>
+    <string name="settings_keys_legend_action">强调色的是设成了动作，比如撤销、复制。</string>
+    <string name="settings_keys_legend_hidden">浅色角标在键盘上隐藏，仍可输入对应符号。</string>
+    <string name="settings_keys_legend_follow">带下划线的跟随全角半角。</string>
+    <string name="settings_keys_editing_variant">正在编辑「<xliff:g id="variant">%1$s</xliff:g>」这一套。</string>
+    <string name="settings_keys_copy_dialog_title">从另一套复制</string>
+    <string name="settings_keys_copy_dialog_body">选一套复制到「<xliff:g id="variant">%1$s</xliff:g>」，这一套的符号会被覆盖。</string>
+    <string name="settings_keys_copy_overwrite_action">覆盖现在这一套</string>
+    <string name="settings_keys_reset_dialog_title">「<xliff:g id="tab">%1$s</xliff:g>」恢复默认？</string>
+    <string name="settings_keys_reset_action">恢复</string>
+    <string name="settings_keys_version_name_label">名称</string>
+    <string name="settings_keys_delete_version_cd">删除「<xliff:g id="name">%1$s</xliff:g>」</string>
+    <string name="settings_keys_dialog_key_title"><xliff:g id="key">%1$s</xliff:g> 键</string>
+    <string name="settings_keys_dialog_glide_note">滑行输入开着：字母键上的滑动都给了滑行，上方、下方符号长按选，这里的滑动动作要关掉滑行才起作用。</string>
+    <string name="settings_keys_dialog_edit_note">点一行修改。上方、下方符号那一行，输入符号和动作二选一。</string>
+    <string name="settings_keys_dialog_upper">上方角标</string>
+    <string name="settings_keys_dialog_lower">下方角标</string>
+    <string name="settings_keys_dialog_type_value">输入「<xliff:g id="text">%1$s</xliff:g>」</string>
+    <string name="settings_keys_dialog_empty_slot">留空不放符号</string>
+    <string name="settings_keys_dialog_type_symbol">输入符号</string>
+    <string name="settings_keys_dialog_type_text">输入文字</string>
+    <string name="settings_keys_dialog_clear_cd">清空</string>
+    <string name="settings_keys_dialog_place_not_shown"><xliff:g id="place">%1$s</xliff:g>，键盘上不显示</string>
+    <string name="settings_keys_dialog_key_not_shown">键上不显示</string>
+    <string name="settings_keys_dialog_keep_action">沿用原动作</string>
+    <string name="settings_keys_dialog_swipe_text_label">滑动输入的文字</string>
+    <string name="settings_keys_unsaved_title">改的还没保存</string>
+    <string name="settings_keys_unsaved_body">要保存这次的修改吗？</string>
+    <string name="settings_keys_unsaved_discard">不保存</string>
+    <string name="settings_keys_unsaved_keep">接着改</string>
+    <string name="settings_keys_follow_title">跟随全角半角</string>
+    <string name="settings_keys_follow_paired">全角时出 <xliff:g id="full">%1$s</xliff:g>，半角时出 <xliff:g id="half">%2$s</xliff:g></string>
+    <string name="settings_keys_follow_same">此符号的全角和半角形式相同</string>
+    <string name="settings_keys_rows_hint">一个字符一格，从左到右对应这一排的键；打空格就是空着的格子。几个字的短语用「」括起来算一格，结尾要带空格就写在」前面，比如「, 」。</string>
+    <string name="settings_keys_rows_row1">第一排 Q 到 P</string>
+    <string name="settings_keys_rows_row2">第二排 A 到 L</string>
+    <string name="settings_keys_rows_row3">第三排 Z 到 M</string>
+    <string name="settings_keys_rows_upper">上方</string>
+    <string name="settings_keys_rows_lower">下方</string>
+    <string name="settings_keys_rows_label"><xliff:g id="row">%1$s</xliff:g> <xliff:g id="direction">%2$s</xliff:g><xliff:g id="suffix">%3$s</xliff:g></string>
+    <string name="settings_keys_rows_not_shown">（键盘上不显示）</string>
+    <string name="settings_keys_rows_extra">多写了 <xliff:g id="count">%1$d</xliff:g> 格，最后 <xliff:g id="count2">%2$d</xliff:g> 格不放</string>
+    <string name="settings_keys_shown_section">键上显示</string>
+    <string name="settings_keys_number_row_summary">字母上方加一排数字</string>
+    <string name="settings_keys_rows_title">整排输入</string>
+
+    <!-- CornerVariant（正在编辑的哪一套） -->
+    <string name="settings_keys_variant_both">不开数字行，上下角标都显示</string>
+    <string name="settings_keys_variant_up">不开数字行，只显示上方角标</string>
+    <string name="settings_keys_variant_down">不开数字行，只显示下方角标</string>
+    <string name="settings_keys_variant_nr_both">开数字行，上下角标都显示</string>
+    <string name="settings_keys_variant_nr_up">开数字行，只显示上方角标</string>
+    <string name="settings_keys_variant_nr_down">开数字行，只显示下方角标</string>
+
+    <!-- 滑动动作与方向名 -->
+    <string name="settings_keys_action_undo">撤销</string>
+    <string name="settings_keys_action_select_all">全选</string>
+    <string name="settings_keys_action_copy">复制</string>
+    <string name="settings_keys_action_cut">剪切</string>
+    <string name="settings_keys_action_paste">粘贴</string>
+    <string name="settings_keys_action_clipboard">剪贴板历史</string>
+    <string name="settings_keys_action_home">段首</string>
+    <string name="settings_keys_action_end">段尾</string>
+    <string name="settings_keys_direction_left">左滑</string>
+    <string name="settings_keys_direction_right">右滑</string>
+
+    <!-- 九键滑动动作编辑（T9SwipeActionEditor） -->
+    <string name="settings_keys_t9_swipe_title">九键滑动动作</string>
+    <string name="settings_keys_t9_hint_glide">1 键<xliff:g id="direction">%1$s</xliff:g>可用。2–9 键由滑行占用，可预设动作。</string>
+    <string name="settings_keys_t9_hint_flick">1 键<xliff:g id="direction">%1$s</xliff:g>，2–6 和 8 键下滑。7、9 键由拂动占用，可预设动作。</string>
+    <string name="settings_keys_t9_hint_plain">点按键设置<xliff:g id="direction">%1$s</xliff:g>动作</string>
+    <string name="settings_keys_t9_hint_long_press">点按键设置<xliff:g id="direction">%1$s</xliff:g>动作，长按输入数字</string>
+    <string name="settings_keys_t9_hint_reverse">点按键设置<xliff:g id="direction">%1$s</xliff:g>动作，<xliff:g id="digit">%2$s</xliff:g>输入数字</string>
+    <string name="settings_keys_t9_title_with_dir"><xliff:g id="digit">%1$s</xliff:g> 键<xliff:g id="direction">%2$s</xliff:g>动作</string>
+    <string name="settings_keys_t9_title_preset"><xliff:g id="digit">%1$s</xliff:g> 键预设动作</string>
+    <string name="settings_keys_t9_occupied_note">当前手势已占用，关闭后生效</string>
+    <string name="settings_keys_t9_occupied">已占用</string>
+    <string name="settings_keys_t9_add_action">添加动作</string>
+    <string name="settings_keys_t9_gesture_occupied">手势已占用</string>
+    <string name="settings_keys_t9_cd"><xliff:g id="digit">%1$s</xliff:g> <xliff:g id="letters">%2$s</xliff:g>，<xliff:g id="gesture">%3$s</xliff:g>，<xliff:g id="label">%4$s</xliff:g></string>
+    <string name="settings_keys_t9_clipboard_short">剪贴板</string>
+
+    <!-- 固定栏编辑（SideSymbolEditor） -->
+    <string name="settings_keys_side_handwriting_page">手写</string>
+    <string name="settings_keys_side_t9">九键侧栏</string>
+    <string name="settings_keys_side_stroke">笔画侧栏</string>
+    <string name="settings_keys_side_common">常用符号栏</string>
+    <string name="settings_keys_side_number_row">数字行</string>
+    <string name="settings_keys_side_number">数字侧栏</string>
+    <string name="settings_keys_side_t9_hint">左栏四格点格子改符号；1–9 键：<xliff:g id="hint">%1$s</xliff:g></string>
+    <string name="settings_keys_side_tap_hint">点有颜色的格子修改</string>
+    <string name="settings_keys_side_caption_t9">左栏符号与九键滑动动作</string>
+    <string name="settings_keys_side_caption_handwriting">手写键盘：右侧删除键下面三格</string>
+    <string name="settings_keys_side_caption_expanded">全屏手写：底部删除键左边一排</string>
+    <string name="settings_keys_side_caption_common_suffix">，后面浅色的是自带的常用符号</string>
+    <string name="settings_keys_side_where_stroke">笔画键盘左侧一列</string>
+    <string name="settings_keys_side_where_t9">九键左侧一列，空闲时显示</string>
+    <string name="settings_keys_side_where_handwriting">手写键盘右侧删除键下方三格</string>
+    <string name="settings_keys_side_where_handwriting_row">全屏手写底部删除键左边一排</string>
+    <string name="settings_keys_side_where_common">符号键盘「常用」页最前面</string>
+    <string name="settings_keys_side_where_number">数字键盘左侧一列，多于 4 格时上下滑</string>
+    <string name="settings_keys_side_where_number_row">字母上方一排，在「键盘布局」里打开</string>
+    <string name="settings_keys_side_add_title">加一格</string>
+    <string name="settings_keys_side_slot_title">第 <xliff:g id="index">%1$d</xliff:g> 格</string>
+    <string name="settings_keys_side_slot_named"><xliff:g id="label">%1$s</xliff:g>第 <xliff:g id="index">%2$d</xliff:g> 格</string>
+    <string name="settings_keys_side_field_hint">符号或短语</string>
+    <string name="settings_keys_side_delete_cd">删除这一格</string>
+    <string name="settings_keys_side_blank">空</string>
+    <string name="settings_keys_sketch_writing_area">手写区</string>
+    <string name="settings_keys_sketch_full_area">全屏手写区</string>
+    <string name="settings_keys_sketch_candidate_bar">候选栏</string>
+    <string name="settings_keys_move_up">上移</string>
+    <string name="settings_keys_move_down">下移</string>
+    <string name="settings_keys_move_left">左移</string>
+    <string name="settings_keys_move_right">右移</string>
+
+    <!-- 按键技巧页（KeyTipsPage） -->
+    <string name="settings_keys_tips_group_ctrl">Ctrl（!@# 键）</string>
+    <string name="settings_keys_tips_group_t9">九键</string>
+    <string name="settings_keys_tips_group_other">其他按键</string>
+    <string name="settings_keys_tip_shift_tap_lock_how">单击 Shift</string>
+    <string name="settings_keys_tip_shift_tap_lock_what">锁定大写，再次点击解除锁定。</string>
+    <string name="settings_keys_tip_shift_tap_what">下一个字母大写，打完自动回到小写。</string>
+    <string name="settings_keys_tip_shift_double_how">连点两下 Shift</string>
+    <string name="settings_keys_tip_shift_hold_how">按住 Shift 再点字母</string>
+    <string name="settings_keys_tip_shift_hold_what">按住期间一直是大写。</string>
+    <string name="settings_keys_tip_shift_drag_how">从 Shift 拖到字母上松手</string>
+    <string name="settings_keys_tip_shift_drag_what">只把这一个字母打成大写。</string>
+    <string name="settings_keys_tip_shift_cand_how">按住 Shift 看候选</string>
+    <string name="settings_keys_tip_shift_cand_what">有英文的候选换成英文。</string>
+    <string name="settings_keys_tip_shift_drag_cand_how">从 Shift 拖到候选上松手</string>
+    <string name="settings_keys_tip_shift_drag_cand_what">这条候选有英文就上屏英文。</string>
+    <string name="settings_keys_tip_shift_space_how">长按空格移光标时按住 Shift</string>
+    <string name="settings_keys_tip_shift_space_what">选中文字。</string>
+    <string name="settings_keys_tip_ctrl_enter_how">按住 !@# 点回车</string>
+    <string name="settings_keys_tip_ctrl_enter_what">发送消息（Ctrl + Enter）。先选词，再按住 !@#，用另一根手指点回车。也可以从 !@# 拖到回车上松手。</string>
+    <string name="settings_keys_tip_ctrl_space_how">回车变成空格怎么办？</string>
+    <string name="settings_keys_tip_ctrl_space_what">有些应用会把换行显示为空格。想直接发送，可在「键盘布局」开启「回车发送」，需要应用支持。</string>
+    <string name="settings_keys_tip_ctrl_hold_how">按住 !@#</string>
+    <string name="settings_keys_tip_ctrl_hold_what">长按 <xliff:g id="seconds">%1$s</xliff:g> 秒后切换为 Ctrl，字母键显示对应快捷键。</string>
+    <string name="settings_keys_tip_ctrl_drag_how">按住 !@# 拖到字母上松手</string>
+    <string name="settings_keys_tip_ctrl_drag_what">发送 Ctrl 与字母的组合键，例如 Ctrl+C 复制。</string>
+    <string name="settings_keys_tip_ctrl_delete_how">按住 !@# 点删除</string>
+    <string name="settings_keys_tip_ctrl_delete_what">删掉前一个词，同 Ctrl+删除。</string>
+    <string name="settings_keys_tip_ctrl_space_drag_how">按住 !@# 长按空格拖动</string>
+    <string name="settings_keys_tip_ctrl_space_drag_what">选中文字，同按住 Shift。</string>
+    <string name="settings_keys_tip_ctrl_tap_how">点击 !@#</string>
+    <string name="settings_keys_tip_ctrl_tap_what"><xliff:g id="seconds">%1$s</xliff:g> 秒内松手打开符号面板；时长在「按键与手势 › 符号键变 Ctrl 的时长」里调。</string>
+    <string name="settings_keys_tip_ctrl_tap_jump">按键与手势 › 符号键变 Ctrl 的时长</string>
+    <string name="settings_keys_tip_t9_drag_how">按住 !@# 拖到数字键上松手</string>
+    <string name="settings_keys_tip_t9_drag_what">1 关闭、2 刷新、3 重做、4 全选、5 剪切、6 查找、7 撤销、8 复制、9 粘贴。</string>
+    <string name="settings_keys_tip_t9_next_how">长按「下一项」</string>
+    <string name="settings_keys_tip_t9_next_what">同按住 Shift，候选换成英文。</string>
+    <string name="settings_keys_tip_t9_next_drag_how">从「下一项」拖到候选上松手</string>
+    <string name="settings_keys_tip_t9_enter_zero_how">回车<xliff:g id="direction">%1$s</xliff:g></string>
+    <string name="settings_keys_tip_t9_enter_zero_what">打 0，打字选词时不接。0 键已去掉，见「九键与 14 键 › 去掉 0 键，回车加高」。</string>
+    <string name="settings_keys_tip_t9_space_zero_how">空格上滑</string>
+    <string name="settings_keys_tip_t9_space_zero_what">打 0，打字时不接。见「九键与 14 键 › 空格上滑输入 0」。</string>
+    <string name="settings_keys_tip_t9_arrow_how">没有候选时点「→」</string>
+    <string name="settings_keys_tip_t9_arrow_what">光标右移一格，左滑左移、右滑右移。</string>
+    <string name="settings_keys_tip_other_letter_how"><xliff:g id="upper">%1$s</xliff:g>字母键</string>
+    <string name="settings_keys_tip_other_letter_what">输入键上方的角标；<xliff:g id="lower">%2$s</xliff:g>输入下方的角标。</string>
+    <string name="settings_keys_tip_other_space_how">长按空格左右拖</string>
+    <string name="settings_keys_tip_other_space_what">移动光标。</string>
+    <string name="settings_keys_tip_other_delete_how">删除键<xliff:g id="direction">%1$s</xliff:g></string>
+    <string name="settings_keys_tip_other_delete_what">清空输入框，<xliff:g id="restore">%2$s</xliff:g>可撤回。</string>
+    <string name="settings_keys_tip_other_language_how">长按语言键</string>
+    <string name="settings_keys_tip_other_language_what">弹出语言列表。</string>
+    <string name="settings_keys_tip_other_candidate_how">长按候选</string>
+    <string name="settings_keys_tip_other_candidate_what">确认后将删除该词的学习记录。</string>
+
+    <!-- 物理键盘页（HardwareKeyboardSettingsScreen） -->
+    <string name="settings_keys_hardware_title">物理键盘</string>
+    <string name="settings_keys_hw_language_section">语言切换</string>
+    <string name="settings_keys_hw_ctrl_space_title">Ctrl + 空格</string>
+    <string name="settings_keys_hw_ctrl_space_summary">依次切换已启用的语言</string>
+    <string name="settings_keys_hw_shift_tap_title">单独轻按 Shift</string>
+    <string name="settings_keys_hw_shift_tap_summary">在当前语言和英文之间切换</string>
+    <string name="settings_keys_hw_shortcuts_section">工具快捷键</string>
+    <string name="settings_keys_hw_shortcuts_title">Ctrl / Alt 组合键</string>
+    <string name="settings_keys_hw_shortcuts_summary">关闭后，由当前应用处理以下组合键</string>
+    <string name="settings_keys_hw_shortcuts_punct">Ctrl + .：切换中英文标点(英文模式固定半角)。</string>
+    <string name="settings_keys_hw_shortcuts_enter">Ctrl + 回车：发送。</string>
+    <string name="settings_keys_hw_shortcuts_clipboard">Alt + V：打开或关闭剪贴板，方向键选择，回车粘贴并关闭，Esc 取消。</string>
+    <string name="settings_keys_hw_shortcuts_voice">Alt + H：开始或停止语音输入。</string>
+    <string name="settings_keys_hw_shortcuts_sym">SYM 键（有的全键盘手机）：打开或关闭符号页。</string>
+    <string name="settings_keys_hw_paging_section">候选翻页</string>
+    <string name="settings_keys_hw_paging_note">有候选时用这些键翻页，可多选</string>
+    <string name="settings_keys_hw_page_minus_title">减号和等号</string>
+    <string name="settings_keys_hw_page_minus_detail">− 上一页 / = 下一页</string>
+    <string name="settings_keys_hw_page_brackets_title">中括号</string>
+    <string name="settings_keys_hw_page_brackets_detail">[ 上一页 / ] 下一页</string>
+    <string name="settings_keys_hw_page_comma_title">逗号和句号</string>
+    <string name="settings_keys_hw_page_comma_detail">, 上一页 / . 下一页(含 &lt; / &gt;)</string>
+    <string name="settings_keys_hw_arrow_title">方向键</string>
+    <string name="settings_keys_hw_arrow_candidate">换候选</string>
+    <string name="settings_keys_hw_arrow_candidate_detail">← → 切换候选（到边界自动翻页），↑ ↓ 翻页，空格上屏高亮候选；Ctrl + ← → 移动拼音光标</string>
+    <string name="settings_keys_hw_arrow_spelling">改拼音</string>
+    <string name="settings_keys_hw_arrow_spelling_detail">← → 在拼音编码内逐字母移动光标，↑ ↓ 翻页</string>
+    <string name="settings_keys_hw_arrow_editor">移动光标</string>
+    <string name="settings_keys_hw_arrow_editor_detail">先将已输入的字母原样上屏，再移动正文光标</string>
+    <string name="settings_keys_hw_toolbar_section">悬浮工具栏</string>
+    <string name="settings_keys_hw_screen_keyboard_title">显示屏幕键盘</string>
+    <string name="settings_keys_hw_screen_keyboard_summary">连接物理键盘时仍使用完整屏幕键盘，不收起为悬浮工具栏</string>
+    <string name="settings_keys_hw_screen_keyboard_locked">已开启显示屏幕键盘，不显示悬浮工具栏</string>
+    <string name="settings_keys_hw_toolbar_title">显示工具栏</string>
+    <string name="settings_keys_hw_toolbar_summary">关闭后仅在输入时显示候选窗，快捷键仍可使用</string>
+    <string name="settings_keys_hw_hidden_locked">工具栏已隐藏，此选项不可用</string>
+    <string name="settings_keys_hw_fixed_locked">工具栏已固定在<xliff:g id="edge">%1$s</xliff:g>，此选项不可用</string>
+    <string name="settings_keys_hw_position_title">工具栏位置</string>
+    <string name="settings_keys_hw_position_summary">固定在屏幕边缘后，无法拖动工具栏</string>
+    <string name="settings_keys_hw_edge_free">自由拖动</string>
+    <string name="settings_keys_hw_edge_top">顶部</string>
+    <string name="settings_keys_hw_edge_bottom">底部</string>
+    <string name="settings_keys_hw_edge_left">左侧</string>
+    <string name="settings_keys_hw_edge_right">右侧</string>
+    <string name="settings_keys_hw_follow_cursor_title">候选跟随光标</string>
+    <string name="settings_keys_hw_follow_cursor_summary">在光标旁显示候选窗</string>
+    <string name="settings_keys_hw_association_title">在候选窗显示联想词</string>
+    <string name="settings_keys_hw_association_summary">在候选窗中显示联想词和英文补全建议</string>
+    <string name="settings_keys_hw_avoid_title">自动避开输入区域</string>
+    <string name="settings_keys_hw_avoid_summary">自动调整位置，避免遮挡正在输入的文字</string>
+    <string name="settings_keys_hw_dock_title">靠边停靠</string>
+    <string name="settings_keys_hw_dock_summary">将工具栏拖至屏幕边缘时自动停靠</string>
+    <string name="settings_keys_hw_bottom_bar_title">底部候选</string>
+    <string name="settings_keys_hw_bottom_bar_summary">停靠在屏幕底部时，候选栏与屏幕等宽</string>
+    <string name="settings_keys_hw_bottom_bar_on">在屏幕底部显示，按数字键选词</string>
+    <string name="settings_keys_hw_bottom_bar_off">标准候选栏</string>
+    <string name="settings_keys_hw_bottom_screen_label">屏幕底部</string>
+    <string name="settings_keys_hw_lock_title">锁定工具栏位置</string>
+    <string name="settings_keys_hw_lock_summary">锁定后无法拖动工具栏</string>
+    <string name="settings_keys_hw_position_locked_note">长按语言键选择语言。</string>
+    <string name="settings_keys_hw_position_free_note">拖动可移动工具栏，长按语言键可选择语言。</string>
+    <string name="settings_keys_hw_buttons_section">工具栏按钮</string>
+    <string name="settings_keys_hw_expand_title">展开工具栏</string>
+    <string name="settings_keys_hw_expand_summary">显示全部已启用按钮与自定义符号；也可点工具栏上的 ⋯ / ‹ 切换</string>
+    <string name="settings_keys_hw_punctuation_title">中英文标点</string>
+    <string name="settings_keys_hw_punctuation_summary">在工具栏显示 °，/ ., 标点切换按钮</string>
+    <string name="settings_keys_hw_emoji_title">表情</string>
+    <string name="settings_keys_hw_emoji_summary">在工具栏显示表情按钮</string>
+    <string name="settings_keys_hw_clipboard_title">剪贴板</string>
+    <string name="settings_keys_hw_clipboard_summary">在工具栏显示剪贴板按钮</string>
+    <string name="settings_keys_hw_voice_title">语音</string>
+    <string name="settings_keys_hw_voice_summary">在工具栏显示语音按钮</string>
+    <string name="settings_keys_hw_handwriting_title">手写</string>
+    <string name="settings_keys_hw_handwriting_summary">在工具栏显示手写按钮，可在手写面板切换至公式输入</string>
+    <string name="settings_keys_hw_settings_button_title">设置按钮</string>
+    <string name="settings_keys_hw_settings_button_summary">在工具栏显示设置齿轮按钮</string>
+    <string name="settings_keys_custom_symbols_title">自定义符号</string>
+    <string name="settings_keys_custom_symbols_summary">在工具栏添加快捷符号，点按直接上屏（成对括号自动居中光标）</string>
+    <string name="settings_keys_custom_symbols_remove_cd">移除</string>
+    <string name="settings_keys_custom_symbols_hint">输入自定义符号</string>
+    <string name="settings_keys_custom_symbols_preset_note">点击下方常用符号可快速添加或移除（最多 12 个）</string>
+    <string name="settings_keys_hw_collapse_keep_title">收起时保留自定义符号</string>
+    <string name="settings_keys_hw_collapse_keep_summary">工具栏收起时仍显示已添加的自定义符号</string>
+    <string name="settings_keys_hw_collapse_keep_locked">先添加自定义符号</string>
+    <string name="settings_keys_hw_mouse_section">鼠标</string>
+    <string name="settings_keys_hw_mouse_side_title">鼠标侧键</string>
+    <string name="settings_keys_hw_mouse_side_summary">输入时，后退键删除一个字母，前进键执行空格键操作</string>
+    <string name="settings_keys_hw_mouse_wheel_note">滚轮可滚动候选栏和分类栏，右键单击相当于长按。</string>
+    <string name="settings_keys_hw_gamepad_section">手柄</string>
+    <string name="settings_keys_hw_gamepad_title">手柄操作</string>
+    <string name="settings_keys_hw_gamepad_summary">使用手柄选择屏幕键盘上的按键</string>
+    <string name="settings_keys_hw_gamepad_note">十字键选键，A 按下，X 删除，Y 空格，B 返回；LB、RB 翻候选，LT 大写，RT 换语言，Start 回车，Select 符号。手指碰屏幕就回到触屏。</string>
+    <string name="settings_keys_hw_games_section">游戏</string>
+    <string name="settings_keys_hw_passthrough_title">游戏直通</string>
+    <string name="settings_keys_hw_passthrough_summary">游戏中隐藏屏幕键盘，按键由游戏直接处理</string>
+    <string name="settings_keys_hw_per_app_section">按应用直通</string>
+    <string name="settings_keys_hw_per_app_note">已启用的应用会直接接收按键，不显示屏幕键盘。先在目标应用中用实体键盘输入，再回到此页启用。</string>
+
+    <!-- 按键外观（挂在主题页） -->
+    <string name="settings_keys_appearance_title">键盘上显示的字</string>
+    <string name="settings_keys_appearance_section">角标与气泡</string>
+    <string name="settings_keys_appearance_corner_jump_title">上下角标的显示和不透明度</string>
+    <string name="settings_keys_appearance_corner_jump_detail">在「自定义按键 › 键上显示」</string>
+    <string name="settings_keys_dp_hints_title">双拼键位提示</string>
+    <string name="settings_keys_dp_hints_summary">用双拼时，按键上显示声母和韵母</string>
+    <string name="settings_keys_hide_function_hints_title">功能键不显示提示字</string>
+    <string name="settings_keys_hide_function_hints_summary">空格、删除、重输键上不显示提示字</string>
+    <string name="settings_keys_press_bubble_title">点按弹出气泡</string>
+    <string name="settings_keys_press_bubble_summary">按下时在键上方显示放大的字</string>
+    <string name="settings_keys_top_style_section">键盘顶部样式</string>
+    <string name="settings_keys_top_style_rounded">圆角</string>
+    <string name="settings_keys_top_style_square">直角</string>
+    <string name="settings_keys_top_style_soft">柔化</string>
+    <string name="settings_keys_top_style_rounded_note">固定键盘顶部两角是圆角。</string>
+    <string name="settings_keys_top_style_square_note">固定键盘顶部是直角。</string>
+    <string name="settings_keys_top_style_soft_note">固定键盘上沿渐变过渡。</string>
+    <string name="settings_keys_top_style_suffix">悬浮键盘不受影响。</string>
+    <string name="settings_keys_top_style_soft_locked">「柔化」要先打开「材质效果 › 玻璃效果」</string>
+    <string name="settings_keys_top_style_soft_jump">材质效果 › 玻璃效果</string>
+    <string name="settings_keys_bottom_style_section">键盘底部样式</string>
+    <string name="settings_keys_bottom_style_title">键盘底部圆角</string>
+    <string name="settings_keys_bottom_style_on">底部圆角，系统按钮下保留底色</string>
+    <string name="settings_keys_bottom_style_off">底部直角，导航栏跟键盘同色</string>
+</resources>

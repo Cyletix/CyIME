@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Key editor entry -->
+    <string name="settings_keys_editor_title">Customize keys</string>
+    <string name="settings_keys_corner_opacity_title">Hint opacity</string>
+    <string name="settings_keys_corner_opacity_plain">Hint opacity</string>
+    <string name="settings_keys_corner_opacity_value">Hint opacity: <xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_keys_how_to_type_title">How to type</string>
+
+    <!-- Key editor -->
+    <string name="settings_keys_tab_zh_qwerty">Chinese QWERTY</string>
+    <string name="settings_keys_tab_en_qwerty">English QWERTY</string>
+    <string name="settings_keys_tab_k14">Chinese 14-key</string>
+    <string name="settings_keys_tab_variant_name"><xliff:g id="tab">%1$s</xliff:g> (<xliff:g id="variant">%2$s</xliff:g>)</string>
+    <string name="settings_keys_menu_more_cd">More</string>
+    <string name="settings_keys_menu_follow_all">Symbols with two forms all follow full/half width</string>
+    <string name="settings_keys_menu_follow_none">No symbols follow full/half width</string>
+    <string name="settings_keys_menu_save_version">Save symbol preset</string>
+    <string name="settings_keys_menu_load_version">Load symbol preset</string>
+    <string name="settings_keys_msg_saved_default">Restored defaults</string>
+    <string name="settings_keys_msg_save_failed">Save failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_keys_msg_follow_all">All symbols with full- and half-width forms now follow the width</string>
+    <string name="settings_keys_msg_follow_none">All symbols set to fixed characters</string>
+    <string name="settings_keys_msg_row_changed">Whole row changed</string>
+    <string name="settings_keys_msg_copied">Copied “<xliff:g id="from">%1$s</xliff:g>” into “<xliff:g id="to">%2$s</xliff:g>”</string>
+    <string name="settings_keys_msg_version_saved">Saved as “<xliff:g id="name">%1$s</xliff:g>”</string>
+    <string name="settings_keys_msg_version_loaded">Loaded “<xliff:g id="name">%1$s</xliff:g>”</string>
+    <string name="settings_keys_msg_delete_failed">Delete failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_keys_legend_gesture_line">The top-right symbol is typed by <xliff:g id="upper">%1$s</xliff:g>, the bottom-left one by <xliff:g id="lower">%2$s</xliff:g>. Tap a key to change it.</string>
+    <string name="settings_keys_legend_split_caption">While typing Pinyin, <xliff:g id="direction">%1$s</xliff:g> inserts the separator</string>
+    <string name="settings_keys_legend_action">Accent-colored ones are set to an action, such as undo or copy.</string>
+    <string name="settings_keys_legend_hidden">Faded corner labels are hidden but their symbols remain available.</string>
+    <string name="settings_keys_legend_follow">Underlined ones follow full/half width.</string>
+    <string name="settings_keys_editing_variant">Editing the “<xliff:g id="variant">%1$s</xliff:g>” set.</string>
+    <string name="settings_keys_copy_dialog_title">Copy from another set</string>
+    <string name="settings_keys_copy_dialog_body">Pick a set to copy into “<xliff:g id="variant">%1$s</xliff:g>”; its symbols will be replaced.</string>
+    <string name="settings_keys_copy_overwrite_action">Overwrite this set</string>
+    <string name="settings_keys_reset_dialog_title">Restore “<xliff:g id="tab">%1$s</xliff:g>” to defaults?</string>
+    <string name="settings_keys_reset_action">Restore</string>
+    <string name="settings_keys_version_name_label">Name</string>
+    <string name="settings_keys_delete_version_cd">Delete “<xliff:g id="name">%1$s</xliff:g>”</string>
+    <string name="settings_keys_dialog_key_title">Key <xliff:g id="key">%1$s</xliff:g></string>
+    <string name="settings_keys_dialog_glide_note">Glide typing is on: swipes on letter keys go to gliding. Pick the top and bottom symbols by long press; swipe actions here work only with glide typing off.</string>
+    <string name="settings_keys_dialog_edit_note">Tap a row to change it. For the top and bottom symbol rows, choose either a symbol or an action.</string>
+    <string name="settings_keys_dialog_upper">Top corner</string>
+    <string name="settings_keys_dialog_lower">Bottom corner</string>
+    <string name="settings_keys_dialog_type_value">Type “<xliff:g id="text">%1$s</xliff:g>”</string>
+    <string name="settings_keys_dialog_empty_slot">Leave empty for no symbol</string>
+    <string name="settings_keys_dialog_type_symbol">Type symbol</string>
+    <string name="settings_keys_dialog_type_text">Type text</string>
+    <string name="settings_keys_dialog_clear_cd">Clear</string>
+    <string name="settings_keys_dialog_place_not_shown"><xliff:g id="place">%1$s</xliff:g>, not shown on the keyboard</string>
+    <string name="settings_keys_dialog_key_not_shown">Not shown on the key</string>
+    <string name="settings_keys_dialog_keep_action">Keep the original action</string>
+    <string name="settings_keys_dialog_swipe_text_label">Text typed by swiping</string>
+    <string name="settings_keys_unsaved_title">Unsaved changes</string>
+    <string name="settings_keys_unsaved_body">Save these changes?</string>
+    <string name="settings_keys_unsaved_discard">Discard</string>
+    <string name="settings_keys_unsaved_keep">Keep editing</string>
+    <string name="settings_keys_follow_title">Follow full/half width</string>
+    <string name="settings_keys_follow_paired">Full-width <xliff:g id="full">%1$s</xliff:g>, half-width <xliff:g id="half">%2$s</xliff:g></string>
+    <string name="settings_keys_follow_same">This symbol is the same in full and half width</string>
+    <string name="settings_keys_rows_hint">One character per key, left to right; a space leaves that key empty. Wrap a multi-character phrase in 「」 to put it on one key; for a trailing space, put it before 」, like 「, 」.</string>
+    <string name="settings_keys_rows_row1">First row Q to P</string>
+    <string name="settings_keys_rows_row2">Second row A to L</string>
+    <string name="settings_keys_rows_row3">Third row Z to M</string>
+    <string name="settings_keys_rows_upper">Top</string>
+    <string name="settings_keys_rows_lower">Bottom</string>
+    <string name="settings_keys_rows_label"><xliff:g id="row">%1$s</xliff:g> <xliff:g id="direction">%2$s</xliff:g><xliff:g id="suffix">%3$s</xliff:g></string>
+    <string name="settings_keys_rows_not_shown"> (not shown on the keyboard)</string>
+    <string name="settings_keys_rows_extra"><xliff:g id="count">%1$d</xliff:g> cells too many; the last <xliff:g id="count2">%2$d</xliff:g> are ignored</string>
+    <string name="settings_keys_shown_section">Shown on keys</string>
+    <string name="settings_keys_number_row_summary">A row of digits above the letters</string>
+    <string name="settings_keys_rows_title">Edit a whole row</string>
+
+    <!-- CornerVariant -->
+    <string name="settings_keys_variant_both">No number row, both hints</string>
+    <string name="settings_keys_variant_up">No number row, top hint only</string>
+    <string name="settings_keys_variant_down">No number row, bottom hint only</string>
+    <string name="settings_keys_variant_nr_both">Number row on, both hints</string>
+    <string name="settings_keys_variant_nr_up">Number row on, top hint only</string>
+    <string name="settings_keys_variant_nr_down">Number row on, bottom hint only</string>
+
+    <!-- Swipe actions and directions -->
+    <string name="settings_keys_action_undo">Undo</string>
+    <string name="settings_keys_action_select_all">Select all</string>
+    <string name="settings_keys_action_copy">Copy</string>
+    <string name="settings_keys_action_cut">Cut</string>
+    <string name="settings_keys_action_paste">Paste</string>
+    <string name="settings_keys_action_clipboard">Clipboard history</string>
+    <string name="settings_keys_action_home">Paragraph start</string>
+    <string name="settings_keys_action_end">Paragraph end</string>
+    <string name="settings_keys_direction_left">Swipe left</string>
+    <string name="settings_keys_direction_right">Swipe right</string>
+
+    <!-- T9 swipe action editor -->
+    <string name="settings_keys_t9_swipe_title">9-key swipe actions</string>
+    <string name="settings_keys_t9_hint_glide">The 1 key\'s <xliff:g id="direction">%1$s</xliff:g> is free. Keys 2–9 are taken by glide; actions can still be preset.</string>
+    <string name="settings_keys_t9_hint_flick">1 key: <xliff:g id="direction">%1$s</xliff:g>; keys 2–6 and 8 swipe down. 7 and 9 are taken by flick; actions can still be preset.</string>
+    <string name="settings_keys_t9_hint_plain">Tap a key to set its <xliff:g id="direction">%1$s</xliff:g> action</string>
+    <string name="settings_keys_t9_hint_long_press">Tap a key to set its <xliff:g id="direction">%1$s</xliff:g> action; hold to type the digit</string>
+    <string name="settings_keys_t9_hint_reverse">Tap a key to set its <xliff:g id="direction">%1$s</xliff:g> action; <xliff:g id="digit">%2$s</xliff:g> types the digit</string>
+    <string name="settings_keys_t9_title_with_dir">Key <xliff:g id="digit">%1$s</xliff:g> <xliff:g id="direction">%2$s</xliff:g> action</string>
+    <string name="settings_keys_t9_title_preset">Key <xliff:g id="digit">%1$s</xliff:g> preset action</string>
+    <string name="settings_keys_t9_occupied_note">This gesture is in use; it applies once freed</string>
+    <string name="settings_keys_t9_occupied">In use</string>
+    <string name="settings_keys_t9_add_action">Add action</string>
+    <string name="settings_keys_t9_gesture_occupied">Gesture in use</string>
+    <string name="settings_keys_t9_cd"><xliff:g id="digit">%1$s</xliff:g> <xliff:g id="letters">%2$s</xliff:g>, <xliff:g id="gesture">%3$s</xliff:g>, <xliff:g id="label">%4$s</xliff:g></string>
+    <string name="settings_keys_t9_clipboard_short">Clipboard</string>
+
+    <!-- Side symbol editor -->
+    <string name="settings_keys_side_handwriting_page">Handwriting</string>
+    <string name="settings_keys_side_t9">9-key side rail</string>
+    <string name="settings_keys_side_stroke">Stroke side rail</string>
+    <string name="settings_keys_side_common">Common symbols</string>
+    <string name="settings_keys_side_number_row">Number row</string>
+    <string name="settings_keys_side_number">Number side rail</string>
+    <string name="settings_keys_side_t9_hint">Tap the four left cells to edit symbols; keys 1–9: <xliff:g id="hint">%1$s</xliff:g></string>
+    <string name="settings_keys_side_tap_hint">Tap a colored cell to edit it</string>
+    <string name="settings_keys_side_caption_t9">Left rail symbols and 9-key swipe actions</string>
+    <string name="settings_keys_side_caption_handwriting">Handwriting keyboard: three cells below the delete key on the right</string>
+    <string name="settings_keys_side_caption_expanded">Full-screen handwriting: the row left of the delete key at the bottom</string>
+    <string name="settings_keys_side_caption_common_suffix">, the lighter ones after it are built-in common symbols</string>
+    <string name="settings_keys_side_where_stroke">The left column of the stroke keyboard</string>
+    <string name="settings_keys_side_where_t9">The left column of the 9-key, shown when idle</string>
+    <string name="settings_keys_side_where_handwriting">Three cells below the delete key on the handwriting keyboard</string>
+    <string name="settings_keys_side_where_handwriting_row">The row left of the delete key in full-screen handwriting</string>
+    <string name="settings_keys_side_where_common">The front of the symbol keyboard\'s “Common” page</string>
+    <string name="settings_keys_side_where_number">The left column of the number pad; swipes when more than 4 cells</string>
+    <string name="settings_keys_side_where_number_row">A row above the letters; turn it on in “Keyboard layouts”</string>
+    <string name="settings_keys_side_add_title">Add a slot</string>
+    <string name="settings_keys_side_slot_title">Slot <xliff:g id="index">%1$d</xliff:g></string>
+    <string name="settings_keys_side_slot_named"><xliff:g id="label">%1$s</xliff:g> slot <xliff:g id="index">%2$d</xliff:g></string>
+    <string name="settings_keys_side_field_hint">Symbol or phrase</string>
+    <string name="settings_keys_side_delete_cd">Delete this slot</string>
+    <string name="settings_keys_side_blank">Blank</string>
+    <string name="settings_keys_sketch_writing_area">Writing area</string>
+    <string name="settings_keys_sketch_full_area">Full-screen writing area</string>
+    <string name="settings_keys_sketch_candidate_bar">Candidate bar</string>
+    <string name="settings_keys_move_up">Move up</string>
+    <string name="settings_keys_move_down">Move down</string>
+    <string name="settings_keys_move_left">Move left</string>
+    <string name="settings_keys_move_right">Move right</string>
+
+    <!-- Key tips page -->
+    <string name="settings_keys_tips_group_ctrl">Ctrl (the !@# key)</string>
+    <string name="settings_keys_tips_group_t9">9-key</string>
+    <string name="settings_keys_tips_group_other">Other keys</string>
+    <string name="settings_keys_tip_shift_tap_lock_how">Tap Shift</string>
+    <string name="settings_keys_tip_shift_tap_lock_what">Locks uppercase. Tap again to unlock.</string>
+    <string name="settings_keys_tip_shift_tap_what">The next letter is uppercase, then it returns to lowercase.</string>
+    <string name="settings_keys_tip_shift_double_how">Double-tap Shift</string>
+    <string name="settings_keys_tip_shift_hold_how">Hold Shift and tap letters</string>
+    <string name="settings_keys_tip_shift_hold_what">Uppercase while held.</string>
+    <string name="settings_keys_tip_shift_drag_how">Drag from Shift onto a letter and release</string>
+    <string name="settings_keys_tip_shift_drag_what">Types just this letter in uppercase.</string>
+    <string name="settings_keys_tip_shift_cand_how">Hold Shift to see candidates</string>
+    <string name="settings_keys_tip_shift_cand_what">Candidates with an English form switch to English.</string>
+    <string name="settings_keys_tip_shift_drag_cand_how">Drag from Shift onto a candidate and release</string>
+    <string name="settings_keys_tip_shift_drag_cand_what">Enters the English if that candidate has one.</string>
+    <string name="settings_keys_tip_shift_space_how">Hold Shift while moving the cursor with space</string>
+    <string name="settings_keys_tip_shift_space_what">Selects text.</string>
+    <string name="settings_keys_tip_ctrl_enter_how">Hold !@# and tap Enter</string>
+    <string name="settings_keys_tip_ctrl_enter_what">Send a message (Ctrl + Enter). Select your word first. Hold !@# and tap Enter with another finger, or drag from !@# to Enter and release.</string>
+    <string name="settings_keys_tip_ctrl_space_how">Why does Enter insert a space?</string>
+    <string name="settings_keys_tip_ctrl_space_what">Some apps show line breaks as spaces. To send with a tap, turn on “Enter sends” under “Keyboard layouts” in supported apps.</string>
+    <string name="settings_keys_tip_ctrl_hold_how">Hold !@#</string>
+    <string name="settings_keys_tip_ctrl_hold_what">After holding <xliff:g id="seconds">%1$s</xliff:g> s it becomes Ctrl and letter keys show their shortcuts.</string>
+    <string name="settings_keys_tip_ctrl_drag_how">Hold !@# and drag onto a letter</string>
+    <string name="settings_keys_tip_ctrl_drag_what">Send Ctrl plus a letter, such as Ctrl+C to copy.</string>
+    <string name="settings_keys_tip_ctrl_delete_how">Hold !@# and tap Delete</string>
+    <string name="settings_keys_tip_ctrl_delete_what">Deletes the previous word, same as Ctrl+Delete.</string>
+    <string name="settings_keys_tip_ctrl_space_drag_how">Hold !@# and drag on space</string>
+    <string name="settings_keys_tip_ctrl_space_drag_what">Selects text, same as holding Shift.</string>
+    <string name="settings_keys_tip_ctrl_tap_how">Tap !@#</string>
+    <string name="settings_keys_tip_ctrl_tap_what">Release within <xliff:g id="seconds">%1$s</xliff:g> s to open the symbol panel; adjust the time in “Keys &amp; gestures › Symbol-key Ctrl hold time”.</string>
+    <string name="settings_keys_tip_ctrl_tap_jump">Keys &amp; gestures › Symbol-key Ctrl hold time</string>
+    <string name="settings_keys_tip_t9_drag_how">Hold !@# and drag onto a number key</string>
+    <string name="settings_keys_tip_t9_drag_what">1 close, 2 refresh, 3 redo, 4 select all, 5 cut, 6 find, 7 undo, 8 copy, 9 paste.</string>
+    <string name="settings_keys_tip_t9_next_how">Hold “Next”</string>
+    <string name="settings_keys_tip_t9_next_what">Same as holding Shift: candidates switch to English.</string>
+    <string name="settings_keys_tip_t9_next_drag_how">Drag from “Next” onto a candidate and release</string>
+    <string name="settings_keys_tip_t9_enter_zero_how">Enter <xliff:g id="direction">%1$s</xliff:g></string>
+    <string name="settings_keys_tip_t9_enter_zero_what">Types 0 (not while choosing words). The 0 key is removed; see “9-key &amp; 14-key › Remove the 0 key, taller Enter”.</string>
+    <string name="settings_keys_tip_t9_space_zero_how">Swipe up on Space</string>
+    <string name="settings_keys_tip_t9_space_zero_what">Types 0 (not while typing). See “9-key &amp; 14-key › Swipe up on Space for 0”.</string>
+    <string name="settings_keys_tip_t9_arrow_how">Tap “→” with no candidates</string>
+    <string name="settings_keys_tip_t9_arrow_what">Moves the cursor right one character; swipe left or right to move it.</string>
+    <string name="settings_keys_tip_other_letter_how"><xliff:g id="upper">%1$s</xliff:g> a letter key</string>
+    <string name="settings_keys_tip_other_letter_what">Types the top hint; <xliff:g id="lower">%2$s</xliff:g> types the bottom hint.</string>
+    <string name="settings_keys_tip_other_space_how">Hold space and drag left/right</string>
+    <string name="settings_keys_tip_other_space_what">Moves the cursor.</string>
+    <string name="settings_keys_tip_other_delete_how">Delete key <xliff:g id="direction">%1$s</xliff:g></string>
+    <string name="settings_keys_tip_other_delete_what">Clears the text field; <xliff:g id="restore">%2$s</xliff:g> to undo.</string>
+    <string name="settings_keys_tip_other_language_how">Hold the language key</string>
+    <string name="settings_keys_tip_other_language_what">Opens the language list.</string>
+    <string name="settings_keys_tip_other_candidate_how">Hold a candidate</string>
+    <string name="settings_keys_tip_other_candidate_what">Confirm to delete learning history for this word.</string>
+
+    <!-- Hardware keyboard -->
+    <string name="settings_keys_hardware_title">Physical keyboard</string>
+    <string name="settings_keys_hw_language_section">Language switching</string>
+    <string name="settings_keys_hw_ctrl_space_title">Ctrl + Space</string>
+    <string name="settings_keys_hw_ctrl_space_summary">Cycle through enabled languages</string>
+    <string name="settings_keys_hw_shift_tap_title">Tap Shift alone</string>
+    <string name="settings_keys_hw_shift_tap_summary">Switch between the current language and English</string>
+    <string name="settings_keys_hw_shortcuts_section">Tool shortcuts</string>
+    <string name="settings_keys_hw_shortcuts_title">Ctrl / Alt shortcuts</string>
+    <string name="settings_keys_hw_shortcuts_summary">When off, the current app handles these shortcuts</string>
+    <string name="settings_keys_hw_shortcuts_punct">Ctrl + .: toggle Chinese/English punctuation (English mode is always half-width).</string>
+    <string name="settings_keys_hw_shortcuts_enter">Ctrl + Enter: send.</string>
+    <string name="settings_keys_hw_shortcuts_clipboard">Alt + V: open or close the clipboard; arrow keys to choose, Enter to paste and close, Esc to cancel.</string>
+    <string name="settings_keys_hw_shortcuts_voice">Alt + H: start or stop voice input.</string>
+    <string name="settings_keys_hw_shortcuts_sym">SYM key (on some keyboard phones): open or close the symbol page.</string>
+    <string name="settings_keys_hw_paging_section">Candidate paging</string>
+    <string name="settings_keys_hw_paging_note">Use these keys to page through candidates; pick any</string>
+    <string name="settings_keys_hw_page_minus_title">Minus and equals</string>
+    <string name="settings_keys_hw_page_minus_detail">− previous page / = next page</string>
+    <string name="settings_keys_hw_page_brackets_title">Square brackets</string>
+    <string name="settings_keys_hw_page_brackets_detail">[ previous page / ] next page</string>
+    <string name="settings_keys_hw_page_comma_title">Comma and period</string>
+    <string name="settings_keys_hw_page_comma_detail">, previous page / . next page (including &lt; / &gt;)</string>
+    <string name="settings_keys_hw_arrow_title">Arrow keys</string>
+    <string name="settings_keys_hw_arrow_candidate">Candidates</string>
+    <string name="settings_keys_hw_arrow_candidate_detail">← → switches candidates (auto-pages at boundary), ↑ ↓ turns pages, Space commits the highlighted candidate; Ctrl + ← → moves the Pinyin caret</string>
+    <string name="settings_keys_hw_arrow_spelling">Pinyin</string>
+    <string name="settings_keys_hw_arrow_spelling_detail">← → moves the caret character by character inside Pinyin, ↑ ↓ turns pages</string>
+    <string name="settings_keys_hw_arrow_editor">Cursor</string>
+    <string name="settings_keys_hw_arrow_editor_detail">Commits typed letters literally first, then moves the editor cursor</string>
+    <string name="settings_keys_hw_toolbar_section">Floating toolbar</string>
+    <string name="settings_keys_hw_screen_keyboard_title">Show on-screen keyboard</string>
+    <string name="settings_keys_hw_screen_keyboard_summary">Keep the full on-screen keyboard while a physical keyboard is connected</string>
+    <string name="settings_keys_hw_screen_keyboard_locked">On-screen keyboard is enabled. The floating toolbar is not shown</string>
+    <string name="settings_keys_hw_toolbar_title">Show toolbar</string>
+    <string name="settings_keys_hw_toolbar_summary">When off, only the candidate window appears during input. Shortcuts remain available</string>
+    <string name="settings_keys_hw_hidden_locked">Toolbar hidden. This option is unavailable</string>
+    <string name="settings_keys_hw_fixed_locked">Toolbar fixed at <xliff:g id="edge">%1$s</xliff:g>. This option is unavailable</string>
+    <string name="settings_keys_hw_position_title">Toolbar position</string>
+    <string name="settings_keys_hw_position_summary">The toolbar cannot be dragged while fixed to an edge</string>
+    <string name="settings_keys_hw_edge_free">Drag freely</string>
+    <string name="settings_keys_hw_edge_top">top</string>
+    <string name="settings_keys_hw_edge_bottom">bottom</string>
+    <string name="settings_keys_hw_edge_left">left</string>
+    <string name="settings_keys_hw_edge_right">right</string>
+    <string name="settings_keys_hw_follow_cursor_title">Candidates follow the cursor</string>
+    <string name="settings_keys_hw_follow_cursor_summary">Show candidates beside the cursor</string>
+    <string name="settings_keys_hw_association_title">Show predictions in the candidate window</string>
+    <string name="settings_keys_hw_association_summary">Show predictions and English completions in the candidate window</string>
+    <string name="settings_keys_hw_avoid_title">Avoid the input area automatically</string>
+    <string name="settings_keys_hw_avoid_summary">Move automatically to keep the text being typed visible</string>
+    <string name="settings_keys_hw_dock_title">Dock to edges</string>
+    <string name="settings_keys_hw_dock_summary">Dock the toolbar when dragged to a screen edge</string>
+    <string name="settings_keys_hw_bottom_bar_title">Bottom candidates</string>
+    <string name="settings_keys_hw_bottom_bar_summary">Use the full screen width for candidates when docked at the bottom</string>
+    <string name="settings_keys_hw_bottom_bar_on">Show at the bottom and select candidates with number keys</string>
+    <string name="settings_keys_hw_bottom_bar_off">Standard candidate bar</string>
+    <string name="settings_keys_hw_bottom_screen_label">Bottom of screen</string>
+    <string name="settings_keys_hw_lock_title">Lock toolbar position</string>
+    <string name="settings_keys_hw_lock_summary">Prevent the toolbar from being dragged</string>
+    <string name="settings_keys_hw_position_locked_note">Long-press the language key to choose a language.</string>
+    <string name="settings_keys_hw_position_free_note">Drag to move the toolbar. Hold the language key to choose a language.</string>
+    <string name="settings_keys_hw_buttons_section">Toolbar buttons</string>
+    <string name="settings_keys_hw_expand_title">Expand toolbar</string>
+    <string name="settings_keys_hw_expand_summary">Show all enabled buttons and custom symbols; can also toggle via ⋯ / ‹ on the toolbar</string>
+    <string name="settings_keys_hw_punctuation_title">Chinese / English punctuation</string>
+    <string name="settings_keys_hw_punctuation_summary">Show the °，/ ., punctuation toggle button on the toolbar</string>
+    <string name="settings_keys_hw_emoji_title">Emoji</string>
+    <string name="settings_keys_hw_emoji_summary">Show the emoji button on the toolbar</string>
+    <string name="settings_keys_hw_clipboard_title">Clipboard</string>
+    <string name="settings_keys_hw_clipboard_summary">Show the clipboard button on the toolbar</string>
+    <string name="settings_keys_hw_voice_title">Voice</string>
+    <string name="settings_keys_hw_voice_summary">Show the voice button on the toolbar</string>
+    <string name="settings_keys_hw_handwriting_title">Handwriting</string>
+    <string name="settings_keys_hw_handwriting_summary">Show handwriting on the toolbar. Switch to formulas in the handwriting panel</string>
+    <string name="settings_keys_hw_settings_button_title">Settings button</string>
+    <string name="settings_keys_hw_settings_button_summary">Show the Settings gear button on the toolbar</string>
+    <string name="settings_keys_custom_symbols_title">Custom symbols</string>
+    <string name="settings_keys_custom_symbols_summary">Add quick symbols to the toolbar; tap to insert directly (paired brackets center the cursor automatically)</string>
+    <string name="settings_keys_custom_symbols_remove_cd">Remove</string>
+    <string name="settings_keys_custom_symbols_hint">Enter custom symbol</string>
+    <string name="settings_keys_custom_symbols_preset_note">Tap common symbols below to add or remove quickly (up to 12)</string>
+    <string name="settings_keys_hw_collapse_keep_title">Keep custom symbols when collapsed</string>
+    <string name="settings_keys_hw_collapse_keep_summary">Still show added custom symbols while the toolbar is collapsed</string>
+    <string name="settings_keys_hw_collapse_keep_locked">Add custom symbols first</string>
+    <string name="settings_keys_hw_mouse_section">Mouse</string>
+    <string name="settings_keys_hw_mouse_side_title">Mouse side buttons</string>
+    <string name="settings_keys_hw_mouse_side_summary">While typing, Back deletes one letter and Forward acts as Space</string>
+    <string name="settings_keys_hw_mouse_wheel_note">Scroll candidates and categories with the wheel. Right-click to long-press.</string>
+    <string name="settings_keys_hw_gamepad_section">Game controller</string>
+    <string name="settings_keys_hw_gamepad_title">Game controller typing</string>
+    <string name="settings_keys_hw_gamepad_summary">Select on-screen keys with a controller</string>
+    <string name="settings_keys_hw_gamepad_note">D-pad picks a key, A presses it, X deletes, Y is Space, B goes back; LB and RB page candidates, LT is Shift, RT switches language, Start is Enter, Select opens symbols. Touch the screen to go back to touch.</string>
+    <string name="settings_keys_hw_games_section">Games</string>
+    <string name="settings_keys_hw_passthrough_title">Game pass-through</string>
+    <string name="settings_keys_hw_passthrough_summary">Hide the keyboard in games and pass keystrokes directly to the game</string>
+    <string name="settings_keys_hw_per_app_section">Per-app pass-through</string>
+    <string name="settings_keys_hw_per_app_note">Selected apps receive key presses directly without the on-screen keyboard. Type in the app with a physical keyboard first, then enable it here.</string>
+
+    <!-- Key appearance (theme page) -->
+    <string name="settings_keys_appearance_title">Text shown on the keyboard</string>
+    <string name="settings_keys_appearance_section">Hints &amp; popups</string>
+    <string name="settings_keys_appearance_corner_jump_title">Showing top and bottom hints, and their opacity</string>
+    <string name="settings_keys_appearance_corner_jump_detail">In “Customize keys › Shown on keys”</string>
+    <string name="settings_keys_dp_hints_title">Shuangpin key hints</string>
+    <string name="settings_keys_dp_hints_summary">Show initials and finals on keys when using Shuangpin</string>
+    <string name="settings_keys_hide_function_hints_title">No hint labels on function keys</string>
+    <string name="settings_keys_hide_function_hints_summary">Hide hint text on Space, Delete and Retype</string>
+    <string name="settings_keys_press_bubble_title">Key press popup</string>
+    <string name="settings_keys_press_bubble_summary">Show an enlarged key above your finger</string>
+    <string name="settings_keys_top_style_section">Keyboard top style</string>
+    <string name="settings_keys_top_style_rounded">Rounded</string>
+    <string name="settings_keys_top_style_square">Square</string>
+    <string name="settings_keys_top_style_soft">Soft</string>
+    <string name="settings_keys_top_style_rounded_note">The fixed keyboard\'s top corners are rounded.</string>
+    <string name="settings_keys_top_style_square_note">The fixed keyboard has square top corners.</string>
+    <string name="settings_keys_top_style_soft_note">The top edge of the fixed keyboard fades in.</string>
+    <string name="settings_keys_top_style_suffix">The floating keyboard isn\'t affected.</string>
+    <string name="settings_keys_top_style_soft_locked">“Soft” needs “Material effects › Glass effect” turned on first</string>
+    <string name="settings_keys_top_style_soft_jump">Material effects › Glass effect</string>
+    <string name="settings_keys_bottom_style_section">Keyboard bottom style</string>
+    <string name="settings_keys_bottom_style_title">Rounded bottom corners</string>
+    <string name="settings_keys_bottom_style_on">Round the corners and keep a background behind system buttons</string>
+    <string name="settings_keys_bottom_style_off">Square bottom, navigation bar matches the keyboard</string>
+</resources>

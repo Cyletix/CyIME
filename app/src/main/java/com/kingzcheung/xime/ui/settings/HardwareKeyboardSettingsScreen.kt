@@ -1,22 +1,23 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.HardwareArrowKeys
 import com.kingzcheung.xime.settings.HardwareKeyboardPreferences
 
@@ -29,47 +30,61 @@ fun HardwareKeyboardSettingsContent(onBack: () -> Unit) {
         HardwareKeyboardPreferences.set(context, key, value)
         options = HardwareKeyboardPreferences.read(context)
     }
-    KeyboardSettingsScaffold("物理键盘", onBack, preview = true,
+    KeyboardSettingsScaffold(R.string.settings_keys_hardware_title, onBack, preview = true,
         example = com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Example.Hardware) { modifier ->
         Column(modifier.settingsVerticalScroll()
             .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("语言切换", style = MaterialTheme.typography.titleMedium)
-            HardwareOption("Ctrl + 空格", "依次切换已启用的语言", options.ctrlSpace) { save("ctrl_space", it) }
-            HardwareOption("单独轻按 Shift", "在当前语言和英文之间切换", options.shiftTap) { save("shift_tap", it) }
-            Text("工具快捷键", style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.settingsSearchAnchor("工具快捷键", bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth())
-            HardwareOption("Ctrl / Alt 组合键", "关闭后，由当前应用处理以下组合键", options.toolShortcuts) { save("tool_shortcuts", it) }
-            Text("Ctrl + .：切换中英文标点(英文模式固定半角)。\nCtrl + 回车：发送。\nAlt + V：打开或关闭剪贴板，方向键选择，回车粘贴并关闭，Esc 取消。\nAlt + H：开始或停止语音输入。\nSYM 键（有的全键盘手机）：打开或关闭符号页。", style = MaterialTheme.typography.bodyMedium)
-            Text("候选翻页", style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.settingsSearchAnchor("候选翻页", bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth())
+            Text(stringResource(R.string.settings_keys_hw_language_section), style = MaterialTheme.typography.titleMedium)
+            HardwareOption(R.string.settings_keys_hw_ctrl_space_title, R.string.settings_keys_hw_ctrl_space_summary,
+                SettingsAnchors.HwCtrlSpace, options.ctrlSpace) { save("ctrl_space", it) }
+            HardwareOption(R.string.settings_keys_hw_shift_tap_title, R.string.settings_keys_hw_shift_tap_summary,
+                SettingsAnchors.HwShiftTap, options.shiftTap) { save("shift_tap", it) }
+            Text(stringResource(R.string.settings_keys_hw_shortcuts_section), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.settingsSearchAnchor(SettingsAnchors.HwShortcuts, bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth())
+            HardwareOption(R.string.settings_keys_hw_shortcuts_title, R.string.settings_keys_hw_shortcuts_summary,
+                SettingsAnchors.HwShortcutsItem, options.toolShortcuts) { save("tool_shortcuts", it) }
+            Text(listOf(
+                stringResource(R.string.settings_keys_hw_shortcuts_punct),
+                stringResource(R.string.settings_keys_hw_shortcuts_enter),
+                stringResource(R.string.settings_keys_hw_shortcuts_clipboard),
+                stringResource(R.string.settings_keys_hw_shortcuts_voice),
+                stringResource(R.string.settings_keys_hw_shortcuts_sym),
+            ).joinToString("\n"), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.settings_keys_hw_paging_section), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.settingsSearchAnchor(SettingsAnchors.HwPaging, bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth())
             HardwareArrowKeysOption(options.arrowKeys) {
                 HardwareKeyboardPreferences.setArrowKeys(context, it)
                 options = HardwareKeyboardPreferences.read(context)
             }
-            Text("有候选时用这些键翻页，可多选",
+            Text(stringResource(R.string.settings_keys_hw_paging_note),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            CandidatePageOption("减号和等号", "− 上一页 / = 下一页", "page_minus_equals", options.pageMinusEquals) {
+            CandidatePageOption(R.string.settings_keys_hw_page_minus_title, R.string.settings_keys_hw_page_minus_detail,
+                SettingsAnchors.HwPageMinus, "page_minus_equals", options.pageMinusEquals) {
                 save("page_minus_equals", it)
             }
-            CandidatePageOption("中括号", "[ 上一页 / ] 下一页", "page_brackets", options.pageBrackets) {
+            CandidatePageOption(R.string.settings_keys_hw_page_brackets_title, R.string.settings_keys_hw_page_brackets_detail,
+                SettingsAnchors.HwPageBrackets, "page_brackets", options.pageBrackets) {
                 save("page_brackets", it)
             }
-            CandidatePageOption("逗号和句号", ", 上一页 / . 下一页(含 < / >)", "page_comma_period", options.pageCommaPeriod) {
+            CandidatePageOption(R.string.settings_keys_hw_page_comma_title, R.string.settings_keys_hw_page_comma_detail,
+                SettingsAnchors.HwPageComma, "page_comma_period", options.pageCommaPeriod) {
                 save("page_comma_period", it)
             }
-            Text("悬浮工具栏", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_keys_hw_toolbar_section), style = MaterialTheme.typography.titleMedium)
             // 连接物理键盘时允许始终使用原来的完整屏幕键盘，按物理键也不自动收起（用户 12-10）。
-            HardwareOption("显示屏幕键盘", "连接物理键盘时仍使用完整屏幕键盘，不收起为悬浮工具栏", options.showScreenKeyboard) {
+            HardwareOption(R.string.settings_keys_hw_screen_keyboard_title, R.string.settings_keys_hw_screen_keyboard_summary,
+                SettingsAnchors.HwScreenKeyboard, options.showScreenKeyboard) {
                 save("show_screen_keyboard", it)
             }
-            val screenKeyboardNote = if (options.showScreenKeyboard) "已开启显示屏幕键盘，不显示悬浮工具栏" else null
+            val screenKeyboardNote = if (options.showScreenKeyboard) stringResource(R.string.settings_keys_hw_screen_keyboard_locked) else null
             // 固定在某一边时，靠边停靠、锁定这两项用不上：置灰写明，存的值不变（用户 11-20 转来的反馈）。
             // 跟随光标、避开输入区域照样管候选卡：固定的只是工具条，候选跟到正在打字的那一行旁边（用户 11-22）。
-            val fixedNote = options.fixedEdge?.let { "工具栏已固定在${it.label}，此选项不可用" }
+            val fixedNote = options.fixedEdge?.let { stringResource(R.string.settings_keys_hw_fixed_locked, stringResource(it.labelRes())) }
             // 工具条可以整个关掉（注音用户 11-29：竖着的工具条放哪都挡内容）。关着时只管工具条的几项置灰，存的值不变；
             // 联想跟着进候选窗，那一项也置灰。
-            val hiddenNote = screenKeyboardNote ?: if (options.showToolbar) null else "工具栏已隐藏，此选项不可用"
-            HardwareOption("显示工具栏", "关闭后仅在输入时显示候选窗，快捷键仍可使用", options.showToolbar,
+            val hiddenNote = screenKeyboardNote ?: if (options.showToolbar) null else stringResource(R.string.settings_keys_hw_hidden_locked)
+            HardwareOption(R.string.settings_keys_hw_toolbar_title, R.string.settings_keys_hw_toolbar_summary,
+                SettingsAnchors.HwToolbarShow, options.showToolbar,
                 lockMessage = screenKeyboardNote) {
                 save("show_toolbar", it)
             }
@@ -77,44 +92,56 @@ fun HardwareKeyboardSettingsContent(onBack: () -> Unit) {
                 HardwareKeyboardPreferences.setFixedEdge(context, it)
                 options = HardwareKeyboardPreferences.read(context)
             }
-            HardwareOption("候选跟随光标", "在光标旁显示候选窗", options.followCursor,
+            HardwareOption(R.string.settings_keys_hw_follow_cursor_title, R.string.settings_keys_hw_follow_cursor_summary,
+                SettingsAnchors.HwFollowCursor, options.followCursor,
                 lockMessage = screenKeyboardNote) { save("follow_cursor", it) }
             // 中文联想、英文补全分别使用自己的设置；隐藏工具栏后不再强锁开启，用户可关闭以彻底不弹联想与英文补全浮窗。
-            HardwareOption("在候选窗显示联想词", "在候选窗中显示联想词和英文补全建议",
-                options.associationInWindow,
+            HardwareOption(R.string.settings_keys_hw_association_title, R.string.settings_keys_hw_association_summary,
+                SettingsAnchors.HwAssociation, options.associationInWindow,
                 lockMessage = screenKeyboardNote) { save("association_in_window", it) }
-            HardwareOption("自动避开输入区域", "自动调整位置，避免遮挡正在输入的文字", options.avoidEditor,
+            HardwareOption(R.string.settings_keys_hw_avoid_title, R.string.settings_keys_hw_avoid_summary,
+                SettingsAnchors.HwAvoid, options.avoidEditor,
                 lockMessage = screenKeyboardNote) { save("avoid_editor", it) }
-            HardwareOption("靠边停靠", "将工具栏拖至屏幕边缘时自动停靠", options.dockAtEdge,
+            HardwareOption(R.string.settings_keys_hw_dock_title, R.string.settings_keys_hw_dock_summary,
+                SettingsAnchors.HwDock, options.dockAtEdge,
                 lockMessage = hiddenNote ?: fixedNote) { save("dock_edge", it) }
             // 原「底边使用三星式通栏」（用户 11-01 改名「底部候选」）：只在停靠到底边时起作用（HardwareKeyboardToolbar 里
             // samsungBottomBar && bottomDocked），所以只在开着靠边停靠时显示；存的值不变。
             if (!options.showScreenKeyboard && options.showToolbar && (options.fixedEdge == null && options.dockAtEdge ||
                 options.fixedEdge == com.kingzcheung.xime.settings.HardwareToolbarEdge.BOTTOM)) {
-                HardwareOption("底部候选", "停靠在屏幕底部时，候选栏与屏幕等宽",
-                    options.bottomBar) { save("bottom_bar", it) }
+                HardwareOption(R.string.settings_keys_hw_bottom_bar_title, R.string.settings_keys_hw_bottom_bar_summary,
+                    SettingsAnchors.HwBottomBar, options.bottomBar) { save("bottom_bar", it) }
                 BottomCandidatesLegend(options.bottomBar)
             }
-            HardwareOption("锁定工具栏位置", "锁定后无法拖动工具栏", options.lockPosition,
+            HardwareOption(R.string.settings_keys_hw_lock_title, R.string.settings_keys_hw_lock_summary,
+                SettingsAnchors.HwLockPosition, options.lockPosition,
                 lockMessage = hiddenNote ?: fixedNote) { save("lock_position", it) }
-            Text(if (options.lockPosition || options.fixedEdge != null) "长按语言键选择语言。" else "拖动可移动工具栏，长按语言键可选择语言。",
+            Text(stringResource(if (options.lockPosition || options.fixedEdge != null)
+                    R.string.settings_keys_hw_position_locked_note else R.string.settings_keys_hw_position_free_note),
                 style = MaterialTheme.typography.bodyMedium)
             // 浮窗上放哪些按钮（11-27）：展开屏幕键盘、语言键一直在；12-10 对齐 Windows 版收起/展开与自定义快捷符号。
-            Text("工具栏按钮", style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.settingsSearchAnchor("工具栏按钮", bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth())
-            HardwareOption("展开工具栏", "显示全部已启用按钮与自定义符号；也可点工具栏上的 ⋯ / ‹ 切换", options.toolbarExpanded,
+            Text(stringResource(R.string.settings_keys_hw_buttons_section), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.settingsSearchAnchor(SettingsAnchors.HwButtonsSection, bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth())
+            HardwareOption(R.string.settings_keys_hw_expand_title, R.string.settings_keys_hw_expand_summary,
+                SettingsAnchors.HwExpand, options.toolbarExpanded,
                 lockMessage = hiddenNote) { save("toolbar_expanded", it) }
-            HardwareOption("中英文标点", "在工具栏显示 °，/ ., 标点切换按钮", options.toolbarPunctuation,
+            HardwareOption(R.string.settings_keys_hw_punctuation_title, R.string.settings_keys_hw_punctuation_summary,
+                SettingsAnchors.HwPunctuation, options.toolbarPunctuation,
                 lockMessage = hiddenNote) { save("toolbar_punctuation", it) }
-            HardwareOption("表情", "在工具栏显示表情按钮", options.toolbarEmoji,
+            HardwareOption(R.string.settings_keys_hw_emoji_title, R.string.settings_keys_hw_emoji_summary,
+                SettingsAnchors.HwEmoji, options.toolbarEmoji,
                 lockMessage = hiddenNote) { save("toolbar_emoji", it) }
-            HardwareOption("剪贴板", "在工具栏显示剪贴板按钮", options.toolbarClipboard,
+            HardwareOption(R.string.settings_keys_hw_clipboard_title, R.string.settings_keys_hw_clipboard_summary,
+                SettingsAnchors.HwClipboardButton, options.toolbarClipboard,
                 lockMessage = hiddenNote) { save("toolbar_clipboard", it) }
-            HardwareOption("语音", "在工具栏显示语音按钮", options.toolbarVoice,
+            HardwareOption(R.string.settings_keys_hw_voice_title, R.string.settings_keys_hw_voice_summary,
+                SettingsAnchors.HwVoice, options.toolbarVoice,
                 lockMessage = hiddenNote) { save("toolbar_voice", it) }
-            HardwareOption("手写", "在工具栏显示手写按钮，可在手写面板切换至公式输入", options.toolbarHandwriting,
+            HardwareOption(R.string.settings_keys_hw_handwriting_title, R.string.settings_keys_hw_handwriting_summary,
+                SettingsAnchors.HwHandwriting, options.toolbarHandwriting,
                 lockMessage = hiddenNote) { save("toolbar_handwriting", it) }
-            HardwareOption("设置按钮", "在工具栏显示设置齿轮按钮", options.toolbarSettings,
+            HardwareOption(R.string.settings_keys_hw_settings_button_title, R.string.settings_keys_hw_settings_button_summary,
+                SettingsAnchors.HwSettingsButton, options.toolbarSettings,
                 lockMessage = hiddenNote) { save("toolbar_settings", it) }
             HardwareCustomSymbolsCard(
                 symbols = options.toolbarSymbols,
@@ -125,23 +152,26 @@ fun HardwareKeyboardSettingsContent(onBack: () -> Unit) {
                 },
             )
             HardwareOption(
-                "收起时保留自定义符号",
-                "工具栏收起时仍显示已添加的自定义符号",
+                R.string.settings_keys_hw_collapse_keep_title,
+                R.string.settings_keys_hw_collapse_keep_summary,
+                SettingsAnchors.HwCollapseKeep,
                 options.toolbarSymbolsCollapsed,
-                lockMessage = hiddenNote ?: if (options.toolbarSymbols.isEmpty()) "请先添加自定义符号" else null,
+                lockMessage = hiddenNote ?: if (options.toolbarSymbols.isEmpty())
+                    stringResource(R.string.settings_keys_hw_collapse_keep_locked) else null,
             ) { save("toolbar_symbols_collapsed", it) }
-            Text("鼠标", style = MaterialTheme.typography.titleMedium)
-            HardwareOption("鼠标侧键", "输入时，后退键删除一个字母，前进键执行空格键操作", options.mouseSideButtons) {
+            Text(stringResource(R.string.settings_keys_hw_mouse_section), style = MaterialTheme.typography.titleMedium)
+            HardwareOption(R.string.settings_keys_hw_mouse_side_title, R.string.settings_keys_hw_mouse_side_summary,
+                SettingsAnchors.HwMouseSide, options.mouseSideButtons) {
                 save("mouse_side_buttons", it)
             }
-            Text("滚轮可滚动候选栏和分类栏，右键单击相当于长按。", style = MaterialTheme.typography.bodyMedium)
-            Text("手柄", style = MaterialTheme.typography.titleMedium)
-            HardwareOption("手柄操作", "使用手柄选择屏幕键盘上的按键", options.gamepad) { save("gamepad", it) }
-            Text("十字键选键，A 按下，X 删除，Y 空格，B 返回；LB、RB 翻候选，LT 大写，RT 换语言，" +
-                "Start 回车，Select 符号。手指碰屏幕就回到触屏。", style = MaterialTheme.typography.bodyMedium)
-            Text("游戏", style = MaterialTheme.typography.titleMedium)
-            HardwareOption("游戏直通", "游戏中隐藏屏幕键盘，按键由游戏直接处理",
-                options.gamePassthrough) { save("game_passthrough", it) }
+            Text(stringResource(R.string.settings_keys_hw_mouse_wheel_note), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.settings_keys_hw_gamepad_section), style = MaterialTheme.typography.titleMedium)
+            HardwareOption(R.string.settings_keys_hw_gamepad_title, R.string.settings_keys_hw_gamepad_summary,
+                SettingsAnchors.HwGamepad, options.gamepad) { save("gamepad", it) }
+            Text(stringResource(R.string.settings_keys_hw_gamepad_note), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.settings_keys_hw_games_section), style = MaterialTheme.typography.titleMedium)
+            HardwareOption(R.string.settings_keys_hw_passthrough_title, R.string.settings_keys_hw_passthrough_summary,
+                SettingsAnchors.HwPassthrough, options.gamePassthrough) { save("game_passthrough", it) }
             PassthroughAppsSection(options.passthroughApps) { app, on ->
                 HardwareKeyboardPreferences.setPassthroughApp(context, app, on)
                 options = HardwareKeyboardPreferences.read(context)
@@ -158,18 +188,21 @@ fun HardwareKeyboardSettingsContent(onBack: () -> Unit) {
 private fun FloatingBarEdgeOption(selected: com.kingzcheung.xime.settings.HardwareToolbarEdge?,
                                   lockMessage: String? = null,
                                   onSelect: (com.kingzcheung.xime.settings.HardwareToolbarEdge?) -> Unit) {
+    val context = LocalContext.current
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.settingsSearchAnchor("工具栏位置", bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth()
+        Column(Modifier.settingsSearchAnchor(SettingsAnchors.HwPosition, bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth()
             .alpha(if (lockMessage == null) 1f else 0.6f)
             .padding(16.dp)) {
-            Text("工具栏位置", style = MaterialTheme.typography.titleSmall)
-            Text("固定在屏幕边缘后，无法拖动工具栏",
+            Text(stringResource(R.string.settings_keys_hw_position_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.settings_keys_hw_position_summary),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             lockMessage?.let { SettingsLockNote(it) }
             // 12-07：五档一档一行的单选改成一条分段按钮。
             SettingsSegmented(listOf<com.kingzcheung.xime.settings.HardwareToolbarEdge?>(null) +
                 com.kingzcheung.xime.settings.HardwareToolbarEdge.entries, selected,
-                { it?.label ?: "自由拖动" }, "hardware-fixed-edge", Modifier.padding(top = 10.dp),
+                { it?.let { edge -> context.getString(edge.labelRes()) }
+                    ?: context.getString(R.string.settings_keys_hw_edge_free) },
+                "hardware-fixed-edge", Modifier.padding(top = 10.dp),
                 key = { it?.key ?: "free" }, onSelect = { if (lockMessage == null) onSelect(it) })
         }
     }
@@ -182,9 +215,10 @@ private fun BottomCandidatesLegend(on: Boolean) {
     SettingsLegend("bottom-candidates-legend") {
         Box(Modifier.fillMaxWidth().height(64.dp).background(MaterialTheme.colorScheme.surface,
             androidx.compose.foundation.shape.RoundedCornerShape(4.dp))) {
-            Text("屏幕底部", Modifier.align(Alignment.TopStart).padding(6.dp), style = MaterialTheme.typography.labelSmall,
+            Text(stringResource(R.string.settings_keys_hw_bottom_screen_label), Modifier.align(Alignment.TopStart).padding(6.dp),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val words = listOf("你好", "拟好", "你号", "泥好", "倪浩")
+            val words = listOf("你好", "拟好", "你号", "泥好", "倪浩") // i18n-allow（示例候选词）
             Row(
                 (if (on) Modifier.fillMaxWidth() else Modifier.padding(bottom = 6.dp)).align(Alignment.BottomCenter)
                     .background(primary.copy(alpha = 0.22f), androidx.compose.foundation.shape.RoundedCornerShape(if (on) 0.dp else 6.dp))
@@ -196,17 +230,23 @@ private fun BottomCandidatesLegend(on: Boolean) {
                 }
             }
         }
-        Text(if (on) "在屏幕底部显示，按数字键选词" else "标准候选栏",
+        Text(stringResource(if (on) R.string.settings_keys_hw_bottom_bar_on else R.string.settings_keys_hw_bottom_bar_off),
             style = MaterialTheme.typography.labelSmall, color = primary)
     }
 }
 
 @Composable
-private fun HardwareOption(title: String, detail: String, checked: Boolean,
+private fun HardwareOption(@StringRes titleRes: Int, @StringRes detailRes: Int, searchKey: String, checked: Boolean,
+                           /** 当前用不上时写原因：整行置灰、点不动，原因写在说明下面；存的值不变。 */
+                           lockMessage: String? = null, onChange: (Boolean) -> Unit) =
+    HardwareOption(stringResource(titleRes), stringResource(detailRes), searchKey, checked, lockMessage, onChange)
+
+@Composable
+private fun HardwareOption(title: String, detail: String, searchKey: String, checked: Boolean,
                            /** 当前用不上时写原因：整行置灰、点不动，原因写在说明下面；存的值不变。 */
                            lockMessage: String? = null, onChange: (Boolean) -> Unit) {
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.settingsSearchAnchor(title, bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth()
+        Row(Modifier.settingsSearchAnchor(searchKey, bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth()
             .toggleable(checked, enabled = lockMessage == null, role = Role.Switch, onValueChange = onChange)
             .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp).alpha(if (lockMessage == null) 1f else 0.6f)) {
@@ -229,9 +269,9 @@ private fun PassthroughAppsSection(selected: Set<String>, onChange: (String, Boo
     // 进这一页时记下的最近应用；开关以后行不挪位置。
     val last = remember { HardwareKeyboardPreferences.lastApp(context) }
     val apps = remember(selected) { (listOfNotNull(last) + selected.sorted()).distinct() }
-    Text("按应用直通", style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.settingsSearchAnchor("按应用直通", bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth())
-    Text("已启用的应用会直接接收按键，不显示屏幕键盘。请先在目标应用中使用实体键盘输入，再返回此页启用。",
+    Text(stringResource(R.string.settings_keys_hw_per_app_section), style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.settingsSearchAnchor(SettingsAnchors.HwPerApp, bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth())
+    Text(stringResource(R.string.settings_keys_hw_per_app_note),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     apps.forEach { app ->
         val checked = app in selected
@@ -262,23 +302,24 @@ private fun HardwareArrowKeysOption(
     selected: HardwareArrowKeys,
     onSelect: (HardwareArrowKeys) -> Unit,
 ) {
-    val detail = when (selected) {
-        HardwareArrowKeys.CANDIDATE -> "← → 切换候选（到边界自动翻页），↑ ↓ 翻页，空格上屏高亮候选；Ctrl + ← → 移动拼音光标"
-        HardwareArrowKeys.SPELLING -> "← → 在拼音编码内逐字母移动光标，↑ ↓ 翻页"
-        HardwareArrowKeys.EDITOR -> "先将已输入的字母原样上屏，再移动正文光标"
-    }
+    val context = LocalContext.current
+    val detail = stringResource(when (selected) {
+        HardwareArrowKeys.CANDIDATE -> R.string.settings_keys_hw_arrow_candidate_detail
+        HardwareArrowKeys.SPELLING -> R.string.settings_keys_hw_arrow_spelling_detail
+        HardwareArrowKeys.EDITOR -> R.string.settings_keys_hw_arrow_editor_detail
+    })
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
-            Modifier.settingsSearchAnchor("方向键", bleed = 8.dp, bleedVertical = 4.dp)
+            Modifier.settingsSearchAnchor(SettingsAnchors.HwArrowKeys, bleed = 8.dp, bleedVertical = 4.dp)
                 .fillMaxWidth()
                 .padding(16.dp),
         ) {
-            Text("方向键", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.settings_keys_hw_arrow_title), style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SettingsSegmented(
                 options = HardwareArrowKeys.entries,
                 selected = selected,
-                label = { it.label },
+                label = { context.getString(it.labelRes()) },
                 tag = "hardware-arrow-keys",
                 modifier = Modifier.padding(top = 10.dp),
                 key = { it.key },
@@ -299,7 +340,7 @@ private fun HardwareCustomSymbolsCard(
     val enabled = lockMessage == null
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
-            Modifier.settingsSearchAnchor("自定义符号", bleed = 8.dp, bleedVertical = 4.dp)
+            Modifier.settingsSearchAnchor(SettingsAnchors.HwCustomSymbols, bleed = 8.dp, bleedVertical = 4.dp)
                 .fillMaxWidth()
                 .alpha(if (enabled) 1f else 0.6f)
                 .padding(16.dp),
@@ -307,16 +348,16 @@ private fun HardwareCustomSymbolsCard(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("自定义符号", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.settings_keys_custom_symbols_title), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "在工具栏添加快捷符号，点按直接上屏（成对括号自动居中光标）",
+                        stringResource(R.string.settings_keys_custom_symbols_summary),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (symbols.isNotEmpty()) {
                     TextButton(onClick = { onChange(emptyList()) }, enabled = enabled) {
-                        Text("清空")
+                        Text(stringResource(R.string.common_action_clear))
                     }
                 }
             }
@@ -333,7 +374,8 @@ private fun HardwareCustomSymbolsCard(
                             onClick = { onChange(symbols - sym) },
                             label = { androidx.compose.material3.Text(sym) },
                             trailingIcon = {
-                                Icon(Icons.Default.Close, contentDescription = "移除", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_keys_custom_symbols_remove_cd),
+                                    modifier = Modifier.size(16.dp))
                             },
                             modifier = Modifier.testTag("hardware-custom-symbol-chip:$sym"),
                         )
@@ -350,7 +392,7 @@ private fun HardwareCustomSymbolsCard(
                     onValueChange = { draft = it.replace("\n", "").replace("\r", "").take(HardwareKeyboardPreferences.MAX_TOOLBAR_SYMBOL_LENGTH) },
                     enabled = enabled && symbols.size < HardwareKeyboardPreferences.MAX_TOOLBAR_SYMBOLS,
                     singleLine = true,
-                    placeholder = { Text("输入自定义符号") },
+                    placeholder = { Text(stringResource(R.string.settings_keys_custom_symbols_hint)) },
                     modifier = Modifier.weight(1f).testTag("hardware-custom-symbol-input"),
                 )
                 Button(
@@ -366,11 +408,11 @@ private fun HardwareCustomSymbolsCard(
                         symbols.size < HardwareKeyboardPreferences.MAX_TOOLBAR_SYMBOLS,
                     modifier = Modifier.testTag("hardware-custom-symbol-add"),
                 ) {
-                    Text("添加")
+                    Text(stringResource(R.string.common_action_add))
                 }
             }
             Text(
-                "点击下方常用符号可快速添加或移除（最多 12 个）",
+                stringResource(R.string.settings_keys_custom_symbols_preset_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -397,12 +439,17 @@ private fun HardwareCustomSymbolsCard(
 }
 
 @Composable
-private fun CandidatePageOption(title: String, detail: String, key: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun CandidatePageOption(@StringRes titleRes: Int, @StringRes detailRes: Int, searchKey: String, tag: String,
+                                checked: Boolean, onChange: (Boolean) -> Unit) =
+    CandidatePageOption(stringResource(titleRes), stringResource(detailRes), searchKey, tag, checked, onChange)
+
+@Composable
+private fun CandidatePageOption(title: String, detail: String, searchKey: String, tag: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.settingsSearchAnchor(title, bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth().testTag("hardware-$key")
+        Row(Modifier.settingsSearchAnchor(searchKey, bleed = 8.dp, bleedVertical = 4.dp).fillMaxWidth().testTag("hardware-$tag")
             .toggleable(checked, role = Role.Checkbox, onValueChange = onChange)
             .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

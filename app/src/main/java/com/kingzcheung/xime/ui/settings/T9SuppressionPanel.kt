@@ -13,10 +13,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.WordLookup
-import com.kingzcheung.xime.ui.i18n.Text
-import com.kingzcheung.xime.ui.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,13 +35,15 @@ internal fun T9SuppressionPanel() {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    val readFailed = stringResource(R.string.settings_smart_dict_deleted_error)
+    val restoreFailed = stringResource(R.string.settings_smart_dict_restore_failed)
     LaunchedEffect(context) {
         try {
             words = withContext(Dispatchers.IO) { WordLookup.deletedEntries(context) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            error = "暂时读不到，请稍后再试"
+            error = readFailed
         } finally { busy = false }
     }
     val needle = searchQuery.trim()
@@ -49,6 +51,8 @@ internal fun T9SuppressionPanel() {
         if (needle.isEmpty()) words else words.filter { (word, _) -> word.contains(needle, ignoreCase = true) }
     }
     val listState = rememberLazyListState()
+    val t9Label = stringResource(R.string.settings_smart_dict_keyboard_t9)
+    val allKeyboardsLabel = stringResource(R.string.settings_smart_dict_keyboard_all)
     LazyColumn(state = listState, modifier = Modifier.settingsGutterScroll(listState).fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         if (words.isNotEmpty()) {
@@ -56,36 +60,43 @@ internal fun T9SuppressionPanel() {
                 DictionarySearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = "搜索已删除的字词",
+                    placeholder = stringResource(R.string.settings_smart_dict_deleted_search_hint),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     shape = RoundedCornerShape(28.dp),
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = if (searchQuery.isEmpty()) null else {
-                        { IconButton(onClick = { searchQuery = "" }) { Icon(Icons.Default.Clear, contentDescription = tr("清空")) } }
+                        {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.common_content_desc_clear_search))
+                            }
+                        }
                     },
                 )
             }
         }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 16.dp)) } }
         if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 16.dp)) }
-        if (!busy && words.isEmpty() && error == null) item { DictionaryEmptyLine("没有删掉的候选") }
-        else if (!busy && filtered.isEmpty() && error == null) item { DictionaryEmptyLine("没有找到") }
+        if (!busy && words.isEmpty() && error == null) item {
+            DictionaryEmptyLine(stringResource(R.string.settings_smart_dict_deleted_empty))
+        } else if (!busy && filtered.isEmpty() && error == null) item {
+            DictionaryEmptyLine(stringResource(R.string.settings_smart_dict_no_results))
+        }
         itemsIndexed(filtered, key = { _, (word, t9) -> (if (t9) "t9:" else "all:") + word }) { row, (word, t9) ->
-            SettingsGroupRow(row, filtered.size) { SettingsListRow(word, if (t9) "九键" else "全部键盘") {
+            SettingsGroupRow(row, filtered.size) { SettingsListRow(word, if (t9) t9Label else allKeyboardsLabel) {
                 TextButton(enabled = !busy, onClick = {
                     busy = true
                     scope.launch {
                         try {
                             val restored = withContext(Dispatchers.IO) { WordLookup.restore(context, word) }
                             if (restored) { words = words.filterNot { it.first == word }; error = null }
-                            else error = "恢复失败，请重试"
+                            else error = restoreFailed
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
-                            error = "恢复失败，请重试"
+                            error = restoreFailed
                         } finally { busy = false }
                     }
-                }) { Text("放回") }
+                }) { Text(stringResource(R.string.settings_smart_dict_put_back_action)) }
             } }
         }
     }

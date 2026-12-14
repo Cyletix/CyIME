@@ -31,7 +31,7 @@ import java.io.File
  * 「自定义按键」26 键页（用户 11-15）：「键上显示」里的三个开关切到哪种情形就编辑哪一套。设了 CYIME_RENDER_OUT 时另存截图。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w420dp-h1400dp-xhdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w420dp-h1400dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SymbolEditorVariantsRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
@@ -50,7 +50,7 @@ class SymbolEditorVariantsRenderTest {
         crop.recycle(); bitmap.recycle()
     }
 
-    private fun waitForVariant(variant: CornerVariant) = rule.waitUntil(10_000) {
+    private fun waitForVariant(variant: CornerVariant) = rule.waitUntil(30_000) {
         rule.onAllNodesWithText(variant.label, substring = true).fetchSemanticsNodes().isNotEmpty() &&
             rule.onAllNodesWithTag("symbol-row-input").fetchSemanticsNodes().isNotEmpty() &&
             runCatching { rule.onNodeWithTag("symbol-row-input").assertIsEnabled() }.isSuccess

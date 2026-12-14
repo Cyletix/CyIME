@@ -40,11 +40,11 @@ class T9SwipeActionEditorTest {
             }
         }
         rule.mainClock.advanceTimeBy(3500)
-        rule.onNodeWithTag("settings-search-anchor:九键滑动动作").assertIsDisplayed()
+        rule.onNodeWithTag("settings-search-anchor:" + SettingsAnchors.KeyT9Swipe).assertIsDisplayed()
         for (digit in 1..9) key(digit).assertIsDisplayed().assertHasClickAction()
             .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         rule.onNodeWithText("反转上下滑方向").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithTag("settings-search-anchor:九键滑动动作").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("settings-search-anchor:" + SettingsAnchors.KeyT9Swipe).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun editInTwoTapsCancelAndRestoreOnlyOneKey() {

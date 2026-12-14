@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.settings.LayoutDisplaySettingsContent
+import com.kingzcheung.xime.ui.settings.SettingsAnchors
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import com.kingzcheung.xime.ui.theme.XimeTheme
 import org.junit.After
@@ -31,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
  * 存的键名不变（candidate_swipe_expand、candidate_close_on_right）。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h760dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w360dp-h760dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CandidateRightKeySettingTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
@@ -112,7 +113,7 @@ class CandidateRightKeySettingTest {
     }
 
     /** 11-25 他：「顺序不对、名字蠢」——从上到下默认、经典、右侧收起。高屏让三张卡都在屏上。 */
-    @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h1500dp-xhdpi")
+    @Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w400dp-h1500dp-xhdpi")
     @Test fun cardsGoDefaultClassicThenRightHide() {
         KeyboardThemes.initFromConfig(context)
         rule.setContent { XimeTheme(darkTheme = false, themeId = "soft_blue") {
@@ -128,7 +129,7 @@ class CandidateRightKeySettingTest {
     }
 
     /** 出图对照效果图（11-24 他：做出来要和效果图一样）：三张卡一张图，深色主题，存到 build/reports/。 */
-    @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h1500dp-xhdpi")
+    @Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w400dp-h1500dp-xhdpi")
     @Test fun renderCardsNextToTheMock() {
         KeyboardThemes.initFromConfig(context)
         com.kingzcheung.xime.ui.keyboard.AppFonts.initialize(context)
@@ -144,7 +145,7 @@ class CandidateRightKeySettingTest {
             rule.runOnIdle { shown.value = true }
             rule.waitForIdle()
             // 先滚到最下面那个开关，再滚回第一张卡：三张卡排在屏幕上方，下面的开关和小字都在图里。
-            rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("settings-search-anchor:左右滑展开候选"))
+            rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("settings-search-anchor:${SettingsAnchors.CandidatesSwipeExpand}"))
             rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("candidate-right-key:expand"))
             rule.waitForIdle()
             val view = rule.activity.window.decorView

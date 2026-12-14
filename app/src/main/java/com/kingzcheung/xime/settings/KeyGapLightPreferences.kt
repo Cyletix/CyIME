@@ -3,13 +3,13 @@ package com.kingzcheung.xime.settings
 import android.content.SharedPreferences
 
 /** 键缝动效的样式；[id] 是存进设置里的值，不要改。 */
-enum class KeyGapLightStyle(val id: String, val title: String) {
+enum class KeyGapLightStyle(val id: String) {
     /** 光线沿着键缝往四面八方走。 */
-    TRACE("trace", "线路"),
+    TRACE("trace"),
     /** 从按下的键往外扩的方框。 */
-    FRAME("frame", "方框"),
+    FRAME("frame"),
     /** 从按下的键往外扩的菱形。 */
-    DIAMOND("diamond", "菱形");
+    DIAMOND("diamond");
 
     companion object {
         fun of(id: String?): KeyGapLightStyle = entries.firstOrNull { it.id == id } ?: TRACE

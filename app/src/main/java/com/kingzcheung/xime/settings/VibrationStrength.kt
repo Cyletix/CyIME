@@ -14,15 +14,6 @@ internal object VibrationStrength {
     private val DURATION_MS = intArrayOf(0, 8, 14, 22, 32, 45)
     private val AMPLITUDE = intArrayOf(0, 50, 100, 150, 200, 255)
 
-    fun label(level: Int): String = when (level) {
-        0 -> "默认"
-        1 -> "很轻"
-        2 -> "轻"
-        3 -> "中"
-        4 -> "强"
-        else -> "很强"
-    }
-
     /**
      * 一档写成的（时长，振幅）。[primitives]：马达自己定时长，只写振幅；[amplitudeControl] false：调不了振幅，只写时长。
      */

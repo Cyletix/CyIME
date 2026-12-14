@@ -13,8 +13,10 @@ class SideSymbolPagesTest {
         assertEquals(SideSymbolTarget.HANDWRITING, sideSymbolPage(SideSymbolTarget.HANDWRITING_ROW))
         assertEquals(listOf(SideSymbolTarget.HANDWRITING, SideSymbolTarget.HANDWRITING_ROW),
             sideSymbolPageTargets(SideSymbolTarget.HANDWRITING_ROW))
-        assertEquals("手写", sideSymbolPageLabel(SideSymbolTarget.HANDWRITING))
-        assertEquals("笔画侧栏", sideSymbolPageLabel(SideSymbolTarget.STROKE))
+        assertEquals(com.kingzcheung.xime.R.string.settings_keys_side_handwriting_page,
+            sideSymbolPageLabelRes(SideSymbolTarget.HANDWRITING))
+        assertEquals(com.kingzcheung.xime.R.string.settings_keys_side_stroke,
+            sideSymbolPageLabelRes(SideSymbolTarget.STROKE))
         // 设置键不变：两条栏各存各的。
         assertEquals("side_symbols_handwriting", SideSymbolTarget.HANDWRITING.prefKey)
         assertEquals("side_symbols_handwriting_row", SideSymbolTarget.HANDWRITING_ROW.prefKey)

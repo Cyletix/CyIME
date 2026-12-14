@@ -31,7 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w410dp-h700dp-xhdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w410dp-h700dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class KeyFeedbackRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
