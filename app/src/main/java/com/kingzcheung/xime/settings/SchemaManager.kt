@@ -237,8 +237,8 @@ object SchemaManager {
         val conflicts: List<FileConflictInfo> = emptyList(),
         val newSchemaIds: List<String> = emptyList(),
         val unresolvedDeps: List<String> = emptyList(),
-        val failureReason: String? = null,
-        val parseFailures: List<String> = emptyList(),
+        val failure: SchemaFailure? = null,
+        val parseIssues: List<SchemaFailure.ParseIssue> = emptyList(),
         val resourcesOnly: Boolean = false,
         /** 包里有、但因为是已有的个人配置而保留原文件没覆盖的文件，要告诉用户。 */
         val keptExistingFiles: List<String> = emptyList(),
@@ -265,13 +265,15 @@ object SchemaManager {
             val dir = getMarketDir(context, packageId)
             if (!dir.exists() || dir.listFiles()?.none { it.isFile } != false) {
                 FileLogger.w(TAG, "installPackageFromMarketDir: dir not found or empty: $dir")
-                return@withContext InstallFromDirResult(success = false, failureReason = "压缩包不存在")
+                return@withContext InstallFromDirResult(success = false,
+                    failure = SchemaFailure(SchemaFailure.Reason.ARCHIVE_MISSING, dir.absolutePath))
             }
 
             val targetFiles = listInstallTargetFiles(context, packageId)
             if (targetFiles.isEmpty()) {
                 FileLogger.w(TAG, "installPackageFromMarketDir: no target files in $packageId")
-                return@withContext InstallFromDirResult(success = false, failureReason = "归档中没有文件")
+                return@withContext InstallFromDirResult(success = false,
+                    failure = SchemaFailure(SchemaFailure.Reason.ARCHIVE_EMPTY, packageId))
             }
             FileLogger.i(TAG, "installPackageFromMarketDir: found ${targetFiles.size} target files for $packageId")
 
@@ -295,29 +297,30 @@ object SchemaManager {
             }
             if (!ok) {
                 FileLogger.e(TAG, "installPackageFromMarketDir: installFromMarketToRime returned false")
-                return@withContext InstallFromDirResult(success = false, failureReason = "安装失败")
+                return@withContext InstallFromDirResult(success = false,
+                    failure = SchemaFailure(SchemaFailure.Reason.INSTALL_FAILED, packageId))
             }
 
             // Rime 装载根目录下以 schema_id 命名的方案；目录名和文件名不是方案 ID。
             val definitions = targetFiles.filter { it.endsWith(".schema.yaml") }
             val rootDefinitions = definitions.filterNot { '/' in it || '\\' in it }
             if (definitions.isNotEmpty() && rootDefinitions.isEmpty()) {
-                return@withContext InstallFromDirResult(false, failureReason =
-                    "方案文件分散在子目录中，请把要用的 .schema.yaml 和配套词库按 Rime 用户目录结构打成一个包")
+                return@withContext InstallFromDirResult(false,
+                    failure = SchemaFailure(SchemaFailure.Reason.SCHEMA_FILES_NESTED, definitions.joinToString(",")))
             }
             val targetSchemaIds = linkedSetOf<String>()
-            val parseFailures = mutableListOf<String>()
+            val parseIssues = mutableListOf<SchemaFailure.ParseIssue>()
             val unreadableFiles = mutableListOf<String>()
             for (name in rootDefinitions) {
                 val meta = parseSchemaYaml(File(staged, name))
                 val issue = when {
-                    meta == null -> "$name 无法读取 schema/schema_id"
-                    name != "${meta.schemaId}.schema.yaml" ->
-                        "$name 应命名为 ${meta.schemaId}.schema.yaml"
+                    meta == null -> SchemaFailure.ParseIssue(name, SchemaFailure.ParseIssue.Issue.UNREADABLE)
+                    name != "${meta.schemaId}.schema.yaml" -> SchemaFailure.ParseIssue(
+                        name, SchemaFailure.ParseIssue.Issue.MISNAMED, "${meta.schemaId}.schema.yaml")
                     else -> null
                 }
                 if (issue != null) {
-                    parseFailures.add(issue)
+                    parseIssues.add(issue)
                     unreadableFiles.add(name)
                 } else {
                     targetSchemaIds.add(name.removeSuffix(".schema.yaml"))
@@ -325,7 +328,8 @@ object SchemaManager {
             }
             if (unreadableFiles.isNotEmpty() && (targetSchemaIds.isEmpty() ||
                     unreadableFiles.any { File(getRimeDir(context), it).exists() })) {
-                return@withContext InstallFromDirResult(false, failureReason = parseFailures.joinToString("\n"))
+                return@withContext InstallFromDirResult(false,
+                    failure = SchemaFailure(SchemaFailure.Reason.SCHEMA_INVALID, parseIssues = parseIssues.toList()))
             }
             val installTargets = targetFiles - unreadableFiles.toSet()
             val installedFiles = SchemaManifestManager.installStagedFiles(
@@ -377,10 +381,11 @@ object SchemaManager {
 
             FileLogger.i(TAG, "installPackageFromMarketDir: success for $packageId, firstSchema=$firstSchema")
             InstallFromDirResult(success = true, newSchemaIds = newIds, unresolvedDeps = unresolved,
-                parseFailures = parseFailures, resourcesOnly = definitions.isEmpty(), keptExistingFiles = keptExisting)
+                parseIssues = parseIssues, resourcesOnly = definitions.isEmpty(), keptExistingFiles = keptExisting)
         } catch (e: Exception) {
             FileLogger.e(TAG, "installPackageFromMarketDir: UNCAUGHT exception for $packageId", e)
-            return@withContext InstallFromDirResult(success = false, failureReason = "安装异常: ${e.message}")
+            return@withContext InstallFromDirResult(success = false,
+                failure = SchemaFailure(SchemaFailure.Reason.INSTALL_EXCEPTION, e.message))
         } finally {
             staged.deleteRecursively()
         }
@@ -1395,8 +1400,12 @@ object SchemaManager {
      * 从 URL 下载文件到 market/{schemeId}/ 目录（仅下载，不解压）。
      * 支持任意文件类型（zip、tar.gz、yaml 等）。
      */
-    /** 下载结果：success + sha256 校验状态（null=未提供, true=通过, false=不通过）。 */
-    data class DownloadResult(val success: Boolean, val sha256Verified: Boolean? = null)
+    /** 下载结果：success + sha256 校验状态（null=未提供, true=通过, false=不通过）+ 失败原因。 */
+    data class DownloadResult(
+        val success: Boolean,
+        val sha256Verified: Boolean? = null,
+        val failure: SchemaFailure? = null,
+    )
 
     suspend fun downloadToMarket(
         context: Context,
@@ -1418,9 +1427,11 @@ object SchemaManager {
             downloadClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.e(TAG, "Download failed: ${response.code} $url")
-                    return@withContext DownloadResult(false)
+                    return@withContext DownloadResult(false,
+                        failure = SchemaFailure(SchemaFailure.Reason.DOWNLOAD_FAILED, "HTTP ${response.code} $url"))
                 }
-                val body = response.body ?: return@withContext DownloadResult(false)
+                val body = response.body ?: return@withContext DownloadResult(false,
+                    failure = SchemaFailure(SchemaFailure.Reason.DOWNLOAD_FAILED, "empty body $url"))
                 val totalBytes = body.contentLength()
                 var downloadedBytes = 0L
                 val md = if (!expectedSha256.isNullOrBlank()) MessageDigest.getInstance("SHA-256") else null
@@ -1442,7 +1453,8 @@ object SchemaManager {
                     if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
                         Log.e(TAG, "sha256 mismatch for $url: expected=${expectedSha256.trim()} actual=$actual")
                         targetFile.delete()
-                        return@withContext DownloadResult(false, sha256Verified = false)
+                        return@withContext DownloadResult(false, sha256Verified = false,
+                            failure = SchemaFailure(SchemaFailure.Reason.CHECKSUM_FAILED, "sha256 mismatch $url"))
                     }
                     Log.i(TAG, "Downloaded (sha256 verified): ${targetFile.absolutePath}")
                     DownloadResult(true, sha256Verified = true)
@@ -1451,7 +1463,8 @@ object SchemaManager {
                     if (!valid) {
                         Log.e(TAG, "Archive validation failed for $url, file is corrupted")
                         targetFile.delete()
-                        return@withContext DownloadResult(false)
+                        return@withContext DownloadResult(false,
+                            failure = SchemaFailure(SchemaFailure.Reason.CHECKSUM_FAILED, "archive corrupt $url"))
                     }
                     Log.i(TAG, "Downloaded (unverified, archive validated): ${targetFile.absolutePath}")
                     DownloadResult(true, sha256Verified = null)
@@ -1465,7 +1478,7 @@ object SchemaManager {
             if (schemeDir.exists() && schemeDir.listFiles().isNullOrEmpty()) {
                 schemeDir.delete()
             }
-            DownloadResult(false)
+            DownloadResult(false, failure = SchemaFailure(SchemaFailure.Reason.DOWNLOAD_FAILED, e.toString()))
         } finally {
             if (wakeLock.isHeld) wakeLock.release()
         }

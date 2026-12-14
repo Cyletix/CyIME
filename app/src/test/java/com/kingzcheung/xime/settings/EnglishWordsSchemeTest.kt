@@ -26,7 +26,7 @@ class EnglishWordsSchemeTest {
     }
 
     private val schemaFile by lazy { repoFile("src/main/assets/rime_chinese/cyime_english.schema.yaml") }
-    private val schema by lazy { schemaFile.readText() }
+    private val schema by lazy { schemaFile.readText().replace("\r\n", "\n") }
     private val words = SchemaInfo(InputModes.ENGLISH_WORDS, "英文单词", "", "", "")
     private val chinese = SchemaInfo("rime_ice", "雾凇拼音", "", "", "")
     private val japanese = SchemaInfo("japanese", "日语", "", "", "")
@@ -151,7 +151,7 @@ class EnglishWordsSchemeTest {
         // 标点半角（组字时先上屏首选再出标点）。
         val half = schema.substringAfter("  half_shape:")
         for (p in listOf(",", ".", "?", "!", "'")) assertTrue(p, half.contains("    \"$p\": \"$p\""))
-        assertEquals("cyime_english", KeysConfigHelper.parseSchemaBindingsYamlText(repoFile("src/main/assets/xime.yaml").readText())
+        assertEquals("cyime_english", KeysConfigHelper.parseSchemaBindingsYamlText(repoFile("src/main/assets/xime.yaml").readText().replace("\r\n", "\n"))
             .entries.single { it.value == "qwerty_en" }.key)
     }
 
@@ -160,7 +160,7 @@ class EnglishWordsSchemeTest {
         assertEquals(listOf("cyime_en_memory", "cyime_english_words"), modules)
         // cyime_en_memory 和雾凇共用（构建时拷进 rime_ice/lua）；单词方案自己的过滤器随中文资源装。
         repoFile("data/cyime_en_memory.lua")
-        val filter = repoFile("src/main/assets/rime_chinese/lua/cyime_english_words.lua").readText()
+        val filter = repoFile("src/main/assets/rime_chinese/lua/cyime_english_words.lua").readText().replace("\r\n", "\n")
         assertTrue(filter.contains("func = cyime_english_words"))
         assertTrue(filter.contains("Candidate(\"raw\""))
     }

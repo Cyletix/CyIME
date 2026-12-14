@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,7 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.gloss.CandidateGlossary
 import com.kingzcheung.xime.model.ModelDownloadState
 import com.kingzcheung.xime.model.ModelManager
@@ -55,9 +57,13 @@ internal fun GlossDictionaryStatus(startRequest: Int) {
         Text(
             when (state) {
                 is ModelDownloadState.Downloading ->
-                    if (state.progress > 0f) "正在下载释义词典 ${(state.progress * 100).toInt()}%…" else "正在下载释义词典…"
-                is ModelDownloadState.Error -> "释义词典下载失败：${state.message}"
-                else -> "释义词典还没下载(约 $size)。"
+                    if (state.progress > 0f) {
+                        stringResource(R.string.settings_language_gloss_downloading_pct, (state.progress * 100).toInt())
+                    } else {
+                        stringResource(R.string.settings_language_gloss_downloading)
+                    }
+                is ModelDownloadState.Error -> stringResource(R.string.settings_language_gloss_failed, modelErrorText(state))
+                else -> stringResource(R.string.settings_language_gloss_missing, size)
             },
             style = MaterialTheme.typography.bodySmall,
             color = if (state is ModelDownloadState.Downloading) MaterialTheme.colorScheme.onSurfaceVariant
@@ -67,7 +73,8 @@ internal fun GlossDictionaryStatus(startRequest: Int) {
         if (state !is ModelDownloadState.Downloading) {
             Spacer(Modifier.width(8.dp))
             TextButton(onClick = start, modifier = Modifier.testTag("gloss-dictionary-download")) {
-                Text(if (state is ModelDownloadState.Error) "重试" else "下载")
+                Text(stringResource(if (state is ModelDownloadState.Error) R.string.common_action_retry
+                    else R.string.common_action_download))
             }
         }
     }

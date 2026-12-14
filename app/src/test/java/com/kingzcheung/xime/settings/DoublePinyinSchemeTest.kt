@@ -635,7 +635,7 @@ class DoublePinyinSchemeTest {
     }
 
     private val base14 = listOf("src/main/assets", "app/src/main/assets").map { java.io.File(it, "rime_chinese/double_pinyin_flypy_14jian.schema.yaml") }
-        .first { it.isFile }.readText()
+        .first { it.isFile }.readText().replace("\r\n", "\n")
 
     /** 14 键、合并键布局没有分号键：分号（微软双拼的 ing）也能用 L 键打。 */
     private fun onL(code: String) = setOf(code, code.replace(';', 'l'))

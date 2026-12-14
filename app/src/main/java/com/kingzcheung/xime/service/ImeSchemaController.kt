@@ -13,6 +13,9 @@ import com.kingzcheung.xime.ui.keyboard.JapaneseKanaAction
 import com.kingzcheung.xime.ui.keyboard.japaneseKanaRomaji
 import com.kingzcheung.xime.rime.RimeProcessResult
 import com.kingzcheung.xime.settings.KeysConfigHelper
+import com.kingzcheung.xime.ui.settings.deployFailureText
+import com.kingzcheung.xime.ui.settings.handwritingUnavailableMessage
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.SchemaConfigHelper
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.rime.RimeConfigHelper
@@ -163,7 +166,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
             applyPageSizeSetting(targetSchema)
             if (!service.rimeEngine.switchSchema(targetSchema)) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(service, "所选方案尚未就绪，请检查输入资源", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(service, R.string.settings_schema_switch_not_ready_toast, Toast.LENGTH_SHORT).show()
                 }
                 return false
             }
@@ -171,7 +174,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
         val targetAscii = englishTarget?.asciiMode == true
         if (service.rimeEngine.isAsciiMode() != targetAscii && !service.rimeEngine.toggleAsciiMode()) {
             FileLogger.e(XimeInputMethodService.TAG, "switchInputMethod: engine unavailable")
-            withContext(Dispatchers.Main) { Toast.makeText(service, "输入法引擎不可用，请稍后再试", Toast.LENGTH_SHORT).show() }
+            withContext(Dispatchers.Main) { Toast.makeText(service, R.string.settings_schema_engine_unavailable_toast, Toast.LENGTH_SHORT).show() }
             return false
         }
         if (!service.rimeEngine.isAsciiMode()) {
@@ -278,7 +281,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
         
         service.mainHandler.post {
             service.requestHideSelf(0)
-            android.widget.Toast.makeText(service, "方案部署中...", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(service, R.string.settings_schema_deploying_wait_toast, android.widget.Toast.LENGTH_SHORT).show()
         }
         
         // 部署投递到 key-processing 队列：与按键/切换同队列串行执行，
@@ -319,14 +322,14 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                         currentSchemaId = currentSchemaId,
                     )
                     service.updateUI()
-                    android.widget.Toast.makeText(service, if (problem.isEmpty()) "方案部署完成"
-                        else "方案部署完成，有方案没编译成功，详情见「已安装的方案」", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(service, if (problem == null) R.string.settings_schema_deploy_done_toast
+                        else R.string.settings_schema_deploy_partial_toast, android.widget.Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 FileLogger.e(XimeInputMethodService.TAG, "Failed to reload config", e)
-                if (RimeConfigHelper.deploymentProblem(service).isEmpty()) RimeConfigHelper.recordFailure(service, e)
+                if (RimeConfigHelper.deploymentProblem(service) == null) RimeConfigHelper.recordFailure(service, e)
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(service, "方案部署失败，到「已安装的方案」点「重新部署(修复)」可看原因", Toast.LENGTH_LONG).show()
+                    Toast.makeText(service, R.string.settings_schema_deploy_failed_default, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -628,7 +631,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                 !service.uiState.value.inputTarget.isInternal && !service.candidateState.value.isComposing
         }
         if (pasted) service.hideClipboardSuggestionsAfterPaste()
-        else if (plain) Toast.makeText(service, "剪贴板里没有文字", Toast.LENGTH_SHORT).show()
+        else if (plain) Toast.makeText(service, R.string.settings_smart_handwriting_clipboard_empty, Toast.LENGTH_SHORT).show()
     }
 
     // 编辑面板的所有动作与选择、移光标同一个按键队列、同一个输入框，按点的顺序执行（审计 F05：
@@ -737,11 +740,11 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
             ?.available(service) == true
         val recognitionLanguage = com.kingzcheung.xime.handwriting.HandwritingLanguages.recognitionLanguageForKeyboard(language)
         if (recognitionLanguage == null && !templateHandwriting) {
-            Toast.makeText(service, com.kingzcheung.xime.handwriting.HandwritingLanguages.unavailableMessage(language), Toast.LENGTH_SHORT).show()
+            Toast.makeText(service, handwritingUnavailableMessage(service, language), Toast.LENGTH_SHORT).show()
             return
         }
         if (!templateHandwriting && !com.kingzcheung.xime.handwriting.HandwritingEngine.hasModel(service, recognitionLanguage!!)) {
-            Toast.makeText(service, "请先下载手写模型", Toast.LENGTH_SHORT).show()
+            Toast.makeText(service, R.string.settings_smart_handwriting_missing_model, Toast.LENGTH_SHORT).show()
             // 直接打开手写模型的下载页；「模型管理」只列已安装的，没装时那里没有下载入口。
             service.startActivity(settingsActivityIntent(service, HANDWRITING_MODEL_DOWNLOAD_ROUTE))
             return
@@ -792,7 +795,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
             if (!com.kingzcheung.xime.handwriting.HandwritingEngine.hasModel(service)) {
                 FileLogger.w(XimeInputMethodService.TAG, "Handwriting model not found, redirecting to download")
                 android.widget.Toast.makeText(
-                    service, "请先下载手写模型", android.widget.Toast.LENGTH_LONG
+                    service, R.string.settings_smart_handwriting_missing_model, android.widget.Toast.LENGTH_LONG
                 ).show()
                 service.startActivity(settingsActivityIntent(service, HANDWRITING_MODEL_DOWNLOAD_ROUTE))
                 return
@@ -834,9 +837,11 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                     withContext(Dispatchers.Main) {
                         when {
                             preparing -> holdUntilPrepared(schemaId)
-                            fromPending -> failPending(schemaId, RimeConfigHelper.deploymentProblem(service)
-                                .ifEmpty { "方案尚未生效" } + "。若问题仍然存在，请在「已安装的方案」中点击「重新部署(修复)」")
-                            else -> Toast.makeText(service, "方案尚未生效，请稍后重试。若问题仍然存在，请在「已安装的方案」中点击「重新部署(修复)」",
+                            fromPending -> failPending(schemaId, (RimeConfigHelper.deploymentProblem(service)
+                                ?.let { deployFailureText(service, it) }
+                                ?: service.getString(R.string.settings_schema_not_active_reason)) +
+                                service.getString(R.string.settings_schema_redeploy_suffix))
+                            else -> Toast.makeText(service, R.string.settings_schema_not_ready_toast,
                                 Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -869,7 +874,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                     reopenHandwriting(keepHandwriting, targetLanguage)
                     service.sessionController.updateSchemaName()
                     service.updateUI()
-                    if (!quiet) Toast.makeText(service, "已切换输入方案", Toast.LENGTH_SHORT).show()
+                    if (!quiet) Toast.makeText(service, R.string.settings_schema_switched_plain_toast, Toast.LENGTH_SHORT).show()
                 }
                 // 显示状态同步后再回写标点宽度：此处 uiState 可能还残留英文态，
                 // 显式 asciiMode=false，保证中文/日文方案按用户选择输出标点。
@@ -915,7 +920,8 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                     return@launch
                 }
             }
-            if (pendingSchema == schemaId) failPending(schemaId, "准备了 3 分钟还没好，稍后再点一次")
+            if (pendingSchema == schemaId) failPending(schemaId,
+                service.getString(R.string.settings_schema_pending_timeout_reason))
         }
     }
 
@@ -935,7 +941,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
     private fun failPending(schemaId: String, reason: String) {
         clearPending()
         FileLogger.w(XimeInputMethodService.TAG, "pending switch to $schemaId failed: $reason")
-        Toast.makeText(service, "无法切换到「${schemeName(schemaId)}」：$reason", Toast.LENGTH_LONG).show()
+        Toast.makeText(service, service.getString(R.string.settings_schema_switch_failed_toast, schemeName(schemaId), reason), Toast.LENGTH_LONG).show()
     }
 
     /** 部署完、键盘重新准备好（[XimeInputMethodService.initRimeEngine] 末尾）：有等着的方案就换上。 */
@@ -952,14 +958,17 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
      */
     internal fun deploymentFinished(usable: Boolean) {
         val id = pendingSchema ?: return
-        if (!usable) failPending(id, RimeConfigHelper.deploymentProblem(service).ifEmpty { "部署没成功" } +
-            "；可到「已安装的方案」点「重新部署(修复)」")
+        if (!usable) failPending(id, (RimeConfigHelper.deploymentProblem(service)
+                ?.let { deployFailureText(service, it) }
+                ?: service.getString(R.string.settings_schema_deploy_failed_reason)) +
+                service.getString(R.string.settings_schema_redeploy_suffix))
         else if (deploymentRevision() == pendingRevision && service.inputReadiness.ticket() != null) resumePendingSwitch()
     }
 
     private fun downloadSchema(schemaId: String) {
         service.serviceScope.launch(Dispatchers.IO) {
-            service.notifyDeploymentStatus(true, "正在下载 $schemaId...")
+            service.notifyDeploymentStatus(true,
+                service.getString(R.string.settings_schema_downloading_notice, schemaId))
             
             val success = SchemaConfigHelper.downloadSchema(service, schemaId)
             
@@ -967,9 +976,9 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                 if (success) {
                     // 下载好的方案自动编译进去（#340），不用再去设置里点。
                     com.kingzcheung.xime.rime.SchemaChangeApplier.request(service)
-                    Toast.makeText(service, "$schemaId 下载成功，正在应用", Toast.LENGTH_LONG).show()
+                    Toast.makeText(service, service.getString(R.string.settings_schema_download_applying_toast, schemaId), Toast.LENGTH_LONG).show()
                 } else {
-                    Toast.makeText(service, "$schemaId 下载失败", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(service, service.getString(R.string.settings_schema_download_failed_toast, schemaId), Toast.LENGTH_SHORT).show()
                 }
                 service.notifyDeploymentStatus(false, "")
             }
@@ -984,7 +993,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
         val isLandscape = service.resources.configuration.screenWidthDp > service.resources.configuration.screenHeightDp
         SettingsPreferences.setKeyboardHeightDp(service, heightDp, isLandscape)
         service.uiState.value = service.uiState.value.copy(keyboardHeightDp = heightDp)
-        Toast.makeText(service, "键盘高度已调整", Toast.LENGTH_SHORT).show()
+        Toast.makeText(service, R.string.settings_layout_keyboard_height_saved_toast, Toast.LENGTH_SHORT).show()
     }
 
     internal fun toggleFloatingMode(enabled: Boolean, navBarDp: Int = 0, persist: Boolean = true) {

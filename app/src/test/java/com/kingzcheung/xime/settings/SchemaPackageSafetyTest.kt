@@ -58,13 +58,16 @@ class SchemaPackageSafetyTest {
         val name = "current.schema.yaml"
         val original = write(name, "schema:\n  schema_id: current\n  name: Original")
         val market = SchemaManager.getMarketDir(context, "replacement").apply { mkdirs() }
-        for ((content, reason) in listOf("not a schema" to "schema/schema_id",
-                "schema:\n  schema_id: other" to "other.schema.yaml")) {
+        for ((content, issue) in listOf(
+                "not a schema" to SchemaFailure.ParseIssue.Issue.UNREADABLE,
+                "schema:\n  schema_id: other" to SchemaFailure.ParseIssue.Issue.MISNAMED)) {
             File(market, name).writeText(content)
             val result = SchemaManager.installPackageFromMarketDir(context, "replacement", "sample",
                 switchEnabled = false, replaceConflictingFiles = true)
             assertFalse(result.success)
-            assertTrue(result.failureReason.orEmpty().contains(reason))
+            assertEquals(SchemaFailure.Reason.SCHEMA_INVALID, result.failure?.reason)
+            assertEquals(listOf(issue), result.failure?.parseIssues?.map { it.issue })
+            assertEquals(name, result.failure?.parseIssues?.first()?.name)
             assertTrue(original.readText().endsWith("Original"))
             assertNull(SchemaManifestManager.loadManifest(context, "replacement"))
         }
@@ -195,7 +198,7 @@ class SchemaPackageSafetyTest {
         assertEquals("builtin dictionary", File(rime, "dictionary.dict.yaml").readText())
         val installed = SchemaManager.installPackageFromMarketDir(context, "marketA", "Market A",
             switchEnabled = false, replaceConflictingFiles = true)
-        assertTrue(installed.failureReason, installed.success)
+        assertTrue(installed.failure.toString(), installed.success)
         assertEquals("market dictionary", File(rime, "dictionary.dict.yaml").readText())
         assertTrue(File(rime, "japanese.schema.yaml").exists())
         assertTrue(uninstall("marketA").success)
@@ -208,7 +211,7 @@ class SchemaPackageSafetyTest {
         val market = SchemaManager.getMarketDir(context, "marketA").apply { mkdirs() }
         File(market, "another.dict.yaml").writeText("new dictionary")
         val result = SchemaManager.installPackageFromMarketDir(context, "marketA", "Market A", switchEnabled = false)
-        assertTrue(result.failureReason, result.success)
+        assertTrue(result.failure.toString(), result.success)
         assertTrue(result.conflicts.isEmpty())
         assertTrue(File(rime, "japanese.schema.yaml").exists())
         assertTrue(File(rime, "another.dict.yaml").exists())
@@ -275,7 +278,7 @@ class SchemaPackageSafetyTest {
             "default.custom.yaml" to "patch:\n  schema_list: []")
         write("themes/bg.png", "old image")
         val second = SchemaManager.installPackageFromMarketDir(context, "import_2", "second", switchEnabled = false)
-        assertTrue(second.failureReason, second.success)
+        assertTrue(second.failure.toString(), second.success)
         assertEquals("skin: v2", File(rime, "xime.custom.yaml").readText())
         assertEquals("new image", File(rime, "themes/bg.png").readText())
         // 启用方案列表不随压缩包覆盖，但要告诉用户没覆盖。

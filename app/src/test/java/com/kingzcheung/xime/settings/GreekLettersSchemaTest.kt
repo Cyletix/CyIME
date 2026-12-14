@@ -29,7 +29,7 @@ class GreekLettersSchemaTest {
     @Test fun nineAndFourteenKeySchemasCarryTheFilter() {
         assertFalse(KeyboardInputPreferences().greekLetters)
         for (name in listOf("t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian")) {
-            assertFilterPlaced(name, File(chinese, "$name.schema.yaml").readText())
+            assertFilterPlaced(name, File(chinese, "$name.schema.yaml").readText().replace("\r\n", "\n"))
         }
         val gradle = File("build-logic/tasks-chinese.gradle.kts").readText()
         assertTrue(gradle.contains("withGreekLetters(withChemicalFormulas(withSymbolNames(withDatetimeHints(it))))"))
@@ -37,8 +37,8 @@ class GreekLettersSchemaTest {
 
     @Test fun fullPinyinAndDoublePinyinGetTheFilterAtBuild() {
         assertTrue(File(generated, "lua/cyime_greek_letters.lua").isFile)
-        assertFilterPlaced("rime_ice", File(generated, "rime_ice.schema.yaml").readText())
-        assertFilterPlaced("double_pinyin_flypy", File(generated, "double_pinyin_flypy.schema.yaml").readText())
+        assertFilterPlaced("rime_ice", File(generated, "rime_ice.schema.yaml").readText().replace("\r\n", "\n"))
+        assertFilterPlaced("double_pinyin_flypy", File(generated, "double_pinyin_flypy.schema.yaml").readText().replace("\r\n", "\n"))
     }
 
     @Test fun namesCoverTheAskedSpellingsAndSkipCommonOneSyllableReadings() {

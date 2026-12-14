@@ -1,0 +1,499 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- InputLanguage display names -->
+    <string name="settings_language_name_zh">Chinese</string>
+    <string name="settings_language_name_ja">Japanese</string>
+    <string name="settings_language_name_en">English</string>
+    <string name="settings_language_name_es">Spanish</string>
+    <string name="settings_language_name_de">German</string>
+    <string name="settings_language_name_fr">French</string>
+    <string name="settings_language_name_it">Italian</string>
+    <string name="settings_language_name_ru">Russian</string>
+    <string name="settings_language_name_ko">Korean</string>
+    <string name="settings_language_name_vi">Vietnamese</string>
+    <string name="settings_language_name_ms">Malay</string>
+    <string name="settings_language_name_und">Unspecified</string>
+
+    <!-- InputScheme & InputLayout -->
+    <string name="settings_language_scheme_pinyin">Pinyin</string>
+    <string name="settings_language_scheme_wubi_pinyin">Wubi-Pinyin</string>
+    <string name="settings_language_scheme_stroke">Stroke</string>
+    <string name="settings_language_scheme_romaji">Romaji</string>
+    <string name="settings_language_scheme_kana">Kana</string>
+    <string name="settings_language_scheme_direct">Direct</string>
+    <string name="settings_language_scheme_external">Custom scheme</string>
+    <string name="settings_language_scheme_zhuyin">Zhuyin</string>
+    <string name="settings_language_scheme_cangjie">Cangjie</string>
+    <string name="settings_language_scheme_words">Words</string>
+    <string name="settings_language_layout_qwerty">QWERTY</string>
+    <string name="settings_language_layout_t9">9-key</string>
+    <string name="settings_language_layout_14">14-key</string>
+    <string name="settings_language_layout_kana">Kana 9-key</string>
+    <string name="settings_language_layout_stroke">Stroke pad</string>
+    <string name="settings_language_layout_handwriting">Handwriting</string>
+    <string name="settings_language_layout_number">Number pad</string>
+    <string name="settings_language_layout_zhuyin">Dachen</string>
+    <string name="settings_language_profile_summary"><xliff:g id="scheme">%1$s</xliff:g> · <xliff:g id="layout">%2$s</xliff:g></string>
+
+    <!-- LanguageSettingsScreen -->
+    <string name="settings_language_tip">Tap a language to choose its scheme and layout; long-press to reorder</string>
+    <string name="settings_language_preparing_combos">Preparing available combinations</string>
+    <string name="settings_language_expand_desc">Expand <xliff:g id="language">%1$s</xliff:g> settings</string>
+    <string name="settings_language_collapse_desc">Collapse <xliff:g id="language">%1$s</xliff:g> settings</string>
+    <string name="settings_language_toggled_on">Turned on</string>
+    <string name="settings_language_toggled_off">Off; downloaded dictionaries kept</string>
+    <string name="settings_language_save_failed">Save failed; try again later</string>
+    <string name="settings_language_saved_next_time">Saved: <xliff:g id="lang">%1$s</xliff:g> · <xliff:g id="scheme">%2$s</xliff:g>, used next time you switch to this language</string>
+    <string name="settings_language_saved_active">Saved: <xliff:g id="lang">%1$s</xliff:g> · <xliff:g id="scheme">%2$s</xliff:g>; keyboard updated</string>
+    <string name="settings_language_enabled_active">Enabled: <xliff:g id="lang">%1$s</xliff:g> · <xliff:g id="scheme">%2$s</xliff:g>; takes effect shortly</string>
+    <string name="settings_language_enabled_next_time">Enabled: <xliff:g id="lang">%1$s</xliff:g> · <xliff:g id="scheme">%2$s</xliff:g>, used next time you switch to this language</string>
+    <string name="settings_language_enable_failed">Failed to open scheme; try again later</string>
+    <string name="settings_language_schemes_section">Schemes</string>
+    <string name="settings_language_import_schema_title">Import scheme</string>
+    <string name="settings_language_import_schema_summary">Pick a Rime scheme file or archive to import</string>
+    <string name="settings_language_installed_schemas_title">Installed schemes</string>
+    <string name="settings_language_installed_schemas_summary">Enable, disable, and reorder input schemes</string>
+    <string name="settings_language_double_pinyin_title">Double pinyin schemes</string>
+    <string name="settings_language_double_pinyin_summary">Choose a double pinyin scheme or create your own</string>
+    <string name="settings_language_aux_code_title">Auxiliary code</string>
+    <string name="settings_language_aux_code_summary">Filter candidates by tone, strokes, or shape codes</string>
+    <string name="settings_language_imported_section">Language of imported schemes</string>
+    <string name="settings_language_imported_summary">No language set; tap to choose</string>
+    <string name="settings_language_imported_auto_status"><xliff:g id="language">%1$s</xliff:g> (auto)</string>
+    <string name="settings_language_imported_reset_toast">Reset to unspecified language</string>
+    <string name="settings_language_imported_set_toast">Set to <xliff:g id="language">%1$s</xliff:g>; applies next time you select this scheme</string>
+    <string name="settings_language_input_section">Input settings</string>
+    <string name="settings_language_chinese_input_title">Chinese input</string>
+    <string name="settings_language_chinese_input_summary">Traditional, rare characters, pinyin correction, fuzzy pinyin</string>
+    <string name="settings_language_english_input_title">English input</string>
+    <string name="settings_language_english_input_summary">Auto English, auto space, email domains</string>
+    <string name="settings_language_more_title">More languages</string>
+    <string name="settings_language_more_expand_desc">Expand more languages</string>
+    <string name="settings_language_more_collapse_desc">Collapse more languages</string>
+
+    <!-- LanguageKeySwitchSettings -->
+    <string name="settings_language_key_switch_title">Language key switching</string>
+    <string name="settings_language_key_switch_expand_desc">Expand language key switching</string>
+    <string name="settings_language_key_switch_collapse_desc">Collapse language key switching</string>
+    <string name="settings_language_key_switch_cycle_title">Cycle through enabled languages in order</string>
+    <string name="settings_language_key_switch_pair_title">Toggle two languages (default)</string>
+    <string name="settings_language_key_switch_pair_summary"><xliff:g id="first">%1$s</xliff:g> ↔ <xliff:g id="second">%2$s</xliff:g></string>
+    <string name="settings_language_key_switch_current">Current language</string>
+    <string name="settings_language_key_switch_tip_current">Tap to switch; hold for the language list. After picking a letter language from the list, tap to return to your primary language</string>
+    <string name="settings_language_key_switch_tip">Tap the language key to switch; hold for the language list</string>
+    <string name="settings_language_key_switch_first_label">First</string>
+    <string name="settings_language_key_switch_second_label">Second</string>
+    <string name="settings_language_key_switch_need_other">Enable another language above first.</string>
+
+    <!-- InputProfileSelectors -->
+    <string name="settings_language_scheme_row_label">Scheme</string>
+    <string name="settings_language_scheme_manage_action">Manage schemes</string>
+    <string name="settings_language_switch_hint"><xliff:g id="layout">%1$s</xliff:g> doesn\'t support <xliff:g id="current">%2$s</xliff:g>; switched to <xliff:g id="target">%3$s</xliff:g></string>
+    <string name="settings_language_switch_merged_note">This scheme has no merged-key rules</string>
+    <string name="settings_language_unavailable_note"><xliff:g id="current">%1$s</xliff:g> unavailable\nTap for <xliff:g id="target">%2$s</xliff:g></string>
+
+    <!-- JapanesePackStatus & WordListStatus -->
+    <string name="settings_language_ja_ready">Japanese is installed; toggle in “Languages &amp; schemes”.</string>
+    <string name="settings_language_ja_downloading_pct">Downloading Japanese dictionary <xliff:g id="percent">%1$d</xliff:g>%%…</string>
+    <string name="settings_language_ja_downloading">Downloading Japanese dictionary…</string>
+    <string name="settings_language_ja_failed">Japanese dictionary download failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_language_ja_preparing">Preparing Japanese dictionary…</string>
+    <string name="settings_language_ja_need_hw">Japanese handwriting needs kana templates first (about <xliff:g id="size">%1$s</xliff:g>).</string>
+    <string name="settings_language_ja_need_dict">Japanese needs its dictionary first (about <xliff:g id="size">%1$s</xliff:g>).</string>
+    <string name="settings_language_wordlist_downloading_pct">Downloading word list <xliff:g id="percent">%1$d</xliff:g>%%…</string>
+    <string name="settings_language_wordlist_downloading">Downloading word list…</string>
+    <string name="settings_language_wordlist_failed">Word list download failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_language_wordlist_missing">Completion word list isn\'t downloaded yet (about <xliff:g id="size">%1$s</xliff:g>); no word completion yet.</string>
+    <!-- Notice row while the glossary isn't downloaded (Batch 8F2) -->
+    <string name="settings_language_gloss_downloading_pct">Downloading the glossary <xliff:g id="percent">%1$d</xliff:g>%%…</string>
+    <string name="settings_language_gloss_downloading">Downloading the glossary…</string>
+    <string name="settings_language_gloss_failed">Glossary download failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_language_gloss_missing">The glossary isn\'t downloaded yet (about <xliff:g id="size">%1$s</xliff:g>).</string>
+
+    <!-- LanguageInputPages (Chinese & English) -->
+    <string name="settings_language_zh_output_section">Chinese output</string>
+    <string name="settings_language_cylm_long_title">Long sentence alternatives</string>
+    <string name="settings_language_cylm_long_summary">Offer an extra whole-sentence candidate for long input</string>
+    <string name="settings_language_traditional_summary">Use Traditional characters for candidates and commit</string>
+    <string name="settings_language_rare_summary">Show rare Chinese characters after common ones</string>
+    <string name="settings_language_ja_kanji_title">Japanese kanji</string>
+    <string name="settings_language_ja_kanji_summary">Show Japanese kanji and names/places after Chinese characters</string>
+    <string name="settings_language_ko_hanja_title">Korean hanja</string>
+    <string name="settings_language_ko_hanja_summary">Show Korea-made characters after Chinese ones</string>
+    <string name="settings_language_yue_chars_title">Cantonese characters</string>
+    <string name="settings_language_yue_chars_summary">Show Cantonese characters after Chinese ones</string>
+    <string name="settings_language_datetime_title">Date and time candidates</string>
+    <string name="settings_language_datetime_summary">Typing shijian, riqi, or xingqi suggests the current time or date</string>
+    <string name="settings_language_emoji_summary">Suggest one matching emoji (3rd at earliest); long-press for skin tones</string>
+    <string name="settings_language_symbol_names_title">Symbol names</string>
+    <string name="settings_language_symbol_names_summary">Type a symbol name for its symbol, e.g. jiahao → +, pingfang → ²</string>
+    <string name="settings_language_chemical_title">Chemical formulas</string>
+    <string name="settings_language_chemical_summary">Suggest formulas after compound names, e.g. liusuanyatie → FeSO₄</string>
+    <string name="settings_language_greek_title">Greek letters</string>
+    <string name="settings_language_greek_summary">Typing xita, pi, or alpha offers θ, π, α</string>
+    <string name="settings_language_legend_time_word">time</string>
+    <string name="settings_language_legend_emoji_w1">happy</string>
+    <string name="settings_language_legend_symbol_word">Celsius</string>
+    <string name="settings_language_legend_chem_word">FeSO4</string>
+
+    <string name="settings_language_en_completion_title">English word completion</string>
+    <string name="settings_language_en_completion_summary">Complete words as you type</string>
+    <string name="settings_language_en_next_word_title">English next word</string>
+    <string name="settings_language_en_next_word_summary">Suggest the next word after a space</string>
+    <string name="settings_language_en_leave_on_open_title">Exit English on open</string>
+    <string name="settings_language_en_leave_on_open_summary">Switch back from English to your previous language when changing fields</string>
+    <string name="settings_language_en_address_title">Auto English in URLs</string>
+    <string name="settings_language_en_address_summary">Use English automatically in URL and email fields</string>
+    <string name="settings_language_en_auto_space_title">Space after picking word</string>
+    <string name="settings_language_en_auto_space_summary">Add a space after picking an English word</string>
+    <string name="settings_language_en_auto_space_legend_label">Tap world</string>
+    <string name="settings_language_en_punct_space_title">Space after punctuation</string>
+    <string name="settings_language_en_punct_space_summary">Add a space after , . ? ! in English</string>
+    <string name="settings_language_en_punct_space_legend_label">Type ,</string>
+    <string name="settings_language_en_typo_title">Spell correction</string>
+    <string name="settings_language_en_typo_summary">Suggest common words for typos, e.g. teh → the</string>
+    <string name="settings_language_en_cap_i_title">Capitalize standalone i</string>
+    <string name="settings_language_en_cap_i_summary">Turn standalone “i” into “I” when pressing Space</string>
+    <string name="settings_language_en_email_title">Email domains after @</string>
+    <string name="settings_language_en_email_summary">Suggest common domains like gmail.com after @</string>
+
+    <!-- SchemaSettingsScreen & SchemaLanguageDialog & SchemaApplyStatus & ViewModels -->
+    <string name="settings_schema_language_dialog_title">Language of “<xliff:g id="name">%1$s</xliff:g>”</string>
+    <string name="settings_schema_language_detected">No language specified; detected <xliff:g id="language">%1$s</xliff:g> from name. Keyboard layout, speech and handwriting will use the selected language.</string>
+    <string name="settings_schema_language_undetected">No language specified. Keyboard layout, speech and handwriting will use the selected language.</string>
+    <string name="settings_schema_language_unspecified">Unspecified (<xliff:g id="label">%1$s</xliff:g>)</string>
+    <string name="settings_schema_apply_applying">Applying…</string>
+    <string name="settings_schema_apply_applied">Applied</string>
+    <string name="settings_schema_apply_pending">Not applied yet; applying automatically</string>
+    <string name="settings_schema_apply_failed">Not applied: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_schema_import_dialog_intro">You can import:</string>
+    <string name="settings_schema_import_dialog_formats">· Rime scheme archives (.zip, .tar.gz)\n· Single scheme or dictionary files (.schema.yaml, .dict.yaml)</string>
+    <string name="settings_schema_import_dialog_auto">Imported schemes are installed and enabled automatically; you\'ll be asked about conflicting files.</string>
+    <string name="settings_schema_import_dialog_market">Get common schemes like Wubi in “Extensions › Schemes”.</string>
+    <string name="settings_schema_import_dialog_market_jump">Extensions › Schemes</string>
+    <string name="settings_schema_import_dialog_builtin_tip">Built-in pinyin is more accurate with the sentence model installed.</string>
+    <string name="settings_schema_import_dont_show">Don\'t show again</string>
+    <string name="settings_schema_import_choose_file_action">Choose file</string>
+    <string name="settings_schema_import_result_title">Scheme import result</string>
+    <string name="settings_schema_conflict_title">Update shared files</string>
+    <string name="settings_schema_conflict_body">These <xliff:g id="count">%1$d</xliff:g> existing files will be backed up and updated:\n<xliff:g id="files">%2$s</xliff:g>\nOriginals are restored when uninstalling the new scheme.</string>
+    <string name="settings_schema_conflict_confirm">Back up &amp; update</string>
+    <string name="settings_schema_missing_line"><xliff:g id="id">%1$s</xliff:g>: <xliff:g id="reason">%2$s</xliff:g></string>
+    <!-- Why a scheme didn\'t take effect (Batch 8F1): the scheme id or missing file name is an argument -->
+    <string name="settings_language_schema_problem_no_file"><xliff:g id="file">%1$s</xliff:g> isn\'t on this device; import this scheme again</string>
+    <string name="settings_language_schema_problem_not_compiled"><xliff:g id="file">%1$s</xliff:g> wasn\'t compiled</string>
+    <string name="settings_language_schema_problem_no_translator">The scheme has no translator</string>
+    <string name="settings_language_schema_problem_no_dictionary">The scheme has no dictionary</string>
+    <string name="settings_language_schema_problem_missing_artifact">Missing <xliff:g id="file">%1$s</xliff:g></string>
+    <string name="settings_language_schema_problem_not_in_list">It isn\'t in the deployment result</string>
+    <string name="settings_schema_enabled_group">Enabled input combinations</string>
+    <string name="settings_schema_enabled_empty">No schemes enabled yet</string>
+    <string name="settings_schema_order_note">Hold to reorder within a language; change language order and defaults in “Languages &amp; schemes”.</string>
+    <string name="settings_schema_auto_apply_note">Changes apply automatically after installing or toggling schemes.</string>
+    <string name="settings_schema_disabled_empty">No other schemes available</string>
+    <string name="settings_schema_packages_group">Imported and downloaded scheme packages</string>
+    <string name="settings_schema_file_browser_action">Rime config files (advanced)</string>
+    <string name="settings_schema_redeploy_action">Redeploy (repair)</string>
+    <string name="settings_schema_redeploying">Redeploying…</string>
+    <string name="settings_schema_applying">Applying scheme changes…</string>
+    <string name="settings_schema_current_desc">Current scheme</string>
+    <string name="settings_schema_change_lang_action">Change language</string>
+    <string name="settings_schema_choose_lang_action">Choose language</string>
+    <string name="settings_schema_builtin_en_note">Built-in English mode · always on</string>
+    <string name="settings_schema_pkg_files_suffix"> · <xliff:g id="count">%1$d</xliff:g> files</string>
+    <string name="settings_schema_pkg_delete_desc">Delete downloaded files</string>
+    <string name="settings_schema_deploy_failed_default">Scheme wasn\'t applied; see “About › Log viewer”. Tap “Redeploy (repair)” at the bottom to retry.</string>
+    <string name="settings_schema_keep_one_toast">Enable at least one scheme</string>
+    <string name="settings_schema_switched_toast">Switched to <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_schema_deploying_wait_toast">Dictionary deploying; switch schemes shortly</string>
+    <string name="settings_schema_applying_wait_toast">Applying scheme changes; try again shortly</string>
+    <string name="settings_schema_plugin_installed_toast">Plugin “<xliff:g id="name">%1$s</xliff:g>” installed</string>
+    <string name="settings_schema_unsupported_file_toast">Unsupported file type</string>
+    <string name="settings_schema_deploy_done_toast">Deploy complete</string>
+    <string name="settings_schema_deploy_partial_toast">Deploy complete; schemes that failed show the reason on their row</string>
+    <string name="settings_schema_deploy_repair_failed">Deploy failed; see “About › Log viewer”.</string>
+    <string name="settings_schema_switch_not_ready_toast">The selected scheme isn\'t ready; check the input resources</string>
+    <string name="settings_schema_engine_unavailable_toast">The input engine isn\'t available; try again shortly</string>
+    <string name="settings_schema_switched_plain_toast">Scheme switched</string>
+    <string name="settings_schema_not_ready_toast">The scheme isn\'t active yet; try again shortly. If it persists, tap “Redeploy (repair)” under “Installed schemes”</string>
+    <string name="settings_schema_switch_failed_toast">Can\'t switch to “<xliff:g id="name">%1$s</xliff:g>”: <xliff:g id="reason">%2$s</xliff:g></string>
+    <string name="settings_schema_download_applying_toast"><xliff:g id="name">%1$s</xliff:g> downloaded; applying now</string>
+    <string name="settings_schema_download_failed_toast">Couldn\'t download <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_schema_downloading_notice">Downloading <xliff:g id="name">%1$s</xliff:g>…</string>
+    <string name="settings_schema_pending_timeout_reason">Still not ready after 3 minutes; tap it again later</string>
+    <string name="settings_schema_deploy_failed_reason">Deployment didn\'t succeed</string>
+    <string name="settings_schema_not_active_reason">The scheme isn\'t active yet; try again shortly</string>
+    <string name="settings_schema_redeploy_suffix">; tap “Redeploy (repair)” under “Installed schemes”</string>
+    <string name="settings_schema_local_builtin_name">CyIME built-in resources</string>
+    <string name="settings_schema_local_install_error">Install error: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_schema_local_installed_toast">Installed “<xliff:g id="name">%1$s</xliff:g>”; applying now, ready shortly</string>
+    <string name="settings_schema_local_kept_existing">\nKept existing <xliff:g id="files">%1$s</xliff:g> without overwriting; import it separately to replace</string>
+    <string name="settings_schema_local_install_failed">Install failed</string>
+    <string name="settings_schema_local_builtin_no_delete">Built-in schemes can\'t be deleted</string>
+    <string name="settings_schema_local_builtin_no_uninstall">Built-in schemes can\'t be uninstalled</string>
+
+    <!-- DoublePinyinSettingsScreen -->
+    <string name="settings_dp_raw_preedit_title">Show full pinyin for double pinyin</string>
+    <string name="settings_dp_raw_preedit_summary">Display input as full pinyin, e.g. shuang pin</string>
+    <string name="settings_dp_copy_default_name">My double pinyin</string>
+    <string name="settings_dp_copy_numbered_name">My double pinyin <xliff:g id="num">%1$d</xliff:g></string>
+    <string name="settings_dp_edit_title">Edit double pinyin scheme</string>
+    <string name="settings_dp_load_failed">Can\'t read double pinyin scheme: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_dp_apply_failed_hint">Not applied; see “Installed schemes” for the reason</string>
+    <string name="settings_dp_schema_not_effective"><xliff:g id="name">%1$s</xliff:g> didn\'t apply: <xliff:g id="reason">%2$s</xliff:g></string>
+    <string name="settings_dp_applied_choose_hint">Applied; choose it in the scheme row of “Languages &amp; schemes”</string>
+    <string name="settings_dp_applied">Applied</string>
+    <string name="settings_dp_intro">Switch double pinyin schemes in “Languages &amp; schemes”. Built-in schemes can be copied and remapped.</string>
+    <string name="settings_dp_hints_note">Keyboard double pinyin hints are in “Theme &amp; appearance › Hints &amp; popups”</string>
+    <string name="settings_dp_hints_jump">Theme &amp; appearance › Hints &amp; popups</string>
+    <string name="settings_dp_general_section">General</string>
+    <string name="settings_dp_abbr_title">Double pinyin initials</string>
+    <string name="settings_dp_abbr_summary">Match phrases from initials only, e.g. wxzf for WeChat Pay</string>
+    <string name="settings_dp_abbr_off_caption">No phrases from initials alone</string>
+    <string name="settings_dp_aux_note">Auxiliary codes (shape, stroke, tone) are in “Languages &amp; schemes › Auxiliary code”</string>
+    <string name="settings_dp_aux_jump">Languages &amp; schemes › Auxiliary code</string>
+    <string name="settings_dp_new_action">New double pinyin</string>
+    <string name="settings_dp_kind_custom">Custom</string>
+    <string name="settings_dp_kind_builtin">Built-in</string>
+    <string name="settings_dp_preview_example">Type <xliff:g id="example">%1$s</xliff:g> for “Shuangpin”</string>
+    <string name="settings_dp_collisions_suffix"> · <xliff:g id="count">%1$d</xliff:g> shared codes</string>
+    <string name="settings_dp_show_in_bar_title">Show in scheme bar</string>
+    <string name="settings_dp_show_in_bar_summary">Selectable in “Languages &amp; schemes”</string>
+    <string name="settings_dp_t9_version_title">9-key version</string>
+    <string name="settings_dp_t9_version_summary">Use <xliff:g id="name">%1$s</xliff:g> on 9-key</string>
+    <string name="settings_dp_enabled_applying">Enabled, applying</string>
+    <string name="settings_dp_hidden_from_bar">Hidden from scheme bar</string>
+    <string name="settings_dp_set_failed">Failed to update: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_dp_ing_shift_title">ing on Shift key</string>
+    <string name="settings_dp_ing_shift_summary">Shift becomes ing after an initial</string>
+    <string name="settings_dp_semicolon_note">When not on Shift, 26-key enables “Show semicolon key on middle row” in “Keyboard layout › 26-key” by default.</string>
+    <string name="settings_dp_copy_edit_action">Copy &amp; edit</string>
+    <string name="settings_dp_name_label">Scheme name</string>
+    <string name="settings_dp_keys_section">Keys</string>
+    <string name="settings_dp_keys_hint">Select an initial or final, then tap the key to assign.</string>
+    <string name="settings_dp_plain_initials_note">Other initials are on their own letter keys.</string>
+    <string name="settings_dp_zero_section">Zero-initial syllables</string>
+    <string name="settings_dp_zero_hint">Syllables without an initial; each takes two letters.</string>
+    <string name="settings_dp_check_section">Check</string>
+    <string name="settings_dp_collisions_detail">Shared codes: <xliff:g id="detail">%1$s</xliff:g></string>
+    <string name="settings_dp_saving">Saving…</string>
+    <string name="settings_dp_saved_applying">Saved, applying</string>
+    <string name="settings_dp_save_failed">Save failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_dp_save_action">Save scheme</string>
+    <string name="settings_dp_saving_btn">Saving…</string>
+    <string name="settings_dp_discard_title">Discard unsaved changes?</string>
+    <string name="settings_dp_discard_confirm">Discard</string>
+    <string name="settings_dp_discard_cancel">Keep editing</string>
+    <string name="settings_dp_delete_title">Delete this double pinyin scheme?</string>
+    <string name="settings_dp_delete_body">Only deletes the key map, not dictionaries. Falls back to Xiaohe if in use.</string>
+    <string name="settings_dp_key_desc"><xliff:g id="key">%1$s</xliff:g> key: <xliff:g id="items">%2$s</xliff:g></string>
+    <string name="settings_dp_problem_name_len">Scheme name must be 1 to 32 characters</string>
+    <string name="settings_dp_problem_bad_id">Invalid scheme ID</string>
+    <string name="settings_dp_problem_initial_missing"><xliff:g id="initial">%1$s</xliff:g> has no key assigned</string>
+    <string name="settings_dp_problem_initial_conflict"><xliff:g id="initial">%1$s</xliff:g> cannot use <xliff:g id="key1">%2$s</xliff:g>: <xliff:g id="key2">%3$s</xliff:g> is already an initial</string>
+    <string name="settings_dp_problem_distinct_specials">zh, ch, and sh require three different keys</string>
+    <string name="settings_dp_problem_finals_missing">These finals have no key assigned: <xliff:g id="finals">%1$s</xliff:g></string>
+    <string name="settings_dp_problem_zero_missing">These zero-initial syllables need 2-letter codes: <xliff:g id="zeros">%1$s</xliff:g></string>
+
+    <!-- AuxCodeSettingsScreen & DoublePinyinAuxCodeSetting -->
+    <string name="settings_aux_intro">Shape, stroke, and tone assist work independently without showing an “Aux” key, and every auxiliary key deletes one by one with Backspace. Standalone 4-code schemes (Xiaohe YinXing, Wubi, Cangjie) are enabled directly in “Languages &amp; schemes”.</string>
+    <string name="settings_aux_cursor_slide_lock">“Slide to move cursor” uses keyboard slide; switch it back to Hold Space or off in “Keys and gestures” first</string>
+    <string name="settings_aux_shape_section">Shape assist</string>
+    <string name="settings_aux_shape_table_title">Shape-code table</string>
+    <string name="settings_aux_shape_table_summary">Works for full and double pinyin (26-key, 14-key, and custom letter/merged layouts); selecting a table doesn\'t force an “Aux” button—use a trigger below.</string>
+    <string name="settings_aux_shape_table_off">Off</string>
+    <string name="settings_aux_table_ziranma_title">Ziranma auxiliary code</string>
+    <string name="settings_aux_table_ziranma_example">Initials of the first and last components, e.g. nz for hao</string>
+    <string name="settings_aux_table_flypy_title">Xiaohe shape code</string>
+    <string name="settings_aux_table_flypy_example">Xiaohe YinXing shape codes, e.g. nz for hao, pd for wo</string>
+    <string name="settings_aux_direct_title">Direct double pinyin assist</string>
+    <string name="settings_aux_direct_off">Off · no unguided direct shape splitting</string>
+    <string name="settings_aux_direct_shape">Direct · type 1–2 shape keys after 2 double-pinyin keys (e.g. xnld); inactive in full pinyin, hides “Aux” key</string>
+    <string name="settings_aux_direct_stroke">Direct · type 5-stroke keys (hspnz) after 2 double-pinyin keys; hides “Aux” key</string>
+    <string name="settings_aux_direct_lock">Select a shape-code table or enable stroke filter first</string>
+    <string name="settings_aux_uppercase_title">Uppercase letters for shape codes</string>
+    <string name="settings_aux_uppercase_summary">Use Shift or long-press uppercase letters while composing pinyin (e.g. xiaoLD, xnLD; Shift during composition won\'t start English capitalization); idle and Caps Lock still type normal English</string>
+    <string name="settings_aux_uppercase_lock">Select a shape-code table first</string>
+    <string name="settings_aux_stroke_section">Stroke assist</string>
+    <string name="settings_aux_stroke_filter_title">Stroke filter</string>
+    <string name="settings_aux_stroke_filter_summary">Works across full pinyin, 9-key, 14-key, and double pinyin: shows the 5-stroke filter at the bottom of expanded candidates, or enter hspnz via trigger</string>
+    <string name="settings_aux_stroke_slide_title">Keyboard swipe stroke filter</string>
+    <string name="settings_aux_stroke_slide_summary">Draw horizontal, vertical, left-falling, dot, or turning strokes on the keyboard while composing pinyin (synced with “Keys and gestures › Keyboard slide”)</string>
+    <string name="settings_aux_tone_section">Tone assist</string>
+    <string name="settings_aux_tone_filter_title">Tone filter</string>
+    <string name="settings_aux_tone_filter_summary">Filter characters by tone 1–5 (or right-hand 6–9, 0) after pressing ;, “Aux”, or hardware `</string>
+    <string name="settings_aux_tone_digits_title">Direct tone digits</string>
+    <string name="settings_aux_tone_digits_summary">All layouts: type left-hand 1–5 or right-hand 6–9, 0 while composing pinyin to mark tones 1–5 directly without a trigger</string>
+    <string name="settings_aux_guide_section">Guide triggers</string>
+    <string name="settings_aux_semicolon_title">Semicolon trigger</string>
+    <string name="settings_aux_semicolon_summary_ing">Current double pinyin uses ; for ing while composing; full pinyin and other schemes can press ; to enter enabled shape, stroke, or tone codes</string>
+    <string name="settings_aux_semicolon_summary_plain">Press ; while composing pinyin to enter enabled shape, 5-stroke (hspnz), or tone codes (e.g. xiao;ld); idle ; types a normal semicolon</string>
+    <string name="settings_aux_guide_lock">Select a shape-code table, or enable stroke filter or tone filter</string>
+    <string name="settings_aux_semicolon_note_on">26-key middle-row semicolon key is on; adjust in “Keyboard layout › 26-key” or custom layout editor</string>
+    <string name="settings_aux_semicolon_note_off">You can also type ; via V-key corner or a hardware keyboard; enable middle-row ; under “Keyboard layout › 26-key”</string>
+    <string name="settings_aux_qwerty_jump">Keyboard layout › 26-key</string>
+    <string name="settings_aux_chip_title">Show “Aux” button in candidates</string>
+    <string name="settings_aux_chip_summary">Show a dedicated “Aux” button on the candidate bar while composing pinyin to enter shape codes or open the stroke/tone pad</string>
+
+    <!-- ExternalGlideSettings -->
+    <string name="settings_input_external_glide_off">No glide</string>
+    <string name="settings_input_external_glide_title"><xliff:g id="name">%1$s</xliff:g> glide</string>
+    <string name="settings_input_external_glide_summary_on">Imported scheme; choose the pinyin rules it uses</string>
+    <string name="settings_input_external_glide_summary_off">Imported scheme; turn on “Chinese glide typing” first</string>
+    <string name="settings_input_external_glide_hint">Choose the pinyin rules matching this scheme to avoid glide errors.</string>
+
+    <!-- InputExperienceSettings & CornerHintVisibilitySettings -->
+    <string name="settings_input_common_title">Common input</string>
+    <string name="settings_input_collapse_named">Collapse <xliff:g id="title">%1$s</xliff:g></string>
+    <string name="settings_input_expand_named">Expand <xliff:g id="title">%1$s</xliff:g></string>
+    <string name="settings_input_symbols_swipe_title">Swipe up/down for symbols</string>
+    <string name="settings_input_symbols_swipe_on">Swipe keys up or down to enter corner symbols and digits</string>
+    <string name="settings_input_symbols_swipe_off">Off: hint symbols aren\'t typed or shown</string>
+    <string name="settings_input_corner_choice_swipe">Swipe input</string>
+    <string name="settings_input_corner_choice_bubble">Swipe + letter bubble</string>
+    <string name="settings_input_corner_choice_long">Hold input</string>
+    <string name="settings_input_corner_note_swipe">Swipe to enter corner symbols on release.</string>
+    <string name="settings_input_corner_note_bubble">Hold letters for case variants and tones; 9-key shows uppercase, digits, and lowercase.</string>
+    <string name="settings_input_corner_note_long_glide">Hold to pop up upper/lower corners: release for upper, slide right one cell for lower. Hold 9-key for digits.</string>
+    <string name="settings_input_corner_note_long_plain">Hold to enter upper corner symbol. Hold 9-key for digits.</string>
+    <string name="settings_input_corner_hidden_note_suffix">Hidden corner symbols can still be entered.</string>
+    <string name="settings_input_corner_lock_t9">: 9-key switches to hold for digits and corners</string>
+    <string name="settings_input_corner_lock_all">: corner symbols switch to hold</string>
+    <string name="settings_input_long_press_label">Hold duration: <xliff:g id="seconds">%1$s</xliff:g> s</string>
+    <string name="settings_input_long_press_note_with_corner">Corner hold <xliff:g id="corners">%1$s</xliff:g> s, letter long-press list <xliff:g id="letters">%2$s</xliff:g> s, 9-key digits <xliff:g id="digits">%3$s</xliff:g> s. Applies to all keyboards; delete repeat, space, candidates, and toolbar have separate timings</string>
+    <string name="settings_input_long_press_note_plain">Letter long-press list <xliff:g id="letters">%1$s</xliff:g> s, 9-key digits <xliff:g id="digits">%2$s</xliff:g> s. Applies to all keyboards; delete repeat, space, candidates, and toolbar have separate timings</string>
+    <string name="settings_input_reverse_swipe_title">Reverse vertical swipes</string>
+    <string name="settings_input_reverse_swipe_summary">Swipe up for top hint, down for bottom hint; delete key reversed too</string>
+    <string name="settings_input_swipe_distance_hint">Adjust corner swipe distance and letter/flick distance in “Keys and gestures › Keyboard slide”.</string>
+    <string name="settings_input_swipe_distance_jump">Keys and gestures › Keyboard slide</string>
+    <string name="settings_input_corner_hints_title">Corner symbols on keys</string>
+    <string name="settings_input_corner_hints_disabled">“Swipe up/down for symbols” is off</string>
+    <string name="settings_input_corner_hints_both_desc">Show both top-right and bottom-left symbols</string>
+    <string name="settings_input_corner_hints_up_desc">Show top-right symbol only</string>
+    <string name="settings_input_corner_hints_down_desc">Show bottom-left symbol only</string>
+    <string name="settings_input_corner_hints_none_desc">Main label only; swiping still enters symbols</string>
+    <string name="settings_input_corner_hints_both">Both</string>
+    <string name="settings_input_corner_hints_up">Top only</string>
+    <string name="settings_input_corner_hints_down">Bottom only</string>
+    <string name="settings_input_corner_hints_none">Off</string>
+
+    <string name="settings_input_swipe_delete_title">Swipe sideways to delete</string>
+    <string name="settings_input_swipe_delete_summary">Hold Delete and slide left or right to delete continuously</string>
+    <string name="settings_input_delete_speed_label">Hold delete speed: <xliff:g id="speed">%1$s</xliff:g></string>
+    <string name="settings_input_delete_speed_summary">Repeat speed while holding Delete</string>
+    <string name="settings_input_delete_speed_slow">Slow</string>
+    <string name="settings_input_delete_speed_slower">Slower</string>
+    <string name="settings_input_delete_speed_faster">Faster</string>
+    <string name="settings_input_delete_speed_fast">Fast</string>
+    <string name="settings_input_reverse_delete_title">Reverse delete swipes only</string>
+    <string name="settings_input_reverse_delete_summary">Reverse vertical swipes on Delete without changing corner symbols</string>
+    <string name="settings_input_clear_swipe_pct_label">Clear swipe distance: <xliff:g id="value">%1$s</xliff:g></string>
+    <string name="settings_input_clear_swipe_pct_value"><xliff:g id="pct">%1$d</xliff:g>%%</string>
+    <string name="settings_input_clear_swipe_summary">Swipe distance required for Delete to clear</string>
+    <string name="settings_input_clear_composing_title">Clear whole field while composing</string>
+    <string name="settings_input_clear_composing_summary">Swiping Delete to clear while composing also clears the text field</string>
+    <string name="settings_input_clear_before_summary">Keep text after the cursor when clearing</string>
+    <string name="settings_input_delete_skips_assoc_summary">With predictions showing, Backspace deletes text right away</string>
+    <string name="settings_input_delete_skips_assoc_disabled">Inactive while “Smart prediction” is off.</string>
+    <string name="settings_input_delete_recovery_title">Homophones after deleting</string>
+    <string name="settings_input_delete_recovery_summary">Briefly show homophones after deleting a single Chinese character</string>
+
+    <string name="settings_input_flick_disc_title">Flick direction disc</string>
+    <string name="settings_input_flick_disc_summary">Show direction disc above the key when flicking</string>
+    <string name="settings_input_kana_hints_title">Kana direction hints</string>
+    <string name="settings_input_kana_hints_summary">Show directional kana around Japanese 9-key keys</string>
+    <string name="settings_input_edge_exclusion_title">Edge keys block back gesture</string>
+    <string name="settings_input_edge_exclusion_on">Disables system edge back swipe along keyboard sides</string>
+    <string name="settings_input_edge_exclusion_unsupported">Requires Android 10 or later</string>
+
+    <string name="settings_input_space_hold_title">Hold space</string>
+    <string name="settings_input_space_action_cursor">Move cursor</string>
+    <string name="settings_input_space_action_repeat">Repeat spaces</string>
+    <string name="settings_input_space_action_voice">Voice toggle</string>
+    <string name="settings_input_space_voice_lock">Available after turning on “Speech to text”</string>
+    <string name="settings_input_voice_swipe_cancel_title">Swipe up to cancel</string>
+    <string name="settings_input_voice_swipe_cancel_summary">Slide up and release while speaking to discard</string>
+    <string name="settings_input_keyboard_swipe_cursor_title">Swipe key area for cursor</string>
+    <string name="settings_input_keyboard_swipe_cursor_summary">Swipe sideways on keys (including Space) to move cursor; hold Shift and swipe to select</string>
+    <string name="settings_input_keyboard_swipe_space_lock">Hold Space moves cursor; switch it to Repeat spaces or Voice toggle above first</string>
+    <string name="settings_input_bottom_lift_cursor_title">Swipe bottom gap for cursor</string>
+    <string name="settings_input_bottom_lift_cursor_summary">After adding bottom spacing in “Keyboard size &amp; position”, swipe sideways there to move cursor; hold Shift to select</string>
+    <string name="settings_input_cursor_step_haptic_title">Vibrate when moving cursor</string>
+    <string name="settings_input_cursor_step_haptic_summary">Vibrate once per character moved</string>
+    <string name="settings_input_cursor_step_sound_title">Key sound when moving cursor</string>
+    <string name="settings_input_cursor_step_sound_summary">Play click per character moved</string>
+
+    <string name="settings_input_space_hold_action_repeat">type repeated spaces</string>
+    <string name="settings_input_space_hold_action_voice">talk</string>
+    <string name="settings_input_space_hold_slider_label">Hold Space to <xliff:g id="action">%1$s</xliff:g> after: <xliff:g id="sec">%2$s</xliff:g> s</string>
+    <string name="settings_input_cursor_swipe_lines_label">Center to screen edge moves: <xliff:g id="lines">%1$s</xliff:g> lines</string>
+    <string name="settings_input_cursor_swipe_lines_summary">Based on text field width</string>
+    <string name="settings_input_cursor_step_dp_label">Cursor step distance: level <xliff:g id="dp">%1$d</xliff:g> (about <xliff:g id="mm">%2$s</xliff:g> mm)</string>
+    <string name="settings_input_cursor_step_dp_summary">Smaller is more sensitive</string>
+    <string name="settings_input_lang_key_title">Hold language key</string>
+    <string name="settings_input_lang_key_ime_summary">Opens the system keyboard picker; tap the key to cycle languages</string>
+    <string name="settings_input_lang_key_list_summary">Opens the language list</string>
+    <string name="settings_input_lang_key_ime_chip">Keyboards</string>
+    <string name="settings_input_lang_key_list_chip">Languages</string>
+    <string name="settings_input_lang_key_hold_sec">Opens after holding <xliff:g id="sec">%1$s</xliff:g> s</string>
+    <string name="settings_input_symbol_ctrl_hold_label">Hold symbol key for Ctrl: <xliff:g id="sec">%1$s</xliff:g> s</string>
+    <string name="settings_input_symbol_ctrl_hold_summary">Hold !@# for the selected time to activate Ctrl</string>
+
+    <string name="settings_input_hw_pause_label">Handwriting pause: <xliff:g id="sec">%1$s</xliff:g> s</string>
+    <string name="settings_input_hw_pause_summary">Recognize after pausing this long</string>
+    <string name="settings_input_hw_live_summary">Recognize after every stroke without pausing</string>
+    <string name="settings_input_hw_formula_title">Formula delimiters</string>
+    <string name="settings_input_hw_formula_summary">Delimiters added around committed formulas</string>
+    <string name="settings_input_hw_formula_missing">Available after downloading the formula model in “Handwriting › Installed handwriting models”.</string>
+    <string name="settings_input_hw_formula_missing_jump">Handwriting › Installed handwriting models</string>
+    <string name="settings_input_formula_none">None</string>
+
+    <string name="settings_input_key_text_size_label">Key label size: <xliff:g id="pct">%1$d</xliff:g>%%</string>
+    <string name="settings_input_key_text_sample">a b c  A B C  pinyin</string>
+    <string name="settings_input_blind_title">Touch typing mode</string>
+    <string name="settings_input_blind_summary">Hide letters, digits and hints; keep function keys</string>
+    <string name="settings_input_key_case_title">Key label case</string>
+    <string name="settings_input_key_case_lower">Lowercase</string>
+    <string name="settings_input_key_case_upper">Uppercase</string>
+    <string name="settings_input_key_case_zh_upper">Chinese uppercase</string>
+    <string name="settings_input_key_case_note">Only changes key cap display, not typed output</string>
+
+    <string name="settings_input_slide_section">Keyboard slide</string>
+    <string name="settings_input_symbol_swipe_dp_label">Corner &amp; action swipe distance: <xliff:g id="dp">%1$d</xliff:g> dp</string>
+    <string name="settings_input_symbol_swipe_dp_summary">Swipe distance for corner symbols and key actions on 26-key, 14-key, and 9-key</string>
+    <string name="settings_input_letter_swipe_dp_label">Letter swipe &amp; flick distance: <xliff:g id="dp">%1$d</xliff:g> dp</string>
+    <string name="settings_input_letter_swipe_dp_summary">Distance for merged-key left/right swipe, 9-key flick, and Japanese kana flick</string>
+    <string name="settings_input_slide_corner_title">Corner symbols</string>
+    <string name="settings_input_slide_corner_summary">Swipe keys up or down for corner symbols; keys with glide or handwriting use hold instead</string>
+    <string name="settings_input_slide_fourteen_title">Merged-key left/right swipe</string>
+    <string name="settings_input_slide_fourteen_summary">Swipe left or right on 14-key and merged keys for each letter alongside vertical corner swipes</string>
+    <string name="settings_input_slide_flick_title">Flick typing</string>
+    <string name="settings_input_slide_flick_summary">Swipe up, down, left, or right on 9-key to pick letters and hold for digits</string>
+    <string name="settings_input_slide_glide_summary">Glide across keys to enter whole words; configure English, Chinese 26-key, and 9-key in “Keyboard layout › Glide typing”</string>
+    <string name="settings_input_glide_jump">Keyboard layout › Glide typing</string>
+    <string name="settings_input_slide_stroke_summary">Draw strokes on the keyboard while typing pinyin to filter candidates; idle corner swipes and handwriting stay active</string>
+    <string name="settings_input_slide_handwriting_title">Keyboard handwriting</string>
+    <string name="settings_input_slide_handwriting_summary">Handwrite directly on idle Chinese 26-key letters while taps still type letters; works alongside English glide and stroke assist</string>
+
+    <string name="settings_input_locked_by">Locked by “<xliff:g id="by">%1$s</xliff:g>”</string>
+    <string name="settings_input_lock_by_t9_glide">9-key glide typing</string>
+    <string name="settings_input_lock_by_corner_long">Corner symbol input: Hold input</string>
+    <string name="settings_input_lock_by_shift_split">Shift key syllable split</string>
+    <string name="settings_input_lock_by_t9_zero">9-key and 14-key › Swipe up Space for 0</string>
+    <string name="settings_input_lock_by_voice_swipe_cancel">Hold space › Swipe up to cancel</string>
+
+    <string name="settings_input_long_press_title">Long-press time</string>
+    <string name="settings_input_long_press_bubble_title">Hold for letter popup</string>
+    <string name="settings_input_delete_speed_title">Hold-to-delete speed</string>
+    <string name="settings_input_clear_swipe_title">Clear swipe distance</string>
+    <string name="settings_input_space_hold_duration_title">How long to hold space</string>
+    <string name="settings_input_cursor_swipe_lines_title">Lines moved from center to edge</string>
+    <string name="settings_input_cursor_step_distance_title">Distance per character of cursor movement</string>
+    <string name="settings_input_symbol_ctrl_hold_title">Hold time for the symbol key to become Ctrl</string>
+    <string name="settings_input_hw_pause_title">Handwriting pause to recognize</string>
+    <string name="settings_input_key_text_size_title">Key label size</string>
+    <string name="settings_input_symbol_swipe_distance_title">Corner symbol &amp; action swipe distance</string>
+    <string name="settings_input_letter_swipe_distance_title">Letter swipe &amp; flick distance</string>
+    <string name="settings_input_swipe_up">swipe up</string>
+    <string name="settings_input_swipe_down">swipe down</string>
+</resources>

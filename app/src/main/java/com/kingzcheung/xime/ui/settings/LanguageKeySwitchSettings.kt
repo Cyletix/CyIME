@@ -8,17 +8,18 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.settings.InputMode
 import com.kingzcheung.xime.settings.LanguageSwitchMode
@@ -66,46 +67,59 @@ internal fun LanguageKeySwitchSettings(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val searchRequest = SettingsSearchFocus.request
     LaunchedEffect(searchRequest) {
-        if (searchRequest != null && "语言键切换方式" in searchRequest.keys) expanded = true
+        if (searchRequest != null && (SettingsAnchors.LanguageKeySwitch in searchRequest.keys || "语言键切换方式" in searchRequest.keys)) expanded = true // i18n-allow
     }
-    val summary = if (!pairMode) "按已启用语言顺序循环切换"
-        else "${pairFirst?.displayName ?: "当前语言"} ↔ ${pairPartner.displayName}"
-    Surface(modifier = Modifier.settingsSearchAnchor("语言键切换方式").testTag("language-key-switch-settings"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+    val currentLangLabel = stringResource(R.string.settings_language_key_switch_current)
+    val summary = if (!pairMode) stringResource(R.string.settings_language_key_switch_cycle_title)
+    else stringResource(
+        R.string.settings_language_key_switch_pair_summary,
+        pairFirst?.let { stringResource(it.displayNameRes()) } ?: currentLangLabel,
+        stringResource(pairPartner.displayNameRes()),
+    )
+    Surface(modifier = Modifier.settingsSearchAnchor(SettingsAnchors.LanguageKeySwitch).testTag("language-key-switch-settings"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(16.dp)
             .testTag("settings-fold:语言键切换方式"), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("语言键切换方式", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.settings_language_key_switch_title), style = MaterialTheme.typography.titleSmall)
                 Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = if (expanded) "收起语言键切换方式" else "展开语言键切换方式")
+                contentDescription = stringResource(
+                    if (expanded) R.string.settings_language_key_switch_collapse_desc
+                    else R.string.settings_language_key_switch_expand_desc
+                ))
         }
         if (expanded) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (pairMode && pairFirst == null) "点语言键切换，长按打开语言列表。从列表换到德语、俄语这类字母语言后，点语言键回到排第一的语言"
-                else "点语言键切换，长按打开语言列表",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(
+                    if (pairMode && pairFirst == null) R.string.settings_language_key_switch_tip_current
+                    else R.string.settings_language_key_switch_tip
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Column(Modifier.selectableGroup()) {
-                SwitchModeRow("pair", "两种语言互切(默认)", pairMode) {
+                SwitchModeRow("pair", stringResource(R.string.settings_language_key_switch_pair_title), pairMode) {
                     if (!pairMode) save(LanguageSwitchPreferences.pair(pairFirst, pairPartner))
                 }
-                SwitchModeRow(LanguageSwitchMode.CYCLE.id, "按已启用语言顺序循环切换", !pairMode) {
+                SwitchModeRow(LanguageSwitchMode.CYCLE.id, stringResource(R.string.settings_language_key_switch_cycle_title), !pairMode) {
                     save(options.copy(mode = LanguageSwitchMode.CYCLE))
                 }
             }
             if (pairMode) {
-                Text("第一种", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.settings_language_key_switch_first_label), style = MaterialTheme.typography.labelLarge)
                 // 只列已开启、方案准备好的语言；「当前语言」就是原来的默认，跟着正在用的语言走。
                 LanguagePairChoices("first", listOf<InputLanguage?>(null) + nativeLanguages, pairFirst) {
                     save(LanguageSwitchPreferences.pair(it, pairPartner))
                 }
-                Text("另一种", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.settings_language_key_switch_second_label), style = MaterialTheme.typography.labelLarge)
                 // 第一种是「当前语言」时只能和英文互切：当前语言就是另一种时没法再切。
                 LanguagePairChoices("partner", listOf<InputLanguage?>(InputLanguage.ENGLISH) +
                     (if (pairFirst == null) emptyList() else nativeLanguages.filter { it != pairFirst }), pairPartner) {
                     save(LanguageSwitchPreferences.pair(pairFirst, it))
                 }
-                if (nativeLanguages.isEmpty()) Text("先在上面打开其他语言。",
+                if (nativeLanguages.isEmpty()) Text(stringResource(R.string.settings_language_key_switch_need_other),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -126,6 +140,7 @@ private fun SwitchModeRow(tag: String, title: String, selected: Boolean, onSelec
 @Composable
 private fun LanguagePairChoices(tag: String, languages: List<InputLanguage?>, selected: InputLanguage?,
     onSelect: (InputLanguage?) -> Unit) {
+    val currentLabel = stringResource(R.string.settings_language_key_switch_current)
     Column(Modifier.selectableGroup()) {
         for (language in languages) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -133,7 +148,8 @@ private fun LanguagePairChoices(tag: String, languages: List<InputLanguage?>, se
                 .selectable(selected == language, role = Role.RadioButton) { onSelect(language) },
                 verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = selected == language, onClick = null)
-                Text(language?.displayName ?: "当前语言", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(language?.let { stringResource(it.displayNameRes()) } ?: currentLabel,
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             }
         }
     }

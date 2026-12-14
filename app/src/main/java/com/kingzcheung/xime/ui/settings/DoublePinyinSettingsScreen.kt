@@ -11,12 +11,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.twotone.ContentCut
 import androidx.compose.material.icons.twotone.Keyboard
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.DoublePinyinScheme
 import com.kingzcheung.xime.settings.DoublePinyinSchemes
 import com.kingzcheung.xime.settings.CustomKeyboardLayouts
@@ -53,8 +54,9 @@ internal fun DoublePinyinRawPreeditToggle() {
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    SettingsToggleItem(Icons.TwoTone.Keyboard, "双拼编码显示全拼",
-        "编码显示成全拼，如 shuang pin",
+    SettingsToggleItem(Icons.TwoTone.Keyboard, R.string.settings_dp_raw_preedit_title,
+        R.string.settings_dp_raw_preedit_summary,
+        searchKey = SettingsAnchors.DpRawPreedit,
         checked = enabled, onCheckedChange = { on ->
             SpellingPatches.setDoublePinyinRawPreedit(context, !on)
             enabled = on
@@ -80,14 +82,19 @@ fun DoublePinyinSettingsContent(onBack: () -> Unit) {
     fun edit(scheme: DoublePinyinScheme) { draft = scheme; original = scheme; picked = null; message = "" }
     fun copyOf(scheme: DoublePinyinScheme): DoublePinyinScheme {
         val names = schemes.map { it.name }.toSet()
-        val name = generateSequence(1) { it + 1 }.map { if (it == 1) "我的双拼" else "我的双拼 $it" }.first { it !in names }
+        val name = generateSequence(1) { it + 1 }.map {
+            if (it == 1) context.getString(R.string.settings_dp_copy_default_name)
+            else context.getString(R.string.settings_dp_copy_numbered_name, it)
+        }.first { it !in names }
         return DoublePinyinScheme.fresh(scheme, name)
     }
     fun back() { if (draft != null && draft != original) discard = true else if (draft != null) draft = null else onBack() }
     BackHandler { back() }
     LaunchedEffect(Unit) {
         runCatching { withContext(Dispatchers.IO) { DoublePinyinSchemes.all(context) } }
-            .onSuccess { schemes = it }.onFailure { message = "无法读取双拼方案：${it.message}" }
+            .onSuccess { schemes = it }.onFailure {
+                message = context.getString(R.string.settings_dp_load_failed, it.message.orEmpty())
+            }
         enabled = withContext(Dispatchers.IO) { SchemaManager.getEnabledSchemas(context).toSet() }
     }
     // 「在方案栏显示」「九键版本」的开关自动应用（SchemaChangeApplier）；应用完在这里说结果，没生效的写出原因。
@@ -96,13 +103,16 @@ fun DoublePinyinSettingsContent(onBack: () -> Unit) {
             val (shown, problems) = withContext(Dispatchers.IO) {
                 val ids = SchemaManager.getEnabledSchemas(context).filter { DoublePinyinSchemes.find(it) != null }
                 ids to com.kingzcheung.xime.rime.RimeConfigHelper.schemaProblems(context).filterKeys { it in ids }
-                    .mapKeys { (id, _) -> SchemaManager.getSchemaDisplayName(context, id) ?: id }
             }
             message = when {
-                !usable -> "没有应用成功，原因见「已安装的方案」"
-                problems.isNotEmpty() -> problems.entries.joinToString("；") { (name, reason) -> "${name}没生效：$reason" }
-                shown.isNotEmpty() -> "已应用，可在「语言与方案」的方案一栏选择"
-                else -> "已应用"
+                !usable -> context.getString(R.string.settings_dp_apply_failed_hint)
+                problems.isNotEmpty() -> problems.entries.joinToString("；") { (id, problem) ->
+                    context.getString(R.string.settings_dp_schema_not_effective,
+                        SchemaManager.getSchemaDisplayName(context, id) ?: id,
+                        com.kingzcheung.xime.ui.settings.schemaProblemText(context, problem, id))
+                }
+                shown.isNotEmpty() -> context.getString(R.string.settings_dp_applied_choose_hint)
+                else -> context.getString(R.string.settings_dp_applied)
             }
         }
     }
@@ -111,13 +121,15 @@ fun DoublePinyinSettingsContent(onBack: () -> Unit) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key != CustomKeyboardLayouts.STATUS) return@OnSharedPreferenceChangeListener
             val status = prefs.getString(key, "").orEmpty()
-            message = if (status.startsWith("已保存，但应用失败")) status
-                else if (status.startsWith("布局已应用")) "已应用，可在「语言与方案」的方案一栏选择" else status
+            message = if (status.startsWith("已保存，但应用失败")) status // i18n-allow
+                else if (status.startsWith("布局已应用")) context.getString(R.string.settings_dp_applied_choose_hint) else status // i18n-allow
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    KeyboardSettingsScaffold(if (draft == null) "双拼方案" else "编辑双拼方案", { if (!busy) back() },
+    KeyboardSettingsScaffold(
+        stringResource(if (draft == null) R.string.settings_language_double_pinyin_title else R.string.settings_dp_edit_title),
+        { if (!busy) back() },
         preview = draft == null, example = com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Example.DoublePinyin,
         modifier = Modifier.testTag("double-pinyin-settings")) { modifier ->
         Column(modifier.then(if (draft != null) Modifier.imePadding() else Modifier).settingsVerticalScroll()
@@ -125,43 +137,60 @@ fun DoublePinyinSettingsContent(onBack: () -> Unit) {
             val current = draft
             val keyboardPrefs = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences()
             if (current == null) {
-                SettingsJumpText("在「语言与方案」里切换双拼。内置方案可以复制后改键位。",
-                    jumps = listOf("语言与方案"),
+                SettingsJumpText(
+                    R.string.settings_dp_intro,
+                    jumps = listOf(JumpSpec(R.string.item_languages_title, SettingsAnchors.HomeLanguages)),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 // 双拼键位提示 11-01 搬到「主题与外观 › 角标与气泡」，和上下角标放一起；这里只指路。
-                SettingsNote("键盘上的双拼键位提示在「主题与外观 › 角标与气泡」", jumps = listOf("主题与外观 › 角标与气泡"))
+                SettingsNote(
+                    R.string.settings_dp_hints_note,
+                    jumps = listOf(JumpSpec(R.string.settings_dp_hints_jump, SettingsAnchors.HomeTheme)),
+                )
                 // 双拼简拼（别人提的需求，用户 11-02 转述）：默认关，所有双拼 26 键方案共用；改完在后台写拼写补丁再重新部署。
                 var abbreviation by remember { mutableStateOf(SpellingPatches.doublePinyinAbbreviation(context)) }
-                Column(Modifier.settingsSearchAnchor("双拼简拼")) {
-                    SettingsSection(title = "通用") {
-                        SettingsToggleItem(Icons.TwoTone.ContentCut, "双拼简拼",
-                            "只打声母也出词，如 wxzf 出“微信支付”",
-                            checked = abbreviation, onCheckedChange = { on ->
-                                SpellingPatches.setDoublePinyinAbbreviation(context, on)
-                                abbreviation = on
-                                scope.launch(Dispatchers.IO) { runCatching { SpellingPatches.apply(context) } }
-                            }, costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.DOUBLE_PINYIN_ABBREVIATION)
-                        DoublePinyinAbbreviationLegend(abbreviation)
-                        DoublePinyinRawPreeditToggle()
-                    }
+                SettingsSection(
+                    titleRes = R.string.settings_dp_general_section,
+                    searchKey = SettingsAnchors.DpGeneralSection,
+                ) {
+                    SettingsToggleItem(Icons.TwoTone.ContentCut, R.string.settings_dp_abbr_title,
+                        R.string.settings_dp_abbr_summary,
+                        searchKey = SettingsAnchors.DpAbbreviation,
+                        checked = abbreviation, onCheckedChange = { on ->
+                            SpellingPatches.setDoublePinyinAbbreviation(context, on)
+                            abbreviation = on
+                            scope.launch(Dispatchers.IO) { runCatching { SpellingPatches.apply(context) } }
+                        }, costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.DOUBLE_PINYIN_ABBREVIATION)
+                    DoublePinyinAbbreviationLegend(abbreviation)
+                    DoublePinyinRawPreeditToggle()
                 }
                 // 辅助码 12-01 搬到「语言与方案 › 辅助码」（声调、笔画、形码一页，全拼也能用）；这里只指路。
-                SettingsNote("辅助码（形码、笔画、声调）在「语言与方案 › 辅助码」", jumps = listOf("语言与方案 › 辅助码"))
+                SettingsNote(
+                    R.string.settings_dp_aux_note,
+                    jumps = listOf(JumpSpec(R.string.settings_dp_aux_jump, SettingsAnchors.LanguageAuxCode)),
+                )
                 Button(onClick = { edit(copyOf(DoublePinyinScheme.FLYPY)) }, enabled = !busy,
-                    modifier = Modifier.testTag("double-pinyin-new")) { Text("新建双拼方案") }
+                    modifier = Modifier.testTag("double-pinyin-new")) { Text(stringResource(R.string.settings_dp_new_action)) }
                 schemes.forEach { scheme ->
                     val custom = DoublePinyinSchemes.isCustom(scheme.id)
-                    SettingsSection(title = scheme.name) {
+                    SettingsSection(title = scheme.name, searchKey = "double_pinyin_${scheme.id}") {
                         Column(Modifier.padding(16.dp).testTag("double-pinyin:${scheme.id}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text((if (custom) "自定义" else "内置") + " · “双拼”打作 ${scheme.preview()}" +
-                                scheme.collisions().size.let { if (it > 0) " · $it 组同码" else "" },
+                            val kindText = stringResource(if (custom) R.string.settings_dp_kind_custom else R.string.settings_dp_kind_builtin)
+                            val exampleText = stringResource(R.string.settings_dp_preview_example, scheme.preview())
+                            val collisionText = scheme.collisions().size.let {
+                                if (it > 0) stringResource(R.string.settings_dp_collisions_suffix, it) else ""
+                            }
+                            Text("$kindText · $exampleText$collisionText",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             DoublePinyinKeyMap(scheme)
                             // 九键没有分号键：ing 在分号上的方案（微软双拼）分号和 L 同在 5 键。
                             // 自带键盘的乱序十七只有 17 键这一种，没有九键版本。
-                            listOfNotNull(Triple(scheme.id, "在方案栏显示", "在「语言与方案」里可以选它"),
-                                Triple(DoublePinyinScheme.t9Id(scheme.id), "九键版本", "在九键上用${scheme.name}").takeIf { scheme.ownLayout == null }
+                            listOfNotNull(
+                                Triple(scheme.id, stringResource(R.string.settings_dp_show_in_bar_title),
+                                    stringResource(R.string.settings_dp_show_in_bar_summary)),
+                                Triple(DoublePinyinScheme.t9Id(scheme.id), stringResource(R.string.settings_dp_t9_version_title),
+                                    stringResource(R.string.settings_dp_t9_version_summary, scheme.name)).takeIf { scheme.ownLayout == null },
                             ).forEach { (id, title, subtitle) ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
@@ -176,8 +205,15 @@ fun DoublePinyinSettingsContent(onBack: () -> Unit) {
                                                 runCatching { withContext(Dispatchers.IO) {
                                                     DoublePinyinSchemes.setEnabled(context, id, on)
                                                     SchemaManager.getEnabledSchemas(context).toSet()
-                                                } }.onSuccess { enabled = it; message = if (on) "已打开，正在应用" else "已从方案栏隐藏" }
-                                                    .onFailure { message = "设置失败：${it.message}" }
+                                                } }.onSuccess {
+                                                    enabled = it
+                                                    message = context.getString(
+                                                        if (on) R.string.settings_dp_enabled_applying
+                                                        else R.string.settings_dp_hidden_from_bar
+                                                    )
+                                                }.onFailure {
+                                                    message = context.getString(R.string.settings_dp_set_failed, it.message.orEmpty())
+                                                }
                                                 busy = false
                                             }
                                         })
@@ -187,13 +223,19 @@ fun DoublePinyinSettingsContent(onBack: () -> Unit) {
                             // 和「Shift 键分词」互锁：打字时都要占 Shift 键（InputGestureLocks）。
                             val ingLock = com.kingzcheung.xime.ui.keyboard.InputGestureLocks.lockFor(keyboardPrefs, com.kingzcheung.xime.ui.keyboard.InputGestureLock.Option.SEMICOLON_ON_SHIFT, true)
                                 ?.takeIf { !keyboardPrefs.doublePinyinSemicolonOnShift }
-                            if (scheme.usesSemicolon) Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (scheme.usesSemicolon) Row(
+                                Modifier.settingsSearchAnchor(SettingsAnchors.DpSemicolonOnShift),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("ing 放在 Shift 键上", style = MaterialTheme.typography.bodyLarge)
-                                    Text("打了声母后 Shift 键变成 ing",
+                                    Text(stringResource(R.string.settings_dp_ing_shift_title), style = MaterialTheme.typography.bodyLarge)
+                                    Text(stringResource(R.string.settings_dp_ing_shift_summary),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (ingLock != null) SettingsLockNote(ingLock.message)
+                                    if (ingLock != null) {
+                                        val (lockMsg, lockJumps) = localizedLockMessage(ingLock)
+                                        SettingsLockNote(lockMsg, lockJumps)
+                                    }
                                 }
                                 Switch(keyboardPrefs.doublePinyinSemicolonOnShift, enabled = !busy && ingLock == null, colors = settingsSwitchColors(),
                                     modifier = Modifier.testTag("double-pinyin-semicolon-on-shift:${scheme.id}"),
@@ -201,30 +243,34 @@ fun DoublePinyinSettingsContent(onBack: () -> Unit) {
                             }
                             if (scheme.usesSemicolon) {
                                 SemicolonOnShiftLegend(keyboardPrefs.doublePinyinSemicolonOnShift)
-                                SettingsJumpText("未放到 Shift 键时，26 键默认开启「键盘布局 › 26 键」中的中排显示分号键。",
-                                    jumps = listOf("键盘布局 › 26 键"),
+                                SettingsJumpText(
+                                    R.string.settings_dp_semicolon_note,
+                                    jumps = listOf(JumpSpec(R.string.settings_aux_qwerty_jump, "26 键")), // i18n-allow
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             Row {
-                                if (custom) TextButton(onClick = { edit(scheme) }, enabled = !busy) { Text("编辑") }
+                                if (custom) TextButton(onClick = { edit(scheme) }, enabled = !busy) { Text(stringResource(R.string.common_action_edit)) }
                                 // 乱序十七的普通声母也换了键，键位表编辑器只能改翘舌声母和韵母，复制出来就不是它了。
                                 if (scheme.ownLayout == null)
-                                    TextButton(onClick = { edit(copyOf(scheme)) }, enabled = !busy) { Text(if (custom) "复制" else "复制修改") }
-                                if (custom) TextButton(onClick = { deleteId = scheme.id }, enabled = !busy) { Text("删除") }
+                                    TextButton(onClick = { edit(copyOf(scheme)) }, enabled = !busy) {
+                                        Text(stringResource(if (custom) R.string.common_action_copy else R.string.settings_dp_copy_edit_action))
+                                    }
+                                if (custom) TextButton(onClick = { deleteId = scheme.id }, enabled = !busy) { Text(stringResource(R.string.common_action_delete)) }
                             }
                         }
                     }
                 }
             } else {
-                SettingsSection(title = "方案名称") {
+                SettingsSection(titleRes = R.string.settings_dp_name_label, searchKey = "double_pinyin_edit_name") {
                     OutlinedTextField(value = current.name, onValueChange = { draft = current.copy(name = it.take(32)) },
-                        label = { Text("方案名称") }, singleLine = true, enabled = !busy,
+                        label = { Text(stringResource(R.string.settings_dp_name_label)) }, singleLine = true, enabled = !busy,
                         modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("double-pinyin-name"))
                 }
-                SettingsSection(title = "键位") {
+                SettingsSection(titleRes = R.string.settings_dp_keys_section, searchKey = "double_pinyin_edit_keys") {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("选择声母或韵母，再点击要分配的按键。", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.settings_dp_keys_hint), style = MaterialTheme.typography.bodySmall)
                         DoublePinyinKeyMap(current, highlight = picked?.let { current.initials[it] ?: current.finals[it] }) { key ->
                             val item = picked ?: return@DoublePinyinKeyMap
                             draft = if (item in DoublePinyinScheme.SPECIAL_INITIALS) current.copy(initials = current.initials + (item to key))
@@ -238,13 +284,13 @@ fun DoublePinyinSettingsContent(onBack: () -> Unit) {
                                     label = { Text("${finalLabel(item)} · ${key?.uppercaseChar() ?: "?"}") })
                             }
                         }
-                        Text("其他声母就在本字母键上。",
+                        Text(stringResource(R.string.settings_dp_plain_initials_note),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                SettingsSection(title = "零声母音节") {
+                SettingsSection(titleRes = R.string.settings_dp_zero_section, searchKey = "double_pinyin_edit_zero") {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("没有声母的音节，每个打两个字母。", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.settings_dp_zero_hint), style = MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             DoublePinyinScheme.ZERO_SYLLABLES.forEach { syllable ->
                                 OutlinedTextField(value = current.zero[syllable].orEmpty(), enabled = !busy, singleLine = true,
@@ -258,43 +304,73 @@ fun DoublePinyinSettingsContent(onBack: () -> Unit) {
                         }
                     }
                 }
-                val problems = current.copy(name = current.name.trim()).problems()
+                val trimmedDraft = current.copy(name = current.name.trim())
+                val problems = localizedProblems(trimmedDraft)
                 val collisions = current.collisions()
-                if (problems.isNotEmpty() || collisions.isNotEmpty()) SettingsSection(title = "检查") {
+                if (problems.isNotEmpty() || collisions.isNotEmpty()) SettingsSection(titleRes = R.string.settings_dp_check_section, searchKey = "double_pinyin_edit_check") {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         problems.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                        if (collisions.isNotEmpty()) Text("同码音节：" + collisions.entries.joinToString("；") { (code, syllables) ->
-                            "${code.uppercase()} = ${syllables.joinToString(" / ")}" }, style = MaterialTheme.typography.bodySmall)
+                        if (collisions.isNotEmpty()) {
+                            val detail = collisions.entries.joinToString("; ") { (code, syllables) ->
+                                "${code.uppercase()} = ${syllables.joinToString(" / ")}"
+                            }
+                            Text(stringResource(R.string.settings_dp_collisions_detail, detail), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
                 Button(modifier = Modifier.fillMaxWidth().testTag("double-pinyin-save"), enabled = !busy && problems.isEmpty(), onClick = {
-                    busy = true; message = "正在保存…"
+                    busy = true; message = context.getString(R.string.settings_dp_saving)
                     val saving = current.copy(name = current.name.trim())
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { DoublePinyinSchemes.save(context, saving); DoublePinyinSchemes.all(context) } }
                             .onSuccess { schemes = it; draft = null; enabled = enabled + saving.id
-                                message = "已保存，正在应用" }
-                            .onFailure { message = "保存失败：${it.message}" }
+                                message = context.getString(R.string.settings_dp_saved_applying) }
+                            .onFailure { message = context.getString(R.string.settings_dp_save_failed, it.message.orEmpty()) }
                         busy = false
                     }
-                }) { Text(if (busy) "保存中…" else "保存方案") }
+                }) { Text(stringResource(if (busy) R.string.settings_dp_saving_btn else R.string.settings_dp_save_action)) }
             }
             if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodyMedium)
         }
     }
-    if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("放弃未保存的修改？") },
-        confirmButton = { TextButton(onClick = { discard = false; draft = null }) { Text("放弃") } },
-        dismissButton = { TextButton(onClick = { discard = false }) { Text("继续编辑") } })
-    deleteId?.let { target -> AlertDialog(onDismissRequest = { deleteId = null }, title = { Text("删除此双拼方案？") },
-        text = { Text("只删除键位，不删词库。正在用的话会换回小鹤双拼。") },
+    if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text(stringResource(R.string.settings_dp_discard_title)) },
+        confirmButton = { TextButton(onClick = { discard = false; draft = null }) { Text(stringResource(R.string.settings_dp_discard_confirm)) } },
+        dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.settings_dp_discard_cancel)) } })
+    deleteId?.let { target -> AlertDialog(onDismissRequest = { deleteId = null }, title = { Text(stringResource(R.string.settings_dp_delete_title)) },
+        text = { Text(stringResource(R.string.settings_dp_delete_body)) },
         confirmButton = { TextButton(onClick = {
             deleteId = null; busy = true
             scope.launch {
                 runCatching { withContext(Dispatchers.IO) { DoublePinyinSchemes.delete(context, target); DoublePinyinSchemes.all(context) } }
-                    .onSuccess { schemes = it; message = "已删除" }.onFailure { message = "删除失败：${it.message}" }
+                    .onSuccess { schemes = it; message = context.getString(R.string.settings_extensions_model_deleted_short_toast) }
+                    .onFailure { message = context.getString(R.string.settings_dp_set_failed, it.message.orEmpty()) }
                 busy = false
             }
-        }) { Text("删除") } }, dismissButton = { TextButton(onClick = { deleteId = null }) { Text("取消") } }) }
+        }) { Text(stringResource(R.string.common_action_delete)) } }, dismissButton = { TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.common_action_cancel)) } }) }
+}
+
+@Composable
+private fun localizedProblems(scheme: DoublePinyinScheme): List<String> = buildList {
+    if (scheme.name.isBlank() || scheme.name.length > 32) add(stringResource(R.string.settings_dp_problem_name_len))
+    if (!scheme.id.matches(Regex("[a-z0-9_]+"))) add(stringResource(R.string.settings_dp_problem_bad_id))
+    for (initial in DoublePinyinScheme.SPECIAL_INITIALS) {
+        val key = scheme.initials[initial]
+        if (key == null || key !in 'a'..'z') {
+            add(stringResource(R.string.settings_dp_problem_initial_missing, initial))
+        } else if (DoublePinyinScheme.PLAIN_INITIALS.any { (scheme.plainInitials[it] ?: it) == key }) {
+            val upper = key.uppercaseChar().toString()
+            add(stringResource(R.string.settings_dp_problem_initial_conflict, initial, upper, upper))
+        }
+    }
+    if (DoublePinyinScheme.SPECIAL_INITIALS.mapNotNull { scheme.initials[it] }.toSet().size < DoublePinyinScheme.SPECIAL_INITIALS.size) {
+        add(stringResource(R.string.settings_dp_problem_distinct_specials))
+    }
+    DoublePinyinScheme.FINALS.filter { scheme.finals[it]?.let { key -> key in 'a'..'z' || key == ';' } != true }
+        .takeIf { it.isNotEmpty() }
+        ?.let { add(stringResource(R.string.settings_dp_problem_finals_missing, it.joinToString(", "))) }
+    DoublePinyinScheme.ZERO_SYLLABLES.filter { scheme.zero[it]?.matches(Regex("[a-z]{2}")) != true }
+        .takeIf { it.isNotEmpty() }
+        ?.let { add(stringResource(R.string.settings_dp_problem_zero_missing, it.joinToString(", "))) }
 }
 
 /**
@@ -324,13 +400,17 @@ internal fun DoublePinyinKeyMap(scheme: DoublePinyinScheme, highlight: Char? = n
                         val moved = scheme.plainInitials.filterValues { it == key }.keys.sorted().joinToString(" ")
                         val initial = listOfNotNull(special, moved.takeIf { it.isNotEmpty() }).joinToString(" ").ifEmpty { null }
                         val chosen = key == highlight
+                        val keyDesc = stringResource(
+                            R.string.settings_dp_key_desc,
+                            key.uppercaseChar().toString(),
+                            listOfNotNull(initial).plus(finals.map(::finalLabel)).joinToString(", "),
+                        )
                         Surface(shape = RoundedCornerShape(7.dp),
                             color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
                             border = BorderStroke(if (chosen) 2.dp else 1.dp,
                                 if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.width(slot).height(60.dp)
-                                .semantics { contentDescription = "${key.uppercaseChar()}键：" +
-                                    listOfNotNull(initial).plus(finals.map(::finalLabel)).joinToString("、") }
+                                .semantics { contentDescription = keyDesc }
                                 .then(if (onKey != null) Modifier.clickable { onKey(key) }.testTag("double-pinyin-key:$key") else Modifier)) {
                             Column(Modifier.padding(horizontal = 2.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {

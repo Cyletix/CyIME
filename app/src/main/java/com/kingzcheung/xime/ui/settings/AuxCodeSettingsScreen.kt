@@ -14,6 +14,7 @@ import androidx.compose.material.icons.twotone.GraphicEq
 import androidx.compose.material.icons.twotone.TouchApp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,11 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.service.AuxCodeController
 import com.kingzcheung.xime.settings.DoublePinyinSchemes
 import com.kingzcheung.xime.settings.SettingsPreferences
-import com.kingzcheung.xime.ui.i18n.Text
 import com.kingzcheung.xime.ui.keyboard.CursorGestureMode
 import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
 
@@ -68,36 +70,43 @@ internal fun AuxCodeSettingsContent(back: () -> Unit) {
     val hasDirectSource = hasShapeTable || stroke
     val hasGuidedSource = hasShapeTable || stroke || tone
     val cursorSlideLock = if (keyboardPrefs.cursorGesture == CursorGestureMode.KEYBOARD && !keyboardPrefs.strokeAssistSlide) {
-        "「滑动移动光标」已选为键盘滑动，需在「按键与手势」改回长按空格或关闭后才能用键盘滑动筛笔画"
+        stringResource(R.string.settings_aux_cursor_slide_lock)
     } else null
 
-    KeyboardSettingsScaffold("辅助码", back, preview = true, modifier = Modifier.testTag("aux-code-settings")) { modifier ->
+    KeyboardSettingsScaffold(stringResource(R.string.settings_language_aux_code_title), back, preview = true, modifier = Modifier.testTag("aux-code-settings")) { modifier ->
         Column(modifier.settingsVerticalScroll().padding(horizontal = 16.dp).padding(bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("字形、笔画与声调可各自独立开启，均不会自动显示「辅」键，所有辅助码均按正常字符逐键退格回删。独立四码音形方案（小鹤音形、五笔、仓颉）在「语言与方案」中直接启用，无需在此配置。",
+            Text(stringResource(R.string.settings_aux_intro),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            Column(Modifier.settingsSearchAnchor("形码")) {
-                SettingsSection(title = "字形辅助") {
+            Column(Modifier.settingsSearchAnchor(SettingsAnchors.AuxShapeTable)) {
+                SettingsSection(
+                    titleRes = R.string.settings_aux_shape_section,
+                    searchKey = SettingsAnchors.AuxShapeSection,
+                ) {
                     DoublePinyinAuxCodeSetting(keyboardPrefs)
                     HorizontalDivider()
-                    SettingsToggleItem(Icons.TwoTone.AutoAwesome, "双拼直接辅助",
-                        when {
-                            !direct || !hasDirectSource -> "关闭 · 不做无引导直接拆码"
-                            hasShapeTable -> "直接辅助 · 双拼两码后直接敲 1–2 键形码（如 xnld），切回全拼自动停用，不显示「辅」键"
-                            else -> "直接辅助 · 双拼两码后直接敲五笔画 hspnz，不显示「辅」键"
-                        },
+                    SettingsToggleItem(Icons.TwoTone.AutoAwesome, stringResource(R.string.settings_aux_direct_title),
+                        stringResource(
+                            when {
+                                !direct || !hasDirectSource -> R.string.settings_aux_direct_off
+                                hasShapeTable -> R.string.settings_aux_direct_shape
+                                else -> R.string.settings_aux_direct_stroke
+                            }
+                        ),
+                        searchKey = SettingsAnchors.AuxDirect,
                         checked = direct && hasDirectSource,
-                        lockMessage = if (!hasDirectSource) "请先选择形码表或开启笔画筛选" else null,
+                        lockMessage = if (!hasDirectSource) stringResource(R.string.settings_aux_direct_lock) else null,
                         onCheckedChange = { on ->
                             prefs.edit().putBoolean(AuxCodeController.AUTO_KEY, on).apply()
                             direct = on
                         })
                     HorizontalDivider()
-                    SettingsToggleItem(Icons.TwoTone.Abc, "大写字母输入形码",
-                        "全拼与双拼打拼音时用 Shift 或长按输入大写字母筛形码（如 xiaoLD、xnLD；开启后组词中按 Shift 不再直接切英文首字母），空闲与大写锁定仍正常输入英文",
+                    SettingsToggleItem(Icons.TwoTone.Abc, R.string.settings_aux_uppercase_title,
+                        R.string.settings_aux_uppercase_summary,
+                        searchKey = SettingsAnchors.AuxUppercase,
                         checked = uppercaseAux && hasShapeTable,
-                        lockMessage = if (!hasShapeTable) "请先选择形码表" else null,
+                        lockMessage = if (!hasShapeTable) stringResource(R.string.settings_aux_uppercase_lock) else null,
                         onCheckedChange = { on ->
                             prefs.edit().putBoolean(AuxCodeController.UPPERCASE_KEY, on).apply()
                             uppercaseAux = on
@@ -105,18 +114,23 @@ internal fun AuxCodeSettingsContent(back: () -> Unit) {
                 }
             }
 
-            SettingsSection(title = "笔画辅助") {
-                Column(Modifier.settingsSearchAnchor("笔画筛选")) {
-                    SettingsToggleItem(Icons.TwoTone.FilterAlt, "笔画筛选",
-                        "全拼、九键、14 键与双拼通用：展开候选页底部显示五笔画筛选，也可配合引导键输入 hspnz 筛字",
+            SettingsSection(
+                titleRes = R.string.settings_aux_stroke_section,
+                searchKey = SettingsAnchors.AuxStrokeSection,
+            ) {
+                Column(Modifier.settingsSearchAnchor(SettingsAnchors.AuxStrokeFilter)) {
+                    SettingsToggleItem(Icons.TwoTone.FilterAlt, R.string.settings_aux_stroke_filter_title,
+                        R.string.settings_aux_stroke_filter_summary,
+                        searchKey = SettingsAnchors.AuxStrokeFilter,
                         checked = stroke, onCheckedChange = { on ->
                             prefs.edit().putBoolean(AuxCodeController.STROKE_KEY, on).apply()
                             stroke = on
                         })
                 }
                 HorizontalDivider()
-                SettingsToggleItem(Icons.TwoTone.Gesture, "键盘滑动筛笔画",
-                    "打拼音时在键盘上划横、竖、撇、点、折直接筛当前候选字（与「按键与手势 › 键盘滑动」同步）",
+                SettingsToggleItem(Icons.TwoTone.Gesture, R.string.settings_aux_stroke_slide_title,
+                    R.string.settings_aux_stroke_slide_summary,
+                    searchKey = SettingsAnchors.AuxStrokeSlide,
                     checked = keyboardPrefs.strokeAssistSlideActive,
                     lockMessage = cursorSlideLock,
                     onCheckedChange = { on ->
@@ -124,19 +138,24 @@ internal fun AuxCodeSettingsContent(back: () -> Unit) {
                     })
             }
 
-            SettingsSection(title = "声调辅助") {
-                Column(Modifier.settingsSearchAnchor("声调筛选")) {
-                    SettingsToggleItem(Icons.TwoTone.GraphicEq, "声调筛选",
-                        "配合分号键、「辅」键或实体键盘 ` 引导输入 1–5（或右手对称 6–9、0）按声调筛字",
+            SettingsSection(
+                titleRes = R.string.settings_aux_tone_section,
+                searchKey = SettingsAnchors.AuxToneSection,
+            ) {
+                Column(Modifier.settingsSearchAnchor(SettingsAnchors.AuxToneFilter)) {
+                    SettingsToggleItem(Icons.TwoTone.GraphicEq, R.string.settings_aux_tone_filter_title,
+                        R.string.settings_aux_tone_filter_summary,
+                        searchKey = SettingsAnchors.AuxToneFilter,
                         checked = tone, onCheckedChange = { on ->
                             prefs.edit().putBoolean(AuxCodeController.TONE_KEY, on).apply()
                             tone = on
                         })
                 }
                 HorizontalDivider()
-                Column(Modifier.settingsSearchAnchor("数字键直接打声调")) {
-                    SettingsToggleItem(Icons.TwoTone.Dialpad, "数字键直接打声调",
-                        "全布局通用：打拼音后输入左手 1–5 或右手对称 6–9、0 直接给当前音节标 1–5 声（含九键长按数字、角标数字、数字行与物理键盘），无需引导键",
+                Column(Modifier.settingsSearchAnchor(SettingsAnchors.AuxToneDigits)) {
+                    SettingsToggleItem(Icons.TwoTone.Dialpad, R.string.settings_aux_tone_digits_title,
+                        R.string.settings_aux_tone_digits_summary,
+                        searchKey = SettingsAnchors.AuxToneDigits,
                         checked = toneDigits, onCheckedChange = { on ->
                             prefs.edit().putBoolean(AuxCodeController.TONE_DIGITS_KEY, on).apply()
                             toneDigits = on
@@ -144,30 +163,33 @@ internal fun AuxCodeSettingsContent(back: () -> Unit) {
                 }
             }
 
-            SettingsSection(title = "引导入口") {
-                SettingsToggleItem(Icons.TwoTone.Code, "分号键引导辅助码",
-                    if (currentSchemaUsesSemicolon)
-                        "当前双拼方案已将 ; 用作 ing 韵母，打字中分号优先输入韵母；全拼与其他双拼可按 ; 引导已开启的形码、笔画或声调"
-                    else
-                        "打拼音时按 ; 引导已开启的形码、五笔画 hspnz 或声调（如 xiao;ld），空闲按 ; 正常输入分号，不显示「辅」键",
+            SettingsSection(
+                titleRes = R.string.settings_aux_guide_section,
+                searchKey = SettingsAnchors.AuxGuideSection,
+            ) {
+                SettingsToggleItem(Icons.TwoTone.Code, R.string.settings_aux_semicolon_title,
+                    if (currentSchemaUsesSemicolon) R.string.settings_aux_semicolon_summary_ing
+                    else R.string.settings_aux_semicolon_summary_plain,
+                    searchKey = SettingsAnchors.AuxSemicolon,
                     checked = semicolonAux && hasGuidedSource,
-                    lockMessage = if (!hasGuidedSource) "请先选择形码表，或开启笔画筛选、声调筛选" else null,
+                    lockMessage = if (!hasGuidedSource) stringResource(R.string.settings_aux_guide_lock) else null,
                     onCheckedChange = { on ->
                         prefs.edit().putBoolean(AuxCodeController.SEMICOLON_KEY, on).apply()
                         semicolonAux = on
                     })
                 SettingsNote(
                     if (keyboardPrefs.qwertySemicolonKey || currentSchemaUsesSemicolon)
-                        "26 键中排分号键已开启，可在「键盘布局 › 26 键」或自定义布局编辑中统一调整"
+                        R.string.settings_aux_semicolon_note_on
                     else
-                        "也可使用 V 键角标或物理键盘输入分号；需要在 26 键中排常驻分号键可前往「键盘布局 › 26 键」开启",
-                    jumps = listOf("键盘布局 › 26 键"),
+                        R.string.settings_aux_semicolon_note_off,
+                    jumps = listOf(JumpSpec(R.string.settings_aux_qwerty_jump, "26 键")), // i18n-allow
                 )
                 HorizontalDivider()
-                SettingsToggleItem(Icons.TwoTone.TouchApp, "候选栏显示「辅」键",
-                    "打拼音时候选栏右侧显示独立「辅」按钮，点按后输入形码或弹出已开启的笔画/声调小键盘",
+                SettingsToggleItem(Icons.TwoTone.TouchApp, R.string.settings_aux_chip_title,
+                    R.string.settings_aux_chip_summary,
+                    searchKey = SettingsAnchors.AuxShowChip,
                     checked = showChip && hasGuidedSource,
-                    lockMessage = if (!hasGuidedSource) "请先选择形码表，或开启笔画筛选、声调筛选" else null,
+                    lockMessage = if (!hasGuidedSource) stringResource(R.string.settings_aux_guide_lock) else null,
                     onCheckedChange = { on ->
                         prefs.edit().putBoolean(AuxCodeController.CHIP_KEY, on).apply()
                         showChip = on

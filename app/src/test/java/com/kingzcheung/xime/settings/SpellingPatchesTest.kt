@@ -420,9 +420,9 @@ class SpellingPatchesTest {
 
     /** 默认档就是出厂方案里写的数：改了一边忘了另一边，默认档的人会拿到别的强度。 */
     @Test fun defaultStrengthMatchesTheShippedSchemes() {
-        val gradle = java.io.File("build-logic/tasks-chinese.gradle.kts").readText()
+        val gradle = java.io.File("build-logic/tasks-chinese.gradle.kts").readText().replace("\r\n", "\n")
         assertTrue(gradle.contains("\"  correction_lead_bias: ${TypoStrength.LEAD_DEFAULT.bias}\\n\""))
-        val nine = java.io.File("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readText()
+        val nine = java.io.File("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readText().replace("\r\n", "\n")
         assertTrue(nine.contains("\n  digit_edit_margin: ${TypoStrength.DIGIT_DEFAULT.margin}\n"))
         assertTrue(nine.contains("\ncyime_edit_schema: cyime_digit_edit\n"))
         assertTrue(nine.contains("    - cyime_digit_edit\n    - cyime_digit_tap\n"))

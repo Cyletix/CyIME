@@ -3,11 +3,15 @@ package com.kingzcheung.xime.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.FileConflictInfo
 import com.kingzcheung.xime.settings.ImportManager
 import com.kingzcheung.xime.settings.SchemaManifestManager
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SchemaManager.InstallFromDirResult
+import com.kingzcheung.xime.settings.SchemaFailure
+import com.kingzcheung.xime.ui.settings.schemaFailureText
+import com.kingzcheung.xime.ui.settings.schemaParseIssuesText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,13 +30,6 @@ data class LocalPackageItem(
     val fileCount: Int = 0,
 ) {
     val isImport: Boolean get() = packageId.startsWith("import_")
-    val statusLabel: String
-        get() = when {
-            installed && downloaded -> "已安装"
-            installed -> "已安装"
-            downloaded -> "已下载"
-            else -> ""
-        }
 }
 
 data class SchemaLocalUiState(
@@ -78,7 +75,7 @@ class SchemaLocalViewModel(application: Application) : AndroidViewModel(applicat
                 val info = installedMap[id]
                 LocalPackageItem(
                     packageId = id,
-                    displayName = if (id == "builtin") "CyIME 内置资源" else info?.displayName ?: downloaded[id] ?: id,
+                    displayName = if (id == "builtin") context.getString(R.string.settings_schema_local_builtin_name) else info?.displayName ?: downloaded[id] ?: id,
                     version = info?.version ?: "",
                     downloaded = id in downloadedIds,
                     installed = info != null,
@@ -120,18 +117,20 @@ class SchemaLocalViewModel(application: Application) : AndroidViewModel(applicat
                 )
             } catch (e: Exception) {
                 android.util.Log.e("SchemaLocalViewModel", "installPackage exception", e)
-                InstallFromDirResult(false, failureReason = "安装异常: ${e.message}")
+                InstallFromDirResult(false,
+                    failure = SchemaFailure(SchemaFailure.Reason.INSTALL_EXCEPTION, e.message))
             }
             _uiState.update { it.copy(installingId = null, conflictingFiles = emptyList(), conflictingSchemeIds = emptyList()) }
             // 装好的方案自动编译进去（#340），不用再点「应用方案更改」。
             if (result.success) com.kingzcheung.xime.rime.SchemaChangeApplier.request(context)
             when {
                 result.success -> showToast(buildString {
-                    append("已安装「${item.displayName}」，正在应用，稍等就能在键盘上用")
-                    if (result.parseFailures.isNotEmpty()) append("\n" + result.parseFailures.joinToString("\n"))
+                    append(context.getString(R.string.settings_schema_local_installed_toast, item.displayName))
+                    if (result.parseIssues.isNotEmpty())
+                        append("\n" + schemaParseIssuesText(context, result.parseIssues))
                     append(com.kingzcheung.xime.settings.RimeDependencyResolver.missingFilesNote(result.unresolvedDeps))
                     if (result.keptExistingFiles.isNotEmpty())
-                        append("\n保留了已有的 " + result.keptExistingFiles.joinToString("、") + "，没有覆盖，要换请单独导入这个文件")
+                        append(context.getString(R.string.settings_schema_local_kept_existing, result.keptExistingFiles.joinToString(", ")))
                 })
                 result.conflicts.isNotEmpty() -> {
                     conflictItem = item
@@ -140,7 +139,8 @@ class SchemaLocalViewModel(application: Application) : AndroidViewModel(applicat
                             conflictingSchemeIds = result.conflicts.flatMap { conflict -> conflict.claimedBy }.distinct())
                     }
                 }
-                else -> showToast(result.failureReason ?: "安装失败")
+                else -> showToast(result.failure?.let { schemaFailureText(context, it) }
+                    ?: context.getString(R.string.settings_schema_local_install_failed))
             }
             loadLocalPackages()
             nextImport()
@@ -158,19 +158,19 @@ class SchemaLocalViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun deleteDownloaded(item: LocalPackageItem) {
-        if (item.packageId == "builtin") { showToast("内置方案不可删除"); return }
+        if (item.packageId == "builtin") { showToast(context.getString(R.string.settings_schema_local_builtin_no_delete)); return }
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 val dir = SchemaManager.getMarketDir(context, item.packageId)
                 if (dir.exists()) { dir.deleteRecursively(); true } else false
             }
-            showToast(if (ok) "已删除" else "删除失败")
+            showToast(context.getString(if (ok) R.string.settings_extensions_model_deleted_short_toast else R.string.settings_extensions_model_delete_failed_toast))
             loadLocalPackages()
         }
     }
 
     fun uninstall(item: LocalPackageItem) {
-        if (item.packageId == "builtin") { showToast("内置方案不可卸载"); return }
+        if (item.packageId == "builtin") { showToast(context.getString(R.string.settings_schema_local_builtin_no_uninstall)); return }
         viewModelScope.launch {
             val result = SchemaManager.uninstallPackage(context, item.packageId)
             // 卸载的方案从键盘上拿掉、当前方案换走，同样自动应用（#340）。

@@ -40,7 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SchemaMeta
 import com.kingzcheung.xime.settings.SettingsPreferences
@@ -144,25 +146,24 @@ fun SchemaSettingsContent(
             },
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
-                Text("导入方案", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.settings_language_import_schema_title), fontWeight = FontWeight.SemiBold)
             },
             text = {
                 Column {
-                    Text("可以导入：", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.settings_schema_import_dialog_intro), style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "· Rime 方案压缩包(.zip、.tar.gz)\n" +
-                            "· 单个方案或词库文件(.schema.yaml、.dict.yaml)",
+                        stringResource(R.string.settings_schema_import_dialog_formats),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        "导入后自动安装启用，同名文件会先问你。",
+                        stringResource(R.string.settings_schema_import_dialog_auto),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     SettingsJumpText(
-                        "五笔等常用方案在「扩展 › 方案」里获取。",
-                        jumps = listOf("扩展 › 方案"),
+                        R.string.settings_schema_import_dialog_market,
+                        jumps = listOf(JumpSpec(R.string.settings_schema_import_dialog_market_jump, SettingsAnchors.HomeExtensions)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -170,7 +171,7 @@ fun SchemaSettingsContent(
                     // 九键、生僻词明显更准；雾凇原版、白霜、朙月都不如自带。别让人为了准确率去导入。
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "推荐自带拼音，装上整句模型后更准。",
+                        stringResource(R.string.settings_schema_import_dialog_builtin_tip),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -181,7 +182,7 @@ fun SchemaSettingsContent(
                     ) {
                         Checkbox(checked = dontShowImportWarning, onCheckedChange = { dontShowImportWarning = it })
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("不再显示", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.settings_schema_import_dont_show), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             },
@@ -192,11 +193,11 @@ fun SchemaSettingsContent(
                         showImportWarning = false
                         pendingImportAction()
                     }
-                ) { Text("选择文件") }
+                ) { Text(stringResource(R.string.settings_schema_import_choose_file_action)) }
             },
             dismissButton = {
                 TextButton(onClick = { showImportWarning = false }) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
@@ -221,7 +222,7 @@ fun SchemaSettingsContent(
 
     LaunchedEffect(uiState.toastMessage) {
         uiState.toastMessage?.let { message ->
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             viewModel.clearToast()
         }
     }
@@ -229,7 +230,7 @@ fun SchemaSettingsContent(
     LaunchedEffect(localUiState.toastMessage) {
         localUiState.toastMessage?.let { message ->
             if ('\n' in message) viewModel.reportImport(message)
-            else com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            else Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             localViewModel.clearToast()
         }
     }
@@ -237,27 +238,33 @@ fun SchemaSettingsContent(
     uiState.importReport?.let { report ->
         AlertDialog(
             onDismissRequest = viewModel::clearImportReport,
-            title = { Text("方案导入结果") },
+            title = { Text(stringResource(R.string.settings_schema_import_result_title)) },
             text = { Text(report, Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton(onClick = viewModel::clearImportReport) { Text("知道了") } },
+            confirmButton = { TextButton(onClick = viewModel::clearImportReport) { Text(stringResource(R.string.common_action_got_it)) } },
         )
     }
 
     if (localUiState.conflictPackageId != null) {
         AlertDialog(
             onDismissRequest = { localViewModel.cancelConflictInstall() },
-            title = { Text("更新共用文件") },
+            title = { Text(stringResource(R.string.settings_schema_conflict_title)) },
             text = {
-                Text("以下 ${localUiState.conflictingFiles.size} 个同名文件会先备份再更新：\n${localUiState.conflictingFiles.joinToString("、") { it.fileName }}\n卸载新方案时会恢复原文件。")
+                Text(
+                    stringResource(
+                        R.string.settings_schema_conflict_body,
+                        localUiState.conflictingFiles.size,
+                        localUiState.conflictingFiles.joinToString(", ") { it.fileName },
+                    )
+                )
             },
             confirmButton = {
                 TextButton(onClick = { localViewModel.confirmInstallWithReplace() }) {
-                    Text("备份并更新")
+                    Text(stringResource(R.string.settings_schema_conflict_confirm))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { localViewModel.cancelConflictInstall() }) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             },
         )
@@ -266,15 +273,15 @@ fun SchemaSettingsContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("已安装的方案") },
+                title = { Text(stringResource(R.string.settings_language_installed_schemas_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 actions = {
                     TextButton(onClick = { requireImportWarning { importLauncher.launch(arrayOf("*/*")) } }) {
-                        Text("导入方案", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.settings_language_import_schema_title), style = MaterialTheme.typography.labelMedium)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -310,6 +317,7 @@ fun SchemaSettingsContent(
             }
             val orderedEnabledIds = dragOrder.order
             // 和词库、布局管理同一套：组名 + 连成一张卡片的行 + 卡片下的小字说明（不再用红字）。
+            val englishName = stringResource(R.string.settings_language_name_en)
             LazyColumn(
                 state = dragOrder.list,
                 modifier = Modifier.settingsGutterScroll(dragOrder.list)
@@ -323,31 +331,33 @@ fun SchemaSettingsContent(
                             verticalAlignment = Alignment.CenterVertically) {
                             Text(report, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = { viewModel.clearDeployReport() }) { Text("知道了") }
+                            TextButton(onClick = { viewModel.clearDeployReport() }) { Text(stringResource(R.string.common_action_got_it)) }
                         }
                     }
                 }
                 // 启用着、这台设备上却没有方案文件的（从备份恢复了启用记录，导入方案的文件没跟过来）：
                 // 列表里没有它那一行，没生效的原因写在这里，可以直接停用。
                 uiState.schemaProblems.filterKeys { it in enabledIds && it !in installedIds && it != InputModes.ENGLISH }
-                    .forEach { (id, reason) ->
+                    .forEach { (id, problem) ->
                         item(key = "schema-missing-$id") {
                             Row(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("schema-missing-$id"),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Text("$id：$reason", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                                Text(stringResource(R.string.settings_schema_missing_line, id,
+                                        schemaProblemText(context, problem, id)),
+                                    Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error)
-                                TextButton(onClick = { viewModel.toggleSchema(SchemaMeta(id, id)) }) { Text("停用") }
+                                TextButton(onClick = { viewModel.toggleSchema(SchemaMeta(id, id)) }) { Text(stringResource(R.string.common_action_disable)) }
                             }
                         }
                     }
                 item {
-                    SettingsGroupTitle("已启用的输入组合", Modifier.padding(top = 8.dp))
+                    SettingsGroupTitle(R.string.settings_schema_enabled_group, Modifier.padding(top = 8.dp))
                 }
 
                 if (orderedEnabledIds.isEmpty()) {
                     item {
                         Text(
-                            text = "暂未启用任何方案",
+                            text = stringResource(R.string.settings_schema_enabled_empty),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp)
@@ -357,7 +367,7 @@ fun SchemaSettingsContent(
 
                 itemsIndexed(orderedEnabledIds, key = { _, id -> id }) { row, id ->
                     val isEnglish = id == InputModes.ENGLISH
-                    val schema = if (isEnglish) SchemaMeta(id, "英文") else schemaById.getValue(id)
+                    val schema = if (isEnglish) SchemaMeta(id, englishName) else schemaById.getValue(id)
                     SchemaToggleItem(
                         schema = schema,
                         enabled = true,
@@ -378,9 +388,12 @@ fun SchemaSettingsContent(
                 }
 
                 item {
-                    SettingsNote("长按可在同一语言里排序；语言的先后和默认组合在「语言与方案」里改。",
-                        Modifier.padding(top = 4.dp), jumps = listOf("语言与方案"))
-                    SettingsNote("安装或启停方案后自动生效。")
+                    SettingsNote(
+                        R.string.settings_schema_order_note,
+                        Modifier.padding(top = 4.dp),
+                        jumps = listOf(JumpSpec(R.string.item_languages_title, SettingsAnchors.HomeLanguages)),
+                    )
+                    SettingsNote(R.string.settings_schema_auto_apply_note)
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
@@ -407,7 +420,7 @@ fun SchemaSettingsContent(
                 if (disabledAll.isEmpty()) {
                     item {
                         Text(
-                            text = "没有其他可用方案",
+                            text = stringResource(R.string.settings_schema_disabled_empty),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp)
@@ -417,7 +430,7 @@ fun SchemaSettingsContent(
                 // 导入和从「扩展 › 方案」获取的方案包：卸载在这里；同名文件没确认的包留着，可以再装或删。
                 val packages = localUiState.packages.filterNot { it.packageId == "builtin" }
                 if (packages.isNotEmpty()) {
-                    item { SettingsGroupTitle("导入和下载的方案包", Modifier.padding(top = 8.dp)) }
+                    item { SettingsGroupTitle(R.string.settings_schema_packages_group, Modifier.padding(top = 8.dp)) }
                     itemsIndexed(packages, key = { _, pkg -> "package:${pkg.packageId}" }) { row, pkg ->
                         SettingsGroupRow(row, packages.size) {
                             SchemaPackageRow(
@@ -433,7 +446,7 @@ fun SchemaSettingsContent(
                 // 直接看、改 Rime 文件只用来排错，放在高级方案后面。
                 item {
                     TextButton(onClick = onNavigateToRimeFileBrowser) {
-                        Text("Rime 配置文件(高级)")
+                        Text(stringResource(R.string.settings_schema_file_browser_action))
                     }
                 }
                 // 启停、导入已自动应用（#340）；全量重新部署只用来修坏掉的编译结果，或手动改了 Rime 文件之后。
@@ -443,7 +456,7 @@ fun SchemaSettingsContent(
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text("重新部署(修复)")
+                        Text(stringResource(R.string.settings_schema_redeploy_action))
                     }
                 }
                 item { Spacer(Modifier.height(8.dp)) }
@@ -457,8 +470,13 @@ fun SchemaSettingsContent(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (uiState.isDeploying) "正在重新部署…" else "正在应用方案更改…",
-                        style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(
+                            if (uiState.isDeploying) R.string.settings_schema_redeploying
+                            else R.string.settings_schema_applying
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
         }
@@ -537,7 +555,7 @@ internal fun SchemaToggleItem(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = schema.toSchemaInfo().resourceLabel,
+                        text = schema.toSchemaInfo().localizedResourceLabel(),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -549,27 +567,33 @@ internal fun SchemaToggleItem(
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "当前方案",
+                            contentDescription = stringResource(R.string.settings_schema_current_desc),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
                 }
                 val profile = schema.toSchemaInfo().profile
-                Text("${profile.language.displayName} · ${profile.summary}",
+                Text("${stringResource(profile.language.displayNameRes())} · ${profile.localizedSummary()}",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // 没写语言的导入方案（GitHub #86）：在这里选一次语言，选过的也能改。
                 if (schema.languageAssignable && !isBuiltIn) TextButton(onClick = onChooseLanguage,
                     contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.heightIn(min = 36.dp).testTag("schema-language:${schema.schemaId}")) {
-                    Text(if (schema.languageChosen || schema.language != InputLanguage.UNSPECIFIED) "修改语言" else "选择语言",
-                        style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        stringResource(
+                            if (schema.languageChosen || schema.language != InputLanguage.UNSPECIFIED)
+                                R.string.settings_schema_change_lang_action
+                            else R.string.settings_schema_choose_lang_action
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
                 com.kingzcheung.xime.settings.CyimeInputDefaults.description(schema.schemaId)?.let { description ->
                     Text(description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (isBuiltIn) {
-                    Text("内置英文模式 · 始终开启", style = MaterialTheme.typography.labelSmall,
+                    Text(stringResource(R.string.settings_schema_builtin_en_note), style = MaterialTheme.typography.labelSmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.outline)
                 } else Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -596,7 +620,7 @@ internal fun SchemaToggleItem(
                     // 以前这里写「已编译」，编译出来但没进方案列表时也这么写（11-15 首道双拼）。现在写实际应用结果，
                     // 短的（已生效、正在应用）放在原位置，行高不变；没生效的原因长，单独一行。
                     if (status != null && !status.isError) Text(
-                        text = status.text,
+                        text = status.localizedText(schema.schemaId),
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         color = MaterialTheme.colorScheme.primary,
@@ -604,7 +628,7 @@ internal fun SchemaToggleItem(
                     )
                 }
                 if (status != null && status.isError) Text(
-                    text = status.text,
+                    text = status.localizedText(schema.schemaId),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.testTag("schema-status:${schema.schemaId}")
@@ -622,6 +646,15 @@ internal fun SchemaToggleItem(
     }
 }
 
+@Composable
+private fun SchemaApplyStatus.localizedText(schemaId: String): String = when (this) {
+    SchemaApplyStatus.Applying -> stringResource(R.string.settings_schema_apply_applying)
+    SchemaApplyStatus.Applied -> stringResource(R.string.settings_schema_apply_applied)
+    SchemaApplyStatus.Pending -> stringResource(R.string.settings_schema_apply_pending)
+    is SchemaApplyStatus.Failed -> stringResource(R.string.settings_schema_apply_failed,
+        schemaProblemText(LocalContext.current, problem, schemaId))
+}
+
 /** 一个方案包一行：名字、状态，右边是卸载，或没装上时的安装和删除。 */
 @Composable
 private fun SchemaPackageRow(
@@ -632,18 +665,18 @@ private fun SchemaPackageRow(
     onUninstall: () -> Unit,
 ) {
     val detail = buildString {
-        append(if (item.installed) "已安装" else "未安装")
+        append(stringResource(if (item.installed) R.string.common_status_installed else R.string.common_status_not_installed))
         if (item.version.isNotEmpty()) append(" · ${item.version}")
-        if (item.fileCount > 0) append(" · ${item.fileCount} 个文件")
+        if (item.fileCount > 0) append(stringResource(R.string.settings_schema_pkg_files_suffix, item.fileCount))
     }
     SettingsListRow(item.displayName, detail) {
         when {
             installing -> CircularProgressIndicator(modifier = Modifier.padding(end = 12.dp).size(18.dp), strokeWidth = 2.dp)
-            item.installed -> TextButton(onClick = onUninstall) { Text("卸载") }
+            item.installed -> TextButton(onClick = onUninstall) { Text(stringResource(R.string.common_action_uninstall)) }
             else -> {
-                TextButton(onClick = onInstall) { Text("安装") }
+                TextButton(onClick = onInstall) { Text(stringResource(R.string.common_action_install)) }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "删除下载文件", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.settings_schema_pkg_delete_desc), tint = MaterialTheme.colorScheme.error)
                 }
             }
         }

@@ -21,7 +21,7 @@ class PinyinToneLongPressTest {
 
     /** 中文 26 键（keyboard.qwerty）或英文（qwerty_en）里某个字母的长按列表。 */
     private fun longPress(key: String, english: Boolean): List<String> {
-        val text = repoFile("src/main/assets/xime.yaml").readText()
+        val text = repoFile("src/main/assets/xime.yaml").readText().replace("\r\n", "\n")
         val section = if (english) text.substringAfter("\n  qwerty_en:\n").substringBefore("\n  qwerty_")
             else text.substringAfter("\n  qwerty:\n").substringBefore("\n  qwerty_en:\n")
         val line = section.lines().first { it.trimStart().startsWith("$key: { tap: \"$key\"") }

@@ -17,7 +17,7 @@ class ChemicalFormulaSchemaTest {
 
     @Test fun allChineseSchemasCarryTheChemistryFilter() {
         for (name in listOf("t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian")) {
-            val text = File(chinese, "$name.schema.yaml").readText()
+            val text = File(chinese, "$name.schema.yaml").readText().replace("\r\n", "\n")
             assertTrue(name, text.contains("    - simplifier@cyime_symbols\n") && text.contains("    - simplifier@cyime_chemistry\n"))
             assertTrue(name, text.indexOf("    - simplifier@cyime_symbols\n") < text.indexOf("    - simplifier@cyime_chemistry\n"))
             assertTrue(name, text.indexOf("    - simplifier@cyime_chemistry\n") < text.indexOf("    - simplifier@traditionalize\n"))
@@ -31,7 +31,7 @@ class ChemicalFormulaSchemaTest {
     @Test fun fullPinyinAndDoublePinyinGetTheChemistryFilterAtBuild() {
         val generated = File("build/generated/chinese-assets/rime_ice")
         for (name in listOf("rime_ice", "double_pinyin_flypy")) {
-            val text = File(generated, "$name.schema.yaml").readText()
+            val text = File(generated, "$name.schema.yaml").readText().replace("\r\n", "\n")
             assertTrue(name, text.contains("    - simplifier@cyime_chemistry\n"))
             assertTrue(name, text.indexOf("    - simplifier@cyime_symbols\n") < text.indexOf("    - simplifier@cyime_chemistry\n"))
             assertTrue(name, text.indexOf("    - simplifier@cyime_chemistry\n") < text.indexOf("    - simplifier@traditionalize"))

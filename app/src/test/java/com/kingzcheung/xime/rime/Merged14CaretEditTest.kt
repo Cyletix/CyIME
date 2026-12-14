@@ -56,10 +56,10 @@ class Merged14CaretEditTest {
     fun editorSendsPressedKeysAndKeepsMergedTapsInside() {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }
             .first { File(it, "app/src/main/java").isDirectory }
-        val editor = File(root, "app/src/main/java/com/kingzcheung/xime/service/ImePreeditEditor.kt").readText()
+        val editor = File(root, "app/src/main/java/com/kingzcheung/xime/service/ImePreeditEditor.kt").readText().replace("\r\n", "\n")
         assertTrue(editor.contains("?: keys?.takeIf { it.length == text.length } ?: text"))
         assertTrue(editor.contains("keys = keys?.removeRange(caret - 1, caret)"))
-        val view = File(root, "app/src/main/java/com/kingzcheung/xime/ui/keyboard/KeyboardView.kt").readText()
+        val view = File(root, "app/src/main/java/com/kingzcheung/xime/ui/keyboard/KeyboardView.kt").readText().replace("\r\n", "\n")
         assertTrue(view.contains("com.kingzcheung.xime.rime.MergedLetterInput.isGroup(key,\n" +
             "                        state.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14"))
     }

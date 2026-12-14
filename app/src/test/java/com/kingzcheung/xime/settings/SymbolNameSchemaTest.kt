@@ -15,7 +15,7 @@ class SymbolNameSchemaTest {
 
     @Test fun nineAndFourteenKeySchemasCarryTheSymbolFilter() {
         for (name in listOf("t9_pinyin", "pinyin_14jian", "double_pinyin_flypy_14jian")) {
-            val text = File(chinese, "$name.schema.yaml").readText()
+            val text = File(chinese, "$name.schema.yaml").readText().replace("\r\n", "\n")
             // 表情之后、繁体转换之前：符号紧跟在词后面，表情排在符号后面；繁体输出开着时词照样转正体。
             assertTrue(name, text.contains("    - simplifier@emoji\n") && text.contains("    - simplifier@cyime_symbols\n"))
             assertTrue(name, text.indexOf("    - simplifier@cyime_symbols\n") < text.indexOf("    - simplifier@traditionalize\n"))

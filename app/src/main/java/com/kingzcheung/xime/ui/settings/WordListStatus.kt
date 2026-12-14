@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,7 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.association.WordCompletion
 import com.kingzcheung.xime.model.ModelDownloadState
 import com.kingzcheung.xime.model.ModelManager
@@ -45,9 +47,13 @@ internal fun WordListStatus(language: LetterLanguage, modifier: Modifier = Modif
         Text(
             when (state) {
                 is ModelDownloadState.Downloading ->
-                    if (state.progress > 0f) "正在下载补全词表 ${(state.progress * 100).toInt()}%…" else "正在下载补全词表…"
-                is ModelDownloadState.Error -> "补全词表下载失败：${state.message}"
-                else -> "补全词表还没下载(约 $size)，暂时没有单词补全。"
+                    if (state.progress > 0f) {
+                        stringResource(R.string.settings_language_wordlist_downloading_pct, (state.progress * 100).toInt())
+                    } else {
+                        stringResource(R.string.settings_language_wordlist_downloading)
+                    }
+                is ModelDownloadState.Error -> stringResource(R.string.settings_language_wordlist_failed, modelErrorText(state))
+                else -> stringResource(R.string.settings_language_wordlist_missing, size)
             },
             style = MaterialTheme.typography.bodySmall,
             color = if (state is ModelDownloadState.Downloading) MaterialTheme.colorScheme.onSurfaceVariant
@@ -58,7 +64,7 @@ internal fun WordListStatus(language: LetterLanguage, modifier: Modifier = Modif
             Spacer(Modifier.width(8.dp))
             TextButton(onClick = { WordCompletion.download(context, language) },
                 modifier = Modifier.testTag("word-list-download:${language.language.id}")) {
-                Text(if (state is ModelDownloadState.Error) "重试" else "下载")
+                Text(stringResource(if (state is ModelDownloadState.Error) R.string.common_action_retry else R.string.common_action_download))
             }
         }
     }

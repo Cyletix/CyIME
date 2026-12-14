@@ -17,25 +17,25 @@ class RareCharacterDictionaryTest {
         // Imported into rime_ice the list cost the nine-key replay +140% dictionary entries per key.
         assertFalse("cyime_rare" in DictionaryLookup.importTables(File(root, "rime_ice.dict.yaml")))
         assertFalse(File(root, "cn_dicts/41448.dict.yaml").exists())
-        assertTrue(File(root, "rime_ice.schema.yaml").readText().contains("    - lua_translator@*cyime_rare_chars\n"))
+        assertTrue(File(root, "rime_ice.schema.yaml").readText().replace("\r\n", "\n").contains("    - lua_translator@*cyime_rare_chars\n"))
         assertTrue(File(root, "lua/cyime_rare_chars.lua").isFile)
         // Nine-key full pinyin reads it too (digits of one syllable); 14 keys do not.
-        assertTrue(File("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readText().contains("    - lua_translator@*cyime_rare_chars\n"))
+        assertTrue(File("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readText().replace("\r\n", "\n").contains("    - lua_translator@*cyime_rare_chars\n"))
         // Double pinyin (GitHub #72): the base scheme carries the translator and the flag the generated schemes copy.
-        val flypy = File(root, "double_pinyin_flypy.schema.yaml").readText()
+        val flypy = File(root, "double_pinyin_flypy.schema.yaml").readText().replace("\r\n", "\n")
         assertTrue(flypy.contains("    - script_translator\n    - lua_translator@*cyime_rare_chars\n"))
         assertTrue(flypy.contains("\ncyime_rare_double_pinyin: true\n"))
         // 14 keys, full pinyin and double pinyin (2026-11-02): merged keys are read through the scheme's own algebra;
         // schemes generated from a key table copy both lines from the built-in 14-key flypy.
         for (name in listOf("pinyin_14jian", "double_pinyin_flypy_14jian")) {
-            val k14 = File("src/main/assets/rime_chinese/$name.schema.yaml").readText()
+            val k14 = File("src/main/assets/rime_chinese/$name.schema.yaml").readText().replace("\r\n", "\n")
             // 12-02 起 script_translator 和生僻字之间多了中英混输（cyime_mixed_input）。
             assertTrue(name, k14.contains("    - script_translator\n"))
             assertTrue(name, k14.contains("    # 生僻字（设置「生僻字」，默认关；关着时只看一下开关就返回），见 lua/cyime_rare_chars.lua。\n    - lua_translator@*cyime_rare_chars\n"))
             assertTrue(name, k14.contains("\ncyime_rare_merged_keys: true\n"))
         }
         val generated = DoublePinyinScheme.FLYPY.copy(id = DoublePinyinScheme.ZIRANMA_ID)
-            .k14Schema(File("src/main/assets/rime_chinese/double_pinyin_flypy_14jian.schema.yaml").readText())
+            .k14Schema(File("src/main/assets/rime_chinese/double_pinyin_flypy_14jian.schema.yaml").readText().replace("\r\n", "\n"))
         assertTrue(generated.contains("    - lua_translator@*cyime_rare_chars\n"))
         assertTrue(generated.contains("\ncyime_rare_merged_keys: true\n"))
     }
@@ -99,7 +99,7 @@ class RareCharacterDictionaryTest {
         main.forEach { word -> assertFalse(word, word.codePoints().anyMatch { String(Character.toChars(it)) in japaneseChars }) }
         listOf("榎本武扬", "栃木县", "三个県", "糸守镇", "四糸乃").forEach { assertFalse(it, it in main) }
         listOf("宏碁", "石碁镇", "者竜乡", "糸部", "古砦仫佬族乡").forEach { assertTrue(it, it in main) }
-        val terms = File(root, "cyime_terms.dict.yaml").readText()
+        val terms = File(root, "cyime_terms.dict.yaml").readText().replace("\r\n", "\n")
         listOf("槻\t", "榎\t", "塁\t").forEach { assertFalse(it, terms.contains("\n$it")) }
     }
 
@@ -123,17 +123,17 @@ class RareCharacterDictionaryTest {
             assertFalse(row.toString(), common.any { it[0] == row[0] && it[1] == row[1] })
         }
         // 注音：按注音自己的拼写规则查四张表。
-        val zhuyin = File("src/main/assets/rime_chinese/cyime_zhuyin.schema.yaml").readText()
+        val zhuyin = File("src/main/assets/rime_chinese/cyime_zhuyin.schema.yaml").readText().replace("\r\n", "\n")
         assertTrue(zhuyin.contains("    - script_translator\n"))
         assertTrue(zhuyin.contains("    - lua_translator@*cyime_rare_chars\n"))
         assertTrue(zhuyin.contains("\ncyime_rare_merged_keys: true\n"))
         // 仓颉、速成、笔画：码表按字形什么字都有，日文、韩文、粤语三类按开关滤掉。
         for (name in listOf("cyime_cangjie", "cyime_quick", "stroke")) {
-            assertTrue(name, File("src/main/assets/rime_chinese/$name.schema.yaml").readText().contains("    - lua_filter@*cyime_char_lists\n"))
+            assertTrue(name, File("src/main/assets/rime_chinese/$name.schema.yaml").readText().replace("\r\n", "\n").contains("    - lua_filter@*cyime_char_lists\n"))
         }
         assertTrue(File("src/main/assets/rime_chinese/lua/cyime_char_lists.lua").isFile)
         // 手写中文用同一份表（CharacterSwitchLists 读 assets 里的 rime_ice/）。
-        val japanese = com.kingzcheung.xime.settings.CharacterSwitchLists.parse(File(root, "cyime_japanese.txt").readText())
+        val japanese = com.kingzcheung.xime.settings.CharacterSwitchLists.parse(File(root, "cyime_japanese.txt").readText().replace("\r\n", "\n"))
         assertTrue("沢" in japanese && "槻" in japanese)
         assertFalse("榎本武扬" in japanese)
     }
@@ -159,7 +159,7 @@ class RareCharacterDictionaryTest {
         val rare = File(root, "cyime_rare_readings.txt").readLines().filter { it.isNotEmpty() }.map { it.split('\t') }.toSet()
         always.forEach { assertFalse(it.toString(), it in rare) }
         // 一直开着：lua 里这张表不看开关，主词库外的规范读音在 26 键、九键、14 键、双拼、注音都走同一个翻译器。
-        val lua = File(root, "lua/cyime_rare_chars.lua").readText()
+        val lua = File(root, "lua/cyime_rare_chars.lua").readText().replace("\r\n", "\n")
         assertTrue(lua.contains("{ always = true, mark = \"\", readings = \"/cyime_standard_readings.txt\" },"))
         assertTrue(lua.contains("if list.always or ctx:get_option(list.option) then"))
     }

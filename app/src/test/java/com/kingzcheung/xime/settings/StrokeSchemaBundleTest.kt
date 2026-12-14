@@ -17,7 +17,7 @@ class StrokeSchemaBundleTest {
         error("missing $rel")
     }
 
-    private val schema by lazy { repoFile("src/main/assets/rime_chinese/stroke.schema.yaml").readText() }
+    private val schema by lazy { repoFile("src/main/assets/rime_chinese/stroke.schema.yaml").readText().replace("\r\n", "\n") }
 
     @Test
     fun `stroke keypad binds the bundled schema`() {
@@ -70,7 +70,7 @@ class StrokeSchemaBundleTest {
     fun `phrase table for split input is compiled through a hidden dependency`() {
         // 用分词键隔开、每个字只打头几笔时出词：词表靠 stroke_phrase 依赖方案编译，不进语言菜单。
         assertTrue(Regex("""(?m)^  dependencies:\n    - stroke_phrase$""").containsMatchIn(schema))
-        val helper = repoFile("src/main/assets/rime_chinese/stroke_phrase.schema.yaml").readText()
+        val helper = repoFile("src/main/assets/rime_chinese/stroke_phrase.schema.yaml").readText().replace("\r\n", "\n")
         assertTrue(helper.contains("dictionary: stroke_phrase"))
         assertTrue(helper.contains("enable_user_dict: false"))
         assertTrue("stroke_phrase" in CyimeInputDefaults.dependencies)

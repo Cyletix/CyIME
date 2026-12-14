@@ -83,8 +83,10 @@ class LetterLanguagesTest {
             val file = model.versions.first().files.single()
             assertEquals(letters.wordsFile, file.name)
             val source = repoFile("../tools/wordlists/${file.name}")
-            assertEquals(file.name, source.length(), file.sizeBytes)
-            val hash = MessageDigest.getInstance("SHA-256").digest(source.readBytes()).joinToString("") { "%02x".format(it) }
+            // git checkout on Windows may turn LF into CRLF; the catalog records the LF size/hash.
+            val bytes = source.readText().replace("\r\n", "\n").toByteArray()
+            assertEquals(file.name, bytes.size.toLong(), file.sizeBytes)
+            val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
             assertEquals(file.name, hash, file.sha256)
             assertTrue(file.name, file.downloadUrl.startsWith("https://github.com/Cyletix/CyIME/releases/download/models/"))
             assertTrue(file.name, file.mirrors.any { it.startsWith(com.kingzcheung.xime.model.DownloadMirrors.CYIME_MODELSCOPE) })

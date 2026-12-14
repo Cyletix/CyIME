@@ -26,7 +26,7 @@ class ZhuyinKeysTest {
         error("file not found: $rel")
     }
 
-    private val schema by lazy { repoFile("src/main/assets/rime_chinese/cyime_zhuyin.schema.yaml").readText() }
+    private val schema by lazy { repoFile("src/main/assets/rime_chinese/cyime_zhuyin.schema.yaml").readText().replace("\r\n", "\n") }
 
     /** 方案 preedit_format 的 xlit：大千键码 → 屏上显示的注音符号。 */
     private fun preeditMap(): Map<Char, Char> {

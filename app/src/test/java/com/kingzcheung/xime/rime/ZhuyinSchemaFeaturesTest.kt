@@ -11,7 +11,7 @@ import java.io.File
  */
 class ZhuyinSchemaFeaturesTest {
     private fun filters(name: String): List<String> {
-        val text = File("src/main/assets/rime_chinese/$name.schema.yaml").readText()
+        val text = File("src/main/assets/rime_chinese/$name.schema.yaml").readText().replace("\r\n", "\n")
         val block = text.substringAfter("  filters:\n").lineSequence()
             .takeWhile { it.startsWith("    ") || it.trimStart().startsWith("#") }
         return block.map { it.trim() }.filter { it.startsWith("- ") }.map { it.removePrefix("- ") }.toList()
@@ -28,7 +28,7 @@ class ZhuyinSchemaFeaturesTest {
             assertTrue("注音缺 $feature", at >= 0)
             assertTrue("$feature 要在 zh_tw 之前（表按简体词查）", at < zhTw)
         }
-        val text = File("src/main/assets/rime_chinese/cyime_zhuyin.schema.yaml").readText()
+        val text = File("src/main/assets/rime_chinese/cyime_zhuyin.schema.yaml").readText().replace("\r\n", "\n")
         assertTrue(text.contains("\nemoji:\n  option_name: emoji\n  opencc_config: emoji.json\n"))
         assertTrue(text.contains("\ncyime_symbols:\n  option_name: cyime_symbol_names\n  opencc_config: cyime_symbols.json\n"))
         assertTrue(text.contains("\ncyime_chemistry:\n  option_name: cyime_chemical_formulas\n  opencc_config: cyime_chemistry.json\n"))

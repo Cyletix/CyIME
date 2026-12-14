@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import com.kingzcheung.xime.rime.SchemaDeployProblem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -10,13 +11,13 @@ class SchemaApplyStatusTest {
     @Test
     fun `每一行的应用结果`() {
         val deployed = setOf("rime_ice")
-        val problems = mapOf("double_pinyin_shoudao" to "部署结果里没有它")
+        val problems = mapOf("double_pinyin_shoudao" to SchemaDeployProblem.NotInSchemaList)
         assertNull(SchemaApplyStatus.of("x", enabled = false, applying = false, deployed, problems))
         assertEquals(SchemaApplyStatus.Applied, SchemaApplyStatus.of("rime_ice", true, applying = false, deployed, problems))
         assertEquals(SchemaApplyStatus.Applied, SchemaApplyStatus.of("rime_ice", true, applying = true, deployed, problems))
         assertEquals(SchemaApplyStatus.Applying, SchemaApplyStatus.of("double_pinyin_shoudao", true, applying = true, deployed, problems))
         val failed = SchemaApplyStatus.of("double_pinyin_shoudao", true, applying = false, deployed, problems)!!
-        assertEquals("没生效：部署结果里没有它", failed.text)
+        assertEquals(SchemaDeployProblem.NotInSchemaList, (failed as SchemaApplyStatus.Failed).problem)
         assertTrue(failed.isError)
         assertEquals(SchemaApplyStatus.Pending, SchemaApplyStatus.of("other", true, applying = false, deployed, problems))
         assertEquals(SchemaApplyStatus.Pending, SchemaApplyStatus.of("other", true, applying = false, null, problems))

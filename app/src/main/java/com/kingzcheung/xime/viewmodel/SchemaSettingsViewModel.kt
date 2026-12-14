@@ -4,10 +4,12 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.rime.RimeConfigHelper
 import com.kingzcheung.xime.rime.RimeEngine
 import com.kingzcheung.xime.rime.SchemaChangeApplier
+import com.kingzcheung.xime.rime.SchemaDeployProblem
 import com.kingzcheung.xime.settings.ImportManager
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.PersonalDictManager
@@ -15,6 +17,9 @@ import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.settings.SchemaLanguageChoice
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
+import com.kingzcheung.xime.ui.settings.deployFailureText
+import com.kingzcheung.xime.ui.settings.importContentText
+import com.kingzcheung.xime.ui.settings.importFailureText
 import com.kingzcheung.xime.settings.SchemaMeta
 import com.kingzcheung.xime.settings.SettingsPreferences
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +46,7 @@ data class SchemaUiState(
     /** 编译出的方案列表（build/default.yaml）；读不到时为 null。在里面的方案那一行写「已生效」。 */
     val deployedSchemas: Set<String>? = null,
     /** 上次部署没生效的方案和原因。 */
-    val schemaProblems: Map<String, String> = emptyMap(),
+    val schemaProblems: Map<String, SchemaDeployProblem> = emptyMap(),
     val importReport: String? = null,
 )
 
@@ -66,7 +71,8 @@ class SchemaSettingsViewModel(application: Application) : AndroidViewModel(appli
             SchemaChangeApplier.finished.collect { usable ->
                 val problem = withContext(Dispatchers.IO) { RimeConfigHelper.deploymentProblem(context) }
                 _uiState.update { it.copy(deployReport = if (usable) null
-                    else problem.ifEmpty { "方案没有应用成功，原因见「关于 › 日志查看器」。可点列表底部「重新部署(修复)」再试。" }) }
+                    else problem?.let { failure -> deployFailureText(context, failure) }
+                        ?: context.getString(R.string.settings_schema_deploy_failed_default)) }
                 refresh()
             }
         }
@@ -113,7 +119,7 @@ class SchemaSettingsViewModel(application: Application) : AndroidViewModel(appli
         val enabled = _uiState.value.enabledSchemas.toMutableList()
         if (schema.schemaId in enabled) {
             if (enabled.size <= 1) {
-                showToast("至少启用一个方案")
+                showToast(context.getString(R.string.settings_schema_keep_one_toast))
                 return
             }
             enabled.remove(schema.schemaId)
@@ -157,16 +163,16 @@ class SchemaSettingsViewModel(application: Application) : AndroidViewModel(appli
                     com.kingzcheung.xime.settings.InputModes.selectProfile(context, schema.toSchemaInfo())
                     // 引擎换了，开着的键盘界面（布局、方案名）也跟着换，不留着旧的（用户 11-20）。
                     com.kingzcheung.xime.settings.ImeSchemaRequests.pick(schema.schemaId)
-                    showToast("已切换到${schema.name}")
+                    showToast(context.getString(R.string.settings_schema_switched_toast, schema.name))
                 } else {
                     rollbackSchemaSelection(previous)
-                    showToast("词库部署中，请稍后再切换方案")
+                    showToast(context.getString(R.string.settings_schema_deploying_wait_toast))
                 }
             } else {
                 rollbackSchemaSelection(previous)
                 // 刚启用、导入的方案还没编译进去：自动应用完就能选（#340）。
                 if (!_uiState.value.isApplying) SchemaChangeApplier.request(context)
-                showToast("正在应用方案更改，稍等再选")
+                showToast(context.getString(R.string.settings_schema_applying_wait_toast))
             }
         } else {
             com.kingzcheung.xime.settings.InputModes.selectProfile(context, schema.toSchemaInfo())
@@ -189,18 +195,21 @@ class SchemaSettingsViewModel(application: Application) : AndroidViewModel(appli
                 is ImportManager.ImportResult.Content -> {
                     refresh()
                     _importCompleted.emit(result)
-                    if (!result.success || (result.pendingPackageId == null && '\n' in result.message))
-                        reportImport(result.message)
-                    else showToast(result.message)
+                    val text = importContentText(context, result)
+                    if (!result.success || (result.pendingPackageId == null && '\n' in text))
+                        reportImport(text)
+                    else showToast(text)
                 }
                 is ImportManager.ImportResult.Plugin -> {
                     withContext(Dispatchers.IO) { PluginManager.loadEnabledPlugins() }
                     refresh()
                     _importCompleted.emit(null)
-                    showToast("插件「${result.pluginInfo?.name}」安装成功")
+                    showToast(context.getString(R.string.settings_schema_plugin_installed_toast, result.pluginInfo?.name.orEmpty()))
                 }
-                is ImportManager.ImportResult.Failed -> reportImport("导入失败：${result.reason}")
-                is ImportManager.ImportResult.Unsupported -> showToast("不支持的文件类型")
+                is ImportManager.ImportResult.Failed -> reportImport(
+                    context.getString(R.string.settings_extensions_model_import_failed_toast,
+                        importFailureText(context, result)))
+                is ImportManager.ImportResult.Unsupported -> showToast(context.getString(R.string.settings_schema_unsupported_file_toast))
             }
         }
     }
@@ -227,10 +236,12 @@ class SchemaSettingsViewModel(application: Application) : AndroidViewModel(appli
             }
             val problem = RimeConfigHelper.deploymentProblem(context)
             when {
-                success && problem.isEmpty() -> { showToast("部署完成"); onDeployed?.invoke() }
+                success && problem == null -> { showToast(context.getString(R.string.settings_schema_deploy_done_toast)); onDeployed?.invoke() }
                 // 个别方案没生效：原因写在那一行，不再弹框。
-                success -> { showToast("部署完成，没生效的方案在那一行写了原因"); _uiState.update { it.copy(deployReport = null) } }
-                else -> _uiState.update { it.copy(deployReport = problem.ifEmpty { "部署失败，原因见「关于 › 日志查看器」。" }) }
+                success -> { showToast(context.getString(R.string.settings_schema_deploy_partial_toast)); _uiState.update { it.copy(deployReport = null) } }
+                else -> _uiState.update { it.copy(deployReport =
+                    problem?.let { failure -> deployFailureText(context, failure) }
+                        ?: context.getString(R.string.settings_schema_deploy_repair_failed)) }
             }
             refresh()
         }

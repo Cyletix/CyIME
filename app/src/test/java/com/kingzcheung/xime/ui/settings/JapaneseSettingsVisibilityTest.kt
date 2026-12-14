@@ -30,9 +30,12 @@ class JapaneseSettingsVisibilityTest {
     }
 
     @Test fun nineKeyPageSummaryDropsKanaHintsWithoutJapanese() {
-        assertEquals("中英混输、拂动选字母、双字母键", LayoutInputCategory.Nine.description(japanese = false))
-        assertEquals(LayoutInputCategory.Nine.description, LayoutInputCategory.Nine.description(japanese = true))
-        assertEquals(LayoutInputCategory.Qwerty.description, LayoutInputCategory.Qwerty.description(japanese = false))
+        assertEquals(com.kingzcheung.xime.R.string.settings_layout_cat_nine_summary_no_ja,
+            LayoutInputCategory.Nine.summaryRes(japanese = false))
+        assertEquals(com.kingzcheung.xime.R.string.settings_layout_cat_nine_summary,
+            LayoutInputCategory.Nine.summaryRes(japanese = true))
+        assertEquals(com.kingzcheung.xime.R.string.settings_layout_cat_qwerty_summary,
+            LayoutInputCategory.Qwerty.summaryRes(japanese = false))
     }
 
     @Test fun searchHidesJapaneseOnlyItemsUntilJapaneseIsOn() {

@@ -42,7 +42,9 @@ class AuxCodeCommentsTest {
 
     @Test fun loadsRealFlypyAndZrmShapeTablesFromAssets() {
         val assetsRoot = sequenceOf(
+            File("src/main/assets"),
             File("app/src/main/assets"),
+            File("../app/src/main/assets"),
             File("D:/GitHub/CyIME/app/src/main/assets"),
         ).first { it.isDirectory }
         val flypy = AuxCodeTables.loadShapeDict({ File(assetsRoot, it).inputStream() }, "cyime_aux_flypy")
