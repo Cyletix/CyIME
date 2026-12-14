@@ -410,22 +410,20 @@ private fun KeyGapLightDetailSettings(
         // 画多少跟这三根滑条走：调大了每帧要画的线段更多。
         Text(stringResource(R.string.settings_theme_effect_gap_power_summary), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
-        // 每一种单独记性能开销（用户 11-11「性能一定要分的细一点」）：觉得卡可以只关最费的那种。
-        // 每种动效的代价项见 PerformanceCosts.Item.KEY_GAP_LIGHT_*。
         KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_typing_title,
-            R.string.settings_theme_effect_gap_event_typing_summary, config.typing, PerformanceCosts.Item.KEY_GAP_LIGHT_TYPING) { onChange(config.copy(typing = it)) }
+            R.string.settings_theme_effect_gap_event_typing_summary, config.typing) { onChange(config.copy(typing = it)) }
         KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_delete_title,
-            R.string.settings_theme_effect_gap_event_delete_summary, config.delete, PerformanceCosts.Item.KEY_GAP_LIGHT_DELETE) { onChange(config.copy(delete = it)) }
+            R.string.settings_theme_effect_gap_event_delete_summary, config.delete) { onChange(config.copy(delete = it)) }
         KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_commit_title,
-            R.string.settings_theme_effect_gap_event_commit_summary, config.commit, PerformanceCosts.Item.KEY_GAP_LIGHT_COMMIT) { onChange(config.copy(commit = it)) }
+            R.string.settings_theme_effect_gap_event_commit_summary, config.commit) { onChange(config.copy(commit = it)) }
         KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_switch_title,
-            R.string.settings_theme_effect_gap_event_switch_summary, config.switch, PerformanceCosts.Item.KEY_GAP_LIGHT_SWITCH) { onChange(config.copy(switch = it)) }
+            R.string.settings_theme_effect_gap_event_switch_summary, config.switch) { onChange(config.copy(switch = it)) }
         KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_hold_title,
-            R.string.settings_theme_effect_gap_event_hold_summary, config.hold, PerformanceCosts.Item.KEY_GAP_LIGHT_HOLD) { onChange(config.copy(hold = it)) }
+            R.string.settings_theme_effect_gap_event_hold_summary, config.hold) { onChange(config.copy(hold = it)) }
         KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_space_title,
-            R.string.settings_theme_effect_gap_event_space_summary, config.space, PerformanceCosts.Item.KEY_GAP_LIGHT_SPACE) { onChange(config.copy(space = it)) }
+            R.string.settings_theme_effect_gap_event_space_summary, config.space) { onChange(config.copy(space = it)) }
         KeyGapLightEventToggle(R.string.settings_theme_effect_gap_event_voice_title,
-            R.string.settings_theme_effect_gap_event_voice_summary, config.voice, PerformanceCosts.Item.KEY_GAP_LIGHT_VOICE) { onChange(config.copy(voice = it)) }
+            R.string.settings_theme_effect_gap_event_voice_summary, config.voice) { onChange(config.copy(voice = it)) }
     }
 }
 
@@ -442,17 +440,16 @@ private fun KeyGapLightSlider(@StringRes titleRes: Int, valueText: String, value
     }
 }
 
-/** 整行开关：标题、一行说明、这一种的性能开销、右侧 Switch。 */
+/** 整行开关：标题、一行说明、右侧 Switch。 */
 @Composable
 private fun KeyGapLightEventToggle(@StringRes titleRes: Int, @StringRes descriptionRes: Int, checked: Boolean,
-    costItem: PerformanceCosts.Item, onChange: (Boolean) -> Unit) {
+    onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
         .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(stringResource(titleRes), style = MaterialTheme.typography.bodyLarge)
             Text(stringResource(descriptionRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PerformanceCostNote(costItem)
         }
         Switch(checked = checked, onCheckedChange = null)
     }

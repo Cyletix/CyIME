@@ -87,71 +87,20 @@
     <string name="settings_performance_storage_clear_failed_toast"><xliff:g id="name">%1$s</xliff:g> 清理失败，稍后重试</string>
     <string name="settings_performance_storage_clear_error_toast"><xliff:g id="name">%1$s</xliff:g> 清理出错</string>
 
-    <!-- Batch 5C：性能代价说明 -->
+    <!-- Batch 5C：性能开销说明（定性档位） -->
     <string name="settings_performance_cost_label">性能开销</string>
-    <string name="settings_performance_cost_label_total">总开销</string>
-    <string name="settings_performance_cost_label_total_voice">总开销（含语音常驻估算）</string>
-    <string name="settings_performance_cost_label_nine_key">九键性能开销</string>
-    <string name="settings_performance_cost_none">没有额外开销</string>
-    <string name="settings_performance_cost_total_current">当前总开销</string>
-    <string name="settings_performance_cost_summary_unavailable">暂时算不出总开销。</string>
+    <string name="settings_performance_cost_level_slight">略有性能开销</string>
+    <string name="settings_performance_cost_level_high">较大性能开销</string>
+    <string name="settings_performance_cost_none_enabled">当前没有明显性能开销的功能。</string>
     <string name="settings_performance_cost_item_off">已关</string>
-    <string name="settings_performance_cost_group_fuzzy">模糊音(<xliff:g id="count">%1$d</xliff:g> 组)</string>
     <string name="settings_performance_cost_group_t9_fuzzy">九键按数字也模糊</string>
     <string name="settings_performance_cost_item_t9_model">整句模型</string>
     <string name="settings_performance_cost_item_voice_resident">语音模型常驻</string>
+    <string name="settings_performance_cost_item_speech_streaming">语音实时识别</string>
+    <string name="settings_performance_cost_item_speech_recognition">语音识别</string>
+    <string name="settings_performance_cost_item_call_caption">通话与悬浮字幕监听</string>
     <string name="settings_performance_cost_item_dictionaries">导入的词库(<xliff:g id="count">%1$d</xliff:g> 词)</string>
-    <string name="settings_performance_cost_no_difference">测不出差别</string>
-    <string name="settings_performance_cost_unmeasured">开着但没测过：<xliff:g id="items">%1$s</xliff:g></string>
-    <string name="settings_performance_cost_total_note_label">性能开销(开着的 <xliff:g id="count">%1$d</xliff:g> 种合计)</string>
-    <string name="settings_performance_cost_total_note_label_groups">性能开销(已开的 <xliff:g id="count">%1$d</xliff:g> 组合计)</string>
-    <string name="settings_performance_cost_line"><xliff:g id="label">%1$s</xliff:g>：<xliff:g id="text">%2$s</xliff:g></string>
-
-    <string name="settings_performance_cost_reference_scaled">(<xliff:g id="device">%1$s</xliff:g> 实测按本机档位折算，仅供参考)</string>
-    <string name="settings_performance_cost_reference_measured">(<xliff:g id="device">%1$s</xliff:g> 实测，仅供参考)</string>
-    <string name="settings_performance_cost_basis_engine_note">(电脑引擎实测)</string>
-
-    <string name="settings_performance_cost_battery_negligible">耗电 ≈0</string>
-    <string name="settings_performance_cost_battery_under">耗电每小时不到 0.1%%</string>
-    <string name="settings_performance_cost_battery_percent">耗电每小时约 <xliff:g id="percent">%1$s</xliff:g></string>
-    <string name="settings_performance_cost_key_measured">每键 +<xliff:g id="ms">%1$s</xliff:g> ms</string>
-    <string name="settings_performance_cost_key_measured_about">每键约 +<xliff:g id="ms">%1$s</xliff:g> ms</string>
-    <string name="settings_performance_cost_key_measured_slow">每键 +<xliff:g id="ms">%1$s</xliff:g> ms(慢键 +<xliff:g id="slow_ms">%2$s</xliff:g> ms)</string>
-    <string name="settings_performance_cost_key_measured_about_slow">每键约 +<xliff:g id="ms">%1$s</xliff:g> ms(慢键 +<xliff:g id="slow_ms">%2$s</xliff:g> ms)</string>
-    <string name="settings_performance_cost_key_negligible_slow">每键 ≈0(慢键 +<xliff:g id="slow_ms">%1$s</xliff:g> ms)</string>
-    <string name="settings_performance_cost_key_unmeasured">每键没测</string>
-    <string name="settings_performance_cost_key_negligible">每键 ≈0</string>
-    <string name="settings_performance_cost_memory_measured">内存 +<xliff:g id="mb">%1$d</xliff:g> MB</string>
-    <string name="settings_performance_cost_memory_measured_about">内存约 +<xliff:g id="mb">%1$d</xliff:g> MB</string>
-    <string name="settings_performance_cost_memory_unmeasured">内存没测</string>
-    <string name="settings_performance_cost_memory_negligible">内存 ≈0</string>
-
-    <string name="settings_performance_cost_voice_unknown">语音模型会一直占着内存</string>
-    <string name="settings_performance_cost_voice_mb">语音模型会一直占着 <xliff:g id="mb">%1$d</xliff:g> MB 内存</string>
-    <string name="settings_performance_cost_voice_mb_estimated">语音模型会一直占着约 <xliff:g id="mb">%1$d</xliff:g> MB 内存</string>
-    <string name="settings_performance_cost_voice_with_source"><xliff:g id="amount">%1$s</xliff:g>(<xliff:g id="device">%2$s</xliff:g> 实测)</string>
-    <string name="settings_performance_cost_voice_warning"><xliff:g id="amount">%1$s</xliff:g>。内存紧张时系统会自动卸掉，下次按麦克风要先重新加载，打字不受影响。</string>
-
-    <string name="settings_performance_cost_basis_items">开着的 <xliff:g id="count">%1$d</xliff:g> 项：<xliff:g id="parts">%2$s</xliff:g>。</string>
-    <string name="settings_performance_cost_basis_engine_count">电脑引擎实测 <xliff:g id="count">%1$d</xliff:g> 项</string>
-    <string name="settings_performance_cost_basis_measured_count"><xliff:g id="who">%1$s</xliff:g> <xliff:g id="count">%2$d</xliff:g> 项</string>
-    <string name="settings_performance_cost_basis_guessed_count">按同类推算 <xliff:g id="count">%1$d</xliff:g> 项</string>
-    <string name="settings_performance_cost_basis_here">本机实测</string>
-    <string name="settings_performance_cost_basis_same_model">同型号实测</string>
-    <string name="settings_performance_cost_basis_device"><xliff:g id="device">%1$s</xliff:g> 实测</string>
-    <string name="settings_performance_cost_basis_baseline">全关时每键 <xliff:g id="ms">%1$s</xliff:g> ms</string>
-    <string name="settings_performance_cost_basis_scaled">(<xliff:g id="device">%1$s</xliff:g> 按本机档位折算)</string>
-    <string name="settings_performance_cost_basis_separator">，</string>
-    <string name="settings_performance_cost_list_separator">、</string>
-    <string name="settings_performance_cost_sentence_end">。</string>
-
-    <string name="settings_performance_cost_note_key_gap_light_delete">只在按删除时多画约 0.2 秒</string>
-    <string name="settings_performance_cost_note_key_gap_light_commit">只在点空格、回车时多画约 0.4 秒</string>
-    <string name="settings_performance_cost_note_key_gap_light_switch">只在切大小写时多画一下</string>
-    <string name="settings_performance_cost_note_key_gap_light_hold">只在按住有长按的键时多画，到长按生效为止</string>
-    <string name="settings_performance_cost_note_key_gap_light_space">只在按住空格移光标时多画</string>
-    <string name="settings_performance_cost_note_key_gap_light_voice">只在听写时多画，每秒最多 12 次</string>
-    <string name="settings_performance_cost_note_glide_preview">只在滑行时边滑边认词，多用些 CPU；点按打字不受影响</string>
+    <string name="settings_performance_cost_voice_warning">语音模型会一直常驻内存，内存开销较大。内存紧张时系统会自动卸掉，下次按麦克风要先重新加载，打字不受影响。</string>
 
     <string name="settings_performance_cost_item_neighbor_correction_title">邻键纠错</string>
     <string name="settings_performance_cost_item_double_pinyin_correction_title">双拼邻键纠错</string>
@@ -222,6 +171,8 @@
     <string name="settings_performance_cost_item_typing_stats_title">记录打字统计</string>
     <string name="settings_performance_cost_item_digit_phrase_candidates_title">数字出短语</string>
     <string name="settings_performance_cost_item_background_motion_title">动态背景</string>
+    <string name="settings_performance_cost_item_keyboard_handwriting_title">键盘直接手写</string>
+    <string name="settings_performance_cost_item_clipboard_sync_keep_pulling_title">剪贴板持续拉取同步</string>
 
     <!-- Batch 7D1：性能与省电页 -->
     <string name="settings_performance_page_device_line">本机：<xliff:g id="specs">%1$s</xliff:g></string>
@@ -250,17 +201,17 @@
     <string name="settings_performance_page_auto">自动(推荐)</string>
     <string name="settings_performance_page_auto_line">按本机配置选：<xliff:g id="tier">%1$s</xliff:g></string>
     <string name="settings_performance_page_auto_line_reason">按本机配置选：<xliff:g id="tier">%1$s</xliff:g> (<xliff:g id="reason">%2$s</xliff:g>)</string>
-    <string name="settings_performance_page_auto_reason_unmeasured">CPU 未测</string>
+    <string name="settings_performance_page_auto_reason_unmeasured">性能未检测</string>
     <string name="settings_performance_page_auto_reason_low_memory">内存不到 4 GB</string>
     <string name="settings_performance_page_auto_reason_medium_memory">内存不到 8 GB</string>
     <string name="settings_performance_page_custom">自定义</string>
     <string name="settings_performance_page_custom_hint">单独改过某项设置时</string>
 
-    <string name="settings_performance_page_cpu_title">CPU 实测</string>
+    <string name="settings_performance_page_cpu_title">性能检测</string>
     <string name="settings_performance_page_cpu_retest">重测</string>
-    <string name="settings_performance_page_cpu_running">测试中…</string>
-    <string name="settings_performance_page_cpu_unmeasured">未测</string>
-    <string name="settings_performance_page_cpu_unmeasured_reason">未测：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_performance_page_cpu_running">检测中…</string>
+    <string name="settings_performance_page_cpu_unmeasured">未检测</string>
+    <string name="settings_performance_page_cpu_unmeasured_reason">未检测：<xliff:g id="reason">%1$s</xliff:g></string>
     <string name="settings_performance_page_cpu_skip_keyboard">键盘开着</string>
     <string name="settings_performance_page_cpu_skip_power_save">省电模式开着</string>
     <string name="settings_performance_page_cpu_skip_thermal">设备发热</string>

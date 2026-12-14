@@ -625,9 +625,8 @@ private fun AnswerSection(facts: SetupFacts, answers: SetupAnswers, onAnswers: (
                 val selected = extra.id in answers.memoryOff
                 val extraTitle = extra.localizedTitle()
                 val extraLoss = extra.localizedLoss()
-                val mbSuffix = extra.memoryMb?.let { stringResource(R.string.settings_guide_memory_extra_mb_suffix, it.roundToInt()) }.orEmpty()
                 GuideOption(selected, stringResource(R.string.settings_guide_memory_extra_turn_off, extraTitle),
-                    extraLoss + mbSuffix,
+                    extraLoss,
                     "setup-memory-off:${extra.id}", multi = true) {
                     onAnswers(answers.copy(memoryOff = if (selected) answers.memoryOff - extra.id else answers.memoryOff + extra.id))
                 }

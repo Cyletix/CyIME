@@ -109,8 +109,7 @@ private fun ChineseOutputSection() {
         // 11-20 从生僻字分出来（他：是日语的字就叫日语的字，是什么就叫什么），各自默认关，候选后面注「日」「韩」「粤」。
         SettingsToggleItem(Icons.TwoTone.FontDownload, R.string.settings_language_ja_kanji_title,
             R.string.settings_language_ja_kanji_summary, SettingsAnchors.LanguageJapaneseKanji,
-            checked = input.japaneseKanji, onCheckedChange = { input.copy(japaneseKanji = it).save(context) },
-            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.JAPANESE_KANJI)
+            checked = input.japaneseKanji, onCheckedChange = { input.copy(japaneseKanji = it).save(context) })
         CandidateExtraLegend(
             "japanese-kanji-legend",
             stringResource(R.string.settings_language_legend_ja_code),
@@ -126,8 +125,7 @@ private fun ChineseOutputSection() {
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.FontDownload, R.string.settings_language_ko_hanja_title,
             R.string.settings_language_ko_hanja_summary, SettingsAnchors.LanguageKoreanHanja,
-            checked = input.koreanHanja, onCheckedChange = { input.copy(koreanHanja = it).save(context) },
-            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.KOREAN_HANJA)
+            checked = input.koreanHanja, onCheckedChange = { input.copy(koreanHanja = it).save(context) })
         CandidateExtraLegend(
             "korean-hanja-legend",
             stringResource(R.string.settings_language_legend_ko_code),
@@ -143,8 +141,7 @@ private fun ChineseOutputSection() {
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.FontDownload, R.string.settings_language_yue_chars_title,
             R.string.settings_language_yue_chars_summary, SettingsAnchors.LanguageCantoneseChars,
-            checked = input.cantoneseCharacters, onCheckedChange = { input.copy(cantoneseCharacters = it).save(context) },
-            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.CANTONESE_CHARACTERS)
+            checked = input.cantoneseCharacters, onCheckedChange = { input.copy(cantoneseCharacters = it).save(context) })
         CandidateExtraLegend(
             "cantonese-characters-legend",
             stringResource(R.string.settings_language_legend_yue_code),
@@ -160,8 +157,7 @@ private fun ChineseOutputSection() {
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.Schedule, R.string.settings_language_datetime_title,
             R.string.settings_language_datetime_summary, SettingsAnchors.LanguageDatetime,
-            checked = input.datetimeCandidates, onCheckedChange = { input.copy(datetimeCandidates = it).save(context) },
-            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.DATETIME)
+            checked = input.datetimeCandidates, onCheckedChange = { input.copy(datetimeCandidates = it).save(context) })
         val now = remember { java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date()) }
         CandidateExtraLegend(
             "datetime-candidates-legend",
@@ -173,8 +169,7 @@ private fun ChineseOutputSection() {
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.EmojiEmotions, R.string.settings_guide_plan_extra_emoji_title,
             R.string.settings_language_emoji_summary, SettingsAnchors.LanguageCandidateEmoji,
-            checked = input.candidateEmoji, onCheckedChange = { input.copy(candidateEmoji = it).save(context) },
-            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.EMOJI)
+            checked = input.candidateEmoji, onCheckedChange = { input.copy(candidateEmoji = it).save(context) })
         CandidateExtraLegend(
             "candidate-emoji-legend",
             stringResource(R.string.settings_language_legend_emoji_code),
@@ -188,8 +183,7 @@ private fun ChineseOutputSection() {
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.Functions, R.string.settings_language_symbol_names_title,
             R.string.settings_language_symbol_names_summary, SettingsAnchors.LanguageSymbolNames,
-            checked = input.symbolNames, onCheckedChange = { input.copy(symbolNames = it).save(context) },
-            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.SYMBOL_NAMES)
+            checked = input.symbolNames, onCheckedChange = { input.copy(symbolNames = it).save(context) })
         CandidateExtraLegend(
             "symbol-names-legend",
             stringResource(R.string.settings_language_legend_symbol_code),
@@ -200,8 +194,7 @@ private fun ChineseOutputSection() {
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.Science, R.string.settings_language_chemical_title,
             R.string.settings_language_chemical_summary, SettingsAnchors.LanguageChemicalFormulas,
-            checked = input.chemicalFormulas, onCheckedChange = { input.copy(chemicalFormulas = it).save(context) },
-            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.CHEMICAL_FORMULAS)
+            checked = input.chemicalFormulas, onCheckedChange = { input.copy(chemicalFormulas = it).save(context) })
         CandidateExtraLegend(
             "chemical-formulas-legend",
             stringResource(R.string.settings_language_legend_chem_code),
@@ -212,8 +205,7 @@ private fun ChineseOutputSection() {
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.Functions, R.string.settings_language_greek_title,
             R.string.settings_language_greek_summary, SettingsAnchors.LanguageGreekLetters,
-            checked = input.greekLetters, onCheckedChange = { input.copy(greekLetters = it).save(context) },
-            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.GREEK_LETTERS)
+            checked = input.greekLetters, onCheckedChange = { input.copy(greekLetters = it).save(context) })
         CandidateExtraLegend(
             "greek-letters-legend",
             stringResource(R.string.settings_language_legend_greek_code),
@@ -237,7 +229,8 @@ internal fun EnglishSuggestionToggles() {
         checked = completion, onCheckedChange = {
             completion = it
             SettingsPreferences.setDirectWordCompletionEnabled(context, it)
-        })
+        },
+        costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.PREDICTION)
     HorizontalDivider()
     EnglishNextWordToggle()
 }

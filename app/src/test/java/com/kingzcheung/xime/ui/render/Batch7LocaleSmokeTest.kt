@@ -687,22 +687,22 @@ class Batch7LocaleSmokeTest {
         assertFalse(all.joinToString("\n"), all.any { text -> text.any { it in '\u4e00'..'\u9fff' } })
     }
 
-    /** Batch 7D1：性能与省电页的顶栏、配置行、档位组、自定义和 CPU 实测都是资源。 */
+    /** Batch 7D1：性能与省电页的顶栏、配置行、档位组、自定义和性能检测都是资源。 */
     @Test fun performancePageShowsEnglishResources() {
         rule.setContent { XimeTheme { PerformanceSettingsContent(onBack = {}) } }
         rule.onNodeWithText("Performance and battery").assertIsDisplayed()
         rule.onNodeWithText("Tier").assertIsDisplayed()
         rule.onNodeWithText("Auto (recommended)").assertIsDisplayed()
         rule.onNodeWithText("Custom").assertIsDisplayed()
-        rule.onNodeWithText("CPU benchmark").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Performance check").performScrollTo().assertIsDisplayed()
         // 档位名在行里和刻度条上各出现一次。
         rule.onAllNodesWithText("High-end").fetchSemanticsNodes().let { assertTrue("没有 High-end 档位", it.isNotEmpty()) }
         rule.onNodeWithText("性能与省电").assertDoesNotExist()
         rule.onNodeWithText("自动(推荐)").assertDoesNotExist()
-        rule.onNodeWithText("CPU 实测").assertDoesNotExist()
+        rule.onNodeWithText("性能检测").assertDoesNotExist()
     }
 
-    /** 本机配置、自动档说明、档位说明、CPU 实测和厂商后台引导都按资源拼。 */
+    /** 本机配置、自动档说明、档位说明、性能检测和厂商后台引导都按资源拼。 */
     @Test fun performanceStringsAreEnglish() {
         val res = ApplicationProvider.getApplicationContext<Context>().resources
         val device = com.kingzcheung.xime.runtime.adaptation.DeviceCapabilities(0, 34, listOf("arm64-v8a"), false,
@@ -711,7 +711,7 @@ class Batch7LocaleSmokeTest {
             com.kingzcheung.xime.ui.settings.PerformanceSettingsStrings.deviceLine(res, device))
         assertEquals("This device: Specs unknown", com.kingzcheung.xime.ui.settings.PerformanceSettingsStrings.deviceLine(
             res, com.kingzcheung.xime.runtime.adaptation.DeviceCapabilities(0, 34, emptyList(), null, null, null)))
-        assertEquals("Choose by this device's specs: Mid-range (CPU not tested)",
+        assertEquals("Choose by this device's specs: Mid-range (Performance not checked)",
             com.kingzcheung.xime.ui.settings.PerformanceSettingsStrings.autoLine(res,
                 com.kingzcheung.xime.runtime.adaptation.PerformanceTiers.Verdict(
                     com.kingzcheung.xime.runtime.adaptation.PerformanceTier.MEDIUM,

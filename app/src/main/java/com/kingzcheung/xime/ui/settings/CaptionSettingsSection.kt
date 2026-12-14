@@ -168,6 +168,12 @@ internal fun CaptionSettingsSection() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (callCaptionOn) {
+                PerformanceCostLevelNote(
+                    com.kingzcheung.xime.settings.PerformanceCosts.CostLevel.HIGH,
+                    "call-caption",
+                )
+            }
         }
     }
 }

@@ -341,7 +341,6 @@ internal fun InputExperienceSettings(
                         Text(stringResource(R.string.settings_input_delete_recovery_title), style = MaterialTheme.typography.titleSmall)
                         Text(stringResource(R.string.settings_input_delete_recovery_summary),
                             style = MaterialTheme.typography.bodySmall)
-                        PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.DELETE_RECOVERY)
                     }
                     Switch(checked = deleteRecovery, colors = settingsSwitchColors(),
                         modifier = Modifier.testTag("delete-recovery"), onCheckedChange = {
@@ -563,7 +562,6 @@ internal fun InputExperienceSettings(
                     { if (it) imePickerLabel else langListLabel }, "language-key-ime-picker", key = { if (it) "on" else "off" }) {
                     settings = settings.copy(languageKeyImePicker = it); settings.save(context)
                 }
-                if (settings.languageKeyImePicker) PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.LANGUAGE_KEY_IME_PICKER)
                 Text(stringResource(R.string.settings_input_lang_key_hold_sec, String.format(Locale.ROOT, "%.2f", settings.languageMenuHoldSeconds)),
                     style = MaterialTheme.typography.bodySmall)
                 Slider(value = settings.languageMenuHoldSeconds, modifier = Modifier.testTag("language-menu-hold-slider"),
@@ -834,6 +832,7 @@ internal fun KeySlideModeToggles(
             lockMessage = hwLock?.first,
             lockJumps = hwLock?.second.orEmpty(),
             onCheckedChange = { flip(com.kingzcheung.xime.ui.keyboard.KeySlideMode.HANDWRITING, it) },
+            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.KEYBOARD_HANDWRITING,
         )
     }
 }

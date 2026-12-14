@@ -135,6 +135,12 @@ private fun SpeechPipeline(language: InputLanguage, mode: String, ready: Set<Str
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (isStreamingSpeechModel(primary)) {
+                PerformanceCostLevelNote(
+                    com.kingzcheung.xime.settings.PerformanceCosts.CostLevel.HIGH,
+                    "speech-primary-${language.id}",
+                )
+            }
         }
         Icon(
             Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -202,6 +208,14 @@ private fun SpeechPipeline(language: InputLanguage, mode: String, ready: Set<Str
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(title, style = MaterialTheme.typography.bodyLarge)
                     Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (finish == SpeechModelSelection.Finish.SENSEVOICE ||
+                        (finish == SpeechModelSelection.Finish.WHOLE && !senseVoiceAlone)
+                    ) {
+                        PerformanceCostLevelNote(
+                            com.kingzcheung.xime.settings.PerformanceCosts.CostLevel.HIGH,
+                            "speech-finish-${language.id}-${finish.name.lowercase()}",
+                        )
+                    }
                 }
             }
         }
@@ -262,6 +276,13 @@ internal fun SpeechModelChoices(language: InputLanguage, selected: String, ready
     }
 }
 
+private fun isStreamingSpeechModel(id: String): Boolean = id in setOf(
+    SpeechModelCatalog.PARAFORMER,
+    SpeechModelCatalog.ZIPFORMER,
+    SpeechModelCatalog.ZIPFORMER_JA,
+    SpeechModelCatalog.ZIPFORMER_JA_INT8,
+)
+
 @Composable
 private fun SpeechModelChoice(language: InputLanguage, id: String, checked: Boolean, ready: Boolean,
     state: ModelDownloadState?, onSelect: () -> Unit, onDownload: () -> Unit) {
@@ -276,6 +297,12 @@ private fun SpeechModelChoice(language: InputLanguage, id: String, checked: Bool
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(name, style = MaterialTheme.typography.bodyLarge)
                 Text(speechModelFactsText(id).replace(" MB", "\u00A0MB"), style = MaterialTheme.typography.bodySmall)
+                if (isStreamingSpeechModel(id)) {
+                    PerformanceCostLevelNote(
+                        com.kingzcheung.xime.settings.PerformanceCosts.CostLevel.HIGH,
+                        "speech-choice-${language.id}-$id",
+                    )
+                }
                 val status = when {
                     ready -> stringResource(R.string.common_status_downloaded)
                     progress != null -> stringResource(R.string.settings_smart_speech_downloading_pct, (progress * 100).toInt())

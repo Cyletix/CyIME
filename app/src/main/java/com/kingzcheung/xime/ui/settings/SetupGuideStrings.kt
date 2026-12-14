@@ -380,12 +380,7 @@ internal fun localizedPlanNotes(facts: SetupFacts, plan: SetupPlan): List<String
         val titles = plan.turnOff.map { extra ->
             memoryExtraTitleRes(extra.id)?.let { stringResource(it) } ?: extra.title
         }.joinToString(", ")
-        val mbSum = plan.turnOff.mapNotNull { it.memoryMb }.sum()
-        if (mbSum >= 1) {
-            add(stringResource(R.string.settings_guide_plan_note_turn_off_mem, titles, mbSum.roundToInt()))
-        } else {
-            add(stringResource(R.string.settings_guide_plan_note_turn_off, titles))
-        }
+        add(stringResource(R.string.settings_guide_plan_note_turn_off, titles))
     }
 }
 

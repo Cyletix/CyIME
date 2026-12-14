@@ -860,7 +860,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("性能档位", performance, SettingsRoutes.Performance, "档位 自动 推荐 高配 中配 低配 自定义 省电 配置高低 分数 当前位置 刻度 tier",
             anchor = null, titleRes = R.string.settings_performance_page_tier_search_title, pathRes = performancePathRes,
             anchorId = SettingsAnchors.PerformanceTierSection),
-        SettingsSearchEntry("CPU 实测", performance, SettingsRoutes.Performance, "cpu 处理器 跑分 测速 重测 实测 档位 性能 benchmark",
+        SettingsSearchEntry("性能检测", performance, SettingsRoutes.Performance, "cpu 处理器 跑分 测速 重测 检测 档位 性能 benchmark",
             anchor = null, titleRes = R.string.settings_performance_page_cpu_title, pathRes = performancePathRes,
             anchorId = SettingsAnchors.PerformanceCpu, sectionId = SettingsAnchors.PerformanceTierSection),
         SettingsSearchEntry("防止被系统清理", performance, SettingsRoutes.Performance, "后台 清理 杀后台 被杀 保活 电池优化 白名单 自启动 掉线 background",

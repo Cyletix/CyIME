@@ -3,6 +3,7 @@ package com.kingzcheung.xime.settings
 import android.content.Context
 import android.os.Build
 import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
+import com.kingzcheung.xime.ui.keyboard.keyboardHandwritingActive
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -127,7 +128,9 @@ object PerformanceCosts {
         DIGIT_PHRASES("digit_phrase_candidates"),
         // 打字不经过它，代价在键盘显示时一直出帧（最多每秒 20 帧，动得慢时更少）；耗电看 [Cost.idleCpuSecPerMin]。
         // 测它要用图片背景（我的图片或内置图片主题），纯色、渐变不动；宿主不能是主题页（预览也在动，会算进来）。
-        BACKGROUND_MOTION("background_motion");
+        BACKGROUND_MOTION("background_motion"),
+        KEYBOARD_HANDWRITING("keyboard_handwriting"),
+        CLIPBOARD_SYNC_KEEP_PULLING("clipboard_sync_keep_pulling");
 
         val nineKey: Boolean get() = id.startsWith(T9_PREFIX)
 
@@ -211,6 +214,9 @@ object PerformanceCosts {
             Item.TYPING_STATS -> com.kingzcheung.xime.stats.TypingStats.isEnabled(context)
             Item.DIGIT_PHRASES -> com.kingzcheung.xime.service.DigitPhrases.isEnabled(context)
             Item.BACKGROUND_MOTION -> BackgroundMotionPreferences.read(context).enabled
+            Item.KEYBOARD_HANDWRITING -> input.keyboardHandwritingActive
+            Item.CLIPBOARD_SYNC_KEEP_PULLING -> SettingsPreferences.isClipboardSyncEnabled(context) &&
+                SettingsPreferences.isClipboardSyncKeepPulling(context)
             else -> false
         }
     }
@@ -298,6 +304,8 @@ object PerformanceCosts {
             Item.TYPING_STATS -> com.kingzcheung.xime.stats.TypingStats.setEnabled(context, on)
             Item.DIGIT_PHRASES -> com.kingzcheung.xime.service.DigitPhrases.setEnabled(context, on)
             Item.BACKGROUND_MOTION -> BackgroundMotionPreferences.setEnabled(context, on)
+            Item.KEYBOARD_HANDWRITING -> input.copy(keyboardHandwriting = on).save(context)
+            Item.CLIPBOARD_SYNC_KEEP_PULLING -> SettingsPreferences.setClipboardSyncKeepPulling(context, on)
             else -> Unit
         }
     }
@@ -725,14 +733,104 @@ object PerformanceCosts {
         InputProfiles.describe(SettingsPreferences.getCurrentSchema(context)).layout.kind == LayoutKind.T9
     }.getOrDefault(false)
 
-    /** 九键词组模型装着且没被停用（rime/ 里有 t9_ngram.lm）。 */
+    /** 整句模型装着且没被停用（rime/ 里有 t9_ngram.lm）。 */
     fun t9ModelActive(context: Context): Boolean = runCatching {
         java.io.File(context.filesDir, "rime/t9_ngram.lm").isFile &&
             com.kingzcheung.xime.model.CandidateModelCatalog.NGRAM_TIERS
                 .none { SettingsPreferences.getPrefsPublic(context).getBoolean("candidate_model_disabled_$it", false) }
     }.getOrDefault(false)
 
+    /** 整句模型（全拼/双拼/14 键/九键通用）定性开销：完整版约 190 MB 以上为 HIGH，精简/轻量版为 SLIGHT。 */
+    fun sentenceModelCostLevel(context: Context): CostLevel {
+        if (!t9ModelActive(context)) return CostLevel.NONE
+        val size = runCatching { java.io.File(context.filesDir, "rime/t9_ngram.lm").length() }.getOrDefault(0L)
+        return if (size >= 100_000_000L) CostLevel.HIGH else CostLevel.SLIGHT
+    }
+
+    /** 语音识别定性开销：开启边说边出字或双模型二次校正时为 HIGH，停顿出字为 SLIGHT，关闭为 NONE。 */
+    fun speechCostLevel(context: Context): CostLevel = runCatching {
+        if (!SettingsPreferences.isSttEnabled(context)) return CostLevel.NONE
+        val manager = com.kingzcheung.xime.speech.AsrModelManager(context)
+        val enabledLangs = LanguagePreferences.enabled(context)
+        val japaneseOn = LanguagePreferences.japaneseOn(context)
+        val langs = InputLanguage.speech.filter {
+            when (it) {
+                InputLanguage.JAPANESE -> japaneseOn
+                in InputLanguage.senseVoiceOnly -> it in enabledLangs
+                else -> true
+            }
+        }
+        val streaming = langs.any { lang ->
+            val mode = manager.getSelectedModelId(lang)
+            val primary = com.kingzcheung.xime.speech.SpeechModelSelection.primary(mode)
+            com.kingzcheung.xime.speech.SpeechModelSelection.hasCorrection(mode) || primary in setOf(
+                com.kingzcheung.xime.speech.SpeechModelCatalog.PARAFORMER,
+                com.kingzcheung.xime.speech.SpeechModelCatalog.ZIPFORMER,
+                com.kingzcheung.xime.speech.SpeechModelCatalog.ZIPFORMER_JA,
+                com.kingzcheung.xime.speech.SpeechModelCatalog.ZIPFORMER_JA_INT8,
+            )
+        }
+        if (streaming) CostLevel.HIGH else CostLevel.SLIGHT
+    }.getOrDefault(CostLevel.NONE)
+
+    fun callCaptionActive(context: Context): Boolean = runCatching {
+        com.kingzcheung.xime.ui.caption.CallCaptionService.isEnabled(context)
+    }.getOrDefault(false)
+
     fun percent(ms: Double, baseline: Double): Int = if (baseline <= 0) 0 else (ms / baseline * 100).roundToInt()
 
     fun oneDecimal(value: Double): String = "%.1f".format(java.util.Locale.ROOT, value)
+
+    /** 对用户可见的性能开销定性档位。 */
+    enum class CostLevel { NONE, SLIGHT, HIGH }
+
+    fun costLevel(item: Item): CostLevel = when (item) {
+        Item.BACKGROUND_MOTION,
+        Item.T9_TYPING_CORRECTION,
+        Item.LIQUID_GLASS,
+        Item.LIQUID_GLASS_STRONG,
+        Item.LIQUID_GLASS_STRONGEST -> CostLevel.HIGH
+
+        Item.GLASS,
+        Item.KEY_ANIMATION,
+        Item.KEY_GLOW,
+        Item.KEY_GAP_LIGHT,
+        Item.PRESS_BUBBLE,
+        Item.PREDICTION,
+        Item.GLIDE_TYPING,
+        Item.CHINESE_GLIDE,
+        Item.T9_GLIDE,
+        Item.GLIDE_PREVIEW,
+        Item.HANDWRITING_LIVE,
+        Item.KEYBOARD_HANDWRITING,
+        Item.CLIPBOARD_SYNC_KEEP_PULLING,
+        Item.NEIGHBOR_CORRECTION,
+        Item.DOUBLE_PINYIN_CORRECTION,
+        Item.TRANSPOSITION_CORRECTION,
+        Item.EXTRA_LETTER_CORRECTION,
+        Item.OMISSION_CORRECTION,
+        Item.DOUBLE_PINYIN_ABBREVIATION,
+        Item.MIXED_INPUT,
+        Item.RARE_CHARACTERS,
+        Item.TRADITIONAL,
+        Item.T9_FUZZY_Z,
+        Item.T9_FUZZY_C,
+        Item.T9_FUZZY_S,
+        Item.T9_FUZZY_NL,
+        Item.T9_FUZZY_FH,
+        Item.T9_FUZZY_RL,
+        Item.T9_FUZZY_AN,
+        Item.T9_FUZZY_EN,
+        Item.T9_FUZZY_IN,
+        Item.T9_FUZZY_IAN,
+        Item.T9_FUZZY_UAN -> CostLevel.SLIGHT
+
+        else -> CostLevel.NONE
+    }
+
+    fun costLevel(items: Collection<Item>): CostLevel = when {
+        items.any { costLevel(it) == CostLevel.HIGH } -> CostLevel.HIGH
+        items.any { costLevel(it) == CostLevel.SLIGHT } -> CostLevel.SLIGHT
+        else -> CostLevel.NONE
+    }
 }

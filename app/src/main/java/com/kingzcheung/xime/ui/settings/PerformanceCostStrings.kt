@@ -4,7 +4,6 @@ import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.PerformanceCosts
-import kotlin.math.roundToInt
 
 /** 性能代价表里每一项的显示名。 */
 @StringRes
@@ -78,179 +77,37 @@ internal fun PerformanceCosts.Item.titleRes(): Int = when (this) {
         PerformanceCosts.Item.TYPING_STATS -> R.string.settings_performance_cost_item_typing_stats_title
         PerformanceCosts.Item.DIGIT_PHRASES -> R.string.settings_performance_cost_item_digit_phrase_candidates_title
         PerformanceCosts.Item.BACKGROUND_MOTION -> R.string.settings_performance_cost_item_background_motion_title
+        PerformanceCosts.Item.KEYBOARD_HANDWRITING -> R.string.settings_performance_cost_item_keyboard_handwriting_title
+        PerformanceCosts.Item.CLIPBOARD_SYNC_KEEP_PULLING -> R.string.settings_performance_cost_item_clipboard_sync_keep_pulling_title
 }
 
 /**
- * 性能代价的显示文案（Batch 5C）：[PerformanceCosts] 只算数，这里按资源拼成一行。
- * 耗电、每键、内存三段的阈值和顺序不变；估算加「约」，引擎实测、别的机型实测各自注明。
+ * 性能开销的定性文案：只对确实有感知的功能展示「略有性能开销」/「较大性能开销」，
+ * 可忽略不计的功能返回 null。具体位置不加「性能开销：」前缀。
  */
 internal object PerformanceCostStrings {
-    private const val SEPARATOR = " · "
 
-    /** 表里那几句「只在…」按项换成资源；其余项没有说明，返回 null。 */
     @StringRes
-    fun noteRes(itemId: String): Int? = when (itemId) {
-        PerformanceCosts.Item.KEY_GAP_LIGHT_DELETE.id -> R.string.settings_performance_cost_note_key_gap_light_delete
-        PerformanceCosts.Item.KEY_GAP_LIGHT_COMMIT.id -> R.string.settings_performance_cost_note_key_gap_light_commit
-        PerformanceCosts.Item.KEY_GAP_LIGHT_SWITCH.id -> R.string.settings_performance_cost_note_key_gap_light_switch
-        PerformanceCosts.Item.KEY_GAP_LIGHT_HOLD.id -> R.string.settings_performance_cost_note_key_gap_light_hold
-        PerformanceCosts.Item.KEY_GAP_LIGHT_SPACE.id -> R.string.settings_performance_cost_note_key_gap_light_space
-        PerformanceCosts.Item.KEY_GAP_LIGHT_VOICE.id -> R.string.settings_performance_cost_note_key_gap_light_voice
-        PerformanceCosts.Item.GLIDE_PREVIEW.id -> R.string.settings_performance_cost_note_glide_preview
-        else -> null
+    fun levelRes(level: PerformanceCosts.CostLevel): Int? = when (level) {
+        PerformanceCosts.CostLevel.SLIGHT -> R.string.settings_performance_cost_level_slight
+        PerformanceCosts.CostLevel.HIGH -> R.string.settings_performance_cost_level_high
+        PerformanceCosts.CostLevel.NONE -> null
     }
 
-    /** 一项的三段（耗电 · 每键 · 内存）加说明；小到测不出又没有说明时返回 null。 */
-    fun describe(
-        resources: Resources,
-        cost: PerformanceCosts.Cost?,
-        device: PerformanceCosts.Device,
-        here: PerformanceCosts.Here? = null,
-        itemId: String? = null,
-    ): String? {
-        cost ?: return null
-        val about = cost.estimated
-        val idle = cost.idleCpuSecPerMin?.takeIf { it >= 1 }
-        val key = cost.keyMs?.takeIf { it >= device.noiseMs }
-        val slow = cost.keyP95Ms?.takeIf { it >= device.noiseMs }
-        val memory = cost.memoryMb?.takeIf { it >= 1 }
-        val note = noteText(resources, itemId, cost.note)
-        if (idle == null && key == null && slow == null && memory == null && note == null) return null
-        val drain = idle?.let {
-            PerformanceCosts.drainPercentPerHour(it, cost.idleRenderShare, device, here ?: PerformanceCosts.Here(null, null))
-        }
-        val drainText = when {
-            drain == null -> resources.getString(R.string.settings_performance_cost_battery_negligible)
-            drain < 0.1 -> resources.getString(R.string.settings_performance_cost_battery_under)
-            else -> resources.getString(R.string.settings_performance_cost_battery_percent, percentText(resources, drain))
-        }
-        val keyText = when {
-            key != null && slow != null -> resources.getString(
-                if (about) R.string.settings_performance_cost_key_measured_about_slow else R.string.settings_performance_cost_key_measured_slow,
-                PerformanceCosts.oneDecimal(key), PerformanceCosts.oneDecimal(slow))
-            key != null -> resources.getString(
-                if (about) R.string.settings_performance_cost_key_measured_about else R.string.settings_performance_cost_key_measured,
-                PerformanceCosts.oneDecimal(key))
-            slow != null -> resources.getString(R.string.settings_performance_cost_key_negligible_slow,
-                PerformanceCosts.oneDecimal(slow))
-            cost.keyMs == null && cost.keyP95Ms == null -> resources.getString(R.string.settings_performance_cost_key_unmeasured)
-            else -> resources.getString(R.string.settings_performance_cost_key_negligible)
-        }
-        val memoryText = when {
-            memory != null -> resources.getString(
-                if (about) R.string.settings_performance_cost_memory_measured_about else R.string.settings_performance_cost_memory_measured,
-                memory.roundToInt())
-            cost.memoryMb == null -> resources.getString(R.string.settings_performance_cost_memory_unmeasured)
-            else -> resources.getString(R.string.settings_performance_cost_memory_negligible)
-        }
-        return listOfNotNull(drainText, keyText, memoryText, note).joinToString(SEPARATOR)
-    }
+    fun describeLevel(resources: Resources, level: PerformanceCosts.CostLevel): String? =
+        levelRes(level)?.let(resources::getString)
 
-    /** 开关下面那一行：“性能开销：耗电 ≈0 · 每键 +1.2 ms · 内存 +30 MB”，别的机器测的补上是哪台。 */
     fun note(
         resources: Resources,
-        source: PerformanceCosts.Source,
         item: PerformanceCosts.Item,
-        label: String? = null,
-    ): String? {
-        val cost = source.device.items[item.id]
-        val text = describe(resources, cost, source.device, source.here, item.id) ?: return null
-        val suffix = when {
-            cost?.basis == PerformanceCosts.BASIS_ENGINE -> resources.getString(R.string.settings_performance_cost_basis_engine_note)
-            cost?.estimated == true -> ""
-            else -> reference(resources, source)
-        }
-        val shownLabel = label ?: resources.getString(R.string.settings_performance_cost_label)
-        return resources.getString(R.string.settings_performance_cost_line, shownLabel, text) + suffix
-    }
+    ): String? = describeLevel(resources, PerformanceCosts.costLevel(item))
 
-    /** 几项合起来的一行（如「九键按数字也模糊」下面已开各组合计）；一项都没开或表里都没有返回 null。 */
     fun totalNote(
         resources: Resources,
-        source: PerformanceCosts.Source,
-        items: Set<String>,
-        label: String,
-    ): String? {
-        val total = PerformanceCosts.total(source.device, items)
-        if (total.items.isEmpty()) return null
-        val text = describe(resources, PerformanceCosts.groupCost(source.device, items), source.device, source.here)
-            ?: return null
-        val suffix = if (total.estimated.isNotEmpty()) "" else reference(resources, source)
-        return resources.getString(R.string.settings_performance_cost_line, label, text) + suffix
-    }
-
-    /** 总开销一行（同 [describe] 的写法）；小到测不出返回 null。 */
-    fun describeLoad(
-        resources: Resources,
-        load: PerformanceCosts.Load,
-        device: PerformanceCosts.Device,
-        here: PerformanceCosts.Here? = null,
-    ): String? = describe(resources, PerformanceCosts.Cost(
-        load.keyMs, load.memoryMb, keyP95Ms = load.keyP95Ms.takeIf { it > 0 }, estimated = load.estimated,
-        idleCpuSecPerMin = load.idleCpuSecPerMin.takeIf { it > 0 }, idleCpuEstimated = load.idleCpuEstimated,
-        idleRenderShare = load.idleRenderShare), device, here)
-
-    /** 总开销下面那行“数从哪来”：引擎实测、设备实测、按同类推算各几项，再写全关时的基线。 */
-    fun basisLine(resources: Resources, source: PerformanceCosts.Source, ids: Collection<String>): String {
-        val device = source.device
-        val costs = ids.distinct().mapNotNull { id ->
-            if (id == PerformanceCosts.T9_MODEL_ID) device.t9Model else device.items[id]
-        }
-        val engine = costs.count { it.basis == PerformanceCosts.BASIS_ENGINE }
-        val guessed = costs.count { it.basis != PerformanceCosts.BASIS_ENGINE && it.estimated }
-        val measured = costs.size - engine - guessed
-        val who = when {
-            source.local -> resources.getString(R.string.settings_performance_cost_basis_here)
-            source.sameModel -> resources.getString(R.string.settings_performance_cost_basis_same_model)
-            else -> resources.getString(R.string.settings_performance_cost_basis_device, PerformanceCosts.deviceName(device))
-        }
-        val separator = resources.getString(R.string.settings_performance_cost_basis_separator)
-        val parts = listOfNotNull(
-            resources.getString(R.string.settings_performance_cost_basis_engine_count, engine).takeIf { engine > 0 },
-            resources.getString(R.string.settings_performance_cost_basis_measured_count, who, measured).takeIf { measured > 0 },
-            resources.getString(R.string.settings_performance_cost_basis_guessed_count, guessed).takeIf { guessed > 0 },
-        )
-        val text = StringBuilder()
-        if (parts.isNotEmpty()) {
-            text.append(resources.getString(R.string.settings_performance_cost_basis_items,
-                costs.size, parts.joinToString(separator)))
-        }
-        text.append(resources.getString(R.string.settings_performance_cost_basis_baseline,
-            PerformanceCosts.oneDecimal(device.baseline.keyMs)))
-        if (source.scaled) text.append(resources.getString(R.string.settings_performance_cost_basis_scaled,
-            PerformanceCosts.deviceName(device)))
-        text.append(resources.getString(R.string.settings_performance_cost_sentence_end))
-        return text.toString()
-    }
+        items: Collection<PerformanceCosts.Item>,
+    ): String? = describeLevel(resources, PerformanceCosts.costLevel(items))
 
     /** 「语音模型空闲后全部释放」选到“永不”时滑条下面的提醒。 */
-    fun voiceResidentWarning(resources: Resources, source: PerformanceCosts.Source?): String {
-        val voice = source?.device?.voiceResident
-        val mb = voice?.memoryMb?.takeIf { it >= 1 }
-        val amount = if (source == null || voice == null || mb == null) {
-            resources.getString(R.string.settings_performance_cost_voice_unknown)
-        } else {
-            val base = if (voice.estimated) resources.getString(R.string.settings_performance_cost_voice_mb_estimated, mb.roundToInt())
-                else resources.getString(R.string.settings_performance_cost_voice_mb, mb.roundToInt())
-            if (source.sameModel) base
-            else resources.getString(R.string.settings_performance_cost_voice_with_source, base, PerformanceCosts.deviceName(source.device))
-        }
-        return resources.getString(R.string.settings_performance_cost_voice_warning, amount)
-    }
-
-    private fun reference(resources: Resources, source: PerformanceCosts.Source): String = when {
-        source.sameModel -> ""
-        source.scaled -> resources.getString(R.string.settings_performance_cost_reference_scaled,
-            PerformanceCosts.deviceName(source.device))
-        else -> resources.getString(R.string.settings_performance_cost_reference_measured,
-            PerformanceCosts.deviceName(source.device))
-    }
-
-    private fun noteText(resources: Resources, itemId: String?, note: String?): String? {
-        noteRes(itemId.orEmpty())?.let { return resources.getString(it) }
-        return note?.takeIf { it.isNotBlank() }
-    }
-
-    private fun percentText(resources: Resources, value: Double): String =
-        if (value >= 10) "${value.roundToInt()}%" else "${PerformanceCosts.oneDecimal(value)}%"
+    fun voiceResidentWarning(resources: Resources): String =
+        resources.getString(R.string.settings_performance_cost_voice_warning)
 }

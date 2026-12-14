@@ -109,8 +109,7 @@ internal fun TypingStatsContent(stats: TypingStatsData, enabled: Boolean, onBack
             SettingsSection(R.string.settings_performance_stats_settings_section, SettingsAnchors.TypingStatsSettingsSection) {
                 SettingsToggleItem(Icons.TwoTone.QueryStats, R.string.settings_performance_stats_record_title,
                     R.string.settings_performance_stats_record_summary,
-                    searchKey = SettingsAnchors.TypingStatsRecord, checked = enabled, onCheckedChange = onEnabledChange,
-                    costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.TYPING_STATS)
+                    searchKey = SettingsAnchors.TypingStatsRecord, checked = enabled, onCheckedChange = onEnabledChange)
             }
             SettingsNote(R.string.settings_performance_stats_privacy_note)
         }

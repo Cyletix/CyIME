@@ -469,13 +469,8 @@ internal fun NeighborCorrectionSection() {
         }
         if (support.nineKey) {
             HorizontalDivider()
-            // 11-30 他要的：做成开关，说明里写打字慢多少（性能表里这一项的中位数，平板实测后更新）。
-            val typingCost = rememberPerformanceCostSource()?.device?.items
-                ?.get(com.kingzcheung.xime.settings.PerformanceCosts.Item.T9_TYPING_CORRECTION.id)?.keyMs
-            SettingsToggleItem(Icons.TwoTone.Spellcheck, stringResource(R.string.settings_layout_typo_t9_title),
-                stringResource(R.string.settings_layout_typo_t9_summary) + (typingCost?.let {
-                    stringResource(R.string.settings_layout_typo_t9_slow, kotlin.math.round(it).toInt().coerceAtLeast(1))
-                } ?: ""),
+            SettingsToggleItem(Icons.TwoTone.Spellcheck, R.string.settings_layout_typo_t9_title,
+                R.string.settings_layout_typo_t9_summary,
                 searchKey = SettingsAnchors.TypoT9,
                 checked = settings.t9TypingCorrection, onCheckedChange = {
                     settings.copy(t9TypingCorrection = it).save(context)
@@ -508,8 +503,7 @@ internal fun NeighborCorrectionSection() {
                             add(com.kingzcheung.xime.settings.PerformanceCosts.Item.typo(typo))
                     }
                 }
-                PerformanceCostTotalNote(costs,
-                    label = stringResource(R.string.settings_performance_cost_total_note_label, costs.size), tag = "typo-correction")
+                PerformanceCostTotalNote(costs, tag = "typo-correction")
             }
         }
     }
@@ -617,7 +611,7 @@ internal fun FuzzyPinyinSection() {
                 lockMessage = if (enabled.isEmpty()) stringResource(R.string.settings_layout_fuzzy_t9_locked) else null,
                 extraCost = {
                     PerformanceCostTotalNote(enabled.mapTo(linkedSetOf()) { com.kingzcheung.xime.settings.PerformanceCosts.Item.t9Fuzzy(it) },
-                        label = stringResource(R.string.settings_performance_cost_total_note_label_groups, enabled.size), tag = "t9-fuzzy-digits")
+                        tag = "t9-fuzzy-digits")
                 })
             if (usingNineKey && (!usingDoublePinyin || doublePinyin) && !t9Digits && enabled.isNotEmpty()) Text(
                 stringResource(R.string.settings_layout_fuzzy_t9_hint),
@@ -644,11 +638,6 @@ internal fun FuzzyPinyinSection() {
                         SpellingPatches.setFuzzy(context, item, on)
                         enabled = SpellingPatches.fuzzy(context)
                         scope.launch(Dispatchers.IO) { runCatching { SpellingPatches.apply(context) } }
-                    }, costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.fuzzy(item),
-                    // 「九键按数字也模糊」开着时，再写这一组在九键上的代价（另在九键上实测）。
-                    extraCost = if (!t9Digits) null else {
-                        { PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.t9Fuzzy(item),
-                            label = stringResource(R.string.settings_performance_cost_label_nine_key)) }
                     })
             }
         }

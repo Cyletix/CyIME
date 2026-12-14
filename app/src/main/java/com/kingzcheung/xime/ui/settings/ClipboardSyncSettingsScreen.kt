@@ -260,6 +260,7 @@ internal fun ClipboardPullIntervalSetting() {
                 keepPulling = it
                 SettingsPreferences.setClipboardSyncKeepPulling(context, it)
             },
+            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.CLIPBOARD_SYNC_KEEP_PULLING,
         )
     })
 }

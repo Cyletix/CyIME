@@ -80,7 +80,7 @@ object TypoEffects {
     fun leadText(board: Board, lead: TypoStrength.Lead, typos: Set<SpellingPatches.Typo>): String? {
         val state = board.states[stateKey(true, lead, typos)] ?: return null
         val rate = state.kinds[Kind.NEIGHBOR.id] ?: return null
-        return "实测：按到旁边一个键，${rateText(rate, first = true)}。${cleanText(board, state)}"
+        return "按到旁边一个键，${rateText(rate, first = true)}。${cleanText(board, state)}"
     }
 
     /** 顺序、多键、漏键开关下面那句：别的设置按现在的，这一个开着和关掉各是多少（都是进前三，停一下以后）。 */
@@ -97,7 +97,7 @@ object TypoEffects {
             val b = off.kinds[kind.id] ?: return@mapNotNull null
             "${kind.title}，开着${rateText(a, first = false)}，关掉 ${percent(b.wordTop3)}、${percent(b.sentenceTop3)}"
         }
-        return if (parts.isEmpty()) null else "实测：" + parts.joinToString("；") + "。"
+        return if (parts.isEmpty()) null else parts.joinToString("；") + "。"
     }
 
     /** 九键强度某一档下面那句（都是停一下以后进前三）。 */
@@ -109,7 +109,7 @@ object TypoEffects {
         if (parts.isEmpty()) return null
         val clean = if (state.cleanBroken == 0) "没打错的 ${board.cleanCases} 条，前三个候选都没变。"
             else "没打错的 ${board.cleanCases} 条里，${state.cleanBroken} 条的前三个候选变了。"
-        return "实测(停一下以后)：" + parts.joinToString("；") + "。" + clean
+        return "停一下以后：" + parts.joinToString("；") + "。" + clean
     }
 
     /**

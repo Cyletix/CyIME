@@ -405,7 +405,6 @@
     <string name="settings_layout_typo_omission_note">漏打一个字母也能出想打的词，如 chengong 出“成功”</string>
     <string name="settings_layout_typo_t9_title">九键打字时纠错</string>
     <string name="settings_layout_typo_t9_summary">按到旁边的键、多按一下，不用停下就纠回</string>
-    <string name="settings_layout_typo_t9_slow">；打字约慢 <xliff:g id="ms">%1$d</xliff:g> ms</string>
     <string name="settings_layout_typo_t9_strength_title">九键纠错强度</string>
     <string name="settings_layout_typo_t9_strength_note">九键停顿后给出纠正的多少</string>
     <string name="settings_layout_typo_effect_summary_title">当前设置的效果</string>

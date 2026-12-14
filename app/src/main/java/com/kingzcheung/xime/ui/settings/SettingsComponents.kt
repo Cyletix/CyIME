@@ -337,9 +337,9 @@ fun SettingsToggleItem(
     /** 说明里可点的「」指路，见 [settingsJumpText]。 */
     subtitleJumps: List<String> = emptyList(),
     subtitleJumpSpecs: List<JumpSpec> = emptyList(),
-    /** 耗性能的开关：说明下面多一行实测代价（没测过不显示），见 [PerformanceCostNote]。 */
+    /** 耗性能的开关：说明下面多一行定性性能开销提示（可忽略不计时不显示），见 [PerformanceCostNote]。 */
     costItem: com.kingzcheung.xime.settings.PerformanceCosts.Item? = null,
-    /** [costItem] 下面再加的代价行（如同一组模糊音在九键上的代价）。 */
+    /** [costItem] 下面再加的提示行。 */
     extraCost: (@Composable () -> Unit)? = null,
     /** 暂时拨不了（如正在加载模型）：和 [lockMessage] 一样置灰不可点，但不加红字说明。 */
     enabled: Boolean = true,

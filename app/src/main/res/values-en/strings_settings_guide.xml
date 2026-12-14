@@ -77,9 +77,9 @@
     <string name="settings_guide_fact_ram"><xliff:g id="gb">%1$d</xliff:g> GB RAM</string>
     <string name="settings_guide_fact_cores"><xliff:g id="cores">%1$d</xliff:g> cores</string>
     <string name="settings_guide_fact_cpu_ghz">up to <xliff:g id="ghz">%1$s</xliff:g> GHz</string>
-    <string name="settings_guide_fact_cpu_line">CPU benchmark <xliff:g id="line">%1$s</xliff:g></string>
+    <string name="settings_guide_fact_cpu_line">Performance check <xliff:g id="line">%1$s</xliff:g></string>
     <string name="settings_guide_cpu_measured"><xliff:g id="tier">%1$s</xliff:g> · 1-thread <xliff:g id="single">%2$s</xliff:g> · 2-thread <xliff:g id="dual">%3$s</xliff:g></string>
-    <string name="settings_guide_cpu_unmeasured">Not tested</string>
+    <string name="settings_guide_cpu_unmeasured">Not checked</string>
     <string name="settings_guide_fact_avail_ram">Available memory now <xliff:g id="gb">%1$s</xliff:g></string>
     <string name="settings_guide_fact_soc">Processor <xliff:g id="soc">%1$s</xliff:g></string>
     <string name="settings_guide_fact_free_space">Free space <xliff:g id="gb">%1$s</xliff:g></string>
@@ -191,7 +191,6 @@
     <string name="settings_guide_memory_auto_desc">Choose automatically based on <xliff:g id="device">%1$s</xliff:g> performance</string>
     <string name="settings_guide_memory_extras_note">Turn off these features to save memory</string>
     <string name="settings_guide_memory_extra_turn_off">Turn off <xliff:g id="title">%1$s</xliff:g></string>
-    <string name="settings_guide_memory_extra_mb_suffix">; memory +<xliff:g id="mb">%1$d</xliff:g> MB</string>
     <string name="settings_guide_memory_storage_note">See usage in Settings → About → Storage.</string>
 
     <string name="settings_guide_input_changes_heading">Input method changes</string>
@@ -388,7 +387,6 @@
     <string name="settings_guide_plan_note_metered">Using mobile data. The <xliff:g id="size">%1$s</xliff:g> download will start on Wi-Fi.</string>
     <string name="settings_guide_plan_note_in_package">Only removes the unpacked copy; it can be restored from the installer anytime.</string>
     <string name="settings_guide_plan_note_voice_idle">Speech unloads after <xliff:g id="min">%1$d</xliff:g> idle min; slightly slower to start next time.</string>
-    <string name="settings_guide_plan_note_turn_off_mem">Turn off <xliff:g id="items">%1$s</xliff:g>, saving about <xliff:g id="mb">%2$d</xliff:g> MB RAM per Performance &amp; battery. Re-enable each in Settings.</string>
     <string name="settings_guide_plan_note_turn_off">Turn off <xliff:g id="items">%1$s</xliff:g>. Re-enable each in Settings.</string>
 
     <string name="settings_guide_plan_input_download_wubi">Download <xliff:g id="name">%1$s</xliff:g> (about <xliff:g id="mb">%2$d</xliff:g> MB, needs internet), then enable in scheme bar.</string>

@@ -87,71 +87,20 @@
     <string name="settings_performance_storage_clear_failed_toast">Failed to clear <xliff:g id="name">%1$s</xliff:g>; try again</string>
     <string name="settings_performance_storage_clear_error_toast">Error clearing <xliff:g id="name">%1$s</xliff:g></string>
 
-    <!-- Batch 5C: performance cost lines -->
+    <!-- Batch 5C: qualitative performance cost lines -->
     <string name="settings_performance_cost_label">Performance cost</string>
-    <string name="settings_performance_cost_label_total">Total cost</string>
-    <string name="settings_performance_cost_label_total_voice">Total cost (including estimated resident voice model)</string>
-    <string name="settings_performance_cost_label_nine_key">9-key performance cost</string>
-    <string name="settings_performance_cost_none">No extra cost</string>
-    <string name="settings_performance_cost_total_current">Current total cost</string>
-    <string name="settings_performance_cost_summary_unavailable">The total cost can\'t be calculated for now.</string>
+    <string name="settings_performance_cost_level_slight">Slight performance cost</string>
+    <string name="settings_performance_cost_level_high">High performance cost</string>
+    <string name="settings_performance_cost_none_enabled">No features with noticeable performance cost are enabled.</string>
     <string name="settings_performance_cost_item_off">Off</string>
-    <string name="settings_performance_cost_group_fuzzy">Fuzzy pinyin (<xliff:g id="count">%1$d</xliff:g> groups)</string>
     <string name="settings_performance_cost_group_t9_fuzzy">Fuzzy pinyin on 9-key digits</string>
     <string name="settings_performance_cost_item_t9_model">Sentence model</string>
     <string name="settings_performance_cost_item_voice_resident">Voice model resident</string>
+    <string name="settings_performance_cost_item_speech_streaming">Live speech recognition</string>
+    <string name="settings_performance_cost_item_speech_recognition">Speech recognition</string>
+    <string name="settings_performance_cost_item_call_caption">Call &amp; floating caption listener</string>
     <string name="settings_performance_cost_item_dictionaries">Imported dictionaries (<xliff:g id="count">%1$d</xliff:g> words)</string>
-    <string name="settings_performance_cost_no_difference">No measurable difference</string>
-    <string name="settings_performance_cost_unmeasured">On but not measured: <xliff:g id="items">%1$s</xliff:g></string>
-    <string name="settings_performance_cost_total_note_label">Performance cost (<xliff:g id="count">%1$d</xliff:g> kinds on in total)</string>
-    <string name="settings_performance_cost_total_note_label_groups">Performance cost (<xliff:g id="count">%1$d</xliff:g> groups on in total)</string>
-    <string name="settings_performance_cost_line"><xliff:g id="label">%1$s</xliff:g>: <xliff:g id="text">%2$s</xliff:g></string>
-
-    <string name="settings_performance_cost_reference_scaled">" (Measured on <xliff:g id="device">%1$s</xliff:g>, scaled to this device\'s tier; for reference only)"</string>
-    <string name="settings_performance_cost_reference_measured">" (Measured on <xliff:g id="device">%1$s</xliff:g>; for reference only)"</string>
-    <string name="settings_performance_cost_basis_engine_note">" (measured on the desktop engine)"</string>
-
-    <string name="settings_performance_cost_battery_negligible">Battery ≈0</string>
-    <string name="settings_performance_cost_battery_under">Battery under 0.1%%/hour</string>
-    <string name="settings_performance_cost_battery_percent">Battery about <xliff:g id="percent">%1$s</xliff:g>/hour</string>
-    <string name="settings_performance_cost_key_measured">Per key +<xliff:g id="ms">%1$s</xliff:g> ms</string>
-    <string name="settings_performance_cost_key_measured_about">Per key about +<xliff:g id="ms">%1$s</xliff:g> ms</string>
-    <string name="settings_performance_cost_key_measured_slow">Per key +<xliff:g id="ms">%1$s</xliff:g> ms (slow keys +<xliff:g id="slow_ms">%2$s</xliff:g> ms)</string>
-    <string name="settings_performance_cost_key_measured_about_slow">Per key about +<xliff:g id="ms">%1$s</xliff:g> ms (slow keys +<xliff:g id="slow_ms">%2$s</xliff:g> ms)</string>
-    <string name="settings_performance_cost_key_negligible_slow">Per key ≈0 (slow keys +<xliff:g id="slow_ms">%1$s</xliff:g> ms)</string>
-    <string name="settings_performance_cost_key_unmeasured">Per key not measured</string>
-    <string name="settings_performance_cost_key_negligible">Per key ≈0</string>
-    <string name="settings_performance_cost_memory_measured">Memory +<xliff:g id="mb">%1$d</xliff:g> MB</string>
-    <string name="settings_performance_cost_memory_measured_about">Memory about +<xliff:g id="mb">%1$d</xliff:g> MB</string>
-    <string name="settings_performance_cost_memory_unmeasured">Memory not measured</string>
-    <string name="settings_performance_cost_memory_negligible">Memory ≈0</string>
-
-    <string name="settings_performance_cost_voice_unknown">The voice model stays in memory</string>
-    <string name="settings_performance_cost_voice_mb">The voice model stays in memory, using <xliff:g id="mb">%1$d</xliff:g> MB</string>
-    <string name="settings_performance_cost_voice_mb_estimated">The voice model stays in memory, using about <xliff:g id="mb">%1$d</xliff:g> MB</string>
-    <string name="settings_performance_cost_voice_with_source"><xliff:g id="amount">%1$s</xliff:g> (measured on <xliff:g id="device">%2$s</xliff:g>)</string>
-    <string name="settings_performance_cost_voice_warning"><xliff:g id="amount">%1$s</xliff:g>. When memory is low the system unloads it, and the next tap on the mic reloads it first. Typing isn\'t affected.</string>
-
-    <string name="settings_performance_cost_basis_items">"<xliff:g id="count">%1$d</xliff:g> turned on: <xliff:g id="parts">%2$s</xliff:g>. "</string>
-    <string name="settings_performance_cost_basis_engine_count"><xliff:g id="count">%1$d</xliff:g> measured on the desktop engine</string>
-    <string name="settings_performance_cost_basis_measured_count"><xliff:g id="count">%2$d</xliff:g> measured on <xliff:g id="who">%1$s</xliff:g></string>
-    <string name="settings_performance_cost_basis_guessed_count"><xliff:g id="count">%1$d</xliff:g> estimated from similar items</string>
-    <string name="settings_performance_cost_basis_here">this device</string>
-    <string name="settings_performance_cost_basis_same_model">the same model</string>
-    <string name="settings_performance_cost_basis_device"><xliff:g id="device">%1$s</xliff:g></string>
-    <string name="settings_performance_cost_basis_baseline"><xliff:g id="ms">%1$s</xliff:g> ms per key with all off</string>
-    <string name="settings_performance_cost_basis_scaled">" (scaled from <xliff:g id="device">%1$s</xliff:g> to this device\'s tier)"</string>
-    <string name="settings_performance_cost_basis_separator">", "</string>
-    <string name="settings_performance_cost_list_separator">", "</string>
-    <string name="settings_performance_cost_sentence_end">.</string>
-
-    <string name="settings_performance_cost_note_key_gap_light_delete">Only draws about 0.2 s extra when you press Delete</string>
-    <string name="settings_performance_cost_note_key_gap_light_commit">Only draws about 0.4 s extra on Space or Enter</string>
-    <string name="settings_performance_cost_note_key_gap_light_switch">Only draws one extra frame when switching case</string>
-    <string name="settings_performance_cost_note_key_gap_light_hold">Only while holding a key with a long-press action, until it takes effect</string>
-    <string name="settings_performance_cost_note_key_gap_light_space">Only while holding Space to move the cursor</string>
-    <string name="settings_performance_cost_note_key_gap_light_voice">Only during dictation, up to 12 times a second</string>
-    <string name="settings_performance_cost_note_glide_preview">Only recognizes words while gliding and uses more CPU; tap typing is unaffected</string>
+    <string name="settings_performance_cost_voice_warning">The voice model stays in memory (high memory cost). When memory is low the system unloads it, and the next tap on the mic reloads it first. Typing isn\'t affected.</string>
 
     <string name="settings_performance_cost_item_neighbor_correction_title">Neighbor-key correction</string>
     <string name="settings_performance_cost_item_double_pinyin_correction_title">Shuangpin neighbor-key correction</string>
@@ -222,6 +171,8 @@
     <string name="settings_performance_cost_item_typing_stats_title">Record typing stats</string>
     <string name="settings_performance_cost_item_digit_phrase_candidates_title">Numbers give phrases</string>
     <string name="settings_performance_cost_item_background_motion_title">Animated background</string>
+    <string name="settings_performance_cost_item_keyboard_handwriting_title">Write directly on keyboard</string>
+    <string name="settings_performance_cost_item_clipboard_sync_keep_pulling_title">Keep pulling clipboard sync</string>
 
     <!-- Batch 7D1: performance &amp; battery page -->
     <string name="settings_performance_page_device_line">This device: <xliff:g id="specs">%1$s</xliff:g></string>
@@ -251,17 +202,17 @@
     <string name="settings_performance_page_auto">Auto (recommended)</string>
     <string name="settings_performance_page_auto_line">Choose by this device\'s specs: <xliff:g id="tier">%1$s</xliff:g></string>
     <string name="settings_performance_page_auto_line_reason">Choose by this device\'s specs: <xliff:g id="tier">%1$s</xliff:g> (<xliff:g id="reason">%2$s</xliff:g>)</string>
-    <string name="settings_performance_page_auto_reason_unmeasured">CPU not tested</string>
+    <string name="settings_performance_page_auto_reason_unmeasured">Performance not checked</string>
     <string name="settings_performance_page_auto_reason_low_memory">Less than 4 GB memory</string>
     <string name="settings_performance_page_auto_reason_medium_memory">Less than 8 GB memory</string>
     <string name="settings_performance_page_custom">Custom</string>
     <string name="settings_performance_page_custom_hint">When individual settings were changed</string>
 
-    <string name="settings_performance_page_cpu_title">CPU benchmark</string>
+    <string name="settings_performance_page_cpu_title">Performance check</string>
     <string name="settings_performance_page_cpu_retest">Retest</string>
-    <string name="settings_performance_page_cpu_running">Testing…</string>
-    <string name="settings_performance_page_cpu_unmeasured">Not tested</string>
-    <string name="settings_performance_page_cpu_unmeasured_reason">Not tested: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_performance_page_cpu_running">Checking…</string>
+    <string name="settings_performance_page_cpu_unmeasured">Not checked</string>
+    <string name="settings_performance_page_cpu_unmeasured_reason">Not checked: <xliff:g id="reason">%1$s</xliff:g></string>
     <string name="settings_performance_page_cpu_skip_keyboard">Keyboard is open</string>
     <string name="settings_performance_page_cpu_skip_power_save">Battery saver is on</string>
     <string name="settings_performance_page_cpu_skip_thermal">Device is hot</string>

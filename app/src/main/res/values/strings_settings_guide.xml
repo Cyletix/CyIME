@@ -77,9 +77,9 @@
     <string name="settings_guide_fact_ram">内存 <xliff:g id="gb">%1$d</xliff:g> GB</string>
     <string name="settings_guide_fact_cores"><xliff:g id="cores">%1$d</xliff:g> 核</string>
     <string name="settings_guide_fact_cpu_ghz">最高 <xliff:g id="ghz">%1$s</xliff:g> GHz</string>
-    <string name="settings_guide_fact_cpu_line">CPU 实测 <xliff:g id="line">%1$s</xliff:g></string>
+    <string name="settings_guide_fact_cpu_line">性能检测 <xliff:g id="line">%1$s</xliff:g></string>
     <string name="settings_guide_cpu_measured"><xliff:g id="tier">%1$s</xliff:g> · 单线程 <xliff:g id="single">%2$s</xliff:g> · 双线程 <xliff:g id="dual">%3$s</xliff:g></string>
-    <string name="settings_guide_cpu_unmeasured">未测</string>
+    <string name="settings_guide_cpu_unmeasured">未检测</string>
     <string name="settings_guide_fact_avail_ram">现在可用内存 <xliff:g id="gb">%1$s</xliff:g></string>
     <string name="settings_guide_fact_soc">处理器 <xliff:g id="soc">%1$s</xliff:g></string>
     <string name="settings_guide_fact_free_space">剩余空间 <xliff:g id="gb">%1$s</xliff:g></string>
@@ -192,7 +192,6 @@
     <string name="settings_guide_memory_auto_desc">根据<xliff:g id="device">%1$s</xliff:g>性能自动选择</string>
     <string name="settings_guide_memory_extras_note">可关闭以下功能以节省内存</string>
     <string name="settings_guide_memory_extra_turn_off">关掉<xliff:g id="title">%1$s</xliff:g></string>
-    <string name="settings_guide_memory_extra_mb_suffix">；内存 +<xliff:g id="mb">%1$d</xliff:g> MB</string>
     <string name="settings_guide_memory_storage_note">占用情况见 设置 → 关于 → 存储空间。</string>
 
     <string name="settings_guide_input_changes_heading">输入方式变更</string>
@@ -389,7 +388,6 @@
     <string name="settings_guide_plan_note_metered">当前使用移动数据。连接 Wi-Fi 后将自动下载 <xliff:g id="size">%1$s</xliff:g>。</string>
     <string name="settings_guide_plan_note_in_package">仅删除已解压的副本，仍可从安装包恢复。</string>
     <string name="settings_guide_plan_note_voice_idle">语音模型将在空闲 <xliff:g id="min">%1$d</xliff:g> 分钟后卸载，下次使用时需重新加载。</string>
-    <string name="settings_guide_plan_note_turn_off_mem">关掉<xliff:g id="items">%1$s</xliff:g>，按「性能与省电」里的表约省 <xliff:g id="mb">%2$d</xliff:g> MB 内存。以后想开，在设置里各自的开关打开。</string>
     <string name="settings_guide_plan_note_turn_off">关掉<xliff:g id="items">%1$s</xliff:g>。以后想开，在设置里各自的开关打开。</string>
 
     <string name="settings_guide_plan_input_download_wubi">下载<xliff:g id="name">%1$s</xliff:g>方案(约 <xliff:g id="mb">%2$d</xliff:g> MB，要联网)，装好后在方案栏中启用。</string>

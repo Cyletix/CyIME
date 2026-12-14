@@ -323,8 +323,7 @@ private fun LayoutDisplayPage(
                         checked = digitPhrases, onCheckedChange = {
                             digitPhrases = it
                             com.kingzcheung.xime.service.DigitPhrases.setEnabled(context, it)
-                        },
-                        costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.DIGIT_PHRASES)
+                        })
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     // 英文出短语（别人请求 #269，11-29 起默认开）：见 service/EnglishPhrases.kt。
                     var englishPhrases by remember { mutableStateOf(com.kingzcheung.xime.service.EnglishPhrases.isEnabled(context)) }
@@ -1064,7 +1063,6 @@ internal fun KeyboardAppearanceSettings() {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.DOUBLE_PINYIN_KEY_HINTS)
                         }
                         Switch(checked = keyPrefs.doublePinyinKeyHints, onCheckedChange = null)
                     }
@@ -1100,7 +1098,6 @@ internal fun KeyboardAppearanceSettings() {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.HIDE_FUNCTION_KEY_HINTS)
                         }
                         Switch(checked = keyPrefs.hideFunctionKeyHints, onCheckedChange = null)
                     }

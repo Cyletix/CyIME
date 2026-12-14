@@ -291,10 +291,8 @@ object SetupGuide {
             candidateSp = SettingsPreferences.getCandidateTextSize(context),
             keyScalePercent = kotlin.math.round(keys.keyTextScale * 100).toInt(),
             glassCost = runCatching {
-                com.kingzcheung.xime.settings.PerformanceCosts.source(context)?.let { source ->
-                    com.kingzcheung.xime.ui.settings.PerformanceCostStrings.note(
-                        context.resources, source, com.kingzcheung.xime.settings.PerformanceCosts.Item.GLASS)
-                }
+                com.kingzcheung.xime.ui.settings.PerformanceCostStrings.note(
+                    context.resources, com.kingzcheung.xime.settings.PerformanceCosts.Item.GLASS)
             }.getOrNull(),
             reverseDeleteSwipe = keys.reverseDeleteSwipe,
             glideLock = glideLock(keys),

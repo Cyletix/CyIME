@@ -527,7 +527,6 @@ private fun TypingStatsSmartRow(onClick: () -> Unit) {
             com.kingzcheung.xime.stats.TypingStats.setEnabled(context, it)
             typingStatsSwitched.intValue++
         },
-        costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.TYPING_STATS,
     )
 }
 

@@ -1,12 +1,7 @@
 package com.kingzcheung.xime.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -18,14 +13,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.R
+import com.kingzcheung.xime.settings.CellDictionaryCost
 import com.kingzcheung.xime.settings.PerformanceCosts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 本机该用的那组实测数（见 [PerformanceCosts.source]），在后台读；读完前和没有数据时为 null。 */
+/** 词库曲线用的参考数据（见 [PerformanceCosts.source]），在后台读；读完前和没有数据时为 null。 */
 @Composable
 internal fun rememberPerformanceCostSource(): PerformanceCosts.Source? {
     val context = LocalContext.current
@@ -36,136 +31,135 @@ internal fun rememberPerformanceCostSource(): PerformanceCosts.Source? {
 }
 
 /**
- * 开关说明下面那一行“性能开销：耗电 ≈0 · 每键 +1.2 ms · 内存 +30 MB”（写法见 [PerformanceCostStrings.describe]）。
- * 和「已被…锁定」那行同一位置、同一字号，用次要色，不当成警告。
+ * 开关说明下面那一行“略有性能开销 / 较大性能开销”。
+ * 可忽略不计的功能返回 null，不渲染任何文本。
  */
 @Composable
 internal fun PerformanceCostNote(item: PerformanceCosts.Item, modifier: Modifier = Modifier) {
-    PerformanceCostNote(item, stringResource(R.string.settings_performance_cost_label), modifier)
-}
-
-@Composable
-internal fun PerformanceCostNote(item: PerformanceCosts.Item, label: String, modifier: Modifier = Modifier) {
-    val source = rememberPerformanceCostSource() ?: return
-    val text = PerformanceCostStrings.note(LocalContext.current.resources, source, item, label) ?: return
+    val text = PerformanceCostStrings.note(LocalContext.current.resources, item) ?: return
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(top = 2.dp).testTag("perf-cost:${item.id}"))
 }
 
-/** 几项合起来的代价一行（同 [PerformanceCostNote] 的样式），如「九键按数字也模糊」下面已开各组的合计；一组都没开不显示。 */
+/** 根据动态计算出的 [PerformanceCosts.CostLevel] 渲染“略有性能开销 / 较大性能开销”。 */
 @Composable
-internal fun PerformanceCostTotalNote(items: Set<PerformanceCosts.Item>, label: String, tag: String, modifier: Modifier = Modifier) {
-    val source = rememberPerformanceCostSource() ?: return
-    val text = PerformanceCostStrings.totalNote(LocalContext.current.resources, source,
-        items.mapTo(linkedSetOf()) { it.id }, label) ?: return
+internal fun PerformanceCostLevelNote(level: PerformanceCosts.CostLevel, tag: String, modifier: Modifier = Modifier) {
+    val text = PerformanceCostStrings.describeLevel(LocalContext.current.resources, level) ?: return
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(top = 2.dp).testTag("perf-cost-level:$tag"))
+}
+
+/** 几项合起来的定性开销提示，如「九键按数字也模糊」或纠错汇总；均无明显开销时不显示。 */
+@Composable
+internal fun PerformanceCostTotalNote(items: Set<PerformanceCosts.Item>, tag: String, modifier: Modifier = Modifier) {
+    val text = PerformanceCostStrings.totalNote(LocalContext.current.resources, items) ?: return
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(top = 2.dp).testTag("perf-cost-total:$tag"))
 }
 
 /**
- * 「性能与省电」里的“性能开销”：当前开着的、耗性能的东西合起来每键慢多少、多占多少内存，下面一项一项列出来，
- * 每项右边就是它的开关（和各自设置页同一个值），在这一页就能关掉最耗的（用户 11-03「把所有的这个性能开销都考虑进来」）。
- * 除了登记过的开关，还算上常驻的语音模型、九键词组模型和导入的词库（这三样不是开关，只列不关）。
- * [shownOff]：这次在本页关掉的项，留在列表里方便开回来。
+ * 「性能与省电」里的“性能开销”：仅列出当前已开启且具有明显性能开销的功能及其定性档位，
+ * 每项右侧可直接关闭；[shownOff] 保留本页刚关掉的项方便再打开。
  */
 @Composable
 internal fun PerformanceCostTotalSection(
-    source: PerformanceCosts.Source?,
     on: Set<String>,
-    load: PerformanceCosts.Load?,
     voiceResident: Boolean,
-    t9Model: Boolean,
+    speechLevel: PerformanceCosts.CostLevel,
+    sentenceModelLevel: PerformanceCosts.CostLevel,
+    callCaption: Boolean,
     dictionaryWords: Int,
     shownOff: Set<String>,
     onToggle: (PerformanceCosts.Item, Boolean) -> Unit,
 ) {
     val resources = LocalContext.current.resources
     SettingsSection(titleRes = R.string.settings_performance_cost_label, searchKey = SettingsAnchors.PerformanceCostSection) {
-        Column(Modifier.fillMaxWidth().padding(16.dp).testTag("perf-cost-total"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (source == null || load == null) {
-                Text(stringResource(R.string.settings_performance_cost_summary_unavailable),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                return@Column
-            }
-            Row(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.settings_performance_cost_total_current),
-                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.width(8.dp))
-                Text(PerformanceCostStrings.describeLoad(resources, load, source.device, source.here)
-                        ?: stringResource(R.string.settings_performance_cost_none),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("perf-cost-total-value"))
-            }
-            Text(PerformanceCostStrings.basisLine(resources, source, on + listOfNotNull(
-                PerformanceCosts.T9_MODEL_ID.takeIf { t9Model && source.device.t9Model != null })),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (source == null || load == null) return@SettingsSection
-        val device = source.device
-        // 模糊音按组登记，一组的开销小到不值一提，合成一行：26 键一行（去模糊音页改），九键「按数字也模糊」一行（这里能关）。
-        val fuzzy26 = PerformanceCosts.Item.entries.filter { !it.nineKey && it.id.startsWith("fuzzy_") }
         val fuzzy9 = PerformanceCosts.Item.entries.filter { it.nineKey && it.id.startsWith(PerformanceCosts.T9_PREFIX + "fuzzy_") }
-        // 键盘停着时一直耗电的（动态背景）排最前：每分钟多 1 秒 CPU 按每键多 1 ms 算。
-        fun weight(cost: PerformanceCosts.Cost?) = (cost?.keyMs ?: 0.0) + (cost?.keyP95Ms ?: 0.0) + (cost?.memoryMb ?: 0.0) / 10 +
-            (cost?.idleCpuSecPerMin ?: 0.0)
+        fun rank(level: PerformanceCosts.CostLevel): Int = when (level) {
+            PerformanceCosts.CostLevel.HIGH -> 2
+            PerformanceCosts.CostLevel.SLIGHT -> 1
+            PerformanceCosts.CostLevel.NONE -> 0
+        }
         val listed = PerformanceCosts.Item.entries
-            .filter { it !in fuzzy26 && it !in fuzzy9 && (it.id in on || it.id in shownOff) }
-            .map { it to device.items[it.id] }
-            // 开销小到不值一提的不列（开关下面也不写），本页刚关的照样列着；开着的按耗时从大到小，关了的放后面。
-            .filter { (item, cost) -> item.id in shownOff || PerformanceCostStrings.describe(resources, cost, device, itemId = item.id) != null }
-            .sortedByDescending { (item, cost) -> if (item.id in on) weight(cost) else -1.0 }
-        listed.forEach { (item, cost) ->
+            .filter { it !in fuzzy9 && (it.id in on || it.id in shownOff) }
+            .filter { it.id in shownOff || PerformanceCosts.costLevel(it) != PerformanceCosts.CostLevel.NONE }
+            .sortedByDescending { item -> if (item.id in on) rank(PerformanceCosts.costLevel(item)) else -1 }
+        val digitsOn = fuzzy9.filter { it.id in on }
+        val showT9Fuzzy = digitsOn.isNotEmpty() || fuzzy9.first().id in shownOff
+        val dictionaryLevel = when (CellDictionaryCost.level(CellDictionaryCost.slowdown(dictionaryWords))) {
+            CellDictionaryCost.Level.HEAVY -> PerformanceCosts.CostLevel.HIGH
+            CellDictionaryCost.Level.NOTICEABLE -> PerformanceCosts.CostLevel.SLIGHT
+            CellDictionaryCost.Level.NORMAL -> PerformanceCosts.CostLevel.NONE
+        }
+        val hasAny = listed.isNotEmpty() || showT9Fuzzy || voiceResident ||
+            speechLevel != PerformanceCosts.CostLevel.NONE ||
+            sentenceModelLevel != PerformanceCosts.CostLevel.NONE ||
+            callCaption ||
+            dictionaryLevel != PerformanceCosts.CostLevel.NONE
+        if (!hasAny) {
+            Text(stringResource(R.string.settings_performance_cost_none_enabled),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("perf-cost-total"))
+            return@SettingsSection
+        }
+        var first = true
+        @Composable fun divide() {
+            if (first) first = false else CostDivider()
+        }
+        listed.forEach { item ->
             val enabled = item.id in on
-            CostDivider()
+            divide()
             SettingsListRow(stringResource(item.titleRes()),
-                if (enabled) PerformanceCostStrings.describe(resources, cost, device, source.here, item.id).orEmpty()
+                if (enabled) PerformanceCostStrings.describeLevel(resources, PerformanceCosts.costLevel(item)).orEmpty()
                 else stringResource(R.string.settings_performance_cost_item_off),
                 modifier = Modifier.testTag("perf-cost-row:${item.id}")) {
                 Switch(checked = enabled, onCheckedChange = { onToggle(item, it) }, modifier = Modifier.padding(end = 12.dp))
             }
         }
-        fun groupCost(ids: List<PerformanceCosts.Item>) = PerformanceCosts.groupCost(device, ids.mapTo(linkedSetOf()) { it.id })
-        val fuzzyOn = fuzzy26.filter { it.id in on }
-        if (fuzzyOn.isNotEmpty()) PerformanceCostStrings.describe(resources, groupCost(fuzzyOn), device)?.let { text ->
-            CostDivider()
-            SettingsListRow(stringResource(R.string.settings_performance_cost_group_fuzzy, fuzzyOn.size), text,
-                modifier = Modifier.testTag("perf-cost-row:fuzzy"))
-        }
-        val digitsOn = fuzzy9.filter { it.id in on }
-        if (digitsOn.isNotEmpty() || fuzzy9.first().id in shownOff) {
+        if (showT9Fuzzy) {
             val text = if (digitsOn.isEmpty()) stringResource(R.string.settings_performance_cost_item_off)
-                else PerformanceCostStrings.describe(resources, groupCost(digitsOn), device).orEmpty()
-            CostDivider()
+            else PerformanceCostStrings.describeLevel(resources, PerformanceCosts.CostLevel.SLIGHT).orEmpty()
+            divide()
             SettingsListRow(stringResource(R.string.settings_performance_cost_group_t9_fuzzy), text,
                 modifier = Modifier.testTag("perf-cost-row:t9-fuzzy-digits")) {
                 Switch(checked = digitsOn.isNotEmpty(), onCheckedChange = { onToggle(fuzzy9.first(), it) },
                     modifier = Modifier.padding(end = 12.dp))
             }
         }
-        device.t9Model?.takeIf { t9Model }?.let { PerformanceCostStrings.describe(resources, it, device) }?.let { text ->
-            CostDivider()
-            SettingsListRow(stringResource(R.string.settings_performance_cost_item_t9_model), text,
-                modifier = Modifier.testTag("perf-cost-t9-model"))
-        }
-        device.voiceResident?.takeIf { voiceResident }?.let { PerformanceCostStrings.describe(resources, it, device) }?.let { text ->
-            CostDivider()
-            SettingsListRow(stringResource(R.string.settings_performance_cost_item_voice_resident), text,
+        if (voiceResident) {
+            divide()
+            SettingsListRow(stringResource(R.string.settings_performance_cost_item_voice_resident),
+                PerformanceCostStrings.describeLevel(resources, PerformanceCosts.CostLevel.HIGH).orEmpty(),
                 modifier = Modifier.testTag("perf-cost-voice-resident"))
         }
-        PerformanceCosts.dictionaryCost(device, dictionaryWords)?.copy(baselineKeyMs = device.dictionaryBaseline?.keyMs)?.let { cost ->
-            val text = PerformanceCostStrings.describe(resources, cost, device)
-                ?: stringResource(R.string.settings_performance_cost_no_difference)
-            CostDivider()
-            SettingsListRow(stringResource(R.string.settings_performance_cost_item_dictionaries, dictionaryWords), text,
-                modifier = Modifier.testTag("perf-cost-dictionaries"))
+        if (speechLevel != PerformanceCosts.CostLevel.NONE) {
+            divide()
+            val titleRes = if (speechLevel == PerformanceCosts.CostLevel.HIGH) {
+                R.string.settings_performance_cost_item_speech_streaming
+            } else {
+                R.string.settings_performance_cost_item_speech_recognition
+            }
+            SettingsListRow(stringResource(titleRes),
+                PerformanceCostStrings.describeLevel(resources, speechLevel).orEmpty(),
+                modifier = Modifier.testTag("perf-cost-speech"))
         }
-        val missing = PerformanceCosts.Item.entries.filter { it.id in on && it.id !in device.items }
-        if (missing.isNotEmpty()) {
-            val titles = missing.map { stringResource(it.titleRes()) }
-            Text(stringResource(R.string.settings_performance_cost_unmeasured,
-                    titles.joinToString(stringResource(R.string.settings_performance_cost_list_separator))),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp))
+        if (sentenceModelLevel != PerformanceCosts.CostLevel.NONE) {
+            divide()
+            SettingsListRow(stringResource(R.string.settings_performance_cost_item_t9_model),
+                PerformanceCostStrings.describeLevel(resources, sentenceModelLevel).orEmpty(),
+                modifier = Modifier.testTag("perf-cost-t9-model"))
+        }
+        if (callCaption) {
+            divide()
+            SettingsListRow(stringResource(R.string.settings_performance_cost_item_call_caption),
+                PerformanceCostStrings.describeLevel(resources, PerformanceCosts.CostLevel.HIGH).orEmpty(),
+                modifier = Modifier.testTag("perf-cost-call-caption"))
+        }
+        if (dictionaryLevel != PerformanceCosts.CostLevel.NONE) {
+            divide()
+            SettingsListRow(stringResource(R.string.settings_performance_cost_item_dictionaries, dictionaryWords),
+                PerformanceCostStrings.describeLevel(resources, dictionaryLevel).orEmpty(),
+                modifier = Modifier.testTag("perf-cost-dictionaries"))
         }
     }
 }

@@ -23,7 +23,7 @@ class CpuLineTest {
         PerformanceSettingsStrings.cpuLine(resources, measured, skipped, running, retested)
 
     @Test fun retestIsVisible() {
-        assertEquals("测试中…", line(running = true))
+        assertEquals("检测中…", line(running = true))
         assertTrue(line(retested = true).endsWith("刚重测"))
         assertFalse(line().contains("刚重测"))
     }

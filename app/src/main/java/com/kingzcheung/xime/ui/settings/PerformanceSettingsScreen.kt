@@ -68,7 +68,15 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** 开销页要的几样，都要读文件或偏好，在后台读。 */
-private data class CostFacts(val on: Set<String>, val nineKey: Boolean, val t9Model: Boolean, val dictionaryWords: Int)
+private data class CostFacts(
+    val on: Set<String>,
+    val nineKey: Boolean,
+    val t9Model: Boolean,
+    val sentenceModelLevel: PerformanceCosts.CostLevel,
+    val speechLevel: PerformanceCosts.CostLevel,
+    val callCaption: Boolean,
+    val dictionaryWords: Int,
+)
 
 private fun readCostFacts(context: android.content.Context): CostFacts {
     val nineKey = PerformanceCosts.nineKey(context)
@@ -77,7 +85,15 @@ private fun readCostFacts(context: android.content.Context): CostFacts {
         val state = com.kingzcheung.xime.settings.CellDictionaryManager.store(context).read()
         state.installed.filter { it.id in state.applied }.sumOf { it.count }
     }.getOrDefault(0)
-    return CostFacts(PerformanceCosts.enabled(context), nineKey, nineKey && PerformanceCosts.t9ModelActive(context), words)
+    return CostFacts(
+        on = PerformanceCosts.enabled(context),
+        nineKey = nineKey,
+        t9Model = nineKey && PerformanceCosts.t9ModelActive(context),
+        sentenceModelLevel = PerformanceCosts.sentenceModelCostLevel(context),
+        speechLevel = PerformanceCosts.speechCostLevel(context),
+        callCaption = PerformanceCosts.callCaptionActive(context),
+        dictionaryWords = words,
+    )
 }
 
 private const val CPU_RUNNING_MIN_MS = 800L
@@ -127,9 +143,6 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
     }
     val current = PerformanceProfile.matching(settings)
     val costSource = rememberPerformanceCostSource()
-    val costNone = stringResource(R.string.settings_performance_cost_none)
-    val totalLabel = stringResource(R.string.settings_performance_cost_label_total)
-    val totalVoiceLabel = stringResource(R.string.settings_performance_cost_label_total_voice)
     val facts by produceState<CostFacts?>(null, version) {
         value = withContext(Dispatchers.IO) { runCatching { readCostFacts(context) }.getOrNull() }
     }
@@ -174,14 +187,8 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
     val fullLoad = facts?.let { f -> costSource?.let { source ->
         PerformanceCosts.load(source.device, PerformanceCosts.fullOn(source.device, f.nineKey), speech,
             f.nineKey && source.device.t9Model != null, f.dictionaryWords) } }
-    fun tierLine(tier: PerformanceTier): String {
-        val hint = PerformanceSettingsStrings.tierHint(context.resources, tier, speech, hasSecondPass)
-        val load = loadFor(PerformanceProfile.applied(settings, tier)) ?: return hint
-        val costDevice = costSource?.device ?: return hint
-        val label = if (speech && tier == PerformanceTier.HIGH) totalVoiceLabel else totalLabel
-        val cost = PerformanceCostStrings.describeLoad(context.resources, load, costDevice) ?: costNone
-        return hint + "\n" + context.resources.getString(R.string.settings_performance_cost_line, label, cost)
-    }
+    fun tierLine(tier: PerformanceTier): String =
+        PerformanceSettingsStrings.tierHint(context.resources, tier, speech, hasSecondPass)
     // 开销列表里的开关：和各自设置页写同一个值。
     fun toggle(item: PerformanceCosts.Item, on: Boolean) {
         scope.launch {
@@ -289,18 +296,24 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
                         IdleLevelSlider(R.string.settings_performance_page_engine_title, settings.speechEngineIdleMinutes,
                             R.string.settings_performance_page_engine_summary,
                             "speech-engine-idle-slider", SettingsAnchors.PerformanceEngineIdle,
-                            neverWarning = PerformanceCostStrings.voiceResidentWarning(context.resources, costSource)) {
+                            neverWarning = PerformanceCostStrings.voiceResidentWarning(context.resources)) {
                             custom(settings.copy(speechEngineIdleMinutes = it))
                         }
                     }
                 }
             }
             item {
-                // 当前开着的耗性能的东西合起来的开销，和各开关下面那行同一张表（用户 11-02）；每项右边能直接关（用户 11-03）。
                 val f = facts
-                PerformanceCostTotalSection(costSource, f?.on.orEmpty(), currentLoad.takeIf { f != null },
-                    voiceResident = voiceResident(settings), t9Model = f?.t9Model == true, dictionaryWords = f?.dictionaryWords ?: 0,
-                    shownOff = shownOff, onToggle = ::toggle)
+                PerformanceCostTotalSection(
+                    on = f?.on.orEmpty(),
+                    voiceResident = voiceResident(settings),
+                    speechLevel = f?.speechLevel ?: PerformanceCosts.CostLevel.NONE,
+                    sentenceModelLevel = f?.sentenceModelLevel ?: PerformanceCosts.CostLevel.NONE,
+                    callCaption = f?.callCaption == true,
+                    dictionaryWords = f?.dictionaryWords ?: 0,
+                    shownOff = shownOff,
+                    onToggle = ::toggle,
+                )
             }
             onOpenSetupGuide?.let { open ->
                 item {

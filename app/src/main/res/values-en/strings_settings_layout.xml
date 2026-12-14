@@ -405,7 +405,6 @@
     <string name="settings_layout_typo_omission_note">Get the intended word with a missing letter, e.g. chengong → 成功</string>
     <string name="settings_layout_typo_t9_title">Correct T9 typos as you type</string>
     <string name="settings_layout_typo_t9_summary">Corrects neighboring and doubled keys without pausing</string>
-    <string name="settings_layout_typo_t9_slow">; typing about <xliff:g id="ms">%1$d</xliff:g> ms slower</string>
     <string name="settings_layout_typo_t9_strength_title">9-key correction strength</string>
     <string name="settings_layout_typo_t9_strength_note">How many corrections 9-key offers after a pause</string>
     <string name="settings_layout_typo_effect_summary_title">Effect of the current settings</string>

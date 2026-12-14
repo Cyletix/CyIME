@@ -149,7 +149,13 @@ fun SpeechToTextSettingsContent(
                     subtitle = stringResource(if (sttEnabled) R.string.settings_smart_speech_enabled_on
                         else R.string.settings_smart_speech_enabled_off),
                     searchKey = SettingsAnchors.HomeSpeech,
-                    checked = sttEnabled, onCheckedChange = { sttEnabled = it; SettingsPreferences.setSttEnabled(context, it) })
+                    checked = sttEnabled, onCheckedChange = { sttEnabled = it; SettingsPreferences.setSttEnabled(context, it) },
+                    extraCost = {
+                        PerformanceCostLevelNote(
+                            com.kingzcheung.xime.settings.PerformanceCosts.speechCostLevel(context),
+                            "speech-stt",
+                        )
+                    })
                 // 连续语音：别人提的需求，默认关（VoicePillResume）。只在语音打开时生效，关着语音就不显示。
                 // 原名「开车连续语音」：开车只是用户举的例子（11-12），改叫连续语音、换掉汽车图标；设置键名不变。
                 if (sttEnabled) {

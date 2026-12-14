@@ -48,7 +48,6 @@ import com.kingzcheung.xime.clipboard.ClipboardGroupStore
 import com.kingzcheung.xime.clipboard.ClipboardImages
 import com.kingzcheung.xime.clipboard.ImageAccessActivity
 import com.kingzcheung.xime.clipboard.migrateClipboardDisplayPrefs
-import com.kingzcheung.xime.settings.PerformanceCosts
 import com.kingzcheung.xime.clipboard.CLIPBOARD_BAR_KEEP_ON_DELETE_KEY
 import com.kingzcheung.xime.clipboard.CLIPBOARD_SHOW_IN_BAR_KEY
 import com.kingzcheung.xime.clipboard.clipboardShowsInCandidateBar
@@ -228,8 +227,6 @@ private fun ClipboardLookSettings(onNavigateToGroups: () -> Unit) {
                         else context.startActivity(Intent(context, ImageAccessActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 }
-                if (recent != ClipboardRecentImages.OFF) PerformanceCostNote(PerformanceCosts.Item.RECENT_SCREENSHOTS,
-                    Modifier.padding(top = 6.dp))
             }
         }
         SettingsRowDivider()

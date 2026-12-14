@@ -85,14 +85,14 @@ class TypoEffectsTest {
     }
 
     @Test fun textsUnderTheSlidersAndSwitches() {
-        assertEquals("实测：按到旁边一个键，词 30% 排第一、96% 进前三，句 39% 排第一、89% 进前三。没打错的 5638 条少见词句，第一个候选都没被改掉。",
+        assertEquals("按到旁边一个键，词 30% 排第一、96% 进前三，句 39% 排第一、89% 进前三。没打错的 5638 条少见词句，第一个候选都没被改掉。",
             TypoEffects.leadText(table.fullPinyin, TypoStrength.Lead.NEVER, all))
         // 开关关着时也照样写「开着多少、关掉多少」，别的设置按现在的。
-        assertEquals("实测：两个字母打反，开着词 58%、句 43% 进前三，关掉 10%、6%。",
+        assertEquals("两个字母打反，开着词 58%、句 43% 进前三，关掉 10%、6%。",
             TypoEffects.typoText(table.fullPinyin, SpellingPatches.Typo.TRANSPOSITION, true, TypoStrength.Lead.CAREFUL, all - SpellingPatches.Typo.TRANSPOSITION))
-        assertEquals("实测：同一个键多按一下，开着词 74%、句 28% 进前三，关掉 4%、2%；多碰到旁边的键，开着词 47%、句 20% 进前三，关掉 5%、3%。",
+        assertEquals("同一个键多按一下，开着词 74%、句 28% 进前三，关掉 4%、2%；多碰到旁边的键，开着词 47%、句 20% 进前三，关掉 5%、3%。",
             TypoEffects.typoText(table.fullPinyin, SpellingPatches.Typo.EXTRA, true, TypoStrength.Lead.CAREFUL, all))
-        assertEquals("实测(停一下以后)：按到上下左右的键 词 40%、句 39% 进前三；少按一个 词 46%、句 37% 进前三；两个按反 词 56%、句 44% 进前三。" +
+        assertEquals("停一下以后：按到上下左右的键 词 40%、句 39% 进前三；少按一个 词 46%、句 37% 进前三；两个按反 词 56%、句 44% 进前三。" +
             "没打错的 670 条里，1 条的前三个候选变了。", TypoEffects.digitText(table.nineKey, TypoStrength.Digit.STANDARD))
     }
 

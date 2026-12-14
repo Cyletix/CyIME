@@ -1,9 +1,7 @@
 package com.kingzcheung.xime.settings
 
 import android.content.res.Resources
-import androidx.annotation.StringRes
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.kingzcheung.xime.R
 import com.kingzcheung.xime.ui.settings.PerformanceCostStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,16 +15,13 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * 开关性能开销：有值得说的开销才写一行，不标估算；总代价组合实测过用实测，
- * 没测过按单项相加再用最接近的实测组合校准。
- *
- * 文案由 [PerformanceCostStrings] 按资源拼，纯数值仍在 [PerformanceCosts]；这里同时校验两边。
+ * 开关性能开销：对有明显性能开销的功能展示定性档位（略有性能开销 / 较大性能开销），
+ * 可忽略不计的功能不展示文本；[PerformanceCosts] 仍保留性能档位刻度与词库曲线数值逻辑。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN")
 class PerformanceCostsTest {
     private val resources: Resources get() = RuntimeEnvironment.getApplication().resources
-    private fun label(@StringRes id: Int) = resources.getString(id)
 
     private val sample = """
         {"version": 1, "devices": [
@@ -61,19 +56,11 @@ class PerformanceCostsTest {
         val bundled = checkNotNull(PerformanceCosts.parse(checkNotNull(file).readText()))
         // 表里每个开关名都得是登记过的，否则设置页对不上。
         bundled.devices.forEach { d -> (d.items.keys + d.combos.flatMap { it.on }).forEach { assertNotNull(it, PerformanceCosts.Item.byId(it)) } }
-        // 用户 11-03：每个登记的开关装好就有一行代价，不等本机实测。
+        // 每个登记的开关装好就有一项配置，且均有对应的显示标题。
         val reference = bundled.devices.first()
         PerformanceCosts.Item.entries.forEach { item ->
             assertNotNull(item.id, reference.items[item.id]?.keyMs)
-            // 11-03 起开销小到不值一提的开关不出这一行（note 为 null），这里只要求表里有数。
         }
-        // 11-29：说明用大白话写什么时候才多花，不写「每 60 ms 识别一次」这种实现细节。
-        // 这些说明在 UI 层按项换成资源（英文界面不显示表里的中文），每一条都必须有对应资源。
-        reference.items.filterValues { !it.note.isNullOrBlank() }.forEach { (id, cost) ->
-            assertTrue(cost.note!!, cost.note!!.startsWith("只在"))
-            assertNotNull(id, PerformanceCostStrings.noteRes(id))
-        }
-        assertFalse(reference.items.getValue("glide_preview").note!!.contains("ms"))
     }
 
     @Test fun everyFuzzyGroupHasAnItem() {
@@ -103,8 +90,6 @@ class PerformanceCostsTest {
         assertEquals(3.0 * 2.8, low.device.items.getValue("neighbor_correction").keyMs!!, 1e-9)
         assertEquals(30.0 * 2.8, low.device.baseline.keyMs, 1e-9)
         assertEquals(2.0, low.device.items.getValue("neighbor_correction").memoryMb!!, 1e-9)
-        assertTrue(PerformanceCostStrings.note(resources, low, PerformanceCosts.Item.NEIGHBOR_CORRECTION)!!
-            .endsWith("(Galaxy Tab S8+ 实测按本机档位折算，仅供参考)"))
         assertNull(PerformanceCosts.pick(null, null, "SM-X800", "HIGH"))
     }
 
@@ -115,8 +100,6 @@ class PerformanceCostsTest {
         assertFalse(source.device.items.getValue("glass").estimated)
         assertEquals(0.8, source.device.items.getValue("glass").keyMs!!, 1e-9)
         assertTrue(source.device.items.getValue("neighbor_correction").estimated)
-        assertEquals("性能开销：耗电 ≈0 · 每键约 +3.0 ms · 内存约 +2 MB",
-            PerformanceCostStrings.note(resources, source, PerformanceCosts.Item.NEIGHBOR_CORRECTION))
         assertEquals(listOf("neighbor_correction"), PerformanceCosts.total(source.device, setOf("glass", "neighbor_correction")).estimated)
     }
 
@@ -128,98 +111,82 @@ class PerformanceCostsTest {
             dir = dir.parentFile
         }
         val bundled = checkNotNull(PerformanceCosts.parse(checkNotNull(file).readText()))
-        // 平板 11-03 实测：语音常驻时 :asr 一直占 605 MB，总开销不能再漏掉它。
         val tablet = bundled.devices.first { it.model == "SM-X800" }
         assertEquals(605.0, tablet.voiceResident!!.memoryMb!!, 1e-9)
-        // 11-23：605 MB 是 11-03 Paraformer 常驻时测的，现在默认 SenseVoice，重测前算估算，写「约」。
-        assertTrue(tablet.voiceResident!!.estimated)
-        assertEquals("耗电 ≈0 · 每键 ≈0 · 内存约 +605 MB",
-            PerformanceCostStrings.describe(resources, tablet.voiceResident, tablet))
-        // 动态背景：键盘停着时的 CPU 是平板 11-23 实测（开 26.0 秒/分钟、关 2.2 秒/分钟），换成每小时几 % 电是推算，写「约」；
-        // 读不到本机参数按 5000 mAh 算。每键和内存还是估算，写「约」。
-        assertEquals("耗电每小时约 2.6% · 每键约 +0.5 ms · 内存约 +1 MB",
-            PerformanceCostStrings.describe(resources, tablet.items["background_motion"], tablet))
-        // 本机实测表没测这一项：从安装包表补上。
         val mine = bundled.copy(devices = listOf(tablet.copy(voiceResident = null)))
         assertEquals(605.0, PerformanceCosts.pick(mine, bundled, "SM-X800", "HIGH")!!.device.voiceResident!!.memoryMb!!, 1e-9)
-        // 本机测过就用本机的。
         val measured = bundled.copy(devices = listOf(tablet.copy(voiceResident = PerformanceCosts.Cost(memoryMb = 500.0))))
         assertEquals(500.0, PerformanceCosts.pick(measured, bundled, "SM-X800", "HIGH")!!.device.voiceResident!!.memoryMb!!, 1e-9)
     }
 
-    @Test fun neverReleaseWarningSaysHowMuchAndWhatHappensWhenMemoryRunsOut() {
-        val withVoice = device.copy(voiceResident = PerformanceCosts.Cost(memoryMb = 605.0))
-        val same = PerformanceCostStrings.voiceResidentWarning(resources,
-            PerformanceCosts.Source(withVoice, local = false, sameModel = true))
-        assertTrue(same, same.startsWith("语音模型会一直占着 605 MB 内存。"))
-        assertTrue(same.contains("内存紧张时系统会自动卸掉"))
-        assertTrue(same.contains("打字不受影响"))
-        // 用户 11-03：说明一律英文括号。
-        assertFalse(same.contains('（') || same.contains('）'))
-        val other = PerformanceCostStrings.voiceResidentWarning(resources,
-            PerformanceCosts.Source(withVoice, local = false, sameModel = false))
-        assertTrue(other, other.startsWith("语音模型会一直占着 605 MB 内存(Galaxy Tab S8+ 实测)。"))
-        // 表里没有这项或读不到表：不写数，提醒照样有。
-        assertTrue(PerformanceCostStrings.voiceResidentWarning(resources, null).startsWith("语音模型会一直占着内存。"))
-        assertTrue(PerformanceCostStrings.voiceResidentWarning(resources,
-            PerformanceCosts.Source(device, local = false, sameModel = true)).startsWith("语音模型会一直占着内存。"))
+    @Test fun neverReleaseWarningSaysMemoryImpactWithoutDeviceNumbers() {
+        val warning = PerformanceCostStrings.voiceResidentWarning(resources)
+        assertTrue(warning, warning.startsWith("语音模型会一直常驻内存，内存开销较大。"))
+        assertTrue(warning.contains("内存紧张时系统会自动卸掉"))
+        assertTrue(warning.contains("打字不受影响"))
+        assertFalse(warning.contains("MB"))
+        assertFalse(warning.contains("实测"))
     }
 
-    @Test fun negligibleCostsShowNoLineAndEstimatesSayAbout() {
-        val estimates = device.copy(items = mapOf("t9_glide_typing" to PerformanceCosts.Cost(0.0, 0.0, estimated = true),
-            "glide_typing" to PerformanceCosts.Cost(0.2, 8.0, estimated = true)))
-        val source = PerformanceCosts.Source(estimates, local = false, sameModel = false)
-        assertTrue(estimates.allEstimated)
-        // 11-03：没有值得说的开销不出这一行。11-23：还没实测的数写「约」，和实测的分得开。
-        assertNull(PerformanceCostStrings.note(resources, source, PerformanceCosts.Item.T9_GLIDE))
-        assertEquals("性能开销：耗电 ≈0 · 每键 ≈0 · 内存约 +8 MB",
-            PerformanceCostStrings.note(resources, source, PerformanceCosts.Item.GLIDE_TYPING))
-        assertEquals("合计：耗电 ≈0 · 每键 ≈0 · 内存约 +8 MB",
-            PerformanceCostStrings.totalNote(resources, source, setOf("t9_glide_typing", "glide_typing"), "合计"))
+    @Test fun qualitativeCostNotesShowSlightOrHighAndHideNegligible() {
+        assertNull(PerformanceCostStrings.note(resources, PerformanceCosts.Item.TYPING_STATS))
+        assertNull(PerformanceCostStrings.note(resources, PerformanceCosts.Item.DELETE_RECOVERY))
+        assertNull(PerformanceCostStrings.note(resources, PerformanceCosts.Item.FUZZY_Z))
+        assertNull(PerformanceCostStrings.note(resources, PerformanceCosts.Item.KEY_GAP_LIGHT_DELETE))
+        assertEquals("略有性能开销",
+            PerformanceCostStrings.note(resources, PerformanceCosts.Item.GLASS))
+        assertEquals("略有性能开销",
+            PerformanceCostStrings.note(resources, PerformanceCosts.Item.GLIDE_PREVIEW))
+        assertEquals("略有性能开销",
+            PerformanceCostStrings.note(resources, PerformanceCosts.Item.KEYBOARD_HANDWRITING))
+        assertEquals("略有性能开销",
+            PerformanceCostStrings.note(resources, PerformanceCosts.Item.CLIPBOARD_SYNC_KEEP_PULLING))
+        assertEquals("较大性能开销",
+            PerformanceCostStrings.note(resources, PerformanceCosts.Item.BACKGROUND_MOTION))
+        assertEquals("较大性能开销",
+            PerformanceCostStrings.note(resources, PerformanceCosts.Item.T9_TYPING_CORRECTION))
+        assertEquals("较大性能开销",
+            PerformanceCostStrings.note(resources, PerformanceCosts.Item.LIQUID_GLASS))
+        assertEquals("略有性能开销",
+            PerformanceCostStrings.totalNote(resources, listOf(PerformanceCosts.Item.T9_FUZZY_Z)))
+        assertNull(PerformanceCostStrings.totalNote(resources, emptyList()))
     }
 
-    @Test fun costThatIsNotPerKeyStillGetsALine() {
-        // 滑行预览不拖慢点按、不占内存，只在滑行时多用 CPU：照样出一行，三段和别的项一样写，说明接在后面。
-        val text = "只在滑行时边滑边认词，多用些 CPU；点按打字不受影响"
-        val preview = PerformanceCosts.Cost(0.0, 0.0, estimated = true, note = text)
-        val source = PerformanceCosts.Source(device.copy(items = mapOf("glide_preview" to preview)), local = false, sameModel = true)
-        assertEquals("性能开销：耗电 ≈0 · 每键 ≈0 · 内存 ≈0 · $text",
-            PerformanceCostStrings.note(resources, source, PerformanceCosts.Item.GLIDE_PREVIEW))
-        // 本机测过这一项（没写 note）时沿用安装包表的说明。
-        val mine = device.copy(items = mapOf("glide_preview" to PerformanceCosts.Cost(0.1, 0.0)))
-        assertEquals(text,
-            PerformanceCosts.fillFrom(mine, source.device).items.getValue("glide_preview").note)
-    }
+    @Test fun sentenceModelAndSpeechLevelsReflectHeavyOptions() {
+        val app = RuntimeEnvironment.getApplication()
+        val rimeDir = File(app.filesDir, "rime").apply { mkdirs() }
+        val ngram = File(rimeDir, "t9_ngram.lm")
+        try {
+            SettingsPreferences.getPrefsPublic(app).edit()
+                .remove("candidate_model_disabled_${com.kingzcheung.xime.model.CandidateModelCatalog.NGRAM}")
+                .remove("candidate_model_disabled_${com.kingzcheung.xime.model.CandidateModelCatalog.NGRAM_SMALL}")
+                .remove("candidate_model_disabled_${com.kingzcheung.xime.model.CandidateModelCatalog.NGRAM_LITE}")
+                .commit()
+            ngram.writeBytes(ByteArray(1024))
+            assertEquals(PerformanceCosts.CostLevel.SLIGHT, PerformanceCosts.sentenceModelCostLevel(app))
+            java.io.RandomAccessFile(ngram, "rw").use { it.setLength(120_000_000L) }
+            assertEquals(PerformanceCosts.CostLevel.HIGH, PerformanceCosts.sentenceModelCostLevel(app))
+        } finally {
+            ngram.delete()
+        }
 
-    @Test fun noteShowsMeasuredCostAndHidesUnmeasured() {
-        val source = PerformanceCosts.Source(device, local = true, sameModel = true)
-        assertEquals("性能开销：耗电 ≈0 · 每键 +3.0 ms · 内存 +2 MB",
-            PerformanceCostStrings.note(resources, source, PerformanceCosts.Item.NEIGHBOR_CORRECTION))
-        // 每键低于测量误差、内存不到 1 MB：没有值得说的，不出这一行。
-        assertNull(PerformanceCostStrings.note(resources, source, PerformanceCosts.Item.GLASS))
-        assertNull(PerformanceCostStrings.note(resources, source, PerformanceCosts.Item.MIXED_INPUT))
-        val reference = source.copy(local = false, sameModel = false)
-        assertTrue(PerformanceCostStrings.note(resources, reference, PerformanceCosts.Item.FUZZY_Z)!!
-            .endsWith("(Galaxy Tab S8+ 实测，仅供参考)"))
+        SettingsPreferences.setSttEnabled(app, false)
+        assertEquals(PerformanceCosts.CostLevel.NONE, PerformanceCosts.speechCostLevel(app))
+        SettingsPreferences.setSttEnabled(app, true)
+        val asr = com.kingzcheung.xime.speech.AsrModelManager(app)
+        asr.setModel(com.kingzcheung.xime.speech.SpeechModelCatalog.SENSEVOICE, InputLanguage.CHINESE)
+        asr.setModel(com.kingzcheung.xime.speech.SpeechModelCatalog.SENSEVOICE, InputLanguage.ENGLISH)
+        assertEquals(PerformanceCosts.CostLevel.SLIGHT, PerformanceCosts.speechCostLevel(app))
+        asr.setModel(com.kingzcheung.xime.speech.SpeechModelCatalog.TWO_PASS, InputLanguage.CHINESE)
+        assertEquals(PerformanceCosts.CostLevel.HIGH, PerformanceCosts.speechCostLevel(app))
     }
 
     @Test fun idleDrainIsWrittenFirstAndAddedUpInTheTotal() {
         val motion = PerformanceCosts.Cost(keyMs = 0.0, memoryMb = 1.0, estimated = true, idleCpuSecPerMin = 23.9)
         val withMotion = device.copy(items = device.items + ("background_motion" to motion))
-        val source = PerformanceCosts.Source(withMotion, local = false, sameModel = true)
-        assertEquals("性能开销：耗电每小时约 2.6% · 每键 ≈0 · 内存约 +1 MB",
-            PerformanceCostStrings.note(resources, source, PerformanceCosts.Item.BACKGROUND_MOTION))
-        // 表里没有的数写「没测」，不当成 0；不到 1 秒 CPU/分钟算 ≈0。
-        assertEquals("耗电每小时约 0.3% · 每键没测 · 内存没测",
-            PerformanceCostStrings.describe(resources,
-                PerformanceCosts.Cost(idleCpuSecPerMin = 3.2, idleCpuEstimated = true), withMotion))
-        assertNull(PerformanceCostStrings.describe(resources, PerformanceCosts.Cost(idleCpuSecPerMin = 0.4), withMotion))
-        // 总开销把耗电也算上；里面有估算的项就带「约」。
         val load = PerformanceCosts.load(withMotion, setOf("background_motion", "neighbor_correction"), false, false, 0)
         assertEquals(23.9, load.idleCpuSecPerMin, 1e-9)
         assertTrue(load.estimated)
-        assertTrue(PerformanceCostStrings.describeLoad(resources, load, withMotion)!!.startsWith("耗电每小时约 2.6% · 每键约 +"))
-        // 本机只测了每键：耗电从参考表补，标估算。
         val mine = device.copy(items = mapOf("background_motion" to PerformanceCosts.Cost(keyMs = 0.3)))
         val filled = PerformanceCosts.fillFrom(mine, withMotion).items.getValue("background_motion")
         assertEquals(23.9, filled.idleCpuSecPerMin!!, 1e-9)
@@ -229,23 +196,14 @@ class PerformanceCostsTest {
     @Test fun drainIsConvertedToBatteryPercentOnThisDevice() {
         val tab = device.copy(screenPixels = 4_905_600,
             items = mapOf("background_motion" to PerformanceCosts.Cost(idleCpuSecPerMin = 23.9, idleRenderShare = 0.4)))
-        // 同样的屏幕、5000 mAh：23.9 秒/分钟 × 60 × 0.09 mAh/秒 ÷ 5000 mAh ≈ 2.6%/小时。
         val same = PerformanceCosts.Here(5000.0, 4_905_600)
         val pct = PerformanceCosts.drainPercentPerHour(23.9, 0.4, tab, same)!!
         assertEquals(2.58, pct, 0.01)
-        assertEquals("性能开销：耗电每小时约 2.6% · 每键没测 · 内存没测",
-            PerformanceCostStrings.note(resources,
-                PerformanceCosts.Source(tab, local = false, sameModel = true, here = same),
-                PerformanceCosts.Item.BACKGROUND_MOTION))
-        // 屏幕小一半：只有渲染那 4 成跟着少。
         val small = PerformanceCosts.drainPercentPerHour(23.9, 0.4, tab, PerformanceCosts.Here(5000.0, 4_905_600 / 2))!!
         assertEquals(pct * 0.8, small, 1e-9)
-        // 电池大一倍，百分比少一半；读不到电池按 5000 mAh。
         assertEquals(pct / 2, PerformanceCosts.drainPercentPerHour(23.9, 0.4, tab, PerformanceCosts.Here(10_000.0, 4_905_600))!!, 1e-9)
         assertEquals(pct, PerformanceCosts.drainPercentPerHour(23.9, 0.4, tab, PerformanceCosts.Here(null, null))!!, 1e-9)
-        // 没有本机参数（测试、读不到）不写百分比。
         assertNull(PerformanceCosts.drainPercentPerHour(23.9, 0.4, tab, null))
-        // 按档折算时停着的 CPU 秒数一起折，并标估算。
         val mid = PerformanceCosts.scale(tab, 1.7).items.getValue("background_motion")
         assertEquals(23.9 * 1.7, mid.idleCpuSecPerMin!!, 1e-9)
         assertTrue(mid.idleCpuEstimated)
@@ -268,18 +226,6 @@ class PerformanceCostsTest {
     }
 
     @Test fun nineKeyItemsUseTheirOwnBaselineForThePercentage() {
-        val source = PerformanceCosts.Source(device, local = true, sameModel = true)
-        // 11-29 起只写毫秒（各项一眼能比），不再写「慢百分之几」；九键项另测的基线还留在合计里。
-        assertEquals("九键性能开销：耗电 ≈0 · 每键 +2.0 ms · 内存 +4 MB",
-            PerformanceCostStrings.note(resources, source, PerformanceCosts.Item.T9_FUZZY_S,
-                label(R.string.settings_performance_cost_label_nine_key)))
-        assertEquals("性能开销(已开的 2 组合计)：耗电 ≈0 · 每键 +5.0 ms · 内存 +9 MB",
-            PerformanceCostStrings.totalNote(resources, source, setOf("t9_fuzzy_s_sh", "t9_fuzzy_an_ang"),
-                resources.getString(R.string.settings_performance_cost_total_note_label_groups, 2)))
-        // 一组都没测过（或一组都没开）不显示。
-        assertNull(PerformanceCostStrings.totalNote(resources, source, setOf("t9_fuzzy_z_zh"), "合计"))
-        assertNull(PerformanceCostStrings.totalNote(resources, source, emptySet(), "合计"))
-        // 和 26 键的项混在一起时基线不同，按设备基线算。
         assertNull(PerformanceCosts.total(device, setOf("t9_fuzzy_s_sh", "glass")).baselineKeyMs)
         assertEquals(20.0, PerformanceCosts.total(device, setOf("t9_fuzzy_s_sh", "t9_fuzzy_an_ang")).baselineKeyMs!!, 1e-9)
     }
@@ -318,17 +264,11 @@ class PerformanceCostsTest {
 
     // ---- 11-03 设置排查：引擎实测、慢键、档位预估 ----
 
-    @Test fun engineMeasuredCostsShowSlowKeysAndSayWhereTheyCameFrom() {
+    @Test fun engineMeasuredCostsKeepPrecisionInTable() {
         val engine = device.copy(items = device.items + ("neighbor_correction" to
             PerformanceCosts.Cost(keyMs = 0.24, keyP95Ms = 1.18, basis = PerformanceCosts.BASIS_ENGINE)))
-        val source = PerformanceCosts.Source(engine, local = false, sameModel = true)
-        // 中位数低于误差写 ≈0，慢键多出 1.2 ms 要写；引擎没测内存写「没测」；来源写电脑引擎实测，不冒充平板实测。
-        assertEquals("性能开销：耗电 ≈0 · 每键 ≈0(慢键 +1.2 ms) · 内存没测(电脑引擎实测)",
-            PerformanceCostStrings.note(resources, source, PerformanceCosts.Item.NEIGHBOR_CORRECTION))
-        // 按档位折算的系数是手机芯片的，电脑上测的不乘。
         val low = PerformanceCosts.scale(engine, 2.8)
         assertEquals(0.24, low.items.getValue("neighbor_correction").keyMs!!, 1e-9)
-        // 本机表缺这项时从安装包表补，引擎实测不标成估算。
         val filled = PerformanceCosts.fillFrom(device.copy(items = emptyMap()), engine)
         assertFalse(filled.items.getValue("neighbor_correction").estimated)
         assertEquals(1.18, PerformanceCosts.total(engine, setOf("neighbor_correction")).keyP95Ms, 1e-9)
@@ -389,19 +329,12 @@ class PerformanceCostsTest {
         assertTrue(PerformanceCosts.loadScore(voice, full) in 1..99)
     }
 
-    @Test fun totalLineSaysHowManyItemsAreMeasuredAndHowManyAreGuessed() {
+    @Test fun totalLineReflectsLoadScoreWithAllTiers() {
         val mixed = device.copy(items = device.items +
             ("neighbor_correction" to PerformanceCosts.Cost(keyMs = 0.24, keyP95Ms = 1.18, basis = PerformanceCosts.BASIS_ENGINE)) +
             ("glass" to PerformanceCosts.Cost(keyMs = 2.0, memoryMb = 12.0, estimated = true)),
             t9Model = PerformanceCosts.Cost(keyMs = 0.54, keyP95Ms = 4.3, basis = PerformanceCosts.BASIS_ENGINE))
-        val source = PerformanceCosts.Source(mixed, local = false, sameModel = true)
-        assertEquals("开着的 4 项：电脑引擎实测 2 项，同型号实测 1 项，按同类推算 1 项。全关时每键 30.0 ms。",
-            PerformanceCostStrings.basisLine(resources, source,
-                listOf("neighbor_correction", "glass", "fuzzy_z_zh", PerformanceCosts.T9_MODEL_ID)))
-        assertEquals("全关时每键 30.0 ms。", PerformanceCostStrings.basisLine(resources, source, emptyList()))
-        // 总开销一行和单项同一写法；慢键为 0 不写，小到测不出返回 null。
-        assertEquals("耗电 ≈0 · 每键 +1.0 ms(慢键 +4.3 ms) · 内存 +605 MB",
-            PerformanceCostStrings.describeLoad(resources, PerformanceCosts.Load(1.0, 4.3, 605.0), mixed))
-        assertNull(PerformanceCostStrings.describeLoad(resources, PerformanceCosts.Load(0.1, 0.0, 0.4), mixed))
+        val full = PerformanceCosts.load(mixed, PerformanceCosts.fullOn(mixed, nineKey = false), true, true, 0)
+        assertTrue(PerformanceCosts.loadScore(full, full) == 100)
     }
 }
