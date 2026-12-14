@@ -24,9 +24,11 @@ import com.kingzcheung.xime.settings.InputModes
 import com.kingzcheung.xime.settings.LanguagePreferences
 import com.kingzcheung.xime.settings.SchemaMeta
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.settings.StorageStats
 import com.kingzcheung.xime.ui.settings.AboutContent
 import com.kingzcheung.xime.ui.settings.IconSettingsContent
 import com.kingzcheung.xime.ui.settings.LanguageSettingsContent
+import com.kingzcheung.xime.ui.settings.SettingsAnchors
 import com.kingzcheung.xime.ui.settings.StorageSpaceScreen
 import com.kingzcheung.xime.ui.settings.SchemaToggleItem
 import com.kingzcheung.xime.ui.menubar.reorderOnLongPress
@@ -110,10 +112,10 @@ class SettingsSecondaryLayoutGateTest {
         for (v in viewports) {
             rule.runOnIdle { viewport.value = v }
             rule.assertGeometry("about-host", "关于页顶部 $v")
-            assertInside("about-host", rule.onNodeWithText("设备型号").performScrollTo().assertIsDisplayed(),
+            assertInside("about-host", rule.onNodeWithTag("about-device-model").performScrollTo().assertIsDisplayed(),
                 "关于页末项 $v")
             rule.assertGeometry("about-host", "关于页末项 $v")
-            rule.onNodeWithText("存储空间").performScrollTo().assertIsDisplayed()
+            rule.onNodeWithTag("settings-search-anchor:${SettingsAnchors.AboutStorageSpace}").performScrollTo().assertIsDisplayed()
                 .performTouchInput { click() }
         }
         rule.runOnIdle { assertEquals(viewports.size, storageOpens) }
@@ -251,17 +253,18 @@ class SettingsSecondaryLayoutGateTest {
             }
         }
         rule.waitUntil(20_000) {
-            rule.onAllNodesWithText("不含应用本身").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithTag("storage-excludes-app").fetchSemanticsNodes().isNotEmpty()
         }
         for (v in viewports) {
             rule.runOnIdle { viewport.value = v }
             rule.assertGeometry("storage-host", "存储空间顶部 $v")
             rule.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
-            val lastCategory = rule.onNodeWithText("设置、联想词频和数据库")
+            val lastCategory = rule.onNodeWithTag("storage-category-desc:${StorageStats.ID_OTHER}")
                 .performScrollTo().assertIsDisplayed()
             assertInside("storage-host", lastCategory, "存储空间末项 $v")
             rule.assertGeometry("storage-host", "存储空间末项 $v")
-            rule.onNodeWithText("插件").performScrollTo().assertIsDisplayed().performTouchInput { click() }
+            rule.onNodeWithTag("storage-category:${StorageStats.ID_PLUGINS}").performScrollTo().assertIsDisplayed()
+                .performTouchInput { click() }
         }
         rule.runOnIdle { assertEquals(viewports.size, pluginOpens) }
     }

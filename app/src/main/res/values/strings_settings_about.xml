@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_about_title">关于</string>
+    <string name="settings_about_intro">由 Cyletix 维护的开源输入法，基于 Rime 引擎，遵循 GNU GPLv3 协议。核心输入与本地模型离线运行；联网功能仅在开启后触发。</string>
+    <string name="settings_about_version">版本 <xliff:g id="version_name">%1$s</xliff:g> (<xliff:g id="version_code">%2$d</xliff:g>)</string>
+    <string name="settings_about_build">构建：<xliff:g id="git_hash">%1$s</xliff:g></string>
+    <string name="settings_about_latest_release">最新版本</string>
+
+    <string name="settings_about_project_section">项目与开源</string>
+    <string name="settings_about_repo_title">开源仓库</string>
+    <string name="settings_about_github_issues_title" translatable="false">GitHub Issues</string>
+    <string name="settings_about_github_issues_summary">公开缺陷追踪与改进提案</string>
+    <string name="settings_about_developer_title">开发者主页</string>
+
+    <string name="settings_about_diagnostics_section">更新与诊断</string>
+    <string name="settings_about_release_notes_title">更新内容</string>
+    <string name="settings_about_release_notes_summary">内置版本更新说明与提示开关</string>
+    <string name="settings_about_feedback_title">问题反馈</string>
+    <string name="settings_about_feedback_summary">提交 GitHub Issue 或导出脱敏诊断包</string>
+    <string name="settings_about_storage_title">存储空间</string>
+    <string name="settings_about_storage_summary">查看内存、本地存储占用并按项清理</string>
+    <string name="settings_about_log_viewer_title">日志查看器</string>
+    <string name="settings_about_log_viewer_summary">查看或导出本机运行与崩溃日志</string>
+    <string name="settings_about_docs_title">使用文档</string>
+    <string name="settings_about_docs_summary">在线功能说明与常见问题</string>
+    <string name="settings_about_verbose_logging_title">调试日志</string>
+    <string name="settings_about_verbose_logging_summary">记录详细调试信息用于本机排查</string>
+
+    <string name="settings_about_legal_section">许可与声明</string>
+    <string name="settings_about_privacy_title">隐私策略</string>
+    <string name="settings_about_privacy_summary">本地处理边界、联网功能与同步说明</string>
+    <string name="settings_about_licenses_title">开源许可证</string>
+    <string name="settings_about_licenses_summary">GNU GPLv3 及第三方组件许可清单</string>
+    <string name="settings_about_credits_title">鸣谢</string>
+    <string name="settings_about_credits_summary">上游项目、词库方案与社区致谢</string>
+    <string name="settings_about_launch_ad_title">启用开屏广告</string>
+
+    <string name="settings_about_device_info_section">设备信息</string>
+    <string name="settings_about_system_version_label">系统版本</string>
+    <string name="settings_about_device_model_label">设备型号</string>
+
+    <string name="settings_about_privacy_header">CyIME 隐私策略</string>
+    <string name="settings_about_privacy_local_title">本地处理与存储</string>
+    <string name="settings_about_privacy_local_body">日常打字、词库、调频、手写、滑行、离线语音与拍照识字均在本机运行。设置、用户词库、短语与剪贴板历史默认只存于本机，备份仅导出到你选择的路径。可在「存储空间」查看并按项清理。</string>
+    <string name="settings_about_privacy_network_title">可选联网服务</string>
+    <string name="settings_about_privacy_network_body">网络权限仅用于下载方案与模型、检查更新及主动开启的联网功能。开启在线语音、AI 文本校正或在线翻译时，对应音频或文本会发往你配置的服务接口；未开启时不外传任何输入内容。</string>
+    <string name="settings_about_privacy_clipboard_title">剪贴板与设备同步</string>
+    <string name="settings_about_privacy_clipboard_body">剪贴板历史默认只存于本机，密码与验证码按设置自动遮罩或定时清理。仅在配置同步后，数据才会在局域网配对设备间经 TLS 加密直传，或端到端加密同步至你自建的 WebDAV 服务器，不经第三方中转。</string>
+    <string name="settings_about_privacy_updates_title">更新检查与下载源</string>
+    <string name="settings_about_privacy_updates_body">仅在手动检查更新或开启自动更新时，应用才会向 GitHub 或魔搭社区（ModelScope）查询版本并下载安装包或模型，不包含个人输入内容。</string>
+    <string name="settings_about_privacy_feedback_title">诊断反馈与贡献</string>
+    <string name="settings_about_privacy_feedback_body">「问题反馈」与日志仅在手动开启后记录运行状态，按键与输入正文落盘前已脱敏，默认只存于本机，仅在主动分享或提单时发出。手写、滑行、词库贡献与错词反馈默认关闭，仅在确认后上传所选样本。</string>
+    <string name="settings_about_privacy_opensource_title">开源可审计</string>
+    <string name="settings_about_privacy_opensource_body">CyIME 基于 GNU GPLv3 协议开源，完整源码公开于 GitHub，可随时核验本地存储与网络行为。</string>
+    <string name="settings_about_privacy_updated">更新日期：2026 年 12 月 10 日</string>
+
+    <string name="settings_about_license_cyime">CyIME（由 Cyletix 维护开发）</string>
+    <string name="settings_about_license_xime">Xime（CyIME 基于它开发）</string>
+
+    <string name="settings_about_credits_engine">输入引擎</string>
+    <string name="settings_about_credits_dictionaries_section">词库与数据</string>
+    <string name="settings_about_credits_models_section">模型</string>
+    <string name="settings_about_credits_design_section">设计参考</string>
+    <string name="settings_about_credits_foundation_section">开发基础</string>
+    <string name="settings_about_credits_full_list_section">完整清单</string>
+    <string name="settings_about_credits_readme_title">GitHub 上的 README「鸣谢」</string>
+    <string name="settings_about_credits_readme_summary">每个依赖、语料、模型的作者、用途和许可证</string>
+    <string name="settings_about_credits_note">点一项打开主页。</string>
+
+    <string name="settings_about_credits_author_rime">佛振及 Rime 社区</string>
+    <string name="settings_about_credits_author_lccc">清华大学 CoAI 小组</string>
+    <string name="settings_about_credits_author_mozc">Google / IPAdic / 沖縄辞書</string>
+    <string name="settings_about_credits_author_sensevoice">阿里巴巴 FunAudioLLM</string>
+    <string name="settings_about_credits_author_paraformer">阿里巴巴达摩院 FunASR</string>
+    <string name="settings_about_credits_author_speaker">阿里巴巴 3D-Speaker</string>
+    <string name="settings_about_credits_author_xiaohe">小鹤音形</string>
+
+    <string name="settings_about_credits_name_rime_ice">雾凇拼音</string>
+    <string name="settings_about_credits_name_wanxiang">万象语言模型</string>
+    <string name="settings_about_credits_name_lccc">LCCC 中文对话语料</string>
+    <string name="settings_about_credits_name_azookey_dict">azooKey 词典</string>
+    <string name="settings_about_credits_name_mozc_dict">Mozc 词典</string>
+    <string name="settings_about_credits_name_cangjie5">倉頡五代</string>
+    <string name="settings_about_credits_name_mcbopomofo">小麦注音</string>
+    <string name="settings_about_credits_name_firefox_mt">Firefox 翻译模型</string>
+    <string name="settings_about_credits_name_samsung">三星键盘</string>
+    <string name="settings_about_credits_name_shoudao">首道双拼</string>
+    <string name="settings_about_credits_name_xiaohe">小鹤双拼</string>
+
+    <string name="settings_about_credits_license_funasr">FunASR 模型许可</string>
+
+    <string name="settings_about_credits_use_opencc">简繁转换</string>
+    <string name="settings_about_credits_use_sherpa">本地语音识别</string>
+    <string name="settings_about_credits_use_onnx">手写、识字的模型推理</string>
+    <string name="settings_about_credits_use_azookey">日语假名汉字转换</string>
+    <string name="settings_about_credits_use_slimt">离线翻译</string>
+    <string name="settings_about_credits_use_rime_ice">拼音词库和方案</string>
+    <string name="settings_about_credits_use_wanxiang">九键语法增强</string>
+    <string name="settings_about_credits_use_lccc">训练整句模型和联想</string>
+    <string name="settings_about_credits_use_azookey_dict">日语词库</string>
+    <string name="settings_about_credits_use_mozc">日语人名地名</string>
+    <string name="settings_about_credits_use_jaroomaji">日语方案</string>
+    <string name="settings_about_credits_use_cangjie5">仓颉码表</string>
+    <string name="settings_about_credits_use_stroke">笔画方案</string>
+    <string name="settings_about_credits_use_mcbopomofo">台湾词和读音</string>
+    <string name="settings_about_credits_use_ecdict">候选中英释义</string>
+    <string name="settings_about_credits_use_sensevoice">语音识别</string>
+    <string name="settings_about_credits_use_paraformer">边说边出字的语音识别</string>
+    <string name="settings_about_credits_use_speaker">字幕区分说话人</string>
+    <string name="settings_about_credits_use_ocr">拍照识字</string>
+    <string name="settings_about_credits_use_ochwpro">中文手写识别</string>
+    <string name="settings_about_credits_use_firefox_mt">离线翻译（中英互译）</string>
+    <string name="settings_about_credits_use_keyboard_ux">键盘交互和外观</string>
+    <string name="settings_about_credits_use_typewise">蜂窝六边形布局</string>
+    <string name="settings_about_credits_use_shoudao">首道双拼键位</string>
+    <string name="settings_about_credits_use_xiaohe">小鹤双拼键位</string>
+    <string name="settings_about_credits_use_xime">CyIME 基于它开发</string>
+
+    <string name="settings_about_update_section">版本更新</string>
+    <string name="settings_about_update_check_title">检查更新</string>
+    <string name="settings_about_update_auto_title">自动检查更新</string>
+    <string name="settings_about_update_auto_summary">有新版本时提示，不自动下载</string>
+    <string name="settings_about_update_switch_edition_title">改下<xliff:g id="edition">%1$s</xliff:g></string>
+    <string name="settings_about_update_switch_edition_summary"><xliff:g id="version">%1$s</xliff:g> <xliff:g id="edition">%2$s</xliff:g> <xliff:g id="size">%3$s</xliff:g>，<xliff:g id="note">%4$s</xliff:g>，点击下载</string>
+    <string name="settings_about_update_edition_full">完整版</string>
+    <string name="settings_about_update_edition_lite">轻量版</string>
+    <string name="settings_about_update_edition_full_note">内置模型，可离线使用</string>
+    <string name="settings_about_update_edition_lite_note">不含模型，可按需下载</string>
+    <string name="settings_about_update_idle_summary">当前版本 <xliff:g id="version">%1$s</xliff:g>，点击检查更新</string>
+    <string name="settings_about_update_checking_summary">正在检查…</string>
+    <string name="settings_about_update_no_stable_summary">暂无正式版</string>
+    <string name="settings_about_update_up_to_date_summary">已是最新版本。当前版本 <xliff:g id="current">%1$s</xliff:g>，最新正式版 <xliff:g id="latest">%2$s</xliff:g></string>
+    <string name="settings_about_update_available_summary"><xliff:g id="version">%1$s</xliff:g> <xliff:g id="edition">%2$s</xliff:g> <xliff:g id="size">%3$s</xliff:g>，点击查看更新内容</string>
+    <string name="settings_about_update_available_private_summary"><xliff:g id="version">%1$s</xliff:g> 已发布，点击查看发布页</string>
+    <string name="settings_about_update_available_no_pkg_summary"><xliff:g id="version">%1$s</xliff:g> 暂无适用于此设备的安装包，点击查看发布页</string>
+    <string name="settings_about_update_downloading_total_summary">正在下载 <xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g>：<xliff:g id="downloaded">%3$s</xliff:g> / <xliff:g id="total">%4$s</xliff:g>，点击暂停</string>
+    <string name="settings_about_update_downloading_summary">正在下载 <xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g>：<xliff:g id="downloaded">%3$s</xliff:g>，点击暂停</string>
+    <string name="settings_about_update_ready_summary"><xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g> 已下载，点击安装</string>
+    <string name="settings_about_update_failed_summary"><xliff:g id="message">%1$s</xliff:g>，点击重试</string>
+    <string name="settings_about_update_status_checking">检查中</string>
+    <string name="settings_about_update_status_latest">已是最新</string>
+    <string name="settings_about_update_status_new">新版本</string>
+    <string name="settings_about_update_status_downloading">下载中</string>
+    <string name="settings_about_update_status_ready">可安装</string>
+    <string name="settings_about_update_status_failed">失败</string>
+    <string name="settings_about_update_install_perm_toast">允许 CyIME 安装应用后，再点击「检查更新」</string>
+    <string name="settings_about_update_metered_dialog_title">用移动数据下载？</string>
+    <string name="settings_about_update_metered_dialog_body">当前使用移动数据。<xliff:g id="version">%1$s</xliff:g><xliff:g id="edition">%2$s</xliff:g> 安装包大小约为 <xliff:g id="size">%3$s</xliff:g>。</string>
+    <string name="settings_about_update_wait_wifi_action">等 Wi-Fi</string>
+    <string name="settings_about_update_available_title">CyIME <xliff:g id="version">%1$s</xliff:g> 可以更新</string>
+    <string name="settings_about_update_notes_multi">当前版本 <xliff:g id="current">%1$s</xliff:g>，另有 <xliff:g id="count">%2$d</xliff:g> 个历史版本。按发布时间倒序排列，点击版本号可展开详情。</string>
+    <string name="settings_about_update_notes_single">当前版本 <xliff:g id="current">%1$s</xliff:g>，以下为本次更新内容</string>
+    <string name="settings_about_update_notes_none">当前版本 <xliff:g id="current">%1$s</xliff:g>，最新版本 <xliff:g id="latest">%2$s</xliff:g></string>
+    <string name="settings_about_update_apk_size">安装包约 <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_about_update_notes_unavailable">无法获取更新说明，点击前往发布页查看</string>
+    <string name="settings_about_update_open_release_action">查看发布页</string>
+    <string name="settings_about_update_skip_action">跳过此版本</string>
+    <string name="settings_about_update_later_action">稍后</string>
+    <string name="settings_about_update_home_downloading_pct">下载进度 <xliff:g id="percent">%1$d</xliff:g>%%，点击前往「关于」查看</string>
+    <string name="settings_about_update_home_downloading">正在下载，点击前往「关于」查看</string>
+    <string name="settings_about_update_home_ready">下载完成，点击前往「关于」安装</string>
+    <string name="settings_about_update_home_whats_new">新内容：<xliff:g id="summary">%1$s</xliff:g></string>
+    <string name="settings_about_update_home_current">当前版本 <xliff:g id="version">%1$s</xliff:g>，点击查看更新内容</string>
+    <string name="settings_about_release_notes_home_title">已更新到 CyIME <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_about_release_notes_home_summary">查看本次更新内容</string>
+    <string name="settings_about_release_notes_dismiss_content_desc">不再提示这一版</string>
+    <string name="settings_about_release_notes_prompt_section">提示设置</string>
+    <string name="settings_about_release_notes_prompt_title">更新后提示更新内容</string>
+    <string name="settings_about_release_notes_prompt_summary">更新后在设置首页提示一次</string>
+    <string name="settings_about_release_notes_missing_title">这一版的说明没有带在安装包里</string>
+    <string name="settings_about_release_notes_missing_detail">前往发布页查看</string>
+    <string name="settings_about_release_notes_earlier_section">更早的版本</string>
+    <string name="settings_about_release_notes_page_title">发布页</string>
+    <string name="settings_about_release_notes_page_detail">全部版本的说明和安装包</string>
+    <string name="settings_about_release_notes_tag_current">当前版本</string>
+    <string name="settings_about_release_notes_tag_newer">比当前版本新</string>
+</resources>

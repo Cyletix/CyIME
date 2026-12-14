@@ -20,7 +20,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,8 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.update.AppRelease
 import com.kingzcheung.xime.update.AppReleaseAsset
 import com.kingzcheung.xime.update.AppUpdateCatalog
@@ -46,7 +48,11 @@ import com.kingzcheung.xime.update.ReleaseNoteMarkdown
 import com.kingzcheung.xime.update.ReleaseNotes
 
 /** 按要下的安装包说是哪种版本：用户可能改下了和现在装的不一样的那种。 */
-private fun editionName(asset: AppReleaseAsset): String = if (AppUpdateCatalog.isFullEdition(asset)) "完整版" else "轻量版"
+@Composable
+private fun editionName(asset: AppReleaseAsset): String = stringResource(
+    if (AppUpdateCatalog.isFullEdition(asset)) R.string.settings_about_update_edition_full
+    else R.string.settings_about_update_edition_lite
+)
 
 /** 设置首页要提示的新版本：查到了、正在下或已下好但还没装。 */
 internal fun pendingUpdate(state: AppUpdateState): AppRelease? = when (state) {
@@ -56,37 +62,68 @@ internal fun pendingUpdate(state: AppUpdateState): AppRelease? = when (state) {
     else -> null
 }
 
+@Composable
 private fun updateSubtitle(state: AppUpdateState): String {
     val current = BuildConfig.VERSION_NAME
     return when (state) {
-        AppUpdateState.Idle -> "当前版本 $current，点击检查更新"
-        AppUpdateState.Checking -> "正在检查…"
+        AppUpdateState.Idle -> stringResource(R.string.settings_about_update_idle_summary, current)
+        AppUpdateState.Checking -> stringResource(R.string.settings_about_update_checking_summary)
         is AppUpdateState.UpToDate -> when (state.latest) {
-            null -> "暂无正式版"
-            else -> "已是最新版本。当前版本 $current，最新正式版 ${state.latest}"
+            null -> stringResource(R.string.settings_about_update_no_stable_summary)
+            else -> stringResource(R.string.settings_about_update_up_to_date_summary, current, state.latest)
         }
         is AppUpdateState.Available -> state.release.asset?.let { asset ->
-            "${state.release.version} ${editionName(asset)} ${formatModelMegabytes(asset.sizeBytes)}，点击查看更新内容"
-        } ?: if (AppUpdater.privateBuild) "${state.release.version} 已发布，点击查看发布页"
-        else "${state.release.version} 暂无适用于此设备的安装包，点击查看发布页"
-        is AppUpdateState.Downloading -> {
-            val total = if (state.total > 0) " / ${formatModelMegabytes(state.total)}" else ""
-            "正在下载 ${state.release.version}${state.release.asset?.let { " " + editionName(it) }.orEmpty()}：${formatModelMegabytes(state.downloaded)}$total，点击暂停"
+            stringResource(
+                R.string.settings_about_update_available_summary,
+                state.release.version,
+                editionName(asset),
+                formatModelMegabytes(asset.sizeBytes),
+            )
+        } ?: if (AppUpdater.privateBuild) {
+            stringResource(R.string.settings_about_update_available_private_summary, state.release.version)
+        } else {
+            stringResource(R.string.settings_about_update_available_no_pkg_summary, state.release.version)
         }
-        is AppUpdateState.ReadyToInstall -> "${state.release.version}${state.release.asset?.let { " " + editionName(it) }.orEmpty()} 已下载，点击安装"
-        is AppUpdateState.Failed -> "${state.message}，点击重试"
+        is AppUpdateState.Downloading -> {
+            val editionSuffix = state.release.asset?.let { " " + editionName(it) }.orEmpty()
+            val downloaded = formatModelMegabytes(state.downloaded)
+            if (state.total > 0) {
+                stringResource(
+                    R.string.settings_about_update_downloading_total_summary,
+                    state.release.version,
+                    editionSuffix,
+                    downloaded,
+                    formatModelMegabytes(state.total),
+                )
+            } else {
+                stringResource(
+                    R.string.settings_about_update_downloading_summary,
+                    state.release.version,
+                    editionSuffix,
+                    downloaded,
+                )
+            }
+        }
+        is AppUpdateState.ReadyToInstall -> stringResource(
+            R.string.settings_about_update_ready_summary,
+            state.release.version,
+            state.release.asset?.let { " " + editionName(it) }.orEmpty(),
+        )
+        is AppUpdateState.Failed -> stringResource(R.string.settings_about_update_failed_summary, state.message)
     }
 }
 
+@Composable
 private fun updateStatus(state: AppUpdateState): Pair<String, SettingsStatusTone>? = when (state) {
     AppUpdateState.Idle -> null
-    AppUpdateState.Checking -> "检查中" to SettingsStatusTone.NEUTRAL
-    is AppUpdateState.UpToDate -> "已是最新" to SettingsStatusTone.OK
-    is AppUpdateState.Available -> "新版本" to SettingsStatusTone.OK
+    AppUpdateState.Checking -> stringResource(R.string.settings_about_update_status_checking) to SettingsStatusTone.NEUTRAL
+    is AppUpdateState.UpToDate -> stringResource(R.string.settings_about_update_status_latest) to SettingsStatusTone.OK
+    is AppUpdateState.Available -> stringResource(R.string.settings_about_update_status_new) to SettingsStatusTone.OK
     is AppUpdateState.Downloading ->
-        (if (state.total > 0) "${(state.downloaded * 100 / state.total).coerceIn(0, 100)}%" else "下载中") to SettingsStatusTone.NEUTRAL
-    is AppUpdateState.ReadyToInstall -> "可安装" to SettingsStatusTone.OK
-    is AppUpdateState.Failed -> "失败" to SettingsStatusTone.WARNING
+        (if (state.total > 0) "${(state.downloaded * 100 / state.total).coerceIn(0, 100)}%"
+        else stringResource(R.string.settings_about_update_status_downloading)) to SettingsStatusTone.NEUTRAL
+    is AppUpdateState.ReadyToInstall -> stringResource(R.string.settings_about_update_status_ready) to SettingsStatusTone.OK
+    is AppUpdateState.Failed -> stringResource(R.string.settings_about_update_status_failed) to SettingsStatusTone.WARNING
 }
 
 /** 关于页「版本更新」：手动检查更新随时可点；自动检查默认开；更新后提示更新内容默认开（自用版默认关）。 */
@@ -111,21 +148,29 @@ internal fun AppUpdateSection() {
         }
     }
 
-    SettingsSection(title = "版本更新") {
+    SettingsSection(
+        titleRes = R.string.settings_about_update_section,
+        searchKey = SettingsAnchors.AboutUpdateSection,
+    ) {
         val status = updateStatus(state)
         SettingsItem(
             icon = Icons.TwoTone.SystemUpdate,
-            title = "检查更新",
+            title = stringResource(R.string.settings_about_update_check_title),
             subtitle = updateSubtitle(state),
             status = status?.first,
             statusTone = status?.second ?: SettingsStatusTone.NEUTRAL,
+            searchKey = SettingsAnchors.AboutCheckUpdate,
             onClick = {
                 when (val current = state) {
                     AppUpdateState.Checking -> Unit
                     is AppUpdateState.Available -> { prompt.notesFor = current.release }
                     is AppUpdateState.Downloading -> AppUpdater.cancelDownload()
                     is AppUpdateState.ReadyToInstall -> if (!AppUpdater.install(context, current.file)) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "请允许 CyIME 安装应用，然后重新点击「检查更新」", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.settings_about_update_install_perm_toast),
+                            Toast.LENGTH_LONG,
+                        ).show()
                     }
                     is AppUpdateState.Failed -> current.release?.let { prompt.startDownload(context, uriHandler, it) } ?: AppUpdater.check(context)
                     else -> AppUpdater.check(context)
@@ -136,6 +181,11 @@ internal fun AppUpdateSection() {
         (state as? AppUpdateState.Available)?.release?.takeIf { it.asset != null && it.otherEdition != null }?.let { release ->
             val other = release.otherEdition!!
             val toFull = AppUpdateCatalog.isFullEdition(other)
+            val otherName = editionName(other)
+            val otherNote = stringResource(
+                if (toFull) R.string.settings_about_update_edition_full_note
+                else R.string.settings_about_update_edition_lite_note
+            )
             HorizontalDivider(
                 modifier = Modifier.padding(start = 56.dp),
                 thickness = 0.5.dp,
@@ -143,9 +193,15 @@ internal fun AppUpdateSection() {
             )
             SettingsItem(
                 icon = Icons.TwoTone.SystemUpdate,
-                title = "改下${editionName(other)}",
-                subtitle = "${release.version} ${editionName(other)} ${formatModelMegabytes(other.sizeBytes)}，" +
-                    (if (toFull) "内置模型，可离线使用" else "不含模型，可按需下载") + "，点击下载",
+                title = stringResource(R.string.settings_about_update_switch_edition_title, otherName),
+                subtitle = stringResource(
+                    R.string.settings_about_update_switch_edition_summary,
+                    release.version,
+                    otherName,
+                    formatModelMegabytes(other.sizeBytes),
+                    otherNote,
+                ),
+                searchKey = SettingsAnchors.AboutSwitchEdition,
                 onClick = { prompt.startDownload(context, uriHandler, release.switchEdition()) },
             )
         }
@@ -156,8 +212,9 @@ internal fun AppUpdateSection() {
         )
         SettingsToggleItem(
             icon = Icons.TwoTone.Update,
-            title = "自动检查更新",
-            subtitle = "有新版本时提示，不自动下载",
+            titleRes = R.string.settings_about_update_auto_title,
+            subtitleRes = R.string.settings_about_update_auto_summary,
+            searchKey = SettingsAnchors.AboutAutoUpdate,
             checked = autoCheck,
             onCheckedChange = { enabled ->
                 autoCheck = enabled
@@ -207,18 +264,28 @@ internal fun AppUpdatePromptDialogs(prompt: AppUpdatePrompt) {
         )
     }
     prompt.meteredFor?.let { release ->
+        val editionSuffix = release.asset?.let { " " + editionName(it) }.orEmpty()
         AlertDialog(
             onDismissRequest = { prompt.meteredFor = null },
-            title = { Text("用移动数据下载？") },
-            text = { Text("当前使用移动数据。${release.version} ${release.asset?.let(::editionName).orEmpty()} 安装包大小约为 ${formatModelMegabytes(release.asset?.sizeBytes ?: 0L)}。") },
+            title = { Text(stringResource(R.string.settings_about_update_metered_dialog_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.settings_about_update_metered_dialog_body,
+                        release.version,
+                        editionSuffix,
+                        formatModelMegabytes(release.asset?.sizeBytes ?: 0L),
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     prompt.meteredFor = null
                     AppUpdater.download(context, release)
-                }) { Text("下载") }
+                }) { Text(stringResource(R.string.common_action_download)) }
             },
             dismissButton = {
-                TextButton(onClick = { prompt.meteredFor = null }) { Text("等 Wi-Fi") }
+                TextButton(onClick = { prompt.meteredFor = null }) { Text(stringResource(R.string.status_wait_wifi)) }
             }
         )
     }
@@ -235,27 +302,34 @@ private fun AppUpdateNotesDialog(release: AppRelease, onUpdate: () -> Unit, onLa
     val notes = release.notes
     AlertDialog(
         onDismissRequest = onLater,
-        title = { Text("CyIME ${release.version} 可以更新") },
+        title = { Text(stringResource(R.string.settings_about_update_available_title, release.version)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    if (notes.size > 1) "当前版本 $current，另有 ${notes.size - 1} 个历史版本。按发布时间倒序排列，点击版本号可展开详情。"
-                    else if (notes.isNotEmpty()) "当前版本 $current，以下为本次更新内容"
-                    else "当前版本 $current，最新版本 ${release.version}",
+                    when {
+                        notes.size > 1 -> stringResource(R.string.settings_about_update_notes_multi, current, notes.size - 1)
+                        notes.isNotEmpty() -> stringResource(R.string.settings_about_update_notes_single, current)
+                        else -> stringResource(R.string.settings_about_update_notes_none, current, release.version)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 release.asset?.let { asset ->
-                    Text("安装包约 ${formatModelMegabytes(asset.sizeBytes)}", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.settings_about_update_apk_size, formatModelMegabytes(asset.sizeBytes)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (notes.isEmpty()) {
-                    Text("无法获取更新说明，点击前往发布页查看",
+                    Text(
+                        stringResource(R.string.settings_about_update_notes_unavailable),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { uriHandler.openUri(release.pageUrl) })
+                        modifier = Modifier.clickable { uriHandler.openUri(release.pageUrl) },
+                    )
                 }
                 notes.forEachIndexed { index, note ->
                     ReleaseNoteCard(note, current, initiallyExpanded = index == 0)
@@ -263,12 +337,19 @@ private fun AppUpdateNotesDialog(release: AppRelease, onUpdate: () -> Unit, onLa
             }
         },
         confirmButton = {
-            TextButton(onClick = onUpdate) { Text(if (release.asset == null) "查看发布页" else "更新") }
+            TextButton(onClick = onUpdate) {
+                Text(
+                    stringResource(
+                        if (release.asset == null) R.string.settings_about_update_open_release_action
+                        else R.string.common_action_update
+                    )
+                )
+            }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = onSkip) { Text("跳过此版本") }
-                TextButton(onClick = onLater) { Text("稍后") }
+                TextButton(onClick = onSkip) { Text(stringResource(R.string.settings_about_update_skip_action)) }
+                TextButton(onClick = onLater) { Text(stringResource(R.string.settings_about_update_later_action)) }
             }
         },
     )
@@ -282,18 +363,23 @@ internal fun AppUpdateHomeNotice(state: AppUpdateState, release: AppRelease, onS
     val summary = remember(release) { release.notes.firstOrNull()?.let { ReleaseNoteMarkdown.summary(it.markdown, maxChars = 40) }.orEmpty() }
     val subtitle = when (state) {
         is AppUpdateState.Downloading ->
-            if (state.total > 0) "下载进度 ${(state.downloaded * 100 / state.total).coerceIn(0, 100)}%，点击前往「关于」查看"
-            else "正在下载，点击前往「关于」查看"
-        is AppUpdateState.ReadyToInstall -> "下载完成，点击前往「关于」安装"
-        else -> if (summary.isNotEmpty()) "新内容：$summary" else "当前版本 ${BuildConfig.VERSION_NAME}，点击查看更新内容"
+            if (state.total > 0) stringResource(R.string.settings_about_update_home_downloading_pct, (state.downloaded * 100 / state.total).coerceIn(0, 100))
+            else stringResource(R.string.settings_about_update_home_downloading)
+        is AppUpdateState.ReadyToInstall -> stringResource(R.string.settings_about_update_home_ready)
+        else -> if (summary.isNotEmpty()) stringResource(R.string.settings_about_update_home_whats_new, summary)
+        else stringResource(R.string.settings_about_update_home_current, BuildConfig.VERSION_NAME)
     }
-    SettingsSection(title = "版本更新") {
+    SettingsSection(
+        titleRes = R.string.settings_about_update_section,
+        searchKey = SettingsAnchors.HomeUpdateNoticeSection,
+    ) {
         SettingsItem(
             icon = Icons.TwoTone.SystemUpdate,
-            title = "CyIME ${release.version} 可以更新",
+            title = stringResource(R.string.settings_about_update_available_title, release.version),
             subtitle = subtitle,
-            status = "新版本",
+            status = stringResource(R.string.settings_about_update_status_new),
             statusTone = SettingsStatusTone.OK,
+            searchKey = SettingsAnchors.HomeUpdateNotice,
             onClick = if (state is AppUpdateState.Available) onShowNotes else onOpenAbout,
             showArrow = true,
         )
@@ -303,20 +389,26 @@ internal fun AppUpdateHomeNotice(state: AppUpdateState, release: AppRelease, onS
 /** 更新后设置首页顶上的一次性提示：点了去「更新内容」，点 × 只关掉；两样都记成这一版已看过。 */
 @Composable
 internal fun ReleaseNotesHomeNotice(onOpen: () -> Unit, onDismiss: () -> Unit) {
-    SettingsSection(title = "更新内容") {
+    SettingsSection(
+        titleRes = R.string.settings_about_release_notes_title,
+        searchKey = SettingsAnchors.HomeReleaseNoticeSection,
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 SettingsItem(
                     icon = Icons.TwoTone.NewReleases,
-                    title = "已更新到 CyIME ${BuildConfig.VERSION_NAME}",
-                    subtitle = "查看本次更新内容",
+                    title = stringResource(R.string.settings_about_release_notes_home_title, BuildConfig.VERSION_NAME),
+                    subtitle = stringResource(R.string.settings_about_release_notes_home_summary),
                     onClick = onOpen,
-                    searchKey = "已更新提示",
+                    searchKey = SettingsAnchors.HomeReleaseNotice,
                 )
             }
             IconButton(onClick = onDismiss, modifier = Modifier.padding(end = 4.dp)) {
-                Icon(Icons.Filled.Close, contentDescription = "不再提示这一版",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(
+                    Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.settings_about_release_notes_dismiss_content_desc),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
