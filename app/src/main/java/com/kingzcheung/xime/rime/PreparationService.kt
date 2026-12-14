@@ -13,6 +13,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.kingzcheung.xime.platform.AndroidPlatform
+import com.kingzcheung.xime.ui.settings.labelRes
+import com.kingzcheung.xime.ui.settings.preparationDetailText
 import com.kingzcheung.xime.util.FileLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -106,14 +108,27 @@ class PreparationService : Service() {
     private fun notification(state: PreparationProgress.State): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         if (manager?.getNotificationChannel(CHANNEL) == null)
-            manager?.createNotificationChannel(NotificationChannel(CHANNEL, "准备词库", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "首次使用时准备词库，完成后通知自动消失"
+            manager?.createNotificationChannel(NotificationChannel(CHANNEL,
+                getString(com.kingzcheung.xime.R.string.settings_misc_prepare_channel_name), NotificationManager.IMPORTANCE_LOW).apply {
+                description = getString(com.kingzcheung.xime.R.string.settings_misc_prepare_channel_description)
                 setShowBadge(false)
             })
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
             android.app.PendingIntent.getActivity(this, 0, it, android.app.PendingIntent.FLAG_IMMUTABLE)
         }
-        val (title, text) = PreparationProgress.notificationText(state)
+        val step = state.step?.takeIf { it != PreparationProgress.Step.DONE }
+        val stepLabel = step?.let { getString(it.labelRes()) }
+        val steps = PreparationProgress.Step.entries.size - 1
+        val title = when {
+            step == null || stepLabel == null -> getString(com.kingzcheung.xime.R.string.settings_misc_prepare_notification_title)
+            step == PreparationProgress.Step.COMPILE && state.total > 0 -> getString(
+                com.kingzcheung.xime.R.string.settings_misc_prepare_notification_step_count,
+                step.ordinal + 1, steps, stepLabel, state.done, state.total)
+            else -> getString(com.kingzcheung.xime.R.string.settings_misc_prepare_notification_step,
+                step.ordinal + 1, steps, stepLabel)
+        }
+        val text = state.detail?.let { preparationDetailText(this, it) }
+            ?: getString(com.kingzcheung.xime.R.string.settings_misc_prepare_notification_idle)
         val fraction = PreparationProgress.fraction(state)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(com.kingzcheung.xime.R.drawable.cyime_mark_facet)

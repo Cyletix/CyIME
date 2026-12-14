@@ -86,6 +86,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.onSizeChanged
@@ -97,6 +98,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kingzcheung.xime.handwriting.HandwritingCandidate
 import com.kingzcheung.xime.handwriting.renderStrokes
+import com.kingzcheung.xime.R
+import com.kingzcheung.xime.ui.settings.labelRes
+import com.kingzcheung.xime.ui.settings.preparationDetailText
+import com.kingzcheung.xime.ui.settings.preparationSlowReportText
 import com.kingzcheung.xime.keyboard.textMainType
 import com.kingzcheung.xime.keyboard.underlyingPage
 import com.kingzcheung.xime.keyboard.KeyboardPage
@@ -945,7 +950,9 @@ fun KeyboardView(
                 if (sentenceEdit === owner) {
                     sentenceApplying = false
                     if (success) { closeSentenceEdit(); viewModel.setCandidatePageExpanded(false) }
-                    else android.widget.Toast.makeText(sentenceContext, "选词状态已变化，请重试", android.widget.Toast.LENGTH_SHORT).show()
+                    else android.widget.Toast.makeText(sentenceContext,
+                        sentenceContext.getString(R.string.settings_misc_ime_selection_changed),
+                        android.widget.Toast.LENGTH_SHORT).show()
                 }
             } ?: run { sentenceApplying = false }
         }
@@ -1050,7 +1057,9 @@ fun KeyboardView(
             callbacks.onOpenSentenceEdit?.invoke(start, end, cs.engineRevision) { owner ->
                 if (owner != null && callbacks.isCandidateSnapshotCurrent(cs)) beginSentenceEdit(owner)
                 else if (callbacks.isCandidateSnapshotCurrent(cs))
-                    android.widget.Toast.makeText(sentenceContext, "这句话暂时无法按字对应编码", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(sentenceContext,
+                        sentenceContext.getString(R.string.settings_misc_ime_sentence_no_code),
+                        android.widget.Toast.LENGTH_SHORT).show()
             }
         }
         // #860 改词时选错了位置：不用先退出，直接在首选上长按拖另一段。这次没确认的修改放弃，换到新的一段从原文开始改。
@@ -1330,7 +1339,9 @@ fun KeyboardView(
                             }
                             callbacks.onVoiceStickyToggle?.invoke()
                         } else {
-                            android.widget.Toast.makeText(quickContext, "需要麦克风权限才能使用语音输入", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(quickContext,
+                                quickContext.getString(R.string.settings_misc_ime_mic_permission_needed),
+                                android.widget.Toast.LENGTH_SHORT).show()
                             PermissionHelper.requestRecordAudioPermission(quickContext)
                         }
                     })
@@ -1404,7 +1415,7 @@ fun KeyboardView(
                 ToolbarButton.DAY_NIGHT -> state.isDarkTheme
                 ToolbarButton.INCOGNITO -> quickToggles.incognito
                 in ToolbarButton.LAYOUT_GESTURES -> item.button.gestureOn(inputPreferences, chineseGlideMenu, nineGlideMenu)
-                ToolbarButton.FULL_SHAPE -> widthSwitch?.let { it.states.getOrNull(it.currentIndex) == "全角" } == true
+                ToolbarButton.FULL_SHAPE -> widthSwitch?.let { it.states.getOrNull(it.currentIndex) == "全角" } == true // i18n-allow（键盘状态值，不是文案）
                 ToolbarButton.TRADITIONAL -> inputPreferences.traditionalOutput
                 else -> false
             }) {
@@ -1566,8 +1577,9 @@ fun KeyboardView(
                 val formGroup = remember(state.quickSendEditingItemId) {
                     if (state.quickSendEditingItemId == null) clipboardGroups.addTargetGroup() else null
                 }
-                val formTitle = if (state.quickSendEditingItemId != null) "编辑剪贴板"
-                    else formGroup?.let { "新增到「${it.name}」" } ?: "新增固定"
+                val formTitle = if (state.quickSendEditingItemId != null) stringResource(R.string.settings_clipboard_form_title_edit)
+                    else formGroup?.let { stringResource(R.string.settings_clipboard_form_title_add_to_group, it.name) }
+                        ?: stringResource(R.string.settings_clipboard_form_title_add)
                 val formScope = rememberCoroutineScope()
                 val submission = remember(state.quickSendEditingItemId) { ClipboardFormSubmission() }
                 QuickSendFormArea(
@@ -1677,7 +1689,8 @@ fun KeyboardView(
                     Modifier.fillMaxWidth().height(state.clipboardSearchResultsHeight.dp),
                     showControls = !state.clipboardSearchInline)
                 ToolPanel(
-                    title = if (state.emojiSearch) "搜索表情" else "搜索剪贴板",
+                    title = if (state.emojiSearch) stringResource(R.string.settings_clipboard_search_title_emoji)
+                        else stringResource(R.string.settings_clipboard_search_title_text),
                     isFocused = true,
                     backgroundColor = Color.Transparent,
                     textColor = keyTextColor,
@@ -1686,7 +1699,8 @@ fun KeyboardView(
                     onClose = { callbacks.onClipboardSearchClose?.invoke() },
                     onFocusChange = { focused -> callbacks.onToolPanelFocusChange?.invoke(focused) },
                     heightDp = clipboardSearchPanelHeight(state.clipboardSearchInline),
-                    hint = if (state.emojiSearch) "中文、拼音首字母或英文" else "文字或拼音首字母",
+                    hint = if (state.emojiSearch) stringResource(R.string.settings_clipboard_search_hint_emoji)
+                        else stringResource(R.string.settings_clipboard_search_hint_text),
                     statusText = "",
                     singleLine = true,
                     onTextChange = { clipboard.boardQuery.value = it },
@@ -1985,7 +1999,7 @@ fun KeyboardView(
                 strokeFilterLabel = "",
                 strokePreedit = if (strokeActive) candidateStrokeLabel(strokeCode) else "",
                 // #860 改局部时左边总有一个写着「取消」的键：放弃这次修改，回到改之前的整句（不上屏、不清空）。
-                editCancelLabel = if (sentenceEdit != null && !strokeActive) "取消" else "",
+                editCancelLabel = if (sentenceEdit != null && !strokeActive) stringResource(R.string.common_action_cancel) else "",
                 commentsAreGlosses = glossChinese && CandidateGlossary.isLoaded,
                 showNumberLabels = hardwareKeyboardConnected && !state.isAsciiMode && cs.pendingEnglishText.isEmpty() &&
                     !showHandwritingCandidates && !expandedDataMode,
@@ -2099,7 +2113,7 @@ fun KeyboardView(
                             ?: cs.candidates.getOrNull(localIdx)
                         if (showHandwritingCandidates) {
                             if (!handwritingWord.isNullOrEmpty()) deletePending = DeletePendingWord(handwritingWord,
-                                "忘掉「$handwritingWord」从手写里学到的笔迹？内置的写法和训练样本照常能认。") {
+                                keyboardContext.getString(R.string.settings_misc_ime_forget_handwriting_message, handwritingWord)) {
                                 com.kingzcheung.xime.handwriting.HandwritingTemplates.forget(handwritingContext, handwritingWord)
                             }
                         } else if (!word.isNullOrEmpty()) {
@@ -2113,7 +2127,9 @@ fun KeyboardView(
                             }
                             deletePending = DeletePendingWord(word, pin = pinChoice(callbacks, cs, word), parts = parts, swap = swap, tones = tones) {
                                 if (!callbacks.isCandidateSnapshotCurrent(cs)) {
-                                    android.widget.Toast.makeText(keyboardContext, "选词状态已变化，请重试", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(keyboardContext,
+                                        keyboardContext.getString(R.string.settings_misc_ime_selection_changed),
+                                        android.widget.Toast.LENGTH_SHORT).show()
                                     return@DeletePendingWord
                                 }
                                 if (railEntry != null) {
@@ -2143,7 +2159,9 @@ fun KeyboardView(
                             if (owner != null && callbacks.isCandidateSnapshotCurrent(cs)) {
                                 beginSentenceEdit(owner)
                             } else if (callbacks.isCandidateSnapshotCurrent(cs)) {
-                                android.widget.Toast.makeText(quickContext, "这句话暂时无法按字对应编码", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(quickContext,
+                                    quickContext.getString(R.string.settings_misc_ime_sentence_no_code),
+                                    android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }
                     } else null,
@@ -2459,7 +2477,9 @@ fun KeyboardView(
                                 }
                                 deletePending = DeletePendingWord(word, pin = pinChoice(callbacks, cs, word), parts = parts, swap = swap, tones = tones) {
                                     if (!callbacks.isCandidateSnapshotCurrent(cs)) {
-                                        android.widget.Toast.makeText(keyboardContext, "选词状态已变化，请重试", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(keyboardContext,
+                                            keyboardContext.getString(R.string.settings_misc_ime_selection_changed),
+                                            android.widget.Toast.LENGTH_SHORT).show()
                                         return@DeletePendingWord
                                     }
                                     callbacks.onGlobalCandidateDelete?.invoke(entry.globalIndex)
@@ -2828,7 +2848,7 @@ fun KeyboardView(
                             floating = state.isFloatingMode,
                             language = state.inputProfile.language,
                             onUnsupportedExit = { viewModel.showOverlay(OverlayRoute.SchemaList) },
-                            unsupportedExitLabel = "选择输入方案",
+                            unsupportedExitLabel = stringResource(R.string.settings_misc_ime_schema_pick),
                             expanded = state.handwritingExpanded,
                             expandedControlsWidthDp = state.handwritingControlsWidthDp,
                             expandedControlsOffsetX = state.handwritingControlsOffsetX,
@@ -3061,7 +3081,9 @@ fun KeyboardView(
 
         // 下面三块盖在键盘上的提示（语音没起来、方案还在加载、正在加载词库）各自是单独的函数：写在这个大 lambda 里
         // 它在正式包里会超过 256 个寄存器，R8 会写错指令（见 proguard-rules.pro）。
-        state.voiceNotice?.let { notice -> KeyboardVoiceNoticeLayer(notice, keyTextColor, keyboardBgColor, keyboardContext) }
+        state.voiceNotice?.let { notice ->
+            KeyboardVoiceNoticeLayer(notice, state.voiceNoticeOpensSettings, keyTextColor, keyboardBgColor, keyboardContext)
+        }
         state.forgetUndoMessage?.let { message -> KeyboardForgetUndoLayer(message, keyTextColor, keyboardBgColor, callbacks.onUndoForget) }
 
         // 点了还在部署的方案：这块键盘就是那个方案在加载，和「正在加载词库」同一个样子，好了自动换上。
@@ -3368,9 +3390,9 @@ fun KeyboardView(
         // 画在面板之后：从菜单或打开着的面板上点「无痕」时，确认卡也在最上面。
         if (incognitoConfirm) {
             KeyboardConfirmCard(
-                title = "开启无痕模式？",
-                message = "开启后打字不学新词、不调选词顺序，新复制的内容不会记进剪贴板；已有的剪贴板记录照常能用。再点一次「无痕」就关闭。",
-                confirmLabel = "开启",
+                title = stringResource(R.string.settings_clipboard_incognito_confirm_title),
+                message = stringResource(R.string.settings_clipboard_incognito_confirm_message),
+                confirmLabel = stringResource(R.string.settings_clipboard_incognito_confirm_action),
                 destructive = false,
                 tag = "incognito-confirm",
                 modifier = Modifier.matchParentSize(),
@@ -3503,9 +3525,9 @@ internal fun ForgetLearningConfirm(word: String, message: String?, modifier: Mod
     tones: List<String>? = null, onTone: (String) -> Unit = {}) {
     if (pinned == null && tones.isNullOrEmpty()) {
         KeyboardConfirmCard(
-            title = "忘掉学习",
-            message = message ?: "删除「$word」的学习记录？词库原有的词回到原来的位置，你自己造的新词会被删掉。",
-            confirmLabel = "忘掉",
+            title = stringResource(R.string.settings_misc_ime_forget_title),
+            message = message ?: stringResource(R.string.settings_misc_ime_forget_message, word),
+            confirmLabel = stringResource(R.string.settings_misc_ime_forget_confirm),
             destructive = true,
             tag = "forget-learning-confirm",
             modifier = modifier, onCancel = onCancel, onConfirm = onConfirm,
@@ -3518,17 +3540,21 @@ internal fun ForgetLearningConfirm(word: String, message: String?, modifier: Mod
     val actions = buildList {
         // 不能固定（[pinned] 为 null）时只有表情肤色才走到这里：不出固定按钮。
         when (pinned) {
-            true -> add(PinCardAction("取消固定", "forget-learning-confirm-extra", PinCardIcon.Unpin, onClick = onPin))
+            true -> add(PinCardAction(stringResource(R.string.settings_misc_ime_pin_unpin), "forget-learning-confirm-extra",
+                PinCardIcon.Unpin, onClick = onPin))
             false -> {
-                add(PinCardAction("固定首位", "forget-learning-confirm-extra", PinCardIcon.Pin, onClick = onPin))
-                if (here) add(PinCardAction("固定当前位置($placeHere)", "forget-learning-confirm-extra2",
-                    PinCardIcon.PinAt(placeHere), onClick = onPinHere))
+                add(PinCardAction(stringResource(R.string.settings_misc_ime_pin_first), "forget-learning-confirm-extra",
+                    PinCardIcon.Pin, onClick = onPin))
+                if (here) add(PinCardAction(stringResource(R.string.settings_misc_ime_pin_at_place, placeHere),
+                    "forget-learning-confirm-extra2", PinCardIcon.PinAt(placeHere), onClick = onPinHere))
             }
             null -> Unit
         }
-        add(PinCardAction("忘记", "forget-learning-confirm-forget", PinCardIcon.Forget, destructive = true, onClick = onConfirm))
+        add(PinCardAction(stringResource(R.string.settings_misc_ime_forget_short), "forget-learning-confirm-forget",
+            PinCardIcon.Forget, destructive = true, onClick = onConfirm))
     }
-    CandidatePinCard(word, message ?: if (pinned == true && pinnedPlace >= 1) "已固定在第 $pinnedPlace 位" else null,
+    CandidatePinCard(word, message ?: if (pinned == true && pinnedPlace >= 1)
+            stringResource(R.string.settings_misc_ime_pinned_place, pinnedPlace) else null,
         actions, modifier, onCancel, parts, onPart, swapChars, onSwapChar, tones, onTone)
 }
 
@@ -3569,24 +3595,24 @@ private fun CandidatePinCard(word: String, note: String?, actions: List<PinCardA
                         maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f))
                     androidx.compose.material3.IconButton(onClick = onCancel) {
-                        Icon(Icons.Default.Close, contentDescription = "取消", tint = cardColors.text.copy(alpha = .7f))
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_action_cancel), tint = cardColors.text.copy(alpha = .7f))
                     }
                 }
                 Column(Modifier.padding(end = 8.dp).weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     if (!tones.isNullOrEmpty()) {
-                        Text("点一个肤色上屏", style = MaterialTheme.typography.bodySmall, color = cardColors.text.copy(alpha = .7f))
+                        Text(stringResource(R.string.settings_misc_ime_tone_hint), style = MaterialTheme.typography.bodySmall, color = cardColors.text.copy(alpha = .7f))
                         Spacer(Modifier.height(6.dp))
                         EmojiToneChips(tones, cardColors.text, tag, onTone)
                         Spacer(Modifier.height(8.dp))
                     }
                     if (!parts.isNullOrEmpty()) {
-                        Text("点一个词重选", style = MaterialTheme.typography.bodySmall, color = cardColors.text.copy(alpha = .7f))
+                        Text(stringResource(R.string.settings_misc_ime_part_hint), style = MaterialTheme.typography.bodySmall, color = cardColors.text.copy(alpha = .7f))
                         Spacer(Modifier.height(6.dp))
                         SentencePartChips(parts, cardColors.text, tag, onPart)
                         Spacer(Modifier.height(8.dp))
                     }
                     if (!swapChars.isNullOrEmpty()) {
-                        Text("点一个字换同音字", style = MaterialTheme.typography.bodySmall, color = cardColors.text.copy(alpha = .7f))
+                        Text(stringResource(R.string.settings_misc_ime_swap_char_hint), style = MaterialTheme.typography.bodySmall, color = cardColors.text.copy(alpha = .7f))
                         Spacer(Modifier.height(6.dp))
                         SentencePartChips(swapChars, cardColors.text, "$tag-char", onSwapChar)
                         Spacer(Modifier.height(8.dp))
@@ -3703,7 +3729,7 @@ internal fun KeyboardConfirmCard(title: String, message: String, confirmLabel: S
                 if (!parts.isNullOrEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "点一个词重选",
+                        text = stringResource(R.string.settings_misc_ime_part_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = cardColors.text.copy(alpha = .7f)
                     )
@@ -3720,7 +3746,7 @@ internal fun KeyboardConfirmCard(title: String, message: String, confirmLabel: S
                 Spacer(Modifier.height(12.dp))
                 ConfirmCardButtons {
                     TextButton(onClick = onCancel) {
-                        Text("取消", color = cardColors.text.copy(alpha = .7f))
+                        Text(stringResource(R.string.common_action_cancel), color = cardColors.text.copy(alpha = .7f))
                     }
                     if (extraLabel != null) {
                         Spacer(Modifier.width(4.dp))
@@ -4077,9 +4103,9 @@ private fun KeyboardBottomRowHost(
 /** 语音没起来时盖在键盘顶上的一行提示；原因是模型没下载或坏了时点它直接打开 设置 → 语音转文本（11-25 用户）。 */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.KeyboardVoiceNoticeLayer(
-    notice: String, keyTextColor: Color, keyboardBgColor: Color, keyboardContext: android.content.Context,
+    notice: String, opensSettings: Boolean, keyTextColor: Color, keyboardBgColor: Color,
+    keyboardContext: android.content.Context,
 ) {
-    val opensSettings = com.kingzcheung.xime.speech.SpeechStartProblems.opensSettings(notice)
     Box(Modifier.matchParentSize().then(Modifier.zIndex(21f)), contentAlignment = Alignment.TopCenter) {
         Text(notice, color = keyTextColor, fontSize = 13.sp, maxLines = 3,
             modifier = Modifier.padding(8.dp).background(keyboardBgColor.copy(alpha = 0.95f), RoundedCornerShape(8.dp))
@@ -4105,7 +4131,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.KeyboardForgetUndoLayer
             .padding(start = 12.dp).testTag("forget-undo"), verticalAlignment = Alignment.CenterVertically) {
             Text(message, color = keyTextColor, fontSize = 13.sp, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
             if (onUndo != null) TextButton(onClick = onUndo, modifier = Modifier.testTag("forget-undo-action")) {
-                Text("撤销", color = keyTextColor, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text(stringResource(R.string.common_action_undo), color = keyTextColor, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             } else Spacer(Modifier.width(12.dp))
         }
     }
@@ -4120,15 +4146,16 @@ private fun androidx.compose.foundation.layout.BoxScope.KeyboardSchemePreparingL
     Box(Modifier.matchParentSize().zIndex(21f).background(keyboardBgColor.copy(alpha = 0.97f))
         .testTag("scheme-preparing").clickable {}, contentAlignment = Alignment.Center) {
         Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("正在加载「$name」", color = keyTextColor, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_misc_deploy_loading_name, name), color = keyTextColor,
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(10.dp))
             androidx.compose.material3.LinearProgressIndicator(Modifier.width(180.dp),
                 color = keyTextColor, trackColor = keyTextColor.copy(alpha = 0.18f))
             Spacer(Modifier.height(10.dp))
-            Text("准备完成后自动切换", color = keyTextColor.copy(alpha = 0.85f),
+            Text(stringResource(R.string.settings_misc_deploy_ready_hint), color = keyTextColor.copy(alpha = 0.85f),
                 style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
             if (onCancel != null) TextButton(onClick = { onCancel() }) {
-                Text("先不换", color = keyTextColor)
+                Text(stringResource(R.string.settings_misc_deploy_not_now), color = keyTextColor)
             }
         }
     }
@@ -4186,18 +4213,28 @@ private fun KeyboardDeployOverlay(
     val freshProgress = progress?.takeIf { since > 0L && it.lastChangeAt >= since }
     val stepLine = freshProgress?.let { state ->
         val step = state.step?.takeIf { it != com.kingzcheung.xime.rime.PreparationProgress.Step.DONE }
-        listOfNotNull(step?.let { "第 ${it.ordinal + 1}/${com.kingzcheung.xime.rime.PreparationProgress.Step.entries.size - 1} 步 ${it.label}" },
-            state.detail.takeIf { it.isNotEmpty() }).joinToString("：")
+        val stepText = step?.let {
+            stringResource(R.string.settings_misc_prepare_step_line, it.ordinal + 1,
+                com.kingzcheung.xime.rime.PreparationProgress.Step.entries.size - 1,
+                stringResource(it.labelRes()))
+        }
+        val detailText = state.detail?.let { preparationDetailText(it) }
+        when {
+            stepText != null && detailText != null ->
+                stringResource(R.string.settings_misc_prepare_step_line_detail, stepText, detailText)
+            else -> stepText ?: detailText.orEmpty()
+        }
     }.orEmpty()
     val slow = isDeploying && since > 0L && now - since >= DEPLOY_SLOW_MS
     val slowReport = if (slow && progress != null) com.kingzcheung.xime.rime.PreparationProgress.slowReport(
-        progress, com.kingzcheung.xime.BuildConfig.VERSION_NAME, since, now) else ""
+        progress, com.kingzcheung.xime.BuildConfig.VERSION_NAME, since, now) else null
+    val slowReportText = slowReport?.let { preparationSlowReportText(it) }.orEmpty()
     val context = androidx.compose.ui.platform.LocalContext.current
     // 正在算的是导入方案在合并键布局上的拼写索引，而且开着「滑动精确选字母」：这就是慢的原因，直接告诉用户去哪关。
-    val slowCause = if (!slow) "" else freshProgress?.detail?.let(com.kingzcheung.xime.rime.PreparationProgress::targetOf)
+    val slowCause = if (slowReport == null) "" else slowReport.detail?.let(com.kingzcheung.xime.rime.PreparationProgress::targetOf)
         ?.takeIf { com.kingzcheung.xime.settings.DoublePinyinSchemes.importedLayoutBase(it) != null &&
             com.kingzcheung.xime.settings.DoublePinyinSchemes.importedExactSwipe(context) }
-        ?.let { "这是导入方案在合并键布局上的拼写索引，开着「滑动精确选字母」时要算几分钟。嫌慢可在「布局管理」里关掉这个开关" }.orEmpty()
+        ?.let { stringResource(R.string.settings_misc_deploy_slow_cause) }.orEmpty()
     LaunchedEffect(slow) {
         if (slow) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             com.kingzcheung.xime.rime.PreparationProgress.logSlow(
@@ -4208,7 +4245,7 @@ private fun KeyboardDeployOverlay(
     }
     if (!isDeploying) return
     SplitGapTouchCover()
-    val isError = deploymentMessage.contains("超时") || deploymentMessage.contains("失败")
+    val isError = deploymentMessage.contains("超时") || deploymentMessage.contains("失败") // i18n-allow（匹配引擎原文，待类型化）
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -4224,7 +4261,7 @@ private fun KeyboardDeployOverlay(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "正在加载词库",
+                text = stringResource(R.string.settings_misc_deploy_loading),
                 color = keyTextColor,
                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium
             )
@@ -4236,7 +4273,7 @@ private fun KeyboardDeployOverlay(
                 Spacer(modifier = Modifier.height(10.dp))
             }
             Text(
-                text = deploymentMessage.ifEmpty { "正在初始化..." },
+                text = deploymentMessage.ifEmpty { stringResource(R.string.settings_misc_deploy_initializing) },
                 color = keyTextColor.copy(alpha = 0.85f),
                 textAlign = TextAlign.Center,
                 style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
@@ -4252,24 +4289,24 @@ private fun KeyboardDeployOverlay(
             if (isError) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "正在自动处理，未就绪前无法输入",
+                    text = stringResource(R.string.settings_misc_deploy_error_note),
                     color = keyTextColor.copy(alpha = 0.5f),
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center
                 )
-            } else if (slowReport.isEmpty()) {
+            } else if (slowReportText.isEmpty()) {
                 // 等久了换成下面那一行定位信息，键盘高度有限，不两段都放。
                 Text(
-                    text = "首次使用或更新后需要一点时间，完成后自动恢复键盘；期间的按键不会补输入",
+                    text = stringResource(R.string.settings_misc_deploy_patience),
                     color = keyTextColor.copy(alpha = 0.7f),
                     textAlign = TextAlign.Center,
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
                 )
             }
-            if (slowReport.isNotEmpty()) {
+            if (slowReportText.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "比平时久。把这一页截图发给开发者就能定位：\n$slowReport" +
+                    text = stringResource(R.string.settings_misc_deploy_slow_prefix) + "\n$slowReportText" +
                         if (slowCause.isEmpty()) "" else "\n$slowCause",
                     color = keyTextColor.copy(alpha = 0.85f),
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
@@ -4280,7 +4317,7 @@ private fun KeyboardDeployOverlay(
             if (stalled) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "好几分钟没有进展了。点「重新启动输入法」，和重启手机一样，词库和学习记录不会丢",
+                    text = stringResource(R.string.settings_misc_deploy_stalled),
                     color = keyTextColor.copy(alpha = 0.85f),
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center
@@ -4289,13 +4326,13 @@ private fun KeyboardDeployOverlay(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (stalled) TextButton(onClick = { com.kingzcheung.xime.service.ImeRestart.restart() },
                     modifier = Modifier.testTag("deploy-restart")) {
-                    Text("重新启动输入法", color = keyTextColor)
+                    Text(stringResource(R.string.settings_misc_deploy_restart), color = keyTextColor)
                 }
                 TextButton(onClick = { onSwitchKeyboard?.invoke() }) {
-                    Text("切换输入法", color = keyTextColor)
+                    Text(stringResource(R.string.settings_misc_deploy_switch), color = keyTextColor)
                 }
                 TextButton(onClick = { onHideKeyboard?.invoke() }) {
-                    Text("收起", color = keyTextColor)
+                    Text(stringResource(R.string.settings_misc_deploy_hide), color = keyTextColor)
                 }
             }
         }

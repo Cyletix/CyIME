@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import com.kingzcheung.xime.R
 import java.lang.ref.WeakReference
 
 /** Only bridges Android permission/settings focus. Camera and review UI belong to the IME. */
@@ -60,7 +61,7 @@ class DocumentOcrActivity : ComponentActivity() {
         showKeyboard()
     }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (!allowed) Toast.makeText(this, "未允许相机，可稍后重试", Toast.LENGTH_SHORT).show()
+        if (!allowed) Toast.makeText(this, getString(R.string.settings_misc_ocr_toast_camera_denied), Toast.LENGTH_SHORT).show()
         if (intent.getBooleanExtra("permission_only", false)) { pending = true; finish() }
         else showKeyboard()
     }
@@ -94,7 +95,7 @@ class DocumentOcrActivity : ComponentActivity() {
         if (intent.getBooleanExtra("pick_image", false) && !window.decorView.hasWindowFocus()) return
         val selected = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
         if (!selected.orEmpty().startsWith("$packageName/")) {
-            Toast.makeText(this, "请先选择 CyIME 输入法", Toast.LENGTH_SHORT).show(); finish(); return
+            Toast.makeText(this, getString(R.string.settings_misc_ocr_toast_need_ime), Toast.LENGTH_SHORT).show(); finish(); return
         }
         pending = true
         opened = true

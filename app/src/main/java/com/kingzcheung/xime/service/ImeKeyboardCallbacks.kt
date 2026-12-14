@@ -232,7 +232,7 @@ internal fun rememberImeKeyboardCallbacks(
                 val config = service.resources.configuration
                 val s = service.uiState.value
                 if (s.isFloatingMode && SettingsPreferences.floatingGeometryLocked(service)) {
-                    android.widget.Toast.makeText(service, "长按底部小锁 0.5 秒解锁，即可调整尺寸", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(service, com.kingzcheung.xime.R.string.settings_misc_ime_unlock_resize, android.widget.Toast.LENGTH_SHORT).show()
                     return@resize
                 }
                 val currentSize = service.currentResolvedKeyboardSize ?: service.resolveKeyboardSize(
@@ -285,7 +285,7 @@ internal fun rememberImeKeyboardCallbacks(
                 if (!success) {
                     android.widget.Toast.makeText(
                         service,
-                        "发送失败，已复制到剪贴板",
+                        com.kingzcheung.xime.R.string.settings_misc_ime_image_send_failed,
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                     service.clipboardManager.copyImageToSystemClipboard(imagePath)
@@ -297,7 +297,7 @@ internal fun rememberImeKeyboardCallbacks(
                     service.endVoiceSession()
                 } else if (!service.uiState.value.isVoiceMode && !service.uiState.value.isSttEnabled) {
                     // 「语音转文本」总开关关着：屏幕键盘也不开麦，与物理键盘 Alt+H 同一句提示。
-                    android.widget.Toast.makeText(service, "请先在设置中启用语音输入", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(service, com.kingzcheung.xime.R.string.settings_misc_ime_voice_not_enabled, android.widget.Toast.LENGTH_SHORT).show()
                 } else if (!service.uiState.value.isVoiceMode && !service.editorInputPolicy.field.blocksVoice) {
                     service.keyRouter.dismissDeletionRecovery()
                     service.uiState.value = service.uiState.value.copy(
@@ -324,7 +324,7 @@ internal fun rememberImeKeyboardCallbacks(
                     service.endVoiceSession()
                 } else if (!state.isVoiceMode && !state.isSttEnabled) {
                     // 「语音转文本」总开关关着：工具栏麦克风和长按空格说话都不开麦（原来只有物理键盘 Alt+H 认这个开关）。
-                    android.widget.Toast.makeText(service, "请先在设置中启用语音输入", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(service, com.kingzcheung.xime.R.string.settings_misc_ime_voice_not_enabled, android.widget.Toast.LENGTH_SHORT).show()
                 } else if (!state.isVoiceMode && !service.editorInputPolicy.field.blocksVoice) {
                     // 工具栏独立语音组件，不占用空格或改变键盘页面。
                     service.feedbackManager.playKeySound("voice_start")
@@ -584,11 +584,11 @@ internal fun rememberImeKeyboardCallbacks(
                         try {
                             when (service.textCommit.pasteClipboardImage(image)) {
                                 false -> service.keyboardViewModel.showOverlay(OverlayRoute.Clipboard(2))
-                                null -> android.widget.Toast.makeText(service, "请先选中支持图片的输入框", android.widget.Toast.LENGTH_SHORT).show()
+                                null -> android.widget.Toast.makeText(service, com.kingzcheung.xime.R.string.settings_misc_ime_pick_image_field, android.widget.Toast.LENGTH_SHORT).show()
                                 true -> service.clipboardManager.images.clearPasteFailure()
                             }
                         } catch (_: Exception) {
-                            android.widget.Toast.makeText(service, "图片无法读取，请重新选择（最大 32 MiB）", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(service, com.kingzcheung.xime.R.string.settings_misc_ime_image_unreadable, android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }
                 },
@@ -605,7 +605,7 @@ internal fun rememberImeKeyboardCallbacks(
                         service.dismissPredictionsForPaste()
                         val pasted = runCatching { service.currentInputConnection?.performContextMenuAction(android.R.id.paste) == true }.getOrDefault(false)
                         if (pasted) service.clipboardManager.images.clearPasteFailure()
-                        if (!pasted) android.widget.Toast.makeText(service, "此输入框不支持系统图片粘贴，请使用分享图片", android.widget.Toast.LENGTH_SHORT).show()
+                        if (!pasted) android.widget.Toast.makeText(service, com.kingzcheung.xime.R.string.settings_misc_ime_paste_image_unsupported, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 },
                 onClipboardImageShare = { image, targetPackage ->
@@ -622,7 +622,7 @@ internal fun rememberImeKeyboardCallbacks(
                     }
                     runCatching {
                         service.startActivity(android.content.Intent.createChooser(send, "分享图片").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.onFailure { android.widget.Toast.makeText(service, "没有可接收图片的应用", android.widget.Toast.LENGTH_SHORT).show() }
+                    }.onFailure { android.widget.Toast.makeText(service, com.kingzcheung.xime.R.string.settings_misc_ime_no_image_target, android.widget.Toast.LENGTH_SHORT).show() }
                 },
                 onClipboardPullRemote = { service.clipboardSyncBridge?.pullOnce() },
                 onClipboardSearchOpen = { service.openClipboardSearch() },

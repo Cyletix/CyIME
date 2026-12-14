@@ -15,6 +15,7 @@ import android.os.SystemClock
 import android.os.Looper
 import android.util.Log
 import com.kingzcheung.xime.settings.KeyboardHeightProfiles
+import com.kingzcheung.xime.R
 import android.view.KeyEvent
 import android.view.KeyCharacterMap
 import android.view.View
@@ -1097,23 +1098,31 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     /** 隔空输入开着、存过电脑时：说完的话发到电脑（RemoteTyping），开始说话时提示一次发到哪。 */
     private fun remoteTypingSink(): ((String) -> Unit)? {
         if (!SettingsPreferences.isSttRemoteTyping(this) || !com.kingzcheung.xime.clipboard.sync.RemoteTyping.available()) return null
-        voiceRecognitionHandler.showVoiceNotice("隔空输入：说的话发到" +
-            (com.kingzcheung.xime.clipboard.sync.RemoteTyping.knownComputer()?.let { " $it" } ?: "电脑"))
+        val computer = com.kingzcheung.xime.clipboard.sync.RemoteTyping.knownComputer()
+        voiceRecognitionHandler.showVoiceNotice(if (computer != null)
+            getString(R.string.settings_misc_air_input_target, computer)
+        else getString(R.string.settings_misc_air_input_target_any))
         return { text -> com.kingzcheung.xime.clipboard.sync.RemoteTyping.send(text, ::onRemoteTyped) }
     }
 
     private fun onRemoteTyped(text: String, result: com.kingzcheung.xime.clipboard.sync.RemoteTypingSender.Result) {
         when {
             result.typed -> Unit
-            result.copied -> voiceRecognitionHandler.showVoiceNotice(
-                "${result.computer ?: "电脑"} 上当前不是 CyIME 输入框，已放到电脑剪贴板，按 Ctrl+V 粘贴")
+            result.copied -> {
+                val computer = result.computer
+                voiceRecognitionHandler.showVoiceNotice(if (computer != null)
+                    getString(R.string.settings_misc_air_input_copied, computer)
+                else getString(R.string.settings_misc_air_input_copied_unknown))
+            }
             else -> {
                 // 没发出去的话不能丢：放到手机剪贴板。
                 runCatching {
                     (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                         .setPrimaryClip(android.content.ClipData.newPlainText("CyIME", text))
                 }
-                voiceRecognitionHandler.showVoiceNotice("没发到电脑：${result.error ?: "连不上电脑"}。这句已复制到手机剪贴板")
+                voiceRecognitionHandler.showVoiceNotice(getString(R.string.settings_misc_air_input_failed,
+                    result.error?.let { com.kingzcheung.xime.ui.settings.airInputErrorText(this, it, result.computer) }
+                        ?: getString(R.string.settings_misc_air_input_unreachable)))
             }
         }
     }
@@ -1508,7 +1517,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 com.kingzcheung.xime.security.InstallIntegrity.check(this@XimeInputMethodService)
             }
             if (integrity == com.kingzcheung.xime.security.InstallIntegrity.Result.FOREIGN) {
-                Toast.makeText(this@XimeInputMethodService, "CyIME 不是官方安装包，可能被人改过，请从官方下载页重装", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@XimeInputMethodService, com.kingzcheung.xime.R.string.settings_misc_ime_unofficial_build, Toast.LENGTH_LONG).show()
             }
         }
         // 允许 IME 窗口绘制到摄像头挖孔/刘海区域（横屏时背景覆盖全屏）
@@ -1634,7 +1643,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // Parsing all layout YAMLs can take seconds on first launch. Keep the service
         // main thread responsive; the existing loading overlay gates input until the
         // configVersion publication and engine initialization have both completed.
-        if (!quiet) uiState.value = uiState.value.copy(isDeploying = true, deploymentMessage = "正在加载键盘配置...")
+        if (!quiet) uiState.value = uiState.value.copy(isDeploying = true,
+            deploymentMessage = getString(com.kingzcheung.xime.R.string.settings_misc_deploy_loading_config))
         
         rimeInitializationJob = serviceScope.launch(Dispatchers.IO) {
             try {
@@ -1650,7 +1660,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     else serviceScope.launch(Dispatchers.Main) { recoverStrandedOverlay("engine restarted outside preparation") }
                 }
 
-                if (!quiet) notifyDeploymentStatus(true, "正在准备词库，首次使用需要稍候...")
+                if (!quiet) notifyDeploymentStatus(true,
+                    getString(com.kingzcheung.xime.R.string.settings_misc_deploy_preparing))
                 RimeConfigHelper.prepareAutomatically(this@XimeInputMethodService) { notifyDeploymentStatus(true, it) }
                 check(rimeEngine.ensureSession(180_000L)) { "输入会话未就绪" }
 
@@ -1696,7 +1707,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                                 FileLogger.w(TAG, "initRimeEngine: handwriting model missing, keep full keyboard")
                                 android.widget.Toast.makeText(
                                     this@XimeInputMethodService,
-                                    "请先下载手写模型",
+                                    com.kingzcheung.xime.R.string.settings_smart_handwriting_missing_model,
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
                             }
@@ -1780,7 +1791,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 FileLogger.w(TAG, "initRimeEngine: Watchdog triggered - native init appears stuck, keeping input blocked")
                 uiState.value = uiState.value.copy(
                     isDeploying = true,
-                    deploymentMessage = "准备时间较长，仍在后台处理中，可先切换输入法"
+                    deploymentMessage = getString(com.kingzcheung.xime.R.string.settings_misc_deploy_long_running)
                 )
             }
         }
@@ -3345,6 +3356,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                                     voiceRightActive = state.voiceButtonState.rightActive,
                                     voicePluginName = state.voicePluginName,
                                     voiceNotice = state.voiceNotice,
+                                    voiceNoticeOpensSettings = state.voiceNoticeOpensSettings,
                                     forgetUndoMessage = state.forgetUndoMessage,
                                     schemePreparing = state.schemePreparing,
                                     voiceRecognitionState = state.voiceRecognitionState,
@@ -4084,7 +4096,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     if (microphoneRestoreCompact) collapseScreenKeyboardToHardwareToolbar()
                     microphoneRestoreCompact = false
                 } else if (!uiState.value.isSttEnabled) {
-                    android.widget.Toast.makeText(this, "请先在设置中启用语音输入", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(this, com.kingzcheung.xime.R.string.settings_misc_ime_voice_not_enabled, android.widget.Toast.LENGTH_SHORT).show()
                 } else {
                     // 实体键盘：就在浮条上听写（浮条的麦克风亮着，说的字直接进输入框），不再弹出整个屏幕键盘挡住应用
                     // （注音用户 11-20：Alt+H 弹出虚拟键盘、实体键盘没适配语音）。屏幕键盘开着时照旧在键盘上听写。
@@ -7146,8 +7158,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         when (feedback.live.value?.mode) {
             null -> {
                 feedback.startManual(this)
-                Toast.makeText(this, com.kingzcheung.xime.ui.i18n.UiTexts.text(this,
-                    "已开始记录。重现问题后，请再次点击键盘菜单中的「记录日志」结束记录。"), Toast.LENGTH_LONG).show()
+                Toast.makeText(this, com.kingzcheung.xime.R.string.settings_misc_ime_log_started, Toast.LENGTH_LONG).show()
             }
             com.kingzcheung.xime.feedback.Recording.Mode.MANUAL -> {
                 feedback.pendingAction = com.kingzcheung.xime.feedback.Feedbacks.Action.FINISH

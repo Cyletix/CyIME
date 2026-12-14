@@ -540,7 +540,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         service.keyRouter.postRimeJob {
             if (service.uiState.value.isAsciiMode) {
                 if (notifyAscii) withContext(Dispatchers.Main) {
-                    android.widget.Toast.makeText(service, "英文模式使用半角标点", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(service, com.kingzcheung.xime.R.string.settings_misc_ime_half_width_punctuation, android.widget.Toast.LENGTH_SHORT).show()
                 }
                 return@postRimeJob
             }

@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.ui.settings
 
 import com.kingzcheung.xime.model.ModelDownloadState
+import com.kingzcheung.xime.model.ModelFailureReason
 import com.kingzcheung.xime.plugin.core.lua.OfflineTranslateHostApi
 import com.kingzcheung.xime.plugin.core.lua.OfflineTranslateStatus
 import com.kingzcheung.xime.translate.offlineTranslateUnsupportedReason
@@ -9,27 +10,34 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** 翻译插件设置页「下载离线模型」下面每个模型的一行：进度就在这页看，不再指去「扩展 › 模型」。 */
+@RunWith(androidx.test.ext.junit.runners.AndroidJUnit4::class)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN")
 class OfflineTranslateModelRowsTest {
     private fun status(state: String, size: Int = 52) = OfflineTranslateStatus(state, sizeMb = size)
 
     @Test fun downloadingShowsPercentEvenBeforeStatusIsKnown() {
-        assertEquals("中译英：下载中 37%", translateModelLine("中译英", ModelDownloadState.Downloading(0.374f, 1, 2), null))
+        assertEquals(TranslateModelLine.Downloading("中译英", 37),
+            translateModelLine("中译英", ModelDownloadState.Downloading(0.374f, 1, 2), null))
     }
 
     @Test fun eachStateHasItsOwnLine() {
         assertNull(translateModelLine("中译英", null, null))
-        assertEquals("中译英：已下载，可以离线翻译",
+        assertEquals(TranslateModelLine.Ready("中译英"),
             translateModelLine("中译英", ModelDownloadState.Complete, status(OfflineTranslateHostApi.STATE_READY)))
-        assertEquals("中译英：没下载（约 52 MB）", translateModelLine("中译英", null, status(OfflineTranslateHostApi.STATE_MISSING)))
-        assertEquals("中译英：用不了离线翻译",
+        assertEquals(TranslateModelLine.Missing("中译英", 52),
+            translateModelLine("中译英", null, status(OfflineTranslateHostApi.STATE_MISSING)))
+        assertEquals(TranslateModelLine.Unsupported("中译英", ""),
             translateModelLine("中译英", null, status(OfflineTranslateHostApi.STATE_UNSUPPORTED)))
-        assertEquals("中译英：用不了离线翻译，装的是 32 位安装包，请装 arm64-v8a 安装包",
+        assertEquals(TranslateModelLine.Unsupported("中译英", "装的是 32 位安装包，请装 arm64-v8a 安装包"),
             translateModelLine("中译英", null, OfflineTranslateStatus(OfflineTranslateHostApi.STATE_UNSUPPORTED,
                 reason = "装的是 32 位安装包，请装 arm64-v8a 安装包")))
-        assertEquals("英译中：下载失败（断网），再点上面的按钮重试",
-            translateModelLine("英译中", ModelDownloadState.Error("断网"), status(OfflineTranslateHostApi.STATE_MISSING)))
+        assertEquals(TranslateModelLine.Failed("英译中", "网络断了"),
+            translateModelLine("英译中", ModelDownloadState.Error(ModelFailureReason.NETWORK),
+                status(OfflineTranslateHostApi.STATE_MISSING), "网络断了"))
     }
 
     /** 11-26 用户截图只有「这台手机用不了离线翻译」：说出是 32 位、缺文件，还是系统加载报了什么错。 */
@@ -49,12 +57,14 @@ class OfflineTranslateModelRowsTest {
     }
 
     @Test fun noLineSendsTheUserToAnotherPage() {
-        val lines = listOf(
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val lines = listOfNotNull(
             translateModelLine("中译英", ModelDownloadState.Downloading(0.5f, 1, 2), null),
             translateModelLine("中译英", null, status(OfflineTranslateHostApi.STATE_MISSING)),
-            translateModelLine("中译英", ModelDownloadState.Error("x"), status(OfflineTranslateHostApi.STATE_MISSING)),
+            translateModelLine("中译英", ModelDownloadState.Error(ModelFailureReason.DOWNLOAD),
+                status(OfflineTranslateHostApi.STATE_MISSING), "下载中断"),
         )
-        lines.forEach { assertFalse(it!!.contains("扩展")) }
+        lines.forEach { assertFalse(translateModelLineText(context, it).contains("扩展")) }
     }
 
     @Test fun onlyTheTranslatePluginsDownloadButtonGetsRows() {

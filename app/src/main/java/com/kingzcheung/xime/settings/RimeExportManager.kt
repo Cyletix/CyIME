@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import com.kingzcheung.xime.R
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -15,9 +16,9 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import com.kingzcheung.xime.platform.AndroidPlatform
 
-enum class ExportMode(val label: String) {
-    CONFIG_ONLY("仅配置文件"),
-    FULL_BACKUP("完整备份")
+enum class ExportMode {
+    CONFIG_ONLY,
+    FULL_BACKUP
 }
 
 data class ExportResult(
@@ -27,7 +28,7 @@ data class ExportResult(
 )
 
 /** 没能存进「下载」文件夹：备份包留在应用里的 [kept]，可以分享出去；不能当成导出成功。 */
-class ExportSaveException(val kept: File) : Exception("没能保存到「下载」文件夹")
+class ExportSaveException(val kept: File) : Exception("couldn't save to the Downloads folder")
 
 object RimeExportManager {
 
@@ -45,7 +46,7 @@ object RimeExportManager {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             clipData = android.content.ClipData.newRawUri(null, uri)
         }
-        val chooser = Intent.createChooser(intent, "分享文件")
+        val chooser = Intent.createChooser(intent, context.getString(R.string.settings_misc_rime_browser_share_chooser))
         context.startActivity(chooser)
     }
 
@@ -77,10 +78,10 @@ object RimeExportManager {
     fun buildArchive(context: Context, mode: ExportMode): Result<Pair<String, ByteArray>> {
         try {
             val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-            val fileName = "CyIME配置-$dateStr.zip"
+            val fileName = context.getString(R.string.settings_misc_rime_browser_export_file_name, dateStr)
             val rimeDir = File(context.filesDir, "rime")
             if (!rimeDir.exists()) {
-                return Result.failure(Exception("Rime 目录不存在"))
+                return Result.failure(Exception(context.getString(R.string.settings_misc_rime_browser_error_no_dir)))
             }
 
             val bos = java.io.ByteArrayOutputStream()
@@ -102,7 +103,7 @@ object RimeExportManager {
 
             val bytes = bos.toByteArray()
             if (bytes.isEmpty()) {
-                return Result.failure(Exception("没有可导出的文件"))
+                return Result.failure(Exception(context.getString(R.string.settings_misc_rime_browser_error_nothing)))
             }
             return Result.success(fileName to bytes)
         } catch (e: Exception) {

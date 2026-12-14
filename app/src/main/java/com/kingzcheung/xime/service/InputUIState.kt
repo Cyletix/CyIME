@@ -48,6 +48,8 @@ data class InputUIState(
     val voicePluginName: String = "",
     /** 语音出错或改用本地时在键盘上显示的一行提示（有的手机会拦下 Toast）；几秒后自动清掉。 */
     val voiceNotice: String? = null,
+    /** 这条提示点一下能去 设置 → 语音转文本；不靠提示文字判断（换界面语言也对）。 */
+    val voiceNoticeOpensSettings: Boolean = false,
     /** 长按删除候选后键盘顶上「已忘记…  撤销」那一行的文字；null 不显示（12-07，见 CandidateForgetUndo）。 */
     val forgetUndoMessage: String? = null,
     /** 点了还在部署的方案：它的名字，键盘上方显示「正在准备…」，好了自动换上（用户 11-23）。 */

@@ -4,6 +4,9 @@ import com.kingzcheung.xime.util.FileLogger
 import android.content.Context
 import android.util.Log
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.settings.CellDictionaryFailure
+import com.kingzcheung.xime.ui.settings.deployFailureText
+import com.kingzcheung.xime.ui.settings.preparationStatusText
 import com.kingzcheung.xime.settings.PersonalDictManager
 import com.kingzcheung.xime.settings.SchemaConfigHelper
 import com.kingzcheung.xime.settings.SchemaManifestManager
@@ -41,8 +44,6 @@ object RimeConfigHelper {
     const val DEPLOYMENT_PROBLEM = "rime_deployment_problem"
     /** 同一次部署里每个没生效的方案和原因（JSON：方案 id → 原因），设置页在那个方案自己那一行显示。 */
     const val DEPLOYMENT_SCHEMA_PROBLEMS = "rime_deployment_schema_problems"
-    private const val NOT_IN_LIST = "部署结果里没有它"
-
     /** Retry failures, never queue user keystrokes, and never overlap a running native deployment. */
     suspend fun prepareAutomatically(context: Context, status: (String) -> Unit = {}) {
         // 已经准备好就直接返回，不报「正在准备」：改语言、刷新语言列表都会走到这里，键盘不该为此闪一下提示。
@@ -50,8 +51,9 @@ object RimeConfigHelper {
         if (preparationMutex.tryLock()) {
             try { if (readyInProcess(context)) return } finally { preparationMutex.unlock() }
         }
-        retryPreparation(status = status, problem = { deploymentProblem(context) },
-            preparing = { preparingNotice(context) }) { prepareEngine(context) }
+        retryPreparation(status = { status(preparationStatusText(context, it)) },
+            problem = { deploymentProblem(context)?.let { deployFailureText(context, it) }.orEmpty() },
+            preparing = { preparingStatus(context) }) { prepareEngine(context) }
     }
 
     // A previous IME service may have destroyed the process-wide engine.
@@ -61,13 +63,13 @@ object RimeConfigHelper {
             RimeEngine.getInstance().ensureSession(1_000L)
 
     /** 这次要准备的是哪些语言：只看还没编译出来的启用方案，中文早已编译好时不再说「准备中文」。 */
-    private fun preparingNotice(context: Context): String {
+    private fun preparingStatus(context: Context): PreparationStatus.Preparing {
         val build = File(context.filesDir, "rime/build")
         val missing = runCatching {
             SchemaManager.getEnabledSchemas(context).filter { missingBuildArtifact(build, it) != null }
                 .map { com.kingzcheung.xime.settings.InputLanguage.forSchema(it) }
         }.getOrDefault(listOf(com.kingzcheung.xime.settings.InputLanguage.CHINESE))
-        return preparingMessage(missing, firstTime = build.listFiles().isNullOrEmpty())
+        return PreparationStatus.Preparing(missing, firstTime = build.listFiles().isNullOrEmpty())
     }
 
     /** Share the entire copy/init/deploy operation, not just the final compilation lock. */
@@ -83,7 +85,7 @@ object RimeConfigHelper {
         PreparationProgress.enter(PreparationProgress.Step.ENGINE)
         RimeEngine.getInstance().initialize(user, shared)
         val t2 = android.os.SystemClock.elapsedRealtime()
-        PreparationProgress.enter(PreparationProgress.Step.COMPILE, "正在检查哪些词库要重新编译")
+        PreparationProgress.enter(PreparationProgress.Step.COMPILE, PreparationProgress.Detail.CheckingDictionaries)
         val usable = ensureDeployment(context) || (retryWithoutCellEnglish(context) && ensureDeployment(context)) ||
             (addBuiltinWhenNothingCompiles(context) && ensureDeployment(context))
         FileLogger.w(TAG, "prepareEngine: data=${t1 - t0}ms init=${t2 - t1}ms deploy=${android.os.SystemClock.elapsedRealtime() - t2}ms usable=$usable")
@@ -111,7 +113,7 @@ object RimeConfigHelper {
             PreparationProgress.enter(PreparationProgress.Step.ENGINE)
             RimeEngine.getInstance().initialize(user, shared)
             val initAt = android.os.SystemClock.elapsedRealtime()
-            PreparationProgress.enter(PreparationProgress.Step.COMPILE, "正在检查哪些词库要重新编译")
+            PreparationProgress.enter(PreparationProgress.Step.COMPILE, PreparationProgress.Detail.CheckingDictionaries)
             val usable = ensureDeployment(context) || (retryWithoutCellEnglish(context) && ensureDeployment(context)) ||
             (addBuiltinWhenNothingCompiles(context) && ensureDeployment(context))
             // 进共享日志：用户说「启停方案、部署要等很久」时，看是等锁、准备文件、起引擎还是编译慢（12-08 群友）。
@@ -196,13 +198,13 @@ object RimeConfigHelper {
     suspend fun redeploy(context: Context): Boolean = preparationMutex.withLock {
         preparedInProcess = false
         SettingsPreferences.setDeploymentDone(context, false)
-        recordProblem(context, "", usable = false)
+        recordProblem(context, null, usable = false)
         PreparationProgress.enter(PreparationProgress.Step.COPY)
         val (user, shared) = initializeRimeDataAsync(context)
         val engine = RimeEngine.getInstance()
         PreparationProgress.enter(PreparationProgress.Step.ENGINE)
         engine.initialize(user, shared)
-        PreparationProgress.enter(PreparationProgress.Step.COMPILE, "重新编译全部词库")
+        PreparationProgress.enter(PreparationProgress.Step.COMPILE, PreparationProgress.Detail.RebuildingAll)
         val success = synchronized(deploymentLock) {
             // 「重新部署(修复)」也重编方案列表：librime 只按秒级修改时间判断要不要重编，列表旧了它会一直认为不用编。
             dropCompiledSchemaList(context, "redeploy")
@@ -229,33 +231,38 @@ object RimeConfigHelper {
     private fun deploymentUsable(context: Context): Boolean {
         val engine = RimeEngine.getInstance()
         val enabled = SchemaManager.getEnabledSchemas(context)
-        if (enabled.isEmpty()) return recordProblem(context, "部署失败：没有启用的输入方案", usable = false)
-        if (!RimeEngine.isInitialized() || !engine.ensureSession(10_000L) || engine.getCurrentSchema().isBlank())
-            return recordProblem(context, "部署失败：输入引擎没有建好会话" + storageHint(context), usable = false)
+        if (enabled.isEmpty()) return recordProblem(context, DeployFailure(DeployFailure.Headline.NO_ENABLED_SCHEMA), usable = false)
+        if (!RimeEngine.isInitialized() || !engine.ensureSession(10_000L) || engine.getCurrentSchema().isBlank()) {
+            return recordProblem(context, DeployFailure(DeployFailure.Headline.SESSION_NOT_READY,
+                freeMb = lowStorageMb(context)), usable = false)
+        }
         val available = engine.getAvailableSchemas().toSet()
         val build = File(context.filesDir, "rime/build")
         val broken = enabled.mapNotNull { id ->
-            (missingBuildArtifact(build, id) ?: if (id !in available) NOT_IN_LIST else null)?.let { id to it }
+            (missingBuildArtifact(build, id) ?: if (id !in available) SchemaDeployProblem.NotInSchemaList else null)?.let { id to it }
         }.toMap()
         recordSchemaProblems(context, broken)
-        if (broken.isEmpty()) return recordProblem(context, "", usable = true)
-        if (broken.containsValue(NOT_IN_LIST)) logSchemaListDiagnostics(context, enabled, available)
+        if (broken.isEmpty()) return recordProblem(context, null, usable = true)
+        if (broken.containsValue(SchemaDeployProblem.NotInSchemaList)) logSchemaListDiagnostics(context, enabled, available)
         val current = SettingsPreferences.getCurrentSchema(context)
         // 一个方案编译不出来（内置的也一样）只提示它，不再挡住整个键盘：2026-11-02 用户手机上 14 键两个方案没编译出来，
         // 26 键明明能用，键盘却一直卡在「正在加载词库」。当前方案坏了就先换到同语言能用的方案。
         val fallback = if (current in broken) fallbackSchema(current, enabled, broken.keys) else current
         val usable = fallback != null
         if (fallback != null && fallback != current) SettingsPreferences.setCurrentSchema(context, fallback)
-        val names = broken.entries.joinToString("；") { (id, reason) ->
-            "${SchemaManager.getSchemaDisplayName(context, id) ?: id}（$id，$reason）"
+        val schemas = broken.map { (id, problem) ->
+            BrokenSchema(id, SchemaManager.getSchemaDisplayName(context, id) ?: id, problem)
         }
         FileLogger.w(TAG, "Deployment problems: $broken, current=$current, fallback=$fallback, " +
             "free=${context.filesDir.usableSpace / (1L shl 20)}MB")
-        val message = if (usable) "这些方案没有编译成功，暂时不能用：$names。其他方案正常；" +
-            (if (broken.keys.any { isAppSchema(context, it) }) "可在「已安装的方案」点「重新部署(修复)」重试。" else "可在「已安装的方案」停用或卸载它们。") +
-            storageHint(context)
-            else "部署失败：$names。" + storageHint(context)
-        return recordProblem(context, message, usable)
+        val advice = if (usable) if (broken.keys.any { isAppSchema(context, it) })
+            DeployFailure.Advice.REDEPLOY else DeployFailure.Advice.DISABLE else null
+        return recordProblem(context, DeployFailure(
+            headline = if (usable) DeployFailure.Headline.SCHEMAS_PARTIAL else DeployFailure.Headline.SCHEMAS_UNUSABLE,
+            schemas = schemas,
+            advice = advice,
+            freeMb = lowStorageMb(context),
+        ), usable)
     }
 
     /** 当前方案没编译出来时换用的方案：同语言优先，其次任一能用的输入方案；都不能用返回 null。 */
@@ -284,26 +291,28 @@ object RimeConfigHelper {
         }
     }.getOrDefault(emptySet()).also { bundledSchemaIdsCache = it }
 
-    /** 剩余空间太少时词库编译会写不完（部署每次都失败、有些字打不出来），提示里带上。 */
-    private fun storageHint(context: Context): String {
-        val freeMb = context.filesDir.usableSpace / (1L shl 20)
-        return if (freeMb < LOW_STORAGE_MB) "手机剩余空间只有 $freeMb MB，词库编译可能写不下，请先清理空间再到「已安装的方案」点「重新部署(修复)」。" else ""
-    }
+    /** 剩余空间太少时词库编译会写不完（部署每次都失败、有些字打不出来）：返回剩余 MB，够用时为 null。 */
+    private fun lowStorageMb(context: Context): Long? =
+        (context.filesDir.usableSpace / (1L shl 20)).takeIf { it < LOW_STORAGE_MB }
     private const val LOW_STORAGE_MB = 300L
 
-    private fun recordProblem(context: Context, message: String, usable: Boolean): Boolean {
-        if (message.isNotEmpty()) FileLogger.w(TAG, message)
-        SettingsPreferences.getPrefsPublic(context).edit().putString(DEPLOYMENT_PROBLEM, message).apply()
+    private fun recordProblem(context: Context, failure: DeployFailure?, usable: Boolean): Boolean {
+        val json = failure?.toJson().orEmpty()
+        if (json.isNotEmpty()) FileLogger.w(TAG, json)
+        SettingsPreferences.getPrefsPublic(context).edit().putString(DEPLOYMENT_PROBLEM, json).apply()
         return usable
     }
 
-    /** 上次部署留下的说明；空表示没有问题。 */
-    fun deploymentProblem(context: Context): String =
-        SettingsPreferences.getPrefsPublic(context).getString(DEPLOYMENT_PROBLEM, "").orEmpty()
+    /** 上次部署留下的原因；null 表示没有问题。 */
+    fun deploymentProblem(context: Context): DeployFailure? = DeployFailure.parse(
+        SettingsPreferences.getPrefsPublic(context).getString(DEPLOYMENT_PROBLEM, "").orEmpty())
 
     /** 部署过程抛出异常（文件读写、内置资源校验等）时也留下原因，不再只显示「部署失败」。 */
     fun recordFailure(context: Context, error: Throwable) {
-        recordProblem(context, "部署失败：${error.message ?: error.javaClass.simpleName}" + storageHint(context), usable = false)
+        val failure = (error as? DeployFailureException)?.failure
+            ?: DeployFailure(DeployFailure.Headline.ERROR, freeMb = lowStorageMb(context),
+                detail = error.message ?: error.javaClass.simpleName)
+        recordProblem(context, failure, usable = false)
     }
 
     /** Apply the selected supplemental dictionaries through the same serialized deployment path. */
@@ -323,7 +332,7 @@ object RimeConfigHelper {
                 val usable = engine.deploy() && deploymentUsable(context) &&
                     manager.verify(context, bindings)
                 SettingsPreferences.setDeploymentDone(context, usable)
-                check(usable) { "词库编译失败，已保留待应用选择" }
+                if (!usable) throw CellDictionaryFailure(CellDictionaryFailure.Reason.DEPLOY_FAILED)
                 storeDeploymentHash(context)
                 preparedInProcess = true
             }
@@ -350,9 +359,9 @@ object RimeConfigHelper {
         // Readers must not persist a legacy/empty schema list or consume migration flags then.
         val installing = File(rimeDir, SchemaManager.ASSET_INSTALL_MARKER)
         installing.writeText("installing")
-        PreparationProgress.touch("检查安装包里的方案文件")
+        PreparationProgress.touch(PreparationProgress.Detail.CheckingBundledSchemas)
         copyAssetsToRimeDir(context, rimeDir)
-        PreparationProgress.touch("核对内置词库和模型")
+        PreparationProgress.touch(PreparationProgress.Detail.VerifyingBundled)
         val bundledStartedAt = android.os.SystemClock.elapsedRealtime()
         val bundledChanged = com.kingzcheung.xime.settings.BundledRimeSync.install(
             rimeDir, File(context.filesDir, "rime-upgrade-backups"),
@@ -370,7 +379,7 @@ object RimeConfigHelper {
         }
         // 日语词典装不上只影响日语转换，不能连累其它输入方案启动。
         // 词典和引擎在安装包里或是「日语」插件下载的（JapanesePack）；告诉日语翻译器下载的引擎在哪。
-        PreparationProgress.touch("安装日语词典")
+        PreparationProgress.touch(PreparationProgress.Detail.InstallingJapanese)
         try {
             com.kingzcheung.xime.settings.JapanesePack.exportLibraryPath(context)
             com.kingzcheung.xime.settings.JapanesePack.installDictionary(context)
@@ -379,7 +388,7 @@ object RimeConfigHelper {
         }
         // Optional downloads become available at the normal engine initialization boundary.
         // Never restart or replay an active editor merely because a model download finished.
-        PreparationProgress.touch("安装候选模型")
+        PreparationProgress.touch(PreparationProgress.Detail.InstallingCandidateModels)
         com.kingzcheung.xime.model.CandidateModelAssets.installAvailable(context)
         com.kingzcheung.xime.model.CandidateModelAssets.dropSupersededDownloads(context)
         com.kingzcheung.xime.settings.ChineseSchemas.installOptionalLayoutSchemas(context, rimeDir)
@@ -391,7 +400,7 @@ object RimeConfigHelper {
         // F1: assets 会用内置 default.yaml 覆盖，这里把启用方案重新写回 schema_list
         SchemaManager.applyEnabledSchemasToDefaultYaml(context)
         // 为所有启用方案打个人词库补丁
-        PreparationProgress.touch("写入方案设置和个人词库补丁")
+        PreparationProgress.touch(PreparationProgress.Detail.WritingSchemaSettings)
         PersonalDictManager.ensureSchemaPacks(context)
         // 模糊音等拼写补丁：新建的布局、随版本更新的方案规则都按当前开关重写一遍，没变不写。
         try {
@@ -407,7 +416,7 @@ object RimeConfigHelper {
         }
         // 分类词库合不进某个方案（比如方案自定义文件写法不支持）时，prepare 一个文件都不写、原样保留上次的配置；
         // 这是配置问题，重试也不会好，不能因此卡住整个键盘。「导入的词库」页点「应用更改」时仍会显示原因。
-        PreparationProgress.touch("合并分类词库")
+        PreparationProgress.touch(PreparationProgress.Detail.MergingCellDictionaries)
         if (restoreCellDictionaries) try {
             com.kingzcheung.xime.settings.CellDictionaryManager.prepare(context)
         } catch (e: Exception) {
@@ -433,10 +442,15 @@ object RimeConfigHelper {
         synchronized(deploymentLock) {
             if (!RimeEngine.isInitialized()) {
                 SettingsPreferences.setDeploymentDone(context, false)
-                return recordProblem(context, "部署失败：输入引擎未初始化" + storageHint(context), usable = false)
+                return recordProblem(context, DeployFailure(DeployFailure.Headline.ENGINE_NOT_INITIALIZED,
+                    freeMb = lowStorageMb(context)), usable = false)
             }
             val buildDir = File(context.filesDir, "rime/build")
-            val damaged = removeBrokenBuildArtifacts(buildDir)
+            val damaged = try {
+                removeBrokenBuildArtifacts(buildDir)
+            } catch (failure: DeployFailureException) {
+                return recordProblem(context, failure.failure, usable = false)
+            }
             if (damaged.isNotEmpty()) {
                 SettingsPreferences.setDeploymentHash(context, "")
                 FileLogger.w(TAG, "Rebuilding damaged Rime cache: ${damaged.joinToString()}")
@@ -500,11 +514,13 @@ object RimeConfigHelper {
             }
             if (!deployed) {
                 SettingsPreferences.setDeploymentDone(context, false)
-                return recordProblem(context, "部署失败：词库编译未完成" + storageHint(context), usable = false)
+                return recordProblem(context, DeployFailure(DeployFailure.Headline.COMPILE_INCOMPLETE,
+                    freeMb = lowStorageMb(context)), usable = false)
             }
             var usable = deploymentUsable(context)
             // 部署完列表还是少了启用的方案：再重编一次列表、整个部署一遍（会话先关掉），只试这一次。
-            if (schemaProblems(context).containsValue(NOT_IN_LIST) && dropCompiledSchemaList(context, "still stale after deploy")) {
+            if (schemaProblems(context).containsValue(SchemaDeployProblem.NotInSchemaList) &&
+                dropCompiledSchemaList(context, "still stale after deploy")) {
                 deployed = engine.deploy()
                 usable = deployed && deploymentUsable(context)
             }
@@ -558,15 +574,15 @@ object RimeConfigHelper {
         return compiled.delete()
     }
 
-    private fun recordSchemaProblems(context: Context, problems: Map<String, String>) {
-        val json = org.json.JSONObject().apply { problems.forEach { (id, reason) -> put(id, reason) } }
+    private fun recordSchemaProblems(context: Context, problems: Map<String, SchemaDeployProblem>) {
+        val json = org.json.JSONObject().apply { problems.forEach { (id, problem) -> put(id, problem.toJson()) } }
         SettingsPreferences.getPrefsPublic(context).edit().putString(DEPLOYMENT_SCHEMA_PROBLEMS, json.toString()).apply()
     }
 
     /** 上次部署没生效的方案和原因；没有问题时为空。 */
-    fun schemaProblems(context: Context): Map<String, String> = runCatching {
+    fun schemaProblems(context: Context): Map<String, SchemaDeployProblem> = runCatching {
         val json = org.json.JSONObject(SettingsPreferences.getPrefsPublic(context).getString(DEPLOYMENT_SCHEMA_PROBLEMS, "{}").orEmpty())
-        json.keys().asSequence().associateWith { json.getString(it) }
+        json.keys().asSequence().mapNotNull { id -> json.optJSONObject(id)?.let(SchemaDeployProblem::parse)?.let { id to it } }.toMap()
     }.getOrDefault(emptyMap())
 
     /**
@@ -644,7 +660,10 @@ object RimeConfigHelper {
 
     internal fun removeBrokenBuildArtifacts(buildDir: File): List<String> {
         val damaged = buildDir.listFiles().orEmpty().filter { it.isFile && isBrokenBuildArtifact(it) }
-        for (file in damaged) check(file.delete()) { "无法清理损坏的编译文件 ${file.name}" }
+        for (file in damaged) {
+            if (!file.delete()) throw DeployFailureException(
+                DeployFailure(DeployFailure.Headline.DELETE_ARTIFACT_FAILED, detail = file.name))
+        }
         return damaged.map { it.name }
     }
 
@@ -661,7 +680,12 @@ object RimeConfigHelper {
         // 同时清 stored hash，避免 ensureDeployment 因 hash 一致而短路跳过重建。
         // 词典产物按 dictionary 名生成，可能与 schemaId 不同名（如 t9_pinyin 用
         // pinyin_simp 词典），故扫描整个 build 目录而非按方案枚举。
-        if (removeBrokenBuildArtifacts(buildDir).isNotEmpty()) {
+        val damaged = try {
+            removeBrokenBuildArtifacts(buildDir)
+        } catch (failure: DeployFailureException) {
+            return recordProblem(context, failure.failure, usable = false)
+        }
+        if (damaged.isNotEmpty()) {
             SettingsPreferences.setDeploymentHash(context, "")
             return false
         }
@@ -697,21 +721,23 @@ object RimeConfigHelper {
         return enabled.isNotEmpty() && enabled.all { missingBuildArtifact(build, it) == null }
     }
 
-    /** 方案没编译出来时返回缺的是什么（给用户看的一句），齐全时返回 null。 */
-    internal fun missingBuildArtifact(build: File, id: String): String? {
+    /** 方案没编译出来时返回缺的是什么（给界面按资源说），齐全时返回 null。 */
+    internal fun missingBuildArtifact(build: File, id: String): SchemaDeployProblem? {
         val schema = File(build, "$id.schema.yaml")
         // 方案文件本身就不在（从备份恢复了导入方案的启用记录，文件没跟过来）：说清要重新导入，不是编译出错。
         if (!schema.isFile) return if (build.parentFile?.let { File(it, "$id.schema.yaml").isFile } == false)
-            "这台设备上没有 $id.schema.yaml，请重新导入这个方案" else "没有编译出 $id.schema.yaml"
+            SchemaDeployProblem.SchemaFileMissing else SchemaDeployProblem.NotCompiled
         val chinese = id in com.kingzcheung.xime.settings.ChineseSchemas.ids
         val translator = Regex("""(?ms)^translator:\s*\n(.*?)(?=^\S|\z)""")
-            .find(schema.readText())?.groupValues?.get(1) ?: return if (chinese) "方案里没有 translator" else null
+            .find(schema.readText())?.groupValues?.get(1)
+            ?: return if (chinese) SchemaDeployProblem.NoTranslator else null
         fun value(key: String) = Regex("(?m)^  $key: *([^#\r\n]+)")
             .find(translator)?.groupValues?.get(1)?.trim()?.trim('"', '\'')
-        val dictionary = value("dictionary")?.takeIf { it.isNotBlank() } ?: return if (chinese) "方案里没有词库" else null
+        val dictionary = value("dictionary")?.takeIf { it.isNotBlank() }
+            ?: return if (chinese) SchemaDeployProblem.NoDictionary else null
         val prism = value("prism") ?: dictionary
         return listOf(File(build, "$dictionary.table.bin"), File(build, "$prism.prism.bin"))
-            .firstOrNull { !it.isFile || isBrokenBuildArtifact(it) }?.let { "缺少 ${it.name}" }
+            .firstOrNull { !it.isFile || isBrokenBuildArtifact(it) }?.let { SchemaDeployProblem.MissingArtifact(it.name) }
     }
 
     private fun fileUpdateDigest(digest: java.security.MessageDigest, file: File) {
@@ -1240,7 +1266,7 @@ object RimeConfigHelper {
             }
 
             targetFile.parentFile?.mkdirs()
-            PreparationProgress.touch("复制 $assetPath")
+            PreparationProgress.touch(PreparationProgress.Detail.Copying(assetPath))
             context.assets.open(assetPath).use { input ->
                 FileOutputStream(targetFile).use { output ->
                     input.copyTo(output)

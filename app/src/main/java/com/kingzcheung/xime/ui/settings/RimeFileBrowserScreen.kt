@@ -42,7 +42,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -62,10 +62,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.ExportMode
 import com.kingzcheung.xime.settings.ExportResult
 import com.kingzcheung.xime.settings.KeysConfigHelper
@@ -132,7 +134,7 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
         }
         showDeleteDialog = null
         refresh()
-        com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "已删除: ${file.name}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.settings_misc_rime_browser_deleted, file.name), Toast.LENGTH_SHORT).show()
     }
 
     LaunchedEffect(currentDir) { refresh() }
@@ -150,7 +152,7 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
                 TopAppBar(
                     title = {
                         Column {
-                            Text("Rime 配置文件", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.settings_misc_rime_browser_title), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val rel = if (currentDir == rootDir) "" else
                                 currentDir.absolutePath.removePrefix(rootDir.absolutePath)
                             if (rel.isNotEmpty()) {
@@ -163,23 +165,25 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
                     navigationIcon = {
                         if (currentDir == rootDir) {
                             IconButton(onClick = onBack) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.common_content_desc_back))
                             }
                         } else {
                             IconButton(onClick = { currentDir = currentDir.parentFile ?: rootDir }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "上级目录")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.settings_misc_rime_browser_parent))
                             }
                         }
                     },
                     actions = {
                         IconButton(onClick = { currentDir = rootDir }) {
-                            Icon(Icons.Default.Home, contentDescription = "根目录")
+                            Icon(Icons.Default.Home, contentDescription = stringResource(R.string.settings_misc_rime_browser_root))
                         }
                         IconButton(onClick = { refresh() }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.common_action_refresh))
                         }
                         IconButton(onClick = { showExportDialog = true }) {
-                            Icon(Icons.Default.IosShare, contentDescription = "导出")
+                            Icon(Icons.Default.IosShare, contentDescription = stringResource(R.string.common_action_export))
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -193,7 +197,7 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
             if (entries.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize().padding(innerPadding),
                     contentAlignment = Alignment.Center) {
-                    Text("空目录", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.settings_misc_rime_browser_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 val listState = rememberLazyListState()
@@ -208,7 +212,7 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
                                 if (entry.isDirectory) {
                                     currentDir = entry.file
                                 } else if (entry.name.endsWith(".bin") || entry.name.endsWith(".gram")) {
-                                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "不支持打开二进制文件", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, R.string.settings_misc_rime_browser_binary_unsupported, Toast.LENGTH_SHORT).show()
                                 } else {
                                     viewingFile = entry.file
                                 }
@@ -235,16 +239,18 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
         val isDir = file.isDirectory
         AlertDialog(
             onDismissRequest = { showDeleteDialog = null },
-            title = { Text(if (isDir) "删除目录" else "删除文件") },
-            text = { Text("确定删除「${file.name}」？${if (isDir) "\n目录内的所有内容将被删除。" else ""}") },
+            title = { Text(stringResource(if (isDir) R.string.settings_misc_rime_browser_delete_dir_title
+                else R.string.settings_misc_rime_browser_delete_file_title)) },
+            text = { Text(stringResource(if (isDir) R.string.settings_misc_rime_browser_delete_dir_body
+                else R.string.settings_misc_rime_browser_delete_file_body, file.name)) },
             confirmButton = {
                 TextButton(onClick = { deleteFile(file) }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.common_action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = null }) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
@@ -253,10 +259,10 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
     if (showExportDialog) {
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text("导出 Rime 配置") },
+            title = { Text(stringResource(R.string.settings_misc_rime_browser_export_title)) },
             text = {
                 Column {
-                    Text("选择导出范围：")
+                    Text(stringResource(R.string.settings_misc_rime_browser_export_range))
                     Spacer(Modifier.height(12.dp))
                     ExportMode.entries.forEach { mode ->
                         Row(
@@ -271,15 +277,14 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
                                 onClick = { exportMode = mode }
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(mode.label, style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(mode.labelRes()), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (exportMode == ExportMode.CONFIG_ONLY)
-                            "不含编译生成的文件"
-                        else
-                            "包含全部文件",
+                        stringResource(if (exportMode == ExportMode.CONFIG_ONLY)
+                            R.string.settings_misc_rime_browser_export_excludes
+                        else R.string.settings_misc_rime_browser_export_includes),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -295,27 +300,32 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
                                 RimeExportManager.exportArchive(context, exportMode)
                             }
                             exportInProgress = false
+                            val keepMessage = context.getString(R.string.settings_misc_rime_browser_save_kept)
                             result.fold(
                                 onSuccess = { exportResult ->
-                                    snackbarHostState.showSnackbar(com.kingzcheung.xime.ui.i18n.UiTexts.text(context, "已保存到 Downloads/${exportResult.fileName}"))
+                                    snackbarHostState.showSnackbar(context.getString(
+                                        R.string.settings_misc_rime_browser_saved_to_downloads, exportResult.fileName))
                                 },
                                 onFailure = { error ->
                                     val kept = (error as? com.kingzcheung.xime.settings.ExportSaveException)?.kept
                                     if (kept != null) {
                                         // 没存进「下载」：说清楚，并让用户把留在应用里的备份包分享出去
                                         val action = snackbarHostState.showSnackbar(
-                                            com.kingzcheung.xime.ui.i18n.UiTexts.text(context, "没能保存到「下载」文件夹，备份包已留在应用里"), actionLabel = com.kingzcheung.xime.ui.i18n.UiTexts.text(context, "分享"),
+                                            keepMessage,
+                                            actionLabel = context.getString(R.string.common_action_share),
                                             duration = androidx.compose.material3.SnackbarDuration.Long)
                                         if (action == androidx.compose.material3.SnackbarResult.ActionPerformed)
                                             runCatching { RimeExportManager.shareSingleFile(context, kept) }
-                                    } else snackbarHostState.showSnackbar(com.kingzcheung.xime.ui.i18n.UiTexts.text(context, "导出失败: ${error.message}"))
+                                    } else snackbarHostState.showSnackbar(
+                                        context.getString(R.string.settings_misc_rime_browser_export_failed, error.message.orEmpty()))
                                 }
                             )
                         }
                     },
                     enabled = !exportInProgress
                 ) {
-                    Text(if (exportInProgress) "导出中..." else "开始导出")
+                    Text(stringResource(if (exportInProgress) R.string.settings_misc_rime_browser_exporting
+                        else R.string.settings_misc_rime_browser_export_start))
                 }
             },
             dismissButton = {
@@ -323,7 +333,7 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
                     onClick = { showExportDialog = false },
                     enabled = !exportInProgress
                 ) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
@@ -332,8 +342,8 @@ fun RimeFileBrowserContent(onBack: () -> Unit) {
     if (exportInProgress) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("导出中") },
-            text = { Text("正在打包 Rime 配置…") },
+            title = { Text(stringResource(R.string.settings_misc_rime_browser_exporting)) },
+            text = { Text(stringResource(R.string.settings_misc_rime_browser_export_packing)) },
             confirmButton = {}
         )
     }
@@ -377,23 +387,27 @@ private fun YamlEditor(file: File, onDeleted: () -> Unit, onBack: () -> Unit) {
             file.writeText(content, Charsets.UTF_8)
             isModified = false
             reloadKeyboardConfig()
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, if (keyboardConfig) "已保存，键盘已更新" else "已保存", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (keyboardConfig) R.string.settings_misc_rime_browser_saved_keyboard
+                else R.string.settings_misc_rime_browser_saved, Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "保存失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.settings_misc_rime_browser_save_failed, e.message.orEmpty()),
+                Toast.LENGTH_SHORT).show()
         }
     }
 
     yamlProblem?.let { problem ->
         AlertDialog(
             onDismissRequest = { yamlProblem = null },
-            title = { Text("这份配置读不了") },
-            text = { Text("$problem\n\n照这样保存，下次部署可能失败。") },
+            title = { Text(stringResource(R.string.settings_misc_rime_browser_yaml_problem_title)) },
+            text = { Text(stringResource(R.string.settings_misc_rime_browser_yaml_problem_body, problem)) },
             confirmButton = {
-                TextButton(onClick = { yamlProblem = null }) { Text("回去改") }
+                TextButton(onClick = { yamlProblem = null }) {
+                    Text(stringResource(R.string.settings_misc_rime_browser_yaml_problem_back))
+                }
             },
             dismissButton = {
                 TextButton(onClick = { yamlProblem = null; save(force = true) }) {
-                    Text("仍然保存", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.settings_misc_rime_browser_save_anyway), color = MaterialTheme.colorScheme.error)
                 }
             }
         )
@@ -402,22 +416,22 @@ private fun YamlEditor(file: File, onDeleted: () -> Unit, onBack: () -> Unit) {
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("删除文件") },
-            text = { Text("删除「${file.name}」？删除后不能恢复。") },
+            title = { Text(stringResource(R.string.settings_misc_rime_browser_delete_file_title)) },
+            text = { Text(stringResource(R.string.settings_misc_rime_browser_delete_file_body, file.name)) },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
                     file.delete()
                     reloadKeyboardConfig()
-                    com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "已删除: ${file.name}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.settings_misc_rime_browser_deleted, file.name), Toast.LENGTH_SHORT).show()
                     onDeleted()
                 }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.common_action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("取消")
+                    Text(stringResource(R.string.common_action_cancel))
                 }
             }
         )
@@ -452,7 +466,7 @@ private fun YamlEditor(file: File, onDeleted: () -> Unit, onBack: () -> Unit) {
                         Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val sizeStr = formatSize(file.length())
                         val dateStr = dateFormat.format(Date(file.lastModified()))
-                        val flag = if (isModified) " · 未保存" else ""
+                        val flag = if (isModified) stringResource(R.string.settings_misc_rime_browser_unsaved) else ""
                         Text("$sizeStr · $dateStr$flag",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isModified) MaterialTheme.colorScheme.error
@@ -461,13 +475,14 @@ private fun YamlEditor(file: File, onDeleted: () -> Unit, onBack: () -> Unit) {
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_content_desc_back))
                     }
                 },
                 actions = {
                     if (isEditing) {
                         IconButton(onClick = { save() }) {
-                            Icon(Icons.Default.Check, contentDescription = "保存",
+                            Icon(Icons.Default.Check, contentDescription = stringResource(R.string.common_action_save),
                                 tint = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -477,7 +492,8 @@ private fun YamlEditor(file: File, onDeleted: () -> Unit, onBack: () -> Unit) {
                     }) {
                         Icon(
                             if (isEditing) Icons.Default.Visibility else Icons.Default.Edit,
-                            contentDescription = if (isEditing) "预览" else "编辑",
+                            contentDescription = stringResource(if (isEditing) R.string.settings_misc_rime_browser_preview
+                                else R.string.common_action_edit),
                             tint = if (isEditing) MaterialTheme.colorScheme.primary
                                    else MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -485,7 +501,7 @@ private fun YamlEditor(file: File, onDeleted: () -> Unit, onBack: () -> Unit) {
                     IconButton(onClick = { showDeleteConfirm = true }) {
                         Icon(
                             Icons.Default.Delete,
-                            contentDescription = "删除",
+                            contentDescription = stringResource(R.string.common_action_delete),
                             tint = MaterialTheme.colorScheme.error
                         )
                     }
@@ -601,14 +617,14 @@ private fun FileEntryRow(entry: FileEntry, onView: () -> Unit, onDelete: () -> U
                     IconButton(onClick = onShare) {
                         Icon(
                             Icons.Default.Share,
-                            contentDescription = "分享",
+                            contentDescription = stringResource(R.string.common_action_share),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
                     IconButton(onClick = onDelete) {
                         Icon(
                             Icons.Default.Delete,
-                            contentDescription = "删除",
+                            contentDescription = stringResource(R.string.common_action_delete),
                             tint = MaterialTheme.colorScheme.error
                         )
                     }
@@ -616,6 +632,11 @@ private fun FileEntryRow(entry: FileEntry, onView: () -> Unit, onDelete: () -> U
             }
         }
     )
+}
+
+private fun ExportMode.labelRes(): Int = when (this) {
+    ExportMode.CONFIG_ONLY -> R.string.settings_misc_rime_browser_export_mode_config
+    ExportMode.FULL_BACKUP -> R.string.settings_misc_rime_browser_export_mode_full
 }
 
 private fun formatSize(bytes: Long): String {

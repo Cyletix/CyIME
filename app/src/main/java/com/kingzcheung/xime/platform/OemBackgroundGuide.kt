@@ -22,18 +22,19 @@ import com.kingzcheung.xime.util.FileLogger
 object OemBackgroundGuide {
     private const val TAG = "OemBackgroundGuide"
 
+    /** 设置页那一行说明的几种说法；文字在 `strings_settings_performance.xml` 里，这里只说该用哪条。 */
+    enum class Step { XIAOMI, VIVO, VIVO_FUNTOUCH, OPPO, OPPO_LEGACY, HUAWEI }
+
     /**
-     * 纯函数，可单测：设置页那一行下面的说明，按厂商和系统写去哪儿点。[rom] 读不出时按厂商的通用说法。
-     * 三星、Pixel 等没有这类反馈的给 null，设置页就不显示这一行。
+     * 纯函数，可单测：设置页那一行下面的说明该用哪一条，按厂商和系统版本定。[rom] 读不出时按厂商的通用说法。
+     * 三星、Pixel 等没有这类页面，返回 null，设置页就不显示这一行。
      */
-    fun steps(vendor: DeviceVendor, rom: OemRom?): String? = when (vendor) {
-        DeviceVendor.XIAOMI -> "允许自启动，省电策略选「无限制」"
-        DeviceVendor.VIVO -> if (rom?.name == "Funtouch OS") "允许自启动，后台耗电管理里允许后台高耗电"
-            else "允许自启动，后台耗电管理里选「允许后台高耗电」"
+    fun step(vendor: DeviceVendor, rom: OemRom?): Step? = when (vendor) {
+        DeviceVendor.XIAOMI -> Step.XIAOMI
+        DeviceVendor.VIVO -> if (rom?.name == "Funtouch OS") Step.VIVO_FUNTOUCH else Step.VIVO
         // ColorOS 12 起自启动和耗电都并进了应用信息页；最近任务里下拉卡片能锁住，一键清理不再带走它。
-        DeviceVendor.OPPO -> if (OemRom.major(rom) in 1..11) "允许自启动，耗电保护里允许后台运行"
-            else "允许自启动，耗电管理里允许后台运行"
-        DeviceVendor.HUAWEI, DeviceVendor.HONOR -> "启动管理里关掉自动管理，三项都打开"
+        DeviceVendor.OPPO -> if (OemRom.major(rom) in 1..11) Step.OPPO_LEGACY else Step.OPPO
+        DeviceVendor.HUAWEI, DeviceVendor.HONOR -> Step.HUAWEI
         DeviceVendor.SAMSUNG, DeviceVendor.OTHER -> null
     }
 

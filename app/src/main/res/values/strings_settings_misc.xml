@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- 拍照识别（键盘内相机面板与识别服务，Batch 8B） -->
+    <string name="settings_misc_ocr_mode_text">文字</string>
+    <string name="settings_misc_ocr_mode_table">表格</string>
+    <string name="settings_misc_ocr_format_markdown">表格 · Markdown</string>
+    <string name="settings_misc_ocr_format_csv">表格 · CSV</string>
+    <string name="settings_misc_ocr_format_spaces">表格 · 空格分隔</string>
+    <string name="settings_misc_ocr_hint_aim_text">将文字对准中间框</string>
+    <string name="settings_misc_ocr_hint_aim_table">将整张表格放进框内</string>
+    <string name="settings_misc_ocr_hint_move_image">移动或缩放图片，将文字放入中间框</string>
+    <string name="settings_misc_ocr_hint_dark">光线不足，对准有光的文字</string>
+    <string name="settings_misc_ocr_hint_no_clear_text">框内没有清晰文字</string>
+    <string name="settings_misc_ocr_error_read_image">无法读取图片，重新选择一张</string>
+    <string name="settings_misc_ocr_error_no_text_reshoot">框内没有文字，对准后重拍</string>
+    <string name="settings_misc_ocr_error_no_text_image">框内没有文字，移动或缩放图片</string>
+    <string name="settings_misc_ocr_error_no_table_image">框内没有表格文字，移动或缩放图片</string>
+    <string name="settings_misc_ocr_error_timeout_reshoot">识别超时，重拍</string>
+    <string name="settings_misc_ocr_error_failed_reshoot">识别失败，重拍</string>
+    <string name="settings_misc_ocr_error_timeout">识别超时，重试</string>
+    <string name="settings_misc_ocr_error_failed">识别失败，重试</string>
+    <string name="settings_misc_ocr_error_camera_start">相机打不开，关掉重试</string>
+    <string name="settings_misc_ocr_status_recognizing">正在识别…</string>
+    <string name="settings_misc_ocr_status_reading_image">正在读取图片…</string>
+    <string name="settings_misc_ocr_action_back_to_camera">返回拍照</string>
+    <string name="settings_misc_ocr_need_camera">允许相机后，在键盘内拍照识字</string>
+    <string name="settings_misc_ocr_action_allow_camera">允许相机</string>
+    <string name="settings_misc_ocr_action_shoot">拍照识别</string>
+    <string name="settings_misc_ocr_action_recognize">识别</string>
+    <string name="settings_misc_ocr_action_gallery">相册</string>
+    <string name="settings_misc_ocr_toast_camera_denied">未允许相机，可以稍后再试</string>
+    <string name="settings_misc_ocr_toast_need_ime">先在系统设置里选择 CyIME 输入法</string>
+    <string name="settings_misc_ocr_error_model_missing">需要先下载拍照识别模型</string>
+    <string name="settings_misc_ocr_error_service_disconnected">识别服务已断开，重新打开</string>
+    <string name="settings_misc_ocr_error_service_start">无法启动识别</string>
+    <string name="settings_misc_ocr_error_invalid_frame">无效画面</string>
+
+    <!-- 准备词库的前台服务通知（Batch 8B） -->
+    <string name="settings_misc_prepare_channel_name">准备词库</string>
+    <string name="settings_misc_prepare_channel_description">首次使用时准备词库，完成后通知自动消失</string>
+    <string name="settings_misc_prepare_notification_title">正在准备词库</string>
+    <string name="settings_misc_prepare_notification_idle">首次使用需要几分钟，切到别的应用也会接着准备</string>
+    <string name="settings_misc_prepare_notification_step">正在准备词库：第 <xliff:g id="step">%1$d</xliff:g>/<xliff:g id="steps">%2$d</xliff:g> 步 <xliff:g id="label">%3$s</xliff:g></string>
+    <string name="settings_misc_prepare_notification_step_count">正在准备词库：第 <xliff:g id="step">%1$d</xliff:g>/<xliff:g id="steps">%2$d</xliff:g> 步 <xliff:g id="label">%3$s</xliff:g>（<xliff:g id="done">%4$d</xliff:g>/<xliff:g id="total">%5$d</xliff:g>）</string>
+
+    <!-- 剪贴板：读取图片失败（Batch 8B） -->
+    <string name="settings_misc_image_error_read">无法读取图片，重新选择（最大 32 MiB）</string>
+
+    <!-- 准备进度：步骤里正在做的事、耗时长（Batch 8C） -->
+    <string name="settings_misc_prepare_detail_checking">正在检查哪些词库要重新编译</string>
+    <string name="settings_misc_prepare_detail_rebuild_all">重新编译全部词库</string>
+    <string name="settings_misc_prepare_detail_check_schemas">检查安装包里的方案文件</string>
+    <string name="settings_misc_prepare_detail_verify_bundled">核对内置词库和模型</string>
+    <string name="settings_misc_prepare_detail_install_japanese">安装日语词典</string>
+    <string name="settings_misc_prepare_detail_install_models">安装候选模型</string>
+    <string name="settings_misc_prepare_detail_write_settings">写入方案设置和个人词库补丁</string>
+    <string name="settings_misc_prepare_detail_merge_cells">合并分类词库</string>
+    <string name="settings_misc_prepare_detail_copying">复制 <xliff:g id="file">%1$s</xliff:g></string>
+    <string name="settings_misc_prepare_detail_spelling_index">正在按 <xliff:g id="file">%1$s</xliff:g> 的拼写规则算拼写索引（规则多时最久，这段不写文件）</string>
+    <string name="settings_misc_prepare_detail_writing">正在写 <xliff:g id="file">%1$s</xliff:g>（<xliff:g id="size">%2$s</xliff:g>）</string>
+    <string name="settings_misc_prepare_step_line">第 <xliff:g id="step">%1$d</xliff:g>/<xliff:g id="steps">%2$d</xliff:g> 步 <xliff:g id="label">%3$s</xliff:g></string>
+    <string name="settings_misc_prepare_step_line_detail"><xliff:g id="step">%1$s</xliff:g>：<xliff:g id="detail">%2$s</xliff:g></string>
+    <string name="settings_misc_prepare_slow_count">词典 <xliff:g id="done">%1$d</xliff:g>/<xliff:g id="total">%2$d</xliff:g></string>
+    <string name="settings_misc_prepare_slow_no_detail">这一步没有报细节</string>
+    <string name="settings_misc_prepare_slow_no_record">这次还没有进度记录</string>
+    <string name="settings_misc_prepare_slow_waited">共等了 <xliff:g id="duration">%1$s</xliff:g></string>
+    <string name="settings_misc_prepare_slow_quiet">这一项已 <xliff:g id="duration">%1$s</xliff:g>没变</string>
+    <plurals name="settings_misc_prepare_duration_seconds">
+        <item quantity="other"><xliff:g id="seconds">%1$d</xliff:g> 秒</item>
+    </plurals>
+    <plurals name="settings_misc_prepare_duration_minutes">
+        <item quantity="other"><xliff:g id="minutes">%1$d</xliff:g> 分 <xliff:g id="seconds">%2$d</xliff:g> 秒</item>
+    </plurals>
+
+    <!-- 键盘加载词库的盖板（Batch 8C） -->
+    <string name="settings_misc_deploy_loading">正在加载词库</string>
+    <string name="settings_misc_deploy_initializing">正在初始化...</string>
+    <string name="settings_misc_deploy_error_note">正在自动处理，未就绪前无法输入</string>
+    <string name="settings_misc_deploy_patience">首次使用或更新后需要一点时间，完成后自动恢复键盘；期间的按键不会补输入</string>
+    <string name="settings_misc_deploy_slow_prefix">比平时久。把这一页截图发给开发者就能定位：</string>
+    <string name="settings_misc_deploy_slow_cause">这是导入方案在合并键布局上的拼写索引，开着「滑动精确选字母」时要算几分钟。嫌慢可在「布局管理」里关掉这个开关</string>
+    <string name="settings_misc_deploy_stalled">好几分钟没有进展了。点「重新启动输入法」，和重启手机一样，词库和学习记录不会丢</string>
+    <string name="settings_misc_deploy_restart">重新启动输入法</string>
+    <string name="settings_misc_deploy_switch">切换输入法</string>
+    <string name="settings_misc_deploy_hide">收起</string>
+    <string name="settings_misc_deploy_loading_name">正在加载「<xliff:g id="name">%1$s</xliff:g>」</string>
+    <string name="settings_misc_deploy_ready_hint">准备完成后自动切换</string>
+    <string name="settings_misc_deploy_not_now">先不换</string>
+    <string name="settings_misc_deploy_loading_config">正在加载键盘配置...</string>
+    <string name="settings_misc_deploy_preparing">正在准备词库，首次使用需要稍候...</string>
+    <string name="settings_misc_deploy_long_running">准备时间较长，仍在后台处理中，可先切换输入法</string>
+
+    <!-- 自动准备词库时键盘上的一行（Batch 8C） -->
+    <string name="settings_misc_prepare_notice_chinese">正在自动准备中文输入，请稍候…</string>
+    <string name="settings_misc_prepare_notice_update">正在更新输入方案，请稍候…</string>
+    <string name="settings_misc_prepare_notice_languages">正在准备<xliff:g id="languages">%1$s</xliff:g>输入，请稍候…</string>
+    <string name="settings_misc_prepare_notice_language_separator">、</string>
+    <string name="settings_misc_prepare_notice_not_ready">词库尚未就绪</string>
+    <string name="settings_misc_prepare_notice_unreadable">读不出安装包里的文件，请重新下载安装包后卸载重装</string>
+    <string name="settings_misc_prepare_notice_failed">准备失败（<xliff:g id="error">%1$s</xliff:g>）</string>
+    <string name="settings_misc_prepare_retry_auto"><xliff:g id="error">%1$s</xliff:g>\n<xliff:g id="seconds">%2$d</xliff:g> 秒后自动重试，无需操作</string>
+    <string name="settings_misc_prepare_retry_manual"><xliff:g id="error">%1$s</xliff:g>\n<xliff:g id="seconds">%2$d</xliff:g> 秒后再试一次</string>
+
+    <!-- 键盘按键、候选操作时的 Toast（Batch 8C） -->
+    <string name="settings_misc_ime_preedit_pick_pinyin">请先选择左侧拼音，再编辑编码</string>
+    <string name="settings_misc_ime_half_width_punctuation">英文模式使用半角标点</string>
+    <string name="settings_misc_ime_ctrl_enter_tip">想发送消息？按住 !@# 再点回车（Ctrl + Enter）</string>
+    <string name="settings_misc_ime_check_send_button">请先查看聊天记录，没发出时可点应用里的发送按钮</string>
+    <string name="settings_misc_ime_image_send_failed">发送失败，已复制到剪贴板</string>
+    <string name="settings_misc_ime_unlock_resize">长按底部小锁 0.5 秒解锁，即可调整尺寸</string>
+    <string name="settings_misc_ime_voice_not_enabled">请先在设置中启用语音输入</string>
+    <string name="settings_misc_ime_pick_image_field">请先选中支持图片的输入框</string>
+    <string name="settings_misc_ime_image_unreadable">图片无法读取，请重新选择（最大 32 MiB）</string>
+    <string name="settings_misc_ime_paste_image_unsupported">此输入框不支持系统图片粘贴，请使用分享图片</string>
+    <string name="settings_misc_ime_no_image_target">没有可接收图片的应用</string>
+    <string name="settings_misc_ime_unofficial_build">CyIME 不是官方安装包，可能被人改过，请从官方下载页重装</string>
+    <string name="settings_misc_ime_log_started">已开始记录。重现问题后，请再次点击键盘菜单中的「记录日志」结束记录。</string>
+    <string name="settings_misc_ime_pin_unsupported">「<xliff:g id="word">%1$s</xliff:g>」不能固定</string>
+    <string name="settings_misc_ime_undo_restored">已放回「<xliff:g id="word">%1$s</xliff:g>」</string>
+    <string name="settings_misc_ime_undo_failed">输入已经变了，没能放回「<xliff:g id="word">%1$s</xliff:g>」</string>
+    <string name="settings_misc_ime_forget_unsupported">这条候选不支持忘记</string>
+    <string name="settings_misc_ime_forget_retry">未能忘记，请重新长按候选</string>
+    <string name="settings_misc_ime_forget_learned">已忘记「<xliff:g id="word">%1$s</xliff:g>」，词库里已有的字词仍可输入</string>
+    <string name="settings_misc_ime_forget_will_learn">已忘记「<xliff:g id="word">%1$s</xliff:g>」，以后再选会重新学习</string>
+    <string name="settings_misc_ime_demoted">「<xliff:g id="word">%1$s</xliff:g>」以后排到后面，再选它就回到原位</string>
+    <string name="settings_misc_ime_forget_no_record">「<xliff:g id="word">%1$s</xliff:g>」没有学习记录，排序不变</string>
+
+    <!-- Rime 配置文件的浏览与编辑（Batch 8C：Toast 先资源化；8F2：整页） -->
+    <string name="settings_misc_rime_browser_deleted">已删除：<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_misc_rime_browser_binary_unsupported">不支持打开二进制文件</string>
+    <string name="settings_misc_rime_browser_saved">已保存</string>
+    <string name="settings_misc_rime_browser_saved_keyboard">已保存，键盘已更新</string>
+    <string name="settings_misc_rime_browser_save_failed">保存失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_misc_rime_browser_title">Rime 配置文件</string>
+    <string name="settings_misc_rime_browser_parent">上级目录</string>
+    <string name="settings_misc_rime_browser_root">根目录</string>
+    <string name="settings_misc_rime_browser_empty">空目录</string>
+    <string name="settings_misc_rime_browser_delete_dir_title">删除目录</string>
+    <string name="settings_misc_rime_browser_delete_file_title">删除文件</string>
+    <string name="settings_misc_rime_browser_delete_dir_body">确定删除「<xliff:g id="name">%1$s</xliff:g>」？\n目录内的所有内容将被删除。</string>
+    <string name="settings_misc_rime_browser_delete_file_body">删除「<xliff:g id="name">%1$s</xliff:g>」？删除后不能恢复。</string>
+    <string name="settings_misc_rime_browser_unsaved"> · 未保存</string>
+    <string name="settings_misc_rime_browser_preview">预览</string>
+    <string name="settings_misc_rime_browser_export_title">导出 Rime 配置</string>
+    <string name="settings_misc_rime_browser_export_range">选择导出范围：</string>
+    <string name="settings_misc_rime_browser_export_mode_config">仅配置文件</string>
+    <string name="settings_misc_rime_browser_export_mode_full">完整备份</string>
+    <string name="settings_misc_rime_browser_export_excludes">不含编译生成的文件</string>
+    <string name="settings_misc_rime_browser_export_includes">包含全部文件</string>
+    <string name="settings_misc_rime_browser_saved_to_downloads">已保存到 Downloads/<xliff:g id="file">%1$s</xliff:g></string>
+    <string name="settings_misc_rime_browser_save_kept">没能保存到「下载」文件夹，备份包已留在应用里</string>
+    <string name="settings_misc_rime_browser_export_failed">导出失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_misc_rime_browser_export_start">开始导出</string>
+    <string name="settings_misc_rime_browser_exporting">导出中...</string>
+    <string name="settings_misc_rime_browser_export_packing">正在打包 Rime 配置…</string>
+    <string name="settings_misc_rime_browser_yaml_problem_title">这份配置读不了</string>
+    <string name="settings_misc_rime_browser_yaml_problem_body"><xliff:g id="problem">%1$s</xliff:g>\n\n照这样保存，下次部署可能失败。</string>
+    <string name="settings_misc_rime_browser_yaml_problem_back">回去改</string>
+    <string name="settings_misc_rime_browser_save_anyway">仍然保存</string>
+    <string name="settings_misc_rime_browser_share_chooser">分享文件</string>
+    <string name="settings_misc_rime_browser_export_file_name">CyIME配置-<xliff:g id="date">%1$s</xliff:g>.zip</string>
+    <string name="settings_misc_rime_browser_error_no_dir">Rime 文件夹不存在</string>
+    <string name="settings_misc_rime_browser_error_nothing">没有可导出的文件</string>
+
+    <!-- 部署失败的原因（Batch 8F1）：方案名、方案 id、缺的文件名、剩余 MB 都是参数 -->
+    <string name="settings_misc_deploy_failed_no_schema">部署失败：没有启用的输入方案</string>
+    <string name="settings_misc_deploy_failed_no_session">部署失败：输入引擎没有建好会话</string>
+    <string name="settings_misc_deploy_failed_engine">部署失败：输入引擎未初始化</string>
+    <string name="settings_misc_deploy_failed_compile">部署失败：词库编译未完成</string>
+    <string name="settings_misc_deploy_failed_schemas">部署失败：<xliff:g id="schemes">%1$s</xliff:g>。</string>
+    <string name="settings_misc_deploy_partial">这些方案没有编译成功，暂时不能用：<xliff:g id="schemes">%1$s</xliff:g>。其他方案正常。</string>
+    <string name="settings_misc_deploy_failed_reason">部署失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_misc_deploy_failed_delete">部署失败：清理损坏的编译文件 <xliff:g id="file">%1$s</xliff:g> 失败</string>
+    <string name="settings_misc_deploy_advice_redeploy">可在「已安装的方案」点「重新部署(修复)」重试。</string>
+    <string name="settings_misc_deploy_advice_disable">可在「已安装的方案」停用或卸载它们。</string>
+    <string name="settings_misc_deploy_low_storage">手机剩余空间只有 <xliff:g id="size">%1$d</xliff:g> MB，词库编译可能写不下，请先清理空间再到「已安装的方案」点「重新部署(修复)」。</string>
+    <string name="settings_misc_deploy_schema_entry"><xliff:g id="name">%1$s</xliff:g>（<xliff:g id="id">%2$s</xliff:g>，<xliff:g id="reason">%3$s</xliff:g>）</string>
+    <string name="settings_misc_deploy_schema_separator">；</string>
+
+    <!-- 隔空输入（Batch 8F1）：电脑名是数据 -->
+    <string name="settings_misc_air_input_target">隔空输入：说的话发到 <xliff:g id="computer">%1$s</xliff:g></string>
+    <string name="settings_misc_air_input_target_any">隔空输入：说的话发到电脑</string>
+    <string name="settings_misc_air_input_copied"><xliff:g id="computer">%1$s</xliff:g> 上当前不是 CyIME 输入框，已放到电脑剪贴板，按 Ctrl+V 粘贴</string>
+    <string name="settings_misc_air_input_copied_unknown">电脑上当前不是 CyIME 输入框，已放到电脑剪贴板，按 Ctrl+V 粘贴</string>
+    <string name="settings_misc_air_input_failed">没发到电脑：<xliff:g id="reason">%1$s</xliff:g>。这句已复制到手机剪贴板</string>
+    <string name="settings_misc_air_input_unreachable">连不上电脑</string>
+
+    <!-- 键盘候选、长按卡片与提示（Batch 8F2）：词、位置是数据 -->
+    <string name="settings_misc_ime_selection_changed">选词状态已变化，重试一次</string>
+    <string name="settings_misc_ime_sentence_no_code">这句话暂时无法按字对应编码</string>
+    <string name="settings_misc_ime_mic_permission_needed">需要麦克风权限才能使用语音输入</string>
+    <string name="settings_misc_ime_schema_pick">选择输入方案</string>
+    <string name="settings_misc_ime_forget_title">忘掉学习</string>
+    <string name="settings_misc_ime_forget_message">删除「<xliff:g id="word">%1$s</xliff:g>」的学习记录？词库原有的词回到原来的位置，你自己造的新词会被删掉。</string>
+    <string name="settings_misc_ime_forget_handwriting_message">忘掉「<xliff:g id="word">%1$s</xliff:g>」从手写里学到的笔迹？内置的写法和训练样本照常能认。</string>
+    <string name="settings_misc_ime_forget_confirm">忘掉</string>
+    <string name="settings_misc_ime_forget_short">忘记</string>
+    <string name="settings_misc_ime_pin_first">固定首位</string>
+    <string name="settings_misc_ime_pin_at_place">固定当前位置(<xliff:g id="place">%1$d</xliff:g>)</string>
+    <string name="settings_misc_ime_pin_unpin">取消固定</string>
+    <string name="settings_misc_ime_pinned_place">已固定在第 <xliff:g id="place">%1$d</xliff:g> 位</string>
+    <string name="settings_misc_ime_tone_hint">点一个肤色上屏</string>
+    <string name="settings_misc_ime_part_hint">点一个词重选</string>
+    <string name="settings_misc_ime_swap_char_hint">点一个字换同音字</string>
+
+    <!-- 隔空输入没发出去的原因（Batch 8F2）：电脑名、状态码是参数 -->
+    <string name="settings_misc_air_input_error_no_target">没有连上支持隔空输入的电脑（电脑端 CyIME 需开着手机互联并更新到新版）</string>
+    <string name="settings_misc_air_input_error_pairing_revoked"><xliff:g id="computer">%1$s</xliff:g> 已撤销配对，重新配对后再发</string>
+    <string name="settings_misc_air_input_error_receiving_off"><xliff:g id="computer">%1$s</xliff:g> 关了「接收手机内容」或暂停了这台手机</string>
+    <string name="settings_misc_air_input_error_outdated"><xliff:g id="computer">%1$s</xliff:g> 上的 CyIME 版本太旧，不支持隔空输入</string>
+    <string name="settings_misc_air_input_error_too_long">这段太长，最多 64 KiB</string>
+    <string name="settings_misc_air_input_error_version_mismatch">两端 CyIME 版本不一致，更新后再发</string>
+    <string name="settings_misc_air_input_error_refused"><xliff:g id="computer">%1$s</xliff:g> 暂时无法输入（<xliff:g id="code">%2$d</xliff:g>）</string>
+    <string name="settings_misc_air_input_error_unreachable">连不上 <xliff:g id="computer">%1$s</xliff:g></string>
+
+    <!-- 翻译插件的离线模型行（Batch 8F1）：模型名是数据 -->
+    <string name="settings_misc_translate_downloading"><xliff:g id="name">%1$s</xliff:g>：下载中 <xliff:g id="percent">%2$d</xliff:g>%%</string>
+    <string name="settings_misc_translate_ready"><xliff:g id="name">%1$s</xliff:g>：已下载，可以离线翻译</string>
+    <string name="settings_misc_translate_unsupported"><xliff:g id="name">%1$s</xliff:g>：用不了离线翻译</string>
+    <string name="settings_misc_translate_unsupported_reason"><xliff:g id="name">%1$s</xliff:g>：用不了离线翻译，<xliff:g id="reason">%2$s</xliff:g></string>
+    <string name="settings_misc_translate_failed"><xliff:g id="name">%1$s</xliff:g>：下载失败（<xliff:g id="reason">%2$s</xliff:g>），再点上面的按钮重试</string>
+    <string name="settings_misc_translate_missing"><xliff:g id="name">%1$s</xliff:g>：没下载</string>
+    <string name="settings_misc_translate_missing_size"><xliff:g id="name">%1$s</xliff:g>：没下载（约 <xliff:g id="size">%2$d</xliff:g> MB）</string>
+</resources>

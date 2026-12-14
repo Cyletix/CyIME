@@ -31,7 +31,7 @@ class MissingBuildArtifactTest {
         val rime = build()
         val dir = File(rime, "build").apply { mkdirs() }
         File(rime, "double_pinyin_sogou.schema.yaml").writeText("schema:\n  schema_id: double_pinyin_sogou\n")
-        assertEquals("没有编译出 double_pinyin_sogou.schema.yaml", RimeConfigHelper.missingBuildArtifact(dir, "double_pinyin_sogou"))
+        assertEquals(SchemaDeployProblem.NotCompiled, RimeConfigHelper.missingBuildArtifact(dir, "double_pinyin_sogou"))
         rime.deleteRecursively()
     }
 
@@ -39,7 +39,7 @@ class MissingBuildArtifactTest {
     fun `方案文件本身不在时提示重新导入`() {
         val rime = build()
         val dir = File(rime, "build").apply { mkdirs() }
-        assertEquals("这台设备上没有 wanxiang.schema.yaml，请重新导入这个方案", RimeConfigHelper.missingBuildArtifact(dir, "wanxiang"))
+        assertEquals(SchemaDeployProblem.SchemaFileMissing, RimeConfigHelper.missingBuildArtifact(dir, "wanxiang"))
         rime.deleteRecursively()
     }
 
@@ -48,7 +48,8 @@ class MissingBuildArtifactTest {
         val dir = build()
         File(dir, "double_pinyin_sogou.schema.yaml").writeText(compiledSogou)
         table(dir, "rime_ice.table.bin")
-        assertEquals("缺少 double_pinyin_sogou.prism.bin", RimeConfigHelper.missingBuildArtifact(dir, "double_pinyin_sogou"))
+        assertEquals(SchemaDeployProblem.MissingArtifact("double_pinyin_sogou.prism.bin"),
+            RimeConfigHelper.missingBuildArtifact(dir, "double_pinyin_sogou"))
         prism(dir, "double_pinyin_sogou.prism.bin")
         assertNull(RimeConfigHelper.missingBuildArtifact(dir, "double_pinyin_sogou"))
         dir.deleteRecursively()
@@ -60,7 +61,8 @@ class MissingBuildArtifactTest {
         File(dir, "double_pinyin_sogou.schema.yaml").writeText(compiledSogou)
         File(dir, "rime_ice.table.bin").writeBytes(ByteArray(0))
         prism(dir, "double_pinyin_sogou.prism.bin")
-        assertEquals("缺少 rime_ice.table.bin", RimeConfigHelper.missingBuildArtifact(dir, "double_pinyin_sogou"))
+        assertEquals(SchemaDeployProblem.MissingArtifact("rime_ice.table.bin"),
+            RimeConfigHelper.missingBuildArtifact(dir, "double_pinyin_sogou"))
         dir.deleteRecursively()
     }
 
@@ -70,7 +72,7 @@ class MissingBuildArtifactTest {
         File(dir, "numbers_ext.schema.yaml").writeText("schema:\n  schema_id: numbers_ext\n")
         assertNull(RimeConfigHelper.missingBuildArtifact(dir, "numbers_ext"))
         File(dir, "rime_ice.schema.yaml").writeText("schema:\n  schema_id: rime_ice\n")
-        assertEquals("方案里没有 translator", RimeConfigHelper.missingBuildArtifact(dir, "rime_ice"))
+        assertEquals(SchemaDeployProblem.NoTranslator, RimeConfigHelper.missingBuildArtifact(dir, "rime_ice"))
         dir.deleteRecursively()
     }
 }

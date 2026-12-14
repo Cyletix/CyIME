@@ -14,17 +14,45 @@ import java.io.File
  * 应用启动时的预准备和向导用的是同一把锁，谁在干活都报到这一份，向导看到的就是真实在做的事。
  */
 object PreparationProgress {
-    enum class Step(val label: String) {
-        COPY("复制安装包里的词库文件"),
-        ENGINE("启动输入引擎"),
-        COMPILE("编译词库"),
-        DONE("完成"),
+    enum class Step {
+        COPY,
+        ENGINE,
+        COMPILE,
+        DONE,
+    }
+
+    /** 这一步里正在做的事；文字由界面层按资源拼，日志用 [logText] 的英文。 */
+    sealed interface Detail {
+        data object CheckingDictionaries : Detail
+        data object RebuildingAll : Detail
+        data object CheckingBundledSchemas : Detail
+        data object VerifyingBundled : Detail
+        data object InstallingJapanese : Detail
+        data object InstallingCandidateModels : Detail
+        data object WritingSchemaSettings : Detail
+        data object MergingCellDictionaries : Detail
+        data class Copying(val assetPath: String) : Detail
+        data class ComputingSpellingIndex(val schemaFile: String) : Detail
+        data class WritingFile(val name: String, val bytes: Long) : Detail
+    }
+
+    internal fun Detail.logText(): String = when (this) {
+        Detail.CheckingDictionaries -> "checking which dictionaries need recompiling"
+        Detail.RebuildingAll -> "recompiling all dictionaries"
+        Detail.CheckingBundledSchemas -> "checking the bundled schemes"
+        Detail.VerifyingBundled -> "verifying the bundled dictionaries and models"
+        Detail.InstallingJapanese -> "installing the Japanese dictionary"
+        Detail.InstallingCandidateModels -> "installing the candidate models"
+        Detail.WritingSchemaSettings -> "writing the scheme settings and user dictionary patch"
+        Detail.MergingCellDictionaries -> "merging the categorized dictionaries"
+        is Detail.Copying -> "copying $assetPath"
+        is Detail.ComputingSpellingIndex -> "computing the spelling index for $schemaFile (no files written)"
+        is Detail.WritingFile -> "writing $name (${sizeText(bytes)})"
     }
 
     data class State(
         val step: Step? = null,
-        /** 这一步里正在做的事，如「复制 rime_ice/41448.dict.yaml」「正在写 rime_ice.table.bin（38 MB）」。 */
-        val detail: String = "",
+        val detail: Detail? = null,
         /** 编译时：已经写完的词典个数 / 这次启用的方案用到的词典个数；不知道时为 0。 */
         val done: Int = 0,
         val total: Int = 0,
@@ -39,18 +67,18 @@ object PreparationProgress {
     @Volatile
     private var worker: Thread? = null
 
-    fun enter(step: Step, detail: String = "") {
+    fun enter(step: Step, detail: Detail? = null) {
         val now = SystemClock.elapsedRealtime()
         worker = if (step == Step.DONE) null else Thread.currentThread()
         _state.value = State(step, detail, stepStartedAt = now, lastChangeAt = now)
-        FileLogger.w(TAG, "Step ${step.name} ${detail}".trimEnd())
+        FileLogger.w(TAG, "Step ${step.name} ${detail?.logText().orEmpty()}".trimEnd())
     }
 
     /**
      * 同一步里换了件事或有了进展；内容没变不算动静。干活的线程自己报时记下它（协程挂起后可能换了线程），
      * 超时时打它的栈；看 build 目录的观察线程报时 [fromWorker] 为 false。
      */
-    fun touch(detail: String, done: Int = _state.value.done, total: Int = _state.value.total, fromWorker: Boolean = true) {
+    fun touch(detail: Detail?, done: Int = _state.value.done, total: Int = _state.value.total, fromWorker: Boolean = true) {
         val current = _state.value
         if (fromWorker && current.step != null && current.step != Step.DONE) worker = Thread.currentThread()
         if (current.detail == detail && current.done == done && current.total == total) return
@@ -61,7 +89,7 @@ object PreparationProgress {
     fun logStall(stalledSeconds: Long) {
         val s = _state.value
         val stack = worker?.stackTrace?.take(STACK_FRAMES)?.joinToString("\n    at ").orEmpty()
-        FileLogger.w(TAG, "Stalled ${stalledSeconds}s at ${s.step?.name} \"${s.detail}\" ${s.done}/${s.total}" +
+        FileLogger.w(TAG, "Stalled ${stalledSeconds}s at ${s.step?.name} \"${s.detail?.logText().orEmpty()}\" ${s.done}/${s.total}" +
             if (stack.isEmpty()) " (no worker thread)" else "\n    at $stack")
     }
 
@@ -83,9 +111,9 @@ object PreparationProgress {
         return { running.set(false); thread.interrupt() }
     }
 
-    private fun buildDetail(buildDir: File, startedAt: Long): String {
+    private fun buildDetail(buildDir: File, startedAt: Long): Detail {
         val newest = buildDir.listFiles().orEmpty().filter { it.isFile && it.lastModified() >= startedAt - CLOCK_SLACK_MS }
-            .maxByOrNull { it.lastModified() } ?: return "正在检查哪些词库要重新编译"
+            .maxByOrNull { it.lastModified() } ?: return Detail.CheckingDictionaries
         return buildDetailFor(newest.name, newest.length())
     }
 
@@ -94,34 +122,63 @@ object PreparationProgress {
      * 算这个方案的拼写索引，算完才写 `.prism.bin`：规则多的方案（12-08 万象 Pro 配合并键布局）这段要几分钟，
      * 期间一个文件都不写，以前一直显示「正在写 xxx.schema.yaml（130 KB）」，看不出在等什么。
      */
-    internal fun buildDetailFor(name: String, bytes: Long): String =
-        if (name.endsWith(".schema.yaml")) "正在按 $name 的拼写规则算拼写索引（规则多时最久，这段不写文件）"
-        else "正在写 $name（${sizeText(bytes)}）"
+    internal fun buildDetailFor(name: String, bytes: Long): Detail =
+        if (name.endsWith(".schema.yaml")) Detail.ComputingSpellingIndex(name)
+        else Detail.WritingFile(name, bytes)
 
     /** 纯函数，可单测：进度里正在处理的方案或词典名（`wanxiang_pro.prism.bin` → wanxiang_pro）；看不出时为 null。 */
-    internal fun targetOf(detail: String): String? = TARGET.find(detail)?.groupValues?.get(1)
-
-    internal fun durationText(seconds: Long): String =
-        if (seconds >= 60) "${seconds / 60} 分 ${seconds % 60} 秒" else "$seconds 秒"
+    internal fun targetOf(detail: Detail?): String? = when (detail) {
+        is Detail.ComputingSpellingIndex -> TARGET.find(detail.schemaFile)?.groupValues?.get(1)
+        is Detail.WritingFile -> TARGET.find(detail.name)?.groupValues?.get(1)
+        else -> null
+    }
 
     /**
      * 纯函数，可单测：键盘加载页等久了自动显示的一行，用户截图发来就能看出版本、停在哪一步、哪个文件、等了多久。
      * [since] 是加载页盖上的时间；进度记录比它还早说明这次引擎还没报过进度（多半卡在启动引擎或拿部署锁）。
+     * 文字在界面层按资源拼；日志用 [logText]。
      */
-    internal fun slowReport(state: State, version: String, since: Long, now: Long): String {
+    internal fun slowReport(state: State, version: String, since: Long, now: Long): SlowReport {
         val fresh = state.lastChangeAt >= since
-        val step = state.step?.takeIf { fresh && it != Step.DONE }?.let { "第 ${it.ordinal + 1}/${Step.entries.size - 1} 步 ${it.label}" }
-        val count = if (fresh && state.step == Step.COMPILE && state.total > 0) "词典 ${state.done}/${state.total}" else null
-        val detail = if (fresh) state.detail.ifEmpty { "这一步没有报细节" } else "这次还没有进度记录"
-        val quiet = if (fresh) "这一项已 ${durationText((now - state.lastChangeAt) / 1000)}没变" else null
-        return listOfNotNull("CyIME $version", step, count, detail, "共等了 ${durationText((now - since) / 1000)}", quiet)
-            .joinToString(" · ")
+        return SlowReport(
+            version = version,
+            step = state.step?.takeIf { fresh && it != Step.DONE },
+            fresh = fresh,
+            detail = if (fresh) state.detail else null,
+            done = state.done,
+            total = state.total,
+            waitedSeconds = (now - since) / 1000,
+            quietSeconds = if (fresh) (now - state.lastChangeAt) / 1000 else null,
+        )
     }
 
+    data class SlowReport(
+        val version: String,
+        val step: Step?,
+        val fresh: Boolean,
+        val detail: Detail?,
+        val done: Int,
+        val total: Int,
+        val waitedSeconds: Long,
+        val quietSeconds: Long?,
+    )
+
+    internal fun SlowReport.logText(): String = listOfNotNull(
+        "CyIME $version",
+        step?.let { "step ${it.ordinal + 1}/${Step.entries.size - 1} ${it.name}" },
+        takeIf { fresh && step == Step.COMPILE && total > 0 }?.let { "dictionaries $done/$total" },
+        if (fresh) detail?.logText() ?: "this step reported no details" else "no progress recorded yet",
+        "waited ${durationLogText(waitedSeconds)}",
+        quietSeconds?.let { "no change for ${durationLogText(it)}" },
+    ).joinToString(" · ")
+
+    private fun durationLogText(seconds: Long): String =
+        if (seconds >= 60) "${seconds / 60} min ${seconds % 60} s" else "$seconds s"
+
     /** 加载页等久了时写进日志一次：和页面上那一行相同，外加干活线程正在执行的代码。 */
-    fun logSlow(report: String) {
+    fun logSlow(report: SlowReport) {
         val stack = worker?.stackTrace?.take(STACK_FRAMES)?.joinToString("\n    at ").orEmpty()
-        FileLogger.w(TAG, "Slow: $report" + if (stack.isEmpty()) " (no worker thread)" else "\n    at $stack")
+        FileLogger.w(TAG, "Slow: ${report.logText()}" + if (stack.isEmpty()) " (no worker thread)" else "\n    at $stack")
     }
 
     private fun buildCount(buildDir: File, dictionaries: Set<String>, startedAt: Long): Pair<Int, Int> {
@@ -152,29 +209,30 @@ object PreparationProgress {
         return ((step.ordinal + within) / steps).coerceIn(0f, 1f)
     }
 
-    /** 纯函数，可单测：首次准备时通知栏的两行字（[PreparationService]），和向导第 2 步写的一样。 */
-    internal fun notificationText(state: State): Pair<String, String> {
-        val idle = "首次使用需要几分钟，切到别的应用也会接着准备"
-        val step = state.step?.takeIf { it != Step.DONE } ?: return "正在准备词库" to idle
-        val count = if (step == Step.COMPILE && state.total > 0) "（${state.done}/${state.total}）" else ""
-        return "正在准备词库：第 ${step.ordinal + 1}/${Step.entries.size - 1} 步 ${step.label}$count" to state.detail.ifEmpty { idle }
+    /** 超时后可以做什么；文字在界面层按资源拼。按停在哪一步和手机厂商给建议：小米、vivo、OPPO 这类系统
+     *  会冻结或清理后台应用，向导切到系统设置去启用时准备可能被停住。
+     */
+    enum class StallAdvice {
+        STAY,
+        STORAGE,
+        OEM_XIAOMI,
+        OEM_BACKGROUND_LIMIT,
+        OEM_BATTERY,
+        RESTART,
+        EXPORT,
     }
 
-    /**
-     * 纯函数，可单测：超时后告诉用户可以做什么。按停在哪一步和手机厂商给建议；
-     * 小米、vivo、OPPO 这类系统会冻结或清理后台应用，向导切到系统设置去启用时准备可能被停住。
-     */
-    internal fun stallAdvice(step: Step?, vendor: DeviceVendor, lowStorage: Boolean): List<String> = buildList {
-        add("别切到别的应用，留在这一页等：切到后台时系统可能会暂停 CyIME，准备就停在那里。")
-        if (lowStorage || step == Step.COPY) add("看看手机剩余空间：少于 300 MB 时词库可能写不下，复制、编译都会停住，先清理空间。")
+    internal fun stallAdvice(step: Step?, vendor: DeviceVendor, lowStorage: Boolean): List<StallAdvice> = buildList {
+        add(StallAdvice.STAY)
+        if (lowStorage || step == Step.COPY) add(StallAdvice.STORAGE)
         when (vendor) {
-            DeviceVendor.XIAOMI -> add("小米 / 红米（HyperOS、MIUI）：在系统设置 › 应用 › CyIME › 省电策略里选「无限制」，并允许自启动。")
+            DeviceVendor.XIAOMI -> add(StallAdvice.OEM_XIAOMI)
             DeviceVendor.VIVO, DeviceVendor.OPPO, DeviceVendor.HUAWEI, DeviceVendor.HONOR ->
-                add("在系统设置 › 应用 › CyIME 里把电池 / 耗电管理设为「允许后台运行」或「不限制」。")
-            else -> add("在系统设置 › 应用 › CyIME › 电池里选「不限制」。")
+                add(StallAdvice.OEM_BACKGROUND_LIMIT)
+            else -> add(StallAdvice.OEM_BATTERY)
         }
-        add("然后点下面的「重新开始准备」：CyIME 会关掉重开再接着准备，已经编好的词库一般不用重编。")
-        add("还是不动，点「导出日志」发给我们，日志里有停在哪一步。")
+        add(StallAdvice.RESTART)
+        add(StallAdvice.EXPORT)
     }
 
     private val DICTIONARY = Regex("""(?m)^[ \t]+dictionary:[ \t]*["']?([A-Za-z0-9_.\-]+)""")

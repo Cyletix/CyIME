@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Photo recognition (in-keyboard camera panel and recognition service, Batch 8B) -->
+    <string name="settings_misc_ocr_mode_text">Text</string>
+    <string name="settings_misc_ocr_mode_table">Table</string>
+    <string name="settings_misc_ocr_format_markdown">Table · Markdown</string>
+    <string name="settings_misc_ocr_format_csv">Table · CSV</string>
+    <string name="settings_misc_ocr_format_spaces">Table · space-separated</string>
+    <string name="settings_misc_ocr_hint_aim_text">Aim the text at the center frame</string>
+    <string name="settings_misc_ocr_hint_aim_table">Fit the whole table inside the frame</string>
+    <string name="settings_misc_ocr_hint_move_image">Move or zoom the image to put the text in the center frame</string>
+    <string name="settings_misc_ocr_hint_dark">Too dark; aim at well-lit text</string>
+    <string name="settings_misc_ocr_hint_no_clear_text">No clear text in the frame</string>
+    <string name="settings_misc_ocr_error_read_image">Can\'t read the image; choose another one</string>
+    <string name="settings_misc_ocr_error_no_text_reshoot">No text in the frame; aim and shoot again</string>
+    <string name="settings_misc_ocr_error_no_text_image">No text in the frame; move or zoom the image</string>
+    <string name="settings_misc_ocr_error_no_table_image">No table text in the frame; move or zoom the image</string>
+    <string name="settings_misc_ocr_error_timeout_reshoot">Recognition timed out; shoot again</string>
+    <string name="settings_misc_ocr_error_failed_reshoot">Recognition failed; shoot again</string>
+    <string name="settings_misc_ocr_error_timeout">Recognition timed out; try again</string>
+    <string name="settings_misc_ocr_error_failed">Recognition failed; try again</string>
+    <string name="settings_misc_ocr_error_camera_start">Can\'t open the camera; close it and try again</string>
+    <string name="settings_misc_ocr_status_recognizing">Recognizing…</string>
+    <string name="settings_misc_ocr_status_reading_image">Reading the image…</string>
+    <string name="settings_misc_ocr_action_back_to_camera">Back to camera</string>
+    <string name="settings_misc_ocr_need_camera">Allow the camera to read text from photos in the keyboard</string>
+    <string name="settings_misc_ocr_action_allow_camera">Allow camera</string>
+    <string name="settings_misc_ocr_action_shoot">Take photo</string>
+    <string name="settings_misc_ocr_action_recognize">Recognize</string>
+    <string name="settings_misc_ocr_action_gallery">Gallery</string>
+    <string name="settings_misc_ocr_toast_camera_denied">Camera not allowed; you can try again later</string>
+    <string name="settings_misc_ocr_toast_need_ime">Select CyIME as the keyboard in system settings first</string>
+    <string name="settings_misc_ocr_error_model_missing">Download the photo recognition model first</string>
+    <string name="settings_misc_ocr_error_service_disconnected">The recognition service stopped; open it again</string>
+    <string name="settings_misc_ocr_error_service_start">Can\'t start recognition</string>
+    <string name="settings_misc_ocr_error_invalid_frame">Invalid frame</string>
+
+    <!-- Preparation service notification (Batch 8B) -->
+    <string name="settings_misc_prepare_channel_name">Preparing the dictionary</string>
+    <string name="settings_misc_prepare_channel_description">Prepares the dictionary on first use; the notification goes away when done</string>
+    <string name="settings_misc_prepare_notification_title">Preparing the dictionary</string>
+    <string name="settings_misc_prepare_notification_idle">The first time takes a few minutes; it keeps going when you switch apps</string>
+    <string name="settings_misc_prepare_notification_step">Preparing the dictionary: step <xliff:g id="step">%1$d</xliff:g>/<xliff:g id="steps">%2$d</xliff:g>, <xliff:g id="label">%3$s</xliff:g></string>
+    <string name="settings_misc_prepare_notification_step_count">Preparing the dictionary: step <xliff:g id="step">%1$d</xliff:g>/<xliff:g id="steps">%2$d</xliff:g>, <xliff:g id="label">%3$s</xliff:g> (<xliff:g id="done">%4$d</xliff:g>/<xliff:g id="total">%5$d</xliff:g>)</string>
+
+    <!-- Clipboard: could not read an image (Batch 8B) -->
+    <string name="settings_misc_image_error_read">Can\'t read the image; choose again (max 32 MiB)</string>
+
+    <!-- Preparation progress: what each step is doing, how long it takes (Batch 8C) -->
+    <string name="settings_misc_prepare_detail_checking">Checking which dictionaries need recompiling</string>
+    <string name="settings_misc_prepare_detail_rebuild_all">Recompiling all dictionaries</string>
+    <string name="settings_misc_prepare_detail_check_schemas">Checking the bundled scheme files</string>
+    <string name="settings_misc_prepare_detail_verify_bundled">Verifying the bundled dictionaries and models</string>
+    <string name="settings_misc_prepare_detail_install_japanese">Installing the Japanese dictionary</string>
+    <string name="settings_misc_prepare_detail_install_models">Installing the candidate models</string>
+    <string name="settings_misc_prepare_detail_write_settings">Writing the scheme settings and user dictionary patch</string>
+    <string name="settings_misc_prepare_detail_merge_cells">Merging the categorized dictionaries</string>
+    <string name="settings_misc_prepare_detail_copying">Copying <xliff:g id="file">%1$s</xliff:g></string>
+    <string name="settings_misc_prepare_detail_spelling_index">Computing the spelling index for <xliff:g id="file">%1$s</xliff:g> (slowest with many rules; no files written)</string>
+    <string name="settings_misc_prepare_detail_writing">Writing <xliff:g id="file">%1$s</xliff:g> (<xliff:g id="size">%2$s</xliff:g>)</string>
+    <string name="settings_misc_prepare_step_line">Step <xliff:g id="step">%1$d</xliff:g>/<xliff:g id="steps">%2$d</xliff:g> <xliff:g id="label">%3$s</xliff:g></string>
+    <string name="settings_misc_prepare_step_line_detail"><xliff:g id="step">%1$s</xliff:g>: <xliff:g id="detail">%2$s</xliff:g></string>
+    <string name="settings_misc_prepare_slow_count">dictionaries <xliff:g id="done">%1$d</xliff:g>/<xliff:g id="total">%2$d</xliff:g></string>
+    <string name="settings_misc_prepare_slow_no_detail">this step reported no details</string>
+    <string name="settings_misc_prepare_slow_no_record">no progress recorded yet</string>
+    <string name="settings_misc_prepare_slow_waited">waited <xliff:g id="duration">%1$s</xliff:g></string>
+    <string name="settings_misc_prepare_slow_quiet">no change for <xliff:g id="duration">%1$s</xliff:g></string>
+    <plurals name="settings_misc_prepare_duration_seconds">
+        <item quantity="one"><xliff:g id="seconds">%1$d</xliff:g> sec</item>
+        <item quantity="other"><xliff:g id="seconds">%1$d</xliff:g> sec</item>
+    </plurals>
+    <plurals name="settings_misc_prepare_duration_minutes">
+        <item quantity="one"><xliff:g id="minutes">%1$d</xliff:g> min <xliff:g id="seconds">%2$d</xliff:g> sec</item>
+        <item quantity="other"><xliff:g id="minutes">%1$d</xliff:g> min <xliff:g id="seconds">%2$d</xliff:g> sec</item>
+    </plurals>
+
+    <!-- Keyboard dictionary-loading overlay (Batch 8C) -->
+    <string name="settings_misc_deploy_loading">Loading dictionaries</string>
+    <string name="settings_misc_deploy_initializing">Starting…</string>
+    <string name="settings_misc_deploy_error_note">Fixing this automatically; typing is off until it\'s ready</string>
+    <string name="settings_misc_deploy_patience">The first use or an update takes a moment. The keyboard returns when it\'s done; keys pressed meanwhile aren\'t replayed</string>
+    <string name="settings_misc_deploy_slow_prefix">Taking longer than usual. A screenshot of this page helps locate it:</string>
+    <string name="settings_misc_deploy_slow_cause">This is the spelling index of an imported scheme on a merged-key layout; it takes minutes with “Exact letter picking by sliding” on. Turn that off under “Layouts” if it\'s too slow</string>
+    <string name="settings_misc_deploy_stalled">No progress for several minutes. Tap “Restart keyboard”; it works like restarting the phone and keeps dictionaries and learning data</string>
+    <string name="settings_misc_deploy_restart">Restart keyboard</string>
+    <string name="settings_misc_deploy_switch">Switch keyboard</string>
+    <string name="settings_misc_deploy_hide">Hide</string>
+    <string name="settings_misc_deploy_loading_name">Loading “<xliff:g id="name">%1$s</xliff:g>”</string>
+    <string name="settings_misc_deploy_ready_hint">Switches automatically when ready</string>
+    <string name="settings_misc_deploy_not_now">Not now</string>
+    <string name="settings_misc_deploy_loading_config">Loading keyboard settings…</string>
+    <string name="settings_misc_deploy_preparing">Preparing dictionaries; the first use may take a moment…</string>
+    <string name="settings_misc_deploy_long_running">Still working in the background; you can switch keyboards meanwhile</string>
+
+    <!-- One line on the keyboard while dictionaries are prepared automatically (Batch 8C) -->
+    <string name="settings_misc_prepare_notice_chinese">Preparing Chinese input automatically; one moment…</string>
+    <string name="settings_misc_prepare_notice_update">Updating input schemes; one moment…</string>
+    <string name="settings_misc_prepare_notice_languages">Preparing <xliff:g id="languages">%1$s</xliff:g> input; one moment…</string>
+    <string name="settings_misc_prepare_notice_language_separator">, </string>
+    <string name="settings_misc_prepare_notice_not_ready">Dictionaries aren\'t ready yet</string>
+    <string name="settings_misc_prepare_notice_unreadable">Can\'t read the files in the install package; download it again and reinstall</string>
+    <string name="settings_misc_prepare_notice_failed">Preparation failed (<xliff:g id="error">%1$s</xliff:g>)</string>
+    <string name="settings_misc_prepare_retry_auto"><xliff:g id="error">%1$s</xliff:g>\nRetrying automatically in <xliff:g id="seconds">%2$d</xliff:g> s; nothing to do</string>
+    <string name="settings_misc_prepare_retry_manual"><xliff:g id="error">%1$s</xliff:g>\nTry again in <xliff:g id="seconds">%2$d</xliff:g> s</string>
+
+    <!-- Toasts while typing and handling candidates (Batch 8C) -->
+    <string name="settings_misc_ime_preedit_pick_pinyin">Pick the pinyin on the left before editing the code</string>
+    <string name="settings_misc_ime_half_width_punctuation">English mode uses half-width punctuation</string>
+    <string name="settings_misc_ime_ctrl_enter_tip">Sending a message? Hold !@# and press Enter (Ctrl + Enter)</string>
+    <string name="settings_misc_ime_check_send_button">Check the chat first; if nothing was sent, tap the app\'s send button</string>
+    <string name="settings_misc_ime_image_send_failed">Couldn\'t send; copied to the clipboard</string>
+    <string name="settings_misc_ime_unlock_resize">Hold the lock at the bottom for 0.5 s to resize</string>
+    <string name="settings_misc_ime_voice_not_enabled">Turn on voice input in Settings first</string>
+    <string name="settings_misc_ime_pick_image_field">Select a field that accepts images first</string>
+    <string name="settings_misc_ime_image_unreadable">Can\'t read the image; choose again (max 32 MiB)</string>
+    <string name="settings_misc_ime_paste_image_unsupported">This field can\'t paste system images; share the image instead</string>
+    <string name="settings_misc_ime_no_image_target">No app accepts images</string>
+    <string name="settings_misc_ime_unofficial_build">CyIME isn\'t the official package and may have been modified; reinstall from the official download page</string>
+    <string name="settings_misc_ime_log_started">Recording started. Reproduce the problem, then tap “Record log” in the keyboard menu again to stop</string>
+    <string name="settings_misc_ime_pin_unsupported">Can\'t pin “<xliff:g id="word">%1$s</xliff:g>”</string>
+    <string name="settings_misc_ime_undo_restored">Restored “<xliff:g id="word">%1$s</xliff:g>”</string>
+    <string name="settings_misc_ime_undo_failed">The input changed; couldn\'t restore “<xliff:g id="word">%1$s</xliff:g>”</string>
+    <string name="settings_misc_ime_forget_unsupported">This candidate can\'t be forgotten</string>
+    <string name="settings_misc_ime_forget_retry">Couldn\'t forget it; long-press the candidate again</string>
+    <string name="settings_misc_ime_forget_learned">Forgot “<xliff:g id="word">%1$s</xliff:g>”; words already in the dictionary still type</string>
+    <string name="settings_misc_ime_forget_will_learn">Forgot “<xliff:g id="word">%1$s</xliff:g>”; picking it again learns it anew</string>
+    <string name="settings_misc_ime_demoted">“<xliff:g id="word">%1$s</xliff:g>” now ranks lower; picking it again restores its place</string>
+    <string name="settings_misc_ime_forget_no_record">“<xliff:g id="word">%1$s</xliff:g>” has no learning record; ranking unchanged</string>
+
+    <!-- Browsing and editing Rime config files (Batch 8C: toasts first; 8F2: the whole page) -->
+    <string name="settings_misc_rime_browser_deleted">Deleted <xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_misc_rime_browser_binary_unsupported">Binary files can\'t be opened</string>
+    <string name="settings_misc_rime_browser_saved">Saved</string>
+    <string name="settings_misc_rime_browser_saved_keyboard">Saved; the keyboard is updated</string>
+    <string name="settings_misc_rime_browser_save_failed">Couldn\'t save: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_misc_rime_browser_title">Rime config files</string>
+    <string name="settings_misc_rime_browser_parent">Parent folder</string>
+    <string name="settings_misc_rime_browser_root">Root folder</string>
+    <string name="settings_misc_rime_browser_empty">Empty folder</string>
+    <string name="settings_misc_rime_browser_delete_dir_title">Delete folder</string>
+    <string name="settings_misc_rime_browser_delete_file_title">Delete file</string>
+    <string name="settings_misc_rime_browser_delete_dir_body">Delete “<xliff:g id="name">%1$s</xliff:g>”?\nEverything inside the folder is deleted.</string>
+    <string name="settings_misc_rime_browser_delete_file_body">Delete “<xliff:g id="name">%1$s</xliff:g>”? This can\'t be undone.</string>
+    <string name="settings_misc_rime_browser_unsaved"> · unsaved</string>
+    <string name="settings_misc_rime_browser_preview">Preview</string>
+    <string name="settings_misc_rime_browser_export_title">Export Rime config</string>
+    <string name="settings_misc_rime_browser_export_range">Choose what to export:</string>
+    <string name="settings_misc_rime_browser_export_mode_config">Config files only</string>
+    <string name="settings_misc_rime_browser_export_mode_full">Full backup</string>
+    <string name="settings_misc_rime_browser_export_excludes">Excludes compiled files</string>
+    <string name="settings_misc_rime_browser_export_includes">Includes all files</string>
+    <string name="settings_misc_rime_browser_saved_to_downloads">Saved to Downloads/<xliff:g id="file">%1$s</xliff:g></string>
+    <string name="settings_misc_rime_browser_save_kept">Couldn\'t save to the Downloads folder; the backup stays in the app</string>
+    <string name="settings_misc_rime_browser_export_failed">Export failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_misc_rime_browser_export_start">Start export</string>
+    <string name="settings_misc_rime_browser_exporting">Exporting…</string>
+    <string name="settings_misc_rime_browser_export_packing">Packaging Rime config…</string>
+    <string name="settings_misc_rime_browser_yaml_problem_title">This config can\'t be read</string>
+    <string name="settings_misc_rime_browser_yaml_problem_body"><xliff:g id="problem">%1$s</xliff:g>\n\nSaving it as it is may make the next deployment fail.</string>
+    <string name="settings_misc_rime_browser_yaml_problem_back">Go back and edit</string>
+    <string name="settings_misc_rime_browser_save_anyway">Save anyway</string>
+    <string name="settings_misc_rime_browser_share_chooser">Share file</string>
+    <string name="settings_misc_rime_browser_export_file_name">CyIME-config-<xliff:g id="date">%1$s</xliff:g>.zip</string>
+    <string name="settings_misc_rime_browser_error_no_dir">The Rime folder doesn\'t exist</string>
+    <string name="settings_misc_rime_browser_error_nothing">There\'s nothing to export</string>
+
+    <!-- Why a deployment failed (Batch 8F1): scheme names, ids, missing file names and MB are arguments -->
+    <string name="settings_misc_deploy_failed_no_schema">Deployment failed: no input scheme is turned on</string>
+    <string name="settings_misc_deploy_failed_no_session">Deployment failed: the input engine couldn\'t open a session</string>
+    <string name="settings_misc_deploy_failed_engine">Deployment failed: the input engine isn\'t started</string>
+    <string name="settings_misc_deploy_failed_compile">Deployment failed: compiling the dictionaries didn\'t finish</string>
+    <string name="settings_misc_deploy_failed_schemas">Deployment failed: <xliff:g id="schemes">%1$s</xliff:g>.</string>
+    <string name="settings_misc_deploy_partial">These schemes didn\'t compile and can\'t be used yet: <xliff:g id="schemes">%1$s</xliff:g>. Other schemes still work.</string>
+    <string name="settings_misc_deploy_failed_reason">Deployment failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_misc_deploy_failed_delete">Deployment failed: couldn\'t remove the damaged compiled file <xliff:g id="file">%1$s</xliff:g></string>
+    <string name="settings_misc_deploy_advice_redeploy">Tap “Redeploy (repair)” under “Installed schemes” to retry.</string>
+    <string name="settings_misc_deploy_advice_disable">Turn them off or uninstall them under “Installed schemes”.</string>
+    <string name="settings_misc_deploy_low_storage">Only <xliff:g id="size">%1$d</xliff:g> MB is left on the phone; compiling dictionaries may not fit. Free up space, then tap “Redeploy (repair)” under “Installed schemes”.</string>
+    <string name="settings_misc_deploy_schema_entry"><xliff:g id="name">%1$s</xliff:g> (<xliff:g id="id">%2$s</xliff:g>, <xliff:g id="reason">%3$s</xliff:g>)</string>
+    <string name="settings_misc_deploy_schema_separator">;\u0020</string>
+
+    <!-- Air input (Batch 8F1): the computer name is data -->
+    <string name="settings_misc_air_input_target">Air input: what you say goes to <xliff:g id="computer">%1$s</xliff:g></string>
+    <string name="settings_misc_air_input_target_any">Air input: what you say goes to the computer</string>
+    <string name="settings_misc_air_input_copied"><xliff:g id="computer">%1$s</xliff:g> isn\'t in a CyIME text field right now; the sentence is on the computer\'s clipboard, press Ctrl+V to paste</string>
+    <string name="settings_misc_air_input_copied_unknown">The computer isn\'t in a CyIME text field right now; the sentence is on the computer\'s clipboard, press Ctrl+V to paste</string>
+    <string name="settings_misc_air_input_failed">Didn\'t reach the computer: <xliff:g id="reason">%1$s</xliff:g>. The sentence is on the phone\'s clipboard</string>
+    <string name="settings_misc_air_input_unreachable">can\'t reach the computer</string>
+
+    <!-- Keyboard candidates, long-press card and notices (Batch 8F2): the word and place are arguments -->
+    <string name="settings_misc_ime_selection_changed">The suggestions changed; try again</string>
+    <string name="settings_misc_ime_sentence_no_code">This sentence can\'t be matched to codes character by character right now</string>
+    <string name="settings_misc_ime_mic_permission_needed">Voice input needs microphone access</string>
+    <string name="settings_misc_ime_schema_pick">Choose an input scheme</string>
+    <string name="settings_misc_ime_forget_title">Forget learning</string>
+    <string name="settings_misc_ime_forget_message">Delete the learning record for “<xliff:g id="word">%1$s</xliff:g>”? Dictionary words return to their original places; words you created are removed.</string>
+    <string name="settings_misc_ime_forget_handwriting_message">Forget the handwriting learned for “<xliff:g id="word">%1$s</xliff:g>”? Built-in strokes and training samples still work.</string>
+    <string name="settings_misc_ime_forget_confirm">Forget</string>
+    <string name="settings_misc_ime_forget_short">Forget</string>
+    <string name="settings_misc_ime_pin_first">Pin first</string>
+    <string name="settings_misc_ime_pin_at_place">Pin at position <xliff:g id="place">%1$d</xliff:g></string>
+    <string name="settings_misc_ime_pin_unpin">Unpin</string>
+    <string name="settings_misc_ime_pinned_place">Pinned at position <xliff:g id="place">%1$d</xliff:g></string>
+    <string name="settings_misc_ime_tone_hint">Tap a skin tone to type it</string>
+    <string name="settings_misc_ime_part_hint">Tap a word to reselect it</string>
+    <string name="settings_misc_ime_swap_char_hint">Tap a character for a homophone</string>
+
+    <!-- Why a sentence didn't reach the computer (Batch 8F2): the computer name and status code are arguments -->
+    <string name="settings_misc_air_input_error_no_target">No computer takes air input (turn on phone sync and update CyIME on the computer)</string>
+    <string name="settings_misc_air_input_error_pairing_revoked"><xliff:g id="computer">%1$s</xliff:g> removed the pairing; pair it again and resend</string>
+    <string name="settings_misc_air_input_error_receiving_off"><xliff:g id="computer">%1$s</xliff:g> turned off “Receive from phone” or paused this phone</string>
+    <string name="settings_misc_air_input_error_outdated">CyIME on <xliff:g id="computer">%1$s</xliff:g> is too old for air input</string>
+    <string name="settings_misc_air_input_error_too_long">This sentence is too long; 64 KiB at most</string>
+    <string name="settings_misc_air_input_error_version_mismatch">The two CyIME versions don\'t match; update both</string>
+    <string name="settings_misc_air_input_error_refused"><xliff:g id="computer">%1$s</xliff:g> can\'t type right now (<xliff:g id="code">%2$d</xliff:g>)</string>
+    <string name="settings_misc_air_input_error_unreachable">Can\'t reach <xliff:g id="computer">%1$s</xliff:g></string>
+
+    <!-- Offline model rows in the translation plugin (Batch 8F1): the model name is data -->
+    <string name="settings_misc_translate_downloading"><xliff:g id="name">%1$s</xliff:g>: downloading <xliff:g id="percent">%2$d</xliff:g>%%</string>
+    <string name="settings_misc_translate_ready"><xliff:g id="name">%1$s</xliff:g>: downloaded, offline translation is ready</string>
+    <string name="settings_misc_translate_unsupported"><xliff:g id="name">%1$s</xliff:g>: offline translation isn\'t available on this phone</string>
+    <string name="settings_misc_translate_unsupported_reason"><xliff:g id="name">%1$s</xliff:g>: offline translation isn\'t available on this phone, <xliff:g id="reason">%2$s</xliff:g></string>
+    <string name="settings_misc_translate_failed"><xliff:g id="name">%1$s</xliff:g>: download failed (<xliff:g id="reason">%2$s</xliff:g>); tap the button above to retry</string>
+    <string name="settings_misc_translate_missing"><xliff:g id="name">%1$s</xliff:g>: not downloaded</string>
+    <string name="settings_misc_translate_missing_size"><xliff:g id="name">%1$s</xliff:g>: not downloaded (about <xliff:g id="size">%2$d</xliff:g> MB)</string>
+</resources>

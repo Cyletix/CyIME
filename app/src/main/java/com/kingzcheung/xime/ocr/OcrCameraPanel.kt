@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.camera.CameraPreviewSession
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -51,8 +53,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** Text or table output. Kept for this process only, so the shipped default stays plain text. */
 internal object OcrTableMode { val format = MutableStateFlow<OcrTableLayout.Format?>(null) }
 
-private val OCR_TABLE_CHOICES = listOf(null to "文字", OcrTableLayout.Format.MARKDOWN to "表格 · Markdown",
-    OcrTableLayout.Format.CSV to "表格 · CSV", OcrTableLayout.Format.SPACES to "表格 · 空格分隔")
+private val OCR_TABLE_CHOICES = listOf(null, OcrTableLayout.Format.MARKDOWN,
+    OcrTableLayout.Format.CSV, OcrTableLayout.Format.SPACES)
 
 @Composable
 internal fun OcrCameraPanel(
@@ -64,7 +66,7 @@ internal fun OcrCameraPanel(
     val onResult by rememberUpdatedState(onConfirmed)
     var confirmed by remember { mutableStateOf(false) }
     var permission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    var message by remember { mutableStateOf("将文字对准中间框") }
+    var message by remember { mutableStateOf(OcrHint.AimText) }
     var liveText by remember { mutableStateOf("") }
     var ready by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
@@ -91,8 +93,6 @@ internal fun OcrCameraPanel(
     SideEffect { tableRequest.set(tableFormat); frameRequest.set(scanFrame) }
     LaunchedEffect(tableFormat) { liveText = "" }
     LaunchedEffect(capturing) { if (capturing) tableMenu = false }
-    fun hint(text: String) = if (tableFormat == null) text else text.replace("将文字对准中间框", "将整张表格放进框内")
-        .replace("将文字放入中间框", "将整张表格放进框内")
     LaunchedEffect(active, galleryUri) {
         galleryJob?.cancel(); capturing = false; liveText = ""; confirmed = false
     }
@@ -101,9 +101,9 @@ internal fun OcrCameraPanel(
         liveText = ""; capturing = false; loadingImage = true
         try {
             galleryImage = withContext(Dispatchers.IO) { loadOcrGalleryImage(context, uri) }
-            message = "移动或缩放图片，将文字放入中间框"
+            message = OcrHint.MoveImage
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { message = "无法读取图片，请重新选择" }
+        catch (_: Exception) { message = OcrHint.ReadImageFailed }
         finally { loadingImage = false }
     }
     val frameSize = remember { AtomicReference(IntSize.Zero) }
@@ -142,7 +142,7 @@ internal fun OcrCameraPanel(
                                 ready = true
                                 if (quality != OcrFrameQuality.Verdict.READY) {
                                     stablePreview.update(""); liveText = ""
-                                    message = if (quality == OcrFrameQuality.Verdict.DARK) "光线不足，请对准有光的文字" else "将文字对准中间框"
+                                    message = if (quality == OcrFrameQuality.Verdict.DARK) OcrHint.Dark else OcrHint.AimText
                                     if (finalFrame) { completedCapture = requestId; capturing = false }
                                     bitmap.recycle(); busy.set(false)
                                     return@execute
@@ -157,24 +157,24 @@ internal fun OcrCameraPanel(
                                                 if (result.isNotBlank() && latestActive && !confirmed) {
                                                     confirmed = true
                                                     onResult(result.trim())
-                                                } else message = "框内未识别到文字，请对准后重拍"
+                                                } else message = OcrHint.NoTextReshoot
                                             } else if (requestId == captureRequest.get()) {
                                                 liveText = stablePreview.update(result)
-                                                message = if (result.isBlank()) "框内未识别到清晰文字" else "将文字对准中间框"
+                                                message = if (result.isBlank()) OcrHint.NoClearText else OcrHint.AimText
                                             }
                                         }
                                     } catch (_: TimeoutCancellationException) {
-                                        if (alive.get()) { liveText = ""; stablePreview.update(""); capturing = false; message = "识别超时，请重拍"; completedCapture = requestId }
+                                        if (alive.get()) { liveText = ""; stablePreview.update(""); capturing = false; message = OcrHint.TimeoutReshoot; completedCapture = requestId }
                                     } catch (e: CancellationException) { throw e }
                                     catch (_: Exception) {
-                                        if (alive.get()) { liveText = ""; stablePreview.update(""); capturing = false; message = "识别失败，请重拍"; completedCapture = requestId }
+                                        if (alive.get()) { liveText = ""; stablePreview.update(""); capturing = false; message = OcrHint.FailedReshoot; completedCapture = requestId }
                                     } finally { bitmap.recycle(); busy.set(false) }
                                 }
                             }
                         }
                     } catch (_: Exception) { busy.set(false) }
                 }
-        }, onError = { ready = false; capturing = false; message = "相机无法启动，请关闭后重试" })
+        }, onError = { ready = false; capturing = false; message = OcrHint.CameraFailed })
         onDispose {
             alive.set(false); ready = false; capturing = false; liveText = ""
             camera.close(); job?.cancel(); client.close()
@@ -219,7 +219,12 @@ internal fun OcrCameraPanel(
                     drawRect(accent, Offset(l, t), DrawSize(r - l, b - t), style = Stroke(2.dp.toPx()))
                 }
                 // A preview is information, not another confirmation step or opaque panel.
-                Text(if (capturing) "正在识别…" else if (loadingImage) "正在读取图片…" else liveText.ifBlank { hint(message) },
+                val shown = when {
+                    capturing -> stringResource(R.string.settings_misc_ocr_status_recognizing)
+                    loadingImage -> stringResource(R.string.settings_misc_ocr_status_reading_image)
+                    else -> stringResource(ocrHintRes(message, tableFormat != null))
+                }
+                Text(liveText.ifBlank { shown },
                     color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 48.dp, vertical = 8.dp)
                         .testTag("ocr-live-text"),
@@ -227,38 +232,43 @@ internal fun OcrCameraPanel(
                 // Output format: a small chip in the corner, options listed in place (no popup window in the IME).
                 Column(Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 6.dp)) {
                     val chip = Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = .45f))
-                    Text(if (tableFormat == null) "文字" else "表格", color = Color.White,
+                    Text(stringResource(if (tableFormat == null) R.string.settings_misc_ocr_mode_text else R.string.settings_misc_ocr_mode_table),
+                        color = Color.White,
                         style = MaterialTheme.typography.labelMedium,
                         modifier = chip.clickable(enabled = !capturing && !confirmed) { tableMenu = !tableMenu }
                             .padding(horizontal = 8.dp, vertical = 5.dp).testTag("ocr-table-mode"))
                     if (tableMenu) Column(Modifier.padding(top = 4.dp).then(chip).padding(vertical = 2.dp).testTag("ocr-table-menu")) {
-                        OCR_TABLE_CHOICES.forEach { (format, label) ->
+                        OCR_TABLE_CHOICES.forEach { format ->
                             Row(Modifier.clickable {
                                 OcrTableMode.format.value = format; tableMenu = false
                             }.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Check, null, Modifier.size(14.dp),
                                     tint = if (format == tableFormat) Color.White else Color.Transparent)
                                 Spacer(Modifier.width(6.dp))
-                                Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium)
+                                Text(stringResource(format.labelRes()), color = Color.White, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
                 }
                 if (galleryUri != null) IconButton(onClick = {
-                    OcrGallerySelection.uri.value = null; liveText = ""; message = "将文字对准中间框"
+                    OcrGallerySelection.uri.value = null; liveText = ""; message = OcrHint.AimText
                 }, enabled = !capturing, modifier = Modifier.align(Alignment.TopEnd).testTag("ocr-return-camera")) {
-                    Icon(Icons.Default.CameraAlt, "返回拍照", tint = Color.White)
+                    Icon(Icons.Default.CameraAlt, stringResource(R.string.settings_misc_ocr_action_back_to_camera), tint = Color.White)
                 }
             } else if (modelReady == true && active) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("允许相机后，在键盘内拍照识字", color = textColor)
-                TextButton(onClick = { DocumentOcrActivity.requestCamera(context) }) { Text("允许相机", color = accent) }
+                Text(stringResource(R.string.settings_misc_ocr_need_camera), color = textColor)
+                TextButton(onClick = { DocumentOcrActivity.requestCamera(context) }) {
+                    Text(stringResource(R.string.settings_misc_ocr_action_allow_camera), color = accent)
+                }
             }
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
             .height(48.dp).testTag("ocr-floating-controls"),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { OcrGallerySelection.uri.value = null; onClose() },
-                colors = ButtonDefaults.textButtonColors(containerColor = background.copy(alpha = .65f), contentColor = textColor)) { Text("取消") }
+                colors = ButtonDefaults.textButtonColors(containerColor = background.copy(alpha = .65f), contentColor = textColor)) {
+                Text(stringResource(R.string.common_action_cancel))
+            }
             FilledTonalButton(onClick = captureClick@ {
                 if (capturing || confirmed) return@captureClick
                 // The shutter itself confirms the stable text already visible to the user.
@@ -288,10 +298,10 @@ internal fun OcrCameraPanel(
                                 confirmed = true
                                 onResult(result.trim())
                             }
-                            else message = if (table == null) "框内未识别到文字，请移动或缩放图片" else "框内未识别到表格文字，请移动或缩放图片"
-                        } catch (_: TimeoutCancellationException) { message = "识别超时，请重试" }
+                            else message = if (table == null) OcrHint.NoTextImage else OcrHint.NoTableImage
+                        } catch (_: TimeoutCancellationException) { message = OcrHint.Timeout }
                         catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { message = "识别失败，请重试" }
+                        catch (_: Exception) { message = OcrHint.Failed }
                         finally { strip?.recycle(); client.close(); capturing = false }
                     }
                 } else capturing = false
@@ -300,11 +310,11 @@ internal fun OcrCameraPanel(
                 colors = ButtonDefaults.filledTonalButtonColors(containerColor = accent.copy(alpha = .9f), contentColor = background),
                 modifier = Modifier.testTag("ocr-capture")) {
                 Icon(Icons.Default.CameraAlt, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp));
-                Text(if (galleryUri == null) "拍照识别" else "识别")
+                Text(stringResource(if (galleryUri == null) R.string.settings_misc_ocr_action_shoot else R.string.settings_misc_ocr_action_recognize))
             }
             TextButton(onClick = { DocumentOcrActivity.pickImage(context) }, enabled = !capturing && !loadingImage,
                 colors = ButtonDefaults.textButtonColors(containerColor = background.copy(alpha = .65f), contentColor = textColor),
-                modifier = Modifier.testTag("ocr-gallery")) { Text("相册") }
+                modifier = Modifier.testTag("ocr-gallery")) { Text(stringResource(R.string.settings_misc_ocr_action_gallery)) }
         }
     }
 }

@@ -2,6 +2,7 @@ package com.kingzcheung.xime.platform
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,22 +12,22 @@ class OemBackgroundGuideTest {
 
     @Test fun onlyTheAggressiveVendorsGetTheRow() {
         for (vendor in guided) {
-            assertTrue(vendor.name, OemBackgroundGuide.steps(vendor, null)!!.isNotBlank())
+            assertNotNull(vendor.name, OemBackgroundGuide.step(vendor, null))
             assertTrue(vendor.name, OemBackgroundGuide.candidates(vendor).isNotEmpty())
         }
         for (vendor in listOf(DeviceVendor.SAMSUNG, DeviceVendor.OTHER)) {
-            assertNull(OemBackgroundGuide.steps(vendor, null))
+            assertNull(OemBackgroundGuide.step(vendor, null))
             assertTrue(OemBackgroundGuide.candidates(vendor).isEmpty())
         }
     }
 
     @Test fun stepsFollowTheSystemVersion() {
-        val old = OemBackgroundGuide.steps(DeviceVendor.OPPO, OemRom("ColorOS", "11.3"))
-        val new = OemBackgroundGuide.steps(DeviceVendor.OPPO, OemRom("ColorOS", "12.1"))
+        val old = OemBackgroundGuide.step(DeviceVendor.OPPO, OemRom("ColorOS", "11.3"))
+        val new = OemBackgroundGuide.step(DeviceVendor.OPPO, OemRom("ColorOS", "12.1"))
         assertNotEquals(old, new)
-        assertEquals(new, OemBackgroundGuide.steps(DeviceVendor.OPPO, null))
-        assertNotEquals(OemBackgroundGuide.steps(DeviceVendor.VIVO, OemRom("Funtouch OS", "13.0")),
-            OemBackgroundGuide.steps(DeviceVendor.VIVO, OemRom("OriginOS", "5.0")))
+        assertEquals(new, OemBackgroundGuide.step(DeviceVendor.OPPO, null))
+        assertNotEquals(OemBackgroundGuide.step(DeviceVendor.VIVO, OemRom("Funtouch OS", "13.0")),
+            OemBackgroundGuide.step(DeviceVendor.VIVO, OemRom("OriginOS", "5.0")))
     }
 
     @Test fun candidatesAreFullyQualified() {

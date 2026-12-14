@@ -5,6 +5,7 @@ import android.content.*
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.*
+import com.kingzcheung.xime.R
 import kotlinx.coroutines.*
 import java.io.File
 import java.util.UUID
@@ -30,10 +31,10 @@ class OcrRecognitionService : Service() {
                         val table = OcrTableLayout.Format.parse(message.data.getString("table"))
                         reply.putString("text", engine.recognize(bitmap, singleLine = true, table = table))
                     } finally { bitmap.recycle() }
-                } catch (_: OcrModelMissingException) { reply.putString("error", "需要先下载拍照识别模型") }
-                catch (_: Exception) { reply.putString("error", "识别失败，请重拍") }
+                } catch (_: OcrModelMissingException) { reply.putString("error", getString(R.string.settings_misc_ocr_error_model_missing)) }
+                catch (_: Exception) { reply.putString("error", getString(R.string.settings_misc_ocr_error_failed_reshoot)) }
                 finally { file.delete() }
-            } else reply.putString("error", "无效画面")
+            } else reply.putString("error", getString(R.string.settings_misc_ocr_error_invalid_frame))
             runCatching { message.replyTo?.send(Message.obtain(null, 1, message.arg1, 0).apply { data = reply }) }
             true
         }
@@ -62,12 +63,12 @@ internal class OcrRecognitionClient(private val context: Context) : AutoCloseabl
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) { ready.complete(Messenger(service)) }
         override fun onServiceDisconnected(name: ComponentName) {
-            val error = IllegalStateException("识别服务已断开，请重新打开")
+            val error = IllegalStateException(context.getString(R.string.settings_misc_ocr_error_service_disconnected))
             ready.completeExceptionally(error); request?.completeExceptionally(error)
         }
     }
     private val bound = context.bindService(Intent(context, OcrRecognitionService::class.java), connection, Context.BIND_AUTO_CREATE)
-    init { if (!bound) ready.completeExceptionally(IllegalStateException("无法启动识别")) }
+    init { if (!bound) ready.completeExceptionally(IllegalStateException(context.getString(R.string.settings_misc_ocr_error_service_start))) }
 
     /** [table] asks for a table in that format; a table reads every cell, so it may take longer. */
     suspend fun recognize(bitmap: Bitmap, table: OcrTableLayout.Format? = null): String =

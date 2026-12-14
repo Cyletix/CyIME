@@ -15,7 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import android.content.Context
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.model.ModelDownloadState
 import com.kingzcheung.xime.model.ModelManager
 import com.kingzcheung.xime.plugin.core.lua.OfflineTranslateHostApi
@@ -49,9 +51,10 @@ internal fun OfflineTranslateModelRows() {
             val name = ModelManager.getModel(id)?.name?.substringAfter(" · ") ?: id
             val live = downloads[id]
             val status = statuses[id]
-            val line = translateModelLine(name, live, status)
+            val line = translateModelLine(name, live, status,
+                live?.let { if (it is ModelDownloadState.Error) modelErrorText(it) else "" }.orEmpty())
             if (line != null) {
-                Text(line, style = MaterialTheme.typography.bodyMedium,
+                Text(translateModelLineText(context, line), style = MaterialTheme.typography.bodyMedium,
                     color = if (live is ModelDownloadState.Error && status?.state != OfflineTranslateHostApi.STATE_READY)
                         MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("translate-model:$id"))
@@ -63,13 +66,39 @@ internal fun OfflineTranslateModelRows() {
     }
 }
 
-/** 一个模型的一行字；还没查到状态时 null。 */
-internal fun translateModelLine(name: String, live: ModelDownloadState?, status: OfflineTranslateStatus?): String? = when {
-    live is ModelDownloadState.Downloading -> "$name：下载中 ${(live.progress * 100).toInt().coerceIn(0, 100)}%"
+/** 一个模型那一行的状态：模型名和原因（已按资源取好）是参数，文字在 [translateModelLineText] 里按资源拼。 */
+internal sealed interface TranslateModelLine {
+    val name: String
+
+    data class Downloading(override val name: String, val percent: Int) : TranslateModelLine
+    data class Ready(override val name: String) : TranslateModelLine
+    data class Unsupported(override val name: String, val reason: String) : TranslateModelLine
+    data class Failed(override val name: String, val reason: String) : TranslateModelLine
+    data class Missing(override val name: String, val sizeMb: Int) : TranslateModelLine
+}
+
+/** 一个模型的一行；还没查到状态时 null。[failure] 是下载失败原因（已按资源取好），只在这一行用。 */
+internal fun translateModelLine(name: String, live: ModelDownloadState?, status: OfflineTranslateStatus?,
+    failure: String = ""): TranslateModelLine? = when {
+    live is ModelDownloadState.Downloading ->
+        TranslateModelLine.Downloading(name, (live.progress * 100).toInt().coerceIn(0, 100))
     status == null -> null
-    status.state == OfflineTranslateHostApi.STATE_READY -> "$name：已下载，可以离线翻译"
-    status.state == OfflineTranslateHostApi.STATE_UNSUPPORTED ->
-        "$name：用不了离线翻译" + if (status.reason.isNotEmpty()) "，${status.reason}" else ""
-    live is ModelDownloadState.Error -> "$name：下载失败（${live.message}），再点上面的按钮重试"
-    else -> "$name：没下载" + if (status.sizeMb > 0) "（约 ${status.sizeMb} MB）" else ""
+    status.state == OfflineTranslateHostApi.STATE_READY -> TranslateModelLine.Ready(name)
+    status.state == OfflineTranslateHostApi.STATE_UNSUPPORTED -> TranslateModelLine.Unsupported(name, status.reason)
+    live is ModelDownloadState.Error -> TranslateModelLine.Failed(name, failure)
+    else -> TranslateModelLine.Missing(name, status.sizeMb)
+}
+
+internal fun translateModelLineText(context: Context, line: TranslateModelLine): String = when (line) {
+    is TranslateModelLine.Downloading ->
+        context.getString(R.string.settings_misc_translate_downloading, line.name, line.percent)
+    is TranslateModelLine.Ready -> context.getString(R.string.settings_misc_translate_ready, line.name)
+    is TranslateModelLine.Unsupported -> if (line.reason.isEmpty())
+        context.getString(R.string.settings_misc_translate_unsupported, line.name)
+    else context.getString(R.string.settings_misc_translate_unsupported_reason, line.name, line.reason)
+    is TranslateModelLine.Failed ->
+        context.getString(R.string.settings_misc_translate_failed, line.name, line.reason)
+    is TranslateModelLine.Missing -> if (line.sizeMb > 0)
+        context.getString(R.string.settings_misc_translate_missing_size, line.name, line.sizeMb)
+    else context.getString(R.string.settings_misc_translate_missing, line.name)
 }

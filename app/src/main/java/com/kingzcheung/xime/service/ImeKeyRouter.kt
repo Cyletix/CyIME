@@ -151,12 +151,12 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (prefs.getInt(seen, 0) >= level) return
         prefs.edit().putInt(seen, level).apply()
         if (!used) com.kingzcheung.xime.ui.i18n.UiToast.makeText(service,
-            "想发送消息？按住 !@# 再点回车（Ctrl + Enter）", android.widget.Toast.LENGTH_LONG).show()
+            com.kingzcheung.xime.R.string.settings_misc_ime_ctrl_enter_tip, android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun suggestAppSendButton() {
         com.kingzcheung.xime.ui.i18n.UiToast.makeText(service,
-            "请先查看聊天记录，没发出时可点应用里的发送按钮", android.widget.Toast.LENGTH_LONG).show()
+            com.kingzcheung.xime.R.string.settings_misc_ime_check_send_button, android.widget.Toast.LENGTH_LONG).show()
     }
 
     private var sendAttempt = 0L
@@ -4245,7 +4245,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             FileLogger.i(XimeInputMethodService.TAG, "ForgetCandidate undo: len=${undo.text.length} restored=$restored")
             withEditor {
                 refreshAfterForget(service.uiState.value.currentSchemaId)
-                val message = if (restored) "已放回「${undo.text}」" else "输入已经变了，没能放回「${undo.text}」"
+                val message = service.getString(
+                    if (restored) com.kingzcheung.xime.R.string.settings_misc_ime_undo_restored
+                    else com.kingzcheung.xime.R.string.settings_misc_ime_undo_failed, undo.text)
                 android.widget.Toast.makeText(service, message, android.widget.Toast.LENGTH_SHORT).show()
             }
         }
@@ -4414,7 +4416,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 withEditor { service.updateUI() }
             } else if (pinned) {
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    android.widget.Toast.makeText(service, "「$text」不能固定", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(service, service.getString(
+                        com.kingzcheung.xime.R.string.settings_misc_ime_pin_unsupported, text),
+                        android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -4434,7 +4438,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 withEditor { service.updateUI() }
             } else {
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    android.widget.Toast.makeText(service, "「$text」不能固定", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(service, service.getString(
+                        com.kingzcheung.xime.R.string.settings_misc_ime_pin_unsupported, text),
+                        android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -4447,15 +4453,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
     }
 
-    private fun forgetMessage(text: String, result: Int): String {
-        return when (result) {
-            -1 -> "这条候选不支持忘记"
-            0 -> "未能忘记，请重新长按候选"
-            1 -> "已忘记「$text」，词库里已有的字词仍可输入"
-            3 -> "已忘记「$text」，以后再选会重新学习"
-            4 -> "「$text」以后排到后面，再选它就回到原位"
-            else -> "「$text」没有学习记录，排序不变"
-        }
+    private fun forgetMessage(text: String, result: Int): String = when (result) {
+        -1 -> service.getString(com.kingzcheung.xime.R.string.settings_misc_ime_forget_unsupported)
+        0 -> service.getString(com.kingzcheung.xime.R.string.settings_misc_ime_forget_retry)
+        1 -> service.getString(com.kingzcheung.xime.R.string.settings_misc_ime_forget_learned, text)
+        3 -> service.getString(com.kingzcheung.xime.R.string.settings_misc_ime_forget_will_learn, text)
+        4 -> service.getString(com.kingzcheung.xime.R.string.settings_misc_ime_demoted, text)
+        else -> service.getString(com.kingzcheung.xime.R.string.settings_misc_ime_forget_no_record, text)
     }
 
 }

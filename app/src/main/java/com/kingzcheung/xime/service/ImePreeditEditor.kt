@@ -55,7 +55,7 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
             withContext(Dispatchers.Main) {
                 if (service.uiState.value.inputSessionId == state.inputSessionId &&
                     service.uiState.value.currentSchemaId == state.currentSchemaId) {
-                    if (unsupportedCode) android.widget.Toast.makeText(service, "请先选择左侧拼音，再编辑编码", android.widget.Toast.LENGTH_SHORT).show()
+                    if (unsupportedCode) android.widget.Toast.makeText(service, com.kingzcheung.xime.R.string.settings_misc_ime_preedit_pick_pinyin, android.widget.Toast.LENGTH_SHORT).show()
                     multiTap.reset()
                     liveOwner = session
                     liveSession = session
