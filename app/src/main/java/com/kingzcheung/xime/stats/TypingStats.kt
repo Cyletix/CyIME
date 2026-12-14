@@ -111,7 +111,7 @@ object TypingStats {
             // 语音一次上屏一整句，不算打字速度，也不算在打字。
             if (source == TypingStatsData.Source.VOICE) return
             // 英文按字母算（一个字母一下），只进自己那一行的「字母/分」，不进总速度和最快纪录。
-            val letters = combo != null && TypingStatsCombo.countUnit(combo.id) == "字母"
+            val letters = combo != null && TypingStatsCombo.usesLetters(combo.id)
             val span = clock.commit(elapsed, speedChars, inBest = !letters)
             if (span.chars > 0) {
                 if (!letters) {

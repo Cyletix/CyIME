@@ -44,7 +44,14 @@ class TypingStatsComboTest {
             combo(Source.ENGLISH, scheme = "double_pinyin", schemeName = "双拼", layout = "qwerty_14", layoutName = "14键", ascii = true))
         assertEquals(TypingStatsCombo("kb/en/direct/qwerty", "英文 · 26键"), combo(Source.ENGLISH, ascii = true))
         assertEquals(TypingStatsCombo("hw/en", "英文 · 实体键盘"), combo(Source.ENGLISH, hardware = true, ascii = true))
-        assertEquals("字母/分", TypingStatsCombo.speedUnit(combo(Source.ENGLISH, ascii = true).id))
+        // 英文、西班牙语按字母算速度和字数，中文按字
+        assertTrue(TypingStatsCombo.usesLetters(combo(Source.ENGLISH, ascii = true).id))
+        assertTrue(TypingStatsCombo.usesLetters(combo(Source.ENGLISH, "es", "西班牙语", "direct", "直接输入",
+            "qwerty_spanish", direct = true).id))
+        assertFalse(TypingStatsCombo.usesLetters("hand/en"))
+        assertFalse(TypingStatsCombo.usesLetters(TypingStatsCombo.of(Source.PINYIN, "zh", "中文", "pinyin", "拼音",
+            "qwerty", "26键", false, false, false).id))
+        assertFalse(TypingStatsCombo.usesLetters(TypingStatsCombo.VOICE.id))
         // id 里只留安全字符，存盘的一行不会被拆坏
         assertEquals("kb/zh/pinyin/a_b_c", combo(layout = "a=b\nc").id)
     }
@@ -91,7 +98,7 @@ class TypingStatsComboTest {
     }
 
     @Test
-    fun shareTextHasOnlyBuiltInNamesAndNumbers() {
+    fun shareRowsKeepTheHeaviestInputMethods() {
         val data = TypingStatsData()
         data.combo("kb/zh/pinyin/qwerty", "中文 · 拼音 · 26键")!!.apply {
             counts[Combo.CHARS] = 34_000; counts[Combo.TYPE_MS] = 60_000; counts[Combo.TYPE_CHARS] = 62
@@ -103,17 +110,15 @@ class TypingStatsComboTest {
         }
         data.combo("voice", "语音")!!.apply { counts[Combo.CHARS] = 900; counts[Combo.DAYS] = 2 }
         data.combo("kb/zh/pinyin/t9", "中文 · 拼音 · 九键")!!.apply { counts[Combo.CHARS] = 5 }
-        val text = TypingStatsText.shareText(data, "手机", "1.15.40")
-        assertEquals("""
-            我的 CyIME 打字速度(手机)
-            中文 · 拼音 · 26键：62 字/分，码长 2.8，使用 12 天，3.4 万 字
-            英文 · 26键：180 字母/分，使用 3 天，2,000 字母
-            语音：使用 2 天，900 字
-            仅含统计数字，不含输入内容 · CyIME 1.15.40
-        """.trimIndent(), text)
+        val rows = TypingStatsText.shareRows(data)
+        assertEquals(listOf("kb/zh/pinyin/qwerty", "kb/en/direct/qwerty", "voice"), rows.map { it.id })
+        // 每行只用算好的数：文字（字/分、码长、天、字数）在界面层按资源拼。
+        assertEquals(62L, rows[0].speed())
+        assertEquals(2.8, rows[0].keysPerChar()!!, 1e-9)
+        assertEquals(180L, rows[1].speed())
+        assertEquals(3, rows[1].days)
         // 不到 100 字的不列，全都不够时照样列
-        assertFalse(text.contains("九键"))
         val few = TypingStatsData().apply { combo("kb/zh/pinyin/t9", "中文 · 拼音 · 九键")!!.counts[Combo.CHARS] = 5 }
-        assertTrue(TypingStatsText.shareText(few, "平板", "1").contains("中文 · 拼音 · 九键：使用 0 天，5 字"))
+        assertEquals(listOf("kb/zh/pinyin/t9"), TypingStatsText.shareRows(few).map { it.id })
     }
 }

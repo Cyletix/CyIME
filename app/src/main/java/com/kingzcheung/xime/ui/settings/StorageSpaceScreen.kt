@@ -1,6 +1,8 @@
 package com.kingzcheung.xime.ui.settings
 
 import android.text.format.Formatter
+import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -59,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +69,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.MemoryStats
 import com.kingzcheung.xime.settings.StorageStats
 import com.kingzcheung.xime.viewmodel.StorageSpaceViewModel
@@ -97,26 +101,27 @@ fun StorageSpaceScreen(
 
     LaunchedEffect(message) {
         if (message != null) {
-            com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, message.orEmpty(), android.widget.Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, message.orEmpty(), Toast.LENGTH_SHORT).show()
             viewModel.consumeMessage()
         }
     }
 
     pendingClear?.let { target ->
+        val targetTitle = storageCategoryTitleRes(target.id)?.let { stringResource(it) } ?: target.title
         AlertDialog(
             onDismissRequest = { pendingClear = null },
-            title = { Text("清理${target.title}") },
-            text = { Text(clearConfirmText(target.id)) },
+            title = { Text(stringResource(R.string.settings_performance_storage_clear_dialog_title, targetTitle)) },
+            text = { Text(stringResource(clearConfirmRes(target.id))) },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.clear(target.id, target.title)
+                        viewModel.clear(target.id, targetTitle)
                         pendingClear = null
                     }
-                ) { Text("清理") }
+                ) { Text(stringResource(R.string.settings_performance_storage_clear_action)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingClear = null }) { Text("取消") }
+                TextButton(onClick = { pendingClear = null }) { Text(stringResource(R.string.common_action_cancel)) }
             }
         )
     }
@@ -125,12 +130,12 @@ fun StorageSpaceScreen(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("存储空间") },
+                title = { Text(stringResource(R.string.settings_about_storage_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.common_content_desc_back),
                         )
                     }
                 },
@@ -180,14 +185,17 @@ private fun LocalStorageSection(
     onNavigateToPlugins: () -> Unit,
 ) {
     val context = LocalContext.current
-    SettingsSection(title = "本地存储") {
+    SettingsSection(
+        titleRes = R.string.settings_performance_storage_local_section,
+        searchKey = "settings_performance_storage_local",
+    ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (categories == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "正在扫描…",
+                        text = stringResource(R.string.settings_performance_storage_scanning),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -202,13 +210,14 @@ private fun LocalStorageSection(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "不含应用本身",
+                        text = stringResource(R.string.settings_performance_storage_excludes_app),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("storage-excludes-app"),
                     )
                     apkBytes?.let { apk ->
                         Text(
-                            text = "· 应用本身另占 ${Formatter.formatFileSize(context, apk)}",
+                            text = stringResource(R.string.settings_performance_storage_apk_size, Formatter.formatFileSize(context, apk)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -235,6 +244,7 @@ private fun LocalStorageSection(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth()
+                        .testTag("storage-category:${category.id}")
                         .then(
                             if (category.navigable) Modifier.clickable {
                                 if (category.id == StorageStats.ID_MODELS) onNavigateToModels() else onNavigateToPlugins()
@@ -259,14 +269,15 @@ private fun LocalStorageSection(
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = category.title,
+                            text = storageCategoryTitleRes(category.id)?.let { stringResource(it) } ?: category.title,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
                         )
                         Text(
-                            text = category.description,
+                            text = storageCategoryDescRes(category.id)?.let { stringResource(it) } ?: category.description,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("storage-category-desc:${category.id}"),
                         )
                         Text(
                             text = Formatter.formatFileSize(context, category.sizeBytes),
@@ -287,7 +298,7 @@ private fun LocalStorageSection(
                                     strokeWidth = 2.dp,
                                 )
                             } else {
-                                Text("清理")
+                                Text(stringResource(R.string.settings_performance_storage_clear_action))
                             }
                         }
                     }
@@ -360,10 +371,17 @@ private fun MemorySection(
     onNavigateToPerformance: () -> Unit,
 ) {
     val context = LocalContext.current
-    SettingsSection(title = "运行内存") {
+    SettingsSection(
+        titleRes = R.string.settings_performance_storage_memory_section,
+        searchKey = "settings_performance_storage_memory",
+    ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (memory == null) {
-                Text("正在读取…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.common_status_reading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 return@Column
             }
             Text(
@@ -373,14 +391,20 @@ private fun MemorySection(
                 color = MaterialTheme.colorScheme.primary
             )
             if (memory.availBytes != null && memory.totalBytes != null) Text(
-                text = "本机可用 ${Formatter.formatFileSize(context, memory.availBytes)} / 共 ${Formatter.formatFileSize(context, memory.totalBytes)}" +
-                    if (memory.lowMemory) "，内存不足" else "",
+                text = stringResource(
+                    if (memory.lowMemory) R.string.settings_performance_storage_device_ram_low
+                    else R.string.settings_performance_storage_device_ram,
+                    Formatter.formatFileSize(context, memory.availBytes),
+                    Formatter.formatFileSize(context, memory.totalBytes),
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (memory.lowMemory) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
             )
             memory.processes.forEach { process ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(process.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    val processTitle = memoryProcessTitleRes(context.packageName, process.processName)
+                        ?.let { stringResource(it) } ?: process.title
+                    Text(processTitle, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Text(
                         if (process.pssBytes > 0) Formatter.formatFileSize(context, process.pssBytes) else "—",
                         style = MaterialTheme.typography.labelMedium,
@@ -388,12 +412,12 @@ private fun MemorySection(
                     )
                     if (process.isVoice) TextButton(enabled = !releasing, onClick = onRelease) {
                         if (releasing) CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                        else Text("释放")
+                        else Text(stringResource(R.string.settings_performance_storage_release_action))
                     }
                 }
             }
             if (memory.voice == null) Text(
-                text = "语音模型没在内存里",
+                text = stringResource(R.string.settings_performance_storage_voice_idle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -408,9 +432,13 @@ private fun MemorySection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("性能与省电", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Text(
-                    "语音模型空闲多久从内存卸掉",
+                    stringResource(R.string.item_performance_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    stringResource(R.string.settings_performance_storage_perf_summary),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -446,30 +474,70 @@ private fun categoryIcon(id: String): ImageVector = when (id) {
     else -> Icons.TwoTone.DataObject
 }
 
-private fun clearConfirmText(id: String): String = when (id) {
-    StorageStats.ID_MODELS ->
-        "删除已下载的整句、手写和语音模型？重新下载前对应离线功能不可用。"
-    StorageStats.ID_SPEECH_TUNING ->
-        "删除本机保存的全部语音调优录音片段？不影响语音识别功能。"
-    StorageStats.ID_PERSONAL_HANDWRITING ->
-        "删除导入本机的个人手写与公式模型？删除后将回退到内置或已下载模型。"
-    StorageStats.ID_HANDWRITING_SAMPLES ->
-        "删除本机录制的手写训练样本与外置题库？已导出的样本不受影响，日常手写识别不受影响。"
-    StorageStats.ID_SAVED_CAPTIONS ->
-        "删除应用私有目录中保存的实时字幕记录？系统「下载」公共目录中的文件不受影响。"
-    StorageStats.ID_DEV_EXPORTS ->
-        "清理外部目录中的导出快照与临时数据？不影响当前生效的词库和设置。"
-    StorageStats.ID_SPEAKER ->
-        "删除实时字幕保存的说话人声纹特征？之后开启区分说话人时会重新建立。"
-    StorageStats.ID_SCHEMA_CACHE ->
-        "清除输入方案编译缓存？不影响词库和自定义配置，下次启动自动重建。"
-    StorageStats.ID_MARKET_PACKAGES ->
-        "删除方案市场缓存的安装包？已安装的方案不受影响。"
-    StorageStats.ID_CLIPBOARD ->
-        "清空剪贴板历史？已固定和已分组的内容会保留，其余删除后无法恢复。"
-    StorageStats.ID_LOGS ->
-        "删除历史运行日志与问题反馈录制的日志？当日活跃日志文件会保留。"
-    StorageStats.ID_CACHE ->
-        "清除图片与临时文件缓存？"
-    else -> "确定清理该项数据吗？"
+@StringRes
+private fun memoryProcessTitleRes(packageName: String, processName: String): Int? = when (processName.removePrefix(packageName)) {
+    "" -> R.string.settings_performance_proc_main
+    MemoryStats.VOICE_SUFFIX -> R.string.settings_performance_proc_voice
+    ":inference" -> R.string.settings_performance_proc_inference
+    ":ocr" -> R.string.settings_performance_proc_ocr
+    else -> null
+}
+
+@StringRes
+private fun storageCategoryTitleRes(id: String): Int? = when (id) {
+    StorageStats.ID_MODELS -> R.string.settings_performance_storage_cat_models_title
+    StorageStats.ID_SPEECH_TUNING -> R.string.settings_performance_storage_cat_speech_tuning_title
+    StorageStats.ID_PERSONAL_HANDWRITING -> R.string.settings_performance_storage_cat_personal_hw_title
+    StorageStats.ID_HANDWRITING_SAMPLES -> R.string.settings_performance_storage_cat_hw_samples_title
+    StorageStats.ID_DEV_EXPORTS -> R.string.settings_performance_storage_cat_dev_exports_title
+    StorageStats.ID_SAVED_CAPTIONS -> R.string.settings_performance_storage_cat_saved_captions_title
+    StorageStats.ID_SCHEMA_CACHE -> R.string.settings_performance_storage_cat_schema_cache_title
+    StorageStats.ID_SCHEMAS -> R.string.settings_performance_storage_cat_schemas_title
+    StorageStats.ID_PLUGINS -> R.string.settings_performance_storage_cat_plugins_title
+    StorageStats.ID_MARKET_PACKAGES -> R.string.settings_performance_storage_cat_market_packages_title
+    StorageStats.ID_CLIPBOARD -> R.string.settings_performance_storage_cat_clipboard_title
+    StorageStats.ID_LOGS -> R.string.settings_performance_storage_cat_logs_title
+    StorageStats.ID_CACHE -> R.string.settings_performance_storage_cat_cache_title
+    StorageStats.ID_SPEAKER -> R.string.settings_performance_storage_cat_speaker_title
+    StorageStats.ID_OCR_MODELS -> R.string.settings_performance_storage_cat_ocr_models_title
+    StorageStats.ID_OTHER -> R.string.settings_performance_storage_cat_other_title
+    else -> null
+}
+
+@StringRes
+private fun storageCategoryDescRes(id: String): Int? = when (id) {
+    StorageStats.ID_MODELS -> R.string.settings_performance_storage_cat_models_summary
+    StorageStats.ID_SPEECH_TUNING -> R.string.settings_performance_storage_cat_speech_tuning_summary
+    StorageStats.ID_PERSONAL_HANDWRITING -> R.string.settings_performance_storage_cat_personal_hw_summary
+    StorageStats.ID_HANDWRITING_SAMPLES -> R.string.settings_performance_storage_cat_hw_samples_summary
+    StorageStats.ID_DEV_EXPORTS -> R.string.settings_performance_storage_cat_dev_exports_summary
+    StorageStats.ID_SAVED_CAPTIONS -> R.string.settings_performance_storage_cat_saved_captions_summary
+    StorageStats.ID_SCHEMA_CACHE -> R.string.settings_performance_storage_cat_schema_cache_summary
+    StorageStats.ID_SCHEMAS -> R.string.settings_performance_storage_cat_schemas_summary
+    StorageStats.ID_PLUGINS -> R.string.settings_performance_storage_cat_plugins_summary
+    StorageStats.ID_MARKET_PACKAGES -> R.string.settings_performance_storage_cat_market_packages_summary
+    StorageStats.ID_CLIPBOARD -> R.string.settings_performance_storage_cat_clipboard_summary
+    StorageStats.ID_LOGS -> R.string.settings_performance_storage_cat_logs_summary
+    StorageStats.ID_CACHE -> R.string.settings_performance_storage_cat_cache_summary
+    StorageStats.ID_SPEAKER -> R.string.settings_performance_storage_cat_speaker_summary
+    StorageStats.ID_OCR_MODELS -> R.string.settings_performance_storage_cat_ocr_models_summary
+    StorageStats.ID_OTHER -> R.string.settings_performance_storage_cat_other_summary
+    else -> null
+}
+
+@StringRes
+private fun clearConfirmRes(id: String): Int = when (id) {
+    StorageStats.ID_MODELS -> R.string.settings_performance_storage_cat_models_dialog_body
+    StorageStats.ID_SPEECH_TUNING -> R.string.settings_performance_storage_cat_speech_tuning_dialog_body
+    StorageStats.ID_PERSONAL_HANDWRITING -> R.string.settings_performance_storage_cat_personal_hw_dialog_body
+    StorageStats.ID_HANDWRITING_SAMPLES -> R.string.settings_performance_storage_cat_hw_samples_dialog_body
+    StorageStats.ID_SAVED_CAPTIONS -> R.string.settings_performance_storage_cat_saved_captions_dialog_body
+    StorageStats.ID_DEV_EXPORTS -> R.string.settings_performance_storage_cat_dev_exports_dialog_body
+    StorageStats.ID_SPEAKER -> R.string.settings_performance_storage_cat_speaker_dialog_body
+    StorageStats.ID_SCHEMA_CACHE -> R.string.settings_performance_storage_cat_schema_cache_dialog_body
+    StorageStats.ID_MARKET_PACKAGES -> R.string.settings_performance_storage_cat_market_packages_dialog_body
+    StorageStats.ID_CLIPBOARD -> R.string.settings_performance_storage_cat_clipboard_dialog_body
+    StorageStats.ID_LOGS -> R.string.settings_performance_storage_cat_logs_dialog_body
+    StorageStats.ID_CACHE -> R.string.settings_performance_storage_cat_cache_dialog_body
+    else -> R.string.settings_performance_storage_clear_dialog_body_default
 }

@@ -3,12 +3,14 @@ package com.kingzcheung.xime.ui.settings
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.content.FileProvider
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.stats.TypingStatsData
 import com.kingzcheung.xime.stats.TypingStatsText
 import java.io.File
@@ -23,18 +25,20 @@ internal object TypingStatsShare {
 
     data class CardColors(val background: Int, val onBackground: Int, val muted: Int, val accent: Int)
 
-    fun deviceName(context: Context): String =
-        if (context.resources.configuration.smallestScreenWidthDp >= 600) "平板" else "手机"
+    fun deviceName(context: Context): String = context.getString(
+        if (context.resources.configuration.smallestScreenWidthDp >= 600) R.string.settings_performance_stats_share_device_tablet
+        else R.string.settings_performance_stats_share_device_phone)
 
     fun shareText(context: Context, stats: TypingStatsData, version: String) {
-        val text = TypingStatsText.shareText(stats, deviceName(context), version)
+        val text = TypingStatsStrings.shareText(context.resources, stats, deviceName(context), version)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        context.startActivity(Intent.createChooser(send, "分享打字速度").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.settings_performance_stats_share_chooser))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** 在后台线程调用：画图、写到缓存目录，返回给分享面板用的 Uri。 */
     fun writeCard(context: Context, stats: TypingStatsData, version: String, colors: CardColors): android.net.Uri {
-        val bitmap = render(stats, deviceName(context), version, colors)
+        val bitmap = render(context.resources, stats, deviceName(context), version, colors)
         val dir = File(context.cacheDir, DIR).apply { mkdirs() }
         val file = File(dir, FILE)
         try {
@@ -50,15 +54,17 @@ internal object TypingStatsShare {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
             // 有的 App 只收图，有的图文都收：文字和图里写的一样。
-            putExtra(Intent.EXTRA_TEXT, TypingStatsText.shareText(stats, deviceName(context), version))
+            putExtra(Intent.EXTRA_TEXT, TypingStatsStrings.shareText(context.resources, stats, deviceName(context), version))
             clipData = ClipData.newRawUri(null, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "分享打字速度").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.settings_performance_stats_share_chooser))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** 1080 宽的卡片：标题、每种输入方式一行（名字、速度、小字、字数比例条）、页脚。 */
-    private fun render(stats: TypingStatsData, device: String, version: String, colors: CardColors): Bitmap {
+    private fun render(resources: Resources, stats: TypingStatsData, device: String, version: String,
+        colors: CardColors): Bitmap {
         val rows = TypingStatsText.shareRows(stats)
         val width = 1080
         val pad = 64f
@@ -82,29 +88,30 @@ internal object TypingStatsShare {
         val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.muted; alpha = 40 }
 
         var y = pad + 64f
-        canvas.drawText("我的 CyIME 打字速度", pad, y, title)
+        canvas.drawText(resources.getString(R.string.settings_performance_stats_share_card_title), pad, y, title)
         y += 64f
-        canvas.drawText("$device · 各输入方式累计", pad, y, sub)
+        canvas.drawText(resources.getString(R.string.settings_performance_stats_share_card_subtitle, device), pad, y, sub)
         y = pad + headerHeight
 
         val maxChars = rows.maxOfOrNull { it.chars }?.coerceAtLeast(1) ?: 1
         val right = width - pad
         if (rows.isEmpty()) {
-            canvas.drawText("暂无数据", pad, y + 60f, detail)
+            canvas.drawText(resources.getString(R.string.settings_performance_stats_share_card_empty), pad, y + 60f, detail)
         }
         for (c in rows) {
-            val speedText = TypingStatsText.speedText(c) ?: "—"
+            val speedText = TypingStatsStrings.speedText(resources, c) ?: "—"
             val speedWidth = speed.measureText(speedText)
             canvas.drawText(speedText, right - speedWidth, y + 52f, speed)
-            canvas.drawText(ellipsize(c.label, label, right - pad - speedWidth - 32f), pad, y + 50f, label)
-            canvas.drawText(ellipsize(TypingStatsText.comboDetail(c), detail, right - pad), pad, y + 100f, detail)
+            canvas.drawText(ellipsize(TypingStatsStrings.comboLabel(resources, c.id, c.label), label,
+                right - pad - speedWidth - 32f), pad, y + 50f, label)
+            canvas.drawText(ellipsize(TypingStatsStrings.comboDetail(resources, c), detail, right - pad), pad, y + 100f, detail)
             val barTop = y + 124f
             canvas.drawRoundRect(RectF(pad, barTop, right, barTop + 12f), 6f, 6f, track)
             val w = ((right - pad) * c.chars / maxChars).coerceAtLeast(12f)
             canvas.drawRoundRect(RectF(pad, barTop, pad + w, barTop + 12f), 6f, 6f, bar)
             y += rowHeight
         }
-        canvas.drawText("仅含统计数字，不含输入内容 · CyIME $version", pad, height - pad - 10f, sub)
+        canvas.drawText(resources.getString(R.string.settings_performance_stats_share_footer, version), pad, height - pad - 10f, sub)
         return bitmap
     }
 

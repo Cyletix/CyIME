@@ -43,11 +43,8 @@ class TypingStatsData {
         const val SIZE = 14
     }
 
-    /** 输入方式，顺序就是存储顺序，只能往后加。 */
-    enum class Source(val label: String) {
-        T9("九键"), PINYIN("全拼"), DOUBLE_PINYIN("双拼"), ENGLISH("英文"),
-        VOICE("语音"), HANDWRITING("手写"), OTHER("其他");
-    }
+    /** 输入方式，顺序就是存储顺序，只能往后加；名字按界面语言在 UI 层取资源。 */
+    enum class Source { T9, PINYIN, DOUBLE_PINYIN, ENGLISH, VOICE, HANDWRITING, OTHER }
 
     /**
      * 每种「语言 · 方案 · 布局」各自的累计计数下标（不分天）。新增只能往后加，旧文件少的列按 0 读。
@@ -87,8 +84,8 @@ class TypingStatsData {
         fun copy() = ComboStats(id, label, counts.copyOf())
     }
 
-    /** 纠错类型，和 CorrectionMark 对应。 */
-    enum class Fix(val label: String) { REPLACE("错键"), MISSING("漏键"), EXTRA("多键"), SWAP("颠倒") }
+    /** 纠错类型，和 CorrectionMark 对应；名字按界面语言在 UI 层取资源。 */
+    enum class Fix { REPLACE, MISSING, EXTRA, SWAP }
 
     val days = HashMap<Int, LongArray>()
     val total = LongArray(Day.SIZE)

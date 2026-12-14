@@ -3,6 +3,7 @@ package com.kingzcheung.xime.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.service.AsrInferenceClient
 import com.kingzcheung.xime.settings.MemoryStats
 import com.kingzcheung.xime.settings.MemoryStats.withVoice
@@ -85,10 +86,14 @@ class StorageSpaceViewModel(application: Application) : AndroidViewModel(applica
             _memory.value = after
             _releasingVoice.value = false
             val now = after?.voice?.pssBytes ?: 0L
+            val app = getApplication<Application>()
             _message.value = when {
-                !released -> "正在用语音或字幕，没有释放"
-                before != null && before > now -> "语音模型已释放，空出 ${(before - now) / (1024 * 1024)} MB"
-                else -> "语音模型已释放"
+                !released -> app.getString(R.string.settings_performance_storage_voice_busy_toast)
+                before != null && before > now -> app.getString(
+                    R.string.settings_performance_storage_voice_released_mb_toast,
+                    (before - now) / (1024 * 1024),
+                )
+                else -> app.getString(R.string.settings_performance_storage_voice_released_toast)
             }
         }
     }
@@ -114,10 +119,11 @@ class StorageSpaceViewModel(application: Application) : AndroidViewModel(applica
                 }
             }
             _cleaningId.value = null
+            val app = getApplication<Application>()
             _message.value = when (ok) {
-                true -> "$title 已清理"
-                false -> "$title 清理失败，请重试"
-                null -> "$title 清理出错"
+                true -> app.getString(R.string.settings_performance_storage_cleared_toast, title)
+                false -> app.getString(R.string.settings_performance_storage_clear_failed_toast, title)
+                null -> app.getString(R.string.settings_performance_storage_clear_error_toast, title)
             }
             refresh()
         }

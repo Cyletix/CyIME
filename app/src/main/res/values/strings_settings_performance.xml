@@ -1,0 +1,419 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="settings_performance_storage_clear_dialog_title">清理<xliff:g id="name">%1$s</xliff:g></string>
+    <string name="settings_performance_storage_clear_action">清理</string>
+    <string name="settings_performance_storage_local_section">本地存储</string>
+    <string name="settings_performance_storage_scanning">正在扫描…</string>
+    <string name="settings_performance_storage_excludes_app">不含应用本身</string>
+    <string name="settings_performance_storage_apk_size">· 应用本身另占 <xliff:g id="size">%1$s</xliff:g></string>
+    <string name="settings_performance_storage_memory_section">运行内存</string>
+    <string name="settings_performance_storage_device_ram">本机可用 <xliff:g id="avail">%1$s</xliff:g> / 共 <xliff:g id="total">%2$s</xliff:g></string>
+    <string name="settings_performance_storage_device_ram_low">本机可用 <xliff:g id="avail">%1$s</xliff:g> / 共 <xliff:g id="total">%2$s</xliff:g>，内存不足</string>
+    <string name="settings_performance_storage_release_action">释放</string>
+    <string name="settings_performance_storage_voice_idle">语音模型未加载到内存</string>
+    <string name="settings_performance_storage_perf_summary">语音模型空闲多久从内存卸掉</string>
+
+    <string name="settings_performance_proc_main">键盘与设置</string>
+    <string name="settings_performance_proc_voice">语音与字幕</string>
+    <string name="settings_performance_proc_inference">AI 模型</string>
+    <string name="settings_performance_proc_ocr">文字识别</string>
+
+    <string name="settings_performance_storage_cat_models_title">离线模型</string>
+    <string name="settings_performance_storage_cat_models_summary">整句、手写和语音模型，清理后可重新下载</string>
+    <string name="settings_performance_storage_cat_models_dialog_body">删除已下载的整句、手写和语音模型？重新下载前对应离线功能不可用。</string>
+
+    <string name="settings_performance_storage_cat_speech_tuning_title">语音调优录音</string>
+    <string name="settings_performance_storage_cat_speech_tuning_summary">本机保存的调优录音片段，不影响语音输入</string>
+    <string name="settings_performance_storage_cat_speech_tuning_dialog_body">删除本机保存的全部语音调优录音？不影响语音识别。</string>
+
+    <string name="settings_performance_storage_cat_personal_hw_title">个人手写模型</string>
+    <string name="settings_performance_storage_cat_personal_hw_summary">导入的个人手写与公式模型，删除后改用默认模型</string>
+    <string name="settings_performance_storage_cat_personal_hw_dialog_body">删除导入的个人手写与公式模型？删除后将改用内置或已下载模型。</string>
+
+    <string name="settings_performance_storage_cat_hw_samples_title">手写训练样本</string>
+    <string name="settings_performance_storage_cat_hw_samples_summary">本机录制的笔迹样本与外置题库，不影响手写识别</string>
+    <string name="settings_performance_storage_cat_hw_samples_dialog_body">删除本机手写训练样本与外置题库？已导出的样本与手写识别不受影响。</string>
+
+    <string name="settings_performance_storage_cat_dev_exports_title">导出与临时数据</string>
+    <string name="settings_performance_storage_cat_dev_exports_summary">导出的词库快照、触控统计与临时文件</string>
+    <string name="settings_performance_storage_cat_dev_exports_dialog_body">清理外部目录中的导出快照与临时数据？不影响词库和设置。</string>
+
+    <string name="settings_performance_storage_cat_saved_captions_title">已保存的字幕</string>
+    <string name="settings_performance_storage_cat_saved_captions_summary">实时字幕导出的本地文本记录</string>
+    <string name="settings_performance_storage_cat_saved_captions_dialog_body">删除应用私有目录中的实时字幕记录？系统「下载」目录文件不受影响。</string>
+
+    <string name="settings_performance_storage_cat_schema_cache_title">方案编译缓存</string>
+    <string name="settings_performance_storage_cat_schema_cache_summary">输入方案编译产物，清理后自动重建</string>
+    <string name="settings_performance_storage_cat_schema_cache_dialog_body">清除输入方案编译缓存？不影响词库与配置，下次启动自动重建。</string>
+
+    <string name="settings_performance_storage_cat_schemas_title">方案与词库</string>
+    <string name="settings_performance_storage_cat_schemas_summary">已安装的方案、个人词库和自定义配置</string>
+
+    <string name="settings_performance_storage_cat_plugins_title">插件</string>
+    <string name="settings_performance_storage_cat_plugins_summary">已安装的扩展插件，点此前往插件管理卸载</string>
+
+    <string name="settings_performance_storage_cat_market_packages_title">已下载方案包</string>
+    <string name="settings_performance_storage_cat_market_packages_summary">方案市场缓存的安装包，不影响已安装方案</string>
+    <string name="settings_performance_storage_cat_market_packages_dialog_body">删除方案市场缓存的安装包？已安装方案不受影响。</string>
+
+    <string name="settings_performance_storage_cat_clipboard_title">剪贴板历史</string>
+    <string name="settings_performance_storage_cat_clipboard_summary">未固定且未分组的剪贴板记录与图片</string>
+    <string name="settings_performance_storage_cat_clipboard_dialog_body">清空剪贴板历史？已固定与分组的内容保留，其余无法恢复。</string>
+
+    <string name="settings_performance_storage_cat_logs_title">日志</string>
+    <string name="settings_performance_storage_cat_logs_summary">运行日志与反馈录制的日志（保留当日活跃文件）</string>
+    <string name="settings_performance_storage_cat_logs_dialog_body">删除历史运行日志与反馈录制的日志？当日活跃日志会保留。</string>
+
+    <string name="settings_performance_storage_cat_cache_title">缓存</string>
+    <string name="settings_performance_storage_cat_cache_summary">图片与临时下载缓存</string>
+    <string name="settings_performance_storage_cat_cache_dialog_body">清除图片与临时文件缓存？</string>
+
+    <string name="settings_performance_storage_cat_speaker_title">说话人声纹</string>
+    <string name="settings_performance_storage_cat_speaker_summary">实时字幕保存的声纹特征，删除后可重建</string>
+    <string name="settings_performance_storage_cat_speaker_dialog_body">删除实时字幕保存的说话人声纹？开启区分说话人时会重新建立。</string>
+
+    <string name="settings_performance_storage_cat_ocr_models_title">文字识别模型</string>
+    <string name="settings_performance_storage_cat_ocr_models_summary">随包解出的本地文字识别资源</string>
+
+    <string name="settings_performance_storage_cat_other_title">其他数据</string>
+    <string name="settings_performance_storage_cat_other_summary">设置、联想词频和数据库</string>
+
+    <string name="settings_performance_storage_clear_dialog_body_default">确定清理该项数据吗？</string>
+
+    <string name="settings_performance_storage_voice_busy_toast">正在使用语音或字幕，无法释放</string>
+    <string name="settings_performance_storage_voice_released_mb_toast">语音模型已释放，空出 <xliff:g id="mb">%1$d</xliff:g> MB</string>
+    <string name="settings_performance_storage_voice_released_toast">语音模型已释放</string>
+    <string name="settings_performance_storage_cleared_toast"><xliff:g id="name">%1$s</xliff:g> 已清理</string>
+    <string name="settings_performance_storage_clear_failed_toast"><xliff:g id="name">%1$s</xliff:g> 清理失败，稍后重试</string>
+    <string name="settings_performance_storage_clear_error_toast"><xliff:g id="name">%1$s</xliff:g> 清理出错</string>
+
+    <!-- Batch 5C：性能代价说明 -->
+    <string name="settings_performance_cost_label">性能开销</string>
+    <string name="settings_performance_cost_label_total">总开销</string>
+    <string name="settings_performance_cost_label_total_voice">总开销（含语音常驻估算）</string>
+    <string name="settings_performance_cost_label_nine_key">九键性能开销</string>
+    <string name="settings_performance_cost_none">没有额外开销</string>
+    <string name="settings_performance_cost_total_current">当前总开销</string>
+    <string name="settings_performance_cost_summary_unavailable">暂时算不出总开销。</string>
+    <string name="settings_performance_cost_item_off">已关</string>
+    <string name="settings_performance_cost_group_fuzzy">模糊音(<xliff:g id="count">%1$d</xliff:g> 组)</string>
+    <string name="settings_performance_cost_group_t9_fuzzy">九键按数字也模糊</string>
+    <string name="settings_performance_cost_item_t9_model">整句模型</string>
+    <string name="settings_performance_cost_item_voice_resident">语音模型常驻</string>
+    <string name="settings_performance_cost_item_dictionaries">导入的词库(<xliff:g id="count">%1$d</xliff:g> 词)</string>
+    <string name="settings_performance_cost_no_difference">测不出差别</string>
+    <string name="settings_performance_cost_unmeasured">开着但没测过：<xliff:g id="items">%1$s</xliff:g></string>
+    <string name="settings_performance_cost_total_note_label">性能开销(开着的 <xliff:g id="count">%1$d</xliff:g> 种合计)</string>
+    <string name="settings_performance_cost_total_note_label_groups">性能开销(已开的 <xliff:g id="count">%1$d</xliff:g> 组合计)</string>
+    <string name="settings_performance_cost_line"><xliff:g id="label">%1$s</xliff:g>：<xliff:g id="text">%2$s</xliff:g></string>
+
+    <string name="settings_performance_cost_reference_scaled">(<xliff:g id="device">%1$s</xliff:g> 实测按本机档位折算，仅供参考)</string>
+    <string name="settings_performance_cost_reference_measured">(<xliff:g id="device">%1$s</xliff:g> 实测，仅供参考)</string>
+    <string name="settings_performance_cost_basis_engine_note">(电脑引擎实测)</string>
+
+    <string name="settings_performance_cost_battery_negligible">耗电 ≈0</string>
+    <string name="settings_performance_cost_battery_under">耗电每小时不到 0.1%%</string>
+    <string name="settings_performance_cost_battery_percent">耗电每小时约 <xliff:g id="percent">%1$s</xliff:g></string>
+    <string name="settings_performance_cost_key_measured">每键 +<xliff:g id="ms">%1$s</xliff:g> ms</string>
+    <string name="settings_performance_cost_key_measured_about">每键约 +<xliff:g id="ms">%1$s</xliff:g> ms</string>
+    <string name="settings_performance_cost_key_measured_slow">每键 +<xliff:g id="ms">%1$s</xliff:g> ms(慢键 +<xliff:g id="slow_ms">%2$s</xliff:g> ms)</string>
+    <string name="settings_performance_cost_key_measured_about_slow">每键约 +<xliff:g id="ms">%1$s</xliff:g> ms(慢键 +<xliff:g id="slow_ms">%2$s</xliff:g> ms)</string>
+    <string name="settings_performance_cost_key_negligible_slow">每键 ≈0(慢键 +<xliff:g id="slow_ms">%1$s</xliff:g> ms)</string>
+    <string name="settings_performance_cost_key_unmeasured">每键没测</string>
+    <string name="settings_performance_cost_key_negligible">每键 ≈0</string>
+    <string name="settings_performance_cost_memory_measured">内存 +<xliff:g id="mb">%1$d</xliff:g> MB</string>
+    <string name="settings_performance_cost_memory_measured_about">内存约 +<xliff:g id="mb">%1$d</xliff:g> MB</string>
+    <string name="settings_performance_cost_memory_unmeasured">内存没测</string>
+    <string name="settings_performance_cost_memory_negligible">内存 ≈0</string>
+
+    <string name="settings_performance_cost_voice_unknown">语音模型会一直占着内存</string>
+    <string name="settings_performance_cost_voice_mb">语音模型会一直占着 <xliff:g id="mb">%1$d</xliff:g> MB 内存</string>
+    <string name="settings_performance_cost_voice_mb_estimated">语音模型会一直占着约 <xliff:g id="mb">%1$d</xliff:g> MB 内存</string>
+    <string name="settings_performance_cost_voice_with_source"><xliff:g id="amount">%1$s</xliff:g>(<xliff:g id="device">%2$s</xliff:g> 实测)</string>
+    <string name="settings_performance_cost_voice_warning"><xliff:g id="amount">%1$s</xliff:g>。内存紧张时系统会自动卸掉，下次按麦克风要先重新加载，打字不受影响。</string>
+
+    <string name="settings_performance_cost_basis_items">开着的 <xliff:g id="count">%1$d</xliff:g> 项：<xliff:g id="parts">%2$s</xliff:g>。</string>
+    <string name="settings_performance_cost_basis_engine_count">电脑引擎实测 <xliff:g id="count">%1$d</xliff:g> 项</string>
+    <string name="settings_performance_cost_basis_measured_count"><xliff:g id="who">%1$s</xliff:g> <xliff:g id="count">%2$d</xliff:g> 项</string>
+    <string name="settings_performance_cost_basis_guessed_count">按同类推算 <xliff:g id="count">%1$d</xliff:g> 项</string>
+    <string name="settings_performance_cost_basis_here">本机实测</string>
+    <string name="settings_performance_cost_basis_same_model">同型号实测</string>
+    <string name="settings_performance_cost_basis_device"><xliff:g id="device">%1$s</xliff:g> 实测</string>
+    <string name="settings_performance_cost_basis_baseline">全关时每键 <xliff:g id="ms">%1$s</xliff:g> ms</string>
+    <string name="settings_performance_cost_basis_scaled">(<xliff:g id="device">%1$s</xliff:g> 按本机档位折算)</string>
+    <string name="settings_performance_cost_basis_separator">，</string>
+    <string name="settings_performance_cost_list_separator">、</string>
+    <string name="settings_performance_cost_sentence_end">。</string>
+
+    <string name="settings_performance_cost_note_key_gap_light_delete">只在按删除时多画约 0.2 秒</string>
+    <string name="settings_performance_cost_note_key_gap_light_commit">只在点空格、回车时多画约 0.4 秒</string>
+    <string name="settings_performance_cost_note_key_gap_light_switch">只在切大小写时多画一下</string>
+    <string name="settings_performance_cost_note_key_gap_light_hold">只在按住有长按的键时多画，到长按生效为止</string>
+    <string name="settings_performance_cost_note_key_gap_light_space">只在按住空格移光标时多画</string>
+    <string name="settings_performance_cost_note_key_gap_light_voice">只在听写时多画，每秒最多 12 次</string>
+    <string name="settings_performance_cost_note_glide_preview">只在滑行时边滑边认词，多用些 CPU；点按打字不受影响</string>
+
+    <string name="settings_performance_cost_item_neighbor_correction_title">邻键纠错</string>
+    <string name="settings_performance_cost_item_double_pinyin_correction_title">双拼邻键纠错</string>
+    <string name="settings_performance_cost_item_transposition_correction_title">顺序纠错</string>
+    <string name="settings_performance_cost_item_extra_letter_correction_title">多键纠错</string>
+    <string name="settings_performance_cost_item_omission_correction_title">漏键纠错</string>
+    <string name="settings_performance_cost_item_double_pinyin_abbreviation_title">双拼简拼</string>
+    <string name="settings_performance_cost_item_mixed_input_title">中英混输</string>
+    <string name="settings_performance_cost_item_chinese_glide_title">中文滑行</string>
+    <string name="settings_performance_cost_item_traditional_output_title">繁体输出</string>
+    <string name="settings_performance_cost_item_rare_characters_title">生僻字</string>
+    <string name="settings_performance_cost_item_japanese_kanji_title">日文汉字</string>
+    <string name="settings_performance_cost_item_korean_hanja_title">韩文汉字</string>
+    <string name="settings_performance_cost_item_cantonese_characters_title">粤语字</string>
+    <string name="settings_performance_cost_item_datetime_candidates_title">时间日期候选</string>
+    <string name="settings_performance_cost_item_candidate_emoji_title">候选里显示表情</string>
+    <string name="settings_performance_cost_item_symbol_names_title">打符号名出符号</string>
+    <string name="settings_performance_cost_item_chemical_formulas_title">化学式</string>
+    <string name="settings_performance_cost_item_greek_letters_title">希腊字母</string>
+    <string name="settings_performance_cost_item_smart_prediction_title">智能联想</string>
+    <string name="settings_performance_cost_item_glass_title">玻璃效果</string>
+    <string name="settings_performance_cost_item_key_animation_title">按键动效</string>
+    <string name="settings_performance_cost_item_key_glow_title">键内炫光</string>
+    <string name="settings_performance_cost_item_key_gap_light_title">键缝动效</string>
+    <string name="settings_performance_cost_item_key_gap_light_typing_title">键缝动效：打字</string>
+    <string name="settings_performance_cost_item_key_gap_light_delete_title">键缝动效：删除</string>
+    <string name="settings_performance_cost_item_key_gap_light_commit_title">键缝动效：上屏和发送</string>
+    <string name="settings_performance_cost_item_key_gap_light_switch_title">键缝动效：切换大小写</string>
+    <string name="settings_performance_cost_item_key_gap_light_hold_title">键缝动效：长按进度</string>
+    <string name="settings_performance_cost_item_key_gap_light_space_title">键缝动效：空格移光标</string>
+    <string name="settings_performance_cost_item_key_gap_light_voice_title">键缝动效：语音音量</string>
+    <string name="settings_performance_cost_item_language_key_ime_picker_title">长按语言键切换输入法</string>
+    <string name="settings_performance_cost_item_recent_screenshots_title">最近截图</string>
+    <string name="settings_performance_cost_item_hide_function_key_hints_title">功能键不显示提示字</string>
+    <string name="settings_performance_cost_item_fuzzy_z_zh_title">模糊音 z 和 zh</string>
+    <string name="settings_performance_cost_item_fuzzy_c_ch_title">模糊音 c 和 ch</string>
+    <string name="settings_performance_cost_item_fuzzy_s_sh_title">模糊音 s 和 sh</string>
+    <string name="settings_performance_cost_item_fuzzy_n_l_title">模糊音 n 和 l</string>
+    <string name="settings_performance_cost_item_fuzzy_f_h_title">模糊音 f 和 h</string>
+    <string name="settings_performance_cost_item_fuzzy_r_l_title">模糊音 r 和 l</string>
+    <string name="settings_performance_cost_item_fuzzy_an_ang_title">模糊音 an 和 ang</string>
+    <string name="settings_performance_cost_item_fuzzy_en_eng_title">模糊音 en 和 eng</string>
+    <string name="settings_performance_cost_item_fuzzy_in_ing_title">模糊音 in 和 ing</string>
+    <string name="settings_performance_cost_item_fuzzy_ian_iang_title">模糊音 ian 和 iang</string>
+    <string name="settings_performance_cost_item_fuzzy_uan_uang_title">模糊音 uan 和 uang</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_z_zh_title">九键模糊音 z 和 zh</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_c_ch_title">九键模糊音 c 和 ch</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_s_sh_title">九键模糊音 s 和 sh</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_n_l_title">九键模糊音 n 和 l</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_f_h_title">九键模糊音 f 和 h</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_r_l_title">九键模糊音 r 和 l</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_an_ang_title">九键模糊音 an 和 ang</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_en_eng_title">九键模糊音 en 和 eng</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_in_ing_title">九键模糊音 in 和 ing</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_ian_iang_title">九键模糊音 ian 和 iang</string>
+    <string name="settings_performance_cost_item_t9_fuzzy_uan_uang_title">九键模糊音 uan 和 uang</string>
+    <string name="settings_performance_cost_item_glide_typing_title">英文滑行</string>
+    <string name="settings_performance_cost_item_glide_preview_title">滑行时实时显示词</string>
+    <string name="settings_performance_cost_item_t9_glide_typing_title">九键滑行</string>
+    <string name="settings_performance_cost_item_t9_typing_correction_title">九键打字时纠错</string>
+    <string name="settings_performance_cost_item_liquid_glass_title">液态玻璃</string>
+    <string name="settings_performance_cost_item_liquid_glass_strong_title">液态玻璃：加强</string>
+    <string name="settings_performance_cost_item_liquid_glass_strongest_title">液态玻璃：最强</string>
+    <string name="settings_performance_cost_item_press_bubble_title">点按弹出气泡</string>
+    <string name="settings_performance_cost_item_double_pinyin_key_hints_title">双拼键位提示</string>
+    <string name="settings_performance_cost_item_delete_recovery_title">删字后给同音字</string>
+    <string name="settings_performance_cost_item_handwriting_recognize_while_writing_title">手写边写边识别</string>
+    <string name="settings_performance_cost_item_typing_stats_title">记录打字统计</string>
+    <string name="settings_performance_cost_item_digit_phrase_candidates_title">数字出短语</string>
+    <string name="settings_performance_cost_item_background_motion_title">动态背景</string>
+
+    <!-- Batch 7D1：性能与省电页 -->
+    <string name="settings_performance_page_device_line">本机：<xliff:g id="specs">%1$s</xliff:g></string>
+    <string name="settings_performance_page_device_memory"><xliff:g id="gb">%1$d</xliff:g> GB 内存</string>
+    <plurals name="settings_performance_page_device_cores">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 核</item>
+    </plurals>
+    <string name="settings_performance_page_device_clock">最高 <xliff:g id="ghz">%1$s</xliff:g> GHz</string>
+    <string name="settings_performance_page_device_unknown">配置未知</string>
+
+    <string name="settings_performance_page_tier_section">档位</string>
+    <string name="settings_performance_page_tier_search_title">性能档位</string>
+    <string name="settings_performance_page_scale_title">配置高低</string>
+    <string name="settings_performance_page_scale_current">当前</string>
+    <string name="settings_performance_page_tier_high">高配</string>
+    <string name="settings_performance_page_tier_medium">中配</string>
+    <string name="settings_performance_page_tier_low">低配</string>
+    <string name="settings_performance_page_tier_high_hint">按下亮起，开启回弹和炫光</string>
+    <string name="settings_performance_page_tier_medium_hint">按键只亮灭，关闭液态玻璃</string>
+    <string name="settings_performance_page_tier_low_hint">关闭按键亮灭、动效和气泡</string>
+    <string name="settings_performance_page_tier_speech_low">语音空闲 1 分钟后全部释放</string>
+    <string name="settings_performance_page_tier_speech_medium">语音空闲 30 分钟后全部释放</string>
+    <string name="settings_performance_page_tier_speech_medium_second">语音空闲 5 分钟释放校正模型，30 分钟全部释放</string>
+    <string name="settings_performance_page_tier_speech_high">语音主模型常驻</string>
+    <string name="settings_performance_page_tier_speech_high_second">语音主模型常驻，空闲 30 分钟释放校正模型</string>
+    <string name="settings_performance_page_auto">自动(推荐)</string>
+    <string name="settings_performance_page_auto_line">按本机配置选：<xliff:g id="tier">%1$s</xliff:g></string>
+    <string name="settings_performance_page_auto_line_reason">按本机配置选：<xliff:g id="tier">%1$s</xliff:g> (<xliff:g id="reason">%2$s</xliff:g>)</string>
+    <string name="settings_performance_page_auto_reason_unmeasured">CPU 未测</string>
+    <string name="settings_performance_page_auto_reason_low_memory">内存不到 4 GB</string>
+    <string name="settings_performance_page_auto_reason_medium_memory">内存不到 8 GB</string>
+    <string name="settings_performance_page_custom">自定义</string>
+    <string name="settings_performance_page_custom_hint">单独改过某项设置时</string>
+
+    <string name="settings_performance_page_cpu_title">CPU 实测</string>
+    <string name="settings_performance_page_cpu_retest">重测</string>
+    <string name="settings_performance_page_cpu_running">测试中…</string>
+    <string name="settings_performance_page_cpu_unmeasured">未测</string>
+    <string name="settings_performance_page_cpu_unmeasured_reason">未测：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_performance_page_cpu_skip_keyboard">键盘开着</string>
+    <string name="settings_performance_page_cpu_skip_power_save">省电模式开着</string>
+    <string name="settings_performance_page_cpu_skip_thermal">设备发热</string>
+    <string name="settings_performance_page_cpu_skip_unsupported">本机不支持</string>
+    <string name="settings_performance_page_cpu_single">单线程 <xliff:g id="ms">%1$s</xliff:g></string>
+    <string name="settings_performance_page_cpu_dual">双线程 <xliff:g id="ms">%1$s</xliff:g></string>
+    <string name="settings_performance_page_cpu_ms"><xliff:g id="value">%1$s</xliff:g> ms</string>
+    <string name="settings_performance_page_cpu_not_retested">没重测：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_performance_page_cpu_just_retested">刚重测</string>
+    <string name="settings_performance_page_cpu_toast_keyboard">键盘开着，收起键盘再点重测</string>
+    <string name="settings_performance_page_cpu_toast_power_save">省电模式开着，测出来会偏低，关掉后再点重测</string>
+    <string name="settings_performance_page_cpu_toast_thermal">设备过热，系统在降频，凉下来再点重测</string>
+    <string name="settings_performance_page_cpu_toast_unsupported">本机测不了 CPU</string>
+
+    <string name="settings_performance_page_background_section">后台</string>
+    <string name="settings_performance_page_background_keep">防止被系统清理</string>
+    <string name="settings_performance_page_background_step_xiaomi">允许自启动，省电策略选「无限制」</string>
+    <string name="settings_performance_page_background_step_vivo">允许自启动，后台耗电管理里选「允许后台高耗电」</string>
+    <string name="settings_performance_page_background_step_vivo_funtouch">允许自启动，后台耗电管理里允许后台高耗电</string>
+    <string name="settings_performance_page_background_step_oppo">允许自启动，耗电管理里允许后台运行</string>
+    <string name="settings_performance_page_background_step_oppo_legacy">允许自启动，耗电保护里允许后台运行</string>
+    <string name="settings_performance_page_background_step_huawei">启动管理里关掉自动管理，三项都打开</string>
+
+    <string name="settings_performance_page_detail_section">明细</string>
+    <string name="settings_performance_page_refiner_title">语音二次校正空闲后释放</string>
+    <string name="settings_performance_page_refiner_summary">释放后再用时稍慢</string>
+    <string name="settings_performance_page_engine_title">语音模型空闲后全部释放</string>
+    <string name="settings_performance_page_engine_summary">“永不”最快，但最占内存</string>
+    <string name="settings_performance_page_idle_never">永不</string>
+    <plurals name="settings_performance_page_idle_minutes">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 分钟</item>
+    </plurals>
+
+    <string name="settings_performance_page_model_section">模型</string>
+    <string name="settings_performance_page_model_setup_guide_summary">语音、整句、联想用哪些模型，删掉用不到的</string>
+    <string name="settings_performance_page_note_speech_on">下次说话时生效。</string>
+    <string name="settings_performance_page_note_speech_off">语音转文本关着。</string>
+
+    <!-- 打字统计（Batch 7D2） -->
+    <string name="settings_performance_stats_settings_section">设置</string>
+    <string name="settings_performance_stats_record_title">记录打字统计</string>
+    <string name="settings_performance_stats_record_summary">关闭后停止计数，已有数据保留</string>
+    <string name="settings_performance_stats_privacy_note">只在本机计数，不记录输入内容，不联网。密码框和无痕模式不计数。</string>
+
+    <string name="settings_performance_stats_today_section">今天</string>
+    <string name="settings_performance_stats_unit_chars">字</string>
+    <string name="settings_performance_stats_unit_letters">字母</string>
+    <string name="settings_performance_stats_title_novice">初来乍到</string>
+    <string name="settings_performance_stats_title_rising">渐入佳境</string>
+    <string name="settings_performance_stats_title_steady">笔耕不辍</string>
+    <string name="settings_performance_stats_title_prolific">下笔千言</string>
+    <string name="settings_performance_stats_title_renowned">著作等身</string>
+    <string name="settings_performance_stats_title_million">百万字作者</string>
+    <string name="settings_performance_stats_next_title">距「<xliff:g id="title">%1$s</xliff:g>」还差 <xliff:g id="count">%2$s</xliff:g> 字</string>
+    <string name="settings_performance_stats_speed_label">速度 字/分</string>
+    <string name="settings_performance_stats_best_speed_label">最快 字/分</string>
+    <string name="settings_performance_stats_streak_label">连续天数</string>
+    <string name="settings_performance_stats_total_label">累计字数</string>
+    <string name="settings_performance_stats_count_big"><xliff:g id="value">%1$s</xliff:g> 万</string>
+    <string name="settings_performance_stats_count_huge"><xliff:g id="value">%1$s</xliff:g> 亿</string>
+    <integer name="settings_performance_stats_count_big_scale">10000</integer>
+    <integer name="settings_performance_stats_count_huge_scale">100000000</integer>
+
+    <string name="settings_performance_stats_daily_section">每日字数</string>
+    <string name="settings_performance_stats_last_30_days">近 30 天</string>
+    <string name="settings_performance_stats_whole_year">全年</string>
+    <string name="settings_performance_stats_axis_30_days_ago">30 天前</string>
+    <string name="settings_performance_stats_best_day">单日最高 <xliff:g id="count">%1$s</xliff:g> 字</string>
+    <string name="settings_performance_stats_axis_year_ago">一年前</string>
+    <string name="settings_performance_stats_axis_this_week">本周</string>
+    <plurals name="settings_performance_stats_active_days">
+        <item quantity="other">近一年活跃 <xliff:g id="count">%1$d</xliff:g> 天</item>
+    </plurals>
+
+    <string name="settings_performance_stats_hours_section">时段分布</string>
+    <string name="settings_performance_stats_axis_hour_first">0 点</string>
+    <string name="settings_performance_stats_axis_hour_last">23 点</string>
+    <string name="settings_performance_stats_peak">高峰 <xliff:g id="from">%1$d</xliff:g>:00–<xliff:g id="to">%2$d</xliff:g>:00</string>
+
+    <string name="settings_performance_stats_efficiency_section">效率</string>
+    <string name="settings_performance_stats_keys_per_char">平均码长</string>
+    <string name="settings_performance_stats_first_pick">首选率</string>
+    <string name="settings_performance_stats_assoc_chars">联想上屏</string>
+    <string name="settings_performance_stats_pasted_chars">粘贴</string>
+    <string name="settings_performance_stats_bulk_chars">整段上屏（不算字数）</string>
+    <plurals name="settings_performance_stats_chars_value">
+        <item quantity="other"><xliff:g id="count">%1$s</xliff:g> 字</item>
+    </plurals>
+    <string name="settings_performance_stats_source_t9">九键</string>
+    <string name="settings_performance_stats_source_pinyin">全拼</string>
+    <string name="settings_performance_stats_source_double_pinyin">双拼</string>
+    <string name="settings_performance_stats_source_english">英文</string>
+    <string name="settings_performance_stats_source_voice">语音</string>
+    <string name="settings_performance_stats_source_handwriting">手写</string>
+    <string name="settings_performance_stats_source_other">其他</string>
+
+    <string name="settings_performance_stats_combo_section">各输入方式速度</string>
+    <string name="settings_performance_stats_combo_empty">暂无数据。按语言、方案、布局分别统计。</string>
+    <string name="settings_performance_stats_unit_chars_per_min">字/分</string>
+    <string name="settings_performance_stats_unit_letters_per_min">字母/分</string>
+    <string name="settings_performance_stats_combo_speed_value"><xliff:g id="speed">%1$s</xliff:g> <xliff:g id="unit">%2$s</xliff:g></string>
+    <string name="settings_performance_stats_combo_keys_per_char">码长 <xliff:g id="value">%1$s</xliff:g></string>
+    <string name="settings_performance_stats_combo_first_pick">首选 <xliff:g id="value">%1$s</xliff:g></string>
+    <plurals name="settings_performance_stats_combo_days">
+        <item quantity="other">使用 <xliff:g id="count">%1$d</xliff:g> 天</item>
+    </plurals>
+    <string name="settings_performance_stats_combo_chars"><xliff:g id="count">%1$s</xliff:g> <xliff:g id="unit">%2$s</xliff:g></string>
+    <string name="settings_performance_stats_combo_note">字数：上屏的字，含标点、语音、手写，删掉的不扣；粘贴和一下出一大段的（插件、翻译、短语、分词）不算。速度：只算按键打出的字，按一下最多算两个，语音不算；停顿超过 5 秒不计时；英文按字母另算。最快：连续打满 1 分钟、30 个字，超过 300 字/分不算。</string>
+    <string name="settings_performance_stats_combo_part_hardware">实体键盘</string>
+    <string name="settings_performance_stats_combo_part_custom_layout">自定义布局</string>
+    <string name="settings_performance_stats_combo_label"><xliff:g id="language">%1$s</xliff:g> · <xliff:g id="detail">%2$s</xliff:g></string>
+    <string name="settings_performance_stats_combo_label_three"><xliff:g id="language">%1$s</xliff:g> · <xliff:g id="scheme">%2$s</xliff:g> · <xliff:g id="detail">%3$s</xliff:g></string>
+    <string name="settings_performance_stats_combo_layout_qwjrtk">QWJRTK（双拇指）</string>
+    <string name="settings_performance_stats_combo_layout_cyletix10">Cyletix10（实验）</string>
+    <string name="settings_performance_stats_combo_layout_colemak" translatable="false">Colemak</string>
+    <string name="settings_performance_stats_combo_layout_typewise" translatable="false">Typewise</string>
+    <string name="settings_performance_stats_share_text_action">分享文字</string>
+    <string name="settings_performance_stats_share_image_action">分享图片</string>
+
+    <string name="settings_performance_stats_correction_section">纠错</string>
+    <string name="settings_performance_stats_auto_correction">自动纠错</string>
+    <plurals name="settings_performance_stats_times_value">
+        <item quantity="other"><xliff:g id="count">%1$s</xliff:g> 次</item>
+    </plurals>
+    <string name="settings_performance_stats_fix_replace">错键</string>
+    <string name="settings_performance_stats_fix_missing">漏键</string>
+    <string name="settings_performance_stats_fix_extra">多键</string>
+    <string name="settings_performance_stats_fix_swap">颠倒</string>
+    <string name="settings_performance_stats_delete_rate">删除键占比</string>
+    <string name="settings_performance_stats_common_mistaps">常见误触：<xliff:g id="pairs">%1$s</xliff:g></string>
+    <string name="settings_performance_stats_mistap_separator">"　"</string>
+    <string name="settings_performance_stats_no_mistaps">暂无误触记录。26 键、双拼选用纠错候选后显示。</string>
+
+    <string name="settings_performance_stats_totals_section">累计</string>
+    <string name="settings_performance_stats_key_presses">按键次数</string>
+    <string name="settings_performance_stats_typing_time">输入时长</string>
+    <plurals name="settings_performance_stats_minutes">
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> 分钟</item>
+    </plurals>
+    <string name="settings_performance_stats_hours_minutes"><xliff:g id="hours">%1$d</xliff:g> 小时 <xliff:g id="minutes">%2$d</xliff:g> 分钟</string>
+    <string name="settings_performance_stats_essay_label">折合 800 字作文</string>
+    <plurals name="settings_performance_stats_essays">
+        <item quantity="other"><xliff:g id="count">%1$s</xliff:g> 篇</item>
+    </plurals>
+
+    <string name="settings_performance_stats_share_device_phone">手机</string>
+    <string name="settings_performance_stats_share_device_tablet">平板</string>
+    <string name="settings_performance_stats_share_chooser">分享打字速度</string>
+    <string name="settings_performance_stats_share_card_title">我的 CyIME 打字速度</string>
+    <string name="settings_performance_stats_share_card_subtitle"><xliff:g id="device">%1$s</xliff:g> · 各输入方式累计</string>
+    <string name="settings_performance_stats_share_card_empty">暂无数据</string>
+    <string name="settings_performance_stats_share_footer">仅含统计数字，不含输入内容 · CyIME <xliff:g id="version">%1$s</xliff:g></string>
+    <string name="settings_performance_stats_share_header">我的 CyIME 打字速度(<xliff:g id="device">%1$s</xliff:g>)</string>
+    <string name="settings_performance_stats_share_row"><xliff:g id="label">%1$s</xliff:g>：<xliff:g id="details">%2$s</xliff:g></string>
+    <string name="settings_performance_stats_share_list_separator">，</string>
+</resources>

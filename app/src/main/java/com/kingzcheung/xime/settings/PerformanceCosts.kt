@@ -27,107 +27,107 @@ object PerformanceCosts {
      * 登记了代价的开关。[id] 是表里的键，也是测量脚本切换开关用的名字，改了要同步改表和脚本。
      * 默认值不在这里定，读写都走原来的设置。
      */
-    enum class Item(val id: String, val title: String, val redeploy: Boolean = false) {
-        NEIGHBOR_CORRECTION("neighbor_correction", "邻键纠错"),
-        DOUBLE_PINYIN_CORRECTION("double_pinyin_correction", "双拼邻键纠错", redeploy = true),
+    enum class Item(val id: String, val redeploy: Boolean = false) {
+        NEIGHBOR_CORRECTION("neighbor_correction"),
+        DOUBLE_PINYIN_CORRECTION("double_pinyin_correction", redeploy = true),
         // 26 键全拼另外三种纠错（[SpellingPatches.Typo]，11-03 拆出来单独开关）。顺序、多键要用邻键纠错的键位表：
         // 开着 = 这一项和邻键纠错都开；单开它会连邻键纠错一起开，实测值要减去邻键纠错那一项再写进表。
-        TRANSPOSITION_CORRECTION("transposition_correction", "顺序纠错", redeploy = true),
-        EXTRA_LETTER_CORRECTION("extra_letter_correction", "多键纠错", redeploy = true),
+        TRANSPOSITION_CORRECTION("transposition_correction", redeploy = true),
+        EXTRA_LETTER_CORRECTION("extra_letter_correction", redeploy = true),
         // 打字途中只多查重复字母那一处，主要的活在停顿 180 ms 后补查，那次不算进每键耗时。
-        OMISSION_CORRECTION("omission_correction", "漏键纠错", redeploy = true),
-        DOUBLE_PINYIN_ABBREVIATION("double_pinyin_abbreviation", "双拼简拼", redeploy = true),
-        MIXED_INPUT("mixed_input", "中英混输"),
-        CHINESE_GLIDE("chinese_glide", "中文滑行"),
-        TRADITIONAL("traditional_output", "繁体输出"),
-        RARE_CHARACTERS("rare_characters", "生僻字"),
+        OMISSION_CORRECTION("omission_correction", redeploy = true),
+        DOUBLE_PINYIN_ABBREVIATION("double_pinyin_abbreviation", redeploy = true),
+        MIXED_INPUT("mixed_input"),
+        CHINESE_GLIDE("chinese_glide"),
+        TRADITIONAL("traditional_output"),
+        RARE_CHARACTERS("rare_characters"),
         // 11-20 从生僻字分出来的三张表，表小（几百条），开着时每键多查一次。
-        JAPANESE_KANJI("japanese_kanji", "日文汉字"),
-        KOREAN_HANJA("korean_hanja", "韩文汉字"),
-        CANTONESE_CHARACTERS("cantonese_characters", "粤语字"),
-        DATETIME("datetime_candidates", "时间日期候选"),
-        EMOJI("candidate_emoji", "候选里显示表情"),
-        SYMBOL_NAMES("symbol_names", "打符号名出符号"),
-        CHEMICAL_FORMULAS("chemical_formulas", "化学式"),
-        GREEK_LETTERS("greek_letters", "希腊字母"),
-        PREDICTION("smart_prediction", "智能联想"),
-        GLASS("glass", "玻璃效果"),
-        KEY_ANIMATION("key_animation", "按键动效"),
-        KEY_GLOW("key_glow", "键内炫光"),
+        JAPANESE_KANJI("japanese_kanji"),
+        KOREAN_HANJA("korean_hanja"),
+        CANTONESE_CHARACTERS("cantonese_characters"),
+        DATETIME("datetime_candidates"),
+        EMOJI("candidate_emoji"),
+        SYMBOL_NAMES("symbol_names"),
+        CHEMICAL_FORMULAS("chemical_formulas"),
+        GREEK_LETTERS("greek_letters"),
+        PREDICTION("smart_prediction"),
+        GLASS("glass"),
+        KEY_ANIMATION("key_animation"),
+        KEY_GLOW("key_glow"),
         // 键缝动效的总开关：键帽底下多一层，每个键登记自己的位置、旁观按下；这一项只算这些，画的开销按种类记在下面几项。
-        KEY_GAP_LIGHT("key_gap_light", "键缝动效"),
+        KEY_GAP_LIGHT("key_gap_light"),
         // 键缝动效按种类分开登记（用户 11-11「性能一定要分的细一点」），id 就是各自分项开关的设置键。
         // 开着 = 总开关和这一种都开；单开一种会连总开关一起开（同液态玻璃），实测值要减去总开关那一项再写进表。
         // 测量脚本是打字母测的，只打得到「打字」和「长按进度」，其余几种不按每键算，写在 note 里。
         // 脚本一次开一项时，别的几种只要设置里开着就一起在：要单测一种，先在设置里把别的几种关掉再跑。
         // 打字：按一下算一次最短路（几十个节点），之后约 200 ms 每帧重画这一层，键本身不重画。
-        KEY_GAP_LIGHT_TYPING("key_gap_light_typing", "键缝动效：打字"),
-        KEY_GAP_LIGHT_DELETE("key_gap_light_delete", "键缝动效：删除"),
+        KEY_GAP_LIGHT_TYPING("key_gap_light_typing"),
+        KEY_GAP_LIGHT_DELETE("key_gap_light_delete"),
         // 点空格、回车时一块色带从键帽底下经过；键帽半透明时要先裁出键缝再画（每帧多一次裁剪）。
-        KEY_GAP_LIGHT_COMMIT("key_gap_light_commit", "键缝动效：上屏和发送"),
+        KEY_GAP_LIGHT_COMMIT("key_gap_light_commit"),
         // 大写出现、取消时色带扫过整块键盘，同样从键帽底下经过。
-        KEY_GAP_LIGHT_SWITCH("key_gap_light_switch", "键缝动效：切换大小写"),
+        KEY_GAP_LIGHT_SWITCH("key_gap_light_switch"),
         // 按住有长按的键时每帧画一圈线，到长按生效为止；普通点按也会画头几帧。
-        KEY_GAP_LIGHT_HOLD("key_gap_light_hold", "键缝动效：长按进度"),
+        KEY_GAP_LIGHT_HOLD("key_gap_light_hold"),
         // 手指动了才重画，停着不出帧。
-        KEY_GAP_LIGHT_SPACE("key_gap_light_space", "键缝动效：空格移光标"),
+        KEY_GAP_LIGHT_SPACE("key_gap_light_space"),
         // 听写时音量每 80 ms 报一次（VoiceRecognitionHandler），量化后的级数变了才重画一次，不走帧钟；没声音时不画。
-        KEY_GAP_LIGHT_VOICE("key_gap_light_voice", "键缝动效：语音音量"),
+        KEY_GAP_LIGHT_VOICE("key_gap_light_voice"),
         // 只换长按语言键弹出的东西，打字不经过它；照规矩登记，实测后才显示代价。
-        LANGUAGE_KEY_IME_PICKER("language_key_ime_picker", "长按语言键切换输入法"),
+        LANGUAGE_KEY_IME_PICKER("language_key_ime_picker"),
         // 剪贴板读相册里的截图；只在有相册权限时算开着。测它的设备要先授权，否则 perf_cost_bench --skip recent_screenshots。
-        RECENT_SCREENSHOTS("recent_screenshots", "最近截图"),
+        RECENT_SCREENSHOTS("recent_screenshots"),
         // 只少画几行字，按键处理不变；照规矩登记，实测后才显示代价。
-        HIDE_FUNCTION_KEY_HINTS("hide_function_key_hints", "功能键不显示提示字"),
-        FUZZY_Z("fuzzy_z_zh", "模糊音 z 和 zh", redeploy = true),
-        FUZZY_C("fuzzy_c_ch", "模糊音 c 和 ch", redeploy = true),
-        FUZZY_S("fuzzy_s_sh", "模糊音 s 和 sh", redeploy = true),
-        FUZZY_NL("fuzzy_n_l", "模糊音 n 和 l", redeploy = true),
-        FUZZY_FH("fuzzy_f_h", "模糊音 f 和 h", redeploy = true),
-        FUZZY_RL("fuzzy_r_l", "模糊音 r 和 l", redeploy = true),
-        FUZZY_AN("fuzzy_an_ang", "模糊音 an 和 ang", redeploy = true),
-        FUZZY_EN("fuzzy_en_eng", "模糊音 en 和 eng", redeploy = true),
-        FUZZY_IN("fuzzy_in_ing", "模糊音 in 和 ing", redeploy = true),
-        FUZZY_IAN("fuzzy_ian_iang", "模糊音 ian 和 iang", redeploy = true),
-        FUZZY_UAN("fuzzy_uan_uang", "模糊音 uan 和 uang", redeploy = true),
+        HIDE_FUNCTION_KEY_HINTS("hide_function_key_hints"),
+        FUZZY_Z("fuzzy_z_zh", redeploy = true),
+        FUZZY_C("fuzzy_c_ch", redeploy = true),
+        FUZZY_S("fuzzy_s_sh", redeploy = true),
+        FUZZY_NL("fuzzy_n_l", redeploy = true),
+        FUZZY_FH("fuzzy_f_h", redeploy = true),
+        FUZZY_RL("fuzzy_r_l", redeploy = true),
+        FUZZY_AN("fuzzy_an_ang", redeploy = true),
+        FUZZY_EN("fuzzy_en_eng", redeploy = true),
+        FUZZY_IN("fuzzy_in_ing", redeploy = true),
+        FUZZY_IAN("fuzzy_ian_iang", redeploy = true),
+        FUZZY_UAN("fuzzy_uan_uang", redeploy = true),
         // 九键按数字也模糊（[SpellingPatches.FUZZY_T9_DIGITS_KEY]）：同一组在九键上的代价另测，在九键上测（perf_cost_bench --layout t9）。
         // 开着 = 「九键按数字也模糊」开着且这一组开着。
-        T9_FUZZY_Z("t9_fuzzy_z_zh", "九键模糊音 z 和 zh", redeploy = true),
-        T9_FUZZY_C("t9_fuzzy_c_ch", "九键模糊音 c 和 ch", redeploy = true),
-        T9_FUZZY_S("t9_fuzzy_s_sh", "九键模糊音 s 和 sh", redeploy = true),
-        T9_FUZZY_NL("t9_fuzzy_n_l", "九键模糊音 n 和 l", redeploy = true),
-        T9_FUZZY_FH("t9_fuzzy_f_h", "九键模糊音 f 和 h", redeploy = true),
-        T9_FUZZY_RL("t9_fuzzy_r_l", "九键模糊音 r 和 l", redeploy = true),
-        T9_FUZZY_AN("t9_fuzzy_an_ang", "九键模糊音 an 和 ang", redeploy = true),
-        T9_FUZZY_EN("t9_fuzzy_en_eng", "九键模糊音 en 和 eng", redeploy = true),
-        T9_FUZZY_IN("t9_fuzzy_in_ing", "九键模糊音 in 和 ing", redeploy = true),
-        T9_FUZZY_IAN("t9_fuzzy_ian_iang", "九键模糊音 ian 和 iang", redeploy = true),
-        T9_FUZZY_UAN("t9_fuzzy_uan_uang", "九键模糊音 uan 和 uang", redeploy = true),
+        T9_FUZZY_Z("t9_fuzzy_z_zh", redeploy = true),
+        T9_FUZZY_C("t9_fuzzy_c_ch", redeploy = true),
+        T9_FUZZY_S("t9_fuzzy_s_sh", redeploy = true),
+        T9_FUZZY_NL("t9_fuzzy_n_l", redeploy = true),
+        T9_FUZZY_FH("t9_fuzzy_f_h", redeploy = true),
+        T9_FUZZY_RL("t9_fuzzy_r_l", redeploy = true),
+        T9_FUZZY_AN("t9_fuzzy_an_ang", redeploy = true),
+        T9_FUZZY_EN("t9_fuzzy_en_eng", redeploy = true),
+        T9_FUZZY_IN("t9_fuzzy_in_ing", redeploy = true),
+        T9_FUZZY_IAN("t9_fuzzy_ian_iang", redeploy = true),
+        T9_FUZZY_UAN("t9_fuzzy_uan_uang", redeploy = true),
         // 11-03 补登记（用户：每个开关都要有代价）。滑行类只在划的时候干活，点按打字基本不经过它们。
-        GLIDE_TYPING("glide_typing", "英文滑行"),
-        GLIDE_PREVIEW("glide_preview", "滑行时实时显示词"),
+        GLIDE_TYPING("glide_typing"),
+        GLIDE_PREVIEW("glide_preview"),
         // t9_ 开头：九键上的手势，按九键测、按九键基线算百分比。
-        T9_GLIDE("t9_glide_typing", "九键滑行"),
+        T9_GLIDE("t9_glide_typing"),
         // 九键打字时纠错（11-30）：每键都多查邻键、多按，句子越长越慢；按九键测（perf_cost_bench --layout t9），
         // 测的词要用长句（--words 见 t9-correct 说明），短词测不出来。
-        T9_TYPING_CORRECTION("t9_typing_correction", "九键打字时纠错"),
+        T9_TYPING_CORRECTION("t9_typing_correction"),
         // 开着 = 玻璃和液态玻璃都开；单开它会连玻璃一起开，实测值要减去玻璃那一项再写进表。
-        LIQUID_GLASS("liquid_glass", "液态玻璃"),
+        LIQUID_GLASS("liquid_glass"),
         // 「液态玻璃强度」的后两档（标准就是上面那一项，不另记）。开着 = 液态玻璃开着并且选的是这一档，两档只会开一档；
         // 单开一档会连液态玻璃和玻璃一起开，实测值要减去那两项再写进表。关 = 退回标准。
         // 多出来的折射只在图片背景、Android 13 以上才有：要测到它得用图片背景（我的图片或内置图片主题）。
-        LIQUID_GLASS_STRONG("liquid_glass_strong", "液态玻璃：加强"),
-        LIQUID_GLASS_STRONGEST("liquid_glass_strongest", "液态玻璃：最强"),
-        PRESS_BUBBLE("press_bubble", "点按弹出气泡"),
-        DOUBLE_PINYIN_KEY_HINTS("double_pinyin_key_hints", "双拼键位提示"),
-        DELETE_RECOVERY("delete_recovery", "删字后给同音字"),
-        HANDWRITING_LIVE("handwriting_recognize_while_writing", "手写边写边识别"),
-        TYPING_STATS("typing_stats", "记录打字统计"),
+        LIQUID_GLASS_STRONG("liquid_glass_strong"),
+        LIQUID_GLASS_STRONGEST("liquid_glass_strongest"),
+        PRESS_BUBBLE("press_bubble"),
+        DOUBLE_PINYIN_KEY_HINTS("double_pinyin_key_hints"),
+        DELETE_RECOVERY("delete_recovery"),
+        HANDWRITING_LIVE("handwriting_recognize_while_writing"),
+        TYPING_STATS("typing_stats"),
         // 只在数字上屏后读一次光标前的字、查一遍编码是数字的短语；打拼音不经过它。
-        DIGIT_PHRASES("digit_phrase_candidates", "数字出短语"),
+        DIGIT_PHRASES("digit_phrase_candidates"),
         // 打字不经过它，代价在键盘显示时一直出帧（最多每秒 20 帧，动得慢时更少）；耗电看 [Cost.idleCpuSecPerMin]。
         // 测它要用图片背景（我的图片或内置图片主题），纯色、渐变不动；宿主不能是主题页（预览也在动，会算进来）。
-        BACKGROUND_MOTION("background_motion", "动态背景");
+        BACKGROUND_MOTION("background_motion");
 
         val nineKey: Boolean get() = id.startsWith(T9_PREFIX)
 
@@ -565,75 +565,6 @@ object PerformanceCosts {
         return pick(local, bundled, Build.MODEL.orEmpty(), tier)?.copy(here = here).also { cached = stamp to it }
     }
 
-    // ---- 文字 ----
-
-    /**
-     * 每项都是同样三段、同样顺序：「耗电每小时约 2.6% · 每键约 +0.5 ms · 内存约 +1 MB」，各项一眼能比
-     * （用户 11-29：「描述都不统一，前面写的内存，滑动里面写每 60 毫秒一次，莫名其妙」）。
-     * - 耗电：键盘开着不打字时多耗的电，按本机电池和屏幕换算成每小时几 %（用户 11-23）；换算是推算，一律写「约」。
-     *   读不到本机参数时按 5000 mAh、同样屏幕算。只在打字时才干活的东西停着不耗电，这里是「≈0」，总开销也这样算。
-     * - 每键：中位多几毫秒；最慢那些键多出不少时括号里写「慢键」（引擎类开关中位只多零点几毫秒，慢键多几毫秒）。
-     * - 内存：多占几 MB。表里没这个数写「没测」，不当成 0。
-     * 小到测不出的写「≈0」。三段都是 ≈0 或没测、又没有说明时返回 null，开关下面就不出这一行
-     * （用户 11-03「这种东西还有必要写性能开销吗」）。还没实测的数写「约」（用户 11-23）。
-     * [Cost.note] 是只在某些时候才有的开销（只在滑行时、只在按删除时），用大白话接在三段后面。
-     * 表里没有这项也返回 null。
-     */
-    fun describe(cost: Cost?, device: Device, here: Here? = null): String? {
-        cost ?: return null
-        val about = if (cost.estimated) "约" else ""
-        val idle = cost.idleCpuSecPerMin?.takeIf { it >= 1 }
-        val key = cost.keyMs?.takeIf { it >= device.noiseMs }
-        val slow = cost.keyP95Ms?.takeIf { it >= device.noiseMs }
-        val memory = cost.memoryMb?.takeIf { it >= 1 }
-        val note = cost.note?.takeIf { it.isNotBlank() }
-        if (idle == null && key == null && slow == null && memory == null && note == null) return null
-        val drain = idle?.let { drainPercentPerHour(it, cost.idleRenderShare, device, here ?: Here(null, null)) }
-        val drainText = when {
-            drain == null -> "耗电 $NEGLIGIBLE"
-            drain < 0.1 -> "耗电每小时不到 0.1%"
-            else -> "耗电每小时约 ${percentText(drain)}"
-        }
-        val keyText = when {
-            key != null && slow != null -> "每键$about +${oneDecimal(key)} ms(慢键 +${oneDecimal(slow)} ms)"
-            key != null -> "每键$about +${oneDecimal(key)} ms"
-            slow != null -> "每键 $NEGLIGIBLE(慢键 +${oneDecimal(slow)} ms)"
-            cost.keyMs == null && cost.keyP95Ms == null -> "每键没测"
-            else -> "每键 $NEGLIGIBLE"
-        }
-        val memoryText = when {
-            memory != null -> "内存$about +${memory.roundToInt()} MB"
-            cost.memoryMb == null -> "内存没测"
-            else -> "内存 $NEGLIGIBLE"
-        }
-        return listOfNotNull(drainText, keyText, memoryText, note).joinToString(" · ")
-    }
-
-    /** 小到测不出（耗电不到 1 秒 CPU/分钟、每键低于测量误差、内存不到 1 MB）。 */
-    const val NEGLIGIBLE = "≈0"
-
-    /** 开关下面那一行：“性能开销：耗电 ≈0 · 每键 +1.2 ms · 内存 +30 MB”，别的机器测的补上是哪台；没有值得说的开销不出这一行。 */
-    fun note(source: Source, id: String, label: String = "性能开销"): String? {
-        val cost = source.device.items[id]
-        val text = describe(cost, source.device, source.here) ?: return null
-        return "$label：$text" + when {
-            cost?.basis == BASIS_ENGINE -> "(电脑引擎实测)"
-            cost?.estimated == true -> ""
-            else -> reference(source)
-        }
-    }
-
-    /**
-     * 几项合起来的一行（「九键按数字也模糊」下面：已开的各组合计），算法同 [total]；一项都没开或表里都没有返回 null。
-     */
-    fun totalNote(source: Source, ids: Set<String>, label: String): String? {
-        val total = total(source.device, ids)
-        if (total.items.isEmpty()) return null
-        val estimated = total.estimated.isNotEmpty()
-        val text = describe(groupCost(source.device, ids), source.device, source.here) ?: return null
-        return "$label：$text" + if (estimated) "" else reference(source)
-    }
-
     /**
      * 几项合起来当一项写（模糊音各组）：每键、慢键、内存按 [total] 合计；各项都没有内存数时内存写「没测」，不写 ≈0。
      */
@@ -644,24 +575,7 @@ object PerformanceCosts {
             estimated = total.estimated.isNotEmpty(), keyP95Ms = total.keyP95Ms.takeIf { it > 0 })
     }
 
-    private fun reference(source: Source) = when {
-        source.sameModel -> ""
-        source.scaled -> "(${deviceName(source.device)} 实测按本机档位折算，仅供参考)"
-        else -> "(${deviceName(source.device)} 实测，仅供参考)"
-    }
-
     fun deviceName(device: Device) = device.name.ifBlank { device.model }
-
-    /**
-     * 「语音模型空闲后全部释放」选到“永不”时滑条下面的提醒（用户 11-03：设成永不要给足提醒，占多少、内存满了会怎样说清楚）。
-     * 内存数取实测表的 [Device.voiceResident]，没有就不写数。重新加载 1.9 秒是平板 11-03 实测 (Paraformer 流式，logcat CyIME-AsrTiming)。
-     */
-    fun voiceResidentWarning(source: Source?): String {
-        val mb = source?.device?.voiceResident?.memoryMb?.takeIf { it >= 1 }
-        val amount = if (source == null || mb == null) "语音模型会一直占着内存"
-            else "语音模型会一直占着${if (source.device.voiceResident?.estimated == true) "约" else ""} ${mb.roundToInt()} MB 内存" + if (source.sameModel) "" else "(${deviceName(source.device)} 实测)"
-        return "$amount。内存紧张时系统会自动卸掉，下次按麦克风要先重新加载，打字不受影响。"
-    }
 
     data class Total(
         val keyMs: Double,
@@ -782,41 +696,8 @@ object PerformanceCosts {
                 idle.sumOf { it.idleCpuSecPerMin ?: 0.0 }.coerceAtLeast(1e-9))
     }
 
-    /** 总开销一行（同 [describe] 的写法）；小到测不出返回 null。 */
-    fun describeLoad(load: Load, device: Device, here: Here? = null): String? =
-        describe(Cost(load.keyMs, load.memoryMb, keyP95Ms = load.keyP95Ms.takeIf { it > 0 }, estimated = load.estimated,
-            idleCpuSecPerMin = load.idleCpuSecPerMin.takeIf { it > 0 }, idleCpuEstimated = load.idleCpuEstimated,
-            idleRenderShare = load.idleRenderShare), device, here)
-
-    /**
-     * 总开销下面那行“数从哪来”：开着的几项里多少是电脑引擎实测、多少是设备实测、多少还是按同类推算的，
-     * 再写全关时的基线。用户 11-03「性能估算也不准」：推算的项数要写出来，不混成实测。
-     */
-    fun basisLine(source: Source, ids: Collection<String>): String {
-        val device = source.device
-        val costs = ids.distinct().mapNotNull { id -> if (id == T9_MODEL_ID) device.t9Model else device.items[id] }
-        val engine = costs.count { it.basis == BASIS_ENGINE }
-        val guessed = costs.count { it.basis != BASIS_ENGINE && it.estimated }
-        val measured = costs.size - engine - guessed
-        val who = when {
-            source.local -> "本机实测"
-            source.sameModel -> "同型号实测"
-            else -> "${deviceName(device)} 实测"
-        }
-        val parts = listOfNotNull(
-            "电脑引擎实测 $engine 项".takeIf { engine > 0 },
-            "$who $measured 项".takeIf { measured > 0 },
-            "按同类推算 $guessed 项".takeIf { guessed > 0 },
-        )
-        return buildString {
-            if (parts.isNotEmpty()) append("开着的 ${costs.size} 项：").append(parts.joinToString("，")).append("。")
-            append("全关时每键 ${oneDecimal(device.baseline.keyMs)} ms")
-            if (source.scaled) append("(${deviceName(device)} 按本机档位折算)")
-            append("。")
-        }
-    }
-
-    /** [basisLine] 里代表九键词组模型的 id（不是开关，不在 [Item] 里）。 */
+    /** 总开销一行（耗电 · 每键 · 内存，写法见 UI 层 PerformanceCostStrings.describe）；小到测不出返回 null。 */
+    /** [T9_MODEL_ID] 代表九键词组模型的 id（不是开关，不在 [Item] 里）。 */
     const val T9_MODEL_ID = "t9_model"
 
     /**
@@ -852,13 +733,6 @@ object PerformanceCosts {
     }.getOrDefault(false)
 
     fun percent(ms: Double, baseline: Double): Int = if (baseline <= 0) 0 else (ms / baseline * 100).roundToInt()
-
-    /** 「1.2%」；不到 0.1% 写「不到 0.1%」，10% 以上取整。 */
-    fun percentText(value: Double): String = when {
-        value < 0.1 -> "不到 0.1%"
-        value >= 10 -> "${value.roundToInt()}%"
-        else -> "${oneDecimal(value)}%"
-    }
 
     fun oneDecimal(value: Double): String = "%.1f".format(java.util.Locale.ROOT, value)
 }

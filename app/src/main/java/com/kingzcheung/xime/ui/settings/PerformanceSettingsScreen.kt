@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Scaffold
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -46,13 +47,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.runtime.adaptation.CpuBenchmarkRunner
-import com.kingzcheung.xime.runtime.adaptation.CpuMeasurement
-import com.kingzcheung.xime.runtime.adaptation.DeviceCapabilities
 import com.kingzcheung.xime.runtime.adaptation.DeviceCapabilityProbe
 import com.kingzcheung.xime.runtime.adaptation.PerformanceTier
 import com.kingzcheung.xime.runtime.adaptation.PerformanceTiers
@@ -66,21 +67,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-internal val tierNames = mapOf(PerformanceTier.HIGH to "高配", PerformanceTier.MEDIUM to "中配", PerformanceTier.LOW to "低配")
-/**
- * 每档说明：先写按键效果和档位关掉的几项，语音开着时再写语音模型怎么释放（语音关着时模型不加载，不写）。
- * 用户 11-03「档位要更强」：中配、低配还会关掉液态玻璃等，高配不替用户打开没开过的效果。
- */
-private fun tierHint(tier: PerformanceTier, speech: Boolean, hasSecondPass: Boolean): String = when (tier) {
-    PerformanceTier.HIGH -> "按下亮起，开启回弹和炫光"
-    PerformanceTier.MEDIUM -> "按键只亮灭，关闭液态玻璃"
-    PerformanceTier.LOW -> "关闭按键亮灭、动效和气泡"
-} + if (!speech) "" else when (tier) {
-    PerformanceTier.LOW -> "\n语音空闲 1 分钟后全部释放"
-    PerformanceTier.MEDIUM -> if (hasSecondPass) "\n语音空闲 5 分钟释放校正模型，30 分钟全部释放" else "\n语音空闲 30 分钟后全部释放"
-    PerformanceTier.HIGH -> if (hasSecondPass) "\n语音主模型常驻，空闲 30 分钟释放校正模型" else "\n语音主模型常驻"
-}
-
 /** 开销页要的几样，都要读文件或偏好，在后台读。 */
 private data class CostFacts(val on: Set<String>, val nineKey: Boolean, val t9Model: Boolean, val dictionaryWords: Int)
 
@@ -92,51 +78,6 @@ private fun readCostFacts(context: android.content.Context): CostFacts {
         state.installed.filter { it.id in state.applied }.sumOf { it.count }
     }.getOrDefault(0)
     return CostFacts(PerformanceCosts.enabled(context), nineKey, nineKey && PerformanceCosts.t9ModelActive(context), words)
-}
-private fun idleLabel(minutes: Int) = if (minutes == 0) "永不" else "$minutes 分钟"
-
-/** 「自动」那一行：选哪档，卡在内存或还没测时括号里写一句。 */
-internal fun autoLine(verdict: PerformanceTiers.Verdict, memoryBytes: Long?): String {
-    val reason = when (verdict.limit) {
-        PerformanceTiers.Limit.UNMEASURED -> "CPU 未测"
-        PerformanceTiers.Limit.MEMORY -> memoryBytes?.let {
-            if (it < PerformanceTiers.LOW_MEMORY_BYTES) "内存不到 4 GB" else "内存不到 8 GB"
-        }
-        PerformanceTiers.Limit.CPU, PerformanceTiers.Limit.UNKNOWN -> null
-    }
-    return "按本机配置选：" + tierNames.getValue(verdict.tier) + (reason?.let { " ($it)" } ?: "")
-}
-
-private fun msText(ns: Long) = "%.1f ms".format(ns / 1_000_000.0)
-
-/**
- * 「CPU 实测」那一行的说明：测出来的耗时，分档线定了时前面写算力够哪一档。
- * 没测成写原因；以前测过、这次重测没测成，保留上次的数，后面写这次为什么没测。
- */
-internal fun cpuLine(measurement: CpuMeasurement?, skipped: CpuBenchmarkRunner.Skip?, running: Boolean,
-    retested: Boolean = false): String {
-    val why = when (skipped) {
-        CpuBenchmarkRunner.Skip.KEYBOARD -> "键盘开着"
-        CpuBenchmarkRunner.Skip.POWER_SAVE -> "省电模式开着"
-        CpuBenchmarkRunner.Skip.THERMAL -> "设备发热"
-        CpuBenchmarkRunner.Skip.UNSUPPORTED -> "本机不支持"
-        null -> null
-    }
-    return when {
-        running -> "测试中…"
-        measurement != null -> listOfNotNull(PerformanceTiers.cpuTier(measurement)?.let { tierNames.getValue(it) },
-            "单线程 ${msText(measurement.singleNs)}", "双线程 ${msText(measurement.dualNs)}",
-            why?.let { "没重测：$it" } ?: "刚重测".takeIf { retested }).joinToString(" · ")
-        else -> "未测" + (why?.let { "：$it" } ?: "")
-    }
-}
-
-/** 点「重测」没测成时弹的一句（#268：以前没测成只是副标题不变，像点了没反应）。 */
-internal fun cpuSkipToast(skipped: CpuBenchmarkRunner.Skip): String = when (skipped) {
-    CpuBenchmarkRunner.Skip.KEYBOARD -> "键盘开着，收起键盘再点重测"
-    CpuBenchmarkRunner.Skip.POWER_SAVE -> "省电模式开着，测出来会偏低，关掉后再点重测"
-    CpuBenchmarkRunner.Skip.THERMAL -> "设备过热，系统在降频，凉下来再点重测"
-    CpuBenchmarkRunner.Skip.UNSUPPORTED -> "本机测不了 CPU"
 }
 
 private const val CPU_RUNNING_MIN_MS = 800L
@@ -153,8 +94,8 @@ private val ladder = listOf(PerformanceTier.LOW, PerformanceTier.MEDIUM, Perform
 fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit)? = null) {
     val context = LocalContext.current
     // 只在小米、vivo、OPPO、华为、荣耀上有（其余为 null）；读系统属性，进页面算一次。
-    val backgroundSteps = remember {
-        com.kingzcheung.xime.platform.OemBackgroundGuide.steps(
+    val backgroundStep = remember {
+        com.kingzcheung.xime.platform.OemBackgroundGuide.step(
             com.kingzcheung.xime.platform.AndroidPlatform.vendor, com.kingzcheung.xime.platform.AndroidPlatform.rom)
     }
     val scope = rememberCoroutineScope()
@@ -186,6 +127,9 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
     }
     val current = PerformanceProfile.matching(settings)
     val costSource = rememberPerformanceCostSource()
+    val costNone = stringResource(R.string.settings_performance_cost_none)
+    val totalLabel = stringResource(R.string.settings_performance_cost_label_total)
+    val totalVoiceLabel = stringResource(R.string.settings_performance_cost_label_total_voice)
     val facts by produceState<CostFacts?>(null, version) {
         value = withContext(Dispatchers.IO) { runCatching { readCostFacts(context) }.getOrNull() }
     }
@@ -204,7 +148,11 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
             // 「测试中…」至少停留一下，不然一闪而过看不到。
             kotlinx.coroutines.delay((CPU_RUNNING_MIN_MS - (android.os.SystemClock.uptimeMillis() - started)).coerceAtLeast(0L))
             cpuSkipped = (outcome as? CpuBenchmarkRunner.Outcome.Skipped)?.reason
-            if (force) cpuSkipped?.let { com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, cpuSkipToast(it), android.widget.Toast.LENGTH_SHORT).show() }
+            if (force) cpuSkipped?.let {
+                android.widget.Toast.makeText(context,
+                    context.getString(PerformanceSettingsStrings.cpuSkipToastRes(it)),
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
             cpuRetested = force && outcome is CpuBenchmarkRunner.Outcome.Measured
             device = DeviceCapabilityProbe.read(context)
             cpuRunning = false
@@ -227,10 +175,12 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
         PerformanceCosts.load(source.device, PerformanceCosts.fullOn(source.device, f.nineKey), speech,
             f.nineKey && source.device.t9Model != null, f.dictionaryWords) } }
     fun tierLine(tier: PerformanceTier): String {
-        val load = loadFor(PerformanceProfile.applied(settings, tier)) ?: return tierHint(tier, speech, hasSecondPass)
-        val costDevice = costSource?.device ?: return tierHint(tier, speech, hasSecondPass)
-        val label = if (speech && tier == PerformanceTier.HIGH) "总开销（含语音常驻估算）" else "总开销"
-        return tierHint(tier, speech, hasSecondPass) + "\n$label：" + (PerformanceCosts.describeLoad(load, costDevice) ?: "没有额外开销")
+        val hint = PerformanceSettingsStrings.tierHint(context.resources, tier, speech, hasSecondPass)
+        val load = loadFor(PerformanceProfile.applied(settings, tier)) ?: return hint
+        val costDevice = costSource?.device ?: return hint
+        val label = if (speech && tier == PerformanceTier.HIGH) totalVoiceLabel else totalLabel
+        val cost = PerformanceCostStrings.describeLoad(context.resources, load, costDevice) ?: costNone
+        return hint + "\n" + context.resources.getString(R.string.settings_performance_cost_line, label, cost)
     }
     // 开销列表里的开关：和各自设置页写同一个值。
     fun toggle(item: PerformanceCosts.Item, on: Boolean) {
@@ -258,9 +208,11 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text("性能与省电") },
+                title = { Text(stringResource(R.string.item_performance_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_content_desc_back))
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface,
                     titleContentColor = MaterialTheme.colorScheme.onSurface),
@@ -271,12 +223,12 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
         LazyColumn(modifier = Modifier.settingsGutterScroll(listState).fillMaxSize().padding(padding).padding(horizontal = 16.dp), state = listState,
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
-                Text("本机：${describe(device)}",
+                Text(PerformanceSettingsStrings.deviceLine(context.resources, device),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp))
             }
             item {
-                SettingsSection(title = "档位") {
+                SettingsSection(R.string.settings_performance_page_tier_section, SettingsAnchors.PerformanceTierSection) {
                     PerformanceScale(settings, currentLoad, fullLoad,
                         ladder.associateWith { loadFor(PerformanceProfile.applied(settings, it)) })
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp,
@@ -284,51 +236,60 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
                     // 还没测时「自动」保留原来套上的那档（老用户升级不会先被降一档），测完再按实测改。
                     val autoShown = if (auto && verdict.limit == PerformanceTiers.Limit.UNMEASURED)
                         PerformanceProfile.matching(settings)?.let { verdict.copy(tier = it) } ?: verdict else verdict
-                    TierRow("自动(推荐)", autoLine(autoShown, device.totalMemoryBytes), auto) {
+                    TierRow(stringResource(R.string.settings_performance_page_auto),
+                        PerformanceSettingsStrings.autoLine(context.resources, autoShown, device.totalMemoryBytes), auto) {
                         PerformanceProfile.applyAuto(context); refresh()
                     }
                     listOf(PerformanceTier.HIGH, PerformanceTier.MEDIUM, PerformanceTier.LOW).forEach { tier ->
                         RowDivider()
-                        TierRow(tierNames.getValue(tier), tierLine(tier), !auto && current == tier) {
+                        TierRow(stringResource(PerformanceSettingsStrings.tierNameRes(tier)), tierLine(tier), !auto && current == tier) {
                             PerformanceProfile.applyPreset(context, tier); refresh()
                         }
                     }
                     // 「自定义」一直列着但不能点：手动改过明细或动效、值对不上任何一档时自动选中，表示当前状态。
                     val isCustom = !auto && current == null
                     RowDivider()
-                    TierRow("自定义", "单独改过某项设置时", isCustom, enabled = false) {}
+                    TierRow(stringResource(R.string.settings_performance_page_custom),
+                        stringResource(R.string.settings_performance_page_custom_hint), isCustom, enabled = false) {}
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     // 「自动」按这个定算力档；主频、核数只在顶上显示，不算分。点一下重测（刚玩完游戏发热时测低了可以再测）。
-                    SettingsItem(icon = Icons.TwoTone.Speed, title = "CPU 实测",
-                        subtitle = cpuLine(device.cpu, cpuSkipped, cpuRunning, cpuRetested),
-                        status = if (cpuRunning) null else "重测",
+                    SettingsItem(icon = Icons.TwoTone.Speed,
+                        title = stringResource(R.string.settings_performance_page_cpu_title),
+                        subtitle = PerformanceSettingsStrings.cpuLine(context.resources, device.cpu, cpuSkipped, cpuRunning, cpuRetested),
+                        status = if (cpuRunning) null else stringResource(R.string.settings_performance_page_cpu_retest),
+                        searchKey = SettingsAnchors.PerformanceCpu,
                         onClick = { if (!cpuRunning) measureCpu(force = true) })
                 }
             }
             // 小米、vivo、OPPO、华为、荣耀会把后台的输入法也杀掉（OPPO 划掉卡片就停），带用户去系统白名单页，见 OemBackgroundGuide。
-            backgroundSteps?.let { steps ->
+            backgroundStep?.let { step ->
                 item {
-                    SettingsSection(title = "后台") {
-                        SettingsItem(icon = Icons.TwoTone.BatterySaver, title = "防止被系统清理", subtitle = steps,
+                    SettingsSection(R.string.settings_performance_page_background_section, SettingsAnchors.PerformanceBackgroundSection) {
+                        SettingsItem(icon = Icons.TwoTone.BatterySaver,
+                            title = stringResource(R.string.settings_performance_page_background_keep),
+                            subtitle = stringResource(PerformanceSettingsStrings.backgroundStepRes(step)),
+                            searchKey = SettingsAnchors.PerformanceBackgroundKeep,
                             onClick = { com.kingzcheung.xime.platform.OemBackgroundGuide.open(context) }, showArrow = true)
                     }
                 }
             }
             if (speech) item {
-                SettingsSection(title = "明细") {
+                SettingsSection(R.string.settings_performance_page_detail_section, SettingsAnchors.PerformanceDetailSection) {
                     // 分档横条，与「输入体验」里长按时长等设置同一样式：标题写当前值，下面一行说明，再是分档滑块。
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (hasSecondPass) {
-                            IdleLevelSlider("语音二次校正空闲后释放", settings.speechRefinerIdleMinutes,
-                                "释放后再用时稍慢",
-                                "speech-refiner-idle-slider") { custom(settings.copy(speechRefinerIdleMinutes = it)) }
+                            IdleLevelSlider(R.string.settings_performance_page_refiner_title, settings.speechRefinerIdleMinutes,
+                                R.string.settings_performance_page_refiner_summary,
+                                "speech-refiner-idle-slider", SettingsAnchors.PerformanceRefinerIdle) {
+                                custom(settings.copy(speechRefinerIdleMinutes = it))
+                            }
                             HorizontalDivider(Modifier.padding(vertical = 8.dp))
                         }
-                        IdleLevelSlider("语音模型空闲后全部释放", settings.speechEngineIdleMinutes,
-                            "“永不”最快，但最占内存",
-                            "speech-engine-idle-slider",
-                            neverWarning = PerformanceCosts.voiceResidentWarning(costSource)) {
+                        IdleLevelSlider(R.string.settings_performance_page_engine_title, settings.speechEngineIdleMinutes,
+                            R.string.settings_performance_page_engine_summary,
+                            "speech-engine-idle-slider", SettingsAnchors.PerformanceEngineIdle,
+                            neverWarning = PerformanceCostStrings.voiceResidentWarning(context.resources, costSource)) {
                             custom(settings.copy(speechEngineIdleMinutes = it))
                         }
                     }
@@ -343,29 +304,24 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
             }
             onOpenSetupGuide?.let { open ->
                 item {
-                    SettingsSection(title = "模型") {
-                        SettingsItem(icon = Icons.TwoTone.Tune, title = "按设备推荐配置",
-                            subtitle = "语音、整句、联想用哪些模型，删掉用不到的",
+                    SettingsSection(R.string.settings_performance_page_model_section, SettingsAnchors.PerformanceModelSection) {
+                        SettingsItem(icon = Icons.TwoTone.Tune,
+                            title = stringResource(R.string.item_setup_guide_title),
+                            subtitle = stringResource(R.string.settings_performance_page_model_setup_guide_summary),
+                            searchKey = SettingsAnchors.PerformanceModelSetupGuide,
                             onClick = open, showArrow = true)
                     }
                 }
             }
             item {
-                Text(if (speech) "下次说话时生效。"
-                    else "语音转文本关着。",
+                Text(stringResource(if (speech) R.string.settings_performance_page_note_speech_on
+                    else R.string.settings_performance_page_note_speech_off),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 24.dp))
             }
         }
     }
 }
-
-private fun describe(device: DeviceCapabilities): String = buildList {
-    device.totalMemoryBytes?.takeIf { it > 0 }?.let { add("${Math.round(it.toDouble() / DeviceCapabilities.GIB)} GB 内存") }
-    device.processors?.let { add("$it 核") }
-    // 模拟器等读到的值可能不是真实频率，低于 0.5 GHz 不显示。
-    device.maxCpuKHz?.takeIf { it >= 500_000 }?.let { add("最高 ${"%.1f".format(it / 1_000_000.0)} GHz") }
-}.ifEmpty { listOf("配置未知") }.joinToString(" · ")
 
 @Composable
 internal fun RowDivider() = HorizontalDivider(Modifier.padding(start = 56.dp), thickness = 0.5.dp,
@@ -391,23 +347,29 @@ private val idleLevels = PerformanceProfile.idleLevels
 
 @Composable
 private fun IdleLevelSlider(
-    title: String, minutes: Int, description: String, tag: String,
+    @StringRes titleRes: Int,
+    minutes: Int,
+    @StringRes descriptionRes: Int,
+    tag: String,
+    searchKey: String,
     /** 滑到“永不”时（拖动中就显示）在滑条下面用醒目色写的提醒；null 不写。 */
     neverWarning: String? = null,
     onChoose: (Int) -> Unit,
 ) {
+    val resources = LocalContext.current.resources
     // 旧设置里可能有不在档位上的值：落到最接近的档显示，拖动后才改。
     val index = PerformanceProfile.idleLevelIndex(minutes)
     var position by remember(minutes) { mutableStateOf(index.toFloat()) }
     val shown = idleLevels[position.roundToInt().coerceIn(idleLevels.indices)]
+    fun idleLabel(value: Int) = PerformanceSettingsStrings.idleLabel(resources, value)
     // 和「按键效果」里的滑条同一写法：标题 + 主题色当前值一行，说明，滑条；两端标出最短和“永不”。
-    Column(Modifier.settingsSearchAnchor(title, bleed = 16.dp, bleedVertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.settingsSearchAnchor(searchKey, bleed = 16.dp, bleedVertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(stringResource(titleRes), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Spacer(Modifier.width(8.dp))
             Text(idleLabel(shown), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
-        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(descriptionRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Slider(value = position, onValueChange = { position = it }, modifier = Modifier.testTag(tag),
             // 松手时按滑块当时的位置取值：点一下滑条时 onValueChange 和这里在同一帧里先后调用，
@@ -454,10 +416,11 @@ private fun PerformanceScale(
     }
     Column(Modifier.fillMaxWidth().testTag("performance-scale").padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // 刻度条自己就看得出在哪一档，标题后面不再写一句“几分，就是高配”（用户 10-31）。
-        Text("配置高低", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.settings_performance_page_scale_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         ScaleLabels(listOf(score)) {
-            Text("当前", style = MaterialTheme.typography.labelSmall, color = colors.primary, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.settings_performance_page_scale_current),
+                style = MaterialTheme.typography.labelSmall, color = colors.primary, fontWeight = FontWeight.Medium)
         }
         val inactive = colors.secondaryContainer
         val tickIdle = colors.outline
@@ -476,7 +439,7 @@ private fun PerformanceScale(
         ScaleLabels(ticks.map { it.second }, avoidOverlap = true) {
             ticks.forEach { (tier, _) ->
                 val here = tier == current
-                Text(tierNames.getValue(tier), style = MaterialTheme.typography.labelSmall,
+                Text(stringResource(PerformanceSettingsStrings.tierNameRes(tier)), style = MaterialTheme.typography.labelSmall,
                     color = if (here) colors.primary else colors.onSurfaceVariant,
                     fontWeight = if (here) FontWeight.SemiBold else FontWeight.Normal)
             }

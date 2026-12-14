@@ -127,15 +127,14 @@ class TypingStatsDataTest {
 
     @Test
     fun textFormatsAndTitles() {
-        assertEquals("1,234", TypingStatsText.count(1234))
-        assertEquals("1.2 万", TypingStatsText.count(12_345))
-        assertEquals("41 万", TypingStatsText.count(410_000))
-        assertEquals("初来乍到", TypingStatsText.titleFor(0).name)
-        assertEquals("笔耕不辍", TypingStatsText.titleFor(10_000).name)
-        assertEquals("百万字作者", TypingStatsText.titleFor(5_000_000).name)
+        // 数字怎么写（万 / 亿、K / M）在界面层按资源拼，这里只管分段和差多少字。
+        assertEquals(0L, TypingStatsText.titleFor(0).min)
+        assertEquals("🌱", TypingStatsText.titleFor(0).badge)
+        assertEquals(10_000L, TypingStatsText.titleFor(10_000).min)
+        assertEquals("👑", TypingStatsText.titleFor(5_000_000).badge)
         assertNull(TypingStatsText.nextTitle(2_000_000))
         val (next, left) = TypingStatsText.nextTitle(999)!!
-        assertEquals("渐入佳境", next.name)
+        assertEquals(1_000L, next.min)
         assertEquals(1, left)
         assertTrue(TypingStatsText.titles.zipWithNext().all { (a, b) -> a.min < b.min })
     }

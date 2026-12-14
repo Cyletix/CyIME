@@ -2,7 +2,8 @@ package com.kingzcheung.xime.stats
 
 /**
  * 打字统计里的一种输入方式：语言 · 方案 · 布局（另有实体键盘、语音、手写）。
- * [id] 只由内置的语言、方案、布局 ID 拼成，存盘和分享用；[label] 是给人看的内置名称。
+ * [id] 只由内置的语言、方案、布局 ID 拼成，存盘和分享用；[label] 是记录当时的内置名称，只作旧记录的兜底
+ * （界面和分享卡按 id 现拼，见 `ui/settings/TypingStatsStrings.comboLabel`）。
  * 用户自建布局的名字是用户写的，不进统计，一律记成「自定义布局」。纯 Kotlin，电脑上能测。
  */
 data class TypingStatsCombo(val id: String, val label: String) {
@@ -55,11 +56,8 @@ data class TypingStatsCombo(val id: String, val label: String) {
             id.map { if (it.isLetterOrDigit() && it.code < 128 || it == '_' || it == '.' || it == '-') it else '_' }
                 .joinToString("").ifEmpty { "_" }
 
-        /** 拉丁字母语言按字母算速度，单位写「字母/分」；其他写「字/分」。 */
-        fun speedUnit(id: String): String = countUnit(id) + "/分"
-
-        /** 拉丁字母语言的字数其实是字母数，写「字母」；其他写「字」。 */
-        fun countUnit(id: String): String =
-            if (id.startsWith("kb/en/") || id.startsWith("kb/es/") || id == "hw/en" || id == "hw/es") "字母" else "字"
+        /** 拉丁字母语言按字母算速度、字数，单位写「字母」；其他写「字」。 */
+        fun usesLetters(id: String): Boolean =
+            id.startsWith("kb/en/") || id.startsWith("kb/es/") || id == "hw/en" || id == "hw/es"
     }
 }
