@@ -1619,10 +1619,25 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     
     private var rimeInitializationJob: kotlinx.coroutines.Job? = null
 
+    /**
+     * #648 持久状态（保存的方案与其语言、英文会话）恢复完成了吗：[initRimeEngine] 的恢复路径
+     * （切回保存的方案 → [EditorSessionInputPolicy.captureOriginal] 补记 → 恢复方案选项 →
+     * 同步 uiState）末尾置位，重跑前清零。[beginEditorField] 的 engineReady 传它，不传
+     * RimeEngine.isInitialized()——native 初始化完成（RimeEngine.kt:566 翻转）不等于持久状态
+     * 载入完毕：中间 uiState 还是默认值，带建议的框这时进来，begin() 会把默认值记成进框前
+     * 状态、挂起又没挂上，captureOriginal() 空跑，离开建议框就按默认值恢复，保存的英文会话
+     * 被顶掉（Codex 评审 P2）。
+     */
+    @Volatile private var persistedStateRestored = false
+
     /** [languagesOnly]：设置里只改了启用的语言。方案已部署好时静默刷新语言列表，不弹「正在准备」遮罩；
      * 真要部署（新开的语言带方案）时由 prepareAutomatically 报出在准备哪种语言。 */
     private fun initRimeEngine(languagesOnly: Boolean = false) {
         if (rimeInitializationJob?.isActive == true) return
+        // 重跑一遍恢复：导出、恢复备份重启过引擎，保存的方案可能已变；重载完成前按未就绪对待，
+        // 让带建议的框重新走挂起补记，不沿用上次恢复完的旧基线（上一轮补记的兜底值一并作废）。
+        persistedStateRestored = false
+        editorInputPolicy.restartPersistedStateRestore()
         val quiet = languagesOnly && RimeEngine.isInitialized() && SettingsPreferences.isDeploymentDone(this)
         val startedAt = android.os.SystemClock.elapsedRealtime()
         val engineResident = RimeEngine.isInitialized()
@@ -1738,11 +1753,26 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     }
                     
                     sessionController.updateSchemaName()
+                    // #648 冷启动第一个框就带建议语言时，进框前的真实状态（保存的方案与其语言）此刻才拿得到，
+                    // 离开这个框时按它恢复。就绪前焦点挪去了普通框、或宿主摘掉了建议的话，补记只消费挂起、
+                    // 不写：普通框停在刚载入的持久状态上即可。
+                    // 补记要夹在恢复流程中间：引擎刚切完方案还停在 native 默认值，先载入持久选项再记，
+                    // 记完才把建议的会话盖上（Codex 评审 P2）——顺序收在
+                    // [captureOriginalAfterRestoringPersistedOptions]，拆开的两半见
+                    // [ImeSessionController.restorePersistedSchemaOptions] 与 [ImeSessionController.applySessionAsciiOverride]。
                     // onStartInput 在部署进行中会跳过 schema 切换与选项恢复，
                     // 部署完成后这里补齐 UI 状态，保证键盘可用
-                    withContext(Dispatchers.IO) { sessionController.restorePersistedSchemaOptions() }
+                    withContext(Dispatchers.IO) {
+                        captureOriginalAfterRestoringPersistedOptions(editorInputPolicy,
+                            { sessionController.restorePersistedSchemaOptions(applySessionOverride = false) },
+                            rimeEngine::isAsciiMode, rimeEngine::getCurrentSchema,
+                            sessionController::applySessionAsciiOverride)
+                    }
                     val ascii = editorInputPolicy.engineAsciiOverride() ?: rimeEngine.isAsciiMode()
                     uiState.value = uiState.value.copy(isAsciiMode = ascii)
+                    // 持久状态此刻载入完毕、同步进 uiState：此后进框 begin() 才把 uiState 当真实的
+                    // 进框前状态记（[beginEditorField] 的 engineReady 读这标记），不再挂起补记。
+                    persistedStateRestored = true
                     keyboardViewModel.dispatch(com.kingzcheung.xime.ui.keyboard.KeyboardDispatchAction.AsciiModeChanged(
                         ascii, rimeEngine.getCurrentSchema()))
                     updateUI()
@@ -4657,9 +4687,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         // 重启输入（没经过 onFinishInput）时编码还在，先记下；接不上原框再看新框里是不是带着它（InlineHandoff）。
         captureInlineHandoff()
+        // #648 输入框建议的语言在这里解析一次（没建议的框直接 null，不读偏好），下面的续接判断、进框会话都用这一份。
+        val hint = EditorHintLocales.resolve(attribute, this)
         // 宿主在打拼音时重启了同一个输入框（QQ 留言板等每改一次字就重设文字）：编码原样还在就接着打。
         val resumingAfterLock = lockCompositionSuspended
-        if (resumeCompositionAfterRestart(attribute, restarting, resumingAfterLock)) {
+        if (resumeCompositionAfterRestart(attribute, restarting, resumingAfterLock, hint)) {
             inlineHandoff = null
             clipboardBarObserver.update(imeWindowShown, ::clipboardManager.isInitialized)
             lockCompositionSuspended = false
@@ -4734,7 +4766,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         setInputLifecycleResumed(true)
         loadDarkModePreference()
 
-        val editorPresentation = beginEditorField(attribute, restarting)
+        val editorPresentation = beginEditorField(attribute, restarting, hint)
         inlineSuggestionManager?.onStartInput(attribute?.packageName)
         // 新输入框从框架给的初始光标开始记；刚撤掉过定格的编码时光标已变，等宿主报来。密码框、终端不记。
         (currentInputConnection as? TrackedInputConnection)?.memory?.started(
@@ -5770,7 +5802,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     /** uiState 的方案已换、空格上的方案名还是旧的；输入框准备好后重读名字。只在主线程读写。 */
     internal var schemaNameStale = false
 
-    private fun beginEditorField(attribute: EditorInfo?, restarting: Boolean): EditorSessionPresentation {
+    private fun beginEditorField(attribute: EditorInfo?, restarting: Boolean,
+        hint: EditorHintLocales.Hint? = null): EditorSessionPresentation {
         // 敏感输入框（密码等）判定；插件派发读同一结果，这里只重置 composing 去重
         pluginEvents.onStartInput()
         privacy.beginEditor(attribute)
@@ -5781,7 +5814,13 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         TerminalEditor.active = EditorInfoClassifier.isTerminalEditor(attribute)
         return editorInputPolicy.begin(attribute, restarting, uiState.value.isAsciiMode, uiState.value.currentSchemaId,
             addressEnglish = SettingsPreferences.getPrefsPublic(this).getBoolean(
-                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ADDRESS_FIELDS_ENGLISH_KEY, true))
+                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ADDRESS_FIELDS_ENGLISH_KEY, true),
+            hint = hint,
+            // 冷启动引擎还没就绪：uiState 的语言还是默认值，进框前状态等引擎载入持久状态后补记。
+            // 就绪线是持久状态恢复完成（persistedStateRestored），不是 native 初始化完成：
+            // isInitialized 翻转（RimeEngine.kt:566）早于保存的方案与英文会话载入、同步进 uiState，
+            // 中间进框会把默认值记成进框前状态、挂起又没挂上，captureOriginal() 空跑（Codex 评审 P2）。
+            engineReady = persistedStateRestored)
     }
 
     private fun clearInputState() {
@@ -6175,9 +6214,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      * 宿主在拼音组合中重启同一个输入框（文字一变就 setText、改回车键等），框架已把编码定格成普通文字。
      * 原来一律撤掉编码、清空拼音，宿主每打一个字母重启一次时就是「打一两个字母全没了」。
      * 编码原样还在原处时把它重新标成组合区，拼音、候选和引擎都不动，接着打。
-     * 换了框、成了密码/网址/数字等框、不在打拼音、找不到原编码时返回 false，照原来的流程重启。
+     * 换了框、成了密码/网址/数字等框、换了建议语言（#648 换题换课）、不在打拼音、找不到原编码时返回 false，照原来的流程重启。
      */
-    private fun resumeCompositionAfterRestart(attribute: EditorInfo?, restarting: Boolean, afterLock: Boolean = false): Boolean {
+    private fun resumeCompositionAfterRestart(attribute: EditorInfo?, restarting: Boolean, afterLock: Boolean = false,
+        hint: EditorHintLocales.Hint? = null): Boolean {
         val code = inlineComposition.text
         val ic = currentInputConnection
         val last = lastEditorIdentity
@@ -6186,6 +6226,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             attribute.packageName.isNullOrEmpty() || attribute.packageName != last.first || attribute.fieldId != last.second ||
             (afterLock && attribute.inputType != last.third) ||
             editorInputPolicy.field.scoped || EditorFieldPolicy.from(attribute).scoped ||
+            // #648 宿主在打字中间换了建议语言（同一个框换题、换课）：不算同一个会话接着打，
+            // 走完整流程把语言切过去；编码照重启输入的常规处理撤掉，不留在旧语言里。
+            // 挑不出可用方案被作废过的建议不算换语言（作废后会话本就沿用当前语言）：
+            // 宿主重设文字把同一份建议带回来时照常续接，别把打了一半的拼音撤掉（Codex 评审 P2）。
+            !editorInputPolicy.carriesHint(hint) ||
             EditorInfoClassifier.isSecretEditor(attribute) || EditorInfoClassifier.isTerminalEditor(attribute) ||
             state.inputTarget.isInternal || state.isVoiceMode || voiceRecordingStarted) return false
         val selStart = attribute.initialSelStart
@@ -6199,7 +6244,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             // 框里没有我们写的编码，宿主的初始光标可信：之后的编码、上屏从这里接着写。
             (ic as? TrackedInputConnection)?.memory?.started(selStart, selEnd, enabled = true)
             inlineComposition.selectionReported(selStart, selEnd, -1, -1)
-            continueFieldAfterRestart(attribute, restarting)
+            continueFieldAfterRestart(attribute, restarting, hint)
             FileLogger.w("InputLifecycle", "composition kept after restart: composing=${candidateState.value.isComposing} " +
                 "queued=${inputCommands.hasPendingCommands}")
             voiceHostCaretBefore = -1
@@ -6229,7 +6274,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             } finally { ic.endBatchEdit() }
         }.getOrDefault(false)
         if (!adopted) return false
-        continueFieldAfterRestart(attribute, restarting)
+        continueFieldAfterRestart(attribute, restarting, hint)
         // 只记长度与位置，不记文字内容。
         FileLogger.w("InputLifecycle", "inline composition resumed after restart: len=${code.length} " +
             "sel=$selStart/$selEnd at=${region.start}")
@@ -6237,9 +6282,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     /** 接着用上一个连接里的输入会话：只换成新连接的框属性，拼音、候选、队列都不动。 */
-    private fun continueFieldAfterRestart(attribute: EditorInfo, restarting: Boolean) {
+    private fun continueFieldAfterRestart(attribute: EditorInfo, restarting: Boolean, hint: EditorHintLocales.Hint? = null) {
         lastEditorIdentity = Triple(attribute.packageName, attribute.fieldId, attribute.inputType)
-        beginEditorField(attribute, restarting)
+        beginEditorField(attribute, restarting, hint)
         englishEditorReadCapability.clear()
         uiState.value = uiState.value.copy(cursorAnchor = null, editorBounds = null)
         updateHardwareKeyboardConnection()

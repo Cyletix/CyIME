@@ -694,8 +694,16 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         }
     }
 
-    /** 从 librime user.yaml 恢复方案选项（中/西、简/繁等），在切换方案后调用。 */
-    internal fun restorePersistedSchemaOptions() {
+    /**
+     * 从 librime user.yaml 恢复方案选项（中/西、简/繁等），在切换方案后调用。
+     * [applySessionOverride]：恢复完要不要紧接着把当前字段会话的 ascii（建议语言、密码
+     * 网址框的 override）应用进引擎。冷启动的恢复路径给 false 拆开走：先只载入持久值，好让挂起的
+     * 「进框前状态」补记录到刚载入的真实持久会话——引擎刚切完方案还停在 native 默认值，载入前
+     * 记的是默认值（Codex 评审 P2）；补记完再 [applySessionAsciiOverride] 盖上当前框的会话。
+     */
+    internal fun restorePersistedSchemaOptions() = restorePersistedSchemaOptions(applySessionOverride = true)
+
+    internal fun restorePersistedSchemaOptions(applySessionOverride: Boolean) {
         if (!RimeEngine.isInitialized()) return
         val schemaId = service.rimeEngine.getCurrentSchema()
         if (schemaId.isEmpty()) return
@@ -731,14 +739,24 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             service.rimeEngine.setOption("ascii_mode", true)
             persistSchemaOption("ascii_mode", true)
         }
-        service.editorInputPolicy.engineAsciiOverride()?.let { service.rimeEngine.setOption("ascii_mode", it) }
-        applyPunctuationWidth(service.rimeEngine.isAsciiMode())
+        if (applySessionOverride) applySessionAsciiOverride()
+        else applyPunctuationWidth(service.rimeEngine.isAsciiMode())
         // 切方案后 uiState 可能还没跟上，使用引擎刚刚切到的方案。
         applyCandidateOptions(scheme = scheme, persist = true)
         val rimeAsciiAfter = service.rimeEngine.isAsciiMode()
         if (rimeAsciiBefore != rimeAsciiAfter) {
             FileLogger.i(XimeInputMethodService.TAG, "restorePersistedSchemaOptions: ascii $rimeAsciiBefore -> $rimeAsciiAfter (ui=${service.uiState.value.isAsciiMode})")
         }
+    }
+
+    /**
+     * 把当前字段会话的 ascii（建议语言、密码网址框的 override）应用进引擎，标点宽度跟最终状态走。
+     * 冷启动恢复路径里它排在「进框前状态」补记之后（见 [restorePersistedSchemaOptions] 与
+     * [captureOriginalAfterRestoringPersistedOptions]）：补记要的是进框前的持久会话，得先记再盖。
+     */
+    internal fun applySessionAsciiOverride() {
+        service.editorInputPolicy.engineAsciiOverride()?.let { service.rimeEngine.setOption("ascii_mode", it) }
+        applyPunctuationWidth(service.rimeEngine.isAsciiMode())
     }
 
     /**

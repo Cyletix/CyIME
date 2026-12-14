@@ -1,6 +1,9 @@
 package com.kingzcheung.xime.service
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import com.kingzcheung.xime.rime.InputCommandQueue
+import com.kingzcheung.xime.settings.InputLanguage
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -110,5 +113,34 @@ class EditorEnginePreparationTest {
         val pass = onKeyDown.indexOf("passesInjectedShortcutToApp(")
         assertTrue(pass > 0)
         assertTrue(pass < onKeyDown.indexOf("keyRouter.handleKeyPress(key, isShifted"))
+    }
+
+    private fun editor(type: Int, id: Int = 1) = EditorInfo().apply {
+        inputType = type
+        fieldId = id
+        packageName = "fixture.invalid"
+    }
+
+    /** #648 评审跟进：冷启动补记的「进框前状态」按刚载入的持久会话记——载入持久选项、补记、盖上
+     *  建议的会话三步顺序钉死，记到的既不是引擎刚切完方案的 native 默认值，也不是建议自己的会话。 */
+    @Test fun coldStartCaptureRecordsTheRestoredSessionNotTheEngineDefaultOrTheHint() {
+        val session = EditorSessionInputPolicy()
+        // 保存的方案是英文会话（ascii_mode=true），引擎刚切完方案还停在 native 默认 false。
+        var engineAscii = false
+        session.begin(editor(InputType.TYPE_CLASS_TEXT), false, false, "rime_ice",
+            hint = EditorHintLocales.Hint(InputLanguage.JAPANESE, null), engineReady = false)
+        val order = mutableListOf<String>()
+        captureOriginalAfterRestoringPersistedOptions(session,
+            restorePersistedOptions = { engineAscii = true; order += "restore" },
+            engineAsciiMode = { order += "read"; engineAscii },
+            engineSchemaId = { "rime_ice" },
+            applySessionOverride = { engineAscii = false; order += "override" })
+        // 先载入、再按刚载入的持久值补记、最后盖建议的会话，一步都不能乱。
+        assertEquals(listOf("restore", "read", "override"), order)
+        // 离开建议框按补记恢复：保存的英文会话没被 native 默认值顶掉。
+        val restored = session.begin(editor(InputType.TYPE_CLASS_TEXT, 2), false, false, "rime_ice",
+            engineReady = true)
+        assertTrue(restored.isAsciiMode)
+        assertEquals("rime_ice", restored.currentSchemaId)
     }
 }
