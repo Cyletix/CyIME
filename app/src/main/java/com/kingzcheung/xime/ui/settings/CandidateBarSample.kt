@@ -63,6 +63,7 @@ import com.kingzcheung.xime.ui.keyboard.candidateDividerColor
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import com.kingzcheung.xime.ui.theme.keyboardBackground
 import com.kingzcheung.xime.ui.theme.resolveKeyboardPalette
+import androidx.compose.ui.res.stringResource
 
 /**
  * 「候选栏按钮」卡片里的小候选栏（11-24 他：做出来要和 11-23 的效果图一样）。效果图里是他键盘的真截图，
@@ -97,7 +98,7 @@ private fun rememberSampleLook(): SampleLook {
     }
 }
 
-private val SAMPLE_WORDS = listOf("测试", "测是", "侧视", "侧室", "策士", "测")
+private val SAMPLE_WORDS = listOf("测试", "测是", "侧视", "侧室", "策士", "测") // i18n-allow（示例候选词）
 
 @Composable
 private fun SampleStrip(look: SampleLook, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
@@ -252,13 +253,13 @@ internal fun CandidateModeCard(
                 com.kingzcheung.xime.ui.i18n.Text(name, style = MaterialTheme.typography.titleMedium,
                     color = if (selected) primary else onSurface, maxLines = 1)
                 // 11-25 他：默认适合三键导航；右侧收起也是给全面屏这种返回不好按的。两张全面屏的卡用后半句分开。
-                val tag = when (mode) {
-                    com.kingzcheung.xime.settings.CandidateRightKey.EXPAND -> "适合三键导航"
-                    com.kingzcheung.xime.settings.CandidateRightKey.CLOSE -> "适合全面屏手势"
-                    com.kingzcheung.xime.settings.CandidateRightKey.HIDE -> "适合全面屏，随时收键盘"
+                val tagRes = when (mode) {
+                    com.kingzcheung.xime.settings.CandidateRightKey.EXPAND -> R.string.settings_layout_mode_tag_expand
+                    com.kingzcheung.xime.settings.CandidateRightKey.CLOSE -> R.string.settings_layout_mode_tag_close
+                    com.kingzcheung.xime.settings.CandidateRightKey.HIDE -> R.string.settings_layout_mode_tag_hide
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    if (tag.isNotEmpty()) com.kingzcheung.xime.ui.i18n.Text(tag, style = MaterialTheme.typography.labelMedium,
+                    com.kingzcheung.xime.ui.i18n.Text(stringResource(tagRes), style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 androidx.compose.material3.RadioButton(selected = selected, onClick = null)
@@ -266,20 +267,20 @@ internal fun CandidateModeCard(
             when (mode) {
                 com.kingzcheung.xime.settings.CandidateRightKey.EXPAND -> {
                     CandidateBarSample(Icons.AutoMirrored.Filled.KeyboardArrowLeft, Icons.Filled.KeyboardArrowDown)
-                    CandidateModeCaption("左边 ‹", "取消输入、关掉联想")
-                    CandidateModeCaption("右边 ▾", "展开更多候选")
+                    CandidateModeCaption(R.string.settings_layout_caption_cancel_left, R.string.settings_layout_caption_cancel_what)
+                    CandidateModeCaption(R.string.settings_layout_caption_expand_right, R.string.settings_layout_caption_expand_what)
                 }
                 com.kingzcheung.xime.settings.CandidateRightKey.HIDE -> {
                     CandidateBarSample(Icons.AutoMirrored.Filled.KeyboardArrowLeft, Icons.Filled.KeyboardArrowDown)
-                    CandidateModeCaption("左边 ‹", "取消输入、关掉联想")
-                    CandidateModeCaption("右边 ⌄", "随时收起键盘")
-                    CandidateModeCaption("左右拉", "展开更多候选")
+                    CandidateModeCaption(R.string.settings_layout_caption_cancel_left, R.string.settings_layout_caption_cancel_what)
+                    CandidateModeCaption(R.string.settings_layout_caption_hide_right, R.string.settings_layout_caption_hide_what)
+                    CandidateModeCaption(R.string.settings_layout_caption_pull, R.string.settings_layout_caption_expand_what)
                 }
                 com.kingzcheung.xime.settings.CandidateRightKey.CLOSE -> {
                     CandidateBarSample(null, Icons.Filled.Close)
                     CandidateToolbarSample()
-                    CandidateModeCaption("右边 ×", "关候选、关联想，同一处再点收键盘")
-                    CandidateModeCaption("左右拉", "展开更多候选")
+                    CandidateModeCaption(R.string.settings_layout_caption_close_right, R.string.settings_layout_caption_close_what)
+                    CandidateModeCaption(R.string.settings_layout_caption_pull, R.string.settings_layout_caption_expand_what)
                 }
             }
         }
@@ -288,13 +289,13 @@ internal fun CandidateModeCard(
 
 /** 卡片里的一行说明：前面主题色的「左边 ‹」，后面说它干什么。 */
 @Composable
-private fun CandidateModeCaption(where: String, what: String) {
+private fun CandidateModeCaption(@androidx.annotation.StringRes whereRes: Int, @androidx.annotation.StringRes whatRes: Int) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.Top) {
         // 前半截至少 64dp，几行的说明对齐成一列（效果图）。
-        GlyphText(where, Modifier.widthIn(min = 64.dp), color = MaterialTheme.colorScheme.primary,
+        GlyphText(stringResource(whereRes), Modifier.widthIn(min = 64.dp), color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.width(12.dp))
-        GlyphText(what, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
+        GlyphText(stringResource(whatRes), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyLarge)
     }
 }

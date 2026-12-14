@@ -1,0 +1,487 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- KeyboardSettingsScaffold -->
+    <string name="settings_layout_scaffold_hide_keyboard">Hide keyboard</string>
+    <string name="settings_layout_scaffold_resize">Resize</string>
+    <string name="settings_layout_scaffold_arrange">Edit order</string>
+    <string name="settings_layout_scaffold_show">Show keyboard</string>
+    <string name="settings_layout_scaffold_select">Select CyIME</string>
+    <string name="settings_layout_scaffold_enable">Enable CyIME</string>
+
+    <!-- Keyboard layouts index -->
+    <string name="settings_layout_title">Keyboard layouts</string>
+    <string name="settings_layout_section">Layouts</string>
+    <string name="settings_layout_cat_qwerty_title">QWERTY</string>
+    <string name="settings_layout_cat_qwerty_summary">Mixed input, letter stagger, punctuation keys, split key</string>
+    <string name="settings_layout_cat_nine_title">9-key &amp; 14-key</string>
+    <string name="settings_layout_cat_nine_summary">Mixed input, flick letter picking, double-letter keys, kana hints</string>
+    <string name="settings_layout_cat_nine_summary_no_ja">Mixed input, flick letter picking, double-letter keys</string>
+    <string name="settings_layout_cat_glide_title">Glide typing</string>
+    <string name="settings_layout_cat_glide_summary">English, Chinese and 9-key glide typing</string>
+    <string name="settings_layout_symbols_section">Layouts &amp; symbols</string>
+    <string name="settings_layout_manage_title">Layouts</string>
+    <string name="settings_layout_manage_summary">Choose layouts for the switcher and edit custom ones</string>
+    <string name="settings_layout_per_orientation_title">Separate layouts for portrait and landscape</string>
+    <string name="settings_layout_per_orientation_summary">Landscape, portrait and each foldable screen keep their own layout</string>
+    <string name="settings_layout_key_editor_summary">Symbols and swipe actions on each key, corner hints with reversed directions, side rails and the number row</string>
+    <string name="settings_layout_punctuation_candidate_title">Commit top candidate on punctuation</string>
+    <string name="settings_layout_punctuation_candidate_summary">Tapping punctuation while typing enters the top candidate first</string>
+    <string name="settings_layout_paired_symbols_title">Type paired symbols</string>
+    <string name="settings_layout_paired_symbols_summary">Typing an opening bracket or quote adds the closing one</string>
+    <string name="settings_layout_digit_punctuation_title">Half-width punctuation after digits</string>
+    <string name="settings_layout_digit_punctuation_summary">Commit half-width . or , after digits and convert to full-width before non-digits; when off, commit as-is and one Backspace converts to half-width</string>
+    <string name="settings_layout_emoji_return_title">Return after picking an emoji</string>
+    <string name="settings_layout_emoji_return_summary">Go back to typing after one emoji</string>
+    <string name="settings_layout_enter_sends_title">Enter sends</string>
+    <string name="settings_layout_enter_sends_summary_on">Tap to send in supported apps. Hold for a new line.</string>
+    <string name="settings_layout_enter_sends_summary_off">Enter for a new line, !@# + Enter to send.</string>
+    <string name="settings_layout_split_section">Split &amp; key width</string>
+    <string name="settings_layout_split_title">Split keyboard</string>
+    <string name="settings_layout_split_summary">Split QWERTY and 14-key into two halves and 9-key into numbers and letters; not in portrait, except unfolded foldables</string>
+    <string name="settings_layout_split_right_g_title">G key on the right half too</string>
+    <string name="settings_layout_split_right_g_summary">Adds a G key to the right half when split</string>
+    <string name="settings_layout_split_right_g_locked">Available after turning on “Split keyboard” above</string>
+    <string name="settings_layout_fill_blank_title">Fill empty space</string>
+    <string name="settings_layout_fill_blank_summary">Fill the split gap and side margins with the keyboard background</string>
+    <string name="settings_layout_wide_keys_title">Wider keys</string>
+    <string name="settings_layout_wide_keys_summary">Narrower margins and gaps for wider keys</string>
+    <string name="settings_layout_even_merged_title">Even merged keys</string>
+    <string name="settings_layout_even_merged_summary">More even key widths on 14-key and other merged layouts</string>
+    <string name="settings_layout_even_merged_locked">Available when “Split keyboard” is off</string>
+    <string name="settings_layout_zhuyin_aligned_title">Aligned Zhuyin rows</string>
+    <string name="settings_layout_zhuyin_aligned_summary">Zhuyin keys align in columns, ㄦ and Delete move to the bottom row; off gives the Daqian stagger</string>
+    <string name="settings_layout_size_section">Size &amp; position</string>
+    <string name="settings_layout_resize_summary">Height, width, floating, transparency</string>
+    <string name="settings_layout_bottom_gap_title">Bottom margin calibration</string>
+    <string name="settings_layout_bottom_gap_summary">Adjust the height of the bottom row</string>
+    <string name="settings_layout_arrange_summary">What goes in the toolbar and menu, and in what order</string>
+    <string name="settings_layout_number_section">Number pad</string>
+    <string name="settings_layout_number_auto_title">Number pad for number fields</string>
+    <string name="settings_layout_number_auto_summary">Open the number pad in phone number and code fields</string>
+    <string name="settings_layout_number_order_title">Number positions</string>
+    <string name="settings_layout_number_order_summary">Whether the top row of the number pad is 1 2 3 or 7 8 9</string>
+    <string name="settings_layout_number_order_top123">1 2 3 on top</string>
+    <string name="settings_layout_number_order_top789">7 8 9 on top</string>
+    <string name="settings_layout_number_side_rail_title">Left column symbols</string>
+    <string name="settings_layout_number_side_rail_summary">Symbols in the left column of the number pad</string>
+    <string name="settings_layout_number_row_title">Number row</string>
+    <string name="settings_layout_number_row_summary">Add a row of digits above the letters on QWERTY and 14-key</string>
+    <string name="settings_layout_number_row_height_title">Number row as tall as letters</string>
+    <string name="settings_layout_number_row_height_summary">When off, the number row is a bit shorter. Keyboard height stays the same</string>
+    <string name="settings_layout_digit_phrases_title">Numbers give phrases</string>
+    <string name="settings_layout_digit_phrases_summary">Typing digits suggests matching entries from “My phrases”</string>
+    <string name="settings_layout_english_phrases_title">Phrases in English</string>
+    <string name="settings_layout_english_phrases_summary">Typing a phrase code in English suggests the entry from “My phrases”</string>
+    <string name="settings_layout_number_history_title">Suggest frequent numbers</string>
+    <string name="settings_layout_number_history_summary">Suggest long numbers you\'ve typed before</string>
+
+    <!-- Sub-pages -->
+    <string name="settings_layout_page_bottom_gap">Bottom margin calibration</string>
+    <string name="settings_layout_page_bottom_gap_summary">Adjust the height of the bottom row</string>
+    <string name="settings_layout_page_candidates">Candidates</string>
+    <string name="settings_layout_page_candidates_summary">Font size, annotations, buttons, input display</string>
+    <string name="settings_layout_page_gestures">Keys &amp; gestures</string>
+    <string name="settings_layout_page_gestures_summary">Corner hints, Delete, Space, cursor</string>
+    <string name="settings_layout_page_key_tips">Key tips</string>
+    <string name="settings_layout_page_key_tips_summary">Tips for Shift, Ctrl, Space and Delete</string>
+
+    <!-- Candidates page -->
+    <string name="settings_layout_candidates_pinyin_section">Pinyin</string>
+    <string name="settings_layout_candidates_code_title">Code display</string>
+    <string name="settings_layout_candidates_code_summary">Where uncommitted input is shown</string>
+    <string name="settings_layout_candidates_code_in_box">In the text field</string>
+    <string name="settings_layout_candidates_code_in_bar">In the candidate bar</string>
+    <string name="settings_layout_candidates_preedit_bar_title">Show pinyin edit bar</string>
+    <string name="settings_layout_candidates_preedit_bar_summary">Shows pinyin while typing; some schemes let you tap to edit it</string>
+    <string name="settings_layout_candidates_style_title">Pinyin position</string>
+    <string name="settings_layout_candidates_style_bubble">Bubble</string>
+    <string name="settings_layout_candidates_style_bubble_desc">Floats above the keyboard and can cover part of the text field</string>
+    <string name="settings_layout_candidates_style_tab">Small tab</string>
+    <string name="settings_layout_candidates_style_tab_desc">On the keyboard\'s top edge, as wide as the pinyin; doesn\'t cover the text field</string>
+    <string name="settings_layout_candidates_style_block">Block</string>
+    <string name="settings_layout_candidates_style_block_desc">Taller than the small tab with larger text; doesn\'t cover the text field</string>
+    <string name="settings_layout_candidates_style_strip">Full row</string>
+    <string name="settings_layout_candidates_style_strip_desc">The keyboard grows one row for the pinyin, as part of the keyboard</string>
+    <string name="settings_layout_candidates_align_title">Pinyin alignment</string>
+    <string name="settings_layout_candidates_align_left">Left</string>
+    <string name="settings_layout_candidates_align_center">Center</string>
+    <string name="settings_layout_candidates_align_right">Right</string>
+    <string name="settings_layout_candidates_line_corrected_title">Show corrected pinyin</string>
+    <string name="settings_layout_candidates_line_corrected_summary">When the first candidate comes from a correction, the pinyin shows the corrected reading with changed letters in red; off shows the letters as typed</string>
+    <string name="settings_layout_candidates_bubble_opacity_title">Pinyin bubble opacity: <xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_layout_candidates_bubble_opacity_plain">Pinyin bubble opacity</string>
+    <string name="settings_layout_candidates_bubble_opacity_hint">Lower is more transparent</string>
+    <string name="settings_layout_candidates_tones_title">Show tones on pinyin</string>
+    <string name="settings_layout_candidates_tones_summary">Tones from the first candidate, e.g. jiù\'shì\'zhè\'yàng; display only</string>
+    <string name="settings_layout_candidates_correction_marks_title">Show correction marks</string>
+    <string name="settings_layout_candidates_correction_marks_summary">Show the corrected pinyin next to corrected candidates</string>
+    <string name="settings_layout_candidates_style_section">Candidate style</string>
+    <string name="settings_layout_candidates_text_size_title">Candidate text size</string>
+    <string name="settings_layout_candidates_text_size_tall_note">Above 22 the candidate bar gets taller</string>
+    <string name="settings_layout_candidates_weight_title">Emphasize selected candidate</string>
+    <string name="settings_layout_candidates_weight_summary">Turn off to highlight with the background only</string>
+    <string name="settings_layout_candidates_spacing_title">Wider candidate spacing</string>
+    <string name="settings_layout_candidates_spacing_summary">More space between candidates, with a divider</string>
+    <string name="settings_layout_candidates_page_size_title">Candidates per page</string>
+    <string name="settings_layout_candidates_page_size_screen">One screen</string>
+    <string name="settings_layout_candidates_page_size_count"><xliff:g id="count">%1$d</xliff:g></string>
+    <string name="settings_layout_candidates_page_size_swipe_note">When swipe-to-expand is on, the bar width sets the page size; drag past the end to expand. Turn it off to set a page size.</string>
+    <string name="settings_layout_candidates_page_size_note">Takes effect next time you type</string>
+    <string name="settings_layout_candidates_buttons_section">Candidate bar buttons</string>
+    <string name="settings_layout_mode_tag_expand">Suits 3-button navigation</string>
+    <string name="settings_layout_mode_tag_close">Suits gesture navigation</string>
+    <string name="settings_layout_mode_tag_hide">Suits gestures; hide any time</string>
+    <string name="settings_layout_caption_cancel_left">Left ‹</string>
+    <string name="settings_layout_caption_cancel_what">Cancel input, close predictions</string>
+    <string name="settings_layout_caption_expand_right">Right ▾</string>
+    <string name="settings_layout_caption_expand_what">Show more candidates</string>
+    <string name="settings_layout_caption_hide_right">Right ⌄</string>
+    <string name="settings_layout_caption_hide_what">Hide the keyboard any time</string>
+    <string name="settings_layout_caption_pull">Pull sideways</string>
+    <string name="settings_layout_caption_close_right">Right ×</string>
+    <string name="settings_layout_caption_close_what">Close candidates or predictions; tap the same spot again to hide the keyboard</string>
+    <string name="settings_layout_swipe_expand_title">Swipe to expand candidates</string>
+    <string name="settings_layout_swipe_expand_summary">Drag past the end to expand. Swipe left or right to collapse</string>
+    <string name="settings_layout_swipe_expand_locked">“<xliff:g id="mode">%1$s</xliff:g>” only supports swipe to expand. Switch to “Default” to turn this off.</string>
+    <string name="settings_layout_swipe_distance_title">Swipe-to-expand distance</string>
+    <string name="settings_layout_swipe_distance_summary">Pull distance to expand or collapse; smaller is more sensitive, larger avoids accidental triggers</string>
+    <string name="settings_layout_drag_edit_title">Drag to reselect part of a sentence</string>
+    <string name="settings_layout_drag_edit_summary">For a top candidate of at least 5 characters, hold and drag horizontally to reselect a segment; hold without dragging to pin or delete. On 26-key, 14-key and custom layouts, swipe up then sideways to edit a character; after entering full nine-key pinyin, swipe up for homophones, tap the sentence to confirm, or Backspace to cancel.</string>
+    <string name="settings_layout_cancel_key_title">Show ‹ cancel key</string>
+    <string name="settings_layout_cancel_cross_title">Close predictions with ⊗</string>
+    <string name="settings_layout_cancel_cross_summary">Tap ⊗ on the left to dismiss predictions; it remains visible when the cancel key is hidden</string>
+    <string name="settings_layout_right_key_note">Off by default. The ▾ button remains visible when enabled.</string>
+    <string name="settings_layout_notes_section">Notes</string>
+    <string name="settings_layout_comment_mode_title">Candidate notes</string>
+    <string name="settings_layout_comment_mode_summary">Auto: show when there\'s room, hide when narrow</string>
+    <string name="settings_layout_comment_auto">Auto</string>
+    <string name="settings_layout_comment_show">Show</string>
+    <string name="settings_layout_comment_hide">Hide</string>
+    <string name="settings_layout_wubi_hints_title">Show Wubi codes for handwriting candidates</string>
+    <string name="settings_layout_wubi_hints_summary">With Wubi, handwriting candidates show Wubi codes</string>
+    <string name="settings_layout_comment_content_title">Candidate note content</string>
+    <string name="settings_layout_comment_content_summary">Gloss: English for Chinese candidates, Chinese for English. Aux code: shape-code table or scheme hints</string>
+    <string name="settings_layout_comment_content_pinyin">Pinyin</string>
+    <string name="settings_layout_comment_content_gloss">Meanings</string>
+    <string name="settings_layout_comment_content_aux">Auxiliary code</string>
+    <string name="settings_layout_comment_aux_current">Annotating candidate codes with “<xliff:g id="shape">%1$s</xliff:g>”; switch in “Aux codes → Shape-code table”</string>
+    <string name="settings_layout_comment_aux_none">Without a built-in shape-code table, the scheme\'s own hints (helpcode / hint) stay; you can also pick Ziranma or Flypy in “Aux codes → Shape-code table”</string>
+
+    <!-- Keys and gestures page -->
+    <string name="settings_layout_gestures_corner_section">Hints &amp; hold</string>
+    <string name="settings_layout_gestures_corner_jump_title">Key hints, swipe actions, reversed directions</string>
+    <string name="settings_layout_gestures_corner_jump_detail">How hints are typed, reversed swipe directions, 26-key and 9-key swipe actions, and what shows on keys are all in “Customize keys”</string>
+    <string name="settings_layout_gestures_delete_title">Delete key</string>
+    <string name="settings_layout_gestures_cursor_title">Cursor &amp; space</string>
+    <string name="settings_layout_gestures_edge_title">Screen edges</string>
+    <string name="settings_layout_gestures_timing_title">Timing &amp; distance</string>
+    <string name="settings_layout_gestures_timing_summary">Space and language-key hold time, cursor sensitivity</string>
+    <string name="settings_layout_gestures_guide_section">Guide</string>
+    <string name="settings_layout_gestures_key_tips_title">Key tips</string>
+    <string name="settings_layout_gestures_key_tips_summary">Tips for Shift, Ctrl, Space and Delete</string>
+
+    <!-- Bottom margin calibration -->
+    <string name="settings_layout_bottom_section">Fixed keyboard</string>
+    <string name="settings_layout_bottom_position_title">Bottom position</string>
+    <string name="settings_layout_bottom_position_auto">Auto</string>
+    <string name="settings_layout_bottom_position_auto_desc">Leaves room by device and navigation buttons without extra height</string>
+    <string name="settings_layout_bottom_position_flush">Flush to the bottom</string>
+    <string name="settings_layout_bottom_position_flush_desc">The keyboard sits at the very bottom</string>
+    <string name="settings_layout_bottom_position_keep_buttons">Keep nav buttons</string>
+    <string name="settings_layout_bottom_position_keep_buttons_desc">Leaves room for the navigation buttons</string>
+    <string name="settings_layout_bottom_margin_zero">Bottom margin 0 dp</string>
+    <string name="settings_layout_bottom_raise">Raised <xliff:g id="dp">%2$d</xliff:g> dp from “<xliff:g id="position">%1$s</xliff:g>”</string>
+    <string name="settings_layout_bottom_lower"><xliff:g id="dp">%2$d</xliff:g> dp lower than “<xliff:g id="position">%1$s</xliff:g>”</string>
+    <string name="settings_layout_bottom_note">Adjust keyboard spacing here. Your phone controls the system navigation buttons.</string>
+    <string name="settings_layout_bottom_lower_action">Lower</string>
+    <string name="settings_layout_bottom_raise_action">Raise</string>
+    <string name="settings_layout_bottom_diag_title">Bottom diagnostics</string>
+    <string name="settings_layout_bottom_diag_summary">If the bottom row is covered or there\'s a gap, copy this line and send it to the author</string>
+
+    <!-- Keyboard switch bar -->
+    <string name="settings_layout_menu_title">Keyboard switch bar</string>
+    <string name="settings_layout_menu_switch_language">Switch language</string>
+    <string name="settings_layout_menu_keep_one">Keep at least one layout</string>
+    <string name="settings_layout_menu_loading">Reading layouts…</string>
+    <string name="settings_layout_menu_empty">Enable an input scheme for this language to see available layouts.</string>
+    <string name="settings_layout_menu_note">Enabled layouts appear in the switcher; long-press to reorder.</string>
+    <string name="settings_layout_menu_installed">Installed schemes</string>
+    <string name="settings_layout_menu_read_failed">Can\'t read available layouts: <xliff:g id="reason">%1$s</xliff:g></string>
+
+    <!-- Layout manager activity -->
+    <string name="settings_layout_manager_title">Layouts</string>
+    <string name="settings_layout_manager_edit_title">Edit layout</string>
+    <string name="settings_layout_manager_new">New layout</string>
+    <string name="settings_layout_manager_qwerty_row">QWERTY</string>
+    <string name="settings_layout_manager_qwerty_detail">Fixed letter order · symbols shared by all input schemes</string>
+    <string name="settings_layout_manager_edit_symbols">Edit symbols</string>
+    <string name="settings_layout_manager_mine_section">My layouts</string>
+    <string name="settings_layout_manager_empty">No custom layouts yet. Tap + to create one</string>
+    <string name="settings_layout_manager_copy_suffix"> copy</string>
+    <string name="settings_layout_manager_import_section">Imported schemes on merged keys</string>
+    <string name="settings_layout_manager_exact_swipe_title">Exact letter pick by swiping</string>
+    <string name="settings_layout_manager_exact_swipe_summary">Imported schemes (e.g. Wanxiang Pro) on merged-key layouts: swiping picks exactly the shown letter. Deploying takes longer and aux-code schemes may need extra minutes; off, both taps and swipes search any letter on the key. Built-in Pinyin and double Pinyin are unaffected</string>
+    <string name="settings_layout_manager_applying">Applying changes</string>
+    <string name="settings_layout_manager_apply_failed">Can\'t apply: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_layout_manager_note">Change key order and width while keeping the dictionary. Single-letter layouts work with English direct input, English words and Japanese romaji.</string>
+    <string name="settings_layout_manager_read_failed">Can\'t read layout: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_layout_manager_name_section">Layout name</string>
+    <string name="settings_layout_manager_arrange_section">Key arrangement</string>
+    <string name="settings_layout_manager_arrange_hint">Hold a letter key for 0.3 s and drag to move it. Tap to resize, merge or split.</string>
+    <string name="settings_layout_manager_merged_hint">Swipe left on a merged key for its first letter, right for its second. You can turn this off in “Keys &amp; gestures”.</string>
+    <string name="settings_layout_manager_width_hint">Other keys in the row get narrower.</string>
+    <string name="settings_layout_manager_side_width_hint">Shift and Backspace can be resized separately; they follow the scheme and screen width by default.</string>
+    <string name="settings_layout_manager_swap_failed">Swapping across rows needs keys of the same width; split merged keys first.</string>
+    <string name="settings_layout_manager_semicolon_title">Show semicolon key on middle row</string>
+    <string name="settings_layout_manager_semicolon_summary">Add a semicolon key to the middle row; long-press to drag it elsewhere</string>
+    <string name="settings_layout_manager_merge_action">Merge with right</string>
+    <string name="settings_layout_manager_split_action">Split</string>
+    <string name="settings_layout_manager_reset_action">Reset position</string>
+    <string name="settings_layout_manager_key_width">“<xliff:g id="key">%1$s</xliff:g>” key width</string>
+    <string name="settings_layout_manager_key_width_auto">Auto</string>
+    <string name="settings_layout_manager_key_width_value"><xliff:g id="value">%1$s</xliff:g> cells</string>
+    <string name="settings_layout_manager_narrow">Narrow</string>
+    <string name="settings_layout_manager_wide">Wide</string>
+    <string name="settings_layout_manager_accent_section">Key highlight</string>
+    <string name="settings_layout_manager_accent_vowels">Highlight vowels A E I O U</string>
+    <string name="settings_layout_manager_accent_moved">Highlight moved letters</string>
+    <string name="settings_layout_manager_accent_note">When on, those letters and their keys use the theme\'s accent color. With both off, keys use the normal color. Spare slots aren\'t shown on the keyboard. A semicolon key is only added when “Show semicolon key on middle row” is on.</string>
+    <string name="settings_layout_manager_saving">Saving layout…</string>
+    <string name="settings_layout_manager_saved">Saved</string>
+    <string name="settings_layout_manager_save_busy">Saving…</string>
+    <string name="settings_layout_manager_save_action">Save layout</string>
+    <string name="settings_layout_manager_save_failed">Save failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_layout_manager_discard_title">Discard unsaved changes?</string>
+    <string name="settings_layout_manager_discard_action">Discard</string>
+    <string name="settings_layout_manager_delete_title">Delete custom layout?</string>
+    <string name="settings_layout_manager_delete_body">Delete only this layout and keep dictionaries and learning history. If in use, switch to Chinese 26-key.</string>
+    <string name="settings_layout_manager_deleted">Layout deleted</string>
+    <string name="settings_layout_manager_delete_failed">Delete failed: <xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_layout_manager_row_detail"><xliff:g id="keys">%1$d</xliff:g> keys · <xliff:g id="letters">%2$d</xliff:g> letters moved</string>
+    <string name="settings_layout_manager_backspace">Backspace</string>
+    <string name="settings_layout_manager_more">More</string>
+    <string name="settings_layout_manager_copy_action">Copy</string>
+    <string name="settings_layout_manager_cd_resize"><xliff:g id="key">%1$s</xliff:g>; tap to resize</string>
+    <string name="settings_layout_manager_cd_spare">Spare slot, hold to drag</string>
+    <string name="settings_layout_manager_cd_key">Key <xliff:g id="key">%1$s</xliff:g>, hold to drag</string>
+    <string name="settings_layout_manager_empty_slot">Empty</string>
+    <string name="settings_layout_manager_drag_hint"><xliff:g id="from">%1$s</xliff:g> → <xliff:g id="to">%2$s</xliff:g></string>
+    <string name="settings_layout_manager_drag_target">drag to a key</string>
+
+    <!-- Keyboard size & position / toolbar order -->
+    <string name="settings_layout_resize_page_title">Keyboard size &amp; position</string>
+    <string name="settings_layout_arrange_page_title">Toolbar &amp; menu order</string>
+    <string name="settings_layout_resize_lock_title">Lock floating keyboard position and size</string>
+    <string name="settings_layout_resize_lock_summary">Can\'t move or resize when locked; long-press the bottom bar to unlock</string>
+    <string name="settings_layout_arrange_inline_title">Edit directly in the menu</string>
+    <string name="settings_layout_arrange_inline_summary">Rearrange and show or hide buttons right in the open menu</string>
+    <string name="settings_layout_arrange_bottom_row_title">Bottom keyboard buttons</string>
+    <string name="settings_layout_arrange_bottom_row_summary">Shown below the keyboard only in portrait with a docked keyboard; in landscape, floating, or on short screens the buttons go into the menu</string>
+    <string name="settings_layout_resize_hint">Tap “Resize”, drag the edges, then tap “Confirm”.</string>
+    <string name="settings_layout_arrange_hint">Tap “Edit order”, drag buttons, then tap ✓ to save. To push a few buttons to one side, fill the other slots with “Blank”.</string>
+
+    <!-- 26-key page -->
+    <string name="settings_layout_qwerty_case_section">Case</string>
+    <string name="settings_layout_qwerty_caps_title">Auto-capitalize</string>
+    <string name="settings_layout_qwerty_caps_summary">Capitalize the first letter of sentences on English and similar keyboards</string>
+    <string name="settings_layout_qwerty_mixed_section">Mixed input</string>
+    <string name="settings_layout_qwerty_mixed_title">Mixed Chinese–English</string>
+    <string name="settings_layout_qwerty_mixed_summary">Enter Chinese and English together in full or double pinyin. When off, only common English terms such as ok, bug and bilibili are offered.</string>
+    <string name="settings_layout_qwerty_arrange_section">Key arrangement &amp; separators</string>
+    <string name="settings_layout_qwerty_stagger_title">Staggered letter rows</string>
+    <string name="settings_layout_qwerty_stagger_summary">How the three letter rows are staggered</string>
+    <string name="settings_layout_qwerty_stagger_auto">Auto by size</string>
+    <string name="settings_layout_qwerty_stagger_physical">Physical</string>
+    <string name="settings_layout_qwerty_stagger_phone">Phone</string>
+    <string name="settings_layout_qwerty_stagger_custom">Custom</string>
+    <string name="settings_layout_qwerty_stagger_left">Left</string>
+    <string name="settings_layout_qwerty_stagger_align">S aligns with Z</string>
+    <string name="settings_layout_qwerty_stagger_right">Right</string>
+    <string name="settings_layout_qwerty_semicolon_title">Show semicolon key on middle row</string>
+    <string name="settings_layout_qwerty_semicolon_summary_scheme">Enabled by default for schemes like Microsoft double Pinyin that use ; for ing; turning it off moves ing onto Shift (row stagger is locked to aligned when both rows have 10 keys)</string>
+    <string name="settings_layout_qwerty_semicolon_summary_plain">Add a semicolon key to the right of L (both top and middle rows have 10 keys, locking row stagger to aligned; usable for punctuation, Microsoft double Pinyin, or aux-code guiding)</string>
+    <string name="settings_layout_qwerty_stagger_lock_scheme">Current double-pinyin scheme enables the middle-row semicolon key by default; top and middle rows both have 10 keys, so row stagger is locked to aligned</string>
+    <string name="settings_layout_qwerty_stagger_lock_manual">“Show semicolon key on middle row” is enabled; top and middle rows both have 10 keys, so row stagger is locked to aligned</string>
+    <string name="settings_layout_qwerty_space_punct_title">Punctuation beside space</string>
+    <string name="settings_layout_qwerty_space_punct_summary">Punctuation keys on either side of Space</string>
+    <string name="settings_layout_qwerty_comma_title">Comma key left of space</string>
+    <string name="settings_layout_qwerty_comma_summary">When off, space extends to the left.</string>
+    <string name="settings_layout_qwerty_period_title">Period key right of space</string>
+    <string name="settings_layout_qwerty_period_summary">When on, space gives up one key width.</string>
+    <string name="settings_layout_qwerty_swap_title">Swap 123 and !@#</string>
+    <string name="settings_layout_qwerty_swap_summary">123 on the left and !@# on the right; the symbol and number pages follow</string>
+    <string name="settings_layout_qwerty_bottom_swipe_title">Bottom-row punctuation always swipes up</string>
+    <string name="settings_layout_qwerty_bottom_swipe_summary">Punctuation keys next to Space always swipe up for their hint symbol</string>
+    <string name="settings_layout_qwerty_comma_split_title">Comma key separator</string>
+    <string name="settings_layout_qwerty_comma_split_summary">While typing Pinyin, <xliff:g id="direction">%1$s</xliff:g> on the comma key inserts the \' separator</string>
+    <string name="settings_layout_qwerty_shift_split_title">Shift key separator</string>
+    <string name="settings_layout_qwerty_shift_split_summary">Shift becomes the syllable separator while typing Pinyin</string>
+    <string name="settings_layout_qwerty_shift_lock_title">Tap Shift to lock uppercase</string>
+    <string name="settings_layout_qwerty_shift_lock_summary_on">Tap once to lock uppercase and again for lowercase</string>
+    <string name="settings_layout_qwerty_shift_lock_summary_off">Tap to capitalize the next letter or double-tap to lock uppercase</string>
+    <string name="settings_layout_qwerty_long_vowel_title">Long vowel key</string>
+    <string name="settings_layout_qwerty_long_vowel_summary">The key that types ー on the Japanese QWERTY keyboard</string>
+    <string name="settings_layout_long_vowel_l">L key</string>
+    <string name="settings_layout_long_vowel_separate">Separate key right of L</string>
+    <string name="settings_layout_long_vowel_shift">Replaces Shift</string>
+
+    <!-- 9-key &amp; 14-key page -->
+    <string name="settings_layout_nine_mixed_section">14-key mixed input</string>
+    <string name="settings_layout_nine_mixed_summary">Mixed sentences are supported on 14 keys but not nine keys. When off, both layouts offer only common English terms such as ok, bug and bilibili.</string>
+    <string name="settings_layout_nine_section">9-key keys</string>
+    <string name="settings_layout_nine_merge_zero_title">Remove the 0 key, taller Enter</string>
+    <string name="settings_layout_nine_merge_zero_summary">Applies to 9-key and stroke; no “Next” key, and <xliff:g id="zero">%1$s</xliff:g></string>
+    <string name="settings_layout_zero_on_enter">0 moves to <xliff:g id="direction">%1$s</xliff:g> on Enter</string>
+    <string name="settings_layout_zero_on_numpad">0 stays on the number pad</string>
+    <string name="settings_layout_nine_space_zero_title">Swipe up on Space for 0</string>
+    <string name="settings_layout_nine_space_zero_summary_merge">Swipe up on the 9-key Space to type 0</string>
+    <string name="settings_layout_nine_space_zero_summary_keep">Swipe up on the 9-key Space to type 0; the 0 key becomes “→”, which moves the cursor when there are no candidates</string>
+    <string name="settings_layout_nine_stroke_section">Stroke keys</string>
+    <string name="settings_layout_stroke_glyph_title">Stroke codes as 一丨丿丶乛</string>
+    <string name="settings_layout_stroke_glyph_summary">Show stroke codes as strokes instead of hspnz</string>
+    <string name="settings_layout_nine_gesture_section">9-key gestures</string>
+    <string name="settings_layout_nine_flick_title">Flick to choose letters</string>
+    <string name="settings_layout_nine_flick_summary">Slide to pick a letter; hold to type the digit</string>
+    <string name="settings_layout_nine_key_editor_jump_title">9-key swipe actions &amp; left rail symbols</string>
+    <string name="settings_layout_nine_key_editor_jump_detail">Swipe up/down actions on keys 1–9, left rail symbols and reversed swipe directions are all in “Customize keys”</string>
+    <string name="settings_layout_nine_drag_title">Distance to drag onto candidates</string>
+    <string name="settings_layout_nine_drag_distance_title">Distance to drag onto candidates: <xliff:g id="percent">%1$d</xliff:g>%% of the keyboard</string>
+    <string name="settings_layout_nine_drag_disabled">The 0 key is removed, so this has no effect</string>
+    <string name="settings_layout_nine_drag_summary">Select a candidate after dragging “Next” beyond this distance</string>
+    <string name="settings_layout_nine_double_section">Double-letter keys</string>
+    <string name="settings_layout_nine_double_title">Swipe left/right to choose the letter</string>
+    <string name="settings_layout_nine_double_summary">On two-letter keys, swipe left or right to type that letter</string>
+    <string name="settings_layout_nine_slide_note">Letter-pick and flick distance, hint and action swipe distance are all set in “Keys &amp; gestures › Keyboard swipes”.</string>
+    <string name="settings_layout_nine_slide_jump">Keys &amp; gestures › Keyboard swipes</string>
+    <string name="settings_layout_nine_flick_disc_title">Flick &amp; kana hints</string>
+    <string name="settings_layout_nine_flick_disc_title_no_ja">Flick hints</string>
+
+    <!-- Glide typing page -->
+    <string name="settings_layout_glide_section">Layout</string>
+    <string name="settings_layout_glide_en_title">English glide typing</string>
+    <string name="settings_layout_glide_en_summary">Glide across letters to type whole English words</string>
+    <string name="settings_layout_glide_zh_title">Chinese glide typing</string>
+    <string name="settings_layout_glide_zh_summary">Glide across Pinyin letters to type Chinese words</string>
+    <string name="settings_layout_glide_t9_title">9-key glide typing</string>
+    <string name="settings_layout_glide_t9_summary">Swipe across 9-key keys in one stroke to type words; hints on keys 2–9 switch to long-press</string>
+    <string name="settings_layout_glide_options_section">Options</string>
+    <string name="settings_layout_glide_preview_title">Show words live while gliding</string>
+    <string name="settings_layout_glide_preview_summary">Show the recognized word while gliding</string>
+    <string name="settings_layout_glide_preview_locked">Turn on any glide typing mode first</string>
+    <string name="settings_layout_glide_delete_title">Delete Chinese glide one character at a time</string>
+    <string name="settings_layout_glide_delete_summary">Delete removes one glided character at a time</string>
+    <string name="settings_layout_glide_contribute_section">Contribute</string>
+    <string name="settings_layout_glide_cross_note">Glide typing is in “Keyboard layouts › Glide typing”. Split: “Keyboard layouts”. Keys and hints: “Keyboard layouts › Customize keys”. Cursor: “Keys &amp; gestures”. Font size: “Theme &amp; appearance › Key label size”. Typo correction and fuzzy Pinyin: “Languages &amp; schemes › Chinese input”.</string>
+    <string name="settings_layout_input_cross_note">Split: “Keyboard layouts”. Keys and hints: “Keyboard layouts › Customize keys”. Cursor: “Keys &amp; gestures”. Font size: “Theme &amp; appearance › Key label size”. Typo correction and fuzzy Pinyin: “Languages &amp; schemes › Chinese input”.</string>
+    <string name="settings_layout_cross_glide">Keyboard layouts › Glide typing</string>
+    <string name="settings_layout_cross_key_font">Theme &amp; appearance › Key label size</string>
+    <string name="settings_layout_cross_chinese_input">Languages &amp; schemes › Chinese input</string>
+
+    <!-- Pinyin correction / fuzzy pinyin -->
+    <string name="settings_layout_typo_section">Pinyin correction</string>
+    <string name="settings_layout_typo_transposition">Transposition</string>
+    <string name="settings_layout_typo_extra">Extra letter</string>
+    <string name="settings_layout_typo_omission">Omission</string>
+    <string name="settings_layout_typo_lead_never">Never first</string>
+    <string name="settings_layout_typo_lead_careful_more">Very conservative</string>
+    <string name="settings_layout_typo_lead_careful">Conservative</string>
+    <string name="settings_layout_typo_lead_standard">Standard</string>
+    <string name="settings_layout_typo_lead_eager">Eager</string>
+    <string name="settings_layout_typo_digit_strict">Fewer</string>
+    <string name="settings_layout_typo_digit_standard">Standard</string>
+    <string name="settings_layout_typo_digit_loose">More</string>
+    <string name="settings_layout_typo_section_note">Suggest the intended word when you mistype; your own input stays in the list</string>
+    <string name="settings_layout_typo_neighbor_title">Neighbor-key correction</string>
+    <string name="settings_layout_typo_neighbor_summary">Get the intended word when you hit a neighboring key</string>
+    <string name="settings_layout_typo_neighbor_locked">Turn on “Neighbor-key correction” first</string>
+    <string name="settings_layout_typo_strength_title">Neighbor-key correction strength</string>
+    <string name="settings_layout_typo_strength_note">More conservative means corrections take first place less often</string>
+    <string name="settings_layout_typo_double_title">Shuangpin neighbor-key correction</string>
+    <string name="settings_layout_typo_double_summary">Get the intended word when you hit a neighboring key in Shuangpin</string>
+    <string name="settings_layout_typo_only_full">Only for 26-key full Pinyin, double Pinyin and 14-key</string>
+    <string name="settings_layout_typo_only_any">Only for 26-key full Pinyin, double Pinyin, 9-key and 14-key</string>
+    <string name="settings_layout_typo_transposition_note">Get the intended word when two letters are swapped, e.g. shenem → 什么</string>
+    <string name="settings_layout_typo_extra_note">Get the intended word with an extra key, e.g. woomen → 我们</string>
+    <string name="settings_layout_typo_omission_note">Get the intended word with a missing letter, e.g. chengong → 成功</string>
+    <string name="settings_layout_typo_t9_title">Correct T9 typos as you type</string>
+    <string name="settings_layout_typo_t9_summary">Corrects neighboring and doubled keys without pausing</string>
+    <string name="settings_layout_typo_t9_slow">; typing about <xliff:g id="ms">%1$d</xliff:g> ms slower</string>
+    <string name="settings_layout_typo_t9_strength_title">9-key correction strength</string>
+    <string name="settings_layout_typo_t9_strength_note">How many corrections 9-key offers after a pause</string>
+    <string name="settings_layout_typo_effect_summary_title">Effect of the current settings</string>
+    <string name="settings_layout_fuzzy_section">Fuzzy pinyin</string>
+    <string name="settings_layout_fuzzy_section_note">On 9-key, the left rail merges near-sound readings on the same key; tap a syllable to pick fuzzy candidates together.</string>
+    <string name="settings_layout_fuzzy_t9_title">Fuzzy on 9-key digits too</string>
+    <string name="settings_layout_fuzzy_t9_summary">Use the fuzzy pinyin below while typing digits on T9; the more you turn on, the slower it gets</string>
+    <string name="settings_layout_fuzzy_t9_locked">Turn on at least one group below</string>
+    <string name="settings_layout_fuzzy_t9_hint">Currently only the left rail merges near sounds. With this on, digits list them too.</string>
+    <string name="settings_layout_fuzzy_double_title">Fuzzy pinyin for Shuangpin too</string>
+    <string name="settings_layout_fuzzy_double_summary">Shuangpin also uses the fuzzy groups below</string>
+    <string name="settings_layout_fuzzy_double_hint">Turn on the switch above to use fuzzy Pinyin with Shuangpin</string>
+    <string name="settings_layout_fuzzy_z">z and zh</string>
+    <string name="settings_layout_fuzzy_z_example">zi also gives “知”, zhi also gives “字”</string>
+    <string name="settings_layout_fuzzy_c">c and ch</string>
+    <string name="settings_layout_fuzzy_c_example">ci also gives “吃”, chi also gives “次”</string>
+    <string name="settings_layout_fuzzy_s">s and sh</string>
+    <string name="settings_layout_fuzzy_s_example">si also gives “是”, shi also gives “四”</string>
+    <string name="settings_layout_fuzzy_nl">n and l</string>
+    <string name="settings_layout_fuzzy_nl_example">nan also gives “蓝”, lan also gives “南”</string>
+    <string name="settings_layout_fuzzy_fh">f and h</string>
+    <string name="settings_layout_fuzzy_fh_example">fu also gives “湖”, hu also gives “福”</string>
+    <string name="settings_layout_fuzzy_rl">r and l</string>
+    <string name="settings_layout_fuzzy_rl_example">ruo also gives “落”, luo also gives “弱”</string>
+    <string name="settings_layout_fuzzy_an">an and ang</string>
+    <string name="settings_layout_fuzzy_an_example">fan also gives “方”, fang also gives “饭”</string>
+    <string name="settings_layout_fuzzy_en">en and eng</string>
+    <string name="settings_layout_fuzzy_en_example">chen also gives “成”, cheng also gives “陈”</string>
+    <string name="settings_layout_fuzzy_in">in and ing</string>
+    <string name="settings_layout_fuzzy_in_example">xin also gives “星”, xing also gives “新”</string>
+    <string name="settings_layout_fuzzy_ian">ian and iang</string>
+    <string name="settings_layout_fuzzy_ian_example">xian also gives “想”, xiang also gives “先”</string>
+    <string name="settings_layout_fuzzy_uan">uan and uang</string>
+    <string name="settings_layout_fuzzy_uan_example">zhuan also gives “装”, zhuang also gives “专”</string>
+
+    <!-- Keyboard resize overlay -->
+    <string name="settings_layout_resize_cd_adjust">Drag the frame to resize, drag inside to move the floating keyboard</string>
+    <string name="settings_layout_resize_cd_bottom">Drag up or down to adjust the bottom margin</string>
+    <string name="settings_layout_resize_bottom_less">Less bottom margin</string>
+    <string name="settings_layout_resize_bottom_more">More bottom margin</string>
+    <string name="settings_layout_resize_bottom_value">Bottom margin <xliff:g id="dp">%1$d</xliff:g> dp</string>
+    <string name="settings_layout_resize_cd_spacing">Drag the inner handles for the split gap, the outer ones for the side margins</string>
+    <string name="settings_layout_resize_aligned_center">Centered</string>
+    <string name="settings_layout_resize_aligned_edge">Edge aligned to the center line</string>
+    <string name="settings_layout_resize_not_centered">Not centered</string>
+    <string name="settings_layout_resize_move_hint">Drag to move</string>
+    <string name="settings_layout_resize_cd_move">Drag to move the keyboard without resizing</string>
+    <string name="settings_layout_resize_float">Float</string>
+    <string name="settings_layout_resize_float_cd">Floating keyboard</string>
+    <string name="settings_layout_resize_split">Split</string>
+    <string name="settings_layout_resize_split_cd">Split keyboard</string>
+    <string name="settings_layout_resize_confirm">Confirm</string>
+    <string name="settings_layout_resize_cd_opacity">Keyboard opacity</string>
+    <string name="settings_layout_resize_cd_opacity_edit">Adjusting opacity</string>
+    <string name="settings_layout_resize_opacity_value">Opacity <xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_layout_resize_rotate_cd">Hold and drag to rotate the keyboard</string>
+    <string name="settings_layout_keyboard_height_saved_toast">Keyboard height adjusted</string>
+
+    <!-- Settings illustrations (Batch 8C): key faces and sample words stay as they are; labels use resources -->
+    <string name="settings_layout_legend_candidate_cancel_on">↑ Tap it to cancel what you\'re typing</string>
+    <string name="settings_layout_legend_candidate_cancel_off">Candidates start at the far left</string>
+    <string name="settings_layout_legend_empty_field">Empty</string>
+    <string name="settings_layout_legend_key_case_zh">ZH</string>
+    <string name="settings_layout_legend_key_case_en">EN</string>
+    <string name="settings_layout_legend_swipe_up_delete">Swipe up on Delete</string>
+    <string name="settings_layout_legend_swipe_down_delete">Swipe down on Delete</string>
+    <string name="settings_layout_legend_swipe_cursor_label">Cursor</string>
+    <string name="settings_layout_legend_swipe_cursor_drag">← slide across →</string>
+    <string name="settings_layout_legend_swipe_cursor_on">Slide across the keys and the cursor follows; glide typing is off</string>
+    <string name="settings_layout_legend_swipe_cursor_off">Slide across keys types as usual; only holding Space moves the cursor</string>
+    <string name="settings_layout_legend_association_lead">Suggest</string>
+    <string name="settings_layout_legend_association_only_removed">Only the suggestion was removed</string>
+    <string name="settings_layout_legend_candidate_empty">Candidate bar stays empty</string>
+    <string name="settings_layout_legend_key_face_letters_only">Keys show letters only; slide to type symbols</string>
+    <string name="settings_layout_legend_space_hold_cursor">Hold and drag left or right</string>
+    <string name="settings_layout_legend_space_hold_repeat">Hold for repeated spaces</string>
+    <string name="settings_layout_legend_space_hold_voice">Hold to talk; release to insert</string>
+    <string name="settings_layout_legend_voice_listening">Listening…</string>
+</resources>

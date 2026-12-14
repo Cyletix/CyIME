@@ -1,0 +1,487 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- KeyboardSettingsScaffold -->
+    <string name="settings_layout_scaffold_hide_keyboard">收起键盘</string>
+    <string name="settings_layout_scaffold_resize">调整尺寸</string>
+    <string name="settings_layout_scaffold_arrange">编辑排列</string>
+    <string name="settings_layout_scaffold_show">显示键盘</string>
+    <string name="settings_layout_scaffold_select">选择 CyIME</string>
+    <string name="settings_layout_scaffold_enable">启用 CyIME</string>
+
+    <!-- 键盘布局主页 -->
+    <string name="settings_layout_title">键盘布局</string>
+    <string name="settings_layout_section">各布局</string>
+    <string name="settings_layout_cat_qwerty_title">26 键</string>
+    <string name="settings_layout_cat_qwerty_summary">中英混输、字母错位、标点键、分词键</string>
+    <string name="settings_layout_cat_nine_title">九键与 14 键</string>
+    <string name="settings_layout_cat_nine_summary">中英混输、拂动选字母、双字母键、假名提示</string>
+    <string name="settings_layout_cat_nine_summary_no_ja">中英混输、拂动选字母、双字母键</string>
+    <string name="settings_layout_cat_glide_title">滑行输入</string>
+    <string name="settings_layout_cat_glide_summary">英文、中文、九键滑行</string>
+    <string name="settings_layout_symbols_section">布局与符号</string>
+    <string name="settings_layout_manage_title">布局管理</string>
+    <string name="settings_layout_manage_summary">选择切换栏里的布局，编辑自定义布局</string>
+    <string name="settings_layout_per_orientation_title">横竖屏分开记布局</string>
+    <string name="settings_layout_per_orientation_summary">横屏、竖屏和折叠屏的两块屏各用各的布局</string>
+    <string name="settings_layout_key_editor_summary">每个键的符号与滑动动作、角标输入与反转方向、侧栏和数字行</string>
+    <string name="settings_layout_punctuation_candidate_title">标点上屏首选</string>
+    <string name="settings_layout_punctuation_candidate_summary">打字时点标点，先上屏首选再接标点</string>
+    <string name="settings_layout_paired_symbols_title">输入成对符号</string>
+    <string name="settings_layout_paired_symbols_summary">输入左括号、左引号时自动补上右半边</string>
+    <string name="settings_layout_digit_punctuation_title">数字后标点自动半角</string>
+    <string name="settings_layout_digit_punctuation_summary">数字后输入「。」「，」「、」先上半角，后续非数字再转全角；关闭则原样上屏，退格一次可转半角</string>
+    <string name="settings_layout_emoji_return_title">选完 Emoji 自动返回</string>
+    <string name="settings_layout_emoji_return_summary">选中表情后回到打字键盘</string>
+    <string name="settings_layout_enter_sends_title">回车发送</string>
+    <string name="settings_layout_enter_sends_summary_on">应用支持时点按发送，长按换行</string>
+    <string name="settings_layout_enter_sends_summary_off">回车换行，!@# + 回车发送</string>
+    <string name="settings_layout_split_section">分体与键宽</string>
+    <string name="settings_layout_split_title">分体键盘</string>
+    <string name="settings_layout_split_summary">26 键和 14 键分成左右两半，九键分成数字和字母两半；竖屏不分，折叠屏展开时可以分</string>
+    <string name="settings_layout_split_right_g_title">右半边也放 G 键</string>
+    <string name="settings_layout_split_right_g_summary">分体时右半边也有一个 G 键</string>
+    <string name="settings_layout_split_right_g_locked">打开上面的「分体键盘」后可用</string>
+    <string name="settings_layout_fill_blank_title">填满留空处</string>
+    <string name="settings_layout_fill_blank_summary">用键盘背景填满分体中缝和两侧空白</string>
+    <string name="settings_layout_wide_keys_title">加宽按键</string>
+    <string name="settings_layout_wide_keys_summary">缩小边距和键缝，按键更宽</string>
+    <string name="settings_layout_even_merged_title">合并键均匀排布</string>
+    <string name="settings_layout_even_merged_summary">14 键等合并键布局里，各键宽度更均匀</string>
+    <string name="settings_layout_even_merged_locked">关闭「分体键盘」后可用</string>
+    <string name="settings_layout_zhuyin_aligned_title">注音键盘对齐排列</string>
+    <string name="settings_layout_zhuyin_aligned_summary">注音键上下对齐，ㄦ 和删除键放到最下面一排；关掉是大千的交错排法</string>
+    <string name="settings_layout_size_section">尺寸与位置</string>
+    <string name="settings_layout_resize_summary">高度、宽度、悬浮、透明度</string>
+    <string name="settings_layout_bottom_gap_title">底部留白校准</string>
+    <string name="settings_layout_bottom_gap_summary">调整键盘底排的高度</string>
+    <string name="settings_layout_arrange_summary">工具栏和菜单里放什么、怎么排</string>
+    <string name="settings_layout_number_section">数字键盘</string>
+    <string name="settings_layout_number_auto_title">数字框自动数字键盘</string>
+    <string name="settings_layout_number_auto_summary">在号码、验证码等输入框里自动打开数字键盘</string>
+    <string name="settings_layout_number_order_title">数字位置</string>
+    <string name="settings_layout_number_order_summary">数字键盘最上面一排是 1 2 3 还是 7 8 9</string>
+    <string name="settings_layout_number_order_top123">1 2 3 在上</string>
+    <string name="settings_layout_number_order_top789">7 8 9 在上</string>
+    <string name="settings_layout_number_side_rail_title">左栏符号</string>
+    <string name="settings_layout_number_side_rail_summary">数字键盘左侧一列的符号</string>
+    <string name="settings_layout_number_row_title">数字行</string>
+    <string name="settings_layout_number_row_summary">在 26 键、14 键字母上方加一排数字</string>
+    <string name="settings_layout_number_row_height_title">数字行和字母一样高</string>
+    <string name="settings_layout_number_row_height_summary">关着时数字行矮一点。键盘总高不变</string>
+    <string name="settings_layout_digit_phrases_title">数字出短语</string>
+    <string name="settings_layout_digit_phrases_summary">打数字时，候选里给出编码相符的「我的短语」</string>
+    <string name="settings_layout_english_phrases_title">英文出短语</string>
+    <string name="settings_layout_english_phrases_summary">英文打出短语编码时，候选里给出「我的短语」</string>
+    <string name="settings_layout_number_history_title">联想常用数字</string>
+    <string name="settings_layout_number_history_summary">打过的常用长数字，打开头时直接给出</string>
+
+    <!-- 子页登记表（route → 标题/说明） -->
+    <string name="settings_layout_page_bottom_gap">底部留白校准</string>
+    <string name="settings_layout_page_bottom_gap_summary">调整键盘底排的高度</string>
+    <string name="settings_layout_page_candidates">候选词</string>
+    <string name="settings_layout_page_candidates_summary">字号、注释、按钮、编码显示</string>
+    <string name="settings_layout_page_gestures">按键与手势</string>
+    <string name="settings_layout_page_gestures_summary">角标、删除键、空格、光标</string>
+    <string name="settings_layout_page_key_tips">按键技巧</string>
+    <string name="settings_layout_page_key_tips_summary">Shift、Ctrl、空格、删除键的小技巧</string>
+
+    <!-- 候选词页 -->
+    <string name="settings_layout_candidates_pinyin_section">拼音显示</string>
+    <string name="settings_layout_candidates_code_title">编码显示</string>
+    <string name="settings_layout_candidates_code_summary">未上屏的编码显示在哪里</string>
+    <string name="settings_layout_candidates_code_in_box">显示在输入框</string>
+    <string name="settings_layout_candidates_code_in_bar">显示在候选栏</string>
+    <string name="settings_layout_candidates_preedit_bar_title">显示拼音编辑栏</string>
+    <string name="settings_layout_candidates_preedit_bar_summary">打字时显示拼音，部分方案可点按修改</string>
+    <string name="settings_layout_candidates_style_title">拼音位置</string>
+    <string name="settings_layout_candidates_style_bubble">气泡</string>
+    <string name="settings_layout_candidates_style_bubble_desc">浮在键盘上方，会挡住一点输入框</string>
+    <string name="settings_layout_candidates_style_tab">小标签</string>
+    <string name="settings_layout_candidates_style_tab_desc">贴着键盘上边，和拼音一样宽，不挡输入框</string>
+    <string name="settings_layout_candidates_style_block">方块</string>
+    <string name="settings_layout_candidates_style_block_desc">比小标签更高、字更大，不挡输入框</string>
+    <string name="settings_layout_candidates_style_strip">整行</string>
+    <string name="settings_layout_candidates_style_strip_desc">键盘加高一行放拼音，和键盘连成一块</string>
+    <string name="settings_layout_candidates_align_title">拼音靠哪边</string>
+    <string name="settings_layout_candidates_align_left">靠左</string>
+    <string name="settings_layout_candidates_align_center">居中</string>
+    <string name="settings_layout_candidates_align_right">靠右</string>
+    <string name="settings_layout_candidates_line_corrected_title">拼音显示改正后的读音</string>
+    <string name="settings_layout_candidates_line_corrected_summary">首选是纠错来的词时，拼音换成改正后的读音，改动的字母标红；关掉时照打的字母显示</string>
+    <string name="settings_layout_candidates_bubble_opacity_title">拼音气泡不透明度：<xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_layout_candidates_bubble_opacity_plain">拼音气泡不透明度</string>
+    <string name="settings_layout_candidates_bubble_opacity_hint">调低更透明</string>
+    <string name="settings_layout_candidates_tones_title">拼音显示声调</string>
+    <string name="settings_layout_candidates_tones_summary">按首选字标调，如 jiù\'shì\'zhè\'yàng，只改显示</string>
+    <string name="settings_layout_candidates_correction_marks_title">显示纠错标记</string>
+    <string name="settings_layout_candidates_correction_marks_summary">在纠错候选旁显示改正后的拼音</string>
+    <string name="settings_layout_candidates_style_section">候选样式</string>
+    <string name="settings_layout_candidates_text_size_title">候选字大小</string>
+    <string name="settings_layout_candidates_text_size_tall_note">超过 22 时候选栏会变高</string>
+    <string name="settings_layout_candidates_weight_title">突出显示选中词</string>
+    <string name="settings_layout_candidates_weight_summary">关闭后只用底色标出选中词</string>
+    <string name="settings_layout_candidates_spacing_title">候选词间距加宽</string>
+    <string name="settings_layout_candidates_spacing_summary">候选之间留宽一些，用竖线隔开</string>
+    <string name="settings_layout_candidates_page_size_title">每页候选词数</string>
+    <string name="settings_layout_candidates_page_size_screen">一屏</string>
+    <string name="settings_layout_candidates_page_size_count"><xliff:g id="count">%1$d</xliff:g> 个</string>
+    <string name="settings_layout_candidates_page_size_swipe_note">已开启「左右滑展开候选」，每页数量由候选栏宽度决定，滑至末尾继续拖动展开全部；关闭后可自定义</string>
+    <string name="settings_layout_candidates_page_size_note">下次打字时生效</string>
+    <string name="settings_layout_candidates_buttons_section">候选栏按钮</string>
+    <string name="settings_layout_mode_tag_expand">适合三键导航</string>
+    <string name="settings_layout_mode_tag_close">适合全面屏手势</string>
+    <string name="settings_layout_mode_tag_hide">适合全面屏，随时收键盘</string>
+    <string name="settings_layout_caption_cancel_left">左边 ‹</string>
+    <string name="settings_layout_caption_cancel_what">取消输入、关掉联想</string>
+    <string name="settings_layout_caption_expand_right">右边 ▾</string>
+    <string name="settings_layout_caption_expand_what">展开更多候选</string>
+    <string name="settings_layout_caption_hide_right">右边 ⌄</string>
+    <string name="settings_layout_caption_hide_what">随时收起键盘</string>
+    <string name="settings_layout_caption_pull">左右拉</string>
+    <string name="settings_layout_caption_close_right">右边 ×</string>
+    <string name="settings_layout_caption_close_what">关候选、关联想，同一处再点收键盘</string>
+    <string name="settings_layout_swipe_expand_title">左右滑展开候选</string>
+    <string name="settings_layout_swipe_expand_summary">滑至末尾后继续拖动可展开，向左或向右滑动可收起</string>
+    <string name="settings_layout_swipe_expand_locked">「<xliff:g id="mode">%1$s</xliff:g>」仅支持滑动展开候选。改为「默认」后可关闭。</string>
+    <string name="settings_layout_swipe_distance_title">左右滑展开距离</string>
+    <string name="settings_layout_swipe_distance_summary">拉出这么远松手就展开或收起，越小越灵敏，越大越不易误触</string>
+    <string name="settings_layout_drag_edit_title">拖选长句片段重新选词</string>
+    <string name="settings_layout_drag_edit_summary">首选词达到 5 个字时，长按并横向拖动可选中片段重新选词；长按不拖动可固定或删除。26 键、14 键及自建布局支持上滑后左右滑动修改单字；九键完整输入后，上滑选择同音字，点整句确认，退格取消。</string>
+    <string name="settings_layout_cancel_key_title">显示 ‹ 取消键</string>
+    <string name="settings_layout_cancel_cross_title">关联想用 ⊗</string>
+    <string name="settings_layout_cancel_cross_summary">联想时在候选栏左侧显示 ⊗，点击可关闭联想；隐藏取消键时仍显示此按钮</string>
+    <string name="settings_layout_right_key_note">默认关闭。开启后仍保留右侧的 ▾ 按钮。</string>
+    <string name="settings_layout_notes_section">注释</string>
+    <string name="settings_layout_comment_mode_title">候选注释</string>
+    <string name="settings_layout_comment_mode_summary">自动：宽时显示，窄时隐藏</string>
+    <string name="settings_layout_comment_auto">自动</string>
+    <string name="settings_layout_comment_show">显示</string>
+    <string name="settings_layout_comment_hide">隐藏</string>
+    <string name="settings_layout_wubi_hints_title">手写候选显示五笔编码</string>
+    <string name="settings_layout_wubi_hints_summary">用五笔方案时，手写候选显示五笔编码</string>
+    <string name="settings_layout_comment_content_title">候选注释内容</string>
+    <string name="settings_layout_comment_content_summary">释义：中文候选显示英文，英文候选显示中文；辅助码：显示形码表或方案编码提示</string>
+    <string name="settings_layout_comment_content_pinyin">拼音</string>
+    <string name="settings_layout_comment_content_gloss">释义</string>
+    <string name="settings_layout_comment_content_aux">辅助码</string>
+    <string name="settings_layout_comment_aux_current">当前使用「<xliff:g id="shape">%1$s</xliff:g>」标注候选编码，可在「辅助码 → 形码表」切换</string>
+    <string name="settings_layout_comment_aux_none">未选内置形码表时保留方案自带注释（含 helpcode / hint）；也可在「辅助码 → 形码表」选用自然码或小鹤形码</string>
+
+    <!-- 按键与手势页（挂在键盘布局下） -->
+    <string name="settings_layout_gestures_corner_section">角标与长按</string>
+    <string name="settings_layout_gestures_corner_jump_title">按键角标、滑动动作与反转方向</string>
+    <string name="settings_layout_gestures_corner_jump_detail">输入方式、反转上下滑方向、26 键与九键滑动动作、键上显示，都在「自定义按键」里</string>
+    <string name="settings_layout_gestures_delete_title">删除键</string>
+    <string name="settings_layout_gestures_cursor_title">光标与空格</string>
+    <string name="settings_layout_gestures_edge_title">屏幕边缘</string>
+    <string name="settings_layout_gestures_timing_title">时长与距离</string>
+    <string name="settings_layout_gestures_timing_summary">空格与语言键长按、光标灵敏度</string>
+    <string name="settings_layout_gestures_guide_section">说明</string>
+    <string name="settings_layout_gestures_key_tips_title">按键技巧</string>
+    <string name="settings_layout_gestures_key_tips_summary">Shift、Ctrl、空格、删除键的小技巧</string>
+
+    <!-- 底部留白校准 -->
+    <string name="settings_layout_bottom_section">固定键盘</string>
+    <string name="settings_layout_bottom_position_title">底部位置</string>
+    <string name="settings_layout_bottom_position_auto">自动</string>
+    <string name="settings_layout_bottom_position_auto_desc">按机型和导航按钮自动留位，不重复加高</string>
+    <string name="settings_layout_bottom_position_flush">贴到最底</string>
+    <string name="settings_layout_bottom_position_flush_desc">键盘贴到屏幕最底边</string>
+    <string name="settings_layout_bottom_position_keep_buttons">留出导航按钮</string>
+    <string name="settings_layout_bottom_position_keep_buttons_desc">给底部的导航按钮留出位置</string>
+    <string name="settings_layout_bottom_margin_zero">底部留白 0 dp</string>
+    <string name="settings_layout_bottom_raise">从「<xliff:g id="position">%1$s</xliff:g>」抬高 <xliff:g id="dp">%2$d</xliff:g> dp</string>
+    <string name="settings_layout_bottom_lower">从「<xliff:g id="position">%1$s</xliff:g>」调低 <xliff:g id="dp">%2$d</xliff:g> dp</string>
+    <string name="settings_layout_bottom_note">只调整键盘留白，系统导航按钮由手机设置控制</string>
+    <string name="settings_layout_bottom_lower_action">调低</string>
+    <string name="settings_layout_bottom_raise_action">抬高</string>
+    <string name="settings_layout_bottom_diag_title">底部诊断</string>
+    <string name="settings_layout_bottom_diag_summary">底部被挡住或有缝时，复制这一行发给作者</string>
+
+    <!-- 键盘切换栏（布局管理 Activity） -->
+    <string name="settings_layout_menu_title">键盘切换栏</string>
+    <string name="settings_layout_menu_switch_language">切换语言</string>
+    <string name="settings_layout_menu_keep_one">至少保留一个布局</string>
+    <string name="settings_layout_menu_loading">正在读取布局…</string>
+    <string name="settings_layout_menu_empty">启用该语言的输入方案后，将显示可用布局。</string>
+    <string name="settings_layout_menu_note">开着的布局显示在切换栏，长按拖动排序。</string>
+    <string name="settings_layout_menu_installed">已安装的方案</string>
+    <string name="settings_layout_menu_read_failed">无法读取可用布局：<xliff:g id="reason">%1$s</xliff:g></string>
+
+    <!-- 布局管理 Activity -->
+    <string name="settings_layout_manager_title">布局管理</string>
+    <string name="settings_layout_manager_edit_title">编辑布局</string>
+    <string name="settings_layout_manager_new">新建布局</string>
+    <string name="settings_layout_manager_qwerty_row">26键</string>
+    <string name="settings_layout_manager_qwerty_detail">固定字母排列 · 各输入方案共用符号</string>
+    <string name="settings_layout_manager_edit_symbols">编辑符号</string>
+    <string name="settings_layout_manager_mine_section">我的布局</string>
+    <string name="settings_layout_manager_empty">还没有自定义布局，点 + 新建</string>
+    <string name="settings_layout_manager_copy_suffix"> 副本</string>
+    <string name="settings_layout_manager_import_section">导入方案配合并键</string>
+    <string name="settings_layout_manager_exact_swipe_title">滑动精确选字母</string>
+    <string name="settings_layout_manager_exact_swipe_summary">导入的方案（如万象 Pro）用在合并键布局上时，左滑、右滑只选键上那一个字母。打开后每次部署要多编一份拼写索引，带辅助码的方案可能多等几分钟；关着时点按和滑动都按键上任一字母查词。自带拼音和双拼不受影响</string>
+    <string name="settings_layout_manager_applying">正在应用更改</string>
+    <string name="settings_layout_manager_apply_failed">无法应用：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_layout_manager_note">可调整字母排列和键宽，保留原词库。自建的单字母布局可用于英文直接输入、英文单词和日文罗马字。</string>
+    <string name="settings_layout_manager_read_failed">无法读取布局：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_layout_manager_name_section">布局名称</string>
+    <string name="settings_layout_manager_arrange_section">按键排列</string>
+    <string name="settings_layout_manager_arrange_hint">长按字母键 0.3 秒后拖动换位。点按可调宽、合并或拆分。</string>
+    <string name="settings_layout_manager_merged_hint">左滑输入合并键的前一个字母，右滑输入后一个字母，可在「按键与手势」里关闭。</string>
+    <string name="settings_layout_manager_width_hint">调宽后，同排其他键会缩窄。</string>
+    <string name="settings_layout_manager_side_width_hint">Shift 和退格可单独调宽，默认跟随方案和屏宽。</string>
+    <string name="settings_layout_manager_swap_failed">跨行交换需要相同宽度；先拆分合并键。</string>
+    <string name="settings_layout_manager_semicolon_title">中排显示分号键</string>
+    <string name="settings_layout_manager_semicolon_summary">在第二排增加分号键，也可长按拖到其他位置</string>
+    <string name="settings_layout_manager_merge_action">合并右侧</string>
+    <string name="settings_layout_manager_split_action">拆分</string>
+    <string name="settings_layout_manager_reset_action">恢复原位</string>
+    <string name="settings_layout_manager_key_width">「<xliff:g id="key">%1$s</xliff:g>」键宽</string>
+    <string name="settings_layout_manager_key_width_auto">自动</string>
+    <string name="settings_layout_manager_key_width_value"><xliff:g id="value">%1$s</xliff:g> 格</string>
+    <string name="settings_layout_manager_narrow">窄</string>
+    <string name="settings_layout_manager_wide">宽</string>
+    <string name="settings_layout_manager_accent_section">按键强调</string>
+    <string name="settings_layout_manager_accent_vowels">强调元音 A E I O U</string>
+    <string name="settings_layout_manager_accent_moved">强调改位字母</string>
+    <string name="settings_layout_manager_accent_note">开启后，对应字母的文字和按键底色随主题强调；两个选项均关闭时使用普通按键颜色。备用空位不显示在键盘中。只有开启“中排显示分号键”才增加分号按键。</string>
+    <string name="settings_layout_manager_saving">正在保存布局…</string>
+    <string name="settings_layout_manager_saved">已保存</string>
+    <string name="settings_layout_manager_save_busy">保存中…</string>
+    <string name="settings_layout_manager_save_action">保存布局</string>
+    <string name="settings_layout_manager_save_failed">保存失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_layout_manager_discard_title">放弃未保存的修改？</string>
+    <string name="settings_layout_manager_discard_action">放弃</string>
+    <string name="settings_layout_manager_delete_title">删除自定义布局？</string>
+    <string name="settings_layout_manager_delete_body">仅删除此布局，保留词库和学习记录。若正在使用此布局，将切换至中文 26 键。</string>
+    <string name="settings_layout_manager_deleted">布局已删除</string>
+    <string name="settings_layout_manager_delete_failed">删除失败：<xliff:g id="reason">%1$s</xliff:g></string>
+    <string name="settings_layout_manager_row_detail"><xliff:g id="keys">%1$d</xliff:g>个按键 · <xliff:g id="letters">%2$d</xliff:g>个字母改位</string>
+    <string name="settings_layout_manager_backspace">退格</string>
+    <string name="settings_layout_manager_more">更多</string>
+    <string name="settings_layout_manager_copy_action">复制</string>
+    <string name="settings_layout_manager_cd_resize"><xliff:g id="key">%1$s</xliff:g>，点按调宽</string>
+    <string name="settings_layout_manager_cd_spare">备用空位，长按拖动</string>
+    <string name="settings_layout_manager_cd_key">按键<xliff:g id="key">%1$s</xliff:g>，长按拖动</string>
+    <string name="settings_layout_manager_empty_slot">空位</string>
+    <string name="settings_layout_manager_drag_hint"><xliff:g id="from">%1$s</xliff:g> → <xliff:g id="to">%2$s</xliff:g></string>
+    <string name="settings_layout_manager_drag_target">拖到目标按键</string>
+
+    <!-- 键盘尺寸与位置 / 工具栏与菜单排列 -->
+    <string name="settings_layout_resize_page_title">键盘尺寸与位置</string>
+    <string name="settings_layout_arrange_page_title">工具栏与菜单排列</string>
+    <string name="settings_layout_resize_lock_title">锁定悬浮键盘位置和大小</string>
+    <string name="settings_layout_resize_lock_summary">锁定后不能移动或缩放，长按底部横条解锁</string>
+    <string name="settings_layout_arrange_inline_title">在菜单里直接编辑</string>
+    <string name="settings_layout_arrange_inline_summary">在展开的菜单里直接调整按钮顺序和显示</string>
+    <string name="settings_layout_arrange_bottom_row_title">键盘底部按钮</string>
+    <string name="settings_layout_arrange_bottom_row_summary">只在竖屏固定键盘时出现在键盘下方；横屏、悬浮或屏幕不够高时不出，按钮放进菜单</string>
+    <string name="settings_layout_resize_hint">点「调整尺寸」后拖动边框，调好点「确认」。</string>
+    <string name="settings_layout_arrange_hint">点「编辑排列」后拖动按钮，点勾号保存。按钮少又想靠边时，拖几个「空位」占住其他格。</string>
+
+    <!-- 26 键页 -->
+    <string name="settings_layout_qwerty_case_section">大小写</string>
+    <string name="settings_layout_qwerty_caps_title">首字母大写</string>
+    <string name="settings_layout_qwerty_caps_summary">英文等键盘句首字母自动大写</string>
+    <string name="settings_layout_qwerty_mixed_section">混输</string>
+    <string name="settings_layout_qwerty_mixed_title">中英混输</string>
+    <string name="settings_layout_qwerty_mixed_summary">全拼和双拼支持中英文整句输入。关闭后，仅保留中文中常用的英文词，如 ok、bug、B站。</string>
+    <string name="settings_layout_qwerty_arrange_section">按键排列与分词</string>
+    <string name="settings_layout_qwerty_stagger_title">三行字母错位</string>
+    <string name="settings_layout_qwerty_stagger_summary">三行字母左右错开的方式</string>
+    <string name="settings_layout_qwerty_stagger_auto">按尺寸自动</string>
+    <string name="settings_layout_qwerty_stagger_physical">实体键盘</string>
+    <string name="settings_layout_qwerty_stagger_phone">手机常见</string>
+    <string name="settings_layout_qwerty_stagger_custom">自定义</string>
+    <string name="settings_layout_qwerty_stagger_left">向左</string>
+    <string name="settings_layout_qwerty_stagger_align">S 与 Z 对齐</string>
+    <string name="settings_layout_qwerty_stagger_right">向右</string>
+    <string name="settings_layout_qwerty_semicolon_title">中排显示分号键</string>
+    <string name="settings_layout_qwerty_semicolon_summary_scheme">微软双拼等需用分号打 ing 的方案默认开启；关闭后将 ing 移至 Shift 键（第二排与第一排同为 10 键时自动锁定对齐排列）</string>
+    <string name="settings_layout_qwerty_semicolon_summary_plain">在 L 右侧增加分号键（第二排与第一排同为 10 键，自动锁定对齐排列；可用于标点、微软双拼或辅助码引导）</string>
+    <string name="settings_layout_qwerty_stagger_lock_scheme">当前双拼方案默认在中排显示分号键，第一排与第二排同为 10 键，自动锁定对齐排列</string>
+    <string name="settings_layout_qwerty_stagger_lock_manual">已开启「中排显示分号键」，第一排与第二排同为 10 键，自动锁定对齐排列</string>
+    <string name="settings_layout_qwerty_space_punct_title">空格两侧的标点</string>
+    <string name="settings_layout_qwerty_space_punct_summary">空格左右各放一个标点键</string>
+    <string name="settings_layout_qwerty_comma_title">空格左侧逗号键</string>
+    <string name="settings_layout_qwerty_comma_summary">关闭后空格向左加宽。</string>
+    <string name="settings_layout_qwerty_period_title">空格右侧句号键</string>
+    <string name="settings_layout_qwerty_period_summary">开启后空格让出一个键宽。</string>
+    <string name="settings_layout_qwerty_swap_title">123 和 !@# 对调</string>
+    <string name="settings_layout_qwerty_swap_summary">底排 123 在左、!@# 在右，符号页和数字页跟着对调</string>
+    <string name="settings_layout_qwerty_bottom_swipe_title">底排标点固定上滑</string>
+    <string name="settings_layout_qwerty_bottom_swipe_summary">空格两侧的标点键总是上滑输入角标</string>
+    <string name="settings_layout_qwerty_comma_split_title">逗号键分词</string>
+    <string name="settings_layout_qwerty_comma_split_summary">打拼音时在逗号键上<xliff:g id="direction">%1$s</xliff:g>插入分词符 \'</string>
+    <string name="settings_layout_qwerty_shift_split_title">Shift 键分词</string>
+    <string name="settings_layout_qwerty_shift_split_summary">打拼音时 Shift 键变成分词键</string>
+    <string name="settings_layout_qwerty_shift_lock_title">单击 Shift 锁定大写</string>
+    <string name="settings_layout_qwerty_shift_lock_summary_on">单击锁定大写，再次点击切换为小写</string>
+    <string name="settings_layout_qwerty_shift_lock_summary_off">单击仅大写下一个字母，双击锁定大写</string>
+    <string name="settings_layout_qwerty_long_vowel_title">长音键</string>
+    <string name="settings_layout_qwerty_long_vowel_summary">日语 26 键上输入 ー 的键</string>
+    <string name="settings_layout_long_vowel_l">L 键</string>
+    <string name="settings_layout_long_vowel_separate">L 右侧单独键</string>
+    <string name="settings_layout_long_vowel_shift">代替 Shift</string>
+
+    <!-- 九键与 14 键页 -->
+    <string name="settings_layout_nine_mixed_section">14 键混输</string>
+    <string name="settings_layout_nine_mixed_summary">14 键支持中英文整句输入，九键不支持；关闭后仅保留中文中常用的英文词，如 ok、bug、B站</string>
+    <string name="settings_layout_nine_section">九键按键</string>
+    <string name="settings_layout_nine_merge_zero_title">去掉 0 键，回车加高</string>
+    <string name="settings_layout_nine_merge_zero_summary">九键和笔画都生效；没有「下一项」键，<xliff:g id="zero">%1$s</xliff:g></string>
+    <string name="settings_layout_zero_on_enter">0 改在回车上<xliff:g id="direction">%1$s</xliff:g>输入</string>
+    <string name="settings_layout_zero_on_numpad">0 到数字键盘里打</string>
+    <string name="settings_layout_nine_space_zero_title">空格上滑输入 0</string>
+    <string name="settings_layout_nine_space_zero_summary_merge">九键空格上滑打 0</string>
+    <string name="settings_layout_nine_space_zero_summary_keep">九键空格上滑打 0；0 键变成「→」，没有候选时点它移动光标</string>
+    <string name="settings_layout_nine_stroke_section">笔画按键</string>
+    <string name="settings_layout_stroke_glyph_title">笔画编码显示成 一丨丿丶乛</string>
+    <string name="settings_layout_stroke_glyph_summary">笔画编码显示成笔画，不显示 hspnz</string>
+    <string name="settings_layout_nine_gesture_section">九键手势</string>
+    <string name="settings_layout_nine_flick_title">拂动选字母</string>
+    <string name="settings_layout_nine_flick_summary">滑动选字母，长按输入数字</string>
+    <string name="settings_layout_nine_key_editor_jump_title">九键滑动动作与左栏符号</string>
+    <string name="settings_layout_nine_key_editor_jump_detail">1–9 键上下滑动作、左栏符号与反转上下滑方向，都在「自定义按键」里</string>
+    <string name="settings_layout_nine_drag_title">拖到候选选词的距离</string>
+    <string name="settings_layout_nine_drag_distance_title">拖到候选选词的距离：键盘的 <xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_layout_nine_drag_disabled">已去掉 0 键，这项不起作用</string>
+    <string name="settings_layout_nine_drag_summary">拖动「下一项」超过设定距离时选词</string>
+    <string name="settings_layout_nine_double_section">双字母键</string>
+    <string name="settings_layout_nine_double_title">左右滑动选字母</string>
+    <string name="settings_layout_nine_double_summary">双字母键左滑输入左边的字母，右滑输入右边的</string>
+    <string name="settings_layout_nine_slide_note">选字母与拂动距离、角标与动作滑动距离在「按键与手势 › 键盘滑动」统一调整。</string>
+    <string name="settings_layout_nine_slide_jump">按键与手势 › 键盘滑动</string>
+    <string name="settings_layout_nine_flick_disc_title">拂动与假名提示</string>
+    <string name="settings_layout_nine_flick_disc_title_no_ja">拂动提示</string>
+
+    <!-- 滑行输入页 -->
+    <string name="settings_layout_glide_section">布局</string>
+    <string name="settings_layout_glide_en_title">英文滑行</string>
+    <string name="settings_layout_glide_en_summary">在英文 26 键上划过字母输入整个单词</string>
+    <string name="settings_layout_glide_zh_title">中文滑行</string>
+    <string name="settings_layout_glide_zh_summary">在全拼、双拼 26 键上划过拼音输入词语</string>
+    <string name="settings_layout_glide_t9_title">九键滑行</string>
+    <string name="settings_layout_glide_t9_summary">在九键上一笔划过几个键输入词语，2～9 键的角标改为长按输入</string>
+    <string name="settings_layout_glide_options_section">选项</string>
+    <string name="settings_layout_glide_preview_title">滑行时实时显示词</string>
+    <string name="settings_layout_glide_preview_summary">滑行时边划边显示认出的词</string>
+    <string name="settings_layout_glide_preview_locked">需先打开任意滑行输入</string>
+    <string name="settings_layout_glide_delete_title">逐字删除中文滑行</string>
+    <string name="settings_layout_glide_delete_summary">删除键一次删掉滑行输入的一个字</string>
+    <string name="settings_layout_glide_contribute_section">贡献</string>
+    <string name="settings_layout_glide_cross_note">滑行在「键盘布局 › 滑行输入」；分体见「键盘布局」；改键、角标见「键盘布局 › 自定义按键」；光标见「按键与手势」；字号见「主题与外观 › 按键字号」；纠错、模糊音见「语言与方案 › 中文输入」。</string>
+    <string name="settings_layout_input_cross_note">分体见「键盘布局」；改键、角标见「键盘布局 › 自定义按键」；光标见「按键与手势」；字号见「主题与外观 › 按键字号」；纠错、模糊音见「语言与方案 › 中文输入」。</string>
+    <string name="settings_layout_cross_glide">键盘布局 › 滑行输入</string>
+    <string name="settings_layout_cross_key_font">主题与外观 › 按键字号</string>
+    <string name="settings_layout_cross_chinese_input">语言与方案 › 中文输入</string>
+
+    <!-- 拼音纠错 / 模糊音（中文输入页承载） -->
+    <string name="settings_layout_typo_section">拼音纠错</string>
+    <string name="settings_layout_typo_transposition">顺序纠错</string>
+    <string name="settings_layout_typo_extra">多键纠错</string>
+    <string name="settings_layout_typo_omission">漏键纠错</string>
+    <string name="settings_layout_typo_lead_never">不抢第一</string>
+    <string name="settings_layout_typo_lead_careful_more">很保守</string>
+    <string name="settings_layout_typo_lead_careful">保守</string>
+    <string name="settings_layout_typo_lead_standard">标准</string>
+    <string name="settings_layout_typo_lead_eager">积极</string>
+    <string name="settings_layout_typo_digit_strict">少给</string>
+    <string name="settings_layout_typo_digit_standard">标准</string>
+    <string name="settings_layout_typo_digit_loose">多给</string>
+    <string name="settings_layout_typo_section_note">打错时也给出想打的词，原来的候选还在</string>
+    <string name="settings_layout_typo_neighbor_title">邻键纠错</string>
+    <string name="settings_layout_typo_neighbor_summary">按到旁边的键时也能出想打的词</string>
+    <string name="settings_layout_typo_neighbor_locked">要先打开「邻键纠错」</string>
+    <string name="settings_layout_typo_strength_title">邻键纠错强度</string>
+    <string name="settings_layout_typo_strength_note">越保守，纠正的词越少排到第一</string>
+    <string name="settings_layout_typo_double_title">双拼邻键纠错</string>
+    <string name="settings_layout_typo_double_summary">双拼按到旁边的键时也能出想打的词</string>
+    <string name="settings_layout_typo_only_full">只用于 26 键全拼、双拼、14 键</string>
+    <string name="settings_layout_typo_only_any">只用于 26 键全拼、双拼、九键、14 键</string>
+    <string name="settings_layout_typo_transposition_note">两个字母打反也能出想打的词，如 shenem 出“什么”</string>
+    <string name="settings_layout_typo_extra_note">多按了一个键也能出想打的词，如 woomen 出“我们”</string>
+    <string name="settings_layout_typo_omission_note">漏打一个字母也能出想打的词，如 chengong 出“成功”</string>
+    <string name="settings_layout_typo_t9_title">九键打字时纠错</string>
+    <string name="settings_layout_typo_t9_summary">按到旁边的键、多按一下，不用停下就纠回</string>
+    <string name="settings_layout_typo_t9_slow">；打字约慢 <xliff:g id="ms">%1$d</xliff:g> ms</string>
+    <string name="settings_layout_typo_t9_strength_title">九键纠错强度</string>
+    <string name="settings_layout_typo_t9_strength_note">九键停顿后给出纠正的多少</string>
+    <string name="settings_layout_typo_effect_summary_title">当前设置的效果</string>
+    <string name="settings_layout_fuzzy_section">模糊音</string>
+    <string name="settings_layout_fuzzy_section_note">九键左栏会合并同键近音读法，点对应音节就能同时选模糊音候选。</string>
+    <string name="settings_layout_fuzzy_t9_title">九键按数字也模糊</string>
+    <string name="settings_layout_fuzzy_t9_summary">九键按数字时也用下面开着的模糊音，开得越多越慢</string>
+    <string name="settings_layout_fuzzy_t9_locked">下面至少开一组才起作用</string>
+    <string name="settings_layout_fuzzy_t9_hint">现在点左栏才会合并近音。打开后，直接按数字也会列出近音词。</string>
+    <string name="settings_layout_fuzzy_double_title">模糊音也用于双拼</string>
+    <string name="settings_layout_fuzzy_double_summary">双拼也用下面的模糊音</string>
+    <string name="settings_layout_fuzzy_double_hint">打开上面的开关后，双拼才用模糊音</string>
+    <string name="settings_layout_fuzzy_z">z 和 zh</string>
+    <string name="settings_layout_fuzzy_z_example">zi 也出“知”，zhi 也出“字”</string>
+    <string name="settings_layout_fuzzy_c">c 和 ch</string>
+    <string name="settings_layout_fuzzy_c_example">ci 也出“吃”，chi 也出“次”</string>
+    <string name="settings_layout_fuzzy_s">s 和 sh</string>
+    <string name="settings_layout_fuzzy_s_example">si 也出“是”，shi 也出“四”</string>
+    <string name="settings_layout_fuzzy_nl">n 和 l</string>
+    <string name="settings_layout_fuzzy_nl_example">nan 也出“蓝”，lan 也出“南”</string>
+    <string name="settings_layout_fuzzy_fh">f 和 h</string>
+    <string name="settings_layout_fuzzy_fh_example">fu 也出“湖”，hu 也出“福”</string>
+    <string name="settings_layout_fuzzy_rl">r 和 l</string>
+    <string name="settings_layout_fuzzy_rl_example">ruo 也出“落”，luo 也出“弱”</string>
+    <string name="settings_layout_fuzzy_an">an 和 ang</string>
+    <string name="settings_layout_fuzzy_an_example">fan 也出“方”，fang 也出“饭”</string>
+    <string name="settings_layout_fuzzy_en">en 和 eng</string>
+    <string name="settings_layout_fuzzy_en_example">chen 也出“成”，cheng 也出“陈”</string>
+    <string name="settings_layout_fuzzy_in">in 和 ing</string>
+    <string name="settings_layout_fuzzy_in_example">xin 也出“星”，xing 也出“新”</string>
+    <string name="settings_layout_fuzzy_ian">ian 和 iang</string>
+    <string name="settings_layout_fuzzy_ian_example">xian 也出“想”，xiang 也出“先”</string>
+    <string name="settings_layout_fuzzy_uan">uan 和 uang</string>
+    <string name="settings_layout_fuzzy_uan_example">zhuan 也出“装”，zhuang 也出“专”</string>
+
+    <!-- 键盘尺寸调整覆盖层（KeyboardResizeOverlay） -->
+    <string name="settings_layout_resize_cd_adjust">拖动边框调整大小，拖动内部移动悬浮键盘</string>
+    <string name="settings_layout_resize_cd_bottom">上下拖动调节底部留白</string>
+    <string name="settings_layout_resize_bottom_less">减少底部留白</string>
+    <string name="settings_layout_resize_bottom_more">增加底部留白</string>
+    <string name="settings_layout_resize_bottom_value">底部留白 <xliff:g id="dp">%1$d</xliff:g> dp</string>
+    <string name="settings_layout_resize_cd_spacing">拖内侧调间距、向内合拢，拖外侧调两边</string>
+    <string name="settings_layout_resize_aligned_center">已居中</string>
+    <string name="settings_layout_resize_aligned_edge">边缘已对齐中线</string>
+    <string name="settings_layout_resize_not_centered">未居中</string>
+    <string name="settings_layout_resize_move_hint">拖动移动</string>
+    <string name="settings_layout_resize_cd_move">拖动移动键盘，不改变尺寸</string>
+    <string name="settings_layout_resize_float">悬浮</string>
+    <string name="settings_layout_resize_float_cd">悬浮键盘</string>
+    <string name="settings_layout_resize_split">分体</string>
+    <string name="settings_layout_resize_split_cd">分体键盘</string>
+    <string name="settings_layout_resize_confirm">确认</string>
+    <string name="settings_layout_resize_cd_opacity">键盘透明度</string>
+    <string name="settings_layout_resize_cd_opacity_edit">透明度调整</string>
+    <string name="settings_layout_resize_opacity_value">透明度 <xliff:g id="percent">%1$d</xliff:g>%%</string>
+    <string name="settings_layout_resize_rotate_cd">按住拖动旋转键盘</string>
+    <string name="settings_layout_keyboard_height_saved_toast">键盘高度已调整</string>
+
+    <!-- 设置页示意图（Batch 8C）：键面上的字与示例词照原样，说明文字走资源 -->
+    <string name="settings_layout_legend_candidate_cancel_on">↑ 点它取消当前输入</string>
+    <string name="settings_layout_legend_candidate_cancel_off">候选词从最左边开始</string>
+    <string name="settings_layout_legend_empty_field">空</string>
+    <string name="settings_layout_legend_key_case_zh">中</string>
+    <string name="settings_layout_legend_key_case_en">英</string>
+    <string name="settings_layout_legend_swipe_up_delete">上滑删除键</string>
+    <string name="settings_layout_legend_swipe_down_delete">下滑删除键</string>
+    <string name="settings_layout_legend_swipe_cursor_label">光标</string>
+    <string name="settings_layout_legend_swipe_cursor_drag">← 手指横扫 →</string>
+    <string name="settings_layout_legend_swipe_cursor_on">在按键上左右滑，光标跟着走；滑行输入这时用不了</string>
+    <string name="settings_layout_legend_swipe_cursor_off">按键上滑动照常输入，只有按住空格能移光标</string>
+    <string name="settings_layout_legend_association_lead">联想</string>
+    <string name="settings_layout_legend_association_only_removed">只去掉了联想词</string>
+    <string name="settings_layout_legend_candidate_empty">候选栏空着</string>
+    <string name="settings_layout_legend_key_face_letters_only">按键仅显示字母，仍可滑动输入符号</string>
+    <string name="settings_layout_legend_space_hold_cursor">按住左右拖</string>
+    <string name="settings_layout_legend_space_hold_repeat">按住一直出空格</string>
+    <string name="settings_layout_legend_space_hold_voice">按住说，松手上屏</string>
+    <string name="settings_layout_legend_voice_listening">说话中…</string>
+</resources>

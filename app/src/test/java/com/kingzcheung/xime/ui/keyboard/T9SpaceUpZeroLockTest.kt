@@ -1,16 +1,20 @@
 package com.kingzcheung.xime.ui.keyboard
 
-import com.kingzcheung.xime.ui.settings.t9SpaceUpZeroSubtitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * 九键「空格上滑输入 0」↔ 按住空格说话「上滑取消」（用户 11-22）：都用空格往上滑，先开的锁住另一个，
  * 被锁的一项写明被谁锁；两个都开着时都不锁。默认都关、都不锁。
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN")
 class T9SpaceUpZeroLockTest {
     private val voice = KeyboardInputPreferences(spaceHold = SpaceHoldAction.VOICE_TOGGLE)
 
@@ -55,7 +59,8 @@ class T9SpaceUpZeroLockTest {
     }
 
     @Test fun subtitleFollowsMergedZero() {
-        assertTrue(t9SpaceUpZeroSubtitle(false).contains("→"))
-        assertFalse(t9SpaceUpZeroSubtitle(true).contains("→"))
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertTrue(context.getString(com.kingzcheung.xime.R.string.settings_layout_nine_space_zero_summary_keep).contains("→"))
+        assertFalse(context.getString(com.kingzcheung.xime.R.string.settings_layout_nine_space_zero_summary_merge).contains("→"))
     }
 }

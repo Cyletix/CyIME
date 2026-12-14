@@ -60,7 +60,7 @@ import kotlin.math.sin
  * 设了 CYIME_RENDER_OUT 时另外把几种角度/位置和调节界面拼成一张图。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h640dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w400dp-h640dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FloatingRotationRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()

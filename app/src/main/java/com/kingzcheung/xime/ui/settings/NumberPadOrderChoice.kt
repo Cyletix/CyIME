@@ -18,18 +18,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.Dialpad
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.settings.SettingsPreferences
-import com.kingzcheung.xime.ui.i18n.Text
 import com.kingzcheung.xime.ui.keyboard.numberPadRows
 import com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences
+import com.kingzcheung.xime.R
 
 /**
  * 「数字位置」（11-22 群里有人问能不能改数字键盘的数字位置，作者答应加）：两张小键盘图，点哪张用哪种，
@@ -40,7 +42,7 @@ internal fun NumberPadOrderChoice() {
     val context = LocalContext.current
     val top789 = rememberKeyboardInputPreferences().numberPadTop789
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.settingsSearchAnchor("数字位置").fillMaxWidth().padding(16.dp).testTag("number-pad-order")) {
+    Column(Modifier.settingsSearchAnchor(SettingsAnchors.LayoutNumberOrder).fillMaxWidth().padding(16.dp).testTag("number-pad-order")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 图标、标题和说明同 SettingsItem，一列对齐。
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(colors.surfaceVariant.copy(alpha = 0.5f)),
@@ -49,8 +51,8 @@ internal fun NumberPadOrderChoice() {
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text("数字位置", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                Text("数字键盘最上面一排是 1 2 3 还是 7 8 9", style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(R.string.settings_layout_number_order_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.settings_layout_number_order_summary), style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant)
             }
         }
@@ -61,8 +63,9 @@ internal fun NumberPadOrderChoice() {
             val cardWidth = (maxWidth - spacing) / 2
             Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
                 for (option in listOf(false, true)) {
-                    val label = if (option) "7 8 9 在上" else "1 2 3 在上"
-                    PreviewChoiceCard(label, chosen = top789 == option, width = cardWidth, previewHeight = 72.dp,
+                    val labelRes = if (option) R.string.settings_layout_number_order_top789
+                        else R.string.settings_layout_number_order_top123
+                    PreviewChoiceCard(stringResource(labelRes), chosen = top789 == option, width = cardWidth, previewHeight = 72.dp,
                         containerColor = colors.surface, contentColor = colors.onSurface, accentColor = colors.primary,
                         tag = "number-pad-order:${if (option) "789" else "123"}",
                         onSelect = { SettingsPreferences.setNumberPadTop789(context, option) }) {

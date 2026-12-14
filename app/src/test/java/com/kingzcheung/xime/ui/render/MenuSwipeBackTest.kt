@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w360dp-h640dp-mdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w360dp-h640dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MenuSwipeBackTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()

@@ -20,7 +20,6 @@ import com.kingzcheung.xime.keyboard.GestureAction
 import com.kingzcheung.xime.rime.T9InputController
 import com.kingzcheung.xime.service.CandidateState
 import com.kingzcheung.xime.settings.KeysConfigHelper
-import com.kingzcheung.xime.ui.settings.t9MergeZeroSubtitle
 import com.kingzcheung.xime.viewmodel.KeyboardUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -188,10 +187,15 @@ class T9MergeZeroEnterTest {
     }
 
     @Test fun settingsSubtitleSaysWhatIsLostAndWhereZeroIs() {
-        val normal = t9MergeZeroSubtitle(cornerSymbolInput = true, reverseSymbolSwipe = false)
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val normal = context.getString(com.kingzcheung.xime.R.string.settings_layout_nine_merge_zero_summary,
+            context.getString(com.kingzcheung.xime.R.string.settings_layout_zero_on_enter,
+                context.getString(com.kingzcheung.xime.R.string.common_gesture_swipe_down)))
         assertTrue(normal.contains("没有「下一项」键"))
         assertTrue(normal.contains("0 改在回车上下滑输入"))
-        assertTrue(t9MergeZeroSubtitle(true, true).contains("0 改在回车上上滑输入"))
-        assertTrue(t9MergeZeroSubtitle(false, false).contains("0 到数字键盘里打"))
+        val reversed = context.getString(com.kingzcheung.xime.R.string.settings_layout_zero_on_enter,
+            context.getString(com.kingzcheung.xime.R.string.common_gesture_swipe_up))
+        assertTrue(reversed.contains("0 改在回车上上滑输入"))
+        assertTrue(context.getString(com.kingzcheung.xime.R.string.settings_layout_zero_on_numpad).contains("0 到数字键盘里打"))
     }
 }

@@ -94,7 +94,7 @@ import kotlin.math.roundToInt
  * （看控件跟着键盘大小缩放），平板宽 1200dp 每行一个。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w1700dp-h3000dp-mdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w1700dp-h3000dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ResizeOpacityPanelRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()

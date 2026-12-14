@@ -28,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.performTouchInput
@@ -48,6 +49,7 @@ import com.kingzcheung.xime.ui.keyboard.KeyboardCallbacks
 import com.kingzcheung.xime.ui.keyboard.KeyboardDispatchAction
 import com.kingzcheung.xime.ui.keyboard.KeyboardView
 import com.kingzcheung.xime.ui.settings.LayoutDisplaySettingsContent
+import com.kingzcheung.xime.ui.settings.SettingsAnchors
 import com.kingzcheung.xime.ui.settings.SettingsSearchFocus
 import com.kingzcheung.xime.ui.settings.SettingsSearchIndex
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
@@ -69,7 +71,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "sw360dp-w360dp-h800dp-mdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-sw360dp-w360dp-h800dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class KeyboardBottomEdgeRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
@@ -164,7 +166,7 @@ class KeyboardBottomEdgeRenderTest {
                 LayoutDisplaySettingsContent(onBack = {})
             }
         }
-        val anchor = rule.onNodeWithTag("settings-search-anchor:$title")
+        val anchor = rule.onNodeWithTag("settings-search-anchor:${SettingsAnchors.LayoutEmojiReturn}")
         rule.waitUntil(5_000) { anchor.isDisplayed() }
         anchor.performTouchInput { click() }
         rule.runOnIdle {
@@ -183,7 +185,7 @@ class KeyboardBottomEdgeRenderTest {
         rule.setContent { XimeTheme(darkTheme = false, themeId = "soft_blue") {
             LayoutDisplaySettingsContent(onBack = {}, initialPage = "bottom_gap")
         } }
-        val anchor = rule.onNodeWithTag("settings-search-anchor:$title")
+        val anchor = rule.onNodeWithTag("settings-search-anchor:${SettingsAnchors.LayoutBottomPosition}")
         rule.waitUntil(4_000) { anchor.isDisplayed() }
         assertEquals(SettingsPreferences.KeyboardBottomPosition.AUTO, SettingsPreferences.keyboardBottomPosition(context))
         rule.onNodeWithTag("bottom-position:FLUSH").performClick()
@@ -213,14 +215,14 @@ class KeyboardBottomEdgeRenderTest {
                 LayoutDisplaySettingsContent(onBack = {}, initialPage = entry.target.substringAfter("?page="))
             }
         }
-        val section = rule.onNodeWithTag("settings-search-anchor:固定键盘")
+        val section = rule.onNodeWithTag("settings-search-anchor:${SettingsAnchors.LayoutBottomSection}")
         rule.waitUntil(4_000) { section.isDisplayed() }
         val down = rule.onNodeWithText("调低")
-        rule.onNodeWithText("从「留出导航按钮」的位置抬高 2 dp").assertIsDisplayed()
+        rule.onNodeWithText("从「留出导航按钮」抬高 2 dp").performScrollTo().assertIsDisplayed()
         down.performTouchInput { click(center) }
         rule.onNodeWithText("底部留白 0 dp").assertIsDisplayed()
         down.performTouchInput { click(center) }
-        rule.onNodeWithText("从「留出导航按钮」的位置调低 2 dp").assertIsDisplayed()
+        rule.onNodeWithText("从「留出导航按钮」调低 2 dp").assertIsDisplayed()
         assertEquals(-2, SettingsPreferences.getKeyboardBottomAdjustmentDp(app))
         // 固定的两档不受键盘量到的下限限制：一直能调到底（键盘那边到 0 为止）。
         rule.runOnIdle { SettingsPreferences.setKeyboardBottomLoweringLimitDp(app, 0) }
@@ -338,7 +340,7 @@ class KeyboardBottomEdgeRenderTest {
         rule.setContent { XimeTheme(darkTheme = true, themeId = "soft_blue") {
             com.kingzcheung.xime.ui.settings.KeyboardPanelSettingsContent(KeyboardPanelLaunch.Panel.ARRANGE) {}
         } }
-        rule.onNodeWithText(entry.title).assertIsDisplayed().performClick()
+        rule.onNodeWithTag("settings-search-anchor:${SettingsAnchors.HwBottomRowButtons}").assertIsDisplayed().performClick()
         assertTrue(SettingsPreferences.isBottomRowEnabled(app))
         save("shared-setting")
     }

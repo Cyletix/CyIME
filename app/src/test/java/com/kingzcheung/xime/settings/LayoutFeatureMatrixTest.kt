@@ -79,7 +79,7 @@ class LayoutFeatureMatrixTest {
         val actual = render()
         File("build").mkdirs()
         File("build/layout-feature-matrix.txt").writeText(actual)
-        val expected = File("src/test/resources/layout-feature-matrix.txt").takeIf { it.isFile }?.readText()
+        val expected = File("src/test/resources/layout-feature-matrix.txt").takeIf { it.isFile }?.readText()?.replace("\r\n", "\n")
         assertEquals("功能 × 布局的表变了：看 build/layout-feature-matrix.txt，每个「不开」都有真实原因再抄到 " +
             "src/test/resources/layout-feature-matrix.txt", expected, actual)
     }

@@ -17,7 +17,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.keyboard.CtrlShortcuts
 import com.kingzcheung.xime.keyboard.GestureAction
 import com.kingzcheung.xime.settings.KeysConfigHelper
-import com.kingzcheung.xime.ui.settings.strokeMergeZeroSubtitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -130,8 +129,13 @@ class StrokeMergeZeroEnterTest {
     }
 
     @Test fun subtitleSaysWhereZeroWent() {
-        assertTrue(strokeMergeZeroSubtitle(true, false).contains("回车上下滑输入"))
-        assertTrue(strokeMergeZeroSubtitle(true, true).contains("回车上上滑输入"))
-        assertTrue(strokeMergeZeroSubtitle(false, false).contains("数字键盘"))
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val down = context.getString(com.kingzcheung.xime.R.string.settings_layout_zero_on_enter,
+            context.getString(com.kingzcheung.xime.R.string.common_gesture_swipe_down))
+        val up = context.getString(com.kingzcheung.xime.R.string.settings_layout_zero_on_enter,
+            context.getString(com.kingzcheung.xime.R.string.common_gesture_swipe_up))
+        assertTrue(down.contains("回车上下滑输入"))
+        assertTrue(up.contains("回车上上滑输入"))
+        assertTrue(context.getString(com.kingzcheung.xime.R.string.settings_layout_zero_on_numpad).contains("数字键盘"))
     }
 }

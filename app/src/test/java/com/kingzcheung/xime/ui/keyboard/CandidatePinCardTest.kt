@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
  * 用户 2026-11-16：按钮改成图标加短名「固定首位」「固定当前位置(N)」「取消固定」「忘记」，说明最多一行，按钮都在一行里看得见。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w400dp-h800dp-mdpi")
 class CandidatePinCardTest {
     @get:Rule val rule = createComposeRule()
 

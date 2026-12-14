@@ -98,7 +98,7 @@ class CornerVisibilitySettingsTest {
             shot("corner-settings-$w-" + if (isDark) "dark" else "light")
         }
         rule.runOnIdle { appearance = true }
-        rule.onAllNodesWithTag("settings-search-anchor:键上显示的角标").assertCountEquals(0)
+        rule.onAllNodesWithTag("settings-search-anchor:${SettingsAnchors.InputCornerHints}").assertCountEquals(0)
         rule.onNodeWithTag("theme-key-editor-jump").assertExists()
         rule.runOnIdle { appearance = false }
         rule.onNodeWithTag("corner-hints:both").performScrollTo().assertIsSelected()

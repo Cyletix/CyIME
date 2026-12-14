@@ -7,18 +7,19 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.service.settingsActivityIntent
 import com.kingzcheung.xime.settings.*
 import com.kingzcheung.xime.ui.menubar.dragOrderItem
@@ -49,7 +50,7 @@ internal fun LayoutMenuManagement(initialLanguage: InputLanguage?, layoutStatus:
                     entries = available
                     failure = null
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (e: Exception) { failure = "无法读取可用布局：${e.localizedMessage.orEmpty()}" }
+                catch (e: Exception) { failure = context.getString(R.string.settings_layout_menu_read_failed, e.localizedMessage.orEmpty()) }
             }
         }
     }
@@ -73,16 +74,16 @@ internal fun LayoutMenuManagement(initialLanguage: InputLanguage?, layoutStatus:
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp)) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsGroupTitle("键盘切换栏", Modifier.weight(1f))
+                    SettingsGroupTitle(R.string.settings_layout_menu_title, Modifier.weight(1f))
                     var expanded by remember { mutableStateOf(false) }
                     Box {
                         TextButton(onClick = { expanded = true }, enabled = languages.size > 1) {
-                            Text(language.displayName)
-                            if (languages.size > 1) Icon(Icons.Default.ArrowDropDown, "切换语言")
+                            Text(stringResource(language.displayNameRes()))
+                            if (languages.size > 1) Icon(Icons.Default.ArrowDropDown, stringResource(R.string.settings_layout_menu_switch_language))
                         }
                         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                             languages.forEach { target ->
-                                DropdownMenuItem(text = { Text(target.displayName) }, onClick = { selected = target; expanded = false })
+                                DropdownMenuItem(text = { Text(stringResource(target.displayNameRes())) }, onClick = { selected = target; expanded = false })
                             }
                         }
                     }
@@ -94,7 +95,7 @@ internal fun LayoutMenuManagement(initialLanguage: InputLanguage?, layoutStatus:
                 val schemes = group.filter { InputProfileSelection.offers(it, layout.id, all) }
                     .map { it.schemeLabel }.distinct().joinToString("、")
                 SettingsGroupRow(index, rows.size, dragOrderItem(drag, layout.id, rows.size > 1)) {
-                    SettingsListRow(layout.displayName, if (canChange) schemes else "至少保留一个布局",
+                    SettingsListRow(layout.displayName, if (canChange) schemes else stringResource(R.string.settings_layout_menu_keep_one),
                         Modifier.testTag("layout-menu:${language.id}:${layout.id}")
                             .toggleable(checked, enabled = canChange, role = Role.Switch) { show ->
                                 if (drag.dragging == null) LayoutMenuPreferences.setVisible(context, language, layouts, layout.id, show)
@@ -105,13 +106,13 @@ internal fun LayoutMenuManagement(initialLanguage: InputLanguage?, layoutStatus:
                 }
             }
             item {
-                SettingsNote(failure ?: when {
-                    entries == null -> "正在读取布局…"
-                    rows.isEmpty() -> "启用该语言的输入方案后，将显示可用布局。"
-                    else -> "开着的布局显示在切换栏，长按拖动排序。"
+                SettingsNote(text = failure ?: when {
+                    entries == null -> stringResource(R.string.settings_layout_menu_loading)
+                    rows.isEmpty() -> stringResource(R.string.settings_layout_menu_empty)
+                    else -> stringResource(R.string.settings_layout_menu_note)
                 })
                 TextButton(onClick = { context.startActivity(settingsActivityIntent(context, SettingsRoutes.Schema)) }) {
-                    Text("已安装的方案")
+                    Text(stringResource(R.string.settings_layout_menu_installed))
                 }
             }
             item {

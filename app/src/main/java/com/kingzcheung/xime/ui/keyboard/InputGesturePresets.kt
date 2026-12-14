@@ -235,7 +235,7 @@ data class InputGestureLock(val option: Option, val lockedValue: Any, val by: St
         KEYBOARD_HANDWRITING,
     }
 
-    /** 设置页在被锁的那一项下面显示这句。 */
+    /** 被锁时的一句中文，只给不走资源的非界面逻辑用；设置页用 ui/settings/LanguageStrings.kt 的 localizedLockMessage。 */
     val message: String get() = "已被「$by」锁定"
 }
 

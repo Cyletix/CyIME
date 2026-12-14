@@ -17,6 +17,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -24,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
-import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -33,9 +33,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.keyboard.KeyboardPanelLaunch
 
 /**
@@ -143,6 +145,17 @@ internal class StylePreviewEditor(context: Context) : View(context) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun KeyboardSettingsScaffold(
+    @StringRes titleRes: Int, onBack: () -> Unit, preview: Boolean,
+    editPanel: KeyboardPanelLaunch.Panel? = null, example: KeyboardPanelLaunch.Example = KeyboardPanelLaunch.Example.Keyboard,
+    modifier: Modifier = Modifier,
+    /** 标题栏右侧的页面操作（如「按键符号」的更多菜单），排在「收起键盘」前面。 */
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (Modifier) -> Unit,
+) = KeyboardSettingsScaffold(stringResource(titleRes), onBack, preview, editPanel, example, modifier, actions, content)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun KeyboardSettingsScaffold(
     title: String, onBack: () -> Unit, preview: Boolean,
     editPanel: KeyboardPanelLaunch.Panel? = null, example: KeyboardPanelLaunch.Example = KeyboardPanelLaunch.Example.Keyboard,
     modifier: Modifier = Modifier,
@@ -201,10 +214,12 @@ internal fun KeyboardSettingsScaffold(
     Box(modifier) {
     Scaffold(modifier = Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.surface, topBar = {
         TopAppBar(title = { Text(title) }, navigationIcon = {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_content_desc_back)) }
         }, actions = {
             actions()
-            if (visible) TextButton(onClick = { autoShow = false; editor?.hidePreview() }) { Text("收起键盘") }
+            if (visible) TextButton(onClick = { autoShow = false; editor?.hidePreview() }) {
+                Text(stringResource(R.string.settings_layout_scaffold_hide_keyboard))
+            }
         }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface))
     }) { padding ->
         // 预览键盘显示时页面不再整体顶到键盘上方（原来两侧镂空处只剩一块纯色底，11-01 平板截图）：
@@ -227,7 +242,10 @@ internal fun KeyboardSettingsScaffold(
                     if (selected) OutlinedButton(
                         onClick = { autoShow = true; editor?.showPreview(editPanel) },
                         modifier = Modifier.padding(start = 24.dp, top = 8.dp),
-                    ) { Text(if (editPanel == KeyboardPanelLaunch.Panel.RESIZE) "调整尺寸" else "编辑排列") }
+                    ) {
+                        Text(stringResource(if (editPanel == KeyboardPanelLaunch.Panel.RESIZE)
+                            R.string.settings_layout_scaffold_resize else R.string.settings_layout_scaffold_arrange))
+                    }
                 }
               }
               if (floatingButton) {
@@ -247,7 +265,11 @@ internal fun KeyboardSettingsScaffold(
                         }
                         autoShow = true
                     },
-                ) { Text(if (selected) "显示键盘" else if (enabled) "选择 CyIME" else "启用 CyIME") }
+                ) { Text(stringResource(when {
+                    selected -> R.string.settings_layout_scaffold_show
+                    enabled -> R.string.settings_layout_scaffold_select
+                    else -> R.string.settings_layout_scaffold_enable
+                })) }
               }
             }
         }

@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
 import androidx.compose.runtime.MutableFloatState
+import com.kingzcheung.xime.R
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.input.pointer.positionChanged
@@ -95,7 +96,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -159,6 +163,7 @@ internal fun KeyboardResizeOverlay(
 ) {
     val density = LocalDensity.current
     val hostView = LocalView.current
+    val context = LocalContext.current
     // 按真实物理尺寸算的最低高度（11-22）：固定键盘的下限、悬浮键盘拖小的下限都和它取小。
     val heightFloorDp = rememberKeyboardHeightFloorDp()
     val currentSnapFeedback by rememberUpdatedState(onSnapFeedback ?: {
@@ -498,7 +503,9 @@ internal fun KeyboardResizeOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag(if (editingOpacity) "keyboard-opacity-backdrop" else "keyboard-resize-frame")
-                .semantics { contentDescription = if (editingOpacity) "透明度调整" else "拖动边框调整大小，拖动内部移动悬浮键盘" }
+                .semantics { contentDescription = if (editingOpacity)
+                    context.getString(R.string.settings_layout_resize_cd_opacity_edit)
+                    else context.getString(R.string.settings_layout_resize_cd_adjust) }
                 .drawBehind {
                     // 拖透明度时只留滑条：外框、角标、把手、遮罩都不画（11-03「就只留透明度那个条」）。
                     if (editingOpacity || adjustingOpacity) return@drawBehind
@@ -1087,7 +1094,7 @@ internal fun KeyboardResizeOverlay(
                 IntOffset(frame.left.roundToInt(), (bottomHandleY - hintBandPx).roundToInt())
             }.size(with(density) { frame.width.toDp() }, hintRowHeight)
                 .testTag("keyboard-resize-padding-bar")
-                .semantics { contentDescription = "上下拖动调节底部留白" }, contentAlignment = Alignment.Center) {
+                .semantics { contentDescription = context.getString(R.string.settings_layout_resize_cd_bottom) }, contentAlignment = Alignment.Center) {
                 // 起手被系统拦走时，仍可在键盘内部点按微调，和拖动应用同一套尺寸及安全下限。
                 Row(Modifier.background(functionColor, RoundedCornerShape(6.dp)), verticalAlignment = Alignment.CenterVertically) {
                     @Composable fun Step(icon: ImageVector, description: String, delta: Float) {
@@ -1102,10 +1109,11 @@ internal fun KeyboardResizeOverlay(
                                 tint = if (enabled) functionTextColor else functionTextColor.copy(alpha = 0.38f))
                         }
                     }
-                    Step(Icons.Default.Remove, "减少底部留白", -2f)
-                    EdgeHint(Icons.Default.SwapVert, "底部留白 ${previewState.fixedBottomInsetDp + previewState.bottomPaddingDp} dp",
+                    Step(Icons.Default.Remove, stringResource(R.string.settings_layout_resize_bottom_less), -2f)
+                    EdgeHint(Icons.Default.SwapVert, stringResource(R.string.settings_layout_resize_bottom_value,
+                        previewState.fixedBottomInsetDp + previewState.bottomPaddingDp),
                         Modifier.onGloballyPositioned { paddingHintCoords = it })
-                    Step(Icons.Default.Add, "增加底部留白", 2f)
+                    Step(Icons.Default.Add, stringResource(R.string.settings_layout_resize_bottom_more), 2f)
                 }
             }
         }
@@ -1114,7 +1122,7 @@ internal fun KeyboardResizeOverlay(
                 IntOffset(frame.left.roundToInt(), (frame.top + hintInset.toPx()).roundToInt())
             }.size(with(density) { frame.width.toDp() }, hintRowHeight)
                 .testTag("keyboard-resize-split-hint"), contentAlignment = Alignment.Center) {
-                EdgeHint(Icons.Default.VerticalSplit, "拖内侧调间距、向内合拢，拖外侧调两边",
+                EdgeHint(Icons.Default.VerticalSplit, stringResource(R.string.settings_layout_resize_cd_spacing),
                     Modifier.graphicsLayer { alpha = (1f - (join?.travel ?: 0f) * 2f).coerceAtLeast(0f) })
             }
         }
@@ -1152,7 +1160,8 @@ internal fun KeyboardResizeOverlay(
             val centered = kotlin.math.abs(frame.centerX - viewRect.centerX) < 0.5f
             val edgeCentered = kotlin.math.abs(frame.left - viewRect.centerX) < 0.5f ||
                 kotlin.math.abs(frame.right - viewRect.centerX) < 0.5f
-            val alignmentLabel = if (centered) "已居中" else if (edgeCentered) "边缘已对齐中线" else "未居中"
+            val alignmentLabel = stringResource(if (centered) R.string.settings_layout_resize_aligned_center
+                else if (edgeCentered) R.string.settings_layout_resize_aligned_edge else R.string.settings_layout_resize_not_centered)
             Box(Modifier.absoluteOffset {
                 IntOffset((frame.left + RESIZE_CORNER_HIT_DP.dp.toPx()).roundToInt(), (frame.top + hintInset.toPx()).roundToInt())
             }.size(with(density) { (frame.width.toDp() - (RESIZE_CORNER_HIT_DP * 2).dp).coerceAtLeast(1.dp) }, hintRowHeight)
@@ -1206,7 +1215,7 @@ internal fun KeyboardResizeOverlay(
                         }
                     }
                 }, contentAlignment = Alignment.Center) {
-                EdgeHint(Icons.Default.OpenWith, "拖动移动")
+                EdgeHint(Icons.Default.OpenWith, stringResource(R.string.settings_layout_resize_move_hint))
             }
         }
         if (!editingOpacity && !adjustingOpacity && floatingMode && splitGapPx <= 0f) {
@@ -1215,9 +1224,9 @@ internal fun KeyboardResizeOverlay(
                 IntOffset((frame.left + RESIZE_CORNER_HIT_DP.dp.toPx()).roundToInt(), (frame.top + hintInset.toPx()).roundToInt())
             }.size(with(density) { (frame.width.toDp() - (RESIZE_CORNER_HIT_DP * 2).dp).coerceAtLeast(1.dp) }, hintRowHeight)
                 .zIndex(1f).testTag("keyboard-resize-floating-move-pill")
-                .semantics { contentDescription = "拖动移动键盘，不改变尺寸" }
+                .semantics { contentDescription = context.getString(R.string.settings_layout_resize_cd_move) }
                 .then(floatingMoveGesture), contentAlignment = Alignment.Center) {
-                EdgeHint(Icons.Default.OpenWith, "拖动移动")
+                EdgeHint(Icons.Default.OpenWith, stringResource(R.string.settings_layout_resize_move_hint))
             }
         }
         if (!editingOpacity && !adjustingOpacity && floatingMode) {
@@ -1344,14 +1353,14 @@ private fun ResizeActionButtonsRow(
     ) {
         EqualActionButton(
             modifier = Modifier.weight(1f),
-            description = "返回",
-            icon = { Text("返回") },
+            description = stringResource(R.string.common_action_back),
+            icon = { Text(stringResource(R.string.common_action_back)) },
             onClick = onExitOpacityEdit,
         )
         EqualActionButton(
             modifier = Modifier.weight(1f),
-            description = "完成",
-            icon = { Text("完成") },
+            description = stringResource(R.string.common_action_done),
+            icon = { Text(stringResource(R.string.common_action_done)) },
             onClick = onConfirm,
         )
     } else Row(
@@ -1362,16 +1371,16 @@ private fun ResizeActionButtonsRow(
     ) {
         EqualActionButton(
             modifier = Modifier.weight(1f),
-            text = "重置",
-            description = "重置",
+            text = stringResource(R.string.common_action_reset),
+            description = stringResource(R.string.common_action_reset),
             icon = { Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(controlIconSize)) },
             onClick = onReset,
         )
         EqualActionButton(
             modifier = Modifier.weight(1f).testTag("keyboard-resize-floating-button"),
             enabled = floatingEnabled,
-            text = "悬浮",
-            description = "悬浮键盘",
+            text = stringResource(R.string.settings_layout_resize_float),
+            description = stringResource(R.string.settings_layout_resize_float_cd),
             selected = floatingMode,
             icon = { Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(controlIconSize)) },
             onClick = onToggleFloating,
@@ -1379,16 +1388,16 @@ private fun ResizeActionButtonsRow(
         EqualActionButton(
             modifier = Modifier.weight(1f).testTag("keyboard-resize-split-button"),
             enabled = splitSupported,
-            text = "分体",
-            description = "分体键盘",
+            text = stringResource(R.string.settings_layout_resize_split),
+            description = stringResource(R.string.settings_layout_resize_split_cd),
             selected = splitMode,
             icon = { Icon(Icons.Default.VerticalSplit, contentDescription = null, modifier = Modifier.size(controlIconSize)) },
             onClick = onToggleSplit,
         )
         EqualActionButton(
             modifier = Modifier.weight(1f),
-            text = "确认",
-            description = "确认",
+            text = stringResource(R.string.settings_layout_resize_confirm),
+            description = stringResource(R.string.settings_layout_resize_confirm),
             emphasized = true,
             icon = { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(controlIconSize)) },
             onClick = onConfirm,
@@ -1405,6 +1414,7 @@ private fun ResizeOpacityRow(
     panelInset: Dp, sliderBandTop: Dp, panelRadius: Dp, panelColor: Color, accentColor: Color, inactiveTrackColor: Color,
     thumbSize: Dp, trackHeight: Dp, controlScale: Float, panelText: Color, opacityInteraction: MutableInteractionSource,
 ) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1463,7 +1473,7 @@ private fun ResizeOpacityRow(
                 modifier = Modifier
                     .weight(1f)
                     .height(opacityHeight)
-                    .semantics { contentDescription = "键盘透明度" }
+                    .semantics { contentDescription = context.getString(R.string.settings_layout_resize_cd_opacity) }
                     .testTag("keyboard-opacity-slider"),
             )
         }
@@ -1482,8 +1492,8 @@ private fun ResizeOpacityRow(
         )
         // 按最宽的「透明度 70%」占位，数字变化时滑条长度不跳。
         Box(contentAlignment = Alignment.CenterEnd) {
-            OpacityLabel("透明度 70%", Modifier.alpha(0f).clearAndSetSemantics { })
-            OpacityLabel("透明度 ${((1f - opacity) * 100).roundToInt()}%",
+            OpacityLabel(stringResource(R.string.settings_layout_resize_opacity_value, 70), Modifier.alpha(0f).clearAndSetSemantics { })
+            OpacityLabel(stringResource(R.string.settings_layout_resize_opacity_value, ((1f - opacity) * 100).roundToInt()),
                 Modifier.testTag("keyboard-opacity-overlay-label"))
         }
     }
@@ -1515,6 +1525,7 @@ private fun RotateHandle(
     onEnd: () -> Unit,
 ) {
     val density = LocalDensity.current
+    val context = LocalContext.current
     val footerDp = LocalConfiguration.current.floatingFooterHeightDp
     var rotating by remember { mutableStateOf(false) }
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -1533,7 +1544,7 @@ private fun RotateHandle(
             .onGloballyPositioned { coords = it }
             .testTag("keyboard-resize-rotate-handle")
             .semantics {
-                contentDescription = "按住拖动旋转键盘"
+                contentDescription = context.getString(R.string.settings_layout_resize_rotate_cd)
                 stateDescription = "${degrees.roundToInt()}°"
             }
             .pointerInput(Unit) {

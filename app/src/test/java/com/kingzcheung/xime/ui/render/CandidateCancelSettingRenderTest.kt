@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.render
 
+import com.kingzcheung.xime.ui.settings.SettingsAnchors
+
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
@@ -46,7 +48,7 @@ import java.io.File
  * 每张横排浅色、深色、纯白、纯黑四个主题，手机大小的候选词页。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h760dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w360dp-h760dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CandidateCancelSettingRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
@@ -72,7 +74,7 @@ class CandidateCancelSettingRenderTest {
             LayoutDisplaySettingsContent(onBack = {}, initialPage = "candidates") } }
         rule.waitForIdle()
         // 这一行最外层是设置搜索的定位修饰（它的 testTag 在前，同一节点上前面的生效），两个名字都认。
-        val tagged = hasTestTag("candidate-cancel-setting") or hasTestTag("settings-search-anchor:显示 ‹ 取消键")
+        val tagged = hasTestTag("candidate-cancel-setting") or hasTestTag("settings-search-anchor:${SettingsAnchors.CandidatesCancelKey}")
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(tagged)
         val setting = rule.onNode(tagged)
         setting.assertIsOn()
@@ -81,7 +83,7 @@ class CandidateCancelSettingRenderTest {
         setting.assertIsOff()
         assertFalse(SettingsPreferences.shouldShowCandidateCancelButton(context))
         // 11-24 两个开关分开：取消键关了，「关联想用 ⊗」照样在、照样能拨（以前跟着取消键一起藏起来）。
-        val cross = hasTestTag("association-cancel-cross-setting") or hasTestTag("settings-search-anchor:关联想用 ⊗")
+        val cross = hasTestTag("association-cancel-cross-setting") or hasTestTag("settings-search-anchor:${SettingsAnchors.CandidatesCancelCross}")
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(cross)
         rule.onNode(cross).assertIsOff().performTouchInput { click(androidx.compose.ui.geometry.Offset(width - 24.dp.toPx(), height / 2f)) }
         rule.onNode(cross).assertIsOn()
@@ -96,7 +98,7 @@ class CandidateCancelSettingRenderTest {
         KeyboardThemes.initFromConfig(context)
         rule.setContent { XimeTheme(darkTheme = false, themeId = "soft_blue") {
             LayoutDisplaySettingsContent(onBack = {}, initialPage = "candidates") } }
-        val settingTag = hasTestTag("settings-search-anchor:双拼编码显示全拼")
+        val settingTag = hasTestTag("settings-search-anchor:${SettingsAnchors.DpRawPreedit}")
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(settingTag)
         val setting = rule.onNode(isToggleable() and hasAnyAncestor(settingTag))
         setting.assertIsOff()

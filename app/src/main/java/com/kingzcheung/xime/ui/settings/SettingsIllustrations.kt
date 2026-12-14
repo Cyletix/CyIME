@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import com.kingzcheung.xime.ui.i18n.Text
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.CandidateCommentMode
 import com.kingzcheung.xime.ui.theme.liquidGlassSample
 
@@ -209,11 +211,11 @@ private fun CandidateStrip(withComments: Boolean, narrow: Boolean = false) {
             .padding(horizontal = 6.dp, vertical = 3.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        Text("你好", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text("你好", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, maxLines = 1) // i18n-allow（候选示例词）
         if (withComments) Text(" nǐ hǎo", fontSize = 9.sp, color = hint, maxLines = 1, overflow = TextOverflow.Clip)
         if (!narrow) {
             Spacer(Modifier.width(8.dp))
-            Text("拟好", fontSize = 13.sp, color = onSurface, maxLines = 1)
+            Text("拟好", fontSize = 13.sp, color = onSurface, maxLines = 1) // i18n-allow（候选示例词）
             if (withComments) Text(" nǐ hǎo", fontSize = 9.sp, color = hint, maxLines = 1, overflow = TextOverflow.Clip)
         }
     }
@@ -259,9 +261,9 @@ private fun CandidateCancelContent(show: Boolean) {
             .padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             if (show) EdgeButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, highlight = true)
             Spacer(Modifier.width(if (show) 8.dp else 4.dp))
-            Text("你好", fontSize = 13.sp, color = primary, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text("你好", fontSize = 13.sp, color = primary, fontWeight = FontWeight.Medium, maxLines = 1) // i18n-allow（候选示例词）
             Spacer(Modifier.width(12.dp))
-            Text("拟好", fontSize = 13.sp, color = onSurface, maxLines = 1)
+            Text("拟好", fontSize = 13.sp, color = onSurface, maxLines = 1) // i18n-allow（候选示例词）
             Spacer(Modifier.width(12.dp))
             Text("你", fontSize = 13.sp, color = onSurface, maxLines = 1)
             Spacer(Modifier.weight(1f))
@@ -269,7 +271,9 @@ private fun CandidateCancelContent(show: Boolean) {
         }
         Spacer(Modifier.height(4.dp))
         // 开着时「↑」对着左箭头（按钮中心离边 4 + 13 = 17dp）。
-        Text(if (show) "↑ 点它取消当前输入" else "候选词从最左边开始", fontSize = 12.sp, maxLines = 1,
+        Text(if (show) stringResource(R.string.settings_layout_legend_candidate_cancel_on)
+            else stringResource(R.string.settings_layout_legend_candidate_cancel_off),
+            fontSize = 12.sp, maxLines = 1,
             color = if (show) primary else muted, modifier = Modifier.padding(start = if (show) 13.dp else 4.dp))
     }
 }
@@ -279,8 +283,8 @@ private fun CandidateCancelContent(show: Boolean) {
 internal fun CandidateCommentContentIllustration(content: com.kingzcheung.xime.settings.CandidateCommentContent) {
     val hint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     val pairs = when (content) {
-        com.kingzcheung.xime.settings.CandidateCommentContent.PINYIN -> listOf("你好" to " nǐ hǎo", "苹果" to " píng guǒ")
-        com.kingzcheung.xime.settings.CandidateCommentContent.GLOSS -> listOf("你好" to " hello", "apple" to " 苹果")
+        com.kingzcheung.xime.settings.CandidateCommentContent.PINYIN -> listOf("你好" to " nǐ hǎo", "苹果" to " píng guǒ") // i18n-allow（候选示例词）
+        com.kingzcheung.xime.settings.CandidateCommentContent.GLOSS -> listOf("你好" to " hello", "apple" to " 苹果") // i18n-allow（候选示例词）
         com.kingzcheung.xime.settings.CandidateCommentContent.AUX_CODE -> listOf("好" to " nz", "我" to " pd")
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
@@ -301,9 +305,9 @@ internal fun HapticModeIllustration(mode: String) {
     val primary = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
     val (mark, caption) = when (mode) {
-        "enabled" -> "〰▮〰" to "按键振动"
-        "disabled" -> "▮" to "不振动"
-        else -> "⚙→▮" to "系统设置"
+        "enabled" -> "〰▮〰" to stringResource(hapticModeLabelRes(mode))
+        "disabled" -> "▮" to stringResource(hapticModeLabelRes(mode))
+        else -> "⚙→▮" to stringResource(hapticModeLabelRes(mode))
     }
     // 行高写明，不继承正文 24sp 行高；卡片高度按同样的行高算（见 [HAPTIC_CARD_TEXT_HEIGHT]）。
     // 窄屏三张卡并排时图示不换行，否则会把下面的小字挤出卡片。
@@ -366,7 +370,7 @@ private fun SpacePunctuationContent(comma: Boolean, period: Boolean) {
         RowScopeKey("!@#", null, 1.2f, this)
         RowScopeKey("123", null, 1.2f, this)
         if (comma) RowScopeKey(left?.primary ?: "，", left?.alternate ?: "。", 1f, this, accent = true)
-        RowScopeKey("空格", null, 3.9f + 1f - (if (comma) 1 else 0) - (if (period) 1 else 0), this)
+        RowScopeKey("空格", null, 3.9f + 1f - (if (comma) 1 else 0) - (if (period) 1 else 0), this) // i18n-allow（键盘键面示意）
         if (right != null) RowScopeKey(right.primary, right.alternate, 1f, this, accent = true)
         RowScopeKey("中", null, 1f, this)
         RowScopeKey("↵", null, 1.7f, this)
@@ -412,7 +416,8 @@ private fun LegendFieldText(before: String, after: String, pinyin: String?) {
     Box(Modifier.width(2.dp).height(15.dp).background(primary))
     Text(after, fontSize = 13.sp, color = onSurface, maxLines = 1)
     if (before.isEmpty() && after.isEmpty() && pinyin == null)
-        Text(" 空", fontSize = 11.sp, color = onSurface.copy(alpha = 0.45f), maxLines = 1)
+        Text(" " + stringResource(R.string.settings_layout_legend_empty_field), fontSize = 11.sp,
+            color = onSurface.copy(alpha = 0.45f), maxLines = 1)
 }
 
 /**
@@ -484,8 +489,8 @@ internal fun CornerInputIllustration(
     sample: Triple<String, String, String> = Triple("a", "@", "1"),
 ) {
     val (key, upperSymbol, lowerSymbol) = sample
-    val down = "↓下滑"
-    val up = "↑上滑"
+    val down = "↓" + stringResource(R.string.common_gesture_swipe_down)
+    val up = "↑" + stringResource(R.string.common_gesture_swipe_up)
     val top = if (reversed) up else down
     val bottom = if (reversed) down else up
     MiniKey(key, upperSymbol.takeIf { upHint }, lowerSymbol.takeIf { downHint })
@@ -495,15 +500,15 @@ internal fun CornerInputIllustration(
             com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE -> {
                 if (upHint) GestureLine(top, upperSymbol)
                 if (downHint) GestureLine(bottom, lowerSymbol)
-                GestureLine("长按", "无")
+                GestureLine(stringResource(R.string.common_gesture_long_press), stringResource(R.string.common_none))
             }
             com.kingzcheung.xime.ui.keyboard.CornerInputChoice.SWIPE_BUBBLE -> {
                 if (upHint) GestureLine(top, upperSymbol)
                 if (downHint) GestureLine(bottom, lowerSymbol)
-                GestureLine("长按", "A á")
+                GestureLine(stringResource(R.string.common_gesture_long_press), "A á")
             }
             com.kingzcheung.xime.ui.keyboard.CornerInputChoice.LONG_PRESS -> {
-                if (upHint) GestureLine("长按", upperSymbol)
+                if (upHint) GestureLine(stringResource(R.string.common_gesture_long_press), upperSymbol)
                 if (downHint) GestureLine(bottom, lowerSymbol)
             }
         }
@@ -517,9 +522,9 @@ internal fun SpaceHoldChoiceIllustration(action: com.kingzcheung.xime.ui.keyboar
     val onSurface = MaterialTheme.colorScheme.onSurface
     when (action) {
         com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.CURSOR -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("你好", fontSize = 13.sp, color = onSurface)
+            Text("你好", fontSize = 13.sp, color = onSurface) // i18n-allow（候选示例词）
             Box(Modifier.width(2.dp).height(15.dp).background(primary))
-            Text("世界", fontSize = 13.sp, color = onSurface)
+            Text("世界", fontSize = 13.sp, color = onSurface) // i18n-allow（候选示例词）
         }
         com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.REPEAT -> Text("a␣␣␣␣", fontSize = 13.sp, color = onSurface, maxLines = 1)
         // 麦克风用工具栏语音按钮同一个图标，不用 emoji。
@@ -527,20 +532,21 @@ internal fun SpaceHoldChoiceIllustration(action: com.kingzcheung.xime.ui.keyboar
             Icon(com.kingzcheung.xime.keyboard.ToolbarButton.VOICE.icon, contentDescription = null, tint = onSurface,
                 modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(2.dp))
-            Text("说话中…", fontSize = 12.sp, color = onSurface, maxLines = 1)
+            Text(stringResource(R.string.settings_layout_legend_voice_listening), fontSize = 12.sp, color = onSurface, maxLines = 1)
         }
     }
     Spacer(Modifier.height(6.dp))
     Box(Modifier.width(84.dp).height(20.dp).clip(RoundedCornerShape(5.dp)).background(primary.copy(alpha = 0.3f)),
         contentAlignment = Alignment.Center) {
-        Text("空格", fontSize = 10.sp, color = onSurface)
+        // i18n-allow（键盘键面示意）
+        Text("空格", fontSize = 10.sp, color = onSurface) // i18n-allow（候选示例词）
     }
     Spacer(Modifier.height(4.dp))
-    Text(when (action) {
-        com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.CURSOR -> "按住左右拖"
-        com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.REPEAT -> "按住一直出空格"
-        com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.VOICE_TOGGLE -> "按住说，松手上屏"
-    }, fontSize = 11.sp, color = primary, maxLines = 1)
+    Text(stringResource(when (action) {
+        com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.CURSOR -> R.string.settings_layout_legend_space_hold_cursor
+        com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.REPEAT -> R.string.settings_layout_legend_space_hold_repeat
+        com.kingzcheung.xime.ui.keyboard.SpaceHoldAction.VOICE_TOGGLE -> R.string.settings_layout_legend_space_hold_voice
+    }), fontSize = 11.sp, color = primary, maxLines = 1)
 }
 
 /** 键盘面板滑动光标：开着时手指在按键上横扫就移光标；关着时横扫照常是滑动输入。 */
@@ -556,10 +562,12 @@ internal fun KeyboardSwipeCursorLegend(on: Boolean) {
                     Text(key, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
-            Text(if (on) "  ←  手指横扫  →" else "", fontSize = 12.sp, color = primary, maxLines = 1)
+            Text(if (on) stringResource(R.string.settings_layout_legend_swipe_cursor_drag) else "",
+                fontSize = 12.sp, color = primary, maxLines = 1)
         }
-        LegendField("你好", "世界", label = if (on) "光标" else null)
-        Text(if (on) "在按键上左右滑，光标跟着走；滑行输入这时用不了" else "按键上滑动照常输入，只有按住空格能移光标",
+        LegendField("你好", "世界", label = if (on) stringResource(R.string.settings_layout_legend_swipe_cursor_label) else null) // i18n-allow（候选示例词）
+        Text(if (on) stringResource(R.string.settings_layout_legend_swipe_cursor_on)
+            else stringResource(R.string.settings_layout_legend_swipe_cursor_off),
             fontSize = 12.sp, color = if (on) primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 2)
     }
 }
@@ -567,38 +575,43 @@ internal fun KeyboardSwipeCursorLegend(on: Boolean) {
 /** 打字中清空：还有没上屏的拼音时，清空是否连输入框里的字一起清。 */
 @Composable
 internal fun ClearWhileComposingLegend(on: Boolean, reversed: Boolean) {
-    SettingsStepLegend("clear-while-composing-legend", if (reversed) "上滑删除键" else "下滑删除键",
-        before = { LegendBox("今天天气", pinyin = "hao") },
-        after = { LegendBox(if (on) "" else "今天天气") })
+    SettingsStepLegend("clear-while-composing-legend",
+        stringResource(if (reversed) R.string.settings_layout_legend_swipe_up_delete
+            else R.string.settings_layout_legend_swipe_down_delete),
+        before = { LegendBox("今天天气", pinyin = "hao") }, // i18n-allow（候选示例词）
+        after = { LegendBox(if (on) "" else "今天天气") }) // i18n-allow（候选示例词）
 }
 
 /** 只清空光标前：光标后面的字留不留。 */
 @Composable
 internal fun ClearBeforeCursorLegend(on: Boolean, reversed: Boolean) {
-    SettingsStepLegend("clear-before-cursor-legend", if (reversed) "上滑删除键" else "下滑删除键",
-        before = { LegendBox("你好", "世界") },
-        after = { LegendBox("", if (on) "世界" else "") })
+    SettingsStepLegend("clear-before-cursor-legend",
+        stringResource(if (reversed) R.string.settings_layout_legend_swipe_up_delete
+            else R.string.settings_layout_legend_swipe_down_delete),
+        before = { LegendBox("你好", "世界") }, // i18n-allow（候选示例词）
+        after = { LegendBox("", if (on) "世界" else "") }) // i18n-allow（候选示例词）
 }
 
 /** 退格直接删字：上屏后候选栏出了联想词，第一下退格是删字还是只去掉联想词。 */
 @Composable
 internal fun DeleteSkipsAssociationLegend(on: Boolean) {
-    SettingsStepLegend("delete-skips-association-legend", "退格",
-        before = { LegendBox("你好"); LegendChip("联想", "世界 朋友") },
+    SettingsStepLegend("delete-skips-association-legend", stringResource(R.string.settings_layout_manager_backspace),
+        before = { LegendBox("你好"); LegendChip(stringResource(R.string.settings_layout_legend_association_lead), "世界 朋友") }, // i18n-allow（候选示例词）
         after = {
-            LegendBox(if (on) "你" else "你好")
-            if (!on) LegendNote("只去掉了联想词")
+            LegendBox(if (on) "你" else "你好") // i18n-allow（候选示例词）
+            if (!on) LegendNote(stringResource(R.string.settings_layout_legend_association_only_removed))
         })
 }
 
 /** 删字后给同音字：仅短暂提示其它同音字。 */
 @Composable
 internal fun DeleteRecoveryLegend(on: Boolean) {
-    SettingsStepLegend("delete-recovery-legend", "退格",
-        before = { LegendBox("你号") },
+    SettingsStepLegend("delete-recovery-legend", stringResource(R.string.settings_layout_manager_backspace),
+        before = { LegendBox("你号") }, // i18n-allow（候选示例词）
         after = {
             LegendBox("你")
-            if (on) LegendChip("好", "浩 豪", highlight = true) else LegendNote("候选栏空着")
+            if (on) LegendChip("好", "浩 豪", highlight = true) // i18n-allow（候选示例词）
+            else LegendNote(stringResource(R.string.settings_layout_legend_candidate_empty))
         })
 }
 
@@ -618,8 +631,8 @@ internal fun KeyLabelCaseIllustration(choice: com.kingzcheung.xime.ui.keyboard.K
     val upperZh = choice != com.kingzcheung.xime.ui.keyboard.KeyLabelCaseChoice.LOWER
     val upperEn = choice == com.kingzcheung.xime.ui.keyboard.KeyLabelCaseChoice.UPPER
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        line("中", if (upperZh) "QWE" else "qwe")
-        line("英", if (upperEn) "QWE" else "qwe")
+        line(stringResource(R.string.settings_layout_legend_key_case_zh), if (upperZh) "QWE" else "qwe")
+        line(stringResource(R.string.settings_layout_legend_key_case_en), if (upperEn) "QWE" else "qwe")
     }
 }
 
@@ -642,7 +655,7 @@ internal fun KeyFaceHintsLegend(up: Boolean, down: Boolean, doublePinyin: Boolea
                     cornerOpacity = opacity, initial = initial.takeIf { doublePinyin }, finals = finals.takeIf { doublePinyin })
             }
         }
-        if (!doublePinyin && !up && !down) Text("按键仅显示字母，仍可滑动输入符号",
+        if (!doublePinyin && !up && !down) Text(stringResource(R.string.settings_layout_legend_key_face_letters_only),
             fontSize = 12.sp, color = onSurface.copy(alpha = 0.7f), maxLines = 2)
     }
 }
@@ -656,23 +669,20 @@ internal fun LiquidGlassStrengthChoice(
     current: com.kingzcheung.xime.ui.theme.LiquidGlassStrength,
     onChoose: (com.kingzcheung.xime.ui.theme.LiquidGlassStrength) -> Unit,
 ) {
-    Column(Modifier.settingsSearchAnchor("液态玻璃强度").fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    Column(Modifier.settingsSearchAnchor(SettingsAnchors.ThemeLiquidGlassStrength).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("液态玻璃强度", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        androidx.compose.material3.Text(stringResource(R.string.settings_theme_liquid_glass_strength_title),
+            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
         Row(Modifier.fillMaxWidth().choiceCardRowHeight(92.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             com.kingzcheung.xime.ui.theme.LiquidGlassStrength.entries.forEach { level ->
-                IllustratedChoiceCard(level.label, current == level, onClick = { onChoose(level) },
+                IllustratedChoiceCard(stringResource(level.titleRes()), current == level, onClick = { onChoose(level) },
                     modifier = Modifier.weight(1f), tag = "liquid-glass-strength:${level.id}", illustrationPadding = 6.dp) {
                     LiquidGlassStrengthIllustration(level)
                 }
             }
         }
         Column {
-            Text(when (current) {
-                com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STANDARD -> "原来的样子：按键一道细亮边。"
-                com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STRONG -> "按键边缘像透镜，带一点彩虹色。"
-                com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STRONGEST -> "透镜更宽，彩虹色和高光更明显。"
-            } + "模糊和透明度不跟着变。", style = MaterialTheme.typography.bodySmall,
+            androidx.compose.material3.Text(stringResource(current.summaryRes()), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             when (current) {
                 com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STANDARD -> Unit
@@ -694,23 +704,26 @@ internal fun LearnedMarkChoice(
     current: com.kingzcheung.xime.settings.LearnedMarkStyle,
     onChoose: (com.kingzcheung.xime.settings.LearnedMarkStyle) -> Unit,
 ) {
-    Column(Modifier.settingsSearchAnchor("学习标记").fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    Column(Modifier.settingsSearchAnchor(SettingsAnchors.PredictionLearnedMark)
+            .fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("学习标记", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+        androidx.compose.material3.Text(stringResource(R.string.settings_smart_prediction_learned_mark_title),
+            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
         Row(Modifier.fillMaxWidth().choiceCardRowHeight(72.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             com.kingzcheung.xime.settings.LearnedMarkStyle.entries.forEach { style ->
-                IllustratedChoiceCard(style.label, current == style, onClick = { onChoose(style) },
+                IllustratedChoiceCard(stringResource(style.labelRes()), current == style, onClick = { onChoose(style) },
                     modifier = Modifier.weight(1f), tag = "learned-mark-style:${style.id}", illustrationPadding = 6.dp) {
                     androidx.compose.runtime.CompositionLocalProvider(com.kingzcheung.xime.ui.keyboard.LocalLearnedMarkPen provides
                         (style == com.kingzcheung.xime.settings.LearnedMarkStyle.PEN)) {
-                        com.kingzcheung.xime.ui.keyboard.CandidateItem("加群", 0, {}, MaterialTheme.colorScheme.onSurface,
+                        com.kingzcheung.xime.ui.keyboard.CandidateItem("加群", 0, {}, MaterialTheme.colorScheme.onSurface, // i18n-allow（候选示例词）
                             accentColor = MaterialTheme.colorScheme.primary, fontSize = 18.sp,
                             learned = style != com.kingzcheung.xime.settings.LearnedMarkStyle.OFF, interactive = false)
                     }
                 }
             }
         }
-        Text("学过的词在候选右上角做个记号，只是显示，照常学习。", style = MaterialTheme.typography.bodySmall,
+        androidx.compose.material3.Text(stringResource(R.string.settings_smart_prediction_learned_mark_summary),
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

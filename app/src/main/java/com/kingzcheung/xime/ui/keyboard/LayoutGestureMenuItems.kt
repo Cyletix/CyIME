@@ -53,7 +53,9 @@ internal fun ToolbarButton.flipGesture(context: Context, prefs: KeyboardInputPre
     }
     val lock = option?.let { InputGestureLocks.lockFor(prefs, it, next) }
     if (lock != null) {
-        android.widget.Toast.makeText(context, "$label${lock.message}", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context,
+            com.kingzcheung.xime.ui.settings.localizedLockMessage(context, lock),
+            android.widget.Toast.LENGTH_SHORT).show()
         return
     }
     val edit = SettingsPreferences.getPrefsPublic(context).edit()

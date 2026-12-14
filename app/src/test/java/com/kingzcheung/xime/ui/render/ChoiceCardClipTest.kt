@@ -29,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
  * 手机竖屏设置页一排三张卡（328dp 宽），普通字号和调大字号都要把三行看全。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w411dp-h891dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ChoiceCardClipTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()

@@ -45,6 +45,7 @@ ui/keyboard/KeyboardView.kt	19	画键盘	键盘页面、候选栏几何、假名
 ui/keyboard/LayoutGestureMenuItems.kt	8	布局专属	布局手势开关（九键上下滑、合并键滑、假名提示）只在有这种键的布局出现
 ui/keyboard/NineKeyFuzzyOptions.kt	1	布局专属	九键模糊音选项
 ui/keyboard/NumberKeyboardLayout.kt	2	画键盘	数字键盘跟随的底层键盘
+ui/settings/DictionaryStrings.kt	6	设置页	查词页键盘名按 InputLayout 映射显示名，不开关功能
 ui/settings/LayoutInputSettingsScreen.kt	3	设置页	布局与输入页按布局列选项
 ui/settings/LayoutPreviewChoices.kt	8	设置页	布局缩略图
 ui/settings/QwertySymbolEditor.kt	1	设置页	14 键符号编辑

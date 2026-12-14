@@ -47,7 +47,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w1000dp-h640dp-land-mdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w1000dp-h640dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SplitJoinRenderTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
