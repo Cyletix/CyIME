@@ -30,7 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kingzcheung.xime.ui.i18n.Text
+import com.kingzcheung.xime.R
+import androidx.compose.material3.Text
 import kotlin.math.roundToInt
 
 /**
@@ -150,7 +151,9 @@ internal fun <T> SettingsStepSlider(
             end()
         }
         SliderScaleMarks(0f..last.toFloat(),
-            options.mapIndexed { i, option -> SliderMark(i.toFloat(), label(option), if (option == default) "默认" else null) },
+            options.mapIndexed { i, option ->
+                SliderMark(i.toFloat(), label(option), if (option == default) stringResource(R.string.common_status_default) else null)
+            },
             highlight = options.indexOf(default).toFloat(), modifier = Modifier.padding(horizontal = 32.dp))
     }
 }

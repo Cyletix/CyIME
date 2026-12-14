@@ -44,7 +44,7 @@ import java.io.File
  * 再加「键盘布局」页看新图标。浅色、深色各一张。只在设置了 CYIME_RENDER_OUT 时出图。
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1840dp-h1000dp-mdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w1840dp-h1000dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsListPagesRenderTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()

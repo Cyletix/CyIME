@@ -15,8 +15,18 @@ RES_DIR = os.path.join(ROOT, "app", "src", "main", "res")
 KEY_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 MAX_KEY_LEN = 80
 CJK_RE = re.compile(r"[\u3400-\u9fff]")
-# 允许在英文资源中保留特定非英文字符的 key（如语言切换入口刻意带“语言 / 繁體中文 / 日本語”）
-EN_ALLOW_CJK_KEYS = {"settings_app_language", "settings_app_language_note"}
+# 允许在英文资源中保留特定非英文字符的 key（如语言切换入口刻意带“语言 / 繁體中文 / 日本語”）；
+# 拼音纠错 / 模糊音示例演示的是中文输入结果，英文界面保留中文词（shenem → 什么）
+EN_ALLOW_CJK_KEYS = {"settings_app_language", "settings_app_language_note",
+                     "settings_layout_typo_transposition_note", "settings_layout_typo_extra_note",
+                     "settings_layout_typo_omission_note",
+                     # 笔画符号本身就是字形名称（一丨丿丶乛），英文界面照常显示
+                     "settings_layout_stroke_glyph_title", "settings_layout_stroke_glyph_summary"}
+EN_ALLOW_CJK_SUFFIXES = ("_example",)
+
+
+def en_allows_cjk(key: str) -> bool:
+    return key in EN_ALLOW_CJK_KEYS or key.endswith(EN_ALLOW_CJK_SUFFIXES)
 # 匹配 printf 占位符（跳过 %% 转义）
 FMT_RE = re.compile(r"(?<!%)%(?:(\d+)\$)?[-#+ 0,(]*\d*(?:\.\d+)?([a-zA-Z])")
 
@@ -142,7 +152,7 @@ def check_parity(
             if require_complete and not o_entry.value.strip():
                 errors.append(f"[{locale_name}] 空译文: {key}")
             if require_complete and CJK_RE.search(o_entry.value) and locale_name == "values-en":
-                if key not in EN_ALLOW_CJK_KEYS:
+                if not en_allows_cjk(key):
                     errors.append(f"[{locale_name}] 英文译文包含中文字符: {key} -> {o_entry.value}")
             if b_entry.formatted:
                 b_ph = extract_placeholders(b_entry.value)

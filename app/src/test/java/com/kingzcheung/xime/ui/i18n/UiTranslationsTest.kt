@@ -77,7 +77,9 @@ class UiTranslationsTest {
     @Test fun `shipped English table parses and keeps placeholders`() {
         val file = File("src/main/assets/i18n/en.tsv")
         val lines = file.readLines().filter { it.isNotEmpty() && !it.startsWith("#") && '\t' in it }
-        assertTrue(lines.size > 3000)
+        // 设置页迁到资源后表格在缩水（Batch 7F2 又删掉一批同步状态原文；Batch 8A1 删掉字幕页/字幕设置的旧条目；
+        // Batch 5–8 迁移后表格缩水，Batch 9 删除）；这里只守住「还认得旧页面文案」的基本规模。
+        assertTrue(lines.size > 2300)
         val slot = Regex("\\{(\\d+)\\}")
         for (line in lines) {
             val (zh, en) = line.split('\t', limit = 2)
@@ -85,7 +87,8 @@ class UiTranslationsTest {
             assertEquals(line, slot.findAll(zh).map { it.value }.toSet(), slot.findAll(en).map { it.value }.toSet())
         }
         val parsed = UiTranslations.parse(file.readText())
-        assertTrue(parsed.size > 3000)
+        // 解析会跳过 en 为空、写成 = 的行，以及字面部分没有汉字的模板，所以比行数少一些。
+        assertTrue(parsed.size > 2200)
         assertEquals("Follow system", parsed.translate("跟随系统"))
     }
 }

@@ -14,12 +14,105 @@ class SettingsSearchTest {
         for (q in listOf("跨端", "JSON", "选词记忆")) {
             val entry = searchSettings(q).first { it.title == "跨端备份（JSON）" }
             assertEquals(SettingsRoutes.Backup, entry.target)
-            assertEquals(entry.title, entry.anchor)
+            assertEquals(SettingsAnchors.BackupPortableSection, entry.anchorId)
+            assertNull(entry.anchor)
         }
     }
 
-    @Test fun gifSearchOpensTheImagePicker() {
-        assertTrue("用自己的图片" in titles("gif"))
+    /** Batch 7B：备份页各行带稳定锚点和资源标题，导出/恢复落到「手机备份（ZIP）」那一组。 */
+    @Test fun backupRowsCarryTheirOwnAnchors() {
+        val rows = listOf(
+            Triple("包含词库和学习记录", SettingsAnchors.BackupIncludePersonal,
+                com.kingzcheung.xime.R.string.settings_backup_include_personal_title),
+            Triple("导出备份", SettingsAnchors.BackupZipSection,
+                com.kingzcheung.xime.R.string.settings_backup_export_zip),
+            Triple("从备份恢复", SettingsAnchors.BackupZipSection,
+                com.kingzcheung.xime.R.string.settings_backup_restore_zip),
+            Triple("包含剪贴板历史", SettingsAnchors.BackupIncludeClipboard,
+                com.kingzcheung.xime.R.string.settings_backup_include_clipboard_title),
+            Triple("自定义按键备份", SettingsAnchors.BackupKeysSection,
+                com.kingzcheung.xime.R.string.settings_backup_keys_section),
+            Triple("管理符号预设", SettingsAnchors.BackupManagePresets,
+                com.kingzcheung.xime.R.string.settings_backup_manage_presets),
+            Triple("WebDAV 云端备份", SettingsAnchors.BackupCloudEntry,
+                com.kingzcheung.xime.R.string.settings_backup_cloud_entry_title),
+        )
+        for ((title, anchor, titleRes) in rows) {
+            val entry = SettingsSearchIndex.single { it.title == title && it.target == SettingsRoutes.Backup }
+            assertEquals(title, anchor, entry.anchorId)
+            assertEquals(title, titleRes, entry.titleRes)
+            assertNull(title, entry.anchor)
+            assertEquals(title, listOf(com.kingzcheung.xime.R.string.section_system,
+                com.kingzcheung.xime.R.string.item_other_title,
+                com.kingzcheung.xime.R.string.item_backup_title), entry.pathRes)
+        }
+        assertEquals(SettingsAnchors.BackupContentsSection,
+            SettingsSearchIndex.single { it.title == "包含剪贴板历史" }.sectionId)
+        assertEquals(SettingsAnchors.BackupKeysSection,
+            SettingsSearchIndex.single { it.title == "管理符号预设" }.sectionId)
+        assertEquals(SettingsAnchors.BackupCloudSection,
+            SettingsSearchIndex.single { it.title == "WebDAV 云端备份" }.sectionId)
+        // WebDAV 页两个开关也各自一条，跟着那一页的路径。
+        val webdavPath = listOf(com.kingzcheung.xime.R.string.section_system,
+            com.kingzcheung.xime.R.string.item_other_title,
+            com.kingzcheung.xime.R.string.item_backup_title,
+            com.kingzcheung.xime.R.string.settings_clipboard_sync_webdav_title)
+        for ((title, anchor) in listOf(
+            "云端备份包含词库和学习记录" to SettingsAnchors.WebDavIncludePersonal,
+            "云端备份包含剪贴板历史" to SettingsAnchors.WebDavIncludeClipboard,
+        )) {
+            val entry = SettingsSearchIndex.single { it.title == title }
+            assertEquals(title, SettingsRoutes.WebDav, entry.target)
+            assertEquals(title, anchor, entry.anchorId)
+            assertEquals(title, SettingsAnchors.WebDavCloudSection, entry.sectionId)
+            assertEquals(title, webdavPath, entry.pathRes)
+        }
+    }
+
+    /** Batch 7C1：三个市场页和内置方案说明都能搜到，落到扩展页对应的标签。 */
+    @Test fun extensionMarketPagesCarryTheirOwnAnchors() {
+        val extPath = listOf(com.kingzcheung.xime.R.string.section_system,
+            com.kingzcheung.xime.R.string.item_extensions_title)
+        for ((title, target, entryId) in listOf(
+            Triple("方案市场", SettingsRoutes.Market, SettingsAnchors.MarketSchemesTab),
+            Triple("模型市场", "market?tab=1", SettingsAnchors.MarketModelsTab),
+            Triple("插件市场", SettingsRoutes.MarketPlugins, SettingsAnchors.MarketPluginsTab),
+        )) {
+            val entry = SettingsSearchIndex.single { it.title == title }
+            assertEquals(title, target, entry.target)
+            assertEquals(title, entryId, entry.entryId)
+            assertEquals(title, extPath, entry.pathRes)
+            assertNull(title, entry.anchorId)
+        }
+        val builtin = SettingsSearchIndex.single { it.title == "已内置方案" }
+        assertEquals(SettingsAnchors.MarketBuiltinSchemes, builtin.anchorId)
+        assertEquals(SettingsRoutes.Market, builtin.target)
+        assertTrue("已内置方案" in titles("不用下载"))
+        assertTrue("模型市场" in titles("声纹"))
+        assertTrue("方案市场" in titles("双拼"))
+    }
+
+    /** Batch 7C2：已安装插件页、从文件安装和去插件市场都有锚点和英文标题。 */
+    @Test fun installedPluginsPageCarriesAnchorsAndResources() {
+        val extPath = listOf(com.kingzcheung.xime.R.string.section_system,
+            com.kingzcheung.xime.R.string.item_extensions_title)
+        val installed = SettingsSearchIndex.single { it.entryId == SettingsAnchors.PluginsPage }
+        assertEquals(SettingsRoutes.Plugins, installed.target)
+        assertEquals(com.kingzcheung.xime.R.string.settings_extensions_plugin_page_title, installed.titleRes)
+        assertEquals(extPath, installed.pathRes)
+        assertNull(installed.anchorId)
+
+        val install = SettingsSearchIndex.single { it.anchorId == SettingsAnchors.PluginInstallFile }
+        assertEquals(SettingsRoutes.Plugins, install.target)
+        assertEquals(com.kingzcheung.xime.R.string.settings_extensions_plugin_page_install_file, install.titleRes)
+        assertTrue("从文件安装插件" in titles("xipk"))
+
+        val market = SettingsSearchIndex.single { it.anchorId == SettingsAnchors.PluginMarketEntry }
+        assertEquals(SettingsRoutes.MarketPlugins, market.target)
+        assertEquals(com.kingzcheung.xime.R.string.settings_extensions_plugin_page_go_market, market.titleRes)
+    }
+
+    @Test fun gifSearchOpensTheImagePicker() {        assertTrue("用自己的图片" in titles("gif"))
     }
 
     @Test fun emojiReturnHasItsOwnSearchableSwitch() {
@@ -37,10 +130,38 @@ class SettingsSearchTest {
     @Test fun oldKeyLightNamesPointToTheSingleLightingControl() {
         for (query in listOf("按下亮起", "键内炫光", "仅亮灭", "按键反馈")) {
             val entry = searchSettings(query).single { it.target == SettingsRoutes.KeyEffect && it.title == "键面光效" }
-            assertEquals("键面光效", entry.anchor)
+            assertEquals(SettingsAnchors.EffectFaceLightSection, entry.anchorId)
         }
         assertTrue("键帽回弹" in titles("按键动效"))
         assertFalse(SettingsSearchIndex.any { it.target == SettingsRoutes.KeyEffect && it.title in listOf("按下亮起", "键内炫光", "按键动效") })
+    }
+
+    /** 按键效果页迁移后：每行都有稳定锚点和标题资源，不再靠中文标题定位。 */
+    @Test fun keyEffectRowsUseStableAnchorsAndResources() {
+        val rows = SettingsSearchIndex.filter { it.target == SettingsRoutes.KeyEffect && it.anchorId != null }
+        assertEquals(11, rows.size)
+        for (row in rows) {
+            assertTrue(row.title, row.titleRes != 0)
+            assertEquals(row.title, listOf(com.kingzcheung.xime.R.string.section_look, com.kingzcheung.xime.R.string.item_key_effect_title), row.pathRes)
+            assertNull(row.title, row.anchor)
+            assertTrue(row.title, row.anchorId!! in SettingsAnchors.ALL)
+        }
+        val press = rows.first { it.anchorId == SettingsAnchors.EffectHapticPress }
+        SettingsSearchFocus.open(press)
+        val request = SettingsSearchFocus.request!!
+        assertEquals(listOf(SettingsAnchors.EffectHapticPress, SettingsAnchors.EffectHapticSection), request.keys)
+        assertTrue(SettingsSearchFocus.claim(SettingsAnchors.EffectHapticPress, request))
+        assertNull(SettingsSearchFocus.request)
+        // 英文名走资源：搜 “Haptic feedback” 能找到整页，搜 “Tap vibration” 定位到点按振动。
+        val strings = mapOf(
+            com.kingzcheung.xime.R.string.item_key_effect_title to "Key effects",
+            com.kingzcheung.xime.R.string.section_look to "Look",
+            com.kingzcheung.xime.R.string.settings_theme_effect_haptic_press_title to "Tap vibration",
+        )
+        assertTrue(searchSettings("Key effects", resolveString = { strings[it].orEmpty() })
+            .any { it.entryId == SettingsAnchors.HomeKeyEffect })
+        assertTrue(searchSettings("Tap vibration", resolveString = { strings[it].orEmpty() })
+            .any { it.anchorId == SettingsAnchors.EffectHapticPress })
     }
 
     @Test fun layoutManagementIsReachableWithThePreviousName() {
@@ -111,8 +232,8 @@ class SettingsSearchTest {
 
     /** 「时长与距离」默认收起：里面每一项搜到都要能让它自动展开（用户 10-31）。 */
     @Test fun foldedTimingItemsExpandOnSearch() {
-        val folded = SettingsSearchIndex.filter { it.section == "时长与距离" }.map { it.title }
-        assertEquals(6, folded.size)
+        val folded = SettingsSearchIndex.filter { it.sectionId == SettingsAnchors.GesturesTiming }.map { it.title }
+        assertEquals(5, folded.size)
         assertTrue("没登记自动展开：${folded - TIMING_SEARCH_KEYS}", TIMING_SEARCH_KEYS.containsAll(folded))
     }
 
@@ -266,6 +387,26 @@ class SettingsSearchTest {
         assertEquals(other, withCaptionPluginState(other, captionActive = false))
     }
 
+    /** Batch 8A1：字幕设置的每一行带稳定锚点和资源标题，都落在字幕插件页的那一组里。 */
+    @Test fun captionRowsCarryTheirOwnAnchors() {
+        val rows = listOf(
+            Triple("字幕", SettingsAnchors.CaptionSettingsPage, com.kingzcheung.xime.R.string.caption_settings_section),
+            Triple("桌面显示“字幕”图标", SettingsAnchors.CaptionDesktopIcon, com.kingzcheung.xime.R.string.caption_settings_icon_title),
+            Triple("后台浮窗", SettingsAnchors.CaptionFloat, com.kingzcheung.xime.R.string.caption_settings_float_title),
+            Triple("自动保存字幕", SettingsAnchors.CaptionAutoSave, com.kingzcheung.xime.R.string.caption_settings_autosave_title),
+            Triple("字幕只保留 3 天", SettingsAnchors.CaptionKeepThreeDays, com.kingzcheung.xime.R.string.caption_settings_keep_days_title),
+            Triple("有人叫我名字时振动", SettingsAnchors.CaptionNameVibrate, com.kingzcheung.xime.R.string.caption_settings_name_title),
+        )
+        for ((title, anchor, titleRes) in rows) {
+            val entry = SettingsSearchIndex.first { it.title == title && it.target == CAPTION_PLUGIN_TARGET }
+            assertEquals(anchor, entry.entryId ?: entry.anchorId)
+            assertEquals(titleRes, entry.titleRes)
+            assertEquals(SettingsAnchors.CaptionSettingsSection, entry.sectionId)
+            assertNull(entry.anchor)
+            assertTrue(entry.pathRes.isNotEmpty())
+        }
+    }
+
     /** 定位的锚点必须真在页面源码里，改了行标题而没改索引会在这里失败。 */
     @Test fun everyAnchorExistsOnItsPage() {
         val dir = java.io.File("src/main/java/com/kingzcheung/xime/ui/settings")
@@ -284,7 +425,7 @@ class SettingsSearchTest {
             .filter { "\"$it\"" !in source }
         assertTrue("页面上找不到：$missingLegacy", missingLegacy.isEmpty())
 
-        val missingIds = SettingsSearchIndex.mapNotNull { it.anchorId }.distinct()
+        val missingIds = SettingsSearchIndex.flatMap { listOfNotNull(it.anchorId, it.sectionId) }.distinct()
             .filter { id ->
                 val constRef = constByValue[id]
                 (constRef == null || constRef !in source) && "\"$id\"" !in source
@@ -297,21 +438,68 @@ class SettingsSearchTest {
         // 行此刻不显示（不能移动光标时）：只有组在页面上，组亮。
         SettingsSearchFocus.open(entry)
         val first = SettingsSearchFocus.request!!
-        SettingsSearchFocus.register("光标与空格")
-        assertTrue(SettingsSearchFocus.claim("光标与空格", first))
+        SettingsSearchFocus.register(SettingsAnchors.GesturesCursor)
+        assertTrue(SettingsSearchFocus.claim(SettingsAnchors.GesturesCursor, first))
         assertNull(SettingsSearchFocus.request)
         // 行和组都在：组让给行，行亮一次后请求清空。
         SettingsSearchFocus.open(entry)
         val second = SettingsSearchFocus.request!!
-        SettingsSearchFocus.register("移动光标时振动")
-        assertFalse(SettingsSearchFocus.claim("光标与空格", second))
-        assertTrue(SettingsSearchFocus.claim("移动光标时振动", second))
-        assertFalse(SettingsSearchFocus.claim("移动光标时振动", second))
-        SettingsSearchFocus.unregister("光标与空格")
-        SettingsSearchFocus.unregister("移动光标时振动")
+        SettingsSearchFocus.register(SettingsAnchors.InputCursorStepHaptic)
+        assertFalse(SettingsSearchFocus.claim(SettingsAnchors.GesturesCursor, second))
+        assertTrue(SettingsSearchFocus.claim(SettingsAnchors.InputCursorStepHaptic, second))
+        assertFalse(SettingsSearchFocus.claim(SettingsAnchors.InputCursorStepHaptic, second))
+        SettingsSearchFocus.unregister(SettingsAnchors.GesturesCursor)
+        SettingsSearchFocus.unregister(SettingsAnchors.InputCursorStepHaptic)
         // 整页条目不带定位。
         SettingsSearchFocus.open(SettingsSearchIndex.first { it.title == "主题与外观" })
         assertNull(SettingsSearchFocus.request)
+    }
+
+    @Test fun clipboardSyncAndGroupRowsUseStableAnchors() {
+        val syncRows = SettingsSearchIndex.filter { it.target == SettingsRoutes.ClipboardSync && it.anchorId != null }
+        assertEquals(8, syncRows.size)
+        for (row in syncRows) {
+            assertTrue(row.title, row.titleRes != 0)
+            assertTrue(row.title, row.pathRes.isNotEmpty())
+            assertNull(row.title, row.anchor)
+            assertTrue(row.title, row.anchorId!! in SettingsAnchors.ALL)
+        }
+        val keepPulling = syncRows.single { it.anchorId == SettingsAnchors.ClipboardSyncKeepPulling }
+        SettingsSearchFocus.open(keepPulling)
+        assertEquals(listOf(SettingsAnchors.ClipboardSyncKeepPulling, SettingsAnchors.ClipboardSyncPullSection),
+            SettingsSearchFocus.request!!.keys)
+        // 整页条目把它清掉，别的用例拿到的是干净的请求。
+        SettingsSearchFocus.open(SettingsSearchIndex.single { it.entryId == SettingsAnchors.ClipboardSyncPage })
+        assertNull(SettingsSearchFocus.request)
+        val groups = SettingsSearchIndex.single { it.title == "剪贴板分组" && it.target == SettingsRoutes.ClipboardGroups }
+        assertEquals(SettingsAnchors.ClipboardGroupsPage, groups.entryId)
+        assertNull(groups.anchor)
+        val newGroup = SettingsSearchIndex.single { it.title == "新建分组" }
+        assertEquals(SettingsAnchors.ClipboardGroupNew, newGroup.anchorId)
+        assertEquals(SettingsAnchors.ClipboardGroupsSection, newGroup.sectionId)
+        for (title in listOf("导出剪贴板", "导入剪贴板")) {
+            val entry = SettingsSearchIndex.single { it.title == title }
+            assertTrue(title, entry.titleRes != 0)
+            assertNull(title, entry.anchor)
+        }
+    }
+
+    @Test fun dictionaryTabsCarryTheirOwnAnchors() {
+        val tabs = listOf(
+            Triple("我的短语", SettingsAnchors.DictionaryPhrases, com.kingzcheung.xime.R.string.settings_smart_dict_tab_phrases),
+            Triple("查词", SettingsAnchors.DictionaryLookup, com.kingzcheung.xime.R.string.settings_smart_dict_tab_lookup),
+            Triple("删掉的候选", SettingsAnchors.DictionaryDeleted, com.kingzcheung.xime.R.string.settings_smart_dict_tab_deleted),
+        )
+        for ((title, anchor, titleRes) in tabs) {
+            val entry = SettingsSearchIndex.single { it.title == title && it.target == SettingsRoutes.Dictionary }
+            assertEquals(title, anchor, entry.anchorId)
+            assertEquals(title, titleRes, entry.titleRes)
+            assertEquals(title, listOf(com.kingzcheung.xime.R.string.section_smart, com.kingzcheung.xime.R.string.item_dictionary_title),
+                entry.pathRes)
+            assertNull(title, entry.anchor)
+            SettingsSearchFocus.open(entry)
+            assertEquals(title, listOf(anchor), SettingsSearchFocus.request!!.keys)
+        }
     }
 
     @Test fun composingPinyinIsNotSearched() {
@@ -343,10 +531,125 @@ class SettingsSearchTest {
             com.kingzcheung.xime.R.string.settings_app_language to "Language · 语言",
             com.kingzcheung.xime.R.string.section_system to "System",
             com.kingzcheung.xime.R.string.item_other_title to "More settings",
+            com.kingzcheung.xime.R.string.item_about_title to "About CyIME",
+            com.kingzcheung.xime.R.string.settings_about_feedback_title to "Report a problem",
+            com.kingzcheung.xime.R.string.settings_about_storage_title to "Storage",
+            com.kingzcheung.xime.R.string.settings_about_github_issues_title to "GitHub Issues",
         )
         val resResults = searchSettings("Typing stats", resolveString = { fakeEn[it].orEmpty() })
         assertTrue(resResults.any { it.entryId == SettingsAnchors.HomeTypingStats })
         val langResults = searchSettings("More settings", resolveString = { fakeEn[it].orEmpty() })
         assertTrue(langResults.any { it.anchorId == SettingsAnchors.OtherAppLanguage })
+        val feedbackResults = searchSettings("Report a problem", resolveString = { fakeEn[it].orEmpty() })
+        assertTrue(feedbackResults.any { it.entryId == SettingsAnchors.AboutFeedback })
+        val issuesResults = searchSettings("GitHub Issues", resolveString = { fakeEn[it].orEmpty() })
+        assertTrue(issuesResults.any { it.anchorId == SettingsAnchors.FeedbackGithubIssues })
+    }
+
+    @Test fun liquidGlassStrengthHasItsOwnAnchorAndEnglishName() {
+        val entry = SettingsSearchIndex.single { it.title == "液态玻璃强度" }
+        assertEquals(SettingsRoutes.Theme, entry.target)
+        assertEquals(SettingsAnchors.ThemeLiquidGlassStrength, entry.anchorId)
+        assertEquals(com.kingzcheung.xime.R.string.settings_theme_liquid_glass_strength_title, entry.titleRes)
+        assertTrue(entry.pathRes.isNotEmpty())
+        // 迁移后英文名走资源，不再依赖 en.tsv 里的「液态玻璃强度」。
+        val strings = mapOf(
+            com.kingzcheung.xime.R.string.settings_theme_liquid_glass_strength_title to "Liquid glass strength",
+            com.kingzcheung.xime.R.string.section_look to "Look",
+            com.kingzcheung.xime.R.string.item_theme_title to "Theme & appearance",
+        )
+        assertTrue(searchSettings("Liquid glass strength", resolveString = { strings[it].orEmpty() })
+            .any { it.anchorId == SettingsAnchors.ThemeLiquidGlassStrength })
+    }
+
+    /** Batch 6B1：智能联想页整组带稳定锚点和资源标题，行不在时落到所在组。 */
+    @Test fun predictionRowsCarryTheirOwnAnchors() {
+        val rows = listOf(
+            Triple("中文上屏联想", SettingsAnchors.PredictionChinese,
+                com.kingzcheung.xime.R.string.settings_smart_prediction_chinese_title),
+            Triple("空格上屏联想候选", SettingsAnchors.PredictionSpaceCommit,
+                com.kingzcheung.xime.R.string.settings_smart_prediction_space_commit_title),
+            Triple("联想方式", SettingsAnchors.PredictionMode,
+                com.kingzcheung.xime.R.string.settings_smart_prediction_mode_title),
+            Triple("无痕模式", SettingsAnchors.PredictionIncognito,
+                com.kingzcheung.xime.R.string.settings_smart_prediction_incognito_title),
+            Triple("删掉刚打的词不学习", SettingsAnchors.PredictionUnlearnRejected,
+                com.kingzcheung.xime.R.string.settings_smart_prediction_unlearn_title),
+            Triple("锁定词序", SettingsAnchors.PredictionLockWordOrder,
+                com.kingzcheung.xime.R.string.settings_smart_prediction_lock_order_title),
+            Triple("学习标记", SettingsAnchors.PredictionLearnedMark,
+                com.kingzcheung.xime.R.string.settings_smart_prediction_learned_mark_title),
+            Triple("用户学习数据", SettingsAnchors.PredictionLearningDataSection,
+                com.kingzcheung.xime.R.string.settings_smart_prediction_data_section),
+        )
+        for ((title, anchor, titleRes) in rows) {
+            val entry = SettingsSearchIndex.single { it.title == title && it.target == SettingsRoutes.SmartPrediction }
+            assertEquals(title, anchor, entry.anchorId)
+            assertEquals(title, titleRes, entry.titleRes)
+            assertNull(title, entry.anchor)
+            assertEquals(title, listOf(com.kingzcheung.xime.R.string.section_smart,
+                com.kingzcheung.xime.R.string.item_prediction_title), entry.pathRes)
+        }
+        assertEquals(SettingsAnchors.PredictionIncognitoSection,
+            SettingsSearchIndex.single { it.anchorId == SettingsAnchors.PredictionUnlearnRejected }.sectionId)
+        assertEquals(SettingsAnchors.PredictionBehaviorSection,
+            SettingsSearchIndex.single { it.anchorId == SettingsAnchors.PredictionMode }.sectionId)
+        // 迁移后英文名走资源，不再依赖 en.tsv 里的「联想方式」。
+        val strings = mapOf(
+            com.kingzcheung.xime.R.string.settings_smart_prediction_mode_title to "Prediction mode",
+            com.kingzcheung.xime.R.string.section_smart to "Smart",
+            com.kingzcheung.xime.R.string.item_prediction_title to "Smart prediction",
+        )
+        assertTrue(searchSettings("Prediction mode", resolveString = { strings[it].orEmpty() })
+            .any { it.anchorId == SettingsAnchors.PredictionMode })
+    }
+
+    /** Batch 6B2：语音转文本页整组带稳定锚点、资源标题和所在组；英文名走资源，不再依赖 en.tsv。 */
+    @Test fun speechRowsCarryTheirOwnAnchors() {
+        val rows = listOf(
+            Triple("屏蔽外放音", SettingsAnchors.SpeechOtherAudio,
+                com.kingzcheung.xime.R.string.settings_smart_speech_other_audio_title),
+            Triple("连续语音", SettingsAnchors.SpeechPillResume,
+                com.kingzcheung.xime.R.string.settings_smart_speech_pill_resume_title),
+            Triple("隔空输入", SettingsAnchors.SpeechRemoteTyping,
+                com.kingzcheung.xime.R.string.settings_smart_speech_remote_title),
+            Triple("用蓝牙耳机的麦克风", SettingsAnchors.SpeechBluetoothMic,
+                com.kingzcheung.xime.R.string.settings_smart_speech_bluetooth_title),
+            Triple("保存语音调优录音", SettingsAnchors.SpeechTuningRecord,
+                com.kingzcheung.xime.R.string.settings_smart_speech_tuning_title),
+            Triple("本地识别后在线校正", SettingsAnchors.SpeechCorrectionToggle,
+                com.kingzcheung.xime.R.string.settings_smart_speech_correction_toggle_title),
+            Triple("校正等待上限", SettingsAnchors.SpeechCorrectionTimeout,
+                com.kingzcheung.xime.R.string.settings_smart_speech_correction_timeout_title),
+            Triple("在线语音", SettingsAnchors.SpeechOnlineSection,
+                com.kingzcheung.xime.R.string.settings_smart_speech_online_section),
+            Triple("上面填的接口", SettingsAnchors.SpeechOnlineRoute,
+                com.kingzcheung.xime.R.string.settings_smart_speech_route_builtin_title),
+            Triple("优先使用在线语音", SettingsAnchors.SpeechOnlinePrefer,
+                com.kingzcheung.xime.R.string.settings_smart_speech_online_prefer_title),
+        )
+        for ((title, anchor, titleRes) in rows) {
+            val entry = SettingsSearchIndex.single { it.title == title && it.target == SettingsRoutes.SpeechToText }
+            assertEquals(title, anchor, entry.anchorId)
+            assertEquals(title, titleRes, entry.titleRes)
+            assertNull(title, entry.anchor)
+            assertEquals(title, listOf(com.kingzcheung.xime.R.string.section_smart,
+                com.kingzcheung.xime.R.string.item_speech_title), entry.pathRes)
+        }
+        assertEquals(SettingsAnchors.SpeechInputSection,
+            SettingsSearchIndex.single { it.anchorId == SettingsAnchors.SpeechRemoteTyping }.sectionId)
+        assertEquals(SettingsAnchors.SpeechOfflineSection,
+            SettingsSearchIndex.single { it.anchorId == SettingsAnchors.SpeechTuningRecord }.sectionId)
+        assertEquals(SettingsAnchors.SpeechCorrectionOnlineSection,
+            SettingsSearchIndex.single { it.anchorId == SettingsAnchors.SpeechCorrectionTimeout }.sectionId)
+        assertEquals(SettingsAnchors.SpeechOnlineSection,
+            SettingsSearchIndex.single { it.anchorId == SettingsAnchors.SpeechOnlinePrefer }.sectionId)
+        val strings = mapOf(
+            com.kingzcheung.xime.R.string.settings_smart_speech_online_prefer_title to "Prefer online voice",
+            com.kingzcheung.xime.R.string.section_smart to "Smart",
+            com.kingzcheung.xime.R.string.item_speech_title to "Speech to text",
+        )
+        assertTrue(searchSettings("Prefer online voice", resolveString = { strings[it].orEmpty() })
+            .any { it.anchorId == SettingsAnchors.SpeechOnlinePrefer })
     }
 }

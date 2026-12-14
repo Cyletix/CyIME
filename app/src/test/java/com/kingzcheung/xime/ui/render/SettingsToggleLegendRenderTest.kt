@@ -83,7 +83,7 @@ class SettingsToggleLegendRenderTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h840dp-mdpi")
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-mdpi")
     fun longSentenceChoiceRequiresBothFilesAndSavesTheSwitch() {
         val context = rule.activity
         com.kingzcheung.xime.ui.theme.KeyboardThemes.initFromConfig(context)

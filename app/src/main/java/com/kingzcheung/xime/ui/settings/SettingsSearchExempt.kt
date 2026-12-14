@@ -10,48 +10,48 @@ package com.kingzcheung.xime.ui.settings
 internal object SettingsSearchExempt {
     /** 标题写死、故意不进搜索的行：标题 → 理由。 */
     val rows: Map<String, String> = mapOf(
-        "输入偏好" to "跨端备份恢复时弹出的对话框里的选项，不在设置页上",
-        "外观与显示" to "跨端备份恢复时弹出的对话框里的选项，不在设置页上",
-        "个人数据" to "跨端备份恢复时弹出的对话框里的选项，不在设置页上",
-        "已更新提示" to "更新后首页临时出现的提示，看过就没了；更新内容搜「更新内容」",
+        SettingsAnchors.BackupMergeInput to "跨端备份合并对话框里的选项，不在设置页上",
+        SettingsAnchors.BackupMergeDisplay to "跨端备份合并对话框里的选项，不在设置页上",
+        SettingsAnchors.BackupMergePersonal to "跨端备份合并对话框里的选项，不在设置页上",
+        SettingsAnchors.HomeReleaseNotice to "更新后首页临时出现的提示，看过就没了；更新内容搜「更新内容」",
+        SettingsAnchors.AboutSwitchEdition to "版本更新里换另一种安装包的按钮，名字跟着当前版本变；搜「检查更新」到那一组",
+        SettingsAnchors.HomeUpdateNotice to "有新版本时才出现的提示",
+        SettingsAnchors.InputSlideGlide to "搜「滑行输入」已有独立设置页，键盘滑动组里的总开关随整页同步",
         SettingsAnchors.HomeWaitWifi to "首页临时提示，只在有模型等 Wi-Fi 时出现",
         SettingsAnchors.HomeEnableIme to "首页引导，只在输入法还没启用时出现，启用后这一行不在",
         SettingsAnchors.HomeSelectIme to "首页引导，只在没选中本输入法时出现，选中后这一行不在",
-        "启用" to "每个插件自己页面上的开关，插件名才是搜索词；插件页从「已安装的插件」进",
-        "上面填的接口" to "在线语音服务列表里的一项（选哪一路），搜「在线语音」到那一组",
-        "分组" to "剪贴板分组页的列表标题，整页「剪贴板分组」能搜到",
-        "桌面图标" to "图标设置子页里的选择卡片，搜「桌面图标」走「图标设置」那一条",
-        "表情" to "物理键盘「工具栏按钮」下的子开关，搜「工具栏按钮」定位到这一组",
-        "语音" to "物理键盘「工具栏按钮」下的子开关，搜「工具栏按钮」定位到这一组",
-        "调试日志" to "仅调试构建显示的开发开关，正式包不出现",
-        *(if (com.kingzcheung.xime.BuildConfig.DEV_TOOLS || com.kingzcheung.xime.BuildConfig.DEBUG)
-            arrayOf("贡献手写样本" to "开发包里贡献题并进「手写训练」，公版包在 SettingsSearchIndex 里")
-        else arrayOf("手写训练" to "开发包专用工具，公版包显示「贡献手写样本」")),
+        SettingsAnchors.PluginPageEnable to "每个插件自己页面上的启用开关，插件名才是搜索词；从「已安装的插件」进那一页",
+        SettingsAnchors.ThemeIconsChoice to "图标设置子页里的选择卡片，搜「桌面图标」走「图标设置」那一条",
+        SettingsAnchors.HwEmoji to "物理键盘「工具栏按钮」下的子开关，搜「工具栏按钮」定位到这一组",
+        SettingsAnchors.HwVoice to "物理键盘「工具栏按钮」下的子开关，搜「工具栏按钮」定位到这一组",
+        SettingsAnchors.HwClipboardButton to "物理键盘「工具栏按钮」下的子开关，搜「工具栏按钮」定位到这一组",
+        SettingsAnchors.HwHandwriting to "物理键盘「工具栏按钮」下的子开关，搜「工具栏按钮」定位到这一组",
+        SettingsAnchors.AboutVerboseLogging to "仅调试构建显示的开发开关，正式包不出现",
+        SettingsAnchors.AboutGithubIssues to "关于页的 GitHub Issues 入口，搜索已索引问题反馈页的 GitHub Issues",
+        SettingsAnchors.PerformanceModelSetupGuide to "和首页「按设备推荐配置」是同一个入口，搜那一条进同一页",
     )
 
     /**
      * 标题是拼出来的行（键为「文件名: 源码里的表达式」）→ 这一行可能出现的全部标题，每个都要能搜到。
      */
     val dynamicTitles: Map<String, () -> List<String>> = mapOf(
-        "LayoutInputSettingsScreen.kt: typo.title" to { com.kingzcheung.xime.settings.SpellingPatches.Typo.entries.map { it.title } },
-        "LayoutInputSettingsScreen.kt: title" to { listOf("邻键纠错强度", "九键纠错强度") },
-        "LayoutDisplaySettingsScreen.kt: category.title" to { LayoutInputCategory.entries.map { it.title } },
-        "LayoutDisplaySettingsScreen.kt: KEY_EDITOR_TITLE" to { listOf(KEY_EDITOR_TITLE) },
-        "LayoutDisplaySettingsScreen.kt: keyboardPanelTitle(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.RESIZE)" to
-            { listOf(keyboardPanelTitle(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.RESIZE)) },
-        "LayoutDisplaySettingsScreen.kt: keyboardPanelTitle(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.ARRANGE)" to
-            { listOf(keyboardPanelTitle(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.ARRANGE)) },
-        "GlidePractice.kt: mode.switchTitle" to { GlideContributeMode.entries.map { it.switchTitle } },
+        "LayoutInputSettingsScreen.kt: typo.searchAnchor()" to { com.kingzcheung.xime.settings.SpellingPatches.Typo.entries.map { it.title } },
+        "LayoutDisplaySettingsScreen.kt: category.searchAnchor()" to { listOf("26 键", "九键与 14 键", "滑行输入") },
+        "LayoutDisplaySettingsScreen.kt: searchKey ?: title" to {
+            listOf("左右滑展开候选", "拖选长句片段重新选词", "显示 ‹ 取消键", "关联想用 ⊗")
+        },
     )
 
     /** 标题是拼出来的、故意不进搜索的行 → 理由。 */
     val dynamicReasons: Map<String, String> = mapOf(
-        "LayoutInputSettingsScreen.kt: item.title" to "模糊音每一对一行（z 和 zh…），搜「模糊音」或「zh」定位到模糊音那一组",
-        "AppUpdateSettings.kt: \"改下\${editionName(other)}\"" to "版本更新里换另一种安装包的按钮，名字跟着当前版本变；搜「检查更新」到那一组",
-        "AppUpdateSettings.kt: \"CyIME \${release.version} 可以更新\"" to "有新版本时才出现的提示",
+        "HardwareKeyboardSettingsScreen.kt: searchKey" to "物理键盘行的标题由 HardwareOption 的 searchKey 传入，各锚点在索引里有对应条目",
+        "KeyEditorEntry.kt: searchKey" to "「自定义按键」跳转行由 KeyEditorJumpRow 的 searchKey 传入，锚点在索引里有对应条目",
+        "LayoutInputSettingsScreen.kt: searchKey" to "纠错强度滑条由 TypoLevelSlider 的 searchKey 传入，锚点在索引里有对应条目",
+        "LayoutInputSettingsScreen.kt: item.searchAnchor()" to "模糊音每一对一行（z 和 zh…），搜「模糊音」或「zh」定位到模糊音那一组",
         "LanguageSettingsScreen.kt: \"导入方案的语言:\${schema.schemaId}\"" to "每个导入的方案一行，名字是用户自己的方案；搜「导入方案的语言」到语言与方案页",
         "SpeechToTextSettingsScreen.kt: pluginNames[id] ?: id" to "每个装了的语音插件一行，名字来自插件",
-        "ClipboardGroupSettingsScreen.kt: tab.label" to "用户自己建的剪贴板分组，名字是用户起的",
+        "ClipboardGroupSettingsScreen.kt: stringResource(tab.filter.labelRes())" to "自带分类每类一行（文本、链接、图片…），名字来自 ClipboardFilter 的资源映射；整页「剪贴板分组」能搜到",
         "ExternalGlideSettings.kt: \"导入方案滑行 \$id\"" to "每个导入方案一行，名字来自方案",
+        "GlidePractice.kt: mode.searchAnchor()" to "贡献滑行轨迹页上按当前键盘重复的滑行开关，和滑行输入页的「英文滑行」「中文滑行」「九键滑行」是同一设置，搜那些条目到滑行输入页",
     )
 }

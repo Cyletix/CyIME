@@ -20,7 +20,16 @@ internal data class ParsedResource(
 
 internal object XmlResourceTestHelper {
     val CJK_REGEX = Regex("[\\u3400-\\u9fff]")
-    val EN_ALLOW_CJK_KEYS = setOf("settings_app_language", "settings_app_language_note")
+    // 与 tools/i18n/check_resources.py 的 EN_ALLOW_CJK_KEYS / EN_ALLOW_CJK_SUFFIXES 保持一致
+    val EN_ALLOW_CJK_KEYS = setOf(
+        "settings_app_language", "settings_app_language_note",
+        "settings_layout_typo_transposition_note", "settings_layout_typo_extra_note",
+        "settings_layout_typo_omission_note",
+        "settings_layout_stroke_glyph_title", "settings_layout_stroke_glyph_summary",
+    )
+    private val EN_ALLOW_CJK_SUFFIXES = listOf("_example")
+
+    fun enAllowsCjk(key: String) = key in EN_ALLOW_CJK_KEYS || EN_ALLOW_CJK_SUFFIXES.any(key::endsWith)
     private val FMT_REGEX = Regex("(?<!%)%(?:(\\d+)\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?([a-zA-Z])")
 
     fun resDir(): File {
@@ -128,7 +137,7 @@ class ResourceParityTest {
             assertEquals("$key 类型不一致", baseRes.kind, enRes.kind)
             if (baseRes.kind == "string") {
                 assertTrue("values-en 空译文: $key", enRes.value.isNotBlank())
-                if (key !in XmlResourceTestHelper.EN_ALLOW_CJK_KEYS) {
+                if (!XmlResourceTestHelper.enAllowsCjk(key)) {
                     assertTrue(
                         "values-en 包含未翻译中文: $key -> ${enRes.value}",
                         !XmlResourceTestHelper.CJK_REGEX.containsMatchIn(enRes.value),

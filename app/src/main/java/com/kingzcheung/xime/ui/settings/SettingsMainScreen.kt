@@ -480,14 +480,15 @@ internal fun readMainEntryStatus(context: android.content.Context): MainEntrySta
     val input = context.getSystemService(android.content.Context.INPUT_SERVICE) as? android.hardware.input.InputManager
     val devices: List<android.view.InputDevice> =
         input?.let { manager -> manager.inputDeviceIds.map { id -> manager.getInputDevice(id) }.filterNotNull() }.orEmpty()
-    val theme = com.kingzcheung.xime.ui.theme.KeyboardThemes.getThemeById(SettingsPreferences.getKeyboardTheme(context)).name
+    val theme = com.kingzcheung.xime.ui.theme.KeyboardThemes.getThemeById(SettingsPreferences.getKeyboardTheme(context))
+    val themeName = themeDisplayName(context, theme)
     val glass = com.kingzcheung.xime.settings.FrostedGlassPreferences.read(context).enabled
     return MainEntryStatus(
         imeEnabled = isCyimeEnabled(context),
         imeSelected = isCyimeSelected(context),
         keyboardConnected = com.kingzcheung.xime.service.hasPhysicalTextKeyboard(devices,
             com.kingzcheung.xime.settings.HardwareKeyboardPreferences.typedKeyboards(context)),
-        themeName = if (glass) context.getString(R.string.status_glass_suffix, theme) else theme,
+        themeName = if (glass) context.getString(R.string.status_glass_suffix, themeName) else themeName,
         sttEnabled = SettingsPreferences.isSttEnabled(context),
     )
 }
@@ -547,7 +548,8 @@ private fun TypingStatsTitleEntry(onClick: () -> Unit) {
     val today = com.kingzcheung.xime.stats.TypingStats.today()
     TextButton(onClick = onClick) {
         Text(
-            stringResource(R.string.settings_home_today_chars, com.kingzcheung.xime.stats.TypingStatsText.count(stats.chars(today))),
+            stringResource(R.string.settings_home_today_chars,
+                TypingStatsStrings.count(LocalContext.current.resources, stats.chars(today))),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
             maxLines = 1,
