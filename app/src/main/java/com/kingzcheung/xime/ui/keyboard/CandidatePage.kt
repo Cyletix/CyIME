@@ -50,6 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.contentDescription
@@ -543,7 +545,7 @@ private fun CandidatePageContent(
                         else Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                 ) {
                     val railKeyModifier = if (compactRail) Modifier.weight(1f) else Modifier.size(46.dp)
-                    // 退格、回车和键盘页一样画按键阴影（只在对齐键盘时），两边看着一样高；上下翻页不是键盘上的键，不画。
+                    // 退格、回车和键盘页一样画按键阴影（只在对齐键盘时），两边看着一样高；上下翻页的阴影在 CandidatePagingButton 里按它自己的圆角画。
                     val keyShadow = com.kingzcheung.xime.settings.KeysConfigHelper.getKeyboardShadow()
                     val shadowOn = matchKeyboard && keyShadow.enabled
                     CompositionLocalProvider(
@@ -625,6 +627,8 @@ private fun StrokeFilterRow(
     modifier: Modifier = Modifier,
 ) {
     if (matchKeyboard) {
+        // 和同一排的「单字」「回车」一样画按键阴影。
+        val shadow = com.kingzcheung.xime.settings.KeysConfigHelper.getKeyboardShadow()
         Row(
             modifier.testTag("stroke-filter-row"),
             verticalAlignment = Alignment.CenterVertically,
@@ -637,7 +641,8 @@ private fun StrokeFilterRow(
                     textColor = textColor,
                     modifier = Modifier.weight(1f).fillMaxHeight().testTag("stroke-filter:$stroke")
                         .semantics { contentDescription = "笔画 $glyph" },
-                    shadowEnabled = false,
+                    shadowEnabled = shadow.enabled, shadowElevation = shadow.elevation.dp,
+                    shadowShapeRadius = shadow.shapeRadius.dp,
                 )
             }
         }
@@ -977,11 +982,30 @@ private fun RailKey(
     opacityScale: Float = 1f,
     cornerRadius: Dp = 14.dp,
     visualPadding: PaddingValues = PaddingValues(0.dp),
+    /** 键帽下面的阴影下移多少；null 不画（默认）。 */
+    shadowElevation: Dp? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val keyDown by interactionSource.collectIsPressedAsState()
     val isPressed = LocalKeyboardInputPreferences.current.keyHighlightEnabled && keyDown
+    val keyRadius = KeyShapes.current.radius(cornerRadius)
+    // 阴影按这个键自己的圆角画（翻页键的圆角随键大小算，和按键阴影设置里的圆角不一样），
+    // 只画露在键帽下面的那一条：停用时键是半透明的，整块阴影会从键里透出来；停用时阴影跟着淡。
+    val shadow = if (shadowElevation == null || LocalKeyboardInputPreferences.current.frostedGlass.enabled) Modifier else {
+        val shadowColor = crispShadowColor(keyBg)
+        val shadowAlpha = opacityScale * if (enabled) 1f else 0.4f
+        Modifier.drawBehind {
+            val corner = androidx.compose.ui.geometry.CornerRadius(keyRadius.toPx().coerceAtMost(size.minDimension / 2))
+            val cap = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, corner))
+            }
+            clipPath(cap, androidx.compose.ui.graphics.ClipOp.Difference) {
+                drawRoundRect(shadowColor, topLeft = androidx.compose.ui.geometry.Offset(0f, shadowElevation.toPx()),
+                    size = size, cornerRadius = corner, alpha = shadowAlpha)
+            }
+        }
+    }
     Box(
         modifier = modifier.then(gamepadTarget(GamepadTargetKind.KEY))
             .fillMaxWidth()
@@ -994,7 +1018,8 @@ private fun RailKey(
                 interactionSource = interactionSource, onClick = onClick,
             )
             .padding(visualPadding)
-            .clip(RoundedCornerShape(KeyShapes.current.radius(cornerRadius)))
+            .then(shadow)
+            .clip(RoundedCornerShape(keyRadius))
             .background(frostedKeyColor(
                 keyBg, textColor, LocalKeyboardInputPreferences.current.frostedGlass,
                 legacyStateColor = when {
@@ -1024,8 +1049,11 @@ private fun CandidatePagingButton(
             val capHeight = (maxHeight - padding.calculateTopPadding() - padding.calculateBottomPadding()).coerceAtLeast(0.dp)
             val radius = minOf(14.dp * keyContentScale(maxWidth.value, capHeight.value), minOf(maxWidth, capHeight) * .3f)
             val iconSize = keyIconSizeDp(maxWidth.value, capHeight.value, 20f).dp
+            // 和右栏的退格、回车一样画按键阴影（按键阴影设置里关了就不画）。
+            val keyShadow = com.kingzcheung.xime.settings.KeysConfigHelper.getKeyboardShadow()
             RailKey(onClick, keyBg, foreground, Modifier.fillMaxSize(), enabled,
-                cornerRadius = radius, visualPadding = padding) {
+                cornerRadius = radius, visualPadding = padding,
+                shadowElevation = keyShadow.elevation.dp.takeIf { keyShadow.enabled }) {
                 Icon(if (previous) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                     contentDescription = if (previous) "上一页" else "下一页",
                     tint = foreground.copy(alpha = if (enabled) 1f else .3f),
