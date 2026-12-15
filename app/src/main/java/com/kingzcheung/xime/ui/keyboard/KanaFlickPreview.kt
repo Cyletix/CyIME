@@ -48,9 +48,11 @@ internal fun discFlickPreview(preview: KeyFlickPreview?, disc: Boolean): KeyFlic
 /** Five choices stay at fixed positions above the key; only the selected choice changes. */
 @Composable
 internal fun KanaFlickPreview(key: KanaFlickKey, direction: KanaFlickDirection,
-    background: Color, foreground: Color, contentScale: Float = 1f) {
+    background: Color, foreground: Color, contentScale: Float = 1f,
+    /** 中间那格自己画（小゛゜键和键面一样两行），第二个参数是选中；null 时写点按的字。 */
+    centerFace: (@Composable (Color, Boolean) -> Unit)? = null) {
     val labels = KanaFlickDirection.entries.mapNotNull { item -> key.choice(item)?.let { item to it.label } }.toMap()
-    DirectionDiscPreview(labels, direction, background, foreground, contentScale, tagPrefix = "kana")
+    DirectionDiscPreview(labels, direction, background, foreground, contentScale, tagPrefix = "kana", centerFace = centerFace)
 }
 
 /**
@@ -59,7 +61,8 @@ internal fun KanaFlickPreview(key: KanaFlickKey, direction: KanaFlickDirection,
  */
 @Composable
 internal fun DirectionDiscPreview(labels: Map<KanaFlickDirection, String>, direction: KanaFlickDirection,
-    background: Color, foreground: Color, contentScale: Float = 1f, tagPrefix: String = "letter") {
+    background: Color, foreground: Color, contentScale: Float = 1f, tagPrefix: String = "letter",
+    centerFace: (@Composable (Color, Boolean) -> Unit)? = null) {
     val scale = contentScale.coerceIn(1f, 1.5f)
     val density = LocalDensity.current
     val margin = with(density) { 6.dp.roundToPx() }
@@ -96,7 +99,9 @@ internal fun DirectionDiscPreview(labels: Map<KanaFlickDirection, String>, direc
                         .testTag("$tagPrefix-preview-choice:${item.name}").semantics { this.selected = selected }
                         .background(foreground.copy(alpha = .2f * emphasis), CircleShape),
                         contentAlignment = Alignment.Center) {
-                        Text(punctuationKeyLabel(label), color = foreground.copy(alpha = .75f + .25f * emphasis),
+                        val color = foreground.copy(alpha = .75f + .25f * emphasis)
+                        if (item == KanaFlickDirection.TAP && centerFace != null) centerFace(color, selected)
+                        else Text(punctuationKeyLabel(label), color = color,
                             fontSize = sizeSp.sp, lineHeight = (sizeSp * 1.15f).sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1, softWrap = false, fontFamily = AppFonts.keyFontFamily)

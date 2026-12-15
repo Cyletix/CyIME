@@ -76,4 +76,64 @@ class JapaneseKanaComposerTest {
         composer.reset()
         assertNull(composer.replacement("ha"))
     }
+
+    @Test fun `swipe marks jump straight to dakuten or handakuten and a repeat swipe changes nothing`() {
+        val composer = JapaneseKanaComposer()
+        composer.recordInput("", "ha", "ha", false)
+        val pa = composer.replacement("ha", '゜')!!
+        assertEquals("pa", pa.input)
+        composer.recordReplacement(pa, "pa")
+        assertNull(composer.replacement("pa", '゜'))
+        val ba = composer.replacement("pa", '゛')!!
+        assertEquals("ba", ba.input)
+        composer.recordReplacement(ba, "ba")
+        assertNull(composer.replacement("ba", '゛'))
+        assertTrue(composer.tracks("ba"))
+    }
+
+    @Test fun `tapping after a swipe continues the cycle`() {
+        // は 左滑 ば，点 ぱ，再点 は。
+        val composer = JapaneseKanaComposer()
+        composer.recordInput("", "ha", "ha", false)
+        var input = "ha"
+        for ((mark, expected) in listOf('゛' to "ba", null to "pa", null to "ha")) {
+            val plan = composer.replacement(input, mark)!!
+            assertEquals(expected, plan.input)
+            composer.recordReplacement(plan, plan.input)
+            input = plan.input
+        }
+    }
+
+    @Test fun `swipe marks skip small forms and leave kana without that mark alone`() {
+        val composer = JapaneseKanaComposer()
+        composer.recordInput("", "tu", "tu", false)
+        assertEquals("du", composer.replacement("tu", '゛')!!.input)
+        assertNull(composer.replacement("tu", '゜'))
+        composer.recordInput("", "u", "u", false)
+        assertEquals("vu", composer.replacement("u", '゛')!!.input)
+        composer.recordInput("", "na", "na", false)
+        assertNull(composer.replacement("na", '゛'))
+        // か没有半浊音：右滑什么都不改，记住的尾巴还在，之后点按照样能轮换。
+        composer.recordInput("", "ka", "ka", false)
+        assertNull(composer.replacement("ka", '゜'))
+        assertEquals("ga", composer.replacement("ka")!!.input)
+    }
+
+    @Test fun `swipe keeps the preceding composition`() {
+        val composer = JapaneseKanaComposer()
+        composer.recordInput("koni", "ha", "koniha", false)
+        assertEquals("koniba", composer.replacement("koniha", '゛')!!.input)
+    }
+
+    @Test fun `u taps to small u before vu`() {
+        val composer = JapaneseKanaComposer()
+        composer.recordInput("", "u", "u", false)
+        var input = "u"
+        for (expected in listOf("xu", "vu", "u")) {
+            val plan = composer.replacement(input)!!
+            assertEquals(expected, plan.input)
+            composer.recordReplacement(plan, plan.input)
+            input = plan.input
+        }
+    }
 }

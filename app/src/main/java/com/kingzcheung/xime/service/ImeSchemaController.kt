@@ -10,6 +10,7 @@ import com.kingzcheung.xime.MainActivity
 import com.kingzcheung.xime.ui.keyboard.isHandwritingSchema
 import com.kingzcheung.xime.ui.keyboard.isT9Schema
 import com.kingzcheung.xime.ui.keyboard.JapaneseKanaAction
+import com.kingzcheung.xime.ui.keyboard.modifiesKana
 import com.kingzcheung.xime.ui.keyboard.japaneseKanaRomaji
 import com.kingzcheung.xime.rime.RimeProcessResult
 import com.kingzcheung.xime.settings.KeysConfigHelper
@@ -381,7 +382,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                 japaneseKanaComposer.reset()
                 japaneseKanaSession = inputSession
             }
-            service.japaneseInputController.prepareKana(action == JapaneseKanaAction.Modify)
+            service.japaneseInputController.prepareKana(action.modifiesKana)
             val before = service.rimeEngine.getInput()
             var result: RimeProcessResult? = null
             val committed = StringBuilder()
@@ -398,12 +399,19 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                     if (allProcessed) japaneseKanaComposer.recordInput(before, action.romaji, result?.inputText.orEmpty(), committed.isNotEmpty())
                     else japaneseKanaComposer.reset()
                 }
-                JapaneseKanaAction.Modify -> {
-                    if (japaneseKanaComposer.replacement(before) == null && before.isNotEmpty()) {
+                JapaneseKanaAction.Modify, JapaneseKanaAction.Dakuten, JapaneseKanaAction.Handakuten -> {
+                    val mark = when (action) {
+                        JapaneseKanaAction.Dakuten -> '゛'
+                        JapaneseKanaAction.Handakuten -> '゜'
+                        else -> null
+                    }
+                    // 记住的尾巴对不上了（重开输入框、从别处改了编码）才按引擎的假名边界重新认最后一个假名；
+                    // 对得上但没什么可改（ば再左滑）时什么都不动。
+                    if (!japaneseKanaComposer.tracks(before) && before.isNotEmpty()) {
                         val boundary = service.rimeEngine.previousJapaneseBoundary(before)
                         japaneseKanaComposer.recordInput(before.take(boundary), before.drop(boundary), before, false)
                     }
-                    val replacement = japaneseKanaComposer.replacement(before) ?: return@postRimeJob
+                    val replacement = japaneseKanaComposer.replacement(before, mark) ?: return@postRimeJob
                     // 整体改写引擎中的未提交编码，不发送退格，绝不删除宿主里已经上屏的字。
                     if (!service.rimeEngine.setInput(replacement.input)) return@postRimeJob
                     result = service.rimeEngine.getProcessResult(true)
