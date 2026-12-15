@@ -62,8 +62,9 @@ internal fun kanaModifierAction(direction: KanaFlickDirection): JapaneseKanaActi
     else -> JapaneseKanaAction.Modify
 }
 
+// う和つ一样先小字再浊音：う → ぅ → ゔ（原来 ゔ 在 ぅ 前面）。
 internal val kanaModifierCycles = listOf(
-    listOf("a", "xa"), listOf("i", "xi"), listOf("u", "vu", "xu"), listOf("e", "xe"), listOf("o", "xo"),
+    listOf("a", "xa"), listOf("i", "xi"), listOf("u", "xu", "vu"), listOf("e", "xe"), listOf("o", "xo"),
     listOf("ka", "ga", "xka"), listOf("ki", "gi"), listOf("ku", "gu"), listOf("ke", "ge", "xke"), listOf("ko", "go"),
     listOf("sa", "za"), listOf("si", "zi"), listOf("su", "zu"), listOf("se", "ze"), listOf("so", "zo"),
     listOf("ta", "da"), listOf("ti", "di"), listOf("tu", "xtu", "du"), listOf("te", "de"), listOf("to", "do"),

@@ -124,4 +124,16 @@ class JapaneseKanaComposerTest {
         composer.recordInput("koni", "ha", "koniha", false)
         assertEquals("koniba", composer.replacement("koniha", '゛')!!.input)
     }
+
+    @Test fun `u taps to small u before vu`() {
+        val composer = JapaneseKanaComposer()
+        composer.recordInput("", "u", "u", false)
+        var input = "u"
+        for (expected in listOf("xu", "vu", "u")) {
+            val plan = composer.replacement(input)!!
+            assertEquals(expected, plan.input)
+            composer.recordReplacement(plan, plan.input)
+            input = plan.input
+        }
+    }
 }
