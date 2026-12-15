@@ -39,4 +39,14 @@ class JapaneseKanaInputTest {
         assertEquals(codes.size, codes.toSet().size)
         assertTrue(kanaModifierCycles.all { it.size >= 2 })
     }
+
+    @Test fun modifierKeyTapCyclesAndSidewaysSwipesMark() {
+        assertEquals(JapaneseKanaAction.Modify, kanaModifierAction(KanaFlickDirection.TAP))
+        assertEquals(JapaneseKanaAction.Dakuten, kanaModifierAction(KanaFlickDirection.LEFT))
+        assertEquals(JapaneseKanaAction.Handakuten, kanaModifierAction(KanaFlickDirection.RIGHT))
+        assertNull(kanaModifierKey.choice(KanaFlickDirection.UP))
+        assertNull(kanaModifierKey.choice(KanaFlickDirection.DOWN))
+        assertEquals("゛", kanaModifierKey.choice(KanaFlickDirection.LEFT)?.label)
+        assertEquals("゜", kanaModifierKey.choice(KanaFlickDirection.RIGHT)?.label)
+    }
 }

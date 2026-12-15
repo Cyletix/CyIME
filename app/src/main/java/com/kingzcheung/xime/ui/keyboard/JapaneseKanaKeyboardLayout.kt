@@ -25,6 +25,11 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -147,9 +152,12 @@ fun JapaneseKanaKeyboardLayout(
                     if (numberMode) KeyButton(".", { onKeyPress(".") }, keyBackgroundColor, keyTextColor,
                         Modifier.weight(1f).testTag("kana-decimal"), onPress = { onKeyPressDown?.invoke(".") },
                         shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius)
-                    else if (hasKanaInput) KeyButton("小゛゜", { onKanaAction(JapaneseKanaAction.Modify) }, specialKeyBackgroundColor, specialKeyTextColor,
-                        Modifier.weight(1f).testTag("kana-modifier"), onPress = { onKeyPressDown?.invoke("japanese_modify") }, fontSize = KeyboardKeyMetrics.LabelSize,
-                        shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius)
+                    // 点按照旧轮换（小字、浊音、半浊音）；左滑直接浊音、右滑直接半浊音，同方向再滑一次回清音。
+                    else if (hasKanaInput) KanaFlickButton(kanaModifierKey, onKanaAction, specialKeyBackgroundColor, specialKeyTextColor,
+                        Modifier.weight(1f).testTag("kana-modifier"), onPress = { onKeyPressDown?.invoke("japanese_modify") },
+                        shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
+                        directionAction = ::kanaModifierAction,
+                        face = { color, inDisc, bold -> KanaModifierFace(color, inDisc, bold) })
                     else KanaFlickButton(japaneseKanaKeys.last(), onKanaAction, keyBackgroundColor, keyTextColor,
                         Modifier.weight(1f).testTag("kana-punctuation"), onPress = { onKeyPressDown?.invoke("symbol") },
                         shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius)
@@ -219,8 +227,14 @@ internal fun KanaFlickButton(
     /** 按住 !@# 当 Ctrl 时这个键发 Ctrl+[ctrlLetter]（同九键数字键）；null 时不是 Ctrl 目标。 */
     ctrlTargets: ShiftSlideTargets? = null,
     ctrlLetter: Char? = null,
+    /** 各方向（含点按）发什么；null 时打这个方向的假名。小゛゜键用它把左右滑换成浊音、半浊音。 */
+    directionAction: ((KanaFlickDirection) -> JapaneseKanaAction)? = null,
+    /** 自己画的键面（小゛゜键），键上和方向盘中间都用它（inDisc；盘里选中时 bold）；null 时写点按的假名（和方向提示）。 */
+    face: (@Composable (color: Color, inDisc: Boolean, bold: Boolean) -> Unit)? = null,
 ) {
     val currentAction by rememberUpdatedState(onAction)
+    fun actionFor(direction: KanaFlickDirection, choice: KanaChoice): JapaneseKanaAction =
+        directionAction?.invoke(direction) ?: JapaneseKanaAction.Input(choice.romaji)
     val dragSpace = LocalKeyDragSpace.current
     var ctrlBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val ctrlToken = remember { Any() }
@@ -254,7 +268,7 @@ internal fun KanaFlickButton(
     }
     val textScale = inputPreferences.keyTextScale
     fun choiceAction(direction: KanaFlickDirection): (() -> Unit)? = key.choice(direction)?.let { choice ->
-        { currentAction(JapaneseKanaAction.Input(choice.romaji)) }
+        { currentAction(actionFor(direction, choice)) }
     }
     // Same recognizer as the nine-key flick letters: shared distance setting, free re-aim, release decides.
     val threshold = normalizeLetterSwipeDistance(inputPreferences.fourteenLetterSwipeDp)
@@ -262,7 +276,7 @@ internal fun KanaFlickButton(
         text = key.center.label,
         // 按住 !@# 时另一根手指点这个键：发 Ctrl+字母，不打假名。
         onTap = { if (ctrlLetter == null || ctrlTargets?.ctrlTap(ctrlLetter.toString()) != true)
-            currentAction(JapaneseKanaAction.Input(key.center.romaji)) },
+            currentAction(actionFor(KanaFlickDirection.TAP, key.center)) },
         onPress = { pressed = true; suppressCursorMove.value = true; currentPress?.invoke() },
         onRelease = { pressed = false; suppressCursorMove.value = false; release?.invoke() },
         onPreview = { state ->
@@ -293,9 +307,11 @@ internal fun KanaFlickButton(
             .semantics {
                 contentDescription = key.center.label
                 role = Role.Button
-                onClick { currentAction(JapaneseKanaAction.Input(key.center.romaji)); true }
-                customActions = key.choices.drop(1).filterNotNull().map { choice ->
-                    CustomAccessibilityAction(choice.label) { currentAction(JapaneseKanaAction.Input(choice.romaji)); true }
+                onClick { currentAction(actionFor(KanaFlickDirection.TAP, key.center)); true }
+                customActions = KanaFlickDirection.entries.drop(1).mapNotNull { direction ->
+                    key.choice(direction)?.let { choice ->
+                        CustomAccessibilityAction(choice.label) { currentAction(actionFor(direction, choice)); true }
+                    }
                 }
             }
             .pointerInput(Unit) { detectExclusiveKeyGestures { currentActions } }
@@ -329,7 +345,8 @@ internal fun KanaFlickButton(
         val keyHeightDp = maxHeight.value
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - flickFade.strongest) * (1f - if (ctrlFace != null) ctrlFade.value else 0f) },
             contentAlignment = Alignment.Center) {
-        if (inputPreferences.kanaDirectionHints) {
+        if (face != null) face(foreground, false, false)
+        else if (inputPreferences.kanaDirectionHints) {
             val centerSp = keyLabelSizeSp(key.center.label, KeyboardKeyMetrics.LabelSize.value,
                 keyWidthDp * .5f, keyHeightDp * .52f, density.fontScale, textScale)
             val hintSp = minOf(centerSp * .46f, (keyHeightDp - 4f).coerceAtLeast(1f) * .22f / density.fontScale)
@@ -340,7 +357,8 @@ internal fun KanaFlickButton(
         }
         // Default: the chosen kana grows from its side into the key, as 26-key symbols do.
         KeyFlickLabels(flickFade, foreground, keyWidthDp, keyHeightDp, 10f * contentScale, fontSp)
-        if (pressed && disc) KanaFlickPreview(key, direction, background, foreground, contentScale)
+        if (pressed && disc) KanaFlickPreview(key, direction, background, foreground, contentScale,
+            centerFace = face?.let { draw -> { color: Color, selected: Boolean -> draw(color, true, selected) } })
         // 左上角写这个键的假名（九键写数字）。
         if (ctrlFace != null) Box(Modifier.matchParentSize().graphicsLayer { alpha = ctrlFade.value }) {
             CtrlShortcutFace(ctrlFace, foreground, frostedGlass, fontSp, (10f * contentScale).sp, true, keyWidthDp,
@@ -348,3 +366,70 @@ internal fun KanaFlickButton(
         }
     }
 }
+
+/**
+ * 小゛゜键面：上面 ゛゜，下面小一号的 小，两行一起在键里居中。键上字号和 123、!@# 一样从 16sp 起；
+ * 方向盘中间那格（[inDisc]）只有 30dp，按墨迹填满约七成（最大 24sp，和盘里别的字一样），选中时和盘里别的字一样加粗（[bold]）。
+ * ゛゜ 在字体里画在字框的上半截（是要贴在假名右上角的记号），按字框排会浮在上面，所以两个都按画出来的墨迹摆
+ * （Paint.getTextBounds，键盘字体、当前语言）：各自左右居中，两块墨迹上下叠起来再整体居中。换字体也一样。
+ */
+@Composable
+private fun KanaModifierFace(color: Color, inDisc: Boolean = false, bold: Boolean = false) {
+    val density = LocalDensity.current
+    val textScale = LocalKeyboardInputPreferences.current.keyTextScale
+    val typeface = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+        .resolve(AppFonts.keyFontFamily, if (bold) FontWeight.Bold else FontWeight.Normal).value as? android.graphics.Typeface
+    val locales = androidx.compose.material3.LocalTextStyle.current.localeList
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val cellW = with(density) { maxWidth.toPx() }
+        val cellH = with(density) { maxHeight.toPx() }
+        val marksPx = if (inDisc) {
+            // 量一次 100px 时两行墨迹多大，再缩到这一格的七成（゛゜ 本身扁，按字数算会太小）。
+            val ref = 100f
+            val probe = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface }
+            val marksInk = android.graphics.Rect().also { probe.textSize = ref; probe.getTextBounds(KANA_MARKS, 0, KANA_MARKS.length, it) }
+            val smallInk = android.graphics.Rect().also { probe.textSize = ref * KANA_SMALL_RATIO; probe.getTextBounds(KANA_SMALL, 0, KANA_SMALL.length, it) }
+            val blockH = (marksInk.height() + ref * KANA_GAP_RATIO + smallInk.height()).coerceAtLeast(1f)
+            val blockW = maxOf(marksInk.width(), smallInk.width()).coerceAtLeast(1).toFloat()
+            minOf(ref * minOf(cellH * .7f / blockH, cellW * .8f / blockW), with(density) { 24.sp.toPx() })
+        } else with(density) {
+            keyLabelSizeSp(KANA_MARKS, 16f, maxWidth.value, maxHeight.value / 2f, density.fontScale, textScale).sp.toPx()
+        }
+        val argb = color.toArgb()
+        val layout = remember(typeface, locales, marksPx, argb) {
+            fun paint(sizePx: Float) = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.typeface = typeface
+                textSize = sizePx
+                this.color = argb
+                if (locales != null) textLocales = android.os.LocaleList.forLanguageTags(locales.joinToString(",") { it.toLanguageTag() })
+            }
+            val marks = paint(marksPx)
+            val small = paint(marksPx * KANA_SMALL_RATIO)
+            val marksInk = android.graphics.Rect().also { marks.getTextBounds(KANA_MARKS, 0, KANA_MARKS.length, it) }
+            val smallInk = android.graphics.Rect().also { small.getTextBounds(KANA_SMALL, 0, KANA_SMALL.length, it) }
+            KanaModifierFaceLayout(marks, small, marksInk, smallInk, gapPx = marksPx * KANA_GAP_RATIO)
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val (marks, small, marksInk, smallInk, gap) = layout
+            val top = (size.height - (marksInk.height() + gap + smallInk.height())) / 2f
+            drawIntoCanvas { canvas ->
+                canvas.nativeCanvas.drawText(KANA_MARKS, (size.width - marksInk.width()) / 2f - marksInk.left,
+                    top - marksInk.top, marks)
+                canvas.nativeCanvas.drawText(KANA_SMALL, (size.width - smallInk.width()) / 2f - smallInk.left,
+                    top + marksInk.height() + gap - smallInk.top, small)
+            }
+        }
+    }
+}
+
+private data class KanaModifierFaceLayout(
+    val marks: android.text.TextPaint, val small: android.text.TextPaint,
+    val marksInk: android.graphics.Rect, val smallInk: android.graphics.Rect, val gapPx: Float,
+)
+
+private const val KANA_MARKS = "゛゜"
+private const val KANA_SMALL = "小"
+/** 小 比 ゛゜ 小这么多。 */
+private const val KANA_SMALL_RATIO = .68f
+/** 两行墨迹之间的空，按 ゛゜ 的字号算。 */
+private const val KANA_GAP_RATIO = .22f
