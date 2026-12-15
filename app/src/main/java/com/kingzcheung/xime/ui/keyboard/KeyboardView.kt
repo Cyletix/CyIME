@@ -2768,6 +2768,7 @@ fun KeyboardView(
                                 candidateState,
                                 inputPreferences.strokeAssistSlideActive,
                                 state.isAsciiMode,
+                                state.inputProfile.language,
                                 auxPad,
                                 strokeTable,
                                 showHandwritingCandidates,
@@ -2776,10 +2777,15 @@ fun KeyboardView(
                                 isT9DragTyping,
                             ) {
                                 androidx.compose.runtime.derivedStateOf {
-                                    inputPreferences.strokeAssistSlideActive && !state.isAsciiMode && !auxPad &&
-                                        strokeTable != null && !showHandwritingCandidates &&
-                                        !isMergedLetterSwipeTyping && !isChineseGlideTyping && !isT9DragTyping &&
-                                        candidateState.value.isComposing
+                                    keyboardStrokeSlideOn(
+                                        slideEnabled = inputPreferences.strokeAssistSlideActive,
+                                        isAsciiMode = state.isAsciiMode,
+                                        showHandwritingCandidates = showHandwritingCandidates,
+                                        hasStrokeTable = strokeTable != null,
+                                        isChinese = state.inputProfile.language == InputLanguage.CHINESE,
+                                        otherSlideOwnsDrag = auxPad || isMergedLetterSwipeTyping || isChineseGlideTyping || isT9DragTyping,
+                                        isComposing = candidateState.value.isComposing,
+                                    )
                                 }
                             }
                             androidx.compose.runtime.CompositionLocalProvider(LocalStrokeAssistSlideActive provides strokeSlideOn) {

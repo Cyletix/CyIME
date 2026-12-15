@@ -95,4 +95,18 @@ class SemicolonShiftKeyTest {
             isAsciiMode = false, showHandwritingCandidates = false, hasStrokeTable = true,
             isChinese = true, strokeToneEnabled = false, strokeAssistSlideEnabled = true))
     }
+
+    @Test fun keyboardStrokeSlideOnlyTakesOverChineseComposition() {
+        fun on(isChinese: Boolean = true, composing: Boolean = true, other: Boolean = false, ascii: Boolean = false) =
+            keyboardStrokeSlideOn(slideEnabled = true, isAsciiMode = ascii, showHandwritingCandidates = false,
+                hasStrokeTable = true, isChinese = isChinese, otherSlideOwnsDrag = other, isComposing = composing)
+        assertTrue(on())
+        // 日语假名九宫格：笔画不筛日文候选，不能抢假名的拂动。
+        assertFalse(on(isChinese = false))
+        assertFalse(on(composing = false))
+        assertFalse(on(other = true))
+        assertFalse(on(ascii = true))
+        assertFalse(keyboardStrokeSlideOn(slideEnabled = false, isAsciiMode = false, showHandwritingCandidates = false,
+            hasStrokeTable = true, isChinese = true, otherSlideOwnsDrag = false, isComposing = true))
+    }
 }
