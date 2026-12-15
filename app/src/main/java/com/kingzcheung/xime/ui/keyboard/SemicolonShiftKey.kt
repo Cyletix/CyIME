@@ -53,6 +53,23 @@ internal fun expandedStrokeFilterShown(
     isChinese && (strokeToneEnabled || strokeAssistSlideEnabled)
 
 /**
+ * 「键盘滑动 › 笔画辅助」这一刻接不接手键盘上的滑动：和展开页笔画筛选同一条规矩（中文、有笔画表、不是英文或手写），
+ * 再加上正在组字、没有别的滑动手势占着（[otherSlideOwnsDrag]：辅助码键盘、合并键滑选、中文滑行、九键滑行或拂动）。
+ * 笔画只筛中文候选：日语假名九宫格这类别的语言不接手，否则假名的拂动会被当成笔画吃掉。
+ */
+internal fun keyboardStrokeSlideOn(
+    slideEnabled: Boolean,
+    isAsciiMode: Boolean,
+    showHandwritingCandidates: Boolean,
+    hasStrokeTable: Boolean,
+    isChinese: Boolean,
+    otherSlideOwnsDrag: Boolean,
+    isComposing: Boolean,
+): Boolean = slideEnabled && !otherSlideOwnsDrag && isComposing &&
+    expandedStrokeFilterShown(isAsciiMode, showHandwritingCandidates, hasStrokeTable, isChinese,
+        strokeToneEnabled = false, strokeAssistSlideEnabled = true)
+
+/**
  * 左下角那一格：[ingActive] 为真时是 ing 键（点按送分号，微软双拼的 ing）；否则是平常的 [shift]。
  * 状态在这里读，打字时只重组这一格，不重组整个键盘。
  */
