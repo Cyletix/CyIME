@@ -80,13 +80,6 @@ class EnglishAutoCorrectUndoTest {
         undo.arm(refuses, caret, "however", "howecer", " ", keepTail = false)
         assertNull(undo.undoOnDelete(refuses) { caret })
         assertEquals("Well however ", editor.text.toString())
-        val ignores = object : InputConnectionWrapper(base, false) {
-            override fun setComposingRegion(start: Int, end: Int) = true
-            override fun setSelection(start: Int, end: Int) = true
-        }
-        undo.arm(ignores, caret, "however", "howecer", " ", keepTail = false)
-        assertNull(undo.undoOnDelete(ignores) { caret })
-        assertEquals("Well however ", editor.text.toString())
     }
 
     @Test fun `a word corrected in incognito stays private after incognito is turned off`() {

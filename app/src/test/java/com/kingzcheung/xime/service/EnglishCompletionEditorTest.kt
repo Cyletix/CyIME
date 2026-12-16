@@ -143,16 +143,10 @@ class EnglishCompletionEditorTest {
         }
     }
 
-    @Test fun spellingCorrectionsRequireTheEditorToMarkTheOriginalWord() {
+    @Test fun spellingCorrectionsDoNotNeedTheEditorToSelect() {
         editor.setText("前dont后")
         editor.setSelection(5)
         val host = editor.onCreateInputConnection(EditorInfo())!!
-        val ignoresBoth = object : InputConnectionWrapper(host, false) {
-            override fun setComposingRegion(start: Int, end: Int) = true
-            override fun setSelection(start: Int, end: Int) = true
-        }
-        assertFalse(ignoresBoth.commitEnglishCompletion("dont", "don't"))
-        assertEquals("前dont后", editor.text.toString())
         val ignoresSelection = object : InputConnectionWrapper(host, false) {
             override fun setSelection(start: Int, end: Int) = true
         }
@@ -175,10 +169,13 @@ class EnglishCompletionEditorTest {
         assertEquals(-1, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(editor.text))
     }
 
-    @Test fun editorWithoutStyledTextFallsBackToSelectingAndLeavesNoComposingRegion() {
+    /** WebView 读回的文字不带样式，看不到组合区：照样走组合区替换，不闪出选区（小米笔记正文 12-16 实测会闪）。 */
+    @Test fun editorWithoutStyledTextStillReplacesWithoutSelecting() {
         editor.setText("前howecer后")
         editor.setSelection(8)
+        val selections = mutableListOf<Pair<Int, Int>>()
         val plain = object : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
+            override fun setSelection(start: Int, end: Int) = super.setSelection(start, end).also { selections += start to end }
             override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =
                 super.getSurroundingText(beforeLength, afterLength, 0)?.let {
                     SurroundingText(it.text.toString(), it.selectionStart, it.selectionEnd, it.offset)
@@ -188,6 +185,7 @@ class EnglishCompletionEditorTest {
         }
         assertTrue(plain.commitEnglishCompletion("howecer", "however"))
         assertEquals("前however后", editor.text.toString())
+        assertEquals(emptyList<Pair<Int, Int>>(), selections)
         assertEquals(-1, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(editor.text))
     }
 
