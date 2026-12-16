@@ -75,8 +75,10 @@ fun EditKeyboardLayout(
     modifier: Modifier = Modifier,
     /** 回车键动作名（换行、发送、搜索等），与主键盘同一来源。 */
     enterKeyText: String = "回车",
+    hasSelection: Boolean = false,
 ) {
     KeyboardKeySpacingScope(modifier, columns = 5f, rows = 3f, horizontalInset = 4.dp, verticalInset = bottomPaddingDp.dp) { bodyModifier ->
+    val rectangular = LocalKeyboardInputPreferences.current.rectangularEditor
     var selecting by remember { mutableStateOf(false) }
     val latestAction by rememberUpdatedState(onAction)
     // 离开面板只清本地锚点，复制等操作后仍可保留宿主中的选区。
@@ -172,7 +174,7 @@ fun EditKeyboardLayout(
                         }
                     }, when {
                         command == "select" && selecting -> accentColor
-                        arrow -> Color.Transparent
+                        arrow && !rectangular -> Color.Transparent
                         else -> colors?.background ?: keyBgColor
                     }, colors?.foreground ?: textColor, keyModifier,
                         clickLabel = when (command) {
@@ -181,8 +183,8 @@ fun EditKeyboardLayout(
                             else -> null
                         },
                         repeatable = arrow || command in listOf("delete", "enter"),
-                        plain = arrow, visualShape = cutout, compact = compact,
-                        glowSize = if (arrow) androidx.compose.ui.unit.DpSize(padDiameter / 3, padDiameter / 3) else null,
+                        plain = arrow && !rectangular, visualShape = cutout, compact = compact,
+                        glowSize = if (arrow && !rectangular) androidx.compose.ui.unit.DpSize(padDiameter / 3, padDiameter / 3) else null,
                         contentOffsetX = offsetX, contentOffsetY = offsetY,
                         onPastePlain = if (command == "paste") ({ onAction("paste_plain") }) else null,
                         // 长按段尾打 Tab、长按段首打 Shift+Tab（11-30 他定：没有实体键盘也要能打 Tab，面板排列不动）。
@@ -197,6 +199,23 @@ fun EditKeyboardLayout(
                 }
                 CompositionLocalProvider(LocalKeyboardKeyVisualMetrics provides padMetrics,
                     LocalKeyboardKeyContentScale provides glyphScale) {
+                    if (rectangular) {
+                        val rows = listOf(
+                            listOf("undo", "up", "redo", if (hasSelection) "cut" else "select_all"),
+                            listOf("left", "select", "right", "copy"),
+                            listOf("line_start", "down", "line_end", "paste"),
+                            listOf("home", "enter", "end", "delete"))
+                        Column(Modifier.fillMaxSize().testTag("editor-rectangular")) {
+                            rows.forEach { row ->
+                                Row(Modifier.weight(1f).fillMaxWidth()) {
+                                    row.forEach { command ->
+                                        key(command, Modifier.weight(1f).fillMaxHeight().padding(2.dp), compact = true)
+                                    }
+                                }
+                            }
+                        }
+                        return@CompositionLocalProvider
+                    }
                     // 行首/行尾在圆盘左右两侧，只在圆盘两边留得出位置时出现（平板、横屏）；手机按原设计不放。
                     val sideWidth = 1.5f * cellWidth.value - padDiameter.value / 2 - 2 * inset.value
                     // 放得下当前倍率的图标和两个字（字宽随系统字号），左右再各留角键同样的边距才出现。

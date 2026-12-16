@@ -366,6 +366,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("选字母与拂动距离", gestures, gesturePage, "滑动触发距离 双字母键 14键 合并键 九键拂动 假名 选字母 左右滑 距离 灵敏度 误触 拂动 滑动 dp", section = "键盘滑动"),
         SettingsSearchEntry("上下滑输入符号", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 符号 上滑 下滑 上下滑 拖动 滑动 关闭 关掉 误触 滑到哪个键 三星 滑动按键 手势"),
         SettingsSearchEntry("键上显示的角标", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 提示 符号 显示 上方 下方 上方角标提示 下方角标提示 干净 干净模式 简洁 隐藏"),
+        SettingsSearchEntry("Fcitx5 Android 矩形编辑键盘", keyEditor, SEARCH_TARGET_KEY_EDITOR, "编辑面板 方向键 复制 粘贴 四向箭头"),
         SettingsSearchEntry("26 键上滑角标底部居中", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 位置 居中"),
         SettingsSearchEntry("角标不透明度", keyEditor, SEARCH_TARGET_KEY_EDITOR, "角标 透明度 不透明度 淡 变淡 减淡 颜色 灰 玻璃 层次 突出 主字"),
         SettingsSearchEntry("功能键不显示提示字", theme, SettingsRoutes.Theme, "空格 方案名 方案名称 隐藏 不显示 删除键 清空 重输 提示 小字 功能键 干净"),
