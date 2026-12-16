@@ -953,11 +953,18 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     /** 将退格接回的 [word] 置为当前英文输入并递增查询序号；主线程调用。 */
     private fun resumeEnglishWord(word: String?): CandidateState? {
         if (word == null) return null
-        val next = service.candidateState.value.copy(
+        val current = service.candidateState.value
+        val replace = service.supportsEnglishCandidateReplace()
+        // 不先闪一帧只有原词的候选栏：刚查过的词（dangerous 空格再退格）直接放缓存的补全；
+        // 没缓存时，候选栏原本空着就同打新词第一个字母一样留着工具栏，原本有词（下一词）就留着那一屏，查回来再换。
+        val cached = if (replace && !service.isSecretEditor()) cachedEnglishCompletions(word) else null
+        val holdIdle = cached == null && current.associationCandidates.isEmpty()
+        val next = current.copy(
             pendingEnglishText = word, englishResumedWord = word, glidedWord = "",
-            englishReplaceSupported = service.supportsEnglishCandidateReplace(),
+            englishReplaceSupported = replace,
             englishCompletionOff = !SettingsPreferences.isDirectWordCompletionEnabled(service),
-            associationCandidates = emptyList(), englishAutoCorrection = null, candidateFocus = null, englishWordsLoading = true,
+            associationCandidates = cached.orEmpty(), englishAutoCorrection = null, candidateFocus = null,
+            englishFirstCompletionPending = holdIdle, englishWordsLoading = cached == null && !holdIdle,
         )
         englishCompletionSequence.incrementAndGet()
         englishCompletionPending = word.takeIf { next.englishReplaceSupported && !service.isSecretEditor() }
