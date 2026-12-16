@@ -265,7 +265,11 @@ class PredictionManager(
     suspend fun getEnglishAssociations(text: String, limit: Int = MAX_ASSOCIATION_COUNT): List<String> =
         getDirectWordSuggestions(text, true, limit)
 
-    suspend fun getDirectWordSuggestions(text: String, englishOptions: Boolean, limit: Int = MAX_ASSOCIATION_COUNT): List<String> {
+    suspend fun getDirectWordSuggestions(text: String, englishOptions: Boolean, limit: Int = MAX_ASSOCIATION_COUNT,
+        previous: String? = null): List<String> = getDirectSuggestions(text, englishOptions, limit, previous).words
+
+    internal suspend fun getDirectSuggestions(text: String, englishOptions: Boolean, limit: Int = MAX_ASSOCIATION_COUNT,
+        previous: String? = null, midSentence: Boolean = false): com.kingzcheung.xime.association.EnglishWords {
         return try {
             val language = completionLanguage()
             val letters = com.kingzcheung.xime.settings.LetterLanguage.of(language)
@@ -274,9 +278,11 @@ class PredictionManager(
             // 马来语：叠词 kanak- 补 kanak-kanak，马来语词不够时补英文，见 MalayCompletion。
             // 直接输入的单词补全关着时不读补全词表。
             // 「英文出短语」是单独的开关，照它自己的。
+            var autoCorrection: String? = null
             val words = when {
                 language == com.kingzcheung.xime.settings.InputLanguage.ENGLISH ->
-                    AssociationService.getEnglishKeyboardWords(context, text, limit, complete, englishOptions)
+                    AssociationService.getEnglishKeyboardSuggestions(context, text, limit, complete, englishOptions, previous, midSentence)
+                        .also { autoCorrection = it.autoCorrection }.words
                 !complete -> emptyList()
                 letters == null -> AssociationService.getEnglishKeyboardWords(context, text, limit, englishOptions = false)
                 letters == com.kingzcheung.xime.settings.LetterLanguage.MALAY && '\'' !in text ->
@@ -288,13 +294,15 @@ class PredictionManager(
                 }
             }
             // 英文出短语（11-29 起默认开）：编码正好是这串字母的「我的短语」排在补全词前面，见 EnglishPhrases。
-            if (!EnglishPhrases.isEnabled(context)) words
+            val shown = if (!EnglishPhrases.isEnabled(context)) words
             else EnglishPhrases.merge(withContext(Dispatchers.IO) {
                 EnglishPhrases.matching(text, EnglishPhrases.phrases(context))
             }, words, limit)
+            // 候选栏首位已展示输入原词（showsTypedEnglishWord），剔除完全相同项，保留大小写不同的变体。
+            com.kingzcheung.xime.association.EnglishWords(shown.filterNot { it == text }, autoCorrection)
         } catch (e: Exception) {
             Log.e(TAG, "English association failed", e)
-            emptyList()
+            com.kingzcheung.xime.association.EnglishWords(emptyList())
         }
     }
     

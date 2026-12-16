@@ -15,10 +15,7 @@ internal object EnglishContractionCompletion {
         if (typed.isEmpty() || limit <= 0) return completions
         val key = typed.lowercase()
         val typedForm = formOf(key)?.let { cased(it, typed) }
-        val shown = completions.map { word ->
-            val lower = word.lowercase()
-            if (lower in PLAIN_WORDS) word else formOf(lower)?.let { cased(it, typed) } ?: word
-        }
+        val shown = completions.map { form(typed, it, formOf) }
         if (typedForm == null && shown == completions) return completions
         val result = ArrayList<String>(completions.size + 1)
         typedForm?.let(result::add)
@@ -28,6 +25,12 @@ internal object EnglishContractionCompletion {
             if (word !in result) result += word
         }
         return result.take(limit)
+    }
+
+    /** 补全里的一个词在候选栏上的写法：去撇号写法换成缩写（dont → don't），本身常用的（[PLAIN_WORDS]）照旧。 */
+    fun form(typed: String, word: String, formOf: (String) -> String?): String {
+        val lower = word.lowercase()
+        return if (lower in PLAIN_WORDS) word else formOf(lower)?.let { cased(it, typed) } ?: word
     }
 
     /**

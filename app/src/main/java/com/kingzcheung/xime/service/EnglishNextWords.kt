@@ -21,6 +21,17 @@ internal object EnglishNextWords {
     internal fun key(word: String): String? = word.lowercase().replace("'", "").replace("’", "")
         .takeIf { it.isNotEmpty() && it.all { char -> char in 'a'..'z' } }
 
+    private val warming = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** 后台预加载双词表与停用词（幂等）。 */
+    fun warmUp(context: Context) {
+        if (!isEnabled(context) || !warming.compareAndSet(false, true)) return
+        val app = context.applicationContext
+        kotlin.concurrent.thread(name = "EnglishNextWords", isDaemon = true) {
+            runCatching { GlideLexicon.bigrams(app); cleanWords(app) }
+        }
+    }
+
     /** 须在后台线程调用（第一次要读双词表）。 */
     fun predict(context: Context, previous: String): List<String> {
         val key = key(previous) ?: return emptyList()
