@@ -11,6 +11,14 @@ internal object QwertySwipeSymbols {
     val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     val keys = rows.joinToString("")
     private fun preset(vararg values: String) = keys.map(Char::toString).zip(values.toList()).toMap()
+    val fcitx = preset(
+        "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
+        "@", "*", "+", "-", "=", "/", "#", "(", ")",
+        "'", ":", "\"", "?", "!", "~", "\\")
+    val gboardUs = preset(
+        "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
+        "@", "#", "$", "_", "&", "-", "+", "(", ")",
+        "*", "\"", "'", ":", ";", "!", "?")
     // 用户 11-10 定：用他手机上存的「new」这一套作中文默认。
     val up = preset(
         "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
@@ -149,8 +157,30 @@ internal object QwertySwipeSymbols {
     fun saveVersion(context: Context, name: String, values: Map<String, String>, english: Boolean = false) =
         writeVersions(context, versions(context, english) + (versionName(name) to values), english)
 
-    fun deleteVersion(context: Context, name: String, english: Boolean = false) =
+    private fun gestureKey(name: String, english: Boolean) = "${versionsKey(english)}.gestures.$name"
+
+    fun backupPreset(context: Context, values: Map<String, String>, english: Boolean,
+                     swipes: Map<String, String>, follows: Map<String, Boolean>) {
+        val name = "切换前-${System.currentTimeMillis()}"
+        saveVersion(context, name, values, english)
+        SettingsPreferences.getPrefsPublic(context).edit().putString(gestureKey(name, english),
+            org.json.JSONObject().put("swipes", org.json.JSONObject(swipes))
+                .put("follows", org.json.JSONObject(follows)).toString()).apply()
+    }
+
+    fun presetGestures(context: Context, name: String, english: Boolean): Pair<Map<String, String>, Map<String, Boolean>>? {
+        val data = SettingsPreferences.getPrefsPublic(context).getString(gestureKey(name, english), null) ?: return null
+        val json = org.json.JSONObject(data)
+        val swipes = json.getJSONObject("swipes")
+        val follows = json.getJSONObject("follows")
+        return swipes.keys().asSequence().associateWith { swipes.getString(it) } to
+            follows.keys().asSequence().associateWith { follows.getBoolean(it) }
+    }
+
+    fun deleteVersion(context: Context, name: String, english: Boolean = false) {
         writeVersions(context, versions(context, english) - name, english)
+        SettingsPreferences.getPrefsPublic(context).edit().remove(gestureKey(name, english)).apply()
+    }
 
     fun versionName(name: String) = name.filter { it != RECORD && it != FIELD }.trim()
 

@@ -330,24 +330,43 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     }
     if (copying) {
         // 先选一套，再点「覆盖」才执行（用户 11-16：点了之后会怎么样不清楚）。
-        var source by remember { mutableStateOf<CornerVariant?>(null) }
+        val presets = mapOf("Fcitx5 Android" to QwertySwipeSymbols.fcitx, "Gboard (US)" to QwertySwipeSymbols.gboardUs)
+        var source by remember { mutableStateOf<String?>(null) }
         AlertDialog(onDismissRequest = { copying = false }, modifier = Modifier.testTag("symbol-copy-dialog"),
             title = { Text("从另一套复制") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("选一套复制到「${variant.label}」，这一套的符号会被覆盖。", style = MaterialTheme.typography.bodySmall)
-                    CornerVariant.entries.filter { it != variant }.forEach { other ->
-                        Row(Modifier.fillMaxWidth().testTag("symbol-copy:${other.id}").clickable { source = other }
+                    @Composable fun choice(id: String, label: String) {
+                        Row(Modifier.fillMaxWidth().testTag("symbol-copy:$id").clickable { source = id }
                             .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = source == other, onClick = null)
-                            Text(other.label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyLarge)
+                            RadioButton(selected = source == id, onClick = null)
+                            Text(label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
+                    presets.keys.forEach { choice(it, it) }
+                    HorizontalDivider()
+                    CornerVariant.entries.filter { it != variant }.forEach { choice(it.id, it.label) }
                 }
             },
             confirmButton = { TextButton(enabled = source != null, modifier = Modifier.testTag("symbol-copy-confirm"), onClick = {
-                val other = source ?: return@TextButton
+                val selected = source ?: return@TextButton
                 copying = false
+                val symbols = presets[selected]
+                if (symbols != null) {
+                    val slots = QwertySwipeSymbols.slotIds.associateWith { slot ->
+                        if (slot.startsWith("up.")) symbols.getValue(slot.substringAfter('.')) else ""
+                    }
+                    val horizontal = swipes.filterKeys { it.substringAfter('.') in setOf("left", "right") }
+                    runCatching { QwertySwipeSymbols.backupPreset(context, values, english, swipes, followOverrides) }
+                        .onFailure { message = "保存失败：${it.message}" }
+                        .onSuccess {
+                            versions = QwertySwipeSymbols.versions(context, english)
+                            persist(slots, horizontal, "已把「$selected」这一套复制到「${variant.label}」", slots.mapValues { false })
+                        }
+                    return@TextButton
+                }
+                val other = CornerVariant.entries.first { it.id == selected }
                 val en = english
                 scope.launch {
                     val (copied, copiedFollows) = withContext(Dispatchers.IO) {
@@ -383,17 +402,20 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     }
     if (choosingVersion) AlertDialog(onDismissRequest = { choosingVersion = false }, title = { Text("载入符号预设") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 versions.keys.forEach { name ->
                     Row(Modifier.fillMaxWidth().testTag("symbol-version:$name"), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, Modifier.weight(1f).clickable {
                             choosingVersion = false
-                            persist(versions.getValue(name), swipes, "已载入「$name」")
+                            val backup = QwertySwipeSymbols.presetGestures(context, name, english)
+                            persist(versions.getValue(name), backup?.first ?: swipes, "已载入「$name」", backup?.second ?: followOverrides)
                         }.padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
                         IconButton(onClick = {
                             runCatching { QwertySwipeSymbols.deleteVersion(context, name, english) }
-                                .onSuccess { versions = QwertySwipeSymbols.versions(context, english)
-                                    if (versions.isEmpty()) choosingVersion = false }
+                                .onSuccess {
+                                    versions = QwertySwipeSymbols.versions(context, english)
+                                    if (versions.isEmpty()) choosingVersion = false
+                                }
                                 .onFailure { message = "删除失败：${it.message}" }
                         }) { Icon(Icons.Default.Delete, "删除「$name」") }
                     }

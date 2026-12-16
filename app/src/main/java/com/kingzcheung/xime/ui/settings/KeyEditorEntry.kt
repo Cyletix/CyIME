@@ -79,6 +79,10 @@ internal fun CornerHintOpacitySetting(modifier: Modifier = Modifier) {
     val keyPrefs = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences()
     var cornerOpacity by remember(keyPrefs.cornerHintOpacity) { mutableStateOf(keyPrefs.cornerHintOpacity) }
     Column(modifier.settingsSearchAnchor("角标不透明度").fillMaxWidth()) {
+        Row(Modifier.settingsSearchAnchor("26 键上滑角标底部居中"), verticalAlignment = Alignment.CenterVertically) {
+            Text("26 键上滑角标底部居中", Modifier.weight(1f))
+            androidx.compose.material3.Switch(keyPrefs.cornerBottomCenter, { keyPrefs.copy(cornerBottomCenter = it).save(context) })
+        }
         Text("角标不透明度：${kotlin.math.round(cornerOpacity * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
         Slider(value = cornerOpacity,
             onValueChange = { cornerOpacity = com.kingzcheung.xime.ui.keyboard.normalizeCornerHintOpacity(it) },

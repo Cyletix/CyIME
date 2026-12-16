@@ -258,7 +258,8 @@ fun KeyButton(
                     fontWeight = FontWeight.Normal,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp),
+                    modifier = if (LocalKeyboardInputPreferences.current.cornerBottomCenter && text.length == 1 && text[0].lowercaseChar() in 'a'..'z')
+                            Modifier.align(Alignment.BottomCenter) else Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp),
                     fontFamily = keyLabelFontFamily
                 )
             }
@@ -945,7 +946,8 @@ fun SwipeableKeyButton(
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp),
+                        modifier = if (LocalKeyboardInputPreferences.current.cornerBottomCenter && text.length == 1 && text[0].lowercaseChar() in 'a'..'z')
+                            Modifier.align(Alignment.BottomCenter) else Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp),
                         fontFamily = keyLabelFontFamily
                     )
                 }
