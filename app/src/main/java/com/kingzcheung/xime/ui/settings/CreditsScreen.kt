@@ -54,6 +54,8 @@ object Credits {
             CreditItem("万象语言模型", "amzxyz", "九键语法增强", "CC BY 4.0", "https://github.com/amzxyz/RIME-LMDG"),
             CreditItem("LCCC 中文对话语料", "清华大学 CoAI 小组", "训练整句模型和联想", "MIT",
                 "https://github.com/thu-coai/CDial-GPT"),
+            CreditItem("LatinIME 英文词典", "The Android Open Source Project", "英文纠错词表", "Apache-2.0",
+                "https://android.googlesource.com/platform/packages/inputmethods/LatinIME"),
             CreditItem("azooKey 词典", "Miwa / Ensan", "日语词库", "Apache-2.0",
                 "https://github.com/azooKey/azooKey_dictionary_storage"),
             CreditItem("Mozc 词典", "Google / IPAdic / 沖縄辞書", "日语人名地名", "BSD-3-Clause",

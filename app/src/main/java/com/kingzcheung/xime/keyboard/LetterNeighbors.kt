@@ -34,6 +34,33 @@ fun encodeKeyNeighbors(keys: Map<Char, LetterKeyRect>, expected: Set<Char>, sepa
 }
 
 /**
+ * 实测字母键位邻接表（由 [encodeLetterNeighbors] 生成，不受中文邻键纠错开关影响）。
+ * 供英文纠错适配 AZERTY、自定义及分体布局；未集齐 26 键时 [near] 返回 null，调用方回退默认表。
+ * 键盘线程写，后台补全线程读。
+ */
+object MeasuredLetterNeighbors {
+    @Volatile private var neighbors: Map<Char, String> = emptyMap()
+
+    fun update(encoded: String) {
+        neighbors = parse(encoded)
+    }
+
+    /** 未量齐 26 键时返回 null。 */
+    fun near(typed: Char, intended: Char): Boolean? = neighbors.takeIf { it.isNotEmpty() }?.let { map ->
+        map[typed]?.let { intended in it } ?: false
+    }
+
+    /** 解析 "a:qwsz;b:vghn;..."；不足 26 键视作无效并返回空表。 */
+    internal fun parse(encoded: String): Map<Char, String> {
+        val map = encoded.split(';').mapNotNull { entry ->
+            val key = entry.substringBefore(':', "").singleOrNull()?.takeIf { it in 'a'..'z' } ?: return@mapNotNull null
+            key to entry.substringAfter(':').filter { it in 'a'..'z' }
+        }.toMap()
+        return if (map.size == 26) map else emptyMap()
+    }
+}
+
+/**
  * What the engine gets (Rime property cyime_neighbors): the layout with correction on, nothing with it off. With
  * [unreadableOnly] (双拼邻键纠错 off) the layout goes marked "~;", and librime's NearSearchCorrector then corrects only
  * where the typed letters start no spelling at all, so a slip into a pair that spells nothing still gives candidates

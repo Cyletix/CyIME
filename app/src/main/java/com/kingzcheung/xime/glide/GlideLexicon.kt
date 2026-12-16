@@ -69,6 +69,15 @@ object GlideLexicon {
             .useLines { EnglishBigrams(vocabulary(context), it) }.also { bigrams = it }
     }
 
+    private val bigramsWarming = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** 后台预加载双词表（幂等）；完成前 [loadedBigrams] 返回 null。 */
+    fun warmBigrams(context: Context) {
+        if (bigrams != null || !bigramsWarming.compareAndSet(false, true)) return
+        val app = context.applicationContext
+        kotlin.concurrent.thread(name = "EnglishBigrams", isDaemon = true) { runCatching { bigrams(app) } }
+    }
+
     /** 已读入的双词表与缩写表；还没读完时为空，这一笔就不按上下文重排、不换缩写。 */
     fun loadedBigrams(): EnglishBigrams? = bigrams
     fun loadedContractions(): EnglishContractions? = contractions

@@ -43,6 +43,8 @@ class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>) {
 
     val size: Int get() = keys.size
 
+    fun knows(word: String): Boolean = word in ids
+
     /** 只看这个词本身（没有前词）的代价 -ln P(word)，单位 nat。 */
     fun cost(word: String): Float = ids[word]?.let { unigram[it] } ?: UNKNOWN
 
@@ -73,7 +75,7 @@ class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>) {
     companion object {
         private const val VOCAB_LIMIT = 1 shl 15
         /** 没见过的词对：0.1 × 单词概率，即多 -ln 0.1。 */
-        private val UNSEEN_COST = (-ln(0.1)).toFloat()
+        internal val UNSEEN_COST = (-ln(0.1)).toFloat()
         /** 表里缺单词概率时按排名估算的那一份（与生成脚本的 RANK_UNIGRAM 一致）。 */
         private const val RANK_SHARE = 0.001
         private const val UNKNOWN = 25f

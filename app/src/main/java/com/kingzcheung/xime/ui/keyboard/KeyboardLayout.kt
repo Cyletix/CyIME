@@ -167,10 +167,13 @@ fun KeyboardLayout(
         LetterGeometry({ encoded ->
             callbacks.onLetterNeighbors?.invoke(uiState.currentSchemaId,
                 com.kingzcheung.xime.keyboard.letterNeighborsForEngine(encoded, neighborCorrection, doublePinyin, doublePinyinCorrection))
+            // 同步实测 26 键邻接表供英文纠错使用；排除注音大千键码。
+            if (callbacks.onLetterNeighbors != null && !zhuyinNeighbors) com.kingzcheung.xime.keyboard.MeasuredLetterNeighbors.update(encoded)
         }, if (zhuyinNeighbors) com.kingzcheung.xime.service.ZhuyinKeys.neighborGeometry else null, spreadMergedKeys, glideSemicolon)
     }
     DisposableEffect(geometry) {
         callbacks.onLetterNeighbors?.invoke(uiState.currentSchemaId, "")
+        if (callbacks.onLetterNeighbors != null) com.kingzcheung.xime.keyboard.MeasuredLetterNeighbors.update("")
         onDispose { }
     }
     // Shared physical frame and bottom-row spacing for 14/26 keys. The paired
