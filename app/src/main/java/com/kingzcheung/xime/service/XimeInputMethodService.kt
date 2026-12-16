@@ -1225,6 +1225,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /** 数字后面先上半角的 . ,，下一个上屏的不是数字时改成全角（见 [DigitSeparatorGuess]）。主线程读写。 */
     internal val digitSeparatorGuess = DigitSeparatorGuess()
+
+    /** 自动纠正后的退格撤销状态（见 [EnglishAutoCorrectUndo]）。主线程读写。 */
+    internal val englishAutoCorrectUndo = EnglishAutoCorrectUndo()
     
     private val inlineSuggestionManager = if (AndroidPlatform.inlineSuggestions) {
         InlineSuggestionManager(this)
@@ -4640,6 +4643,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         super.onStartInput(attribute, restarting)
         keyRouter.selectedEnglishCompletion.clear()
         digitSeparatorGuess.reset()
+        englishAutoCorrectUndo.reset()
         editorStartedAt = android.os.SystemClock.uptimeMillis()
         val preview = KeyboardPanelLaunch.isPreview(attribute, packageName)
         val requestedTool = if (preview) KeyboardPanelLaunch.editorPanel(attribute) else null
@@ -5058,6 +5062,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             )
         }
         digitSeparatorGuess.selectionChanged(newSelStart, newSelEnd)
+        englishAutoCorrectUndo.selectionChanged(newSelStart, newSelEnd) { SelectedEnglishCompletion.caret(currentInputConnection) }
         // 先对上回执，下面再问光标前文字时才知道记住的那份还算不算数。
         (currentInputConnection as? TrackedInputConnection)?.memory
             ?.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
@@ -5125,7 +5130,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             // 光标前明明有字却读回空串：宿主读不了光标前文字，不当作文字变了（否则刚出的联想马上被清掉）。
             val unreadable = before != null && before.isEmpty() && newSelStart > 0
             val contextChanged = before != null && !unreadable && if (current.pendingEnglishText.isNotEmpty())
-                !before.endsWith(current.pendingEnglishText) else !predictionManager.matchesCommittedContext(
+                !before.endsWith(current.pendingEnglishText)
+                else if (keyRouter.keepsEnglishNextWords(current, before)) false
+                else !predictionManager.matchesCommittedContext(
                     before, if (oldSelStart == oldSelEnd && !current.isDeletionRecovery) oldSelStart else -1, newSelStart)
             if (newSelStart != newSelEnd || contextChanged || (current.isDeletionRecovery && (before == null || unreadable))) {
                 predictionManager.invalidatePendingPredictions()
@@ -5134,6 +5141,13 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 if (current.isDeletionRecovery) maybeCollapseCandidatePage()
                 keyRouter.resetHardwareCandidateSelection()
             }
+        }
+        // 光标移至前词不同的同形词后时，清除基于旧前词判定的自动纠正高亮。
+        candidateState.value.let { state ->
+            val correction = state.englishAutoCorrection
+            if (correction != null && correction.typed == state.pendingEnglishText &&
+                currentInputConnection?.uncached()?.previousEnglishWord(correction.typed) != correction.previous)
+                candidateState.value = state.copy(englishAutoCorrection = null)
         }
         if (hasHardwareKeyboard && hardwareCursorImmediateOnly) {
             try { currentInputConnection?.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE) } catch (_: Exception) { }
@@ -5251,7 +5265,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     /** 引擎学习开关跟随生效中的无痕；无痕激活时同步取消在途语音在线文本校正。 */
     internal val privacy = InputPrivacy(
         applyEngine = { active -> inputCommands.submit { rimeEngine.setIncognito(active) } },
-        onIncognitoChanged = { active -> voiceRecognitionHandler.onIncognitoChanged(active) },
+        onIncognitoChanged = { active ->
+            voiceRecognitionHandler.onIncognitoChanged(active)
+            if (!active) com.kingzcheung.xime.association.EnglishAutoCorrect.clearPrivateKept()
+        },
     )
 
     internal fun applyWindowBackground() {

@@ -38,6 +38,53 @@ internal fun markJoinsWord(mark: String, language: com.kingzcheung.xime.settings
     else -> false
 }
 
+/** 返回光标紧邻词尾处可接回的英文词；光标位于词中或非合法英文词时返回 null。 */
+internal fun resumableEnglishWord(before: String, after: String?): String? {
+    if (after?.firstOrNull()?.isLetterOrDigit() == true) return null
+    return RESUMABLE_WORD.find(before)?.value
+}
+
+// 纯英文词（可含内置撇号，最长 40 字符）；\z 防止跨换行匹配上一行末尾。
+private val RESUMABLE_WORD = Regex("(?<![A-Za-z0-9'])[A-Za-z](?:[A-Za-z']{0,38}[A-Za-z])?\\z")
+
+/**
+ * 直读宿主上下文以提取可接回的英文词（绕过本地缓存以防宿主自行改字）。
+ * [deleting]=true 时在发送 KEYCODE_DEL 前预读并推演删除后文本（宿主异步消费按键事件）；
+ * 遇到多码点字符、空成对括号或无法判定选区状态时保守返回 null。
+ */
+internal fun InputConnection.resumableEnglishWordAt(contextChars: Int, deleting: Boolean): String? = try {
+    uncached().cursorContext(contextChars + 2)?.let { (before, after, selected) ->
+        when {
+            !deleting || selected == true -> resumableEnglishWord(before, after)
+            selected == null -> null
+            PairedSymbols.isEmptyPairAround(before, after) -> null
+            else -> before.dropLastCharacter().let { remaining ->
+                if (before.codePointCount(remaining.length, before.length) == 1) resumableEnglishWord(remaining, after) else null
+            }
+        }
+    }
+} catch (_: RuntimeException) {
+    null
+}
+
+/**
+ * 读取 (光标/选区前文本, 光标/选区后 1 字符, 是否存在选区)。
+ * 优先使用单次 getSurroundingText；回退路径下 getSelectedText()==null 具有二义性，须通过光标位置确认无选区，否则选区状态返回 null。
+ */
+private fun InputConnection.cursorContext(beforeChars: Int): Triple<String, String, Boolean?>? {
+    readSurroundingWindow(beforeChars, 1, 0)?.let { window ->
+        val text = window.text?.toString() ?: return null
+        val start = window.selectionStart
+        val end = window.selectionEnd
+        if (start < 0 || start > end || end > text.length) return null
+        return Triple(text.substring(0, start), text.substring(end), start != end)
+    }
+    val before = getTextBeforeCursor(beforeChars, 0)?.toString() ?: return null
+    val after = getTextAfterCursor(1, 0)?.toString().orEmpty()
+    val selected = if (!getSelectedText(0).isNullOrEmpty()) true else if (SelectedEnglishCompletion.caret(this) != null) false else null
+    return Triple(before, after, selected)
+}
+
 /** English letters are literal editor input, never a request to the Chinese decoder. */
 internal fun commitEnglishLetter(
     state: CandidateState,
@@ -48,6 +95,7 @@ internal fun commitEnglishLetter(
     afterGlide: Boolean = false,
     /** 「英文补全建议」开着：打的词给补全；关着时候选栏什么都不放，见 [showsTypedEnglishWord]。 */
     completionOn: Boolean = true,
+    typoCorrection: Boolean = false,
     commit: (String) -> Boolean,
 ): CandidateState? {
     // 撇号、马来语的连字符（[markJoinsWord]）也像字母一样接进当前词，补全按整个词找。
@@ -61,13 +109,18 @@ internal fun commitEnglishLetter(
         inputText = "", preeditText = "", isComposing = false,
         candidates = emptyList(), candidateComments = emptyList(), candidateActions = emptyList(),
         pendingEnglishText = pending, glidedWord = "",
-        // 接着打同一个词：新补全回来前先留着仍对得上的旧补全，不清空重填（#467 连打连删候选闪）。
+        // 异步补全返回前暂留旧候选以防闪烁；开启纠错时不按前缀裁剪（纠错词可能与前缀不同），但剔除与当前输入完全相同的项。
         associationCandidates = if (!afterGlide && state.pendingEnglishText.isNotEmpty() && supportsCompletion &&
-            !EmailSuffixes.isSuggestionList(state.associationCandidates))
-            state.associationCandidates.filter { it.startsWith(pending, ignoreCase = true) } else emptyList(),
+            !EmailSuffixes.isSuggestionList(state.associationCandidates)) {
+            if (typoCorrection && pending.length >= 3 && pending.all { it in 'a'..'z' || it in 'A'..'Z' })
+                state.associationCandidates.filterNot { it == pending }
+            else state.associationCandidates.filter { it != pending && it.startsWith(pending, ignoreCase = true) }
+        } else emptyList(),
         englishReplaceSupported = supportsCompletion,
         englishCompletionOff = !completionOn,
         englishCapitalIFirst = false,
+        englishResumedWord = "",
+        englishNextWordsLoading = false,
         hasNextPage = false, hasPrevPage = false, isShowingRecentClipboard = false,
     )
 }

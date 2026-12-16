@@ -29,7 +29,8 @@ internal fun InputConnection.commitVerifiedCandidate(expression: String, replace
 
             if (keepPrefix) return commitText(replacement.substring(expression.length), 1)
             val caret = window.startOffset + end
-            if (!setSelection(window.startOffset + start, caret)) return false
+            // Prefer replacing via composing region to avoid visible selection flash; fall back to selection if unverifiable.
+            replaceComposingRegion(host, window.startOffset + start, caret, expression, replacement, flags)?.let { return it }
             // After releasing the batch, verify the absolute range too: another occurrence may be selected.
             fun expressionIsSelected(): Boolean {
                 if (batchOpen) {
@@ -45,21 +46,60 @@ internal fun InputConnection.commitVerifiedCandidate(expression: String, replace
                     selection.startOffset + selection.selectionEnd == caret &&
                     value.subSequence(selection.selectionStart, selection.selectionEnd).toString() == expression
             }
-            if (!expressionIsSelected()) {
-                // Some editors queue setSelection until endBatchEdit. Flush once, never retry the write.
-                batchOpen = false
-                endBatchEdit()
-                if (!expressionIsSelected()) return false
-            }
             var committed = false
             try {
+                if (!setSelection(window.startOffset + start, caret)) return false
+                if (!expressionIsSelected()) {
+                    // Some editors queue setSelection until endBatchEdit. Flush once, never retry the write.
+                    batchOpen = false
+                    endBatchEdit()
+                    if (!expressionIsSelected()) return false
+                }
                 committed = commitText(replacement, 1)
                 committed
             } finally {
-                if (!committed && expressionIsSelected()) setSelection(caret, caret)
+                // Always collapse selection on failure even if the editor cannot report selection back,
+                // otherwise the next Space or Backspace overwrites the left-behind selection.
+                if (!committed) setSelection(caret, caret)
             }
         } finally {
             if (batchOpen) endBatchEdit()
         }
     }.getOrDefault(false)
+}
+
+/**
+ * 将 [start, caret) 设为组合区并校验宿主确实仅在 [expression] 上设置了 SPAN_COMPOSING，随后提交 [replacement]。
+ * 返回 true 表示替换成功；false 表示组合区已就位但提交被拒（已清除组合区，不应回退）；
+ * null 表示组合区未生效或无法校验（已清除组合区，调用方可回退到选区替换）。
+ */
+private fun InputConnection.replaceComposingRegion(host: InputConnection, start: Int, caret: Int, expression: String,
+    replacement: String, flags: Int): Boolean? {
+    if (!setComposingRegion(start, caret)) return null
+    var committed = false
+    try {
+        // 多读前后各 1 字符，防止宿主扩大的组合区被窗口裁剪后误过校验。
+        val window = host.readSurroundingWindow(expression.length + 1, 1, flags)?.takeIf { it.startOffset >= 0 }
+            ?: host.getExtractedText(ExtractedTextRequest().apply { this.flags = flags }, 0)
+        val text = window?.text as? Spanned
+        val localStart = if (window != null) start - window.startOffset else -1
+        val localEnd = if (window != null) caret - window.startOffset else -1
+        val leftVerified = window != null && (start == 0 || localStart > 0)
+        val rightVerified = text != null && (localEnd < text.length ||
+            host.getTextAfterCursor(1, 0)?.isEmpty() == true)
+        val placed = window != null && text != null && window.startOffset >= 0 &&
+            window.selectionStart == window.selectionEnd && window.startOffset + window.selectionEnd == caret &&
+            localStart >= 0 && localEnd <= text.length && leftVerified && rightVerified &&
+            text.subSequence(localStart, localEnd).toString() == expression &&
+            text.getSpans(0, text.length, Any::class.java).filter { text.getSpanFlags(it) and Spanned.SPAN_COMPOSING != 0 }.let { spans ->
+                spans.isNotEmpty() && spans.all {
+                    window.startOffset + text.getSpanStart(it) == start && window.startOffset + text.getSpanEnd(it) == caret
+                }
+            }
+        if (!placed) return null
+        committed = commitText(replacement, 1)
+        return committed
+    } finally {
+        if (!committed) runCatching { finishComposingText() }
+    }
 }

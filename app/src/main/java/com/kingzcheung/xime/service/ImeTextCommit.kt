@@ -240,8 +240,10 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
         // （拼音字母 + 1），不再把字母原样上屏；打「di2」得到「第2」。实体键盘的数字照旧按序号选词，标点照旧先上屏字母。
         val candidateFirst = !hardware && (strokeKeyboard || isComposingDigit(literal) || isSentencePunctuation(literal) &&
             com.kingzcheung.xime.settings.SettingsPreferences.isPunctuationCommitsCandidateEnabled(service))
+        var autoCorrected: Pair<String, String>? = null
         val submit: suspend () -> Unit = literal@ {
             if (owner != service.uiState.value.inputSessionId) return@literal
+            service.englishAutoCorrectUndo.reset()
             if (service.keyRouter.usesDirectFieldInput) {
                 service.keyRouter.commitDirectFieldLiteral(literal)
                 return@literal
@@ -255,6 +257,7 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
             // 马来语的连字符同样接进词里（kanak-kanak）。
             if (!hardware && !emailDomain && (literal == WORD_APOSTROPHE || literal == WORD_HYPHEN || isComposingDigit(literal)) &&
                 service.keyRouter.commitWordContinuation(literal)) return@literal
+            if (!hardware && !emailDomain) autoCorrected = service.keyRouter.applyEnglishAutoCorrection(literal)
             // 英文标点后自动加空格（默认关）：只管屏幕键盘，成对符号不在其中。
             if (!hardware && !emailDomain && paired == literal && service.keyRouter.commitEnglishPunctuationSpace(literal)) return@literal
             val engine = service.rimeEngine
@@ -308,7 +311,10 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
                 service.keyRouter.offerDigitPhrases()
             }
         }
-        return submit
+        return {
+            submit()
+            autoCorrected?.let { (original, corrected) -> service.keyRouter.armEnglishAutoCorrectUndo(original, corrected) }
+        }
     }
 
     /** 当前输入上下文是否适用数字后全角标点规则（中文、日语及其他非直接出字母的全角标点语言，且在普通应用输入框里）。 */
