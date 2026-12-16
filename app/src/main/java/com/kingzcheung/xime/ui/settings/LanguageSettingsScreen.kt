@@ -242,7 +242,7 @@ fun LanguageSettingsContent(onOpenSchemaResources: () -> Unit = {}, onOpenDouble
                 SettingsSection(title = "输入设置") {
                     SettingsItem(Icons.TwoTone.Translate, "中文输入", "繁体、生僻字、拼音纠错、模糊音",
                         onClick = onOpenChineseInput, showArrow = true)
-                    SettingsItem(Icons.TwoTone.Abc, "英文输入", "自动切英文、自动加空格、邮箱后缀",
+                    SettingsItem(Icons.TwoTone.Abc, "英文输入", "自动切英文、自动加空格、邮箱后缀、英文纠错",
                         onClick = onOpenEnglishInput, showArrow = true)
                 }
             }
