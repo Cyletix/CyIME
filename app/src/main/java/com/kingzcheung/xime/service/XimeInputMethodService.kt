@@ -3320,6 +3320,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                                     currentSchemaId = state.currentSchemaId,
                                     schemas = state.schemas,
                                     schemaSwitches = state.schemaSwitches,
+                                    editorSelection = state.editorSelection,
                                     enterKeyText = state.enterKeyText,
                                     isDarkTheme = isDarkTheme,
                                     darkMode = state.darkMode,
@@ -4638,6 +4639,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         endGlidePreview()
         super.onStartInput(attribute, restarting)
+        uiState.value = uiState.value.copy(editorSelection = attribute != null && attribute.initialSelStart >= 0 &&
+            attribute.initialSelEnd >= 0 && attribute.initialSelStart != attribute.initialSelEnd)
         keyRouter.selectedEnglishCompletion.clear()
         digitSeparatorGuess.reset()
         editorStartedAt = android.os.SystemClock.uptimeMillis()
@@ -5052,6 +5055,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
         candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        val selected = newSelStart >= 0 && newSelEnd >= 0 && newSelStart != newSelEnd
+        if (uiState.value.editorSelection != selected) uiState.value = uiState.value.copy(editorSelection = selected)
         if (!voiceTarget.internal) {
             voiceRecognitionHandler.onEditorSelectionChanged(
                 oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd

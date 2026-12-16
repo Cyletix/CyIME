@@ -3251,6 +3251,7 @@ fun KeyboardView(
                             }
                         }
                         EditKeyboardLayout(
+                            hasSelection = state.editorSelection,
                             onAction = editAction,
                             showBackKey = false,
                             onBack = { toolbarFeedback(); viewModel.closeOverlay() },

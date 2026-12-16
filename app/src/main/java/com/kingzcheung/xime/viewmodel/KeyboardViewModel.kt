@@ -54,6 +54,7 @@ data class KeyboardUiState(
     val currentSchemaId: String = "",
     val schemas: List<SchemaInfo> = emptyList(),
     val schemaSwitches: List<SchemaSwitchUiState> = emptyList(),
+    val editorSelection: Boolean = false,
     val enterKeyText: String = "发送",
     val isDarkTheme: Boolean = false,
     val darkMode: Int = 2,
