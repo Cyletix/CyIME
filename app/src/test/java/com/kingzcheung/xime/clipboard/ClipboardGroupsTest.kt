@@ -127,4 +127,26 @@ class ClipboardGroupsTest {
         assertEquals(setOf(ClipboardFilter.LINK), ClipboardGroupCodec.decodeHidden(setOf("LINK", "ALL", "NOPE")))
         assertTrue(ClipboardGroupCodec.decodeGroups(null).isEmpty())
     }
+
+    @Test fun defaultTabResolutionLabelAndOptions() {
+        assertNull(resolveClipboardDefaultTabKey(null, state))
+        assertNull(resolveClipboardDefaultTabKey("   ", state))
+        assertEquals("ALL", resolveClipboardDefaultTabKey("ALL", state))
+        assertEquals("group:g1", resolveClipboardDefaultTabKey("group:g1", state))
+        assertEquals("IMAGE", resolveClipboardDefaultTabKey("IMAGE", state))
+        // 已删除的分组或已隐藏的分类回退到「全部」。
+        assertEquals("ALL", resolveClipboardDefaultTabKey("group:deleted", state))
+        assertEquals("ALL", resolveClipboardDefaultTabKey("EMAIL", state.copy(hidden = setOf(ClipboardFilter.EMAIL))))
+
+        assertEquals("记住上次", clipboardDefaultTabLabel(null, state))
+        assertEquals("全部", clipboardDefaultTabLabel("ALL", state))
+        assertEquals("常用语", clipboardDefaultTabLabel("group:g1", state))
+        assertEquals("全部", clipboardDefaultTabLabel("group:deleted", state))
+
+        val options = clipboardDefaultTabOptions(state)
+        assertEquals(null to "记住上次", options[0])
+        assertEquals("ALL" to "全部", options[1])
+        assertEquals("group:g1" to "常用语", options[2])
+        assertEquals("group:g2" to "工作", options[3])
+    }
 }

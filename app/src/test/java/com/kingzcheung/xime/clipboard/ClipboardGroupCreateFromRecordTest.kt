@@ -58,4 +58,13 @@ class ClipboardGroupCreateFromRecordTest {
         store.setAddTarget(null)
         assertNull("from 全部: a fixed record", store.addTargetGroup())
     }
+
+    @Test fun openFirstGroupFallsBackToAllWhenNoGroupsExist() {
+        store.openFirstGroup()
+        assertEquals("ALL", store.takeReturnTab())
+        store.add("常用语")
+        val phrases = group("常用语")
+        store.openFirstGroup()
+        assertEquals("group:${phrases.id}", store.takeReturnTab())
+    }
 }
