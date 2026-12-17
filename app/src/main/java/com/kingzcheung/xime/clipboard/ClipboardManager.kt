@@ -1145,6 +1145,20 @@ class ClipboardManager private constructor(private val context: Context) {
         androidClipboardManager.setPrimaryClip(ClipData(INTERNAL_IMAGE_CLIP_LABEL, arrayOf(image.mimeType), ClipData.Item(Uri.parse(image.uri))))
     }
 
+    /** Writes a verified image arriving from a paired device or encrypted WebDAV relay into image history and system clipboard without echoing back out. */
+    suspend fun receiveSyncedImage(bytes: ByteArray, dataName: String, expectedHash: String, timestamp: Long = System.currentTimeMillis()): Boolean {
+        val mime = when (dataName) {
+            "clipboard.jpg" -> "image/jpeg"
+            "clipboard.webp" -> "image/webp"
+            else -> "image/png"
+        }
+        val saved = images.saveReceivedImage(bytes, mime, expectedHash, timestamp) ?: return false
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            runCatching { copyImageUriToSystemClipboard(saved) }
+        }
+        return true
+    }
+
     fun getCurrentClipboardText(): String? {
         val clipData = androidClipboardManager.primaryClip
         return if (clipData != null && clipData.itemCount > 0) {

@@ -26,6 +26,11 @@ object WindowsPairingProtocol {
         return peer.copy(name = name, token = token)
     }
 
+    fun isOverlayAddress(address: InetAddress): Boolean {
+        val b = address.address
+        return b.size == 4 && (b[0].toInt() and 0xff) == 100 && ((b[1].toInt() and 0xff) in 64..127)
+    }
+
     fun localOrigin(value: String): String {
         val uri = URI(value)
         require(uri.scheme == "https" && uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null)
@@ -35,7 +40,7 @@ object WindowsPairingProtocol {
         val address = InetAddress.getByName(host)
         val bytes = address.address
         require(address.isLoopbackAddress || address.isSiteLocalAddress || address.isLinkLocalAddress ||
-            (bytes.size == 16 && (bytes[0].toInt() and 0xfe) == 0xfc))
+            isOverlayAddress(address) || (bytes.size == 16 && (bytes[0].toInt() and 0xfe) == 0xfc))
         require(uri.port in 1..65535)
         return value.trimEnd('/')
     }
@@ -113,5 +118,24 @@ object WindowsPairingProtocol {
         require(text.isNotBlank() && !text.contains('\u0000') && profile.size <= 65536)
         require(profile.hash == json.getString("hash") && profile.size == json.getLong("size"))
         return profile
+    }
+
+    fun profileOrImage(json: JSONObject): ClipboardProfile {
+        if (json.getString("type") == "image") {
+            val dataName = if (json.isNull("data_name")) null else json.getString("data_name")
+            val source = if (json.isNull("source")) null else json.optString("source").takeIf { it.isNotEmpty() }
+            val candidate = ClipboardProfile(
+                type = "image",
+                hash = json.getString("hash"),
+                text = json.optString("text", ""),
+                hasData = json.getBoolean("has_data"),
+                dataName = dataName,
+                size = json.getLong("size"),
+                source = source,
+            )
+            require(candidate.isValidImageOffer())
+            return candidate
+        }
+        return profile(json)
     }
 }

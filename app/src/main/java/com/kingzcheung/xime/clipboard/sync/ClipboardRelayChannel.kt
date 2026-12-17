@@ -226,17 +226,49 @@ object ClipboardRelayChannel {
         }
     }
 
+    /** 本机复制了非敏感图片：以不可变 CYB1 加密块先传 .blob 再更新 .cyr；收到的图片不再回传。 */
+    fun localCopiedImage(hash: String, mimeType: String, bytes: ByteArray, copiedAt: Long) {
+        val current = sync ?: return
+        if (bytes.isEmpty() || bytes.size > RelayItem.MAX_IMAGE_BYTES || ClipboardClock.isReceived(hash)) return
+        val mime = when (mimeType) {
+            "image/jpeg" -> "image/jpeg"
+            "image/webp" -> "image/webp"
+            else -> "image/png"
+        }
+        val stamp = ClipboardClock.stampOf(hash) ?: ClipboardClock.noteLocal(hash, copiedAt)
+        if (stamp <= current.seen) return
+        val item = RelayItem.fromImage(hash, bytes.size.toLong(), stamp, DeviceHost.deviceName().ifBlank { Build.MODEL }, deviceId(), mime)
+        scope.launch {
+            try {
+                lock.withLock { current.upload(item, bytes) }
+                saveSeen(current)
+                succeed("图片已上传到网盘")
+            } catch (e: RelayFailure) { fail(e.message ?: "图片上传失败") }
+            catch (e: IllegalArgumentException) { fail(e.message ?: "图片上传失败") }
+        }
+    }
+
     private suspend fun poll() {
         val current = sync ?: return
         val now = SystemClock.elapsedRealtime()
         if (retryAt != Long.MIN_VALUE && now < retryAt) return
         lastPollAt = now
         try {
-            val item = lock.withLock { current.poll() }
+            val received = lock.withLock { current.pollWithBlob() }
             saveSeen(current)
-            if (item != null && ClipboardClock.accept(item.hash, item.stamp)) {
-                clipboard?.copyReceivedToSystemClipboard(item.text)
-                succeed("已从网盘取回新内容")
+            if (received != null && ClipboardClock.accept(received.item.hash, received.item.stamp)) {
+                if (received.item.type == "image" && received.blobBytes != null) {
+                    val dataName = when (received.item.mime) {
+                        "image/jpeg" -> "clipboard.jpg"
+                        "image/webp" -> "clipboard.webp"
+                        else -> "clipboard.png"
+                    }
+                    clipboard?.receiveSyncedImage(received.blobBytes, dataName, received.item.hash)
+                    succeed("已从网盘取回新图片")
+                } else if (received.item.type == "text") {
+                    clipboard?.copyReceivedToSystemClipboard(received.item.text)
+                    succeed("已从网盘取回新内容")
+                } else succeed("网盘已连通")
             } else succeed("网盘已连通")
         } catch (e: RelayFailure) {
             // 不记 URL、账号和内容。
