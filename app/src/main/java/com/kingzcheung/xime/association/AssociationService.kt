@@ -260,7 +260,8 @@ object AssociationService {
         // 导入词库的整词、自己打过的带大写或数字的词（CyIME、Abc123）当已知词：不纠错、不补全成别的（导入词库有 goin 时不补成 going）。
         // 纯小写的记忆词照给候选但不挡纠正：中文里回车上屏的拼音（nihao）、错拼（recieve）也会记进去。
         fun shaped(word: String) = word.any { it.isUpperCase() || it.isDigit() }
-        val userWord = learnedExact?.let(::shaped) == true || imported.any { it.equals(prefix, ignoreCase = true) }
+        val importedWord = imported.any { it.equals(prefix, ignoreCase = true) }
+        val userWord = learnedExact?.let(::shaped) == true || importedWord
         val stillTyping = hasPrefix || learnedPrefixes.any(::shaped)
         // 主表全小写：对全小写候选套用大词表的规范大小写（如 Paris、iPhone）；单字母 i 交由独立开关处理。
         fun spelled(word: String) = if (extra == null || word == "i" || !word.all { it in 'a'..'z' }) word
@@ -326,8 +327,8 @@ object AssociationService {
         val formOf = { word: String -> table?.let { it.display(word).takeIf { form -> form != word } ?: it.offer(word) } }
         // 直接打的去撇号写法（dont、didnt、im）按空格补撇号，同 Gboard；本身也是词的（its、were、cant、ill）不改。
         // 中间有大写的（IM、ID 这类全大写缩写）同纠错当有意打的，自己记过的一模一样的写法（带大写或数字，同 userWord）也不改；
-        // 小写 im、开头大写的 Dont 照补，中文里回车记进去的纯小写 dont 也照补。
-        val typedAsIs = learnedExact == prefix && shaped(prefix) || prefix.drop(1).any { it.isUpperCase() }
+        // 小写 im、开头大写的 Dont 照补，中文里回车记进去的纯小写 dont 也照补；导入词库里就有这个词（dont）的不补，同 userWord。
+        val typedAsIs = learnedExact == prefix && shaped(prefix) || prefix.drop(1).any { it.isUpperCase() } || importedWord
         val apostropheAuto = if (table == null || !englishOptions || !EnglishAutoCorrect.isEnabled(context) || typedAsIs) null
             else EnglishContractionCompletion.form(prefix, prefix) { word -> table.display(word).takeIf { it != word } }
                 .takeIf { it != prefix && !EnglishAutoCorrect.isKept(context, prefix) }

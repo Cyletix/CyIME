@@ -232,6 +232,29 @@ class EnglishDirectOptionsIntegrationTest {
         SettingsPreferences.setDirectWordCompletionEnabled(app, true)
     }
 
+    @Test fun importedDictionaryWordsAreNotAutoCorrected() = runBlocking<Unit> {
+        SettingsPreferences.getPrefsPublic(app).edit()
+            .putBoolean(KeyboardInputPreferences.ENGLISH_TYPO_CORRECTION_KEY, true)
+            .putBoolean(KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, true).commit()
+        SettingsPreferences.setDirectWordCompletionEnabled(app, true)
+        val manager = PredictionManager(app, this, {})
+        // 没导入时照纠：goin → going（补全）、dont → don't（补撇号）。
+        assertEquals("going", manager.getDirectSuggestions("goin", true).autoCorrection)
+        assertEquals("don't", manager.getDirectSuggestions("dont", true).autoCorrection)
+        val store = com.kingzcheung.xime.settings.CellDictionaryManager.store(app)
+        val entry = store.install("goin\ndont\n".toByteArray())
+        store.select(entry.id, true)
+        store.markApplied(setOf(entry.id))
+        try {
+            // 导入词库里就有的整词：不补全成别的，也不补撇号。
+            assertNull(manager.getDirectSuggestions("goin", true).autoCorrection)
+            assertNull(manager.getDirectSuggestions("dont", true).autoCorrection)
+        } finally {
+            store.markApplied(emptySet())
+            store.remove(entry.id)
+        }
+    }
+
     @Test fun rememberedEnglishWordsComeBackAndAreNotCorrected() = runBlocking<Unit> {
         SettingsPreferences.getPrefsPublic(app).edit()
             .putBoolean(KeyboardInputPreferences.ENGLISH_TYPO_CORRECTION_KEY, true)
