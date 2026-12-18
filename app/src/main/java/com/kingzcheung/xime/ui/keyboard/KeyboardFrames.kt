@@ -17,6 +17,18 @@ internal object NineGridFrame {
     const val BOTTOM_LANGUAGE = 0.8f
     /** 左栏符号面板一屏放几格，多出的上下滑。 */
     const val SIDE_VISIBLE_SLOTS = 4
+
+    /**
+     * 笔画六键布局（GitHub #802）：主键区两行三列，腾出来的第三行高度分给上面两行，
+     * 每行按 1.5 个九键行高排（1.5 + 1.5 + 底排 1 = 九键的 4 行总高）。
+     */
+    const val SIX_KEY_ROW_WEIGHT = 1.5f
+
+    /** 六键布局底排多出来的「分词」小键宽度（单位同 [MAIN]，0.8 + 0.6 + 1.2 + 0.8 = 3.4）。 */
+    const val BOTTOM_SEPARATOR = 0.6f
+
+    /** 六键布局底排的空格键宽度（分词小键占了地方，空格相应收窄）。 */
+    const val BOTTOM_SPACE_SIX_KEY = 1.2f
 }
 
 /**

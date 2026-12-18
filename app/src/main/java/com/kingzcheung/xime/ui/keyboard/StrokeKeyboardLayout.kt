@@ -78,6 +78,12 @@ import com.kingzcheung.xime.settings.InputProfile
  *   第3行：分词7 | ，8 | 。9
  *   第4行：123 | 空格 | 语言键（同九键）
  * - 右侧功能键区：退格 | 重输 | 0（打字时是「下一项」）| 确定（同九键）
+ *
+ * 六键布局（[KeyboardInputPreferences.strokeSixKeyLayout]，默认关，GitHub #802）：
+ * - 主键区只留两行六键（每行三键、键更高大）：一 丨 丿 / 丶 乛 ＊。
+ * - 第三行的「分词」「，」「。」撤掉：分词挪到最底排做小键（值还是 word_separator，词组照样打），
+ *   「，」「。」左栏符号里本来就有。
+ * - 角标数字跟着位置走：一～＊ 还是 1～6，分词还是 7；8、9 用数字键盘打。
  */
 @Composable
 fun StrokeKeyboardLayout(
@@ -334,6 +340,16 @@ internal val strokeMainKeys = listOf(
 /** 五个笔画键（一 丨 丿 丶 乛）。 */
 internal val strokeKeys = strokeMainKeys.take(5)
 
+/**
+ * 六键布局的主键区（GitHub #802）：两行三列，只留五个笔画和一个通配 ＊。
+ * 沿用九键那六个位置的 [StrokeKeyDef]（id 一样，xime.yaml 的 keys 配置照旧对得上）：
+ * 一 丨 丿 / 丶 乛 ＊，角标数字还是 1～6。
+ */
+internal val strokeSixKeyMainKeys = strokeMainKeys.take(6)
+
+/** 六键布局挪到底排的小键：分词（值还是 word_separator，词组照样打）。 */
+internal val strokeSixKeySeparator = strokeMainKeys.first { it.id == "分词" }
+
 /** 一个位置点按时显示什么、做什么：[label] 是键面字，[action]、[value] 是点下去的功能。 */
 internal data class StrokeTap(val label: String, val action: GestureAction?, val value: String)
 
@@ -361,6 +377,10 @@ internal fun strokeTapIsLiteral(value: String): Boolean =
 internal fun strokeMainLabels(): List<String> =
     strokeMainKeys.map { strokeTapFor(it, KeysConfigHelper.getStrokeKeyGesture(it.id)?.tap).label }
 
+/** 六键布局这一刻的键面字（设置页画键盘草图用）。 */
+internal fun strokeSixKeyMainLabels(): List<String> =
+    strokeSixKeyMainKeys.map { strokeTapFor(it, KeysConfigHelper.getStrokeKeyGesture(it.id)?.tap).label }
+
 @Composable
 private fun StrokeKeyboardContent(
     onKeyPress: (String) -> Unit,
@@ -386,6 +406,9 @@ private fun StrokeKeyboardContent(
     val specialCtxTextColor = if (compactMode) specialKeyTextColor
         else (if (keyTextColor == Color(0xFFE8EAED)) Color.White
               else Color(0xFF1A73E8))
+
+    // 六键布局（GitHub #802，默认关）：主键区只留两行六键，分词挪到底排。
+    val sixKeyLayout = LocalKeyboardInputPreferences.current.strokeSixKeyLayout
 
 
     // 笔画键滑动手势（keyboard.stroke.keys，热重载经 configVersion 感知）：
@@ -526,9 +549,13 @@ private fun StrokeKeyboardContent(
             modifier = Modifier.fillMaxHeight().weight(NineGridFrame.MAIN),
         ) {
             // 九个位置三排：前五个是笔画键，后四个是 * 分词 ， 。；点按和键面字按 keys.<id>.tap，角标数字、上下滑按位置。
-            strokeMainKeys.chunked(3).forEach { row ->
+            // 六键布局（GitHub #802）：只留两行三列（五个笔画 + 通配 ＊），每行按 1.5 个九键行高排，键面更大；
+            // 原来的第三行（分词 ， 。）撤掉，分词挪到底排做成小键，逗号句号左栏符号里本来就有。
+            val mainRows = if (sixKeyLayout) strokeSixKeyMainKeys.chunked(3) else strokeMainKeys.chunked(3)
+            val mainRowWeight = if (sixKeyLayout) NineGridFrame.SIX_KEY_ROW_WEIGHT else 1f
+            mainRows.forEach { row ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(mainRowWeight),
                 ) {
                     row.forEach { key ->
                         val tap = strokeTapFor(key, KeysConfigHelper.getStrokeKeyGesture(key.id)?.tap)
@@ -585,13 +612,46 @@ private fun StrokeKeyboardContent(
                     modifier = Modifier.weight(NineGridFrame.BOTTOM_MODE), onKeyPressDown = onKeyPressDown,
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                 )
+                if (sixKeyLayout) {
+                    // 分词小键：值还是 word_separator，词组照样打（撤掉第三行后唯一的分段入口）。
+                    val separatorTap = strokeTapFor(
+                        strokeSixKeySeparator,
+                        KeysConfigHelper.getStrokeKeyGesture(strokeSixKeySeparator.id)?.tap,
+                    )
+                    StrokeDigitKey(
+                        digit = separatorTap.label,
+                        swipeDigit = strokeSixKeySeparator.swipeDigit,
+                        onClick = {
+                            when (val action = separatorTap.action) {
+                                GestureAction.COMMIT -> if (strokeTapIsLiteral(separatorTap.value))
+                                    (inputActions.onCommitText ?: onKeyPress)(separatorTap.value)
+                                else onKeyPress(separatorTap.value)
+                                null, GestureAction.NONE -> Unit
+                                else -> onGestureAction?.invoke(action, separatorTap.value)
+                            }
+                        },
+                        onPress = { onKeyPressDown?.invoke(separatorTap.value) },
+                        backgroundColor = keyBackgroundColor,
+                        textColor = keyTextColor,
+                        modifier = Modifier.weight(NineGridFrame.BOTTOM_SEPARATOR)
+                            .testTag("stroke-key:${strokeSixKeySeparator.id}"),
+                        shadowEnabled = shadowEnabled,
+                        shadowElevation = shadowElevation,
+                        shadowShapeRadius = shadowShapeRadius,
+                        fontSize = symbolFontSize,
+                        onSwipeStateChange = onSwipeStateChange,
+                        swipes = swipesFor(strokeSixKeySeparator.id, strokeSixKeySeparator.swipeDigit),
+                    )
+                }
                 StrokeSpaceButton(
                     schemaName = schemaName,
                     onKeyPress = onKeyPress,
                     onKeyPressDown = onKeyPressDown,
                     backgroundColor = keyBackgroundColor,
                     textColor = keyTextColor,
-                    modifier = Modifier.weight(NineGridFrame.BOTTOM_SPACE),
+                    modifier = Modifier.weight(
+                        if (sixKeyLayout) NineGridFrame.BOTTOM_SPACE_SIX_KEY else NineGridFrame.BOTTOM_SPACE
+                    ),
                     shadowEnabled = shadowEnabled,
                     shadowElevation = shadowElevation,
                     shadowShapeRadius = shadowShapeRadius,
