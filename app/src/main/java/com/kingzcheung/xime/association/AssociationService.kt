@@ -308,7 +308,12 @@ object AssociationService {
                 // 首位改正自己的衍生词（submit → submitted、the → they）不当对手，免得挡住正确的改正。
                 fun derived(word: String) = top != null && word.length > top.length && word.lowercase().startsWith(top)
                 // 开头几个字母按偏的更长词（yestwrd → yesterday，fixList 里记 2）也当对手：多半是还没打完，别换成别的等长词（testers）。
-                val fixes = scoredFixes.filterNot { derived(it.word) }
+                // 但打的这几个字母按偏后正好是一个等长改正的（reveive → receive → received）不算：它不记多出的字母，
+                // 没上文时 received 比 receive 常用会排第一，挡住 receive。只认等长的，witk 的 within（开头是 with 不是 wit）照挡 wit。
+                val sameLength = scoredFixes.filter { it.kind <= 1 && it.word.length == prefix.length }.map { it.word.lowercase() }.toSet()
+                fun extends(c: EnglishAutoCorrectPolicy.Candidate) =
+                    c.kind == 2 && c.word.length > prefix.length && c.word.lowercase().take(prefix.length) in sameLength
+                val fixes = scoredFixes.filterNot { derived(it.word) || extends(it) }
                 val rivals = extra.complete(prefix, COMPLETION_RIVALS).filterNot { top != null && it.lowercase().startsWith(top) }
                     .map { EnglishAutoCorrectPolicy.Candidate(it, wordCost(it), 2) }
                 EnglishAutoCorrect.decide(context, extra, prefix, (fixes + rivals).sortedBy { it.score }, cased = cased)

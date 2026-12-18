@@ -7,6 +7,9 @@ teh	-	0	the
 Teh	-	0	The
 thier	-	0	their
 recieve	-	0	receive
+# 开头按偏的更长词（received）没上文时更常用，不能挡住等长的改正
+reveive	-	0	receive
+reveice	-	0	receive
 becuase	-	0	because
 wierd	-	0	weird
 goverment	-	0	government
