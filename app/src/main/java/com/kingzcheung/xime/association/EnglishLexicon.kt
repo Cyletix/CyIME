@@ -2,7 +2,6 @@ package com.kingzcheung.xime.association
 
 import android.content.Context
 import java.util.PriorityQueue
-import kotlin.math.ln
 
 /**
  * 只读英文词表（assets/english_lexicon.bin，由 tools/english_lexicon/build_english_lexicon.py 生成）。
@@ -47,14 +46,8 @@ internal class EnglishLexicon(private val data: ByteArray) {
 
     fun offensive(code: String): Boolean = find(code).let { it >= 0 && u8(it) and OFFENSIVE != 0 }
 
-    /** 是否存在以 [code] 为真前缀的非专有名词（用于判断输入是否尚未打完）。 */
-    fun startsWord(code: String): Boolean = find(code).let { it >= 0 && u8(it) and PLAIN_BELOW != 0 }
-
     /** 词分（-ln P，单位 nat）；不在词表时返回 null。 */
     fun priorOf(code: String): Double? = find(code).takeIf { it >= 0 && isWordNode(it) }?.let { u8(it + 2) / 10.0 }
-
-    /** 优先查词表词分，缺失时按 rank 对数估算。 */
-    val prior = TypoCorrection.Prior { word, rank -> priorOf(word) ?: (ln(rank + 10.0) + UNIGRAM_OFFSET) }
 
     /** 返回可建议词的规范写法与兜底排名 [EXTRA_RANK]；冒犯词或未允许的专有名词返回 null。 */
     fun rankOf(code: String, names: Boolean = false): Pair<String, Int>? =
@@ -73,7 +66,7 @@ internal class EnglishLexicon(private val data: ByteArray) {
 
     /**
      * 在 trie 中检索与 [typed] 有 [minSlips]..[most] 处邻键偏移的词（[longer]=false 匹配等长词，
-     * true 匹配更长词的头部并各取词分最优的 [TypoCorrection.LIMIT] 个）。返回小写编码。
+     * true 匹配更长词的头部并各取词分最优的 [PREFIX_LIMIT] 个）。返回小写编码。
      */
     fun slips(typed: String, minSlips: Int, most: Int, near: (Char, Char) -> Boolean, longer: Boolean, names: Boolean = false): List<String> {
         val code = typed.lowercase()
@@ -84,7 +77,7 @@ internal class EnglishLexicon(private val data: ByteArray) {
             if (depth == code.length) {
                 if (slips < minSlips) return
                 if (!longer) { if (offered(node, names)) out += path.toString() }
-                else best(node, path.toString(), TypoCorrection.LIMIT, (TypoCorrection.PREFIX_MAX_PRIOR * 10).toInt(), names).forEach { out += it.first }
+                else best(node, path.toString(), PREFIX_LIMIT, PREFIX_MAX_PRIOR, names).forEach { out += it.first }
                 return
             }
             val first = edges(node)
@@ -128,11 +121,13 @@ internal class EnglishLexicon(private val data: ByteArray) {
         private const val HEADER = 16
         private const val WORD = 0x20
         private const val OFFENSIVE = 0x40
-        private const val PLAIN_BELOW = 0x80
         private const val CASE = 0x7F
         private const val NAME = 0x80
         private const val MAX_PRIOR = 254
-        /** 无 [prior] 时的兜底排名，排在 english.txt 主表之后。 */
+        /** 前缀偏移补全每个前缀最多取几个、词分上限（-ln P × 10，过滤生僻词）。 */
+        private const val PREFIX_LIMIT = 2
+        private const val PREFIX_MAX_PRIOR = 130
+        /** 不在 english.txt 主表里的词的兜底排名，排在主表之后。 */
         const val EXTRA_RANK = 15000
         /** 双词表单词词分（nat）相对 ln(rank + 10) 的中位偏移。 */
         const val UNIGRAM_OFFSET = 2.72

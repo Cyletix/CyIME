@@ -75,7 +75,7 @@ class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>) {
     companion object {
         private const val VOCAB_LIMIT = 1 shl 15
         /** 没见过的词对：0.1 × 单词概率，即多 -ln 0.1。 */
-        internal val UNSEEN_COST = (-ln(0.1)).toFloat()
+        private val UNSEEN_COST = (-ln(0.1)).toFloat()
         /** 表里缺单词概率时按排名估算的那一份（与生成脚本的 RANK_UNIGRAM 一致）。 */
         private const val RANK_SHARE = 0.001
         private const val UNKNOWN = 25f

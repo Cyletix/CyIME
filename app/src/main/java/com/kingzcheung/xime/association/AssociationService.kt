@@ -9,6 +9,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 object AssociationService {
+    /** 补全按前一个词重排时，先按词频取多少个来排（Brown 语料：20 个 70.8%、30 个 71.2%、50 个 71.7%，每键 4–10 µs）。 */
+    private const val CONTEXT_POOL = 30
+    /** 英文直接输入学到的词存在哪一份（[DirectWordLearning]）。 */
+    internal const val ENGLISH_LEARNING = "en"
     private const val TAG = "AssociationService"
     private const val CONTRACTIONS_FILE = "english_contractions.txt"
     private const val ENGLISH_LETTERS = "abcdefghijklmnopqrstuvwxyz"
@@ -71,18 +75,77 @@ object AssociationService {
         }
     }
     
+    /**
+     * 英文单词方案（Rime cyime_english，字母先进组字区）用：打的字母不是词时的改正词，和直接上屏英文同一段纠错
+     * （[TypoCorrection]：这块键盘的实测键距 + 前一个词 + 拆连写词）。不是词、没开「拼错时给正确的词」、词表没读好时为空。
+     * [previousWord] 只在有前后词表时才读。
+     */
+    internal suspend fun englishWordFixes(
+        context: Context,
+        typed: String,
+        limit: Int,
+        previousWord: suspend () -> String?,
+    ): List<String> {
+        if (!typoCorrectionOn(context) || typed.length !in TypoCorrection.MIN_LENGTH..24 ||
+            !typed.all { it in 'a'..'z' || it in 'A'..'Z' }) return emptyList()
+        if (!initialize(context)) return emptyList()
+        val engine = trieEngine ?: return emptyList()
+        val lower = typed.lowercase()
+        if (engine.rankOf(lower) != null) return emptyList()
+        val lm = englishContext(context)
+        val previous = if (lm == null) null else try { previousWord() } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) { null }
+        return TypoCorrection.scored(lower, ENGLISH_LETTERS, limit = limit, previous = previous, context = lm,
+            splits = true, keys = keyDistance(), rank = engine::rankOf).map { WordLexicon.cased(it.first, typed) }
+    }
+
+    /**
+     * 英文前后词表给 [words] 接在 [previous] 后面的代价（-ln P，越小越常跟在后面），和直接上屏英文补全重排同一张表。
+     * 表还没读好、没有前一个词时为 null（照原来的顺序）。
+     */
+    internal fun englishContextCosts(context: Context, previous: String?, words: List<String>): List<Double>? {
+        val lm = englishContext(context) ?: return null
+        val before = TypoCorrection.contextKey(previous) ?: return null
+        return words.map { lm.cost(before, TypoCorrection.contextKey(it) ?: it.lowercase()).toDouble() }
+    }
+
     internal suspend fun getEnglishKeyboardWords(
         context: Context, prefix: String, topK: Int, completeWords: Boolean = true, englishOptions: Boolean = true,
-        previous: String? = null,
-    ): List<String> = getEnglishKeyboardSuggestions(context, prefix, topK, completeWords, englishOptions, previous).words
+        previousWord: (suspend () -> String?)? = null,
+    ): List<String> = getEnglishKeyboardSuggestions(context, prefix, topK, completeWords, englishOptions, previousWord).words
 
-    /** 返回英文候选及本次查询同步判定的自动纠正目标。 */
+    /** 同 [getEnglishKeyboardWords]，另带同一次查词判定的自动纠正目标（「自动纠正」开着时，见 [EnglishAutoCorrectPolicy]）。 */
     internal suspend fun getEnglishKeyboardSuggestions(
         context: Context, prefix: String, topK: Int, completeWords: Boolean = true, englishOptions: Boolean = true,
-        previous: String? = null, midSentence: Boolean = false,
+        previousWord: (suspend () -> String?)? = null, midSentence: Boolean = false,
     ): EnglishWords = withContext(Dispatchers.Default) {
         if (prefix.isEmpty()) EnglishWords(emptyList())
-        else getEnglishSuggestions(context, prefix, topK, completeWords, englishOptions, previous, midSentence)
+        else getEnglishSuggestions(context, prefix, topK, completeWords, englishOptions, previousWord, midSentence)
+    }
+
+    /** 「拼错时给正确的词」开没开（12-14 起默认开，见 KeyboardInputPreferences.ENGLISH_TYPO_CORRECTION_DEFAULT）。 */
+    internal fun typoCorrectionOn(context: Context): Boolean = runCatching {
+        com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.englishTypoCorrectionOn(
+            com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context))
+    }.getOrDefault(false)
+
+    /** 这块键盘上量到的键距；还没量到（没显示过键盘、测试里）用 QWERTY。 */
+    internal fun keyDistance(): TypoCorrection.KeyDistance = TypoCorrection.KeyDistance { a, b ->
+        com.kingzcheung.xime.keyboard.LiveLetterKeys.distance(a, b) ?: TypoCorrection.QWERTY.distance(a, b)
+    }
+
+    private val bigramsRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** 英文双词表（滑行也用这一份）还没读时在后台读一次；这一次纠正先按词频排，读完后的下一个字母起按上文排。 */
+    private fun englishContext(context: Context): TypoCorrection.Context? {
+        val loaded = com.kingzcheung.xime.glide.GlideLexicon.loadedBigrams()
+        if (loaded != null) return TypoCorrection.Context { previous, word -> loaded.cost(previous, word) }
+        if (bigramsRequested.compareAndSet(false, true)) Thread({
+            runCatching { com.kingzcheung.xime.glide.GlideLexicon.bigrams(context) }
+                .onFailure { Log.w(TAG, "English bigrams could not load", it) }
+        }, "cyime-en-bigrams").apply { isDaemon = true }.start()
+        return null
     }
 
     private suspend fun getEnglishSuggestions(
@@ -91,7 +154,7 @@ object AssociationService {
         topK: Int,
         completeWords: Boolean = true,
         englishOptions: Boolean = true,
-        previous: String? = null,
+        previousWord: (suspend () -> String?)? = null,
         /** 打的词在句中（不在输入框开头、换行或 . ? ! 之后）；配合首字母大写判断是不是有意大写。 */
         midSentence: Boolean = false,
     ): EnglishWords {
@@ -99,8 +162,8 @@ object AssociationService {
         if (topK <= 0) return EnglishWords(emptyList())
         val capitalI = englishOptions && prefix == "i" && englishOption(context,
             com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_CAPITAL_I_KEY)
-        val spell = englishOptions && prefix.length >= 3 && prefix.all { it in 'a'..'z' || it in 'A'..'Z' } &&
-            englishOption(context, com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_TYPO_CORRECTION_KEY)
+        val correcting = englishOptions && typoCorrectionOn(context)
+        val spell = correcting && prefix.length >= TypoCorrection.MIN_LENGTH && prefix.all { it in 'a'..'z' || it in 'A'..'Z' }
         if (!completeWords && !spell) return EnglishWords(if (capitalI) listOf("I") else emptyList())
         // 打了撇号（what'、don'）：词表里没有撇号，补全从缩写表里找对得上的（what's、don't）。
         if (ApostropheCompletion.APOSTROPHE in prefix) {
@@ -108,24 +171,34 @@ object AssociationService {
             val table = contractions ?: return EnglishWords(emptyList())
             return EnglishWords(EnglishContractionCompletion.withApostrophe(prefix, table.forms(), topK))
         }
-        val extra = EnglishLexicon.get(context)
-        // 仅在开启拼写纠错时主动预热双词表；已加载的双词表同时用于补全重排，未见词对追加 UNSEEN_COST。
-        val follows = if (previous == null || !englishOptions) null else com.kingzcheung.xime.glide.GlideLexicon.loadedBigrams()
-            .also { if (it == null && englishOption(context, com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_TYPO_CORRECTION_KEY))
-                com.kingzcheung.xime.glide.GlideLexicon.warmBigrams(context) }?.takeIf { it.knows(previous) }
-        fun inContext(word: String, base: Double): Double = follows?.let { table ->
-            if (table.knows(word)) table.cost(previous, word).toDouble()
-            else base + com.kingzcheung.xime.glide.EnglishBigrams.UNSEEN_COST
-        } ?: base
-        val primary = if (!initialize(context)) emptyList() else trieEngine?.predict(prefix, if (follows == null) topK else topK * 4)
-            .orEmpty().let { found ->
-                if (follows == null) found.map { it.text }
-                else found.sortedBy { candidate ->
-                    val code = candidate.text.lowercase()
-                    inContext(code, extra?.priorOf(code) ?: (kotlin.math.ln(candidate.score + 10.0) + EnglishLexicon.UNIGRAM_OFFSET))
-                }.take(topK).map { it.text }
+        // 补全按前一个词排（12-14，所有语言同一条：有上文模型用上文）：词表按词频取前 [CONTEXT_POOL] 个补全，
+        // 再按双词表 -ln P(词|前一个词) 重排。Brown 语料留出一半（双词表不是用它做的）：想打的词在前 3 个 62.5% → 71.1%，
+        // 要打的字母 51.6% → 44.9%。没有前一个词（句首、标点后）、双词表还没读完时照旧按词频。
+        // 前一个词每个词只读一次（ImeKeyRouter 按正在打的词缓存）。
+        val lm = if (englishOptions) englishContext(context) else null
+        val previous = if (lm == null) null else try { previousWord?.invoke() } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) { null }
+        val before = TypoCorrection.contextKey(previous)
+        // 选过的词排前面（[DirectWordLearning]，同中文引擎记住常选的词）：学过的、以打的字母开头的词也放进来一起排。
+        val learned = if (englishOptions) DirectWordLearning.counts(context, ENGLISH_LEARNING) else null
+        val learnedHere = learned?.startingWith(prefix).orEmpty()
+        val unfiltered = if (!initialize(context)) emptyList() else {
+            val rerank = (lm != null && before != null) || learnedHere.isNotEmpty()
+            val byFrequency = trieEngine?.predict(prefix, if (!rerank) topK else maxOf(topK, CONTEXT_POOL)).orEmpty().map { it.text }
+            if (!rerank) byFrequency else {
+                val engine = trieEngine
+                val pool = (byFrequency + learnedHere.map { WordLexicon.cased(it, prefix) }).distinctBy { it.lowercase() }
+                fun base(word: String): Double? = if (lm != null && before != null) lm.cost(before, TypoCorrection.contextKey(word) ?: word.lowercase()).toDouble()
+                    else engine?.rankOf(word.lowercase())?.let { TypoCorrection.rankCost(it.second) }
+                val ordered = pool.withIndex().sortedWith(compareBy({ (base(it.value) ?: Double.MAX_VALUE / 2) -
+                    WordPickCounts.bonus(learned?.count(it.value) ?: 0) }, { it.index })).map { it.value }
+                ordered.take(topK)
             }
-        val scored = if (extra == null) primary else primary.filterNot { extra.offensive(it.lowercase()) }
+        }
+        // 冒犯词认得但不补全出来（大词表的标记）；判断「还能补全」仍按没滤过的。
+        val extra = EnglishLexicon.get(context)
+        val scored = if (extra == null) unfiltered else unfiltered.filterNot { extra.offensive(it.lowercase()) }
         val imported = withContext(Dispatchers.IO) {
             try {
                 com.kingzcheung.xime.settings.CellDictionaryManager.store(context).englishCompletions(prefix, topK)
@@ -137,7 +210,44 @@ object AssociationService {
                 emptyList()
             }
         }
-        // 使用未过滤冒犯词的 primary 判定前缀存在性，避免因过滤冒犯词而触发误纠；不查大词表以免生僻前缀阻断纠错。
+        // 「拼错时给正确的词」（12-14 起默认开）：打的本身不是词时，给只差一处的常用词和拆开的连写词：
+        // fime → fine、teh → the、thankyou → thank you、thr → the、ot → of（[TypoCorrection]），按这块键盘上的键距和前一个词排。
+        // 还能补全时改正词和补全词放在一起按同一个分数排（thr：the 在 three 前面），不是二选一。
+        val hasPrefix = unfiltered.isNotEmpty() || imported.isNotEmpty()
+        // 词的代价（候选排序、自动纠正比较都用它）：有上文用双词表，没有按词表排名（同上游 [TypoCorrection]）；
+        // 双词表、主表都没有的词按大词表词分折算（上游这时记成很大的固定值，主表外的词就永远排在最后）。
+        val bigrams = if (lm != null) com.kingzcheung.xime.glide.GlideLexicon.loadedBigrams() else null
+        fun wordCost(word: String): Double {
+            val key = TypoCorrection.contextKey(word) ?: word.lowercase()
+            bigrams?.takeIf { it.knows(key) }?.let { return it.cost(before, key).toDouble() }
+            val offset = if (bigrams != null) EnglishLexicon.UNIGRAM_OFFSET else 0.0
+            trieEngine?.rankOf(key)?.let { return TypoCorrection.rankCost(it.second) + offset }
+            return (extra?.priorOf(key) ?: (TypoCorrection.rankCost(EnglishLexicon.EXTRA_RANK) + EnglishLexicon.UNIGRAM_OFFSET)) -
+                EnglishLexicon.UNIGRAM_OFFSET + offset
+        }
+        var fixList: List<TypoCorrection.Fix> = emptyList()
+        val bundled = if (!spell) scored else trieEngine?.let { engine ->
+                val typed = prefix.lowercase()
+                // 主表（english.txt）没有的词从大词表补（ducking、didnt、realising），冒犯词认得但不拿来改正。
+                val names = prefix[0].isUpperCase()
+                val rank = { word: String -> if (extra?.offensive(word) == true) null else engine.rankOf(word) ?: extra?.rankOf(word, names) }
+                // 词的代价同引擎的改正：有上文用双词表，没有按词表排名。
+                val engineCost = { word: String, r: Int ->
+                    lm?.cost(before, TypoCorrection.contextKey(word) ?: word.lowercase())?.toDouble() ?: TypoCorrection.rankCost(r) }
+                fixList = (TypoCorrection.fixes(typed, ENGLISH_LETTERS, limit = minOf(topK, TypoCorrection.LIMIT),
+                    previous = previous, context = lm, splits = true, keys = keyDistance(), rank = rank) +
+                    // 多处按偏、开头按偏的更长词只在补全不出时找（还能补全多半是没打完，同上游只给一处改动）。
+                    (if (hasPrefix) emptyList() else multiSlips(typed, extra, names, rank, engineCost) + prefixSlips(typed, extra, names, rank, engineCost)))
+                    .groupBy { it.word.lowercase() }.map { (_, same) -> same.minBy { it.score } }.sortedBy { it.score }
+                val fixes = fixList.map { it.word to it.score }
+                if (fixes.isEmpty()) return@let scored
+                val cased = fixes.map { (word, cost) -> WordLexicon.cased(word, prefix) to cost }
+                if (!completeWords) return@let cased.map { it.first }
+                // 主表补全不出时用大词表的补全（senti → sentiment），和改正词按同一个分数排。
+                val completions = if (hasPrefix || extra == null) scored else extra.complete(prefix, topK)
+                TypoCorrection.merge(completions, cased, topK, ::wordCost)
+            } ?: scored
+        // ---- 以下接英文自动纠正和大词表（规范大小写、名字、自己打过的英文）。
         // 自己打过的英文（cyime_en_memory.txt：CyIME、Abc123、中文里回车上屏的 Obsidian），同 lua/cyime_en_memory.lua 读回。
         val (learnedExact, learnedPrefixes) = withContext(Dispatchers.IO) {
             com.kingzcheung.xime.settings.EnglishWordMemory.lookup(com.kingzcheung.xime.settings.SchemaManager.getRimeDir(context), prefix)
@@ -146,36 +256,19 @@ object AssociationService {
         // 纯小写的记忆词照给候选但不挡纠正：中文里回车上屏的拼音（nihao）、错拼（recieve）也会记进去。
         fun shaped(word: String) = word.any { it.isUpperCase() || it.isDigit() }
         val userWord = learnedExact?.let(::shaped) == true || imported.any { it.equals(prefix, ignoreCase = true) }
-        val hasPrefix = primary.isNotEmpty() || imported.isNotEmpty() || learnedPrefixes.any(::shaped)
-        val names = prefix[0].isUpperCase()
-        val rank = { word: String -> if (extra?.offensive(word) == true) null else trieEngine?.rankOf(word) ?: extra?.rankOf(word, names) }
-        val slips = extra?.let { lexicon ->
-            TypoCorrection.SlipSearch { typed, minSlips, most, near, longer -> lexicon.slips(typed, minSlips, most, near, longer, names) }
-        }
-        val prior = extra?.prior?.let { base -> TypoCorrection.Prior { word, rank -> inContext(word, base.of(word, rank)) } }
-        val near = { typed: Char, intended: Char ->
-            com.kingzcheung.xime.keyboard.MeasuredLetterNeighbors.near(typed, intended) ?: TypoCorrection.near(typed, intended)
-        }
-        // 输入本身为主表整词时，附带最多 2 个分差相近的近邻建议（仅作候选，不自动替换）。
-        val alternatives = if (!spell || !hasPrefix) emptyList() else trieEngine?.let { engine ->
-            val own = engine.rankOf(prefix.lowercase()) ?: return@let emptyList()
-            TypoCorrection.alternatives(prefix.lowercase(), own.second, ENGLISH_LETTERS, near, slips, prior, rank = rank)
-                .map { WordLexicon.cased(it, prefix) }
-        }.orEmpty()
+        val stillTyping = hasPrefix || learnedPrefixes.any(::shaped)
         // 主表全小写：对全小写候选套用大词表的规范大小写（如 Paris、iPhone）；单字母 i 交由独立开关处理。
         fun spelled(word: String) = if (extra == null || word == "i" || !word.all { it in 'a'..'z' }) word
             else extra.rankOf(word, names = true)?.first ?: word
         val properCase = if (prefix.all { it in 'a'..'z' }) spelled(prefix).takeIf { it != prefix } else null
         // 打的正好是只以大写收录的专有名词/缩写（greta、lsat、nda）：当已知词，不换成别的词，只按大小写规则改（同 Gboard）。
         val nameOnly = properCase != null && extra != null && extra.rankOf(prefix) == null
-        val own = if (nameOnly && properCase != null && prior != null)
-            TypoCorrection.Scored(properCase, prior.of(prefix, EnglishLexicon.EXTRA_RANK), 0) else null
         val autoCorrect = spell && extra != null && EnglishAutoCorrect.isEnabled(context)
         val autoCase = autoCorrect && EnglishAutoCorrect.caseEnabled(context)
         // 打到一半（dela 是 delay 的前缀）时名字与补全比，输了不排第一、不改大小写；与「自动纠正」开关无关。
-        val nameLost = own != null && hasPrefix && extra != null && withContext(Dispatchers.IO) {
-            val exact = extra.completeScored(prefix, TypoCorrection.LIMIT).map { (word, raw) ->
-                TypoCorrection.Scored(word, inContext(word.lowercase(), raw), 2) }
+        val nameLost = nameOnly && hasPrefix && extra != null && properCase != null && withContext(Dispatchers.IO) {
+            val own = EnglishAutoCorrectPolicy.Candidate(properCase, wordCost(prefix), 0)
+            val exact = extra.complete(prefix, COMPLETION_RIVALS).map { EnglishAutoCorrectPolicy.Candidate(it, wordCost(it), 2) }
             EnglishAutoCorrect.decide(context, extra, prefix, (exact + own).sortedBy { it.score }, name = true) { it } != properCase
         }
         // 名字没赢时排到第二，不拿掉：打的就是它。
@@ -186,70 +279,54 @@ object AssociationService {
         }
         // 在补全关闭提前返回前计算大小写替换目标，确保关闭补全时仍可执行大小写自动纠正。
         val caseAuto = if (autoCase && !nameLost) withContext(Dispatchers.IO) { EnglishAutoCorrect.caseTarget(context, prefix, properCase) } else null
-        var typoAuto: String? = null
-        val table = contractions
-        // 直接打的去撇号写法（dont、didnt、im）按空格补撇号，同 Gboard；本身也是词的（its、were、cant、ill）不改。
-        val apostropheAuto = if (table == null || !englishOptions || !EnglishAutoCorrect.isEnabled(context)) null
-            else EnglishContractionCompletion.form(prefix, prefix) { word -> table.display(word).takeIf { it != word } }
-                .takeIf { it != prefix && !EnglishAutoCorrect.isKept(context, prefix) }
-        // 补全关时也补撇号（dont 收在补全词表里会走这里提前返回），候选首位放缩写以便高亮。
-        if (!completeWords && hasPrefix) return EnglishWords(cased(listOfNotNull(apostropheAuto) + alternatives), apostropheAuto ?: caseAuto)
         // 句中手动大写的词（Thanks Xue）当有意打的：只换成相近的大写名字（Mivhael → Michael），不换成普通词（同 Gboard）。
         val capitalMeant = midSentence && prefix[0].isUpperCase()
         fun keepsCapital(target: String) = capitalMeant && extra?.rankOf(target.lowercase(), names = true)?.first?.first()?.isUpperCase() != true
         // 拼音音节（jing、xue）多是人名，当已知词不替换，候选照给。
         val correctable = autoCorrect && !nameOnly && !userWord && prefix.lowercase() !in pinyinSyllables
-        // 按空格补全只差末尾一两个字母的词（becau → because、beautif → beautiful、goin → going）：首位补全须领先次位，门槛同纠错。
-        if (correctable && hasPrefix && extra != null && prefix.length > TypoCorrection.MIN_LENGTH) typoAuto = withContext(Dispatchers.IO) {
-            val completions = extra.completeScored(prefix, TypoCorrection.LIMIT).map { (word, raw) ->
-                TypoCorrection.Scored(word, inContext(word.lowercase(), raw), if (word.length <= prefix.length + 2) 1 else 2) }
-            EnglishAutoCorrect.decide(context, extra, prefix, completions.sortedBy { it.score }) {
-                spelled(WordLexicon.cased(it, prefix))
+        // 按空格时换成什么（[EnglishAutoCorrectPolicy]）：
+        // - 还能补全（多半没打完）：只在补全里挑，词尾差一两个字母的才能换（becau → because）；
+        // - 补全不出：纠错引擎的改正（同候选栏）比一比，还能补全成的词当对手（不能被换上）；拆开的连写词只进候选栏。
+        var typoAuto: String? = if (!correctable || extra == null || (!completeWords && stillTyping)) null else withContext(Dispatchers.IO) {
+            val cased = { word: String -> spelled(WordLexicon.cased(word, prefix)) }
+            if (stillTyping) {
+                if (prefix.length <= EnglishAutoCorrectPolicy.MIN_LENGTH) return@withContext null
+                val completions = extra.complete(prefix, COMPLETION_RIVALS).map { word ->
+                    EnglishAutoCorrectPolicy.Candidate(word, wordCost(word), if (word.length - prefix.length <= 2) 1 else 2, wordCost(word))
+                }
+                EnglishAutoCorrect.decide(context, extra, prefix, completions.sortedBy { it.score }, cased = cased)
+            } else {
+                val scoredFixes = fixList.filter { ' ' !in it.word }.map {
+                    EnglishAutoCorrectPolicy.Candidate(WordLexicon.cased(it.word, prefix), it.edit + wordCost(it.word), it.kind, wordCost(it.word))
+                }
+                val top = scoredFixes.minByOrNull { it.score }?.word?.lowercase()
+                // 首位改正自己的衍生词（submit → submitted、the → they）不当对手，免得挡住正确的改正。
+                fun derived(word: String) = top != null && word.length > top.length && word.lowercase().startsWith(top)
+                // 开头几个字母按偏的更长词（yestwrd → yesterday，fixList 里记 2）也当对手：多半是还没打完，别换成别的等长词（testers）。
+                val fixes = scoredFixes.filterNot { derived(it.word) }
+                val rivals = extra.complete(prefix, COMPLETION_RIVALS).filterNot { top != null && it.lowercase().startsWith(top) }
+                    .map { EnglishAutoCorrectPolicy.Candidate(it, wordCost(it), 2) }
+                EnglishAutoCorrect.decide(context, extra, prefix, (fixes + rivals).sortedBy { it.score }, cased = cased)
             }?.takeUnless(::keepsCapital)
         }
-        val bundled = if (hasPrefix || !spell) (alternatives + scored).distinctBy { it.lowercase() } else trieEngine?.let {
-                val found = TypoCorrection.scored(prefix.lowercase(), ENGLISH_LETTERS, completes = false, near = near,
-                    slips = slips, prior = prior, rank = rank)
-                // 前缀偏移长词仅作候选与竞争项（代价记 2 以禁止自动替换）。
-                val lower = prefix.lowercase()
-                val partial = if (extra == null || slips == null) emptyList() else
-                    TypoCorrection.prefixSlips(lower, near, slips).mapNotNull { word ->
-                        rank(word)?.let { (spelled, r) -> extra.prior.of(word, r).takeIf { it <= TypoCorrection.PREFIX_MAX_PRIOR }
-                            ?.let { TypoCorrection.Scored(WordLexicon.cased(spelled, prefix),
-                                inContext(word, it) + TypoCorrection.SLIP_COST + TypoCorrection.slipExtra(lower, word), 2) } }
-                    }.sortedBy { it.score }
-                // 将前缀偏移词与精确补全纳入竞争，但排除首位纠正自身的衍生词，避免阻断正确替换。
-                if (correctable && extra != null) withContext(Dispatchers.IO) {
-                    val top = found.firstOrNull()?.word?.lowercase()
-                    val exact = extra.completeScored(prefix, TypoCorrection.LIMIT).map { (word, raw) ->
-                        TypoCorrection.Scored(word, inContext(word.lowercase(), raw), 2) }
-                    val rivals = (partial + exact).filterNot { top != null && it.word.lowercase().startsWith(top) }
-                    typoAuto = EnglishAutoCorrect.decide(context, extra, prefix, (found + rivals).sortedBy { it.score }) {
-                        spelled(WordLexicon.cased(it, prefix))
-                    }?.takeUnless(::keepsCapital)
-                }
-                val shownPartial = if (completeWords) partial.take(TypoCorrection.LIMIT) else emptyList()
-                val corrections = found.take(minOf(topK, TypoCorrection.LIMIT)).map { WordLexicon.cased(it.word, prefix) to it }
-                // 大词表存在精确补全时丢弃代价为 2 的远键纠错，其余候选按分混排。
-                val completions = if (extra == null || !completeWords) emptyList()
-                    else extra.completeScored(prefix, topK).map { (word, raw) -> word to inContext(word.lowercase(), raw) }
-                val ranked = (corrections.filter { completions.isEmpty() || it.second.cost < 2 }.map { it.first to it.second.score } +
-                    shownPartial.map { it.word to it.score } + completions).sortedBy { it.second }.map { it.first }
-                // 首位为纠正词时追加其后续补全。
-                val top = corrections.firstOrNull()?.first
-                val onward = if (extra == null || !completeWords || top == null || ranked.firstOrNull() != top) emptyList()
-                    else extra.complete(top, TypoCorrection.LIMIT)
-                (ranked + onward).distinctBy { it.lowercase() }
-            }.orEmpty()
+        // 候选不够时用大词表里以打的字母开头的词补。
         val extended = if (!completeWords || bundled.size >= topK || extra == null) bundled
             else (bundled + extra.complete(prefix, topK)).distinctBy { it.lowercase() }.take(topK)
-        val merged = if (imported.isEmpty()) extended else
-            (extended.take(1) + imported + extended.drop(1)).distinctBy { it.lowercase() }.take(topK)
-        // 同 lua：相同的放第一位，开头对上的放第三位；同一个词换成自己打过的写法。
-        val learned = listOfNotNull(learnedExact) + learnedPrefixes
-        val words = if (learned.isEmpty()) merged else merged.filterNot { word -> learned.any { it.equals(word, ignoreCase = true) } }
-            .let { rest -> (listOfNotNull(learnedExact) + rest.take(2) + learnedPrefixes + rest.drop(2)).take(topK) }
+        val table = contractions
         val formOf = { word: String -> table?.let { it.display(word).takeIf { form -> form != word } ?: it.offer(word) } }
+        // 直接打的去撇号写法（dont、didnt、im）按空格补撇号，同 Gboard；本身也是词的（its、were、cant、ill）不改。
+        val apostropheAuto = if (table == null || !englishOptions || !EnglishAutoCorrect.isEnabled(context)) null
+            else EnglishContractionCompletion.form(prefix, prefix) { word -> table.display(word).takeIf { it != word } }
+                .takeIf { it != prefix && !EnglishAutoCorrect.isKept(context, prefix) }
+        // 补全关时也补撇号（dont 收在补全词表里会走这里提前返回），候选首位放缩写以便高亮。
+        if (!completeWords && stillTyping && bundled === scored)
+            return EnglishWords(cased(listOfNotNull(apostropheAuto)), apostropheAuto ?: caseAuto)
+        val merged = if (imported.isEmpty() || !completeWords) extended else
+            (extended.take(1) + imported + extended.drop(1)).distinctBy { it.lowercase() }.take(topK)
+        // 同 lua：自己打过的英文，相同的放第一位，开头对上的放第三位；同一个词换成自己打过的写法。
+        val learnedWords = if (!completeWords) emptyList() else listOfNotNull(learnedExact) + learnedPrefixes
+        val words = if (learnedWords.isEmpty()) merged else merged.filterNot { word -> learnedWords.any { it.equals(word, ignoreCase = true) } }
+            .let { rest -> (listOfNotNull(learnedExact) + rest.take(2) + learnedPrefixes + rest.drop(2)).take(topK) }
         // 补全关时走到这里的只有纠错结果，同样换成缩写（didnr → didn't）。
         val completed = if (table == null) words else EnglishContractionCompletion.apply(prefix, words, topK, formOf)
         // 纠正目标与候选栏同一写法，否则首位对不上不会高亮、也不会替换。
@@ -257,16 +334,57 @@ object AssociationService {
         // 「单独的 i 改成 I」（默认关）：只打了一个小写 i 时 I 排第一，不再另给小写 i。
         return if (capitalI) EnglishWords((listOf("I") + completed).distinctBy { it.lowercase() }.take(topK))
         // 仅大小写不同的结果须服从 caseAuto（长度下限与大小写开关），避免专有名词胜出时绕过约束。
-        else EnglishWords(cased(completed).take(topK),
-            apostropheAuto ?: caseAuto ?: typoAuto?.takeUnless { it.equals(prefix, ignoreCase = true) })
+        else {
+            val target = apostropheAuto ?: caseAuto ?: typoAuto?.takeUnless { it.equals(prefix, ignoreCase = true) }
+            val shown = cased(completed).take(topK)
+            // 要换上的词放在候选第一个（高亮的就是空格换上的）；上游按分数排的候选栏里它可能在后面（拆词、主表外的词）。
+            EnglishWords(if (target == null || target !in shown) shown else listOf(target) + (shown - target), target)
+        }
     }
 
-    /** 3 个字母以上的拼音音节，自动纠正当已知词（见 getEnglishSuggestions）。 */
-    private val pinyinSyllables by lazy { com.kingzcheung.xime.settings.DoublePinyinScheme.SYLLABLES.filter { it.length >= 3 }.toSet() }
+    /**
+     * 开头几个字母按到旁边的更长词（yestwrd → yesterday，5 个字母起 1..2 处、7 个字母起 1..3 处）：多半是还没打完，
+     * 只进候选栏、当自动纠正的对手（记 2，不会被换上）。代价同 [multiSlips]。
+     */
+    private fun prefixSlips(typed: String, extra: EnglishLexicon?, names: Boolean, rank: (String) -> Pair<String, Int>?,
+        cost: (String, Int) -> Double): List<TypoCorrection.Fix> {
+        val lexicon = extra ?: return emptyList()
+        val most = when { typed.length >= 7 -> 3; typed.length >= 5 -> 2; else -> return emptyList() }
+        val keys = keyDistance()
+        val near = { a: Char, b: Char -> (keys.distance(a, b) ?: Float.MAX_VALUE) <= NEAR_KEYS }
+        return lexicon.slips(typed, 1, most, near, longer = true, names = names).mapNotNull { word ->
+            val (spelling, r) = rank(word) ?: return@mapNotNull null
+            val edit = typed.indices.sumOf { i -> if (word[i] == typed[i]) 0.0 else TypoCorrection.slipCost(keys.distance(typed[i], word[i])) }
+            TypoCorrection.Fix(spelling, edit + cost(word, r), 2, edit)
+        }
+    }
 
-    /** 英文补全的开关，默认关；读不到设置（测试里的空 Context）也当关。 */
-    private fun englishOption(context: Context, key: String): Boolean = runCatching {
-        com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context).getBoolean(key, false)
+    /** 自动纠正时补全最多看几个（够判断有没有对手，同 [EnglishLexicon.complete] 取最常用的）。 */
+    private const val COMPLETION_RIVALS = 2
+
+    /** 两个键中心相距多少个键宽以内算「按到旁边」（同 [TypoCorrection] 的 QWERTY 邻键）。 */
+    private const val NEAR_KEYS = 1.6f
+
+    /**
+     * 多处按到旁边的键（wubmut → submit、ptpblen → problem）：纠错引擎只找一处改动，这里从大词表补上等长、
+     * 每处都按到旁边的词（5 个字母起 2 处、7 个字母起 3 处）。代价同引擎：每处按偏的代价相加，再加这个词的代价 [cost]。
+     */
+    private fun multiSlips(typed: String, extra: EnglishLexicon?, names: Boolean, rank: (String) -> Pair<String, Int>?,
+        cost: (String, Int) -> Double): List<TypoCorrection.Fix> {
+        val lexicon = extra ?: return emptyList()
+        val most = when { typed.length >= 7 -> 3; typed.length >= 5 -> 2; else -> return emptyList() }
+        val keys = keyDistance()
+        val near = { a: Char, b: Char -> (keys.distance(a, b) ?: Float.MAX_VALUE) <= NEAR_KEYS }
+        return lexicon.slips(typed, 2, most, near, longer = false, names = names).mapNotNull { word ->
+            val (spelling, r) = rank(word) ?: return@mapNotNull null
+            val edit = typed.indices.sumOf { i -> if (word[i] == typed[i]) 0.0 else TypoCorrection.slipCost(keys.distance(typed[i], word[i])) }
+            TypoCorrection.Fix(spelling, edit + cost(word, r), 1, edit)
+        }
+    }
+
+    /** 英文补全的开关；读不到设置（测试里的空 Context）时当关。 */
+    private fun englishOption(context: Context, key: String, default: Boolean = false): Boolean = runCatching {
+        com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context).getBoolean(key, default)
     }.getOrDefault(false)
     
     private suspend fun getChineseAssociations(
@@ -294,6 +412,9 @@ object AssociationService {
         }
     }
     
+    /** 3 个字母以上的拼音音节，自动纠正当已知词（见 getEnglishSuggestions）。 */
+    private val pinyinSyllables by lazy { com.kingzcheung.xime.settings.DoublePinyinScheme.SYLLABLES.filter { it.length >= 3 }.toSet() }
+
     fun isInitialized(): Boolean = isInitialized
     
     fun isTrieInitialized(): Boolean = trieEngine?.isInitialized() ?: false

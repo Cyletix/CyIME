@@ -265,11 +265,15 @@ class PredictionManager(
     suspend fun getEnglishAssociations(text: String, limit: Int = MAX_ASSOCIATION_COUNT): List<String> =
         getDirectWordSuggestions(text, true, limit)
 
+    /**
+     * [previousWord]：拼错纠正时才调用，读光标前紧挨着的那个词（按上文排纠正，见 association/TypoCorrection.kt）。
+     */
     suspend fun getDirectWordSuggestions(text: String, englishOptions: Boolean, limit: Int = MAX_ASSOCIATION_COUNT,
-        previous: String? = null): List<String> = getDirectSuggestions(text, englishOptions, limit, previous).words
+        previousWord: (suspend () -> String?)? = null): List<String> = getDirectSuggestions(text, englishOptions, limit, previousWord).words
 
+    /** 同 [getDirectWordSuggestions]，另带同一次查词判定的英文自动纠正目标（[midSentence]：首字母大写的词在句中）。 */
     internal suspend fun getDirectSuggestions(text: String, englishOptions: Boolean, limit: Int = MAX_ASSOCIATION_COUNT,
-        previous: String? = null, midSentence: Boolean = false): com.kingzcheung.xime.association.EnglishWords {
+        previousWord: (suspend () -> String?)? = null, midSentence: Boolean = false): com.kingzcheung.xime.association.EnglishWords {
         return try {
             val language = completionLanguage()
             val letters = com.kingzcheung.xime.settings.LetterLanguage.of(language)
@@ -281,31 +285,44 @@ class PredictionManager(
             var autoCorrection: String? = null
             val words = when {
                 language == com.kingzcheung.xime.settings.InputLanguage.ENGLISH ->
-                    AssociationService.getEnglishKeyboardSuggestions(context, text, limit, complete, englishOptions, previous, midSentence)
+                    AssociationService.getEnglishKeyboardSuggestions(context, text, limit, complete, englishOptions, previousWord, midSentence)
                         .also { autoCorrection = it.autoCorrection }.words
                 !complete -> emptyList()
                 letters == null -> AssociationService.getEnglishKeyboardWords(context, text, limit, englishOptions = false)
                 letters == com.kingzcheung.xime.settings.LetterLanguage.MALAY && '\'' !in text ->
                     com.kingzcheung.xime.association.MalayCompletion.complete(text, limit,
-                        { com.kingzcheung.xime.association.WordCompletion.complete(context, letters, it, limit) },
+                        { com.kingzcheung.xime.association.WordCompletion.complete(context, letters, it, limit,
+                            correct = englishOptions && com.kingzcheung.xime.association.AssociationService.typoCorrectionOn(context)) },
                         { prefix, count -> AssociationService.getEnglishKeyboardWords(context, prefix, count, englishOptions = false) })
+                // 法德西意俄越等：补全不出、打的也不是词时，按同一套纠错原则给改对的词（「拼错时给正确的词」，见 TypoCorrection）。
                 else -> com.kingzcheung.xime.association.ApostropheCompletion.complete(text, letters.language) {
-                    com.kingzcheung.xime.association.WordCompletion.complete(context, letters, it, limit)
+                    com.kingzcheung.xime.association.WordCompletion.complete(context, letters, it, limit,
+                        correct = englishOptions && com.kingzcheung.xime.association.AssociationService.typoCorrectionOn(context))
                 }
             }
+            // 候选栏第一个已经是打的原词（showsTypedEnglishWord），补全里同样的词不再放（12-14 平板：dog dog 🐕、ot 出两次）。
+            // 词表里本身有这个词时补全会把它也列出来（trie 的整词节点），所以在这里统一去掉，表情的位置照第三算。
+            val others = words.filter { it != text }
+            // 候选里的表情（同中文，同一个开关，默认开）：打的词有表情时排第三，见 DirectWordEmoji。
+            val withEmoji = if (!englishOptions || !complete || !candidateEmojiOn()) others
+                else com.kingzcheung.xime.association.DirectWordEmoji.insert(others, text,
+                    withContext(Dispatchers.IO) { com.kingzcheung.xime.association.DirectWordEmoji.table(context, language.id) }, limit)
             // 英文出短语（11-29 起默认开）：编码正好是这串字母的「我的短语」排在补全词前面，见 EnglishPhrases。
-            val shown = if (!EnglishPhrases.isEnabled(context)) words
-            else EnglishPhrases.merge(withContext(Dispatchers.IO) {
-                EnglishPhrases.matching(text, EnglishPhrases.phrases(context))
-            }, words, limit)
-            // 候选栏首位已展示输入原词（showsTypedEnglishWord），剔除完全相同项，保留大小写不同的变体。
-            com.kingzcheung.xime.association.EnglishWords(shown.filterNot { it == text }, autoCorrection)
+            com.kingzcheung.xime.association.EnglishWords(if (!EnglishPhrases.isEnabled(context)) withEmoji
+                else EnglishPhrases.merge(withContext(Dispatchers.IO) {
+                    EnglishPhrases.matching(text, EnglishPhrases.phrases(context))
+                }, withEmoji, limit), autoCorrection)
         } catch (e: Exception) {
             Log.e(TAG, "English association failed", e)
             com.kingzcheung.xime.association.EnglishWords(emptyList())
         }
     }
     
+    private fun candidateEmojiOn(): Boolean = runCatching {
+        SettingsPreferences.getPrefsPublic(context).getBoolean(
+            com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.CANDIDATE_EMOJI_KEY, true)
+    }.getOrDefault(false)
+
     suspend fun getChineseAssociations(text: String, limit: Int = MAX_ASSOCIATION_COUNT): List<String> {
         return try {
             if (!AssociationManager.isInitialized()) {

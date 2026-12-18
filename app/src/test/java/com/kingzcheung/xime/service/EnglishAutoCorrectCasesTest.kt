@@ -37,7 +37,7 @@ class EnglishAutoCorrectCasesTest {
         com.kingzcheung.xime.glide.GlideLexicon.bigrams(app)
         val manager = PredictionManager(app, this, {})
         val wrong = cases().mapNotNull { case ->
-            val found = manager.getDirectSuggestions(case.typed, true, previous = case.previous, midSentence = case.midSentence)
+            val found = manager.getDirectSuggestions(case.typed, true, previousWord = { case.previous }, midSentence = case.midSentence)
             val target = found.autoCorrection
             when {
                 target != case.expected -> "${case.typed}${case.previous?.let { " (after $it)" } ?: ""}: " +

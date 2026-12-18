@@ -16,8 +16,6 @@ class EnglishLexiconTest {
             assertTrue(word, lexicon.isWord(word))
         assertFalse(lexicon.isWord("howecer"))
         assertFalse(lexicon.isWord("async"))
-        assertTrue(lexicon.startsWord("async"))
-        assertFalse(lexicon.startsWord("howecer"))
     }
 
     @Test fun `offensive words are known but never offered`() {
@@ -36,7 +34,6 @@ class EnglishLexiconTest {
         assertNull(lexicon.rankOf("thierry"))
         assertEquals("Thierry", lexicon.rankOf("thierry", names = true)?.first)
         assertEquals("English", lexicon.rankOf("english")?.first)
-        assertFalse(lexicon.startsWord("thier"))
         assertFalse("Thierry" in lexicon.complete("thier", 5))
         assertEquals("Thierry", lexicon.complete("Thier", 1).single())
         val went = lexicon.priorOf("went")!!

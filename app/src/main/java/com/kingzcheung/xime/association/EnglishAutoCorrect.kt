@@ -20,7 +20,7 @@ internal object EnglishAutoCorrect {
 
     fun isEnabled(context: Context): Boolean = runCatching {
         val prefs = com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context)
-        prefs.getBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_TYPO_CORRECTION_KEY, false) &&
+        com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.englishTypoCorrectionOn(prefs) &&
             prefs.getBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, false)
     }.getOrDefault(false)
 
@@ -45,16 +45,15 @@ internal object EnglishAutoCorrect {
     }
 
     /**
-     * 判定 [typed] 是否应自动替换；[name]=true 表示 [typed] 仅匹配专有名词/缩写，不作为已知词直接否决，
-     * 而是由调用方将其自身词分纳入 [scored] 参与竞争。
+     * 判定 [typed] 是否应自动替换（规则见 [EnglishAutoCorrectPolicy]）：认识的词、撤销过的词不换。
+     * [name]=true 表示 [typed] 只对得上专有名词/缩写，不当认识的词直接否决，由调用方把它自己的分数放进 [ranked] 一起比。
      */
-    fun decide(context: Context, words: EnglishLexicon, typed: String, scored: List<TypoCorrection.Scored>, name: Boolean = false,
-        cased: (String) -> String): String? {
+    fun decide(context: Context, words: EnglishLexicon, typed: String, ranked: List<EnglishAutoCorrectPolicy.Candidate>,
+        name: Boolean = false, cased: (String) -> String): String? {
         val kept = kept(context)
         val lower = typed.lowercase()
         val incognito = com.kingzcheung.xime.settings.IncognitoState.active
-        // 前缀补全已由调用方以竞争项加入 [scored]，此处不再单独按 startsWord 否决。
-        return TypoCorrection.autoCorrection(typed, scored,
+        return EnglishAutoCorrectPolicy.target(typed, ranked,
             { (!name || it != lower) && words.isWord(it) || it in kept || (incognito && it in privateKept) })?.let(cased)
     }
 

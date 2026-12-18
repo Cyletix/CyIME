@@ -21,8 +21,7 @@ class TypoCorrectionTest {
         val edits = TypoCorrection.edits("teh", letters)
         assertEquals(0, edits["the"])          // 打反
         assertEquals(0, edits["tej"])          // h → j 相邻
-        assertEquals(2, edits["te"])           // 远键多打
-        assertEquals(1, TypoCorrection.edits("helpo", letters)["help"])  // 邻键多打
+        assertEquals(1, edits["te"])           // 多打一个
         assertEquals(1, edits["tech"])         // 漏打一个
         assertEquals(2, edits["tea"])          // h → a 不相邻
         assertFalse("teh" in edits)
@@ -37,8 +36,8 @@ class TypoCorrectionTest {
     @Test fun `common words with the smallest change come first`() {
         // the（打反、最常用）排在 tea（按错远处的键）前面。
         assertEquals(listOf("the", "tea"), TypoCorrection.corrections("teh", letters, completes = false, rank = ::rank))
-        // helo：按到旁边的键（help）和双字母少打一个（hello）都是最小改动，按词频排。
-        assertEquals(listOf("help", "hello"), TypoCorrection.corrections("helo", letters, completes = false, rank = ::rank))
+        // helo：双字母少打一个（hello）比 o 按偏到 p（help）代价小，词频又差不多：hello 在前。
+        assertEquals(listOf("hello", "help"), TypoCorrection.corrections("helo", letters, completes = false, rank = ::rank))
         assertEquals(listOf("help"), TypoCorrection.corrections("hlep", letters, completes = false, rank = ::rank))
         assertEquals(listOf("the"), TypoCorrection.corrections("teh", letters, completes = false, limit = 1, rank = ::rank))
     }
@@ -46,97 +45,88 @@ class TypoCorrectionTest {
     @Test fun `no corrections for unfinished, short or rare words`() {
         // 还能补全成别的词（打到一半）：不纠正。
         assertTrue(TypoCorrection.corrections("hlep", letters, completes = true, rank = ::rank).isEmpty())
-        // 两个字母太短。
-        assertTrue(TypoCorrection.corrections("te", letters, completes = false, rank = ::rank).isEmpty())
+        // 一个字母太短。
+        assertTrue(TypoCorrection.corrections("t", letters, completes = false, rank = ::rank).isEmpty())
+        // 打的本身就是词：不纠正（它已经在第一个）。
+        assertTrue(TypoCorrection.corrections("tea", letters, completes = false, rank = ::rank).isEmpty())
+        // 12-14 平板：打的本身是冷门词（ot 第 5270），比它更可能的改正照样给（of），打的词仍是第一个。
+        val withOt = mapOf("of" to 1, "ot" to 5270)
+        assertTrue(TypoCorrection.corrections("ot", letters, completes = false) { w -> withOt[w]?.let { w to it } }.contains("of"))
+        // 常用词打对了：没有比它更可能的改正，不给。
+        val withOf = mapOf("of" to 1, "or" to 40)
+        assertTrue(TypoCorrection.corrections("of", letters, completes = false) { w -> withOf[w]?.let { w to it } }.isEmpty())
         // 带数字、撇号的不是单词。
         assertTrue(TypoCorrection.corrections("te4h", letters, completes = false, rank = ::rank).isEmpty())
         // 冷门词不拿来纠正。
         assertEquals(listOf("the"), TypoCorrection.corrections("teh", letters, completes = false, maxRank = 500, rank = ::rank))
     }
 
-    private val autoRanks = mapOf("the" to 0, "and" to 2, "however" to 464, "help" to 75, "hello" to 2398,
-        "weird" to 3000, "wired" to 3500, "id" to 900, "sync" to 8093, "separate" to 1500)
-    private fun auto(typed: String, words: Set<String> = emptySet(), starts: Set<String> = emptySet()) =
-        TypoCorrection.autoCorrection(typed, TypoCorrection.scored(typed.lowercase(), letters, completes = false) { w ->
-            autoRanks[w]?.let { w to it } }, { it in words }, { w -> starts.any { it.startsWith(w) && it != w } })
-
-    @Test fun `auto correction takes a clear small fix`() {
-        assertEquals("however", auto("howecer"))
-        assertEquals("the", auto("teh"))
-        assertEquals("and", auto("adn"))
-        assertEquals("help", auto("helo"))
+    // 12-14 他：「为啥 time 会在 fine 前，M 和 N 距离不是更近吗」。按偏的代价按两个键的实际距离算，所有语言同一条。
+    @Test fun `slip cost follows the real key distance`() {
+        val mn = TypoCorrection.QWERTY.distance('m', 'n')!!
+        val ft = TypoCorrection.QWERTY.distance('f', 't')!!
+        assertTrue("m–n 正左右挨着，比 f–t（斜着隔一行）近", mn < ft)
+        assertTrue(TypoCorrection.slipCost(mn) < TypoCorrection.slipCost(ft))
+        // 远处的键封顶，不比漏打、多打便宜。
+        assertEquals(TypoCorrection.FAR_KEY, TypoCorrection.slipCost(TypoCorrection.QWERTY.distance('q', 'p')), 1e-9)
+        assertEquals(TypoCorrection.FAR_KEY, TypoCorrection.slipCost(null), 1e-9)
     }
 
-    @Test fun `auto correction leaves words, unclear and big changes alone`() {
-        assertEquals(null, auto("howecer", words = setOf("howecer")))
-        assertEquals("the", auto("thed"))
-        assertEquals(null, auto("thed", words = setOf("the")))
-        assertEquals(null, auto("async", starts = setOf("asynchronous")))
-        assertEquals(null, auto("wierd"))
-        assertEquals(null, auto("idk"))
-        assertEquals(null, auto("seperate"))
-        assertEquals(null, auto("HoweCer"))
-        assertEquals(null, auto("th"))
+    @Test fun `with the same frequency the nearer key wins - fime is fine`() {
+        // 词频由前后词表（或词频）另算；这里两个词一样常用，只看键距：m→n 比 t→f 近。
+        val common = mapOf("time" to 1110, "fine" to 1110, "file" to 1110)
+        val ranked = TypoCorrection.corrections("fime", letters, completes = false) { w -> common[w]?.let { w to it } }
+        assertEquals("fine", ranked.first())
     }
 
-    @Test fun `a bare d only inflects a stem ending in e`() {
-        val found = listOf(TypoCorrection.Scored("world", 5.0, 0))
-        assertEquals("world", TypoCorrection.autoCorrection("workd", found, { it == "work" }))
-        assertEquals(null, TypoCorrection.autoCorrection("faked", found, { it == "fake" }))
+    @Test fun `the previous word ranks corrections when a context table is there`() {
+        val ranks = mapOf("need" to 300, "bed" to 900, "been" to 100)
+        val context = TypoCorrection.Context { previous, word -> if (previous == "the" && word == "bed") 2f else 9f }
+        val after = TypoCorrection.corrections("beed", letters, completes = false, previous = "the", context = context) { w -> ranks[w]?.let { w to it } }
+        assertEquals("bed", after.first())
     }
 
-    @Test fun `a trailing run of three is meant, a doubled letter inside is not`() {
-        assertEquals(null, TypoCorrection.autoCorrection("yasss", listOf(TypoCorrection.Scored("gases", 5.0, 1)), { false }))
-        assertEquals(null, TypoCorrection.autoCorrection("byeee", listOf(TypoCorrection.Scored("byers", 5.0, 1)), { false }))
-        assertEquals("hello", TypoCorrection.autoCorrection("helllo", listOf(TypoCorrection.Scored("hello", 5.0, 0)), { false }))
+    @Test fun `run together words are split`() {
+        val ranks = mapOf("thank" to 900, "you" to 10, "of" to 3, "the" to 0, "a" to 5)
+        fun rank(w: String) = ranks[w]?.let { w to it }
+        assertEquals(listOf("thank you"), TypoCorrection.corrections("thankyou", letters, completes = false, splits = true, rank = ::rank))
+        assertEquals("of the", TypoCorrection.corrections("ofthe", letters, completes = false, splits = true, rank = ::rank).first())
+        // 不开拆词时不拆。
+        assertTrue(TypoCorrection.corrections("thankyou", letters, completes = false, rank = ::rank).isEmpty())
     }
 
-    @Test fun `three letters ignore the longer word they start`() {
-        assertEquals("the", auto("teh", starts = setOf("tehran")))
+    @Test fun `measured keys replace the qwerty guess`() {
+        // 一块 f 和 t 挨着、m 和 n 隔得远的键盘（自建、换了排列）：按这块键盘算，fime 改成 time。
+        val swapped = TypoCorrection.KeyDistance { a, b ->
+            val pair = setOf(a, b)
+            when (pair) { setOf('f', 't') -> 1f; setOf('m', 'n') -> 3f; else -> TypoCorrection.QWERTY.distance(a, b) }
+        }
+        val common = mapOf("time" to 1110, "fine" to 1110)
+        val ranked = TypoCorrection.corrections("fime", letters, completes = false, keys = swapped) { w -> common[w]?.let { w to it } }
+        assertEquals("time", ranked.first())
     }
 
-    @Test fun `a neighbour slip costs nothing only on keys the layout puts side by side`() {
-        assertEquals(0, TypoCorrection.edits("thw", letters) { typed, intended -> typed == 'w' && intended == 'e' }["the"])
-        assertEquals(2, TypoCorrection.edits("thw", letters) { _, _ -> false }["the"])
+    // 12-14 审计：原来只要还能补全就一个改正都不给（thr 拿不到 the），两个字母的 ot 也拿不到 of。
+    @Test fun `a slip that is a third choice still shows - ot gives of after to and it`() {
+        // 12-14 平板 gi7：对调（to）和正左右按偏（it）都比斜着的 t→f 便宜，最多 2 个时 of 被截掉。
+        val ranks = mapOf("of" to 1, "to" to 4, "it" to 9, "ot" to 5270)
+        val fixes = TypoCorrection.scored("ot", letters) { w -> ranks[w]?.let { w to it } }.map { it.first }
+        assertEquals(listOf("to", "it", "of"), fixes)
+        assertTrue(fixes.size <= TypoCorrection.LIMIT)
     }
 
-    @Test fun `a typed word gets the one-edit words about as likely as itself`() {
-        val ranks = mapOf("went" to 1174, "sent" to 1162, "want" to 252, "west" to 600, "wet" to 3000, "the" to 0, "he" to 10)
-        fun rank(word: String) = ranks[word]?.let { word to it }
-        assertEquals(listOf("sent", "want"), TypoCorrection.alternatives("went", 1174, letters, rank = ::rank))
-        assertTrue(TypoCorrection.alternatives("the", 0, letters, rank = ::rank).isEmpty())
-    }
-
-    @Test fun `two neighbour slips in a longer word are found and can be auto corrected`() {
-        val words = TypoCorrection.listSearch(listOf("submit", "summit", "sublet"))
-        assertEquals(listOf("submit"), TypoCorrection.neighborSlips("wubmut", TypoCorrection::near, words))
-        val ranks = mapOf("submit" to 3000, "summit" to 4000)
-        val found = TypoCorrection.scored("wubmut", letters, completes = false, slips = words) { w -> ranks[w]?.let { w to it } }
-        assertEquals(listOf(TypoCorrection.Scored("submit", TypoCorrection.score(3000, 0) + TypoCorrection.EXTRA_SLIP_COST, 1)), found)
-        assertEquals("submit", TypoCorrection.autoCorrection("wubmut", found, { false }))
-        assertTrue(TypoCorrection.neighborSlips("wubm", TypoCorrection::near, TypoCorrection.listSearch(listOf("subm"))).isEmpty())
-    }
-
-    @Test fun `three neighbour slips only from seven letters`() {
-        assertEquals(listOf("problem"), TypoCorrection.neighborSlips("ptpblen", TypoCorrection::near, TypoCorrection.listSearch(listOf("problem"))))
-        assertTrue(TypoCorrection.neighborSlips("wubnut", TypoCorrection::near, TypoCorrection.listSearch(listOf("submit"))).isEmpty())
-        assertTrue(TypoCorrection.neighborSlips("ptpblwn", TypoCorrection::near, TypoCorrection.listSearch(listOf("problem"))).isEmpty())
-    }
-
-    @Test fun `a far extra letter loses to a neighbour slip once the frequencies are like typing`() {
-        assertEquals(2, TypoCorrection.edits("webt", letters)["web"])
-        assertEquals(0, TypoCorrection.edits("webt", letters)["went"])
-        val ranks = mapOf("web" to 72, "went" to 1174)
-        val typing = mapOf("web" to 7.7, "went" to 8.0)
-        val found = TypoCorrection.scored("webt", letters, completes = false, prior = { w, _ -> typing.getValue(w) }) { w -> ranks[w]?.let { w to it } }
-        assertEquals(listOf("went", "web"), found.map { it.word })
-        assertEquals("went", TypoCorrection.autoCorrection("webt", found, { false }))
-        assertEquals("web", TypoCorrection.scored("webt", letters, completes = false) { w -> ranks[w]?.let { w to it } }.first().word)
-    }
-
-    @Test fun `half typed words with neighbour slips at the start complete to the longer word`() {
-        val words = TypoCorrection.listSearch(listOf("problem", "problems", "probably"))
-        assertEquals(listOf("problem", "problems"), TypoCorrection.prefixSlips("ptpbl", TypoCorrection::near, words))
-        assertTrue(TypoCorrection.prefixSlips("ptpb", TypoCorrection::near, words).isEmpty())
+    @Test fun `corrections and completions are ranked together`() {
+        val ranks = mapOf("the" to 0, "of" to 1, "you" to 7, "three" to 300, "through" to 200, "throw" to 900, "touch" to 800)
+        fun rank(w: String) = ranks[w]?.let { w to it }
+        fun cost(w: String) = ranks[w]?.let { TypoCorrection.rankCost(it) }
+        val thr = TypoCorrection.merge(listOf("through", "three", "throw"),
+            TypoCorrection.scored("thr", letters, rank = ::rank), 5, ::cost)
+        assertEquals("the", thr.first())
+        assertEquals(listOf("through", "three", "throw"), thr.filter { it.startsWith("thr") })   // 补全词彼此先后不变
+        val tou = TypoCorrection.merge(listOf("touch"), TypoCorrection.scored("tou", letters, rank = ::rank), 5, ::cost)
+        assertEquals("you", tou.first())
+        assertEquals("of", TypoCorrection.scored("ot", letters, rank = ::rank).first().first)
+        // 没有改正词时补全原样。
+        assertEquals(listOf("three"), TypoCorrection.merge(listOf("three"), emptyList(), 5, ::cost))
     }
 }
