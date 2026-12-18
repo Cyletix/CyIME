@@ -49,6 +49,24 @@ class EnglishLiteralInputTest {
         val unsupported = requireNotNull(commitEnglishLetter(state, "l", false, { false }) { true })
         assertTrue(unsupported.associationCandidates.isEmpty())
     }
+    @Test fun typoCorrectionKeepsTheWholeListUntilReplacementArrives() {
+        val state = CandidateState(pendingEnglishText = "twi", associationCandidates = listOf("twin", "twist", "twit", "Twitch"))
+        val next = requireNotNull(commitEnglishLetter(state, "t", false, { true }, typoCorrection = true) { true })
+        assertEquals(listOf("twin", "twist", "Twitch"), next.associationCandidates)
+        val short = CandidateState(pendingEnglishText = "t", associationCandidates = listOf("the", "to", "two"))
+        assertEquals(listOf("two"), requireNotNull(commitEnglishLetter(short, "w", false, { true }, typoCorrection = true) { true }).associationCandidates)
+        val apostrophe = CandidateState(pendingEnglishText = "don", associationCandidates = listOf("don't", "done"))
+        assertEquals(listOf("don't"), requireNotNull(commitEnglishLetter(apostrophe, "'", false, { true }, typoCorrection = true) { true }).associationCandidates)
+    }
+    @Test fun theTypedWordIsNotShownTwiceWhileCompletionsLoad() {
+        val state = CandidateState(pendingEnglishText = "rhyth", associationCandidates = listOf("rhythm", "rhythms", "Rhythmic"))
+        for (correction in listOf(false, true))
+            assertEquals(listOf("rhythms", "Rhythmic"),
+                requireNotNull(commitEnglishLetter(state, "m", false, { true }, typoCorrection = correction) { true }).associationCandidates)
+        val paris = CandidateState(pendingEnglishText = "pari", associationCandidates = listOf("Paris", "parish"))
+        for (correction in listOf(false, true))
+            assertTrue("Paris" in requireNotNull(commitEnglishLetter(paris, "s", false, { true }, typoCorrection = correction) { true }).associationCandidates)
+    }
     @Test fun sentenceCapsHonorsParagraphResponsesWithoutRequestingWordCapitalization() {
         val app = mock<android.content.Context>()
         val prefs = mock<android.content.SharedPreferences>()

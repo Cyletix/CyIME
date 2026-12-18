@@ -43,6 +43,8 @@ class EnglishBigrams(vocabulary: List<String>, lines: Sequence<String>) {
 
     val size: Int get() = keys.size
 
+    fun knows(word: String): Boolean = word in ids
+
     /** 只看这个词本身（没有前词）的代价 -ln P(word)，单位 nat。 */
     fun cost(word: String): Float = ids[word]?.let { unigram[it] } ?: UNKNOWN
 

@@ -128,7 +128,12 @@ object PerformanceCosts {
         DIGIT_PHRASES("digit_phrase_candidates", "数字出短语"),
         // 打字不经过它，代价在键盘显示时一直出帧（最多每秒 20 帧，动得慢时更少）；耗电看 [Cost.idleCpuSecPerMin]。
         // 测它要用图片背景（我的图片或内置图片主题），纯色、渐变不动；宿主不能是主题页（预览也在动，会算进来）。
-        BACKGROUND_MOTION("background_motion", "动态背景");
+        BACKGROUND_MOTION("background_motion", "动态背景"),
+        // 英文两项 12-18 电脑引擎实测（同邻键纠错的口径）：英文直接输入逐字母打 2301 键，开和关相减。红米上同一份引擎
+        // 拼错纠正每键约 +2.2 ms（慢键 +5.6 ms）、自动纠正 +0.1 ms。大词表、双词表开不开都读，这两项本身不多占内存。
+        ENGLISH_TYPO_CORRECTION("english_typo_correction", "拼错时给正确的词"),
+        // 依赖 ENGLISH_TYPO_CORRECTION，实测增量须扣除其基线代价。
+        ENGLISH_AUTO_CORRECT("english_auto_correct", "自动纠正");
 
         val nineKey: Boolean get() = id.startsWith(T9_PREFIX)
 
@@ -212,6 +217,8 @@ object PerformanceCosts {
             Item.TYPING_STATS -> com.kingzcheung.xime.stats.TypingStats.isEnabled(context)
             Item.DIGIT_PHRASES -> com.kingzcheung.xime.service.DigitPhrases.isEnabled(context)
             Item.BACKGROUND_MOTION -> BackgroundMotionPreferences.read(context).enabled
+            Item.ENGLISH_TYPO_CORRECTION -> input.englishTypoCorrection
+            Item.ENGLISH_AUTO_CORRECT -> input.englishTypoCorrection && com.kingzcheung.xime.association.EnglishAutoCorrect.switchOn(context)
             else -> false
         }
     }
@@ -299,6 +306,11 @@ object PerformanceCosts {
             Item.TYPING_STATS -> com.kingzcheung.xime.stats.TypingStats.setEnabled(context, on)
             Item.DIGIT_PHRASES -> com.kingzcheung.xime.service.DigitPhrases.setEnabled(context, on)
             Item.BACKGROUND_MOTION -> BackgroundMotionPreferences.setEnabled(context, on)
+            Item.ENGLISH_TYPO_CORRECTION -> input.copy(englishTypoCorrection = on).save(context)
+            Item.ENGLISH_AUTO_CORRECT -> {
+                if (on) input.copy(englishTypoCorrection = true).save(context)
+                com.kingzcheung.xime.association.EnglishAutoCorrect.set(context, KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, on)
+            }
             else -> Unit
         }
     }
@@ -350,6 +362,8 @@ object PerformanceCosts {
          * 换到屏幕更大或更小的机器上按像素数折算；其余部分不随屏幕变。空时当 0（不按屏幕折算）。
          */
         val idleRenderShare: Double? = null,
+        /** 有时不多占内存（和别的开关共用数据）时的下限，显示成「+下限–[memoryMb] MB」。 */
+        val memoryMinMb: Double? = null,
     )
 
     /** [Cost.basis]：电脑同源引擎实测。 */
@@ -603,6 +617,7 @@ object PerformanceCosts {
             else -> "每键 $NEGLIGIBLE"
         }
         val memoryText = when {
+            memory != null && cost.memoryMinMb != null -> "内存$about +${cost.memoryMinMb.roundToInt()}–${memory.roundToInt()} MB"
             memory != null -> "内存$about +${memory.roundToInt()} MB"
             cost.memoryMb == null -> "内存没测"
             else -> "内存 $NEGLIGIBLE"

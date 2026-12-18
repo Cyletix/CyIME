@@ -1,21 +1,34 @@
 package com.kingzcheung.xime.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.twotone.Backspace
 import androidx.compose.material.icons.twotone.AlternateEmail
 import androidx.compose.material.icons.twotone.EmojiEmotions
 import androidx.compose.material.icons.twotone.FontDownload
 import androidx.compose.material.icons.twotone.Functions
 import androidx.compose.material.icons.twotone.Link
+import androidx.compose.material.icons.twotone.RestartAlt
 import androidx.compose.material.icons.twotone.Schedule
 import androidx.compose.material.icons.twotone.Science
 import androidx.compose.material.icons.twotone.SpaceBar
 import androidx.compose.material.icons.twotone.Spellcheck
+import androidx.compose.material.icons.twotone.TextFields
 import androidx.compose.material.icons.twotone.Translate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.ui.i18n.Text
 
 /*
  * 语言与方案 › 中文输入 / 英文输入（11-02 整理设置）：原来都排在「语言与方案」一页里，约 30 行，模糊音 13 行夹在中间；
@@ -49,7 +63,7 @@ fun ChineseInputSettingsContent(onBack: () -> Unit) {
     }
 }
 
-/** 英文输入：网址邮箱切英文、自动加空格、邮箱后缀。 */
+/** 英文输入：网址邮箱切英文、自动加空格、邮箱后缀；英文纠错。 */
 @Composable
 fun EnglishInputSettingsContent(onBack: () -> Unit) {
     val list = rememberLazyListState()
@@ -60,6 +74,7 @@ fun EnglishInputSettingsContent(onBack: () -> Unit) {
             state = list, verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = keyboardPreviewContentPadding()) {
             item(key = "english-input") { EnglishInputSection() }
+            item(key = "english-correction") { EnglishCorrectionSection() }
         }
     }
 }
@@ -310,10 +325,6 @@ private fun EnglishInputSection() {
             checked = input.englishPunctuationSpace, onCheckedChange = { input.copy(englishPunctuationSpace = it).save(context) })
         AutoSpaceLegend("english-punctuation-space-legend", "打 ,", "Hello,", "|", input.englishPunctuationSpace)
         HorizontalDivider()
-        SettingsToggleItem(Icons.TwoTone.Spellcheck, "拼错时给正确的词",
-            "按键盘上的键距给改对的词，如 fime → fine、thankyou → thank you；只进候选栏，空格照旧",
-            checked = input.englishTypoCorrection, onCheckedChange = { input.copy(englishTypoCorrection = it).save(context) })
-        HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.FontDownload, "单独的 i 改成 I",
             "句中单独打的 i 按空格时改成 I",
             checked = input.englishCapitalI, onCheckedChange = { input.copy(englishCapitalI = it).save(context) })
@@ -323,4 +334,64 @@ private fun EnglishInputSection() {
             checked = input.emailSuffixes, onCheckedChange = { input.copy(emailSuffixes = it).save(context) })
         EmailSuffixLegend(input.emailSuffixes)
     }
+}
+
+@Composable
+private fun EnglishCorrectionSection() {
+    val context = LocalContext.current
+    val input = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences()
+    // 三个开关不在 KeyboardInputPreferences 里（寄存器上限，见 ENGLISH_AUTO_CORRECT_KEY），直接读写盘。
+    val autoCorrect = com.kingzcheung.xime.ui.keyboard.rememberBooleanChoice(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, com.kingzcheung.xime.association.EnglishAutoCorrect::switchOn)
+    val autoCorrectCase = com.kingzcheung.xime.ui.keyboard.rememberBooleanChoice(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_CASE_KEY, com.kingzcheung.xime.association.EnglishAutoCorrect::caseEnabled)
+    val autoCorrectUndo = com.kingzcheung.xime.ui.keyboard.rememberBooleanChoice(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_UNDO_KEY, com.kingzcheung.xime.association.EnglishAutoCorrect::undoEnabled)
+    var kept by remember { mutableStateOf(com.kingzcheung.xime.association.EnglishAutoCorrect.keptCount(context)) }
+    var confirmClear by remember { mutableStateOf(false) }
+    SettingsSection(title = "英文纠错") {
+        SettingsToggleItem(Icons.TwoTone.Spellcheck, "拼错时给正确的词",
+            "按键盘上的键距给改对的词，如 fime → fine、thankyou → thank you",
+            checked = input.englishTypoCorrection, onCheckedChange = { input.copy(englishTypoCorrection = it).save(context) },
+            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.ENGLISH_TYPO_CORRECTION)
+        HorizontalDivider()
+        // 跟着上一条：拼错纠正关着时没有纠正可换，这条灰掉；下面两条再跟着这一条。
+        SettingsToggleItem(Icons.TwoTone.Spellcheck, "自动纠正",
+            "有把握时输入空格或符号自动纠错",
+            checked = autoCorrect, onCheckedChange = { com.kingzcheung.xime.association.EnglishAutoCorrect.set(context, com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, it) },
+            lockMessage = if (input.englishTypoCorrection) null else "要先打开「拼错时给正确的词」",
+            costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.ENGLISH_AUTO_CORRECT)
+        val autoOn = input.englishTypoCorrection && autoCorrect
+        HorizontalDivider()
+        SettingsToggleItem(Icons.TwoTone.TextFields, "自动纠正大小写",
+            "自动纠正常见单词的大小写，如 iphone -> iPhone",
+            checked = autoCorrectCase, onCheckedChange = { com.kingzcheung.xime.association.EnglishAutoCorrect.set(context, com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_CASE_KEY, it) },
+            lockMessage = if (autoOn) null else "要先打开「自动纠正」")
+        HorizontalDivider()
+        SettingsToggleItem(Icons.AutoMirrored.TwoTone.Backspace, "退格撤销自动纠正",
+            "改完紧接着按退格改回原词，以后不再改它",
+            checked = autoCorrectUndo, onCheckedChange = { com.kingzcheung.xime.association.EnglishAutoCorrect.set(context, com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_UNDO_KEY, it) },
+            lockMessage = if (autoOn) null else "要先打开「自动纠正」")
+        // 撤销过的词就是「不再纠正的词」：清空按钮跟在这一行下面，不另起一行，整行宽（从图标左边起）。
+        // 按钮同「用户学习数据」的导入导出：描边按钮，图标在字前面；没有撤销过的词时灰掉。
+        Box(Modifier.settingsSearchAnchor("清空不再纠正的词").fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            OutlinedButton(onClick = { confirmClear = true }, enabled = kept > 0,
+                modifier = Modifier.fillMaxWidth().testTag("clear-english-autocorrect-kept")) {
+                Icon(Icons.TwoTone.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("清空 $kept 个不再纠正的词")
+            }
+        }
+    }
+    if (confirmClear) AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text("清空 $kept 个不再纠正的词？") },
+        text = { Text("这些是撤销过自动纠正的词，清空后打错时会照常自动纠正。") },
+        confirmButton = {
+            TextButton(onClick = {
+                com.kingzcheung.xime.association.EnglishAutoCorrect.clearKept(context)
+                kept = 0
+                confirmClear = false
+            }) { Text("清空", color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = {
+            TextButton(onClick = { confirmClear = false }) { Text("取消") }
+        })
 }
