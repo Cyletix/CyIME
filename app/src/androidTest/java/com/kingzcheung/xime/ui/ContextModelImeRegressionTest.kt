@@ -144,6 +144,11 @@ class ContextModelImeRegressionTest {
         assertEquals(1, frames.takeLast(15).map { it.candidates.first().text }.distinct().size)
     }
 
+    @Test fun twoSelectedSyllablesDetermineTheRemainingHomophone() {
+        val frames = scenario("", "chengxuyuan", "expanded-programmer", partial = "程序")
+        assertEquals("员", frames.last().candidates.first().text)
+    }
+
     @Test fun idiomContextPromotesTheCorrectHomophone() {
         val frames = scenario("乱七八", "zao", "idiom-homophone", remember = "造")
         assertEquals("糟", frames.last().candidates.first().text)
