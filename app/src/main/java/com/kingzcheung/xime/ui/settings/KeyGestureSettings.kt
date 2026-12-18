@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.keyboard.KeyboardPanelLaunch
+import com.kingzcheung.xime.settings.InputModes
+import com.kingzcheung.xime.settings.KeysConfigHelper
+import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.ui.i18n.Text
 import com.kingzcheung.xime.ui.i18n.tr
 import com.kingzcheung.xime.ui.keyboard.CornerMode
@@ -151,6 +156,7 @@ internal fun KeyGestureSettingsSections(
             val typeLayout = rememberSlideLayout(shared)
             val layout = if (picked != null && keyboard != null) picked.slideLayout(keyboard) else typeLayout
             val sample = rememberKeyGestureSample(shared, layout.schemaId)
+            OfferKeyboardTrial(picked?.schemaId ?: layout.schemaId)
             SettingsSection(title = "所有键盘共用") {
                 SharedGestureSettings(settings, onChange = { settings = it }, onCommit = { settings.save(context) }, keySample = sample)
                 HorizontalDivider()
@@ -167,6 +173,19 @@ internal fun KeyGestureSettingsSections(
         keyboardName = SlideKeyboard.OTHER_LETTERS.name
         sheetOpen = false
     }
+}
+
+/** 标题栏「试键盘」弹出这一页选中的布局；方案没部署（没启用）时只画键、试手势。 */
+@Composable
+private fun OfferKeyboardTrial(schemaId: String) {
+    val trial = LocalKeyboardTrial.current ?: return
+    val context = LocalContext.current
+    val version by KeysConfigHelper.configVersion.collectAsState()
+    val option = remember(schemaId, version) {
+        KeyboardPanelLaunch.Trial(schemaId, keysOnly = schemaId != InputModes.ENGLISH &&
+            !SchemaManager.isSchemaCompiled(context, schemaId)).option
+    }
+    LaunchedEffect(trial, option) { trial.value = option }
 }
 
 /** 「更多」里的「全部其他语言」：没单独设置过的别的语言都用这一份。 */

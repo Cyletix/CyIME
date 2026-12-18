@@ -5647,3 +5647,4 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 已开：{0}。开关管所有键盘，分键盘在「{1}」选	On for: {0}. This switch covers all keyboards; choose per keyboard in “{1}”
 双字母键左滑输入左边的字母，右滑输入右边的，上下滑照常出角标；和打拼音时划笔画、键上手写、左右滑移动光标不能同时开。现在改的是单独设置过的「{0}」	On two-letter keys, swipe left for the left letter and right for the right one; swiping up or down still types hints. Can't be combined with strokes while typing pinyin, handwriting on keys, or swiping sideways to move the cursor. This now changes “{0}”, which is set separately
 英文键盘现在长按字母不弹这一排。在「更多」里选英文，把「角标输入方式」改成「滑动＋气泡」才会弹出。	Holding a letter on the English keyboard does not show this row now. Pick English under “More” and set “Corner symbol input” to “Swipe + popup”.
+「{0}」还没启用，这里只能试滑动和长按，打不出中文	“{0}” isn't enabled yet. You can only try swipes and long presses here, not type Chinese.
