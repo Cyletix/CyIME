@@ -240,7 +240,7 @@ class EnglishDirectOptionsIntegrationTest {
         val file = java.io.File(com.kingzcheung.xime.settings.SchemaManager.getRimeDir(app),
             com.kingzcheung.xime.settings.EnglishWordMemory.FILE_NAME)
         file.parentFile!!.mkdirs()
-        file.writeText("CyIME\nTeh\nrecieve\nDont\n")
+        file.writeText("CyIME\nTeh\nrecieve\nDont\ndidnt\n")
         try {
             val manager = PredictionManager(app, this, {})
             // 自己打过的词：开头对上就给，打全了排第一。
@@ -255,6 +255,8 @@ class EnglishDirectOptionsIntegrationTest {
             // 记过的写法原样打出来不补撇号；小写 dont 照补。
             assertNull(manager.getDirectSuggestions("Dont", true).autoCorrection)
             assertEquals("don't", manager.getDirectSuggestions("dont", true).autoCorrection)
+            // 中文里回车记进去的纯小写 didnt 不挡补撇号（同不挡纠错）。
+            assertEquals("didn't", manager.getDirectSuggestions("didnt", true).autoCorrection)
         } finally {
             file.delete()
         }
@@ -275,7 +277,7 @@ class EnglishDirectOptionsIntegrationTest {
         // 没有上文时按纠错引擎的单词频率：help 比 hello 常见得多，helo 换成 help（12-18 评测：改用大词表词分整体更差，不改）。
         first("helo", null); assertEquals("help", target("helo"))
         assertEquals("help", target("helo", "can"))
-        // 上游纠错引擎漏打记 5.5、按偏记 2.5：the webt 的 went（b→n）和 web（多打 t）分数接近，两个都在前面、不自动换。
+        // 上游纠错引擎漏打记 4.5、按偏记 2.5：the webt 的 went（b→n）和 web（多打 t）分数接近，两个都在前面、不自动换。
         assertTrue("web" in manager.getDirectWordSuggestions("webt", true, previousWord = { "the" }).take(2))
         assertNull(target("webt", "the"))
         assertEquals("went", first("webt", "i")); assertEquals("went", target("webt", "i"))

@@ -233,7 +233,8 @@ object AssociationService {
                 // 纠错每个键要查几百个改一处的写法，多半不是词：先查主表，查不到再走一次大词表（它的 rankOf 本身不给冒犯词），
                 // 冒犯词只在主表查到时才另查。12-18 红米 trace：原来每个写法先查冒犯再查两张表，纠错这一步 1.7 → 3.5 ms。
                 val rank = { word: String -> engine.rankOf(word)?.takeUnless { extra?.offensive(word) == true } ?: extra?.rankOf(word, names) }
-                // 词的代价同引擎的改正：有上文用双词表，没有按词表排名。
+                // 词的代价同引擎的改正：有上文用双词表，没有按词表排名。双词表不认识的词（只在大词表里）记 UNKNOWN，比自动纠正用的
+                // wordCost 贵；12-18 评测试过统一成 wordCost，候选首位 80.6 → 79.1%、触摸打错 78.5 → 76.3%（生僻词抢前），不统一。
                 val engineCost = { word: String, r: Int ->
                     lm?.cost(before, TypoCorrection.contextKey(word) ?: word.lowercase())?.toDouble() ?: TypoCorrection.rankCost(r) }
                 fixList = (TypoCorrection.fixes(typed, ENGLISH_LETTERS, limit = minOf(topK, TypoCorrection.LIMIT),
@@ -285,7 +286,7 @@ object AssociationService {
         val caseAuto = if (autoCase && !nameLost) EnglishAutoCorrect.caseTarget(context, prefix, properCase) else null
         // 句中手动大写的词（Thanks Xue）当有意打的：只换成相近的大写名字（Mivhael → Michael），不换成普通词（同 Gboard）。
         val capitalMeant = midSentence && prefix[0].isUpperCase()
-        fun keepsCapital(target: String) = capitalMeant && extra?.rankOf(target.lowercase(), names = true)?.first?.first()?.isUpperCase() != true
+        fun keepsCapital(target: String) = capitalMeant && extra?.rankOf(target.lowercase(), names = true)?.first?.firstOrNull()?.isUpperCase() != true
         // 拼音音节（jing、xue）多是人名，当已知词不替换，候选照给。
         val correctable = autoCorrect && !nameOnly && !userWord && prefix.lowercase() !in pinyinSyllables
         // 按空格时换成什么（[EnglishAutoCorrectPolicy]）：
@@ -319,8 +320,9 @@ object AssociationService {
         val table = contractions
         val formOf = { word: String -> table?.let { it.display(word).takeIf { form -> form != word } ?: it.offer(word) } }
         // 直接打的去撇号写法（dont、didnt、im）按空格补撇号，同 Gboard；本身也是词的（its、were、cant、ill）不改。
-        // 中间有大写的（IM、ID 这类全大写缩写）同纠错当有意打的，自己记过的一模一样的写法也不改；小写 im、开头大写的 Dont 照补。
-        val typedAsIs = learnedExact == prefix || prefix.drop(1).any { it.isUpperCase() }
+        // 中间有大写的（IM、ID 这类全大写缩写）同纠错当有意打的，自己记过的一模一样的写法（带大写或数字，同 userWord）也不改；
+        // 小写 im、开头大写的 Dont 照补，中文里回车记进去的纯小写 dont 也照补。
+        val typedAsIs = learnedExact == prefix && shaped(prefix) || prefix.drop(1).any { it.isUpperCase() }
         val apostropheAuto = if (table == null || !englishOptions || !EnglishAutoCorrect.isEnabled(context) || typedAsIs) null
             else EnglishContractionCompletion.form(prefix, prefix) { word -> table.display(word).takeIf { it != word } }
                 .takeIf { it != prefix && !EnglishAutoCorrect.isKept(context, prefix) }
@@ -344,7 +346,8 @@ object AssociationService {
             val target = apostropheAuto ?: caseAuto ?: typoAuto?.takeUnless { it.equals(prefix, ignoreCase = true) }
             val shown = cased(completed).take(topK)
             // 要换上的词放在候选第一个（高亮的就是空格换上的）；上游按分数排的候选栏里它可能在后面（拆词、主表外的词）。
-            EnglishWords(if (target == null || target !in shown) shown else listOf(target) + (shown - target), target)
+            // 不在候选栏里的目标不返回（候选栏只换高亮的首位，看不见的不换）。
+            EnglishWords(if (target == null || target !in shown) shown else listOf(target) + (shown - target), target?.takeIf { it in shown })
         }
     }
 
@@ -357,7 +360,7 @@ object AssociationService {
         val lexicon = extra ?: return emptyList()
         val most = when { typed.length >= 7 -> 3; typed.length >= 5 -> 2; else -> return emptyList() }
         val keys = keyDistance()
-        val near = { a: Char, b: Char -> (keys.distance(a, b) ?: Float.MAX_VALUE) <= NEAR_KEYS }
+        val near = { a: Char, b: Char -> TypoCorrection.beside(a, b, keys.distance(a, b)) }
         return lexicon.slips(typed, 1, most, near, longer = true, names = names).mapNotNull { word ->
             val (spelling, r) = rank(word) ?: return@mapNotNull null
             val edit = typed.indices.sumOf { i -> if (word[i] == typed[i]) 0.0 else TypoCorrection.slipCost(keys.distance(typed[i], word[i])) }
@@ -377,9 +380,6 @@ object AssociationService {
     /** 自动纠正时补全最多看几个（够判断有没有对手，同 [EnglishLexicon.complete] 取最常用的）。 */
     private const val COMPLETION_RIVALS = 2
 
-    /** 两个键中心相距多少个键宽以内算「按到旁边」（同 [TypoCorrection] 的 QWERTY 邻键）。 */
-    private const val NEAR_KEYS = 1.6f
-
     /**
      * 多处按到旁边的键（wubmut → submit、ptpblen → problem）：纠错引擎只找一处改动，这里从大词表补上等长、
      * 每处都按到旁边的词（5 个字母起 2 处、7 个字母起 3 处）。代价同引擎：每处按偏的代价相加，再加这个词的代价 [cost]。
@@ -389,7 +389,7 @@ object AssociationService {
         val lexicon = extra ?: return emptyList()
         val most = when { typed.length >= 7 -> 3; typed.length >= 5 -> 2; else -> return emptyList() }
         val keys = keyDistance()
-        val near = { a: Char, b: Char -> (keys.distance(a, b) ?: Float.MAX_VALUE) <= NEAR_KEYS }
+        val near = { a: Char, b: Char -> TypoCorrection.beside(a, b, keys.distance(a, b)) }
         return lexicon.slips(typed, 2, most, near, longer = false, names = names).mapNotNull { word ->
             val (spelling, r) = rank(word) ?: return@mapNotNull null
             val edit = typed.indices.sumOf { i -> if (word[i] == typed[i]) 0.0 else TypoCorrection.slipCost(keys.distance(typed[i], word[i])) }

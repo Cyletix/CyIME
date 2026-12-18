@@ -40,7 +40,7 @@ internal object EnglishAutoCorrectPolicy {
         if (typed.length < MIN_LENGTH || typed.drop(1).any { it.isUpperCase() }) return null
         val lower = typed.lowercase()
         // 词尾拖长音（yasss、byeee、sooo）是有意的；词中多打一个（helllo）照纠。
-        if (lower.takeLast(3).all { it == lower.last() }) return null
+        if (lower.takeLast(3).all { it == lower.lastOrNull() }) return null
         // -d 只接在 e 结尾的词干后（bake → baked）；workd 不是 work 的变形。
         if (isWord(lower) || SUFFIXES.any { lower.length > it.length + 2 && lower.endsWith(it) &&
                 (it != "d" || lower[lower.length - 2] == 'e') && isWord(lower.dropLast(it.length)) }) return null

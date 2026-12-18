@@ -960,6 +960,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     /** 将退格接回的 [word] 置为当前英文输入并递增查询序号；主线程调用。 */
     private fun resumeEnglishWord(word: String?): CandidateState? {
         if (word == null) return null
+        // 接回的词一下就有好几个字母，前一个词的缓存（按打的字母前缀对）可能是之前别的词的，重新读。
+        previousWordCache = null
         val current = service.candidateState.value
         val replace = service.supportsEnglishCandidateReplace()
         // 不先闪一帧只有原词的候选栏：刚查过的词（dangerous 空格再退格）直接放缓存的补全；
@@ -1069,7 +1071,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     cachedEnglishCompletions(pending)
                     englishCompletionCache[pending] = words
                     service.candidateState.value = current.withEnglishWords(words, standalone && englishOptionsAllowed() && service.editorConnection()?.hasStandaloneEnglishI() == true,
-                        if (englishAutoCorrectionAllowed() && pending != current.englishResumedWord &&
+                        if (found.autoCorrection != null && englishAutoCorrectionAllowed() && pending != current.englishResumedWord &&
                             service.editorConnection()?.typedWordStandsAlone(pending) == true) found.autoCorrection else null,
                         previous)
                 }

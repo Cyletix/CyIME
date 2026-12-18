@@ -2217,7 +2217,7 @@ Ctrl(左下角 !@# 键)	Ctrl (the !@# key at bottom left)
 句中单独打的 i 按空格时改成 I	A lone i in a sentence becomes I when you press space
 英文纠错	English correction
 拼错时给正确的词	Suggest the right word for typos
-打错时给出常用词，如 teh → the	Offer common words for typos, e.g. teh → the
+按键盘上的键距给改对的词，如 fime → fine、thankyou → thank you	Suggest the right word by key distance on your keyboard, e.g. fime → fine, thankyou → thank you
 自动纠正	Auto-correct
 有把握时输入空格或符号自动纠错	Fix typos automatically on space or punctuation when confident
 要先打开「拼错时给正确的词」	Turn on “Suggest the right word for typos” first

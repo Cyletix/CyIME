@@ -172,14 +172,17 @@ object EnglishWordMemory {
     private const val RECHECK_NANOS = 1_000_000_000L
 
     private fun readBack(rimeDir: File): ReadBack {
-        val cached = readBack?.takeIf { it.dir == rimeDir.path }
-        val now = System.nanoTime()
-        if (cached != null && now - cached.checkedAt < RECHECK_NANOS) return cached
-        val file = File(rimeDir, FILE_NAME)
-        val key = "${file.length()}:${file.lastModified()}"
-        if (cached != null && cached.key == key) return cached.also { it.checkedAt = now }
-        val words = runCatching { file.readLines().map { it.trim() }.filter { STORED.matches(it) } }.getOrDefault(emptyList())
-        return ReadBack(rimeDir.path, key, words, words.asReversed().distinct().groupBy { it[0].lowercaseChar() }).also { readBack = it }
+        readBack?.takeIf { it.dir == rimeDir.path && System.nanoTime() - it.checkedAt < RECHECK_NANOS }?.let { return it }
+        // 重读和写文件（remember、forget 都 @Synchronized）互斥：读到一半文件被改，不会把旧内容存回去。
+        synchronized(this) {
+            val cached = readBack?.takeIf { it.dir == rimeDir.path }
+            val now = System.nanoTime()
+            val file = File(rimeDir, FILE_NAME)
+            val key = "${file.length()}:${file.lastModified()}"
+            if (cached != null && cached.key == key) return cached.also { it.checkedAt = now }
+            val words = runCatching { file.readLines().map { it.trim() }.filter { STORED.matches(it) } }.getOrDefault(emptyList())
+            return ReadBack(rimeDir.path, key, words, words.asReversed().distinct().groupBy { it[0].lowercaseChar() }).also { readBack = it }
+        }
     }
 
     fun words(rimeDir: File): List<String> = readBack(rimeDir).words
@@ -196,6 +199,7 @@ object EnglishWordMemory {
         for (word in readBack(rimeDir).recent[typed[0].lowercaseChar()].orEmpty()) {
             if (word.length == typed.length && word.equals(typed, ignoreCase = !upper)) { if (exact == null) exact = word }
             else if (prefixes.size < MAX_PREFIX && word.length > typed.length && word.startsWith(typed, ignoreCase = !upper)) prefixes += word
+            if (exact != null && prefixes.size >= MAX_PREFIX) break
         }
         return exact to prefixes
     }

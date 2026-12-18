@@ -69,6 +69,10 @@ internal object TypoCorrection {
      */
     internal const val NEAR_KEY_WIDTHS = 1.7f
 
+    /** 按到旁边的键：量到的距离在 [NEAR_KEY_WIDTHS] 以内（0 是同一个键，同 [slipCost] 当量不到）；量不到时看网格 [near]。 */
+    internal fun beside(a: Char, b: Char, distance: Float?): Boolean =
+        if (distance == null) near(a, b) else distance > 0f && distance <= NEAR_KEY_WIDTHS
+
     /** 网格上算不算邻键（量不到距离的键用它）。 */
     internal fun near(a: Char, b: Char): Boolean {
         if (a == b) return false
@@ -109,8 +113,7 @@ internal object TypoCorrection {
             for (c in alphabet) if (c != typed[i]) {
                 // 打的是 typed[i]，本来想按的是 c：代价看这两个键离多远，算不算按到旁边也按这块键盘量到的距离。
                 val distance = keys.distance(typed[i], c)
-                val beside = if (distance == null) near(typed[i], c) else distance <= NEAR_KEY_WIDTHS
-                put(typed.substring(0, i) + c + typed.substring(i + 1), Edit(if (beside) 0 else 2, slipCost(distance)))
+                put(typed.substring(0, i) + c + typed.substring(i + 1), Edit(if (beside(typed[i], c, distance)) 0 else 2, slipCost(distance)))
             }
         }
         for (i in 0..typed.length) for (c in alphabet) {
