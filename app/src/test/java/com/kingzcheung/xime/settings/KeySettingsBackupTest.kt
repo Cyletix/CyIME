@@ -11,10 +11,14 @@ import com.kingzcheung.xime.ui.keyboard.CornerModes
 import com.kingzcheung.xime.ui.keyboard.CursorGestureMode
 import com.kingzcheung.xime.ui.keyboard.KeySlideMode
 import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
+import com.kingzcheung.xime.ui.keyboard.LayoutGestures
 import com.kingzcheung.xime.ui.keyboard.SideSymbolTarget
 import com.kingzcheung.xime.ui.keyboard.SlideKeyboard
 import com.kingzcheung.xime.ui.keyboard.SpaceHoldAction
 import com.kingzcheung.xime.ui.keyboard.SymbolInputMode
+import com.kingzcheung.xime.ui.keyboard.editGestures
+import com.kingzcheung.xime.ui.keyboard.withCornerMode
+import com.kingzcheung.xime.ui.keyboard.withOwnGestures
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -817,6 +821,41 @@ class KeySettingsBackupTest {
         saveCorners(fourModes, longOnlyBubble = true, otherPages = false)
         KeySettingsBackup.apply(app, KeySettingsBackup.decode(exported))
         assertEquals(CornerModes.all(CornerMode.SWIPE_LONG), KeyboardInputPreferences.read(app).cornerModes)
+    }
+
+    /**
+     * T22 · 单独设置的布局：导出再导入原样回来，备份里没有单独设置的就清掉本机的；还没有这个功能时导出的（没有这一项）不动本机的。
+     * 手机 ZIP 一样；写坏的值不收。
+     */
+    @Test
+    fun t22_separatelySetLayoutsTravelWithTheBackup() {
+        val merged = SlideKeyboard.MERGED
+        fun layouts() = KeyboardInputPreferences.read(app).cornerSettings.layouts
+        val none = KeySettingsBackup.encode(app)
+        KeyboardInputPreferences.read(app).withOwnGestures(merged, "zh/qwerty_17")
+            .editGestures(merged, "zh/qwerty_17") { withCornerMode(merged, CornerMode.LONG_ONLY) }.save(app)
+        val own = layouts()
+        assertEquals(setOf("zh/qwerty_17"), own.keys)
+        val exported = KeySettingsBackup.encode(app)
+        val out = ByteArrayOutputStream()
+        BackupManager.writeLocalBackup(app, out, includePersonal = false)
+
+        KeySettingsBackup.apply(app, KeySettingsBackup.decode(none))
+        assertTrue(layouts().isEmpty())
+        KeySettingsBackup.apply(app, KeySettingsBackup.decode(exported))
+        assertEquals(own, layouts())
+        SettingsPreferences.getPrefsPublic(app).edit().clear().commit()
+        KeysConfigHelper.loadConfig(app)
+        restoreZipInJvm(out.toByteArray()).getOrThrow()
+        assertEquals(own, layouts())
+
+        val old = JSONObject(none.toString(Charsets.UTF_8))
+        old.getJSONObject("settings").remove(LayoutGestures.KEY)
+        KeySettingsBackup.apply(app, KeySettingsBackup.decode(old.toString().toByteArray(Charsets.UTF_8)))
+        assertEquals(own, layouts())
+
+        old.getJSONObject("settings").put(LayoutGestures.KEY, JSONObject().put("t", "s").put("v", "zh/qwerty_17\tMERGED\tGLIDE\tSWIPE"))
+        assertThrows(IllegalArgumentException::class.java) { KeySettingsBackup.decode(old.toString().toByteArray(Charsets.UTF_8)) }
     }
 
     private fun restoreZipInJvm(bytes: ByteArray): Result<Unit> =

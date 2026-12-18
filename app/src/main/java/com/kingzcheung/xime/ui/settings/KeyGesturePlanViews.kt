@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.kingzcheung.xime.settings.BuiltinLetterLayouts
 import com.kingzcheung.xime.settings.CustomKeyboardLayouts
 import com.kingzcheung.xime.settings.InputLanguage
+import com.kingzcheung.xime.settings.InputLayout
 import com.kingzcheung.xime.settings.InputMode
 import com.kingzcheung.xime.settings.InputModes
 import com.kingzcheung.xime.settings.InputProfiles
@@ -30,6 +31,7 @@ import com.kingzcheung.xime.ui.keyboard.SlideKeyboard
 import com.kingzcheung.xime.ui.keyboard.SlideLayout
 import com.kingzcheung.xime.ui.keyboard.defaultSchema
 import com.kingzcheung.xime.ui.keyboard.featuresOn
+import com.kingzcheung.xime.ui.keyboard.gestureLayoutKey
 import com.kingzcheung.xime.ui.keyboard.keyGestureSample
 import com.kingzcheung.xime.ui.keyboard.label
 import com.kingzcheung.xime.ui.keyboard.planKeyGestures
@@ -65,6 +67,8 @@ internal data class GestureLayout(
     val keyboard: SlideKeyboard?,
     /** 上下左右滑就是打字（假名九键）。 */
     val typesBySwipe: Boolean,
+    /** 单独设置按它记（[gestureLayoutKey]）。 */
+    val layoutKey: String = InputProfiles.current(schemaId).gestureLayoutKey,
 ) {
     val follows: String get() = when {
         typesBySwipe -> "上下左右滑打假名"
@@ -73,13 +77,48 @@ internal data class GestureLayout(
     }
 }
 
-/** 启用着的布局里前三格没有的：别的语言、自建排列、笔画、注音……同一语言同一布局只列一次，手写板没有键不列。 */
+/** 「合并键」下面能单独看的三个布局：顺序同 [InputLayout.BUILTIN_MERGED]；后面是没启用时拿哪个方案举例。 */
+internal enum class MergedLayout(val title: String, private val sampleSchema: String) {
+    K14("14 键", "pinyin_14jian"),
+    K17("17 键", "pinyin_17jian"),
+    K18("18 键", "pinyin_18jian");
+
+    val layoutKey: String get() = "${InputLanguage.CHINESE.id}/${InputLayout.BUILTIN_MERGED[ordinal].id}"
+
+    /** 举例、列手势都用它自己的键：正在用的、启用着的方案里用这个布局的优先。 */
+    fun gestureLayout(schemaIds: List<String>): GestureLayout = GestureLayout(
+        schemaIds.firstOrNull { it.isNotBlank() && InputProfiles.current(it).gestureLayoutKey == layoutKey } ?: sampleSchema,
+        short = title, full = title, keyboard = SlideKeyboard.MERGED, typesBySwipe = false, layoutKey = layoutKey)
+}
+
+@Composable
+internal fun rememberMergedGestureLayout(layout: MergedLayout?): GestureLayout? {
+    val context = LocalContext.current
+    val version by KeysConfigHelper.configVersion.collectAsState()
+    return remember(layout, version) {
+        layout?.gestureLayout(listOf(SettingsPreferences.getCurrentSchema(context)) +
+            runCatching { SchemaManager.getEnabledSchemas(context) }.getOrDefault(emptyList()))
+    }
+}
+
+/** 单独设置过的布局叫什么：「17 键」「英文 26键」；自建布局删了就写「已删除的布局」。 */
+internal fun gestureLayoutName(layoutKey: String): String {
+    MergedLayout.entries.firstOrNull { it.layoutKey == layoutKey }?.let { return it.title }
+    val language = InputLanguage.entries.firstOrNull { it.id == layoutKey.substringBefore('/') }
+    val id = layoutKey.substringAfter('/')
+    val custom = CustomKeyboardLayouts.find(id)
+    val layout = if (custom == null && CustomKeyboardLayouts.isCustom(id)) "已删除的布局"
+        else InputProfiles.resolveLayout(id, custom).displayName
+    return if (language == null || language == InputLanguage.CHINESE) layout else "${language.displayName} $layout"
+}
+
+/** 启用着的布局里前三格没有的（导入的别的合并键、乱序十七也算）：别的语言、自建排列、笔画、注音……同一语言同一布局只列一次，手写板没有键不列。 */
 internal fun moreGestureLayouts(schemaIds: List<String>): List<GestureLayout> {
     val rows = schemaIds.filter { it.isNotBlank() }.map { it to InputProfiles.current(it) }
         .filter { (_, profile) -> profile.mode == InputMode.KEYBOARD }
         .map { (id, profile) -> Triple(id, profile, SlideKeyboard.of(profile, id == InputModes.ENGLISH, true)) }
         .filter { (_, profile, keyboard) -> keyboard == null || keyboard == SlideKeyboard.OTHER_LETTERS ||
-            CustomKeyboardLayouts.isCustom(profile.layout.id) }
+            InputLayout.GESTURE_FRONT.none { it.id == profile.layout.id } }
         .distinctBy { (_, profile, _) -> profile.language to profile.layout.id }
     return rows.map { (id, profile, keyboard) ->
         val language = profile.language.displayName

@@ -201,7 +201,7 @@ private class ArtPen(val scope: DrawScope, val measurer: TextMeasurer, val u: Fl
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal), softWrap = false, maxLines = 1)
         var laid = measure(size)
         val limit = maxWidth * u
-        if (laid.size.width > limit) laid = measure(size * limit / laid.size.width)
+        if (laid.size.width > limit) laid = measure(size * limit / laid.size.width) // p0-ok: 比 limit 宽才进来，宽度不会是 0
         drawText(laid, topLeft = at(x, y) - Offset(laid.size.width / 2f, laid.size.height / 2f))
     }
 

@@ -5633,3 +5633,16 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 打拼音时在键上划横竖撇点折筛字	Draw strokes on the keys while typing pinyin to filter characters
 没在打拼音时直接在键盘上写字	Write on the keyboard when not typing pinyin
 按一下、滑一下或长按这个键	Tap, swipe or hold this key
+17 键	17-key
+18 键	18-key
+全部其他语言	All other languages
+一起设置	Set together
+已单独设置	Set separately
+已删除的布局	Deleted layout
+单独设置此布局	Set this layout separately
+跟着「{0}」的设置	Follows the “{0}” settings
+想让「{0}」不一样，先单独设置	To make “{0}” different, set it separately first
+下面只改「{0}」。恢复默认后重新跟着「{1}」，自定义的角标符号不变	Changes below apply only to “{0}”. Restore defaults to follow “{1}” again; your custom key symbols stay
+{0} 已单独设置，改这里不影响	{0}: set separately, not affected by changes here
+已开：{0}。开关管所有键盘，分键盘在「{1}」选	On for: {0}. This switch covers all keyboards; choose per keyboard in “{1}”
+双字母键左滑输入左边的字母，右滑输入右边的，上下滑照常出角标；和打拼音时划笔画、键上手写、左右滑移动光标不能同时开。现在改的是单独设置过的「{0}」	On two-letter keys, swipe left for the left letter and right for the right one; swiping up or down still types hints. Can't be combined with strokes while typing pinyin, handwriting on keys, or swiping sideways to move the cursor. This now changes “{0}”, which is set separately

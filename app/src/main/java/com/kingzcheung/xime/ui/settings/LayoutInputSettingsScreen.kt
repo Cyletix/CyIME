@@ -33,6 +33,12 @@ import com.kingzcheung.xime.settings.TypoStrength
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.kingzcheung.xime.ui.keyboard.anyKeySlide
+import com.kingzcheung.xime.ui.keyboard.editGestures
+import com.kingzcheung.xime.ui.keyboard.englishGestureLayoutKey
+import com.kingzcheung.xime.ui.keyboard.gestureLayoutKey
+import com.kingzcheung.xime.ui.keyboard.ownGestures
+import com.kingzcheung.xime.ui.keyboard.viewedAs
 import com.kingzcheung.xime.ui.keyboard.normalizeLetterSwipeDistance
 import com.kingzcheung.xime.ui.keyboard.normalizeCandidateDragPercent
 import com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences
@@ -268,10 +274,14 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                         }
                     })
                     SettingsSection(title = "双字母键", content = {
+                        // 正在用的合并键布局单独设置过就改它自己那份，否则改整个合并键（12-18）。
+                        val mergedKey = remember { com.kingzcheung.xime.settings.InputProfiles.current(SettingsPreferences.getCurrentSchema(context)).gestureLayoutKey }
+                        val mergedOwn = settings.ownGestures(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED, mergedKey) != null
                         SettingsToggleItem(Icons.TwoTone.SwapHoriz, "左右滑选字母",
-                            "双字母键左滑输入左边的字母，右滑输入右边的，上下滑照常出角标；和打拼音时划笔画、键上手写、左右滑移动光标不能同时开",
-                            checked = com.kingzcheung.xime.ui.keyboard.KeySlide.KEY_LETTERS in settings.keySlides[com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED], onCheckedChange = {
-                                settings = settings.toggleKeySlide(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED, com.kingzcheung.xime.ui.keyboard.KeySlide.KEY_LETTERS, it)
+                            "双字母键左滑输入左边的字母，右滑输入右边的，上下滑照常出角标；和打拼音时划笔画、键上手写、左右滑移动光标不能同时开" +
+                                if (mergedOwn) "。现在改的是单独设置过的「${gestureLayoutName(mergedKey)}」" else "",
+                            checked = com.kingzcheung.xime.ui.keyboard.KeySlide.KEY_LETTERS in settings.viewedAs(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED, mergedKey).keySlides[com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED], onCheckedChange = { on ->
+                                settings = settings.editGestures(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED, mergedKey) { toggleKeySlide(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED, com.kingzcheung.xime.ui.keyboard.KeySlide.KEY_LETTERS, on) }
                                 settings.save(context)
                             })
                         SettingsJumpText("每个键盘开哪几种键上手势、角标怎么输入、选字母与拂动距离在「按键与手势 › 键上手势」。",
@@ -287,10 +297,12 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                 // 三个布局各一行，存的还是原来三个开关（glide_typing_v2、glide_typing_chinese、t9_glide_typing），默认值不变。
                 // 12-13：三行就是三个键盘各自「键上滑动」选「滑行」；开一个只换掉那个键盘原来的滑动，别的键盘不变，没有锁。
                 SettingsSection(title = "布局", content = {
+                    val englishKey = remember { englishGestureLayoutKey() }
                     SettingsToggleItem(Icons.TwoTone.Gesture, "英文滑行",
                         "在英文键盘上划过字母输入整个单词；英文键盘的角标改为长按",
-                        checked = com.kingzcheung.xime.ui.keyboard.KeySlide.GLIDE in settings.keySlides[com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS], onCheckedChange = {
-                            settings = settings.toggleKeySlide(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS, com.kingzcheung.xime.ui.keyboard.KeySlide.GLIDE, it)
+                        // 英文键盘单独设置过就改它自己那份（12-18）。
+                        checked = com.kingzcheung.xime.ui.keyboard.KeySlide.GLIDE in settings.viewedAs(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS, englishKey).keySlides[com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS], onCheckedChange = { on ->
+                            settings = settings.editGestures(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS, englishKey) { toggleKeySlide(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS, com.kingzcheung.xime.ui.keyboard.KeySlide.GLIDE, on) }
                             settings.save(context)
                         },
                         costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.GLIDE_TYPING)
@@ -320,7 +332,7 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                             settings = settings.copy(glidePreview = it); settings.save(context)
                         },
                         lockMessage = "需先打开任意滑行输入"
-                            .takeIf { !settings.glidePreview && !settings.glideTyping && !settings.chineseGlideTyping && !settings.t9GlideTyping },
+                            .takeIf { !settings.glidePreview && !settings.anyKeySlide(com.kingzcheung.xime.ui.keyboard.KeySlide.GLIDE) },
                         costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.GLIDE_PREVIEW)
                     HorizontalDivider()
                     SettingsToggleItem(Icons.TwoTone.Gesture, "逐字删除中文滑行",

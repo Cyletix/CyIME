@@ -181,12 +181,30 @@ class KeyGesturePagesRenderTest {
         shot("page-light", whole = true)
     }
 
+    /** 小屏、大字：「单独设置此布局」在卡里、不压到左边的字；四段切换等宽，字不折行。 */
+    private fun assertOwnRowFits(name: String) {
+        click("gesture-keyboard:MERGED")
+        click("gesture-merged:K18")
+        for (tag in listOf("gesture-own-set", "gesture-own-reset")) {
+            val row = rule.onNodeWithTag("gesture-own-row").fetchSemanticsNode().boundsInRoot
+            val button = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            val words = rule.onNodeWithTag("gesture-own-state", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue("$button 出了 $row", button.left >= row.left && button.right <= row.right && button.bottom <= row.bottom)
+            assertTrue("$button 压着 $words", !button.overlaps(words))
+            if (tag == "gesture-own-set") { shot(name, whole = true); click(tag) }
+        }
+        val cells = listOf("ALL", "K14", "K17", "K18").map { rule.onNodeWithTag("gesture-merged:$it").fetchSemanticsNode().boundsInRoot }
+        cells.forEach { assertEquals(cells[0].width, it.width, 2f); assertEquals(cells[0].height, it.height, 1.5f) }
+        shot("$name-set", whole = true)
+    }
+
     @Config(qualifiers = "zh-rCN-w320dp-h2900dp-xhdpi")
     @Test fun smallScreenTurnsIntoTwoByTwoPickerAndOneColumnOfCards() {
         show()
         assertPickerCells(2)
         assertCards(1)
         shot("page-small-320", whole = true)
+        assertOwnRowFits("own-small-320")
     }
 
     @Config(qualifiers = "zh-rCN-w411dp-h2900dp-xhdpi")
@@ -195,6 +213,7 @@ class KeyGesturePagesRenderTest {
         assertPickerCells(2)
         assertCards(1)
         shot("page-font-130", whole = true)
+        assertOwnRowFits("own-font-130")
     }
 
     /** 左右滑选字母的小图、合并键的小字；方向两段切换一点，上面的卡跟着换。 */
@@ -235,6 +254,7 @@ class KeyGesturePagesRenderTest {
         assertEquals(listOf("japanese", "japanese_kana", InputModes.ENGLISH), layouts.map { it.schemaId })
         assertEquals(listOf("跟「其他语言」", "上下左右滑打假名", "跟「其他语言」"), layouts.map { it.follows })
         assertEquals(listOf("日语 26键", "假名九键", "英文"), layouts.map { it.short })
+        assertEquals(listOf("ja/qwerty_japanese", "ja/japanese_kana", "en/qwerty"), layouts.map { it.layoutKey })
     }
 
     @Test fun pickingFromMoreNamesTheFourthCell() {
@@ -247,7 +267,58 @@ class KeyGesturePagesRenderTest {
         rule.onNodeWithTag("gesture-more:${InputModes.ENGLISH}").assertDoesNotExist()
         rule.onNodeWithTag("gesture-keyboard:OTHER_LETTERS").assertIsSelected()
         assertEquals(listOf("英文"), texts("gesture-keyboard:OTHER_LETTERS"))
-        rule.onNodeWithTag("key-gesture-other_letters:CORNER").assertExists()
+        rule.onNodeWithTag("key-gesture-other_letters:CORNER").assertIsNotEnabled()
+        rule.onNodeWithTag("gesture-own-state").assertTextEquals("跟着「其他语言」的设置")
         shot("page-more-english", whole = true)
+        // 要改整个「其他语言」，在「更多」最上面选它。
+        click("gesture-keyboard:OTHER_LETTERS")
+        click("gesture-more:*")
+        assertEquals(listOf("其他语言"), texts("gesture-keyboard:OTHER_LETTERS"))
+        rule.onNodeWithTag("gesture-own-row").assertDoesNotExist()
+        rule.onNodeWithTag("key-gesture-other_letters:CORNER").assertIsEnabled()
+    }
+
+    private val merged = SlideKeyboard.MERGED
+    private fun stored() = KeyboardInputPreferences.read(rule.activity)
+
+    /** 合并键下面选 17 键：先跟着合并键、都点不动；单独设置后只改它；恢复默认又跟回去。 */
+    @Test fun settingOneMergedLayoutSeparatelyAndBack() {
+        show()
+        click("gesture-keyboard:MERGED")
+        rule.onNodeWithTag("gesture-merged:ALL").assertIsSelected()
+        rule.onNodeWithTag("gesture-own-row").assertDoesNotExist()
+        click("gesture-merged:K17")
+        rule.onNodeWithTag("merged-keys-note").assertDoesNotExist()
+        rule.onNodeWithTag("gesture-own-state").assertTextEquals("跟着「合并键」的设置")
+        assertTrue("举例用 17 键自己的键", drawn(merged, CornerMode.SWIPE).startsWith("we, "))
+        rule.onNodeWithTag("key-gesture-merged:KEY_LETTERS").assertDoesNotExist()
+        rule.onNodeWithTag("key-gesture-merged:CORNER").assertIsNotEnabled()
+        CornerMode.entries.forEach { rule.onNodeWithTag("corner-mode-merged:${it.name}").assertIsNotEnabled() }
+        shot("own-17-follow", whole = true)
+
+        click("gesture-own-set")
+        rule.onNodeWithTag("gesture-own-state").assertTextEquals("已单独设置")
+        click("corner-mode-merged:LONG_ONLY")
+        click("key-gesture-merged:CURSOR")
+        assertEquals(LayoutGestures(merged, setOf(KeySlide.CORNER, KeySlide.CURSOR), CornerMode.LONG_ONLY), stored().cornerSettings.layouts["zh/qwerty_17"])
+        assertEquals("合并键自己的没动", KeyboardInputPreferences().keySlides to CornerModes(), stored().keySlides to stored().cornerModes)
+        rule.onNodeWithTag("corner-mode-merged:LONG_ONLY").assertIsSelected()
+        val sample = keyGestureSample(merged, "pinyin_17jian")
+        assertEquals(gestureSentences(stored().viewedAs(merged, "zh/qwerty_17").planKeyGestures(merged, sample)).map { it.plain }, texts("corner-mode-description"))
+        shot("own-17-set", whole = true)
+
+        click("gesture-merged:K14")
+        rule.onNodeWithTag("gesture-own-state").assertTextEquals("跟着「合并键」的设置")
+        rule.onNodeWithTag("corner-mode-merged:SWIPE").assertIsSelected()
+        click("gesture-merged:ALL")
+        rule.onNodeWithTag("gesture-own-list").assertTextEquals("17 键 已单独设置，改这里不影响")
+        rule.onNodeWithTag("corner-mode-merged:SWIPE").assertIsEnabled()
+        shot("own-all", whole = true)
+
+        click("gesture-merged:K17")
+        click("gesture-own-reset")
+        assertTrue(stored().cornerSettings.layouts.isEmpty())
+        rule.onNodeWithTag("gesture-own-state").assertTextEquals("跟着「合并键」的设置")
+        rule.onNodeWithTag("corner-mode-merged:SWIPE").assertIsSelected()
     }
 }
