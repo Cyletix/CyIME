@@ -41,9 +41,13 @@ class EnglishWordMemoryTest {
         // 打了大写时大小写也要对上：KFC 不带出 kfc。
         assertEquals("kfc" to emptyList<String>(), EnglishWordMemory.lookup(dir, "kfc"))
         assertEquals(null to emptyList<String>(), EnglishWordMemory.lookup(dir, "KFC"))
-        // 文件变了重读。
-        file.appendText("Obscurity\n")
+        // 自己记的词马上读得到。
+        EnglishWordMemory.remember(dir, "Obscurity")
         assertEquals(null to listOf("Obscurity", "Obsession"), EnglishWordMemory.lookup(dir, "obs"))
+        // 别处改了文件（备份恢复、撤销删除）：一秒内不重新 stat，之后读到。
+        file.appendText("Obsolete\n")
+        Thread.sleep(1100)
+        assertEquals(null to listOf("Obsolete", "Obscurity"), EnglishWordMemory.lookup(dir, "obs"))
     }
 
     @Test

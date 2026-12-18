@@ -230,7 +230,9 @@ object AssociationService {
                 val typed = prefix.lowercase()
                 // 主表（english.txt）没有的词从大词表补（ducking、didnt、realising），冒犯词认得但不拿来改正。
                 val names = prefix[0].isUpperCase()
-                val rank = { word: String -> if (extra?.offensive(word) == true) null else engine.rankOf(word) ?: extra?.rankOf(word, names) }
+                // 纠错每个键要查几百个改一处的写法，多半不是词：先查主表，查不到再走一次大词表（它的 rankOf 本身不给冒犯词），
+                // 冒犯词只在主表查到时才另查。12-18 红米 trace：原来每个写法先查冒犯再查两张表，纠错这一步 1.7 → 3.5 ms。
+                val rank = { word: String -> engine.rankOf(word)?.takeUnless { extra?.offensive(word) == true } ?: extra?.rankOf(word, names) }
                 // 词的代价同引擎的改正：有上文用双词表，没有按词表排名。
                 val engineCost = { word: String, r: Int ->
                     lm?.cost(before, TypoCorrection.contextKey(word) ?: word.lowercase())?.toDouble() ?: TypoCorrection.rankCost(r) }
@@ -249,9 +251,9 @@ object AssociationService {
             } ?: scored
         // ---- 以下接英文自动纠正和大词表（规范大小写、名字、自己打过的英文）。
         // 自己打过的英文（cyime_en_memory.txt：CyIME、Abc123、中文里回车上屏的 Obsidian），同 lua/cyime_en_memory.lua 读回。
-        val (learnedExact, learnedPrefixes) = withContext(Dispatchers.IO) {
-            com.kingzcheung.xime.settings.EnglishWordMemory.lookup(com.kingzcheung.xime.settings.SchemaManager.getRimeDir(context), prefix)
-        }
+        // 这里往下都只读内存里的表（文件第一次读进来就缓存），不切 IO 线程：12-18 红米 trace，查询线程在小核上，
+        // 每切一次要等约 0.2 ms 才被调度，四处切换每键约 0.8 ms。
+        val (learnedExact, learnedPrefixes) = com.kingzcheung.xime.settings.EnglishWordMemory.lookup(rimeDir(context), prefix)
         // 导入词库的整词、自己打过的带大写或数字的词（CyIME、Abc123）当已知词：不纠错、不补全成别的（导入词库有 goin 时不补成 going）。
         // 纯小写的记忆词照给候选但不挡纠正：中文里回车上屏的拼音（nihao）、错拼（recieve）也会记进去。
         fun shaped(word: String) = word.any { it.isUpperCase() || it.isDigit() }
@@ -266,7 +268,7 @@ object AssociationService {
         val autoCorrect = spell && extra != null && EnglishAutoCorrect.isEnabled(context)
         val autoCase = autoCorrect && EnglishAutoCorrect.caseEnabled(context)
         // 打到一半（dela 是 delay 的前缀）时名字与补全比，输了不排第一、不改大小写；与「自动纠正」开关无关。
-        val nameLost = nameOnly && hasPrefix && extra != null && properCase != null && withContext(Dispatchers.IO) {
+        val nameLost = nameOnly && hasPrefix && extra != null && properCase != null && run {
             val own = EnglishAutoCorrectPolicy.Candidate(properCase, wordCost(prefix), 0)
             val exact = extra.complete(prefix, COMPLETION_RIVALS).map { EnglishAutoCorrectPolicy.Candidate(it, wordCost(it), 2) }
             EnglishAutoCorrect.decide(context, extra, prefix, (exact + own).sortedBy { it.score }, name = true) { it } != properCase
@@ -278,7 +280,7 @@ object AssociationService {
             else (listOf(properCase) + shown).distinct()
         }
         // 在补全关闭提前返回前计算大小写替换目标，确保关闭补全时仍可执行大小写自动纠正。
-        val caseAuto = if (autoCase && !nameLost) withContext(Dispatchers.IO) { EnglishAutoCorrect.caseTarget(context, prefix, properCase) } else null
+        val caseAuto = if (autoCase && !nameLost) EnglishAutoCorrect.caseTarget(context, prefix, properCase) else null
         // 句中手动大写的词（Thanks Xue）当有意打的：只换成相近的大写名字（Mivhael → Michael），不换成普通词（同 Gboard）。
         val capitalMeant = midSentence && prefix[0].isUpperCase()
         fun keepsCapital(target: String) = capitalMeant && extra?.rankOf(target.lowercase(), names = true)?.first?.first()?.isUpperCase() != true
@@ -287,10 +289,10 @@ object AssociationService {
         // 按空格时换成什么（[EnglishAutoCorrectPolicy]）：
         // - 还能补全（多半没打完）：只在补全里挑，词尾差一两个字母的才能换（becau → because）；
         // - 补全不出：纠错引擎的改正（同候选栏）比一比，还能补全成的词当对手（不能被换上）；拆开的连写词只进候选栏。
-        var typoAuto: String? = if (!correctable || extra == null || (!completeWords && stillTyping)) null else withContext(Dispatchers.IO) {
+        var typoAuto: String? = if (!correctable || extra == null || (!completeWords && stillTyping)) null else run {
             val cased = { word: String -> spelled(WordLexicon.cased(word, prefix)) }
             if (stillTyping) {
-                if (prefix.length <= EnglishAutoCorrectPolicy.MIN_LENGTH) return@withContext null
+                if (prefix.length <= EnglishAutoCorrectPolicy.MIN_LENGTH) return@run null
                 val completions = extra.complete(prefix, COMPLETION_RIVALS).map { word ->
                     EnglishAutoCorrectPolicy.Candidate(word, wordCost(word), if (word.length - prefix.length <= 2) 1 else 2, wordCost(word))
                 }
@@ -357,6 +359,15 @@ object AssociationService {
             val edit = typed.indices.sumOf { i -> if (word[i] == typed[i]) 0.0 else TypoCorrection.slipCost(keys.distance(typed[i], word[i])) }
             TypoCorrection.Fix(spelling, edit + cost(word, r), 2, edit)
         }
+    }
+
+    @Volatile private var rimeDirOf: Pair<Context, java.io.File>? = null
+
+    /** Rime 用户目录，按应用缓存：context.filesDir 每次调用都 stat 一次目录，英文直接输入每键都要用。 */
+    private fun rimeDir(context: Context): java.io.File {
+        val app = context.applicationContext ?: context
+        rimeDirOf?.takeIf { it.first === app }?.let { return it.second }
+        return com.kingzcheung.xime.settings.SchemaManager.getRimeDir(app).also { rimeDirOf = app to it }
     }
 
     /** 自动纠正时补全最多看几个（够判断有没有对手，同 [EnglishLexicon.complete] 取最常用的）。 */

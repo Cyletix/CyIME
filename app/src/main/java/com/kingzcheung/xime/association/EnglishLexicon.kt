@@ -24,12 +24,23 @@ internal class EnglishLexicon(private val data: ByteArray) {
     private fun offered(node: Int, names: Boolean) = u8(node) and (WORD or OFFENSIVE) == WORD && (names || u8(node + 3) and NAME == 0)
     private fun edges(node: Int) = node + 2 + if (isWordNode(node)) (if (u8(node + 3) and CASE == 3) 5 else 2) else 0
 
+    /** 纠错每键要查几百次，写成普通循环（不经 IntRange 迭代器）；子节点按字母升序，过了就停。 */
     private fun find(code: String): Int {
         var node = root
         for (c in code) {
             if (c !in 'a'..'z') return -1
             val first = edges(node)
-            node = (0 until count(node)).firstOrNull { u8(first + 4 * it) == c.code }?.let { u24(first + 4 * it + 1) } ?: return -1
+            val n = count(node)
+            var next = -1
+            var i = 0
+            while (i < n) {
+                val letter = u8(first + 4 * i)
+                if (letter == c.code) { next = u24(first + 4 * i + 1); break }
+                if (letter > c.code) break
+                i++
+            }
+            if (next < 0) return -1
+            node = next
         }
         return node
     }

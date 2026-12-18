@@ -129,6 +129,8 @@ object PerformanceCosts {
         // 打字不经过它，代价在键盘显示时一直出帧（最多每秒 20 帧，动得慢时更少）；耗电看 [Cost.idleCpuSecPerMin]。
         // 测它要用图片背景（我的图片或内置图片主题），纯色、渐变不动；宿主不能是主题页（预览也在动，会算进来）。
         BACKGROUND_MOTION("background_motion", "动态背景"),
+        // 英文两项 12-18 电脑引擎实测（同邻键纠错的口径）：英文直接输入逐字母打 2301 键，开和关相减。红米上同一份引擎
+        // 拼错纠正每键约 +2.2 ms（慢键 +5.6 ms）、自动纠正 +0.1 ms。大词表、双词表开不开都读，这两项本身不多占内存。
         ENGLISH_TYPO_CORRECTION("english_typo_correction", "拼错时给正确的词"),
         // 依赖 ENGLISH_TYPO_CORRECTION，实测增量须扣除其基线代价。
         ENGLISH_AUTO_CORRECT("english_auto_correct", "自动纠正");
