@@ -95,12 +95,13 @@ class ContextModelImeRegressionTest {
             rule.waitUntil(10_000) { engine.getInput() == code }
             if (partial != null) {
                 rule.onNodeWithContentDescription("展开候选词").performClick()
-                val choice = hasText(partial) and SemanticsMatcher("expanded candidate") {
-                    val tag = androidx.compose.ui.semantics.SemanticsProperties.TestTag
-                    it.config.contains(tag) && it.config[tag].startsWith("expanded-candidate:")
-                }
-                rule.waitUntil(10_000) { rule.onAllNodes(choice).fetchSemanticsNodes().isNotEmpty() }
-                rule.onAllNodes(choice).onFirst().performTouchInput { click() }
+                rule.waitUntil(10_000) { rule.onAllNodesWithTag("candidate-left-rail").fetchSemanticsNodes().isNotEmpty() }
+                val index = engine.getAllCandidates(128).indexOfFirst { it.text == partial }
+                assertTrue("Missing partial candidate $partial", index >= 0)
+                // The expanded grid skips the candidates still visible in the top row.
+                val target = hasTestTag("expanded-candidate:$index") or hasTestTag("bar-candidate:$index")
+                rule.waitUntil(10_000) { rule.onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
+                rule.onAllNodes(target).onFirst().performTouchInput { click() }
                 rule.waitUntil(10_000) { engine.readQueuedComposition()?.preedit?.startsWith(partial) == true }
             }
             val start = android.os.SystemClock.uptimeMillis()
