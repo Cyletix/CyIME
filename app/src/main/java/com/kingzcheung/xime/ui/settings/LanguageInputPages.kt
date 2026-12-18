@@ -340,6 +340,10 @@ private fun EnglishInputSection() {
 private fun EnglishCorrectionSection() {
     val context = LocalContext.current
     val input = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences()
+    // 三个开关不在 KeyboardInputPreferences 里（寄存器上限，见 ENGLISH_AUTO_CORRECT_KEY），直接读写盘。
+    val autoCorrect = com.kingzcheung.xime.ui.keyboard.rememberBooleanChoice(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, com.kingzcheung.xime.association.EnglishAutoCorrect::switchOn)
+    val autoCorrectCase = com.kingzcheung.xime.ui.keyboard.rememberBooleanChoice(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_CASE_KEY, com.kingzcheung.xime.association.EnglishAutoCorrect::caseEnabled)
+    val autoCorrectUndo = com.kingzcheung.xime.ui.keyboard.rememberBooleanChoice(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_UNDO_KEY, com.kingzcheung.xime.association.EnglishAutoCorrect::undoEnabled)
     var kept by remember { mutableStateOf(com.kingzcheung.xime.association.EnglishAutoCorrect.keptCount(context)) }
     var confirmClear by remember { mutableStateOf(false) }
     SettingsSection(title = "英文纠错") {
@@ -351,19 +355,19 @@ private fun EnglishCorrectionSection() {
         // 跟着上一条：拼错纠正关着时没有纠正可换，这条灰掉；下面两条再跟着这一条。
         SettingsToggleItem(Icons.TwoTone.Spellcheck, "自动纠正",
             "有把握时输入空格或符号自动纠错",
-            checked = input.englishAutoCorrect, onCheckedChange = { input.copy(englishAutoCorrect = it).save(context) },
+            checked = autoCorrect, onCheckedChange = { com.kingzcheung.xime.association.EnglishAutoCorrect.set(context, com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, it) },
             lockMessage = if (input.englishTypoCorrection) null else "要先打开「拼错时给正确的词」",
             costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.ENGLISH_AUTO_CORRECT)
-        val autoOn = input.englishTypoCorrection && input.englishAutoCorrect
+        val autoOn = input.englishTypoCorrection && autoCorrect
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.TextFields, "自动纠正大小写",
             "自动纠正常见单词的大小写，如 iphone -> iPhone",
-            checked = input.englishAutoCorrectCase, onCheckedChange = { input.copy(englishAutoCorrectCase = it).save(context) },
+            checked = autoCorrectCase, onCheckedChange = { com.kingzcheung.xime.association.EnglishAutoCorrect.set(context, com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_CASE_KEY, it) },
             lockMessage = if (autoOn) null else "要先打开「自动纠正」")
         HorizontalDivider()
         SettingsToggleItem(Icons.AutoMirrored.TwoTone.Backspace, "退格撤销自动纠正",
             "改完紧接着按退格改回原词，以后不再改它",
-            checked = input.englishAutoCorrectUndo, onCheckedChange = { input.copy(englishAutoCorrectUndo = it).save(context) },
+            checked = autoCorrectUndo, onCheckedChange = { com.kingzcheung.xime.association.EnglishAutoCorrect.set(context, com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_UNDO_KEY, it) },
             lockMessage = if (autoOn) null else "要先打开「自动纠正」")
         // 撤销过的词就是「不再纠正的词」：清空按钮跟在这一行下面，不另起一行，整行宽（从图标左边起）。
         // 按钮同「用户学习数据」的导入导出：描边按钮，图标在字前面；没有撤销过的词时灰掉。

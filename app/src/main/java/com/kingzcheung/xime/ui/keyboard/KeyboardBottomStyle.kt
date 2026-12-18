@@ -34,7 +34,7 @@ internal fun rememberFloatingGeometryLocked(): Boolean =
     rememberBooleanChoice(SettingsPreferences.KEY_FLOATING_GEOMETRY_LOCKED, SettingsPreferences::floatingGeometryLocked)
 
 @Composable
-private fun rememberBooleanChoice(prefKey: String, read: (android.content.Context) -> Boolean): Boolean {
+internal fun rememberBooleanChoice(prefKey: String, read: (android.content.Context) -> Boolean): Boolean {
     val context = LocalContext.current
     var value by remember(context, prefKey) { mutableStateOf(read(context)) }
     DisposableEffect(context, prefKey) {

@@ -218,7 +218,7 @@ object PerformanceCosts {
             Item.DIGIT_PHRASES -> com.kingzcheung.xime.service.DigitPhrases.isEnabled(context)
             Item.BACKGROUND_MOTION -> BackgroundMotionPreferences.read(context).enabled
             Item.ENGLISH_TYPO_CORRECTION -> input.englishTypoCorrection
-            Item.ENGLISH_AUTO_CORRECT -> input.englishTypoCorrection && input.englishAutoCorrect
+            Item.ENGLISH_AUTO_CORRECT -> input.englishTypoCorrection && com.kingzcheung.xime.association.EnglishAutoCorrect.switchOn(context)
             else -> false
         }
     }
@@ -307,8 +307,10 @@ object PerformanceCosts {
             Item.DIGIT_PHRASES -> com.kingzcheung.xime.service.DigitPhrases.setEnabled(context, on)
             Item.BACKGROUND_MOTION -> BackgroundMotionPreferences.setEnabled(context, on)
             Item.ENGLISH_TYPO_CORRECTION -> input.copy(englishTypoCorrection = on).save(context)
-            Item.ENGLISH_AUTO_CORRECT -> (if (on) input.copy(englishTypoCorrection = true, englishAutoCorrect = true)
-                else input.copy(englishAutoCorrect = false)).save(context)
+            Item.ENGLISH_AUTO_CORRECT -> {
+                if (on) input.copy(englishTypoCorrection = true).save(context)
+                com.kingzcheung.xime.association.EnglishAutoCorrect.set(context, KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, on)
+            }
             else -> Unit
         }
     }

@@ -269,12 +269,6 @@ data class KeyboardInputPreferences(
     val englishPunctuationSpace: Boolean = false,
     /** 英文直接输入打的不是词时给只差一处的常用词（teh → the、fime → fine）和拆开的连写词（thankyou → thank you），默认开；见 association/TypoCorrection.kt。 */
     val englishTypoCorrection: Boolean = ENGLISH_TYPO_CORRECTION_DEFAULT,
-    /** 空格/标点/回车触发自动纠正（依赖 [englishTypoCorrection]），默认关；见 association/EnglishAutoCorrect.kt。 */
-    val englishAutoCorrect: Boolean = false,
-    /** 自动纠正后紧接退格恢复原词并加入豁免表，默认开；见 service/EnglishAutoCorrectUndo.kt。 */
-    val englishAutoCorrectUndo: Boolean = true,
-    /** 全小写专有名词按空格/标点自动纠正大小写（依赖 [englishAutoCorrect]），默认开。 */
-    val englishAutoCorrectCase: Boolean = true,
     /** 英文直接输入单独打的 i 给 I：候选第一个是 I，按空格时改成 I，默认关。 */
     val englishCapitalI: Boolean = false,
     /** 打 @ 时候选栏给常用邮箱后缀（qq.com、gmail.com），默认开（用户 11-03 要求）；见 service/EmailSuffixes.kt。 */
@@ -548,6 +542,10 @@ data class KeyboardInputPreferences(
         const val ENGLISH_PUNCTUATION_SPACE_KEY = "english_punctuation_space"
         /** 英文拼错时给正确的词；补全时读它，改了下一个字母就生效。读不到就是开（12-14 起，见 [ENGLISH_TYPO_CORRECTION_DEFAULT]）。 */
         const val ENGLISH_TYPO_CORRECTION_KEY = "english_typo_correction"
+        /**
+         * 自动纠正三个开关（默认关 / 大小写开 / 退格撤销开）不进这个类：输入时 association/EnglishAutoCorrect.kt 直接读盘，
+         * 设置页用 rememberBooleanChoice。正式包本类的构造和 copy 已贴着 256 个寄存器（见 CornerSettings），多三个参数就 VerifyError。
+         */
         const val ENGLISH_AUTO_CORRECT_KEY = "english_auto_correct"
         const val ENGLISH_AUTO_CORRECT_UNDO_KEY = "english_auto_correct_undo"
         const val ENGLISH_AUTO_CORRECT_CASE_KEY = "english_auto_correct_case"
@@ -626,7 +624,7 @@ data class KeyboardInputPreferences(
                 com.kingzcheung.xime.settings.LetterSwipeBindings.CHINESE, com.kingzcheung.xime.settings.LetterSwipeBindings.ENGLISH,
                 com.kingzcheung.xime.settings.LetterSwipeBindings.T9,
                 SettingsPreferences.KEY_SPLIT_KEYBOARD, SettingsPreferences.KEY_SPLIT_RIGHT_G, SettingsPreferences.KEY_FILL_KEYBOARD_BLANK, SettingsPreferences.KEY_WIDE_KEYS, SettingsPreferences.KEY_EVEN_MERGED_KEYS, com.kingzcheung.xime.service.ZhuyinKeys.ALIGNED_LAYOUT_KEY, SettingsPreferences.KEY_NUMBER_ROW, SettingsPreferences.KEY_NUMBER_ROW_FULL_HEIGHT, SettingsPreferences.KEY_NUMBER_PAD_TOP_789, SettingsPreferences.KEY_SPLIT_GAP_PORTRAIT, SettingsPreferences.KEY_SPLIT_GAP_LANDSCAPE, SettingsPreferences.KEY_SPLIT_OUTER_PORTRAIT, SettingsPreferences.KEY_SPLIT_OUTER_LANDSCAPE, CHINESE_GLIDE_KEY, KEYBOARD_HANDWRITING_KEY, KEY_SLIDE_MODE_KEY, STROKE_ASSIST_SLIDE_KEY, *SlideKeyboard.entries.map { it.prefKey }.toTypedArray(), KeySlides.SETS_KEY,
-                *SlideKeyboard.entries.map { CornerModes.prefKey(it) }.toTypedArray(), CornerModes.MIGRATED_KEY, OTHER_PAGES_CORNERS_KEY, LONG_ONLY_BUBBLE_KEY, DELETE_CHINESE_GLIDE_CHARACTER_KEY, com.kingzcheung.xime.glide.ExternalGlideEncodings.KEY, GLIDE_PREVIEW_KEY, ENGLISH_AUTO_SPACE_KEY, ENGLISH_PUNCTUATION_SPACE_KEY, ENGLISH_TYPO_CORRECTION_KEY, ENGLISH_AUTO_CORRECT_KEY, ENGLISH_AUTO_CORRECT_UNDO_KEY, ENGLISH_AUTO_CORRECT_CASE_KEY, ENGLISH_CAPITAL_I_KEY, EMAIL_SUFFIXES_KEY, ADDRESS_FIELDS_ENGLISH_KEY, SYMBOL_NAMES_KEY, CHEMICAL_FORMULAS_KEY, GREEK_LETTERS_KEY, CYLM_LONG_ALTERNATIVE_KEY,
+                *SlideKeyboard.entries.map { CornerModes.prefKey(it) }.toTypedArray(), CornerModes.MIGRATED_KEY, OTHER_PAGES_CORNERS_KEY, LONG_ONLY_BUBBLE_KEY, DELETE_CHINESE_GLIDE_CHARACTER_KEY, com.kingzcheung.xime.glide.ExternalGlideEncodings.KEY, GLIDE_PREVIEW_KEY, ENGLISH_AUTO_SPACE_KEY, ENGLISH_PUNCTUATION_SPACE_KEY, ENGLISH_TYPO_CORRECTION_KEY, ENGLISH_CAPITAL_I_KEY, EMAIL_SUFFIXES_KEY, ADDRESS_FIELDS_ENGLISH_KEY, SYMBOL_NAMES_KEY, CHEMICAL_FORMULAS_KEY, GREEK_LETTERS_KEY, CYLM_LONG_ALTERNATIVE_KEY,
                 "space_hold_action", "cursor_gesture_mode", "cursor_hold_seconds", "neighbor_correction", T9_TYPING_CORRECTION_KEY, com.kingzcheung.xime.settings.SpellingPatches.DOUBLE_PINYIN_CORRECTION_KEY, MIXED_INPUT_KEY, RARE_CHARACTERS_KEY, TRADITIONAL_OUTPUT_KEY, CANDIDATE_EMOJI_KEY, DATETIME_CANDIDATES_KEY, "symbol_input_mode", "symbol_long_press_seconds", "symbol_long_press_seconds_v2", LONG_PRESS_SCALES_ALL_KEY, "cursor_step_dp", "cursor_swipe_lines", "cursor_step_haptic", "cursor_step_sound", "key_text_scale", CORNER_HINT_OPACITY_KEY, HIDE_FUNCTION_KEY_HINTS_KEY, SPACE_NAME_FADE_KEY, BLIND_TYPING_KEY, UPPERCASE_KEY_LABELS_KEY, CHINESE_UPPERCASE_KEY_LABELS_KEY, "fixed_symbols",
                 JAPANESE_KANJI_KEY, KOREAN_HANJA_KEY, CANTONESE_CHARACTERS_KEY,
                 "fourteen_letter_swipe", "fourteen_letter_swipe_dp", SYMBOL_SWIPE_DP_KEY, "reverse_symbol_swipe", CLEAR_ALL_WHILE_COMPOSING_KEY, CLEAR_BEFORE_CURSOR_ONLY_KEY, SWIPE_DISTANCE_DELETE_KEY, com.kingzcheung.xime.keyboard.DeleteRepeatSpeed.KEY, REVERSE_DELETE_SWIPE_KEY, CLEAR_SWIPE_PERCENT_KEY, JAPANESE_LONG_VOWEL_KEY, "syllable_split_key", "shift_syllable_split", SHIFT_TAP_LOCKS_KEY, "kana_direction_hints", "flick_direction_disc", "flick_direction_disc_v2",
@@ -853,9 +851,6 @@ data class KeyboardInputPreferences(
                 englishAutoSpace = prefs.getBoolean(ENGLISH_AUTO_SPACE_KEY, false),
                 englishPunctuationSpace = prefs.getBoolean(ENGLISH_PUNCTUATION_SPACE_KEY, false),
                 englishTypoCorrection = englishTypoCorrectionOn(prefs),
-                englishAutoCorrect = prefs.getBoolean(ENGLISH_AUTO_CORRECT_KEY, false),
-                englishAutoCorrectUndo = prefs.getBoolean(ENGLISH_AUTO_CORRECT_UNDO_KEY, true),
-                englishAutoCorrectCase = prefs.getBoolean(ENGLISH_AUTO_CORRECT_CASE_KEY, true),
                 englishCapitalI = prefs.getBoolean(ENGLISH_CAPITAL_I_KEY, false),
                 emailSuffixes = prefs.getBoolean(EMAIL_SUFFIXES_KEY, true),
                 addressFieldsEnglish = prefs.getBoolean(ADDRESS_FIELDS_ENGLISH_KEY, true),
@@ -968,9 +963,6 @@ data class KeyboardInputPreferences(
             .putBoolean(ENGLISH_AUTO_SPACE_KEY, englishAutoSpace)
             .putBoolean(ENGLISH_PUNCTUATION_SPACE_KEY, englishPunctuationSpace)
             .putBoolean(ENGLISH_TYPO_CORRECTION_KEY, englishTypoCorrection)
-            .putBoolean(ENGLISH_AUTO_CORRECT_KEY, englishAutoCorrect)
-            .putBoolean(ENGLISH_AUTO_CORRECT_UNDO_KEY, englishAutoCorrectUndo)
-            .putBoolean(ENGLISH_AUTO_CORRECT_CASE_KEY, englishAutoCorrectCase)
             .putBoolean(ENGLISH_CAPITAL_I_KEY, englishCapitalI)
             .putBoolean(EMAIL_SUFFIXES_KEY, emailSuffixes)
             .putBoolean(ADDRESS_FIELDS_ENGLISH_KEY, addressFieldsEnglish)

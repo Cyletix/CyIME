@@ -19,10 +19,20 @@ internal object EnglishAutoCorrect {
     private val privateKept: MutableSet<String> = java.util.Collections.synchronizedSet(LinkedHashSet())
 
     fun isEnabled(context: Context): Boolean = runCatching {
-        val prefs = com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context)
-        com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.englishTypoCorrectionOn(prefs) &&
-            prefs.getBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, false)
+        com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.englishTypoCorrectionOn(
+            com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context)) && switchOn(context)
     }.getOrDefault(false)
+
+    /** 「自动纠正」开关本身（不看「拼错时给正确的词」），设置页和性能表用。 */
+    fun switchOn(context: Context): Boolean = runCatching {
+        com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context)
+            .getBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, false)
+    }.getOrDefault(false)
+
+    /** 写三个开关之一（[com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY] 等）。 */
+    fun set(context: Context, key: String, on: Boolean) {
+        com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context).edit().putBoolean(key, on).apply()
+    }
 
     fun caseEnabled(context: Context): Boolean = runCatching {
         com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context)
