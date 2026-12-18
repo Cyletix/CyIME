@@ -24,6 +24,8 @@ import java.util.zip.ZipOutputStream
  *   恢复时合并进剪贴板，已有的不重复；旧版恢复不认识这个条目，会跳过
  * - `_xime_backup/typing_stats.txt`                打字统计（只有数字，[TYPING_STATS_ENTRY]），总会带；恢复时合并进现在的统计，
  *   同一份备份恢复几次不会重复加（[com.kingzcheung.xime.stats.TypingStats.restoreBackup]）；旧版恢复会跳过
+ * - `_xime_backup/english_autocorrect_kept.txt`    英文自动纠正「不再纠正的词」（[ENGLISH_KEPT_ENTRY]），只随个人数据带；
+ *   恢复时合并进现在的，已有的不重复；旧版恢复会跳过
  * - 包根的 rime 文件：`*.custom.yaml`、自定义布局方案、themes/ 背景图；
  *   勾选个人数据时另含 userdb（自造词与调频）、自定义短语与个人词库
  * - v1 的插件条目（plugin_configs/、plugins.xml、plugins/）仍可恢复，本地备份不再生成
@@ -127,6 +129,15 @@ object BackupManager {
      * 放在元数据根下旧版会跳过。恢复不走文件覆盖：统计在输入法进程内存里，盖了文件也会被下一次写盘盖回去，改由 [importBackup] 合并。
      */
     internal const val TYPING_STATS_ENTRY = META_PREFIX + "typing_stats.txt"
+
+    /**
+     * 英文自动纠正「不再纠正的词」（退格撤销过的，[com.kingzcheung.xime.association.EnglishAutoCorrect.KEPT_FILE]）在备份包里的条目：
+     * 不带的话恢复后又开始改它们。同打字统计放元数据根下（旧版跳过），恢复时合并。
+     */
+    internal const val ENGLISH_KEPT_ENTRY = META_PREFIX + com.kingzcheung.xime.association.EnglishAutoCorrect.KEPT_FILE
+
+    /** 最多 1000 个词（EnglishAutoCorrect.MAX_KEPT），超过这个就不认。 */
+    private const val MAX_ENGLISH_KEPT_BYTES = 1L * 1024 * 1024
 
     /** 备份包里的打字统计文本；旧备份没有、或大得不像统计时为 null。 */
     internal fun typingStatsEntry(bytes: ByteArray): String? = metaTextEntry(bytes, TYPING_STATS_ENTRY, MAX_TYPING_STATS_BYTES)
@@ -291,6 +302,8 @@ object BackupManager {
             }
             clipboard?.let { put(CLIPBOARD_ENTRY, it.toByteArray(Charsets.UTF_8)) }
             typingStats?.let { put(TYPING_STATS_ENTRY, it.toByteArray(Charsets.UTF_8)) }
+            if (includePersonal) File(context.filesDir, com.kingzcheung.xime.association.EnglishAutoCorrect.KEPT_FILE)
+                .takeIf { it.isFile }?.let { put(ENGLISH_KEPT_ENTRY, it.readBytes()) }
             files.forEach { (name, file) ->
                 zos.putNextEntry(ZipEntry(name))
                 file.inputStream().use { it.copyTo(zos) }
@@ -453,7 +466,7 @@ object BackupManager {
         KeysConfigHelper.loadConfig(context)
     }
 
-    /** 剪贴板记录、打字统计合并进来，已有的不重复；这一步失败不算恢复失败。只在恢复成功后做（合并的记录退不回去）。 */
+    /** 剪贴板记录、打字统计、不再纠正的英文词合并进来，已有的不重复；这一步失败不算恢复失败。只在恢复成功后做（合并的记录退不回去）。 */
     private suspend fun mergeClipboardAfterRestore(context: Context, bytes: ByteArray) {
         runCatching {
             clipboardEntry(bytes)?.let { json ->
@@ -465,6 +478,10 @@ object BackupManager {
         runCatching {
             typingStatsEntry(bytes)?.let { com.kingzcheung.xime.stats.TypingStats.restoreBackup(context, it) }
         }.onFailure { Log.w(TAG, "restore typing stats failed", it) }
+        runCatching {
+            metaTextEntry(bytes, ENGLISH_KEPT_ENTRY, MAX_ENGLISH_KEPT_BYTES)
+                ?.let { com.kingzcheung.xime.association.EnglishAutoCorrect.mergeKept(context, it) }
+        }.onFailure { Log.w(TAG, "restore english autocorrect kept words failed", it) }
     }
 
     internal fun preferenceStore(context: Context): BackupPreferenceStore = object : BackupPreferenceStore {

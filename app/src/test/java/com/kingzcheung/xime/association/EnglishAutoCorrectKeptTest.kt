@@ -28,6 +28,30 @@ class EnglishAutoCorrectKeptTest {
         EnglishAutoCorrect.clearKept(app)
     }
 
+    @Test fun `kept words go into backups with personal data and merge back on restore`() {
+        EnglishAutoCorrect.keep(app, "recieve", persist = true)
+        fun backup(personal: Boolean): String? {
+            val bytes = java.io.ByteArrayOutputStream().also {
+                com.kingzcheung.xime.settings.BackupManager.writeLocalBackup(app, it, includePersonal = personal)
+            }.toByteArray()
+            java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: return null
+                    if (entry.name == com.kingzcheung.xime.settings.BackupManager.ENGLISH_KEPT_ENTRY) return zip.readBytes().decodeToString()
+                }
+            }
+        }
+        assertNull(backup(personal = false))
+        val saved = backup(personal = true)!!
+        assertTrue("recieve" in saved.lines())
+        // 恢复到另一台机：合并进那边已有的，已有的不重复。
+        EnglishAutoCorrect.clearKept(app)
+        EnglishAutoCorrect.keep(app, "teh", persist = true)
+        EnglishAutoCorrect.mergeKept(app, saved + "teh\n")
+        assertTrue(EnglishAutoCorrect.isKept(app, "recieve") && EnglishAutoCorrect.isKept(app, "teh"))
+        assertEquals(listOf("teh", "recieve"), file.readLines())
+    }
+
     @Test fun `incognito words never reach the file even when it is rewritten`() {
         EnglishAutoCorrect.keep(app, "secretword", persist = false)
         repeat(1005) { EnglishAutoCorrect.keep(app, "word$it", persist = true) }

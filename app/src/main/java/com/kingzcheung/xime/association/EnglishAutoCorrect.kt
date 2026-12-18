@@ -95,6 +95,11 @@ internal object EnglishAutoCorrect {
         runCatching { File(context.filesDir, KEPT_FILE).delete() }
     }
 
+    /** 备份里的豁免表（[KEPT_FILE] 的内容，一行一个词）合并进本机的，已有的不重复。 */
+    fun mergeKept(context: Context, text: String) {
+        text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.forEach { keep(context, it, persist = true) }
+    }
+
     /** 将撤销过的 [word] 加入豁免表；[persist]=false（无痕）仅写入内存。 */
     fun keep(context: Context, word: String, persist: Boolean) {
         val lower = word.lowercase()
