@@ -138,7 +138,15 @@ object AssociationService {
             }
         }
         // 使用未过滤冒犯词的 primary 判定前缀存在性，避免因过滤冒犯词而触发误纠；不查大词表以免生僻前缀阻断纠错。
-        val hasPrefix = primary.isNotEmpty() || imported.isNotEmpty()
+        // 自己打过的英文（cyime_en_memory.txt：CyIME、Abc123、中文里回车上屏的 Obsidian），同 lua/cyime_en_memory.lua 读回。
+        val (learnedExact, learnedPrefixes) = withContext(Dispatchers.IO) {
+            com.kingzcheung.xime.settings.EnglishWordMemory.lookup(com.kingzcheung.xime.settings.SchemaManager.getRimeDir(context), prefix)
+        }
+        // 导入词库的整词、自己打过的带大写或数字的词（CyIME、Abc123）当已知词：不纠错、不补全成别的（导入词库有 goin 时不补成 going）。
+        // 纯小写的记忆词照给候选但不挡纠正：中文里回车上屏的拼音（nihao）、错拼（recieve）也会记进去。
+        fun shaped(word: String) = word.any { it.isUpperCase() || it.isDigit() }
+        val userWord = learnedExact?.let(::shaped) == true || imported.any { it.equals(prefix, ignoreCase = true) }
+        val hasPrefix = primary.isNotEmpty() || imported.isNotEmpty() || learnedPrefixes.any(::shaped)
         val names = prefix[0].isUpperCase()
         val rank = { word: String -> if (extra?.offensive(word) == true) null else trieEngine?.rankOf(word) ?: extra?.rankOf(word, names) }
         val slips = extra?.let { lexicon ->
@@ -190,7 +198,7 @@ object AssociationService {
         val capitalMeant = midSentence && prefix[0].isUpperCase()
         fun keepsCapital(target: String) = capitalMeant && extra?.rankOf(target.lowercase(), names = true)?.first?.first()?.isUpperCase() != true
         // 拼音音节（jing、xue）多是人名，当已知词不替换，候选照给。
-        val correctable = autoCorrect && !nameOnly && prefix.lowercase() !in pinyinSyllables
+        val correctable = autoCorrect && !nameOnly && !userWord && prefix.lowercase() !in pinyinSyllables
         // 按空格补全只差末尾一两个字母的词（becau → because、beautif → beautiful、goin → going）：首位补全须领先次位，门槛同纠错。
         if (correctable && hasPrefix && extra != null && prefix.length > TypoCorrection.MIN_LENGTH) typoAuto = withContext(Dispatchers.IO) {
             val completions = extra.completeScored(prefix, TypoCorrection.LIMIT).map { (word, raw) ->
@@ -235,8 +243,12 @@ object AssociationService {
             }.orEmpty()
         val extended = if (!completeWords || bundled.size >= topK || extra == null) bundled
             else (bundled + extra.complete(prefix, topK)).distinctBy { it.lowercase() }.take(topK)
-        val words = if (imported.isEmpty()) extended else
+        val merged = if (imported.isEmpty()) extended else
             (extended.take(1) + imported + extended.drop(1)).distinctBy { it.lowercase() }.take(topK)
+        // 同 lua：相同的放第一位，开头对上的放第三位；同一个词换成自己打过的写法。
+        val learned = listOfNotNull(learnedExact) + learnedPrefixes
+        val words = if (learned.isEmpty()) merged else merged.filterNot { word -> learned.any { it.equals(word, ignoreCase = true) } }
+            .let { rest -> (listOfNotNull(learnedExact) + rest.take(2) + learnedPrefixes + rest.drop(2)).take(topK) }
         val formOf = { word: String -> table?.let { it.display(word).takeIf { form -> form != word } ?: it.offer(word) } }
         // 补全关时走到这里的只有纠错结果，同样换成缩写（didnr → didn't）。
         val completed = if (table == null) words else EnglishContractionCompletion.apply(prefix, words, topK, formOf)

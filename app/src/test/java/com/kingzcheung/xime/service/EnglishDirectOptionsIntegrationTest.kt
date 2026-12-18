@@ -226,6 +226,31 @@ class EnglishDirectOptionsIntegrationTest {
         SettingsPreferences.setDirectWordCompletionEnabled(app, true)
     }
 
+    @Test fun rememberedEnglishWordsComeBackAndAreNotCorrected() = runBlocking<Unit> {
+        SettingsPreferences.getPrefsPublic(app).edit()
+            .putBoolean(KeyboardInputPreferences.ENGLISH_TYPO_CORRECTION_KEY, true)
+            .putBoolean(KeyboardInputPreferences.ENGLISH_AUTO_CORRECT_KEY, true).commit()
+        SettingsPreferences.setDirectWordCompletionEnabled(app, true)
+        val file = java.io.File(com.kingzcheung.xime.settings.SchemaManager.getRimeDir(app),
+            com.kingzcheung.xime.settings.EnglishWordMemory.FILE_NAME)
+        file.parentFile!!.mkdirs()
+        file.writeText("CyIME\nTeh\nrecieve\n")
+        try {
+            val manager = PredictionManager(app, this, {})
+            // 自己打过的词：开头对上就给，打全了排第一。
+            assertTrue("CyIME" in manager.getDirectSuggestions("cyi", true).words)
+            val exact = manager.getDirectSuggestions("cyime", true)
+            assertEquals("CyIME", exact.words.first())
+            // 大词表也收了 CyIME：只可能改大小写，不会换成别的词。
+            assertTrue("${exact.autoCorrection}", exact.autoCorrection == null || exact.autoCorrection == "CyIME")
+            // 带大写的记忆词（Teh）挡住纠错；纯小写的（中文里回车上屏过的 recieve）照纠，免得错拼一次就纠不回来。
+            assertNull(manager.getDirectSuggestions("teh", true).autoCorrection)
+            assertEquals("receive", manager.getDirectSuggestions("recieve", true).autoCorrection)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test fun thePreviousWordRanksCorrectionsAndCompletions() = runBlocking<Unit> {
         SettingsPreferences.getPrefsPublic(app).edit()
             .putBoolean(KeyboardInputPreferences.ENGLISH_TYPO_CORRECTION_KEY, true)

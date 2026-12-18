@@ -151,6 +151,38 @@ object EnglishWordMemory {
         }.getOrDefault(false)
     }
 
+    /** 读回的记住的词（新的在后）与读时的文件标识（路径:大小:修改时间）；英文直接输入每键都查，文件没变就不重读。 */
+    @Volatile private var readBack: Pair<String, List<String>>? = null
+
+    fun words(rimeDir: File): List<String> {
+        val file = File(rimeDir, FILE_NAME)
+        val key = "${file.path}:${file.length()}:${file.lastModified()}"
+        readBack?.takeIf { it.first == key }?.let { return it.second }
+        val words = runCatching { file.readLines().map { it.trim() }.filter { STORED.matches(it) } }.getOrDefault(emptyList())
+        readBack = key to words
+        return words
+    }
+
+    /**
+     * 英文直接输入读回（同 lua/cyime_en_memory.lua 的英文单词方案）：和 [typed] 相同的词，以及以它开头的词（最近打过的优先，
+     * 最多 [MAX_PREFIX] 个）。只打小写时不分大小写；打了大写时大小写也要对上（KFC 不带出记住的 kfc）。
+     */
+    fun lookup(rimeDir: File, typed: String): Pair<String?, List<String>> {
+        if (!WORD.matches(typed)) return null to emptyList()
+        val upper = typed.any { it.isUpperCase() }
+        var exact: String? = null
+        val prefixes = ArrayList<String>(MAX_PREFIX)
+        val seen = HashSet<String>()
+        for (word in words(rimeDir).asReversed()) {
+            if (!seen.add(word)) continue
+            if (word.length == typed.length && word.equals(typed, ignoreCase = !upper)) { if (exact == null) exact = word }
+            else if (prefixes.size < MAX_PREFIX && word.length > typed.length && word.startsWith(typed, ignoreCase = !upper)) prefixes += word
+        }
+        return exact to prefixes
+    }
+
+    private const val MAX_PREFIX = 2
+
     /** Latest spelling of each word last, at most [MAX_WORDS]. */
     internal fun compact(lines: List<String>): List<String> =
         lines.map { it.trim() }.filter { STORED.matches(it) }.asReversed().distinct().take(MAX_WORDS).asReversed()
