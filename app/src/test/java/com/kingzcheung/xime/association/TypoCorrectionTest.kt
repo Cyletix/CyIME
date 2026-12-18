@@ -72,6 +72,15 @@ class TypoCorrectionTest {
         assertEquals(TypoCorrection.FAR_KEY, TypoCorrection.slipCost(null), 1e-9)
     }
 
+    // 12-18 review：算不算按到旁边按这块键盘量到的距离（自动纠正据此判断能不能直接换），默认 QWERTY 下和网格判断一样。
+    @Test fun `neighbour kind follows the measured keys`() {
+        for (a in letters) for (b in letters) if (a != b)
+            assertEquals("$a$b", TypoCorrection.near(a, b), TypoCorrection.QWERTY.distance(a, b)!! <= TypoCorrection.NEAR_KEY_WIDTHS)
+        val far = TypoCorrection.KeyDistance { a, b -> if (setOf(a, b) == setOf('c', 'v')) 10f else TypoCorrection.QWERTY.distance(a, b) }
+        assertEquals(0, TypoCorrection.weightedEdits("howecer", letters, TypoCorrection.QWERTY).getValue("however").kind)
+        assertEquals(2, TypoCorrection.weightedEdits("howecer", letters, far).getValue("however").kind)
+    }
+
     @Test fun `with the same frequency the nearer key wins - fime is fine`() {
         // 词频由前后词表（或词频）另算；这里两个词一样常用，只看键距：m→n 比 t→f 近。
         val common = mapOf("time" to 1110, "fine" to 1110, "file" to 1110)

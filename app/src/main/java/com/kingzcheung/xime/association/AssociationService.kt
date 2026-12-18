@@ -244,7 +244,9 @@ object AssociationService {
                 val fixes = fixList.map { it.word to it.score }
                 if (fixes.isEmpty()) return@let scored
                 val cased = fixes.map { (word, cost) -> WordLexicon.cased(word, prefix) to cost }
-                if (!completeWords) return@let cased.map { it.first }
+                // 补全关时不出更长的词：开头按偏的更长词（prefixSlips，记 2）只当自动纠正的对手，不进候选栏。
+                if (!completeWords) return@let fixList.filterNot { it.kind == 2 && ' ' !in it.word && it.word.length > typed.length }
+                    .map { WordLexicon.cased(it.word, prefix) }
                 // 主表补全不出时用大词表的补全（senti → sentiment），和改正词按同一个分数排。
                 val completions = if (hasPrefix || extra == null) scored else extra.complete(prefix, topK)
                 TypoCorrection.merge(completions, cased, topK, ::wordCost)
@@ -317,7 +319,9 @@ object AssociationService {
         val table = contractions
         val formOf = { word: String -> table?.let { it.display(word).takeIf { form -> form != word } ?: it.offer(word) } }
         // 直接打的去撇号写法（dont、didnt、im）按空格补撇号，同 Gboard；本身也是词的（its、were、cant、ill）不改。
-        val apostropheAuto = if (table == null || !englishOptions || !EnglishAutoCorrect.isEnabled(context)) null
+        // 中间有大写的（IM、ID 这类全大写缩写）同纠错当有意打的，自己记过的一模一样的写法也不改；小写 im、开头大写的 Dont 照补。
+        val typedAsIs = learnedExact == prefix || prefix.drop(1).any { it.isUpperCase() }
+        val apostropheAuto = if (table == null || !englishOptions || !EnglishAutoCorrect.isEnabled(context) || typedAsIs) null
             else EnglishContractionCompletion.form(prefix, prefix) { word -> table.display(word).takeIf { it != word } }
                 .takeIf { it != prefix && !EnglishAutoCorrect.isKept(context, prefix) }
         // 补全关时也补撇号（dont 收在补全词表里会走这里提前返回），候选首位放缩写以便高亮。

@@ -127,6 +127,13 @@ class EnglishDirectOptionsIntegrationTest {
         assertEquals("yesterday", manager.getDirectWordSuggestions("yestwrd", true).first())
         assertNull(target("yestwrd"))
         SettingsPreferences.setDirectWordCompletionEnabled(app, false)
+        // 补全关时不出更长的词：开头按偏的 dangerously、submitted 只当对手，改正照给。
+        for ((typed, word) in listOf("dangreous" to "dangerous", "wubmut" to "submit")) {
+            val shown = manager.getDirectWordSuggestions(typed, true)
+            assertEquals(typed, word, shown.first())
+            assertTrue("$typed $shown", shown.none { it.length > typed.length })
+        }
+        assertNull(target("yestwrd"))
         for ((typed, word) in listOf("paris" to "Paris", "monday" to "Monday", "iphone" to "iPhone", "mondya" to "Monday")) {
             manager.getDirectWordSuggestions(typed, true)
             assertEquals("$typed (completion off)", word, target(typed))
@@ -233,7 +240,7 @@ class EnglishDirectOptionsIntegrationTest {
         val file = java.io.File(com.kingzcheung.xime.settings.SchemaManager.getRimeDir(app),
             com.kingzcheung.xime.settings.EnglishWordMemory.FILE_NAME)
         file.parentFile!!.mkdirs()
-        file.writeText("CyIME\nTeh\nrecieve\n")
+        file.writeText("CyIME\nTeh\nrecieve\nDont\n")
         try {
             val manager = PredictionManager(app, this, {})
             // 自己打过的词：开头对上就给，打全了排第一。
@@ -245,6 +252,9 @@ class EnglishDirectOptionsIntegrationTest {
             // 带大写的记忆词（Teh）挡住纠错；纯小写的（中文里回车上屏过的 recieve）照纠，免得错拼一次就纠不回来。
             assertNull(manager.getDirectSuggestions("teh", true).autoCorrection)
             assertEquals("receive", manager.getDirectSuggestions("recieve", true).autoCorrection)
+            // 记过的写法原样打出来不补撇号；小写 dont 照补。
+            assertNull(manager.getDirectSuggestions("Dont", true).autoCorrection)
+            assertEquals("don't", manager.getDirectSuggestions("dont", true).autoCorrection)
         } finally {
             file.delete()
         }

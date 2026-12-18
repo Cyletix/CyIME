@@ -62,7 +62,14 @@ internal object TypoCorrection {
         }
     }
 
-    /** 网格上算不算邻键（只给 [edits] 的改动种类用）。 */
+    /**
+     * 按键盘上量到的距离，几个键宽以内算按到旁边（[weightedEdits] 的种类 0，英文自动纠正据此判断能不能直接换）。
+     * 默认 QWERTY（行距 [ROW_PITCH]）下和网格 [near] 一样：同行挨着、上下行错开半个或一个键算，再远不算。
+     * 12-18 review：以前种类只看网格，AZERTY、自定义布局上按偏判断不对。
+     */
+    internal const val NEAR_KEY_WIDTHS = 1.7f
+
+    /** 网格上算不算邻键（量不到距离的键用它）。 */
     internal fun near(a: Char, b: Char): Boolean {
         if (a == b) return false
         val pa = positions[a] ?: return false
@@ -99,10 +106,12 @@ internal object TypoCorrection {
             put(typed.removeRange(i, i + 1), if (doubled) Edit(0, SWAP_OR_DOUBLE) else Edit(1, MISS_OR_EXTRA))
             if (i + 1 < typed.length && typed[i] != typed[i + 1])
                 put(typed.substring(0, i) + typed[i + 1] + typed[i] + typed.substring(i + 2), Edit(0, SWAP_OR_DOUBLE))
-            for (c in alphabet) if (c != typed[i])
-                // 打的是 typed[i]，本来想按的是 c：代价看这两个键离多远。
-                put(typed.substring(0, i) + c + typed.substring(i + 1),
-                    Edit(if (near(typed[i], c)) 0 else 2, slipCost(keys.distance(typed[i], c))))
+            for (c in alphabet) if (c != typed[i]) {
+                // 打的是 typed[i]，本来想按的是 c：代价看这两个键离多远，算不算按到旁边也按这块键盘量到的距离。
+                val distance = keys.distance(typed[i], c)
+                val beside = if (distance == null) near(typed[i], c) else distance <= NEAR_KEY_WIDTHS
+                put(typed.substring(0, i) + c + typed.substring(i + 1), Edit(if (beside) 0 else 2, slipCost(distance)))
+            }
         }
         for (i in 0..typed.length) for (c in alphabet) {
             val doubling = (i > 0 && typed[i - 1] == c) || (i < typed.length && typed[i] == c)
