@@ -35,7 +35,11 @@ internal fun XimeInputMethodService.readCompositionContext(): String? {
         com.kingzcheung.xime.settings.IncognitoState.active ||
         (currentInputEditorInfo?.imeOptions ?: 0) and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
         return null
-    return runCatching { currentInputConnection?.getTextBeforeCursor(24, 0)?.toString() }.getOrNull()
+    // Only an eligible editor may fall back to the words selected inside this composition.
+    // null stays reserved for disallowed or missing editors; never read the composing span again.
+    val connection = currentInputConnection ?: return null
+    if (currentInputEditorInfo == null) return null
+    return runCatching { connection.getTextBeforeCursor(24, 0)?.toString() }.getOrNull().orEmpty()
 }
 
 /** Keeps sub-dp motion until the next whole offset, without accumulating debt at an edge. */

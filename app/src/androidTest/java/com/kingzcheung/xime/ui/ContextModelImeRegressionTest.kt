@@ -31,7 +31,8 @@ class ContextModelImeRegressionTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val engine = RimeEngine.getInstance()
 
-    private fun scenario(prefix: String, code: String, name: String, remember: String? = null): List<RimeComposition> = runBlocking {
+    private fun scenario(prefix: String, code: String, name: String, remember: String? = null,
+                         partial: String? = null): List<RimeComposition> = runBlocking {
         renderedHeads.clear()
         assumeTrue(InstrumentationRegistry.getArguments().getString("contextModels") == "true")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -64,7 +65,16 @@ class ContextModelImeRegressionTest {
             shell("ime enable $ime")
             shell("ime set $ime")
             rule.setContent {
-                AndroidView(factory = { EditText(it).also { field ->
+                AndroidView(factory = { context -> object : EditText(context) {
+                    override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo):
+                        android.view.inputmethod.InputConnection? {
+                        val connection = super.onCreateInputConnection(outAttrs) ?: return null
+                        if (partial == null) return connection
+                        return object : android.view.inputmethod.InputConnectionWrapper(connection, false) {
+                            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = null
+                        }
+                    }
+                }.also { field ->
                     editor = field
                     field.setText(prefix)
                     field.setSelection(field.text.length)
@@ -83,6 +93,16 @@ class ContextModelImeRegressionTest {
                 key.performTouchInput { click() }
             }
             rule.waitUntil(10_000) { engine.getInput() == code }
+            if (partial != null) {
+                rule.onNodeWithContentDescription("展开候选词").performClick()
+                val choice = hasText(partial) and SemanticsMatcher("expanded candidate") {
+                    val tag = androidx.compose.ui.semantics.SemanticsProperties.TestTag
+                    it.config.contains(tag) && it.config[tag].startsWith("expanded-candidate:")
+                }
+                rule.waitUntil(10_000) { rule.onAllNodes(choice).fetchSemanticsNodes().isNotEmpty() }
+                rule.onAllNodes(choice).onFirst().performTouchInput { click() }
+                rule.waitUntil(10_000) { engine.readQueuedComposition()?.preedit?.startsWith(partial) == true }
+            }
             val start = android.os.SystemClock.uptimeMillis()
             while (android.os.SystemClock.uptimeMillis() - start < 2_500) {
                 val config = rule.onAllNodesWithTag("bar-candidate:0").fetchSemanticsNodes().firstOrNull()?.config
@@ -115,6 +135,12 @@ class ContextModelImeRegressionTest {
             if (!previousIme.isNullOrBlank()) shell("ime set $previousIme")
             if (!wasEnabled) shell("ime disable $ime")
         }
+    }
+
+    @Test fun expandedPartialSelectionSuppliesContextWhenEditorCannotReadBack() {
+        val frames = scenario("", "huashuozwy", "expanded-partial", partial = "话说")
+        assertEquals("这玩意", frames.last().candidates.first().text)
+        assertEquals(1, frames.takeLast(15).map { it.candidates.first().text }.distinct().size)
     }
 
     @Test fun idiomContextPromotesTheCorrectHomophone() {
