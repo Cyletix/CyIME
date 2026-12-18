@@ -1,0 +1,119 @@
+# 英文自动纠正用例表：打的词 <TAB> 前一个词（- 为句首） <TAB> 句中手动大写（1/0） <TAB> 按空格后换成（- 为不换）
+# 开关：拼错时给正确的词、自动纠正、自动纠正大小写、英文补全建议都开。换了纠错引擎或改了阈值都拿这张表回归（EnglishAutoCorrectCasesTest）。
+# 期望值来自 12-16 红米实测和同机 Gboard 对照（名字、搜索键等），见 PR #1136。
+
+# 拼错：常见错字
+teh	-	0	the
+Teh	-	0	The
+thier	-	0	their
+recieve	-	0	receive
+becuase	-	0	because
+wierd	-	0	weird
+goverment	-	0	government
+realy	-	0	really
+untill	-	0	until
+howecer	-	0	however
+duckong	-	0	ducking
+webt	-	0	went
+wubmut	-	0	submit
+ptpblen	-	0	problem
+dangreous	-	0	dangerous
+workd	-	0	world
+# 拼错成缩写的去撇号写法：换成带撇号的
+didnr	-	0	didn't
+Didnr	-	0	Didn't
+dpnt	-	0	don't
+thars	-	0	that's
+# 专有名词拼错
+mondya	-	0	Monday
+englsih	-	0	English
+frnace	-	0	France
+thursady	-	0	Thursday
+# 句中手动大写：只换成相近的大写名字
+Mivhael	thanks	1	Michael
+Tge	thanks	1	-
+Goin	thanks	1	-
+
+# 按空格补全词尾差一两个字母的词
+becaus	-	0	because
+becau	-	0	because
+beautif	-	0	beautiful
+tomorro	-	0	tomorrow
+travelin	-	0	traveling
+goin	-	0	going
+cancelin	-	0	canceling
+cancellin	-	0	cancelling
+toda	-	0	today
+peopl	-	0	people
+# 差三个以上、几个补全差不多、本身是词：不补
+tomo	-	0	-
+stor	-	0	-
+prob	-	0	-
+appro	-	0	-
+pleas	-	0	-
+
+# 去撇号的缩写补撇号；本身也是词的不改
+dont	-	0	don't
+Dont	-	0	Don't
+didnt	-	0	didn't
+im	-	0	I'm
+theyre	-	0	they're
+its	-	0	-
+cant	-	0	-
+well	-	0	-
+were	-	0	-
+
+# 大小写：词表里只有大写写法的
+paris	-	0	Paris
+iphone	-	0	iPhone
+github	-	0	GitHub
+kyoto	-	0	Kyoto
+kotlin	-	0	Kotlin
+thierry	-	0	Thierry
+# 打的正好是名字或缩写（同 Gboard）：4 个字母起只改大小写，3 个字母不换
+greta	-	0	Greta
+horus	-	0	Horus
+lsat	-	0	LSAT
+wang	-	0	Wang
+hsa	-	0	-
+nad	-	0	-
+nda	-	0	-
+csv	-	0	-
+dvr	-	0	-
+tv	-	0	-
+Paris	-	0	-
+
+# 拼音音节多是人名：不换
+jing	-	0	-
+xue	-	0	-
+shen	-	0	-
+Jing	thanks	1	-
+Xue	thanks	1	-
+
+# 拖长音：词尾三个相同字母不换，词中多一个照纠
+yasss	-	0	-
+byeee	-	0	-
+sooo	-	0	-
+helllo	-	0	hello
+
+# 英式拼写是词：不换成美式
+realising	-	0	-
+criticised	-	0	-
+civilisation	-	0	-
+cancelling	-	0	-
+colourful	-	0	-
+honoured	-	0	-
+
+# 认识的词、生僻但正确的词、还在打的词：不换
+async	-	0	-
+omg	-	0	-
+tweeted	-	0	-
+reimbursed	-	0	-
+wwf	-	0	-
+dela	-	0	-
+actual	-	0	-
+yestwrd	-	0	-
+
+# 前一个词决定改成哪个
+helo	say	0	hello
+helo	can	0	help
