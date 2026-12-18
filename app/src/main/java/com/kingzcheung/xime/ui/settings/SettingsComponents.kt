@@ -70,10 +70,12 @@ fun SettingsSection(
     title: String,
     /** 设置搜索跳转用的定位名；标题随界面语言翻译时传中文原名，搜索仍能找到这里。 */
     searchKey: String = title,
+    /** 标题右边的小字：这一组管哪个键盘。 */
+    scope: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column {
-        SettingsGroupTitle(title)
+        SettingsGroupTitle(title, scope = scope)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
@@ -116,13 +118,15 @@ internal fun SettingsRowDivider(modifier: Modifier = Modifier) {
  * （以前组名是 14sp 主题色小字，比项的标题还小，快速滑动认不出来）。
  */
 @Composable
-internal fun SettingsGroupTitle(title: String, modifier: Modifier = Modifier) {
+internal fun SettingsGroupTitle(title: String, modifier: Modifier = Modifier, scope: String? = null) {
     Row(modifier.padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp))
             .background(MaterialTheme.colorScheme.primary))
         Spacer(Modifier.width(8.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
+        if (scope != null) Text("· " + com.kingzcheung.xime.ui.i18n.tr(scope), Modifier.padding(start = 6.dp), fontSize = 13.sp, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

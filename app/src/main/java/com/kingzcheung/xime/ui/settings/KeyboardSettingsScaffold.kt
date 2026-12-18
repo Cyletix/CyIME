@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material3.*
 import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
@@ -148,6 +149,8 @@ internal fun KeyboardSettingsScaffold(
     modifier: Modifier = Modifier,
     /** 标题栏右侧的页面操作（如「按键符号」的更多菜单），排在「收起键盘」前面。 */
     actions: @Composable RowScope.() -> Unit = {},
+    /** 「显示键盘」放标题栏右边，不浮在列表上（「按键与手势」，他 12-18：悬浮按钮挡内容）。 */
+    keyboardButtonInBar: Boolean = false,
     content: @Composable (Modifier) -> Unit,
 ) {
     val context = LocalContext.current
@@ -198,12 +201,23 @@ internal fun KeyboardSettingsScaffold(
         if (visible) previewOwnsIme = true
         else if (imeBottom == 0) previewOwnsIme = false
     }
+    val openKeyboard = {
+        // 已选中 CyIME：直接打开试打框，键盘弹出就能打字。
+        when {
+            selected -> typing = true
+            enabled -> imm?.showInputMethodPicker()
+            else -> context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        }
+        autoShow = true
+    }
     Box(modifier) {
     Scaffold(modifier = Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.surface, topBar = {
         TopAppBar(title = { Text(title) }, navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
         }, actions = {
             actions()
+            if (keyboardButtonInBar && preview && !visible && !previewOwnsIme)
+                TryKeyboardButton(if (selected) "试键盘" else if (enabled) "选择 CyIME" else "启用 CyIME", openKeyboard)
             if (visible) TextButton(onClick = { autoShow = false; editor?.hidePreview() }) { Text("收起键盘") }
         }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface))
     }) { padding ->
@@ -215,8 +229,9 @@ internal fun KeyboardSettingsScaffold(
         } else 0.dp
         // 「显示键盘」做成悬浮按钮（11-03「两边不能站满 应该做成浮动按钮」）：列表铺到页面底边，两侧露出设置；
         // 列表末尾空出按钮的高度，滚到底最后一项在按钮上方。
-        val floatingButton = preview && !visible && !previewOwnsIme
-        val listEndInset = if (preview) maxOf(keyboardInset, SHOW_KEYBOARD_BUTTON_SPACE) else keyboardInset
+        val floatingButton = preview && !keyboardButtonInBar && !visible && !previewOwnsIme
+        val listEndInset = if (preview && keyboardButtonInBar) maxOf(keyboardInset, 16.dp)
+            else if (preview) maxOf(keyboardInset, SHOW_KEYBOARD_BUTTON_SPACE) else keyboardInset
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
             .then(if (preview && !visible && !previewOwnsIme && !typing && !trialOwnsIme) Modifier.imePadding() else Modifier)) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -238,15 +253,7 @@ internal fun KeyboardSettingsScaffold(
                         contentColor = MaterialTheme.colorScheme.onSurface),
                     // 浮在列表上面：带一点阴影，和后面滚过的设置分得开。
                     elevation = ButtonDefaults.filledTonalButtonElevation(defaultElevation = 3.dp, pressedElevation = 3.dp),
-                    onClick = {
-                        // 已选中 CyIME：直接打开试打框，键盘弹出就能打字。
-                        when {
-                            selected -> typing = true
-                            enabled -> imm?.showInputMethodPicker()
-                            else -> context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-                        }
-                        autoShow = true
-                    },
+                    onClick = openKeyboard,
                 ) { Text(if (selected) "显示键盘" else if (enabled) "选择 CyIME" else "启用 CyIME") }
               }
             }
@@ -258,6 +265,19 @@ internal fun KeyboardSettingsScaffold(
         )
     }
     if (typing) TypingTrialOverlay(onReady = { editor?.handOff() }, onClose = { typing = false; autoShow = false })
+    }
+}
+
+/** 标题栏右边的「试键盘」：图标加文字；屏窄或字大到标题放不下时只留图标。 */
+@Composable
+private fun TryKeyboardButton(label: String, onClick: () -> Unit) {
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val showLabel = configuration.screenWidthDp / LocalDensity.current.fontScale >= 340f
+    OutlinedButton(onClick, Modifier.padding(end = 8.dp).testTag("try-keyboard-button"),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
+        Icon(Icons.Default.Keyboard, if (showLabel) null else com.kingzcheung.xime.ui.i18n.tr(label), Modifier.size(20.dp))
+        if (showLabel) Text(label, Modifier.padding(start = 6.dp), maxLines = 1)
     }
 }
 
