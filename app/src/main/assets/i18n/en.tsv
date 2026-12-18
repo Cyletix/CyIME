@@ -2272,6 +2272,8 @@ settings-fold:语言键切换方式	=
 各布局	Layouts
 布局与符号	Layouts & symbols
 横竖屏分开记布局	Separate layouts for portrait and landscape
+符号键盘显示常用页	Show the Common page in the symbol keyboard
+关掉后打开符号键盘直接在最近一页	When off, the symbol keyboard opens on the Recent page
 标点上屏首选	Commit top candidate on punctuation
 输入成对符号	Type paired symbols
 数字后标点自动半角	Half-width punctuation after digits

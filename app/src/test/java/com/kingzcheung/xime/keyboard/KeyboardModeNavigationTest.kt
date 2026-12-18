@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.keyboard
 
+import com.kingzcheung.xime.data.SymbolData
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -42,6 +43,43 @@ class KeyboardModeNavigationTest {
         // 手机一排 6 个：第三排 ；… 书名号 ～，第四排方括号、单引号。
         assertEquals(listOf("；", "…", "《》", "《", "》", "～"), commonSymbolsFor("中文").subList(12, 18))
         assertEquals(listOf("【】", "【", "】", "‘’", "‘", "’"), commonSymbolsFor("中文").subList(18, 24))
+    }
+
+    /** #1179：「常用」页可以在设置里关掉。默认开（原样）；关掉后「最近」当第一页，固定分类照旧。 */
+    @Test fun symbolCategoriesShowCommonOnlyWhenEnabledAndRecentThenBecomesFirst() {
+        org.junit.Assert.assertTrue(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences().symbolCommonPage)
+        for (showCommon in listOf(true, false)) {
+            val categories = symbolDisplayCategories(showCommon, ownCommon = listOf("。"), textLabel = "中文",
+                recentSymbols = listOf("，"), japanese = false)
+            assertEquals(if (showCommon) "common" else "recentSymbols", categories.first().id)
+            assertEquals("recentSymbols", categories[if (showCommon) 1 else 0].id)
+            assertEquals(listOf("，"), categories.first { it.id == "recentSymbols" }.symbols)
+            assertEquals(SymbolData.categories.size + if (showCommon) 2 else 1, categories.size)
+            if (showCommon) assertEquals(listOf("。"), categories.first().symbols.take(1))
+            else assertTrue(categories.none { it.id == "common" })
+            // 固定分类原样跟在后面，不受开关影响。
+            assertEquals(SymbolData.categories, categories.takeLast(SymbolData.categories.size))
+        }
+    }
+
+    /** 自己填的「常用符号栏」排「常用」页最前面，自带的常用符号去掉重复接在后面（搬进纯函数后照旧）。 */
+    @Test fun symbolCategoriesPutOwnCommonFirstWithoutDuplicatingTheDefaults() {
+        for (label in listOf("中文", "ABC", "あいう")) {
+            val common = symbolDisplayCategories(showCommon = true, ownCommon = listOf("℃", "，"),
+                textLabel = label, recentSymbols = emptyList(), japanese = false).first()
+            assertEquals(listOf("℃", "，"), common.symbols.take(2))
+            assertEquals(common.symbols.size, common.symbols.distinct().size)
+            assertTrue(common.symbols.containsAll(commonSymbolsFor(label)))
+        }
+    }
+
+    /** 日文键盘「中」页改叫「全」（原有行为，搬进纯函数后照旧）。 */
+    @Test fun symbolCategoriesRenameTheChinesePageForJapanese() {
+        for (showCommon in listOf(true, false)) {
+            val categories = symbolDisplayCategories(showCommon, ownCommon = emptyList(), textLabel = "あいう",
+                recentSymbols = emptyList(), japanese = true)
+            assertEquals("全", categories.first { it.id == "punctuationSymbols" }.name)
+        }
     }
 
     @Test fun nestedSecondaryPagesNeverBecomeTheReturnDestination() {
