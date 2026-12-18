@@ -22,6 +22,13 @@ wubmut	-	0	submit
 ptpblen	-	0	problem
 dangreous	-	0	dangerous
 workd	-	0	world
+# 漏了空格的两个词：拆开（不再换成别的词，infact 不是 intact）
+statusquo	-	0	status quo
+thankyou	-	0	thank you
+infact	-	0	in fact
+noone	-	0	no one
+tothe	-	0	to the
+sofar	-	0	so far
 # 拼错成缩写的去撇号写法：换成带撇号的
 didnr	-	0	didn't
 Didnr	-	0	Didn't

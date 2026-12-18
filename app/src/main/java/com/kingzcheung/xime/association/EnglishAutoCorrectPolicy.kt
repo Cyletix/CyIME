@@ -23,6 +23,14 @@ internal object EnglishAutoCorrectPolicy {
      */
     const val MAX_PRIOR = 13.5
 
+    /**
+     * 拆开的连写词（thankyou → thank you）自动换时另加的代价（候选栏照引擎的排）：引擎只记漏空格 0.5，拆得出就常常领先。
+     * 12-18 实测 60 个连写词 + 2400 条 codespell 错拼：0 时连写 58/60、错拼新换错 2（forat → for at）挡掉对的 4；
+     * 1 时 57/60、新换错 1（adin → ad in）挡掉 2；2 时 54/60（itis、youare、noone 不换）、0、1；3 时 48/60。
+     * 原来拆词不参与：连写一个都不换，60 个里 16 个换成别的词（infact → intact、tothe → tithe、sofar → sofa）。
+     */
+    const val SPLIT_PENALTY = 1.0
+
     /** 首位领先次位至少这么多（nat）才换。 */
     const val AUTO_MARGIN = 1.0
 

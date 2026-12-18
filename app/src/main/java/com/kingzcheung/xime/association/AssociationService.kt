@@ -302,8 +302,13 @@ object AssociationService {
                 }
                 EnglishAutoCorrect.decide(context, extra, prefix, completions.sortedBy { it.score }, cased = cased)
             } else {
-                val scoredFixes = fixList.filter { ' ' !in it.word }.map {
-                    EnglishAutoCorrectPolicy.Candidate(WordLexicon.cased(it.word, prefix), it.edit + wordCost(it.word), it.kind, wordCost(it.word))
+                val scoredFixes = fixList.map {
+                    // 拆开的连写词（statusquo → status quo）当漏打一个空格（记 1，同漏打一个字母），能换上；
+                    // 分数用引擎的（两个词接着的代价，wordCost 算不了词组）再加 [EnglishAutoCorrectPolicy.SPLIT_PENALTY]。
+                    // 原来不进来，也就挡不住 infact → intact、tothe → tithe。
+                    if (' ' in it.word) EnglishAutoCorrectPolicy.Candidate(WordLexicon.cased(it.word, prefix),
+                        it.score + EnglishAutoCorrectPolicy.SPLIT_PENALTY, 1, it.score - it.edit)
+                    else EnglishAutoCorrectPolicy.Candidate(WordLexicon.cased(it.word, prefix), it.edit + wordCost(it.word), it.kind, wordCost(it.word))
                 }
                 val top = scoredFixes.minByOrNull { it.score }?.word?.lowercase()
                 // 首位改正自己的衍生词（submit → submitted、the → they）不当对手，免得挡住正确的改正。
