@@ -27,6 +27,9 @@ class LetterGeometry(
     /** 所有单个字母的键（含 ä ñ й），给不走引擎的纠错量距离用，见 [com.kingzcheung.xime.keyboard.LiveLetterKeys]。 */
     private val letterKeys = mutableMapOf<Char, LetterKeyRect>()
 
+    internal fun touch(letter: Char, x: Float, y: Float) =
+        com.kingzcheung.xime.keyboard.LetterTouch.resolve(keys, letter, x, y)
+
     /** [group]：这个键上的字母（合并键是整组，如 "as"），没有时按 [text]。 */
     fun place(text: String, rect: Rect, group: String? = null) {
         if (spelling != null) {
