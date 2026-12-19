@@ -14,6 +14,8 @@ data class RimeCandidate(
     val learned: Boolean = false,
     /** 纠错候选逐音节的“实际敲的=正确拼音”，非纠错为空；见 [CorrectionMarks]。 */
     val correction: String = "",
+    /** 同类多余的扩展候选（如第 2 个起的时间/日期格式、希腊字母大写）：不占候选栏顶条，只在展开页显示。 */
+    val expandedOnly: Boolean = false,
 )
 
 /**
@@ -761,7 +763,8 @@ class RimeEngine {
             rawCandidates.map { pair ->
                 RimeCandidate(
                     text = pair.getOrElse(0) { "" },
-                    comment = pair.getOrElse(1) { "" }
+                    comment = pair.getOrElse(1) { "" },
+                    expandedOnly = pair.getOrNull(2) == "1",
                 )
             }.toTypedArray()
         }
@@ -778,7 +781,8 @@ class RimeEngine {
             rawCandidates.map { pair ->
                 RimeCandidate(
                     text = pair.getOrElse(0) { "" },
-                    comment = pair.getOrElse(1) { "" }
+                    comment = pair.getOrElse(1) { "" },
+                    expandedOnly = pair.getOrNull(2) == "1",
                 )
             }.toTypedArray()
         }
@@ -873,8 +877,8 @@ class RimeEngine {
         // 长按改完局部后整句是一个已选的段，Rime 算整串都确认了：以前把整句当前缀再接大写原码（明天… + MUBG…），
         // 回车也上屏这串（12-06 平板 14 键）。这时按没确认显示整句的读音。
         val wholeEdited = input.isNotEmpty() && confirmedAt >= input.length && top != null && confirmedText == top.text
-        val confirmed = if (wholeEdited) 0 else confirmedAt
-        val prefix = if (wholeEdited) "" else confirmedText
+        val (confirmed, prefix) = if (wholeEdited) 0 to ""
+            else resolveMergedPreeditPrefix(preedit, confirmedAt, confirmedText)
         // 14 键双拼的首选读音是全拼，换成这个方案的双拼键才能和合并编码一一对上。
         fun readingOf(comment: String) =
             if (profile.scheme == com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN) doublePinyinReading(comment, schema) else comment
@@ -2731,7 +2735,9 @@ class RimeEngine {
         require(offset >= 0 && count in 1..64)
         if (revision == 0L || revision != candidateRevision.get() || !isInitialized ||
             !nativeHasSession() || nativeIsMaintaining()) return@locked null
-        nativeGetCandidateBatch(offset, count).map { pair -> RimeCandidate(pair[0], pair[1]) }
+        nativeGetCandidateBatch(offset, count).map { pair ->
+            RimeCandidate(pair[0], pair[1], expandedOnly = pair.getOrNull(2) == "1")
+        }
     }
 
     private external fun nativeGetCandidateBatch(offset: Int, count: Int): Array<Array<String>>
