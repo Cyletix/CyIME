@@ -56,6 +56,37 @@ internal val SIMPLIFIED_DICTIONARY_SCHEMES = setOf(
  * 方案名称/开关刷新与切换、T9 切离提交等逻辑。共享状态通过 service 引用访问。
  */
 internal class ImeSessionController(private val service: XimeInputMethodService) {
+    @Volatile private var omissionPublication: Any? = null
+    private var deferredContextRevision = 0L
+
+    internal fun onContextPredictionReady(revision: Long) {
+        service.mainHandler.post {
+            if (omissionPublication != null) {
+                deferredContextRevision = revision
+                return@post
+            }
+            val ui = service.uiState.value
+            if (service.isSecretEditor() || service.keyRouter.hasPendingCandidateCommit ||
+                service.candidateState.value.hasPrevPage) return@post
+            service.keyRouter.postRimeJob("context_prediction") {
+                if (omissionPublication != null) {
+                    onContextPredictionReady(revision)
+                    return@postRimeJob
+                }
+                if (service.uiState.value.inputSessionId != ui.inputSessionId ||
+                    service.keyRouter.hasPendingCandidateCommit) return@postRimeJob
+                val result = service.rimeEngine.refineContextResult(revision) ?: return@postRimeJob
+                val transformed = service.candidateTransform.transformFor(result)
+                withContext(Dispatchers.Main) {
+                    if (service.uiState.value.inputSessionId == ui.inputSessionId &&
+                        service.rimeEngine.currentCandidateRevision() == result.engineRevision)
+                        updateUIWithResult(result.copy(candidates = transformed?.candidates?.toTypedArray() ?: result.candidates),
+                            transformed?.actions.orEmpty(), updateInputBoxComposition = false)
+                }
+            }
+        }
+    }
+
     private var omissionJob: kotlinx.coroutines.Job? = null
     private var omissionRevision = 0L
     private val omissionPause = OmissionPause()
@@ -73,6 +104,12 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private fun scheduleOmission(ascii: Boolean) {
         val state = service.candidateState.value
         if (state.engineRevision == omissionRevision) return
+        // A completed pause lookup remains completed after a presentation-only reorder. An in-flight
+        // lookup still needs a fresh snapshot because its old candidate revision will be rejected.
+        if (omissionJob?.isActive != true && service.rimeEngine.refinedRevision(omissionRevision) == state.engineRevision) {
+            omissionRevision = state.engineRevision
+            return
+        }
         omissionRevision = state.engineRevision
         omissionJob?.cancel()
         omissionPause.onComposition(state.inputText.length, android.os.SystemClock.uptimeMillis())
@@ -103,21 +140,49 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 !state.hasSameSelectionSource(service.candidateState.value) || service.inputCommands.hasPendingCommands ||
                 !omissionPause.withinBudget(length, android.os.SystemClock.uptimeMillis()))
                 return@launch
-            var elapsedMs = -1L
-            val changed = withContext(service.keyProcessingDispatcher) {
-                val started = android.os.SystemClock.uptimeMillis()
-                service.rimeEngine.refineOmission(state.engineRevision).also {
-                    elapsedMs = android.os.SystemClock.uptimeMillis() - started
+            val publication = Any()
+            omissionPublication = publication
+            try {
+                var elapsedMs = -1L
+                val corrected = withContext(service.keyProcessingDispatcher) {
+                    val started = android.os.SystemClock.uptimeMillis()
+                    service.rimeEngine.refineOmissionResult(state.engineRevision).also {
+                        elapsedMs = android.os.SystemClock.uptimeMillis() - started
+                    }
                 }
-            }
-            if (elapsedMs >= 0) {
-                omissionPause.onRefined(length, elapsedMs, android.os.SystemClock.uptimeMillis())
-                if (KeyLatencyProbe.enabled) android.util.Log.d(KeyLatencyProbe.TAG, "refine len=$length ms=$elapsedMs changed=$changed")
-            }
-            if (changed && service.uiState.value.inputSessionId == ui.inputSessionId &&
-                service.candidateState.value.engineRevision == state.engineRevision) {
-                omissionRevision = state.engineRevision + 1
-                service.updateUI()
+                if (elapsedMs >= 0) {
+                    omissionPause.onRefined(length, elapsedMs, android.os.SystemClock.uptimeMillis())
+                    if (KeyLatencyProbe.enabled) android.util.Log.d(KeyLatencyProbe.TAG,
+                        "refine len=$length ms=$elapsedMs changed=${corrected != null}")
+                }
+                if (corrected == null) return@launch
+                // The native correction menu is intermediate. Keep the already displayed ranking
+                // until this exact menu is scored, fails or reaches the bounded fallback deadline.
+                val result = com.kingzcheung.xime.model.awaitContextRefinement(
+                    timeoutMs = 250L,
+                    completionVersion = { com.kingzcheung.xime.model.ContextPrediction.completionVersion },
+                    awaitCompletion = { com.kingzcheung.xime.model.ContextPrediction.awaitCompletionAfter(it) },
+                    state = { withContext(service.keyProcessingDispatcher) {
+                        service.rimeEngine.contextRankingState(corrected.engineRevision)
+                    } },
+                    finish = { expired -> withContext(service.keyProcessingDispatcher) {
+                        service.rimeEngine.finishOmissionPublication(corrected, expired)
+                    } },
+                ) ?: return@launch
+                val transformed = withContext(service.keyProcessingDispatcher) { service.candidateTransform.transformFor(result) }
+                if (service.uiState.value.inputSessionId == ui.inputSessionId &&
+                    service.rimeEngine.isCandidateRevisionCurrent(result.engineRevision)) {
+                    omissionRevision = result.engineRevision
+                    updateUIWithResult(result.copy(candidates = transformed?.candidates?.toTypedArray() ?: result.candidates),
+                        transformed?.actions.orEmpty(), updateInputBoxComposition = false)
+                }
+            } finally {
+                if (omissionPublication === publication) {
+                    omissionPublication = null
+                    val ready = deferredContextRevision
+                    deferredContextRevision = 0L
+                    if (ready > 0) onContextPredictionReady(ready)
+                }
             }
         }
     }

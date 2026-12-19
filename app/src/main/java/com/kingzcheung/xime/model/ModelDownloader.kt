@@ -162,61 +162,79 @@ object ModelDownloader {
         onProgress: (ModelDownloadState) -> Unit
     ) {
         val totalFiles = files.size
+        val totalBytes = if (files.all { it.sizeBytes > 0 }) files.sumOf { it.sizeBytes } else -1L
+        var completedBytes = 0L
 
         files.forEachIndexed { index, file ->
             FileLogger.i(TAG, "Downloading ${file.name} (${index + 1}/$totalFiles)")
             val target = modelDownloadFile(targetDir, file.name)
-            val urls = DownloadMirrors.candidates(context, file.downloadUrl, file.mirrors)
-            if (urls.isEmpty()) throw IOException("缺少下载地址：${file.name}")
-            val modelsRoot = ModelStorage.getModelsRoot(context)
-            var lastError: Exception? = null
-            // 慢线路先跳过、排到最后再试：只按地区排序时，一条能连上但很慢的线路会一直下到底，不会换到快的。
-            val pending = ArrayDeque(urls)
-            val slow = ArrayDeque<String>()
-            // 有进展的中断（断网、超时）不算这条线路失败，接着续；没进展才换下一条。防止网一直抖时死循环，续传次数有上限。
-            var resumes = 0
-            while (pending.isNotEmpty() || slow.isNotEmpty()) {
-                val url = pending.removeFirstOrNull() ?: slow.removeFirst()
-                currentCoroutineContext().ensureActive()
-                // 有 sha256 时各线路共用一份 .part（同一个文件），没有时每条线路一份。
-                val partial = PartialDownloads.partialFile(modelsRoot, file.sha256, url)
-                var written = 0L
+            val report: (Float) -> Unit = { fraction ->
+                val overall = if (totalBytes > 0)
+                    ((completedBytes + file.sizeBytes * fraction) / totalBytes).toFloat()
+                else (index.toFloat() + fraction) / totalFiles
+                onProgress(ModelDownloadState.Downloading(overall.coerceIn(0f, 1f),
+                    completedBytes + (file.sizeBytes.coerceAtLeast(0) * fraction).toLong(), totalBytes))
+            }
+            if (file.parts.isEmpty()) {
+                downloadPinnedFile(context, file, target, report)
+            } else {
+                downloadMultipartModelFile(file, target, download = { part, destination, callback ->
+                    downloadPinnedFile(context, ModelFile(file.name, part.downloadUrl, part.sha256,
+                        part.sizeBytes, part.mirrors), destination, callback)
+                }, progress = report, modelsRoot = ModelStorage.getModelsRoot(context))
+            }
+            completedBytes += file.sizeBytes.coerceAtLeast(0)
+        }
+    }
+
+    private suspend fun downloadPinnedFile(context: Context, file: ModelFile, target: File, report: (Float) -> Unit) {
+        val urls = DownloadMirrors.candidates(context, file.downloadUrl, file.mirrors)
+        if (urls.isEmpty()) throw IOException("缺少下载地址：${file.name}")
+        val modelsRoot = ModelStorage.getModelsRoot(context)
+        var lastError: Exception? = null
+        // 慢线路先跳过、排到最后再试：只按地区排序时，一条能连上但很慢的线路会一直下到底，不会换到快的。
+        val pending = ArrayDeque(urls)
+        val slow = ArrayDeque<String>()
+        // 有进展的中断（断网、超时）不算这条线路失败，接着续；没进展才换下一条。防止网一直抖时死循环，续传次数有上限。
+        var resumes = 0
+        while (pending.isNotEmpty() || slow.isNotEmpty()) {
+            val url = pending.removeFirstOrNull() ?: slow.removeFirst()
+            currentCoroutineContext().ensureActive()
+            // 有 sha256 时各线路共用一份 .part（同一个文件），没有时每条线路一份。
+            val partial = PartialDownloads.partialFile(modelsRoot, file.sha256, url)
+            var written = 0L
+            try {
+                written = downloadSingleFile(url, partial, file.sizeBytes, skipIfSlow = pending.isNotEmpty(), onProgress = report)
+                // 换线路的前提是内容一致：每条线路下载完都按目录哈希校验。
                 try {
-                    written = downloadSingleFile(url, partial, file.sizeBytes, skipIfSlow = pending.isNotEmpty()) { fileProgress ->
-                        val overall = (index.toFloat() + fileProgress) / totalFiles
-                        onProgress(ModelDownloadState.Downloading(overall, 0, -1))
-                    }
-                    // 换线路的前提是内容一致：每条线路下载完都按目录哈希校验。
-                    try {
-                        verifyModelDigest(partial, file.sha256)
-                    } catch (e: IOException) {
-                        partial.delete() // 内容坏了，续不了，下次从头下
-                        throw e
-                    }
-                    PartialDownloads.promote(partial, target)
-                    lastError = null
-                    break
-                } catch (e: CancellationException) {
-                    // 取消（或进程被杀）时留着 .part，下次点下载接着下。
+                    verifyModelDigest(partial, file.sha256)
+                } catch (e: IOException) {
+                    partial.delete() // 内容坏了，续不了，下次从头下
                     throw e
-                } catch (e: SlowRouteException) {
-                    FileLogger.w(TAG, "${file.name} 从 $url 下载太慢（${e.message}），先换下一条线路，已下的部分留着续传")
-                    slow.addLast(url)
-                } catch (e: Exception) {
-                    if (e is ResumableInterruption) written = e.written
-                    lastError = e
-                    if (written > 0 && resumes < MAX_RESUMES) {
-                        resumes++
-                        FileLogger.w(TAG, "${file.name} 从 $url 下了 ${written / 1024} KB 后中断（${e.message}），接着续传")
-                        delay(RESUME_DELAY_MS)
-                        pending.addFirst(url)
-                    } else {
-                        FileLogger.w(TAG, "${file.name} 从 $url 下载失败，尝试下一条线路：${e.message}")
-                    }
+                }
+                if (partial != target) PartialDownloads.promote(partial, target)
+                lastError = null
+                break
+            } catch (e: CancellationException) {
+                // 取消（或进程被杀）时留着 .part，下次点下载接着下。
+                throw e
+            } catch (e: SlowRouteException) {
+                FileLogger.w(TAG, "${file.name} 从 $url 下载太慢（${e.message}），先换下一条线路，已下的部分留着续传")
+                slow.addLast(url)
+            } catch (e: Exception) {
+                if (e is ResumableInterruption) written = e.written
+                lastError = e
+                if (written > 0 && resumes < MAX_RESUMES) {
+                    resumes++
+                    FileLogger.w(TAG, "${file.name} 从 $url 下了 ${written / 1024} KB 后中断（${e.message}），接着续传")
+                    delay(RESUME_DELAY_MS)
+                    pending.addFirst(url)
+                } else {
+                    FileLogger.w(TAG, "${file.name} 从 $url 下载失败，尝试下一条线路：${e.message}")
                 }
             }
-            lastError?.let { throw it }
         }
+        lastError?.let { throw it }
     }
 
     /** 从 [partial] 现有长度接着下；返回本次新写入的字节数。中途断了抛 [ResumableInterruption]，带上已写字节数。 */
@@ -369,11 +387,12 @@ object ModelDownloader {
 
     suspend fun getDownloadSize(modelInfo: ModelInfo, version: ModelVersion? = null): Long {
         val target = version ?: modelInfo.resolvedVersion()
+        if (target != null && target.archiveUrl == null && target.files.isNotEmpty() && target.files.all { it.sizeBytes > 0 })
+            return target.files.sumOf { it.sizeBytes }
         val url = target?.archiveUrl ?: target?.files?.firstOrNull()?.downloadUrl ?: return -1
         return try {
             val request = modelDownloadRequest(url).head().build()
-            val response = client.newCall(request).execute()
-            response.body?.contentLength() ?: -1
+            client.newCall(request).execute().use { response -> response.body?.contentLength() ?: -1L }
         } catch (e: Exception) {
             -1
         }
