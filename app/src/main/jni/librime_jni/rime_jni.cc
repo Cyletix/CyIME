@@ -21,6 +21,7 @@
 #include "candidate_learning.h"
 #include "candidate_policy.h"
 #include "candidate_pins.h"
+#include <initial_history.h>
 #include "emoji_limit.h"
 #include "portable_user_db.h"
 #include "jni_text.h"
@@ -3258,6 +3259,16 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeGetInput(
     jobject thiz
 ) {
     return env->NewStringUTF(Rime::Instance().getInput());
+}
+
+// Only the keyboard's explicit selection path contributes an initial-code vote.
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativePickCandidate(
+    JNIEnv*, jobject, jint index, jboolean global) {
+    cyime::InitialPick pick;
+    auto& engine = Rime::Instance();
+    return (global ? engine.selectCandidateByGlobalIndex(index) : engine.selectCandidate(index))
+            ? JNI_TRUE : JNI_FALSE;
 }
 
 // 选择候选词

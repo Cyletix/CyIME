@@ -1498,7 +1498,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         engine.applyPinyinEdit(before.input, choice.input, choice.caret, expectedSchema = before.schema)
                 }
             },
-            selectCandidate = { actual, revision -> engine.selectCandidateAtRevision(actual, revision) },
+            selectCandidate = { actual, revision -> engine.selectCandidateAtRevision(actual, revision, explicitChoice = false) },
             refresh = { engine.readQueuedResult()?.let { sendTransformedResult(it) } },
         )
     }
@@ -2668,7 +2668,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         val actions = service.candidateState.value.candidateActions
                         val digitIndex = key[0] - '1'
                         if (actions.isNotEmpty() && digitIndex < service.candidateState.value.candidates.size) {
-                            selectCandidateAsync(digitIndex)
+                            selectCandidateAsync(digitIndex, explicitChoice = true)
                             return@command
                         }
                     }
@@ -3046,7 +3046,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     selectCandidateGlobalAsync(snapshot.expandedGlobalIndices[decision.index], snapshot.state)
                     withEditor { publishHardwareCandidateSelection() }
                 } else {
-                    selectCandidateAsync(snapshot.windowStart + decision.index, snapshot = snapshot.state)
+                    selectCandidateAsync(snapshot.windowStart + decision.index, snapshot = snapshot.state, explicitChoice = true)
                     withEditor { publishHardwareCandidateSelection() }
                 }
             }
@@ -3867,7 +3867,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
 
     suspend fun selectCandidateAsync(index: Int, expandedCandidate: RimeCandidate? = null,
-        snapshot: CandidateState = service.candidateState.value, fromTap: Boolean = false) {
+        snapshot: CandidateState = service.candidateState.value, fromTap: Boolean = false, explicitChoice: Boolean = fromTap) {
         InputCommandOwner.requireOwner().requireCurrent(service.inputReadiness, service.uiState.value.inputSessionId)
         if (usesDirectFieldInput) return
         if (hasPendingCandidateCommit) return
@@ -3983,7 +3983,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             } else {
                 index
             }
-            service.rimeEngine.selectCandidateAtRevision(rimeIndex, snapshot.engineRevision) ?: return
+            service.rimeEngine.selectCandidateAtRevision(rimeIndex, snapshot.engineRevision, explicitChoice = explicitChoice) ?: return
         }
         val glideEntry = service.candidateTransform.glideAlternatives.entry
         service.candidateTransform.glideAlternatives.clear()
@@ -4432,7 +4432,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val word = state.candidates.getOrNull(index) ?: return@postRimeJob
             val english = shiftSelectionEnglish(word, com.kingzcheung.xime.gloss.CandidateGlossary::englishFor)
             if (english != null) commitPreparedText(english, isT9Schema(service.uiState.value.currentSchemaId))
-            else selectCandidateAsync(index, snapshot = state)
+            else selectCandidateAsync(index, snapshot = state, explicitChoice = true)
         }
         return true
     }

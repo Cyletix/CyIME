@@ -975,7 +975,7 @@ class RimeEngine {
     fun selectCandidateByGlobalIndex(index: Int): Boolean {
         return tryMutating(false) {
             if (!nativeHasSession()) return@tryMutating false
-            nativeSelectCandidateByGlobalIndex(index)
+            nativePickCandidate(index, true)
         }
     }
 
@@ -1875,6 +1875,7 @@ class RimeEngine {
     private external fun nativeGetInput(): String?
     private external fun nativeGetComposition(): RimeComposition
     private external fun nativeSelectCandidate(index: Int): Boolean
+    private external fun nativePickCandidate(index: Int, global: Boolean): Boolean
     private external fun nativeSelectCandidateByGlobalIndex(index: Int): Boolean
     private external fun nativeDeleteCandidateOnCurrentPage(index: Int): Boolean
     private external fun nativeDeleteCandidateByGlobalIndex(index: Int): Boolean
@@ -2193,9 +2194,14 @@ class RimeEngine {
 
     /** Validate identity and consume this selection's commit while holding the same lock. */
     @androidx.annotation.WorkerThread
-    internal fun selectCandidateAtRevision(index: Int, revision: Long, global: Boolean = false): RimeProcessResult? = locked {
+    internal fun selectCandidateAtRevision(index: Int, revision: Long, global: Boolean = false,
+                                           explicitChoice: Boolean = true): RimeProcessResult? = locked {
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
-        val selected = if (global) nativeSelectCandidateByGlobalIndex(index) else nativeSelectCandidate(index)
+        val selected = when {
+            explicitChoice && !learningOff -> nativePickCandidate(index, global)
+            global -> nativeSelectCandidateByGlobalIndex(index)
+            else -> nativeSelectCandidate(index)
+        }
         // Context::Select rejects a missing candidate before changing the composition.
         if (!selected) return@locked null
         candidateRevision.incrementAndGet()
