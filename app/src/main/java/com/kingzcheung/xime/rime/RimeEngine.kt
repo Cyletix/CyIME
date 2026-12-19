@@ -383,7 +383,7 @@ class RimeEngine {
             // 抬手时会再读一遍上文，和这里的对不上就撤掉重算，候选不会因为先算而变。
             if (nativeGetInput().isNullOrEmpty()) {
                 t9LeftContext = leftContext
-                nativeSetT9LeftContext(leftContext)
+                setCompositionContext(leftContext)
                 keySpeculation.begin(keycode, firstKeyTag(neighbors, leftContext))
             } else keySpeculation.begin(keycode, neighbors)
         }
@@ -406,7 +406,7 @@ class RimeEngine {
             if (!nativeCanSpeculatePinyinKey(keycode)) return@locked false
             if (nativeGetInput().isNullOrEmpty()) {
                 t9LeftContext = leftContext
-                nativeSetT9LeftContext(leftContext)
+                setCompositionContext(leftContext)
                 t9Speculation.begin(keycode, firstKeyTag(T9_SPECULATION_TAG, leftContext))
             } else t9Speculation.begin(keycode, T9_SPECULATION_TAG)
         }
@@ -709,7 +709,7 @@ class RimeEngine {
         if (isInitialized && nativeHasSession() && nativeGetInput().isNullOrEmpty() &&
             nativeT9GetRemainingDigits().isNullOrEmpty()) {
             t9LeftContext = leftContext
-            nativeSetT9LeftContext(leftContext)
+            setCompositionContext(leftContext)
         }
         processKeyAndGetResult(keycode, mask)
     }
@@ -975,7 +975,7 @@ class RimeEngine {
     fun selectCandidateByGlobalIndex(index: Int): Boolean {
         return tryMutating(false) {
             if (!nativeHasSession()) return@tryMutating false
-            nativeSelectCandidateByGlobalIndex(index)
+            nativePickCandidate(index, true)
         }
     }
 
@@ -1361,6 +1361,7 @@ class RimeEngine {
     /** 无痕：引擎不从上屏学习；会话重建后由原生层自动补设。 */
     fun setIncognito(on: Boolean) = locked {
         learningOff = on
+        if (on) clearSegmentChoices()
         nativeSetIncognito(on)
     }
 
@@ -1461,7 +1462,7 @@ class RimeEngine {
             // 14 键停手后拼整句会把九键最后上屏的那句当成上文。换方案就清掉，九键下次开始组词会重新设。
             if (switched && t9LeftContext != null) {
                 t9LeftContext = null
-                nativeSetT9LeftContext(null)
+                setCompositionContext(null)
             }
             if (!switched) {
                 // 常见于方案未部署（不在 schema_list，如老版本升级残留）：
@@ -1874,6 +1875,7 @@ class RimeEngine {
     private external fun nativeGetInput(): String?
     private external fun nativeGetComposition(): RimeComposition
     private external fun nativeSelectCandidate(index: Int): Boolean
+    private external fun nativePickCandidate(index: Int, global: Boolean): Boolean
     private external fun nativeSelectCandidateByGlobalIndex(index: Int): Boolean
     private external fun nativeDeleteCandidateOnCurrentPage(index: Int): Boolean
     private external fun nativeDeleteCandidateByGlobalIndex(index: Int): Boolean
@@ -1902,6 +1904,45 @@ class RimeEngine {
     private external fun nativeIsAsciiMode(): Boolean
     private external fun nativeSetOption(option: String, value: Boolean)
     private external fun nativeSetNeighborMap(encoded: String)
+    // Read the in-memory preferences once per composition, including first-key speculation.
+    private fun continuationChoices(text: String?): String? = if (learningOff) null else
+        com.kingzcheung.xime.association.AssociationManager.compositionChoices(text).takeIf { it.isNotEmpty() }
+            ?.joinToString("\n", prefix = "\n", postfix = "\n") { it.text }
+
+    private var hasSegmentChoices = false
+
+    private fun clearSegmentChoices() {
+        if (!hasSegmentChoices) return
+        nativeSetSegmentChoices(null, null)
+        hasSegmentChoices = false
+    }
+
+    private fun setCompositionContext(text: String?) {
+        clearSegmentChoices()
+        nativeSetContextChoices(continuationChoices(text))
+        nativeSetT9LeftContext(text?.takeLast(16))
+    }
+
+    // The editor still contains the original left context. Rime's selected segments
+    // are provisional: use them for this menu only, never append them to commit history.
+    private fun refreshSegmentChoices() {
+        val left = t9LeftContext ?: return
+        if (learningOff || nativeGetInput().isNullOrEmpty() || nativeIsAsciiMode()) return
+        val snapshot = nativePinyinEditSnapshot()
+        val input = snapshot.getOrNull(0) ?: return
+        val confirmedEnd = snapshot.getOrNull(2)?.toIntOrNull() ?: return
+        val confirmed = snapshot.getOrNull(3).orEmpty()
+        if (confirmed.isEmpty() || confirmedEnd !in 1 until input.length ||
+            snapshot.getOrNull(1)?.toIntOrNull() != input.length ||
+            input.any { it !in 'a'..'z' && it != '\'' }) return
+        val choices = continuationChoices(left + confirmed) ?: return clearSegmentChoices()
+        nativeSetSegmentChoices(confirmed, choices)
+        hasSegmentChoices = true
+        nativeRefreshComposition()
+    }
+
+    private external fun nativeSetSegmentChoices(confirmed: String?, choices: String?)
+    private external fun nativeSetContextChoices(choices: String?)
     private external fun nativeSetT9LeftContext(text: String?)
     private external fun nativeGetOption(option: String): Boolean
     private external fun nativeSwitchSchema(schemaId: String): Boolean
@@ -2100,14 +2141,14 @@ class RimeEngine {
         if (keycode != 0xff08 && nativeGetInput().isNullOrEmpty() && nativeT9GetRemainingDigits().isNullOrEmpty()) {
             // A new composition: committed text before it is the phrase model's history.
             t9LeftContext = leftContext
-            nativeSetT9LeftContext(leftContext)
+            setCompositionContext(leftContext)
         }
         val processed = processQueuedT9Key(keycode)
         val undone = if (keycode == 0xff08) nativeT9GetAndConsumeUndoneRightCommitCount() else 0
         if (undone > 0 && t9LeftContext != null) {
             // An undone partial commit is no longer history; fall back to an unknown context.
             t9LeftContext = null
-            nativeSetT9LeftContext(null)
+            setCompositionContext(null)
         }
         T9KeyResult(withDisplayPreedit(nativeGetProcessResult(processed)), before, undone)
     }
@@ -2134,7 +2175,7 @@ class RimeEngine {
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
         candidateRevision.incrementAndGet()
         // A partial choice becomes history for the remaining digits (ignored after a full commit).
-        if (text != null) t9LeftContext?.let { t9LeftContext = it + text; nativeSetT9LeftContext(it + text) }
+        if (text != null) t9LeftContext?.let { t9LeftContext = it + text; setCompositionContext(it + text) }
         val before = nativeGetInput().orEmpty()
         val caretKeys = nativePinyinEditSnapshot().getOrNull(1)?.toIntOrNull()
             ?.takeIf { it < before.length }?.let { codeKeysBefore(before, it) }
@@ -2153,14 +2194,20 @@ class RimeEngine {
 
     /** Validate identity and consume this selection's commit while holding the same lock. */
     @androidx.annotation.WorkerThread
-    internal fun selectCandidateAtRevision(index: Int, revision: Long, global: Boolean = false): RimeProcessResult? = locked {
+    internal fun selectCandidateAtRevision(index: Int, revision: Long, global: Boolean = false,
+                                           explicitChoice: Boolean = true): RimeProcessResult? = locked {
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
-        val selected = if (global) nativeSelectCandidateByGlobalIndex(index) else nativeSelectCandidate(index)
+        val selected = when {
+            explicitChoice && !learningOff -> nativePickCandidate(index, global)
+            global -> nativeSelectCandidateByGlobalIndex(index)
+            else -> nativeSelectCandidate(index)
+        }
         // Context::Select rejects a missing candidate before changing the composition.
         if (!selected) return@locked null
         candidateRevision.incrementAndGet()
         val caret = reselectCaret.also { reselectCaret = -1 }
         if (caret > 0) resumeCaretAfterPartialReselect(caret, reselectInput)
+        else refreshSegmentChoices()
         withDisplayPreedit(nativeGetProcessResult(true))
     }
 

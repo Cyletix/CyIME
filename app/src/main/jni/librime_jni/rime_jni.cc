@@ -21,6 +21,7 @@
 #include "candidate_learning.h"
 #include "candidate_policy.h"
 #include "candidate_pins.h"
+#include <initial_history.h>
 #include "emoji_limit.h"
 #include "portable_user_db.h"
 #include "jni_text.h"
@@ -1341,7 +1342,7 @@ public:
     }
 
     // Whether the current schema's translator dictionary has this text (its reverse lookup table).
-    bool inSystemDictionary(const std::string& text) {
+    bool inSystemDictionary(const std::string& text, std::string* readings = nullptr) {
         char schema_id[256] = {0};
         if (!rime || !session_id_ || !rime->get_current_schema(session_id_, schema_id, sizeof(schema_id))) return false;
         if (system_dict_schema_ != schema_id) {
@@ -1360,7 +1361,7 @@ public:
             }
         }
         std::string code;
-        return system_dict_ && system_dict_->ReverseLookup(text, &code);
+        return system_dict_ && system_dict_->ReverseLookup(text, readings ? readings : &code);
     }
     std::string system_dict_schema_;
     std::unique_ptr<rime::ReverseLookupDictionary> system_dict_;
@@ -2339,6 +2340,24 @@ public:
         if (std::string(existing) != value) rime->set_property(session_id_, "cyime_neighbors", value);
     }
 
+    void setSegmentChoices(const std::string& confirmed, const std::string& choices) {
+        if (!rime || !session_id_) return;
+        rime->set_property(session_id_, "cyime_segment_text", confirmed.c_str());
+        rime->set_property(session_id_, "cyime_segment_choices", choices.c_str());
+    }
+
+    void setContextChoices(const std::string& choices) {
+        if (!rime || !session_id_) return;
+        // The bundled full-pinyin dictionary knows all the readings of a single character.
+        // No hint for other schemes, missing entries or multiple competing continuations.
+        std::string readings;
+        if (choices.size() > 2 && choices.find('\n', 1) == choices.size() - 1 &&
+            getCurrentSchema() == "rime_ice")
+            inSystemDictionary(choices.substr(1, choices.size() - 2), &readings);
+        rime->set_property(session_id_, "cyime_context_readings", readings.c_str());
+        rime->set_property(session_id_, "cyime_context_choices", choices.c_str());
+    }
+
     // 组词前已上屏的文字（"\x1e" + 文字），九键词组模型用作第一个词的上文；空串表示未知。
     void setT9LeftContext(const std::string& value) {
         if (!rime || !session_id_) return;
@@ -3242,6 +3261,16 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeGetInput(
     return env->NewStringUTF(Rime::Instance().getInput());
 }
 
+// Only the keyboard's explicit selection path contributes an initial-code vote.
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativePickCandidate(
+    JNIEnv*, jobject, jint index, jboolean global) {
+    cyime::InitialPick pick;
+    auto& engine = Rime::Instance();
+    return (global ? engine.selectCandidateByGlobalIndex(index) : engine.selectCandidate(index))
+            ? JNI_TRUE : JNI_FALSE;
+}
+
 // 选择候选词
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeSelectCandidate(
@@ -4107,6 +4136,18 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetNeighborMap(JNIEnv* env, jobj
     if (!encoded) return;
     Rime::Instance().setNeighborMap(encoded);
     env->ReleaseStringUTFChars(value, encoded);
+}
+
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetSegmentChoices(
+        JNIEnv* env, jobject, jstring confirmed, jstring choices) {
+    Rime::Instance().setSegmentChoices(confirmed ? CandidateUtf8(env, confirmed) : std::string(),
+                                       choices ? CandidateUtf8(env, choices) : std::string());
+}
+
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetContextChoices(JNIEnv* env, jobject, jstring choices) {
+    Rime::Instance().setContextChoices(choices ? CandidateUtf8(env, choices) : std::string());
 }
 
 // 组词前已上屏的文字；null 表示未知（不提供上文）。
