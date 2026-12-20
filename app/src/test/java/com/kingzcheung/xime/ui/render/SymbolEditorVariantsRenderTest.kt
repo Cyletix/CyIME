@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -50,11 +51,20 @@ class SymbolEditorVariantsRenderTest {
         crop.recycle(); bitmap.recycle()
     }
 
-    /** 第一次要读配置、装字体，GitHub 的机器上 10 秒不够（#1190）；条件一满足就往下走，等得长不会放过错误。 */
-    private fun waitForVariant(variant: CornerVariant) = rule.waitUntil(60_000) {
-        rule.onAllNodesWithText(variant.label, substring = true).fetchSemanticsNodes().isNotEmpty() &&
-            rule.onAllNodesWithTag("symbol-row-input").fetchSemanticsNodes().isNotEmpty() &&
-            runCatching { rule.onNodeWithTag("symbol-row-input").assertIsEnabled() }.isSuccess
+    /** 等到编辑的是 [variant] 这一套并且读完。等不到时说清楚停在哪（#1190：GitHub 的机器上第一次就等不到，本机没有）。 */
+    private fun waitForVariant(variant: CornerVariant) {
+        fun shown() = rule.onAllNodesWithText(variant.label, substring = true).fetchSemanticsNodes().isNotEmpty()
+        fun button() = rule.onAllNodesWithTag("symbol-row-input").fetchSemanticsNodes().firstOrNull()
+        fun enabled() = button()?.config?.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == false
+        try { rule.waitUntil(20_000) { shown() && enabled() } }
+        catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+            val now = rule.onAllNodesWithTag("symbol-variant").fetchSemanticsNodes().joinToString {
+                it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).toString() }
+            val app = rule.activity
+            throw AssertionError("等不到「${variant.label}」：页面写着 $now，整排输入按钮 ${if (button() == null) "没有" else if (enabled()) "能点" else "灰着（没读完）"}，" +
+                "数字行 ${SettingsPreferences.isNumberRowEnabled(app)}，上角标 ${SettingsPreferences.isSwipeUpHintsEnabled(app)}，" +
+                "下角标 ${SettingsPreferences.isSwipeDownHintsEnabled(app)}", timeout)
+        }
     }
 
     @Test fun switchesPickTheLayoutAndEditsStayInIt() {
