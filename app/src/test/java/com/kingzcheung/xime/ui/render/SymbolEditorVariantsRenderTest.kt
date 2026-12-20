@@ -19,6 +19,7 @@ import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.QwertySwipeSymbols
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.settings.QwertySymbolEditor
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,7 +62,7 @@ class SymbolEditorVariantsRenderTest {
 
     /** 负责刷新页面的几个刷新器各是什么状态：停了、出错退出了，还是有活没干。 */
     private fun recomposers(): String = androidx.compose.runtime.Recomposer.runningRecomposers.value.joinToString("；") {
-        "${it.state.value} 有活 ${it.hasPendingWork} 刷新过 ${it.changeCount} 次" }.ifEmpty { "没有" } +
+        "${kotlinx.coroutines.runBlocking { it.state.first() }} 有活 ${it.hasPendingWork} 刷新过 ${it.changeCount} 次" }.ifEmpty { "没有" } +
         "，界面所在窗口 ${rule.activity.lifecycle.currentState}"
 
     /** 页面读取时做的几步，在这里各做一遍：哪一步抛异常、哪一步慢，后台线程池还接不接活。 */
