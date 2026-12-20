@@ -34,6 +34,8 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     private var pendingAnchor: Int? = null
     private var pendingFrom: Int = 0
     private var pendingAt: Long = 0
+    /** 这个输入框不收反向选区，见 [hostKeepsDirection]。 */
+    private var reverseIgnored = false
     // 拖动移光标（[moveWithFeedback]）时读一次输入框文字，之后每格按这份文字算位置、只发 setSelection。
     // 原来每格都向宿主要一次全文（阻塞等宿主主线程），B 站放视频时一次约 130 ms，滑几格就落后半秒（用户 10-31）。
     // 拖动中文字不变；宿主报来的选区不是自己设的（打了字、宿主自己改了）、换了输入框、做了别的编辑操作或停顿过久就丢掉重读。
@@ -183,6 +185,7 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     private fun bind(ic: InputConnection) {
         if (connection !== ic) {
             connection = ic
+            reverseIgnored = false
             resetSelection()
             dropDragText()
             reportedStart = null
@@ -451,7 +454,7 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
             if (selecting) syncSelection(extracted)
             val position = if (selecting) active!! else if (backwards) start else end
             if (guardEdge && atDocumentEdge(ic, position, start, end, backwards)) return false
-            if (selecting && active!! < anchor!!) return moveLeftActiveEnd(ic, key, extracted)
+            if (selecting && active!! < anchor!! && !hostKeepsDirection(ic, extracted)) return moveLeftActiveEnd(ic, key, extracted)
         } else if (guardEdge) {
             val adjacent = runCatching {
                 if (backwards) ic.getTextBeforeCursor(1, 0) else ic.getTextAfterCursor(1, 0)
@@ -461,7 +464,22 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         return sendKeyPair(ic, key, selecting)
     }
 
-    /** 活动端在锚点左边：折叠到活动端，发不带 Shift 的键，宿主报来新位置时由 [observeSelection] 接回锚点。 */
+    /**
+     * 往左、往上选时，宿主记不记得哪一头在动。普通 EditText 记得（自己报的选区就是右、左），按住 Shift 直接发键就对，
+     * 不用先折叠再接回来；折叠那一下选区会消失，长按连续走时一直闪，宿主回报慢了选区还会丢（#1158）。
+     * 选区是自己按小、大顺序设的就照方向重设一次再读回来看；不收反向选区的（WebView）记下来，这个输入框里不再试。
+     */
+    private fun hostKeepsDirection(ic: InputConnection, extracted: ExtractedText): Boolean {
+        if (extracted.selectionStart > extracted.selectionEnd) return true
+        if (reverseIgnored) return false
+        val kept = runCatching { ic.setSelection(anchor!!, active!!) }.getOrDefault(false) && freshSnapshot(ic)?.let {
+            it.startOffset + it.selectionStart == anchor && it.startOffset + it.selectionEnd == active
+        } == true
+        if (!kept) reverseIgnored = true
+        return kept
+    }
+
+    /** 活动端在锚点左边、宿主又不记方向：折叠到活动端，发不带 Shift 的键，宿主报来新位置时由 [observeSelection] 接回锚点。 */
     private fun moveLeftActiveEnd(ic: InputConnection, key: Int, extracted: ExtractedText): Boolean {
         val from = active!!
         val local = from - extracted.startOffset
