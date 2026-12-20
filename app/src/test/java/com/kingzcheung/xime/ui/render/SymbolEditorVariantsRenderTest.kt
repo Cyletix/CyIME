@@ -85,8 +85,7 @@ class SymbolEditorVariantsRenderTest {
         fun button() = rule.onAllNodesWithTag("symbol-row-input").fetchSemanticsNodes().firstOrNull()
         fun enabled() = button()?.config?.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == false
         var rounds = 0
-        // 页面在后台读完再写状态。手机上「状态变了」的通知由系统主线程送出；同一个进程里连跑几十个界面测试后，
-        // 那条线程属于前面已经结束的测试，通知送不到，页面就一直灰着（只跑这一个测试时没有这个问题）。这里自己送。
+        // 有时等不到，原因还没找到：12-20 以为是「状态变了」的通知没送到，自己送了以后同一份代码仍一次过、一次不过。
         try { rule.waitUntil(20_000) {
             rounds++; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); shown() && enabled() } }
         catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
@@ -96,7 +95,7 @@ class SymbolEditorVariantsRenderTest {
             val text = "页面写着 $now，整排输入按钮 ${if (button() == null) "没有" else if (enabled()) "能点" else "灰着（没读完）"}"
             throw AssertionError("等不到「${variant.label}」：$text，" +
                 "数字行 ${SettingsPreferences.isNumberRowEnabled(app)}，上角标 ${SettingsPreferences.isSwipeUpHintsEnabled(app)}，" +
-                "下角标 ${SettingsPreferences.isSwipeDownHintsEnabled(app)}。看了 $rounds 次，测试时钟 ${rule.mainClock.currentTime}。后台线程：${workers()}。逐步重做：${probe(app)}", timeout)
+                "下角标 ${SettingsPreferences.isSwipeDownHintsEnabled(app)}。看了 $rounds 次，测试时钟 ${rule.mainClock.currentTime}。页面日志：${org.robolectric.shadows.ShadowLog.getLogsForTag("SymbolEditor").joinToString { it.msg + (it.throwable?.let { e -> " " + e.stackTraceToString().take(600) } ?: "") }.ifEmpty { "没有" }}。后台线程：${workers()}。逐步重做：${probe(app)}", timeout)
         }
     }
 

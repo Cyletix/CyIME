@@ -38,6 +38,8 @@ import com.kingzcheung.xime.ui.keyboard.rememberSwipeHintsEnabled
 import com.kingzcheung.xime.ui.keyboard.SideSymbolTarget
 import com.kingzcheung.xime.ui.keyboard.SymbolInputMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -129,7 +131,13 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     LaunchedEffect(english, merged, variant, reload) {
         loaded = false
         // 一次读完再一起更新：原来分三段在后台和界面之间来回切，页面要多刷新两次，中途还有「换了键盘、符号还是上一套」的样子。
-        val read = withContext(Dispatchers.IO) { readSymbolEditor(context, english, merged, variant) }
+        // 读取失败时页面会一直灰着，而且没有任何提示（#1190 的测试就停在这里）：写明原因，再读一次。
+        suspend fun read() = withContext(Dispatchers.IO) { readSymbolEditor(context, english, merged, variant) }
+        val read = try { read() } catch (e: Exception) {
+            android.util.Log.w("SymbolEditor", "读取失败，再读一次：$variant", e)
+            currentCoroutineContext().ensureActive()   // 换了页或换了一套：新的读取会接手
+            read()
+        }
         customLayouts = read.layouts
         // 正在改的自建布局已经删掉或拆回单字母：回到中文26键。
         if (read.layoutGone) { merged = null; return@LaunchedEffect }
@@ -141,6 +149,7 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
         versions = read.versions
         if (editing !in read.boardKeys) editing = null
         loaded = true
+        android.util.Log.i("SymbolEditor", "读完：$variant")
     }
     fun changeTab(nextEnglish: Boolean, nextSide: String?, nextMerged: String? = null) {
         if (nextEnglish == english && nextSide == sideTarget && nextMerged == merged) return
