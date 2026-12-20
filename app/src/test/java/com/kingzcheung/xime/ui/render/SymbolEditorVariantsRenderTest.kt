@@ -59,6 +59,11 @@ class SymbolEditorVariantsRenderTest {
         "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" } }, { it.key.name })
         .entries.take(6).joinToString(" | ") { "${it.value.size} 条 ${it.key}" }.ifEmpty { "没有" }
 
+    /** 负责刷新页面的几个刷新器各是什么状态：停了、出错退出了，还是有活没干。 */
+    private fun recomposers(): String = androidx.compose.runtime.Recomposer.runningRecomposers.value.joinToString("；") {
+        "${it.state.value} 有活 ${it.hasPendingWork} 刷新过 ${it.changeCount} 次" }.ifEmpty { "没有" } +
+        "，界面所在窗口 ${rule.activity.lifecycle.currentState}"
+
     /** 页面读取时做的几步，在这里各做一遍：哪一步抛异常、哪一步慢，后台线程池还接不接活。 */
     private fun probe(app: android.content.Context): String {
         fun step(name: String, run: () -> Any?): String {
@@ -95,7 +100,7 @@ class SymbolEditorVariantsRenderTest {
             val text = "页面写着 $now，整排输入按钮 ${if (button() == null) "没有" else if (enabled()) "能点" else "灰着（没读完）"}"
             throw AssertionError("等不到「${variant.label}」：$text，" +
                 "数字行 ${SettingsPreferences.isNumberRowEnabled(app)}，上角标 ${SettingsPreferences.isSwipeUpHintsEnabled(app)}，" +
-                "下角标 ${SettingsPreferences.isSwipeDownHintsEnabled(app)}。看了 $rounds 次，测试时钟 ${rule.mainClock.currentTime}。页面日志：${org.robolectric.shadows.ShadowLog.getLogsForTag("SymbolEditor").joinToString { it.msg + (it.throwable?.let { e -> " " + e.stackTraceToString().take(600) } ?: "") }.ifEmpty { "没有" }}。后台线程：${workers()}。逐步重做：${probe(app)}", timeout)
+                "下角标 ${SettingsPreferences.isSwipeDownHintsEnabled(app)}。看了 $rounds 次，测试时钟 ${rule.mainClock.currentTime}。页面日志：${org.robolectric.shadows.ShadowLog.getLogsForTag("SymbolEditor").joinToString { it.msg + (it.throwable?.let { e -> " " + e.stackTraceToString().take(600) } ?: "") }.ifEmpty { "没有" }}。刷新器：${recomposers()}。后台线程：${workers()}。逐步重做：${probe(app)}", timeout)
         }
     }
 
