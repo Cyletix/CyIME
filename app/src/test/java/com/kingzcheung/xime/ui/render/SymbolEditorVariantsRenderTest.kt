@@ -51,6 +51,13 @@ class SymbolEditorVariantsRenderTest {
         crop.recycle(); bitmap.recycle()
     }
 
+    /** 正停在本应用代码里的后台线程和它们的前几层调用；一个都没有说明读取早就结束，是结果没送回界面。 */
+    private fun stuckThreads(): String = Thread.getAllStackTraces().filter { (thread, stack) ->
+        thread != Thread.currentThread() && stack.any { it.className.startsWith("com.kingzcheung.xime") }
+    }.entries.take(4).joinToString(" | ") { (thread, stack) ->
+        "${thread.name}(${thread.state}): " + stack.take(14).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+    }.ifEmpty { "没有" }
+
     /** 等到编辑的是 [variant] 这一套并且读完。等不到时说清楚停在哪（#1190：GitHub 的机器上第一次就等不到，本机没有）。 */
     private fun waitForVariant(variant: CornerVariant) {
         fun shown() = rule.onAllNodesWithText(variant.label, substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -63,7 +70,7 @@ class SymbolEditorVariantsRenderTest {
             val app = rule.activity
             throw AssertionError("等不到「${variant.label}」：页面写着 $now，整排输入按钮 ${if (button() == null) "没有" else if (enabled()) "能点" else "灰着（没读完）"}，" +
                 "数字行 ${SettingsPreferences.isNumberRowEnabled(app)}，上角标 ${SettingsPreferences.isSwipeUpHintsEnabled(app)}，" +
-                "下角标 ${SettingsPreferences.isSwipeDownHintsEnabled(app)}", timeout)
+                "下角标 ${SettingsPreferences.isSwipeDownHintsEnabled(app)}。后台线程停在：${stuckThreads()}", timeout)
         }
     }
 
