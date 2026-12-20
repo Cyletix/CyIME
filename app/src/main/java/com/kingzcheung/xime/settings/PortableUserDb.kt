@@ -15,7 +15,9 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
             "cyime_cangjie" to "cyime_cangjie", "cyime_quick" to "cyime_quick",
         )
         private val validName = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
-        private val value = Regex("""c=(-?[0-9]+)(?: d=([0-9.eE+\-]+) t=([0-9]+)(?: l=([0-9.eE+\-]+))?)?""")
+        // t= 后面允许任意个「小写字母=非负数」：引擎给记录加过 l=（长期用量，#1156）和 r=（这组按键上最近的选择，
+        // 2026-12-20），每加一个这里不认就导不出选词记录。值仍然逐个检查。
+        private val value = Regex("""c=(-?[0-9]+)(?: d=([0-9.eE+\-]+) t=([0-9]+)((?: [a-z]=[0-9.eE+\-]+)*))?""")
         private fun target(name: String) = if (name == "rime_ice") name else phoneNames[name]
         private const val INVALID = "选词记录无效，词库名称不符、重复或内容损坏"
         private const val NAME = "#@/db_name\t"
@@ -60,11 +62,13 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                             require(fields.size == 3 && fields[0].isNotBlank() && fields[1].isNotEmpty() &&
                                 fields[0].none { it.isISOControl() }) { INVALID }
                             val match = requireNotNull(value.matchEntire(fields[2])) { INVALID }
-                            val (count, weight, time, longEvidence) = match.destructured
+                            val (count, weight, time, more) = match.destructured
                             require(count.toIntOrNull()?.let { it != Int.MIN_VALUE } == true &&
                                 (weight.isEmpty() || weight.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true &&
                                     time.toLongOrNull() != null &&
-                                    (longEvidence.isEmpty() || longEvidence.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true))) { INVALID }
+                                    more.split(' ').all { field ->
+                                        field.isEmpty() || field.substring(2).toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true
+                                    })) { INVALID }
                         }
                     }
                 }
