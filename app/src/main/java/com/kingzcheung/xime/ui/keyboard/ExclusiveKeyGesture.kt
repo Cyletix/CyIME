@@ -302,7 +302,9 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                     // 从没有动作的那一边出去才算（上边看 onUp、下边看 onDown，「无」被挡住的方向也算，12-18 不吞）；
                     // 左右两边看 slideSides，正在上下滑时不算。已经往有动作的方向滑过阈值的不改。
                     // 正在横着滑（合并键左右选字母）时斜着擦出上下边也不算，照旧选字母。
-                    if (slid || !actionSwipe && (verticalDrag != false && (p.y < 0f && actions.onUp == null || p.y > size.height && actions.onDown == null) ||
+                    // 还要离按下点够远（[slideOverReached]）：打快了手指在键边一抖擦出去，还是按的这个键（#1203 dian 出 djan）。
+                    if (slid || !actionSwipe && slideOverReached(p - down.position, size.width.toFloat(), size.height.toFloat()) &&
+                        (verticalDrag != false && (p.y < 0f && actions.onUp == null || p.y > size.height && actions.onDown == null) ||
                         actions.slideSides && verticalDrag != true && (p.x < 0f || p.x > size.width))) {
                         slid = true
                         actions.slideOver.invoke(p)
@@ -492,6 +494,17 @@ internal fun glideDriftIsTap(down: Offset, up: Offset, keyWidth: Float, keyHeigh
         kotlin.math.hypot(drift.x / keyWidth, drift.y / keyHeight) < claimSpanKeys
     return inside || belowLetterClaim || drift.getDistance() < minOf(keyWidth, keyHeight) * DigitStroke.CLAIM_KEY_FRACTION
 }
+
+/**
+ * 没有动作的方向滑出键（[KeyGestureActions.slideOver]）要走多远才算滑到了别的键：竖着离按下点至少
+ * [DigitStroke.CLAIM_KEY_FRACTION] 个键高，或横着至少这么多个键宽（隔壁键的中间离这个键的中间正好一个键），
+ * 和 [glideDriftIsTap]「快打时按在键边往隔壁抖一下也算这一键」同一个比例。
+ * 以前一擦出键边就改按手指下的键，打快了手指落在 i 的下沿往 a 走，出来的是 j（#1203：dian 出 djan，kong 出 kkng）。
+ * 真要滑到隔壁的键照旧按隔壁的键。
+ */
+internal fun slideOverReached(drift: Offset, keyWidth: Float, keyHeight: Float): Boolean =
+    !(keyWidth > 0f && keyHeight > 0f) || abs(drift.y) >= keyHeight * DigitStroke.CLAIM_KEY_FRACTION ||
+        abs(drift.x) >= keyWidth * DigitStroke.CLAIM_KEY_FRACTION
 
 /** 这个键上新按下的一根手指；已经结算过、还按着的手指不算。 */
 private suspend fun AwaitPointerEventScope.awaitNewDown(): PointerInputChange {
