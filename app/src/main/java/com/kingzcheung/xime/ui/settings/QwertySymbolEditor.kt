@@ -22,7 +22,6 @@ import androidx.compose.material3.*
 import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -139,23 +138,18 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
             currentCoroutineContext().ensureActive()   // 换了页或换了一套：新的读取会接手
             read()
         }
-        // 放进一个快照里一起生效：页面不会看到「换了一半」的样子，生效时也当场通知刷新，不等系统下一次统一通知。
-        // 写进全局快照：读取在后台线程完成，接着写的线程如果还留着别处没关的快照，写进去页面就永远看不到（#1190）。
-        val where = Snapshot.current.let { "${it.javaClass.simpleName} ${it.snapshotId}" }
-        Snapshot.global { Snapshot.withMutableSnapshot {
-            customLayouts = read.layouts
-            // 正在改的自建布局已经删掉或拆回单字母：回到中文26键，下面按中文26键重新读。
-            if (read.layoutGone) { merged = null; return@withMutableSnapshot }
-            swipes = read.swipes
-            values = read.values
-            originalValues = read.values
-            originalOverrides = read.overrides
-            followOverrides = read.follows
-            versions = read.versions
-            if (editing !in read.boardKeys) editing = null
-            loaded = true
-        } }
-        android.util.Log.i("SymbolEditor", "读完：$variant（写之前的快照 $where）")
+        customLayouts = read.layouts
+        // 正在改的自建布局已经删掉或拆回单字母：回到中文26键。
+        if (read.layoutGone) { merged = null; return@LaunchedEffect }
+        swipes = read.swipes
+        values = read.values
+        originalValues = read.values
+        originalOverrides = read.overrides
+        followOverrides = read.follows
+        versions = read.versions
+        if (editing !in read.boardKeys) editing = null
+        loaded = true
+        android.util.Log.i("SymbolEditor", "读完：$variant")
     }
     fun changeTab(nextEnglish: Boolean, nextSide: String?, nextMerged: String? = null) {
         if (nextEnglish == english && nextSide == sideTarget && nextMerged == merged) return

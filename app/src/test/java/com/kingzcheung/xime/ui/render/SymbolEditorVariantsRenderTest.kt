@@ -92,6 +92,8 @@ class SymbolEditorVariantsRenderTest {
         fun enabled() = button()?.config?.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == false
         var rounds = 0
         // 有时等不到，原因还没找到：12-20 以为是「状态变了」的通知没送到，自己送了以后同一份代码仍一次过、一次不过。
+        // 12-21：读取结果一次写进全局快照、当场通知，也照样有时等不到；失败时刷新器空闲、没有待办、只刷新过一次（首次显示），
+        // 写之前所在的就是全局快照。读完的内容写了，页面那次组合却没被标记要重画。这两处改动都没起作用，已撤回。
         try { rule.waitUntil(20_000) {
             rounds++; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); shown() && enabled() } }
         catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
