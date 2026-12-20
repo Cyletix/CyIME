@@ -1665,10 +1665,16 @@ class RimeEngine {
     /** 引擎上次按哪个词组模型文件建的会话（[t9ModelIdentity]）。 */
     @Volatile private var loadedT9Model: String? = null
 
-    /** rime/t9_ngram.lm 现在是哪个文件：大小、修改时间和文件号（换成另一档的硬链接时文件号会变）；没有时为空串。 */
+    /**
+     * rime/ 里现在用的整句模型是哪几个文件：词组模型和停顿重排，各记大小、修改时间和文件号
+     * （换成另一档的硬链接时文件号会变）。r5pro 和 r6pro 的词组模型是同一个文件，只看它就发现不了换了重排。
+     */
     private fun t9ModelIdentity(): String {
         if (userDataDir.isEmpty()) return ""
-        val file = java.io.File(userDataDir, "t9_ngram.lm")
+        return listOf("t9_ngram.lm", "t9_rerank.onnx").joinToString("|") { fileIdentity(java.io.File(userDataDir, it)) }
+    }
+
+    private fun fileIdentity(file: java.io.File): String {
         if (!file.isFile) return ""
         val key = runCatching {
             java.nio.file.Files.readAttributes(file.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).fileKey()

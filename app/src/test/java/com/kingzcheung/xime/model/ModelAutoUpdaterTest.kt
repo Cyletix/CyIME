@@ -49,9 +49,22 @@ class ModelAutoUpdaterTest {
             assertEquals("v1.2", ModelAutoUpdater.pendingUpdate(hand, hand.versions.first { it.version == old }, null)?.version)
         val ngram = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.NGRAM }
         val latest = ModelAutoUpdater.latestVersion(ngram)!!
-        for (old in ngram.versions.drop(1)) assertEquals(latest.version, ModelAutoUpdater.pendingUpdate(ngram, old, null)?.version)
+        for (old in ngram.versions.drop(1).filterNot { it.alternative })
+            assertEquals(latest.version, ModelAutoUpdater.pendingUpdate(ngram, old, null)?.version)
         val grammar = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.GRAMMAR }
         assertNull(ModelAutoUpdater.pendingUpdate(grammar, grammar.versions.last(), null))
+    }
+
+    /** #1214、#1229：r6pro 是 r5pro 的增强版，不是旧版；没有固定记录也不能自动换回 r5pro。 */
+    @Test fun alternativeOfTheNewestVersionIsNotTreatedAsOld() {
+        val ngram = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.NGRAM }
+        val r6 = ngram.versions.first { it.version == "v10d-r6pro" }
+        assertTrue(r6.alternative)
+        assertNull(ModelAutoUpdater.pendingUpdate(ngram, r6, null))
+        // 前面出了新一代：照常算有新版，除非用户固定在这一版。
+        val next = ngram.copy(versions = listOf(ModelVersion(version = "v11")) + ngram.versions)
+        assertEquals("v11", ModelAutoUpdater.pendingUpdate(next, r6, null)?.version)
+        assertNull(ModelAutoUpdater.pendingUpdate(next, r6, "v10d-r6pro"))
     }
 
     @Test fun failedAttemptsBackOffAndStopAfterLimit() {
