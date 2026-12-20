@@ -100,6 +100,14 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                         checked = settings.englishSentenceCaps, onCheckedChange = {
                             settings = settings.copy(englishSentenceCaps = it); settings.save(context)
                         })
+                    // 大小写的项放在一组（12-20，以前这一项在「按键排列与分词」最后）。
+                    HorizontalDivider()
+                    // 用户 11-23 转群友：想点一下 Shift 就一直大写。默认关，关着照旧（点一下大写一个字母，连点两下锁定）。
+                    SettingsToggleItem(Icons.TwoTone.KeyboardCapslock, "单击 Shift 锁定大写",
+                        if (settings.shiftTapLocks) "单击锁定大写，再次点击切换为小写" else "单击仅大写下一个字母，双击锁定大写",
+                        checked = settings.shiftTapLocks, onCheckedChange = {
+                            settings = settings.copy(shiftTapLocks = it); settings.save(context)
+                        })
                 })
                 // 中英混输 12-01 起全拼、双拼、14 键都有（引擎 mixed_input.cc），九键与 14 键页放同一个开关。
                 SettingsSection(title = "混输", content = {
@@ -195,13 +203,6 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                         lockMessage = com.kingzcheung.xime.ui.keyboard.InputGestureLocks.lockFor(settings, com.kingzcheung.xime.ui.keyboard.InputGestureLock.Option.SHIFT_SYLLABLE_SPLIT, true)
                             ?.takeIf { !settings.shiftSyllableSplit }?.message)
                     ShiftSyllableSplitLegend(settings.shiftSyllableSplit)
-                    HorizontalDivider()
-                    // 用户 11-23 转群友：想点一下 Shift 就一直大写。默认关，关着照旧（点一下大写一个字母，连点两下锁定）。
-                    SettingsToggleItem(Icons.TwoTone.KeyboardCapslock, "单击 Shift 锁定大写",
-                        if (settings.shiftTapLocks) "单击锁定大写，再次点击切换为小写" else "单击仅大写下一个字母，双击锁定大写",
-                        checked = settings.shiftTapLocks, onCheckedChange = {
-                            settings = settings.copy(shiftTapLocks = it); settings.save(context)
-                        })
                     // 长音键只有日语 26 键用：没开日语不显示（用户 11-22）。
                     if (com.kingzcheung.xime.settings.LanguagePreferences.japaneseOn(context)) {
                         HorizontalDivider()
