@@ -201,3 +201,9 @@ Historical runs made without this cadence must be identified separately when com
 The mixed-word probe records rank within the first 200 candidates and can select segments from
 the first 500. Run `learn2` and then `reopen2` in separate processes with the same disposable
 user directory to check whether learned names still appear on their own and inside longer input.
+
+`CommonWordRankProbe.java LIB USER CASES OUTPUT` (driven by `tools/ime_lab/common_word_rank.py run`, on a copy of a
+finished replay's `native-run/user`) types each digit code of [the common two-character words](../fixtures/common_two_char_words_20261221.tsv)
+from an empty composition and records where the word ranks. `common_word_rank.py check` requires the top 3, except the
+known cases in the baseline, which may only improve. 2026-12-21 report: 5324 showed no 可爱 at all. A fresh engine ranks it
+first; the word was in an old version's long-press suppression list, and with that list the check fails.
