@@ -50,7 +50,8 @@ class SymbolEditorVariantsRenderTest {
         crop.recycle(); bitmap.recycle()
     }
 
-    private fun waitForVariant(variant: CornerVariant) = rule.waitUntil(10_000) {
+    /** 第一次要读配置、装字体，GitHub 的机器上 10 秒不够（#1190）；条件一满足就往下走，等得长不会放过错误。 */
+    private fun waitForVariant(variant: CornerVariant) = rule.waitUntil(60_000) {
         rule.onAllNodesWithText(variant.label, substring = true).fetchSemanticsNodes().isNotEmpty() &&
             rule.onAllNodesWithTag("symbol-row-input").fetchSemanticsNodes().isNotEmpty() &&
             runCatching { rule.onNodeWithTag("symbol-row-input").assertIsEnabled() }.isSuccess
