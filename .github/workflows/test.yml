@@ -12,6 +12,11 @@ on:
         required: false
         default: false
         type: boolean
+      tests:
+        description: '只跑这些测试类（空格隔开，可用 *），留空跑全部'
+        required: false
+        default: ''
+        type: string
 
 jobs:
   unit-tests:
@@ -75,7 +80,15 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run Unit Tests
-        run: ./gradlew :app:testDebugUnitTest :plugin-core:testDebugUnitTest --no-daemon
+        env:
+          ONLY: ${{ github.event.inputs.tests }}
+        run: |
+          if [ -z "$ONLY" ]; then
+            ./gradlew :app:testDebugUnitTest :plugin-core:testDebugUnitTest --no-daemon
+          else
+            set -f; args=(); for name in $ONLY; do args+=(--tests "$name"); done
+            ./gradlew :app:testDebugUnitTest "${args[@]}" --no-daemon
+          fi
         
       - name: Generate Test Report
         if: always()

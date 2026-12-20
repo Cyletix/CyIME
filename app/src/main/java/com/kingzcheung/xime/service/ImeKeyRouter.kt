@@ -3876,6 +3876,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (hasPendingCandidateCommit) return
         val displayed = service.candidateState.value
         val refined = if (fromTap) service.rimeEngine.refinedRevision(snapshot.engineRevision) else null
+        // 点的时候还有字母在排队：词还在新候选里就按新位置选它。再进来时两边编码相同，不会反复重入。
+        if (fromTap) snapshot.typedAheadTapIndex(displayed, index, expandedCandidate != null)?.let { moved ->
+            val row = if (expandedCandidate != null) displayed.expandedCandidates[moved] else null
+            return selectCandidateAsync(moved, row, displayed, fromTap = true)
+        }
         if (!snapshot.hasSameSelectionSource(displayed) && !snapshot.stillOffers(displayed, index, expandedCandidate) &&
             (refined == null || snapshot.updatedTapIndex(displayed, index, expandedCandidate != null, refined) == null)) {
             // 只记发生次数，用来统计点击因候选已变化而作废的频率；不记候选内容。
@@ -4633,8 +4638,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             }
             val displayed = service.candidateState.value
             val refined = service.rimeEngine.refinedRevision(snapshot.engineRevision)
+            // 同 selectCandidateAsync：点的时候又打进了字母，词还在就按新位置选。
+            snapshot.typedAheadTapIndex(displayed, globalIndex, true)?.let { return selectCandidateGlobalAsync(it, displayed) }
             if (!snapshot.stillOffers(displayed, globalIndex, expandedCandidate) &&
-                (refined == null || snapshot.updatedTapIndex(displayed, globalIndex, true, refined) == null)) return
+                (refined == null || snapshot.updatedTapIndex(displayed, globalIndex, true, refined) == null)) {
+                FileLogger.w("InputLatency", "candidate tap dropped: expanded source changed")
+                return
+            }
             if (service.japaneseInputController.commit(globalIndex)) return
             val resolved = if (refined == null) globalIndex
                 else refinedTapIndex(snapshot, globalIndex, true, refined) ?: return

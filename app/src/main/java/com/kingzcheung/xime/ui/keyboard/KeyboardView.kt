@@ -2175,7 +2175,7 @@ fun KeyboardView(
                             else if (barStrokeIndices != null) (barStrokeIndices.getOrNull(index) ?: return@select)
                             else index
                         val selected = if (showHandwritingCandidates || callbacks.isCandidateSnapshotCurrent(cs)) original
-                            else callbacks.candidateMenu.updatedTapIndex(cs, original, global) ?: return@select
+                            else callbacks.candidateMenu.movedTapIndex(cs, original, global) ?: return@select
                         closePreeditEditor()
                         if (showHandwritingCandidates && index in handwritingCandidates.indices) {
                             selectHandwriting(index)
@@ -2556,7 +2556,7 @@ fun KeyboardView(
                             }
                             if (!expandedReady || !candidateState.value.expandedCandidatesLoaded) return@CandidatePageCallbacks
                             val selected = if (callbacks.isCandidateSnapshotCurrent(cs)) entry.globalIndex
-                                else callbacks.candidateMenu.updatedTapIndex(cs, entry.globalIndex, true) ?: return@CandidatePageCallbacks
+                                else callbacks.candidateMenu.movedTapIndex(cs, entry.globalIndex, true) ?: return@CandidatePageCallbacks
                             callbacks.onGlobalCandidateSelect?.let { clearCandidateStroke(); it(selected) }
                         },
                         onCandidateLongPress = { entry ->
