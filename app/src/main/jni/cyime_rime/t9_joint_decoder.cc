@@ -1398,7 +1398,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         double picks = 0;
         for (const auto& entry : learned)
           if (entry->text == ranked.second->text && entry->code == ranked.second->code && spelled_word(entry))
-            picks = std::max(picks, entry->evidence);
+            picks = std::max(picks, entry->choices);  // the choices made on these keys (learned_evidence.h, 5.)
         if (!(picks > 0)) continue;
         ranked.first = cyime::LearnedKeysScore(ranked.first, picks, keys_sum, o.t9_learned_code_prior_);
         moved = true;

@@ -791,6 +791,18 @@ bool T9Processor::WriteDictEntry(const std::string& text,
     const char* op = commits > 0 ? "Memorize" : "Forget";
     if (user_dict_->UpdateEntry(entry, commits)) {
         T9LOG(">> %sEntry OK: '%s'", op, text.c_str());
+        // learned_evidence.h, 5.: the word was chosen for these keys, so every other learned word the same keys
+        // spell (9443: 资格 beside 一个, another reading altogether) gives way by one choice. Full pinyin only: the
+        // keys of a syllable are the digits of its letters.
+        std::string spelled, keys;
+        if (commits > 0 && full_pinyin_ && user_dict_->SpellCode(code, &spelled)) {
+            for (char c : spelled) {
+                if (c == ' ') continue;
+                if (c < 'a' || c > 'z') { keys.clear(); break; }
+                keys += "22233344455566677778889999"[c - 'a'];
+            }
+            if (!keys.empty()) user_dict_->YieldOthers(keys, " '", text, 1.0);
+        }
         return true;
     }
     T9LOG(">> %sEntry FAIL: '%s'", op, text.c_str());
