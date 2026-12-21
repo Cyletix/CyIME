@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "63c33c16383fddeb537b4fb4d98241116d4a96128e7ebe9393286d2df625d5e0",
+  "fingerprint": "c28200490f97d41cd8e6d3bddf6f3468eb71a67991ecf95472e5c123d55b0716",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -472,11 +472,11 @@
               62
             ],
             "hold": [
-              41,
+              43,
               273
             ],
             "holdTwo": [
-              4,
+              6,
               29
             ],
             "holdOne": [
@@ -488,16 +488,16 @@
               227
             ],
             "counter": [
-              176,
+              177,
               240
             ],
             "guard": [
               166,
               300
             ],
-            "holdScore4": 30.22,
+            "holdScore4": 31.14,
             "counterBroken": 0,
-            "counterFixed": 0,
+            "counterFixed": 1,
             "guardBroken": 0,
             "guardFixed": 0
           },
@@ -507,32 +507,32 @@
               186
             ],
             "hold": [
-              41,
+              51,
               273
             ],
             "holdTwo": [
-              7,
+              14,
               51
             ],
             "holdOne": [
-              6,
+              8,
               36
             ],
             "holdNone": [
-              28,
+              29,
               186
             ],
             "counter": [
-              176,
+              177,
               240
             ],
             "guard": [
               166,
               300
             ],
-            "holdScore4": 30.22,
+            "holdScore4": 33.52,
             "counterBroken": 0,
-            "counterFixed": 0,
+            "counterFixed": 1,
             "guardBroken": 0,
             "guardFixed": 0
           }

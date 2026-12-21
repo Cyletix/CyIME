@@ -19,6 +19,7 @@
 #include <boost/algorithm/string/join.hpp>
 #include <gram_db.h>
 #include <gram_encoding.h>
+#include <learned_context.h>
 #include <learned_evidence.h>
 #include <rime/dict/dictionary.h>
 #include <rime/dict/prism.h>
@@ -351,6 +352,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // Nine keys with evidence: a pick of a word that reads all the keys counts among everything the keys were decoded
   // as (LearnedKeysScore), in place of the rules below that read the user dictionary's own weights.
   const bool evidence_of_keys = evidence && o.t9_learned_code_prior_ > 0;
+  // What the user typed after the same characters (learned_context.h, t9/learned_context; nine keys 2026-12-21,
+  // 待办 A128). The text before a word is the app's text before the composition, with the words picked so far, and
+  // the line the word extends. Decoded lines are kept from key to key: a commit moves the user dictionary's tick and
+  // the app's text before the composition, both part of what the kept lines are valid for.
+  const cyime::LearnedContext* learned_context = q.translator ? q.translator->learned_context() : nullptr;
+  if (learned_context && learned_context->empty()) learned_context = nullptr;
+  const string learned_before = learned_context ? q.translator->LearnedBefore(q.start) : string();
   const bool single_t9_key = input.size() == 1 &&
                              input.front() >= '2' && input.front() <= '9';
   // A first key is still ambiguous between several initials and a complete
@@ -966,6 +974,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           if (!previous->corrected && used++ >= tail_lines) { if (correction_quota) continue; break; }
           if (previous->corrected && used_corrected++ >= std::min(tail_lines, kCorrectedLines)) continue;
         }
+        // The places a word after this line stands at, the same for every word tried after it.
+        const auto learned_at = learned_context ? learned_context->At(learned_before + previous->text)
+                                                : cyime::LearnedContext::Where();
         for (const auto& entry : end.second) {
           if (entry->IsPredictiveMatch()) continue;
           if (!corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())] == 2) continue;
@@ -1026,6 +1037,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               // words. A learned word now gets the model's own score plus a share of what its picks added, measured
               // from the likelier of its dictionary weight and the model's own ln P of the text (LearnedTextBonus:
               // the model knows no readings, and a rare reading picked a few times gained e^4), and nothing else.
+              // learned_context.h: and what the user typed after the same characters, measured from the model's
+              // own probability of the word here, the rule of the letter layouts (Poet, T9RescoreSentences).
+              const double typed_here = learned_at && !typo_unconfirmed
+                  ? cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(lp)) : 0.0;
+              lp += typed_here;
               if (!typo_unconfirmed) lp += lm.learned;
               score += lm.reading;
             } else {

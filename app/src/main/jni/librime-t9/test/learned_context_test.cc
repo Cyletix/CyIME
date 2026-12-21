@@ -301,7 +301,7 @@ TEST(LearnedContext, RimeAndTheMenuReadIt) {
   EXPECT_NE(policy.find("cyime::LearnedContext::Leads(where, words, shares)"), std::string::npos);
   EXPECT_NE(policy.find("engine_->schema()->config()->GetBool(\"t9/learned_context\", &learned_context_);"),
             std::string::npos);
-  // 26 keys (written by the build) and 14 keys turn it on; nine keys and double pinyin are not wired yet.
+  // 26 keys (written by the build), 14 keys and nine keys turn it on; double pinyin is not wired yet.
   const std::string root = jni + "/../../../..";
   const std::string fourteen = ReadAll(root + "/app/src/main/assets/rime_chinese/pinyin_14jian.schema.yaml");
   ASSERT_FALSE(fourteen.empty());
@@ -309,5 +309,29 @@ TEST(LearnedContext, RimeAndTheMenuReadIt) {
   const std::string build = ReadAll(root + "/app/build-logic/tasks-chinese.gradle.kts");
   ASSERT_FALSE(build.empty());
   EXPECT_NE(build.find("\"  learned_context: true\\n\" +"), std::string::npos);
+}
+
+// Nine keys commit through T9Processor::MemorizeEntry, not through the translator's memory, and make their sentences
+// in the joint decoder, not in the Poet: both have to count and read places themselves (2026-12-21, 待办 A128).
+TEST(LearnedContext, NineKeysCountAndReadIt) {
+  const std::string jni = std::string(CYIME_RIME_PATCH).substr(0, std::string(CYIME_RIME_PATCH).rfind("/cmake/"));
+  const std::string processor = ReadAll(jni + "/librime-t9/src/t9_processor.cc");
+  ASSERT_FALSE(processor.empty());
+  EXPECT_NE(processor.find("config->GetBool(\"t9/learned_context\", &context_learning_);"), std::string::npos);
+  EXPECT_NE(processor.find("if (context_learning_) user_dict_->set_context_learning(true);"), std::string::npos);
+  EXPECT_NE(processor.find("if (result) LearnContextOfCommit(*capture);"), std::string::npos);
+  EXPECT_NE(processor.find("const double amount = part.by_hand ? 1.0 : cyime::kAccepted;"), std::string::npos);
+  EXPECT_NE(processor.find("capture->by_hand = i > 0;"), std::string::npos);
+  // The text before is read while nothing of the composition is picked: the app appends each pick to it.
+  EXPECT_NE(processor.find("if (context_learning_ && undo_model_.commit_captures().empty())\n"
+                           "        commit_before_ = ctx->get_property(\"cyime_left_context\");"),
+            std::string::npos);
+  const std::string decoder = ReadAll(jni + "/cyime_rime/t9_joint_decoder.cc");
+  ASSERT_FALSE(decoder.empty());
+  EXPECT_NE(decoder.find("learned_context->At(learned_before + previous->text)"), std::string::npos);
+  EXPECT_NE(decoder.find("cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(lp))"), std::string::npos);
+  const std::string nine = ReadAll(jni + "/../../../../app/src/main/assets/rime_chinese/t9_pinyin.schema.yaml");
+  ASSERT_FALSE(nine.empty());
+  EXPECT_NE(nine.find("\n  learned_context: true\n"), std::string::npos);
 }
 #endif  // CYIME_RIME_PATCH
