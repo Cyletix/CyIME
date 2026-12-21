@@ -26,6 +26,8 @@ import java.nio.file.Files;
  */
 public final class LearnScriptProbe {
   static boolean t9;
+  /** The text before what is being decoded: `left`, then each pick of the composition (nine keys). */
+  static String before;
   static String schema;
   static String left;  // the text before the cursor; null: unknown
 
@@ -54,6 +56,7 @@ public final class LearnScriptProbe {
   static void type(RimeEngine e, String keys) throws Exception {
     clear(e);
     e.nativeSetT9LeftContext(left);
+    before = left;
     for (char c : keys.toCharArray()) {
       long t = System.nanoTime();
       if (!e.nativeProcessKey(c, 0)) throw new Exception("unhandled key " + c + " in " + keys);
@@ -92,6 +95,8 @@ public final class LearnScriptProbe {
   static String select(RimeEngine e, String[][] r, int index, boolean[] full) throws Exception {
     String t = r[index][0];
     if (t9) {
+      // As the app does (RimeEngine.selectQueuedT9Candidate): a pick is text before the keys still to decode.
+      if (before != null) { before += t; e.nativeSetT9LeftContext(before); }
       full[0] = e.nativeT9SelectCandidate(r[index][1], t, t.codePointCount(0, t.length()));
       e.nativeT9FlushRimeInput();
       if (!full[0]) {

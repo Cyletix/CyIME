@@ -22,6 +22,10 @@ struct T9CommitCapture {
     std::string text;
     T9SyllableCode code;
     std::string table_code;
+    // learned_context.h (2026-12-21, 待办 A128): the words the candidate was made of (empty: the text is one word)
+    // and whether the user went past the first candidate for it. Read when the whole commit is learned.
+    std::vector<std::string> words;
+    bool by_hand = false;
     bool valid() const { return !text.empty() && (!code.empty() || !table_code.empty()); }
 };
 
@@ -154,6 +158,7 @@ public:
     // 每次右选 push 一条；码含声调真相（Phrase::code），供调频保留声调
     // （无声调拼音解析会命中轻声音节，如带声调方案 计划→ji/hua 轻声，导致丢声调）。
     // Clear() 一并清空；MemorizeEntry 全量消费、ForgetEntry 弹栈回滚。
+    void PushCommitCapture(const T9CommitCapture& capture) { commit_captures_.push_back(capture); }
     void PushCommitCapture(const std::string& text, const T9SyllableCode& code,
                            const std::string& table_code = "");
     // 全部捕获（按选择顺序）；MemorizeEntry 校验文本拼接/音节数后消费。
