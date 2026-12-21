@@ -46,10 +46,10 @@ class ScreenReaderKeysTest {
         view(node).accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)!!
     }
 
-    /** 读屏停在 [node] 上会念出的话，一段一条：有说明念说明，不念这一格自己的字；里面还有别的字就接着念。 */
+    /** 读屏停在 [node] 上会念出的话，一段一条：有说明念说明，不念这一格自己的字；里面还有别的字就接着念（清掉了的不算，系统也不给读屏）。 */
     private fun spoken(node: SemanticsNode): List<String> =
         (node.config.getOrNull(SemanticsProperties.ContentDescription) ?: node.config.getOrNull(SemanticsProperties.Text)?.map { it.text })
-            .orEmpty() + node.children.flatMap(::spoken)
+            .orEmpty() + if (node.config.isClearingSemantics) emptyList() else node.children.flatMap(::spoken)
 
     @org.junit.Before fun fonts() = AppFonts.initialize(rule.activity)
 
