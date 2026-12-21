@@ -1,0 +1,112 @@
+package com.kingzcheung.xime.ui.keyboard
+
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** #1217：读屏下按键是安卓的「打字键」（抬手上屏由读屏软件决定），候选不是；单字候选带组词。 */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "zh-rCN-w600dp-h420dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ScreenReaderKeysTest {
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    private fun view(node: SemanticsNode) = (node.root as ViewRootForTest).view
+
+    /** 先像服务里那样给 ComposeView 套上标注，再取系统会拿到的节点。 */
+    private fun info(node: SemanticsNode): AccessibilityNodeInfo = rule.runOnIdle {
+        markTextEntryKeys(view(node).parent as ViewGroup)
+        view(node).accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)!!
+    }
+
+    private fun content(reader: Boolean, typed: MutableList<String>, speech: ((String) -> String?)? = null) = rule.setContent {
+        CompositionLocalProvider(LocalScreenReader provides reader, LocalCandidateSpeech provides speech) {
+            Column {
+                Row {
+                    CandidateItem("张", 0, { typed += "张" }, Color.Black, isSelected = true)
+                    CandidateItem("开会", 1, {}, Color.Black)
+                }
+                Row(Modifier.width(300.dp).height(60.dp).keyArea()) {
+                    KeyButton("q", { typed += "q" }, Color.White, Color.Black, Modifier.weight(1f), swipeText = "1",
+                        onPress = { typed += "down" }, onRelease = { typed += "up" })
+                }
+            }
+        }
+    }
+
+    @Test fun keysAreTextEntryKeysAndCandidatesAreNot() {
+        val typed = mutableListOf<String>()
+        content(reader = true, typed)
+        val key = info(rule.onNodeWithContentDescription("q").fetchSemanticsNode())
+        assertTrue(key.isClickable)
+        assertTrue(key.isTextEntryKey)
+        val candidate = info(rule.onNodeWithText("张").fetchSemanticsNode())
+        assertTrue(candidate.isClickable)
+        assertFalse(candidate.isTextEntryKey)
+    }
+
+    @Test fun activatingAKeyTypesItOnceWithItsPressAndRelease() {
+        val typed = mutableListOf<String>()
+        content(reader = true, typed)
+        val node = rule.onNodeWithContentDescription("q").fetchSemanticsNode()
+        info(node)
+        rule.runOnIdle { assertTrue(view(node).accessibilityNodeProvider.performAction(node.id, AccessibilityNodeInfo.ACTION_CLICK, null)) }
+        rule.runOnIdle { assertEquals(listOf("down", "q", "up"), typed) }
+    }
+
+    @Test fun nothingIsAddedWithoutAScreenReader() {
+        content(reader = false, mutableListOf())
+        rule.onNodeWithContentDescription("q").assertDoesNotExist()
+        rule.onNodeWithContentDescription("张", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("q").assertExists()
+    }
+
+    @Test fun aSingleCharacterIsReadWithAWord() {
+        content(reader = true, mutableListOf(), speech = { if (it == "张") "张，紧张的张" else null })
+        assertEquals("张，紧张的张", info(rule.onNodeWithContentDescription("张，紧张的张").fetchSemanticsNode()).contentDescription.toString())
+        assertNull(info(rule.onNodeWithText("开会").fetchSemanticsNode()).contentDescription)
+    }
+
+    @Test fun theShippedTableTellsHomophonesAndReadingsApart() {
+        val speech = listOf("src/main/assets/pinyin/char_words.tsv", "app/src/main/assets/pinyin/char_words.tsv").map(::File)
+            .first { it.isFile }.useLines { CandidateSpeech.parse(it) }
+        assertEquals("张，紧张的张", speech.describe("张", "zhang"))
+        assertEquals("章，文章的章", speech.describe("章", "zhang"))
+        assertEquals("重，重点的重", speech.describe("重", "zhong dian"))
+        assertEquals("重，重庆的重", speech.describe("重", "chongqing"))
+        assertEquals("行，银行的行", speech.describe("行", "hang"))
+        // 没打完、九键数字、前面已经选定了字。
+        assertEquals("重，重点的重", speech.describe("重", "zh"))
+        assertEquals("张，紧张的张", speech.describe("张", "94264"))
+        assertEquals("行，银行的行", speech.describe("行", "工商 hang"))
+        assertEquals("張，緊張的張", speech.describe("張", "zhang"))
+        // 词、字母、符号、表情照原样念。
+        for (text in listOf("", "开会", "a", "，", "😀", "1")) assertNull(text, speech.describe(text, "a"))
+        // 常用字都有，听不出是哪个字的（看看的看）不要。
+        val missing = "的一是了不在有人我他这个们中来上大为和国地到以说时要就出会可也你对生能而子那得于着下自之年过发后作里用道行所然家种事成方多经么去法学如都同现当没动面起看定天分还进好小部其些主样理心她本前开但因只从想实".filter { speech.describe(it.toString(), "") == null }
+        assertEquals("", missing)
+    }
+}

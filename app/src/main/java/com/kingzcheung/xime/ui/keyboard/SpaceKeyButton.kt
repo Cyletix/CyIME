@@ -212,6 +212,8 @@ fun SpaceKeyButton(
                 it.positionInRoot().let { p -> spaceOrigin[0] = p.x; spaceOrigin[1] = p.y }
                 spaceBounds = it.boundsInRoot()
             }
+            // 正在语音输入时空格是结束键，手势照旧，不给读屏「点一下出空格」。
+            .then(if (voiceOn) Modifier else Modifier.screenReaderKey("空格") { currentPress?.invoke(); currentClick() })
             .pointerInput(holdAction, settings.cursorStepDp, settings.cursorSwipeLines, cursorUnitPx, settings.spaceHoldDelayMs,
                 settings.voiceSwipeCancel, settings.cursorGesture) {
                 val step = settings.cursorStepDp * cursorUnitPx

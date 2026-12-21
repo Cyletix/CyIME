@@ -1709,6 +1709,7 @@ fun CandidateItem(
     fit: CandidateFit? = null,
     allowSingleCharacterEdit: Boolean = false,
 ) {
+    val candidateSpeech = LocalCandidateSpeech.current
     // 登记位置给 Shift 拖动：从 Shift 拖到这里松手，按住 Shift 选它（释义模式上屏英文）。
     val dragSpace = LocalKeyDragSpace.current
     val dropBounds = remember(dragSpace) { CandidateHitBounds(dragSpace::bounds) }
@@ -1738,7 +1739,12 @@ fun CandidateItem(
             })
             // 读屏念「按钮」。只写 selected、不写角色时，系统把它当成能勾选的，每个候选都念「单选按钮，未选中」（#1217）；
             // 没高亮的干脆不写 selected，念完字就完。
-            .semantics { role = Role.Button; if (isSelected) selected = true }
+            // 单字读屏时念「张，紧张的张」，同音字才分得开。
+            .semantics {
+                role = Role.Button
+                if (isSelected) selected = true
+                candidateSpeech?.invoke(text)?.let { contentDescription = if (comment.isBlank()) it else "$it，$comment" }
+            }
             // 鼠标右键 = 长按（出固定 / 删除卡片），见 secondaryClick。
             .then(if (interactive && onLongClick != null) Modifier.secondaryClick { currentLongClick?.invoke() } else Modifier)
             .then(if (interactive) Modifier.combinedClickable(

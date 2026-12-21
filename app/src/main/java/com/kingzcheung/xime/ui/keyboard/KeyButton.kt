@@ -214,6 +214,7 @@ fun KeyButton(
         modifier = modifier
             .fillMaxHeight()
             .fillMaxWidth()
+            .screenReaderKey(text) { currentActions.run { onPress(); try { onTap() } finally { onRelease() } } }
             .pointerInput(Unit) { detectExclusiveKeyGestures { currentActions } }
             .padding(scaledKeyVisualPadding())
             .keyGlow(Modifier.then(shadowModifier)
@@ -818,6 +819,7 @@ fun SwipeableKeyButton(
         modifier = modifier
             .fillMaxHeight()
             .fillMaxWidth()
+            .screenReaderKey(text) { currentActions.run { onPress(); try { onTap() } finally { onRelease() } } }
             .then(if (shiftLetters?.length == 2) Modifier.pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1150,6 +1152,7 @@ fun IconKeyButton(
         modifier = modifier
             .fillMaxHeight()
             .fillMaxWidth()
+            .screenReaderKey(contentDescription) { currentOnPress?.invoke(); currentOnClick(); currentOnRelease?.invoke() }
             .pointerInput(hasLongClick) {
                 detectTapGestures(
                     onPress = {

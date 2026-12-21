@@ -706,9 +706,14 @@ private fun CandidatePageItem(
     val keyDown by interactionSource.collectIsPressedAsState()
     val isPressed = LocalKeyboardInputPreferences.current.keyHighlightEnabled && keyDown
     val currentLongClick by rememberUpdatedState(onLongClick)
+    val candidateSpeech = LocalCandidateSpeech.current
 
     Box(
         modifier = modifier.then(gamepadTarget(GamepadTargetKind.CANDIDATE))
+            // 单字读屏时念「张，紧张的张」，见 CandidateSpeech。
+            .then(if (candidateSpeech == null) Modifier else Modifier.semantics {
+                candidateSpeech(entry.text)?.let { contentDescription = if (displayComment.isBlank()) it else "$it，$displayComment" }
+            })
             .clip(RoundedCornerShape(6.dp))
             .background(if (isPressed) textColor.copy(alpha = 0.12f) else Color.Transparent)
             // 鼠标右键 = 长按，见 secondaryClick。

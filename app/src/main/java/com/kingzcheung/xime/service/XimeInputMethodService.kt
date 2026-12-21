@@ -3181,6 +3181,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             isFocusable = true
             isFocusableInTouchMode = true
             composeViewRef = this
+            com.kingzcheung.xime.ui.keyboard.markTextEntryKeys(this)
             // 键盘里所有能滑的列表都不要边缘拉伸回弹，见 NoKeyboardOverscroll。
             setContent { com.kingzcheung.xime.ui.keyboard.NoKeyboardOverscroll {
               androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -4216,6 +4217,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                             } else null
                             androidx.compose.runtime.CompositionLocalProvider(
                                 com.kingzcheung.xime.ui.keyboard.LocalSplitKeyboardGap provides splitKeyboardGap) {
+                            com.kingzcheung.xime.ui.keyboard.ProvideScreenReader({ candidateState.value.run { preeditText.ifEmpty { inputText } } }) {
                             val sampleLayout = if (settingsPreviewEditor) remember(settingsExample, kbState.currentSchemaId, kbState.inputProfile) {
                                 settingsExample.sampleLayout(kbState.inputProfile, kbState.currentSchemaId)
                             } else null
@@ -4288,6 +4290,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                                     }
                                 },
                             )
+                            }
                             }
                            }
 

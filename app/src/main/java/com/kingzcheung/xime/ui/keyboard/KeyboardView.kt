@@ -2711,7 +2711,10 @@ fun KeyboardView(
                 // 展开候选页和按键是同一格、同样大（剪贴板拉高、全屏手写除外）：按它的进度在本层坐标里挖，铺满时整层不画，不靠量出来的窗口位置。
                 .excludeRevealedKeyboardPanels(panelsSeeKeyboardBackground, candidateReveal, overlayReveal,
                     covering = candidateReveal.takeIf { clipboardPanel == null && !state.handwritingExpanded }).then(
-                if (candidatePageExpanded || overlayVisible) Modifier.clearAndSetSemantics {} else Modifier
+                if (candidatePageExpanded || overlayVisible) Modifier.clearAndSetSemantics {}
+                // 读屏：字母、数字、符号键盘里的键标成「打字键」，见 ScreenReaderKeys。手写和语音没有这样的键。
+                else if (underlyingPage is KeyboardPage.Panel || (underlyingPage as? KeyboardPage.Main)?.type == MainType.FULL) Modifier.keyArea()
+                else Modifier
             // 全屏手写开着工具面板时书写区仍露在面板上方，照旧不动它。
             ).blockCoveredKeyboardTouches((candidatePageExpanded || overlayVisible) && !state.handwritingExpanded)) {
             val isMainKeyboard = underlyingPage is KeyboardPage.Main
