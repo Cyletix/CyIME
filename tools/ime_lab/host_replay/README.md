@@ -201,3 +201,11 @@ Historical runs made without this cadence must be identified separately when com
 The mixed-word probe records rank within the first 200 candidates and can select segments from
 the first 500. Run `learn2` and then `reopen2` in separate processes with the same disposable
 user directory to check whether learned names still appear on their own and inside longer input.
+
+`LearnScriptProbe.java` runs a script of commits and readings against one user dictionary (commit this text for
+these keys, commit it n times, accept the first candidate, read the place of a text), through the same JNI calls
+as the app on every layout. `../learning_effect.py run` writes the scripts for "does a word learned too far come
+back", "does one wrong pick move the first choice", "does a habit survive two other picks" and, given a sentence
+set, "does a correction carry over to other sentences", runs each in a copy of a prepared user directory and
+writes `effect.json`, which `scripts/learning_gate.py score --effect` records in the learning receipt. Compile the
+probe together with `../android_replay/RimeEngine.java`.
