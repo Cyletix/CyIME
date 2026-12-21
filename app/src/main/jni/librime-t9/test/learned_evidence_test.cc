@@ -157,6 +157,47 @@ std::string ReadAll(const std::string& path) {
 }
 }  // namespace
 
+// 5.: what the choices made on some keys leave. A habit of any size gives the place back after about a dozen picks
+// of the other word, one wrong pick is undone by one pick back, and a word still chosen four times in five stays.
+TEST(LearnedEvidence, ChoicesOnTheSameKeysAreBounded) {
+  EXPECT_NEAR(cyime::EvidenceMost(), 20.0, 1e-9);
+  EXPECT_NEAR(cyime::EvidenceOfPicks(1), 1.0, 1e-9);
+  EXPECT_NEAR(cyime::EvidenceOfPicks(3), 2.8525, 1e-4);
+  EXPECT_LT(cyime::EvidenceOfPicks(30), cyime::EvidenceOfPicks(300));
+  EXPECT_LE(cyime::EvidenceOfPicks(1e6), cyime::EvidenceMost());
+  EXPECT_EQ(cyime::EvidenceOfPicks(0), 0.0);
+  // Picks in a row under the rule are what a count of that many is read as.
+  double word = 0;
+  for (int i = 0; i < 30; ++i) word = cyime::EvidenceAfterChoice(word, 1, true);
+  EXPECT_NEAR(word, cyime::EvidenceOfPicks(30), 1e-9);
+  for (double stored : {10.0, 30.0, 100.0, 1000.0}) {
+    double habit = cyime::EvidenceOfPicks(stored), other = 0;
+    int picks = 0;
+    while (other <= habit && picks < 100) {
+      habit = cyime::EvidenceAfterChoice(habit, 1, false);
+      other = cyime::EvidenceAfterChoice(other, 1, true);
+      ++picks;
+    }
+    EXPECT_LE(picks, 14) << "a word stored " << stored << " times";
+    EXPECT_GE(picks, stored >= 30 ? 10 : 4) << "a habit of " << stored << " is not undone by a few picks";
+  }
+  // One wrong pick, one pick back: the order is what it was.
+  double a = cyime::EvidenceOfPicks(5), b = cyime::EvidenceOfPicks(4);
+  b = cyime::EvidenceAfterChoice(b, 1, true), a = cyime::EvidenceAfterChoice(a, 1, false);
+  a = cyime::EvidenceAfterChoice(a, 1, true), b = cyime::EvidenceAfterChoice(b, 1, false);
+  EXPECT_GT(a, b);
+  // Four choices in five: the habit never falls behind.
+  double mostly = 0, sometimes = 0;
+  for (int i = 0; i < 1000; ++i) {
+    const bool first = i % 5 != 4;
+    mostly = cyime::EvidenceAfterChoice(mostly, 1, first);
+    sometimes = cyime::EvidenceAfterChoice(sometimes, 1, !first);
+    if (i >= 5) ASSERT_GT(mostly, sometimes) << i;
+  }
+  // A word inside a longer commit counts a tenth.
+  EXPECT_NEAR(cyime::EvidenceAfterChoice(0, 0.1, true), 0.1, 1e-12);
+}
+
 // The rule is only worth its test while Rime weighs learned words with it and gives them nothing else, in both copies
 // of the patch: no place taken from a dictionary word in the sentence graph, no place before every dictionary word.
 TEST(LearnedEvidence, RimePatchUsesTheRule) {
@@ -169,6 +210,10 @@ TEST(LearnedEvidence, RimePatchUsesTheRule) {
         << path << ": learned words are counted against the dictionary's places in the sentence graph again";
     EXPECT_NE(patch.find("if (user_exact == word_exact)"), std::string::npos)
         << path << ": learned words come before dictionary words whatever they weigh again";
+    EXPECT_NE(patch.find("cyime::LearnedCodeWeight(dictionary, entry->choices,"), std::string::npos)
+        << path << ": the words of one set of keys go by the long-run use again, which only grows (9443)";
+    EXPECT_NE(patch.find("user_dict_->YieldOthers("), std::string::npos)
+        << path << ": a choice no longer counts against the other learned words of its keys";
   }
 }
 
