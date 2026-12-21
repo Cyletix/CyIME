@@ -713,6 +713,30 @@ c	d
     }
 
     @Test
+    fun `phrases starting with a hash survive saving and reach the keyboards`() {
+        val context = mockContext()
+        val entries = listOf(DictEntry("#话题#", "ht"), DictEntry("#1群", "yq", 3), DictEntry("地址", "dz"))
+        PersonalDictManager.saveCustomPhrases(context, entries = entries)
+        assertEquals(entries, PersonalDictManager.loadCustomPhrases(context))
+        val dir = File(context.filesDir, "rime")
+        val file = File(dir, "custom_phrase.txt")
+        // 引擎读到这一行才把后面 # 开头的当短语；要在第一条短语前面，只写一次。
+        val rows = file.readLines()
+        assertEquals(1, rows.count { it == "# no comment" })
+        assertTrue(rows.indexOf("# no comment") < rows.indexOf("#话题#\tht"))
+        PersonalDictManager.writeKeyedPhrases(dir, PersonalDictManager.PhraseKeys.T9)
+        val t9 = File(dir, "custom_phrase_t9.txt").readText()
+        assertTrue(t9.contains("# no comment\n#话题#\t48\n"))
+        assertEquals(3, PersonalDictManager.parseStableDbEntries(t9).size)
+        // 合并进已有的表（跨端备份）不重复写；没有 # 开头的短语时，表和以前逐字节一样。
+        val merged = PersonalDictManager.buildStableDbText(file.readText(), listOf(DictEntry("#2群", "eq")))
+        assertEquals(entries + DictEntry("#2群", "eq"), PersonalDictManager.parseStableDbEntries(merged))
+        assertEquals(1, merged.lines().count { it == "# no comment" })
+        PersonalDictManager.saveCustomPhrases(context, entries = entries.drop(2))
+        assertTrue("# no comment" !in file.readText())
+    }
+
+    @Test
     fun `a multi line phrase stays one table row and reaches the nine key copy whole`() {
         val context = mockContext()
         val invoice = "名称：某某公司\n税号：91110000XXXX"

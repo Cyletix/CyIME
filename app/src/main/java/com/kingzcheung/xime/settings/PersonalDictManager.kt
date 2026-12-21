@@ -161,7 +161,7 @@ object PersonalDictManager {
     /** 清理 custom_phrase 文件（仅当文件为空时删除，避免丢失用户数据）。 */
     fun removeCustomPhraseFile(context: Context, schemaId: String? = null) {
         val file = getCustomPhraseFile(context, schemaId)
-        if (file.exists() && file.readText(Charsets.UTF_8).lineSequence().count { it.isNotBlank() && !it.startsWith('#') } == 0) {
+        if (file.exists() && phraseLines(file.readText(Charsets.UTF_8)).none()) {
             file.delete()
         }
     }
@@ -229,15 +229,13 @@ object PersonalDictManager {
 """, Charsets.UTF_8)
         }
         // 有实际条目时才注入翻译器，避免 Rime 因空 .table.bin 报错
-        if (!ownTable && phraseFile.readText(Charsets.UTF_8).lineSequence().count { it.isNotBlank() && !it.startsWith('#') } > 0) {
+        if (!ownTable && phraseLines(phraseFile.readText(Charsets.UTF_8)).any()) {
             optionalPhrasePatch(customFile) { applyCustomPhraseTranslator(rimeDir, schemaId, dictName, extraOptions = keys?.options.orEmpty()) }
         }
         // Some letter schemes (e.g. Xiaohe) have a private phrase table. Keep it
         // and its entries; add the table the user actually edits in 我的短语.
         if ((dictName != sharedName || ownTable) &&
-            File(rimeDir, "$sharedName.txt").takeIf { it.isFile }?.useLines { rows ->
-                rows.any { it.isNotBlank() && !it.startsWith('#') }
-            } == true) {
+            File(rimeDir, "$sharedName.txt").takeIf { it.isFile }?.useLines { phraseLines(it).any() } == true) {
             optionalPhrasePatch(customFile) {
                 applyCustomPhraseTranslator(rimeDir, schemaId, sharedName, "cyime_shared_phrase")
                 retargetCustomPhraseDict(customFile, sharedName, "cyime_shared_phrase")
@@ -733,11 +731,30 @@ object PersonalDictManager {
 #
 """
 
+    /**
+     * 短语表里 # 开头的行是注释；写了这一行以后就不再是（librime 的 TsvReader 认这一行）。
+     * 短语自己以 # 开头（#话题#、#1群）时要写上，否则引擎打不出，读回来也没有这一条，下次保存就真的丢了。
+     */
+    internal const val NO_COMMENT = "# no comment"
+
+    /** 短语表里真正的短语行，去掉空行和注释。 */
+    internal fun phraseLines(lines: Sequence<String>): Sequence<String> = sequence {
+        var comments = true
+        for (raw in lines) {
+            val line = raw.trim()
+            when {
+                line.isEmpty() -> Unit
+                comments && line.startsWith('#') -> if (line == NO_COMMENT) comments = false
+                else -> yield(line)
+            }
+        }
+    }
+
+    private fun phraseLines(text: String) = phraseLines(text.lineSequence())
+
     internal fun parseStableDbEntries(text: String): List<DictEntry> {
         val out = mutableListOf<DictEntry>()
-        for (raw in text.lineSequence()) {
-            val line = raw.trim()
-            if (line.isEmpty() || line.startsWith('#')) continue
+        for (line in phraseLines(text)) {
             val parts = line.split('\t')
             if (parts.size >= 2) {
                 out.add(DictEntry(parts[0], parts[1], parts.getOrNull(2)?.toIntOrNull()))
@@ -749,6 +766,8 @@ object PersonalDictManager {
     internal fun buildStableDbText(header: String, entries: List<DictEntry>): String {
         val sb = StringBuilder()
         sb.append(header.trimEnd('\n', '\r')).append('\n')
+        if (entries.any { it.word.startsWith('#') } && header.lineSequence().none { it.trim() == NO_COMMENT })
+            sb.append(NO_COMMENT).append('\n')
         for (e in entries) {
             // 短语里的换行存成 U+2028，表里仍是一行（见 PhraseLineBreaks）。
             sb.append(PhraseLineBreaks.stored(e.word)).append('\t').append(e.code)
