@@ -7,6 +7,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../../../.." && pwd)
 build=${1:-$root/app/build/rime-jni-tests}
 [ -f "$root/app/src/main/jni/librime/src/rime_api.cc" ] && [ -f "$root/app/src/main/jni/librime-octagram/src/gram_db.h" ] || { echo "先拉子模块：git submodule update --init app/src/main/jni/librime app/src/main/jni/librime-octagram" >&2; exit 1; }
+# 安卓编译时 CMake 用的是另一份，两份必须一样，不然小测试过了、安装包编不出来。
+cmp "$root/patches/cyime-librime.patch" "$root/app/src/main/jni/cmake/RimeDictionary.patch" >&2 || { echo "两份 librime 补丁不一样" >&2; exit 1; }
 rm -rf "$build/librime"; mkdir -p "$build/librime"
 (cd "$root/app/src/main/jni/librime" && tar --exclude=.git -cf - src include) | tar -xf - -C "$build/librime"
 cd "$build/librime"
