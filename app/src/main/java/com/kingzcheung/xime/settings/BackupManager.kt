@@ -225,14 +225,15 @@ object BackupManager {
     ): List<Pair<String, File>> {
         fun isUserDb(name: String) = !name.startsWith(META_PREFIX) && name.substringBefore('/').endsWith(".userdb") && '/' in name
         val (databases, others) = files.partition { isUserDb(it.first) }
+        var folder = 0
         val copied = databases.groupBy({ it.first.substringBeforeLast('/') }, { it.second.parentFile!! }).flatMap { (prefix, dirs) ->
             val source = dirs.first()
             fun state() = source.listFiles().orEmpty().filter { it.isFile && isRimePersonalFile("$prefix/${it.name}") }
                 .associate { it.name to if (it.name.endsWith(".log")) null else it.length() to it.lastModified() }
-            val target = File(temp, prefix)
+            val target = File(temp, "${folder++}")
+            check(target.mkdirs()) { "无法创建备份暂存目录" }
             repeat(USER_DB_COPY_ATTEMPTS) {
-                target.deleteRecursively()
-                check(target.mkdirs()) { "无法创建备份暂存目录" }
+                target.listFiles().orEmpty().forEach { it.delete() }
                 val before = state()
                 val complete = try {
                     before.keys.forEach { name -> copy(File(source, name), File(target, name)) }
@@ -250,6 +251,15 @@ object BackupManager {
     }
 
     private const val USER_DB_COPY_ATTEMPTS = 5
+
+    /** 删掉 [copyUserDbs] 的暂存：只有自己建的两层（每个词库一个文件夹，里面只有拷来的文件），不递归。 */
+    private fun deleteUserDbCopies(temp: File) {
+        temp.listFiles().orEmpty().forEach { folder ->
+            folder.listFiles().orEmpty().forEach { it.delete() }
+            folder.delete()
+        }
+        temp.delete()
+    }
 
     /**
      * 底部位置、留白、调低和键盘量到的底部诊断是按这台机器的导航方式和屏幕定的：
@@ -308,7 +318,7 @@ object BackupManager {
             val files = copyUserDbs(localBackupFiles(context.filesDir, includePersonal), temp)
             writeArchive(context, output, includePersonal, settings, keySnapshot, files, clipboard, typingStats)
         } finally {
-            temp.deleteRecursively()
+            deleteUserDbCopies(temp)
         }
     }
 
