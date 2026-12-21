@@ -66,7 +66,7 @@ internal object PortableBackupIO {
                 }
             }
         }
-        val learning = if (includePersonal) AssociationManager.learningData(context) else null
+        val learning = if (includePersonal) AssociationManager.learningData(context).boundedForStorage() else null
         val picks = if (includePersonal) PortableUserDb.export(context) else null
         val document = PortableBackup.encode(typing, phrases, learning, cells, picks?.records.orEmpty(), PortablePreferences.export(context))
         return Export(document.toByteArray(), skipped, picks?.skipped ?: 0)
