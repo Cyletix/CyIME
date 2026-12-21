@@ -1,6 +1,7 @@
-// 无痕里打的词不进五笔、仓颉自动造的词组。argv[1]：还不存在的目录。
+// 五笔、仓颉自动造的词组：无痕里打的词不进去；造好的词组能随选词记录备份、恢复到另一台设备。argv[1]：还不存在的目录。
 // 码表方案会把连着上屏的几个词造成词组存进用户词库（encode_commit_history）。无痕只在上屏那一刻不学，词还留在
 // 提交历史里：关掉无痕后第一次上屏，以前会把它拼进词组。走完整的引擎：部署小码表、按键、选词。
+#include "../portable_user_db.h"
 #include <rime_api.h>
 #include <cstdio>
 #include <filesystem>
@@ -49,6 +50,7 @@ int main(int argc, char** argv) {
   if (argc != 2 || !std::filesystem::create_directory(argv[1])) return 1;
   const auto root = std::filesystem::absolute(argv[1]);
   std::filesystem::create_directory(root / "user");
+  std::filesystem::create_directory(root / "other");
   std::ofstream(root / "default.yaml") << "config_version: '1'\nschema_list:\n  - schema: tiny\n";
   std::ofstream(root / "tiny.schema.yaml") << R"(schema: {schema_id: tiny, name: tiny, version: '1'}
 engine:
@@ -100,5 +102,17 @@ encoder:
 
   api->destroy_session(session);
   api->finalize();
+
+  // 这种词组的编码前有 DEL enc US 标记，App 的 PortableUserDb.kt 按这个样子认；样子变了那边也要改。
+  std::string text, again;
+  const std::string row = "\n\x7f" "enc\x1f" "xaaw \t红花\tc=";
+  if (!cyime::portable::Read(user, "tiny", "tiny", 1 << 20, &text) || text.find(row) == std::string::npos ||
+      !cyime::portable::Merge((root / "other").string(), "tiny", text) ||
+      !cyime::portable::Read((root / "other").string(), "tiny", "tiny", 1 << 20, &again) ||
+      again.find(row) == std::string::npos) {
+    std::printf("自动造的词组没能备份、恢复：\n%s\n%s\n", text.c_str(), again.c_str());
+    ++failures;
+  }
+  std::ofstream(root / "snapshot.txt", std::ios::binary) << text;
   return failures ? 2 : 0;
 }
