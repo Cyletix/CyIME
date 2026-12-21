@@ -300,6 +300,28 @@ class EditLookup : public Engine {
   the<EditLookup> taps_;
 };
 
+// Nine keys (t9/alone_table, tools/ime_lab/nine_key_alone.py): digits that spell one character and also a word of two, each
+// with how common it is on its own, in the unit of candidate weights.
+using AloneRow = std::unordered_map<string, double>;
+static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(const path& file) {
+  auto table = std::make_shared<std::unordered_map<string, AloneRow>>();
+  std::ifstream in(file.c_str(), std::ios::binary);
+  for (string line; std::getline(in, line);) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    if (line.empty() || line[0] == '#') continue;
+    size_t at = line.find('\t');
+    auto& row = (*table)[line.substr(0, at)];
+    while (at != string::npos) {
+      const size_t value = line.find('\t', at + 1);
+      if (value == string::npos) break;
+      const size_t next = line.find('\t', value + 1);
+      row[line.substr(at + 1, value - at - 1)] = std::strtod(line.c_str() + value + 1, nullptr);
+      at = next;
+    }
+  }
+  return table;
+}
+
 // Consumed synchronously while the menu is built. No editor text is kept across compositions.
 struct PhraseContext {
   const T9NgramModel* model = nullptr;
@@ -312,6 +334,8 @@ struct PhraseContext {
   bool auto_aux = false;
   // A reading is chosen on the left rail (pinyin_selection::HasActiveSelection): words with Latin letters are dropped.
   bool reading_chosen = false;
+  // Nine keys, input that reads as one character or as a two-character word: see WordsAmongCharacters.
+  const AloneRow* alone = nullptr;
 };
 
 // 14 keys (2026-12-08, 「14 键本身就有这种重码，所以尽可能用权重去修」): a key covers two letters, so the keys typed
@@ -438,6 +462,7 @@ class PolicyTranslation : public Translation {
         std::rotate(weaker, sentence, sentence + 1);
     }
     for (size_t i = 0; i < slots.size(); ++i) head_[slots[i]] = ranked[i].candidate;
+    if (context.alone) WordsAmongCharacters(*context.alone);
     if (context.model && head_.size() >= 2) PreferHomophone(context);
     KeepFixedOrder();
     // Fuzzy pinyin (模糊音) only adds readings: the first word is always one the typed letters spell (2026-11-05:
@@ -1021,6 +1046,53 @@ class PolicyTranslation : public Translation {
       return;
     if (winner) std::rotate(head_.begin(), head_.begin() + winner, head_.begin() + winner + 1);
   }
+  // Nine keys (2026-12-22, 「按权重去比，自己分析哪个更常见」): 9426 is xian, xiao and also xi an. The dictionary counts a
+  // character wherever it stands, inside words too (险 and 占 are hardly said alone), a word as a whole, so 西安 came 25th.
+  // A word typed in full takes the place its own use gives it among the characters. The first candidate stays, so do the
+  // characters among themselves and the words among themselves, and nothing passes what the user has picked before.
+  void WordsAmongCharacters(const AloneRow& alone) {
+    struct Item { an<Candidate> candidate; an<Phrase> phrase; size_t characters; bool full; };
+    std::vector<size_t> slots;
+    std::vector<Item> items;
+    for (size_t i = 0; i < head_.size(); ++i) {
+      const auto p = As<Phrase>(Candidate::GetGenuineCandidate(head_[i]));
+      if (!p || p->start() != 0 || p->end() != end_) continue;
+      const size_t characters = HanCharacters(p->text()).size();
+      if (!characters) continue;
+      slots.push_back(i);
+      items.push_back({head_[i], p, characters, SpellingCoverage(p) >= 1.0});
+    }
+    const auto common = [&](const Item& item) {
+      const auto found = alone.find(item.phrase->text());
+      return found == alone.end() ? item.phrase->weight() : found->second;
+    };
+    for (size_t i = 2; i < items.size(); ++i) {
+      const auto& word = items[i];
+      // One picked before too: left where the user dictionary puts it, 西安 fell from 7th to 24th once it was picked.
+      if (word.characters < 2 || !word.full || As<Sentence>(word.phrase) || Corrected(word.phrase) ||
+          !alone.count(word.phrase->text())) continue;
+      const double weight = common(word);
+      // It goes after as many characters as are more common than it is, and never past another word typed in full.
+      size_t floor = 1, more = 0;
+      for (size_t k = 0; k < i; ++k) {
+        const auto& before = items[k];
+        const bool kept = Learned(before.candidate) || As<Sentence>(before.phrase);
+        if (kept || (before.characters > 1 && before.full)) floor = k + 1;
+        if (before.characters == 1 && (kept || common(before) >= weight)) ++more;
+      }
+      // Words typed in part (下面 for 9426 as xia m) stand among the characters and are passed only together with one.
+      size_t characters = 0;
+      for (size_t to = 0; to < i; ++to) {
+        if (items[to].characters != 1) continue;
+        if (to >= floor && characters >= more) {
+          std::rotate(items.begin() + to, items.begin() + i, items.begin() + i + 1);
+          break;
+        }
+        ++characters;
+      }
+    }
+    for (size_t i = 0; i < slots.size(); ++i) head_[slots[i]] = items[i].candidate;
+  }
   // Pairs the user ranks for himself, whatever was learned (2026-10-31): the plain 那个 comes
   // before the question 哪个 on the same span, even after picking 哪个 more often. Only the
   // first word moves, to just before the second; nothing else changes place.
@@ -1190,6 +1262,9 @@ class CandidatePolicy : public Filter {
         pause_sentences_)
       spelling_policies[engine_->context()] = this;
     engine_->schema()->config()->GetDouble("t9/correction_lead_bias", &correction_lead_bias_);
+    string alone;
+    if (engine_->schema()->config()->GetString("t9/alone_table", &alone) && !alone.empty())
+      alone_ = LoadAlone(Service::instance().deployer().shared_data_dir / (alone + ".txt"));
     engine_->schema()->config()->GetDouble("translator/cyime_fuzzy_lead_margin", &fuzzy_lead_margin_);
     // cyime_pause_correction (double pinyin, two keys a syllable): the pause prism (cyime_omission_schema) reads one
     // key left out, pressed twice or swapped with its neighbour. margin is the word-model gate (ln units): such a
@@ -1338,6 +1413,10 @@ class CandidatePolicy : public Filter {
       context = {edit_model_.get(), engine_->context()->get_property("cyime_left_context"), phrase_context_weight_};
     }
     context.fuzzy_lead_margin = fuzzy_lead_margin_;
+    if (alone_ && whole && numeric && !explicit_aux) {
+      const auto row = alone_->find(input);
+      if (row != alone_->end()) context.alone = &row->second;
+    }
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
     context.reading_chosen = cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
@@ -1369,6 +1448,7 @@ class CandidatePolicy : public Filter {
   the<EditLookup> edits_;
   string edit_id_, omission_id_;
   std::shared_ptr<const T9NgramModel> edit_model_;
+  std::shared_ptr<const std::unordered_map<string, AloneRow>> alone_;
   double phrase_context_weight_ = 0.0;
   double edit_margin_ = 0.0;
   // cyime_pause_correction/margin is set: a double pinyin scheme, whose pause readings are gated and sorted by kind.

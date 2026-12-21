@@ -42,6 +42,8 @@ class ScreenReaderKeysTest {
         view(node).accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)!!
     }
 
+    @org.junit.Before fun fonts() = AppFonts.initialize(rule.activity)
+
     private fun content(reader: Boolean, typed: MutableList<String>, speech: ((String) -> String?)? = null) = rule.setContent {
         CompositionLocalProvider(LocalScreenReader provides reader, LocalCandidateSpeech provides speech) {
             Column {
