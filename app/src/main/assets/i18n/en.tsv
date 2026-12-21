@@ -3718,6 +3718,7 @@ Tab S8+ 全拼九键实测。	Measured on Tab S8+ with full-pinyin 9-key.
 没有能导出的词：只导出两个字以上、带拼音的词	No words can be exported: only words of two or more characters with pinyin are exported
 无法写入文件	Can't write the file
 短语没有存上，请重试	Couldn't save the phrase. Try again
+选词记录正在写入，请稍后再备份	Your typing history is being saved. Try the backup again in a moment
 ，跳过 {0} 条（单字、整句或拼音对不上）	, skipped {0} (single characters, sentences or pinyin mismatch)
 已导出 {0} 个词{1}	Exported {0} words{1}
 # 「；」拼接的后半句单独查表时用（分段后没有开头的「；」）；「按本机配置选：」后接档位名
