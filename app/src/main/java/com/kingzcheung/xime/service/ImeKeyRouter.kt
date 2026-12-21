@@ -286,6 +286,15 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         return commitDirectFieldLiteral(text, phrases, numbers)
     }
 
+    /** 按键填进密码、号码、数字框；一段里数字和别的字符混着时先后不乱（[KeyFieldText]）。 */
+    private fun typeInKeyField(literal: String) = KeyFieldText.type(literal, periodIsKey(),
+        key = { service.sendKeyChar(it) },
+        period = { service.sendDownUpKeyEvents(KeyEvent.KEYCODE_PERIOD) },
+        whole = { service.currentInputConnection?.commitText(it, 1) })
+
+    /** 数字框的小数点也按键发（KEYCODE_PERIOD）：只认按键的价格框收不到 commitText 的「.」（#92）。 */
+    private fun periodIsKey() = service.editorInputPolicy.field.kind == EditorFieldPolicy.Kind.NUMBER
+
     /** 数字键盘左栏、数字行上现在的各格（没改过就是默认的 + - * / 和 1-0）。 */
     private fun sideCellTexts(): List<String> {
         val prefs = SettingsPreferences.getPrefsPublic(service)
@@ -307,12 +316,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             // only handle key events. sendKeyChar sends digits as KEYCODE_0..9, as stock IMEs do,
             // and still commits any other character as text.
             if (service.currentInputConnection == null) return@withEditor false
-            // 数字框的小数点也按键发（KEYCODE_PERIOD）：只认按键的价格框收不到 commitText 的「.」（#92）。
-            val numberField = service.editorInputPolicy.field.kind == EditorFieldPolicy.Kind.NUMBER
-            literal.forEach { c ->
-                if (numberField && c == '.') service.sendDownUpKeyEvents(KeyEvent.KEYCODE_PERIOD)
-                else service.sendKeyChar(c)
-            }
+            typeInKeyField(literal)
             if (phrases.isNotEmpty() || numbers != null) offerDirectFieldDigitPhrases(phrases, numbers)
             return@withEditor true
         }
@@ -401,7 +405,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         service.candidateState.value = CandidateState()
         val literal = service.editorInputPolicy.field.typedLiteral(word)
         if (literal.isEmpty() || service.currentInputConnection == null) return false
-        literal.forEach { service.sendKeyChar(it) }
+        typeInKeyField(literal)
         return true
     }
 
@@ -445,8 +449,16 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (DigitPhrases.typedDigits(before) != state.digitPhraseText) return false
         val literal = service.editorInputPolicy.field.typedLiteral(com.kingzcheung.xime.settings.PhraseLineBreaks.typed(word))
         if (literal.isEmpty()) return false
-        repeat(state.digitPhraseText.length) { service.sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
-        literal.forEach { service.sendKeyChar(it) }
+        if (KeyFieldText.allKeys(literal, periodIsKey())) {
+            repeat(state.digitPhraseText.length) { service.sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+            typeInKeyField(literal)
+        } else {
+            // 短语里有别的字符（0571-8888）：退格按键发、字符用 commitText 会乱，删和写都走输入连接。
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(state.digitPhraseText.length, 0)
+            ic.commitText(literal, 1)
+            ic.endBatchEdit()
+        }
         return true
     }
 
