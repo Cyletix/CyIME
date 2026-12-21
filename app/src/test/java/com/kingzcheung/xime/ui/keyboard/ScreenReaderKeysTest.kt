@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -44,6 +46,11 @@ class ScreenReaderKeysTest {
         view(node).accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)!!
     }
 
+    /** 读屏停在 [node] 上会念出的话，一段一条：有说明念说明，不念这一格自己的字；里面还有别的字就接着念。 */
+    private fun spoken(node: SemanticsNode): List<String> =
+        (node.config.getOrNull(SemanticsProperties.ContentDescription) ?: node.config.getOrNull(SemanticsProperties.Text)?.map { it.text })
+            .orEmpty() + node.children.flatMap(::spoken)
+
     @org.junit.Before fun fonts() = AppFonts.initialize(rule.activity)
 
     private fun content(reader: Boolean, typed: MutableList<String>, speech: ((String) -> String?)? = null) = rule.setContent {
@@ -69,6 +76,8 @@ class ScreenReaderKeysTest {
         assertTrue(key.isTextEntryKey)
         // 只有别的无障碍服务在读：不标。
         assertFalse(info(rule.onNodeWithContentDescription("q").fetchSemanticsNode(), reader = false).isTextEntryKey)
+        // 一个键只念一次，角标不念。
+        assertEquals(listOf("q"), spoken(rule.onNodeWithContentDescription("q", useUnmergedTree = true).fetchSemanticsNode()))
         val candidate = info(rule.onNodeWithText("张").fetchSemanticsNode())
         assertTrue(candidate.isClickable)
         assertFalse(candidate.isTextEntryKey)
@@ -113,8 +122,12 @@ class ScreenReaderKeysTest {
 
     @Test fun aSingleCharacterIsReadWithAWord() {
         content(reader = true, mutableListOf(), speech = { if (it == "张") "张，紧张的张" else null })
-        assertEquals("张，紧张的张", info(rule.onNodeWithContentDescription("张，紧张的张").fetchSemanticsNode()).contentDescription.toString())
-        assertNull(info(rule.onNodeWithText("开会").fetchSemanticsNode()).contentDescription)
+        val character = rule.onNodeWithText("张", useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals("张，紧张的张", info(character).contentDescription?.toString())
+        // 整个候选只念这一句，不再把字单独念一遍；词照原样念。
+        assertEquals(listOf("张，紧张的张"), spoken(character.parent!!))
+        assertEquals(listOf("开会"), spoken(rule.onNodeWithText("开会", useUnmergedTree = true).fetchSemanticsNode().parent!!))
+        assertTrue(info(rule.onNodeWithText("张").fetchSemanticsNode()).isClickable)
     }
 
     @Test fun theShippedTableTellsHomophonesAndReadingsApart() {
