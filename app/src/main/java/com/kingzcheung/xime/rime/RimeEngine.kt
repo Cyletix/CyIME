@@ -573,6 +573,10 @@ class RimeEngine {
                         nativeInstallSignalHandler(userDataDir)
                         notifyDeploymentStatus(true, "正在加载输入法引擎...")
                         nativeSetDistributionVersion(com.kingzcheung.xime.BuildConfig.VERSION_NAME)
+                        // 旧版本九键长按删掉的词放回（要在引擎读名单之前）；放不回不影响启动，下次再试。
+                        runCatching { com.kingzcheung.xime.settings.LegacySuppression.release(File(userDataDir)) }
+                            .onSuccess { if (it > 0) Log.i(TAG, "legacy nine-key deletions released: $it") }
+                            .onFailure { Log.w(TAG, "legacy nine-key deletions kept", it) }
                         nativeInitialize(userDataDir, sharedDataDir)
                         mergedAlphabet = null
                         sessionReplaced()

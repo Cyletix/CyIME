@@ -5590,3 +5590,7 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 标点表读不出来	the table can't be read
 标点表里没有 half_shape / full_shape	the table has no half_shape or full_shape
 {0} 的标点表	{0}'s punctuation table
+删掉了 {0} 个词，打字时不会出现	{0} removed words won't appear when you type
+查看	View
+旧版本九键长按删掉的 {0} 个词，升级后已经放回，能正常打出。不想要的，在「查词」里再删掉	{0} words removed by long-pressing on the 9-key keyboard in older versions are back after the update. Remove any you don't want again in Look up
+收起键盘时停在数字键盘或符号页，下次在同一个应用里打开还在这页；关着时，收起不到一分钟再打开仍在原来那页。数字框、密码框照输入框的要求	If the keyboard is on the number or symbol page when hidden, it opens there again next time in the same app. When this is off, that only happens within a minute of hiding. Number and password fields keep their own layout
