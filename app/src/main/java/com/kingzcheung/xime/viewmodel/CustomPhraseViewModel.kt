@@ -88,6 +88,15 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
         return true
     }
 
+    /** 让键盘用上刚存的短语；这一步写不进（存储满）时短语已经存好，提示一句，不崩溃。 */
+    private suspend fun applyPhrases() {
+        try {
+            withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
+        } catch (_: java.io.IOException) {
+            _uiState.update { it.copy(importMessage = "短语已存上，但还没生效，请检查存储空间后重试") }
+        }
+    }
+
     private fun loadEntries() {
         viewModelScope.launch {
             // 从别的标签切回来重读时，原来的列表先留着，不闪一下转圈。
@@ -186,7 +195,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             val entry = DictEntry(PhraseLineBreaks.stored(trimmedWord), trimmedCode, weight)
             if (!edit { it + entry }) return@launch
-            withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
+            applyPhrases()
             applyPlace(null, entry, place)
         }
     }
@@ -213,7 +222,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
             }
             if (!saved) return@launch
             if (plan.added.isNotEmpty() || plan.updated.isNotEmpty())
-                withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
+                applyPhrases()
             val pinned = pinAll(plan.pins)
             _uiState.update {
                 it.copy(importMessage = com.kingzcheung.xime.settings.PhraseImport.message(
@@ -275,7 +284,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                 if (at < 0) current + entry else current.toMutableList().also { it[at] = entry }
             }
             if (!saved) return@launch
-            withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
+            applyPhrases()
             applyPlace(old, entry, place)
         }
     }
@@ -288,7 +297,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                 current.filterIndexed { i, _ -> i != at }
             }
             if (!saved) return@launch
-            withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
+            applyPhrases()
             applyPlace(old, null, null)
         }
     }

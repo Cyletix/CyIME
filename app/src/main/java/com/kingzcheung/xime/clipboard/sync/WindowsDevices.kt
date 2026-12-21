@@ -286,6 +286,18 @@ object WindowsDevices {
         return true
     }
 
+    /** 当前设备以外的 [peer]：在以前的地址上找到了，就照常登记，它能继续推过来。 */
+    private suspend fun findMoved(peer: WindowsPeer) {
+        if (!moveToKnownAddress(peer)) return
+        val moved = _saved.value.firstOrNull { it.id == peer.id } ?: return
+        val status = transport.status(moved) ?: return
+        if (_saved.value.none { it.id == peer.id }) return
+        _reachable.value = _reachable.value + (peer.id to true)
+        addresses.connected(moved.id, moved.origin)
+        evaluate(moved, status)
+        runCatching { persist(_saved.value) }
+    }
+
     private suspend fun answers(peer: WindowsPeer): Boolean = try {
         val (code, body) = withContext(Dispatchers.IO) { WindowsSecureTransport.request(peer, "/api/status", null, true) }
         code == 200 && body?.optInt("v") == 2
@@ -298,8 +310,12 @@ object WindowsDevices {
         if (others.isEmpty()) return
         val results = coroutineScope { others.map { peer -> async { peer to transport.status(peer) } }.awaitAll() }
         for ((peer, status) in results) {
+            // 等回应的这几秒里可能取消了配对：不再记它的地址，也不重新给它授权。
+            if (_saved.value.none { it.id == peer.id }) continue
             _reachable.value = _reachable.value + (peer.id to (status != null))
             if (status != null) { addresses.connected(peer.id, peer.origin); evaluate(peer, status) }
+            // 换了地方的也试以前的地址；另起一个任务，不耽误检查当前设备。
+            else if (addresses.others(peer.id, peer.origin).isNotEmpty()) scope.launch { findMoved(peer) }
         }
         runCatching { persist(_saved.value) } // Keep addresses found by discovery.
     }
