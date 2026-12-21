@@ -6558,7 +6558,7 @@ index a2161c6d..04bf8567 100644
      }
    }
 diff --git a/src/rime/gear/table_translator.cc b/src/rime/gear/table_translator.cc
-index 67bc2292..e917a348 100644
+index 67bc2292..af9b9c02 100644
 --- a/src/rime/gear/table_translator.cc
 +++ b/src/rime/gear/table_translator.cc
 @@ -76,6 +76,12 @@ an<Candidate> TableTranslation::Peek() {
@@ -6574,6 +6574,98 @@ index 67bc2292..e917a348 100644
    if (options_) {
      options_->comment_formatter().Apply(&comment);
    }
+@@ -136,6 +142,7 @@ class LazyTableTranslation : public TableTranslation {
+   size_t limit_;
+   size_t user_dict_limit_;
+   string user_dict_key_;
++  int max_completion_ = -1;  // CyIME: letters a completion may add; -1: any
+ };
+ 
+ LazyTableTranslation::LazyTableTranslation(TableTranslator* translator,
+@@ -155,6 +162,8 @@ LazyTableTranslation::LazyTableTranslation(TableTranslator* translator,
+       user_dict_(enable_user_dict ? translator->user_dict() : NULL),
+       limit_(kInitialSearchLimit),
+       user_dict_limit_(kInitialSearchLimit) {
++  if (translator->single_code_length() > 0)
++    max_completion_ = std::max(0, translator->single_code_length() - static_cast<int>(input.length()));
+   FetchUserPhrases(translator) || FetchMoreUserPhrases();
+   FetchMoreTableEntries();
+   CheckEmpty();
+@@ -177,6 +186,8 @@ bool LazyTableTranslation::FetchMoreUserPhrases() {
+     return false;
+   size_t count = user_dict_->LookupWords(&uter_, input_, true, user_dict_limit_,
+                                          &user_dict_key_);
++  if (max_completion_ >= 0)
++    uter_.AddFilter([max = max_completion_](an<DictEntry> e) { return e && e->remaining_code_length <= max; });
+   if (count < user_dict_limit_) {
+     DLOG(INFO) << "all user dict entries obtained.";
+     user_dict_limit_ = 0;  // no more try
+@@ -201,6 +212,8 @@ bool LazyTableTranslation::FetchMoreTableEntries() {
+   }
+   if (more.entry_count() > previous_entry_count) {
+     more.Skip(previous_entry_count);
++    if (max_completion_ >= 0)
++      more.AddFilter([max = max_completion_](an<DictEntry> e) { return e && e->remaining_code_length <= max; });
+     iter_ = std::move(more);
+   }
+   return true;
+@@ -223,6 +236,7 @@ TableTranslator::TableTranslator(const Ticket& ticket)
+                     &encode_commit_history_);
+     config->GetInt(name_space_ + "/max_phrase_length", &max_phrase_length_);
+     config->GetInt(name_space_ + "/max_homographs", &max_homographs_);
++    config->GetInt(name_space_ + "/single_code_length", &single_code_length_);
+     if (enable_sentence_ || sentence_over_completion_ ||
+         contextual_suggestions_) {
+       poet_.reset(new Poet(language(), config, Poet::LeftAssociateCompare));
+@@ -257,8 +271,15 @@ an<Translation> TableTranslator::Query(const string& input,
+   string code = input;
+   boost::trim_right_if(code, boost::is_any_of(delimiters_));
+ 
++  // CyIME (translator/single_code_length, 仓颉速成): words are in the table under their characters' codes one after
++  // another. Up to one character's code everything stays as in a table of single characters: a word is never a
++  // completion there. Past it only words for the whole input come first, then the sentence, and always the words and
++  // characters at its front, so the first character can still be picked (without this an exact word hid them all).
++  const int code_length = static_cast<int>(code.length());
++  const bool complete = enable_completion_ && (single_code_length_ <= 0 || code_length < single_code_length_);
++
+   an<Translation> translation;
+-  if (enable_completion_) {
++  if (complete) {
+     translation = Cached<LazyTableTranslation>(this, code, segment.start,
+                                                segment.start + input.length(),
+                                                preedit, enable_user_dict);
+@@ -293,6 +314,9 @@ an<Translation> TableTranslator::Query(const string& input,
+   if (enable_sentence_ && !translation) {
+     translation = MakeSentence(input, segment.start,
+                                /* include_prefix_phrases = */ true);
++  } else if (enable_sentence_ && single_code_length_ > 0 && code_length > single_code_length_) {
++    if (auto sentence = MakeSentence(input, segment.start, /* include_prefix_phrases = */ true))
++      translation = translation + sentence;
+   } else if (sentence_over_completion_ && starts_with_completion(translation)) {
+     if (auto sentence = MakeSentence(input, segment.start)) {
+       translation = sentence + translation;
+diff --git a/src/rime/gear/table_translator.h b/src/rime/gear/table_translator.h
+index 7057ed4b..5e0c6279 100644
+--- a/src/rime/gear/table_translator.h
++++ b/src/rime/gear/table_translator.h
+@@ -36,6 +36,7 @@ class TableTranslator : public Translator,
+                                bool include_prefix_phrases = false);
+   string GetPrecedingText(size_t start) const;
+   UnityTableEncoder* encoder() const { return encoder_.get(); }
++  int single_code_length() const { return single_code_length_; }
+ 
+  protected:
+   bool enable_charset_filter_ = false;
+@@ -45,6 +46,9 @@ class TableTranslator : public Translator,
+   bool encode_commit_history_ = true;
+   int max_phrase_length_ = 5;
+   int max_homographs_ = 1;
++  // CyIME: the longest code a single character has, when the table also holds words spelled character by character
++  // (仓颉速成, two letters each); 0: not such a table. See Query.
++  int single_code_length_ = 0;
+   the<Poet> poet_;
+   the<UnityTableEncoder> encoder_;
+ };
 diff --git a/src/rime/gear/translator_commons.cc b/src/rime/gear/translator_commons.cc
 index 7fc0f272..0ec06237 100644
 --- a/src/rime/gear/translator_commons.cc
