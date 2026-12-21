@@ -47,7 +47,9 @@ public final class AuxCodeProbe {
         // 两个位置同时：wo men xu yao zai 的 xu 只许“须”、zai 只许“在”。
         two(e, dp ? "vegewftiwomfxuyczdtclyyixx" : "zhegewentiwomenxuyaozaitaolunyixia",
             dp ? 14 : 17, "须", 6, dp ? 18 : 23, "再", 8);
-        leading(e, dp ? "whxuyctclywfti" : "wangxuyaotaolunwenti", "王旭耀", 7);
+        // 选完会学成词，学过的整段下次照样能出：每种布局换一个结尾，互不影响。
+        leading(e, dp ? "whxuycyjjqfhaj" : "wangxuyao" + (s.equals("rime_ice") ? "taolunwenti"
+            : s.equals("pinyin_14jian") ? "zhunbeicailiao" : "jianchajieguo"), "王旭耀", 7);
         if (dp) auto(e, new File(args[1], "cyime_aux_flypy.dict.yaml"));
       }
       System.out.println(failures == 0 ? "PROBE PASS" : "PROBE FAIL " + failures);
@@ -228,7 +230,7 @@ public final class AuxCodeProbe {
     e.nativeSetAuxAuto(bytes);
     T9MixedLearnProbe.type(e, "nifaxmlefuvumadebBughevsukhzyuhviuxmError");
     String[][] mixedRows = e.nativeInspectCandidates(6);
-    System.out.println("mixed+auto -> " + T9MixedLearnProbe.head(mixedRows, 6) + " preedit=" + e.nativeGetComposition().getPreedit());
+    System.out.println("mixed+auto -> " + T9MixedLearnProbe.head(mixedRows, 6));
     check("你发现了辅助码的Bug和中英混输会出现Error".equals(top(e)),
         "mixed input + mid-sentence direct aux gives 你发现了辅助码的Bug和中英混输会出现Error (got " + top(e) + ")");
     e.nativeSetOption("cyime_mixed_input", false);
