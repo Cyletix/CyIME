@@ -73,7 +73,7 @@ jobs:
             native-${{ runner.os }}-
 
       - name: Cache CMake build
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             app/.cxx
@@ -95,11 +95,21 @@ jobs:
             --out "$RUNNER_TEMP/apk/emulator-release.apk" app/build/outputs/apk/release/*x86_64*.apk
           git status --short --untracked-files=no --ignore-submodules=dirty
 
+      - name: Save CMake build
+        # 检查没过这次运行就算失败，自带的缓存步骤那时不存；编好的原生库先存下来，重跑不用再编。
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            app/.cxx
+            app/src/main/jni/boost
+            app/src/main/jni/boost-*.tar.xz
+          key: cmake-emulator-${{ runner.os }}-${{ hashFiles('app/src/main/jni/CMakeLists.txt') }}
+
       - name: P0 gate on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_6
           disk-size: 6000M

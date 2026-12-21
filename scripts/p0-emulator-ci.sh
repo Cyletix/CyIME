@@ -6,6 +6,10 @@ mkdir -p "$out"
 adb -s emulator-5554 shell settings put global window_animation_scale 0
 # 模拟器带实体键盘，默认不弹屏幕键盘。
 adb -s emulator-5554 shell settings put secure show_ime_with_hard_keyboard 1
+# 机器慢，刚开机时系统自己的程序（桌面、电话）会弹「没有响应」盖住界面。只关弹窗；本输入法的崩溃和无响应门禁照样从日志里查。
+adb -s emulator-5554 shell settings put global hide_error_dialogs 1
+adb -s emulator-5554 shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
+sleep 30
 adb -s emulator-5554 logcat -c
 python3 -I scripts/p0_gate.py --emulator-substitute --serial emulator-5554 --apk "$1"
 status=$?
