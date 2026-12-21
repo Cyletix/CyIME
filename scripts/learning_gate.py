@@ -65,6 +65,7 @@ FINGERPRINT_GLOBS = (
     "app/src/main/jni/cyime_rime/*.cc",
     "app/src/main/jni/cyime_rime/*.h",
     "app/src/main/jni/librime-t9/src/learned_*.h",
+    "app/src/main/jni/librime-t9/src/menu_likelihood.h",
     "app/src/main/jni/librime_jni/candidate_policy.cc",
     "app/build-logic/tasks-chinese.gradle.kts",
     "app/src/main/assets/rime_chinese/*.schema.yaml",

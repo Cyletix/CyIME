@@ -27,6 +27,7 @@
 #include <rime/dict/dictionary.h>
 #include <rime/dict/user_dictionary.h>
 #include <learned_context.h>
+#include <menu_likelihood.h>
 #include <rime/gear/memory.h>
 #include <rime/gear/translator_commons.h>
 #include <rime/language.h>
@@ -316,6 +317,8 @@ struct PhraseContext {
   bool auto_aux = false;
   // A reading is chosen on the left rail (pinyin_selection::HasActiveSelection): words with Latin letters are dropped.
   bool reading_chosen = false;
+  // t9/menu_by_likelihood (menu_likelihood.h): ln P(text) under the word model; null when off or without a model.
+  std::function<double(const std::string&)> likelihood;
 };
 
 // 14 keys (2026-12-08, 「14 键本身就有这种重码，所以尽可能用权重去修」): a key covers two letters, so the keys typed
@@ -741,6 +744,7 @@ class PolicyTranslation : public Translation {
           std::rotate(head_.begin(), exact, exact + 1);
       }
     }
+    if (context.likelihood && !numeric) OrderByLikelihood(context);
     // 2026-11-09「打完前面有 B站，顿一下被挤到后面」: the readings added after a pause (omission, swapped letters)
     // never push down a 26-key mixed word whose code is the whole typed input (bzhan B站, txu T恤): it keeps its
     // place among the first ten and the added readings go before or after it. Chinese words, learned ones too, still
@@ -886,6 +890,8 @@ class PolicyTranslation : public Translation {
       double best_weight = 0;
       for (size_t i = 2; i < head_.size(); ++i) {
         if (!corrected(head_[i]) || head_[i]->start() != 0) continue;
+        // Not one OrderByLikelihood put behind as unlikely: this would bring it back to third after every pause.
+        if (std::find(unlikely_.begin(), unlikely_.end(), head_[i]) != unlikely_.end()) continue;
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(head_[i]));
         if (As<Sentence>(p) || p->type() == "user_phrase" || HanCharacters(p->text()).size() < 2) continue;
         if (!best || p->weight() > best_weight) { best = i; best_weight = p->weight(); }
@@ -957,6 +963,54 @@ class PolicyTranslation : public Translation {
   static bool Learned(const an<Candidate>& c) {
     const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
     return p && (p->type() == "user_phrase" || p->entry().commit_count > 0);
+  }
+  // CyIME (menu_likelihood.h, 2026-12-20, 待办 A138, t9/menu_by_likelihood): behind the first candidate, the candidates
+  // that read all the keys stand in the order of how likely each is: the dictionary words the keys spell as typed
+  // and the words picked before (their own order kept), the other sentences the keys spell, and the candidates read
+  // through a corrected key, merged by ln P(text) less kSlip for each corrected syllable. A corrected candidate
+  // more than kMenuMargin less likely than the first candidate follows everything read ahead (unlikely_).
+  // The first candidate is not touched, nor is anything that reads part of the keys, is not Chinese, or was added
+  // after a pause. Called before the pause readings are placed, so they find the same menu with and without a pause.
+  void OrderByLikelihood(const PhraseContext& context) {
+    const auto whole = [&](const an<Candidate>& c) -> an<Phrase> {
+      if (c->type() == "cyime_omission" || c->type() == "cyime_spelling_edit") return nullptr;
+      const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
+      return p && p->end() == end_ && !HanCharacters(p->text()).empty() ? p : nullptr;
+    };
+    if (head_.size() < 2) return;
+    const auto lead = whole(head_.front());
+    if (!lead) return;
+    // Bounds the texts scored for one key.
+    constexpr size_t kRead = 32;
+    std::vector<size_t> slots;
+    std::vector<cyime::MenuAlternative> items;
+    bool any = false;
+    for (size_t i = 1; i < head_.size() && slots.size() < kRead; ++i) {
+      const auto p = whole(head_[i]);
+      if (!p) continue;
+      const auto kind = Learned(head_[i]) ? cyime::MenuKind::kTypedWord
+                        : Corrected(p) ? cyime::MenuKind::kCorrected
+                        : As<Sentence>(p) ? cyime::MenuKind::kTypedSentence : cyime::MenuKind::kTypedWord;
+      any = any || kind != cyime::MenuKind::kTypedWord;
+      slots.push_back(i);
+      items.push_back({kind, 0.0});
+    }
+    // Dictionary words spelt as typed alone: their order is the dictionaries' and the user's, nothing to merge.
+    if (!any) return;
+    const auto likelihood = [&](const an<Phrase>& p) {
+      const auto& marks = p->correction_marks();
+      return context.likelihood(p->text()) -
+             cyime::kSlip * static_cast<double>(std::count(marks.begin(), marks.end(), '='));
+    };
+    for (size_t i = 0; i < slots.size(); ++i) items[i].likelihood = likelihood(whole(head_[slots[i]]));
+    size_t kept = 0;
+    const auto order = cyime::MergeByLikelihood(items, likelihood(lead), Corrected(lead), cyime::kMenuMargin, &kept);
+    CandidateList merged;
+    for (size_t index : order) merged.push_back(head_[slots[index]]);
+    for (size_t i = 0; i < kept; ++i) head_[slots[i]] = merged[i];
+    for (size_t i = slots.size(); i-- > kept;) head_.erase(head_.begin() + slots[i]);
+    unlikely_.assign(merged.begin() + kept, merged.end());
+    head_.insert(head_.end(), unlikely_.begin(), unlikely_.end());
   }
   // Direct dictionary hits bypass sentence rescoring. Only compare the same fully typed reading
   // in the existing menu, moving the native candidate so selection and learning follow it.
@@ -1212,6 +1266,7 @@ class PolicyTranslation : public Translation {
   bool reading_chosen_ = false;
   CandidateList head_;
   CandidateList tail_;  // read ahead past the first 64 for a mixed word (deep_mixed), not yet prepared
+  CandidateList unlikely_;  // OrderByLikelihood: put behind everything read ahead
   std::set<std::string> seen_;
   an<Candidate> current_;
 };
@@ -1290,9 +1345,10 @@ class CandidatePolicy : public Filter {
     if (engine_->schema()->config()->IsMap("full_pinyin"))
       engine_->schema()->config()->GetDouble("t9/context_weight", &phrase_context_weight_);
     engine_->schema()->config()->GetBool("t9/learned_context", &learned_context_);
+    engine_->schema()->config()->GetBool("t9/menu_by_likelihood", &menu_by_likelihood_);
     // The pause prism's completions (TailCompletion) are weighed by the model too.
     if ((engine_->schema()->config()->GetDouble("t9/digit_edit_margin", &edit_margin_) || pause_gate_ ||
-         !omission_id_.empty() || phrase_context_weight_ > 0) &&
+         !omission_id_.empty() || phrase_context_weight_ > 0 || menu_by_likelihood_) &&
         engine_->schema()->config()->GetString("t9/ngram_model", &model) && !model.empty()) {
       const ResourceType type{"t9_ngram", "", ".lm"};
       the<ResourceResolver> resolver(Service::instance().CreateResourceResolver(type));
@@ -1414,6 +1470,12 @@ class CandidatePolicy : public Filter {
       context.left = engine_->context()->get_property("cyime_left_context");
       context.learned = true;
     }
+    if (menu_by_likelihood_ && edit_model_ && whole && !numeric && !explicit_aux)
+      context.likelihood = [this](const std::string& text) {
+        std::vector<int32_t> parts;
+        edit_model_->Decompose(text, &parts);
+        return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, nullptr, nullptr);
+      };
     context.fuzzy_lead_margin = fuzzy_lead_margin_;
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
@@ -1449,6 +1511,8 @@ class CandidatePolicy : public Filter {
   double phrase_context_weight_ = 0.0;
   // t9/learned_context (PreferInContext).
   bool learned_context_ = false;
+  // t9/menu_by_likelihood (OrderByLikelihood).
+  bool menu_by_likelihood_ = false;
   double edit_margin_ = 0.0;
   // cyime_pause_correction/margin is set: a double pinyin scheme, whose pause readings are gated and sorted by kind.
   bool pause_gate_ = false;

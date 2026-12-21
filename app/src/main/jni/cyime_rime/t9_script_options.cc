@@ -109,6 +109,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     config->GetDouble("t9/near_homophone_penalty", &t9_near_homophone_penalty_);
     config->GetInt("t9/menu_sentences", &t9_menu_sentences_);
     config->GetDouble("t9/menu_sentence_margin", &t9_menu_sentence_margin_);
+    config->GetInt("t9/menu_sentence_chars", &t9_menu_sentence_chars_);
     config->GetInt("t9/menu_prefixes", &t9_menu_prefixes_);
     config->GetInt("t9/model_sentences", &t9_model_sentences_);
     config->GetBool("t9/model_sentences_on_pause", &t9_model_sentences_on_pause_);

@@ -951,8 +951,26 @@ val prepareChineseDictionaries by tasks.registering {
             // first sentence cut at its word boundaries, longest first, so a wrong tail is fixed by picking the
             // right head instead of character by character. 2000 real SMS clauses, ten characters and more
             // four or more actions 22.8% -> 18.6%; the first candidate is the same at every key.
-            // menu_sentences / menu_sentence_margin (more whole sentences when unsure) wait for the user.
             "  menu_prefixes: 3\n" +
+            // 2026-12-20 待办 A138「孤立的 打不出来 弗里德是什么鬼东西…点了忘记之后排第三了」（librime-t9/src/menu_likelihood.h）：
+            // 首选后面原来先排所有读完全部字母的词库词，邻键纠错出来的也算（gulide：鼓励的｜弗里德；jiudianhui：酒店回｜馈线柜，
+            // 差三个键），照字母能拼出的另一句话（孤立的、酒店会）不给。4193 截正常打字里 281 截（7%）第 2 到 4 位有差两个
+            // 字母以上的纠错词。
+            // menu_by_likelihood：首选后面读完全部字母的候选排成三队（照字母拼出的词库词和选过的词；照字母拼出的别的句子；
+            // 纠错出来的），每个候选一个数 = 词语模型的 ln P(字) − 每个纠错音节 ln 100（Rime 纠错本来就按这个数扣），三队按
+            // 这个数并成一队，词库词那队队内次序不动。比首选低 ln 1000 以上的纠错候选排到已读出的候选最后（照字母拼出的不挪）。首选不动。
+            // menu_sentences / menu_sentence_chars：照字母拼出的别的句子最多再给 3 句，首选越长给得越少（两个字 3 句、三个字
+            // 2 句、四个字 1 句、五个字以上不给）：没展开的候选栏不被整句占满（他 12-15；10-10 也说过长输入只推荐一句）。
+            // menu_sentence_margin：多给的句子要和首选的解码分差在 ln 1000 以内，没人会要的读法不给（您不慢已）。原来就在
+            // 候选栏里的句子不受它管：长句里另一种整句常比首选低一千倍以上，仍可能是他要的那句。
+            // 不写这四行 = 原来的排法（云端 4193 截逐行相同）。只开 26 键全拼和 14 键；双拼、九键没量过，不开。
+            // 云端回放（0ff900359 + 学习第 1、2 步；1000 条没进过训练的酒店评论切成 4193 截，接着前文一截一截打；再把每截
+            // 换掉一个字母成相邻键；分数 = 目标排第 1/2/3/4 位各记 1、1/2、1/4、1/8）：
+            // 打对的 87.36 → 88.29（首选 3574 截一截没变，目标进前 4 位 3805 → 3874 截），按偏一个键的 51.51 → 51.91。
+            "  menu_by_likelihood: true\n" +
+            "  menu_sentences: 5\n" +
+            "  menu_sentence_chars: 9\n" +
+            "  menu_sentence_margin: 6.9\n" +
             "  spelling_penalty: 0\n  word_penalty: 8.0\n  correction_penalty: -9.2\n  whole_input_phrases: 16\n" +
             "  prefer_user_entries: true\n  ngram_model: t9_ngram\n" +
             // rescore_rime_weight: share of Rime's own sentence weight added to the word model's score (0 = model alone).
