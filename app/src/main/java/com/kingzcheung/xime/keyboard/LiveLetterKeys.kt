@@ -32,10 +32,10 @@ object LiveLetterKeys {
 
     /** 行距：上下两排字母键中心相隔多远（相邻两排之差的中位数）；只有一排时退回键高。 */
     internal fun rowPitch(rects: Collection<LetterKeyRect>): Float {
-        if (rects.isEmpty()) return 0f
+        val tall = rects.firstOrNull()?.height ?: return 0f
         val rows = rects.map { it.y + it.height / 2 }.sorted()
         val centers = ArrayList<Float>()
-        for (y in rows) if (centers.isEmpty() || y - centers.last() > rects.first().height / 2) centers += y
+        for (y in rows) if ((centers.lastOrNull() ?: Float.NEGATIVE_INFINITY) < y - tall / 2) centers += y
         val gaps = centers.zipWithNext { a, b -> b - a }.sorted()
         if (gaps.isNotEmpty()) return gaps[gaps.size / 2]
         val heights = rects.map { it.height }.sorted()

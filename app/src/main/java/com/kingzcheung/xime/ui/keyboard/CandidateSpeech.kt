@@ -32,7 +32,7 @@ internal class CandidateSpeech(private val rows: Map<Int, List<Pair<String, Stri
         val first = typed.lowercase().replace('ü', 'v').dropWhile { it !in 'a'..'z' }.takeWhile { it in 'a'..'z' }
         val word = if (first.isEmpty()) null else words.filter { first.startsWith(it.first) }.maxByOrNull { it.first.length }
             ?: words.firstOrNull { it.first.startsWith(first) }
-        return "$text，${(word ?: words.first()).second}的$text"
+        return (word ?: words.firstOrNull())?.let { "$text，${it.second}的$text" }
     }
 
     companion object {

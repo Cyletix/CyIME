@@ -37,8 +37,8 @@ internal class StylusFollowUp(private val scope: CoroutineScope, private val wai
     /** 等下一个字的时候来的这几笔，是不是用笔点了别处。 */
     fun isTapElsewhere(ink: List<List<StrokePoint>>, density: Float): Boolean {
         val near = last ?: return false
-        val stroke = ink.singleOrNull()?.takeIf { it.isNotEmpty() } ?: return false
-        val start = stroke.first()
+        val stroke = ink.singleOrNull() ?: return false
+        val start = stroke.firstOrNull() ?: return false
         if (stroke.any { hypot(it.x - start.x, it.y - start.y) > TAP_SLOP_DP * density }) return false
         val margin = maxOf(near[2] - near[0], near[3] - near[1], NEAR_DP * density)
         return start.x < near[0] - margin || start.x > near[2] + margin || start.y < near[1] - margin || start.y > near[3] + margin
