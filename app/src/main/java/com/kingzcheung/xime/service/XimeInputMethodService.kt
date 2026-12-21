@@ -983,10 +983,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /**
      * 收起再在同一个输入框弹出，键盘原样回来：数字页还是数字页，大写锁定还锁着（他 12-14，KeepStateOnHide）。
-     * 不受「记住上次停在的数字/符号页」开关管；换到别的框照旧（输入框类型、那个开关、#334 收起回字母页）。
+     * 停的页收起一分钟内一律放回，再久看「记住上次停在的数字/符号页」开关（#1233）；换到别的框照旧（输入框类型、那个开关、#334 收起回字母页）。
      */
     private val keepStateOnHide =
-        com.kingzcheung.xime.keyboard.KeepStateOnHide<Triple<String?, Int, Int>, com.kingzcheung.xime.viewmodel.HiddenKeyboard>()
+        com.kingzcheung.xime.keyboard.KeepStateOnHide<Triple<String?, Int, Int>, com.kingzcheung.xime.viewmodel.HiddenKeyboard>(
+            android.os.SystemClock::elapsedRealtime)
 
     /** 实体键盘时 onStartInput 当场排的引擎准备属于哪个输入会话（键盘弹出时它可能还没做完）。 */
     private var hardwarePreparationSession = 0L
@@ -1004,7 +1005,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 com.kingzcheung.xime.settings.LayoutFeature.KEEP_STATE_ON_HIDE, state.inputProfile)) return
         // 开了「打开键盘时退出英文」（#404）：弹出后马上切回中文，英文的大写锁定不放回，免得带到中文键盘上。
         keyboardViewModel.restoreHiddenKeyboard(kept,
-            capsLock = !com.kingzcheung.xime.settings.LeaveEnglishOnOpen.enabled(this))
+            capsLock = !com.kingzcheung.xime.settings.LeaveEnglishOnOpen.enabled(this),
+            page = !keepStateOnHide.pageExpired || keyboardPageMemoryOn())
     }
 
     /** 这次弹出的引擎准备把键盘复位完了：同一个输入会话就再放回一次（EditorInputPreparation 调）。 */
@@ -6023,7 +6025,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 「记住上次停在的数字/符号页」：同一个框收起再弹出时（不经 onStartInput），收起时被打回字母页的那页放回来。
         keyboardPageMemory.shown()
         rememberedKeyboardPage()?.let { keyboardViewModel.restoreRememberedPage(it) }
-        // 同一个框收起再弹出：收起时停的页和大写锁定原样放回（不看上面那个开关）。
+        // 同一个框收起再弹出：收起时停的页和大写锁定原样放回（页超过一分钟看上面那个开关，#1233）。
         keepStateOnHide.shown(info?.let { Triple(it.packageName, it.fieldId, it.inputType) },
             uiState.value.inputSessionId, editorPreparationFollows)?.let { restoreKeptKeyboard(it) }
         restoreHandwritingFullscreen()

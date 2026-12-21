@@ -829,10 +829,19 @@ class KeyboardViewModel(application: Application) : AndroidViewModel(application
      * - 开着别的工具页（准备时用户点开了 OCR 等）、在语音页：不动页。
      * - 文字键盘已经不是收起时那个（「打开键盘时退出英文」、换了方案）：只放回页，不放大写锁定，
      *   大写锁定只对收起时那个键盘有意义；[capsLock] 为 false 时也不放（调用处知道马上要退出英文）。
+     * - [page] 为 false（收起超过一分钟，「记住上次停在的数字/符号页」又关着，#1233）：不放回页；收起时没关掉的常用符号页也回到文字键盘。
      * - 主键盘类型（手写、笔画）不在这里换：收起不会换它们，手写全屏另有 restoreHandwritingFullscreen。
      */
-    internal fun restoreHiddenKeyboard(kept: HiddenKeyboard, capsLock: Boolean = true) {
+    internal fun restoreHiddenKeyboard(kept: HiddenKeyboard, capsLock: Boolean = true, page: Boolean = true) {
         val current = _page.value
+        if (!page) {
+            if ((current as? KeyboardPage.Panel)?.type == PanelType.COMMON_SYMBOL) returnToTextKeyboard()
+        } else restoreHiddenPage(kept, current)
+        if (capsLock && kept.capsLock && textLayoutState() == kept.textLayout) shiftState.lockCaps()
+        _syncViewState()
+    }
+
+    private fun restoreHiddenPage(kept: HiddenKeyboard, current: KeyboardPage) {
         val toolOpen = current is KeyboardPage.Overlay && current.route != OverlayRoute.Symbol
         if (!toolOpen && current.textMainType() != MainType.VOICE && current.hiddenPage() != kept.page) {
             // 先回到文字键盘（关符号面板、退出数字页），再照收起时的样子一层层放上去。
@@ -844,8 +853,6 @@ class KeyboardViewModel(application: Application) : AndroidViewModel(application
             }
             if (kept.page.symbol) showOverlay(OverlayRoute.Symbol)
         }
-        if (capsLock && kept.capsLock && textLayoutState() == kept.textLayout) shiftState.lockCaps()
-        _syncViewState()
     }
 
     fun resetKeyboard(
