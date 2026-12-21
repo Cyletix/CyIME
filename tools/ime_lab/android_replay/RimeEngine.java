@@ -52,6 +52,7 @@ public final class RimeEngine {
     public native void nativeT9ClearComposition(int mode);
     public native boolean nativeT9SelectPinyinDirect(String pinyin, int digitLength);
     public native boolean nativeT9SelectCandidate(String pinyin, String text, int textLength);
+    public native boolean nativeT9LeavesDigits(String text);
     public native boolean nativeT9FixLetter(String letter);
     public native int nativeT9RefinementState();
     public native boolean nativeRefineT9Sentences();
@@ -71,6 +72,9 @@ public final class RimeEngine {
     public native boolean nativeUndoPinyinSyllable(String expectedInput, String expectedSchema);
     public native boolean nativeSelectCandidateByGlobalIndex(int index);
     public native String nativeCommit();
+    public native int nativeForgetCandidate(int index, boolean global);
+    public native boolean nativeSetCandidatePinned(String text, boolean pinned);
+    public native void nativeSetIncognito(boolean on);
     public native String nativeOpenccConvert(String configPath, String text);
     public native String nativeT9GetRemainingDigits();
     public native int nativeT9GetAndConsumeUndoneRightCommitCount();

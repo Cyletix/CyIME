@@ -4362,6 +4362,12 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeT9SelectCandidate(
     return result ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeT9LeavesDigits(JNIEnv* env, jobject, jstring text) {
+    const auto* proc = rime::T9ProcessorRequire();
+    return proc && proc->LeavesDigits(CandidateUtf8(env, text)) ? JNI_TRUE : JNI_FALSE;
+}
+
 // T9 用户词典写入/回滚公共实现（memorize=true → commits=+1；false → commits=-1）。
 // 调频文本与拼音由 Kotlin 在 full commit 上屏后传入（Kotlin 上屏路径为唯一真相源）。
 static jboolean T9DictUpdate(JNIEnv* env, jstring text, jstring pinyin, bool memorize) {

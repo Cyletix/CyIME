@@ -65,6 +65,8 @@ public:
     bool SelectCandidate(const std::string& candidate_pinyin,
                          const std::string& candidate_text,
                          int candidate_text_length);
+    // 点的是没有注释的候选（表情、符号名），而且它只对应编码的前一段：后面的数字还没选，不能整段收掉。
+    bool LeavesDigits(const std::string& candidate_text) const { return PartialSource(candidate_text).has_value(); }
 
     // ── 用户词典调频（Kotlin 上屏路径为唯一真相源）──
     // 调频文本与拼音由 Kotlin 在 full commit（含 partial 拼接）时传入，
@@ -234,6 +236,13 @@ private:
     bool UpdateDictEntry(const std::string& text, const std::string& pinyin, int commits);
     // 使用已解析的 Code 直接写/回滚用户词典（MemorizeEntry 的右选码捕获路径复用）。
     bool WriteDictEntry(const std::string& text, const Code& code, int commits);
+
+    // 没有注释、只对应编码前一段的候选，是由哪个词变来的（👋 ← 你好 ni hao）；对应到末尾或找不到时为空。
+    struct SourceWord { std::string reading, text; };
+    std::optional<SourceWord> PartialSource(const std::string& candidate_text) const;
+    // SelectCandidate 的本体。learn 为 false：上屏的字不是这个词，不记它的编码。
+    bool ChooseWord(const std::string& candidate_pinyin, const std::string& candidate_text,
+                    int candidate_text_length, bool learn);
 
     // 方案 A（消费算法优化）：查询 RIME 候选的实际匹配结束位置，
     // 换算为 T9 应消费的数字位数（RIME input[0:end) 中数字字符数，跳过分隔符）。

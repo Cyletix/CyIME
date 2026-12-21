@@ -484,6 +484,42 @@ void T9Processor::HandleSelectionReplacementChoice(const SyllableOption& option)
 bool T9Processor::SelectCandidate(const std::string& candidate_pinyin,
                                    const std::string& candidate_text,
                                    int candidate_text_length) {
+    if (candidate_pinyin.empty()) {
+        // 表情按它对应的那个词的读音用掉数字，剩下的接着选。
+        if (const auto source = PartialSource(candidate_text)) {
+            const int length = static_cast<int>(std::count_if(source->text.begin(), source->text.end(),
+                [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+            return ChooseWord(source->reading, source->text, length, source->text == candidate_text);
+        }
+    }
+    return ChooseWord(candidate_pinyin, candidate_text, candidate_text_length, true);
+}
+
+std::optional<T9Processor::SourceWord> T9Processor::PartialSource(const std::string& candidate_text) const {
+    const auto* ctx = engine_->context();
+    if (!ctx || candidate_text.empty()) return std::nullopt;
+    const std::string& input = ctx->input();
+    for (const auto& seg : ctx->composition()) {
+        if (!seg.menu) continue;
+        // 只看已经列出来的候选，点得到的都在里面（同 QueryRimeConsumedDigits）。
+        const size_t n = seg.menu->candidate_count();
+        for (size_t i = 0; i < n; ++i) {
+            const auto cand = seg.menu->GetCandidateAt(i);
+            if (!cand || cand->text() != candidate_text || !cand->comment().empty()) continue;
+            if (cand->end() >= input.size() ||
+                input.find_first_not_of("' ", cand->end()) == std::string::npos) return std::nullopt;
+            const auto word = Candidate::GetGenuineCandidate(cand);
+            // 左栏选过音节时靠读音算用掉几位；没有读音就算不出，照旧整段上屏。
+            if (word->comment().empty() && !input_buffer_.selections.empty()) return std::nullopt;
+            return SourceWord{word->comment(), word->text()};
+        }
+    }
+    return std::nullopt;
+}
+
+bool T9Processor::ChooseWord(const std::string& candidate_pinyin,
+                             const std::string& candidate_text,
+                             int candidate_text_length, bool learn) {
     // ── 诊断日志：入口状态 ──
     T9_SCOPED_TIMER_TAG("T9Processor", "SelectCandidate");
     T9_PERF_SCOPED_TIMER("[T9] SelectCandidate");
@@ -542,6 +578,7 @@ bool T9Processor::SelectCandidate(const std::string& candidate_pinyin,
         QueryRimeConsumedDigits(candidate_pinyin, candidate_text, &captured,
                                 &is_t9_user, &candidate_end);
     CaptureFromReading(candidate_pinyin, candidate_text, &captured);
+    if (!learn) captured = {};
     if (rime_consumed >= 0 && !input_buffer_.selections.empty()) {
         // 双拼九键：选中段在 RIME input 里是双拼键位（一个字母一个键），按段换算成键数，
         // 只选了前半段的候选（选 gua、hao 后选「挂」）不能算成全消费。对不上时照旧。

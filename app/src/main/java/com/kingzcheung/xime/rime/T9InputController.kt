@@ -682,8 +682,14 @@ class T9InputController(
      * 右侧候选直接提交上屏：不经过消耗算法，清空缓冲区并进入空闲状态。
      * 用于 emoji/符号等无拼音注释的候选词，RIME 引擎已匹配输入序列到候选词，
      * T9 控制器无需做音节级消费计算。
+     * 表情只对应前一段编码时（打「你好世界」点 👋）不走这里：照选「你好」那样用掉前一段，剩下的数字接着选。
      */
-    suspend fun onRightCandidateSelectedByDirectCommit(revision: Long): Boolean? = commands.execute("t9-select") {
+    suspend fun onRightCandidateSelectedByDirectCommit(text: String?, length: Int, revision: Long): Boolean? =
+        if (!text.isNullOrEmpty() && commands.execute("t9-select") { rimeEngine.t9LeavesDigits(text, revision) })
+            onRightCandidateSelected("", text, length, revision)
+        else commitDirectly(revision)
+
+    private suspend fun commitDirectly(revision: Long): Boolean? = commands.execute("t9-select") {
         val admission = inputAdmissionTicket() ?: return@execute null
         val epoch = inputEpoch.get()
         kotlinx.coroutines.withContext(Dispatchers.Main) {

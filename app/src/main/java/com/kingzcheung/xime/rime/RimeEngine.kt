@@ -1956,6 +1956,7 @@ class RimeEngine {
     private external fun nativeDestroy()
     private external fun nativeT9ManualSeparators(): IntArray?
     private external fun nativeT9SelectCandidate(pinyin: String, text: String?, textLength: Int): Boolean
+    private external fun nativeT9LeavesDigits(text: String): Boolean
     private external fun nativeT9Memorize(text: String, pinyin: String): Boolean
     private external fun nativeSetIncognito(on: Boolean)
     private external fun nativeT9Forget(text: String, pinyin: String): Boolean
@@ -2155,6 +2156,13 @@ class RimeEngine {
             ?.let { dropReadingKeys(it.second, consumed) }.orEmpty()
         nativeT9FlushRimeInput()
         full to withDisplayPreedit(nativeGetProcessResult(true))
+    }
+
+    /** 没有注释的候选 [text]（表情、符号）只对应编码前一段，点了它后面还有数字没选。 */
+    @androidx.annotation.WorkerThread
+    internal fun t9LeavesDigits(text: String, revision: Long): Boolean = locked {
+        isCandidateRevisionCurrent(revision) && isInitialized && nativeHasSession() && !nativeIsMaintaining() &&
+            nativeT9LeavesDigits(learnedText(text))
     }
 
     /** Validate identity and consume this selection's commit while holding the same lock. */
