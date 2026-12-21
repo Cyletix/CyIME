@@ -18,7 +18,29 @@ object LiveLetterKeys {
             it.x.isFinite() && it.y.isFinite() && it.width.isFinite() && it.height.isFinite() && it.width > 0f && it.height > 0f
         }
         unit = pitch(clean.values)
+        rowUnit = rowPitch(clean.values)
         keys = clean.toMap()
+    }
+
+    @Volatile private var rowUnit: Float = 0f
+
+    /** 行距：上下两排字母键中心相隔多远（相邻两排之差的中位数）；只有一排时退回键高。 */
+    internal fun rowPitch(rects: Collection<LetterKeyRect>): Float {
+        if (rects.isEmpty()) return 0f
+        val rows = rects.map { it.y + it.height / 2 }.sorted()
+        val centers = ArrayList<Float>()
+        for (y in rows) if (centers.isEmpty() || y - centers.last() > rects.first().height / 2) centers += y
+        val gaps = centers.zipWithNext { a, b -> b - a }.sorted()
+        if (gaps.isNotEmpty()) return gaps[gaps.size / 2]
+        val heights = rects.map { it.height }.sorted()
+        return if (heights.isEmpty()) 0f else heights[heights.size / 2]
+    }
+
+    /** 手指按在 ([x], [y]) 打出 [typed] 时交给引擎的落点（[TouchCosts.entry]）；键盘没量到时为 null。 */
+    fun touchEntry(typed: Char, x: Float, y: Float): String? {
+        val k = keys
+        if (k.keys.count { it in 'a'..'z' } < 26) return null
+        return TouchCosts.entry(typed, x, y, k.filterKeys { it in 'a'..'z' }, unit, rowUnit)
     }
 
     /**

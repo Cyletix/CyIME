@@ -16,7 +16,7 @@ index 5242f6d5..b0660f19 100644
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
 diff --git a/src/rime/algo/syllabifier.cc b/src/rime/algo/syllabifier.cc
-index a5751781..3fe9cbd2 100644
+index a5751781..8a0ab6c4 100644
 --- a/src/rime/algo/syllabifier.cc
 +++ b/src/rime/algo/syllabifier.cc
 @@ -6,6 +6,7 @@
@@ -98,7 +98,12 @@ index a5751781..3fe9cbd2 100644
  // 判断字符串是否全为数字（九键输入特征；全拼等字母输入不命中）
  static bool IsAllDigits(const string& s) {
    if (s.empty())
-@@ -113,13 +178,80 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -110,26 +175,114 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+     // see where we can go by advancing a syllable
+     vector<Prism::Match> matches;
+     set<SyllableId> exact_match_syllables;
++    // CyIME: what each corrected spelling found by the corrector costs (Correction::cost; touch points, cyime_touch).
++    hash_map<SyllableId, double> correction_costs;
      std::string_view current_input(input.data() + begin_pos,
                                     input.length() - begin_pos);
      prism.CommonPrefixSearch(current_input, &matches);
@@ -182,7 +187,11 @@ index a5751781..3fe9cbd2 100644
        for (const auto& m : corrections) {
          for (auto accessor = prism.QuerySpelling(m.first);
               !accessor.exhausted(); accessor.Next()) {
-@@ -130,6 +262,24 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+           auto props = accessor.properties();
+           if (props.type == kNormalSpelling && !props.is_correction) {
+             matches.push_back({m.first, m.second.length});
++            if (m.second.distance > 0) correction_costs[m.first] = m.second.cost;
+             break;
            }
          }
        }
@@ -207,7 +216,7 @@ index a5751781..3fe9cbd2 100644
      }
  
      size_t leading_gap = begin_pos - current_pos;
-@@ -161,14 +311,39 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -161,14 +314,42 @@ int Syllabifier::BuildSyllableGraph(const string& input,
              props.end_pos = end_pos;
              // add a syllable with properties to the edge's
              // spelling-to-syllable map
@@ -223,7 +232,11 @@ index a5751781..3fe9cbd2 100644
 +            }
 +            if (corrected) {
                props.is_correction = true;
-               props.credibility = kCorrectionCredibility;
+-              props.credibility = kCorrectionCredibility;
++              // A corrector edit pays what it cost (the touch point, or ln 100 without one); the other kinds of
++              // correction (a doubled, extra or final letter) pay ln 100.
++              auto paid = doubled.count({m.value, m.length}) ? correction_costs.end() : correction_costs.find(m.value);
++              props.credibility = paid == correction_costs.end() ? kCorrectionCredibility : -paid->second;
 +              props.cyime_doubled = doubled.count({m.value, m.length}) > 0;
 +              props.cyime_extra = extra.count({m.value, m.length}) > 0;
              }
@@ -249,7 +262,7 @@ index a5751781..3fe9cbd2 100644
              } else {
                it->second.type = (std::min)(it->second.type, props.type);
              }
-@@ -208,9 +383,81 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -208,9 +389,81 @@ int Syllabifier::BuildSyllableGraph(const string& input,
    DLOG(INFO) << "remove stale vertices and edges";
    set<int> good;
    good.insert(farthest);
@@ -332,7 +345,7 @@ index a5751781..3fe9cbd2 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -221,17 +468,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -221,17 +474,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -381,7 +394,7 @@ index a5751781..3fe9cbd2 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -245,7 +522,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -245,7 +528,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -392,7 +405,7 @@ index a5751781..3fe9cbd2 100644
        DLOG(INFO) << "remove stale vertex at " << i;
        graph->vertices.erase(i);
        graph->edges.erase(i);
-@@ -254,6 +533,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -254,6 +539,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      // keep the valid vertex
      good.insert(i);
    }
@@ -440,7 +453,7 @@ index a5751781..3fe9cbd2 100644
  
    if (enable_completion_ && farthest < input.length()) {
      DLOG(INFO) << "completion enabled";
-@@ -298,6 +618,25 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -298,6 +624,25 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      }
    }
  
@@ -466,7 +479,7 @@ index a5751781..3fe9cbd2 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    DLOG(INFO) << "input length: " << graph->input_length;
-@@ -427,7 +766,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -427,7 +772,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
    set<int> good;
    good.insert(farthest);
    SpellingType last_type =
@@ -481,7 +494,7 @@ index a5751781..3fe9cbd2 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -436,15 +781,35 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -436,15 +787,35 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -518,7 +531,7 @@ index a5751781..3fe9cbd2 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -458,7 +823,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -458,7 +829,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -529,7 +542,7 @@ index a5751781..3fe9cbd2 100644
        graph->vertices.erase(i);
        graph->edges.erase(i);
        continue;
-@@ -541,6 +908,90 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
+@@ -541,6 +914,90 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
    }
  }
  
@@ -704,7 +717,7 @@ index e5dfaf9c..35f26b04 100644
  #define RIME_THIS_CALL(f) (this->*(f))
  
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5ce..536f60ca 100644
+index 85cac5ce..8dedb435 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,6 +9,9 @@
@@ -717,7 +730,7 @@ index 85cac5ce..536f60ca 100644
  #include <rime/schema.h>
  #include <rime/service.h>
  #include <rime/ticket.h>
-@@ -243,13 +246,88 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +246,214 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -750,6 +763,47 @@ index 85cac5ce..536f60ca 100644
 +      if (key(entry[i]) && entry[i] != entry[0])
 +        neighbors_[entry[0]].insert(entry[i]);
 +    }
++  }
++}
++
++// CyIME (2026-12-21): touch points. The keyboard sends, for every letter of the input in order, the letter typed and
++// then each other letter the finger may have meant, with its cost in tenths of a nat: "sa12d34" (typed s; a costs 1.2,
++// d 3.4), entries split by ';'. The cost is log P(point | typed key) - log P(point | that key) under the keyboard's
++// touch model, so a tap on the border of two keys makes the other key nearly free and a tap in the middle makes it
++// dear. "?" (or an empty entry) means no point for that letter. The property is read only while it describes exactly
++// the letters of the input; otherwise every position falls back to the measured neighbours at the fixed cost.
++void NearSearchCorrector::RefreshTouch() {
++  auto text = engine_->context()->get_property("cyime_touch");
++  if (text == touch_text_) return;
++  touch_text_ = text;
++  touch_letters_.clear();
++  touch_known_.clear();
++  touch_.clear();
++  if (text.empty()) return;
++  std::istringstream entries(text);
++  string entry;
++  while (std::getline(entries, entry, ';')) {
++    if (entry.empty() || entry[0] == '?') {
++      touch_letters_.push_back('?');
++      touch_known_.push_back(false);
++      touch_.emplace_back();
++      continue;
++    }
++    touch_letters_.push_back(entry[0]);
++    touch_known_.push_back(true);
++    vector<std::pair<char, double>> alternatives;
++    for (size_t i = 1; i < entry.size();) {
++      const char letter = entry[i++];
++      int tenths = 0;
++      size_t digits = 0;
++      while (i < entry.size() && entry[i] >= '0' && entry[i] <= '9' && digits < 4) {
++        tenths = tenths * 10 + (entry[i++] - '0');
++        ++digits;
++      }
++      if (digits == 0 || letter == entry[0]) continue;
++      alternatives.emplace_back(letter, tenths / 10.0);
++    }
++    touch_.push_back(std::move(alternatives));
 +  }
 +}
 +
@@ -804,17 +858,44 @@ index 85cac5ce..536f60ca 100644
 +    return it == adjacent.end() ? empty : it->second;
 +  };
 +  string input = key;
++  // The fixed cost of an edit without a touch point: ln 100, the corrector's credibility (Syllabifier).
++  constexpr double kEditCost = 4.605170185988091;
++  // Touch points line up with this key when the key is the end of the input the keyboard described (cyime_touch).
++  size_t touch_offset = string::npos;
++  if (engine_) {
++    RefreshTouch();
++    const string& whole = engine_->context()->input();
++    if (!touch_letters_.empty() && touch_letters_.size() == whole.size() && whole_key.size() <= whole.size() &&
++        whole.compare(whole.size() - whole_key.size(), whole_key.size(), whole_key) == 0) {
++      touch_offset = whole.size() - whole_key.size();
++      for (size_t i = 0; i < whole.size() && touch_offset != string::npos; ++i)
++        if (touch_known_[i] && touch_letters_[i] != whole[i]) touch_offset = string::npos;
++    }
++  }
++  // The keys the finger may have meant at `pos` of `key`, each with its cost.
++  vector<std::pair<char, double>> fallback;
++  auto substitutes = [&](size_t pos) -> const vector<std::pair<char, double>>& {
++    if (touch_offset != string::npos && touch_known_[touch_offset + pos]) return touch_[touch_offset + pos];
++    fallback.clear();
++    for (char c : near(key[pos])) fallback.emplace_back(c, kEditCost);
++    return fallback;
++  };
 +
    using record = struct {
      size_t node_pos;
      size_t idx;
-@@ -258,17 +336,46 @@ void NearSearchCorrector::ToleranceSearch(const Prism& prism,
+     size_t distance;
+     char ch;
++    double cost;
    };
  
    std::queue<record> queue;
+-  queue.push({0, 0, 0, key[0]});
+-  for (auto subst : keyboard_map[key[0]]) {
+-    queue.push({0, 0, 1, subst});
 +  // CyIME: two neighbouring letters typed in swapped order (lnu for lun) cost one edit, as a
 +  // neighbour-key slip does, and rank after typed words like any correction.
-+  auto transpose = [&](size_t node, size_t point, size_t distance) {
++  auto transpose = [&](size_t node, size_t point, size_t distance, double cost) {
 +    // Only the last letters typed: a swap shows up while typing it and is corrected then; earlier
 +    // syllables are not searched again on every key (each search adds spellings to the whole graph).
 +    if (!engine_ || !transpositions_ || point + 1 >= key.size() || key[point] == key[point + 1]) return;
@@ -837,15 +918,14 @@ index 85cac5ce..536f60ca 100644
 +    if (prism.trie().traverse(swapped, node, at, 1) == -2) return;
 +    auto val = prism.trie().traverse(swapped, node, at, 2);
 +    point += 2;
-+    if (val >= 0) results->Alter(val, {distance + 1, val, point});
-+    if (val != -2 && point < key.size()) queue.push({node, point, distance + 1, key[point]});
++    if (val >= 0) results->Alter(val, {distance + 1, val, point, cost + kEditCost});
++    if (val != -2 && point < key.size()) queue.push({node, point, distance + 1, key[point], cost + kEditCost});
 +  };
-   queue.push({0, 0, 0, key[0]});
--  for (auto subst : keyboard_map[key[0]]) {
-+  for (auto subst : (threshold > 0 ? near(key[0]) : empty)) {
-     queue.push({0, 0, 1, subst});
++  queue.push({0, 0, 0, key[0], 0.0});
++  if (threshold > 0) {
++    for (const auto& subst : substitutes(0)) queue.push({0, 0, 1, subst.first, subst.second});
++    transpose(0, 0, 0, 0.0);
    }
-+  if (threshold > 0) transpose(0, 0, 0);
    for (; !queue.empty(); queue.pop()) {
      auto& rec = queue.front();
      char ch = rec.ch;
@@ -858,19 +938,25 @@ index 85cac5ce..536f60ca 100644
      std::swap(ch, exchange);
  
      if (val == -2)
-@@ -279,9 +386,10 @@ void NearSearchCorrector::ToleranceSearch(const Prism& prism,
+       continue;
+     if (val >= 0) {
+-      results->Alter(val, {rec.distance, val, rec.idx});
++      results->Alter(val, {rec.distance, val, rec.idx, rec.cost});
+     }
      if (rec.idx < key.size()) {
-       queue.push({rec.node_pos, rec.idx, rec.distance, key[rec.idx]});
+-      queue.push({rec.node_pos, rec.idx, rec.distance, key[rec.idx]});
++      queue.push({rec.node_pos, rec.idx, rec.distance, key[rec.idx], rec.cost});
        if (rec.distance < threshold) {
 -        for (auto subst : keyboard_map[key[rec.idx]]) {
-+        for (auto subst : near(key[rec.idx])) {
-           queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst});
+-          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst});
++        for (const auto& subst : substitutes(rec.idx)) {
++          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst.first, rec.cost + subst.second});
          }
-+        transpose(rec.node_pos, rec.idx, rec.distance);
++        transpose(rec.node_pos, rec.idx, rec.distance, rec.cost);
        }
      }
    }
-@@ -299,6 +407,40 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +471,40 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
@@ -912,7 +998,7 @@ index 85cac5ce..536f60ca 100644
  #if 0
    if (!ticket.schema) return nullptr;
 diff --git a/src/rime/dict/corrector.h b/src/rime/dict/corrector.h
-index f363419f..c99602e4 100644
+index f363419f..a4365932 100644
 --- a/src/rime/dict/corrector.h
 +++ b/src/rime/dict/corrector.h
 @@ -17,6 +17,7 @@
@@ -923,7 +1009,29 @@ index f363419f..c99602e4 100644
  
  class SymDeleteCollector {
   public:
-@@ -60,6 +61,31 @@ class Corrector : public Class<Corrector, const Ticket&> {
+@@ -35,6 +36,9 @@ struct Correction {
+   size_t distance;
+   SyllableId syllable;
+   size_t length;
++  // CyIME: what the correction costs, in nats (log P(typed) - log P(corrected)). Without touch points every edit costs
++  // the corrector's fixed ln 100; with them a substituted key costs what the finger's position says (see cyime_touch).
++  double cost = 0.0;
+ };
+ class Corrections : public hash_map<SyllableId, Correction> {
+  public:
+@@ -42,8 +46,9 @@ class Corrections : public hash_map<SyllableId, Correction> {
+   /// \param syllable
+   /// \param correction
+   inline void Alter(SyllableId syllable, Correction correction) {
+-    if (find(syllable) == end() ||
+-        correction.distance < (*this)[syllable].distance) {
++    auto it = find(syllable);
++    if (it == end() || correction.distance < it->second.distance ||
++        (correction.distance == it->second.distance && correction.cost < it->second.cost)) {
+       (*this)[syllable] = correction;
+     }
+   };
+@@ -60,6 +65,31 @@ class Corrector : public Class<Corrector, const Ticket&> {
                                          const string& key,
                                          corrector::Corrections* results,
                                          size_t tolerance) = 0;
@@ -955,7 +1063,7 @@ index f363419f..c99602e4 100644
  };
  
  class CorrectorComponent : public Corrector::Component {
-@@ -115,11 +141,60 @@ class EditDistanceCorrector : public Corrector, public Prism {
+@@ -115,11 +145,69 @@ class EditDistanceCorrector : public Corrector, public Prism {
  class RIME_DLL NearSearchCorrector : public Corrector {
   public:
    NearSearchCorrector() = default;
@@ -1007,6 +1115,15 @@ index f363419f..c99602e4 100644
 +  int corrected_word_min_syllables_ = 0;
 +  string merged_neighbor_option_;
 +  void RefreshNeighbors();
++  // CyIME: touch points of the typed letters (context property cyime_touch, see RefreshTouch). touch_[i] holds, for the
++  // i-th letter of the input, the letters the finger may have meant and what each costs; an entry without letters means
++  // the finger was well inside the typed key. touch_known_[i] is false where the keyboard had no point for that letter
++  // (hardware key, paste): there the measured neighbours apply at the fixed cost.
++  void RefreshTouch();
++  string touch_text_;
++  string touch_letters_;
++  vector<bool> touch_known_;
++  vector<vector<std::pair<char, double>>> touch_;
 +  // CyIME: fixed key adjacency of a merged-key keyboard (14 keys, translator/cyime_merged_key_neighbors), used when
 +  // the keyboard sends no measured layout; the session option _cyime_merged_neighbor_off (邻键纠错 off) turns it off.
 +  string merged_neighbors_;

@@ -494,6 +494,9 @@ fun SwipeableKeyButton(
     val slideTapSides = !cursorOwnsSides && (!cornerSymbols || inputPreferences.cornersOnLongPress)
     // 这个键在键盘坐标里的左上角（和 Shift 拖动用的 dragBounds 同一坐标），手指在键里的位置加上它就是键盘坐标。
     val slideOrigin = remember { floatArrayOf(0f, 0f) }
+    // 按键落点（12-21，见 keyboard/TouchCosts.kt）：单个字母键按下时，手指在键盘坐标里的位置记给引擎的邻键纠错，
+    // 坐标和 LetterGeometry 量的键位同一个系（这个键的外框左上角 + 手指在键里的位置）。悬浮键盘斜放时不记（键里的坐标不是键盘坐标）。
+    val touchOrigin = remember { floatArrayOf(Float.NaN, Float.NaN) }
     val menuKeyboard = LocalLongPressMenuKeyboard.current
     // 长按选项条在本键坐标里的位置，和气泡按同样的键、键盘位置算（见 processSwipeState 换成键盘坐标那一步）。
     val longPressMenuCells: (Int, Boolean) -> LongPressMenuCells = { count, iconMenu ->
@@ -814,6 +817,8 @@ fun SwipeableKeyButton(
     val keyLabelFontFamily = AppFonts.keyLabelFontFamily
     val keyFontFamily = AppFonts.keyFontFamily
 
+    val touchLetter = text.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' && letterGeometry != null && dragSpace.card == null }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxHeight()
@@ -822,6 +827,13 @@ fun SwipeableKeyButton(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     ctrlTapFraction[0] = if (size.width > 0) down.position.x / size.width else 0.5f
+                }
+            } else Modifier)
+            .then(if (touchLetter != null) Modifier.pointerInput(touchLetter) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    com.kingzcheung.xime.keyboard.LiveTouch.record(touchLetter, touchOrigin[0] + down.position.x,
+                        touchOrigin[1] + down.position.y)
                 }
             } else Modifier)
             .pointerInput(reserveDragForGlide, letterGlideOwnsDrag, letterDragClaimKeys) {
@@ -839,6 +851,10 @@ fun SwipeableKeyButton(
                 slideOrigin[1] = dragBounds.top - with(density) { edgeContentPadding.calculateTopPadding().toPx() }
                 // 滑行的键位与轨迹同在键盘卡片坐标里：悬浮键盘旋转后 boundsInRoot 是斜放键的外接框，滑行会落到别的键。
                 letterGeometry?.place(text, if (dragSpace.card == null) buttonBounds else dragSpace.bounds(coordinates), letterGroup)
+                if (touchLetter != null) {
+                    touchOrigin[0] = buttonBounds.left - with(density) { edgeContentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr).toPx() }
+                    touchOrigin[1] = buttonBounds.top - with(density) { edgeContentPadding.calculateTopPadding().toPx() }
+                }
             }
             .padding(scaledKeyVisualPadding())
             .then(if (hexagonal) Modifier.honeycombCap() else Modifier)
