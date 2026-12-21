@@ -1683,7 +1683,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     service.t9PartialSegments.isEmpty() && !service.isSecretEditor())
                     runCatching { service.currentInputConnection?.getTextBeforeCursor(16, 0)?.toString() }.getOrNull()
                 else null
-                service.rimeEngine.speculateKey(code, schemaId, neighbors, context)
+                // 按键落点（12-21）：邻键纠错开着、这块键盘量到了字母键位时，把手指按在键的哪里一起交给引擎。
+                val touch = if (!group && neighbors.isNotEmpty()) com.kingzcheung.xime.keyboard.LiveTouch.entryFor(letter) else null
+                service.rimeEngine.speculateKey(code, schemaId, neighbors, context, touch)
             }
         }
     }
@@ -2177,8 +2179,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             // Literal English input has no decoder work and must not wait for its lock.
             // 邻键纠错只对触屏有意义：物理键盘按键是精确的，不做邻键纠错。
             val geometry = letterNeighbors
-            service.rimeEngine.setNeighborMap(
-                if (hardwareEvent == null && geometry.first == service.uiState.value.currentSchemaId) geometry.second else "")
+            val neighborMap = if (hardwareEvent == null && geometry.first == service.uiState.value.currentSchemaId) geometry.second else ""
+            service.rimeEngine.setNeighborMap(neighborMap)
+            // 按键落点（12-21，keyboard/TouchCosts.kt）：和按下时先算的那一键交同一段，邻键纠错关着或实体键盘时不交。
+            val touch = if (neighborMap.isNotEmpty() && key.length == 1 && key[0] in 'a'..'z')
+                com.kingzcheung.xime.keyboard.LiveTouch.entryFor(key[0]) else null
             // 设置页的候选开关（中英混输、繁体输出、时间日期、表情、符号名、希腊字母、生僻字）：设置一变已由
             // XimeInputMethodService 的设置监听立刻写进引擎；Rime 选项随会话重建而清零，按键前再补一次。
             // 只在变了时写，免得每键触发选项通知。独立排队的九键数字由切方案时同步。
@@ -2788,8 +2793,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             else null
                             val result = if (capitalsInRime || wordsSentenceCap) service.rimeEngine.processQueuedKeyAndGetResult(char.uppercase()[0].code, 0)
                                 else if (isChinese && isLetter && candState.inputText.isEmpty())
-                                    service.rimeEngine.processQueuedLetterKeyAndGetResult(keyCode, mask, letterContext)
-                                else service.rimeEngine.processQueuedKeyAndGetResult(keyCode, mask)
+                                    service.rimeEngine.processQueuedLetterKeyAndGetResult(keyCode, mask, letterContext, touch)
+                                else service.rimeEngine.processQueuedKeyAndGetResult(keyCode, mask, touch)
                             if (result.processed) {
                                 if (isShiftedChinese && !capitalsInRime && result.committedText != char) {
                                     service.rimeEngine.clearComposition()

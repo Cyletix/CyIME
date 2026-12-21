@@ -345,6 +345,28 @@ class RimeEngine {
     /** 最近一次写进引擎的邻键表（锁内读写）；先算时用的那张和抬手时的对不上就不取用。 */
     private var appliedNeighbors = ""
 
+    /** 每个字母的落点（锁内读写，见 [com.kingzcheung.xime.keyboard.TouchTrail]）和最近一次写进引擎的那串。 */
+    private val touchTrail = com.kingzcheung.xime.keyboard.TouchTrail()
+    private var appliedTouch = ""
+
+    /**
+     * 字母键 [keycode]（落点 [entry]，没有为 null）接在编码 [before] 后面时交给引擎的落点串，并写进引擎（锁内调用）。
+     * 返回这串，先算的键拿它对一遍：按下时和抬手时的落点不一样就不取用先算的结果。
+     */
+    private fun applyTouch(before: String, keycode: Int, entry: String?): String {
+        // 进编码的可打印键（字母、隔音符）都记一位，好和引擎的编码对齐；只有字母带落点。
+        val costs = if (keycode in 0x21..0x7e) touchTrail.next(before, keycode.toChar(),
+            entry.takeIf { keycode in 'a'.code..'z'.code }) else ""
+        if (costs != appliedTouch) {
+            nativeSetTouchCosts(costs)
+            appliedTouch = costs
+        }
+        return costs
+    }
+
+    /** 先算键的附带条件里落点那一段：没有落点时不加，和原来的条件一样。 */
+    private fun touchTag(costs: String) = if (costs.isEmpty()) "" else "\u0002" + costs
+
     /** 有先算的键挂着时撤掉（会话没了就直接丢）。进锁的操作默认都先调它，见 [locked]。 */
     private fun settleSpeculation() {
         for (speculation in arrayOf(keySpeculation, t9Speculation)) {
@@ -369,7 +391,8 @@ class RimeEngine {
      * 把这个键先送进引擎，结果留给抬手时的 [processQueuedKeyAndGetResult]。返回有没有先算。
      */
     @androidx.annotation.WorkerThread
-    internal fun speculateKey(keycode: Int, schemaId: String, neighbors: String, leftContext: String? = null): Boolean {
+    internal fun speculateKey(keycode: Int, schemaId: String, neighbors: String, leftContext: String? = null,
+                              touch: String? = null): Boolean {
         if (!isInitialized) return false
         return locked {
             if (!nativeHasSession() || nativeIsMaintaining() || nativeIsAsciiMode() ||
@@ -379,13 +402,14 @@ class RimeEngine {
             if (!nativeCanSpeculatePinyinKey(keycode) || nativePinyinSyllablesChosen() != 0) return@locked false
             nativeSetNeighborMap(neighbors)
             appliedNeighbors = neighbors
+            val touchTag = touchTag(applyTouch(nativeGetInput().orEmpty(), keycode, touch))
             // 首键（12-08）：和抬手时 processQueuedLetterKeyAndGetResult 一样先把光标前的上文交给词组模型。
             // 抬手时会再读一遍上文，和这里的对不上就撤掉重算，候选不会因为先算而变。
             if (nativeGetInput().isNullOrEmpty()) {
                 t9LeftContext = leftContext
                 nativeSetT9LeftContext(leftContext)
-                keySpeculation.begin(keycode, firstKeyTag(neighbors, leftContext))
-            } else keySpeculation.begin(keycode, neighbors)
+                keySpeculation.begin(keycode, firstKeyTag(neighbors, leftContext) + touchTag)
+            } else keySpeculation.begin(keycode, neighbors + touchTag)
         }
     }
 
@@ -678,10 +702,11 @@ class RimeEngine {
 
     /** 后台按键队列必须等待引擎锁，不能把短暂繁忙伪装成未处理并直接上屏字母。 */
     @androidx.annotation.WorkerThread
-    fun processQueuedKeyAndGetResult(keycode: Int, mask: Int): RimeProcessResult = locked(keepSpeculation = true) {
+    fun processQueuedKeyAndGetResult(keycode: Int, mask: Int, touch: String? = null): RimeProcessResult = locked(keepSpeculation = true) {
         if (!keySpeculation.hasPending) KeySpeculationMeter.noteNotPending(keySpeculation, keycode)
         if (keySpeculation.hasPending) {
-            val ready = if (nativeHasSession()) keySpeculation.take(keycode, mask, appliedNeighbors)
+            val touchTag = touchTag(applyTouch(keySpeculation.pendingBefore.orEmpty(), keycode, touch))
+            val ready = if (nativeHasSession()) keySpeculation.take(keycode, mask, appliedNeighbors + touchTag)
                 else null.also { keySpeculation.drop() }
             KeySpeculationMeter.outcome.set(if (ready != null) "hit" else "miss")
             // 取用先算的结果才算这次修改：和照常处理一样先加版本号再读显示用的编码。
@@ -689,6 +714,7 @@ class RimeEngine {
         }
         // 九键先算的数字还挂着（换了键盘、实体键盘打进来）：先撤掉。
         settleSpeculation()
+        if (isInitialized && nativeHasSession()) applyTouch(nativeGetInput().orEmpty(), keycode, touch)
         processKeyAndGetResult(keycode, mask)
     }
 
@@ -698,12 +724,14 @@ class RimeEngine {
      * null = 不知道（密码框、读不到、上一轮还没打完）。只在引擎里确实没有组合时才换，打到一半不读、不换。
      */
     @androidx.annotation.WorkerThread
-    fun processQueuedLetterKeyAndGetResult(keycode: Int, mask: Int, leftContext: String?): RimeProcessResult = locked(keepSpeculation = true) {
+    fun processQueuedLetterKeyAndGetResult(keycode: Int, mask: Int, leftContext: String?,
+                                           touch: String? = null): RimeProcessResult = locked(keepSpeculation = true) {
         // 首键先算（12-08）：同一个键、上文和按下时读到的一样，才直接交出先算的结果。界面还没显示上一键时
         // 这里也会进来，那时引擎里已有编码、上文用不上，按普通字母核对。
         if (!keySpeculation.hasPending) KeySpeculationMeter.noteNotPending(keySpeculation, keycode)
         if (keySpeculation.hasPending) {
-            val tag = if (keySpeculation.pendingBefore.isNullOrEmpty()) firstKeyTag(appliedNeighbors, leftContext) else appliedNeighbors
+            val touchTag = touchTag(applyTouch(keySpeculation.pendingBefore.orEmpty(), keycode, touch))
+            val tag = (if (keySpeculation.pendingBefore.isNullOrEmpty()) firstKeyTag(appliedNeighbors, leftContext) else appliedNeighbors) + touchTag
             val ready = if (nativeHasSession()) keySpeculation.take(keycode, mask, tag)
                 else null.also { keySpeculation.drop() }
             KeySpeculationMeter.outcome.set(if (ready != null) "hit" else "miss")
@@ -715,6 +743,7 @@ class RimeEngine {
             t9LeftContext = leftContext
             nativeSetT9LeftContext(leftContext)
         }
+        if (isInitialized && nativeHasSession()) applyTouch(nativeGetInput().orEmpty(), keycode, touch)
         processKeyAndGetResult(keycode, mask)
     }
 
@@ -1912,6 +1941,7 @@ class RimeEngine {
     private external fun nativeIsAsciiMode(): Boolean
     private external fun nativeSetOption(option: String, value: Boolean)
     private external fun nativeSetNeighborMap(encoded: String)
+    private external fun nativeSetTouchCosts(encoded: String)
     private external fun nativeSetT9LeftContext(text: String?)
     private external fun nativeGetOption(option: String): Boolean
     private external fun nativeSwitchSchema(schemaId: String): Boolean

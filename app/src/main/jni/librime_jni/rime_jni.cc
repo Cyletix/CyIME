@@ -2339,6 +2339,13 @@ public:
         if (std::string(existing) != value) rime->set_property(session_id_, "cyime_neighbors", value);
     }
 
+    // 每个字母的落点（librime NearSearchCorrector::RefreshTouch 的格式）：按到的字母，后跟手指可能想按的字母和代价（十分之一奈特）。
+    // 空串 = 没有落点，纠错照旧按邻键表、固定代价。下一个按键前设好。
+    void setTouchCosts(const char* value) {
+        if (!rime || !session_id_) return;
+        rime->set_property(session_id_, "cyime_touch", value);
+    }
+
     // 组词前已上屏的文字（"\x1e" + 文字），九键词组模型用作第一个词的上文；空串表示未知。
     void setT9LeftContext(const std::string& value) {
         if (!rime || !session_id_) return;
@@ -4106,6 +4113,14 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetNeighborMap(JNIEnv* env, jobj
     const char* encoded = env->GetStringUTFChars(value, nullptr);
     if (!encoded) return;
     Rime::Instance().setNeighborMap(encoded);
+    env->ReleaseStringUTFChars(value, encoded);
+}
+
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetTouchCosts(JNIEnv* env, jobject, jstring value) {
+    const char* encoded = env->GetStringUTFChars(value, nullptr);
+    if (!encoded) return;
+    Rime::Instance().setTouchCosts(encoded);
     env->ReleaseStringUTFChars(value, encoded);
 }
 
