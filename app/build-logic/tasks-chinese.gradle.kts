@@ -185,6 +185,9 @@ val prepareChineseDictionaries by tasks.registering {
     // Unicode 表情使用频率（2019 排名，分档）：候选里只出常用表情，见下面 cyime_emoji.txt。
     val emojiFrequency = file("data/emoji_frequency_unicode.tsv")
     inputs.file(emojiFrequency)
+    // 频率表之后的新表情里，按同类算常用的（🥹 🥺 🫡 🫶），见文件头。
+    val emojiNewer = file("data/emoji_newer_common.txt")
+    inputs.file(emojiNewer)
     // 表情的常用叫法（黑脸 🌚、滑稽 🌚），和表情面板搜索共用。
     val emojiColloquial = file("data/emoji_colloquial_zh.tsv")
     inputs.file(emojiColloquial)
@@ -247,7 +250,8 @@ val prepareChineseDictionaries by tasks.registering {
         // 候选里只出常用表情（12-16 Cyletix：打 xuanfu 第三个出 🕴「不常用的全滚蛋」）。雾凇表按表情的名字配词（悬浮 🕴、
         // 浮在地面上的西装男 🕴），不管这个表情有没有人用。按 Unicode 公开的表情使用频率（data/emoji_frequency_unicode.tsv）
         // 统一定门槛，不逐个删：只留第 0–10 档（中位数以上，至少是 😂 的 1/2048）；频率表里没有的（档位太低只列了样本的、
-        // 2017 年以后的新表情）没有常用的证据，也不出。肤色、性别、男女职业算同一个表情（频率表就是这么合并的）。
+        // 2017 年以后的新表情）没有常用的证据，也不出；其中同类全都常用的脸、爱心、手势除外（data/emoji_newer_common.txt，
+        // #1189：委屈、求求、好热、敬礼都不跟表情了），只补给没有别的常用表情的词。肤色、性别、男女职业算同一个表情（频率表就是这么合并的）。
         // 一个词的表情全被筛掉，这个词就不跟表情。
         val usageGroup = HashMap<String, Int>()
         emojiFrequency.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
@@ -265,13 +269,19 @@ val prepareChineseDictionaries by tasks.registering {
                 neutral.replace("\uD83E\uDDD1", "\uD83D\uDC69")).firstNotNullOfOrNull { usageGroup[it] }
         }
         fun isCommon(emoji: String) = usage(emoji)?.let { it <= 10 } == true
+        val newer = emojiNewer.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.replace("\uFE0F", "") }.toSet()
+        check(newer.size == 28 && newer.none { usage(it) != null }) { "Newer emoji list and frequency table overlap" }
+        var newerRows = 0
         val candidateEmoji = LinkedHashMap<String, List<String>>()
         emojiTable.readLines().forEach { line ->
             val tab = line.indexOf('\t')
             if (tab < 0) return@forEach
             val common = line.substring(tab + 1).split(' ').drop(1).filter(::isCommon)
             if (common.isNotEmpty()) candidateEmoji[line.substring(0, tab)] = common
+            else line.substring(tab + 1).split(' ').drop(1).filter { it.replace("\uFE0F", "") in newer }
+                .takeIf { it.isNotEmpty() }?.let { candidateEmoji[line.substring(0, tab)] = it; newerRows++ }
         }
+        check(newerRows in 100..200) { "Newer emoji rows changed: $newerRows" }
         // 常用叫法（12-17 群友要打「黑脸」出 🌚；雾凇表只把 🌚 挂在 新月、朔月 后面）：这个叫法的表情排在这个词最前面，
         // 照样过使用频率门槛。
         emojiColloquial.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
