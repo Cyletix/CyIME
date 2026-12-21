@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "4777cf9e8654a1b87feab822e84f7c49bc0c737322f1ade97dee3235f5c42b05",
+  "fingerprint": "c28200490f97d41cd8e6d3bddf6f3468eb71a67991ecf95472e5c123d55b0716",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -12,11 +12,11 @@
       "sentences": 650,
       "fresh": {
         "first": 544,
-        "score4": 85.04
+        "score4": 85.08
       },
       "learned": {
         "first": 542,
-        "score4": 84.85
+        "score4": 84.88
       },
       "lost": [
         "约",
@@ -95,7 +95,7 @@
               207,
               300
             ],
-            "holdScore4": 3.85,
+            "holdScore4": 4.35,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -130,7 +130,7 @@
               207,
               300
             ],
-            "holdScore4": 7.51,
+            "holdScore4": 8.01,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
@@ -165,7 +165,7 @@
               207,
               300
             ],
-            "holdScore4": 14.61,
+            "holdScore4": 14.79,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
@@ -184,7 +184,7 @@
       "sentences": 650,
       "fresh": {
         "first": 437,
-        "score4": 68.06
+        "score4": 68.13
       },
       "learned": {
         "first": 438,
@@ -281,7 +281,7 @@
               174,
               300
             ],
-            "holdScore4": 15.75,
+            "holdScore4": 15.66,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -316,7 +316,7 @@
               174,
               300
             ],
-            "holdScore4": 18.68,
+            "holdScore4": 18.59,
             "counterBroken": 0,
             "counterFixed": 2,
             "guardBroken": 0,
@@ -351,7 +351,7 @@
               174,
               300
             ],
-            "holdScore4": 21.06,
+            "holdScore4": 20.97,
             "counterBroken": 0,
             "counterFixed": 2,
             "guardBroken": 0,
@@ -369,20 +369,20 @@
     "九键": {
       "sentences": 650,
       "fresh": {
-        "first": 485,
-        "score4": 78.73
+        "first": 486,
+        "score4": 78.88
       },
       "learned": {
-        "first": 486,
-        "score4": 78.79
+        "first": 485,
+        "score4": 78.75
       },
       "lost": [
         "这也太难了吧",
+        "我闹钟按了五遍",
         "不是一家公司的么",
         "待机图片很有特色"
       ],
       "won": [
-        "我闹钟按了五遍",
         "我早习惯了",
         "看来你真的知道呢",
         "不是上次同一张啊"
@@ -472,11 +472,11 @@
               62
             ],
             "hold": [
-              41,
+              43,
               273
             ],
             "holdTwo": [
-              4,
+              6,
               29
             ],
             "holdOne": [
@@ -488,16 +488,16 @@
               227
             ],
             "counter": [
-              176,
+              177,
               240
             ],
             "guard": [
               166,
               300
             ],
-            "holdScore4": 30.22,
+            "holdScore4": 31.14,
             "counterBroken": 0,
-            "counterFixed": 0,
+            "counterFixed": 1,
             "guardBroken": 0,
             "guardFixed": 0
           },
@@ -507,32 +507,32 @@
               186
             ],
             "hold": [
-              41,
+              51,
               273
             ],
             "holdTwo": [
-              7,
+              14,
               51
             ],
             "holdOne": [
-              6,
+              8,
               36
             ],
             "holdNone": [
-              28,
+              29,
               186
             ],
             "counter": [
-              176,
+              177,
               240
             ],
             "guard": [
               166,
               300
             ],
-            "holdScore4": 30.22,
+            "holdScore4": 33.52,
             "counterBroken": 0,
-            "counterFixed": 0,
+            "counterFixed": 1,
             "guardBroken": 0,
             "guardFixed": 0
           }
