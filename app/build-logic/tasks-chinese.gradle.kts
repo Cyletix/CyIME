@@ -836,6 +836,33 @@ val prepareChineseDictionaries by tasks.registering {
                 it.replace(q, "\n  initial_quality: 2.2\n  comment_format:\n    - xform/^.+\$//\n") }
             .replace("\ntranslator:\n",
             "\ntranslator:\n  enable_correction: true\n  cyime_neighbor_correction: true\n" +
+            // One letter pressed five times or more is one character as often (hhhhh 哈哈哈哈哈, #1246). Longer runs were pieced
+            // together from words (hhhhhhhhhhhh 红红火火恍恍惚惚红红火火). Made from the public LCCC chat counts by
+            // tools/ime_lab/repeated_letters.py; a letter without a row keeps the sentence.
+            "  cyime_repeated_letters:\n" +
+            "    a: 啊 a 嗷 ao 哎 ai 爱 ai\n" +
+            "    b: 不 bu 别 bie 棒 bang 哔 bi\n" +
+            "    c: 吃 chi 蹭 ceng 猜 cai 错 cuo\n" +
+            "    d: 对 dui 等 deng 点 dian 大 da\n" +
+            "    e: 呃 e 额 e 饿 e 鹅 e\n" +
+            "    f: 发 fa 烦 fan 飞 fei\n" +
+            "    g: 嘎 ga 过 guo 给 gei 逛 guang\n" +
+            "    h: 哈 ha 嘿 hei 好 hao 呵 he\n" +
+            "    j: 啾 jiu 剪 jian 姐 jie 急 ji\n" +
+            "    k: 快 kuai 咳 ke 看 kan 困 kun\n" +
+            "    l: 来 lai 啦 la 略 lve 浪 lang\n" +
+            "    m: 美 mei 喵 miao 没 mei 慢 man\n" +
+            "    n: 你 ni 那 na 哪 na 呐 na\n" +
+            "    o: 哦 o 噢 o\n" +
+            "    p: 呸 pei 拍 pai 噗 pu 砰 peng\n" +
+            "    q: 去 qu 前 qian 钱 qian 亲 qin\n" +
+            "    r: 肉 rou 热 re 忍 ren\n" +
+            "    s: 是 shi 谁 shui 啥 sha 睡 shui\n" +
+            "    t: 太 tai 甜 tian 天 tian 痛 tong\n" +
+            "    w: 呜 wu 哇 wa 汪 wang 喂 wei\n" +
+            "    x: 嘻 xi 谢 xie 行 xing 想 xiang\n" +
+            "    y: 嘤 ying 约 yue 呀 ya 哟 you\n" +
+            "    z: 啧 ze 走 zou 赞 zan 最 zui\n" +
             // chen can also end a phrase as che + abbreviated ne (他在等车呢).
             "  preserve_final_ne: true\n" +
             // A doubled letter typed once where syllables meet (chengong → 成功 second, after the typed 陈宫), shown
