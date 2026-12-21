@@ -201,4 +201,24 @@ TEST(MenuLikelihood, RimeAndTheMenuUseIt) {
                            "\"  menu_sentence_chars: 9\\n\" +", "\"  menu_sentence_margin: 6.9\\n\" +"})
     EXPECT_NE(build.find(line), std::string::npos) << line;
 }
+// Nine keys: a second sentence far behind the first for its length is not listed, and a first sentence of several
+// model words is weighed as those words (2026-12-21: 大孩子和 second for 324249443, 大宅 before 打一次 for 329424).
+TEST(MenuLikelihood, NineKeysLeaveOutASentenceFarBehind) {
+  const std::string jni = std::string(CYIME_RIME_PATCH).substr(0, std::string(CYIME_RIME_PATCH).rfind("/cmake/"));
+  const std::string options = ReadAll(jni + "/cyime_rime/t9_script_options.cc");
+  ASSERT_FALSE(options.empty());
+  EXPECT_NE(options.find("config->GetDouble(\"t9/display_sentence_margin\", &t9_display_sentence_margin_);"),
+            std::string::npos);
+  const std::string decoder = ReadAll(jni + "/cyime_rime/t9_joint_decoder.cc");
+  ASSERT_FALSE(decoder.empty());
+  EXPECT_NE(decoder.find("return gap > o.t9_display_sentence_margin_ * static_cast<double>(characters);"),
+            std::string::npos);
+  EXPECT_NE(decoder.find("if (!sentences->empty() && !extra && far_behind(item.first)) break;"), std::string::npos);
+  EXPECT_NE(decoder.find("other_first = o.t9_ngram_->Start(other.id, false) - in_a_row > o.t9_whole_word_weight_margin_;"),
+            std::string::npos);
+  const std::string nine = ReadAll(jni + "/../../../../app/src/main/assets/rime_chinese/t9_pinyin.schema.yaml");
+  ASSERT_FALSE(nine.empty());
+  EXPECT_NE(nine.find("\n  display_sentence_margin: 2.0\n"), std::string::npos);
+  EXPECT_NE(nine.find("\n  display_sentences: 2\n"), std::string::npos);
+}
 #endif  // CYIME_RIME_PATCH

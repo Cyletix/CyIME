@@ -46,6 +46,9 @@ struct T9ScriptOptions {
   size_t t9_sentence_beam_ = 24;
   size_t t9_result_budget_ = 12;
   size_t t9_display_sentences_ = 0;
+  // t9/display_sentence_margin (nine keys; ln units for each character of the first sentence, 0: no limit): the
+  // further sentences of t9/display_sentences are listed only within this of the first (大孩子和 under 大概一个).
+  double t9_display_sentence_margin_ = 0.0;
   double t9_spelling_penalty_ = 5.0;
   double t9_word_penalty_ = 8.0;
   // t9/tail_completion_weight (ln units, 0 = off): words ending in a syllable the last typed digits only begin.

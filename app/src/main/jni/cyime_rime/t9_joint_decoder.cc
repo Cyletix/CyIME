@@ -464,6 +464,40 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         }
       }
     }
+    // t9/display_sentence_margin (ln units for each character of the first sentence; 0: no limit): a further sentence
+    // is listed only when it is within the margin of the first one, in the number the sentences are ordered by before
+    // the places above are handed out (the word model's score, plus the sentence model's where it scored both).
+    // 324249443 listed 大孩子和 right behind 大概一个 although it was 13 behind, 3.3 a character (2026-12-21). For
+    // each character, because the distance of a sentence that differs in one word grows with the length: a margin
+    // on the whole distance (5) took 30 wanted second sentences out of 813 long ones (在/再, 他/它, 买/卖). Host
+    // replay at 2 a character: 4,193 inputs from running text listed a second sentence 1,839 times, 159 the wanted
+    // one; 528 are gone, 1 of them wanted. 813 long sentences: 8 gone, none wanted. 300 fixture sentences: 81, none.
+    // 650 chat sentences: 104, none. No first choice changes.
+    vector<double> ordered_by(paths.size());
+    vector<char> by_sentence_model(paths.size(), 0);
+    for (size_t i = 0; i < paths.size(); ++i) ordered_by[i] = paths[i].sentence.entry().weight;
+    if (apply && kv) {
+      for (size_t j = 0; j < indices.size(); ++j) {
+        if (!std::isfinite(neural[j])) continue;
+        ordered_by[indices[j]] += o.t9_sentence_weight_ * neural[j];
+        by_sentence_model[indices[j]] = 1;
+      }
+    } else if (apply) {
+      for (size_t i = 0; i < paths.size(); ++i) {
+        ordered_by[i] += o.t9_sentence_weight_ * neural[i];
+        by_sentence_model[i] = 1;
+      }
+    }
+    auto far_behind = [&](size_t index) {
+      if (o.t9_display_sentence_margin_ <= 0 || order.empty()) return false;
+      const size_t lead = order.front().first;
+      const double gap = by_sentence_model[lead] && by_sentence_model[index]
+          ? ordered_by[lead] - ordered_by[index]
+          : paths[lead].sentence.entry().weight - paths[index].sentence.entry().weight;
+      const string& text = paths[lead].sentence.text();
+      const auto characters = std::max<std::ptrdiff_t>(1, utf8::unchecked::distance(text.begin(), text.end()));
+      return gap > o.t9_display_sentence_margin_ * static_cast<double>(characters);
+    };
     set<string> displayed;
 #ifndef T9_ALGO_ONLY_BUILD
     // Sentences the user deleted (long press) are skipped here, so the next best one takes the slot.
@@ -505,6 +539,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // Further whole-input sentences only from t9/more_sentences_min_keys keys on: on short input they
       // are weak alternatives that push dictionary words (的, 觉得) out of the first four places.
       if (!sentences->empty() && total < o.t9_more_sentences_min_keys_ && !extra) break;
+      // The next sentence is too far behind: the place goes to the words, not to a sentence further down (a
+      // completed one taken here would also drop out of the words).
+      if (!sentences->empty() && !extra && far_behind(item.first)) break;
 #ifndef T9_ALGO_ONLY_BUILD
       if (suppressed && suppressed->Contains("t9_pinyin", path.sentence.text())) continue;
 #endif
@@ -1298,8 +1335,27 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         if (entry->text == top->text) { if (!shown || entry->weight > shown->weight) shown = entry; }
         else if (!best || entry->weight > best->weight) best = entry;
       }
+    // Like for like. The dictionary's weights are compared when the first sentence is one word of the model. One
+    // the model reads as several words (打一次: a dictionary entry, a rare one, read as 打 + 一次) is no rarer than
+    // those words in a row, so there the model's own frequencies are compared: the words in a row against the other
+    // word, neither as a sentence start. 329424 gave 大宅 first because only the rare entry was looked at
+    // (2026-12-21); the model has 打 一次 3.5 times as often as 大宅. Host replay of 4,193 inputs from running text:
+    // 5 first choices won (如果你, 找酒店, 酒吧, 过一次, 我们对), none lost.
+    bool other_first = shown && best && best->weight - shown->weight > o.t9_whole_word_weight_margin_;
+    if (other_first && o.t9_ngram_) {
+      const auto& first = lm_entry_of(shown);
+      const auto& other = lm_entry_of(best);
+      if (first.parts.size() > 1 && other.id != ::T9NgramModel::kUnseen &&
+          std::none_of(first.parts.begin(), first.parts.end(),
+                       [](int32_t part) { return part == ::T9NgramModel::kUnseen; })) {
+        double in_a_row = o.t9_ngram_->Start(first.parts.front(), false);
+        for (size_t k = 1; k < first.parts.size(); ++k)
+          in_a_row += o.t9_ngram_->LogProb(first.parts[k - 1], first.parts[k]);
+        other_first = o.t9_ngram_->Start(other.id, false) - in_a_row > o.t9_whole_word_weight_margin_;
+      }
+    }
     // The beam seldom keeps 时候 itself (its places at the end go to likelier pairs such as 是 后): the line is made here.
-    if (shown && best && best->weight - shown->weight > o.t9_whole_word_weight_margin_) {
+    if (other_first) {
       auto line = New<T9Line>();
       line->previous = states.at(0).front();
       line->entry = best;

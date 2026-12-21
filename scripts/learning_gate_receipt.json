@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "a41238aa99a00bd596ca8d8408eaa8ec65439333ccb4b2b5d1b7dd633b5fcbf6",
+  "fingerprint": "0fedd35149b50688c2f18fe170cef03a5bfe537d956830c2b9a082502426f061",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -370,11 +370,11 @@
       "sentences": 650,
       "fresh": {
         "first": 485,
-        "score4": 78.73
+        "score4": 78.81
       },
       "learned": {
         "first": 486,
-        "score4": 78.79
+        "score4": 78.83
       },
       "lost": [
         "这也太难了吧",
