@@ -3108,7 +3108,7 @@ index c7753d94..93eb2707 100644
    DictEntry() = default;
    ShortDictEntry ToShort() const { return {text, code, weight}; }
 diff --git a/src/rime/engine.cc b/src/rime/engine.cc
-index 4a54f64c..5f9010e2 100644
+index 4a54f64c..40593120 100644
 --- a/src/rime/engine.cc
 +++ b/src/rime/engine.cc
 @@ -8,6 +8,7 @@
@@ -3127,7 +3127,24 @@ index 4a54f64c..5f9010e2 100644
    Compose(ctx);
  }
  
-@@ -257,6 +259,7 @@ void ConcreteEngine::OnCommit(Context* ctx) {
+@@ -249,7 +251,15 @@ void ConcreteEngine::CommitText(string text) {
+ }
+ 
+ void ConcreteEngine::OnCommit(Context* ctx) {
+-  context_->commit_history().Push(ctx->composition(), ctx->input());
++  auto& history = context_->commit_history();
++  history.Push(ctx->composition(), ctx->input());
++  // CyIME incognito: 五笔 and 仓颉 make phrases of the last commits, also of those from before the option went off.
++  // Under another type these words join no phrase. raw and thru never do, and 3.14 needs them.
++  if (ctx->get_option("_cyime_incognito")) {
++    for (auto it = history.rbegin(); it != history.rend() && it->type != "incognito"; ++it) {
++      if (it->type != "raw" && it->type != "thru") it->type = "incognito";
++    }
++  }
+   string text = ctx->GetCommitText();
+   FormatText(&text);
+   DLOG(INFO) << "committing composition: " << text;
+@@ -257,6 +267,7 @@ void ConcreteEngine::OnCommit(Context* ctx) {
  }
  
  void ConcreteEngine::OnSelect(Context* ctx) {
@@ -3135,7 +3152,7 @@ index 4a54f64c..5f9010e2 100644
    Segment& seg(ctx->composition().back());
    seg.Close();
    if (seg.end == ctx->input().length()) {
-@@ -355,6 +358,12 @@ void ConcreteEngine::InitializeComponents() {
+@@ -355,6 +366,12 @@ void ConcreteEngine::InitializeComponents() {
                                         "translator", translators_);
    CreateComponentsFromList<Filter>(this, config, "engine/filters", "filter",
                                     filters_);
