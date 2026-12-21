@@ -1,5 +1,10 @@
 # Local Rime/T9 engine
 
+Without an Android SDK, a phone or Gradle's Android tasks (a plain cloud container): `cloud_setup.sh REPO WORK` builds the
+engine, prepares dictionaries and models and deploys a user directory in WORK (about 12 minutes the first time), then
+`python3 tools/ime_lab/seed_check.py WORK` runs the public half of the learning gate (preset user dictionary, about a
+minute). It does not write the gate's receipt; the half with the author's own learned words runs on his computer only.
+
 The normal entry point is `python tools/ime_lab/t9_replay.py run`. Windows uses
 WSL; Linux runs directly. No Android device, emulator, APK build or installation
 is involved. See [the fixed workflow](../../../docs/development/t9-algorithm-regression.md).
