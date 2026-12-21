@@ -4,7 +4,7 @@ sim.py cases PLAN.jsonl OUT.tsv [--sigma S] [--cap C] [--slip C] [--oracle]
 sim.py neighbors GEOM.json  -> cyime_neighbors string (same formula as LetterNeighbors.kt encodeKeyNeighbors)
 Touch string: one entry per typed letter, ';'-separated: typed letter, then <letter><cost in tenths of a nat> for every
 other letter whose cost < cap. cost = log P(touch|typed) - log P(touch|letter) under a 2-D Gaussian around key centres
-with sd = S x key pitch (S default 0.26). --slip C (default SLIP, 0 = off): a finger may also have aimed at the wrong key
+with sd = S x key pitch (S default 0.26). --slip C (default 4.6, 0 = off): a finger may also have aimed at the wrong key
 and hit it squarely, so a measured neighbour of the typed key never costs more than about C. --oracle: the entry holds only the intended letter at cost 0 where it was missed.
 """
 import json, math, os, sys
@@ -32,7 +32,7 @@ def neighbors(rects):
     return ";".join(res)
 
 PX, PY = 184.4, 172.5
-SLIP = 0.0
+SLIP = 4.6
 _near = {}
 
 def near(typed):

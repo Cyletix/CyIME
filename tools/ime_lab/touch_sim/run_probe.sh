@@ -1,6 +1,7 @@
 #!/bin/bash
 # run_probe.sh TAG LIBDIR CASES MODE TEMPLATE [OUTDIR]
-#   One replay on a fresh copy of a deployed user directory TEMPLATE (mk_tpl.py, deployed once by the first run).
+#   One replay on a fresh copy of a deployed user directory TEMPLATE (WORK/tpl of host_replay/cloud_setup.sh). LIBDIR: the
+#   engine's library directory ("engine" in WORK/paths.json).
 #   MODE plain | touch | oraclenb (see host_replay/TouchProbe.java). Output OUTDIR/out-TAG.tsv, log OUTDIR/log-TAG.
 set -eu
 t=$1; lib=$2; c=$3; m=$4; tpl=$5; out=${6:-.}

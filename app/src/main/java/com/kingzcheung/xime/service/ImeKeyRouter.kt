@@ -1636,15 +1636,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     /**
-     * 字母键 [letter] 的落点（keyboard/TouchCosts.kt），邻键纠错关着（[neighbors] 为空）时不交。只有 26 键全拼交：
-     * 双拼、14 键的纠错规则不同，按落点算还没量过好坏，照旧按邻键表、固定代价。
+     * 字母键 [letter] 的落点（keyboard/TouchCosts.kt），邻键纠错关着（[neighbors] 为空）时不交。双拼不交：它的纠错规则不同，
+     * 按落点算还没量过好坏，照旧按邻键表、固定代价。有几个字母合一个键的键盘量不齐 26 个字母的位置，本来就没有落点。
      */
-    private fun touchEntry(letter: Char, neighbors: String): String? {
-        val profile = service.uiState.value.inputProfile
-        if (neighbors.isEmpty() || profile.scheme != com.kingzcheung.xime.settings.InputScheme.PINYIN ||
-            profile.layout.kind != com.kingzcheung.xime.settings.LayoutKind.ALPHABETIC) return null
-        return com.kingzcheung.xime.keyboard.LiveTouch.entryFor(letter)
-    }
+    private fun touchEntry(letter: Char, neighbors: String): String? =
+        if (neighbors.isEmpty() ||
+            service.uiState.value.inputProfile.scheme != com.kingzcheung.xime.settings.InputScheme.PINYIN) null
+        else com.kingzcheung.xime.keyboard.LiveTouch.entryFor(letter)
 
     /**
      * 屏幕字母键按下（主线程，[ImeKeyboardCallbacks] 的按下回调）：按下就开始算、抬手才显示（用户 12-02 定，1.16）。
