@@ -685,8 +685,12 @@ val prepareChineseDictionaries by tasks.registering {
             if (code != code.lowercase(java.util.Locale.ROOT) || text.none { it in 'A'..'Z' } ||
                 (!acronym && text.none { Character.isIdeographic(it.code) })) return@mapNotNull null
             // Only words that start with capitals, each capital at the start of its syllable (B站 = Bzhan, AI漫剧 =
-            // AIman ju): nine keys share this dictionary, and such a syllable has no spelling in digits or a digit
-            // prefix, so nine-key lookups never reach it. 维生素C (wei sheng suC) or 阿Q精神 (a Qjing shen) would
+            // AIman ju): nine keys share this dictionary. Until 2026-12-21 such a syllable had no spelling in digits,
+            // so nine-key lookups never reached it; since then t9_pinyin.schema.yaml spells the common words'
+            // syllables of capitals followed by pinyin as the keys of their lowercase letters (Bzhan = 29426), so B站
+            // joins nine-key sentences too (待办 A146; the list is checked below, where "common" is computed), while
+            // a syllable of capitals alone (PPT) stays without digits there.
+            // 维生素C (wei sheng suC) or 阿Q精神 (a Qjing shen) would
             // hang under wei/a, and 维C (weiC, nine keys 934C) completes 934: both lengthened every nine-key lookup
             // (table_edges +0.69%). They stay whole words in cyime_cn_en, typed on their own as before.
             capitalSyllables(text, code)?.takeIf { s ->
@@ -746,6 +750,24 @@ val prepareChineseDictionaries by tasks.registering {
             extraMixed.forEach { put(it[0], maxOf(mixedWeight(it[0]), common)) }
             check((weights["ok"] ?: 0) >= common && (weights["b站"] ?: 0) >= common && (weights["meeting"] ?: common) < common) {
                 "English chat weights rescaled: ok ${weights["ok"]}, B站 ${weights["b站"]}, meeting ${weights["meeting"]}, common $common"
+            }
+            // Nine keys spell the syllables of common mixed words only (2026-12-21, 待办 A146「B站过来的 也打不出来」):
+            // capitals followed by pinyin (Bzhan, Txu, Cpan) of a word at least as common as above. Each spelling is
+            // looked up on every nine-key press (host replay, 1823 keys: all 258 syllables table_edges +13.4%, the
+            // common 139 +8.6%), and 他 12-04 asked that uncommon mixed words be held back. The rule is one line of
+            // assets/rime_chinese/t9_pinyin.schema.yaml, which ships as written, so it is compared here.
+            val nineKeySyllables = sentenceMixedWords.flatMap { row ->
+                val (text, code, _) = row.split('\t')
+                if ((weights[text.lowercase(java.util.Locale.ROOT)] ?: 0L) < common) emptyList()
+                else code.split(' ').filter { it.matches(Regex("[A-Z]+[a-z]+")) }
+            }.toSortedSet()
+            val nineKeyRule = "    - derive/^(" + nineKeySyllables.joinToString("|") + ")\$/\\L\$1/"
+            check(nineKeySyllables.contains("Bzhan") && nineKeySyllables.size in 50..400) {
+                "Common mixed syllables for nine keys missing: ${nineKeySyllables.size}"
+            }
+            check(file("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readLines().contains(nineKeyRule)) {
+                "t9_pinyin.schema.yaml: the nine-key spelling of common mixed words differs from the dictionary. " +
+                    "Replace its derive line that lists Bzhan with:\n$nineKeyRule"
             }
             File(root, "cyime_english_weights.txt").writeText(
                 "# 中文里英文词、中英混合词有多常用（和雾凇中文词同一把尺子），由 prepareChineseDictionaries 生成。\n" +

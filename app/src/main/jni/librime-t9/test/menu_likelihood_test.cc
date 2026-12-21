@@ -221,4 +221,32 @@ TEST(MenuLikelihood, NineKeysLeaveOutASentenceFarBehind) {
   EXPECT_NE(nine.find("\n  display_sentence_margin: 2.0\n"), std::string::npos);
   EXPECT_NE(nine.find("\n  display_sentences: 2\n"), std::string::npos);
 }
+// Nine keys spell a common mixed word's syllable (capitals followed by pinyin: B站 = Bzhan) as the keys of its
+// lowercase letters, so the word joins sentences (2026-12-21, 待办 A146: 2942648652433 read 啊笑过来的). The rule
+// lists the syllables (the build checks the list against the dictionary), stands before the digits are derived, and
+// takes neither every capital syllable (looked up on every press) nor capitals alone (PPT, GMAT came up inside
+// everyday sentences).
+TEST(MenuLikelihood, NineKeysSpellCommonWordsThatStartWithALetter) {
+  const std::string jni = std::string(CYIME_RIME_PATCH).substr(0, std::string(CYIME_RIME_PATCH).rfind("/cmake/"));
+  const std::string nine = ReadAll(jni + "/../../../../app/src/main/assets/rime_chinese/t9_pinyin.schema.yaml");
+  ASSERT_FALSE(nine.empty());
+  const auto rule = nine.find("\n    - derive/^(AAAji|");
+  const auto digits = nine.find("\n    - derive/[abc]/2/\n");
+  ASSERT_NE(rule, std::string::npos);
+  ASSERT_NE(digits, std::string::npos);
+  EXPECT_LT(rule, digits);
+  const std::string line = nine.substr(rule + 1, nine.find('\n', rule + 1) - rule - 1);
+  EXPECT_EQ(line.rfind(")$/\\L$1/"), line.size() - 8);
+  for (const char* syllable : {"|Bzhan|", "|Txu|", "|Upan|", "|Cpan|", "|Kge|"})
+    EXPECT_NE(line.find(syllable), std::string::npos) << syllable;
+  for (const char* syllable : {"|PPT|", "|GMAT|", "|USBjie|", "|bzhan|"})
+    EXPECT_EQ(line.find(syllable), std::string::npos) << syllable;
+  EXPECT_EQ(nine.find("derive/^(.*[A-Z].*)$"), std::string::npos);
+  EXPECT_EQ(nine.find("derive/^([A-Z]+[a-z]+)$"), std::string::npos);
+  // The words come from the build's cyime_mixed dictionary, which writes such syllables and compares the list.
+  const std::string build = ReadAll(jni + "/../../../../app/build-logic/tasks-chinese.gradle.kts");
+  ASSERT_FALSE(build.empty());
+  EXPECT_NE(build.find("sentenceMixedWords.any { it.startsWith(\"B站\\tBzhan\\t\") }"), std::string::npos);
+  EXPECT_NE(build.find("readLines().contains(nineKeyRule)"), std::string::npos);
+}
 #endif  // CYIME_RIME_PATCH

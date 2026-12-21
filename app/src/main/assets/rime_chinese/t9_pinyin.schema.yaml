@@ -252,6 +252,17 @@ speller:
     # 学过的词又按用户词优先，92462 出了 显存（xian c）、样本（yang b），打对的 在吗 排到第 64（12-07）。
     # T9 keys already encode letter ambiguity; do not treat sho (746) as shou (7468).
     - fuzz/ong$/on/
+    # 字母开头的常用中英混合词（B站、T恤、U盘、C盘、K歌，2026-12-21 待办 A146「B站过来的 也打不出来」）：主词库里这类词
+    # 的读音是大写字母并进后面的音节（Bzhan、Txu、Upan，build-logic 的 cyime_mixed），原来没有数字读法，九键只能在整串
+    # 按键正好是这个词时从英文表里查到（29426 出 B站），后面再接别的键就把 2 读成 a（啊笑过来的）。这里让这种音节按小写
+    # 字母的键打（Bzhan = 29426），它就和别的词一样进整句、能选能学，谁排前面由词组模型按上下文算。
+    # 只收常用词的音节：和 cyime_english_weights.txt 的「常用」同一条线（不低于雾凇两字词权重的中位数，他 12-04「中英
+    # 混输就应该控制那些不常用的词」）。九键上一个数字读法要在每次按键时多查一遍，全收（258 个音节）查词量 +13.4%，
+    # 只收常用的（139 个）+8.6%；冷门的（USB接口、VIP卡）单独打照旧从英文表出。这一行由 prepareChineseDictionaries
+    # 按词库算出来核对，词库或权重变了构建会报错并给出新的一行，照贴即可，不要手改。
+    # 全是大写字母的缩写（PPT、DDL、GMAT）不收：九键上它们的键和日常拼音重得太多，云端回放会在别的句子里冒出来
+    # （说好把东西放在礼宾部 → 放在家GMAT，后来 的第三位出 INTJ）；缩写单独打照旧从英文表出。
+    - derive/^(AAAji|AAba|AAzhi|ABxing|ADgai|AIman|ATMji|AVnv|Aban|Abei|Achu|Adian|Adong|Aji|Akou|Akuan|Amian|Apian|Aping|Aqu|Axing|Azhao|Azu|Azuo|BBji|BPji|Bban|Bchao|Bchu|Bdian|Bdong|Bge|Bji|Bmian|Bqu|Bxing|Bzhan|Bzu|Bzuo|Cban|Cbei|Cchu|Cdong|Cji|Ckou|Clou|Cluo|Cpan|Cqu|Cxing|Cyu|Czhao|Czu|Czuo|DNAjian|DVDban|Dban|Dbei|Dchu|Ddong|Dji|Dkou|Dlou|Dmian|Dpan|Dqu|Dzhao|Dzu|Dzuo|Equ|Exing|Fbei|Fqu|Gdian|IPdi|IPka|IThang|Kfen|Kge|Kjin|Lma|Mma|Mxi|Nbian|Nci|Nduo|Nka|Nnian|OKa|OKbu|OKla|OKle|OKma|OKme|OKya|Oxing|PCban|PCduan|Ptu|Pyi|Pzhan|QQfei|QQhao|QQkong|QQqun|QQyin|Qban|Qbi|Qtan|Qwo|Rji|SDka|SIMka|Sji|Sma|Sxing|TVban|Ttai|Txi|Txing|Txu|UUyuan|Udun|Upan|Uxing|VIPhui|Vguai|Vling|Vzi|Xdang|Xguang|Xjiao|Xran|Xshe|Xzhan|Xzhou|Yran|Yzhou|Zzhou)$/\L$1/
     # 九宫格数字映射（derive 创建双向映射：数字↔字母）
     - derive/[abc]/2/
     - derive/[def]/3/
