@@ -36,3 +36,8 @@ foreach(name candidate_learning_test incognito_phrase_test learning_symmetry_tes
   target_link_libraries(${name} PRIVATE rime)
   add_test(NAME ${name} COMMAND sh -c "rm -rf work-${name} && ./${name} work-${name}")
 endforeach()
+# 走法对照：以前会卡死，所以限时。
+add_executable(spelling_path_test spelling_path_test.cc)
+target_link_libraries(spelling_path_test PRIVATE rime)
+add_test(NAME spelling_path_test COMMAND spelling_path_test)
+set_tests_properties(spelling_path_test PROPERTIES TIMEOUT 30)
