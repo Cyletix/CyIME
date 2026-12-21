@@ -130,6 +130,9 @@ class UserNgramCache(context: Context) {
     fun phraseCandidates(context: String, topK: Int = 10): TypedPhraseTable.Prediction =
         synchronized(stateLock) { phrases.predict(context, topK) }
 
+    /** 打字学到的词组接续全表（[TypedPhrasePlaces] 数进打字的学习时读一次）。 */
+    internal fun typedPhrases(): List<PersonalContinuation> = synchronized(stateLock) { phrases.entries() }
+
     internal fun likelySecond(context: String, first: String): Pair<String, Float>? =
         synchronized(stateLock) { trigramTrie.likelySecond(context, first) }
 

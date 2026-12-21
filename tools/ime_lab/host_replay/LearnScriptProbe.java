@@ -186,6 +186,10 @@ public final class LearnScriptProbe {
           String[][] r = rows(e);
           int at = rank(r, c[2]);
           out.println("T\t" + c[1] + "\t" + c[2] + "\t" + commitTarget(e, c[2]) + "\trank_before=" + at + "\t" + head(r, 4));
+        } else if (c[0].equals("P")) {
+          // What was typed before places were kept (the association's record: before, word, times), counted as
+          // RimeEngine.learnContext counts it. Prints the rows counted.
+          out.println("P\t" + e.nativeLearnContext(c[1] + "\t" + c[2] + "\t" + c[3]));
         } else if (c[0].equals("R")) {
           int n = Integer.parseInt(c[1]), ok = 0;
           for (int i = 0; i < n; i++) { type(e, c[2]); if (!commitTarget(e, c[3]).isEmpty()) ok++; }
