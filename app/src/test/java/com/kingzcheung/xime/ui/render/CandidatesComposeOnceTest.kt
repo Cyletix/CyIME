@@ -69,12 +69,12 @@ class CandidatesComposeOnceTest {
             override fun traceEventEnd() = Unit
         })
         fun step(next: CandidateState): Int { items = 0; snapshot.value = next; rule.waitForIdle(); return items }
-        fun composing(revision: Int) = CandidateState(candidates = words, candidateComments = words.map { "" }, inputText = "n",
+        fun composing(revision: Long) = CandidateState(candidates = words, candidateComments = words.map { "" }, inputText = "n",
             preeditText = "n", isComposing = true, engineRevision = revision)
         // 键盘刚显示时在后台读的表（笔画筛选等）读完会让候选栏多画一次，落在哪一步看机器快慢（#1190）。同样的几步走三轮，
         // 每步取最少的一次：每个字都多画一遍的毛病三轮都会多，照样不过。
         val rounds = (0 until 3).map { round ->
-            val revision = 2 + round * 2
+            val revision = 2L + round * 2
             step(composing(revision)) to
                 step(CandidateState(associationCandidates = if (round % 2 == 0) associations.reversed() else associations,
                     engineRevision = revision + 1))
