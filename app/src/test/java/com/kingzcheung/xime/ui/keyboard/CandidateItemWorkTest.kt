@@ -80,12 +80,13 @@ class CandidateItemWorkTest {
         }
         fun info(text: String): android.view.accessibility.AccessibilityNodeInfo {
             val node = rule.onNodeWithText(text).fetchSemanticsNode()
+            assertEquals(androidx.compose.ui.semantics.Role.Button, node.config[androidx.compose.ui.semantics.SemanticsProperties.Role])
             val view = (node.root as androidx.compose.ui.platform.ViewRootForTest).view
             return rule.runOnIdle { view.accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)!! }
         }
-        assertEquals("android.widget.Button", info("章").className)
-        assertEquals("android.widget.Button", info("张").className)
+        // 能勾选的才会念「单选按钮，未选中」。
         assertTrue(!info("章").isCheckable)
         assertTrue(info("章").isClickable)
+        assertTrue(info("张").isClickable)
     }
 }
