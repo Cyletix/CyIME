@@ -6,7 +6,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../../../.." && pwd)
 build=${1:-$root/app/build/rime-jni-tests}
-[ -f "$root/app/src/main/jni/librime/src/rime_api.cc" ] || { echo "先拉子模块：git submodule update --init app/src/main/jni/librime" >&2; exit 1; }
+[ -f "$root/app/src/main/jni/librime/src/rime_api.cc" ] && [ -f "$root/app/src/main/jni/librime-octagram/src/gram_db.h" ] || { echo "先拉子模块：git submodule update --init app/src/main/jni/librime app/src/main/jni/librime-octagram" >&2; exit 1; }
 rm -rf "$build/librime"; mkdir -p "$build/librime"
 (cd "$root/app/src/main/jni/librime" && tar --exclude=.git -cf - src include) | tar -xf - -C "$build/librime"
 cd "$build/librime"

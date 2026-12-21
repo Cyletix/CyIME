@@ -12,6 +12,7 @@ on:
       - 'patches/cyime-librime.patch'
       - 'app/src/main/jni/librime'
       - 'app/src/main/jni/librime_jni/**'
+      - 'app/src/main/jni/cyime_rime/**'
       - '.github/workflows/engine-tests.yml'
 
 jobs:
@@ -20,7 +21,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: git submodule update --init --depth 1 app/src/main/jni/librime
+      - run: git submodule update --init --depth 1 app/src/main/jni/librime app/src/main/jni/librime-octagram
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq cmake ninja-build g++ pkg-config libboost-dev libboost-regex-dev libleveldb-dev libyaml-cpp-dev libmarisa-dev libopencc-dev

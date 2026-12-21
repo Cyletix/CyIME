@@ -43,6 +43,15 @@ bool Leads(const std::vector<std::string>& all, const std::vector<std::string>& 
   return all.size() >= wanted.size() && std::equal(wanted.begin(), wanted.end(), all.begin());
 }
 
+void Pick(RimeSessionId session, const std::string& code, const std::string& word) {
+  const auto all = Type(session, code);
+  const auto at = std::find(all.begin(), all.end(), word);
+  RIME_STRUCT(RimeCommit, commit);
+  const bool got = at != all.end() && api->select_candidate(session, at - all.begin()) && api->get_commit(session, &commit);
+  Check(got && word == commit.text, "上屏 " + word, all);
+  if (got) api->free_commit(&commit);
+}
+
 void Schema(const std::filesystem::path& root, const std::string& id, const char* extra) {
   std::ofstream(root / (id + ".schema.yaml")) << "schema: {schema_id: " << id << ", name: " << id << R"(, version: '1'}
 engine:
@@ -105,21 +114,16 @@ use_preset_vocabulary: false
   }
   Check(Leads(Type(session, "aaaaa"), {"啊啊啊啊啊"}), "元音 aaaaa", Type(session, "aaaaa"));
 
-  // 选一次「呵」，下次它在前，别的还在，每个只出一次。
+  // 选过的在前，后选的更前，别的还在，每个只出一次；中间打过更长的，也不挡在它们之间。
+  Pick(session, "hhhhh", "呵呵呵呵呵");
   auto all = Type(session, "hhhhh");
-  const auto at = std::find(all.begin(), all.end(), "呵呵呵呵呵");
-  RIME_STRUCT(RimeCommit, commit);
-  if (at == all.end() || !api->select_candidate(session, at - all.begin()) || !api->get_commit(session, &commit)) {
-    std::printf("错 没能上屏呵呵呵呵呵\n");
-    ++failures;
-  } else {
-    Check(std::string("呵呵呵呵呵") == commit.text, "上屏", {commit.text});
-    api->free_commit(&commit);
-  }
-  all = Type(session, "hhhhh");
   Check(Leads(all, {"呵呵呵呵呵", "哈哈哈哈哈", "嘿嘿嘿嘿嘿"}) && std::count(all.begin(), all.end(), "呵呵呵呵呵") == 1,
         "选过一次的在前", all);
   Check(Leads(Type(session, "hhhhhh"), {"哈哈哈哈哈哈"}), "只记那个长度", Type(session, "hhhhhh"));
+  Pick(session, "hhhhhhhh", Times("哈", 8));
+  Pick(session, "hhhhh", "嘿嘿嘿嘿嘿");
+  all = Type(session, "hhhhh");
+  Check(Leads(all, {"嘿嘿嘿嘿嘿", "呵呵呵呵呵", "哈哈哈哈哈"}), "选过两种，都在没选过的前面", all);
 
   api->destroy_session(session);
   api->finalize();
