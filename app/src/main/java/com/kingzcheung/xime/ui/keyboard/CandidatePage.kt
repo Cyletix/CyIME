@@ -711,11 +711,9 @@ private fun CandidatePageItem(
 
     Box(
         modifier = modifier.then(gamepadTarget(GamepadTargetKind.CANDIDATE))
-            // 单字读屏时念「张，紧张的张」，见 CandidateSpeech。
             .then(if (candidateSpeech == null) Modifier else Modifier.semantics(mergeDescendants = true) {
                 role = Role.Button
                 onClick { currentClick(); true }
-                candidateSpeech(entry.text)?.let { contentDescription = if (displayComment.isBlank()) it else "$it，$displayComment" }
             })
             .clip(RoundedCornerShape(6.dp))
             .background(if (isPressed) textColor.copy(alpha = 0.12f) else Color.Transparent)
@@ -730,8 +728,11 @@ private fun CandidatePageItem(
             .padding(horizontal = 4.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
+        // 单字读屏时念「张，紧张的张」，见 CandidateSpeech；写在字自己身上，读屏才不会把字再念一遍。
+        val spoken = candidateSpeech?.invoke(entry.text)?.let { if (displayComment.isBlank()) it else "$it，$displayComment" }
         BasicText(
             text = annotated,
+            modifier = if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken },
             style = TextStyle(fontWeight = FontWeight.Normal, lineHeight = 25.sp,
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)).withInputTextLocale(),
         )

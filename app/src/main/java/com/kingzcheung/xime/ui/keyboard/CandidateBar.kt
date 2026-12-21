@@ -1739,11 +1739,9 @@ fun CandidateItem(
             })
             // 读屏念「按钮」。只写 selected、不写角色时，系统把它当成能勾选的，每个候选都念「单选按钮，未选中」（#1217）；
             // 没高亮的干脆不写 selected，念完字就完。
-            // 单字读屏时念「张，紧张的张」，同音字才分得开。
             .semantics {
                 role = Role.Button
                 if (isSelected) selected = true
-                candidateSpeech?.invoke(text)?.let { contentDescription = if (comment.isBlank()) it else "$it，$comment" }
             }
             // 鼠标右键 = 长按（出固定 / 删除卡片），见 secondaryClick。
             .then(if (interactive && onLongClick != null) Modifier.secondaryClick { currentLongClick?.invoke() } else Modifier)
@@ -1773,8 +1771,11 @@ fun CandidateItem(
             if (twoLineWidth != null) candidateTwoLineTextStyle(it, textSize) else it
         }.copy(shadow = textShadow).withInputTextLocale()
         // 两行时高度不受候选行限制：差一两个像素也画出第二行，不把它挤成「…」。
-        val textModifier = if (twoLineWidth != null) Modifier.width(with(LocalDensity.current) { twoLineWidth.toDp() })
-            .wrapContentHeight(unbounded = true) else Modifier.candidateBaseline(textSize)
+        // 单字读屏时念「张，紧张的张」，同音字才分得开。写在字自己身上：写在外面那层，读屏会连里面的字再念一遍。
+        val spoken = candidateSpeech?.invoke(text)
+        val textModifier = (if (twoLineWidth != null) Modifier.width(with(LocalDensity.current) { twoLineWidth.toDp() })
+            .wrapContentHeight(unbounded = true) else Modifier.candidateBaseline(textSize))
+            .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken })
         val lines = if (twoLineWidth != null) 2 else 1
         val highlight = if (index == 0) LocalSentenceCandidateHighlight.current else null
         val mode = candidatePrimaryMode(text, index, interactive, onSentenceSelection != null, highlight)

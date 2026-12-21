@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.onClick
@@ -35,14 +36,15 @@ internal val LocalScreenReader = staticCompositionLocalOf { false }
 
 /**
  * 自己认手势的键在读屏里的样子：整个键念一次 [label]（不再一个个念角标；null 时念键里图标的说明），能点，[onClick] 是点一下做的事。
- * 平时不加，免得每个键多一份标注。
+ * 平时不加，免得每个键多一份标注。有 [label] 时把键里的字和角标都清掉：写在外层的说明不会盖住里面的字，读屏会两样都念。
  */
 @Composable
 internal fun Modifier.screenReaderKey(label: String?, onClick: () -> Unit): Modifier {
     if (!LocalScreenReader.current) return this
     val click by rememberUpdatedState(onClick)
-    return semantics(mergeDescendants = true) {
-        label?.let { contentDescription = it }
+    return if (label == null) semantics(mergeDescendants = true) { onClick { click(); true } }
+    else clearAndSetSemantics {
+        contentDescription = label
         onClick { click(); true }
     }
 }
