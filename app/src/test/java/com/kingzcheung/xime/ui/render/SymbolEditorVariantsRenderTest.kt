@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.settings.CornerVariant
@@ -37,6 +37,8 @@ import java.io.File
 @Config(sdk = [34], application = Application::class, qualifiers = "w420dp-h1400dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SymbolEditorVariantsRenderTest {
+    // 用 v2 的规则：页面里的协程和真机一样，在界面线程上接着跑。旧规则让它在读文件的后台线程上直接接着跑，读得快时
+    // 「读完了」正好写在页面第一次排版的当口，那块界面还没登记，刷新通知就丢了，页面一直灰着（#1190，真机没有这回事）。
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun shot(name: String) {
@@ -85,15 +87,12 @@ class SymbolEditorVariantsRenderTest {
         ).joinToString("，")
     }
 
-    /** 等到编辑的是 [variant] 这一套并且读完。等不到时说清楚停在哪（#1190：GitHub 的机器上第一次就等不到，本机没有）。 */
+    /** 等到编辑的是 [variant] 这一套并且读完。等不到时说清楚停在哪（#1190）。 */
     private fun waitForVariant(variant: CornerVariant) {
         fun shown() = rule.onAllNodesWithText(variant.label, substring = true).fetchSemanticsNodes().isNotEmpty()
         fun button() = rule.onAllNodesWithTag("symbol-row-input").fetchSemanticsNodes().firstOrNull()
         fun enabled() = button()?.config?.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled) == false
         var rounds = 0
-        // 有时等不到，原因还没找到：12-20 以为是「状态变了」的通知没送到，自己送了以后同一份代码仍一次过、一次不过。
-        // 12-21：读取结果一次写进全局快照、当场通知，也照样有时等不到；失败时刷新器空闲、没有待办、只刷新过一次（首次显示），
-        // 写之前所在的就是全局快照。读完的内容写了，页面那次组合却没被标记要重画。这两处改动都没起作用，已撤回。
         try { rule.waitUntil(20_000) {
             rounds++; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); shown() && enabled() } }
         catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
