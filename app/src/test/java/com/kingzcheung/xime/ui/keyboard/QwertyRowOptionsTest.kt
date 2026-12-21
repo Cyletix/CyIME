@@ -86,12 +86,33 @@ class QwertyRowOptionsTest {
             assertFalse(id, syllableSplitActive(true, ascii = false, profile = InputProfiles.describe(id)))
     }
 
+    @Test fun uyghurPunctuationUsesArabicCommaAndQuestionMark() {
+        // 维吾尔语底排逗号是 ،（不是半角逗号），句号仍是 .；不跟全角/半角走。
+        assertEquals(Pair(SpacePunctuationKey("،", ""), SpacePunctuationKey(".", "")),
+            spacePunctuationKeys(comma = true, period = true, fullWidth = false, english = true, uyghur = true))
+        assertEquals(Pair(SpacePunctuationKey("،", "."), null),
+            spacePunctuationKeys(comma = true, period = false, fullWidth = false, english = true, uyghur = true))
+        assertEquals(Pair(null, SpacePunctuationKey(".", "،")),
+            spacePunctuationKeys(comma = false, period = true, fullWidth = false, english = true, uyghur = true))
+        // 长按条里能直接滑到 ؟ 和 ؛。
+        val commaMenu = KeyLongPressCatalog.bottomPunctuationMenu("،", "", rightSide = false, asciiMode = true, uyghur = true)
+        assertEquals(".", commaMenu.anchor)
+        assertTrue("؟" in commaMenu.items)
+        assertTrue("؛" in commaMenu.items)
+        val periodMenu = KeyLongPressCatalog.bottomPunctuationMenu(".", "", rightSide = true, asciiMode = true, uyghur = true)
+        assertEquals("،", periodMenu.anchor)
+        assertTrue("؟" in periodMenu.items)
+    }
+
     @Test fun uppercasePreferenceDoesNotSelectShiftedKoreanJamo() {
         val upper = KeyboardInputPreferences(uppercaseKeyLabels = true)
         val korean = InputProfiles.describe("korean")
         assertFalse(letterLabelsUppercase(upper, false, korean))
         assertTrue(letterLabelsUppercase(upper, true, korean))
         assertTrue(letterLabelsUppercase(upper, false, InputProfiles.describe("russian")))
+        // 维吾尔语的 Shift 也是另一层字母，不是大写：只跟真实 Shift 走。
+        assertFalse(letterLabelsUppercase(upper, false, InputProfiles.describe("uyghur")))
+        assertTrue(letterLabelsUppercase(upper, true, InputProfiles.describe("uyghur")))
     }
 
     @Test fun chineseUppercaseLabelsShowTheLanguageOnTheKeys() {
@@ -149,7 +170,7 @@ class QwertyRowOptionsTest {
             assertTrue(id, apostropheSplitActive(true, ascii = false, profile = InputProfiles.describe(id)))
         // 反例：中文打拼音（那时是分词）、俄语韩语、日语罗马字、英文单词方案（字母先进组字区）。
         // 越南语打词时字母会换成带声调的，Shift 也不当撇号。
-        for (id in listOf("rime_ice", "double_pinyin_flypy", "russian", "korean", "vietnamese", "japanese",
+        for (id in listOf("rime_ice", "double_pinyin_flypy", "russian", "korean", "vietnamese", "uyghur", "japanese",
                 com.kingzcheung.xime.settings.InputModes.ENGLISH_WORDS))
             assertFalse(id, apostropheSplitActive(true, ascii = false, profile = InputProfiles.describe(id)))
         // Shift 只在打词时写 '：光标前是字母才算，刚打过 ' 或没在打词时照旧是 Shift。

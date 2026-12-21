@@ -103,16 +103,19 @@ internal object KeyLongPressCatalog {
         alternate: String,
         rightSide: Boolean,
         asciiMode: Boolean,
+        uyghur: Boolean = false,
     ): ResolvedLongPressMenu {
         val fallbackAnchor = when (primary) {
             "。" -> "."
             "，", "、" -> ","
-            "." -> if (asciiMode) "," else "。"
+            "،" -> "."
+            "." -> if (uyghur) "،" else if (asciiMode) "," else "。"
             "," -> if (asciiMode) "." else "，"
             else -> primary
         }
         val anchor = alternate.ifEmpty { fallbackAnchor }
         val pool = when {
+            uyghur && (primary == "،" || primary == ".") -> listOf("؟", "؛", "!", "…", ":", "?")
             primary == "。" -> listOf("？", "！", "、", "…", "；", "：")
             primary == "，" || primary == "、" -> listOf("、", "？", "！", "；", "：", "。")
             primary == "." -> listOf("?", "!", "…", ";", ":", "/", "-")

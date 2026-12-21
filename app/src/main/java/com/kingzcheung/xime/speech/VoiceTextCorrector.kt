@@ -214,6 +214,7 @@ object VoiceTextCorrectionApi {
             InputLanguage.RUSSIAN -> "Russian"
             InputLanguage.VIETNAMESE -> "Vietnamese"
             InputLanguage.MALAY -> "Malay"
+            InputLanguage.UYGHUR -> "Uyghur"
             InputLanguage.UNSPECIFIED -> null
         }
         return if (langLabel == null) BASE_SYSTEM_PROMPT

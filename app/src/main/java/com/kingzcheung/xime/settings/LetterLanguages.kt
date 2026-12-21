@@ -14,7 +14,7 @@ enum class LetterLanguage(
     val keyboard: String,
     /** a–z 之外，这个键盘上点按或长按打出的字母（含大写）。 */
     val extraLetters: String,
-    /** 补全词表在商店里的模型 id；null 表示没有补全（韩语）。 */
+    /** 补全词表在商店里的模型 id；null 表示没有补全（维吾尔语；韩语后来补上了词表）。 */
     val wordsModel: String?,
 ) {
     SPANISH(InputLanguage.SPANISH, "spanish", "ES", "qwerty_spanish", "áéíóúüñÁÉÍÓÚÜÑ", "words-es"),
@@ -29,7 +29,14 @@ enum class LetterLanguage(
     /** 越南语：声调和变音用 Telex 打（[com.kingzcheung.xime.service.VietnameseTelex]），长按出的是不带声调的变音字母。 */
     VIETNAMESE(InputLanguage.VIETNAMESE, "vietnamese", "VI", "qwerty_vietnamese", "ăâêôơưđĂÂÊÔƠƯĐ", "words-vi"),
     /** 马来语：没有 a–z 以外的字母；叠词（kanak-kanak）和补英文见 [com.kingzcheung.xime.association.MalayCompletion]。 */
-    MALAY(InputLanguage.MALAY, "malay", "MS", "qwerty_malay", "", "words-ms");
+    MALAY(InputLanguage.MALAY, "malay", "MS", "qwerty_malay", "", "words-ms"),
+    /**
+     * 维吾尔语：标准维吾尔文（阿拉伯字母）键盘，字母逐字上屏，没有大小写。
+     * Shift 或上滑打同一键上的另一个字母（د → ژ、ا → ف、ە → گ、ى → خ、ق → ج、ك → ۆ、ل → لا、ئ → ؟）；ئ 单独一键。
+     * 还没有补全词表，开启语言时只装键盘和方案。
+     */
+    UYGHUR(InputLanguage.UYGHUR, "uyghur", "UG", "qwerty_uyghur",
+        "چۋېرتيۇڭوپھسداەىقكلزشغۈبنمگخژفجۆئ", null);
 
     /** 词表文件名带版本；换新版时改这里和商店目录。 */
     val wordsFile: String? get() = wordsModel?.let { "cyime-$it-v1.txt" }

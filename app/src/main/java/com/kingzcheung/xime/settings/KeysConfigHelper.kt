@@ -2068,6 +2068,8 @@ object KeysConfigHelper {
         val englishKeyboard = isAsciiMode || profile.language == InputLanguage.ENGLISH
         val config = if (englishKeyboard) _keyGestureConfigEn.value else zhGestures
         val letters = LetterLanguage.of(profile.language)
+        // 维吾尔语：Shift 层的字母同时是上滑角标（xime.yaml 的 qwerty_uyghur 里配好），不套英文键盘的数字/符号角标。
+        if (letters == LetterLanguage.UYGHUR) return config[normalized]?.let { withoutNumberRowDigits(normalized, it) }
         if (profile.language !in setOf(InputLanguage.CHINESE, InputLanguage.ENGLISH) && letters == null)
             return config[normalized]?.let { withoutNumberRowDigits(normalized, it) }
         // 西班牙、德、法、俄、韩语键盘用英文键盘的角标（同一位置同一个半角符号）。

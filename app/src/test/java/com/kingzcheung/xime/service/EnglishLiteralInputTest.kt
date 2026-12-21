@@ -234,7 +234,7 @@ class EnglishLiteralInputTest {
         assertFalse(apostropheJoinsWord(english, "what'"))
         assertFalse(apostropheJoinsWord(english, "3"))
         for (language in listOf(com.kingzcheung.xime.settings.InputLanguage.RUSSIAN, com.kingzcheung.xime.settings.InputLanguage.KOREAN,
-                com.kingzcheung.xime.settings.InputLanguage.VIETNAMESE,
+                com.kingzcheung.xime.settings.InputLanguage.VIETNAMESE, com.kingzcheung.xime.settings.InputLanguage.UYGHUR,
                 com.kingzcheung.xime.settings.InputLanguage.CHINESE, com.kingzcheung.xime.settings.InputLanguage.JAPANESE))
             assertFalse(language.id, apostropheJoinsWord(language, "abc"))
 
@@ -248,6 +248,26 @@ class EnglishLiteralInputTest {
         // 撇号不会被当成大写，也不补空格。
         val glided = CandidateState(pendingEnglishText = "don", glidedWord = "don")
         assertEquals("don'", requireNotNull(commitEnglishLetter(glided, "'", true, { true }) { true }).pendingEnglishText)
+    }
+
+    @Test fun uyghurShiftCommitsTheSecondLetterOnTheKey() {
+        // 维吾尔文没有大小写：Shift 打出同一键上的另一个字母（د → ژ、ل → لا、ئ → ؟），不是大写。
+        val editor = StringBuilder()
+        var state = CandidateState()
+        for ((key, shifted) in listOf("د" to true, "ا" to true, "ق" to true, "ك" to true, "ى" to true, "ە" to true,
+                "ل" to true, "ئ" to true)) {
+            state = requireNotNull(commitEnglishLetter(state, key, shifted, { true }) { editor.append(it); true })
+        }
+        assertEquals("ژفجۆخگلا؟", editor.toString())
+        assertEquals("ژفجۆخگلا؟", state.pendingEnglishText)
+        // 不按 Shift 照旧是键上的基础字母。
+        val plain = StringBuilder()
+        requireNotNull(commitEnglishLetter(CandidateState(), "د", false, { true }) { plain.append(it); true })
+        assertEquals("د", plain.toString())
+        // ß 没有单个大写，Shift 仍打 ß，不能被当成 SS。
+        val sharp = StringBuilder()
+        requireNotNull(commitEnglishLetter(CandidateState(), "ß", true, { true }) { sharp.append(it); true })
+        assertEquals("ß", sharp.toString())
     }
 
     /** 用户 11-16 要的马来语：叠词 kanak-kanak 的连字符接进正在打的词，补全接着出；别的语言连字符照旧是标点。 */

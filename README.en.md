@@ -4,13 +4,13 @@
   <a href="README.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a>
 </p>
 
-**CyIME** is an Android input method made by Cyletix. It runs on the [Rime](https://rime.im/) engine. Chinese Pinyin, Shuangpin, Wubi, stroke, Cangjie and Zhuyin, plus Japanese, English and Spanish, handwriting, voice and photo text recognition all run on the device. It also has live captions for people who are hard of hearing.
+**CyIME** is an Android input method made by Cyletix. It runs on the [Rime](https://rime.im/) engine. Chinese Pinyin, Shuangpin, Wubi, stroke, Cangjie and Zhuyin, plus Japanese, English, Spanish and Uyghur, handwriting, voice and photo text recognition all run on the device. It also has live captions for people who are hard of hearing.
 
 ## Highlights
 
 - **Everything works offline**: dictionaries, handwriting, speech recognition, photo text recognition and live captions all run on the phone. The full package works offline right after install.
 - **Its own 9-key model**: 9-key input uses a phrase model trained for CyIME, so you can type a whole sentence and pick words key by key.
-- **One keyboard, many ways to type**: 26-key Pinyin, 9-key, 14-key; six built-in Shuangpin layouts plus your own; Wubi, stroke, Cangjie, Zhuyin; Japanese, English and Spanish.
+- **One keyboard, many ways to type**: 26-key Pinyin, 9-key, 14-key; six built-in Shuangpin layouts plus your own; Wubi, stroke, Cangjie, Zhuyin; Japanese, English, Spanish and Uyghur.
 - **Write several characters at once**: Chinese, English and Japanese handwriting in one go, math formulas recognized as LaTeX, S Pen support.
 - **Live captions for people who are hard of hearing**: turns speech around you into captions, tells speakers apart, works during calls, and vibrates when someone says your name.
 - **Put it where you want**: fixed, floating or split; the floating keyboard can be moved, resized and rotated; color themes, glass effect, your own picture as background.
@@ -49,6 +49,8 @@ Features marked "off by default" have to be turned on in the settings.
 - English: word completion and glide typing.
 - Japanese: romaji on 26 keys and a kana keyboard, with the rime-jaroomaji dictionaries.
 - Spanish: ñ key, accented letters on long press, word completion (off by default).
+- German, French, Italian, Russian, Korean, Vietnamese, Malay and Uyghur: each has its own keyboard (off by default), turned on in "Languages and schemes".
+- Uyghur: the standard Uyghur (Arabic-script) keyboard; letters type directly, Shift or swipe-up gives the other letter on the same key, and ئ has its own key (off by default).
 
 **Handwriting, voice, text recognition**
 

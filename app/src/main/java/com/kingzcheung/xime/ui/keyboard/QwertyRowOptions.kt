@@ -45,13 +45,18 @@ internal data class SpacePunctuationKey(val primary: String, val alternate: Stri
  * 空格左侧逗号、右侧句号，各自独立开关；整个键盘只有这两个键跟随全角/半角。
  * - 两个都开：点按输入当前宽度，滑动输入另一种宽度（日文的全角逗号是 、）。
  * - 只开一个：角标（滑动/长按）换成缺的那个符号，同宽度，保证逗号句号都能打（默认只开逗号）。
- * 英文输入不分全角半角：两个都开时只有 , 和 .，没有副字符；只开一个时角标是另一个。
+ * - 英文输入不分全角半角：两个都开时只有 , 和 .，没有副字符；只开一个时角标是另一个。
+ * - 维吾尔语用维文逗号 ،，句号仍是 .；不跟全角/半角（和英文一样）。
  */
 internal fun spacePunctuationKeys(comma: Boolean, period: Boolean, fullWidth: Boolean, english: Boolean = false,
-    japanese: Boolean = false): Pair<SpacePunctuationKey?, SpacePunctuationKey?> {
+    japanese: Boolean = false, uyghur: Boolean = false): Pair<SpacePunctuationKey?, SpacePunctuationKey?> {
     val fullComma = if (japanese) "、" else "，"
-    val wide = fullWidth && !english
-    val commaText = if (wide) fullComma else ","
+    val wide = fullWidth && !english && !uyghur
+    val commaText = when {
+        uyghur -> "،"
+        wide -> fullComma
+        else -> ","
+    }
     val periodText = if (wide) "。" else "."
     if (comma != period) {
         return if (comma) Pair(SpacePunctuationKey(commaText, periodText), null)
@@ -59,11 +64,13 @@ internal fun spacePunctuationKeys(comma: Boolean, period: Boolean, fullWidth: Bo
     }
     if (!comma) return Pair(null, null)
     val commaKey = when {
+        uyghur -> SpacePunctuationKey("،", "")
         english -> SpacePunctuationKey(",", "")
         fullWidth -> SpacePunctuationKey(fullComma, ",")
         else -> SpacePunctuationKey(",", fullComma)
     }
     val periodKey = when {
+        uyghur -> SpacePunctuationKey(".", "")
         english -> SpacePunctuationKey(".", "")
         fullWidth -> SpacePunctuationKey("。", ".")
         else -> SpacePunctuationKey(".", "。")
@@ -84,22 +91,24 @@ internal fun syllableSplitActive(setting: Boolean, ascii: Boolean, profile: com.
 
 /**
  * 英文（含中文键盘的英文状态）和西、德、法、意语也用「逗号键分词」「Shift 键分词」这两个开关（用户 11-16：英文打 what's 时撇号不顺手）：
- * 打单词时它们打的是撇号 '，接进这个词（what's、l'eau，见 apostropheJoinsWord）。英文单词方案（字母先进组字区）、俄语、韩语、越南语不算。
+ * 打单词时它们打的是撇号 '，接进这个词（what's、l'eau，见 apostropheJoinsWord）。英文单词方案（字母先进组字区）、俄语、韩语、越南语、维吾尔语不算。
  */
 internal fun apostropheSplitActive(setting: Boolean, ascii: Boolean, profile: com.kingzcheung.xime.settings.InputProfile): Boolean =
     setting && (ascii || profile.typesLettersDirectly && profile.language != com.kingzcheung.xime.settings.InputLanguage.RUSSIAN &&
         profile.language != com.kingzcheung.xime.settings.InputLanguage.KOREAN &&
-        profile.language != com.kingzcheung.xime.settings.InputLanguage.VIETNAMESE)
+        profile.language != com.kingzcheung.xime.settings.InputLanguage.VIETNAMESE &&
+        profile.language != com.kingzcheung.xime.settings.InputLanguage.UYGHUR)
 
 /** 正在打一个英文（西、德、法、意…）词：光标前是这个词的字母，Shift 键这时是撇号。 */
 internal fun typingWord(pending: String): Boolean = pending.lastOrNull()?.isLetter() == true
 
 /**
- * 字母键帽这次显示大写吗（只管显示，送出的字母不变）：韩语的 Shift 是另一个字母，只能看真实按键状态。
+ * 字母键帽这次显示大写吗（只管显示，送出的字母不变）：韩语、维吾尔语的 Shift 是另一个字母，只能看真实按键状态。
  * 「中文键盘字母显示大写」只在中文（非英文模式）时大写，英文照 Shift，一看键帽就知道是中文还是英文。
  */
 internal fun letterLabelsUppercase(prefs: KeyboardInputPreferences, ascii: Boolean, profile: com.kingzcheung.xime.settings.InputProfile): Boolean =
-    prefs.uppercaseKeyLabels && (ascii || profile.language != com.kingzcheung.xime.settings.InputLanguage.KOREAN) ||
+    prefs.uppercaseKeyLabels && (ascii || profile.language != com.kingzcheung.xime.settings.InputLanguage.KOREAN &&
+        profile.language != com.kingzcheung.xime.settings.InputLanguage.UYGHUR) ||
         prefs.chineseUppercaseKeyLabels && !ascii &&
         profile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE
 
