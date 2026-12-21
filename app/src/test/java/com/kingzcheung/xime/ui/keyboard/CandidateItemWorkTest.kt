@@ -69,4 +69,23 @@ class CandidateItemWorkTest {
         assertEquals(2, clicks)
         assertEquals(2, menus)
     }
+
+    /** #1217：读屏把每个候选都念成「单选按钮，未选中」。候选是普通按钮，只有高亮的那个说明已选中。 */
+    @Test fun screenReadersHearAButtonNotARadioButton() {
+        rule.setContent {
+            androidx.compose.foundation.layout.Row {
+                CandidateItem("张", 0, {}, Color.Black, isSelected = true)
+                CandidateItem("章", 1, {}, Color.Black)
+            }
+        }
+        fun info(text: String): android.view.accessibility.AccessibilityNodeInfo {
+            val node = rule.onNodeWithText(text).fetchSemanticsNode()
+            val view = (node.root as androidx.compose.ui.platform.ViewRootForTest).view
+            return rule.runOnIdle { view.accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)!! }
+        }
+        assertEquals("android.widget.Button", info("章").className)
+        assertEquals("android.widget.Button", info("张").className)
+        assertTrue(!info("章").isCheckable)
+        assertTrue(info("章").isClickable)
+    }
 }

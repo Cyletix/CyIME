@@ -1736,7 +1736,9 @@ fun CandidateItem(
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
                 }
             })
-            .semantics { selected = isSelected }
+            // 读屏念「按钮」。只写 selected、不写角色时，系统把它当成能勾选的，每个候选都念「单选按钮，未选中」（#1217）；
+            // 没高亮的干脆不写 selected，念完字就完。
+            .semantics { role = Role.Button; if (isSelected) selected = true }
             // 鼠标右键 = 长按（出固定 / 删除卡片），见 secondaryClick。
             .then(if (interactive && onLongClick != null) Modifier.secondaryClick { currentLongClick?.invoke() } else Modifier)
             .then(if (interactive) Modifier.combinedClickable(
