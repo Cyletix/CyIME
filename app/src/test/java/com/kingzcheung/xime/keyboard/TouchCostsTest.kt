@@ -14,6 +14,8 @@ class TouchCostsTest {
         }
     }
     private fun center(ch: Char) = keys.getValue(ch).let { it.x + it.width / 2 to it.y + it.height / 2 }
+    private val near = encodeLetterNeighbors(keys).split(';').associate { it[0] to it.substring(2) }
+    private fun entry(typed: Char, x: Float, y: Float) = TouchCosts.entry(typed, x, y, keys, 100f, 120f, near.getValue(typed))!!
     private fun costs(entry: String): Map<Char, Float> {
         val out = mutableMapOf<Char, Float>()
         var i = 1
@@ -26,14 +28,14 @@ class TouchCostsTest {
         return out
     }
 
-    /** 按在 g 正中：旁边的键都很贵（左右挨着的 0.5/σ² ≈ 7.4 奈特），远的不交。 */
+    /** 按在 g 正中：邻键（这块键盘上是左右两个）都贵，但不超过 SLIP（认错键、端正按下去的也要纠得回来）；远的键不交。 */
     @Test fun centreTapMakesNeighboursDear() {
         val (x, y) = center('g')
-        val entry = TouchCosts.entry('g', x, y, keys, 100f, 120f)!!
+        val entry = entry('g', x, y)
         assertEquals('g', entry[0])
         val c = costs(entry)
-        assertEquals(7.4f, c.getValue('f'), 0.1f)
-        assertEquals(7.4f, c.getValue('h'), 0.1f)
+        assertEquals("fh".toSet(), near.getValue('g').toSet())
+        for (letter in near.getValue('g')) assertEquals(TouchCosts.SLIP, c.getValue(letter), 0.11f)
         assertTrue(c.keys.none { it in "qpzm" })
         assertTrue(c.values.all { it < TouchCosts.CAP })
     }
@@ -42,19 +44,19 @@ class TouchCostsTest {
     @Test fun borderTapMakesTheOtherKeyCheap() {
         val (fx, fy) = center('f')
         val (gx, _) = center('g')
-        val c = costs(TouchCosts.entry('g', (fx + gx) / 2 + 1f, fy, keys, 100f, 120f)!!)
+        val c = costs(entry('g', (fx + gx) / 2 + 1f, fy))
         assertTrue(c.getValue('f') < 0.3f)
-        assertTrue((c['h'] ?: Float.MAX_VALUE) > 7f)
+        assertEquals(TouchCosts.SLIP, c.getValue('h'), 0.11f)
         // 按代价从小到大排。
-        val entry = TouchCosts.entry('g', (fx + gx) / 2 + 1f, fy, keys, 100f, 120f)!!
+        val entry = entry('g', (fx + gx) / 2 + 1f, fy)
         assertEquals('f', entry[1])
     }
 
     /** 量不到时不交。 */
     @Test fun unmeasuredGivesNothing() {
-        assertNull(TouchCosts.entry('g', 1f, 1f, emptyMap(), 100f, 120f))
-        assertNull(TouchCosts.entry('g', Float.NaN, 1f, keys, 100f, 120f))
-        assertNull(TouchCosts.entry('g', 1f, 1f, keys, 0f, 120f))
+        assertNull(TouchCosts.entry('g', 1f, 1f, emptyMap(), 100f, 120f, ""))
+        assertNull(TouchCosts.entry('g', Float.NaN, 1f, keys, 100f, 120f, ""))
+        assertNull(TouchCosts.entry('g', 1f, 1f, keys, 0f, 120f, ""))
     }
 
     /** 和引擎的编码一位对一位：删了字、中间改了的位置记成没有落点；全都没有时交空串（引擎照旧）。 */
@@ -71,6 +73,19 @@ class TouchCostsTest {
         assertEquals("?;?;?;ab2", t.next("xyz", 'a', "ab2"))
         // 落点和打出的字母不是同一个键时不交这一段。
         assertEquals("", TouchTrail().next("", 'a', "sa1"))
+    }
+
+    /** 量好的键盘直接给出落点，邻键表用交给引擎的那张；缺一个字母就不交。 */
+    @Test fun liveKeyboardGivesTheSameEntry() {
+        val (x, y) = center('g')
+        try {
+            LiveLetterKeys.publish(keys)
+            assertEquals(entry('g', x + 30f, y), LiveLetterKeys.touchEntry('g', x + 30f, y))
+            LiveLetterKeys.publish(keys - 'q')
+            assertNull(LiveLetterKeys.touchEntry('g', x, y))
+        } finally {
+            LiveLetterKeys.publish(emptyMap())
+        }
     }
 
     /** 行距按上下排中心之差。 */

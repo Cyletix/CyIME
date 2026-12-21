@@ -1,6 +1,8 @@
 package com.kingzcheung.xime.keyboard
 
 import android.os.SystemClock
+import kotlin.math.exp
+import kotlin.math.ln
 
 /**
  * 按键落点（12-21）：手指按在字母键的哪里，交给引擎算「可能想按的是旁边哪个键、各要多少代价」（librime
@@ -9,6 +11,8 @@ import android.os.SystemClock
  *
  * 模型：手指落点围绕想按的键中心呈二维正态分布，标准差 = [SIGMA] 个键距（横向按同排相邻键中心距、纵向按行距）。
  * 某个键的代价 = log P(落点 | 按到的键) − log P(落点 | 那个键)，单位奈特；超过 [CAP] 的不交（等于不纠成它）。
+ * 手指也可能一开始就认错了键、端端正正按在旁边那个键上，这时落点说明不了什么；所以量出来的邻键（和交给引擎的邻键表同一张）
+ * 代价再高也只到 [SLIP] 左右，不会因为按得正就纠不回来。
  * SIGMA 取 0.26：12-17 平板量出的键位上，这个散布让约 8% 的字母落到邻键；云端模拟（tools/ime_lab/touch_sim）
  * 用 0.20 和 0.34 回放也不变差。
  *
@@ -18,13 +22,14 @@ import android.os.SystemClock
 object TouchCosts {
     const val SIGMA = 0.26f
     const val CAP = 9.2f
+    const val SLIP = 4.6f
 
     /**
-     * 一个落点 ([x], [y]，和 [keys] 同一坐标系) 按到 [typed] 时的一段；[pitchX]、[pitchY] 是键距和行距。
+     * 一个落点 ([x], [y]，和 [keys] 同一坐标系) 按到 [typed] 时的一段；[pitchX]、[pitchY] 是键距和行距，[near] 是 [typed] 的邻键。
      * 量不到（[typed] 不在键盘上、键距无效）时给 null。
      */
-    fun entry(typed: Char, x: Float, y: Float, keys: Map<Char, LetterKeyRect>, pitchX: Float, pitchY: Float,
-              sigma: Float = SIGMA, cap: Float = CAP): String? {
+    fun entry(typed: Char, x: Float, y: Float, keys: Map<Char, LetterKeyRect>, pitchX: Float, pitchY: Float, near: String,
+              sigma: Float = SIGMA, cap: Float = CAP, slip: Float = SLIP): String? {
         if (!x.isFinite() || !y.isFinite() || !(pitchX > 0f) || !(pitchY > 0f) || !(sigma > 0f)) return null
         val own = keys[typed] ?: return null
         val sx = sigma * pitchX
@@ -35,9 +40,14 @@ object TouchCosts {
             return (dx * dx + dy * dy) / 2f
         }
         val base = energy(own)
+        val wrongKey = exp(-slip)
+        fun cost(letter: Char, k: LetterKeyRect): Float {
+            val offset = energy(k) - base
+            return maxOf(0f, if (letter in near) -ln(exp(-offset) + wrongKey) else offset)
+        }
         val out = StringBuilder().append(typed)
         keys.entries.asSequence().filter { it.key != typed && it.key in 'a'..'z' }
-            .map { it.key to maxOf(0f, energy(it.value) - base) }
+            .map { it.key to cost(it.key, it.value) }
             .filter { it.second < cap }
             .sortedWith(compareBy({ it.second }, { it.first }))
             .forEach { (letter, cost) -> out.append(letter).append(minOf(99, Math.round(cost * 10))) }

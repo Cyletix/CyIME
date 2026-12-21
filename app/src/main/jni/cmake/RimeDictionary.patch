@@ -16,7 +16,7 @@ index 5242f6d5..b0660f19 100644
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
 diff --git a/src/rime/algo/syllabifier.cc b/src/rime/algo/syllabifier.cc
-index a5751781..8a0ab6c4 100644
+index a5751781..ad0be31b 100644
 --- a/src/rime/algo/syllabifier.cc
 +++ b/src/rime/algo/syllabifier.cc
 @@ -6,6 +6,7 @@
@@ -216,7 +216,7 @@ index a5751781..8a0ab6c4 100644
      }
  
      size_t leading_gap = begin_pos - current_pos;
-@@ -161,14 +314,42 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -161,14 +314,48 @@ int Syllabifier::BuildSyllableGraph(const string& input,
              props.end_pos = end_pos;
              // add a syllable with properties to the edge's
              // spelling-to-syllable map
@@ -237,6 +237,7 @@ index a5751781..8a0ab6c4 100644
 +              // correction (a doubled, extra or final letter) pay ln 100.
 +              auto paid = doubled.count({m.value, m.length}) ? correction_costs.end() : correction_costs.find(m.value);
 +              props.credibility = paid == correction_costs.end() ? kCorrectionCredibility : -paid->second;
++              props.cyime_touch_cost = paid == correction_costs.end() ? -1.0 : paid->second;
 +              props.cyime_doubled = doubled.count({m.value, m.length}) > 0;
 +              props.cyime_extra = extra.count({m.value, m.length}) > 0;
              }
@@ -259,10 +260,15 @@ index a5751781..8a0ab6c4 100644
 +              // syllable replaces it. Kept as a correction, the typed sentence was marked 纠错 and charged as a slip
 +              // (biedianwoha: 别点我发 through h/f 模糊音 led, 别点我哈 came fourth).
 +              it->second = props;
++            } else if (props.cyime_touch_cost >= 0 && it->second.cyime_touch_cost > props.cyime_touch_cost) {
++              // Two corrected spellings of one syllable: the one the finger was nearer to. Without touch points both
++              // cost the same and the first one stays.
++              props.type = (std::min)(it->second.type, props.type);
++              it->second = props;
              } else {
                it->second.type = (std::min)(it->second.type, props.type);
              }
-@@ -208,9 +389,81 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -208,9 +395,81 @@ int Syllabifier::BuildSyllableGraph(const string& input,
    DLOG(INFO) << "remove stale vertices and edges";
    set<int> good;
    good.insert(farthest);
@@ -345,7 +351,7 @@ index a5751781..8a0ab6c4 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -221,17 +474,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -221,17 +480,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -394,7 +400,7 @@ index a5751781..8a0ab6c4 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -245,7 +528,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -245,7 +534,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -405,7 +411,7 @@ index a5751781..8a0ab6c4 100644
        DLOG(INFO) << "remove stale vertex at " << i;
        graph->vertices.erase(i);
        graph->edges.erase(i);
-@@ -254,6 +539,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -254,6 +545,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      // keep the valid vertex
      good.insert(i);
    }
@@ -453,7 +459,7 @@ index a5751781..8a0ab6c4 100644
  
    if (enable_completion_ && farthest < input.length()) {
      DLOG(INFO) << "completion enabled";
-@@ -298,6 +624,25 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -298,6 +630,25 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      }
    }
  
@@ -479,7 +485,7 @@ index a5751781..8a0ab6c4 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    DLOG(INFO) << "input length: " << graph->input_length;
-@@ -427,7 +772,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -427,7 +778,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
    set<int> good;
    good.insert(farthest);
    SpellingType last_type =
@@ -494,7 +500,7 @@ index a5751781..8a0ab6c4 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -436,15 +787,35 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -436,15 +793,35 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -531,7 +537,7 @@ index a5751781..8a0ab6c4 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -458,7 +829,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -458,7 +835,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -542,7 +548,7 @@ index a5751781..8a0ab6c4 100644
        graph->vertices.erase(i);
        graph->edges.erase(i);
        continue;
-@@ -541,6 +914,90 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
+@@ -541,6 +920,90 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
    }
  }
  
@@ -634,7 +640,7 @@ index a5751781..8a0ab6c4 100644
    for (const auto& start : graph->edges) {
      auto& index(graph->indices[start.first]);
 diff --git a/src/rime/algo/syllabifier.h b/src/rime/algo/syllabifier.h
-index 1d7b77a7..a104dece 100644
+index 1d7b77a7..da08036f 100644
 --- a/src/rime/algo/syllabifier.h
 +++ b/src/rime/algo/syllabifier.h
 @@ -9,6 +9,7 @@
@@ -645,16 +651,18 @@ index 1d7b77a7..a104dece 100644
  #include <rime_api.h>
  #include <rime/common.h>
  #include "spelling.h"
-@@ -25,6 +26,8 @@ struct EdgeProperties : SpellingProperties {
+@@ -25,6 +26,10 @@ struct EdgeProperties : SpellingProperties {
    EdgeProperties() = default;
    // 切分歧義編碼段的起始位置
    set<size_t> ambiguous_source_positions;
 +  // CyIME: a mixed word's syllable typed whole (Syllabifier::IsWholeMixedSpan).
 +  bool cyime_whole_mixed = false;
++  // CyIME: what the corrector's edit on this edge cost, in nats (Correction::cost); -1 when it is not one.
++  double cyime_touch_cost = -1.0;
  };
  
  using SpellingMap = map<SyllableId, EdgeProperties>;
-@@ -42,6 +45,18 @@ struct SyllableGraph {
+@@ -42,6 +47,18 @@ struct SyllableGraph {
    VertexMap vertices;
    EdgeMap edges;
    SpellingIndices indices;
@@ -673,7 +681,7 @@ index 1d7b77a7..a104dece 100644
  };
  
  // ── T9（九键）增量音节图缓存 ──
-@@ -85,6 +100,7 @@ class Syllabifier {
+@@ -85,6 +102,7 @@ class Syllabifier {
                                    SyllableGraph* graph,
                                    SyllableGraphCache* cache);
    RIME_DLL void EnableCorrection(Corrector* corrector);
@@ -681,7 +689,7 @@ index 1d7b77a7..a104dece 100644
  
   protected:
    bool TryExtendSyllableGraph(const string& input,
-@@ -97,11 +113,15 @@ class Syllabifier {
+@@ -97,11 +115,15 @@ class Syllabifier {
                                 size_t farthest,
                                 SyllableGraphCache* cache);
    void CheckOverlappedSpellings(SyllableGraph* graph, size_t start, size_t end);
@@ -717,7 +725,7 @@ index e5dfaf9c..35f26b04 100644
  #define RIME_THIS_CALL(f) (this->*(f))
  
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5ce..8dedb435 100644
+index 85cac5ce..9d2654e3 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,6 +9,9 @@
@@ -730,7 +738,7 @@ index 85cac5ce..8dedb435 100644
  #include <rime/schema.h>
  #include <rime/service.h>
  #include <rime/ticket.h>
-@@ -243,45 +246,214 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +246,215 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -770,8 +778,9 @@ index 85cac5ce..8dedb435 100644
 +// then each other letter the finger may have meant, with its cost in tenths of a nat: "sa12d34" (typed s; a costs 1.2,
 +// d 3.4), entries split by ';'. The cost is log P(point | typed key) - log P(point | that key) under the keyboard's
 +// touch model, so a tap on the border of two keys makes the other key nearly free and a tap in the middle makes it
-+// dear. "?" (or an empty entry) means no point for that letter. The property is read only while it describes exactly
-+// the letters of the input; otherwise every position falls back to the measured neighbours at the fixed cost.
++// dear. "?" (or an empty entry) means no point for that letter. The property is read only while it describes the
++// letters of the input, or more letters that start with them (the last ones deleted); otherwise every position falls
++// back to the measured neighbours at the fixed cost.
 +void NearSearchCorrector::RefreshTouch() {
 +  auto text = engine_->context()->get_property("cyime_touch");
 +  if (text == touch_text_) return;
@@ -865,7 +874,7 @@ index 85cac5ce..8dedb435 100644
 +  if (engine_) {
 +    RefreshTouch();
 +    const string& whole = engine_->context()->input();
-+    if (!touch_letters_.empty() && touch_letters_.size() == whole.size() && whole_key.size() <= whole.size() &&
++    if (!touch_letters_.empty() && touch_letters_.size() >= whole.size() && whole_key.size() <= whole.size() &&
 +        whole.compare(whole.size() - whole_key.size(), whole_key.size(), whole_key) == 0) {
 +      touch_offset = whole.size() - whole_key.size();
 +      for (size_t i = 0; i < whole.size() && touch_offset != string::npos; ++i)
@@ -956,7 +965,7 @@ index 85cac5ce..8dedb435 100644
        }
      }
    }
-@@ -299,6 +471,40 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +472,40 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {

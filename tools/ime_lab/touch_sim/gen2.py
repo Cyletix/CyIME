@@ -1,7 +1,9 @@
-"""gen2.py SRC.tsv OUT.tsv MODE [--k 0.2592] [--seed N] [--sigma 0.26]
+"""gen2.py SRC.tsv OUT.tsv MODE [--k 0.2592] [--seed N] [--sigma 0.26] [--slip C]
 SRC: id, intended letters, target. Taps drawn as in gen.py (tablet SM-X800 26-key boxes, Gaussian sd = k x pitch).
 MODE clean: a tap that lands off its key is drawn again (letters typed right, points still spread: tests that typing
-right stays first). MODE slip: taps land where they land. Output: sim.py case columns."""
+right stays first). MODE slip: taps land where they land. MODE
+wrong: like clean, but one letter was aimed at a neighbouring key, whose middle the finger hits as well as any other
+(the wrong key pressed squarely, where the touch point tells nothing). Output: sim.py case columns."""
 import json, random, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sim
@@ -21,12 +23,16 @@ src, out, mode = sys.argv[1:4]; a = sys.argv[4:]
 k = float(a[a.index("--k") + 1]) if "--k" in a else 0.2592
 seed = int(a[a.index("--seed") + 1]) if "--seed" in a else 20261221
 sigma = float(a[a.index("--sigma") + 1]) if "--sigma" in a else 0.26
+slip = float(a[a.index("--slip") + 1]) if "--slip" in a else None
 rng = random.Random(seed)
 with open(out, "w") as fo:
     for line in open(src):
         f = line.rstrip("\n").split("\t")
         if len(f) < 3 or not f[1].isalpha() or not f[1].islower(): continue
-        taps = [draw(rng, c, k, mode == "clean") for c in f[1]]
+        aimed = list(f[1])
+        if mode == "wrong":
+            i = rng.randrange(len(aimed)); aimed[i] = rng.choice(sorted(sim.near(aimed[i])))
+        taps = [draw(rng, c, k, mode != "slip") for c in aimed]
         hits = "".join(t[2] for t in taps)
-        ents = [sim.touch_entry(x, y, h, centers, sigma, 9.2) for x, y, h in taps]
+        ents = [sim.touch_entry(x, y, h, centers, sigma, 9.2, slip) for x, y, h in taps]
         fo.write("\t".join([f[0], hits, f[2], ";".join(ents), f[1], ""]) + "\n")

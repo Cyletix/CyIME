@@ -19,10 +19,14 @@ object LiveLetterKeys {
         }
         unit = pitch(clean.values)
         rowUnit = rowPitch(clean.values)
+        // 每个字母的邻键，和交给引擎的邻键表同一个算法。
+        near = encodeLetterNeighbors(clean.filterKeys { it in 'a'..'z' }).split(';')
+            .filter { it.length > 2 }.associate { it[0] to it.substring(2) }
         keys = clean.toMap()
     }
 
     @Volatile private var rowUnit: Float = 0f
+    @Volatile private var near: Map<Char, String> = emptyMap()
 
     /** 行距：上下两排字母键中心相隔多远（相邻两排之差的中位数）；只有一排时退回键高。 */
     internal fun rowPitch(rects: Collection<LetterKeyRect>): Float {
@@ -40,7 +44,7 @@ object LiveLetterKeys {
     fun touchEntry(typed: Char, x: Float, y: Float): String? {
         val k = keys
         if (k.keys.count { it in 'a'..'z' } < 26) return null
-        return TouchCosts.entry(typed, x, y, k.filterKeys { it in 'a'..'z' }, unit, rowUnit)
+        return TouchCosts.entry(typed, x, y, k.filterKeys { it in 'a'..'z' }, unit, rowUnit, near[typed].orEmpty())
     }
 
     /**

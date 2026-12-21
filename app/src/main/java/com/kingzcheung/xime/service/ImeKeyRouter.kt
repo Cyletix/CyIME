@@ -1636,6 +1636,17 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     /**
+     * 字母键 [letter] 的落点（keyboard/TouchCosts.kt），邻键纠错关着（[neighbors] 为空）时不交。只有 26 键全拼交：
+     * 双拼、14 键的纠错规则不同，按落点算还没量过好坏，照旧按邻键表、固定代价。
+     */
+    private fun touchEntry(letter: Char, neighbors: String): String? {
+        val profile = service.uiState.value.inputProfile
+        if (neighbors.isEmpty() || profile.scheme != com.kingzcheung.xime.settings.InputScheme.PINYIN ||
+            profile.layout.kind != com.kingzcheung.xime.settings.LayoutKind.ALPHABETIC) return null
+        return com.kingzcheung.xime.keyboard.LiveTouch.entryFor(letter)
+    }
+
+    /**
      * 屏幕字母键按下（主线程，[ImeKeyboardCallbacks] 的按下回调）：按下就开始算、抬手才显示（用户 12-02 定，1.16）。
      * 正常打拼音、双拼、14 键时把这个字母先排进按键队列送进引擎（[com.kingzcheung.xime.rime.RimeEngine.speculateKey]），
      * 抬手确认是点按后 [routeKeyPress] 照常走完，到送引擎那一步直接取先算好的结果。显示时机不变（还是抬手）。
@@ -1684,7 +1695,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     runCatching { service.currentInputConnection?.getTextBeforeCursor(16, 0)?.toString() }.getOrNull()
                 else null
                 // 按键落点（12-21）：邻键纠错开着、这块键盘量到了字母键位时，把手指按在键的哪里一起交给引擎。
-                val touch = if (!group && neighbors.isNotEmpty()) com.kingzcheung.xime.keyboard.LiveTouch.entryFor(letter) else null
+                val touch = if (group) null else touchEntry(letter, neighbors)
                 service.rimeEngine.speculateKey(code, schemaId, neighbors, context, touch)
             }
         }
@@ -2182,8 +2193,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val neighborMap = if (hardwareEvent == null && geometry.first == service.uiState.value.currentSchemaId) geometry.second else ""
             service.rimeEngine.setNeighborMap(neighborMap)
             // 按键落点（12-21，keyboard/TouchCosts.kt）：和按下时先算的那一键交同一段，邻键纠错关着或实体键盘时不交。
-            val touch = if (neighborMap.isNotEmpty() && key.length == 1 && key[0] in 'a'..'z')
-                com.kingzcheung.xime.keyboard.LiveTouch.entryFor(key[0]) else null
+            val touch = if (key.length == 1 && key[0] in 'a'..'z') touchEntry(key[0], neighborMap) else null
             // 设置页的候选开关（中英混输、繁体输出、时间日期、表情、符号名、希腊字母、生僻字）：设置一变已由
             // XimeInputMethodService 的设置监听立刻写进引擎；Rime 选项随会话重建而清零，按键前再补一次。
             // 只在变了时写，免得每键触发选项通知。独立排队的九键数字由切方案时同步。
