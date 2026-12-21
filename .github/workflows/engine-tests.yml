@@ -1,0 +1,27 @@
+# 引擎小测试：候选去重、固定词、表情位置、长句词库、学习记录。在普通 Linux 上编 librime 直接跑，约三分钟，不需要 NDK 和手机。
+name: Engine Tests
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/autodev]
+    paths:
+      - 'patches/cyime-librime.patch'
+      - 'app/src/main/jni/librime'
+      - 'app/src/main/jni/librime_jni/**'
+      - '.github/workflows/engine-tests.yml'
+
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: git submodule update --init --depth 1 app/src/main/jni/librime
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build g++ pkg-config libboost-dev libboost-regex-dev libleveldb-dev libyaml-cpp-dev libmarisa-dev libopencc-dev
+      - run: sh app/src/main/jni/librime_jni/test/run.sh

@@ -1,0 +1,38 @@
+# 引擎小测试：在普通 Linux 上编译安卓用的 librime（子模块 + patches/cyime-librime.patch）和 librime_jni 的几层，直接跑。
+# 不需要 NDK、手机和词库。用法见同目录 run.sh。依赖用系统的开发包（Ubuntu 名字写在 run.sh 里）。
+cmake_minimum_required(VERSION 3.20)
+project(cyime_rime_jni_tests CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(JNI "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+set(CYIME_LIBRIME "" CACHE PATH "打过 cyime-librime.patch 的 librime 源码")
+if(NOT EXISTS "${CYIME_LIBRIME}/src/rime_api.cc")
+  message(FATAL_ERROR "没有 librime 源码：用 run.sh，或者设 -DCYIME_LIBRIME")
+endif()
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(YAMLCPP REQUIRED IMPORTED_TARGET yaml-cpp)
+pkg_check_modules(OPENCC REQUIRED IMPORTED_TARGET opencc)
+find_package(Threads REQUIRED)
+file(GLOB_RECURSE RIME_SOURCES "${CYIME_LIBRIME}/src/*.cc")
+set(RIME_DATA_DIR rime-data)
+configure_file("${CYIME_LIBRIME}/src/rime/build_config.h.in" generated/rime/build_config.h)
+add_library(rime STATIC ${RIME_SOURCES} "${JNI}/librime_jni/candidate_pins.cc")
+target_include_directories(rime PUBLIC "${CYIME_LIBRIME}/src" "${CYIME_LIBRIME}/include"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated" "${JNI}/cyime_rime" "${JNI}/cylm" "${JNI}/librime-t9/src")
+target_compile_options(rime PUBLIC -w)
+target_compile_definitions(rime PUBLIC RIME_ENABLE_THREADING BOOST_DLL_USE_STD_FS RIME_VERSION="test" RIME_EXTRA_MODULES=)
+# 整句、九键的钩子（cyime_rime、librime-t9）这里用不到，不编，链接时留空；真调到会立刻崩，不会假装通过。
+target_link_libraries(rime PUBLIC PkgConfig::YAMLCPP PkgConfig::OPENCC boost_regex leveldb marisa Threads::Threads
+  ${CMAKE_DL_LIBS} -Wl,--unresolved-symbols=ignore-all)
+enable_testing()
+foreach(name emoji_limit_test sentence_block_test uniquifier_pins_test)
+  add_executable(${name} ${name}.cc)
+  target_link_libraries(${name} PRIVATE rime)
+  add_test(NAME ${name} COMMAND ${name})
+endforeach()
+# 这几个自己建目录放用户词库，目录必须还不存在。
+foreach(name candidate_learning_test learning_symmetry_test long_phrase_table_test portable_user_db_test)
+  add_executable(${name} ${name}.cc)
+  target_link_libraries(${name} PRIVATE rime)
+  add_test(NAME ${name} COMMAND sh -c "rm -rf work-${name} && ./${name} work-${name}")
+endforeach()

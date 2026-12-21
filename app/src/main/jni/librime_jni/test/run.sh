@@ -1,0 +1,21 @@
+#!/bin/sh
+# 编译并运行引擎小测试：sh app/src/main/jni/librime_jni/test/run.sh [编译目录]
+# Ubuntu 要装：cmake ninja-build g++ pkg-config libboost-dev libboost-regex-dev libleveldb-dev libyaml-cpp-dev libmarisa-dev libopencc-dev
+# librime 子模块先复制一份再打补丁，不动仓库里的那份（Gradle 打过补丁的也认）。
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../../../../../.." && pwd)
+build=${1:-$root/app/build/rime-jni-tests}
+[ -f "$root/app/src/main/jni/librime/src/rime_api.cc" ] || { echo "先拉子模块：git submodule update --init app/src/main/jni/librime" >&2; exit 1; }
+rm -rf "$build/librime"; mkdir -p "$build/librime"
+(cd "$root/app/src/main/jni/librime" && tar --exclude=.git -cf - src include) | tar -xf - -C "$build/librime"
+cd "$build/librime"
+git init -q .   # 单独当一个仓库，git apply 才按这里的路径找文件
+if git apply --check --include='src/*' "$root/patches/cyime-librime.patch" 2>/dev/null; then
+  git apply --include='src/*' "$root/patches/cyime-librime.patch"
+elif ! git apply -R --check --include='src/*' "$root/patches/cyime-librime.patch"; then
+  echo "patches/cyime-librime.patch 打不上" >&2; exit 1
+fi
+cmake -S "$here" -B "$build/out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCYIME_LIBRIME="$build/librime" >/dev/null
+cmake --build "$build/out" --parallel "${JOBS:-4}"
+ctest --test-dir "$build/out" --output-on-failure

@@ -1752,7 +1752,7 @@ index 204878dd..87386dbf 100644
  
  class RIME_DLL StringTableBuilder : public StringTable {
 diff --git a/src/rime/dict/table.cc b/src/rime/dict/table.cc
-index 1b38958e..2bb9daff 100644
+index 1b38958e..ceaf9acd 100644
 --- a/src/rime/dict/table.cc
 +++ b/src/rime/dict/table.cc
 @@ -8,8 +8,10 @@
@@ -1959,7 +1959,57 @@ index 1b38958e..2bb9daff 100644
  // string Table::GetString_v1(const table::StringType& x) {
  //  return x.str().c_str();
  // }
-@@ -571,12 +674,13 @@ const double kPenaltyForAmbiguousSyllable = -2.995732274;
+@@ -250,6 +353,11 @@ bool Table::OnBuildFinish() {
+     LOG(ERROR) << "Error creating string table image.";
+     return false;
+   }
++  // CyIME: the allocation above may have grown the file and mapped it at another
++  // address; everything built before it is read again from there.
++  metadata_ = Find<table::Metadata>(0);
++  syllabary_ = metadata_->syllabary.get();
++  index_ = metadata_->index.get();
+   string_table_builder_->Dump(image, image_size);
+   metadata_->string_table = image;
+   metadata_->string_table_size = image_size;
+@@ -327,6 +435,27 @@ uint32_t Table::dict_file_checksum() const {
+   return metadata_ ? metadata_->dict_file_checksum : 0;
+ }
+ 
++// CyIME: at least the bytes the index of a vocabulary takes in the file. While the
++// index is built, nodes, entries and string ids are filled in through pointers
++// into the mapped file, so the file must not grow (and move) before it is done.
++// Counting 64 bytes per entry was too little for a dictionary made mostly of
++// phrases of seven syllables or more: deploying it crashed or gave a dictionary
++// with nothing in it.
++static size_t IndexSizeLimit(const Vocabulary& vocabulary) {
++  const size_t kArrayOverhead = 16;  // array size and alignment
++  size_t size = kArrayOverhead;
++  for (const auto& v : vocabulary) {
++    size += sizeof(table::TrunkIndexNode) + kArrayOverhead;
++    for (const auto& entry : v.second.entries) {
++      size += sizeof(table::LongEntry) + kArrayOverhead +
++              sizeof(SyllableId) * entry->code.size();
++    }
++    if (v.second.next_level)
++      size += IndexSizeLimit(*v.second.next_level);
++  }
++  return size;
++}
++
+ bool Table::Build(const Syllabary& syllabary,
+                   const Vocabulary& vocabulary,
+                   size_t num_entries,
+@@ -334,7 +463,8 @@ bool Table::Build(const Syllabary& syllabary,
+   const size_t kReservedSize = 4096;
+   size_t num_syllables = syllabary.size();
+   size_t estimated_file_size =
+-      kReservedSize + 32 * num_syllables + 64 * num_entries;
++      kReservedSize + 32 * num_syllables +
++      (std::max)(64 * num_entries, IndexSizeLimit(vocabulary));
+   LOG(INFO) << "building table.";
+   LOG(INFO) << "num syllables: " << num_syllables;
+   LOG(INFO) << "num entries: " << num_entries;
+@@ -571,12 +701,13 @@ const double kPenaltyForAmbiguousSyllable = -2.995732274;
  bool Table::Query(const SyllableGraph& syll_graph,
                    size_t start_pos,
                    TableQueryResult* result,
@@ -1975,7 +2025,7 @@ index 1b38958e..2bb9daff 100644
      return false;
    *result = std::move(per_start[start_pos]);
    return !result->empty();
-@@ -586,7 +690,10 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -586,7 +717,10 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
                         const vector<size_t>& start_positions,
                         map<int, TableQueryResult>* result,
                         size_t min_end_pos,
@@ -1987,7 +2037,7 @@ index 1b38958e..2bb9daff 100644
    if (!result || !index_ || start_positions.empty())
      return false;
    // 多起点 BFS：队列元素携带来源 start（结果分组键）与当前遍历位置。
-@@ -598,8 +705,34 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -598,8 +732,34 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
      size_t origin;       // 结果分组的来源 start
      size_t current_pos;  // BFS 当前位置
      TableQuery query;
@@ -2022,7 +2072,7 @@ index 1b38958e..2bb9daff 100644
    for (size_t start_pos : start_positions) {
      if (start_pos >= syll_graph.interpreted_length)
        continue;
-@@ -609,11 +742,23 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -609,11 +769,23 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
    }
    if (q.empty())
      return false;
@@ -2050,7 +2100,7 @@ index 1b38958e..2bb9daff 100644
      auto index = syll_graph.indices.find(current_pos);
      if (index == syll_graph.indices.end()) {
        continue;
-@@ -625,16 +770,28 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -625,16 +797,28 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
        if (collect_here) {
          TableAccessor accessor(query.Access(-1));
          if (!accessor.exhausted()) {
@@ -2083,7 +2133,7 @@ index 1b38958e..2bb9daff 100644
  
          double penalty = 0.0;
          if (false) {
-@@ -651,19 +808,36 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -651,19 +835,36 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
          bool is_normal_spelling = props->type == kNormalSpelling;
          double delta_quality_len =
              (is_normal_spelling ? 1.0 : 0.0) * (end_pos - current_pos);
@@ -2100,16 +2150,16 @@ index 1b38958e..2bb9daff 100644
 -                .push_back(accessor);
 +            accessor.set_corrections(corrections);
 +            keep(end_pos, std::move(accessor));
-           }
-         }
++          }
++        }
 +        if (complete_short_prefix && props->type == kCompletion &&
 +            end_pos == syll_graph.interpreted_length &&
 +            query.Advance(child_at, syll_id, next_credibility, delta_quality_len, current_pos)) {
 +          for (auto& predicted : query.PredictNextSyllable(128)) {
 +            keep(end_pos, std::move(predicted));
-+          }
+           }
 +          query.Backdate();
-+        }
+         }
          if (end_pos < syll_graph.interpreted_length &&
              (min_start_pos == 0 || end_pos >= min_start_pos) &&
 -            query.Advance(syll_id, next_credibility, delta_quality_len,
@@ -6566,6 +6616,34 @@ index 6217e5a7..6aef36f2 100644
    string delimiters_;
    vector<string> tags_{"abc"};  // invariant: non-empty
    bool contextual_suggestions_ = false;
+diff --git a/src/rime/gear/uniquifier.cc b/src/rime/gear/uniquifier.cc
+index 067e912..b778336 100644
+--- a/src/rime/gear/uniquifier.cc
++++ b/src/rime/gear/uniquifier.cc
+@@ -24,6 +24,10 @@ class UniquifiedTranslation : public CacheTranslation {
+ 
+   an<Translation> translation_;
+   CandidateList* candidates_;
++  // CyIME: every text given out so far. A filter after this one may read ahead
++  // (cyime_pins reads up to 200 candidates of a code with pinned words) while
++  // the menu's list, which only holds what was already shown, is still empty.
++  set<string> given_;
+ };
+ 
+ bool UniquifiedTranslation::Next() {
+@@ -48,7 +52,11 @@ bool UniquifiedTranslation::Uniquify() {
+         find_text_match(next, candidates_->begin(), candidates_->end());
+     if (previous == candidates_->end()) {
+       // Encountered a unique candidate.
+-      return true;
++      if (given_.insert(next->text()).second)
++        return true;
++      // CyIME: given out before and still held by a later filter.
++      CacheTranslation::Next();
++      continue;
+     }
+     auto uniquified = As<UniquifiedCandidate>(*previous);
+     if (!uniquified) {
 diff --git a/src/rime/menu.cc b/src/rime/menu.cc
 index f5cef685..6f7fcbe2 100644
 --- a/src/rime/menu.cc
