@@ -2037,6 +2037,7 @@ fun KeyboardView(
                 LocalSentenceSelection provides sentenceDragOwnerState,
                 LocalPreeditOrigin provides preeditOrigin,
                 LocalPreeditPopupLiftPx provides preeditLiftPx,
+                LocalPreeditBelowWindow provides (state.quickSendEditingItemId ?: "new").takeIf { state.showQuickSendForm },
                 LocalSentenceCandidateHighlight provides sentenceEdit?.let { owner ->
                     val replacement = sentenceReplacement(owner)
                     SentenceCandidateHighlight(owner.sentence(replacement), owner.start, owner.start + replacement.length)

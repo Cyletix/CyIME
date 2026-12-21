@@ -114,6 +114,45 @@ class PreeditTabTest {
         rule.onNodeWithTag("visible", true).assertExists()
         assertEquals(2, opened)
     }
+
+    /** #1182：打过字、气泡窗口还留着时去编辑剪贴板：要换新的气泡窗口，不然编辑框一直压在拼音上面。 */
+    @Test fun bubbleWindowOpenedBeforeTheClipboardEditorIsNotReusedUnderIt() {
+        val composing = mutableStateOf(true)
+        val editing = mutableStateOf<Any?>(null)
+        val windows = mutableListOf<String>()
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.kingzcheung.xime.ui.keyboard.LocalPreeditBelowWindow provides editing.value) {
+                // 编辑框在候选栏前面组合，和键盘里一样。
+                if (editing.value != null) DisposableEffect(Unit) {
+                    windows += "editor"
+                    onDispose { windows -= "editor" }
+                }
+                PreeditBubbleHost(composing.value) { _ ->
+                    DisposableEffect(Unit) {
+                        windows += "bubble"
+                        onDispose { windows -= "bubble" }
+                    }
+                }
+            }
+        }
+        rule.runOnIdle { assertEquals(listOf("bubble"), windows); editing.value = 7L }
+        rule.runOnIdle { assertEquals("正打着拼音时打开编辑框", listOf("editor", "bubble"), windows); editing.value = null }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        fun change(ms: Long, block: () -> Unit) {
+            rule.runOnUiThread { block(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
+            rule.mainClock.advanceTimeBy(ms)
+            rule.waitForIdle()
+        }
+        change(1_000) { composing.value = false }
+        assertEquals("上屏后气泡窗口留着", listOf("bubble"), windows)
+        change(100) { editing.value = 8L }
+        assertEquals("编辑框打开，留着的旧窗口拆掉", listOf("editor"), windows)
+        change(100) { composing.value = true }
+        assertEquals("接着打的拼音在编辑框上面", listOf("editor", "bubble"), windows)
+    }
+
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val typing = CandidateBarState.ChineseCandidates(listOf("我们是好朋友", "我们", "我"),
         inputText = "womenshihaopengyou", preeditText = "wo men shi hao peng you", hasMore = true)
