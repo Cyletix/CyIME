@@ -25,6 +25,8 @@
 #include <rime/schema.h>
 #include <rime/translator.h>
 #include <rime/dict/dictionary.h>
+#include <rime/dict/user_dictionary.h>
+#include <learned_context.h>
 #include <rime/gear/memory.h>
 #include <rime/gear/translator_commons.h>
 #include <rime/language.h>
@@ -305,6 +307,8 @@ struct PhraseContext {
   const T9NgramModel* model = nullptr;
   string left;
   double weight = 0;
+  // t9/learned_context (learned_context.h): PreferInContext instead of PreferHomophone.
+  bool learned = false;
   // translator/cyime_fuzzy_lead_margin (14 keys, ln units; 0 = off): see FuzzyLeads.
   double fuzzy_lead_margin = 0;
   // Explicit auxiliary filter (cyime_aux) or double-pinyin direct auxiliary table (cyime_aux_auto) is active.
@@ -438,7 +442,10 @@ class PolicyTranslation : public Translation {
         std::rotate(weaker, sentence, sentence + 1);
     }
     for (size_t i = 0; i < slots.size(); ++i) head_[slots[i]] = ranked[i].candidate;
-    if (context.model && head_.size() >= 2) PreferHomophone(context);
+    if (context.learned && head_.size() >= 2)
+      PreferInContext(context);
+    else if (context.model && head_.size() >= 2)
+      PreferHomophone(context);
     KeepFixedOrder();
     // Fuzzy pinyin (模糊音) only adds readings: the first word is always one the typed letters spell (2026-11-05:
     // with n/l on, ne gave 了 before 呢 and neng 冷 before 能, the frequent fuzzy word winning by weight). The best
@@ -954,12 +961,26 @@ class PolicyTranslation : public Translation {
   // Direct dictionary hits bypass sentence rescoring. Only compare the same fully typed reading
   // in the existing menu, moving the native candidate so selection and learning follow it.
   void PreferHomophone(const PhraseContext& context) {
+    const size_t winner = ModelLead(context, false, nullptr);
+    if (winner) std::rotate(head_.begin(), head_.begin() + winner, head_.begin() + winner + 1);
+  }
+  // The word the model puts first after the text before (0: the first stays) and, in `gain`, how much more likely
+  // than the first it finds it (ln). `learned_too`: words the user picked before are weighed like the others
+  // (PreferInContext); without it they are left alone, a learned word that leads stays and none is moved up.
+  size_t ModelLead(const PhraseContext& context, bool learned_too, double* gain) const {
+    if (!context.model) return 0;
     const auto& model = *context.model;
     const auto& left = context.left;
-    if (left.size() < 2 || left.front() != '\x1e') return;
-    const auto first = As<Phrase>(Candidate::GetGenuineCandidate(head_.front()));
-    if (!first || first->type() != "phrase" || As<Sentence>(first) || Learned(head_.front()) ||
-        first->start() != 0 || first->end() != end_ || !first->spelt_in_full()) return;
+    if (left.size() < 2 || left.front() != '\x1e') return 0;
+    const auto word = [&](const an<Candidate>& c) -> an<Phrase> {
+      const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
+      if (!p || As<Sentence>(p) || p->start() != 0 || p->end() != end_) return nullptr;
+      if (learned_too ? p->type() != "phrase" && p->type() != "user_phrase" : p->type() != "phrase" || Learned(c))
+        return nullptr;
+      return p;
+    };
+    const auto first = word(head_.front());
+    if (!first || !first->spelt_in_full()) return 0;
 
     auto run = left.end();
     for (size_t n = 0; n < 16 && run != left.begin() + 1; ++n) {
@@ -968,14 +989,14 @@ class PolicyTranslation : public Translation {
       if (!((ch >= 0x3400 && ch <= 0x4dbf) || (ch >= 0x4e00 && ch <= 0x9fff) || ch == 0x3007)) break;
       run = at;
     }
-    if (run == left.end()) return;
+    if (run == left.end()) return 0;
     vector<int32_t> parts;
     model.Decompose(string(run, left.end()), &parts);
     constexpr auto unseen = T9NgramModel::kUnseen;
     const auto prev = parts.back();
     const auto prev2 = parts.size() > 1 ? parts[parts.size() - 2] : run == left.begin() + 1 ? unseen : model.Bos();
     const auto top = model.Id(first->text());
-    if (prev == unseen || top == unseen) return;
+    if (prev == unseen || top == unseen) return 0;
 
     // Backoff alone gives every homophone the same lift, preserving the dictionary order.
     double split_best = model.LogProb3(prev2, prev, top);
@@ -992,9 +1013,8 @@ class PolicyTranslation : public Translation {
     double joined_top = joined_best;
     size_t joined_winner = 0;
     for (size_t i = 0; i < std::min<size_t>(16, head_.size()); ++i) {
-      const auto p = As<Phrase>(Candidate::GetGenuineCandidate(head_[i]));
-      if (!p || p->type() != "phrase" || As<Sentence>(p) || Learned(head_[i]) ||
-          p->start() != 0 || p->end() != end_ || !p->is_exact_match() || p->code() != first->code() ||
+      const auto p = word(head_[i]);
+      if (!p || !p->is_exact_match() || p->code() != first->code() ||
           HanCharacters(p->text()).size() != first->code().size()) break;
       const auto compound = model.Id(tail + p->text());
       if (compound != unseen) {
@@ -1009,16 +1029,68 @@ class PolicyTranslation : public Translation {
       split_best = std::max(split_best, split);
       const double lift = split - model.LogProb(unseen, id);
       if (lift <= top_lift + 1e-6) continue;
-      const double gain = p->weight() - first->weight() + context.weight * (lift - top_lift);
-      if (gain > best) { best = gain; winner = i; }
+      const double more = p->weight() - first->weight() + context.weight * (lift - top_lift);
+      if (more > best) { best = more; winner = i; }
     }
     // Compare against the strongest split (硫 + 磺), not just the first dictionary entry.
     // Require 20:1 to promote a compound, but keep a leading compound that already beats the split.
     const double separate = model.Start(prev, false) + split_best;
-    if (joined_best > separate + std::log(20.0))
+    if (joined_best > separate + std::log(20.0)) {
       winner = joined_winner;
-    else if (joined_top >= separate)
-      return;
+      best = joined_best - separate;
+    } else if (joined_top >= separate) {
+      return 0;
+    }
+    if (gain) *gain = best;
+    return winner;
+  }
+  // CyIME (learned_context.h, 2026-12-20, t9/learned_context): PreferHomophone for a user with a history. A word that
+  // reads the whole input comes straight from the dictionaries and is never weighed by the sentence maker, where
+  // what the user typed after the same characters is counted; and people commit a phrase at a time (没有, then
+  // yiyi), so this is most of what is typed. Two things change:
+  // 1. Words picked before are weighed by the model like the others. PreferHomophone left them alone, so one pick of
+  //    a word switched the text before off for its reading: the word could no longer be moved up where the text
+  //    calls for it, and once it led, the other reading could not be either. Cloud replay, 62 homophone pairs typed
+  //    after their sentences' text, one of each pair picked once: of 240 places where the other word is right and
+  //    led before, 37 no longer led.
+  // 2. What the user typed after the same characters is counted (LearnedContext::Leads): each whole-input word
+  //    offered has a share by the menu alone (the model's lead as far as it finds it more likely, the others no
+  //    more likely than the first), and the user's choices here are added to it.
+  // Only the word that leads moves, to the front. Nothing learned: PreferHomophone exactly.
+  void PreferInContext(const PhraseContext& context) {
+    const auto whole_word = [&](const an<Candidate>& c) -> an<Phrase> {
+      const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
+      if (!p || (p->type() != "phrase" && p->type() != "user_phrase") || As<Sentence>(p) || !p->language() ||
+          p->start() != 0 || p->end() != end_ || !p->is_exact_match() || !p->spelt_in_full())
+        return nullptr;
+      return p;
+    };
+    double gain = 0;
+    size_t winner = ModelLead(context, true, &gain);
+    const auto first = whole_word(head_.front());
+    const cyime::LearnedContext* learned =
+        first ? UserDictionary::LearnedContextOf(first->language()->name()) : nullptr;
+    if (learned && !learned->empty()) {
+      const auto& left = context.left;
+      const bool known = !left.empty() && left.front() == '\x1e';
+      const auto where = learned->At(known ? left.substr(1) : string(1, cyime::kUnknownBefore));
+      if (where) {
+        vector<size_t> at;
+        vector<string> words;
+        vector<double> shares;
+        double sum = 0;
+        for (size_t i = 0; i < std::min<size_t>(16, head_.size()); ++i) {
+          const auto p = i ? whole_word(head_[i]) : first;
+          if (!p) continue;
+          at.push_back(i);
+          words.push_back(p->text());
+          shares.push_back(std::exp(i == 0 ? 0.0 : i == winner ? gain : std::min(0.0, p->weight() - first->weight())));
+          sum += shares.back();
+        }
+        for (auto& share : shares) share /= sum;
+        winner = at[cyime::LearnedContext::Leads(where, words, shares)];
+      }
+    }
     if (winner) std::rotate(head_.begin(), head_.begin() + winner, head_.begin() + winner + 1);
   }
   // Pairs the user ranks for himself, whatever was learned (2026-10-31): the plain 那个 comes
@@ -1217,6 +1289,7 @@ class CandidatePolicy : public Filter {
     // The full-pinyin scheme remains full pinyin with swapped-key correction switched off.
     if (engine_->schema()->config()->IsMap("full_pinyin"))
       engine_->schema()->config()->GetDouble("t9/context_weight", &phrase_context_weight_);
+    engine_->schema()->config()->GetBool("t9/learned_context", &learned_context_);
     // The pause prism's completions (TailCompletion) are weighed by the model too.
     if ((engine_->schema()->config()->GetDouble("t9/digit_edit_margin", &edit_margin_) || pause_gate_ ||
          !omission_id_.empty() || phrase_context_weight_ > 0) &&
@@ -1337,6 +1410,10 @@ class CandidatePolicy : public Filter {
     if (whole && !numeric && phrase_context_weight_ > 0 && edit_model_ && !explicit_aux) {
       context = {edit_model_.get(), engine_->context()->get_property("cyime_left_context"), phrase_context_weight_};
     }
+    if (whole && !numeric && learned_context_ && !explicit_aux) {
+      context.left = engine_->context()->get_property("cyime_left_context");
+      context.learned = true;
+    }
     context.fuzzy_lead_margin = fuzzy_lead_margin_;
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
@@ -1370,6 +1447,8 @@ class CandidatePolicy : public Filter {
   string edit_id_, omission_id_;
   std::shared_ptr<const T9NgramModel> edit_model_;
   double phrase_context_weight_ = 0.0;
+  // t9/learned_context (PreferInContext).
+  bool learned_context_ = false;
   double edit_margin_ = 0.0;
   // cyime_pause_correction/margin is set: a double pinyin scheme, whose pause readings are gated and sorted by kind.
   bool pause_gate_ = false;

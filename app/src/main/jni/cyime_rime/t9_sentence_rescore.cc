@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <learned_evidence.h>
+#include <learned_context.h>
 #include <rime/dict/user_dictionary.h>
 #include <rime/gear/poet.h>
 #include <utf8.h>
@@ -616,9 +617,31 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         }
       return bonus;
     };
+    // What the user typed after the same characters (learned_context.h): the user's own share of each word there
+    // against the model's estimate of it after the word before, the same rule as where the sentences were made
+    // (Poet), which measures it against the dictionary's weight of the word.
+    const cyime::LearnedContext* learned_context = q.translator ? q.translator->learned_context() : nullptr;
+    if (learned_context && learned_context->empty()) learned_context = nullptr;
+    const string learned_before = learned_context ? q.translator->LearnedBefore(q.start) : string();
+    auto context_bonus = [&](const Sentence& sentence) {
+      double bonus = 0;
+      if (!learned_context) return bonus;
+      string before = learned_before;
+      int32_t prev = ::T9NgramModel::kUnseen;
+      for (const auto& word : sentence.components()) {
+        const int32_t id = word_id(word.text);
+        if (const auto where = learned_context->At(before))
+          bonus += cyime::LearnedContext::Bonus(
+              where, word.text,
+              std::exp(id == ::T9NgramModel::kUnseen ? word.weight : ngram->LogProb(prev, id)));
+        before += word.text;
+        prev = id;
+      }
+      return bonus;
+    };
     auto total = [&](const Sentence& sentence) {
       return score(sentence) + rime_weight * sentence.weight() - near_penalty * near_words(sentence) +
-             learned_share * learned_bonus(sentence);
+             learned_share * learned_bonus(sentence) + context_bonus(sentence);
     };
     deque<an<Sentence>> pool;
     for (const auto& sentence : *sentences)
