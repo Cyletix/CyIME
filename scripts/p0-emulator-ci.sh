@@ -4,11 +4,14 @@ set -uo pipefail
 out=app/build/reports/p0-gate-substitute
 mkdir -p "$out"
 adb -s emulator-5554 shell settings put global window_animation_scale 0
+# 模拟器带实体键盘，默认不弹屏幕键盘。
+adb -s emulator-5554 shell settings put secure show_ime_with_hard_keyboard 1
 adb -s emulator-5554 logcat -c
 python3 -I scripts/p0_gate.py --emulator-substitute --serial emulator-5554 --apk "$1"
 status=$?
 adb -s emulator-5554 exec-out screencap -p > "$out/last-screen.png"
 adb -s emulator-5554 logcat -d -b crash > "$out/crash.log"
+tail -60 "$out/crash.log"
 adb -s emulator-5554 logcat -d | grep -i -E "cyime|xime|rime|AndroidRuntime" | tail -400 > "$out/app.log"
 {
   echo "## P0 门禁的模拟器替代检查（不是发版回执，没测按键延迟）"

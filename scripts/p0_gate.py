@@ -298,10 +298,7 @@ class Gate:
     def smoke_one(self, apk: Path) -> str:
         sha = digest(apk)
         self.r.run([self.adb, "-s", self.serial, "install", "-r", str(apk)], timeout=600)  # -r：不卸载、不降级
-        ime = next((line.strip() for line in self.sh("ime", "list", "-a", "-s").splitlines()
-                    if line.strip().startswith(PACKAGE + "/")), "")
-        if not ime:
-            raise GateError("装完在输入法列表里找不到本输入法")
+        ime = self.find_ime()
         self.sh("ime", "enable", ime)
         self.sh("ime", "set", ime)
         since = self.sh("date", "+%m-%d %H:%M:%S.000").strip()
@@ -314,7 +311,7 @@ class Gate:
         current = self.sh("settings", "get", "secure", "default_input_method").strip()
         if current != ime:
             raise GateError(f"默认输入法没切到本输入法，现在是 {current}")
-        field = self.find_edit_text()
+        field = self.open_field()
         typed = ""
         for round_no in range(SHOW_HIDE_ROUNDS):
             self.sh("input", "tap", str(field[0]), str(field[1]))
@@ -339,6 +336,19 @@ class Gate:
         self.sh("am", "force-stop", PACKAGE)
         self.smoked[sha] = {"path": apk.name, "smoke": "passed", "typed": typed[:40]}
         return f"{apk.name} 打出「{typed[:20]}」"
+
+    def find_ime(self, seconds=30) -> str:
+        deadline = time.time() + seconds  # 第一次装上时，系统过一会儿才把它收进输入法列表
+        while True:
+            for line in self.sh("ime", "list", "-a", "-s").splitlines():
+                if line.strip().startswith(PACKAGE + "/"):
+                    return line.strip()
+            if time.time() > deadline:
+                raise GateError("装完在输入法列表里找不到本输入法")
+            time.sleep(1)
+
+    def open_field(self) -> tuple[int, int]:
+        return self.find_edit_text()  # 设置首页的搜索框
 
     def type_nihao(self) -> str:
         for key in ("KEYCODE_N", "KEYCODE_I", "KEYCODE_H", "KEYCODE_A", "KEYCODE_O", "KEYCODE_SPACE"):
@@ -415,6 +425,22 @@ class EmulatorGate(Gate):
         if not self.serial.startswith("emulator-") or self.sh("getprop", "ro.kernel.qemu", check=False).strip() != "1" \
                 and self.sh("getprop", "ro.boot.qemu", check=False).strip() != "1":
             raise GateError(f"{self.serial} 不是模拟器，替代检查只在模拟器上跑")
+
+    # 全新安装的应用先出新手引导，没有搜索框；改用系统应用里的输入框。引导页照样打开过，闪退查得出来。
+    FIELDS = (("-a", "android.intent.action.INSERT", "-t", "vnd.android.cursor.dir/contact"),
+              ("-a", "android.settings.APP_SEARCH_SETTINGS"))
+
+    def open_field(self) -> tuple[int, int]:
+        seen = []
+        for intent in self.FIELDS:
+            self.sh("am", "start", "-W", *intent, timeout=60, check=False)
+            time.sleep(3)
+            try:
+                return self.find_edit_text()
+            except GateError:
+                # 云端拿不到截图时，靠界面上的字看停在了哪里。
+                seen.append(" ".join(re.findall(r'(?:package|text)="([^"]+)"', self.dump()))[:600])
+        raise GateError("系统应用里找不到输入框，看到的是：" + " ‖ ".join(seen))
 
     def type_nihao(self) -> str:
         started = time.time()

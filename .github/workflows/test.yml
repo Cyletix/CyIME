@@ -72,6 +72,15 @@ jobs:
           restore-keys: |
             native-${{ runner.os }}-
 
+      - name: Cache CMake build
+        uses: actions/cache@v6
+        with:
+          path: |
+            app/.cxx
+            app/src/main/jni/boost
+            app/src/main/jni/boost-*.tar.xz
+          key: cmake-emulator-${{ runner.os }}-${{ hashFiles('app/src/main/jni/CMakeLists.txt') }}
+
       - name: Build the release APK for the emulator
         # 和要发的包同一份源码、同样压缩混淆，只是编给模拟器的处理器，用当场生成的临时密钥签名，不上传。
         run: |
