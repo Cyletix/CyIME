@@ -98,9 +98,12 @@ object LiveTouch {
         if (letter in 'a'..'z' && x.isFinite() && y.isFinite()) downs[letter] = Down(x, y, SystemClock.uptimeMillis())
     }
 
-    /** [letter] 这一键交给引擎的一段（[TouchCosts.entry]），没有落点或键盘没量到时为 null。 */
-    fun entryFor(letter: Char): String? {
-        val down = downs[letter] ?: return null
+    /**
+     * [letter] 这一键交给引擎的一段（[TouchCosts.entry]），没有落点或键盘没量到时为 null。[use]：这一键已经打出来，落点用掉，
+     * 下一键没有自己的落点（读屏点按、分体键盘右边那个 g）时不会拿到它；按下时先算的那一次只看不用掉。
+     */
+    fun entryFor(letter: Char, use: Boolean): String? {
+        val down = (if (use) downs.remove(letter) else downs[letter]) ?: return null
         if (SystemClock.uptimeMillis() - down.at > MAX_AGE_MS) return null
         return LiveLetterKeys.touchEntry(letter, down.x, down.y)
     }

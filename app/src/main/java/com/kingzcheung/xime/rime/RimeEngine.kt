@@ -183,7 +183,12 @@ class RimeEngine {
         return generation.takeIf { isInitialized && nativeHasSession() && schemaAppliedGeneration == it }
     }
 
-    private fun createSession(): Boolean = nativeCreateSession().also { if (it) sessionReplaced() }
+    private fun createSession(): Boolean = nativeCreateSession().also {
+        if (it) {
+            appliedTouch = ""   // 新会话里还没有落点
+            sessionReplaced()
+        }
+    }
     @Volatile
     private var userDataDir: String = ""
     private var sharedDataDir: String = ""

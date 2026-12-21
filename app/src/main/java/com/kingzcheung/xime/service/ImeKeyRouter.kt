@@ -1639,10 +1639,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
      * 字母键 [letter] 的落点（keyboard/TouchCosts.kt），邻键纠错关着（[neighbors] 为空）时不交。双拼不交：它的纠错规则不同，
      * 按落点算还没量过好坏，照旧按邻键表、固定代价。有几个字母合一个键的键盘量不齐 26 个字母的位置，本来就没有落点。
      */
-    private fun touchEntry(letter: Char, neighbors: String): String? =
+    private fun touchEntry(letter: Char, neighbors: String, use: Boolean): String? =
         if (neighbors.isEmpty() ||
             service.uiState.value.inputProfile.scheme != com.kingzcheung.xime.settings.InputScheme.PINYIN) null
-        else com.kingzcheung.xime.keyboard.LiveTouch.entryFor(letter)
+        else com.kingzcheung.xime.keyboard.LiveTouch.entryFor(letter, use)
 
     /**
      * 屏幕字母键按下（主线程，[ImeKeyboardCallbacks] 的按下回调）：按下就开始算、抬手才显示（用户 12-02 定，1.16）。
@@ -1693,7 +1693,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     runCatching { service.currentInputConnection?.getTextBeforeCursor(16, 0)?.toString() }.getOrNull()
                 else null
                 // 按键落点（12-21）：邻键纠错开着、这块键盘量到了字母键位时，把手指按在键的哪里一起交给引擎。
-                val touch = if (group) null else touchEntry(letter, neighbors)
+                val touch = if (group) null else touchEntry(letter, neighbors, use = false)
                 service.rimeEngine.speculateKey(code, schemaId, neighbors, context, touch)
             }
         }
@@ -2191,7 +2191,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val neighborMap = if (hardwareEvent == null && geometry.first == service.uiState.value.currentSchemaId) geometry.second else ""
             service.rimeEngine.setNeighborMap(neighborMap)
             // 按键落点（12-21，keyboard/TouchCosts.kt）：和按下时先算的那一键交同一段，邻键纠错关着或实体键盘时不交。
-            val touch = if (key.length == 1 && key[0] in 'a'..'z') touchEntry(key[0], neighborMap) else null
+            val touch = if (key.length == 1 && key[0] in 'a'..'z') touchEntry(key[0], neighborMap, use = true) else null
             // 设置页的候选开关（中英混输、繁体输出、时间日期、表情、符号名、希腊字母、生僻字）：设置一变已由
             // XimeInputMethodService 的设置监听立刻写进引擎；Rime 选项随会话重建而清零，按键前再补一次。
             // 只在变了时写，免得每键触发选项通知。独立排队的九键数字由切方案时同步。

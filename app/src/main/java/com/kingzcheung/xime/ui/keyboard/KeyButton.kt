@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -834,10 +835,11 @@ fun SwipeableKeyButton(
                 }
             } else Modifier)
             .then(if (touchLetter != null) Modifier.pointerInput(touchLetter) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    com.kingzcheung.xime.keyboard.LiveTouch.record(touchLetter, touchOrigin[0] + down.position.x,
-                        touchOrigin[1] + down.position.y)
+                // 每根按下的手指都记：两只拇指交叠连打同一个键（uu）时，后一下不等前一下抬起。
+                awaitPointerEventScope { while (true) for (change in awaitPointerEvent(PointerEventPass.Initial).changes)
+                    if (change.changedToDownIgnoreConsumed())
+                        com.kingzcheung.xime.keyboard.LiveTouch.record(touchLetter, touchOrigin[0] + change.position.x,
+                            touchOrigin[1] + change.position.y)
                 }
             } else Modifier)
             .pointerInput(reserveDragForGlide, letterGlideOwnsDrag, letterDragClaimKeys) {

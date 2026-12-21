@@ -713,7 +713,6 @@ class PolicyTranslation : public Translation {
                  (count = corrections(p)) > 0;
         });
         // t9/correction_lead_bias (the keyboard's correction strength, ln units) is added to the 2000.
-        static const double kPenalty = std::log(100.0);
         const double kMargin = std::log(2000.0) + correction_lead_bias;
         if (corrected != limit && corrections(top) == 0) {
           const auto p = As<Phrase>(Candidate::GetGenuineCandidate(*corrected));
@@ -724,8 +723,10 @@ class PolicyTranslation : public Translation {
           // misreadings of others.dict), which reads as rarer than anything: a typed word counts as seen once at least
           // (a dictionary weight is ln count - ln 1e8, Dictionary's kS).
           static const double kOnce = -std::log(1e8);
+          // What that syllable was charged: ln 100, or less for a tap on the border of the two keys.
+          const double penalty = p->correction_charge();
           if (top->type() != "user_phrase" && p->type() != "user_phrase" && count > 0 &&
-              p->weight() + kPenalty >= std::max(top->weight(), kOnce) + kMargin)
+              p->weight() + penalty >= std::max(top->weight(), kOnce) + kMargin)
             std::rotate(head_.begin(), corrected, corrected + 1);
         }
       }
