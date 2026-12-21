@@ -3953,6 +3953,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             null
         }
 
+        // 编码已经删光、候选栏里只剩前面选好的词（见 buildT9DisplayState）：点它是上屏这些词，不是再选一个。选词前看，选完编码就空了。
+        val onlyChosenWords = isT9 && candidatePinyin.isNullOrEmpty() && service.t9PartialSegments.isNotEmpty() &&
+            service.rimeEngine.readQueuedInput()?.isEmpty() == true
+
         // 在 RIME 真正 select/commit 之前，先同步通知 T9 控制器消费数字。
         // 控制器返回 true 表示输入序列已被该候选词完整消费，服务层应视为 full commit。
         // 传入候选文本用于 C++ (comment, text) 双条件精确定位（注释歧义防错码）。
@@ -4024,7 +4028,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             // 无拼音注释 candidatePinyin==null），则只提交累积的 partial 文本，避免重复。
             val partialTexts = service.t9PartialSegments.map { it.text }
             val fullCommitText = if (isT9 && partialTexts.isNotEmpty()) {
-                if (candidatePinyin == null) {
+                if (candidatePinyin == null || onlyChosenWords) {
                     partialTexts.joinToString("")
                 } else {
                     partialTexts.joinToString("") + textToMerge

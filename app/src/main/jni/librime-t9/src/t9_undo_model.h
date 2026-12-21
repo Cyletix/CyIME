@@ -169,7 +169,7 @@ public:
     // HasPendingRightCommit（EnterIdle 时决定是否清空撤销栈）。
     bool HasPendingCommit() const;
 
-    // 撤销的 commit 操作计数（kRC/kTailConsume 各计 1）——供 Kotlin 同步
+    // 撤销了几次选词（同一次选词的 kRC + kTailConsume 只计 1）——供 Kotlin 同步
     // t9PartialCommitTexts（上屏文本回退，对应命令模式 undone_right_commit_count）。
     // 读取后清零（GetAndConsume 模式）。
     int ConsumeUndoneCommitCount() {
@@ -284,7 +284,7 @@ private:
     // 上次 Backspace 撤销了 commit 类操作（kRC/kTailConsume）→ 若栈顶仍是 commit 类，
     // 优先删未分配数字（防止连续撤销两个 commit）。撤销 LC 时清除，输入操作（ResetDeletePhase）清除。
     bool last_backspace_undid_commit_ = false;
-    // 撤销的 commit 操作计数（kRC/kTailConsume 各计 1），ConsumeUndoneCommitCount 清零
+    // 撤销了几次选词（同一次选词的 kRC + kTailConsume 只计 1），ConsumeUndoneCommitCount 清零
     int undone_commit_count_ = 0;
     // 右选序列的调频捕获（text+code，按选择顺序）。生命周期见上方公开 API：
     // Clear() 一并清空（EnterIdle 会话边界），Memorize/Forget 由处理器经访问器驱动。
