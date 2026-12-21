@@ -130,6 +130,27 @@ object PersonalDictManager {
         CellDictionaryStore.writeAtomic(file, buildStableDbText(STABLEDB_HEADER, entries))
     }
 
+    private val phraseEditMutex = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * 改「我的短语」都走这里：以表里现在的内容为准，一次只改一处。设置页「我的短语」和「查词」各写各的，
+     * 拿着旧内容整份存回去，会把另一边刚加的那条盖掉。返回改完的全部短语。
+     * 表读不出来时抛 [java.io.IOException]，不写：当成空表存回去，用户的短语就全没了。
+     */
+    suspend fun editCustomPhrases(
+        context: Context,
+        schemaId: String? = null,
+        change: (List<DictEntry>) -> List<DictEntry>,
+    ): List<DictEntry> = phraseEditMutex.withLock {
+        val file = getCustomPhraseFile(context, schemaId)
+        val current = if (file.exists()) parseStableDbEntries(file.readText(Charsets.UTF_8)) else emptyList()
+        change(current).also { if (it != current) saveCustomPhrases(context, schemaId, it) }
+    }
+
+    /** 列表里第 [index] 条 [entry] 在 [current] 里的位置：没挪过就是原位（同样的两条不会认错），挪过按内容找，没有是 -1。 */
+    internal fun phrasePosition(current: List<DictEntry>, index: Int, entry: DictEntry): Int =
+        if (current.getOrNull(index) == entry) index else current.indexOf(entry)
+
     /** Bumped after saved phrases are ready; the keyboard then re-selects its schema in its input queue. */
     const val CUSTOM_PHRASE_REVISION = "custom_phrase_revision"
 

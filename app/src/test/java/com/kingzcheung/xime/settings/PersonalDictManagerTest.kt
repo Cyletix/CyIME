@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.settings
 
 import android.content.Context
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -710,6 +711,44 @@ c	d
         val text = PersonalDictManager.buildStableDbText(stubHeader, original)
         val parsed = PersonalDictManager.parseStableDbEntries(text)
         assertEquals(original, parsed)
+    }
+
+    /** 「查词」加的短语，被「我的短语」页拿着旧列表存回去盖掉过。 */
+    @Test
+    fun `edits start from the table on disk so two pages never erase each other`() = kotlinx.coroutines.runBlocking {
+        val context = mockContext()
+        val (home, phone, looked) = listOf(DictEntry("地址", "dz"), DictEntry("电话", "dh"), DictEntry("查来的词", "clc"))
+        val shown = PersonalDictManager.editCustomPhrases(context) { listOf(home, phone) }
+        PersonalDictManager.editCustomPhrases(context) { listOf(looked) + it }
+        val at = shown.indexOf(phone)
+        PersonalDictManager.editCustomPhrases(context) { current ->
+            current.filterIndexed { i, _ -> i != PersonalDictManager.phrasePosition(current, at, phone) }
+        }
+        assertEquals(listOf(looked, home), PersonalDictManager.loadCustomPhrases(context))
+        // 同时加五十条，一条不少。
+        kotlinx.coroutines.coroutineScope {
+            repeat(50) { n -> launch(kotlinx.coroutines.Dispatchers.IO) {
+                PersonalDictManager.editCustomPhrases(context) { it + DictEntry("词$n", "c") } } }
+        }
+        assertEquals(52, PersonalDictManager.loadCustomPhrases(context).size)
+    }
+
+    @Test
+    fun `an unreadable table is never replaced by an empty one`() = kotlinx.coroutines.runBlocking {
+        val context = mockContext()
+        val file = PersonalDictManager.getCustomPhraseFile(context)
+        file.mkdirs() // 读它会失败。
+        val failed = runCatching { PersonalDictManager.editCustomPhrases(context) { it + DictEntry("地址", "dz") } }
+        assertTrue(failed.exceptionOrNull() is java.io.IOException)
+        assertTrue(file.isDirectory)
+    }
+
+    @Test
+    fun `phrase position tells equal rows apart`() {
+        val a = DictEntry("地址", "dz"); val b = DictEntry("电话", "dh")
+        assertEquals(2, PersonalDictManager.phrasePosition(listOf(a, b, a), 2, a))
+        assertEquals(1, PersonalDictManager.phrasePosition(listOf(b, a), 0, a))
+        assertEquals(-1, PersonalDictManager.phrasePosition(listOf(b), 0, a))
     }
 
     @Test

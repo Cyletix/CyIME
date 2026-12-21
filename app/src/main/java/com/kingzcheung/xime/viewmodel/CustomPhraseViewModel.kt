@@ -73,9 +73,25 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
         loadEntries()
     }
 
+    /** 改短语表并把改完的内容显示出来；表读不出、写不进时什么都不改，返回 false。 */
+    private suspend fun edit(change: (List<DictEntry>) -> List<DictEntry>): Boolean {
+        val updated = try {
+            withContext(Dispatchers.IO) { PersonalDictManager.editCustomPhrases(context, schemaId, change) }
+        } catch (_: java.io.IOException) {
+            _uiState.update { it.copy(importMessage = SAVE_FAILED) }
+            return false
+        }
+        _uiState.update {
+            it.copy(entries = updated, filteredEntries = filterEntries(updated, it.searchQuery),
+                importMessage = it.importMessage.takeIf { shown -> shown != SAVE_FAILED })
+        }
+        return true
+    }
+
     private fun loadEntries() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            // 从别的标签切回来重读时，原来的列表先留着，不闪一下转圈。
+            _uiState.update { it.copy(isLoading = it.entries.isEmpty()) }
             val entries = withContext(Dispatchers.IO) {
                 PersonalDictManager.loadCustomPhrases(context, schemaId)
             }
@@ -168,14 +184,8 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
         val trimmedCode = code.trim()
         if (trimmedWord.isEmpty() || trimmedCode.isEmpty()) return
         viewModelScope.launch {
-            val current = _uiState.value.entries
             val entry = DictEntry(PhraseLineBreaks.stored(trimmedWord), trimmedCode, weight)
-            val updated = current + entry
-            withContext(Dispatchers.IO) { PersonalDictManager.saveCustomPhrases(context, schemaId, updated) }
-            _uiState.update {
-                val query = it.searchQuery
-                it.copy(entries = updated, filteredEntries = filterEntries(updated, query))
-            }
+            if (!edit { it + entry }) return@launch
             withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
             applyPlace(null, entry, place)
         }
@@ -196,14 +206,14 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
                 _uiState.update { it.copy(importMessage = "无法打开文件") }
                 return@launch
             }
-            val current = _uiState.value.entries
-            val plan = com.kingzcheung.xime.settings.PhraseImport.plan(current, result.lines)
-            if (plan.added.isNotEmpty() || plan.updated.isNotEmpty()) {
-                val updated = current.mapIndexed { i, entry -> plan.updated[i] ?: entry } + plan.added
-                withContext(Dispatchers.IO) { PersonalDictManager.saveCustomPhrases(context, schemaId, updated) }
-                _uiState.update { it.copy(entries = updated, filteredEntries = filterEntries(updated, it.searchQuery)) }
-                withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
+            var plan = com.kingzcheung.xime.settings.PhraseImport.plan(emptyList(), emptyList())
+            val saved = edit { current ->
+                plan = com.kingzcheung.xime.settings.PhraseImport.plan(current, result.lines)
+                current.mapIndexed { i, entry -> plan.updated[i] ?: entry } + plan.added
             }
+            if (!saved) return@launch
+            if (plan.added.isNotEmpty() || plan.updated.isNotEmpty())
+                withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
             val pinned = pinAll(plan.pins)
             _uiState.update {
                 it.copy(importMessage = com.kingzcheung.xime.settings.PhraseImport.message(
@@ -258,16 +268,13 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
         val trimmedCode = code.trim()
         if (trimmedWord.isEmpty() || trimmedCode.isEmpty()) return
         viewModelScope.launch {
-            val current = _uiState.value.entries.toMutableList()
-            if (index < 0 || index >= current.size) return@launch
-            val old = current[index]
+            val old = _uiState.value.entries.getOrNull(index) ?: return@launch
             val entry = DictEntry(PhraseLineBreaks.stored(trimmedWord), trimmedCode, weight)
-            current[index] = entry
-            withContext(Dispatchers.IO) { PersonalDictManager.saveCustomPhrases(context, schemaId, current) }
-            _uiState.update {
-                val query = it.searchQuery
-                it.copy(entries = current, filteredEntries = filterEntries(current, query))
+            val saved = edit { current ->
+                val at = PersonalDictManager.phrasePosition(current, index, old)
+                if (at < 0) current + entry else current.toMutableList().also { it[at] = entry }
             }
+            if (!saved) return@launch
             withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
             applyPlace(old, entry, place)
         }
@@ -275,14 +282,12 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
 
     fun deleteEntry(index: Int) {
         viewModelScope.launch {
-            val current = _uiState.value.entries.toMutableList()
-            if (index < 0 || index >= current.size) return@launch
-            val old = current.removeAt(index)
-            withContext(Dispatchers.IO) { PersonalDictManager.saveCustomPhrases(context, schemaId, current) }
-            _uiState.update {
-                val query = it.searchQuery
-                it.copy(entries = current, filteredEntries = filterEntries(current, query))
+            val old = _uiState.value.entries.getOrNull(index) ?: return@launch
+            val saved = edit { current ->
+                val at = PersonalDictManager.phrasePosition(current, index, old)
+                current.filterIndexed { i, _ -> i != at }
             }
+            if (!saved) return@launch
             withContext(Dispatchers.IO) { PersonalDictManager.applyCustomPhrases(context, schemaId) }
             applyPlace(old, null, null)
         }
@@ -342,6 +347,10 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
 
     fun setEditPlace(place: String) {
         _uiState.update { it.copy(editPlace = place.filter(Char::isDigit).take(2)) }
+    }
+
+    private companion object {
+        const val SAVE_FAILED = "短语没有存上，请重试"
     }
 
     private fun filterEntries(entries: List<DictEntry>, query: String): List<DictEntry> {

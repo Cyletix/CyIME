@@ -83,7 +83,8 @@ fun DictionarySettingsContent(
     var selectedDictTab by remember { mutableIntStateOf(0) }
     val customPhraseVM: CustomPhraseViewModel = viewModel(key = "dict_custom_phrase")
     val customPhraseState by customPhraseVM.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { customPhraseVM.loadShared() }
+    // 「查词」里也能加短语、固定词：每次切回「我的短语」都重读一遍。
+    LaunchedEffect(selectedDictTab) { if (selectedDictTab == 0) customPhraseVM.loadShared() }
     // 页面整体让到键盘上方：键盘开着时右下角「+」也点得到（11-03 平板复现：键盘盖住了添加按钮）。
     Scaffold(
         modifier = Modifier.imePadding(),
