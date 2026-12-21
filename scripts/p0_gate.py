@@ -22,6 +22,12 @@
 不允许的设备（例如他自己正在用的手机）放在环境变量 CYIME_P0_FORBIDDEN_SERIALS（逗号分隔），
 门禁拒绝在这些设备上安装或操作。录延迟的驱动脚本和按键流只在本机（默认 tools/latency/latency_drive.py，
 不进仓库；也可用 CYIME_LATENCY_DRIVER 或 --latency-driver 给路径），没有就算没过。只用标准库。
+
+模拟器替代检查（2026-12-21 起，手上没有测试设备的时候用）：
+  python -I scripts/p0_gate.py --emulator-substitute --serial emulator-5554 --apk <x86_64 Release 包>
+除了延迟，其余几步照跑，冒烟在模拟器上做。延迟不测：模拟器的数和平板不可比。结果写在另一个文件
+app/build/reports/p0-gate-substitute/<提交>.json，里面标明 kind=emulator-substitute。**它不是发版回执**，
+发布脚本不读它，被挪到正式回执的位置也不认。真机触摸、按键延迟、厂商系统差异它都查不出来。
 """
 from __future__ import annotations
 
@@ -42,6 +48,9 @@ PACKAGE = "com.cyletix.cyime"
 GATE_VERSION = 2  # 2：加了 latency，旧回执不认
 NATIVE_FILTER = "*NgramModel*:*LearnedSpelling*:*LearnedEvidence*"
 SHOW_HIDE_ROUNDS = 5
+SUBSTITUTE_KIND = "emulator-substitute"
+# 模拟器上是全新安装：第一次要现编词库，编完之前打不出汉字。最多等这么久，再久就算没过。
+FIRST_START_SECONDS = 300
 # 预算里的方案名 -> 驱动写的日志名（latency-<名>.log、meta-<名>.json）
 LATENCY_RUNS = {"26键": "full", "14键": "k14", "小鹤": "flypy", "九键": "t9"}
 
@@ -60,6 +69,10 @@ def digest(path: Path) -> str:
 
 def receipt_path(root: Path, commit: str) -> Path:
     return root / "app/build/reports/p0-gate" / f"{commit}.json"
+
+
+def substitute_path(root: Path, commit: str) -> Path:
+    return root / "app/build/reports/p0-gate-substitute" / f"{commit}.json"
 
 
 def latency_receipt_path(root: Path, commit: str) -> Path:
@@ -98,6 +111,8 @@ def check_receipt(root: Path, commit: str, artifacts: list[dict]) -> dict:
     if not path.is_file():
         raise GateError(f"没有 P0 门禁回执 {path.relative_to(root)}：先跑 python -I scripts/p0_gate.py")
     receipt = json.loads(path.read_text(encoding="utf-8"))
+    if receipt.get("kind"):
+        raise GateError(f"这是「{receipt['kind']}」的结果，不是测试设备上的 P0 门禁回执，不发")
     if receipt.get("commit") != commit or receipt.get("gateVersion") != GATE_VERSION:
         raise GateError("P0 门禁回执不是这个提交的，重跑门禁")
     if receipt.get("passed") is not True:
@@ -283,7 +298,7 @@ class Gate:
     def smoke_one(self, apk: Path) -> str:
         sha = digest(apk)
         self.r.run([self.adb, "-s", self.serial, "install", "-r", str(apk)], timeout=600)  # -r：不卸载、不降级
-        ime = next((line.strip() for line in self.sh("ime", "list", "-s").splitlines()
+        ime = next((line.strip() for line in self.sh("ime", "list", "-a", "-s").splitlines()
                     if line.strip().startswith(PACKAGE + "/")), "")
         if not ime:
             raise GateError("装完在输入法列表里找不到本输入法")
@@ -306,11 +321,7 @@ class Gate:
             if not self.wait_keyboard_shown():
                 raise GateError(f"第 {round_no + 1} 次点输入框，键盘没弹出来")
             if round_no == 0:
-                for key in ("KEYCODE_N", "KEYCODE_I", "KEYCODE_H", "KEYCODE_A", "KEYCODE_O", "KEYCODE_SPACE"):
-                    self.sh("input", "keyevent", key)
-                    time.sleep(0.15)
-                time.sleep(1)
-                typed = self.edit_text_value()
+                typed = self.type_nihao()
                 # 要有汉字：输入法没起来时按键会直接落进输入框变成「nihao」，那不算打字能用。
                 if not re.search(r"[\u4e00-\u9fff]", typed):
                     raise GateError(f"打 nihao + 空格后输入框是「{typed}」，没有汉字上屏"
@@ -328,6 +339,13 @@ class Gate:
         self.sh("am", "force-stop", PACKAGE)
         self.smoked[sha] = {"path": apk.name, "smoke": "passed", "typed": typed[:40]}
         return f"{apk.name} 打出「{typed[:20]}」"
+
+    def type_nihao(self) -> str:
+        for key in ("KEYCODE_N", "KEYCODE_I", "KEYCODE_H", "KEYCODE_A", "KEYCODE_O", "KEYCODE_SPACE"):
+            self.sh("input", "keyevent", key)
+            time.sleep(0.15)
+        time.sleep(1)
+        return self.edit_text_value()
 
     def dump(self) -> str:
         self.sh("uiautomator", "dump", "/sdcard/cyime-p0-dump.xml", timeout=60)
@@ -388,6 +406,57 @@ class Gate:
         return receipt
 
 
+class EmulatorGate(Gate):
+    """模拟器替代检查：见文件开头。写自己的结果文件，不写、也不冒充发版回执。"""
+
+    def require_device(self):
+        super().require_device()
+        # 真机上跑了却记成模拟器，或者反过来，都会让人看错结果。
+        if not self.serial.startswith("emulator-") or self.sh("getprop", "ro.kernel.qemu", check=False).strip() != "1" \
+                and self.sh("getprop", "ro.boot.qemu", check=False).strip() != "1":
+            raise GateError(f"{self.serial} 不是模拟器，替代检查只在模拟器上跑")
+
+    def type_nihao(self) -> str:
+        started = time.time()
+        while True:
+            typed = super().type_nihao()
+            waited = time.time() - started
+            if re.search(r"[\u4e00-\u9fff]", typed) or waited > FIRST_START_SECONDS:
+                self.first_start = round(waited)
+                return typed
+            for _ in range(max(len(typed), 6) + 2):
+                self.sh("input", "keyevent", "KEYCODE_DEL")
+            time.sleep(5)
+
+    def run(self) -> dict:
+        if self.uncommitted():
+            raise GateError("工作区有没提交的改动：只给提交过的源码出结果")
+        commit = self.git("rev-parse", "HEAD")
+        path = substitute_path(self.root, commit)
+        path.unlink(missing_ok=True)
+        for apk in self.apks:
+            if not apk.is_file():
+                raise GateError(f"没有安装包 {apk}")
+        self.step("smoke", self.smoke)
+        self.step("lint", self.lint)
+        self.step("scripts", self.script_tests)
+        self.step("unit", self.unit)
+        self.step("native", self.native)
+        self.step("learning", self.learning)
+        if self.git("rev-parse", "HEAD") != commit or self.uncommitted():
+            raise GateError("检查的过程中源码变了，结果作废，重跑")
+        passed = all(s["status"] == "passed" for s in self.steps.values())
+        self.steps["latency"] = {"status": "not-run", "detail": "没有测试设备；模拟器的延迟和平板不可比"}
+        result = {"kind": SUBSTITUTE_KIND, "commit": commit, "substitutePassed": passed,
+                  "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "serial": self.serial,
+                  "note": "模拟器上的替代检查，没有在真机上跑过，不能当发版回执；安装包是给模拟器编的，不是要发的那个文件",
+                  "firstStartSeconds": getattr(self, "first_start", None),
+                  "steps": self.steps, "smokedOnEmulator": self.smoked}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        return result
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--serial", required=True, help="测试设备（不能是他自己在用的手机）")
@@ -396,7 +465,18 @@ def main(argv=None) -> int:
     ap.add_argument("--latency-driver", type=Path, default=os.environ.get("CYIME_LATENCY_DRIVER")
                     or ROOT / "tools/latency/latency_drive.py",
                     help="在设备上打字录延迟的脚本（默认读 CYIME_LATENCY_DRIVER，再就是 tools/latency/latency_drive.py）")
+    ap.add_argument("--emulator-substitute", action="store_true",
+                    help="没有测试设备时在模拟器上做替代检查；结果不是发版回执")
     a = ap.parse_args(argv)
+    if a.emulator_substitute:
+        try:
+            result = EmulatorGate(ROOT, a.serial, [p.resolve() for p in a.apk], adb=a.adb).run()
+        except GateError as exc:
+            print(f"[P0] 替代检查没跑完：{exc}", file=sys.stderr)
+            return 2
+        print(f"[P0] 模拟器替代检查{'通过' if result['substitutePassed'] else '没过'}（不是发版回执，没测延迟），"
+              f"结果 {substitute_path(ROOT, result['commit']).relative_to(ROOT)}")
+        return 0 if result["substitutePassed"] else 1
     try:
         receipt = Gate(ROOT, a.serial, [p.resolve() for p in a.apk], adb=a.adb,
                        latency_driver=Path(a.latency_driver).resolve()).run()

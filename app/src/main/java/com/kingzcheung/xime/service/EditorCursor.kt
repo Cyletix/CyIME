@@ -472,7 +472,9 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     private fun hostKeepsDirection(ic: InputConnection, extracted: ExtractedText): Boolean {
         if (extracted.selectionStart > extracted.selectionEnd) return true
         if (reverseIgnored) return false
-        val kept = runCatching { ic.setSelection(anchor!!, active!!) }.getOrDefault(false) && freshSnapshot(ic)?.let {
+        val fixed = anchor ?: return false
+        val moving = active ?: return false
+        val kept = runCatching { ic.setSelection(fixed, moving) }.getOrDefault(false) && freshSnapshot(ic)?.let {
             it.startOffset + it.selectionStart == anchor && it.startOffset + it.selectionEnd == active
         } == true
         if (!kept) reverseIgnored = true

@@ -226,8 +226,8 @@ object BackupManager {
         fun isUserDb(name: String) = !name.startsWith(META_PREFIX) && name.substringBefore('/').endsWith(".userdb") && '/' in name
         val (databases, others) = files.partition { isUserDb(it.first) }
         var folder = 0
-        val copied = databases.groupBy({ it.first.substringBeforeLast('/') }, { it.second.parentFile!! }).flatMap { (prefix, dirs) ->
-            val source = dirs.first()
+        val copied = databases.groupBy { it.first.substringBeforeLast('/') }.flatMap { (prefix, entries) ->
+            val source = entries.firstOrNull()?.second?.parentFile ?: throw java.io.IOException("找不到选词记录 $prefix")
             fun state() = source.listFiles().orEmpty().filter { it.isFile && isRimePersonalFile("$prefix/${it.name}") }
                 .associate { it.name to if (it.name.endsWith(".log")) null else it.length() to it.lastModified() }
             val target = File(temp, "${folder++}")
