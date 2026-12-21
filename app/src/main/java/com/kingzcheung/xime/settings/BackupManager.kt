@@ -353,8 +353,16 @@ object BackupManager {
     fun exportTo(context: Context, uri: Uri, includePersonal: Boolean, includeClipboardHistory: Boolean = false): Result<Int> = runCatching {
         val clipboard = clipboardBackupJson(context, includeClipboardHistory)
         val typingStats = typingStatsBackupText(context)
-        val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("无法写入所选位置")
-        output.use { writeLocalBackup(context, it, includePersonal, clipboard, typingStats) }
+        // 先在本机写完整，再动用户选的文件：选的常是上一份备份，边做边写时中途失败，旧的那份也毁了。
+        val archive = File.createTempFile("backup-", ".zip", context.cacheDir)
+        try {
+            val count = archive.outputStream().buffered().use { writeLocalBackup(context, it, includePersonal, clipboard, typingStats) }
+            val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("无法写入所选位置")
+            output.use { out -> archive.inputStream().use { it.copyTo(out) } }
+            count
+        } finally {
+            archive.delete()
+        }
     }.onFailure { Log.e(TAG, "exportTo failed", it) }
 
     /** 备份包字节，内容和「导出备份」一样（WebDAV 上传用）。 */
