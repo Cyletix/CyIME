@@ -5307,6 +5307,11 @@ CyIME 隐私策略	CyIME Privacy Policy
 字形辅助	Shape assist
 声调辅助	Tone assist
 引导入口	Guide triggers
+引导后筛哪个字	Character filtered after the guide key
+第一个字	First
+最后一个字	Last
+整串拼音打完再筛，候选只留词和单字；选一个就清空辅助码，接着筛下一个字	Filter after typing all the pinyin; only words and single characters are listed, and each pick clears the code so you can filter the next character
+筛刚打完的那个字，整句照样出；收起后接着打拼音	Filters the character you just typed; whole sentences still appear, and you go on typing pinyin afterwards
 笔画筛选	Stroke filter
 键盘滑动筛笔画	Keyboard swipe stroke filter
 声调筛选	Tone filter

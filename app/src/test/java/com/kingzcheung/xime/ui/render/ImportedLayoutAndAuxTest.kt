@@ -67,6 +67,26 @@ class ImportedLayoutAndAuxTest {
         assertEquals("flypy", prefs.getString(SpellingPatches.AUX_CODE_KEY, null))
     }
 
+    /** 12-22 他：引导后筛最后一个字（默认）或第一个字（1.15.109 的筛法），二选一。 */
+    @Test fun guideFiltersTheLastOrTheFirstCharacter() {
+        val app = rule.activity.application
+        val prefs = SettingsPreferences.getPrefsPublic(app)
+        prefs.edit().putString(SpellingPatches.AUX_CODE_KEY, "flypy").remove(AuxCodeController.FROM_FIRST_KEY).commit()
+        KeysConfigHelper.loadConfig(app)
+        KeyboardThemes.initFromConfig(app)
+        AppFonts.initialize(app)
+        rule.setContent { XimeTheme(darkTheme = false) { AuxCodeSettingsContent {} } }
+        rule.onNodeWithText("引导后筛哪个字").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("筛刚打完的那个字，整句照样出；收起后接着打拼音").assertIsDisplayed()
+        shot("guide-last-character")
+        rule.onNodeWithText("第一个字").performScrollTo().performClick()
+        rule.onNodeWithText("整串拼音打完再筛，候选只留词和单字；选一个就清空辅助码，接着筛下一个字").performScrollTo().assertIsDisplayed()
+        assertTrue(prefs.getBoolean(AuxCodeController.FROM_FIRST_KEY, false))
+        shot("guide-first-character")
+        rule.onNodeWithText("最后一个字").performScrollTo().performClick()
+        assertFalse(prefs.getBoolean(AuxCodeController.FROM_FIRST_KEY, true))
+    }
+
     @Test @Config(qualifiers = "w1024dp-h640dp-mdpi")
     fun tabletExpandedStrokeRowAlignsFiveKeysAndShowsStrokesInPinyinBar() {
         val app = rule.activity.application
