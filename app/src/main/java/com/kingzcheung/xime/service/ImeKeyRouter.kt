@@ -4535,7 +4535,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val ui = service.uiState.value
         // 忘之前问引擎这条是不是它现拼的整句（不是按字数猜），没学习记录时提示才说得准。
         val sentence = service.rimeEngine.firstSentenceWords(target.text) != null
-        // 动手前留底，删掉后 3 秒内能撤销（12-07）；底没留成照样删，只是不出「撤销」。
+        // 动手前留底，删掉后 2 秒内能撤销（12-07 定 3 秒，12-21 缩短）；底没留成照样删，只是不出「撤销」。
         val outcome = if (com.kingzcheung.xime.settings.LayoutFeatures.supports(
                 com.kingzcheung.xime.settings.LayoutFeature.FORGET_UNDO, ui.inputProfile))
             service.rimeEngine.forgetCandidateUndoable(
@@ -4573,7 +4573,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
     }
 
-    /** 左右滑走「已忘记…」那一行（12-11）：只收起提示，和 3 秒到时、按键收起同一条路。 */
+    /** 左右滑走「已忘记…」那一行（12-11）：只收起提示，和到时、按键收起同一条路。 */
     internal fun dismissForgetUndo() = forgetUndo.dismiss()
 
     private fun refreshAfterForget(schemaId: String) {
@@ -4769,11 +4769,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     internal fun showForgetResult(text: String, result: Int, sentence: Boolean = false) {
-        val message = forgetMessage(text, result, sentence)
-        forgetUndo.notice(message)
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            android.widget.Toast.makeText(service, message, android.widget.Toast.LENGTH_SHORT).show()
-        }
+        // 只在键盘顶上那一行说（实体键盘候选窗同样显示这一行）；不再另弹系统 Toast：
+        // 同一句话出现两遍，Toast 还压在应用上多留两秒（12-21 群友：提示停太久）。
+        forgetUndo.notice(forgetMessage(text, result, sentence))
     }
 
     /**
