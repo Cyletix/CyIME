@@ -1955,6 +1955,7 @@ class RimeEngine {
     private external fun nativeT9Forget(text: String, pinyin: String): Boolean
     private external fun nativeUnlearn(rows: String): Int
     private external fun nativeLearn(rows: String): Int
+    private external fun nativeLearnContext(rows: String): Int
     private external fun nativeExportUserDict(file: String): Boolean
     private external fun nativeExportUserDictForUndo(file: String): Boolean
     private external fun nativeRestoreUserDict(file: String): Int
@@ -2202,6 +2203,18 @@ class RimeEngine {
         if (!isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked -1
         candidateRevision.incrementAndGet()
         nativeLearn(rows)
+    }
+
+    /**
+     * 联想记下的「上一个词 → 下一个词」数进打字按「前面的字」记的学习里（rows "前面的字<TAB>词<TAB>次数"，次数多的
+     * 在前），见 [com.kingzcheung.xime.association.TypedPhrasePlaces]。返回数了几行；-1 是现在数不了（没有会话、
+     * 当前方案不按前面的字记、词库在维护）。
+     */
+    @androidx.annotation.WorkerThread
+    fun learnContext(rows: String): Int = locked {
+        if (!isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked -1
+        candidateRevision.incrementAndGet()
+        nativeLearnContext(rows)
     }
 
     /**

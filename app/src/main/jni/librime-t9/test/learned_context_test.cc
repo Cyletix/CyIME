@@ -3,6 +3,7 @@
 #include <cmath>
 #include <string>
 #include "learned_context.h"
+#include "context_brought.h"
 
 #include <fstream>
 #include <sstream>
@@ -333,5 +334,45 @@ TEST(LearnedContext, NineKeysCountAndReadIt) {
   const std::string nine = ReadAll(jni + "/../../../../app/src/main/assets/rime_chinese/t9_pinyin.schema.yaml");
   ASSERT_FALSE(nine.empty());
   EXPECT_NE(nine.find("\n  learned_context: true\n"), std::string::npos);
+}
+
+// 2026-12-21, 待办 A144 (context_brought.h): what was typed before places were kept (the association's record of
+// which word was committed after which) is counted once, most typed first, and opens no more than half the places.
+TEST(LearnedContext, WhatWasTypedBeforeOpensHalfThePlacesAtMost) {
+  LearnedContext learned;
+  EXPECT_EQ(cyime::ContextOpens(learned, "明天"), 2u);
+  learned.Add("明天", "开会", cyime::kAccepted, 1);
+  EXPECT_EQ(cyime::ContextOpens(learned, "明天"), 0u);
+  EXPECT_EQ(cyime::ContextOpens(learned, "今天"), 1u) << "after 天 is open already, after 今天 is not";
+  const std::string unknown(1, cyime::kUnknownBefore);
+  EXPECT_EQ(cyime::ContextOpens(learned, unknown + "天"), 0u);
+  EXPECT_EQ(cyime::ContextOpens(learned, unknown + "地"), 1u) << "one character known: one place, none for two";
+  EXPECT_EQ(cyime::ContextOpens(learned, unknown), 0u);
+  EXPECT_EQ(cyime::kContextBrought * 2, cyime::kContextPlaces) << "as many again typed before the first is dropped";
+
+  // Rows after different characters until the half is full; then only rows at places open already.
+  size_t counted = 0;
+  for (size_t i = 0; i < cyime::kContextPlaces; ++i) {
+    std::string before = "\xE4\xB8\x80\xE5\xA4\xA7";  // 一大: both characters vary
+    before[2] = static_cast<char>(0x80 + i % 64);
+    before[1] = static_cast<char>(0xB8 + (i / 64) % 8);
+    before[5] = static_cast<char>(0x80 + (i / 512) % 64);
+    if (!cyime::ContextBrings(learned, before)) continue;
+    learned.Add(before, "好", cyime::kAccepted, 1);
+    ++counted;
+  }
+  EXPECT_LE(learned.size(), cyime::kContextBrought);
+  EXPECT_GE(learned.size() + 2, cyime::kContextBrought) << "the half is used";
+  EXPECT_LT(counted, cyime::kContextPlaces);
+  EXPECT_TRUE(cyime::ContextBrings(learned, "明天")) << "a place open already still counts";
+  EXPECT_FALSE(cyime::ContextBrings(learned, "\xE9\xBE\x99\xE9\xBE\x9F")) << "龙龟: two new places, past the half";
+
+  // The engine's entry (RimeEngine.learnContext): each time counts as a word taken as offered.
+  const std::string jni = std::string(CYIME_RIME_PATCH).substr(0, std::string(CYIME_RIME_PATCH).rfind("/cmake/"));
+  const std::string entry = ReadAll(jni + "/librime_jni/rime_jni.cc");
+  ASSERT_FALSE(entry.empty());
+  EXPECT_NE(entry.find("if (!cyime::ContextBrings(*places, before)) continue;"), std::string::npos);
+  EXPECT_NE(entry.find("times * cyime::kAccepted);"), std::string::npos);
+  EXPECT_NE(entry.find("Java_com_kingzcheung_xime_rime_RimeEngine_nativeLearnContext"), std::string::npos);
 }
 #endif  // CYIME_RIME_PATCH
