@@ -60,6 +60,43 @@ class PeerAddressesTest {
         assertEquals(listOf(office), PeerAddresses().apply { load(saves.last()) }.others("tablet", ""))
     }
 
+    /** 组网软件的地址（#1234）：排在局域网后面试，连通了也不挤掉局域网的，电脑关了开关就忘掉。 */
+    @Test fun overlayAddressesAreTriedLastAndForgottenWhenSwitchedOff() {
+        val tailscale = "https://100.101.102.103:18740"
+        val zerotier = "https://10.147.17.5:18740"
+        val saves = mutableListOf<String>()
+        val book = PeerAddresses(saves::add)
+        book.connected("pc", home)
+        book.overlay("pc", org.json.JSONArray(listOf(tailscale, zerotier, "https://8.8.8.8:18740", "http://100.101.102.103:18740")))
+        assertEquals(listOf(home, tailscale, zerotier), book.others("pc", office))
+        assertTrue(book.isOverlay("pc", tailscale) && !book.isOverlay("pc", home))
+        book.connected("pc", tailscale); book.connected("pc", zerotier)
+        assertEquals(listOf(home, zerotier), book.others("pc", tailscale))
+        val count = saves.size
+        book.overlay("pc", org.json.JSONArray(listOf(tailscale, zerotier)))
+        assertEquals("没变就不存", count, saves.size)
+        assertEquals(listOf(home, tailscale, zerotier), PeerAddresses().apply { load(saves.last()) }.others("pc", office))
+        book.overlay("pc", null)
+        assertEquals(listOf(home), book.others("pc", office))
+        assertEquals(listOf(home), PeerAddresses().apply { load(saves.last()) }.others("pc", office))
+        book.overlay("pc", org.json.JSONArray(listOf(tailscale)))
+        book.keep(emptySet())
+        assertTrue(book.others("pc", "").isEmpty())
+    }
+
+    /** 100.64.0.0/10 只在已配对的连接里放行；二维码、自动发现用的 localOrigin 照旧拒绝。 */
+    @Test fun sharedRangeIsOnlyForPairedPeers() {
+        for (ok in listOf("https://100.64.0.1:18740", "https://100.127.255.254:18740", home))
+            assertEquals(ok, WindowsPairingProtocol.peerOrigin(ok))
+        for (bad in listOf("https://100.63.0.1:18740", "https://100.128.0.1:18740", "https://8.8.8.8:18740", "https://pc.tailnet.ts.net:18740"))
+            assertTrue(bad, runCatching { WindowsPairingProtocol.peerOrigin(bad) }.isFailure)
+        assertTrue(runCatching { WindowsPairingProtocol.localOrigin("https://100.64.0.1:18740") }.isFailure)
+        // 二维码、自动发现、扫码记下的地址里混进来也不算数。
+        val book = PeerAddresses()
+        book.offered("pc", listOf("https://100.64.0.1:18740", home))
+        assertEquals(listOf(home), book.others("pc", office))
+    }
+
     @Test fun picksTheFirstThatAnswersWithoutWaitingOneByOne() = runBlocking {
         val started = System.nanoTime()
         val found = PeerAddresses.firstReachable(listOf("a", "b", "c")) { delay(300); it != "a" }

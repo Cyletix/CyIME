@@ -127,7 +127,7 @@ object WindowsDevices {
         startMonitor(); reconnect.trySend(Unit); onCatchUp?.invoke()
     }
     private fun peerFrom(json: JSONObject) = WindowsPeer(json.getString("id"), json.getString("name"),
-        WindowsPairingProtocol.localOrigin(json.getString("origin")),
+        WindowsPairingProtocol.peerOrigin(json.getString("origin")), // 上次可能停在组网地址上
         WindowsPairingProtocol.fingerprint(json.getString("fingerprint")), json.getString("token"), json.optString("client_id"))
     private fun savedNames() = _saved.value.joinToString("、") { it.name }
     /** Replace one saved record in place (address refresh or rename) without changing trust. */
@@ -323,7 +323,9 @@ object WindowsDevices {
     /** Make sure [peer] pushes to this device; an older one that cannot is polled instead. */
     private suspend fun evaluate(peer: WindowsPeer, status: JSONObject?) {
         if (status == null) return
-        val ready = status.optBoolean("push") && registerIfNeeded(peer, status) && !status.optBoolean("push_failed")
+        addresses.overlay(peer.id, status.optJSONArray("overlay"))
+        // 走组网时电脑推不过来（它只往局域网地址推）：由手机来取，也不拿组网地址去登记。
+        val ready = !addresses.isOverlay(peer.id, peer.origin) && status.optBoolean("push") && registerIfNeeded(peer, status) && !status.optBoolean("push_failed")
         pushReady[peer.id] = ready
         updatePolling()
     }
