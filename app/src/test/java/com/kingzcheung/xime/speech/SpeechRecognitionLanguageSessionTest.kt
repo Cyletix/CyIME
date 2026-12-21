@@ -250,7 +250,7 @@ class SpeechRecognitionLanguageSessionTest {
         f.manager.startRecognition()
         f.session()
         val dead = f.microphones.single()
-        repeat(10) { dead.feed(0) }
+        repeat(30) { dead.feed(0) }
         f.await { f.microphones.size == 2 && f.microphones[1].starts.get() == 1 }
         assertTrue("旧的先放开", dead.released.get())
         val next = f.microphones[1]
@@ -275,7 +275,7 @@ class SpeechRecognitionLanguageSessionTest {
         f.manager.noticeCallback = { notices += it }
         f.manager.startRecognition()
         f.session()
-        repeat(10) { f.microphones.single().feed(0) }
+        repeat(30) { f.microphones.single().feed(0) }
         f.await { f.microphones.size == 2 }
         repeat(40) { f.microphones[1].feed(0) }
         f.await { f.microphones[1].reads.get() == 40 }

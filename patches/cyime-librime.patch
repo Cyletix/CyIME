@@ -6558,7 +6558,7 @@ index a2161c6d..04bf8567 100644
      }
    }
 diff --git a/src/rime/gear/table_translator.cc b/src/rime/gear/table_translator.cc
-index 67bc2292..af9b9c02 100644
+index 67bc2292..8e544c24 100644
 --- a/src/rime/gear/table_translator.cc
 +++ b/src/rime/gear/table_translator.cc
 @@ -76,6 +76,12 @@ an<Candidate> TableTranslation::Peek() {
@@ -6591,16 +6591,35 @@ index 67bc2292..af9b9c02 100644
    FetchUserPhrases(translator) || FetchMoreUserPhrases();
    FetchMoreTableEntries();
    CheckEmpty();
-@@ -177,6 +186,8 @@ bool LazyTableTranslation::FetchMoreUserPhrases() {
+@@ -175,14 +184,19 @@ bool LazyTableTranslation::FetchUserPhrases(TableTranslator* translator) {
+ bool LazyTableTranslation::FetchMoreUserPhrases() {
+   if (!user_dict_ || user_dict_limit_ == 0)
      return false;
-   size_t count = user_dict_->LookupWords(&uter_, input_, true, user_dict_limit_,
-                                          &user_dict_key_);
-+  if (max_completion_ >= 0)
-+    uter_.AddFilter([max = max_completion_](an<DictEntry> e) { return e && e->remaining_code_length <= max; });
-   if (count < user_dict_limit_) {
-     DLOG(INFO) << "all user dict entries obtained.";
-     user_dict_limit_ = 0;  // no more try
-@@ -201,6 +212,8 @@ bool LazyTableTranslation::FetchMoreTableEntries() {
+-  size_t count = user_dict_->LookupWords(&uter_, input_, true, user_dict_limit_,
+-                                         &user_dict_key_);
+-  if (count < user_dict_limit_) {
+-    DLOG(INFO) << "all user dict entries obtained.";
+-    user_dict_limit_ = 0;  // no more try
+-  } else {
+-    user_dict_limit_ *= kExpandingFactor;
+-  }
++  do {
++    size_t count = user_dict_->LookupWords(&uter_, input_, true, user_dict_limit_,
++                                           &user_dict_key_);
++    if (max_completion_ >= 0)
++      uter_.AddFilter([max = max_completion_](an<DictEntry> e) { return e && e->remaining_code_length <= max; });
++    if (count < user_dict_limit_) {
++      DLOG(INFO) << "all user dict entries obtained.";
++      user_dict_limit_ = 0;  // no more try
++    } else {
++      user_dict_limit_ *= kExpandingFactor;
++    }
++    // CyIME: a batch of learned words only, all filtered out: the learned characters are further on.
++  } while (max_completion_ >= 0 && uter_.exhausted() && user_dict_limit_ > 0);
+   return !uter_.exhausted();
+ }
+ 
+@@ -201,6 +215,8 @@ bool LazyTableTranslation::FetchMoreTableEntries() {
    }
    if (more.entry_count() > previous_entry_count) {
      more.Skip(previous_entry_count);
@@ -6609,7 +6628,7 @@ index 67bc2292..af9b9c02 100644
      iter_ = std::move(more);
    }
    return true;
-@@ -223,6 +236,7 @@ TableTranslator::TableTranslator(const Ticket& ticket)
+@@ -223,6 +239,7 @@ TableTranslator::TableTranslator(const Ticket& ticket)
                      &encode_commit_history_);
      config->GetInt(name_space_ + "/max_phrase_length", &max_phrase_length_);
      config->GetInt(name_space_ + "/max_homographs", &max_homographs_);
@@ -6617,7 +6636,7 @@ index 67bc2292..af9b9c02 100644
      if (enable_sentence_ || sentence_over_completion_ ||
          contextual_suggestions_) {
        poet_.reset(new Poet(language(), config, Poet::LeftAssociateCompare));
-@@ -257,8 +271,15 @@ an<Translation> TableTranslator::Query(const string& input,
+@@ -257,8 +274,15 @@ an<Translation> TableTranslator::Query(const string& input,
    string code = input;
    boost::trim_right_if(code, boost::is_any_of(delimiters_));
  
@@ -6634,7 +6653,7 @@ index 67bc2292..af9b9c02 100644
      translation = Cached<LazyTableTranslation>(this, code, segment.start,
                                                 segment.start + input.length(),
                                                 preedit, enable_user_dict);
-@@ -293,6 +314,9 @@ an<Translation> TableTranslator::Query(const string& input,
+@@ -293,6 +317,9 @@ an<Translation> TableTranslator::Query(const string& input,
    if (enable_sentence_ && !translation) {
      translation = MakeSentence(input, segment.start,
                                 /* include_prefix_phrases = */ true);

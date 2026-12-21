@@ -8,7 +8,8 @@ package com.kingzcheung.xime.speech
  *
  * 真麦克风再安静也有底噪，所以只看「一个采样都不为 0」：
  * - 系统说这段录音被静音了：0.2 秒就换（[Step.RETAKE]：重新开麦，说明这段录音不能分给别人）；
- * - 系统没说：从开麦起整整 1 秒全是 0 才换（有的手机降噪后安静时也会给 0，听到过声音的就不算）。
+ * - 系统没说：从开麦起一直全是 0 才换。录音指到了车机、蓝牙这类麦克风时等 1 秒；用的就是手机自己的或插线的，
+ *   或者刚打开蓝牙耳机（通话声道要一会儿才接通）时等 3 秒——有的手机降噪后安静时也会给 0，听到过声音的就不算。
  * 一次听写只换一回；换了还是没有声音，提示一次（[Step.WARN]），录音不停。
  * 通话时麦克风归通话，不去抢，只提示。
  */
@@ -23,9 +24,9 @@ internal class SilentMicWatch {
     private var warned = false
 
     /**
-     * 每读到一块调一次。[silenced]、[inCall] 要问系统，只在全是 0 够久时才调用。
+     * 每读到一块调一次。[silenced]、[inCall]、[patient]（多等一会儿）要问系统，只在全是 0 够久时才调用。
      */
-    fun next(allZero: Boolean, ms: Int, silenced: () -> Boolean, inCall: () -> Boolean): Step {
+    fun next(allZero: Boolean, ms: Int, silenced: () -> Boolean, inCall: () -> Boolean, patient: () -> Boolean): Step {
         if (!allZero) {
             zeroMs = 0
             heard = true
@@ -35,7 +36,7 @@ internal class SilentMicWatch {
         zeroMs += ms
         if (zeroMs < SILENCED_MS) return Step.NONE
         val taken = silenced()
-        val dead = !heard && zeroMs >= (if (retaken) DEAD_AFTER_RETAKE_MS else DEAD_MS)
+        val dead = !heard && zeroMs >= DEAD_MS && (zeroMs >= PATIENT_MS || !retaken && !patient())
         if (!taken && !dead) return Step.NONE
         if (!retaken && !inCall()) {
             retaken = true
@@ -52,8 +53,8 @@ internal class SilentMicWatch {
     companion object {
         const val SILENCED_MS = 200
         const val DEAD_MS = 1000
-        /** 换过一次还是全 0：多等一会儿再提示，免得开口前的安静也提示。 */
-        const val DEAD_AFTER_RETAKE_MS = 2000
+        /** 麦克风看着没问题，或者已经换过一次：多等一会儿，免得把开口前的安静当成坏了。 */
+        const val PATIENT_MS = 3000
 
         fun allZero(buffer: ShortArray, count: Int): Boolean {
             for (i in 0 until count) if (buffer[i].toInt() != 0) return false

@@ -28,7 +28,25 @@ void Expect(RimeSessionId session, const char* code, const std::string& wanted) 
   }
 }
 
-void Schema(const std::filesystem::path& root, const std::string& id, const char* extra) {
+void Commit(RimeSessionId session, const char* code, const std::string& word) {
+  api->clear_composition(session);
+  for (const char* key = code; *key; ++key) api->process_key(session, *key, 0);
+  int place = 0, found = -1;
+  RimeCandidateListIterator it = {0};
+  if (api->candidate_list_begin(session, &it)) {
+    for (; found < 0 && api->candidate_list_next(&it); ++place) if (word == it.candidate.text) found = place;
+    api->candidate_list_end(&it);
+  }
+  RIME_STRUCT(RimeCommit, commit);
+  if (found < 0 || !api->select_candidate(session, found) || !api->get_commit(session, &commit)) {
+    std::printf("%s 没能上屏「%s」\n", code, word.c_str());
+    ++failures;
+  } else {
+    api->free_commit(&commit);
+  }
+}
+
+void Schema(const std::filesystem::path& root, const std::string& id, const char* extra, bool learn = false) {
   std::ofstream(root / (id + ".schema.yaml")) << "schema: {schema_id: " << id << ", name: " << id << R"(, version: '1'}
 engine:
   processors: [speller, selector, express_editor]
@@ -38,9 +56,8 @@ engine:
 speller: {alphabet: abcdefghijklmnopqrstuvwxyz}
 translator:
   dictionary: words
-  enable_user_dict: false
   enable_sentence: true
-)" << extra;
+  enable_user_dict: )" << (learn ? "true" : "false") << "\n" << extra;
 }
 }  // namespace
 
@@ -48,11 +65,13 @@ int main(int argc, char** argv) {
   if (argc != 2 || !std::filesystem::create_directory(argv[1])) return 1;
   const auto root = std::filesystem::absolute(argv[1]);
   std::filesystem::create_directory(root / "user");
-  std::ofstream(root / "default.yaml") << "config_version: '1'\nschema_list:\n  - schema: quick\n  - schema: plain\n";
+  std::ofstream(root / "default.yaml") << "config_version: '1'\nschema_list:\n  - schema: quick\n  - schema: plain\n  - schema: learn\n";
   Schema(root, "quick", "  single_code_length: 2\n");
   Schema(root, "plain", "");
+  Schema(root, "learn", "  single_code_length: 2\n", true);
   // 我 的 hi，们 on，们的另一种写法 os；说明 yuab；日 a，明 ab。
-  std::ofstream(root / "words.dict.yaml") << R"(---
+  std::ofstream table(root / "words.dict.yaml");
+  table << R"(---
 name: words
 version: '1'
 sort: by_weight
@@ -66,6 +85,9 @@ encoder:
 
 )" << "的\thi\t900\n我\thi\t800\n们\tos\t500\n人\to\t700\n说\tyu\t300\n就\tyu\t400\n日\ta\t600\n明\tab\t200\n月\tb\t100\n"
       << "我们\t\t90\n说明\t\t30\n说明的\t\t20\n";
+  // 二十个编码排在 hi 前面的词：haaa、haab……
+  for (int i = 0; i < 20; ++i) table << "词" << i << "\tha" << char('a' + i / 10) << char('a' + i % 10) << "\t1\n";
+  table.close();
   api = rime_get_api();
   const auto shared = root.string(), user = (root / "user").string();
   RIME_STRUCT(RimeTraits, traits);
@@ -87,6 +109,13 @@ encoder:
   if (!api->select_schema(session, "plain")) return 3;
   Expect(session, "hios", "我们");           // 没写这个设置的方案：照旧
   Expect(session, "hi", "的 我 我们");
+  // 学过的词多了，打一码时学过的字照样提前：用户词库一次只读十条，头十条全是词也要接着读。
+  if (!api->select_schema(session, "learn")) return 3;
+  for (int i = 0; i < 3; ++i) Commit(session, "hi", "我");
+  Expect(session, "h", "我 的");
+  for (int i = 0; i < 20; ++i)
+    Commit(session, (std::string("ha") + char('a' + i / 10) + char('a' + i % 10)).c_str(), "词" + std::to_string(i));
+  Expect(session, "h", "我 的");
   api->destroy_session(session);
   api->finalize();
   return failures ? 2 : 0;
