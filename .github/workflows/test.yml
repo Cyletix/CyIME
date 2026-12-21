@@ -78,7 +78,7 @@ jobs:
           git config core.fileMode false
           chmod +x gradlew
           ./gradlew downloadOnnx --no-daemon
-          ./gradlew :app:assembleRelease -I scripts/emulator-release-abi.gradle --no-daemon
+          ./gradlew :app:assembleRelease -I scripts/emulator-release-abi.gradle -Pcyime.emulatorCheck=true --no-daemon
           keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storepass throwaway -keypass throwaway \
             -alias throwaway -keyalg RSA -keysize 2048 -validity 2 -dname "CN=CyIME emulator check"
           mkdir -p "$RUNNER_TEMP/apk"
