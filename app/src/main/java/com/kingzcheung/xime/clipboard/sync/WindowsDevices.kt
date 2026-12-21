@@ -72,6 +72,10 @@ object WindowsDevices {
     private var resolver: Job? = null
     private var pairing: Job? = null
     private var persisted: List<WindowsPeer>? = null
+    /** 每台设备连通过的几个地址。存不下不影响连接，下次连通再记。 */
+    private val addresses = PeerAddresses { text ->
+        runCatching { prefs.edit().putString("addresses", SecureValueCipher.encrypt(text)).apply() }
+    }
     private var activeFailures = 0
     private var settingsUsers = 0
     /** 键盘正在显示。收起后不在后台找电脑、查连接。 */
@@ -101,6 +105,8 @@ object WindowsDevices {
             persisted = _saved.value
             if (_saved.value.isNotEmpty()) _status.value = "已配对 ${savedNames()}，同网自动重连"
         } catch (_: Exception) { _status.value = "配对凭据无法读取，请重新配对；原记录已保留" }
+        // 地址记录坏了当没有，不影响配对。
+        runCatching { addresses.load(prefs.getString("addresses", null)?.let(SecureValueCipher::decrypt)) }
         // 只记一个“该报到了”，不连网：等键盘弹出时再连。
         runCatching {
             ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
@@ -219,6 +225,7 @@ object WindowsDevices {
         if (monitor?.isActive == true) return
         monitor = scope.launch {
             var failures = 0
+            var movedPeer: String? = null
             while (isActive) {
                 val wait = if (failures == 0) null else CHECK_RETRIES.getOrNull(failures - 1)
                 if (wait == null) reconnect.receive() else withTimeoutOrNull(wait) { reconnect.receive() }
@@ -226,6 +233,14 @@ object WindowsDevices {
                 val peer = _paired.value
                 if (peer != null) {
                     val failure = transport.testConnection()
+                    if (failure == null) movedPeer = null
+                    // 换了地方、网络又屏蔽自动发现：先试这台电脑以前连通过的地址。连通前只换一次，不来回跳。
+                    else if (movedPeer != peer.id && _paired.value == peer && moveToKnownAddress(peer)) {
+                        movedPeer = peer.id
+                        _status.value = "正在连接 ${peer.name}…"
+                        reconnect.trySend(Unit); onCatchUp?.invoke()
+                        continue
+                    }
                     if (_paired.value == peer) {
                         failures = if (failure == null) 0 else failures + 1
                         activeFailures = failures
@@ -262,6 +277,20 @@ object WindowsDevices {
         }
     }
 
+    /** [peer] 当前地址连不上：同时试它以前连通过的地址，有一个通就换过去。 */
+    private suspend fun moveToKnownAddress(peer: WindowsPeer): Boolean {
+        val origin = PeerAddresses.firstReachable(addresses.others(peer.id, peer.origin)) { answers(peer.copy(origin = it)) } ?: return false
+        // 试的这几秒里可能取消了配对、重新配对，或自动发现已经换了地址：以那边为准。
+        if (_saved.value.none { it == peer }) return false
+        updateSaved(peer.copy(origin = origin))
+        return true
+    }
+
+    private suspend fun answers(peer: WindowsPeer): Boolean = try {
+        val (code, body) = withContext(Dispatchers.IO) { WindowsSecureTransport.request(peer, "/api/status", null, true) }
+        code == 200 && body?.optInt("v") == 2
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+
     /** The saved devices other than the active one: are they there, and do they push to this one. */
     private suspend fun checkOthers() {
         val active = _paired.value?.id
@@ -270,7 +299,7 @@ object WindowsDevices {
         val results = coroutineScope { others.map { peer -> async { peer to transport.status(peer) } }.awaitAll() }
         for ((peer, status) in results) {
             _reachable.value = _reachable.value + (peer.id to (status != null))
-            if (status != null) evaluate(peer, status)
+            if (status != null) { addresses.connected(peer.id, peer.origin); evaluate(peer, status) }
         }
         runCatching { persist(_saved.value) } // Keep addresses found by discovery.
     }
@@ -460,6 +489,8 @@ object WindowsDevices {
                         check(response.first == 201) { "二维码过期或配对失败（${response.first}），请刷新电脑二维码" }
                         // Scanning the user's computer supplies the pin and secret out of band.
                         commitPairing(WindowsPairingProtocol.received(peer, requireNotNull(response.second)))
+                        addresses.connected(peer.id, peer.origin)
+                        addresses.offered(peer.id, (0 until endpoints.length()).map { endpoints.getString(it) })
                         return@launch
                     } catch (e: CancellationException) { throw e } catch (e: Exception) { failure = e }
                 }
@@ -502,6 +533,7 @@ object WindowsDevices {
     }
     /** The last connected device moves to the front, so it is tried first next time. */
     private fun markConnected(peer: WindowsPeer) {
+        addresses.connected(peer.id, peer.origin)
         val ordered = listOf(peer) + _saved.value.filterNot { it.id == peer.id }
         persist(ordered)
         _saved.value = ordered
@@ -509,10 +541,7 @@ object WindowsDevices {
     /** Test the other saved devices once; the first that answers becomes the active one. */
     private suspend fun switchToReachable(failed: WindowsPeer): WindowsPeer? {
         for (other in _saved.value.filterNot { it.id == failed.id }) {
-            val ok = runCatching {
-                val (code, body) = withContext(Dispatchers.IO) { WindowsSecureTransport.request(other, "/api/status", null, true) }
-                code == 200 && body?.optInt("v") == 2
-            }.getOrDefault(false)
+            val ok = answers(other) || moveToKnownAddress(other)
             _reachable.value = _reachable.value + (other.id to ok)
             if (ok && _paired.value == failed) {
                 _paired.value = _saved.value.firstOrNull { it.id == other.id } ?: other
@@ -535,6 +564,7 @@ object WindowsDevices {
         if (remaining.isEmpty()) { forget(); return }
         persist(remaining)
         _saved.value = remaining
+        addresses.keep(remaining.mapTo(HashSet()) { it.id })
         _reachable.value = _reachable.value - peer.id
         pushReady.remove(peer.id); updatePolling()
         if (_paired.value?.id == peer.id) { _paired.value = remaining.first(); activeFailures = 0; reconnect.trySend(Unit) }
@@ -551,7 +581,8 @@ object WindowsDevices {
         stop(); _paired.value = null; _saved.value = emptyList(); _reachable.value = emptyMap(); persisted = null
         _failureHint.value = null
         pushReady.clear(); updatePolling()
-        prefs.edit().remove("peer").remove("peers").apply()
+        addresses.keep(emptySet())
+        prefs.edit().remove("peer").remove("peers").remove("addresses").apply()
         _status.value = "已断开，请在对方设备列表移除此手机以撤销授权"
         if (settingsUsers > 0) start()
     }
