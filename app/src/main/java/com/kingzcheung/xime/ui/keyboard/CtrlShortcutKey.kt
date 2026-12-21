@@ -157,6 +157,7 @@ internal fun CtrlSymbolKeyButton(
         text = if (targets.ctrlFaces) "Ctrl" else text,
         fontSize = 16.sp,
         onClick = {},
+        readerClick = { onPressDown(); onOpenSymbols(); release?.invoke() },
         backgroundColor = backgroundColor,
         textColor = textColor,
         modifier = modifier.ctrlSymbolKeyGesture(targets, holdMillis, onPressDown, onOpenSymbols, onShortcut,

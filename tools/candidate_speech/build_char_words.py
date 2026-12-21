@@ -4,7 +4,7 @@
     python tools/candidate_speech/build_char_words.py
 
 每个字、每个读音（不分声调）从随包词库的词频表里取一个最常用的词：先双字词，没有再三、四字词；同一个字出现两次的
-（爸爸、看看）听不出是哪个字，排在后面。安装包里删掉的词不用。繁体字另起一行，词按 OpenCC s2t 转（張 → 張開）。
+（爸爸、看看）听不出是哪个字，排在后面。安装包里删掉的词不用。繁体字另起一行，词按 OpenCC s2t、s2tw 转（張 → 張開）。
 写 app/src/main/assets/pinyin/char_words.tsv：每行「字<TAB>读音<TAB>词」，同一个字常用的读音在前。
 """
 import gzip
@@ -55,16 +55,17 @@ def main() -> None:
                     if key not in best or rank < best[key][0]:
                         best[key] = (rank, word)
     rows = [(char, syllable, rank, word) for (char, syllable), (rank, word) in best.items()]
-    convert = OpenCC("s2t").convert
     known = {char for char, *_ in rows}
-    for char, syllable, rank, word in list(rows):
-        traditional = convert(word)
-        if len(traditional) != len(word):
-            continue
-        for original, turned in zip(word, traditional):
-            if original == char and turned != char and turned not in known:
-                rows.append((turned, syllable, rank, traditional))
-                break
+    simplified = list(rows)
+    for convert in (OpenCC("s2t").convert, OpenCC("s2tw").convert):  # 裏 / 裡、着 / 著：两种写法都要有
+        for char, syllable, rank, word in simplified:
+            traditional = convert(word)
+            if len(traditional) != len(word):
+                continue
+            for original, turned in zip(word, traditional):
+                if original == char and turned != char and turned not in known:
+                    rows.append((turned, syllable, rank, traditional))
+                    break
     seen, lines = set(), []
     for char, syllable, _, word in sorted(rows, key=lambda row: (row[0], row[2], row[1])):
         if (char, syllable) not in seen:

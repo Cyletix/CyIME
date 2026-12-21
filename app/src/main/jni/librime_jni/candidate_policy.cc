@@ -1066,14 +1066,22 @@ class PolicyTranslation : public Translation {
       const auto found = alone.find(item.phrase->text());
       return found == alone.end() ? item.phrase->weight() : found->second;
     };
-    for (size_t i = 2; i < items.size(); ++i) {
+    // Behind a corrected or fuzzy first candidate a rule below puts the first one spelt as typed in front: that stays
+    // the one it was.
+    size_t first = 1;
+    const auto as_typed = [](const Item& item) {
+      return item.full && !Corrected(item.phrase) && !item.phrase->fuzzy_spelling() && !As<Sentence>(item.phrase);
+    };
+    if (!items.empty() && (Corrected(items[0].phrase) || items[0].phrase->fuzzy_spelling()))
+      first = std::find_if(items.begin() + 1, items.end(), as_typed) - items.begin() + 1;
+    for (size_t i = first + 1; i < items.size(); ++i) {
       const auto& word = items[i];
       // One picked before too: left where the user dictionary puts it, 西安 fell from 7th to 24th once it was picked.
       if (word.characters < 2 || !word.full || As<Sentence>(word.phrase) || Corrected(word.phrase) ||
           !alone.count(word.phrase->text())) continue;
       const double weight = common(word);
       // It goes after as many characters as are more common than it is, and never past another word typed in full.
-      size_t floor = 1, more = 0;
+      size_t floor = first, more = 0;
       for (size_t k = 0; k < i; ++k) {
         const auto& before = items[k];
         const bool kept = Learned(before.candidate) || As<Sentence>(before.phrase);

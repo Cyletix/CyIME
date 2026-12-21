@@ -112,6 +112,7 @@ internal fun SideRailEditItem(target: SideSymbolTarget, textColor: Color, backgr
     Box(modifier.then(gamepadTarget(GamepadTargetKind.RAIL))
         .background(if (pressed) frostedKeyColor(backgroundColor, textColor, frosted,
             legacyStateColor = backgroundColor.copy(alpha = 0.7f), pressed = true) else Color.Transparent)
+        .screenReaderKey(null) { currentOnPress?.invoke(); onOpen(context); currentOnRelease?.invoke() }
         .pointerInput(target) {
             detectTapGestures(onPress = {
                 keyDown = true

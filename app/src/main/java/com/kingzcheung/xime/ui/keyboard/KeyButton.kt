@@ -164,6 +164,8 @@ fun KeyButton(
     /** 手势由外层接管时（符号键按住当 Ctrl），按下的样子由外层给。 */
     externalPressed: Boolean = false,
     isTypingKey: Boolean = false,
+    /** 手势由外层接管时，读屏里点一下做的事；null 时就是按一下这个键。 */
+    readerClick: (() -> Unit)? = null,
     /** 已由调用方算好含毛玻璃在内的最终底色（如表情/颜文字选中态），不再经 frostedKeyColor 二次改色。 */
     directFill: Boolean = false,
 ) {
@@ -214,7 +216,7 @@ fun KeyButton(
         modifier = modifier
             .fillMaxHeight()
             .fillMaxWidth()
-            .screenReaderKey(text) { currentActions.run { onPress(); try { onTap() } finally { onRelease() } } }
+            .screenReaderKey(text, readerClick ?: { currentActions.run { onPress(); try { onTap() } finally { onRelease() } } })
             .pointerInput(Unit) { detectExclusiveKeyGestures { currentActions } }
             .padding(scaledKeyVisualPadding())
             .keyGlow(Modifier.then(shadowModifier)
@@ -1322,7 +1324,11 @@ fun SwipeableIconKeyButton(
         modifier = modifier
             .fillMaxHeight()
             .fillMaxWidth()
-            .semantics { onClick { currentOnClick(); true } }
+            .then(if (!LocalScreenReader.current) Modifier.semantics { onClick { currentOnClick(); true } }
+                // 提示字（清空、0）不单独念；键名有的由调用方给，删除键都念「删除」。
+                else Modifier.screenReaderKey(if (deleteKey || swipeText == "清空") "删除" else null) {
+                    currentOnPress?.invoke(); currentOnClick(); currentOnRelease?.invoke()
+                })
             .pointerInput(Unit) {
                 detectRepeatingKeyGestures {
                     RepeatingKeyActions(

@@ -37,7 +37,9 @@ class ScreenReaderKeysTest {
     private fun view(node: SemanticsNode) = (node.root as ViewRootForTest).view
 
     /** 先像服务里那样给 ComposeView 套上标注，再取系统会拿到的节点。 */
-    private fun info(node: SemanticsNode): AccessibilityNodeInfo = rule.runOnIdle {
+    private fun info(node: SemanticsNode, reader: Boolean = true): AccessibilityNodeInfo = rule.runOnIdle {
+        val manager = rule.activity.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        org.robolectric.Shadows.shadowOf(manager).setTouchExplorationEnabled(reader)
         markTextEntryKeys(view(node).parent as ViewGroup)
         view(node).accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)!!
     }
@@ -65,6 +67,8 @@ class ScreenReaderKeysTest {
         val key = info(rule.onNodeWithContentDescription("q").fetchSemanticsNode())
         assertTrue(key.isClickable)
         assertTrue(key.isTextEntryKey)
+        // 只有别的无障碍服务在读：不标。
+        assertFalse(info(rule.onNodeWithContentDescription("q").fetchSemanticsNode(), reader = false).isTextEntryKey)
         val candidate = info(rule.onNodeWithText("张").fetchSemanticsNode())
         assertTrue(candidate.isClickable)
         assertFalse(candidate.isTextEntryKey)
@@ -77,6 +81,27 @@ class ScreenReaderKeysTest {
         info(node)
         rule.runOnIdle { assertTrue(view(node).accessibilityNodeProvider.performAction(node.id, AccessibilityNodeInfo.ACTION_CLICK, null)) }
         rule.runOnIdle { assertEquals(listOf("down", "q", "up"), typed) }
+    }
+
+    /** 按住当 Ctrl 的符号键，手势在外层：读屏里点它也要能打开符号页。删除键念「删除」，不念提示字。 */
+    @Test fun keysWithGesturesOfTheirOwnStillWork() {
+        val typed = mutableListOf<String>()
+        rule.setContent {
+            CompositionLocalProvider(LocalScreenReader provides true) {
+                Row(Modifier.width(300.dp).height(60.dp).keyArea()) {
+                    CtrlSymbolKeyButton("!@#", ShiftSlideTargets(), 300L, { typed += "symbols" }, {}, { typed += "down" },
+                        Color.White, Color.Black, Modifier.weight(1f), false, 0.dp, 8.dp)
+                    SwipeableIconKeyButton(androidx.compose.ui.graphics.painter.ColorPainter(Color.Black), { typed += "delete" }, Color.White, Color.Black,
+                        Modifier.weight(1f), swipeText = "清空", onPress = { typed += "delete down" })
+                }
+            }
+        }
+        for (name in listOf("!@#", "删除")) {
+            val node = rule.onNodeWithContentDescription(name).fetchSemanticsNode()
+            assertTrue(name, info(node).isTextEntryKey)
+            rule.runOnIdle { view(node).accessibilityNodeProvider.performAction(node.id, AccessibilityNodeInfo.ACTION_CLICK, null) }
+        }
+        rule.runOnIdle { assertEquals(listOf("down", "symbols", "delete down", "delete"), typed) }
     }
 
     @Test fun nothingIsAddedWithoutAScreenReader() {
@@ -105,6 +130,7 @@ class ScreenReaderKeysTest {
         assertEquals("张，紧张的张", speech.describe("张", "94264"))
         assertEquals("行，银行的行", speech.describe("行", "工商 hang"))
         assertEquals("張，緊張的張", speech.describe("張", "zhang"))
+        assertEquals("1，张，紧张的张", speech.describe("1 张", "zhang"))
         // 词、字母、符号、表情照原样念。
         for (text in listOf("", "开会", "a", "，", "😀", "1")) assertNull(text, speech.describe(text, "a"))
         // 常用字都有，听不出是哪个字的（看看的看）不要。

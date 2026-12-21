@@ -25,6 +25,8 @@ import kotlinx.coroutines.withContext
 internal class CandidateSpeech(private val rows: Map<Int, List<Pair<String, String>>>) {
     /** [typed]：正在打的拼音（前面可以有已经选定的字），多音字按它的第一个音节挑词（重：zhong → 重点，chong → 重庆）；对不上时用最常用的。 */
     fun describe(text: String, typed: String): String? {
+        // 接着实体键盘时候选前面有序号：「1 张」念「1，张，紧张的张」。
+        if (text.length > 2 && text[0] in '0'..'9' && text[1] == ' ') return describe(text.substring(2), typed)?.let { "${text[0]}，$it" }
         if (text.isEmpty() || Character.charCount(text.codePointAt(0)) != text.length) return null
         val words = rows[text.codePointAt(0)] ?: return null
         val first = typed.lowercase().replace('ü', 'v').dropWhile { it !in 'a'..'z' }.takeWhile { it in 'a'..'z' }

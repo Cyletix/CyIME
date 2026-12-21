@@ -706,12 +706,15 @@ private fun CandidatePageItem(
     val keyDown by interactionSource.collectIsPressedAsState()
     val isPressed = LocalKeyboardInputPreferences.current.keyHighlightEnabled && keyDown
     val currentLongClick by rememberUpdatedState(onLongClick)
+    val currentClick by rememberUpdatedState(onClick)
     val candidateSpeech = LocalCandidateSpeech.current
 
     Box(
         modifier = modifier.then(gamepadTarget(GamepadTargetKind.CANDIDATE))
             // 单字读屏时念「张，紧张的张」，见 CandidateSpeech。
-            .then(if (candidateSpeech == null) Modifier else Modifier.semantics {
+            .then(if (candidateSpeech == null) Modifier else Modifier.semantics(mergeDescendants = true) {
+                role = Role.Button
+                onClick { currentClick(); true }
                 candidateSpeech(entry.text)?.let { contentDescription = if (displayComment.isBlank()) it else "$it，$displayComment" }
             })
             .clip(RoundedCornerShape(6.dp))
