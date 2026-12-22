@@ -174,11 +174,14 @@ class CustomKeySoundsTest {
         val clip = FloatArray(4410) { i -> (0.2 * sin(2.0 * PI * 1000.0 * i / 44100.0)).toFloat() }
         File(soundDir, "standard.wav").writeBytes(CustomKeySounds.encodePcm16MonoWav(clip))
         File(soundDir, "meta.json").writeText("""{"standard":{"name":"fox.m4a","durationMs":100}}""")
+        // 导入时断电留下的空文件：恢复时通不过校验，导出就不带它，免得整份备份恢复不了。
+        File(soundDir, "space.wav").writeBytes(ByteArray(0))
 
         val exported = BackupManager.localBackupFiles(srcFiles, includePersonal = false)
         val entryNames = exported.map { it.first }.toSet()
         assertTrue("_xime_backup/key_sounds/standard.wav" in entryNames)
         assertTrue("_xime_backup/key_sounds/meta.json" in entryNames)
+        assertFalse("坏的音效文件不导出", "_xime_backup/key_sounds/space.wav" in entryNames)
 
         val settings = mutableMapOf("kime_settings" to """{"key_sound_style":{"t":"s","v":"custom"}}""")
         val store = object : BackupPreferenceStore {

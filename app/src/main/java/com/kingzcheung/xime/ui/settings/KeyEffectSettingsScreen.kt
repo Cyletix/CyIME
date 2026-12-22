@@ -705,7 +705,9 @@ private fun CustomKeySoundPanel(feedback: com.kingzcheung.xime.service.FeedbackM
                 if (info != null && slot != com.kingzcheung.xime.service.KeySoundSlot.STANDARD) {
                     androidx.compose.material3.TextButton(
                         onClick = {
-                            com.kingzcheung.xime.service.CustomKeySounds.clearSlot(context, slot)
+                            // 设置页和键盘同一个进程：写元数据出错（存储写满）不能让键盘跟着退出。
+                            runCatching { com.kingzcheung.xime.service.CustomKeySounds.clearSlot(context, slot) }
+                                .onFailure { com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "重置失败，请检查存储空间", android.widget.Toast.LENGTH_SHORT).show() }
                             slots = com.kingzcheung.xime.service.CustomKeySounds.readStatus(context.filesDir)
                         },
                         enabled = !importing,

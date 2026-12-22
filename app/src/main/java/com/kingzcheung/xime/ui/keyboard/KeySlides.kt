@@ -600,7 +600,7 @@ data class LayoutGestures(val keyboard: SlideKeyboard, val slides: SlideSet, val
             return parts[0] to LayoutGestures(keyboard, slides, CornerMode.fromName(parts[3]) ?: return null)
         }
 
-        private val LAYOUT_KEY = Regex("[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+")
+        private val LAYOUT_KEY = Regex("[^/\\t\\n\\r]+/[^\\t\\n\\r]+")
     }
 }
 

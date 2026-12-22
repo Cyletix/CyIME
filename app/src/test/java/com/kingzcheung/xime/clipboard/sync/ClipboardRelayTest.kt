@@ -121,6 +121,19 @@ class ClipboardRelayTest {
         assertNull(sync.poll())
     }
 
+    @Test fun `an item the clipboard refused comes again next round`() = runBlocking {
+        val store = MemoryStore()
+        RelaySync(store, key, group, pc).upload(RelayItem.fromText("电脑复制的", 5000, "电脑"))
+        val phoneSync = RelaySync(store, key, group, phone)
+        assertTrue(runCatching { phoneSync.poll { throw SecurityException("clipboard refused") } }.isFailure)
+        assertEquals("写不进剪贴板的那条不算收到", 0L, phoneSync.seen)
+        var written: String? = null
+        assertEquals("电脑复制的", phoneSync.poll { written = it.text }?.text)
+        assertEquals("电脑复制的", written)
+        assertEquals(5000L, phoneSync.seen)
+        assertNull(phoneSync.poll { error("没有新的不该再写") })
+    }
+
     @Test fun `sync code round trips and matches the Windows form`() {
         val code = RelayCode(group, key, "https://dav.jianguoyun.com/dav/我的 文件夹/")
         val text = code.toString()
