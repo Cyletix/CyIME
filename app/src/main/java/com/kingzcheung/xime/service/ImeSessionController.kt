@@ -192,7 +192,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     internal suspend fun refineForSpace(shown: CandidateState, index: Int, press: SpacePress): SpacePick {
         val engine = service.rimeEngine
         // 下一个字母已经按下、先算着的话撤回去：它排在这次空格后面，抬手时会重算。
-        val input = engine.readQueuedComposition()?.input
+        val input = engine.settleForCommit()
         if (input.isNullOrEmpty()) {
             // 连按两下空格：第一下已经上屏，九键抬手时记的还是上屏前的候选，这一下是普通的空格。
             val now = service.candidateState.value
