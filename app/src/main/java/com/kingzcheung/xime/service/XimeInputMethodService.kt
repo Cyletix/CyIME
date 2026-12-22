@@ -8299,6 +8299,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // not reappear after a paste, including rejected/internal-editor pastes.
         if (isPaste) dismissPredictionsForPaste()
         val result = commitTextSilently(text, isPaste, caret = caret)
+        // 粘贴进来的（可能是复制的密码、别人的话）不算自己发的上一条消息。
+        if (isPaste) PreviousMessage.clear()
         if (result != TextCommitResult.ACCEPTED_HOST || isPaste || !allowPrediction) return result
         if (isSecretEditor() || editorInputPolicy.directInput) return result
         if (!canPredictAfter(text)) {
