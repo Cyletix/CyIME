@@ -64,6 +64,20 @@ class TrackedInputConnectionTest {
         assertEquals(host.truth(25), ic.getTextBeforeCursor(25, 0).toString())
     }
 
+    @Test fun `what the keyboard commits is kept for an emptied box, and deleting forgets it`() {
+        val host = Host("")
+        val committed = StringBuilder()
+        var erased = 0
+        val ic = TrackedInputConnection(host.ic, onCommitted = { committed.append(it) }, onErased = { erased++ })
+        ic.commitText("好的", 1)
+        assertEquals("好的", committed.toString())
+        ic.sendKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ENTER))
+        assertEquals("回车是发出去，不算删", 0, erased)
+        ic.sendKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DEL))
+        ic.deleteSurroundingText(1, 0)
+        assertEquals(2, erased)
+    }
+
     @Test fun `steady typing stops asking the editor after the first word`() {
         val host = Host("评论：")
         val ic = tracked(host)

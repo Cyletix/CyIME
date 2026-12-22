@@ -554,8 +554,20 @@ bool T9SentenceModelAvailable(const std::string& model) {
   }
 }
 
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons only: CYIME_PREVIOUS_NINE=off gives nine keys no previous message.
+bool PreviousMessageForNineKeys() {
+  static const bool on = [] { const char* v = std::getenv("CYIME_PREVIOUS_NINE"); return !v || std::string(v) != "off"; }();
+  return on;
+}
+#else
+bool PreviousMessageForNineKeys() { return true; }
+#endif
+
 std::string T9TrailingHanContext(const std::string& raw) {
   if (raw.empty()) return raw;
+  // The previous message of an empty text box (the app's PreviousMessage): read as on the letter layouts.
+  if (raw.back() == kPreviousMessageEnd) return PreviousMessageForNineKeys() ? raw : raw.substr(0, raw[0] == '\x1e');
   const size_t start = raw[0] == '\x1e' ? 1 : 0;
   auto run = raw.end();
   while (run != raw.begin() + start) {

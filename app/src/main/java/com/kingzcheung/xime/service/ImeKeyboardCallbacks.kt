@@ -450,7 +450,7 @@ internal fun rememberImeKeyboardCallbacks(
                 t9LeftContext = {
                     if (service.candidateState.value.inputText.isNotEmpty() || service.t9PartialSegments.isNotEmpty() ||
                         service.isSecretEditor()) null
-                    else runCatching { service.currentInputConnection?.getTextBeforeCursor(16, 0)?.toString() }.getOrNull()
+                    else service.sentenceContextBefore()
                 },
                 onT9ConsumeAuxDelete = service.keyRouter::consumeAuxDelete,
                 onT9UnconsumedDelete = service.keyRouter::processDeleteKey,

@@ -13,6 +13,11 @@ bool T9SentenceModelAvailable(const std::string& model);
 // The Han characters right before the composition, with the "\x1e" mark of known context kept: the context of the
 // sentence model as it was read before 2026-12-23 (nine keys still read it so, see ExtractTrailingHanContext).
 std::string T9TrailingHanContext(const std::string& raw);
+// Ends the context of an empty text box that the app filled with the message the keyboard committed there just
+// before (PreviousMessage.kt). A mark, so the user dictionary's places (learned_context.h), the word model's first
+// word (T9DecodeJoint) and the menu's word choice (ChooseWord) read the start of a sentence, as for an empty box;
+// only the sentence model reads the characters before it (ExtractTrailingHanContext reads on over marks).
+constexpr char kPreviousMessageEnd = '\x1d';
 // Inference owns no Rime objects. Requests coalesce to the latest text batch.
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
                              const std::vector<std::string>& texts, std::vector<double>* scores);

@@ -6131,7 +6131,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (TrackedInputConnection.wantsRaw) return base
         synchronized(trackedConnectionLock) {
             trackedConnection?.takeIf { it.base === base }?.let { return it }
-            return TrackedInputConnection(base).also { trackedConnection = it }
+            return TrackedInputConnection(base,
+                onCommitted = { text -> PreviousMessage.committed(currentInputEditorInfo?.packageName, text, isSecretEditor()) },
+                onErased = PreviousMessage::clear,
+            ).also { trackedConnection = it }
         }
     }
 
@@ -7488,6 +7491,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     internal fun isEditorRestricted(): Boolean = editorRestricted
 
     internal fun isSecretEditor(): Boolean = editorSecret
+
+    /**
+     * 整句的前文：光标前 16 个字；输入框空着时是这个键盘刚在同一个应用里上屏的字（[PreviousMessage]，发完一条接着打）。
+     * 调用方已排除密码框和正在组词的情况。
+     */
+    internal fun sentenceContextBefore(): String? = PreviousMessage.before(
+        runCatching { currentInputConnection?.getTextBeforeCursor(16, 0) }.getOrNull(),
+        currentInputEditorInfo?.packageName, isSecretEditor())
 
     /** 宿主输入框是终端（见 [TerminalEditor]）；键盘自己的输入框（剪贴板搜索等）不算。 */
     internal fun isTerminalEditor(): Boolean = TerminalEditor.active && !uiState.value.inputTarget.isInternal

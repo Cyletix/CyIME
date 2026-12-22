@@ -68,7 +68,9 @@ public final class SentenceEvalProbe {
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
           // build_context_set.py cases: the text before the clause is what the app reports in front of the cursor.
           String[] before = f.length > 5 ? f[5].split("\u001f", -1) : new String[0];
-          e.nativeSetT9LeftContext(noContext || before.length == 0 ? null : before[Math.min(pick, before.length - 1)]);
+          String given = noContext || before.length == 0 ? null : before[Math.min(pick, before.length - 1)];
+          // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
+          e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);
           long t0 = System.nanoTime();
           for (char c : keys.toCharArray()) {
             long k0 = System.nanoTime();
