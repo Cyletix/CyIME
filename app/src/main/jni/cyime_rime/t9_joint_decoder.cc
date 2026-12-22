@@ -901,6 +901,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // are chosen here as they are without a user dictionary, before his are added, so that no word a new user can
     // type is out of reach after learning.
     const bool picked_on_top = evidence && o.t9_prefer_user_entries_;
+    // What the user picked: a word chosen by hand counts its commits; a word that only came inside a committed
+    // sentence (14 keys: 0.1 a word, commit_count 0) has its picks in `evidence` and its weight raised all the same.
+    const auto picked_entry = [picked_on_top](const an<DictEntry>& entry) {
+      return entry && (entry->commit_count > 0 || (picked_on_top && entry->evidence > 0));
+    };
     if (picked_on_top) for (auto& end : merged) T9MergeEntries(end.second, o.t9_pool_budget_);
     for (const auto& end : user) {
       if (carried(static_cast<int>(start), end.first) != 0) continue;
@@ -917,10 +922,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         // predicate must not read the list itself (it saw moved-from null entries and crashed).
         vector<std::pair<string, Code>> learned;
         for (const auto& entry : list)
-          if (entry && entry->commit_count > 0) learned.emplace_back(entry->text, entry->code);
+          if (picked_entry(entry)) learned.emplace_back(entry->text, entry->code);
         if (learned.empty()) continue;
         list.erase(std::remove_if(list.begin(), list.end(), [&](const an<DictEntry>& entry) {
-          return entry && entry->commit_count <= 0 &&
+          return entry && !picked_entry(entry) &&
                  std::any_of(learned.begin(), learned.end(), [&](const auto& other) {
                    return other.first == entry->text && other.second == entry->code;
                  });
@@ -930,8 +935,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     for (auto& end : merged) {
       T9_WORK_COUNT(merge_calls); T9_WORK_ADD(merge_entries_in, end.second.size());
       if (picked_on_top) {
-        T9MergeAroundPicked(end.second, o.t9_pool_budget_,
-                            [](const an<DictEntry>& entry) { return entry->commit_count > 0; });
+        T9MergeAroundPicked(end.second, o.t9_pool_budget_, picked_entry);
       } else {
         DictEntryList learned;
         if (o.t9_prefer_user_entries_)
@@ -1796,6 +1800,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // moved up counts as a learned word that displaced the model's line, as above); where nothing was typed after
   // these characters nothing changes.
   bool place_led = false;
+  const T9Line* pinned_line = nullptr;  // the line the place put first; later reorderings must not move the pin
   if (learned_context && final.size() > 1 && is_numeric_input(input)) {
     const auto as_typed = [&](const T9Line& line) {
       return !line.corrected && line.matched_length + 1e-9 >= static_cast<double>(total);
@@ -1853,6 +1858,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           final[winner].first = final.front().first + 1e-6;
           std::rotate(final.begin(), final.begin() + winner, final.begin() + winner + 1);
         }
+        pinned_line = final.front().second.get();
         break;
       }
     }
@@ -1979,7 +1985,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   // A learned whole phrase can share a system path with no commit counts
   // on its individual words. Other layouts also call this decoder on pause.
-  if (o.t9_joint_ && o.t9_ngram_ && !displaced_line && !learned_whole.count(total) &&
+  // A first line the user's choices at its place put there is not reviewed: the review swaps the first two lines
+  // when they are close, and the pin would then hold the line the choices did not pick.
+  if (o.t9_joint_ && o.t9_ngram_ && !displaced_line && !learned_whole.count(total) && !place_led &&
       total >= 8 && total == input.size() && is_numeric_input(input))
     T9ReviewLongSentence(final, total, evidence);
   // A new domain term can displace the ordinary homophone from the two
@@ -2033,7 +2041,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
         ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
     paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, border, end});
-    paths.back().pinned = place_led && !border && line == final.front().second;
+    paths.back().pinned = place_led && !border && line.get() == pinned_line;
   };
   for (const auto& [rank, line] : final) {
     add_path(rank, line, false);
