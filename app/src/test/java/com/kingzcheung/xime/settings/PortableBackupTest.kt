@@ -183,4 +183,23 @@ class PortableBackupTest {
             assertThrows(bad, IllegalArgumentException::class.java) { PortableUserDb.validate(listOf(broken)) }
         }
     }
+
+    /** 新字段写在下一行：1.16.13 只认到 l= 的写法也读得了整份备份；导入时接回原来那一行，一个字不差。 */
+    @Test fun fieldsOlderVersionsDoNotKnowTravelOnTheirOwnLine() {
+        val head = "# Rime user dictionary\n#@/db_name\tcyime\n#@/db_type\tuserdb\n#@/tick\t42\n"
+        val snapshot = head + "ni hao \t你好\tc=3 d=1.5 t=42 l=2.75\n" +
+            "zi ge \t资格\tc=30 d=3.2 t=42 l=28.5 r=15.7\n" +
+            "yi ge \t一个\tc=0 d=0.1 t=41 r=0.1 z=2e-03\n" +
+            "jiu ban \t旧版\tc=4\n#@/x/a\tb\n"
+        val moved = PortableUserDb.forOlderVersions(snapshot)
+        val oldValue = Regex("""c=(-?[0-9]+)(?: d=([0-9.eE+\-]+) t=([0-9]+)(?: l=([0-9.eE+\-]+))?)?""")
+        for (row in moved.trimEnd().lines().filterNot { it.startsWith("#") })
+            assertTrue(row, oldValue.matches(row.substringAfterLast('\t')))
+        assertEquals(snapshot, PortableUserDb.withNewFields(moved))
+        val record = PortableUserDb("cyime", moved)
+        assertEquals(listOf(record), PortableUserDb.validate(listOf(record)))
+        for (bad in listOf(head + "#+ r=1\n", head + "ni \t你\tc=1 d=1 t=1\n#+ r=-1\n", head + "ni \t你\tc=1 d=1 t=1\n#+ r=1e999\n",
+            head + "ni \t你\tc=1 d=1 t=1\n#+ r=1\n#+ z=1\n", head + "ni \t你\tc=1 d=1 t=1\n#+\n"))
+            assertThrows(bad, IllegalArgumentException::class.java) { PortableUserDb.validate(listOf(PortableUserDb("cyime", bad))) }
+    }
 }

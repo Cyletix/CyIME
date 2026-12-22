@@ -61,7 +61,14 @@ data class CandidateState(
     val auxCodePad: Boolean = false,
     /** 「辅」开着（「辅」键高亮，再按收起）。 */
     val auxCodeOpen: Boolean = false,
+    /** 引擎里的原始编码。九键的 [inputText] 是拼音回显，首选换了读音就跟着变；这里仍是那一串数字。 */
+    val engineInput: String = "",
 ) {
+    /** 是不是同一串按键打出来的：候选、回显变了不算又打了字。 */
+    fun sameKeysAs(other: CandidateState): Boolean =
+        if (engineInput.isEmpty() || other.engineInput.isEmpty()) inputText == other.inputText else engineInput == other.engineInput
+
+
     /** 候选栏现在放的是不是计算器结果。 */
     val showsCalculator: Boolean get() = calculatorCandidates.isNotEmpty() && calculatorCandidates == candidates
 }

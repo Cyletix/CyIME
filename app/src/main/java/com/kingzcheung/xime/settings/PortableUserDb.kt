@@ -23,6 +23,10 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
         private const val NAME = "#@/db_name\t"
         private const val TYPE = "#@/db_type\t"
         private const val TICK = "#@/tick\t"
+        // l= 以后加的字段另起一行跟在那条记录后面（「#+ r=15.7」）：1.16.13 及以前只认到 l=，看见别的就把整份备份当成坏的，
+        // 短语、设置也一起导不进；# 开头的行它们会跳过。
+        private const val MORE = "#+"
+        private val moreFields = Regex("""(?: [a-z]=[0-9.eE+\-]+)+""")
         // 五笔、仓颉、速成自动造的词组，引擎（unity_table_encoder.cc）在编码前加这个标记。
         private const val ENCODED = "\u007Fenc\u001F"
 
@@ -38,6 +42,21 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                 (weight.isEmpty() || amount(weight) && time.toLongOrNull() != null &&
                     more.split(' ').all { it.isEmpty() || amount(it.substring(2)) })
         }
+
+        /** 导出用：把 l= 以后的字段挪到下一行，旧版本也读得了这份备份。 */
+        internal fun forOlderVersions(snapshot: String): String = buildString(snapshot.length + snapshot.length / 16) {
+            for (line in snapshot.removeSuffix("\n").splitToSequence('\n')) {
+                val fields = line.substringAfterLast('\t')
+                val more = if (line.startsWith('#')) "" else value.matchEntire(fields)?.groupValues?.get(4).orEmpty()
+                val known = if (more.startsWith(" l=")) more.indexOf(' ', 1).let { if (it < 0) more.length else it } else 0
+                append(line, 0, line.length - (more.length - known)).append('\n')
+                if (known < more.length) append(MORE).append(more, known, more.length).append('\n')
+            }
+        }
+
+        /** 导入用：[forOlderVersions] 挪出去的字段接回那条记录后面，引擎照常读。 */
+        internal fun withNewFields(snapshot: String): String = if ("\n$MORE" !in snapshot) snapshot
+            else snapshot.replace("\r\n", "\n").replace("\n$MORE ", " ")
 
         /** 导出用：读不懂的行（文件损坏、字符残缺）只跳过那一行，不让一行坏的把整份备份挡掉。返回跳过的行数。 */
         internal fun readable(snapshot: String): Pair<String, Int> {
@@ -64,6 +83,7 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                 var typed = false
                 var tick = false
                 var data = false
+                var afterRow = false
                 for (raw in snapshot.splitToSequence('\n')) {
                     val line = raw.removeSuffix("\r")
                     require('\r' !in line) { INVALID }
@@ -83,12 +103,15 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                             require(!tick && !data && line.removePrefix(TICK).toLongOrNull()?.let { it >= 0 } == true) { INVALID }
                             tick = true
                         }
+                        line.startsWith(MORE) -> require(afterRow && moreFields.matches(line.removePrefix(MORE)) &&
+                            line.split(' ').drop(1).all { field -> field.substring(2).toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true }) { INVALID }
                         line.startsWith('#') -> Unit
                         else -> {
                             data = true
                             require(validRow(line)) { INVALID }
                         }
                     }
+                    afterRow = line.isNotEmpty() && !line.startsWith('#')
                 }
                 require(named) { INVALID }
                 supported
@@ -113,7 +136,7 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                         remaining -= bytes.size
                         val (text, dropped) = readable(bytes.decodeToString())
                         skipped += dropped
-                        result += PortableUserDb(wire, text)
+                        result += PortableUserDb(wire, forOlderVersions(text))
                     }
                 }
             }.getOrThrow()
@@ -128,7 +151,7 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                 runCatching {
                     check(root.isDirectory || root.mkdirs()) { "无法创建词库目录" }
                     for ((wire, snapshot) in incoming) {
-                        check(PortableUserDbBridge.merge(root.path, checkNotNull(target(wire)), snapshot)) {
+                        check(PortableUserDbBridge.merge(root.path, checkNotNull(target(wire)), withNewFields(snapshot))) {
                             "选词记录合并失败，请检查词库或剩余空间后重试"
                         }
                     }

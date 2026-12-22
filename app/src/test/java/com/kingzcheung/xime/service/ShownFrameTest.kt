@@ -49,6 +49,19 @@ class ShownFrameTest {
         assertNull(frame.seenBeforeReplaced(1_510L))
     }
 
+    /** 九键的回显是拼音，首选换了读音回显就变；按键还是那一串数字，看清的仍是换掉之前的那个。又按了键才不算。 */
+    @Test fun nineKeysKeepWhatWasReadWhenTheReadingChanges() {
+        val before = CandidateState(candidates = listOf("可莉"), inputText = "ke li", engineInput = "5354")
+        val after = CandidateState(candidates = listOf("科技"), inputText = "ke ji", engineInput = "5354")
+        val frame = ShownFrame()
+        frame.onShown(7L, 1_000L, before)
+        frame.onShown(8L, 1_400L, after)
+        assertEquals(before, frame.seenBeforeReplaced(1_500L))
+        assertTrue(before.sameKeysAs(after))
+        frame.onShown(9L, 1_700L, CandidateState(candidates = listOf("可乐"), inputText = "ke le", engineInput = "5353"))
+        assertNull(frame.seenBeforeReplaced(1_710L))
+    }
+
     /** 旧的一版还没看清就换了：上屏整理后的。 */
     @Test fun aListReplacedBeforeAnyoneReadItDoesNotCount() {
         val state = CandidateState(candidates = listOf("参观"), inputText = "canguan")

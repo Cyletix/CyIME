@@ -2990,7 +2990,15 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     !service.sessionController.wasSeen(it, event.eventTime) &&
                     (hardwareNavigation.selectedIndex(hardwareCandidateSnapshot(it, false, false)) ?: 0) == 0 }
             }
-            if (ready != null) service.sessionController.refineForSpace(ready, 0, SpacePress(event.eventTime))
+            val pick = ready?.let { service.sessionController.refineForSpace(it, 0, SpacePress(event.eventTime)) }
+            // 看清了才按、首选却刚好在按下前被整理换掉：和屏幕上的空格一样，上屏看见的那个。
+            if (pick != null && (pick.text != null || pick.index != 0)) {
+                hardwareNavigation.retainPress(key)
+                if (pick.text != null) commitPreparedText(pick.text, isT9Schema(service.uiState.value.currentSchemaId))
+                else selectCandidateAsync(pick.index, snapshot = pick.state)
+                withEditor { publishHardwareCandidateSelection() }
+                return true
+            }
         }
         // This read waits for the engine lock and never consumes commit text. In
         // particular, a rapid letter followed by an arrow cannot see an old empty UI.

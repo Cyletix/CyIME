@@ -224,7 +224,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             engine.refinedRevision(state.engineRevision) != null
         val seen = press.seen?.takeIf { reaches(it.state) }
             ?: SpacePick(shown, index).takeIf { reaches(shown) && (index != 0 || wasSeen(shown, press.at)) }
-            ?: seenBefore(press.at)?.takeIf { it.state.inputText == shown.inputText && reaches(it.state) }
+            ?: seenBefore(press.at)?.takeIf { it.state.sameKeysAs(shown) && reaches(it.state) }
         if (seen != null) {
             if (engine.isCandidateRevisionCurrent(seen.state.engineRevision)) return seen
             if (!service.refreshComposition()) return seen
@@ -232,7 +232,11 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             // 看见的是整句就照它的文字上屏，不是整句的上屏新首选。不吞空格。
             val latest = service.candidateState.value
             seen.state.rowIn(latest, seen.index)?.let { return SpacePick(latest, it) }
-            return SpacePick(latest, 0, text = seen.state.wholeSentenceAt(seen.index))
+            // 九键先选好的前半句只记在 t9PartialSegments 里，还没进输入框，和选候选上屏时一样接在前面。
+            return SpacePick(latest, 0, text = seen.state.wholeSentenceAt(seen.index)?.let { sentence ->
+                if (!isT9Schema(service.uiState.value.currentSchemaId)) sentence
+                else service.t9PartialSegments.joinToString("") { it.text } + sentence
+            })
         }
         var state = shown
         if (!engine.isCandidateRevisionCurrent(state.engineRevision)) {
@@ -478,6 +482,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             engineRevision = composition.engineRevision,
             // T9 保持合成显示态同源；非 T9 仅显示层用 preedit 回显，inputText 保留原始键入串
             inputText = if (isT9Schema) displayText else inputText,
+            engineInput = inputText,
             preeditText = displayText,
             candidates = displayCandidates,
             candidateComments = displayComments,
@@ -632,6 +637,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         service.candidateState.value = service.candidateState.value.copy(
             engineRevision = result.engineRevision,
             inputText = if (isT9Schema) displayText else result.inputText,
+            engineInput = result.inputText,
             preeditText = displayText,
             candidates = displayCandidates,
             candidateComments = displayComments,

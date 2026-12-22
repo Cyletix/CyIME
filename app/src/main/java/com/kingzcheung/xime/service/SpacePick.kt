@@ -2,7 +2,7 @@ package com.kingzcheung.xime.service
 
 /**
  * 空格要上屏的候选：哪一版的第几个，见 ImeSessionController.refineForSpace。
- * [text] 不空时直接上屏这几个字：看清的那个整句已经不在新的候选里，引擎没有它可选。
+ * [text] 不空时直接上屏这几个字：看清的那个整句已经不在新的候选里，引擎没有它可选。九键先选好的前半句已经接在前面。
  */
 internal data class SpacePick(val state: CandidateState, val index: Int, val text: String? = null)
 
@@ -43,7 +43,7 @@ internal class ShownFrame {
     @Synchronized fun onShown(revision: Long, now: Long, state: CandidateState? = null) {
         if (revision == this.revision) return
         val before = this.state
-        if (before == null || state == null || before.inputText != state.inputText) replaced = null
+        if (before == null || state == null || !before.sameKeysAs(state)) replaced = null
         else if (now - at >= SEEN_MS) {
             replaced = before
             replacedShownAt = at
