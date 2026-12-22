@@ -5156,7 +5156,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // Rime switcher/hotkeys（如 F4、Ctrl+反引号、Ctrl+0 及用户在 default.custom.yaml 自定义的热键）：
         // 仅拦截配置里声明的组合（未配置的 Ctrl/Alt/Meta 快捷键继续按原有规则放行给宿主应用，GitHub #1121）。
         if (currentInputConnection != null) {
-            val matchedSwitcher = com.kingzcheung.xime.settings.RimeSwitcherHotkeys.load(this)
+            val matchedSwitcher = mayOpenSchemaMenu(e) && com.kingzcheung.xime.settings.RimeSwitcherHotkeys.load(this)
                 .any { it.matches(keyCode, e.isCtrlPressed, e.isShiftPressed, e.isAltPressed, e.isMetaPressed) }
             if (matchedSwitcher) {
                 switcherHotkeyKeys += keyCode
