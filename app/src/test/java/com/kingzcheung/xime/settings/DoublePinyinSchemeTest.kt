@@ -421,6 +421,9 @@ class DoublePinyinSchemeTest {
             assertEquals("melt_eng", letters.get<YamlScalar>("dictionary")!!.content)
             assertEquals("false", letters.get<YamlScalar>("enable_completion")!!.content)
             assertEquals("false", letters.get<YamlScalar>("enable_sentence")!!.content)
+            // 拂动打全的中文字词（1 加词频）在英文前面，英文在现拼的句子（0）前面：dd 是「带」，不是 D&D。
+            val full = 1 + (root.get<YamlMap>("translator")!!.get<YamlScalar>("initial_quality")?.content?.toDouble() ?: 0.0)
+            assertTrue(scheme.id, letters.get<YamlScalar>("initial_quality")!!.content.toDouble().let { it > 0 && it < full })
             val digits = root.get<YamlMap>("t9_english")!!
             assertEquals("cyime_t9_english", digits.get<YamlScalar>("dictionary")!!.content)
             assertEquals("true", digits.get<YamlScalar>("enable_user_dict")!!.content)
