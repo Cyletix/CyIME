@@ -70,6 +70,8 @@ public final class LearnScriptProbe {
       int state = e.nativeT9RefinementState();
       while (state == 1 && System.nanoTime() - start < 2_000_000_000L) { Thread.sleep(5); state = e.nativeT9RefinementState(); }
       if (state == 2) e.nativeRefineT9Sentences();
+      // Then the look-up of slips and the choice of the word by the text before (T9InputController.scheduleRefinement).
+      if (state != 1) e.nativeRefineOmission();
     } else {
       e.nativeRefineOmission();
     }

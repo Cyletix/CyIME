@@ -49,6 +49,17 @@ class T9NgramModel {
   // phrase) is estimated from its parts: split into model words by frequency (characters
   // outside the model stay kUnseen), then scored as a chain after the two histories.
   void Decompose(const std::string& text, std::vector<int32_t>* parts) const;
+  // A word the user picked that is no word of the model and none of whose parts is one either (徐梓菡: three single
+  // characters), or picked three times or more: a name, which any model finds unlikely wherever it stands. A phrase
+  // put together of known words (去 + 名叫) picked once or twice may be a mistake and is weighed like the others.
+  bool LearnedName(const std::string& text, int commits) const {
+    if (commits <= 0 || Id(text) != kUnseen) return false;
+    std::vector<int32_t> parts;
+    Decompose(text, &parts);
+    size_t characters = 0;
+    for (const char c : text) characters += (static_cast<unsigned char>(c) & 0xC0) != 0x80;
+    return characters > 1 && (parts.size() == characters || commits >= 3);
+  }
   // Word pairs that are mostly a corpus misspelling (觉 的 for 觉得); a short list, scanned linearly.
   using Pairs = std::vector<std::pair<int32_t, int32_t>>;
   static bool HasPair(const Pairs& pairs, int32_t first, int32_t second) {

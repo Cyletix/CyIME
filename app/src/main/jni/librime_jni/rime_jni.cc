@@ -1928,10 +1928,20 @@ public:
     bool refineOmission() {
         if (!rime || !session_id_) return false;
         auto session = rime::Service::instance().GetSession(session_id_);
+        if (!session) return false;
+        // The word first: making the menu again for it would drop the readings the look-up of slips adds, while the
+        // look-up keeps the word chosen here in front.
+        const bool chosen = cyime::RefineWordChoice(session->context());
         std::string schema;
-        return session && (session->schema()->config()->GetString("cyime_omission_schema", &schema) ||
-                           session->schema()->config()->GetString("cyime_edit_schema", &schema)) &&
-               cyime::RefineOmission(session->context());
+        return ((session->schema()->config()->GetString("cyime_omission_schema", &schema) ||
+                 session->schema()->config()->GetString("cyime_edit_schema", &schema)) &&
+                cyime::RefineOmission(session->context())) || chosen;
+    }
+
+    bool refineWords() {
+        if (!rime || !session_id_) return false;
+        auto session = rime::Service::instance().GetSession(session_id_);
+        return session && cyime::RefineWordChoice(session->context());
     }
 
     bool refineT9Sentences() {
@@ -4234,6 +4244,11 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineOmission(JNIEnv*, jobject)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineWords(JNIEnv*, jobject) {
+    return Rime::Instance().refineWords() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineT9Sentences(JNIEnv*, jobject) {
     return Rime::Instance().refineT9Sentences() ? JNI_TRUE : JNI_FALSE;
 }

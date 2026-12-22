@@ -51,6 +51,11 @@ class T9InputController(
         private const val TAG = "T9InputController"
         const val CLEAR_COMPOSITION_ONLY = "clear_composition"
         const val CLEAR_ALL = "clear_all"
+        /** 引擎从几个键起查漏键、按错（candidate_policy.cc 的 RefineOmission）。 */
+        private const val SLIP_DIGITS = 6
+        /** 比这短的多半是一两个词，等停下来再整理；再长的多半是整句，后台一算完就换上。 */
+        private const val SHORT_DIGITS = 12
+        private const val REFINE_POLL_MS = 100L
 
         /** 普通和展开左栏共用同一份点选目标。6464 的 min 既能精确取前三键，也能由 ming 模糊得到。 */
         internal fun railOptions(
@@ -314,14 +319,30 @@ class T9InputController(
                 applyCandidates(finalResult, data.panel, data.options)
             }
             KeyLatencyProbe.applied()
+            synchronized(pause) { pause.onComposition(finalResult.inputText.length, android.os.SystemClock.uptimeMillis()) }
             if (refineWhenIdle && onCompositionRefresh != null)
                 scheduleRefinement(finalResult.engineRevision, gen, admission, epoch, data)
         }
     }
 
     private var refinementPoll: Runnable? = null
+    /** 短的编码等人按自己的节奏停下来再整理，打字途中不换首选；只重挑首选的那一步连着慢了就先不做。 */
+    private val pause = com.kingzcheung.xime.service.OmissionPause()
+
+    /** 停顿后引擎再看一遍；不到 [SLIP_DIGITS] 键时只有按前文重挑首选这一件事。 */
+    private fun refinePaused(length: Int, revision: Long): Boolean {
+        val started = android.os.SystemClock.uptimeMillis()
+        val wordsOnly = length < SLIP_DIGITS
+        if (wordsOnly && !synchronized(pause) { pause.withinBudget(length, started) }) return false
+        return rimeEngine.refineOmission(revision).also {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (wordsOnly) synchronized(pause) { pause.onRefined(length, now - started, now) }
+        }
+    }
+
+    /** 停一下后引擎可以再看一遍的输入：六键以上查漏键、按错，再短的只按前面的字重挑首选（引擎自己分）。 */
     private fun rawDigitsForSpelling(input: String, panel: LeftPanelInfo) =
-        input.length in 6..32 && panel.selectedPinyin.isEmpty() && !panel.leftLocked &&
+        input.length in 1..32 && panel.selectedPinyin.isEmpty() && !panel.leftLocked &&
             input.all { it in '2'..'9' }
 
     private fun scheduleRefinement(revision: Long, generation: Long, admission: Long, epoch: Long,
@@ -341,7 +362,7 @@ class T9InputController(
                     }
                     val ranked = if (state == 2) rimeEngine.refineQueuedT9Result(revision) else null
                     val edited = rawDigitsForSpelling(data.result.inputText, data.panel) &&
-                        rimeEngine.refineOmission(ranked?.engineRevision ?: revision)
+                        refinePaused(data.result.inputText.length, ranked?.engineRevision ?: revision)
                     if (edited || ranked != null) {
                         refreshOnBackground(result = if (edited) null else ranked, admission = admission,
                             epoch = epoch, refineWhenIdle = false)
@@ -350,7 +371,8 @@ class T9InputController(
             }
         }
         refinementPoll = poll
-        mainHandler.postDelayed(poll, 100)
+        mainHandler.postDelayed(poll, if (attempt == 0 && data.result.inputText.length < SHORT_DIGITS)
+            synchronized(pause) { pause.delayMs() } else REFINE_POLL_MS)
     }
 
     /** 一次 flush 后取回的全部刷新数据（composition 全量 + 左栏面板 + 首音节候选）。 */

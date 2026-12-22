@@ -56,6 +56,34 @@ class OmissionPauseTest {
         assertTrue(pause.withinBudget(40, 70_001L))
     }
 
+    /** 超了预算但算完时没有键在等（人停着在看候选）：不算慢，长句照常补算；有键等着的两次才停。 */
+    @Test fun slowRefinesNobodyWaitedForDoNotSkip() {
+        val pause = OmissionPause(budgetMs = 100L, retryMs = 60_000L)
+        for (i in 0 until 6) pause.onRefined(40, 400L, 1_000L + i, blocked = false)
+        assertTrue(pause.withinBudget(40, 2_000L))
+        assertTrue(pause.withinBudget(70, 2_000L))
+        pause.onRefined(40, 400L, 3_000L, blocked = true)
+        pause.onRefined(41, 400L, 3_001L, blocked = false)
+        assertTrue(pause.withinBudget(40, 3_002L))
+        pause.onRefined(42, 400L, 4_000L, blocked = true)
+        assertFalse(pause.withinBudget(40, 4_001L))
+        assertTrue(pause.withinBudget(20, 4_001L))
+    }
+
+    /** 没人等的超时不清掉有人等过的那一次：中间夹着它，前后两次有人等的仍算连续。 */
+    @Test fun anUnwaitedSlowRefineNeitherCountsNorClears() {
+        val pause = OmissionPause(budgetMs = 100L, retryMs = 60_000L)
+        pause.onRefined(33, 200L, 1_000L)
+        pause.onRefined(33, 200L, 1_500L, blocked = false)
+        pause.onRefined(34, 200L, 2_000L)
+        assertFalse(pause.withinBudget(33, 2_001L))
+        val fast = OmissionPause(budgetMs = 100L, retryMs = 60_000L)
+        fast.onRefined(33, 200L, 1_000L)
+        fast.onRefined(33, 20L, 1_500L, blocked = false)
+        fast.onRefined(34, 200L, 2_000L)
+        assertTrue(fast.withinBudget(33, 2_001L))
+    }
+
     /** 偶尔一次超时不停：同样长度下一次不慢就当没发生过，中间隔着一次不慢的两次超时不算连续。 */
     @Test fun aSingleSlowRefineDoesNotSkip() {
         val pause = OmissionPause()
