@@ -209,3 +209,10 @@ back", "does one wrong pick move the first choice", "does a habit survive two ot
 set, "does a correction carry over to other sentences", runs each in a copy of a prepared user directory and
 writes `effect.json`, which `scripts/learning_gate.py score --effect` records in the learning receipt. Compile the
 probe together with `../android_replay/RimeEngine.java`.
+
+`PauseOmissionProbe LIB USER NEIGHBORS` (USER: a disposable copy of a deployed `rime_ice` user directory with
+`t9_ngram.lm`; NEIGHBORS: the 26-key map, e.g. `lexicon_regression.qwerty_neighbors()`) checks the readings the pause
+refresh adds on 26 keys. 2026-12-21 report: 这也敢草车 for 这也敢超车 (chao typed without the h); caoche never offered 超车
+because the pause prism's first reading was the first candidate itself, and zheyegancaoche gained 这也感到错愕 third.
+The typed reading stays first, the word with one letter left out comes within the first three, an unlikely reading
+with two or more syllables changed is not in the first five, and a correctly typed common word gains no correction.
