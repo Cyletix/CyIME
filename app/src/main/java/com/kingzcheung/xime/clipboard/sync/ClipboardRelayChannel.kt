@@ -234,8 +234,7 @@ object ClipboardRelayChannel {
         try {
             val item = lock.withLock { current.poll() }
             saveSeen(current)
-            if (item != null && ClipboardClock.accept(item.hash, item.stamp)) {
-                clipboard?.copyReceivedToSystemClipboard(item.text)
+            if (item != null && ClipboardClock.receive(item.hash, item.stamp) { clipboard?.copyReceivedToSystemClipboard(item.text) }) {
                 succeed("已从网盘取回新内容")
             } else succeed("网盘已连通")
         } catch (e: RelayFailure) {

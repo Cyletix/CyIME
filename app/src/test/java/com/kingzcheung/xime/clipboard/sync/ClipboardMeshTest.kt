@@ -1,6 +1,9 @@
 package com.kingzcheung.xime.clipboard.sync
 
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
+import com.kingzcheung.xime.plugin.core.sync.ClipboardSyncSession
+import com.kingzcheung.xime.plugin.core.sync.SyncClipboardPort
+import com.kingzcheung.xime.plugin.core.sync.SyncClipboardSnapshot
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -66,5 +69,55 @@ class ClipboardMeshTest {
         assertTrue(transport.push(received))
         Thread.sleep(200)
         assertTrue("nothing is forwarded", sent.isEmpty())
+    }
+
+    /** 剪贴板在内存里；[transport] 按电脑的规矩答：带着它手头这条的 ETag 来就答 304。 */
+    private inner class Phone(text: String, stamp: Long) {
+        var clip = SyncClipboardSnapshot(unique("手机原有"), 1)
+        var failWrites = false
+        val transport = WindowsSecureTransport({ _, _, _, _, etag ->
+            if (etag == ClipboardProfile.fromText(text).hash) 304 to null else 200 to json(text, stamp)
+        }, { computer })
+        val session = ClipboardSyncSession(transport, object : SyncClipboardPort {
+            override fun read() = clip
+            override fun writeIfUnchanged(expected: SyncClipboardSnapshot, text: String): Boolean {
+                if (failWrites || expected != clip) return false
+                clip = SyncClipboardSnapshot(text, clip.revision + 1)
+                return true
+            }
+        }, { 0L })
+        init { ClipboardClock.noteLocal(ClipboardProfile.fromText(clip.text!!).hash, 1) }
+    }
+
+    @Test fun aCopyPulledWhileTheKeyboardClosesArrivesNextTime() = runBlocking {
+        val copied = unique("电脑复制的")
+        val phone = Phone(copied, System.currentTimeMillis() + 120_000)
+        var asked = 0
+        phone.session.pump { asked++ == 0 } // 问的时候键盘开着，答回来时已经收起。
+        assertNotEquals("nothing is written once the keyboard is hidden", copied, phone.clip.text)
+        phone.session.pump { true }
+        assertEquals("the computer's copy can be pasted after reopening the keyboard", copied, phone.clip.text)
+        assertTrue(ClipboardClock.isReceived(ClipboardProfile.fromText(copied).hash))
+    }
+
+    @Test fun aCopyThatCouldNotBeWrittenIsOfferedAgain() = runBlocking {
+        val copied = unique("电脑复制的")
+        val phone = Phone(copied, System.currentTimeMillis() + 180_000)
+        phone.failWrites = true
+        phone.session.pump { true }
+        phone.failWrites = false
+        phone.session.pump { true }
+        assertEquals(copied, phone.clip.text)
+    }
+
+    @Test fun aPushedCopyCountsAsReceivedOnlyOnceWritten() {
+        val hash = ClipboardProfile.fromText(unique("电脑推来的")).hash
+        val stamp = System.currentTimeMillis() + 240_000
+        assertTrue(runCatching { ClipboardClock.receive(hash, stamp) { throw IllegalStateException("clipboard busy") } }.isFailure)
+        var writes = 0
+        assertTrue("the retry is written", ClipboardClock.receive(hash, stamp) { writes++ })
+        assertFalse("a repeat is not", ClipboardClock.receive(hash, stamp) { writes++ })
+        assertEquals(1, writes)
+        assertTrue(ClipboardClock.isReceived(hash))
     }
 }

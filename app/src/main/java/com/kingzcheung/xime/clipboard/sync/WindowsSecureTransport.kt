@@ -58,6 +58,8 @@ class WindowsSecureTransport internal constructor(
     /** True when the latest copy did not reach [deviceId] (an older CyIME then keeps polling this one). */
     fun pushFailed(deviceId: String): Boolean = deviceId in pushFailed
     private var acceptedHash: String? = null
+    /** 拉到了、还没写进剪贴板的那一条；写进去后由 [acknowledgePull] 记成收到。 */
+    private var offered: Remote? = null
     private var identity: String? = null
     var sendAllowed: Boolean = true
         private set
@@ -165,10 +167,18 @@ class WindowsSecureTransport internal constructor(
         }
         val primary = pullPrimary(p)
         val remotes = listOfNotNull(primary) + extra.mapNotNull { it.await() }
-        remotes.forEach { it.seen() }
-        val newest = remotes.maxByOrNull { it.stamp } ?: return@coroutineScope null
+        val newest = remotes.maxByOrNull { it.stamp }
+        remotes.forEach { if (it !== newest) it.seen() }
+        offered = null
+        if (newest == null) return@coroutineScope null
         // Older than what this device holds, or the same text: leave the clipboard alone.
-        if (!ClipboardClock.accept(newest.profile.hash, newest.stamp)) return@coroutineScope null
+        if (!ClipboardClock.isNewer(newest.profile.hash, newest.stamp)) {
+            ClipboardClock.accept(newest.profile.hash, newest.stamp)
+            newest.seen()
+            return@coroutineScope null
+        }
+        // 这里还不算收到：键盘这时收起，这一条就不会写进剪贴板。先记成收到的话，之后电脑只答「没变」，再也拿不到它。
+        offered = newest
         newest.profile
     }
 
@@ -187,7 +197,12 @@ class WindowsSecureTransport internal constructor(
         // An older computer sends no number: what it hands out is its newest copy, as before.
         return Remote(profile, WindowsPairingProtocol.stamp(body).takeIf { it > 0 } ?: ClipboardClock.now()) { acceptedHash = profile.hash }
     }
-    override suspend fun acknowledgePull(hash: String) { acceptedHash = hash }
+    override suspend fun acknowledgePull(hash: String) {
+        val taken = offered?.takeIf { it.profile.hash == hash } ?: return
+        offered = null
+        ClipboardClock.accept(hash, taken.stamp)
+        taken.seen()
+    }
     override suspend fun push(profile: ClipboardProfile): Boolean {
         val p = current()
         // 收到的不再转发：每台只推自己复制的，几台之间不会来回推。
