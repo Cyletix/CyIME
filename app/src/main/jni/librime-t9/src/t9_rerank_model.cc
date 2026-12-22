@@ -32,6 +32,7 @@
 #include <sys/auxv.h>
 #endif
 #elif defined(__x86_64__)
+#include <cpuid.h>
 #include <immintrin.h>
 #endif
 
@@ -55,17 +56,40 @@ constexpr size_t kKept = 224;      // characters remembered between calls
 // ---- Eight numbers at a time; the compiler turns them into what the processor has. ----
 typedef float F8 __attribute__((vector_size(32)));
 typedef int32_t I8 __attribute__((vector_size(32)));
-typedef int8_t B8 __attribute__((vector_size(8)));
+[[maybe_unused]] typedef int8_t B8 __attribute__((vector_size(8)));
 
 inline F8 Eight(const float* p) { F8 v; std::memcpy(&v, p, sizeof v); return v; }
 inline void Put(float* p, const F8& v) { std::memcpy(p, &v, sizeof v); }
 inline F8 All(float x) { return F8{x, x, x, x, x, x, x, x}; }
 inline float Total(const F8& v) { return ((v[0] + v[1]) + (v[2] + v[3])) + ((v[4] + v[5]) + (v[6] + v[7])); }
-inline F8 Pick(const I8& take, const F8& a, const F8& b) {
-  return reinterpret_cast<F8>((take & reinterpret_cast<I8>(a)) | (~take & reinterpret_cast<I8>(b)));
+inline F8 Max(const F8& a, const F8& b) {
+#if defined(__SSE2__)
+  __m128 p[2], q[2];
+  std::memcpy(p, &a, sizeof p);
+  std::memcpy(q, &b, sizeof q);
+  p[0] = _mm_max_ps(p[0], q[0]);
+  p[1] = _mm_max_ps(p[1], q[1]);
+  F8 v;
+  std::memcpy(&v, p, sizeof v);
+  return v;
+#else
+  return a > b ? a : b;
+#endif
 }
-inline F8 Max(const F8& a, const F8& b) { return Pick(a > b, a, b); }
-inline F8 Min(const F8& a, const F8& b) { return Pick(a < b, a, b); }
+inline F8 Min(const F8& a, const F8& b) {
+#if defined(__SSE2__)
+  __m128 p[2], q[2];
+  std::memcpy(p, &a, sizeof p);
+  std::memcpy(q, &b, sizeof q);
+  p[0] = _mm_min_ps(p[0], q[0]);
+  p[1] = _mm_min_ps(p[1], q[1]);
+  F8 v;
+  std::memcpy(&v, p, sizeof v);
+  return v;
+#else
+  return a < b ? a : b;
+#endif
+}
 
 // e^x for x <= 0, to a few parts in ten million.
 inline F8 Exp(F8 x) {
@@ -126,6 +150,8 @@ void Normalize(const float* x, const std::vector<float>& gain, const std::vector
 struct Kernel {
   void (*run)(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]);
   size_t group;
+  // The rows are handed over with their sign bit turned (x + 128 without a sign), and 128 times the weights comes off.
+  bool shifted;
 };
 
 #if !defined(__ARM_NEON) && !defined(__aarch64__)
@@ -252,42 +278,59 @@ bool HasDot() { return true; }  // every 64-bit Apple processor since 2018
 [[maybe_unused]] bool HasMatrix() { return false; }
 #endif
 #elif defined(__x86_64__)
-// The instructions multiply an unsigned byte by a signed one: the sign of the input goes to the weight.
-#define CYIME_ROWS(TARGET, NAME, ADD) \
+// Two sums for each row: the instructions of newer processors take five steps to finish and start two in each.
+#define CYIME_ROWS(TARGET, NAME, ONE, ADD) \
   __attribute__((target(TARGET))) void NAME(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]) { \
-    const __m256i ones = _mm256_set1_epi16(1); \
+    const __m256i ones = _mm256_set1_epi16(1), none = _mm256_setzero_si256(); \
     (void)ones; \
     if (rows == kRows) { \
-      __m256i s0 = _mm256_setzero_si256(), s1 = s0, s2 = s0, s3 = s0; \
-      for (size_t i = 0; i < in; i += 4) { \
+      __m256i s0 = none, s1 = none, s2 = none, s3 = none, t0 = none, t1 = none, t2 = none, t3 = none; \
+      for (size_t i = 0; i < in; i += 8) { \
         const __m256i a = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + i * kOuts)); \
-        int32_t f0, f1, f2, f3; \
-        std::memcpy(&f0, x[0] + i, 4); std::memcpy(&f1, x[1] + i, 4); std::memcpy(&f2, x[2] + i, 4); std::memcpy(&f3, x[3] + i, 4); \
-        const __m256i v0 = _mm256_set1_epi32(f0), v1 = _mm256_set1_epi32(f1), v2 = _mm256_set1_epi32(f2), v3 = _mm256_set1_epi32(f3); \
-        s0 = ADD(s0, _mm256_abs_epi8(v0), _mm256_sign_epi8(a, v0)); s1 = ADD(s1, _mm256_abs_epi8(v1), _mm256_sign_epi8(a, v1)); \
-        s2 = ADD(s2, _mm256_abs_epi8(v2), _mm256_sign_epi8(a, v2)); s3 = ADD(s3, _mm256_abs_epi8(v3), _mm256_sign_epi8(a, v3)); \
+        const __m256i b = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + i * kOuts + 32)); \
+        int32_t f; \
+        __m256i v; \
+        ONE(s0, a, x[0] + i, ADD) ONE(t0, b, x[0] + i + 4, ADD) ONE(s1, a, x[1] + i, ADD) ONE(t1, b, x[1] + i + 4, ADD) \
+        ONE(s2, a, x[2] + i, ADD) ONE(t2, b, x[2] + i + 4, ADD) ONE(s3, a, x[3] + i, ADD) ONE(t3, b, x[3] + i + 4, ADD) \
       } \
-      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[0]), s0); _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[1]), s1); \
-      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[2]), s2); _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[3]), s3); \
+      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[0]), _mm256_add_epi32(s0, t0)); \
+      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[1]), _mm256_add_epi32(s1, t1)); \
+      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[2]), _mm256_add_epi32(s2, t2)); \
+      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[3]), _mm256_add_epi32(s3, t3)); \
       return; \
     } \
     for (size_t r = 0; r < rows; ++r) { \
-      __m256i s = _mm256_setzero_si256(); \
-      for (size_t i = 0; i < in; i += 4) { \
+      __m256i s = none, t = none; \
+      for (size_t i = 0; i < in; i += 8) { \
         int32_t f; \
-        std::memcpy(&f, x[r] + i, 4); \
-        const __m256i a = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + i * kOuts)), v = _mm256_set1_epi32(f); \
-        s = ADD(s, _mm256_abs_epi8(v), _mm256_sign_epi8(a, v)); \
+        __m256i v; \
+        const __m256i a = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + i * kOuts)); \
+        const __m256i b = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + i * kOuts + 32)); \
+        ONE(s, a, x[r] + i, ADD) ONE(t, b, x[r] + i + 4, ADD) \
       } \
-      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[r]), s); \
+      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[r]), _mm256_add_epi32(s, t)); \
     } \
   }
+// Unsigned by signed bytes is all there is: the sign of the input goes to the weight, or the input comes shifted.
+#define CYIME_SIGNED(s, w, at, ADD) std::memcpy(&f, at, 4); v = _mm256_set1_epi32(f); s = ADD(s, _mm256_abs_epi8(v), _mm256_sign_epi8(w, v));
+#define CYIME_SHIFTED(s, w, at, ADD) std::memcpy(&f, at, 4); v = _mm256_set1_epi32(f); s = ADD(s, v, w);
 #define CYIME_ADD2(s, u, v) _mm256_add_epi32(s, _mm256_madd_epi16(_mm256_maddubs_epi16(u, v), ones))
-CYIME_ROWS("avx2", KernelAvx2, CYIME_ADD2)
+CYIME_ROWS("avx2", KernelAvx2, CYIME_SIGNED, CYIME_ADD2)
 #undef CYIME_ADD2
 #if !defined(__ANDROID__)
-CYIME_ROWS("avx2,avx512vnni,avx512vl", KernelVnni, _mm256_dpbusd_epi32)
+CYIME_ROWS("avx2,avx512vnni,avx512vl", KernelVnni, CYIME_SHIFTED, _mm256_dpbusd_epi32)
+#if (defined(__clang__) && __clang_major__ >= 12) || (!defined(__clang__) && __GNUC__ >= 11)
+#define CYIME_AVXVNNI 1
+CYIME_ROWS("avx2,avxvnni", KernelAvxVnni, CYIME_SHIFTED, _mm256_dpbusd_avx_epi32)
+bool HasAvxVnni() {  // desktop processors since 2021 that have no AVX-512
+  unsigned a = 0, b = 0, c = 0, d = 0;
+  return __builtin_cpu_supports("avx2") && __get_cpuid_count(7, 0, &a, &b, &c, &d) && a >= 1 &&
+      __get_cpuid_count(7, 1, &a, &b, &c, &d) && (a & (1u << 4));
+}
 #endif
+#endif
+#undef CYIME_SIGNED
+#undef CYIME_SHIFTED
 #undef CYIME_ROWS
 #endif
 
@@ -295,16 +338,19 @@ CYIME_ROWS("avx2,avx512vnni,avx512vl", KernelVnni, _mm256_dpbusd_epi32)
 Kernel BestKernel() {
 #if defined(__aarch64__)
 #if !defined(CYIME_RERANK_WITHOUT_MATRIX)  // the bench measures older processors this way
-  if (HasMatrix()) return {KernelMatrix, 8};
+  if (HasMatrix()) return {KernelMatrix, 8, false};
 #endif
-  return {HasDot() ? KernelDot : KernelPlain, 4};
+  return {HasDot() ? KernelDot : KernelPlain, 4, false};
 #elif defined(__x86_64__)
 #if !defined(__ANDROID__)
-  if (__builtin_cpu_supports("avx512vnni") && __builtin_cpu_supports("avx512vl")) return {KernelVnni, 4};
+  if (__builtin_cpu_supports("avx512vnni") && __builtin_cpu_supports("avx512vl")) return {KernelVnni, 4, true};
+#if defined(CYIME_AVXVNNI)
+  if (HasAvxVnni()) return {KernelAvxVnni, 4, true};
 #endif
-  return {__builtin_cpu_supports("avx2") ? KernelAvx2 : KernelPlain, 4};
+#endif
+  return {__builtin_cpu_supports("avx2") ? KernelAvx2 : KernelPlain, 4, false};
 #else
-  return {KernelPlain, 4};
+  return {KernelPlain, 4, false};
 #endif
 }
 const Kernel& TheKernel() { static const Kernel kernel = BestKernel(); return kernel; }
@@ -332,10 +378,28 @@ Scale Quantize(const float* x, size_t n, int8_t* out) {
   const F8 k = All(1.0f / s.step), shift = All(zero + 127.0f + 0.5f), top = All(254.0f);
   for (size_t i = 0; i < n; i += 8) {
     const I8 q = __builtin_convertvector(Max(Min(Eight(x + i) * k + shift, top), F8{}), I8) - (I8{} + 127);
+#if defined(__SSE2__)
+    __m128i half[2];
+    std::memcpy(half, &q, sizeof half);
+    const __m128i words = _mm_packs_epi32(half[0], half[1]);
+    _mm_storel_epi64(reinterpret_cast<__m128i*>(out + i), _mm_packs_epi16(words, words));
+#else
     const B8 b = __builtin_convertvector(q, B8);
     std::memcpy(out + i, &b, sizeof b);
+#endif
   }
   return s;
+}
+
+// For the kernels that want it so.
+void Shift(int8_t* x, size_t n) {
+  if (!TheKernel().shifted) return;
+  for (size_t i = 0; i < n; i += 8) {
+    uint64_t v;
+    std::memcpy(&v, x + i, 8);
+    v ^= 0x8080808080808080ull;
+    std::memcpy(x + i, &v, 8);
+  }
 }
 
 // ---- Two threads for one matrix, as ONNX Runtime had. ----
@@ -699,7 +763,7 @@ struct RerankModel::Matrix {
     return true;
   }
 
-  // use(output, row, numbers): eight outputs of a row at a time. Pieces of kPiece outputs, by both hands when it is
+  // `x`: rows as Quantize and Shift leave them. use(output, row, numbers): eight outputs of a row at a time. Pieces of kPiece outputs, by both hands when it is
   // worth it; the outputs of one piece come in order.
   static constexpr size_t kPiece = 64;
   template <class Use>
@@ -710,6 +774,7 @@ struct RerankModel::Matrix {
       const int8_t* at[kRows];
       for (size_t o = p * kPiece; o < std::min(out, (p + 1) * kPiece); o += kOuts) {
         const F8 totals = Eight(&sum[o]), biases = Eight(&bias[o]);
+        const I8 shift = kernel.shifted ? __builtin_convertvector(totals, I8) * 128 : I8{};
         for (size_t r = 0; r < rows; r += kRows) {
           const size_t some = std::min(kRows, rows - r);
           for (size_t k = 0; k < some; ++k) at[k] = &x[(r + k) * in];
@@ -717,6 +782,7 @@ struct RerankModel::Matrix {
           for (size_t k = 0; k < some; ++k) {
             I8 s;
             std::memcpy(&s, sums[k], sizeof s);
+            s -= shift;
             const Scale& q = scales[r + k];
             use(o, r + k, (__builtin_convertvector(s, F8) - totals * All(static_cast<float>(q.zero))) * All(q.step * scale) + biases);
           }
@@ -865,6 +931,7 @@ void RerankModel::Read(size_t from) {
   }
   const auto times = [&](const Matrix& m, const std::vector<float>& x, auto use) {
     for (size_t i = 0; i < n; ++i) scales[i] = Quantize(&x[i * m.in], m.in, &whole[i * m.in]);
+    Shift(whole.data(), n * m.in);
     m.Times(whole, scales, n, t.pair.get(), use);
   };
   const auto add = [&](size_t o, size_t i, const F8& v) { Put(&state[i * d + o], Eight(&state[i * d + o]) + v); };
@@ -917,6 +984,7 @@ void RerankModel::Weigh(const std::vector<int32_t>& nodes) {
     std::memcpy(&x[i * d], &t.end[static_cast<size_t>(nodes[i]) * d], d);
     scales[i] = t.nodes[static_cast<size_t>(nodes[i])].scale;
   }
+  Shift(x.data(), x.size());
   const auto join = [](Share* into, float high, const F8& sum) {
     if (high > into->top) {
       into->sum = std::isfinite(into->top) ? into->sum * All(std::exp(into->top - high)) + sum : sum;
