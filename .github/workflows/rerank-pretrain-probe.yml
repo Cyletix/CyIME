@@ -1,0 +1,22 @@
+# 整句重排预训练：只试一下各个语料来源取不取得到、取到多少字（不训练）。改 probe.json 推送就开跑。
+name: Rerank Pretrain Probe
+permissions: { contents: read }
+on:
+  push:
+    branches: ['claude/project-thread-ec2f2c']
+    paths: ['tools/ime_lab/rerank_pretrain/probe.json']
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -e
+          pip install -q --break-system-packages pyarrow opencc
+          git clone -q --depth 1 https://github.com/nova-ime/nova-eval /home/runner/nova-eval
+          read chars < <(python3 -c "import json; print(json.load(open('tools/ime_lab/rerank_pretrain/probe.json'))['chars'])")
+          python3 tools/ime_lab/rerank_pretrain/data.py 0 6 2 $chars /home/runner/probe.json /home/runner/nova-eval/data/nova-eval.tsv
+          python3 -c "
+          import json,random; d=json.load(open('/home/runner/probe.json')); random.seed(1)
+          for x in random.sample(d['train'],min(30,len(d['train']))): print('SAMPLE',x[0],x[1][-10:],'|',x[2])"

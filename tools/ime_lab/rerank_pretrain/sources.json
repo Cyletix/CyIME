@@ -1,11 +1,63 @@
 [
-  {"name": "wiki", "repo": "wikimedia/wikipedia", "config": "20231101.zh", "split": "train", "share": 0.20},
-  {"name": "law", "repo": "liwu/MNBVC", "config": "law_judgement", "split": "train", "share": 0.12},
-  {"name": "news", "repo": "liwu/MNBVC", "config": "news_peoples_daily", "split": "train", "share": 0.12},
-  {"name": "gov", "repo": "liwu/MNBVC", "config": "gov_report", "split": "train", "share": 0.05},
-  {"name": "zhihu", "repo": "liwu/MNBVC", "config": "qa_zhihu", "split": "train", "share": 0.08},
-  {"name": "pretrain_zh", "repo": "TigerResearch/pretrain_zh", "config": null, "split": "train", "share": 0.15},
-  {"name": "zhihu_kol", "repo": "wangrui6/Zhihu-KOL", "config": null, "split": "train", "share": 0.08},
-  {"name": "skypile", "repo": "Skywork/SkyPile-150B", "config": null, "split": "train", "share": 0.15},
-  {"name": "hc3", "repo": "Hello-SimpleAI/HC3-Chinese", "config": "all", "split": "train", "share": 0.05}
+ {
+  "name": "wiki",
+  "repo": "wikimedia/wikipedia",
+  "config": "20231101.zh",
+  "split": "train",
+  "share": 0.213
+ },
+ {
+  "name": "pretrain_zh",
+  "repo": "TigerResearch/pretrain_zh",
+  "config": null,
+  "split": "train",
+  "share": 0.16
+ },
+ {
+  "name": "zhihu_kol",
+  "repo": "wangrui6/Zhihu-KOL",
+  "config": null,
+  "split": "train",
+  "share": 0.085
+ },
+ {
+  "name": "skypile",
+  "repo": "Skywork/SkyPile-150B",
+  "config": null,
+  "split": "train",
+  "share": 0.16
+ },
+ {
+  "name": "law",
+  "repo": "liwu/MNBVC",
+  "tree": [
+   "law/judgement"
+  ],
+  "share": 0.149
+ },
+ {
+  "name": "news",
+  "repo": "liwu/MNBVC",
+  "tree": [
+   "news/peoples_daily",
+   "news/news_peoples_daily"
+  ],
+  "share": 0.128
+ },
+ {
+  "name": "gov",
+  "repo": "liwu/MNBVC",
+  "tree": [
+   "gov/report",
+   "gov/xuexiqiangguo"
+  ],
+  "share": 0.064
+ },
+ {
+  "name": "xlsum",
+  "repo": "csebuetnlp/xlsum",
+  "config": "chinese_simplified",
+  "split": "train",
+  "share": 0.043
+ }
 ]

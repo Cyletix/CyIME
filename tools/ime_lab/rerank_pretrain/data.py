@@ -30,7 +30,20 @@ def get(url, tries=3):
         except Exception as e:
             print('  get failed', url[:120], e, flush=True); time.sleep(3 * (k + 1))
     return None
+def tree_files(src):
+    # Datasets without the parquet conversion (loading scripts): read the data files of the repository itself.
+    out = []
+    for prefix in src['tree']:
+        j = get(f"https://huggingface.co/api/datasets/{src['repo']}/tree/main/{prefix}?recursive=true&expand=false")
+        if not j: continue
+        for e in json.loads(j):
+            p = e.get('path', '')
+            if e.get('type') == 'file' and p.endswith(('.jsonl', '.jsonl.gz', '.json.gz', '.parquet', '.json')):
+                out.append(f"https://huggingface.co/datasets/{src['repo']}/resolve/main/{p}")
+    print('  tree files', len(out), flush=True)
+    return sorted(out)
 def files_of(src):
+    if src.get('tree'): return tree_files(src)
     base = f"https://huggingface.co/api/datasets/{src['repo']}/parquet"
     j = get(base + (f"/{src['config']}/{src['split']}" if src.get('config') else ''))
     if not j: return []
@@ -43,6 +56,21 @@ def files_of(src):
                 if sp == src['split']: urls += lst
         return sorted(urls)
     return sorted(j)
+def strings(v):
+    if isinstance(v, str): yield v
+    elif isinstance(v, list):
+        for x in v: yield from strings(x)
+    elif isinstance(v, dict):
+        for x in v.values(): yield from strings(x)
+def json_docs(raw):
+    import gzip
+    if raw[:2] == b'\x1f\x8b': raw = gzip.decompress(raw)
+    text = raw.decode('utf-8', 'replace')
+    lines = text.split('\n') if not text.lstrip().startswith('[') else None
+    items = (json.loads(l) for l in lines if l.strip()) if lines is not None else iter(json.loads(text))
+    for it in items:
+        t = '\n'.join(x for x in strings(it) if HAN.search(x[:2000] if len(x) > 2000 else x))
+        if t: yield t
 def texts(table):
     cols = table.column_names
     for row in table.to_pylist():
@@ -75,12 +103,17 @@ for src in json.load(open(os.path.join(HERE, 'sources.json'))):
         if got >= budget or time.time() - t0 > 300: break
         b = get(u)
         if not b: continue
-        path = f'/tmp/pp-{worker}.parquet'; open(path, 'wb').write(b)
-        try: pf = pq.ParquetFile(path)
-        except Exception as e: print('  bad parquet', e); continue
-        for rg in range(pf.num_row_groups):
+        if '.parquet' in u.split('?')[0] or '/parquet/' in u:
+            path = f'/tmp/pp-{worker}.parquet'; open(path, 'wb').write(b)
+            try: pf = pq.ParquetFile(path)
+            except Exception as e: print('  bad parquet', e); continue
+            groups = (texts(pf.read_row_group(rg)) for rg in range(pf.num_row_groups))
+        else:
+            try: groups = [list(json_docs(b))]
+            except Exception as e: print('  bad json', u[-80:], e); continue
+        for g in groups:
             if got >= budget: break
-            for doc in texts(pf.read_row_group(rg)):
+            for doc in g:
                 if got >= budget: break
                 if by_doc and int(hashlib.md5(doc[:200].encode()).hexdigest()[:8], 16) % workers != worker: continue
                 doc = t2s(doc)
