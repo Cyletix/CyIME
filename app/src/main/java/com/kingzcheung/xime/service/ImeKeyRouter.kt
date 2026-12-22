@@ -2482,6 +2482,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     else (spaceSnapshot ?: candState).let {
                         service.sessionController.refineForSpace(it, it.spaceCandidateIndex(state.inputProfile), spacePress)
                     }
+                    if (pick?.text != null) {
+                        commitPreparedText(pick.text, isT9Schema(state.currentSchemaId))
+                        return@command
+                    }
                     val candState = pick?.state ?: candState
                     // 九键抬手时记下的候选已经上屏（连按空格）、或刷新后没有候选：照下面普通的空格处理。
                     if (spaceSnapshot != null && (pick == null || pick.state.isComposing && pick.state.candidates.isNotEmpty())) {
@@ -2491,7 +2495,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                                 selectAssociation(spaceSnapshot.focusedT9AssociationIndex ?: return@withEditor)
                             }
                         } else {
-                            val (held, index) = pick ?: SpacePick(spaceSnapshot, spaceSnapshot.highlightedCandidateIndex)
+                            val held = pick?.state ?: spaceSnapshot
+                            val index = pick?.index ?: spaceSnapshot.highlightedCandidateIndex
                             if (!withEditor { commitHeldCandidateEnglish(held, index) }) selectCandidateAsync(index, snapshot = held)
                         }
                         return@command

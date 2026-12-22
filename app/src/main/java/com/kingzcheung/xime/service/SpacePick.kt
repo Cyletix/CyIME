@@ -1,7 +1,15 @@
 package com.kingzcheung.xime.service
 
-/** 空格要上屏的候选：哪一版的第几个，见 ImeSessionController.refineForSpace。 */
-internal data class SpacePick(val state: CandidateState, val index: Int)
+/**
+ * 空格要上屏的候选：哪一版的第几个，见 ImeSessionController.refineForSpace。
+ * [text] 不空时直接上屏这几个字：看清的那个整句已经不在新的候选里，引擎没有它可选。
+ */
+internal data class SpacePick(val state: CandidateState, val index: Int, val text: String? = null)
+
+/** 第 [index] 个候选的字，只在它把拼音全用上时给（音节数和字数一样）；只用掉一部分的不能直接上屏文字。 */
+internal fun CandidateState.wholeSentenceAt(index: Int): String? = candidates.getOrNull(index)?.takeIf { text ->
+    text.isNotEmpty() && text.codePointCount(0, text.length) == preeditText.split(' ', '\'').count { it.isNotEmpty() }
+}
 
 /** 一次空格：什么时候按下的（uptime 毫秒），按下时已经看清的是哪个候选（来不及看是 null）。 */
 internal class SpacePress(val at: Long, val seen: SpacePick? = null)

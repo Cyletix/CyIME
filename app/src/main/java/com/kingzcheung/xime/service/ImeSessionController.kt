@@ -158,7 +158,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         seenAtSpaceDown = if (state.isComposing && state.candidates.isNotEmpty() &&
             (index != 0 || shownFrame.wasSeen(state.engineRevision, now))) SpacePick(state, index) else null
         val waiting = unrefined ?: return
-        if (seenAtSpaceDown != null || !omissionPause.quickEnough(waiting.state.inputText.length, now)) return
+        if (seenAtSpaceDown != null || !omissionPause.withinBudget(waiting.state.inputText.length, now)) return
         omissionJob?.cancel()
         launchOmission(waiting, 0L)
     }
@@ -206,9 +206,11 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         if (seen != null) {
             if (engine.isCandidateRevisionCurrent(seen.state.engineRevision)) return seen
             if (!service.refreshComposition()) return seen
-            // 整理只会在原来的候选前面加新的，旧的那个还在这一页；真找不到了也不吞空格，上屏新的首选。
+            // 整理多半只在原来的候选前面加新的；偶尔旧首选整句被换掉、不在这一页了（模拟器里 14 键「取景点」换成「去景点」），
+            // 看见的是整句就照它的文字上屏，不是整句的上屏新首选。不吞空格。
             val latest = service.candidateState.value
-            return SpacePick(latest, seen.state.rowIn(latest, seen.index) ?: 0)
+            seen.state.rowIn(latest, seen.index)?.let { return SpacePick(latest, it) }
+            return SpacePick(latest, 0, text = seen.state.wholeSentenceAt(seen.index))
         }
         var state = shown
         if (!engine.isCandidateRevisionCurrent(state.engineRevision)) {
@@ -222,7 +224,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             val waiting = withContext(Dispatchers.Main) {
                 unrefined?.takeIf {
                     it.session == session && it.state.engineRevision == revision &&
-                        omissionPause.quickEnough(it.state.inputText.length, android.os.SystemClock.uptimeMillis())
+                        omissionPause.withinBudget(it.state.inputText.length, android.os.SystemClock.uptimeMillis())
                 }?.also { unrefined = null; omissionJob?.cancel() }
             }
             if (waiting != null) {

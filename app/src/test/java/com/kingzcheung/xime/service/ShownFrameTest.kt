@@ -42,4 +42,13 @@ class ShownFrameTest {
         assertEquals(0, shown.rowIn(latest, 1))
         assertNull(shown.rowIn(CandidateState(candidates = listOf("起点")), 0))
     }
+
+    /** 看见的整句被换掉时照文字上屏；只用掉一部分拼音的词不行，剩下的拼音会丢。 */
+    @Test fun onlyAWholeSentenceIsCommittedAsText() {
+        val shown = CandidateState(candidates = listOf("取景点", "取"), preeditText = "qu jing dian")
+        assertEquals("取景点", shown.wholeSentenceAt(0))
+        assertNull(shown.wholeSentenceAt(1))
+        assertEquals("你好", CandidateState(candidates = listOf("你好"), preeditText = "ni'hao").wholeSentenceAt(0))
+        assertNull(CandidateState().wholeSentenceAt(0))
+    }
 }

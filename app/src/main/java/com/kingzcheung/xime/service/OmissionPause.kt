@@ -55,12 +55,6 @@ internal class OmissionPause(
         return true
     }
 
-    /**
-     * 空格等着上屏时补不补算：比停顿时严，这么长或更短的最近只要有一次超过预算就不补，直接上屏原来的首选，不让空格等。
-     */
-    fun quickEnough(length: Int, now: Long): Boolean =
-        (0..bucket(length)).none { slowCount[it] > 0 && now - slowAt[it] < retryMs }
-
     /** 补算实际耗时（只算引擎里的时间，不含排队）。没超预算就把这一档连续超时的次数清掉。 */
     fun onRefined(length: Int, elapsedMs: Long, now: Long) {
         val bucket = bucket(length)
