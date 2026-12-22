@@ -195,6 +195,7 @@ object RimeConfigHelper {
         val before = SettingsPreferences.getDeploymentHash(context)
         val wasDone = SettingsPreferences.isDeploymentDone(context)
         val startedAt = android.os.SystemClock.elapsedRealtime()
+        var modelsReloaded = false
         val usable = preparationMutex.withLock {
             val lockedAt = android.os.SystemClock.elapsedRealtime()
             preparedInProcess = false
@@ -211,13 +212,16 @@ object RimeConfigHelper {
             // 进共享日志：用户说「启停方案、部署要等很久」时，看是等锁、准备文件、起引擎还是编译慢（12-08 群友）。
             FileLogger.w(TAG, "applySchemaChanges: wait=${lockedAt - startedAt}ms data=${dataAt - lockedAt}ms " +
                 "init=${initAt - dataAt}ms deploy=${android.os.SystemClock.elapsedRealtime() - initAt}ms usable=$usable")
+            // 语法模型不算部署输入（不用重编词库），会话却要重开才用得上（#1249：导入后说「正在应用」，其实要重启才生效）。
+            modelsReloaded = usable && RimeEngine.getInstance().reloadT9ModelIfChanged()
+            if (modelsReloaded) FileLogger.w(TAG, "applySchemaChanges: models changed, session reopened")
             if (usable) PreparationProgress.enter(PreparationProgress.Step.DONE)
             preparedInProcess = usable
             usable
         }
         val moved = moveOffDisabledSchema(context) != null
         // 什么都没变（导入的只是图片、重复点同一项）就不叫输入法重来一遍，免得键盘闪一下「正在加载」。
-        val changed = moved || !wasDone || SettingsPreferences.getDeploymentHash(context) != before
+        val changed = moved || !wasDone || modelsReloaded || SettingsPreferences.getDeploymentHash(context) != before
         if (usable && changed) {
             val prefs = SettingsPreferences.getPrefsPublic(context)
             com.kingzcheung.xime.settings.RimeSwitcherHotkeys.invalidateCache()

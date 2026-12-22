@@ -12,6 +12,7 @@ on:
       - 'patches/cyime-librime.patch'
       - 'app/src/main/jni/librime'
       - 'app/src/main/jni/librime_jni/**'
+      - 'app/src/main/jni/cmake/OctagramT9.patch'
       - 'app/src/main/jni/cyime_rime/**'
       - '.github/workflows/engine-tests.yml'
 

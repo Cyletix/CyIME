@@ -18,6 +18,16 @@ if git apply --check --include='src/*' "$root/patches/cyime-librime.patch" 2>/de
 elif ! git apply -R --check --include='src/*' "$root/patches/cyime-librime.patch"; then
   echo "patches/cyime-librime.patch 打不上" >&2; exit 1
 fi
-cmake -S "$here" -B "$build/out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCYIME_LIBRIME="$build/librime" >/dev/null
+# 语法模型那一层（librime-octagram）同样复制一份再打补丁。
+rm -rf "$build/octagram"; mkdir -p "$build/octagram"
+(cd "$root/app/src/main/jni/librime-octagram" && tar --exclude=.git -cf - src) | tar -xf - -C "$build/octagram"
+cd "$build/octagram"
+git init -q .
+if git apply --check "$root/app/src/main/jni/cmake/OctagramT9.patch" 2>/dev/null; then
+  git apply "$root/app/src/main/jni/cmake/OctagramT9.patch"
+elif ! git apply -R --check "$root/app/src/main/jni/cmake/OctagramT9.patch"; then
+  echo "OctagramT9.patch 打不上" >&2; exit 1
+fi
+cmake -S "$here" -B "$build/out" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCYIME_LIBRIME="$build/librime" -DCYIME_OCTAGRAM="$build/octagram" >/dev/null
 cmake --build "$build/out" --parallel "${JOBS:-4}"
 ctest --test-dir "$build/out" --output-on-failure

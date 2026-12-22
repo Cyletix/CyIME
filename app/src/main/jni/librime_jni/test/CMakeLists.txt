@@ -40,6 +40,13 @@ foreach(name candidate_learning_test incognito_phrase_test learning_symmetry_tes
   target_link_libraries(${name} PRIVATE rime)
   add_test(NAME ${name} COMMAND sh -c "rm -rf work-${name} && ./${name} work-${name}")
 endforeach()
+# 语法模型导入、换掉、删掉、没下完：编打过 OctagramT9.patch 的那份。
+set(CYIME_OCTAGRAM "" CACHE PATH "打过 OctagramT9.patch 的 librime-octagram")
+add_executable(grammar_model_test grammar_model_test.cc "${CYIME_OCTAGRAM}/src/gram_db.cc"
+  "${CYIME_OCTAGRAM}/src/gram_encoding.cc" "${CYIME_OCTAGRAM}/src/octagram.cc")
+target_include_directories(grammar_model_test BEFORE PRIVATE "${CYIME_OCTAGRAM}/src")
+target_link_libraries(grammar_model_test PRIVATE rime)
+add_test(NAME grammar_model_test COMMAND sh -c "rm -rf work-grammar && ./grammar_model_test work-grammar")
 # 走法对照：以前会卡死，所以限时。
 add_executable(spelling_path_test spelling_path_test.cc)
 target_link_libraries(spelling_path_test PRIVATE rime)

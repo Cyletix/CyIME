@@ -5,7 +5,15 @@ import android.net.Uri
 import com.kingzcheung.xime.plugin.core.model.PluginInfo
 import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.plugin.core.runtime.installer.InstallerManager
+import java.io.FilterInputStream
+import java.io.InputStream
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
 /**
@@ -50,9 +58,37 @@ object ImportManager {
      * [fromOtherApp]：别的应用分享进来的（MainActivity 分享入口）。插件包装好先关着、正在运行的旧版也停掉，
      * 不在用户没看过的情况下跑别人给的脚本（#1036）；应用内「安装插件」是用户自己选的，照旧。
      */
-    suspend fun import(context: Context, uri: Uri, fromOtherApp: Boolean = false): ImportResult = route(context, uri, fromOtherApp).also { result ->
-        if (result is ImportResult.Content && result.success && result.installedDirect)
-            com.kingzcheung.xime.rime.SchemaChangeApplier.request(context)
+    suspend fun import(context: Context, uri: Uri, fromOtherApp: Boolean = false): ImportResult {
+        val app = context.applicationContext
+        // 自己的作用域：导到一半离开那一页，文件照样装完、照样应用，不会只落盘不生效。
+        return scope.async {
+            route(app, uri, fromOtherApp).also { result ->
+                if (result is ImportResult.Content && result.success && result.installedDirect)
+                    com.kingzcheung.xime.rime.SchemaChangeApplier.request(app)
+            }
+        }.await()
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** 正在导入的文件；[percent] 为读完的百分之几，来源没说有多大时为 null，读完在安装时为 100。 */
+    data class Progress(val name: String, val percent: Int?)
+
+    private val _progress = MutableStateFlow<Progress?>(null)
+    /** 语法模型一个四百来兆，要读好一会儿：页面上写着读到哪了（#1249，以前点完什么都没有）。没在导入时为 null。 */
+    val progress: StateFlow<Progress?> = _progress.asStateFlow()
+
+    /** 一边读一边报进度。 */
+    private class CountingStream(source: InputStream, private val name: String, private val total: Long) : FilterInputStream(source) {
+        private var done = 0L
+        private fun advance(count: Int) {
+            if (count <= 0) return
+            done += count
+            val percent = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else return
+            if (_progress.value?.let { it.name == name && it.percent == percent } != true) _progress.value = Progress(name, percent)
+        }
+        override fun read(): Int = super.read().also { if (it >= 0) advance(1) }
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int = super.read(buffer, offset, length).also(::advance)
     }
 
     private suspend fun route(context: Context, uri: Uri, fromOtherApp: Boolean): ImportResult = withContext(Dispatchers.IO) {
@@ -93,12 +129,20 @@ object ImportManager {
             }
             if (stream == null) {
                 ImportResult.Failed("无法读取文件")
-            } else {
-                val r = SchemaManager.saveImportedFile(context, name, stream, stageSchemeFiles = true)
+            } else try {
+                val counted = CountingStream(stream, name, querySize(context, uri))
+                _progress.value = Progress(name, null)
+                val r = SchemaManager.saveImportedFile(context, name, counted, stageSchemeFiles = true)
                 val packageId = r.packageId
                 if (r.success && packageId != null) installArchive(context, packageId, archiveTitle(name))
-                else ImportResult.Content(r.success, r.installedDirect,
-                    message = if (r.success && r.installedDirect) "已导入，正在应用" else if (r.success) "导入成功" else "导入失败")
+                else ImportResult.Content(r.success, r.installedDirect, message = when {
+                    !r.success -> if (r.reason != null) "「$name」没有导入：${r.reason}" else "导入失败"
+                    GrammarModelFile.isGrammar(name) -> GrammarModelFile.importedMessage(name, GrammarModelFile.usedBy(context, name))
+                    r.installedDirect -> "已导入，正在应用"
+                    else -> "导入成功"
+                })
+            } finally {
+                _progress.value = null
             }
         }
     }
@@ -110,6 +154,10 @@ object ImportManager {
             install.success -> ImportResult.Content(true, installedDirect = true, message = buildString {
                 if (title.endsWith(".dict.yaml"))
                     append("已导入词库「$title」，由引用它的方案在部署时加载")
+                else if (install.resourcesOnly && install.grammarModels.isNotEmpty())
+                    append(install.grammarModels.joinToString("\n") {
+                        GrammarModelFile.importedMessage(it, GrammarModelFile.usedBy(context, it))
+                    })
                 else if (install.resourcesOnly)
                     append("「$title」只含配套文件，没有可启用的 .schema.yaml 方案")
                 else append("已安装「$title」，正在应用，稍等就能在键盘上用")
@@ -143,6 +191,16 @@ object ImportManager {
     /** 压缩包名去掉扩展名，作为方案包的显示名。 */
     internal fun archiveTitle(name: String): String =
         Regex("""\.(zip|tar\.gz|tgz)$""", RegexOption.IGNORE_CASE).replace(name, "").ifBlank { name }
+
+    /** 来源报的文件大小，没报为 0。 */
+    private fun querySize(context: Context, uri: Uri): Long {
+        if (uri.scheme == "file") return uri.path?.let { java.io.File(it).length() } ?: 0L
+        return runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
+            }
+        }.getOrNull() ?: 0L
+    }
 
     private fun queryDisplayName(context: Context, uri: Uri): String? {
         if (uri.scheme == "file") return uri.path?.let { java.io.File(it).name }

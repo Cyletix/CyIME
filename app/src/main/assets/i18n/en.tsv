@@ -2822,6 +2822,18 @@ Rime 配置文件	Rime config files
 导入方案	Import scheme
 可以导入：	You can import:
 · 单个方案或词库文件(.schema.yaml、.dict.yaml)	· Single scheme or dictionary files (.schema.yaml, .dict.yaml)
+· 方案要用的语法模型(.gram)	· Grammar model a scheme uses (.gram)
+正在导入「{0}」…	Importing "{0}"…
+正在导入「{0}」 {1}%	Importing "{0}" {1}%
+正在安装「{0}」…	Installing "{0}"…
+正在导入，文件大的话要等一会儿	Importing; a large file takes a while
+已导入语法模型「{0}」。\n开着的方案都没有用到它：打开要用它的方案，或在方案里写 grammar/language: {1}	Grammar model "{0}" imported.\nNo enabled scheme uses it: enable the scheme that needs it, or set grammar/language: {1} in a scheme
+已导入语法模型「{0}」。\n用它的方案：{1}。不用重启，接着打字就用上	Grammar model "{0}" imported.\nUsed by: {1}. No restart needed; it applies as you keep typing
+「{0}」没有导入：{1}	"{0}" was not imported: {1}
+这个文件是空的，或者没有下载完	the file is empty or was not fully downloaded
+这不是 Rime 语法模型	this is not a Rime grammar model
+文件不完整，请重新下载	the file is incomplete; download it again
+手机存储空间不够	not enough storage on the phone
 扩展 › 方案	Extensions › Schemes
 不再显示	Don't show again
 方案导入结果	Scheme import result

@@ -1706,10 +1706,13 @@ class RimeEngine {
     /**
      * rime/ 里现在用的整句模型是哪几个文件：词组模型和停顿重排，各记大小、修改时间和文件号
      * （换成另一档的硬链接时文件号会变）。r5pro 和 r6pro 的词组模型是同一个文件，只看它就发现不了换了重排。
+     * 导入的方案用的语法模型（*.gram）也算：建会话时没有这个文件，后来导入了也不会自己用上（#1249）。
      */
     private fun t9ModelIdentity(): String {
         if (userDataDir.isEmpty()) return ""
-        return listOf("t9_ngram.lm", "t9_rerank.onnx").joinToString("|") { fileIdentity(java.io.File(userDataDir, it)) }
+        val grammars = java.io.File(userDataDir).listFiles { file -> file.name.endsWith(".gram") }.orEmpty().sortedBy { it.name }
+        return (listOf("t9_ngram.lm", "t9_rerank.onnx").map { java.io.File(userDataDir, it) } + grammars)
+            .joinToString("|") { "${it.name}=${fileIdentity(it)}" }
     }
 
     private fun fileIdentity(file: java.io.File): String {
@@ -1721,7 +1724,7 @@ class RimeEngine {
     }
 
     /**
-     * 设置里装上、换档或删掉词组模型以后调用（2026-11-27）：文件和会话建立时不一样了，就让引擎忘掉已打开的模型和
+     * 设置里装上、换档或删掉词组模型，导入或卸载带语法模型的方案以后调用（2026-11-27）：文件和会话建立时不一样了，就让引擎忘掉已打开的模型和
      * 解析过的路径，再重开会话，翻译器按现在的文件重新加载，不用重新启动输入法。文件没变什么都不做。
      * 重开会话会丢掉正在打的拼音，所以只在模型文件变了的时候做。在 IO 线程调用。
      */
