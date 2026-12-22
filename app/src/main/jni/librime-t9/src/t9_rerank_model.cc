@@ -803,13 +803,29 @@ struct T9RerankModel::Matrix {
     weight.resize(in * out);
     std::vector<int32_t> sums(out, 0);
     const size_t group = TheKernel().group;
-    for (size_t i = 0; i < in; ++i)
-      for (size_t o = 0; o < out; ++o) {
-        const int v = std::max(-127, w[i * out + o]);  // -128 is one step off
-        if (v > 127 || w[i * out + o] < -128) return false;
-        weight[(o / kOuts) * kOuts * in + (i / group) * group * kOuts + (o % kOuts) * group + i % group] = static_cast<int8_t>(v);
-        sums[o] += v;
+    // The files have int8 without a zero point, which copies as it is; anything else goes number by number first.
+    std::vector<int8_t> plain;
+    const int8_t* from = reinterpret_cast<const int8_t*>(w.at);
+    if (!w.is_signed || w.zero != 0 || std::find(from, from + in * out, static_cast<int8_t>(-128)) != from + in * out) {
+      plain.resize(in * out);
+      for (size_t i = 0; i < plain.size(); ++i) {
+        if (w[i] > 127 || w[i] < -128) return false;
+        plain[i] = static_cast<int8_t>(std::max(-127, w[i]));  // -128 is one step off
       }
+      from = plain.data();
+    }
+    // A cache line of outputs at a time: the table lies the other way round in the file, and going through it output by
+    // output took several times as long.
+    constexpr size_t kLine = 64;
+    for (size_t line = 0; line < out; line += kLine)
+      for (size_t i = 0; i < in; i += group)
+        for (size_t block = line; block < std::min(out, line + kLine); block += kOuts) {
+          int8_t* into = &weight[block * in + i * kOuts];
+          for (size_t k = 0; k < group; ++k)
+            for (size_t o = 0; o < kOuts; ++o) into[o * group + k] = from[(i + k) * out + block + o];
+        }
+    for (size_t i = 0; i < in; ++i)
+      for (size_t o = 0; o < out; ++o) sums[o] += from[i * out + o];
     sum.assign(sums.begin(), sums.end());
     if (bias.empty()) bias.assign(out, 0.0f);
     return true;
@@ -921,7 +937,12 @@ std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path& 
   for (size_t t = 0; t < m->vocabulary_; ++t) {
     int top = 1;
     for (size_t k = 0; k < d; ++k) top = std::max(top, std::abs(table[t * d + k]));
-    const float step = top > 127 ? static_cast<float>(top) / 127.0f : 1.0f;
+    m->embedding_scale_[t] = table.scale;
+    if (top <= 127) {
+      for (size_t k = 0; k < d; ++k) m->embedding_[t * d + k] = static_cast<int8_t>(table[t * d + k]);
+      continue;
+    }
+    const float step = static_cast<float>(top) / 127.0f;
     m->embedding_scale_[t] = step * table.scale;
     for (size_t k = 0; k < d; ++k)
       m->embedding_[t * d + k] = static_cast<int8_t>(std::nearbyint(static_cast<float>(table[t * d + k]) / step));
