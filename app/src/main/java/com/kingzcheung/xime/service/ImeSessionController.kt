@@ -124,13 +124,16 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 return@launch
             if (unrefined === waiting) unrefined = null
             var elapsedMs = -1L
+            var blocked = true
             val changed = withContext(service.keyProcessingDispatcher) {
                 val started = android.os.SystemClock.uptimeMillis()
                 service.rimeEngine.refineOmission(state.engineRevision).also {
                     elapsedMs = android.os.SystemClock.uptimeMillis() - started
+                    // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；没有就是人停着在看，谁也没等。
+                    blocked = service.inputCommands.hasPendingCommands
                 }
             }
-            noteRefined(length, elapsedMs, changed)
+            noteRefined(length, elapsedMs, changed, blocked)
             if (changed && service.uiState.value.inputSessionId == waiting.session &&
                 service.candidateState.value.engineRevision == state.engineRevision) {
                 omissionRevision = state.engineRevision + 1
@@ -139,11 +142,12 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         }
     }
 
-    private fun noteRefined(length: Int, elapsedMs: Long, changed: Boolean) {
+    /** [blocked]：算完时有键排着等它（空格那一路本来就是空格在等，总是 true），见 [OmissionPause.onRefined]。 */
+    private fun noteRefined(length: Int, elapsedMs: Long, changed: Boolean, blocked: Boolean = true) {
         // 一两毫秒就回来又没改动的，多半是没有真算（正赶上下一个键），不拿它当「不慢了」。
         if (elapsedMs < 0 || (!changed && elapsedMs < 3)) return
-        omissionPause.onRefined(length, elapsedMs, android.os.SystemClock.uptimeMillis())
-        if (KeyLatencyProbe.enabled) android.util.Log.d(KeyLatencyProbe.TAG, "refine len=$length ms=$elapsedMs changed=$changed")
+        omissionPause.onRefined(length, elapsedMs, android.os.SystemClock.uptimeMillis(), blocked)
+        if (KeyLatencyProbe.enabled) android.util.Log.d(KeyLatencyProbe.TAG, "refine len=$length ms=$elapsedMs changed=$changed blocked=$blocked")
     }
 
     /**
