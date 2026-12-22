@@ -366,8 +366,7 @@ bool T9InitialsOnly(const string& input) {
 
 bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9NgramModel* ngram) {
   return !ngram || std::all_of(led.components().begin(), led.components().end(), [&](const DictEntry& word) {
-    return word.commit_count <= 0 || utf8::distance(word.text.begin(), word.text.end()) < 2 ||
-        ngram->Id(word.text) != ::T9NgramModel::kUnseen || other.text().find(word.text) != string::npos;
+    return other.text().find(word.text) != string::npos || !ngram->LearnedName(word.text, word.commit_count);
   });
 }
 

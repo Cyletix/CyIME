@@ -33,6 +33,31 @@ class ShownFrameTest {
         assertFalse(ShownFrame().wasSeen(3L, 5_000L))
     }
 
+    /** 看着「参观」，整理刚换成「餐馆」就按下：看见的是「参观」。新的也看清了、或又打了字母，就不算。 */
+    @Test fun aSpaceRightAfterARefinementCommitsWhatWasRead() {
+        val before = CandidateState(candidates = listOf("参观"), inputText = "canguan")
+        val after = CandidateState(candidates = listOf("餐馆"), inputText = "canguan")
+        val frame = ShownFrame()
+        frame.onShown(7L, 1_000L, before)
+        frame.onShown(8L, 1_400L, after)
+        assertEquals(before, frame.seenBeforeReplaced(1_500L))
+        assertNull(frame.seenBeforeReplaced(1_650L))
+        // 又整理一次，中间那版没人看清，看见的还是最早那个。
+        frame.onShown(9L, 1_450L, after)
+        assertEquals(before, frame.seenBeforeReplaced(1_500L))
+        frame.onShown(10L, 1_500L, CandidateState(inputText = "canguanl"))
+        assertNull(frame.seenBeforeReplaced(1_510L))
+    }
+
+    /** 旧的一版还没看清就换了：上屏整理后的。 */
+    @Test fun aListReplacedBeforeAnyoneReadItDoesNotCount() {
+        val state = CandidateState(candidates = listOf("参观"), inputText = "canguan")
+        val frame = ShownFrame()
+        frame.onShown(7L, 1_000L, state)
+        frame.onShown(8L, 1_180L, state)
+        assertNull(frame.seenBeforeReplaced(1_200L))
+    }
+
     /** 整理后看见的那个多半退到第二；九键的拼音回显变了也认得，同一个字先认读音一样的。 */
     @Test fun theCandidateOnScreenIsFoundInTheRefinedList() {
         val shown = CandidateState(candidates = listOf("机点", "几点"), candidateComments = listOf("ji dian", "ji dian"), inputText = "ji dian")

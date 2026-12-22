@@ -329,6 +329,17 @@ SharedModelHolder& SharedScorer() {
   return holder;
 }
 
+// The session starts its threads with the priority of the thread that makes it. The worker below runs at a low one,
+// and the engine thread, which waits for the same session after a pause, would wait for threads as slow as that.
+struct FullPriority {
+#if defined(__ANDROID__)
+  FullPriority() { setpriority(PRIO_PROCESS, 0, 0); }
+  ~FullPriority() { setpriority(PRIO_PROCESS, 0, 10); }
+#else
+  FullPriority() {}
+#endif
+};
+
 class AsyncScorer {
  public:
   AsyncScorer() : worker_([this] { Work(); }) {}
@@ -390,6 +401,7 @@ class AsyncScorer {
         try {
           auto& holder = SharedScorer();
           std::lock_guard<std::mutex> infer_lock(holder.infer_mutex);
+          const FullPriority priority;
           holder.Ensure(model, T9NgramModel::Generation());
         } catch (const std::exception& error) {
           LOG(ERROR) << "T9 sentence model unavailable: " << error.what();
@@ -412,7 +424,11 @@ class AsyncScorer {
       try {
         auto& holder = SharedScorer();
         std::lock_guard<std::mutex> infer_lock(holder.infer_mutex);
-        auto* s = holder.Ensure(model, revision);
+        SentenceScorer* s;
+        {
+          const FullPriority priority;
+          s = holder.Ensure(model, revision);
+        }
         has_instance = (s != nullptr);
         if (!s) {
           failed = true;
@@ -559,7 +575,8 @@ void T9SetGrammarStatus(bool loaded) { grammar_loaded = loaded; }
 bool T9SentenceScorerReady() { return (scorer && scorer->Loaded()) || SharedScorer().instance != nullptr; }
 std::string T9ScoringStatus() {
   return std::string("grammar=") + (grammar_loaded ? "ready" : "unavailable") +
-      ";sentence=" + (scorer ? scorer->Status() : (SharedScorer().instance ? "ready" : "not_requested"));
+      ";sentence=" + (scorer && !(SharedScorer().instance && scorer->Status() == "loading") ? scorer->Status()
+                          : SharedScorer().instance ? "ready" : "not_requested");
 }
 }  // namespace rime
 #endif

@@ -1503,6 +1503,8 @@ class CandidatePolicy : public Filter {
   }
   an<Translation> Apply(an<Translation> source, CandidateList*) override {
     const auto& input = engine_->context()->input();
+    // Typed again from the start (after another word was picked, say): chosen anew, with what was learned since.
+    if (chosen_.input != input) chosen_ = Chosen();
     const bool numeric = !input.empty() && input.find_first_not_of("23456789' ") == std::string::npos;
     const bool explicit_aux = !engine_->context()->get_property("cyime_aux").empty();
     const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
@@ -1639,7 +1641,14 @@ class CandidatePolicy : public Filter {
     for (size_t i = 0; i < kRead && words.size() < kWords; ++i) {
       const auto c = menu->GetCandidateAt(i);
       if (!c) break;
-      const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
+      // Readings of slips are words of another spelling, whatever they look like inside.
+      bool slip = false;
+      for (auto layer = c; layer && !slip;) {
+        slip = layer->type() == "cyime_omission" || layer->type() == "cyime_spelling_edit";
+        const auto shadow = As<ShadowCandidate>(layer);
+        layer = shadow ? shadow->item() : nullptr;
+      }
+      const auto p = slip ? nullptr : As<Phrase>(Candidate::GetGenuineCandidate(c));
       const auto sentence = As<Sentence>(p);
       const size_t count = p && p->start() == 0 && p->end() == end ? HanCharacters(p->text()).size() : 0;
       const bool fits = count > 0 && count <= kCharacters && p->code().size() == count &&
@@ -1655,9 +1664,9 @@ class CandidatePolicy : public Filter {
         characters = count;
         language = p->language();
         // A name the user picked and the models do not know (徐梓菡): the sentence model finds it unlikely anywhere.
-        const bool picked_before = Learned(c) || (sentence && sentence->components().size() == 1 &&
-                                                  sentence->components().front().commit_count > 0);
-        if (count > 1 && picked_before && model.Id(p->text()) == unseen) return {};
+        const int commits = sentence ? sentence->components().size() == 1 ? sentence->components().front().commit_count : 0
+                                     : p->entry().commit_count;
+        if (model.LearnedName(p->text(), commits)) return {};
       }
       if (std::find(words.begin(), words.end(), p->text()) != words.end()) continue;
       // How common the word is by the dictionary (with the user's own picks), moved by how much likelier the word
