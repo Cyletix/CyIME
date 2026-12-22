@@ -2,6 +2,7 @@ package com.kingzcheung.xime.ui.keyboard
 
 import android.content.Context
 import com.kingzcheung.xime.keyboard.ToolbarButton
+import com.kingzcheung.xime.settings.InputProfile
 import com.kingzcheung.xime.settings.LayoutKind
 import com.kingzcheung.xime.settings.SettingsPreferences
 
@@ -50,13 +51,16 @@ internal fun ToolbarButton.keySlideTarget(chinese: Boolean = false, nine: Boolea
 
 /**
  * 滑行、拂动、左右选字母：读存着的设置，只改这一个键盘的「键上滑动」（开 = 加上它、冲突的关掉，关 = 拿掉它，一样不剩退回角标），
- * 别的键盘不动，没有锁。
+ * 别的键盘不动，没有锁。[profile] 是屏幕上的布局：它单独设置过就改它自己那份，不碰整个一类（12-18）。
  * 其余开关只改这一项的键，避免用整份偏好覆盖其他设置刚写入的值。
  */
-internal fun ToolbarButton.flipGesture(context: Context, prefs: KeyboardInputPreferences, chinese: Boolean = false, nine: Boolean = false) {
+internal fun ToolbarButton.flipGesture(context: Context, prefs: KeyboardInputPreferences, chinese: Boolean = false, nine: Boolean = false,
+                                         profile: InputProfile? = null) {
     keySlideTarget(chinese, nine)?.let { (keyboard, slide) ->
         val stored = KeyboardInputPreferences.read(context)
-        stored.toggleKeySlide(keyboard, slide, slide !in stored.keySlides[keyboard]).save(context)
+        val layout = profile?.gestureLayoutKey
+        val on = slide in stored.viewedAs(keyboard, layout).keySlides[keyboard]
+        stored.editGestures(keyboard, layout) { toggleKeySlide(keyboard, slide, !on) }.save(context)
         return
     }
     val next = !gestureOn(prefs, chinese, nine)

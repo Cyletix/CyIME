@@ -686,9 +686,10 @@ fun SwipeableKeyButton(
         if (!slideTaps || ctrlTargets == null || flick != null ||
             actions.onUp != null && actions.onDown != null && !sides) actions
         else actions.copy(
-            slideOver = { p -> ctrlTargets.slideOver(Offset(slideOrigin[0] + p.x, slideOrigin[1] + p.y)) },
-            slideRelease = { ctrlTargets.slideRelease() },
-            slideCancel = { ctrlTargets.slideCancel() },
+            // 按这个键记是哪根手指在滑（两只拇指同时滑出各自的键时各按各的）。
+            slideOver = { p -> ctrlTargets.slideOver(Offset(slideOrigin[0] + p.x, slideOrigin[1] + p.y), slideOrigin) },
+            slideRelease = { ctrlTargets.slideRelease(slideOrigin) },
+            slideCancel = { ctrlTargets.slideCancel(slideOrigin) },
             slideSides = sides,
         )
     })

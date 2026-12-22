@@ -211,17 +211,25 @@ class RelaySync(
         seen = maxOf(seen, item.stamp)
     }
 
-    suspend fun poll(): RelayItem? {
+    /**
+     * 读一轮。有新的就交给 [deliver]（写进剪贴板），它成功返回后才记「看过」：它抛异常（系统不让写剪贴板）时
+     * 这一轮什么也不记，下一轮重读，不会把没写进去的那条当成已经收到。
+     */
+    suspend fun poll(deliver: (RelayItem) -> Unit = {}): RelayItem? {
         var newest: RelayItem? = null
+        // 全部读完才记「看过」：读到一半键盘收起会取消，先记的话已读到的那条就丢了，文件不变也不会再读。
+        val read = HashMap<String, String>()
         for (entry in store.list()) {
             if (entry.deviceId.equals(deviceId, ignoreCase = true) || entry.length > RelayEnvelope.MAX_FILE_BYTES) continue
             if (versions[entry.deviceId] == entry.version) continue
             val file = store.get(entry.deviceId)
-            versions[entry.deviceId] = entry.version
+            read[entry.deviceId] = entry.version
             if (file == null) continue
             val item = RelayEnvelope.open(key, groupId, entry.deviceId, file) ?: continue
             if (item.stamp > seen && (newest == null || item.stamp > newest.stamp)) newest = item
         }
+        newest?.let(deliver)
+        versions += read
         newest?.let { seen = it.stamp }
         return newest
     }

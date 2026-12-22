@@ -235,12 +235,15 @@ object ClipboardRelayChannel {
         if (retryAt != Long.MIN_VALUE && now < retryAt) return
         lastPollAt = now
         try {
-            val item = lock.withLock { current.poll() }
+            // 先写进剪贴板再记「看过」：写不进去时这条留到下一轮再取，不会就此再也收不到。
+            var received = false
+            val item = lock.withLock {
+                current.poll { got ->
+                    received = ClipboardClock.receive(got.hash, got.stamp) { clipboard?.copyReceivedToSystemClipboard(got.text) }
+                }
+            }
             saveSeen(current)
-            if (item != null && ClipboardClock.accept(item.hash, item.stamp)) {
-                clipboard?.copyReceivedToSystemClipboard(item.text)
-                succeed("已从网盘取回新内容")
-            } else succeed("网盘已连通")
+            if (item != null && received) succeed("已从网盘取回新内容") else succeed("网盘已连通")
         } catch (e: RelayFailure) {
             // 不记 URL、账号和内容。
             Log.w(TAG, "relay poll failed (HTTP-${e.status})")

@@ -19,6 +19,8 @@ import java.util.List;
  * ("sentence=ready" once the neural reranker is loaded; "not_requested" on every row means it never loaded,
  * e.g. t9_rerank.vocab missing, and the run does not measure the shipped engine).
  * -Dkey.ms=N waits N ms per key like a typist (default 0); -Dsettle.ms caps the pause wait (default 3000).
+ * A sixth CASES column (keys.py of build_context_set.py cases) is set as the text before the cursor; -Dcontext.off=true
+ * types the same clauses without it. Texts separated by U+001F: -Dcontext.pick=N takes the Nth.
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
@@ -46,6 +48,8 @@ public final class SentenceEvalProbe {
     String[] part = a[5].split("/");
     int shard = Integer.parseInt(part[0]), count = Integer.parseInt(part[1]);
     long settleMs = Long.getLong("settle.ms", 3000), keyMs = Long.getLong("key.ms", 0);
+    boolean noContext = Boolean.getBoolean("context.off");
+    int pick = Integer.getInteger("context.pick", 0);
     List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
     try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
       for (String schema : a[4].split(",")) {
@@ -62,6 +66,9 @@ public final class SentenceEvalProbe {
           String[] f = lines.get(n).split("\t", -1);
           String keys = schema.equals("double_pinyin_flypy") ? f[3] : T9MixedLearnProbe.digits(f[2].replace("'", ""));
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
+          // build_context_set.py cases: the text before the clause is what the app reports in front of the cursor.
+          String[] before = f.length > 5 ? f[5].split("\u001f", -1) : new String[0];
+          e.nativeSetT9LeftContext(noContext || before.length == 0 ? null : before[Math.min(pick, before.length - 1)]);
           long t0 = System.nanoTime();
           for (char c : keys.toCharArray()) {
             long k0 = System.nanoTime();

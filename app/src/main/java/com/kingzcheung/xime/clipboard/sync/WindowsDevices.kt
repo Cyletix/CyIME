@@ -78,6 +78,7 @@ object WindowsDevices {
         runCatching { prefs.edit().putString("addresses", SecureValueCipher.encrypt(text)).apply() }
     }
     private var activeFailures = 0
+    private val link = LinkWatch()
     private var settingsUsers = 0
     /** 键盘正在显示。收起后不在后台找电脑、查连接。 */
     private var keyboardShown = false
@@ -233,16 +234,18 @@ object WindowsDevices {
                 checkOthers()
                 val peer = _paired.value
                 if (peer != null) {
+                    link.asked()
                     val failure = transport.testConnection()
                     if (failure == null) movedPeer = null
                     // 换了地方、网络又屏蔽自动发现：先试这台电脑以前连通过的地址。连通前只换一次，不来回跳。
                     else if (movedPeer != peer.id && _paired.value == peer && moveToKnownAddress(peer)) {
                         movedPeer = peer.id
                         _status.value = "正在连接 ${peer.name}…"
-                        reconnect.trySend(Unit); onCatchUp?.invoke()
+                        reconnect.trySend(Unit) // 连上后补拉一次，见 LinkWatch。
                         continue
                     }
                     if (_paired.value == peer) {
+                        val restored = link.checked(peer.id, peer.origin, failure == null)
                         failures = if (failure == null) 0 else failures + 1
                         activeFailures = failures
                         _reachable.value = _reachable.value + (peer.id to (failure == null))
@@ -262,6 +265,7 @@ object WindowsDevices {
                             _status.value = "已连接 ${peer.name}，新地址保存失败；稍后自动重试"
                         }
                         if (failure == null) evaluate(peer, transport.lastStatus(peer)) else discoverBriefly()
+                        if (restored && keyboardShown) onCatchUp?.invoke()
                         // On another network the active device is gone: try the other saved ones.
                         if (failure != null) switchToReachable(peer)?.let { other ->
                             failures = 0; activeFailures = 0
@@ -439,6 +443,26 @@ object WindowsDevices {
         if (due) reconnect.trySend(Unit)
         return due
     }
+    /** 刚才推或拉没成（连续失败只报第一次）：查一下是不是换了地址，重新连上就补拉、补推一次。 */
+    fun linkLost() {
+        link.lost()
+        if (!keyboardShown) { catchUpDue = true; return }
+        startMonitor(); reconnect.trySend(Unit)
+    }
+
+    /**
+     * 已配对的 [clientId] 刚从 [remote] 连到本机（钥匙对上了）：记下这个地址，当前地址连不上时会去试；
+     * 已经知道当前地址不通，就直接换过去。
+     */
+    fun heardFrom(clientId: String, remote: String) {
+        val known = _saved.value.firstOrNull { it.id == clientId || it.clientId == clientId } ?: return
+        val moved = LinkWatch.movedTo(known, remote) ?: return
+        if (moved.origin !in addresses.others(known.id, known.origin)) addresses.connected(known.id, moved.origin)
+        if (_reachable.value[known.id] != false) return
+        updateSaved(moved)
+        if (keyboardShown) { startMonitor(); reconnect.trySend(Unit) } else catchUpDue = true
+    }
+
     fun connectNow() { startMonitor(); reconnect.trySend(Unit) }
 
     internal fun notifyPeerUnreachable() { if (::context.isInitialized) scope.launch { discoverBriefly() } }
@@ -473,6 +497,7 @@ object WindowsDevices {
         retryDiscovery?.cancel(); retryDiscovery = null
         stopDiscovery()
         monitor?.cancel(); monitor = null
+        if (link.stopped()) catchUpDue = true // 没查完键盘就收起了：下次弹出接着查。
         cancelPairing(); _nearby.value = emptyList()
     }
     private fun clientId(): String = prefs.getString("client", null) ?: UUID.randomUUID().toString().also {

@@ -102,6 +102,38 @@ class ClipboardRelayTest {
         assertNull(RelaySync(store, key, group, pc, seen = mine.seen).poll())
     }
 
+    @Test fun `a round cut short while reading is read again`() = runBlocking {
+        val tablet = UUID.randomUUID().toString()
+        val store = MemoryStore()
+        val now = System.currentTimeMillis()
+        store.put(pc, RelayEnvelope.seal(key, group, pc, RelayItem.fromText("电脑复制的", now, "电脑")))
+        store.put(tablet, RelayEnvelope.seal(key, group, tablet, RelayItem.fromText("平板更早的", now - 1_000, "平板")))
+        var cut = true
+        val sync = RelaySync(object : RelayStore by store {
+            override suspend fun get(deviceId: String): ByteArray? {
+                if (cut && deviceId == tablet) throw kotlinx.coroutines.CancellationException("keyboard hidden")
+                return store.get(deviceId)
+            }
+        }, key, group, phone)
+        assertTrue(runCatching { sync.poll() }.isFailure)
+        cut = false
+        assertEquals("电脑复制的", sync.poll()?.text)
+        assertNull(sync.poll())
+    }
+
+    @Test fun `an item the clipboard refused comes again next round`() = runBlocking {
+        val store = MemoryStore()
+        RelaySync(store, key, group, pc).upload(RelayItem.fromText("电脑复制的", 5000, "电脑"))
+        val phoneSync = RelaySync(store, key, group, phone)
+        assertTrue(runCatching { phoneSync.poll { throw SecurityException("clipboard refused") } }.isFailure)
+        assertEquals("写不进剪贴板的那条不算收到", 0L, phoneSync.seen)
+        var written: String? = null
+        assertEquals("电脑复制的", phoneSync.poll { written = it.text }?.text)
+        assertEquals("电脑复制的", written)
+        assertEquals(5000L, phoneSync.seen)
+        assertNull(phoneSync.poll { error("没有新的不该再写") })
+    }
+
     @Test fun `sync code round trips and matches the Windows form`() {
         val code = RelayCode(group, key, "https://dav.jianguoyun.com/dav/我的 文件夹/")
         val text = code.toString()

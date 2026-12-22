@@ -421,7 +421,7 @@ fun KeyboardView(
     // 手机竖屏、屏幕太窄时分体自动用完整键盘：整个键盘（字母区、中缝、调节框）都按不分体排；
     // 转到够宽的方向、折叠屏展开（窗口跨折痕）再分开。存着的「分体键盘」不改。读折痕：开合时跟着重组。
     val splitFitsScreen = SplitKeyboardGeometry.fitsScreen(LocalConfiguration.current, KeyboardFoldState.fold)
-    // 键上滑动按键盘选（他 12-13）：屏幕上是哪类键盘就只留那类键盘选的一种，下面所有按键代码读这一份（见 KeySlides）。
+    // 键上滑动按键盘选（他 12-13）：屏幕上是哪类键盘就只留那类键盘选的一种（这个布局单独设置过就用它自己的，切布局时算一次），下面所有按键代码读这一份（见 KeySlides）。
     // 数字、符号页、注音、假名、笔画键盘为 null：键上滑行、笔画筛选、键盘手写都关，角标照存着的方式；移光标除了假名九键都照旧能滑。
     val slideKeyboard = SlideKeyboard.of(state.inputProfile, state.isAsciiMode, keyboardState.isFullKeyboard)
     // 空格上的布局名换布局后淡出（他 12-13）：开关和布局矩阵都在这里定，空格键只看合出来的一个值。
@@ -429,10 +429,10 @@ fun KeyboardView(
         com.kingzcheung.xime.settings.LayoutFeature.SPACE_NAME_FADE, state.inputProfile)
     val pageCursor = !keyboardState.isFullKeyboard || state.isAsciiMode ||
         com.kingzcheung.xime.settings.KeyDirection.LEFT !in com.kingzcheung.xime.settings.LayoutFeatures.baseInput(state.inputProfile).swipes
-    val inputPreferences = remember(storedInputPreferences, splitFitsScreen, slideKeyboard, spaceNameFade, pageCursor) {
+    val inputPreferences = remember(storedInputPreferences, splitFitsScreen, slideKeyboard, spaceNameFade, state.inputProfile, pageCursor) {
         (if (storedInputPreferences.splitKeyboardEnabled && !splitFitsScreen)
             storedInputPreferences.copy(splitKeyboardEnabled = false) else storedInputPreferences)
-            .forSlideKeyboard(slideKeyboard, pageCursor).copy(slideView = true, spaceNameFade = spaceNameFade)
+            .forSlideKeyboard(slideKeyboard, state.inputProfile, pageCursor).copy(slideView = true, spaceNameFade = spaceNameFade)
     }
     // 「ing 放在 Shift 键上」与「中排显示分号键」决定 26 键第二排补不补分号键；只由输入法自己的键盘交给 KeysConfigHelper（设置页的预览不改它）。
     LaunchedEffect(inputPreferences.doublePinyinSemicolonOnShift, inputPreferences.qwertySemicolonKey) {
@@ -1322,7 +1322,7 @@ fun KeyboardView(
                             // 滑行开关：英文 26 键开关英文滑行，中文全拼、双拼 26 键开关中文滑行，九键开关九键滑行；
                             // 12-13：点它就是把当前键盘的「键上滑动」换成滑行（关掉退回角标），不再因别的滑动被占而隐藏。
                             (item.button != ToolbarButton.GLIDE || nineGlideMenu || state.isAsciiMode || chineseGlideMenu))
-                            ({ item.button.flipGesture(quickContext, inputPreferences, chineseGlideMenu, nineGlideMenu) }) else return null
+                            ({ item.button.flipGesture(quickContext, inputPreferences, chineseGlideMenu, nineGlideMenu, state.inputProfile) }) else return null
                     ToolbarButton.SOUND -> ({
                         SettingsPreferences.setSoundAndVibrationEnabled(quickContext, !(quickToggles.sound || quickToggles.vibration))
                     })
