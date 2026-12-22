@@ -15,9 +15,15 @@ struct T9ScriptOptions;
 
 // Appends the decoded whole-input sentences to `sentences`, best first, and returns whether there are
 // any. Results and search frames are cached on the translator (ScriptTranslator::t9_joint_cache).
+// `slip_sentences` (t9/touch_joint_weight) also gets the best sentences read through slips, from wider places of their own;
+// the typed lines of `sentences` are what they would be without it.
 // `is_numeric_input` is Rime's test for a digit-only (nine-key) input.
 bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
-                   Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences);
+                   Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences,
+                   deque<an<Sentence>>* slip_sentences = nullptr);
+
+// Whether any corrected syllable of the graph was charged by where the finger came down.
+bool T9HasTouchCosts(const SyllableGraph& graph);
 
 }  // namespace rime
 

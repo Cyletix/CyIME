@@ -1,9 +1,11 @@
-"""gen2.py SRC.tsv OUT.tsv MODE [--k 0.2592] [--seed N] [--sigma 0.26] [--slip C]
+"""gen2.py SRC.tsv OUT.tsv MODE [--k 0.2592] [--seed N] [--sigma 0.26] [--slip C] [--bias X,Y] [--known X,Y]
 SRC: id, intended letters, target. Taps drawn as in gen.py (tablet SM-X800 26-key boxes, Gaussian sd = k x pitch).
 MODE clean: a tap that lands off its key is drawn again (letters typed right, points still spread: tests that typing
 right stays first). MODE slip: taps land where they land. MODE
 wrong: like clean, but one letter was aimed at a neighbouring key, whose middle the finger hits as well as any other
-(the wrong key pressed squarely, where the touch point tells nothing). Output: sim.py case columns."""
+(the wrong key pressed squarely, where the touch point tells nothing). --bias: this person's taps land that many key
+pitches right of and below the key's middle (all three modes); --known: the part of it that keyboard/TouchHabit.kt has
+learned, taken off the point before the costs are worked out. Output: sim.py case columns."""
 import json, random, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sim
@@ -16,7 +18,7 @@ def hit(x, y):
 def draw(rng, ch, k, clean):
     cx, cy = centers[ch]
     while True:
-        x, y = rng.gauss(cx, k * PX), rng.gauss(cy, k * PY)
+        x, y = rng.gauss(cx + bias[0] * PX, k * PX), rng.gauss(cy + bias[1] * PY, k * PY)
         h = hit(x, y)
         if h and (not clean or h == ch): return x, y, h
 src, out, mode = sys.argv[1:4]; a = sys.argv[4:]
@@ -24,6 +26,8 @@ k = float(a[a.index("--k") + 1]) if "--k" in a else 0.2592
 seed = int(a[a.index("--seed") + 1]) if "--seed" in a else 20261221
 sigma = float(a[a.index("--sigma") + 1]) if "--sigma" in a else 0.26
 slip = float(a[a.index("--slip") + 1]) if "--slip" in a else None
+def pair(name): return tuple(float(v) for v in a[a.index(name) + 1].split(",")) if name in a else (0.0, 0.0)
+bias, known = pair("--bias"), pair("--known")
 rng = random.Random(seed)
 with open(out, "w") as fo:
     for line in open(src):
@@ -34,5 +38,5 @@ with open(out, "w") as fo:
             i = rng.randrange(len(aimed)); aimed[i] = rng.choice(sorted(sim.near(aimed[i])))
         taps = [draw(rng, c, k, mode != "slip") for c in aimed]
         hits = "".join(t[2] for t in taps)
-        ents = [sim.touch_entry(x, y, h, centers, sigma, 9.2, slip) for x, y, h in taps]
+        ents = [sim.touch_entry(x - known[0] * PX, y - known[1] * PY, h, centers, sigma, 9.2, slip) for x, y, h in taps]
         fo.write("\t".join([f[0], hits, f[2], ";".join(ents), f[1], ""]) + "\n")

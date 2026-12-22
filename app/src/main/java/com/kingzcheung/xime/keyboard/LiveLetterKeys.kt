@@ -42,12 +42,16 @@ object LiveLetterKeys {
         return if (heights.isEmpty()) 0f else heights[heights.size / 2]
     }
 
-    /** 手指按在 ([x], [y]) 打出 [typed] 时交给引擎的落点（[TouchCosts.entry]）；键盘没量到时为 null。 */
-    fun touchEntry(typed: Char, x: Float, y: Float): String? {
+    /**
+     * 手指按在 ([x], [y]) 打出 [typed] 时交给引擎的落点（[TouchCosts.entry]），先减掉这个人平时偏的那一点（[TouchHabit]，
+     * [use]：这一键真的打出来了，也记进去）；键盘没量到时为 null。
+     */
+    fun touchEntry(typed: Char, x: Float, y: Float, use: Boolean = false): String? {
         val k = keys
         val now = letters?.takeIf { it.of === k } ?: Letters(k).also { letters = it }
         if (now.rects.size < 26) return null
-        return TouchCosts.entry(typed, x, y, now.rects, unit, rowUnit, now.near[typed].orEmpty())
+        val habit = TouchHabit.offset(typed, x, y, now.rects, unit, rowUnit, use)
+        return TouchCosts.entry(typed, x - habit.x * unit, y - habit.y * rowUnit, now.rects, unit, rowUnit, now.near[typed].orEmpty())
     }
 
     /**
