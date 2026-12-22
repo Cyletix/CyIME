@@ -746,6 +746,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     an<Sentence> near_choice;
     double near_score = -std::numeric_limits<double>::infinity();
     vector<std::pair<double, an<Sentence>>> ranked;
+    // Every sentence that reads the letters as typed, with what the engine gave it (for the place rule below).
+    vector<std::pair<double, an<Sentence>>> typed_all;
     // 2026-11-29: a sentence read through a fuzzy spelling (模糊音) is chosen only when no sentence reads the letters as
     // typed; otherwise the typed choice leads and the best fuzzy one follows it when it scored higher
     // (xianglingyun: 向凌云, then 像林允). A person who typed the letters right gets what they typed first.
@@ -753,6 +755,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     for (const auto& sentence : pool) {
       const double value = total(*sentence);
       if (runners_up) ranked.emplace_back(value, sentence);
+      if (!sentence->fuzzy_spelling()) typed_all.emplace_back(value, sentence);
       if (plain && sentence->fuzzy_spelling()) {
         if (value > fuzzy_score) { fuzzy_score = value; fuzzy_choice = sentence; }
         continue;
@@ -787,6 +790,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         const double value = total(*sentence) + built_rime_weight * (sentence->weight() - chosen->weight()) -
                              fuzzy * fuzzy_penalty;
         if (runners_up) ranked.emplace_back(value, sentence);
+        if (!fuzzy) typed_all.emplace_back(value, sentence);
         // 2026-11-29: a built sentence read through a fuzzy spelling does not lead either when a sentence reads the
         // letters as typed; it may follow the typed choice, as the fuzzy ones of the pool do (biedianwoha: 别点我发
         // through h/f led).
@@ -897,6 +901,104 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             }
           }
         }
+      }
+    }
+    // Which word leads after the text before it (learned_context.h, Leads; 2026-12-23). The menu asks this for a
+    // word that reads all the letters (PreferInContext) and nine keys ask it for a word inside a sentence
+    // (t9_joint_decoder.cc, 2026-12-22); a sentence typed in letters did not: there a place counted only through
+    // LearnedBonus in the sentence's weight (priors of 300 and 1000 choices, the rule for a word against the other
+    // ways to cut a sentence), and the sentence model, which knows nothing of what the user typed, had the last
+    // word. Host replay, a word picked by hand twice after the same two characters, then another sentence with
+    // them: where the models were sure of the other word of these letters it still led (26 keys 3 of 10 readings,
+    // 14 keys 5 of 11). Now the choices made at the place decide between the sentences that differ from the leading
+    // one in one word: each has its share among them by the engine's scores, the choices made after the characters
+    // before the word are added, and the one with the most leads. Only the leader moves, the sentence it passes
+    // follows it, and where nothing was typed after these characters nothing changes.
+    // The same text comes cut in several ways (the n-best holds 权 and 力 where the word 权力 is the second word of
+    // its letters; the first dictionary word of a span may be a phrase, 这个世界, where another sentence has 这个 and
+    // a word), and a place holds a word as it was cut when it was typed. So the word is the shortest stretch of
+    // characters that holds every character that differs and begins and ends between words in both sentences:
+    // what either sentence would record there when it is typed is a choice at this same place, and a choice made
+    // one way can be made back the other way. (这个世界 against 这个 and 师姐 has no such stretch after the first
+    // word: nothing changes there, as before.)
+    if (const cyime::LearnedContext* places = q.translator ? q.translator->learned_context() : nullptr;
+        places && !places->empty() && typed_all.size() > 1) {
+      const an<Sentence> lead = near_choice && near_score > chosen_score ? near_choice : chosen;
+      // Byte offsets of the characters of a sentence's text, the end included, and which of them begin a word.
+      struct Cut { vector<size_t> at; vector<bool> word; };
+      const auto cut_of = [](const Sentence& sentence) {
+        Cut cut;
+        const string& text = sentence.text();
+        for (size_t i = 0; i < text.size(); ++i)
+          if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80) cut.at.push_back(i);
+        cut.at.push_back(text.size());
+        cut.word.assign(cut.at.size(), false);
+        size_t bytes = 0;
+        for (const auto& word : sentence.components()) {
+          const auto begins = std::lower_bound(cut.at.begin(), cut.at.end(), bytes);
+          if (begins != cut.at.end() && *begins == bytes) cut.word[begins - cut.at.begin()] = true;
+          bytes += word.text.size();
+        }
+        if (bytes == text.size()) cut.word.back() = true;
+        return cut;
+      };
+      const string& lead_text = lead->text();
+      const Cut lead_cut = cut_of(*lead);
+      const size_t chars = lead_cut.at.size() - 1;
+      struct Other { double value; an<Sentence> sentence; string word; };
+      // By the characters [from, to) of the word: the sentences with another word there.
+      std::map<std::pair<size_t, size_t>, vector<Other>> others;
+      for (const auto& item : typed_all) {
+        const string& text = item.second->text();
+        if (item.second == lead || text == lead_text) continue;
+        const Cut cut = cut_of(*item.second);
+        if (cut.at.size() != lead_cut.at.size() || !cut.word.back() || !lead_cut.word.back()) continue;
+        const auto same = [&](size_t i) {
+          return lead_text.compare(lead_cut.at[i], lead_cut.at[i + 1] - lead_cut.at[i], text, cut.at[i],
+                                   cut.at[i + 1] - cut.at[i]) == 0;
+        };
+        size_t from = 0, to = chars;  // the characters that differ are in [from, to)
+        while (from < chars && same(from)) ++from;
+        while (to > from && same(to - 1)) --to;
+        while (from > 0 && !(lead_cut.word[from] && cut.word[from])) --from;
+        while (to < chars && !(lead_cut.word[to] && cut.word[to])) ++to;
+        if (from == 0) continue;
+        const string word = text.substr(cut.at[from], cut.at[to] - cut.at[from]);
+        auto& group = others[{from, to}];
+        const auto seen = std::find_if(group.begin(), group.end(), [&](const Other& other) { return other.word == word; });
+        if (seen == group.end()) group.push_back({item.first, item.second, word});
+        else if (item.first > seen->value) { seen->value = item.first; seen->sentence = item.second; }
+      }
+      const string learned_before = others.empty() ? string() : q.translator->LearnedBefore(q.start);
+      for (const auto& group : others) {
+        const size_t from = lead_cut.at[group.first.first], to = lead_cut.at[group.first.second];
+        const auto where = places->At(learned_before + lead_text.substr(0, from));
+        if (!where) continue;
+        vector<string> words{lead_text.substr(from, to - from)};
+        vector<double> shares{1.0};
+        for (const Other& other : group.second) {
+          words.push_back(other.word);
+          shares.push_back(std::exp(other.value - lead_engine));
+        }
+        const size_t model = std::max_element(shares.begin(), shares.end()) - shares.begin();
+        double sum = 0;
+        for (auto& share : shares) sum += share = std::min(share, 1.0);
+        for (auto& share : shares) share /= sum;
+        const size_t leads = cyime::LearnedContext::Leads(where, words, shares);
+        if (!leads && !model) continue;  // the scores alone and the choices made here agree
+        if (leads) {
+          const Other& winner = group.second[leads - 1];
+          if (lead != chosen && lead_text != chosen->text() && lead_text != winner.sentence->text()) near_led = lead;
+          near_choice = winner.sentence;
+          near_score = std::max(chosen_score, near_score) + 1e-3;
+          lead_engine = winner.value;
+          if (near_led && (near_led->text() == near_choice->text() || near_led->text() == chosen->text()))
+            near_led.reset();
+          if (typed_led && typed_led->text() == near_choice->text()) typed_led.reset();
+          for (auto& rk : ranked)
+            if (rk.second->text() == near_choice->text()) rk.first += 100.0;
+        }
+        break;
       }
     }
     if (fuzzy_choice && !(fuzzy_score > std::max(chosen_score, near_score))) fuzzy_choice.reset();
