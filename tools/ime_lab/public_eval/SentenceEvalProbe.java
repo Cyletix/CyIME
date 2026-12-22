@@ -1,0 +1,85 @@
+import com.kingzcheung.xime.rime.RimeEngine;
+import java.io.File;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+
+/**
+ * Read-only sentence evaluation on the shipped engine (no device): type each clause on 9 keys, 14 keys,
+ * 26 keys and 小鹤双拼, read the candidates right after the last key and again after the pause refinement
+ * (the step the keyboard runs when typing stops), and record where the target clause is.
+ *
+ * SentenceEvalProbe LIB USER CASES OUT SCHEMAS SHARD/COUNT
+ *   CASES: keys.tsv of keys.py (id, text, pinyin, flypy); SCHEMAS: comma list of t9_pinyin, pinyin_14jian,
+ *   rime_ice, double_pinyin_flypy; SHARD/COUNT: this process takes rows with index % COUNT == SHARD.
+ * Output, one row per schema and case: schema, id, keys, rank right after the last key, rank after the pause
+ * (1-based within 100, -1 = absent), first candidate after the pause, first 5 after the pause (| separated),
+ * microseconds for typing, microseconds waiting for the refinement, the engine's scoring status
+ * ("sentence=ready" once the neural reranker is loaded; "not_requested" on every row means it never loaded,
+ * e.g. t9_rerank.vocab missing, and the run does not measure the shipped engine).
+ * -Dkey.ms=N waits N ms per key like a typist (default 0); -Dsettle.ms caps the pause wait (default 3000).
+ * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
+ */
+public final class SentenceEvalProbe {
+  static int rank(String[][] rows, String text) {
+    for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && rows[i][0].equals(text)) return i + 1;
+    return -1;
+  }
+
+  public static void main(String[] a) throws Exception {
+    RimeEngine.loadReplayLibrary(a[0]);
+    RimeEngine e = new RimeEngine();
+    e.nativeInitialize(a[1], a[1]);
+    e.nativeEnsureT9SchemaPatches("t9_pinyin");
+    if (!new File(a[1], "build/double_pinyin_flypy.schema.yaml").isFile()) {
+      e.nativeStartMaintenance(true);
+      while (e.nativeIsMaintaining()) Thread.sleep(100);
+    }
+    if (!e.nativeCreateSession()) throw new Exception("no session");
+    String[] part = a[5].split("/");
+    int shard = Integer.parseInt(part[0]), count = Integer.parseInt(part[1]);
+    long settleMs = Long.getLong("settle.ms", 3000), keyMs = Long.getLong("key.ms", 0);
+    List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
+    try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
+      for (String schema : a[4].split(",")) {
+        if (!e.nativeSwitchSchema(schema)) throw new Exception("schema unavailable " + schema);
+        e.nativeSetOption("ascii_mode", false);
+        T9MixedLearnProbe.schema = schema;
+        boolean nine = schema.equals("t9_pinyin");
+        // On a pause the keyboard refines like ChatReplay.settle(): nine keys' queued sentence scores, and the
+        // spelling/sentence pass of schemas with an edit or omission schema (14 keys, 26 keys, 双拼).
+        boolean idle = e.nativeGetSchemaString(schema, "cyime_edit_schema") != null
+            || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null;
+        for (int n = 1; n < lines.size(); n++) {
+          if ((n - 1) % count != shard || lines.get(n).isEmpty()) continue;
+          String[] f = lines.get(n).split("\t", -1);
+          String keys = schema.equals("double_pinyin_flypy") ? f[3] : T9MixedLearnProbe.digits(f[2].replace("'", ""));
+          if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
+          long t0 = System.nanoTime();
+          for (char c : keys.toCharArray()) {
+            long k0 = System.nanoTime();
+            if (!e.nativeProcessKey(c, 0)) throw new Exception("unhandled key " + c + " in " + f[0]);
+            if (nine) e.nativeT9FlushRimeInput();
+            if (keyMs > 0) RimeEngine.waitForKeyInterval(k0, keyMs);
+          }
+          long typed = (System.nanoTime() - t0) / 1000;
+          int immediate = rank(e.nativeInspectCandidates(100), f[1]);
+          long w0 = System.nanoTime();
+          int state = e.nativeT9RefinementState();
+          while (state == 1 && (System.nanoTime() - w0) / 1_000_000 < settleMs) { Thread.sleep(5); state = e.nativeT9RefinementState(); }
+          if (state == 2) e.nativeRefineT9Sentences();
+          if (idle && state != 1) e.nativeRefineOmission();
+          long waited = (System.nanoTime() - w0) / 1000;
+          String[][] rows = e.nativeInspectCandidates(100);
+          StringBuilder top = new StringBuilder();
+          for (int i = 0; i < Math.min(5, rows.length); i++) { if (i > 0) top.append('|'); top.append(rows[i][0].replace('\t', ' ').replace('|', '/')); }
+          out.println(String.join("\t", schema, f[0], keys, String.valueOf(immediate), String.valueOf(rank(rows, f[1])),
+              rows.length > 0 ? rows[0][0].replace('\t', ' ') : "", top.toString(), String.valueOf(typed), String.valueOf(waited),
+              e.nativeT9ScoringStatus()));
+          if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
+        }
+      }
+    } finally { e.nativeDestroy(); }
+  }
+}

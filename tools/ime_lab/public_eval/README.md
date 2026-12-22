@@ -1,0 +1,43 @@
+# 独立整句评测（公开对话语料，不用真机）
+
+**目的**：改整句排序、重排模型之前和之后，用同一批没参与过训练的句子，在真引擎上量九键、14 键、26 键全拼、小鹤双拼「首选对不对」。
+
+## 语料
+
+- CrossWOZ（Zhu 等 2020，Apache-2.0）的用户和客服话语，取自 PyPI 上 ConvLab-3 3.0.1 源码包（`convlab`，Apache-2.0）里的 NLG 模板。只用 PyPI 下载，不用别的网站。
+- 话题偏出行（订酒店、找餐馆、问景点），口语，不是闲聊。闲聊另有 `fixtures/daily_chat_*`，两个一起看。
+- 只用来量，**不许**进词库、训练文本或安装包。整句模型的训练文本是 LCCC，和它不重合。
+- `build_set.py` 切成 4–14 个汉字的分句，去重；词库读音和 pypinyin 按上下文读出的读音逐字一致才留（避免多音字标错）。按文字的哈希分成两半：`tune` 调参用，`final` 只用来记改前改后的数。
+- 2026-12-22：82351 条话语 → 43230 个分句（`final` 21639，其中用户 14513、客服 7126）。读音不一致丢掉 745 个。
+
+## 怎么跑
+
+```
+tools/ime_lab/host_replay/cloud_setup.sh <仓库> <工作目录>         # 第一次约 20 分钟，要带 t9_rerank.vocab
+pip install --break-system-packages pypinyin                       # 只有建用例时要
+curl -L -o convlab.tar.gz https://files.pythonhosted.org/packages/source/c/convlab/convlab-3.0.1.tar.gz
+python3 -I tools/ime_lab/public_eval/build_set.py convlab.tar.gz <工作目录>/chinese/build/generated/chinese-assets/rime_ice <工作目录>/eval
+python3 -I tools/ime_lab/public_eval/keys.py <工作目录>/eval/cases.tsv <工作目录>/eval/keys-final.tsv --half final
+```
+
+用户目录：把 `<工作目录>/tpl` 复制成 `<工作目录>/tpl4`，`default.custom.yaml` 的 schema_list 里在 rime_ice 后面加一行 `- schema: double_pinyin_flypy`，删掉 `tpl4/build` 让第一次运行重新部署。然后：
+
+```
+J=<工作目录>/hostcache/dependencies/javac; mkdir -p <工作目录>/evcls
+$J -d <工作目录>/evcls tools/ime_lab/android_replay/RimeEngine.java tools/ime_lab/host_replay/T9MixedLearnProbe.java tools/ime_lab/public_eval/SentenceEvalProbe.java
+tools/ime_lab/public_eval/run.sh <工作目录> <工作目录>/eval/keys-final.tsv base 4
+python3 -I tools/ime_lab/public_eval/score.py summary <工作目录>/eval/keys-final.tsv <工作目录>/eval/out-base-*.tsv
+python3 -I tools/ime_lab/public_eval/score.py compare <工作目录>/eval/keys-final.tsv <改前各分片,逗号分开> <改后各分片> --list 20
+```
+
+- 每句连续按完（26 键、双拼不打隔音符），先读一次候选（「不停顿」），再像键盘停顿时那样做一次整理（九键的整句重排、其他键盘的拼写和整句重排），再读一次（「首选」）。只读，不选候选，不学习。
+- 输出最后一列是引擎的打分状态：每行都应该是 `sentence=ready`。如果是 `not_requested`，说明重排模型没读上（多半缺 `t9_rerank.vocab`），量的就不是安装包里的引擎。
+- 两核机器 4 个进程，2.2 万句 × 4 种键盘约一小时。`keys.py --every 100` 取 1% 先试。
+- 验收（两周冲刺）：九键、14 键首选错的句子少四分之一以上；26 键不变差；同一套 `compare` 看变错的句子，`p` 是符号检验。
+
+## 局限
+
+- 每句的按键是「全对」的，不含按偏、漏打；按偏看 `../touch_sim/`。
+- 没有上文（每句单独打），整句模型的「接着上一句」没量到。
+- 客服话语里有不少店名、景点名，专名打不出来的句子会拉低所有方案的数，比较时看前后差，不看绝对值。
+- 引擎在电脑上跑，速度只能前后比，不能当手机上的耗时。
