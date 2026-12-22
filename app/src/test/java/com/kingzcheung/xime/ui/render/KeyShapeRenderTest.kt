@@ -95,6 +95,9 @@ class KeyShapeRenderTest {
     @Test fun renderCoolThemes() = renderKeyShapes(themes.take(5), styles = false)
     @Test fun renderWarmThemes() = renderKeyShapes(themes.drop(5), styles = false)
     @Test fun renderVisualStyles() = renderKeyShapes(emptyList(), styles = true)
+    /** 12-15 扁平主题试做：两套扁平主题自带圆角、无阴影、加粗字母。 */
+    @Test fun renderFlatThemes() = renderKeyShapes(listOf(com.kingzcheung.xime.ui.theme.FlatThemes.SAGE_ID,
+        com.kingzcheung.xime.ui.theme.FlatThemes.AMBER_ID), styles = false)
 
     private fun renderKeyShapes(group: List<String>, styles: Boolean) {
         val out = System.getenv("CYIME_RENDER_OUT")

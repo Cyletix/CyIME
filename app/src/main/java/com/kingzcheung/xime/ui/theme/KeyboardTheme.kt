@@ -106,6 +106,8 @@ data class KeyboardColorScheme(
     /** 莫奈取色（Material You）的原生完整 Material 3 浅/深色板，设置页直接使用不再走手写 HSL 推导。 */
     val materialLight: androidx.compose.material3.ColorScheme? = null,
     val materialDark: androidx.compose.material3.ColorScheme? = null,
+    /** 主题自带的键帽外观（圆角、阴影、字重）；null = 照全局设置画，现有主题都是 null。见 [ThemeLook]。 */
+    val look: ThemeLook? = null,
 )
 
 object KeyboardThemes {
@@ -118,7 +120,7 @@ object KeyboardThemes {
         PureBlackTheme.create(),
         SoftLavenderTheme.create(),
         SoftBlueTheme.create()
-    ) + TonalThemes.create()
+    ) + TonalThemes.create() + FlatThemes.create()
 
     /**
      * 预计算后的主题缓存（避免每次访问都重新计算颜色）。
@@ -157,6 +159,8 @@ object KeyboardThemes {
         themesCache = loaded + listOfNotNull(CustomImageTheme.build(context, loaded))
         themesMapCache = themesCache.associateBy { it.id }
         lastDynamicSignature = DynamicThemes.currentSignature(context)
+        ThemeLooks.select(com.kingzcheung.xime.settings.SettingsPreferences.getKeyboardTheme(context))
+        ThemeLooks.watch(context)
     }
 
     /**

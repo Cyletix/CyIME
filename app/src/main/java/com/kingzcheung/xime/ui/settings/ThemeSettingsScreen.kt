@@ -186,7 +186,10 @@ private fun ThemeSettingsPage(
                     // 其实是同一件事的三档。合成一行三选一：不透明 / 玻璃 / 液态玻璃；存的值不变。
                     val liquidOn = glass.dark.enabled && com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(context)
                     val material = when { !glass.dark.enabled -> 0; liquidOn -> 2; else -> 1 }
+                    // 12-15 扁平主题和玻璃二选一：选着扁平主题时这一行停用，存的选择不动，换回别的主题照旧。
+                    val themeAllowsGlass = FrostedGlassPreferences.themeAllowsGlass(context, uiState.colorTheme)
                     SettingsChoiceRow("玻璃效果", when {
+                        !themeAllowsGlass -> "扁平主题不用玻璃，换别的主题后恢复"
                         material == 0 -> "键盘不透明"
                         uiState.colorTheme == com.kingzcheung.xime.ui.theme.CustomImageTheme.ID ->
                             "背景是我的图片：图保持清楚，只有按键半透明"
@@ -195,25 +198,26 @@ private fun ThemeSettingsPage(
                         else -> "键盘变成半透明玻璃，换主题时保留"
                     }) {
                         Column {
-                            SettingsSegmented(listOf(0, 1, 2), material,
+                            SettingsSegmented(listOf(0, 1, 2), if (themeAllowsGlass) material else 0,
                                 { when (it) { 0 -> "不透明"; 1 -> "玻璃"; else -> "液态玻璃" } }, "glass-material",
+                                enabled = themeAllowsGlass,
                                 key = { when (it) { 0 -> "off"; 1 -> "glass"; else -> "liquid" } }) { next ->
                                 changeAppearance(context, onThemeChanged) {
                                     if ((next > 0) != glass.dark.enabled) FrostedGlassPreferences.saveProfiles(context, glass.withEnabled(next > 0))
                                     SettingsPreferences.setGlassLiquid(context, next == 2)
                                 }
                             }
-                            if (material > 0) PerformanceCostNote(if (material == 2) com.kingzcheung.xime.settings.PerformanceCosts.Item.LIQUID_GLASS
+                            if (material > 0 && themeAllowsGlass) PerformanceCostNote(if (material == 2) com.kingzcheung.xime.settings.PerformanceCosts.Item.LIQUID_GLASS
                                 else com.kingzcheung.xime.settings.PerformanceCosts.Item.GLASS, Modifier.padding(top = 6.dp))
                         }
                     }
                     // 11-15「有用户想加强液态玻璃的效果」：三档，标准就是原来的样子、是默认。液态玻璃开着才显示。
-                    if (glass.dark.enabled && com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(context)) {
+                    if (themeAllowsGlass && glass.dark.enabled && com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(context)) {
                         LiquidGlassStrengthChoice(com.kingzcheung.xime.ui.theme.LiquidGlass.strength(context)) { level ->
                             changeAppearance(context, onThemeChanged) { SettingsPreferences.setGlassLiquidStrength(context, level.id) }
                         }
                     }
-                    if (glass.dark.enabled) {
+                    if (themeAllowsGlass && glass.dark.enabled) {
                         SettingsItem(icon = Icons.TwoTone.Opacity, title = "透明度与模糊",
                             subtitle = "浅色、深色分开设置", showArrow = true,
                             onClick = { showGlassSettings = true })

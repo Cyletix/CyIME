@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
 import com.kingzcheung.xime.ui.theme.KeyShapes
+import com.kingzcheung.xime.ui.theme.ThemeLooks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -248,7 +249,7 @@ fun KeyButton(
                 color = textColor,
                 fontSize = labelSize.sp,
                 lineHeight = (labelSize * 1.2f).sp,
-                fontWeight = if (text.length > 2) FontWeight.Medium else FontWeight.Normal,
+                fontWeight = if (text.length > 2) maxOf(FontWeight.Medium, ThemeLooks.keyLabelWeight) else ThemeLooks.keyLabelWeight,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 fontFamily = keyFontFamily
@@ -928,7 +929,7 @@ fun SwipeableKeyButton(
                             text = customLayoutLabel(customLayout, punctuationKeyLabel(text), glassLabelSurface ?: resolvedBackground, customAccent, textColor),
                             color = resolvedText,
                             fontSize = labelSize.sp,
-                            fontWeight = if (text.length > 2) FontWeight.Medium else FontWeight.Normal,
+                            fontWeight = if (text.length > 2) maxOf(FontWeight.Medium, ThemeLooks.keyLabelWeight) else ThemeLooks.keyLabelWeight,
                             textAlign = TextAlign.Start,
                             maxLines = 1,
                             lineHeight = (labelSize * 1.2f).sp,
@@ -1012,7 +1013,7 @@ fun SwipeableKeyButton(
                         color = resolvedText,
                         fontSize = (dpCornerLayout?.letterSp ?: labelSize).sp,
                         lineHeight = ((dpCornerLayout?.letterSp ?: labelSize) * 1.2f).sp,
-                        fontWeight = if (text.length > 2) FontWeight.Medium else FontWeight.Normal,
+                        fontWeight = if (text.length > 2) maxOf(FontWeight.Medium, ThemeLooks.keyLabelWeight) else ThemeLooks.keyLabelWeight,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         fontFamily = keyFontFamily
