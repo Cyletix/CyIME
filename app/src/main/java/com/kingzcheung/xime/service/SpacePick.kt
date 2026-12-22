@@ -32,13 +32,29 @@ internal fun CandidateState.rowIn(latest: CandidateState, index: Int): Int? {
  * 不是照着候选按的。这时上屏整理后的首选，不会和「看见什么就上屏什么」冲突。
  */
 internal class ShownFrame {
-    private var revision = 0L
+    private var revision = -1L
     private var at = 0L
+    private var state: CandidateState? = null
+    /** 同一串编码里，上一版已经看清、刚被整理换掉的候选，和换掉的时刻。 */
+    private var replaced: CandidateState? = null
+    private var replacedAt = 0L
 
-    @Synchronized fun onShown(revision: Long, now: Long) {
+    @Synchronized fun onShown(revision: Long, now: Long, state: CandidateState? = null) {
+        if (revision == this.revision) return
+        val before = this.state
+        if (before == null || state == null || before.inputText != state.inputText) replaced = null
+        else if (now - at >= SEEN_MS) {
+            replaced = before
+            replacedAt = now
+        }
         this.revision = revision
+        this.state = state
         at = now
     }
+
+    /** 看清了旧的一版、新的一版刚换上还来不及看就按下时，看见的是旧的那一版；不是这种情况返回 null。 */
+    @Synchronized fun seenBeforeReplaced(pressedAt: Long): CandidateState? =
+        replaced?.takeIf { pressedAt - replacedAt < SEEN_MS }
 
     /** 不知道的那一版当作还没画出来：没画出来就没人看过。 */
     @Synchronized fun wasSeen(revision: Long, pressedAt: Long): Boolean =
