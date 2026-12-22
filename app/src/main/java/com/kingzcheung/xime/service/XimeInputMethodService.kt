@@ -1954,6 +1954,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         if (BuildConfig.DEV_TOOLS) EnterProbe.service = java.lang.ref.WeakReference(this)
         com.kingzcheung.xime.stats.TypingStats.init(this)
+        com.kingzcheung.xime.keyboard.TouchHabit.init(filesDir)
         com.kingzcheung.xime.report.TypoReports.init(this)
         com.kingzcheung.xime.ui.keyboard.HandwritingGlassRegion.reporter = handwritingGlassRegionReporter
         com.kingzcheung.xime.ui.keyboard.CursorLineMetrics.requester = cursorLineRequester
@@ -6363,7 +6364,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /** 引擎学习开关跟随生效中的无痕；无痕激活时同步取消在途语音在线文本校正。 */
     internal val privacy = InputPrivacy(
-        applyEngine = { active -> inputCommands.submit { rimeEngine.setIncognito(active) } },
+        applyEngine = { active ->
+            com.kingzcheung.xime.keyboard.TouchHabit.learning = !active
+            inputCommands.submit { rimeEngine.setIncognito(active) }
+        },
         onIncognitoChanged = { active -> voiceRecognitionHandler.onIncognitoChanged(active) },
     )
 
@@ -6726,6 +6730,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         softEditorBoundsOnScreen = null
         runtimeObserver?.stop()
         com.kingzcheung.xime.stats.TypingStats.flush()
+        com.kingzcheung.xime.keyboard.TouchHabit.flush()
         com.kingzcheung.xime.report.TypoReports.onEditorEnded()
         com.kingzcheung.xime.association.AssociationManager.flushLearning()
         // App 收起键盘（点了别处）：听写结束，不再自己弹悬浮条；只有收起按钮才出悬浮条（voiceKeepsListeningAfter）。

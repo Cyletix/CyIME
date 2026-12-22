@@ -380,8 +380,17 @@ constexpr size_t kTailLinesPerStart = 8;
 // changes, +0.004% lookups. 常用词被冷门词压住 (他：「这个必须进107修好」).
 constexpr size_t kTailFirstWordSyllables = 2;
 
+bool T9HasTouchCosts(const SyllableGraph& graph) {
+  for (const auto& from : graph.edges)
+    for (const auto& to : from.second)
+      for (const auto& spelling : to.second)
+        if (spelling.second.is_correction && spelling.second.cyime_touch_cost >= 0) return true;
+  return false;
+}
+
 bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
-                   Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences) {
+                   Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences,
+                   deque<an<Sentence>>* slip_sentences) {
   const auto& syllables = q.syllables;
   const size_t total = syllables.interpreted_length;
   if (!total) return false;
@@ -732,7 +741,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       cache->blacklist = q.translator->blacklist();
       cache->options = std::move(options);
     }
-    if (const auto* paths = cache->results.Find(cache_key)) {
+    if (const auto* paths = slip_sentences ? nullptr : cache->results.Find(cache_key)) {
       T9_WORK_COUNT(joint_cache_hits);
       restore(*paths);
       return !sentences->empty();
@@ -1042,7 +1051,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // handed on), so they never push a typed line out: with 九键打字时纠错 on the typed lines are the ones it would
   // have without corrections. Sharing the beam, corrected lines took the places of typed ones that the later
   // ranking would have chosen (我发不了呢 came out 我打不了呢, 自带的 这次的: other readings of the same keys).
-  constexpr size_t kCorrectedLines = 6;
+  // For `slip_sentences` they get more places: there they are what is asked for, several slips to a sentence.
+  const size_t kCorrectedLines = slip_sentences ? 16 : 6;
   // Corrected words a line is extended with at each span, the first by dictionary order: every corrected word was
   // scored after every line, half the work of a key with 九键打字时纠错 on, for few slips read back.
   constexpr int kCorrectedWordsPerSpan = 4;
@@ -1212,8 +1222,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           const bool entry_corrected = !corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())];
           // With a touch point the key in the middle of which the finger came down costs as before, one on whose border
           // it did costs less by what the point says.
+          // For `slip_sentences` T9RescoreSentences takes the penalty for each slip.
           if (entry_corrected)
-            score += std::min(0.0, o.t9_correction_penalty_ + 4.605170185988091) -
+            score += (slip_sentences ? 0.0 : std::min(0.0, o.t9_correction_penalty_ + 4.605170185988091)) -
                      corrected_cost[static_cast<size_t>(&entry - end.second.data())];
           // t9/fuzzy_initial_penalty: a word reached only through a fuzzy initial (T9FuzzyInitials) pays for each.
           if (!fuzzy_initials.empty()) {
@@ -1471,6 +1482,20 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     final.emplace_back(rank, line);
   }
   std::stable_sort(final.begin(), final.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+  if (slip_sentences) {
+    // t9/touch_joint_weight: the lines read through slips, whole, best first; T9RescoreSentences weighs them.
+    for (const auto& ranked : final) {
+      if (!ranked.second->corrected) continue;
+      auto sentence = New<Sentence>(q.translator->language());
+      vector<an<T9Line>> parts;
+      for (auto cursor = ranked.second; cursor && cursor->entry; cursor = cursor->previous) parts.push_back(cursor);
+      for (auto it = parts.rbegin(); it != parts.rend(); ++it) sentence->Extend(*(*it)->entry, (*it)->end, (*it)->score);
+      sentence->Offset(q.start);
+      sentence->set_syllabifier(q.syllabifier);
+      slip_sentences->push_back(sentence);
+      if (slip_sentences->size() >= 12) break;
+    }
+  }
   // Lines read through a tap near a border (cyime_touch_border) are set aside: every rule below, and the sentence
   // model, order the others as if there were none. restore() weighs them against the one that leads.
   vector<std::pair<double, an<T9Line>>> border_lines;
@@ -1881,7 +1906,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   for (const auto& [rank, line] : border_lines) add_path(rank, line, true);
   restore(paths);
-  if (cache) {
+  if (cache && !slip_sentences) {
     size_t bytes = paths.capacity() * sizeof(T9Path);
     for (const auto& path : paths) bytes += T9SentenceBytes(path.sentence);
     cache->results.Put(cache_key, std::move(paths), bytes);
