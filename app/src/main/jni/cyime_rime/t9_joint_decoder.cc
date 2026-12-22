@@ -1354,9 +1354,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // Like for like. The dictionary's weights are compared when the first sentence is one word of the model. One
     // the model reads as several words (打一次: a dictionary entry, a rare one, read as 打 + 一次) is no rarer than
     // those words in a row, so there the model's own frequencies are compared: the words in a row against the other
-    // word, neither as a sentence start. 329424 gave 大宅 first because only the rare entry was looked at
-    // (2026-12-21); the model has 打 一次 3.5 times as often as 大宅. Host replay of 4,193 inputs from running text:
-    // 5 first choices won (如果你, 找酒店, 酒吧, 过一次, 我们对), none lost.
+    // word. 329424 gave 大宅 first because only the rare entry was looked at
+    // (2026-12-21); the model has 打 一次 3.5 times as often as 大宅. Host replay of the 12,000 most frequent
+    // words of two to four characters, one for each key string: the first choice of 5 changes (可以使 可以是, 我好想 我好像,
+    // 冰的 爱你的), none of them among the first 5,000.
     bool other_first = shown && best && best->weight - shown->weight > o.t9_whole_word_weight_margin_;
     if (other_first && o.t9_ngram_) {
       const auto& first = lm_entry_of(shown);
@@ -1364,13 +1365,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (first.parts.size() > 1 && other.id != ::T9NgramModel::kUnseen &&
           std::none_of(first.parts.begin(), first.parts.end(),
                        [](int32_t part) { return part == ::T9NgramModel::kUnseen; })) {
-        double in_a_row = o.t9_ngram_->Start(first.parts.front(), false);
+        double follow = 0;
         for (size_t k = 1; k < first.parts.size(); ++k)
-          in_a_row += o.t9_ngram_->LogProb(first.parts[k - 1], first.parts[k]);
-        // No margin here: the dictionary's weights already put the other word that far ahead, and the model only has to
-        // agree. With the margin asked for twice, 968968 gave 哟哟 for 又有 and 2496 哎哟 for 比我 (2026-12-22), each
-        // 1.9 times as often in the model.
-        other_first = o.t9_ngram_->Start(other.id, false) > in_a_row;
+          follow += o.t9_ngram_->LogProb(first.parts[k - 1], first.parts[k]);
+        // The words in a row keep the place only when the model clearly prefers them, in the middle of a text and at
+        // the start of one. Asked for less than that, 968968 gave 哟哟 for 又有, 2496 哎哟 for 比我 and 336243 的那个
+        // for 分别 (2026-12-22): near ties of the model against a dictionary weight several times higher.
+        constexpr double kClearly = 0.5;
+        other_first = false;
+        for (const bool sentence_start : {false, true})
+          if (o.t9_ngram_->Start(other.id, sentence_start) + kClearly >
+              o.t9_ngram_->Start(first.parts.front(), sentence_start) + follow)
+            other_first = true;
       }
     }
     // The beam seldom keeps 时候 itself (its places at the end go to likelier pairs such as 是 后): the line is made here.
