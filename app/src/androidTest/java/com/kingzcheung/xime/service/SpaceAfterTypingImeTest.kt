@@ -75,7 +75,11 @@ class SpaceAfterTypingImeTest {
         shell("ime enable $imeId"); shell("ime set $imeId")
         rule.setContent {
             AndroidView(factory = { FrameLayout(it).also { frame ->
-                editor = EditText(it).apply { inputType = InputType.TYPE_CLASS_TEXT }
+                // 不学习：不然打过一遍的句子以后总排第一，量不出整理前后的差别。
+                editor = EditText(it).apply {
+                    inputType = InputType.TYPE_CLASS_TEXT
+                    imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                }
                 editor.addTextChangedListener(object : android.text.TextWatcher {
                     override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
                     override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
