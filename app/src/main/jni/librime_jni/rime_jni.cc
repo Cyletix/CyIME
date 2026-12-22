@@ -1928,10 +1928,18 @@ public:
     bool refineOmission() {
         if (!rime || !session_id_) return false;
         auto session = rime::Service::instance().GetSession(session_id_);
+        if (!session) return false;
         std::string schema;
-        return session && (session->schema()->config()->GetString("cyime_omission_schema", &schema) ||
-                           session->schema()->config()->GetString("cyime_edit_schema", &schema)) &&
-               cyime::RefineOmission(session->context());
+        const bool looked_up = (session->schema()->config()->GetString("cyime_omission_schema", &schema) ||
+                                session->schema()->config()->GetString("cyime_edit_schema", &schema)) &&
+                               cyime::RefineOmission(session->context());
+        return cyime::RefineWordChoice(session->context()) || looked_up;
+    }
+
+    bool refineWords() {
+        if (!rime || !session_id_) return false;
+        auto session = rime::Service::instance().GetSession(session_id_);
+        return session && cyime::RefineWordChoice(session->context());
     }
 
     bool refineT9Sentences() {
@@ -4234,6 +4242,11 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineOmission(JNIEnv*, jobject)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineWords(JNIEnv*, jobject) {
+    return Rime::Instance().refineWords() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineT9Sentences(JNIEnv*, jobject) {
     return Rime::Instance().refineT9Sentences() ? JNI_TRUE : JNI_FALSE;
 }

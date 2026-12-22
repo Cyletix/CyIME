@@ -38,6 +38,7 @@
 #include <utf8.h>
 
 #include "t9_script_options.h"
+#include "t9_sentence_rescore.h"
 
 namespace rime {
 
@@ -420,7 +421,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         if (!std::isfinite(neural[j])) continue;
         const double gain = order[indices[j]].second - order[0].second +
                             o.t9_sentence_weight_ * (neural[j] - neural[0]);
-        if (gain > best_gain) { best_gain = gain; winner_j = j; }
+        if (gain > best_gain &&
+            T9KeepsLearnedNames(paths[0].sentence, paths[indices[j]].sentence, o.t9_ngram_.get())) {
+          best_gain = gain;
+          winner_j = j;
+        }
       }
       const double top_anchor = order[0].second;
       if (winner_j > 0) order[indices[winner_j]].second = top_anchor + 1e-3;

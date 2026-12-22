@@ -6,9 +6,12 @@ package com.kingzcheung.xime.service
  * - 停顿按这个人自己的打字节奏算：最近几次字母间隔中位数的 1.5 倍，至少 180 ms（原来的固定值），至多 450 ms。
  *   打得慢的人（每键 200～400 ms）原来几乎每个键后都要补算一次，下一个键得等它算完；现在只在真停下来时算。
  * - 补算耗时随拼音长度上涨（长句一次能到几十上百毫秒），同样长度还跟这一串打错了多少有关。本机实测某个长度的补算
- *   连续 [slowRuns] 次超过 [budgetMs]，之后 [retryMs] 内这么长及更长的拼音不再补算，停手后按退格不用等它。
- *   只超一次不停：偶尔一次刚过预算就停，会把之后 [retryMs] 里本来不慢的补算也一起停掉。过了 [retryMs] 再试，
- *   还超就接着停，不超才恢复。快的机器测不到超时，行为不变。
+ *   连续 [slowRuns] 次超过 [budgetMs]、而且**算的时候有键在等它**，之后 [retryMs] 内这么长及更长的拼音不再补算，
+ *   停手后按退格不用等它。只超一次不停：偶尔一次刚过预算就停，会把之后 [retryMs] 里本来不慢的补算也一起停掉。
+ *   过了 [retryMs] 再试，还超就接着停，不超才恢复。快的机器测不到超时，行为不变。
+ * - 超了预算、但算完时没有键在排队（人真停下来在看候选），谁也没等，不算慢（12-22）：以前这样也算，慢一些的手机上
+ *   长句的补算常被停掉，14 键、双拼长句就只剩没整理的首选。公开对话 10820 句（云端主机引擎）按补算耗时放慢 1.5 倍
+ *   套以前的规则，14 键首选对 78.5% → 70.7%、双拼 81.6% → 76.8%（平板实测的长句补算在 102～128 ms）。
  *
  * 只在主线程调用。时间都是 uptime 毫秒。
  */
@@ -55,9 +58,13 @@ internal class OmissionPause(
         return true
     }
 
-    /** 补算实际耗时（只算引擎里的时间，不含排队）。没超预算就把这一档连续超时的次数清掉。 */
-    fun onRefined(length: Int, elapsedMs: Long, now: Long) {
+    /**
+     * 补算实际耗时（只算引擎里的时间，不含排队）。没超预算就把这一档连续超时的次数清掉。
+     * [blocked]：算完时有键（字母、退格、空格……）排在它后面等着。超了预算但没人等的，这一档的记录不动。
+     */
+    fun onRefined(length: Int, elapsedMs: Long, now: Long, blocked: Boolean = true) {
         val bucket = bucket(length)
+        if (elapsedMs > budgetMs && !blocked) return
         if (elapsedMs > budgetMs) {
             if (slowCount[bucket] < slowRuns) slowCount[bucket]++
             slowAt[bucket] = now

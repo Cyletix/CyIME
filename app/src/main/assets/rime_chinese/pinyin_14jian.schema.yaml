@@ -297,6 +297,9 @@ t9:
   sentence_min_syllables: 4
   sentence_max_candidates: 24
   sentence_use_context: true
+  # 2026-12-22 单打一个词时按前文重挑首选（同九键，见 t9_pinyin.schema.yaml）。公开对话 3000 个词：首选对 87.8% → 93.9%。
+  word_choice_weight: 0.75
+  word_choice_margin: 0.5
   # model_sentences_fuzzy_penalty（2026-11-24）：开了模糊音时，停手这一步也让词组模型拼经过模糊音读法的句子，另占 model_sentences
   # 个名额（不挤按键拼全的那几句），比的时候每个模糊音节扣这么多分（ln 分）；这种句子排第一时，原来停手后排第一的那句跟在第二。
   # 不写或写负数 = 只收按键拼全的句子（以前的做法）；没开模糊音时没有模糊音读法，结果不变；打字途中每个键的候选也不变。以前开了

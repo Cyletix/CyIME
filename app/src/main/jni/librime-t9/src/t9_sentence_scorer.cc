@@ -126,21 +126,23 @@ struct SentenceScorer {
     return tokens;
   }
 
-  std::vector<double> ScoreOwn(const std::string& left_context, const std::vector<std::string>& texts) {
+  std::vector<double> ScoreOwn(const std::string& left_context, const std::vector<std::string>& texts,
+                               int min_characters) {
     const auto context = Tokens(ExtractTrailingHanContext(left_context, 16));
     std::vector<std::vector<int32_t>> tokens;
     for (const auto& text : texts) {
       tokens.push_back(Tokens(text));
       const size_t count = tokens.back().size();
-      if (count < 4 || count > 36 || context.size() + count >= 126) tokens.back().clear();
+      if (count < static_cast<size_t>(std::max(1, min_characters)) || count > 36 || context.size() + count >= 126) tokens.back().clear();
     }
     return own->Score(context, tokens);
   }
 
   // Tree-Attention deduplicated KV scoring over optional Han context + N-best candidates.
   // Shared context and shared candidate prefixes execute once; no branch attends to sibling branches.
-  std::vector<double> ScoreKv(const std::string& left_context, const std::vector<std::string>& texts) {
-    if (own) return ScoreOwn(left_context, texts);
+  std::vector<double> ScoreKv(const std::string& left_context, const std::vector<std::string>& texts,
+                              int min_characters = 4) {
+    if (own) return ScoreOwn(left_context, texts, min_characters);
     std::vector<int64_t> ids, positions, targets;
     std::vector<int32_t> parents;
     std::map<std::pair<int32_t, int64_t>, int32_t> children;
@@ -172,7 +174,7 @@ struct SentenceScorer {
     for (size_t i = 0; i < texts.size(); ++i) {
       const auto& text = texts[i];
       const auto count = utf8::distance(text.begin(), text.end());
-      if (count < 4 || count > 36 || ctx_depth + count >= 126) continue;
+      if (count < min_characters || count > 36 || ctx_depth + count >= 126) continue;
       int32_t node = ctx_node;
       int64_t ptok = ctx_last_tok;
       int64_t d = ctx_depth;
@@ -401,6 +403,11 @@ class AsyncScorer {
     wake_.notify_one();
   }
   bool Loaded() { std::lock_guard<std::mutex> lock(mutex_); return loaded_; }
+  void Preload(const path& model) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    preload_ = model;
+    wake_.notify_one();
+  }
   std::string Status() {
     std::lock_guard<std::mutex> lock(mutex_);
     return failed_ ? "unavailable" : loaded_ ? "ready" : "loading";
@@ -414,8 +421,22 @@ class AsyncScorer {
     const int debounce = DebounceMs();
     std::unique_lock<std::mutex> lock(mutex_);
     while (!stopping_) {
-      wake_.wait(lock, [&] { return stopping_ || processed != generation_; });
+      wake_.wait(lock, [&] { return stopping_ || processed != generation_ || !preload_.empty(); });
       if (stopping_) break;
+      if (!preload_.empty()) {
+        const path model = preload_;
+        preload_.clear();
+        lock.unlock();
+        try {
+          auto& holder = SharedScorer();
+          std::lock_guard<std::mutex> infer_lock(holder.infer_mutex);
+          holder.Ensure(model, T9NgramModel::Generation());
+        } catch (const std::exception& error) {
+          LOG(ERROR) << "T9 sentence model unavailable: " << error.what();
+        }
+        lock.lock();
+        continue;
+      }
       const auto generation = generation_;
       if (texts_.empty()) { processed = generation; continue; }
       if (debounce > 0 && wake_.wait_until(lock, changed_ + std::chrono::milliseconds(debounce),
@@ -465,7 +486,7 @@ class AsyncScorer {
   bool stopping_ = false, ready_ = false, loaded_ = false, failed_ = false;
   uint64_t generation_ = 0;
   unsigned revision_ = 0;
-  path model_;
+  path model_, preload_;
   std::string context_;
   std::vector<std::string> texts_;
   std::vector<double> result_;
@@ -517,7 +538,7 @@ bool T9RequestSentenceScores(const std::string& model, const std::string& left_c
 }
 
 bool T9ScoreSentencesSync(const std::string& model, const std::string& left_context,
-                          const std::vector<std::string>& texts, std::vector<double>* scores) {
+                          const std::vector<std::string>& texts, std::vector<double>* scores, int min_characters) {
   if (model.empty() || texts.size() < 2 || !scores || !T9UsesKvScorer(model)) return false;
   try {
     const auto resolved = ModelPathCache().Resolve(model);
@@ -527,12 +548,39 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
     std::lock_guard<std::mutex> infer_lock(holder.infer_mutex);
     auto* s = holder.Ensure(resolved, revision);
     if (!s || !s->kv) return false;
-    *scores = s->ScoreKv(left_context, texts);
+    *scores = s->ScoreKv(left_context, texts, min_characters);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sync sentence scoring unavailable: " << error.what();
     return false;
   }
+}
+
+bool T9SentenceModelLoaded(const std::string& model) {
+#if defined(__ANDROID__)
+  if (!T9UsesKvScorer(model)) return false;
+  try {
+    const auto resolved = ModelPathCache().Resolve(model);
+    if (resolved.empty()) return false;
+    {
+      auto& holder = SharedScorer();
+      // Busy: the worker is loading it or scoring with it, and the caller does not wait.
+      std::unique_lock<std::mutex> lock(holder.infer_mutex, std::try_to_lock);
+      if (!lock) return false;
+      if (holder.instance && holder.loaded_path == resolved && holder.loaded_revision == T9NgramModel::Generation())
+        return true;
+      if (holder.failed_path == resolved && holder.failed_revision == T9NgramModel::Generation()) return false;
+    }
+    if (!scorer) scorer = std::make_unique<AsyncScorer>();
+    scorer->Preload(resolved);
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 sentence model unavailable: " << error.what();
+  }
+  return false;
+#else
+  // Host replays read the model at once, so that a run does not depend on how fast the file is read.
+  return T9SentenceModelAvailable(model);
+#endif
 }
 
 int T9SentenceRefinementState() { return !requested || !scorer ? 0 : scorer->State(); }
