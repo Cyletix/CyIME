@@ -10,10 +10,6 @@ on:
     branches: ['claude/autodev-*']
     paths: ['tools/ime_lab/public_eval/request.json']
 
-concurrency:
-  group: sentence-eval-${{ github.ref }}
-  cancel-in-progress: false
-
 env:
   WORK: /home/runner/ime-eval
 

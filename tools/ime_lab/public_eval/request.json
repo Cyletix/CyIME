@@ -1,8 +1,8 @@
-{"half": "tune", "every": 4, "shards": 2, "schemas": "t9_pinyin", "list": 25,
+{"half": "tune", "every": 4, "shards": 2, "schemas": "t9_pinyin,pinyin_14jian", "list": 25,
  "runs": [
-  {"tag": "base", "ref": "HEAD"},
-  {"tag": "all", "ref": "HEAD", "set": {"t9_pinyin": {"t9/display_sentences": 0}}},
-  {"tag": "beam64", "ref": "HEAD", "set": {"t9_pinyin": {"t9/display_sentences": 0, "t9/sentence_beam": 64, "t9/result_budget": 32, "t9/sentence_max_candidates": 32}}},
-  {"tag": "dict64", "ref": "HEAD", "set": {"t9_pinyin": {"t9/display_sentences": 0, "t9/dictionary_beam": 64}}},
-  {"tag": "wide", "ref": "HEAD", "set": {"t9_pinyin": {"t9/display_sentences": 0, "t9/sentence_beam": 128, "t9/dictionary_beam": 64, "t9/result_budget": 64, "t9/sentence_max_candidates": 32}}}
+  {"tag": "before", "ref": "0f87afbc040528230372dfef089cdde36c76311f"},
+  {"tag": "pool", "ref": "HEAD", "pool": true},
+  {"tag": "end1", "ref": "HEAD", "set": {"t9_pinyin": {"t9/pause_eos_weight": 1}}},
+  {"tag": "large", "ref": "HEAD", "pool": true, "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
+  {"tag": "wide", "ref": "HEAD", "pool": true, "set": {"t9_pinyin": {"t9/sentence_beam": 64, "t9/result_budget": 32, "t9/sentence_max_candidates": 32}}}
  ]}

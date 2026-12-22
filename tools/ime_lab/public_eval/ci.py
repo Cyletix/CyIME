@@ -5,6 +5,8 @@
               {"tag": "wide", "ref": "HEAD", "set": {"t9_pinyin": {"t9/display_sentences": "0"}}}]}
 
 "ref" is a commit, branch or HEAD (the pushed commit). "set" changes scalar keys of a schema before it is deployed.
+"files" replaces model files of the user directory with others of the public models release, {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}.
+"pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
 
     python3 -I ci.py plan REQUEST SHA | eval REQUEST WORK TAG SHARD OUT | score REQUEST OUT
@@ -73,8 +75,14 @@ def evaluate(request, work, tag, shard, out):
         path.write_text(text, encoding="utf-8")
         built = work / "tpl4/build" / (schema + ".schema.yaml")
         built.unlink(missing_ok=True)
+    for name, asset in run.get("files", {}).items():
+        path = work / "models" / asset
+        if not path.exists():
+            subprocess.check_call(["curl", "-fsSL", "-o", str(path), "https://github.com/Cyletix/CyIME/releases/download/models/" + asset])
+        (work / "tpl4" / name).unlink(missing_ok=True)
+        (work / "tpl4" / name).symlink_to(path)
     libs = ":".join(json.loads((work / "paths.json").read_text(encoding="utf-8")).values())
-    env = dict(os.environ, LC_ALL="C.UTF-8", LD_LIBRARY_PATH=libs, **run.get("env", {}))
+    env = dict(os.environ, LC_ALL="C.UTF-8", LD_LIBRARY_PATH=libs, **run.get("env", {}), POOL="1" if run.get("pool") else "")
     if run.get("set"):  # deploy again with the changed schemas
         subprocess.check_call(["java", "-Dfile.encoding=UTF-8", "-Ddeploy.only=true", "-cp", str(work / "evcls"), "SentenceEvalProbe",
                                libs.split(":")[0], str(work / "tpl4"), "", "", "", "0/1"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -85,7 +93,7 @@ def evaluate(request, work, tag, shard, out):
     env["JAVA_TOOL_OPTIONS"] = " ".join(f"-D{k}={v}" for k, v in run.get("java", {}).items())
     procs = os.cpu_count()
     subprocess.check_call(["bash", str(HERE / "run.sh"), str(work), str(keys), f"{tag}-{shard}", str(procs), request.get("schemas", "t9_pinyin,pinyin_14jian")], env=env)
-    for path in sorted((work / "eval").glob(f"out-{tag}-{shard}-*.tsv")):
+    for path in sorted((work / "eval").glob(f"out-{tag}-{shard}-*.tsv")) + sorted((work / "eval").glob(f"pool-{tag}-{shard}-*.tsv")):
         (out / path.name).write_bytes(path.read_bytes())
     logs = [p.read_text(encoding="utf-8", errors="replace") for p in sorted((work / "eval").glob(f"log-{tag}-{shard}-*"))]
     if any("FAILED" in x for x in logs):
@@ -108,6 +116,9 @@ def score(request, out):
                     s = next((p for p in re.split(r"[;, ]", s) if p.startswith("sentence=")), s)
                     status[s] = status.get(s, 0) + 1
             print("  打分状态", status, flush=True)
+        pools = sorted(str(p) for p in out.glob(f"pool-{r['tag']}-*.tsv"))
+        if pools and files[r["tag"]]:
+            subprocess.check_call([sys.executable, "-I", str(HERE / "pool.py"), keys, ",".join(files[r["tag"]]), ",".join(pools)])
     for r in runs[1:]:
         if files[runs[0]["tag"]] and files[r["tag"]]:
             print(f"== {runs[0]['tag']} → {r['tag']}", flush=True)

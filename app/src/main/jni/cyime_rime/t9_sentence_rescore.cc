@@ -17,6 +17,7 @@
 #include <utf8.h>
 #include <rime/gear/script_translator.h>
 #include <rime/gear/translator_commons.h>
+#include <sentence_dump.h>
 #include <t9_ngram_model.h>
 #include <t9_sentence_scorer.h>
 
@@ -830,6 +831,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const string kv_ctx = kv_opts->use_context ? left_context : string();
           if (T9ScoreSentencesSync(kv_opts->model, kv_ctx, texts, &neural) &&
               neural.size() == cands.size() && std::isfinite(neural[0])) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+            for (size_t j = 0; j < cands.size(); ++j)
+              T9DumpSentence(q.input, j, cands[j].eng_score, 0.0, neural[j], *cands[j].sent);
+#endif
             size_t win = 0;
             double best_gain = kv_opts->margin;
             for (size_t j = 1; j < cands.size(); ++j) {
