@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 /** #774：常用英文词补全得出、不被当成拼错；脏话和别人拼错的写法不出。用随包的真词表。 */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class)
-class EnglishCompletionExtrasTest {
+class EnglishCompletionWordsTest {
     @Test fun everydayWordsCompleteAndRudeOrMisspelledOnesDoNot() = runBlocking {
         val engine = TrieAssociationEngine()
         assertTrue(engine.initialize(ApplicationProvider.getApplicationContext()))

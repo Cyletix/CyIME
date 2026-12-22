@@ -428,7 +428,7 @@ fun KeyboardView(
     val spaceNameFade = storedInputPreferences.spaceNameFade && com.kingzcheung.xime.settings.LayoutFeatures.supports(
         com.kingzcheung.xime.settings.LayoutFeature.SPACE_NAME_FADE, state.inputProfile)
     val pageCursor = !keyboardState.isFullKeyboard || state.isAsciiMode ||
-        state.inputProfile.layout.kind != com.kingzcheung.xime.settings.LayoutKind.KANA_KEYPAD
+        com.kingzcheung.xime.settings.KeyDirection.LEFT !in com.kingzcheung.xime.settings.LayoutFeatures.baseInput(state.inputProfile).swipes
     val inputPreferences = remember(storedInputPreferences, splitFitsScreen, slideKeyboard, spaceNameFade, pageCursor) {
         (if (storedInputPreferences.splitKeyboardEnabled && !splitFitsScreen)
             storedInputPreferences.copy(splitKeyboardEnabled = false) else storedInputPreferences)
