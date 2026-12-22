@@ -77,22 +77,28 @@ double TouchSlipAdjustment(const SyllableGraph& graph, const Code& code, size_t 
   return *lined_up ? end->second : 0.0;
 }
 
-// Whether code[depth..] reads over the graph from pos to target with every correction a key the finger came down near the
+// Whether the code reads over the graph from start to target with every correction a key the finger came down near the
 // border of (EdgeProperties::cyime_touch_cost at most 3; near ln 100, where the keyboard caps it, the point no longer
 // tells a slip from a key aimed at wrongly: 那还是推荐您去 gave way to 推荐进去 for a key hit in its middle).
-bool ReadsThroughBorderTaps(const SyllableGraph& graph, const Code& code, size_t depth, size_t pos, size_t target) {
-  if (depth == code.size()) return pos == target;
-  const auto from = graph.edges.find(pos);
-  if (from == graph.edges.end()) return false;
-  for (const auto& to : from->second) {
-    if (to.first > target) continue;
-    const auto spelling = to.second.find(code[depth]);
-    if (spelling == to.second.end()) continue;
-    const auto& edge = spelling->second;
-    if (edge.is_correction && !(edge.cyime_touch_cost >= 0 && edge.cyime_touch_cost <= 3.0)) continue;
-    if (ReadsThroughBorderTaps(graph, code, depth + 1, to.first, target)) return true;
+// Each place is looked at once, as in TouchSlipAdjustment.
+bool ReadsThroughBorderTaps(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
+  std::set<size_t> reached{start};
+  for (const auto syllable : code) {
+    std::set<size_t> next;
+    for (const size_t at : reached) {
+      const auto from = graph.edges.find(at);
+      if (from == graph.edges.end()) continue;
+      for (const auto& to : from->second) {
+        if (to.first > target) continue;
+        const auto spelling = to.second.find(syllable);
+        if (spelling == to.second.end()) continue;
+        const auto& edge = spelling->second;
+        if (!edge.is_correction || (edge.cyime_touch_cost >= 0 && edge.cyime_touch_cost <= 3.0)) next.insert(to.first);
+      }
+    }
+    reached.swap(next);
   }
-  return false;
+  return reached.count(target) > 0;
 }
 
 // Whether code[depth..] reads over the graph from pos to target without a fuzzy spelling (模糊音), corrections
@@ -1016,7 +1022,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         vector<std::pair<double, an<Sentence>>> slips{{lead == chosen ? chosen_score : lead_engine, lead}};
         for (const auto& sentence : *sentences) {
           if (!corrected(sentence) || !kv_ok(sentence) || needs_fuzzy(sentence) ||
-              !ReadsThroughBorderTaps(q.syllables, sentence->code(), 0, sentence->start() - q.start,
+              !ReadsThroughBorderTaps(q.syllables, sentence->code(), sentence->start() - q.start,
                                       sentence->end() - q.start) ||
               std::any_of(slips.begin(), slips.end(), [&](const auto& s) { return s.second->text() == sentence->text(); }))
             continue;

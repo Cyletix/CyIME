@@ -248,19 +248,31 @@ static bool T9ReadsUncorrected(const SyllableGraph& graph, const Code& code, siz
 
 // What reading `code` over [pos, target) costs: the least, over its paths, of the corrected syllables' costs, ln 100 for
 // one without a touch point; infinity when it does not read there.
-static double T9CorrectionCost(const SyllableGraph& graph, const Code& code, size_t depth, size_t pos, size_t target) {
+// Worked out place by place: a key held down reads in very many ways, and trying them one by one doubles with each key.
+static double T9CorrectionCost(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
   constexpr double kFixedCost = 4.605170185988091;
-  if (depth == code.size() || pos == target) return pos == target ? 0.0 : std::numeric_limits<double>::infinity();
+  map<size_t, double> reached{{start, 0.0}};
   double best = std::numeric_limits<double>::infinity();
-  const auto from = graph.edges.find(pos);
-  if (from == graph.edges.end()) return best;
-  for (const auto& to : from->second) {
-    if (to.first > target) continue;
-    const auto spelling = to.second.find(code[depth]);
-    if (spelling == to.second.end()) continue;
-    const auto& edge = spelling->second;
-    const double own = !edge.is_correction ? 0.0 : edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost : kFixedCost;
-    if (own < best) best = std::min(best, own + T9CorrectionCost(graph, code, depth + 1, to.first, target));
+  for (size_t depth = 0; depth < code.size() && !reached.empty(); ++depth) {
+    map<size_t, double> next;
+    for (const auto& at : reached) {
+      const auto from = graph.edges.find(at.first);
+      if (from == graph.edges.end()) continue;
+      for (const auto& to : from->second) {
+        if (to.first > target) continue;
+        const auto spelling = to.second.find(code[depth]);
+        if (spelling == to.second.end()) continue;
+        const auto& edge = spelling->second;
+        const double cost = at.second + (!edge.is_correction ? 0.0 : edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost
+                                                                                                : kFixedCost);
+        const auto known = next.emplace(to.first, cost);
+        if (!known.second && cost < known.first->second) known.first->second = cost;
+      }
+    }
+    // The rest of a word longer than the input is read by prediction.
+    const auto end = next.find(target);
+    if (end != next.end()) best = std::min(best, end->second);
+    reached.swap(next);
   }
   return best;
 }
@@ -311,8 +323,9 @@ struct T9Path {
   double coverage;
   bool displaced = false;
   bool kv_eligible = false;
-  // Read through a correction (only taps near a border: others are not eligible).
-  bool corrected = false;
+  // Read through a tap near the border of two keys (cyime_touch_border). Such paths stand after all others in the
+  // list and are weighed against the sentence that leads without them, never among the others.
+  bool border = false;
   double end = 0;  // ln P(the sentence ends here), only for sentence_dump.h
 };
 struct T9JointFrame {
@@ -406,23 +419,23 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // Rebuild native objects with this query's syllabifier/spans. Neither Menu
   // indices nor mutable Phrase entries from a previous query are reused.
   auto restore = [&](const vector<T9Path>& paths) {
+    const size_t listed = static_cast<size_t>(
+        std::count_if(paths.begin(), paths.end(), [](const T9Path& path) { return !path.border; }));
     vector<string> texts;
     vector<size_t> indices;
     if (kv) {
       if (!paths.empty() && paths.front().kv_eligible) {
-        // Sentences read through a tap near a border (kCorrectedSentences at most) come beside the typed ones, not in
-        // their places: 溜达回来 fell out of the comparison as the last of 24.
-        size_t typed = 0;
-        for (size_t i = 0; i < paths.size() && typed < max_kv_cands; ++i) {
+        // Without the sentences read through a tap near a border: one more text in the batch moves the scores of all
+        // the others a little, enough to turn 溜达回来 into 就打回来 (they are scored below, by themselves).
+        for (size_t i = 0; i < listed && indices.size() < max_kv_cands; ++i) {
           if (!paths[i].kv_eligible) continue;
-          if (!paths[i].corrected) ++typed;
           indices.push_back(i);
           texts.push_back(paths[i].sentence.text());
         }
         if (texts.size() < 2) { texts.clear(); indices.clear(); }
       }
     } else if (o.t9_joint_ && !o.t9_sentence_model_.empty()) {
-      for (const auto& path : paths) texts.push_back(preceding + path.sentence.text());
+      for (size_t i = 0; i < listed; ++i) texts.push_back(preceding + paths[i].sentence.text());
     }
     vector<double> neural;
     const string kv_ctx = (kv && o.t9_sentence_use_context_)
@@ -439,16 +452,15 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                        paths[indices[j]].sentence);
 #endif
     vector<std::pair<size_t, double>> order;
-    for (size_t i = 0; i < paths.size(); ++i)
+    for (size_t i = 0; i < listed; ++i)
       order.emplace_back(i, paths[i].sentence.entry().weight + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
     if (apply && kv) {
       size_t winner_j = 0;
       double best_gain = o.t9_sentence_margin_;
       for (size_t j = 1; j < indices.size(); ++j) {
         if (!std::isfinite(neural[j])) continue;
-        double gain = order[indices[j]].second - order[0].second + o.t9_sentence_weight_ * (neural[j] - neural[0]);
-        // Typed right stays first: over a sentence read as typed, one read through a tap near a border needs more.
-        if (paths[indices[j]].corrected && !paths[indices[0]].corrected) gain -= o.t9_border_slip_margin_;
+        const double gain = order[indices[j]].second - order[0].second +
+                            o.t9_sentence_weight_ * (neural[j] - neural[0]);
         if (gain > best_gain) { best_gain = gain; winner_j = j; }
       }
       const double top_anchor = order[0].second;
@@ -528,7 +540,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         by_sentence_model[indices[j]] = 1;
       }
     } else if (apply) {
-      for (size_t i = 0; i < paths.size(); ++i) {
+      for (size_t i = 0; i < listed; ++i) {
         ordered_by[i] += o.t9_sentence_weight_ * neural[i];
         by_sentence_model[i] = 1;
       }
@@ -543,18 +555,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       const auto characters = std::max<std::ptrdiff_t>(1, utf8::unchecked::distance(text.begin(), text.end()));
       return gap > o.t9_display_sentence_margin_ * static_cast<double>(characters);
     };
-    // A sentence read through a tap near a border leads: the best one read as typed comes right behind it, before other
-    // corrected ones, so what was typed right is one place away at most. Not one that hardly says anything (far_behind).
-    if (order.size() > 2 && demoted == order.size() && paths[order[0].first].corrected && paths[order[1].first].corrected) {
-      const auto typed = std::find_if(order.begin() + 2, order.end(),
-                                      [&](const auto& item) { return !paths[item.first].corrected; });
-      if (typed != order.end() && !far_behind(typed->first)) {
-        auto item = *typed;
-        item.second = order[1].second;
-        order.erase(typed);
-        order.insert(order.begin() + 1, item);
-      }
-    }
     set<string> displayed;
 #ifndef T9_ALGO_ONLY_BUILD
     // Sentences the user deleted (long press) are skipped here, so the next best one takes the slot.
@@ -614,6 +614,66 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       sentence->set_quality(path.coverage + 0.1 * (0.5 + std::atan(item.second / 10.0) / 3.141592653589793) + q.translator->initial_quality());
       sentences->push_back(std::move(sentence));
       if (extra && !kept_vowel) particle_alternative = true;
+    }
+    if (listed == paths.size() || order.empty() || sentences->empty()) return;
+    // The sentences read through a tap near a border, against the one that leads without them. While typing the
+    // decoder's scores decide, what each correction costs paid (t9/correction_penalty). After a pause the sentence model
+    // is asked too, in a batch of their own: it may put the typed sentence back by its usual margin, and raise a
+    // corrected one only with t9/border_slip_margin on top, so what is typed right stays first.
+    const size_t lead = order.front().first;
+    double typed_weight = paths[lead].sentence.entry().weight;
+    for (size_t i = 0; i < listed; ++i) typed_weight = std::max(typed_weight, paths[i].sentence.entry().weight);
+    vector<std::pair<double, size_t>> slips;
+    for (size_t i = listed; i < paths.size(); ++i) {
+      const string& text = paths[i].sentence.text();
+      if (displayed.count(text)) continue;
+#ifndef T9_ALGO_ONLY_BUILD
+      if (suppressed && suppressed->Contains("t9_pinyin", text)) continue;
+#endif
+      slips.emplace_back(paths[i].sentence.entry().weight, i);
+    }
+    if (slips.empty()) return;
+    auto best_first = [](const auto& a, const auto& b) { return a.first > b.first; };
+    std::stable_sort(slips.begin(), slips.end(), best_first);
+    const bool ahead = slips.front().first > typed_weight;
+    bool leads = ahead;
+    double lead_score = typed_weight;
+    if (T9RefiningSentences() && kv && paths[lead].kv_eligible) {
+      vector<string> batch{paths[lead].sentence.text()};
+      vector<std::pair<double, size_t>> scored;
+      for (const auto& slip : slips)
+        if (paths[slip.second].kv_eligible) { scored.push_back(slip); batch.push_back(paths[slip.second].sentence.text()); }
+      vector<double> values;
+      if (!scored.empty() && T9ScoreSentencesSync(o.t9_sentence_model_, kv_ctx, batch, &values) &&
+          values.size() == batch.size() &&
+          std::all_of(values.begin(), values.end(), [](double value) { return std::isfinite(value); })) {
+        lead_score = paths[lead].sentence.entry().weight + o.t9_sentence_weight_ * values[0];
+        for (size_t j = 0; j < scored.size(); ++j) scored[j].first += o.t9_sentence_weight_ * values[j + 1];
+        std::stable_sort(scored.begin(), scored.end(), best_first);
+        slips.swap(scored);
+        leads = slips.front().first - lead_score >
+                (ahead ? -o.t9_sentence_margin_ : o.t9_sentence_margin_ + o.t9_border_slip_margin_);
+      }
+    }
+    auto make = [&](size_t index, double weight) {
+      const auto& path = paths[index];
+      auto sentence = New<Sentence>(path.sentence);
+      sentence->Offset(q.start);
+      sentence->set_syllabifier(q.syllabifier);
+      sentence->set_weight(weight);
+      sentence->set_quality(path.coverage + 0.1 * (0.5 + std::atan(weight / 10.0) / 3.141592653589793) + q.translator->initial_quality());
+      return sentence;
+    };
+    if (leads) {
+      // What was typed follows, one place away at most, in the number of sentences usually shown.
+      const double weight = sentences->front()->weight();
+      while (o.t9_display_sentences_ && sentences->size() > 1 && sentences->size() >= o.t9_display_sentences_)
+        sentences->pop_back();
+      sentences->push_front(make(slips.front().second, weight + 1e-3));
+    } else if (sentences->size() == 1 && o.t9_display_sentences_ != 1 && total >= o.t9_more_sentences_min_keys_ &&
+               lead_score - slips.front().first <= o.t9_border_slip_margin_) {
+      // Only where a place for a second sentence is left; no sentence read as typed gives way.
+      sentences->push_back(make(slips.front().second, sentences->front()->weight() - 1e-3));
     }
   };
   string cache_key = q.input + "#" + std::to_string(q.start) +
@@ -1024,7 +1084,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         corrected_cost.assign(corrected.size(), 0.0);
         for (size_t i = 0; over_correction && i < corrected.size(); ++i) {
           if (!corrected[i]) continue;
-          const double cost = T9CorrectionCost(syllables, end.second[i]->code, 0, static_cast<size_t>(start.first),
+          const double cost = T9CorrectionCost(syllables, end.second[i]->code, static_cast<size_t>(start.first),
                                                static_cast<size_t>(end.first));
           corrected_cost[i] = std::isfinite(cost) ? cost : 4.605170185988091;
         }
@@ -1395,6 +1455,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     final.emplace_back(rank, line);
   }
   std::stable_sort(final.begin(), final.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+  // Lines read through a tap near a border (cyime_touch_border) are set aside: every rule below, and the sentence
+  // model, order the others as if there were none. restore() weighs them against the one that leads.
+  vector<std::pair<double, an<T9Line>>> border_lines;
+  if (correction_quota) {
+    const auto border = [](const auto& ranked) { return ranked.second->corrected && !ranked.second->unsupported_slip; };
+    for (const auto& ranked : final)
+      if (border(ranked) && border_lines.size() < kCorrectedSentences) border_lines.push_back(ranked);
+    if (border_lines.size() < final.size() && !std::all_of(final.begin(), final.end(), border))
+      final.erase(std::remove_if(final.begin(), final.end(), border), final.end());
+    else
+      border_lines.clear();
+  }
   // One word typed as the whole input (t9/whole_word_weight_margin): the word model scores it as a sentence start,
   // where 事后 (often as 事 + 后) is likelier than 时候 and 王子 than 样子, though the dictionary has 时候 ten times
   // more often. When the first sentence reads as a dictionary word of the whole input and another dictionary word of
@@ -1756,11 +1828,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
   }
   vector<T9Path> paths;
-  size_t typed_paths = 0;
   double coverage = 0;
   for (const auto& ranked : final)
     coverage = std::max(coverage, std::min(1.0, ranked.second->matched_length / total));
-  for (const auto& [rank, line] : final) {
+  auto add_path = [&](double rank, const an<T9Line>& line, bool border) {
     auto sentence = New<Sentence>(q.translator->language());
     vector<an<T9Line>> components;
     for (auto cursor = line; cursor && cursor->entry; cursor = cursor->previous)
@@ -1786,9 +1857,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         });
     const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
         ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
-    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, line->corrected, end});
-    if (!line->corrected && ++typed_paths >= effective_result_budget) break;
+    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, border, end});
+  };
+  for (const auto& [rank, line] : final) {
+    add_path(rank, line, false);
+    if (paths.size() >= effective_result_budget) break;
   }
+  for (const auto& [rank, line] : border_lines) add_path(rank, line, true);
   restore(paths);
   if (cache) {
     size_t bytes = paths.capacity() * sizeof(T9Path);

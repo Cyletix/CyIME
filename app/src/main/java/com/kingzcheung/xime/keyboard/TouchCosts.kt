@@ -71,17 +71,38 @@ class TouchTrail {
 
     /** [before] 后面接一个 [typed]（落点 [entry]，没有给 null）时交给引擎的整串；全都没有落点时给空串。 */
     fun next(before: String, typed: Char, entry: String?): String {
+        // 只认原样接着打、从后面删过的；中间或前面变过（九键左边点了读音，数字换成字母加隔音符）的，位置已经错开，都不算。
+        val same = input.startsWith(before)
         val kept = ArrayList<String>(before.length + 1)
         for (i in before.indices) {
             val known = entries.getOrNull(i)
-            kept += if (i < input.length && input[i] == before[i] && known != null &&
-                (known == "?" || known[0] == before[i])) known else "?"
+            kept += if (same && known != null && (known == "?" || known[0] == before[i])) known else "?"
         }
         kept += entry?.takeIf { it.isNotEmpty() && it[0] == typed } ?: "?"
         input = before + typed
         entries.clear()
         entries.addAll(kept)
         return if (kept.all { it == "?" }) "" else kept.joinToString(";")
+    }
+
+    /**
+     * 引擎的编码不是接着打、也不是从后面删，而是整个换成 [now]（九键选了前半句，剩下的数字重新当成一串）时，落点跟着挪，
+     * 返回交给引擎的整串。剩下的正好是原来的后半段就把前面的去掉；分不清是前半段还是后半段（4242 剩 42）就都不要，
+     * 宁可不纠，也不把别的键的落点算到它头上。
+     */
+    fun rebase(now: String): String {
+        val dropped = input.length - now.length
+        val front = input.startsWith(now)
+        val back = input.endsWith(now)
+        when {
+            now == input -> Unit
+            now.isEmpty() || front == back -> clear()
+            else -> {
+                repeat(dropped) { entries.removeAt(if (back) 0 else entries.lastIndex) }
+                input = now
+            }
+        }
+        return if (entries.all { it == "?" }) "" else entries.joinToString(";")
     }
 
     fun clear() {

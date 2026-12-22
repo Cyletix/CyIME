@@ -1126,6 +1126,12 @@ class RimeEngine {
             if (!nativeHasSession() && !createSession()) return@tryMutating false
             val japanese = !nativeIsAsciiMode() && com.kingzcheung.xime.settings.InputProfiles
                 .describe(nativeGetCurrentSchema().orEmpty()).capabilities.japaneseConversion
+            // 九键选了前半句、剩下的数字重新当成一串：落点跟着去掉前面几个，先交给引擎再换编码。
+            val costs = touchTrail.rebase(input)
+            if (costs != appliedTouch) {
+                nativeSetTouchCosts(costs)
+                appliedTouch = costs
+            }
             nativeSetInput(if (japanese) canonicalJapaneseRomaji(input) else input)
         }
     }

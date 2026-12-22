@@ -132,4 +132,19 @@ class TouchCostsTest {
         LiveMergedKeys.nine.clear()
         assertNull(LiveMergedKeys.nine.touchEntry('5', 295f, 119f))
     }
+
+    /** 九键选了前半句，剩下的数字从头算起：落点跟着去掉前面几个；分不清剩的是哪一段就都不要。 */
+    @Test fun trailMovesWithWhatIsLeft() {
+        val t = TouchTrail()
+        "9684".forEachIndexed { i, d -> t.next("9684".take(i), d, "$d,${d - 1}5") }
+        assertEquals("8,75;4,35", t.rebase("84"))
+        assertEquals("8,75;4,35;6,55", t.next("84", '6', "6,55"))
+        val twice = TouchTrail()
+        "4242".forEachIndexed { i, d -> twice.next("4242".take(i), d, "$d,55") }
+        assertEquals("", twice.rebase("42"))
+        // 左边点了读音：前面变成字母加隔音符，位置错开了，后面打的才重新记。
+        val rail = TouchTrail()
+        "6444".forEachIndexed { i, d -> rail.next("6444".take(i), d, "$d,55") }
+        assertEquals("?;?;?;?;?;4,55", rail.next("ni'44", '4', "4,55"))
+    }
 }
