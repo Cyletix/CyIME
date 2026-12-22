@@ -1,6 +1,6 @@
 {
  "half": "tune",
- "every": 2,
+ "every": 1,
  "shards": 12,
  "list": 15,
  "cases": "long-cases.tsv",

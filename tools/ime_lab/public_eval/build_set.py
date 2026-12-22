@@ -43,6 +43,8 @@ FILES = {
 }
 MIN_CHARS, MAX_CHARS, SEED = 4, 14, "20261222"
 LONG_MIN, LONG_MAX = 15, 28
+# Not beside a placeholder: "[酒店]的评分是" without the name is no message anyone types.
+WHOLE = re.compile(rf"(?<![0-9A-Za-z０-９Ａ-Ｚａ-ｚ{HAN}|])[{HAN}]+(?![0-9A-Za-z０-９Ａ-Ｚａ-ｚ{HAN}|])")
 BETWEEN = re.compile(rf"(?<=[{HAN}])[，。、！？；：,!?;:~～…\s]+(?=[{HAN}])")
 
 
@@ -81,7 +83,7 @@ def half(text):
 def long_cases(sdist, words, chars, out_dir):
     seen, rows = set(), []
     for group, text in utterances(sdist):
-        for run in RUN.findall(BETWEEN.sub("", PLACEHOLDER.sub("|", text))):
+        for run in WHOLE.findall(BETWEEN.sub("", PLACEHOLDER.sub("|", text))):
             if not LONG_MIN <= len(run) <= LONG_MAX or run in seen:
                 continue
             seen.add(run)
