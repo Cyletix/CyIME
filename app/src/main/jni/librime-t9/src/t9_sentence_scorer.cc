@@ -634,6 +634,52 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
   }
 }
 
+namespace {
+// Characters a search may keep read: 64 KB each in the larger model, given back when it ends.
+constexpr size_t kSearchedCharacters = 640;
+
+// The scorer with the model read, or null. The caller holds the lock.
+SentenceScorer* SearchScorer(const std::string& model) {
+  if (model.empty() || !T9UsesKvScorer(model)) return nullptr;
+  const auto resolved = ModelPathCache().Resolve(model);
+  if (resolved.empty() || resolved.stem().string() != "t9_rerank") return nullptr;
+  auto* s = SharedScorer().Ensure(resolved, T9NgramModel::Generation());
+  return s && s->kv && s->own ? s : nullptr;
+}
+}  // namespace
+
+bool T9BeginSentenceSearch(const std::string& model) {
+  try {
+    std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+    auto* s = SearchScorer(model);
+    if (s) s->own->Remember(kSearchedCharacters);
+    return s != nullptr;
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
+    return false;
+  }
+}
+
+bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
+                       const std::vector<std::string>& texts, std::vector<double>* scores) {
+  if (texts.empty() || !scores) return false;
+  try {
+    std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+    auto* s = SearchScorer(model);
+    if (!s) return false;
+    *scores = s->ScoreOwn(left_context, texts, 1);
+    return scores->size() == texts.size();
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
+    return false;
+  }
+}
+
+void T9EndSentenceSearch() {
+  std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+  if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
+}
+
 bool T9SentenceModelLoaded(const std::string& model) {
 #if defined(__ANDROID__)
   if (!T9UsesKvScorer(model)) return false;

@@ -22,6 +22,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                    Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences,
                    deque<an<Sentence>>* slip_sentences = nullptr);
 
+// The sentences of the last decode that the word model and the sentence model found together (t9/search_lines), best
+// first; empty when it looked for none. T9RescoreSentences keeps them among the sentences it chooses from: the word
+// model alone would leave some of them out again.
+const vector<string>& T9SearchedSentences();
+
 // Whether any corrected syllable of the graph was charged by where the finger came down.
 bool T9HasTouchCosts(const SyllableGraph& graph);
 

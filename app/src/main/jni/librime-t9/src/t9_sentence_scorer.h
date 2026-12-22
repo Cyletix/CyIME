@@ -30,6 +30,14 @@ inline bool T9RequestSentenceScores(const std::string& model, const std::vector<
 bool T9ScoreSentencesSync(const std::string& model, const std::string& left_context,
                           const std::vector<std::string>& texts, std::vector<double>* scores,
                           int min_characters = 4);
+// The same for the beginnings of sentences, of any length from one character on, in a search from the first key to the
+// last: T9BeginSentenceSearch, a T9ScoreBeginnings at every place, T9EndSentenceSearch. What one call reads is there for
+// the next, so a beginning costs its last characters only. False where the model is computed by ONNX Runtime, which
+// would read all of it every time.
+bool T9BeginSentenceSearch(const std::string& model);
+bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
+                       const std::vector<std::string>& texts, std::vector<double>* scores);
+void T9EndSentenceSearch();
 // Whether the model can score right now. Not read yet: it is read in the background and this says false, so that the
 // first word after the keyboard starts does not hold up the next key.
 bool T9SentenceModelLoaded(const std::string& model);

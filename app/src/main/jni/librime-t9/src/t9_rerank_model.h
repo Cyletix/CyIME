@@ -29,6 +29,9 @@ class T9RerankModel {
   size_t last_read() const { return last_read_; }
   // Forgets what earlier calls read.
   void Forget();
+  // How many characters may be remembered from one call to the next (a search from left to right asks for more than the
+  // usual number while it runs); 0 is the usual number, and what is over it is forgotten at once.
+  void Remember(size_t characters);
 
  private:
   struct Matrix;
@@ -38,7 +41,7 @@ class T9RerankModel {
   std::vector<double> ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts);
   void Read(size_t from);
   void Weigh(const std::vector<int32_t>& nodes);
-  size_t vocabulary_ = 0, places_ = 0, width_ = 0, last_read_ = 0;
+  size_t vocabulary_ = 0, places_ = 0, width_ = 0, last_read_ = 0, kept_ = 0;
   std::vector<float> embedding_scale_;
   std::vector<int8_t> embedding_;
   std::vector<float> place_;

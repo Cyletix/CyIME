@@ -136,6 +136,12 @@ struct T9ScriptOptions {
   double t9_touch_joint_slip_ = 4.0;
   double t9_touch_joint_margin_ = 5.7;
   double t9_touch_joint_read_margin_ = 21.7;
+  // t9/search_lines (after a pause; 0 = off): the word model and the sentence model look for the sentence together, from
+  // the first key to the last, this many beginnings kept at every place, out of t9/search_tried that the word model
+  // offers there. Without it the sentence model only chooses among sentences the word model finished alone: a sentence
+  // that is best for the two together was often dropped halfway. See T9DecodeJoint.
+  int t9_search_lines_ = 0;
+  int t9_search_tried_ = 16;
   // t9/slip_whole_words (14 keys): the best corrected dictionary word for all the keys joins the sentences, so the
   // slip rule above weighs it against the typed choice too (TAUDAJE: 太大了 against 太大可). See ScriptTranslation.
   bool t9_slip_whole_words_ = false;
