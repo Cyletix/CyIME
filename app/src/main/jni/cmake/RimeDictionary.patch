@@ -3575,7 +3575,7 @@ index 953c59c..14350c5 100644
    double weight = algo::formula_p(0, (double)v.commits / present_tick,
                                    (double)present_tick, v.dee);
 diff --git a/src/rime/dict/user_dictionary.h b/src/rime/dict/user_dictionary.h
-index 7886e49..c052523 100644
+index 7886e49..1aa0efc 100644
 --- a/src/rime/dict/user_dictionary.h
 +++ b/src/rime/dict/user_dictionary.h
 @@ -13,8 +13,14 @@
@@ -3643,9 +3643,9 @@ index 7886e49..c052523 100644
 +  // Returns how many words gave way.
 +  // A word these letters do not spell in full (initials, a fuzzy sound) gives way only when it is in `ahead`, the texts
 +  // that stood before the chosen one: else every d typed for 的 took from what was learned for dai (60 of them undid 12
-+  // picks of 待, 2026-12-22).
++  // picks of 待, 2026-12-22). Empty (nine keys give the digits of the whole word taken): only words spelt in full.
 +  int YieldOthers(const string& input, const string& delimiters, const string& chosen, double amount,
-+                  const set<string>& ahead);
++                  const set<string>& ahead = {});
 +  // The syllables of `code` as the dictionary spells them, each followed by a space ("yi ge ").
 +  bool SpellCode(const Code& code, string* result) { return TranslateCodeToString(code, result); }
 +  // CyIME: forgets this entry's learning outright (the record is erased), so picking it again learns from the start;
