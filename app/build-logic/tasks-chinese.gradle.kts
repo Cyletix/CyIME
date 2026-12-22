@@ -20,7 +20,7 @@ fun chineseSha(file: File): String {
 }
 /** cyime_english.dict.yaml: english.txt frequency order, rime-ice spellings for the rest (see the call site). */
 fun cyimeEnglishWords(englishTxt: List<String>, rimeIceLines: List<String>, contractionLines: List<String>,
-                      extraWords: List<String> = emptyList()): String {
+                      extraWords: List<String> = emptyList(), everydayWords: List<Pair<String, Int>> = emptyList()): String {
     val wordPattern = Regex("[A-Za-z][A-Za-z']*")
     val literal = mutableListOf<String>()
     var body = false
@@ -52,6 +52,12 @@ fun cyimeEnglishWords(englishTxt: List<String>, rimeIceLines: List<String>, cont
     val contractions = contractionLines.filter { it.isNotBlank() && !it.startsWith("#") }.map { it.trim().split(Regex("\\s+")) }
         .filter { it.size >= 2 }.associate { it[0] to (it[1] to it.getOrNull(2)?.toIntOrNull()) }
     fun contraction(form: String) = if (form.startsWith("i'")) "I" + form.drop(1) else form
+    fun spelling(lower: String) = when {
+        lower == "i" -> "I"
+        lower in spelled -> lower
+        else -> listOf(lower.replaceFirstChar { it.uppercaseChar() }, lower.uppercase(java.util.Locale.ROOT))
+            .firstOrNull { it in spelled } ?: lower
+    }
     val words = englishTxt.map { it.trim() }.filter { wordPattern.matches(it) }
     val ranked = words.mapTo(mutableSetOf()) { it.lowercase(java.util.Locale.ROOT) }
     for ((plain, entry) in contractions) {
@@ -66,14 +72,10 @@ fun cyimeEnglishWords(englishTxt: List<String>, rimeIceLines: List<String>, cont
             else add(contraction(form), weight)
             return@forEach
         }
-        val text = when {
-            lower == "i" -> "I"
-            lower in spelled -> lower
-            else -> listOf(lower.replaceFirstChar { it.uppercaseChar() }, lower.uppercase(java.util.Locale.ROOT))
-                .firstOrNull { it in spelled } ?: lower
-        }
-        add(text, weight)
+        add(spelling(lower), weight)
     }
+    // Everyday words english.txt lacks (goodbye, embarrassed) take the rank english_completion_words.txt gives them.
+    everydayWords.forEach { (word, rank) -> if (word !in ranked) add(spelling(word), maxOf(1, 10000 - rank)) }
     literal.forEach { add(it, 1) }
     // Letters-only words of data/cyime_mixed_words.tsv (PPT, CyIME), as spelled there.
     extraWords.forEach { add(it, 1) }
@@ -104,6 +106,9 @@ val prepareChineseDictionaries by tasks.registering {
     // cn_en 没有的混合词（AI漫剧、PPT、PDF），2026-11-13。
     val extraMixedWords = file("data/cyime_mixed_words.tsv")
     inputs.file(extraMixedWords)
+    // english.txt 没有的日常词（#774）。
+    val everydayEnglish = file("src/main/assets/english_completion_words.txt")
+    inputs.file(everydayEnglish)
     // 中文里的英文词有多常用（2026-12-04），见 cyime_english_weights.txt。
     val englishChatMl = file("data/cyime_english_chat_ml.tsv")
     inputs.file(englishChatMl)
@@ -513,6 +518,20 @@ val prepareChineseDictionaries by tasks.registering {
 
             return M
         """.trimIndent())
+        // Everyday words neither rime-ice list has (embarrassed, pizzas, pretending: 2,600 of them) join the full
+        // list, so 26 键 offers them like any other word and 九键/14 键 index them below at the lowest weight. Five
+        // letters and more: with four, hens and womb came before 很少 and 我们不 typed by initials. Words upstream
+        // comments out (# mama) stay out.
+        val everydayWords = everydayEnglish.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.trim().split(' ') }.map { it[0] to it[1].toInt() }
+        run {
+            val en = File(root, "en_dicts/en.dict.yaml")
+            val known = listOf("en_ext", "en").flatMap { File(root, "en_dicts/$it.dict.yaml").readLines() }
+                .map { it.removePrefix("#").substringBefore('\t').trim().lowercase(java.util.Locale.ROOT) }.toSet()
+            val rows = everydayWords.map { it.first }.filter { w -> w.length >= 5 && w.all { it in 'a'..'z' } && w !in known }
+            check(rows.size > 2000) { "english_completion_words.txt no longer adds words to en.dict.yaml" }
+            en.appendText((if (en.readText().endsWith("\n")) "" else "\n") + rows.joinToString("\n", postfix = "\n") { "$it\t$it" })
+        }
         // Re-index the pinned English word sources; never lowercase the displayed text.
         // Exact whole-word digits only: no abbreviation/completion collisions with Chinese.
         // Words of the bundled frequency-ordered english.txt, upstream's curated internet/brand list and
@@ -801,7 +820,7 @@ val prepareChineseDictionaries by tasks.registering {
             file("src/main/assets/english.txt").readLines(),
             listOf("en_ext", "en").flatMap { File(root, "en_dicts/$it.dict.yaml").readLines() },
             file("src/main/assets/english_contractions.txt").readLines(),
-            extraMixed.map { it[0] }.filter { w -> w.all { it in 'A'..'Z' || it in 'a'..'z' } }))
+            extraMixed.map { it[0] }.filter { w -> w.all { it in 'A'..'Z' || it in 'a'..'z' } }, everydayWords))
 
         // Same engine, dictionary and options as Chinese26; only the keyboard arrangement differs.
         // A sentence-final particle (吧, 呗, 呢…, app/data/sentence_final_particles.txt) is penalised as the first

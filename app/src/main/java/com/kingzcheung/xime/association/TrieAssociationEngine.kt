@@ -23,6 +23,8 @@ class TrieAssociationEngine {
         private const val TAG = "TrieAssociationEngine"
         private const val BINARY_FILE = "english_trie.bin"
         private const val TEXT_FILE = "english.txt"
+        /** english.txt 没有的六千多个日常词（#774），「词 排名」；编包时和 english.txt 一起做进 [BINARY_FILE]（tasks-native.gradle.kts）。 */
+        private const val EXTRA_FILE = "english_completion_words.txt"
         private var instance: TrieAssociationEngine? = null
         
         fun getInstance(): TrieAssociationEngine {
@@ -155,8 +157,8 @@ class TrieAssociationEngine {
         context.assets.open(TEXT_FILE).bufferedReader().use { reader ->
             reader.lineSequence().forEachIndexed { index, line -> add(line, index + 1) }
         }
-        context.assets.open(EnglishCompletionExtras.FILE).bufferedReader().use { reader ->
-            EnglishCompletionExtras.words(reader.lineSequence()).forEach { (word, rank) -> add(word, rank) }
+        context.assets.open(EXTRA_FILE).bufferedReader().use { reader ->
+            com.kingzcheung.xime.glide.glideExtraWords(reader.lineSequence()).forEach { (word, rank) -> add(word, rank) }
         }
         
         nodes = Array(tempChildren.size) { i ->
