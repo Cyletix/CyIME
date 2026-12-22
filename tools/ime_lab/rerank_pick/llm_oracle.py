@@ -1,6 +1,6 @@
 """How much better could the pause refinement pick with a much stronger language model?  An upper-bound test.
 
-    python3 llm_oracle.py score POOLS OUT.tsv --model Qwen/Qwen2.5-0.5B [--model ...] [--top 16] [--minutes 60]
+    python3 llm_oracle.py score POOLS OUT.tsv --model Qwen/Qwen2.5-0.5B [--model ...] [--top 16] [--minutes 60] [--shard I/N]
     python3 -I llm_oracle.py report KEYS_TUNE KEYS_FINAL OUTS POOLS SCORES
 
 POOLS, OUTS: comma lists of pool-*.tsv / out-*.tsv (public_eval/run.sh with POOL=1). score writes, for every distinct
@@ -14,6 +14,7 @@ cannot pick much better, a better rerank model will not either and the time goes
 their choices into the 34 MB model is the next step.
 """
 import argparse
+import hashlib
 import math
 import os
 import sys
@@ -45,11 +46,13 @@ def score(a):
     torch.set_num_threads(os.cpu_count() or 2)
     pools = read_pools(a.pools, a.top)
     texts, seen = [], set()
+    part, parts = map(int, a.shard.split("/"))
     for key in sorted(pools):
         for _, _, t in pools[key]:
             if t not in seen:
                 seen.add(t)
-                texts.append(t)
+                if int(hashlib.sha256(t.encode()).hexdigest()[:8], 16) % parts == part:
+                    texts.append(t)
     print(len(pools), "pools,", len(texts), "sentences", flush=True)
     columns = []
     for name in a.model:
@@ -192,6 +195,7 @@ def main():
     s.add_argument("--top", type=int, default=16)
     s.add_argument("--batch", type=int, default=64)
     s.add_argument("--minutes", type=float, default=60, help="per model")
+    s.add_argument("--shard", default="0/1", help="I/N: only the sentences whose text hash is I mod N")
     r = sub.add_parser("report")
     r.add_argument("keys_tune"); r.add_argument("keys_final"); r.add_argument("outs"); r.add_argument("pools"); r.add_argument("scores")
     r.add_argument("--top", type=int, default=16)

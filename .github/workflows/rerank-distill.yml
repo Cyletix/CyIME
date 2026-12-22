@@ -1,0 +1,124 @@
+# 把大语言模型的挑法蒸馏进整句重排模型：Rerank Pick 那次在真引擎上打出的公开聊天（LCCC，MIT）可挑整句，用 Qwen2.5
+# （Apache-2.0，只当老师，不进安装包）打分，按「引擎分 + 2.05 × 旧模型 + b × 大模型」的挑法当软标签微调 34 MB 那档，
+# 再用公开对话评测（CrossWOZ final 半）比前后。改 tools/ime_lab/rerank_pick/distill.json 推到 claude/autodev-* 旁支就开跑。
+# teacher_run 填一次已经打完分的运行号，就不再打分，只训练和评测。
+name: Rerank Distill
+
+permissions:
+  contents: read
+  actions: read
+
+on:
+  push:
+    branches: ['claude/autodev-*']
+    paths: ['tools/ime_lab/rerank_pick/distill.json']
+
+env:
+  WORK: /home/runner/ime-eval
+  REQ: tools/ime_lab/rerank_pick/distill.json
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      pool_run: ${{ steps.req.outputs.pool_run }}
+      teacher_run: ${{ steps.req.outputs.teacher_run }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: req
+        run: |
+          python3 -I - "$REQ" "${{ github.run_id }}" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          r = json.load(open(sys.argv[1]))
+          print("pool_run=%s" % r["pool_run"])
+          print("teacher_run=%s" % (r.get("teacher_run") or ""))
+          PY
+
+  score:
+    needs: plan
+    if: ${{ needs.plan.outputs.teacher_run == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'pools-*', path: /home/runner/pools, merge-multiple: true, run-id: '${{ needs.plan.outputs.pool_run }}', github-token: '${{ github.token }}' }
+      - run: |
+          set -e
+          q() { python3 -I -c "import json,sys; print(json.load(open('$REQ'))[sys.argv[1]])" "$1"; }
+          pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --break-system-packages transformers
+          lscpu | grep 'Model name'; nproc
+          mkdir -p /home/runner/teacher
+          python3 tools/ime_lab/rerank_pick/llm_oracle.py score "$(ls /home/runner/pools/pool-* | paste -sd,)" \
+            /home/runner/teacher/teacher-${{ matrix.shard }}.tsv --model "$(q model)" --top "$(q top)" --minutes "$(q minutes)" \
+            --shard ${{ matrix.shard }}/16
+          wc -l /home/runner/teacher/*
+      - uses: actions/upload-artifact@v7
+        with: { name: 'teacher-${{ matrix.shard }}', path: /home/runner/teacher, retention-days: 30 }
+
+  train:
+    needs: [plan, score]
+    if: ${{ !cancelled() && (needs.score.result == 'success' || needs.score.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'pools-*', path: /home/runner/pools, merge-multiple: true, run-id: '${{ needs.plan.outputs.pool_run }}', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v8
+        with: { name: train-keys, path: /home/runner/train, run-id: '${{ needs.plan.outputs.pool_run }}', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'teacher-*', path: /home/runner/teacher, merge-multiple: true, run-id: '${{ needs.plan.outputs.teacher_run || github.run_id }}', github-token: '${{ github.token }}' }
+      - run: |
+          set -e
+          pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --break-system-packages onnx onnxruntime numpy
+          base=$(python3 -I -c "import json; print(json.load(open('$REQ'))['base'])")
+          args=$(python3 -I -c "import json; print(' '.join(json.load(open('$REQ')).get('train', [])))")
+          wc -l /home/runner/teacher/*
+          mkdir -p /home/runner/models && cd /home/runner/models
+          for f in "$base" t9_rerank-v1.vocab; do curl -fsSLO "https://github.com/Cyletix/CyIME/releases/download/models/$f"; done
+          nproc; lscpu | grep 'Model name'
+          python3 "$GITHUB_WORKSPACE/tools/ime_lab/rerank_pick/train.py" "$base" t9_rerank-v1.vocab /home/runner/train/keys.tsv \
+            "$(ls /home/runner/pools/out-* | paste -sd,)" "$(ls /home/runner/pools/pool-* | paste -sd,)" /home/runner/models/t9_rerank-pick.onnx \
+            --teacher "$(ls /home/runner/teacher/teacher-* | paste -sd,)" $args
+          sha256sum t9_rerank-pick.onnx; ls -l t9_rerank-pick.onnx
+      - uses: actions/upload-artifact@v7
+        with: { name: model, path: /home/runner/models/t9_rerank-pick.onnx, retention-days: 90, compression-level: 0 }
+
+  eval:
+    needs: [plan, train]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/download-artifact@v8
+        with: { name: engine, path: /home/runner/engines, run-id: '${{ needs.plan.outputs.pool_run }}', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v8
+        with: { name: model, path: /home/runner/local-models }
+      - run: |
+          python3 -I tools/ime_lab/rerank_pick/eval_request.py "$REQ" /home/runner/eval-request.json
+          CYIME_LOCAL_MODELS=/home/runner/local-models python3 -I tools/ime_lab/public_eval/ci.py eval /home/runner/eval-request.json "$WORK" "${{ matrix.shard }}" /home/runner/out "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v7
+        with: { name: 'out-${{ matrix.shard }}', path: /home/runner/out, retention-days: 30 }
+
+  report:
+    needs: eval
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'out-*', path: /home/runner/out, merge-multiple: true }
+      - run: |
+          python3 -I tools/ime_lab/rerank_pick/eval_request.py "$REQ" /home/runner/eval-request.json
+          python3 -I tools/ime_lab/public_eval/ci.py score /home/runner/eval-request.json /home/runner/out

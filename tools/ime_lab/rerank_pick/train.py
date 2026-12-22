@@ -9,6 +9,14 @@ word score + 2.05 * model score passes it by the scheme's margin; the loss is th
 model's own next-character loss on the answer so it stays a language model. Pools without the answer teach nothing
 and are skipped. A tenth of the clauses (by a hash of the text) is held out: the step with the most held-out picks right
 is the one exported, and the held-out numbers before and after are printed.
+
+--teacher SCORES (comma list of llm_oracle.py score outputs, ln P of each sentence under a big language model) turns it
+into distillation: the answer is no longer the typed clause but the big model's preference. The teacher's choice is the
+engine's way with the big model added, word score + 2.05 * old model + b * big model (b per scheme, --teacher-weight
+t9_pinyin=2,pinyin_14jian=3,...; the weights llm_oracle.py report fitted on the evaluation's tune half), and the loss is
+the KL divergence from that softmax over the pool to the student's (word score + 2.05 * new model). Every pool whose
+sentences the big model scored teaches, the answer inside or not. The held-out picks are still counted against the
+typed clause.
 """
 import argparse
 import hashlib
@@ -27,6 +35,31 @@ from model import GPT, tree, vocab  # noqa: E402
 
 WEIGHT = 2.05
 MARGIN = {"t9_pinyin": 1.70, "pinyin_14jian": 1.40, "rime_ice": 1.15, "double_pinyin_flypy": 1.15}
+
+
+def load_teacher(paths):
+    big = {}
+    for path in paths.split(","):
+        for line in open(path, encoding="utf-8"):
+            f = line.rstrip("\n").split("\t")
+            if len(f) >= 2 and f[0] != "text":
+                big[f[0]] = float(f[1])
+    return big
+
+
+def with_teacher(examples, big, weights, top):
+    """Pools cut to their first `top` by the engine's order, all scored by the big model; adds the teacher's logits."""
+    out = []
+    for ex in examples:
+        keep = [j for j in range(min(top, len(ex["texts"])))]
+        if len(keep) < 2 or not all(ex["texts"][j] in big for j in keep):
+            continue
+        b = weights.get(ex["schema"], 1.0)
+        texts = [ex["texts"][j] for j in keep]
+        teacher = [ex["eng"][j] + WEIGHT * ex["old"][j] + b * big[ex["texts"][j]] for j in keep]
+        out.append({**ex, "texts": texts, "eng": [ex["eng"][j] for j in keep], "old": [ex["old"][j] for j in keep],
+                    "teacher": teacher, "answer": texts.index(ex["gold"]) if ex["gold"] in texts else -1})
+    return out
 
 
 def load(keys_path, outs, pools):
@@ -124,6 +157,9 @@ def main():
     p.add_argument("--epochs", type=float, default=2)
     p.add_argument("--eval-every", type=int, default=400)
     p.add_argument("--freeze", type=int, default=0, help="lower blocks kept as they are")
+    p.add_argument("--teacher", help="comma list of llm_oracle.py score outputs: distil the big model's choice")
+    p.add_argument("--teacher-weight", default="t9_pinyin=2,pinyin_14jian=3,rime_ice=1,double_pinyin_flypy=1")
+    p.add_argument("--teacher-top", type=int, default=12)
     a = p.parse_args()
     torch.set_num_threads(os.cpu_count() or 2)
     torch.manual_seed(20261222)
@@ -135,6 +171,14 @@ def main():
           f"{sum(e['answer'] == choice(e['eng'], e['old'], MARGIN[e['schema']]) for e in useful)}", flush=True)
     dev = [e for e in examples if held_out(e)]
     train = [e for e in useful if not held_out(e)]
+    if a.teacher:
+        weights = {k: float(v) for k, v in (x.split("=") for x in a.teacher_weight.split(","))}
+        taught = with_teacher(examples, load_teacher(a.teacher), weights, a.teacher_top)
+        train = [e for e in taught if not held_out(e)]
+        agree = sum(choice(e["eng"], [(t - x) / WEIGHT for t, x in zip(e["teacher"], e["eng"])], MARGIN[e["schema"]]) ==
+                    choice(e["eng"], e["old"], MARGIN[e["schema"]]) for e in train)
+        print(f"teacher: {len(taught)} pools fully scored, {len(train)} to train on; the teacher keeps the engine's "
+              f"choice in {agree}", flush=True)
     model = GPT(a.model)
     for i, b in enumerate(model.blocks):
         if i < a.freeze:
@@ -156,6 +200,9 @@ def main():
         for i in range(0, len(train) - a.batch + 1, a.batch):
             batch = []
             for ex in train[i:i + a.batch]:
+                if a.teacher:
+                    batch.append(ex)
+                    continue
                 order = sorted(range(len(ex["texts"])), key=lambda j: -(ex["eng"][j] + WEIGHT * ex["old"][j]))
                 keep = [0] + [j for j in order if j != 0][:a.keep - 1]
                 if ex["answer"] not in keep:
@@ -170,7 +217,13 @@ def main():
                 eng = torch.tensor(ex["eng"], dtype=torch.float32)
                 bonus = torch.zeros_like(eng); bonus[0] = MARGIN[ex["schema"]]
                 logits = eng + WEIGHT * s + bonus
-                loss = loss - torch.log_softmax(logits, 0)[ex["answer"]]
+                if a.teacher:
+                    target = torch.softmax(torch.tensor(ex["teacher"], dtype=torch.float32) + bonus, 0)
+                    loss = loss + (target * (torch.log(target + 1e-12) - torch.log_softmax(logits, 0))).sum()
+                    if ex["answer"] < 0:
+                        continue
+                else:
+                    loss = loss - torch.log_softmax(logits, 0)[ex["answer"]]
                 w = ways[start + ex["answer"]]
                 lm = lm - lp[w].mean()
             total = (loss + a.lm * lm) / len(batch)
