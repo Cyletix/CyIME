@@ -2477,9 +2477,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 }
                 "space" -> {
                     // 打完最后一个字母马上按、或按的时候候选正在整理：按整理后的那一版上屏。
-                    val pick = if (hardwareEvent != null || state.isAsciiMode || !service.isChineseMode ||
-                        state.inputProfile.language != com.kingzcheung.xime.settings.InputLanguage.CHINESE ||
-                        state.inputProfile.mode != com.kingzcheung.xime.settings.InputMode.KEYBOARD ||
+                    val pick = if (hardwareEvent != null || !spaceRefines() ||
                         candState.pendingEnglishText.isNotEmpty() || spaceSnapshot?.isComposing == false) null
                     else (spaceSnapshot ?: candState).let {
                         service.sessionController.refineForSpace(it, it.spaceCandidateIndex(state.inputProfile), spacePressedAt)
@@ -2948,6 +2946,14 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
     }
 
+    /** 空格是上屏首选的中文键盘：先整理再上屏，见 ImeSessionController.refineForSpace。 */
+    private fun spaceRefines(): Boolean {
+        val state = service.uiState.value
+        return !state.isAsciiMode && service.isChineseMode &&
+            state.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE &&
+            state.inputProfile.mode == com.kingzcheung.xime.settings.InputMode.KEYBOARD
+    }
+
     /** Returns false when the key should continue through ordinary input handling. */
     private suspend fun processHardwareCandidateKey(event: KeyEvent, pageAtBoundary: Boolean = false,
         associationDigits: Boolean = false): Boolean {
@@ -2964,6 +2970,15 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
         hardwareNavigation.startPress(key, repeat = event.repeatCount > 0)
 
+        // 实体键盘也一样：打完最后一个字母马上按空格，先整理再上屏；已经用方向键、Tab 移开首选的不动。
+        if (key == HardwareCandidateKey.SPACE && event.repeatCount == 0 && spaceRefines()) {
+            val ready = withEditor {
+                val state = service.candidateState.value
+                state.takeIf { it.isComposing && it.pendingEnglishText.isEmpty() &&
+                    (hardwareNavigation.selectedIndex(hardwareCandidateSnapshot(it, false, false)) ?: 0) == 0 }
+            }
+            if (ready != null) service.sessionController.refineForSpace(ready, 0, android.os.SystemClock.uptimeMillis())
+        }
         // This read waits for the engine lock and never consumes commit text. In
         // particular, a rapid letter followed by an arrow cannot see an old empty UI.
         val composition = service.rimeEngine.readQueuedComposition()
