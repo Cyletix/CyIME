@@ -704,6 +704,9 @@ object RimeConfigHelper {
     fun storeDeploymentHash(context: Context, hash: String = computeDeploymentHash(context),
                             parts: Map<String, String>? = null) {
         if (hash.isNotEmpty()) {
+            // 三条部署的路（启动、「重新部署」、应用词库）都从这里记下结果：上次记下以后新编的文件马上写进闪存。
+            flushBuildArtifacts(RimePaths.candidateBuild(context),
+                SettingsPreferences.getPrefsPublic(context).getLong(DEPLOYMENT_HASH_AT, 0L) - 1000L)
             SettingsPreferences.setDeploymentHash(context, hash)
             storeDeploymentParts(context, parts ?: deploymentParts(context))
             val editor = SettingsPreferences.getPrefsPublic(context).edit()
@@ -763,7 +766,9 @@ object RimeConfigHelper {
         val expectedMagic = when {
             file.name.endsWith(".prism.bin") -> "Rime::Prism/"
             file.name.endsWith(".table.bin") -> "Rime::Table/"
-            // 未知类型（如 reverse.bin、日志）不判损坏，避免误删触发部署循环
+            // 反查表没有固定文件头，只查末尾。
+            file.name.endsWith(".reverse.bin") -> ""
+            // 未知类型（如日志）不判损坏，避免误删触发部署循环
             else -> return false
         }
         if (!file.isFile || file.length() == 0L) return true
@@ -778,10 +783,36 @@ object RimeConfigHelper {
                     read += n
                 }
                 !String(head, Charsets.US_ASCII).startsWith(expectedMagic)
-            }
+            } || endsInUnwrittenBlock(file)
         } catch (_: IOException) {
             // 读不了不臆断损坏，交由 librime 运行时自检兜底
             false
+        }
+    }
+
+    /**
+     * 断电时长度已经记下、内容没落盘，后半截读出来全是 0：文件头还对，打「你好」出来的却是乱的
+     * （升级检查 12-22 的「音节表后一半没落盘」）。这三种文件末尾都是字符串表，正常最多十几个 0。
+     */
+    private fun endsInUnwrittenBlock(file: File): Boolean = java.io.RandomAccessFile(file, "r").use { input ->
+        if (input.length() < UNWRITTEN_TAIL) return false
+        val tail = ByteArray(UNWRITTEN_TAIL)
+        input.seek(input.length() - tail.size)
+        input.readFully(tail)
+        tail.all { it == 0.toByte() }
+    }
+
+    private const val UNWRITTEN_TAIL = 64
+
+    /**
+     * 编好的词库马上写进闪存。librime 用内存映射写，不催的话系统过半分钟才落盘，这时断电、强制重启就留下上面那种文件。
+     * 放在后台线程：六七十兆要写零点几秒，不让键盘等它；写不成也不影响这次打字。
+     */
+    private fun flushBuildArtifacts(buildDir: File, since: Long) {
+        kotlin.concurrent.thread(name = "rime-build-sync", isDaemon = true) {
+            buildDir.listFiles().orEmpty().filter { it.isFile && it.lastModified() >= since }.forEach { file ->
+                runCatching { java.io.FileInputStream(file).use { it.fd.sync() } }
+            }
         }
     }
 
@@ -1389,15 +1420,22 @@ object RimeConfigHelper {
         val start = dictFile.bufferedReader().use { reader -> CharArray(1024).let { String(it, 0, maxOf(0, reader.read(it))) } }
         if (words in start || only !in start || after.find(start.substringBefore("\n...")) == null) return false
         if (only.isNotEmpty() && "import_tables" in start) return false
-        val full = dictFile.readText(Charsets.UTF_8)
+        val bytes = dictFile.readBytes()
+        val full = String(bytes, Charsets.UTF_8)
+        // 用户的码表里有不是 UTF-8 的字节：重写会把它们变成乱码，不动。
+        if (!full.toByteArray(Charsets.UTF_8).contentEquals(bytes)) return false
         val headEnd = full.indexOf("\n...")
-        if (headEnd <= 0) return false
+        if (headEnd <= 0 || words in full.substring(0, headEnd)) return false
         val line = after.find(full.substring(0, headEnd)) ?: return false
         val at = line.range.last + 1
         val insert = ("\n" + lead(line) + words).let { if (full.startsWith("\r", at)) it.replace("\n", "\r\n") else it }
         val pending = File(targetDir, "$dict.dict.yaml.installing")
         try {
-            pending.writeText(full.substring(0, at) + insert + full.substring(at), Charsets.UTF_8)
+            // 先落盘再换：这份里可能有用户自己改的，断电时不能只剩一个空文件。
+            pending.outputStream().use { stream ->
+                stream.write((full.substring(0, at) + insert + full.substring(at)).toByteArray(Charsets.UTF_8))
+                stream.fd.sync()
+            }
             java.nio.file.Files.move(pending.toPath(), dictFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         } catch (e: IOException) {
             FileLogger.w(TAG, "Cannot add the common words to $dict: ${e.message}")
