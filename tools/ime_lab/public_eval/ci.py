@@ -1,0 +1,119 @@
+"""The Sentence Eval workflow's steps (.github/workflows/sentence-eval.yml), driven by request.json:
+
+    {"half": "tune", "every": 4, "shards": 2, "schemas": "t9_pinyin,pinyin_14jian", "list": 30,
+     "runs": [{"tag": "base", "ref": "<commit>"},                 first run = the one the others are compared with
+              {"tag": "wide", "ref": "HEAD", "set": {"t9_pinyin": {"t9/display_sentences": "0"}}}]}
+
+"ref" is a commit, branch or HEAD (the pushed commit). "set" changes scalar keys of a schema before it is deployed.
+"env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
+
+    python3 -I ci.py plan REQUEST SHA | eval REQUEST WORK TAG SHARD OUT | score REQUEST OUT
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def plan(request, sha):
+    refs = {}
+    for run in request["runs"]:
+        ref = run.get("ref", "HEAD")
+        refs.setdefault(sha if ref == "HEAD" else ref, f"e{len(refs)}")
+    engines = [{"name": name, "ref": ref} for ref, name in refs.items()]
+    evals = [{"run": run["tag"], "engine": refs[sha if run.get("ref", "HEAD") == "HEAD" else run["ref"]], "cases": "e0", "shard": shard}
+             for run in request["runs"] for shard in range(request.get("shards", 1))]
+    print("engines=" + json.dumps(engines))
+    print("evals=" + json.dumps(evals))
+
+
+def set_key(text, key, value):
+    """Set one scalar (block/key or block/sub/key) of a schema's YAML text, keeping every other line."""
+    *blocks, leaf = key.split("/")
+    lines, at, end = text.split("\n"), 0, None
+    for depth, block in enumerate(blocks):
+        at = next(i for i in range(at, len(lines)) if re.match(rf"{'  ' * depth}{re.escape(block)}:\s*(#.*)?$", lines[i])) + 1
+    indent = "  " * len(blocks)
+    end = next((i for i in range(at, len(lines)) if lines[i].strip() and not lines[i].lstrip().startswith("#")
+                and not lines[i].startswith(indent)), len(lines))
+    for i in range(at, end):
+        if re.match(rf"{indent}{re.escape(leaf)}:", lines[i]):
+            lines[i] = f"{indent}{leaf}: {value}"
+            break
+    else:
+        lines.insert(at, f"{indent}{leaf}: {value}")
+    return "\n".join(lines)
+
+
+def evaluate(request, work, tag, shard, out):
+    run = next(r for r in request["runs"] if r["tag"] == tag)
+    work, out = Path(work), Path(out)
+    work.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    subprocess.check_call(["tar", "-I", "zstd", "-xf", "/home/runner/engine/engine.tar.zst", "-C", str(work)])
+    cases = work / "cases-first"
+    cases.mkdir()
+    subprocess.check_call(["tar", "-I", "zstd", "-xf", "/home/runner/cases/engine.tar.zst", "-C", str(cases), "eval"])
+    keys = work / "keys.tsv"
+    subprocess.check_call([sys.executable, "-I", str(HERE / "keys.py"), str(cases / "eval/cases.tsv"), str(keys),
+                           "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))])
+    lines = keys.read_text(encoding="utf-8").split("\n")
+    head, rows = lines[0], [x for x in lines[1:] if x]
+    keys.write_text("\n".join([head] + rows[int(shard)::request.get("shards", 1)]) + "\n", encoding="utf-8")
+    (out / "keys.tsv").write_text("\n".join(lines), encoding="utf-8")
+    for schema, values in run.get("set", {}).items():
+        path = work / "tpl4" / (schema + ".schema.yaml")
+        text = path.read_text(encoding="utf-8")
+        for key, value in values.items():
+            text = set_key(text, key, value)
+        path.write_text(text, encoding="utf-8")
+        built = work / "tpl4/build" / (schema + ".schema.yaml")
+        built.unlink(missing_ok=True)
+    libs = ":".join(json.loads((work / "paths.json").read_text(encoding="utf-8")).values())
+    env = dict(os.environ, LC_ALL="C.UTF-8", LD_LIBRARY_PATH=libs, **run.get("env", {}))
+    if run.get("set"):  # deploy again with the changed schemas
+        subprocess.check_call(["java", "-Dfile.encoding=UTF-8", "-Ddeploy.only=true", "-cp", str(work / "evcls"), "SentenceEvalProbe",
+                               libs.split(":")[0], str(work / "tpl4"), "", "", "", "0/1"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for schema, values in run["set"].items():
+            built = (work / "tpl4/build" / (schema + ".schema.yaml")).read_text(encoding="utf-8")
+            for key, value in values.items():
+                assert re.search(rf"^\s*{re.escape(key.split('/')[-1])}: \"?{re.escape(str(value))}\"?\s*$", built, re.M), (schema, key, value)
+    env["JAVA_TOOL_OPTIONS"] = " ".join(f"-D{k}={v}" for k, v in run.get("java", {}).items())
+    procs = os.cpu_count()
+    subprocess.check_call(["bash", str(HERE / "run.sh"), str(work), str(keys), f"{tag}-{shard}", str(procs), request.get("schemas", "t9_pinyin,pinyin_14jian")], env=env)
+    for path in sorted((work / "eval").glob(f"out-{tag}-{shard}-*.tsv")):
+        (out / path.name).write_bytes(path.read_bytes())
+    logs = [p.read_text(encoding="utf-8", errors="replace") for p in sorted((work / "eval").glob(f"log-{tag}-{shard}-*"))]
+    if any("FAILED" in x for x in logs):
+        print("\n".join(x[-3000:] for x in logs))
+        raise SystemExit("probe failed")
+
+
+def score(request, out):
+    out, runs = Path(out), request["runs"]
+    files = {r["tag"]: sorted(str(p) for p in out.glob("out-*.tsv") if re.fullmatch(rf"out-{re.escape(r['tag'])}-\d+-\d+\.tsv", p.name)) for r in runs}
+    tool, keys = [sys.executable, "-I", str(HERE / "score.py")], str(out / "keys.tsv")
+    for r in runs:
+        print(f"== {r['tag']}  {r.get('ref', 'HEAD')}  {json.dumps(r.get('set', {}), ensure_ascii=False)}", flush=True)
+        if files[r["tag"]]:
+            subprocess.check_call(tool + ["summary", keys] + files[r["tag"]])
+            status = {}
+            for path in files[r["tag"]]:
+                for line in open(path, encoding="utf-8"):
+                    s = line.rstrip("\n").split("\t")[-1]
+                    s = next((p for p in re.split(r"[;, ]", s) if p.startswith("sentence=")), s)
+                    status[s] = status.get(s, 0) + 1
+            print("  打分状态", status, flush=True)
+    for r in runs[1:]:
+        if files[runs[0]["tag"]] and files[r["tag"]]:
+            print(f"== {runs[0]['tag']} → {r['tag']}", flush=True)
+            subprocess.check_call(tool + ["compare", keys, ",".join(files[runs[0]["tag"]]), ",".join(files[r["tag"]]), "--list", str(request.get("list", 20))])
+
+
+if __name__ == "__main__":
+    command, path, *rest = sys.argv[1:]
+    {"plan": plan, "eval": evaluate, "score": score}[command](json.loads(Path(path).read_text(encoding="utf-8")), *rest)

@@ -19,6 +19,7 @@ import java.util.List;
  * ("sentence=ready" once the neural reranker is loaded; "not_requested" on every row means it never loaded,
  * e.g. t9_rerank.vocab missing, and the run does not measure the shipped engine).
  * -Dkey.ms=N waits N ms per key like a typist (default 0); -Dsettle.ms caps the pause wait (default 3000).
+ * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
 public final class SentenceEvalProbe {
@@ -35,6 +36,11 @@ public final class SentenceEvalProbe {
     if (!new File(a[1], "build/double_pinyin_flypy.schema.yaml").isFile()) {
       e.nativeStartMaintenance(true);
       while (e.nativeIsMaintaining()) Thread.sleep(100);
+    }
+    if (Boolean.getBoolean("deploy.only")) {
+      if (e.nativeIsMaintaining() || e.nativeStartMaintenance(true)) while (e.nativeIsMaintaining()) Thread.sleep(100);
+      e.nativeDestroy();
+      return;
     }
     if (!e.nativeCreateSession()) throw new Exception("no session");
     String[] part = a[5].split("/");
