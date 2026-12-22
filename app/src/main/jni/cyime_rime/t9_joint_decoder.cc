@@ -288,6 +288,8 @@ struct T9Path {
   double coverage;
   bool displaced = false;
   bool kv_eligible = false;
+  // ln P(</s> | the sentence's last two words), for t9/pause_eos_weight (0 without a word model).
+  double eos = 0;
 };
 struct T9JointFrame {
   EdgeMap edges;
@@ -402,28 +404,51 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
              : std::isfinite(neural[0]));
+    // t9/pause_eos_weight (T9ScriptOptions::t9_pause_eos_weight_) on nine keys: after a pause every sentence also gets
+    // that weight of its sentence end. It goes here, on the paths, because a pause refinement restores the cached
+    // decode (2026-12-14: added in the final ranking above it was never reached). While typing nothing changes; a
+    // pause is asked for (T9SetPauseEosPending) only when the end would put another sentence first, so input too short
+    // for the neural score is refined too. Off in t9_pinyin (no key): typo-correction-1214, 1000 long sentences typed
+    // right, weight 0.5 +4/-5, 1 +7/-8, 2 +10/-23.
+    const double eos_weight = T9RefiningSentences() ? o.t9_pause_eos_weight_ : 0.0;
+    if (!T9RefiningSentences() && o.t9_pause_eos_weight_ > 0 && paths.size() >= 2) {
+      size_t best = 0;
+      for (size_t i = 1; i < paths.size(); ++i)
+        if (paths[i].sentence.entry().weight + o.t9_pause_eos_weight_ * paths[i].eos >
+            paths[best].sentence.entry().weight + o.t9_pause_eos_weight_ * paths[best].eos) best = i;
+      T9SetPauseEosPending(best != 0);
+    } else if (!T9RefiningSentences()) {
+      T9SetPauseEosPending(false);
+    }
     vector<std::pair<size_t, double>> order;
     for (size_t i = 0; i < paths.size(); ++i)
-      order.emplace_back(i, paths[i].sentence.entry().weight + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
+      order.emplace_back(i, paths[i].sentence.entry().weight + eos_weight * paths[i].eos +
+                                (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
     if (apply && kv) {
-      size_t winner_j = 0;
+      // The sentence first before the neural score: the decoder's first, or with the sentence end the best of them.
+      size_t first_j = 0;
+      if (eos_weight > 0)
+        for (size_t j = 1; j < indices.size(); ++j)
+          if (std::isfinite(neural[j]) && order[indices[j]].second > order[indices[first_j]].second) first_j = j;
+      size_t winner_j = first_j;
       double best_gain = o.t9_sentence_margin_;
-      for (size_t j = 1; j < indices.size(); ++j) {
-        if (!std::isfinite(neural[j])) continue;
-        const double gain = order[indices[j]].second - order[0].second +
-                            o.t9_sentence_weight_ * (neural[j] - neural[0]);
+      for (size_t j = 0; j < indices.size(); ++j) {
+        if (j == first_j || !std::isfinite(neural[j])) continue;
+        const double gain = order[indices[j]].second - order[indices[first_j]].second +
+                            o.t9_sentence_weight_ * (neural[j] - neural[first_j]);
         if (gain > best_gain) { best_gain = gain; winner_j = j; }
       }
-      const double top_anchor = order[0].second;
-      if (winner_j > 0) order[indices[winner_j]].second = top_anchor + 1e-3;
+      const double top_anchor = std::max(order[0].second, order[indices[first_j]].second);
+      if (winner_j != 0) order[indices[winner_j]].second = top_anchor + 1e-3;
       if (o.t9_sentence_reorder_all_ && indices.size() > 2) {
         // Order remaining kv-eligible sentence candidates by combined (dec + w * kv) strictly below top_anchor
         vector<std::pair<double, size_t>> rest;
         for (size_t j = 0; j < indices.size(); ++j) {
           if (j == winner_j || !std::isfinite(neural[j])) continue;
-          const double comb = paths[indices[j]].sentence.entry().weight + o.t9_sentence_weight_ * neural[j];
+          const double comb = paths[indices[j]].sentence.entry().weight + eos_weight * paths[indices[j]].eos +
+                              o.t9_sentence_weight_ * neural[j];
           // Give incumbent #0 a slight stability tie-breaker if displaced, or keep it top if winner_j==0
-          rest.emplace_back(comb + (j == 0 ? 0.25 : 0.0), indices[j]);
+          rest.emplace_back(comb + (j == first_j ? 0.25 : 0.0), indices[j]);
         }
         std::stable_sort(rest.begin(), rest.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
         for (size_t r = 0; r < rest.size(); ++r) {
@@ -1315,12 +1340,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (std::none_of(finished.begin(), finished.end(), [&](const auto& other) { return other->text == line->text; }))
         finished.push_back(line);
   }
-  // After a pause t9/pause_eos_weight is added (see T9ScriptOptions::t9_pause_eos_weight_).
-  const double eos_weight = o.t9_ngram_eos_weight_ + (T9RefiningSentences() ? o.t9_pause_eos_weight_ : 0.0);
   for (const auto& line : states[total]) {
     double rank = line->score;
-    if (o.t9_ngram_ && eos_weight > 0)
-      rank += eos_weight * o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos());
+    if (o.t9_ngram_ && o.t9_ngram_eos_weight_ > 0)
+      rank += o.t9_ngram_eos_weight_ * o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos());
     final.emplace_back(rank, line);
   }
   std::stable_sort(final.begin(), final.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
@@ -1670,7 +1693,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {
           return (!evidence && part->entry->commit_count > 0) || part->entry->IsPredictiveMatch();
         });
-    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible});
+    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible,
+                     o.t9_ngram_ ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0});
     if (paths.size() >= effective_result_budget) break;
   }
   restore(paths);

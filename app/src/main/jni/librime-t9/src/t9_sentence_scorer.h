@@ -21,6 +21,10 @@ inline bool T9RequestSentenceScores(const std::string& model, const std::vector<
 bool T9ScoreSentencesSync(const std::string& model, const std::string& left_context,
                           const std::vector<std::string>& texts, std::vector<double>* scores);
 int T9SentenceRefinementState();
+// Nine keys, t9/pause_eos_weight: the sentence end would change the first sentence, so a pause has something to
+// refine even when no neural score was asked for (fewer than four characters). Set on every decode outside a
+// refinement; T9SentenceRefinementState then reports 2 (ready) when nothing else is pending.
+void T9SetPauseEosPending(bool pending);
 void T9CancelSentenceScores();
 bool T9RefiningSentences();
 void T9SetRefiningSentences(bool active);

@@ -496,7 +496,14 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
   }
 }
 
-int T9SentenceRefinementState() { return !requested || !scorer ? 0 : scorer->State(); }
+namespace {
+bool pause_eos_pending = false;
+}
+void T9SetPauseEosPending(bool pending) { pause_eos_pending = pending; }
+int T9SentenceRefinementState() {
+  const int scored = !requested || !scorer ? 0 : scorer->State();
+  return scored == 0 && pause_eos_pending ? 2 : scored;
+}
 void T9CancelSentenceScores() { requested = false; if (scorer) scorer->Cancel(); }
 bool T9RefiningSentences() { return refining; }
 void T9SetRefiningSentences(bool active) { refining = active; }
