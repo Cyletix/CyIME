@@ -93,4 +93,43 @@ class TouchCostsTest {
         assertEquals(120f, LiveLetterKeys.rowPitch(keys.values), 0.001f)
         assertEquals(0f, LiveLetterKeys.rowPitch(emptyList()), 0.001f)
     }
+
+    /** 14 键（12-22）：两个字母宽的键，横向的散布和 26 键一样（半个键距），键码一段一段照引擎的写法。 */
+    @Test fun fourteenKeysGiveKeyCodes() {
+        val board = buildMap {
+            listOf("QETUO", "ADGJl", "ZCBm").forEachIndexed { r, text ->
+                text.forEachIndexed { c, code -> put(code, LetterKeyRect(c * 200f + r * 100f, r * 120f, 190f, 110f)) }
+            }
+        }
+        LiveMergedKeys.fourteen.publish(board)
+        // D 正中：旁边的键都按「认错键」封顶，不会更便宜。
+        val centre = LiveMergedKeys.fourteen.touchEntry('D', 200f + 100f + 95f, 120f + 55f)!!
+        assertEquals('D', centre[0])
+        assertTrue(costs(centre).values.all { it > TouchCosts.SLIP - 0.2f })
+        // D 的上沿、偏左：上面的 E 几乎不要代价，隔着半个键宽的左右两个键仍然贵。
+        val top = costs(LiveMergedKeys.fourteen.touchEntry('D', 200f + 95f + 30f, 118f)!!)
+        assertTrue(top.getValue('E') < 1f)
+        assertTrue(top.getValue('G') > 4f)
+        assertNull(LiveMergedKeys.fourteen.touchEntry('Q', Float.NaN, 0f))
+        // 缺一个键就不算数。
+        LiveMergedKeys.fourteen.publish(board - 'm')
+        assertNull(LiveMergedKeys.fourteen.touchEntry('D', 395f, 175f))
+        LiveMergedKeys.fourteen.clear()
+    }
+
+    /** 九键的键码是数字，代价前要有逗号，引擎才分得开；关了邻键纠错（没有键位）时不交。 */
+    @Test fun nineKeysSeparateCodeAndCost() {
+        val board = ('2'..'9').associateWith { d ->
+            val at = d - '1'
+            LetterKeyRect(at % 3 * 200f, at / 3 * 120f, 190f, 110f)
+        }
+        assertNull(LiveMergedKeys.nine.touchEntry('5', 295f, 175f))
+        NineKeyNeighbors(LiveMergedKeys.nine) { }.let { n -> for ((digit, rect) in board) n.place(digit, rect) }
+        val entry = LiveMergedKeys.nine.touchEntry('5', 295f, 119f)!!
+        assertTrue(entry, Regex("5(,[2-9]\\d{1,2})+").matches(entry))
+        assertEquals('2', entry[2])
+        assertTrue(entry.substring(3, entry.indexOf(',', 2)).toInt() < 10)
+        LiveMergedKeys.nine.clear()
+        assertNull(LiveMergedKeys.nine.touchEntry('5', 295f, 119f))
+    }
 }

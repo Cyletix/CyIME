@@ -175,6 +175,9 @@ struct T9ScriptOptions {
   // t9/context_weight: share of the committed text's say in T9RescoreSentences (letter layouts; 0 = off).
   double t9_context_weight_ = 0;
   string t9_neighbors_;
+  // Where the finger came down near the border of another key (translator/cyime_touch_border, cyime_touch): "place:key
+  // cost" of each such tap. Part of the decoded results' key: the same digits read otherwise with other taps.
+  vector<std::pair<size_t, string>> t9_border_taps_;
   size_t t9_more_sentences_min_keys_ = 0;
   bool t9_cache_with_correction_ = false;
   std::shared_ptr<CylmModel> t9_cylm_;

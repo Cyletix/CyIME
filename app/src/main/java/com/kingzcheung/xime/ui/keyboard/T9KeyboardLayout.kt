@@ -63,6 +63,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -244,9 +246,15 @@ private fun T9KeyboardSwipeOverlay(
     val t9NeighborCorrection = input.t9TypingCorrection &&
         uiState.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE &&
         uiState.inputProfile.scheme == com.kingzcheung.xime.settings.InputScheme.PINYIN
-    val t9KeyNeighbors = remember(t9NeighborCorrection, controller, uiState.currentSchemaId) {
-        if (!t9NeighborCorrection) null else com.kingzcheung.xime.keyboard.NineKeyNeighbors { encoded ->
-            callbacks.onLetterNeighbors?.invoke(uiState.currentSchemaId, encoded)
+    // 按键落点（12-22）：跟「邻键纠错」走，按在两个键缝边上的那一下也按旁边的键读，不用打开「九键打字时纠错」。
+    val t9Touch = input.neighborCorrection &&
+        uiState.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE &&
+        uiState.inputProfile.scheme == com.kingzcheung.xime.settings.InputScheme.PINYIN
+    val t9KeyNeighbors = remember(t9NeighborCorrection, t9Touch, controller, uiState.currentSchemaId) {
+        com.kingzcheung.xime.keyboard.LiveMergedKeys.nine.clear()
+        if (!t9NeighborCorrection && !t9Touch) null else com.kingzcheung.xime.keyboard.NineKeyNeighbors(
+            com.kingzcheung.xime.keyboard.LiveMergedKeys.nine.takeIf { t9Touch }) { encoded ->
+            if (t9NeighborCorrection) callbacks.onLetterNeighbors?.invoke(uiState.currentSchemaId, encoded)
         }
     }
     androidx.compose.runtime.DisposableEffect(t9KeyNeighbors) {
@@ -1208,6 +1216,7 @@ internal fun T9DigitKey(
     val glideKeys = LocalT9GlideKeys.current
     val keyNeighbors = LocalT9KeyNeighbors.current
     val dragSpace = LocalKeyDragSpace.current
+    val touchOrigin = remember { floatArrayOf(Float.NaN, Float.NaN) }
 
     SwipeableKeyButton(
         text = t9LetterLabel(letters, uppercaseLetters),
@@ -1220,7 +1229,16 @@ internal fun T9DigitKey(
             val bounds = dragSpace.bounds(it)
             glideKeys?.set(digit.single(), bounds)
             keyNeighbors?.place(digit.single(), com.kingzcheung.xime.keyboard.LetterKeyRect(bounds.left, bounds.top, bounds.width, bounds.height))
-        },
+            // 旋转的悬浮键盘不记落点（同 26 键），坐标对不上。
+            touchOrigin[0] = if (dragSpace.card == null) bounds.left else Float.NaN
+            touchOrigin[1] = bounds.top
+        }.then(if (keyNeighbors == null) Modifier else Modifier.pointerInput(digit) {
+            awaitPointerEventScope { while (true) for (change in awaitPointerEvent(PointerEventPass.Initial).changes)
+                if (change.changedToDownIgnoreConsumed())
+                    com.kingzcheung.xime.keyboard.LiveTouch.record(digit.single(), touchOrigin[0] + change.position.x,
+                        touchOrigin[1] + change.position.y)
+            }
+        }),
         onPress = { currentOnPress?.invoke() },
         // 九键开启滑行或选了「滑动＋字母气泡」时弹「大写 数字 小写」一排（中间数字默认选中，松手触发）；
         // 仅未开滑行且选「长按输入」时按满出数字（withSymbolInput），「滑动输入」长按无动作；拂动模式长按出数字。

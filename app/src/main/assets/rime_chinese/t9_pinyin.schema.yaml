@@ -300,6 +300,9 @@ translator:
   cyime_neighbor_correction: true
   cyime_merged_key_neighbors: "2:35;3:26;4:57;5:2468;6:359;7:48;8:579;9:68"
   cyime_merged_neighbor_option: cyime_t9_typing_correction
+  # 按在两个键缝边上的那一下（2026-12-22）：上面那个开关关着时，只有落点说明旁边的键同样可能（代价不超过这么多，ln 分）的
+  # 那几下才也按旁边的键读，别的一概不纠。多数句子一下也没有，读法和耗时都和以前一样。
+  cyime_touch_border: 2.5
   cyime_extra_letter_correction: true
   cyime_transposition_correction: true
   cyime_max_word_corrections: 1

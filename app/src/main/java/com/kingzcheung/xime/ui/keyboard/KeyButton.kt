@@ -821,7 +821,7 @@ fun SwipeableKeyButton(
     val keyLabelFontFamily = AppFonts.keyLabelFontFamily
     val keyFontFamily = AppFonts.keyFontFamily
 
-    val touchLetter = text.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' && letterGeometry != null && dragSpace.card == null }
+    val touchLetter = letterGeometry?.touchCode(text, letterGroup)?.takeIf { dragSpace.card == null }
 
     BoxWithConstraints(
         modifier = modifier

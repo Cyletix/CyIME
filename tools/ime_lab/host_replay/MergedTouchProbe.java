@@ -1,0 +1,69 @@
+import com.kingzcheung.xime.rime.RimeEngine;
+import java.io.File;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+
+/**
+ * Touch-correction replay for any schema, pause included (no device).
+ * MergedTouchProbe LIB USER CASES OUT SCHEMA NEIGHBORS MODE [OPTION...]
+ * CASES: id, typed codes, target, touch string, intended codes (touch_sim/gen_merged.py).
+ * MODE plain | touch as in TouchProbe. OPTION: session options switched on for the run (cyime_t9_typing_correction).
+ * Output columns like TouchProbe (touch_sim/score.py, cmp.py read them); the candidates are those after the pause the
+ * keyboard refines in, and column 5 is the rank right after the last key.
+ */
+public final class MergedTouchProbe {
+  static int rank(String[][] rows, String text) {
+    for (int i = 0; i < rows.length; ++i) if (rows[i][0].equals(text)) return i;
+    return -1;
+  }
+
+  public static void main(String[] a) throws Exception {
+    RimeEngine.loadReplayLibrary(a[0]);
+    RimeEngine e = new RimeEngine();
+    e.nativeInitialize(a[1], a[1]);
+    e.nativeEnsureT9SchemaPatches("t9_pinyin");
+    String schema = a[4];
+    if (!new File(a[1], "build/" + schema + ".schema.yaml").isFile()) {
+      e.nativeStartMaintenance(true);
+      while (e.nativeIsMaintaining()) Thread.sleep(100);
+    }
+    if (!e.nativeCreateSession() || !e.nativeSwitchSchema(schema)) throw new Exception("no session");
+    e.nativeSetOption("ascii_mode", false);
+    for (int i = 7; i < a.length; ++i) e.nativeSetOption(a[i], true);
+    boolean nine = schema.equals("t9_pinyin"), touch = a[6].equals("touch");
+    boolean idle = e.nativeGetSchemaString(schema, "cyime_edit_schema") != null
+        || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null;
+    List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
+    try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
+      for (String line : lines) {
+        if (line.isEmpty()) continue;
+        String[] f = line.split("\t", -1);
+        if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
+        e.nativeSetNeighborMap(a[5].equals("-") ? "" : a[5]);
+        String[] entries = f[3].split(";", -1);
+        long t0 = System.nanoTime();
+        for (int i = 0; i < f[1].length(); ++i) {
+          if (touch) e.nativeSetTouchCosts(String.join(";", java.util.Arrays.copyOf(entries, i + 1)));
+          e.beginReplayKey();
+          if (!e.nativeProcessKey(f[1].charAt(i), 0)) throw new Exception("unhandled " + f[1].charAt(i));
+          if (nine) e.nativeT9FlushRimeInput();
+        }
+        long us = (System.nanoTime() - t0) / 1000;
+        int immediate = rank(e.nativeInspectCandidates(100), f[2]);
+        long w0 = System.nanoTime();
+        int state = e.nativeT9RefinementState();
+        while (state == 1 && (System.nanoTime() - w0) / 1_000_000 < 3000) { Thread.sleep(2); state = e.nativeT9RefinementState(); }
+        if (state == 2) e.nativeRefineT9Sentences();
+        if (idle && state != 1) e.nativeRefineOmission();
+        String[][] rows = e.nativeInspectCandidates(100);
+        StringBuilder top = new StringBuilder();
+        for (int i = 0; i < Math.min(10, rows.length); ++i) { if (i > 0) top.append('|'); top.append(rows[i][0].replace('\t', ' ').replace('|', '/')); }
+        out.println(String.join("\t", f[0], f[1], f[2], String.valueOf(rank(rows, f[2])), rows.length > 0 ? rows[0][0] : "",
+            String.valueOf(immediate), "", "", "", e.nativeT9ScoringStatus(), top.toString(), String.valueOf(us)));
+        if (touch) e.nativeSetTouchCosts("");
+      }
+    } finally { e.nativeDestroy(); }
+  }
+}

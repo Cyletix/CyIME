@@ -243,6 +243,25 @@ static bool T9ReadsUncorrected(const SyllableGraph& graph, const Code& code, siz
   return false;
 }
 
+// What reading `code` over [pos, target) costs: the least, over its paths, of the corrected syllables' costs, ln 100 for
+// one without a touch point; infinity when it does not read there.
+static double T9CorrectionCost(const SyllableGraph& graph, const Code& code, size_t depth, size_t pos, size_t target) {
+  constexpr double kFixedCost = 4.605170185988091;
+  if (depth == code.size() || pos == target) return pos == target ? 0.0 : std::numeric_limits<double>::infinity();
+  double best = std::numeric_limits<double>::infinity();
+  const auto from = graph.edges.find(pos);
+  if (from == graph.edges.end()) return best;
+  for (const auto& to : from->second) {
+    if (to.first > target) continue;
+    const auto spelling = to.second.find(code[depth]);
+    if (spelling == to.second.end()) continue;
+    const auto& edge = spelling->second;
+    const double own = !edge.is_correction ? 0.0 : edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost : kFixedCost;
+    if (own < best) best = std::min(best, own + T9CorrectionCost(graph, code, depth + 1, to.first, target));
+  }
+  return best;
+}
+
 static double T9WholeTextPrior(GramDb* db, const string& text) {
   // No UTF-8 code point takes more than four bytes. Avoid walking every long
   // hypothesis in the beam just to find that the gram key cannot hold it.
@@ -575,8 +594,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (extra && !kept_vowel) particle_alternative = true;
     }
   };
-  const string cache_key = q.input + "#" + std::to_string(q.start) +
-                           "#" + std::to_string(q.end_of_input);
+  string cache_key = q.input + "#" + std::to_string(q.start) +
+                     "#" + std::to_string(q.end_of_input);
+  // Taps near a border read otherwise (cyime_touch); the places are those of the whole input, this one's start included.
+  if (q.enable_correction)
+    for (const auto& tap : o.t9_border_taps_)
+      if (tap.first >= q.start && tap.first < q.start + q.input.size())
+        cache_key += "#" + std::to_string(tap.first) + tap.second;
   if (o.t9_decoded_cache_ && (!q.enable_correction || o.t9_cache_with_correction_) &&
       !q.translator->strict_spelling()) {
     auto& owned = q.translator->t9_joint_cache;
@@ -963,6 +987,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // (not ScriptSyllabifier::IsCorrection: it follows the first path it finds, so 发个 over 3243 could pass through a
       // corrected edge and pay as a slip while typed exactly, and 大哥 came first).
       vector<char> corrected;
+      vector<double> corrected_cost;
       if (q.enable_correction) {
         const bool over_correction = std::any_of(correction_edges.begin(), correction_edges.end(), [&](const auto& edge) {
           return edge.first >= static_cast<size_t>(start.first) && edge.second <= static_cast<size_t>(end.first);
@@ -971,6 +996,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         for (const auto& entry : end.second)
           corrected.push_back(over_correction && !T9ReadsUncorrected(syllables, entry->code, 0,
                                   static_cast<size_t>(start.first), static_cast<size_t>(end.first)) ? 1 : 0);
+        corrected_cost.assign(corrected.size(), 0.0);
+        for (size_t i = 0; over_correction && i < corrected.size(); ++i) {
+          if (!corrected[i]) continue;
+          const double cost = T9CorrectionCost(syllables, end.second[i]->code, 0, static_cast<size_t>(start.first),
+                                               static_cast<size_t>(end.first));
+          corrected_cost[i] = std::isfinite(cost) ? cost : 4.605170185988091;
+        }
         // 2: a corrected word past kCorrectedWordsPerSpan, not tried.
         int kept = 0;
         for (auto& flag : corrected)
@@ -1077,7 +1109,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // Keyboard-neighbour corrections (26-key touch typing): the word model scores a corrected
           // word as if it had been typed, so charge it t9/correction_penalty (nine keys: only with 九键打字时纠错 on).
           const bool entry_corrected = !corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())];
-          if (entry_corrected) score += o.t9_correction_penalty_;
+          // With a touch point the key in the middle of which the finger came down costs as before, one on whose border
+          // it did costs less by what the point says.
+          if (entry_corrected)
+            score += std::min(0.0, o.t9_correction_penalty_ + 4.605170185988091) -
+                     corrected_cost[static_cast<size_t>(&entry - end.second.data())];
           // t9/fuzzy_initial_penalty: a word reached only through a fuzzy initial (T9FuzzyInitials) pays for each.
           if (!fuzzy_initials.empty()) {
             const int fuzzy = fuzzy_initials[static_cast<size_t>(&entry - end.second.data())];
