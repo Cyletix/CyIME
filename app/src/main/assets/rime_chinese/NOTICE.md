@@ -25,3 +25,7 @@ CyIME 构建适配在 `app/build-logic/tasks-chinese.gradle.kts`：接入候选�
 ## 仓颉五代（cyime_cangjie）
 
 码表来自 Jackchows/Cangjie5（MIT），构建时下载；方案参照 rime/rime-cangjie 的写法。见 `CANGJIE-NOTICE.md`。
+
+## 五笔 86 补充的常用词（cyime_wubi86_words）
+
+`cyime_wubi86_words.dict.yaml` 由 `tools/wubi/build_common_words.py` 生成：词和常用度取自上面的 iDvel/rime-ice `cn_dicts/base.dict.yaml`（GPL-3.0），每个字的五笔码取自内置五笔 86 码表（rime-wubi86-jidian，Apache-2.0），词的编码按五笔取码规则算出。只补原码表里四码是空的。
