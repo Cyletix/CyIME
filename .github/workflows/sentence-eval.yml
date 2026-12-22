@@ -63,16 +63,14 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.evals) }}
     steps:
       - uses: actions/checkout@v7
+      # 同一份句子的几个版本在同一台机器上跑；用例一律用第一个引擎的词库造。
       - uses: actions/download-artifact@v8
-        with: { name: 'engine-${{ matrix.engine }}', path: /home/runner/engine }
-      # 用例一律用第一个引擎的词库造，几个版本比的是同一批句子。
-      - uses: actions/download-artifact@v8
-        with: { name: 'engine-${{ matrix.cases }}', path: /home/runner/cases }
+        with: { pattern: 'engine-*', path: /home/runner/engines }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
-      - run: python3 -I tools/ime_lab/public_eval/ci.py eval tools/ime_lab/public_eval/request.json "$WORK" "${{ matrix.run }}" "${{ matrix.shard }}" /home/runner/out
+      - run: python3 -I tools/ime_lab/public_eval/ci.py eval tools/ime_lab/public_eval/request.json "$WORK" "${{ matrix.shard }}" /home/runner/out "$GITHUB_SHA"
       - uses: actions/upload-artifact@v7
-        with: { name: 'out-${{ matrix.run }}-${{ matrix.shard }}', path: /home/runner/out, retention-days: 30 }
+        with: { name: 'out-${{ matrix.shard }}', path: /home/runner/out, retention-days: 30 }
 
   score:
     needs: [plan, eval]

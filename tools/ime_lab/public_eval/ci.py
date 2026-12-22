@@ -9,11 +9,12 @@
 "pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
 
-    python3 -I ci.py plan REQUEST SHA | eval REQUEST WORK TAG SHARD OUT | score REQUEST OUT
+    python3 -I ci.py plan REQUEST SHA | eval REQUEST WORK SHARD OUT SHA | score REQUEST OUT
 """
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,8 +28,9 @@ def plan(request, sha):
         ref = run.get("ref", "HEAD")
         refs.setdefault(sha if ref == "HEAD" else ref, f"e{len(refs)}")
     engines = [{"name": name, "ref": ref} for ref, name in refs.items()]
-    evals = [{"run": run["tag"], "engine": refs[sha if run.get("ref", "HEAD") == "HEAD" else run["ref"]], "cases": "e0", "shard": shard}
-             for run in request["runs"] for shard in range(request.get("shards", 1))]
+    # Every run of a shard on one machine: the sentence model's integer arithmetic differs a little between CPUs, enough
+    # to change a few sentences in a thousand.
+    evals = [{"shard": shard} for shard in range(request.get("shards", 1))]
     print("engines=" + json.dumps(engines))
     print("evals=" + json.dumps(evals))
 
@@ -51,15 +53,25 @@ def set_key(text, key, value):
     return "\n".join(lines)
 
 
-def evaluate(request, work, tag, shard, out):
-    run = next(r for r in request["runs"] if r["tag"] == tag)
+def evaluate(request, work, shard, out, sha):
+    print(subprocess.run("lscpu | grep 'Model name'", shell=True, capture_output=True, text=True).stdout.strip(), flush=True)
+    refs = {}
+    for run in request["runs"]:
+        ref = run.get("ref", "HEAD")
+        engine = refs.setdefault(sha if ref == "HEAD" else ref, f"e{len(refs)}")
+        evaluate_run(request, work, run, engine, shard, out)
+
+
+def evaluate_run(request, work, run, engine, shard, out):
+    tag = run["tag"]
     work, out = Path(work), Path(out)
-    work.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
     out.mkdir(parents=True, exist_ok=True)
-    subprocess.check_call(["tar", "-I", "zstd", "-xf", "/home/runner/engine/engine.tar.zst", "-C", str(work)])
+    subprocess.check_call(["tar", "-I", "zstd", "-xf", f"/home/runner/engines/engine-{engine}/engine.tar.zst", "-C", str(work)])
     cases = work / "cases-first"
     cases.mkdir()
-    subprocess.check_call(["tar", "-I", "zstd", "-xf", "/home/runner/cases/engine.tar.zst", "-C", str(cases), "eval"])
+    subprocess.check_call(["tar", "-I", "zstd", "-xf", "/home/runner/engines/engine-e0/engine.tar.zst", "-C", str(cases), "eval"])
     keys = work / "keys.tsv"
     subprocess.check_call([sys.executable, "-I", str(HERE / "keys.py"), str(cases / "eval/cases.tsv"), str(keys),
                            "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))])
