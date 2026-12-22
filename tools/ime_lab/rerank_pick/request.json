@@ -1,0 +1,7 @@
+{
+ "base": "t9_rerank-r6-pro.onnx",
+ "clauses": 12000,
+ "every_dialogue": 97,
+ "train": ["--minutes", "300", "--epochs", "1", "--lr", "1e-5", "--batch", "8"],
+ "eval_every": 2
+}

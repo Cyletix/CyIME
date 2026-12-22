@@ -1,0 +1,147 @@
+# 教整句重排模型挑句子：公开聊天（LCCC，MIT）的分句在真引擎上打一遍，记下停顿时可挑的整句，按「挑没挑对」微调重排模型，
+# 再用公开对话评测（CrossWOZ final 半，只用来量）比改前改后。做法见 tools/ime_lab/rerank_pick/README.md。改 request.json 并推送就开跑。
+name: Rerank Pick
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/autodev-*']
+    paths: ['tools/ime_lab/rerank_pick/request.json']
+
+env:
+  WORK: /home/runner/ime-eval
+
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - id: key
+        run: |
+          for p in app/src/main/jni patches app/data app/src/main/assets app/build-logic tools/ime_lab/host_replay tools/ime_lab/android_replay tools/ime_lab/public_eval/SentenceEvalProbe.java tools/ime_lab/public_eval/ci_prepare.sh tools/ime_lab/public_eval/build_set.py; do git rev-parse "HEAD:$p"; done > /tmp/trees
+          echo "key=pick-engine-$(sha256sum < /tmp/trees | cut -c1-24)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v6
+        with: { path: /home/runner/engine.tar.zst, key: '${{ steps.key.outputs.key }}' }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash tools/ime_lab/public_eval/ci_prepare.sh . . "$WORK" /home/runner/engine.tar.zst
+      - uses: actions/upload-artifact@v7
+        with: { name: engine, path: /home/runner/engine.tar.zst, retention-days: 3, compression-level: 0 }
+
+  data:
+    needs: engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: engine, path: /home/runner }
+      - run: |
+          set -e
+          pip install -q --break-system-packages pypinyin
+          mkdir -p "$WORK" && tar -I zstd -xf /home/runner/engine.tar.zst -C "$WORK" tpl4 eval
+          f=$(python3 -I tools/ime_lab/rerank_pick/lccc.py /home/runner/lccc | tail -1)
+          ls -l "$f"
+          python3 -I - tools/ime_lab/rerank_pick/request.json > /tmp/args <<'PY'
+          import json, sys; r = json.load(open(sys.argv[1])); print(r.get("clauses", 12000), r.get("every_dialogue", 97))
+          PY
+          read n every < /tmp/args
+          python3 -I tools/ime_lab/rerank_pick/build_train.py "$f" "$WORK/tpl4" "$WORK/eval/cases.tsv" /home/runner/train --max "$n" --every "$every"
+          python3 -I tools/ime_lab/public_eval/keys.py /home/runner/train/cases.tsv /home/runner/train/keys.tsv --half train
+          head -5 /home/runner/train/keys.tsv
+      - uses: actions/upload-artifact@v7
+        with: { name: train-keys, path: /home/runner/train, retention-days: 30 }
+
+  pool:
+    needs: data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3, 4, 5] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/download-artifact@v8
+        with: { name: engine, path: /home/runner }
+      - uses: actions/download-artifact@v8
+        with: { name: train-keys, path: /home/runner/train }
+      - run: |
+          set -e
+          mkdir -p "$WORK" && tar -I zstd -xf /home/runner/engine.tar.zst -C "$WORK"
+          base=$(python3 -I -c "import json; print(json.load(open('tools/ime_lab/rerank_pick/request.json'))['base'])")
+          curl -fsSL -o "$WORK/models/$base" "https://github.com/Cyletix/CyIME/releases/download/models/$base"
+          rm -f "$WORK/tpl4/t9_rerank.onnx" && ln -s "$WORK/models/$base" "$WORK/tpl4/t9_rerank.onnx"
+          (head -1 /home/runner/train/keys.tsv; tail -n +2 /home/runner/train/keys.tsv | awk 'NR % 6 == ${{ matrix.shard }}') > /home/runner/keys.tsv
+          POOL=1 bash tools/ime_lab/public_eval/run.sh "$WORK" /home/runner/keys.tsv t${{ matrix.shard }} "$(nproc)" t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy
+          grep -l FAILED "$WORK"/eval/log-* && { tail -30 "$WORK"/eval/log-*; exit 1; } || true
+          mkdir -p /home/runner/pools && cp "$WORK"/eval/out-t* "$WORK"/eval/pool-t* /home/runner/pools/
+          wc -l /home/runner/pools/*
+          python3 -I tools/ime_lab/public_eval/score.py summary /home/runner/keys.tsv "$WORK"/eval/out-t*
+      - uses: actions/upload-artifact@v7
+        with: { name: 'pools-${{ matrix.shard }}', path: /home/runner/pools, retention-days: 30 }
+
+  train:
+    needs: pool
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'pools-*', path: /home/runner/pools, merge-multiple: true }
+      - uses: actions/download-artifact@v8
+        with: { name: train-keys, path: /home/runner/train }
+      - run: |
+          set -e
+          pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --break-system-packages onnx onnxruntime numpy
+          base=$(python3 -I -c "import json; print(json.load(open('tools/ime_lab/rerank_pick/request.json'))['base'])")
+          args=$(python3 -I -c "import json; print(' '.join(json.load(open('tools/ime_lab/rerank_pick/request.json')).get('train', [])))")
+          mkdir -p /home/runner/models && cd /home/runner/models
+          for f in "$base" t9_rerank-v1.vocab; do curl -fsSLO "https://github.com/Cyletix/CyIME/releases/download/models/$f"; done
+          nproc; lscpu | grep 'Model name'
+          python3 -I "$GITHUB_WORKSPACE/tools/ime_lab/rerank_pick/train.py" "$base" t9_rerank-v1.vocab /home/runner/train/keys.tsv \
+            "$(ls /home/runner/pools/out-* | paste -sd,)" "$(ls /home/runner/pools/pool-* | paste -sd,)" /home/runner/models/t9_rerank-pick.onnx $args
+          sha256sum t9_rerank-pick.onnx; ls -l t9_rerank-pick.onnx
+      - uses: actions/upload-artifact@v7
+        with: { name: model, path: /home/runner/models/t9_rerank-pick.onnx, retention-days: 90, compression-level: 0 }
+
+  eval:
+    needs: train
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/download-artifact@v8
+        with: { name: engine, path: /home/runner/engines }
+      - uses: actions/download-artifact@v8
+        with: { name: model, path: /home/runner/local-models }
+      - run: |
+          python3 -I tools/ime_lab/rerank_pick/eval_request.py tools/ime_lab/rerank_pick/request.json /home/runner/eval-request.json
+          CYIME_LOCAL_MODELS=/home/runner/local-models python3 -I tools/ime_lab/public_eval/ci.py eval /home/runner/eval-request.json "$WORK" "${{ matrix.shard }}" /home/runner/out "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v7
+        with: { name: 'out-${{ matrix.shard }}', path: /home/runner/out, retention-days: 30 }
+
+  score:
+    needs: eval
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'out-*', path: /home/runner/out, merge-multiple: true }
+      - run: |
+          python3 -I tools/ime_lab/rerank_pick/eval_request.py tools/ime_lab/rerank_pick/request.json /home/runner/eval-request.json
+          python3 -I tools/ime_lab/public_eval/ci.py score /home/runner/eval-request.json /home/runner/out

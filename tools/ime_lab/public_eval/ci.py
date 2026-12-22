@@ -5,7 +5,8 @@
               {"tag": "wide", "ref": "HEAD", "set": {"t9_pinyin": {"t9/display_sentences": "0"}}}]}
 
 "ref" is a commit, branch or HEAD (the pushed commit). "set" changes scalar keys of a schema before it is deployed.
-"files" replaces model files of the user directory with others of the public models release, {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}.
+"files" replaces model files of the user directory with others of the public models release, {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"};
+a file of that name in $CYIME_LOCAL_MODELS is used instead (a model trained earlier in the same run, rerank_pick/).
 "pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
 "dump": true prints keys.tsv, out-*.tsv and pool-*.tsv tar.zst-compressed in base64 lines "DUMP <line>" at the end of the
@@ -97,6 +98,9 @@ def evaluate_run(request, work, run, engine, shard, out):
         built.unlink(missing_ok=True)
     for name, asset in run.get("files", {}).items():
         path = work / "models" / asset
+        local = Path(os.environ.get("CYIME_LOCAL_MODELS", "/nonexistent")) / asset  # made earlier in the same workflow run
+        if not path.exists() and local.is_file():
+            shutil.copyfile(local, path)
         if not path.exists():
             subprocess.check_call(["curl", "-fsSL", "-o", str(path), "https://github.com/Cyletix/CyIME/releases/download/models/" + asset])
         (work / "tpl4" / name).unlink(missing_ok=True)
