@@ -312,7 +312,7 @@ struct T9JointCache {
   using Options = std::tuple<size_t, size_t, size_t, size_t, size_t,
                             double, double, double, string, bool, bool, bool,
                             const void*, double, bool, double, bool, double, double, double,
-                            double, int, int, bool, bool>;
+                            double, double, double, int, int, bool, bool>;
   Options options;
 };
 
@@ -591,7 +591,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         q.translator->enable_word_completion(), q.translator->complete_short_prefix(),
         o.t9_ngram_.get(), o.t9_ngram_user_weight_, o.t9_ngram_sentence_start_, o.t9_ngram_eos_weight_,
         o.t9_ngram_merge_segmentations_, o.t9_ngram_dictionary_prior_, o.t9_ngram_user_input_weight_,
-        o.t9_whole_word_weight_margin_, o.t9_sentence_margin_, o.t9_sentence_min_syllables_,
+        o.t9_whole_word_weight_margin_, o.t9_whole_word_pieces_margin_, o.t9_whole_word_sum_margin_,
+        o.t9_sentence_margin_, o.t9_sentence_min_syllables_,
         o.t9_sentence_max_candidates_, o.t9_sentence_reorder_all_, o.t9_sentence_use_context_};
     if (cache->dict_checksum != prism->dict_file_checksum() ||
         cache->schema_checksum != prism->schema_file_checksum() ||
@@ -1385,6 +1386,39 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           if (o.t9_ngram_->Start(other.id, sentence_start) + kClearly >
               o.t9_ngram_->Start(first.parts.front(), sentence_start) + follow)
             other_first = true;
+      }
+    }
+    // The model's own score of the other word at this place, for the two rules below. A text committed before the
+    // input counts, as it does in the score of the first sentence: 我 + 家在 keeps its place over 加载.
+    auto model_score = [&](const an<DictEntry>& entry) {
+      const auto& word = lm_entry_of(entry);
+      if (word.id == ::T9NgramModel::kUnseen) return -std::numeric_limits<double>::infinity();
+      const auto& root = states.at(0).front();
+      return word.reading + (root->lm_id == ::T9NgramModel::kUnseen
+          ? o.t9_ngram_->Start(word.id, o.t9_ngram_sentence_start_)
+          : o.t9_ngram_->LogProb3(root->lm_prev, root->lm_id, word.id));
+    };
+    const bool one_word = top->previous && !top->previous->entry;
+    if (!other_first && o.t9_ngram_ && best && T9ReadsUncorrected(syllables, best->code, 0, 0, total)) {
+      if (one_word && shown && o.t9_whole_word_sum_margin_ > 0 && best->weight > shown->weight &&
+          lm_entry_of(shown).id != ::T9NgramModel::kUnseen) {
+        // Both are words of the model and the dictionary's lead is smaller than the margin above: the two estimates
+        // count alike (t9/whole_word_sum_margin). 长大 led 想法, 放大 方法 and 骑车 汽车 although the dictionary has the
+        // latter up to e times more often and the model has them nearly even.
+        other_first = best->weight - shown->weight + model_score(best) - top->score > o.t9_whole_word_sum_margin_;
+      } else if (top->previous && top->previous->entry && o.t9_whole_word_pieces_margin_ > 0 && whole &&
+                 std::none_of(whole->begin(), whole->end(),
+                              [&](const an<DictEntry>& entry) { return entry->text == top->text; })) {
+        // The first sentence is no word at all, only shorter ones put together (赵+丽 for 着急, 可+莉 for 科技, 昕+昕
+        // for 信心: names from the model's texts), and the model hardly prefers them to a word that the dictionary has
+        // many times more often than the model has the pieces: that word comes first (t9/whole_word_pieces_margin).
+        // The more the model prefers the pieces, the more the dictionary has to say, and more again where one of them
+        // is a longer word: 周边 + 有 is what people type, 帽子 + 的 (for 满意的) hardly ever.
+        constexpr double kModelWeight = 1.5, kLongerPiece = 2.5;
+        double margin = o.t9_whole_word_pieces_margin_ + kModelWeight * std::max(0.0, top->score - model_score(best));
+        for (auto line = top; line && line->entry; line = line->previous)
+          if (utf8::distance(line->entry->text.begin(), line->entry->text.end()) > 1) { margin += kLongerPiece; break; }
+        other_first = best->weight - top->score > margin;
       }
     }
     // The beam seldom keeps 时候 itself (its places at the end go to likelier pairs such as 是 后): the line is made here.
