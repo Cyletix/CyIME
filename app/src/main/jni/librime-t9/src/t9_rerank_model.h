@@ -5,8 +5,8 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
-#include <string>
 #include <vector>
 
 namespace cyime {
@@ -15,7 +15,7 @@ class T9RerankModel {
  public:
   // The weights come from the exported model file itself (int8 matrices, float norms and biases). Null when the file is
   // anything else than that network, down to the count of its operations: the caller then uses ONNX Runtime.
-  static std::unique_ptr<T9RerankModel> Load(const std::string& onnx_file);
+  static std::unique_ptr<T9RerankModel> Load(const std::filesystem::path& onnx_file);
   ~T9RerankModel();
 
   // ln P of each text after `context` (both as token numbers, without <s>); the characters added up. NaN for an empty

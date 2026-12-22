@@ -31,15 +31,26 @@
 #if defined(__linux__)
 #include <sys/auxv.h>
 #endif
-#elif defined(__x86_64__)
-#include <cpuid.h>
+#elif defined(__x86_64__) || defined(_M_X64)
+#define CYIME_X86 1
+#define CYIME_X86_64 1
 #include <immintrin.h>
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <intrin.h>
+#else
+#include <cpuid.h>
+#endif
+#elif defined(__SSE2__)
+#define CYIME_X86 1
+#include <emmintrin.h>
 #endif
 
-#if defined(__GNUC__) || defined(__clang__)
+#if defined(__GNUC__) || defined(__clang__) || defined(CYIME_X86_64)
 #define CYIME_RERANK_NATIVE 1
+#if defined(__GNUC__) || defined(__clang__)
 // The vectors below never leave this file.
 #pragma GCC diagnostic ignored "-Wpsabi"
+#endif
 #endif
 
 namespace cyime {
@@ -53,49 +64,61 @@ constexpr size_t kOuts = 8;        // outputs of a matrix worked out side by sid
 constexpr size_t kRows = 4;        // characters worked out side by side
 constexpr size_t kKept = 224;      // characters remembered between calls
 
-// ---- Eight numbers at a time; the compiler turns them into what the processor has. ----
+// ---- Eight numbers at a time. ----
+#if defined(CYIME_X86)
+// Two registers of the oldest kind every such processor has; written out, as not every compiler knows vectors.
+struct F8 {
+  __m128 a, b;
+  float operator[](int k) const { float v[8]; _mm_storeu_ps(v, a); _mm_storeu_ps(v + 4, b); return v[k]; }
+};
+struct I8 { __m128i a, b; };
+inline F8 operator+(const F8& x, const F8& y) { return {_mm_add_ps(x.a, y.a), _mm_add_ps(x.b, y.b)}; }
+inline F8 operator-(const F8& x, const F8& y) { return {_mm_sub_ps(x.a, y.a), _mm_sub_ps(x.b, y.b)}; }
+inline F8 operator*(const F8& x, const F8& y) { return {_mm_mul_ps(x.a, y.a), _mm_mul_ps(x.b, y.b)}; }
+inline F8& operator+=(F8& x, const F8& y) { return x = x + y; }
+inline F8 Eight(const float* p) { return {_mm_loadu_ps(p), _mm_loadu_ps(p + 4)}; }
+inline void Put(float* p, const F8& v) { _mm_storeu_ps(p, v.a); _mm_storeu_ps(p + 4, v.b); }
+inline F8 All(float x) { return {_mm_set1_ps(x), _mm_set1_ps(x)}; }
+inline F8 Max(const F8& x, const F8& y) { return {_mm_max_ps(x.a, y.a), _mm_max_ps(x.b, y.b)}; }
+inline F8 Min(const F8& x, const F8& y) { return {_mm_min_ps(x.a, y.a), _mm_min_ps(x.b, y.b)}; }
+inline I8 operator+(const I8& x, const I8& y) { return {_mm_add_epi32(x.a, y.a), _mm_add_epi32(x.b, y.b)}; }
+inline I8 operator-(const I8& x, const I8& y) { return {_mm_sub_epi32(x.a, y.a), _mm_sub_epi32(x.b, y.b)}; }
+inline I8 operator<<(const I8& x, int n) { return {_mm_slli_epi32(x.a, n), _mm_slli_epi32(x.b, n)}; }
+inline I8 Same(int32_t x) { return {_mm_set1_epi32(x), _mm_set1_epi32(x)}; }
+inline I8 EightWhole(const int32_t* p) {
+  return {_mm_loadu_si128(reinterpret_cast<const __m128i*>(p)), _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 4))};
+}
+inline I8 Whole(const F8& x) { return {_mm_cvttps_epi32(x.a), _mm_cvttps_epi32(x.b)}; }  // cuts the fraction off
+inline F8 Real(const I8& x) { return {_mm_cvtepi32_ps(x.a), _mm_cvtepi32_ps(x.b)}; }
+inline F8 Bits(const I8& x) { return {_mm_castsi128_ps(x.a), _mm_castsi128_ps(x.b)}; }
+inline void PutBytes(int8_t* p, const I8& x) {
+  const __m128i words = _mm_packs_epi32(x.a, x.b);
+  _mm_storel_epi64(reinterpret_cast<__m128i*>(p), _mm_packs_epi16(words, words));
+}
+#else
 typedef float F8 __attribute__((vector_size(32)));
 typedef int32_t I8 __attribute__((vector_size(32)));
-[[maybe_unused]] typedef int8_t B8 __attribute__((vector_size(8)));
-
+typedef int8_t B8 __attribute__((vector_size(8)));
 inline F8 Eight(const float* p) { F8 v; std::memcpy(&v, p, sizeof v); return v; }
 inline void Put(float* p, const F8& v) { std::memcpy(p, &v, sizeof v); }
 inline F8 All(float x) { return F8{x, x, x, x, x, x, x, x}; }
+inline F8 Max(const F8& a, const F8& b) { return a > b ? a : b; }
+inline F8 Min(const F8& a, const F8& b) { return a < b ? a : b; }
+inline I8 Same(int32_t x) { return I8{x, x, x, x, x, x, x, x}; }
+inline I8 EightWhole(const int32_t* p) { I8 v; std::memcpy(&v, p, sizeof v); return v; }
+inline I8 Whole(const F8& x) { return __builtin_convertvector(x, I8); }  // cuts the fraction off
+inline F8 Real(const I8& x) { return __builtin_convertvector(x, F8); }
+inline F8 Bits(const I8& x) { return reinterpret_cast<F8>(x); }
+inline void PutBytes(int8_t* p, const I8& x) { const B8 b = __builtin_convertvector(x, B8); std::memcpy(p, &b, sizeof b); }
+#endif
 inline float Total(const F8& v) { return ((v[0] + v[1]) + (v[2] + v[3])) + ((v[4] + v[5]) + (v[6] + v[7])); }
-inline F8 Max(const F8& a, const F8& b) {
-#if defined(__SSE2__)
-  __m128 p[2], q[2];
-  std::memcpy(p, &a, sizeof p);
-  std::memcpy(q, &b, sizeof q);
-  p[0] = _mm_max_ps(p[0], q[0]);
-  p[1] = _mm_max_ps(p[1], q[1]);
-  F8 v;
-  std::memcpy(&v, p, sizeof v);
-  return v;
-#else
-  return a > b ? a : b;
-#endif
-}
-inline F8 Min(const F8& a, const F8& b) {
-#if defined(__SSE2__)
-  __m128 p[2], q[2];
-  std::memcpy(p, &a, sizeof p);
-  std::memcpy(q, &b, sizeof q);
-  p[0] = _mm_min_ps(p[0], q[0]);
-  p[1] = _mm_min_ps(p[1], q[1]);
-  F8 v;
-  std::memcpy(&v, p, sizeof v);
-  return v;
-#else
-  return a < b ? a : b;
-#endif
-}
+inline float Highest(const F8& v) { float x = v[0]; for (int k = 1; k < 8; ++k) x = std::max(x, v[k]); return x; }
 
 // e^x for x <= 0, to a few parts in ten million.
 inline F8 Exp(F8 x) {
   x = Max(x, All(-86.0f));
-  const I8 n = __builtin_convertvector(x * All(1.44269504f) - All(0.5f), I8);
-  const F8 whole = __builtin_convertvector(n, F8);
+  const I8 n = Whole(x * All(1.44269504f) - All(0.5f));
+  const F8 whole = Real(n);
   const F8 r = (x - whole * All(0.693359375f)) + whole * All(2.12194440e-4f);
   F8 p = All(1.98412698e-4f);
   p = p * r + All(1.38888889e-3f);
@@ -105,8 +128,7 @@ inline F8 Exp(F8 x) {
   p = p * r + All(0.5f);
   p = p * r + All(1.0f);
   p = p * r + All(1.0f);
-  const I8 bits = (n + (I8{} + 127)) << 23;
-  return p * reinterpret_cast<F8>(bits);
+  return p * Bits((n + Same(127)) << 23);
 }
 
 // x * P(Z < x): P is one half plus an odd polynomial within four deviations, beyond them the last value (2e-4 off at 8).
@@ -277,10 +299,15 @@ bool HasDot() { return (getauxval(AT_HWCAP) & (1ul << 20)) != 0; }      // HWCAP
 bool HasDot() { return true; }  // every 64-bit Apple processor since 2018
 [[maybe_unused]] bool HasMatrix() { return false; }
 #endif
-#elif defined(__x86_64__)
+#elif defined(CYIME_X86_64)
+#if defined(_MSC_VER) && !defined(__clang__)
+#define CYIME_TARGET(what)
+#else
+#define CYIME_TARGET(what) __attribute__((target(what)))
+#endif
 // Two sums for each row: the instructions of newer processors take five steps to finish and start two in each.
 #define CYIME_ROWS(TARGET, NAME, ONE, ADD) \
-  __attribute__((target(TARGET))) void NAME(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]) { \
+  CYIME_TARGET(TARGET) void NAME(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]) { \
     const __m256i ones = _mm256_set1_epi16(1), none = _mm256_setzero_si256(); \
     (void)ones; \
     if (rows == kRows) { \
@@ -297,6 +324,7 @@ bool HasDot() { return true; }  // every 64-bit Apple processor since 2018
       _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[1]), _mm256_add_epi32(s1, t1)); \
       _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[2]), _mm256_add_epi32(s2, t2)); \
       _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[3]), _mm256_add_epi32(s3, t3)); \
+      _mm256_zeroupper(); \
       return; \
     } \
     for (size_t r = 0; r < rows; ++r) { \
@@ -310,6 +338,7 @@ bool HasDot() { return true; }  // every 64-bit Apple processor since 2018
       } \
       _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[r]), _mm256_add_epi32(s, t)); \
     } \
+    _mm256_zeroupper(); \
   }
 // Unsigned by signed bytes is all there is: the sign of the input goes to the weight, or the input comes shifted.
 #define CYIME_SIGNED(s, w, at, ADD) std::memcpy(&f, at, 4); v = _mm256_set1_epi32(f); s = ADD(s, _mm256_abs_epi8(v), _mm256_sign_epi8(w, v));
@@ -319,19 +348,50 @@ CYIME_ROWS("avx2", KernelAvx2, CYIME_SIGNED, CYIME_ADD2)
 #undef CYIME_ADD2
 #if !defined(__ANDROID__)
 CYIME_ROWS("avx2,avx512vnni,avx512vl", KernelVnni, CYIME_SHIFTED, _mm256_dpbusd_epi32)
-#if (defined(__clang__) && __clang_major__ >= 12) || (!defined(__clang__) && __GNUC__ >= 11)
+#if (defined(__clang__) && __clang_major__ >= 12) || (!defined(__clang__) && defined(__GNUC__) && __GNUC__ >= 11) || \
+    (defined(_MSC_VER) && _MSC_VER >= 1930)
 #define CYIME_AVXVNNI 1
 CYIME_ROWS("avx2,avxvnni", KernelAvxVnni, CYIME_SHIFTED, _mm256_dpbusd_avx_epi32)
-bool HasAvxVnni() {  // desktop processors since 2021 that have no AVX-512
-  unsigned a = 0, b = 0, c = 0, d = 0;
-  return __builtin_cpu_supports("avx2") && __get_cpuid_count(7, 0, &a, &b, &c, &d) && a >= 1 &&
-      __get_cpuid_count(7, 1, &a, &b, &c, &d) && (a & (1u << 4));
-}
 #endif
 #endif
 #undef CYIME_SIGNED
 #undef CYIME_SHIFTED
 #undef CYIME_ROWS
+
+// What the processor and the system can do.
+struct Processor {
+  bool avx2 = false, avx512vnni = false, avxvnni = false;
+  Processor() {
+    unsigned r[4] = {};
+    if (!Ask(1, 0, r) || (r[2] & (1u << 27)) == 0 || (r[2] & (1u << 28)) == 0) return;  // OSXSAVE, AVX
+    const uint64_t kept = Kept();
+    if ((kept & 6) != 6 || !Ask(7, 0, r)) return;  // the system keeps the wide registers
+    avx2 = (r[1] & (1u << 5)) != 0;
+    avx512vnni = avx2 && (kept & 0xE0) == 0xE0 && (r[1] & (1u << 16)) != 0 && (r[1] & (1u << 31)) != 0 && (r[2] & (1u << 11)) != 0;
+    const unsigned more = r[0];
+    avxvnni = avx2 && more >= 1 && Ask(7, 1, r) && (r[0] & (1u << 4)) != 0;
+  }
+
+ private:
+#if defined(_MSC_VER) && !defined(__clang__)
+  static bool Ask(unsigned leaf, unsigned part, unsigned* r) {
+    int v[4];
+    __cpuid(v, 0);
+    if (static_cast<unsigned>(v[0]) < leaf) return false;
+    __cpuidex(v, static_cast<int>(leaf), static_cast<int>(part));
+    for (int k = 0; k < 4; ++k) r[k] = static_cast<unsigned>(v[k]);
+    return true;
+  }
+  static uint64_t Kept() { return _xgetbv(0); }
+#else
+  static bool Ask(unsigned leaf, unsigned part, unsigned* r) { return __get_cpuid_count(leaf, part, &r[0], &r[1], &r[2], &r[3]) != 0; }
+  static uint64_t Kept() {
+    uint32_t low = 0, high = 0;
+    __asm__("xgetbv" : "=a"(low), "=d"(high) : "c"(0));
+    return static_cast<uint64_t>(high) << 32 | low;
+  }
+#endif
+};
 #endif
 
 // All give the same numbers: whole ones, no rounding.
@@ -341,14 +401,15 @@ Kernel BestKernel() {
   if (HasMatrix()) return {KernelMatrix, 8, false};
 #endif
   return {HasDot() ? KernelDot : KernelPlain, 4, false};
-#elif defined(__x86_64__)
+#elif defined(CYIME_X86_64)
+  static const Processor processor;
 #if !defined(__ANDROID__)
-  if (__builtin_cpu_supports("avx512vnni") && __builtin_cpu_supports("avx512vl")) return {KernelVnni, 4, true};
+  if (processor.avx512vnni) return {KernelVnni, 4, true};
 #if defined(CYIME_AVXVNNI)
-  if (HasAvxVnni()) return {KernelAvxVnni, 4, true};
+  if (processor.avxvnni) return {KernelAvxVnni, 4, true};
 #endif
 #endif
-  return {__builtin_cpu_supports("avx2") ? KernelAvx2 : KernelPlain, 4, false};
+  return {processor.avx2 ? KernelAvx2 : KernelPlain, 4, false};
 #else
   return {KernelPlain, 4, false};
 #endif
@@ -377,16 +438,7 @@ Scale Quantize(const float* x, size_t n, int8_t* out) {
   // Shifted to be positive, so that cutting the fraction off rounds to the nearest.
   const F8 k = All(1.0f / s.step), shift = All(zero + 127.0f + 0.5f), top = All(254.0f);
   for (size_t i = 0; i < n; i += 8) {
-    const I8 q = __builtin_convertvector(Max(Min(Eight(x + i) * k + shift, top), F8{}), I8) - (I8{} + 127);
-#if defined(__SSE2__)
-    __m128i half[2];
-    std::memcpy(half, &q, sizeof half);
-    const __m128i words = _mm_packs_epi32(half[0], half[1]);
-    _mm_storel_epi64(reinterpret_cast<__m128i*>(out + i), _mm_packs_epi16(words, words));
-#else
-    const B8 b = __builtin_convertvector(q, B8);
-    std::memcpy(out + i, &b, sizeof b);
-#endif
+    PutBytes(out + i, Whole(Max(Min(Eight(x + i) * k + shift, top), F8{})) - Same(127));
   }
   return s;
 }
@@ -509,7 +561,7 @@ struct Span { const uint8_t* at = nullptr; size_t size = 0; };
 // The file while it is read: mapped where that is possible, so it never lies in memory beside the weights made from it.
 class MappedFile {
  public:
-  explicit MappedFile(const std::string& name) {
+  explicit MappedFile(const std::filesystem::path& name) {
 #if defined(_WIN32)
     std::ifstream in(name, std::ios::binary | std::ios::ate);
     if (!in || in.tellg() <= 0) return;
@@ -679,7 +731,7 @@ class Weights {
         }
         if (node.bad()) return false;
         ++operations_[operation];
-        if (operation == "LayerNormalization" && (epsilon != 1e-5f || axis != ~uint64_t{0})) usual_norms_ = false;
+        if (operation == "LayerNormalization" && (std::fabs(epsilon - 1e-5f) > 1e-9f || axis != ~uint64_t{0})) usual_norms_ = false;
       } else if (f.number == 11) {  // an input: its name and its shape, 0 where the shape is open
         std::string name;
         std::vector<uint64_t> shape;
@@ -774,17 +826,14 @@ struct T9RerankModel::Matrix {
       const int8_t* at[kRows];
       for (size_t o = p * kPiece; o < std::min(out, (p + 1) * kPiece); o += kOuts) {
         const F8 totals = Eight(&sum[o]), biases = Eight(&bias[o]);
-        const I8 shift = kernel.shifted ? __builtin_convertvector(totals, I8) * 128 : I8{};
+        const I8 shift = kernel.shifted ? Whole(totals) << 7 : Same(0);
         for (size_t r = 0; r < rows; r += kRows) {
           const size_t some = std::min(kRows, rows - r);
           for (size_t k = 0; k < some; ++k) at[k] = &x[(r + k) * in];
           kernel.run(&weight[o * in], at, some, in, sums);
           for (size_t k = 0; k < some; ++k) {
-            I8 s;
-            std::memcpy(&s, sums[k], sizeof s);
-            s -= shift;
             const Scale& q = scales[r + k];
-            use(o, r + k, (__builtin_convertvector(s, F8) - totals * All(static_cast<float>(q.zero))) * All(q.step * scale) + biases);
+            use(o, r + k, (Real(EightWhole(sums[k]) - shift) - totals * All(static_cast<float>(q.zero))) * All(q.step * scale) + biases);
           }
         }
       }
@@ -837,7 +886,7 @@ void T9RerankModel::Forget() {
   std::vector<int8_t>().swap(tree_->end);
 }
 
-std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::string& onnx_file) {
+std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path& onnx_file) {
   const MappedFile file(onnx_file);
   if (!file.bytes().size) return nullptr;
   Weights w;
@@ -995,8 +1044,7 @@ void T9RerankModel::Weigh(const std::vector<int32_t>& nodes) {
   };
   head_->Times(x, scales, n, t.pair.get(), [&](size_t o, size_t i, const F8& v) {
     Share& share = shares[o / Matrix::kPiece * n + i];
-    float high = v[0];
-    for (int k = 1; k < 8; ++k) high = std::max(high, v[k]);
+    const float high = Highest(v);
     if (high > share.top) join(&share, high, F8{});
     share.sum += Exp(v - All(share.top));
   });
@@ -1088,7 +1136,7 @@ struct T9RerankModel::Layer {};
 struct T9RerankModel::Tree {};
 T9RerankModel::T9RerankModel() = default;
 T9RerankModel::~T9RerankModel() = default;
-std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::string&) { return nullptr; }
+std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path&) { return nullptr; }
 std::vector<double> T9RerankModel::Score(const std::vector<int32_t>&, const std::vector<std::vector<int32_t>>& texts) {
   return std::vector<double>(texts.size(), std::numeric_limits<double>::quiet_NaN());
 }

@@ -84,7 +84,7 @@ struct SentenceScorer {
       throw std::runtime_error("invalid T9 sentence vocabulary");
     if (kv && UseOwn()) {
       try {
-        own = cyime::T9RerankModel::Load(model.string());
+        own = cyime::T9RerankModel::Load(model);
       } catch (const std::exception& error) {
         LOG(ERROR) << "T9 rerank model not read, ONNX Runtime does it: " << error.what();
       }
