@@ -10,14 +10,15 @@
 
 using namespace cyime::sentence_block;
 
-struct Item { std::string text; bool sentence; };
+// A candidate and the code it covers: the whole input or the start of it.
+struct Item { std::string text; std::string code; };
 
-static std::vector<std::string> Menu(const std::vector<Item>& source, const std::set<std::string>& blocked) {
+static std::vector<std::string> Menu(const std::vector<Item>& source, const Blocked& blocked) {
   std::vector<bool> flags;
   std::size_t others = 0, next = 0;
   while (others < kKeep && next < source.size()) {
     const auto& item = source[next++];
-    const bool hit = item.sentence && blocked.count(item.text);
+    const bool hit = Hit(blocked, item.code, item.text);
     if (!hit) ++others;
     flags.push_back(hit);
   }
@@ -37,24 +38,40 @@ int main() {
   Expect(parsed.size() == 1 && parsed.at("nihao").size() == 2, "delimiters normalized, bad lines skipped");
   Expect(NormalizeCode("ni hao'ma") == "nihaoma", "spaces and quotes dropped");
 
-  const std::set<std::string> blocked{"错句"};
-  std::vector<Item> many{{"错句", true}, {"a", false}, {"b", false}, {"c", false}, {"d", false}, {"e", false},
-                         {"f", false}, {"g", false}};
+  const Blocked blocked{{"cuoju", {"错句"}}};
+  std::vector<Item> many{{"错句", "cuoju"}, {"a", "cuoju"}, {"b", "cuoju"}, {"c", "cuo"}, {"d", "cuo"}, {"e", "cuo"},
+                         {"f", "cuo"}, {"g", "cuo"}};
   auto shown = Menu(many, blocked);
   Expect(shown.size() == 8 && shown[0] == "a" && shown[6] == "错句" && shown[7] == "g", "goes to place 7");
 
-  std::vector<Item> few{{"错句", true}, {"a", false}, {"b", false}};
+  std::vector<Item> few{{"错句", "cuoju"}, {"a", "cuoju"}, {"b", "cuo"}};
   shown = Menu(few, blocked);
   Expect(shown == std::vector<std::string>({"a", "b", "错句"}), "fewer than six: last");
 
-  std::vector<Item> word{{"错句", false}, {"a", false}};
-  shown = Menu(word, blocked);
-  Expect(shown[0] == "错句", "a dictionary word with the same text stays");
+  // The same text for other keys is another candidate (a word forgotten where a slip brought it up still leads where
+  // its own keys are typed).
+  std::vector<Item> other{{"错句", "cuoji"}, {"a", "cuoji"}};
+  shown = Menu(other, blocked);
+  Expect(shown[0] == "错句", "the same text for another code stays");
 
-  std::vector<Item> late{{"a", false}, {"b", false}, {"c", false}, {"d", false}, {"e", false}, {"f", false},
-                         {"错句", true}};
+  std::vector<Item> late{{"a", "cuoju"}, {"b", "cuoju"}, {"c", "cuo"}, {"d", "cuo"}, {"e", "cuo"}, {"f", "cuo"},
+                         {"错句", "cuoju"}};
   shown = Menu(late, blocked);
   Expect(shown[6] == "错句", "already below place 6: unchanged");
+
+  // 2026-12-20: a word with nothing learned (a dictionary word, a word a neighbour key brought up) is recorded like
+  // a sentence, for the code it covered when it was forgotten, and moves wherever that code offers it: as the whole
+  // input, and as the start of a longer one (gulie forgotten in the menu of gulide).
+  const Blocked words{{"gulide", {"弗里德"}}, {"gulie", {"骨裂"}}};
+  std::vector<Item> longer{{"鼓励的", "gulide"}, {"弗里德", "gulide"}, {"骨裂", "gulie"}, {"渔猎", "gulie"},
+                           {"欲裂", "gulie"}, {"鼓励", "guli"}, {"孤立", "guli"}, {"故里", "guli"}, {"谷", "gu"}};
+  shown = Menu(longer, words);
+  Expect(shown == std::vector<std::string>({"鼓励的", "渔猎", "欲裂", "鼓励", "孤立", "故里", "弗里德", "骨裂", "谷"}),
+         "forgotten words of the whole input and of its start go after six others, in their order");
+  std::vector<Item> alone{{"骨裂", "gulie"}, {"渔猎", "gulie"}, {"欲裂", "gulie"}};
+  shown = Menu(alone, words);
+  Expect(shown == std::vector<std::string>({"渔猎", "欲裂", "骨裂"}), "the same word where its code is the whole input");
+  Expect(!Hit(words, "fulide", "弗里德") && Hit(words, "gulide", "弗里德"), "typed with its own keys it is not moved");
 
   // The filter reads the file from the Rime user directory it was opened with (candidate_pins.cc Initialize), where
   // SentenceBlockList.kt writes it: File(userDataDir, FILE_NAME), the same directory the engine is started with.
@@ -78,21 +95,24 @@ int main() {
   };
   BlockFile file;
   write("jintianwanshang\t今天完善\n");
-  Expect(file.For("jintianwanshang").empty(), "not opened: nothing read");
+  Expect(file.For("jintianwanshang").empty() && !file.All(), "not opened: nothing read");
   file.Open(dir.u8string());
   const auto read = file.For("jintianwanshang");
   Expect(read == std::set<std::string>{"今天完善"}, "opened with the user dir: the line Kotlin wrote is read");
-  std::vector<Item> menu{{"今天完善", true}, {"今天晚上", false}, {"今天", false}, {"金田", false}, {"进", false},
-                         {"今", false}, {"近", false}, {"尽", false}};
-  shown = Menu(menu, read);
+  std::vector<Item> menu{{"今天完善", "jintianwanshang"}, {"今天晚上", "jintianwanshang"}, {"今天", "jintian"},
+                         {"金田", "jintian"}, {"进", "jin"}, {"今", "jin"}, {"近", "jin"}, {"尽", "jin"}};
+  const auto all = file.All();
+  Expect(all && all->size() == 1, "everything blocked, for a menu that looks up each candidate's code");
+  shown = Menu(menu, *all);
   Expect(shown[0] == "今天晚上" && shown[6] == "今天完善", "the sentence of that code goes after the sixth other");
   Expect(file.For("nihao").empty(), "another code: nothing");
   write("jintianwanshang\t今天完善\nnihao\t拟好\n");  // a line added (the size changes): read again
   Expect(file.For("nihao") == std::set<std::string>{"拟好"}, "file changed: read again");
   write("nihao\t拟好\n");  // picked by hand once: its line removed
   Expect(file.For("jintianwanshang").empty(), "line removed: no longer moved");
+  Expect(all->count("jintianwanshang") == 1, "what a menu holds stays as it was read");
   fs::remove(dir / kFileName);  // last line removed (or undo with no file before): the file is deleted
-  Expect(file.For("nihao").empty(), "no file: nothing");
+  Expect(file.For("nihao").empty() && !file.All(), "no file: nothing");
   write("nihao\t拟好\n");  // undo puts the file back
   Expect(file.For("nihao") == std::set<std::string>{"拟好"}, "file back: read again");
   fs::remove_all(dir);

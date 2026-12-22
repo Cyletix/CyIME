@@ -8,6 +8,10 @@ import java.io.File
  * 引擎（jni/librime_jni/sentence_block.h、candidate_pins.cc）同一串编码下把这条整句挪到第 6 个别的候选后面，不删；
  * 用户手选上屏一次就去掉这一行，回到原位。编码是候选盖住的那段输入去掉 ' 和空格（九键就是数字），最新的在最后，最多 [MAX_LINES] 行。
  * 只有这里写这个文件；跟用户词一起进备份（BackupManager），撤销删除时整份放回（RimeEngine.ForgetSnapshot）。
+ *
+ * 12-20（待办 A138）：没有学习记录的中文词（词库词、邻键纠错出来的词）也记在这里，以前对它点「忘记」什么都不变。
+ * 一行管的是「这段编码出的这个文字」：它盖住整段输入还是开头一截都挪；用它自己的键打出来时不受影响（编码不同）。
+ * 同样是手选上屏一次就去掉。编码怎么取见 RimeEngine 的 offeredWordCode。
  */
 object SentenceBlockList {
     const val FILE_NAME = "cyime_sentence_block.txt"
@@ -52,7 +56,7 @@ object SentenceBlockList {
     }
 
     /**
-     * 上屏了一句：手选了被挪下去的整句，它这一行（不论编码）去掉。每次上屏都会问，
+     * 上屏了一句：手选了被挪下去的整句或词，它这一行（不论编码）去掉。每次上屏都会问，
      * 所以先看内存里的整句集合（文件没变就不重读），没记过的直接返回。
      */
     @Synchronized

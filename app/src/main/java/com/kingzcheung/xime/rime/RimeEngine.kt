@@ -2219,7 +2219,7 @@ class RimeEngine {
 
     /**
      * 原文、序号和版本在同一把锁下核对。核对失败时也不能改英文记忆文件。
-     * 0 失败或已过期，1 已忘掉仍有候选，2 没有学习记录，3 已忘掉未再看到，4 英文词后移。
+     * 0 失败或已过期，1 已忘掉仍有候选，2 没有学习记录，3 已忘掉未再看到，4 没有学习记录的词后移（英文词、中文词）。
      */
     @androidx.annotation.WorkerThread
     internal fun forgetCandidateAtRevision(
@@ -2249,6 +2249,11 @@ class RimeEngine {
         forgetTypedEnglish: Boolean, demoteDictionaryEnglish: Boolean): Int {
         // 引擎现拼的整句（两个词以上）：忘不掉什么，忘完还在就记进 cyime_sentence_block.txt，同一串编码不再排它第一（12-12）。
         val sentenceCode = composedSentenceCode(expectedText)
+        // 没有学习记录的中文词（词库词、邻键纠错出来的词）：以前忘记它什么都不变（12-20 待办 A138）。和整句记进同一个文件，
+        // 它盖住的这段编码下挪到第 6 个别的候选后面，手选上屏一次回到原位。编码要在忘之前取，忘完候选可能已经换了。
+        val wordCode = if (sentenceCode != null || userDataDir.isEmpty() || nativeIsAsciiMode()) null else offeredWordCode(
+            nativeInspectCandidates(if (global) (index + 1).coerceIn(WORD_ROW_SEARCH, WORD_ROW_SEARCH_MAX) else WORD_ROW_SEARCH),
+            nativeGetInput().orEmpty(), expectedText)
         candidateRevision.incrementAndGet()
         // 回车记过的英文词由 Lua 从文件给出。忘掉后如果词库也有，照原规则一次就把它排到后面。
         val typed = forgetTypedEnglish && EnglishWordMemory.forget(File(userDataDir), expectedText)
@@ -2265,6 +2270,10 @@ class RimeEngine {
             SentenceBlockList.block(File(userDataDir), sentenceCode, expectedText)) {
             nativeRefreshComposition()
             return FORGET_SENTENCE_BLOCKED
+        }
+        if (result == 2 && wordCode != null && SentenceBlockList.block(File(userDataDir), wordCode, expectedText)) {
+            nativeRefreshComposition()
+            return 4
         }
         return result
     }
@@ -2812,7 +2821,24 @@ private const val SENTENCE_WORD_SEARCH = 200
 /** 长按拆词时在引擎前几个候选里找候选栏首选那句（见 [RimeEngine.firstSentenceWords]）。 */
 private const val SENTENCE_ROW_SEARCH = 10
 
-/** 忘掉后能撤销的结果：1 已忘掉仍有候选、3 已忘掉未再看到、4 英文词后移、5 整句不再首选（2 没有学习记录、0 失败什么都没改）。 */
+/** 忘记一个词时在前多少条候选里找它盖住的编码：键盘上点的在前 [WORD_ROW_SEARCH] 条里找，展开页按它的序号，最多 [WORD_ROW_SEARCH_MAX]。 */
+private const val WORD_ROW_SEARCH = 64
+private const val WORD_ROW_SEARCH_MAX = 512
+
+/**
+ * 没有学习记录的中文词记进 [SentenceBlockList] 用的编码：候选行（nativeInspectCandidates）里第一条文字是 [text] 的，
+ * 取它盖住的那段 [input]（去掉分隔符）。不含汉字（英文、表情、符号各有各的规则）、找不到或位置对不上时 null。
+ */
+internal fun offeredWordCode(rows: Array<Array<String>>, input: String, text: String): String? {
+    if (text.codePoints().noneMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }) return null
+    val row = rows.firstOrNull { it.getOrNull(0) == text } ?: return null
+    val start = row.getOrNull(5)?.toIntOrNull() ?: return null
+    val end = row.getOrNull(6)?.toIntOrNull() ?: return null
+    if (start < 0 || start >= end || end > input.length) return null
+    return SentenceBlockList.normalizeCode(input.substring(start, end)).takeIf { it.isNotEmpty() }
+}
+
+/** 忘掉后能撤销的结果：1 已忘掉仍有候选、3 已忘掉未再看到、4 没有学习记录的词后移、5 整句不再首选（2 没有学习记录、0 失败什么都没改）。 */
 internal val UNDOABLE_FORGET_RESULTS = setOf(1, 3, 4, FORGET_SENTENCE_BLOCKED)
 
 /** 删的是现算整句：记进 cyime_sentence_block.txt，同一串编码不再排它第一（[SentenceBlockList]）。 */
