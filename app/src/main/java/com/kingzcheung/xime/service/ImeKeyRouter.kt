@@ -4076,6 +4076,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 withEditor { requestWordsSchemeNextWords() }
             }
         } else {
+            // 筛第一个字的辅助码：选掉一段就清空，剩下的接着筛（九键的剩余数字要等下面重发之后才定）。
+            if (!isT9) auxCode.onPartialChoice()
             withEditor {
                 if (isT9) {
                     // partial commit：累积候选文本与拼音，供合并显示与 full commit 调频拼接。
@@ -4092,7 +4094,10 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 }
             }
             // Rebuild remaining code on the worker, within this selection's FIFO slot.
-            if (isT9) service.keyboardCallbacks?.onT9ForceSendToRime?.invoke()
+            if (isT9) {
+                service.keyboardCallbacks?.onT9ForceSendToRime?.invoke()
+                auxCode.onPartialChoice()
+            }
         }
     }
 
@@ -4171,6 +4176,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     FileLogger.w("ImeKeyRouter", "Selected T9 phrase was committed but learning failed (missing captured code or dictionary write failure)")
                 }
                 if (it.t9) service.rimeEngine.clearQueuedT9Composition() else service.rimeEngine.clearQueuedComposition()
+                // 整段上屏了：辅助码的引导、小键盘、标签一起收，不等下一个键。
+                auxCode.reset()
                 withEditor {
                     discardPendingCandidateCommit()
                     service.keyboardViewModel.setCandidatePageExpanded(false)
@@ -4695,6 +4702,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 }
             } else {
                 // 引擎未产生 commit（选中后继续组句的多段场景）：刷新组合态
+                auxCode.onPartialChoice()
                 withEditor {
                     service.updateUI()
                 }

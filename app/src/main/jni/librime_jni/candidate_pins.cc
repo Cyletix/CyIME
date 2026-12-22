@@ -1,5 +1,6 @@
 #include "candidate_pins.h"
 #include "emoji_limit.h"
+#include "leading_aux.h"
 #include "sentence_block.h"
 #include <algorithm>
 #include <ctime>
@@ -402,8 +403,39 @@ class SentenceBlockTranslation : public Translation {
   bool source_at_current_ = false;
 };
 
-// Appended by the engine after every schema's own filters (engine.cc): the emoji limit for every menu, blocked
-// sentences moved down, then the pins of the code when it has any (a pin still wins over a block).
+// 辅助码「逐字筛选」（leading_aux.h）: only dictionary and user words and single characters whose first character fits.
+class LeadingAuxTranslation : public Translation {
+ public:
+  LeadingAuxTranslation(an<Translation> source, const leading_aux::Rule& rule) : source_(std::move(source)), rule_(rule) {
+    Settle();
+  }
+  bool Next() override {
+    if (exhausted()) return false;
+    source_->Next();
+    Settle();
+    return !exhausted();
+  }
+  an<Candidate> Peek() override { return exhausted() ? nullptr : source_->Peek(); }
+
+ private:
+  bool Keeps(const an<Candidate>& candidate) const {
+    if (!candidate || candidate->type() == "cyime_mixed" || ComposedSentence(candidate)) return false;
+    if (rule_.Allows(candidate->text())) return true;
+    // Traditional output shows 體 for the word 体 the tables list.
+    const auto genuine = Candidate::GetGenuineCandidate(candidate);
+    return genuine && rule_.Allows(genuine->text());
+  }
+  // Stays on the next candidate kept, so the source moves on only after the menu has taken it (see ExtraLimitTranslation).
+  void Settle() {
+    while (!source_->exhausted() && !Keeps(source_->Peek())) source_->Next();
+    if (source_->exhausted()) set_exhausted(true);
+  }
+  an<Translation> source_;
+  const leading_aux::Rule rule_;
+};
+
+// Appended by the engine after every schema's own filters (engine.cc): 辅助码「逐字筛选」 while it is typed, the emoji
+// limit for every menu, blocked sentences moved down, then the pins of the code when it has any (a pin still wins over a block).
 class PinFilter : public Filter {
  public:
   explicit PinFilter(const Ticket& ticket) : Filter(ticket) {}
@@ -413,8 +445,13 @@ class PinFilter : public Filter {
     blocked_.clear();
     input_.clear();
     code_.clear();
+    leading_ = false;
     if (!engine_ || !segment || !engine_->context()) return false;
     const auto& input = engine_->context()->composition().input();
+    if (const auto& aux = engine_->context()->get_property("cyime_aux"); !aux.empty()) {
+      leading_rule_.Read(aux);
+      leading_ = leading_rule_.Holds(engine_->context()->input());
+    }
     if (segment->end > segment->start && segment->end <= input.size()) {
       const auto code = NormalizeCode(input.substr(segment->start, segment->end - segment->start));
       pinned_ = PinsOf(code);
@@ -425,6 +462,7 @@ class PinFilter : public Filter {
   }
   an<Translation> Apply(an<Translation> translation, CandidateList*) override {
     if (!translation) return translation;
+    if (leading_) translation = New<LeadingAuxTranslation>(translation, leading_rule_);
     std::set<std::string> texts;
     bool pinned_emoji = false;
     for (const auto& pin : pinned_) {
@@ -442,6 +480,8 @@ class PinFilter : public Filter {
   std::set<std::string> blocked_;
   std::string input_;
   std::string code_;
+  leading_aux::Rule leading_rule_;
+  bool leading_ = false;
 };
 
 // Adds, moves (place changed) or removes the pin of `text` for `code` and saves. `place` -1 removes.

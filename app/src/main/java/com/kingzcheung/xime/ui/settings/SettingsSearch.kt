@@ -222,6 +222,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("数字键直接打声调", "$languages › 辅助码", SettingsRoutes.AuxCode, "实体键盘 电脑 九键 26键 14键 滑行 声调 1234 12345 67890 对称 数字 第几声 直接打声调", section = "声调辅助"),
         SettingsSearchEntry("分号键引导辅助码", "$languages › 辅助码", SettingsRoutes.AuxCode, "分号 分号引导 间接辅助码 引导键 全拼辅助码 双拼辅助码 xiao;ld xn;ld 不按辅", section = "引导入口"),
         SettingsSearchEntry("候选栏显示「辅」键", "$languages › 辅助码", SettingsRoutes.AuxCode, "辅键 辅按钮 候选栏辅键 隐藏辅键 关闭辅键 间接辅助 小键盘", section = "引导入口"),
+        SettingsSearchEntry("引导后筛哪个字", "$languages › 辅助码", SettingsRoutes.AuxCode, "辅助码模式 首字 第一个字 最后一个字 末字 逐字 旧版辅助码 筛字 间接辅助", section = "引导入口"),
         // 输入 › 键盘布局
         page("26 键", layouts, qwerty, "26键 全键盘 全拼 qwerty 中英混输"),
         page("九键与 14 键", layouts, nine, "九键 9键 14键 拂动 假名 触发距离 中英混输"),
