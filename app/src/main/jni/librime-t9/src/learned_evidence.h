@@ -107,10 +107,28 @@ inline double LearnedWeight(double dictionary_weight, double evidence, double pr
 
 // ln P(word) among the words of its letters (1. above). `code_sum` is the dictionary's summed P over the words of the
 // same letters (0: it has none), `code_prior` > 0. Never below LearnedWeight: a pick of the letters is also a use.
+inline double CodePickWorth(double code_sum, double code_prior, double prior_commits) {
+  return std::max(code_sum > 0 ? code_sum / code_prior : 0.0, 1.0 / prior_commits);
+}
 inline double LearnedCodeWeight(double dictionary_weight, double evidence, double code_sum, double code_prior,
                                 double prior_commits) {
-  const double per_pick = std::max(code_sum > 0 ? code_sum / code_prior : 0.0, 1.0 / prior_commits);
-  return AddEvidence(dictionary_weight, std::max(0.0, evidence) * per_pick);
+  return AddEvidence(dictionary_weight, std::max(0.0, evidence) * CodePickWorth(code_sum, code_prior, prior_commits));
+}
+
+// 6. (2026-12-22, GitHub #1262: words picked by typing them in full stayed far down when typed by their initials,
+// 炖汤 23rd for dt after three picks.) 1. counts a pick as a share of the words of the word's own code (dun tang),
+// which is right when those are the letters typed. Typed as initials (or by a fuzzy spelling) the letters read
+// every word of d- t-, and the pick was worth a tenth of 炖汤's few homophones against the whole of d- t-: nothing.
+// There the pick is worth a share of what the typed letters read, as on nine keys (4.): `letters_sum` is the
+// dictionary's summed P over the words the letters read at this length, in the same units as `weight` (the
+// spelling's credibility included), `worth` what one choice already added in those units (CodePickWorth times the
+// credibility). The weight is raised by what is missing, never lowered; spelt in full the two are the same and
+// nothing changes.
+inline double LettersPickWeight(double weight, double choices, double letters_sum, double code_prior, double worth) {
+  if (!(choices > 0) || !(code_prior > 0) || !(letters_sum > 0) || !std::isfinite(letters_sum)) return weight;
+  const double missing = choices * (letters_sum / code_prior - std::max(0.0, worth));
+  if (!(missing > 0)) return weight;
+  return std::isfinite(weight) ? AddEvidence(weight, missing) : std::log(missing);
 }
 
 // How much the evidence raised the word over what the dictionary alone gave it (>= 0, ln units): the share of the

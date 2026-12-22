@@ -13,6 +13,8 @@ using cyime::LearnedCodeWeight;
 using cyime::LearnedKeysScore;
 using cyime::LearnedTextBonus;
 using cyime::LearnedWeight;
+using cyime::CodePickWorth;
+using cyime::LettersPickWeight;
 
 namespace {
 // What the schemes set (SchemesTurnItOn checks the number).
@@ -147,6 +149,36 @@ TEST(LearnedEvidence, AFewPicksDoNotPassAClearlyMoreUsualWord) {
             LearnedCodeWeight(rare_weight, 17.0, code_sum, kCodePrior, kPrior));
 }
 
+// 6. (GitHub #1262): typed as initials (dt) the letters read every word of d- t-. Before, three picks of 炖汤 typed in
+// full were worth three tenths of its own homophones (dun tang) and it stayed 23rd for dt; now they are worth three
+// tenths of what dt reads. Spelt in full the two sums are the same and nothing changes; it never lowers a weight.
+TEST(LearnedEvidence, PicksCountAmongWhatInitialsRead) {
+  // The weights of rime_ice's base dictionary (count / 1e8): 炖汤 10386, 冬天 664170.
+  const double abbreviation = std::log(0.5) * 2;            // two syllables typed as initials
+  const double code_sum = 1.1e-4;                            // 炖汤 and its homophones
+  const double word = std::log(1.0386e-4);                   // 炖汤 itself
+  const double letters_sum = 0.05 * std::exp(abbreviation);  // every word of d- t-, as the list of dt has them
+  const double usual = std::log(6.6417e-3) + abbreviation;   // 冬天, 13 % of them
+  const double worth = CodePickWorth(code_sum, kCodePrior, kPrior) * std::exp(abbreviation);
+  const double before = LearnedCodeWeight(word, 2.9, code_sum, kCodePrior, kPrior) + abbreviation;
+  EXPECT_LT(before, usual) << "three picks did nothing for the initials";
+  const double after = LettersPickWeight(before, 2.9, letters_sum, kCodePrior, worth);
+  EXPECT_GT(after, usual) << "three picks pass a word that is 13 % of the initials";
+  EXPECT_LT(LettersPickWeight(before, 2.9, letters_sum, kCodePrior, worth), std::log(0.4 * letters_sum))
+      << "and not one that is 40 % of them (怎么 for zm)";
+  // Spelt in full: the letters read the word's own code, nothing is missing.
+  const double spelt = LearnedCodeWeight(word, 2.9, code_sum, kCodePrior, kPrior);
+  EXPECT_DOUBLE_EQ(LettersPickWeight(spelt, 2.9, code_sum, kCodePrior, CodePickWorth(code_sum, kCodePrior, kPrior)), spelt);
+  // Never lower, nothing without choices or a sum.
+  EXPECT_DOUBLE_EQ(LettersPickWeight(before, 2.9, letters_sum / 1000, kCodePrior, worth), before);
+  EXPECT_DOUBLE_EQ(LettersPickWeight(before, 0.0, letters_sum, kCodePrior, worth), before);
+  EXPECT_DOUBLE_EQ(LettersPickWeight(before, 2.9, 0.0, kCodePrior, worth), before);
+  EXPECT_DOUBLE_EQ(LettersPickWeight(kNone, 1.0, 0.1, kCodePrior, 0.0), std::log(0.01));
+  // More picks, more weight; it stays below what the choices alone could reach (a share of the letters).
+  EXPECT_LT(LettersPickWeight(before, 1.0, letters_sum, kCodePrior, worth),
+            LettersPickWeight(before, 2.9, letters_sum, kCodePrior, worth));
+}
+
 #ifdef CYIME_RIME_PATCH
 namespace {
 std::string ReadAll(const std::string& path) {
@@ -214,6 +246,8 @@ TEST(LearnedEvidence, RimePatchUsesTheRule) {
         << path << ": the words of one set of keys go by the long-run use again, which only grows (9443)";
     EXPECT_NE(patch.find("user_dict_->YieldOthers("), std::string::npos)
         << path << ": a choice no longer counts against the other learned words of its keys";
+    EXPECT_NE(patch.find("cyime::LettersPickWeight(entry.weight, entry.choices, letters_sum,"), std::string::npos)
+        << path << ": a word typed as initials counts its picks against its own homophones only again (#1262)";
   }
 }
 
