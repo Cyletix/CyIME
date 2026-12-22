@@ -35,7 +35,7 @@ object KeySoundLoudness {
     /** 冲击特别尖的录音最多把尖峰压下这么多，再多会听出失真，宁可轻一点。 */
     private const val MAX_LIMIT_DB = 6.0
     /** 最多放大这么多，几乎没声音的录音不至于放大成一片底噪。 */
-    private const val MAX_BOOST_DB = 32.0
+    private const val MAX_BOOST_DB = 42.0
     private const val TOLERANCE_DB = 0.05
 
     private const val BAND_Q = 4.3
