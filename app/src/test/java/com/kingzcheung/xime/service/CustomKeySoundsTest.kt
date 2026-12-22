@@ -1,0 +1,193 @@
+package com.kingzcheung.xime.service
+
+import com.kingzcheung.xime.settings.BackupManager
+import com.kingzcheung.xime.settings.BackupPreferenceStore
+import com.kingzcheung.xime.settings.BackupRestoreTransaction
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.log10
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+class CustomKeySoundsTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun makeStereoPcm16Wav(left: FloatArray, right: FloatArray, sampleRate: Int = 48_000): ByteArray {
+        val frames = minOf(left.size, right.size)
+        val dataBytes = frames * 4
+        val out = ByteArrayOutputStream(44 + dataBytes)
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray(Charsets.US_ASCII))
+        header.putInt(36 + dataBytes)
+        header.put("WAVE".toByteArray(Charsets.US_ASCII))
+        header.put("fmt ".toByteArray(Charsets.US_ASCII))
+        header.putInt(16)
+        header.putShort(1)
+        header.putShort(2)
+        header.putInt(sampleRate)
+        header.putInt(sampleRate * 4)
+        header.putShort(4)
+        header.putShort(16)
+        header.put("data".toByteArray(Charsets.US_ASCII))
+        header.putInt(dataBytes)
+        out.write(header.array())
+        val pcm = ByteBuffer.allocate(dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+        for (i in 0 until frames) {
+            pcm.putShort((left[i] * 32767f).roundToInt().coerceIn(-32768, 32767).toShort())
+            pcm.putShort((right[i] * 32767f).roundToInt().coerceIn(-32768, 32767).toShort())
+        }
+        out.write(pcm.array())
+        return out.toByteArray()
+    }
+
+    private fun synthClickStroke(
+        out: FloatArray,
+        fs: Int,
+        startSec: Double,
+        dtReleaseMs: Double,
+        freqHz: Double,
+        pressAmp: Double,
+        releaseAmp: Double,
+    ) {
+        fun addBurst(atSec: Double, amp: Double, f: Double) {
+            val s0 = (atSec * fs).roundToInt()
+            val len = (0.018 * fs).roundToInt()
+            for (i in 0 until len) {
+                val idx = s0 + i
+                if (idx !in out.indices) break
+                val t = i.toDouble() / fs
+                val env = exp(-t / 0.0038)
+                out[idx] += (amp * env * (0.75 * sin(2.0 * PI * f * t) + 0.25 * sin(2.0 * PI * f * 1.65 * t))).toFloat()
+            }
+        }
+        addBurst(startSec, pressAmp, freqHz)
+        addBurst(startSec + dtReleaseMs / 1000.0, releaseAmp, freqHz * 1.05)
+    }
+
+    @Test fun `stereo recording with inactive secondary mic selects active channel without 6dB loss`() {
+        val fs = 48_000
+        val left = FloatArray(fs / 2)
+        val right = FloatArray(fs / 2) { 0.0005f * sin(2.0 * PI * 300.0 * it / fs).toFloat() } // -66 dBFS dead mic
+        synthClickStroke(left, fs, startSec = 0.12, dtReleaseMs = 60.0, freqHz = 2100.0, pressAmp = 0.20, releaseAmp = 0.18)
+
+        val wav = makeStereoPcm16Wav(left, right, fs)
+        val decoded = CustomKeySounds.decodeWavStreamToCleanMono44k(wav.inputStream())
+        assertNotNull(decoded)
+        val peak = decoded!!.maxOf { abs(it) }
+        // 若被错误混音 (L+R)/2，峰值会掉到 ~0.10；选左声道则保持 ~0.19~0.20
+        assertTrue("expected active channel peak ~0.19, got $peak", peak > 0.16f)
+    }
+
+    @Test fun `single stroke processor trims silence keeps press and release and calibrates loudness`() {
+        val fs = CustomKeySounds.TARGET_SR
+        val raw = FloatArray((1.4 * fs).roundToInt()) { i ->
+            // -56 dBFS 模拟房间底噪
+            (0.0015 * sin(2.0 * PI * 190.0 * i / fs)).toFloat()
+        }
+        synthClickStroke(raw, fs, startSec = 0.48, dtReleaseMs = 62.0, freqHz = 2050.0, pressAmp = 0.08, releaseAmp = 0.07)
+
+        val processed = CustomKeySounds.processSingleClip(raw)
+        val durMs = processed.size * 1000.0 / fs
+        assertTrue("duration=$durMs ms should trim 1.4s silence yet keep press+release", durMs in 115.0..160.0)
+
+        val peakDb = 20.0 * log10(processed.maxOf { abs(it) }.toDouble().coerceAtLeast(1e-12))
+        assertTrue("peakDb=$peakDb should be audible and <= -1 dBFS", peakDb in -12.0..-0.95)
+
+        val yk = CustomKeySounds.kWeight(processed, fs)
+        val k50 = CustomKeySounds.maxWindowLufs(yk, fs, 50.0)
+        val k10 = CustomKeySounds.maxWindowLufs(yk, fs, 10.0)
+        assertEquals(-24.55, k50, 0.4)
+        assertTrue("K10=$k10 should align with built-in key loudness", k10 in -18.5..-17.1)
+    }
+
+    @Test fun `multi stroke recording auto extracts 4 distinct slots by acoustic profile`() {
+        val fs = CustomKeySounds.TARGET_SR
+        val raw = FloatArray((3.2 * fs).roundToInt())
+        // 4 个声学特征不同的击键 + 最末尾 80 ms 停止录音触屏杂音
+        synthClickStroke(raw, fs, startSec = 0.45, dtReleaseMs = 60.0, freqHz = 2400.0, pressAmp = 0.16, releaseAmp = 0.15) // 清脆 1u
+        synthClickStroke(raw, fs, startSec = 0.95, dtReleaseMs = 64.0, freqHz = 560.0, pressAmp = 0.18, releaseAmp = 0.17)  // 低沉空格
+        synthClickStroke(raw, fs, startSec = 1.45, dtReleaseMs = 56.0, freqHz = 950.0, pressAmp = 0.17, releaseAmp = 0.16)  // 次低沉回车
+        synthClickStroke(raw, fs, startSec = 1.95, dtReleaseMs = 55.0, freqHz = 1850.0, pressAmp = 0.21, releaseAmp = 0.13) // 强起音删除
+        synthClickStroke(raw, fs, startSec = 3.12, dtReleaseMs = 25.0, freqHz = 400.0, pressAmp = 0.12, releaseAmp = 0.04)  // 尾部停录触碰
+
+        val pack = CustomKeySounds.extractPackFromMono44k(raw)
+        assertEquals(KeySoundSlot.entries.toSet(), pack.keys)
+        for ((slot, clip) in pack) {
+            val durMs = clip.size * 1000.0 / fs
+            assertTrue("$slot dur=$durMs", durMs in 110.0..155.0)
+            val yk = CustomKeySounds.kWeight(clip, fs)
+            val k10 = CustomKeySounds.maxWindowLufs(yk, fs, 10.0)
+            assertTrue("$slot K10=$k10", k10 in -18.6..-17.1)
+        }
+    }
+
+    @Test fun `local backup exports and atomically restores custom key sounds and rejects invalid wav`() {
+        val srcFiles = tmp.newFolder("src")
+        val soundDir = CustomKeySounds.dir(srcFiles).apply { mkdirs() }
+        val clip = FloatArray(4410) { i -> (0.2 * sin(2.0 * PI * 1000.0 * i / 44100.0)).toFloat() }
+        File(soundDir, "standard.wav").writeBytes(CustomKeySounds.encodePcm16MonoWav(clip))
+        File(soundDir, "meta.json").writeText("""{"standard":{"name":"fox.m4a","durationMs":100}}""")
+
+        val exported = BackupManager.localBackupFiles(srcFiles, includePersonal = false)
+        val entryNames = exported.map { it.first }.toSet()
+        assertTrue("_xime_backup/key_sounds/standard.wav" in entryNames)
+        assertTrue("_xime_backup/key_sounds/meta.json" in entryNames)
+
+        val settings = mutableMapOf("kime_settings" to """{"key_sound_style":{"t":"s","v":"custom"}}""")
+        val store = object : BackupPreferenceStore {
+            override fun validate(json: ByteArray) { BackupManager.parsePrefs(json) }
+            override fun snapshot(name: String) = (settings[name] ?: "{}").toByteArray()
+            override fun restore(name: String, json: ByteArray, replace: Boolean, replaceKeyPrefs: Boolean) {
+                settings[name] = json.decodeToString()
+            }
+        }
+
+        val zipBytes = ByteArrayOutputStream().also { bos ->
+            ZipOutputStream(bos).use { zos ->
+                zos.putNextEntry(ZipEntry("_xime_backup/settings.json"))
+                zos.write(settings.getValue("kime_settings").toByteArray())
+                zos.closeEntry()
+                for ((entryName, file) in exported) {
+                    zos.putNextEntry(ZipEntry(entryName))
+                    zos.write(file.readBytes())
+                    zos.closeEntry()
+                }
+            }
+        }.toByteArray()
+
+        val dstFiles = tmp.newFolder("dst")
+        assertTrue(BackupRestoreTransaction.restore(dstFiles, store, zipBytes).isSuccess)
+        val restoredStatus = CustomKeySounds.readStatus(dstFiles)
+        assertEquals("fox.m4a", restoredStatus[KeySoundSlot.STANDARD]?.sourceName)
+        assertEquals(100, restoredStatus[KeySoundSlot.STANDARD]?.durationMs)
+
+        // 坏 WAV 条目整包拒绝，不覆盖已有自定义音效
+        val badZip = ByteArrayOutputStream().also { bos ->
+            ZipOutputStream(bos).use { zos ->
+                zos.putNextEntry(ZipEntry("_xime_backup/settings.json"))
+                zos.write(settings.getValue("kime_settings").toByteArray())
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("_xime_backup/key_sounds/standard.wav"))
+                zos.write("NOT_A_WAV_FILE_AT_ALL_123456789012345678901234567890".toByteArray())
+                zos.closeEntry()
+            }
+        }.toByteArray()
+        assertTrue(BackupRestoreTransaction.restore(dstFiles, store, badZip).isFailure)
+        assertFalse(dstFiles.listFiles().orEmpty().any { it.name.startsWith(".restore-") })
+        assertEquals("fox.m4a", CustomKeySounds.readStatus(dstFiles)[KeySoundSlot.STANDARD]?.sourceName)
+    }
+}

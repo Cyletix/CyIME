@@ -102,6 +102,25 @@ class ClipboardRelayTest {
         assertNull(RelaySync(store, key, group, pc, seen = mine.seen).poll())
     }
 
+    @Test fun `a round cut short while reading is read again`() = runBlocking {
+        val tablet = UUID.randomUUID().toString()
+        val store = MemoryStore()
+        val now = System.currentTimeMillis()
+        store.put(pc, RelayEnvelope.seal(key, group, pc, RelayItem.fromText("电脑复制的", now, "电脑")))
+        store.put(tablet, RelayEnvelope.seal(key, group, tablet, RelayItem.fromText("平板更早的", now - 1_000, "平板")))
+        var cut = true
+        val sync = RelaySync(object : RelayStore by store {
+            override suspend fun get(deviceId: String): ByteArray? {
+                if (cut && deviceId == tablet) throw kotlinx.coroutines.CancellationException("keyboard hidden")
+                return store.get(deviceId)
+            }
+        }, key, group, phone)
+        assertTrue(runCatching { sync.poll() }.isFailure)
+        cut = false
+        assertEquals("电脑复制的", sync.poll()?.text)
+        assertNull(sync.poll())
+    }
+
     @Test fun `sync code round trips and matches the Windows form`() {
         val code = RelayCode(group, key, "https://dav.jianguoyun.com/dav/我的 文件夹/")
         val text = code.toString()
