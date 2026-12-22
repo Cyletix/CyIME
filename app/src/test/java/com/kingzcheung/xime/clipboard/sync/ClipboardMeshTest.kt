@@ -39,10 +39,9 @@ class ClipboardMeshTest {
     }
 
     @Test fun catchingUpReadsEveryDeviceAndKeepsTheNewest() = runBlocking {
-        ClipboardClock.noteLocal(ClipboardProfile.fromText(unique("手机原有")).hash, 1)
+        val now = ClipboardClock.noteLocal(ClipboardProfile.fromText(unique("手机原有")).hash, 0)
         val fromComputer = unique("电脑的")
         val fromTablet = unique("平板的")
-        val now = System.currentTimeMillis()
         val transport = WindowsSecureTransport({ peer, path, body, _, _ ->
             assertEquals("/api/clipboard", path); assertNull(body)
             if (peer.id == computer.id) 200 to json(fromComputer, now + 1_000) else 200 to json(fromTablet, now + 2_000)
@@ -72,8 +71,10 @@ class ClipboardMeshTest {
     }
 
     /** 剪贴板在内存里；[transport] 按电脑的规矩答：带着它手头这条的 ETag 来就答 304。 */
-    private inner class Phone(text: String, stamp: Long) {
+    private inner class Phone(text: String) {
         var clip = SyncClipboardSnapshot(unique("手机原有"), 1)
+        /** 比手机手头那条新。ClipboardClock 是全程共用的，写死成将来的时间会让别的测试收不到。 */
+        private val stamp = ClipboardClock.noteLocal(ClipboardProfile.fromText(clip.text!!).hash, 0) + 10
         var failWrites = false
         val transport = WindowsSecureTransport({ _, _, _, _, etag ->
             if (etag == ClipboardProfile.fromText(text).hash) 304 to null else 200 to json(text, stamp)
@@ -86,12 +87,11 @@ class ClipboardMeshTest {
                 return true
             }
         }, { 0L })
-        init { ClipboardClock.noteLocal(ClipboardProfile.fromText(clip.text!!).hash, 1) }
     }
 
     @Test fun aCopyPulledWhileTheKeyboardClosesArrivesNextTime() = runBlocking {
         val copied = unique("电脑复制的")
-        val phone = Phone(copied, System.currentTimeMillis() + 120_000)
+        val phone = Phone(copied)
         var asked = 0
         phone.session.pump { asked++ == 0 } // 问的时候键盘开着，答回来时已经收起。
         assertNotEquals("nothing is written once the keyboard is hidden", copied, phone.clip.text)
@@ -102,7 +102,7 @@ class ClipboardMeshTest {
 
     @Test fun aCopyThatCouldNotBeWrittenIsOfferedAgain() = runBlocking {
         val copied = unique("电脑复制的")
-        val phone = Phone(copied, System.currentTimeMillis() + 180_000)
+        val phone = Phone(copied)
         phone.failWrites = true
         phone.session.pump { true }
         phone.failWrites = false
@@ -112,7 +112,7 @@ class ClipboardMeshTest {
 
     @Test fun aPushedCopyCountsAsReceivedOnlyOnceWritten() {
         val hash = ClipboardProfile.fromText(unique("电脑推来的")).hash
-        val stamp = System.currentTimeMillis() + 240_000
+        val stamp = ClipboardClock.noteLocal(ClipboardProfile.fromText(unique("手机原有")).hash, 0) + 10
         assertTrue(runCatching { ClipboardClock.receive(hash, stamp) { throw IllegalStateException("clipboard busy") } }.isFailure)
         var writes = 0
         assertTrue("the retry is written", ClipboardClock.receive(hash, stamp) { writes++ })
