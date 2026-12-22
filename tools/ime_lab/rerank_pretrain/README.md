@@ -15,6 +15,11 @@
 
 **不用的**：Nova 评测（nova-ime/nova-eval）的 23 个领域的来源一个都不用（LCCC、KdConv、OpenSubtitles、CSDN、SegmentFault、CSL、SophonPlus 的三份评论/微博、cMedQA、CAIL2018、THUCNews、webnovel-chinese、ChineseWebText 2.0、chinese-fineweb-edu、LEMON、CSCD-NS）。另外任何文档只要和 Nova 的一句话或它的上文有连续 8 个字相同，整篇丢掉。不用任何人的私人数据。
 
+## 两条线
+
+- `rerank-pretrain.yml` + `request.json`：17 MB 那档（`t9_rerank-dr5-pro`，6 层 384 宽，现在完整包里的）。
+- `rerank-pretrain-r6.yml` + `request-r6.json`：34 MB 那档（`t9_rerank-r6-pro`，8 层 512 宽）。Nova 前 1387 句离线比：不训时 34 MB 那档挑对 882 句，17 MB 那档 836 句，所以两档都训。文件名前面带 `r6-`。
+
 ## 怎么开、怎么停
 
 - 开：改 `request.json`（`round`、`start`）推送到本分支。`start` 是 `base`（原模型）或某一轮的文件 `round-N.pt`。

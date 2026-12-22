@@ -1,0 +1,13 @@
+{
+  "round": 1,
+  "start": "base",
+  "base_model": "t9_rerank-r6-pro.onnx",
+  "track": "r6-",
+  "workers": 6,
+  "minutes": 300,
+  "lr": 7e-5,
+  "kl": 0.2,
+  "chars_per_worker": 20000000,
+  "continue": true,
+  "max_round": 40
+}

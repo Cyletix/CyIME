@@ -80,7 +80,7 @@ jobs:
           pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q --break-system-packages onnx onnxruntime numpy
           mkdir -p "$RERANK_DIR"
-          curl -fsSL -o "$RERANK_DIR/t9_rerank.onnx" https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-dr5-pro.onnx
+          curl -fsSL -o "$RERANK_DIR/t9_rerank.onnx" https://github.com/Cyletix/CyIME/releases/download/models/$(python3 -c "import json; print(json.load(open('$REQ')).get('base_model','t9_rerank-dr5-pro.onnx'))")
           curl -fsSL -o "$RERANK_DIR/t9_rerank.vocab" https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-v1.vocab
           gunzip /home/runner/data${{ matrix.worker }}.json.gz
       - name: train
@@ -116,19 +116,20 @@ jobs:
           pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q --break-system-packages onnx onnxruntime numpy
           mkdir -p "$RERANK_DIR"
-          curl -fsSL -o "$RERANK_DIR/t9_rerank.onnx" https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-dr5-pro.onnx
+          curl -fsSL -o "$RERANK_DIR/t9_rerank.onnx" https://github.com/Cyletix/CyIME/releases/download/models/$(python3 -c "import json; print(json.load(open('$REQ')).get('base_model','t9_rerank-dr5-pro.onnx'))")
           curl -fsSL -o "$RERANK_DIR/t9_rerank.vocab" https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-v1.vocab
           T=tools/ime_lab/rerank_pretrain; R=${{ needs.plan.outputs.round }}
           ls -l /home/runner/w
           python3 $T/merge.py /home/runner/round.pt "$(ls /home/runner/w/val*.json | paste -sd,)" /home/runner/w/w*.pt
           python3 tools/ime_lab/rerank_ft/export.py /home/runner/round.pt /home/runner/round.onnx
-          python3 $T/rel.py put round-$R.pt /home/runner/round.pt
-          python3 $T/rel.py put round-$R.onnx /home/runner/round.onnx
+          P=$(python3 -c "import json; print(json.load(open('$REQ')).get('track',''))")
+          python3 $T/rel.py put ${P}round-$R.pt /home/runner/round.pt
+          python3 $T/rel.py put ${P}round-$R.onnx /home/runner/round.onnx
           sha256sum /home/runner/round.onnx
       - run: |
           R=${{ needs.plan.outputs.round }}
           read cont maxr < <(python3 -c "import json; r=json.load(open('$REQ')); print(int(bool(r.get('continue'))), r.get('max_round', 1))")
           if [ "$cont" = 1 ] && [ "$R" -lt "$maxr" ]; then
-            gh workflow run rerank-pretrain.yml --ref "$GITHUB_REF_NAME" -f round=$((R+1)) -f start=round-$R.pt
+            gh workflow run rerank-pretrain.yml --ref "$GITHUB_REF_NAME" -f round=$((R+1)) -f start=$(python3 -c "import json; print(json.load(open('$REQ')).get('track',''))")round-$R.pt
             echo "next round $((R+1)) started"
           else echo "stopped after round $R"; fi
