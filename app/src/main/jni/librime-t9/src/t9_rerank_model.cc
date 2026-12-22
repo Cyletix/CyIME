@@ -10,6 +10,7 @@
 #include <limits>
 #include <map>
 #include <mutex>
+#include <system_error>
 #include <thread>
 #include <unordered_map>
 #include <utility>
@@ -19,6 +20,9 @@
 #else
 #include <fcntl.h>
 #include <sys/mman.h>
+#if defined(__linux__)
+#include <sys/resource.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -310,12 +314,17 @@ const Kernel& TheKernel() { static const Kernel kernel = BestKernel(); return ke
 struct Scale { float step = 0; int32_t zero = 0; };
 
 Scale Quantize(const float* x, size_t n, int8_t* out) {
-  F8 low{}, high{};
-  for (size_t i = 0; i < n; i += 8) { const F8 v = Eight(x + i); low = Min(low, v); high = Max(high, v); }
+  F8 low{}, high{}, odd{};
+  for (size_t i = 0; i < n; i += 8) { const F8 v = Eight(x + i); low = Min(low, v); high = Max(high, v); odd += v - v; }
   float a = 0, b = 0;
   for (int k = 0; k < 8; ++k) { a = std::min(a, low[k]); b = std::max(b, high[k]); }
   Scale s;
-  if (!(b - a > 0) || !std::isfinite(b - a)) { std::memset(out, 0, n); return s; }
+  if (!(b - a > 0) || !std::isfinite(b - a) || !std::isfinite(Total(odd))) {
+    std::memset(out, 0, n);
+    // What is no number stays none all the way to the score, and the caller leaves such a score out.
+    if (!std::isfinite(b - a) || !std::isfinite(Total(odd))) s.step = std::numeric_limits<float>::quiet_NaN();
+    return s;
+  }
   s.step = (b - a) / 254.0f;
   const float zero = std::nearbyint(-127.0f - a / s.step);
   s.zero = static_cast<int32_t>(zero);
@@ -330,60 +339,100 @@ Scale Quantize(const float* x, size_t n, int8_t* out) {
 }
 
 // ---- Two threads for one matrix, as ONNX Runtime had. ----
-// Both take the next piece until none is left, so a slow core holds the other one up by one piece at most. The helper
-// waits a moment for the next matrix before it sleeps: there is one every few hundred microseconds while a model runs.
+// Both take the next piece until none is left. The helper joins a matrix only while it is open; when the caller runs out
+// of pieces and nobody joined, it goes on at once, so it never waits for a thread that has not come to run, only for a
+// piece under way. The helper waits a moment for the next matrix before it sleeps: there is one every few hundred
+// microseconds while a model runs. The nine-key worker runs at a lower priority than the input thread: the helper takes
+// the priority of the one it helps, and where the system does not allow that, the caller works alone.
+int Niceness() {
+#if defined(__linux__)
+  return getpriority(PRIO_PROCESS, 0);  // on Linux: of the calling thread
+#else
+  return 0;
+#endif
+}
+
 class Pair {
  public:
-  Pair() : helper_([this] { Work(); }) {}
+  Pair() : nice_(Niceness()), wanted_(nice_.load()), refused_(kNone), helper_([this] { Work(); }) {}
   ~Pair() {
     { std::lock_guard<std::mutex> lock(mutex_); stop_ = true; }
     wake_.notify_one();
     helper_.join();
   }
+  // How the caller of the runs that follow runs.
+  void For(int niceness) { wanted_.store(niceness, std::memory_order_relaxed); }
+
   template <class Piece>
   void Run(size_t pieces, const Piece& piece) {
+    // Nobody reads these now: the round before is closed or done.
     call_ = [](const void* p, size_t i) { (*static_cast<const Piece*>(p))(i); };
     piece_ = &piece;
     pieces_ = pieces;
     next_.store(0, std::memory_order_relaxed);
-    const uint32_t round = round_.load(std::memory_order_relaxed) + 1;
-    round_.store(round, std::memory_order_seq_cst);
+    const uint32_t round = ++round_ << 2;
+    uint32_t state = round | kOpen;
+    state_.store(state, std::memory_order_seq_cst);
     if (asleep_.load(std::memory_order_seq_cst)) {
       { std::lock_guard<std::mutex> lock(mutex_); }
       wake_.notify_one();
     }
     Take();
-    // The helper may not have woken up yet: then it finds nothing left and only says so.
-    while (done_.load(std::memory_order_acquire) != round) std::this_thread::yield();
+    if (state_.compare_exchange_strong(state, round | kClosed, std::memory_order_acq_rel)) return;
+    while (state_.load(std::memory_order_acquire) != (round | kDone)) std::this_thread::yield();
   }
 
  private:
+  enum : uint32_t { kOpen = 0, kJoined = 1, kClosed = 2, kDone = 3 };
+  static constexpr int kNone = 1000;
   void Take() {
     for (size_t i; (i = next_.fetch_add(1, std::memory_order_relaxed)) < pieces_;) call_(piece_, i);
   }
+  static bool Open(uint32_t state) { return state != 0 && (state & 3) == kOpen; }
+  // Whether the helper runs as the caller does.
+  bool Fits() {
+    const int wanted = wanted_.load(std::memory_order_relaxed);
+#if defined(__linux__)
+    if (nice_.load(std::memory_order_relaxed) != wanted && refused_ != wanted) {
+      setpriority(PRIO_PROCESS, 0, wanted);
+      nice_.store(Niceness(), std::memory_order_relaxed);
+      if (nice_.load(std::memory_order_relaxed) > wanted) refused_ = wanted;
+    }
+#endif
+    return nice_.load(std::memory_order_relaxed) <= wanted;
+  }
   void Work() {
-    uint32_t seen = 0;
     while (true) {
       const auto since = std::chrono::steady_clock::now();
-      while (round_.load(std::memory_order_acquire) == seen) {
+      uint32_t state;
+      while (!Open(state = state_.load(std::memory_order_acquire)) || !Fits()) {
         if (std::chrono::steady_clock::now() - since < std::chrono::microseconds(150)) { std::this_thread::yield(); continue; }
         std::unique_lock<std::mutex> lock(mutex_);
         asleep_.store(true, std::memory_order_seq_cst);
-        wake_.wait(lock, [&] { return stop_ || round_.load(std::memory_order_seq_cst) != seen; });
+        // A matrix left alone (Fits) is not waited for again: the next one is.
+        const uint32_t left = Open(state) ? state : 0;
+        wake_.wait(lock, [&] {
+          const uint32_t now = state_.load(std::memory_order_seq_cst);
+          return stop_ || (Open(now) && now != left);
+        });
         asleep_.store(false, std::memory_order_seq_cst);
         if (stop_) return;
       }
-      seen = round_.load(std::memory_order_acquire);
+      const uint32_t round = state & ~3u;
+      if (!state_.compare_exchange_strong(state, round | kJoined, std::memory_order_acq_rel)) continue;
       Take();
-      done_.store(seen, std::memory_order_release);
+      state_.store(round | kDone, std::memory_order_release);
     }
   }
   void (*call_)(const void*, size_t) = nullptr;
   const void* piece_ = nullptr;
   size_t pieces_ = 0;
+  uint32_t round_ = 0;
   std::atomic<size_t> next_{0};
-  std::atomic<uint32_t> round_{0}, done_{0};
+  std::atomic<uint32_t> state_{0};
   std::atomic<bool> asleep_{false};
+  std::atomic<int> nice_, wanted_;
+  int refused_;
   std::mutex mutex_;
   std::condition_variable wake_;
   bool stop_ = false;
@@ -498,6 +547,11 @@ class Weights {
       if (model.number == 7 && model.kind == 2 && !Graph(model.bytes)) return false;
     return !model.bad() && !tensors_.empty();
   }
+  bool usual_norms() const { return usual_norms_; }
+  std::vector<uint64_t> Input(const char* name) const {
+    const auto it = inputs_.find(name);
+    return it == inputs_.end() ? std::vector<uint64_t>() : it->second;
+  }
   size_t Operations(const char* name) const { const auto it = operations_.find(name); return it == operations_.end() ? 0 : it->second; }
   const Tensor* Get(const std::string& name) const { const auto it = tensors_.find(name); return it == tensors_.end() ? nullptr : &it->second; }
   std::string Named(const std::string& begin, const std::string& end) const {
@@ -540,9 +594,51 @@ class Weights {
       if (f.kind != 2) continue;
       if (f.number == 1) {
         Fields node(f.bytes);
-        while (node.Next())
-          if (node.number == 4 && node.kind == 2) ++operations_[Text(node.bytes)];
+        std::string operation;
+        float epsilon = 1e-5f;
+        uint64_t axis = ~uint64_t{0};  // -1
+        while (node.Next()) {
+          if (node.number == 4 && node.kind == 2) operation = Text(node.bytes);
+          if (node.number != 5 || node.kind != 2) continue;
+          Fields field(node.bytes);
+          std::string name;
+          Span number;
+          uint64_t whole = 0;
+          while (field.Next()) {
+            if (field.number == 1 && field.kind == 2) name = Text(field.bytes);
+            else if (field.number == 2 && field.kind == 5) number = field.bytes;
+            else if (field.number == 3 && field.kind == 0) whole = field.value;
+          }
+          if (field.bad()) return false;
+          if (name == "epsilon" && number.size == 4) std::memcpy(&epsilon, number.at, 4);
+          if (name == "axis") axis = whole;
+        }
         if (node.bad()) return false;
+        ++operations_[operation];
+        if (operation == "LayerNormalization" && (epsilon != 1e-5f || axis != ~uint64_t{0})) usual_norms_ = false;
+      } else if (f.number == 11) {  // an input: its name and its shape, 0 where the shape is open
+        std::string name;
+        std::vector<uint64_t> shape;
+        const auto inside = [](Span in, uint32_t number, const auto& each) {
+          Fields field(in);
+          while (field.Next()) if (field.number == number && field.kind == 2) each(field.bytes);
+          return !field.bad();
+        };
+        bool good = inside(f.bytes, 1, [&](Span s) { name = Text(s); });
+        good = good && inside(f.bytes, 2, [&](Span type) {
+          good = good && inside(type, 1, [&](Span tensor) {
+            good = good && inside(tensor, 2, [&](Span dims) {
+              good = good && inside(dims, 1, [&](Span dim) {
+                Fields field(dim);
+                uint64_t value = 0;
+                while (field.Next()) if (field.number == 1 && field.kind == 0) value = field.value;
+                shape.push_back(value);
+              });
+            });
+          });
+        });
+        if (!good) return false;
+        inputs_[name] = shape;
       } else if (f.number == 5) {
         Tensor t;
         std::string name;
@@ -571,6 +667,8 @@ class Weights {
   }
   std::unordered_map<std::string, Tensor> tensors_;
   std::unordered_map<std::string, size_t> operations_;
+  std::unordered_map<std::string, std::vector<uint64_t>> inputs_;
+  bool usual_norms_ = true;
 };
 
 }  // namespace
@@ -583,19 +681,22 @@ struct RerankModel::Matrix {
   std::vector<float> bias;
 
   // From a table input x output.
-  void Pack(const ByteTable& w, size_t inputs, size_t outputs) {
+  // False when a weight does not fit the kernels (uint8 tables far off the middle).
+  bool Pack(const ByteTable& w, size_t inputs, size_t outputs) {
     in = inputs; out = outputs; scale = w.scale;
     weight.resize(in * out);
     std::vector<int32_t> sums(out, 0);
     const size_t group = TheKernel().group;
     for (size_t i = 0; i < in; ++i)
       for (size_t o = 0; o < out; ++o) {
-        const int v = std::max(-127, std::min(127, w[i * out + o]));
+        const int v = std::max(-127, w[i * out + o]);  // -128 is one step off
+        if (v > 127 || w[i * out + o] < -128) return false;
         weight[(o / kOuts) * kOuts * in + (i / group) * group * kOuts + (o % kOuts) * group + i % group] = static_cast<int8_t>(v);
         sums[o] += v;
       }
     sum.assign(sums.begin(), sums.end());
     if (bias.empty()) bias.assign(out, 0.0f);
+    return true;
   }
 
   // use(output, row, numbers): eight outputs of a row at a time. Pieces of kPiece outputs, by both hands when it is
@@ -636,6 +737,7 @@ struct RerankModel::Layer {
 // The characters read, each after the one it follows. Later ones may share a beginning.
 struct RerankModel::Tree {
   std::unique_ptr<Pair> pair;
+  bool alone = false;  // no thread was to be had: not asked for again
   struct Node {
     int32_t parent = -1, token = 0, place = 0;
     bool wanted = false, weighed = false;
@@ -662,9 +764,11 @@ struct RerankModel::Tree {
 RerankModel::RerankModel() : tree_(new Tree) {}
 RerankModel::~RerankModel() = default;
 void RerankModel::Forget() {
-  auto pair = std::move(tree_->pair);
-  *tree_ = Tree();
-  tree_->pair = std::move(pair);
+  // Without a throw: Score calls this to leave nothing half read behind.
+  tree_->nodes.clear();
+  tree_->after.clear();
+  std::vector<float>().swap(tree_->seen);
+  std::vector<int8_t>().swap(tree_->end);
 }
 
 std::unique_ptr<RerankModel> RerankModel::Load(const std::string& onnx_file) {
@@ -686,8 +790,11 @@ std::unique_ptr<RerankModel> RerankModel::Load(const std::string& onnx_file) {
   if (layers < 1 || layers > 48 || w.Operations("LayerNormalization") != 2 * layers + 1 || w.Operations("Erf") != layers ||
       w.Operations("Softmax") != layers || w.Operations("LogSoftmax") != 1 || w.Operations("MatMulInteger") != 4 * layers + 1 ||
       w.Operations("MatMul") != 2 * layers || w.Operations("Tanh") || w.Operations("Relu") || w.Operations("Sigmoid") ||
-      w.Operations("Gemm") || w.Operations("Sub") || w.Operations("Cos") || w.Operations("Sin"))
+      !w.usual_norms() || w.Operations("Gemm") || w.Operations("Sub") || w.Operations("Cos") || w.Operations("Sin"))
     return nullptr;
+  // How many heads there are only shows in what the network takes in: past_k is layers x heads x characters x width.
+  const auto past = w.Input("past_k");
+  if (past.size() != 4 || past[0] != layers || past[1] != d / kHeadWidth || past[3] != kHeadWidth) return nullptr;
   ByteTable table;
   if (!w.Table("lm.pos.weight", m->places_, d, &table)) return nullptr;
   m->place_.reserve(m->places_ * d);
@@ -707,8 +814,7 @@ std::unique_ptr<RerankModel> RerankModel::Load(const std::string& onnx_file) {
   const auto matrix = [&](const std::string& name, size_t in, size_t out, const std::string& bias, Matrix* into) {
     if (in % 16 || out % kOuts || !w.Table(name, in, out, &table)) return false;
     if (!bias.empty() && !w.Floats(bias, out, &into->bias)) return false;
-    into->Pack(table, in, out);
-    return true;
+    return into->Pack(table, in, out);
   };
   for (size_t i = 0; i < layers; ++i) {
     const std::string p = "lm.blocks." + std::to_string(i) + ".";
@@ -734,7 +840,14 @@ void RerankModel::Read(size_t from) {
   const size_t d = width_, block = layers_.size() * 2 * d, n = t.nodes.size() - from;
   if (!n) return;
 #if !defined(CYIME_RERANK_ONE_THREAD)
-  if (!t.pair && std::thread::hardware_concurrency() > 1) t.pair.reset(new Pair);
+  if (!t.pair && !t.alone && std::thread::hardware_concurrency() > 1) {
+    try {
+      t.pair.reset(new Pair);
+    } catch (const std::system_error&) {
+      t.alone = true;
+    }
+  }
+  if (t.pair) t.pair->For(Niceness());
 #endif
   t.seen.resize(t.nodes.size() * block);
   t.end.resize(t.nodes.size() * d);
@@ -830,6 +943,15 @@ void RerankModel::Weigh(const std::vector<int32_t>& nodes) {
 }
 
 std::vector<double> RerankModel::Score(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts) {
+  try {
+    return ReadAndWeigh(context, texts);
+  } catch (...) {  // out of memory: characters noted but not read must not count as read the next time
+    Forget();
+    throw;
+  }
+}
+
+std::vector<double> RerankModel::ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts) {
   std::vector<double> result(texts.size(), std::numeric_limits<double>::quiet_NaN());
   const auto good = [&](int32_t token) { return token >= 0 && static_cast<size_t>(token) < vocabulary_; };
   if (!std::all_of(context.begin(), context.end(), good)) return result;

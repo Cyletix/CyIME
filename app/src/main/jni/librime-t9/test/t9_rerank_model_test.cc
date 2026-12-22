@@ -33,6 +33,8 @@ struct Model {
   std::map<std::string, int> operations{{"LayerNormalization", 2 * kLayers + 1}, {"Erf", kLayers}, {"Softmax", kLayers},
                                         {"LogSoftmax", 1}, {"MatMulInteger", 4 * kLayers + 1}, {"MatMul", 2 * kLayers}, {"Add", 9}};
   std::mt19937 random{20261222};
+  uint64_t heads = kHeads, head_width = 64;
+  float epsilon = 1e-5f;
 
   void Quantized(const std::string& name, int rows, int columns, float size) {
     std::normal_distribution<float> d(0, 30);
@@ -63,7 +65,11 @@ struct Model {
   std::string File(bool raw_zero = true) const {
     std::string graph;
     for (const auto& op : operations)
-      for (int i = 0; i < op.second; ++i) graph += Field(1, Field(1, "x") + Field(4, op.first));
+      for (int i = 0; i < op.second; ++i) graph += Field(1, Field(1, "x") + Field(4, op.first) + (op.first == "LayerNormalization"
+            ? Field(5, Field(1, "axis") + Number(3, ~uint64_t{0})) +
+              Field(5, Field(1, "epsilon") + Varint(2 << 3 | 5) + std::string(reinterpret_cast<const char*>(&epsilon), 4)) : std::string()));
+    const std::string shape = Field(1, Number(1, kLayers)) + Field(1, Number(1, heads)) + Field(1, Field(2, "p")) + Field(1, Number(1, head_width));
+    graph += Field(11, Field(1, "past_k") + Field(2, Field(1, Number(1, 1) + Field(2, shape))));
     const auto tensor = [&](const std::string& name, std::vector<int> dims, int kind, const void* data, size_t size) {
       std::string t;
       for (int d : dims) t += Number(1, static_cast<uint64_t>(d));
@@ -232,6 +238,14 @@ TEST_F(RerankModelTest, LeavesOutWhatItCannotRead) {
   EXPECT_TRUE(std::isfinite(scores[2]) && std::isfinite(scores[5]));
 }
 
+TEST_F(RerankModelTest, NumbersOutOfRangeGiveNoScore) {
+  Model huge;
+  huge.tables["lm.blocks.0.proj.weight"].scale = 1e38f;
+  const auto own = cyime::RerankModel::Load(Write(huge.File()));
+  ASSERT_TRUE(own);
+  EXPECT_FALSE(std::isfinite(own->Score({}, {{10, 11, 12, 13}})[0]));
+}
+
 TEST_F(RerankModelTest, AnyOtherFileIsLeftToOnnxRuntime) {
   EXPECT_FALSE(cyime::RerankModel::Load(::testing::TempDir() + "t9_rerank_model_test_missing.onnx"));
   EXPECT_FALSE(cyime::RerankModel::Load(Write("")));
@@ -253,6 +267,13 @@ TEST_F(RerankModelTest, AnyOtherFileIsLeftToOnnxRuntime) {
   wrong.tables["lm.blocks.0.ff.0.weight"].rows /= 2;
   wrong.tables["lm.blocks.0.ff.0.weight"].columns *= 2;
   EXPECT_FALSE(cyime::RerankModel::Load(Write(wrong.File())));
+  Model narrow;  // the same tables read by four heads of 32
+  narrow.heads = 4;
+  narrow.head_width = 32;
+  EXPECT_FALSE(cyime::RerankModel::Load(Write(narrow.File())));
+  Model norm;
+  norm.epsilon = 1e-6f;
+  EXPECT_FALSE(cyime::RerankModel::Load(Write(norm.File())));
   Model broken;
   broken.floats["lm.ln.weight"][3] = NAN;
   EXPECT_FALSE(cyime::RerankModel::Load(Write(broken.File())));

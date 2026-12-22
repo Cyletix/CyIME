@@ -82,7 +82,13 @@ struct SentenceScorer {
     if (kv ? (id != 8000 || vocabulary.size() != 8000 || vocabulary.at("<s>") != 1 ||
               vocabulary.at("<unk>") != 3) : (id != 21128 || vocabulary.at("[MASK]") != 103))
       throw std::runtime_error("invalid T9 sentence vocabulary");
-    if (kv && UseOwn()) own = cyime::RerankModel::Load(model.string());
+    if (kv && UseOwn()) {
+      try {
+        own = cyime::RerankModel::Load(model.string());
+      } catch (const std::exception& error) {
+        LOG(ERROR) << "T9 rerank model not read, ONNX Runtime does it: " << error.what();
+      }
+    }
     if (own && own->vocabulary() == vocabulary.size() && own->places() >= 126) return;
     own.reset();
     Ort::SessionOptions options;

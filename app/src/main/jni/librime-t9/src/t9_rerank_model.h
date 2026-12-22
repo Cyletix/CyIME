@@ -34,6 +34,7 @@ class RerankModel {
   struct Layer;
   struct Tree;
   RerankModel();
+  std::vector<double> ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts);
   void Read(size_t from);
   void Weigh(const std::vector<int32_t>& nodes);
   size_t vocabulary_ = 0, places_ = 0, width_ = 0, last_read_ = 0;
