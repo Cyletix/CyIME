@@ -58,6 +58,17 @@ class ShownFrameTest {
         assertNull(frame.seenBeforeReplaced(1_200L))
     }
 
+    /** 打完 0.15 秒就按空格、整理 0.3 秒后才换上（慢的手机）：按的时候没看清，上屏整理后的。 */
+    @Test fun aFastSpaceBeforeASlowRefinementReadNothing() {
+        val state = CandidateState(candidates = listOf("把车星河车牌告诉我"), inputText = "bachexinghe")
+        val frame = ShownFrame()
+        frame.onShown(7L, 1_000L, state)
+        frame.onShown(8L, 1_300L, state)
+        assertNull(frame.seenBeforeReplaced(1_150L))
+        // 看清以后才按、抬手前换掉的，仍是看见的那个。
+        assertEquals(state, frame.seenBeforeReplaced(1_260L))
+    }
+
     /** 整理后看见的那个多半退到第二；九键的拼音回显变了也认得，同一个字先认读音一样的。 */
     @Test fun theCandidateOnScreenIsFoundInTheRefinedList() {
         val shown = CandidateState(candidates = listOf("机点", "几点"), candidateComments = listOf("ji dian", "ji dian"), inputText = "ji dian")
