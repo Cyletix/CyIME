@@ -110,7 +110,7 @@ class SpaceAfterTypingImeTest {
     /** 一次打字：上屏的字、引擎里剩下的编码、按空格那一刻候选栏上的首选、抬手到出字多少毫秒（没出字是 -1）。 */
     private class Typed(val text: String, val left: String, val shown: String, val millis: Long)
 
-    private fun type(schema: String, letters: String, gap: Long, delay: Long): Typed {
+    private fun type(schema: String, letters: String, gap: Long, delay: Long, hold: Long = 40): Typed {
         val keys = letters.map { letter ->
             if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
         rule.runOnUiThread { editor.setText("") }
@@ -127,7 +127,7 @@ class SpaceAfterTypingImeTest {
             shown = service.candidateState.value.candidates.firstOrNull().orEmpty()
             service.keyboardCallbacks!!.onKeyPressDown?.invoke("space")
         }
-        SystemClock.sleep(40)
+        SystemClock.sleep(hold)
         rule.runOnUiThread { released = SystemClock.uptimeMillis(); service.keyboardCallbacks!!.onKeyPress("space", false) }
         drain(); SystemClock.sleep(150); drain()
         var text = ""
@@ -182,6 +182,10 @@ class SpaceAfterTypingImeTest {
                 val seen = type(schema, letters, 300, 330)
                 if (seen.text != seen.shown) failures.add("$schema $letters 看清了再按：上屏「${seen.text}」，当时首选是「${seen.shown}」")
                 Log.i(TAG, "$schema $letters seen shown=${seen.shown} text=${seen.text}")
+                // 看清了按下去，抬手前停顿整理刚好换了候选：上屏的仍是按下时看见的。
+                val across = type(schema, letters, 220, 290, hold = 130)
+                if (across.text != across.shown) failures.add("$schema $letters 按着时候选换了：上屏「${across.text}」，按下时首选是「${across.shown}」")
+                Log.i(TAG, "$schema $letters across shown=${across.shown} text=${across.text}")
             }
         }
         fun List<Long>.middle() = sorted()[size / 2]

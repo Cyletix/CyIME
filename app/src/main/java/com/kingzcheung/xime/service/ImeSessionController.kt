@@ -75,6 +75,9 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private var unrefined: Unrefined? = null
     private val shownFrame = ShownFrame()
     private var spaceDownAt = 0L
+    private var seenAtSpaceDown: SpacePick? = null
+    /** 九键的整句重排上一次让空格白等满了的时刻；之后 [T9_SLOW_MS] 内不再等。只在按键线程读写。 */
+    private var t9SlowAt = -T9_SLOW_MS
 
     private fun scheduleOmission(ascii: Boolean) {
         val state = service.candidateState.value
@@ -137,31 +140,45 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     }
 
     private fun noteRefined(length: Int, elapsedMs: Long, changed: Boolean) {
-        if (elapsedMs < 0) return
+        // 一两毫秒就回来又没改动的，多半是没有真算（正赶上下一个键），不拿它当「不慢了」。
+        if (elapsedMs < 0 || (!changed && elapsedMs < 3)) return
         omissionPause.onRefined(length, elapsedMs, android.os.SystemClock.uptimeMillis())
         if (KeyLatencyProbe.enabled) android.util.Log.d(KeyLatencyProbe.TAG, "refine len=$length ms=$elapsedMs changed=$changed")
     }
 
     /**
      * 空格按下（还没抬手）：最后一个字母刚打完、停顿还没到时，现在就整理，抬手时多半已经算完，不用等。
-     * 候选已经给人看了一会儿的不提前算，见 [ShownFrame]。只在主线程调用。
+     * 候选已经看清了的，记下看见的是哪一个：抬手前停顿整理可能刚好换了候选，上屏的仍是按下时看见的。只在主线程调用。
      */
     internal fun onSpaceDown() {
         val now = android.os.SystemClock.uptimeMillis()
         spaceDownAt = now
+        val state = service.candidateState.value
+        val index = state.spaceCandidateIndex(service.uiState.value.inputProfile)
+        seenAtSpaceDown = if (state.isComposing && state.candidates.isNotEmpty() &&
+            (index != 0 || shownFrame.wasSeen(state.engineRevision, now))) SpacePick(state, index) else null
         val waiting = unrefined ?: return
-        if (shownFrame.wasSeen(waiting.state.engineRevision, now) ||
-            !omissionPause.quickEnough(waiting.state.inputText.length, now)) return
+        if (seenAtSpaceDown != null || !omissionPause.quickEnough(waiting.state.inputText.length, now)) return
         omissionJob?.cancel()
         launchOmission(waiting, 0L)
     }
 
-    /** 这次空格是什么时候按下的：按下和抬手分开报的键盘用按下的时刻，别的入口用现在。只在主线程调用。 */
-    internal fun takeSpacePress(now: Long = android.os.SystemClock.uptimeMillis()): Long {
-        val down = spaceDownAt
-        spaceDownAt = 0L
-        return if (now - down in 0..SPACE_HOLD_MS) down else now
+    /** 空格松开或滑走以后，按下时记的就作废（同一次松手里的点击先用掉它）。 */
+    internal fun onSpaceReleased() {
+        service.mainHandler.post { spaceDownAt = 0L; seenAtSpaceDown = null }
     }
+
+    /** 这次空格是什么时候按下的、按下时看见的是哪个候选（没看清是 null）。只在主线程调用。 */
+    internal fun takeSpacePress(now: Long = android.os.SystemClock.uptimeMillis()): SpacePress {
+        val down = spaceDownAt.takeIf { it > 0 && now - it in 0..SPACE_HOLD_MS }
+        val press = SpacePress(down ?: now, seenAtSpaceDown.takeIf { down != null })
+        spaceDownAt = 0L
+        seenAtSpaceDown = null
+        return press
+    }
+
+    /** 这一版候选在 [pressedAt] 时已经看清了没有。 */
+    internal fun wasSeen(state: CandidateState, pressedAt: Long) = shownFrame.wasSeen(state.engineRevision, pressedAt)
 
     /**
      * 空格要上屏的那一版候选（[index] 是空格指着的位置）。在按键线程上调用，后面的键都排在它后面。
@@ -169,59 +186,86 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
      * - 刚打完最后一个字母就按空格：候选栏还是没整理过的那一版，人也来不及看，先整理再上屏整理后的首选。
      *   以前直接上屏没整理的首选，打得越快越不准。
      * - 按空格时停顿整理正好在算，或者最后一个字母的结果还没画出来：引擎里的候选已经是新的一版，
-     *   以前这次空格会作废，看上去就是「按了空格没反应」。现在按新的一版上屏；人已经看清了旧首选的，
+     *   以前这次空格会作废，看上去就是「按了空格没反应」。现在按新的一版上屏；人已经看清了旧候选的（[seenAtDown]），
      *   仍然上屏他看见的那个。
      */
-    internal suspend fun refineForSpace(shown: CandidateState, index: Int, pressedAt: Long): SpacePick {
+    internal suspend fun refineForSpace(shown: CandidateState, index: Int, press: SpacePress): SpacePick {
         val engine = service.rimeEngine
-        if (!shown.isComposing && engine.readQueuedInput().isNullOrEmpty()) return SpacePick(shown, index)
-        val session = service.uiState.value.inputSessionId
-        val seen = index != 0 || shownFrame.wasSeen(shown.engineRevision, pressedAt)
-        if (!seen && engine.isCandidateRevisionCurrent(shown.engineRevision)) {
-            if (isT9Schema(service.uiState.value.currentSchemaId)) refineT9ForSpace(shown.engineRevision)
-            else {
-                val waiting = withContext(Dispatchers.Main) {
-                    unrefined?.takeIf {
-                        it.session == session && it.state.engineRevision == shown.engineRevision &&
-                            omissionPause.quickEnough(it.state.inputText.length, android.os.SystemClock.uptimeMillis())
-                    }?.also { unrefined = null; omissionJob?.cancel() }
-                }
-                if (waiting != null) {
-                    val started = android.os.SystemClock.uptimeMillis()
-                    val changed = engine.refineOmission(shown.engineRevision)
-                    val elapsedMs = android.os.SystemClock.uptimeMillis() - started
-                    withContext(Dispatchers.Main) {
-                        noteRefined(waiting.state.inputText.length, elapsedMs, changed)
-                        if (changed) omissionRevision = shown.engineRevision + 1
-                    }
+        // 下一个字母已经按下、先算着的话撤回去：它排在这次空格后面，抬手时会重算。
+        val input = engine.readQueuedComposition()?.input
+        if (input.isNullOrEmpty()) {
+            // 连按两下空格：第一下已经上屏，九键抬手时记的还是上屏前的候选，这一下是普通的空格。
+            val now = service.candidateState.value
+            return if (shown.isComposing && !now.isComposing && service.t9PartialSegments.isEmpty()) SpacePick(now, 0)
+                else SpacePick(shown, index)
+        }
+        fun reaches(state: CandidateState) = engine.isCandidateRevisionCurrent(state.engineRevision) ||
+            engine.refinedRevision(state.engineRevision) != null
+        val seen = press.seen?.takeIf { reaches(it.state) }
+            ?: SpacePick(shown, index).takeIf { reaches(shown) && (index != 0 || wasSeen(shown, press.at)) }
+        if (seen != null) {
+            if (engine.isCandidateRevisionCurrent(seen.state.engineRevision)) return seen
+            if (!service.refreshComposition()) return seen
+            // 整理只会在原来的候选前面加新的，旧的那个还在这一页；真找不到了也不吞空格，上屏新的首选。
+            val latest = service.candidateState.value
+            return SpacePick(latest, seen.state.rowIn(latest, seen.index) ?: 0)
+        }
+        var state = shown
+        if (!engine.isCandidateRevisionCurrent(state.engineRevision)) {
+            if (!service.refreshComposition()) return SpacePick(shown, index)
+            state = service.candidateState.value
+        }
+        val revision = state.engineRevision
+        if (isT9Schema(service.uiState.value.currentSchemaId)) refineT9ForSpace(revision)
+        else {
+            val session = service.uiState.value.inputSessionId
+            val waiting = withContext(Dispatchers.Main) {
+                unrefined?.takeIf {
+                    it.session == session && it.state.engineRevision == revision &&
+                        omissionPause.quickEnough(it.state.inputText.length, android.os.SystemClock.uptimeMillis())
+                }?.also { unrefined = null; omissionJob?.cancel() }
+            }
+            if (waiting != null) {
+                val started = android.os.SystemClock.uptimeMillis()
+                val changed = engine.refineOmission(revision)
+                val elapsedMs = android.os.SystemClock.uptimeMillis() - started
+                withContext(Dispatchers.Main) {
+                    noteRefined(waiting.state.inputText.length, elapsedMs, changed)
+                    if (changed) omissionRevision = revision + 1
                 }
             }
         }
-        val kept = SpacePick(shown, index)
-        if (engine.isCandidateRevisionCurrent(shown.engineRevision) || engine.readQueuedInput().isNullOrEmpty()) return kept
-        val refined = if (seen) engine.refinedRevision(shown.engineRevision) else null
-        if (!service.refreshComposition()) return kept
-        val latest = service.candidateState.value
-        // 看清了才按的：整理后还在这一页就选它；不在了照旧不上屏，不换成别的词。
-        if (refined != null) return shown.updatedTapIndex(latest, index, false, refined)?.let { SpacePick(latest, it) } ?: kept
-        return SpacePick(latest, 0)
+        if (!engine.isCandidateRevisionCurrent(revision) && service.refreshComposition()) state = service.candidateState.value
+        return SpacePick(state, 0)
     }
 
-    /** 九键的整句重排在后台线程算，通常打完最后一键几十毫秒内就好；最多等 [T9_SPACE_WAIT_MS]。 */
+    /**
+     * 九键的整句重排在后台线程算，通常打完最后一键几十毫秒内就好；最多等 [T9_SPACE_WAIT_MS]，等满过一次就有一阵不再等。
+     * 停顿时还会再查一遍漏键、按错的读法，那一步只往第三位以后加候选，空格用不上，这里不做。
+     */
     private suspend fun refineT9ForSpace(revision: Long) {
         val engine = service.rimeEngine
-        val deadline = android.os.SystemClock.uptimeMillis() + T9_SPACE_WAIT_MS
-        var state = engine.t9RefinementState()
-        while (state == 1 && android.os.SystemClock.uptimeMillis() < deadline) {
+        val started = android.os.SystemClock.uptimeMillis()
+        val deadline = if (started - t9SlowAt < T9_SLOW_MS) started else started + T9_SPACE_WAIT_MS
+        while (true) {
+            when (engine.t9RefinementState()) {
+                // 撤回过先算的键时，算好的可能是另一串数字的：这时没有改动，引擎已改要这一串的，接着等。
+                2 -> if (engine.refineQueuedT9Result(revision) != null || engine.t9RefinementState() != 1) return
+                1 -> Unit
+                else -> return
+            }
+            if (android.os.SystemClock.uptimeMillis() >= deadline) {
+                if (deadline > started) t9SlowAt = android.os.SystemClock.uptimeMillis()
+                return
+            }
             kotlinx.coroutines.delay(5)
-            state = engine.t9RefinementState()
         }
-        if (state == 2) engine.refineQueuedT9Result(revision)
     }
 
     private companion object {
-        const val SPACE_HOLD_MS = 1500L
+        const val SPACE_HOLD_MS = 600L
         const val T9_SPACE_WAIT_MS = 100L
+        const val T9_SLOW_MS = 60_000L
     }
 
     private var wordsFixJob: kotlinx.coroutines.Job? = null

@@ -172,6 +172,7 @@ internal fun rememberImeKeyboardCallbacks(
                 if (key == "space") service.sessionController.onSpaceDown()
             },
             onKeyRelease = { key ->
+                if (key == "space") service.sessionController.onSpaceReleased()
                 service.feedbackManager.hapticFeedback(view, keyUp = true, type = KeyFeedbackType.fromKey(key))
             },
             onCandidateSelect = { index ->
