@@ -110,17 +110,24 @@ class SpaceAfterTypingImeTest {
     /** 一次打字：上屏的字、引擎里剩下的编码、按空格那一刻候选栏上的首选、抬手到出字多少毫秒（没出字是 -1）。 */
     private class Typed(val text: String, val left: String, val shown: String, val millis: Long)
 
-    private fun type(schema: String, letters: String, gap: Long, delay: Long, hold: Long = 40): Typed {
+    private fun type(schema: String, letters: String, gap: Long, delay: Long, hold: Long = 40, afterShown: Boolean = false): Typed {
         val keys = letters.map { letter ->
             if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
         rule.runOnUiThread { editor.setText("") }
         drain()
         filledAt = 0L
-        keys.forEach { key ->
+        keys.dropLast(1).forEach { key ->
             rule.runOnUiThread { press(service, schema, key) }
             SystemClock.sleep(gap)
         }
-        if (delay > gap) SystemClock.sleep(delay - gap)
+        val before = service.candidateState.value.engineRevision
+        rule.runOnUiThread { press(service, schema, keys.last()) }
+        if (afterShown) {
+            // 从候选真的放上来算起：模拟器慢，从按键算会差几十毫秒，按下时就还不算看清。
+            val limit = SystemClock.uptimeMillis() + 3000
+            while (service.candidateState.value.engineRevision == before && SystemClock.uptimeMillis() < limit) SystemClock.sleep(2)
+        }
+        SystemClock.sleep(delay)
         var shown = ""
         var released = 0L
         rule.runOnUiThread {
@@ -179,11 +186,11 @@ class SpaceAfterTypingImeTest {
                     Log.i(TAG, "$schema $letters delay=$delay shown=${typed.shown} text=${typed.text} final=${final.text} ms=${typed.millis} settled=${final.millis}")
                 }
                 // 每键 300 毫秒的人，停顿要等 450 毫秒；330 毫秒时按，候选已经看清、还没整理。
-                val seen = type(schema, letters, 300, 330)
+                val seen = type(schema, letters, 300, 330, afterShown = true)
                 if (seen.text != seen.shown) failures.add("$schema $letters 看清了再按：上屏「${seen.text}」，当时首选是「${seen.shown}」")
                 Log.i(TAG, "$schema $letters seen shown=${seen.shown} text=${seen.text}")
                 // 看清了按下去，抬手前停顿整理刚好换了候选：上屏的仍是按下时看见的。
-                val across = type(schema, letters, 220, 290, hold = 130)
+                val across = type(schema, letters, 220, 270, hold = 130, afterShown = true)
                 if (across.text != across.shown) failures.add("$schema $letters 按着时候选换了：上屏「${across.text}」，按下时首选是「${across.shown}」")
                 Log.i(TAG, "$schema $letters across shown=${across.shown} text=${across.text}")
             }
