@@ -1092,6 +1092,9 @@ val prepareChineseDictionaries by tasks.registering {
             // 2153 句 +9（10/1）；上文和这句无关（最坏）1146 句 −6（1/7）。1.0 改坏更多，0.3 改好更少。只打声母不用上文
             // （yggd 有关规定，必过表 1393 条不变）。每键耗时中位、p90 变化 ≤0.05 ms。0 = 不用。
             "  context_weight: 0.5\n" +
+            // 2026-12-22 单打一个词时停一下后按前文重挑首选（同九键，见 t9_pinyin.schema.yaml 的 word_choice_weight）。公开对话
+            // 3000 个词：首选对 91.8% → 95.1%，双拼一样。
+            "  word_choice_weight: 0.75\n  word_choice_margin: 0.5\n" +
             // tail_correction_margin: a slip in the last syllable (nihso 你好, jintisn 今天, xiexir 谢谢) leads the typed
             // abbreviations when the corrected sentence beats them by this margin (ln units; ln 20 like the other typo gates).
             // 11-11 tablet: the typed readings 你受 / 近体是你 / 歇息人 came first. To be swept on the computer (0 = off).
@@ -1417,7 +1420,9 @@ val prepareChineseDictionaries by tasks.registering {
                     "  learned_evidence_prior: 3000\n  learned_code_prior: 10\n  learned_evidence_share: 0.5\n" +
                     // 2026-12-04 上文同全拼（上面 26 键 t9 段 context_weight）。小鹤：接真上文 2000 句 +17（18/1），另 1146 句
                     // +7（11/4）；空输入框 2153 句 +9（10/1）；上文无关 1146 句 −5（1/6）。其他双拼方案由这份生成，同用此值。
-                    "  context_weight: 0.5\n"
+                    "  context_weight: 0.5\n" +
+                    // 2026-12-22 单打一个词时按前文重挑首选，同全拼。
+                    "  word_choice_weight: 0.75\n  word_choice_margin: 0.5\n"
             })
         // Double pinyin after a pause (2026-11-16): one key left out, a key pressed twice, two keys swapped. A helper
         // prism spells every two-key code those ways as well; it is read only after a pause, and candidate_policy.cc

@@ -364,6 +364,13 @@ bool T9InitialsOnly(const string& input) {
   return true;
 }
 
+bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9NgramModel* ngram) {
+  return !ngram || std::all_of(led.components().begin(), led.components().end(), [&](const DictEntry& word) {
+    return word.commit_count <= 0 || utf8::distance(word.text.begin(), word.text.end()) < 2 ||
+        ngram->Id(word.text) != ::T9NgramModel::kUnseen || other.text().find(word.text) != string::npos;
+  });
+}
+
 void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool ngram_sentence_start,
                         size_t keys_per_syllable, double rime_weight, double tail_correction_margin,
                         double slip_margin, int initials_choices, double initials_margin,
@@ -841,7 +848,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               if (!std::isfinite(neural[j])) continue;
               const double gain = (cands[j].eng_score - cands[0].eng_score) +
                                   kv_opts->weight * (neural[j] - neural[0]);
-              if (gain > best_gain) { best_gain = gain; win = j; }
+              if (gain > best_gain && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram)) { best_gain = gain; win = j; }
             }
             if (win > 0) {
               // Promote KV winner into near_choice slot so existing incumbent remains runner-up behind it!

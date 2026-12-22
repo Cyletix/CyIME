@@ -2746,14 +2746,20 @@ class RimeEngine {
     private external fun nativeT9RefinementState(): Int
     private external fun nativeRefineT9Sentences(): Boolean
     private external fun nativeRefineOmission(): Boolean
+    private external fun nativeRefineWords(): Boolean
 
-    internal fun refineOmission(revision: Long): Boolean = locked(keepSpeculation = true) {
+    internal fun refineOmission(revision: Long): Boolean = refine(revision) { nativeRefineOmission() }
+
+    /** 只按前面已经上屏的字重新挑一次首选（一个字词、两三个字的词），不查漏键和打反；[refineOmission] 里已经包含它。 */
+    internal fun refineWords(revision: Long): Boolean = refine(revision) { nativeRefineWords() }
+
+    private inline fun refine(revision: Long, crossinline native: () -> Boolean): Boolean = locked(keepSpeculation = true) {
         // 停顿补算撞上刚按下、已先算的键（12-08）：不补了，否则先算的结果被撤掉、这一键抬手时还要等补算和重算。
         if (speculationPending()) return@locked false
         settleSpeculation()
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining())
             return@locked false
-        if (!nativeRefineOmission()) return@locked false
+        if (!native()) return@locked false
         candidateRefinements.record(revision, candidateRevision.incrementAndGet())
         true
     }

@@ -320,8 +320,9 @@ class T9InputController(
     }
 
     private var refinementPoll: Runnable? = null
+    /** 停一下后引擎可以再看一遍的输入：六键以上查漏键、按错，再短的只按前面的字重挑首选（引擎自己分）。 */
     private fun rawDigitsForSpelling(input: String, panel: LeftPanelInfo) =
-        input.length in 6..32 && panel.selectedPinyin.isEmpty() && !panel.leftLocked &&
+        input.length in 1..32 && panel.selectedPinyin.isEmpty() && !panel.leftLocked &&
             input.all { it in '2'..'9' }
 
     private fun scheduleRefinement(revision: Long, generation: Long, admission: Long, epoch: Long,
