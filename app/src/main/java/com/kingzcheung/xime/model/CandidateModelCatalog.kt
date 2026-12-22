@@ -23,7 +23,7 @@ object CandidateModelCatalog {
         // 2026-12-10 整句大升级：词组 N-gram（v10d / 音节冲突加权 Stolcke V3 v10e）+ 树注意力前缀复用 INT8 神经重排（t9_rerank.onnx）。
         // 引擎按方案的 t9/ngram_model 在 rime 用户目录找 t9_ngram.lm，停顿重排同目录热加载 t9_rerank.vocab + t9_rerank.onnx；
         // 各档首个文件保持为唯一的 t9_ngram.lm（供 activeVariant 区分当前生效档位）。
-        // 2026-12-22 完整档默认改成 8 层重排 v10d-r6pro：重排由 cyime::RerankModel 自己算以后，它和以前 onnxruntime 算 6 层的差不多快、
+        // 2026-12-22 完整档默认改成 8 层重排 v10d-r6pro：重排由 cyime::T9RerankModel 自己算以后，它和以前 onnxruntime 算 6 层的差不多快、
         // 内存更少。装着 v10d-dr5pro 的不自动换（alternative），版本卡片上能换；安装包里带哪一个由打包时选，没指定版本时先用包里的那个。
         ModelInfo(NGRAM, "整句模型(完整，214 MB)", "九键、14 键、26 键、双拼通用：完整词组模型配 8 层树注意力重排（详情页另可选 6 层的，小 16 MB），长句首选最准。", ModelCategory.CANDIDATE,
             versions = listOf(

@@ -1,4 +1,4 @@
-// The rerank model computed by cyime::RerankModel against the same network written out plainly, on a small model with
+// The rerank model computed by cyime::T9RerankModel against the same network written out plainly, on a small model with
 // random weights that this test writes in the exported file's format.
 #include "t9_rerank_model.h"
 
@@ -174,7 +174,7 @@ class RerankModelTest : public ::testing::Test {
 
 TEST_F(RerankModelTest, GivesTheNumbersOfTheNetworkWrittenOutPlainly) {
   for (bool raw : {true, false}) {
-    const auto own = cyime::RerankModel::Load(Write(model_.File(raw)));
+    const auto own = cyime::T9RerankModel::Load(Write(model_.File(raw)));
     ASSERT_TRUE(own);
     EXPECT_EQ(own->vocabulary(), static_cast<size_t>(kVocabulary));
     EXPECT_EQ(own->places(), static_cast<size_t>(kPlaces));
@@ -198,8 +198,8 @@ TEST_F(RerankModelTest, GivesTheNumbersOfTheNetworkWrittenOutPlainly) {
 }
 
 TEST_F(RerankModelTest, WhatWasReadBeforeChangesNoNumber) {
-  const auto own = cyime::RerankModel::Load(Write(model_.File()));
-  const auto fresh = cyime::RerankModel::Load(Write(model_.File()));
+  const auto own = cyime::T9RerankModel::Load(Write(model_.File()));
+  const auto fresh = cyime::T9RerankModel::Load(Write(model_.File()));
   ASSERT_TRUE(own && fresh);
   auto typed = Some(3);
   for (int key = 0; key < 90; ++key) {  // typing on: the memory fills up and is dropped along the way
@@ -220,7 +220,7 @@ TEST_F(RerankModelTest, WhatWasReadBeforeChangesNoNumber) {
 }
 
 TEST_F(RerankModelTest, ReadsWhatIsSharedOnce) {
-  const auto own = cyime::RerankModel::Load(Write(model_.File()));
+  const auto own = cyime::T9RerankModel::Load(Write(model_.File()));
   ASSERT_TRUE(own);
   own->Score({}, {{10, 11, 12, 13}, {10, 11, 12, 14}});
   EXPECT_EQ(own->last_read(), 4u);  // <s> 10 11 12: the last character is asked for, not read
@@ -231,7 +231,7 @@ TEST_F(RerankModelTest, ReadsWhatIsSharedOnce) {
 }
 
 TEST_F(RerankModelTest, LeavesOutWhatItCannotRead) {
-  const auto own = cyime::RerankModel::Load(Write(model_.File()));
+  const auto own = cyime::T9RerankModel::Load(Write(model_.File()));
   ASSERT_TRUE(own);
   const auto scores = own->Score({}, {{}, Some(kPlaces + 1), Some(kPlaces), {10, kVocabulary, 11}, {10, -1, 11}, {10, 11}});
   EXPECT_TRUE(std::isnan(scores[0]) && std::isnan(scores[1]) && std::isnan(scores[3]) && std::isnan(scores[4]));
@@ -241,42 +241,42 @@ TEST_F(RerankModelTest, LeavesOutWhatItCannotRead) {
 TEST_F(RerankModelTest, NumbersOutOfRangeGiveNoScore) {
   Model huge;
   huge.tables["lm.blocks.0.proj.weight"].scale = 1e38f;
-  const auto own = cyime::RerankModel::Load(Write(huge.File()));
+  const auto own = cyime::T9RerankModel::Load(Write(huge.File()));
   ASSERT_TRUE(own);
   EXPECT_FALSE(std::isfinite(own->Score({}, {{10, 11, 12, 13}})[0]));
 }
 
 TEST_F(RerankModelTest, AnyOtherFileIsLeftToOnnxRuntime) {
-  EXPECT_FALSE(cyime::RerankModel::Load(::testing::TempDir() + "t9_rerank_model_test_missing.onnx"));
-  EXPECT_FALSE(cyime::RerankModel::Load(Write("")));
-  EXPECT_FALSE(cyime::RerankModel::Load(Write("not a model")));
+  EXPECT_FALSE(cyime::T9RerankModel::Load(::testing::TempDir() + "t9_rerank_model_test_missing.onnx"));
+  EXPECT_FALSE(cyime::T9RerankModel::Load(Write("")));
+  EXPECT_FALSE(cyime::T9RerankModel::Load(Write("not a model")));
   const std::string whole = model_.File();
-  for (size_t cut = 1; cut < 24; ++cut) EXPECT_FALSE(cyime::RerankModel::Load(Write(whole.substr(0, whole.size() * cut / 24))));
+  for (size_t cut = 1; cut < 24; ++cut) EXPECT_FALSE(cyime::T9RerankModel::Load(Write(whole.substr(0, whole.size() * cut / 24))));
   for (const char* op : {"Erf", "Softmax", "MatMulInteger", "LayerNormalization"}) {
     Model other;
     ++other.operations[op];
-    EXPECT_FALSE(cyime::RerankModel::Load(Write(other.File()))) << op;
+    EXPECT_FALSE(cyime::T9RerankModel::Load(Write(other.File()))) << op;
   }
   Model relu;
   relu.operations["Relu"] = 1;
-  EXPECT_FALSE(cyime::RerankModel::Load(Write(relu.File())));
+  EXPECT_FALSE(cyime::T9RerankModel::Load(Write(relu.File())));
   Model missing;
   missing.floats.erase("lm.blocks.1.ln2.bias");
-  EXPECT_FALSE(cyime::RerankModel::Load(Write(missing.File())));
+  EXPECT_FALSE(cyime::T9RerankModel::Load(Write(missing.File())));
   Model wrong;
   wrong.tables["lm.blocks.0.ff.0.weight"].rows /= 2;
   wrong.tables["lm.blocks.0.ff.0.weight"].columns *= 2;
-  EXPECT_FALSE(cyime::RerankModel::Load(Write(wrong.File())));
+  EXPECT_FALSE(cyime::T9RerankModel::Load(Write(wrong.File())));
   Model narrow;  // the same tables read by four heads of 32
   narrow.heads = 4;
   narrow.head_width = 32;
-  EXPECT_FALSE(cyime::RerankModel::Load(Write(narrow.File())));
+  EXPECT_FALSE(cyime::T9RerankModel::Load(Write(narrow.File())));
   Model norm;
   norm.epsilon = 1e-6f;
-  EXPECT_FALSE(cyime::RerankModel::Load(Write(norm.File())));
+  EXPECT_FALSE(cyime::T9RerankModel::Load(Write(norm.File())));
   Model broken;
   broken.floats["lm.ln.weight"][3] = NAN;
-  EXPECT_FALSE(cyime::RerankModel::Load(Write(broken.File())));
+  EXPECT_FALSE(cyime::T9RerankModel::Load(Write(broken.File())));
 }
 
 }  // namespace

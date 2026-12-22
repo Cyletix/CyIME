@@ -57,10 +57,10 @@ int DebounceMs() {
 }
 
 // One shared model across sync (letter-layout pause) and async (T9 pause) paths. The rerank model is computed by
-// cyime::RerankModel (same weights, about a third less time, finer rounding, and what the last pause read is kept);
+// cyime::T9RerankModel (same weights, about a third less time, finer rounding, and what the last pause read is kept);
 // ONNX Runtime does it only for a file that class does not know.
 struct SentenceScorer {
-  std::unique_ptr<cyime::RerankModel> own;
+  std::unique_ptr<cyime::T9RerankModel> own;
   Ort::Env environment{ORT_LOGGING_LEVEL_ERROR, "CyIME-T9"};
   Ort::Session session{nullptr};
   Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
@@ -84,7 +84,7 @@ struct SentenceScorer {
       throw std::runtime_error("invalid T9 sentence vocabulary");
     if (kv && UseOwn()) {
       try {
-        own = cyime::RerankModel::Load(model.string());
+        own = cyime::T9RerankModel::Load(model.string());
       } catch (const std::exception& error) {
         LOG(ERROR) << "T9 rerank model not read, ONNX Runtime does it: " << error.what();
       }

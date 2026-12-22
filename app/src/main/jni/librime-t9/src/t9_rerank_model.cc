@@ -737,7 +737,7 @@ class Weights {
 
 }  // namespace
 
-struct RerankModel::Matrix {
+struct T9RerankModel::Matrix {
   size_t in = 0, out = 0;
   float scale = 0;
   std::vector<int8_t> weight;  // as the kernels want them
@@ -795,13 +795,13 @@ struct RerankModel::Matrix {
   }
 };
 
-struct RerankModel::Layer {
+struct T9RerankModel::Layer {
   std::vector<float> gain1, bias1, gain2, bias2;
   Matrix look, join, up, down;  // query, key and value; what the heads found; the two of the feed-forward part
 };
 
 // The characters read, each after the one it follows. Later ones may share a beginning.
-struct RerankModel::Tree {
+struct T9RerankModel::Tree {
   std::unique_ptr<Pair> pair;
   bool alone = false;  // no thread was to be had: not asked for again
   struct Node {
@@ -827,9 +827,9 @@ struct RerankModel::Tree {
   }
 };
 
-RerankModel::RerankModel() : tree_(new Tree) {}
-RerankModel::~RerankModel() = default;
-void RerankModel::Forget() {
+T9RerankModel::T9RerankModel() : tree_(new Tree) {}
+T9RerankModel::~T9RerankModel() = default;
+void T9RerankModel::Forget() {
   // Without a throw: Score calls this to leave nothing half read behind.
   tree_->nodes.clear();
   tree_->after.clear();
@@ -837,12 +837,12 @@ void RerankModel::Forget() {
   std::vector<int8_t>().swap(tree_->end);
 }
 
-std::unique_ptr<RerankModel> RerankModel::Load(const std::string& onnx_file) {
+std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::string& onnx_file) {
   const MappedFile file(onnx_file);
   if (!file.bytes().size) return nullptr;
   Weights w;
   if (!w.Read(file.bytes())) return nullptr;
-  std::unique_ptr<RerankModel> m(new RerankModel);
+  std::unique_ptr<T9RerankModel> m(new T9RerankModel);
   const Tensor *embedding = w.Get("lm.emb.weight_quantized"), *places = w.Get("lm.pos.weight_quantized");
   if (!embedding || !places || embedding->dims.size() != 2 || places->dims.size() != 2) return nullptr;
   m->vocabulary_ = static_cast<size_t>(embedding->dims[0]);
@@ -901,7 +901,7 @@ std::unique_ptr<RerankModel> RerankModel::Load(const std::string& onnx_file) {
 }
 
 // Reads the nodes from `from` on, all of one layer before the next: a matrix is fetched from memory once for all of them.
-void RerankModel::Read(size_t from) {
+void T9RerankModel::Read(size_t from) {
   Tree& t = *tree_;
   const size_t d = width_, block = layers_.size() * 2 * d, n = t.nodes.size() - from;
   if (!n) return;
@@ -970,7 +970,7 @@ void RerankModel::Read(size_t from) {
 }
 
 // The sum over everything that could follow each of these characters, as a logarithm.
-void RerankModel::Weigh(const std::vector<int32_t>& nodes) {
+void T9RerankModel::Weigh(const std::vector<int32_t>& nodes) {
   Tree& t = *tree_;
   const size_t d = width_, n = nodes.size();
   if (!n) return;
@@ -1010,7 +1010,7 @@ void RerankModel::Weigh(const std::vector<int32_t>& nodes) {
   }
 }
 
-std::vector<double> RerankModel::Score(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts) {
+std::vector<double> T9RerankModel::Score(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts) {
   try {
     return ReadAndWeigh(context, texts);
   } catch (...) {  // out of memory: characters noted but not read must not count as read the next time
@@ -1019,7 +1019,7 @@ std::vector<double> RerankModel::Score(const std::vector<int32_t>& context, cons
   }
 }
 
-std::vector<double> RerankModel::ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts) {
+std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts) {
   std::vector<double> result(texts.size(), std::numeric_limits<double>::quiet_NaN());
   const auto good = [&](int32_t token) { return token >= 0 && static_cast<size_t>(token) < vocabulary_; };
   if (!std::all_of(context.begin(), context.end(), good)) return result;
@@ -1083,18 +1083,18 @@ std::vector<double> RerankModel::ReadAndWeigh(const std::vector<int32_t>& contex
 }
 
 #else   // other compilers: ONNX Runtime does it
-struct RerankModel::Matrix {};
-struct RerankModel::Layer {};
-struct RerankModel::Tree {};
-RerankModel::RerankModel() = default;
-RerankModel::~RerankModel() = default;
-std::unique_ptr<RerankModel> RerankModel::Load(const std::string&) { return nullptr; }
-std::vector<double> RerankModel::Score(const std::vector<int32_t>&, const std::vector<std::vector<int32_t>>& texts) {
+struct T9RerankModel::Matrix {};
+struct T9RerankModel::Layer {};
+struct T9RerankModel::Tree {};
+T9RerankModel::T9RerankModel() = default;
+T9RerankModel::~T9RerankModel() = default;
+std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::string&) { return nullptr; }
+std::vector<double> T9RerankModel::Score(const std::vector<int32_t>&, const std::vector<std::vector<int32_t>>& texts) {
   return std::vector<double>(texts.size(), std::numeric_limits<double>::quiet_NaN());
 }
-void RerankModel::Forget() {}
-void RerankModel::Read(size_t) {}
-void RerankModel::Weigh(const std::vector<int32_t>&) {}
+void T9RerankModel::Forget() {}
+void T9RerankModel::Read(size_t) {}
+void T9RerankModel::Weigh(const std::vector<int32_t>&) {}
 #endif
 
 }  // namespace cyime

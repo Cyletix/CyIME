@@ -11,12 +11,12 @@
 
 namespace cyime {
 
-class RerankModel {
+class T9RerankModel {
  public:
   // The weights come from the exported model file itself (int8 matrices, float norms and biases). Null when the file is
   // anything else than that network, down to the count of its operations: the caller then uses ONNX Runtime.
-  static std::unique_ptr<RerankModel> Load(const std::string& onnx_file);
-  ~RerankModel();
+  static std::unique_ptr<T9RerankModel> Load(const std::string& onnx_file);
+  ~T9RerankModel();
 
   // ln P of each text after `context` (both as token numbers, without <s>); the characters added up. NaN for an empty
   // text and for one longer than the model has places for. The same numbers whatever was scored before and beside it.
@@ -33,7 +33,7 @@ class RerankModel {
   struct Matrix;
   struct Layer;
   struct Tree;
-  RerankModel();
+  T9RerankModel();
   std::vector<double> ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts);
   void Read(size_t from);
   void Weigh(const std::vector<int32_t>& nodes);
