@@ -2147,9 +2147,28 @@ a b c  A B C  拼音	=
 按键效果	Key effects
 按键音色	Key sound
 Rain75 紫薇轴	Rain75 Lavender switch
-默认 · 线性轴	Default · linear switch
+默认 · 线性轴	Default · linear
+极地狐轴	Arctic Fox switch
+清脆 · 段落轴	Crisp · clicky
 经典音色	Classic
-屏幕键盘原音	On-screen keyboard original
+屏幕键盘原音	System original
+自定义音效	Custom sound
+导入音频文件	Import audio
+支持 WAV / M4A / MP3 / OGG / FLAC，自动裁除空白并统一响度。	Supports WAV / M4A / MP3 / OGG / FLAC; trims silence and matches loudness automatically.
+从录音生成整套	Generate full set from recording
+正在处理音频…	Processing audio…
+清除全部	Clear all
+普通键	Standard keys
+未导入（暂用 Rain75 紫薇轴）	Not imported (using Rain75 Lavender switch)
+未单独设置（跟随普通键）	Not set separately (follows standard keys)
+试听	Preview
+选择音频	Choose audio
+更换	Replace
+重置	Reset
+已从录音生成 4 个按键音效	Generated 4 key sounds from recording
+已导入到普通键	Imported to standard keys
+已更新{0}音效	Updated {0} sound
+导入音效失败：{0}	Failed to import sound: {0}
 按键音效	Key sound
 启用按键音	Enable key sound
 按键时播放音效	Play a sound when keys are pressed
