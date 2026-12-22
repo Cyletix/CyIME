@@ -1,11 +1,29 @@
 {
  "pool_run": 51094463084,
- "teacher_run": null,
+ "teacher_run": 51138949302,
  "base": "t9_rerank-r6-pro.onnx",
  "model": "Qwen/Qwen2.5-1.5B",
  "top": 12,
  "minutes": 330,
- "train": ["--minutes", "300", "--epochs", "2", "--lr", "1e-5", "--batch", "8", "--eval-every", "600",
-           "--teacher-top", "12", "--teacher-weight", "t9_pinyin=2,pinyin_14jian=3,rime_ice=1,double_pinyin_flypy=1"],
+ "train": [
+  "--minutes",
+  "300",
+  "--epochs",
+  "2",
+  "--lr",
+  "1e-5",
+  "--batch",
+  "8",
+  "--eval-every",
+  "600",
+  "--teacher-top",
+  "12",
+  "--teacher-weight",
+  "t9_pinyin=2,pinyin_14jian=3,rime_ice=1,double_pinyin_flypy=1",
+  "--teacher-temp",
+  "2",
+  "--gold-ce",
+  "0.5"
+ ],
  "eval_every": 2
 }

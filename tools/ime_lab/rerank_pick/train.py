@@ -160,6 +160,8 @@ def main():
     p.add_argument("--teacher", help="comma list of llm_oracle.py score outputs: distil the big model's choice")
     p.add_argument("--teacher-weight", default="t9_pinyin=2,pinyin_14jian=3,rime_ice=1,double_pinyin_flypy=1")
     p.add_argument("--teacher-top", type=int, default=12)
+    p.add_argument("--teacher-temp", type=float, default=1.0, help="softmax temperature of teacher and student (loss times T^2)")
+    p.add_argument("--gold-ce", type=float, default=0.0, help="weight of the typed clause's cross entropy beside the KL")
     a = p.parse_args()
     torch.set_num_threads(os.cpu_count() or 2)
     torch.manual_seed(20261222)
@@ -218,10 +220,13 @@ def main():
                 bonus = torch.zeros_like(eng); bonus[0] = MARGIN[ex["schema"]]
                 logits = eng + WEIGHT * s + bonus
                 if a.teacher:
-                    target = torch.softmax(torch.tensor(ex["teacher"], dtype=torch.float32) + bonus, 0)
-                    loss = loss + (target * (torch.log(target + 1e-12) - torch.log_softmax(logits, 0))).sum()
+                    T = a.teacher_temp
+                    target = torch.softmax((torch.tensor(ex["teacher"], dtype=torch.float32) + bonus) / T, 0)
+                    loss = loss + T * T * (target * (torch.log(target + 1e-12) - torch.log_softmax(logits / T, 0))).sum()
                     if ex["answer"] < 0:
                         continue
+                    if a.gold_ce:
+                        loss = loss - a.gold_ce * torch.log_softmax(logits, 0)[ex["answer"]]
                 else:
                     loss = loss - torch.log_softmax(logits, 0)[ex["answer"]]
                 w = ways[start + ex["answer"]]
