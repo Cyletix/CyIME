@@ -239,6 +239,8 @@ private:
 
     // 没有注释、只对应编码前一段的候选，是由哪个词变来的（👋 ← 你好 ni hao）；对应到末尾或找不到时为空。
     struct SourceWord { std::string reading, text; };
+    // 候选旁显示的不是读音时（导入的方案用 Lua 换成了辅助码，或者去掉了），取 t9_filter 记下的原读音；没有就原样返回。
+    std::string ReadingOf(const std::string& shown, const std::string& text) const;
     std::optional<SourceWord> PartialSource(const std::string& candidate_text) const;
     // SelectCandidate 的本体。learn 为 false：上屏的字不是这个词，不记它的编码。
     bool ChooseWord(const std::string& candidate_pinyin, const std::string& candidate_text,
