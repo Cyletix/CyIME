@@ -102,8 +102,9 @@ object ClipboardRelayChannel {
     /**
      * 用「WebDAV 同步与备份」里的网盘账号开始同步（填了同步码就加入那个组，否则沿用或新建一个组），
      * 先连一次确认能读写，再开始。失败抛 [IllegalArgumentException] 或 [RelayFailure]，消息可以直接给用户看。
+     * 要新建组而网盘里已有别的组时抛 [RelayGroupExists]，除非 [newGroup]（用户看过提示、确定要另起一组）。
      */
-    suspend fun configure(context: Context, code: String) {
+    suspend fun configure(context: Context, code: String, newGroup: Boolean = false) {
         initialize(context)
         val account = WebDav.config(context)
         val address = account.url.trim()
@@ -112,15 +113,24 @@ object ClipboardRelayChannel {
         if (!address.startsWith("https://", ignoreCase = true))
             throw IllegalArgumentException("网盘地址要以 https:// 开头，在「WebDAV 同步与备份」里改。")
         val joined = code.trim().takeIf { it.isNotEmpty() }?.let(RelayCode::parse)
+        // 同步码来自另一个网盘地址：两边各写各的网盘，永远互不相通。
+        if (joined != null && joined.url.isNotBlank() && !sameStorage(address, joined.url))
+            throw IllegalArgumentException("这个同步码来自另一个网盘地址（${joined.url}）。两台设备要填同一个网盘地址和账号才能互通，在「WebDAV 同步与备份」里改。")
         val group: String
         val key: ByteArray
+        var making = false
         if (joined != null) { group = joined.groupId; key = joined.key }
         else {
             val keep = openKey()?.takeIf { prefs.getString(KEY_GROUP, "").orEmpty().isNotEmpty() }
+            making = keep == null
             group = if (keep != null) prefs.getString(KEY_GROUP, "").orEmpty() else UUID.randomUUID().toString()
             key = keep ?: ByteArray(RelayEnvelope.KEY_SIZE).also(SecureRandom()::nextBytes)
         }
         val store = WebDavRelayStore(address, group, account.user, account.password)
+        if (making && !newGroup) {
+            val existing = store.listGroups()
+            if (existing.isNotEmpty()) throw RelayGroupExists(existing.size)
+        }
         store.ensureFolder()
         store.list()
         lock.withLock {
@@ -237,7 +247,11 @@ object ClipboardRelayChannel {
             if (item != null && ClipboardClock.accept(item.hash, item.stamp)) {
                 clipboard?.copyReceivedToSystemClipboard(item.text)
                 succeed("已从网盘取回新内容")
-            } else succeed("网盘已连通")
+            } else {
+                // 说出同组还有没有别人：两台设备各建一组时，以前两边都只写「网盘已连通」。
+                val peers = current.peers
+                succeed(if (peers == 0) "网盘已连通 · 这组同步里还没有别的设备传过内容" else "网盘已连通 · 同组另有 $peers 台设备")
+            }
         } catch (e: RelayFailure) {
             // 不记 URL、账号和内容。
             Log.w(TAG, "relay poll failed (HTTP-${e.status})")

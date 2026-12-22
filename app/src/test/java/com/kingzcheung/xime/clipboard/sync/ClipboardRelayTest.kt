@@ -168,6 +168,58 @@ class ClipboardRelayTest {
         Unit
     }
 
+    @Test fun `groups already on the storage are listed, files and odd names ignored`() {
+        val other = UUID.randomUUID().toString()
+        val xml = """<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">
+            <D:response><D:href>/dav/%E6%88%91/CyIME-Sync/</D:href></D:response>
+            <D:response><D:href>/dav/%E6%88%91/CyIME-Sync/$group/</D:href></D:response>
+            <D:response><D:href>https://dav.example.com/dav/%E6%88%91/CyIME-Sync/${other.uppercase()}/</D:href></D:response>
+            <D:response><D:href>/dav/%E6%88%91/CyIME-Sync/$group/</D:href></D:response>
+            <D:response><D:href>/dav/%E6%88%91/CyIME-Sync/notes/</D:href></D:response>
+            <D:response><D:href>/dav/%E6%88%91/CyIME-Sync/$pc.cyr</D:href></D:response>
+            </D:multistatus>"""
+        assertEquals(listOf(group, other), parseRelayGroups(xml))
+        assertEquals(emptyList<String>(), parseRelayGroups("<oops"))
+    }
+
+    @Test fun `poll counts the other devices of the group`() = runBlocking {
+        val store = MemoryStore()
+        val mine = RelaySync(store, key, group, phone)
+        assertNull(mine.poll())
+        assertEquals("nobody else yet", 0, mine.peers)
+        mine.upload(RelayItem.fromText("自己的", 1000, "手机"))
+        mine.poll()
+        assertEquals("own file does not count", 0, mine.peers)
+        RelaySync(store, key, group, pc).upload(RelayItem.fromText("电脑的", 2000, "电脑"))
+        assertNotNull(mine.poll())
+        assertEquals(1, mine.peers)
+    }
+
+    @Test fun `same storage ignores case, default port and trailing slash`() {
+        assertTrue(sameStorage("https://dav.jianguoyun.com/dav/", "HTTPS://DAV.jianguoyun.com:443/dav"))
+        assertFalse(sameStorage("https://dav.jianguoyun.com/dav/", "https://dav.jianguoyun.com/dav/other/"))
+        assertFalse(sameStorage("https://dav.jianguoyun.com/dav/", "https://example.com/dav/"))
+        assertFalse(sameStorage("https://dav.jianguoyun.com/dav/", "不是地址"))
+    }
+
+    @Test fun `group listing asks CyIME-Sync with depth 1`() = runBlocking {
+        val seen = ArrayList<String>()
+        val other = UUID.randomUUID().toString()
+        var status = 207
+        val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            val request = chain.request()
+            seen += "${request.method} ${request.url.encodedPath} ${request.header("Depth").orEmpty()}".trim()
+            val body = "<D:multistatus xmlns:D=\"DAV:\"><D:response><D:href>${request.url.encodedPath}$other/</D:href></D:response></D:multistatus>"
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status)
+                .message("x").body(body.toResponseBody("application/xml".toMediaType())).build()
+        }).build()
+        val store = WebDavRelayStore("https://dav.example.com/dav/我的 文件夹", group, "me", "密码", client)
+        assertEquals(listOf(other), store.listGroups())
+        assertEquals(listOf("PROPFIND /dav/%E6%88%91%E7%9A%84%20%E6%96%87%E4%BB%B6%E5%A4%B9/CyIME-Sync/ 1"), seen)
+        status = 404
+        assertEquals("no CyIME-Sync folder yet", emptyList<String>(), store.listGroups())
+    }
+
     private fun hex(text: String) = ByteArray(text.length / 2) { text.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
     private companion object {

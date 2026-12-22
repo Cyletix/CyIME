@@ -77,6 +77,16 @@ class WebDavRelayStore(
         }
     }
 
+    override suspend fun listGroups(): List<String> {
+        val top = folder.newBuilder().apply { repeat(3) { removePathSegment(folder.pathSize - 1 - it) } }.addPathSegment("").build()
+        val body = GROUPS_BODY.toRequestBody(XML)
+        return call(request(top).method("PROPFIND", body).header("Depth", "1").build()) { response ->
+            if (response.code == 404) return@call emptyList()
+            ensure(response, "读取")
+            parseRelayGroups(response.body.string())
+        }
+    }
+
     override suspend fun get(deviceId: String): ByteArray? = call(request(file(deviceId)).get().build()) { response ->
         if (response.code == 404) return@call null
         ensure(response, "下载")
@@ -100,6 +110,7 @@ class WebDavRelayStore(
     private companion object {
         val OCTET = "application/octet-stream".toMediaType()
         val XML = "application/xml; charset=utf-8".toMediaType()
+        const val GROUPS_BODY = "<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/></d:prop></d:propfind>"
         const val PROPFIND_BODY = "<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:getetag/><d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>"
         val defaultClient: OkHttpClient by lazy {
             OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
