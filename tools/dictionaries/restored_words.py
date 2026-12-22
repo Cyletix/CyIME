@@ -10,7 +10,7 @@ changzhou 先出「长轴」「长洲」；异形词只留规范写法，打 qit
     python3 tools/dictionaries/restored_words.py package/dist <雾凇构建产物目录 rime_ice>
 
 权重（和雾凇词库同一把尺子；绍兴 9.8 万、衢州 2.5 万、余姚 7 千）：
-  地级市、州、盟 8000–20000，县、县级市、旗、有名的区 300–2000（别的区词库里没有才补），按 jieba 的词频在里面取；
+  地级市、州、盟 8000–20000，县、县级市、旗、有名的区 100–2000（别的区词库里没有才补），按 jieba 的词频在里面取；
   同键有常用词（4000 以上）的，压在它下面。
   常见的念错、口语念法（nei ge 那个、hong pei 烘焙）取原词的十分之一，压在同音的常用词下面，名单 tools/dictionaries/misreadings.txt。
   日常词 1000，名单 tools/dictionaries/everyday_words.txt。
@@ -95,7 +95,7 @@ def main():
         known = best(name)[0] or " ".join(best(full)[0].split()[:len(name)])
         code = READINGS.get(name) or known or " ".join(lazy_pinyin(full, v_to_u=False)[:len(name)]).replace("ü", "v")
         count = jieba.dt.FREQ.get(name, 0)
-        weight = min(20000, max(8000, count * 40)) if level == 1 else min(2000, max(300, count * 6))
+        weight = min(20000, max(8000, count * 40)) if level == 1 else min(2000, max(100, count * 6))
         typed = code.replace(" ", "")
         for key in (typed, typed.translate(keys)):
             rival = strongest.get(key, 0)
