@@ -289,7 +289,7 @@ struct T9Path {
   double coverage;
   bool displaced = false;
   bool kv_eligible = false;
-  double end = 0;  // ln P(the sentence ends here); 0 when it is not used
+  double end = 0;  // ln P(the sentence ends here), only for sentence_dump.h
 };
 struct T9JointFrame {
   EdgeMap edges;
@@ -404,12 +404,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
              : std::isfinite(neural[0]));
-    // t9/pause_eos_weight: after a pause the input most likely ends here, so each sentence also gets that weight of the
-    // probability of ending. The finished sentences are cached without it: the next key goes on from the same ones.
-    const bool ends = apply && kv && o.t9_pause_eos_weight_ > 0;
-    auto decoded = [&](size_t i) {
-      return paths[i].sentence.entry().weight + (ends ? o.t9_pause_eos_weight_ * paths[i].end : 0.0);
-    };
 #if defined(CYIME_T9_WORK_COUNTERS)
     if (apply && kv)
       for (size_t j = 0; j < indices.size(); ++j)
@@ -418,7 +412,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
 #endif
     vector<std::pair<size_t, double>> order;
     for (size_t i = 0; i < paths.size(); ++i)
-      order.emplace_back(i, decoded(i) + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
+      order.emplace_back(i, paths[i].sentence.entry().weight + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
     if (apply && kv) {
       size_t winner_j = 0;
       double best_gain = o.t9_sentence_margin_;
@@ -435,7 +429,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         vector<std::pair<double, size_t>> rest;
         for (size_t j = 0; j < indices.size(); ++j) {
           if (j == winner_j || !std::isfinite(neural[j])) continue;
-          const double comb = decoded(indices[j]) + o.t9_sentence_weight_ * neural[j];
+          const double comb = paths[indices[j]].sentence.entry().weight + o.t9_sentence_weight_ * neural[j];
           // Give incumbent #0 a slight stability tie-breaker if displaced, or keep it top if winner_j==0
           rest.emplace_back(comb + (j == 0 ? 0.25 : 0.0), indices[j]);
         }
@@ -497,7 +491,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // 650 chat sentences: 104, none. No first choice changes.
     vector<double> ordered_by(paths.size());
     vector<char> by_sentence_model(paths.size(), 0);
-    for (size_t i = 0; i < paths.size(); ++i) ordered_by[i] = decoded(i);
+    for (size_t i = 0; i < paths.size(); ++i) ordered_by[i] = paths[i].sentence.entry().weight;
     if (apply && kv) {
       for (size_t j = 0; j < indices.size(); ++j) {
         if (!std::isfinite(neural[j])) continue;
@@ -515,7 +509,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       const size_t lead = order.front().first;
       const double gap = by_sentence_model[lead] && by_sentence_model[index]
           ? ordered_by[lead] - ordered_by[index]
-          : decoded(lead) - decoded(index);
+          : paths[lead].sentence.entry().weight - paths[index].sentence.entry().weight;
       const string& text = paths[lead].sentence.text();
       const auto characters = std::max<std::ptrdiff_t>(1, utf8::unchecked::distance(text.begin(), text.end()));
       return gap > o.t9_display_sentence_margin_ * static_cast<double>(characters);
@@ -1329,10 +1323,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (std::none_of(finished.begin(), finished.end(), [&](const auto& other) { return other->text == line->text; }))
         finished.push_back(line);
   }
-  // After a pause t9/pause_eos_weight is added (see T9ScriptOptions::t9_pause_eos_weight_). Nine keys add it to the
-  // cached sentences instead (`restore`): most pauses find the last key's result there.
-  const double eos_weight = o.t9_ngram_eos_weight_ +
-      (T9RefiningSentences() && !o.t9_joint_ ? o.t9_pause_eos_weight_ : 0.0);
+  // After a pause t9/pause_eos_weight is added (see T9ScriptOptions::t9_pause_eos_weight_).
+  const double eos_weight = o.t9_ngram_eos_weight_ + (T9RefiningSentences() ? o.t9_pause_eos_weight_ : 0.0);
   for (const auto& line : states[total]) {
     double rank = line->score;
     if (o.t9_ngram_ && eos_weight > 0)
@@ -1695,7 +1687,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {
           return (!evidence && part->entry->commit_count > 0) || part->entry->IsPredictiveMatch();
         });
-    const double end = o.t9_joint_ && o.t9_ngram_ && (o.t9_pause_eos_weight_ > 0 || T9_SENTENCE_DUMPED)
+    const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
         ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
     paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, end});
     if (paths.size() >= effective_result_budget) break;
