@@ -37,7 +37,8 @@ echo 'apply(from = "build-logic/tasks-chinese.gradle.kts")' > "$chinese/build.gr
 
 # 安装包内置的整句模型。
 mkdir -p "$work/models"
-for file in t9_ngram-model-v10d-p1e-08.c3.lm t9_rerank-dr5-pro.onnx; do
+# 重排模型要带词表 t9_rerank.vocab，缺了它引擎读不了重排模型，整句只靠词组模型（12-22 以前在云端量的数都是这样）。
+for file in t9_ngram-model-v10d-p1e-08.c3.lm t9_rerank-dr5-pro.onnx t9_rerank-v1.vocab; do
   [ -s "$work/models/$file" ] || curl -fsSL -o "$work/models/$file" "https://github.com/Cyletix/CyIME/releases/download/models/$file"
 done
 
@@ -57,6 +58,7 @@ for source in (assets / "rime", ice, assets / "rime_chinese"):
         shutil.copy2(path, user / name)
 (user / "t9_ngram.lm").symlink_to(work / "models/t9_ngram-model-v10d-p1e-08.c3.lm")
 (user / "t9_rerank.onnx").symlink_to(work / "models/t9_rerank-dr5-pro.onnx")
+(user / "t9_rerank.vocab").symlink_to(work / "models/t9_rerank-v1.vocab")
 settings = (assets / "default.custom.yaml").read_text(encoding="utf-8")
 schemas = "".join(f"    - schema: {name}\n" for name in ("rime_ice", "pinyin_14jian", "t9_pinyin"))
 changed = re.sub(r"(?ms)^  schema_list:\s*\n.*?(?=^  [A-Za-z_]|\Z)", "  schema_list:\n" + schemas + "\n", settings)
