@@ -6,11 +6,12 @@ import java.nio.file.Files;
 import java.util.List;
 
 /**
- * Touch-correction replay (no device). TouchProbe LIB USER CASES OUT NEIGHBORS MODE
+ * Touch-correction replay (no device). TouchProbe LIB USER CASES OUT NEIGHBORS MODE [SCHEMA]
  * CASES: id, typed letters, target, touch string, intended letters, accepted (| separated).
  * MODE: plain   = neighbours as given, no touch (today's engine);
  *       touch   = neighbours as given + per-letter touch costs (column 4) via nativeSetTouchCosts;
  *       oraclenb = per case neighbour map holding only the intended letter of each missed key (generation oracle).
+ * SCHEMA: rime_ice (default) or another schema of USER's schema list, e.g. double_pinyin_flypy (CASES then hold its letters).
  * Output like RealTypingProbe type: id, typed, target, rank in 100, first, -, -, -, -, -, top 10, micros.
  */
 public final class TouchProbe {
@@ -18,11 +19,12 @@ public final class TouchProbe {
     RimeEngine.loadReplayLibrary(a[0]);
     RimeEngine e = new RimeEngine();
     e.nativeInitialize(a[1], a[1]);
-    if (!new File(a[1], "build/rime_ice.schema.yaml").isFile()) {
+    String schema = a.length > 6 ? a[6] : "rime_ice";
+    if (!new File(a[1], "build/" + schema + ".schema.yaml").isFile()) {
       e.nativeStartMaintenance(true);
       while (e.nativeIsMaintaining()) Thread.sleep(100);
     }
-    if (!e.nativeCreateSession() || !e.nativeSwitchSchema("rime_ice")) throw new Exception("no session");
+    if (!e.nativeCreateSession() || !e.nativeSwitchSchema(schema)) throw new Exception("no session");
     e.nativeSetOption("ascii_mode", false);
     String mode = a[5];
     java.lang.reflect.Method setTouch = null;
