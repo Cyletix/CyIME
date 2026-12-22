@@ -1,0 +1,28 @@
+# 老师在训练用的公开聊天句上是否比引擎挑得好（几分钟，不装 torch）。改 tools/ime_lab/rerank_pick/teacher_check.json 推到旁支就开跑。
+name: Rerank Teacher Check
+
+permissions:
+  contents: read
+  actions: read
+
+on:
+  push:
+    branches: ['claude/autodev-*']
+    paths: ['tools/ime_lab/rerank_pick/teacher_check.json']
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - id: req
+        run: python3 -I -c "import json; r=json.load(open('tools/ime_lab/rerank_pick/teacher_check.json')); print('pool=%s' % r['pool_run']); print('teacher=%s' % r['teacher_run'])" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'pools-*', path: /home/runner/pools, merge-multiple: true, run-id: '${{ steps.req.outputs.pool }}', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v8
+        with: { name: train-keys, path: /home/runner/train, run-id: '${{ steps.req.outputs.pool }}', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'teacher-*', path: /home/runner/teacher, merge-multiple: true, run-id: '${{ steps.req.outputs.teacher }}', github-token: '${{ github.token }}' }
+      - run: |
+          python3 tools/ime_lab/rerank_pick/teacher_check.py /home/runner/train/keys.tsv "$(ls /home/runner/pools/out-* | paste -sd,)" \
+            "$(ls /home/runner/pools/pool-* | paste -sd,)" "$(ls /home/runner/teacher/teacher-* | paste -sd,)"
