@@ -30,17 +30,57 @@
 namespace rime {
 namespace {
 
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons only: CYIME_CONTEXT_MODE=punct reads on over Chinese punctuation, join skips it; CYIME_CONTEXT_CHARS.
+int ContextMode() {
+  static const int mode = [] {
+    const char* v = std::getenv("CYIME_CONTEXT_MODE");
+    return !v ? 0 : std::string(v) == "punct" ? 1 : std::string(v) == "join" ? 2 : 0;
+  }();
+  return mode;
+}
+size_t ContextChars(size_t fallback) {
+  static const int chars = [] { const char* v = std::getenv("CYIME_CONTEXT_CHARS"); return v ? std::atoi(v) : 0; }();
+  return chars > 0 && chars <= 64 ? static_cast<size_t>(chars) : fallback;
+}
+#else
+int ContextMode() { return 0; }
+size_t ContextChars(size_t fallback) { return fallback; }
+#endif
+
+bool IsHanCode(uint32_t c) { return (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007; }
+bool IsChinesePunctuation(uint32_t c) {
+  switch (c) {
+    case 0xFF0C: case 0x3002: case 0xFF01: case 0xFF1F: case 0x3001: case 0xFF1B: case 0xFF1A: return true;  // ，。！？、；：
+    default: return false;
+  }
+}
+
 std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars = 16) {
   if (raw.empty()) return {};
   const std::string text = (raw[0] == '\x1e') ? raw.substr(1) : raw;
+  const int mode = ContextMode();
+  max_chars = ContextChars(max_chars);
   auto run = text.end();
   size_t chars = 0;
+  std::string joined;
   while (chars < max_chars && run != text.begin()) {
     auto at = run;
     const uint32_t c = utf8::prior(at, text.begin());
-    if (!((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007)) break;
+    if (!IsHanCode(c)) {
+      if (mode == 0 || !IsChinesePunctuation(c)) break;
+      if (mode == 2) { run = at; continue; }
+    }
+    if (mode == 2) joined.insert(0, std::string(at, run));
     run = at;
     ++chars;
+  }
+  if (mode == 2) return joined;
+  // A context that starts with punctuation reads as if it began a sentence there.
+  while (mode == 1 && run != text.end()) {
+    auto next = run;
+    if (IsHanCode(utf8::next(next, text.end()))) break;
+    run = next;
   }
   return std::string(run, text.end());
 }
