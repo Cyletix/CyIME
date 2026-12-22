@@ -2,6 +2,7 @@
 #include "candidate_pins.h"
 #include "basic_particle_choices.h"
 #include "mixed_input.h"
+#include "mixed_word_rank.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -353,6 +354,7 @@ struct PhraseContext {
   // t9/word_choice_weight: the word the sentence model chose for these keys after the text before (RefineWordChoice);
   // empty: none.
   string chosen;
+  double code_prior = 0;  // t9/learned_code_prior: what the words of some keys are worth in picks
 };
 
 // 14 keys (2026-12-08, 「14 键本身就有这种重码，所以尽可能用权重去修」): a key covers two letters, so the keys typed
@@ -556,7 +558,7 @@ class PolicyTranslation : public Translation {
     // whose code is the whole input (clo C罗, qbi Q币) is typed out in full, while 简拼 makes every key an initial too
     // and fills the menu with words read through initials (村落 c'lo, 铅笔 q'bi). As a whole English word above, it does
     // not lose to those guesses; Chinese words spelling every key in full (频段 for PC端's pcdt) keep their order.
-    // Double pinyin's mixed-word tables only (en_dicts/cn_en_<scheme>); 26 keys' cyime_cn_en is not changed.
+    // Double pinyin's mixed-word tables only (en_dicts/cn_en_<scheme>); 26 keys' cyime_cn_en stands there already.
     if (!numeric && !input.empty()) {
       const auto mixed = std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return MixedWord(c, end_); });
       if (mixed != head_.end()) {
@@ -569,6 +571,8 @@ class PolicyTranslation : public Translation {
         }
         std::rotate(insertion, mixed, mixed + 1);
       }
+      // From there it gives way to the far more common of those words (装备 before 装B for zhuangb), on 26 keys too.
+      MixedWordsByWorth(context.code_prior);
     }
     // Imported English words (CellDictionaryEnglish) come right after the first Chinese
     // candidate on nine keys, where short digit codes collide with common Chinese: they
@@ -1267,17 +1271,59 @@ class PolicyTranslation : public Translation {
     return name.rfind("en_dicts/cn_en_", 0) == 0 || name.rfind("cyime_cn_en_", 0) == 0;
   }
   // A word of double pinyin's mixed-word tables (DoublePinyinMixedTable) with letters and Chinese, spelt by the
-  // whole input.
-  static bool MixedWord(const an<Candidate>& c, size_t end) {
+  // whole input. full_pinyin: 26 keys' own table (cyime_cn_en) counts too.
+  static bool MixedWord(const an<Candidate>& c, size_t end, bool full_pinyin = false) {
     if (!c || c->start() != 0 || c->end() != end || (c->type() != "table" && c->type() != "user_table")) return false;
     const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
-    if (!p || !p->language() || !DoublePinyinMixedTable(p->language()->name())) return false;
+    if (!p || !p->language() || (!DoublePinyinMixedTable(p->language()->name()) &&
+                                 !(full_pinyin && p->language()->name() == "cyime_cn_en"))) return false;
     bool latin = false, other = false;
     for (unsigned char ch : p->text()) {
       if (std::isalpha(ch)) latin = true;
       else if (ch >= 0x80) other = true;
     }
     return latin && other;
+  }
+  // mixed_word_rank.h: each mixed word the whole input spells goes behind the Chinese words after it that the same keys
+  // reach only through an initial and that are worth more. Words spelt in full keep their order with it.
+  void MixedWordsByWorth(double code_prior) {
+    // A Chinese word of the whole input read partly through initials, as typed.
+    auto guess = [&](const an<Candidate>& c) -> an<Phrase> {
+      if (!c || c->start() != 0 || c->end() != end_) return nullptr;
+      const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
+      return p && !As<Sentence>(p) && p->type() != "completion" && !HanCharacters(p->text()).empty() &&
+             SpellingCoverage(p) < 1.0 && !Corrected(p) ? p : nullptr;
+    };
+    std::vector<an<Candidate>> words;
+    for (const auto& c : head_) if (MixedWord(c, end_, true)) words.push_back(c);
+    if (words.empty()) return;
+    // What the picks of the Chinese words added is taken out of the sum: each was worth 1 / code_prior of what the
+    // letters read before any pick (learned_evidence.h, 6.), and so is a pick of the mixed word.
+    double sum = 0, picks = 0;
+    for (const auto& c : head_) {
+      const auto p = guess(c);
+      if (!p) continue;
+      sum += std::exp(p->weight());
+      if (p->entry().commit_count > 0) picks += p->entry().choices;
+    }
+    if (code_prior > 0) sum /= 1 + picks / code_prior;
+    // The last one first, so that those which give way to the same words keep their own order.
+    for (auto word = words.rbegin(); word != words.rend(); ++word) {
+      const auto p = As<Phrase>(Candidate::GetGenuineCandidate(*word));
+      const double* weight = EnglishWeight(p->text());
+      const double worth = cyime::MixedWordWorth(weight ? *weight : p->weight(),
+                                                 p->entry().commit_count > 0 ? p->entry().choices : 0.0, sum, code_prior);
+      const auto from = std::find(head_.begin(), head_.end(), *word);
+      auto last = from;
+      int unpicked = 0;
+      for (auto it = from + 1; it != head_.end(); ++it) {
+        const auto rival = guess(*it);
+        if (!rival || rival->weight() <= worth) continue;
+        if (!Learned(*it) && ++unpicked > cyime::kMixedWordBehind) break;
+        last = it;
+      }
+      if (last != from) std::rotate(from, from + 1, last + 1);
+    }
   }
   // An English or mixed word that is not common in Chinese text (cyime_english_weights.txt), listed by a Chinese layout:
   // with 中英混输 off it is not offered (2026-12-04, 他：「中英混输就应该控制那些不常用的词 就不能打出来」; 群友：关了中英混输
@@ -1586,6 +1632,7 @@ class CandidatePolicy : public Filter {
         return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, nullptr, nullptr);
       };
     context.fuzzy_lead_margin = fuzzy_lead_margin_;
+    context.code_prior = code_prior_;
     if (alone_ && whole && numeric && !explicit_aux) {
       const auto row = alone_->find(input);
       if (row != alone_->end()) context.alone = &row->second;
