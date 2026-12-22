@@ -183,6 +183,19 @@ internal object CandidateModelAssets {
             com.kingzcheung.xime.util.FileLogger.w("CandidateModels", "语法增强已被词组模型取代，但未能删除")
     }
 
+    /**
+     * 用户自己导入了一份同名的语法模型 [name]：以前从模型页下载的那份（已停用的九键语法增强，和 rime/ 里原来那份是同一个文件的
+     * 两个名字）不再是它的来源，删掉。留着的话每次启动都会发现两份不一样、想装又不敢覆盖，把八百兆反复核对一遍。
+     */
+    internal fun forgetReplacedGrammar(context: Context, name: String) {
+        val model = catalog().firstOrNull { it.id == CandidateModelCatalog.GRAMMAR && it.versions.any { v -> v.files.any { f -> f.name == name } } } ?: return
+        val stored = File(ModelStorage.getModelDir(context, model.id), name)
+        val current = File(context.filesDir, "rime/$name")
+        if (!stored.isFile || !current.isFile || java.nio.file.Files.isSameFile(stored.toPath(), current.toPath())) return
+        if (!ModelManager.deleteStoredDownload(context, model))
+            com.kingzcheung.xime.util.FileLogger.w("CandidateModels", "被导入的语法模型取代的旧下载未能删除")
+    }
+
     private fun matchesAnyVersion(model: ModelInfo, name: String, file: File): Boolean = model.versions.any { version ->
         version.files.any { info -> info.name == name && info.sizeBytes == file.length() &&
             runCatching { verifyModelDigest(file, info.sha256) }.isSuccess }

@@ -9,6 +9,10 @@ set(CYIME_LIBRIME "" CACHE PATH "打过 cyime-librime.patch 的 librime 源码")
 if(NOT EXISTS "${CYIME_LIBRIME}/src/rime_api.cc")
   message(FATAL_ERROR "没有 librime 源码：用 run.sh，或者设 -DCYIME_LIBRIME")
 endif()
+set(CYIME_OCTAGRAM "" CACHE PATH "打过 OctagramT9.patch 的 librime-octagram")
+if(NOT EXISTS "${CYIME_OCTAGRAM}/src/octagram.cc")
+  message(FATAL_ERROR "没有 librime-octagram 源码：用 run.sh，或者设 -DCYIME_OCTAGRAM")
+endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(YAMLCPP REQUIRED IMPORTED_TARGET yaml-cpp)
 pkg_check_modules(OPENCC REQUIRED IMPORTED_TARGET opencc)
@@ -21,7 +25,7 @@ file(GLOB SENTENCE_SOURCES "${JNI}/cyime_rime/*.cc")
 add_library(rime STATIC ${RIME_SOURCES} ${SENTENCE_SOURCES} "${JNI}/librime_jni/candidate_pins.cc"
   "${JNI}/librime-t9/src/t9_ngram_model.cc")
 target_include_directories(rime PUBLIC "${CYIME_LIBRIME}/src" "${CYIME_LIBRIME}/include"
-  "${CMAKE_CURRENT_BINARY_DIR}/generated" "${JNI}/cyime_rime" "${JNI}/cylm" "${JNI}/librime-t9/src" "${JNI}/librime-octagram/src")
+  "${CMAKE_CURRENT_BINARY_DIR}/generated" "${JNI}/cyime_rime" "${JNI}/cylm" "${JNI}/librime-t9/src" "${CYIME_OCTAGRAM}/src")
 target_compile_options(rime PUBLIC -w)
 target_compile_definitions(rime PUBLIC RIME_ENABLE_THREADING BOOST_DLL_USE_STD_FS RIME_VERSION="test" RIME_EXTRA_MODULES=)
 # 九键（librime-t9）、CyLM 和 onnx 打分这里用不到，不编，链接时留空；真调到会立刻崩，不会假装通过。
@@ -41,10 +45,8 @@ foreach(name candidate_learning_test incognito_phrase_test learning_symmetry_tes
   add_test(NAME ${name} COMMAND sh -c "rm -rf work-${name} && ./${name} work-${name}")
 endforeach()
 # 语法模型导入、换掉、删掉、没下完：编打过 OctagramT9.patch 的那份。
-set(CYIME_OCTAGRAM "" CACHE PATH "打过 OctagramT9.patch 的 librime-octagram")
 add_executable(grammar_model_test grammar_model_test.cc "${CYIME_OCTAGRAM}/src/gram_db.cc"
   "${CYIME_OCTAGRAM}/src/gram_encoding.cc" "${CYIME_OCTAGRAM}/src/octagram.cc")
-target_include_directories(grammar_model_test BEFORE PRIVATE "${CYIME_OCTAGRAM}/src")
 target_link_libraries(grammar_model_test PRIVATE rime)
 add_test(NAME grammar_model_test COMMAND sh -c "rm -rf work-grammar && ./grammar_model_test work-grammar")
 # 走法对照：以前会卡死，所以限时。

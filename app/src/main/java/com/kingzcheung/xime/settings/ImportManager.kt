@@ -7,6 +7,7 @@ import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.plugin.core.runtime.installer.InstallerManager
 import java.io.FilterInputStream
 import java.io.InputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +15,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -40,6 +42,8 @@ object ImportManager {
             val pendingPackageId: String? = null,
             val pendingName: String = "",
             val message: String = if (success) "导入成功" else "导入失败",
+            /** 这次装上的语法模型文件名。 */
+            val grammarModels: List<String> = emptyList(),
         ) : ImportResult()
 
         /** 插件（.xipk）安装结果。[startedDisabled]：从别的应用分享进来，装好先关着，要用户到插件页打开（#1036）。 */
@@ -61,12 +65,32 @@ object ImportManager {
     suspend fun import(context: Context, uri: Uri, fromOtherApp: Boolean = false): ImportResult {
         val app = context.applicationContext
         // 自己的作用域：导到一半离开那一页，文件照样装完、照样应用，不会只落盘不生效。
-        return scope.async {
+        val work = scope.async {
             route(app, uri, fromOtherApp).also { result ->
-                if (result is ImportResult.Content && result.success && result.installedDirect)
+                if (result is ImportResult.Content && result.success && result.installedDirect) {
+                    result.grammarModels.forEach { com.kingzcheung.xime.model.CandidateModelAssets.forgetReplacedGrammar(app, it) }
                     com.kingzcheung.xime.rime.SchemaChangeApplier.request(app)
+                }
             }
-        }.await()
+        }
+        try {
+            return work.await()
+        } catch (left: CancellationException) {
+            // 等结果的那一页已经关了：装没装上仍要说一声，不能只有日志知道。
+            scope.launch(Dispatchers.Main) {
+                val text = runCatching { describe(work.await()) }.getOrNull() ?: return@launch
+                com.kingzcheung.xime.ui.i18n.UiToast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show()
+            }
+            throw left
+        }
+    }
+
+    /** 离开页面以后用一句话说结果。 */
+    private fun describe(result: ImportResult): String = when (result) {
+        is ImportResult.Content -> if (result.pendingPackageId != null) "${result.message}：到「已安装的方案」页确认" else result.message
+        is ImportResult.Plugin -> "插件「${result.pluginInfo?.name}」安装成功"
+        is ImportResult.Failed -> "导入失败：${result.reason}"
+        is ImportResult.Unsupported -> "不支持的文件类型"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -78,14 +102,23 @@ object ImportManager {
     /** 语法模型一个四百来兆，要读好一会儿：页面上写着读到哪了（#1249，以前点完什么都没有）。没在导入时为 null。 */
     val progress: StateFlow<Progress?> = _progress.asStateFlow()
 
+    /** 一次选几个文件时同时在导：显示最先开始、还没完的那个，完了换下一个。 */
+    private val running = LinkedHashMap<Any, Progress>()
+    private fun report(token: Any, progress: Progress?) = synchronized(running) {
+        if (progress == null) running.remove(token) else running[token] = progress
+        _progress.value = running.values.firstOrNull()
+    }
+
     /** 一边读一边报进度。 */
-    private class CountingStream(source: InputStream, private val name: String, private val total: Long) : FilterInputStream(source) {
+    private class CountingStream(source: InputStream, private val name: String, private val total: Long, private val token: Any) :
+        FilterInputStream(source) {
         private var done = 0L
+        private var shown = -1
         private fun advance(count: Int) {
             if (count <= 0) return
             done += count
             val percent = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else return
-            if (_progress.value?.let { it.name == name && it.percent == percent } != true) _progress.value = Progress(name, percent)
+            if (percent != shown) { shown = percent; report(token, Progress(name, percent)) }
         }
         override fun read(): Int = super.read().also { if (it >= 0) advance(1) }
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int = super.read(buffer, offset, length).also(::advance)
@@ -94,7 +127,7 @@ object ImportManager {
     private suspend fun route(context: Context, uri: Uri, fromOtherApp: Boolean): ImportResult = withContext(Dispatchers.IO) {
         val displayName = queryDisplayName(context, uri)
             ?: return@withContext ImportResult.Failed("无法识别文件名")
-        val name = SchemaManager.sanitizeDisplayName(displayName)
+        val name = GrammarModelFile.storedName(SchemaManager.sanitizeDisplayName(displayName))
         if (listOf(".rar", ".7z", ".tar").any { name.endsWith(it, ignoreCase = true) }) {
             return@withContext ImportResult.Failed("请解开「$name」，把含 .schema.yaml 的 Rime 目录连同词库、Lua 等子目录重新压成 .zip 再导入")
         }
@@ -129,9 +162,11 @@ object ImportManager {
             }
             if (stream == null) {
                 ImportResult.Failed("无法读取文件")
-            } else try {
-                val counted = CountingStream(stream, name, querySize(context, uri))
-                _progress.value = Progress(name, null)
+            } else {
+              val token = Any()
+              try {
+                val counted = CountingStream(stream, name, querySize(context, uri), token)
+                report(token, Progress(name, null))
                 val r = SchemaManager.saveImportedFile(context, name, counted, stageSchemeFiles = true)
                 val packageId = r.packageId
                 if (r.success && packageId != null) installArchive(context, packageId, archiveTitle(name))
@@ -140,9 +175,10 @@ object ImportManager {
                     GrammarModelFile.isGrammar(name) -> GrammarModelFile.importedMessage(name, GrammarModelFile.usedBy(context, name))
                     r.installedDirect -> "已导入，正在应用"
                     else -> "导入成功"
-                })
-            } finally {
-                _progress.value = null
+                }, grammarModels = if (r.success && GrammarModelFile.isGrammar(name)) listOf(name) else emptyList())
+              } finally {
+                report(token, null)
+              }
             }
         }
     }
@@ -151,7 +187,7 @@ object ImportManager {
     private suspend fun installArchive(context: Context, packageId: String, title: String): ImportResult.Content {
         val install = SchemaManager.installPackageFromMarketDir(context, packageId, displayName = title)
         return when {
-            install.success -> ImportResult.Content(true, installedDirect = true, message = buildString {
+            install.success -> ImportResult.Content(true, installedDirect = true, grammarModels = install.grammarModels, message = buildString {
                 if (title.endsWith(".dict.yaml"))
                     append("已导入词库「$title」，由引用它的方案在部署时加载")
                 else if (install.resourcesOnly && install.grammarModels.isNotEmpty())

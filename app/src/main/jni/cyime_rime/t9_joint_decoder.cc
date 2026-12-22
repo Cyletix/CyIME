@@ -1062,7 +1062,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           line->lm_id = lm_id;
           line->lm_prev = lm_prev;
           line->text = previous->text + entry->text;
-          if (line->end == total) line->prior = T9WholeTextPrior(o.t9_gram_db_, line->text);
+          if (line->end == total) line->prior = T9WholeTextPrior(o.t9_gram_db_.get(), line->text);
           line->code = previous->code;
           line->code.insert(line->code.end(), entry->code.begin(), entry->code.end());
           line->score = score;
@@ -1307,7 +1307,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       line->end = total;
       line->text = best->text;
       line->code = best->code;
-      line->prior = T9WholeTextPrior(o.t9_gram_db_, line->text);
+      line->prior = T9WholeTextPrior(o.t9_gram_db_.get(), line->text);
       line->lm_prev = o.t9_ngram_ && o.t9_ngram_sentence_start_ ? o.t9_ngram_->Bos() : ::T9NgramModel::kUnseen;
       if (o.t9_ngram_) line->lm_id = lm_entry_of(best).id;
       // Just above the first sentence: equal weights are ordered by the gram prior, which kept 事后 first.

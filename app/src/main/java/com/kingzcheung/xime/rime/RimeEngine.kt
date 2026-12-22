@@ -610,6 +610,7 @@ class RimeEngine {
                         mergedAlphabet = null
                         sessionReplaced()
                         loadedT9Model = t9ModelIdentity()
+                        loadedGrammars = grammarFiles()
                         isInitialized = true
 
                         // 部署后主动触发：为已部署目录中所有 T9 方案打九键特有补丁
@@ -1541,7 +1542,8 @@ class RimeEngine {
             // 部署时 librime 才会编译对应的 user_<schemaId>.table.bin。
             // 幂等：补丁已就位时 native 侧直接 skip，开销极小。
             ensureT9SchemaPatchesForDeployedSchemas(userDataDir)
-            try { return nativeDeploy() } finally { sessionReplaced() }
+            val grammars = grammarFiles()
+            try { return nativeDeploy().also { if (it) loadedGrammars = grammars } } finally { sessionReplaced() }
         }
     }
 
@@ -1568,7 +1570,8 @@ class RimeEngine {
             nativeUpdateLastBuildTime()
             // Existing sessions retain compiled ConfigData through strong references.
             // New files alone do not refresh their translators or candidate caches.
-            try { return nativeReloadSessionAfterMaintenance() } finally { sessionReplaced() }
+            val grammars = grammarFiles()
+            try { return nativeReloadSessionAfterMaintenance().also { if (it) loadedGrammars = grammars } } finally { sessionReplaced() }
         }
     }
 
@@ -1582,8 +1585,9 @@ class RimeEngine {
         mutateLocked {
             ensureT9SchemaPatchesForDeployedSchemas(userDataDir)
             try {
+                val grammars = grammarFiles()
                 val done = nativeDeploySchemaListChange(added.toTypedArray())
-                if (done) nativeUpdateLastBuildTime()
+                if (done) { nativeUpdateLastBuildTime(); loadedGrammars = grammars }
                 return done
             } finally { sessionReplaced() }
         }
@@ -1706,13 +1710,44 @@ class RimeEngine {
     /**
      * rime/ 里现在用的整句模型是哪几个文件：词组模型和停顿重排，各记大小、修改时间和文件号
      * （换成另一档的硬链接时文件号会变）。r5pro 和 r6pro 的词组模型是同一个文件，只看它就发现不了换了重排。
-     * 导入的方案用的语法模型（*.gram）也算：建会话时没有这个文件，后来导入了也不会自己用上（#1249）。
      */
     private fun t9ModelIdentity(): String {
         if (userDataDir.isEmpty()) return ""
-        val grammars = java.io.File(userDataDir).listFiles { file -> file.name.endsWith(".gram") }.orEmpty().sortedBy { it.name }
-        return (listOf("t9_ngram.lm", "t9_rerank.onnx").map { java.io.File(userDataDir, it) } + grammars)
-            .joinToString("|") { "${it.name}=${fileIdentity(it)}" }
+        return listOf("t9_ngram.lm", "t9_rerank.onnx").joinToString("|") { fileIdentity(java.io.File(userDataDir, it)) }
+    }
+
+    /** 上次开会话时，方案用的语法模型（*.gram，按文件名）各是哪个文件。 */
+    @Volatile private var loadedGrammars: Map<String, String> = emptyMap()
+
+    private fun grammarFiles(): Map<String, String> = if (userDataDir.isEmpty()) emptyMap() else
+        java.io.File(userDataDir).listFiles { file -> file.name.endsWith(".gram") }.orEmpty().associate { it.name to fileIdentity(it) }
+
+    /** 正在打字：按着的键还没处理完，或者有没上屏的编码。 */
+    fun isTyping(): Boolean = isInitialized && locked(keepSpeculation = true) {
+        keySpeculation.hasPending || !nativeGetInput().isNullOrEmpty() || !nativeT9GetRemainingDigits().isNullOrEmpty()
+    }
+
+    /**
+     * 导入、换掉或卸载了语法模型以后调用（#1249）：正在用的方案用到它时重开会话，不然建会话时没有的文件要等输入法重启才用上。
+     * 用不到的不重开；以后切到用它的方案时，引擎自己会读现在的文件（OctagramT9.patch 的 GetDb）。在 IO 线程调用。
+     */
+    @androidx.annotation.WorkerThread
+    fun reloadGrammarIfChanged(): Boolean {
+        if (!isInitialized) return false
+        mutateLocked {
+            val now = grammarFiles()
+            val before = loadedGrammars
+            val changed = (now.keys + before.keys).filter { now[it] != before[it] }
+            if (changed.isEmpty()) return false
+            val schema = nativeGetCurrentSchema().orEmpty()
+            // 装着整句模型的九键用整句模型，不读语法模型。
+            val used = if (schema.isEmpty() || !getSchemaString(schema, "t9/ngram_model").isNullOrEmpty() &&
+                java.io.File(userDataDir, "t9_ngram.lm").isFile) null else getSchemaString(schema, "grammar/language")
+            if (used.isNullOrEmpty() || "$used.gram" !in changed) { loadedGrammars = now; return false }
+            nativeReleaseSessionForMaintenance()
+            // 重开失败（正好在维护）时不记下，下次再试。
+            try { return nativeReloadSessionAfterMaintenance().also { if (it) loadedGrammars = now } } finally { sessionReplaced() }
+        }
     }
 
     private fun fileIdentity(file: java.io.File): String {
@@ -1724,7 +1759,7 @@ class RimeEngine {
     }
 
     /**
-     * 设置里装上、换档或删掉词组模型，导入或卸载带语法模型的方案以后调用（2026-11-27）：文件和会话建立时不一样了，就让引擎忘掉已打开的模型和
+     * 设置里装上、换档或删掉词组模型以后调用（2026-11-27）：文件和会话建立时不一样了，就让引擎忘掉已打开的模型和
      * 解析过的路径，再重开会话，翻译器按现在的文件重新加载，不用重新启动输入法。文件没变什么都不做。
      * 重开会话会丢掉正在打的拼音，所以只在模型文件变了的时候做。在 IO 线程调用。
      */

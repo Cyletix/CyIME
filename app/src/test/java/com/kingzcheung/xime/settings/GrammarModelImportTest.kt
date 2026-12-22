@@ -83,6 +83,40 @@ class GrammarModelImportTest {
         zip.delete()
     }
 
+    private fun zipOf(vararg files: Pair<String, ByteArray>) = File(app.cacheDir, "model.zip").also { zip ->
+        ZipOutputStream(zip.outputStream()).use { out ->
+            files.forEach { (name, bytes) -> out.putNextEntry(ZipEntry(name)); out.write(bytes); out.closeEntry() }
+        }
+    }
+
+    /** 包里的模型没下完：不换掉能用的那份，也不说「已导入」。 */
+    @Test fun aBrokenModelInsideAPackageIsRefusedToo() {
+        scheme("grammar:\n  language: words\n")
+        val whole = model()
+        val alone = import(zipOf("words.gram" to whole.copyOf(whole.size / 2)))
+        assertFalse(alone.message, alone.success)
+        assertTrue(alone.message, "words.gram" in alone.message)
+        assertFalse(File(rime, "words.gram").exists())
+        val withOthers = import(zipOf("words.gram" to whole.copyOf(whole.size / 2), "extra.txt" to "x".toByteArray()))
+        assertTrue(withOthers.message, withOthers.success && "words.gram" in withOthers.message && "没有导入" in withOthers.message)
+        assertEquals(emptyList<String>(), withOthers.grammarModels)
+        assertFalse(File(rime, "words.gram").exists())
+        assertTrue(File(rime, "extra.txt").exists())
+    }
+
+    /** 引擎只认小写的扩展名；名字很长的照样导得进。 */
+    @Test fun upperCaseExtensionsAndLongNamesWork() {
+        scheme("grammar:\n  language: words\n")
+        val upper = File(app.cacheDir, "words.GRAM").apply { writeBytes(model()) }
+        assertTrue(import(upper).message.contains("长句方案"))
+        assertTrue(File(rime, "words.gram").isFile)
+        upper.delete()
+        val long = File(app.cacheDir, "长".repeat(80) + ".txt").apply { writeText("x") }
+        assertTrue(import(long).success)
+        assertTrue(File(rime, long.name).isFile)
+        long.delete()
+    }
+
     @Test fun aBrokenModelIsRefusedAndTheWorkingOneStays() {
         scheme("grammar:\n  language: words\n")
         val working = model(fill = 7)

@@ -362,7 +362,13 @@ object SchemaManager {
             val punctuationFile = packagePunctuation?.let { text ->
                 PackageDefaults.fileName(packageId).also { File(staged, it).writeText(text) }
             }
-            val installTargets = targetFiles - unreadableFiles.toSet() + listOfNotNull(punctuationFile)
+            // 包里的语法模型没下完、不是模型：不装，原来那份照用（和单独导入一样）。
+            val badGrammars = targetFiles.filter { GrammarModelFile.isGrammar(it) }
+                .mapNotNull { name -> File(staged, name).takeIf { it.isFile }?.let(GrammarModelFile::problem)?.let { name to it } }.toMap()
+            if (badGrammars.isNotEmpty() && targetFiles.all { it in badGrammars })
+                return@withContext InstallFromDirResult(false, failureReason =
+                    badGrammars.entries.joinToString("\n") { (name, why) -> "「$name」没有导入：$why" })
+            val installTargets = targetFiles - unreadableFiles.toSet() - badGrammars.keys + listOfNotNull(punctuationFile)
             val installedFiles = SchemaManifestManager.installStagedFiles(
                 context, packageId, displayName, version, fromMarket, staged, installTargets,
                 overwriteUserConfig = overwriteUserConfig,
@@ -423,7 +429,7 @@ object SchemaManager {
             FileLogger.i(TAG, "installPackageFromMarketDir: success for $packageId, firstSchema=$firstSchema")
             InstallFromDirResult(success = true, newSchemaIds = newIds, unresolvedDeps = unresolved,
                 parseFailures = parseFailures, resourcesOnly = definitions.isEmpty(), keptExistingFiles = keptExisting,
-                notes = listOfNotNull(packagePunctuationNote),
+                notes = listOfNotNull(packagePunctuationNote) + badGrammars.map { (name, why) -> "「$name」没有导入：$why" },
                 grammarModels = installedFiles.filter { '/' !in it && GrammarModelFile.isGrammar(it) })
         } catch (e: Exception) {
             FileLogger.e(TAG, "installPackageFromMarketDir: UNCAUGHT exception for $packageId", e)
@@ -1281,7 +1287,8 @@ object SchemaManager {
      */
     internal fun replaceFile(target: File, input: java.io.InputStream, check: (File) -> String? = { null }): String? {
         target.parentFile?.mkdirs()
-        val pending = File(target.parentFile, ".${target.name}.${java.util.UUID.randomUUID()}.installing")
+        // 不带原来的文件名：名字长的再加一截会超过系统上限。
+        val pending = File(target.parentFile, ".import.${java.util.UUID.randomUUID()}.installing")
         try {
             input.use { source -> pending.outputStream().use { output -> source.copyTo(output) } }
             check(pending)?.let { return it }
@@ -1347,7 +1354,7 @@ object SchemaManager {
         autoEnable: Boolean = true,
         stageSchemeFiles: Boolean = false,
     ): ImportResult = withContext(Dispatchers.IO) {
-        val name = sanitizeDisplayName(displayName)
+        val name = GrammarModelFile.storedName(sanitizeDisplayName(displayName))
         if (isFont(name)) {
             // 字体文件：保存到 rime/fonts/，供自定义字体功能使用
             val fontsDir = getFontsDir(context)

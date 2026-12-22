@@ -28,6 +28,15 @@ static void Install(const fs::path& directory, double weight) {
   fs::rename(pending, directory / "words.gram");
 }
 
+// Mappings of the model this process holds, replaced ones ("(deleted)") included: each keeps its blocks on the disk.
+static int Mapped(const fs::path& directory) {
+  std::ifstream maps("/proc/self/maps");
+  int count = 0;
+  for (std::string line; std::getline(maps, line);)
+    count += line.find(fs::absolute(directory).lexically_normal().string()) != std::string::npos;
+  return count;
+}
+
 static double Score(Grammar* grammar) { return grammar->Query("今天", "天气", false); }
 
 int main(int argc, char** argv) {
@@ -54,6 +63,14 @@ int main(int argc, char** argv) {
   CHECK(Score(second.get()) > low);
   CHECK(Score(first.get()) == low);
   CHECK(component.GetDb("words") == component.GetDb("words"));
+
+  // 旧的随最后一个用它的会话一起放掉，不会每换一次多占一份空间。
+  CHECK(Mapped(root) == 2);
+  first.reset();
+  CHECK(Mapped(root) == 1);
+  Install(root, 5000);
+  second.reset(component.Create(&config));
+  CHECK(Mapped(root) == 1);
 
   // 没下完、空文件、别的文件、删掉：不装载，照样能打字。
   const auto model = root / "words.gram";

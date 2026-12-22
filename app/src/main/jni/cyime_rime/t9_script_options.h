@@ -63,7 +63,7 @@ struct T9ScriptOptions {
   bool t9_sentence_reorder_all_ = false;           // configurable via t9/sentence_reorder_all
   bool t9_sentence_use_context_ = false;           // configurable via t9/sentence_use_context
   string t9_sentence_model_;
-  GramDb* t9_gram_db_ = nullptr;
+  an<GramDb> t9_gram_db_;
   the<Grammar> t9_grammar_;
   std::shared_ptr<const T9NgramModel> t9_ngram_;
   double t9_ngram_user_weight_ = 0.05;

@@ -15,6 +15,9 @@ object GrammarModelFile {
 
     fun isGrammar(name: String): Boolean = name.endsWith(".gram", ignoreCase = true)
 
+    /** 引擎只认小写的 .gram：X.GRAM 存成 X.gram。 */
+    fun storedName(name: String): String = if (isGrammar(name)) name.dropLast(".gram".length) + ".gram" else name
+
     /** 不能用的原因，能用返回 null。没下完的文件头是好的，要拿文件大小和头里写的比。 */
     fun problem(file: File): String? {
         val whole = file.length()
