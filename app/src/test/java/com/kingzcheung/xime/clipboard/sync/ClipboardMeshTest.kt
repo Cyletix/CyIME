@@ -47,6 +47,8 @@ class ClipboardMeshTest {
             if (peer.id == computer.id) 200 to json(fromComputer, now + 1_000) else 200 to json(fromTablet, now + 2_000)
         }, { computer }, { listOf(computer, tablet) })
         assertEquals(fromTablet, transport.pull()?.text)
+        assertEquals("not written yet, so it is offered again", fromTablet, transport.pull()?.text)
+        transport.acknowledgePull(ClipboardProfile.fromText(fromTablet).hash)
         assertNull("both are now seen and the newest is held", transport.pull())
     }
 
