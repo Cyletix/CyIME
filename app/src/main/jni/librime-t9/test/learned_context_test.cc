@@ -93,6 +93,34 @@ TEST(LearnedContext, AcceptedWordsCountATenth) {
   EXPECT_NEAR(accepted.Bonus("没有", "异议", 5e-5), picked.Bonus("没有", "异议", 5e-5), 0.05);
 }
 
+// What was typed before places were kept comes most typed first and does not say when: it must not come out with the
+// most typed word last (Add, where every use takes from what is there, gave 60 and 50 times 4.6 and 5.0).
+TEST(LearnedContext, WhatWasTypedBeforeKeepsItsOrder) {
+  const auto amount = [](const LearnedContext& learned, const char* word) {
+    for (const auto& entry : learned.Find("2没有")->words)
+      if (entry.first == word) return entry.second;
+    return 0.0;
+  };
+  LearnedContext two, back;
+  two.Bring("没有", "意义", 6.0, 1);
+  two.Bring("没有", "异议", 5.0, 1);
+  back.Bring("没有", "异议", 5.0, 1);
+  back.Bring("没有", "意义", 6.0, 1);
+  EXPECT_NEAR(amount(two, "意义") / amount(two, "异议"), 6.0 / 5.0, 1e-9);
+  EXPECT_NEAR(amount(two, "意义"), amount(back, "意义"), 1e-9) << "whatever comes first";
+  EXPECT_NEAR(two.Find("2没有")->total(), cyime::EvidenceOfPicks(11.0), 1e-9) << "as much as typing it leaves";
+  // One word typed 200 times and 500 rarer ones after the same characters: the frequent words are the ones kept.
+  LearnedContext many;
+  many.Bring("没有", "办法", 20.0, 1);
+  for (int i = 0; i < 500; ++i) many.Bring("没有", "词" + std::to_string(i), (100 - i / 5) * 0.1, 1);
+  EXPECT_EQ(many.Find("2没有")->words.size(), cyime::kContextWords);
+  EXPECT_GT(amount(many, "办法"), 1.0);
+  for (const auto& entry : many.Find("2没有")->words) EXPECT_LE(entry.second, amount(many, "办法"));
+  // Typed from then on as anywhere else.
+  many.Add("没有", "关系", 1.0, 2);
+  EXPECT_GT(amount(many, "关系"), 0.99);
+}
+
 // A place remembers the last twenty or so choices: a word learned wrong there gives way to the word typed now.
 TEST(LearnedContext, APlaceForgetsByTheChoicesMadeThere) {
   LearnedContext learned;

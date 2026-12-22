@@ -4,7 +4,8 @@
 // after which (the association's TypedPhraseTable, up to 30,000 rows), and until now only the association read it
 // (用户 12-21「我联想里面有9万条…学了十万条 还是巨他妈笨 没用 无效学习」). That record is counted at the same
 // places once, by the engine's learnContext (librime_jni/rime_jni.cc). The record does not tell a word picked by
-// hand from one taken as offered, so each time counts as offered (kAccepted).
+// hand from one taken as offered, so each time counts as offered (kAccepted). Nor does it tell when: the words of a
+// place share it as often as each was typed (LearnedContext::Bring).
 //
 // Simulated typing, nine keys, four held-out sources: 500 sentences of history each typed without places while the
 // record is kept as the app keeps it (about 1,500 rows a source), then 8,270 phrases; first choices against no
