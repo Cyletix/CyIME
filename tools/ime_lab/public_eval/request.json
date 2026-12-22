@@ -2,16 +2,13 @@
  "half": "final",
  "every": 2,
  "shards": 8,
- "list": 25,
+ "list": 10,
  "cases": "dialog-cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
-   "tag": "none",
+   "tag": "none17",
    "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
    "env": {
     "CYIME_CONTEXT_MODE": "stop",
     "CYIME_CONTEXT_CHARS": "16"
@@ -21,35 +18,8 @@
    }
   },
   {
-   "tag": "own16",
+   "tag": "own32x17",
    "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_CONTEXT_MODE": "join",
-    "CYIME_CONTEXT_CHARS": "16"
-   },
-   "java": {}
-  },
-  {
-   "tag": "ownunk16",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_CONTEXT_MODE": "unk",
-    "CYIME_CONTEXT_CHARS": "16"
-   },
-   "java": {}
-  },
-  {
-   "tag": "own32",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
    "env": {
     "CYIME_CONTEXT_MODE": "join",
     "CYIME_CONTEXT_CHARS": "32"
@@ -57,17 +27,37 @@
    "java": {}
   },
   {
-   "tag": "other16",
+   "tag": "own16x17",
    "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
    "env": {
     "CYIME_CONTEXT_MODE": "join",
     "CYIME_CONTEXT_CHARS": "16"
    },
+   "java": {}
+  },
+  {
+   "tag": "other32x17",
+   "ref": "HEAD",
+   "env": {
+    "CYIME_CONTEXT_MODE": "join",
+    "CYIME_CONTEXT_CHARS": "32"
+   },
    "java": {
     "context.pick": "1"
+   }
+  },
+  {
+   "tag": "other32x34",
+   "ref": "HEAD",
+   "env": {
+    "CYIME_CONTEXT_MODE": "join",
+    "CYIME_CONTEXT_CHARS": "32"
+   },
+   "java": {
+    "context.pick": "1"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   }
  ]
