@@ -52,4 +52,19 @@ object ClipboardClock {
         current = Entry(hash, order, true)
         return true
     }
+
+    /** Whether [accept] would take this item. Changes nothing. */
+    @Synchronized fun isNewer(hash: String, stamp: Long): Boolean {
+        val held = current ?: return true
+        return held.hash != hash && (stamp <= 0 || stamp > held.stamp)
+    }
+
+    /**
+     * 收到一条：比手头的新才 [write] 进剪贴板，写成了才记下。先记后写的话，没写成的那条会被当成已经收下，
+     * 对方再发来也不要，这台就一直粘不出它。主线程调用。
+     */
+    fun receive(hash: String, stamp: Long, write: () -> Unit): Boolean {
+        if (isNewer(hash, stamp)) write()
+        return accept(hash, stamp)
+    }
 }

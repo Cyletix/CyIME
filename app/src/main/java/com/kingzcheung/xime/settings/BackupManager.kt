@@ -211,6 +211,9 @@ object BackupManager {
         File(filesDir, CELLS_DIR).listFiles().orEmpty()
             .filter { it.isFile && isCellEntry(it.name) }
             .forEach { result += (META_PREFIX + "cells/" + it.name) to it }
+        com.kingzcheung.xime.service.CustomKeySounds.dir(filesDir).listFiles().orEmpty()
+            .filter { it.isFile && com.kingzcheung.xime.service.CustomKeySounds.isBackupEntry(it.name) }
+            .forEach { result += (META_PREFIX + "key_sounds/" + it.name) to it }
         return result.sortedBy { it.first }
     }
 
@@ -518,6 +521,7 @@ object BackupManager {
         // 自定义双拼只备份键位表，方案文件按它重新生成。
         DoublePinyinSchemes.install(context, SchemaManager.getRimeDir(context))
         KeysConfigHelper.loadConfig(context)
+        com.kingzcheung.xime.service.CustomKeySounds.bumpRevision(context)
     }
 
     /** 剪贴板记录、打字统计合并进来，已有的不重复；这一步失败不算恢复失败。只在恢复成功后做（合并的记录退不回去）。 */

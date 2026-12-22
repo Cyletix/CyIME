@@ -28,7 +28,9 @@ import com.kingzcheung.xime.handwriting.training.HandwritingContribution
 import com.kingzcheung.xime.ui.common.CompactDropdownMenu
 import com.kingzcheung.xime.ui.common.CompactMenuRow
 import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
+import com.kingzcheung.xime.ui.keyboard.editGestures
 import com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences
+import com.kingzcheung.xime.ui.keyboard.viewedAs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -94,14 +96,16 @@ internal enum class GlideContributeMode(val title: String, val layout: String, v
         listOf("nihao", "shuru", "women", "xihuan", "jintian", "pengyou", "shijian", "zhongguo"));
 
     fun on(prefs: KeyboardInputPreferences): Boolean = when (this) {
-        English -> prefs.glideTyping
+        // 英文键盘单独设置过的看、改它自己那份（12-18），不然这里开了键盘上还是滑不了。
+        English -> prefs.viewedAs(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS, com.kingzcheung.xime.ui.keyboard.englishGestureLayoutKey()).glideTyping
         Chinese -> prefs.chineseGlideTyping
         Nine -> prefs.t9GlideTyping
     }
 
     fun with(prefs: KeyboardInputPreferences, on: Boolean): KeyboardInputPreferences = when (this) {
         // 12-13：就是这个键盘「键上滑动」选不选滑行，只改这一个键盘。
-        English -> prefs.toggleKeySlide(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS, com.kingzcheung.xime.ui.keyboard.KeySlide.GLIDE, on)
+        English -> prefs.editGestures(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS, com.kingzcheung.xime.ui.keyboard.englishGestureLayoutKey()) {
+            toggleKeySlide(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS, com.kingzcheung.xime.ui.keyboard.KeySlide.GLIDE, on) }
         Chinese -> prefs.toggleKeySlide(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.CHINESE_LETTERS, com.kingzcheung.xime.ui.keyboard.KeySlide.GLIDE, on)
         Nine -> prefs.toggleKeySlide(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.T9, com.kingzcheung.xime.ui.keyboard.KeySlide.GLIDE, on)
     }

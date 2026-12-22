@@ -4244,7 +4244,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                                 dockTarget = if (state.isFloatingMode && !state.showKeyboardResize && !handwritingExpanded)
                                     resolveKeyboardDockTarget(inputWindowWidthDp, state) else null,
                                 viewModel = keyboardViewModel,
-                                state = if (sampleLayout == null) kbState else kbState.copy(currentSchemaId = sampleLayout,
+                                state = if (sampleLayout == null) kbState.showingTrialKeys(editorInputPolicy.trialKeys) else kbState.copy(currentSchemaId = sampleLayout,
                                     isAsciiMode = sampleLayout == com.kingzcheung.xime.settings.InputModes.ENGLISH ||
                                         (settingsExample == KeyboardPanelLaunch.Example.Letters && sampleLayout == kbState.currentSchemaId && kbState.isAsciiMode)),
                                 candidateState = if (!settingsPreviewEditor) candidateState else remember(settingsExample) {
@@ -6952,7 +6952,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         TerminalEditor.active = EditorInfoClassifier.isTerminalEditor(attribute)
         return editorInputPolicy.begin(attribute, restarting, uiState.value.isAsciiMode, uiState.value.currentSchemaId,
             addressEnglish = SettingsPreferences.getPrefsPublic(this).getBoolean(
-                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ADDRESS_FIELDS_ENGLISH_KEY, true))
+                com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ADDRESS_FIELDS_ENGLISH_KEY, true),
+            trial = KeyboardPanelLaunch.Trial.from(attribute, packageName))
     }
 
     private fun clearInputState() {
