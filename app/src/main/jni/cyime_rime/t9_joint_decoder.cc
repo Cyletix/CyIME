@@ -60,8 +60,6 @@ struct T9Line {
   // One of those corrections has nothing but the key's place for it: no touch point, or the finger came down well inside
   // the key it typed. Without one (every correction a tap near the border) the sentence model may weigh the line too.
   bool unsupported_slip = false;
-  // Holds a pair of words listed as a term (LoadDomainPairs: 伯牙 + 绝弦).
-  bool term = false;
 };
 
 // The same observed pairs supply post-commit predictions. During typing,
@@ -329,7 +327,6 @@ struct T9Path {
   // Read through a tap near the border of two keys (cyime_touch_border). Such paths stand after all others in the
   // list and are weighed against the sentence that leads without them, never among the others.
   bool border = false;
-  bool term = false;  // T9Line::term
   double end = 0;  // ln P(the sentence ends here), only for sentence_dump.h
 };
 struct T9JointFrame {
@@ -655,14 +652,22 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (!scored.empty() && T9ScoreSentencesSync(o.t9_sentence_model_, kv_ctx, batch, &values) &&
           values.size() == batch.size() &&
           std::all_of(values.begin(), values.end(), [](double value) { return std::isfinite(value); })) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+        // Numbered from 100: 100 the sentence that leads, then the ones through a tap near a border.
+        T9DumpSentence(input, 100, paths[lead].sentence.entry().weight, typed_weight, values[0], paths[lead].sentence);
+        for (size_t j = 0; j < scored.size(); ++j)
+          T9DumpSentence(input, 101 + j, scored[j].first, 0.0, values[j + 1], paths[scored[j].second].sentence);
+#endif
         lead_score = paths[lead].sentence.entry().weight + o.t9_sentence_weight_ * values[0];
         for (size_t j = 0; j < scored.size(); ++j) scored[j].first += o.t9_sentence_weight_ * values[j + 1];
         std::stable_sort(scored.begin(), scored.end(), best_first);
         slips.swap(scored);
-        // The sentence model knows few terms: 伯牙绝弦 typed right lost to 安娜决战 by more than any margin.
+        // Not one the decoder itself finds far less likely: the sentence model knows few names and terms, and 伯牙绝弦
+        // typed right lost to 安娜决战, 16 behind in the decoder's scores, by more than any margin on the sum.
+        const double behind = paths[lead].sentence.entry().weight - paths[slips.front().second].sentence.entry().weight;
         leads = slips.front().first - lead_score >
                     (ahead ? o.t9_border_slip_ahead_ : o.t9_sentence_margin_ + o.t9_border_slip_margin_) &&
-                (ahead || !paths[lead].term) &&
+                (ahead || behind <= o.t9_border_slip_margin_) &&
                 T9KeepsLearnedNames(paths[lead].sentence, paths[slips.front().second].sentence, o.t9_ngram_.get());
       }
     }
@@ -1225,7 +1230,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           }
           score -= spelling_penalty * std::max(0.0, unmatched);
           const bool line_corrected = previous->corrected || entry_corrected;
-          bool term = previous->term;
           if (!domain.empty() && !tail && !line_corrected && previous->entry &&
               (evidence || (!entry->commit_count && !previous->entry->commit_count)) && unmatched <= 1e-9 &&
               previous->matched_length + 1e-9 >= previous->end) {
@@ -1233,10 +1237,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               const auto& pair = *match.second;
               if (match.first == static_cast<size_t>(end.first) && previous->previous &&
                   previous->previous->end + pair.digits.size() == match.first &&
-                  previous->entry->text == pair.left && entry->text == pair.right) {
+                  previous->entry->text == pair.left && entry->text == pair.right)
                 score = std::max(score, previous->score + pair.log_floor);
-                term = true;
-              }
             }
           }
           if (!correction_quota) {
@@ -1263,7 +1265,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           line->code.insert(line->code.end(), entry->code.begin(), entry->code.end());
           line->score = score;
           line->corrected = line_corrected;
-          line->term = term;
           line->unsupported_slip = previous->unsupported_slip ||
               (entry_corrected && corrected_cost[static_cast<size_t>(&entry - end.second.data())] > kBorderCost);
           auto duplicate = std::find_if(target.begin(), target.end(), [&](const auto& other) {
@@ -1872,7 +1873,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         });
     const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
         ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
-    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, border, line->term, end});
+    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, border, end});
   };
   for (const auto& [rank, line] : final) {
     add_path(rank, line, false);
