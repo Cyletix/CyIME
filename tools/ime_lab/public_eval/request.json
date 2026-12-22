@@ -1,14 +1,13 @@
 {
- "half": "final",
+ "half": "tune",
  "every": 2,
  "shards": 4,
- "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy,t9_pinyin",
- "list": 3,
- "dump": true,
+ "schemas": "pinyin_14jian",
+ "list": 10,
  "runs": [
-  {
-   "tag": "dr5",
-   "ref": "HEAD"
-  }
+  {"tag": "base", "ref": "HEAD"},
+  {"tag": "cand12", "ref": "HEAD", "set": {"pinyin_14jian": {"t9/sentence_max_candidates": "12"}}},
+  {"tag": "ms10", "ref": "HEAD", "set": {"pinyin_14jian": {"t9/model_sentences": "10"}}},
+  {"tag": "both", "ref": "HEAD", "set": {"pinyin_14jian": {"t9/sentence_max_candidates": "12", "t9/model_sentences": "10"}}}
  ]
 }
