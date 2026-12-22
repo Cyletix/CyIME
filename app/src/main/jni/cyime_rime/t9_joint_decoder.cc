@@ -662,7 +662,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         // The sentence model knows few terms: 伯牙绝弦 typed right lost to 安娜决战 by more than any margin.
         leads = slips.front().first - lead_score >
                     (ahead ? o.t9_border_slip_ahead_ : o.t9_sentence_margin_ + o.t9_border_slip_margin_) &&
-                (ahead || !paths[lead].term);
+                (ahead || !paths[lead].term) &&
+                T9KeepsLearnedNames(paths[lead].sentence, paths[slips.front().second].sentence, o.t9_ngram_.get());
       }
     }
     auto make = [&](size_t index, double weight) {

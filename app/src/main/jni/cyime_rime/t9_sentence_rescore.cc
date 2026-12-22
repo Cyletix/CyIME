@@ -1045,7 +1045,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           for (size_t j = 1; j < slips.size(); ++j) {
             if (!std::isfinite(neural[j])) continue;
             const double gain = slips[j].first - slips[0].first + kv_opts->weight * (neural[j] - neural[0]);
-            if (gain > best_gain) { best_gain = gain; win = j; }
+            if (gain > best_gain && T9KeepsLearnedNames(*lead, *slips[j].second, ngram)) { best_gain = gain; win = j; }
           }
           if (win) {
             sentences->clear();
