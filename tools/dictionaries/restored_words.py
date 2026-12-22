@@ -10,7 +10,7 @@ changzhou 先出「长轴」「长洲」；异形词只留规范写法，打 qit
     python3 tools/dictionaries/restored_words.py package/dist <雾凇构建产物目录 rime_ice>
 
 权重（和雾凇词库同一把尺子；绍兴 9.8 万、衢州 2.5 万、余姚 7 千）：
-  地级市、州、盟 8000–20000，县、县级市、旗、有名的区 300–2000（别的区词库里没有才补），按 jieba 的词频在里面取；
+  地级市、州、盟 8000–20000，县、县级市、旗、有名的区 100–2000（别的区词库里没有才补），按 jieba 的词频在里面取；
   同键有常用词（4000 以上）的，压在它下面。
   常见的念错、口语念法（nei ge 那个、hong pei 烘焙）取原词的十分之一，压在同音的常用词下面，名单 tools/dictionaries/misreadings.txt。
   日常词 1000，名单 tools/dictionaries/everyday_words.txt。
@@ -31,7 +31,7 @@ OUT = ROOT / "app/data/cyime_restored_words.tsv"
 SKIP = re.compile("天衢|渤海|冀南|衡水滨湖|市辖|直辖|开发区|园区|管理区|示范|高新|产业|工业|集聚|度假|合作区|农场|林区|矿区$")
 PEOPLES = ("土家|布依|哈尼|朝鲜|蒙古|哈萨克|柯尔克孜|塔吉克|锡伯|达斡尔|鄂温克|鄂伦春|满|回|藏|羌|苗|侗|壮|瑶|彝|傣|白|黎|畲|水|土|"
            "撒拉|东乡|保安|裕固|仡佬|仫佬|毛南|景颇|傈僳|纳西|拉祜|佤|布朗|普米|怒|独龙|各")
-READINGS = {"称多": "chen duo", "丹棱": "dan leng", "绥棱": "sui leng", "长泰": "chang tai", "仔姜": "zi jiang", "降重": "jiang chong"}  # 词库和 pypinyin 都不对的
+READINGS = {"朴朴": "pu pu", "称多": "chen duo", "丹棱": "dan leng", "绥棱": "sui leng", "长泰": "chang tai", "仔姜": "zi jiang", "降重": "jiang chong"}  # 词库和 pypinyin 都不对的
 COMMON = 4000  # 同键的词到这个权重才算常用、地名要让；长轴、胡诌这类不让
 TAIWAN = {"新北": 1, "桃园": 1, "台中": 1, "台南": 1, "高雄": 1, "基隆": 1, "新竹": 1, "嘉义": 1, "宜兰": 1, "南投": 1, "彰化": 1,
           "云林": 1, "屏东": 1, "花莲": 1, "台东": 1, "澎湖": 1, "苗栗": 1, "金门": 1, "垦丁": 2, "淡水": 2, "九份": 2}
@@ -95,7 +95,7 @@ def main():
         known = best(name)[0] or " ".join(best(full)[0].split()[:len(name)])
         code = READINGS.get(name) or known or " ".join(lazy_pinyin(full, v_to_u=False)[:len(name)]).replace("ü", "v")
         count = jieba.dt.FREQ.get(name, 0)
-        weight = min(20000, max(8000, count * 40)) if level == 1 else min(2000, max(300, count * 6))
+        weight = min(20000, max(8000, count * 40)) if level == 1 else min(2000, max(100, count * 6))
         typed = code.replace(" ", "")
         for key in (typed, typed.translate(keys)):
             rival = strongest.get(key, 0)

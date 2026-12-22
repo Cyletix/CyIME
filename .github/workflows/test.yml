@@ -17,6 +17,11 @@ on:
         required: false
         default: ''
         type: string
+      ime_tests:
+        description: '只在模拟器里跑这一个仪器测试类（完整类名）'
+        required: false
+        default: ''
+        type: string
       p0_substitute:
         description: '只跑 P0 门禁的模拟器替代检查（没有测试设备时用；结果不是发版回执）'
         required: false
@@ -151,6 +156,70 @@ jobs:
           path: app/build/reports/upgrade-check/
           retention-days: 14
 
+  ime-tests:
+    if: ${{ github.event.inputs.ime_tests != '' }}
+    runs-on: ubuntu-latest
+    name: IME test (emulator)
+    timeout-minutes: 150
+    env:
+      ONLY: ${{ github.event.inputs.ime_tests }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install NDK and build tools
+        run: |
+          sdkmanager "ndk;29.0.14206865" "build-tools;36.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> $GITHUB_ENV
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build
+
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew downloadOnnx --no-daemon
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -I scripts/emulator-release-abi.gradle --no-daemon
+
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 8000M
+          script: bash scripts/ime-test-ci.sh "$ONLY"
+
+      - name: Upload the result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ime-test
+          path: app/build/reports/ime-test/
+          retention-days: 14
+
   p0-emulator-substitute:
     if: ${{ github.event.inputs.p0_substitute == 'true' }}
     runs-on: ubuntu-latest
@@ -251,7 +320,7 @@ jobs:
           retention-days: 14
 
   unit-tests:
-    if: ${{ github.event.inputs.p0_substitute != 'true' && !github.event.inputs.upgrade_from }}
+    if: ${{ github.event.inputs.p0_substitute != 'true' && !github.event.inputs.upgrade_from && !github.event.inputs.ime_tests }}
     runs-on: ubuntu-latest
     name: Unit Tests
     
@@ -417,7 +486,7 @@ jobs:
     runs-on: ubuntu-latest
     name: Test Coverage Report
     needs: [unit-tests]
-    if: ${{ always() && github.event.inputs.p0_substitute != 'true' && !github.event.inputs.upgrade_from }}
+    if: ${{ always() && github.event.inputs.p0_substitute != 'true' && !github.event.inputs.upgrade_from && !github.event.inputs.ime_tests }}
     
     steps:
       - name: Checkout code

@@ -87,6 +87,13 @@ struct T9ScriptOptions {
   // input, a word of the same input whose dictionary weight is higher by more than this comes first (744468: 时候
   // over 事后). 2026-11-25 他：「你直接改词权」.
   double t9_whole_word_weight_margin_ = 0;
+  // t9/whole_word_pieces_margin (ln units, 0 = off): the same where the first sentence is no word but shorter ones put
+  // together (赵丽 for 942654, 着急): the word comes first when its dictionary weight is above the score of the pieces
+  // by this much and the model hardly prefers the pieces.
+  double t9_whole_word_pieces_margin_ = 0;
+  // t9/whole_word_sum_margin (ln units, 0 = off): the same where both are words of the model and the dictionary's lead
+  // is below t9/whole_word_weight_margin: the leads of the dictionary and of the model are added up (想法 over 长大).
+  double t9_whole_word_sum_margin_ = 0;
   double t9_ngram_eos_weight_ = 0;
   // t9/pause_eos_weight: after a pause (T9RefiningSentences: the person stopped typing, the input is most likely
   // all there) every whole-input sentence also gets this weight of ln P(</s> | last two words). While typing the

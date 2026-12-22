@@ -2783,6 +2783,13 @@ class RimeEngine {
         return readQueuedComposition()?.input
     }
 
+    /**
+     * 空格要上屏了：把按下先算、还没抬手的下一个键撤回去，返回剩下的编码。撤是有意的：先算挂着时不能整理候选，
+     * 而且上屏本来就会撤掉它。字母的按键路径不要用，只读编码用 [readQueuedInput]。
+     */
+    @androidx.annotation.WorkerThread
+    internal fun settleForCommit(): String? = readQueuedComposition()?.input
+
     @androidx.annotation.WorkerThread
     internal fun readQueuedComposition(): RimeComposition? = locked {
         if (!isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null

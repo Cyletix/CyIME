@@ -15,7 +15,7 @@ class InputCommandQueueTest {
             withTimeout(3000) { queue.submit { nextRan = true }.join() }
             assertEquals(1, failures.size)
             assertTrue(nextRan)
-            assertFalse(queue.hasPendingCommands)
+            awaitIdle(queue)
         } finally { queue.close() }
     }
 
@@ -26,7 +26,7 @@ class InputCommandQueueTest {
             val keys = (1..100).map { queue.submit { typed++ } }
             withTimeout(3000) { keys.joinAll() }
             assertEquals(100, typed)
-            assertFalse(queue.hasPendingCommands)
+            awaitIdle(queue)
         } finally { queue.close() }
     }
 
@@ -40,7 +40,7 @@ class InputCommandQueueTest {
             }
             withTimeout(10_000) { jobs.joinAll() }
             assertEquals(expected, typed.toString())
-            assertFalse(queue.hasPendingCommands)
+            awaitIdle(queue)
         } finally { queue.close() }
     }
 
@@ -106,4 +106,8 @@ class InputCommandQueueTest {
         assertTrue(coroutineContext.isActive)
         assertTrue(queue.submit { fail("closed") }.isCancelled)
     }
+
+    /** 计数在任务完成的回调里减：任务刚显示完成、回调还没跑完的那一瞬间仍算有任务，等它归零（CI 上碰到过一次）。 */
+    private suspend fun awaitIdle(queue: InputCommandQueue) =
+        withTimeout(3000) { while (queue.hasPendingCommands) delay(1) }
 }
