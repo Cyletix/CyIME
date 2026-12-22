@@ -13,10 +13,24 @@ test_apk=$(find app/build/outputs/apk/androidTest/debug -name '*.apk' | head -1)
 $adb install -r -g "$app" && $adb install -r -g "$test_apk" || exit 1
 runner=$($adb shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrumentation:\([^ ]*\) (target=com.cyletix.cyime.*/\1/p' | head -1)
 echo "$app $test_apk $runner"
-$adb logcat -c
-$adb shell am instrument -w -r -e realIme true -e class "$1" "$runner" | tr -d '\r' | tee "$out/instrument.txt" | tail -120
+$adb logcat -G 16M
+status=0
+run() {
+  $adb logcat -c
+  $adb shell am instrument -w -r -e realIme true -e class "$2" "$runner" | tr -d '\r' > "$out/instrument-$1.txt"
+  grep -v "^INSTRUMENTATION_STATUS: \(class\|current\|id\|numtests\|test\)=" "$out/instrument-$1.txt" | tail -60
+  $adb logcat -d > "$out/logcat-$1.txt"
+  grep -E "${2##*.}|SpaceAfterTyping|candidate tap" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-400 | tail -400
+  grep -q "^OK (" "$out/instrument-$1.txt" || status=1
+}
+echo "== 不带整句模型"; run plain "$1"
+# 安装包自带的整句模型不在调试包里：从公开的模型发布里取同一份，放进应用自己的目录，再跑一遍。
+models=https://github.com/Cyletix/CyIME/releases/download/models
+put() { curl -fsSL -o /tmp/model "$models/$1" && $adb push /tmp/model "/data/local/tmp/$2" > /dev/null &&
+  $adb shell "run-as com.cyletix.cyime sh -c 'cat /data/local/tmp/$2 > files/rime/$2'" && $adb shell "rm /data/local/tmp/$2"; }
+put t9_ngram-model-v10d-p1e-08.c3.lm t9_ngram.lm && put t9_rerank-dr5-pro.onnx t9_rerank.onnx && put t9_rerank-v1.vocab t9_rerank.vocab || status=1
+$adb shell run-as com.cyletix.cyime ls -la files/rime | grep "t9_\(ngram\|rerank\)"
+echo "== 带整句模型"; run models "$1"
 $adb exec-out screencap -p > "$out/last-screen.png"
 $adb logcat -d -b crash | tail -80 | tee "$out/crash.log"
-$adb logcat -d > "$out/logcat.txt"
-grep -E "${1##*.}|SpaceAfterTyping|InputLatency|candidate tap" "$out/logcat.txt" | tail -300
-grep -q "^OK (" "$out/instrument.txt"
+exit $status
