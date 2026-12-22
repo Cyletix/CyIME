@@ -1,0 +1,29 @@
+name: Signing certificate check
+
+on:
+  push:
+    branches:
+      - claude/project-thread-n150ow
+
+permissions:
+  contents: read
+
+jobs:
+  certificate:
+    runs-on: ubuntu-latest
+    steps:
+      # Prints only the public certificate fingerprint of the release keystore, never the key or a password.
+      - name: Fingerprint
+        env:
+          KEY_B64: ${{ secrets.SIGNING_KEY }}
+          KS_PASS: ${{ secrets.KEY_STORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ALIAS }}
+          KS_KEYPASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for n in KEY_B64 KS_PASS KS_ALIAS KS_KEYPASS; do
+            if [ -z "${!n}" ]; then echo "$n: missing"; missing=1; else echo "$n: present"; fi
+          done
+          [ -z "$missing" ] || exit 1
+          printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/ks"
+          keytool -exportcert -keystore "$RUNNER_TEMP/ks" -storepass:env KS_PASS -alias "$KS_ALIAS" | sha256sum | cut -d' ' -f1
+          rm -f "$RUNNER_TEMP/ks"
