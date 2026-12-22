@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "1750dffe2cd1c9b736df81092af83d1814f73ba000129745462b15bc517edeb9",
+  "fingerprint": "a05deb3c3ec60210ce485b408b2fb7f6fb0a40d067c6386b6151f64b77d16f87",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -15,14 +15,16 @@
         "score4": 85.08
       },
       "learned": {
-        "first": 542,
-        "score4": 84.88
+        "first": 543,
+        "score4": 84.96
       },
       "lost": [
         "约",
         "有点半杆子的味道"
       ],
-      "won": [],
+      "won": [
+        "还是快递暴力分拣"
+      ],
       "passed": true,
       "seed": {
         "events": 724,
@@ -69,14 +71,27 @@
           "readings": 10,
           "flipped": 0
         },
+        "place": {
+          "readings": 10,
+          "back": 10,
+          "againBack": 10,
+          "sameBefore": 0,
+          "sameAfter": 7,
+          "otherBefore": 8,
+          "otherAfter": 8,
+          "otherBroken": 0,
+          "sentenceBefore": 0,
+          "sentenceAfter": 8,
+          "sentenceOtherBroken": 0
+        },
         "transfer": {
           "k0": {
             "hold": [
-              0,
+              3,
               273
             ],
             "holdTwo": [
-              0,
+              2,
               51
             ],
             "holdOne": [
@@ -84,18 +99,18 @@
               36
             ],
             "holdNone": [
-              0,
+              1,
               186
             ],
             "counter": [
-              228,
+              229,
               240
             ],
             "guard": [
-              207,
+              208,
               300
             ],
-            "holdScore4": 4.35,
+            "holdScore4": 5.27,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -107,7 +122,7 @@
               62
             ],
             "hold": [
-              9,
+              10,
               273
             ],
             "holdTwo": [
@@ -115,11 +130,11 @@
               29
             ],
             "holdOne": [
-              1,
+              0,
               17
             ],
             "holdNone": [
-              3,
+              5,
               227
             ],
             "counter": [
@@ -127,12 +142,12 @@
               240
             ],
             "guard": [
-              207,
+              208,
               300
             ],
-            "holdScore4": 7.83,
+            "holdScore4": 8.2,
             "counterBroken": 0,
-            "counterFixed": 1,
+            "counterFixed": 0,
             "guardBroken": 0,
             "guardFixed": 0
           },
@@ -142,11 +157,11 @@
               186
             ],
             "hold": [
-              27,
+              30,
               273
             ],
             "holdTwo": [
-              14,
+              15,
               51
             ],
             "holdOne": [
@@ -154,7 +169,7 @@
               36
             ],
             "holdNone": [
-              10,
+              12,
               186
             ],
             "counter": [
@@ -162,12 +177,12 @@
               240
             ],
             "guard": [
-              207,
+              208,
               300
             ],
-            "holdScore4": 14.42,
+            "holdScore4": 15.34,
             "counterBroken": 0,
-            "counterFixed": 1,
+            "counterFixed": 0,
             "guardBroken": 0,
             "guardFixed": 0
           }
@@ -175,7 +190,7 @@
         "accept": {
           "sentences": 300,
           "broken": 0,
-          "fixed": 1
+          "fixed": 0
         }
       },
       "effectProblems": []
@@ -184,20 +199,17 @@
       "sentences": 650,
       "fresh": {
         "first": 505,
-        "score4": 79.33
+        "score4": 79.4
       },
       "learned": {
         "first": 503,
-        "score4": 79.17
+        "score4": 79.25
       },
       "lost": [
         "约",
-        "用后一天不洗就痒",
-        "就按现在的样子剪"
+        "洗着洗着竟然掉发"
       ],
-      "won": [
-        "不像我看过就忘了"
-      ],
+      "won": [],
       "passed": true,
       "seed": {
         "events": 724,
@@ -244,14 +256,27 @@
           "readings": 11,
           "flipped": 0
         },
+        "place": {
+          "readings": 11,
+          "back": 11,
+          "againBack": 11,
+          "sameBefore": 0,
+          "sameAfter": 6,
+          "otherBefore": 6,
+          "otherAfter": 6,
+          "otherBroken": 0,
+          "sentenceBefore": 0,
+          "sentenceAfter": 8,
+          "sentenceOtherBroken": 0
+        },
         "transfer": {
           "k0": {
             "hold": [
-              35,
+              39,
               273
             ],
             "holdTwo": [
-              6,
+              9,
               51
             ],
             "holdOne": [
@@ -259,7 +284,7 @@
               36
             ],
             "holdNone": [
-              25,
+              26,
               186
             ],
             "counter": [
@@ -270,7 +295,7 @@
               175,
               300
             ],
-            "holdScore4": 15.66,
+            "holdScore4": 16.58,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -286,7 +311,7 @@
               273
             ],
             "holdTwo": [
-              9,
+              10,
               29
             ],
             "holdOne": [
@@ -294,7 +319,7 @@
               17
             ],
             "holdNone": [
-              34,
+              33,
               227
             ],
             "counter": [
@@ -305,7 +330,7 @@
               175,
               300
             ],
-            "holdScore4": 19.69,
+            "holdScore4": 19.32,
             "counterBroken": 0,
             "counterFixed": 2,
             "guardBroken": 0,
@@ -333,15 +358,15 @@
               186
             ],
             "counter": [
-              182,
+              181,
               240
             ],
             "guard": [
               175,
               300
             ],
-            "holdScore4": 23.35,
-            "counterBroken": 0,
+            "holdScore4": 23.17,
+            "counterBroken": 1,
             "counterFixed": 2,
             "guardBroken": 0,
             "guardFixed": 0
@@ -358,18 +383,18 @@
     "九键": {
       "sentences": 650,
       "fresh": {
-        "first": 486,
-        "score4": 78.88
+        "first": 485,
+        "score4": 78.73
       },
       "learned": {
-        "first": 485,
-        "score4": 78.75
+        "first": 484,
+        "score4": 78.52
       },
       "lost": [
         "这也太难了吧",
-        "我闹钟按了五遍",
         "不是一家公司的么",
-        "待机图片很有特色"
+        "哪怕是一张高清膜",
+        "看来挺了解我的嘛"
       ],
       "won": [
         "我早习惯了",
@@ -423,6 +448,19 @@
           "readings": 12,
           "flipped": 0
         },
+        "place": {
+          "readings": 12,
+          "back": 12,
+          "againBack": 12,
+          "sameBefore": 2,
+          "sameAfter": 10,
+          "otherBefore": 8,
+          "otherAfter": 7,
+          "otherBroken": 1,
+          "sentenceBefore": 2,
+          "sentenceAfter": 11,
+          "sentenceOtherBroken": 0
+        },
         "transfer": {
           "k0": {
             "hold": [
@@ -434,11 +472,11 @@
               51
             ],
             "holdOne": [
-              6,
+              5,
               36
             ],
             "holdNone": [
-              28,
+              29,
               186
             ],
             "counter": [
@@ -446,10 +484,10 @@
               240
             ],
             "guard": [
-              166,
+              165,
               300
             ],
-            "holdScore4": 30.04,
+            "holdScore4": 30.22,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -469,11 +507,11 @@
               29
             ],
             "holdOne": [
-              2,
+              1,
               17
             ],
             "holdNone": [
-              35,
+              36,
               227
             ],
             "counter": [
@@ -481,10 +519,10 @@
               240
             ],
             "guard": [
-              166,
+              165,
               300
             ],
-            "holdScore4": 30.95,
+            "holdScore4": 31.14,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
@@ -504,11 +542,11 @@
               51
             ],
             "holdOne": [
-              8,
+              7,
               36
             ],
             "holdNone": [
-              29,
+              30,
               186
             ],
             "counter": [
@@ -516,10 +554,10 @@
               240
             ],
             "guard": [
-              166,
+              165,
               300
             ],
-            "holdScore4": 33.33,
+            "holdScore4": 33.52,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
