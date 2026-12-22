@@ -27,7 +27,7 @@
    }
   },
   {
-   "tag": "prev34-nine-off",
+   "tag": "prev34x16",
    "ref": "HEAD",
    "java": {
     "context.previous": "true"
@@ -36,7 +36,7 @@
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "env": {
-    "CYIME_PREVIOUS_NINE": "off"
+    "CYIME_PREVIOUS_CHARS": "16"
    }
   },
   {
@@ -54,13 +54,13 @@
    }
   },
   {
-   "tag": "prev17-nine-off",
+   "tag": "prev17x16",
    "ref": "HEAD",
    "java": {
     "context.previous": "true"
    },
    "env": {
-    "CYIME_PREVIOUS_NINE": "off"
+    "CYIME_PREVIOUS_CHARS": "16"
    }
   }
  ]
