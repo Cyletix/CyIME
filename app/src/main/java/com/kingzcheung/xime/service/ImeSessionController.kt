@@ -129,8 +129,9 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 val started = android.os.SystemClock.uptimeMillis()
                 service.rimeEngine.refineOmission(state.engineRevision).also {
                     elapsedMs = android.os.SystemClock.uptimeMillis() - started
-                    // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；没有就是人停着在看，谁也没等。
-                    blocked = service.inputCommands.hasPendingCommands
+                    // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；展开页读候选不走队列，另看。
+                    // 都没有就是人停着在看，谁也没等。
+                    blocked = service.inputCommands.hasPendingCommands || service.expandedCandidatesLoading
                 }
             }
             noteRefined(length, elapsedMs, changed, blocked)

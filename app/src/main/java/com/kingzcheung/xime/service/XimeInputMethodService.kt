@@ -1109,6 +1109,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         ExpandedCandidateLoader(serviceScope, keyProcessingDispatcher, rimeEngine::readCandidateBatch)
     }
 
+    /** 展开页正在读候选：它不走按键队列，直接排在按键线程上，停顿整理慢了它也在等。 */
+    internal val expandedCandidatesLoading: Boolean get() = expandedCandidateLoader.busy
+
     /** Expanded candidates belong to an engine revision and editor session, never display text. */
     internal fun refreshExpandedCandidates() {
         expandedCandidateLoader.cancel()
