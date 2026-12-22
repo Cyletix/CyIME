@@ -1,11 +1,16 @@
 #include "t9_rerank_model.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstring>
 #include <fstream>
 #include <limits>
 #include <map>
+#include <mutex>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 
@@ -104,9 +109,12 @@ void Normalize(const float* x, const std::vector<float>& gain, const std::vector
 }
 
 // ---- Matrices of whole numbers. ----
-// The weights of eight outputs lie together, four inputs of each: w[in / 4][output][in % 4]. sum[row][output] is the
-// product of rows of the input with them. |inputs| and |weights| are within 127.
-using Kernel = void (*)(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]);
+// The weights of eight outputs lie together, `group` inputs of each: w[in / group][output][in % group]. sum[row][output]
+// is the product of rows of the input with them. |inputs| and |weights| are within 127.
+struct Kernel {
+  void (*run)(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]);
+  size_t group;
+};
 
 #if !defined(__ARM_NEON) && !defined(__aarch64__)
 void KernelPlain(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]) {
@@ -185,15 +193,52 @@ CYIME_DOT void KernelDot(const int8_t* w, const int8_t* const* x, size_t rows, s
     vst1q_s32(sum[r] + 4, t);
   }
 }
-bool HasDot() {
-#if defined(__APPLE__)
-  return true;
-#elif defined(__linux__)
-  return (getauxval(AT_HWCAP) & (1ul << 20)) != 0;  // HWCAP_ASIMDDP
+// SMMLA (ARMv8.6, phones since 2022): two rows by two outputs by eight inputs at once.
+#if defined(__clang__)
+#define CYIME_MATRIX __attribute__((target("i8mm")))
 #else
-  return false;
+#define CYIME_MATRIX __attribute__((target("+i8mm")))
 #endif
+#define CYIME_SMMLA(s, x, w) __asm__("smmla %0.4s, %1.16b, %2.16b" : "+w"(s) : "w"(x), "w"(w))
+CYIME_MATRIX void KernelMatrix(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]) {
+  const auto pair = [](const int8_t* p, const int8_t* q) { return vcombine_s8(vld1_s8(p), vld1_s8(q)); };
+  const auto spread = [](const int32x4_t* s, int32_t* one, int32_t* two) {
+    for (int k = 0; k < 4; ++k) { vst1_s32(one + 2 * k, vget_low_s32(s[k])); vst1_s32(two + 2 * k, vget_high_s32(s[k])); }
+  };
+  int32_t unused[kOuts];
+  for (size_t r = 0; r < rows; r += 4) {
+    const int8_t *p0 = x[r], *p1 = r + 1 < rows ? x[r + 1] : p0;
+    int32x4_t a0 = vdupq_n_s32(0), a1 = a0, a2 = a0, a3 = a0, b0 = a0, b1 = a0, b2 = a0, b3 = a0;
+    if (r + 2 < rows) {
+      const int8_t *p2 = x[r + 2], *p3 = r + 3 < rows ? x[r + 3] : p2;
+      for (size_t i = 0; i < in; i += 8) {
+        const int8_t* at = w + i * kOuts;
+        const int8x16_t u = pair(p0 + i, p1 + i), v = pair(p2 + i, p3 + i);
+        const int8x16_t w0 = vld1q_s8(at), w1 = vld1q_s8(at + 16), w2 = vld1q_s8(at + 32), w3 = vld1q_s8(at + 48);
+        CYIME_SMMLA(a0, u, w0); CYIME_SMMLA(a1, u, w1); CYIME_SMMLA(a2, u, w2); CYIME_SMMLA(a3, u, w3);
+        CYIME_SMMLA(b0, v, w0); CYIME_SMMLA(b1, v, w1); CYIME_SMMLA(b2, v, w2); CYIME_SMMLA(b3, v, w3);
+      }
+      const int32x4_t b[4] = {b0, b1, b2, b3};
+      spread(b, sum[r + 2], r + 3 < rows ? sum[r + 3] : unused);
+    } else {
+      for (size_t i = 0; i < in; i += 8) {
+        const int8_t* at = w + i * kOuts;
+        const int8x16_t u = pair(p0 + i, p1 + i);
+        const int8x16_t w0 = vld1q_s8(at), w1 = vld1q_s8(at + 16), w2 = vld1q_s8(at + 32), w3 = vld1q_s8(at + 48);
+        CYIME_SMMLA(a0, u, w0); CYIME_SMMLA(a1, u, w1); CYIME_SMMLA(a2, u, w2); CYIME_SMMLA(a3, u, w3);
+      }
+    }
+    const int32x4_t a[4] = {a0, a1, a2, a3};
+    spread(a, sum[r], r + 1 < rows ? sum[r + 1] : unused);
+  }
 }
+#if defined(__linux__)
+bool HasDot() { return (getauxval(AT_HWCAP) & (1ul << 20)) != 0; }      // HWCAP_ASIMDDP
+[[maybe_unused]] bool HasMatrix() { return (getauxval(AT_HWCAP2) & (1ul << 13)) != 0; }  // HWCAP2_I8MM
+#else
+bool HasDot() { return true; }  // every 64-bit Apple processor since 2018
+[[maybe_unused]] bool HasMatrix() { return false; }
+#endif
 #elif defined(__x86_64__)
 // The instructions multiply an unsigned byte by a signed one: the sign of the input goes to the weight.
 #define CYIME_ROWS(TARGET, NAME, ADD) \
@@ -237,16 +282,20 @@ CYIME_ROWS("avx2,avx512vnni,avx512vl", KernelVnni, _mm256_dpbusd_epi32)
 // All give the same numbers: whole ones, no rounding.
 Kernel BestKernel() {
 #if defined(__aarch64__)
-  return HasDot() ? KernelDot : KernelPlain;
+#if !defined(CYIME_RERANK_WITHOUT_MATRIX)  // the bench measures older processors this way
+  if (HasMatrix()) return {KernelMatrix, 8};
+#endif
+  return {HasDot() ? KernelDot : KernelPlain, 4};
 #elif defined(__x86_64__)
 #if !defined(__ANDROID__)
-  if (__builtin_cpu_supports("avx512vnni") && __builtin_cpu_supports("avx512vl")) return KernelVnni;
+  if (__builtin_cpu_supports("avx512vnni") && __builtin_cpu_supports("avx512vl")) return {KernelVnni, 4};
 #endif
-  return __builtin_cpu_supports("avx2") ? KernelAvx2 : KernelPlain;
+  return {__builtin_cpu_supports("avx2") ? KernelAvx2 : KernelPlain, 4};
 #else
-  return KernelPlain;
+  return {KernelPlain, 4};
 #endif
 }
+const Kernel& TheKernel() { static const Kernel kernel = BestKernel(); return kernel; }
 
 // A row as whole numbers within 127: x = step * (q - zero). The smallest and the largest number of the row decide, so a
 // row that is nearly all on one side (after Gelu) keeps its precision.
@@ -271,6 +320,67 @@ Scale Quantize(const float* x, size_t n, int8_t* out) {
   }
   return s;
 }
+
+// ---- Two threads for one matrix, as ONNX Runtime had. ----
+// Both take the next piece until none is left, so a slow core holds the other one up by one piece at most. The helper
+// waits a moment for the next matrix before it sleeps: there is one every few hundred microseconds while a model runs.
+class Pair {
+ public:
+  Pair() : helper_([this] { Work(); }) {}
+  ~Pair() {
+    { std::lock_guard<std::mutex> lock(mutex_); stop_ = true; }
+    wake_.notify_one();
+    helper_.join();
+  }
+  template <class Piece>
+  void Run(size_t pieces, const Piece& piece) {
+    call_ = [](const void* p, size_t i) { (*static_cast<const Piece*>(p))(i); };
+    piece_ = &piece;
+    pieces_ = pieces;
+    next_.store(0, std::memory_order_relaxed);
+    const uint32_t round = round_.load(std::memory_order_relaxed) + 1;
+    round_.store(round, std::memory_order_seq_cst);
+    if (asleep_.load(std::memory_order_seq_cst)) {
+      { std::lock_guard<std::mutex> lock(mutex_); }
+      wake_.notify_one();
+    }
+    Take();
+    // The helper may not have woken up yet: then it finds nothing left and only says so.
+    while (done_.load(std::memory_order_acquire) != round) std::this_thread::yield();
+  }
+
+ private:
+  void Take() {
+    for (size_t i; (i = next_.fetch_add(1, std::memory_order_relaxed)) < pieces_;) call_(piece_, i);
+  }
+  void Work() {
+    uint32_t seen = 0;
+    while (true) {
+      const auto since = std::chrono::steady_clock::now();
+      while (round_.load(std::memory_order_acquire) == seen) {
+        if (std::chrono::steady_clock::now() - since < std::chrono::microseconds(150)) { std::this_thread::yield(); continue; }
+        std::unique_lock<std::mutex> lock(mutex_);
+        asleep_.store(true, std::memory_order_seq_cst);
+        wake_.wait(lock, [&] { return stop_ || round_.load(std::memory_order_seq_cst) != seen; });
+        asleep_.store(false, std::memory_order_seq_cst);
+        if (stop_) return;
+      }
+      seen = round_.load(std::memory_order_acquire);
+      Take();
+      done_.store(seen, std::memory_order_release);
+    }
+  }
+  void (*call_)(const void*, size_t) = nullptr;
+  const void* piece_ = nullptr;
+  size_t pieces_ = 0;
+  std::atomic<size_t> next_{0};
+  std::atomic<uint32_t> round_{0}, done_{0};
+  std::atomic<bool> asleep_{false};
+  std::mutex mutex_;
+  std::condition_variable wake_;
+  bool stop_ = false;
+  std::thread helper_;
+};
 
 // ---- Just enough of the ONNX file format (protocol buffers). ----
 struct Span { const uint8_t* at = nullptr; size_t size = 0; };
@@ -425,36 +535,44 @@ struct RerankModel::Matrix {
     in = inputs; out = outputs; scale = s;
     weight.resize(in * out);
     std::vector<int32_t> sums(out, 0);
+    const size_t group = TheKernel().group;
     for (size_t i = 0; i < in; ++i)
       for (size_t o = 0; o < out; ++o) {
         const int v = std::max(-127, std::min(127, static_cast<int>(w[i * out + o])));
-        weight[(o / kOuts) * kOuts * in + (i / 4) * 4 * kOuts + (o % kOuts) * 4 + i % 4] = static_cast<int8_t>(v);
+        weight[(o / kOuts) * kOuts * in + (i / group) * group * kOuts + (o % kOuts) * group + i % group] = static_cast<int8_t>(v);
         sums[o] += v;
       }
     sum.assign(sums.begin(), sums.end());
     if (bias.empty()) bias.assign(out, 0.0f);
   }
 
-  // use(output, row, numbers): eight outputs of a row at a time.
+  // use(output, row, numbers): eight outputs of a row at a time. Pieces of kPiece outputs, by both hands when it is
+  // worth it; the outputs of one piece come in order.
+  static constexpr size_t kPiece = 64;
   template <class Use>
-  void Times(const std::vector<int8_t>& x, const std::vector<Scale>& scales, size_t rows, Use use) const {
-    static const Kernel kernel = BestKernel();
-    int32_t sums[kRows][kOuts];
-    const int8_t* at[kRows];
-    for (size_t o = 0; o < out; o += kOuts) {
-      const F8 totals = Eight(&sum[o]), biases = Eight(&bias[o]);
-      for (size_t r = 0; r < rows; r += kRows) {
-        const size_t some = std::min(kRows, rows - r);
-        for (size_t k = 0; k < some; ++k) at[k] = &x[(r + k) * in];
-        kernel(&weight[o * in], at, some, in, sums);
-        for (size_t k = 0; k < some; ++k) {
-          I8 s;
-          std::memcpy(&s, sums[k], sizeof s);
-          const Scale& q = scales[r + k];
-          use(o, r + k, (__builtin_convertvector(s, F8) - totals * All(static_cast<float>(q.zero))) * All(q.step * scale) + biases);
+  void Times(const std::vector<int8_t>& x, const std::vector<Scale>& scales, size_t rows, Pair* pair, const Use& use) const {
+    const Kernel& kernel = TheKernel();
+    const auto piece = [&](size_t p) {
+      int32_t sums[kRows][kOuts];
+      const int8_t* at[kRows];
+      for (size_t o = p * kPiece; o < std::min(out, (p + 1) * kPiece); o += kOuts) {
+        const F8 totals = Eight(&sum[o]), biases = Eight(&bias[o]);
+        for (size_t r = 0; r < rows; r += kRows) {
+          const size_t some = std::min(kRows, rows - r);
+          for (size_t k = 0; k < some; ++k) at[k] = &x[(r + k) * in];
+          kernel.run(&weight[o * in], at, some, in, sums);
+          for (size_t k = 0; k < some; ++k) {
+            I8 s;
+            std::memcpy(&s, sums[k], sizeof s);
+            const Scale& q = scales[r + k];
+            use(o, r + k, (__builtin_convertvector(s, F8) - totals * All(static_cast<float>(q.zero))) * All(q.step * scale) + biases);
+          }
         }
       }
-    }
+    };
+    const size_t pieces = (out + kPiece - 1) / kPiece;
+    if (pair && rows * in * out > (size_t{1} << 20)) pair->Run(pieces, piece);
+    else for (size_t p = 0; p < pieces; ++p) piece(p);
   }
 };
 
@@ -465,6 +583,7 @@ struct RerankModel::Layer {
 
 // The characters read, each after the one it follows. Later ones may share a beginning.
 struct RerankModel::Tree {
+  std::unique_ptr<Pair> pair;
   struct Node {
     int32_t parent = -1, token = 0, place = 0;
     bool wanted = false, weighed = false;
@@ -490,7 +609,11 @@ struct RerankModel::Tree {
 
 RerankModel::RerankModel() : tree_(new Tree) {}
 RerankModel::~RerankModel() = default;
-void RerankModel::Forget() { *tree_ = Tree(); }
+void RerankModel::Forget() {
+  auto pair = std::move(tree_->pair);
+  *tree_ = Tree();
+  tree_->pair = std::move(pair);
+}
 
 std::unique_ptr<RerankModel> RerankModel::Load(const std::string& onnx_file) {
   std::vector<uint8_t> file;
@@ -573,6 +696,9 @@ void RerankModel::Read(size_t from) {
   Tree& t = *tree_;
   const size_t d = width_, block = layers_.size() * 2 * d, n = t.nodes.size() - from;
   if (!n) return;
+#if !defined(CYIME_RERANK_ONE_THREAD)
+  if (!t.pair && std::thread::hardware_concurrency() > 1) t.pair.reset(new Pair);
+#endif
   t.seen.resize(t.nodes.size() * block);
   t.end.resize(t.nodes.size() * d);
   std::vector<float> state(n * d), a(n * 4 * d), look(n * 3 * d);
@@ -589,7 +715,7 @@ void RerankModel::Read(size_t from) {
   }
   const auto times = [&](const Matrix& m, const std::vector<float>& x, auto use) {
     for (size_t i = 0; i < n; ++i) scales[i] = Quantize(&x[i * m.in], m.in, &whole[i * m.in]);
-    m.Times(whole, scales, n, use);
+    m.Times(whole, scales, n, t.pair.get(), use);
   };
   const auto add = [&](size_t o, size_t i, const F8& v) { Put(&state[i * d + o], Eight(&state[i * d + o]) + v); };
   for (size_t layer = 0; layer < layers_.size(); ++layer) {
@@ -633,25 +759,35 @@ void RerankModel::Weigh(const std::vector<int32_t>& nodes) {
   if (!n) return;
   std::vector<int8_t> x(n * d);
   std::vector<Scale> scales(n);
-  std::vector<float> top(n, -std::numeric_limits<float>::infinity());
-  std::vector<F8> sum(n, F8{});
+  // One share for each piece of the vocabulary and row, added up in order: the same sum whichever thread did which piece.
+  struct Share { float top = -std::numeric_limits<float>::infinity(); F8 sum{}; };
+  const size_t pieces = (vocabulary_ + Matrix::kPiece - 1) / Matrix::kPiece;
+  std::vector<Share> shares(pieces * n);
   for (size_t i = 0; i < n; ++i) {
     std::memcpy(&x[i * d], &t.end[static_cast<size_t>(nodes[i]) * d], d);
     scales[i] = t.nodes[static_cast<size_t>(nodes[i])].scale;
   }
-  head_->Times(x, scales, n, [&](size_t, size_t i, const F8& v) {
+  const auto join = [](Share* into, float high, const F8& sum) {
+    if (high > into->top) {
+      into->sum = std::isfinite(into->top) ? into->sum * All(std::exp(into->top - high)) + sum : sum;
+      into->top = high;
+    } else {
+      into->sum += std::isfinite(high) ? sum * All(std::exp(high - into->top)) : F8{};
+    }
+  };
+  head_->Times(x, scales, n, t.pair.get(), [&](size_t o, size_t i, const F8& v) {
+    Share& share = shares[o / Matrix::kPiece * n + i];
     float high = v[0];
     for (int k = 1; k < 8; ++k) high = std::max(high, v[k]);
-    if (high > top[i]) {
-      if (std::isfinite(top[i])) sum[i] *= All(std::exp(top[i] - high));
-      top[i] = high;
-    }
-    sum[i] += Exp(v - All(top[i]));
+    if (high > share.top) join(&share, high, F8{});
+    share.sum += Exp(v - All(share.top));
   });
   for (size_t i = 0; i < n; ++i) {
+    Share all;
+    for (size_t p = 0; p < pieces; ++p) join(&all, shares[p * n + i].top, shares[p * n + i].sum);
     auto& node = t.nodes[static_cast<size_t>(nodes[i])];
-    node.top = top[i];
-    node.whole = std::log(Total(sum[i]));
+    node.top = all.top;
+    node.whole = std::log(Total(all.sum));
     node.weighed = true;
   }
 }
@@ -705,8 +841,9 @@ std::vector<double> RerankModel::Score(const std::vector<int32_t>& context, cons
         const int8_t* x = &tree_->end[static_cast<size_t>(way[i][k]) * d];
         const int8_t* w = &head_->weight[o * d];
         int32_t sum = 0;
-        for (size_t j = 0; j < d; j += 4)
-          for (size_t q = 0; q < 4; ++q) sum += static_cast<int32_t>(w[j * kOuts + lane * 4 + q]) * x[j + q];
+        const size_t group = TheKernel().group;
+        for (size_t j = 0; j < d; j += group)
+          for (size_t q = 0; q < group; ++q) sum += static_cast<int32_t>(w[j * kOuts + lane * group + q]) * x[j + q];
         const float logit = (static_cast<float>(sum) - head_->sum[token] * static_cast<float>(node.scale.zero)) * (node.scale.step * head_->scale);
         found.first->second = static_cast<double>(logit - node.top) - static_cast<double>(node.whole);
       }

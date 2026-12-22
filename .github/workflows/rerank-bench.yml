@@ -13,7 +13,7 @@ jobs:
   bench:
     strategy:
       fail-fast: false
-      matrix: { os: [ ubuntu-24.04-arm, macos-14 ] }
+      matrix: { os: [ ubuntu-24.04-arm, macos-15 ] }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -24,10 +24,11 @@ jobs:
           cd tools/ime_lab/rerank_bench
           for f in t9_rerank-r6-pro.onnx t9_rerank-dr5-pro.onnx t9_rerank-v1.vocab; do curl -fsSLO "https://github.com/Cyletix/CyIME/releases/download/models/$f"; done
           python3 groups.py
-          clang++ -O2 -std=c++17 -Wall -I../../../app/src/main/jni/librime-t9/src bench.cc ../../../app/src/main/jni/librime-t9/src/t9_rerank_model.cc -o bench
+          build() { clang++ -O2 -std=c++17 -Wall -Wextra -pthread -I../../../app/src/main/jni/librime-t9/src bench.cc ../../../app/src/main/jni/librime-t9/src/t9_rerank_model.cc "$@"; }
+          build -o bench; build -DCYIME_RERANK_ONE_THREAD -o bench-one; build -DCYIME_RERANK_WITHOUT_MATRIX -o bench-dot; build -DCYIME_RERANK_WITHOUT_MATRIX -DCYIME_RERANK_ONE_THREAD -o bench-dot-one
           for m in dr5-pro r6-pro; do
-            for i in 1 2; do python3 ort_groups.py t9_rerank-$m.onnx groups.txt ort-$m.txt; ./bench t9_rerank-$m.onnx t9_rerank-v1.vocab groups.txt; done
-            ./bench t9_rerank-$m.onnx t9_rerank-v1.vocab groups.txt p > own-$m.txt
+            for i in 1 2; do python3 ort_groups.py t9_rerank-$m.onnx groups.txt ort-$m.txt; for b in bench bench-one bench-dot bench-dot-one; do echo "$b"; ./$b t9_rerank-$m.onnx t9_rerank-v1.vocab groups.txt; done; done
+            ./bench t9_rerank-$m.onnx t9_rerank-v1.vocab groups.txt p > own-$m.txt; ./bench-dot-one t9_rerank-$m.onnx t9_rerank-v1.vocab groups.txt p | cmp - own-$m.txt
             python3 -c "
           import numpy as np
           a,b=[np.array([float(l.split(chr(9))[0]) for l in open(f)]) for f in ('ort-$m.txt','own-$m.txt')]
