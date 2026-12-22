@@ -127,9 +127,10 @@ class LiveMergedKeys private constructor(private val codes: () -> Set<Char>) {
 
     fun clear() { board = null }
 
-    fun touchEntry(code: Char, x: Float, y: Float): String? {
+    fun touchEntry(code: Char, x: Float, y: Float, use: Boolean = false): String? {
         val now = board ?: return null
-        return TouchCosts.entry(code, x, y, now.keys, now.pitchX, now.pitchY, now.near[code].orEmpty())
+        val habit = TouchHabit.offset(code, x, y, now.keys, now.pitchX, now.pitchY, use)
+        return TouchCosts.entry(code, x - habit.x * now.pitchX, y - habit.y * now.pitchY, now.keys, now.pitchX, now.pitchY, now.near[code].orEmpty())
     }
 
     companion object {
@@ -159,6 +160,7 @@ object LiveTouch {
     fun entryFor(letter: Char, use: Boolean, merged: LiveMergedKeys? = null): String? {
         val down = (if (use) downs.remove(letter) else downs[letter]) ?: return null
         if (SystemClock.uptimeMillis() - down.at > MAX_AGE_MS) return null
-        return if (merged != null) merged.touchEntry(letter, down.x, down.y) else LiveLetterKeys.touchEntry(letter, down.x, down.y)
+        return if (merged != null) merged.touchEntry(letter, down.x, down.y, use)
+        else LiveLetterKeys.touchEntry(letter, down.x, down.y, use)
     }
 }

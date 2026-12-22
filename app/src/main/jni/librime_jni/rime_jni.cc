@@ -1632,6 +1632,9 @@ public:
         const rime::Ticket ticket(session->schema(), "translator");
         rime::the<rime::UserDictionary> userDictionary(userDictionaries->Create(ticket));
         if (!userDictionary || !userDictionary->Load() || userDictionary->readonly()) return -1;
+        // The commit just made may still be open (Rime writes it on the next key): what is taught here is not part of
+        // it, and deleting that commit must not take it back (Unlearn).
+        userDictionary->CommitPendingTransaction();
         int taught = 0;
         size_t start = 0;
         while (start < rows.size()) {

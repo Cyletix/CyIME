@@ -86,6 +86,47 @@ int main(int argc, char** argv) {
   if (!user.CommitPendingTransaction() || UserDbValue(row("吗")).commits != before + 2 || user.tick() != tick + 2) return 23;
   if (!user.NewTransaction() || !user.UpdateEntry(entry("吗"), 1) || !user.RevertRecentTransaction()) return 24;
   if (UserDbValue(row("吗")).commits != before + 2) return 25;  // taken back: nothing of it stays
+  // 2026-12-23: a commit deleted right after it landed is taken back whole, the words inside it included, and a word it
+  // was the first to teach leaves no record. The one that takes back is another object on the same database.
+  UserDictionary other("test", db);
+  other.Attach(table, nullptr);
+  if (!other.Load()) return 31;
+  const string ma = row("吗"), mo = row("妈");
+  if (!user.NewTransaction()) return 32;
+  user.NoteCommit("吗");
+  if (!user.UpdateEntry(entry("妈"), 0) || !user.UpdateEntry(entry("骂"), 0) || !user.UpdateEntry(entry("吗"), 1) ||
+      !user.CommitPendingTransaction()) return 33;
+  if (row("吗") == ma || row("妈") == mo || row("骂").empty()) return 34;
+  if (other.Unlearn("吗", 1) != 1 || row("吗") != ma || row("妈") != mo || !row("骂").empty()) return 35;
+  // Not twice for one commit: a second time counts one pick back the plain way.
+  if (other.Unlearn("吗", 1) != 1 || UserDbValue(row("吗")).commits != UserDbValue(ma).commits - 1) return 36;
+  // What was written since stays: here 妈 was picked after the commit that is taken back.
+  if (!user.NewTransaction()) return 37;
+  user.NoteCommit("吗");
+  if (!user.UpdateEntry(entry("妈"), 0) || !user.UpdateEntry(entry("吗"), 1) || !user.NewTransaction()) return 38;
+  user.NoteCommit("妈");
+  if (!user.UpdateEntry(entry("妈"), 1) || !user.CommitPendingTransaction()) return 39;
+  const string later = row("妈");
+  if (other.Unlearn("吗", 1) != 1 || row("妈") != later || UserDbValue(row("吗")).commits != UserDbValue(ma).commits - 1) return 40;
+  // Words taught outside a commit (an import) are never part of one.
+  if (!user.NewTransaction()) return 41;
+  user.NoteCommit("吗");
+  if (!user.UpdateEntry(entry("吗"), 1) || !user.CommitPendingTransaction() || !user.UpdateEntry(entry("马"), 5)) return 42;
+  const string taught = row("马");
+  if (other.Unlearn("吗", 1) != 1 || row("马") != taught) return 43;
+  // Nor when the commit is still open (Rime writes it on the next key) and another object teaches: the word is not in
+  // the commit's record, and taking the commit back leaves what was taught.
+  if (!user.NewTransaction()) return 44;
+  user.NoteCommit("吗");
+  if (!user.UpdateEntry(entry("吗"), 1) || !other.UpdateEntry(entry("马"), 1)) return 45;
+  const int horses = UserDbValue(row("马")).commits;
+  if (other.Unlearn("吗", 1) != 1 || UserDbValue(row("马")).commits != horses || !other.CommitPendingTransaction()) return 46;
+  if (other.Unlearn("马", 1) != 1 || UserDbValue(row("马")).commits != horses - 1) return 47;
+  // A commit Rime itself took back leaves no record: the pick before it is not taken for it.
+  if (!user.NewTransaction()) return 48;
+  user.NoteCommit("新吗");
+  if (!user.UpdateEntry(entry("新吗"), 1) || !user.RevertRecentTransaction()) return 49;
+  if (!row("新吗").empty() || other.Unlearn("新吗", 1) != 0) return 50;
   // A field that cannot be read is as if it were not there; the word stays.
   UserDbValue odd("c=3 d=1 t=100 l=3 r=1e-310");
   if (odd.commits != 3 || odd.lee != 3.0 || !(odd.Choices(100) >= 0)) return 26;

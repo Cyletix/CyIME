@@ -1131,6 +1131,16 @@ val prepareChineseDictionaries by tasks.registering {
             // omission prism read after a pause. 2.3 (ten times each) is the shipped default since 2026-11-16
             // (「不要把纠错的词组放到前面」): figures per level in assets/typo_effects.json.
             "  correction_lead_bias: 2.3\n" +
+            // touch_joint_*: after a pause, with the points the finger came down on (keyboard/TouchCosts.kt), sentences read
+            // through several slips are weighed against the typed one by one score: words and dictionary + the sentence
+            // model's - touch_joint_weight for each nat the points say against them - touch_joint_slip for each slip
+            // (T9ScriptOptions). They lead by touch_joint_margin, or by touch_joint_read_margin where the letters read in
+            // full as typed; correction_lead_bias is added to both. 2026-12-22, simulated touches in the cloud, not on a
+            // device: tools/ime_lab/touch_sim/README.md.
+            "  touch_joint_weight: 3.0\n" +
+            "  touch_joint_slip: 4.0\n" +
+            "  touch_joint_margin: 5.7\n" +
+            "  touch_joint_read_margin: 21.7\n" +
             // initials_choices: input typed as initials only (wmjs, xydj) kept the dictionary's order and made no sentence
             // when a dictionary word had those initials. With a count above 0 the leading whole words and the sentences
             // made of words are ordered by the same score as full input (word model + rescore_rime_weight of Rime's

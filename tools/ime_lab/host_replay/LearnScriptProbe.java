@@ -21,6 +21,8 @@ import java.nio.file.Files;
  *   C [text]            the text before the cursor for the lines that follow, as the app tells the engine when a
  *                       composition starts (no text: unknown, as before any C line)
  *   O option 1|0        a session option for the lines that follow (O cyime_mixed_input 1: 中英混输 on)
+ *   U text              the word just committed was deleted: nativeUnlearn, as 「删掉刚打的词不学习」 calls it
+ *   S file              what the user dictionary holds now, written to `file` (Rime's text snapshot)
  *   # ...               copied to OUT
  * OUT has one row per line: M label keys text place first-five | T keys text whole/pieces/"" rank_before first-four
  * | R n keys text ok=<commits that worked> | F keys committed-text.
@@ -199,6 +201,10 @@ public final class LearnScriptProbe {
           int n = Integer.parseInt(c[1]), ok = 0;
           for (int i = 0; i < n; i++) { type(e, c[2]); if (!commitTarget(e, c[3]).isEmpty()) ok++; }
           out.println("R\t" + n + "\t" + c[2] + "\t" + c[3] + "\tok=" + ok);
+        } else if (c[0].equals("U")) {
+          out.println("U\t" + c[1] + "\t" + e.nativeUnlearn(c[1] + "\t1"));
+        } else if (c[0].equals("S")) {
+          out.println("S\t" + c[1] + "\t" + e.nativeExportUserDictForUndo(new File(c[1]).getAbsolutePath()));
         } else if (c[0].equals("F")) {
           type(e, c[1]);
           out.println("F\t" + c[1] + "\t" + commitFirst(e));
