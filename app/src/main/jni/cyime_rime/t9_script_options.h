@@ -178,6 +178,9 @@ struct T9ScriptOptions {
   // Where the finger came down near the border of another key (translator/cyime_touch_border, cyime_touch): "place:key
   // cost" of each such tap. Part of the decoded results' key: the same digits read otherwise with other taps.
   vector<std::pair<size_t, string>> t9_border_taps_;
+  // t9/border_slip_margin (ln units): how much more the sentence model must gain by a sentence read through such a tap
+  // than by one read as typed, when a sentence read as typed leads.
+  double t9_border_slip_margin_ = 5.0;
   size_t t9_more_sentences_min_keys_ = 0;
   bool t9_cache_with_correction_ = false;
   std::shared_ptr<CylmModel> t9_cylm_;

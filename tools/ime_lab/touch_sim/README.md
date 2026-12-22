@@ -41,6 +41,25 @@ python3 -I <仓库>/tools/ime_lab/touch_sim/cmp.py c-n08.tsv out-base-n08.tsv ou
 | 800 个常用词，有一个字母认错了键 | 296 | **171** | 293 |
 | 268 句、800 个常用词，全打对 | 189、800 | 不变 | 不变（首选一个没变） |
 
+## 14 键、九键（2026-12-22）
+
+同一只手指、同一块平板：14 键把 26 键键位里成对的字母并成一个键；九键是三列、每列两个字母键宽、行高相同。手指散布按像素和 26 键一样，所以横向很少按偏，上下按偏和 26 键一样多。
+
+```
+python3 -I tools/ime_lab/touch_sim/gen_merged.py t9 句子.tsv c-slip.tsv slip      # k14 / t9；clean、wrong 同 gen2.py
+J=<工作目录>/hostcache/dependencies/javac; mkdir -p <工作目录>/tcls
+$J -d <工作目录>/tcls tools/ime_lab/android_replay/RimeEngine.java tools/ime_lab/host_replay/MergedTouchProbe.java
+NEAR=- tools/ime_lab/touch_sim/run_merged.sh <工作目录> t9-base c-slip.tsv t9_pinyin plain    # 九键 NEAR=-：「九键打字时纠错」关着
+NEAR=- tools/ime_lab/touch_sim/run_merged.sh <工作目录> t9-touch c-slip.tsv t9_pinyin touch
+python3 -I tools/ime_lab/touch_sim/cmp.py c-slip.tsv <工作目录>/touch/out-t9-base.tsv <工作目录>/touch/out-t9-touch.tsv 20
+```
+
+- 读的是停顿整理以后的候选；第 6 列是刚按完最后一键时的名次。
+- 九键的键码是数字，落点里每个「键 + 代价」前加逗号：`5,412,634`。
+- 九键「九键打字时纠错」默认关着；`translator/cyime_touch_border` 只让按在缝边上（旁边的键代价不超过 2.5）的那一下也按旁边的键读，约 11% 的键。
+- 验收同上：全打对的首选一个不许变差。改 `t9/correction_penalty`、`t9/border_slip_margin`、`cyime_touch_border` 都要带上两千句以上打对的句子：扣 7.5、门槛 4 时按偏的多救回一成，但 268 句打对的里就有 1 句首选被抢走。
+@@TABLE@@
+
 ## 局限
 
 - 只模拟「手指散布」这一种按偏；拼错、漏打、多打、按反顺序不在这里。

@@ -10,6 +10,7 @@ import java.util.List;
  * MergedTouchProbe LIB USER CASES OUT SCHEMA NEIGHBORS MODE [OPTION...]
  * CASES: id, typed codes, target, touch string, intended codes (touch_sim/gen_merged.py).
  * MODE plain | touch as in TouchProbe. OPTION: session options switched on for the run (cyime_t9_typing_correction).
+ * -Dkey.ms=N waits N ms per key like a typist (default 0).
  * Output columns like TouchProbe (touch_sim/score.py, cmp.py read them); the candidates are those after the pause the
  * keyboard refines in, and column 5 is the rank right after the last key.
  */
@@ -35,6 +36,7 @@ public final class MergedTouchProbe {
     boolean nine = schema.equals("t9_pinyin"), touch = a[6].equals("touch");
     boolean idle = e.nativeGetSchemaString(schema, "cyime_edit_schema") != null
         || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null;
+    long keyMs = Long.getLong("key.ms", 0);
     List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
     try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
       for (String line : lines) {
@@ -46,9 +48,10 @@ public final class MergedTouchProbe {
         long t0 = System.nanoTime();
         for (int i = 0; i < f[1].length(); ++i) {
           if (touch) e.nativeSetTouchCosts(String.join(";", java.util.Arrays.copyOf(entries, i + 1)));
-          e.beginReplayKey();
+          long k0 = System.nanoTime();
           if (!e.nativeProcessKey(f[1].charAt(i), 0)) throw new Exception("unhandled " + f[1].charAt(i));
           if (nine) e.nativeT9FlushRimeInput();
+          if (keyMs > 0) RimeEngine.waitForKeyInterval(k0, keyMs);
         }
         long us = (System.nanoTime() - t0) / 1000;
         int immediate = rank(e.nativeInspectCandidates(100), f[2]);

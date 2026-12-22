@@ -56,6 +56,9 @@ struct T9Line {
   int32_t lm_prev = ::T9NgramModel::kUnseen;  // the model word before it
   // Some word of the line was read through a correction (九键打字时纠错).
   bool corrected = false;
+  // One of those corrections has nothing but the key's place for it: no touch point, or the finger came down well inside
+  // the key it typed. Without one (every correction a tap near the border) the sentence model may weigh the line too.
+  bool unsupported_slip = false;
 };
 
 // The same observed pairs supply post-commit predictions. During typing,
@@ -308,6 +311,8 @@ struct T9Path {
   double coverage;
   bool displaced = false;
   bool kv_eligible = false;
+  // Read through a correction (only taps near a border: others are not eligible).
+  bool corrected = false;
   double end = 0;  // ln P(the sentence ends here), only for sentence_dump.h
 };
 struct T9JointFrame {
@@ -405,8 +410,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     vector<size_t> indices;
     if (kv) {
       if (!paths.empty() && paths.front().kv_eligible) {
-        for (size_t i = 0; i < paths.size() && indices.size() < max_kv_cands; ++i) {
+        // Sentences read through a tap near a border (kCorrectedSentences at most) come beside the typed ones, not in
+        // their places: 溜达回来 fell out of the comparison as the last of 24.
+        size_t typed = 0;
+        for (size_t i = 0; i < paths.size() && typed < max_kv_cands; ++i) {
           if (!paths[i].kv_eligible) continue;
+          if (!paths[i].corrected) ++typed;
           indices.push_back(i);
           texts.push_back(paths[i].sentence.text());
         }
@@ -437,8 +446,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       double best_gain = o.t9_sentence_margin_;
       for (size_t j = 1; j < indices.size(); ++j) {
         if (!std::isfinite(neural[j])) continue;
-        const double gain = order[indices[j]].second - order[0].second +
-                            o.t9_sentence_weight_ * (neural[j] - neural[0]);
+        double gain = order[indices[j]].second - order[0].second + o.t9_sentence_weight_ * (neural[j] - neural[0]);
+        // Typed right stays first: over a sentence read as typed, one read through a tap near a border needs more.
+        if (paths[indices[j]].corrected && !paths[indices[0]].corrected) gain -= o.t9_border_slip_margin_;
         if (gain > best_gain) { best_gain = gain; winner_j = j; }
       }
       const double top_anchor = order[0].second;
@@ -948,6 +958,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // scored after every line, half the work of a key with 九键打字时纠错 on, for few slips read back.
   constexpr int kCorrectedWordsPerSpan = 4;
   constexpr size_t kCorrectedSentences = 3;
+  // Just under ln 100, where the keyboard's touch points stop telling a slip from a key aimed at wrongly.
+  constexpr double kBorderCost = 4.5;
   const bool correction_quota = !correction_edges.empty();
   // Resolve the sparse set of matches once per input, outside the beam.
   // Held for the whole decode: [domain] points into it.
@@ -1164,6 +1176,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           line->code.insert(line->code.end(), entry->code.begin(), entry->code.end());
           line->score = score;
           line->corrected = line_corrected;
+          line->unsupported_slip = previous->unsupported_slip ||
+              (entry_corrected && corrected_cost[static_cast<size_t>(&entry - end.second.data())] > kBorderCost);
           auto duplicate = std::find_if(target.begin(), target.end(), [&](const auto& other) {
             return line->text == other->text && line->code == other->code;
           });
@@ -1696,6 +1710,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
   }
   vector<T9Path> paths;
+  size_t typed_paths = 0;
   double coverage = 0;
   for (const auto& ranked : final)
     coverage = std::max(coverage, std::min(1.0, ranked.second->matched_length / total));
@@ -1716,7 +1731,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // readings. Cache this with the path so an idle refresh has the same set.
     const size_t min_kv_syl = static_cast<size_t>(std::max(4, o.t9_sentence_min_syllables_));
     const bool kv_eligible = kv && o.t9_joint_ && !displaced_line && !learned_whole.count(total) &&
-        total == input.size() && is_numeric_input(input) && !line->corrected &&
+        total == input.size() && is_numeric_input(input) && !line->unsupported_slip &&
         line->matched_length + 1e-9 >= total &&
         line->code.size() >= min_kv_syl && line->code.size() <= 36 &&
         (line->code.size() >= 5 || components.size() >= 2) &&
@@ -1725,8 +1740,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         });
     const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
         ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
-    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, end});
-    if (paths.size() >= effective_result_budget) break;
+    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, line->corrected, end});
+    if (!line->corrected && ++typed_paths >= effective_result_budget) break;
   }
   restore(paths);
   if (cache) {
