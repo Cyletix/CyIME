@@ -107,6 +107,18 @@ class WordLexiconTest {
         assertFalse(malay.complete("katnis", 20).contains("katniss"))
     }
 
+    @Test fun `hungarian accents and double acutes do not have to be typed`() {
+        val hungarian = words("hu")
+        assertEquals("köszönöm", hungarian.complete("koszonom", 5).first())
+        // ő、ű 去重音按 o、u 算：ido → idő。
+        assertEquals("idő", hungarian.complete("ido", 5).first())
+        assertEquals("viszontlátásra", hungarian.complete("viszontlatasra", 5).first())
+        assertEquals("könyvet", hungarian.complete("konyvet", 5).first())
+        assertEquals("Budapest", hungarian.complete("budapest", 5).first())
+        // 打了 ő 就只认 ő，不给 ó、ö。
+        for (word in hungarian.complete("idő", 20)) assertEquals(word, 'ő', word.lowercase()[2])
+    }
+
     // 12-14：法德西意俄越马来和英文同一套纠错（键距 + 词频），补全不出、打的也不是词时才给。
     @Test fun `misspelled words in other languages are corrected the same way as English`() {
         val qwerty = TypoCorrection.QWERTY

@@ -1,4 +1,4 @@
-"""Build a completion word list for a letter-by-letter language (es, de, fr, it, ru, vi, ms).
+"""Build a completion word list for a letter-by-letter language (es, de, fr, it, ru, vi, ms, hu).
 
 Frequencies come from FrequencyWords (OpenSubtitles 2018, pinned commit). Subtitles carry names,
 English and typos, so only words the LibreOffice spelling dictionary accepts are kept;
@@ -7,6 +7,15 @@ a word it only accepts capitalized (Madrid, Haus) is stored capitalized.
     pip install spylls
     npm pack dictionary-de@3.0.0 && tar xzf dictionary-de-3.0.0.tgz     # es: dictionary-es@4.0.0, it: dictionary-it@2.0.0
     python tools/wordlists/build_words.py de package/index tools/wordlists/cyime-words-de-v1.txt
+
+Hungarian (hu) uses the LibreOffice hu_HU dictionary (Magyar Ispell 1.9, from the
+LibreOffice/dictionaries repo) instead of the npm dictionary-hu package: that one is
+old and rejects common inflected forms (könyvet, nekem, te). spylls chokes on the
+hu_HU files as shipped (REP patterns and [...] morphological annotations), so strip
+the REP lines from the .aff and the [...] annotations from the .dic first, and pass
+the result as the dictionary base:
+
+    python tools/wordlists/build_words.py hu hu_HU tools/wordlists/cyime-words-hu-v1.txt
 
 Vietnamese, Malay and Korean need no spelling dictionary (pass - for it):
 - vi: a word is kept when it is one valid Vietnamese syllable (same initials, vowel groups and finals as
@@ -46,6 +55,7 @@ LETTERS = {
     "vi": "a-zàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ",
     "ms": "a-z",
     "ko": "가-힣",
+    "hu": "a-záéíóöőúüű",
 }
 # Single letters that are words; the rest are subtitle noise.
 SINGLE = {
@@ -56,6 +66,8 @@ SINGLE = {
     "ru": {"и", "в", "с", "к", "у", "о", "а", "я"},
     "vi": {"à", "á", "ạ", "ả", "ở", "ừ", "ư", "ơ", "ô", "ồ", "ê", "ề", "ạ", "ý", "ấy"},
     "ms": set(),
+    # a (the), e (question particle), s (and), ő (he/she) are words on their own.
+    "hu": {"a", "e", "s", "ő"},
 }
 # Korean: one syllable is a whole word (난, 왜, 좀), never a stray letter, so every single syllable is kept.
 SINGLE_ANY = {"ko"}

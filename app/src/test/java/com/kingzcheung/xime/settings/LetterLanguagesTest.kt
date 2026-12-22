@@ -46,6 +46,7 @@ class LetterLanguagesTest {
         assertEquals("26键", InputProfiles.resolveLayout("qwerty_italian").displayName)
         assertEquals("26键", InputProfiles.resolveLayout("qwerty_vietnamese").displayName)
         assertEquals("26键", InputProfiles.resolveLayout("qwerty_malay").displayName)
+        assertEquals("26键", InputProfiles.resolveLayout("qwerty_hungarian").displayName)
         assertEquals("ЙЦУКЕН", InputProfiles.resolveLayout("jcuken_russian").displayName)
     }
 
@@ -112,6 +113,7 @@ class LetterLanguagesTest {
             "qwerty_vietnamese" to mapOf("a" to "ă", "e" to "ê", "o" to "ô", "u" to "ư", "d" to "đ"),
             "jcuken_russian" to mapOf("е" to "ё", "ь" to "ъ"),
             "dubeolsik_korean" to mapOf("ㄱ" to "ㄲ", "ㅂ" to "ㅃ", "ㅔ" to "ㅖ"),
+            "qwerty_hungarian" to mapOf("a" to "á", "e" to "é", "i" to "í", "o" to "ó", "u" to "ú"),
         )
         for ((section, accents) in expected) {
             val keys = requireNotNull(KeysConfigHelper.parseKeyboardYamlSection(yaml, section))
@@ -136,6 +138,11 @@ class LetterLanguagesTest {
             requireNotNull(KeysConfigHelper.parseKeyboardLayoutYamlText(yaml, "qwerty_malay")).map { it.joinToString("") })
         assertTrue("abcdefghijklmnopqrstuvwxyz".all { malay[it.toString()]?.longPress == null })
         assertTrue("-" in malay["'"]?.longPress?.values.orEmpty().map { it.label })
+        // 匈牙利语 o、u 长按还有 ö ő、ü ű，逗号键长按里有匈牙利语引号 „ ”。
+        val hungarian = requireNotNull(KeysConfigHelper.parseKeyboardYamlSection(yaml, "qwerty_hungarian"))
+        assertEquals(listOf("ó", "ö", "ő"), hungarian["o"]?.longPress?.values.orEmpty().map { it.label })
+        assertEquals(listOf("ú", "ü", "ű"), hungarian["u"]?.longPress?.values.orEmpty().map { it.label })
+        assertTrue(hungarian["'"]?.longPress?.values.orEmpty().map { it.label }.containsAll(listOf("„", "”")))
     }
 
     private fun loadKeyboards() {
@@ -153,7 +160,7 @@ class LetterLanguagesTest {
     @Test fun `latin letters carry the english corner symbols and always offer accents`() {
         loadKeyboards()
         for (letters in listOf(LetterLanguage.SPANISH, LetterLanguage.GERMAN, LetterLanguage.FRENCH, LetterLanguage.ITALIAN,
-                LetterLanguage.VIETNAMESE, LetterLanguage.MALAY)) {
+                LetterLanguage.VIETNAMESE, LetterLanguage.MALAY, LetterLanguage.HUNGARIAN)) {
             KeysConfigHelper.setActiveKeyboardSchema(letters.schemaId)
             for (key in QwertySwipeSymbols.keys.map(Char::toString)) {
                 val gesture = KeysConfigHelper.getKeyGesture(key, false)

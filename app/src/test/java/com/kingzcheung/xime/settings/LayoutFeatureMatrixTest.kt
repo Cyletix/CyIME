@@ -46,6 +46,7 @@ class LayoutFeatureMatrixTest {
         "qwerty_german" to "各语言字母键盘(AZERTY 等)", "qwerty_french" to "各语言字母键盘(AZERTY 等)",
         "azerty_french" to "各语言字母键盘(AZERTY 等)", "qwerty_italian" to "各语言字母键盘(AZERTY 等)",
         "qwerty_vietnamese" to "各语言字母键盘(AZERTY 等)", "qwerty_malay" to "各语言字母键盘(AZERTY 等)",
+        "qwerty_hungarian" to "各语言字母键盘(AZERTY 等)",
         "jcuken_russian" to "各语言字母键盘(AZERTY 等)", "dubeolsik_korean" to "各语言字母键盘(AZERTY 等)",
         "qwerty_14" to "14键", "qwerty_17" to "17键", "qwerty_18" to "18键", "qwerty_lxsq17" to "乱序十七",
         "zhuyin" to "注音", "japanese_kana" to "假名九键", "t9" to "九键", "stroke" to "笔画", "handwriting" to "手写",

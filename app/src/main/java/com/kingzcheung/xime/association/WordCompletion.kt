@@ -128,7 +128,7 @@ internal class WordLexicon(private val words: List<String>) {
         private const val LEARNED_POOL = 30
         private fun foldChar(char: Char): String = when (char) {
             'á', 'à', 'â', 'ä', 'ã', 'å' -> "a"; 'é', 'è', 'ê', 'ë' -> "e"; 'í', 'ì', 'î', 'ï' -> "i"
-            'ó', 'ò', 'ô', 'ö', 'õ' -> "o"; 'ú', 'ù', 'û', 'ü' -> "u"; 'ñ' -> "n"; 'ç' -> "c"; 'ÿ' -> "y"
+            'ó', 'ò', 'ô', 'ö', 'õ', 'ő' -> "o"; 'ú', 'ù', 'û', 'ü', 'ű' -> "u"; 'ñ' -> "n"; 'ç' -> "c"; 'ÿ' -> "y"
             'ß' -> "ss"; 'œ' -> "oe"; 'æ' -> "ae"; 'ё' -> "е"
             in '\uAC00'..'\uD7A3' -> hangulKeys(char)
             else -> COMPOUND_JAMO[char] ?: VIETNAMESE_BASE[char]?.toString() ?: char.toString()

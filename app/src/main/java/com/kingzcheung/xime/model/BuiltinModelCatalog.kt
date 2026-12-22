@@ -221,6 +221,10 @@ object BuiltinModelCatalog {
             versions = listOf(ModelVersion(version = "v1", size = "0.20 MB",
                 files = listOf(ModelFile("cyime-words-ms-v1.txt", RELEASE + "cyime-words-ms-v1.txt", "df3794541aa76d58bdd9bf5cd3e1534b355c6c9eb091bb63879ceb09ed510e64", 199430L,
                     mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "cyime-words-ms-v1.txt")))))),
+        ModelInfo("words-hu", "匈牙利语补全词表", "匈牙利语键盘的单词补全，约 4 万个常用词。不打重音也能补全：koszonom → köszönöm、ido → idő。", ModelCategory.LANGUAGE,
+            versions = listOf(ModelVersion(version = "v1", size = "0.38 MB",
+                files = listOf(ModelFile("cyime-words-hu-v1.txt", RELEASE + "cyime-words-hu-v1.txt", "537954ea1075845e89c8eefbee859c99495943aa251efbf3afb694eb0c397b15", 398647L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "cyime-words-hu-v1.txt")))))),
         // 日语转换引擎：tools/azookey/build-android.sh 编译的 libCyAzooKey.so（和 tasks-japanese.gradle.kts 登记的哈希相同），
         // 每个 ABI 一个 tar.bz2。Swift 不支持 32 位 x86，那里没有这一项（日语照旧只显示罗马字）。
         // 日语翻译器（jni/cyime_azookey）先找安装包里的，再找这里下载的 files/models/japanese-engine。

@@ -3522,6 +3522,8 @@ sha256 校验不通过，文件可能不完整，请重新下载	sha256 check fa
 越南语键盘的音节补全，约 6 千个常用音节。不打声调也能补全：nguoi → người、duoc → được。	Syllable completion for the Vietnamese keyboard, about 6,000 common syllables. Completes without tones too: nguoi → người, duoc → được.
 马来语补全词表	Malay completion list
 马来语键盘的单词补全，约 2 万个常用词。叠词打 kanak- 就补 kanak-kanak，马来语词不够时补英文词。	Word completion for the Malay keyboard, about 20,000 common words. Type kanak- to complete kanak-kanak; English words fill in when Malay words run out.
+匈牙利语补全词表	Hungarian completion list
+匈牙利语键盘的单词补全，约 4 万个常用词。不打重音也能补全：koszonom → köszönöm、ido → idő。	Word completion for the Hungarian keyboard, about 40,000 common words. Works without accents: koszonom → köszönöm, ido → idő.
 双拼也使用所选的模糊音。	Shuangpin also uses the selected fuzzy pinyin.
 选了能省就省，先用「说完一句出字」，模型文件少占约 226 MB 存储空间。	You chose to save where possible, so “text after each sentence” is used first and model files take about 226 MB less storage.
 {0}剩余空间不到 3 GB，先用「说完一句出字」，模型文件少占约 226 MB 存储空间。	{0}Less than 3 GB free, so “text after each sentence” is used first and model files take about 226 MB less storage.
@@ -3553,6 +3555,7 @@ Gboard › 词典 › 个人词典 › 导入	Gboard › Dictionary › Personal
 双拼纠错索引	Shuangpin correction index
 越南语	Vietnamese
 马来语	Malay
+匈牙利语	Hungarian
 当前组合缺少同条件的重复测量，暂不能估算可见延迟。	This combination has no repeated measurements under the same conditions, so visible latency can't be estimated yet.
 Tab S8+ 全拼 26 键保留背景和玻璃，关闭四项按键反馈后，松键到绘制完成的中位数约快 2.3 ms（三对分别快 0.3～2.6 ms）。P95 从快 6.6 到慢 5.7 ms。每键实际间隔约 103 ms。	On a Tab S8+ with QWERTY full pinyin, keeping background and glass but turning off the four key feedback effects makes the median from key release to drawn about 2.3 ms faster (0.3–2.6 ms faster across three pairs). P95 ranges from 6.6 ms faster to 5.7 ms slower. Actual key interval about 103 ms.
 （三对分别快 0.3～2.6 ms）。P95 从快 6.6 到慢 5.7 ms。每键实际间隔约 103 ms。	(0.3–2.6 ms faster across three pairs). P95 ranges from 6.6 ms faster to 5.7 ms slower. Actual key interval about 103 ms.
