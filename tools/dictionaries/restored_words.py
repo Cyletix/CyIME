@@ -10,7 +10,9 @@ changzhou 先出「长轴」「长洲」；异形词只留规范写法，打 qit
     python3 tools/dictionaries/restored_words.py package/dist <雾凇构建产物目录 rime_ice>
 
 权重（和雾凇词库同一把尺子；绍兴 9.8 万、衢州 2.5 万、余姚 7 千）：
-  地级市、州、盟 8000–20000，县、县级市、旗、有名的区 300–2000，按 jieba 的词频在里面取。
+  地级市、州、盟 8000–20000，县、县级市、旗、有名的区 300–2000，按 jieba 的词频在里面取；
+  同键有常用词（4000 以上）的，压在它下面。
+  日常词 1000，名单 tools/dictionaries/everyday_words.txt。
   另一种写法取规范写法的十分之一（最少 100，不超过规范写法；名单里第三列写了几就取几分之一），名单 tools/dictionaries/variant_spellings.txt。
 读音优先用词库里带「市、县」的整名（六安市 lu an shi），没有的用 pypinyin 按整名注音。
 """
@@ -28,7 +30,8 @@ OUT = ROOT / "app/data/cyime_restored_words.tsv"
 SKIP = re.compile("市辖|直辖|开发区|园区|管理区|示范|高新|产业|工业|集聚|度假|合作区|农场|林区|矿区$")
 PEOPLES = ("土家|布依|哈尼|朝鲜|蒙古|哈萨克|柯尔克孜|塔吉克|锡伯|达斡尔|鄂温克|鄂伦春|满|回|藏|羌|苗|侗|壮|瑶|彝|傣|白|黎|畲|水|土|"
            "撒拉|东乡|保安|裕固|仡佬|仫佬|毛南|景颇|傈僳|纳西|拉祜|佤|布朗|普米|怒|独龙|各")
-READINGS = {"称多": "chen duo"}  # 词库和 pypinyin 都不对的
+READINGS = {"称多": "chen duo", "丹棱": "dan leng", "绥棱": "sui leng", "仔姜": "zi jiang", "降重": "jiang chong"}  # 词库和 pypinyin 都不对的
+COMMON = 4000  # 同键的词到这个权重才算常用、地名要让；长轴、胡诌这类不让
 TAIWAN = {"新北": 1, "桃园": 1, "台中": 1, "台南": 1, "高雄": 1, "基隆": 1, "新竹": 1, "嘉义": 1, "宜兰": 1, "南投": 1, "彰化": 1,
           "云林": 1, "屏东": 1, "花莲": 1, "台东": 1, "澎湖": 1, "苗栗": 1, "金门": 1, "垦丁": 2, "淡水": 2, "九份": 2}
 
@@ -73,12 +76,28 @@ def main():
     def best(text):
         return max(dictionary.get(text, {"": 0}).items(), key=lambda item: item[1])
 
+    # 拼音相同、九键上数字相同的词里，各自最常用的那个：山南不该压过烧脑，阜新不该压过负心。
+    keys = str.maketrans("abcdefghijklmnopqrstuvwxyz", "22233344455566677778889999")
+    names = places(divisions)
+    strongest = {}
+    for text, codes in dictionary.items():
+        if len(text) > 1 and text not in names:
+            for code, weight in codes.items():
+                typed = code.replace(" ", "")
+                for key in (typed, typed.translate(keys)):
+                    strongest[key] = max(strongest.get(key, 0), weight)
+
     rows = []
-    for name, (level, full) in sorted(places(divisions).items()):
+    for name, (level, full) in sorted(names.items()):
         known = best(name)[0] or " ".join(best(full)[0].split()[:len(name)])
         code = READINGS.get(name) or known or " ".join(lazy_pinyin(full, v_to_u=False)[:len(name)]).replace("ü", "v")
         count = jieba.dt.FREQ.get(name, 0)
         weight = min(20000, max(8000, count * 40)) if level == 1 else min(2000, max(300, count * 6))
+        typed = code.replace(" ", "")
+        for key in (typed, typed.translate(keys)):
+            rival = strongest.get(key, 0)
+            if COMMON <= rival <= weight:
+                weight = rival - 1
         if best(name)[1] < weight:
             rows.append((name, code, weight))
     places_count = len(rows)
@@ -90,10 +109,18 @@ def main():
         if not code or variant in dictionary:
             sys.exit(f"{variant} {standard}：规范写法不在词库里，或另一种写法已经有了")
         rows.append((variant, code, min(weight, max(100, weight // int(share)))))
-    head = ("# 雾凇删掉或压到最低的常用词：地名和另一种写法。由 tools/dictionaries/restored_words.py 生成，请勿手改。\n"
+    everyday = 0
+    for line in (ROOT / "tools/dictionaries/everyday_words.txt").read_text(encoding="utf-8").splitlines():
+        for text in [] if line.startswith("#") else line.split():
+            if text in dictionary:
+                sys.exit(f"{text}：词库里已经有了")
+            code = READINGS.get(text) or " ".join(lazy_pinyin(text, v_to_u=False)).replace("ü", "v")
+            rows.append((text, code, 1000))
+            everyday += 1
+    head = ("# 雾凇删掉或压到最低的常用词：地名、另一种写法、日常词。由 tools/dictionaries/restored_words.py 生成，请勿手改。\n"
             "# 构建时和 cyime_domain_terms.tsv 一样只往上提权重。词<TAB>拼音<TAB>权重\n")
     OUT.write_text(head + "".join(f"{t}\t{c}\t{w}\n" for t, c, w in rows), encoding="utf-8", newline="\n")
-    print(f"地名 {places_count} 个，另一种写法 {len(rows) - places_count} 个")
+    print(f"地名 {places_count} 个，另一种写法 {len(rows) - places_count - everyday} 个，日常词 {everyday} 个")
 
 
 if __name__ == "__main__":

@@ -71,6 +71,15 @@ class WubiWordsTest {
         val dir = install(official)
         assertFalse(RimeConfigHelper.importWubiWords(dir))
         assertEquals(official, File(dir, "wubi86.dict.yaml").readText())
+        // 有不是 UTF-8 的字节时一个字节都不动。
+        val odd = install("")
+        val raw = "---\nname: wubi86\nimport_tables:\n  - wubi86_extra\n...\n".toByteArray() + byteArrayOf(0xB9.toByte(), 9, 97, 10)
+        File(odd, "wubi86.dict.yaml").writeBytes(raw)
+        assertFalse(RimeConfigHelper.importWubiWords(odd))
+        assertTrue(raw.contentEquals(File(odd, "wubi86.dict.yaml").readBytes()))
+        // 文件头很长、要引的那行在 1024 个字以外也不加第二遍。
+        val long = install("---\nname: wubi86\nimport_tables:\n  - wubi86_extra\n# ${"说明".repeat(600)}\n  - cyime_wubi86_words\n...\n")
+        assertFalse(RimeConfigHelper.importWubiWords(long))
         // 补充词没装上时不加，免得码表引一个没有的文件。
         val without = install("---\nname: wubi86\nimport_tables:\n  - wubi86_extra\n...\n")
         File(without, "cyime_wubi86_words.dict.yaml").delete()

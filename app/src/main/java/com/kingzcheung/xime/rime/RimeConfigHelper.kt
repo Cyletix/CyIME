@@ -569,7 +569,6 @@ object RimeConfigHelper {
             // 进共享日志：每次冷启动都走到这里（哈希每次都变）就是「每次开键盘都要等半分钟」。
             FileLogger.w(TAG, "Deployment hash ${if (storedHash.isEmpty()) "missing" else if (currentHash == storedHash) "same, build unusable" else "changed"}" +
                 " damaged=${damaged.size} hashMs=$hashMs changedSince=${changedSinceHash(context)}")
-            val deployStartedAt = System.currentTimeMillis()
             val buildExists = buildDir.exists() && buildDir.listFiles()?.isNotEmpty() == true
             val engine = RimeEngine.getInstance()
             // librime 不报进度：看 build 目录里正在写哪个文件、启用方案的词典写完了几个，报给设置向导。
@@ -621,8 +620,6 @@ object RimeConfigHelper {
                 deployed = engine.deploy()
                 usable = deployed && deploymentUsable(context)
             }
-            // 有的方案没编成也写：编好的那些照样要用。
-            flushBuildArtifacts(buildDir, deployStartedAt - 1000L)
             if (usable) {
                 storeDeploymentHash(context, currentHash, parts)
                 SettingsPreferences.setDeploymentDone(context, true)
@@ -707,6 +704,9 @@ object RimeConfigHelper {
     fun storeDeploymentHash(context: Context, hash: String = computeDeploymentHash(context),
                             parts: Map<String, String>? = null) {
         if (hash.isNotEmpty()) {
+            // 三条部署的路（启动、「重新部署」、应用词库）都从这里记下结果：上次记下以后新编的文件马上写进闪存。
+            flushBuildArtifacts(RimePaths.candidateBuild(context),
+                SettingsPreferences.getPrefsPublic(context).getLong(DEPLOYMENT_HASH_AT, 0L) - 1000L)
             SettingsPreferences.setDeploymentHash(context, hash)
             storeDeploymentParts(context, parts ?: deploymentParts(context))
             val editor = SettingsPreferences.getPrefsPublic(context).edit()
@@ -1420,15 +1420,22 @@ object RimeConfigHelper {
         val start = dictFile.bufferedReader().use { reader -> CharArray(1024).let { String(it, 0, maxOf(0, reader.read(it))) } }
         if (words in start || only !in start || after.find(start.substringBefore("\n...")) == null) return false
         if (only.isNotEmpty() && "import_tables" in start) return false
-        val full = dictFile.readText(Charsets.UTF_8)
+        val bytes = dictFile.readBytes()
+        val full = String(bytes, Charsets.UTF_8)
+        // 用户的码表里有不是 UTF-8 的字节：重写会把它们变成乱码，不动。
+        if (!full.toByteArray(Charsets.UTF_8).contentEquals(bytes)) return false
         val headEnd = full.indexOf("\n...")
-        if (headEnd <= 0) return false
+        if (headEnd <= 0 || words in full.substring(0, headEnd)) return false
         val line = after.find(full.substring(0, headEnd)) ?: return false
         val at = line.range.last + 1
         val insert = ("\n" + lead(line) + words).let { if (full.startsWith("\r", at)) it.replace("\n", "\r\n") else it }
         val pending = File(targetDir, "$dict.dict.yaml.installing")
         try {
-            pending.writeText(full.substring(0, at) + insert + full.substring(at), Charsets.UTF_8)
+            // 先落盘再换：这份里可能有用户自己改的，断电时不能只剩一个空文件。
+            pending.outputStream().use { stream ->
+                stream.write((full.substring(0, at) + insert + full.substring(at)).toByteArray(Charsets.UTF_8))
+                stream.fd.sync()
+            }
             java.nio.file.Files.move(pending.toPath(), dictFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         } catch (e: IOException) {
             FileLogger.w(TAG, "Cannot add the common words to $dict: ${e.message}")
