@@ -5,8 +5,8 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdlib>
 #include <cstring>
-#include <fstream>
 #include <limits>
 #include <map>
 #include <mutex>
@@ -14,6 +14,14 @@
 #include <unordered_map>
 #include <utility>
 
+#if defined(_WIN32)
+#include <fstream>
+#else
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #if defined(__aarch64__) || defined(__ARM_NEON)
 #include <arm_neon.h>
 #if defined(__linux__)
@@ -385,6 +393,43 @@ class Pair {
 // ---- Just enough of the ONNX file format (protocol buffers). ----
 struct Span { const uint8_t* at = nullptr; size_t size = 0; };
 
+// The file while it is read: mapped where that is possible, so it never lies in memory beside the weights made from it.
+class MappedFile {
+ public:
+  explicit MappedFile(const std::string& name) {
+#if defined(_WIN32)
+    std::ifstream in(name, std::ios::binary | std::ios::ate);
+    if (!in || in.tellg() <= 0) return;
+    copy_.resize(static_cast<size_t>(in.tellg()));
+    in.seekg(0);
+    if (in.read(reinterpret_cast<char*>(copy_.data()), static_cast<std::streamsize>(copy_.size()))) bytes_ = {copy_.data(), copy_.size()};
+#else
+    const int fd = open(name.c_str(), O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    struct stat st {};
+    if (fstat(fd, &st) == 0 && st.st_size > 0 && st.st_size < (off_t{1} << 30)) {
+      void* at = mmap(nullptr, static_cast<size_t>(st.st_size), PROT_READ, MAP_PRIVATE, fd, 0);
+      if (at != MAP_FAILED) bytes_ = {static_cast<const uint8_t*>(at), static_cast<size_t>(st.st_size)};
+    }
+    close(fd);
+#endif
+  }
+  ~MappedFile() {
+#if !defined(_WIN32)
+    if (bytes_.at) munmap(const_cast<uint8_t*>(bytes_.at), bytes_.size);
+#endif
+  }
+  MappedFile(const MappedFile&) = delete;
+  MappedFile& operator=(const MappedFile&) = delete;
+  Span bytes() const { return bytes_; }
+
+ private:
+  Span bytes_;
+#if defined(_WIN32)
+  std::vector<uint8_t> copy_;
+#endif
+};
+
 class Fields {
  public:
   explicit Fields(Span s) : at_(s.at), end_(s.at + s.size) {}
@@ -434,6 +479,15 @@ struct Tensor {
   size_t count() const { size_t n = 1; for (auto d : dims) n *= static_cast<size_t>(d); return n; }
 };
 
+// A table in the file: a number is its byte less the zero point, times the scale.
+struct ByteTable {
+  const uint8_t* at = nullptr;
+  bool is_signed = false;
+  int zero = 0;
+  float scale = 0;
+  int operator[](size_t i) const { return (is_signed ? static_cast<int8_t>(at[i]) : static_cast<int>(at[i])) - zero; }
+};
+
 std::string Text(Span s) { return std::string(reinterpret_cast<const char*>(s.at), s.size); }
 
 class Weights {
@@ -463,21 +517,19 @@ class Weights {
     std::memcpy(out->data(), t->raw.at, want * 4);
     return std::all_of(out->begin(), out->end(), [](float v) { return std::isfinite(v); });
   }
-  // One int8 or uint8 table with one scale: the numbers less their zero point.
-  bool Table(const std::string& name, size_t rows, size_t columns, float* scale, std::vector<int16_t>* out) const {
+  // One int8 or uint8 table with one scale.
+  bool Table(const std::string& name, size_t rows, size_t columns, ByteTable* out) const {
     const Tensor *t = Get(name + "_quantized"), *zero = Get(name + "_zero_point");
     std::vector<float> s;
     if (!t || !zero || (t->kind != 2 && t->kind != 3) || zero->kind != t->kind || zero->count() != 1 || t->dims.size() != 2 ||
         t->dims[0] != rows || t->dims[1] != columns || t->raw.size != rows * columns || !Floats(name + "_scale", 1, &s) || !(s[0] > 0))
       return false;
-    const bool is_signed = t->kind == 3;
     const int byte = zero->raw.size == 1 ? zero->raw.at[0] : zero->ints.size() == 1 ? static_cast<int>(zero->ints[0] & 0xFF) : -1;
     if (byte < 0) return false;
-    const int z = is_signed ? static_cast<int8_t>(byte) : byte;
-    out->resize(rows * columns);
-    for (size_t i = 0; i < out->size(); ++i)
-      (*out)[i] = static_cast<int16_t>((is_signed ? static_cast<int8_t>(t->raw.at[i]) : static_cast<int>(t->raw.at[i])) - z);
-    *scale = s[0];
+    out->at = t->raw.at;
+    out->is_signed = t->kind == 3;
+    out->zero = out->is_signed ? static_cast<int8_t>(byte) : byte;
+    out->scale = s[0];
     return true;
   }
 
@@ -531,14 +583,14 @@ struct RerankModel::Matrix {
   std::vector<float> bias;
 
   // From a table input x output.
-  void Pack(const std::vector<int16_t>& w, size_t inputs, size_t outputs, float s) {
-    in = inputs; out = outputs; scale = s;
+  void Pack(const ByteTable& w, size_t inputs, size_t outputs) {
+    in = inputs; out = outputs; scale = w.scale;
     weight.resize(in * out);
     std::vector<int32_t> sums(out, 0);
     const size_t group = TheKernel().group;
     for (size_t i = 0; i < in; ++i)
       for (size_t o = 0; o < out; ++o) {
-        const int v = std::max(-127, std::min(127, static_cast<int>(w[i * out + o])));
+        const int v = std::max(-127, std::min(127, w[i * out + o]));
         weight[(o / kOuts) * kOuts * in + (i / group) * group * kOuts + (o % kOuts) * group + i % group] = static_cast<int8_t>(v);
         sums[o] += v;
       }
@@ -616,18 +668,10 @@ void RerankModel::Forget() {
 }
 
 std::unique_ptr<RerankModel> RerankModel::Load(const std::string& onnx_file) {
-  std::vector<uint8_t> file;
-  {
-    std::ifstream in(onnx_file, std::ios::binary | std::ios::ate);
-    if (!in) return nullptr;
-    const auto size = static_cast<std::streamoff>(in.tellg());
-    if (size <= 0 || size > (std::streamoff{1} << 30)) return nullptr;
-    file.resize(static_cast<size_t>(size));
-    in.seekg(0);
-    if (!in.read(reinterpret_cast<char*>(file.data()), size)) return nullptr;
-  }
+  const MappedFile file(onnx_file);
+  if (!file.bytes().size) return nullptr;
   Weights w;
-  if (!w.Read({file.data(), file.size()})) return nullptr;
+  if (!w.Read(file.bytes())) return nullptr;
   std::unique_ptr<RerankModel> m(new RerankModel);
   const Tensor *embedding = w.Get("lm.emb.weight_quantized"), *places = w.Get("lm.pos.weight_quantized");
   if (!embedding || !places || embedding->dims.size() != 2 || places->dims.size() != 2) return nullptr;
@@ -644,33 +688,26 @@ std::unique_ptr<RerankModel> RerankModel::Load(const std::string& onnx_file) {
       w.Operations("MatMul") != 2 * layers || w.Operations("Tanh") || w.Operations("Relu") || w.Operations("Sigmoid") ||
       w.Operations("Gemm") || w.Operations("Sub") || w.Operations("Cos") || w.Operations("Sin"))
     return nullptr;
-  float scale = 0;
-  std::vector<int16_t> table;
-  if (!w.Table("lm.pos.weight", m->places_, d, &scale, &table)) return nullptr;
-  for (int16_t v : table) m->place_.push_back(static_cast<float>(v) * scale);
-  // An embedding is read a row at a time: kept as whole numbers, each row with its scale.
-  if (!w.Table("lm.emb.weight", m->vocabulary_, d, &scale, &table)) return nullptr;
+  ByteTable table;
+  if (!w.Table("lm.pos.weight", m->places_, d, &table)) return nullptr;
+  m->place_.reserve(m->places_ * d);
+  for (size_t i = 0; i < m->places_ * d; ++i) m->place_.push_back(static_cast<float>(table[i]) * table.scale);
+  // An embedding is read a row at a time. uint8 less its zero point may pass 127: such a row is kept with a coarser scale.
+  if (!w.Table("lm.emb.weight", m->vocabulary_, d, &table)) return nullptr;
   m->embedding_.resize(m->vocabulary_ * d);
-  m->embedding_scale_.assign(1, scale);
-  for (size_t i = 0; i < table.size(); ++i) m->embedding_[i] = static_cast<int8_t>(static_cast<uint8_t>(table[i] & 0xFF));
-  // uint8 less its zero point can pass 127: then the row is kept in halves.
-  for (int16_t v : table)
-    if (v < -128 || v > 127) { m->embedding_scale_[0] = 0; break; }
-  if (m->embedding_scale_[0] == 0) {
-    m->embedding_scale_.assign(m->vocabulary_, 0.0f);
-    for (size_t t = 0; t < m->vocabulary_; ++t) {
-      int top = 1;
-      for (size_t k = 0; k < d; ++k) top = std::max(top, std::abs(static_cast<int>(table[t * d + k])));
-      const float step = top > 127 ? static_cast<float>(top) / 127.0f : 1.0f;
-      m->embedding_scale_[t] = step * scale;
-      for (size_t k = 0; k < d; ++k)
-        m->embedding_[t * d + k] = static_cast<int8_t>(std::nearbyint(static_cast<float>(table[t * d + k]) / step));
-    }
+  m->embedding_scale_.resize(m->vocabulary_);
+  for (size_t t = 0; t < m->vocabulary_; ++t) {
+    int top = 1;
+    for (size_t k = 0; k < d; ++k) top = std::max(top, std::abs(table[t * d + k]));
+    const float step = top > 127 ? static_cast<float>(top) / 127.0f : 1.0f;
+    m->embedding_scale_[t] = step * table.scale;
+    for (size_t k = 0; k < d; ++k)
+      m->embedding_[t * d + k] = static_cast<int8_t>(std::nearbyint(static_cast<float>(table[t * d + k]) / step));
   }
   const auto matrix = [&](const std::string& name, size_t in, size_t out, const std::string& bias, Matrix* into) {
-    if (in % 16 || out % kOuts || !w.Table(name, in, out, &scale, &table)) return false;
+    if (in % 16 || out % kOuts || !w.Table(name, in, out, &table)) return false;
     if (!bias.empty() && !w.Floats(bias, out, &into->bias)) return false;
-    into->Pack(table, in, out, scale);
+    into->Pack(table, in, out);
     return true;
   };
   for (size_t i = 0; i < layers; ++i) {
@@ -709,7 +746,7 @@ void RerankModel::Read(size_t from) {
   for (size_t i = 0; i < n; ++i) {
     const auto& node = t.nodes[from + i];
     const size_t token = static_cast<size_t>(node.token);
-    const float scale = embedding_scale_[embedding_scale_.size() == 1 ? 0 : token];
+    const float scale = embedding_scale_[token];
     const float* place = &place_[static_cast<size_t>(node.place) * d];
     for (size_t k = 0; k < d; ++k) state[i * d + k] = scale * static_cast<float>(embedding_[token * d + k]) + place[k];
   }

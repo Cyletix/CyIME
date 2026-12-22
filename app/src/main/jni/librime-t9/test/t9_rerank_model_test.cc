@@ -1,0 +1,261 @@
+// The rerank model computed by cyime::RerankModel against the same network written out plainly, on a small model with
+// random weights that this test writes in the exported file's format.
+#include "t9_rerank_model.h"
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace {
+
+constexpr int kVocabulary = 64, kPlaces = 40, kWidth = 128, kLayers = 2, kHeads = kWidth / 64;
+
+std::string Varint(uint64_t v) {
+  std::string out;
+  do { out += static_cast<char>((v & 0x7F) | (v > 0x7F ? 0x80 : 0)); v >>= 7; } while (v);
+  return out;
+}
+std::string Field(int number, const std::string& bytes) { return Varint(static_cast<uint64_t>(number) << 3 | 2) + Varint(bytes.size()) + bytes; }
+std::string Number(int number, uint64_t v) { return Varint(static_cast<uint64_t>(number) << 3) + Varint(v); }
+
+struct Table { std::vector<int8_t> q; float scale; int rows, columns; float At(int r, int c) const { return static_cast<float>(q[static_cast<size_t>(r * columns + c)]) * scale; } };
+
+struct Model {
+  std::map<std::string, Table> tables;
+  std::map<std::string, std::vector<float>> floats;
+  std::map<std::string, int> operations{{"LayerNormalization", 2 * kLayers + 1}, {"Erf", kLayers}, {"Softmax", kLayers},
+                                        {"LogSoftmax", 1}, {"MatMulInteger", 4 * kLayers + 1}, {"MatMul", 2 * kLayers}, {"Add", 9}};
+  std::mt19937 random{20261222};
+
+  void Quantized(const std::string& name, int rows, int columns, float size) {
+    std::normal_distribution<float> d(0, 30);
+    Table t{{}, size / 30, rows, columns};
+    for (int i = 0; i < rows * columns; ++i) t.q.push_back(static_cast<int8_t>(std::max(-127.0f, std::min(127.0f, d(random)))));
+    tables[name] = t;
+  }
+  void Floats(const std::string& name, int n, float mean, float size) {
+    std::normal_distribution<float> d(mean, size);
+    for (int i = 0; i < n; ++i) floats[name].push_back(d(random));
+  }
+  Model() {
+    Quantized("lm.emb.weight", kVocabulary, kWidth, 0.5f);
+    Quantized("lm.pos.weight", kPlaces, kWidth, 0.2f);
+    for (int i = 0; i < kLayers; ++i) {
+      const std::string p = "lm.blocks." + std::to_string(i) + ".";
+      for (const char* norm : {"ln1", "ln2"}) { Floats(p + norm + ".weight", kWidth, 1, 0.1f); Floats(p + norm + ".bias", kWidth, 0, 0.1f); }
+      Quantized(p + "qkv.weight", kWidth, 3 * kWidth, 0.09f); Floats(p + "qkv.bias", 3 * kWidth, 0, 0.1f);
+      Quantized(p + "proj.weight", kWidth, kWidth, 0.09f); Floats(p + "proj.bias", kWidth, 0, 0.1f);
+      Quantized(p + "ff.0.weight", kWidth, 4 * kWidth, 0.09f); Floats(p + "ff.0.bias", 4 * kWidth, 0, 0.1f);
+      Quantized(p + "ff.2.weight", 4 * kWidth, kWidth, 0.05f); Floats(p + "ff.2.bias", kWidth, 0, 0.1f);
+    }
+    Floats("lm.ln.weight", kWidth, 1, 0.1f);
+    Floats("lm.ln.bias", kWidth, 0, 0.1f);
+    Quantized("onnx::MatMul_9", kWidth, kVocabulary, 0.1f);
+  }
+
+  std::string File(bool raw_zero = true) const {
+    std::string graph;
+    for (const auto& op : operations)
+      for (int i = 0; i < op.second; ++i) graph += Field(1, Field(1, "x") + Field(4, op.first));
+    const auto tensor = [&](const std::string& name, std::vector<int> dims, int kind, const void* data, size_t size) {
+      std::string t;
+      for (int d : dims) t += Number(1, static_cast<uint64_t>(d));
+      graph += Field(5, t + Number(2, static_cast<uint64_t>(kind)) + Field(8, name) + Field(9, std::string(static_cast<const char*>(data), size)));
+    };
+    for (const auto& f : floats) tensor(f.first, {static_cast<int>(f.second.size())}, 1, f.second.data(), f.second.size() * 4);
+    for (const auto& t : tables) {
+      const bool shifted = t.first == "lm.emb.weight" || t.first == "lm.pos.weight";  // these two are uint8 in the released files
+      std::string bytes(t.second.q.begin(), t.second.q.end());
+      if (shifted) for (char& b : bytes) b = static_cast<char>(b + 128);
+      tensor(t.first + "_quantized", {t.second.rows, t.second.columns}, shifted ? 2 : 3, bytes.data(), bytes.size());
+      tensor(t.first + "_scale", {}, 1, &t.second.scale, 4);
+      const char zero = static_cast<char>(shifted ? 128 : 0);
+      if (raw_zero) tensor(t.first + "_zero_point", {}, shifted ? 2 : 3, &zero, 1);
+      else graph += Field(5, Number(2, shifted ? 2 : 3) + Field(8, t.first + "_zero_point") + Number(5, shifted ? 128 : 0));
+    }
+    return Number(1, 8) + Field(7, graph) + Field(8, Number(2, 17));
+  }
+
+  // ln P of the text after the context, in the plainest way there is.
+  double Plain(const std::vector<int32_t>& context, const std::vector<int32_t>& text) const {
+    std::vector<int32_t> tokens{1};
+    tokens.insert(tokens.end(), context.begin(), context.end());
+    tokens.insert(tokens.end(), text.begin(), text.end());
+    const size_t n = tokens.size() - 1, d = kWidth;
+    using Rows = std::vector<std::vector<double>>;
+    Rows x(n, std::vector<double>(d));
+    const auto& emb = tables.at("lm.emb.weight");
+    const auto& pos = tables.at("lm.pos.weight");
+    for (size_t i = 0; i < n; ++i)
+      for (size_t k = 0; k < d; ++k) x[i][k] = emb.At(tokens[i], static_cast<int>(k)) + pos.At(static_cast<int>(i), static_cast<int>(k));
+    const auto norm = [&](const Rows& in, const std::string& name) {
+      Rows out = in;
+      for (auto& row : out) {
+        double mean = 0, var = 0;
+        for (double v : row) mean += v / static_cast<double>(d);
+        for (double v : row) var += (v - mean) * (v - mean) / static_cast<double>(d);
+        for (size_t k = 0; k < d; ++k) row[k] = (row[k] - mean) / std::sqrt(var + 1e-5) * floats.at(name + ".weight")[k] + floats.at(name + ".bias")[k];
+      }
+      return out;
+    };
+    const auto times = [&](const Rows& in, const std::string& name, const std::string& bias) {
+      const Table& t = tables.at(name);
+      Rows out(in.size(), std::vector<double>(static_cast<size_t>(t.columns)));
+      for (size_t i = 0; i < in.size(); ++i)
+        for (int o = 0; o < t.columns; ++o) {
+          double sum = bias.empty() ? 0 : floats.at(bias)[static_cast<size_t>(o)];
+          for (int k = 0; k < t.rows; ++k) sum += in[i][static_cast<size_t>(k)] * t.At(k, o);
+          out[i][static_cast<size_t>(o)] = sum;
+        }
+      return out;
+    };
+    const auto add = [&](const Rows& more) { for (size_t i = 0; i < n; ++i) for (size_t k = 0; k < d; ++k) x[i][k] += more[i][k]; };
+    for (int layer = 0; layer < kLayers; ++layer) {
+      const std::string p = "lm.blocks." + std::to_string(layer) + ".";
+      const Rows look = times(norm(x, p + "ln1"), p + "qkv.weight", p + "qkv.bias");
+      Rows found(n, std::vector<double>(d, 0.0));
+      for (size_t i = 0; i < n; ++i)
+        for (size_t h = 0; h < kHeads; ++h) {
+          std::vector<double> w(i + 1);
+          double sum = 0;
+          for (size_t j = 0; j <= i; ++j) {
+            double dot = 0;
+            for (size_t k = 0; k < 64; ++k) dot += look[i][h * 64 + k] * look[j][d + h * 64 + k];
+            sum += w[j] = std::exp(dot / 8);
+          }
+          for (size_t j = 0; j <= i; ++j)
+            for (size_t k = 0; k < 64; ++k) found[i][h * 64 + k] += w[j] / sum * look[j][2 * d + h * 64 + k];
+        }
+      add(times(found, p + "proj.weight", p + "proj.bias"));
+      Rows up = times(norm(x, p + "ln2"), p + "ff.0.weight", p + "ff.0.bias");
+      for (auto& row : up) for (double& v : row) v *= 0.5 * (1 + std::erf(v / std::sqrt(2.0)));
+      add(times(up, p + "ff.2.weight", p + "ff.2.bias"));
+    }
+    const Rows last = times(norm(x, "lm.ln"), "onnx::MatMul_9", "");
+    double total = 0;
+    for (size_t i = context.size(); i < n; ++i) {
+      double whole = 0;
+      for (double v : last[i]) whole += std::exp(v);
+      total += last[i][static_cast<size_t>(tokens[i + 1])] - std::log(whole);
+    }
+    return total;
+  }
+};
+
+class RerankModelTest : public ::testing::Test {
+ protected:
+  std::string Write(const std::string& bytes) {
+    const std::string name = ::testing::TempDir() + "t9_rerank_model_test.onnx";
+    std::ofstream(name, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    return name;
+  }
+  std::vector<int32_t> Some(size_t n) {
+    std::vector<int32_t> out;
+    for (size_t i = 0; i < n; ++i) out.push_back(static_cast<int32_t>(4 + random_() % (kVocabulary - 4)));
+    return out;
+  }
+  void TearDown() override { std::remove((::testing::TempDir() + "t9_rerank_model_test.onnx").c_str()); }
+  const Model model_;
+  std::mt19937 random_{7};
+};
+
+TEST_F(RerankModelTest, GivesTheNumbersOfTheNetworkWrittenOutPlainly) {
+  for (bool raw : {true, false}) {
+    const auto own = cyime::RerankModel::Load(Write(model_.File(raw)));
+    ASSERT_TRUE(own);
+    EXPECT_EQ(own->vocabulary(), static_cast<size_t>(kVocabulary));
+    EXPECT_EQ(own->places(), static_cast<size_t>(kPlaces));
+    for (size_t before : {0u, 5u}) {
+      const auto context = Some(before);
+      std::vector<std::vector<int32_t>> texts;
+      for (size_t i = 0; i < 9; ++i) {
+        auto text = i ? texts[i / 2] : Some(6);
+        text.resize(4 + i / 2);
+        for (size_t k = i % 5; k < text.size(); ++k) text[k] = Some(1)[0];
+        texts.push_back(text);
+      }
+      const auto scores = own->Score(context, texts);
+      for (size_t i = 0; i < texts.size(); ++i) {
+        const double want = model_.Plain(context, texts[i]);
+        EXPECT_LT(want, -4.0);  // the network says something
+        EXPECT_NEAR(scores[i], want, 0.02 * static_cast<double>(texts[i].size())) << i << " after " << before;
+      }
+    }
+  }
+}
+
+TEST_F(RerankModelTest, WhatWasReadBeforeChangesNoNumber) {
+  const auto own = cyime::RerankModel::Load(Write(model_.File()));
+  const auto fresh = cyime::RerankModel::Load(Write(model_.File()));
+  ASSERT_TRUE(own && fresh);
+  auto typed = Some(3);
+  for (int key = 0; key < 90; ++key) {  // typing on: the memory fills up and is dropped along the way
+    if (typed.size() > 25) typed = Some(3);
+    typed.push_back(Some(1)[0]);
+    std::vector<std::vector<int32_t>> texts;
+    for (int i = 0; i < 7; ++i) {
+      texts.push_back(typed);
+      texts.back()[typed.size() - 1 - static_cast<size_t>(i) % 3] = Some(1)[0];
+    }
+    const auto context = key % 30 < 15 ? std::vector<int32_t>() : std::vector<int32_t>{9, 8, 7};
+    const auto together = own->Score(context, texts);
+    for (size_t i = 0; i < texts.size(); ++i) {
+      fresh->Forget();
+      EXPECT_EQ(together[i], fresh->Score(context, {texts[i]})[0]);
+    }
+  }
+}
+
+TEST_F(RerankModelTest, ReadsWhatIsSharedOnce) {
+  const auto own = cyime::RerankModel::Load(Write(model_.File()));
+  ASSERT_TRUE(own);
+  own->Score({}, {{10, 11, 12, 13}, {10, 11, 12, 14}});
+  EXPECT_EQ(own->last_read(), 4u);  // <s> 10 11 12: the last character is asked for, not read
+  own->Score({}, {{10, 11, 12, 13}, {10, 11, 12, 14}});
+  EXPECT_EQ(own->last_read(), 0u);
+  own->Score({}, {{10, 11, 12, 13, 15}, {10, 11, 12, 14, 15}});
+  EXPECT_EQ(own->last_read(), 2u);
+}
+
+TEST_F(RerankModelTest, LeavesOutWhatItCannotRead) {
+  const auto own = cyime::RerankModel::Load(Write(model_.File()));
+  ASSERT_TRUE(own);
+  const auto scores = own->Score({}, {{}, Some(kPlaces + 1), Some(kPlaces), {10, kVocabulary, 11}, {10, -1, 11}, {10, 11}});
+  EXPECT_TRUE(std::isnan(scores[0]) && std::isnan(scores[1]) && std::isnan(scores[3]) && std::isnan(scores[4]));
+  EXPECT_TRUE(std::isfinite(scores[2]) && std::isfinite(scores[5]));
+}
+
+TEST_F(RerankModelTest, AnyOtherFileIsLeftToOnnxRuntime) {
+  EXPECT_FALSE(cyime::RerankModel::Load(::testing::TempDir() + "t9_rerank_model_test_missing.onnx"));
+  EXPECT_FALSE(cyime::RerankModel::Load(Write("")));
+  EXPECT_FALSE(cyime::RerankModel::Load(Write("not a model")));
+  const std::string whole = model_.File();
+  for (size_t cut = 1; cut < 24; ++cut) EXPECT_FALSE(cyime::RerankModel::Load(Write(whole.substr(0, whole.size() * cut / 24))));
+  for (const char* op : {"Erf", "Softmax", "MatMulInteger", "LayerNormalization"}) {
+    Model other;
+    ++other.operations[op];
+    EXPECT_FALSE(cyime::RerankModel::Load(Write(other.File()))) << op;
+  }
+  Model relu;
+  relu.operations["Relu"] = 1;
+  EXPECT_FALSE(cyime::RerankModel::Load(Write(relu.File())));
+  Model missing;
+  missing.floats.erase("lm.blocks.1.ln2.bias");
+  EXPECT_FALSE(cyime::RerankModel::Load(Write(missing.File())));
+  Model wrong;
+  wrong.tables["lm.blocks.0.ff.0.weight"].rows /= 2;
+  wrong.tables["lm.blocks.0.ff.0.weight"].columns *= 2;
+  EXPECT_FALSE(cyime::RerankModel::Load(Write(wrong.File())));
+  Model broken;
+  broken.floats["lm.ln.weight"][3] = NAN;
+  EXPECT_FALSE(cyime::RerankModel::Load(Write(broken.File())));
+}
+
+}  // namespace
