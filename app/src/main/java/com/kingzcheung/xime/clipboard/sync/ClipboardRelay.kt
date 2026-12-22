@@ -148,20 +148,59 @@ interface RelayStore {
     suspend fun list(): List<RelayEntry>
     /** 没有或超过大小上限时为 null。 */
     suspend fun get(deviceId: String): ByteArray?
+    /** 网盘里 CyIME-Sync/ 下已有的同步组（文件夹还没有时为空）。 */
+    suspend fun listGroups(): List<String> = emptyList()
+}
+
+/**
+ * 同步码留空要新建组，但网盘里已经有别的设备建好的组：两台设备都留空时各建一组，互相收不到，
+ * 两边却都显示「网盘已连通」。先停下来让用户去那台设备取同步码，确定要另起一组才新建（Windows、Linux 同样）。
+ */
+class RelayGroupExists(val count: Int) : Exception(
+    "网盘里已经有 $count 组别的设备建好的同步。要和那些设备互通，请在那台设备上点「显示同步码」，把同步码填到这里再保存。")
+
+/** 同一个 WebDAV 地址：协议、主机不分大小写，默认端口和末尾的 / 不算。 */
+fun sameStorage(a: String, b: String): Boolean {
+    fun parts(text: String) = runCatching { java.net.URI(text.trim()) }.getOrNull()?.takeIf { it.scheme != null && it.host != null }?.let { uri ->
+        val scheme = uri.scheme.lowercase()
+        val port = if (uri.port != -1) uri.port else when (scheme) { "https" -> 443; "http" -> 80; else -> -1 }
+        listOf(scheme, uri.host.lowercase(), port.toString(), (uri.path ?: "").trimEnd('/'))
+    }
+    val x = parts(a) ?: return false
+    return x == parts(b)
 }
 
 /** 网盘读写失败。[message] 可以直接给用户看；[status] 是 HTTP 状态码（连不上时为 0）。 */
 class RelayFailure(message: String, val status: Int = 0, cause: Throwable? = null) : Exception(message, cause)
 
+private fun parseDav(xml: String): org.w3c.dom.Document? = try {
+    DocumentBuilderFactory.newInstance().apply {
+        isNamespaceAware = true
+        runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+        isExpandEntityReferences = false
+    }.newDocumentBuilder().parse(xml.byteInputStream(Charsets.UTF_8))
+} catch (_: Exception) { null }
+
+/** PROPFIND（CyIME-Sync/，Depth 1）回答里的组文件夹（名字不是 UUID 的忽略）；解析不了时为空。 */
+fun parseRelayGroups(xml: String): List<String> {
+    val document = parseDav(xml) ?: return emptyList()
+    val responses = document.getElementsByTagNameNS("DAV:", "response")
+    val list = ArrayList<String>()
+    for (i in 0 until responses.length) {
+        val response = responses.item(i) as? Element ?: continue
+        val nodes = response.getElementsByTagNameNS("DAV:", "href")
+        val raw = if (nodes.length > 0) nodes.item(0).textContent?.trim().orEmpty() else continue
+        val href = runCatching { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") }.getOrNull()?.trimEnd('/') ?: continue
+        val name = href.substringAfterLast('/')
+        val group = runCatching { UUID.fromString(name).toString() }.getOrNull() ?: continue
+        if (group.equals(name, ignoreCase = true) && list.none { it.equals(group, ignoreCase = true) }) list += group
+    }
+    return list
+}
+
 /** PROPFIND 回答里的 .cyr 文件（名字不是设备 UUID 的忽略）；解析不了时为空。 */
 fun parseRelayList(xml: String): List<RelayEntry> {
-    val document = try {
-        DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-            isExpandEntityReferences = false
-        }.newDocumentBuilder().parse(xml.byteInputStream(Charsets.UTF_8))
-    } catch (_: Exception) { return emptyList() }
+    val document = parseDav(xml) ?: return emptyList()
     fun Element.child(name: String): String? {
         val nodes = getElementsByTagNameNS("DAV:", name)
         return if (nodes.length > 0) nodes.item(0).textContent?.trim() else null
@@ -203,6 +242,10 @@ class RelaySync(
     @Volatile var seen: Long = seen
         private set
 
+    /** 同组另有几台设备在文件夹里有文件（至少复制过一次）；上一次 [poll] 时数的。 */
+    @Volatile var peers: Int = 0
+        private set
+
     suspend fun upload(item: RelayItem) {
         if (!item.valid || item.stamp <= uploaded || item.stamp <= seen) return
         if (!ready) { store.ensureFolder(); ready = true }
@@ -219,8 +262,11 @@ class RelaySync(
         var newest: RelayItem? = null
         // 全部读完才记「看过」：读到一半键盘收起会取消，先记的话已读到的那条就丢了，文件不变也不会再读。
         val read = HashMap<String, String>()
+        var others = 0
         for (entry in store.list()) {
-            if (entry.deviceId.equals(deviceId, ignoreCase = true) || entry.length > RelayEnvelope.MAX_FILE_BYTES) continue
+            if (entry.deviceId.equals(deviceId, ignoreCase = true)) continue
+            others++
+            if (entry.length > RelayEnvelope.MAX_FILE_BYTES) continue
             if (versions[entry.deviceId] == entry.version) continue
             val file = store.get(entry.deviceId)
             read[entry.deviceId] = entry.version
@@ -230,6 +276,7 @@ class RelaySync(
         }
         newest?.let(deliver)
         versions += read
+        peers = others
         newest?.let { seen = it.stamp }
         return newest
     }
