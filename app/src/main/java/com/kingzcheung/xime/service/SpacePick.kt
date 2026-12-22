@@ -38,6 +38,7 @@ internal class ShownFrame {
     /** 同一串编码里，上一版已经看清、刚被整理换掉的候选，和换掉的时刻。 */
     private var replaced: CandidateState? = null
     private var replacedAt = 0L
+    private var replacedShownAt = 0L
 
     @Synchronized fun onShown(revision: Long, now: Long, state: CandidateState? = null) {
         if (revision == this.revision) return
@@ -45,6 +46,7 @@ internal class ShownFrame {
         if (before == null || state == null || before.inputText != state.inputText) replaced = null
         else if (now - at >= SEEN_MS) {
             replaced = before
+            replacedShownAt = at
             replacedAt = now
         }
         this.revision = revision
@@ -52,9 +54,12 @@ internal class ShownFrame {
         at = now
     }
 
-    /** 看清了旧的一版、新的一版刚换上还来不及看就按下时，看见的是旧的那一版；不是这种情况返回 null。 */
+    /**
+     * 看清了旧的一版、新的一版刚换上还来不及看就按下时，看见的是旧的那一版；不是这种情况返回 null。
+     * 旧的一版也按「按下那一刻」算有没有看清：打完马上按、整理慢了一点才换上的，按的时候谁也没看清。
+     */
     @Synchronized fun seenBeforeReplaced(pressedAt: Long): CandidateState? =
-        replaced?.takeIf { pressedAt - replacedAt < SEEN_MS }
+        replaced?.takeIf { pressedAt - replacedAt < SEEN_MS && pressedAt - replacedShownAt >= SEEN_MS }
 
     /** 不知道的那一版当作还没画出来：没画出来就没人看过。 */
     @Synchronized fun wasSeen(revision: Long, pressedAt: Long): Boolean =
