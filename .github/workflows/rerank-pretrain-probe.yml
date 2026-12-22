@@ -14,6 +14,9 @@ jobs:
       - run: |
           set -e
           pip install -q --break-system-packages pyarrow opencc
+          for u in liwu/MNBVC/tree/main liwu/MNBVC/tree/main/news liwu/MNBVC/tree/main/gov liwu/MNBVC/tree/main/qa Hello-SimpleAI/HC3-Chinese/tree/main Duxiaoman-DI/FinCorpus/tree/main Duxiaoman-DI/FinCorpus/tree/main/data csebuetnlp/xlsum/tree/main/data; do
+            echo "LIST $u"; curl -fsSL "https://huggingface.co/api/datasets/$u" | python3 -c "import json,sys; [print('  ITEM', e.get('type'), e.get('path'), e.get('size')) for e in json.load(sys.stdin)[:60]]" || echo "  ITEM failed"
+          done
           git clone -q --depth 1 https://github.com/nova-ime/nova-eval /home/runner/nova-eval
           read chars < <(python3 -c "import json; print(json.load(open('tools/ime_lab/rerank_pretrain/probe.json'))['chars'])")
           python3 tools/ime_lab/rerank_pretrain/data.py 0 6 2 $chars /home/runner/probe.json /home/runner/nova-eval/data/nova-eval.tsv
