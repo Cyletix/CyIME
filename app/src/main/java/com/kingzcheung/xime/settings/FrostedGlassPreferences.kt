@@ -72,7 +72,15 @@ object FrostedGlassPreferences {
     }
 
     fun read(context: Context, isDark: Boolean = FrostedGlassPreferences.isDark(context)): FrostedGlassConfig =
-        readProfiles(context).forAppearance(isDark)
+        readProfiles(context).forAppearance(isDark).let { if (themeAllowsGlass(context)) it else it.copy(enabled = false) }
+
+    /**
+     * 所选主题能不能开玻璃：扁平主题（[com.kingzcheung.xime.ui.theme.ThemeLook.glass] = false）和玻璃二选一。
+     * 直接按存的 keyboard_theme 查，不靠别的监听器的先后（换主题时本类的 [keys] 也会让键盘重读）。
+     * 存的玻璃开关不动，换回别的主题照旧。
+     */
+    fun themeAllowsGlass(context: Context, themeId: String = SettingsPreferences.getKeyboardTheme(context)): Boolean =
+        com.kingzcheung.xime.ui.theme.KeyboardThemes.getThemeById(themeId).look?.glass != false
 
     fun readProfiles(context: Context): FrostedGlassProfiles {
         val prefs = SettingsPreferences.getPrefsPublic(context)

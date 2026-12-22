@@ -103,6 +103,8 @@ data class KeyboardColorScheme(
     val enterKeyDark: Color? = null,
     val specialKeyTextColorLight: Color? = null,
     val specialKeyTextColorDark: Color? = null,
+    /** 主题自带的键帽外观（圆角、阴影、字重）；null = 照全局设置画，现有主题都是 null。见 [ThemeLook]。 */
+    val look: ThemeLook? = null,
 )
 
 object KeyboardThemes {
@@ -115,7 +117,7 @@ object KeyboardThemes {
         PureBlackTheme.create(),
         SoftLavenderTheme.create(),
         SoftBlueTheme.create()
-    ) + TonalThemes.create()
+    ) + TonalThemes.create() + FlatThemes.create()
 
     /**
      * 预计算后的主题缓存（避免每次访问都重新计算颜色）。
@@ -152,6 +154,8 @@ object KeyboardThemes {
         // 3) 用户选了自己的图片时，按沿用的主题配色生成「我的图片」
         themesCache = loaded + listOfNotNull(CustomImageTheme.build(context, loaded))
         themesMapCache = themesCache.associateBy { it.id }
+        ThemeLooks.select(com.kingzcheung.xime.settings.SettingsPreferences.getKeyboardTheme(context))
+        ThemeLooks.watch(context)
     }
 
     /**

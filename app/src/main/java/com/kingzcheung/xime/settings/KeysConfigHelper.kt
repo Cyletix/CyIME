@@ -1915,12 +1915,22 @@ object KeysConfigHelper {
     /** 获取键盘颜色配置（从 xime.yaml keyboard.colors 加载）。 */
     fun getKeyboardColors(): KeyboardColorsConfig = keyboardColorsConfig
 
-    /** 获取键盘阴影配置（从 xime.yaml keyboard.shadow 加载）。 */
-    fun getKeyboardShadow(): KeyboardShadowConfig = keyboardShadowConfig
+    /** 按键阴影（xime.yaml keyboard.shadow）；所选主题自带外观时按主题开关（扁平主题无阴影）。 */
+    fun getKeyboardShadow(): KeyboardShadowConfig {
+        val look = com.kingzcheung.xime.ui.theme.ThemeLooks.current ?: return keyboardShadowConfig
+        return keyboardShadowConfig.copy(
+            enabled = look.shadow ?: keyboardShadowConfig.enabled,
+            shapeRadius = look.cornerRadius ?: keyboardShadowConfig.shapeRadius,
+        )
+    }
 
-    /** 获取键盘按键配置（从 xime.yaml keyboard.key 加载）；圆角按主题里选的按键形状收小。 */
+    /**
+     * 获取键盘按键配置（从 xime.yaml keyboard.key 加载）；所选主题自带圆角时以主题为准（[com.kingzcheung.xime.ui.theme.ThemeLook]），
+     * 再按主题里选的按键形状收小。
+     */
     fun getKeyboardKeyConfig(): KeyboardKeyConfig = keyboardKeyConfig.let { config ->
-        val radius = com.kingzcheung.xime.ui.theme.KeyShapes.current.radius(config.cornerRadius)
+        val base = com.kingzcheung.xime.ui.theme.ThemeLooks.current?.cornerRadius ?: config.cornerRadius
+        val radius = com.kingzcheung.xime.ui.theme.KeyShapes.current.radius(base)
         if (radius == config.cornerRadius) config else config.copy(cornerRadius = radius)
     }
 
