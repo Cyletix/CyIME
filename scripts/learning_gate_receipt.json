@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "c28200490f97d41cd8e6d3bddf6f3468eb71a67991ecf95472e5c123d55b0716",
+  "fingerprint": "1750dffe2cd1c9b736df81092af83d1814f73ba000129745462b15bc517edeb9",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -107,11 +107,11 @@
               62
             ],
             "hold": [
-              10,
+              9,
               273
             ],
             "holdTwo": [
-              6,
+              5,
               29
             ],
             "holdOne": [
@@ -130,7 +130,7 @@
               207,
               300
             ],
-            "holdScore4": 8.01,
+            "holdScore4": 7.83,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
@@ -142,11 +142,11 @@
               186
             ],
             "hold": [
-              29,
+              27,
               273
             ],
             "holdTwo": [
-              16,
+              14,
               51
             ],
             "holdOne": [
@@ -165,7 +165,7 @@
               207,
               300
             ],
-            "holdScore4": 14.79,
+            "holdScore4": 14.42,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
@@ -183,37 +183,26 @@
     "14键": {
       "sentences": 650,
       "fresh": {
-        "first": 437,
-        "score4": 68.13
+        "first": 505,
+        "score4": 79.33
       },
       "learned": {
-        "first": 438,
-        "score4": 68.37
+        "first": 503,
+        "score4": 79.17
       },
       "lost": [
-        "如果你有时间的话就过来吧",
         "约",
-        "我打了满满一盘",
-        "先买一本回去看看",
-        "不是上次同一张啊",
-        "穿了两天就开线了",
-        "这个还真问着我了"
+        "用后一天不洗就痒",
+        "就按现在的样子剪"
       ],
       "won": [
-        "回头再说吧",
-        "我妈让我早点回家",
-        "你那张表做完了",
-        "我妈早上也这么跟我说",
-        "还是北方人呢好像",
-        "真是能省的都省了",
-        "比如如家快捷酒店",
-        "一个劲的坑消费者"
+        "不像我看过就忘了"
       ],
       "passed": true,
       "seed": {
         "events": 724,
         "lost": 1,
-        "won": 7,
+        "won": 6,
         "lostTo": {
           "先→咸（选过 4 次）": 1
         },
@@ -274,11 +263,11 @@
               186
             ],
             "counter": [
-              181,
+              180,
               240
             ],
             "guard": [
-              174,
+              175,
               300
             ],
             "holdScore4": 15.66,
@@ -293,11 +282,11 @@
               62
             ],
             "hold": [
-              43,
+              46,
               273
             ],
             "holdTwo": [
-              6,
+              9,
               29
             ],
             "holdOne": [
@@ -309,14 +298,14 @@
               227
             ],
             "counter": [
-              183,
+              182,
               240
             ],
             "guard": [
-              174,
+              175,
               300
             ],
-            "holdScore4": 18.59,
+            "holdScore4": 19.69,
             "counterBroken": 0,
             "counterFixed": 2,
             "guardBroken": 0,
@@ -328,11 +317,11 @@
               186
             ],
             "hold": [
-              50,
+              56,
               273
             ],
             "holdTwo": [
-              13,
+              18,
               51
             ],
             "holdOne": [
@@ -340,18 +329,18 @@
               36
             ],
             "holdNone": [
-              32,
+              33,
               186
             ],
             "counter": [
-              183,
+              182,
               240
             ],
             "guard": [
-              174,
+              175,
               300
             ],
-            "holdScore4": 20.97,
+            "holdScore4": 23.35,
             "counterBroken": 0,
             "counterFixed": 2,
             "guardBroken": 0,
@@ -460,7 +449,7 @@
               166,
               300
             ],
-            "holdScore4": 30.22,
+            "holdScore4": 30.04,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -495,7 +484,7 @@
               166,
               300
             ],
-            "holdScore4": 31.14,
+            "holdScore4": 30.95,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
@@ -530,7 +519,7 @@
               166,
               300
             ],
-            "holdScore4": 33.52,
+            "holdScore4": 33.33,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
