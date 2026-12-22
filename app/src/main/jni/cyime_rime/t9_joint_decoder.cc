@@ -1672,6 +1672,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (o.t9_ngram_) line->lm_id = lm_entry_of(best).id;
       // Just above the first sentence: equal weights are ordered by the gram prior, which kept 事后 first.
       line->score = final.front().first + 1e-3;
+      // Its score is the first sentence's: so is what places and picks added to it (the share of each line among
+      // the words of its keys reads the score without them, below).
+      line->placed = final.front().second->placed;
+      line->picked = final.front().second->picked;
       final.erase(std::remove_if(final.begin(), final.end(),
                                  [&](const auto& ranked) { return ranked.second->text == line->text; }), final.end());
       final.insert(final.begin(), {line->score, line});
