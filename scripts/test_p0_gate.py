@@ -224,6 +224,15 @@ class GateTest(unittest.TestCase):
         with mock.patch.object(m, 'FIRST_START_SECONDS', -1):  # 一直只出字母
             self.assertFalse(self.run_substitute(FakeRunner(self.root, typed='nihao '))['substitutePassed'])
 
+    def test_emulator_substitute_wants_the_whole_word_twice(self):
+        """词库刚编好的那一刻正打到一半，出来的是「哦」（2026-12-22）：要等到「你好」，再打一遍还得是「你好」。"""
+        for outputs, passed in ((['哦', '你好', '你好'], True), (['你好', '哦'], False)):
+            texts = iter(outputs)
+            with mock.patch.object(m.Gate, 'type_nihao', lambda _gate: next(texts)):
+                self.assertEqual(self.run_substitute(FakeRunner(self.root))['substitutePassed'], passed, outputs)
+        with mock.patch.object(m, 'FIRST_START_SECONDS', -1), mock.patch.object(m.Gate, 'type_nihao', lambda _gate: '哦'):
+            self.assertFalse(self.run_substitute(FakeRunner(self.root))['substitutePassed'])
+
     def test_emulator_substitute_touches_only_emulators(self):
         for runner, serial in ((FakeRunner(self.root), 'TABLET'), (FakeRunner(self.root, qemu='0'), 'emulator-5554')):
             result = self.run_substitute(runner, serial)

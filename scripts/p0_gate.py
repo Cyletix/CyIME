@@ -443,16 +443,30 @@ class EmulatorGate(Gate):
         raise GateError("系统应用里找不到输入框，看到的是：" + " ‖ ".join(seen))
 
     def type_nihao(self) -> str:
+        # 第一次启动要先编词库：编好的那一刻正打到一半，前几个字母落空，出来的是「哦」（2026-12-22）。那不算能打字，
+        # 也不能就此放过：等到出「你好」，再打一遍还得是「你好」；两遍里有一遍不是，就是打着打着丢了字母。
         started = time.time()
         while True:
             typed = super().type_nihao()
             waited = time.time() - started
-            if re.search(r"[\u4e00-\u9fff]", typed) or waited > FIRST_START_SECONDS:
-                self.first_start = round(waited)
-                return typed
-            for _ in range(max(len(typed), 6) + 2):
-                self.sh("input", "keyevent", "KEYCODE_DEL")
+            if "你好" in typed or waited > FIRST_START_SECONDS:
+                break
+            self.clear_field(typed)
             time.sleep(5)
+        self.first_start = round(waited)
+        if "你好" not in typed:
+            if re.search(r"[\u4e00-\u9fff]", typed):
+                raise GateError(f"等了 {self.first_start} 秒，打 nihao 出来的还是「{typed}」，不是「你好」")
+            return typed
+        self.clear_field(typed)
+        again = super().type_nihao()
+        if "你好" not in again:
+            raise GateError(f"第一遍打出「{typed}」，紧接着再打一遍是「{again}」：打字过程中丢了字母")
+        return again
+
+    def clear_field(self, typed: str) -> None:
+        for _ in range(max(len(typed), 6) + 2):
+            self.sh("input", "keyevent", "KEYCODE_DEL")
 
     def run(self) -> dict:
         if self.uncommitted():

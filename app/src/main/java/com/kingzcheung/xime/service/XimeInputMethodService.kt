@@ -2246,6 +2246,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     }
                     FileLogger.w(TAG, "initRimeEngine: ready in ${android.os.SystemClock.elapsedRealtime() - startedAt} ms " +
                         "engineResident=$engineResident")
+                    // 联想已有的「上一个词 → 下一个词」数进打字的学习，升级后只做一次（待办 A144）。
+                    serviceScope.launch(Dispatchers.IO) {
+                        com.kingzcheung.xime.association.TypedPhrasePlaces.bringOnce(this@XimeInputMethodService) { rows ->
+                            rimeEngine.learnContext(rows)
+                        }
+                    }
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e

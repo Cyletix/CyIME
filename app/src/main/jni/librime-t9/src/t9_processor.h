@@ -339,6 +339,15 @@ private:
     the<UserDictionary> user_dict_;
     the<Dictionary> english_dict_;
     the<UserDictionary> english_user_dict_;
+    // learned_context.h on nine keys (t9/learned_context, 2026-12-21, 待办 A128): the words of a commit are counted
+    // after the characters before them, as ScriptTranslator::LearnContextOfCommit does for the letter layouts (nine
+    // keys commit through MemorizeEntry, not through the translator's memory).
+    bool context_learning_ = false;
+    // The app's text before the composition ("\x1e" + text; anything else: not known), read at each key while no
+    // candidate of the composition has been picked. The app appends each pick to the property for the keys still
+    // to decode, so it is not read again until the commit is learned or dropped.
+    std::string commit_before_;
+    void LearnContextOfCommit(const std::vector<T9CommitCapture>& capture);
     // 音节→SyllableId 映射（惰性构建，与 UserDictionary::Lookup 的 RecruitEntry
     // 构造方式一致：GetSyllabary 返回顺序即 id）。用于把拼音音节转为原生 Code。
     std::unordered_map<std::string, SyllableId> syllabary_map_;

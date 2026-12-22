@@ -21,6 +21,7 @@
 #include <atomic>
 #include <set>
 
+#include "learned_context.h"
 #include "t9_log.h"
 #include "t9_right_commit_utils.h"  // ParseSyllables
 #include "t9_pinyin_map.h"           // NormalizePinyinComment（声调归一化，统一入口）
@@ -113,6 +114,9 @@ T9Processor::T9Processor(const Ticket& ticket) : Processor(ticket) {
         if (user_dict_) {
             user_dict_->Load();
             if (dict_) user_dict_->Attach(dict_->primary_table(), dict_->prism());
+            if (auto* schema = ticket.schema)
+                if (auto* config = schema->config()) config->GetBool("t9/learned_context", &context_learning_);
+            if (context_learning_) user_dict_->set_context_learning(true);
         }
     }
     if (auto dictionary = Dictionary::Require("dictionary")) {
@@ -156,6 +160,8 @@ ProcessResult T9Processor::ProcessKeyEvent(const KeyEvent& key_event) {
     int ch = key_event.keycode();
     Context* ctx = engine_->context();
     string cur_input = ctx->input();
+    if (context_learning_ && undo_model_.commit_captures().empty())
+        commit_before_ = ctx->get_property("cyime_left_context");
 
     T9LOG("ProcessKeyEvent: ch=%d('%c'), cur_input='%s', buf='%s'",
           ch, (ch >= 32 && ch < 127) ? (char)ch : '?',
@@ -599,7 +605,7 @@ bool T9Processor::ChooseWord(const std::string& candidate_pinyin,
           !input_buffer_.selections.empty() ? 1 : 0);
     // One capture per selected segment, even when its code is unavailable, so undo
     // always removes the matching selection. Missing codes must not be guessed.
-    undo_model_.PushCommitCapture(captured.text, captured.code, captured.table_code);
+    undo_model_.PushCommitCapture(captured);
     pending_fullcommit_capture_.reset();
     bool complete_capture = true;
     for (const auto& capture : undo_model_.commit_captures()) {
@@ -828,6 +834,18 @@ bool T9Processor::WriteDictEntry(const std::string& text,
     const char* op = commits > 0 ? "Memorize" : "Forget";
     if (user_dict_->UpdateEntry(entry, commits)) {
         T9LOG(">> %sEntry OK: '%s'", op, text.c_str());
+        // learned_evidence.h, 5.: the word was chosen for these keys, so every other learned word the same keys
+        // spell (9443: 资格 beside 一个, another reading altogether) gives way by one choice. Full pinyin only: the
+        // keys of a syllable are the digits of its letters.
+        std::string spelled, keys;
+        if (commits > 0 && full_pinyin_ && user_dict_->SpellCode(code, &spelled)) {
+            for (char c : spelled) {
+                if (c == ' ') continue;
+                if (c < 'a' || c > 'z') { keys.clear(); break; }
+                keys += "22233344455566677778889999"[c - 'a'];
+            }
+            if (!keys.empty()) user_dict_->YieldOthers(keys, " '", text, 1.0);
+        }
         return true;
     }
     T9LOG(">> %sEntry FAIL: '%s'", op, text.c_str());
@@ -924,7 +942,7 @@ std::optional<bool> T9Processor::SelectLetterCandidate(const std::string& candid
     while (rest < input.size() && (input[rest] == manual_delimiter_ || input[rest] == ' ' || input[rest] == '\''))
         ++rest;
     // 每段一条调频捕获，整句选完后和数字串一样整句记忆（MemorizeEntry）。
-    undo_model_.PushCommitCapture(captured.text, captured.code, captured.table_code);
+    undo_model_.PushCommitCapture(captured);
     pending_fullcommit_capture_.reset();
     if (rest >= input.size()) {
         bool complete = true;
@@ -1150,6 +1168,7 @@ bool T9Processor::MemorizeEntry(const std::string& text,
             }
         }
         flush_chinese();
+        if (result) LearnContextOfCommit(*capture);
         return result;
     }
     if (pinyin.empty()) return false;
@@ -1158,6 +1177,33 @@ bool T9Processor::MemorizeEntry(const std::string& text,
     // Do not report success by writing to the retired digit dictionary: it has
     // no active recall path and cannot affect subsequent candidate ordering.
     return WriteDictEntry(text, entry.code, 1);
+}
+
+// learned_context.h: every Chinese word of the commit is counted after the characters before it, a pick past the
+// first candidate 1, a first candidate taken as it stood cyime::kAccepted. A word from the English dictionary is not
+// counted; it stands in the text before the next word, where a letter starts the text anew.
+void T9Processor::LearnContextOfCommit(const std::vector<T9CommitCapture>& capture) {
+    if (!context_learning_ || !user_dict_ || IncognitoActive(engine_)) return;
+    std::string before = !commit_before_.empty() && commit_before_[0] == '\x1e'
+        ? commit_before_.substr(1) : std::string(1, cyime::kUnknownBefore);
+    std::string text;
+    for (const auto& part : capture) {
+        if (part.table_code.empty()) {
+            const double amount = part.by_hand ? 1.0 : cyime::kAccepted;
+            if (part.words.empty()) {
+                user_dict_->LearnContext(before, part.text, amount);
+            } else {
+                std::string at = before;
+                for (const auto& word : part.words) {
+                    user_dict_->LearnContext(at, word, amount);
+                    at += word;
+                }
+            }
+        }
+        before += part.text;
+        text += part.text;
+    }
+    user_dict_->EndContextCommit(text);
 }
 
 bool T9Processor::ForgetEntry(const std::string& text,
@@ -1250,6 +1296,13 @@ int T9Processor::QueryRimeConsumedDigits(
                         *capture = {genuine->text(), cached, ""};
                     }
                 }
+            }
+            if (capture && capture->valid() && capture->table_code.empty()) {
+                // learned_context.h: past the first candidate is a choice made by hand; a sentence is counted word
+                // by word.
+                capture->by_hand = i > 0;
+                if (auto sentence = As<Sentence>(genuine))
+                    for (const auto& word : sentence->components()) capture->words.push_back(word.text);
             }
             size_t end = genuine->end();
             if (out_end) *out_end = end;

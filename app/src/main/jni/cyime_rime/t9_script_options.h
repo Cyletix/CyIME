@@ -46,6 +46,9 @@ struct T9ScriptOptions {
   size_t t9_sentence_beam_ = 24;
   size_t t9_result_budget_ = 12;
   size_t t9_display_sentences_ = 0;
+  // t9/display_sentence_margin (nine keys; ln units for each character of the first sentence, 0: no limit): the
+  // further sentences of t9/display_sentences are listed only within this of the first (大孩子和 under 大概一个).
+  double t9_display_sentence_margin_ = 0.0;
   double t9_spelling_penalty_ = 5.0;
   double t9_word_penalty_ = 8.0;
   // t9/tail_completion_weight (ln units, 0 = off): words ending in a syllable the last typed digits only begin.
@@ -135,6 +138,9 @@ struct T9ScriptOptions {
   // t9/menu_sentence_margin (ln units): a sentence that lost is listed only when its score is within this of the
   // best one (0: no limit). Keeps out the readings nobody means (尼上课了嘛 under 你上课了嘛).
   double t9_menu_sentence_margin_ = 0.0;
+  // t9/menu_sentence_chars: the first sentence and the typed sentences listed behind it take about this many
+  // characters of the candidate bar together (menu_likelihood.h MoreSentences; 0: t9/menu_sentences alone decides).
+  int t9_menu_sentence_chars_ = 0;
   // t9/menu_prefixes: after the whole sentences, the first sentence cut at its word boundaries, longest first, at
   // most this many (0: none, as before). Picking one keeps the words that were right; the rest is made again.
   int t9_menu_prefixes_ = 0;

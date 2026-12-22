@@ -1,6 +1,6 @@
 {
-  "gateVersion": 2,
-  "fingerprint": "d8182b5e544060dcb10cedaae651386f5035771d2deb468a1e630da884a89339",
+  "gateVersion": 3,
+  "fingerprint": "c28200490f97d41cd8e6d3bddf6f3468eb71a67991ecf95472e5c123d55b0716",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -12,11 +12,11 @@
       "sentences": 650,
       "fresh": {
         "first": 544,
-        "score4": 85.04
+        "score4": 85.08
       },
       "learned": {
         "first": 542,
-        "score4": 84.85
+        "score4": 84.88
       },
       "lost": [
         "约",
@@ -33,13 +33,158 @@
         },
         "lostToFewPicks": {},
         "passed": true
-      }
+      },
+      "effect": {
+        "comeback": {
+          "1": {
+            "readings": 10,
+            "flipped": 0,
+            "notBack": 0,
+            "min": 0,
+            "max": 0
+          },
+          "10": {
+            "readings": 10,
+            "flipped": 10,
+            "notBack": 0,
+            "min": 2,
+            "max": 6
+          },
+          "30": {
+            "readings": 10,
+            "flipped": 10,
+            "notBack": 0,
+            "min": 6,
+            "max": 11
+          },
+          "100": {
+            "readings": 10,
+            "flipped": 10,
+            "notBack": 0,
+            "min": 8,
+            "max": 13
+          }
+        },
+        "habit": {
+          "readings": 10,
+          "flipped": 0
+        },
+        "transfer": {
+          "k0": {
+            "hold": [
+              0,
+              273
+            ],
+            "holdTwo": [
+              0,
+              51
+            ],
+            "holdOne": [
+              0,
+              36
+            ],
+            "holdNone": [
+              0,
+              186
+            ],
+            "counter": [
+              228,
+              240
+            ],
+            "guard": [
+              207,
+              300
+            ],
+            "holdScore4": 4.35,
+            "counterBroken": 0,
+            "counterFixed": 0,
+            "guardBroken": 0,
+            "guardFixed": 0
+          },
+          "k1": {
+            "same": [
+              62,
+              62
+            ],
+            "hold": [
+              10,
+              273
+            ],
+            "holdTwo": [
+              6,
+              29
+            ],
+            "holdOne": [
+              1,
+              17
+            ],
+            "holdNone": [
+              3,
+              227
+            ],
+            "counter": [
+              229,
+              240
+            ],
+            "guard": [
+              207,
+              300
+            ],
+            "holdScore4": 8.01,
+            "counterBroken": 0,
+            "counterFixed": 1,
+            "guardBroken": 0,
+            "guardFixed": 0
+          },
+          "k3": {
+            "same": [
+              186,
+              186
+            ],
+            "hold": [
+              29,
+              273
+            ],
+            "holdTwo": [
+              16,
+              51
+            ],
+            "holdOne": [
+              3,
+              36
+            ],
+            "holdNone": [
+              10,
+              186
+            ],
+            "counter": [
+              229,
+              240
+            ],
+            "guard": [
+              207,
+              300
+            ],
+            "holdScore4": 14.79,
+            "counterBroken": 0,
+            "counterFixed": 1,
+            "guardBroken": 0,
+            "guardFixed": 0
+          }
+        },
+        "accept": {
+          "sentences": 300,
+          "broken": 0,
+          "fixed": 1
+        }
+      },
+      "effectProblems": []
     },
     "14键": {
       "sentences": 650,
       "fresh": {
         "first": 437,
-        "score4": 68.06
+        "score4": 68.13
       },
       "learned": {
         "first": 438,
@@ -74,25 +219,170 @@
         },
         "lostToFewPicks": {},
         "passed": true
-      }
+      },
+      "effect": {
+        "comeback": {
+          "1": {
+            "readings": 11,
+            "flipped": 0,
+            "notBack": 0,
+            "min": 0,
+            "max": 0
+          },
+          "10": {
+            "readings": 11,
+            "flipped": 10,
+            "notBack": 0,
+            "min": 2,
+            "max": 6
+          },
+          "30": {
+            "readings": 11,
+            "flipped": 10,
+            "notBack": 0,
+            "min": 6,
+            "max": 11
+          },
+          "100": {
+            "readings": 11,
+            "flipped": 11,
+            "notBack": 0,
+            "min": 1,
+            "max": 14
+          }
+        },
+        "habit": {
+          "readings": 11,
+          "flipped": 0
+        },
+        "transfer": {
+          "k0": {
+            "hold": [
+              35,
+              273
+            ],
+            "holdTwo": [
+              6,
+              51
+            ],
+            "holdOne": [
+              4,
+              36
+            ],
+            "holdNone": [
+              25,
+              186
+            ],
+            "counter": [
+              181,
+              240
+            ],
+            "guard": [
+              174,
+              300
+            ],
+            "holdScore4": 15.66,
+            "counterBroken": 0,
+            "counterFixed": 0,
+            "guardBroken": 0,
+            "guardFixed": 0
+          },
+          "k1": {
+            "same": [
+              62,
+              62
+            ],
+            "hold": [
+              43,
+              273
+            ],
+            "holdTwo": [
+              6,
+              29
+            ],
+            "holdOne": [
+              3,
+              17
+            ],
+            "holdNone": [
+              34,
+              227
+            ],
+            "counter": [
+              183,
+              240
+            ],
+            "guard": [
+              174,
+              300
+            ],
+            "holdScore4": 18.59,
+            "counterBroken": 0,
+            "counterFixed": 2,
+            "guardBroken": 0,
+            "guardFixed": 0
+          },
+          "k3": {
+            "same": [
+              186,
+              186
+            ],
+            "hold": [
+              50,
+              273
+            ],
+            "holdTwo": [
+              13,
+              51
+            ],
+            "holdOne": [
+              5,
+              36
+            ],
+            "holdNone": [
+              32,
+              186
+            ],
+            "counter": [
+              183,
+              240
+            ],
+            "guard": [
+              174,
+              300
+            ],
+            "holdScore4": 20.97,
+            "counterBroken": 0,
+            "counterFixed": 2,
+            "guardBroken": 0,
+            "guardFixed": 0
+          }
+        },
+        "accept": {
+          "sentences": 300,
+          "broken": 0,
+          "fixed": 0
+        }
+      },
+      "effectProblems": []
     },
     "九键": {
       "sentences": 650,
       "fresh": {
-        "first": 485,
-        "score4": 78.73
+        "first": 486,
+        "score4": 78.88
       },
       "learned": {
-        "first": 486,
-        "score4": 78.79
+        "first": 485,
+        "score4": 78.75
       },
       "lost": [
         "这也太难了吧",
+        "我闹钟按了五遍",
         "不是一家公司的么",
         "待机图片很有特色"
       ],
       "won": [
-        "我闹钟按了五遍",
         "我早习惯了",
         "看来你真的知道呢",
         "不是上次同一张啊"
@@ -101,14 +391,159 @@
       "seed": {
         "events": 724,
         "lost": 4,
-        "won": 6,
+        "won": 4,
         "lostTo": {
           "别→扯（选过 17 次）": 3,
           "给→嘿（选过 8 次）": 1
         },
         "lostToFewPicks": {},
         "passed": true
-      }
+      },
+      "effect": {
+        "comeback": {
+          "1": {
+            "readings": 12,
+            "flipped": 1,
+            "notBack": 0,
+            "min": 1,
+            "max": 1
+          },
+          "10": {
+            "readings": 12,
+            "flipped": 10,
+            "notBack": 0,
+            "min": 1,
+            "max": 8
+          },
+          "30": {
+            "readings": 12,
+            "flipped": 12,
+            "notBack": 0,
+            "min": 4,
+            "max": 14
+          },
+          "100": {
+            "readings": 12,
+            "flipped": 12,
+            "notBack": 0,
+            "min": 6,
+            "max": 18
+          }
+        },
+        "habit": {
+          "readings": 12,
+          "flipped": 0
+        },
+        "transfer": {
+          "k0": {
+            "hold": [
+              41,
+              273
+            ],
+            "holdTwo": [
+              7,
+              51
+            ],
+            "holdOne": [
+              6,
+              36
+            ],
+            "holdNone": [
+              28,
+              186
+            ],
+            "counter": [
+              176,
+              240
+            ],
+            "guard": [
+              166,
+              300
+            ],
+            "holdScore4": 30.22,
+            "counterBroken": 0,
+            "counterFixed": 0,
+            "guardBroken": 0,
+            "guardFixed": 0
+          },
+          "k1": {
+            "same": [
+              62,
+              62
+            ],
+            "hold": [
+              43,
+              273
+            ],
+            "holdTwo": [
+              6,
+              29
+            ],
+            "holdOne": [
+              2,
+              17
+            ],
+            "holdNone": [
+              35,
+              227
+            ],
+            "counter": [
+              177,
+              240
+            ],
+            "guard": [
+              166,
+              300
+            ],
+            "holdScore4": 31.14,
+            "counterBroken": 0,
+            "counterFixed": 1,
+            "guardBroken": 0,
+            "guardFixed": 0
+          },
+          "k3": {
+            "same": [
+              186,
+              186
+            ],
+            "hold": [
+              51,
+              273
+            ],
+            "holdTwo": [
+              14,
+              51
+            ],
+            "holdOne": [
+              8,
+              36
+            ],
+            "holdNone": [
+              29,
+              186
+            ],
+            "counter": [
+              177,
+              240
+            ],
+            "guard": [
+              166,
+              300
+            ],
+            "holdScore4": 33.52,
+            "counterBroken": 0,
+            "counterFixed": 1,
+            "guardBroken": 0,
+            "guardFixed": 0
+          }
+        },
+        "accept": {
+          "sentences": 300,
+          "broken": 0,
+          "fixed": 0
+        }
+      },
+      "effectProblems": []
     }
   },
   "passed": true

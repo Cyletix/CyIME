@@ -219,3 +219,11 @@ finished replay's `native-run/user`) types each digit code of [the common two-ch
 from an empty composition and records where the word ranks. `common_word_rank.py check` requires the top 3, except the
 known cases in the baseline, which may only improve. 2026-12-21 report: 5324 showed no 可爱 at all. A fresh engine ranks it
 first; the word was in an old version's long-press suppression list, and with that list the check fails.
+
+`LearnScriptProbe.java` runs a script of commits and readings against one user dictionary (commit this text for
+these keys, commit it n times, accept the first candidate, read the place of a text), through the same JNI calls
+as the app on every layout. `../learning_effect.py run` writes the scripts for "does a word learned too far come
+back", "does one wrong pick move the first choice", "does a habit survive two other picks" and, given a sentence
+set, "does a correction carry over to other sentences", runs each in a copy of a prepared user directory and
+writes `effect.json`, which `scripts/learning_gate.py score --effect` records in the learning receipt. Compile the
+probe together with `../android_replay/RimeEngine.java`.

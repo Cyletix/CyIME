@@ -26,6 +26,8 @@
 #include "jni_text.h"
 #include "pinyin_syllable_selection.h"
 #include "t9_processor.h"
+#include "t9_decode_cache.h"
+#include "context_brought.h"
 #include "t9_patch_utils.h"
 #include "t9_suppression.h"
 #include "t9_sentence_scorer.h"
@@ -1648,6 +1650,48 @@ public:
         }
         if (auto* context = session->context()) context->RefreshNonConfirmedComposition();
         return taught;
+    }
+
+    // What was typed before typing counted a word by the characters before it (context_brought.h): rows of
+    // before \t word \t times from the association's record, most typed first, counted once (the app keeps the
+    // mark). Returns the rows counted (a row that would open places past kContextBrought is left out); -1 when
+    // nothing can be counted now (no session, the schema keeps no places, the dictionary cannot be written).
+    int learnContext(const std::string& rows) {
+        if (!rime || !session_id_) return -1;
+        auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
+        if (!session || !session->schema()) return -1;
+        bool on = false;
+        session->schema()->config()->GetBool("t9/learned_context", &on);
+        auto* userDictionaries = rime::UserDictionary::Require("user_dictionary");
+        if (!on || !userDictionaries) return -1;
+        const rime::Ticket ticket(session->schema(), "translator");
+        rime::the<rime::UserDictionary> userDictionary(userDictionaries->Create(ticket));
+        if (!userDictionary || !userDictionary->Load() || userDictionary->readonly()) return -1;
+        userDictionary->set_context_learning(true);
+        const cyime::LearnedContext* places = userDictionary->learned_context();
+        if (!places) return -1;
+        int counted = 0;
+        size_t start = 0;
+        while (start < rows.size()) {
+            size_t end = rows.find('\n', start);
+            if (end == std::string::npos) end = rows.size();
+            const std::string line = rows.substr(start, end - start);
+            start = end + 1;
+            const auto tab = line.find('\t');
+            const auto tab2 = tab == std::string::npos ? std::string::npos : line.find('\t', tab + 1);
+            if (tab2 == std::string::npos) continue;
+            const int times = std::atoi(line.c_str() + tab2 + 1);
+            if (times <= 0) continue;
+            const std::string before = line.substr(0, tab);
+            if (!cyime::ContextBrings(*places, before)) continue;
+            userDictionary->LearnContext(before, line.substr(tab + 1, tab2 - tab - 1), times * cyime::kAccepted);
+            ++counted;
+        }
+        // Not a commit: no text of a later "take back" may match it.
+        userDictionary->EndContextCommit(std::string());
+        rime::T9InvalidateUserDictionary();
+        if (auto* context = session->context()) context->RefreshNonConfirmedComposition();
+        return counted;
     }
 
     // Developer tool: the current schema's user dictionary as a text snapshot at `file`.
@@ -4475,6 +4519,14 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeUnlearn(JNIEnv* env, jobject, js
     const std::string copy(text ? text : "");
     if (text) env->ReleaseStringUTFChars(rows, text);
     return Rime::Instance().unlearn(copy);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeLearnContext(JNIEnv* env, jobject, jstring rows) {
+    const char* text = env->GetStringUTFChars(rows, nullptr);
+    const std::string copy(text ? text : "");
+    if (text) env->ReleaseStringUTFChars(rows, text);
+    return Rime::Instance().learnContext(copy);
 }
 
 JNIEXPORT jint JNICALL

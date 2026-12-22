@@ -9,8 +9,9 @@
 // keys (544 -> 507): 的 weighed -3.70 as a learned word against -0.34 in the dictionary, and 是 -5.14 against -1.33.
 //
 // Now the picks are evidence added to the dictionary's own estimate, in the dictionary's units. evidence is the
-// word's long-run use (UserDbValue::LongEvidence: each pick 1, fading by e every 4,000 commits). A pick says two
-// things, and each is counted where it applies:
+// word's long-run use (UserDbValue::LongEvidence: each pick 1, fading by e every 4,000 commits; since 2026-12-19 the
+// words of one set of keys go by the choices made on those keys instead, 5. below). A pick says two things, and
+// each is counted where it applies:
 //
 // 1. "These letters, typed alone, were this word." Among the words of the same letters the dictionary's shares are
 //    worth `code_prior` commits (t9/learned_code_prior) and each pick adds one:
@@ -54,6 +55,30 @@
 // 73.9%, 26 keys 89.1 / 89.1 / 89.1 / 87.8%, 14 keys 80.2 / 80.2 / 78.6 / 77.4%; 10 is the largest that costs him
 // nothing on the layout he types on (14 keys). scripts/learning_gate.py replays the seed dictionary too and fails
 // when a word picked three times or fewer takes a first choice from a new install.
+//
+// 5. Two amounts (2026-12-19, a user whose nine keys 9443 gave 资格 before 一个 whatever he picked). Until now one
+//    amount served 1. and 2.: the long-run use, which only grows (it fades by e every 4,000 commits of anything,
+//    which a habit of 30 outlasts). A word stored N times then needed about N picks of the other word to yield:
+//    cloud replay of 12 readings on three layouts, 30 picks of the second word took 21 to 32 picks of the first to
+//    undo, 100 took more than 40. Every fix before read the stored counts in a new way and none asked whether they
+//    still held.
+//    Now 1. reads its own amount, "the choices made on these keys" (UserDbValue::Choices, DictEntry::choices): a
+//    choice is counted against everything learned for the keys it was made on. The chosen word keeps kEvidenceKept
+//    of what it had and gains the choice, every other learned word that reads the same keys keeps kEvidenceKept of
+//    its own (UserDictionary::YieldOthers). What is learned for one set of keys is then the last
+//    1 / (1 - kEvidenceKept) = 20 choices made on them, weighted by how recent, and no word holds more than 20
+//    (EvidenceMost). A count from before is read as that many picks in a row (EvidenceOfPicks: 3 -> 2.9, 30 -> 15.7,
+//    300 -> 20), so the order among old words is kept, nothing stored is deleted, and any old count yields after
+//    about a dozen picks of the other word. Typing other words takes nothing from a word but the old fade.
+//    2. (and 3.) keep the long-run use as it was: inside a sentence "how much this user uses the word" is what
+//    helps, most of all where merged keys leave several readings open.
+//    Cloud replay (three layouts, 10 to 12 readings each): 30 picks of the second word are undone by 4 to 14 picks
+//    of the first (21 to 32 before), nine keys' 9443 by 4 to 5, and stored 100 times by 6 to 10 (more than 40); one
+//    wrong pick no longer changes the first word (a new word's first pick was counted twice). His dictionary on 650
+//    chat sentences: 542 / 438 / 486 right on 26 / 14 / nine keys, the same sentences as before. Two simpler rules
+//    were replayed and dropped: without the old fade, words picked a few times long ago came first again (14 keys
+//    431); with one amount capped at 20 for sentences too, his much-used words lost their weight there (14 keys
+//    436, nine keys 484).
 //
 // Header only, no Rime types: unit tested in t9_test (test/learned_evidence_test.cc), which the native P0 gate runs.
 #include <algorithm>
@@ -114,6 +139,25 @@ inline double LearnedKeysScore(double score, double evidence, double keys_sum, d
   const double picked = std::log(evidence / code_prior) + keys_sum;
   if (!std::isfinite(score)) return picked;
   return std::max(score, picked) + std::log1p(std::exp(-std::fabs(score - picked)));
+}
+
+// 5. above. What each choice made on some keys leaves of what the earlier choices on them had left.
+constexpr double kEvidenceKept = 0.95;
+
+// The most a word can hold: what choosing it every time comes to.
+inline double EvidenceMost() { return 1.0 / (1.0 - kEvidenceKept); }
+
+// What `picks` choices in a row leave (a count stored before the choices were kept apart is read so).
+inline double EvidenceOfPicks(double picks) {
+  return picks > 0 ? EvidenceMost() * (1.0 - std::pow(kEvidenceKept, picks)) : 0.0;
+}
+
+// What a word holds after a choice worth `amount` (1 a pick, 0.1 a word inside a longer commit) was made on its
+// keys: `chosen` true for the word taken, false for every other learned word of the same keys.
+inline double EvidenceAfterChoice(double evidence, double amount, bool chosen) {
+  if (!(amount > 0)) return std::min(std::max(0.0, evidence), EvidenceMost());
+  const double kept = std::min(std::max(0.0, evidence), EvidenceMost()) * std::pow(kEvidenceKept, amount);
+  return chosen ? std::min(kept + amount, EvidenceMost()) : kept;
 }
 
 }  // namespace cyime

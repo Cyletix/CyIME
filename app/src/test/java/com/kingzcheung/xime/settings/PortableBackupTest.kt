@@ -164,14 +164,18 @@ class PortableBackupTest {
                 "ni hao \t你好\tc=3 d=1.5 t=42 l=2.75\n" +
                 "ce shi \t测试\tc=1 d=0.5 t=40 l=0\n" +
                 "ke xue \t科学\tc=2 d=1.2e-05 t=41 l=1.5e-06\n" +
-                "jiu ban \t旧版\tc=4 d=2 t=10\n",
+                "jiu ban \t旧版\tc=4 d=2 t=10\n" +
+                // 2026-12-20：r=（这组按键上最近的选择）和以后再加的字段也要认，不然选词记录导不出来。
+                "zi ge \t资格\tc=30 d=3.2 t=42 l=28.5 r=15.7\n" +
+                "yi ge \t一个\tc=0 d=0.1 t=41 l=0.1 r=0.1 z=2e-03\n",
         )
         val encoded = PortableBackup.encode(typing, emptyList(), null, emptyList(), listOf(withLongEvidence))
         val decoded = PortableBackup.decode(encoded)
         assertEquals(listOf(withLongEvidence), decoded.databases)
 
         // 负数或非有限 l= 仍必须拒绝。
-        for (bad in listOf("c=1 d=1 t=1 l=-0.5", "c=1 d=1 t=1 l=NaN", "c=1 d=1 t=1 l=inf")) {
+        for (bad in listOf("c=1 d=1 t=1 l=-0.5", "c=1 d=1 t=1 l=NaN", "c=1 d=1 t=1 l=inf", "c=1 d=1 t=1 l=1 r=-2",
+            "c=1 d=1 t=1 l=1 r=", "c=1 d=1 t=1 l=1  r=1", "c=1 d=1 t=1 R=1", "c=1 d=1 t=1 l=1 r=1e999")) {
             val broken = PortableUserDb(
                 "cyime",
                 "# Rime user dictionary\n#@/db_name\tcyime.userdb\n#@/db_type\tuserdb\n#@/tick\t1\nni \t你\t$bad\n",

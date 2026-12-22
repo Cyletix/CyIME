@@ -695,8 +695,12 @@ val prepareChineseDictionaries by tasks.registering {
             if (code != code.lowercase(java.util.Locale.ROOT) || text.none { it in 'A'..'Z' } ||
                 (!acronym && text.none { Character.isIdeographic(it.code) })) return@mapNotNull null
             // Only words that start with capitals, each capital at the start of its syllable (B站 = Bzhan, AI漫剧 =
-            // AIman ju): nine keys share this dictionary, and such a syllable has no spelling in digits or a digit
-            // prefix, so nine-key lookups never reach it. 维生素C (wei sheng suC) or 阿Q精神 (a Qjing shen) would
+            // AIman ju): nine keys share this dictionary. Until 2026-12-21 such a syllable had no spelling in digits,
+            // so nine-key lookups never reached it; since then t9_pinyin.schema.yaml spells the common words'
+            // syllables of capitals followed by pinyin as the keys of their lowercase letters (Bzhan = 29426), so B站
+            // joins nine-key sentences too (待办 A146; the list is checked below, where "common" is computed), while
+            // a syllable of capitals alone (PPT) stays without digits there.
+            // 维生素C (wei sheng suC) or 阿Q精神 (a Qjing shen) would
             // hang under wei/a, and 维C (weiC, nine keys 934C) completes 934: both lengthened every nine-key lookup
             // (table_edges +0.69%). They stay whole words in cyime_cn_en, typed on their own as before.
             capitalSyllables(text, code)?.takeIf { s ->
@@ -756,6 +760,24 @@ val prepareChineseDictionaries by tasks.registering {
             extraMixed.forEach { put(it[0], maxOf(mixedWeight(it[0]), common)) }
             check((weights["ok"] ?: 0) >= common && (weights["b站"] ?: 0) >= common && (weights["meeting"] ?: common) < common) {
                 "English chat weights rescaled: ok ${weights["ok"]}, B站 ${weights["b站"]}, meeting ${weights["meeting"]}, common $common"
+            }
+            // Nine keys spell the syllables of common mixed words only (2026-12-21, 待办 A146「B站过来的 也打不出来」):
+            // capitals followed by pinyin (Bzhan, Txu, Cpan) of a word at least as common as above. Each spelling is
+            // looked up on every nine-key press (host replay, 1823 keys: all 258 syllables table_edges +13.4%, the
+            // common 139 +8.6%), and 他 12-04 asked that uncommon mixed words be held back. The rule is one line of
+            // assets/rime_chinese/t9_pinyin.schema.yaml, which ships as written, so it is compared here.
+            val nineKeySyllables = sentenceMixedWords.flatMap { row ->
+                val (text, code, _) = row.split('\t')
+                if ((weights[text.lowercase(java.util.Locale.ROOT)] ?: 0L) < common) emptyList()
+                else code.split(' ').filter { it.matches(Regex("[A-Z]+[a-z]+")) }
+            }.toSortedSet()
+            val nineKeyRule = "    - derive/^(" + nineKeySyllables.joinToString("|") + ")\$/\\L\$1/"
+            check(nineKeySyllables.contains("Bzhan") && nineKeySyllables.size in 50..400) {
+                "Common mixed syllables for nine keys missing: ${nineKeySyllables.size}"
+            }
+            check(file("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readLines().contains(nineKeyRule)) {
+                "t9_pinyin.schema.yaml: the nine-key spelling of common mixed words differs from the dictionary. " +
+                    "Replace its derive line that lists Bzhan with:\n$nineKeyRule"
             }
             File(root, "cyime_english_weights.txt").writeText(
                 "# 中文里英文词、中英混合词有多常用（和雾凇中文词同一把尺子），由 prepareChineseDictionaries 生成。\n" +
@@ -988,8 +1010,26 @@ val prepareChineseDictionaries by tasks.registering {
             // first sentence cut at its word boundaries, longest first, so a wrong tail is fixed by picking the
             // right head instead of character by character. 2000 real SMS clauses, ten characters and more
             // four or more actions 22.8% -> 18.6%; the first candidate is the same at every key.
-            // menu_sentences / menu_sentence_margin (more whole sentences when unsure) wait for the user.
             "  menu_prefixes: 3\n" +
+            // 2026-12-20 待办 A138「孤立的 打不出来 弗里德是什么鬼东西…点了忘记之后排第三了」（librime-t9/src/menu_likelihood.h）：
+            // 首选后面原来先排所有读完全部字母的词库词，邻键纠错出来的也算（gulide：鼓励的｜弗里德；jiudianhui：酒店回｜馈线柜，
+            // 差三个键），照字母能拼出的另一句话（孤立的、酒店会）不给。4193 截正常打字里 281 截（7%）第 2 到 4 位有差两个
+            // 字母以上的纠错词。
+            // menu_by_likelihood：首选后面读完全部字母的候选排成三队（照字母拼出的词库词和选过的词；照字母拼出的别的句子；
+            // 纠错出来的），每个候选一个数 = 词语模型的 ln P(字) − 每个纠错音节 ln 100（Rime 纠错本来就按这个数扣），三队按
+            // 这个数并成一队，词库词那队队内次序不动。比首选低 ln 1000 以上的纠错候选排到已读出的候选最后（照字母拼出的不挪）。首选不动。
+            // menu_sentences / menu_sentence_chars：照字母拼出的别的句子最多再给 3 句，首选越长给得越少（两个字 3 句、三个字
+            // 2 句、四个字 1 句、五个字以上不给）：没展开的候选栏不被整句占满（他 12-15；10-10 也说过长输入只推荐一句）。
+            // menu_sentence_margin：多给的句子要和首选的解码分差在 ln 1000 以内，没人会要的读法不给（您不慢已）。原来就在
+            // 候选栏里的句子不受它管：长句里另一种整句常比首选低一千倍以上，仍可能是他要的那句。
+            // 不写这四行 = 原来的排法（云端 4193 截逐行相同）。只开 26 键全拼和 14 键；双拼、九键没量过，不开。
+            // 云端回放（0ff900359 + 学习第 1、2 步；1000 条没进过训练的酒店评论切成 4193 截，接着前文一截一截打；再把每截
+            // 换掉一个字母成相邻键；分数 = 目标排第 1/2/3/4 位各记 1、1/2、1/4、1/8）：
+            // 打对的 87.36 → 88.29（首选 3574 截一截没变，目标进前 4 位 3805 → 3874 截），按偏一个键的 51.51 → 51.91。
+            "  menu_by_likelihood: true\n" +
+            "  menu_sentences: 5\n" +
+            "  menu_sentence_chars: 9\n" +
+            "  menu_sentence_margin: 6.9\n" +
             "  spelling_penalty: 0\n  word_penalty: 8.0\n  correction_penalty: -9.2\n  whole_input_phrases: 16\n" +
             "  prefer_user_entries: true\n  ngram_model: t9_ngram\n" +
             // rescore_rime_weight: share of Rime's own sentence weight added to the word model's score (0 = model alone).
@@ -1008,6 +1048,13 @@ val prepareChineseDictionaries by tasks.registering {
             // learned_code_prior 2026-12-15 从 3 改成 10（选一次从同音词全部概率的三分之一降到十分之一，三种布局同一个数，
             // 理由和预置词库回放见 t9_pinyin.schema.yaml）：他自己的数据 3 / 10 / 30 / 100 = 89.1% / 89.1% / 89.1% / 87.8%。
             "  learned_evidence_prior: 3000\n  learned_code_prior: 10\n  learned_evidence_share: 0.5\n" +
+            // 2026-12-20 待办 A126/A127（librime-t9/src/learned_context.h）：选过的词还按「前面两个字」「前面一个字」各记一份，
+            // 整句打分和候选栏谁排第一都读它，所以改正一处，换一句前面的字一样的也对；手动选的记 1，首选直接上屏的记 0.1。
+            // 不写或 false = 第 1 步（12-19）的排法，逐条一样。只开 26 键全拼和 14 键；双拼、九键没接（九键是待办 A128）。
+            // 云端回放（0ff900359 + 第 1 步，26 键，62 组同音词、一个词一个词打）：每组教 3 处以后，教过的 186 处首选对
+            // 84 → 158，没教过的 273 处 128 → 156（前两个字教过的 51 处 22 → 36），另一个词才对的 240 处被带坏 61 → 17。
+            // 学习门禁（他的学习记录、预置词库）和第 1 步同数：新装 544、带学习 542。分量怎么定的见 learned_context.h。
+            "  learned_context: true\n" +
             // 2026-12-04 停一下后让词组模型自己再拼句（同 14 键 model_sentences_on_pause）：打字途中 Rime 按词库权重拼句，词组模型
             // 只在那几句里挑，它会选对的那句常常不在里面（首选错的 485 句里 108 句）。只在停顿后算一次，每个键的候选和耗时不变。
             // 云端 3ec5d6b + v10d：tune 每 3 句取 1 句 2153 句首选 1668 → 1682（修好 14、改坏 0），hot 840 句 546 → 558（13/1）；
