@@ -15,7 +15,13 @@ import android.view.inputmethod.InputContentInfo
  * 为此每个会改宿主文字的调用都先记进 [memory]：commitText(…, 1) 接到已知文字后面，其余（含手写编辑手势）一律让它作废。
  * 带 TextAttribute 的重载、replaceText 本输入法不调用，未单独处理（会原样转给宿主，不更新 [memory]）。
  */
-internal class TrackedInputConnection(internal val base: InputConnection) : InputConnectionWrapper(base, false) {
+internal class TrackedInputConnection(
+    internal val base: InputConnection,
+    /** 上屏成功的文字（[PreviousMessage]）。 */
+    private val onCommitted: (CharSequence) -> Unit = {},
+    /** 删了字、剪切或粘贴：之后输入框空了，那是删空的，不是发出去了（[PreviousMessage] 清掉）。 */
+    private val onErased: () -> Unit = {},
+) : InputConnectionWrapper(base, false) {
     internal val memory = EditorTextMemory()
 
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
@@ -29,7 +35,10 @@ internal class TrackedInputConnection(internal val base: InputConnection) : Inpu
     }
 
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
-        super.commitText(text, newCursorPosition).also { memory.committed(text, newCursorPosition, it) }
+        super.commitText(text, newCursorPosition).also {
+            memory.committed(text, newCursorPosition, it)
+            if (it && text != null) runCatching { onCommitted(text) }
+        }
 
     override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean =
         super.setComposingText(text, newCursorPosition).also { memory.composingSet(text, it) }
@@ -46,16 +55,20 @@ internal class TrackedInputConnection(internal val base: InputConnection) : Inpu
 
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
         memory.edited()
+        runCatching(onErased)
         return super.deleteSurroundingText(beforeLength, afterLength)
     }
 
     override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
         memory.edited()
+        runCatching(onErased)
         return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
     }
 
     override fun sendKeyEvent(event: KeyEvent?): Boolean {
         memory.edited()
+        // 回车是发出去，不清；退格、向后删清掉。
+        if (event?.keyCode == KeyEvent.KEYCODE_DEL || event?.keyCode == KeyEvent.KEYCODE_FORWARD_DEL) runCatching(onErased)
         return super.sendKeyEvent(event)
     }
 
@@ -66,6 +79,7 @@ internal class TrackedInputConnection(internal val base: InputConnection) : Inpu
 
     override fun performContextMenuAction(id: Int): Boolean {
         memory.edited()
+        runCatching(onErased)
         return super.performContextMenuAction(id)
     }
 

@@ -1695,7 +1695,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 // 首键的上文：和抬手时 routeKeyPress 读 letterContext 同一条件、同一读法（在锁外读）。
                 val context = if (service.candidateState.value.inputText.isEmpty() &&
                     service.t9PartialSegments.isEmpty() && !service.isSecretEditor())
-                    runCatching { service.currentInputConnection?.getTextBeforeCursor(16, 0)?.toString() }.getOrNull()
+                    service.sentenceContextBefore()
                 else null
                 // 按键落点（12-21）：邻键纠错开着、这块键盘量到了字母键位时，把手指按在键的哪里一起交给引擎。
                 val touch = touchEntry(letter, group, neighbors, use = false)
@@ -1726,7 +1726,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 // 上文：和抬手时九键 onDigitPressed 读的同一条件（ImeKeyboardCallbacks 的 t9LeftContext）。
                 val context = if (service.candidateState.value.inputText.isNotEmpty() ||
                     service.t9PartialSegments.isNotEmpty() || service.isSecretEditor()) null
-                else runCatching { service.currentInputConnection?.getTextBeforeCursor(16, 0)?.toString() }.getOrNull()
+                else service.sentenceContextBefore()
                 service.rimeEngine.speculateT9Digit(key[0].code, schemaId, context, touch)
             }
         }
@@ -2828,7 +2828,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             // 上文（同九键 t9LeftContext）：只在屏上没有编码、要开始新一轮组词时读一次光标前 16 个字。
                             val letterContext = if (isChinese && isLetter && !state.isAsciiMode && candState.inputText.isEmpty() &&
                                 service.t9PartialSegments.isEmpty() && !service.isSecretEditor())
-                                runCatching { service.currentInputConnection?.getTextBeforeCursor(16, 0)?.toString() }.getOrNull()
+                                service.sentenceContextBefore()
                             else null
                             val result = if (capitalsInRime || wordsSentenceCap) service.rimeEngine.processQueuedKeyAndGetResult(char.uppercase()[0].code, 0)
                                 else if (isChinese && isLetter && candState.inputText.isEmpty())
