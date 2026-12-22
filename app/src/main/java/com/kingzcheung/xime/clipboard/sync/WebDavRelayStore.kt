@@ -102,7 +102,8 @@ class WebDavRelayStore(
         val XML = "application/xml; charset=utf-8".toMediaType()
         const val PROPFIND_BODY = "<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:getetag/><d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>"
         val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
+            OkHttpClient.Builder().addInterceptor(com.kingzcheung.xime.util.networkPermissionGuard)
+                .connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
                 .writeTimeout(20, TimeUnit.SECONDS).followRedirects(false).build()
         }
     }

@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.SystemClock
 import com.kingzcheung.xime.plugin.SecureValueCipher
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.util.FileLogger
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -341,9 +342,15 @@ object WindowsDevices {
     private suspend fun registerIfNeeded(peer: WindowsPeer, status: JSONObject): Boolean {
         val (port, pin) = DeviceHost.receiver() ?: return false
         if (status.optString("push_pin") == pin && status.optInt("push_port") == port) return true
-        val token = DeviceHost.grantFor(peer.id, peer.name) ?: return false
-        val body = JSONObject().put("v", 2).put("id", DeviceHost.hostId()).put("client_id", clientId())
-            .put("name", DeviceHost.deviceName()).put("port", port).put("fingerprint", pin).put("token", token)
+        // 存储写满或系统密钥库一时用不了时存不下授权：先由手机来取，下次检查再登记。
+        val body = try {
+            val token = DeviceHost.grantFor(peer.id, peer.name) ?: return false
+            JSONObject().put("v", 2).put("id", DeviceHost.hostId()).put("client_id", clientId())
+                .put("name", DeviceHost.deviceName()).put("port", port).put("fingerprint", pin).put("token", token)
+        } catch (e: Exception) {
+            FileLogger.w("WindowsDevices", "could not save the grant: ${e.javaClass.simpleName}")
+            return false
+        }
         return transport.register(peer, body)
     }
 

@@ -2980,8 +2980,20 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             val plugin = ExtensionManager.getPluginById(pluginId) as? ToolPlugin
             plugin?.onPanelInput(inputText)
             plugin?.onPanelAction("generate")
+            var misses = 0
             while (uiState.value.toolPanelVisible) {
-                val state = plugin?.getPanelState(inputText) ?: break
+                // 插件边收边改结果，这一刻可能读不出来：下一轮再读，不拿半截结果上屏；抛出去键盘会退出。
+                val read = runCatching { plugin?.getPanelState(inputText) }
+                if (read.isFailure) {
+                    if (++misses < 10) { delay(200); continue }
+                    withContext(Dispatchers.Main) {
+                        if (uiState.value.toolPanelRequestEpoch == epoch)
+                            uiState.value = uiState.value.copy(toolPanelItems = emptyList(), toolPanelLoading = false)
+                    }
+                    break
+                }
+                misses = 0
+                val state = read.getOrNull() ?: break
                 val items = state.items
                 val loading = state.loading
                 withContext(Dispatchers.Main) {
@@ -8440,9 +8452,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         feedback.init(this)
         when (feedback.live.value?.mode) {
             null -> {
-                feedback.startManual(this)
+                val started = feedback.startManual(this)
                 Toast.makeText(this, com.kingzcheung.xime.ui.i18n.UiTexts.text(this,
-                    "已开始记录。重现问题后，请再次点击键盘菜单中的「记录日志」结束记录。"), Toast.LENGTH_LONG).show()
+                    if (started) "已开始记录。重现问题后，请再次点击键盘菜单中的「记录日志」结束记录。"
+                    else "没有开始记录，请检查存储空间"), Toast.LENGTH_LONG).show()
             }
             com.kingzcheung.xime.feedback.Recording.Mode.MANUAL -> {
                 feedback.pendingAction = com.kingzcheung.xime.feedback.Feedbacks.Action.FINISH

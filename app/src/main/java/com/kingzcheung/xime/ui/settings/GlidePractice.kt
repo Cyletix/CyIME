@@ -51,7 +51,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import com.kingzcheung.xime.ui.keyboard.toggleKeySlide
 
-private val practiceClient by lazy { OkHttpClient() }
+private val practiceClient by lazy { OkHttpClient.Builder().addInterceptor(com.kingzcheung.xime.util.networkPermissionGuard).build() }
 
 private suspend fun uploadPractice(context: Context, samples: List<String>) {
     val bytes = ByteArrayOutputStream()

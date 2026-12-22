@@ -459,7 +459,15 @@ private fun CustomImageThemeSection(currentThemeId: String, imageTheme: Boolean,
                     }
                 },
                 onAdd = { slidePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                onRemoveSlide = { src -> scope.launch(Dispatchers.IO) { com.kingzcheung.xime.ui.theme.CustomImageTheme.removeSlide(context, src) } },
+                onRemoveSlide = { src ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { runCatching { com.kingzcheung.xime.ui.theme.CustomImageTheme.removeSlide(context, src) } }
+                            .onFailure {
+                                com.kingzcheung.xime.util.FileLogger.e("Appearance", "Slide removal failed", it)
+                                com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "没有删除成功，请重试", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                    }
+                },
                 onAdjustSlide = { src -> editingSlide = src },
                 onApplySlideToOthers = { src ->
                     scope.launch(Dispatchers.IO) {

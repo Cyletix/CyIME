@@ -787,7 +787,9 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     /** 菜单栏 / 方案选单开关点击：切换引擎选项、同步对应设置项并刷新状态。 */
     internal fun toggleSchemaSwitch(sw: com.kingzcheung.xime.viewmodel.SchemaSwitchUiState) {
         if (sw.name == "full_shape" || sw.name == "ascii_punct") { togglePunctuationWidth(); return }
-        service.serviceScope.launch(service.keyProcessingDispatcher) {
+        // 排进按键队列：切中英文要先把没上屏的编码交出去，只有队列里的动作知道交给哪个输入框。
+        // 以前直接在引擎线程上跑，打到一半点「中文／西文」会抛异常，键盘退出。
+        service.keyRouter.postRimeJob {
             if (sw.name == "ascii_mode") {
                 service.schemaController.switchInputMethod()
             } else if (sw.name.isNotEmpty()) {

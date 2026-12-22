@@ -1118,11 +1118,9 @@ object SchemaManager {
         // UI can query while assets are still being copied. Return the intended defaults
         // without creating an empty custom list or marking migrations complete.
         if (getRimeDir(context).listFiles().orEmpty().none { it.name.endsWith(".schema.yaml") }) return BUILTIN_SCHEMAS
-        if (!customFile.exists()) {
-            return initializeEnabledSchemas(context)
-        }
-
         try {
+            // 第一次写方案列表也在 try 里：存储写满时按内置的列，等写得下再存。
+            if (!customFile.exists()) return initializeEnabledSchemas(context)
             val schemas = readEnabledSchemaList(customFile.readText())
             if (schemas != null && schemas.isEmpty()) {
                 val available = getRimeDir(context).listFiles().orEmpty().filter { it.name.endsWith(".schema.yaml") }
@@ -1231,6 +1229,8 @@ object SchemaManager {
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to copy builtin $CUSTOM_YAML", e)
+            // 存储写满时会留下截断的文件；不删的话以后一直当作已经有了，模板再也不复制。
+            target.delete()
             false
         }
     }
