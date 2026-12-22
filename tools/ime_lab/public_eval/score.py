@@ -7,6 +7,8 @@ Per layout: cases, first candidate right (after the pause), the same right after
 in the first 5, and the rank-weighted score 1/0.5/0.25/0.125 for ranks 1-4 (rank_score.py's
 default, 0-100). compare adds paired changes: cases that became right, that became wrong,
 and an exact sign-test p for the two.
+"宽" counts a first candidate that differs from the target only in 他/她/它/祂 as right: the keys cannot tell
+them apart and every keyboard puts 他 first, so strict top-1 understates every layout alike.
 """
 import math
 import sys
@@ -26,13 +28,21 @@ def load(paths):
     return rows
 
 
+SAME = str.maketrans("她它祂", "他他他")
+
+
+def loose(text):
+    return text.translate(SAME)
+
+
 def weight(rank):
     return 0.5 ** (rank - 1) if 1 <= rank <= 4 else 0.0
 
 
-def summary(rows):
+def summary(rows, text):
     by = defaultdict(list)
-    for (schema, _), r in rows.items():
+    for (schema, cid), r in rows.items():
+        r["loose1"] = r["rank"] == 1 or loose(r["first"]) == loose(text.get(cid, ""))
         by[schema].append(r)
     out = []
     for schema in NAMES:
@@ -41,7 +51,7 @@ def summary(rows):
             continue
         n = len(rs)
         waits = sorted(r["wait_us"] for r in rs)
-        out.append(dict(schema=schema, n=n, top1=sum(r["rank"] == 1 for r in rs), now1=sum(r["now"] == 1 for r in rs),
+        out.append(dict(schema=schema, n=n, top1=sum(r["rank"] == 1 for r in rs), loose1=sum(r["loose1"] for r in rs), now1=sum(r["now"] == 1 for r in rs),
                         top5=sum(1 <= r["rank"] <= 5 for r in rs), score=100 * sum(weight(r["rank"]) for r in rs) / n,
                         wait_p95_ms=waits[int(0.95 * (n - 1))] / 1000))
     return out
@@ -59,8 +69,9 @@ def main():
     cmd, keys = sys.argv[1], sys.argv[2]
     text = {l.split("\t")[0]: l.split("\t")[1] for l in open(keys, encoding="utf-8")}
     if cmd == "summary":
-        for s in summary(load(sys.argv[3:])):
+        for s in summary(load(sys.argv[3:]), text):
             print(f"{NAMES[s['schema']]}\t{s['n']} 句\t首选对 {s['top1']}（{100 * s['top1'] / s['n']:.1f}%）\t"
+                  f"宽 {s['loose1']}（{100 * s['loose1'] / s['n']:.1f}%）\t"
                   f"不停顿 {s['now1']}\t前 5 {s['top5']}\t加权 {s['score']:.1f}\t等待 p95 {s['wait_p95_ms']:.0f} ms")
         return
     base, new = load(sys.argv[3].split(",")), load(sys.argv[4].split(","))
