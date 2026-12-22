@@ -1,4 +1,4 @@
-# fine-tune the bundled sentence reranker LM on his earlier messages (time split), KL to the base model
+# fine-tune the bundled sentence reranker LM on a text (split by time for evaluation), KL to the base model
 import os,sys,json,re,random,math,time,torch,torch.nn.functional as F
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from model import *
