@@ -1140,7 +1140,7 @@ val prepareChineseDictionaries by tasks.registering {
             "  touch_joint_weight: 3.0\n" +
             "  touch_joint_slip: 4.0\n" +
             "  touch_joint_margin: 5.7\n" +
-            "  touch_joint_read_margin: 9.7\n" +
+            "  touch_joint_read_margin: 21.7\n" +
             // initials_choices: input typed as initials only (wmjs, xydj) kept the dictionary's order and made no sentence
             // when a dictionary word had those initials. With a count above 0 the leading whole words and the sentences
             // made of words are ordered by the same score as full input (word model + rescore_rime_weight of Rime's

@@ -269,7 +269,7 @@ t9:
   touch_joint_weight: 3.0
   touch_joint_slip: 4.0
   touch_joint_margin: 8.0
-  touch_joint_read_margin: 12.0
+  touch_joint_read_margin: 24.0
   slip_whole_words: true
   sentence_rescore: true
   ngram_model: t9_ngram

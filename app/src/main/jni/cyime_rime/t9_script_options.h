@@ -135,7 +135,7 @@ struct T9ScriptOptions {
   double t9_touch_joint_weight_ = 0;
   double t9_touch_joint_slip_ = 4.0;
   double t9_touch_joint_margin_ = 5.7;
-  double t9_touch_joint_read_margin_ = 9.7;
+  double t9_touch_joint_read_margin_ = 21.7;
   // t9/slip_whole_words (14 keys): the best corrected dictionary word for all the keys joins the sentences, so the
   // slip rule above weighs it against the typed choice too (TAUDAJE: 太大了 against 太大可). See ScriptTranslation.
   bool t9_slip_whole_words_ = false;

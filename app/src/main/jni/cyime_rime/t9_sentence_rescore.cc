@@ -968,7 +968,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       std::stable_sort(readings.begin(), readings.end(),
                        [](const Reading& a, const Reading& b) { return a.score > b.score; });
       const double lead_score = weigh(lead, lead_engine);
-      // The sentence model never made up for a best reading further behind than this (typed right, most are).
+      // The sentence model hardly ever makes up for a best reading further behind than this (typed right, most are).
       constexpr double kOutOfReach = 10.0;
       if (!readings.empty() && std::isfinite(lead_score) && readings.front().score > lead_score - kOutOfReach &&
           kv_ok(lead) && kv_ok(readings.front().sentence)) {
