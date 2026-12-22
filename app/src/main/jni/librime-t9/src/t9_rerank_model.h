@@ -14,7 +14,8 @@ namespace cyime {
 class T9RerankModel {
  public:
   // The weights come from the exported model file itself (int8 matrices, float norms and biases). Null when the file is
-  // anything else than that network, down to the count of its operations: the caller then uses ONNX Runtime.
+  // anything else than that network, down to the count of its operations, and on x86 without AVX2, where it would be ten
+  // times slower: the caller then uses ONNX Runtime.
   static std::unique_ptr<T9RerankModel> Load(const std::filesystem::path& onnx_file);
   ~T9RerankModel();
 
