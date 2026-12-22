@@ -5,9 +5,9 @@
  "list": 15,
  "schemas": "pinyin_14jian,double_pinyin_flypy,t9_pinyin",
  "runs": [
-  {"tag": "base", "ref": "602f90e"},
+  {"tag": "base", "ref": "602f90e064fb1b1f7e46efb67ef7e0265ecaad44"},
   {"tag": "beam16", "ref": "HEAD"},
   {"tag": "beam16r6", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
-  {"tag": "baser6", "ref": "602f90e", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}
+  {"tag": "baser6", "ref": "602f90e064fb1b1f7e46efb67ef7e0265ecaad44", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}
  ]
 }
