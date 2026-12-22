@@ -240,6 +240,7 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
         // （拼音字母 + 1），不再把字母原样上屏；打「di2」得到「第2」。实体键盘的数字照旧按序号选词，标点照旧先上屏字母。
         val candidateFirst = !hardware && (strokeKeyboard || isComposingDigit(literal) || isSentencePunctuation(literal) &&
             com.kingzcheung.xime.settings.SettingsPreferences.isPunctuationCommitsCandidateEnabled(service))
+        val pressedAt = android.os.SystemClock.uptimeMillis()
         val submit: suspend () -> Unit = literal@ {
             if (owner != service.uiState.value.inputSessionId) return@literal
             if (service.keyRouter.usesDirectFieldInput) {
@@ -270,7 +271,7 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
             val capitalsDigit = isComposingDigit(literal) &&
                 screenDigitKeepsCapitals(service.uiState.value.inputProfile, engine.getInput())
             if (candidateFirst && !capitalsDigit && !emailDomain && owner == service.uiState.value.inputSessionId &&
-                commitCandidateAndPunctuation(paired, caret)) {
+                commitCandidateAndPunctuation(paired, caret, pressedAt)) {
                 // 打着 Abc 点数字行：首选上屏接数字，这串字母加数字记进英文记忆（下面直接上屏数字的路同样记）。
                 if (!hardware && isComposingDigit(literal)) service.keyRouter.rememberEnglishDigits()
                 return@literal
@@ -368,13 +369,19 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
      * 「标点上屏首选」：中文打字中点断句标点，先像空格那样上屏高亮的候选（平常就是首选；九键「下一项」换过高亮时是高亮那个），
      * 候选只用掉一部分编码时，剩下的按首选接上，最后接标点。没在打中文时返回 false，照旧走先上屏字母的路。
      */
-    private suspend fun commitCandidateAndPunctuation(literal: String, caret: CommitCaret): Boolean {
+    private suspend fun commitCandidateAndPunctuation(literal: String, caret: CommitCaret, pressedAt: Long): Boolean {
         val state = service.uiState.value
         if (state.isAsciiMode || state.inputProfile.language != com.kingzcheung.xime.settings.InputLanguage.CHINESE ||
             state.inputProfile.mode != com.kingzcheung.xime.settings.InputMode.KEYBOARD) return false
-        val snapshot = service.candidateState.value
-        if (!snapshot.isComposing || snapshot.pendingEnglishText.isNotEmpty() || snapshot.isShowingRecentClipboard) return false
-        val index = snapshot.spaceCandidateIndex(state.inputProfile)
+        val shown = service.candidateState.value
+        if (!shown.isComposing || shown.pendingEnglishText.isNotEmpty() || shown.isShowingRecentClipboard) return false
+        // 打完马上点标点，和打完马上按空格一样先整理再上屏。
+        val (snapshot, index, sentence) = service.sessionController.refineForSpace(shown, shown.spaceCandidateIndex(state.inputProfile),
+            SpacePress(pressedAt))
+        if (sentence != null) {
+            service.keyRouter.commitPreparedText(sentence + literal, isT9Schema(state.currentSchemaId), caret)
+            return true
+        }
         if (index in snapshot.candidates.indices) service.keyRouter.selectCandidateAsync(index, snapshot = snapshot)
         commitCompositionAndLiteral(literal, asTyped = false, caret = caret)
         return true

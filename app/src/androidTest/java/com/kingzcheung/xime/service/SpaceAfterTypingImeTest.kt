@@ -1,0 +1,225 @@
+package com.kingzcheung.xime.service
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.text.InputType
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.view.inspector.WindowInspector
+import android.widget.EditText
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import com.kingzcheung.xime.rime.RimeConfigHelper
+import com.kingzcheung.xime.settings.SchemaManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * 打完一串拼音，隔 0～480 毫秒按空格：不管停顿整理轮没轮到、是不是正在算，每一次都要上屏一整句中文，
+ * 不能没反应，也不能先打出空格。只用虚构的句子，编辑框是测试自己的。
+ */
+@SdkSuppress(minSdkVersion = 29)
+class SpaceAfterTypingImeTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    /** 键序是漏打、打反了的拼音，停一下以后候选会变；最后一个是全对的。 */
+    private val cases = mapOf(
+        "rime_ice" to listOf("zhogguo", "womneyiqiqu", "jintaintianqihenhao", "xianzaijidian"),
+        "pinyin_14jian" to listOf("jintiantianqihenhao", "bachexinghechepaigaosuwo"),
+        "t9_pinyin" to listOf("5468426842674436426", "222439464432437244267896"),
+    )
+    /** 14 键点一下送的是整个键（qw），单字母键送自己。 */
+    private val groups = listOf("qw", "er", "ty", "ui", "op", "as", "df", "gh", "jk", "zx", "cv", "bn")
+
+    /** 全对的拼音。打完马上按空格和停够了再按，上屏的要是同一句；装了整句模型时多数句子整理前后首选不同。 */
+    private val sentences = mapOf(
+        "rime_ice" to listOf("bachexinghechepaigaosuwo", "zhoubianyounengxiuxidejiudianma", "mingtianxiangdaikehuguangguangjingdian",
+            "wodinggefang", "womenyiqiquchifan"),
+        "pinyin_14jian" to listOf("bachexinghechepaigaosuwo", "woyuelenvpengyouqujingdian", "haogaodefenshua", "womenyiqiquchifan"),
+        "t9_pinyin" to listOf("222439464432437244267896", "377435394926", "64648426942643245348482644826454643426", "96636947478244326"),
+    )
+
+    private lateinit var editor: EditText
+    private lateinit var service: XimeInputMethodService
+    /** 编辑框最近一次有字的时刻，量空格到出字用。 */
+    @Volatile private var filledAt = 0L
+
+    private fun drain() {
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        rule.runOnUiThread { service.keyRouter.postRimeJob { withContext(Dispatchers.Main) { done.set(true) } } }
+        rule.waitUntil(20_000) { done.get() }
+    }
+
+    private fun withKeyboard(block: (Context) -> Unit) = runBlocking {
+        rule.runOnUiThread { rule.activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val enabled = SchemaManager.getEnabledSchemas(context)
+        SchemaManager.setEnabledSchemas(context, enabled + cases.keys)
+        assertTrue(RimeConfigHelper.prepareEngine(context))
+        assertTrue(RimeConfigHelper.ensureDeployment(context))
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
+        shell("ime enable $imeId"); shell("ime set $imeId")
+        rule.setContent {
+            AndroidView(factory = { FrameLayout(it).also { frame ->
+                // 不学习：不然打过一遍的句子以后总排第一，量不出整理前后的差别。
+                editor = EditText(it).apply {
+                    inputType = InputType.TYPE_CLASS_TEXT
+                    imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                }
+                editor.addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                    override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                    override fun afterTextChanged(text: android.text.Editable?) {
+                        if (!text.isNullOrEmpty()) filledAt = SystemClock.uptimeMillis()
+                    }
+                })
+                frame.addView(editor, FrameLayout.LayoutParams(-1, 180))
+            } })
+        }
+        rule.waitForIdle()
+        rule.runOnUiThread { editor.requestFocus(); imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }
+        var found: XimeInputMethodService? = null
+        rule.waitUntil(60_000) {
+            rule.runOnUiThread { found = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull(::findService) }
+            found?.inputReadiness?.ticket() != null && found?.keyboardCallbacks != null
+        }
+        service = checkNotNull(found)
+        try { block(context) } finally { SchemaManager.setEnabledSchemas(context, enabled) }
+    }
+
+    private fun switchTo(schema: String) {
+        rule.runOnUiThread { service.schemaController.switchSchema(schema) }
+        drain(); SystemClock.sleep(1500); drain()
+        assertTrue("没切到 $schema", service.uiState.value.currentSchemaId == schema)
+    }
+
+    /** 一次打字：上屏的字、引擎里剩下的编码、按空格那一刻候选栏上的首选、抬手到出字多少毫秒（没出字是 -1）。 */
+    private class Typed(val text: String, val left: String, val shown: String, val millis: Long)
+
+    private fun type(schema: String, letters: String, gap: Long, delay: Long, hold: Long = 40, afterShown: Boolean = false): Typed {
+        val keys = letters.map { letter ->
+            if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
+        rule.runOnUiThread { editor.setText("") }
+        drain()
+        filledAt = 0L
+        keys.dropLast(1).forEach { key ->
+            rule.runOnUiThread { press(service, schema, key) }
+            SystemClock.sleep(gap)
+        }
+        val before = service.candidateState.value.engineRevision
+        rule.runOnUiThread { press(service, schema, keys.last()) }
+        if (afterShown) {
+            // 从候选真的放上来算起：模拟器慢，从按键算会差几十毫秒，按下时就还不算看清。
+            val limit = SystemClock.uptimeMillis() + 3000
+            while (service.candidateState.value.engineRevision == before && SystemClock.uptimeMillis() < limit) SystemClock.sleep(2)
+        }
+        SystemClock.sleep(delay)
+        var shown = ""
+        var released = 0L
+        rule.runOnUiThread {
+            shown = service.candidateState.value.candidates.firstOrNull().orEmpty()
+            service.keyboardCallbacks!!.onKeyPressDown?.invoke("space")
+        }
+        SystemClock.sleep(hold)
+        rule.runOnUiThread { released = SystemClock.uptimeMillis(); service.keyboardCallbacks!!.onKeyPress("space", false) }
+        drain(); SystemClock.sleep(150); drain()
+        var text = ""
+        rule.runOnUiThread { text = editor.text.toString() }
+        val left = service.rimeEngine.getInput()
+        if (left.isNotEmpty()) { service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain() }
+        return Typed(text, left, shown, if (filledAt == 0L) -1 else filledAt - released)
+    }
+
+    @Test fun everySpaceCommitsTheWholeSentence(): Unit = withKeyboard {
+        val failures = ArrayList<String>()
+        var total = 0
+        for ((schema, inputs) in cases) {
+            switchTo(schema)
+            for (letters in inputs) {
+                type(schema, letters, 70, 1500)   // 先慢慢打一遍，让引擎和模型都热起来，结果不算
+                for (delay in 0L..480L step 20L) {
+                    val typed = type(schema, letters, 70, delay)
+                    val fine = typed.text.isNotEmpty() && typed.text.all { it.code > 0x2E80 } && typed.left.isEmpty()
+                    total++
+                    if (!fine) failures.add("$schema $letters 隔 $delay 毫秒：上屏「${typed.text}」，还剩「${typed.left}」")
+                    Log.i(TAG, "$schema $letters delay=$delay fine=$fine text=${typed.text} left=${typed.left} ms=${typed.millis}")
+                }
+            }
+        }
+        Log.i(TAG, "RESULT total=$total failed=${failures.size}")
+        assertTrue("${failures.size}/$total 次空格没按预期上屏：\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /**
+     * 打得快、打完就按：上屏整理好的那一句，和停够了再按一样。看清候选才按（停顿整理还没到）：上屏当时候选栏上的首选。
+     * 顺带记下空格到出字的时间：马上按的和早就整理好的（1500 毫秒）比。
+     */
+    @Test fun aFastSpaceTakesTheFinalSentenceAndALaterOneWhatWasShown(): Unit = withKeyboard {
+        val failures = ArrayList<String>()
+        val fast = ArrayList<Long>(); val settled = ArrayList<Long>()
+        var changed = 0
+        for ((schema, inputs) in sentences) {
+            switchTo(schema)
+            for (letters in inputs) {
+                type(schema, letters, 70, 1500)
+                val final = type(schema, letters, 70, 1500)
+                settled.add(final.millis)
+                for (delay in listOf(70L, 110L, 150L)) {
+                    val typed = type(schema, letters, 70, delay)
+                    fast.add(typed.millis)
+                    if (typed.shown != final.text) changed++
+                    if (typed.text != final.text) failures.add("$schema $letters 隔 $delay 毫秒：上屏「${typed.text}」，停够了是「${final.text}」")
+                    Log.i(TAG, "$schema $letters delay=$delay shown=${typed.shown} text=${typed.text} final=${final.text} ms=${typed.millis} settled=${final.millis}")
+                }
+                // 每键 300 毫秒的人，停顿要等 450 毫秒；330 毫秒时按，候选已经看清、还没整理。
+                val seen = type(schema, letters, 300, 330, afterShown = true)
+                if (seen.text != seen.shown) failures.add("$schema $letters 看清了再按：上屏「${seen.text}」，当时首选是「${seen.shown}」")
+                Log.i(TAG, "$schema $letters seen shown=${seen.shown} text=${seen.text}")
+                // 看清了按下去，抬手前停顿整理刚好换了候选：上屏的仍是按下时看见的。
+                val across = type(schema, letters, 220, 270, hold = 130, afterShown = true)
+                if (across.text != across.shown) failures.add("$schema $letters 按着时候选换了：上屏「${across.text}」，按下时首选是「${across.shown}」")
+                Log.i(TAG, "$schema $letters across shown=${across.shown} text=${across.text}")
+            }
+        }
+        fun List<Long>.middle() = sorted()[size / 2]
+        Log.i(TAG, "RESULT fast=${fast.size} changedByRefining=$changed failed=${failures.size} " +
+            "fastMs=${fast.middle()}/${fast.max()} settledMs=${settled.middle()}/${settled.max()} scoring=${service.rimeEngine.t9ScoringStatus()}")
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    private fun press(service: XimeInputMethodService, schema: String, key: String) {
+        if (schema != "t9_pinyin") return checkNotNull(service.keyboardCallbacks).onKeyPress(key, false)
+        val field = service.keyboardViewModel.javaClass.getDeclaredField("retainedT9Controller").apply { isAccessible = true }
+        (field.get(service.keyboardViewModel) as com.kingzcheung.xime.rime.T9InputController).onDigitPressed(key)
+    }
+
+    private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+    ).bufferedReader().use { it.readText() }
+
+    private fun findService(view: View): XimeInputMethodService? {
+        var context: Context? = view.context
+        while (context != null) {
+            if (context is XimeInputMethodService) return context
+            context = (context as? ContextWrapper)?.baseContext?.takeUnless { it === context }
+        }
+        if (view is ViewGroup) for (index in 0 until view.childCount) findService(view.getChildAt(index))?.let { return it }
+        return null
+    }
+
+    private companion object { const val TAG = "SpaceAfterTyping" }
+}

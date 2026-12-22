@@ -169,8 +169,10 @@ internal fun rememberImeKeyboardCallbacks(
                 service.feedbackManager.performKeyPressDownEffect(key, view)
                 // 按下就开始算、抬手才显示：反馈先给，再把字母排进引擎先算（只排队，不在主线程算）。
                 service.keyRouter.speculateKeyDown(key)
+                if (key == "space") service.sessionController.onSpaceDown()
             },
             onKeyRelease = { key ->
+                if (key == "space") service.sessionController.onSpaceReleased()
                 service.feedbackManager.hapticFeedback(view, keyUp = true, type = KeyFeedbackType.fromKey(key))
             },
             onCandidateSelect = { index ->
