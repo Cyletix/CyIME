@@ -543,6 +543,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       const auto characters = std::max<std::ptrdiff_t>(1, utf8::unchecked::distance(text.begin(), text.end()));
       return gap > o.t9_display_sentence_margin_ * static_cast<double>(characters);
     };
+    // A sentence read through a tap near a border leads: the best one read as typed comes right behind it, before other
+    // corrected ones, so what was typed right is one place away at most. Not one that hardly says anything (far_behind).
+    if (order.size() > 2 && demoted == order.size() && paths[order[0].first].corrected && paths[order[1].first].corrected) {
+      const auto typed = std::find_if(order.begin() + 2, order.end(),
+                                      [&](const auto& item) { return !paths[item.first].corrected; });
+      if (typed != order.end() && !far_behind(typed->first)) {
+        auto item = *typed;
+        item.second = order[1].second;
+        order.erase(typed);
+        order.insert(order.begin() + 1, item);
+      }
+    }
     set<string> displayed;
 #ifndef T9_ALGO_ONLY_BUILD
     // Sentences the user deleted (long press) are skipped here, so the next best one takes the slot.

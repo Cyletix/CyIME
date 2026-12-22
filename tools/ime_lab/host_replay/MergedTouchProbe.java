@@ -12,7 +12,7 @@ import java.util.List;
  * MODE plain | touch as in TouchProbe. OPTION: session options switched on for the run (cyime_t9_typing_correction).
  * -Dkey.ms=N waits N ms per key like a typist (default 0).
  * Output columns like TouchProbe (touch_sim/score.py, cmp.py read them); the candidates are those after the pause the
- * keyboard refines in, and column 5 is the rank right after the last key.
+ * keyboard refines in, column 6 is the rank right after the last key and column 7 the microseconds the pause took.
  */
 public final class MergedTouchProbe {
   static int rank(String[][] rows, String text) {
@@ -60,11 +60,12 @@ public final class MergedTouchProbe {
         while (state == 1 && (System.nanoTime() - w0) / 1_000_000 < 3000) { Thread.sleep(2); state = e.nativeT9RefinementState(); }
         if (state == 2) e.nativeRefineT9Sentences();
         if (idle && state != 1) e.nativeRefineOmission();
+        long waited = (System.nanoTime() - w0) / 1000;
         String[][] rows = e.nativeInspectCandidates(100);
         StringBuilder top = new StringBuilder();
         for (int i = 0; i < Math.min(10, rows.length); ++i) { if (i > 0) top.append('|'); top.append(rows[i][0].replace('\t', ' ').replace('|', '/')); }
         out.println(String.join("\t", f[0], f[1], f[2], String.valueOf(rank(rows, f[2])), rows.length > 0 ? rows[0][0] : "",
-            String.valueOf(immediate), "", "", "", e.nativeT9ScoringStatus(), top.toString(), String.valueOf(us)));
+            String.valueOf(immediate), String.valueOf(waited), "", "", e.nativeT9ScoringStatus(), top.toString(), String.valueOf(us)));
         if (touch) e.nativeSetTouchCosts("");
       }
     } finally { e.nativeDestroy(); }

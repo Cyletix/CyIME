@@ -415,6 +415,7 @@ class PolicyTranslation : public Translation {
       if (p && (!best_sentence || p->weight() > best_sentence->weight())) best_sentence = p;
     }
     const auto best_ends = best_sentence ? SyllableEnds(best_sentence) : std::vector<size_t>();
+    bool corrected_leads = numeric && Corrected(best_sentence);
     // 26 keys: after the whole-input words, the shorter words that break the input where the first one does come
     // before those that read its syllables another way (2026-11-06, kejishuip: 科技 and 客机 before 科技社会, which
     // reads shui as s + hui, and 科技树, which stops inside shui). Both stay; only their order changes.
@@ -434,9 +435,13 @@ class PolicyTranslation : public Translation {
       // keep competing by existing weights; no text blacklist or external model.
       // A sentence ending in the best sentence's last word stays with it (the T9 decoder shows one such
       // sentence after one ending in a particle: 直播吗, then 遗憾吗).
+      // When the best sentence was read through a tap near the border of two keys (cyime_touch_border), the first one
+      // read as typed stays right behind it, however its syllables end (2026-12-22).
       if (numeric && As<Sentence>(p) && !best_ends.empty() && SyllableEnds(p) != best_ends &&
-          !SameLastWord(p, best_sentence))
-        group = 2;
+          !SameLastWord(p, best_sentence)) {
+        if (corrected_leads && p->end() == end_ && !Corrected(p)) corrected_leads = false;
+        else group = 2;
+      }
       if (group == 1 && !whole_ends.empty()) {
         const auto ends = SyllableEnds(p);
         if (ends.empty() || std::any_of(ends.begin(), ends.end(), [&](size_t e) {
