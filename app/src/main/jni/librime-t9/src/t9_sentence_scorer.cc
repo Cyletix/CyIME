@@ -30,6 +30,11 @@
 namespace rime {
 namespace {
 
+// The last characters of the committed text before the composition, up to `max_chars`, for the sentence model.
+// Punctuation stays in (the model reads a character it does not know as <unk>, as in training): the clause before a
+// comma is the context of the next one. Until 2026-12-22 the context stopped at the first character that is not Han,
+// so after 「，」 the model never saw the text before it (Nova 5736 sentences: with and without context 62.6 / 62.5).
+// A line break still ends it: the line above is another message.
 std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars = 16) {
   if (raw.empty()) return {};
   const std::string text = (raw[0] == '\x1e') ? raw.substr(1) : raw;
@@ -38,11 +43,17 @@ std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars =
   while (chars < max_chars && run != text.begin()) {
     auto at = run;
     const uint32_t c = utf8::prior(at, text.begin());
-    if (!((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007)) break;
+    if (c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029) break;
     run = at;
     ++chars;
   }
-  return std::string(run, text.end());
+  // Nothing but punctuation and spaces is no context.
+  bool han = false;
+  for (auto p = run; p != text.end();) {
+    const uint32_t c = utf8::next(p, text.end());
+    if ((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007) { han = true; break; }
+  }
+  return han ? std::string(run, text.end()) : std::string();
 }
 
 int DebounceMs() {
