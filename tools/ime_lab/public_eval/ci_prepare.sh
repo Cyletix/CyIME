@@ -1,0 +1,22 @@
+#!/bin/bash
+# ci_prepare.sh REPO TOOLS WORK OUT.tar.zst：编 REPO 的主机版引擎，备好用户目录（多一个小鹤双拼）、评测程序和用例，打成一包。
+# REPO 是要量的版本，TOOLS 是带这套评测脚本的版本（量旧版本时两个不同）。
+set -eu
+repo=$(cd "$1" && pwd); tools=$(cd "$2" && pwd); work=$3; out=$4
+mkdir -p "$work"
+bash "$tools/tools/ime_lab/host_replay/cloud_setup.sh" "$repo" "$work" || { cat "$work"/build.err | tail -40; exit 1; }
+rm -rf "$work/tpl4"; cp -a "$work/tpl" "$work/tpl4"; rm -rf "$work/tpl4/build"
+sed -i 's/^    - schema: rime_ice$/    - schema: rime_ice\n    - schema: double_pinyin_flypy/' "$work/tpl4/default.custom.yaml"
+grep -q double_pinyin_flypy "$work/tpl4/default.custom.yaml"
+java=$tools/tools/ime_lab; J=$work/hostcache/dependencies/javac; mkdir -p "$work/evcls"
+"$J" -d "$work/evcls" "$repo/tools/ime_lab/android_replay/RimeEngine.java" "$java/host_replay/T9MixedLearnProbe.java" "$java/public_eval/SentenceEvalProbe.java"
+libs=$(python3 -c "import json; print(':'.join(json.load(open('$work/paths.json')).values()))")
+LC_ALL=C.UTF-8 LD_LIBRARY_PATH="$libs" java -Dfile.encoding=UTF-8 -cp "$work/classes" SeedReplay "${libs%%:*}" "$work/tpl4" deploy > "$work/deploy4.log" 2>&1 || { tail -30 "$work/deploy4.log"; exit 1; }
+pip install -q --break-system-packages pypinyin
+mkdir -p "$work/sdist"
+curl -fsSL -o "$work/sdist/convlab-3.0.1.tar.gz" https://files.pythonhosted.org/packages/source/c/convlab/convlab-3.0.1.tar.gz
+python3 "$java/public_eval/build_set.py" "$work"/sdist/convlab-*.tar.gz "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
+cd "$work"
+engine=$(python3 -c "import json,os; print(os.path.relpath(json.load(open('paths.json'))['engine']))")
+tar -I 'zstd -3 -T0' -cf "$out" paths.json tpl4 models evcls eval "$engine" hostcache/dependencies/onnxruntime-*
+ls -l "$out"

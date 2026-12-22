@@ -28,6 +28,7 @@
 #include <rime/gear/poet.h>
 #include <rime/gear/script_translator.h>
 #include <rime/gear/translator_commons.h>
+#include <sentence_dump.h>
 #include <t9_candidate_pool.h>
 #include <t9_decode_cache.h>
 #include <t9_lookup_trace.h>
@@ -288,6 +289,7 @@ struct T9Path {
   double coverage;
   bool displaced = false;
   bool kv_eligible = false;
+  double end = 0;  // ln P(the sentence ends here), only for sentence_dump.h
 };
 struct T9JointFrame {
   EdgeMap edges;
@@ -402,6 +404,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
              : std::isfinite(neural[0]));
+#if defined(CYIME_T9_WORK_COUNTERS)
+    if (apply && kv)
+      for (size_t j = 0; j < indices.size(); ++j)
+        T9DumpSentence(input, j, paths[indices[j]].sentence.entry().weight, paths[indices[j]].end, neural[j],
+                       paths[indices[j]].sentence);
+#endif
     vector<std::pair<size_t, double>> order;
     for (size_t i = 0; i < paths.size(); ++i)
       order.emplace_back(i, paths[i].sentence.entry().weight + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
@@ -1679,7 +1687,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {
           return (!evidence && part->entry->commit_count > 0) || part->entry->IsPredictiveMatch();
         });
-    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible});
+    const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
+        ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
+    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, end});
     if (paths.size() >= effective_result_budget) break;
   }
   restore(paths);
