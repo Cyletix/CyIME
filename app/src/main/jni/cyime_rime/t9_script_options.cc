@@ -29,6 +29,27 @@ namespace rime {
 T9ScriptOptions::T9ScriptOptions() = default;
 T9ScriptOptions::~T9ScriptOptions() = default;
 
+namespace {
+// The entries of `touch` (NearSearchCorrector::RefreshTouch: "5,412,634;6;?") with a key that costs at most `border`.
+vector<std::pair<size_t, string>> T9BorderTaps(const string& touch, double border) {
+  vector<std::pair<size_t, string>> taps;
+  size_t place = 0;
+  for (size_t from = 0; from < touch.size(); ++place) {
+    const size_t to = std::min(touch.find(';', from), touch.size());
+    string near;
+    for (size_t at = touch.find(',', from); at < to;) {
+      const size_t next = std::min(touch.find(',', at + 1), to);
+      if (next > at + 2 && std::atof(touch.substr(at + 2, next - at - 2).c_str()) / 10.0 <= border)
+        near += touch.substr(at, next - at);
+      at = next;
+    }
+    if (!near.empty()) taps.emplace_back(place, near);
+    from = to + 1;
+  }
+  return taps;
+}
+}  // namespace
+
 void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   // Text committed before the composition, set by the app (RimeEngine.setT9LeftContext);
   // `context` is the engine context parameter added by PinyinSyllableSelection.cmake.
@@ -40,6 +61,13 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   string merged_option;
   if (context && config->GetString("translator/cyime_merged_neighbor_option", &merged_option) && !merged_option.empty())
     t9_neighbors_ += context->get_option(merged_option) ? "\x1f+" : "\x1f-";
+  // With the switch on every touch point changes the reading, whatever the schema (an older one has no border).
+  double border = 0;
+  config->GetDouble("translator/cyime_touch_border", &border);
+  if (context && !merged_option.empty() && context->get_option(merged_option)) border = 99.0;
+  if (context && border > 0) t9_border_taps_ = T9BorderTaps(context->get_property("cyime_touch"), border);
+  config->GetDouble("t9/border_slip_margin", &t9_border_slip_margin_);
+  config->GetDouble("t9/border_slip_ahead", &t9_border_slip_ahead_);
   config->GetBool("t9/joint_decoder", &t9_joint_);
   config->GetBool("t9/decoded_cache", &t9_decoded_cache_);
   config->GetBool("t9/sentence_rescore", &t9_sentence_rescore_);

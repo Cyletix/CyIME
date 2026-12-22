@@ -77,6 +77,30 @@ double TouchSlipAdjustment(const SyllableGraph& graph, const Code& code, size_t 
   return *lined_up ? end->second : 0.0;
 }
 
+// Whether the code reads over the graph from start to target with every correction a key the finger came down near the
+// border of (EdgeProperties::cyime_touch_cost at most 3; near ln 100, where the keyboard caps it, the point no longer
+// tells a slip from a key aimed at wrongly: 那还是推荐您去 gave way to 推荐进去 for a key hit in its middle).
+// Each place is looked at once, as in TouchSlipAdjustment.
+bool ReadsThroughBorderTaps(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
+  std::set<size_t> reached{start};
+  for (const auto syllable : code) {
+    std::set<size_t> next;
+    for (const size_t at : reached) {
+      const auto from = graph.edges.find(at);
+      if (from == graph.edges.end()) continue;
+      for (const auto& to : from->second) {
+        if (to.first > target) continue;
+        const auto spelling = to.second.find(syllable);
+        if (spelling == to.second.end()) continue;
+        const auto& edge = spelling->second;
+        if (!edge.is_correction || (edge.cyime_touch_cost >= 0 && edge.cyime_touch_cost <= 3.0)) next.insert(to.first);
+      }
+    }
+    reached.swap(next);
+  }
+  return reached.count(target) > 0;
+}
+
 // Whether code[depth..] reads over the graph from pos to target without a fuzzy spelling (模糊音), corrections
 // allowed (2026-11-29). A corrected sentence that also needs a fuzzy syllable (aoxianle: 我想了, a for w and xian
 // for xiang) deviates from the letters twice, and the rules below charge it for both.
@@ -780,25 +804,27 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                        near_led->text() == chosen->text() || (typed_led && near_led->text() == typed_led->text())))
         near_led.reset();
     }
+    // What the engine gives the sentence that leads before the corrections are weighed, the neural part left out.
+    double lead_engine = near_choice && near_score > chosen_score ? near_score : chosen_score;
+    auto kv_ok = [&](const an<Sentence>& s) {
+      if (!s || s->fuzzy_spelling()) return false;
+      const auto nchars = utf8::distance(s->text().begin(), s->text().end());
+      const int min_c = std::max(4, kv_opts->min_syllables);
+      if (nchars < min_c || nchars > 36) return false;
+      if (nchars == 4 && s->components().size() < 2) return false;
+      // A sentence with a learned word was kept from the sentence model ("preserves user-learned entries"): with
+      // his dictionary that was 106 of 545 sentences the model could have corrected, and most of the 37 first
+      // choices lost. With t9/learned_evidence_prior the picks are in the score the model's gain is added to.
+      const bool learned_out = !(q.translator && q.translator->learned_evidence());
+      return std::none_of(s->components().begin(), s->components().end(), [&](const DictEntry& w) {
+        return (learned_out && w.commit_count > 0) || w.IsPredictiveMatch();
+      });
+    };
     // All-layout post-pause Neural KV Reranking over clean, exact-typed whole sentences (pool + built).
     // Preserves user-learned entries (commit_count > 0) and never lets fuzzy or typo-corrected readings jump exact ones.
     if (T9RefiningSentences() && kv_opts && !kv_opts->model.empty() && T9UsesKvScorer(kv_opts->model)) {
       const an<Sentence> incumbent = (near_choice && near_score > chosen_score) ? near_choice : chosen;
       const double incumbent_score = (near_choice && near_score > chosen_score) ? near_score : chosen_score;
-      auto kv_ok = [&](const an<Sentence>& s) {
-        if (!s || s->fuzzy_spelling()) return false;
-        const auto nchars = utf8::distance(s->text().begin(), s->text().end());
-        const int min_c = std::max(4, kv_opts->min_syllables);
-        if (nchars < min_c || nchars > 36) return false;
-        if (nchars == 4 && s->components().size() < 2) return false;
-        // A sentence with a learned word was kept from the sentence model ("preserves user-learned entries"): with
-        // his dictionary that was 106 of 545 sentences the model could have corrected, and most of the 37 first
-        // choices lost. With t9/learned_evidence_prior the picks are in the score the model's gain is added to.
-        const bool learned_out = !(q.translator && q.translator->learned_evidence());
-        return std::none_of(s->components().begin(), s->components().end(), [&](const DictEntry& w) {
-          return (learned_out && w.commit_count > 0) || w.IsPredictiveMatch();
-        });
-      };
       if (kv_ok(incumbent) && std::isfinite(incumbent_score)) {
         struct Cand { double eng_score; an<Sentence> sent; bool from_near; };
         vector<Cand> cands;
@@ -853,6 +879,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               // Promote KV winner into near_choice slot so existing incumbent remains runner-up behind it!
               near_choice = cands[win].sent;
               near_score = chosen_score + best_gain + 1e-3;
+              lead_engine = cands[win].eng_score;
               if (incumbent != chosen && incumbent->text() != near_choice->text() && incumbent->text() != chosen->text()) {
                 near_led = incumbent;
               }
@@ -991,6 +1018,43 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         sentences->push_back(fixed);
         sentences->push_back(chosen);
         return;
+      }
+      // 2026-12-22: after a pause the sentence model may still raise a corrected sentence whose every correction is a tap
+      // near the border of the key it reads (ReadsThroughBorderTaps), the margin of each correction paid. Slips the
+      // finger's position says nothing about stay where the rules above leave them.
+      const an<Sentence> lead = near_choice && near_score > chosen_score ? near_choice : chosen;
+      if (T9RefiningSentences() && kv_opts && !kv_opts->model.empty() &&
+          T9UsesKvScorer(kv_opts->model) && kv_ok(lead)) {
+        vector<std::pair<double, an<Sentence>>> slips{{lead == chosen ? chosen_score : lead_engine, lead}};
+        for (const auto& sentence : *sentences) {
+          if (!corrected(sentence) || !kv_ok(sentence) || needs_fuzzy(sentence) ||
+              !ReadsThroughBorderTaps(q.syllables, sentence->code(), sentence->start() - q.start,
+                                      sentence->end() - q.start) ||
+              std::any_of(slips.begin(), slips.end(), [&](const auto& s) { return s.second->text() == sentence->text(); }))
+            continue;
+          slips.emplace_back(total(*sentence) - slip_margin * slips_of(sentence), sentence);
+        }
+        vector<string> texts;
+        for (const auto& s : slips) texts.push_back(s.second->text());
+        vector<double> neural;
+        if (slips.size() > 1 &&
+            T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
+            neural.size() == slips.size() && std::isfinite(neural[0])) {
+          size_t win = 0;
+          double best_gain = kv_opts->margin;
+          for (size_t j = 1; j < slips.size(); ++j) {
+            if (!std::isfinite(neural[j])) continue;
+            const double gain = slips[j].first - slips[0].first + kv_opts->weight * (neural[j] - neural[0]);
+            if (gain > best_gain && T9KeepsLearnedNames(*lead, *slips[j].second, ngram)) { best_gain = gain; win = j; }
+          }
+          if (win) {
+            sentences->clear();
+            sentences->push_back(slips[win].second);
+            sentences->push_back(lead);
+            if (lead != chosen && lead->text() != chosen->text()) sentences->push_back(chosen);
+            return;
+          }
+        }
       }
     }
     if (near_choice && near_score > chosen_score) {

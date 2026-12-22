@@ -361,7 +361,7 @@ class RimeEngine {
     private fun applyTouch(before: String, keycode: Int, entry: String?): String {
         // 进编码的可打印键（字母、隔音符）都记一位，好和引擎的编码对齐；只有字母带落点。
         val costs = if (keycode in 0x21..0x7e) touchTrail.next(before, keycode.toChar(),
-            entry.takeIf { keycode in 'a'.code..'z'.code }) else ""
+            entry.takeIf { keycode in 'a'.code..'z'.code || keycode in 'A'.code..'Z'.code || keycode in '2'.code..'9'.code }) else ""
         if (costs != appliedTouch) {
             nativeSetTouchCosts(costs)
             appliedTouch = costs
@@ -427,17 +427,18 @@ class RimeEngine {
      * 有待撤的右选这些不能先算的情况由原生 T9Processor::SaveSpeculation 自己挡。
      */
     @androidx.annotation.WorkerThread
-    internal fun speculateT9Digit(keycode: Int, schemaId: String, leftContext: String?): Boolean {
+    internal fun speculateT9Digit(keycode: Int, schemaId: String, leftContext: String?, touch: String? = null): Boolean {
         if (!isInitialized || keycode !in '2'.code..'9'.code) return false
         return locked {
             if (!nativeHasSession() || nativeIsMaintaining() || nativeIsAsciiMode() ||
                 nativeGetCurrentSchema() != schemaId || reselectCaret >= 0 || nativeHasPrevPage()) return@locked false
             if (!nativeCanSpeculatePinyinKey(keycode)) return@locked false
+            val touchTag = touchTag(applyTouch(nativeGetInput().orEmpty(), keycode, touch))
             if (nativeGetInput().isNullOrEmpty()) {
                 t9LeftContext = leftContext
                 nativeSetT9LeftContext(leftContext)
-                t9Speculation.begin(keycode, firstKeyTag(T9_SPECULATION_TAG, leftContext))
-            } else t9Speculation.begin(keycode, T9_SPECULATION_TAG)
+                t9Speculation.begin(keycode, firstKeyTag(T9_SPECULATION_TAG, leftContext) + touchTag)
+            } else t9Speculation.begin(keycode, T9_SPECULATION_TAG + touchTag)
         }
     }
 
@@ -1125,6 +1126,12 @@ class RimeEngine {
             if (!nativeHasSession() && !createSession()) return@tryMutating false
             val japanese = !nativeIsAsciiMode() && com.kingzcheung.xime.settings.InputProfiles
                 .describe(nativeGetCurrentSchema().orEmpty()).capabilities.japaneseConversion
+            // 九键选了前半句、剩下的数字重新当成一串：落点跟着去掉前面几个，先交给引擎再换编码。
+            val costs = touchTrail.rebase(input)
+            if (costs != appliedTouch) {
+                nativeSetTouchCosts(costs)
+                appliedTouch = costs
+            }
             nativeSetInput(if (japanese) canonicalJapaneseRomaji(input) else input)
         }
     }
@@ -2163,13 +2170,14 @@ class RimeEngine {
     )
 
     @androidx.annotation.WorkerThread
-    internal fun processQueuedT9KeyAndGetResult(keycode: Int, leftContext: String? = null): T9KeyResult? = locked(keepSpeculation = true) {
+    internal fun processQueuedT9KeyAndGetResult(keycode: Int, leftContext: String? = null, touch: String? = null): T9KeyResult? = locked(keepSpeculation = true) {
         // 九键按下先算（12-08）：同一个数字、中间没人碰过引擎、开始新组合时上文没变，直接交出按下时算好的结果。
         if (!t9Speculation.hasPending) KeySpeculationMeter.noteNotPending(t9Speculation, keycode)
         if (t9Speculation.hasPending && keycode in '2'.code..'9'.code) {
             val first = t9Speculation.pendingBefore.isNullOrEmpty()
+            val touchTag = touchTag(applyTouch(t9Speculation.pendingBefore.orEmpty(), keycode, touch))
             val ready = if (nativeHasSession()) t9Speculation.take(keycode, 0,
-                    if (first) firstKeyTag(T9_SPECULATION_TAG, leftContext) else T9_SPECULATION_TAG)
+                    (if (first) firstKeyTag(T9_SPECULATION_TAG, leftContext) else T9_SPECULATION_TAG) + touchTag)
                 else null.also { t9Speculation.drop() }
             KeySpeculationMeter.outcome.set(if (ready != null) "hit" else "miss")
             if (ready != null) {
@@ -2187,6 +2195,7 @@ class RimeEngine {
             t9LeftContext = leftContext
             nativeSetT9LeftContext(leftContext)
         }
+        if (keycode in '2'.code..'9'.code) applyTouch(nativeGetInput().orEmpty(), keycode, touch)
         val processed = processQueuedT9Key(keycode)
         val undone = if (keycode == 0xff08) nativeT9GetAndConsumeUndoneRightCommitCount() else 0
         if (undone > 0 && t9LeftContext != null) {

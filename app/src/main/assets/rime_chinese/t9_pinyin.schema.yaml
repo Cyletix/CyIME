@@ -76,6 +76,9 @@ t9:
   # 纠错抢了第一（体验→希望、爱到死→产品）；扣 9 时 B 站/短信 2920 句还有 3 句（每人都最好测一次吧→最高的一次吧），
   # 扣 10 时干净集、250 句、2920 句都是 0。开关关着时没有纠出的词，不起作用。
   correction_penalty: -10.0
+  # 按在两个键缝边上的那一下（translator/cyime_touch_border，2026-12-22）按旁边的键读出的句子，停手后重排模型也拿来比；
+  # 照键读的句子排第一时，要比它好 e^8 倍以上才换，打对的不被抢走（云端 2399 句打对的公开对话，数字见 touch_sim/README）。
+  border_slip_margin: 8.0
   # 句尾语气词（与 app/data/sentence_final_particles.txt 同一张表，构建时检查）。2026-11-02「礼貌吗打不出来」：
   # 九键 5462662 只显示一条整句「济南吗」，「礼貌吗」整个候选栏都没有。下面三条只在输入能以语气词结尾时起作用：
   # 1. 前三条整句里有以语气词结尾的，就按 particle_eos_weight 加上“句子在这里结束”的概率排（我们吗 胜过 我们那）；
@@ -314,6 +317,9 @@ translator:
   cyime_neighbor_correction: true
   cyime_merged_key_neighbors: "2:35;3:26;4:57;5:2468;6:359;7:48;8:579;9:68"
   cyime_merged_neighbor_option: cyime_t9_typing_correction
+  # 按在两个键缝边上的那一下（2026-12-22）：上面那个开关关着时，只有落点说明旁边的键同样可能（代价不超过这么多，ln 分）的
+  # 那几下才也按旁边的键读，别的一概不纠。多数句子一下也没有，读法和耗时都和以前一样。
+  cyime_touch_border: 2.5
   cyime_extra_letter_correction: true
   cyime_transposition_correction: true
   cyime_max_word_corrections: 1

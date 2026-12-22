@@ -32,7 +32,10 @@ class LetterGeometry(
         if (spelling != null) {
             val code = group?.let { spelling.codeOfGroup?.invoke(it) } ?: spelling.code(text) ?: return
             val measured = LetterKeyRect(rect.left, rect.top, rect.width, rect.height)
-            if (spellingKeys.put(code, measured) != measured) publish(spelling.encode(spellingKeys))
+            if (spellingKeys.put(code, measured) != measured) {
+                spelling.touchKeys?.publish(spellingKeys)
+                publish(spelling.encode(spellingKeys))
+            }
             return
         }
         val measured = LetterKeyRect(rect.left, rect.top, rect.width, rect.height)
@@ -54,6 +57,12 @@ class LetterGeometry(
         for (letter in letters) if (mergedKeys.put(letter, measured) != measured) changed = true
         if (changed) publishNeighbors()
     }
+
+    /** 这个键按下时落点记在哪个键码下：26 键是字母本身，14 键是整组的键码；不记的给 null。 */
+    fun touchCode(text: String, group: String?): Char? =
+        if (spelling == null) text.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' }
+        else if (spelling.touchKeys == null) null
+        else group?.let { spelling.codeOfGroup?.invoke(it) } ?: spelling.code(text)
 
     private fun publishNeighbors() = publish(encodeLetterNeighbors(if (mergedKeys.isEmpty()) keys else mergedKeys + keys))
 

@@ -19,6 +19,8 @@ import kotlin.math.ln
  *
  * 交给引擎的格式（每个字母一段，用 ; 隔开，顺序和引擎里的编码一一对应）：按到的字母，后面跟「字母 + 代价的十倍取整」，
  * 如 "sa12d34"；"?" = 这个字母没有落点（实体键盘、粘贴、滑行），引擎按邻键表和固定代价。
+ * 一个键几个字母的键盘（12-22，见 [LiveMergedKeys]）用键码：14 键 Q E T … 和 l m，九键 2–9。九键的键码本身是数字，
+ * 前面多一个逗号隔开："5,412,634"。
  */
 object TouchCosts {
     const val SIGMA = 0.26f
@@ -47,11 +49,14 @@ object TouchCosts {
             return maxOf(0f, if (letter in near) -ln(exp(-offset) + wrongKey) else offset)
         }
         val out = StringBuilder().append(typed)
-        keys.entries.asSequence().filter { it.key != typed && it.key in 'a'..'z' }
+        keys.entries.asSequence().filter { it.key != typed }
             .map { it.key to cost(it.key, it.value) }
             .filter { it.second < cap }
             .sortedWith(compareBy({ it.second }, { it.first }))
-            .forEach { (letter, cost) -> out.append(letter).append(minOf(99, Math.round(cost * 10))) }
+            .forEach { (letter, cost) ->
+                if (typed.isDigit()) out.append(',')
+                out.append(letter).append(minOf(99, Math.round(cost * 10)))
+            }
         return out.toString()
     }
 }
@@ -66,11 +71,12 @@ class TouchTrail {
 
     /** [before] 后面接一个 [typed]（落点 [entry]，没有给 null）时交给引擎的整串；全都没有落点时给空串。 */
     fun next(before: String, typed: Char, entry: String?): String {
+        // 只认原样接着打、从后面删过的；中间或前面变过（九键左边点了读音，数字换成字母加隔音符）的，位置已经错开，都不算。
+        val same = input.startsWith(before)
         val kept = ArrayList<String>(before.length + 1)
         for (i in before.indices) {
             val known = entries.getOrNull(i)
-            kept += if (i < input.length && input[i] == before[i] && known != null &&
-                (known == "?" || known[0] == before[i])) known else "?"
+            kept += if (same && known != null && (known == "?" || known[0] == before[i])) known else "?"
         }
         kept += entry?.takeIf { it.isNotEmpty() && it[0] == typed } ?: "?"
         input = before + typed
@@ -79,9 +85,57 @@ class TouchTrail {
         return if (kept.all { it == "?" }) "" else kept.joinToString(";")
     }
 
+    /**
+     * 引擎的编码不是接着打、也不是从后面删，而是整个换成 [now]（九键选了前半句，剩下的数字重新当成一串）时，落点跟着挪，
+     * 返回交给引擎的整串。剩下的正好是原来的后半段就把前面的去掉；分不清是前半段还是后半段（4242 剩 42）就都不要，
+     * 宁可不纠，也不把别的键的落点算到它头上。
+     */
+    fun rebase(now: String): String {
+        val dropped = input.length - now.length
+        val front = input.startsWith(now)
+        val back = input.endsWith(now)
+        when {
+            now == input -> Unit
+            now.isEmpty() || front == back -> clear()
+            else -> {
+                repeat(dropped) { entries.removeAt(if (back) 0 else entries.lastIndex) }
+                input = now
+            }
+        }
+        return if (entries.all { it == "?" }) "" else entries.joinToString(";")
+    }
+
     fun clear() {
         input = ""
         entries.clear()
+    }
+}
+
+/**
+ * 正在显示的 14 键、九键键盘上每个键（按键码）的位置，给按键落点用（12-22）。[codes] 这些键都量到才算数。
+ * 手指的散布是手指的，不随键变宽：两个字母宽的键，横向按半个键距算，和 26 键一个字母的宽度差不多；纵向按行距。
+ */
+class LiveMergedKeys private constructor(private val codes: () -> Set<Char>) {
+    private class Board(val keys: Map<Char, LetterKeyRect>, val pitchX: Float, val pitchY: Float, val near: Map<Char, String>)
+    @Volatile private var board: Board? = null
+
+    fun publish(measured: Map<Char, LetterKeyRect>) {
+        val encoded = encodeKeyNeighbors(measured, codes(), ";")
+        board = if (encoded.isEmpty()) null else Board(measured.toMap(), LiveLetterKeys.pitch(measured.values) / 2,
+            LiveLetterKeys.rowPitch(measured.values), encoded.split(';').associate { it[0] to it.substring(2) })
+    }
+
+    fun clear() { board = null }
+
+    fun touchEntry(code: Char, x: Float, y: Float): String? {
+        val now = board ?: return null
+        return TouchCosts.entry(code, x, y, now.keys, now.pitchX, now.pitchY, now.near[code].orEmpty())
+    }
+
+    companion object {
+        // 用到时才取键码表：FOURTEEN_KEY_NEIGHBORS 反过来引用这里，两边一起初始化时直接取会拿到空的。
+        val fourteen = LiveMergedKeys { FOURTEEN_KEY_CODES }
+        val nine = LiveMergedKeys { NINE_KEY_CODES }
     }
 }
 
@@ -95,16 +149,16 @@ object LiveTouch {
     private val downs = java.util.concurrent.ConcurrentHashMap<Char, Down>()
 
     fun record(letter: Char, x: Float, y: Float) {
-        if (letter in 'a'..'z' && x.isFinite() && y.isFinite()) downs[letter] = Down(x, y, SystemClock.uptimeMillis())
+        if ((letter in 'a'..'z' || letter in 'A'..'Z' || letter in '2'..'9') && x.isFinite() && y.isFinite()) downs[letter] = Down(x, y, SystemClock.uptimeMillis())
     }
 
     /**
      * [letter] 这一键交给引擎的一段（[TouchCosts.entry]），没有落点或键盘没量到时为 null。[use]：这一键已经打出来，落点用掉，
      * 下一键没有自己的落点（读屏点按、分体键盘右边那个 g）时不会拿到它；按下时先算的那一次只看不用掉。
      */
-    fun entryFor(letter: Char, use: Boolean): String? {
+    fun entryFor(letter: Char, use: Boolean, merged: LiveMergedKeys? = null): String? {
         val down = (if (use) downs.remove(letter) else downs[letter]) ?: return null
         if (SystemClock.uptimeMillis() - down.at > MAX_AGE_MS) return null
-        return LiveLetterKeys.touchEntry(letter, down.x, down.y)
+        return if (merged != null) merged.touchEntry(letter, down.x, down.y) else LiveLetterKeys.touchEntry(letter, down.x, down.y)
     }
 }

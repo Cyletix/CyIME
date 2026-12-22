@@ -525,6 +525,9 @@ class T9InputController(
         val traceId = InputLatencyTrace.begin()
         // Read before queuing: the engine uses it only if this digit starts a composition.
         val context = leftContext()
+        // 手指按在键的哪里（12-22）：按在两个键缝边上的，引擎也按旁边的键读；「邻键纠错」关着时没有键位，给 null。
+        val touch = com.kingzcheung.xime.keyboard.LiveTouch.entryFor(digit[0], use = true,
+            com.kingzcheung.xime.keyboard.LiveMergedKeys.nine)
         KeyLatencyProbe.fired("t9")
         enqueueT9Key("t9-digit") { admission, epoch ->
             KeyLatencyProbe.started()
@@ -535,7 +538,7 @@ class T9InputController(
                     return@enqueueT9Key
                 }
                 val transaction = InputLatencyTrace.phase(traceId, "engine-jni-flush") {
-                    rimeEngine.processQueuedT9KeyAndGetResult(code, context)
+                    rimeEngine.processQueuedT9KeyAndGetResult(code, context, touch)
                 }
                 if (transaction == null) InputLatencyTrace.finish(traceId, "engine-unavailable")
                 else refreshOnBackground(traceId, transaction.state, admission, epoch)
