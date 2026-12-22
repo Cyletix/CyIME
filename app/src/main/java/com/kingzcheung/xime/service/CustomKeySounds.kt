@@ -290,7 +290,7 @@ object CustomKeySounds {
                                 }
                                 else -> ((bb.get().toInt() and 0xff) - 128) / 128f
                             }
-                            if (c == 0) c0[f] = v else if (c == 1) c1!![f] = v
+                            if (c == 0) c0[f] = v else if (c == 1 && c1 != null) c1[f] = v
                         }
                     }
                     collector.accept(c0, c1)
@@ -427,7 +427,7 @@ object CustomKeySounds {
                 for (f in 0 until frames) {
                     for (c in 0 until ch) {
                         val v = ordered.float.coerceIn(-1f, 1f)
-                        if (c == 0) c0[f] = v else if (c == 1) c1!![f] = v
+                        if (c == 0) c0[f] = v else if (c == 1 && c1 != null) c1[f] = v
                     }
                 }
                 c0 to c1
@@ -439,7 +439,7 @@ object CustomKeySounds {
                 for (f in 0 until frames) {
                     for (c in 0 until ch) {
                         val v = ((ordered.get().toInt() and 0xff) - 128) / 128f
-                        if (c == 0) c0[f] = v else if (c == 1) c1!![f] = v
+                        if (c == 0) c0[f] = v else if (c == 1 && c1 != null) c1[f] = v
                     }
                 }
                 c0 to c1
@@ -451,7 +451,7 @@ object CustomKeySounds {
                 for (f in 0 until frames) {
                     for (c in 0 until ch) {
                         val v = ordered.short / 32768f
-                        if (c == 0) c0[f] = v else if (c == 1) c1!![f] = v
+                        if (c == 0) c0[f] = v else if (c == 1 && c1 != null) c1[f] = v
                     }
                 }
                 c0 to c1
@@ -480,19 +480,17 @@ object CustomKeySounds {
             if (size + n > buf0.size) {
                 val nextCap = min(MAX_DECODE_FRAMES_AT_44K, max(buf0.size * 2, size + n))
                 buf0 = buf0.copyOf(nextCap)
-                if (buf1 != null) buf1 = buf1!!.copyOf(nextCap)
+                buf1 = buf1?.copyOf(nextCap)
             }
-            if (r1 != null && buf1 == null) {
-                buf1 = FloatArray(buf0.size)
-            }
+            val second = if (r1 == null) null else buf1 ?: FloatArray(buf0.size).also { buf1 = it }
             for (i in 0 until n) {
                 val v0 = r0[i]
                 buf0[size + i] = v0
                 val a0 = abs(v0)
                 if (a0 > peak0) peak0 = a0
-                if (r1 != null && i < r1.size) {
+                if (r1 != null && second != null && i < r1.size) {
                     val v1 = r1[i]
-                    buf1!![size + i] = v1
+                    second[size + i] = v1
                     val a1 = abs(v1)
                     if (a1 > peak1) peak1 = a1
                 }
@@ -520,7 +518,7 @@ object CustomKeySounds {
         private var hasLast = false
 
         fun process(input: FloatArray): FloatArray {
-            if (input.isEmpty()) return FloatArray(0)
+            val lastValue = input.lastOrNull() ?: return FloatArray(0)
             if (inputRate == outputRate) return input
             val step = inputRate.toDouble() / outputRate.toDouble()
             val out = FloatArray(((input.size + 2) / step).toInt().coerceAtLeast(1) + 2)
@@ -528,15 +526,15 @@ object CustomKeySounds {
             while (phase < input.size) {
                 val idx = phase.toInt()
                 val frac = (phase - idx).toFloat()
-                val s0 = if (idx == 0 && hasLast && phase < 0.0) lastSample else input[idx.coerceIn(0, input.lastIndex)]
-                val s1 = input[(idx + 1).coerceIn(0, input.lastIndex)]
+                val s0 = if (idx == 0 && hasLast && phase < 0.0) lastSample else input.getOrElse(idx) { lastValue }
+                val s1 = input.getOrElse(idx + 1) { lastValue }
                 if (outCount < out.size) {
                     out[outCount++] = s0 + (s1 - s0) * frac
                 }
                 phase += step
             }
             phase -= input.size
-            lastSample = input.last()
+            lastSample = lastValue
             hasLast = true
             return if (outCount == out.size) out else out.copyOf(outCount)
         }
@@ -640,21 +638,25 @@ object CustomKeySounds {
         val maxReleaseSpan = (0.115 * TARGET_SR).roundToInt()
         val groups = ArrayList<MutableList<Int>>()
         for (pk in peaks) {
-            if (groups.isEmpty() || pk - groups.last().first() > newStrokeGap) {
-                groups += mutableListOf(pk)
-            } else if (pk - groups.last().first() <= maxReleaseSpan) {
-                groups.last() += pk
+            val group = groups.lastOrNull()
+            val start = group?.firstOrNull()
+            if (group == null || start == null || pk - start > newStrokeGap) {
+                groups.add(mutableListOf(pk))
+            } else if (pk - start <= maxReleaseSpan) {
+                group.add(pk)
             }
         }
 
         // 长录音最末尾 220 ms 内常有手指点屏幕停止录音的触碰声，若前面已有足够击键则剔除
         val tailCutoff = x.size - (0.220 * TARGET_SR).roundToInt()
-        val filtered = if (x.size > 2 * TARGET_SR && groups.count { it.first() < tailCutoff } >= 1) {
-            groups.filter { it.first() < tailCutoff }
-        } else groups
+        val beforeTail = groups.filter { g ->
+            val start = g.firstOrNull()
+            start != null && start < tailCutoff
+        }
+        val filtered = if (x.size > 2 * TARGET_SR && beforeTail.isNotEmpty()) beforeTail else groups
 
-        return filtered.map { g ->
-            val p0 = g.first()
+        return filtered.mapNotNull { g ->
+            val p0 = g.firstOrNull() ?: return@mapNotNull null
             val p1 = if (g.size >= 2) {
                 g.drop(1).maxBy { env[it] }
             } else p0
@@ -813,7 +815,7 @@ object CustomKeySounds {
         if (yk.size <= w) {
             var sum = 0.0
             for (v in yk) sum += v * v
-            return -0.691 + 10.0 * log10(max(sum / yk.size, 1e-12))
+            return -0.691 + 10.0 * log10(max(sum / yk.size.coerceAtLeast(1), 1e-12))
         }
         var sum = 0.0
         for (i in 0 until w) sum += yk[i] * yk[i]
@@ -857,14 +859,14 @@ object CustomKeySounds {
         if (x.isEmpty()) return x
         var sum = 0.0
         for (v in x) sum += v
-        val mean = (sum / x.size).toFloat()
+        val mean = (sum / x.size.coerceAtLeast(1)).toFloat()
         return FloatArray(x.size) { i -> x[i] - mean }
     }
 
     private fun slidingRms(x: FloatArray, win: Int): FloatArray {
         val n = x.size
         if (n == 0) return FloatArray(0)
-        val w = win.coerceIn(1, n)
+        val w = min(win, n).coerceAtLeast(1)
         val prefix = DoubleArray(n + 1)
         for (i in 0 until n) {
             val v = x[i].toDouble()
@@ -883,7 +885,7 @@ object CustomKeySounds {
     private fun smoothBox(x: FloatArray, win: Int): FloatArray {
         val n = x.size
         if (n == 0 || win <= 1) return x
-        val w = win.coerceIn(1, n)
+        val w = min(win, n).coerceAtLeast(1)
         val prefix = DoubleArray(n + 1)
         for (i in 0 until n) prefix[i + 1] = prefix[i] + x[i]
         val half = w / 2
@@ -902,7 +904,7 @@ object CustomKeySounds {
             var minVal = Float.MAX_VALUE
             for (i in 0 until edge) minVal = min(minVal, env[i])
             for (i in env.size - edge until env.size) minVal = min(minVal, env[i])
-            return minVal.coerceIn(5e-5f, 0.01f)
+            return minVal.coerceIn(0.00005f, 0.01f)
         }
         val step = (env.size / 2000).coerceAtLeast(1)
         val sample = ArrayList<Float>(env.size / step + 1)
@@ -912,7 +914,8 @@ object CustomKeySounds {
             i += step
         }
         sample.sort()
-        return sample[(sample.size * 0.20).toInt().coerceIn(0, sample.lastIndex)].coerceIn(5e-5f, 0.02f)
+        val floor = sample.getOrNull((sample.size * 0.20).toInt()) ?: return 1e-4f
+        return floor.coerceIn(0.00005f, 0.02f)
     }
 
     private fun findPeaks(env: FloatArray, minDistance: Int, minHeight: Float): List<Int> {
