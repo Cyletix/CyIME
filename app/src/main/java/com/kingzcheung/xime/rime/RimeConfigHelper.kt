@@ -569,6 +569,7 @@ object RimeConfigHelper {
             // 进共享日志：每次冷启动都走到这里（哈希每次都变）就是「每次开键盘都要等半分钟」。
             FileLogger.w(TAG, "Deployment hash ${if (storedHash.isEmpty()) "missing" else if (currentHash == storedHash) "same, build unusable" else "changed"}" +
                 " damaged=${damaged.size} hashMs=$hashMs changedSince=${changedSinceHash(context)}")
+            val deployStartedAt = System.currentTimeMillis()
             val buildExists = buildDir.exists() && buildDir.listFiles()?.isNotEmpty() == true
             val engine = RimeEngine.getInstance()
             // librime 不报进度：看 build 目录里正在写哪个文件、启用方案的词典写完了几个，报给设置向导。
@@ -620,6 +621,8 @@ object RimeConfigHelper {
                 deployed = engine.deploy()
                 usable = deployed && deploymentUsable(context)
             }
+            // 有的方案没编成也写：编好的那些照样要用。
+            flushBuildArtifacts(buildDir, deployStartedAt - 1000L)
             if (usable) {
                 storeDeploymentHash(context, currentHash, parts)
                 SettingsPreferences.setDeploymentDone(context, true)
@@ -763,7 +766,9 @@ object RimeConfigHelper {
         val expectedMagic = when {
             file.name.endsWith(".prism.bin") -> "Rime::Prism/"
             file.name.endsWith(".table.bin") -> "Rime::Table/"
-            // 未知类型（如 reverse.bin、日志）不判损坏，避免误删触发部署循环
+            // 反查表没有固定文件头，只查末尾。
+            file.name.endsWith(".reverse.bin") -> ""
+            // 未知类型（如日志）不判损坏，避免误删触发部署循环
             else -> return false
         }
         if (!file.isFile || file.length() == 0L) return true
@@ -778,10 +783,36 @@ object RimeConfigHelper {
                     read += n
                 }
                 !String(head, Charsets.US_ASCII).startsWith(expectedMagic)
-            }
+            } || endsInUnwrittenBlock(file)
         } catch (_: IOException) {
             // 读不了不臆断损坏，交由 librime 运行时自检兜底
             false
+        }
+    }
+
+    /**
+     * 断电时长度已经记下、内容没落盘，后半截读出来全是 0：文件头还对，打「你好」出来的却是乱的
+     * （升级检查 12-22 的「音节表后一半没落盘」）。这三种文件末尾都是字符串表，正常最多十几个 0。
+     */
+    private fun endsInUnwrittenBlock(file: File): Boolean = java.io.RandomAccessFile(file, "r").use { input ->
+        if (input.length() < UNWRITTEN_TAIL) return false
+        val tail = ByteArray(UNWRITTEN_TAIL)
+        input.seek(input.length() - tail.size)
+        input.readFully(tail)
+        tail.all { it == 0.toByte() }
+    }
+
+    private const val UNWRITTEN_TAIL = 64
+
+    /**
+     * 编好的词库马上写进闪存。librime 用内存映射写，不催的话系统过半分钟才落盘，这时断电、强制重启就留下上面那种文件。
+     * 放在后台线程：六七十兆要写零点几秒，不让键盘等它；写不成也不影响这次打字。
+     */
+    private fun flushBuildArtifacts(buildDir: File, since: Long) {
+        kotlin.concurrent.thread(name = "rime-build-sync", isDaemon = true) {
+            buildDir.listFiles().orEmpty().filter { it.isFile && it.lastModified() >= since }.forEach { file ->
+                runCatching { java.io.FileInputStream(file).use { it.fd.sync() } }
+            }
         }
     }
 
