@@ -101,9 +101,10 @@ internal fun OcrCameraPanel(
         liveText = ""; capturing = false; loadingImage = true
         try {
             galleryImage = withContext(Dispatchers.IO) { loadOcrGalleryImage(context, uri) }
+            OcrGallerySelection.unreadSince = null
             message = "移动或缩放图片，将文字放入中间框"
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { message = "无法读取图片，请重新选择" }
+        catch (_: Exception) { OcrGallerySelection.unreadSince = null; message = "无法读取图片，请重新选择" }
         finally { loadingImage = false }
     }
     val frameSize = remember { AtomicReference(IntSize.Zero) }
