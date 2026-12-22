@@ -5,6 +5,8 @@
   学歪了回得来   同一组按键把第二个词连选 1 / 10 / 30 / 100 次，再反过来选原来的首选，几次回到第一
   选错一次       选错一次首选变不变
   常用的顶不掉   首选连选 40 次以后，选别的 2 次，首选变不变
+  连着打         在一个输入框里连着打（每次上屏的词留在光标前）：选偏 30 次、选回来以后再选错一次，反选一次回不回来；
+                 同样两个字后面把一个词动手选两次、或者整句教两句，整句打另一句对不对，别的字后面的句子变不变
   换一句也对     （给了句子集才量）同一处错在几句话里各纠正一次，没教过的句子对了多少；
                  对照句（同音对手本来对的）和普通句被带坏多少；直接上屏一遍后普通句变了多少
 
@@ -36,6 +38,15 @@ READINGS = [("shijie", "师姐"), ("yiyi", "异议"), ("quanli", "权力"), ("sh
 PICKS = (1, 10, 30, 100)
 MAX_BACK = 45           # 反选最多试这么多次
 HABIT = (40, 2)         # 首选连选 40 次，再选别的 2 次
+BOX_BACK = 10           # 连着打：选偏 30 次以后反选这么多次，再选错一次
+BOX_SEEN = 12           # 光标前给引擎看的字数
+# 连着打的句子：光标前是这两句（都以「这个」结尾）时各把那个词选一次，再整句打第三句；别的字后面的一句作对照
+# （应该还是原来的首选）。教的时候是在候选栏里动手选的词，不是照首选上屏（照首选上屏只算 0.1 次）。
+PLACE_TEACH = ("他说这个", "你看这个")
+# 整句教：这两句整句打出来、把带那个词的一句选上屏（平板上就是这么教的），再量第三句。
+PLACE_SENTENCES = (("niyouzhege", "你有这个"), ("tayouzhege", "他有这个"))
+PLACE_SAME = ("womenmeiyouzhege", "我们没有这个")
+PLACE_OTHER = ("dajiadoushuo", "大家都说")
 _K14 = "qwQerEtyTuiUopOasAdfDghGjkJzxZcvCbnB"
 LAYOUTS = {
     "26键": ("rime_ice", lambda s: s),
@@ -94,6 +105,80 @@ def comeback_scripts(layout: str, scan: Path) -> dict[str, list[str]]:
         lines += [f"R\t{HABIT[0]}\t{k}\t{first}", f"R\t{HABIT[1]}\t{k}\t{low}", f"M\thabit.{py}.0\t{k}\t{first}"]
     scripts["habit"] = lines
     return scripts
+
+
+def place_scripts(layout: str, scan: Path) -> dict[str, list[str]]:
+    """连着打：光标前的字跟着上屏的词走（真机上的输入框就是这样，2026-12-22 平板上九键在这里学歪了回不来）。"""
+    keys = LAYOUTS[layout][1]
+    fresh = {}
+    for c in rows(scan):
+        if c[0] == "M" and c[1].startswith("scan."):
+            fresh[c[1][5:]] = (c[5].split(" | ")[0], c[4])
+    use = [(py, low, fresh[py][0]) for py, low in READINGS
+           if py in fresh and fresh[py][0] != low and fresh[py][1] not in ("0", "1")]
+    lines = []
+    for py, low, first in use:
+        k, box = keys(py), ""
+
+        def pick(word):
+            nonlocal box
+            lines.extend([f"C\t{box[-BOX_SEEN:]}", f"T\t{k}\t{word}"])
+            box += word
+
+        def measure(tag):
+            lines.extend([f"C\t{box[-BOX_SEEN:]}", f"M\t{tag}.{py}\t{k}\t{first}"])
+
+        for _ in range(30):
+            pick(low)
+        for _ in range(BOX_BACK):
+            pick(first)
+        measure("box.back")
+        pick(low)
+        pick(first)
+        measure("box.again")
+    scripts = {"box": lines}
+    lines = []  # 另起一份用户目录：上面选过的次数不带过来
+    for py, low, first in use:
+        same = f"M\t%s.{py}\t{keys(PLACE_SAME[0] + py)}\t{PLACE_SAME[1]}{low}"
+        other = f"M\t%s.{py}\t{keys(PLACE_OTHER[0] + py)}\t{PLACE_OTHER[1]}{first}"
+        lines += ["C\t", same % "two.same0", "C\t", other % "two.other0"]
+        for teach in PLACE_TEACH:
+            lines += [f"C\t{teach}", f"T\t{keys(py)}\t{low}"]
+        lines += ["C\t", same % "two.same2", "C\t", other % "two.other2"]
+    scripts["two"] = lines
+    lines = []
+    for py, low, first in use:
+        same = f"M\t%s.{py}\t{keys(PLACE_SAME[0] + py)}\t{PLACE_SAME[1]}{low}"
+        other = f"M\t%s.{py}\t{keys(PLACE_OTHER[0] + py)}\t{PLACE_OTHER[1]}{first}"
+        lines += ["C\t", same % "sent.same0", "C\t", other % "sent.other0"]
+        for teach_py, teach in PLACE_SENTENCES:
+            lines += ["C\t", f"T\t{keys(teach_py + py)}\t{teach}{low}"]
+        lines += ["C\t", same % "sent.same2", "C\t", other % "sent.other2"]
+    scripts["sent"] = lines
+    return scripts
+
+
+def summarize_place(out: Path, tag: str) -> dict:
+    seen = collections.defaultdict(dict)
+    for name in ("box", "two", "sent"):
+        for c in rows(out / f"{tag}-{name}.tsv"):
+            if c[0] == "M":
+                test, stage, py = c[1].split(".")
+                seen[f"{test}.{stage}"][py] = c[4] == "1"
+    box, two = seen["box.back"], seen["two.same0"]
+    return {
+        "readings": len(box),
+        # 选偏 30 次以后反选 BOX_BACK 次：回到第一的；再选错一次、反选一次：回到第一的
+        "back": sum(box.values()), "againBack": sum(seen["box.again"].values()),
+        # 同样两个字后面选两次：第三句对的（教之前 / 之后）；别的字后面那句还是原来首选的（教之前 / 之后）
+        "sameBefore": sum(two.values()), "sameAfter": sum(seen["two.same2"].values()),
+        "otherBefore": sum(seen["two.other0"].values()), "otherAfter": sum(seen["two.other2"].values()),
+        "otherBroken": sum(1 for py, ok in seen["two.other0"].items() if ok and not seen["two.other2"].get(py)),
+        # 整句教两句（同样两个字后面）：第三句对的（教之前 / 之后）；别的字后面那句被带坏的
+        "sentenceBefore": sum(seen["sent.same0"].values()), "sentenceAfter": sum(seen["sent.same2"].values()),
+        "sentenceOtherBroken": sum(1 for py, ok in seen["sent.other0"].items()
+                                   if ok and not seen["sent.other2"].get(py)),
+    }
 
 
 def transfer_scripts(layout: str, group_set: dict, cases: dict, shards: int) -> dict[str, list[str]]:
@@ -157,6 +242,8 @@ def summarize(out: Path, group_set: dict | None, cases: dict | None) -> dict:
                 "min": min(came) if came else 0, "max": max(came) if came else 0}
         habit = [c[4] != "1" for c in rows(out / f"{tag}-habit.tsv") if c[0] == "M"]
         entry["habit"] = {"readings": len(habit), "flipped": sum(habit)}
+        if all((out / f"{tag}-{name}.tsv").exists() for name in ("box", "two", "sent")):
+            entry["place"] = summarize_place(out, tag)
         if group_set and (out / f"{tag}-xfer0.tsv").exists():
             entry.update(summarize_transfer(out, tag, group_set, cases))
         result["layouts"][layout] = entry
@@ -262,6 +349,7 @@ def main(argv=None) -> int:
             jobs = []
             for layout, scan in scans.items():
                 scripts = comeback_scripts(layout, scan.result())
+                scripts.update(place_scripts(layout, scan.result()))
                 if group_set:
                     scripts.update(transfer_scripts(layout, group_set, cases, args.shards))
                 jobs += [pool.submit(run_script, args, layout, f"{short[layout]}-{name}", lines)
@@ -274,6 +362,13 @@ def main(argv=None) -> int:
         back = "；".join(f"选偏 {n} 次：{c['flipped']}/{c['readings']} 个读音翻了，反选 {c['min']}–{c['max']} 次回来"
                         + (f"，{c['notBack']} 个没回来" if c["notBack"] else "") for n, c in entry["comeback"].items())
         print(f"[学习效果] {layout}：{back}；常用的被顶掉 {entry['habit']['flipped']}/{entry['habit']['readings']}")
+        if "place" in entry:
+            at = entry["place"]
+            print(f"  连着打：选偏 30 次后反选 {BOX_BACK} 次回来 {at['back']}/{at['readings']}；再选错一次、"
+                  f"反选一次回来 {at['againBack']}/{at['readings']}；同样两个字后面选两次，另一句对 "
+                  f"{at['sameBefore']} -> {at['sameAfter']}/{at['readings']}，别的字后面的句子坏 {at['otherBroken']}；"
+                  f"整句教两句，第三句对 {at['sentenceBefore']} -> {at['sentenceAfter']}/{at['readings']}，"
+                  f"别的字后面的句子坏 {at['sentenceOtherBroken']}")
         if "transfer" in entry:
             k3 = entry["transfer"]["k3"]
             print(f"  换一句（教 3 句后）：{k3['hold'][0]}/{k3['hold'][1]}，对照句坏 {k3['counterBroken']} 好 "

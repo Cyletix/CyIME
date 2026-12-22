@@ -567,7 +567,99 @@ data class CornerSettings(
     val vacantSlideTaps: Boolean = false,
     /** 只在键盘上用的那份里有：被 [forSlideKeyboard] 按当前键盘改掉之前存着的三项，存盘时写回它们。 */
     val slideStored: StoredCornerFields? = null,
+    /** 单独设置过的布局（12-18 他要的「单独设置此布局」），键是 [gestureLayoutKey]。没有的布局照它那一类的设置走。 */
+    val layouts: Map<String, LayoutGestures> = emptyMap(),
 )
+
+/**
+ * 某个具体布局自己的「键上手势」和「角标输入方式」（12-18）：整份单独存，和它那一类的设置互不影响。
+ * [keyboard] 是存的时候它归哪一类；布局后来改了样子、归了别的类，这一份就不算数，照新的那一类走。
+ * 没单独设置的布局不存，切布局时才查一次（[forSlideKeyboard]），按键代码不碰。
+ */
+data class LayoutGestures(val keyboard: SlideKeyboard, val slides: SlideSet, val mode: CornerMode) {
+    companion object {
+        /** 存全部单独设置的那一个键；每个布局一行：布局、类、手势、角标方式，用 Tab 隔开。没有就是空串。 */
+        const val KEY = "key_gesture_layouts"
+
+        fun encode(layouts: Map<String, LayoutGestures>): String = layouts.toSortedMap().entries.joinToString("\n") { (key, own) ->
+            listOf(key, own.keyboard.name, own.slides.encode(), own.mode.name).joinToString("\t")
+        }
+
+        /** 认不出的行（别的版本写的）跳过，那个布局照它那一类走。 */
+        fun decode(raw: String?): Map<String, LayoutGestures> =
+            raw.orEmpty().lines().mapNotNull(::decodeLine).toMap()
+
+        /** 备份校验用：每一行都认得。 */
+        fun isValidStored(raw: String): Boolean = raw.isEmpty() || raw.lines().all { decodeLine(it) != null }
+
+        private fun decodeLine(line: String): Pair<String, LayoutGestures>? {
+            val parts = line.split('\t')
+            if (parts.size != 4 || !parts[0].matches(LAYOUT_KEY)) return null
+            val keyboard = SlideKeyboard.entries.firstOrNull { it.name == parts[1] } ?: return null
+            val slides = decodeSlideSet(parts[2])?.takeIf(keyboard::legal) ?: return null
+            return parts[0] to LayoutGestures(keyboard, slides, CornerMode.fromName(parts[3]) ?: return null)
+        }
+
+        private val LAYOUT_KEY = Regex("[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+")
+    }
+}
+
+/** 单独设置按「语言/布局」记：同一个布局上的全拼、双拼是同一份，14、17、18 键各是各的。 */
+val InputProfile.gestureLayoutKey: String get() = "${language.id}/${layout.id}"
+
+/** 英文键盘现在用的排列（26 键或自己选的）。 */
+internal fun englishGestureLayoutKey(): String = InputProfiles.current(InputModes.ENGLISH).gestureLayoutKey
+
+/** [layoutKey] 这个布局单独设置的那份；没单独设置、或已不归 [keyboard] 这一类时是 null。 */
+fun KeyboardInputPreferences.ownGestures(keyboard: SlideKeyboard, layoutKey: String?): LayoutGestures? =
+    layoutKey?.let { cornerSettings.layouts[it] }?.takeIf { it.keyboard == keyboard }
+
+private fun KeyboardInputPreferences.withLayouts(layouts: Map<String, LayoutGestures>): KeyboardInputPreferences =
+    copy(cornerSettings = cornerSettings.copy(layouts = layouts))
+
+/** 「单独设置此布局」：把它现在跟着的那一类的设置抄一份给它，之后各改各的。 */
+fun KeyboardInputPreferences.withOwnGestures(keyboard: SlideKeyboard, layoutKey: String): KeyboardInputPreferences =
+    if (ownGestures(keyboard, layoutKey) != null) this
+    else withLayouts(cornerSettings.layouts + (layoutKey to LayoutGestures(keyboard, keySlides[keyboard], cornerModes[keyboard])))
+
+/** 「恢复默认」：只删这个布局单独设置的手势和角标方式，重新跟着它那一类；自定义的角标符号、按键动作不动。 */
+fun KeyboardInputPreferences.withoutOwnGestures(layoutKey: String): KeyboardInputPreferences =
+    withLayouts(cornerSettings.layouts - layoutKey)
+
+/**
+ * 看 [layoutKey] 这个布局时的样子：它单独设置过，就把那份当成 [keyboard] 这一类的。只拿来画、拿来判断，不能存
+ * （存了会写到整个一类上）；要改走 [editGestures]。
+ */
+fun KeyboardInputPreferences.viewedAs(keyboard: SlideKeyboard, layoutKey: String?): KeyboardInputPreferences {
+    val own = ownGestures(keyboard, layoutKey) ?: return this
+    return copy(keySlides = keySlides.set(keyboard, own.slides), cornerSettings = cornerSettings.copy(modes = cornerModes.set(keyboard, own.mode)))
+        .withLegacyFromSlides()
+}
+
+/**
+ * 在 [layoutKey] 这个布局上改手势或角标方式：它单独设置过就只改它那份，否则改整个一类（工具栏开关、设置页都走这里）。
+ * [edit] 用 [toggleKeySlide]、[withCornerMode]，只看 [keyboard] 这一类。
+ */
+fun KeyboardInputPreferences.editGestures(
+    keyboard: SlideKeyboard,
+    layoutKey: String?,
+    edit: KeyboardInputPreferences.() -> KeyboardInputPreferences,
+): KeyboardInputPreferences {
+    if (layoutKey == null || ownGestures(keyboard, layoutKey) == null) return edit()
+    val next = viewedAs(keyboard, layoutKey).edit()
+    return withLayouts(cornerSettings.layouts + (layoutKey to LayoutGestures(keyboard, next.keySlides[keyboard], next.cornerModes[keyboard])))
+}
+
+/** 「所有键盘一起开、一起关」的总开关：四类和单独设置过的布局都改，不然关了还有布局开着。 */
+fun KeyboardInputPreferences.toggleKeySlideEverywhere(slide: KeySlide, on: Boolean): KeyboardInputPreferences {
+    val types = SlideKeyboard.entries.filter { slide in it.features }.fold(this) { acc, kb -> acc.toggleKeySlide(kb, slide, on) }
+    return cornerSettings.layouts.filterValues { slide in it.keyboard.features }
+        .entries.fold(types) { acc, (key, own) -> acc.editGestures(own.keyboard, key) { toggleKeySlide(own.keyboard, slide, on) } }
+}
+
+/** 有没有哪类键盘、哪个单独设置过的布局开着它。 */
+fun KeyboardInputPreferences.anyKeySlide(slide: KeySlide): Boolean =
+    keySlides.any(slide) || cornerSettings.layouts.values.any { slide in it.slides }
 
 /**
  * 键盘上用的那一份：只留 [keyboard] 这类键盘开着的那几样，其余滑动开关全关；角标照这个键盘的「输入角标」和 [CornerMode]：
@@ -578,14 +670,19 @@ data class CornerSettings(
  * 开着角标又开着光标时上下滑归角标、左右横扫归光标。null（数字、符号页、笔画、注音、假名……）时所有键上滑动功能都关，
  * 只有移光标例外：这些页没有自己的开关，[pageCursor] 时跟着别的键盘，任一键盘开了就能滑（用户 10-31；1.16.12 按键盘分开时
  * 漏了，笔画、数字页滑不动光标，#1198）。假名九键左右滑就是打字，不能给。角标照 [KeyboardInputPreferences.otherPagesCorners] 和存着的方式。按键代码只读这一份，换键盘自动换规则。
+ * [profile] 是屏幕上的布局：它单独设置过（[ownGestures]）就用它自己那份，没有就用这一类的。
+ * 存着的 [KeyboardInputPreferences.keySlides]、[KeyboardInputPreferences.cornerModes] 不动，拿这一份存盘也不会写到别的布局上。
  */
-fun KeyboardInputPreferences.forSlideKeyboard(keyboard: SlideKeyboard?, pageCursor: Boolean = false): KeyboardInputPreferences {
-    val slides = keyboard?.let { keySlides[it] }
+fun KeyboardInputPreferences.forSlideKeyboard(keyboard: SlideKeyboard?, profile: InputProfile? = null,
+    pageCursor: Boolean = false): KeyboardInputPreferences {
+    val own = if (keyboard == null || profile == null || cornerSettings.layouts.isEmpty()) null
+        else ownGestures(keyboard, profile.gestureLayoutKey)
+    val slides = own?.slides ?: keyboard?.let { keySlides[it] }
     fun on(slide: KeySlide) = slides != null && slide in slides
     val keepCursorSpace = if (cursorGesture == CursorGestureMode.KEYBOARD)
         (if (spaceHold == SpaceHoldAction.CURSOR) CursorGestureMode.SPACE else CursorGestureMode.NONE) else cursorGesture
     val stored = slideStored ?: StoredCornerFields(cornerSymbolInput, symbolInputMode, letterLongPressMenu)
-    val mode = keyboard?.let { cornerModes[it] }
+    val mode = own?.mode ?: keyboard?.let { cornerModes[it] }
     val corner = if (keyboard == null) otherPagesCorners else on(KeySlide.CORNER)
     return copy(
         glideTyping = on(KeySlide.GLIDE) && keyboard == SlideKeyboard.OTHER_LETTERS,
@@ -597,6 +694,8 @@ fun KeyboardInputPreferences.forSlideKeyboard(keyboard: SlideKeyboard?, pageCurs
         keyboardHandwriting = on(KeySlide.HANDWRITING),
         cursorGesture = if (on(KeySlide.CURSOR) ||
             keyboard == null && pageCursor && cursorGesture == CursorGestureMode.KEYBOARD) CursorGestureMode.KEYBOARD else keepCursorSpace,
+        // 只有这个布局开着移光标时，长按空格那一项还记在 cursorGesture=SPACE 里：改成 KEYBOARD 前先挪到 spaceHold（同 withLegacyFromSlides）。
+        spaceHold = if (on(KeySlide.CURSOR) && cursorGesture == CursorGestureMode.SPACE) SpaceHoldAction.CURSOR else spaceHold,
         cornerSymbolInput = corner,
         symbolInputMode = when (mode) {
             null -> stored.symbolInputMode

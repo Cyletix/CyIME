@@ -213,15 +213,18 @@ class RelaySync(
 
     suspend fun poll(): RelayItem? {
         var newest: RelayItem? = null
+        // 全部读完才记「看过」：读到一半键盘收起会取消，先记的话已读到的那条就丢了，文件不变也不会再读。
+        val read = HashMap<String, String>()
         for (entry in store.list()) {
             if (entry.deviceId.equals(deviceId, ignoreCase = true) || entry.length > RelayEnvelope.MAX_FILE_BYTES) continue
             if (versions[entry.deviceId] == entry.version) continue
             val file = store.get(entry.deviceId)
-            versions[entry.deviceId] = entry.version
+            read[entry.deviceId] = entry.version
             if (file == null) continue
             val item = RelayEnvelope.open(key, groupId, entry.deviceId, file) ?: continue
             if (item.stamp > seen && (newest == null || item.stamp > newest.stamp)) newest = item
         }
+        versions += read
         newest?.let { seen = it.stamp }
         return newest
     }

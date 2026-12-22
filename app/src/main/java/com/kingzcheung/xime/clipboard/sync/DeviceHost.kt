@@ -448,6 +448,7 @@ object DeviceHost {
     private fun route(method: String, path: String, headers: Map<String, String>, body: ByteArray, remote: String): Response {
         if (method == "POST" && path == "/api/pair") return pair(body)
         val device = authorize(headers["authorization"]) ?: return Response(401)
+        scope.launch(Dispatchers.Main) { WindowsDevices.heardFrom(device.clientId, remote) }
         return when {
             method == "GET" && path == "/api/status" -> {
                 // What this device holds for the caller, so it registers again only when that changed.
@@ -500,10 +501,15 @@ object DeviceHost {
                 if (incoming.size > MAX_TEXT) return Response(413)
                 val stamp = WindowsPairingProtocol.stamp(payload)
                 // 只收比手头新的；旧的不写，照样回“收到了”，对方也就不再重试。
-                runBlocking(Dispatchers.Main) {
-                    if (ClipboardClock.accept(incoming.hash, stamp))
-                        ClipboardManager.getInstance(context).copyReceivedToSystemClipboard(incoming.text)
+                // 系统这会儿不让写：答 503，对方过一会儿再推；答 400 它就不再试了。
+                val written = runCatching {
+                    runBlocking(Dispatchers.Main) {
+                        ClipboardClock.receive(incoming.hash, stamp) {
+                            ClipboardManager.getInstance(context).copyReceivedToSystemClipboard(incoming.text)
+                        }
+                    }
                 }
+                if (written.isFailure) return Response(503)
                 Response(200, json(incoming, ClipboardClock.stampOf(incoming.hash) ?: stamp), incoming.hash)
             }
             // 已配对设备发来的短信验证码：写进剪贴板标成验证码（不进历史、不转发），到时清掉。

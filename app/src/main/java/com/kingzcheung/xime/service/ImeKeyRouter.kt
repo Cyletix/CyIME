@@ -1767,6 +1767,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         // 空串会越界崩溃（2026-09-14 真机实证：滑动手势 commit 值为空时触发）。
         if (key.isEmpty()) return
         val admission = service.inputReadiness.ticket() ?: return
+        // 这一下是不是锁着大写打的：要在主线程、键盘把单次 Shift 放掉之前读（下面的按键命令可能晚一点才跑）。
+        val capsLocked = hardwareEvent?.isCapsLockOn
+            ?: (service.keyboardViewModel.shiftMode.value == com.kingzcheung.xime.viewmodel.ShiftMode.CAPS)
         // 笔画筛选后空格上屏所见首选（#991）。和退格的 onConsumeStrokeDelete 一样在提交命令前问一下键盘。
         if (key == "space" && hardwareEvent == null && service.keyboardCallbacks?.onStrokeFilterSpace?.invoke() == true) return
         if (key != "delete" && service.candidateState.value.isDeletionRecovery) dismissDeletionRecovery()
@@ -2787,8 +2790,14 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             // Transformer、KFC 由英文词库和自动大写给出），已打的拼音不被顶上屏。
                             // 实体键盘的 Caps Lock 键本身不一样：按下那一下先把已打的拼音原样上屏（照电脑上的习惯，
                             // 见 onKeyDown），之后锁着大写打的字母才从这里进组字。
+                            // 中文全拼、双拼里大写字母并进拼音，是为了打着拼音接 DNA 这类大写（zuogeDNAjiance）、锁着大写打缩写。
+                            // 没在打拼音时按一下 Shift 打的大写字母直接上屏，和其他方案一样，不用再去候选栏点（12-20 群友录屏）。
+                            // 英文单词方案和字母表里有大写的第三方方案（大写是编码）照旧进组字。
                             val capitalsInRime = isShiftedChinese && !mergedKey && service.t9PartialSegments.isEmpty() &&
-                                (state.typesEnglishCapitals() || externalCapitalInRime(char[0]))
+                                (state.currentSchemaId == com.kingzcheung.xime.settings.InputModes.ENGLISH_WORDS ||
+                                    externalCapitalInRime(char[0]) ||
+                                    state.composesEnglishInChinese() &&
+                                    (capsLocked || service.rimeEngine.readQueuedInput()?.isNotEmpty() == true))
                             // 其余方案（如 14 键的大写代表合并键）不能把大写当英文编码：已打的字母按原样连同大写字母上屏，
                             // 不丢弃拼音（与桌面端“整串按原样处理”一致）。
                             if (isShiftedChinese && !capitalsInRime && (service.rimeEngine.readQueuedInput()?.isNotEmpty() == true ||

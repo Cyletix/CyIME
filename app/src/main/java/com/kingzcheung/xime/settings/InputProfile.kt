@@ -56,6 +56,12 @@ data class InputLayout(val id: String, val displayName: String, val kind: Layout
         val HANDWRITING = InputLayout("handwriting", "手写板", LayoutKind.HANDWRITING)
         val NUMBER = InputLayout("number", "数字键盘", LayoutKind.NUMBER)
         val ZHUYIN = InputLayout("zhuyin", "大千", LayoutKind.ZHUYIN)
+
+        /** 自带的 14、17、18 键（设置页「合并键」下面按这个顺序分开设）。 */
+        val BUILTIN_MERGED = listOf(MERGED14, InputLayout("qwerty_17", "17键", LayoutKind.MERGED),
+            InputLayout("qwerty_18", "18键", LayoutKind.MERGED))
+        /** 「按键与手势」前三格自己管的布局：26 键、九键、自带的合并键；其余的都在「更多」里。 */
+        val GESTURE_FRONT = listOf(QWERTY, T9) + BUILTIN_MERGED
     }
 }
 
