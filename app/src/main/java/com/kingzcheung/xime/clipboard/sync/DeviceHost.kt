@@ -378,8 +378,9 @@ object DeviceHost {
             closed = { socket.isClosed },
             onClient = { client ->
                 scope.launch {
-                    client.use {
-                        runCatching {
+                    // runCatching 在最外面：对方断线后关连接本身也会报错。
+                    runCatching {
+                        client.use {
                             it.soTimeout = 5_000
                             it.startHandshake()
                             serve(it.inputStream, it.outputStream, it.inetAddress?.hostAddress.orEmpty())

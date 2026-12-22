@@ -174,14 +174,23 @@ internal fun ConnectedClipboardBoard(
         onDispose { manager.resetHistoryWindow() }
     }
     var searchResults by remember { mutableStateOf<List<ClipboardItem>?>(null) }
+    // 库读不出来时当作没搜到；抛出去键盘会退出。
+    suspend fun found(search: suspend () -> List<ClipboardItem>): List<ClipboardItem> = try {
+        search()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        com.kingzcheung.xime.util.FileLogger.e("Clipboard", "Search failed", e)
+        emptyList()
+    }
     LaunchedEffect(boardQuery, liveQuery, textItems) {
         if (liveQuery != null) {
             if (!liveQuery.isBlank) kotlinx.coroutines.delay(120) // Typing a word does not query per key.
-            searchResults = if (liveQuery.isBlank) null else manager.search(liveQuery)
+            searchResults = if (liveQuery.isBlank) null else found { manager.search(liveQuery) }
             return@LaunchedEffect
         }
         if (boardQuery.isNotBlank()) kotlinx.coroutines.delay(120) // Typing a word does not query per key.
-        searchResults = if (boardQuery.isBlank()) null else manager.search(boardQuery)
+        searchResults = if (boardQuery.isBlank()) null else found { manager.search(boardQuery) }
     }
     DisposableEffect(manager) { onDispose { if (!keepQueryOnDispose) manager.boardQuery.value = "" } }
     val shownText = searchResults ?: textItems

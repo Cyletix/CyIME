@@ -91,6 +91,8 @@ fun ClipboardRelayPanel(onOpenWebDav: () -> Unit = {}) {
                                 editing = false; code = ""
                             } catch (e: IllegalArgumentException) { error = e.message }
                             catch (e: RelayFailure) { error = e.message }
+                            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (e: Exception) { error = "没有保存成功，请重试" }
                             finally { saving = false }
                         }
                     }) { Text(if (saving) "正在连接网盘…" else "保存并连接") }

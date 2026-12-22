@@ -9,6 +9,7 @@ import com.kingzcheung.xime.clipboard.ClipboardManager
 import com.kingzcheung.xime.plugin.SecureValueCipher
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.webdav.WebDav
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -223,6 +224,8 @@ object ClipboardRelayChannel {
                 succeed("已上传到网盘")
             } catch (e: RelayFailure) { fail(e.message ?: "上传失败") }
             catch (e: IllegalArgumentException) { fail(e.message ?: "上传失败") }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { failed(e, "上传失败") }
         }
     }
 
@@ -242,7 +245,18 @@ object ClipboardRelayChannel {
             // 不记 URL、账号和内容。
             Log.w(TAG, "relay poll failed (HTTP-${e.status})")
             fail(e.message ?: "读取失败")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 比如取回来了、系统剪贴板不让写。没有人接的话键盘会退出，还每弹一次键盘来一回。
+            failed(e, "读取失败")
         }
+    }
+
+    private fun failed(e: Exception, text: String) {
+        // 只记类型：异常文字可能带网址、账号或内容。
+        Log.w(TAG, "relay failed: ${e.javaClass.simpleName}")
+        fail(text)
     }
 
     private fun saveSeen(current: RelaySync) {

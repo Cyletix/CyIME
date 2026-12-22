@@ -3351,6 +3351,9 @@ API 密钥	API key
 遮罩	Overlay
 图片没有保存成功，请重试	Couldn't save the image; please try again
 没有保存成功，请重试	Couldn't save; please try again
+没有保存成功，请检查存储空间	Couldn't save; please check your storage space
+没有删除成功，请检查存储空间	Couldn't delete; please check your storage space
+没有开始记录，请检查存储空间	Recording didn't start; please check your storage space
 删除图片	Delete image
 今天	Today
 距「{0}」还差 {1} 字	{1} chars to “{0}”

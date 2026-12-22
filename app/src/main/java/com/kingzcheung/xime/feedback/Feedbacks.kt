@@ -50,6 +50,11 @@ object Feedbacks {
     @Volatile private var appContext: Context? = null
     private val io = Executors.newSingleThreadExecutor { Thread(it, "feedbacks").apply { isDaemon = true } }
 
+    /** 整理日志失败（多半是存储写满）只丢这一次。抛出去会带走键盘，还会又留下一个闪退记号，下次启动接着退。 */
+    private fun inBackground(work: () -> Unit) = io.execute {
+        try { work() } catch (e: Exception) { android.util.Log.e(TAG, "Could not handle the recorded logs", e) }
+    }
+
     private val _live = MutableStateFlow<FeedbackRecorder.Live?>(null)
     /** 正在录的那次；页面和键盘菜单看。 */
     val live: StateFlow<FeedbackRecorder.Live?> = _live
@@ -71,9 +76,9 @@ object Feedbacks {
         _live.value = FeedbackRecorder.live
         FeedbackRecorder.listener = { event ->
             _live.value = FeedbackRecorder.live
-            if (event == "crash") io.execute { saveCrashMarkers(app) }
+            if (event == "crash") inBackground { saveCrashMarkers(app) }
         }
-        io.execute {
+        inBackground {
             expireAlways(app)
             saveCrashMarkers(app)
             checkExitReasons(app)
@@ -84,9 +89,17 @@ object Feedbacks {
 
     // ---- 开始、结束 ----
 
-    fun startManual(context: Context) = start(context, Recording.Mode.MANUAL)
+    /** 返回 false：没开始（存储写满，记号写不下）。 */
+    fun startManual(context: Context): Boolean = tryStart(context, Recording.Mode.MANUAL)
 
-    fun startAlways(context: Context) = start(context, Recording.Mode.ALWAYS)
+    fun startAlways(context: Context): Boolean = tryStart(context, Recording.Mode.ALWAYS)
+
+    private fun tryStart(context: Context, mode: Recording.Mode): Boolean = try {
+        start(context, mode); true
+    } catch (e: java.io.IOException) {
+        android.util.Log.e(TAG, "Could not start recording", e)
+        false
+    }
 
     private fun start(context: Context, mode: Recording.Mode) {
         init(context)
@@ -130,7 +143,7 @@ object Feedbacks {
     fun stopAlways(context: Context) {
         if (FeedbackRecorder.live?.mode != Recording.Mode.ALWAYS) return
         stopLive(context)
-        io.execute { FeedbackRecorder.liveDir(context.filesDir).listFiles()?.filter { it.name.endsWith(".log") }?.forEach { it.delete() } }
+        inBackground { FeedbackRecorder.liveDir(context.filesDir).listFiles()?.filter { it.name.endsWith(".log") }?.forEach { it.delete() } }
     }
 
     private fun stopLive(context: Context) {
@@ -263,7 +276,7 @@ object Feedbacks {
     fun refresh(context: Context) {
         init(context)
         _live.value = FeedbackRecorder.live
-        io.execute { expireAlways(context); saveCrashMarkers(context); checkExitReasons(context); publish(context) }
+        inBackground { expireAlways(context); saveCrashMarkers(context); checkExitReasons(context); publish(context) }
     }
 
     // ---- 存、删、看 ----
@@ -273,7 +286,7 @@ object Feedbacks {
     fun readLog(context: Context, id: String): String =
         runCatching { File(recordingDir(context, id), "log.txt").readText(Charsets.UTF_8) }.getOrDefault("")
 
-    fun remove(context: Context, ids: Set<String>) = io.execute {
+    fun remove(context: Context, ids: Set<String>) = inBackground {
         ids.filter { Recording.ID.matches(it) }.forEach { recordingDir(context, it).deleteRecursively() }
         publish(context)
     }
