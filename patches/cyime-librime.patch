@@ -1304,7 +1304,7 @@ index 5996ee2..062bd0e 100644
      }
  
 diff --git a/src/rime/dict/dictionary.cc b/src/rime/dict/dictionary.cc
-index 1dc47f8..8f24b09 100644
+index 1dc47f8..1b75b5f 100644
 --- a/src/rime/dict/dictionary.cc
 +++ b/src/rime/dict/dictionary.cc
 @@ -6,8 +6,10 @@
@@ -1318,7 +1318,7 @@ index 1dc47f8..8f24b09 100644
  #include <rime/dict/dictionary.h>
  #include <rime/resource.h>
  #include <rime/schema.h>
-@@ -58,17 +60,41 @@ struct Chunk {
+@@ -58,17 +60,48 @@ struct Chunk {
          size(a.remaining()),
          cursor(0),
          remaining_code(r),
@@ -1345,10 +1345,13 @@ index 1dc47f8..8f24b09 100644
  };
  
 +// The order key of a chunk's head entry, as compare_chunk_by_head_element reads it: rank is
-+// kExhausted for a spent chunk, else (not exact) * 2^31 + remaining code length; ties go to the
-+// higher score (credibility + weight, the same sum the comparison computes).
++// kExhausted for a spent chunk, else (not exact) * 2^40 + remaining code length; ties go to the
++// higher score (credibility + weight, the same sum the comparison computes). With PreferCodes an exact
++// chunk whose code is not preferred comes after those that are: + 2^35.
 +struct HeadKey {
 +  static constexpr uint64_t kExhausted = ~uint64_t(0);
++  static constexpr uint64_t kNotExact = uint64_t(1) << 40;
++  static constexpr uint64_t kNotPreferred = uint64_t(1) << 35;
 +  uint64_t rank = kExhausted;
 +  double score = 0.0;
 +};
@@ -1358,10 +1361,14 @@ index 1dc47f8..8f24b09 100644
 +  // Head keys in chunk order for DictEntryIterator::Sort; empty when not in use. Every reordering
 +  // of chunks moves the keys along or clears them, and every cursor move reads its key again.
 +  vector<HeadKey> keys;
++  // Whose preference the keys hold (DictEntryIterator::preferred_id_; 0: none). Copies of an iterator share this
++  // result, each with its own preference.
++  size_t keys_preferred_id = 0;
++  size_t last_preferred_id = 0;
  };
  
  bool compare_chunk_by_head_element(const Chunk& a, const Chunk& b) {
-@@ -84,18 +110,44 @@ bool compare_chunk_by_head_element(const Chunk& a, const Chunk& b) {
+@@ -84,18 +117,52 @@ bool compare_chunk_by_head_element(const Chunk& a, const Chunk& b) {
           b.credibility + b.entries[b.cursor].weight;  // by weight desc
  }
  
@@ -1369,9 +1376,17 @@ index 1dc47f8..8f24b09 100644
 +  HeadKey k;
 +  if (!c.entries || c.cursor >= c.size)
 +    return k;
-+  k.rank = (c.is_exact_match() ? 0 : uint64_t(1) << 31) +
++  k.rank = (c.is_exact_match() ? 0 : HeadKey::kNotExact) +
 +           std::min<uint64_t>(c.remaining_code.length(), (uint64_t(1) << 31) - 1);
 +  k.score = c.credibility + c.entries[c.cursor].weight;
++  return k;
++}
++
++// The key of the same chunk after its cursor moved: what its code is stays.
++inline HeadKey moved_head_key(const Chunk& c, const HeadKey& before) {
++  HeadKey k = head_key(c);
++  if (k.rank != HeadKey::kExhausted && before.rank != HeadKey::kExhausted)
++    k.rank |= before.rank & HeadKey::kNotPreferred;
 +  return k;
 +}
 +
@@ -1408,7 +1423,7 @@ index 1dc47f8..8f24b09 100644
    if (!extra_code || depth >= extra_code->size)
      return {true, depth, current_pos};
    if (current_pos >= syll_graph.interpreted_length) {
-@@ -113,22 +165,69 @@ CodeMatch match_extra_code(const table::Code* extra_code,
+@@ -113,22 +180,69 @@ CodeMatch match_extra_code(const table::Code* extra_code,
      return kFailed;
    CodeMatch best_match = kFailed;
    for (const SpellingProperties* props : spellings->second) {
@@ -1481,53 +1496,48 @@ index 1dc47f8..8f24b09 100644
    query_result_->chunks.push_back(std::move(chunk));
    entry_count_ += chunk.size;
  }
-@@ -136,9 +235,66 @@ void DictEntryIterator::AddChunk(dictionary::Chunk&& chunk) {
+@@ -136,9 +250,60 @@ void DictEntryIterator::AddChunk(dictionary::Chunk&& chunk) {
  void DictEntryIterator::Sort() {
    auto& chunks = query_result_->chunks;
    // partial-sort remaining chunks, move best match to chunk_index_
-+  if (!preferred_) {
-+    // std::partial_sort(first, first + 1, last) walks first + 1 .. last once and swaps an element
-+    // with *first whenever it comes strictly before it. Large results (nine-key decoding: hundreds
-+    // of chunks, one sort per entry taken) do the same walk over cached head keys instead of
-+    // calling the comparison on the chunks, so the swaps and the resulting order are unchanged.
-+    auto& keys = query_result_->keys;
-+    const size_t n = chunks.size();
-+    if (chunk_index_ >= n)
-+      return;
-+    if (keys.empty() && n - chunk_index_ <= 16) {
-+      std::partial_sort(chunks.begin() + chunk_index_,
-+                        chunks.begin() + chunk_index_ + 1, chunks.end(),
-+                        dictionary::compare_chunk_by_head_element);
-+      return;
-+    }
-+    if (keys.size() != n) {
-+      keys.resize(n);
-+      for (size_t i = 0; i < n; ++i)
-+        keys[i] = dictionary::head_key(chunks[i]);
-+    }
-+    auto* key = keys.data();
-+    auto* chunk = chunks.data();
-+    for (size_t i = chunk_index_ + 1; i < n; ++i) {
-+      if (dictionary::head_key_before(key[i], key[chunk_index_])) {
-+        std::swap(chunk[chunk_index_], chunk[i]);
-+        std::swap(key[chunk_index_], key[i]);
-+      }
-+    }
+-  std::partial_sort(chunks.begin() + chunk_index_,
+-                    chunks.begin() + chunk_index_ + 1, chunks.end(),
+-                    dictionary::compare_chunk_by_head_element);
++  // std::partial_sort(first, first + 1, last) walks first + 1 .. last once and swaps an element
++  // with *first whenever it comes strictly before it. Large results (nine-key decoding: hundreds
++  // of chunks, one sort per entry taken) do the same walk over cached head keys instead of
++  // calling the comparison on the chunks, so the swaps and the resulting order are unchanged.
++  auto& keys = query_result_->keys;
++  const size_t n = chunks.size();
++  if (chunk_index_ >= n)
++    return;
++  if (!preferred_ && keys.empty() && n - chunk_index_ <= 16) {
++    std::partial_sort(chunks.begin() + chunk_index_,
++                      chunks.begin() + chunk_index_ + 1, chunks.end(),
++                      dictionary::compare_chunk_by_head_element);
 +    return;
 +  }
-+  query_result_->keys.clear();
-   std::partial_sort(chunks.begin() + chunk_index_,
-                     chunks.begin() + chunk_index_ + 1, chunks.end(),
--                    dictionary::compare_chunk_by_head_element);
-+                    [this](const dictionary::Chunk& a, const dictionary::Chunk& b) {
-+                      if (a.entries && a.cursor < a.size && b.entries && b.cursor < b.size &&
-+                          a.is_exact_match() && b.is_exact_match()) {
-+                        const bool x = preferred_(a.code), y = preferred_(b.code);
-+                        if (x != y)
-+                          return x;
-+                      }
-+                      return dictionary::compare_chunk_by_head_element(a, b);
-+                    });
++  if (keys.size() != n || query_result_->keys_preferred_id != preferred_id_) {
++    keys.resize(n);
++    query_result_->keys_preferred_id = preferred_id_;
++    // Whether a code is preferred is asked once for each chunk. Asked in the comparison it was asked twice for every
++    // chunk and every entry taken: 14 keys with corrections have thousands of chunks after four keys, and one key
++    // took 1.7 seconds (DGUD, 2026-12-22).
++    for (size_t i = 0; i < n; ++i) {
++      const auto& c = chunks[i];
++      keys[i] = dictionary::head_key(c);
++      if (preferred_ && keys[i].rank != dictionary::HeadKey::kExhausted && c.is_exact_match() && !preferred_(c.code))
++        keys[i].rank |= dictionary::HeadKey::kNotPreferred;
++    }
++  }
++  auto* key = keys.data();
++  auto* chunk = chunks.data();
++  for (size_t i = chunk_index_ + 1; i < n; ++i) {
++    if (dictionary::head_key_before(key[i], key[chunk_index_])) {
++      std::swap(chunk[chunk_index_], chunk[i]);
++      std::swap(key[chunk_index_], key[i]);
++    }
++  }
 +}
 +
 +bool DictEntryIterator::PreferCodes(function<bool(const Code& code)> preferred) {
@@ -1539,6 +1549,7 @@ index 1dc47f8..8f24b09 100644
 +  if (!any || exhausted())
 +    return any;
 +  preferred_ = std::move(preferred);
++  preferred_id_ = ++query_result_->last_preferred_id;
 +  Sort();
 +  entry_.reset();
 +  while (filter_ && !exhausted() && !filter_(Peek())) {
@@ -1549,7 +1560,7 @@ index 1dc47f8..8f24b09 100644
  }
  
  void DictEntryIterator::AddFilter(DictEntryFilter filter) {
-@@ -175,12 +331,52 @@ an<DictEntry> DictEntryIterator::Peek() {
+@@ -175,12 +340,52 @@ an<DictEntry> DictEntryIterator::Peek() {
    return entry_;
  }
  
@@ -1598,21 +1609,21 @@ index 1dc47f8..8f24b09 100644
 -  if (++chunk.cursor >= chunk.size) {
 +  ++chunk.cursor;
 +  if (chunk_index_ < query_result_->keys.size())
-+    query_result_->keys[chunk_index_] = dictionary::head_key(chunk);
++    query_result_->keys[chunk_index_] = dictionary::moved_head_key(chunk, query_result_->keys[chunk_index_]);
 +  if (chunk.cursor >= chunk.size) {
      ++chunk_index_;
    }
    if (exhausted()) {
-@@ -209,6 +405,8 @@ bool DictEntryIterator::Skip(size_t num_entries) {
+@@ -209,6 +414,8 @@ bool DictEntryIterator::Skip(size_t num_entries) {
      auto& chunk = query_result_->chunks[chunk_index_];
      if (chunk.cursor + num_entries < chunk.size) {
        chunk.cursor += num_entries;
 +      if (chunk_index_ < query_result_->keys.size())
-+        query_result_->keys[chunk_index_] = dictionary::head_key(chunk);
++        query_result_->keys[chunk_index_] = dictionary::moved_head_key(chunk, query_result_->keys[chunk_index_]);
        return true;
      }
      num_entries -= (chunk.size - chunk.cursor);
-@@ -242,9 +440,11 @@ static void lookup_table(Table* table,
+@@ -242,9 +449,11 @@ static void lookup_table(Table* table,
                           size_t start_pos,
                           bool predict_word,
                           double initial_credibility,
@@ -1626,7 +1637,7 @@ index 1dc47f8..8f24b09 100644
      return;
    }
    // copy result
-@@ -255,18 +455,19 @@ static void lookup_table(Table* table,
+@@ -255,18 +464,19 @@ static void lookup_table(Table* table,
        double q = a.quality_len();
        if (a.extra_code()) {
          do {
@@ -1656,7 +1667,7 @@ index 1dc47f8..8f24b09 100644
        }
      }
    }
-@@ -278,7 +479,9 @@ static void collect_chunks(DictEntryCollector* collector,
+@@ -278,7 +488,9 @@ static void collect_chunks(DictEntryCollector* collector,
                             const SyllableGraph& syllable_graph,
                             bool predict_word,
                             double initial_credibility,
@@ -1667,7 +1678,7 @@ index 1dc47f8..8f24b09 100644
    for (auto& v : result) {
      size_t end_pos = v.first;
      for (TableAccessor& a : v.second) {
-@@ -286,18 +489,22 @@ static void collect_chunks(DictEntryCollector* collector,
+@@ -286,18 +498,22 @@ static void collect_chunks(DictEntryCollector* collector,
        double q = a.quality_len();
        if (a.extra_code()) {
          do {
@@ -1701,7 +1712,7 @@ index 1dc47f8..8f24b09 100644
        }
      }
    }
-@@ -320,15 +527,18 @@ an<DictEntryCollector> Dictionary::Lookup(const SyllableGraph& syllable_graph,
+@@ -320,15 +536,18 @@ an<DictEntryCollector> Dictionary::Lookup(const SyllableGraph& syllable_graph,
                                            const hash_set<string>* blacklist,
                                            bool predict_word,
                                            double initial_credibility,
@@ -1724,7 +1735,7 @@ index 1dc47f8..8f24b09 100644
    }
    if (collector->empty())
      return nullptr;
-@@ -342,7 +552,10 @@ map<int, an<DictEntryCollector>> Dictionary::LookupAll(
+@@ -342,7 +561,10 @@ map<int, an<DictEntryCollector>> Dictionary::LookupAll(
      const vector<size_t>& start_positions,
      const hash_set<string>* blacklist,
      bool predict_word,
@@ -1736,7 +1747,7 @@ index 1dc47f8..8f24b09 100644
    map<int, an<DictEntryCollector>> result;
    if (!loaded() || start_positions.empty())
      return result;
-@@ -350,7 +563,7 @@ map<int, an<DictEntryCollector>> Dictionary::LookupAll(
+@@ -350,7 +572,7 @@ map<int, an<DictEntryCollector>> Dictionary::LookupAll(
    // start 产生——3 层每层的边跨度 ≤ 图中观测到的最大跨度。
    // 据此把 start 窗口和 advance 下限压到新桶附近，避免全图遍历。
    size_t min_start_pos = 0;
@@ -1745,7 +1756,7 @@ index 1dc47f8..8f24b09 100644
    if (min_end_pos != 0) {
      size_t max_span = 0;
      for (const auto& x : syllable_graph.edges) {
-@@ -376,15 +589,16 @@ map<int, an<DictEntryCollector>> Dictionary::LookupAll(
+@@ -376,15 +598,16 @@ map<int, an<DictEntryCollector>> Dictionary::LookupAll(
      if (!table->IsOpen())
        continue;
      map<int, TableQueryResult> per_start;
@@ -1767,7 +1778,7 @@ index 1dc47f8..8f24b09 100644
    }
    for (auto it = result.begin(); it != result.end();) {
 diff --git a/src/rime/dict/dictionary.h b/src/rime/dict/dictionary.h
-index 8a85400..48bc71a 100644
+index 8a85400..2d7d399 100644
 --- a/src/rime/dict/dictionary.h
 +++ b/src/rime/dict/dictionary.h
 @@ -35,7 +35,16 @@ class RIME_DLL DictEntryIterator : public DictEntryFilterBinder {
@@ -1787,15 +1798,16 @@ index 8a85400..48bc71a 100644
    bool Next();
    bool Skip(size_t num_entries);
    bool exhausted() const;
-@@ -49,6 +58,7 @@ class RIME_DLL DictEntryIterator : public DictEntryFilterBinder {
+@@ -49,6 +58,8 @@ class RIME_DLL DictEntryIterator : public DictEntryFilterBinder {
    size_t chunk_index_ = 0;
    an<DictEntry> entry_ = nullptr;
    size_t entry_count_ = 0;
 +  function<bool(const Code& code)> preferred_;
++  size_t preferred_id_ = 0;  // which PreferCodes call preferred_ is from; 0: none
  };
  
  using DictEntryCollector = map<size_t, DictEntryIterator>;
-@@ -77,7 +87,11 @@ class Dictionary : public Class<Dictionary, const Ticket&> {
+@@ -77,7 +88,11 @@ class Dictionary : public Class<Dictionary, const Ticket&> {
        const hash_set<string>* blacklist = nullptr,
        bool predict_word = false,
        double initial_credibility = 0.0,
@@ -1808,7 +1820,7 @@ index 8a85400..48bc71a 100644
    // 多起点查询：一次表查询覆盖全部 start（共享音节树 BFS），
    // 结果按 start 分组。与逐 start 调 Lookup 的结果等价，但把
    // T9 增量 compose 每键 O(N²) 的查询成本降为 O(N)。
-@@ -86,7 +100,11 @@ class Dictionary : public Class<Dictionary, const Ticket&> {
+@@ -86,7 +101,11 @@ class Dictionary : public Class<Dictionary, const Ticket&> {
        const vector<size_t>& start_positions,
        const hash_set<string>* blacklist = nullptr,
        bool predict_word = false,
