@@ -44,9 +44,9 @@ jobs:
         with: { name: engine, path: /home/runner }
       - run: |
           set -e
-          pip install -q --break-system-packages pypinyin
+          pip install -q --break-system-packages pypinyin pyarrow
           mkdir -p "$WORK" && tar -I zstd -xf /home/runner/engine.tar.zst -C "$WORK" tpl4 eval
-          f=$(python3 -I tools/ime_lab/rerank_pick/lccc.py /home/runner/lccc | tail -1)
+          f=$(python3 -I tools/ime_lab/rerank_pick/lccc.py /home/runner/lccc.jsonl.gz | tail -1)
           ls -l "$f"
           python3 -I - tools/ime_lab/rerank_pick/request.json > /tmp/args <<'PY'
           import json, sys; r = json.load(open(sys.argv[1])); print(r.get("clauses", 12000), r.get("every_dialogue", 97))
