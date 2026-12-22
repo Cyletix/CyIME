@@ -1229,6 +1229,8 @@ object SchemaManager {
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to copy builtin $CUSTOM_YAML", e)
+            // 存储写满时会留下截断的文件；不删的话以后一直当作已经有了，模板再也不复制。
+            target.delete()
             false
         }
     }

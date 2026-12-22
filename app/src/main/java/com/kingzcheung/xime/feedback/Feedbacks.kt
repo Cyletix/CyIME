@@ -104,11 +104,12 @@ object Feedbacks {
     private fun start(context: Context, mode: Recording.Mode) {
         init(context)
         val d = FeedbackRecorder.liveDir(context.filesDir).apply { mkdirs() }
-        // 新的一次从空文件开始；一直记着时点了手动录，一直记着就关了（页面上说）。
-        d.listFiles()?.filter { it.name.endsWith(".log") }?.forEach { it.delete() }
         val l = FeedbackRecorder.Live(newId(), mode, System.currentTimeMillis())
         val tmp = File(d, FeedbackRecorder.MARKER + ".tmp")
-        tmp.writeText(l.toJson())
+        // 先写标记：存储写满写不进时，上一次的日志还在，半截的标记删掉。
+        try { tmp.writeText(l.toJson()) } catch (e: java.io.IOException) { tmp.delete(); throw e }
+        // 新的一次从空文件开始；一直记着时点了手动录，一直记着就关了（页面上说）。
+        d.listFiles()?.filter { it.name.endsWith(".log") }?.forEach { it.delete() }
         if (!tmp.renameTo(File(d, FeedbackRecorder.MARKER))) {
             File(d, FeedbackRecorder.MARKER).delete(); tmp.renameTo(File(d, FeedbackRecorder.MARKER))
         }

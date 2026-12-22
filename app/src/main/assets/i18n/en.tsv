@@ -3354,6 +3354,10 @@ API 密钥	API key
 没有保存成功，请检查存储空间	Couldn't save; please check your storage space
 没有删除成功，请检查存储空间	Couldn't delete; please check your storage space
 没有开始记录，请检查存储空间	Recording didn't start; please check your storage space
+翻译出错了，请重试	Translation failed; please try again
+；没有读进来：{0}	; couldn't read: {0}
+自定义请求头「{0}」里有汉字或全角符号，发不出去	Custom header “{0}” contains Chinese or full-width characters, so it can't be sent
+没有联网权限	No network permission
 删除图片	Delete image
 今天	Today
 距「{0}」还差 {1} 字	{1} chars to “{0}”
