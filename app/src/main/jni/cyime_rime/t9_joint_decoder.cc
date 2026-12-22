@@ -381,10 +381,14 @@ constexpr size_t kTailLinesPerStart = 8;
 constexpr size_t kTailFirstWordSyllables = 2;
 
 bool T9HasTouchCosts(const SyllableGraph& graph) {
+  // An edit no point speaks for costs ln 100 exactly (NearSearchCorrector); the keyboard's costs come in tenths.
+  constexpr double kEditCost = 4.605170185988091;
   for (const auto& from : graph.edges)
     for (const auto& to : from.second)
       for (const auto& spelling : to.second)
-        if (spelling.second.is_correction && spelling.second.cyime_touch_cost >= 0) return true;
+        if (spelling.second.is_correction && spelling.second.cyime_touch_cost >= 0 &&
+            std::abs(spelling.second.cyime_touch_cost - kEditCost) > 1e-3)
+          return true;
   return false;
 }
 
