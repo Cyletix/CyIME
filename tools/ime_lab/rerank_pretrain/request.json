@@ -2,7 +2,7 @@
   "round": 1,
   "start": "base",
   "workers": 6,
-  "minutes": 300,
+  "minutes": 290,
   "lr": 1e-4,
   "kl": 0.2,
   "chars_per_worker": 30000000,

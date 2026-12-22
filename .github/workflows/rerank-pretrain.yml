@@ -42,10 +42,30 @@ jobs:
           print('start=' + (sys.argv[3] or r['start']))
           PY
 
-  train:
+  data:
     needs: plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 355
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { worker: '${{ fromJSON(needs.plan.outputs.workers) }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -e
+          pip install -q --break-system-packages pyarrow opencc
+          git clone -q --depth 1 https://github.com/nova-ime/nova-eval /home/runner/nova-eval
+          T=tools/ime_lab/rerank_pretrain
+          read workers chars < <(python3 -c "import json; r=json.load(open('$REQ')); print(r['workers'], r['chars_per_worker'])")
+          python3 $T/data.py ${{ matrix.worker }} $workers ${{ needs.plan.outputs.round }} $chars /home/runner/data${{ matrix.worker }}.json /home/runner/nova-eval/data/nova-eval.tsv
+          gzip -1 /home/runner/data${{ matrix.worker }}.json
+      - uses: actions/upload-artifact@v7
+        with: { name: 'data${{ matrix.worker }}', path: '/home/runner/data${{ matrix.worker }}.json.gz', retention-days: 2, compression-level: 0 }
+
+  train:
+    needs: [plan, data]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix: { worker: '${{ fromJSON(needs.plan.outputs.workers) }}' }
@@ -53,29 +73,24 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: 'data${{ matrix.worker }}', path: /home/runner }
       - run: |
           set -e
           pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q --break-system-packages onnx onnxruntime numpy pyarrow opencc
+          pip install -q --break-system-packages onnx onnxruntime numpy
           mkdir -p "$RERANK_DIR"
           curl -fsSL -o "$RERANK_DIR/t9_rerank.onnx" https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-dr5-pro.onnx
           curl -fsSL -o "$RERANK_DIR/t9_rerank.vocab" https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-v1.vocab
-          git clone -q --depth 1 https://github.com/nova-ime/nova-eval /home/runner/nova-eval
-      - name: data
-        timeout-minutes: 40
-        run: |
-          set -e
-          T=tools/ime_lab/rerank_pretrain
-          read workers chars < <(python3 -c "import json; r=json.load(open('$REQ')); print(r['workers'], r['chars_per_worker'])")
-          python3 $T/data.py ${{ matrix.worker }} $workers ${{ needs.plan.outputs.round }} $chars /home/runner/data.json /home/runner/nova-eval/data/nova-eval.tsv
+          gunzip /home/runner/data${{ matrix.worker }}.json.gz
       - name: train
         run: |
           set -e
-          T=tools/ime_lab/rerank_pretrain; S=${{ needs.plan.outputs.start }}
+          T=tools/ime_lab/rerank_pretrain; S=${{ needs.plan.outputs.start }}; D=/home/runner/data${{ matrix.worker }}.json
           if [ "$S" != base ]; then python3 $T/rel.py get "$S" /home/runner/start.pt; S=/home/runner/start.pt; fi
           read minutes lr kl < <(python3 -c "import json; r=json.load(open('$REQ')); print(r['minutes'], r['lr'], r['kl'])")
-          python3 $T/train.py /home/runner/data.json "$S" /home/runner/w${{ matrix.worker }}.pt $minutes $lr $kl 4
-          python3 -c "import json; d=json.load(open('/home/runner/data.json')); json.dump({'val': d['val']}, open('/home/runner/val${{ matrix.worker }}.json','w'), ensure_ascii=False)"
+          python3 $T/train.py $D "$S" /home/runner/w${{ matrix.worker }}.pt $minutes $lr $kl 4
+          python3 -c "import json; d=json.load(open('$D')); json.dump({'val': d['val']}, open('/home/runner/val${{ matrix.worker }}.json','w'), ensure_ascii=False)"
       - uses: actions/upload-artifact@v7
         with:
           name: w${{ matrix.worker }}
@@ -95,7 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { path: /home/runner/w, merge-multiple: true }
+        with: { path: /home/runner/w, pattern: 'w*', merge-multiple: true }
       - run: |
           set -e
           pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
