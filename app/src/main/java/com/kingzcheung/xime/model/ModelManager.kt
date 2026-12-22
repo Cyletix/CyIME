@@ -223,7 +223,7 @@ object ModelManager {
      */
     private suspend fun installFromPackage(context: Context, model: ModelInfo, onProgress: (ModelDownloadState) -> Unit,
         version: ModelVersion?, onlyIfDefaultPending: Boolean, replaceUnknown: Boolean): Boolean {
-        val target = version ?: model.resolvedVersion() ?: return false
+        val target = version ?: BundledModelInstaller.packagedVersion(context, model) ?: return false
         val source = BundledModelInstaller.packagedSource(context, model, target, replaceUnknown) ?: return false
         if (onlyIfDefaultPending && !DefaultModelInstaller.isPendingDefault(context, model.id)) {
             onProgress(ModelDownloadState.Idle)

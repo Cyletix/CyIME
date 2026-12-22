@@ -24,7 +24,7 @@ object CandidateModelCatalog {
         // 引擎按方案的 t9/ngram_model 在 rime 用户目录找 t9_ngram.lm，停顿重排同目录热加载 t9_rerank.vocab + t9_rerank.onnx；
         // 各档首个文件保持为唯一的 t9_ngram.lm（供 activeVariant 区分当前生效档位）。
         // 2026-12-22 完整档默认改成 8 层重排 v10d-r6pro：重排由 cyime::RerankModel 自己算以后，它和以前 onnxruntime 算 6 层的差不多快、
-        // 内存更少。装着 v10d-dr5pro 的不自动换（alternative），版本卡片上能换；安装包里带哪一个由打包时选。
+        // 内存更少。装着 v10d-dr5pro 的不自动换（alternative），版本卡片上能换；安装包里带哪一个由打包时选，没指定版本时先用包里的那个。
         ModelInfo(NGRAM, "整句模型(完整，214 MB)", "九键、14 键、26 键、双拼通用：完整词组模型配 8 层树注意力重排（详情页另可选 6 层的，小 16 MB），长句首选最准。", ModelCategory.CANDIDATE,
             versions = listOf(
             ModelVersion(version = "v10d-r6pro", size = "213.6 MB", changelog = "重排模型换成 8 层：公开对话里首选错的句子，九键少约 9%，26 键和双拼少约一成，14 键少约 5%。以前这一档停顿时要多等，现在和 6 层的差不多快。", files = listOf(
