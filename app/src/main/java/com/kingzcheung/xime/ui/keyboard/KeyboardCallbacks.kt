@@ -33,6 +33,8 @@ data class KeyboardCallbacks(
     val onClearAssociation: (() -> Unit)? = null,
     val onToggleDarkMode: (() -> Unit)? = null,
     val onCommitText: ((String) -> Unit)? = null,
+    /** 数字行点的字（和 [onCommitText] 同一条路，只是打着中文时数字先上屏候选，见 ImeTextCommit.literalSubmission）；null 时走 [onCommitText]。 */
+    val onNumberRowText: ((String) -> Unit)? = null,
     val onDeleteText: ((Int) -> Unit)? = null,
     val onKeyboardResize: (() -> Unit)? = null,
     val onReloadConfig: (() -> Unit)? = null,
