@@ -2433,7 +2433,7 @@ index 56d4eef..4fa8559 100644
  
    uint32_t dict_file_checksum() const;
 diff --git a/src/rime/dict/user_db.cc b/src/rime/dict/user_db.cc
-index e8f6788..1b05b36 100644
+index e8f6788..6db2124 100644
 --- a/src/rime/dict/user_db.cc
 +++ b/src/rime/dict/user_db.cc
 @@ -5,6 +5,7 @@
@@ -2493,7 +2493,7 @@ index e8f6788..1b05b36 100644
 +  // (cloud replay of his dictionary on 650 chat sentences, 2026-12-19: 14 keys 437 fresh, 431 without the fade).
 +  const double fade = now > tick ? std::exp(((double)tick - (double)now) / kLongTicks) : 1.0;
 +  if (cee >= 0)
-+    return (std::min)(cee, cyime::EvidenceMost()) * fade;
++    return (std::min)(cee * fade, cyime::EvidenceMost());  // fade first: see cee
 +  return cyime::EvidenceOfPicks((lee >= 0 ? lee : (double)commits) * fade);
 +}
 +
@@ -2573,10 +2573,10 @@ index e8f6788..1b05b36 100644
    return db_->Update(key, o.Pack());
  }
 diff --git a/src/rime/dict/user_db.h b/src/rime/dict/user_db.h
-index 6740e99..ef9f63c 100644
+index 6740e99..1b1a2b7 100644
 --- a/src/rime/dict/user_db.h
 +++ b/src/rime/dict/user_db.h
-@@ -21,12 +21,29 @@ struct UserDbValue {
+@@ -21,12 +21,30 @@ struct UserDbValue {
    int commits = 0;
    double dee = 0.0;
    TickCount tick = 0;
@@ -2585,7 +2585,8 @@ index 6740e99..ef9f63c 100644
 +  double lee = -1.0;
 +  // CyIME (2026-12-19, learned_evidence.h 5.): what the choices made on this word's keys left for it: a choice that
 +  // took it adds its worth, every choice on the same keys (this word or another) keeps cyime::kEvidenceKept of what
-+  // was there, so it never passes cyime::EvidenceMost(). -1: an entry written before this field, read as its
++  // was there. Stored as of the entry's own tick, so an old entry that gave way may hold more than
++  // cyime::EvidenceMost(); what is read (Choices) never does. -1: an entry written before this field, read as its
 +  // long-run use picked in a row. See Choices().
 +  double cee = -1.0;
  
@@ -2607,7 +2608,7 @@ index 6740e99..ef9f63c 100644
  
  /**
 diff --git a/src/rime/dict/user_dictionary.cc b/src/rime/dict/user_dictionary.cc
-index 953c59c..d5e509c 100644
+index 953c59c..22064a6 100644
 --- a/src/rime/dict/user_dictionary.cc
 +++ b/src/rime/dict/user_dictionary.cc
 @@ -7,9 +7,12 @@
@@ -2787,7 +2788,7 @@ index 953c59c..d5e509c 100644
    if (!db_ || db_->disabled())
      return false;
    if (!db_->loaded() && !db_->Open()) {
-@@ -182,7 +299,67 @@ bool UserDictionary::Load() {
+@@ -182,7 +299,76 @@ bool UserDictionary::Load() {
      }
      return false;
    }
@@ -2822,6 +2823,8 @@ index 953c59c..d5e509c 100644
 +}
 +
 +void UserDictionary::StoreContextPlaces(const vector<string>& keys) {
++  auto db = As<Transactional>(db_);
++  const bool revertible = db && db->in_transaction();
 +  for (const string& key : keys) {
 +    const string packed = context_->places.Pack(key);
 +    // A place left empty is erased ("\x01" begins a metadata key of the leveldb user database; a database that
@@ -2830,7 +2833,7 @@ index 953c59c..d5e509c 100644
 +      db_->MetaUpdate(kContextMeta + key, packed);
 +    else if (!db_->Erase(string("\x01") + kContextMeta + key))
 +      db_->MetaUpdate(kContextMeta + key, packed);
-+    context_->pending.push_back(key);
++    if (revertible) context_->pending.push_back(key);
 +  }
 +}
 +
@@ -2842,6 +2845,13 @@ index 953c59c..d5e509c 100644
 +  context_->counting.push_back({before, word, amount});
 +}
 +
++void UserDictionary::BringContext(const string& before, const string& word, double amount) {
++  if (!context_learning_ || !loaded() || readonly()) return;
++  LoadContext();
++  if (!context_ || !context_->loaded) return;
++  StoreContextPlaces(context_->places.Bring(before, word, amount, tick_));
++}
++
 +void UserDictionary::EndContextCommit(const string& text) {
 +  if (!context_ || !context_->loaded) return;
 +  context_->commit_text = text;
@@ -2851,12 +2861,12 @@ index 953c59c..d5e509c 100644
 +}
 +
 +void UserDictionary::ForgetContext(const string& word) {
-+  if (!context_ || !context_->loaded || readonly()) return;
++  if (!context_learning_ || !context_ || !context_->loaded || readonly()) return;
 +  StoreContextPlaces(context_->places.Forget(word));
  }
  
  bool UserDictionary::loaded() const {
-@@ -220,7 +397,8 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -220,7 +406,8 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
                                 size_t current_pos,
                                 const string& current_prefix,
                                 DfsState* state) {
@@ -2866,7 +2876,7 @@ index 953c59c..d5e509c 100644
    if (index == syll_graph.indices.end()) {
      return;
    }
-@@ -235,12 +413,51 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -235,12 +422,51 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
        state->code.pop_back();
      }
      BOOST_SCOPE_EXIT_END
@@ -2920,7 +2930,7 @@ index 953c59c..d5e509c 100644
        state->credibility.push_back(state->credibility.back() +
                                     props->credibility);
        size_t end_pos = props->end_pos;
-@@ -256,7 +473,10 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -256,7 +482,10 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
        }
        BOOST_SCOPE_EXIT_END
        DLOG(INFO) << "edge: [" << current_pos << ", " << end_pos << ")";
@@ -2932,7 +2942,7 @@ index 953c59c..d5e509c 100644
          DLOG(INFO) << "forward scanning for '" << prefix << "'.";
          if (!state->ForwardScan(prefix))  // reached the end of db
            continue;
-@@ -268,6 +488,7 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -268,6 +497,7 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
          if (!state->NextEntry())  // reached the end of db
            break;
        }
@@ -2940,7 +2950,7 @@ index 953c59c..d5e509c 100644
        auto next_index = syll_graph.indices.find(end_pos);
        if (next_index == syll_graph.indices.end()) {
          // reached the end of input, predict word if requested
-@@ -308,6 +529,64 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -308,6 +538,64 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
    }
  }
  
@@ -3005,7 +3015,7 @@ index 953c59c..d5e509c 100644
  static an<UserDictEntryCollector> collect(
      hash_map<int, DictEntryList>* source) {
    auto result = New<UserDictEntryCollector>();
-@@ -317,6 +596,21 @@ static an<UserDictEntryCollector> collect(
+@@ -317,6 +605,21 @@ static an<UserDictEntryCollector> collect(
    return result;
  }
  
@@ -3027,7 +3037,7 @@ index 953c59c..d5e509c 100644
  an<UserDictEntryCollector> UserDictionary::Lookup(
      const SyllableGraph& syll_graph,
      size_t start_pos,
-@@ -327,21 +621,43 @@ an<UserDictEntryCollector> UserDictionary::Lookup(
+@@ -327,21 +630,43 @@ an<UserDictEntryCollector> UserDictionary::Lookup(
    if (!table_ || !prism_ || !loaded() ||
        start_pos >= syll_graph.interpreted_length)
      return nullptr;
@@ -3076,7 +3086,7 @@ index 953c59c..d5e509c 100644
    for (auto& v : state.query_result) {
      auto& entries = v.second;
      entries.Sort();
-@@ -368,6 +684,9 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
+@@ -368,6 +693,9 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
                                     bool predictive,
                                     size_t limit,
                                     string* resume_key) {
@@ -3086,7 +3096,7 @@ index 953c59c..d5e509c 100644
    TickCount present_tick = tick_ + 1;
    size_t len = input.length();
    size_t start = result->cache_size();
-@@ -430,9 +749,183 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
+@@ -430,9 +758,183 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
    return UpdateEntry(entry, commits, "");
  }
  
@@ -3270,7 +3280,7 @@ index 953c59c..d5e509c 100644
    string code_str(entry.custom_code);
    if (code_str.empty() && !TranslateCodeToString(entry.code, &code_str))
      return false;
-@@ -448,23 +941,99 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry,
+@@ -448,23 +950,99 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry,
      key.insert(0, new_entry_prefix);
    }
    if (commits > 0) {
@@ -3372,7 +3382,7 @@ index 953c59c..d5e509c 100644
    tick_ += increment;
    try {
      return db_->MetaUpdate("/tick", std::to_string(tick_));
-@@ -496,6 +1065,7 @@ bool UserDictionary::NewTransaction() {
+@@ -496,6 +1074,7 @@ bool UserDictionary::NewTransaction() {
    if (!db)
      return false;
    CommitPendingTransaction();
@@ -3380,7 +3390,7 @@ index 953c59c..d5e509c 100644
    transaction_time_ = time(NULL);
    return db->BeginTransaction();
  }
-@@ -506,7 +1076,20 @@ bool UserDictionary::RevertRecentTransaction() {
+@@ -506,7 +1085,20 @@ bool UserDictionary::RevertRecentTransaction() {
      return false;
    if (time(NULL) - transaction_time_ > 3 /*seconds*/)
      return false;
@@ -3402,7 +3412,7 @@ index 953c59c..d5e509c 100644
  }
  
  bool UserDictionary::CommitPendingTransaction() {
-@@ -522,10 +1105,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
+@@ -522,10 +1114,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
      return false;
    result->clear();
    for (const SyllableId& syllable_id : code) {
@@ -3414,7 +3424,7 @@ index 953c59c..d5e509c 100644
      if (spelling.empty()) {
        LOG(ERROR) << "Error translating syllable_id '" << syllable_id << "'.";
        result->clear();
-@@ -565,6 +1145,8 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
+@@ -565,6 +1154,8 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
    e = New<DictEntry>();
    e->text = key.substr(separator_pos + 1);
    e->commit_count = v.commits;
@@ -3424,7 +3434,7 @@ index 953c59c..d5e509c 100644
    double weight = algo::formula_p(0, (double)v.commits / present_tick,
                                    (double)present_tick, v.dee);
 diff --git a/src/rime/dict/user_dictionary.h b/src/rime/dict/user_dictionary.h
-index 7886e49..0cb8916 100644
+index 7886e49..5104adf 100644
 --- a/src/rime/dict/user_dictionary.h
 +++ b/src/rime/dict/user_dictionary.h
 @@ -13,8 +13,14 @@
@@ -3469,7 +3479,7 @@ index 7886e49..0cb8916 100644
    bool Load();
    bool loaded() const;
    bool readonly() const;
-@@ -71,8 +96,44 @@ class UserDictionary : public Class<UserDictionary, const Ticket&> {
+@@ -71,8 +96,46 @@ class UserDictionary : public Class<UserDictionary, const Ticket&> {
    bool UpdateEntry(const DictEntry& entry,
                     int commits,
                     const string& new_entry_prefix);
@@ -3508,13 +3518,15 @@ index 7886e49..0cb8916 100644
 +  // `word` was committed after `before`; `amount`: 1 picked by hand, cyime::kAccepted taken as offered. Inside the
 +  // commit's transaction, so a commit taken back by BackSpace (RevertRecentTransaction) takes this back too.
 +  void LearnContext(const string& before, const string& word, double amount);
++  // Uses counted elsewhere before places were kept (learned_context.h Bring): in any order, not taken back.
++  void BringContext(const string& before, const string& word, double amount);
 +  // The words of one commit were all given to LearnContext: Unlearn(text) of the same text takes them back.
 +  void EndContextCommit(const string& text);
 +
    bool NewTransaction();
    bool RevertRecentTransaction();
    bool CommitPendingTransaction();
-@@ -95,16 +156,45 @@ class UserDictionary : public Class<UserDictionary, const Ticket&> {
+@@ -95,16 +158,45 @@ class UserDictionary : public Class<UserDictionary, const Ticket&> {
                   size_t current_pos,
                   const string& current_prefix,
                   DfsState* state);

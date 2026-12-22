@@ -1598,6 +1598,7 @@ public:
         rime::the<rime::UserDictionary> userDictionary(userDictionaries->Create(ticket));
         if (!dictionary || !userDictionary || !dictionary->Load() || !userDictionary->Load() ||
             userDictionary->readonly()) return -1;
+        userDictionary->set_context_learning(KeepsPlaces(session->schema()));
         // A just-accepted script candidate can still be in the shared DB's
         // write batch. Unlearn scans persisted entries, so flush that batch
         // before looking up the word, without waiting for the next key.
@@ -1660,8 +1661,7 @@ public:
         if (!rime || !session_id_) return -1;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session || !session->schema()) return -1;
-        bool on = false;
-        session->schema()->config()->GetBool("t9/learned_context", &on);
+        const bool on = KeepsPlaces(session->schema());
         auto* userDictionaries = rime::UserDictionary::Require("user_dictionary");
         if (!on || !userDictionaries) return -1;
         const rime::Ticket ticket(session->schema(), "translator");
@@ -1684,7 +1684,7 @@ public:
             if (times <= 0) continue;
             const std::string before = line.substr(0, tab);
             if (!cyime::ContextBrings(*places, before)) continue;
-            userDictionary->LearnContext(before, line.substr(tab + 1, tab2 - tab - 1), times * cyime::kAccepted);
+            userDictionary->BringContext(before, line.substr(tab + 1, tab2 - tab - 1), times * cyime::kAccepted);
             ++counted;
         }
         // Not a commit: no text of a later "take back" may match it.
@@ -1802,6 +1802,8 @@ public:
             // Fetch/Erase must see the previous commit, including a pending
             // write batch shared with the translator (as in unlearn above).
             userDictionary->CommitPendingTransaction();
+            // Forgotten after every character it was typed after, too.
+            userDictionary->set_context_learning(KeepsPlaces(session->schema()));
             forgotten = phrase ? cyime::learning::ForgetPhrase(*userDictionary, *dictionary, *phrase)
                                : userDictionary->Forget(rebuilt);
             // Committing a phrase also credits each of its words (records without commits of their own).
@@ -1852,6 +1854,13 @@ public:
         const auto code = cyime::pins::ActiveCode(session->context());
         if (code.empty()) return -1;
         return cyime::pins::IsPinned(code, text) ? 1 : 0;
+    }
+
+    // The schema counts a word by the characters before it (learned_context.h).
+    static bool KeepsPlaces(rime::Schema* schema) {
+        bool on = false;
+        if (schema && schema->config()) schema->config()->GetBool("t9/learned_context", &on);
+        return on;
     }
 
     static std::string SessionSchemaId(rime::Session* session) {

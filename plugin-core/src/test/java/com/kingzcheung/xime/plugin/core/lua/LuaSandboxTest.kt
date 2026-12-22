@@ -88,11 +88,19 @@ class LuaSandboxTest {
             end,
             tryText = function()
               return load("return 1 + 1")()
+            end,
+            tryGlobals = function()
+              return load("return tostring(3)")()
+            end,
+            tryOwnEnvironment = function()
+              return load("return x", "c", "t", { x = 4 })()
             end }
             """.trimIndent()
         )
         assertTrue("二进制 chunk 应被拒绝", runtime.call("tryBinary").toboolean())
         assertEquals("源码 load 照常能用", 2, runtime.call("tryText").toint())
+        assertEquals("编出来的函数读得到全局变量", "3", runtime.call("tryGlobals").tojstring())
+        assertEquals("自己给的环境照用", 4, runtime.call("tryOwnEnvironment").toint())
     }
 
     @Test

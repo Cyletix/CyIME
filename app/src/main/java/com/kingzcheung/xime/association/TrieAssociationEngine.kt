@@ -141,22 +141,22 @@ class TrieAssociationEngine {
             return newIdx
         }
         
-        context.assets.open(TEXT_FILE).bufferedReader().use { reader ->
-            var lineNum = 0
-            reader.lineSequence().forEach { line ->
-                lineNum++
-                val word = line.trim().lowercase()
-                if (word.isNotEmpty()) {
-                    var current = 0
-                    for (char in word) {
-                        current = getOrCreateChild(current, char)
-                    }
-                    if (tempWords[current] == null) {
-                        tempWords[current] = word
-                        tempFreqs[current] = lineNum
-                    }
-                }
+        fun add(text: String, rank: Int) {
+            val word = text.trim().lowercase()
+            if (word.isEmpty()) return
+            var current = 0
+            for (char in word) current = getOrCreateChild(current, char)
+            if (tempWords[current] == null) {
+                tempWords[current] = word
+                tempFreqs[current] = rank
             }
+        }
+
+        context.assets.open(TEXT_FILE).bufferedReader().use { reader ->
+            reader.lineSequence().forEachIndexed { index, line -> add(line, index + 1) }
+        }
+        context.assets.open(EnglishCompletionExtras.FILE).bufferedReader().use { reader ->
+            EnglishCompletionExtras.words(reader.lineSequence()).forEach { (word, rank) -> add(word, rank) }
         }
         
         nodes = Array(tempChildren.size) { i ->

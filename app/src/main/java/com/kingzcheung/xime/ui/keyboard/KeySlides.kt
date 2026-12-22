@@ -575,10 +575,11 @@ data class CornerSettings(
  * - 滑动 / 滑动＋气泡 / 滑动＋长按：照旧的 SWIPE_UP、字母气泡、LONG_PRESS 那几条路走；
  * - 仅长按：[KeyboardInputPreferences.cornersOnLongPress]，长按弹两格，上下滑不出角标、滑出键松手按那个键。
  * 开着角标又开着笔画时，打拼音那一笔由外层笔画手势先接走，长按另给上下两格（KeyButton 的 strokeKeepsCorners）；
- * 开着角标又开着光标时上下滑归角标、左右横扫归光标。null（数字、符号页、注音、假名……）时所有键上滑动功能都关，
- * 角标照 [KeyboardInputPreferences.otherPagesCorners] 和存着的方式。按键代码只读这一份，换键盘自动换规则。
+ * 开着角标又开着光标时上下滑归角标、左右横扫归光标。null（数字、符号页、笔画、注音、假名……）时所有键上滑动功能都关，
+ * 只有移光标例外：这些页没有自己的开关，[pageCursor] 时跟着别的键盘，任一键盘开了就能滑（用户 10-31；1.16.12 按键盘分开时
+ * 漏了，笔画、数字页滑不动光标，#1198）。假名九键左右滑就是打字，不能给。角标照 [KeyboardInputPreferences.otherPagesCorners] 和存着的方式。按键代码只读这一份，换键盘自动换规则。
  */
-fun KeyboardInputPreferences.forSlideKeyboard(keyboard: SlideKeyboard?): KeyboardInputPreferences {
+fun KeyboardInputPreferences.forSlideKeyboard(keyboard: SlideKeyboard?, pageCursor: Boolean = false): KeyboardInputPreferences {
     val slides = keyboard?.let { keySlides[it] }
     fun on(slide: KeySlide) = slides != null && slide in slides
     val keepCursorSpace = if (cursorGesture == CursorGestureMode.KEYBOARD)
@@ -594,7 +595,8 @@ fun KeyboardInputPreferences.forSlideKeyboard(keyboard: SlideKeyboard?): Keyboar
         fourteenLetterSwipe = on(KeySlide.KEY_LETTERS) && keyboard == SlideKeyboard.MERGED,
         strokeAssistSlide = on(KeySlide.STROKE),
         keyboardHandwriting = on(KeySlide.HANDWRITING),
-        cursorGesture = if (on(KeySlide.CURSOR)) CursorGestureMode.KEYBOARD else keepCursorSpace,
+        cursorGesture = if (on(KeySlide.CURSOR) ||
+            keyboard == null && pageCursor && cursorGesture == CursorGestureMode.KEYBOARD) CursorGestureMode.KEYBOARD else keepCursorSpace,
         cornerSymbolInput = corner,
         symbolInputMode = when (mode) {
             null -> stored.symbolInputMode
