@@ -30,19 +30,45 @@
 namespace rime {
 namespace {
 
+bool IsHanCode(uint32_t c) { return (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007; }
+
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons: CYIME_CONTEXT_MODE=stop | unk | join, CYIME_CONTEXT_CHARS.
+int ContextMode() {
+  static const int mode = [] {
+    const char* v = std::getenv("CYIME_CONTEXT_MODE");
+    return !v || std::string(v) == "stop" ? 0 : std::string(v) == "unk" ? 1 : 2;
+  }();
+  return mode;
+}
+size_t ContextChars(size_t fallback) {
+  static const int chars = [] { const char* v = std::getenv("CYIME_CONTEXT_CHARS"); return v ? std::atoi(v) : 0; }();
+  return chars > 0 && chars <= 64 ? static_cast<size_t>(chars) : fallback;
+}
+#else
+int ContextMode() { return 0; }
+size_t ContextChars(size_t fallback) { return fallback; }
+#endif
+
+// stop: the Han run right before the cursor. unk: the last characters with punctuation (the model reads those as
+// <unk>), up to a line break. join: the Han characters among the last characters, up to a line break.
 std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars = 16) {
   if (raw.empty()) return {};
   const std::string text = (raw[0] == '\x1e') ? raw.substr(1) : raw;
+  const int mode = ContextMode();
+  max_chars = ContextChars(max_chars);
   auto run = text.end();
   size_t chars = 0;
+  std::string joined;
   while (chars < max_chars && run != text.begin()) {
     auto at = run;
     const uint32_t c = utf8::prior(at, text.begin());
-    if (!((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007)) break;
+    if (!IsHanCode(c) && (mode == 0 || c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029)) break;
+    if (IsHanCode(c)) joined.insert(0, std::string(at, run));
     run = at;
     ++chars;
   }
-  return std::string(run, text.end());
+  return mode == 1 && !joined.empty() ? std::string(run, text.end()) : joined;
 }
 
 int DebounceMs() {
