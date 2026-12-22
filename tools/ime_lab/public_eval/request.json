@@ -9,34 +9,22 @@
   {
    "tag": "none34",
    "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
    "java": {
     "context.off": "true"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "prev34",
+   "tag": "other-chat34",
    "ref": "HEAD",
-   "java": {
-    "context.previous": "true"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "prev34x16",
-   "ref": "HEAD",
-   "java": {
-    "context.previous": "true"
-   },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "env": {
-    "CYIME_PREVIOUS_CHARS": "16"
+   "java": {
+    "context.previous": "true",
+    "context.shuffle": "true"
    }
   },
   {
@@ -47,20 +35,11 @@
    }
   },
   {
-   "tag": "prev17",
+   "tag": "other-chat17",
    "ref": "HEAD",
    "java": {
-    "context.previous": "true"
-   }
-  },
-  {
-   "tag": "prev17x16",
-   "ref": "HEAD",
-   "java": {
-    "context.previous": "true"
-   },
-   "env": {
-    "CYIME_PREVIOUS_CHARS": "16"
+    "context.previous": "true",
+    "context.shuffle": "true"
    }
   }
  ]
