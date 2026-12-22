@@ -218,10 +218,12 @@ object WordLookup {
     suspend fun addPhrase(context: Context, word: String, reading: String): Boolean {
         val code = reading.filterNot { it == ' ' || it == '\'' }
         if (word.isBlank() || code.isEmpty()) return false
-        val current = PersonalDictManager.loadCustomPhrases(context, null)
-        if (current.any { it.word == word && it.code == code }) return true
-        PersonalDictManager.saveCustomPhrases(context, null, current + DictEntry(word, code, null))
-        PersonalDictManager.applyCustomPhrases(context, null)
+        var added = false
+        PersonalDictManager.editCustomPhrases(context) { current ->
+            if (current.any { it.word == word && it.code == code }) current
+            else { added = true; current + DictEntry(word, code, null) }
+        }
+        if (added) PersonalDictManager.applyCustomPhrases(context, null)
         return true
     }
 

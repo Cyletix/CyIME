@@ -2823,6 +2823,18 @@ Rime 配置文件	Rime config files
 导入方案	Import scheme
 可以导入：	You can import:
 · 单个方案或词库文件(.schema.yaml、.dict.yaml)	· Single scheme or dictionary files (.schema.yaml, .dict.yaml)
+· 方案要用的语法模型(.gram)	· Grammar model a scheme uses (.gram)
+正在导入「{0}」…	Importing "{0}"…
+正在导入「{0}」 {1}%	Importing "{0}" {1}%
+正在安装「{0}」…	Installing "{0}"…
+正在导入，文件大的话要等一会儿	Importing; a large file takes a while
+已导入语法模型「{0}」。\n开着的方案都没有用到它：打开要用它的方案，或在方案里写 grammar/language: {1}	Grammar model "{0}" imported.\nNo enabled scheme uses it: enable the scheme that needs it, or set grammar/language: {1} in a scheme
+已导入语法模型「{0}」。\n用它的方案：{1}。不用重启，接着打字就用上	Grammar model "{0}" imported.\nUsed by: {1}. No restart needed; it applies as you keep typing
+「{0}」没有导入：{1}	"{0}" was not imported: {1}
+这个文件是空的，或者没有下载完	the file is empty or was not fully downloaded
+这不是 Rime 语法模型	this is not a Rime grammar model
+文件不完整，请重新下载	the file is incomplete; download it again
+手机存储空间不够	not enough storage on the phone
 扩展 › 方案	Extensions › Schemes
 不再显示	Don't show again
 方案导入结果	Scheme import result
@@ -3718,6 +3730,9 @@ Tab S8+ 全拼九键实测。	Measured on Tab S8+ with full-pinyin 9-key.
 没有可导出的词	No words to export
 没有能导出的词：只导出两个字以上、带拼音的词	No words can be exported: only words of two or more characters with pinyin are exported
 无法写入文件	Can't write the file
+短语没有存上，请重试	Couldn't save the phrase. Try again
+短语已存上，但还没生效，请检查存储空间后重试	Phrase saved but not active yet. Check your storage space and try again
+选词记录正在写入，请稍后再备份	Your typing history is being saved. Try the backup again in a moment
 ，跳过 {0} 条（单字、整句或拼音对不上）	, skipped {0} (single characters, sentences or pinyin mismatch)
 已导出 {0} 个词{1}	Exported {0} words{1}
 # 「；」拼接的后半句单独查表时用（分段后没有开头的「；」）；「按本机配置选：」后接档位名
@@ -5308,6 +5323,11 @@ CyIME 隐私策略	CyIME Privacy Policy
 字形辅助	Shape assist
 声调辅助	Tone assist
 引导入口	Guide triggers
+引导后筛哪个字	Character filtered after the guide key
+第一个字	First
+最后一个字	Last
+整串拼音打完再筛，候选只留词和单字；选一个就清空辅助码，接着筛下一个字	Filter after typing all the pinyin; only words and single characters are listed, and each pick clears the code so you can filter the next character
+筛刚打完的那个字，整句照样出；收起后接着打拼音	Filters the character you just typed; whole sentences still appear, and you go on typing pinyin afterwards
 笔画筛选	Stroke filter
 键盘滑动筛笔画	Keyboard swipe stroke filter
 声调筛选	Tone filter
@@ -5359,7 +5379,7 @@ CyIME 隐私策略	CyIME Privacy Policy
 固定在屏幕底部时，候选栏与屏幕等宽	Span the full screen width when fixed to the bottom
 组词候选、联想词和英文补全统一在同一候选窗显示；关闭后联想词在工具栏显示	Show composing candidates, associations, and English completions in the same candidate window; when off, associations appear in the toolbar
 已开启显示屏幕键盘，不显示独立候选窗与悬浮工具栏	Show on-screen keyboard is on; standalone candidate window and floating toolbar are hidden
-组词时按 Shift + Delete 或 Shift + Backspace 可删除或降权高亮候选（3 秒内可撤销）；触屏长按或鼠标右键点击候选可打开固定、拆词与忘记菜单。	Press Shift + Delete or Shift + Backspace while composing to delete or demote the highlighted candidate (undoable for 3s); touch long-press or right-click a candidate to open the pin, split, and forget menu.
+组词时按 Shift + Delete 或 Shift + Backspace 可删除或降权高亮候选（2 秒内可撤销）；触屏长按或鼠标右键点击候选可打开固定、拆词与忘记菜单。	Press Shift + Delete or Shift + Backspace while composing to delete or demote the highlighted candidate (undoable for 2s); touch long-press or right-click a candidate to open the pin, split, and forget menu.
 
 首右辅助码 2.0	Shouyou 2.0 shape codes
 首右 Plus 辅助码	Shouyou Plus shape codes
@@ -5649,3 +5669,7 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 双字母键左滑输入左边的字母，右滑输入右边的，上下滑照常出角标；和打拼音时划笔画、键上手写、左右滑移动光标不能同时开。现在改的是单独设置过的「{0}」	On two-letter keys, swipe left for the left letter and right for the right one; swiping up or down still types hints. Can't be combined with strokes while typing pinyin, handwriting on keys, or swiping sideways to move the cursor. This now changes “{0}”, which is set separately
 英文键盘现在长按字母不弹这一排。在「更多」里选英文，把「角标输入方式」改成「滑动＋气泡」才会弹出。	Holding a letter on the English keyboard does not show this row now. Pick English under “More” and set “Corner symbol input” to “Swipe + popup”.
 「{0}」还没启用，这里只能试滑动和长按，打不出中文	“{0}” isn't enabled yet. You can only try swipes and long presses here, not type Chinese.
+删掉了 {0} 个词，打字时不会出现	{0} removed words won't appear when you type
+查看	View
+旧版本九键长按删掉的 {0} 个词，升级后已经放回，能正常打出。不想要的，在「查词」里再删掉	{0} words removed by long-pressing on the 9-key keyboard in older versions are back after the update. Remove any you don't want again in Look up
+收起键盘时停在数字键盘或符号页，下次在同一个应用里打开还在这页；关着时，收起不到一分钟再打开仍在原来那页。数字框、密码框照输入框的要求	If the keyboard is on the number or symbol page when hidden, it opens there again next time in the same app. When this is off, that only happens within a minute of hiding. Number and password fields keep their own layout

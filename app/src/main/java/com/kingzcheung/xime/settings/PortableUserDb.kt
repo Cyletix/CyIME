@@ -23,6 +23,34 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
         private const val NAME = "#@/db_name\t"
         private const val TYPE = "#@/db_type\t"
         private const val TICK = "#@/tick\t"
+        // 五笔、仓颉、速成自动造的词组，引擎（unity_table_encoder.cc）在编码前加这个标记。
+        private const val ENCODED = "\u007Fenc\u001F"
+
+        /** `编码<TAB>词<TAB>c=次数 d=… t=…`，后面可以再跟 l=、r= 这类字段；引擎自己会写出来的样子。 */
+        private fun validRow(line: String): Boolean {
+            val fields = line.split('\t', limit = 4)
+            if (fields.size != 3 || fields[1].isEmpty()) return false
+            val code = fields[0].removePrefix(ENCODED)
+            if (code.isBlank() || code.any { it.isISOControl() }) return false
+            val (count, weight, time, more) = (value.matchEntire(fields[2]) ?: return false).destructured
+            fun amount(text: String) = text.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true
+            return count.toIntOrNull()?.let { it != Int.MIN_VALUE } == true &&
+                (weight.isEmpty() || amount(weight) && time.toLongOrNull() != null &&
+                    more.split(' ').all { it.isEmpty() || amount(it.substring(2)) })
+        }
+
+        /** 导出用：读不懂的行（文件损坏、字符残缺）只跳过那一行，不让一行坏的把整份备份挡掉。返回跳过的行数。 */
+        internal fun readable(snapshot: String): Pair<String, Int> {
+            var skipped = 0
+            val text = buildString(snapshot.length) {
+                for (line in snapshot.removeSuffix("\n").splitToSequence('\n')) {
+                    if (line.startsWith('#') || validRow(line) && line.none { it == '\uFFFD' || it == '\r' || it == '\u0000' || it == '\u001a' })
+                        append(line).append('\n')
+                    else skipped++
+                }
+            }
+            return text to skipped
+        }
 
         fun validate(records: List<PortableUserDb>): List<PortableUserDb> {
             require(records.size <= 64) { INVALID }
@@ -58,17 +86,7 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                         line.startsWith('#') -> Unit
                         else -> {
                             data = true
-                            val fields = line.split('\t', limit = 4)
-                            require(fields.size == 3 && fields[0].isNotBlank() && fields[1].isNotEmpty() &&
-                                fields[0].none { it.isISOControl() }) { INVALID }
-                            val match = requireNotNull(value.matchEntire(fields[2])) { INVALID }
-                            val (count, weight, time, more) = match.destructured
-                            require(count.toIntOrNull()?.let { it != Int.MIN_VALUE } == true &&
-                                (weight.isEmpty() || weight.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true &&
-                                    time.toLongOrNull() != null &&
-                                    more.split(' ').all { field ->
-                                        field.isEmpty() || field.substring(2).toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true
-                                    })) { INVALID }
+                            require(validRow(line)) { INVALID }
                         }
                     }
                 }
@@ -77,12 +95,15 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
             }
         }
 
-        fun export(context: Context): List<PortableUserDb> {
+        data class Export(val records: List<PortableUserDb>, val skipped: Int)
+
+        fun export(context: Context): Export {
             val root = SchemaManager.getRimeDir(context)
             val existing = phoneNames.filterValues { File(root, "$it.userdb").isDirectory }
-            if (existing.isEmpty()) return emptyList()
+            if (existing.isEmpty()) return Export(emptyList(), 0)
             val result = mutableListOf<PortableUserDb>()
             var remaining = PortableBackup.MAX_BYTES
+            var skipped = 0
             RimeEngine.getInstance().withClosedUserData("正在导出选词记录…") {
                 runCatching {
                     for ((wire, local) in existing) {
@@ -90,11 +111,13 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
                             "选词记录导出失败，请检查词库是否被占用或超过 32 MB"
                         }
                         remaining -= bytes.size
-                        result += PortableUserDb(wire, bytes.decodeToString(throwOnInvalidSequence = true))
+                        val (text, dropped) = readable(bytes.decodeToString())
+                        skipped += dropped
+                        result += PortableUserDb(wire, text)
                     }
                 }
             }.getOrThrow()
-            return validate(result)
+            return Export(validate(result), skipped)
         }
 
         fun merge(context: Context, records: List<PortableUserDb>) {

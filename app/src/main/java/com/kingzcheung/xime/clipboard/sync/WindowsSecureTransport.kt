@@ -90,7 +90,8 @@ class WindowsSecureTransport internal constructor(
         private val PUSH_RETRIES = longArrayOf(0, 30_000, 120_000, 600_000)
 
         fun request(peer: WindowsPeer, path: String, body: JSONObject? = null, token: Boolean = false, etag: String? = null): Pair<Int, JSONObject?> {
-            val origin = WindowsPairingProtocol.localOrigin(peer.origin)
+            // 配对请求（还没有信任）只去本地网络；带着钥匙的才能走组网地址（#1234）。
+            val origin = if (token) WindowsPairingProtocol.peerOrigin(peer.origin) else WindowsPairingProtocol.localOrigin(peer.origin)
             val pin = WindowsPairingProtocol.fingerprint(peer.fingerprint)
             val trust = object : X509TrustManager {
                 override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()

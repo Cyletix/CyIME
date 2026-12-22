@@ -1598,6 +1598,7 @@ public:
         rime::the<rime::UserDictionary> userDictionary(userDictionaries->Create(ticket));
         if (!dictionary || !userDictionary || !dictionary->Load() || !userDictionary->Load() ||
             userDictionary->readonly()) return -1;
+        userDictionary->set_context_learning(KeepsPlaces(session->schema()));
         // A just-accepted script candidate can still be in the shared DB's
         // write batch. Unlearn scans persisted entries, so flush that batch
         // before looking up the word, without waiting for the next key.
@@ -1660,8 +1661,7 @@ public:
         if (!rime || !session_id_) return -1;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session || !session->schema()) return -1;
-        bool on = false;
-        session->schema()->config()->GetBool("t9/learned_context", &on);
+        const bool on = KeepsPlaces(session->schema());
         auto* userDictionaries = rime::UserDictionary::Require("user_dictionary");
         if (!on || !userDictionaries) return -1;
         const rime::Ticket ticket(session->schema(), "translator");
@@ -1684,7 +1684,7 @@ public:
             if (times <= 0) continue;
             const std::string before = line.substr(0, tab);
             if (!cyime::ContextBrings(*places, before)) continue;
-            userDictionary->LearnContext(before, line.substr(tab + 1, tab2 - tab - 1), times * cyime::kAccepted);
+            userDictionary->BringContext(before, line.substr(tab + 1, tab2 - tab - 1), times * cyime::kAccepted);
             ++counted;
         }
         // Not a commit: no text of a later "take back" may match it.
@@ -1802,6 +1802,8 @@ public:
             // Fetch/Erase must see the previous commit, including a pending
             // write batch shared with the translator (as in unlearn above).
             userDictionary->CommitPendingTransaction();
+            // Forgotten after every character it was typed after, too.
+            userDictionary->set_context_learning(KeepsPlaces(session->schema()));
             forgotten = phrase ? cyime::learning::ForgetPhrase(*userDictionary, *dictionary, *phrase)
                                : userDictionary->Forget(rebuilt);
             // Committing a phrase also credits each of its words (records without commits of their own).
@@ -1852,6 +1854,13 @@ public:
         const auto code = cyime::pins::ActiveCode(session->context());
         if (code.empty()) return -1;
         return cyime::pins::IsPinned(code, text) ? 1 : 0;
+    }
+
+    // The schema counts a word by the characters before it (learned_context.h).
+    static bool KeepsPlaces(rime::Schema* schema) {
+        bool on = false;
+        if (schema && schema->config()) schema->config()->GetBool("t9/learned_context", &on);
+        return on;
     }
 
     static std::string SessionSchemaId(rime::Session* session) {
@@ -2381,6 +2390,13 @@ public:
         char existing[512] = {};
         rime->get_property(session_id_, "cyime_neighbors", existing, sizeof(existing));
         if (std::string(existing) != value) rime->set_property(session_id_, "cyime_neighbors", value);
+    }
+
+    // 每个字母的落点（librime NearSearchCorrector::RefreshTouch 的格式）：按到的字母，后跟手指可能想按的字母和代价（十分之一奈特）。
+    // 空串 = 没有落点，纠错照旧按邻键表、固定代价。下一个按键前设好。
+    void setTouchCosts(const char* value) {
+        if (!rime || !session_id_) return;
+        rime->set_property(session_id_, "cyime_touch", value);
     }
 
     // 组词前已上屏的文字（"\x1e" + 文字），九键词组模型用作第一个词的上文；空串表示未知。
@@ -4153,6 +4169,14 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetNeighborMap(JNIEnv* env, jobj
     env->ReleaseStringUTFChars(value, encoded);
 }
 
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetTouchCosts(JNIEnv* env, jobject, jstring value) {
+    const char* encoded = env->GetStringUTFChars(value, nullptr);
+    if (!encoded) return;
+    Rime::Instance().setTouchCosts(encoded);
+    env->ReleaseStringUTFChars(value, encoded);
+}
+
 // 组词前已上屏的文字；null 表示未知（不提供上文）。
 JNIEXPORT void JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetT9LeftContext(JNIEnv* env, jobject, jstring text) {
@@ -4404,6 +4428,12 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeT9SelectCandidate(
     bool result = proc->SelectCandidate(std::string(p), candidate_text, text_length);
     env->ReleaseStringUTFChars(pinyin, p);
     return result ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeT9LeavesDigits(JNIEnv* env, jobject, jstring text) {
+    const auto* proc = rime::T9ProcessorRequire();
+    return proc && proc->LeavesDigits(CandidateUtf8(env, text)) ? JNI_TRUE : JNI_FALSE;
 }
 
 // T9 用户词典写入/回滚公共实现（memorize=true → commits=+1；false → commits=-1）。

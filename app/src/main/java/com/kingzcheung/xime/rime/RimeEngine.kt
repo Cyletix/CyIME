@@ -183,7 +183,12 @@ class RimeEngine {
         return generation.takeIf { isInitialized && nativeHasSession() && schemaAppliedGeneration == it }
     }
 
-    private fun createSession(): Boolean = nativeCreateSession().also { if (it) sessionReplaced() }
+    private fun createSession(): Boolean = nativeCreateSession().also {
+        if (it) {
+            appliedTouch = ""   // 新会话里还没有落点
+            sessionReplaced()
+        }
+    }
     @Volatile
     private var userDataDir: String = ""
     private var sharedDataDir: String = ""
@@ -345,6 +350,28 @@ class RimeEngine {
     /** 最近一次写进引擎的邻键表（锁内读写）；先算时用的那张和抬手时的对不上就不取用。 */
     private var appliedNeighbors = ""
 
+    /** 每个字母的落点（锁内读写，见 [com.kingzcheung.xime.keyboard.TouchTrail]）和最近一次写进引擎的那串。 */
+    private val touchTrail = com.kingzcheung.xime.keyboard.TouchTrail()
+    private var appliedTouch = ""
+
+    /**
+     * 字母键 [keycode]（落点 [entry]，没有为 null）接在编码 [before] 后面时交给引擎的落点串，并写进引擎（锁内调用）。
+     * 返回这串，先算的键拿它对一遍：按下时和抬手时的落点不一样就不取用先算的结果。
+     */
+    private fun applyTouch(before: String, keycode: Int, entry: String?): String {
+        // 进编码的可打印键（字母、隔音符）都记一位，好和引擎的编码对齐；只有字母带落点。
+        val costs = if (keycode in 0x21..0x7e) touchTrail.next(before, keycode.toChar(),
+            entry.takeIf { keycode in 'a'.code..'z'.code }) else ""
+        if (costs != appliedTouch) {
+            nativeSetTouchCosts(costs)
+            appliedTouch = costs
+        }
+        return costs
+    }
+
+    /** 先算键的附带条件里落点那一段：没有落点时不加，和原来的条件一样。 */
+    private fun touchTag(costs: String) = if (costs.isEmpty()) "" else "\u0002" + costs
+
     /** 有先算的键挂着时撤掉（会话没了就直接丢）。进锁的操作默认都先调它，见 [locked]。 */
     private fun settleSpeculation() {
         for (speculation in arrayOf(keySpeculation, t9Speculation)) {
@@ -369,7 +396,8 @@ class RimeEngine {
      * 把这个键先送进引擎，结果留给抬手时的 [processQueuedKeyAndGetResult]。返回有没有先算。
      */
     @androidx.annotation.WorkerThread
-    internal fun speculateKey(keycode: Int, schemaId: String, neighbors: String, leftContext: String? = null): Boolean {
+    internal fun speculateKey(keycode: Int, schemaId: String, neighbors: String, leftContext: String? = null,
+                              touch: String? = null): Boolean {
         if (!isInitialized) return false
         return locked {
             if (!nativeHasSession() || nativeIsMaintaining() || nativeIsAsciiMode() ||
@@ -379,13 +407,14 @@ class RimeEngine {
             if (!nativeCanSpeculatePinyinKey(keycode) || nativePinyinSyllablesChosen() != 0) return@locked false
             nativeSetNeighborMap(neighbors)
             appliedNeighbors = neighbors
+            val touchTag = touchTag(applyTouch(nativeGetInput().orEmpty(), keycode, touch))
             // 首键（12-08）：和抬手时 processQueuedLetterKeyAndGetResult 一样先把光标前的上文交给词组模型。
             // 抬手时会再读一遍上文，和这里的对不上就撤掉重算，候选不会因为先算而变。
             if (nativeGetInput().isNullOrEmpty()) {
                 t9LeftContext = leftContext
                 nativeSetT9LeftContext(leftContext)
-                keySpeculation.begin(keycode, firstKeyTag(neighbors, leftContext))
-            } else keySpeculation.begin(keycode, neighbors)
+                keySpeculation.begin(keycode, firstKeyTag(neighbors, leftContext) + touchTag)
+            } else keySpeculation.begin(keycode, neighbors + touchTag)
         }
     }
 
@@ -573,10 +602,15 @@ class RimeEngine {
                         nativeInstallSignalHandler(userDataDir)
                         notifyDeploymentStatus(true, "正在加载输入法引擎...")
                         nativeSetDistributionVersion(com.kingzcheung.xime.BuildConfig.VERSION_NAME)
+                        // 旧版本九键长按删掉的词放回（要在引擎读名单之前）；放不回不影响启动，下次再试。
+                        runCatching { com.kingzcheung.xime.settings.LegacySuppression.release(File(userDataDir)) }
+                            .onSuccess { if (it > 0) Log.i(TAG, "legacy nine-key deletions released: $it") }
+                            .onFailure { Log.w(TAG, "legacy nine-key deletions kept", it) }
                         nativeInitialize(userDataDir, sharedDataDir)
                         mergedAlphabet = null
                         sessionReplaced()
                         loadedT9Model = t9ModelIdentity()
+                        loadedGrammars = grammarFiles()
                         isInitialized = true
 
                         // 部署后主动触发：为已部署目录中所有 T9 方案打九键特有补丁
@@ -674,10 +708,11 @@ class RimeEngine {
 
     /** 后台按键队列必须等待引擎锁，不能把短暂繁忙伪装成未处理并直接上屏字母。 */
     @androidx.annotation.WorkerThread
-    fun processQueuedKeyAndGetResult(keycode: Int, mask: Int): RimeProcessResult = locked(keepSpeculation = true) {
+    fun processQueuedKeyAndGetResult(keycode: Int, mask: Int, touch: String? = null): RimeProcessResult = locked(keepSpeculation = true) {
         if (!keySpeculation.hasPending) KeySpeculationMeter.noteNotPending(keySpeculation, keycode)
         if (keySpeculation.hasPending) {
-            val ready = if (nativeHasSession()) keySpeculation.take(keycode, mask, appliedNeighbors)
+            val touchTag = touchTag(applyTouch(keySpeculation.pendingBefore.orEmpty(), keycode, touch))
+            val ready = if (nativeHasSession()) keySpeculation.take(keycode, mask, appliedNeighbors + touchTag)
                 else null.also { keySpeculation.drop() }
             KeySpeculationMeter.outcome.set(if (ready != null) "hit" else "miss")
             // 取用先算的结果才算这次修改：和照常处理一样先加版本号再读显示用的编码。
@@ -685,6 +720,7 @@ class RimeEngine {
         }
         // 九键先算的数字还挂着（换了键盘、实体键盘打进来）：先撤掉。
         settleSpeculation()
+        if (isInitialized && nativeHasSession()) applyTouch(nativeGetInput().orEmpty(), keycode, touch)
         processKeyAndGetResult(keycode, mask)
     }
 
@@ -694,12 +730,14 @@ class RimeEngine {
      * null = 不知道（密码框、读不到、上一轮还没打完）。只在引擎里确实没有组合时才换，打到一半不读、不换。
      */
     @androidx.annotation.WorkerThread
-    fun processQueuedLetterKeyAndGetResult(keycode: Int, mask: Int, leftContext: String?): RimeProcessResult = locked(keepSpeculation = true) {
+    fun processQueuedLetterKeyAndGetResult(keycode: Int, mask: Int, leftContext: String?,
+                                           touch: String? = null): RimeProcessResult = locked(keepSpeculation = true) {
         // 首键先算（12-08）：同一个键、上文和按下时读到的一样，才直接交出先算的结果。界面还没显示上一键时
         // 这里也会进来，那时引擎里已有编码、上文用不上，按普通字母核对。
         if (!keySpeculation.hasPending) KeySpeculationMeter.noteNotPending(keySpeculation, keycode)
         if (keySpeculation.hasPending) {
-            val tag = if (keySpeculation.pendingBefore.isNullOrEmpty()) firstKeyTag(appliedNeighbors, leftContext) else appliedNeighbors
+            val touchTag = touchTag(applyTouch(keySpeculation.pendingBefore.orEmpty(), keycode, touch))
+            val tag = (if (keySpeculation.pendingBefore.isNullOrEmpty()) firstKeyTag(appliedNeighbors, leftContext) else appliedNeighbors) + touchTag
             val ready = if (nativeHasSession()) keySpeculation.take(keycode, mask, tag)
                 else null.also { keySpeculation.drop() }
             KeySpeculationMeter.outcome.set(if (ready != null) "hit" else "miss")
@@ -711,6 +749,7 @@ class RimeEngine {
             t9LeftContext = leftContext
             nativeSetT9LeftContext(leftContext)
         }
+        if (isInitialized && nativeHasSession()) applyTouch(nativeGetInput().orEmpty(), keycode, touch)
         processKeyAndGetResult(keycode, mask)
     }
 
@@ -1503,7 +1542,8 @@ class RimeEngine {
             // 部署时 librime 才会编译对应的 user_<schemaId>.table.bin。
             // 幂等：补丁已就位时 native 侧直接 skip，开销极小。
             ensureT9SchemaPatchesForDeployedSchemas(userDataDir)
-            try { return nativeDeploy() } finally { sessionReplaced() }
+            val grammars = grammarFiles()
+            try { return nativeDeploy().also { if (it) loadedGrammars = grammars } } finally { sessionReplaced() }
         }
     }
 
@@ -1530,7 +1570,8 @@ class RimeEngine {
             nativeUpdateLastBuildTime()
             // Existing sessions retain compiled ConfigData through strong references.
             // New files alone do not refresh their translators or candidate caches.
-            try { return nativeReloadSessionAfterMaintenance() } finally { sessionReplaced() }
+            val grammars = grammarFiles()
+            try { return nativeReloadSessionAfterMaintenance().also { if (it) loadedGrammars = grammars } } finally { sessionReplaced() }
         }
     }
 
@@ -1544,8 +1585,9 @@ class RimeEngine {
         mutateLocked {
             ensureT9SchemaPatchesForDeployedSchemas(userDataDir)
             try {
+                val grammars = grammarFiles()
                 val done = nativeDeploySchemaListChange(added.toTypedArray())
-                if (done) nativeUpdateLastBuildTime()
+                if (done) { nativeUpdateLastBuildTime(); loadedGrammars = grammars }
                 return done
             } finally { sessionReplaced() }
         }
@@ -1665,10 +1707,50 @@ class RimeEngine {
     /** 引擎上次按哪个词组模型文件建的会话（[t9ModelIdentity]）。 */
     @Volatile private var loadedT9Model: String? = null
 
-    /** rime/t9_ngram.lm 现在是哪个文件：大小、修改时间和文件号（换成另一档的硬链接时文件号会变）；没有时为空串。 */
+    /**
+     * rime/ 里现在用的整句模型是哪几个文件：词组模型和停顿重排，各记大小、修改时间和文件号
+     * （换成另一档的硬链接时文件号会变）。r5pro 和 r6pro 的词组模型是同一个文件，只看它就发现不了换了重排。
+     */
     private fun t9ModelIdentity(): String {
         if (userDataDir.isEmpty()) return ""
-        val file = java.io.File(userDataDir, "t9_ngram.lm")
+        return listOf("t9_ngram.lm", "t9_rerank.onnx").joinToString("|") { fileIdentity(java.io.File(userDataDir, it)) }
+    }
+
+    /** 上次开会话时，方案用的语法模型（*.gram，按文件名）各是哪个文件。 */
+    @Volatile private var loadedGrammars: Map<String, String> = emptyMap()
+
+    private fun grammarFiles(): Map<String, String> = if (userDataDir.isEmpty()) emptyMap() else
+        java.io.File(userDataDir).listFiles { file -> file.name.endsWith(".gram") }.orEmpty().associate { it.name to fileIdentity(it) }
+
+    /** 正在打字：按着的键还没处理完，或者有没上屏的编码。 */
+    fun isTyping(): Boolean = isInitialized && locked(keepSpeculation = true) {
+        keySpeculation.hasPending || !nativeGetInput().isNullOrEmpty() || !nativeT9GetRemainingDigits().isNullOrEmpty()
+    }
+
+    /**
+     * 导入、换掉或卸载了语法模型以后调用（#1249）：正在用的方案用到它时重开会话，不然建会话时没有的文件要等输入法重启才用上。
+     * 用不到的不重开；以后切到用它的方案时，引擎自己会读现在的文件（OctagramT9.patch 的 GetDb）。在 IO 线程调用。
+     */
+    @androidx.annotation.WorkerThread
+    fun reloadGrammarIfChanged(): Boolean {
+        if (!isInitialized) return false
+        mutateLocked {
+            val now = grammarFiles()
+            val before = loadedGrammars
+            val changed = (now.keys + before.keys).filter { now[it] != before[it] }
+            if (changed.isEmpty()) return false
+            val schema = nativeGetCurrentSchema().orEmpty()
+            // 装着整句模型的九键用整句模型，不读语法模型。
+            val used = if (schema.isEmpty() || !getSchemaString(schema, "t9/ngram_model").isNullOrEmpty() &&
+                java.io.File(userDataDir, "t9_ngram.lm").isFile) null else getSchemaString(schema, "grammar/language")
+            if (used.isNullOrEmpty() || "$used.gram" !in changed) { loadedGrammars = now; return false }
+            nativeReleaseSessionForMaintenance()
+            // 重开失败（正好在维护）时不记下，下次再试。
+            try { return nativeReloadSessionAfterMaintenance().also { if (it) loadedGrammars = now } } finally { sessionReplaced() }
+        }
+    }
+
+    private fun fileIdentity(file: java.io.File): String {
         if (!file.isFile) return ""
         val key = runCatching {
             java.nio.file.Files.readAttributes(file.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).fileKey()
@@ -1902,6 +1984,7 @@ class RimeEngine {
     private external fun nativeIsAsciiMode(): Boolean
     private external fun nativeSetOption(option: String, value: Boolean)
     private external fun nativeSetNeighborMap(encoded: String)
+    private external fun nativeSetTouchCosts(encoded: String)
     private external fun nativeSetT9LeftContext(text: String?)
     private external fun nativeGetOption(option: String): Boolean
     private external fun nativeSwitchSchema(schemaId: String): Boolean
@@ -1950,6 +2033,7 @@ class RimeEngine {
     private external fun nativeDestroy()
     private external fun nativeT9ManualSeparators(): IntArray?
     private external fun nativeT9SelectCandidate(pinyin: String, text: String?, textLength: Int): Boolean
+    private external fun nativeT9LeavesDigits(text: String): Boolean
     private external fun nativeT9Memorize(text: String, pinyin: String): Boolean
     private external fun nativeSetIncognito(on: Boolean)
     private external fun nativeT9Forget(text: String, pinyin: String): Boolean
@@ -2150,6 +2234,13 @@ class RimeEngine {
             ?.let { dropReadingKeys(it.second, consumed) }.orEmpty()
         nativeT9FlushRimeInput()
         full to withDisplayPreedit(nativeGetProcessResult(true))
+    }
+
+    /** 没有注释的候选 [text]（表情、符号）只对应编码前一段，点了它后面还有数字没选。 */
+    @androidx.annotation.WorkerThread
+    internal fun t9LeavesDigits(text: String, revision: Long): Boolean = locked {
+        isCandidateRevisionCurrent(revision) && isInitialized && nativeHasSession() && !nativeIsMaintaining() &&
+            nativeT9LeavesDigits(learnedText(text))
     }
 
     /** Validate identity and consume this selection's commit while holding the same lock. */

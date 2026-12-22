@@ -110,7 +110,15 @@ internal class StylusFieldInk(
             val plan: StylusGesturePlan.InsertHandwrittenText,
             val segments: List<OverlappedHandwritingRecognizer.Segment>,
         ) : PendingResolution
+
+        /** 等下一个字时用笔点了别处：不认，马上结束手写。 */
+        data object TapElsewhere : PendingResolution
     }
+
+    /** 认完一个字后等下一个字（#1202）。 */
+    private val followUp = StylusFollowUp(scope)
+    /** 正在认、刚认完的那一批笔迹：认完上屏时笔迹已经清掉，靠它知道字写在哪。 */
+    private var recognizedInk: List<List<StrokePoint>> = emptyList()
 
     private val mutex = Mutex()
     private var view: StylusInkView? = null
@@ -143,13 +151,18 @@ internal class StylusFieldInk(
     private val session: HandwritingInputSession = HandwritingInputSession(
         scope = scope,
         pauseMillis = ::effectivePauseMs,
-        recognize = { strokes ->
+        recognize = recognizing@{ strokes ->
             val (screenOffset, editorSnap, isConnless) = withContext(Dispatchers.Main.immediate) {
                 Triple(
                     view?.screenOffset() ?: ScreenPoint(0f, 0f),
                     if (connectionless) StylusEditorSnapshot() else host.editorSnapshot(),
                     connectionless,
                 )
+            }
+            recognizedInk = strokes
+            if (!isConnless && followUp.isTapElsewhere(strokes, currentDensity())) {
+                pendingResolution = PendingResolution.TapElsewhere
+                return@recognizing gesturePlaceholderSegment
             }
             val plan = if (isConnless) null else {
                 val screenStrokes = StylusHandwritingGestures.offsetStrokesToScreen(strokes, screenOffset.x, screenOffset.y)
@@ -181,6 +194,10 @@ internal class StylusFieldInk(
                 null -> commitRecognizedSegments(segments)
                 is PendingResolution.DirectGesture -> handleDirectGesture(resolution)
                 is PendingResolution.InsertText -> handleInsertTextGesture(resolution)
+                PendingResolution.TapElsewhere -> {
+                    view?.invalidate()
+                    if (!hasInk()) finishActiveSession()
+                }
             }
         },
         onKey = {},
@@ -202,8 +219,10 @@ internal class StylusFieldInk(
             HandwritingTemplates.learnSelection(context, text)
         }
         view?.invalidate()
-        // 认完这一批、笔没在写：结束这次手写，笔又能点别处（不然系统要等 10 秒没动静才放）。
-        if (!hasInk()) finishActiveSession()
+        // 认完这一批、笔没在写：等一会儿还没接着写就结束这次手写，笔又能点别处（不然系统要等 10 秒没动静才放）。
+        if (text.isEmpty()) {
+            if (!hasInk()) finishActiveSession()
+        } else followUp.wait(recognizedInk, ::hasInk) { finishActiveSession() }
     }
 
     private fun handleDirectGesture(resolution: PendingResolution.DirectGesture) {
@@ -255,6 +274,7 @@ internal class StylusFieldInk(
     }
 
     private fun finishActiveSession(connectionlessText: CharSequence = "") {
+        followUp.cancel()
         val wasConnectionless = connectionless
         connectionless = false
         if (wasConnectionless) host.finishConnectionless(connectionlessText) else host.finish()
@@ -320,6 +340,7 @@ internal class StylusFieldInk(
             return false
         }
         val window = host.window() ?: return false
+        followUp.cancel()
         connectionless = isConnectionless
         pendingResolution = null
         if (initialAnchor != null) latestAnchorInfo = initialAnchor
@@ -334,6 +355,7 @@ internal class StylusFieldInk(
 
     /** 这次手写结束（系统超时、我们认完、输入框没了）：没认完的笔迹丢掉，不上屏半个字。 */
     fun finished() {
+        followUp.cancel()
         connectionless = false
         pendingResolution = null
         session.clear()

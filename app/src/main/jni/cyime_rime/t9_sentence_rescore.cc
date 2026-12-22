@@ -5,6 +5,7 @@
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <map>
 #include <set>
 #include <unordered_map>
 #include <vector>
@@ -16,6 +17,7 @@
 #include <utf8.h>
 #include <rime/gear/script_translator.h>
 #include <rime/gear/translator_commons.h>
+#include <sentence_dump.h>
 #include <t9_ngram_model.h>
 #include <t9_sentence_scorer.h>
 
@@ -41,6 +43,38 @@ bool TypedReadsInFull(const SyllableGraph& graph) {
         }
   }
   return reached.count(end) > 0;
+}
+
+// The slip rule counts a corrected syllable as one slip. With the touch points of a keyboard (cyime_touch, 2026-12-21)
+// a corrected syllable whose correction was a key the finger may have meant counts for what that cost, in units of the
+// fixed edit cost (ln 100): a tap on the border of the next key counts for little, one in the middle of the typed key
+// for more than one. This is what such syllables of code[depth..] change in the count, found on the syllable graph
+// (EdgeProperties::cyime_touch_cost), the reading that costs least; 0 without touch points. *lined_up: whether the
+// code reads over the graph at all. Each place is worked out once: a letter held down (yyyyyy) reads in very many ways.
+double TouchSlipAdjustment(const SyllableGraph& graph, const Code& code, size_t start, size_t target, bool* lined_up) {
+  constexpr double kEditCost = 4.605170185988091;  // ln 100, the corrector's fixed cost
+  std::map<size_t, double> reached{{start, 0.0}};
+  for (const auto syllable : code) {
+    std::map<size_t, double> next;
+    for (const auto& at : reached) {
+      const auto from = graph.edges.find(at.first);
+      if (from == graph.edges.end()) continue;
+      for (const auto& to : from->second) {
+        if (to.first > target) continue;
+        const auto spelling = to.second.find(syllable);
+        if (spelling == to.second.end()) continue;
+        const auto& edge = spelling->second;
+        const double total =
+            at.second + (edge.is_correction && edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost / kEditCost - 1.0 : 0.0);
+        const auto known = next.emplace(to.first, total);
+        if (!known.second && total < known.first->second) known.first->second = total;
+      }
+    }
+    reached.swap(next);
+  }
+  const auto end = reached.find(target);
+  *lined_up = end != reached.end();
+  return *lined_up ? end->second : 0.0;
 }
 
 // Whether code[depth..] reads over the graph from pos to target without a fuzzy spelling (模糊音), corrections
@@ -797,6 +831,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const string kv_ctx = kv_opts->use_context ? left_context : string();
           if (T9ScoreSentencesSync(kv_opts->model, kv_ctx, texts, &neural) &&
               neural.size() == cands.size() && std::isfinite(neural[0])) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+            for (size_t j = 0; j < cands.size(); ++j)
+              T9DumpSentence(q.input, j, cands[j].eng_score, 0.0, neural[j], *cands[j].sent);
+#endif
             size_t win = 0;
             double best_gain = kv_opts->margin;
             for (size_t j = 1; j < cands.size(); ++j) {
@@ -902,10 +940,19 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // the margin. A correctly typed sentence keeps the first place and a slip is still corrected, without trading one
     // for the other.
     if (slip_margin > 0 && q.enable_correction && std::isfinite(chosen_score) && !corrected(chosen)) {
+      const bool typed_reads_in_full = TypedReadsInFull(q.syllables);
       auto slips_of = [&](const an<Sentence>& sentence) {
         const string marks = sentence->correction_marks();
-        return std::max<std::ptrdiff_t>(1, std::count(marks.begin(), marks.end(), '=')) +
-               (needs_fuzzy(sentence) && !needs_fuzzy(chosen) ? 1 : 0);
+        double slips = static_cast<double>(std::max<std::ptrdiff_t>(1, std::count(marks.begin(), marks.end(), '=')));
+        // Touch points change what a corrected syllable counts for (TouchSlipAdjustment).
+        bool lined_up = false;
+        const double touch = TouchSlipAdjustment(q.syllables, sentence->code(), sentence->start() - q.start,
+                                                 sentence->end() - q.start, &lined_up);
+        // A tap near the border makes a slip cheaper only where the typed letters do not read in full: letters that
+        // read may have been typed right (他 11-29: typed right stays first), so there a correction pays at least the
+        // fixed margin, and more for a key hit in its middle.
+        if (lined_up) slips = std::max(0.0, slips + (typed_reads_in_full ? std::max(0.0, touch) : touch));
+        return slips + (needs_fuzzy(sentence) && !needs_fuzzy(chosen) ? 1 : 0);
       };
       const bool chosen_fuzzy = needs_fuzzy(chosen);
       for (const auto& sentence : *sentences) {

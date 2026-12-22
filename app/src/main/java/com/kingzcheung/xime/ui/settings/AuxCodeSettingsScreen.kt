@@ -63,6 +63,9 @@ internal fun AuxCodeSettingsContent(back: () -> Unit) {
     var showChip by remember(keyboardPrefs.auxCodeShowChip) {
         mutableStateOf(prefs.getBoolean(AuxCodeController.CHIP_KEY, false))
     }
+    var fromFirst by remember(context) {
+        mutableStateOf(prefs.getBoolean(AuxCodeController.FROM_FIRST_KEY, false))
+    }
     val currentSchemaId = remember(context) { SettingsPreferences.getCurrentSchema(context) }
     val currentSchemaUsesSemicolon = remember(currentSchemaId) {
         DoublePinyinSchemes.usesSemicolon(currentSchemaId)
@@ -186,6 +189,17 @@ internal fun AuxCodeSettingsContent(back: () -> Unit) {
                         prefs.edit().putBoolean(AuxCodeController.CHIP_KEY, on).apply()
                         showChip = on
                     })
+                HorizontalDivider()
+                // 12-22 他：把 1.15.109 的筛法加回来，两种模式二选一。只管引导后打的码，不用引导的（直接辅助等）照旧管最后一个字。
+                SettingsChoiceRow("引导后筛哪个字",
+                    if (fromFirst) "整串拼音打完再筛，候选只留词和单字；选一个就清空辅助码，接着筛下一个字"
+                    else "筛刚打完的那个字，整句照样出；收起后接着打拼音") {
+                    SettingsSegmented(listOf(false, true), fromFirst, { if (it) "第一个字" else "最后一个字" },
+                        "aux-code-from-first", enabled = hasGuidedSource) { first ->
+                        prefs.edit().putBoolean(AuxCodeController.FROM_FIRST_KEY, first).apply()
+                        fromFirst = first
+                    }
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.settings
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -60,7 +61,15 @@ class CandidateEmojiSchemaTest {
         assertTrue(rows.getValue("捂脸").isNotEmpty())
         val plainOnes = rows.values.flatten().map { it.replace("\uFE0F", "") }
             .filter { "\u200D" !in it && it.codePoints().noneMatch { c -> c in 0x1F3FB..0x1F3FF } }
-        assertTrue(plainOnes.all { (group[it] ?: 99) <= 10 })
+        val newer = File("data/emoji_newer_common.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.replace("\uFE0F", "") }.toSet()
+        assertTrue(plainOnes.all { (group[it] ?: 99) <= 10 || it in newer })
+        // 频率表（2019）之后的脸、爱心、手势：同类全都常用，补给没有别的表情的词（#1189）。已有表情的词不变。
+        for ((word, emoji) in listOf("委屈" to "🥹", "求求" to "🥺", "好热" to "🥵", "敬礼" to "🫡", "打哈欠" to "🥱"))
+            assertEquals(emoji, rows.getValue(word).first().replace("\uFE0F", ""))
+        assertTrue(rows.values.filter { row -> row.any { it.replace("\uFE0F", "") in newer } }
+            .all { row -> row.all { it.replace("\uFE0F", "") in newer } })
+        assertTrue("右手" !in rows || rows.getValue("右手").none { it == "🫱" })
         // 常用叫法（app/data/emoji_colloquial_zh.tsv）：打「黑脸」「滑稽」第一个跟 🌚。
         assertTrue(rows.getValue("黑脸").first() == "\uD83C\uDF1A" && rows.getValue("滑稽").first() == "\uD83C\uDF1A")
         // 表情面板搜索用的全表不受影响。

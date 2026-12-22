@@ -534,6 +534,15 @@ internal fun rememberImeKeyboardCallbacks(
                     snapshot.updatedTapIndex(service.candidateState.value, index, global,
                         service.rimeEngine.refinedRevision(snapshot.engineRevision))
                 },
+                movedTapIndex = { snapshot, index, global ->
+                    val current = service.candidateState.value
+                    val moved = snapshot.updatedTapIndex(current, index, global,
+                        service.rimeEngine.refinedRevision(snapshot.engineRevision))
+                        ?: snapshot.typedAheadTapIndex(current, index, global)
+                    // 只记发生过，不记候选内容（点了没反应的反馈要靠它定位）。
+                    if (moved == null) FileLogger.w("InputLatency", "candidate tap dropped: frame changed")
+                    moved
+                },
                 onCandidateDelete = { index ->
                     service.keyRouter.deleteCandidate(index)
                 },

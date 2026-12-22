@@ -28,6 +28,7 @@
 #include <rime/gear/poet.h>
 #include <rime/gear/script_translator.h>
 #include <rime/gear/translator_commons.h>
+#include <sentence_dump.h>
 #include <t9_candidate_pool.h>
 #include <t9_decode_cache.h>
 #include <t9_lookup_trace.h>
@@ -288,6 +289,7 @@ struct T9Path {
   double coverage;
   bool displaced = false;
   bool kv_eligible = false;
+  double end = 0;  // ln P(the sentence ends here), only for sentence_dump.h
 };
 struct T9JointFrame {
   EdgeMap edges;
@@ -402,6 +404,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
              : std::isfinite(neural[0]));
+#if defined(CYIME_T9_WORK_COUNTERS)
+    if (apply && kv)
+      for (size_t j = 0; j < indices.size(); ++j)
+        T9DumpSentence(input, j, paths[indices[j]].sentence.entry().weight, paths[indices[j]].end, neural[j],
+                       paths[indices[j]].sentence);
+#endif
     vector<std::pair<size_t, double>> order;
     for (size_t i = 0; i < paths.size(); ++i)
       order.emplace_back(i, paths[i].sentence.entry().weight + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
@@ -1115,7 +1123,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           line->lm_id = lm_id;
           line->lm_prev = lm_prev;
           line->text = previous->text + entry->text;
-          if (line->end == total) line->prior = T9WholeTextPrior(o.t9_gram_db_, line->text);
+          if (line->end == total) line->prior = T9WholeTextPrior(o.t9_gram_db_.get(), line->text);
           line->code = previous->code;
           line->code.insert(line->code.end(), entry->code.begin(), entry->code.end());
           line->score = score;
@@ -1354,9 +1362,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // Like for like. The dictionary's weights are compared when the first sentence is one word of the model. One
     // the model reads as several words (打一次: a dictionary entry, a rare one, read as 打 + 一次) is no rarer than
     // those words in a row, so there the model's own frequencies are compared: the words in a row against the other
-    // word, neither as a sentence start. 329424 gave 大宅 first because only the rare entry was looked at
-    // (2026-12-21); the model has 打 一次 3.5 times as often as 大宅. Host replay of 4,193 inputs from running text:
-    // 5 first choices won (如果你, 找酒店, 酒吧, 过一次, 我们对), none lost.
+    // word. 329424 gave 大宅 first because only the rare entry was looked at
+    // (2026-12-21); the model has 打 一次 3.5 times as often as 大宅. Host replay of the 12,000 most frequent
+    // words of two to four characters, one for each key string: the first choice of 5 changes (可以使 可以是, 我好想 我好像,
+    // 冰的 爱你的), none of them among the first 5,000.
     bool other_first = shown && best && best->weight - shown->weight > o.t9_whole_word_weight_margin_;
     if (other_first && o.t9_ngram_) {
       const auto& first = lm_entry_of(shown);
@@ -1364,10 +1373,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (first.parts.size() > 1 && other.id != ::T9NgramModel::kUnseen &&
           std::none_of(first.parts.begin(), first.parts.end(),
                        [](int32_t part) { return part == ::T9NgramModel::kUnseen; })) {
-        double in_a_row = o.t9_ngram_->Start(first.parts.front(), false);
+        double follow = 0;
         for (size_t k = 1; k < first.parts.size(); ++k)
-          in_a_row += o.t9_ngram_->LogProb(first.parts[k - 1], first.parts[k]);
-        other_first = o.t9_ngram_->Start(other.id, false) - in_a_row > o.t9_whole_word_weight_margin_;
+          follow += o.t9_ngram_->LogProb(first.parts[k - 1], first.parts[k]);
+        // The words in a row keep the place only when the model clearly prefers them, in the middle of a text and at
+        // the start of one. Asked for less than that, 968968 gave 哟哟 for 又有, 2496 哎哟 for 比我 and 336243 的那个
+        // for 分别 (2026-12-22): near ties of the model against a dictionary weight several times higher.
+        constexpr double kClearly = 0.5;
+        other_first = false;
+        for (const bool sentence_start : {false, true})
+          if (o.t9_ngram_->Start(other.id, sentence_start) + kClearly >
+              o.t9_ngram_->Start(first.parts.front(), sentence_start) + follow)
+            other_first = true;
       }
     }
     // The beam seldom keeps 时候 itself (its places at the end go to likelier pairs such as 是 后): the line is made here.
@@ -1379,7 +1396,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       line->end = total;
       line->text = best->text;
       line->code = best->code;
-      line->prior = T9WholeTextPrior(o.t9_gram_db_, line->text);
+      line->prior = T9WholeTextPrior(o.t9_gram_db_.get(), line->text);
       line->lm_prev = o.t9_ngram_ && o.t9_ngram_sentence_start_ ? o.t9_ngram_->Bos() : ::T9NgramModel::kUnseen;
       if (o.t9_ngram_) line->lm_id = lm_entry_of(best).id;
       // Just above the first sentence: equal weights are ordered by the gram prior, which kept 事后 first.
@@ -1670,7 +1687,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {
           return (!evidence && part->entry->commit_count > 0) || part->entry->IsPredictiveMatch();
         });
-    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible});
+    const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
+        ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
+    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, end});
     if (paths.size() >= effective_result_budget) break;
   }
   restore(paths);

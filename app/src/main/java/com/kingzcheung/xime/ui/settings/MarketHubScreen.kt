@@ -584,7 +584,12 @@ private fun ModelsMarketTab(
                                 trailing = {
                                     ModelTrailingButton(
                                         item = item,
+                                        selectedVersion = uiState.selectedVersions[item.model.id]
+                                            ?: shownModelVersion(item),
                                         onDownload = { viewModel.downloadModel(item.model.id) },
+                                        onUpdate = {
+                                            viewModel.downloadModel(item.model.id, item.model.resolvedVersion())
+                                        },
                                     )
                                 },
                             )
@@ -610,7 +615,9 @@ private fun ModelsMarketTab(
 @Composable
 private fun ModelTrailingButton(
     item: ModelItemState,
+    selectedVersion: String,
     onDownload: () -> Unit,
+    onUpdate: () -> Unit,
 ) {
     val downloadState = item.downloadState
     when {
@@ -638,10 +645,15 @@ private fun ModelTrailingButton(
                 Text("下载失败，重试", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
         }
+        // 在卡片上选了装着以外的版本：给换过去的按钮，不写「已安装」。
+        item.canSwitchTo(selectedVersion) -> FilledTonalButton(
+            onClick = onDownload,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        ) { Text("换成这版") }
         item.isDownloaded && item.hasUpdate -> {
             Column(horizontalAlignment = Alignment.End) {
                 Button(
-                    onClick = onDownload,
+                    onClick = onUpdate,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -1548,6 +1560,12 @@ private fun ModelVersionDownloadButton(
                 Text("重试", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
         }
+
+        item.canSwitchTo(version.version) -> FilledTonalButton(
+            modifier = Modifier.testTag("model-version-switch-${version.version}"),
+            onClick = onDownload,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+        ) { Text("换成这版", style = MaterialTheme.typography.labelSmall) }
 
         item.isDownloaded -> Text(
             "已安装",

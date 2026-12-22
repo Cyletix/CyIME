@@ -36,6 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
@@ -97,6 +98,7 @@ fun SchemaSettingsContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val localViewModel: SchemaLocalViewModel = viewModel()
     val localUiState by localViewModel.uiState.collectAsStateWithLifecycle()
+    val importProgress by com.kingzcheung.xime.settings.ImportManager.progress.collectAsStateWithLifecycle()
     // 没写语言的导入方案正在选语言（GitHub #86）。
     var languageFor by remember { mutableStateOf<SchemaMeta?>(null) }
     languageFor?.let { target ->
@@ -152,7 +154,8 @@ fun SchemaSettingsContent(
                     Text("可以导入：", style = MaterialTheme.typography.bodyMedium)
                     Text(
                         "· Rime 方案压缩包(.zip、.tar.gz)\n" +
-                            "· 单个方案或词库文件(.schema.yaml、.dict.yaml)",
+                            "· 单个方案或词库文件(.schema.yaml、.dict.yaml)\n" +
+                            "· 方案要用的语法模型(.gram)",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -515,6 +518,20 @@ fun SchemaSettingsContent(
                     }
                 }
                 item { Spacer(Modifier.height(8.dp)) }
+            }
+
+            importProgress?.let { progress ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("schema-importing")) {
+                    Text(when (progress.percent) {
+                        null -> "正在导入「${progress.name}」…"
+                        100 -> "正在安装「${progress.name}」…"
+                        else -> "正在导入「${progress.name}」 ${progress.percent}%"
+                    }, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(8.dp))
+                    val percent = progress.percent
+                    if (percent == null || percent == 100) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                }
             }
 
             // 以前这里是「应用方案更改」按钮，要用户自己点（#340）；现在改动自动应用，只在应用时显示一行进度。

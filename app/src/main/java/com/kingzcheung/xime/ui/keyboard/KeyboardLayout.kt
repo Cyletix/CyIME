@@ -2118,6 +2118,17 @@ internal fun ShiftCapsKeyButton(
             .fillMaxHeight()
             .testTag("shift-key")
             .onGloballyPositioned { bounds = Rect(dragSpace.point(it), it.size.toSize()) }
+            // 读屏里点一下 = 点按一次：长音、分词或切大小写。
+            .screenReaderKey(if (splitLabel) "分词" else tapLabel ?: ShiftKeyIcons.description(shiftMode)) {
+                currentPress?.invoke("shift")
+                val tapOutput = currentTapKey
+                when {
+                    tapOutput != null -> currentKey(tapOutput)
+                    currentSplit?.invoke() == true -> if (currentSplitRedundant?.invoke() != true) currentKey(SYLLABLE_SEPARATOR)
+                    else -> currentKey(shiftTapAction(currentTapLocks, doubleTap = false))
+                }
+                currentRelease?.invoke()
+            }
             .pointerInput(viewModel, targets) {
                 var lastTap = Long.MIN_VALUE
                 var typedAtLastTap = viewModel.typedCharacterCount

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <atomic>
 #include <set>
+#include <unordered_set>
 
 #include "learned_context.h"
 #include "t9_log.h"
@@ -490,6 +491,60 @@ void T9Processor::HandleSelectionReplacementChoice(const SyllableOption& option)
 bool T9Processor::SelectCandidate(const std::string& candidate_pinyin,
                                    const std::string& candidate_text,
                                    int candidate_text_length) {
+    if (candidate_pinyin.empty()) {
+        // 表情按它对应的那个词的读音用掉数字，剩下的接着选。
+        if (const auto source = PartialSource(candidate_text)) {
+            const int length = static_cast<int>(std::count_if(source->text.begin(), source->text.end(),
+                [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+            return ChooseWord(source->reading, source->text, length, source->text == candidate_text);
+        }
+    }
+    return ChooseWord(ReadingOf(candidate_pinyin, candidate_text), candidate_text, candidate_text_length, true);
+}
+
+std::string T9Processor::ReadingOf(const std::string& shown, const std::string& text) const {
+    static const std::unordered_set<std::string> kSyllables(T9PinyinMap::PinyinList().begin(),
+                                                            T9PinyinMap::PinyinList().end());
+    const auto spells = [&text](const std::string& comment) {
+        const auto syllables = ParseSyllables(NormalizePinyinComment(comment));
+        return !syllables.empty() &&
+            static_cast<int64_t>(syllables.size()) == std::count_if(text.begin(), text.end(),
+                [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }) &&
+            std::all_of(syllables.begin(), syllables.end(),
+                [](const std::string& s) { return kSyllables.count(s) > 0; });
+    };
+    if (text.empty() || spells(shown)) return shown;
+    for (const auto& entry : phrase_code_cache_)
+        if (entry.text == text && spells(entry.comment)) return entry.comment;
+    return shown;
+}
+
+std::optional<T9Processor::SourceWord> T9Processor::PartialSource(const std::string& candidate_text) const {
+    const auto* ctx = engine_->context();
+    if (!ctx || candidate_text.empty()) return std::nullopt;
+    const std::string& input = ctx->input();
+    for (const auto& seg : ctx->composition()) {
+        if (!seg.menu) continue;
+        // 只看已经列出来的候选，点得到的都在里面（同 QueryRimeConsumedDigits）。
+        const size_t n = seg.menu->candidate_count();
+        for (size_t i = 0; i < n; ++i) {
+            const auto cand = seg.menu->GetCandidateAt(i);
+            if (!cand || cand->text() != candidate_text || !cand->comment().empty()) continue;
+            if (cand->end() >= input.size() ||
+                input.find_first_not_of("' ", cand->end()) == std::string::npos) return std::nullopt;
+            const auto word = Candidate::GetGenuineCandidate(cand);
+            // 左栏选过音节时靠读音算用掉几位；没有读音就算不出，照旧整段上屏。
+            const std::string reading = ReadingOf(word->comment(), word->text());
+            if (reading.empty() && !input_buffer_.selections.empty()) return std::nullopt;
+            return SourceWord{reading, word->text()};
+        }
+    }
+    return std::nullopt;
+}
+
+bool T9Processor::ChooseWord(const std::string& candidate_pinyin,
+                             const std::string& candidate_text,
+                             int candidate_text_length, bool learn) {
     // ── 诊断日志：入口状态 ──
     T9_SCOPED_TIMER_TAG("T9Processor", "SelectCandidate");
     T9_PERF_SCOPED_TIMER("[T9] SelectCandidate");
@@ -548,6 +603,7 @@ bool T9Processor::SelectCandidate(const std::string& candidate_pinyin,
         QueryRimeConsumedDigits(candidate_pinyin, candidate_text, &captured,
                                 &is_t9_user, &candidate_end);
     CaptureFromReading(candidate_pinyin, candidate_text, &captured);
+    if (!learn) captured = {};
     if (rime_consumed >= 0 && !input_buffer_.selections.empty()) {
         // 双拼九键：选中段在 RIME input 里是双拼键位（一个字母一个键），按段换算成键数，
         // 只选了前半段的候选（选 gua、hao 后选「挂」）不能算成全消费。对不上时照旧。
@@ -1222,13 +1278,17 @@ int T9Processor::QueryRimeConsumedDigits(
             // （"jì huà"），而 UI comment 经方案 lua 处理为无声调（"ji hua"）。
             // 精确比较会漏匹配 → 调频码捕获失败 → fallback 命中轻声音节。
             // 归一化后两者同为 "jihua"；多音字（yínháng/yínxíng）仍可区分。
-            if (NormalizePinyinComment(genuine->comment()) !=
-                NormalizePinyinComment(requested_comment))
-                continue;
             // 注释歧义根治：Kotlin 同时传入候选文本，双条件精确定位用户点选
             // 的候选（如 几股/击鼓 同注释 "ji gu"），避免捕获同注释他词的码。
             // text 为空（兼容/异常兜底）时退化为仅按注释匹配的旧行为。
-            if (match_text && genuine->text() != candidate_text) continue;
+            bool same = NormalizePinyinComment(genuine->comment()) ==
+                NormalizePinyinComment(requested_comment) &&
+                (!match_text || genuine->text() == candidate_text);
+            // 导入的方案会用 Lua 把候选旁的读音换成辅助码、或者去掉（万象），这时按显示的字和它原来的读音认（#820）。
+            if (!same && match_text && cand->text() == candidate_text)
+                same = NormalizePinyinComment(ReadingOf(cand->comment(), candidate_text)) ==
+                    NormalizePinyinComment(requested_comment);
+            if (!same) continue;
             // T9 用户词识别：候选 type=="t9_user"（历史遗留类型，
             // t9_user_translator 已移除后正常候选不会再命中；防御性保留）。
             if (out_is_t9_user) *out_is_t9_user = (genuine->type() == "t9_user");

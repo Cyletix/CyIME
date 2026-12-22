@@ -1,0 +1,18 @@
+{
+ "half": "tune",
+ "every": 10,
+ "shards": 2,
+ "schemas": "t9_pinyin,pinyin_14jian",
+ "list": 25,
+ "runs": [
+  {
+   "tag": "before",
+   "ref": "0f87afbc040528230372dfef089cdde36c76311f"
+  },
+  {
+   "tag": "after",
+   "ref": "HEAD",
+   "pool": true
+  }
+ ]
+}

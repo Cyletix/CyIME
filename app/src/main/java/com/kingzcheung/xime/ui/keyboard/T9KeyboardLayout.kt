@@ -1301,6 +1301,7 @@ internal fun T9CandidateItem(
                 backgroundColor, textColor, LocalKeyboardInputPreferences.current.frostedGlass,
                 legacyStateColor = backgroundColor.copy(alpha = 0.7f), pressed = true,
             ) else Color.Transparent)
+            .screenReaderKey(if (approximate) "相近读音 $text" else text) { currentOnPress?.invoke(); currentOnClick(); currentOnRelease?.invoke() }
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     keyDown = true
@@ -1504,6 +1505,7 @@ internal fun ResetKey(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .screenReaderKey("重输") { currentOnPress?.invoke(); currentOnClick(); currentOnRelease?.invoke() }
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     keyDown = true

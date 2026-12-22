@@ -20,7 +20,7 @@ fun chineseSha(file: File): String {
 }
 /** cyime_english.dict.yaml: english.txt frequency order, rime-ice spellings for the rest (see the call site). */
 fun cyimeEnglishWords(englishTxt: List<String>, rimeIceLines: List<String>, contractionLines: List<String>,
-                      extraWords: List<String> = emptyList()): String {
+                      extraWords: List<String> = emptyList(), everydayWords: List<Pair<String, Int>> = emptyList()): String {
     val wordPattern = Regex("[A-Za-z][A-Za-z']*")
     val literal = mutableListOf<String>()
     var body = false
@@ -52,6 +52,12 @@ fun cyimeEnglishWords(englishTxt: List<String>, rimeIceLines: List<String>, cont
     val contractions = contractionLines.filter { it.isNotBlank() && !it.startsWith("#") }.map { it.trim().split(Regex("\\s+")) }
         .filter { it.size >= 2 }.associate { it[0] to (it[1] to it.getOrNull(2)?.toIntOrNull()) }
     fun contraction(form: String) = if (form.startsWith("i'")) "I" + form.drop(1) else form
+    fun spelling(lower: String) = when {
+        lower == "i" -> "I"
+        lower in spelled -> lower
+        else -> listOf(lower.replaceFirstChar { it.uppercaseChar() }, lower.uppercase(java.util.Locale.ROOT))
+            .firstOrNull { it in spelled } ?: lower
+    }
     val words = englishTxt.map { it.trim() }.filter { wordPattern.matches(it) }
     val ranked = words.mapTo(mutableSetOf()) { it.lowercase(java.util.Locale.ROOT) }
     for ((plain, entry) in contractions) {
@@ -66,14 +72,10 @@ fun cyimeEnglishWords(englishTxt: List<String>, rimeIceLines: List<String>, cont
             else add(contraction(form), weight)
             return@forEach
         }
-        val text = when {
-            lower == "i" -> "I"
-            lower in spelled -> lower
-            else -> listOf(lower.replaceFirstChar { it.uppercaseChar() }, lower.uppercase(java.util.Locale.ROOT))
-                .firstOrNull { it in spelled } ?: lower
-        }
-        add(text, weight)
+        add(spelling(lower), weight)
     }
+    // Everyday words english.txt lacks (goodbye, embarrassed) take the rank english_completion_words.txt gives them.
+    everydayWords.forEach { (word, rank) -> if (word !in ranked) add(spelling(word), maxOf(1, 10000 - rank)) }
     literal.forEach { add(it, 1) }
     // Letters-only words of data/cyime_mixed_words.tsv (PPT, CyIME), as spelled there.
     extraWords.forEach { add(it, 1) }
@@ -104,6 +106,9 @@ val prepareChineseDictionaries by tasks.registering {
     // cn_en 没有的混合词（AI漫剧、PPT、PDF），2026-11-13。
     val extraMixedWords = file("data/cyime_mixed_words.tsv")
     inputs.file(extraMixedWords)
+    // english.txt 没有的日常词（#774）。
+    val everydayEnglish = file("src/main/assets/english_completion_words.txt")
+    inputs.file(everydayEnglish)
     // 中文里的英文词有多常用（2026-12-04），见 cyime_english_weights.txt。
     val englishChatMl = file("data/cyime_english_chat_ml.tsv")
     inputs.file(englishChatMl)
@@ -141,6 +146,9 @@ val prepareChineseDictionaries by tasks.registering {
     // 游戏名、网络流行语（tools/dictionaries/new_words.py 生成，和 cyime_domain_terms.tsv 一样只往上提）。
     val newWords = file("data/cyime_new_words.tsv")
     inputs.file(newWords)
+    // 雾凇删掉或压到最低的地名（金华、常州）和另一种写法（其它、作出），tools/dictionaries/restored_words.py 生成，同样只往上提。
+    val restoredWords = file("data/cyime_restored_words.tsv")
+    inputs.file(restoredWords)
     // 口语「动作 + 时长/动量/结果」短语（讲半天、骂一下、问了一下），词典里没有，逐字拼会出 将半天。同样只往上提，选法见文件头。
     val spokenPhrases = file("data/cyime_spoken_phrases.tsv")
     inputs.file(spokenPhrases)
@@ -185,6 +193,9 @@ val prepareChineseDictionaries by tasks.registering {
     // Unicode 表情使用频率（2019 排名，分档）：候选里只出常用表情，见下面 cyime_emoji.txt。
     val emojiFrequency = file("data/emoji_frequency_unicode.tsv")
     inputs.file(emojiFrequency)
+    // 频率表之后的新表情里，按同类算常用的（🥹 🥺 🫡 🫶），见文件头。
+    val emojiNewer = file("data/emoji_newer_common.txt")
+    inputs.file(emojiNewer)
     // 表情的常用叫法（黑脸 🌚、滑稽 🌚），和表情面板搜索共用。
     val emojiColloquial = file("data/emoji_colloquial_zh.tsv")
     inputs.file(emojiColloquial)
@@ -247,7 +258,8 @@ val prepareChineseDictionaries by tasks.registering {
         // 候选里只出常用表情（12-16 Cyletix：打 xuanfu 第三个出 🕴「不常用的全滚蛋」）。雾凇表按表情的名字配词（悬浮 🕴、
         // 浮在地面上的西装男 🕴），不管这个表情有没有人用。按 Unicode 公开的表情使用频率（data/emoji_frequency_unicode.tsv）
         // 统一定门槛，不逐个删：只留第 0–10 档（中位数以上，至少是 😂 的 1/2048）；频率表里没有的（档位太低只列了样本的、
-        // 2017 年以后的新表情）没有常用的证据，也不出。肤色、性别、男女职业算同一个表情（频率表就是这么合并的）。
+        // 2017 年以后的新表情）没有常用的证据，也不出；其中同类全都常用的脸、爱心、手势除外（data/emoji_newer_common.txt，
+        // #1189：委屈、求求、好热、敬礼都不跟表情了），只补给没有别的常用表情的词。肤色、性别、男女职业算同一个表情（频率表就是这么合并的）。
         // 一个词的表情全被筛掉，这个词就不跟表情。
         val usageGroup = HashMap<String, Int>()
         emojiFrequency.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
@@ -265,13 +277,19 @@ val prepareChineseDictionaries by tasks.registering {
                 neutral.replace("\uD83E\uDDD1", "\uD83D\uDC69")).firstNotNullOfOrNull { usageGroup[it] }
         }
         fun isCommon(emoji: String) = usage(emoji)?.let { it <= 10 } == true
+        val newer = emojiNewer.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.replace("\uFE0F", "") }.toSet()
+        check(newer.size == 28 && newer.none { usage(it) != null }) { "Newer emoji list and frequency table overlap" }
+        var newerRows = 0
         val candidateEmoji = LinkedHashMap<String, List<String>>()
         emojiTable.readLines().forEach { line ->
             val tab = line.indexOf('\t')
             if (tab < 0) return@forEach
             val common = line.substring(tab + 1).split(' ').drop(1).filter(::isCommon)
             if (common.isNotEmpty()) candidateEmoji[line.substring(0, tab)] = common
+            else line.substring(tab + 1).split(' ').drop(1).filter { it.replace("\uFE0F", "") in newer }
+                .takeIf { it.isNotEmpty() }?.let { candidateEmoji[line.substring(0, tab)] = it; newerRows++ }
         }
+        check(newerRows in 100..200) { "Newer emoji rows changed: $newerRows" }
         // 常用叫法（12-17 群友要打「黑脸」出 🌚；雾凇表只把 🌚 挂在 新月、朔月 后面）：这个叫法的表情排在这个词最前面，
         // 照样过使用频率门槛。
         emojiColloquial.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
@@ -319,7 +337,7 @@ val prepareChineseDictionaries by tasks.registering {
         // rate the IME's own words near zero (上屏 43, 出词 11), so 只输入声母 came out 只输入圣母 and 每个键
         // 每个见. Raise the existing rime-ice entries here; missing ones are added to cyime_terms below.
         // The user's must-pass words (app/data/cyime_user_fixes.tsv) use the same floor, one code each.
-        val domainFloors = (domainTerms.readLines() + userFixes.readLines() + newWords.readLines() + spokenPhrases.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }
+        val domainFloors = (restoredWords.readLines() + domainTerms.readLines() + userFixes.readLines() + newWords.readLines() + spokenPhrases.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.split('\t') }.associate { (it[0] + "\t" + it[1]) to it[2].toInt() }.toMutableMap()
         // Sentence pattern verb + 完了/好了 + 吗/没 (user 2026-10-30: 测完了吗 came out 测验了吗 on nine-key): these
         // phrases sat near 200, below 洗澡了吗 and 吃药了吗 on the same keys; each one present gets at least 1000
@@ -503,6 +521,20 @@ val prepareChineseDictionaries by tasks.registering {
 
             return M
         """.trimIndent())
+        // Everyday words neither rime-ice list has (embarrassed, pizzas, pretending: 2,600 of them) join the full
+        // list, so 26 键 offers them like any other word and 九键/14 键 index them below at the lowest weight. Five
+        // letters and more: with four, hens and womb came before 很少 and 我们不 typed by initials. Words upstream
+        // comments out (# mama) stay out.
+        val everydayWords = everydayEnglish.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.trim().split(' ') }.map { it[0] to it[1].toInt() }
+        run {
+            val en = File(root, "en_dicts/en.dict.yaml")
+            val known = listOf("en_ext", "en").flatMap { File(root, "en_dicts/$it.dict.yaml").readLines() }
+                .map { it.removePrefix("#").substringBefore('\t').trim().lowercase(java.util.Locale.ROOT) }.toSet()
+            val rows = everydayWords.map { it.first }.filter { w -> w.length >= 5 && w.all { it in 'a'..'z' } && w !in known }
+            check(rows.size > 2000) { "english_completion_words.txt no longer adds words to en.dict.yaml" }
+            en.appendText((if (en.readText().endsWith("\n")) "" else "\n") + rows.joinToString("\n", postfix = "\n") { "$it\t$it" })
+        }
         // Re-index the pinned English word sources; never lowercase the displayed text.
         // Exact whole-word digits only: no abbreviation/completion collisions with Chinese.
         // Words of the bundled frequency-ordered english.txt, upstream's curated internet/brand list and
@@ -791,7 +823,7 @@ val prepareChineseDictionaries by tasks.registering {
             file("src/main/assets/english.txt").readLines(),
             listOf("en_ext", "en").flatMap { File(root, "en_dicts/$it.dict.yaml").readLines() },
             file("src/main/assets/english_contractions.txt").readLines(),
-            extraMixed.map { it[0] }.filter { w -> w.all { it in 'A'..'Z' || it in 'a'..'z' } }))
+            extraMixed.map { it[0] }.filter { w -> w.all { it in 'A'..'Z' || it in 'a'..'z' } }, everydayWords))
 
         // Same engine, dictionary and options as Chinese26; only the keyboard arrangement differs.
         // A sentence-final particle (吧, 呗, 呢…, app/data/sentence_final_particles.txt) is penalised as the first
@@ -858,6 +890,33 @@ val prepareChineseDictionaries by tasks.registering {
                 it.replace(q, "\n  initial_quality: 2.2\n  comment_format:\n    - xform/^.+\$//\n") }
             .replace("\ntranslator:\n",
             "\ntranslator:\n  enable_correction: true\n  cyime_neighbor_correction: true\n" +
+            // One letter pressed five times or more is one character as often (hhhhh 哈哈哈哈哈, #1246). Longer runs were pieced
+            // together from words (hhhhhhhhhhhh 红红火火恍恍惚惚红红火火). Made from the public LCCC chat counts and
+            // the dictionary's weights by tools/ime_lab/repeated_letters.py; a letter without a row keeps the sentence.
+            "  cyime_repeated_letters:\n" +
+            "    a: 啊 a\n" +
+            "    b: 不 bu 叭 ba 别 bie 棒 bang\n" +
+            "    c: 吃 chi 猜 cai 冲 chong 蹭 ceng\n" +
+            "    d: 等 deng 对 dui 嘟 du 当 dang\n" +
+            "    e: 呃 e 鹅 e 额 e 饿 e\n" +
+            "    f: 烦 fan 发 fa 飞 fei\n" +
+            "    g: 给 gei 呱 gua 嘎 ga 过 guo\n" +
+            "    h: 哈 ha 嘿 hei 好 hao 呵 he\n" +
+            "    j: 啾 jiu 姐 jie 急 ji 剪 jian\n" +
+            "    k: 快 kuai 咳 ke 咔 ka 看 kan\n" +
+            "    l: 啦 la 来 lai 略 lve 六 liu\n" +
+            "    m: 喵 miao 某 mou 没 mei 美 mei\n" +
+            "    n: 你 ni 那 na 哪 na 呐 na\n" +
+            "    o: 哦 o 噢 o\n" +
+            "    p: 砰 peng 呸 pei 拍 pai 噗 pu\n" +
+            "    q: 去 qu 钱 qian 前 qian 亲 qin\n" +
+            "    r: 热 re 肉 rou 忍 ren\n" +
+            "    s: 是 shi 刷 shua 帅 shuai 啥 sha\n" +
+            "    t: 太 tai 突 tu 退 tui 甜 tian\n" +
+            "    w: 呜 wu 哇 wa 汪 wang 喂 wei\n" +
+            "    x: 嘻 xi 谢 xie 行 xing 笑 xiao\n" +
+            "    y: 有 you 呀 ya 又 you 嘤 ying\n" +
+            "    z: 走 zou 啧 ze 转 zhuan 最 zui\n" +
             // chen can also end a phrase as che + abbreviated ne (他在等车呢).
             "  preserve_final_ne: true\n" +
             // A doubled letter typed once where syllables meet (chengong → 成功 second, after the typed 陈宫), shown

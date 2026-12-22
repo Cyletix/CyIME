@@ -7,6 +7,8 @@
 #include <rime/dict/table.h>
 #include <rime/dict/user_db.h>
 #include <rime/dict/user_dictionary.h>
+#include <learned_evidence.h>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 
@@ -55,6 +57,11 @@ int main(int argc, char** argv) {
   // A row written before the long-run field reads its commits as long-run use.
   UserDbValue old("c=344 d=2.19 t=100");
   if (old.lee != -1.0 || old.LongEvidence(100) != 344.0) return 14;
+  // It gives way by a twentieth to one other choice even when old: stored as of its own tick it may pass the most a
+  // word can hold, and cut to that first it lost half at once (300 uses, 2,000 commits ago: 20 to 12).
+  UserDbValue yielded = old;
+  yielded.cee = cyime::EvidenceAfterChoice(old.Choices(2100), 1, false) / std::exp(-2000.0 / UserDbValue::kLongTicks);
+  if (std::abs(yielded.Choices(2100) - old.Choices(2100) * cyime::kEvidenceKept) > 1e-6) return 30;
   UserDbValue packed(old.Pack());
   if (packed.Pack().find(" l=") != string::npos) return 15;  // not written until the entry is next updated
   // 2026-12-19 (learned_evidence.h, 5.): among the words of its own keys a word goes by the choices made on those

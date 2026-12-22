@@ -245,6 +245,8 @@ object SchemaManager {
         val canInstallWithoutUserConfig: Boolean = false,
         /** 装上了、但要告诉用户的事（包自带的标点表为什么没用上等），每条一行。 */
         val notes: List<String> = emptyList(),
+        /** 包里装上的语法模型文件名。 */
+        val grammarModels: List<String> = emptyList(),
     )
 
     /**
@@ -360,7 +362,13 @@ object SchemaManager {
             val punctuationFile = packagePunctuation?.let { text ->
                 PackageDefaults.fileName(packageId).also { File(staged, it).writeText(text) }
             }
-            val installTargets = targetFiles - unreadableFiles.toSet() + listOfNotNull(punctuationFile)
+            // 包里的语法模型没下完、不是模型：不装，原来那份照用（和单独导入一样）。
+            val badGrammars = targetFiles.filter { GrammarModelFile.isGrammar(it) }
+                .mapNotNull { name -> File(staged, name).takeIf { it.isFile }?.let(GrammarModelFile::problem)?.let { name to it } }.toMap()
+            if (badGrammars.isNotEmpty() && targetFiles.all { it in badGrammars })
+                return@withContext InstallFromDirResult(false, failureReason =
+                    badGrammars.entries.joinToString("\n") { (name, why) -> "「$name」没有导入：$why" })
+            val installTargets = targetFiles - unreadableFiles.toSet() - badGrammars.keys + listOfNotNull(punctuationFile)
             val installedFiles = SchemaManifestManager.installStagedFiles(
                 context, packageId, displayName, version, fromMarket, staged, installTargets,
                 overwriteUserConfig = overwriteUserConfig,
@@ -421,7 +429,8 @@ object SchemaManager {
             FileLogger.i(TAG, "installPackageFromMarketDir: success for $packageId, firstSchema=$firstSchema")
             InstallFromDirResult(success = true, newSchemaIds = newIds, unresolvedDeps = unresolved,
                 parseFailures = parseFailures, resourcesOnly = definitions.isEmpty(), keptExistingFiles = keptExisting,
-                notes = listOfNotNull(packagePunctuationNote))
+                notes = listOfNotNull(packagePunctuationNote) + badGrammars.map { (name, why) -> "「$name」没有导入：$why" },
+                grammarModels = installedFiles.filter { '/' !in it && GrammarModelFile.isGrammar(it) })
         } catch (e: Exception) {
             FileLogger.e(TAG, "installPackageFromMarketDir: UNCAUGHT exception for $packageId", e)
             return@withContext InstallFromDirResult(success = false, failureReason = "安装异常: ${e.message}")
@@ -666,7 +675,8 @@ object SchemaManager {
             val text = defaultYaml.readText()
             val updated = replaceSchemaListBlock(text, schemaIds)
             if (updated != text) {
-                defaultYaml.writeText(updated)
+                // 原子写：直接覆盖时存储满了或进程被杀，留下的是空文件，启用的方案全没了。
+                CellDictionaryStore.writeAtomic(defaultYaml, updated)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to write default.yaml schema_list", e)
@@ -1191,7 +1201,7 @@ object SchemaManager {
             val text = customFile.readText()
             val updated = replaceSchemaListBlock(text, schemaIds)
             if (updated != text) {
-                customFile.writeText(updated)
+                CellDictionaryStore.writeAtomic(customFile, updated)
                 changed = true
             }
         } catch (e: Exception) {
@@ -1209,7 +1219,7 @@ object SchemaManager {
         for (id in schemaIds) {
             sb.appendLine("    - schema: $id")
         }
-        customFile.writeText(sb.toString())
+        CellDictionaryStore.writeAtomic(customFile, sb.toString())
     }
 
     /** 复制 app 固定的 assets/default.custom.yaml 模板（assets 根与 rime 目录同名，与 RimeConfigHelper 同步的是同一份）。 */
@@ -1267,7 +1277,31 @@ object SchemaManager {
         uninstallPackage(context, schemaId).success
 
     /** [packageId]：压缩包存进 market/ 的目录名，由 [ImportManager] 接着安装。 */
-    data class ImportResult(val success: Boolean, val installedDirect: Boolean = false, val packageId: String? = null)
+    data class ImportResult(val success: Boolean, val installedDirect: Boolean = false, val packageId: String? = null,
+                            /** 没导入成的原因，说得清才有。 */ val reason: String? = null)
+
+    /**
+     * 先写到旁边的临时文件，写完、[check] 没说有问题，再一次换上。引擎正映射着旧的语法模型，原地改写会让输入法崩溃；
+     * 没写完（存储满、文件读不下去）也不会留下半个。[check] 返回问题就不换，原来的文件不动。
+     * 进程被杀留下的临时文件由 [StorageHousekeeping] 下次启动时清掉。
+     */
+    internal fun replaceFile(target: File, input: java.io.InputStream, check: (File) -> String? = { null }): String? {
+        target.parentFile?.mkdirs()
+        // 不带原来的文件名：名字长的再加一截会超过系统上限。
+        val pending = File(target.parentFile, ".import.${java.util.UUID.randomUUID()}.installing")
+        try {
+            input.use { source -> pending.outputStream().use { output -> source.copyTo(output) } }
+            check(pending)?.let { return it }
+            java.nio.file.Files.move(pending.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            return null
+        } finally {
+            pending.delete()
+        }
+    }
+
+    /** 导入时写不进去的原因：存储满了直说，别的给不出人话就不给。 */
+    private fun writeFailure(error: Exception): String? =
+        if (listOf("ENOSPC", "No space left").any { it in error.message.orEmpty() }) "手机存储空间不够" else null
 
     /** 判断文件名是否为压缩包。 */
     fun isArchive(name: String): Boolean =
@@ -1320,37 +1354,29 @@ object SchemaManager {
         autoEnable: Boolean = true,
         stageSchemeFiles: Boolean = false,
     ): ImportResult = withContext(Dispatchers.IO) {
-        val name = sanitizeDisplayName(displayName)
+        val name = GrammarModelFile.storedName(sanitizeDisplayName(displayName))
         if (isFont(name)) {
             // 字体文件：保存到 rime/fonts/，供自定义字体功能使用
             val fontsDir = getFontsDir(context)
             try {
-                fontsDir.mkdirs()
-                val target = File(fontsDir, name)
-                inputStream.use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
+                replaceFile(File(fontsDir, name), inputStream)
                 FileLogger.i(TAG, "Imported $name -> rime/fonts/")
                 ImportResult(true)
             } catch (e: Exception) {
                 FileLogger.e(TAG, "Failed to import font $name", e)
-                ImportResult(false)
+                ImportResult(false, reason = writeFailure(e))
             }
         } else if (isImage(name)) {
             // 图片：背景图等，保存到 rime/themes/，供主题使用
             val themesDir = getThemesDir(context)
             try {
-                themesDir.mkdirs()
-                val target = File(themesDir, name)
-                inputStream.use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
+                replaceFile(File(themesDir, name), inputStream)
                 FileLogger.i(TAG, "Imported $name -> rime/themes/")
                 runCatching { com.kingzcheung.xime.ui.theme.KeyboardThemes.reload(context) }
                 ImportResult(true)
             } catch (e: Exception) {
                 FileLogger.e(TAG, "Failed to import image $name", e)
-                ImportResult(false)
+                ImportResult(false, reason = writeFailure(e))
             }
         } else if (isArchive(name) || (stageSchemeFiles &&
                 (name.endsWith(".schema.yaml") || name.endsWith(".dict.yaml")))) {
@@ -1368,17 +1394,15 @@ object SchemaManager {
             } catch (e: Exception) {
                 FileLogger.e(TAG, "Failed to import archive $name", e)
                 try { if (pkgDir.exists()) pkgDir.deleteRecursively() } catch (_: Exception) {}
-                ImportResult(false)
+                ImportResult(false, reason = writeFailure(e))
             }
         } else {
             // 非压缩包：直接放入 rime/ 目录，不经过 market
             val rimeDir = getRimeDir(context)
             try {
-                rimeDir.mkdirs()
-                val target = File(rimeDir, name)
-                inputStream.use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
+                replaceFile(File(rimeDir, name), inputStream) {
+                    if (GrammarModelFile.isGrammar(name)) GrammarModelFile.problem(it) else null
+                }?.let { return@withContext ImportResult(false, reason = it) }
                 // 如果是 .schema.yaml 文件，自动启用
                 if (autoEnable && name.endsWith(".schema.yaml")) {
                     val schemaId = name.removeSuffix(".schema.yaml")
@@ -1398,7 +1422,7 @@ object SchemaManager {
                 ImportResult(true, installedDirect = true)
             } catch (e: Exception) {
                 FileLogger.e(TAG, "Failed to import $name directly", e)
-                ImportResult(false)
+                ImportResult(false, reason = writeFailure(e))
             }
         }
     }

@@ -82,7 +82,7 @@ object SchemaManifestManager {
         withContext(Dispatchers.IO) {
             val file = getRegistryFile(context)
             file.parentFile?.mkdirs()
-            file.writeText(registry.toString(2))
+            CellDictionaryStore.writeAtomic(file, registry.toString(2))
         }
     }
 
@@ -103,7 +103,7 @@ object SchemaManifestManager {
         withContext(Dispatchers.IO) {
             val file = getManifestFile(context, schemeId)
             file.parentFile?.mkdirs()
-            file.writeText(manifest.toString(2))
+            CellDictionaryStore.writeAtomic(file, manifest.toString(2))
         }
     }
 
@@ -710,8 +710,8 @@ object SchemaManifestManager {
         entry.put("sha256", hash).put("size", destination.length())
         manifestFiles.put(relative, JSONObject().put("sha256", hash).put("size", destination.length()))
         copyToBuiltinBackup(destination, SchemaManager.getMarketDir(context, BUILTIN_PACKAGE_ID), relative)
-        manifestFile.writeText(manifest.toString(2))
-        registryFile.writeText(registry.toString(2))
+        CellDictionaryStore.writeAtomic(manifestFile, manifest.toString(2))
+        CellDictionaryStore.writeAtomic(registryFile, registry.toString(2))
     }
 
     /** 启动升级只允许更新仍由 builtin 单独管理且未被用户修改的旧文件。 */

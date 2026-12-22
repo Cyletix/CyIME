@@ -191,6 +191,8 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
         var flickClaimed = false
         // 滑到哪个键按哪个键：手指已经滑出过这个键（[KeyGestureActions.slideOver]）。
         var slid = false
+        // 这一帧手指在键外，但只是快打时的抖动（[slideIsDrift]）：这时松手按本键。
+        var drifted = false
         // 已经往有动作的方向滑过了阈值（出角标、选字母）：之后手指滑出键也照那个方向算，不改成按别的键。
         var actionSwipe = false
         var selectedIndex = 0
@@ -247,10 +249,12 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
             // 这一下还是点按（没到长按、没滑出方向、没滑到别的键）才提前出；别的照旧等它自己抬手。
             // 留给滑行的键挪过了触摸阈值时，按手指现在的位置照抬手的算法判（[glideDriftIsTap]）：后一根手指按下时
             // 滑行已经改跟后一根，这一根不会再变成滑行。
-            if (!settled && !longPressed && !slid && !crossedSwipeThreshold && verticalDrag == null && !flickClaimed &&
+            // 快打带出键外一点（[slideIsDrift]）时后一个键按下了：这一下也按本键先出。
+            if (!settled && !longPressed && !slid && (drifted && !actionSwipe ||
+                !crossedSwipeThreshold && verticalDrag == null && !flickClaimed &&
                 if (reserveDragForGlide && moved) glideDriftIsTap(down.position, Offset(lastX, lastY), size.width.toFloat(),
                     size.height.toFloat(), viewConfiguration.touchSlop, letterGlide, claimSpanKeys)
-                else actions.freeDirection || abs(lastX - down.position.x) < horizontalCancelThreshold) {
+                else actions.freeDirection || abs(lastX - down.position.x) < horizontalCancelThreshold)) {
                 settled = true
                 outcome = Outcome.TAP_EARLY
                 longPressJob?.cancel()
@@ -297,17 +301,21 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                 }
                 val slop = viewConfiguration.touchSlop
                 // 滑到哪个键按哪个键：一出这个键就交给键盘找手指下的键，之后回到本键也由它按（松手按本键）。
+                // 快打时手指还没抬干净就往下一个键带，也会擦出这个键：又快又近的不算滑，松手仍按本键（[slideIsDrift]）。
+                drifted = false
                 if (actions.slideOver != null && !longPressed && !reserveDragForGlide) {
                     val p = change.position
                     // 从没有动作的那一边出去才算（上边看 onUp、下边看 onDown，「无」被挡住的方向也算，12-18 不吞）；
                     // 左右两边看 slideSides，正在上下滑时不算。已经往有动作的方向滑过阈值的不改。
                     // 正在横着滑（合并键左右选字母）时斜着擦出上下边也不算，照旧选字母。
-                    // 还要离按下点够远（[slideOverReached]）：打快了手指在键边一抖擦出去，还是按的这个键（#1203 dian 出 djan）。
-                    if (slid || !actionSwipe && slideOverReached(p - down.position, size.width.toFloat(), size.height.toFloat()) &&
-                        (verticalDrag != false && (p.y < 0f && actions.onUp == null || p.y > size.height && actions.onDown == null) ||
+                    if (slid || !actionSwipe && (verticalDrag != false && (p.y < 0f && actions.onUp == null || p.y > size.height && actions.onDown == null) ||
                         actions.slideSides && verticalDrag != true && (p.x < 0f || p.x > size.width))) {
-                        slid = true
-                        actions.slideOver.invoke(p)
+                        if (!slid && slideIsDrift(down.position, p, size.width.toFloat(), size.height.toFloat(),
+                                change.uptimeMillis - down.uptimeMillis)) drifted = true
+                        else {
+                            slid = true
+                            actions.slideOver.invoke(p)
+                        }
                     }
                 }
                 // Back at the key's own centre also means the centre choice, for presses that began
@@ -389,7 +397,8 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                     change.consume()
                     handover = nextDown
                     val tap = if (nextDown != null) Outcome.TAP_HANDOVER else Outcome.TAP
-                    val plainTap = !crossedSwipeThreshold && (actions.freeDirection || abs(dx) < horizontalCancelThreshold)
+                    val plainTap = drifted && !actionSwipe ||
+                        !crossedSwipeThreshold && (actions.freeDirection || abs(dx) < horizontalCancelThreshold)
                     if (letter && !longPressed && !slid && !reserveDragForGlide && plainTap &&
                         KeyPressOrder.deferLetterTap(press, gestureScope) {
                             KeyLatencyProbe.tap(latencyPress, actions.onTap)
@@ -496,15 +505,16 @@ internal fun glideDriftIsTap(down: Offset, up: Offset, keyWidth: Float, keyHeigh
 }
 
 /**
- * 没有动作的方向滑出键（[KeyGestureActions.slideOver]）要走多远才算滑到了别的键：竖着离按下点至少
- * [DigitStroke.CLAIM_KEY_FRACTION] 个键高，或横着至少这么多个键宽（隔壁键的中间离这个键的中间正好一个键），
- * 和 [glideDriftIsTap]「快打时按在键边往隔壁抖一下也算这一键」同一个比例。
- * 以前一擦出键边就改按手指下的键，打快了手指落在 i 的下沿往 a 走，出来的是 j（#1203：dian 出 djan，kong 出 kkng）。
- * 真要滑到隔壁的键照旧按隔壁的键。
+ * 手指刚擦出按下的键，算不算快打时的抖动（不算「滑到哪个键按哪个键」）：按下不到 [SLIDE_DRIFT_MS]、离按下点不到
+ * [SLIDE_DRIFT_KEYS] 个键。1.16.13 起没有动作的方向一出键就改按隔壁键，快打「kong」成了「kkng」（#1200、#1203）。
+ * 看清按错了再滑去隔壁键，从按下到松手都在 200 毫秒以上；滑到隔壁键中间是一个键的距离，多快都照旧按那个键。
  */
-internal fun slideOverReached(drift: Offset, keyWidth: Float, keyHeight: Float): Boolean =
-    !(keyWidth > 0f && keyHeight > 0f) || abs(drift.y) >= keyHeight * DigitStroke.CLAIM_KEY_FRACTION ||
-        abs(drift.x) >= keyWidth * DigitStroke.CLAIM_KEY_FRACTION
+internal fun slideIsDrift(down: Offset, now: Offset, keyWidth: Float, keyHeight: Float, elapsedMs: Long): Boolean =
+    elapsedMs < SLIDE_DRIFT_MS && keyWidth > 0f && keyHeight > 0f &&
+        kotlin.math.hypot((now.x - down.x) / keyWidth, (now.y - down.y) / keyHeight) < SLIDE_DRIFT_KEYS
+
+internal const val SLIDE_DRIFT_MS = 200L
+internal const val SLIDE_DRIFT_KEYS = 0.9f
 
 /** 这个键上新按下的一根手指；已经结算过、还按着的手指不算。 */
 private suspend fun AwaitPointerEventScope.awaitNewDown(): PointerInputChange {
