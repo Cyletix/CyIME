@@ -77,7 +77,7 @@ class ImportedLayoutAndAuxTest {
         AppFonts.initialize(app)
         rule.setContent { XimeTheme(darkTheme = false) { AuxCodeSettingsContent {} } }
         rule.onNodeWithText("引导后筛哪个字").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("筛刚打完的那个字，整句照样出；收起后接着打拼音").assertIsDisplayed()
+        rule.onNodeWithText("筛刚打完的那个字，整句照样出；收起后接着打拼音").performScrollTo().assertIsDisplayed()
         shot("guide-last-character")
         rule.onNodeWithText("第一个字").performScrollTo().performClick()
         rule.onNodeWithText("整串拼音打完再筛，候选只留词和单字；选一个就清空辅助码，接着筛下一个字").performScrollTo().assertIsDisplayed()
