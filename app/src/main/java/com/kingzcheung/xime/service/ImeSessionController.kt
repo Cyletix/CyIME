@@ -220,7 +220,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
 
     private companion object {
         const val SPACE_HOLD_MS = 1500L
-        const val T9_SPACE_WAIT_MS = 80L
+        const val T9_SPACE_WAIT_MS = 100L
     }
 
     private var wordsFixJob: kotlinx.coroutines.Job? = null
