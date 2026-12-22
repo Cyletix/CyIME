@@ -1367,7 +1367,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         double in_a_row = o.t9_ngram_->Start(first.parts.front(), false);
         for (size_t k = 1; k < first.parts.size(); ++k)
           in_a_row += o.t9_ngram_->LogProb(first.parts[k - 1], first.parts[k]);
-        other_first = o.t9_ngram_->Start(other.id, false) - in_a_row > o.t9_whole_word_weight_margin_;
+        // No margin here: the dictionary's weights already put the other word that far ahead, and the model only has to
+        // agree. With the margin asked for twice, 968968 gave 哟哟 for 又有 and 2496 哎哟 for 比我 (2026-12-22), each
+        // 1.9 times as often in the model.
+        other_first = o.t9_ngram_->Start(other.id, false) > in_a_row;
       }
     }
     // The beam seldom keeps 时候 itself (its places at the end go to likelier pairs such as 是 后): the line is made here.
