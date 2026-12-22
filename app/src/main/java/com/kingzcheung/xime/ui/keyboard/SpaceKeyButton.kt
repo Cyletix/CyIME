@@ -79,6 +79,10 @@ fun SpaceKeyButton(
     swipeDownward: Boolean = false,
     /** 右上角的角标，如九键开了「空格上滑输入 0」时的「0」；null 时不画。 */
     cornerLabel: String? = null,
+    /** 窄高侧栏空格（如 ClearFlow 双侧空格）：竖排显示「拼\n音」/「英\n文」等短名。 */
+    verticalLabel: Boolean = false,
+    /** 测试标记名；默认沿用 "space-key"，双空格布局可传入独立标记区分左右。 */
+    testTagName: String = "space-key",
 ) {
     val settings = LocalKeyboardInputPreferences.current
     val actions = LocalKeyboardInputActions.current
@@ -207,7 +211,7 @@ fun SpaceKeyButton(
     }
     val flashVisible by remember { derivedStateOf { flashAlpha.value > 0f } }
     BoxWithConstraints(
-        modifier.fillMaxSize().testTag("space-key")
+        modifier.fillMaxSize().testTag(testTagName)
             .onGloballyPositioned {
                 it.positionInRoot().let { p -> spaceOrigin[0] = p.x; spaceOrigin[1] = p.y }
                 spaceBounds = it.boundsInRoot()
@@ -492,6 +496,26 @@ fun SpaceKeyButton(
             }
         } else if (cursorActive) {
             SpaceCursorHint(textColor, maxWidth.value, maxHeight.value, density.fontScale, !settings.hideFunctionKeyHints)
+        } else if (verticalLabel && SpaceLanguageFlash.alwaysShowsName(settings.spaceNameFade) &&
+            SpaceLanguageFlash.isLanguageName(displayName)) {
+            val stacked = verticalSpaceText(displayName, schemaName == "英文")
+            val lineCount = stacked.count { it == '\n' } + 1
+            val vSize = minOf(
+                (maxWidth.value * 0.42f / density.fontScale),
+                (maxHeight.value * 0.72f / (lineCount * 1.25f * density.fontScale)),
+                15f * settings.keyTextScale,
+            ).coerceIn(9f, 18f)
+            Text(
+                text = stacked,
+                color = textColor,
+                fontSize = vSize.sp,
+                lineHeight = (vSize * 1.25f).sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = lineCount,
+                softWrap = false,
+                fontFamily = AppFonts.keyFontFamily,
+                modifier = Modifier.semantics { contentDescription = "空格，$displayName" },
+            )
         } else if (SpaceLanguageFlash.alwaysShowsName(settings.spaceNameFade) &&
             SpaceLanguageFlash.isLanguageName(displayName) && labelSize >= 8f) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

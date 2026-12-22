@@ -2147,9 +2147,28 @@ a b c  A B C  拼音	=
 按键效果	Key effects
 按键音色	Key sound
 Rain75 紫薇轴	Rain75 Lavender switch
-默认 · 线性轴	Default · linear switch
+默认 · 线性轴	Default · linear
+极地狐轴	Arctic Fox switch
+清脆 · 段落轴	Crisp · clicky
 经典音色	Classic
-屏幕键盘原音	On-screen keyboard original
+屏幕键盘原音	System original
+自定义音效	Custom sound
+导入音频文件	Import audio
+支持 WAV / M4A / MP3 / OGG / FLAC，自动裁除空白并统一响度。	Supports WAV / M4A / MP3 / OGG / FLAC; trims silence and matches loudness automatically.
+从录音生成整套	Generate full set from recording
+正在处理音频…	Processing audio…
+清除全部	Clear all
+普通键	Standard keys
+未导入（暂用 Rain75 紫薇轴）	Not imported (using Rain75 Lavender switch)
+未单独设置（跟随普通键）	Not set separately (follows standard keys)
+试听	Preview
+选择音频	Choose audio
+更换	Replace
+重置	Reset
+已从录音生成 4 个按键音效	Generated 4 key sounds from recording
+已导入到普通键	Imported to standard keys
+已更新{0}音效	Updated {0} sound
+导入音效失败：{0}	Failed to import sound: {0}
 按键音效	Key sound
 启用按键音	Enable key sound
 按键时播放音效	Play a sound when keys are pressed
@@ -2342,6 +2361,8 @@ Ctrl（!@# 键）	Ctrl (the !@# key)
 气泡	Bubble
 拼音显示声调	Show tones on pinyin
 拼音显示改正后的读音	Show corrected pinyin
+拼音用分词号分隔	Separate pinyin with apostrophes
+自动音节也用 ' 隔开（如 ni'hao）；关掉时自动用空格	Also separate automatic syllables with ' (e.g. ni'hao); off uses spaces
 首选是纠错来的词时，拼音换成改正后的读音，改动的字母标红。关掉时照打的字母显示	When the first candidate comes from a correction, the pinyin shows the corrected reading with changed letters in red. Off: shows the letters as typed
 拼音气泡不透明度：{0}%	Pinyin bubble opacity: {0}%
 键盘上方拼音气泡的底色。100% 是实底，后面有画面也看得清；调低更透。	Background of the pinyin bubble above the keyboard. 100% is solid and readable over anything; lower is more transparent.
@@ -5648,4 +5669,17 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 已开：{0}。开关管所有键盘，分键盘在「{1}」选	On for: {0}. This switch covers all keyboards; choose per keyboard in “{1}”
 双字母键左滑输入左边的字母，右滑输入右边的，上下滑照常出角标；和打拼音时划笔画、键上手写、左右滑移动光标不能同时开。现在改的是单独设置过的「{0}」	On two-letter keys, swipe left for the left letter and right for the right one; swiping up or down still types hints. Can't be combined with strokes while typing pinyin, handwriting on keys, or swiping sideways to move the cursor. This now changes “{0}”, which is set separately
 英文键盘现在长按字母不弹这一排。在「更多」里选英文，把「角标输入方式」改成「滑动＋气泡」才会弹出。	Holding a letter on the English keyboard does not show this row now. Pick English under “More” and set “Corner symbol input” to “Swipe + popup”.
+
+辅码单字	Aux char first
 「{0}」还没启用，这里只能试滑动和长按，打不出中文	“{0}” isn't enabled yet. You can only try swipes and long presses here, not type Chinese.
+收起再打开保留当前面板	Keep current panel on hide and reopen
+同一个输入框收起键盘再打开时，保留刚才的数字页、符号页和大写锁定；关闭则回到打字键盘	When hiding and reopening the keyboard in the same field, keep the number pad, symbol page, and Caps Lock; when off, return to the typing keyboard
+打拼音、仓颉时在逗号键上下滑插入分词符 '	While typing Pinyin or Cangjie, swipe down on the comma key to insert the ' separator
+打拼音时 Shift 键变成分词键（仓颉组字时默认开启）	Shift becomes the separator key while typing Pinyin (on by default when composing Cangjie)
+展开候选	Expand candidates
+清空候选	Clear candidates
+强调色的是设成了动作，比如撤销、复制、展开候选。	Accent-colored labels are actions such as Undo, Copy, or Expand candidates.
+按键间距	Key spacing
+小屏手机选标准或宽松可拉开键帽间隙减少误触，触控命中范围仍覆盖整格	Standard or Relaxed widens visual gaps between keycaps on compact phones to reduce mis-taps while keeping full-cell touch targets
+紧凑	Compact
+宽松	Relaxed

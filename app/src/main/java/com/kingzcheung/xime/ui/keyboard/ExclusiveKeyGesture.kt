@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import androidx.compose.runtime.collectAsState
 import com.kingzcheung.xime.ui.common.isMouseSecondaryPress
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -122,17 +123,36 @@ internal fun KeyGestureActions.withLetterSwipes(
 }
 
 /**
- * 「按键符号」给单字母键设的上下滑动作，键面角标改写动作名（如 Z X C V 预设的撤销、剪切、复制、粘贴）。
+ * 「按键符号」给打字键（26 键单字母键、14 键与自建合并键）设的滑动动作目标键与绑定表。
+ * 合并键布局（含其单字母键 l/m 及 Shift 拆开后的半键）走独立的合并键绑定表，不串用 26 键绑定。
+ */
+@androidx.compose.runtime.Composable
+internal fun letterSwipeTargetAndBindings(key: String): Pair<String, Map<String, String>>? {
+    val preferences = LocalKeyboardInputPreferences.current
+    val actions = LocalKeyboardInputActions.current
+    if (actions.onLetterSwipeAction == null) return null
+    val normalized = key.lowercase()
+    if (!actions.englishLetters && (LocalFourteenKeyLayout.current ||
+            LocalCustomLayout.current?.mergedGroups?.isNotEmpty() == true || normalized.length > 1)) {
+        val ver = com.kingzcheung.xime.settings.KeysConfigHelper.configVersion.collectAsState().value
+        @Suppress("UNUSED_EXPRESSION") ver
+        return com.kingzcheung.xime.settings.KeysConfigHelper.activeMergedSwipeBindings(normalized, isAsciiMode = false)
+            ?.takeIf { it.second.isNotEmpty() }
+    }
+    if (normalized.length != 1) return null
+    val bindings = if (actions.englishLetters) preferences.englishLetterSwipes else preferences.chineseLetterSwipes
+    return if (bindings.isEmpty()) null else normalized to bindings
+}
+
+/**
+ * 「按键符号」给字母键/合并键设的上下滑动作，键面角标改写动作名（如撤销、剪切、复制、粘贴、全选、展开候选等）。
  * 条件和 SwipeableKeyButton 套用 [withLetterSwipes] 时一样；返回（上方角标, 下方角标），没设的方向为 null。
  */
 @androidx.compose.runtime.Composable
 internal fun letterSwipeCornerLabels(key: String): Pair<String?, String?> {
     val preferences = LocalKeyboardInputPreferences.current
-    val actions = LocalKeyboardInputActions.current
-    if (key.length != 1 || actions.onLetterSwipeAction == null || letterSwipeAvailable(LocalFourteenKeyLayout.current,
-            LocalCustomLayout.current?.mergedGroups?.isNotEmpty() == true)) return null to null
-    val bindings = if (actions.englishLetters) preferences.englishLetterSwipes else preferences.chineseLetterSwipes
-    return com.kingzcheung.xime.settings.LetterSwipeBindings.cornerLabels(bindings, key, preferences.reverseSymbolSwipe)
+    val (owner, bindings) = letterSwipeTargetAndBindings(key) ?: return null to null
+    return com.kingzcheung.xime.settings.LetterSwipeBindings.cornerLabels(bindings, owner, preferences.reverseSymbolSwipe)
 }
 
 /**

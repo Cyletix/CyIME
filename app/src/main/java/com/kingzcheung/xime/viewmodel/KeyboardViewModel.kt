@@ -692,19 +692,19 @@ class KeyboardViewModel(application: Application) : AndroidViewModel(application
             (currentRoute is OverlayRoute.Clipboard && route is OverlayRoute.Clipboard && currentRoute.phrases == route.phrases)) {
             leaveClipboard()
         }
-        // 从方向盘（编辑）面板打开剪贴板：记住编辑面板，粘贴或收起剪贴板后回到它，而不是回主键盘。
-        else if (currentRoute == OverlayRoute.Edit && route is OverlayRoute.Clipboard && initialBackStack.isEmpty()) pushOverlay(route)
+        // 从方向盘（编辑）面板打开剪贴板或常用语：记住编辑面板，粘贴或收起后回到它，而不是回主键盘。
+        else if (currentRoute == OverlayRoute.Edit && (route is OverlayRoute.Clipboard || route is OverlayRoute.Phrases) && initialBackStack.isEmpty()) pushOverlay(route)
         else showOverlay(route, initialBackStack)
     }
 
     /**
-     * 离开剪贴板（粘贴、返回或再次点剪贴板图标）：若剪贴板是从编辑面板打开的，回到编辑面板；
+     * 离开剪贴板或常用语（粘贴、返回或再次点图标）：若是从编辑面板打开的，回到编辑面板；
      * 否则照常关闭覆盖页。
      */
     fun leaveClipboard() {
         val current = _page.value
         val editIndex = (current as? KeyboardPage.Overlay)?.backStack?.lastIndexOf(OverlayRoute.Edit) ?: -1
-        if (current is KeyboardPage.Overlay && current.route is OverlayRoute.Clipboard && editIndex >= 0) {
+        if (current is KeyboardPage.Overlay && (current.route is OverlayRoute.Clipboard || current.route is OverlayRoute.Phrases) && editIndex >= 0) {
             _page.value = current.copy(route = OverlayRoute.Edit, backStack = current.backStack.take(editIndex))
             _syncViewState()
         } else closeOverlay()
@@ -729,7 +729,7 @@ class KeyboardViewModel(application: Application) : AndroidViewModel(application
 
     /** Clipboard owns the normal keyboard area; voice and other tools keep their current rules. */
     private fun leaveHandwritingForClipboard(route: OverlayRoute): Boolean {
-        if (route !is OverlayRoute.Clipboard || _page.value.textMainType() != MainType.HANDWRITING) return false
+        if ((route !is OverlayRoute.Clipboard && route !is OverlayRoute.Phrases) || _page.value.textMainType() != MainType.HANDWRITING) return false
         if (!exitTemporaryHandwriting() || _page.value.textMainType() == MainType.HANDWRITING) {
             handwritingReturn = null
             _savedKbStateBeforePanel = null

@@ -85,12 +85,13 @@ internal fun glassFunctionKeyScale(background: Color): Float {
     return if (palette.isThemeFunctionKey(background)) GLASS_FUNCTION_KEY_SCALE else 1f
 }
 
-/** 白色玻璃功能键离白色的距离再乘这么多：和字母键同样厚时，在白色和深色应用上都比底色深一档（像 iOS 浅色键盘）。 */
+/** 白色玻璃功能键离白色的距离再乘这么多：比字母键清楚深一档，同时不变成黑块。 */
 internal const val WHITE_GLASS_FUNCTION_DEPTH = 1.5f
 
 @androidx.compose.runtime.Composable
 internal fun glassFunctionKeyDepth(background: Color): Float {
     val palette = com.kingzcheung.xime.ui.theme.LocalKeyboardPalette.current ?: return 1f
+    if (com.kingzcheung.xime.ui.theme.TransparentGlassTheme.isLightFunctionKey(background)) return 1f
     return if (palette.isWhiteGlass() && palette.isThemeFunctionKey(background)) WHITE_GLASS_FUNCTION_DEPTH else 1f
 }
 

@@ -141,19 +141,22 @@ object SoftLavenderTheme {
     )
 }
 
-/** 固定 iOS 风格三色渐变；透明度与模糊独立于主题设置。保留原 ID 以沿用用户覆盖。 */
+/** 固定 iOS 风格主题；透明度与模糊独立于主题设置。保留原 ID 以沿用用户覆盖。 */
 object TransparentGlassTheme {
     const val ID = "transparent_glass"
     private val originalGradient = listOf(0x9CACCCL, 0xD6BCC9L, 0x85BFBFL)
-    // The original renderer used a 20% white / 80% black wash. Bake the
-    // old appearance into this fixed theme, separately from live opacity.
-    private fun fixedBackground(dark: Boolean) = originalGradient.map { hex ->
+    // 深色沿用 20% 原色 + 80% 黑的微弱渐变（#1F2229 → #2B2628 → #1B2626），视觉接近 iOS 深色键盘。
+    private val darkGradient = originalGradient.map { hex ->
         fun channel(shift: Int): Long {
             val value = (hex shr shift) and 255L
-            return if (dark) (value * 2 + 5) / 10 else (value * 8 + 255 * 2 + 5) / 10
+            return (value * 2 + 5) / 10
         }
         (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
+    // 浅色改用真实 iOS 浅色键盘的冷银灰微渐变（#D7DAE1 → #D1D5DC → #CBD0D8），去掉原本 80% 彩度导致的青粉彩虹底（用户 12-18）。
+    private val lightGradient = listOf(0xD7DAE1L, 0xD1D5DCL, 0xCBD0D8L)
+    private val surfaceLight = Color(0xFFD1D5DC)
+    private val functionLight = Color(0xFFAEB4BF)
     // 不透明的深色渐变底上，字母键要亮出来、功能键压暗（与 iOS 深色键盘相同的层次）。
     private val keyDark = Color(0xFF55555A)
     private val functionDark = Color(0xFF3A3A3C)
@@ -171,17 +174,23 @@ object TransparentGlassTheme {
     /** 早期玻璃的功能键与字母键同样不透明，靠更亮的键色分开，不再减半。 */
     internal fun isGlassFunctionKey(color: Color): Boolean = color == functionDark
 
+    /** iOS 浅色功能键本身已是冷岩灰（#AEB4BF），白色玻璃下不再叠乘 1.5 倍加深；不影响其他主题。 */
+    internal fun isLightFunctionKey(color: Color): Boolean = color == functionLight
+
     private val background by lazy { create().keyboardBackground }
 
-    /** 这张背景就是「iOS 渐变」自带的三色渐变（用户改过颜色的不算）。 */
+    /** 这张背景就是「iOS 渐变」自带的渐变（用户改过颜色的不算）。 */
     fun isItsBackground(config: com.kingzcheung.xime.settings.BackgroundConfig?): Boolean =
         config != null && config.type == "gradient" && config == background
 
     fun create() = PureBlackTheme.create().copy(
         id = ID, name = "iOS 渐变",
+        keyboardBgLight = surfaceLight, candidateBarBgLight = surfaceLight, surfaceLight = surfaceLight,
         keyBgDark = keyDark,
+        specialKeyLight = functionLight, enterKeyLight = functionLight,
         specialKeyDark = functionDark, enterKeyDark = functionDark,
+        dividerColorLight = Color(0xFFBDC2CC),
         keyboardBackground = com.kingzcheung.xime.settings.BackgroundConfig(
-            type = "gradient", angle = 135, colors = fixedBackground(false), colorsDark = fixedBackground(true)),
+            type = "gradient", angle = 135, colors = lightGradient, colorsDark = darkGradient),
     )
 }

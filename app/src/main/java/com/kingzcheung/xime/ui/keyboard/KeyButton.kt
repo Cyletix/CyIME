@@ -457,8 +457,10 @@ fun SwipeableKeyButton(
     val downSymbol = symbolInputDownText?.takeIf { it.isNotBlank() }
     // 滑不出来的角标也不画（用户 11-16：功能关了还显示上下角标）。用户给这个字母设了动作的那一角照画动作名。
     // 只是不画，「上方/下方角标提示」存的值不动，功能打开后照原来的显示。
-    val boundCorners = if (cornerSymbols || letterGroup?.length != 1) null to null
-        else letterSwipeCornerLabels(letterGroup.lowercase())
+    val swipeTarget = letterGroup?.let { letterSwipeTargetAndBindings(it) }
+    val boundCorners = if (cornerSymbols || swipeTarget == null) null to null
+        else com.kingzcheung.xime.settings.LetterSwipeBindings.cornerLabels(
+            swipeTarget.second, swipeTarget.first, inputPreferences.reverseSymbolSwipe)
     val upCornerOff = !cornerSymbols && upSymbol != null && boundCorners.first == null
     val downCornerOff = !cornerSymbols && downSymbol != null && boundCorners.second == null
     val upCornerLabel = (swipeUpKeyLabel ?: swipeText).takeUnless { upCornerOff }
@@ -599,13 +601,12 @@ fun SwipeableKeyButton(
     ).let { rawActions ->
         // 九键拂动键自己定好了四个方向的字母和长按（上面那一段），不再套角标那一套：以前这里把向上拂出的字母也当角标清掉了。
         if (flick != null) return@let rawActions
-        val rawBindings = if (inputActions.englishLetters) inputPreferences.englishLetterSwipes else inputPreferences.chineseLetterSwipes
-        val canBindLetterSwipes = rawBindings.isNotEmpty() && !letterSwipeLayout &&
-            flick == null && letterGroup?.length == 1 && inputActions.onLetterSwipeAction != null
-        val boundMenuCorners = if (canBindLetterSwipes) letterSwipeCornerLabels(letterGroup!!.lowercase()) else (null to null)
+        val canBindLetterSwipes = flick == null && swipeTarget != null && inputActions.onLetterSwipeAction != null
+        val boundMenuCorners = if (canBindLetterSwipes) com.kingzcheung.xime.settings.LetterSwipeBindings.cornerLabels(
+            swipeTarget!!.second, swipeTarget.first, inputPreferences.reverseSymbolSwipe) else (null to null)
         // 仅在滑动被接管（nonCornerSlide）时提前挂载自定义上下动作以收进两格长按菜单；未接管时仍在 withSymbolSwipeDirection 之后挂载，保持自定义物理方向不被反转。
         val actions = if (nonCornerSlide && canBindLetterSwipes) {
-            rawActions.withLetterSwipes(letterGroup!!.lowercase(), rawBindings, inputActions.onLetterSwipeAction!!)
+            rawActions.withLetterSwipes(swipeTarget!!.first, swipeTarget.second, inputActions.onLetterSwipeAction!!)
         } else rawActions
         val longPressSymbolInput = symbolInputText.takeUnless { accentLongPressPriority }
         val menuUpper = boundMenuCorners.first ?: symbolInputText ?: upMenuLabel
@@ -643,12 +644,12 @@ fun SwipeableKeyButton(
         if (nonCornerSlide) adapted.copy(
             onUp = if (upMenuLabel != null || boundMenuCorners.first != null) null else adapted.onUp,
             onDown = if (downMenuLabel != null || boundMenuCorners.second != null) null else adapted.onDown,
-            onLeft = if (canBindLetterSwipes) null else adapted.onLeft,
-            onRight = if (canBindLetterSwipes) null else adapted.onRight,
+            onLeft = if (canBindLetterSwipes && !letterSwipeLayout) null else adapted.onLeft,
+            onRight = if (canBindLetterSwipes && !letterSwipeLayout) null else adapted.onRight,
             upText = if (upMenuLabel != null || boundMenuCorners.first != null) null else adapted.upText,
             downText = if (downMenuLabel != null || boundMenuCorners.second != null) null else adapted.downText,
-            leftText = if (canBindLetterSwipes) null else adapted.leftText,
-            rightText = if (canBindLetterSwipes) null else adapted.rightText,
+            leftText = if (canBindLetterSwipes && !letterSwipeLayout) null else adapted.leftText,
+            rightText = if (canBindLetterSwipes && !letterSwipeLayout) null else adapted.rightText,
             upPreviewText = if (upMenuLabel != null || boundMenuCorners.first != null) null else adapted.upPreviewText,
             downPreviewText = if (downMenuLabel != null || boundMenuCorners.second != null) null else adapted.downPreviewText,
             blockUpSwipe = adapted.blockUpSwipe || upMenuLabel != null || boundMenuCorners.first != null,
@@ -666,11 +667,8 @@ fun SwipeableKeyButton(
     }.let {
         if (followSymbolSwipeDirection) it.withSymbolSwipeDirection(inputPreferences.reverseSymbolSwipe) else it
     }
-    val bindings = if (nonCornerSlide) emptyMap()
-        else if (inputActions.englishLetters) inputPreferences.englishLetterSwipes else inputPreferences.chineseLetterSwipes
-    val effectiveActions = if (bindings.isEmpty() || letterSwipeLayout ||
-        flick != null || letterGroup?.length != 1 || inputActions.onLetterSwipeAction == null) gestureActions
-        else gestureActions.withLetterSwipes(letterGroup.lowercase(), bindings, inputActions.onLetterSwipeAction)
+    val effectiveActions = if (nonCornerSlide || flick != null || swipeTarget == null || inputActions.onLetterSwipeAction == null) gestureActions
+        else gestureActions.withLetterSwipes(swipeTarget.first, swipeTarget.second, inputActions.onLetterSwipeAction)
     val currentActions by rememberUpdatedState(effectiveActions.let { actions ->
         // 没有动作的方向滑出去以后交给键盘找手指下的键，松手按那个键（有动作的方向照旧出它的东西，见 slideTaps）。
         // 合并键（qw）开着左右选字母时也一样（12-18 平板：仅长按下滑到 as 松手被吞）：左右有字母，sides 为假，
@@ -690,7 +688,7 @@ fun SwipeableKeyButton(
     LocalKeyActionsProbe.current?.let { probe -> androidx.compose.runtime.SideEffect { probe(letterGroup ?: text, currentActions) } }
 
     // 同一组文字只建一次：手指移动时圆盘不因标签“换了个对象”而整个重画。
-    val discLabels = if (flick == null && letters == null && !fourteenSingle) null else gestureActions.let { actions ->
+    val discLabels = if (flick == null && letters == null && !fourteenSingle) null else effectiveActions.let { actions ->
         val left = actions.leftText
         val up = actions.upPreviewText ?: actions.upText
         val right = actions.rightText

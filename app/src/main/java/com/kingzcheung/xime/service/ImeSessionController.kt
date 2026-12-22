@@ -286,7 +286,13 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             isComposing = inputText.isNotEmpty()
         }
 
-        displayText = com.kingzcheung.xime.rime.editablePreeditText(displayText, service.uiState.value.currentSchemaId, isAsciiMode, inputText)
+        displayText = com.kingzcheung.xime.rime.editablePreeditText(
+            displayText,
+            service.uiState.value.currentSchemaId,
+            isAsciiMode,
+            inputText,
+            apostropheSeparator = SettingsPreferences.preeditApostropheSeparator(service),
+        )
         // 用户开始实际输入时，清除候选栏中残留的 inline suggestions
         if (displayText.isNotEmpty() || displayCandidates.isNotEmpty()) {
             service.dismissInlineSuggestions()
@@ -345,7 +351,10 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         if (TerminalEditor.inputTextLocation(service) != SettingsPreferences.INPUT_TEXT_INPUT_BOX ||
             service.uiState.value.toolPanelInputFocused) return
         val state = service.candidateState.value
-        val text = state.shownPreedit(service.uiState.value.inputProfile)
+        val text = state.shownPreedit(
+            service.uiState.value.inputProfile,
+            SettingsPreferences.preeditApostropheSeparator(service),
+        )
         if (state.isComposing && text.isNotEmpty()) showInputBoxComposition(service.currentInputConnection, text)
     }
 
@@ -442,7 +451,13 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             isComposing = result.inputText.isNotEmpty()
         }
 
-        displayText = com.kingzcheung.xime.rime.editablePreeditText(displayText, service.uiState.value.currentSchemaId, isAsciiMode, result.inputText)
+        displayText = com.kingzcheung.xime.rime.editablePreeditText(
+            displayText,
+            service.uiState.value.currentSchemaId,
+            isAsciiMode,
+            result.inputText,
+            apostropheSeparator = SettingsPreferences.preeditApostropheSeparator(service),
+        )
         // 用户开始实际输入时，清除候选栏中残留的 inline suggestions
         if (displayText.isNotEmpty() || displayCandidates.isNotEmpty()) {
             service.dismissInlineSuggestions()
@@ -565,9 +580,17 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 currentIndex = index
             )
         }
-        // All layouts, including schemas without a native full_shape switch, share this control.
-        return switches + com.kingzcheung.xime.viewmodel.SchemaSwitchUiState(
+        val widthSwitch = com.kingzcheung.xime.viewmodel.SchemaSwitchUiState(
             name = "full_shape", states = listOf("半角", "全角"), currentIndex = if (fullPunctuation) 1 else 0)
+        // 把「全角/半角」放在简繁/中英等模式切换后面、功能开关之前，避免夹在末尾显得零散。
+        val anchor = switches.indexOfLast {
+            it.name in setOf("ascii_mode", "traditionalization", "simplification", "zh_trad", "zh_tw")
+        }
+        return if (anchor >= 0) {
+            switches.take(anchor + 1) + widthSwitch + switches.drop(anchor + 1)
+        } else {
+            switches + widthSwitch
+        }
     }
 
     /** 在引擎线程上刷新菜单栏方案开关状态。 */

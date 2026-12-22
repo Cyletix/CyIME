@@ -103,6 +103,9 @@ data class KeyboardColorScheme(
     val enterKeyDark: Color? = null,
     val specialKeyTextColorLight: Color? = null,
     val specialKeyTextColorDark: Color? = null,
+    /** 莫奈取色（Material You）的原生完整 Material 3 浅/深色板，设置页直接使用不再走手写 HSL 推导。 */
+    val materialLight: androidx.compose.material3.ColorScheme? = null,
+    val materialDark: androidx.compose.material3.ColorScheme? = null,
 )
 
 object KeyboardThemes {
@@ -134,6 +137,7 @@ object KeyboardThemes {
     fun reload(context: Context) {
         VisualStyles.current = com.kingzcheung.xime.settings.SettingsPreferences.getVisualStyle(context)
         KeyShapes.current = com.kingzcheung.xime.settings.SettingsPreferences.getKeyShape(context)
+        com.kingzcheung.xime.ui.keyboard.KeySpacings.current = com.kingzcheung.xime.settings.SettingsPreferences.getKeySpacing(context)
         IconAppearance.reload(context)
         configOverrides = KeysConfigHelper.loadColorSchemes(context).filterKeys {
             it != "858AdvanceColor"
@@ -152,6 +156,7 @@ object KeyboardThemes {
         // 3) 用户选了自己的图片时，按沿用的主题配色生成「我的图片」
         themesCache = loaded + listOfNotNull(CustomImageTheme.build(context, loaded))
         themesMapCache = themesCache.associateBy { it.id }
+        lastDynamicSignature = DynamicThemes.currentSignature(context)
     }
 
     /**
@@ -174,8 +179,9 @@ object KeyboardThemes {
      */
     fun refreshDynamicSchemes(context: Context): Boolean {
         val dynamicScheme = themesCache.firstOrNull { it.isDynamic } ?: return false
-        val current = DynamicThemes.currentAccentColors(context) ?: return false
-        if (dynamicScheme.accentLight == current.first && dynamicScheme.accentDark == current.second) {
+        val current = DynamicThemes.currentSignature(context) ?: return false
+        val cachedSig = DynamicThemes.signatureOf(dynamicScheme, current.systemMonetActive)
+        if (cachedSig == current && lastDynamicSignature == current) {
             return false
         }
         var rebuilt = false
@@ -187,6 +193,7 @@ object KeyboardThemes {
             }
         }
         if (rebuilt) {
+            lastDynamicSignature = current
             // 「我的图片」沿用莫奈取色时，图上的底色遮罩和键色跟着新壁纸重算。
             val withImage = if (refreshed.any { it.id == CustomImageTheme.ID } &&
                 refreshed.firstOrNull { it.id == CustomImageTheme.baseThemeId }?.isDynamic == true) {
@@ -198,6 +205,8 @@ object KeyboardThemes {
         }
         return rebuilt
     }
+
+    private var lastDynamicSignature: DynamicThemes.DynamicSignature? = null
 
 
 

@@ -74,6 +74,21 @@ private fun ThemeSettingsPage(
     val viewModel: ThemeSettingsViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    // 打开「主题与外观」或切去换壁纸/开关系统调色板回来时，立刻刷新莫奈取色预览与当前配色。
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, context) {
+        fun syncDynamic() {
+            if (com.kingzcheung.xime.ui.theme.KeyboardThemes.refreshDynamicSchemes(context)) {
+                viewModel.refreshThemes()
+            }
+        }
+        syncDynamic()
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) syncDynamic()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val glass = FrostedGlassProfiles(
         rememberKeyboardInputPreferences(false).frostedGlass,
         rememberKeyboardInputPreferences(true).frostedGlass,

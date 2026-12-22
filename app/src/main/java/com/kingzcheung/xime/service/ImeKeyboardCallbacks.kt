@@ -543,6 +543,9 @@ internal fun rememberImeKeyboardCallbacks(
                 onGlobalCandidateDelete = { globalIndex ->
                     service.keyRouter.deleteCandidateGlobal(globalIndex)
                 },
+                onAssociationDelete = { word ->
+                    service.keyRouter.forgetAssociationCandidate(word)
+                },
                 onEmojiCandidateTone = { index, global, base, toned ->
                     service.keyRouter.selectEmojiCandidateTone(index, global, base, toned)
                 },
@@ -683,9 +686,16 @@ internal fun rememberImeKeyboardCallbacks(
                 },
                 onHideQuickSendForm = {
                     val reopenEmoji = service.uiState.value.kaomojiDraft
-                    android.util.Log.d("QuickSendForm", "onHideQuickSendForm invoked (kaomoji=$reopenEmoji)")
+                    val reopenPhrases = com.kingzcheung.xime.phrases.QuickPhraseStore.getInstance(service).consumeReturnToBoard()
+                    android.util.Log.d("QuickSendForm", "onHideQuickSendForm invoked (kaomoji=$reopenEmoji, phrases=$reopenPhrases)")
                     service.closeQuickSend()
-                    service.keyboardViewModel.showOverlay(if (reopenEmoji) OverlayRoute.Emoji else OverlayRoute.Clipboard(0))
+                    service.keyboardViewModel.showOverlay(
+                        when {
+                            reopenEmoji -> OverlayRoute.Emoji
+                            reopenPhrases -> OverlayRoute.Phrases
+                            else -> OverlayRoute.Clipboard(0)
+                        }
+                    )
                 },
                 // 关闭表单时由 closeQuickSend 统一还原回车键。
                 onQuickSendFormFocusChange = { focused: Boolean ->

@@ -23,6 +23,7 @@ internal data class KeyboardSquareSnap(val columns: Float, val split: Boolean, v
             SplitKeyboardGeometry.gutterDp(floating)) else 1f
         val widened = wideKeys && !split
         val policy = (if (keypad) KeyVisualPolicy.T9 else KeyVisualPolicy.Qwerty)
+            .withSpacing(KeySpacings.current)
             .let { if (widened) it.widened() else it }
             .copy(maxKeyWidth = Float.MAX_VALUE)
         val metrics = keyboardGridMetrics(policy, width, bodyHeight, columns, rows = rows,

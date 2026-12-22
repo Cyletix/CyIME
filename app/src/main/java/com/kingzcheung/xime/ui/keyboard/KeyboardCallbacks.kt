@@ -184,6 +184,7 @@ data class KeyboardCallbacks(
     val onCandidateDelete: ((Int) -> Unit)? get() = candidateMenu.onCandidateDelete
     val onGlobalCandidateSelect: ((Int) -> Unit)? get() = candidateMenu.onGlobalCandidateSelect
     val onGlobalCandidateDelete: ((Int) -> Unit)? get() = candidateMenu.onGlobalCandidateDelete
+    val onAssociationDelete: ((String) -> Unit)? get() = candidateMenu.onAssociationDelete
     val onEmojiCandidateTone: ((Int, Boolean, String, String) -> Unit)? get() = candidateMenu.onEmojiCandidateTone
     val candidatePinState: (String) -> Boolean? get() = candidateMenu.candidatePinState
     val onCandidatePin: ((String, Boolean) -> Unit)? get() = candidateMenu.onCandidatePin
@@ -387,6 +388,8 @@ data class CandidateMenuCallbacks(
     val updatedTapIndex: (com.kingzcheung.xime.service.CandidateState, Int, Boolean) -> Int? = { _, _, _ -> null },
     /** 候选展开页长按删除自造词：globalIndex 为跨页全量候选列表中的索引。 */
     val onGlobalCandidateDelete: ((Int) -> Unit)? = null,
+    /** 长按联想词或英文补全词选「忘记」：word 为要忘掉的词。 */
+    val onAssociationDelete: ((String) -> Unit)? = null,
     /**
      * 长按候选里的表情选了一个肤色：照常选这个候选（index；global 为真时是展开列表的全局索引），上屏时表情换成 toned
      * （原表情 base）。null＝不出肤色。

@@ -88,12 +88,20 @@ internal fun fourteenMBorrowedWeight(sideKeyWeight: Float, deleteKeyWeight: Floa
 internal fun isHoneycomb(rows: List<List<String>>): Boolean =
     rows.map { it.size } == com.kingzcheung.xime.settings.CustomKeyboardLayout.HONEYCOMB_ROWS
 
+/** ClearFlow 5×6 ortholinear swipe grid: 4/6/6/6/4 letters flanked by dual-space sidebars. */
+internal fun isClearFlow(rows: List<List<String>>): Boolean =
+    rows.map { it.size } == com.kingzcheung.xime.settings.CustomKeyboardLayout.CLEARFLOW_ROWS
+
 /** Seven columns; the third row puts Shift and delete in the two half-key margins. */
 internal val HoneycombRowGeometry = LetterRowGeometry(0f, .5f, deleteKeyWeight = .5f, bottomLetterWeight = 6f)
 
 internal fun letterKeyboardColumns(rows: List<List<String>>, fourteenKey: Boolean): Float =
-    letterKeyboardFrame(rows)?.columns ?: if (isHoneycomb(rows)) 7f
-    else if (fourteenKey) 10f else rows.firstOrNull()?.size?.toFloat() ?: 10f
+    letterKeyboardFrame(rows)?.columns ?: when {
+        isHoneycomb(rows) -> 7f
+        isClearFlow(rows) -> 8.5f
+        fourteenKey -> 10f
+        else -> rows.firstOrNull()?.size?.toFloat() ?: 10f
+    }
 
 /**
  * 底排一律用 26 键那套比例：符号、数字、标点、地球、回车的宽度和位置都和 26 键一样，「，」「。」照同一个开关，

@@ -136,9 +136,19 @@ internal object KeySettingsBackup {
         return id to match.groupValues[3]
     }
 
-    internal fun layoutId(key: String): String? = customKeyParts(key)?.first
+    internal fun isValidMergedSwipeId(id: String): Boolean =
+        id in InputLayout.BUILTIN_MERGED.map { it.id } || isValidLayoutId(id)
 
-    internal fun typeOf(key: String): String? = types[key] ?: if (layoutId(key) != null) "s" else null
+    private fun mergedSwipeLayoutId(key: String): String? =
+        key.removePrefix(LetterSwipeBindings.MERGED_PREFIX).takeIf {
+            key.startsWith(LetterSwipeBindings.MERGED_PREFIX) && isValidMergedSwipeId(it)
+        }
+
+    internal fun layoutId(key: String): String? =
+        customKeyParts(key)?.first ?: mergedSwipeLayoutId(key)?.takeIf { isValidLayoutId(it) }
+
+    internal fun typeOf(key: String): String? = types[key]
+        ?: if (mergedSwipeLayoutId(key) != null) "ss" else if (layoutId(key) != null) "s" else null
 
     internal fun owns(key: String): Boolean = typeOf(key) != null
 
@@ -207,6 +217,17 @@ internal object KeySettingsBackup {
                         val slot = item.substringBefore('\t')
                         val value = item.substringAfter('\t', "")
                         if (isValidLetterSwipe(slot, value)) cleaned[slot] = "$slot\t$value"
+                    }
+                    entry.put("v", JSONArray(cleaned.values.toList()))
+                }
+                mergedSwipeLayoutId(key) != null -> {
+                    val arr = entry.optJSONArray("v") ?: continue
+                    val cleaned = LinkedHashMap<String, String>()
+                    for (i in 0 until arr.length()) {
+                        val item = arr.optString(i, "")
+                        val slot = item.substringBefore('\t')
+                        val value = item.substringAfter('\t', "")
+                        if (LetterSwipeBindings.isValidMergedSlot(slot, value)) cleaned[slot] = "$slot\t$value"
                     }
                     entry.put("v", JSONArray(cleaned.values.toList()))
                 }
@@ -306,6 +327,16 @@ internal object KeySettingsBackup {
                             val action = item.substringAfter('\t', "")
                             require(isValidLetterSwipe(slot, action)) { "不支持的字母滑动动作：$item" }
                             require(seenSlots.add(slot)) { "重复的字母滑动槽位：$slot" }
+                        }
+                    }
+                    mergedSwipeLayoutId(key) != null -> {
+                        val seenSlots = HashSet<String>()
+                        for (item in items) {
+                            require('\t' in item) { "合并键滑动动作格式错误：$key" }
+                            val slot = item.substringBefore('\t')
+                            val action = item.substringAfter('\t', "")
+                            require(LetterSwipeBindings.isValidMergedSlot(slot, action)) { "不支持的合并键滑动动作：$item" }
+                            require(seenSlots.add(slot)) { "重复的合并键滑动槽位：$slot" }
                         }
                     }
                     key == LetterSwipeBindings.T9 -> {

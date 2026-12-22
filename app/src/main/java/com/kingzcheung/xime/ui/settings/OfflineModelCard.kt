@@ -172,7 +172,7 @@ private fun ChoiceRadio(title: String, detail: String, selected: Boolean, tag: S
 
 /** 这种语言能用上的语音包（下载后调度器会用到）。 */
 internal fun speechPacks(language: InputLanguage): List<String> = when (language) {
-    InputLanguage.CHINESE -> listOf(SpeechModelCatalog.PARAFORMER, SpeechModelCatalog.SENSEVOICE, SpeechModelCatalog.XASR)
+    InputLanguage.CHINESE -> listOf(SpeechModelCatalog.XSTREAM, SpeechModelCatalog.PARAFORMER, SpeechModelCatalog.SENSEVOICE, SpeechModelCatalog.XASR)
     InputLanguage.ENGLISH -> listOf(SpeechModelCatalog.PARAFORMER, SpeechModelCatalog.SENSEVOICE)
     InputLanguage.JAPANESE -> listOf(SpeechModelCatalog.ZIPFORMER_JA_INT8, SpeechModelCatalog.SENSEVOICE)
     else -> listOf(SpeechModelCatalog.SENSEVOICE)
@@ -202,6 +202,7 @@ internal fun speechPlanSummary(language: InputLanguage, plan: com.kingzcheung.xi
 /** Factual file sizes and output timing; do not invent cross-device latency, RAM or accuracy scores. */
 internal fun speechModelFacts(id: String): String = when (id) {
     SpeechModelCatalog.PARAFORMER -> "中英 · 边说边出字 · 226 MB"
+    SpeechModelCatalog.XSTREAM -> "中英 · 边说边出字，更准 · 134 MB"
     SpeechModelCatalog.SENSEVOICE -> "中英日粤韩 · 停顿后出字 · 228 MB"
     SpeechModelCatalog.ZIPFORMER -> "中文 · 边说边出字 · 133 MB"
     SpeechModelCatalog.ZIPFORMER_JA_INT8 -> "日语 · 说话中先出预览 · 153 MB"
@@ -214,6 +215,7 @@ internal fun speechModelFacts(id: String): String = when (id) {
 /** 语音包的叫法：说它能做什么，不写模型名。 */
 internal fun speechPackName(id: String): String = when (id) {
     SpeechModelCatalog.PARAFORMER -> "边说边出字"
+    SpeechModelCatalog.XSTREAM -> "边说边出字（更准）"
     SpeechModelCatalog.SENSEVOICE -> "停顿后校正（中英日粤韩）"
     SpeechModelCatalog.XASR -> "中文定稿更准"
     SpeechModelCatalog.ZIPFORMER_JA_INT8, SpeechModelCatalog.ZIPFORMER_JA -> "日语识别"

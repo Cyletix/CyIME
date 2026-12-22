@@ -136,7 +136,12 @@ object CellDictionaryRime {
         val englishWords = if (includeEnglish) allEnglishWords else emptyList()
         val mainTable = updates.mainTable()
         // A changed version line changes the pack file, which is what makes the deployment hash ask for a rebuild.
-        val version = if (mainTable != null || ids.any { !updates.dictionaries[it].isNullOrEmpty() }) "1.${updates.revision}" else "1"
+        val baseVersion = if (mainTable != null || ids.any { !updates.dictionaries[it].isNullOrEmpty() }) "1.${updates.revision}" else "1"
+        val onlineBuiltins = ids.sorted().mapNotNull { id ->
+            state.installed.firstOrNull { it.id == id && it.builtinOnline }?.let { "$id:${it.builtinVersion}:${it.sha256.take(8)}" }
+        }
+        val version = if (onlineBuiltins.isEmpty()) baseVersion else "$baseVersion.b" +
+            CellDictionaryStore.digest(onlineBuiltins.joinToString(",").toByteArray()).take(8)
         var strokeCells = false
         val strokeTable = File(rimeDir, "stroke.dict.yaml")
         for (schema in schemas) {
