@@ -62,6 +62,9 @@ struct T9Line {
   bool unsupported_slip = false;
   // What the words of the line gained by the place they stand at (LearnedContext::Bonus), part of score.
   double placed = 0;
+  // What the user's picks added to score in all (learned_evidence.h, learned_context.h): score less this is what the
+  // same words come to for someone who has picked nothing.
+  double picked = 0;
 };
 
 // The same observed pairs supply post-commit predictions. During typing,
@@ -397,6 +400,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // Nine keys with evidence: a pick of a word that reads all the keys counts among everything the keys were decoded
   // as (LearnedKeysScore), in place of the rules below that read the user dictionary's own weights.
   const bool evidence_of_keys = evidence && o.t9_learned_code_prior_ > 0;
+  // The sentences built for the letter layouts after a pause (t9/model_sentences): see where lines of one text meet.
+  const bool cuts_as_new = evidence && !o.t9_joint_;
   // What the user typed after the same characters (learned_context.h, t9/learned_context; nine keys 2026-12-21,
   // 待办 A128). The text before a word is the app's text before the composition, with the words picked so far, and
   // the line the word extends. Decoded lines are kept from key to key: a commit moves the user dictionary's tick and
@@ -879,6 +884,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     auto merged = std::move(system[start]);
     for (const auto& end : merged) T9_WORK_ADD(system_entries, end.second.size());
+    // With evidence his words come on top of the dictionary's (T9MergeAroundPicked): the dictionary's words of a span
+    // are chosen here as they are without a user dictionary, before his are added, so that no word a new user can
+    // type is out of reach after learning.
+    const bool picked_on_top = evidence && o.t9_prefer_user_entries_;
+    if (picked_on_top) for (auto& end : merged) T9MergeEntries(end.second, o.t9_pool_budget_);
     for (const auto& end : user) {
       if (carried(static_cast<int>(start), end.first) != 0) continue;
       T9_WORK_ADD(user_entries_collected, end.second.size());
@@ -906,13 +916,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     for (auto& end : merged) {
       T9_WORK_COUNT(merge_calls); T9_WORK_ADD(merge_entries_in, end.second.size());
-      DictEntryList learned;
-      if (o.t9_prefer_user_entries_)
-        for (const auto& entry : end.second) if (entry->commit_count > 0) learned.push_back(entry);
-      T9MergeEntries(end.second, o.t9_pool_budget_);
-      // Learned words survive the pool budget: their user-dictionary weight is on another scale.
-      for (const auto& entry : learned)
-        if (std::find(end.second.begin(), end.second.end(), entry) == end.second.end()) end.second.push_back(entry);
+      if (picked_on_top) {
+        T9MergeAroundPicked(end.second, o.t9_pool_budget_,
+                            [](const an<DictEntry>& entry) { return entry->commit_count > 0; });
+      } else {
+        DictEntryList learned;
+        if (o.t9_prefer_user_entries_)
+          for (const auto& entry : end.second) if (entry->commit_count > 0) learned.push_back(entry);
+        T9MergeEntries(end.second, o.t9_pool_budget_);
+        // Learned words survive the pool budget: their user-dictionary weight is on another scale.
+        for (const auto& entry : learned)
+          if (std::find(end.second.begin(), end.second.end(), entry) == end.second.end()) end.second.push_back(entry);
+      }
       if (evidence) T9OrderLearnedForLines(end.second, o.t9_learned_evidence_share_);
       T9_WORK_ADD(merge_entries_out, end.second.size());
       graph[start][end.first] = std::move(end.second);
@@ -1130,6 +1145,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           T9_WORK_COUNT(beam_evaluations);
           double score = previous->score;
           double placed = previous->placed;
+          double picked = previous->picked;
           int32_t lm_id = ::T9NgramModel::kUnseen, lm_prev = ::T9NgramModel::kUnseen;
           if (o.t9_ngram_) {
             // One weight scale: ln P(word | previous words) from one set of corpus counts
@@ -1155,8 +1171,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                 // A dictionary (or cell-pack) word the corpus never contained: its dictionary
                 // frequency is the only evidence for the whole word, so mix it in as a unigram
                 // probability of the entry, like the user layer; the chain of parts keeps 1-μ.
-                lp = std::log((1 - o.t9_ngram_dictionary_prior_) * std::exp(lp) +
+                const double parts = lp;
+                lp = std::log((1 - o.t9_ngram_dictionary_prior_) * std::exp(parts) +
                               o.t9_ngram_dictionary_prior_ * std::exp(word_weight));
+                if (evidence && entry->evidence > 0 && entry->evidence_bonus > 0)
+                  picked += lp - std::log((1 - o.t9_ngram_dictionary_prior_) * std::exp(parts) +
+                                          o.t9_ngram_dictionary_prior_ * std::exp(word_weight - entry->evidence_bonus));
               }
             } else if (first) {
               lm_id = lm.id;
@@ -1191,7 +1211,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                   ? cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(lp)) : 0.0;
               lp += typed_here;
               placed += typed_here;
-              if (!typo_unconfirmed) lp += lm.learned;
+              picked += typed_here;
+              if (!typo_unconfirmed) { lp += lm.learned; picked += lm.learned; }
               score += lm.reading;
             } else {
             if (entry->commit_count > 0 && o.t9_ngram_user_weight_ > 0 && !typo_unconfirmed) {
@@ -1273,6 +1294,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           line->code.insert(line->code.end(), entry->code.begin(), entry->code.end());
           line->score = score;
           line->placed = placed;
+          line->picked = picked;
           line->corrected = line_corrected;
           line->unsupported_slip = previous->unsupported_slip ||
               (entry_corrected && corrected_cost[static_cast<size_t>(&entry - end.second.data())] > kBorderCost);
@@ -1280,17 +1302,37 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             return line->text == other->text && line->code == other->code;
           });
           if (duplicate != target.end()) {
+            // The same text and spelling through other words. Which words stand for it: the better line's, or, for
+            // the sentences built for the letter layouts after a pause (cuts_as_new), the words of the line that is
+            // better with nothing picked. Those sentences are weighed again by their words (T9RescoreSentences: a
+            // dictionary phrase the word model lacks counts whole, Rime's weight pays for every word), and with his
+            // words in the pool a text was cut through them where a new user's line goes through one phrase of the
+            // dictionary (a five-character phrase cut into a word of three and one of two he had picked): the same
+            // text came out e^4 less likely there and a sentence a new user gets first could not lead after
+            // learning. Picks say which text was meant, not how it is cut; the score of the text keeps them.
+            const an<T9Line> other = *duplicate;
+            const bool uncorrected = !line->corrected && !other->corrected;
+            const bool leads = better(line, other);
+            const double free = line->score - line->picked, other_free = other->score - other->picked;
+            const bool words = cuts_as_new && uncorrected && free != other_free ? free > other_free : leads;
             // A segmentation through a correction is not another way to have typed the text: it does not add to it.
-            if (o.t9_ngram_ && o.t9_ngram_merge_segmentations_ && !line->corrected && !(*duplicate)->corrected) {
-              // The same text and spelling through other words: P(text) sums its segmentations.
-              // The better segmentation keeps its words as the history of what follows; lines
-              // ending here have not been extended yet.
-              const double a = line->score, b = (*duplicate)->score;
-              if (!better(line, *duplicate)) line = *duplicate;
+            if (o.t9_ngram_ && o.t9_ngram_merge_segmentations_ && uncorrected) {
+              // P(text) sums its segmentations. The words that stand are the history of what follows; lines ending
+              // here have not been extended yet.
+              const double a = line->score, b = other->score;
+              if (!words) line = other;
               target.erase(duplicate);
-              line->score = std::max(a, b) + std::log1p(std::exp(-std::fabs(a - b)));
+              const double sum = std::max(a, b) + std::log1p(std::exp(-std::fabs(a - b)));
+              line->picked += sum - line->score;
+              line->score = sum;
             } else {
-              if (!better(line, *duplicate)) continue;
+              if (!leads && !words) continue;
+              if (leads != words) {
+                const double score = std::max(line->score, other->score);
+                if (!words) line = other;
+                line->picked += score - line->score;
+                line->score = score;
+              }
               target.erase(duplicate);
             }
           }
