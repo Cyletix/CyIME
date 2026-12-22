@@ -127,7 +127,7 @@ android {
         // 按发布批次定号：兼容修复升 PATCH，兼容功能升 MINOR 并归零 PATCH。
         // 不兼容变更升 MAJOR；日常编辑不逐次升号。完整规则见 docs/packaging.md。
         // versionCode 是独立递增的交付序号；同批普通版与内置版共用。
-        versionCode = 20261644
+        versionCode = 20261645
         versionName = "1.16.14"
 
 
@@ -207,6 +207,15 @@ android {
             initWith(getByName("release"))
             // :plugin-core 等 library 模块只有 debug/release，offline 变体回落到 release。
             matchingFallbacks += listOf("release")
+        }
+        // 预览版：和正式版并排装的另一个应用（包名 com.cyletix.cyime.preview，名字「CyIME 预览版」，见 src/previewRelease）。
+        // 代码、混淆和资源压缩同 release。它用自己的签名，绝不改动正式包的包名和证书。assembleRelease 不受影响。
+        create("previewRelease") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            signingConfig = null
         }
     }
     compileOptions {
@@ -325,7 +334,7 @@ android {
 }
 
 android.applicationVariants.all {
-    val appName = "CyIME"
+    val appName = if (buildType.name == "previewRelease") "CyIME-Preview" else "CyIME"
     outputs.all {
         val abi = filters.find { it.filterType.toString() == "ABI" }?.identifier ?: "universal"
         val buildLabel = if (buildType.name == "debug") "-debug" else ""

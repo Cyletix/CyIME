@@ -60,8 +60,9 @@ object AppUpdater {
     /**
      * 老人版是单独打的包，换成公开包会丢掉老人版的界面，不给更新入口。
      * 从 F-Droid 装的也不给：更新走商店（[storeManaged]）。
+     * 预览版也不给：它是另一个包名，公开的正式包装不到它上面。
      */
-    val supported: Boolean get() = !BuildConfig.ELDER && !storeManaged
+    val supported: Boolean get() = !BuildConfig.ELDER && !storeManaged && BuildConfig.BUILD_TYPE != "previewRelease"
 
     /** 由 F-Droid 一类商店安装，见 [AppUpdateCatalog.isStoreInstaller]；进程启动时由 [init] 读一次。 */
     @Volatile

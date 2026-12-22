@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- previewRelease 构建类型专用：预览版和正式版并排装，键盘列表里的名字和两个独立任务都要和正式版分开。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <activity
+            android:name="com.kingzcheung.xime.ui.caption.CaptionActivity"
+            android:taskAffinity="${applicationId}.caption"
+            tools:replace="android:taskAffinity" />
+        <activity
+            android:name="com.kingzcheung.xime.transcribe.TranscribeActivity"
+            android:taskAffinity="${applicationId}.transcribe"
+            tools:replace="android:taskAffinity" />
+        <service
+            android:name="com.kingzcheung.xime.service.XimeInputMethodService"
+            android:label="CyIME 预览版"
+            tools:replace="android:label" />
+    </application>
+</manifest>
