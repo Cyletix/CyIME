@@ -431,6 +431,12 @@ fun KeyboardLayout(
             if (cornerTypesSeparator(syllableSplit || composingCangjie, text)) onKeyPress(SYLLABLE_SEPARATOR) else commit(text)
         }
     }
+    // 数字行：打着中文时点数字先上屏候选（11-21 误触），字母键角标的数字接在字母后面（12-19），所以单走一条；分词键规则同上。
+    val onNumberRowText: ((String) -> Unit)? = remember<((String) -> Unit)?>(callbacks.onNumberRowText, onCommitText, onKeyPress, syllableSplit) {
+        val commit = callbacks.onNumberRowText
+        if (commit == null) onCommitText
+        else { text: String -> if (cornerTypesSeparator(syllableSplit, text)) onKeyPress(SYLLABLE_SEPARATOR) else commit(text) }
+    }
     val onGestureAction: (GestureAction, String) -> Unit = { action, value ->
         when (action) {
             GestureAction.SWITCH_ROUTE -> {
@@ -824,7 +830,7 @@ fun KeyboardLayout(
                                     shadowEnabled = shadowEnabled,
                                     shadowElevation = shadowElevation,
                                     shadowShapeRadius = shadowShapeRadius,
-                                    onInput = { text -> (onCommitText ?: onKeyPress)(text) },
+                                    onInput = { text -> (onNumberRowText ?: onKeyPress)(text) },
                                     onKeyPressDown = onKeyPressDown,
                                     onKeyRelease = onKeyRelease,
                                     onSwipeStateChange = { state, bounds -> processSwipeState(state, bounds) },
