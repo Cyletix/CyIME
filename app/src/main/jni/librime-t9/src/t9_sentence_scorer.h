@@ -10,6 +10,9 @@ inline bool T9UsesKvScorer(const std::string& model) {
 }
 // Fast cached file-existence check (<50 ns after first lookup; auto-invalidates on model reload).
 bool T9SentenceModelAvailable(const std::string& model);
+// The Han characters right before the composition, with the "\x1e" mark of known context kept: the context of the
+// sentence model as it was read before 2026-12-23 (nine keys still read it so, see ExtractTrailingHanContext).
+std::string T9TrailingHanContext(const std::string& raw);
 // Inference owns no Rime objects. Requests coalesce to the latest text batch.
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
                              const std::vector<std::string>& texts, std::vector<double>* scores);

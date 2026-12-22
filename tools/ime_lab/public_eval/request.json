@@ -1,12 +1,32 @@
 {
  "half": "final",
  "every": 2,
- "shards": 4,
- "list": 10,
+ "shards": 8,
+ "list": 15,
+ "cases": "context-cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
-  {"tag": "ort17", "ref": "a9d41f3be59260e46e41fdb45b13be5148ca1e67"},
-  {"tag": "own17", "ref": "HEAD"},
-  {"tag": "own34", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}
+  {
+   "tag": "base34",
+   "ref": "f13baada8b01f134b245eff61a46d65fd6a0537e",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "new34",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "base17",
+   "ref": "f13baada8b01f134b245eff61a46d65fd6a0537e"
+  },
+  {
+   "tag": "new17",
+   "ref": "HEAD"
+  }
  ]
 }

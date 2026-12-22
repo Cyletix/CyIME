@@ -38,12 +38,13 @@ def main():
     rows = [r for r in rows if a.half == "all" or r[1] == a.half][::a.every]
     kept = 0
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
-        f.write("id\ttext\tpinyin\tflypy\tgroup\n")
+        context = len(rows[0]) > 5 if rows else False  # build_context_set.py: the text before the clause
+        f.write("id\ttext\tpinyin\tflypy\tgroup" + ("\tcontext" if context else "") + "\n")
         for r in rows:
             codes = [flypy(s) for s in r[4].split("'")]
             if None in codes:
                 continue
-            f.write("\t".join([r[0], r[3], r[4], "".join(codes), r[2]]) + "\n")
+            f.write("\t".join([r[0], r[3], r[4], "".join(codes), r[2]] + r[5:6]) + "\n")
             kept += 1
     print(kept, "cases")
 

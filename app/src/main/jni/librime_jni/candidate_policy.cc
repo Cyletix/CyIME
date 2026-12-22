@@ -1751,7 +1751,8 @@ class CandidatePolicy : public Filter {
     }
     if (words.size() < 2 || !T9SentenceModelLoaded(word_model_)) return {};
     vector<double> scores;
-    if (!T9ScoreSentencesSync(word_model_, left.substr(1), words, &scores, 1)) return {};
+    // The Han characters right before the cursor, as the edit model reads them (nothing across punctuation here).
+    if (!T9ScoreSentencesSync(word_model_, string(run, left.end()), words, &scores, 1)) return {};
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
       values[i] += word_weight_ * scores[i];
