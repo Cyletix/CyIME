@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -79,11 +80,12 @@ class ImportedLayoutAndAuxTest {
         rule.onNodeWithText("引导后筛哪个字").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("筛刚打完的那个字，整句照样出；收起后接着打拼音").performScrollTo().assertIsDisplayed()
         shot("guide-last-character")
-        rule.onNodeWithText("第一个字").performScrollTo().performClick()
+        // 滚到底边的那一格会被浮着的「显示键盘」盖住，所以不按位置点。
+        rule.onNodeWithTag("aux-code-from-first:true").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText("整串拼音打完再筛，候选只留词和单字；选一个就清空辅助码，接着筛下一个字").performScrollTo().assertIsDisplayed()
         assertTrue(prefs.getBoolean(AuxCodeController.FROM_FIRST_KEY, false))
         shot("guide-first-character")
-        rule.onNodeWithText("最后一个字").performScrollTo().performClick()
+        rule.onNodeWithTag("aux-code-from-first:false").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
         assertFalse(prefs.getBoolean(AuxCodeController.FROM_FIRST_KEY, true))
     }
 
