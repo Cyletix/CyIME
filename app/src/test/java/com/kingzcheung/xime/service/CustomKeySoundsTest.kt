@@ -190,4 +190,107 @@ class CustomKeySoundsTest {
         assertFalse(dstFiles.listFiles().orEmpty().any { it.name.startsWith(".restore-") })
         assertEquals("fox.m4a", CustomKeySounds.readStatus(dstFiles)[KeySoundSlot.STANDARD]?.sourceName)
     }
+
+    // ---- 坏输入：只准给出「太短」「几乎静音」这类提示或读不出来，不准崩 ----
+
+    /** 手写一个 WAV：声明的声道数、采样率、数据长度都可以和实际内容对不上。 */
+    private fun rawWav(
+        data: ByteArray,
+        channels: Int = 1,
+        sampleRate: Int = 44_100,
+        bits: Int = 16,
+        format: Int = 1,
+        declaredDataBytes: Int = data.size,
+    ): ByteArray {
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + declaredDataBytes)
+        header.put("WAVEfmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
+        header.putShort(format.toShort()).putShort(channels.toShort()).putInt(sampleRate)
+        header.putInt(sampleRate * channels * bits / 8).putShort((channels * bits / 8).toShort()).putShort(bits.toShort())
+        header.put("data".toByteArray(Charsets.US_ASCII)).putInt(declaredDataBytes)
+        return header.array() + data
+    }
+
+    private fun clickPcm16(seconds: Double = 0.4): ByteArray {
+        val fs = CustomKeySounds.TARGET_SR
+        val x = FloatArray((seconds * fs).roundToInt())
+        synthClickStroke(x, fs, startSec = 0.1, dtReleaseMs = 60.0, freqHz = 2000.0, pressAmp = 0.3, releaseAmp = 0.25)
+        return CustomKeySounds.encodePcm16MonoWav(x).drop(44).toByteArray()
+    }
+
+    /** 和导入走同一条路。返回 true = 做成了音效，false = 正常拒绝；其他异常原样抛出，测试就会失败。 */
+    private fun imports(wav: ByteArray): Boolean {
+        val mono = CustomKeySounds.decodeWavStreamToCleanMono44k(wav.inputStream()) ?: return false
+        return processes(mono)
+    }
+
+    private fun processes(mono: FloatArray): Boolean {
+        val single = try { CustomKeySounds.processSingleClip(mono) } catch (e: IllegalArgumentException) {
+            assertFalse("the reason is shown to the user", e.message.isNullOrBlank()); null
+        }
+        val pack = try { CustomKeySounds.extractPackFromMono44k(mono) } catch (e: IllegalArgumentException) {
+            assertFalse("the reason is shown to the user", e.message.isNullOrBlank()); null
+        }
+        single?.let { assertTrue(it.isNotEmpty() && it.all { v -> v.isFinite() }) }
+        pack?.values?.forEach { assertTrue(it.isNotEmpty() && it.all { v -> v.isFinite() }) }
+        assertEquals("both import buttons agree", single == null, pack == null)
+        return single != null
+    }
+
+    @Test fun `empty and header only files are rejected`() {
+        assertFalse(imports(ByteArray(0)))
+        assertFalse(imports(rawWav(ByteArray(0))))
+        assertFalse("no data chunk at all", imports(rawWav(ByteArray(0)).copyOf(36)))
+        assertFalse("says it has data, has none", imports(rawWav(ByteArray(0), declaredDataBytes = 88_200)))
+    }
+
+    @Test fun `one sample and very short clips are rejected`() {
+        assertFalse(imports(rawWav(byteArrayOf(0, 64))))
+        for (n in intArrayOf(0, 1, 2, 3, 15, 16, 100, 440)) assertFalse("$n samples", processes(FloatArray(n) { 0.5f }))
+    }
+
+    @Test fun `silence and constant level are rejected`() {
+        assertFalse(imports(rawWav(ByteArray(88_200))))
+        assertFalse("constant level is no sound", processes(FloatArray(44_100) { 0.5f }))
+        assertFalse("not a number", processes(FloatArray(44_100) { Float.NaN }))
+    }
+
+    @Test fun `zero channels or zero sample rate are rejected`() {
+        val pcm = clickPcm16()
+        assertTrue("the same data is fine with a good header", imports(rawWav(pcm)))
+        assertFalse(imports(rawWav(pcm, channels = 0)))
+        assertFalse(imports(rawWav(pcm, sampleRate = 0)))
+        assertFalse(imports(rawWav(pcm, sampleRate = -1)))
+        assertFalse(imports(rawWav(pcm, bits = 0)))
+    }
+
+    @Test fun `data length larger than the file uses what is there`() {
+        val pcm = clickPcm16()
+        for (declared in intArrayOf(pcm.size + 1, pcm.size * 10, Int.MAX_VALUE, -1)) {
+            val mono = CustomKeySounds.decodeWavStreamToCleanMono44k(rawWav(pcm, declaredDataBytes = declared).inputStream())
+            assertEquals("declared=$declared", pcm.size / 2, mono?.size)
+            assertTrue(processes(mono!!))
+        }
+    }
+
+    @Test fun `every sample format decodes with one two and three channels`() {
+        for ((format, bits) in listOf(1 to 8, 1 to 16, 1 to 24, 3 to 32)) for (channels in 1..3) {
+            val data = ByteArray(4410 * channels * bits / 8) { (it * 37 % 251).toByte() }
+            val mono = CustomKeySounds.decodeWavStreamToCleanMono44k(rawWav(data, channels, bits = bits, format = format).inputStream())
+            assertEquals("$bits bit, $channels channels", 4410, mono?.size)
+            processes(mono!!)
+        }
+    }
+
+    @Test fun `cut off and damaged files never crash the import`() {
+        val good = rawWav(clickPcm16())
+        for (length in 0..200) imports(good.copyOf(length))
+        val random = java.util.Random(20261223)
+        repeat(300) {
+            val bad = good.copyOf()
+            repeat(1 + random.nextInt(4)) { bad[random.nextInt(44)] = random.nextInt(256).toByte() }
+            imports(bad)
+        }
+        repeat(200) { processes(FloatArray(441 + random.nextInt(9000)) { (random.nextGaussian() * 0.2).toFloat().coerceIn(-1f, 1f) }) }
+    }
 }
