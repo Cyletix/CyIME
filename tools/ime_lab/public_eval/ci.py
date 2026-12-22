@@ -8,6 +8,8 @@
 "files" replaces model files of the user directory with others of the public models release, {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}.
 "pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
+"dump": true prints keys.tsv, out-*.tsv and pool-*.tsv tar.zst-compressed in base64 lines "DUMP <line>" at the end of the
+score step's log, for offline work where the run's attachments cannot be downloaded.
 
     python3 -I ci.py plan REQUEST SHA | eval REQUEST WORK SHARD OUT SHA | score REQUEST OUT
 """
@@ -135,6 +137,14 @@ def score(request, out):
         if files[runs[0]["tag"]] and files[r["tag"]]:
             print(f"== {runs[0]['tag']} → {r['tag']}", flush=True)
             subprocess.check_call(tool + ["compare", keys, ",".join(files[runs[0]["tag"]]), ",".join(files[r["tag"]]), "--list", str(request.get("list", 20))])
+    if request.get("dump"):
+        import base64
+        blob = subprocess.run(["tar", "-I", "zstd -19", "-cf", "-", "-C", str(out), "."], check=True, capture_output=True).stdout
+        text = base64.b64encode(blob).decode()
+        print(f"DUMP-BEGIN {len(blob)}", flush=True)
+        for i in range(0, len(text), 16000):
+            print("DUMP " + text[i:i + 16000])
+        print("DUMP-END", flush=True)
 
 
 if __name__ == "__main__":
