@@ -46,13 +46,13 @@ jobs:
           set -e
           pip install -q --break-system-packages pypinyin pyarrow
           mkdir -p "$WORK" && tar -I zstd -xf /home/runner/engine.tar.zst -C "$WORK" tpl4 eval
-          f=$(python3 -I tools/ime_lab/rerank_pick/lccc.py /home/runner/lccc.jsonl.gz | tail -1)
+          f=$(python3 tools/ime_lab/rerank_pick/lccc.py /home/runner/lccc.jsonl.gz | tail -1)
           ls -l "$f"
           python3 -I - tools/ime_lab/rerank_pick/request.json > /tmp/args <<'PY'
           import json, sys; r = json.load(open(sys.argv[1])); print(r.get("clauses", 12000), r.get("every_dialogue", 97))
           PY
           read n every < /tmp/args
-          python3 -I tools/ime_lab/rerank_pick/build_train.py "$f" "$WORK/tpl4" "$WORK/eval/cases.tsv" /home/runner/train --max "$n" --every "$every"
+          python3 tools/ime_lab/rerank_pick/build_train.py "$f" "$WORK/tpl4" "$WORK/eval/cases.tsv" /home/runner/train --max "$n" --every "$every"
           python3 -I tools/ime_lab/public_eval/keys.py /home/runner/train/cases.tsv /home/runner/train/keys.tsv --half train
           head -5 /home/runner/train/keys.tsv
       - uses: actions/upload-artifact@v7
@@ -107,7 +107,7 @@ jobs:
           mkdir -p /home/runner/models && cd /home/runner/models
           for f in "$base" t9_rerank-v1.vocab; do curl -fsSLO "https://github.com/Cyletix/CyIME/releases/download/models/$f"; done
           nproc; lscpu | grep 'Model name'
-          python3 -I "$GITHUB_WORKSPACE/tools/ime_lab/rerank_pick/train.py" "$base" t9_rerank-v1.vocab /home/runner/train/keys.tsv \
+          python3 "$GITHUB_WORKSPACE/tools/ime_lab/rerank_pick/train.py" "$base" t9_rerank-v1.vocab /home/runner/train/keys.tsv \
             "$(ls /home/runner/pools/out-* | paste -sd,)" "$(ls /home/runner/pools/pool-* | paste -sd,)" /home/runner/models/t9_rerank-pick.onnx $args
           sha256sum t9_rerank-pick.onnx; ls -l t9_rerank-pick.onnx
       - uses: actions/upload-artifact@v7

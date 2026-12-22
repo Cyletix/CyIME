@@ -50,6 +50,16 @@ def main():
     files = [f["path"] for f in json.loads(get(API + "/tree/main?recursive=true")) if f.get("type") == "file"]
     print("files:", files, file=sys.stderr)
     data = [p for p in files if base_train(p) and re.search(r"\.(jsonl?|json)(\.gz)?$", p)]
+    for url in [] if data else ["https://huggingface.co/datasets/silver/lccc/resolve/main/lccc_base_train.jsonl.gz"]:
+        # Where the loading script of thu-coai/lccc reads LCCC-base train from (12-22); taken as it is.
+        try:
+            raw = get(url)
+            with open(out, "wb") as f:
+                f.write(raw)
+            print(out)
+            return
+        except Exception as e:  # noqa: BLE001
+            print("direct download failed:", e, file=sys.stderr)
     if data:
         return write_rows(from_bytes(data[0], get(f"https://huggingface.co/datasets/{REPO}/resolve/main/{data[0]}")), out)
     try:
