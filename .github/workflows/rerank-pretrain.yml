@@ -1,0 +1,119 @@
+# 整句重排模型的大规模接着预训练：几台机器各读一份公开中文语料（不含 Nova 评测的任何来源和句子），从上一轮的模型接着训
+# 约 5 小时，再把各台的权重平均，导出 int8 ONNX，放进仓库一个不公开的草稿 Release，然后自动开下一轮。
+# 做法、语料、怎么停见 tools/ime_lab/rerank_pretrain/README.md。改 request.json 推送开第一轮；"continue": false 停。
+name: Rerank Pretrain
+
+permissions:
+  contents: write
+  actions: write
+
+on:
+  push:
+    branches: ['claude/project-thread-ec2f2c']
+    paths: ['tools/ime_lab/rerank_pretrain/request.json']
+  workflow_dispatch:
+    inputs:
+      round: { description: 'round number', required: true }
+      start: { description: 'base, or the round file to start from (round-N.pt)', required: true }
+
+concurrency: { group: rerank-pretrain, cancel-in-progress: false }
+
+env:
+  REQ: tools/ime_lab/rerank_pretrain/request.json
+  RERANK_DIR: /home/runner/rerank
+  BASE: /home/runner/rerank/t9_rerank.onnx
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      workers: ${{ steps.p.outputs.workers }}
+      round: ${{ steps.p.outputs.round }}
+      start: ${{ steps.p.outputs.start }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: p
+        run: |
+          python3 - "$REQ" "${{ inputs.round }}" "${{ inputs.start }}" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          r = json.load(open(sys.argv[1]))
+          print('workers=' + json.dumps(list(range(int(r['workers'])))))
+          print('round=' + (sys.argv[2] or str(r['round'])))
+          print('start=' + (sys.argv[3] or r['start']))
+          PY
+
+  train:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix: { worker: '${{ fromJSON(needs.plan.outputs.workers) }}' }
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -e
+          pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --break-system-packages onnx onnxruntime numpy pyarrow opencc
+          mkdir -p "$RERANK_DIR"
+          curl -fsSL -o "$RERANK_DIR/t9_rerank.onnx" https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-dr5-pro.onnx
+          curl -fsSL -o "$RERANK_DIR/t9_rerank.vocab" https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-v1.vocab
+          git clone -q --depth 1 https://github.com/nova-ime/nova-eval /home/runner/nova-eval
+      - name: data
+        timeout-minutes: 40
+        run: |
+          set -e
+          T=tools/ime_lab/rerank_pretrain
+          read workers chars < <(python3 -c "import json; r=json.load(open('$REQ')); print(r['workers'], r['chars_per_worker'])")
+          python3 $T/data.py ${{ matrix.worker }} $workers ${{ needs.plan.outputs.round }} $chars /home/runner/data.json /home/runner/nova-eval/data/nova-eval.tsv
+      - name: train
+        run: |
+          set -e
+          T=tools/ime_lab/rerank_pretrain; S=${{ needs.plan.outputs.start }}
+          if [ "$S" != base ]; then python3 $T/rel.py get "$S" /home/runner/start.pt; S=/home/runner/start.pt; fi
+          read minutes lr kl < <(python3 -c "import json; r=json.load(open('$REQ')); print(r['minutes'], r['lr'], r['kl'])")
+          python3 $T/train.py /home/runner/data.json "$S" /home/runner/w${{ matrix.worker }}.pt $minutes $lr $kl 4
+          python3 -c "import json; d=json.load(open('/home/runner/data.json')); json.dump({'val': d['val']}, open('/home/runner/val${{ matrix.worker }}.json','w'), ensure_ascii=False)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: w${{ matrix.worker }}
+          retention-days: 7
+          path: |
+            /home/runner/w${{ matrix.worker }}.pt
+            /home/runner/val${{ matrix.worker }}.json
+
+  merge:
+    needs: [plan, train]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: /home/runner/w, merge-multiple: true }
+      - run: |
+          set -e
+          pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --break-system-packages onnx onnxruntime numpy
+          mkdir -p "$RERANK_DIR"
+          curl -fsSL -o "$RERANK_DIR/t9_rerank.onnx" https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-dr5-pro.onnx
+          curl -fsSL -o "$RERANK_DIR/t9_rerank.vocab" https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-v1.vocab
+          T=tools/ime_lab/rerank_pretrain; R=${{ needs.plan.outputs.round }}
+          ls -l /home/runner/w
+          python3 $T/merge.py /home/runner/round.pt "$(ls /home/runner/w/val*.json | paste -sd,)" /home/runner/w/w*.pt
+          python3 tools/ime_lab/rerank_ft/export.py /home/runner/round.pt /home/runner/round.onnx
+          python3 $T/rel.py put round-$R.pt /home/runner/round.pt
+          python3 $T/rel.py put round-$R.onnx /home/runner/round.onnx
+          sha256sum /home/runner/round.onnx
+      - run: |
+          R=${{ needs.plan.outputs.round }}
+          read cont maxr < <(python3 -c "import json; r=json.load(open('$REQ')); print(int(bool(r.get('continue'))), r.get('max_round', 1))")
+          if [ "$cont" = 1 ] && [ "$R" -lt "$maxr" ]; then
+            gh workflow run rerank-pretrain.yml --ref "$GITHUB_REF_NAME" -f round=$((R+1)) -f start=round-$R.pt
+            echo "next round $((R+1)) started"
+          else echo "stopped after round $R"; fi
