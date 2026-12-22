@@ -30,19 +30,42 @@
 namespace rime {
 namespace {
 
+bool IsHanCode(uint32_t c) { return (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007; }
+
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons only: CYIME_CONTEXT_MODE=stop reads the context as before 2026-12-23.
+bool ContextStopsAtPunctuation() {
+  static const bool stop = [] { const char* v = std::getenv("CYIME_CONTEXT_MODE"); return v && std::string(v) == "stop"; }();
+  return stop;
+}
+#else
+bool ContextStopsAtPunctuation() { return false; }
+#endif
+
+// The sentence model's context: the Han characters among the last `max_chars` characters before the composition,
+// read on over punctuation, spaces and other non-Han characters (the model's vocabulary has no punctuation, and it
+// was trained on runs of Han characters); a line break ends it (the line above is another message). Until
+// 2026-12-23 it stopped at the first character that is not Han, so after 「好的，」 the clause had no context at all.
+// CrossWOZ clauses after a comma, 5986 (34 MB model, host engine): first choice right, 14 keys 4832 → 4925,
+// full pinyin 5111 → 5167, Xiaohe 5112 → 5168. Nine keys keep the old rule (T9TrailingHanContext at the caller):
+// with the 17 MB model they lost 4604 → 4545.
 std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars = 16) {
   if (raw.empty()) return {};
   const std::string text = (raw[0] == '\x1e') ? raw.substr(1) : raw;
+  const bool stop = ContextStopsAtPunctuation();
   auto run = text.end();
   size_t chars = 0;
+  std::string joined;
   while (chars < max_chars && run != text.begin()) {
     auto at = run;
     const uint32_t c = utf8::prior(at, text.begin());
-    if (!((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007)) break;
+    const bool han = IsHanCode(c);
+    if (!han && (stop || c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029)) break;
+    if (han) joined.insert(0, std::string(at, run));
     run = at;
     ++chars;
   }
-  return std::string(run, text.end());
+  return joined;
 }
 
 int DebounceMs() {
@@ -529,6 +552,18 @@ bool T9SentenceModelAvailable(const std::string& model) {
   } catch (...) {
     return false;
   }
+}
+
+std::string T9TrailingHanContext(const std::string& raw) {
+  if (raw.empty()) return raw;
+  const size_t start = raw[0] == '\x1e' ? 1 : 0;
+  auto run = raw.end();
+  while (run != raw.begin() + start) {
+    auto at = run;
+    if (!IsHanCode(utf8::prior(at, raw.begin() + start))) break;
+    run = at;
+  }
+  return raw.substr(0, start) + std::string(run, raw.end());
 }
 
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,

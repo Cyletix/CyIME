@@ -8,6 +8,7 @@
 "files" replaces model files of the user directory with others of the public models release, {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}.
 "pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
+"cases": "context-cases.tsv" types the clauses of build_context_set.py after the text before them.
 "dump": true prints keys.tsv, out-*.tsv and pool-*.tsv tar.zst-compressed in base64 lines "DUMP <line>" at the end of the
 score step's log, for offline work where the run's attachments cannot be downloaded.
 
@@ -81,7 +82,7 @@ def evaluate_run(request, work, run, engine, shard, out):
     cases.mkdir()
     subprocess.check_call(["tar", "-I", "zstd", "-xf", engine_file("e0"), "-C", str(cases), "eval"])
     keys = work / "keys.tsv"
-    subprocess.check_call([sys.executable, "-I", str(HERE / "keys.py"), str(cases / "eval/cases.tsv"), str(keys),
+    subprocess.check_call([sys.executable, "-I", str(HERE / "keys.py"), str(cases / "eval" / request.get("cases", "cases.tsv")), str(keys),
                            "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))])
     lines = keys.read_text(encoding="utf-8").split("\n")
     head, rows = lines[0], [x for x in lines[1:] if x]

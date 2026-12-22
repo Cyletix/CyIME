@@ -462,9 +462,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       for (size_t i = 0; i < listed; ++i) texts.push_back(preceding + paths[i].sentence.text());
     }
     vector<double> neural;
-    const string kv_ctx = (kv && o.t9_sentence_use_context_)
+    // Nine keys read the context up to the first character that is not Han; the letter layouts read on over the
+    // punctuation before it (t9_sentence_scorer.cc, ExtractTrailingHanContext).
+    const string given = (kv && o.t9_sentence_use_context_)
         ? (!o.t9_left_context_.empty() ? o.t9_left_context_ : preceding)
         : string();
+    const string kv_ctx = is_numeric_input(input) ? T9TrailingHanContext(given) : given;
     const bool ready = o.t9_joint_ && T9RequestSentenceScores(o.t9_sentence_model_, kv_ctx, texts, &neural);
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })

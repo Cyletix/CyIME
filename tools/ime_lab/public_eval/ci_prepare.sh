@@ -16,6 +16,10 @@ pip install -q --break-system-packages pypinyin
 mkdir -p "$work/sdist"
 curl -fsSL -o "$work/sdist/convlab-3.0.1.tar.gz" https://files.pythonhosted.org/packages/source/c/convlab/convlab-3.0.1.tar.gz
 python3 "$java/public_eval/build_set.py" "$work"/sdist/convlab-*.tar.gz "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
+python3 "$java/public_eval/build_context_set.py" "$work"/sdist/convlab-*.tar.gz "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
+mkdir -p "$work/dialogs"
+for name in KdConv CrossWOZ; do [ -d "$work/dialogs/$name" ] || git clone -q --depth 1 "https://github.com/thu-coai/$name" "$work/dialogs/$name"; done
+python3 "$java/public_eval/build_dialog_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 cd "$work"
 engine=$(python3 -c "import json,os; print(os.path.relpath(json.load(open('paths.json'))['engine']))")
 tar -I 'zstd -3 -T0' -cf "$out" paths.json tpl4 models evcls eval "$engine" hostcache/dependencies/onnxruntime-*
