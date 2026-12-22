@@ -1,0 +1,735 @@
+#include "t9_rerank_model.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <fstream>
+#include <limits>
+#include <map>
+#include <unordered_map>
+#include <utility>
+
+#if defined(__aarch64__) || defined(__ARM_NEON)
+#include <arm_neon.h>
+#if defined(__linux__)
+#include <sys/auxv.h>
+#endif
+#elif defined(__x86_64__)
+#include <immintrin.h>
+#endif
+
+#if defined(__GNUC__) || defined(__clang__)
+#define CYIME_RERANK_NATIVE 1
+// The vectors below never leave this file.
+#pragma GCC diagnostic ignored "-Wpsabi"
+#endif
+
+namespace cyime {
+
+#if defined(CYIME_RERANK_NATIVE)
+namespace {
+
+constexpr size_t kHeadWidth = 64;  // of one attention head
+constexpr int32_t kStart = 1;      // <s>
+constexpr size_t kOuts = 8;        // outputs of a matrix worked out side by side
+constexpr size_t kRows = 4;        // characters worked out side by side
+constexpr size_t kKept = 224;      // characters remembered between calls
+
+// ---- Eight numbers at a time; the compiler turns them into what the processor has. ----
+typedef float F8 __attribute__((vector_size(32)));
+typedef int32_t I8 __attribute__((vector_size(32)));
+typedef int8_t B8 __attribute__((vector_size(8)));
+
+inline F8 Eight(const float* p) { F8 v; std::memcpy(&v, p, sizeof v); return v; }
+inline void Put(float* p, const F8& v) { std::memcpy(p, &v, sizeof v); }
+inline F8 All(float x) { return F8{x, x, x, x, x, x, x, x}; }
+inline float Total(const F8& v) { return ((v[0] + v[1]) + (v[2] + v[3])) + ((v[4] + v[5]) + (v[6] + v[7])); }
+inline F8 Pick(const I8& take, const F8& a, const F8& b) {
+  return reinterpret_cast<F8>((take & reinterpret_cast<I8>(a)) | (~take & reinterpret_cast<I8>(b)));
+}
+inline F8 Max(const F8& a, const F8& b) { return Pick(a > b, a, b); }
+inline F8 Min(const F8& a, const F8& b) { return Pick(a < b, a, b); }
+
+// e^x for x <= 0, to a few parts in ten million.
+inline F8 Exp(F8 x) {
+  x = Max(x, All(-86.0f));
+  const I8 n = __builtin_convertvector(x * All(1.44269504f) - All(0.5f), I8);
+  const F8 whole = __builtin_convertvector(n, F8);
+  const F8 r = (x - whole * All(0.693359375f)) + whole * All(2.12194440e-4f);
+  F8 p = All(1.98412698e-4f);
+  p = p * r + All(1.38888889e-3f);
+  p = p * r + All(8.33333333e-3f);
+  p = p * r + All(4.16666667e-2f);
+  p = p * r + All(1.66666667e-1f);
+  p = p * r + All(0.5f);
+  p = p * r + All(1.0f);
+  p = p * r + All(1.0f);
+  const I8 bits = (n + (I8{} + 127)) << 23;
+  return p * reinterpret_cast<F8>(bits);
+}
+
+// x * P(Z < x): P is one half plus an odd polynomial within four deviations, beyond them the last value (2e-4 off at 8).
+inline void Gelu(float* x, size_t n) {
+  for (size_t i = 0; i < n; i += 8) {
+    const F8 v = Eight(x + i), t = Max(Min(v, All(4.0f)), All(-4.0f)), u = t * t;
+    F8 p = All(-3.40678137e-12f);
+    p = p * u + All(3.35331818e-10f);
+    p = p * u + All(-1.49995092e-08f);
+    p = p * u + All(4.08413285e-07f);
+    p = p * u + All(-7.6791448e-06f);
+    p = p * u + All(1.07314212e-04f);
+    p = p * u + All(-1.16359151e-03f);
+    p = p * u + All(9.93316434e-03f);
+    p = p * u + All(-6.64563254e-02f);
+    p = p * u + All(3.98932517e-01f);
+    Put(x + i, v * (All(0.5f) + t * p));
+  }
+}
+
+inline float Dot(const float* a, const float* b, size_t n) {
+  F8 s{};
+  for (size_t i = 0; i < n; i += 8) s += Eight(a + i) * Eight(b + i);
+  return Total(s);
+}
+
+void Normalize(const float* x, const std::vector<float>& gain, const std::vector<float>& bias, float* out) {
+  const size_t n = gain.size();
+  F8 s{};
+  for (size_t i = 0; i < n; i += 8) s += Eight(x + i);
+  const F8 mean = All(Total(s) / static_cast<float>(n));
+  F8 v{};
+  for (size_t i = 0; i < n; i += 8) { const F8 d = Eight(x + i) - mean; v += d * d; }
+  const F8 k = All(1.0f / std::sqrt(Total(v) / static_cast<float>(n) + 1e-5f));
+  for (size_t i = 0; i < n; i += 8) Put(out + i, (Eight(x + i) - mean) * k * Eight(&gain[i]) + Eight(&bias[i]));
+}
+
+// ---- Matrices of whole numbers. ----
+// The weights of eight outputs lie together, four inputs of each: w[in / 4][output][in % 4]. sum[row][output] is the
+// product of rows of the input with them. |inputs| and |weights| are within 127.
+using Kernel = void (*)(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]);
+
+#if !defined(__ARM_NEON) && !defined(__aarch64__)
+void KernelPlain(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]) {
+  for (size_t r = 0; r < rows; ++r) {
+    int32_t s[kOuts] = {};
+    for (size_t i = 0; i < in; i += 4)
+      for (size_t o = 0; o < kOuts; ++o)
+        for (size_t k = 0; k < 4; ++k) s[o] += static_cast<int32_t>(w[(i * kOuts) + o * 4 + k]) * x[r][i + k];
+    std::memcpy(sum[r], s, sizeof s);
+  }
+}
+#endif
+
+#if defined(__ARM_NEON) || defined(__aarch64__)
+inline int32x4_t Four(const int8_t* x) { int32_t v; std::memcpy(&v, x, 4); return vdupq_n_s32(v); }
+
+void KernelPlain(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]) {
+  for (size_t r = 0; r < rows; ++r) {
+    int32x4_t a = vdupq_n_s32(0), b = a, c = a, d = a;  // two sums for each output
+    for (size_t i = 0; i < in; i += 8) {
+      const int8x8_t p = vreinterpret_s8_s32(vget_low_s32(Four(x[r] + i))), q = vreinterpret_s8_s32(vget_low_s32(Four(x[r] + i + 4)));
+      const int8x16_t w0 = vld1q_s8(w + i * 8), w1 = vld1q_s8(w + i * 8 + 16), w2 = vld1q_s8(w + i * 8 + 32), w3 = vld1q_s8(w + i * 8 + 48);
+      a = vpadalq_s16(a, vmlal_s8(vmull_s8(vget_low_s8(w0), p), vget_low_s8(w2), q));
+      b = vpadalq_s16(b, vmlal_s8(vmull_s8(vget_high_s8(w0), p), vget_high_s8(w2), q));
+      c = vpadalq_s16(c, vmlal_s8(vmull_s8(vget_low_s8(w1), p), vget_low_s8(w3), q));
+      d = vpadalq_s16(d, vmlal_s8(vmull_s8(vget_high_s8(w1), p), vget_high_s8(w3), q));
+    }
+    const auto pairs = [](int32x4_t s, int32x4_t t) {
+      return vcombine_s32(vpadd_s32(vget_low_s32(s), vget_high_s32(s)), vpadd_s32(vget_low_s32(t), vget_high_s32(t)));
+    };
+    vst1q_s32(sum[r], pairs(a, b));
+    vst1q_s32(sum[r] + 4, pairs(c, d));
+  }
+}
+#endif
+
+#if defined(__aarch64__)
+// SDOT, in every 64-bit phone core since 2018 (ARMv8.2). Written out: older clang knows the intrinsic only in files built for it.
+#if defined(__clang__)
+#define CYIME_DOT __attribute__((target("dotprod")))
+#else
+#define CYIME_DOT __attribute__((target("+dotprod")))
+#endif
+#define CYIME_SDOT(s, w, x, lane) __asm__("sdot %0.4s, %1.16b, %2.4b[" #lane "]" : "+w"(s) : "w"(w), "x"(x))
+// Four rows by eight outputs: eight sums under way keep both multipliers busy.
+CYIME_DOT void KernelDot(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]) {
+  const int32x4_t none = vdupq_n_s32(0);
+  if (rows == kRows) {
+    int32x4_t a0 = none, a1 = none, a2 = none, a3 = none, b0 = none, b1 = none, b2 = none, b3 = none;
+    for (size_t i = 0; i < in; i += 16) {
+      const int8_t* at = w + i * kOuts;
+      const int8x16_t x0 = vld1q_s8(x[0] + i), x1 = vld1q_s8(x[1] + i), x2 = vld1q_s8(x[2] + i), x3 = vld1q_s8(x[3] + i);
+#define CYIME_STEP(lane) { \
+        const int8x16_t a = vld1q_s8(at + 32 * lane), b = vld1q_s8(at + 32 * lane + 16); \
+        CYIME_SDOT(a0, a, x0, lane); CYIME_SDOT(a1, a, x1, lane); CYIME_SDOT(a2, a, x2, lane); CYIME_SDOT(a3, a, x3, lane); \
+        CYIME_SDOT(b0, b, x0, lane); CYIME_SDOT(b1, b, x1, lane); CYIME_SDOT(b2, b, x2, lane); CYIME_SDOT(b3, b, x3, lane); }
+      CYIME_STEP(0) CYIME_STEP(1) CYIME_STEP(2) CYIME_STEP(3)
+#undef CYIME_STEP
+    }
+    vst1q_s32(sum[0], a0); vst1q_s32(sum[1], a1); vst1q_s32(sum[2], a2); vst1q_s32(sum[3], a3);
+    vst1q_s32(sum[0] + 4, b0); vst1q_s32(sum[1] + 4, b1); vst1q_s32(sum[2] + 4, b2); vst1q_s32(sum[3] + 4, b3);
+    return;
+  }
+  for (size_t r = 0; r < rows; ++r) {
+    int32x4_t s = none, t = none;
+    for (size_t i = 0; i < in; i += 16) {
+      const int8_t* at = w + i * kOuts;
+      const int8x16_t v = vld1q_s8(x[r] + i);
+#define CYIME_STEP(lane) { \
+        const int8x16_t a = vld1q_s8(at + 32 * lane), b = vld1q_s8(at + 32 * lane + 16); \
+        CYIME_SDOT(s, a, v, lane); CYIME_SDOT(t, b, v, lane); }
+      CYIME_STEP(0) CYIME_STEP(1) CYIME_STEP(2) CYIME_STEP(3)
+#undef CYIME_STEP
+    }
+    vst1q_s32(sum[r], s);
+    vst1q_s32(sum[r] + 4, t);
+  }
+}
+bool HasDot() {
+#if defined(__APPLE__)
+  return true;
+#elif defined(__linux__)
+  return (getauxval(AT_HWCAP) & (1ul << 20)) != 0;  // HWCAP_ASIMDDP
+#else
+  return false;
+#endif
+}
+#elif defined(__x86_64__)
+// The instructions multiply an unsigned byte by a signed one: the sign of the input goes to the weight.
+#define CYIME_ROWS(TARGET, NAME, ADD) \
+  __attribute__((target(TARGET))) void NAME(const int8_t* w, const int8_t* const* x, size_t rows, size_t in, int32_t (*sum)[kOuts]) { \
+    const __m256i ones = _mm256_set1_epi16(1); \
+    (void)ones; \
+    if (rows == kRows) { \
+      __m256i s0 = _mm256_setzero_si256(), s1 = s0, s2 = s0, s3 = s0; \
+      for (size_t i = 0; i < in; i += 4) { \
+        const __m256i a = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + i * kOuts)); \
+        int32_t f0, f1, f2, f3; \
+        std::memcpy(&f0, x[0] + i, 4); std::memcpy(&f1, x[1] + i, 4); std::memcpy(&f2, x[2] + i, 4); std::memcpy(&f3, x[3] + i, 4); \
+        const __m256i v0 = _mm256_set1_epi32(f0), v1 = _mm256_set1_epi32(f1), v2 = _mm256_set1_epi32(f2), v3 = _mm256_set1_epi32(f3); \
+        s0 = ADD(s0, _mm256_abs_epi8(v0), _mm256_sign_epi8(a, v0)); s1 = ADD(s1, _mm256_abs_epi8(v1), _mm256_sign_epi8(a, v1)); \
+        s2 = ADD(s2, _mm256_abs_epi8(v2), _mm256_sign_epi8(a, v2)); s3 = ADD(s3, _mm256_abs_epi8(v3), _mm256_sign_epi8(a, v3)); \
+      } \
+      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[0]), s0); _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[1]), s1); \
+      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[2]), s2); _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[3]), s3); \
+      return; \
+    } \
+    for (size_t r = 0; r < rows; ++r) { \
+      __m256i s = _mm256_setzero_si256(); \
+      for (size_t i = 0; i < in; i += 4) { \
+        int32_t f; \
+        std::memcpy(&f, x[r] + i, 4); \
+        const __m256i a = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + i * kOuts)), v = _mm256_set1_epi32(f); \
+        s = ADD(s, _mm256_abs_epi8(v), _mm256_sign_epi8(a, v)); \
+      } \
+      _mm256_storeu_si256(reinterpret_cast<__m256i*>(sum[r]), s); \
+    } \
+  }
+#define CYIME_ADD2(s, u, v) _mm256_add_epi32(s, _mm256_madd_epi16(_mm256_maddubs_epi16(u, v), ones))
+CYIME_ROWS("avx2", KernelAvx2, CYIME_ADD2)
+#undef CYIME_ADD2
+#if !defined(__ANDROID__)
+CYIME_ROWS("avx2,avx512vnni,avx512vl", KernelVnni, _mm256_dpbusd_epi32)
+#endif
+#undef CYIME_ROWS
+#endif
+
+// All give the same numbers: whole ones, no rounding.
+Kernel BestKernel() {
+#if defined(__aarch64__)
+  return HasDot() ? KernelDot : KernelPlain;
+#elif defined(__x86_64__)
+#if !defined(__ANDROID__)
+  if (__builtin_cpu_supports("avx512vnni") && __builtin_cpu_supports("avx512vl")) return KernelVnni;
+#endif
+  return __builtin_cpu_supports("avx2") ? KernelAvx2 : KernelPlain;
+#else
+  return KernelPlain;
+#endif
+}
+
+// A row as whole numbers within 127: x = step * (q - zero). The smallest and the largest number of the row decide, so a
+// row that is nearly all on one side (after Gelu) keeps its precision.
+struct Scale { float step = 0; int32_t zero = 0; };
+
+Scale Quantize(const float* x, size_t n, int8_t* out) {
+  F8 low{}, high{};
+  for (size_t i = 0; i < n; i += 8) { const F8 v = Eight(x + i); low = Min(low, v); high = Max(high, v); }
+  float a = 0, b = 0;
+  for (int k = 0; k < 8; ++k) { a = std::min(a, low[k]); b = std::max(b, high[k]); }
+  Scale s;
+  if (!(b - a > 0) || !std::isfinite(b - a)) { std::memset(out, 0, n); return s; }
+  s.step = (b - a) / 254.0f;
+  const float zero = std::nearbyint(-127.0f - a / s.step);
+  s.zero = static_cast<int32_t>(zero);
+  // Shifted to be positive, so that cutting the fraction off rounds to the nearest.
+  const F8 k = All(1.0f / s.step), shift = All(zero + 127.0f + 0.5f), top = All(254.0f);
+  for (size_t i = 0; i < n; i += 8) {
+    const I8 q = __builtin_convertvector(Max(Min(Eight(x + i) * k + shift, top), F8{}), I8) - (I8{} + 127);
+    const B8 b = __builtin_convertvector(q, B8);
+    std::memcpy(out + i, &b, sizeof b);
+  }
+  return s;
+}
+
+// ---- Just enough of the ONNX file format (protocol buffers). ----
+struct Span { const uint8_t* at = nullptr; size_t size = 0; };
+
+class Fields {
+ public:
+  explicit Fields(Span s) : at_(s.at), end_(s.at + s.size) {}
+  // The next field: its number, and its bytes or its number value. False at the end and for what is no message.
+  bool Next() {
+    if (at_ >= end_) return false;
+    uint64_t tag = 0;
+    if (!Varint(&tag)) return false;
+    number = static_cast<uint32_t>(tag >> 3);
+    bytes = Span();
+    value = 0;
+    kind = tag & 7;
+    if (kind == 0) return Varint(&value);
+    uint64_t size = kind == 1 ? 8 : 4;
+    if (kind == 2 ? !Varint(&size) : (kind != 1 && kind != 5)) return Fail();
+    if (size > static_cast<uint64_t>(end_ - at_)) return Fail();
+    bytes = {at_, static_cast<size_t>(size)};
+    at_ += size;
+    return true;
+  }
+  bool bad() const { return bad_; }
+  bool Varint(uint64_t* out) {
+    *out = 0;
+    for (int shift = 0; shift < 64 && at_ < end_; shift += 7) {
+      const uint8_t b = *at_++;
+      *out |= static_cast<uint64_t>(b & 0x7F) << shift;
+      if (b < 0x80) return true;
+    }
+    return Fail();
+  }
+  bool more() const { return at_ < end_; }
+  uint32_t number = 0;
+  uint64_t kind = 0, value = 0;
+  Span bytes;
+
+ private:
+  bool Fail() { bad_ = true; at_ = end_; return false; }
+  const uint8_t *at_, *end_;
+  bool bad_ = false;
+};
+
+struct Tensor {
+  std::vector<uint64_t> dims;
+  uint64_t kind = 0;
+  Span raw;                    // raw_data or packed floats
+  std::vector<uint64_t> ints;  // int32_data
+  size_t count() const { size_t n = 1; for (auto d : dims) n *= static_cast<size_t>(d); return n; }
+};
+
+std::string Text(Span s) { return std::string(reinterpret_cast<const char*>(s.at), s.size); }
+
+class Weights {
+ public:
+  bool Read(Span file) {
+    Fields model(file);
+    while (model.Next())
+      if (model.number == 7 && model.kind == 2 && !Graph(model.bytes)) return false;
+    return !model.bad() && !tensors_.empty();
+  }
+  size_t Operations(const char* name) const { const auto it = operations_.find(name); return it == operations_.end() ? 0 : it->second; }
+  const Tensor* Get(const std::string& name) const { const auto it = tensors_.find(name); return it == tensors_.end() ? nullptr : &it->second; }
+  std::string Named(const std::string& begin, const std::string& end) const {
+    std::string found;
+    for (const auto& t : tensors_)
+      if (t.first.size() > begin.size() + end.size() && t.first.compare(0, begin.size(), begin) == 0 &&
+          t.first.compare(t.first.size() - end.size(), end.size(), end) == 0) {
+        if (!found.empty()) return std::string();
+        found = t.first.substr(0, t.first.size() - end.size());
+      }
+    return found;
+  }
+  bool Floats(const std::string& name, size_t want, std::vector<float>* out) const {
+    const Tensor* t = Get(name);
+    if (!t || t->kind != 1 || t->count() != want || t->raw.size != want * 4) return false;
+    out->resize(want);
+    std::memcpy(out->data(), t->raw.at, want * 4);
+    return std::all_of(out->begin(), out->end(), [](float v) { return std::isfinite(v); });
+  }
+  // One int8 or uint8 table with one scale: the numbers less their zero point.
+  bool Table(const std::string& name, size_t rows, size_t columns, float* scale, std::vector<int16_t>* out) const {
+    const Tensor *t = Get(name + "_quantized"), *zero = Get(name + "_zero_point");
+    std::vector<float> s;
+    if (!t || !zero || (t->kind != 2 && t->kind != 3) || zero->kind != t->kind || zero->count() != 1 || t->dims.size() != 2 ||
+        t->dims[0] != rows || t->dims[1] != columns || t->raw.size != rows * columns || !Floats(name + "_scale", 1, &s) || !(s[0] > 0))
+      return false;
+    const bool is_signed = t->kind == 3;
+    const int byte = zero->raw.size == 1 ? zero->raw.at[0] : zero->ints.size() == 1 ? static_cast<int>(zero->ints[0] & 0xFF) : -1;
+    if (byte < 0) return false;
+    const int z = is_signed ? static_cast<int8_t>(byte) : byte;
+    out->resize(rows * columns);
+    for (size_t i = 0; i < out->size(); ++i)
+      (*out)[i] = static_cast<int16_t>((is_signed ? static_cast<int8_t>(t->raw.at[i]) : static_cast<int>(t->raw.at[i])) - z);
+    *scale = s[0];
+    return true;
+  }
+
+ private:
+  bool Graph(Span graph) {
+    Fields f(graph);
+    while (f.Next()) {
+      if (f.kind != 2) continue;
+      if (f.number == 1) {
+        Fields node(f.bytes);
+        while (node.Next())
+          if (node.number == 4 && node.kind == 2) ++operations_[Text(node.bytes)];
+        if (node.bad()) return false;
+      } else if (f.number == 5) {
+        Tensor t;
+        std::string name;
+        Fields field(f.bytes);
+        while (field.Next()) {
+          if (field.number == 1 || field.number == 5) {
+            auto& into = field.number == 1 ? t.dims : t.ints;
+            if (field.kind == 0) { into.push_back(field.value); continue; }
+            Fields packed(field.bytes);
+            uint64_t v = 0;
+            while (packed.more()) { if (!packed.Varint(&v)) return false; into.push_back(v); }
+          } else if (field.number == 2 && field.kind == 0) {
+            t.kind = field.value;
+          } else if ((field.number == 9 || field.number == 4) && field.kind == 2) {
+            t.raw = field.bytes;
+          } else if (field.number == 8 && field.kind == 2) {
+            name = Text(field.bytes);
+          }
+        }
+        if (field.bad() || t.dims.size() > 4) return false;
+        for (auto d : t.dims) if (d > (1u << 20)) return false;
+        tensors_[name] = std::move(t);
+      }
+    }
+    return !f.bad();
+  }
+  std::unordered_map<std::string, Tensor> tensors_;
+  std::unordered_map<std::string, size_t> operations_;
+};
+
+}  // namespace
+
+struct RerankModel::Matrix {
+  size_t in = 0, out = 0;
+  float scale = 0;
+  std::vector<int8_t> weight;  // as the kernels want them
+  std::vector<float> sum;      // of the weights of each output, for the zero point of the input
+  std::vector<float> bias;
+
+  // From a table input x output.
+  void Pack(const std::vector<int16_t>& w, size_t inputs, size_t outputs, float s) {
+    in = inputs; out = outputs; scale = s;
+    weight.resize(in * out);
+    std::vector<int32_t> sums(out, 0);
+    for (size_t i = 0; i < in; ++i)
+      for (size_t o = 0; o < out; ++o) {
+        const int v = std::max(-127, std::min(127, static_cast<int>(w[i * out + o])));
+        weight[(o / kOuts) * kOuts * in + (i / 4) * 4 * kOuts + (o % kOuts) * 4 + i % 4] = static_cast<int8_t>(v);
+        sums[o] += v;
+      }
+    sum.assign(sums.begin(), sums.end());
+    if (bias.empty()) bias.assign(out, 0.0f);
+  }
+
+  // use(output, row, numbers): eight outputs of a row at a time.
+  template <class Use>
+  void Times(const std::vector<int8_t>& x, const std::vector<Scale>& scales, size_t rows, Use use) const {
+    static const Kernel kernel = BestKernel();
+    int32_t sums[kRows][kOuts];
+    const int8_t* at[kRows];
+    for (size_t o = 0; o < out; o += kOuts) {
+      const F8 totals = Eight(&sum[o]), biases = Eight(&bias[o]);
+      for (size_t r = 0; r < rows; r += kRows) {
+        const size_t some = std::min(kRows, rows - r);
+        for (size_t k = 0; k < some; ++k) at[k] = &x[(r + k) * in];
+        kernel(&weight[o * in], at, some, in, sums);
+        for (size_t k = 0; k < some; ++k) {
+          I8 s;
+          std::memcpy(&s, sums[k], sizeof s);
+          const Scale& q = scales[r + k];
+          use(o, r + k, (__builtin_convertvector(s, F8) - totals * All(static_cast<float>(q.zero))) * All(q.step * scale) + biases);
+        }
+      }
+    }
+  }
+};
+
+struct RerankModel::Layer {
+  std::vector<float> gain1, bias1, gain2, bias2;
+  Matrix look, join, up, down;  // query, key and value; what the heads found; the two of the feed-forward part
+};
+
+// The characters read, each after the one it follows. Later ones may share a beginning.
+struct RerankModel::Tree {
+  struct Node {
+    int32_t parent = -1, token = 0, place = 0;
+    bool wanted = false, weighed = false;
+    float top = 0, whole = 0;  // the log of the sum over the vocabulary
+    Scale scale;
+  };
+  std::vector<Node> nodes;
+  std::map<std::pair<int32_t, int32_t>, int32_t> after;  // (node, character read next) -> node
+  std::vector<float> seen;                              // node, layer: key, value
+  std::vector<int8_t> end;                              // node: what the chances of the next character are made from
+
+  int32_t Add(int32_t parent, int32_t token, int32_t place) {
+    const auto known = after.emplace(std::make_pair(parent, token), static_cast<int32_t>(nodes.size()));
+    if (known.second) {
+      Node n;
+      n.parent = parent; n.token = token; n.place = place;
+      nodes.push_back(n);
+    }
+    nodes[static_cast<size_t>(known.first->second)].wanted = true;
+    return known.first->second;
+  }
+};
+
+RerankModel::RerankModel() : tree_(new Tree) {}
+RerankModel::~RerankModel() = default;
+void RerankModel::Forget() { *tree_ = Tree(); }
+
+std::unique_ptr<RerankModel> RerankModel::Load(const std::string& onnx_file) {
+  std::vector<uint8_t> file;
+  {
+    std::ifstream in(onnx_file, std::ios::binary | std::ios::ate);
+    if (!in) return nullptr;
+    const auto size = static_cast<std::streamoff>(in.tellg());
+    if (size <= 0 || size > (std::streamoff{1} << 30)) return nullptr;
+    file.resize(static_cast<size_t>(size));
+    in.seekg(0);
+    if (!in.read(reinterpret_cast<char*>(file.data()), size)) return nullptr;
+  }
+  Weights w;
+  if (!w.Read({file.data(), file.size()})) return nullptr;
+  std::unique_ptr<RerankModel> m(new RerankModel);
+  const Tensor *embedding = w.Get("lm.emb.weight_quantized"), *places = w.Get("lm.pos.weight_quantized");
+  if (!embedding || !places || embedding->dims.size() != 2 || places->dims.size() != 2) return nullptr;
+  m->vocabulary_ = static_cast<size_t>(embedding->dims[0]);
+  m->width_ = static_cast<size_t>(embedding->dims[1]);
+  m->places_ = static_cast<size_t>(places->dims[0]);
+  const size_t d = m->width_;
+  if (d < kHeadWidth || d % kHeadWidth || d > 2048 || m->vocabulary_ < 8 || m->vocabulary_ % kOuts || m->places_ < 2) return nullptr;
+  size_t layers = 0;
+  while (w.Get("lm.blocks." + std::to_string(layers) + ".ln1.weight")) ++layers;
+  // Every operation of the network accounted for: another activation, norm or shape is not this network.
+  if (layers < 1 || layers > 48 || w.Operations("LayerNormalization") != 2 * layers + 1 || w.Operations("Erf") != layers ||
+      w.Operations("Softmax") != layers || w.Operations("LogSoftmax") != 1 || w.Operations("MatMulInteger") != 4 * layers + 1 ||
+      w.Operations("MatMul") != 2 * layers || w.Operations("Tanh") || w.Operations("Relu") || w.Operations("Sigmoid") ||
+      w.Operations("Gemm") || w.Operations("Sub") || w.Operations("Cos") || w.Operations("Sin"))
+    return nullptr;
+  float scale = 0;
+  std::vector<int16_t> table;
+  if (!w.Table("lm.pos.weight", m->places_, d, &scale, &table)) return nullptr;
+  for (int16_t v : table) m->place_.push_back(static_cast<float>(v) * scale);
+  // An embedding is read a row at a time: kept as whole numbers, each row with its scale.
+  if (!w.Table("lm.emb.weight", m->vocabulary_, d, &scale, &table)) return nullptr;
+  m->embedding_.resize(m->vocabulary_ * d);
+  m->embedding_scale_.assign(1, scale);
+  for (size_t i = 0; i < table.size(); ++i) m->embedding_[i] = static_cast<int8_t>(static_cast<uint8_t>(table[i] & 0xFF));
+  // uint8 less its zero point can pass 127: then the row is kept in halves.
+  for (int16_t v : table)
+    if (v < -128 || v > 127) { m->embedding_scale_[0] = 0; break; }
+  if (m->embedding_scale_[0] == 0) {
+    m->embedding_scale_.assign(m->vocabulary_, 0.0f);
+    for (size_t t = 0; t < m->vocabulary_; ++t) {
+      int top = 1;
+      for (size_t k = 0; k < d; ++k) top = std::max(top, std::abs(static_cast<int>(table[t * d + k])));
+      const float step = top > 127 ? static_cast<float>(top) / 127.0f : 1.0f;
+      m->embedding_scale_[t] = step * scale;
+      for (size_t k = 0; k < d; ++k)
+        m->embedding_[t * d + k] = static_cast<int8_t>(std::nearbyint(static_cast<float>(table[t * d + k]) / step));
+    }
+  }
+  const auto matrix = [&](const std::string& name, size_t in, size_t out, const std::string& bias, Matrix* into) {
+    if (in % 16 || out % kOuts || !w.Table(name, in, out, &scale, &table)) return false;
+    if (!bias.empty() && !w.Floats(bias, out, &into->bias)) return false;
+    into->Pack(table, in, out, scale);
+    return true;
+  };
+  for (size_t i = 0; i < layers; ++i) {
+    const std::string p = "lm.blocks." + std::to_string(i) + ".";
+    m->layers_.emplace_back();
+    Layer& l = m->layers_.back();
+    if (!w.Floats(p + "ln1.weight", d, &l.gain1) || !w.Floats(p + "ln1.bias", d, &l.bias1) ||
+        !w.Floats(p + "ln2.weight", d, &l.gain2) || !w.Floats(p + "ln2.bias", d, &l.bias2) ||
+        !matrix(p + "qkv.weight", d, 3 * d, p + "qkv.bias", &l.look) || !matrix(p + "proj.weight", d, d, p + "proj.bias", &l.join) ||
+        !matrix(p + "ff.0.weight", d, 4 * d, p + "ff.0.bias", &l.up) || !matrix(p + "ff.2.weight", 4 * d, d, p + "ff.2.bias", &l.down))
+      return nullptr;
+  }
+  m->head_.reset(new Matrix);
+  const std::string head = w.Named("onnx::MatMul", "_quantized");
+  if (head.empty() || !w.Floats("lm.ln.weight", d, &m->last_gain_) || !w.Floats("lm.ln.bias", d, &m->last_bias_) ||
+      !matrix(head, d, m->vocabulary_, "", m->head_.get()))
+    return nullptr;
+  return m;
+}
+
+// Reads the nodes from `from` on, all of one layer before the next: a matrix is fetched from memory once for all of them.
+void RerankModel::Read(size_t from) {
+  Tree& t = *tree_;
+  const size_t d = width_, block = layers_.size() * 2 * d, n = t.nodes.size() - from;
+  if (!n) return;
+  t.seen.resize(t.nodes.size() * block);
+  t.end.resize(t.nodes.size() * d);
+  std::vector<float> state(n * d), a(n * 4 * d), look(n * 3 * d);
+  std::vector<int8_t> whole(n * 4 * d);
+  std::vector<Scale> scales(n);
+  std::vector<float> weight(places_);
+  std::vector<const float*> back(places_);
+  for (size_t i = 0; i < n; ++i) {
+    const auto& node = t.nodes[from + i];
+    const size_t token = static_cast<size_t>(node.token);
+    const float scale = embedding_scale_[embedding_scale_.size() == 1 ? 0 : token];
+    const float* place = &place_[static_cast<size_t>(node.place) * d];
+    for (size_t k = 0; k < d; ++k) state[i * d + k] = scale * static_cast<float>(embedding_[token * d + k]) + place[k];
+  }
+  const auto times = [&](const Matrix& m, const std::vector<float>& x, auto use) {
+    for (size_t i = 0; i < n; ++i) scales[i] = Quantize(&x[i * m.in], m.in, &whole[i * m.in]);
+    m.Times(whole, scales, n, use);
+  };
+  const auto add = [&](size_t o, size_t i, const F8& v) { Put(&state[i * d + o], Eight(&state[i * d + o]) + v); };
+  for (size_t layer = 0; layer < layers_.size(); ++layer) {
+    const Layer& l = layers_[layer];
+    for (size_t i = 0; i < n; ++i) Normalize(&state[i * d], l.gain1, l.bias1, &a[i * d]);
+    times(l.look, a, [&](size_t o, size_t i, const F8& v) { Put(&look[i * 3 * d + o], v); });
+    for (size_t i = 0; i < n; ++i) std::memcpy(&t.seen[(from + i) * block + layer * 2 * d], &look[i * 3 * d + d], 2 * d * sizeof(float));
+    for (size_t i = 0; i < n; ++i) {
+      size_t count = 0;
+      for (int32_t at = static_cast<int32_t>(from + i); at >= 0 && count < back.size(); at = t.nodes[static_cast<size_t>(at)].parent)
+        back[count++] = &t.seen[static_cast<size_t>(at) * block + layer * 2 * d];
+      const float* ask = &look[i * 3 * d];
+      for (size_t h = 0; h < d; h += kHeadWidth) {
+        float top = -std::numeric_limits<float>::infinity(), sum = 0;
+        for (size_t j = 0; j < count; ++j) top = std::max(top, weight[j] = Dot(ask + h, back[j] + h, kHeadWidth) * 0.125f);
+        for (size_t j = 0; j < count; ++j) sum += weight[j] = std::exp(weight[j] - top);
+        F8 found[kHeadWidth / 8] = {};
+        for (size_t j = 0; j < count; ++j) {
+          const F8 share = All(weight[j] / sum);
+          for (size_t k = 0; k < kHeadWidth / 8; ++k) found[k] += share * Eight(back[j] + d + h + k * 8);
+        }
+        std::memcpy(&a[i * d + h], found, sizeof found);
+      }
+    }
+    times(l.join, a, add);
+    for (size_t i = 0; i < n; ++i) Normalize(&state[i * d], l.gain2, l.bias2, &a[i * d]);
+    times(l.up, a, [&](size_t o, size_t i, const F8& v) { Put(&a[i * 4 * d + o], v); });
+    Gelu(a.data(), n * 4 * d);
+    times(l.down, a, add);
+  }
+  for (size_t i = 0; i < n; ++i) {
+    Normalize(&state[i * d], last_gain_, last_bias_, a.data());
+    t.nodes[from + i].scale = Quantize(a.data(), d, &t.end[(from + i) * d]);
+  }
+}
+
+// The sum over everything that could follow each of these characters, as a logarithm.
+void RerankModel::Weigh(const std::vector<int32_t>& nodes) {
+  Tree& t = *tree_;
+  const size_t d = width_, n = nodes.size();
+  if (!n) return;
+  std::vector<int8_t> x(n * d);
+  std::vector<Scale> scales(n);
+  std::vector<float> top(n, -std::numeric_limits<float>::infinity());
+  std::vector<F8> sum(n, F8{});
+  for (size_t i = 0; i < n; ++i) {
+    std::memcpy(&x[i * d], &t.end[static_cast<size_t>(nodes[i]) * d], d);
+    scales[i] = t.nodes[static_cast<size_t>(nodes[i])].scale;
+  }
+  head_->Times(x, scales, n, [&](size_t, size_t i, const F8& v) {
+    float high = v[0];
+    for (int k = 1; k < 8; ++k) high = std::max(high, v[k]);
+    if (high > top[i]) {
+      if (std::isfinite(top[i])) sum[i] *= All(std::exp(top[i] - high));
+      top[i] = high;
+    }
+    sum[i] += Exp(v - All(top[i]));
+  });
+  for (size_t i = 0; i < n; ++i) {
+    auto& node = t.nodes[static_cast<size_t>(nodes[i])];
+    node.top = top[i];
+    node.whole = std::log(Total(sum[i]));
+    node.weighed = true;
+  }
+}
+
+std::vector<double> RerankModel::Score(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts) {
+  std::vector<double> result(texts.size(), std::numeric_limits<double>::quiet_NaN());
+  const auto good = [&](int32_t token) { return token >= 0 && static_cast<size_t>(token) < vocabulary_; };
+  if (!std::all_of(context.begin(), context.end(), good)) return result;
+  last_read_ = 0;
+  if (tree_->nodes.size() > kKept) Forget();
+  std::vector<std::vector<int32_t>> way(texts.size());
+  const auto lay = [&]() -> size_t {  // the nodes these texts need; from which on they are new
+    const size_t old = tree_->nodes.size();
+    int32_t at = tree_->Add(-1, kStart, 0), place = 1;
+    for (int32_t token : context) at = tree_->Add(at, token, place++);
+    for (size_t i = 0; i < texts.size(); ++i) {
+      way[i].clear();
+      if (texts[i].empty() || context.size() + texts[i].size() > places_ || !std::all_of(texts[i].begin(), texts[i].end(), good)) continue;
+      int32_t node = at, next = place;
+      for (size_t k = 0; k < texts[i].size(); ++k) {
+        way[i].push_back(node);
+        if (k + 1 < texts[i].size()) node = tree_->Add(node, texts[i][k], next++);
+      }
+    }
+    return old;
+  };
+  if (context.size() + 1 >= places_) return result;
+  size_t from = lay();
+  if (from && tree_->nodes.size() > kKept) {  // no room for what is remembered beside what is asked
+    Forget();
+    from = lay();
+  }
+  last_read_ = tree_->nodes.size() - from;
+  Read(from);
+  std::vector<int32_t> open;
+  for (const auto& nodes : way)
+    for (int32_t node : nodes)
+      if (!tree_->nodes[static_cast<size_t>(node)].weighed) { tree_->nodes[static_cast<size_t>(node)].weighed = true; open.push_back(node); }
+  Weigh(open);
+  // The character that did follow: one row of the head.
+  std::map<std::pair<int32_t, int32_t>, double> known;
+  const size_t d = width_;
+  for (size_t i = 0; i < texts.size(); ++i) {
+    if (way[i].empty()) continue;
+    double total = 0;
+    for (size_t k = 0; k < way[i].size(); ++k) {
+      const auto found = known.emplace(std::make_pair(way[i][k], texts[i][k]), 0.0);
+      if (found.second) {
+        const auto& node = tree_->nodes[static_cast<size_t>(way[i][k])];
+        const size_t token = static_cast<size_t>(texts[i][k]), o = token / kOuts * kOuts, lane = token % kOuts;
+        const int8_t* x = &tree_->end[static_cast<size_t>(way[i][k]) * d];
+        const int8_t* w = &head_->weight[o * d];
+        int32_t sum = 0;
+        for (size_t j = 0; j < d; j += 4)
+          for (size_t q = 0; q < 4; ++q) sum += static_cast<int32_t>(w[j * kOuts + lane * 4 + q]) * x[j + q];
+        const float logit = (static_cast<float>(sum) - head_->sum[token] * static_cast<float>(node.scale.zero)) * (node.scale.step * head_->scale);
+        found.first->second = static_cast<double>(logit - node.top) - static_cast<double>(node.whole);
+      }
+      total += found.first->second;
+    }
+    result[i] = total;
+  }
+  return result;
+}
+
+#else   // other compilers: ONNX Runtime does it
+struct RerankModel::Matrix {};
+struct RerankModel::Layer {};
+struct RerankModel::Tree {};
+RerankModel::RerankModel() = default;
+RerankModel::~RerankModel() = default;
+std::unique_ptr<RerankModel> RerankModel::Load(const std::string&) { return nullptr; }
+std::vector<double> RerankModel::Score(const std::vector<int32_t>&, const std::vector<std::vector<int32_t>>& texts) {
+  return std::vector<double>(texts.size(), std::numeric_limits<double>::quiet_NaN());
+}
+void RerankModel::Forget() {}
+void RerankModel::Read(size_t) {}
+void RerankModel::Weigh(const std::vector<int32_t>&) {}
+#endif
+
+}  // namespace cyime
