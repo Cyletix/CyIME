@@ -60,6 +60,8 @@ struct T9Line {
   // One of those corrections has nothing but the key's place for it: no touch point, or the finger came down well inside
   // the key it typed. Without one (every correction a tap near the border) the sentence model may weigh the line too.
   bool unsupported_slip = false;
+  // What the words of the line gained by the place they stand at (LearnedContext::Bonus), part of score.
+  double placed = 0;
 };
 
 // The same observed pairs supply post-commit predictions. During typing,
@@ -328,6 +330,9 @@ struct T9Path {
   // list and are weighed against the sentence that leads without them, never among the others.
   bool border = false;
   double end = 0;  // ln P(the sentence ends here), only for sentence_dump.h
+  // The first sentence, where the user's choices after the same characters keep it first (learned_context.h, Leads):
+  // the sentence model orders the others and leaves it.
+  bool pinned = false;
 };
 struct T9JointFrame {
   EdgeMap edges;
@@ -458,7 +463,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (apply && kv) {
       size_t winner_j = 0;
       double best_gain = o.t9_sentence_margin_;
-      for (size_t j = 1; j < indices.size(); ++j) {
+      // A first sentence the user's choices at a place put there (pinned) stays; the model orders the others.
+      for (size_t j = 1; !paths.front().pinned && j < indices.size(); ++j) {
         if (!std::isfinite(neural[j])) continue;
         const double gain = order[indices[j]].second - order[0].second +
                             o.t9_sentence_weight_ * (neural[j] - neural[0]);
@@ -1123,6 +1129,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           if (!corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())] == 2) continue;
           T9_WORK_COUNT(beam_evaluations);
           double score = previous->score;
+          double placed = previous->placed;
           int32_t lm_id = ::T9NgramModel::kUnseen, lm_prev = ::T9NgramModel::kUnseen;
           if (o.t9_ngram_) {
             // One weight scale: ln P(word | previous words) from one set of corpus counts
@@ -1183,6 +1190,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               const double typed_here = learned_at && !typo_unconfirmed
                   ? cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(lp)) : 0.0;
               lp += typed_here;
+              placed += typed_here;
               if (!typo_unconfirmed) lp += lm.learned;
               score += lm.reading;
             } else {
@@ -1264,6 +1272,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           line->code = previous->code;
           line->code.insert(line->code.end(), entry->code.begin(), entry->code.end());
           line->score = score;
+          line->placed = placed;
           line->corrected = line_corrected;
           line->unsupported_slip = previous->unsupported_slip ||
               (entry_corrected && corrected_cost[static_cast<size_t>(&entry - end.second.data())] > kBorderCost);
@@ -1698,6 +1707,85 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (final.front().second.get() != model_top) displaced_line = model_top;
     }
   }
+  // Nine keys, which word leads after the text before it (learned_context.h, Leads; 2026-12-22). The letter layouts
+  // ask this in the menu (PreferInContext); nine keys' lines are sentences there, so until now a place counted here
+  // only through LearnedContext::Bonus in the beam: the user's share among everything typed at the place, measured
+  // from the model's probability of the word. That is the rule for a word against the other ways to cut a sentence.
+  // Between two words of the same keys it lifts the word the model finds rarer the most, whichever was typed there
+  // more, it is weak by design (priors of 300 and 1000 choices), and the sentence model, which knows nothing of what
+  // the user typed, ranks the lines again after it. Tablet, 1.16.14: 9443 taught 资格 thirty times and 一个 back; one
+  // more pick of 资格 after 一个, and after 一个 资格 led from then on, with 一个 picked there three times as often
+  // (the keys' own counts were level and the bonus decided); 权力 picked after 这个 in two sentences led the third in
+  // the beam by 0.4 and the sentence model put 权利 back. Now the place decides as on the letter layouts. The lines
+  // that are the first line with one word changed for another word of the same keys are that word's alternatives:
+  // each has its share among them by the lines' scores without what places added, the choices made after the
+  // characters before the word are added (kMenuPriorTwo, kMenuPriorOne), and the line with the most leads (a word
+  // that reads all the keys is the case of one word). Only the leader moves; where it is not the line the scores
+  // alone put first among these, the sentence model does not take the first place back (T9Path::pinned; a line
+  // moved up counts as a learned word that displaced the model's line, as above); where nothing was typed after
+  // these characters nothing changes.
+  bool place_led = false;
+  if (learned_context && final.size() > 1 && is_numeric_input(input)) {
+    const auto as_typed = [&](const T9Line& line) {
+      return !line.corrected && line.matched_length + 1e-9 >= static_cast<double>(total);
+    };
+    // The words of a line, the last one first: each is the line that ends with it.
+    const auto words_of = [](const T9Line& line) {
+      vector<const T9Line*> words;
+      for (const T9Line* at = &line; at && at->entry; at = at->previous.get()) words.push_back(at);
+      return words;
+    };
+    const auto first = words_of(*final.front().second);
+    if (!first.empty() && as_typed(*final.front().second)) {
+      const size_t none = first.size();
+      vector<vector<size_t>> others(first.size());  // by the word changed: the lines that change it
+      for (size_t i = 1; i < std::min<size_t>(16, final.size()); ++i) {
+        if (!as_typed(*final[i].second)) continue;
+        const auto words = words_of(*final[i].second);
+        if (words.size() != first.size()) continue;
+        size_t changed = none;
+        bool same = true;
+        for (size_t k = 0; k < words.size() && same; ++k) {
+          if (words[k]->end != first[k]->end) same = false;
+          else if (words[k]->entry->text == first[k]->entry->text) continue;
+          else if (changed != none) same = false;
+          else changed = k;
+        }
+        if (same && changed != none) others[changed].push_back(i);
+      }
+      for (size_t k = first.size(); k-- > 0;) {
+        if (others[k].empty() || !first[k]->previous) continue;
+        const auto where = learned_context->At(learned_before + first[k]->previous->text);
+        if (!where) continue;
+        vector<size_t> at{0};
+        vector<string> words{first[k]->entry->text};
+        vector<double> shares{1.0};
+        const double top = final.front().first - final.front().second->placed;
+        for (const size_t i : others[k]) {
+          at.push_back(i);
+          words.push_back(words_of(*final[i].second)[k]->entry->text);
+          shares.push_back(std::exp(final[i].first - final[i].second->placed - top));
+        }
+        // Which line the scores alone put first among these. For Leads the first line's share is not below any
+        // other's: a word never loses by what was typed here (as Bonus), so a line that leads through its place is
+        // level with the one it passed and the choices made here among these words decide.
+        const size_t model = std::max_element(shares.begin(), shares.end()) - shares.begin();
+        double sum = 0;
+        for (auto& share : shares) sum += share = std::min(share, 1.0);
+        for (auto& share : shares) share /= sum;
+        const size_t leads = cyime::LearnedContext::Leads(where, words, shares);
+        if (!leads && !model) continue;  // the scores alone and the choices made here agree on the first line
+        // The choices made here decided between these lines, or the first line led by them against the scores.
+        place_led = true;
+        if (const size_t winner = at[leads]) {
+          displaced_line = final.front().second.get();
+          final[winner].first = final.front().first + 1e-6;
+          std::rotate(final.begin(), final.begin() + winner, final.begin() + winner + 1);
+        }
+        break;
+      }
+    }
+  }
   // Both the beam's user probability and the whole-input bonus can put a
   // one-off pick first. Keep it available directly behind the best competing
   // reading. Change only the output scores, never the reusable prefix states.
@@ -1874,6 +1962,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
         ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
     paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, border, end});
+    paths.back().pinned = place_led && !border && line == final.front().second;
   };
   for (const auto& [rank, line] : final) {
     add_path(rank, line, false);
