@@ -11,7 +11,9 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -76,6 +78,12 @@ class KeySoundSettingsRenderTest {
         rule.onNodeWithTag("key-sound-style:arctic_fox").assertIsSelected()
         assertEquals("arctic_fox", prefs.getString(FeedbackManager.KEY_SOUND_STYLE, null))
         saveOptionalScreenshot("key-sound-arctic-fox.png")
+
+        // 点卡片下面的名称和点卡片一样
+        rule.onNodeWithText("经典音色", useUnmergedTree = true).performTouchInput { click() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("key-sound-style:default").assertIsSelected()
+        assertEquals("default", prefs.getString(FeedbackManager.KEY_SOUND_STYLE, null))
 
         // 切到自定义音效，展开导入面板与四个按键槽位
         rule.onNodeWithTag("key-sound-style:custom").performClick()

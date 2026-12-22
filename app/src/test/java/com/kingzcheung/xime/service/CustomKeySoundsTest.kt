@@ -107,11 +107,7 @@ class CustomKeySoundsTest {
         val peakDb = 20.0 * log10(processed.maxOf { abs(it) }.toDouble().coerceAtLeast(1e-12))
         assertTrue("peakDb=$peakDb should be audible and <= -1 dBFS", peakDb in -12.0..-0.95)
 
-        val yk = CustomKeySounds.kWeight(processed, fs)
-        val k50 = CustomKeySounds.maxWindowLufs(yk, fs, 50.0)
-        val k10 = CustomKeySounds.maxWindowLufs(yk, fs, 10.0)
-        assertEquals(-24.55, k50, 0.4)
-        assertTrue("K10=$k10 should align with built-in key loudness", k10 in -18.5..-17.1)
+        assertEquals(KeySoundLoudness.targetDb(KeySoundSlot.STANDARD), KeySoundLoudness.levelDb(processed), 0.2)
     }
 
     @Test fun `multi stroke recording auto extracts 4 distinct slots by acoustic profile`() {
@@ -129,10 +125,47 @@ class CustomKeySoundsTest {
         for ((slot, clip) in pack) {
             val durMs = clip.size * 1000.0 / fs
             assertTrue("$slot dur=$durMs", durMs in 110.0..155.0)
-            val yk = CustomKeySounds.kWeight(clip, fs)
-            val k10 = CustomKeySounds.maxWindowLufs(yk, fs, 10.0)
-            assertTrue("$slot K10=$k10", k10 in -18.6..-17.1)
+            assertEquals("$slot", KeySoundLoudness.targetDb(slot), KeySoundLoudness.levelDb(clip), 0.2)
         }
+    }
+
+    @Test fun `the same strokes recorded near or far come out equally loud and never clip`() {
+        val fs = CustomKeySounds.TARGET_SR
+        for (volume in doubleArrayOf(0.01, 0.1, 0.9)) for (hz in doubleArrayOf(400.0, 1200.0, 3500.0)) for (slot in KeySoundSlot.entries) {
+            val raw = FloatArray(fs)
+            synthClickStroke(raw, fs, startSec = 0.4, dtReleaseMs = 62.0, freqHz = hz, pressAmp = volume, releaseAmp = volume * 0.8)
+            val out = CustomKeySounds.processSingleClip(raw, slot)
+            assertEquals("volume=$volume hz=$hz $slot", KeySoundLoudness.targetDb(slot), KeySoundLoudness.levelDb(out), 0.5)
+            assertTrue(out.maxOf { abs(it) } <= KeySoundLoudness.PEAK_CEILING)
+        }
+    }
+
+    @Test fun `sounds imported before are leveled once and keep their names`() {
+        val files = tmp.newFolder("old")
+        val base = CustomKeySounds.dir(files).apply { mkdirs() }
+        val x = FloatArray(6100)
+        synthClickStroke(x, CustomKeySounds.TARGET_SR, startSec = 0.01, dtReleaseMs = 62.0, freqHz = 2000.0, pressAmp = 0.9, releaseAmp = 0.8)
+        val standard = CustomKeySounds.slotFile(files, KeySoundSlot.STANDARD)
+        val space = CustomKeySounds.slotFile(files, KeySoundSlot.SPACE)
+        val enter = CustomKeySounds.slotFile(files, KeySoundSlot.ENTER)
+        standard.writeBytes(CustomKeySounds.encodePcm16MonoWav(x))
+        space.writeBytes(CustomKeySounds.encodePcm16MonoWav(x))
+        enter.writeText("not a wav, only long enough to look like a file")
+        File(base, CustomKeySounds.META_FILE).writeText("""{"standard":{"name":"fox.m4a","durationMs":138}}""")
+
+        CustomKeySounds.relevelStored(files)
+        fun level(file: File) = KeySoundLoudness.levelDb(CustomKeySounds.decodeWavStreamToCleanMono44k(file.inputStream())!!)
+        assertEquals(KeySoundLoudness.targetDb(KeySoundSlot.STANDARD), level(standard), 0.2)
+        assertEquals(KeySoundLoudness.targetDb(KeySoundSlot.SPACE), level(space), 0.2)
+        assertEquals("not a wav, only long enough to look like a file", enter.readText())
+        assertEquals("fox.m4a", CustomKeySounds.readStatus(files)[KeySoundSlot.STANDARD]?.sourceName)
+        assertEquals("space.wav", CustomKeySounds.readStatus(files)[KeySoundSlot.SPACE]?.sourceName)
+
+        val marked = CustomKeySounds.encodePcm16MonoWav(x)
+        standard.writeBytes(marked)
+        CustomKeySounds.relevelStored(files)
+        assertTrue("already leveled files are left alone", standard.readBytes().contentEquals(marked))
+        CustomKeySounds.relevelStored(tmp.newFolder("none"))
     }
 
     @Test fun `local backup exports and atomically restores custom key sounds and rejects invalid wav`() {

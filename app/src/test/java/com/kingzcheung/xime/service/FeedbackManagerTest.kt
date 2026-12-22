@@ -142,13 +142,8 @@ class FeedbackManagerTest {
         org.junit.Assert.assertEquals(93, FeedbackManager.resolveSoundId(withCustom, "custom", "handwriting_erase"))
     }
 
-    @Test fun `bundled Arctic Fox wav resources are audible unclipped and loudness matched`() {
+    @Test fun `bundled Arctic Fox wav resources are audible and unclipped`() {
         val rawDir = java.io.File("src/main/res/raw")
-        val refSamples = CustomKeySounds.decodeWavStreamToCleanMono44k(java.io.File(rawDir, "kb_rec_normal.wav").inputStream())!!
-        val refYk = CustomKeySounds.kWeight(refSamples, CustomKeySounds.TARGET_SR)
-        val refK50 = CustomKeySounds.maxWindowLufs(refYk, CustomKeySounds.TARGET_SR, 50.0)
-        val refK10 = CustomKeySounds.maxWindowLufs(refYk, CustomKeySounds.TARGET_SR, 10.0)
-
         for (name in listOf("kb_fox_normal.wav", "kb_fox_space.wav", "kb_fox_enter.wav", "kb_fox_backspace.wav")) {
             val file = java.io.File(rawDir, name)
             org.junit.Assert.assertTrue("$name missing", file.isFile)
@@ -160,11 +155,21 @@ class FeedbackManagerTest {
             val peak = samples.maxOf { kotlin.math.abs(it) }
             val peakDb = 20.0 * kotlin.math.log10(peak.toDouble().coerceAtLeast(1e-12))
             org.junit.Assert.assertTrue("$name peak=$peakDb dBFS", peakDb in -10.0..-1.0)
-            val yk = CustomKeySounds.kWeight(samples, CustomKeySounds.TARGET_SR)
-            val k50 = CustomKeySounds.maxWindowLufs(yk, CustomKeySounds.TARGET_SR, 50.0)
-            val k10 = CustomKeySounds.maxWindowLufs(yk, CustomKeySounds.TARGET_SR, 10.0)
-            org.junit.Assert.assertEquals("$name K50", refK50, k50, 0.25)
-            org.junit.Assert.assertEquals("$name K10", refK10, k10, 0.65)
+        }
+    }
+
+    /** 加一套内置音色：把四个 wav 加进来，不合格就用 KeySoundLoudness.matched 调好再放进去。 */
+    @Test fun `every bundled style sounds equally loud key by key`() {
+        val rawDir = java.io.File("src/main/res/raw")
+        val names = mapOf(KeySoundSlot.STANDARD to listOf("rec_normal", "fox_normal", "key_standard"),
+            KeySoundSlot.SPACE to listOf("rec_space", "fox_space", "key_space"),
+            KeySoundSlot.ENTER to listOf("rec_enter", "fox_enter", "key_enter"),
+            KeySoundSlot.DELETE to listOf("rec_backspace", "fox_backspace", "key_delete"))
+        for ((slot, files) in names) for (name in files) {
+            val samples = CustomKeySounds.decodeWavStreamToCleanMono44k(java.io.File(rawDir, "kb_$name.wav").inputStream())!!
+            val level = KeySoundLoudness.levelDb(samples)
+            org.junit.Assert.assertEquals("$name", KeySoundLoudness.targetDb(slot), level, 1.2)
+            org.junit.Assert.assertTrue("$name", samples.maxOf { kotlin.math.abs(it) } <= KeySoundLoudness.PEAK_CEILING)
         }
     }
 
