@@ -47,6 +47,17 @@ class DoublePinyinKeyHintsTest {
         assertEquals(flypy['q']!!.finals + flypy['w']!!.finals, qw.finals)
     }
 
+    /** #1259：14 键没有分号键，微软双拼的 ing 在 L 键上打，L 键提示写上 ing；没有分号的方案不变。 */
+    @Test fun semicolonFinalsMoveToLWithoutASemicolonKey() {
+        val microsoft = doublePinyinKeyHints(DoublePinyinScheme.MICROSOFT)
+        val merged = microsoft.withSemicolonOnL()
+        assertNull(merged[';'])
+        assertEquals(microsoft['l']?.finals.orEmpty() + listOf("ing"), merged['l']!!.finals)
+        assertEquals(microsoft['l']?.initial, merged['l']!!.initial)
+        assertTrue("ing" in merged.forKey("l")!!.finals)
+        assertSame(flypy, flypy.withSemicolonOnL())
+    }
+
     @Test fun everyLetterKeyHidesCornerLabelsEvenWithoutAHint() {
         // 一条规则：开着键位提示时字母键都不画角标，a、e 没有提示也一样；Z X C V 的编辑角标同样不画。
         for (key in listOf("a", "e", "E", "v", "z", "x", "c")) assertTrue(key, flypy.hidesCornerLabels(key))
