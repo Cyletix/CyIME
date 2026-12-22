@@ -59,6 +59,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == com.kingzcheung.xime.platform.ImeRestore.ACTION) {
+            // 设置已经开着时窗口焦点不一定再变一次：有焦点就直接处理。
+            if (hasWindowFocus()) restoreIme() else restoreImePending = true
+        }
         handleSharedIntent(intent)
         com.kingzcheung.xime.platform.ImeEnableRecovery.handleRestoreShortcut(this, intent)
         // 键盘菜单「设置」带的是首页（main），回到设置首页；长按跳转带具体页面。没带页面的不动导航。
@@ -134,6 +138,42 @@ class MainActivity : ComponentActivity() {
         override fun handleOnBackPressed() = finishAndRemoveTask()
     }
 
+    /** 从「找回键盘」捷径打开，还没处理。 */
+    private var restoreImePending = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !restoreImePending) return
+        restoreImePending = false
+        restoreIme()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 换过桌面图标样式后捷径可能跟着旧图标没了：前台补发不受次数限制。
+        com.kingzcheung.xime.platform.ImeRestore.publishShortcut(this)
+    }
+
+    /**
+     * 「找回键盘」：没启用就直接打开系统输入法列表让用户勾上（我们没权限自己勾，见 ImeRestore）；
+     * 启用了但当前不是 CyIME（ColorOS 划卡后系统会换掉）就弹出切换输入法框；都好着就说一声。
+     */
+    private fun restoreIme() {
+        val enabled = com.kingzcheung.xime.ui.settings.isCyimeEnabled(this)
+        val selected = com.kingzcheung.xime.ui.settings.isCyimeSelected(this)
+        com.kingzcheung.xime.util.FileLogger.w(TAG, "restore shortcut: enabled=$enabled selected=$selected")
+        when {
+            !enabled -> {
+                com.kingzcheung.xime.ui.i18n.UiToast.makeText(this, "在列表里把 CyIME 打开，再回来", Toast.LENGTH_LONG).show()
+                runCatching { startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+                    .onFailure { Log.w(TAG, "input method settings unavailable", it) }
+            }
+            !selected -> (getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                ?.showInputMethodPicker()
+            else -> com.kingzcheung.xime.ui.i18n.UiToast.makeText(this, "CyIME 已经在用了", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     override fun onDestroy() {
         prewarmScope.cancel()
         super.onDestroy()
@@ -183,6 +223,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(exitSettingsTask)
+        // 桌面长按「找回键盘」（见 ImeRestore）：等窗口拿到焦点再处理，切换输入法框要有焦点窗口才弹得出来。
+        restoreImePending = intent?.action == com.kingzcheung.xime.platform.ImeRestore.ACTION
         enableEdgeToEdge()
         com.kingzcheung.xime.ui.settings.SettingsRefreshRate.apply(this)
         

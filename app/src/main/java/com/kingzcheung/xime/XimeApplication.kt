@@ -142,6 +142,8 @@ class XimeApplication : Application(), ImageLoaderFactory {
             FileLogger.e(TAG, "Unable to synchronize launcher icon", e)
         }
         AppFonts.initialize(this)
+        // 被系统移出启用列表或换掉时写日志，桌面补「找回键盘」捷径（ColorOS 会这么干，见 ImeRestore）。
+        com.kingzcheung.xime.platform.ImeRestore.onAppStart(this)
 
         val isDebug = BuildConfig.DEBUG
         PluginManager.configStoreFactory =
