@@ -1025,10 +1025,10 @@ private fun CandidatePagingButton(
         BoxWithConstraints(modifier.semantics(mergeDescendants = true) { if (!enabled) disabled() }) {
             val padding = scaledKeyVisualPadding()
             val capHeight = (maxHeight - padding.calculateTopPadding() - padding.calculateBottomPadding()).coerceAtLeast(0.dp)
-            val radius = minOf(14.dp * keyContentScale(maxWidth.value, capHeight.value), minOf(maxWidth, capHeight) * .3f)
             val iconSize = keyIconSizeDp(maxWidth.value, capHeight.value, 20f).dp
             RailKey(onClick, keyBg, foreground, Modifier.fillMaxSize(), enabled,
-                cornerRadius = radius, visualPadding = padding) {
+                // 和同一栏的退格、确认键同一个圆角（#831）。
+                cornerRadius = LocalKeyCornerRadius.current, visualPadding = padding) {
                 Icon(if (previous) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                     contentDescription = if (previous) "上一页" else "下一页",
                     tint = foreground.copy(alpha = if (enabled) 1f else .3f),

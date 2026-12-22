@@ -134,11 +134,16 @@ fun Modifier.keyboardBackground(
                 return this.then(Modifier.background(fallbackColor))
             }
 
-            val bitmap = rememberThemeImage(src)
+            val loaded = rememberThemeImage(src)
+            val bitmap = loaded?.second
+            // 轮播换图时，新图解出来之前接着画旧图：摆放、遮罩也得是旧图的，不然旧图先跳一下再换（#864）。
+            val placed = remember { arrayOf<BackgroundConfig>(background) }
+            if (loaded == null || loaded.first == src) placed[0] = background
+            val shown = placed[0]
             if (imageSlot != null) SideEffect {
                 val draw: (androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)? = if (bitmap == null) null else ({
-                    drawImageBackground(bitmap, background, fallbackColor)
-                    drawImageOverlay(background, isDark)
+                    drawImageBackground(bitmap, shown, fallbackColor)
+                    drawImageOverlay(shown, isDark)
                 })
                 imageSlot.update(bitmap, { null }, draw)
             }
@@ -146,8 +151,8 @@ fun Modifier.keyboardBackground(
             if (bitmap != null) {
                 return this.then(
                     Modifier.drawWithContent {
-                        drawImageBackground(bitmap, background, fallbackColor)
-                        drawImageOverlay(background, isDark)
+                        drawImageBackground(bitmap, shown, fallbackColor)
+                        drawImageOverlay(shown, isDark)
                         drawContent()
                     }
                 )
@@ -164,13 +169,13 @@ private fun themeImageSource(background: BackgroundConfig, isDark: Boolean): Str
 private class ThemeImage(val still: ImageBitmap? = null, val gif: KeyboardGif? = null)
 
 @Composable
-private fun rememberThemeImage(src: String): ThemeImage? {
+private fun rememberThemeImage(src: String): Pair<String, ThemeImage>? {
     val gif = LocalKeyboardGif.current?.takeIf { it.src == src }
-    if (gif != null) return remember(gif) { ThemeImage(gif = gif) }
+    if (gif != null) return remember(gif) { src to ThemeImage(gif = gif) }
     val context = LocalContext.current
-    var imageBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var decoded by remember { mutableStateOf<Pair<String, ImageBitmap>?>(null) }
     LaunchedEffect(src) {
-        imageBitmap = try {
+        decoded = try {
             withContext(Dispatchers.Default) {
                 // 按屏幕宽度降采样：4000 px 的主题图整张解码要占几十 MB，键盘只铺满一屏宽。
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -182,9 +187,9 @@ private fun rememberThemeImage(src: String): ThemeImage? {
                     BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
                 }
             }
-        } catch (e: Exception) { null }
+        } catch (e: Exception) { null }?.let { src to it }
     }
-    return remember(imageBitmap) { imageBitmap?.let { ThemeImage(still = it) } }
+    return remember(decoded) { decoded?.let { (from, image) -> from to ThemeImage(still = image) } }
 }
 
 /** 半透明遮罩（默认黑色）压住图片，提升按键与候选字对比度。 */
@@ -225,7 +230,7 @@ fun Modifier.keyboardBackgroundBelowCard(
         else -> false
     }
     if (!continued || background == null) return keyboardBackground(background, isDark, fallbackColor, frostedGlass)
-    val bitmap = if (background.type == "image") rememberThemeImage(themeImageSource(background, isDark)!!) else null
+    val bitmap = if (background.type == "image") rememberThemeImage(themeImageSource(background, isDark)!!)?.second else null
     val motion = LocalKeyboardBackgroundMotion.current
     val view = LocalView.current
     val windowLoc = remember { IntArray(2) }
@@ -294,7 +299,7 @@ fun Modifier.keyboardBackgroundBesideCard(
     val gradient = background?.takeIf { !frostedGlass.enabled && it.type == "gradient" }?.let { gradientColors(it, isDark) }
     val image = !frostedGlass.enabled && background?.type == "image"
     val imageBackground = background?.takeIf { image }
-    val bitmap = imageBackground?.let { themeImageSource(it, isDark) }?.takeIf { it.isNotBlank() }?.let { rememberThemeImage(it) }
+    val bitmap = imageBackground?.let { themeImageSource(it, isDark) }?.takeIf { it.isNotBlank() }?.let { rememberThemeImage(it)?.second }
     val motion = LocalKeyboardBackgroundMotion.current
     fun frame(): Rect? = rootOrigin?.let { r ->
         val o = view.liveWindowPosition(r, windowLoc)

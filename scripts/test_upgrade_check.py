@@ -32,6 +32,12 @@ class UpgradeCheckTest(unittest.TestCase):
         self.assertEqual(len(m.compare_prefs(old, changed)), 2)
         self.assertEqual(len(m.compare_prefs(old, {})), 3)
 
+    def test_control_characters_android_writes_are_read(self):
+        old = self.prefs('ctl', '<string name="order">a&#31;b&#10;c</string><int name="n" value="3" />')
+        self.assertEqual(set(old['kime_settings']), {'order', 'n'})
+        other = self.prefs('ctl2', '<string name="order">a&#30;b&#10;c</string><int name="n" value="3" />')
+        self.assertEqual(len(m.compare_prefs(old, other)), 1)
+
     def test_learning_may_grow_but_not_shrink_or_disappear(self):
         old = {'ni hao \t你好'.encode(): b'c=5 d=2 t=9', b'a \tb': b'c=1 d=1 t=1'}
         grown = {'ni hao \t你好'.encode(): b'c=6 d=2.5 t=10 l=1 r=2', b'a \tb': b'c=1 d=1 t=1', b'x \ty': b'c=1 d=1 t=1'}
@@ -60,6 +66,13 @@ class UpgradeCheckTest(unittest.TestCase):
         source = '''const val KEY_A = "a_key"
             getBoolean(KEY_A, true) getBoolean("b_key", false) getBoolean(KEY_A, default) getBoolean(UNKNOWN, true)'''
         self.assertEqual(m.flipped_switches(source), {'a_key': False, 'b_key': True})
+        xml = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+               '    <boolean name="b_key" value="false" />\n    <string name="s">x&#31;y</string>\n</map>\n')
+        (self.dir / 'f').mkdir()
+        (self.dir / 'f/k.xml').write_text(m.flip(xml, {'a_key': False, 'b_key': True}), encoding='utf-8')
+        self.assertEqual(m.read_prefs(self.dir / 'f')['k'],
+                         {'s': ('string', 'x[31]y'), 'a_key': ('boolean', 'false'), 'b_key': ('boolean', 'true')})
+        self.assertIn('x&#31;y', (self.dir / 'f/k.xml').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

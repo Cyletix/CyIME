@@ -87,6 +87,7 @@ class LearnedContext {
   struct Place {
     std::vector<std::pair<std::string, double>> words;  // word, what the choices here left for it
     uint64_t used = 0;                                  // the user dictionary's tick when last typed here
+    double brought = 1;                                 // Bring: what is kept of each use so far (not stored)
     double total() const {
       double sum = 0;
       for (const auto& word : words) sum += word.second;
@@ -138,8 +139,41 @@ class LearnedContext {
       if (!found) place.words.emplace_back(word, amount);
       Trim(&place, word);
       place.used = now;
+      place.brought = 1;
       lasts_.insert(Last(key));
       changed.push_back(key);
+    }
+    return changed;
+  }
+
+  // `amount` of `word` after `before` from a record that does not say when (context_brought.h). Its rows come most
+  // typed first, and counted by Add, where every use takes from what is there, the most typed word of a place came
+  // out last (60 and 50 times: 4.6 and 5.0; 200 times before 500 rarer words: 0.2). Here a place holds as much as
+  // the same uses would have left by Add, shared among its words as often as each was typed, in whatever order.
+  std::vector<std::string> Bring(const std::string& before, const std::string& word, double amount, uint64_t now) {
+    std::vector<std::string> changed;
+    if (word.empty() || !(amount > 0)) return changed;
+    for (int level = 1; level <= 2; ++level) {
+      const std::string key = Key(before, level);
+      if (key.empty()) continue;
+      Place& place = places_[key];
+      const double uses = place.total() / place.brought + amount;
+      const double keeps = EvidenceOfPicks(uses) / uses;
+      bool found = false;
+      for (auto& entry : place.words) {
+        entry.second *= keeps / place.brought;
+        if (entry.first == word) {
+          entry.second += amount * keeps;
+          found = true;
+        }
+      }
+      if (!found) place.words.emplace_back(word, amount * keeps);
+      place.brought = keeps;
+      Trim(&place, std::string());
+      place.used = now;
+      lasts_.insert(Last(key));
+      changed.push_back(key);
+      EraseIfEmpty(key);
     }
     return changed;
   }

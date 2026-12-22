@@ -7,7 +7,7 @@ internal object LetterSwipeBindings {
     const val ENGLISH = "letter_swipes_en"
     val directions = mapOf("left" to "左滑", "right" to "右滑", "up" to "上滑", "down" to "下滑")
     val actions = mapOf("undo" to "撤销", "select_all" to "全选", "copy" to "复制", "cut" to "剪切", "paste" to "粘贴",
-        "clipboard" to "剪贴板历史", "home" to "段首", "end" to "段尾")
+        "clipboard" to "剪贴板", "home" to "段首", "end" to "段尾")
 
     /**
      * 原「按键与手势 › Z X C V 角标做撤销、剪切、复制、粘贴」开关（10-31 加，默认关）。11-02 用户：和 Ctrl 的逻辑不搭，

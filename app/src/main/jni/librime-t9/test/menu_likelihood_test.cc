@@ -214,8 +214,8 @@ TEST(MenuLikelihood, NineKeysLeaveOutASentenceFarBehind) {
   EXPECT_NE(decoder.find("return gap > o.t9_display_sentence_margin_ * static_cast<double>(characters);"),
             std::string::npos);
   EXPECT_NE(decoder.find("if (!sentences->empty() && !extra && far_behind(item.first)) break;"), std::string::npos);
-  EXPECT_NE(decoder.find("other_first = o.t9_ngram_->Start(other.id, false) - in_a_row > o.t9_whole_word_weight_margin_;"),
-            std::string::npos);
+  // Words in a row keep the first place over a likelier dictionary word only when the model clearly prefers them.
+  EXPECT_NE(decoder.find("if (o.t9_ngram_->Start(other.id, sentence_start) + kClearly >"), std::string::npos);
   const std::string nine = ReadAll(jni + "/../../../../app/src/main/assets/rime_chinese/t9_pinyin.schema.yaml");
   ASSERT_FALSE(nine.empty());
   EXPECT_NE(nine.find("\n  display_sentence_margin: 2.0\n"), std::string::npos);

@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import traceback
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -69,7 +70,11 @@ def read_prefs(folder: Path) -> dict[str, dict[str, tuple]]:
     result = {}
     for file in sorted(folder.glob("*.xml")):
         values = {}
-        for node in ET.parse(file).getroot():
+        # 安卓照写 &#31; 这类控制字符，标准 XML 不认：换成看得见的写法，两边一样换，不影响比较。
+        text = re.sub(r"&#(x?[0-9a-fA-F]+);", r"[\1]", file.read_text(encoding="utf-8", errors="replace"))
+        text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", lambda m: f"[{ord(m.group())}]", text)
+        text = re.sub(r"^\s*<\?xml[^>]*\?>", "", text)
+        for node in ET.fromstring(text) if text.strip() else ():
             value = tuple(sorted(s.text or "" for s in node)) if node.tag == "set" else node.get("value", node.text or "")
             values[node.get("name")] = (node.tag, value)
         result[file.stem] = values
@@ -137,6 +142,16 @@ def flipped_switches(source: str) -> dict[str, bool]:
         if name:
             result[name] = default == "false"
     return result
+
+
+def flip(xml: str, flips: dict[str, bool]) -> str:
+    """在设置文件原文上改，别的内容一个字节不动。"""
+    for name in flips:
+        xml = re.sub(rf'\s*<boolean name="{re.escape(name)}" value="\w+" />', "", xml)
+    added = "".join(f'    <boolean name="{name}" value="{str(value).lower()}" />\n' for name, value in flips.items())
+    if xml.rstrip().endswith("<map />"):
+        return xml.replace("<map />", f"<map>\n{added}</map>")
+    return re.sub(r"\s*</map>\s*$", f"\n{added}</map>\n", xml)
 
 
 class Check(p0_gate.EmulatorGate):
@@ -273,11 +288,16 @@ class Check(p0_gate.EmulatorGate):
         self.start()
         self.ready()
         for code in LEARN:
-            before = self.commit(code + " ")
-            picked = self.commit((code + "2") * LEARN_TIMES)
+            before = after = self.commit(code + " ")
+            picks = 0
+            while after == before and picks < LEARN_TIMES:
+                self.commit(code + "2")
+                picks += 1
+                after = self.commit(code + " ")
+            self.commit((code + " ") * LEARN_TIMES)  # 已经排第一，再直接上屏几次，成了习惯
             after = self.commit(code + " ")
             self.first_choice[code] = after
-            self.note(f"旧版 {code}：原来第一「{before}」，选第二个 {LEARN_TIMES} 次（{picked}）后第一是「{after}」")
+            self.note(f"旧版 {code}：原来第一「{before}」，选第二个 {picks} 次、再打 {LEARN_TIMES} 次后第一是「{after}」")
         self.sh("input", "keyevent", "KEYCODE_BACK")
         self.seed(self.pull("seed"))
         self.start()
@@ -340,13 +360,7 @@ class Check(p0_gate.EmulatorGate):
         self.ready()
         snap = self.pull("flip")
         file = snap / "shared_prefs/kime_settings.xml"
-        tree = ET.parse(file)
-        top = tree.getroot()
-        for node in [n for n in top if n.get("name") in flips]:
-            top.remove(node)
-        for name, value in flips.items():
-            ET.SubElement(top, "boolean", name=name, value=str(value).lower())
-        tree.write(file, encoding="utf-8", xml_declaration=True)
+        file.write_text(flip(file.read_text(encoding="utf-8"), flips), encoding="utf-8")
         self.push(file, "shared_prefs/kime_settings.xml")
         self.start()
         time.sleep(20)
@@ -450,12 +464,22 @@ class Check(p0_gate.EmulatorGate):
             raise GateError(f"{len(failed)} 种写坏之后不能照常打字：\n" + "\n".join(failed))
         return f"{len(self.DAMAGE)} 种都能照常打字"
 
+    @staticmethod
+    def guarded(fn) -> str:
+        """脚本自己出错也只算这一步没过，后面的照做：一次云端运行要四十分钟。"""
+        try:
+            return fn()
+        except (GateError, subprocess.SubprocessError, OSError):
+            raise
+        except Exception as exc:
+            raise GateError("检查脚本出错：" + "".join(traceback.format_exception(exc))[-1500:]) from exc
+
     def run_all(self) -> bool:
         self.require_device()
         OUT.mkdir(parents=True, exist_ok=True)
         for name, fn in (("upgrade", self.upgrade), ("accidents", self.accidents),
                          ("damaged", self.damaged), ("settings", self.settings)):
-            self.step(name, fn)
+            self.step(name, lambda fn=fn: self.guarded(fn))
         passed = all(s["status"] == "passed" for s in self.steps.values())
         (OUT / "result.json").write_text(json.dumps(
             {"kind": "upgrade-check", "from": self.old_ref, "commit": self.git("rev-parse", "HEAD"), "passed": passed,

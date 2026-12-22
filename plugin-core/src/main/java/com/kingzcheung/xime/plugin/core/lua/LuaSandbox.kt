@@ -82,7 +82,10 @@ internal object LuaSandbox {
         val baseLoad = g.get("load")
         g.set("load", object : VarArgFunction() {
             override fun invoke(args: Varargs): Varargs =
-                baseLoad.invoke(LuaValue.varargsOf(arrayOf(args.arg(1), args.arg(2), TEXT_ONLY, args.arg(4))))
+                // 没给第四个参数（环境）时也不能传：传了 nil，编出来的函数一个全局变量都读不到。
+                baseLoad.invoke(LuaValue.varargsOf(
+                    if (args.narg() < 4) arrayOf(args.arg(1), args.arg(2), TEXT_ONLY)
+                    else arrayOf(args.arg(1), args.arg(2), TEXT_ONLY, args.arg(4))))
         })
 
         val oldLoaded = g.get("package").get("loaded")
