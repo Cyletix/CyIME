@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "a05deb3c3ec60210ce485b408b2fb7f6fb0a40d067c6386b6151f64b77d16f87",
+  "fingerprint": "6a647b367ed6e9ff8ffc06d5914e85a67feaf425a73a72d7aa5a884c965f93a7",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -76,12 +76,12 @@
           "back": 10,
           "againBack": 10,
           "sameBefore": 0,
-          "sameAfter": 7,
+          "sameAfter": 8,
           "otherBefore": 8,
           "otherAfter": 8,
           "otherBroken": 0,
           "sentenceBefore": 0,
-          "sentenceAfter": 8,
+          "sentenceAfter": 9,
           "sentenceOtherBroken": 0
         },
         "transfer": {
@@ -122,11 +122,11 @@
               62
             ],
             "hold": [
-              10,
+              11,
               273
             ],
             "holdTwo": [
-              5,
+              6,
               29
             ],
             "holdOne": [
@@ -145,7 +145,7 @@
               208,
               300
             ],
-            "holdScore4": 8.2,
+            "holdScore4": 8.38,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -157,11 +157,11 @@
               186
             ],
             "hold": [
-              30,
+              31,
               273
             ],
             "holdTwo": [
-              15,
+              16,
               51
             ],
             "holdOne": [
@@ -180,7 +180,7 @@
               208,
               300
             ],
-            "holdScore4": 15.34,
+            "holdScore4": 15.52,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -261,12 +261,12 @@
           "back": 11,
           "againBack": 11,
           "sameBefore": 0,
-          "sameAfter": 6,
+          "sameAfter": 8,
           "otherBefore": 6,
           "otherAfter": 6,
           "otherBroken": 0,
           "sentenceBefore": 0,
-          "sentenceAfter": 8,
+          "sentenceAfter": 9,
           "sentenceOtherBroken": 0
         },
         "transfer": {
@@ -311,7 +311,7 @@
               273
             ],
             "holdTwo": [
-              10,
+              11,
               29
             ],
             "holdOne": [
@@ -319,7 +319,7 @@
               17
             ],
             "holdNone": [
-              33,
+              32,
               227
             ],
             "counter": [
@@ -330,7 +330,7 @@
               175,
               300
             ],
-            "holdScore4": 19.32,
+            "holdScore4": 19.51,
             "counterBroken": 0,
             "counterFixed": 2,
             "guardBroken": 0,
@@ -342,15 +342,15 @@
               186
             ],
             "hold": [
-              56,
+              58,
               273
             ],
             "holdTwo": [
-              18,
+              19,
               51
             ],
             "holdOne": [
-              5,
+              6,
               36
             ],
             "holdNone": [
@@ -365,7 +365,7 @@
               175,
               300
             ],
-            "holdScore4": 23.17,
+            "holdScore4": 23.72,
             "counterBroken": 1,
             "counterFixed": 2,
             "guardBroken": 0,
