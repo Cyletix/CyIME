@@ -56,7 +56,8 @@ jobs:
         run: |
           # The translation library is not on the `models` release, and upstream changed the speaker model file.
           # 1.16.13 was built from the same pinned library; the packaged copy is that library with symbols stripped.
-          mkdir -p "$RUNNER_TEMP/pub" && cd "$RUNNER_TEMP/pub"
+          mkdir -p "$RUNNER_TEMP/pub" "$RUNNER_TEMP/translate/arm64-v8a" "$GITHUB_WORKSPACE/.gradle/bundled-model-cache/speaker-campplus-zh"
+          cd "$RUNNER_TEMP/pub"
           get() { curl -fsSL --retry 5 -o "$1" "https://github.com/Cyletix/CyIME/releases/download/1.16.13/$1"; echo "$2  $1" | sha256sum -c -; }
           get CyIME-1.16.13-arm64-v8a.apk af99426f96f5d467ba5ea06cd52ce0781200bdaaec512fe2030dc7c46632e695
           unzip -q -j CyIME-1.16.13-arm64-v8a.apk lib/arm64-v8a/libcytranslate.so -d "$RUNNER_TEMP/translate/arm64-v8a"
