@@ -971,8 +971,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // scored after every line, half the work of a key with 九键打字时纠错 on, for few slips read back.
   constexpr int kCorrectedWordsPerSpan = 4;
   constexpr size_t kCorrectedSentences = 3;
-  // Just under ln 100, where the keyboard's touch points stop telling a slip from a key aimed at wrongly.
-  constexpr double kBorderCost = 4.5;
+  // Well under ln 100, where the keyboard caps the cost and the point stops telling a slip from a key aimed at wrongly.
+  constexpr double kBorderCost = 3.0;
   const bool correction_quota = !correction_edges.empty();
   // Resolve the sparse set of matches once per input, outside the beam.
   // Held for the whole decode: [domain] points into it.

@@ -78,8 +78,8 @@ double TouchSlipAdjustment(const SyllableGraph& graph, const Code& code, size_t 
 }
 
 // Whether code[depth..] reads over the graph from pos to target with every correction a key the finger came down near the
-// border of (EdgeProperties::cyime_touch_cost under ln 100: from there on the point no longer tells a slip from a key
-// aimed at wrongly).
+// border of (EdgeProperties::cyime_touch_cost at most 3; near ln 100, where the keyboard caps it, the point no longer
+// tells a slip from a key aimed at wrongly: 那还是推荐您去 gave way to 推荐进去 for a key hit in its middle).
 bool ReadsThroughBorderTaps(const SyllableGraph& graph, const Code& code, size_t depth, size_t pos, size_t target) {
   if (depth == code.size()) return pos == target;
   const auto from = graph.edges.find(pos);
@@ -89,7 +89,7 @@ bool ReadsThroughBorderTaps(const SyllableGraph& graph, const Code& code, size_t
     const auto spelling = to.second.find(code[depth]);
     if (spelling == to.second.end()) continue;
     const auto& edge = spelling->second;
-    if (edge.is_correction && !(edge.cyime_touch_cost >= 0 && edge.cyime_touch_cost <= 4.5)) continue;
+    if (edge.is_correction && !(edge.cyime_touch_cost >= 0 && edge.cyime_touch_cost <= 3.0)) continue;
     if (ReadsThroughBorderTaps(graph, code, depth + 1, to.first, target)) return true;
   }
   return false;

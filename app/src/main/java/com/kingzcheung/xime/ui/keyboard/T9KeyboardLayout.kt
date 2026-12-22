@@ -1217,6 +1217,9 @@ internal fun T9DigitKey(
     val keyNeighbors = LocalT9KeyNeighbors.current
     val dragSpace = LocalKeyDragSpace.current
     val touchOrigin = remember { floatArrayOf(Float.NaN, Float.NaN) }
+    // 换方案、拨开关会换一个新的登记处，而键没挪就不再报位置：把上次量到的补给它。
+    val placed = remember { arrayOfNulls<com.kingzcheung.xime.keyboard.LetterKeyRect>(1) }
+    if (keyNeighbors != null) androidx.compose.runtime.SideEffect { placed[0]?.let { keyNeighbors.place(digit.single(), it) } }
 
     SwipeableKeyButton(
         text = t9LetterLabel(letters, uppercaseLetters),
@@ -1228,7 +1231,9 @@ internal fun T9DigitKey(
         modifier = if (glideKeys == null && keyNeighbors == null) modifier else modifier.onGloballyPositioned {
             val bounds = dragSpace.bounds(it)
             glideKeys?.set(digit.single(), bounds)
-            keyNeighbors?.place(digit.single(), com.kingzcheung.xime.keyboard.LetterKeyRect(bounds.left, bounds.top, bounds.width, bounds.height))
+            val rect = com.kingzcheung.xime.keyboard.LetterKeyRect(bounds.left, bounds.top, bounds.width, bounds.height)
+            placed[0] = rect
+            keyNeighbors?.place(digit.single(), rect)
             // 旋转的悬浮键盘不记落点（同 26 键），坐标对不上。
             touchOrigin[0] = if (dragSpace.card == null) bounds.left else Float.NaN
             touchOrigin[1] = bounds.top

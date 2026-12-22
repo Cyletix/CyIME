@@ -4,6 +4,9 @@ import android.app.Application
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -59,6 +62,8 @@ class TouchPointKeysTest {
 
     private fun tap(at: Offset) { board.performTouchInput { down(at); advanceEventTime(30); up() }; rule.waitForIdle() }
 
+    private var typingCorrection by mutableStateOf(false)
+
     private fun nine(neighborCorrection: Boolean) {
         AppFonts.initialize(rule.activity.application)
         val controller = mock<T9InputController> { on { leftPanelState } doReturn T9InputController.LeftPanelState.IDLE }
@@ -66,7 +71,7 @@ class TouchPointKeysTest {
             preeditEdit = PreeditEditCallbacks(onPreeditKeyInput = { true }))
         rule.setContent {
             CompositionLocalProvider(LocalKeyboardInputPreferences provides
-                KeyboardInputPreferences(neighborCorrection = neighborCorrection)) {
+                KeyboardInputPreferences(neighborCorrection = neighborCorrection, t9TypingCorrection = typingCorrection)) {
                 T9KeyboardLayout({}, callbacks, KeyboardUiState(currentSchemaId = "t9_pinyin"), controller, Color.DarkGray,
                     Color.White, Color.Gray, modifier = Modifier.width(380.dp).height(250.dp).testTag("keyboard"))
             }
@@ -89,6 +94,15 @@ class TouchPointKeysTest {
         val border = LiveTouch.entryFor('5', use = true, LiveMergedKeys.nine)!!
         assertEquals(border, '2', cheapest(border).first)
         assertTrue(border, cheapest(border).second <= 25)
+    }
+
+    /** 键盘开着时拨「九键打字时纠错」：键没有挪，位置照样要交给新的登记处。 */
+    @Test fun nineKeysStayMeasuredWhenASettingChanges() {
+        nine(neighborCorrection = true)
+        typingCorrection = true
+        rule.waitForIdle()
+        tap(centerOf("JKL"))
+        assertNotNull(LiveTouch.entryFor('5', use = true, LiveMergedKeys.nine))
     }
 
     @Test fun nineKeyWithoutNeighbourCorrectionGivesNothing() {
