@@ -5066,6 +5066,13 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 要回原版：删掉这份文件，再点「重新部署(修复)」。	To get the original back, delete this file and tap “Redeploy (repair)”.
 第 {0} 行的「{1}」重复了：第 {2} 行已经有一个。Rime 只会认其中一块，或者整份读不了。	Line {0}: “{1}” is repeated; line {2} already has one. Rime will use only one of them, or can't read the file at all.
 第 {0} 行附近格式不对：{1}	Format error near line {0}: {1}
+网盘里已经有 {0} 组别的设备建好的同步。要和那些设备互通，请在那台设备上点「显示同步码」，把同步码填到这里再保存。	The storage already has {0} sync group(s) made by other devices. To sync with them, tap “Show sync code” on that device and enter the code here, then save.
+这个同步码来自另一个网盘地址（{0}）。两台设备要填同一个网盘地址和账号才能互通，在「WebDAV 同步与备份」里改。	This sync code is from another storage address ({0}). Both devices need the same storage address and account to sync; change it in “WebDAV sync and backup”.
+网盘已连通 · 这组同步里还没有别的设备传过内容	Storage connected · no other device in this group has uploaded yet
+网盘已连通 · 同组另有 {0} 台设备	Storage connected · {0} other device(s) in this group
+网盘里已有同步	Storage already has a sync group
+网盘里已经有一组同步（电脑或别的手机建的，也可能是这台手机以前建的）。\n\n要和那台设备互通：点「取消」，在那台设备上点「显示同步码」，扫码或把同步码粘贴到这里再保存。\n确实要另起一组（和那些设备互不相通）：点「仍然新建」。	The storage already has a sync group (made by a computer or another phone, or by this phone earlier).\n\nTo sync with that device: tap Cancel, tap “Show sync code” on it, then scan or paste the code here and save.\nTo really start a separate group (not synced with those devices): tap “Create anyway”.
+仍然新建	Create anyway
 超出时删最早的，固定和分组的不算	Oldest go first; fixed and grouped don't count
 到期自动删，固定和分组的保留	Deleted when expired; fixed and grouped stay
 超出时删最早的图片，固定的保留	Oldest images go first; fixed ones stay
