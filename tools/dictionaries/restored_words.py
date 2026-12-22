@@ -11,7 +11,7 @@ changzhou 先出「长轴」「长洲」；异形词只留规范写法，打 qit
 
 权重（和雾凇词库同一把尺子；绍兴 9.8 万、衢州 2.5 万、余姚 7 千）：
   地级市、州、盟 8000–20000，县、县级市、旗、有名的区 300–2000，按 jieba 的词频在里面取。
-  另一种写法取规范写法的四分之一（最少 100，不超过规范写法；名单里第三列写了几就取几分之一），名单 tools/dictionaries/variant_spellings.txt。
+  另一种写法取规范写法的十分之一（最少 100，不超过规范写法；名单里第三列写了几就取几分之一），名单 tools/dictionaries/variant_spellings.txt。
 读音优先用词库里带「市、县」的整名（六安市 lu an shi），没有的用 pypinyin 按整名注音。
 """
 import json
@@ -85,7 +85,7 @@ def main():
     for line in (ROOT / "tools/dictionaries/variant_spellings.txt").read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
-        variant, standard, share = (line.split() + ["4"])[:3]
+        variant, standard, share = (line.split() + ["10"])[:3]
         code, weight = best(standard)
         if not code or variant in dictionary:
             sys.exit(f"{variant} {standard}：规范写法不在词库里，或另一种写法已经有了")
