@@ -1,0 +1,10 @@
+{
+ "engine_run": 51094463084,
+ "base": "t9_rerank-r6-pro.onnx",
+ "tune_every": 8,
+ "final_every": 4,
+ "schemas": "t9_pinyin,pinyin_14jian",
+ "models": ["Qwen/Qwen2.5-0.5B", "Qwen/Qwen2.5-1.5B"],
+ "top": 16,
+ "minutes": 75
+}

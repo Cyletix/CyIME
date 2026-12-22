@@ -1,0 +1,70 @@
+# 整句重排的上限：停顿时可挑的整句，换一个大得多的语言模型（Qwen2.5 0.5B/1.5B，Apache-2.0，只当量尺，不进安装包）来挑，
+# 能多对多少。改 tools/ime_lab/rerank_pick/oracle.json 推到 claude/autodev-* 旁支就开跑。做法见 rerank_pick/llm_oracle.py。
+name: Rerank Oracle
+
+permissions:
+  contents: read
+  actions: read
+
+on:
+  push:
+    branches: ['claude/autodev-*']
+    paths: ['tools/ime_lab/rerank_pick/oracle.json']
+
+env:
+  WORK: /home/runner/ime-eval
+  REQ: tools/ime_lab/rerank_pick/oracle.json
+
+jobs:
+  pool:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - id: req
+        run: python3 -I -c "import json; print('run=%s' % json.load(open('$REQ'))['engine_run'])" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        with: { name: engine, path: /home/runner, run-id: '${{ steps.req.outputs.run }}', github-token: '${{ github.token }}' }
+      - run: |
+          set -e
+          q() { python3 -I -c "import json,sys; v=json.load(open('$REQ'))[sys.argv[1]]; print(' '.join(map(str,v)) if isinstance(v,list) else v)" "$1"; }
+          mkdir -p "$WORK" && tar -I zstd -xf /home/runner/engine.tar.zst -C "$WORK"
+          base=$(q base)
+          curl -fsSL -o "$WORK/models/$base" "https://github.com/Cyletix/CyIME/releases/download/models/$base"
+          rm -f "$WORK/tpl4/t9_rerank.onnx" && ln -s "$WORK/models/$base" "$WORK/tpl4/t9_rerank.onnx"
+          mkdir -p /home/runner/res
+          python3 -I tools/ime_lab/public_eval/keys.py "$WORK/eval/cases.tsv" /home/runner/res/keys-tune.tsv --half tune --every "$(q tune_every)"
+          python3 -I tools/ime_lab/public_eval/keys.py "$WORK/eval/cases.tsv" /home/runner/res/keys-final.tsv --half final --every "$(q final_every)"
+          (head -1 /home/runner/res/keys-tune.tsv; tail -qn +2 /home/runner/res/keys-tune.tsv /home/runner/res/keys-final.tsv | awk 'NR % 16 == ${{ matrix.shard }}') > /home/runner/keys.tsv
+          wc -l /home/runner/keys.tsv
+          POOL=1 bash tools/ime_lab/public_eval/run.sh "$WORK" /home/runner/keys.tsv o${{ matrix.shard }} "$(nproc)" "$(q schemas)"
+          grep -l FAILED "$WORK"/eval/log-* && { tail -30 "$WORK"/eval/log-*; exit 1; } || true
+          cp "$WORK"/eval/out-o* "$WORK"/eval/pool-o* /home/runner/res/
+          pip install -q --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q --break-system-packages transformers
+          lscpu | grep 'Model name'; nproc
+          args=""; for m in $(q models); do args="$args --model $m"; done
+          python3 tools/ime_lab/rerank_pick/llm_oracle.py score "$(ls /home/runner/res/pool-o* | paste -sd,)" /home/runner/res/big-${{ matrix.shard }}.tsv \
+            $args --top "$(q top)" --minutes "$(q minutes)"
+          wc -l /home/runner/res/*
+      - uses: actions/upload-artifact@v7
+        with: { name: 'res-${{ matrix.shard }}', path: /home/runner/res, retention-days: 30 }
+
+  report:
+    needs: pool
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'res-*', path: /home/runner/res, merge-multiple: true }
+      - run: |
+          r=/home/runner/res
+          top=$(python3 -I -c "import json; print(json.load(open('$REQ'))['top'])")
+          python3 -I tools/ime_lab/rerank_pick/llm_oracle.py report $r/keys-tune.tsv $r/keys-final.tsv "$(ls $r/out-o* | paste -sd,)" \
+            "$(ls $r/pool-o* | paste -sd,)" "$(ls $r/big-* | paste -sd,)" --top "$top"
