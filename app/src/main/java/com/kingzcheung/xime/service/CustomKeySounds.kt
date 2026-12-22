@@ -17,14 +17,10 @@ import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
-import kotlin.math.tan
-import kotlin.math.tanh
 
 enum class KeySoundSlot(val id: String, val fileName: String, val label: String) {
     STANDARD("standard", "standard.wav", "普通键"),
@@ -47,7 +43,7 @@ data class CustomSlotInfo(
  * 1. 支持导入 WAV / M4A / MP3 / AAC / OGG / FLAC 等音频（单次击键或连续敲击录音均可）；
  * 2. 双声道录音若存在悬空副麦（一侧峰值高于另一侧 4 倍以上），自动选用高信噪比有效声道，避免混音衰减 6 dB；
  * 3. 重采样为 44.1 kHz 16-bit 单声道 WAV，保留按下与回弹完整双段声，只裁首尾空白、柔和压低房间底噪余响并做首尾余弦淡入淡出；
- * 4. 按 ITU-R BS.1770 K 加权 50 ms（-24.55 LUFS）与 10 ms（-17.8 LUFS）窗口同内置按键音严格对齐响度，峰值软限幅 <= -1.0 dBFS。
+ * 4. 响度交给 [KeySoundLoudness]：和内置音色的同一个键听起来一样响，峰值不超过 -1 dBFS。
  */
 object CustomKeySounds {
     const val DIR_NAME = "custom_key_sounds"
@@ -57,10 +53,9 @@ object CustomKeySounds {
     private const val MAX_META_BYTES = 64L * 1024
     private const val MAX_DECODE_SECONDS = 25
     private const val MAX_DECODE_FRAMES_AT_44K = MAX_DECODE_SECONDS * TARGET_SR
-    private const val TARGET_K50_LUFS = -24.55
-    private const val MIN_K10_LUFS = -18.30
-    private const val MAX_K10_LUFS = -17.30
-    private const val PEAK_CEILING = 0.8912509f // -1.0 dBFS
+    /** 元数据里每个键记着按第几版算法调过响度。1.16.14 按 K 加权能量调的没记，算第 1 版。 */
+    private const val META_LEVELING = "leveling"
+    private const val LEVELING_VERSION = 2
 
     fun dir(filesDir: File): File = File(filesDir, DIR_NAME)
 
@@ -108,14 +103,16 @@ object CustomKeySounds {
 
     fun clearSlot(context: Context, slot: KeySoundSlot) {
         val base = dir(context.filesDir)
-        runCatching { File(base, slot.fileName).delete() }
-        updateMeta(base) { it.remove(slot.id) }
+        synchronized(this) {
+            runCatching { File(base, slot.fileName).delete() }
+            updateMeta(base) { it.remove(slot.id) }
+        }
         bumpRevision(context)
     }
 
     fun clearAll(context: Context) {
         val base = dir(context.filesDir)
-        if (base.isDirectory) {
+        if (base.isDirectory) synchronized(this) {
             KeySoundSlot.entries.forEach { runCatching { File(base, it.fileName).delete() } }
             runCatching { File(base, META_FILE).delete() }
         }
@@ -132,14 +129,14 @@ object CustomKeySounds {
     fun importSlot(context: Context, uri: Uri, slot: KeySoundSlot): CustomSlotInfo {
         val displayName = queryDisplayName(context, uri)
         val mono44k = decodeUriToCleanMono44k(context, uri)
-        val processed = processSingleClip(mono44k)
+        val processed = processSingleClip(mono44k, slot)
         val base = dir(context.filesDir)
         base.mkdirs()
-        writeWavAtomic(File(base, slot.fileName), processed)
         val durMs = (processed.size * 1000.0 / TARGET_SR).roundToInt().coerceAtLeast(1)
         val info = CustomSlotInfo(displayName, durMs)
-        updateMeta(base) { meta ->
-            meta.put(slot.id, JSONObject().put("name", info.sourceName).put("durationMs", info.durationMs))
+        synchronized(this) {
+            writeWavAtomic(File(base, slot.fileName), processed)
+            updateMeta(base) { meta -> meta.put(slot.id, metaItem(info)) }
         }
         bumpRevision(context)
         return info
@@ -157,29 +154,57 @@ object CustomKeySounds {
         val base = dir(context.filesDir)
         base.mkdirs()
         val result = linkedMapOf<KeySoundSlot, CustomSlotInfo>()
-        for (slot in KeySoundSlot.entries) {
-            val clip = clips[slot]
-            val target = File(base, slot.fileName)
-            if (clip != null) {
-                writeWavAtomic(target, clip)
-                val durMs = (clip.size * 1000.0 / TARGET_SR).roundToInt().coerceAtLeast(1)
-                result[slot] = CustomSlotInfo(displayName, durMs)
-            } else {
-                runCatching { target.delete() }
-            }
-        }
-        updateMeta(base) { meta ->
-            KeySoundSlot.entries.forEach { slot ->
-                val info = result[slot]
-                if (info != null) {
-                    meta.put(slot.id, JSONObject().put("name", info.sourceName).put("durationMs", info.durationMs))
+        synchronized(this) {
+            for (slot in KeySoundSlot.entries) {
+                val clip = clips[slot]
+                val target = File(base, slot.fileName)
+                if (clip != null) {
+                    writeWavAtomic(target, clip)
+                    val durMs = (clip.size * 1000.0 / TARGET_SR).roundToInt().coerceAtLeast(1)
+                    result[slot] = CustomSlotInfo(displayName, durMs)
                 } else {
-                    meta.remove(slot.id)
+                    runCatching { target.delete() }
+                }
+            }
+            updateMeta(base) { meta ->
+                KeySoundSlot.entries.forEach { slot ->
+                    val info = result[slot]
+                    if (info != null) {
+                        meta.put(slot.id, metaItem(info))
+                    } else {
+                        meta.remove(slot.id)
+                    }
                 }
             }
         }
         bumpRevision(context)
         return result
+    }
+
+    private fun metaItem(info: CustomSlotInfo): JSONObject = JSONObject()
+        .put("name", info.sourceName).put("durationMs", info.durationMs).put(META_LEVELING, LEVELING_VERSION)
+
+    private fun leveled(clip: FloatArray, slot: KeySoundSlot): FloatArray =
+        KeySoundLoudness.matched(clip, KeySoundLoudness.targetDb(slot))
+
+    /**
+     * 以前导入的（或从旧备份恢复的）音效按现在的响度重调一次，不用重新导入。已经调过的不动；读不出来的留着原样。
+     * 重调两次结果一样，所以写到一半退出也不要紧。和导入、清除互斥，不会拿旧录音盖掉刚导入的。
+     */
+    fun relevelStored(filesDir: File) = synchronized(this) {
+        val base = dir(filesDir)
+        val done = runCatching { JSONObject(File(base, META_FILE).readText(Charsets.UTF_8)) }.getOrDefault(JSONObject())
+        for (slot in KeySoundSlot.entries) {
+            val file = File(base, slot.fileName)
+            if (!file.isFile || done.optJSONObject(slot.id)?.optInt(META_LEVELING, 1) == LEVELING_VERSION) continue
+            runCatching {
+                val clip = file.inputStream().use(::decodeWavStreamToCleanMono44k) ?: return@runCatching
+                writeWavAtomic(file, leveled(clip, slot))
+                updateMeta(base) { meta ->
+                    meta.put(slot.id, (meta.optJSONObject(slot.id) ?: JSONObject()).put(META_LEVELING, LEVELING_VERSION))
+                }
+            }
+        }
     }
 
     private fun updateMeta(base: File, block: (JSONObject) -> Unit) {
@@ -550,7 +575,7 @@ object CustomKeySounds {
         val lowMidRatio: Float,
     )
 
-    internal fun processSingleClip(rawMono44k: FloatArray): FloatArray {
+    internal fun processSingleClip(rawMono44k: FloatArray, slot: KeySoundSlot = KeySoundSlot.STANDARD): FloatArray {
         require(rawMono44k.size >= TARGET_SR / 100) { "音频过短，无法作为按键音" }
         val x = removeDc(rawMono44k)
         val maxAbs = x.maxOfOrNull { abs(it) } ?: 0f
@@ -574,7 +599,7 @@ object CustomKeySounds {
             }
             cutStrokeSegment(x, best.pressPeak, best.releasePeak, noiseRms)
         }
-        return calibrateLoudness(clip)
+        return leveled(clip, slot)
     }
 
     internal fun extractPackFromMono44k(rawMono44k: FloatArray): Map<KeySoundSlot, FloatArray> {
@@ -620,10 +645,10 @@ object CustomKeySounds {
         }
 
         return linkedMapOf(
-            KeySoundSlot.STANDARD to calibrateLoudness(cutStrokeSegment(x, standardStroke.pressPeak, standardStroke.releasePeak, noiseRms)),
-            KeySoundSlot.SPACE to calibrateLoudness(cutStrokeSegment(x, spaceStroke.pressPeak, spaceStroke.releasePeak, noiseRms)),
-            KeySoundSlot.ENTER to calibrateLoudness(cutStrokeSegment(x, enterStroke.pressPeak, enterStroke.releasePeak, noiseRms)),
-            KeySoundSlot.DELETE to calibrateLoudness(cutStrokeSegment(x, deleteStroke.pressPeak, deleteStroke.releasePeak, noiseRms)),
+            KeySoundSlot.STANDARD to leveled(cutStrokeSegment(x, standardStroke.pressPeak, standardStroke.releasePeak, noiseRms), KeySoundSlot.STANDARD),
+            KeySoundSlot.SPACE to leveled(cutStrokeSegment(x, spaceStroke.pressPeak, spaceStroke.releasePeak, noiseRms), KeySoundSlot.SPACE),
+            KeySoundSlot.ENTER to leveled(cutStrokeSegment(x, enterStroke.pressPeak, enterStroke.releasePeak, noiseRms), KeySoundSlot.ENTER),
+            KeySoundSlot.DELETE to leveled(cutStrokeSegment(x, deleteStroke.pressPeak, deleteStroke.releasePeak, noiseRms), KeySoundSlot.DELETE),
         )
     }
 
@@ -745,114 +770,6 @@ object CustomKeySounds {
             val w = 0.5 * (1.0 + cos(PI * i / fo))
             seg[seg.size - fo + i] = (seg[seg.size - fo + i] * w).toFloat()
         }
-    }
-
-    internal fun calibrateLoudness(seg: FloatArray): FloatArray {
-        val out = seg.copyOf()
-        val yk = kWeight(out, TARGET_SR)
-        val k50 = maxWindowLufs(yk, TARGET_SR, 50.0)
-        val k10 = maxWindowLufs(yk, TARGET_SR, 10.0)
-
-        var gainDb = TARGET_K50_LUFS - k50
-        val projectedK10 = k10 + gainDb
-        if (projectedK10 < MIN_K10_LUFS) {
-            gainDb += (MIN_K10_LUFS - projectedK10)
-        } else if (projectedK10 > MAX_K10_LUFS) {
-            gainDb -= (projectedK10 - MAX_K10_LUFS)
-        }
-        // 限制最大增益 +32 dB，防止把纯底噪放大成爆音
-        gainDb = gainDb.coerceIn(-30.0, 32.0)
-        val gain = 10.0.pow(gainDb / 20.0).toFloat()
-
-        var peak = 0f
-        for (i in out.indices) {
-            val v = out[i] * gain
-            out[i] = v
-            val a = abs(v)
-            if (a > peak) peak = a
-        }
-        if (peak > PEAK_CEILING) {
-            for (i in out.indices) {
-                out[i] = (tanh((out[i] / PEAK_CEILING).toDouble()) * PEAK_CEILING).toFloat()
-            }
-        }
-        return out
-    }
-
-    /** ITU-R BS.1770 K-weighting 双二阶滤波器（适用任意采样率）。 */
-    internal fun kWeight(x: FloatArray, fs: Int): DoubleArray {
-        val f0 = 1681.974450955533
-        val g = 3.999843853973347
-        val q = 0.7071752369554196
-        val k = tan(PI * f0 / fs)
-        val vh = 10.0.pow(g / 20.0)
-        val vb = vh.pow(0.4996667741545416)
-        val a0 = 1.0 + k / q + k * k
-        val b0 = (vh + vb * k / q + k * k) / a0
-        val b1 = 2.0 * (k * k - vh) / a0
-        val b2 = (vh - vb * k / q + k * k) / a0
-        val a1 = 2.0 * (k * k - 1.0) / a0
-        val a2 = (1.0 - k / q + k * k) / a0
-
-        val stage1 = biquad(x, b0, b1, b2, a1, a2)
-
-        val f0Hp = 38.13547087602444
-        val qHp = 0.5003270373238773
-        val k2 = tan(PI * f0Hp / fs)
-        val a0Hp = 1.0 + k2 / qHp + k2 * k2
-        val b0Hp = 1.0 / a0Hp
-        val b1Hp = -2.0 / a0Hp
-        val b2Hp = 1.0 / a0Hp
-        val a1Hp = 2.0 * (k2 * k2 - 1.0) / a0Hp
-        val a2Hp = (1.0 - k2 / qHp + k2 * k2) / a0Hp
-
-        return biquadDouble(stage1, b0Hp, b1Hp, b2Hp, a1Hp, a2Hp)
-    }
-
-    internal fun maxWindowLufs(yk: DoubleArray, fs: Int, windowMs: Double): Double {
-        val w = (fs * windowMs / 1000.0).roundToInt().coerceAtLeast(1)
-        if (yk.isEmpty()) return -70.0
-        if (yk.size <= w) {
-            var sum = 0.0
-            for (v in yk) sum += v * v
-            return -0.691 + 10.0 * log10(max(sum / yk.size.coerceAtLeast(1), 1e-12))
-        }
-        var sum = 0.0
-        for (i in 0 until w) sum += yk[i] * yk[i]
-        var maxSum = sum
-        for (i in w until yk.size) {
-            sum += yk[i] * yk[i] - yk[i - w] * yk[i - w]
-            if (sum > maxSum) maxSum = sum
-        }
-        return -0.691 + 10.0 * log10(max(maxSum / w, 1e-12))
-    }
-
-    private fun biquad(x: FloatArray, b0: Double, b1: Double, b2: Double, a1: Double, a2: Double): DoubleArray {
-        val y = DoubleArray(x.size)
-        var z1 = 0.0
-        var z2 = 0.0
-        for (i in x.indices) {
-            val xi = x[i].toDouble()
-            val yi = b0 * xi + z1
-            z1 = b1 * xi - a1 * yi + z2
-            z2 = b2 * xi - a2 * yi
-            y[i] = yi
-        }
-        return y
-    }
-
-    private fun biquadDouble(x: DoubleArray, b0: Double, b1: Double, b2: Double, a1: Double, a2: Double): DoubleArray {
-        val y = DoubleArray(x.size)
-        var z1 = 0.0
-        var z2 = 0.0
-        for (i in x.indices) {
-            val xi = x[i]
-            val yi = b0 * xi + z1
-            z1 = b1 * xi - a1 * yi + z2
-            z2 = b2 * xi - a2 * yi
-            y[i] = yi
-        }
-        return y
     }
 
     private fun removeDc(x: FloatArray): FloatArray {

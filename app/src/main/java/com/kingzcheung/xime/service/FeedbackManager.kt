@@ -341,9 +341,13 @@ class FeedbackManager(private val context: Context) {
             soundIds["voice_start"] = pool.load(context, R.raw.kb_voice_start, 1)
             soundIds["voice_end"] = pool.load(context, R.raw.kb_voice_end, 1)
             soundIds["handwriting_erase"] = pool.load(context, R.raw.kb_handwriting_erase, 1)
-            reloadCustomSounds(pool)
+            // 旧的自定义音效要先重调响度，不能占着主线程；没导入过就不必为它开声音线程。
+            if (hasCustomSounds()) soundHandler().post { if (soundPool === pool) reloadCustomSounds(pool) }
         }
     }
+
+    private fun hasCustomSounds(): Boolean = com.kingzcheung.xime.platform.DirectBoot.isUserUnlocked(context) &&
+        runCatching { CustomKeySounds.dir(context.filesDir).isDirectory }.getOrDefault(false)
 
     private fun reloadCustomSounds(pool: SoundPool) {
         for (slot in KeySoundSlot.entries) {
@@ -353,6 +357,7 @@ class FeedbackManager(private val context: Context) {
         }
         if (!com.kingzcheung.xime.platform.DirectBoot.isUserUnlocked(context)) return
         val filesDir = runCatching { context.filesDir }.getOrNull() ?: return
+        CustomKeySounds.relevelStored(filesDir)
         for (slot in KeySoundSlot.entries) {
             val file = CustomKeySounds.slotFile(filesDir, slot)
             if (file.isFile && file.length() > 44L) {
