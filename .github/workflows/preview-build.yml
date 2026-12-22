@@ -1,0 +1,133 @@
+name: Preview build
+
+on:
+  push:
+    branches:
+      - claude/project-thread-n150ow
+
+permissions:
+  contents: read
+
+env:
+  SOURCE: 47fd278e2e9ebe75b74ffb578d4fcd7067b124cd
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        type: [PreviewRelease, Release]
+        edition: [lite, full]
+        abi: [arm64-v8a]
+        include:
+          - { type: PreviewRelease, edition: lite, abi: x86_64 }
+    name: ${{ matrix.type }} ${{ matrix.edition }} ${{ matrix.abi }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SOURCE }}
+          submodules: recursive
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Tools
+        run: |
+          sdkmanager "ndk;29.0.14206865" "build-tools;36.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> $GITHUB_ENV
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/29.0.14206865" >> $GITHUB_ENV
+          sudo apt-get update && sudo apt-get install -y cmake ninja-build
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          git config core.fileMode false && chmod +x gradlew
+      - name: Public sentence models (same files as the published 1.16.13)
+        if: matrix.edition == 'full'
+        run: |
+          cd app/src/main/assets/rime_chinese
+          get() { curl -fsSL --retry 5 -o "$2" "https://github.com/Cyletix/CyIME/releases/download/models/$1"; echo "$3  $2" | sha256sum -c -; }
+          get t9_ngram-model-v10d-p1e-08.c3.lm t9_ngram.lm 1e213c5513247a14eac69d4c18e1d14838caba7700840ffbf8ada6635e8ce751
+          get t9_rerank-dr5-pro.onnx t9_rerank.onnx 2755e269e578482e6c826a7d9e2316e50782d966ed150d234e69df1418110a06
+          get t9_rerank-v1.vocab t9_rerank.vocab 19dcc77a208c458ef8a17593e642fb2ab560e6f2bbbef6f3190acbcb7826da43
+      - name: Build
+        run: |
+          ./gradlew downloadOnnx --no-daemon
+          args=()
+          if [ "${{ matrix.abi }}" = x86_64 ]; then args+=(-I scripts/emulator-release-abi.gradle -Pcyime.emulatorCheck=true)
+          else args+=(-I scripts/phone-release-abi.gradle); fi
+          if [ "${{ matrix.edition }}" = full ]; then
+            args+=(-PbundleModels=true -PpythonExecutable=python3 -PbundledModelIds=ochwpro,sensevoice-multilingual-int8,speaker-campplus-zh,translate-zh-en,translate-en-zh)
+          fi
+          ./gradlew :app:assemble${{ matrix.type }} "${args[@]}" --no-daemon
+          mkdir -p "$RUNNER_TEMP/out"
+          find app/build/outputs/apk -name 'CyIME-*${{ matrix.abi }}*.apk' -exec cp {} "$RUNNER_TEMP/out/" \;
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" "$RUNNER_TEMP/out/"
+          ls -l "$RUNNER_TEMP/out"
+      - name: Package checks (registers, public content, identity)
+        run: |
+          python3 - "$RUNNER_TEMP"/out/*.apk <<'P'
+          import os, re, subprocess, sys, tempfile, zipfile
+          sys.path.insert(0, 'scripts/packager')
+          import cyime_packager as c
+          bt = os.environ['ANDROID_HOME'] + '/build-tools/36.0.0/'
+          apk, = sys.argv[1:]
+          z = zipfile.ZipFile(apk); names = z.namelist(); bad = []; top = 0
+          for n in names:
+              if re.fullmatch(r'classes\d*\.dex', n):
+                  f = tempfile.mktemp('.dex'); open(f, 'wb').write(z.read(n))
+                  m, fatal, warn = c.parse_dexdump_registers(subprocess.run([bt + 'dexdump', f], capture_output=True, text=True, errors='replace').stdout)
+                  top = max(top, m); bad += fatal; print(n, m, warn)
+          print('max registers', top); assert 0 < top <= 256, bad
+          texts = {n: z.read(n) for n in names if n.startswith('assets/') and n.rsplit('.', 1)[-1] in ('json','yaml','yml','txt','tsv','md','list') and not n.startswith('assets/gloss/')}
+          v = c.public_violations(names, texts); print('public violations', v); assert not v
+          print(subprocess.run([bt + 'aapt2', 'dump', 'badging', apk], capture_output=True, text=True).stdout[:700])
+          m = subprocess.run([bt + 'aapt', 'dump', 'xmltree', apk, 'AndroidManifest.xml'], capture_output=True, text=True).stdout
+          assert c.ime_direct_boot_ok(m); print('ime label CyIME', c.ime_label_ok(m), '预览版' in m)
+          P
+          sha256sum "$RUNNER_TEMP"/out/*.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.type }}-${{ matrix.edition }}-${{ matrix.abi }}
+          path: ${{ runner.temp }}/out/
+          compression-level: 0
+          retention-days: 14
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SOURCE }}
+          submodules: recursive
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Tests
+        run: |
+          sdkmanager "ndk;29.0.14206865"
+          export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865
+          sudo apt-get update && sudo apt-get install -y cmake ninja-build libleveldb-dev
+          pip install --break-system-packages plyvel
+          git config core.fileMode false && chmod +x gradlew
+          python3 -I scripts/learning_gate.py check
+          python3 -I scripts/p0_lint.py
+          ./gradlew downloadOnnx --no-daemon
+          ./gradlew :app:testDebugUnitTest :plugin-core:testDebugUnitTest --no-daemon
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unit-tests
+          path: app/build/test-results/testDebugUnitTest/
+          retention-days: 7
