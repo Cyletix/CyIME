@@ -365,12 +365,15 @@ data class DoublePinyinScheme(
             |    space: confirm
             |
             |# 拂动直接送字母（school），点按送数字（724665）。字母只查完整单词，避免数字前缀触发英文补全。
+            |# initial_quality 要在 0 和 1 之间：引擎里打全的字词是 1 加词频，现拼的句子是 0。和 26 键双拼一样，英文排在
+            |# 打全的字词后面、现拼的句子前面（拂 dd 先出「带」，拂 this 仍先出 this）。以前照抄 26 键的 1.1，可这里的
+            |# translator 没有 26 键那份 1.2，dd、so、do、he 都是英文首选（群友 2026-12-22）。
             |melt_eng:
             |  dictionary: melt_eng
             |  enable_completion: false
             |  enable_sentence: false
             |  enable_user_dict: false
-            |  initial_quality: 1.1
+            |  initial_quality: 0.9
             |  comment_format:
             |    - xform/.*//
             |
