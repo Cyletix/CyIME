@@ -1,13 +1,15 @@
 {
- "half": "final",
+ "half": "tune",
  "every": 2,
  "shards": 4,
- "list": 15,
+ "list": 10,
  "pool": true,
  "schemas": "t9_pinyin,pinyin_14jian",
  "runs": [
   {"tag": "base", "ref": "HEAD", "pool": true},
-  {"tag": "wide9", "ref": "HEAD", "pool": true, "set": {"t9_pinyin": {"t9/sentence_beam": "64", "t9/dictionary_beam": "32", "t9/sentence_max_candidates": "48"}}},
-  {"tag": "wide14", "ref": "HEAD", "pool": true, "set": {"pinyin_14jian": {"t9/model_sentences": "36", "t9/sentence_beam": "16", "t9/pool_budget": "32", "t9/sentence_max_candidates": "48"}}}
+  {"tag": "m36", "ref": "HEAD", "pool": true, "set": {"pinyin_14jian": {"t9/model_sentences": "36"}}},
+  {"tag": "m36c48", "ref": "HEAD", "pool": true, "set": {"pinyin_14jian": {"t9/model_sentences": "36", "t9/sentence_max_candidates": "48"}}},
+  {"tag": "c48", "ref": "HEAD", "pool": true, "set": {"t9_pinyin": {"t9/sentence_max_candidates": "48"}}},
+  {"tag": "b64c48", "ref": "HEAD", "pool": true, "set": {"t9_pinyin": {"t9/sentence_beam": "64", "t9/sentence_max_candidates": "48"}}}
  ]
 }
