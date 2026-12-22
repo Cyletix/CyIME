@@ -67,6 +67,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   if (context && !merged_option.empty() && context->get_option(merged_option)) border = 99.0;
   if (context && border > 0) t9_border_taps_ = T9BorderTaps(context->get_property("cyime_touch"), border);
   config->GetDouble("t9/border_slip_margin", &t9_border_slip_margin_);
+  config->GetDouble("t9/border_slip_ahead", &t9_border_slip_ahead_);
   config->GetBool("t9/joint_decoder", &t9_joint_);
   config->GetBool("t9/decoded_cache", &t9_decoded_cache_);
   config->GetBool("t9/sentence_rescore", &t9_sentence_rescore_);
