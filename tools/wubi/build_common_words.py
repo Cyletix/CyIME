@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""五笔 86 码表里没有的常用词，单独做成一张码表
-app/src/main/assets/rime_chinese/cyime_wubi86_words.dict.yaml。
+"""五笔 86、98 码表里没有的常用词，各做成一张码表
+app/src/main/assets/rime_chinese/cyime_wubi86_words.dict.yaml、cyime_wubi98_words.dict.yaml。
 
-极点码表没有「我要、你在、一个人、什么时候」这类日常组合，打全四码什么都不出。这里取雾凇 base 词库
+两张码表没有「我要、你在、一个人、什么时候」这类日常组合，打全四码什么都不出。这里取雾凇 base 词库
 （GPL-3.0，本仓库已在用）里权重最高的 20000 个两字以上的词，按五笔取码规则编码，**只补原来四码是空的**：
 原来四码出得来的、四码唯一自动上屏的都不变；只打前三码时，原来的首选也不变。
 
-不写进 wubi86_extra：那是给用户自己加词的文件，换掉它就丢了用户的词。安装时由 RimeConfigHelper.importWubi86Words
-在 wubi86.dict.yaml 的 import_tables 里加一行。
+不写进 wubi86_extra：那是给用户自己加词的文件，换掉它就丢了用户的词。安装时由 RimeConfigHelper.importWubiWords
+在主码表的 import_tables 里加一行。
 
     python3 tools/wubi/build_common_words.py <雾凇 cn_dicts/base.dict.yaml> [--check]
 
@@ -19,12 +19,11 @@ import sys
 from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[2] / "app/src/main/assets"
-OUT = ASSETS / "rime_chinese/cyime_wubi86_words.dict.yaml"
-UPSTREAM = ("wubi86.dict.yaml", "wubi86_extra.dict.yaml")
-HEAD = """# 五笔 86 原码表里没有的常用词，tools/wubi/build_common_words.py 生成，不要手改。
+UPSTREAM = {"86": ("wubi86.dict.yaml", "wubi86_extra.dict.yaml"), "98": ("wubi98.dict.yaml",)}
+HEAD = """# 五笔 {v} 原码表里没有的常用词，tools/wubi/build_common_words.py 生成，不要手改。
 # 词和次序来自雾凇拼音 base 词库（iDvel/rime-ice，GPL-3.0），编码按五笔取码规则算。只补原来四码是空的。
 ---
-name: cyime_wubi86_words
+name: cyime_wubi{v}_words
 version: "1"
 sort: original
 ...
@@ -74,14 +73,9 @@ def char_codes(table):
     return {c: code for c, code in result.items() if len(code) >= 2}
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("base", type=Path)
-    parser.add_argument("--check", action="store_true", help="只比对，不写文件")
-    args = parser.parse_args()
-
+def build(version, base):
     table = collections.defaultdict(list)
-    for name in UPSTREAM:
+    for name in UPSTREAM[version]:
         for text, code in rows(ASSETS / "rime" / name):
             table[text].append(code)
     taken = {code for codes in table.values() for code in codes}
@@ -94,10 +88,10 @@ def main():
             else:
                 other += 1
     if same < 50000 or other * 1000 > same:
-        sys.exit(f"取码规则和原码表对不上：一致 {same}，不一致 {other}")
+        sys.exit(f"五笔 {version}：取码规则和原码表对不上：一致 {same}，不一致 {other}")
 
     weight = {}
-    for line in args.base.read_text(encoding="utf-8").splitlines():
+    for line in base.read_text(encoding="utf-8").splitlines():
         fields = line.split("\t")
         if len(fields) == 3 and fields[2].isdigit() and 2 <= len(fields[0]) <= 8:
             weight[fields[0]] = max(weight.get(fields[0], 0), int(fields[2]))
@@ -112,11 +106,22 @@ def main():
             code = word_code([chars[c] for c in text])
             if code not in taken and code > first.get(code[:3], ""):
                 added.append(f"{text}\t{code}\t{WEIGHT}")
-    text = HEAD + "\n".join(added) + "\n"
-    if args.check:
-        sys.exit(0 if OUT.read_text(encoding="utf-8") == text else "和仓库里的不一样，重新生成")
-    OUT.write_text(text, encoding="utf-8", newline="\n")
-    print(f"取码核对：一致 {same}，不一致 {other}；补了 {len(added)} 个词")
+    print(f"五笔 {version}：取码核对一致 {same}，不一致 {other}；补 {len(added)} 个词")
+    return HEAD.replace("{v}", version) + "\n".join(added) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("base", type=Path)
+    parser.add_argument("--check", action="store_true", help="只比对，不写文件")
+    args = parser.parse_args()
+    for version in UPSTREAM:
+        text = build(version, args.base)
+        out = ASSETS / f"rime_chinese/cyime_wubi{version}_words.dict.yaml"
+        if not args.check:
+            out.write_text(text, encoding="utf-8", newline="\n")
+        elif out.read_text(encoding="utf-8") != text:
+            sys.exit(f"{out.name} 和重新生成的不一样")
 
 
 if __name__ == "__main__":

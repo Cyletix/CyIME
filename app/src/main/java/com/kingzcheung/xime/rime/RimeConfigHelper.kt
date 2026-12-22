@@ -462,7 +462,7 @@ object RimeConfigHelper {
             com.kingzcheung.xime.model.CandidateModelAssets.filterBundledManifest(context,
                 context.assets.open("rime-bundled-manifest.tsv").bufferedReader().use { it.readText() }),
         ) { context.assets.open(it) }
-        importWubi86Words(rimeDir)
+        importWubiWords(rimeDir)
         // 进共享日志：升级后第一次弹键盘慢时，看内置资源核对、替换用了多久。
         if (bundledChanged) FileLogger.w(TAG, "Bundled assets updated in ${android.os.SystemClock.elapsedRealtime() - bundledStartedAt}ms")
         // 扩展汉字由设备的实际字体决定。只在系统或字表更新后重建，索引失败不能挡住输入法。
@@ -1368,33 +1368,43 @@ object RimeConfigHelper {
     }
 
     /**
-     * 五笔 86 码表里没有「我要、你在、什么时候」这类日常组合，补在 cyime_wubi86_words 里（tools/wubi/build_common_words.py，
-     * 只补原来四码是空的）。这里只在主码表的 import_tables 里加一行，不动用户自己加过词的 wubi86_extra。
-     * 官方五笔 86 等别的同名码表不引 wubi86_extra，不碰。
+     * 五笔 86、98 的码表里没有「我要、你在、什么时候」这类日常组合，补在 cyime_wubi86_words、cyime_wubi98_words 里
+     * （tools/wubi/build_common_words.py，只补原来四码是空的）。这里只在主码表的 import_tables 里加一行，
+     * 不动用户自己加过词的 wubi86_extra。从方案市场装的别的同名码表（文件头不一样）不碰。
      */
-    internal fun importWubi86Words(targetDir: File): Boolean {
-        val dictFile = File(targetDir, "wubi86.dict.yaml")
-        if (!dictFile.isFile || !File(targetDir, "$WUBI86_WORDS.dict.yaml").isFile) return false
-        // 每次启动都会走到这里：先只读文件头，已经加过的不读一兆多的整份。
+    internal fun importWubiWords(targetDir: File): Boolean {
+        val added86 = addDictImport(targetDir, "wubi86", "cyime_wubi86_words",
+            after = Regex("""(?m)^([ \t]*-[ \t]*)wubi86_extra[ \t]*(?:#.*)?$""")) { it.groupValues[1] }
+        val added98 = addDictImport(targetDir, "wubi98", "cyime_wubi98_words",
+            // 内置这份的来源注释；它没有 import_tables，整段一起加在 name 后面。
+            after = Regex("""(?m)^name: wubi98$"""), only = "github.com/yanhuacuo/98wubi") { "import_tables:\n  - " }
+        return added86 || added98
+    }
+
+    private fun addDictImport(targetDir: File, dict: String, words: String, after: Regex, only: String = "",
+                              lead: (MatchResult) -> String): Boolean {
+        val dictFile = File(targetDir, "$dict.dict.yaml")
+        if (!dictFile.isFile || !File(targetDir, "$words.dict.yaml").isFile) return false
+        // 每次启动都会走到这里：先只读文件头，已经加过的不读几兆的整份。
         val start = dictFile.bufferedReader().use { reader -> CharArray(1024).let { String(it, 0, maxOf(0, reader.read(it))) } }
-        if (WUBI86_WORDS in start || "wubi86_extra" !in start) return false
+        if (words in start || only !in start || after.find(start.substringBefore("\n...")) == null) return false
+        if (only.isNotEmpty() && "import_tables" in start) return false
         val full = dictFile.readText(Charsets.UTF_8)
         val headEnd = full.indexOf("\n...")
         if (headEnd <= 0) return false
-        val line = Regex("""(?m)^([ \t]*-[ \t]*)wubi86_extra([ \t]*(?:#.*)?\r?)$""").find(full.substring(0, headEnd)) ?: return false
-        val added = "\n" + line.groupValues[1] + WUBI86_WORDS + if (line.value.endsWith("\r")) "\r" else ""
-        val pending = File(targetDir, "wubi86.dict.yaml.installing")
+        val line = after.find(full.substring(0, headEnd)) ?: return false
+        val at = line.range.last + 1
+        val insert = ("\n" + lead(line) + words).let { if (full.startsWith("\r", at)) it.replace("\n", "\r\n") else it }
+        val pending = File(targetDir, "$dict.dict.yaml.installing")
         try {
-            pending.writeText(full.substring(0, line.range.last + 1) + added + full.substring(line.range.last + 1), Charsets.UTF_8)
+            pending.writeText(full.substring(0, at) + insert + full.substring(at), Charsets.UTF_8)
             java.nio.file.Files.move(pending.toPath(), dictFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         } catch (e: IOException) {
-            FileLogger.w(TAG, "Cannot add the Wubi 86 words: ${e.message}")
+            FileLogger.w(TAG, "Cannot add the common words to $dict: ${e.message}")
             return false
         } finally { pending.delete() }
         return true
     }
-
-    private const val WUBI86_WORDS = "cyime_wubi86_words"
 
     /** assets 文件与本地文件内容逐块比对（流式，避免大词典整读进内存）。 */
     private fun assetContentEquals(context: Context, assetPath: String, target: File): Boolean {
