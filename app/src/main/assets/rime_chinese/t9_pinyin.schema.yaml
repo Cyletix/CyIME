@@ -23,6 +23,12 @@ t9:
   # 2026-11-29 他定为 2：「我现在打字」与「我现在大一」同键，只给一句时「打字」出不来。tune-1127 九键 6457 句：
   # 想要的在前两个 4191→4771，首选不变，变差 5 句；逐键耗时中位 2.13→2.10 ms（不变）。
   display_sentences: 2
+  # 第二条整句比第一条差得太多就不放，位置让给后面的词。单位：第一条整句每个字平均差多少（ln，按排整句用的那个分数）；
+  # 0 为不限。2026-12-21 他报 dagaiyige 第二个是「大孩子和」（每字差 3.3）。按每个字算，是因为只差一个词的两句话，
+  # 句子越长总分差得越多：按总分定线（5）时，813 句长句里把 30 句想要的第二句也去掉了（在/再、他/它、买/卖）。
+  # 云端回放（每字差 2 以上不放）：4193 组连续文本里的九键输入，放了第二句的 1839 组，第二句正好是想要的 159 组；
+  # 少放 528 组，其中想要的 1 组。813 句长句少放 8 组、300 句回归句 81 组、650 句聊天句 104 组，都没有想要的。首选一处不变。
+  display_sentence_margin: 2.0
   # 改为 3 时，第 2、3 条整句只在 9 个键以上显示（短输入的备选整句会把“的”“觉得”挤出前四）。
   # 2026-10-18 回放：长句目标进前五 85%→92%、首选不变，但连续打字逐键平均耗时 +1 ms 超出噪声带，
   # 未过速度门禁，暂不开启（pinyin26-word-model-20261018.md）。
@@ -92,6 +98,15 @@ t9:
   learned_evidence_prior: 3000
   learned_code_prior: 10
   learned_evidence_share: 0.5
+  # 2026-12-21 待办 A128（librime-t9/src/learned_context.h，和 26 键、14 键同一份记录）：九键选过的词也按「前面两个字」
+  # 「前面一个字」各记一份，联合解码给每个词打分时读它，所以改正一处，换一句前面的字一样的也对；手动选的记 1，
+  # 首选直接上屏的记 0.1。九键的上屏不走 Rime 自己的记忆，是 T9Processor::MemorizeEntry 记的；前面的字是输入框里
+  # 光标前的字加上这一段里已经选好的词（应用每选一段就接上去）。不写或 false = 上一版的排法。
+  # 云端回放（新装，62 组同音词、一段一段打）：每组教 3 处以后，教过的 186 处首选对 92 → 165，没教过的 273 处
+  # 128 → 150（前两个字教过的 51 处 22 → 32，只有前一个字教过的 36 处 15 → 27），另一个词才对的 240 处被带坏
+  # 43 → 47（多的 4 处：教了两次「好想」带偏三句「好像」，教了「不时」带偏一句「不是」）。
+  # 四种没进过训练的语料各连着打 1000 句（16557 段）：首选多对 90、多错 18。
+  learned_context: true
   # 用户学习层占比 λ：词分数 = ln((1-λ)·P底座 + λ·P用户)，P用户取用户词库的上屏占比（近期选过的更高）；底座模型不被改写，0 为不学习。
   ngram_user_weight: 0.05
   # 整段输入就是一个拼全了的词或单字时（944326 = 指导/知道/直到，43 = 个/各/嘅），按用户最近选过哪个分这些词的概率，占比 κ。
@@ -106,6 +121,8 @@ t9:
   # 就把那个词排第一（用户选过的词不动）。2026-11-25「常用词被冷门词压住」：词组模型把句首的 744468 给了事后、
   # 8664944 给了同志，时候、通知排第二。常用词表打完首选 91.9% → 93.4%，日常聊天回放 微信/我打/开了 改对，
   # 翻来 让给到来；1.5 只到 92.7%。0 为不用。
+  # 2026-12-21：首选在词组模型里是几个词连着读的（「打一次」词库里有、很冷门，模型读成 打 + 一次），就拿模型里这几个词
+  # 连着出现的次数去比，不拿那条冷门的词库条目比。329424 原来首选「大宅」。云端回放 4193 组：首选对了 5 组，没有变差的。
   whole_word_weight_margin: 1.0
   # 一串数字既能读成一个字、又能读成双字词时（9426 = xian、xiao，也是 xi an），词库给单字的权重连夹在词里的也算，
   # 险、占、鲜 把 西安 压到第 25。按这张「单独出现的常用度」表把打全了的词往前插到更少见的单字前面；第一个候选、
@@ -248,6 +265,17 @@ speller:
     # 学过的词又按用户词优先，92462 出了 显存（xian c）、样本（yang b），打对的 在吗 排到第 64（12-07）。
     # T9 keys already encode letter ambiguity; do not treat sho (746) as shou (7468).
     - fuzz/ong$/on/
+    # 字母开头的常用中英混合词（B站、T恤、U盘、C盘、K歌，2026-12-21 待办 A146「B站过来的 也打不出来」）：主词库里这类词
+    # 的读音是大写字母并进后面的音节（Bzhan、Txu、Upan，build-logic 的 cyime_mixed），原来没有数字读法，九键只能在整串
+    # 按键正好是这个词时从英文表里查到（29426 出 B站），后面再接别的键就把 2 读成 a（啊笑过来的）。这里让这种音节按小写
+    # 字母的键打（Bzhan = 29426），它就和别的词一样进整句、能选能学，谁排前面由词组模型按上下文算。
+    # 只收常用词的音节：和 cyime_english_weights.txt 的「常用」同一条线（不低于雾凇两字词权重的中位数，他 12-04「中英
+    # 混输就应该控制那些不常用的词」）。九键上一个数字读法要在每次按键时多查一遍，全收（258 个音节）查词量 +13.4%，
+    # 只收常用的（139 个）+8.6%；冷门的（USB接口、VIP卡）单独打照旧从英文表出。这一行由 prepareChineseDictionaries
+    # 按词库算出来核对，词库或权重变了构建会报错并给出新的一行，照贴即可，不要手改。
+    # 全是大写字母的缩写（PPT、DDL、GMAT）不收：九键上它们的键和日常拼音重得太多，云端回放会在别的句子里冒出来
+    # （说好把东西放在礼宾部 → 放在家GMAT，后来 的第三位出 INTJ）；缩写单独打照旧从英文表出。
+    - derive/^(AAAji|AAba|AAzhi|ABxing|ADgai|AIman|ATMji|AVnv|Aban|Abei|Achu|Adian|Adong|Aji|Akou|Akuan|Amian|Apian|Aping|Aqu|Axing|Azhao|Azu|Azuo|BBji|BPji|Bban|Bchao|Bchu|Bdian|Bdong|Bge|Bji|Bmian|Bqu|Bxing|Bzhan|Bzu|Bzuo|Cban|Cbei|Cchu|Cdong|Cji|Ckou|Clou|Cluo|Cpan|Cqu|Cxing|Cyu|Czhao|Czu|Czuo|DNAjian|DVDban|Dban|Dbei|Dchu|Ddong|Dji|Dkou|Dlou|Dmian|Dpan|Dqu|Dzhao|Dzu|Dzuo|Equ|Exing|Fbei|Fqu|Gdian|IPdi|IPka|IThang|Kfen|Kge|Kjin|Lma|Mma|Mxi|Nbian|Nci|Nduo|Nka|Nnian|OKa|OKbu|OKla|OKle|OKma|OKme|OKya|Oxing|PCban|PCduan|Ptu|Pyi|Pzhan|QQfei|QQhao|QQkong|QQqun|QQyin|Qban|Qbi|Qtan|Qwo|Rji|SDka|SIMka|Sji|Sma|Sxing|TVban|Ttai|Txi|Txing|Txu|UUyuan|Udun|Upan|Uxing|VIPhui|Vguai|Vling|Vzi|Xdang|Xguang|Xjiao|Xran|Xshe|Xzhan|Xzhou|Yran|Yzhou|Zzhou)$/\L$1/
     # 九宫格数字映射（derive 创建双向映射：数字↔字母）
     - derive/[abc]/2/
     - derive/[def]/3/

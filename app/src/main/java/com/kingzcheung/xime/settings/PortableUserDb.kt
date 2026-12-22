@@ -15,7 +15,9 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
             "cyime_cangjie" to "cyime_cangjie", "cyime_quick" to "cyime_quick",
         )
         private val validName = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
-        private val value = Regex("""c=(-?[0-9]+)(?: d=([0-9.eE+\-]+) t=([0-9]+)(?: l=([0-9.eE+\-]+))?)?""")
+        // t= 后面允许任意个「小写字母=非负数」：引擎给记录加过 l=（长期用量，#1156）和 r=（这组按键上最近的选择，
+        // 2026-12-20），每加一个这里不认就导不出选词记录。值仍然逐个检查。
+        private val value = Regex("""c=(-?[0-9]+)(?: d=([0-9.eE+\-]+) t=([0-9]+)((?: [a-z]=[0-9.eE+\-]+)*))?""")
         private fun target(name: String) = if (name == "rime_ice") name else phoneNames[name]
         private const val INVALID = "选词记录无效，词库名称不符、重复或内容损坏"
         private const val NAME = "#@/db_name\t"
@@ -24,17 +26,17 @@ internal data class PortableUserDb(val name: String, val snapshot: String) {
         // 五笔、仓颉、速成自动造的词组，引擎（unity_table_encoder.cc）在编码前加这个标记。
         private const val ENCODED = "\u007Fenc\u001F"
 
-        /** `编码<TAB>词<TAB>c=次数 d=… t=… l=…`，引擎自己会写出来的样子。 */
+        /** `编码<TAB>词<TAB>c=次数 d=… t=…`，后面可以再跟 l=、r= 这类字段；引擎自己会写出来的样子。 */
         private fun validRow(line: String): Boolean {
             val fields = line.split('\t', limit = 4)
             if (fields.size != 3 || fields[1].isEmpty()) return false
             val code = fields[0].removePrefix(ENCODED)
             if (code.isBlank() || code.any { it.isISOControl() }) return false
-            val (count, weight, time, longEvidence) = (value.matchEntire(fields[2]) ?: return false).destructured
+            val (count, weight, time, more) = (value.matchEntire(fields[2]) ?: return false).destructured
             fun amount(text: String) = text.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true
             return count.toIntOrNull()?.let { it != Int.MIN_VALUE } == true &&
                 (weight.isEmpty() || amount(weight) && time.toLongOrNull() != null &&
-                    (longEvidence.isEmpty() || amount(longEvidence)))
+                    more.split(' ').all { it.isEmpty() || amount(it.substring(2)) })
         }
 
         /** 导出用：读不懂的行（文件损坏、字符残缺）只跳过那一行，不让一行坏的把整份备份挡掉。返回跳过的行数。 */

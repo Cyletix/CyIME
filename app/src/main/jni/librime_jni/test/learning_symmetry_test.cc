@@ -1,6 +1,8 @@
 // Link with the host replay's rime-static and dependencies. Pass a fresh directory as argv[1].
 // 2026-12-14 (his 吗 over 嘛): one commit changes only the committed word's own record, one reading's learned words go
 // by long-run use, so picking wrong once and picking back once weigh the same and nothing else moves.
+// 2026-12-19: UpdateEntry still changes the committed word alone; that the other words of the keys give way is the
+// committer's call to YieldOthers (replayed on three layouts, see the learning gate).
 #include <rime/dict/level_db.h>
 #include <rime/dict/table.h>
 #include <rime/dict/user_db.h>
@@ -55,6 +57,19 @@ int main(int argc, char** argv) {
   if (old.lee != -1.0 || old.LongEvidence(100) != 344.0) return 14;
   UserDbValue packed(old.Pack());
   if (packed.Pack().find(" l=") != string::npos) return 15;  // not written until the entry is next updated
+  // 2026-12-19 (learned_evidence.h, 5.): among the words of its own keys a word goes by the choices made on those
+  // keys, of which the last twenty or so count. A count from before is read as that many picks in a row: bounded,
+  // in the same order, and nothing stored is changed.
+  UserDbValue few("c=3 d=1 t=100"), many("c=30 d=1 t=100");
+  if (old.cee != -1.0 || !(old.Choices(100) > 19.99 && old.Choices(100) <= 20.0)) return 16;
+  if (!(few.Choices(100) > 2.8 && few.Choices(100) < 3.0) || !(few.Choices(100) < many.Choices(100)) ||
+      !(many.Choices(100) < old.Choices(100))) return 17;
+  if (old.Pack().find(" r=") != string::npos) return 18;
+  // A row the new rule wrote holds both: 40 picks are 40 of long-run use (the first pick of a new word is one pick,
+  // it was two) and no more than 20 among the words of the keys.
+  UserDbValue kept(row("吗"));
+  if (row("吗").find(" r=") == string::npos || !(kept.cee > 17.0 && kept.cee <= 20.0)) return 19;
+  if (!(kept.lee > 39.0 && kept.lee <= 40.0)) { std::cerr << "40 picks came to " << kept.lee << "\n"; return 20; }
   std::cout << "learning symmetry checks passed\n";
   return 0;
 }

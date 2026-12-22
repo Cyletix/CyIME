@@ -109,6 +109,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     config->GetDouble("t9/near_homophone_penalty", &t9_near_homophone_penalty_);
     config->GetInt("t9/menu_sentences", &t9_menu_sentences_);
     config->GetDouble("t9/menu_sentence_margin", &t9_menu_sentence_margin_);
+    config->GetInt("t9/menu_sentence_chars", &t9_menu_sentence_chars_);
     config->GetInt("t9/menu_prefixes", &t9_menu_prefixes_);
     config->GetInt("t9/model_sentences", &t9_model_sentences_);
     config->GetBool("t9/model_sentences_on_pause", &t9_model_sentences_on_pause_);
@@ -156,6 +157,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     { int keys = 0; config->GetInt("t9/more_sentences_min_keys", &keys);
       t9_more_sentences_min_keys_ = static_cast<size_t>(std::max(0, keys)); }
     config->GetBool("t9/cache_with_correction", &t9_cache_with_correction_);
+    config->GetDouble("t9/display_sentence_margin", &t9_display_sentence_margin_);
     t9_display_sentences_ = static_cast<size_t>(std::max(0, display));
     if (model_sentences) t9_display_sentences_ = static_cast<size_t>(t9_model_sentences_);
     config->GetDouble("t9/spelling_penalty", &t9_spelling_penalty_);
