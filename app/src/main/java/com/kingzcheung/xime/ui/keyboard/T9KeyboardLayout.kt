@@ -1219,7 +1219,8 @@ internal fun T9DigitKey(
     val touchOrigin = remember { floatArrayOf(Float.NaN, Float.NaN) }
     // 换方案、拨开关会换一个新的登记处，而键没挪就不再报位置：把上次量到的补给它。
     val placed = remember { arrayOfNulls<com.kingzcheung.xime.keyboard.LetterKeyRect>(1) }
-    if (keyNeighbors != null) androidx.compose.runtime.SideEffect { placed[0]?.let { keyNeighbors.place(digit.single(), it) } }
+    val code = digit.singleOrNull()
+    if (keyNeighbors != null && code != null) androidx.compose.runtime.SideEffect { placed[0]?.let { keyNeighbors.place(code, it) } }
 
     SwipeableKeyButton(
         text = t9LetterLabel(letters, uppercaseLetters),
@@ -1230,17 +1231,17 @@ internal fun T9DigitKey(
         fontSize = fontSize,
         modifier = if (glideKeys == null && keyNeighbors == null) modifier else modifier.onGloballyPositioned {
             val bounds = dragSpace.bounds(it)
-            glideKeys?.set(digit.single(), bounds)
+            if (code != null) glideKeys?.set(code, bounds)
             val rect = com.kingzcheung.xime.keyboard.LetterKeyRect(bounds.left, bounds.top, bounds.width, bounds.height)
             placed[0] = rect
-            keyNeighbors?.place(digit.single(), rect)
+            if (code != null) keyNeighbors?.place(code, rect)
             // 旋转的悬浮键盘不记落点（同 26 键），坐标对不上。
             touchOrigin[0] = if (dragSpace.card == null) bounds.left else Float.NaN
             touchOrigin[1] = bounds.top
-        }.then(if (keyNeighbors == null) Modifier else Modifier.pointerInput(digit) {
+        }.then(if (keyNeighbors == null || code == null) Modifier else Modifier.pointerInput(digit) {
             awaitPointerEventScope { while (true) for (change in awaitPointerEvent(PointerEventPass.Initial).changes)
                 if (change.changedToDownIgnoreConsumed())
-                    com.kingzcheung.xime.keyboard.LiveTouch.record(digit.single(), touchOrigin[0] + change.position.x,
+                    com.kingzcheung.xime.keyboard.LiveTouch.record(code, touchOrigin[0] + change.position.x,
                         touchOrigin[1] + change.position.y)
             }
         }),
