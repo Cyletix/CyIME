@@ -41,8 +41,17 @@ OUT = ROOT / "app/build/reports/upgrade-check"
 LEARN = ("shishi", "jiaoyi", "yishi", "gongshi")
 LEARN_TIMES = 8
 PHRASE = ("cysjcs", "升级测试短语")
-# 每次启动都会改写、不是用户设的：时间、计数、版本。第一次跑完按实际看到的补，每条写明是什么。
-VOLATILE_PREFS: dict[str, str] = {}
+# 换版本本来就要变、不是用户设的。
+VOLATILE_PREFS = {
+    "kime_settings/deployment_hash": "编好的词库对应哪份配置",
+    "kime_settings/rime_deployment_parts": "同上，按文件记",
+    "kime_settings/rime_deployment_hash_at": "上面两项算出来的时间",
+    "kime_settings/rime_deployed_apk_stamp": "编词库的是哪次安装",
+}
+# 加在程序也会改写的方案补丁里的一行：程序更新自己写的部分时，用户加的要留着。
+OWN_PATCH = '"cyime_upgrade_check/keep": "我自己加的"'
+# 上屏后马上按退格是「这个词不要学」（引擎三秒内退回那次学习），清空输入框前要等过去。
+LEARN_SETTLES = 3.3
 
 
 def personal(path: str) -> bool:
@@ -109,11 +118,32 @@ def read_userdb(folder: Path) -> dict[bytes, bytes]:
     copy = folder.with_name(folder.name + ".read")  # 打开会写日志、合并文件，只碰副本
     shutil.rmtree(copy, ignore_errors=True)
     shutil.copytree(folder, copy)
-    db = plyvel.DB(str(copy))
+    try:
+        db = plyvel.DB(str(copy))
+    except plyvel.Error:
+        plyvel.repair_db(str(copy))
+        db = plyvel.DB(str(copy))
     try:
         return {k: v for k, v in db if not k.startswith(b"\x01")}
     finally:
         db.close()
+
+
+def count_userdb(folder: Path) -> str:
+    """写坏以后还读得出多少条；有读不了的块时说明，读得出的照数。"""
+    import plyvel
+    try:
+        return str(len(read_userdb(folder)))
+    except plyvel.Error as exc:
+        copy = folder.with_name(folder.name + ".read")
+        try:
+            plyvel.repair_db(str(copy))
+            db = plyvel.DB(str(copy))
+            left = sum(not k.startswith(b"\x01") for k, _ in db)
+            db.close()
+        except plyvel.Error:
+            left = 0
+        return f"{left}（库里还有坏块：{exc}）"
 
 
 def commits(value: bytes) -> int:
@@ -205,12 +235,14 @@ class Check(p0_gate.EmulatorGate):
             self.sh("input", "keyevent", "KEYCODE_" + ("SPACE" if ch == " " else ch.upper()))
             time.sleep(0.12)
 
-    def commit(self, text: str) -> str:
-        """清空输入框，打 text，返回上屏的内容。"""
+    def commit(self, text: str, learn=False) -> str:
+        """清空输入框，打 text，返回上屏的内容。learn：等引擎记住了再清空（见 LEARN_SETTLES）。"""
         self.clear_field(self.edit_text_value())
         self.keys(text)
         time.sleep(0.8)
         value = self.edit_text_value()
+        if learn:
+            time.sleep(LEARN_SETTLES)
         self.clear_field(value)
         return value.strip()
 
@@ -230,7 +262,7 @@ class Check(p0_gate.EmulatorGate):
         target = OUT / name
         shutil.rmtree(target, ignore_errors=True)
         target.mkdir(parents=True)
-        self.sh(f"cd {DATA} && tar -cf /data/local/tmp/up.tar shared_prefs databases $(ls -d files/rime/*.userdb)", timeout=300)
+        self.sh(f"cd {DATA} && tar -cf /data/local/tmp/up.tar shared_prefs databases $(ls -d files/rime/*.userdb files/rime/*.custom.yaml)", timeout=300)
         self.adb_run("pull", "/data/local/tmp/up.tar", str(target / "up.tar"))
         with tarfile.open(target / "up.tar") as tar:
             tar.extractall(target, filter="data")
@@ -280,6 +312,10 @@ class Check(p0_gate.EmulatorGate):
         custom = snap / "custom.yaml"
         custom.write_text("# 我自己写的\npatch:\n  menu/page_size: 7\n", encoding="utf-8")
         self.push(custom, "files/rime/stroke.custom.yaml")
+        self.adb_run("pull", f"{DATA}/files/rime/rime_ice.custom.yaml", str(custom), check=False)
+        text = custom.read_text(encoding="utf-8")
+        custom.write_text(re.sub(r"(?m)^patch:.*$", lambda m: m.group() + "\n  " + OWN_PATCH, text, count=1), encoding="utf-8")
+        self.push(custom, "files/rime/rime_ice.custom.yaml")
 
     def upgrade(self) -> str:
         self.root_shell()
@@ -291,10 +327,10 @@ class Check(p0_gate.EmulatorGate):
             before = after = self.commit(code + " ")
             picks = 0
             while after == before and picks < LEARN_TIMES:
-                self.commit(code + "2")
+                self.commit(code + "2", learn=True)
                 picks += 1
                 after = self.commit(code + " ")
-            self.commit((code + " ") * LEARN_TIMES)  # 已经排第一，再直接上屏几次，成了习惯
+            self.commit((code + " ") * LEARN_TIMES, learn=True)  # 已经排第一，再直接上屏几次，成了习惯
             after = self.commit(code + " ")
             self.first_choice[code] = after
             self.note(f"旧版 {code}：原来第一「{before}」，选第二个 {picks} 次、再打 {LEARN_TIMES} 次后第一是「{after}」")
@@ -343,7 +379,16 @@ class Check(p0_gate.EmulatorGate):
             return {line.split(maxsplit=1)[1].strip()[2:]: line.split()[0] for line in lines if line.strip()}
         old, new = listing(before), listing(after)
         mine = [p for p in old if personal(p)]
-        problems += [f"文件 {p}：{'没了' if p not in new else '内容变了'}" for p in mine if new.get(p) != old[p]]
+        for path in (p for p in mine if new.get(p) != old[p]):
+            if path not in new or not path.endswith(".custom.yaml"):
+                problems.append(f"文件 {path}：{'没了' if path not in new else '内容变了'}")
+                continue
+            # 方案补丁里有程序自己写的部分，换版本会更新；原来有、现在没有的行逐条列出来。
+            was, now = ((folder / "files" / path).read_text(encoding="utf-8").splitlines() for folder in (before, after))
+            gone = [line.strip() for line in was if line.strip() and not line.strip().startswith("#") and line not in now]
+            self.note(f"{path} 改了：少了 {gone[:6]}，多了 {[line.strip() for line in now if line not in was][:6]}")
+            if any(OWN_PATCH in line for line in gone):
+                problems.append(f"文件 {path}：用户自己加的一行没了")
         rest = [p for p in old if not personal(p) and ".userdb/" not in p]
         self.note(f"用户自己的文件 {len(mine)} 个；其余 {len(rest)} 个里没了 {sum(p not in new for p in rest)} 个："
                   + "、".join([p for p in rest if p not in new][:15]))
@@ -428,7 +473,7 @@ class Check(p0_gate.EmulatorGate):
     def damaged(self) -> str:
         self.stop()
         self.sh(f"rm -rf /data/local/tmp/keep && cp -a {DATA} /data/local/tmp/keep", timeout=300)
-        whole = {p.name: len(read_userdb(p)) for p in (self.pull("whole") / "files/rime").glob("*.userdb")}
+        whole = {p.name: count_userdb(p) for p in (self.pull("whole") / "files/rime").glob("*.userdb")}
         failed = []
         for index, (what, pattern, how) in enumerate(self.DAMAGE):
             self.stop()
@@ -450,7 +495,7 @@ class Check(p0_gate.EmulatorGate):
                 self.still_types(what)
                 self.crashes(since)
                 snap = self.pull(f"damage-{index}")
-                left = {p.name: len(read_userdb(p)) for p in (snap / "files/rime").glob("*.userdb")}
+                left = {p.name: count_userdb(p) for p in (snap / "files/rime").glob("*.userdb")}
                 clip = len(read_clipboard(snap / "databases")) if "clipboard" in pattern else None
                 self.note(f"{what}：能打字；选词记录 {left.get('rime_ice.userdb')}/{whole.get('rime_ice.userdb')} 条"
                           + (f"，剪贴板剩 {clip} 条，旁边留了 " + (self.sh(f"ls {DATA}/databases | grep kept", check=False).strip().replace(chr(10), "、") or "无")
