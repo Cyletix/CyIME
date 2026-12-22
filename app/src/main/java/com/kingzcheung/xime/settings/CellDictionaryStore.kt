@@ -141,8 +141,9 @@ class CellDictionaryStore(val directory: File) {
     /** 笔画词库的词，一行一个；没有时不存在。应用词库时进笔画方案的 stroke_cells（[StrokeCellDictionary]）。 */
     fun strokeWordsFile(id: String): File = File(directory, dictionaryFile(id).name.removeSuffix(".dict.yaml") + ".stroke.txt")
 
+    /** 已导入的英文词；以前导入时连词频列一起存下的（`life 0`，12-19）读出时去掉（[TxtCellDictionary.withoutCountColumn]）。 */
     fun englishWords(id: String): List<String> = englishFile(id).takeIf { it.isFile }?.readLines()
-        ?.filter { it.isNotBlank() }.orEmpty()
+        ?.filter { it.isNotBlank() }?.let(TxtCellDictionary::withoutCountColumn).orEmpty()
 
     /** Only applied dictionaries feed the independent English keyboard (not gated by the Chinese-keyboard English switch). Sort once, then binary-search per key. */
     fun englishCompletions(prefix: String, limit: Int): List<String> {
