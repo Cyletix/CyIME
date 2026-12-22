@@ -1,9 +1,10 @@
 name: Rerank Bench
 
-# 整句重排模型：自己算的（t9_rerank_model.cc）和 onnxruntime 在 64 位 ARM 上比耗时和分数。只在这个旁支上跑。
+# 整句重排模型：自己算的（t9_rerank_model.cc）和 onnxruntime 在 64 位 ARM 上比耗时和分数。旁支改到它时跑，免费机器约 1 分钟。
 on:
+  workflow_dispatch:
   push:
-    branches: [ "claude/autodev-refine-speed*" ]
+    branches: [ "claude/autodev-*" ]
     paths: [ "tools/ime_lab/rerank_bench/**", "app/src/main/jni/librime-t9/src/t9_rerank_model.*", ".github/workflows/rerank-bench.yml" ]
 
 permissions:
