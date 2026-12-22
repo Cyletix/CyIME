@@ -1,15 +1,18 @@
 {
- "half": "tune",
+ "half": "final",
  "every": 2,
  "shards": 4,
- "schemas": "t9_pinyin,pinyin_14jian",
- "list": 5,
- "dump": true,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "list": 25,
  "runs": [
   {
    "tag": "dr5",
+   "ref": "HEAD"
+  },
+  {
+   "tag": "r6",
    "ref": "HEAD",
-   "pool": true
+   "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}
   }
  ]
 }

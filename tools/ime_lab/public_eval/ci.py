@@ -64,16 +64,22 @@ def evaluate(request, work, shard, out, sha):
         evaluate_run(request, work, run, engine, shard, out)
 
 
+def engine_file(engine):
+    """The engine a run uses. download-artifact puts each in engine-<name>/, but a single one straight in the folder."""
+    path = Path(f"/home/runner/engines/engine-{engine}/engine.tar.zst")
+    return str(path if path.exists() else Path("/home/runner/engines/engine.tar.zst"))
+
+
 def evaluate_run(request, work, run, engine, shard, out):
     tag = run["tag"]
     work, out = Path(work), Path(out)
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     out.mkdir(parents=True, exist_ok=True)
-    subprocess.check_call(["tar", "-I", "zstd", "-xf", f"/home/runner/engines/engine-{engine}/engine.tar.zst", "-C", str(work)])
+    subprocess.check_call(["tar", "-I", "zstd", "-xf", engine_file(engine), "-C", str(work)])
     cases = work / "cases-first"
     cases.mkdir()
-    subprocess.check_call(["tar", "-I", "zstd", "-xf", "/home/runner/engines/engine-e0/engine.tar.zst", "-C", str(cases), "eval"])
+    subprocess.check_call(["tar", "-I", "zstd", "-xf", engine_file("e0"), "-C", str(cases), "eval"])
     keys = work / "keys.tsv"
     subprocess.check_call([sys.executable, "-I", str(HERE / "keys.py"), str(cases / "eval/cases.tsv"), str(keys),
                            "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))])
