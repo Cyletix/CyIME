@@ -1709,6 +1709,7 @@ fun CandidateItem(
     fit: CandidateFit? = null,
     allowSingleCharacterEdit: Boolean = false,
 ) {
+    val candidateSpeech = LocalCandidateSpeech.current
     // 登记位置给 Shift 拖动：从 Shift 拖到这里松手，按住 Shift 选它（释义模式上屏英文）。
     val dragSpace = LocalKeyDragSpace.current
     val dropBounds = remember(dragSpace) { CandidateHitBounds(dragSpace::bounds) }
@@ -1736,7 +1737,12 @@ fun CandidateItem(
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
                 }
             })
-            .semantics { selected = isSelected }
+            // 读屏念「按钮」。只写 selected、不写角色时，系统把它当成能勾选的，每个候选都念「单选按钮，未选中」（#1217）；
+            // 没高亮的干脆不写 selected，念完字就完。
+            .semantics {
+                role = Role.Button
+                if (isSelected) selected = true
+            }
             // 鼠标右键 = 长按（出固定 / 删除卡片），见 secondaryClick。
             .then(if (interactive && onLongClick != null) Modifier.secondaryClick { currentLongClick?.invoke() } else Modifier)
             .then(if (interactive) Modifier.combinedClickable(
@@ -1765,8 +1771,11 @@ fun CandidateItem(
             if (twoLineWidth != null) candidateTwoLineTextStyle(it, textSize) else it
         }.copy(shadow = textShadow).withInputTextLocale()
         // 两行时高度不受候选行限制：差一两个像素也画出第二行，不把它挤成「…」。
-        val textModifier = if (twoLineWidth != null) Modifier.width(with(LocalDensity.current) { twoLineWidth.toDp() })
-            .wrapContentHeight(unbounded = true) else Modifier.candidateBaseline(textSize)
+        // 单字读屏时念「张，紧张的张」，同音字才分得开。写在字自己身上：写在外面那层，读屏会连里面的字再念一遍。
+        val spoken = candidateSpeech?.invoke(text)
+        val textModifier = (if (twoLineWidth != null) Modifier.width(with(LocalDensity.current) { twoLineWidth.toDp() })
+            .wrapContentHeight(unbounded = true) else Modifier.candidateBaseline(textSize))
+            .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken })
         val lines = if (twoLineWidth != null) 2 else 1
         val highlight = if (index == 0) LocalSentenceCandidateHighlight.current else null
         val mode = candidatePrimaryMode(text, index, interactive, onSentenceSelection != null, highlight)
@@ -2388,6 +2397,16 @@ internal fun preeditTabColor(fallbackSurface: Color): Color {
  */
 @Composable
 internal fun PreeditBubbleHost(visible: Boolean, bubble: @Composable (hidden: Boolean) -> Unit) {
+    // 编辑剪贴板、常用语的窗口开在候选栏正上方。同一层的窗口后开的在上面：留着复用的气泡窗口比它早开，
+    // 接着打的拼音就一直压在它底下看不见（#1182，1.16.12 起）。它一开就换新的气泡窗口。
+    androidx.compose.runtime.key(LocalPreeditBelowWindow.current) { ReusedPreeditBubble(visible, bubble) }
+}
+
+/** 候选栏上方正开着的编辑窗口（哪一条）；没开时为 null。见 [PreeditBubbleHost]。 */
+internal val LocalPreeditBelowWindow = androidx.compose.runtime.compositionLocalOf<Any?> { null }
+
+@Composable
+private fun ReusedPreeditBubble(visible: Boolean, bubble: @Composable (hidden: Boolean) -> Unit) {
     // 透明窗口不能一直留着（占着一个系统窗口）；但 500 ms 太短，词和词之间稍一停顿窗口就拆了，
     // 下个词的第一个字母又要等系统新开窗口（撤回了 12-02 fb7141e95 的效果）。留 [PREEDIT_WINDOW_KEEP_MS]：
     // 连着打字时一直复用，真停下来才拆。再次输入时离开这个分支，自动取消上一个词的延迟释放。

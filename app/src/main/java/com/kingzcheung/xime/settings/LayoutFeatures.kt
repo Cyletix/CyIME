@@ -43,7 +43,7 @@ enum class LayoutFeature(
     PEN_KEYBOARD_INK("键盘上用笔写字", ALL_SCHEMES, setOf(LayoutNeed.TYPED_KEYS)),
     /** 按住删除键连删以后下滑撤回，放回这次连删掉的字（12-07 长按优化）。每种布局都有删除键，什么都不要求。 */
     HELD_DELETE_UNDO("按住删除连删后下滑撤回", ALL_SCHEMES, emptySet()),
-    /** 长按删除候选以后键盘顶上 3 秒「撤销」（12-07 长按优化）。候选栏各布局共用。 */
+    /** 长按删除候选以后键盘顶上 2 秒「撤销」（12-07 长按优化）。候选栏各布局共用。 */
     FORGET_UNDO("删除候选后撤销", ALL_SCHEMES, emptySet()),
     /**
      * 记住上次停在的数字/符号页（群友 12-13）：数字键盘、符号面板是各布局共用的同一块，记的是页不是键，

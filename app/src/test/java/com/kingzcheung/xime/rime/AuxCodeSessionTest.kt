@@ -51,6 +51,96 @@ class AuxCodeSessionTest {
         assertEquals(listOf(AuxCodeSession.Condition(3, "N")), open.conditions())
     }
 
+    /** 12-22 他：1.15.109 的筛法——筛第一个字，选一次清一次码，引导开着接着筛下一个字。 */
+    @Test fun fromFirstFiltersTheFirstCharacterAndStaysOpenAfterEachChoice() {
+        val s = AuxCodeSession()
+        val input = "hcdejmtm"
+        assertTrue(s.toggle(input, fromFirst = true))
+        assertTrue(s.isLeadingOpen)
+        assertEquals("", s.spec { it })
+        assertTrue(s.add('n')); assertTrue(s.add('z'))
+        assertFalse("形码最多两码", s.add('x'))
+        assertEquals("^\tNZ", s.spec { it.uppercase() })
+        assertEquals("辅 nz_", s.label())
+        s.autoClose()
+        assertTrue("打满两码不收起", s.isLeadingOpen)
+        assertFalse("输入没变，条件还在", s.prune(input))
+        // 26 键选掉一段，编码不变：码清空，引导还开着。
+        assertTrue(s.chosen(input))
+        assertTrue(s.isLeadingOpen)
+        assertEquals("", s.spec { it })
+        assertEquals("辅 _", s.label())
+        assertTrue(s.add('r'))
+        assertEquals("^\tr", s.spec { it })
+        // 选完上屏：全部收起。
+        assertTrue(s.prune(""))
+        assertTrue(s.isEmpty)
+        assertEquals("", s.label())
+    }
+
+    @Test fun fromFirstFollowsTheKeysLeftAfterANineKeyChoice() {
+        val s = AuxCodeSession()
+        s.toggle("4263334", fromFirst = true); s.add('H')
+        assertTrue(s.chosen("3334"))
+        assertTrue(s.isLeadingOpen)
+        assertTrue(s.openCodesEmpty())
+        assertTrue(s.add('P'))
+        assertEquals("^\tP", s.spec { it })
+        assertFalse(s.prune("3334"))
+        // 全选完时编码空了，跟着收起。
+        assertTrue(s.chosen(""))
+        assertTrue(s.isEmpty)
+    }
+
+    @Test fun fromFirstBackspaceAndClose() {
+        val s = AuxCodeSession()
+        s.toggle("hcde", fromFirst = true); s.add('n'); s.add('z')
+        assertTrue(s.backspace("hcde"))
+        assertEquals("^\tn", s.spec { it })
+        assertTrue(s.backspace("hcde"))
+        assertTrue("码删空了，引导还开着", s.isLeadingOpen)
+        assertTrue(s.backspace("hcde"))
+        assertTrue(s.isEmpty)
+        assertFalse("再退就是删拼音", s.backspace("hcde"))
+        // 自己收起（再按一次分号、「辅」）：筛过的留到选字，选完不再接着筛。
+        s.toggle("hcde", fromFirst = true); s.add('n')
+        assertTrue(s.toggle("hcde", fromFirst = true))
+        assertFalse(s.isOpen)
+        assertEquals("^\tn", s.spec { it })
+        assertTrue(s.chosen("hcde"))
+        assertTrue(s.isEmpty)
+    }
+
+    @Test fun fromFirstDropsTheCodeWhenThePinyinChanges() {
+        val s = AuxCodeSession()
+        s.toggle("hcde", fromFirst = true); s.add('n')
+        assertTrue(s.prune("hcd"))
+        assertTrue("删拼音：引导还开着，码作废", s.isLeadingOpen)
+        assertEquals("", s.spec { it })
+        assertTrue("换成别的输入就收起", s.prune("woda"))
+        assertTrue(s.isEmpty)
+        // 收起之后又接着打拼音：条件跟着没了，和引擎一样。
+        s.toggle("hcde", fromFirst = true); s.add('n'); s.close()
+        assertTrue(s.prune("hcdej"))
+        assertTrue(s.isEmpty)
+    }
+
+    /** 不用引导的条件（大写形码、划笔画、数字声调）照旧管最后一个字，能和筛第一个字同时在。 */
+    @Test fun fromFirstKeepsConditionsAlreadyOnOtherCharacters() {
+        val s = AuxCodeSession()
+        s.addShapeAtEnd("hcde", 'r')
+        s.toggle("hcde", fromFirst = true); s.add('n')
+        assertEquals("^\tn\n4\tr", s.spec { it })
+        assertEquals("辅 n_·r", s.label())
+        s.chosen("hcde")
+        assertEquals("4\tr", s.spec { it })
+        // 默认的筛法一点没变：选候选不动它。
+        val last = AuxCodeSession()
+        last.toggle("hcde"); last.add('r')
+        assertFalse(last.chosen("hcde"))
+        assertEquals("4\tr", last.spec { it })
+    }
+
     @Test fun padStaysOpenAcrossDeletingPinyin() {
         // 12-13 走查 N3：小键盘删空码后不收，删拼音后在新的结尾重开（控制器按 openCodesEmpty 决定，prune+toggle 挪位置）。
         val s = AuxCodeSession()

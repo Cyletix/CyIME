@@ -185,7 +185,8 @@ object BackupManager {
             // 删掉的现算整句（同一串编码不再首选，SentenceBlockList）
             relative == SentenceBlockList.FILE_NAME ||
             // 设置页「删掉的候选」：旧版本长按删掉、现在还屏蔽着的候选（九键、26 键各一份）
-            relative == "t9-suppressed-v1.txt" || relative == "cyime-hidden-candidates.txt" ||
+            relative == LegacySuppression.FILE_NAME || relative == LegacySuppression.RELEASED_NAME ||
+            relative == "cyime-hidden-candidates.txt" ||
             // 补充词库生成的 user_cyime_cells_* 由补充词库设置重建，不算个人词库
             (relative.startsWith("user_") && !relative.startsWith("user_cyime_cells_") && relative.endsWith(".dict.yaml"))
     }
@@ -210,7 +211,58 @@ object BackupManager {
         File(filesDir, CELLS_DIR).listFiles().orEmpty()
             .filter { it.isFile && isCellEntry(it.name) }
             .forEach { result += (META_PREFIX + "cells/" + it.name) to it }
+        com.kingzcheung.xime.service.CustomKeySounds.dir(filesDir).listFiles().orEmpty()
+            .filter { it.isFile && com.kingzcheung.xime.service.CustomKeySounds.isBackupEntry(it.name) }
+            .forEach { result += (META_PREFIX + "key_sounds/" + it.name) to it }
         return result.sortedBy { it.first }
+    }
+
+    /**
+     * 选词记录（`*.userdb`，leveldb 目录）在输入法开着时一直在写：拷到一半赶上它整理文件，包里就缺了新文件，
+     * 导出照样说成功，恢复时才发现记录坏了。先整份拷到 [temp]，拷完核对目录没换过文件，换过就重拷；
+     * 日志文件只会往后加，加了不算变（leveldb 自己会丢掉末尾没写完的那条）。一直在变时报错，不写出坏备份。
+     */
+    internal fun copyUserDbs(
+        files: List<Pair<String, File>>,
+        temp: File,
+        copy: (File, File) -> Unit = { from, to -> from.copyTo(to, overwrite = true) },
+    ): List<Pair<String, File>> {
+        fun isUserDb(name: String) = !name.startsWith(META_PREFIX) && name.substringBefore('/').endsWith(".userdb") && '/' in name
+        val (databases, others) = files.partition { isUserDb(it.first) }
+        var folder = 0
+        val copied = databases.groupBy { it.first.substringBeforeLast('/') }.flatMap { (prefix, entries) ->
+            val source = entries.firstOrNull()?.second?.parentFile ?: throw java.io.IOException("找不到选词记录 $prefix")
+            fun state() = source.listFiles().orEmpty().filter { it.isFile && isRimePersonalFile("$prefix/${it.name}") }
+                .associate { it.name to if (it.name.endsWith(".log")) null else it.length() to it.lastModified() }
+            val target = File(temp, "${folder++}")
+            check(target.mkdirs()) { "无法创建备份暂存目录" }
+            repeat(USER_DB_COPY_ATTEMPTS) {
+                target.listFiles().orEmpty().forEach { it.delete() }
+                val before = state()
+                val complete = try {
+                    before.keys.forEach { name -> copy(File(source, name), File(target, name)) }
+                    true
+                } catch (gone: java.io.IOException) {
+                    // 拷的时候被整理掉了才重来；文件还在却读不出（存储满、损坏）照实报。
+                    if (state() == before) throw gone
+                    false
+                }
+                if (complete && state() == before) return@flatMap before.keys.map { "$prefix/$it" to File(target, it) }
+            }
+            throw java.io.IOException("选词记录正在写入，请稍后再备份")
+        }
+        return (others + copied).sortedBy { it.first }
+    }
+
+    private const val USER_DB_COPY_ATTEMPTS = 5
+
+    /** 删掉 [copyUserDbs] 的暂存：只有自己建的两层（每个词库一个文件夹，里面只有拷来的文件），不递归。 */
+    private fun deleteUserDbCopies(temp: File) {
+        temp.listFiles().orEmpty().forEach { folder ->
+            folder.listFiles().orEmpty().forEach { it.delete() }
+            folder.delete()
+        }
+        temp.delete()
     }
 
     /**
@@ -265,7 +317,17 @@ object BackupManager {
         val strippedSettings = stripDeviceState(prefsToJson(settingsPrefs))
         val settings = if (includePersonal) strippedSettings else stripPersonalLearningPrefs(strippedSettings)
         val keySnapshot = KeySettingsBackup.canSnapshotInArchive(settings)
-        val files = localBackupFiles(context.filesDir, includePersonal)
+        val temp = File(context.cacheDir, "backup-${java.util.UUID.randomUUID()}")
+        return try {
+            val files = copyUserDbs(localBackupFiles(context.filesDir, includePersonal), temp)
+            writeArchive(context, output, includePersonal, settings, keySnapshot, files, clipboard, typingStats)
+        } finally {
+            deleteUserDbCopies(temp)
+        }
+    }
+
+    private fun writeArchive(context: Context, output: OutputStream, includePersonal: Boolean, settings: String,
+        keySnapshot: Boolean, files: List<Pair<String, File>>, clipboard: String?, typingStats: String?): Int {
         ZipOutputStream(output).use { zos ->
             fun put(name: String, bytes: ByteArray) {
                 zos.putNextEntry(ZipEntry(name)); zos.write(bytes); zos.closeEntry()
@@ -305,8 +367,16 @@ object BackupManager {
     fun exportTo(context: Context, uri: Uri, includePersonal: Boolean, includeClipboardHistory: Boolean = false): Result<Int> = runCatching {
         val clipboard = clipboardBackupJson(context, includeClipboardHistory)
         val typingStats = typingStatsBackupText(context)
-        val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("无法写入所选位置")
-        output.use { writeLocalBackup(context, it, includePersonal, clipboard, typingStats) }
+        // 先在本机写完整，再动用户选的文件：选的常是上一份备份，边做边写时中途失败，旧的那份也毁了。
+        val archive = File.createTempFile("backup-", ".zip", context.cacheDir)
+        try {
+            val count = archive.outputStream().buffered().use { writeLocalBackup(context, it, includePersonal, clipboard, typingStats) }
+            val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("无法写入所选位置")
+            output.use { out -> archive.inputStream().use { it.copyTo(out) } }
+            count
+        } finally {
+            archive.delete()
+        }
     }.onFailure { Log.e(TAG, "exportTo failed", it) }
 
     /** 备份包字节，内容和「导出备份」一样（WebDAV 上传用）。 */
@@ -451,6 +521,7 @@ object BackupManager {
         // 自定义双拼只备份键位表，方案文件按它重新生成。
         DoublePinyinSchemes.install(context, SchemaManager.getRimeDir(context))
         KeysConfigHelper.loadConfig(context)
+        com.kingzcheung.xime.service.CustomKeySounds.bumpRevision(context)
     }
 
     /** 剪贴板记录、打字统计合并进来，已有的不重复；这一步失败不算恢复失败。只在恢复成功后做（合并的记录退不回去）。 */

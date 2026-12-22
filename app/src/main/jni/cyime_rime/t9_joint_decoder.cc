@@ -19,6 +19,7 @@
 #include <boost/algorithm/string/join.hpp>
 #include <gram_db.h>
 #include <gram_encoding.h>
+#include <learned_context.h>
 #include <learned_evidence.h>
 #include <rime/dict/dictionary.h>
 #include <rime/dict/prism.h>
@@ -27,6 +28,7 @@
 #include <rime/gear/poet.h>
 #include <rime/gear/script_translator.h>
 #include <rime/gear/translator_commons.h>
+#include <sentence_dump.h>
 #include <t9_candidate_pool.h>
 #include <t9_decode_cache.h>
 #include <t9_lookup_trace.h>
@@ -36,6 +38,7 @@
 #include <utf8.h>
 
 #include "t9_script_options.h"
+#include "t9_sentence_rescore.h"
 
 namespace rime {
 
@@ -54,6 +57,14 @@ struct T9Line {
   int32_t lm_prev = ::T9NgramModel::kUnseen;  // the model word before it
   // Some word of the line was read through a correction (九键打字时纠错).
   bool corrected = false;
+  // One of those corrections has nothing but the key's place for it: no touch point, or the finger came down well inside
+  // the key it typed. Without one (every correction a tap near the border) the sentence model may weigh the line too.
+  bool unsupported_slip = false;
+  // What the words of the line gained by the place they stand at (LearnedContext::Bonus), part of score.
+  double placed = 0;
+  // What the user's picks added to score in all (learned_evidence.h, learned_context.h): score less this is what the
+  // same words come to for someone who has picked nothing.
+  double picked = 0;
 };
 
 // The same observed pairs supply post-commit predictions. During typing,
@@ -241,6 +252,37 @@ static bool T9ReadsUncorrected(const SyllableGraph& graph, const Code& code, siz
   return false;
 }
 
+// What reading `code` over [pos, target) costs: the least, over its paths, of the corrected syllables' costs, ln 100 for
+// one without a touch point; infinity when it does not read there.
+// Worked out place by place: a key held down reads in very many ways, and trying them one by one doubles with each key.
+static double T9CorrectionCost(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
+  constexpr double kFixedCost = 4.605170185988091;
+  map<size_t, double> reached{{start, 0.0}};
+  double best = std::numeric_limits<double>::infinity();
+  for (size_t depth = 0; depth < code.size() && !reached.empty(); ++depth) {
+    map<size_t, double> next;
+    for (const auto& at : reached) {
+      const auto from = graph.edges.find(at.first);
+      if (from == graph.edges.end()) continue;
+      for (const auto& to : from->second) {
+        if (to.first > target) continue;
+        const auto spelling = to.second.find(code[depth]);
+        if (spelling == to.second.end()) continue;
+        const auto& edge = spelling->second;
+        const double cost = at.second + (!edge.is_correction ? 0.0 : edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost
+                                                                                                : kFixedCost);
+        const auto known = next.emplace(to.first, cost);
+        if (!known.second && cost < known.first->second) known.first->second = cost;
+      }
+    }
+    // The rest of a word longer than the input is read by prediction.
+    const auto end = next.find(target);
+    if (end != next.end()) best = std::min(best, end->second);
+    reached.swap(next);
+  }
+  return best;
+}
+
 static double T9WholeTextPrior(GramDb* db, const string& text) {
   // No UTF-8 code point takes more than four bytes. Avoid walking every long
   // hypothesis in the beam just to find that the gram key cannot hold it.
@@ -287,6 +329,13 @@ struct T9Path {
   double coverage;
   bool displaced = false;
   bool kv_eligible = false;
+  // Read through a tap near the border of two keys (cyime_touch_border). Such paths stand after all others in the
+  // list and are weighed against the sentence that leads without them, never among the others.
+  bool border = false;
+  double end = 0;  // ln P(the sentence ends here), only for sentence_dump.h
+  // The first sentence, where the user's choices after the same characters keep it first (learned_context.h, Leads):
+  // the sentence model orders the others and leaves it.
+  bool pinned = false;
 };
 struct T9JointFrame {
   EdgeMap edges;
@@ -309,7 +358,7 @@ struct T9JointCache {
   using Options = std::tuple<size_t, size_t, size_t, size_t, size_t,
                             double, double, double, string, bool, bool, bool,
                             const void*, double, bool, double, bool, double, double, double,
-                            double, int, int, bool, bool>;
+                            double, double, double, int, int, bool, bool>;
   Options options;
 };
 
@@ -351,6 +400,15 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // Nine keys with evidence: a pick of a word that reads all the keys counts among everything the keys were decoded
   // as (LearnedKeysScore), in place of the rules below that read the user dictionary's own weights.
   const bool evidence_of_keys = evidence && o.t9_learned_code_prior_ > 0;
+  // The sentences built for the letter layouts after a pause (t9/model_sentences): see where lines of one text meet.
+  const bool cuts_as_new = evidence && !o.t9_joint_;
+  // What the user typed after the same characters (learned_context.h, t9/learned_context; nine keys 2026-12-21,
+  // 待办 A128). The text before a word is the app's text before the composition, with the words picked so far, and
+  // the line the word extends. Decoded lines are kept from key to key: a commit moves the user dictionary's tick and
+  // the app's text before the composition, both part of what the kept lines are valid for.
+  const cyime::LearnedContext* learned_context = q.translator ? q.translator->learned_context() : nullptr;
+  if (learned_context && learned_context->empty()) learned_context = nullptr;
+  const string learned_before = learned_context ? q.translator->LearnedBefore(q.start) : string();
   const bool single_t9_key = input.size() == 1 &&
                              input.front() >= '2' && input.front() <= '9';
   // A first key is still ambiguous between several initials and a complete
@@ -372,11 +430,15 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // Rebuild native objects with this query's syllabifier/spans. Neither Menu
   // indices nor mutable Phrase entries from a previous query are reused.
   auto restore = [&](const vector<T9Path>& paths) {
+    const size_t listed = static_cast<size_t>(
+        std::count_if(paths.begin(), paths.end(), [](const T9Path& path) { return !path.border; }));
     vector<string> texts;
     vector<size_t> indices;
     if (kv) {
       if (!paths.empty() && paths.front().kv_eligible) {
-        for (size_t i = 0; i < paths.size() && indices.size() < max_kv_cands; ++i) {
+        // Without the sentences read through a tap near a border: one more text in the batch moves the scores of all
+        // the others a little, enough to turn 溜达回来 into 就打回来 (they are scored below, by themselves).
+        for (size_t i = 0; i < listed && indices.size() < max_kv_cands; ++i) {
           if (!paths[i].kv_eligible) continue;
           indices.push_back(i);
           texts.push_back(paths[i].sentence.text());
@@ -384,7 +446,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         if (texts.size() < 2) { texts.clear(); indices.clear(); }
       }
     } else if (o.t9_joint_ && !o.t9_sentence_model_.empty()) {
-      for (const auto& path : paths) texts.push_back(preceding + path.sentence.text());
+      for (size_t i = 0; i < listed; ++i) texts.push_back(preceding + paths[i].sentence.text());
     }
     vector<double> neural;
     const string kv_ctx = (kv && o.t9_sentence_use_context_)
@@ -394,17 +456,28 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
              : std::isfinite(neural[0]));
+#if defined(CYIME_T9_WORK_COUNTERS)
+    if (apply && kv)
+      for (size_t j = 0; j < indices.size(); ++j)
+        T9DumpSentence(input, j, paths[indices[j]].sentence.entry().weight, paths[indices[j]].end, neural[j],
+                       paths[indices[j]].sentence);
+#endif
     vector<std::pair<size_t, double>> order;
-    for (size_t i = 0; i < paths.size(); ++i)
+    for (size_t i = 0; i < listed; ++i)
       order.emplace_back(i, paths[i].sentence.entry().weight + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
     if (apply && kv) {
       size_t winner_j = 0;
       double best_gain = o.t9_sentence_margin_;
-      for (size_t j = 1; j < indices.size(); ++j) {
+      // A first sentence the user's choices at a place put there (pinned) stays; the model orders the others.
+      for (size_t j = 1; !paths.front().pinned && j < indices.size(); ++j) {
         if (!std::isfinite(neural[j])) continue;
         const double gain = order[indices[j]].second - order[0].second +
                             o.t9_sentence_weight_ * (neural[j] - neural[0]);
-        if (gain > best_gain) { best_gain = gain; winner_j = j; }
+        if (gain > best_gain &&
+            T9KeepsLearnedNames(paths[0].sentence, paths[indices[j]].sentence, o.t9_ngram_.get())) {
+          best_gain = gain;
+          winner_j = j;
+        }
       }
       const double top_anchor = order[0].second;
       if (winner_j > 0) order[indices[winner_j]].second = top_anchor + 1e-3;
@@ -464,6 +537,40 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         }
       }
     }
+    // t9/display_sentence_margin (ln units for each character of the first sentence; 0: no limit): a further sentence
+    // is listed only when it is within the margin of the first one, in the number the sentences are ordered by before
+    // the places above are handed out (the word model's score, plus the sentence model's where it scored both).
+    // 324249443 listed 大孩子和 right behind 大概一个 although it was 13 behind, 3.3 a character (2026-12-21). For
+    // each character, because the distance of a sentence that differs in one word grows with the length: a margin
+    // on the whole distance (5) took 30 wanted second sentences out of 813 long ones (在/再, 他/它, 买/卖). Host
+    // replay at 2 a character: 4,193 inputs from running text listed a second sentence 1,839 times, 159 the wanted
+    // one; 528 are gone, 1 of them wanted. 813 long sentences: 8 gone, none wanted. 300 fixture sentences: 81, none.
+    // 650 chat sentences: 104, none. No first choice changes.
+    vector<double> ordered_by(paths.size());
+    vector<char> by_sentence_model(paths.size(), 0);
+    for (size_t i = 0; i < paths.size(); ++i) ordered_by[i] = paths[i].sentence.entry().weight;
+    if (apply && kv) {
+      for (size_t j = 0; j < indices.size(); ++j) {
+        if (!std::isfinite(neural[j])) continue;
+        ordered_by[indices[j]] += o.t9_sentence_weight_ * neural[j];
+        by_sentence_model[indices[j]] = 1;
+      }
+    } else if (apply) {
+      for (size_t i = 0; i < listed; ++i) {
+        ordered_by[i] += o.t9_sentence_weight_ * neural[i];
+        by_sentence_model[i] = 1;
+      }
+    }
+    auto far_behind = [&](size_t index) {
+      if (o.t9_display_sentence_margin_ <= 0 || order.empty()) return false;
+      const size_t lead = order.front().first;
+      const double gap = by_sentence_model[lead] && by_sentence_model[index]
+          ? ordered_by[lead] - ordered_by[index]
+          : paths[lead].sentence.entry().weight - paths[index].sentence.entry().weight;
+      const string& text = paths[lead].sentence.text();
+      const auto characters = std::max<std::ptrdiff_t>(1, utf8::unchecked::distance(text.begin(), text.end()));
+      return gap > o.t9_display_sentence_margin_ * static_cast<double>(characters);
+    };
     set<string> displayed;
 #ifndef T9_ALGO_ONLY_BUILD
     // Sentences the user deleted (long press) are skipped here, so the next best one takes the slot.
@@ -505,6 +612,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // Further whole-input sentences only from t9/more_sentences_min_keys keys on: on short input they
       // are weak alternatives that push dictionary words (的, 觉得) out of the first four places.
       if (!sentences->empty() && total < o.t9_more_sentences_min_keys_ && !extra) break;
+      // The next sentence is too far behind: the place goes to the words, not to a sentence further down (a
+      // completed one taken here would also drop out of the words).
+      if (!sentences->empty() && !extra && far_behind(item.first)) break;
 #ifndef T9_ALGO_ONLY_BUILD
       if (suppressed && suppressed->Contains("t9_pinyin", path.sentence.text())) continue;
 #endif
@@ -521,9 +631,85 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       sentences->push_back(std::move(sentence));
       if (extra && !kept_vowel) particle_alternative = true;
     }
+    if (listed == paths.size() || order.empty() || sentences->empty()) return;
+    // The sentences read through a tap near a border, against the one that leads without them. While typing the
+    // decoder's scores decide, what each correction costs paid (t9/correction_penalty). After a pause the sentence model
+    // is asked too, in a batch of their own: it must agree with a corrected sentence that is ahead, and raises one
+    // that is not only with t9/border_slip_margin on top, so what is typed right stays first.
+    const size_t lead = order.front().first;
+    double typed_weight = paths[lead].sentence.entry().weight;
+    for (size_t i = 0; i < listed; ++i) typed_weight = std::max(typed_weight, paths[i].sentence.entry().weight);
+    vector<std::pair<double, size_t>> slips;
+    for (size_t i = listed; i < paths.size(); ++i) {
+      const string& text = paths[i].sentence.text();
+      if (displayed.count(text)) continue;
+#ifndef T9_ALGO_ONLY_BUILD
+      if (suppressed && suppressed->Contains("t9_pinyin", text)) continue;
+#endif
+      slips.emplace_back(paths[i].sentence.entry().weight, i);
+    }
+    if (slips.empty()) return;
+    auto best_first = [](const auto& a, const auto& b) { return a.first > b.first; };
+    std::stable_sort(slips.begin(), slips.end(), best_first);
+    const bool ahead = slips.front().first > typed_weight;
+    bool leads = ahead;
+    double lead_score = typed_weight;
+    if (T9RefiningSentences() && kv && paths[lead].kv_eligible) {
+      vector<string> batch{paths[lead].sentence.text()};
+      vector<std::pair<double, size_t>> scored;
+      for (const auto& slip : slips)
+        if (paths[slip.second].kv_eligible) { scored.push_back(slip); batch.push_back(paths[slip.second].sentence.text()); }
+      vector<double> values;
+      if (!scored.empty() && T9ScoreSentencesSync(o.t9_sentence_model_, kv_ctx, batch, &values) &&
+          values.size() == batch.size() &&
+          std::all_of(values.begin(), values.end(), [](double value) { return std::isfinite(value); })) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+        // Numbered from 100: 100 the sentence that leads, then the ones through a tap near a border.
+        T9DumpSentence(input, 100, paths[lead].sentence.entry().weight, typed_weight, values[0], paths[lead].sentence);
+        for (size_t j = 0; j < scored.size(); ++j)
+          T9DumpSentence(input, 101 + j, scored[j].first, 0.0, values[j + 1], paths[scored[j].second].sentence);
+#endif
+        lead_score = paths[lead].sentence.entry().weight + o.t9_sentence_weight_ * values[0];
+        for (size_t j = 0; j < scored.size(); ++j) scored[j].first += o.t9_sentence_weight_ * values[j + 1];
+        std::stable_sort(scored.begin(), scored.end(), best_first);
+        slips.swap(scored);
+        // Not one the decoder itself finds far less likely: the sentence model knows few names and terms, and 伯牙绝弦
+        // typed right lost to 安娜决战, 16 behind in the decoder's scores, by more than any margin on the sum.
+        const double behind = paths[lead].sentence.entry().weight - paths[slips.front().second].sentence.entry().weight;
+        leads = slips.front().first - lead_score >
+                    (ahead ? o.t9_border_slip_ahead_ : o.t9_sentence_margin_ + o.t9_border_slip_margin_) &&
+                (ahead || behind <= o.t9_border_slip_margin_) &&
+                T9KeepsLearnedNames(paths[lead].sentence, paths[slips.front().second].sentence, o.t9_ngram_.get());
+      }
+    }
+    auto make = [&](size_t index, double weight) {
+      const auto& path = paths[index];
+      auto sentence = New<Sentence>(path.sentence);
+      sentence->Offset(q.start);
+      sentence->set_syllabifier(q.syllabifier);
+      sentence->set_weight(weight);
+      sentence->set_quality(path.coverage + 0.1 * (0.5 + std::atan(weight / 10.0) / 3.141592653589793) + q.translator->initial_quality());
+      return sentence;
+    };
+    if (leads) {
+      // What was typed follows, one place away at most, in the number of sentences usually shown.
+      const double weight = sentences->front()->weight();
+      while (o.t9_display_sentences_ && sentences->size() > 1 && sentences->size() >= o.t9_display_sentences_)
+        sentences->pop_back();
+      sentences->push_front(make(slips.front().second, weight + 1e-3));
+    } else if (sentences->size() == 1 && o.t9_display_sentences_ != 1 && total >= o.t9_more_sentences_min_keys_ &&
+               lead_score - slips.front().first <= o.t9_border_slip_margin_) {
+      // Only where a place for a second sentence is left; no sentence read as typed gives way.
+      sentences->push_back(make(slips.front().second, sentences->front()->weight() - 1e-3));
+    }
   };
-  const string cache_key = q.input + "#" + std::to_string(q.start) +
-                           "#" + std::to_string(q.end_of_input);
+  string cache_key = q.input + "#" + std::to_string(q.start) +
+                     "#" + std::to_string(q.end_of_input);
+  // Taps near a border read otherwise (cyime_touch); the places are those of the whole input, this one's start included.
+  if (q.enable_correction)
+    for (const auto& tap : o.t9_border_taps_)
+      if (tap.first >= q.start && tap.first < q.start + q.input.size())
+        cache_key += "#" + std::to_string(tap.first) + tap.second;
   if (o.t9_decoded_cache_ && (!q.enable_correction || o.t9_cache_with_correction_) &&
       !q.translator->strict_spelling()) {
     auto& owned = q.translator->t9_joint_cache;
@@ -538,7 +724,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         q.translator->enable_word_completion(), q.translator->complete_short_prefix(),
         o.t9_ngram_.get(), o.t9_ngram_user_weight_, o.t9_ngram_sentence_start_, o.t9_ngram_eos_weight_,
         o.t9_ngram_merge_segmentations_, o.t9_ngram_dictionary_prior_, o.t9_ngram_user_input_weight_,
-        o.t9_whole_word_weight_margin_, o.t9_sentence_margin_, o.t9_sentence_min_syllables_,
+        o.t9_whole_word_weight_margin_, o.t9_whole_word_pieces_margin_, o.t9_whole_word_sum_margin_,
+        o.t9_sentence_margin_, o.t9_sentence_min_syllables_,
         o.t9_sentence_max_candidates_, o.t9_sentence_reorder_all_, o.t9_sentence_use_context_};
     if (cache->dict_checksum != prism->dict_file_checksum() ||
         cache->schema_checksum != prism->schema_file_checksum() ||
@@ -697,6 +884,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     auto merged = std::move(system[start]);
     for (const auto& end : merged) T9_WORK_ADD(system_entries, end.second.size());
+    // With evidence his words come on top of the dictionary's (T9MergeAroundPicked): the dictionary's words of a span
+    // are chosen here as they are without a user dictionary, before his are added, so that no word a new user can
+    // type is out of reach after learning.
+    const bool picked_on_top = evidence && o.t9_prefer_user_entries_;
+    if (picked_on_top) for (auto& end : merged) T9MergeEntries(end.second, o.t9_pool_budget_);
     for (const auto& end : user) {
       if (carried(static_cast<int>(start), end.first) != 0) continue;
       T9_WORK_ADD(user_entries_collected, end.second.size());
@@ -724,13 +916,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     for (auto& end : merged) {
       T9_WORK_COUNT(merge_calls); T9_WORK_ADD(merge_entries_in, end.second.size());
-      DictEntryList learned;
-      if (o.t9_prefer_user_entries_)
-        for (const auto& entry : end.second) if (entry->commit_count > 0) learned.push_back(entry);
-      T9MergeEntries(end.second, o.t9_pool_budget_);
-      // Learned words survive the pool budget: their user-dictionary weight is on another scale.
-      for (const auto& entry : learned)
-        if (std::find(end.second.begin(), end.second.end(), entry) == end.second.end()) end.second.push_back(entry);
+      if (picked_on_top) {
+        T9MergeAroundPicked(end.second, o.t9_pool_budget_,
+                            [](const an<DictEntry>& entry) { return entry->commit_count > 0; });
+      } else {
+        DictEntryList learned;
+        if (o.t9_prefer_user_entries_)
+          for (const auto& entry : end.second) if (entry->commit_count > 0) learned.push_back(entry);
+        T9MergeEntries(end.second, o.t9_pool_budget_);
+        // Learned words survive the pool budget: their user-dictionary weight is on another scale.
+        for (const auto& entry : learned)
+          if (std::find(end.second.begin(), end.second.end(), entry) == end.second.end()) end.second.push_back(entry);
+      }
       if (evidence) T9OrderLearnedForLines(end.second, o.t9_learned_evidence_share_);
       T9_WORK_ADD(merge_entries_out, end.second.size());
       graph[start][end.first] = std::move(end.second);
@@ -871,6 +1068,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // scored after every line, half the work of a key with 九键打字时纠错 on, for few slips read back.
   constexpr int kCorrectedWordsPerSpan = 4;
   constexpr size_t kCorrectedSentences = 3;
+  // Well under ln 100, where the keyboard caps the cost and the point stops telling a slip from a key aimed at wrongly.
+  constexpr double kBorderCost = 3.0;
   const bool correction_quota = !correction_edges.empty();
   // Resolve the sparse set of matches once per input, outside the beam.
   // Held for the whole decode: [domain] points into it.
@@ -910,6 +1109,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // (not ScriptSyllabifier::IsCorrection: it follows the first path it finds, so 发个 over 3243 could pass through a
       // corrected edge and pay as a slip while typed exactly, and 大哥 came first).
       vector<char> corrected;
+      vector<double> corrected_cost;
       if (q.enable_correction) {
         const bool over_correction = std::any_of(correction_edges.begin(), correction_edges.end(), [&](const auto& edge) {
           return edge.first >= static_cast<size_t>(start.first) && edge.second <= static_cast<size_t>(end.first);
@@ -918,6 +1118,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         for (const auto& entry : end.second)
           corrected.push_back(over_correction && !T9ReadsUncorrected(syllables, entry->code, 0,
                                   static_cast<size_t>(start.first), static_cast<size_t>(end.first)) ? 1 : 0);
+        corrected_cost.assign(corrected.size(), 0.0);
+        for (size_t i = 0; over_correction && i < corrected.size(); ++i) {
+          if (!corrected[i]) continue;
+          const double cost = T9CorrectionCost(syllables, end.second[i]->code, static_cast<size_t>(start.first),
+                                               static_cast<size_t>(end.first));
+          corrected_cost[i] = std::isfinite(cost) ? cost : 4.605170185988091;
+        }
         // 2: a corrected word past kCorrectedWordsPerSpan, not tried.
         int kept = 0;
         for (auto& flag : corrected)
@@ -929,11 +1136,16 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           if (!previous->corrected && used++ >= tail_lines) { if (correction_quota) continue; break; }
           if (previous->corrected && used_corrected++ >= std::min(tail_lines, kCorrectedLines)) continue;
         }
+        // The places a word after this line stands at, the same for every word tried after it.
+        const auto learned_at = learned_context ? learned_context->At(learned_before + previous->text)
+                                                : cyime::LearnedContext::Where();
         for (const auto& entry : end.second) {
           if (entry->IsPredictiveMatch()) continue;
           if (!corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())] == 2) continue;
           T9_WORK_COUNT(beam_evaluations);
           double score = previous->score;
+          double placed = previous->placed;
+          double picked = previous->picked;
           int32_t lm_id = ::T9NgramModel::kUnseen, lm_prev = ::T9NgramModel::kUnseen;
           if (o.t9_ngram_) {
             // One weight scale: ln P(word | previous words) from one set of corpus counts
@@ -959,8 +1171,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                 // A dictionary (or cell-pack) word the corpus never contained: its dictionary
                 // frequency is the only evidence for the whole word, so mix it in as a unigram
                 // probability of the entry, like the user layer; the chain of parts keeps 1-μ.
-                lp = std::log((1 - o.t9_ngram_dictionary_prior_) * std::exp(lp) +
+                const double parts = lp;
+                lp = std::log((1 - o.t9_ngram_dictionary_prior_) * std::exp(parts) +
                               o.t9_ngram_dictionary_prior_ * std::exp(word_weight));
+                if (evidence && entry->evidence > 0 && entry->evidence_bonus > 0)
+                  picked += lp - std::log((1 - o.t9_ngram_dictionary_prior_) * std::exp(parts) +
+                                          o.t9_ngram_dictionary_prior_ * std::exp(word_weight - entry->evidence_bonus));
               }
             } else if (first) {
               lm_id = lm.id;
@@ -989,7 +1205,14 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               // words. A learned word now gets the model's own score plus a share of what its picks added, measured
               // from the likelier of its dictionary weight and the model's own ln P of the text (LearnedTextBonus:
               // the model knows no readings, and a rare reading picked a few times gained e^4), and nothing else.
-              if (!typo_unconfirmed) lp += lm.learned;
+              // learned_context.h: and what the user typed after the same characters, measured from the model's
+              // own probability of the word here, the rule of the letter layouts (Poet, T9RescoreSentences).
+              const double typed_here = learned_at && !typo_unconfirmed
+                  ? cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(lp)) : 0.0;
+              lp += typed_here;
+              placed += typed_here;
+              picked += typed_here;
+              if (!typo_unconfirmed) { lp += lm.learned; picked += lm.learned; }
               score += lm.reading;
             } else {
             if (entry->commit_count > 0 && o.t9_ngram_user_weight_ > 0 && !typo_unconfirmed) {
@@ -1016,7 +1239,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // Keyboard-neighbour corrections (26-key touch typing): the word model scores a corrected
           // word as if it had been typed, so charge it t9/correction_penalty (nine keys: only with 九键打字时纠错 on).
           const bool entry_corrected = !corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())];
-          if (entry_corrected) score += o.t9_correction_penalty_;
+          // With a touch point the key in the middle of which the finger came down costs as before, one on whose border
+          // it did costs less by what the point says.
+          if (entry_corrected)
+            score += std::min(0.0, o.t9_correction_penalty_ + 4.605170185988091) -
+                     corrected_cost[static_cast<size_t>(&entry - end.second.data())];
           // t9/fuzzy_initial_penalty: a word reached only through a fuzzy initial (T9FuzzyInitials) pays for each.
           if (!fuzzy_initials.empty()) {
             const int fuzzy = fuzzy_initials[static_cast<size_t>(&entry - end.second.data())];
@@ -1062,26 +1289,50 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           line->lm_id = lm_id;
           line->lm_prev = lm_prev;
           line->text = previous->text + entry->text;
-          if (line->end == total) line->prior = T9WholeTextPrior(o.t9_gram_db_, line->text);
+          if (line->end == total) line->prior = T9WholeTextPrior(o.t9_gram_db_.get(), line->text);
           line->code = previous->code;
           line->code.insert(line->code.end(), entry->code.begin(), entry->code.end());
           line->score = score;
+          line->placed = placed;
+          line->picked = picked;
           line->corrected = line_corrected;
+          line->unsupported_slip = previous->unsupported_slip ||
+              (entry_corrected && corrected_cost[static_cast<size_t>(&entry - end.second.data())] > kBorderCost);
           auto duplicate = std::find_if(target.begin(), target.end(), [&](const auto& other) {
             return line->text == other->text && line->code == other->code;
           });
           if (duplicate != target.end()) {
+            // The same text and spelling through other words. Which words stand for it: the better line's, or, for
+            // the sentences built for the letter layouts after a pause (cuts_as_new), the words of the line that is
+            // better with nothing picked. Those sentences are weighed again by their words (T9RescoreSentences: a
+            // dictionary phrase the word model lacks counts whole, Rime's weight pays for every word), and with his
+            // words in the pool a text was cut through them where a new user's line goes through one phrase of the
+            // dictionary (a five-character phrase cut into a word of three and one of two he had picked): the same
+            // text came out e^4 less likely there and a sentence a new user gets first could not lead after
+            // learning. Picks say which text was meant, not how it is cut; the score of the text keeps them.
+            const an<T9Line> other = *duplicate;
+            const bool uncorrected = !line->corrected && !other->corrected;
+            const bool leads = better(line, other);
+            const double free = line->score - line->picked, other_free = other->score - other->picked;
+            const bool words = cuts_as_new && uncorrected && free != other_free ? free > other_free : leads;
             // A segmentation through a correction is not another way to have typed the text: it does not add to it.
-            if (o.t9_ngram_ && o.t9_ngram_merge_segmentations_ && !line->corrected && !(*duplicate)->corrected) {
-              // The same text and spelling through other words: P(text) sums its segmentations.
-              // The better segmentation keeps its words as the history of what follows; lines
-              // ending here have not been extended yet.
-              const double a = line->score, b = (*duplicate)->score;
-              if (!better(line, *duplicate)) line = *duplicate;
+            if (o.t9_ngram_ && o.t9_ngram_merge_segmentations_ && uncorrected) {
+              // P(text) sums its segmentations. The words that stand are the history of what follows; lines ending
+              // here have not been extended yet.
+              const double a = line->score, b = other->score;
+              if (!words) line = other;
               target.erase(duplicate);
-              line->score = std::max(a, b) + std::log1p(std::exp(-std::fabs(a - b)));
+              const double sum = std::max(a, b) + std::log1p(std::exp(-std::fabs(a - b)));
+              line->picked += sum - line->score;
+              line->score = sum;
             } else {
-              if (!better(line, *duplicate)) continue;
+              if (!leads && !words) continue;
+              if (leads != words) {
+                const double score = std::max(line->score, other->score);
+                if (!words) line = other;
+                line->picked += score - line->score;
+                line->score = score;
+              }
               target.erase(duplicate);
             }
           }
@@ -1271,6 +1522,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     final.emplace_back(rank, line);
   }
   std::stable_sort(final.begin(), final.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+  // Lines read through a tap near a border (cyime_touch_border) are set aside: every rule below, and the sentence
+  // model, order the others as if there were none. restore() weighs them against the one that leads.
+  vector<std::pair<double, an<T9Line>>> border_lines;
+  if (correction_quota) {
+    const auto border = [](const auto& ranked) { return ranked.second->corrected && !ranked.second->unsupported_slip; };
+    for (const auto& ranked : final)
+      if (border(ranked) && border_lines.size() < kCorrectedSentences) border_lines.push_back(ranked);
+    if (border_lines.size() < final.size() && !std::all_of(final.begin(), final.end(), border))
+      final.erase(std::remove_if(final.begin(), final.end(), border), final.end());
+    else
+      border_lines.clear();
+  }
   // One word typed as the whole input (t9/whole_word_weight_margin): the word model scores it as a sentence start,
   // where 事后 (often as 事 + 后) is likelier than 时候 and 王子 than 样子, though the dictionary has 时候 ten times
   // more often. When the first sentence reads as a dictionary word of the whole input and another dictionary word of
@@ -1298,8 +1561,69 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         if (entry->text == top->text) { if (!shown || entry->weight > shown->weight) shown = entry; }
         else if (!best || entry->weight > best->weight) best = entry;
       }
+    // Like for like. The dictionary's weights are compared when the first sentence is one word of the model. One
+    // the model reads as several words (打一次: a dictionary entry, a rare one, read as 打 + 一次) is no rarer than
+    // those words in a row, so there the model's own frequencies are compared: the words in a row against the other
+    // word. 329424 gave 大宅 first because only the rare entry was looked at
+    // (2026-12-21); the model has 打 一次 3.5 times as often as 大宅. Host replay of the 12,000 most frequent
+    // words of two to four characters, one for each key string: the first choice of 5 changes (可以使 可以是, 我好想 我好像,
+    // 冰的 爱你的), none of them among the first 5,000.
+    bool other_first = shown && best && best->weight - shown->weight > o.t9_whole_word_weight_margin_;
+    if (other_first && o.t9_ngram_) {
+      const auto& first = lm_entry_of(shown);
+      const auto& other = lm_entry_of(best);
+      if (first.parts.size() > 1 && other.id != ::T9NgramModel::kUnseen &&
+          std::none_of(first.parts.begin(), first.parts.end(),
+                       [](int32_t part) { return part == ::T9NgramModel::kUnseen; })) {
+        double follow = 0;
+        for (size_t k = 1; k < first.parts.size(); ++k)
+          follow += o.t9_ngram_->LogProb(first.parts[k - 1], first.parts[k]);
+        // The words in a row keep the place only when the model clearly prefers them, in the middle of a text and at
+        // the start of one. Asked for less than that, 968968 gave 哟哟 for 又有, 2496 哎哟 for 比我 and 336243 的那个
+        // for 分别 (2026-12-22): near ties of the model against a dictionary weight several times higher.
+        constexpr double kClearly = 0.5;
+        other_first = false;
+        for (const bool sentence_start : {false, true})
+          if (o.t9_ngram_->Start(other.id, sentence_start) + kClearly >
+              o.t9_ngram_->Start(first.parts.front(), sentence_start) + follow)
+            other_first = true;
+      }
+    }
+    // The model's own score of the other word at this place, for the two rules below. A text committed before the
+    // input counts, as it does in the score of the first sentence: 我 + 家在 keeps its place over 加载.
+    auto model_score = [&](const an<DictEntry>& entry) {
+      const auto& word = lm_entry_of(entry);
+      if (word.id == ::T9NgramModel::kUnseen) return -std::numeric_limits<double>::infinity();
+      const auto& root = states.at(0).front();
+      return word.reading + (root->lm_id == ::T9NgramModel::kUnseen
+          ? o.t9_ngram_->Start(word.id, o.t9_ngram_sentence_start_)
+          : o.t9_ngram_->LogProb3(root->lm_prev, root->lm_id, word.id));
+    };
+    const bool one_word = top->previous && !top->previous->entry;
+    if (!other_first && o.t9_ngram_ && best && T9ReadsUncorrected(syllables, best->code, 0, 0, total)) {
+      if (one_word && shown && o.t9_whole_word_sum_margin_ > 0 && best->weight > shown->weight &&
+          lm_entry_of(shown).id != ::T9NgramModel::kUnseen) {
+        // Both are words of the model and the dictionary's lead is smaller than the margin above: the two estimates
+        // count alike (t9/whole_word_sum_margin). 长大 led 想法, 放大 方法 and 骑车 汽车 although the dictionary has the
+        // latter up to e times more often and the model has them nearly even.
+        other_first = best->weight - shown->weight + model_score(best) - top->score > o.t9_whole_word_sum_margin_;
+      } else if (top->previous && top->previous->entry && o.t9_whole_word_pieces_margin_ > 0 && whole &&
+                 std::none_of(whole->begin(), whole->end(),
+                              [&](const an<DictEntry>& entry) { return entry->text == top->text; })) {
+        // The first sentence is no word at all, only shorter ones put together (赵+丽 for 着急, 可+莉 for 科技, 昕+昕
+        // for 信心: names from the model's texts), and the model hardly prefers them to a word that the dictionary has
+        // many times more often than the model has the pieces: that word comes first (t9/whole_word_pieces_margin).
+        // The more the model prefers the pieces, the more the dictionary has to say, and more again where one of them
+        // is a longer word: 周边 + 有 is what people type, 帽子 + 的 (for 满意的) hardly ever.
+        constexpr double kModelWeight = 1.5, kLongerPiece = 2.5;
+        double margin = o.t9_whole_word_pieces_margin_ + kModelWeight * std::max(0.0, top->score - model_score(best));
+        for (auto line = top; line && line->entry; line = line->previous)
+          if (utf8::distance(line->entry->text.begin(), line->entry->text.end()) > 1) { margin += kLongerPiece; break; }
+        other_first = best->weight - top->score > margin;
+      }
+    }
     // The beam seldom keeps 时候 itself (its places at the end go to likelier pairs such as 是 后): the line is made here.
-    if (shown && best && best->weight - shown->weight > o.t9_whole_word_weight_margin_) {
+    if (other_first) {
       auto line = New<T9Line>();
       line->previous = states.at(0).front();
       line->entry = best;
@@ -1307,7 +1631,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       line->end = total;
       line->text = best->text;
       line->code = best->code;
-      line->prior = T9WholeTextPrior(o.t9_gram_db_, line->text);
+      line->prior = T9WholeTextPrior(o.t9_gram_db_.get(), line->text);
       line->lm_prev = o.t9_ngram_ && o.t9_ngram_sentence_start_ ? o.t9_ngram_->Bos() : ::T9NgramModel::kUnseen;
       if (o.t9_ngram_) line->lm_id = lm_entry_of(best).id;
       // Just above the first sentence: equal weights are ordered by the gram prior, which kept 事后 first.
@@ -1398,7 +1722,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         double picks = 0;
         for (const auto& entry : learned)
           if (entry->text == ranked.second->text && entry->code == ranked.second->code && spelled_word(entry))
-            picks = std::max(picks, entry->evidence);
+            picks = std::max(picks, entry->choices);  // the choices made on these keys (learned_evidence.h, 5.)
         if (!(picks > 0)) continue;
         ranked.first = cyime::LearnedKeysScore(ranked.first, picks, keys_sum, o.t9_learned_code_prior_);
         moved = true;
@@ -1423,6 +1747,85 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       }
       std::stable_sort(final.begin(), final.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
       if (final.front().second.get() != model_top) displaced_line = model_top;
+    }
+  }
+  // Nine keys, which word leads after the text before it (learned_context.h, Leads; 2026-12-22). The letter layouts
+  // ask this in the menu (PreferInContext); nine keys' lines are sentences there, so until now a place counted here
+  // only through LearnedContext::Bonus in the beam: the user's share among everything typed at the place, measured
+  // from the model's probability of the word. That is the rule for a word against the other ways to cut a sentence.
+  // Between two words of the same keys it lifts the word the model finds rarer the most, whichever was typed there
+  // more, it is weak by design (priors of 300 and 1000 choices), and the sentence model, which knows nothing of what
+  // the user typed, ranks the lines again after it. Tablet, 1.16.14: 9443 taught 资格 thirty times and 一个 back; one
+  // more pick of 资格 after 一个, and after 一个 资格 led from then on, with 一个 picked there three times as often
+  // (the keys' own counts were level and the bonus decided); 权力 picked after 这个 in two sentences led the third in
+  // the beam by 0.4 and the sentence model put 权利 back. Now the place decides as on the letter layouts. The lines
+  // that are the first line with one word changed for another word of the same keys are that word's alternatives:
+  // each has its share among them by the lines' scores without what places added, the choices made after the
+  // characters before the word are added (kMenuPriorTwo, kMenuPriorOne), and the line with the most leads (a word
+  // that reads all the keys is the case of one word). Only the leader moves; where it is not the line the scores
+  // alone put first among these, the sentence model does not take the first place back (T9Path::pinned; a line
+  // moved up counts as a learned word that displaced the model's line, as above); where nothing was typed after
+  // these characters nothing changes.
+  bool place_led = false;
+  if (learned_context && final.size() > 1 && is_numeric_input(input)) {
+    const auto as_typed = [&](const T9Line& line) {
+      return !line.corrected && line.matched_length + 1e-9 >= static_cast<double>(total);
+    };
+    // The words of a line, the last one first: each is the line that ends with it.
+    const auto words_of = [](const T9Line& line) {
+      vector<const T9Line*> words;
+      for (const T9Line* at = &line; at && at->entry; at = at->previous.get()) words.push_back(at);
+      return words;
+    };
+    const auto first = words_of(*final.front().second);
+    if (!first.empty() && as_typed(*final.front().second)) {
+      const size_t none = first.size();
+      vector<vector<size_t>> others(first.size());  // by the word changed: the lines that change it
+      for (size_t i = 1; i < std::min<size_t>(16, final.size()); ++i) {
+        if (!as_typed(*final[i].second)) continue;
+        const auto words = words_of(*final[i].second);
+        if (words.size() != first.size()) continue;
+        size_t changed = none;
+        bool same = true;
+        for (size_t k = 0; k < words.size() && same; ++k) {
+          if (words[k]->end != first[k]->end) same = false;
+          else if (words[k]->entry->text == first[k]->entry->text) continue;
+          else if (changed != none) same = false;
+          else changed = k;
+        }
+        if (same && changed != none) others[changed].push_back(i);
+      }
+      for (size_t k = first.size(); k-- > 0;) {
+        if (others[k].empty() || !first[k]->previous) continue;
+        const auto where = learned_context->At(learned_before + first[k]->previous->text);
+        if (!where) continue;
+        vector<size_t> at{0};
+        vector<string> words{first[k]->entry->text};
+        vector<double> shares{1.0};
+        const double top = final.front().first - final.front().second->placed;
+        for (const size_t i : others[k]) {
+          at.push_back(i);
+          words.push_back(words_of(*final[i].second)[k]->entry->text);
+          shares.push_back(std::exp(final[i].first - final[i].second->placed - top));
+        }
+        // Which line the scores alone put first among these. For Leads the first line's share is not below any
+        // other's: a word never loses by what was typed here (as Bonus), so a line that leads through its place is
+        // level with the one it passed and the choices made here among these words decide.
+        const size_t model = std::max_element(shares.begin(), shares.end()) - shares.begin();
+        double sum = 0;
+        for (auto& share : shares) sum += share = std::min(share, 1.0);
+        for (auto& share : shares) share /= sum;
+        const size_t leads = cyime::LearnedContext::Leads(where, words, shares);
+        if (!leads && !model) continue;  // the scores alone and the choices made here agree on the first line
+        // The choices made here decided between these lines, or the first line led by them against the scores.
+        place_led = true;
+        if (const size_t winner = at[leads]) {
+          displaced_line = final.front().second.get();
+          final[winner].first = final.front().first + 1e-6;
+          std::rotate(final.begin(), final.begin() + winner, final.begin() + winner + 1);
+        }
+        break;
+      }
     }
   }
   // Both the beam's user probability and the whole-input bonus can put a
@@ -1574,7 +1977,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   double coverage = 0;
   for (const auto& ranked : final)
     coverage = std::max(coverage, std::min(1.0, ranked.second->matched_length / total));
-  for (const auto& [rank, line] : final) {
+  auto add_path = [&](double rank, const an<T9Line>& line, bool border) {
     auto sentence = New<Sentence>(q.translator->language());
     vector<an<T9Line>> components;
     for (auto cursor = line; cursor && cursor->entry; cursor = cursor->previous)
@@ -1591,16 +1994,23 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // readings. Cache this with the path so an idle refresh has the same set.
     const size_t min_kv_syl = static_cast<size_t>(std::max(4, o.t9_sentence_min_syllables_));
     const bool kv_eligible = kv && o.t9_joint_ && !displaced_line && !learned_whole.count(total) &&
-        total == input.size() && is_numeric_input(input) && !line->corrected &&
+        total == input.size() && is_numeric_input(input) && !line->unsupported_slip &&
         line->matched_length + 1e-9 >= total &&
         line->code.size() >= min_kv_syl && line->code.size() <= 36 &&
         (line->code.size() >= 5 || components.size() >= 2) &&
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {
           return (!evidence && part->entry->commit_count > 0) || part->entry->IsPredictiveMatch();
         });
-    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible});
+    const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
+        ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
+    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, border, end});
+    paths.back().pinned = place_led && !border && line == final.front().second;
+  };
+  for (const auto& [rank, line] : final) {
+    add_path(rank, line, false);
     if (paths.size() >= effective_result_budget) break;
   }
+  for (const auto& [rank, line] : border_lines) add_path(rank, line, true);
   restore(paths);
   if (cache) {
     size_t bytes = paths.capacity() * sizeof(T9Path);

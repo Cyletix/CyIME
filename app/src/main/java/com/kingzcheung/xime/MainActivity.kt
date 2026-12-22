@@ -366,8 +366,14 @@ class MainActivity : ComponentActivity() {
     }
     
     private fun importSchema(uri: android.net.Uri) {
+        // 大文件（语法模型四百来兆）要读好一会儿，先说一声在导入（#1249）；小文件一眨眼就有结果，不多弹。
+        val slow = prewarmScope.launch(Dispatchers.Main) {
+            kotlinx.coroutines.delay(1500)
+            com.kingzcheung.xime.ui.i18n.UiToast.makeText(this@MainActivity, "正在导入，文件大的话要等一会儿", Toast.LENGTH_LONG).show()
+        }
         prewarmScope.launch {
-            when (val result = ImportManager.import(this@MainActivity, uri, fromOtherApp = true)) {
+            val imported = try { ImportManager.import(this@MainActivity, uri, fromOtherApp = true) } finally { slow.cancel() }
+            when (val result = imported) {
                 is ImportManager.ImportResult.Content -> {
                     launch(Dispatchers.Main) {
                         // 同名文件确认在「已安装的方案」页；装好的方案由 ImportManager 自动应用（#340）。

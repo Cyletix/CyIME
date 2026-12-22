@@ -706,9 +706,15 @@ private fun CandidatePageItem(
     val keyDown by interactionSource.collectIsPressedAsState()
     val isPressed = LocalKeyboardInputPreferences.current.keyHighlightEnabled && keyDown
     val currentLongClick by rememberUpdatedState(onLongClick)
+    val currentClick by rememberUpdatedState(onClick)
+    val candidateSpeech = LocalCandidateSpeech.current
 
     Box(
         modifier = modifier.then(gamepadTarget(GamepadTargetKind.CANDIDATE))
+            .then(if (candidateSpeech == null) Modifier else Modifier.semantics(mergeDescendants = true) {
+                role = Role.Button
+                onClick { currentClick(); true }
+            })
             .clip(RoundedCornerShape(6.dp))
             .background(if (isPressed) textColor.copy(alpha = 0.12f) else Color.Transparent)
             // 鼠标右键 = 长按，见 secondaryClick。
@@ -722,8 +728,11 @@ private fun CandidatePageItem(
             .padding(horizontal = 4.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
+        // 单字读屏时念「张，紧张的张」，见 CandidateSpeech；写在字自己身上，读屏才不会把字再念一遍。
+        val spoken = candidateSpeech?.invoke(entry.text)?.let { if (displayComment.isBlank()) it else "$it，$displayComment" }
         BasicText(
             text = annotated,
+            modifier = if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken },
             style = TextStyle(fontWeight = FontWeight.Normal, lineHeight = 25.sp,
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)).withInputTextLocale(),
         )
@@ -1016,10 +1025,10 @@ private fun CandidatePagingButton(
         BoxWithConstraints(modifier.semantics(mergeDescendants = true) { if (!enabled) disabled() }) {
             val padding = scaledKeyVisualPadding()
             val capHeight = (maxHeight - padding.calculateTopPadding() - padding.calculateBottomPadding()).coerceAtLeast(0.dp)
-            val radius = minOf(14.dp * keyContentScale(maxWidth.value, capHeight.value), minOf(maxWidth, capHeight) * .3f)
             val iconSize = keyIconSizeDp(maxWidth.value, capHeight.value, 20f).dp
             RailKey(onClick, keyBg, foreground, Modifier.fillMaxSize(), enabled,
-                cornerRadius = radius, visualPadding = padding) {
+                // 和同一栏的退格、确认键同一个圆角（#831）。
+                cornerRadius = LocalKeyCornerRadius.current, visualPadding = padding) {
                 Icon(if (previous) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                     contentDescription = if (previous) "上一页" else "下一页",
                     tint = foreground.copy(alpha = if (enabled) 1f else .3f),

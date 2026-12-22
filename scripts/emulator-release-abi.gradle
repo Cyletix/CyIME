@@ -1,0 +1,11 @@
+// Release build for the x86_64 emulator only (P0 门禁的模拟器替代检查); never delivered.
+gradle.beforeProject { p ->
+    if (p.path == ':app') p.afterEvaluate {
+        p.android.defaultConfig.ndk.abiFilters.clear()
+        p.android.defaultConfig.externalNativeBuild.cmake.abiFilters.clear()
+        p.android.defaultConfig.externalNativeBuild.cmake.abiFilters.add('x86_64')
+        p.android.splits.abi.reset()
+        p.android.splits.abi.include('x86_64')
+        p.android.splits.abi.universalApk = false
+    }
+}

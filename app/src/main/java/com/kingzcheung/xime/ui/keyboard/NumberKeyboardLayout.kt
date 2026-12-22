@@ -407,6 +407,7 @@ private fun NumberSymbolKey(
         modifier = modifier.then(gamepadTarget(GamepadTargetKind.RAIL))
             .background(if (isPressed) frostedKeyColor(backgroundColor, textColor, frostedGlass,
                 legacyStateColor = backgroundColor.copy(alpha = 0.7f), pressed = true) else Color.Transparent)
+            .screenReaderKey(text) { currentOnPress?.invoke(); currentOnClick(); currentOnRelease?.invoke() }
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     keyDown = true

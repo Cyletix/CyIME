@@ -20,7 +20,7 @@ fun chineseSha(file: File): String {
 }
 /** cyime_english.dict.yaml: english.txt frequency order, rime-ice spellings for the rest (see the call site). */
 fun cyimeEnglishWords(englishTxt: List<String>, rimeIceLines: List<String>, contractionLines: List<String>,
-                      extraWords: List<String> = emptyList()): String {
+                      extraWords: List<String> = emptyList(), everydayWords: List<Pair<String, Int>> = emptyList()): String {
     val wordPattern = Regex("[A-Za-z][A-Za-z']*")
     val literal = mutableListOf<String>()
     var body = false
@@ -52,6 +52,12 @@ fun cyimeEnglishWords(englishTxt: List<String>, rimeIceLines: List<String>, cont
     val contractions = contractionLines.filter { it.isNotBlank() && !it.startsWith("#") }.map { it.trim().split(Regex("\\s+")) }
         .filter { it.size >= 2 }.associate { it[0] to (it[1] to it.getOrNull(2)?.toIntOrNull()) }
     fun contraction(form: String) = if (form.startsWith("i'")) "I" + form.drop(1) else form
+    fun spelling(lower: String) = when {
+        lower == "i" -> "I"
+        lower in spelled -> lower
+        else -> listOf(lower.replaceFirstChar { it.uppercaseChar() }, lower.uppercase(java.util.Locale.ROOT))
+            .firstOrNull { it in spelled } ?: lower
+    }
     val words = englishTxt.map { it.trim() }.filter { wordPattern.matches(it) }
     val ranked = words.mapTo(mutableSetOf()) { it.lowercase(java.util.Locale.ROOT) }
     for ((plain, entry) in contractions) {
@@ -66,14 +72,10 @@ fun cyimeEnglishWords(englishTxt: List<String>, rimeIceLines: List<String>, cont
             else add(contraction(form), weight)
             return@forEach
         }
-        val text = when {
-            lower == "i" -> "I"
-            lower in spelled -> lower
-            else -> listOf(lower.replaceFirstChar { it.uppercaseChar() }, lower.uppercase(java.util.Locale.ROOT))
-                .firstOrNull { it in spelled } ?: lower
-        }
-        add(text, weight)
+        add(spelling(lower), weight)
     }
+    // Everyday words english.txt lacks (goodbye, embarrassed) take the rank english_completion_words.txt gives them.
+    everydayWords.forEach { (word, rank) -> if (word !in ranked) add(spelling(word), maxOf(1, 10000 - rank)) }
     literal.forEach { add(it, 1) }
     // Letters-only words of data/cyime_mixed_words.tsv (PPT, CyIME), as spelled there.
     extraWords.forEach { add(it, 1) }
@@ -104,6 +106,9 @@ val prepareChineseDictionaries by tasks.registering {
     // cn_en 没有的混合词（AI漫剧、PPT、PDF），2026-11-13。
     val extraMixedWords = file("data/cyime_mixed_words.tsv")
     inputs.file(extraMixedWords)
+    // english.txt 没有的日常词（#774）。
+    val everydayEnglish = file("src/main/assets/english_completion_words.txt")
+    inputs.file(everydayEnglish)
     // 中文里的英文词有多常用（2026-12-04），见 cyime_english_weights.txt。
     val englishChatMl = file("data/cyime_english_chat_ml.tsv")
     inputs.file(englishChatMl)
@@ -141,6 +146,9 @@ val prepareChineseDictionaries by tasks.registering {
     // 游戏名、网络流行语（tools/dictionaries/new_words.py 生成，和 cyime_domain_terms.tsv 一样只往上提）。
     val newWords = file("data/cyime_new_words.tsv")
     inputs.file(newWords)
+    // 雾凇删掉或压到最低的地名（金华、常州）和另一种写法（其它、作出），tools/dictionaries/restored_words.py 生成，同样只往上提。
+    val restoredWords = file("data/cyime_restored_words.tsv")
+    inputs.file(restoredWords)
     // 口语「动作 + 时长/动量/结果」短语（讲半天、骂一下、问了一下），词典里没有，逐字拼会出 将半天。同样只往上提，选法见文件头。
     val spokenPhrases = file("data/cyime_spoken_phrases.tsv")
     inputs.file(spokenPhrases)
@@ -185,6 +193,9 @@ val prepareChineseDictionaries by tasks.registering {
     // Unicode 表情使用频率（2019 排名，分档）：候选里只出常用表情，见下面 cyime_emoji.txt。
     val emojiFrequency = file("data/emoji_frequency_unicode.tsv")
     inputs.file(emojiFrequency)
+    // 频率表之后的新表情里，按同类算常用的（🥹 🥺 🫡 🫶），见文件头。
+    val emojiNewer = file("data/emoji_newer_common.txt")
+    inputs.file(emojiNewer)
     // 表情的常用叫法（黑脸 🌚、滑稽 🌚），和表情面板搜索共用。
     val emojiColloquial = file("data/emoji_colloquial_zh.tsv")
     inputs.file(emojiColloquial)
@@ -247,7 +258,8 @@ val prepareChineseDictionaries by tasks.registering {
         // 候选里只出常用表情（12-16 Cyletix：打 xuanfu 第三个出 🕴「不常用的全滚蛋」）。雾凇表按表情的名字配词（悬浮 🕴、
         // 浮在地面上的西装男 🕴），不管这个表情有没有人用。按 Unicode 公开的表情使用频率（data/emoji_frequency_unicode.tsv）
         // 统一定门槛，不逐个删：只留第 0–10 档（中位数以上，至少是 😂 的 1/2048）；频率表里没有的（档位太低只列了样本的、
-        // 2017 年以后的新表情）没有常用的证据，也不出。肤色、性别、男女职业算同一个表情（频率表就是这么合并的）。
+        // 2017 年以后的新表情）没有常用的证据，也不出；其中同类全都常用的脸、爱心、手势除外（data/emoji_newer_common.txt，
+        // #1189：委屈、求求、好热、敬礼都不跟表情了），只补给没有别的常用表情的词。肤色、性别、男女职业算同一个表情（频率表就是这么合并的）。
         // 一个词的表情全被筛掉，这个词就不跟表情。
         val usageGroup = HashMap<String, Int>()
         emojiFrequency.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
@@ -265,13 +277,19 @@ val prepareChineseDictionaries by tasks.registering {
                 neutral.replace("\uD83E\uDDD1", "\uD83D\uDC69")).firstNotNullOfOrNull { usageGroup[it] }
         }
         fun isCommon(emoji: String) = usage(emoji)?.let { it <= 10 } == true
+        val newer = emojiNewer.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.replace("\uFE0F", "") }.toSet()
+        check(newer.size == 28 && newer.none { usage(it) != null }) { "Newer emoji list and frequency table overlap" }
+        var newerRows = 0
         val candidateEmoji = LinkedHashMap<String, List<String>>()
         emojiTable.readLines().forEach { line ->
             val tab = line.indexOf('\t')
             if (tab < 0) return@forEach
             val common = line.substring(tab + 1).split(' ').drop(1).filter(::isCommon)
             if (common.isNotEmpty()) candidateEmoji[line.substring(0, tab)] = common
+            else line.substring(tab + 1).split(' ').drop(1).filter { it.replace("\uFE0F", "") in newer }
+                .takeIf { it.isNotEmpty() }?.let { candidateEmoji[line.substring(0, tab)] = it; newerRows++ }
         }
+        check(newerRows in 100..200) { "Newer emoji rows changed: $newerRows" }
         // 常用叫法（12-17 群友要打「黑脸」出 🌚；雾凇表只把 🌚 挂在 新月、朔月 后面）：这个叫法的表情排在这个词最前面，
         // 照样过使用频率门槛。
         emojiColloquial.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
@@ -319,7 +337,7 @@ val prepareChineseDictionaries by tasks.registering {
         // rate the IME's own words near zero (上屏 43, 出词 11), so 只输入声母 came out 只输入圣母 and 每个键
         // 每个见. Raise the existing rime-ice entries here; missing ones are added to cyime_terms below.
         // The user's must-pass words (app/data/cyime_user_fixes.tsv) use the same floor, one code each.
-        val domainFloors = (domainTerms.readLines() + userFixes.readLines() + newWords.readLines() + spokenPhrases.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }
+        val domainFloors = (restoredWords.readLines() + domainTerms.readLines() + userFixes.readLines() + newWords.readLines() + spokenPhrases.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.split('\t') }.associate { (it[0] + "\t" + it[1]) to it[2].toInt() }.toMutableMap()
         // Sentence pattern verb + 完了/好了 + 吗/没 (user 2026-10-30: 测完了吗 came out 测验了吗 on nine-key): these
         // phrases sat near 200, below 洗澡了吗 and 吃药了吗 on the same keys; each one present gets at least 1000
@@ -503,6 +521,20 @@ val prepareChineseDictionaries by tasks.registering {
 
             return M
         """.trimIndent())
+        // Everyday words neither rime-ice list has (embarrassed, pizzas, pretending: 2,600 of them) join the full
+        // list, so 26 键 offers them like any other word and 九键/14 键 index them below at the lowest weight. Five
+        // letters and more: with four, hens and womb came before 很少 and 我们不 typed by initials. Words upstream
+        // comments out (# mama) stay out.
+        val everydayWords = everydayEnglish.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.trim().split(' ') }.map { it[0] to it[1].toInt() }
+        run {
+            val en = File(root, "en_dicts/en.dict.yaml")
+            val known = listOf("en_ext", "en").flatMap { File(root, "en_dicts/$it.dict.yaml").readLines() }
+                .map { it.removePrefix("#").substringBefore('\t').trim().lowercase(java.util.Locale.ROOT) }.toSet()
+            val rows = everydayWords.map { it.first }.filter { w -> w.length >= 5 && w.all { it in 'a'..'z' } && w !in known }
+            check(rows.size > 2000) { "english_completion_words.txt no longer adds words to en.dict.yaml" }
+            en.appendText((if (en.readText().endsWith("\n")) "" else "\n") + rows.joinToString("\n", postfix = "\n") { "$it\t$it" })
+        }
         // Re-index the pinned English word sources; never lowercase the displayed text.
         // Exact whole-word digits only: no abbreviation/completion collisions with Chinese.
         // Words of the bundled frequency-ordered english.txt, upstream's curated internet/brand list and
@@ -685,8 +717,12 @@ val prepareChineseDictionaries by tasks.registering {
             if (code != code.lowercase(java.util.Locale.ROOT) || text.none { it in 'A'..'Z' } ||
                 (!acronym && text.none { Character.isIdeographic(it.code) })) return@mapNotNull null
             // Only words that start with capitals, each capital at the start of its syllable (B站 = Bzhan, AI漫剧 =
-            // AIman ju): nine keys share this dictionary, and such a syllable has no spelling in digits or a digit
-            // prefix, so nine-key lookups never reach it. 维生素C (wei sheng suC) or 阿Q精神 (a Qjing shen) would
+            // AIman ju): nine keys share this dictionary. Until 2026-12-21 such a syllable had no spelling in digits,
+            // so nine-key lookups never reached it; since then t9_pinyin.schema.yaml spells the common words'
+            // syllables of capitals followed by pinyin as the keys of their lowercase letters (Bzhan = 29426), so B站
+            // joins nine-key sentences too (待办 A146; the list is checked below, where "common" is computed), while
+            // a syllable of capitals alone (PPT) stays without digits there.
+            // 维生素C (wei sheng suC) or 阿Q精神 (a Qjing shen) would
             // hang under wei/a, and 维C (weiC, nine keys 934C) completes 934: both lengthened every nine-key lookup
             // (table_edges +0.69%). They stay whole words in cyime_cn_en, typed on their own as before.
             capitalSyllables(text, code)?.takeIf { s ->
@@ -747,6 +783,24 @@ val prepareChineseDictionaries by tasks.registering {
             check((weights["ok"] ?: 0) >= common && (weights["b站"] ?: 0) >= common && (weights["meeting"] ?: common) < common) {
                 "English chat weights rescaled: ok ${weights["ok"]}, B站 ${weights["b站"]}, meeting ${weights["meeting"]}, common $common"
             }
+            // Nine keys spell the syllables of common mixed words only (2026-12-21, 待办 A146「B站过来的 也打不出来」):
+            // capitals followed by pinyin (Bzhan, Txu, Cpan) of a word at least as common as above. Each spelling is
+            // looked up on every nine-key press (host replay, 1823 keys: all 258 syllables table_edges +13.4%, the
+            // common 139 +8.6%), and 他 12-04 asked that uncommon mixed words be held back. The rule is one line of
+            // assets/rime_chinese/t9_pinyin.schema.yaml, which ships as written, so it is compared here.
+            val nineKeySyllables = sentenceMixedWords.flatMap { row ->
+                val (text, code, _) = row.split('\t')
+                if ((weights[text.lowercase(java.util.Locale.ROOT)] ?: 0L) < common) emptyList()
+                else code.split(' ').filter { it.matches(Regex("[A-Z]+[a-z]+")) }
+            }.toSortedSet()
+            val nineKeyRule = "    - derive/^(" + nineKeySyllables.joinToString("|") + ")\$/\\L\$1/"
+            check(nineKeySyllables.contains("Bzhan") && nineKeySyllables.size in 50..400) {
+                "Common mixed syllables for nine keys missing: ${nineKeySyllables.size}"
+            }
+            check(file("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readLines().contains(nineKeyRule)) {
+                "t9_pinyin.schema.yaml: the nine-key spelling of common mixed words differs from the dictionary. " +
+                    "Replace its derive line that lists Bzhan with:\n$nineKeyRule"
+            }
             File(root, "cyime_english_weights.txt").writeText(
                 "# 中文里英文词、中英混合词有多常用（和雾凇中文词同一把尺子），由 prepareChineseDictionaries 生成。\n" +
                 "#! common\t$common\n" + weights.entries.joinToString("\n", postfix = "\n") { it.key + "\t" + it.value })
@@ -769,7 +823,7 @@ val prepareChineseDictionaries by tasks.registering {
             file("src/main/assets/english.txt").readLines(),
             listOf("en_ext", "en").flatMap { File(root, "en_dicts/$it.dict.yaml").readLines() },
             file("src/main/assets/english_contractions.txt").readLines(),
-            extraMixed.map { it[0] }.filter { w -> w.all { it in 'A'..'Z' || it in 'a'..'z' } }))
+            extraMixed.map { it[0] }.filter { w -> w.all { it in 'A'..'Z' || it in 'a'..'z' } }, everydayWords))
 
         // Same engine, dictionary and options as Chinese26; only the keyboard arrangement differs.
         // A sentence-final particle (吧, 呗, 呢…, app/data/sentence_final_particles.txt) is penalised as the first
@@ -836,6 +890,33 @@ val prepareChineseDictionaries by tasks.registering {
                 it.replace(q, "\n  initial_quality: 2.2\n  comment_format:\n    - xform/^.+\$//\n") }
             .replace("\ntranslator:\n",
             "\ntranslator:\n  enable_correction: true\n  cyime_neighbor_correction: true\n" +
+            // One letter pressed five times or more is one character as often (hhhhh 哈哈哈哈哈, #1246). Longer runs were pieced
+            // together from words (hhhhhhhhhhhh 红红火火恍恍惚惚红红火火). Made from the public LCCC chat counts and
+            // the dictionary's weights by tools/ime_lab/repeated_letters.py; a letter without a row keeps the sentence.
+            "  cyime_repeated_letters:\n" +
+            "    a: 啊 a\n" +
+            "    b: 不 bu 叭 ba 别 bie 棒 bang\n" +
+            "    c: 吃 chi 猜 cai 冲 chong 蹭 ceng\n" +
+            "    d: 等 deng 对 dui 嘟 du 当 dang\n" +
+            "    e: 呃 e 鹅 e 额 e 饿 e\n" +
+            "    f: 烦 fan 发 fa 飞 fei\n" +
+            "    g: 给 gei 呱 gua 嘎 ga 过 guo\n" +
+            "    h: 哈 ha 嘿 hei 好 hao 呵 he\n" +
+            "    j: 啾 jiu 姐 jie 急 ji 剪 jian\n" +
+            "    k: 快 kuai 咳 ke 咔 ka 看 kan\n" +
+            "    l: 啦 la 来 lai 略 lve 六 liu\n" +
+            "    m: 喵 miao 某 mou 没 mei 美 mei\n" +
+            "    n: 你 ni 那 na 哪 na 呐 na\n" +
+            "    o: 哦 o 噢 o\n" +
+            "    p: 砰 peng 呸 pei 拍 pai 噗 pu\n" +
+            "    q: 去 qu 钱 qian 前 qian 亲 qin\n" +
+            "    r: 热 re 肉 rou 忍 ren\n" +
+            "    s: 是 shi 刷 shua 帅 shuai 啥 sha\n" +
+            "    t: 太 tai 突 tu 退 tui 甜 tian\n" +
+            "    w: 呜 wu 哇 wa 汪 wang 喂 wei\n" +
+            "    x: 嘻 xi 谢 xie 行 xing 笑 xiao\n" +
+            "    y: 有 you 呀 ya 又 you 嘤 ying\n" +
+            "    z: 走 zou 啧 ze 转 zhuan 最 zui\n" +
             // chen can also end a phrase as che + abbreviated ne (他在等车呢).
             "  preserve_final_ne: true\n" +
             // A doubled letter typed once where syllables meet (chengong → 成功 second, after the typed 陈宫), shown
@@ -951,8 +1032,26 @@ val prepareChineseDictionaries by tasks.registering {
             // first sentence cut at its word boundaries, longest first, so a wrong tail is fixed by picking the
             // right head instead of character by character. 2000 real SMS clauses, ten characters and more
             // four or more actions 22.8% -> 18.6%; the first candidate is the same at every key.
-            // menu_sentences / menu_sentence_margin (more whole sentences when unsure) wait for the user.
             "  menu_prefixes: 3\n" +
+            // 2026-12-20 待办 A138「孤立的 打不出来 弗里德是什么鬼东西…点了忘记之后排第三了」（librime-t9/src/menu_likelihood.h）：
+            // 首选后面原来先排所有读完全部字母的词库词，邻键纠错出来的也算（gulide：鼓励的｜弗里德；jiudianhui：酒店回｜馈线柜，
+            // 差三个键），照字母能拼出的另一句话（孤立的、酒店会）不给。4193 截正常打字里 281 截（7%）第 2 到 4 位有差两个
+            // 字母以上的纠错词。
+            // menu_by_likelihood：首选后面读完全部字母的候选排成三队（照字母拼出的词库词和选过的词；照字母拼出的别的句子；
+            // 纠错出来的），每个候选一个数 = 词语模型的 ln P(字) − 每个纠错音节 ln 100（Rime 纠错本来就按这个数扣），三队按
+            // 这个数并成一队，词库词那队队内次序不动。比首选低 ln 1000 以上的纠错候选排到已读出的候选最后（照字母拼出的不挪）。首选不动。
+            // menu_sentences / menu_sentence_chars：照字母拼出的别的句子最多再给 3 句，首选越长给得越少（两个字 3 句、三个字
+            // 2 句、四个字 1 句、五个字以上不给）：没展开的候选栏不被整句占满（他 12-15；10-10 也说过长输入只推荐一句）。
+            // menu_sentence_margin：多给的句子要和首选的解码分差在 ln 1000 以内，没人会要的读法不给（您不慢已）。原来就在
+            // 候选栏里的句子不受它管：长句里另一种整句常比首选低一千倍以上，仍可能是他要的那句。
+            // 不写这四行 = 原来的排法（云端 4193 截逐行相同）。只开 26 键全拼和 14 键；双拼、九键没量过，不开。
+            // 云端回放（0ff900359 + 学习第 1、2 步；1000 条没进过训练的酒店评论切成 4193 截，接着前文一截一截打；再把每截
+            // 换掉一个字母成相邻键；分数 = 目标排第 1/2/3/4 位各记 1、1/2、1/4、1/8）：
+            // 打对的 87.36 → 88.29（首选 3574 截一截没变，目标进前 4 位 3805 → 3874 截），按偏一个键的 51.51 → 51.91。
+            "  menu_by_likelihood: true\n" +
+            "  menu_sentences: 5\n" +
+            "  menu_sentence_chars: 9\n" +
+            "  menu_sentence_margin: 6.9\n" +
             "  spelling_penalty: 0\n  word_penalty: 8.0\n  correction_penalty: -9.2\n  whole_input_phrases: 16\n" +
             "  prefer_user_entries: true\n  ngram_model: t9_ngram\n" +
             // rescore_rime_weight: share of Rime's own sentence weight added to the word model's score (0 = model alone).
@@ -971,6 +1070,13 @@ val prepareChineseDictionaries by tasks.registering {
             // learned_code_prior 2026-12-15 从 3 改成 10（选一次从同音词全部概率的三分之一降到十分之一，三种布局同一个数，
             // 理由和预置词库回放见 t9_pinyin.schema.yaml）：他自己的数据 3 / 10 / 30 / 100 = 89.1% / 89.1% / 89.1% / 87.8%。
             "  learned_evidence_prior: 3000\n  learned_code_prior: 10\n  learned_evidence_share: 0.5\n" +
+            // 2026-12-20 待办 A126/A127（librime-t9/src/learned_context.h）：选过的词还按「前面两个字」「前面一个字」各记一份，
+            // 整句打分和候选栏谁排第一都读它，所以改正一处，换一句前面的字一样的也对；手动选的记 1，首选直接上屏的记 0.1。
+            // 不写或 false = 第 1 步（12-19）的排法，逐条一样。只开 26 键全拼和 14 键；双拼、九键没接（九键是待办 A128）。
+            // 云端回放（0ff900359 + 第 1 步，26 键，62 组同音词、一个词一个词打）：每组教 3 处以后，教过的 186 处首选对
+            // 84 → 158，没教过的 273 处 128 → 156（前两个字教过的 51 处 22 → 36），另一个词才对的 240 处被带坏 61 → 17。
+            // 学习门禁（他的学习记录、预置词库）和第 1 步同数：新装 544、带学习 542。分量怎么定的见 learned_context.h。
+            "  learned_context: true\n" +
             // 2026-12-04 停一下后让词组模型自己再拼句（同 14 键 model_sentences_on_pause）：打字途中 Rime 按词库权重拼句，词组模型
             // 只在那几句里挑，它会选对的那句常常不在里面（首选错的 485 句里 108 句）。只在停顿后算一次，每个键的候选和耗时不变。
             // 云端 3ec5d6b + v10d：tune 每 3 句取 1 句 2153 句首选 1668 → 1682（修好 14、改坏 0），hot 840 句 546 → 558（13/1）；
@@ -986,6 +1092,9 @@ val prepareChineseDictionaries by tasks.registering {
             // 2153 句 +9（10/1）；上文和这句无关（最坏）1146 句 −6（1/7）。1.0 改坏更多，0.3 改好更少。只打声母不用上文
             // （yggd 有关规定，必过表 1393 条不变）。每键耗时中位、p90 变化 ≤0.05 ms。0 = 不用。
             "  context_weight: 0.5\n" +
+            // 2026-12-22 单打一个词时停一下后按前文重挑首选（同九键，见 t9_pinyin.schema.yaml 的 word_choice_weight）。公开对话
+            // 3000 个词：首选对 91.8% → 95.1%，双拼一样。
+            "  word_choice_weight: 0.75\n  word_choice_margin: 0.5\n" +
             // tail_correction_margin: a slip in the last syllable (nihso 你好, jintisn 今天, xiexir 谢谢) leads the typed
             // abbreviations when the corrected sentence beats them by this margin (ln units; ln 20 like the other typo gates).
             // 11-11 tablet: the typed readings 你受 / 近体是你 / 歇息人 came first. To be swept on the computer (0 = off).
@@ -1311,7 +1420,9 @@ val prepareChineseDictionaries by tasks.registering {
                     "  learned_evidence_prior: 3000\n  learned_code_prior: 10\n  learned_evidence_share: 0.5\n" +
                     // 2026-12-04 上文同全拼（上面 26 键 t9 段 context_weight）。小鹤：接真上文 2000 句 +17（18/1），另 1146 句
                     // +7（11/4）；空输入框 2153 句 +9（10/1）；上文无关 1146 句 −5（1/6）。其他双拼方案由这份生成，同用此值。
-                    "  context_weight: 0.5\n"
+                    "  context_weight: 0.5\n" +
+                    // 2026-12-22 单打一个词时按前文重挑首选，同全拼。
+                    "  word_choice_weight: 0.75\n  word_choice_margin: 0.5\n"
             })
         // Double pinyin after a pause (2026-11-16): one key left out, a key pressed twice, two keys swapped. A helper
         // prism spells every two-key code those ways as well; it is read only after a pause, and candidate_policy.cc

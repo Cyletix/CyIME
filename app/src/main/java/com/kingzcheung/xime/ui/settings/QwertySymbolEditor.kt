@@ -35,11 +35,42 @@ import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.settings.*
 import com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.rememberSwipeHintsEnabled
+import com.kingzcheung.xime.ui.keyboard.viewedAs
 import com.kingzcheung.xime.ui.keyboard.SideSymbolTarget
 import com.kingzcheung.xime.ui.keyboard.SymbolInputMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** 「自定义按键」页要显示的一整套，见 [readSymbolEditor]。 */
+private class SymbolEditorData(
+    val layouts: List<CustomKeyboardLayout>, val layoutGone: Boolean = false,
+    val swipes: Map<String, String> = emptyMap(), val values: Map<String, String> = emptyMap(),
+    val overrides: Map<String, String> = emptyMap(), val follows: Map<String, Boolean> = emptyMap(),
+    val versions: Map<String, Map<String, String>> = emptyMap(), val boardKeys: List<String> = emptyList(),
+)
+
+/** 读配置文件和已保存的改动，在后台线程调用。符号按键盘实际生效的读，包括自己写的 YAML。 */
+private fun readSymbolEditor(context: android.content.Context, english: Boolean, merged: String?, variant: CornerVariant): SymbolEditorData {
+    KeysConfigHelper.loadConfig(context)
+    val layouts = runCatching { CustomKeyboardLayouts.load(context).filter(CustomLayoutSymbols::editable) }.getOrDefault(emptyList())
+    val custom = layouts.firstOrNull { it.id == merged }
+    if (merged != null && merged != FOURTEEN && custom == null) return SymbolEditorData(layouts, layoutGone = true)
+    return SymbolEditorData(layouts,
+        swipes = if (merged == null) LetterSwipeBindings.load(context, english) else emptyMap(),
+        values = if (merged == FOURTEEN) KeysConfigHelper.fourteenSymbolEditorValues(context)
+            else if (custom != null) KeysConfigHelper.customLayoutSymbolEditorValues(context, custom)
+            else KeysConfigHelper.qwertySymbolEditorValues(context, english, variant),
+        overrides = if (merged == FOURTEEN) FourteenKeySymbols.load(context)
+            else if (custom != null) CustomLayoutSymbols.load(context, custom)
+            else QwertySwipeSymbols.load(context, english, variant),
+        follows = if (merged == null) QwertySwipeSymbols.loadFollows(context, english, variant) else emptyMap(),
+        versions = QwertySwipeSymbols.versions(context, english),
+        boardKeys = if (merged == FOURTEEN) FourteenKeySymbols.keys
+            else custom?.let(CustomLayoutSymbols::keys) ?: QwertySwipeSymbols.keys.map(Char::toString))
+}
 
 /**
  * 「按键符号」：每页只有一个和键盘上一样的预览，点哪个键／哪一格就弹小框改它，改完即生效，没有保存按钮。
@@ -99,32 +130,27 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     fun back() { if (!busy) onBack() }
     BackHandler { back() }
     LaunchedEffect(english, merged, variant, reload) {
-        swipes = if (merged == null) LetterSwipeBindings.load(context, english) else emptyMap()
         loaded = false
-        val layouts = withContext(Dispatchers.IO) {
-            KeysConfigHelper.loadConfig(context)
-            runCatching { CustomKeyboardLayouts.load(context).filter(CustomLayoutSymbols::editable) }.getOrDefault(emptyList())
+        // 一次读完再一起更新：原来分三段在后台和界面之间来回切，页面要多刷新两次，中途还有「换了键盘、符号还是上一套」的样子。
+        // 读取失败时页面会一直灰着，而且没有任何提示（#1190 的测试就停在这里）：写明原因，再读一次。
+        suspend fun read() = withContext(Dispatchers.IO) { readSymbolEditor(context, english, merged, variant) }
+        val read = try { read() } catch (e: Exception) {
+            android.util.Log.w("SymbolEditor", "读取失败，再读一次：$variant", e)
+            currentCoroutineContext().ensureActive()   // 换了页或换了一套：新的读取会接手
+            read()
         }
-        customLayouts = layouts
-        val custom = layouts.firstOrNull { it.id == merged }
+        customLayouts = read.layouts
         // 正在改的自建布局已经删掉或拆回单字母：回到中文26键。
-        if (merged != null && merged != FOURTEEN && custom == null) { merged = null; return@LaunchedEffect }
-        // Read the same effective gestures used by the keyboard, including existing YAML overrides.
-        values = withContext(Dispatchers.IO) {
-            if (merged == FOURTEEN) KeysConfigHelper.fourteenSymbolEditorValues(context)
-            else if (custom != null) KeysConfigHelper.customLayoutSymbolEditorValues(context, custom)
-            else KeysConfigHelper.qwertySymbolEditorValues(context, english, variant)
-        }
-        originalOverrides = if (merged == FOURTEEN) FourteenKeySymbols.load(context)
-            else if (custom != null) CustomLayoutSymbols.load(context, custom)
-            else QwertySwipeSymbols.load(context, english, variant)
-        followOverrides = if (merged == null) QwertySwipeSymbols.loadFollows(context, english, variant) else emptyMap()
-        val boardKeys = if (merged == FOURTEEN) FourteenKeySymbols.keys
-            else custom?.let(CustomLayoutSymbols::keys) ?: QwertySwipeSymbols.keys.map(Char::toString)
-        if (editing !in boardKeys) editing = null
-        versions = withContext(Dispatchers.IO) { QwertySwipeSymbols.versions(context, english) }
-        originalValues = values
+        if (read.layoutGone) { merged = null; return@LaunchedEffect }
+        swipes = read.swipes
+        values = read.values
+        originalValues = read.values
+        originalOverrides = read.overrides
+        followOverrides = read.follows
+        versions = read.versions
+        if (editing !in read.boardKeys) editing = null
         loaded = true
+        android.util.Log.i("SymbolEditor", "读完：$variant")
     }
     fun changeTab(nextEnglish: Boolean, nextSide: String?, nextMerged: String? = null) {
         if (nextEnglish == english && nextSide == sideTarget && nextMerged == merged) return
@@ -304,7 +330,7 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
         KeySymbolDialog(key, tabName, values["up.$key"].orEmpty(), values["down.$key"].orEmpty(),
             swipes.takeIf { merged == null },
             // 滑行开着时字母键的滑动给了滑行，键自己的滑动动作不起作用（见 detectExclusiveKeyGestures 的 reserveDragForGlide）。
-            glideOwnsSwipes = (if (english) inputSettings.glideTyping else inputSettings.chineseGlideTyping) &&
+            glideOwnsSwipes = (if (english) inputSettings.viewedAs(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS, com.kingzcheung.xime.ui.keyboard.englishGestureLayoutKey()).glideTyping else inputSettings.chineseGlideTyping) &&
                 inputSettings.cursorGesture != com.kingzcheung.xime.ui.keyboard.CursorGestureMode.KEYBOARD,
             // 长按输入时上方符号靠长按，滑动动作占的是空着的那个方向，不挡符号。
             upperSlot = LetterSwipeBindings.upperDirection(reverseSwipe)

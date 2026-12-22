@@ -29,6 +29,27 @@ namespace rime {
 T9ScriptOptions::T9ScriptOptions() = default;
 T9ScriptOptions::~T9ScriptOptions() = default;
 
+namespace {
+// The entries of `touch` (NearSearchCorrector::RefreshTouch: "5,412,634;6;?") with a key that costs at most `border`.
+vector<std::pair<size_t, string>> T9BorderTaps(const string& touch, double border) {
+  vector<std::pair<size_t, string>> taps;
+  size_t place = 0;
+  for (size_t from = 0; from < touch.size(); ++place) {
+    const size_t to = std::min(touch.find(';', from), touch.size());
+    string near;
+    for (size_t at = touch.find(',', from); at < to;) {
+      const size_t next = std::min(touch.find(',', at + 1), to);
+      if (next > at + 2 && std::atof(touch.substr(at + 2, next - at - 2).c_str()) / 10.0 <= border)
+        near += touch.substr(at, next - at);
+      at = next;
+    }
+    if (!near.empty()) taps.emplace_back(place, near);
+    from = to + 1;
+  }
+  return taps;
+}
+}  // namespace
+
 void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   // Text committed before the composition, set by the app (RimeEngine.setT9LeftContext);
   // `context` is the engine context parameter added by PinyinSyllableSelection.cmake.
@@ -40,6 +61,13 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   string merged_option;
   if (context && config->GetString("translator/cyime_merged_neighbor_option", &merged_option) && !merged_option.empty())
     t9_neighbors_ += context->get_option(merged_option) ? "\x1f+" : "\x1f-";
+  // With the switch on every touch point changes the reading, whatever the schema (an older one has no border).
+  double border = 0;
+  config->GetDouble("translator/cyime_touch_border", &border);
+  if (context && !merged_option.empty() && context->get_option(merged_option)) border = 99.0;
+  if (context && border > 0) t9_border_taps_ = T9BorderTaps(context->get_property("cyime_touch"), border);
+  config->GetDouble("t9/border_slip_margin", &t9_border_slip_margin_);
+  config->GetDouble("t9/border_slip_ahead", &t9_border_slip_ahead_);
   config->GetBool("t9/joint_decoder", &t9_joint_);
   config->GetBool("t9/decoded_cache", &t9_decoded_cache_);
   config->GetBool("t9/sentence_rescore", &t9_sentence_rescore_);
@@ -109,6 +137,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     config->GetDouble("t9/near_homophone_penalty", &t9_near_homophone_penalty_);
     config->GetInt("t9/menu_sentences", &t9_menu_sentences_);
     config->GetDouble("t9/menu_sentence_margin", &t9_menu_sentence_margin_);
+    config->GetInt("t9/menu_sentence_chars", &t9_menu_sentence_chars_);
     config->GetInt("t9/menu_prefixes", &t9_menu_prefixes_);
     config->GetInt("t9/model_sentences", &t9_model_sentences_);
     config->GetBool("t9/model_sentences_on_pause", &t9_model_sentences_on_pause_);
@@ -156,6 +185,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     { int keys = 0; config->GetInt("t9/more_sentences_min_keys", &keys);
       t9_more_sentences_min_keys_ = static_cast<size_t>(std::max(0, keys)); }
     config->GetBool("t9/cache_with_correction", &t9_cache_with_correction_);
+    config->GetDouble("t9/display_sentence_margin", &t9_display_sentence_margin_);
     t9_display_sentences_ = static_cast<size_t>(std::max(0, display));
     if (model_sentences) t9_display_sentences_ = static_cast<size_t>(t9_model_sentences_);
     config->GetDouble("t9/spelling_penalty", &t9_spelling_penalty_);
@@ -181,6 +211,8 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     config->GetDouble("t9/learned_code_prior", &t9_learned_code_prior_);
     config->GetDouble("t9/ngram_dictionary_prior", &t9_ngram_dictionary_prior_);
     config->GetDouble("t9/whole_word_weight_margin", &t9_whole_word_weight_margin_);
+    config->GetDouble("t9/whole_word_pieces_margin", &t9_whole_word_pieces_margin_);
+    config->GetDouble("t9/whole_word_sum_margin", &t9_whole_word_sum_margin_);
     config->GetBool("t9/ngram_sentence_start", &t9_ngram_sentence_start_);
     config->GetDouble("t9/ngram_eos_weight", &t9_ngram_eos_weight_);
     config->GetDouble("t9/pause_eos_weight", &t9_pause_eos_weight_);

@@ -206,6 +206,22 @@ class SpellingPatchesTest {
     }
 
     /**
+     * #1237：14 键打 hulue 出不了「忽略」。雾凇词库的略、虐写作 lve、nve，方案要补 lue、nue；14 键那条规则方向写反过，
+     * 一条也派生不出来。26 键、九键一直是对的，这里一起看住。照打的 lve 仍然能用，列、捏（lie、nie）不受影响。
+     */
+    @Test fun lueAndNueReachTheDictionarysLveAndNve() {
+        val k14 = SpellingPatches.algebraOf(java.io.File("src/main/assets/rime_chinese/pinyin_14jian.schema.yaml").readText())!!
+        for ((syllable, codes) in listOf("lve" to listOf("lue", "lUE", "lve", "lCE"), "nve" to listOf("nue", "BUE", "nve", "BCE"))) {
+            val spellings = spellingsOf(k14, syllable)
+            for (code in codes) assertTrue("14 键 $syllable 应能打 $code", code in spellings)
+        }
+        assertTrue("lUE" in spellingsOf(k14, "lie"))
+        assertFalse("lCE" in spellingsOf(k14, "lie"))
+        val nine = SpellingPatches.algebraOf(java.io.File("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readText())!!
+        assertTrue("九键 lve 应能打 583", "583" in spellingsOf(nine, "lve"))
+    }
+
+    /**
      * #635（Windows 同一个原因）：雾凇用 erase/^n$/ 删掉「嗯 n」，单个 n 留给简拼。模糊音原来排在它前面，
      * 开了 n/l、r/l 后 n 先派生成 l、再成 r，erase 只删得掉 n：jiar 切成 jia'r 出「加嗯」，单个 l、r 也被嗯占住。
      */

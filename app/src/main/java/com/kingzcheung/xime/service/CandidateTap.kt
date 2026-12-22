@@ -31,6 +31,19 @@ internal fun CandidateState.updatedTapIndex(
     return indices.uniqueRow(target) { current.engineRow(it, global) }
 }
 
+/**
+ * 打字快时，点候选的那一刻最后一两个字母还在排队（#1125、#1228）：轮到这次点击，编码已经更长，版本对不上，
+ * 以前直接作废，看上去就是「点了没反应，要多点几次」。新编码是在原编码后面接着打出来的，而且手指点的那个词
+ * （字和读音都一样）在新的候选里还在、只有一个，就选它，后面多打的字母照常留着继续组词。
+ * 只给点击用；空格、删除、置顶仍走严格的 [updatedTapIndex]。找不到返回 null，绝不换成别的词。
+ */
+internal fun CandidateState.typedAheadTapIndex(current: CandidateState, index: Int, global: Boolean): Int? {
+    val target = engineRow(index, global) ?: return null
+    if (current.inputText.length <= inputText.length || !current.inputText.startsWith(inputText)) return null
+    val indices = if (global) current.expandedCandidates.indices else current.candidates.indices
+    return indices.uniqueRow(target) { current.engineRow(it, global) }
+}
+
 /** The worker can already have a new menu while the UI still shows the old one.
  * Only inspect a bounded window on this rare path. Never drain get_commit or guess an index. */
 internal inline fun CandidateState.refinedTapGlobalIndex(

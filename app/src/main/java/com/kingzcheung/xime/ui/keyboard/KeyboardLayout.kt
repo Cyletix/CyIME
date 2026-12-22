@@ -199,10 +199,12 @@ fun KeyboardLayout(
     // 双拼键位提示（默认关）：双拼字母键盘每个键写出 zh/ch/sh 和韵母，和双拼方案页的键位图一样。设置写的是「用双拼时，按键上
     // 显示声母和韵母」，以前 14 键和自建合并键布局不显示；现在合并键把两个字母的提示接起来写（[forKey]），字小了自动缩、分两行。
     val dpKeyHints = if (doublePinyin && !isAsciiMode &&
-        LocalKeyboardInputPreferences.current.doublePinyinKeyHints) remember(uiState.currentSchemaId, cfgVer) {
+        LocalKeyboardInputPreferences.current.doublePinyinKeyHints) remember(uiState.currentSchemaId, cfgVer, fourteenKey, letterLayout) {
         com.kingzcheung.xime.settings.DoublePinyinSchemes.find(uiState.currentSchemaId)?.let { scheme ->
             // 自带键盘的双拼（乱序十七）键帽已经写着声母（Zh、HP），提示只写韵母，不在角上再写一遍 zh。
             doublePinyinKeyHints(scheme).let { hints -> if (scheme.ownLayout == null) hints else hints.mapValues { it.value.copy(initial = null) } }
+                // 14 键、自建合并键布局没有分号键，微软双拼的 ing 在 L 键上打，提示也写在 L 键上（#1259）。
+                .let { hints -> if (fourteenKey || letterLayout?.mergedGroups?.isNotEmpty() == true) hints.withSemicolonOnL() else hints }
         }
     } else null
     // 「ing 放在 Shift 键上」（默认关）：第二排不补分号键（KeysConfigHelper.setSemicolonOnShift，KeyboardView 交给它），
@@ -2118,6 +2120,17 @@ internal fun ShiftCapsKeyButton(
             .fillMaxHeight()
             .testTag("shift-key")
             .onGloballyPositioned { bounds = Rect(dragSpace.point(it), it.size.toSize()) }
+            // 读屏里点一下 = 点按一次：长音、分词或切大小写。
+            .screenReaderKey(if (splitLabel) "分词" else tapLabel ?: ShiftKeyIcons.description(shiftMode)) {
+                currentPress?.invoke("shift")
+                val tapOutput = currentTapKey
+                when {
+                    tapOutput != null -> currentKey(tapOutput)
+                    currentSplit?.invoke() == true -> if (currentSplitRedundant?.invoke() != true) currentKey(SYLLABLE_SEPARATOR)
+                    else -> currentKey(shiftTapAction(currentTapLocks, doubleTap = false))
+                }
+                currentRelease?.invoke()
+            }
             .pointerInput(viewModel, targets) {
                 var lastTap = Long.MIN_VALUE
                 var typedAtLastTap = viewModel.typedCharacterCount

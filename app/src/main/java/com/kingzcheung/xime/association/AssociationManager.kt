@@ -106,6 +106,13 @@ object AssociationManager {
         return cache.snapshot()
     }
 
+    /** 联想关着也读得到（学习文件还在）；不像 [learningData] 那样把二十万条字接字也拷一份。 */
+    internal suspend fun typedPhrases(ctx: Context): List<PersonalContinuation> {
+        val cache = learningCache(ctx)
+        cache.initialize()
+        return cache.typedPhrases()
+    }
+
     suspend fun importLearningData(ctx: Context, data: PersonalLearningData, merge: Boolean) {
         val cache = learningCache(ctx)
         cache.initialize()

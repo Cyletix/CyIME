@@ -2147,9 +2147,28 @@ a b c  A B C  拼音	=
 按键效果	Key effects
 按键音色	Key sound
 Rain75 紫薇轴	Rain75 Lavender switch
-默认 · 线性轴	Default · linear switch
+默认 · 线性轴	Default · linear
+极地狐轴	Arctic Fox switch
+清脆 · 段落轴	Crisp · clicky
 经典音色	Classic
-屏幕键盘原音	On-screen keyboard original
+屏幕键盘原音	System original
+自定义音效	Custom sound
+导入音频文件	Import audio
+支持 WAV / M4A / MP3 / OGG / FLAC，自动裁除空白并统一响度。	Supports WAV / M4A / MP3 / OGG / FLAC; trims silence and matches loudness automatically.
+从录音生成整套	Generate full set from recording
+正在处理音频…	Processing audio…
+清除全部	Clear all
+普通键	Standard keys
+未导入（暂用 Rain75 紫薇轴）	Not imported (using Rain75 Lavender switch)
+未单独设置（跟随普通键）	Not set separately (follows standard keys)
+试听	Preview
+选择音频	Choose audio
+更换	Replace
+重置	Reset
+已从录音生成 4 个按键音效	Generated 4 key sounds from recording
+已导入到普通键	Imported to standard keys
+已更新{0}音效	Updated {0} sound
+导入音效失败：{0}	Failed to import sound: {0}
 按键音效	Key sound
 启用按键音	Enable key sound
 按键时播放音效	Play a sound when keys are pressed
@@ -2271,6 +2290,7 @@ settings-fold:语言键切换方式	=
 键盘布局	Keyboard layouts
 各布局	Layouts
 布局与符号	Layouts & symbols
+标点与上屏	Punctuation & commit
 横竖屏分开记布局	Separate layouts for portrait and landscape
 标点上屏首选	Commit top candidate on punctuation
 输入成对符号	Type paired symbols
@@ -2822,6 +2842,18 @@ Rime 配置文件	Rime config files
 导入方案	Import scheme
 可以导入：	You can import:
 · 单个方案或词库文件(.schema.yaml、.dict.yaml)	· Single scheme or dictionary files (.schema.yaml, .dict.yaml)
+· 方案要用的语法模型(.gram)	· Grammar model a scheme uses (.gram)
+正在导入「{0}」…	Importing "{0}"…
+正在导入「{0}」 {1}%	Importing "{0}" {1}%
+正在安装「{0}」…	Installing "{0}"…
+正在导入，文件大的话要等一会儿	Importing; a large file takes a while
+已导入语法模型「{0}」。\n开着的方案都没有用到它：打开要用它的方案，或在方案里写 grammar/language: {1}	Grammar model "{0}" imported.\nNo enabled scheme uses it: enable the scheme that needs it, or set grammar/language: {1} in a scheme
+已导入语法模型「{0}」。\n用它的方案：{1}。不用重启，接着打字就用上	Grammar model "{0}" imported.\nUsed by: {1}. No restart needed; it applies as you keep typing
+「{0}」没有导入：{1}	"{0}" was not imported: {1}
+这个文件是空的，或者没有下载完	the file is empty or was not fully downloaded
+这不是 Rime 语法模型	this is not a Rime grammar model
+文件不完整，请重新下载	the file is incomplete; download it again
+手机存储空间不够	not enough storage on the phone
 扩展 › 方案	Extensions › Schemes
 不再显示	Don't show again
 方案导入结果	Scheme import result
@@ -3717,6 +3749,9 @@ Tab S8+ 全拼九键实测。	Measured on Tab S8+ with full-pinyin 9-key.
 没有可导出的词	No words to export
 没有能导出的词：只导出两个字以上、带拼音的词	No words can be exported: only words of two or more characters with pinyin are exported
 无法写入文件	Can't write the file
+短语没有存上，请重试	Couldn't save the phrase. Try again
+短语已存上，但还没生效，请检查存储空间后重试	Phrase saved but not active yet. Check your storage space and try again
+选词记录正在写入，请稍后再备份	Your typing history is being saved. Try the backup again in a moment
 ，跳过 {0} 条（单字、整句或拼音对不上）	, skipped {0} (single characters, sentences or pinyin mismatch)
 已导出 {0} 个词{1}	Exported {0} words{1}
 # 「；」拼接的后半句单独查表时用（分段后没有开头的「；」）；「按本机配置选：」后接档位名
@@ -5307,6 +5342,11 @@ CyIME 隐私策略	CyIME Privacy Policy
 字形辅助	Shape assist
 声调辅助	Tone assist
 引导入口	Guide triggers
+引导后筛哪个字	Character filtered after the guide key
+第一个字	First
+最后一个字	Last
+整串拼音打完再筛，候选只留词和单字；选一个就清空辅助码，接着筛下一个字	Filter after typing all the pinyin; only words and single characters are listed, and each pick clears the code so you can filter the next character
+筛刚打完的那个字，整句照样出；收起后接着打拼音	Filters the character you just typed; whole sentences still appear, and you go on typing pinyin afterwards
 笔画筛选	Stroke filter
 键盘滑动筛笔画	Keyboard swipe stroke filter
 声调筛选	Tone filter
@@ -5358,7 +5398,7 @@ CyIME 隐私策略	CyIME Privacy Policy
 固定在屏幕底部时，候选栏与屏幕等宽	Span the full screen width when fixed to the bottom
 组词候选、联想词和英文补全统一在同一候选窗显示；关闭后联想词在工具栏显示	Show composing candidates, associations, and English completions in the same candidate window; when off, associations appear in the toolbar
 已开启显示屏幕键盘，不显示独立候选窗与悬浮工具栏	Show on-screen keyboard is on; standalone candidate window and floating toolbar are hidden
-组词时按 Shift + Delete 或 Shift + Backspace 可删除或降权高亮候选（3 秒内可撤销）；触屏长按或鼠标右键点击候选可打开固定、拆词与忘记菜单。	Press Shift + Delete or Shift + Backspace while composing to delete or demote the highlighted candidate (undoable for 3s); touch long-press or right-click a candidate to open the pin, split, and forget menu.
+组词时按 Shift + Delete 或 Shift + Backspace 可删除或降权高亮候选（2 秒内可撤销）；触屏长按或鼠标右键点击候选可打开固定、拆词与忘记菜单。	Press Shift + Delete or Shift + Backspace while composing to delete or demote the highlighted candidate (undoable for 2s); touch long-press or right-click a candidate to open the pin, split, and forget menu.
 
 首右辅助码 2.0	Shouyou 2.0 shape codes
 首右 Plus 辅助码	Shouyou Plus shape codes
@@ -5587,3 +5627,68 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 标点表读不出来	the table can't be read
 标点表里没有 half_shape / full_shape	the table has no half_shape or full_shape
 {0} 的标点表	{0}'s punctuation table
+选键盘	Choose a keyboard
+合并键	Merged keys
+其他语言	Other languages
+适用于 14、17、18 键布局	For 14-, 17- and 18-key layouts
+键上手势	Gestures on keys
+试一下	Try it
+选择布局	Choose a layout
+跟「{0}」	Follows {0}
+上下左右滑打假名	Swipes type kana
+不用这里的设置	Doesn't use these settings
+这个布局的上下左右滑都用来打假名，所以没有角标、光标和笔画这些选项。	Swipes in all four directions type kana on this layout, so it has no options for hints, cursor or strokes.
+这个布局不用这里的键上手势和角标输入方式。	This layout doesn't use the key gestures or hint input modes here.
+正在用	In use
+↑ 上滑输入	↑ Swipe up:
+↓ 下滑输入	↓ Swipe down:
+长按弹出	Hold shows
+，不挪手出	; release for
+长按直接输入	Hold types
+长按没有气泡	Hold shows nothing
+上下滑不出角标	Swiping up or down types no hints
+← 左滑	← Swipe left:
+→ 右滑	→ Swipe right:
+同向	Same way
+反向	Reversed
+角标滑动方向	Hint swipe direction
+删除键的方向在「删除键」里单独设	The delete key's direction is set separately under Delete key
+试键盘	Try keyboard
+滑动输入	Swipe
+滑动＋气泡	Swipe + popup
+滑动＋长按	Swipe + hold
+仅长按	Hold only
+输入角标	Type hints
+左右滑移动光标	Swipe sideways to move the cursor
+左右滑选字母	Swipe sideways to pick a letter
+键上手写	Handwriting on keys
+打拼音时划笔画	Strokes while typing pinyin
+关了「{0}」：键上不画角标，滑动和长按都不出角标	“{0}” is off: keys show no hints, and swiping or holding types none
+上下滑现在给了「{0}」，先按「{1}」出角标；关掉它就回到「{2}」	Swiping up and down is now used by “{0}”, so hints use “{1}” for now; turn it off to go back to “{2}”
+开着「{0}」：打拼音时滑动都归笔画，长按 {1}	“{0}” is on: while typing pinyin, swipes are strokes; hold: {1}
+关掉后键上不画角标，滑动、长按都不出角标	When off, keys show no hints, and swiping or holding types none
+上下左右滑出这个键的字母，数字改为长按	Swipe in four directions for the key's letters; hold for the digit
+左右滑出双字母键的左边、右边字母	Swipe left or right for the left or right letter of a two-letter key
+手指连着划过几个字母打出整个词	Slide across letters to type a whole word
+打拼音时在键上划横竖撇点折筛字	Draw strokes on the keys while typing pinyin to filter characters
+没在打拼音时直接在键盘上写字	Write on the keyboard when not typing pinyin
+按一下、滑一下或长按这个键	Tap, swipe or hold this key
+17 键	17-key
+18 键	18-key
+全部其他语言	All other languages
+一起设置	Set together
+已单独设置	Set separately
+已删除的布局	Deleted layout
+单独设置此布局	Set this layout separately
+跟着「{0}」的设置	Follows the “{0}” settings
+想让「{0}」不一样，先单独设置	To make “{0}” different, set it separately first
+下面只改「{0}」。恢复默认后重新跟着「{1}」，自定义的角标符号不变	Changes below apply only to “{0}”. Restore defaults to follow “{1}” again; your custom key symbols stay
+{0} 已单独设置，改这里不影响	{0}: set separately, not affected by changes here
+已开：{0}。开关管所有键盘，分键盘在「{1}」选	On for: {0}. This switch covers all keyboards; choose per keyboard in “{1}”
+双字母键左滑输入左边的字母，右滑输入右边的，上下滑照常出角标；和打拼音时划笔画、键上手写、左右滑移动光标不能同时开。现在改的是单独设置过的「{0}」	On two-letter keys, swipe left for the left letter and right for the right one; swiping up or down still types hints. Can't be combined with strokes while typing pinyin, handwriting on keys, or swiping sideways to move the cursor. This now changes “{0}”, which is set separately
+英文键盘现在长按字母不弹这一排。在「更多」里选英文，把「角标输入方式」改成「滑动＋气泡」才会弹出。	Holding a letter on the English keyboard does not show this row now. Pick English under “More” and set “Corner symbol input” to “Swipe + popup”.
+「{0}」还没启用，这里只能试滑动和长按，打不出中文	“{0}” isn't enabled yet. You can only try swipes and long presses here, not type Chinese.
+删掉了 {0} 个词，打字时不会出现	{0} removed words won't appear when you type
+查看	View
+旧版本九键长按删掉的 {0} 个词，升级后已经放回，能正常打出。不想要的，在「查词」里再删掉	{0} words removed by long-pressing on the 9-key keyboard in older versions are back after the update. Remove any you don't want again in Look up
+收起键盘时停在数字键盘或符号页，下次在同一个应用里打开还在这页；关着时，收起不到一分钟再打开仍在原来那页。数字框、密码框照输入框的要求	If the keyboard is on the number or symbol page when hidden, it opens there again next time in the same app. When this is off, that only happens within a minute of hiding. Number and password fields keep their own layout

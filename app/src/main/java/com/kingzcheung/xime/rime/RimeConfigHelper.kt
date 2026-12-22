@@ -215,9 +215,15 @@ object RimeConfigHelper {
             preparedInProcess = usable
             usable
         }
+        // 语法模型不算部署输入（不用重编词库），会话却要重开才用得上（#1249：导入后说「正在应用」，其实要重启才生效）。
+        // 重开会丢掉正在打的字：导入完时人可能已经在聊天了，等这个词打完，最多等一分钟。
+        var waited = 0
+        while (usable && waited++ < 200 && RimeEngine.getInstance().isTyping()) kotlinx.coroutines.delay(300L)
+        val modelsReloaded = usable && RimeEngine.getInstance().reloadGrammarIfChanged()
+        if (modelsReloaded) FileLogger.w(TAG, "applySchemaChanges: grammar changed, session reopened")
         val moved = moveOffDisabledSchema(context) != null
         // 什么都没变（导入的只是图片、重复点同一项）就不叫输入法重来一遍，免得键盘闪一下「正在加载」。
-        val changed = moved || !wasDone || SettingsPreferences.getDeploymentHash(context) != before
+        val changed = moved || !wasDone || modelsReloaded || SettingsPreferences.getDeploymentHash(context) != before
         if (usable && changed) {
             val prefs = SettingsPreferences.getPrefsPublic(context)
             com.kingzcheung.xime.settings.RimeSwitcherHotkeys.invalidateCache()
@@ -456,6 +462,7 @@ object RimeConfigHelper {
             com.kingzcheung.xime.model.CandidateModelAssets.filterBundledManifest(context,
                 context.assets.open("rime-bundled-manifest.tsv").bufferedReader().use { it.readText() }),
         ) { context.assets.open(it) }
+        importWubiWords(rimeDir)
         // 进共享日志：升级后第一次弹键盘慢时，看内置资源核对、替换用了多久。
         if (bundledChanged) FileLogger.w(TAG, "Bundled assets updated in ${android.os.SystemClock.elapsedRealtime() - bundledStartedAt}ms")
         // 扩展汉字由设备的实际字体决定。只在系统或字表更新后重建，索引失败不能挡住输入法。
@@ -697,6 +704,9 @@ object RimeConfigHelper {
     fun storeDeploymentHash(context: Context, hash: String = computeDeploymentHash(context),
                             parts: Map<String, String>? = null) {
         if (hash.isNotEmpty()) {
+            // 三条部署的路（启动、「重新部署」、应用词库）都从这里记下结果：上次记下以后新编的文件马上写进闪存。
+            flushBuildArtifacts(RimePaths.candidateBuild(context),
+                SettingsPreferences.getPrefsPublic(context).getLong(DEPLOYMENT_HASH_AT, 0L) - 1000L)
             SettingsPreferences.setDeploymentHash(context, hash)
             storeDeploymentParts(context, parts ?: deploymentParts(context))
             val editor = SettingsPreferences.getPrefsPublic(context).edit()
@@ -756,7 +766,9 @@ object RimeConfigHelper {
         val expectedMagic = when {
             file.name.endsWith(".prism.bin") -> "Rime::Prism/"
             file.name.endsWith(".table.bin") -> "Rime::Table/"
-            // 未知类型（如 reverse.bin、日志）不判损坏，避免误删触发部署循环
+            // 反查表没有固定文件头，只查末尾。
+            file.name.endsWith(".reverse.bin") -> ""
+            // 未知类型（如日志）不判损坏，避免误删触发部署循环
             else -> return false
         }
         if (!file.isFile || file.length() == 0L) return true
@@ -771,10 +783,36 @@ object RimeConfigHelper {
                     read += n
                 }
                 !String(head, Charsets.US_ASCII).startsWith(expectedMagic)
-            }
+            } || endsInUnwrittenBlock(file)
         } catch (_: IOException) {
             // 读不了不臆断损坏，交由 librime 运行时自检兜底
             false
+        }
+    }
+
+    /**
+     * 断电时长度已经记下、内容没落盘，后半截读出来全是 0：文件头还对，打「你好」出来的却是乱的
+     * （升级检查 12-22 的「音节表后一半没落盘」）。这三种文件末尾都是字符串表，正常最多十几个 0。
+     */
+    private fun endsInUnwrittenBlock(file: File): Boolean = java.io.RandomAccessFile(file, "r").use { input ->
+        if (input.length() < UNWRITTEN_TAIL) return false
+        val tail = ByteArray(UNWRITTEN_TAIL)
+        input.seek(input.length() - tail.size)
+        input.readFully(tail)
+        tail.all { it == 0.toByte() }
+    }
+
+    private const val UNWRITTEN_TAIL = 64
+
+    /**
+     * 编好的词库马上写进闪存。librime 用内存映射写，不催的话系统过半分钟才落盘，这时断电、强制重启就留下上面那种文件。
+     * 放在后台线程：六七十兆要写零点几秒，不让键盘等它；写不成也不影响这次打字。
+     */
+    private fun flushBuildArtifacts(buildDir: File, since: Long) {
+        kotlin.concurrent.thread(name = "rime-build-sync", isDaemon = true) {
+            buildDir.listFiles().orEmpty().filter { it.isFile && it.lastModified() >= since }.forEach { file ->
+                runCatching { java.io.FileInputStream(file).use { it.fd.sync() } }
+            }
         }
     }
 
@@ -1357,6 +1395,52 @@ object RimeConfigHelper {
         File(buildDir, "wubi86.table.bin").delete()
         File(buildDir, "wubi86.prism.bin").delete()
         File(buildDir, "wubi86.reverse.bin").delete()
+        return true
+    }
+
+    /**
+     * 五笔 86、98 的码表里没有「我要、你在、什么时候」这类日常组合，补在 cyime_wubi86_words、cyime_wubi98_words 里
+     * （tools/wubi/build_common_words.py，只补原来四码是空的）。这里只在主码表的 import_tables 里加一行，
+     * 不动用户自己加过词的 wubi86_extra。从方案市场装的别的同名码表（文件头不一样）不碰。
+     */
+    internal fun importWubiWords(targetDir: File): Boolean {
+        val added86 = addDictImport(targetDir, "wubi86", "cyime_wubi86_words",
+            after = Regex("""(?m)^([ \t]*-[ \t]*)wubi86_extra[ \t]*(?:#.*)?$""")) { it.groupValues[1] }
+        val added98 = addDictImport(targetDir, "wubi98", "cyime_wubi98_words",
+            // 内置这份的来源注释；它没有 import_tables，整段一起加在 name 后面。
+            after = Regex("""(?m)^name: wubi98$"""), only = "github.com/yanhuacuo/98wubi") { "import_tables:\n  - " }
+        return added86 || added98
+    }
+
+    private fun addDictImport(targetDir: File, dict: String, words: String, after: Regex, only: String = "",
+                              lead: (MatchResult) -> String): Boolean {
+        val dictFile = File(targetDir, "$dict.dict.yaml")
+        if (!dictFile.isFile || !File(targetDir, "$words.dict.yaml").isFile) return false
+        // 每次启动都会走到这里：先只读文件头，已经加过的不读几兆的整份。
+        val start = dictFile.bufferedReader().use { reader -> CharArray(1024).let { String(it, 0, maxOf(0, reader.read(it))) } }
+        if (words in start || only !in start || after.find(start.substringBefore("\n...")) == null) return false
+        if (only.isNotEmpty() && "import_tables" in start) return false
+        val bytes = dictFile.readBytes()
+        val full = String(bytes, Charsets.UTF_8)
+        // 用户的码表里有不是 UTF-8 的字节：重写会把它们变成乱码，不动。
+        if (!full.toByteArray(Charsets.UTF_8).contentEquals(bytes)) return false
+        val headEnd = full.indexOf("\n...")
+        if (headEnd <= 0 || words in full.substring(0, headEnd)) return false
+        val line = after.find(full.substring(0, headEnd)) ?: return false
+        val at = line.range.last + 1
+        val insert = ("\n" + lead(line) + words).let { if (full.startsWith("\r", at)) it.replace("\n", "\r\n") else it }
+        val pending = File(targetDir, "$dict.dict.yaml.installing")
+        try {
+            // 先落盘再换：这份里可能有用户自己改的，断电时不能只剩一个空文件。
+            pending.outputStream().use { stream ->
+                stream.write((full.substring(0, at) + insert + full.substring(at)).toByteArray(Charsets.UTF_8))
+                stream.fd.sync()
+            }
+            java.nio.file.Files.move(pending.toPath(), dictFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } catch (e: IOException) {
+            FileLogger.w(TAG, "Cannot add the common words to $dict: ${e.message}")
+            return false
+        } finally { pending.delete() }
         return true
     }
 

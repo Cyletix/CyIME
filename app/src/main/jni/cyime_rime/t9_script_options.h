@@ -46,6 +46,9 @@ struct T9ScriptOptions {
   size_t t9_sentence_beam_ = 24;
   size_t t9_result_budget_ = 12;
   size_t t9_display_sentences_ = 0;
+  // t9/display_sentence_margin (nine keys; ln units for each character of the first sentence, 0: no limit): the
+  // further sentences of t9/display_sentences are listed only within this of the first (大孩子和 under 大概一个).
+  double t9_display_sentence_margin_ = 0.0;
   double t9_spelling_penalty_ = 5.0;
   double t9_word_penalty_ = 8.0;
   // t9/tail_completion_weight (ln units, 0 = off): words ending in a syllable the last typed digits only begin.
@@ -63,7 +66,7 @@ struct T9ScriptOptions {
   bool t9_sentence_reorder_all_ = false;           // configurable via t9/sentence_reorder_all
   bool t9_sentence_use_context_ = false;           // configurable via t9/sentence_use_context
   string t9_sentence_model_;
-  GramDb* t9_gram_db_ = nullptr;
+  an<GramDb> t9_gram_db_;
   the<Grammar> t9_grammar_;
   std::shared_ptr<const T9NgramModel> t9_ngram_;
   double t9_ngram_user_weight_ = 0.05;
@@ -84,6 +87,13 @@ struct T9ScriptOptions {
   // input, a word of the same input whose dictionary weight is higher by more than this comes first (744468: 时候
   // over 事后). 2026-11-25 他：「你直接改词权」.
   double t9_whole_word_weight_margin_ = 0;
+  // t9/whole_word_pieces_margin (ln units, 0 = off): the same where the first sentence is no word but shorter ones put
+  // together (赵丽 for 942654, 着急): the word comes first when its dictionary weight is above the score of the pieces
+  // by this much and the model hardly prefers the pieces.
+  double t9_whole_word_pieces_margin_ = 0;
+  // t9/whole_word_sum_margin (ln units, 0 = off): the same where both are words of the model and the dictionary's lead
+  // is below t9/whole_word_weight_margin: the leads of the dictionary and of the model are added up (想法 over 长大).
+  double t9_whole_word_sum_margin_ = 0;
   double t9_ngram_eos_weight_ = 0;
   // t9/pause_eos_weight: after a pause (T9RefiningSentences: the person stopped typing, the input is most likely
   // all there) every whole-input sentence also gets this weight of ln P(</s> | last two words). While typing the
@@ -135,6 +145,9 @@ struct T9ScriptOptions {
   // t9/menu_sentence_margin (ln units): a sentence that lost is listed only when its score is within this of the
   // best one (0: no limit). Keeps out the readings nobody means (尼上课了嘛 under 你上课了嘛).
   double t9_menu_sentence_margin_ = 0.0;
+  // t9/menu_sentence_chars: the first sentence and the typed sentences listed behind it take about this many
+  // characters of the candidate bar together (menu_likelihood.h MoreSentences; 0: t9/menu_sentences alone decides).
+  int t9_menu_sentence_chars_ = 0;
   // t9/menu_prefixes: after the whole sentences, the first sentence cut at its word boundaries, longest first, at
   // most this many (0: none, as before). Picking one keeps the words that were right; the rest is made again.
   int t9_menu_prefixes_ = 0;
@@ -169,6 +182,14 @@ struct T9ScriptOptions {
   // t9/context_weight: share of the committed text's say in T9RescoreSentences (letter layouts; 0 = off).
   double t9_context_weight_ = 0;
   string t9_neighbors_;
+  // Where the finger came down near the border of another key (translator/cyime_touch_border, cyime_touch): "place:key
+  // cost" of each such tap. Part of the decoded results' key: the same digits read otherwise with other taps.
+  vector<std::pair<size_t, string>> t9_border_taps_;
+  // t9/border_slip_margin (ln units): how much more the sentence model must gain by a sentence read through such a tap
+  // than by one read as typed, when a sentence read as typed leads.
+  double t9_border_slip_margin_ = 8.0;
+  // t9/border_slip_ahead: the same where the decoder's own scores already put the corrected sentence first.
+  double t9_border_slip_ahead_ = 0.0;
   size_t t9_more_sentences_min_keys_ = 0;
   bool t9_cache_with_correction_ = false;
   std::shared_ptr<CylmModel> t9_cylm_;

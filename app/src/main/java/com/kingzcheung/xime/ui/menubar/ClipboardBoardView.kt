@@ -1208,6 +1208,9 @@ internal fun ClipboardBoardView(
                 highlightCorner = deleteAnchor.corner,
                 message = listOfNotNull(
                     "固定的和分组里的保留，删除后无法恢复。".takeIf { category != null },
+                    // #1230：分组只是给记录贴的标签，删除删的是记录本身；只想拿出分组的人别误删。
+                    "「全部」里也会删掉；只移出请点「分组」。"
+                        .takeIf { !clearingAll && category == null && records.any { it.key in groups.members } },
                     "只移除剪贴板记录，保留原始图片。".takeIf { imageCount > 0 },
                 ).joinToString("").ifEmpty { null },
                 tag = "clipboard-delete-menu", surfaceTag = "clipboard-board-action-card")

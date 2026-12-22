@@ -169,8 +169,10 @@ internal fun rememberImeKeyboardCallbacks(
                 service.feedbackManager.performKeyPressDownEffect(key, view)
                 // 按下就开始算、抬手才显示：反馈先给，再把字母排进引擎先算（只排队，不在主线程算）。
                 service.keyRouter.speculateKeyDown(key)
+                if (key == "space") service.sessionController.onSpaceDown()
             },
             onKeyRelease = { key ->
+                if (key == "space") service.sessionController.onSpaceReleased()
                 service.feedbackManager.hapticFeedback(view, keyUp = true, type = KeyFeedbackType.fromKey(key))
             },
             onCandidateSelect = { index ->
@@ -533,6 +535,15 @@ internal fun rememberImeKeyboardCallbacks(
                 updatedTapIndex = { snapshot, index, global ->
                     snapshot.updatedTapIndex(service.candidateState.value, index, global,
                         service.rimeEngine.refinedRevision(snapshot.engineRevision))
+                },
+                movedTapIndex = { snapshot, index, global ->
+                    val current = service.candidateState.value
+                    val moved = snapshot.updatedTapIndex(current, index, global,
+                        service.rimeEngine.refinedRevision(snapshot.engineRevision))
+                        ?: snapshot.typedAheadTapIndex(current, index, global)
+                    // 只记发生过，不记候选内容（点了没反应的反馈要靠它定位）。
+                    if (moved == null) FileLogger.w("InputLatency", "candidate tap dropped: frame changed")
+                    moved
                 },
                 onCandidateDelete = { index ->
                     service.keyRouter.deleteCandidate(index)

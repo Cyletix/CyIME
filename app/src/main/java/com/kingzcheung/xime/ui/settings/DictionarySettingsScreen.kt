@@ -63,6 +63,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.kingzcheung.xime.viewmodel.CustomPhraseUiState
 import com.kingzcheung.xime.viewmodel.CustomPhraseViewModel
 import com.kingzcheung.xime.viewmodel.MAX_PHRASE_PLACE
@@ -83,7 +87,18 @@ fun DictionarySettingsContent(
     var selectedDictTab by remember { mutableIntStateOf(0) }
     val customPhraseVM: CustomPhraseViewModel = viewModel(key = "dict_custom_phrase")
     val customPhraseState by customPhraseVM.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { customPhraseVM.loadShared() }
+    // 「查词」里也能加短语、固定词：每次切回「我的短语」都重读一遍。
+    LaunchedEffect(selectedDictTab) { if (selectedDictTab == 0) customPhraseVM.loadShared() }
+    // 删掉的词打字时不会出现、也没有提示，时间长了会以为是输入法打不出（群友 12-21 的「可爱」）：在词库页顶上写明。
+    val appContext = LocalContext.current.applicationContext
+    var deletedCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(selectedDictTab) {
+        deletedCount = try {
+            withContext(Dispatchers.IO) { com.kingzcheung.xime.settings.WordLookup.deletedEntries(appContext).size }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) { 0 } catch (_: LinkageError) { 0 }
+    }
     // 页面整体让到键盘上方：键盘开着时右下角「+」也点得到（11-03 平板复现：键盘盖住了添加按钮）。
     Scaffold(
         modifier = Modifier.imePadding(),
@@ -125,6 +140,7 @@ fun DictionarySettingsContent(
                     }
                 }
             }
+            if (deletedCount > 0 && selectedDictTab < 2) DeletedWordsNotice(deletedCount) { selectedDictTab = 2 }
             when (selectedDictTab) {
                 1 -> CellDictionarySettingsContent(onBack = onBack, embedded = true)
                 2 -> T9SuppressionPanel()
@@ -132,6 +148,16 @@ fun DictionarySettingsContent(
                 else -> CustomPhraseTabContent(viewModel = customPhraseVM, uiState = customPhraseState)
             }
         }
+    }
+}
+
+/** 「删掉过几个词，打字时不会出现」一行，点「查看」去「删掉的候选」。 */
+@Composable
+internal fun DeletedWordsNotice(count: Int, onView: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("删掉了 $count 个词，打字时不会出现", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = onView) { Text("查看") }
     }
 }
 

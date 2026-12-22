@@ -18,8 +18,13 @@ inline bool T9RequestSentenceScores(const std::string& model, const std::vector<
   return T9RequestSentenceScores(model, std::string(), texts, scores);
 }
 // Synchronous Tree-Attention KV scoring used inside post-pause RefineOmission on letter layouts.
+// Texts shorter than min_characters get no score (NaN).
 bool T9ScoreSentencesSync(const std::string& model, const std::string& left_context,
-                          const std::vector<std::string>& texts, std::vector<double>* scores);
+                          const std::vector<std::string>& texts, std::vector<double>* scores,
+                          int min_characters = 4);
+// Whether the model can score right now. Not read yet: it is read in the background and this says false, so that the
+// first word after the keyboard starts does not hold up the next key.
+bool T9SentenceModelLoaded(const std::string& model);
 int T9SentenceRefinementState();
 void T9CancelSentenceScores();
 bool T9RefiningSentences();

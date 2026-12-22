@@ -122,6 +122,11 @@ class KeySlidesTest {
         val none = prefs.forSlideKeyboard(null)
         assertFalse(none.strokeAssistSlide || none.chineseGlideTyping || none.keyboardHandwriting || none.t9FlickLetters)
         assertFalse(none.cornersOnLongPress)
+        // #1198：笔画、注音、数字页、符号页没有自己的开关，别的键盘开了移光标就能滑；假名九键左右滑是打字，不给。
+        assertEquals(CursorGestureMode.KEYBOARD, prefs.forSlideKeyboard(null, pageCursor = true).cursorGesture)
+        assertTrue(none.cursorGesture != CursorGestureMode.KEYBOARD)
+        val noCursor = KeyboardInputPreferences(keySlides = KeySlides(chineseLetters = setOf(C, S))).withLegacyFromSlides()
+        assertTrue(noCursor.forSlideKeyboard(null, pageCursor = true).cursorGesture != CursorGestureMode.KEYBOARD)
     }
 
     @Test fun mergedKeyLettersKeepCornersOnSwipe() {

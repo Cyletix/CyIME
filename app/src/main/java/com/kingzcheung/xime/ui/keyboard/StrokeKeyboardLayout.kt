@@ -749,6 +749,7 @@ private fun StrokeSymbolItem(
                 backgroundColor, textColor, LocalKeyboardInputPreferences.current.frostedGlass,
                 legacyStateColor = backgroundColor.copy(alpha = 0.7f), pressed = true,
             ) else Color.Transparent)
+            .screenReaderKey(text) { currentOnPress?.invoke(); currentOnClick(); currentOnRelease?.invoke() }
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     keyDown = true

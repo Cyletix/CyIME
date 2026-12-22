@@ -1,10 +1,14 @@
 // Link with the host replay's rime-static and dependencies. Pass a fresh directory as argv[1].
 // 2026-12-14 (his 吗 over 嘛): one commit changes only the committed word's own record, one reading's learned words go
 // by long-run use, so picking wrong once and picking back once weigh the same and nothing else moves.
+// 2026-12-19: UpdateEntry still changes the committed word alone; that the other words of the keys give way is the
+// committer's call to YieldOthers (replayed on three layouts, see the learning gate).
 #include <rime/dict/level_db.h>
 #include <rime/dict/table.h>
 #include <rime/dict/user_db.h>
 #include <rime/dict/user_dictionary.h>
+#include <learned_evidence.h>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 
@@ -53,8 +57,40 @@ int main(int argc, char** argv) {
   // A row written before the long-run field reads its commits as long-run use.
   UserDbValue old("c=344 d=2.19 t=100");
   if (old.lee != -1.0 || old.LongEvidence(100) != 344.0) return 14;
+  // It gives way by a twentieth to one other choice even when old: stored as of its own tick it may pass the most a
+  // word can hold, and cut to that first it lost half at once (300 uses, 2,000 commits ago: 20 to 12).
+  UserDbValue yielded = old;
+  yielded.cee = cyime::EvidenceAfterChoice(old.Choices(2100), 1, false) / std::exp(-2000.0 / UserDbValue::kLongTicks);
+  if (std::abs(yielded.Choices(2100) - old.Choices(2100) * cyime::kEvidenceKept) > 1e-6) return 30;
   UserDbValue packed(old.Pack());
   if (packed.Pack().find(" l=") != string::npos) return 15;  // not written until the entry is next updated
+  // 2026-12-19 (learned_evidence.h, 5.): among the words of its own keys a word goes by the choices made on those
+  // keys, of which the last twenty or so count. A count from before is read as that many picks in a row: bounded,
+  // in the same order, and nothing stored is changed.
+  UserDbValue few("c=3 d=1 t=100"), many("c=30 d=1 t=100");
+  if (old.cee != -1.0 || !(old.Choices(100) > 19.99 && old.Choices(100) <= 20.0)) return 16;
+  if (!(few.Choices(100) > 2.8 && few.Choices(100) < 3.0) || !(few.Choices(100) < many.Choices(100)) ||
+      !(many.Choices(100) < old.Choices(100))) return 17;
+  if (old.Pack().find(" r=") != string::npos) return 18;
+  // A row the new rule wrote holds both: 40 picks are 40 of long-run use (the first pick of a new word is one pick,
+  // it was two) and no more than 20 among the words of the keys.
+  UserDbValue kept(row("吗"));
+  if (row("吗").find(" r=") == string::npos || !(kept.cee > 17.0 && kept.cee <= 20.0)) return 19;
+  if (!(kept.lee > 39.0 && kept.lee <= 40.0)) { std::cerr << "40 picks came to " << kept.lee << "\n"; return 20; }
+  // 2026-12-23: one commit may save the same word twice (two parts with something else between them). What the first
+  // step wrote is still in the transaction; read from the database it was the old value, and the first pick was lost.
+  const int before = UserDbValue(row("吗")).commits;
+  const auto tick = user.tick();
+  if (!user.NewTransaction() || !user.UpdateEntry(entry("吗"), 1) || !user.UpdateEntry(entry("吗"), 1)) return 21;
+  if (UserDbValue(row("吗")).commits != before + 2) return 22;
+  if (!user.CommitPendingTransaction() || UserDbValue(row("吗")).commits != before + 2 || user.tick() != tick + 2) return 23;
+  if (!user.NewTransaction() || !user.UpdateEntry(entry("吗"), 1) || !user.RevertRecentTransaction()) return 24;
+  if (UserDbValue(row("吗")).commits != before + 2) return 25;  // taken back: nothing of it stays
+  // A field that cannot be read is as if it were not there; the word stays.
+  UserDbValue odd("c=3 d=1 t=100 l=3 r=1e-310");
+  if (odd.commits != 3 || odd.lee != 3.0 || !(odd.Choices(100) >= 0)) return 26;
+  UserDbValue broken;
+  if (!broken.Unpack("c=3 d=1 t=100 l=3 r=x") || broken.commits != 3 || broken.cee != -1.0) return 27;
   std::cout << "learning symmetry checks passed\n";
   return 0;
 }

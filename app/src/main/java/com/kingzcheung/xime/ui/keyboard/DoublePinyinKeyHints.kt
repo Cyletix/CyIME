@@ -49,6 +49,17 @@ internal fun doublePinyinKeyHints(scheme: DoublePinyinScheme): Map<Char, DoubleP
     }.toMap()
 
 /**
+ * 没有分号键的键盘（14 键、自建合并键布局）：ing 在分号上的方案（微软双拼）把分号并到 L 键上打
+ * （DoublePinyinScheme.k14Schema、layoutSchema 的 semicolonOnL），提示也写到 L 键上，接在 L 自己的韵母后面（GitHub #1259：
+ * 14 键微软双拼不知道 ing 在哪）。没有分号提示的方案原样返回。
+ */
+internal fun Map<Char, DoublePinyinKeyHint>.withSemicolonOnL(): Map<Char, DoublePinyinKeyHint> {
+    val semicolon = get(';') ?: return this
+    val l = get('l')
+    return (this - ';') + ('l' to DoublePinyinKeyHint(l?.initial ?: semicolon.initial, l?.finals.orEmpty() + semicolon.finals))
+}
+
+/**
  * 这个键的提示，大小写都认。单个字母（或微软双拼的分号）键取它自己的；合并键（14 键的 qw、自建布局的 as）把键上每个字母的
  * 提示按字母顺序接起来：zh/ch/sh 用空格隔开，韵母依次排。设置写的是「用双拼时，按键上显示声母和韵母」，以前合并键上什么都不写。
  */

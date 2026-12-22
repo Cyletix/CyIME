@@ -1,0 +1,12 @@
+{
+ "half": "final",
+ "every": 2,
+ "shards": 4,
+ "list": 10,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "runs": [
+  {"tag": "ort17", "ref": "a9d41f3be59260e46e41fdb45b13be5148ca1e67"},
+  {"tag": "own17", "ref": "HEAD"},
+  {"tag": "own34", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}
+ ]
+}

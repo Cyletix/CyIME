@@ -1,0 +1,51 @@
+// The sentence rerank model (t9_rerank.onnx, a small character transformer) computed here instead of by ONNX Runtime.
+// The refinement scores 20 to 30 sentences that share most of their beginnings; ONNX Runtime reads every character once
+// for each character that may follow it, attends over the whole table of characters although each one only looks back at
+// its own sentence, and starts over at every pause. This class reads each beginning once and keeps it for the next call.
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <vector>
+
+namespace cyime {
+
+class T9RerankModel {
+ public:
+  // The weights come from the exported model file itself (int8 matrices, float norms and biases). Null when the file is
+  // anything else than that network, down to the count of its operations, and on x86 without AVX2, where it would be ten
+  // times slower: the caller then uses ONNX Runtime.
+  static std::unique_ptr<T9RerankModel> Load(const std::filesystem::path& onnx_file);
+  ~T9RerankModel();
+
+  // ln P of each text after `context` (both as token numbers, without <s>); the characters added up. NaN for an empty
+  // text and for one longer than the model has places for. The same numbers whatever was scored before and beside it.
+  std::vector<double> Score(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts);
+
+  size_t vocabulary() const { return vocabulary_; }
+  size_t places() const { return places_; }
+  // Characters read by the last call (the rest was remembered).
+  size_t last_read() const { return last_read_; }
+  // Forgets what earlier calls read.
+  void Forget();
+
+ private:
+  struct Matrix;
+  struct Layer;
+  struct Tree;
+  T9RerankModel();
+  std::vector<double> ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts);
+  void Read(size_t from);
+  void Weigh(const std::vector<int32_t>& nodes);
+  size_t vocabulary_ = 0, places_ = 0, width_ = 0, last_read_ = 0;
+  std::vector<float> embedding_scale_;
+  std::vector<int8_t> embedding_;
+  std::vector<float> place_;
+  std::vector<Layer> layers_;
+  std::vector<float> last_gain_, last_bias_;
+  std::unique_ptr<Matrix> head_;
+  std::unique_ptr<Tree> tree_;
+};
+
+}  // namespace cyime

@@ -385,6 +385,8 @@ data class CandidateMenuCallbacks(
     val onGlobalCandidateSelect: ((Int) -> Unit)? = null,
     /** Revalidate only a short tap when the rendered list has since been replaced. */
     val updatedTapIndex: (com.kingzcheung.xime.service.CandidateState, Int, Boolean) -> Int? = { _, _, _ -> null },
+    /** 同上，另外接住「点的时候又打进了字母」：只给手指点候选用，空格不用，见 typedAheadTapIndex。 */
+    val movedTapIndex: (com.kingzcheung.xime.service.CandidateState, Int, Boolean) -> Int? = updatedTapIndex,
     /** 候选展开页长按删除自造词：globalIndex 为跨页全量候选列表中的索引。 */
     val onGlobalCandidateDelete: ((Int) -> Unit)? = null,
     /**
