@@ -77,6 +77,20 @@ int main(int argc, char** argv) {
   UserDbValue kept(row("吗"));
   if (row("吗").find(" r=") == string::npos || !(kept.cee > 17.0 && kept.cee <= 20.0)) return 19;
   if (!(kept.lee > 39.0 && kept.lee <= 40.0)) { std::cerr << "40 picks came to " << kept.lee << "\n"; return 20; }
+  // 2026-12-23: one commit may save the same word twice (two parts with something else between them). What the first
+  // step wrote is still in the transaction; read from the database it was the old value, and the first pick was lost.
+  const int before = UserDbValue(row("吗")).commits;
+  const auto tick = user.tick();
+  if (!user.NewTransaction() || !user.UpdateEntry(entry("吗"), 1) || !user.UpdateEntry(entry("吗"), 1)) return 21;
+  if (UserDbValue(row("吗")).commits != before + 2) return 22;
+  if (!user.CommitPendingTransaction() || UserDbValue(row("吗")).commits != before + 2 || user.tick() != tick + 2) return 23;
+  if (!user.NewTransaction() || !user.UpdateEntry(entry("吗"), 1) || !user.RevertRecentTransaction()) return 24;
+  if (UserDbValue(row("吗")).commits != before + 2) return 25;  // taken back: nothing of it stays
+  // A field that cannot be read is as if it were not there; the word stays.
+  UserDbValue odd("c=3 d=1 t=100 l=3 r=1e-310");
+  if (odd.commits != 3 || odd.lee != 3.0 || !(odd.Choices(100) >= 0)) return 26;
+  UserDbValue broken;
+  if (!broken.Unpack("c=3 d=1 t=100 l=3 r=x") || broken.commits != 3 || broken.cee != -1.0) return 27;
   std::cout << "learning symmetry checks passed\n";
   return 0;
 }

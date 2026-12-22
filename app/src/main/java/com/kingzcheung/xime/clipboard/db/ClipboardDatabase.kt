@@ -180,7 +180,7 @@ abstract class ClipboardDatabase : RoomDatabase() {
         }
 
         fun scope(): CoroutineScope {
-            return CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            return CoroutineScope(SupervisorJob() + Dispatchers.IO + com.kingzcheung.xime.clipboard.clipboardFailures)
         }
     }
 }

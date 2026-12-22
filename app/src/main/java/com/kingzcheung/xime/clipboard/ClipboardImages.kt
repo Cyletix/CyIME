@@ -44,7 +44,7 @@ data class ClipboardImageBoardSnapshot(
 /** Copied images stay local; the optional gallery feed contains screenshots, and the newest few photos only when asked. */
 class ClipboardImages internal constructor(
     private val context: Context,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + clipboardFailures),
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     companion object {

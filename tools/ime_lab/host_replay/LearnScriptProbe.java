@@ -20,6 +20,7 @@ import java.nio.file.Files;
  *   F keys              type the keys and commit the first candidate (accepting what is offered)
  *   C [text]            the text before the cursor for the lines that follow, as the app tells the engine when a
  *                       composition starts (no text: unknown, as before any C line)
+ *   O option 1|0        a session option for the lines that follow (O cyime_mixed_input 1: 中英混输 on)
  *   # ...               copied to OUT
  * OUT has one row per line: M label keys text place first-five | T keys text whole/pieces/"" rank_before first-four
  * | R n keys text ok=<commits that worked> | F keys committed-text.
@@ -183,6 +184,8 @@ public final class LearnScriptProbe {
         String[] c = line.split("\t");
         if (c[0].equals("C")) {
           left = c.length > 1 ? c[1] : null;
+        } else if (c[0].equals("O")) {
+          e.nativeSetOption(c[1], c[2].equals("1"));
         } else if (c[0].equals("T")) {
           type(e, c[1]);
           String[][] r = rows(e);

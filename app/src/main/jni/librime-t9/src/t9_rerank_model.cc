@@ -416,6 +416,16 @@ Kernel BestKernel() {
 }
 const Kernel& TheKernel() { static const Kernel kernel = BestKernel(); return kernel; }
 
+// x86 before AVX2 (older Chromebooks, emulators on old PCs) has only the loop above: ten times slower, 0.15 to 3 seconds a
+// key with the 34 MB model (2026-12-22). ONNX Runtime's own kernels do better there.
+bool Quick() {
+#if defined(CYIME_X86)
+  return TheKernel().run != KernelPlain;
+#else
+  return true;
+#endif
+}
+
 // A row as whole numbers within 127: x = step * (q - zero). The smallest and the largest number of the row decide, so a
 // row that is nearly all on one side (after Gelu) keeps its precision.
 struct Scale { float step = 0; int32_t zero = 0; };
@@ -903,6 +913,7 @@ void T9RerankModel::Forget() {
 }
 
 std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path& onnx_file) {
+  if (!Quick()) return nullptr;
   const MappedFile file(onnx_file);
   if (!file.bytes().size) return nullptr;
   Weights w;

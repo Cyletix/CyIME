@@ -661,7 +661,7 @@ class ClipboardManager private constructor(private val context: Context) {
             }
             scope.launch {
                 // Fixed, added to a group, edited, given a code: the saved copy follows.
-                dao.observeKept().debounce(KEPT_SAVE_DELAY_MS).collect { saveKept() }
+                dao.observeKept().keepWatching().debounce(KEPT_SAVE_DELAY_MS).collect { saveKept() }
             }
             // Duplicates saved before copies were merged (user 10-30): removed once; new copies merge as they come.
             if (!prefs.getBoolean(KEY_HISTORY_DEDUPED, false)) {
@@ -672,9 +672,9 @@ class ClipboardManager private constructor(private val context: Context) {
             deleteExpiredSensitive()
             trimHistoryNow()
             limitsReady.complete(Unit)
-            scope.launch { dao.observeUnpinnedCount().collect { _unpinnedCount.value = it } }
+            scope.launch { dao.observeUnpinnedCount().keepWatching().collect { _unpinnedCount.value = it } }
             scope.launch {
-                dao.observeStoredBytes().collect { stored ->
+                dao.observeStoredBytes().keepWatching().collect { stored ->
                     val previous = _room.value
                     // Removing records makes room again.
                     _room.value = previous.copy(storedBytes = stored,
@@ -683,14 +683,14 @@ class ClipboardManager private constructor(private val context: Context) {
                 }
             }
             scope.launch { backfillSearchKeys() }
-            historyWindow.flatMapLatest { dao.observeWindow(it) }.collect { entries ->
+            historyWindow.flatMapLatest { dao.observeWindow(it) }.keepWatching().collect { entries ->
                 _clipboardItems.value = entries.map { it.toClipboardItem() }
                 updateRecentItems()
             }
         }
         scope.launch {
             clipboardPinsReady.await()
-            dao.observeQuickSend().collect { entries ->
+            dao.observeQuickSend().keepWatching().collect { entries ->
                 _quickSendItems.value = entries.map { it.toClipboardItem() }
             }
         }
