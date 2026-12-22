@@ -4311,7 +4311,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.KeyboardForgetUndoLayer
                         }
                     },
                     onDragEnd = {
-                        // 滑够阈值：收回提示（和 3 秒到时、按键收起同一条路，dismiss() 本身幂等）。
+                        // 滑够阈值：收回提示（和到时、按键收起同一条路，dismiss() 本身幂等）。
                         if (abs(swipeOffsetPx) >= dismissAtPx) {
                             dismissOnSwipe()
                         } else {
