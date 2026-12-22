@@ -114,6 +114,19 @@ int main(int argc, char** argv) {
   if (!user.UpdateEntry(entry("吗"), 1) || !user.CommitPendingTransaction() || !user.UpdateEntry(entry("马"), 5)) return 42;
   const string taught = row("马");
   if (other.Unlearn("吗", 1) != 1 || row("马") != taught) return 43;
+  // Nor when the commit is still open (Rime writes it on the next key) and another object teaches: the word is not in
+  // the commit's record, and taking the commit back leaves what was taught.
+  if (!user.NewTransaction()) return 44;
+  user.NoteCommit("吗");
+  if (!user.UpdateEntry(entry("吗"), 1) || !other.UpdateEntry(entry("马"), 1)) return 45;
+  const int horses = UserDbValue(row("马")).commits;
+  if (other.Unlearn("吗", 1) != 1 || UserDbValue(row("马")).commits != horses || !other.CommitPendingTransaction()) return 46;
+  if (other.Unlearn("马", 1) != 1 || UserDbValue(row("马")).commits != horses - 1) return 47;
+  // A commit Rime itself took back leaves no record: the pick before it is not taken for it.
+  if (!user.NewTransaction()) return 48;
+  user.NoteCommit("新吗");
+  if (!user.UpdateEntry(entry("新吗"), 1) || !user.RevertRecentTransaction()) return 49;
+  if (!row("新吗").empty() || other.Unlearn("新吗", 1) != 0) return 50;
   // A field that cannot be read is as if it were not there; the word stays.
   UserDbValue odd("c=3 d=1 t=100 l=3 r=1e-310");
   if (odd.commits != 3 || odd.lee != 3.0 || !(odd.Choices(100) >= 0)) return 26;

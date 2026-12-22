@@ -1163,6 +1163,10 @@ bool T9Processor::MemorizeEntry(const std::string& text,
             if (!part.table_code.empty() && (!english_user_dict_ ||
                 !english_user_dict_->loaded() || english_user_dict_->readonly())) return false;
         }
+        // One commit, so that 「删掉刚打的词不学习」 can take all of it back (UserDictionary::Unlearn).
+        const bool one_commit = !IncognitoActive(engine_) && user_dict_ && user_dict_->loaded() &&
+            !user_dict_->readonly() && user_dict_->Load() && user_dict_->NewTransaction();
+        if (one_commit) user_dict_->NoteCommit(text);
         bool result = true;
         std::string chinese_text;
         Code chinese_code;
@@ -1187,6 +1191,7 @@ bool T9Processor::MemorizeEntry(const std::string& text,
             }
         }
         flush_chinese();
+        if (one_commit) user_dict_->CommitPendingTransaction();
         if (result) LearnContextOfCommit(*capture);
         return result;
     }
