@@ -338,6 +338,7 @@ static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(con
 struct PhraseContext {
   const T9NgramModel* model = nullptr;
   string left;
+  size_t start = 0;  // where the letters after `left` begin: behind the words picked so far
   double weight = 0;
   // t9/learned_context (learned_context.h): PreferInContext instead of PreferHomophone.
   bool learned = false;
@@ -1077,7 +1078,7 @@ class PolicyTranslation : public Translation {
     if (left.size() < 2 || left.front() != '\x1e') return 0;
     const auto word = [&](const an<Candidate>& c) -> an<Phrase> {
       const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
-      if (!p || As<Sentence>(p) || p->start() != 0 || p->end() != end_) return nullptr;
+      if (!p || As<Sentence>(p) || p->start() != context.start || p->end() != end_) return nullptr;
       if (learned_too ? p->type() != "phrase" && p->type() != "user_phrase" : p->type() != "phrase" || Learned(c))
         return nullptr;
       return p;
@@ -1164,7 +1165,7 @@ class PolicyTranslation : public Translation {
     const auto whole_word = [&](const an<Candidate>& c) -> an<Phrase> {
       const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
       if (!p || (p->type() != "phrase" && p->type() != "user_phrase") || As<Sentence>(p) || !p->language() ||
-          p->start() != 0 || p->end() != end_ || !p->is_exact_match() || !p->spelt_in_full())
+          p->start() != context.start || p->end() != end_ || !p->is_exact_match() || !p->spelt_in_full())
         return nullptr;
       return p;
     };
@@ -1622,12 +1623,16 @@ class CandidatePolicy : public Filter {
         return Likely(word->text(), first->text(), kCompletionMargin, pause_letters_ ? pause_sentence_start_ : false);
       };
     PhraseContext context;
-    if (whole && !numeric && phrase_context_weight_ > 0 && edit_model_ && !explicit_aux) {
-      context = {edit_model_.get(), engine_->context()->get_property("cyime_left_context"), phrase_context_weight_};
+    // The words after the text before: the whole input, or what is left of it after a pick (text_before.h).
+    const bool rest = at_end && RestStart(comp) != kNoRest;
+    if (rest && !numeric && phrase_context_weight_ > 0 && edit_model_ && !explicit_aux) {
+      context.model = edit_model_.get();
+      context.weight = phrase_context_weight_;
     }
-    if (whole && !numeric && learned_context_ && !explicit_aux) {
-      context.left = engine_->context()->get_property("cyime_left_context");
-      context.learned = true;
+    if (rest && !numeric && learned_context_ && !explicit_aux) context.learned = true;
+    if (context.model || context.learned) {
+      context.left = TextBefore(engine_->context());
+      context.start = comp.back().start;
     }
     if (menu_by_likelihood_ && edit_model_ && whole && !numeric && !explicit_aux)
       context.likelihood = [this](const std::string& text) {
@@ -1984,8 +1989,9 @@ bool RefineOmission(rime::Context* context) {
 bool RefineWordChoice(rime::Context* context) {
   const auto registered = spelling_policies.find(context);
   if (!context || registered == spelling_policies.end() || !registered->second->ChoosesWords() ||
-      context->input().empty() || context->input().size() > 32 || context->caret_pos() != context->input().size() ||
-      RestStart(context->composition()) == kNoRest || context->composition().back().selected_index != 0) return false;
+      context->caret_pos() != context->input().size() || RestStart(context->composition()) == kNoRest ||
+      context->input().size() == RestStart(context->composition()) ||
+      context->input().size() - RestStart(context->composition()) > 32 || context->composition().back().selected_index != 0) return false;
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
   const string word = registered->second->ChooseWord(original.menu.get());

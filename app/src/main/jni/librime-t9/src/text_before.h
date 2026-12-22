@@ -31,12 +31,14 @@ inline size_t RestStart(const rime::Composition& composition) {
   return composition.back().start == at ? at : kNoRest;
 }
 
-inline std::string TextBefore(rime::Context* context) {
+// The words are taken as the dictionary has them (我们, not the 我們 traditional output shows): so the models read them
+// and so a commit counts them.
+inline std::string TextBefore(const rime::Context* context) {
   std::string text = context->get_property("cyime_left_context");
   std::string picked;
   for (const auto& part : context->composition()) {
     if (part.status < rime::Segment::kSelected) break;
-    if (const auto word = part.GetSelectedCandidate()) picked += word->text();
+    if (const auto word = part.GetSelectedCandidate()) picked += rime::Candidate::GetGenuineCandidate(word)->text();
   }
   if (picked.empty()) return text;
   return (text.empty() ? std::string("\x1e") : text) + picked;
