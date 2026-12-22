@@ -851,6 +851,7 @@ std::vector<double> RerankModel::Score(const std::vector<int32_t>& context, cons
     }
     result[i] = total;
   }
+  if (tree_->nodes.size() > kKept) Forget();
   return result;
 }
 

@@ -13,7 +13,7 @@ jobs:
   bench:
     strategy:
       fail-fast: false
-      matrix: { os: [ ubuntu-24.04-arm, macos-15 ] }
+      matrix: { os: [ ubuntu-24.04-arm ] }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -34,4 +34,10 @@ jobs:
           a,b=[np.array([float(l.split(chr(9))[0]) for l in open(f)]) for f in ('ort-$m.txt','own-$m.txt')]
           d=a-b; print('$m ort-own mean %.3f std %.3f max %.2f' % (d.mean(), d.std(), abs(d).max()))"
           done
-          python3 ort_ops.py t9_rerank-r6-pro.onnx
+          python3 ort_ops.py t9_rerank-r6-pro.onnx | tail -1
+          (sudo apt-get install -y -qq linux-tools-generic >/dev/null 2>&1 || true)
+          P=$(ls /usr/lib/linux-tools/*/perf | tail -1)
+          for b in bench-one bench-dot-one; do
+            sudo $P record -e cpu-clock -F 2000 -o p.data ./$b t9_rerank-r6-pro.onnx t9_rerank-v1.vocab groups.txt 2>&1 | tail -1
+            sudo $P report -i p.data --stdio --percent-limit 0.7 2>/dev/null | grep -v "^#" | grep -v "^$" | cut -c1-140 | head -20
+          done

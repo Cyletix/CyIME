@@ -1,6 +1,7 @@
 #ifndef T9_ALGO_ONLY_BUILD
 #include "t9_sentence_scorer.h"
 #include "t9_ngram_model.h"
+#include "t9_rerank_model.h"
 #include <rime/resource.h>
 #include <rime/service.h>
 #include <onnxruntime_cxx_api.h>
@@ -55,8 +56,11 @@ int DebounceMs() {
   return configured;
 }
 
-// One shared CPU ORT session across sync (letter-layout pause) and async (T9 pause) paths.
+// One shared model across sync (letter-layout pause) and async (T9 pause) paths. The rerank model is computed by
+// cyime::RerankModel (same weights, about a third less time, finer rounding, and what the last pause read is kept);
+// ONNX Runtime does it only for a file that class does not know.
 struct SentenceScorer {
+  std::unique_ptr<cyime::RerankModel> own;
   Ort::Env environment{ORT_LOGGING_LEVEL_ERROR, "CyIME-T9"};
   Ort::Session session{nullptr};
   Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
@@ -78,6 +82,9 @@ struct SentenceScorer {
     if (kv ? (id != 8000 || vocabulary.size() != 8000 || vocabulary.at("<s>") != 1 ||
               vocabulary.at("<unk>") != 3) : (id != 21128 || vocabulary.at("[MASK]") != 103))
       throw std::runtime_error("invalid T9 sentence vocabulary");
+    if (kv && UseOwn()) own = cyime::RerankModel::Load(model.string());
+    if (own && own->vocabulary() == vocabulary.size() && own->places() >= 126) return;
+    own.reset();
     Ort::SessionOptions options;
     const int threads = kv ? 2 : 1;
     options.SetIntraOpNumThreads(threads);
@@ -99,9 +106,41 @@ struct SentenceScorer {
     }
   }
 
+  static bool UseOwn() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const bool runtime = std::getenv("CYIME_RERANK_ONNXRUNTIME") != nullptr;  // comparisons on the host
+    return !runtime;
+#else
+    return true;
+#endif
+  }
+
+  std::vector<int32_t> Tokens(const std::string& text) const {
+    std::vector<int32_t> tokens;
+    for (auto p = text.begin(); p != text.end();) {
+      const auto begin = p;
+      utf8::next(p, text.end());
+      const auto it = vocabulary.find(std::string(begin, p));
+      tokens.push_back(it == vocabulary.end() ? 3 : static_cast<int32_t>(it->second));
+    }
+    return tokens;
+  }
+
+  std::vector<double> ScoreOwn(const std::string& left_context, const std::vector<std::string>& texts) {
+    const auto context = Tokens(ExtractTrailingHanContext(left_context, 16));
+    std::vector<std::vector<int32_t>> tokens;
+    for (const auto& text : texts) {
+      tokens.push_back(Tokens(text));
+      const size_t count = tokens.back().size();
+      if (count < 4 || count > 36 || context.size() + count >= 126) tokens.back().clear();
+    }
+    return own->Score(context, tokens);
+  }
+
   // Tree-Attention deduplicated KV scoring over optional Han context + N-best candidates.
   // Shared context and shared candidate prefixes execute once; no branch attends to sibling branches.
   std::vector<double> ScoreKv(const std::string& left_context, const std::vector<std::string>& texts) {
+    if (own) return ScoreOwn(left_context, texts);
     std::vector<int64_t> ids, positions, targets;
     std::vector<int32_t> parents;
     std::map<std::pair<int32_t, int64_t>, int32_t> children;
