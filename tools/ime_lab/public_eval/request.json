@@ -1,18 +1,18 @@
 {
- "half": "tune",
- "every": 10,
- "shards": 2,
- "schemas": "t9_pinyin,pinyin_14jian",
+ "half": "final",
+ "every": 2,
+ "shards": 4,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "list": 25,
  "runs": [
   {
-   "tag": "before",
-   "ref": "0f87afbc040528230372dfef089cdde36c76311f"
+   "tag": "dr5",
+   "ref": "HEAD"
   },
   {
-   "tag": "after",
+   "tag": "r6",
    "ref": "HEAD",
-   "pool": true
+   "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}
   }
  ]
 }
