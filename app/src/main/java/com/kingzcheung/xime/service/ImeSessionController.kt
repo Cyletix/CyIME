@@ -150,7 +150,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         val now = android.os.SystemClock.uptimeMillis()
         spaceDownAt = now
         val waiting = unrefined ?: return
-        if (shownFrame.wasSeen(waiting.state.engineRevision, now)) return
+        if (shownFrame.wasSeen(waiting.state.engineRevision, now) ||
+            !omissionPause.quickEnough(waiting.state.inputText.length, now)) return
         omissionJob?.cancel()
         launchOmission(waiting, 0L)
     }
@@ -182,7 +183,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 val waiting = withContext(Dispatchers.Main) {
                     unrefined?.takeIf {
                         it.session == session && it.state.engineRevision == shown.engineRevision &&
-                            omissionPause.withinBudget(it.state.inputText.length, android.os.SystemClock.uptimeMillis())
+                            omissionPause.quickEnough(it.state.inputText.length, android.os.SystemClock.uptimeMillis())
                     }?.also { unrefined = null; omissionJob?.cancel() }
                 }
                 if (waiting != null) {

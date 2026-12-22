@@ -77,6 +77,18 @@ class OmissionPauseTest {
         for (length in 4..80) assertTrue(pause.withinBudget(length, 4_001L))
     }
 
+    /** 空格不等慢的整理：最近超过一次预算，这么长和更长的就直接上屏原来的首选；短的照常，不慢了又恢复。 */
+    @Test fun aSpaceNeverWaitsForAnInputThatWasSlow() {
+        val pause = OmissionPause()
+        assertTrue(pause.quickEnough(34, 1_000L))
+        pause.onRefined(34, 124L, 1_000L)
+        assertFalse(pause.quickEnough(34, 1_001L))
+        assertFalse(pause.quickEnough(60, 1_001L))
+        assertTrue(pause.quickEnough(20, 1_001L))
+        pause.onRefined(36, 28L, 2_000L)
+        assertTrue(pause.quickEnough(34, 2_001L))
+    }
+
     /** 快的机器测不到超时，什么都不跳过。 */
     @Test fun fastRefinesNeverSkip() {
         val pause = OmissionPause()
