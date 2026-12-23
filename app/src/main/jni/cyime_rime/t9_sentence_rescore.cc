@@ -913,8 +913,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     double lead_engine = near_choice && near_score > chosen_score ? near_score : chosen_score;
     // The sentences the sentence model read besides the one that leads, by both models together, best first: what each is
     // worth over the one that led before it was asked (`read_lead`, worth 0 here).
-    // `read_lead`, `read_winner`, `read_chosen`: what led before, what the model put first and the typed choice then, when
-    // the model put another sentence first; the menu below takes `read_next` only while these still hold (a rule after it
+    // `read_lead`, `read_winner`, `read_chosen`: what led before, what the model put first (perhaps the same one) and the
+    // typed choice then; the menu below takes `read_next` only while these still hold (a rule after it
     // may put another sentence first or make another typed choice). The typed choice need not have been read: too unlikely
     // to be, or passed over for what the two models found together, it is not the one they would put next.
     vector<std::pair<double, an<Sentence>>> read_next;
@@ -997,11 +997,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                                   kv_opts->weight * (neural[j] - neural[0]);
               if (gain > best_gain && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram)) { best_gain = gain; win = j; }
             }
-            if (win > 0) {
-              read_lead = incumbent;
-              read_winner = cands[win].sent;
-              read_chosen = chosen;
-            }
+            read_lead = incumbent;
+            read_winner = cands[win].sent;
+            read_chosen = chosen;
             for (size_t j = 0; read_lead && j < cands.size(); ++j)
               if (j != win && std::isfinite(neural[j]) && (!j || T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram)))
                 read_next.emplace_back(cands[j].eng_score - cands[0].eng_score + kv_opts->weight * (neural[j] - neural[0]),
