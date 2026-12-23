@@ -119,9 +119,16 @@ object CellDictionaryRime {
 
     data class Binding(val schemaId: String, val pack: String)
 
-    private fun englishKind(schema: SchemaMeta, words: List<String>): CellDictionaryEnglish.Kind? =
+    private fun englishKind(
+        schema: SchemaMeta,
+        words: List<String>,
+        mixed: List<DictEntry> = emptyList(),
+    ): CellDictionaryEnglish.Kind? =
         CellDictionaryEnglish.kind(schema.toSchemaInfo().profile.layout.kind)
-            ?.takeIf { kind -> words.any { CellDictionaryEnglish.code(kind, it) != null } }
+            ?.takeIf { kind ->
+                words.any { CellDictionaryEnglish.code(kind, it) != null } ||
+                    mixed.any { CellDictionaryEnglish.code(kind, it.code) != null }
+            }
 
     /** Plan all patches before writing anything, so an unsupported custom config cannot half-apply. */
     internal fun prepare(rimeDir: File, store: CellDictionaryStore, schemas: List<SchemaMeta>, ids: Set<String>,
@@ -134,6 +141,7 @@ object CellDictionaryRime {
         val bindings = mutableListOf<Binding>()
         val allEnglishWords = ids.sorted().flatMap { store.englishWords(it) }.distinct()
         val englishWords = if (includeEnglish) allEnglishWords else emptyList()
+        val mixedWords = ids.sorted().flatMap { store.mixedWords(it) }.distinctBy { it.word to it.code }
         val mainTable = updates.mainTable()
         // A changed version line changes the pack file, which is what makes the deployment hash ask for a rebuild.
         val baseVersion = if (mainTable != null || ids.any { !updates.dictionaries[it].isNullOrEmpty() }) "1.${updates.revision}" else "1"
@@ -179,7 +187,7 @@ object CellDictionaryRime {
             // the user's dictionary override without the replaceable block first.
             // Only online words, no cell dictionary chosen: a schema whose own config cannot take the pack is
             // skipped instead of failing every schema (the user never asked for a pack there).
-            val english = englishKind(schema, englishWords)
+            val english = englishKind(schema, englishWords, mixedWords)
             val (pack, patched) = try {
                 val name = packName(dictionary(source, patch(original, null)))
                 name to patch(original, name, english)
@@ -190,7 +198,8 @@ object CellDictionaryRime {
             bindings += Binding(schema.schemaId, pack)
             writes[customFile] = patched
             if (english != null) {
-                writes[File(rimeDir, "${english.dictionary}.dict.yaml")] = CellDictionaryEnglish.dictionary(english, englishWords)
+                writes[File(rimeDir, "${english.dictionary}.dict.yaml")] =
+                    CellDictionaryEnglish.dictionary(english, englishWords, mixedWords)
                 writes[File(rimeDir, "${english.dictionary}.schema.yaml")] = CellDictionaryEnglish.schema(english)
             }
             writes[File(rimeDir, "$pack.dict.yaml")] = buildString {

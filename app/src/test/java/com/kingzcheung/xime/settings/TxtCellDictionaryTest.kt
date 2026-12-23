@@ -181,4 +181,41 @@ class TxtCellDictionaryTest {
         for (i in 0L until 100_000L) assertFalse(set.add(i * 0x9E3779B97F4A7C15uL.toLong()))
         assertEquals(100_000, set.size)
     }
+
+    @Test
+    fun `rime userdb imports directly, skips deleted entries, keeps English word case and mixed words`() {
+        val userdb = """
+            # Rime user dictionary
+            #@/db_name	rime_ice
+            #@/db_type	userdb
+            #@/rime_version	1.14.0
+            #@/tick	571786
+            #@/user_id	lixinoffice
+            I盘	i pan 	c=0 d=0 t=571718
+            U盘	u pan 	c=0 d=0 t=571718
+            U盾	u dun 	c=0 d=0 t=571718
+            ni hao 	你好	c=3 d=0.9 t=571718
+            shan chu 	删除	c=-1 d=0.1 t=571718
+            iphone 	iPhone	c=5 d=0.9 t=571718
+            GitHub	github 	c=2 d=0.5 t=571718
+            b zhan 	B站	c=4 d=0.8 t=571718
+            U盘 100
+        """.trimIndent() + "\n"
+        val entries = mutableListOf<DictEntry>()
+        val mixed = mutableListOf<DictEntry>()
+        val summary = TxtCellDictionary.read({ userdb.byteInputStream() }, mixed = { mixed += it }) { entries += it }
+        assertEquals(listOf("你好|ni hao"), entries.map { "${it.word}|${it.code}" })
+        assertEquals(listOf("I盘|ipan", "U盘|upan", "U盾|udun", "B站|bzhan"), mixed.map { "${it.word}|${it.code}" })
+        assertEquals(listOf("iPhone", "GitHub"), summary.english)
+        assertEquals(4, summary.mixed)
+        // c=-1 被静默跳过，不计入失败行；只有没有编码的「U盘 100」计入 skipped。
+        assertEquals(1, summary.skipped)
+
+        // 仅含中英混合词的 userdb 片段也能正常解析，不再报「没有读到词条」。
+        val mixedOnly = "# Rime user dictionary\nI盘\ti pan \tc=0 d=0 t=571718\nU盘\tu pan \tc=0 d=0 t=571718\n"
+        val parsed = TxtCellDictionary.parse(mixedOnly.toByteArray())
+        assertEquals(listOf("I盘|ipan", "U盘|upan"), parsed.mixed.map { "${it.word}|${it.code}" })
+        assertNull(TxtCellDictionary.mixedEntry("你好\thello"))
+        assertNull(TxtCellDictionary.mixedEntry("U盘 100"))
+    }
 }

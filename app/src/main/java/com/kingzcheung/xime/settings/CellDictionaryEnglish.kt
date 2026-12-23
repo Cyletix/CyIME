@@ -43,10 +43,17 @@ object CellDictionaryEnglish {
         }
     }
 
-    fun dictionary(kind: Kind, words: Collection<String>): String = buildString {
+    fun dictionary(
+        kind: Kind,
+        words: Collection<String>,
+        mixed: Collection<DictEntry> = emptyList(),
+    ): String = buildString {
         append("# English words of imported dictionaries; managed by CyIME\n---\nname: ${kind.dictionary}\n")
         append("version: \"1\"\nsort: by_weight\n...\n")
         words.distinct().forEach { word -> code(kind, word)?.let { append(word).append('\t').append(it).append("\t100\n") } }
+        mixed.distinctBy { it.word to it.code }.forEach { entry ->
+            code(kind, entry.code)?.let { append(entry.word).append('\t').append(it).append('\t').append(entry.weight).append('\n') }
+        }
     }
 
     /** Compilation-only schema, like cyime_k14_english: Rime builds a table's prism through a schema. */
