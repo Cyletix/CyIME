@@ -70,7 +70,7 @@ object ClipboardClock {
      * 收到一条：比手头的新才 [write] 进剪贴板，写成了才记下。先记后写的话，没写成的那条会被当成已经收下，
      * 对方再发来也不要，这台就一直粘不出它。主线程调用。
      */
-    fun receive(hash: String, stamp: Long, write: () -> Unit): Boolean {
+    inline fun receive(hash: String, stamp: Long, write: () -> Unit): Boolean {
         if (isNewer(hash, stamp)) write()
         return accept(hash, stamp)
     }

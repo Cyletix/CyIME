@@ -99,7 +99,7 @@ object ImeRestore {
             val shortcut = ShortcutInfo.Builder(context, SHORTCUT_ID)
                 .setShortLabel("找回键盘")
                 .setLongLabel("键盘不见了？找回 CyIME")
-                .setIcon(Icon.createWithResource(context, com.kingzcheung.xime.R.drawable.ic_logo))
+                .setIcon(Icon.createWithResource(context, com.kingzcheung.xime.R.mipmap.cyime_launcher_facet))
                 .setIntent(intent)
                 .build()
             manager.addDynamicShortcuts(listOf(shortcut))

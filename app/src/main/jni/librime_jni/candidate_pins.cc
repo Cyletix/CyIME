@@ -334,6 +334,12 @@ class ExtraLimitTranslation : public Translation {
 // Initialize 用和 cyime_pins.txt 同一个用户目录打开它；没打开时什么都不挪。
 sentence_block::BlockFile block_file;
 
+// A sentence the engine composed (two words or more), not a dictionary or user word.
+bool ComposedSentence(const an<Candidate>& candidate) {
+  const auto sentence = As<Sentence>(Candidate::GetGenuineCandidate(candidate));
+  return sentence && sentence->components().size() >= 2;
+}
+
 // The menu of a code with demoted candidates: candidates are read until sentence_block::kKeep others are found (or the
 // menu ends); a demoted candidate (CyLM 1-component sentence, Rime composed sentence, or unlearned dictionary word
 // forgotten on its own code span) goes after those, the rest follow as they come.
