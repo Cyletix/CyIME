@@ -44,6 +44,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <unordered_map>
@@ -425,6 +426,41 @@ class LearnedContext {
 
   std::unordered_map<std::string, Place> places_;
   std::unordered_set<std::string> lasts_;
+};
+
+// The last characters typed here while learning was on, only in memory. What the app reads before the cursor may be
+// somebody else's text (a message being edited, a document) or typed while nothing may be learned (incognito): it
+// helps to choose, but its characters are not written into the user's records as the name of a place.
+class TypedText {
+ public:
+  void Note(const std::string& text) {
+    typed_ += text;
+    if (typed_.size() <= kMost * 2) return;
+    size_t from = typed_.size() - kMost;
+    while (from < typed_.size() && (static_cast<unsigned char>(typed_[from]) & 0xC0) == 0x80) ++from;
+    typed_.erase(0, from);
+  }
+
+  // `before`, what the app reads before the cursor, as far back as its characters were typed here or already name a
+  // place in `places` (nothing new is written then); further back it is not known.
+  std::string Within(const std::string& before, const LearnedContext& places) const {
+    const std::string one = LearnedContext::Key(before, 1), two = LearnedContext::Key(before, 2);
+    if (one.empty() || one == "1^") return before;  // not known, or the start of a text: no character of it is kept
+    const std::string last = one.substr(1);
+    if (!Known(one, last, places)) return std::string(1, kUnknownBefore);
+    if (two.empty() || two == "2^" + last || Known(two, two.substr(1), places)) return before;
+    return std::string(1, kUnknownBefore) + last;
+  }
+
+  void Clear() { typed_.clear(); }
+
+ private:
+  bool Known(const std::string& key, const std::string& characters, const LearnedContext& places) const {
+    return typed_.find(characters) != std::string::npos || places.Find(key);
+  }
+
+  static constexpr size_t kMost = 192;  // bytes: 64 characters
+  std::string typed_;
 };
 
 }  // namespace cyime

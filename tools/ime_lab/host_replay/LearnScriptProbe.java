@@ -18,6 +18,7 @@ import java.nio.file.Files;
  *                       (what a user does who corrects the sentence by hand)
  *   R n keys text       T, n times
  *   F keys              type the keys and commit the first candidate (accepting what is offered)
+ *   K keys mark         type the keys, then `mark` through Rime (a mark of the scheme commits the first candidate)
  *   C [text]            the text before the cursor for the lines that follow, as the app tells the engine when a
  *                       composition starts (no text: unknown, as before any C line)
  *   O option 1|0        a session option for the lines that follow (O cyime_mixed_input 1: 中英混输 on)
@@ -25,7 +26,7 @@ import java.nio.file.Files;
  *   S file              what the user dictionary holds now, written to `file` (Rime's text snapshot)
  *   # ...               copied to OUT
  * OUT has one row per line: M label keys text place first-five | T keys text whole/pieces/"" rank_before first-four
- * | R n keys text ok=<commits that worked> | F keys committed-text.
+ * | R n keys text ok=<commits that worked> | F keys committed-text | K keys mark committed-text.
  */
 public final class LearnScriptProbe {
   static boolean t9;
@@ -208,6 +209,11 @@ public final class LearnScriptProbe {
         } else if (c[0].equals("F")) {
           type(e, c[1]);
           out.println("F\t" + c[1] + "\t" + commitFirst(e));
+        } else if (c[0].equals("K")) {
+          type(e, c[1]);
+          e.nativeProcessKey(c[2].charAt(0), 0);
+          out.println("K\t" + c[1] + "\t" + c[2] + "\t" + e.nativeCommit());
+          clear(e);
         } else if (c[0].equals("M")) {
           type(e, c[2]);
           String[][] r = rows(e);
