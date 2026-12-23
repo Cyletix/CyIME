@@ -3,72 +3,120 @@
  "every": 2,
  "shards": 8,
  "list": 6,
- "cases": "context-cases.tsv",
+ "cases": "dialog-cases.tsv",
  "dump": true,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "runs": [
   {
-   "tag": "stop",
+   "tag": "none",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "env": {
-    "CYIME_CONTEXT_MODE": "stop"
+   "java": {
+    "context.off": "true"
    }
   },
   {
-   "tag": "join",
+   "tag": "prev",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "env": {
-    "CYIME_CONTEXT_NINE": "join"
+   "java": {
+    "context.previous": "true"
    }
   },
   {
-   "tag": "mix3",
+   "tag": "other",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "env": {
-    "CYIME_CONTEXT_NINE": "join",
-    "CYIME_CONTEXT_MIX": "0.3"
+   "java": {
+    "context.previous": "true",
+    "context.shuffle": "true"
    }
   },
   {
-   "tag": "mix5",
+   "tag": "prev5",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "env": {
-    "CYIME_CONTEXT_NINE": "join",
     "CYIME_CONTEXT_MIX": "0.5"
+   },
+   "java": {
+    "context.previous": "true"
    }
   },
   {
-   "tag": "mix7",
+   "tag": "other5",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "env": {
-    "CYIME_CONTEXT_NINE": "join",
+    "CYIME_CONTEXT_MIX": "0.5"
+   },
+   "java": {
+    "context.previous": "true",
+    "context.shuffle": "true"
+   }
+  },
+  {
+   "tag": "prev7",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "env": {
     "CYIME_CONTEXT_MIX": "0.7"
+   },
+   "java": {
+    "context.previous": "true"
    }
   },
   {
-   "tag": "sum5",
+   "tag": "other7",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "env": {
-    "CYIME_CONTEXT_NINE": "join",
+    "CYIME_CONTEXT_MIX": "0.7"
+   },
+   "java": {
+    "context.previous": "true",
+    "context.shuffle": "true"
+   }
+  },
+  {
+   "tag": "prevs5",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "env": {
     "CYIME_CONTEXT_MIX": "0.5,sum"
+   },
+   "java": {
+    "context.previous": "true"
+   }
+  },
+  {
+   "tag": "others5",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "env": {
+    "CYIME_CONTEXT_MIX": "0.5,sum"
+   },
+   "java": {
+    "context.previous": "true",
+    "context.shuffle": "true"
    }
   }
  ]
