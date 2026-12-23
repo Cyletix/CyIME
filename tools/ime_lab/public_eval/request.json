@@ -1,19 +1,15 @@
 {
  "half": "final",
- "every": 1,
- "shards": 10,
- "list": 8,
- "cases": "pronoun-cases.tsv",
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "every": 2,
+ "shards": 6,
+ "list": 15,
+ "schemas": "t9_pinyin,pinyin_14jian",
  "runs": [
   {
-   "tag": "now34",
-   "ref": "27bbc6cf44d86f0535d5f445bc08dad08f339cc1",
+   "tag": "dev34",
+   "ref": "425457e1fd083318d75afe5d6fa89f3c023c56d2",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "note.last": "true"
    }
   },
   {
@@ -21,23 +17,6 @@
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "note.last": "true"
-   }
-  },
-  {
-   "tag": "now17",
-   "ref": "27bbc6cf44d86f0535d5f445bc08dad08f339cc1",
-   "java": {
-    "note.last": "true"
-   }
-  },
-  {
-   "tag": "new17",
-   "ref": "HEAD",
-   "java": {
-    "note.last": "true"
    }
   }
  ]

@@ -2999,3 +2999,7 @@
 94646464	姓名	xing ming
 24264542	厂家	chang jia
 382632	短发	duan fa
+# 2026-12-23 手工加：整词是引擎拼出的第二句、切法又和首选不同，曾被排到第 64（candidate_policy.cc 的 WholeWord）
+482648264	荒唐	huang tang
+336494364	风筝	feng zheng
+336494264	风向	feng xiang

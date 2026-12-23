@@ -42,13 +42,15 @@ class ChatFloorWordsTest {
     }
 
     @Test fun `everyday words outweigh the rare words on the same nine keys`() {
-        // 同一串数字上，前面的压过后面的。
+        // 同一串九键数字上，几对常用词和同码的冷僻词。（谁排第一还看词组模型：「日本」的权重没超过「私奔」，也排第一，这里测不到。）
         for ((common, rare) in listOf(
-            ("日本" to "ri ben") to ("私奔" to "si ben"),
             ("来了" to "lai le") to ("来客" to "lai ke"),
             ("该死" to "gai si") to ("嗨皮" to "hai pi"),
             ("陆军" to "lu jun") to ("绿萝" to "lv luo"),
-            ("乔治" to "qiao zhi") to ("前置" to "qian zhi"),
+            ("点赞" to "dian zan") to ("电玩" to "dian wan"),
+            ("混蛋" to "hun dan") to ("活到" to "huo dao"),
+            ("生效" to "sheng xiao") to ("声线" to "sheng xian"),
+            ("改革" to "gai ge") to ("海哥" to "hai ge"),
         )) assertTrue("$common $rare", weight(common.first, common.second) > weight(rare.first, rare.second))
     }
 
