@@ -1,0 +1,61 @@
+package com.kingzcheung.xime.settings
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * 被聊天混合误压的常用词提回来了（data/cyime_chat_floor.tsv），而且排在压过它们的冷僻词前面。
+ * 2026-12-23：九键打 riben 先出「私奔」、laile 先出「开了、开课、来客」，对哇、妈耶根本没有这个候选。
+ */
+class ChatFloorWordsTest {
+    private fun repoFile(rel: String): File {
+        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
+        while (dir != null) {
+            File(dir, rel).takeIf { it.exists() }?.let { return it }
+            File(dir, "app/$rel").takeIf { it.exists() }?.let { return it }
+            dir = dir.parentFile
+        }
+        error("missing $rel")
+    }
+
+    private val weights: Map<String, Int> by lazy {
+        val result = HashMap<String, Int>()
+        for (name in listOf("cn_dicts/base", "cn_dicts/ext", "cyime_terms")) {
+            repoFile("build/generated/chinese-assets/rime_ice/$name.dict.yaml").forEachLine { line ->
+                val f = line.split('\t')
+                if (f.size == 3 && !line.startsWith("#")) f[2].toIntOrNull()?.let { result.merge(f[0] + "\t" + f[1], it, ::maxOf) }
+            }
+        }
+        result
+    }
+
+    private fun weight(text: String, code: String) = weights["$text\t$code"] ?: 0
+
+    @Test fun `every listed word reaches its weight`() {
+        val rows = repoFile("data/cyime_chat_floor.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
+        assertTrue("${rows.size}", rows.size in 5000..15000)
+        for ((text, code, floor) in rows) {
+            assertTrue("$text $code", code.split(' ').size == text.length && code.all { it in 'a'..'z' || it == ' ' })
+            assertTrue("$text ${weight(text, code)}", weight(text, code) >= floor.toInt())
+        }
+    }
+
+    @Test fun `everyday words outweigh the rare words on the same nine keys`() {
+        // 同一串数字上，前面的压过后面的。
+        for ((common, rare) in listOf(
+            ("日本" to "ri ben") to ("私奔" to "si ben"),
+            ("来了" to "lai le") to ("来客" to "lai ke"),
+            ("该死" to "gai si") to ("嗨皮" to "hai pi"),
+            ("陆军" to "lu jun") to ("绿萝" to "lv luo"),
+            ("乔治" to "qiao zhi") to ("前置" to "qian zhi"),
+        )) assertTrue("$common $rare", weight(common.first, common.second) > weight(rare.first, rare.second))
+    }
+
+    @Test fun `a character and a particle can be typed as one`() {
+        for ((text, code) in listOf("没啊" to "mei a", "对哇" to "dui wa", "妈耶" to "ma ye", "早呀" to "zao ya", "赞啊" to "zan a", "哎呦" to "ai you"))
+            assertTrue(text, weight(text, code) >= 500)
+        // 不抢更常说的。
+        assertTrue(weight("对哇", "dui wa") < weight("对吗", "dui ma"))
+    }
+}

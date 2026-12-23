@@ -9,7 +9,7 @@
 
   1. 两个字、单独说得出口的词（整条消息就是它的占三成以上，或 jieba 词典里有）：权重至少 n / 10。
   2. 雾凇原来 5000 以上、jieba 词典里有的词：本该混成 原权重^0.7 × n^0.3，现在不到它三分之一的，提到它的六成。
-  3. 词典里根本没有的「单字 + 语气词」（真哒、赞啊、早呀、对哇、谁了、哎呦）：九键两个音节只出词典里的词，没有就整个打不出来，
+  3. 词典里根本没有的「单字 + 语气词」（赞啊、早呀、对哇、谁了、哎呦）：九键两个音节只出词典里的词，没有就整个打不出来，
      只能一个字一个字点。单字要是动词、形容词、代词、叹词（号、斤、岁 这类跟在数字后面的不算），单独说得出口。补进去，最多 3000，
      和 cyime_user_fixes.tsv 里「没啊、在呢」那批一样：打得出来，不抢更常说的词。
 
@@ -48,6 +48,7 @@ PARTICLES = {"啊": "a", "吗": "ma", "吧": "ba", "呢": "ne", "呀": "ya", "�
              "嘞": "lei", "哒": "da", "呦": "you"}
 BEFORE, ALSO = "varep", set("真约别不妈")  # jieba's tags of the characters a particle follows, and a few it tags otherwise
 MIN_SPOKEN, SPOKEN_ALONE, SPOKEN_TOP = 1e-6, 0.25, 3000
+FIRST_ALREADY = set("真哒 出吗 怕啊 转啊".split())  # nine keys already spell these first; as a word they fell behind 真大, 出马…
 BLEND, GAP, MIN_FORMAL, FORMAL_BASE = 0.6, 3, 1e-7, 5000
 SCALE = 1.08  # 聊天次数正常的 3 万个两字词，现在的权重和 原^0.7 × n^0.3 之比的中位数
 VULGAR = re.compile("[屄肏屌艹婊]|[傻煞牛装苦撕逗懵二沙]逼|逼[逼叨]|[我日]操|操[你他她它蛋逼]|[卧握我]草|[卧握]槽|煞笔|傻比|沙比|尼玛|妈的|鸡巴|狗日|贱人|去死|撒币|[乳胸臀]|屁股|阴[茎道部唇]|处女|性[交爱欲奴]|做爱|裸体|强奸|卖淫|嫖|色情|淫")
@@ -130,7 +131,7 @@ def spoken(characters, texts, usage, tag):
             continue
         for particle, code in PARTICLES.items():
             text = character + particle
-            if character == particle or text in texts or VULGAR.search(text) or FRAGMENT.search(text):
+            if character == particle or text in texts or text in FIRST_ALREADY or VULGAR.search(text) or FRAGMENT.search(text):
                 continue
             used = usage.of(text)
             if used >= MIN_SPOKEN and usage.alone(text) >= SPOKEN_ALONE * used:
