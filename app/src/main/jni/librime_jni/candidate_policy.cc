@@ -38,6 +38,7 @@
 #include <rime/service.h>
 #include <rime/translation.h>
 #include <pinyin_syllable_selection.h>
+#include <sentence_context.h>
 #include <t9_ngram_model.h>
 #include <t9_pinyin_map.h>
 #include <t9_sentence_scorer.h>
@@ -1754,6 +1755,15 @@ class CandidatePolicy : public Filter {
                                   !english_weights.empty() && !engine_->context()->get_option("cyime_mixed_input"),
                                   context);
   }
+  static bool WordsAfterMark() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_WORD_AFTER_MARK=0 leaves the first word after punctuation as before 2026-12-24.
+    static const bool on = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MARK"); return !v || *v != '0'; }();
+    return on;
+#else
+    return true;
+#endif
+  }
   // One word at a time (没有 | 一遍, 昨晚 | 刷): the sentence model weighs whole sentences, and a word on its own came
   // first by how common it is, helped only by the two words before (t9/context_weight). After a pause the words that
   // read all the keys are weighed by the same small language model, which reads up to 16 characters of what is
@@ -1770,6 +1780,14 @@ class CandidatePolicy : public Filter {
       return {};
     // The Chinese characters right before the cursor. At the start of a sentence the model has nothing to go by, and
     // the order the menu has is better (nine keys, 280 first words: 258 right, by the model at most 256).
+    // Right after a comma or full stop the text before it counts (「有这么多好吃的地方，」 景点, not 经典): the model
+    // reads the word both after it and as a beginning (kAfterMark in t9_sentence_scorer.cc). The word model has no
+    // punctuation and is left out: with its share the two did worse. Words of two or three characters only: of one
+    // the model makes the rest of the clause before (「你好，」 帮 -> 棒). Not nine keys: better on the half it was
+    // tuned on, not on the other. First words after a mark, CrossWOZ, the half not tuned on, 34 MB model, host engine
+    // (2026-12-24), first choice right of 1789: 14 keys 1637 -> 1656, full pinyin and Xiaohe 1649 -> 1671; each word
+    // counted at most 12 times, 2362: 1926 -> 1948, 2041 -> 2059, 2041 -> 2058. Not after the previous message, not
+    // measured.
     auto run = left.end();
     for (size_t n = 0; n < 16 && run != left.begin() + 1; ++n) {
       auto at = run;
@@ -1777,20 +1795,26 @@ class CandidatePolicy : public Filter {
       if (!((ch >= 0x3400 && ch <= 0x4dbf) || (ch >= 0x4e00 && ch <= 0x9fff) || ch == 0x3007)) break;
       run = at;
     }
-    if (run == left.end()) return {};
+    const bool numeric = context->input().find_first_not_of("23456789' ") == string::npos;
+    const bool after_mark = run == left.end();
+    if (after_mark && (!WordsAfterMark() || numeric || left.back() == kPreviousMessageEnd ||
+                       std::isalnum(static_cast<unsigned char>(left.back())) ||  // 走了3 | 公里: no new clause
+                       cyime::HanBefore(left, 17).empty())) return {};
+    constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
     constexpr size_t kRead = 24, kWords = 12, kCharacters = 3;
     constexpr auto unseen = T9NgramModel::kUnseen;
     const size_t end = context->input().size();
     const auto& model = *edit_model_;
     vector<int32_t> parts;
-    model.Decompose(string(run, left.end()), &parts);
+    if (after_mark) parts.push_back(model.Bos());
+    else model.Decompose(string(run, left.end()), &parts);
     const auto prev = parts.back();
-    const auto prev2 = parts.size() > 1 ? parts[parts.size() - 2] : run == left.begin() + 1 ? unseen : model.Bos();
+    const auto prev2 = after_mark ? unseen : parts.size() > 1 ? parts[parts.size() - 2]
+        : run == left.begin() + 1 ? unseen : model.Bos();
     vector<string> words;
     vector<double> values, picks, typed;
     size_t characters = 0;
     const Language* language = nullptr;
-    const bool numeric = context->input().find_first_not_of("23456789' ") == string::npos;
     menu->Prepare(kRead);
     for (size_t i = 0; i < kRead && words.size() < kWords; ++i) {
       const auto c = menu->GetCandidateAt(i);
@@ -1815,6 +1839,7 @@ class CandidatePolicy : public Filter {
         continue;
       }
       if (!i) {
+        if (after_mark && count < 2) return {};
         characters = count;
         language = p->language();
         // A name the user picked and the models do not know (徐梓菡): the sentence model finds it unlikely anywhere.
@@ -1840,7 +1865,7 @@ class CandidatePolicy : public Filter {
       const double common = !sentence ? p->weight()
           : sentence->components().size() == 1 ? sentence->components().front().weight : anywhere;
       words.push_back(p->text());
-      values.push_back(common + here - anywhere);
+      values.push_back(after_mark ? common : common + here - anywhere);
       picks.push_back(!sentence ? p->entry().choices
           : sentence->components().size() == 1 ? sentence->components().front().choices : 0.0);
       typed.push_back(0.0);
@@ -1855,12 +1880,18 @@ class CandidatePolicy : public Filter {
       }
     }
     if (words.size() < 2 || !T9SentenceModelLoaded(word_model_)) return {};
+    const auto* learned = learned_context_ && language ? UserDictionary::LearnedContextOf(language->name()) : nullptr;
+    const auto where = learned && !learned->empty() ? learned->At(left.substr(1)) : cyime::LearnedContext::Where();
+    // Typed at the start of a clause before, one of these words or another: what was learned decides (put right once,
+    // 71 of 150 words led the next time on 26 keys, and 47 with the model weighed in).
+    if (after_mark && std::any_of(words.begin(), words.end(), [&](const string& word) {
+          return cyime::LearnedContext::Amount(where.one, word) > 0; })) return {};
     vector<double> scores;
-    // The Han characters right before the cursor, as the edit model reads them (nothing across punctuation here).
-    if (!T9ScoreSentencesSync(word_model_, string(run, left.end()), words, &scores, 1)) return {};
+    // The Han characters right before the cursor, as the edit model reads them; after a mark, the text with its marks.
+    if (!T9ScoreSentencesSync(word_model_, after_mark ? left : string(run, left.end()), words, &scores, 1)) return {};
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
-      values[i] += word_weight_ * scores[i];
+      values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
     }
     values.front() += word_margin_;
     size_t winner = std::max_element(values.begin(), values.end()) - values.begin();
@@ -1869,8 +1900,6 @@ class CandidatePolicy : public Filter {
     // they should be: at full strength a word put right once led the next time at 53 of 80 places (nine keys), at half
     // strength at 68 (71 without the sentence model).
     constexpr double kSure = 0.5;
-    const auto* learned = learned_context_ && language ? UserDictionary::LearnedContextOf(language->name()) : nullptr;
-    const auto where = learned && !learned->empty() ? learned->At(left.substr(1)) : cyime::LearnedContext::Where();
     const auto some = [](const vector<double>& amounts) {
       return std::any_of(amounts.begin(), amounts.end(), [](double n) { return n > 0; });
     };
