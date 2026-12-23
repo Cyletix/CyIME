@@ -153,6 +153,9 @@ val prepareChineseDictionaries by tasks.registering {
     // 口语「动作 + 时长/动量/结果」短语（讲半天、骂一下、问了一下），词典里没有，逐字拼会出 将半天。同样只往上提，选法见文件头。
     val spokenPhrases = file("data/cyime_spoken_phrases.tsv")
     inputs.file(spokenPhrases)
+    // 被 70/30 聊天混合误压的常用词（日本、操作、来了、点赞），tools/ime_lab/chat_floor_table.py 生成，见文件头。同样只往上提。
+    val chatFloor = file("data/cyime_chat_floor.tsv")
+    inputs.file(chatFloor)
     val removedWords = file("data/cyime_removed_words.txt.gz")
     inputs.file(removedWords)
     val removedNames = file("data/cyime_removed_names.txt")
@@ -340,6 +343,10 @@ val prepareChineseDictionaries by tasks.registering {
         // The user's must-pass words (app/data/cyime_user_fixes.tsv) use the same floor, one code each.
         val domainFloors = (restoredWords.readLines() + domainTerms.readLines() + userFixes.readLines() + newWords.readLines() + spokenPhrases.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.split('\t') }.associate { (it[0] + "\t" + it[1]) to it[2].toInt() }.toMutableMap()
+        chatFloor.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
+            val (text, code, weight) = line.split('\t')
+            domainFloors.merge(text + "\t" + code, weight.toInt(), ::maxOf)
+        }
         // Sentence pattern verb + 完了/好了 + 吗/没 (user 2026-10-30: 测完了吗 came out 测验了吗 on nine-key): these
         // phrases sat near 200, below 洗澡了吗 and 吃药了吗 on the same keys; each one present gets at least 1000
         // (没 500). Generating the missing ones was tried and dropped: 上传完了吗 then read 上啊换完了吗.
