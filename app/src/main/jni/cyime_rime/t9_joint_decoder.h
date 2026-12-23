@@ -22,6 +22,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                    Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences,
                    deque<an<Sentence>>* slip_sentences = nullptr);
 
+// Letters (t9_unlisted.h): after a pause, the sentences of two or three characters for the word choice, where a dictionary
+// word reads the keys and none were made; one it chose joins `sentences`. Called at the end of Evaluate.
+void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
+                      Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences);
+
 // The sentences of the last decode that the word model and the sentence model found together (t9/search_lines), best
 // first; empty when it looked for none. T9RescoreSentences keeps them among the sentences it chooses from: the word
 // model alone would leave some of them out again. `beside`: t9/search_beside.

@@ -407,6 +407,8 @@ namespace {
 std::mutex unlisted_mutex;
 std::shared_ptr<const T9Unlisted> unlisted;
 struct { string input, before, text; } listed_too;
+thread_local int pieces_wanted = 0;
+constexpr size_t kUnlisted = 12, kPieceCharacters = 3;
 
 string ListedToo(const string& input, const string& before) {
   std::lock_guard<std::mutex> lock(unlisted_mutex);
@@ -424,6 +426,32 @@ void T9ListSentence(const string& input, const string& before, const string& tex
   listed_too.input = text.empty() ? string() : input;
   listed_too.before = text.empty() ? string() : before;
   listed_too.text = text;
+}
+
+T9PiecesWanted::T9PiecesWanted() { ++pieces_wanted; }
+T9PiecesWanted::~T9PiecesWanted() { --pieces_wanted; }
+
+void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
+                      Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences) {
+  if (is_numeric_input(q.input) || q.syllables.interpreted_length != q.input.size()) return;
+  const string chosen = ListedToo(q.input, o.t9_left_context_);
+  if (chosen.empty() && !pieces_wanted) return;
+  deque<an<Sentence>> made;
+  T9DecodeJoint(q, o, is_numeric_input, dict, user_dict, &made);
+  auto rest = std::make_shared<T9Unlisted>();
+  rest->input = q.input;
+  rest->before = o.t9_left_context_;
+  for (const auto& sentence : made) {
+    const size_t characters = sentence->code().size();
+    if (characters < 2 || characters > kPieceCharacters || sentence->end() != q.start + q.input.size() ||
+        !sentence->spelt_in_full()) continue;
+    const auto same = [&](const an<Sentence>& listed) { return listed->text() == sentence->text(); };
+    if (std::any_of(sentences->begin(), sentences->end(), same)) continue;
+    if (sentence->text() == chosen) sentences->push_back(sentence);
+    else if (rest->sentences.size() < kUnlisted) rest->sentences.push_back(sentence);
+  }
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  unlisted = std::move(rest);
 }
 
 bool T9HasTouchCosts(const SyllableGraph& graph) {
@@ -685,7 +713,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool particle_near = std::any_of(order.begin(), order.begin() + std::min<size_t>(order.size(), 3),
         [&](const auto& item) { return !particle_stem(paths[item.first].sentence).empty(); });
     // A sentence the word choice took from those not listed (T9ListSentence, below).
-    const bool whole_input = total == input.size() && !q.start && is_numeric_input(input);
+    const bool whole_input = total == input.size() && is_numeric_input(input) && q.translator->scheme_translator();
     const string listed_too_text = whole_input ? ListedToo(input, o.t9_left_context_) : string();
     for (size_t position = 0; position < order.size(); ++position) {
       const auto& item = order[position];
@@ -738,10 +766,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     if (whole_input && !sentences->empty()) {
       // What is left unlisted, for the word choice after a pause: as many characters as the first sentence, as typed.
-      constexpr size_t kUnlisted = 12, kUnlistedCharacters = 3;
       auto rest = std::make_shared<T9Unlisted>();
       const size_t characters = sentences->front()->code().size();
-      if (characters > 1 && characters <= kUnlistedCharacters) {
+      if (characters > 1 && characters <= kPieceCharacters) {
         rest->input = input;
         rest->before = o.t9_left_context_;
         for (const auto& item : order) {

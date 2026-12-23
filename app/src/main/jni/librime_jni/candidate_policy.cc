@@ -1851,8 +1851,9 @@ class CandidatePolicy : public Filter {
     const Language* language = nullptr;
     menu->Prepare(kRead);
     // Then the sentences that are not in the menu (t9_unlisted.h).
-    const auto unlisted = numeric && ReadsUnlisted() ? T9UnlistedSentences() : nullptr;
-    const bool others = unlisted && unlisted->input == context->input() && unlisted->before == cyime::TextRead(context);
+    const auto unlisted = ReadsUnlisted() ? T9UnlistedSentences() : nullptr;
+    const bool others = unlisted && unlisted->input == context->input().substr(start) &&
+                        unlisted->before == cyime::TextRead(context);
     size_t next = 0, from_menu = 0;
     for (size_t i = 0;; ++i) {
       an<Candidate> c;
@@ -1979,7 +1980,19 @@ class CandidatePolicy : public Filter {
   void SetChosen(const string& text) {
     chosen_ = text.empty() ? Chosen() : Chosen{engine_->context()->input(),
                                                TextBefore(engine_->context()), text};
-    T9ListSentence(chosen_.input, text.empty() ? string() : cyime::TextRead(engine_->context()), text);
+    if (text.empty()) return T9ListSentence({}, {}, {});
+    T9ListSentence(chosen_.input.substr(engine_->context()->composition().back().start),
+                   cyime::TextRead(engine_->context()), text);
+  }
+  // Letters: whether the sentences of a short piece are to be made for the word choice (t9_unlisted.h): right after a
+  // Chinese character, and no more keys than three syllables take.
+  bool WantsPieces() const {
+    const auto* context = engine_->context();
+    const size_t start = context->composition().back().start;
+    constexpr size_t kMostKeys = 18;
+    return ReadsUnlisted() && !word_model_.empty() && edit_model_ && context->input().size() - start <= kMostKeys &&
+           context->input().find_first_of("23456789", start) == string::npos &&
+           cyime::GoesOnAfterHan(TextBefore(context));
   }
   bool ChoosesWords() const { return !word_model_.empty(); }
 
@@ -2170,8 +2183,16 @@ bool RefineWordChoice(rime::Context* context) {
       context->input().size() - RestStart(context->composition()) > 32 || context->composition().back().selected_index != 0) return false;
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
+  const bool pieces = registered->second->WantsPieces();
+  if (pieces) {
+    const T9PiecesWanted wanted;
+    context->RefreshNonConfirmedComposition();
+  }
   const string word = registered->second->ChooseWord(original.menu.get());
-  if (word.empty()) return false;
+  if (word.empty()) {
+    if (pieces && !context->composition().empty()) context->composition().back() = original;
+    return false;
+  }
   registered->second->SetChosen(word);
   if (context->RefreshNonConfirmedComposition() && !context->composition().empty()) {
     const auto menu = context->composition().back().menu;
