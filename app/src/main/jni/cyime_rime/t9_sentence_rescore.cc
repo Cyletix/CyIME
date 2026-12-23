@@ -1,5 +1,7 @@
 #include "t9_sentence_rescore.h"
 
+#include "t9_joint_decoder.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -75,6 +77,41 @@ double TouchSlipAdjustment(const SyllableGraph& graph, const Code& code, size_t 
   const auto end = reached.find(target);
   *lined_up = end != reached.end();
   return *lined_up ? end->second : 0.0;
+}
+
+// What the touch points say against the code's cheapest reading from start to target: the cost of every corrected
+// syllable (EdgeProperties::cyime_touch_cost; ln 100, the edit's own charge, for one the points say nothing about,
+// a key left out or two swapped) and how many there are. Infinite where the code does not read that far.
+struct SlipReading {
+  double cost = std::numeric_limits<double>::infinity();
+  int slips = 0;
+};
+
+SlipReading ReadSlips(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
+  std::map<size_t, SlipReading> reached{{start, {0.0, 0}}};
+  for (const auto syllable : code) {
+    std::map<size_t, SlipReading> next;
+    for (const auto& at : reached) {
+      const auto from = graph.edges.find(at.first);
+      if (from == graph.edges.end()) continue;
+      for (const auto& to : from->second) {
+        if (to.first > target) continue;
+        const auto spelling = to.second.find(syllable);
+        if (spelling == to.second.end()) continue;
+        const auto& edge = spelling->second;
+        SlipReading value = at.second;
+        if (edge.is_correction) {
+          value.cost += edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost : 4.605170185988091;
+          ++value.slips;
+        }
+        auto& known = next[to.first];
+        if (value.cost < known.cost || (value.cost == known.cost && value.slips < known.slips)) known = value;
+      }
+    }
+    reached.swap(next);
+  }
+  const auto end = reached.find(target);
+  return end == reached.end() ? SlipReading() : end->second;
 }
 
 // Whether the code reads over the graph from start to target with every correction a key the finger came down near the
@@ -405,7 +442,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         const deque<an<Sentence>>* built, double built_rime_weight, bool* stray_decided,
                         const vector<int>* built_fuzzy, double fuzzy_penalty,
                         const string& left_context, double context_weight,
-                        const T9KvRescoreOptions* kv_opts, double eos_weight) {
+                        const T9KvRescoreOptions* kv_opts, double eos_weight, const deque<an<Sentence>>* fixes) {
   // translator/max_sentences gave the n-best to choose from; the menu keeps one sentence, as with
   // max_sentences: 1 (followed by Rime's best when that one is a correction).
   auto corrected = [&](const an<Sentence>& sentence) {
@@ -852,10 +889,19 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             others.push_back({val, s, true});
           }
         }
+        // The sentences found with the sentence model's help (t9/search_lines) are always among those it chooses from.
+        const auto& searched = T9SearchedSentences().sentences;
+        const auto found_together = [&](const Cand& c) {
+          return std::find(searched.begin(), searched.end(), c.sent->text()) != searched.end();
+        };
         std::stable_sort(others.begin(), others.end(), [](const Cand& a, const Cand& b) {
           return a.eng_score > b.eng_score;
         });
-        const size_t cap = static_cast<size_t>(std::max(2, std::min(28, kv_opts->max_candidates)));
+        size_t cap = static_cast<size_t>(std::max(2, std::min(28, kv_opts->max_candidates)));
+        if (built && !searched.empty()) {
+          const auto rest = std::stable_partition(others.begin(), others.end(), found_together);
+          cap = static_cast<size_t>(1 + (rest - others.begin())) + T9SearchedSentences().beside;
+        }
         for (size_t i = 0; i < others.size() && cands.size() < cap; ++i) {
           cands.push_back(std::move(others[i]));
         }
@@ -1061,6 +1107,75 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
       runners_up->clear();
       for (const auto& item : ranked) runners_up->emplace_back(ranked.front().first - item.first, item.second);
+    }
+    // t9/touch_joint_weight: the letters as typed and every reading of the taps that lies near them are weighed by one
+    // score, the engine's (words and dictionary) + the sentence model's - what the touch points say against the
+    // reading. The rules below take one correction at a time against the typed sentence, by the engine's score alone,
+    // and never see the sentences the word model builds through several slips (`fixes`). Letters that read in full keep
+    // the first place unless a correction is better by touch_read_margin, so a sentence typed right stays first; where
+    // no reading wins, or the best is too short for the sentence model, the rules below decide as before.
+    if (fixes && kv_opts && kv_opts->touch_weight > 0 && !kv_opts->model.empty() && T9UsesKvScorer(kv_opts->model)) {
+      const an<Sentence> lead = near_choice && near_score > chosen_score ? near_choice : chosen;
+      struct Reading {
+        an<Sentence> sentence;
+        double score;
+      };
+      vector<Reading> readings;
+      std::set<string> seen{lead->text()};
+      auto weigh = [&](const an<Sentence>& sentence, double engine) {
+        const auto read = ReadSlips(q.syllables, sentence->code(), sentence->start() - q.start, sentence->end() - q.start);
+        return engine - kv_opts->touch_weight * read.cost - kv_opts->touch_slip * read.slips;
+      };
+      auto add = [&](const an<Sentence>& sentence) {
+        if (sentence->end() != lead->end() || sentence->fuzzy_spelling() || !corrected(sentence)) return;
+        const double score = weigh(sentence, total(*sentence));
+        if (std::isfinite(score) && seen.insert(sentence->text()).second) readings.push_back({sentence, score});
+      };
+      for (const auto& sentence : *sentences) add(sentence);
+      for (const auto& sentence : *fixes) add(sentence);
+      std::stable_sort(readings.begin(), readings.end(),
+                       [](const Reading& a, const Reading& b) { return a.score > b.score; });
+      const double lead_score = weigh(lead, lead_engine);
+      // The sentence model hardly ever makes up for a best reading further behind than this (typed right, most are).
+      constexpr double kOutOfReach = 10.0;
+      if (!readings.empty() && std::isfinite(lead_score) && readings.front().score > lead_score - kOutOfReach &&
+          kv_ok(lead) && kv_ok(readings.front().sentence)) {
+        const double margin = corrected(lead) ? 0.0
+                              : TypedReadsInFull(q.syllables) ? kv_opts->touch_read_margin
+                                                              : kv_opts->touch_margin;
+        vector<string> texts{lead->text()};
+        vector<Reading> weighed;
+        const size_t cap = static_cast<size_t>(std::max(2, std::min(28, kv_opts->max_candidates)));
+        for (const auto& reading : readings) {
+          if (texts.size() >= cap) break;
+          if (!kv_ok(reading.sentence)) continue;
+          texts.push_back(reading.sentence->text());
+          weighed.push_back(reading);
+        }
+        vector<double> neural;
+        if (T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
+            neural.size() == texts.size() && std::isfinite(neural[0])) {
+          an<Sentence> winner;
+          double best_gain = margin;
+          for (size_t j = 0; j < weighed.size(); ++j) {
+            if (!std::isfinite(neural[j + 1])) continue;
+            const double gain = weighed[j].score - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
+            if (gain > best_gain && T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram)) {
+              best_gain = gain;
+              winner = weighed[j].sentence;
+            }
+          }
+          if (winner) {
+            if (stray_decided) *stray_decided = true;
+            sentences->clear();
+            sentences->push_back(winner);
+            sentences->push_back(lead);
+            if (chosen != lead && chosen->text() != lead->text() && chosen->text() != winner->text())
+              sentences->push_back(chosen);
+            return;
+          }
+        }
+      }
     }
     // With stray initials (Syllabifier::MarkStrayInitials) the typed reading stands only through initials weighed as
     // slips, so the corrected n-best is chosen by the word model too and leads (清晨 over 清真 in 是清晨的一杯).

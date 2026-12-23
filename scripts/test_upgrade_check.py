@@ -77,3 +77,13 @@ class UpgradeCheckTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_incognito_turns_off_only_with_a_new_version():
+    """无痕每次换版本都从关闭开始：版本号变了才允许升级后变成关的。"""
+    old = {"kime_settings": {"incognito_mode": ("boolean", "true"),
+                             "incognito_initialized_install": ("string", "1/20261638")}}
+    upgraded = {"kime_settings": {"incognito_initialized_install": ("string", "1/20261644")}}
+    assert m.compare_prefs(old, upgraded) == []
+    same = {"kime_settings": {"incognito_initialized_install": ("string", "1/20261638")}}
+    assert m.compare_prefs(old, same) != []

@@ -41,6 +41,7 @@
 #include <t9_ngram_model.h>
 #include <t9_pinyin_map.h>
 #include <t9_sentence_scorer.h>
+#include <text_before.h>
 
 namespace cyime {
 namespace {
@@ -337,6 +338,7 @@ static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(con
 struct PhraseContext {
   const T9NgramModel* model = nullptr;
   string left;
+  size_t start = 0;  // where the letters after `left` begin: behind the words picked so far
   double weight = 0;
   // t9/learned_context (learned_context.h): PreferInContext instead of PreferHomophone.
   bool learned = false;
@@ -354,6 +356,7 @@ struct PhraseContext {
   // t9/word_choice_weight: the word the sentence model chose for these keys after the text before (RefineWordChoice);
   // empty: none.
   string chosen;
+  size_t chosen_start = 0;
   double code_prior = 0;  // t9/learned_code_prior: what the words of some keys are worth in picks
 };
 
@@ -493,7 +496,7 @@ class PolicyTranslation : public Translation {
       PreferHomophone(context);
     if (!context.chosen.empty()) {
       const auto chosen = std::find_if(head_.begin(), head_.end(), [&](const auto& c) {
-        return c->text() == context.chosen && c->start() == 0 && c->end() == end_;
+        return c->text() == context.chosen && c->start() == context.chosen_start && c->end() == end_;
       });
       if (chosen != head_.end()) std::rotate(head_.begin(), chosen, chosen + 1);
     }
@@ -1075,7 +1078,7 @@ class PolicyTranslation : public Translation {
     if (left.size() < 2 || left.front() != '\x1e') return 0;
     const auto word = [&](const an<Candidate>& c) -> an<Phrase> {
       const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
-      if (!p || As<Sentence>(p) || p->start() != 0 || p->end() != end_) return nullptr;
+      if (!p || As<Sentence>(p) || p->start() != context.start || p->end() != end_) return nullptr;
       if (learned_too ? p->type() != "phrase" && p->type() != "user_phrase" : p->type() != "phrase" || Learned(c))
         return nullptr;
       return p;
@@ -1162,7 +1165,7 @@ class PolicyTranslation : public Translation {
     const auto whole_word = [&](const an<Candidate>& c) -> an<Phrase> {
       const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
       if (!p || (p->type() != "phrase" && p->type() != "user_phrase") || As<Sentence>(p) || !p->language() ||
-          p->start() != 0 || p->end() != end_ || !p->is_exact_match() || !p->spelt_in_full())
+          p->start() != context.start || p->end() != end_ || !p->is_exact_match() || !p->spelt_in_full())
         return nullptr;
       return p;
     };
@@ -1559,7 +1562,9 @@ class CandidatePolicy : public Filter {
     const bool numeric = !input.empty() && input.find_first_not_of("23456789' ") == std::string::npos;
     const bool explicit_aux = !engine_->context()->get_property("cyime_aux").empty();
     const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
-    const bool idle = omission_context == engine_->context();
+    const auto& parts = engine_->context()->composition();
+    // The look-ups of slips read the whole input, not what is left of it after a pick.
+    const bool idle = omission_context == engine_->context() && parts.size() == 1;
     auto* edits = !explicit_aux && idle && !numeric && !engine_->context()->get_property("cyime_neighbors").empty() ?
         Edits() : nullptr;
     const auto& comp = engine_->context()->composition();
@@ -1618,12 +1623,16 @@ class CandidatePolicy : public Filter {
         return Likely(word->text(), first->text(), kCompletionMargin, pause_letters_ ? pause_sentence_start_ : false);
       };
     PhraseContext context;
-    if (whole && !numeric && phrase_context_weight_ > 0 && edit_model_ && !explicit_aux) {
-      context = {edit_model_.get(), engine_->context()->get_property("cyime_left_context"), phrase_context_weight_};
+    // The words after the text before: the whole input, or what is left of it after a pick (text_before.h).
+    const bool rest = at_end && RestStart(comp) != kNoRest;
+    if (rest && !numeric && phrase_context_weight_ > 0 && edit_model_ && !explicit_aux) {
+      context.model = edit_model_.get();
+      context.weight = phrase_context_weight_;
     }
-    if (whole && !numeric && learned_context_ && !explicit_aux) {
-      context.left = engine_->context()->get_property("cyime_left_context");
-      context.learned = true;
+    if (rest && !numeric && learned_context_ && !explicit_aux) context.learned = true;
+    if (context.model || context.learned) {
+      context.left = TextBefore(engine_->context());
+      context.start = comp.back().start;
     }
     if (menu_by_likelihood_ && edit_model_ && whole && !numeric && !explicit_aux)
       context.likelihood = [this](const std::string& text) {
@@ -1637,9 +1646,11 @@ class CandidatePolicy : public Filter {
       const auto row = alone_->find(input);
       if (row != alone_->end()) context.alone = &row->second;
     }
-    if (whole && !explicit_aux && !chosen_.text.empty() && chosen_.input == input &&
-        chosen_.left == engine_->context()->get_property("cyime_left_context"))
+    if (at_end && !explicit_aux && !chosen_.text.empty() && chosen_.input == input &&
+        RestStart(comp) != kNoRest && chosen_.left == TextBefore(engine_->context())) {
       context.chosen = chosen_.text;
+      context.chosen_start = comp.back().start;
+    }
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
     context.reading_chosen = cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
@@ -1660,8 +1671,9 @@ class CandidatePolicy : public Filter {
   // nine keys 86.9% -> 92.9%, 14 keys 87.8% -> 93.9%, 26 keys and double pinyin 91.8% -> 95.1% (2026-12-22).
   // Returns the word to lead (empty: the first stays) for the menu as it stands.
   string ChooseWord(Menu* menu) const {
-    const auto* context = engine_->context();
-    const string left = context->get_property("cyime_left_context");
+    auto* context = engine_->context();
+    const string left = TextBefore(context);
+    const size_t start = context->composition().back().start;
     if (word_model_.empty() || !edit_model_ || left.size() < 4 || left.front() != '\x1e' ||
         !context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
         cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema()))
@@ -1702,7 +1714,7 @@ class CandidatePolicy : public Filter {
       }
       const auto p = slip ? nullptr : As<Phrase>(Candidate::GetGenuineCandidate(c));
       const auto sentence = As<Sentence>(p);
-      const size_t count = p && p->start() == 0 && p->end() == end ? HanCharacters(p->text()).size() : 0;
+      const size_t count = p && p->start() == start && p->end() == end ? HanCharacters(p->text()).size() : 0;
       const bool fits = count > 0 && count <= kCharacters && p->code().size() == count &&
           (p->type() == "phrase" || p->type() == "user_phrase" || p->type() == "sentence") && !Corrected(p) &&
           (sentence ? SpellingCoverage(p) >= 1.0 : p->is_exact_match() && p->spelt_in_full() && !p->fuzzy_spelling()) &&
@@ -1751,7 +1763,8 @@ class CandidatePolicy : public Filter {
     }
     if (words.size() < 2 || !T9SentenceModelLoaded(word_model_)) return {};
     vector<double> scores;
-    if (!T9ScoreSentencesSync(word_model_, left.substr(1), words, &scores, 1)) return {};
+    // The Han characters right before the cursor, as the edit model reads them (nothing across punctuation here).
+    if (!T9ScoreSentencesSync(word_model_, string(run, left.end()), words, &scores, 1)) return {};
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
       values[i] += word_weight_ * scores[i];
@@ -1790,7 +1803,7 @@ class CandidatePolicy : public Filter {
   }
   void SetChosen(const string& text) {
     chosen_ = text.empty() ? Chosen() : Chosen{engine_->context()->input(),
-                                               engine_->context()->get_property("cyime_left_context"), text};
+                                               TextBefore(engine_->context()), text};
   }
   bool ChoosesWords() const { return !word_model_.empty(); }
 
@@ -1858,13 +1871,15 @@ bool StoreHidden(const std::set<std::string>& next) {
 }
 
 bool RefineOmission(rime::Context* context) {
-  if (!context || context->input().size() < 4 || context->input().size() > 80 ||
+  // After a pick in letters the rest of the input has its sentences made and weighed like an input of its own
+  // (behind the words picked, text_before.h). The look-ups of slips stay with an input nothing was picked from.
+  const size_t rest = context ? RestStart(context->composition()) : kNoRest;
+  if (rest == kNoRest || context->input().size() < rest + 4 || context->input().size() > 80 ||
       // Letters: a-z, and the 14-key merged keys (QETUOADGJZCB); a scheme without a pause prism for them finds nothing.
       (context->input().find_first_not_of("abcdefghijklmnopqrstuvwxyzQETUOADGJZCB") != std::string::npos &&
        (context->input().size() < 6 || context->input().size() > 32 ||
         context->input().find_first_not_of("23456789") != std::string::npos)) ||
-      context->caret_pos() != context->input().size() || context->composition().size() != 1 ||
-      context->composition().back().status >= rime::Segment::kSelected ||
+      context->caret_pos() != context->input().size() ||
       context->composition().back().selected_index != 0) return false;
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
@@ -1877,6 +1892,7 @@ bool RefineOmission(rime::Context* context) {
   if (!numeric && !sentences &&
       (registered == spelling_policies.end() || !registered->second->PauseLookup(context->input().size())))
     return false;
+  if (context->composition().size() > 1 && !sentences) return false;
   const auto policy = numeric ? registered : spelling_policies.end();
   if (policy != spelling_policies.end()) {
     auto* edits = policy->second->Edits();
@@ -1973,10 +1989,9 @@ bool RefineOmission(rime::Context* context) {
 bool RefineWordChoice(rime::Context* context) {
   const auto registered = spelling_policies.find(context);
   if (!context || registered == spelling_policies.end() || !registered->second->ChoosesWords() ||
-      context->input().empty() || context->input().size() > 32 || context->caret_pos() != context->input().size() ||
-      context->composition().size() != 1 || context->composition().back().start != 0 ||
-      context->composition().back().status >= rime::Segment::kSelected ||
-      context->composition().back().selected_index != 0) return false;
+      context->caret_pos() != context->input().size() || RestStart(context->composition()) == kNoRest ||
+      context->input().size() == RestStart(context->composition()) ||
+      context->input().size() - RestStart(context->composition()) > 32 || context->composition().back().selected_index != 0) return false;
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
   const string word = registered->second->ChooseWord(original.menu.get());

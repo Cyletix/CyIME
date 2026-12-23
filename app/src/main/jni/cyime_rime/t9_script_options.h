@@ -127,6 +127,24 @@ struct T9ScriptOptions {
   // t9/slip_correction_margin: see T9RescoreSentences; 0 keeps a typed reading that reads in full before every
   // corrected sentence.
   double t9_slip_correction_margin_ = 0;
+  // t9/touch_joint_weight (26 and 14 keys, with touch points, after a pause; 0 = off): the joint decoder also reads the
+  // taps through slips, and those sentences are weighed against the typed one by the engine's score + the sentence
+  // model's - this weight for each nat the touch points say against a reading - t9/touch_joint_slip for each slip.
+  // A reading leads when it is better by t9/touch_joint_margin, or by t9/touch_joint_read_margin where the letters as
+  // typed read in full; the keyboard's correction strength is added to both. See T9RescoreSentences.
+  double t9_touch_joint_weight_ = 0;
+  double t9_touch_joint_slip_ = 4.0;
+  double t9_touch_joint_margin_ = 5.7;
+  double t9_touch_joint_read_margin_ = 21.7;
+  // t9/search_lines (after a pause; 0 = off): the word model and the sentence model look for the sentence together, from
+  // the first key to the last, this many beginnings kept at every place, out of t9/search_tried that the word model
+  // offers there. Without it the sentence model only chooses among sentences the word model finished alone: a sentence
+  // that is best for the two together was often dropped halfway. See T9DecodeJoint.
+  int t9_search_lines_ = 0;
+  int t9_search_tried_ = 16;
+  // t9/search_beside: how many of the word model's own sentences the sentence model still reads beside the ones found
+  // that way, in place of t9/sentence_max_candidates. They are read for what follows the first sentence, and in case.
+  int t9_search_beside_ = 8;
   // t9/slip_whole_words (14 keys): the best corrected dictionary word for all the keys joins the sentences, so the
   // slip rule above weighs it against the typed choice too (TAUDAJE: 太大了 against 太大可). See ScriptTranslation.
   bool t9_slip_whole_words_ = false;

@@ -1632,6 +1632,9 @@ public:
         const rime::Ticket ticket(session->schema(), "translator");
         rime::the<rime::UserDictionary> userDictionary(userDictionaries->Create(ticket));
         if (!userDictionary || !userDictionary->Load() || userDictionary->readonly()) return -1;
+        // The commit just made may still be open (Rime writes it on the next key): what is taught here is not part of
+        // it, and deleting that commit must not take it back (Unlearn).
+        userDictionary->CommitPendingTransaction();
         int taught = 0;
         size_t start = 0;
         while (start < rows.size()) {
@@ -4246,6 +4249,17 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineOmission(JNIEnv*, jobject)
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineWords(JNIEnv*, jobject) {
     return Rime::Instance().refineWords() ? JNI_TRUE : JNI_FALSE;
+}
+
+// Any thread, no engine lock: see T9KeyWaiting.
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeKeyWaiting(JNIEnv*, jobject, jboolean commit) {
+    rime::T9KeyWaiting(commit == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetRefinementAwaited(JNIEnv*, jobject, jboolean awaited) {
+    rime::T9SetRefinementAwaited(awaited == JNI_TRUE);
 }
 
 JNIEXPORT jboolean JNICALL

@@ -263,6 +263,13 @@ t9:
   # 让词组模型比，词组模型认为纠出的常见 e^7 倍以上（每纠一个音节算一次）才排第一，原样的退第二。打的键本身拼得
   # 出词时不造句，不纠；英文和专名照样第一（CTUmE 仍是 CyIME）。2026-11-22 门槛扫过 5～9，回归数字见 k14-correct-1122。
   slip_correction_margin: 7.0
+  # 停一下以后，把每个键按在哪里、想按的可能是旁边哪个键一起算：按偏几下的整句也拼出来，和照键读的那句比同一个分数
+  # （词和词库 + 整句模型 − 落点说它有多不像 × weight − 每偏一下 slip）。照键读得通时要多赢 read_margin 才排第一，读不通时
+  # 多赢 margin。2026-12-22 云端模拟落点（没有真机）：200 句按偏的首选对 111 → 137，450 句全打对的不变。
+  touch_joint_weight: 3.0
+  touch_joint_slip: 4.0
+  touch_joint_margin: 8.0
+  touch_joint_read_margin: 24.0
   slip_whole_words: true
   sentence_rescore: true
   ngram_model: t9_ngram
@@ -297,6 +304,13 @@ t9:
   sentence_min_syllables: 4
   sentence_max_candidates: 24
   sentence_use_context: true
+  # search_lines / search_tried / search_beside（2026-12-23）：停一下时，词组模型和整句重排从左到右一起拼整句，每个位置留
+  # search_lines 条开头（词组模型先挑 search_tried 条给重排读）；拼完再和词组模型自己拼的前 search_beside 句一起挑。以前是词组
+  # 模型先拼完、重排只在那几句里挑，两边合起来最好的那句常在半路就丢了。整句话不加标点连着打（15–28 字）时最明显。
+  # search_lines 0 = 不用。数字见 DEVELOPMENT.md「长句由两个模型一起拼」。
+  search_lines: 6
+  search_tried: 16
+  search_beside: 8
   # 2026-12-22 单打一个词时按前文重挑首选（同九键，见 t9_pinyin.schema.yaml）。公开对话 3000 个词：首选对 87.8% → 93.9%。
   word_choice_weight: 0.75
   word_choice_margin: 0.5
@@ -312,7 +326,10 @@ t9:
   source_budget: 16
   pool_budget: 16
   dictionary_beam: 64
-  sentence_beam: 8
+  # 2026-12-23 8 → 16：组句多留一倍的半句，停手时可挑的整句里有正确答案的多了（公开对话 final 半 10820 句 91.0% → 92.6%）。
+  # 首选对：final 8483 → 8511（变对 50、变错 22，p=0.001），tune 8479 → 8494（44 / 29），34 MB 重排 5410 句 4316 → 4342；
+  # 打字途中每个键的首选一句不变，每键、停手的耗时云端量不出差别；学习门禁公开那一半逐项不变（tools/ime_lab/recall/README.md）。
+  sentence_beam: 16
   result_budget: 12
   spelling_penalty: 0
   word_penalty: 8.0

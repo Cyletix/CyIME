@@ -57,6 +57,11 @@ struct T9KvRescoreOptions {
   int min_syllables = 5;
   int max_candidates = 16;
   bool use_context = false;
+  // t9/touch_joint_*: see T9ScriptOptions. A weight of 0 leaves corrected sentences to the other rules.
+  double touch_weight = 0.0;
+  double touch_slip = 0.0;
+  double touch_margin = 0.0;
+  double touch_read_margin = 0.0;
 };
 
 bool T9InitialsOnly(const string& input);
@@ -78,9 +83,11 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         bool* stray_decided = nullptr, const vector<int>* built_fuzzy = nullptr,
                         double fuzzy_penalty = 0.0, const string& left_context = string(),
                         double context_weight = 0.0, const T9KvRescoreOptions* kv_opts = nullptr,
-                        double eos_weight = 0.0);
+                        double eos_weight = 0.0, const deque<an<Sentence>>* fixes = nullptr);
 // `eos_weight` (t9/pause_eos_weight, given only after a pause): every sentence's score also gets that weight of
 // ln P(</s> | its last two words), the input being most likely typed to its end then.
+// `fixes` (t9/touch_joint_weight, given only after a pause and with touch points): sentences the joint decoder read
+// through slips, weighed with the corrected ones of `sentences` against the typed choice.
 
 // 14-key: a whole-input word read through the initial of the final merged key (都是 for DOUA, the A key read
 // as s) normally follows the sentence of the typed letters (都啊). With the word model it goes first when its

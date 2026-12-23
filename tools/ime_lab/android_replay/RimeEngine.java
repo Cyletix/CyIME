@@ -59,6 +59,7 @@ public final class RimeEngine {
     public native int nativeT9RefinementState();
     public native boolean nativeRefineT9Sentences();
     public native boolean nativeRefineOmission();
+    public native boolean nativeRefineWords();
     public native String nativeT9ScoringStatus();
     public native String nativeGetInput();
     public native boolean nativeSetInput(String input);
@@ -83,8 +84,12 @@ public final class RimeEngine {
     public native String[][] nativeInspectCandidates(int limit);
     public native void nativeDestroy();
     public native boolean nativeT9Memorize(String text, String pinyin);
+    public native int nativeUnlearn(String rows);
+    public native boolean nativeExportUserDictForUndo(String file);
     // Host replay only (tools/ime_lab/host_replay/host_replay_jni.cc); absent from the Android library.
     public native String[] nativeHostWorkCounterNames();
     public native long[] nativeHostTakeWorkCounters();
     public native long[] nativeHostRestoreUserDict(String snapshot, String dictName);
+    public native void nativeKeyWaiting(boolean commit);
+    public native void nativeSetRefinementAwaited(boolean awaited);
 }

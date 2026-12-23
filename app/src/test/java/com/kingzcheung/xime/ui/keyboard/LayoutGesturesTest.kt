@@ -183,6 +183,8 @@ class LayoutGesturesTest {
         prefs.edit().putString(LayoutGestures.KEY, (bad + good).joinToString("\n")).commit()
         assertEquals(mapOf(k17 to LayoutGestures(merged, emptySet(), CornerMode.LONG_ONLY)), stored().cornerSettings.layouts)
         assertTrue(LayoutGestures.isValidStored(good) && LayoutGestures.isValidStored(""))
+        // 导入方案的段名可以带中文、空格：单独设置要存得住，备份也导得回来。
+        assertTrue(LayoutGestures.isValidStored("zh/我的 布局\tMERGED\tOFF\tLONG_ONLY"))
         bad.drop(1).forEach { assertFalse(it, LayoutGestures.isValidStored(it)) }
         val all = hisExample().cornerSettings.layouts
         assertEquals(all, LayoutGestures.decode(LayoutGestures.encode(all)))

@@ -47,7 +47,13 @@ VOLATILE_PREFS = {
     "kime_settings/rime_deployment_parts": "同上，按文件记",
     "kime_settings/rime_deployment_hash_at": "上面两项算出来的时间",
     "kime_settings/rime_deployed_apk_stamp": "编词库的是哪次安装",
+    "kime_settings/incognito_initialized_install": "无痕开关上次按哪次安装、哪一版重置过（程序写的）",
+    "kime_settings/keyboard_bottom_diagnostic": "键盘上次量到的底部诊断行（程序量的，不是设置）",
 }
+# 无痕每次换版本都从关闭开始（SettingsPreferences.initializeIncognitoForVersion，同版本重启才保留）：版本号变了时，
+# 开着的无痕升级后是关的，这是这个程序说好的；没变版本号却关了，照旧算没过。
+INCOGNITO = "kime_settings/incognito_mode"
+INCOGNITO_STAMP = "kime_settings/incognito_initialized_install"
 # 加在程序也会改写的方案补丁里的一行：程序更新自己写的部分时，用户加的要留着。
 OWN_PATCH = '"cyime_upgrade_check/keep": "我自己加的"'
 # 上屏后马上按退格是「这个词不要学」（引擎三秒内退回那次学习），清空输入框前要等过去。
@@ -90,11 +96,20 @@ def read_prefs(folder: Path) -> dict[str, dict[str, tuple]]:
     return result
 
 
+def version_changed(old, new) -> bool:
+    """无痕的重置记号里的版本号（「安装时间/版本号」）升级前后不一样。"""
+    stamp = lambda prefs: str((prefs.get("kime_settings", {}).get("incognito_initialized_install") or ("", ""))[1])
+    return stamp(old).rpartition("/")[2] != stamp(new).rpartition("/")[2]
+
+
 def compare_prefs(old, new) -> list[str]:
     lost = []
+    reset = version_changed(old, new)
     for name, values in old.items():
         for key, value in values.items():
             now = new.get(name, {}).get(key)
+            if f"{name}/{key}" == INCOGNITO and reset and now in (None, ("boolean", "false")):
+                continue
             if now != value and f"{name}/{key}" not in VOLATILE_PREFS:
                 lost.append(f"{name}/{key}：{str(value)[:80]} → {str(now)[:80]}")
     return lost

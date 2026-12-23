@@ -8,6 +8,7 @@
 #include <utf8.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -30,19 +31,51 @@
 namespace rime {
 namespace {
 
+bool IsHanCode(uint32_t c) { return (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007; }
+
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons only: CYIME_CONTEXT_MODE=stop reads the context as before 2026-12-23.
+bool ContextStopsAtPunctuation() {
+  static const bool stop = [] { const char* v = std::getenv("CYIME_CONTEXT_MODE"); return v && std::string(v) == "stop"; }();
+  return stop;
+}
+// CYIME_PREVIOUS_CHARS: how many characters of a previous message (kPreviousMessageEnd) are read.
+size_t PreviousMessageChars() {
+  static const int chars = [] { const char* v = std::getenv("CYIME_PREVIOUS_CHARS"); return v ? std::atoi(v) : 0; }();
+  return chars > 0 && chars <= 64 ? static_cast<size_t>(chars) : 32;
+}
+#else
+bool ContextStopsAtPunctuation() { return false; }
+size_t PreviousMessageChars() { return 32; }
+#endif
+
+// The sentence model's context: the Han characters among the last `max_chars` characters before the composition,
+// read on over punctuation, spaces and other non-Han characters (the model's vocabulary has no punctuation, and it
+// was trained on runs of Han characters); a line break ends it (the line above is another message). Until
+// 2026-12-23 it stopped at the first character that is not Han, so after 「好的，」 the clause had no context at all.
+// CrossWOZ clauses after a comma, 5986 (34 MB model, host engine): first choice right, 14 keys 4832 → 4925,
+// full pinyin 5111 → 5167, Xiaohe 5112 → 5168. Nine keys keep the old rule (T9TrailingHanContext at the caller):
+// with the 17 MB model they lost 4604 → 4545.
 std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars = 16) {
   if (raw.empty()) return {};
   const std::string text = (raw[0] == '\x1e') ? raw.substr(1) : raw;
+  const bool stop = ContextStopsAtPunctuation();
+  // The previous message of an empty box (PreviousMessage.kt) is read further: dialogues of KdConv and CrossWOZ,
+  // first clause of a turn, 17 MB model, nine keys right 5951 → 6023 with 16 characters of it, → 6071 with 32.
+  if (!text.empty() && text.back() == kPreviousMessageEnd) max_chars = PreviousMessageChars() + 1;
   auto run = text.end();
   size_t chars = 0;
+  std::string joined;
   while (chars < max_chars && run != text.begin()) {
     auto at = run;
     const uint32_t c = utf8::prior(at, text.begin());
-    if (!((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007)) break;
+    const bool han = IsHanCode(c);
+    if (!han && (stop || c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029)) break;
+    if (han) joined.insert(0, std::string(at, run));
     run = at;
     ++chars;
   }
-  return std::string(run, text.end());
+  return joined;
 }
 
 int DebounceMs() {
@@ -531,6 +564,30 @@ bool T9SentenceModelAvailable(const std::string& model) {
   }
 }
 
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons only: CYIME_PREVIOUS_NINE=off gives nine keys no previous message.
+bool PreviousMessageForNineKeys() {
+  static const bool on = [] { const char* v = std::getenv("CYIME_PREVIOUS_NINE"); return !v || std::string(v) != "off"; }();
+  return on;
+}
+#else
+bool PreviousMessageForNineKeys() { return true; }
+#endif
+
+std::string T9TrailingHanContext(const std::string& raw) {
+  if (raw.empty()) return raw;
+  // The previous message of an empty text box (the app's PreviousMessage): read as on the letter layouts.
+  if (raw.back() == kPreviousMessageEnd) return PreviousMessageForNineKeys() ? raw : raw.substr(0, raw[0] == '\x1e');
+  const size_t start = raw[0] == '\x1e' ? 1 : 0;
+  auto run = raw.end();
+  while (run != raw.begin() + start) {
+    auto at = run;
+    if (!IsHanCode(utf8::prior(at, raw.begin() + start))) break;
+    run = at;
+  }
+  return raw.substr(0, start) + std::string(run, raw.end());
+}
+
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
                              const std::vector<std::string>& texts, std::vector<double>* scores) {
   requested = false;
@@ -559,9 +616,56 @@ bool T9RequestSentenceScores(const std::string& model, const std::string& left_c
   }
 }
 
+namespace {
+// Characters a search may keep read: 64 KB each in the larger model, given back when it ends.
+constexpr size_t kSearchedCharacters = 640;
+
+using Clock = std::chrono::steady_clock;
+#if defined(__ANDROID__)
+constexpr bool kTimed = true;
+#else
+constexpr bool kTimed = false;  // host replays do not depend on the machine's speed
+#endif
+constexpr double kIdleMs = 400;   // nobody waits: a slow phone gives up here
+constexpr double kCommitMs = 50;  // a commit waits
+
+// Written by any thread.
+std::atomic<unsigned> keys_waiting{0}, commits_waiting{0};
+// The engine thread's own: the refinement under way (T9SetRefiningSentences) and the search in it.
+unsigned keys_before = 0, commits_before = 0;
+bool awaited_next = false, awaited = false, search_open = false;
+size_t search_keys = 0;
+Clock::time_point search_began, commit_seen;
+bool commit_waits = false;
+double ms_per_key = 0;  // of recent searches; 0: none yet
+
+double MsSince(Clock::time_point from) { return std::chrono::duration<double, std::milli>(Clock::now() - from).count(); }
+
+bool KeyWaits() { return !awaited && keys_waiting.load(std::memory_order_relaxed) != keys_before; }
+
+bool SearchTimeUp() {
+  if (!kTimed) return false;
+  if (!commit_waits && !awaited && commits_waiting.load(std::memory_order_relaxed) != commits_before) {
+    commit_waits = true;
+    commit_seen = Clock::now();
+  }
+  return MsSince(search_began) > (awaited ? kCommitMs : kIdleMs) || (commit_waits && MsSince(commit_seen) > kCommitMs);
+}
+
+// The scorer with the model read, or null. The caller holds the lock.
+SentenceScorer* SearchScorer(const std::string& model) {
+  if (model.empty() || !T9UsesKvScorer(model)) return nullptr;
+  const auto resolved = ModelPathCache().Resolve(model);
+  if (resolved.empty() || resolved.stem().string() != "t9_rerank") return nullptr;
+  auto* s = SharedScorer().Ensure(resolved, T9NgramModel::Generation());
+  return s && s->kv && s->own ? s : nullptr;
+}
+}  // namespace
+
 bool T9ScoreSentencesSync(const std::string& model, const std::string& left_context,
                           const std::vector<std::string>& texts, std::vector<double>* scores, int min_characters) {
   if (model.empty() || texts.size() < 2 || !scores || !T9UsesKvScorer(model)) return false;
+  if (refining && search_open && KeyWaits()) return false;  // a key waits: this candidate list is gone in a moment
   try {
     const auto resolved = ModelPathCache().Resolve(model);
     if (resolved.empty() || resolved.stem().string() != "t9_rerank") return false;
@@ -577,6 +681,51 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
     return false;
   }
 }
+
+bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
+  if (!refining || KeyWaits() || (kTimed && awaited && ms_per_key * static_cast<double>(keys) > kCommitMs)) return false;
+  try {
+    std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+    auto* s = SearchScorer(model);
+    if (!s) return false;
+    s->own->Remember(kSearchedCharacters);
+    search_open = true;
+    search_keys = std::max<size_t>(1, keys);
+    search_began = Clock::now();
+    return true;
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
+    return false;
+  }
+}
+
+bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
+                       const std::vector<std::string>& texts, std::vector<double>* scores) {
+  if (texts.empty() || !scores || KeyWaits()) return false;
+  if (SearchTimeUp()) {
+    // At least this slow: the next commit does not wait for a search of this length.
+    ms_per_key = std::max(ms_per_key, 1.5 * MsSince(search_began) / static_cast<double>(search_keys));
+    return false;
+  }
+  try {
+    std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+    auto* s = SearchScorer(model);
+    if (!s) return false;
+    *scores = s->ScoreOwn(left_context, texts, 1);
+    return scores->size() == texts.size();
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
+    return false;
+  }
+}
+
+void T9SentenceSearchDone() {
+  const double took = MsSince(search_began) / static_cast<double>(search_keys);
+  ms_per_key = ms_per_key > 0 ? 0.7 * ms_per_key + 0.3 * took : took;
+}
+
+void T9KeyWaiting(bool commit) { (commit ? commits_waiting : keys_waiting).fetch_add(1, std::memory_order_relaxed); }
+void T9SetRefinementAwaited(bool value) { awaited_next = value; }
 
 bool T9SentenceModelLoaded(const std::string& model) {
 #if defined(__ANDROID__)
@@ -608,7 +757,21 @@ bool T9SentenceModelLoaded(const std::string& model) {
 int T9SentenceRefinementState() { return !requested || !scorer ? 0 : scorer->State(); }
 void T9CancelSentenceScores() { requested = false; if (scorer) scorer->Cancel(); }
 bool T9RefiningSentences() { return refining; }
-void T9SetRefiningSentences(bool active) { refining = active; }
+void T9SetRefiningSentences(bool active) {
+  refining = active;
+  if (active) {
+    keys_before = keys_waiting.load(std::memory_order_relaxed);
+    commits_before = commits_waiting.load(std::memory_order_relaxed);
+    awaited = awaited_next;
+    commit_waits = false;
+    return;
+  }
+  awaited = false;
+  if (!search_open) return;
+  search_open = false;
+  std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+  if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
+}
 void T9ReleaseSentenceScorer() {
   scorer.reset();
   SharedScorer().Reset();

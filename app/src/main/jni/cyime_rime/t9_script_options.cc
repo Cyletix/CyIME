@@ -17,6 +17,7 @@
 #include <rime/service.h>
 #include <t9_ngram_model.h>
 #include <t9_sentence_scorer.h>
+#include <text_before.h>
 
 #ifdef __ANDROID__
 #include <android/log.h>
@@ -51,9 +52,10 @@ vector<std::pair<size_t, string>> T9BorderTaps(const string& touch, double borde
 }  // namespace
 
 void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
-  // Text committed before the composition, set by the app (RimeEngine.setT9LeftContext);
+  // Text before the letters read here: committed before the composition, set by the app (RimeEngine.setT9LeftContext),
+  // and the words picked so far (text_before.h);
   // `context` is the engine context parameter added by PinyinSyllableSelection.cmake.
-  if (context) t9_left_context_ = context->get_property("cyime_left_context");
+  if (context) t9_left_context_ = cyime::TextBefore(context);
   if (context) t9_neighbors_ = context->get_property("cyime_neighbors");
   if (!config) return;
   // 九键打字时纠错 (translator/cyime_merged_neighbor_option) reads a different syllable graph on and off: like the
@@ -131,6 +133,10 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     config->GetDouble("t9/rescore_rime_weight", &t9_rescore_rime_weight_);
     config->GetDouble("t9/tail_correction_margin", &t9_tail_correction_margin_);
     config->GetDouble("t9/slip_correction_margin", &t9_slip_correction_margin_);
+    config->GetDouble("t9/touch_joint_weight", &t9_touch_joint_weight_);
+    config->GetDouble("t9/touch_joint_slip", &t9_touch_joint_slip_);
+    config->GetDouble("t9/touch_joint_margin", &t9_touch_joint_margin_);
+    config->GetDouble("t9/touch_joint_read_margin", &t9_touch_joint_read_margin_);
     config->GetBool("t9/slip_whole_words", &t9_slip_whole_words_);
     config->GetInt("t9/initials_choices", &t9_initials_choices_);
     config->GetDouble("t9/initials_lead_margin", &t9_initials_lead_margin_);
@@ -179,6 +185,11 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     budget("t9/pool_budget", t9_pool_budget_, 8, 64);
     budget("t9/dictionary_beam", t9_dictionary_beam_, 8, 64);
     budget("t9/sentence_beam", t9_sentence_beam_, 8, 128);
+    config->GetInt("t9/search_lines", &t9_search_lines_);
+    config->GetInt("t9/search_tried", &t9_search_tried_);
+    config->GetInt("t9/search_beside", &t9_search_beside_);
+    t9_search_lines_ = std::clamp(t9_search_lines_, 0, 32);
+    t9_search_tried_ = std::clamp(t9_search_tried_, std::max(1, t9_search_lines_), 96);
     budget("t9/result_budget", t9_result_budget_, 3, 64);
     int display = static_cast<int>(t9_display_sentences_);
     config->GetInt("t9/display_sentences", &display);

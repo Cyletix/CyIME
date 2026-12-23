@@ -3371,6 +3371,13 @@ API 密钥	API key
 遮罩	Overlay
 图片没有保存成功，请重试	Couldn't save the image; please try again
 没有保存成功，请重试	Couldn't save; please try again
+没有保存成功，请检查存储空间	Couldn't save; please check your storage space
+没有删除成功，请检查存储空间	Couldn't delete; please check your storage space
+没有开始记录，请检查存储空间	Recording didn't start; please check your storage space
+翻译出错了，请重试	Translation failed; please try again
+；没有读进来：{0}	; couldn't read: {0}
+自定义请求头「{0}」里有汉字或全角符号，发不出去	Custom header “{0}” contains Chinese or full-width characters, so it can't be sent
+没有联网权限	No network permission
 删除图片	Delete image
 今天	Today
 距「{0}」还差 {1} 字	{1} chars to “{0}”
@@ -5692,3 +5699,7 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 查看	View
 旧版本九键长按删掉的 {0} 个词，升级后已经放回，能正常打出。不想要的，在「查词」里再删掉	{0} words removed by long-pressing on the 9-key keyboard in older versions are back after the update. Remove any you don't want again in Look up
 收起键盘时停在数字键盘或符号页，下次在同一个应用里打开还在这页；关着时，收起不到一分钟再打开仍在原来那页。数字框、密码框照输入框的要求	If the keyboard is on the number or symbol page when hidden, it opens there again next time in the same app. When this is off, that only happens within a minute of hiding. Number and password fields keep their own layout
+音频过短或无有效声音	The audio is too short or has no clear sound
+音频过短，无法作为按键音	The audio is too short for a key sound
+所选音频几乎静音，未检测到按键声	The audio is nearly silent; no key press was found
+重置失败，请检查存储空间	Could not reset. Check the free storage

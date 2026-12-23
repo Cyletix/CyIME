@@ -348,6 +348,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     "exec_p50_ms=${s.executionP50} exec_p95_ms=${s.executionP95} " +
                     "engine_p50_ms=${s.engineP50} engine_p95_ms=${s.engineP95} engine_max_ms=${s.engineMax}")
             }
+        }, onQueued = { kind ->
+            // 空格、标点要的就是整理好的那句，多等它一会儿；别的动作不等。
+            rimeEngine.noteKeyWaiting(commit = kind == "space" || kind == "mark")
         })
     internal val uiEventChannel = Channel<suspend () -> Unit>(Channel.CONFLATED)
 
@@ -1954,6 +1957,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         if (BuildConfig.DEV_TOOLS) EnterProbe.service = java.lang.ref.WeakReference(this)
         com.kingzcheung.xime.stats.TypingStats.init(this)
+        com.kingzcheung.xime.keyboard.TouchHabit.init(filesDir)
         com.kingzcheung.xime.report.TypoReports.init(this)
         com.kingzcheung.xime.ui.keyboard.HandwritingGlassRegion.reporter = handwritingGlassRegionReporter
         com.kingzcheung.xime.ui.keyboard.CursorLineMetrics.requester = cursorLineRequester
@@ -2979,8 +2983,20 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             val plugin = ExtensionManager.getPluginById(pluginId) as? ToolPlugin
             plugin?.onPanelInput(inputText)
             plugin?.onPanelAction("generate")
+            var misses = 0
             while (uiState.value.toolPanelVisible) {
-                val state = plugin?.getPanelState(inputText) ?: break
+                // 插件边收边改结果，这一刻可能读不出来：下一轮再读，不拿半截结果上屏；抛出去键盘会退出。
+                val read = runCatching { plugin?.getPanelState(inputText) }
+                if (read.isFailure) {
+                    if (++misses < 10) { delay(200); continue }
+                    withContext(Dispatchers.Main) {
+                        if (uiState.value.toolPanelRequestEpoch == epoch)
+                            uiState.value = uiState.value.copy(toolPanelItems = emptyList(), toolPanelLoading = false)
+                    }
+                    break
+                }
+                misses = 0
+                val state = read.getOrNull() ?: break
                 val items = state.items
                 val loading = state.loading
                 withContext(Dispatchers.Main) {
@@ -6118,7 +6134,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (TrackedInputConnection.wantsRaw) return base
         synchronized(trackedConnectionLock) {
             trackedConnection?.takeIf { it.base === base }?.let { return it }
-            return TrackedInputConnection(base).also { trackedConnection = it }
+            return TrackedInputConnection(base,
+                onCommitted = { text ->
+                    PreviousMessage.committed(currentInputEditorInfo?.packageName, text, isSecretEditor(), connection = base)
+                },
+                onErased = PreviousMessage::clear,
+            ).also { trackedConnection = it }
         }
     }
 
@@ -6363,7 +6384,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /** 引擎学习开关跟随生效中的无痕；无痕激活时同步取消在途语音在线文本校正。 */
     internal val privacy = InputPrivacy(
-        applyEngine = { active -> inputCommands.submit { rimeEngine.setIncognito(active) } },
+        applyEngine = { active ->
+            com.kingzcheung.xime.keyboard.TouchHabit.learning = !active
+            inputCommands.submit { rimeEngine.setIncognito(active) }
+        },
         onIncognitoChanged = { active -> voiceRecognitionHandler.onIncognitoChanged(active) },
     )
 
@@ -6726,6 +6750,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         softEditorBoundsOnScreen = null
         runtimeObserver?.stop()
         com.kingzcheung.xime.stats.TypingStats.flush()
+        com.kingzcheung.xime.keyboard.TouchHabit.flush()
         com.kingzcheung.xime.report.TypoReports.onEditorEnded()
         com.kingzcheung.xime.association.AssociationManager.flushLearning()
         // App 收起键盘（点了别处）：听写结束，不再自己弹悬浮条；只有收起按钮才出悬浮条（voiceKeepsListeningAfter）。
@@ -7471,6 +7496,17 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     internal fun isEditorRestricted(): Boolean = editorRestricted
 
     internal fun isSecretEditor(): Boolean = editorSecret
+
+    /**
+     * 整句的前文：光标前 16 个字；输入框空着时是这个键盘刚在同一个应用里上屏的字（[PreviousMessage]，发完一条接着打）。
+     * 调用方已排除密码框和正在组词的情况。
+     */
+    internal fun sentenceContextBefore(): String? {
+        val connection = currentInputConnection
+        return PreviousMessage.before(runCatching { connection?.getTextBeforeCursor(16, 0) }.getOrNull(),
+            currentInputEditorInfo?.packageName, isSecretEditor(),
+            connection = (connection as? TrackedInputConnection)?.base ?: connection)
+    }
 
     /** 宿主输入框是终端（见 [TerminalEditor]）；键盘自己的输入框（剪贴板搜索等）不算。 */
     internal fun isTerminalEditor(): Boolean = TerminalEditor.active && !uiState.value.inputTarget.isInternal
@@ -8271,6 +8307,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // not reappear after a paste, including rejected/internal-editor pastes.
         if (isPaste) dismissPredictionsForPaste()
         val result = commitTextSilently(text, isPaste, caret = caret)
+        // 粘贴进来的（可能是复制的密码、别人的话）不算自己发的上一条消息。
+        if (isPaste) PreviousMessage.clear()
         if (result != TextCommitResult.ACCEPTED_HOST || isPaste || !allowPrediction) return result
         if (isSecretEditor() || editorInputPolicy.directInput) return result
         if (!canPredictAfter(text)) {
@@ -8436,9 +8474,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         feedback.init(this)
         when (feedback.live.value?.mode) {
             null -> {
-                feedback.startManual(this)
+                val started = feedback.startManual(this)
                 Toast.makeText(this, com.kingzcheung.xime.ui.i18n.UiTexts.text(this,
-                    "已开始记录。重现问题后，请再次点击键盘菜单中的「记录日志」结束记录。"), Toast.LENGTH_LONG).show()
+                    if (started) "已开始记录。重现问题后，请再次点击键盘菜单中的「记录日志」结束记录。"
+                    else "没有开始记录，请检查存储空间"), Toast.LENGTH_LONG).show()
             }
             com.kingzcheung.xime.feedback.Recording.Mode.MANUAL -> {
                 feedback.pendingAction = com.kingzcheung.xime.feedback.Feedbacks.Action.FINISH
