@@ -9,6 +9,8 @@
 "pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
 "cases": "context-cases.tsv" types the clauses of build_context_set.py after the text before them.
+"learn": 900 types that many sentences in order with learning on (learning_stream/stream.py) and compares "pairs" of tags; a run
+with "mixed": true has 中英混输 on.
 "dump": true prints keys.tsv, out-*.tsv and pool-*.tsv tar.zst-compressed in base64 lines "DUMP <line>" at the end of the
 score step's log, for offline work where the run's attachments cannot be downloaded.
 
@@ -112,6 +114,13 @@ def evaluate_run(request, work, run, engine, shard, out):
             for key, value in values.items():
                 assert re.search(rf"^\s*{re.escape(key.split('/')[-1])}: \"?{re.escape(str(value))}\"?\s*$", built, re.M), (schema, key, value)
     env["JAVA_TOOL_OPTIONS"] = " ".join(f"-D{k}={v}" for k, v in run.get("java", {}).items())
+    if request.get("learn"):  # 边打边学（learning_stream/stream.py）：每个布局一份，按顺序打，不分片
+        subprocess.check_call([sys.executable, "-I", str(HERE.parent / "learning_stream/stream.py"), "run", str(work), str(out / tag),
+                               "--half", request.get("half", "tune"), "--n", str(request["learn"]), "--layouts", request["schemas"], "--learn-only"]
+                              + (["--mixed"] if run.get("mixed") else []), env=env)
+        for path in (out / tag).glob("learn-*.tsv"):
+            path.rename(out / f"learn-{tag}-{path.name[6:]}")
+        return
     procs = os.cpu_count()
     subprocess.check_call(["bash", str(HERE / "run.sh"), str(work), str(keys), f"{tag}-{shard}", str(procs), request.get("schemas", "t9_pinyin,pinyin_14jian")], env=env)
     for path in sorted((work / "eval").glob(f"out-{tag}-{shard}-*.tsv")) + sorted((work / "eval").glob(f"pool-{tag}-{shard}-*.tsv")):
@@ -124,6 +133,13 @@ def evaluate_run(request, work, run, engine, shard, out):
 
 def score(request, out):
     out, runs = Path(out), request["runs"]
+    if request.get("learn"):
+        for pair in request["pairs"]:
+            for schema in request["schemas"].split(","):
+                print(f"== {pair[0]} → {pair[1]}  {schema}", flush=True)
+                subprocess.check_call([sys.executable, "-I", str(HERE.parent / "learning_stream/stream.py"), "compare", "-v"]
+                                      + [str(out / f"learn-{tag}-{schema}.tsv") for tag in pair])
+        return
     files = {r["tag"]: sorted(str(p) for p in out.glob("out-*.tsv") if re.fullmatch(rf"out-{re.escape(r['tag'])}-\d+-\d+\.tsv", p.name)) for r in runs}
     tool, keys = [sys.executable, "-I", str(HERE / "score.py")], str(out / "keys.tsv")
     for r in runs:

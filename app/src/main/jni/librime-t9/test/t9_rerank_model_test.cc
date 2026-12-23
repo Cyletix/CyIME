@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -62,10 +63,26 @@ struct Model {
     Quantized("onnx::MatMul_9", kWidth, kVocabulary, 0.1f);
   }
 
-  std::string File(bool raw_zero = true) const {
+  // The matrices in the order the network multiplies by them.
+  static std::vector<std::string> Matrices() {
+    std::vector<std::string> names;
+    for (int i = 0; i < kLayers; ++i)
+      for (const char* name : {"qkv", "proj", "ff.0", "ff.2"}) names.push_back("lm.blocks." + std::to_string(i) + "." + name + ".weight");
+    names.push_back("onnx::MatMul_9");
+    return names;
+  }
+
+  // `numbered`: the matrices have numbers for names, as another exporter gives them (t9_rerank-r6-pt1).
+  std::string File(bool raw_zero = true, bool numbered = false) const {
     std::string graph;
+    const auto matrices = Matrices();
+    const auto named = [&](const std::string& name) {
+      const auto at = std::find(matrices.begin(), matrices.end(), name);
+      return numbered && at != matrices.end() ? "onnx::MatMul_" + std::to_string(95 + 7 * (at - matrices.begin())) : name;
+    };
     for (const auto& op : operations)
-      for (int i = 0; i < op.second; ++i) graph += Field(1, Field(1, "x") + Field(4, op.first) + (op.first == "LayerNormalization"
+      for (int i = 0; i < op.second; ++i) graph += Field(1, Field(1, "x") + (op.first == "MatMulInteger" && i < static_cast<int>(matrices.size())
+            ? Field(1, named(matrices[static_cast<size_t>(i)]) + "_quantized") : std::string()) + Field(4, op.first) + (op.first == "LayerNormalization"
             ? Field(5, Field(1, "axis") + Number(3, ~uint64_t{0})) +
               Field(5, Field(1, "epsilon") + Varint(2 << 3 | 5) + std::string(reinterpret_cast<const char*>(&epsilon), 4)) : std::string()));
     const std::string shape = Field(1, Number(1, kLayers)) + Field(1, Number(1, heads)) + Field(1, Field(2, "p")) + Field(1, Number(1, head_width));
@@ -80,11 +97,11 @@ struct Model {
       const bool shifted = t.first == "lm.emb.weight" || t.first == "lm.pos.weight";  // these two are uint8 in the released files
       std::string bytes(t.second.q.begin(), t.second.q.end());
       if (shifted) for (char& b : bytes) b = static_cast<char>(b + 128);
-      tensor(t.first + "_quantized", {t.second.rows, t.second.columns}, shifted ? 2 : 3, bytes.data(), bytes.size());
-      tensor(t.first + "_scale", {}, 1, &t.second.scale, 4);
+      tensor(named(t.first) + "_quantized", {t.second.rows, t.second.columns}, shifted ? 2 : 3, bytes.data(), bytes.size());
+      tensor(named(t.first) + "_scale", {}, 1, &t.second.scale, 4);
       const char zero = static_cast<char>(shifted ? 128 : 0);
-      if (raw_zero) tensor(t.first + "_zero_point", {}, shifted ? 2 : 3, &zero, 1);
-      else graph += Field(5, Number(2, shifted ? 2 : 3) + Field(8, t.first + "_zero_point") + Number(5, shifted ? 128 : 0));
+      if (raw_zero) tensor(named(t.first) + "_zero_point", {}, shifted ? 2 : 3, &zero, 1);
+      else graph += Field(5, Number(2, shifted ? 2 : 3) + Field(8, named(t.first) + "_zero_point") + Number(5, shifted ? 128 : 0));
     }
     return Number(1, 8) + Field(7, graph) + Field(8, Number(2, 17));
   }
@@ -173,8 +190,8 @@ class RerankModelTest : public ::testing::Test {
 };
 
 TEST_F(RerankModelTest, GivesTheNumbersOfTheNetworkWrittenOutPlainly) {
-  for (bool raw : {true, false}) {
-    const auto own = cyime::T9RerankModel::Load(Write(model_.File(raw)));
+  for (const bool numbered : {false, true}) for (const bool raw : {true, false}) {
+    const auto own = cyime::T9RerankModel::Load(Write(model_.File(raw, numbered)));
     ASSERT_TRUE(own);
     EXPECT_EQ(own->vocabulary(), static_cast<size_t>(kVocabulary));
     EXPECT_EQ(own->places(), static_cast<size_t>(kPlaces));

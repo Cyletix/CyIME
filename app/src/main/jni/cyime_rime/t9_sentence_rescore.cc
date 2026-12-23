@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -450,6 +451,18 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   auto corrected = [&](const an<Sentence>& sentence) {
     return q.enable_correction && q.IsCorrection(sentence->code(), sentence->end() - q.start);
   };
+  // The reading through several slips (`fixes`, below) goes before what the other rules put first, however they end:
+  // what led while typing, itself perhaps a correction, follows it and does not vanish from the menu at the pause.
+  struct PutFirst {
+    deque<an<Sentence>>* list;
+    an<Sentence> winner;
+    ~PutFirst() {
+      if (!winner) return;
+      list->erase(std::remove_if(list->begin(), list->end(), [&](const an<Sentence>& s) { return s->text() == winner->text(); }),
+                  list->end());
+      list->push_front(winner);
+    }
+  } joint{sentences, nullptr};
   an<Sentence> chosen = sentences->front();
   auto needs_fuzzy = [&](const an<Sentence>& sentence) {
     return !ReadsWithoutFuzzy(q.syllables, sentence->code(), 0, sentence->start() - q.start, sentence->end() - q.start);
@@ -532,6 +545,36 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       }
       context_known = true;
     }
+    // Words scored once whole in score_text (a mixed word; two characters or more the word model lacks), from every
+    // sentence this choice is among, by text: the most any of them weighs.
+    std::map<string, double> shared_wholes;
+    {
+      auto gather = [&](const deque<an<Sentence>>* list) {
+        if (!list) return;
+        for (const auto& sentence : *list) {
+          if (!sentence) continue;
+          for (const auto& word : sentence->components()) {
+            // Only what the user typed: a dictionary word the model lacks is weighed by a rough rule
+            // (kDictionaryToModel), and shared it put rare words over sentences a new install has right
+            // (我要和我姐去住宿 lost to 截污治污).
+            // Two to eight characters: one character has its own path in the text's splits, and score_text reads
+            // no word longer than eight, so a longer whole would only cost the sentence its kept prefix states.
+            if (!(word.commit_count > 0 || word.evidence > 0)) continue;
+            if (word.commit_count <= 0 && word.weight < -13.5) continue;
+            const auto chars = utf8::distance(word.text.begin(), word.text.end());
+            if (chars < 2 || chars > 8) continue;
+            const bool has_latin = std::any_of(word.text.begin(), word.text.end(),
+                                               [](char ch) { return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'); });
+            if (!has_latin && word_id(word.text) != ::T9NgramModel::kUnseen) continue;
+            auto at = shared_wholes.emplace(word.text, word.weight).first;
+            at->second = std::max(at->second, word.weight);
+          }
+        }
+      };
+      gather(sentences);
+      gather(built);
+      gather(fixes);
+    }
     auto score_text = [&](const Sentence& sentence, bool with_context) {
       const string& text = sentence.text();
       vector<size_t> at{0};
@@ -571,6 +614,25 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             if (word.commit_count <= 0 && word.weight < -13.5) continue;
           }
           wholes.push_back({char_start, char_end, word.weight + kDictionaryToModel});
+        }
+      }
+      // The same whole wherever its text stands in this sentence, though it was made through other words there
+      // (2026-12-23): the score is of the text, and a whole only one sentence of the choice was made through gave that
+      // sentence alone what all of them spell. A phrase picked from a sentence (能帮我找一个评分, learned whole) then
+      // carried any character after it: 14 keys, after a run of chat typed in order and corrected by hand, 评分是 came
+      // out 评分书 (the sentence made through the phrase, -15.2, against the same words split, -24.4).
+      for (const auto& shared : shared_wholes) {
+        for (size_t from = text.find(shared.first); from != string::npos; from = text.find(shared.first, from + 1)) {
+          const auto first = std::lower_bound(at.begin(), at.end(), from);
+          const auto last = std::lower_bound(at.begin(), at.end(), from + shared.first.size());
+          if (first == at.end() || last == at.end() || *first != from || *last != from + shared.first.size()) continue;
+          const size_t char_start = static_cast<size_t>(first - at.begin());
+          const size_t char_end = static_cast<size_t>(last - at.begin());
+          const double weight = shared.second + kDictionaryToModel;
+          auto same = std::find_if(wholes.begin(), wholes.end(),
+                                   [&](const Whole& w) { return w.start == char_start && w.end == char_end; });
+          if (same == wholes.end()) wholes.push_back({char_start, char_end, weight});
+          else same->weight = std::max(same->weight, weight);
         }
       }
       struct State { double value; int32_t prev2, prev1; bool started; };
@@ -1168,13 +1230,11 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             }
           }
           if (winner) {
+            // The rules below go on: the sentence that led at the key, itself perhaps a correction, follows this one
+            // (2026-12-23, as in the shared desktop engine 6c26137: before, the menu kept only this one, the lead and the
+            // typed choice, and a correction a rule below had put first while typing vanished under the eyes).
             if (stray_decided) *stray_decided = true;
-            sentences->clear();
-            sentences->push_back(winner);
-            sentences->push_back(lead);
-            if (chosen != lead && chosen->text() != lead->text() && chosen->text() != winner->text())
-              sentences->push_back(chosen);
-            return;
+            joint.winner = winner;
           }
         }
       }
