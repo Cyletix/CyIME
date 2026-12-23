@@ -1801,8 +1801,9 @@ class CandidatePolicy : public Filter {
   // The pieces that no dictionary has (餐馆吗, 地址是) are weighed too, listed or not (t9_unlisted.h, 2026-12-24); on nine
   // keys also words of another length than the first (的你 and 帮). Four characters were worse with it: 14 keys 13 of
   // 980 righted, 16 lost; there the sentences are weighed whole (T9RescoreSentences).
-  // `pieces`: letters, and the sentences not listed were made for this. `unlisted_one`: the word is one of those.
-  string ChooseWord(Menu* menu, bool pieces, bool* unlisted_one) const {
+  // `pieces`: letters, and the sentences not listed were made for this. `line`: the word is a sentence, listed or not: the
+  // look-up of slips right after makes the sentences again and may leave a listed one out (友情真 came back for 有清真).
+  string ChooseWord(Menu* menu, bool pieces, bool* line) const {
     auto* context = engine_->context();
     const string typed_before = TextBefore(context);
     // For the models the numbers are read as they are said (number_before.h).
@@ -1850,6 +1851,7 @@ class CandidatePolicy : public Filter {
         : run == left.begin() + 1 ? unseen : model.Bos();
     vector<string> words;
     vector<double> values, picks, typed;
+    vector<char> lines;
     constexpr double kByHand = 0.5;
     bool by_hand = false;  // a line of several words put together by hand here before
     size_t characters = 0;
@@ -1920,6 +1922,7 @@ class CandidatePolicy : public Filter {
       const double common = !sentence ? p->weight()
           : sentence->components().size() == 1 ? sentence->components().front().weight : anywhere;
       words.push_back(p->text());
+      lines.push_back(sentence != nullptr);
       values.push_back(after_mark ? common : common + here - anywhere);
       picks.push_back(!sentence ? p->entry().choices
           : sentence->components().size() == 1 ? sentence->components().front().choices
@@ -1989,13 +1992,13 @@ class CandidatePolicy : public Filter {
         winner = cyime::LearnedContext::Leads(where, words, shares);
       }
     }
-    *unlisted_one = winner >= from_menu;
+    *line = lines[winner];
     return winner ? words[winner] : string();
   }
-  void SetChosen(const string& text, bool unlisted = false) {
+  void SetChosen(const string& text, bool line = false) {
     chosen_ = text.empty() ? Chosen() : Chosen{engine_->context()->input(),
                                                TextBefore(engine_->context()), text};
-    if (!unlisted) return T9ListSentence({}, {}, {});
+    if (!line) return T9ListSentence({}, {}, {});
     T9ListSentence(chosen_.input.substr(engine_->context()->composition().back().start),
                    cyime::TextRead(engine_->context()), text);
   }
@@ -2208,13 +2211,13 @@ bool RefineWordChoice(rime::Context* context) {
     const T9PiecesWanted wanted;
     context->RefreshNonConfirmedComposition();
   }
-  bool unlisted = false;
-  const string word = registered->second->ChooseWord(original.menu.get(), pieces, &unlisted);
+  bool line = false;
+  const string word = registered->second->ChooseWord(original.menu.get(), pieces, &line);
   if (word.empty()) {
     if (pieces && !context->composition().empty()) context->composition().back() = original;
     return false;
   }
-  registered->second->SetChosen(word, unlisted);
+  registered->second->SetChosen(word, line);
   if (context->RefreshNonConfirmedComposition() && !context->composition().empty()) {
     const auto menu = context->composition().back().menu;
     const auto first = menu && menu->Prepare(1) ? menu->GetCandidateAt(0) : nullptr;
