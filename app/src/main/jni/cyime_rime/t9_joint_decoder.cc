@@ -41,6 +41,7 @@
 
 #include "t9_script_options.h"
 #include "t9_sentence_rescore.h"
+#include "t9_unlisted.h"
 
 namespace rime {
 
@@ -344,6 +345,7 @@ struct T9Path {
   // the sentence model orders the others and leaves it.
   bool pinned = false;
   bool searched = false;  // T9Line::searched
+  double choices = 0;  // the user's choices of this whole text on these keys (learned_evidence.h, 5.)
 };
 struct T9JointFrame {
   EdgeMap edges;
@@ -401,6 +403,62 @@ thread_local T9Searched searched;
 }  // namespace
 const T9Searched& T9SearchedSentences() { return searched; }
 
+namespace {
+// Not the engine thread's own: the keys and the pause after them may come from two threads, one after the other.
+std::mutex unlisted_mutex;
+std::shared_ptr<const T9Unlisted> unlisted;
+struct { string input, before, text; } listed_too;
+thread_local int pieces_wanted = 0;
+thread_local bool making_pieces = false;
+constexpr size_t kUnlisted = 12, kPieceCharacters = 3;
+
+string ListedToo(const string& input, const string& before) {
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  return listed_too.input == input && listed_too.before == before ? listed_too.text : string();
+}
+}  // namespace
+
+std::shared_ptr<const T9Unlisted> T9UnlistedSentences() {
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  return unlisted;
+}
+
+void T9ListSentence(const string& input, const string& before, const string& text) {
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  listed_too.input = text.empty() ? string() : input;
+  listed_too.before = text.empty() ? string() : before;
+  listed_too.text = text;
+}
+
+T9PiecesWanted::T9PiecesWanted() { ++pieces_wanted; }
+T9PiecesWanted::~T9PiecesWanted() { --pieces_wanted; }
+
+void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
+                      Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences) {
+  if (is_numeric_input(q.input) || q.syllables.interpreted_length != q.input.size()) return;
+  const string chosen = ListedToo(q.input, o.t9_left_context_);
+  if (chosen.empty() && !pieces_wanted) return;
+  deque<an<Sentence>> made;
+  // Without the search by both models after a pause (t9/search_lines): that is for whole sentences.
+  making_pieces = true;
+  T9DecodeJoint(q, o, is_numeric_input, dict, user_dict, &made);
+  making_pieces = false;
+  auto rest = std::make_shared<T9Unlisted>();
+  rest->input = q.input;
+  rest->before = o.t9_left_context_;
+  for (const auto& sentence : made) {
+    const size_t characters = sentence->code().size();
+    if (characters < 2 || characters > kPieceCharacters || sentence->end() != q.start + q.input.size() ||
+        !sentence->spelt_in_full()) continue;
+    const auto same = [&](const an<Sentence>& listed) { return listed->text() == sentence->text(); };
+    if (std::any_of(sentences->begin(), sentences->end(), same)) continue;
+    if (sentence->text() == chosen) sentences->push_back(sentence);
+    else if (rest->sentences.size() < kUnlisted) rest->sentences.push_back(sentence);
+  }
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  unlisted = std::move(rest);
+}
+
 bool T9HasTouchCosts(const SyllableGraph& graph) {
   // An edit no point speaks for costs ln 100 exactly (NearSearchCorrector); the keyboard's costs come in tenths.
   constexpr double kEditCost = 4.605170185988091;
@@ -457,7 +515,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       : o.t9_result_budget_;
   // t9/search_lines: after a pause the word model and the sentence model look for the sentence together (below).
   // Four syllables take eight keys or so; shorter input is left to the word model, as the sentence model leaves it.
-  const bool searchable = o.t9_search_lines_ > 0 && T9RefiningSentences() && o.t9_ngram_ && total >= 8 &&
+  const bool searchable = o.t9_search_lines_ > 0 && !making_pieces && T9RefiningSentences() && o.t9_ngram_ && total >= 8 &&
                          total == input.size() && T9UsesKvScorer(o.t9_sentence_model_) &&
                          T9SentenceModelAvailable(o.t9_sentence_model_);
   const bool searching = searchable && T9BeginSentenceSearch(o.t9_sentence_model_, total);
@@ -659,18 +717,29 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // Only where a particle is among the first three sentences (as for the particle end weight below).
     const bool particle_near = std::any_of(order.begin(), order.begin() + std::min<size_t>(order.size(), 3),
         [&](const auto& item) { return !particle_stem(paths[item.first].sentence).empty(); });
+    // A sentence the word choice took from those not listed (T9ListSentence, below).
+    const bool whole_input = total == input.size() && is_numeric_input(input) && q.translator->scheme_translator();
+    const string listed_too_text = whole_input ? ListedToo(input, o.t9_left_context_) : string();
+    bool closed = false;  // no more are listed but that one
     for (size_t position = 0; position < order.size(); ++position) {
       const auto& item = order[position];
       const auto& path = paths[item.first];
       bool extra = false;
+      const bool chosen = !listed_too_text.empty() && path.sentence.text() == listed_too_text;
       const bool kept_vowel = position == demoted || path.displaced || (rerank_displaced && item.first == 0);
+      if (!listed_too_text.empty() && !chosen) {
+        closed = closed || (!kept_vowel && !sentences->empty() && !displayed.count(listed_too_text) &&
+                            (total < o.t9_more_sentences_min_keys_ || far_behind(item.first) ||
+                             (o.t9_display_sentences_ && sentences->size() >= o.t9_display_sentences_)));
+        if (closed) continue;
+      }
       // t9/display_sentences: whole-input sentences shown before the dictionary words
       // (1 = the best sentence, then shorter words, as stock Rime; 0 = all decoded).
       // When a sentence ending in a particle (吗, 呢, 吧…) is among the first three, one more sentence is
       // shown: the best one ending in a particle after other words than those shown (济南吗, then 礼貌吗;
       // 我们那, then 我们吗). Behind the particle those words fell below every shorter word, so such a
       // sentence could not be typed although its words alone come second.
-      if (kept_vowel) {
+      if (kept_vowel || chosen) {
         extra = true;
       } else if (o.t9_display_sentences_ && sentences->size() >= o.t9_display_sentences_) {
         if (particle_alternative || !particle_near || o.t9_particle_alternative_margin_ <= 0) break;
@@ -701,7 +770,32 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       sentence->set_weight(item.second);
       sentence->set_quality(path.coverage + 0.1 * (0.5 + std::atan(item.second / 10.0) / 3.141592653589793) + q.translator->initial_quality());
       sentences->push_back(std::move(sentence));
-      if (extra && !kept_vowel) particle_alternative = true;
+      if (extra && !kept_vowel && !chosen) particle_alternative = true;
+    }
+    if (whole_input && !sentences->empty()) {
+      // What is left unlisted, for the word choice after a pause (t9_unlisted.h).
+      auto rest = std::make_shared<T9Unlisted>();
+      const size_t characters = sentences->front()->code().size();
+      if (characters <= kPieceCharacters) {
+        rest->input = input;
+        rest->before = o.t9_left_context_;
+        for (const auto& path : paths)
+          if (path.choices > 0) rest->choices[path.sentence.text()] = path.choices;
+        for (const auto& item : order) {
+          if (rest->sentences.size() >= kUnlisted) break;
+          const auto& path = paths[item.first];
+          if (path.border || path.sentence.code().size() > kPieceCharacters || displayed.count(path.sentence.text())) continue;
+#ifndef T9_ALGO_ONLY_BUILD
+          if (suppressed && suppressed->Contains("t9_pinyin", path.sentence.text())) continue;
+#endif
+          auto sentence = New<Sentence>(path.sentence);
+          sentence->Offset(q.start);
+          sentence->set_syllabifier(q.syllabifier);
+          rest->sentences.push_back(std::move(sentence));
+        }
+      }
+      std::lock_guard<std::mutex> lock(unlisted_mutex);
+      unlisted = std::move(rest);
     }
     if (listed == paths.size() || order.empty() || sentences->empty()) return;
     // The sentences read through a tap near a border, against the one that leads without them. While typing the
@@ -1741,6 +1835,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // The words put together that a dictionary word took the first place from (t9/whole_word_pieces_margin, below), on input
   // so short that no second sentence is shown (t9/more_sentences_min_keys): shown a little behind (candidate_policy.cc), no other candidate spells them.
   const T9Line* pieces_line = nullptr;
+  std::map<const T9Line*, double> choices;  // T9Path::choices
   // One word typed as the whole input (t9/whole_word_weight_margin): the word model scores it as a sentence start,
   // where 事后 (often as 事 + 后) is likelier than 时候 and 王子 than 样子, though the dictionary has 时候 ten times
   // more often. When the first sentence reads as a dictionary word of the whole input and another dictionary word of
@@ -1937,6 +2032,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           if (entry->text == ranked.second->text && entry->code == ranked.second->code && spelled_word(entry))
             picks = std::max(picks, entry->choices);  // the choices made on these keys (learned_evidence.h, 5.)
         if (!(picks > 0)) continue;
+        choices[ranked.second.get()] = picks;
         ranked.first = cyime::LearnedKeysScore(ranked.first, picks, keys_sum, o.t9_learned_code_prior_);
         moved = true;
       }
@@ -2226,6 +2322,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     paths.push_back({*sentence, line->prior, coverage, displaced, kv_eligible, border, end});
     paths.back().pinned = place_led && !border && line.get() == pinned_line;
     paths.back().searched = line->searched;
+    if (const auto made_here = choices.find(line.get()); made_here != choices.end())
+      paths.back().choices = made_here->second;
   };
   for (const auto& [rank, line] : final)
     if (paths.size() < effective_result_budget || line->searched) add_path(rank, line, false);

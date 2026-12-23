@@ -9,6 +9,8 @@ bool RefineOmission(rime::Context* context);
 // After a pause: which of the words that read all the keys fits what is typed before them (t9/word_choice_weight).
 // True when another word leads the menu now.
 bool RefineWordChoice(rime::Context* context);
+// The word it chose for what is being typed no longer comes first (the user has it forgotten).
+void DropWordChoice(rime::Context* context);
 // Called under the engine lock, before any schema/session is created.
 // user_dir: what the user hid or pinned. shared_dir: the deployed set in use (RimePaths.active).
 void InitializeCandidatePolicy(const std::string& user_dir, const std::string& shared_dir);

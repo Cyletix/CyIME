@@ -1799,6 +1799,7 @@ public:
         // learned layer even after the user dictionary forgot it, since its components then had no commits.
         const int cylmForgot = rime::T9CylmForget(text, 300);
         if (cylmForgot < 0) return 0;  // Busy: leave Rime and pins intact for a retry.
+        cyime::DropWordChoice(context);
         bool forgotten = false;
         if (dictionary && userDictionary && dictionary->Load() && userDictionary->Load() &&
             !userDictionary->readonly()) {

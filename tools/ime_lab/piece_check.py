@@ -1,0 +1,65 @@
+"""一段一段打的时候，两三个字拼出来的说法（地址是、景点吗、首歌是）停一下要能当首选：26 键、14 键、九键，真引擎，约一分钟。
+
+2026-12-24。以前停一下按前文重挑首选，只在候选栏里已有的词里挑；九键短输入只显示一句，字母键盘有词典词读得通时根本不拼句子，
+所以「这个景点的｜地址是」14 键出「辅助式」，想要的翻多少页都没有。现在没显示的几句也交给挑首选那一步（t9_unlisted.h）。看三件事：
+  想要的      接着前文打，停一下排第一
+  不乱换      词典词本来就对的，照旧排第一；没挑中的拼句不多占候选栏
+  学得会      动手改选过的词，同样的前文下次排第一
+
+用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
+    python3 tools/ime_lab/piece_check.py 工作目录
+退出码 0 = 全过。只读工作目录里的 tpl，用户目录每次新建。
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from learning_effect import LAYOUTS
+import mixed_word_check as probe
+
+ALL = "26键 14键 九键"
+# 前文、拼音、说法、哪几种键盘。
+FIRST = [("这个景点的", "dizhishi", "地址是", ALL), ("他们家人均", "xiaofeishi", "消费是", ALL),
+         ("附近有什么好吃的", "canguanya", "餐馆呀", ALL), ("我想知道这个景点的", "youwanshichang", "游玩时长", ALL),
+         ("周边还有其他", "jingdianma", "景点吗", "九键"), ("那么周边的景点有", "naxiene", "哪些呢", "九键"),
+         ("你可以帮我找", "geanpai", "个安排", "26键 九键"), ("而且这", "shougeshi", "首歌是", "九键")]
+KEPT = [("我们明天", "xiawu", "下午", "26键 14键"), ("他是一个", "yanyuan", "演员", ALL),
+        ("今天晚上", "chishenme", "吃什么", ALL), ("我们一起去", "tushuguan", "图书馆", ALL),
+        ("你们学校的", "yundonghui", "运动会", ALL), ("这个周末去", "dongwuyuan", "动物园", ALL)]
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    work, bad, count = Path(sys.argv[1]).resolve(), 0, 0
+    with tempfile.TemporaryDirectory(dir=work) as directory:
+        run_dir = Path(directory)
+        (run_dir / "classes").mkdir()
+        subprocess.run([str(work / "hostcache/dependencies/javac"), "-d", str(run_dir / "classes"),
+                        str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
+                        str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
+        for name, (schema, keys) in LAYOUTS.items():
+            rows = []
+            for left, reading, text, where in FIRST + KEPT:
+                if name in where:
+                    rows += [f"C\t{left}", f"M\t1\t{keys(reading)}\t{text}"]
+            # 动手选过两次别的词，同样的前文下次就是它（前文要是在这里打的，选词记录才按它记）。
+            code = keys("dizhishi")
+            rows += ["C\t这个", f"T\t{keys('jingdian')}\t景点", "C\t这个景点", f"R\t2\t{code}\t地质师",
+                     "C\t这个景点", f"M\t1\t{code}\t地质师"]
+            for row in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
+                count += 1
+                if row[4] != "1":
+                    bad += 1
+                    print(f"{name} {row[2]} 的「{row[3]}」排第 {row[4]}，应排第一：{row[5]}")
+                elif "-v" in sys.argv:
+                    print(name, *row[2:], sep="\t")
+    print(f"{count - bad} / {count} 条对")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
