@@ -56,15 +56,18 @@ class ModelAutoUpdaterTest {
     }
 
     /**
-     * #1214、#1229：r6pro 和 r5pro 是同一代里的两种选择，谁装着都不自动换成另一种。2026-12-22 起默认是 r6pro：
-     * 装着 r5pro 的老用户在 Wi-Fi 下也不自动换，想换在版本卡片上换。
+     * #1214、#1229：8 层和 6 层的重排是同一代里的两种选择，谁装着都不自动换成另一种。2026-12-22 起默认是 8 层：
+     * 装着 6 层（r5pro）的老用户在 Wi-Fi 下也不自动换，想换在版本卡片上换。8 层的旧版 r6pro 换成新版 r6pt1。
      */
     @Test fun alternativeOfTheNewestVersionIsNotTreatedAsOld() {
         val ngram = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.NGRAM }
-        val r6 = ngram.versions.first { it.version == "v10d-r6pro" }
+        val r6 = ngram.versions.first { it.version == "v10d-r6pt1" }
         val r5 = ngram.versions.first { it.version == "v10d-dr5pro" }
         assertEquals(r6, ModelAutoUpdater.latestVersion(ngram))
         assertTrue(r5.alternative)
+        val before = ngram.versions.first { it.version == "v10d-r6pro" }
+        assertEquals(r6, ModelAutoUpdater.pendingUpdate(ngram, before, null))
+        assertNull(ModelAutoUpdater.pendingUpdate(ngram, before, before.version))
         for (installed in listOf(r5, r6)) {
             assertNull(ModelAutoUpdater.pendingUpdate(ngram, installed, null))
             // 前面出了新一代：照常算有新版，除非用户固定在这一版。

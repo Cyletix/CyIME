@@ -99,7 +99,7 @@ def evaluate_run(request, work, run, engine, shard, out):
     for name, asset in run.get("files", {}).items():
         path = work / "models" / asset
         if not path.exists():
-            subprocess.check_call(["curl", "-fsSL", "-o", str(path), "https://github.com/Cyletix/CyIME/releases/download/models/" + asset])
+            subprocess.check_call(["curl", "-fsSL", "--retry", "5", "--retry-all-errors", "-o", str(path), "https://github.com/Cyletix/CyIME/releases/download/models/" + asset])
         (work / "tpl4" / name).unlink(missing_ok=True)
         (work / "tpl4" / name).symlink_to(path)
     libs = ":".join(json.loads((work / "paths.json").read_text(encoding="utf-8")).values())
