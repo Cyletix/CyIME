@@ -289,9 +289,19 @@ class PredictionManager(
                             correct = englishOptions && com.kingzcheung.xime.association.AssociationService.typoCorrectionOn(context)) },
                         { prefix, count -> AssociationService.getEnglishKeyboardWords(context, prefix, count, englishOptions = false) })
                 // 法德西意俄越等：补全不出、打的也不是词时，按同一套纠错原则给改对的词（「拼错时给正确的词」，见 TypoCorrection）。
-                else -> com.kingzcheung.xime.association.ApostropheCompletion.complete(text, letters.language) {
-                    com.kingzcheung.xime.association.WordCompletion.complete(context, letters, it, limit,
-                        correct = englishOptions && com.kingzcheung.xime.association.AssociationService.typoCorrectionOn(context))
+                // 法语省音（GitHub #755）：不打省文撇也补出带撇写法（cest → c'est），见 FrenchElisionCompletion。
+                else -> {
+                    val correct = englishOptions && com.kingzcheung.xime.association.AssociationService.typoCorrectionOn(context)
+                    val lookup: suspend (String, Boolean) -> List<String> = { prefix, includeTyped ->
+                        com.kingzcheung.xime.association.WordCompletion.complete(context, letters, prefix, limit,
+                            correct = correct, includeTyped = includeTyped)
+                    }
+                    if (letters.language == com.kingzcheung.xime.settings.InputLanguage.FRENCH &&
+                        com.kingzcheung.xime.association.ApostropheCompletion.APOSTROPHE !in text) {
+                        com.kingzcheung.xime.association.FrenchElisionCompletion.complete(text, limit, lookup)
+                    } else {
+                        com.kingzcheung.xime.association.ApostropheCompletion.complete(text, letters.language) { lookup(it, false) }
+                    }
                 }
             }
             // 候选栏第一个已经是打的原词（showsTypedEnglishWord），补全里同样的词不再放（12-14 平板：dog dog 🐕、ot 出两次）。
