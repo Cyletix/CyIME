@@ -1,50 +1,77 @@
 {
- "half": "tune",
- "every": 1,
- "shards": 4,
- "list": 8,
- "cases": "long-cases.tsv",
- "schemas": "rime_ice,double_pinyin_flypy",
+ "half": "final",
+ "every": 2,
+ "shards": 8,
+ "list": 12,
+ "cases": "dialog-cases.tsv",
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
-   "tag": "now",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "w3",
+   "tag": "nojoint-none",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "set": {
+    "t9_pinyin": {
+     "t9/search_lines": "0"
+    },
+    "pinyin_14jian": {
+     "t9/search_lines": "0"
+    },
     "rime_ice": {
-     "t9/sentence_weight": "3",
-     "t9/sentence_margin": "1.7"
+     "t9/search_lines": "0"
     },
     "double_pinyin_flypy": {
-     "t9/sentence_weight": "3",
-     "t9/sentence_margin": "1.7"
+     "t9/search_lines": "0"
     }
+   },
+   "java": {
+    "context.off": "true"
    }
   },
   {
-   "tag": "w4",
+   "tag": "joint-none",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "context.off": "true"
+   }
+  },
+  {
+   "tag": "nojoint-prev",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "set": {
+    "t9_pinyin": {
+     "t9/search_lines": "0"
+    },
+    "pinyin_14jian": {
+     "t9/search_lines": "0"
+    },
     "rime_ice": {
-     "t9/sentence_weight": "4",
-     "t9/sentence_margin": "1.7"
+     "t9/search_lines": "0"
     },
     "double_pinyin_flypy": {
-     "t9/sentence_weight": "4",
-     "t9/sentence_margin": "1.7"
+     "t9/search_lines": "0"
     }
+   },
+   "java": {
+    "context.previous": "true"
+   }
+  },
+  {
+   "tag": "joint-prev",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "context.previous": "true"
    }
   }
  ]
