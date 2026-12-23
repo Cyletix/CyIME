@@ -1900,7 +1900,9 @@ class CandidatePolicy : public Filter {
   // models do not find them less likely by more than the pull of recent_pronoun.h. For whole sentences, which are chosen
   // among those the engine made (it often makes only one of the three), and for the words the word choice below has
   // nothing to go by for (an empty box, nine keys after a comma). Returns the text to lead, or nothing.
-  string PronounToFollow(const an<Phrase>& first, const string& before, bool* sentence) const {
+  // `sentence`: only of more than three characters, else only of three at most.
+  string PronounToFollow(const an<Phrase>& first, const string& before, bool sentence) const {
+    if ((HanCharacters(first->text()).size() > 3) != sentence || PronounShare(sentence) <= 0) return {};
     double pull = 0;
     const string pronoun = cyime::TypedText::Here().pronoun().Follow(before, first->text(), &pull);
     const string its = cyime::PronounIn(first->text(), true);
@@ -1908,9 +1910,8 @@ class CandidatePolicy : public Filter {
     string text = first->text();
     text.replace(cyime::PronounAt(text, true), pronoun.size(), pronoun);
     if (hidden.count(text)) return {};
-    *sentence = HanCharacters(text).size() > 3;
-    if (PronounShare(*sentence) <= 0) return {};
-    pull *= PronounShare(*sentence) * (*sentence ? line_weight_ : 1.0);
+    const double weight = sentence ? line_weight_ : word_weight_;
+    pull *= PronounShare(sentence) * (sentence ? line_weight_ : 1.0);
     const auto value = [&](const string& words) {
       vector<int32_t> parts;
       edit_model_->Decompose(words, &parts);
@@ -1923,7 +1924,7 @@ class CandidatePolicy : public Filter {
     if (!T9SentenceModelLoaded(word_model_) ||
         !T9ScoreSentencesSync(word_model_, read, {first->text(), text}, &scores, 1) ||
         !std::isfinite(scores[0]) || !std::isfinite(scores[1])) return {};
-    ahead += (*sentence ? line_weight_ : word_weight_) * (scores[1] - scores[0]);
+    ahead += weight * (scores[1] - scores[0]);
     return ahead + pull > 0 ? text : string();
   }
   // One word at a time (没有 | 一遍, 昨晚 | 刷): the sentence model weighs whole sentences, and a word on its own came
@@ -1950,8 +1951,8 @@ class CandidatePolicy : public Filter {
   // `pieces`: letters, and the sentences not listed were made for this. `line`: the word is a sentence, listed or not: the
   // look-up of slips right after makes the sentences again and may leave a listed one out (友情真 came back for 有清真).
   // `choice->open`: there was nothing to choose by, PronounToFollow may. `choice->made_from`: the word is not in the menu nor
-  // among the sentences unlisted; it is this one with another 他/她/它.
-  struct Choice { bool line = false, open = false; string made_from; };
+  // among the sentences unlisted; it is this one with another 他/她/它. `choice->extra`: this one is not in the menu.
+  struct Choice { bool line = false, open = false, extra = false; string made_from; };
   string ChooseWord(Menu* menu, bool pieces, Choice* choice) const {
     auto* context = engine_->context();
     const string typed_before = TextBefore(context);
@@ -2063,8 +2064,10 @@ class CandidatePolicy : public Filter {
                                 : sentence->components().size() == 1 ? &sentence->components().front() : nullptr;
         if (word && model.LearnedName(p->text(), word->commit_count,
                                       cyime::DictionaryKnows(word->evidence, word->sentence_weight,
-                                                             word->evidence_bonus)))
+                                                             word->evidence_bonus))) {
+          choice->open = true;  // 他家的 is no name
           return {};
+        }
         // Picked before at the start of a sentence, where nothing tells one time from another.
         if (after_mark && word && word->choices >= kByHand) {
           if (at_start) return {};
@@ -2144,6 +2147,31 @@ class CandidatePolicy : public Filter {
       words.push_back(text); values.push_back(by_place); alone.push_back(by_word);
       picks.push_back(0.0); typed.push_back(0.0); lines.push_back(lines[i]); made.push_back(true);
     }
+    vector<double> scores, turns;
+    // Leaves the words of the menu, and those made from them.
+    const auto menu_only = [&] {
+      vector<size_t> kept;
+      vector<string> kept_of;
+      for (size_t i = 0; i < words.size(); ++i) {
+        if (i >= from_menu && i < from_engine) continue;
+        if (i >= from_engine) {
+          const string& from = of[i - from_engine];
+          if (std::find(words.begin(), words.begin() + from_menu, from) == words.begin() + from_menu) continue;
+          kept_of.push_back(from);
+        }
+        kept.push_back(i);
+      }
+      const auto keep = [&](auto* list) {
+        if (list->size() != words.size()) return;  // not made yet
+        for (size_t i = 0; i < kept.size(); ++i) (*list)[i] = (*list)[kept[i]];
+        list->resize(kept.size());
+      };
+      keep(&values); keep(&alone); keep(&picks); keep(&typed); keep(&lines); keep(&made); keep(&scores); keep(&turns);
+      for (size_t i = 0; i < kept.size(); ++i) words[i] = words[kept[i]];
+      words.resize(kept.size());
+      of.swap(kept_of);
+      from_engine = from_menu;
+    };
     if (words.size() < 2 || !T9SentenceModelLoaded(word_model_)) return {};
     const auto* learned = learned_context_ && language ? UserDictionary::LearnedContextOf(language->name()) : nullptr;
     const auto where = learned && !learned->empty() && !typed_before.empty() ? learned->At(typed_before.substr(1))
@@ -2159,11 +2187,9 @@ class CandidatePolicy : public Filter {
     if (words.size() > from_menu &&
         std::any_of(words.begin(), words.begin() + from_menu, [&](const string& word) {
           return cyime::LearnedContext::Amount(where.two, word) >= kByHand; })) {
-      words.resize(from_menu); values.resize(from_menu); picks.resize(from_menu); typed.resize(from_menu);
-      from_engine = from_menu;
+      menu_only();
       if (words.size() < 2) return {};
     }
-    vector<double> scores;
     // The Han characters right before the cursor, as the edit model reads them; after a mark, the text with its marks.
     if (!T9ScoreSentencesSync(word_model_, after_mark ? left : string(run, left.end()), words, &scores, 1)) return {};
     for (size_t i = 0; i < words.size(); ++i) {
@@ -2171,8 +2197,9 @@ class CandidatePolicy : public Filter {
       values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
       double pull = 0;
       const string pronoun = recent.Follow(left, words[i], &pull);
-      if (!pronoun.empty() && cyime::PronounIn(words[i], true) != pronoun)
-        values[i] -= kWordPronoun * PronounShare(false) * pull;
+      turns.push_back(!pronoun.empty() && cyime::PronounIn(words[i], true) != pronoun
+                          ? kWordPronoun * PronounShare(false) * pull : 0.0);
+      values[i] -= turns.back();
     }
     const double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
     values.front() += margin;
@@ -2180,12 +2207,12 @@ class CandidatePolicy : public Filter {
     bool starts = after_mark && !numeric && characters == 3 && PiecesAtStart();
     if (starts && !made.front() && (!made[winner] || picked_first)) {
       starts = false;
-      choice->open = true;
       // One word against another: 不一定 and 你一定, 以外的 and 意外的. How a sentence begins does not tell them apart (the
       // 3,000 commonest words of three characters: 14 keys 19 righted, 36 lost); after a mark, as for two characters.
+      choice->open = at_start;
       if (at_start) return {};
-      for (size_t i = 0; i < from_menu; ++i) values[i] = alone[i] + kAfterMarkWeight * scores[i];
-      values.resize(from_menu); words.resize(from_menu); picks.resize(from_menu); typed.resize(from_menu);
+      menu_only();
+      for (size_t i = 0; i < words.size(); ++i) values[i] = alone[i] + kAfterMarkWeight * scores[i] - turns[i];
       values.front() += margin;
       winner = std::max_element(values.begin(), values.end()) - values.begin();
     }
@@ -2231,16 +2258,15 @@ class CandidatePolicy : public Filter {
     if (starts && winner && !made[winner] && !made.front()) return {};
     choice->line = lines[winner];
     if (winner >= from_engine) {
-      // In the menu, or a sentence listed for this one to be made from.
-      const string& from = of[winner - from_engine];
-      choice->line = std::find(words.begin(), words.begin() + from_menu, from) == words.begin() + from_menu;
-      if (choice->line) choice->made_from = from;
+      // Made from a sentence: that one stays listed, or is listed only for this one.
+      choice->made_from = of[winner - from_engine];
+      choice->extra = std::find(words.begin(), words.begin() + from_menu, choice->made_from) == words.begin() + from_menu;
     }
     return winner ? words[winner] : string();
   }
-  void SetChosen(const string& text, bool line = false, const string& made_from = {}) {
+  void SetChosen(const string& text, bool line = false, const string& made_from = {}, bool extra = false) {
     chosen_ = text.empty() ? Chosen() : Chosen{engine_->context()->input(),
-                                               TextBefore(engine_->context()), text, line ? made_from : string()};
+                                               TextBefore(engine_->context()), text, extra ? made_from : string()};
     if (!line) return T9ListSentence({}, {}, {});
     T9ListSentence(chosen_.input.substr(engine_->context()->composition().back().start),
                    cyime::TextRead(engine_->context()), made_from.empty() ? text : made_from);
@@ -2502,22 +2528,31 @@ bool RefinePronoun(rime::Context* context) {
   auto& segment = context->composition().back();
   const auto shown = segment.menu && segment.menu->Prepare(2) ? segment.menu->GetCandidateAt(0) : nullptr;
   const auto first = WholeWithPronoun(context, shown);
-  if (!first || !pins::Pinned(pins::ActiveCode(context)).empty()) return false;
-  bool sentence = false;
-  const string text = registered->second->PronounToFollow(first, TextBefore(context), &sentence);
-  if (text.empty() || !sentence) return false;
+  if (!first) return false;
+  const string text = registered->second->PronounToFollow(first, TextBefore(context), true);
+  if (text.empty()) return false;
   const string pronoun = PronounIn(text, true);
   an<Candidate> made = WithPronoun(first, pronoun);
   if (!made) return false;
   // Shown otherwise than the dictionary has it (traditional output, the letters of nine keys): the same around the other
   // character.
   if (shown != first) {
+    // The character at the same place: 維他命 is written otherwise there.
     string as_shown = shown->text();
-    const size_t at = PronounAt(as_shown, true);
-    if (at == string::npos) return false;
+    const string ahead = first->text().substr(0, PronounAt(first->text(), true));
+    const auto place = static_cast<size_t>(SafeDistance(ahead.begin(), ahead.end()));
+    size_t at = 0;
+    for (size_t n = 0; n < place && at < as_shown.size(); ++n)
+      do ++at; while (at < as_shown.size() && (static_cast<unsigned char>(as_shown[at]) & 0xC0) == 0x80);
+    if (at + pronoun.size() > as_shown.size() || as_shown.compare(at, pronoun.size(), PronounIn(first->text(), true)) != 0 ||
+        SafeDistance(as_shown.begin(), as_shown.end()) != SafeDistance(text.begin(), text.end())) return false;
     as_shown.replace(at, pronoun.size(), pronoun);
     made = New<AsShown>(made, shown, as_shown);
   }
+  // Not past what the user pinned for these keys, and not what the user deleted.
+  const string code = pins::ActiveCode(context);
+  if ((!pins::Pinned(code).empty() && pins::PinnedPlace(code, made->text()) != 0) || pins::Blocked(context, made->text()) ||
+      pins::Blocked(context, text)) return false;
   auto menu = New<Menu>();
   menu->AddTranslation(New<OneBefore>(made, segment.menu));
   if (!menu->Prepare(2)) return false;
@@ -2542,16 +2577,15 @@ bool RefineWordChoice(rime::Context* context) {
   CandidatePolicy::Choice choice;
   string word = registered->second->ChooseWord(original.menu.get(), pieces, &choice);
   if (word.empty() && choice.open) {
-    bool sentence = false;
     const auto first = WholeWithPronoun(context, original.menu->GetCandidateAt(0));
-    if (first) word = registered->second->PronounToFollow(first, TextBefore(context), &sentence);
-    if (sentence) word.clear();  // RefinePronoun, when the sentences are weighed
+    // Whole sentences: RefinePronoun, when they are weighed.
+    if (first) word = registered->second->PronounToFollow(first, TextBefore(context), false);
   }
   if (word.empty()) {
     if (pieces && !context->composition().empty()) context->composition().back() = original;
     return false;
   }
-  registered->second->SetChosen(word, choice.line, choice.made_from);
+  registered->second->SetChosen(word, choice.line, choice.made_from, choice.extra);
   if (context->RefreshNonConfirmedComposition() && !context->composition().empty()) {
     const auto menu = context->composition().back().menu;
     const auto first = menu && menu->Prepare(1) ? menu->GetCandidateAt(0) : nullptr;

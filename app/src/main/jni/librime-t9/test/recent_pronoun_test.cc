@@ -16,9 +16,10 @@ TEST(RecentPronoun, FindsTheOneThatStandsForSomebody) {
   EXPECT_EQ(PronounIn("把它们收好，还有其他的", false), "它") << "其他 is no pronoun";
   EXPECT_EQ(PronounIn("其它吉他", true), "");
   EXPECT_EQ(PronounIn("", true), "");
-  for (const char* word : {"维他命", "影响他人", "他乡", "真他妈的累", "排他"}) EXPECT_EQ(PronounIn(word, true), "") << word;
+  for (const char* word : {"维他命", "影响他人", "他乡", "真他妈的累", "排他", "維他命", "他鄉", "他媽的", "在他国", "他日", "他山之石"}) EXPECT_EQ(PronounIn(word, true), "") << word;
   EXPECT_EQ(PronounIn("尤其她喜欢", true), "她");
   EXPECT_EQ(PronounIn("他妈妈来了", true), "他");
+  EXPECT_EQ(PronounIn("他国庆去", true), "他");
   EXPECT_EQ(PronounIn("abc，。", false), "");
   EXPECT_EQ(PronounIn("\xE5\xA5", false), "") << "half a character";
 }
@@ -74,6 +75,12 @@ TEST(RecentPronoun, SeveralPeopleFollowSeveral) {
   EXPECT_EQ(recent.Follow("", "他们都来", &pull, 0), "她") << "the last of several";
   EXPECT_EQ(recent.Follow("它们和她，", "他们都来", &pull, 0), "它");
   EXPECT_EQ(recent.Follow("它们和她，", "他来", &pull, 0), "她");
+  recent.OtherField();
+  recent.Typed("他来了", 0);
+  EXPECT_EQ(recent.Follow("", "他们都来", &pull, 0), "她");
+  EXPECT_EQ(pull, cyime::kPronounPull / 2) << "typed in the other text field";
+  recent.Follow("", "她的", &pull, 0);
+  EXPECT_EQ(pull, cyime::kPronounPull);
 }
 
 TEST(RecentPronoun, LeavesWhatHasNoScore) {

@@ -47,7 +47,7 @@ inline double PronounMinutes() {
 }
 
 // Where the first or the last 他/她/它 of `text` begins that stands for somebody or something (not the ones
-// that are part of a word, 其他, 吉他, 维他命, 他人); std::string::npos for none. Each is three bytes.
+// that are part of a word, 其他, 吉他, 维他命, 他人, 他国; in traditional characters too); std::string::npos for none. Each is three bytes.
 inline size_t PronounAt(const std::string& text, bool first) {
   size_t found = std::string::npos;
   for (size_t at = 0; at + 3 <= text.size(); ++at) {
@@ -56,12 +56,15 @@ inline size_t PronounAt(const std::string& text, bool first) {
     if (text.compare(at, 3, "他") != 0 && text.compare(at, 3, "她") != 0 && text.compare(at, 3, "它") != 0) continue;
     const auto is = [&](size_t from, const char* c) { return text.compare(from, 3, c) == 0; };
     if (at >= 3) {
-      if (is(at - 3, "吉") || is(at - 3, "维") || is(at - 3, "排") || is(at - 3, "利")) continue;
+      if (is(at - 3, "吉") || is(at - 3, "维") || is(at - 3, "維") || is(at - 3, "排") || is(at - 3, "利")) continue;
       // 尤其她, 与其他去: there 其 belongs to the word before.
-      if (is(at - 3, "其") && !(at >= 6 && (is(at - 6, "尤") || is(at - 6, "与") || is(at - 6, "极")))) continue;
+      if (is(at - 3, "其") && !(at >= 6 && (is(at - 6, "尤") || is(at - 6, "与") || is(at - 6, "極") || is(at - 6, "與") || is(at - 6, "极")))) continue;
     }
-    if (at + 6 <= text.size() && (is(at + 3, "人") || is(at + 3, "乡"))) continue;
-    if (at + 6 <= text.size() && is(at + 3, "妈") && !(at + 9 <= text.size() && is(at + 6, "妈"))) continue;  // 他妈的
+    if (at + 6 <= text.size() && (is(at + 3, "人") || is(at + 3, "乡") || is(at + 3, "鄉") || is(at + 3, "山"))) continue;
+    // 他国, 他日, not 他国庆去, 他日子好.
+    if (at + 6 == text.size() && (is(at + 3, "国") || is(at + 3, "國") || is(at + 3, "日"))) continue;
+    if (at + 6 <= text.size() && (is(at + 3, "妈") || is(at + 3, "媽")) &&
+        !(at + 9 <= text.size() && (is(at + 6, "妈") || is(at + 6, "媽")))) continue;  // 他妈的
     found = at;
     if (first) break;
   }
@@ -98,15 +101,14 @@ class RecentPronoun {
     const std::string last = PronounIn(text, false), many = PronounOfManyIn(text);
     if (last.empty()) return;
     std::lock_guard<std::mutex> lock(mutex_);
-    last_ = {last, now};
-    if (!many.empty()) many_ = {many, now};
-    share_ = 1.0;
+    last_ = {last, now, 1.0};
+    if (!many.empty()) many_ = {many, now, 1.0};
   }
 
   // Another text field, perhaps another chat, perhaps the same one again: half, however often it is told.
   void OtherField() {
     std::lock_guard<std::mutex> lock(mutex_);
-    share_ = 0.5;
+    last_.share = many_.share = 0.5;
   }
 
   // The one that `text`, typed after `before`, is likely to have where its first 他/她/它 stands ("": it has none, or not known),
@@ -126,7 +128,7 @@ class RecentPronoun {
     std::lock_guard<std::mutex> lock(mutex_);
     const Last& last = of_many ? many_ : last_;
     const double minutes = now - last.at;
-    *pull = last.which.empty() ? 0 : kPronounPull * share_ * (minutes > 0 ? std::exp2(-minutes / kPronounHalfMinutes) : 1.0);
+    *pull = last.which.empty() ? 0 : kPronounPull * last.share * (minutes > 0 ? std::exp2(-minutes / kPronounHalfMinutes) : 1.0);
     return last.which;
   }
 
@@ -149,11 +151,10 @@ class RecentPronoun {
  private:
   struct Last {
     std::string which;
-    double at = 0;
+    double at = 0, share = 1.0;
   };
   mutable std::mutex mutex_;  // the editor is written on another thread than the engine's
   Last last_, many_;          // of any kind; of 他们, 她们, 它们
-  double share_ = 1.0;
 };
 
 }  // namespace cyime
