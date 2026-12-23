@@ -41,6 +41,7 @@
 
 #include "t9_script_options.h"
 #include "t9_sentence_rescore.h"
+#include "t9_unlisted.h"
 
 namespace rime {
 
@@ -401,6 +402,30 @@ thread_local T9Searched searched;
 }  // namespace
 const T9Searched& T9SearchedSentences() { return searched; }
 
+namespace {
+// Not the engine thread's own: the keys and the pause after them may come from two threads, one after the other.
+std::mutex unlisted_mutex;
+std::shared_ptr<const T9Unlisted> unlisted;
+struct { string input, before, text; } listed_too;
+
+string ListedToo(const string& input, const string& before) {
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  return listed_too.input == input && listed_too.before == before ? listed_too.text : string();
+}
+}  // namespace
+
+std::shared_ptr<const T9Unlisted> T9UnlistedSentences() {
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  return unlisted;
+}
+
+void T9ListSentence(const string& input, const string& before, const string& text) {
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  listed_too.input = text.empty() ? string() : input;
+  listed_too.before = text.empty() ? string() : before;
+  listed_too.text = text;
+}
+
 bool T9HasTouchCosts(const SyllableGraph& graph) {
   // An edit no point speaks for costs ln 100 exactly (NearSearchCorrector); the keyboard's costs come in tenths.
   constexpr double kEditCost = 4.605170185988091;
@@ -659,18 +684,26 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // Only where a particle is among the first three sentences (as for the particle end weight below).
     const bool particle_near = std::any_of(order.begin(), order.begin() + std::min<size_t>(order.size(), 3),
         [&](const auto& item) { return !particle_stem(paths[item.first].sentence).empty(); });
+    // A sentence the word choice took from those not listed (T9ListSentence, below).
+    const bool whole_input = total == input.size() && !q.start && is_numeric_input(input);
+    const string listed_too_text = whole_input ? ListedToo(input, o.t9_left_context_) : string();
     for (size_t position = 0; position < order.size(); ++position) {
       const auto& item = order[position];
       const auto& path = paths[item.first];
       bool extra = false;
+      const bool chosen = !listed_too_text.empty() && path.sentence.text() == listed_too_text;
       const bool kept_vowel = position == demoted || path.displaced || (rerank_displaced && item.first == 0);
+      if (!listed_too_text.empty() && !chosen && !kept_vowel && !sentences->empty() && !displayed.count(listed_too_text) &&
+          (total < o.t9_more_sentences_min_keys_ || far_behind(item.first) ||
+           (o.t9_display_sentences_ && sentences->size() >= o.t9_display_sentences_)))
+        continue;  // not listed itself; the chosen one comes later
       // t9/display_sentences: whole-input sentences shown before the dictionary words
       // (1 = the best sentence, then shorter words, as stock Rime; 0 = all decoded).
       // When a sentence ending in a particle (吗, 呢, 吧…) is among the first three, one more sentence is
       // shown: the best one ending in a particle after other words than those shown (济南吗, then 礼貌吗;
       // 我们那, then 我们吗). Behind the particle those words fell below every shorter word, so such a
       // sentence could not be typed although its words alone come second.
-      if (kept_vowel) {
+      if (kept_vowel || chosen) {
         extra = true;
       } else if (o.t9_display_sentences_ && sentences->size() >= o.t9_display_sentences_) {
         if (particle_alternative || !particle_near || o.t9_particle_alternative_margin_ <= 0) break;
@@ -701,7 +734,31 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       sentence->set_weight(item.second);
       sentence->set_quality(path.coverage + 0.1 * (0.5 + std::atan(item.second / 10.0) / 3.141592653589793) + q.translator->initial_quality());
       sentences->push_back(std::move(sentence));
-      if (extra && !kept_vowel) particle_alternative = true;
+      if (extra && !kept_vowel && !chosen) particle_alternative = true;
+    }
+    if (whole_input && !sentences->empty()) {
+      // What is left unlisted, for the word choice after a pause: as many characters as the first sentence, as typed.
+      constexpr size_t kUnlisted = 12, kUnlistedCharacters = 3;
+      auto rest = std::make_shared<T9Unlisted>();
+      const size_t characters = sentences->front()->code().size();
+      if (characters > 1 && characters <= kUnlistedCharacters) {
+        rest->input = input;
+        rest->before = o.t9_left_context_;
+        for (const auto& item : order) {
+          if (rest->sentences.size() >= kUnlisted) break;
+          const auto& path = paths[item.first];
+          if (path.border || path.sentence.code().size() != characters || displayed.count(path.sentence.text())) continue;
+#ifndef T9_ALGO_ONLY_BUILD
+          if (suppressed && suppressed->Contains("t9_pinyin", path.sentence.text())) continue;
+#endif
+          auto sentence = New<Sentence>(path.sentence);
+          sentence->Offset(q.start);
+          sentence->set_syllabifier(q.syllabifier);
+          rest->sentences.push_back(std::move(sentence));
+        }
+      }
+      std::lock_guard<std::mutex> lock(unlisted_mutex);
+      unlisted = std::move(rest);
     }
     if (listed == paths.size() || order.empty() || sentences->empty()) return;
     // The sentences read through a tap near a border, against the one that leads without them. While typing the

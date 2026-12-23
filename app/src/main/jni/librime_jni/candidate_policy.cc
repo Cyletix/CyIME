@@ -44,6 +44,7 @@
 #include <t9_pinyin_map.h>
 #include <t9_sentence_scorer.h>
 #include <text_before.h>
+#include "../cyime_rime/t9_unlisted.h"
 
 namespace cyime {
 namespace {
@@ -1652,7 +1653,7 @@ class CandidatePolicy : public Filter {
   an<Translation> Apply(an<Translation> source, CandidateList*) override {
     const auto& input = engine_->context()->input();
     // Typed again from the start (after another word was picked, say): chosen anew, with what was learned since.
-    if (chosen_.input != input) chosen_ = Chosen();
+    if (!chosen_.text.empty() && chosen_.input != input) SetChosen({});
     const bool numeric = !input.empty() && input.find_first_not_of("23456789' ") == std::string::npos;
     const bool explicit_aux = !engine_->context()->get_property("cyime_aux").empty();
     const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
@@ -1781,6 +1782,15 @@ class CandidatePolicy : public Filter {
     return true;
 #endif
   }
+  static bool ReadsUnlisted() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_WORD_UNLISTED=0 chooses among the words of the menu, as before 2026-12-24.
+    static const bool on = [] { const char* v = std::getenv("CYIME_WORD_UNLISTED"); return !v || *v != '0'; }();
+    return on;
+#else
+    return true;
+#endif
+  }
   // One word at a time (没有 | 一遍, 昨晚 | 刷): the sentence model weighs whole sentences, and a word on its own came
   // first by how common it is, helped only by the two words before (t9/context_weight). After a pause the words that
   // read all the keys are weighed by the same small language model, which reads up to 16 characters of what is
@@ -1823,7 +1833,7 @@ class CandidatePolicy : public Filter {
                        std::isalnum(static_cast<unsigned char>(typed_before[last])) ||  // K60 | 手机: no new clause
                        cyime::HanBefore(left, 17).empty())) return {};
     constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
-    constexpr size_t kRead = 24, kWords = 12, kCharacters = 3;
+    constexpr size_t kRead = 24, kWords = 12, kUnlisted = 6, kCharacters = 3;
     constexpr auto unseen = T9NgramModel::kUnseen;
     const size_t end = context->input().size();
     const auto& model = *edit_model_;
@@ -1840,9 +1850,19 @@ class CandidatePolicy : public Filter {
     size_t characters = 0;
     const Language* language = nullptr;
     menu->Prepare(kRead);
-    for (size_t i = 0; i < kRead && words.size() < kWords; ++i) {
-      const auto c = menu->GetCandidateAt(i);
-      if (!c) break;
+    // Then the sentences that are not in the menu (t9_unlisted.h).
+    const auto unlisted = numeric && ReadsUnlisted() ? T9UnlistedSentences() : nullptr;
+    const bool others = unlisted && unlisted->input == context->input() && unlisted->before == cyime::TextRead(context);
+    size_t next = 0, from_menu = 0;
+    for (size_t i = 0;; ++i) {
+      an<Candidate> c;
+      if (!next && i < kRead && words.size() < kWords) c = menu->GetCandidateAt(i);
+      if (!c) {
+        if (!next) from_menu = words.size();
+        if (!i || !others || next >= unlisted->sentences.size() || words.size() >= from_menu + kUnlisted) break;
+        c = unlisted->sentences[next++];
+        if (hidden.count(c->text())) continue;
+      }
       // Readings of slips are words of another spelling, whatever they look like inside.
       bool slip = false;
       for (auto layer = c; layer && !slip;) {
@@ -1959,6 +1979,7 @@ class CandidatePolicy : public Filter {
   void SetChosen(const string& text) {
     chosen_ = text.empty() ? Chosen() : Chosen{engine_->context()->input(),
                                                TextBefore(engine_->context()), text};
+    T9ListSentence(chosen_.input, text.empty() ? string() : cyime::TextRead(engine_->context()), text);
   }
   bool ChoosesWords() const { return !word_model_.empty(); }
 
