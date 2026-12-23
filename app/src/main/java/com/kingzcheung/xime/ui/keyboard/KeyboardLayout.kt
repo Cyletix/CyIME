@@ -1298,7 +1298,7 @@ fun KeyboardLayout(
                                                 gesture.value.ifEmpty { selectedLabel })
                                         } else {
                                             // 气泡里显示的是 Shift 后的大写（È），送出的仍是原字母（è），大小写照点按一样由 Shift 决定。
-                                            commitLongPressChoice(gesture?.label ?: selectedLabel, onCommitText, onKeyPress, KeysConfigHelper.longPressLetters(isAsciiMode))
+                                            commitLongPressChoice(gesture?.label ?: selectedLabel, onCommitText, onKeyPress, KeysConfigHelper.longPressLetters(isAsciiMode), shown = selectedLabel)
                                         }
                                         Unit
                                     } }
@@ -2165,7 +2165,7 @@ fun KeyboardRowWithConfig(
                         gesture.value.ifEmpty { selectedLabel })
                 } else {
                     // 气泡里显示的是 Shift 后的大写（È），送出的仍是原字母（è），大小写照点按一样由 Shift 决定。
-                    commitLongPressChoice(gesture?.label ?: selectedLabel, onCommitText, onKeyPress, KeysConfigHelper.longPressLetters(isAsciiMode))
+                    commitLongPressChoice(gesture?.label ?: selectedLabel, onCommitText, onKeyPress, KeysConfigHelper.longPressLetters(isAsciiMode), shown = selectedLabel)
                 }
                 Unit
             } }
@@ -2590,7 +2590,7 @@ fun CompactKeyboardRowWithConfig(
                         gesture.value.ifEmpty { selectedLabel })
                 } else {
                     // 气泡里显示的是 Shift 后的大写（È），送出的仍是原字母（è），大小写照点按一样由 Shift 决定。
-                    commitLongPressChoice(gesture?.label ?: selectedLabel, onCommitText, onKeyPress, KeysConfigHelper.longPressLetters(isAsciiMode))
+                    commitLongPressChoice(gesture?.label ?: selectedLabel, onCommitText, onKeyPress, KeysConfigHelper.longPressLetters(isAsciiMode), shown = selectedLabel)
                 }
                 Unit
             } }
@@ -2679,14 +2679,15 @@ internal fun longPressShownLabel(label: String, isShifted: Boolean, accentLetter
 }
 
 internal fun commitLongPressChoice(label: String, onCommitText: ((String) -> Unit)?, onKeyPress: (String) -> Unit,
-    accentLetters: String = "") {
+    accentLetters: String = "", shown: String = label) {
     // 西班牙、德、法、俄语键盘长按出的 á、ä、ё 也是字母：像点按一样接进正在打的词，补全才认得出整个词；
     // 韩语长按出的 ㄲ 同样交给组字。大写的照旧直接上屏。
     val letter = label.length == 1 && (label[0] in 'a'..'z' ||
         !label[0].isUpperCase() && label[0] in accentLetters)
     if (letter) {
-        // 特意选了小写：句首也不自动大写（#465）。
-        com.kingzcheung.xime.service.ExplicitLowercase.mark(label)
+        // 特意选了小写：句首也不自动大写（#465）。气泡里显示的是大写（句首自动大写时 [longPressShownLabel] 把 ñ 写成 Ñ）
+        // 就不算特意选小写，交给 Shift 或句首自动大写，选 Ñ 上屏 Ñ。
+        if (shown == label) com.kingzcheung.xime.service.ExplicitLowercase.mark(label)
         onKeyPress(label)
     } else (onCommitText ?: onKeyPress)(label)
 }

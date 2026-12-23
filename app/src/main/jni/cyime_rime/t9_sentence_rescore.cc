@@ -561,7 +561,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             // no word longer than eight, so a longer whole would only cost the sentence its kept prefix states.
             if (!(word.commit_count > 0 || word.evidence > 0)) continue;
             if (word.commit_count <= 0 && word.weight < -13.5) continue;
-            const auto chars = utf8::distance(word.text.begin(), word.text.end());
+            // unchecked: runs on every key; the checked one throws on a malformed learned word, and nothing above
+            // catches it, so the keyboard would go down (independent review 12-24).
+            const auto chars = utf8::unchecked::distance(word.text.begin(), word.text.end());
             if (chars < 2 || chars > 8) continue;
             const bool has_latin = std::any_of(word.text.begin(), word.text.end(),
                                                [](char ch) { return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'); });

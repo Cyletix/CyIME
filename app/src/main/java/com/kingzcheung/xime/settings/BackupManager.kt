@@ -20,6 +20,7 @@ import java.util.zip.ZipOutputStream
  * - `_xime_backup/prefs/<name>.json`                其他设置文件（[SETTINGS_PREFS]）
  * - `_xime_backup/files/<path>`                     filesDir 下的设置/学习文件（[isFilesEntry]）
  * - `_xime_backup/cells/<name>`                     导入、下载的分类词库（[isCellEntry]），不论是否勾选个人数据
+ * - `_xime_backup/cell_extras/<name>`               同上，导入词库另存的中英混合词和笔画词（[isCellExtraEntry]）；旧版恢复会跳过
  * - `_xime_backup/clipboard.json`                   剪贴板文字记录（[ClipboardExport] 的 JSON，见 [clipboardBackupItems]），
  *   恢复时合并进剪贴板，已有的不重复；旧版恢复不认识这个条目，会跳过
  * - `_xime_backup/typing_stats.txt`                打字统计（只有数字，[TYPING_STATS_ENTRY]），总会带；恢复时合并进现在的统计，
@@ -166,6 +167,15 @@ object BackupManager {
             (name.startsWith("cell_") && (name.endsWith(".dict.yaml") || name.endsWith(".en.txt"))) ||
             (name.startsWith("word-updates-") && name.endsWith(".json")))
 
+    /**
+     * 导入词库里另存的两份词表：中英混合词（`*.mixed.txt`，U盘、B站）和笔画词库（`*.stroke.txt`）。
+     * 放在 `_xime_backup/cell_extras/` 下，不放进 `cells/`：1.16.13 及以前恢复时见到 `cells/` 里不认识的文件
+     * 会让整份备份恢复失败，见到不认识的目录只会跳过。
+     */
+    internal fun isCellExtraEntry(name: String): Boolean =
+        !name.contains('/') && !name.contains('\\') && !name.startsWith("cell_builtin_") &&
+            name.startsWith("cell_") && (name.endsWith(".mixed.txt") || name.endsWith(".stroke.txt"))
+
     /** rime 目录中属于设置（总是导出）的文件。 */
     internal fun isRimeSettingsFile(relative: String): Boolean =
         (!relative.contains('/') && relative.endsWith(".custom.yaml")) ||
@@ -212,6 +222,9 @@ object BackupManager {
         File(filesDir, CELLS_DIR).listFiles().orEmpty()
             .filter { it.isFile && isCellEntry(it.name) }
             .forEach { result += (META_PREFIX + "cells/" + it.name) to it }
+        File(filesDir, CELLS_DIR).listFiles().orEmpty()
+            .filter { it.isFile && isCellExtraEntry(it.name) }
+            .forEach { result += (META_PREFIX + "cell_extras/" + it.name) to it }
         com.kingzcheung.xime.service.CustomKeySounds.dir(filesDir).listFiles().orEmpty()
             .filter { it.isFile && com.kingzcheung.xime.service.CustomKeySounds.isBackupEntry(it.name) }
             // 恢复时会校验每个音效文件，一个坏的（导入时断电留下的空文件）会让整份备份恢复不了：坏的不导出。

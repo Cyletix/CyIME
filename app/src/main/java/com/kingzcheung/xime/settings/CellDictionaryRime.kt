@@ -42,7 +42,7 @@ object CellDictionaryRime {
         require(map?.node("translator/packs/+") == null && map?.node("translator/packs/@next") == null) {
             "方案已自定义追加词库，暂不能自动合并；原配置已保留"
         }
-        val englishLines = english?.let { kind -> CellDictionaryEnglish.patchLines(kind) { map?.node(it) != null } }
+        val englishLines = english?.let { kind -> CellDictionaryEnglish.patchLines(kind, chinese = true) { map?.node(it) != null } }
         require(english == null || englishLines != null) { "方案已自定义追加翻译器，暂不能自动合并英文词；原配置已保留" }
         // user_* also satisfies the legacy T9 pack validator; the file already exists before deployment.
         return withBlock(base, listOf("\"translator/packs/+\": [\"$pack\"]") + englishLines.orEmpty())
@@ -188,19 +188,29 @@ object CellDictionaryRime {
             // Only online words, no cell dictionary chosen: a schema whose own config cannot take the pack is
             // skipped instead of failing every schema (the user never asked for a pack there).
             val english = englishKind(schema, englishWords, mixedWords)
+            // Only mixed words (U盘) asked for the table: a schema whose own patch has no room for it keeps
+            // the Chinese words instead of failing the whole apply, as it did before mixed words existed.
+            val mixedOnly = english != null && englishKind(schema, englishWords) == null
+            var tableKind = english
             val (pack, patched) = try {
                 val name = packName(dictionary(source, patch(original, null)))
-                name to patch(original, name, english)
+                name to try {
+                    patch(original, name, english)
+                } catch (error: IllegalArgumentException) {
+                    if (!mixedOnly) throw error
+                    tableKind = null
+                    patch(original, name, null)
+                }
             } catch (error: Exception) {
                 if (ids.isNotEmpty()) throw error
                 continue
             }
             bindings += Binding(schema.schemaId, pack)
             writes[customFile] = patched
-            if (english != null) {
-                writes[File(rimeDir, "${english.dictionary}.dict.yaml")] =
-                    CellDictionaryEnglish.dictionary(english, englishWords, mixedWords)
-                writes[File(rimeDir, "${english.dictionary}.schema.yaml")] = CellDictionaryEnglish.schema(english)
+            tableKind?.let { kind ->
+                val table = kind.chineseDictionary
+                writes[File(rimeDir, "$table.dict.yaml")] = CellDictionaryEnglish.dictionary(kind, englishWords, mixedWords, chinese = true)
+                writes[File(rimeDir, "$table.schema.yaml")] = CellDictionaryEnglish.schema(kind, chinese = true)
             }
             writes[File(rimeDir, "$pack.dict.yaml")] = buildString {
                 append("---\nname: $pack\nversion: \"$version\"\nsort: by_weight\nuse_preset_vocabulary: false\nimport_tables:\n")
