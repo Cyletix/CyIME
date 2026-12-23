@@ -58,6 +58,8 @@ size_t PreviousMessageChars() { return 32; }
 //   4759, 4733; full pinyin 4962, 5029, 5049, 5054, 5020;
 //   after the previous message, 8536: nine keys none 5527, 0.5 5734, 0.7 5758, all 5719, and with the message of another
 //   chat 0.5 5409, 0.7 5347, all 5165. That happens, so the message counts for less.
+// The `final` half: 7301 different clauses after a comma, nine keys 75.4% → 77.4%, 14 keys 79.8% → 80.3%, the others level
+// (count each clause once: one cut-off phrase stands there 288 times); another chat's message, 9745: nine keys 5895 → 6173.
 constexpr double kAfterMark = 0.7, kAfterMessage = 0.5;
 // ln: a sentence this far behind in the first reading is not read a second time.
 constexpr double kNoHope = 6.0;
