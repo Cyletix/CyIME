@@ -1560,7 +1560,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (!search_failed && last != together.end()) {
       auto& finished = states[total];
       for (const auto& line : last->second) {
-        if (searched.sentences.size() >= static_cast<size_t>(o.t9_search_lines_)) break;
         searched.sentences.push_back(line->text);
         const auto same = std::find_if(finished.begin(), finished.end(),
                                        [&](const auto& other) { return other->text == line->text && !other->corrected; });

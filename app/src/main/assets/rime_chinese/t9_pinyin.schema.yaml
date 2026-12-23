@@ -57,6 +57,13 @@ t9:
   sentence_max_candidates: 24
   sentence_reorder_all: true
   sentence_use_context: true
+  # search_lines / search_tried / search_beside（2026-12-23）：停一下时，词组模型和整句重排从左到右一起拼整句，每个位置留
+  # search_lines 条开头（词组模型先挑 search_tried 条给重排读）；拼完再和词组模型自己拼的前 search_beside 句一起挑。以前是词组
+  # 模型先拼完、重排只在那几句里挑，两边合起来最好的那句常在半路就丢了。整句话不加标点连着打（15–28 字）时最明显。
+  # search_lines 0 = 不用。数字见 DEVELOPMENT.md「长句由两个模型一起拼」。
+  search_lines: 6
+  search_tried: 16
+  search_beside: 16
   # 2026-12-22 一个词一个词打的时候，停一下后用整句重排那个小模型按前面已经上屏的字（最多 16 个）重挑首选。以前这个模型
   # 只在四个字以上的整句里挑，单打一个词只看词频和前面两个词。在光标前有汉字、打的是三个字以内的词时才算，句首不动
   # （没有前文时模型帮不上忙）。分数 = 词库常用度（含学过的）+ 词组模型说接在前文后多像 + 这个模型的分数 × 0.75，

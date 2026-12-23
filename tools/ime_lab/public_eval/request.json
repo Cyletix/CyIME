@@ -1,170 +1,32 @@
 {
- "half": "tune",
+ "half": "final",
  "every": 1,
- "shards": 8,
- "list": 12,
+ "shards": 6,
+ "list": 25,
  "cases": "long-cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
-   "tag": "base",
+   "tag": "old34",
+   "ref": "c6f921506b9d5da3a5227aa3063d0b648c6e93dc",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "new34",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "s6",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "set": {
-    "t9_pinyin": {
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "pinyin_14jian": {
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "rime_ice": {
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "double_pinyin_flypy": {
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    }
-   }
+   "tag": "old17",
+   "ref": "c6f921506b9d5da3a5227aa3063d0b648c6e93dc"
   },
   {
-   "tag": "s6c8",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "set": {
-    "t9_pinyin": {
-     "t9/sentence_max_candidates": "8",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "pinyin_14jian": {
-     "t9/sentence_max_candidates": "8",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "rime_ice": {
-     "t9/sentence_max_candidates": "8",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "double_pinyin_flypy": {
-     "t9/sentence_max_candidates": "8",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    }
-   }
-  },
-  {
-   "tag": "s6c8w16",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "set": {
-    "t9_pinyin": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_weight": "1.6",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "pinyin_14jian": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_weight": "1.6",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "rime_ice": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_weight": "1.6",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "double_pinyin_flypy": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_weight": "1.6",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    }
-   }
-  },
-  {
-   "tag": "s6c8w26",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "set": {
-    "t9_pinyin": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_weight": "2.6",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "pinyin_14jian": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_weight": "2.6",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "rime_ice": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_weight": "2.6",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "double_pinyin_flypy": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_weight": "2.6",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    }
-   }
-  },
-  {
-   "tag": "s6c8m05",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "set": {
-    "t9_pinyin": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_margin": "0.5",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "pinyin_14jian": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_margin": "0.5",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "rime_ice": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_margin": "0.5",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    },
-    "double_pinyin_flypy": {
-     "t9/sentence_max_candidates": "8",
-     "t9/sentence_margin": "0.5",
-     "t9/search_lines": "6",
-     "t9/search_tried": "16"
-    }
-   }
+   "tag": "new17",
+   "ref": "HEAD"
   }
  ]
 }
