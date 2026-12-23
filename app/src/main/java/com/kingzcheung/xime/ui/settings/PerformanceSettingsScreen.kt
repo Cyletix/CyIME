@@ -73,8 +73,8 @@ internal val tierNames = mapOf(PerformanceTier.HIGH to "高配", PerformanceTier
  */
 private fun tierHint(tier: PerformanceTier, speech: Boolean, hasSecondPass: Boolean): String = when (tier) {
     PerformanceTier.HIGH -> "按下亮起，开启回弹和炫光"
-    PerformanceTier.MEDIUM -> "按键只亮灭，关闭液态玻璃"
-    PerformanceTier.LOW -> "关闭按键亮灭、动效、气泡、玻璃和动态背景"
+    PerformanceTier.MEDIUM -> "按键只亮灭，关闭液态玻璃和键缝动效"
+    PerformanceTier.LOW -> "关闭按键亮灭、动效、气泡、玻璃、动态背景、滑行实时显示和手写边写边识别"
 } + if (!speech) "" else when (tier) {
     PerformanceTier.LOW -> "\n语音空闲 1 分钟后全部释放"
     PerformanceTier.MEDIUM -> if (hasSecondPass) "\n语音空闲 5 分钟释放校正模型，10 分钟全部释放" else "\n语音空闲 10 分钟后全部释放"

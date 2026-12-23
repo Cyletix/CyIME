@@ -86,16 +86,28 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
     val context = LocalContext.current
     val inputSettings = rememberKeyboardInputPreferences()
     val reverseSwipe = inputSettings.reverseSymbolSwipe
-    // 和「按键与手势」、点键面板一样叫「上滑／下滑」（11-01 定的，不再混用「上拉／下拉」）。
-    val topGesture = if (inputSettings.symbolInputMode == SymbolInputMode.LONG_PRESS) "长按"
-        else if (reverseSwipe) "上滑" else "下滑"
-    val bottomGesture = if (reverseSwipe) "下滑" else "上滑"
     val scope = rememberCoroutineScope()
     var english by rememberSaveable { mutableStateOf(false) }
     // 合并键布局按键编辑：内置 14 键（FourteenKeySymbols）或某个自建双字母布局（CustomLayoutSymbols，存布局 id）；
     // null 是 26 键。不为 null 时 english 一定是 false。
     var merged by rememberSaveable { mutableStateOf<String?>(null) }
     val fourteen = merged == FOURTEEN
+    val activeKeyboard = when {
+        merged != null -> com.kingzcheung.xime.ui.keyboard.SlideKeyboard.MERGED
+        english -> com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS
+        else -> com.kingzcheung.xime.ui.keyboard.SlideKeyboard.CHINESE_LETTERS
+    }
+    val activeSettings = if (english && merged == null) {
+        inputSettings.viewedAs(activeKeyboard, com.kingzcheung.xime.ui.keyboard.englishGestureLayoutKey())
+    } else inputSettings
+    val activeCornerMode = activeSettings.effectiveCornerMode(activeKeyboard)
+    val activeForBoard = activeSettings.forSlideKeyboard(activeKeyboard)
+    // 和「按键与手势」、点键面板一样叫「上滑／下滑」（11-01 定的，不再混用「上拉／下拉」）。
+    val topGesture = if (activeCornerMode == com.kingzcheung.xime.ui.keyboard.CornerMode.LONG_ONLY ||
+        activeCornerMode == com.kingzcheung.xime.ui.keyboard.CornerMode.SWIPE_LONG) "长按"
+        else if (reverseSwipe) "上滑" else "下滑"
+    val bottomGesture = if (activeCornerMode == com.kingzcheung.xime.ui.keyboard.CornerMode.LONG_ONLY) "长按"
+        else if (reverseSwipe) "下滑" else "上滑"
     var customLayouts by remember { mutableStateOf<List<CustomKeyboardLayout>>(emptyList()) }
     val customLayout = customLayouts.firstOrNull { it.id == merged }
     // 26 键现在编辑的是哪一套：跟着本页上面三个开关（数字行、上方角标、下方角标）走，和键盘上实际用的是同一套。
@@ -339,12 +351,14 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
             swipes,
             allowHorizontalFree = merged == null,
             // 滑行开着时字母键的滑动给了滑行，键自己的滑动动作不起作用（见 detectExclusiveKeyGestures 的 reserveDragForGlide）。
-            glideOwnsSwipes = merged == null && (if (english) inputSettings.viewedAs(com.kingzcheung.xime.ui.keyboard.SlideKeyboard.OTHER_LETTERS, com.kingzcheung.xime.ui.keyboard.englishGestureLayoutKey()).glideTyping else inputSettings.chineseGlideTyping) &&
-                inputSettings.cursorGesture != com.kingzcheung.xime.ui.keyboard.CursorGestureMode.KEYBOARD,
-            // 长按输入时上方符号靠长按，滑动动作占的是空着的那个方向，不挡符号。
+            glideOwnsSwipes = merged == null && (activeForBoard.glideTyping || activeForBoard.chineseGlideTyping) &&
+                activeForBoard.cursorGesture != com.kingzcheung.xime.ui.keyboard.CursorGestureMode.KEYBOARD,
+            // 长按输入时角标靠长按，滑动动作占的是空着的那个方向，不挡符号。
             upperSlot = LetterSwipeBindings.upperDirection(reverseSwipe)
-                .takeUnless { inputSettings.symbolInputMode == SymbolInputMode.LONG_PRESS },
-            lowerSlot = LetterSwipeBindings.lowerDirection(reverseSwipe),
+                .takeUnless { activeCornerMode == com.kingzcheung.xime.ui.keyboard.CornerMode.SWIPE_LONG ||
+                    activeCornerMode == com.kingzcheung.xime.ui.keyboard.CornerMode.LONG_ONLY },
+            lowerSlot = LetterSwipeBindings.lowerDirection(reverseSwipe)
+                .takeUnless { activeCornerMode == com.kingzcheung.xime.ui.keyboard.CornerMode.LONG_ONLY },
             upShown = variant.showsUp, downShown = variant.showsDown,
             followUp = ("up.$key" in follows).takeIf { merged == null && !english },
             followDown = ("down.$key" in follows).takeIf { merged == null && !english },

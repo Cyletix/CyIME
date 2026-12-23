@@ -299,7 +299,7 @@ internal fun ThemeKeyboardPreview(
     val specialKeyColor = com.kingzcheung.xime.ui.theme.resolvedSpecialKeyColor(theme, isDark,
         (if (isDark) kbColors.specialKeyBgColorDark else kbColors.specialKeyBgColor)?.let(longToColor))
     val enterKeyColor = KeyboardThemes.getEnterKeyColor(colorThemeId, isDark)
-    val specialTextColor = if (isDark) Color.White else KeyboardThemes.getSpecialKeyTextColor(colorThemeId, false)
+    val specialTextColor = KeyboardThemes.getSpecialKeyTextColor(colorThemeId, isDark)
     val textColor = KeyboardThemes.getKeyTextColorOverride(colorThemeId, isDark)
         ?: if (isDark) longToColor(kbColors.keyTextColorDark) else longToColor(kbColors.keyTextColor)
     val keyColor = KeyboardThemes.getKeyBgColorOverride(colorThemeId, isDark)
@@ -312,10 +312,17 @@ internal fun ThemeKeyboardPreview(
     val context = LocalContext.current
     val candidateTextSize = SettingsPreferences.getCandidateTextSize(context)
 
-    val cornerRadius = KeysConfigHelper.getKeyboardKeyConfig().cornerRadius.dp
+    val baseCorner = theme.look?.cornerRadius ?: KeysConfigHelper.configuredKeyCornerRadius()
+    val cornerRadius = KeyShapes.current.radius(baseCorner).dp
+    val baseShadow = KeysConfigHelper.getKeyboardShadow()
+    val previewShadow = baseShadow.copy(
+        enabled = theme.look?.shadow ?: true,
+        shapeRadius = baseCorner,
+    )
 
     CompositionLocalProvider(
         LocalKeyCornerRadius provides cornerRadius,
+        LocalPreviewKeyShadow provides previewShadow,
     ) {
         Box(
             modifier = modifier
@@ -498,6 +505,8 @@ private fun PreviewCandidate(
     }
 }
 
+private val LocalPreviewKeyShadow = androidx.compose.runtime.staticCompositionLocalOf<com.kingzcheung.xime.settings.KeyboardShadowConfig?> { null }
+
 @Composable
 private fun RowScope.PreviewKey(
     label: String,
@@ -509,7 +518,7 @@ private fun RowScope.PreviewKey(
     extraModifier: Modifier = Modifier,
 ) {
     val glass = LocalKeyboardInputPreferences.current.frostedGlass
-    val shadow = KeysConfigHelper.getKeyboardShadow()
+    val shadow = LocalPreviewKeyShadow.current ?: KeysConfigHelper.getKeyboardShadow()
     val density = LocalDensity.current
     val shadowModifier = remember(shadow, KeyShapes.current, density, color, glass.enabled) {
         if (shadow.enabled && !glass.enabled) {

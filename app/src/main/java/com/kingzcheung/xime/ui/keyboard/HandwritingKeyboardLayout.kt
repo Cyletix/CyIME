@@ -242,14 +242,13 @@ fun HandwritingKeyboardLayout(
             (templateScript == HandwritingTemplates.Script.LATIN &&
                 EnglishWordRecognizer.isAvailable(context)))
     )
-    val japaneseKeepInk by rememberUpdatedState(
-        language == InputLanguage.JAPANESE &&
-            com.kingzcheung.xime.settings.SettingsPreferences.isJapaneseHandwritingKeepInkEnabled(context)
-    )
+    val storedJapaneseKeepInk = rememberJapaneseHwKeepInk()
+    val japaneseKeepInk by rememberUpdatedState(language == InputLanguage.JAPANESE && storedJapaneseKeepInk)
     // 日语手写页内置 MOJi 同款「五十音」直出切换：手写认汉字、五十音点按直出假名。
     var showFiftyTone by remember(language, expanded) { mutableStateOf(false) }
-    var fiftyToneKatakana by remember(context, language) {
-        mutableStateOf(com.kingzcheung.xime.settings.SettingsPreferences.isJapaneseDirectKanaKatakana(context))
+    val storedFiftyToneKatakana = rememberJapaneseDirectKanaKatakana()
+    var fiftyToneKatakana by remember(language, storedFiftyToneKatakana) {
+        mutableStateOf(storedFiftyToneKatakana)
     }
     // 公式模式下首选候选的渲染预览（LaTeX → KaTeX），板上没笔迹时不显示
     var formulaPreview by remember { mutableStateOf("") }
@@ -680,16 +679,18 @@ private fun HandwritingFunctionKey(action: String, onClick: () -> Unit, backgrou
             backgroundColor = keyBackground, iconColor = keyForeground, modifier = keyModifier)
         return
     }
+    val enterText = LocalEnterKeyText.current
     val icon = when (action) {
-        "enter" -> Icons.AutoMirrored.Filled.KeyboardReturn
+        "enter" -> actionKeyIcon(enterText)
         "space" -> Icons.Default.SpaceBar
         "ime_switch" -> Icons.Default.Language
         "expand" -> Icons.Default.OpenInFull
         "collapse" -> Icons.Default.CloseFullscreen
         else -> null
     }
+    val enterLongClick = if (action == "enter") enterLongPressNewline(enterText, LocalEnterLongPressNewline.current) else null
     if (icon != null) IconKeyButton(rememberVectorPainter(icon), onClick,
-        keyBackground, keyForeground, keyModifier)
+        keyBackground, keyForeground, keyModifier, onLongClick = enterLongClick)
     else CompositionLocalProvider(LocalKeyboardPunctuation provides null) {
         // Labels are resolved above; mode labels must stay !@#/123 like KeyboardModeKey.
         KeyButton(label, onClick, keyBackground, keyForeground, keyModifier,

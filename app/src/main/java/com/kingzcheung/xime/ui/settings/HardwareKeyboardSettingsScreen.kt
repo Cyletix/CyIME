@@ -73,7 +73,9 @@ fun HardwareKeyboardSettingsContent(onBack: () -> Unit) {
                     options.bottomBar) { save("bottom_bar", it) }
                 BottomCandidatesLegend(options.bottomBar)
             }
-            HardwareOption("在候选窗显示联想词", "组词候选、联想词和英文补全统一在同一候选窗显示；关闭后联想词在工具栏显示",
+            HardwareOption("在候选窗显示联想词",
+                if (options.showToolbar) "组词候选、联想词和英文补全统一在同一候选窗显示；关闭后联想词在工具栏显示"
+                else "组词候选、联想词和英文补全统一在同一候选窗显示；工具栏已隐藏，关闭后将不显示联想词和英文补全",
                 options.associationInWindow,
                 lockMessage = screenKeyboardNote) { save("association_in_window", it) }
             HardwareOption("自动避开输入区域", "自动调整位置，避免遮挡正在输入的文字", options.avoidEditor,

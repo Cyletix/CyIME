@@ -72,8 +72,10 @@ fun JapaneseKanaKeyboardLayout(
         { letter: Char -> action(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.command(letter)) }
     }
     val context = androidx.compose.ui.platform.LocalContext.current
-    var directKana by remember { mutableStateOf(com.kingzcheung.xime.settings.SettingsPreferences.isJapaneseDirectKanaEnabled(context)) }
-    var directKatakana by remember { mutableStateOf(com.kingzcheung.xime.settings.SettingsPreferences.isJapaneseDirectKanaKatakana(context)) }
+    val storedDirectKana = rememberJapaneseDirectKana()
+    val storedDirectKatakana = rememberJapaneseDirectKanaKatakana()
+    var directKana by remember(storedDirectKana) { mutableStateOf(storedDirectKana) }
+    var directKatakana by remember(storedDirectKatakana) { mutableStateOf(storedDirectKatakana) }
     val dragSpace = LocalKeyDragSpace.current
     KeyboardKeySpacingScope(modifier, columns = 5f, verticalInset = bottomPaddingDp.dp, gridBottomMargin = 0.dp,
         policy = KeyVisualPolicy.T9, allowShrink = isFloatingMode, applyGutter = true,
@@ -214,6 +216,9 @@ fun JapaneseKanaKeyboardLayout(
                 DisposableEffect(ctrlTargets) { onDispose { ctrlTargets.remove(enterTargetId) } }
                 SideEffect { if (enterBounds != androidx.compose.ui.geometry.Rect.Zero) ctrlTargets.putEnter(enterTargetId, enterBounds) }
                 ActionKeyButton(text = heldEnterText(enterKeyText, ctrlTargets.ctrlFaces), onClick = { if (!ctrlTargets.ctrlEnter()) onKeyPress("enter") },
+                    onLongClick = enterLongPressNewline(enterKeyText, onGestureAction?.let { action ->
+                        { if (!ctrlTargets.ctrlEnter()) action(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND) }
+                    }),
                     backgroundColor = specialKeyBackgroundColor, textColor = specialKeyTextColor,
                     modifier = Modifier.weight(1f).testTag("kana-enter").onGloballyPositioned {
                         enterBounds = dragSpace.bounds(it)
@@ -245,9 +250,6 @@ internal fun KanaFlickButton(
     ctrlLetter: Char? = null,
 ) {
     val currentAction by rememberUpdatedState(onAction)
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var directKana by remember { mutableStateOf(com.kingzcheung.xime.settings.SettingsPreferences.isJapaneseDirectKanaEnabled(context)) }
-    var directKatakana by remember { mutableStateOf(com.kingzcheung.xime.settings.SettingsPreferences.isJapaneseDirectKanaKatakana(context)) }
     val dragSpace = LocalKeyDragSpace.current
     var ctrlBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val ctrlToken = remember { Any() }

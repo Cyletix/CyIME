@@ -1126,21 +1126,20 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         return true
     }
 
-    /** 实体键盘：非英文、没在打字、光标前是数字时，. , : 照半角上屏（#527、#548；. , 随自动半角开关）。 */
+    /** 实体键盘：非英文、没在打字、光标前是数字且开启数字后自动半角时，. , : 照半角上屏（#527、#548）。 */
     private suspend fun keepsDigitSeparatorHalfWidth(key: String): Boolean =
         !service.uiState.value.isAsciiMode && service.t9PartialSegments.isEmpty() &&
             service.rimeEngine.readQueuedInput().isNullOrEmpty() &&
-            (key == ":" || SettingsPreferences.isDigitSmartPunctuationEnabled(service)) &&
+            SettingsPreferences.isDigitSmartPunctuationEnabled(service) &&
             digitSeparatorStaysHalfWidth(key, withEditor {
                 runCatching { service.editorConnection()?.getTextBeforeCursor(1, 0) }.getOrNull() })
 
     /**
-     * 实体键盘数字后的 . ,：照半角上屏；选的是全角标点且开着开关时记下来，接着打的不是数字就改成 。，、（[DigitSeparatorGuess]，11-25）。
-     * 冒号（12:30）照旧只上半角。
+     * 实体键盘数字后的 . , :：照半角上屏；选的是全角标点且开着开关时记下来，接着打的不是数字就改成 。，、（[DigitSeparatorGuess]，11-25）。
      */
     private suspend fun commitDigitSeparator(key: String) {
         val committed = commitHardwareLiteral(key)
-        if (committed && key.length == 1 && key[0] in ".,") withEditor {
+        if (committed && key.length == 1 && key[0] in ".,:") withEditor {
             if (service.textCommit.digitSeparatorAllowed() && service.textCommit.isFullWidthPunctuation())
                 service.digitSeparatorGuess.arm(key[0], DigitSeparatorGuess.fullFor(key[0], service.textCommit.isJapaneseProfile()))
         }
@@ -1314,7 +1313,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 val textBefore = previewContext ?: service.editorConnection()?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
                 val replaceSupported = service.supportsEnglishCandidateReplace()
                 val previous = previousGlide(state, textBefore, replaceSupported)
-                val wordCase = glideCase(case, previous == null && (if (previewContext != null) sentenceStart == true else capitalizeEnglishHere()))
+                val wordCase = glideCase(case, previous == null && !ExplicitLowercase.consumeWord() &&
+                    (if (previewContext != null) sentenceStart == true else capitalizeEnglishHere()))
                 fun planFor(previous: com.kingzcheung.xime.glide.PreviousGlide?) = com.kingzcheung.xime.glide.planGlideCommit(
                     candidates, wordCase, previous,
                     com.kingzcheung.xime.glide.glideContextWord(if (previous != null) textBefore.dropLast(previous.text.length) else textBefore),
@@ -1368,7 +1368,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val textBefore = runCatching { service.editorConnection()?.getTextBeforeCursor(64, 0)?.toString() }.getOrNull().orEmpty()
         val previous = previousGlide(state, textBefore, service.supportsEnglishCandidateReplace())
         val before = com.kingzcheung.xime.glide.glideContextWord(if (previous != null) textBefore.dropLast(previous.text.length) else textBefore)
-        val sentenceStart = previous == null && capitalizeEnglishHere()
+        val sentenceStart = previous == null && !service.keyboardViewModel.isAutoCapsSuppressed && capitalizeEnglishHere()
         return { candidates, case ->
             val plan = com.kingzcheung.xime.glide.planGlideCommit(candidates, glideCase(case, sentenceStart), previous, before,
                 com.kingzcheung.xime.glide.GlideLexicon.loadedBigrams(), com.kingzcheung.xime.glide.GlideLexicon.loadedContractions())

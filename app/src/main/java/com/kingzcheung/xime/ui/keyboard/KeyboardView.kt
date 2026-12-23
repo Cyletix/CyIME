@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.snapshotFlow
@@ -517,6 +518,20 @@ fun KeyboardView(
     // 设置里「在菜单里直接编辑」关着时，菜单右上角不出编辑按钮，和以前一样；编辑中被关掉就放弃这次编辑。
     val inlineEditingEnabled = rememberInlineQuickActionEditing()
     LaunchedEffect(inlineEditingEnabled) { if (!inlineEditingEnabled && inlineEditor.active) inlineEditor.cancel() }
+    LaunchedEffect(
+        state.isAsciiMode,
+        state.currentSchemaId,
+        state.inputTarget,
+        state.inputSessionId,
+        inputPreferences.englishSentenceCaps,
+    ) {
+        viewModel.requestAutoCapsRefresh()
+    }
+    LaunchedEffect(candidateState) {
+        snapshotFlow { candidateState.value.isComposing to candidateState.value.pendingEnglishText.isEmpty() }
+            .distinctUntilChanged()
+            .collect { viewModel.requestAutoCapsRefresh() }
+    }
     val punctuationFull = !state.isAsciiMode && !state.inputProfile.language.typesLettersDirectly && (state.schemaSwitches.firstOrNull { it.name == "full_shape" }?.currentIndex?.let { it == 1 }
         ?: SettingsPreferences.punctuationFullWidth(androidx.compose.ui.platform.LocalContext.current, true))
     // 打开了「跟随全角半角」的字母键角标按它换写法（KeysConfigHelper.getKeyGesture）；在画键之前更新。
@@ -572,6 +587,10 @@ fun KeyboardView(
         LocalDeleteHold provides callbacks.startDeleteHold,
         LocalEnterKeyColors provides KeyboardKeyColors(KeyboardThemes.getEnterKeyColor(state.themeId, state.isDarkTheme), specialKeyTextColor),
         LocalFunctionKeyColors provides KeyboardKeyColors(specialKeyBgColor, specialKeyTextColor),
+        LocalEnterKeyText provides state.enterKeyText,
+        LocalEnterLongPressNewline provides callbacks.onGestureAction?.let { action ->
+            { action(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND) }
+        },
         LocalKeyboardInputActions provides KeyboardInputActions(
             englishLetters = state.isAsciiMode,
             onLetterSwipeAction = { action ->
@@ -1581,8 +1600,9 @@ fun KeyboardView(
             val showHandwritingCandidates = (isHandwritingPage || keyboardInkPending) && handwritingCandidates.isNotEmpty()
             // 中文手写候选的注释是读音（带声调），日语手写候选的注释是假名读音（KANJIDIC2），忘了读音的字写出来对一下。
             val handwritingChinese = (isHandwritingPage || keyboardInkPending) && state.inputProfile.language == InputLanguage.CHINESE
+            val japaneseHwReadings = rememberJapaneseHwReadings()
             val handwritingJapanese = (isHandwritingPage || keyboardInkPending) && state.inputProfile.language == InputLanguage.JAPANESE &&
-                com.kingzcheung.xime.settings.SettingsPreferences.isJapaneseHandwritingReadingsEnabled(handwritingContext)
+                japaneseHwReadings
             val wubiHints = handwritingChinese && inputPreferences.handwritingWubiHints &&
                 state.inputProfile.scheme in setOf(com.kingzcheung.xime.settings.InputScheme.WUBI,
                     com.kingzcheung.xime.settings.InputScheme.WUBI_PINYIN)
@@ -1984,8 +2004,9 @@ fun KeyboardView(
             val auxCommentRevision = com.kingzcheung.xime.rime.AuxCodeComments.revision
             val auxCommentActive = com.kingzcheung.xime.rime.AuxCodeComments.isActive
             val glossChinese = !state.isAsciiMode && state.inputProfile.language == InputLanguage.CHINESE
+            val japaneseCandidateReadings = rememberJapaneseCandidateReadings()
             val glossJapanese = !state.isAsciiMode && state.inputProfile.language == InputLanguage.JAPANESE &&
-                com.kingzcheung.xime.settings.SettingsPreferences.isJapaneseCandidateReadingsEnabled(handwritingContext)
+                japaneseCandidateReadings
             LaunchedEffect(glossJapanese) {
                 if (glossJapanese) {
                     com.kingzcheung.xime.gloss.JapaneseDictionary.load(handwritingContext)
@@ -2590,8 +2611,9 @@ fun KeyboardView(
                 val expandedGlossRevision = CandidateGlossary.revision
                 val expandedAuxRevision = com.kingzcheung.xime.rime.AuxCodeComments.revision
                 val expandedAuxActive = com.kingzcheung.xime.rime.AuxCodeComments.isActive
+                val expandedJapaneseCandidateReadings = rememberJapaneseCandidateReadings()
                 val glossExpandedJapanese = !state.isAsciiMode && state.inputProfile.language == InputLanguage.JAPANESE &&
-                    com.kingzcheung.xime.settings.SettingsPreferences.isJapaneseCandidateReadingsEnabled(handwritingContext)
+                    expandedJapaneseCandidateReadings
                 val expandedJaRevision = com.kingzcheung.xime.gloss.JapaneseDictionary.revision
                 val currentEntries = remember(allExpanded, singleCharFilter, visibleBarCandidates, glossExpanded, glossExpandedJapanese, expandedGlossRevision, expandedJaRevision, japaneseKanjiRevision, expandedAuxRevision, expandedAuxActive, strokeCode, strokeTable, strokeActive) {
                     ExpandedCandidatePager.filterIndices(allExpanded, singleCharFilter).filter { gi ->
@@ -2882,6 +2904,10 @@ fun KeyboardView(
                                 else -> {
                                     // 连续触摸可能早于下一次重组，提交时读取真实 Shift 状态。
                                     val shift = viewModel.shiftMode.value
+                                    if (!shift.isShifted && viewModel.isAutoCapsSuppressed &&
+                                        key.length == 1 && key[0].isLowerCase()) {
+                                        com.kingzcheung.xime.service.ExplicitLowercase.mark(key)
+                                    }
                                     val (shiftedKey, shifted) = shiftedKeyPress(key, shift,
                                         com.kingzcheung.xime.service.ExplicitLowercase.isPending(key))
                                     callbacks.onKeyPress(shiftedKey, shifted)
