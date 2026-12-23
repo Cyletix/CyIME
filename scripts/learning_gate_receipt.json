@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "6a647b367ed6e9ff8ffc06d5914e85a67feaf425a73a72d7aa5a884c965f93a7",
+  "fingerprint": "68c1ff74f6f5552d5d2564b24e036e37a2995511bafadcfae50b713d20efbc59",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -261,12 +261,12 @@
           "back": 11,
           "againBack": 11,
           "sameBefore": 0,
-          "sameAfter": 8,
+          "sameAfter": 10,
           "otherBefore": 6,
           "otherAfter": 6,
           "otherBroken": 0,
           "sentenceBefore": 0,
-          "sentenceAfter": 9,
+          "sentenceAfter": 10,
           "sentenceOtherBroken": 0
         },
         "transfer": {
@@ -342,11 +342,11 @@
               186
             ],
             "hold": [
-              58,
+              59,
               273
             ],
             "holdTwo": [
-              19,
+              20,
               51
             ],
             "holdOne": [
@@ -365,7 +365,7 @@
               175,
               300
             ],
-            "holdScore4": 23.72,
+            "holdScore4": 23.9,
             "counterBroken": 1,
             "counterFixed": 2,
             "guardBroken": 0,

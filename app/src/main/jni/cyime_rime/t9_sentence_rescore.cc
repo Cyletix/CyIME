@@ -916,11 +916,13 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // follows it, and where nothing was typed after these characters nothing changes.
     // The same text comes cut in several ways (the n-best holds 权 and 力 where the word 权力 is the second word of
     // its letters; the first dictionary word of a span may be a phrase, 这个世界, where another sentence has 这个 and
-    // a word), and a place holds a word as it was cut when it was typed. So the word is the shortest stretch of
-    // characters that holds every character that differs and begins and ends between words in both sentences:
-    // what either sentence would record there when it is typed is a choice at this same place, and a choice made
-    // one way can be made back the other way. (这个世界 against 这个 and 师姐 has no such stretch after the first
-    // word: nothing changes there, as before.)
+    // a word), and a place holds a word as it was cut when it was typed. So each sentence has its own stretch: the
+    // shortest run of its whole words that holds every character that differs. The two must end together, and the
+    // word is asked about from where the later one begins: there both sentences have a word boundary, or one of
+    // them is inside a phrase (这个世界 against 这个 and 师姐). What was typed of the word after the characters
+    // before it counts, and what was typed anywhere of the phrase made of those characters and the word: typing
+    // 这个世界 is a choice of 世界 after 这个. So a choice made one way can be made back the other way, whichever
+    // way the sentence picked is cut.
     if (const cyime::LearnedContext* places = q.translator ? q.translator->learned_context() : nullptr;
         places && !places->empty() && typed_all.size() > 1) {
       const an<Sentence> lead = near_choice && near_score > chosen_score ? near_choice : chosen;
@@ -945,8 +947,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       const string& lead_text = lead->text();
       const Cut lead_cut = cut_of(*lead);
       const size_t chars = lead_cut.at.size() - 1;
-      struct Other { double value; an<Sentence> sentence; string word; };
       // By the characters [from, to) of the word: the sentences with another word there.
+      struct Other { double value; an<Sentence> sentence; string word; };
       std::map<std::pair<size_t, size_t>, vector<Other>> others;
       for (const auto& item : typed_all) {
         const string& text = item.second->text();
@@ -957,34 +959,77 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           return lead_text.compare(lead_cut.at[i], lead_cut.at[i + 1] - lead_cut.at[i], text, cut.at[i],
                                    cut.at[i + 1] - cut.at[i]) == 0;
         };
-        size_t from = 0, to = chars;  // the characters that differ are in [from, to)
-        while (from < chars && same(from)) ++from;
-        while (to > from && same(to - 1)) --to;
-        while (from > 0 && !(lead_cut.word[from] && cut.word[from])) --from;
-        while (to < chars && !(lead_cut.word[to] && cut.word[to])) ++to;
+        size_t first = 0, last = chars;  // the characters that differ are in [first, last)
+        while (first < chars && same(first)) ++first;
+        while (last > first && same(last - 1)) --last;
+        size_t lead_begins = first, begins = first, lead_ends = last, ends = last;
+        while (lead_begins > 0 && !lead_cut.word[lead_begins]) --lead_begins;
+        while (begins > 0 && !cut.word[begins]) --begins;
+        while (lead_ends < chars && !lead_cut.word[lead_ends]) ++lead_ends;
+        while (ends < chars && !cut.word[ends]) ++ends;
+        if (lead_ends != ends) continue;
+        const size_t from = std::max(lead_begins, begins), to = ends;
         if (from == 0) continue;
+        // A stretch that begins before `from` must be one phrase (no word boundary inside it).
+        const auto one_word = [](const Cut& c, size_t a, size_t b) {
+          for (size_t i = a + 1; i < b; ++i)
+            if (c.word[i]) return false;
+          return true;
+        };
+        if ((lead_begins < from && !one_word(lead_cut, lead_begins, to)) || (begins < from && !one_word(cut, begins, to)))
+          continue;
         const string word = text.substr(cut.at[from], cut.at[to] - cut.at[from]);
         auto& group = others[{from, to}];
         const auto seen = std::find_if(group.begin(), group.end(), [&](const Other& other) { return other.word == word; });
         if (seen == group.end()) group.push_back({item.first, item.second, word});
-        else if (item.first > seen->value) { seen->value = item.first; seen->sentence = item.second; }
+        else if (item.first > seen->value) *seen = {item.first, item.second, word};
       }
       const string learned_before = others.empty() ? string() : q.translator->LearnedBefore(q.start);
       for (const auto& group : others) {
         const size_t from = lead_cut.at[group.first.first], to = lead_cut.at[group.first.second];
         const auto where = places->At(learned_before + lead_text.substr(0, from));
-        if (!where) continue;
-        vector<string> words{lead_text.substr(from, to - from)};
+        const string before = learned_before + lead_text.substr(0, from);
+        const string lead_word = lead_text.substr(from, to - from);
+        vector<string> words{lead_word};
         vector<double> shares{1.0};
         for (const Other& other : group.second) {
           words.push_back(other.word);
           shares.push_back(std::exp(other.value - lead_engine));
         }
+        vector<double> one, two;
+        for (const string& word : words) {
+          one.push_back(cyime::LearnedContext::Amount(where.one, word));
+          two.push_back(cyime::LearnedContext::Amount(where.two, word));
+        }
+        if (std::all_of(one.begin(), one.end(), [](double n) { return n <= 0; }) &&
+            std::all_of(two.begin(), two.end(), [](double n) { return n <= 0; }))
+          continue;  // nothing was typed here of any of these words
+        // A phrase made of the characters before the word and the word (这个世界, 个世界) typed anywhere is the same
+        // choice, recorded under the phrase: whichever way the sentence that was picked was cut, it counts.
+        {
+          size_t one_back = before.size(), two_back = before.size();
+          const auto back = [&](size_t at) {
+            if (at == 0) return at;
+            size_t start = at - 1;
+            while (start > 0 && (static_cast<unsigned char>(before[start]) & 0xC0) == 0x80) --start;
+            return (static_cast<unsigned char>(before[start]) & 0x80) ? start : at;  // letters and marks do not count
+          };
+          one_back = back(before.size());
+          two_back = one_back < before.size() ? back(one_back) : one_back;
+          for (size_t w = 0; w < words.size(); ++w) {
+            if (one_back < before.size()) one[w] += places->TypedAnywhere(before.substr(one_back) + words[w]);
+            if (two_back < one_back) {
+              const double typed = places->TypedAnywhere(before.substr(two_back) + words[w]);
+              one[w] += typed;
+              two[w] += typed;
+            }
+          }
+        }
         const size_t model = std::max_element(shares.begin(), shares.end()) - shares.begin();
         double sum = 0;
         for (auto& share : shares) sum += share = std::min(share, 1.0);
         for (auto& share : shares) share /= sum;
-        const size_t leads = cyime::LearnedContext::Leads(where, words, shares);
+        const size_t leads = cyime::LearnedContext::Leads(one, two, shares);
         if (!leads && !model) continue;  // the scores alone and the choices made here agree
         if (leads) {
           const Other& winner = group.second[leads - 1];
