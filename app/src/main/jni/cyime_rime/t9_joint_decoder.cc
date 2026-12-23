@@ -1137,7 +1137,21 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // `search` (t9/search_lines): from the lines of `out` itself, each place weighed by the sentence model before its lines
   // are extended (every line into a place comes from an earlier one, so they are all there by then).
   bool search_failed = false;
+  // How much a sentence through each place loses at least, by the frequencies of its words alone.
+  vector<double> detour;
+  constexpr double kDetour = 7.0;       // places further off are left out
+  constexpr double kFarBehind = 13.0;   // lines this far behind the best one of their place are not read,
+  constexpr double kNearEnough = 9.0;   // and once read these are not extended
   auto weigh_searched = [&](vector<an<T9Line>>& lines) {
+    const auto rank = [](const an<T9Line>& line) { return line->score + line->ahead; };
+    const auto within = [&](double most) {
+      const double best = rank(lines.front());
+      size_t near = 1;
+      while (near < lines.size() && best - rank(lines[near]) <= most) ++near;
+      lines.resize(near);
+    };
+    if (lines.empty()) return;
+    within(kFarBehind);
     vector<string> texts;
     for (const auto& line : lines) texts.push_back(line->text);
     vector<double> values;
@@ -1151,6 +1165,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     lines.resize(kept);
     std::stable_sort(lines.begin(), lines.end(), better);
+    if (!lines.empty()) within(kNearEnough);
   };
   auto extend = [&](const WordGraph& words, map<size_t, vector<an<T9Line>>>& out, bool tail, size_t tail_lines,
                     bool search = false) {
@@ -1166,6 +1181,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     for (const auto& end : start.second) {
       if (end.first <= start.first || static_cast<size_t>(end.first) > total || static_cast<size_t>(end.first) <= stable) continue;
+      if (search && detour[static_cast<size_t>(end.first)] > kDetour) continue;
       auto& target = out[end.first];
       vector<int> fuzzy_initials;
       if (std::any_of(fuzzy_initial_edges.begin(), fuzzy_initial_edges.end(), [&](const auto& edge) {
@@ -1497,6 +1513,41 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // its place halfway, to beginnings that only the word model prefers. Here both weigh every beginning. The lines keep
   // the word model's score alone, so that everything below compares them with the others as before; they only join.
   if (searching && states.count(0) && !states.at(0).empty() && T9BeginSentenceSearch(o.t9_sentence_model_)) {
+    // Most places are worth nothing: the best sentence through them, each word by its frequency alone, is far behind
+    // the best of all. One pass from each side finds that out, without the sentence model, which only has to read the
+    // rest.
+    constexpr double kNone = -std::numeric_limits<double>::infinity();
+    vector<double> before(total + 1, kNone), after(total + 1, kNone);
+    map<std::pair<size_t, size_t>, double> alone;
+    for (const auto& start : graph)
+      for (const auto& end : start.second) {
+        const auto from = static_cast<size_t>(start.first), to = static_cast<size_t>(end.first);
+        if (to <= from || to > total) continue;
+        const bool over_correction = std::any_of(correction_edges.begin(), correction_edges.end(), [&](const auto& edge) {
+          return edge.first >= from && edge.second <= to;
+        });
+        double best = kNone;
+        for (const auto& entry : end.second) {
+          if (entry->IsPredictiveMatch() || (over_correction && !T9ReadsUncorrected(syllables, entry->code, 0, from, to))) continue;
+          const auto& lm = lm_entry_of(entry);
+          double value = lm.reading + lm.learned -
+                         spelling_penalty * std::max(0.0, static_cast<double>(to - from) - entry->quality_len);
+          if (lm.parts.empty()) value += o.t9_ngram_->LogProb(::T9NgramModel::kUnseen, lm.id);
+          for (const int32_t part : lm.parts) value += o.t9_ngram_->LogProb(::T9NgramModel::kUnseen, part);
+          best = std::max(best, value);
+        }
+        if (std::isfinite(best)) alone.emplace(std::make_pair(from, to), best);
+      }
+    before[0] = after[total] = 0;
+    for (const auto& word : alone)
+      before[word.first.second] = std::max(before[word.first.second], before[word.first.first] + word.second);
+    for (auto word = alone.rbegin(); word != alone.rend(); ++word)
+      after[word->first.first] = std::max(after[word->first.first], after[word->first.second] + word->second);
+    detour.resize(total + 1);
+    for (size_t place = 0; place <= total; ++place) {
+      detour[place] = after[0] - before[place] - after[place];
+      if (!std::isfinite(detour[place])) detour[place] = std::numeric_limits<double>::infinity();
+    }
     map<size_t, vector<an<T9Line>>> together;
     together[0].push_back(states.at(0).front());
     extend(graph, together, false, 0, true);
