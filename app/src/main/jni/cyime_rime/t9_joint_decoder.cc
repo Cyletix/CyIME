@@ -1323,9 +1323,23 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               // from the likelier of its dictionary weight and the model's own ln P of the text (LearnedTextBonus:
               // the model knows no readings, and a rare reading picked a few times gained e^4), and nothing else.
               // learned_context.h: and what the user typed after the same characters, measured from the model's
-              // own probability of the word here, the rule of the letter layouts (Poet, T9RescoreSentences).
-              const double typed_here = learned_at && !typo_unconfirmed
-                  ? cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(lp)) : 0.0;
+              // probability of the word on its own, the rule of the letter layouts (Poet, T9RescoreSentences).
+              // Not from its probability here, after this line's words: the places are characters, shared by lines
+              // whose words differ, and the user's share backs off to what it is measured from, so a word the model
+              // finds unlikely after this line was lifted to about the user's share and a likely one hardly at all.
+              // One pick of 评分 after 个 made 笑一个评分是 as likely as 找一个评分是 (2026-12-23).
+              double typed_here = 0.0;
+              if (learned_at && !typo_unconfirmed) {
+                double alone = lp;
+                if (!lm.parts.empty()) {
+                  int32_t last2 = ::T9NgramModel::kUnseen, last = ::T9NgramModel::kUnseen;
+                  alone = o.t9_ngram_->Chain(::T9NgramModel::kUnseen, ::T9NgramModel::kUnseen, false, false, lm.parts,
+                                             &last2, &last);
+                } else if (lm.id != ::T9NgramModel::kUnseen) {
+                  alone = o.t9_ngram_->LogProb(::T9NgramModel::kUnseen, lm.id);
+                }
+                typed_here = cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(alone));
+              }
               lp += typed_here;
               placed += typed_here;
               picked += typed_here;
