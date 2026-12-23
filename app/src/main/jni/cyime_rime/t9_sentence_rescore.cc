@@ -783,8 +783,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       return bonus;
     };
     // What the user typed after the same characters (learned_context.h): the user's own share of each word there
-    // against the model's estimate of it after the word before, the same rule as where the sentences were made
-    // (Poet), which measures it against the dictionary's weight of the word.
+    // against the model's estimate of the word on its own, the same rule as where the sentences were made (Poet),
+    // which measures it against the dictionary's weight of the word. Not against the model's estimate after the word
+    // before: the places are characters, shared by sentences whose words before differ, and the share backs off to
+    // the estimate it is measured against, so a word the model finds unlikely after its word before would be lifted
+    // to about the user's share and one it finds likely hardly at all. One pick of 评分 after 个 made 笑一个评分是
+    // as likely as 找一个评分是 (2026-12-23).
     const cyime::LearnedContext* learned_context = q.translator ? q.translator->learned_context() : nullptr;
     if (learned_context && learned_context->empty()) learned_context = nullptr;
     const string learned_before = learned_context ? q.translator->LearnedBefore(q.start) : string();
@@ -792,15 +796,13 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       double bonus = 0;
       if (!learned_context) return bonus;
       string before = learned_before;
-      int32_t prev = ::T9NgramModel::kUnseen;
       for (const auto& word : sentence.components()) {
         const int32_t id = word_id(word.text);
         if (const auto where = learned_context->At(before))
           bonus += cyime::LearnedContext::Bonus(
               where, word.text,
-              std::exp(id == ::T9NgramModel::kUnseen ? word.weight : ngram->LogProb(prev, id)));
+              std::exp(id == ::T9NgramModel::kUnseen ? word.weight : ngram->LogProb(::T9NgramModel::kUnseen, id)));
         before += word.text;
-        prev = id;
       }
       return bonus;
     };
