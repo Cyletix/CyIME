@@ -37,6 +37,25 @@ class XmlRegistryParseTest {
         assertTrue(!old.offlineTranslate)
     }
 
+    @Test
+    fun `候选提供者能力重启后还在并规范化旧值`() {
+        val json = """{"candidateProvider":{"debounceMs":200,"timeoutMs":4000,"maxCandidates":1,"learnSelected":true,"priority":5,"requiresNetwork":true}}"""
+        val caps = XmlManager.parsePluginsXmlContent(registryXml(json)).single().capabilities!!
+        val cap = caps.candidateProvider!!
+        assertEquals(200L, cap.debounceMs)
+        assertEquals(4_000L, cap.timeoutMs)
+        assertEquals(1, cap.maxCandidates)
+        assertTrue(cap.learnSelected)
+        assertEquals(5, cap.priority)
+        assertTrue(cap.requiresNetwork)
+        val oldCaps = XmlManager.parsePluginsXmlContent(registryXml("""{"candidateProvider":{}}""")).single().capabilities!!
+        val old = oldCaps.candidateProvider!!
+        assertEquals(250L, old.debounceMs)
+        assertEquals(4_000L, old.timeoutMs)
+        assertEquals(3, old.maxCandidates)
+        assertTrue(!old.learnSelected)
+    }
+
     /** 模拟 flushToDisk 实际写出的格式：capabilities 为 escapeXml 后的 JSON。 */
     private fun registryXml(capabilitiesNode: String?): String {
         val cap = capabilitiesNode?.let { "    <capabilities>$it</capabilities>\n" } ?: ""

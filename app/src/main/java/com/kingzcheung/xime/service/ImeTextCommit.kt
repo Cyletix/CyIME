@@ -341,11 +341,15 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
         val t9 = isT9Schema(engine.getCurrentSchema())
         val partial = if (t9) service.t9PartialSegments.joinToString("") { it.text } else ""
         val action = candidates.candidateActions.firstOrNull()
+        val asyncAction = action?.takeIf {
+            !asTyped && !t9 && input.isNotEmpty() && it.isPluginCandidate && !it.isAsyncLoading &&
+                !it.isPrivate && it.isAsyncCandidate
+        }
         val prefix = compositionCommitPrefix(asTyped, input, candidates.rawCommitPreedit(state.inputProfile, input), t9,
             usesMergedLetterKeys(state.inputProfile.layout), partial,
             englishDelivered = candidates.pendingEnglishText.isNotEmpty(),
             japanesePreview = service.japaneseInputController.conversionPreview()) {
-            if (action?.isPluginCandidate == true && !t9) action.commitText
+            if (action?.isPluginCandidate == true && !t9 && !action.isAsyncLoading) action.commitText
             else engine.conversionPreview().ifEmpty { input }
         }
         val text = prefix + literal
@@ -357,6 +361,7 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
         withContext(Dispatchers.Main) {
             InputCommandOwner.requireOwner().validate()
             if (result.accepted) {
+                asyncAction?.let { service.keyRouter.learnAsyncCandidate(it) }
                 service.updateUI()
                 service.maybeCollapseCandidatePage()
             }

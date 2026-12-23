@@ -1329,6 +1329,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     internal val sessionController = ImeSessionController(this)
 
+    /** 异步候选提供者（插件能力 candidate_provider）：候选栏加载占位/异步结果调度。 */
+    internal val asyncCandidates: AsyncCandidateCoordinator by lazy { AsyncCandidateCoordinator(this) }
+
     internal val schemaController = ImeSchemaController(this)
 
     /** 浮条下用实体键盘打字时，合并键布局换成同方案的 26 键方案（他 12-17）。 */
@@ -5842,7 +5845,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             wantsNumberPanel, rememberedKeyboardPage())
         synchronizeKeyboardInputSession()
 
-        // 先重置候选状态到初始值，避免前一 session 的残留状态影响新输入
+        // 先重置候选状态到初始值，避免前一 session 的残留状态影响新输入；旧异步候选请求一并作废。
+        asyncCandidates.cancelPending()
         candidateState.value = CandidateState()
 
         // 获取最近30秒的剪切板内容
@@ -6947,6 +6951,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         deleteDragGeneration++
         deleteDragActive.value = false
         newInputGeneration()
+        asyncCandidates.cancelPending()
         if (uiState.value.handwritingExpanded) uiState.value = uiState.value.copy(handwritingExpanded = false)
         if (uiState.value.voiceCollapsed) uiState.value = uiState.value.copy(voiceCollapsed = false)
         voicePillByUser = false

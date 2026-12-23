@@ -68,11 +68,13 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.outlined.HighlightOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
@@ -525,6 +527,8 @@ fun CandidateBar(
     )
     val previewPrefs = LocalKeyboardInputPreferences.current
     val chineseCandidates = state as? CandidateBarState.ChineseCandidates
+    val loadingCandidateIndices = chineseCandidates?.loadingCandidateIndices ?: emptySet()
+    val candidatePluginIds = chineseCandidates?.candidatePluginIds ?: emptyList()
     val existingPreedit = if (previewPrefs.showCodeInCandidateBar) {
         chineseCandidates?.let {
             it.preeditText.ifEmpty { it.inputText }
@@ -846,6 +850,8 @@ fun CandidateBar(
                     onNearEnd = callbacks.onCandidateStripNearEnd,
                     scrollKey = (state as? CandidateBarState.ChineseCandidates)?.let { it.inputText to it.candidates.firstOrNull() },
                     itemPadding = candidateItemPadding,
+                    loadingCandidateIndices = if (previewAssociations) emptySet() else loadingCandidateIndices,
+                    candidatePluginIds = if (previewAssociations) emptyList() else candidatePluginIds,
                 )
                 }
             } else if (state !is CandidateBarState.Idle) PullToExpandCandidates(pullExpands, { pullExpand?.invoke() },
@@ -899,6 +905,8 @@ fun CandidateBar(
                             commentFontFamily = commentFontFamily,
                             learned = state is CandidateBarState.ChineseCandidates && candidate in LocalLearnedCandidates.current,
                             correction = if (showComments && state is CandidateBarState.ChineseCandidates) LocalCorrectedCandidates.current[candidate].orEmpty() else "",
+                            asyncLoading = index in loadingCandidateIndices,
+                            providerPluginId = candidatePluginIds.getOrNull(index),
                             modifier = if (showDividers && index > 0) Modifier.candidateLeadingDivider(itemDividerColor,
                                 4.dp, candidateTextSize.sp) else Modifier,
                             horizontalPadding = candidateItemPadding,
@@ -1708,6 +1716,10 @@ fun CandidateItem(
     /** 比整条还宽的长候选缩小后的字号／两行，见 [CandidateFit]；平常为空。 */
     fit: CandidateFit? = null,
     allowSingleCharacterEdit: Boolean = false,
+    /** 异步候选正在加载：显示通用加载图标，不画文字、注释和标记。 */
+    asyncLoading: Boolean = false,
+    /** 插件提供的候选：右上角显示该插件 manifest 图标；null 为普通候选。 */
+    providerPluginId: String? = null,
 ) {
     // 登记位置给 Shift 拖动：从 Shift 拖到这里松手，按住 Shift 选它（释义模式上屏英文）。
     val dragSpace = LocalKeyDragSpace.current
@@ -1770,7 +1782,14 @@ fun CandidateItem(
         val lines = if (twoLineWidth != null) 2 else 1
         val highlight = if (index == 0) LocalSentenceCandidateHighlight.current else null
         val mode = candidatePrimaryMode(text, index, interactive, onSentenceSelection != null, highlight)
-        if (mode == CandidatePrimaryMode.PLAIN) {
+        val hasPluginBadge = !asyncLoading && providerPluginId != null
+        if (asyncLoading) {
+            val iconSize = with(LocalDensity.current) { candidateLoadingIconSize(fontSize).toDp() }
+            Box(Modifier.size(iconSize).testTag("candidate-async-loading")
+                .semantics { contentDescription = "加载中" }, contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.fillMaxSize(), color = foreground, strokeWidth = 1.8.dp)
+            }
+        } else if (mode == CandidatePrimaryMode.PLAIN) {
             // 手机字体缺字形的字（𰻝 biang 这类扩展区字）用内置补字字体画，见 ExtHanGlyphs；其余候选照旧走纯文字。
             if (ExtHanGlyphs.mayNeed(text)) Text(text = ExtHanGlyphs.styled(text), modifier = textModifier, color = foreground,
                 fontSize = textSize, maxLines = lines, fontFamily = candidateFontFamily, style = primaryStyle, overflow = TextOverflow.Ellipsis)
@@ -1800,8 +1819,20 @@ fun CandidateItem(
                 color = foreground, fontSize = textSize, maxLines = lines, fontFamily = candidateFontFamily,
                 style = primaryStyle, overflow = TextOverflow.Ellipsis)
         }
-        val followed = fit?.hideSecondary != true && (correction.isNotEmpty() || comment.isNotEmpty())
-        if (learned) {
+        val followed = !asyncLoading && fit?.hideSecondary != true && (correction.isNotEmpty() || comment.isNotEmpty())
+        if (hasPluginBadge) {
+            val badgeSize = candidatePluginBadgeSize(fontSize)
+            val badgeModifier = Modifier.align(Alignment.Top)
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(candidatePluginBadgeReservedPx(fontSize, horizontalPadding, followed), placeable.height) {
+                        placeable.place(learnedMarkGap(fontSize).roundToInt(), 0)
+                    }
+                }
+                .size(with(LocalDensity.current) { badgeSize.toDp() })
+                .testTag("candidate-plugin:$index")
+            Icon(Icons.Filled.Extension, contentDescription = "插件提供的候选", tint = accentColor, modifier = badgeModifier)
+        } else if (!asyncLoading && learned) {
             // 画在字的右边外面、空出一点，不压字（用户 11-27：不要跟这个词重叠；以前候选留白不够时往字里挪，压到字的右上角）。
             // 先用候选右边自己的留白，不够才把候选加宽一点，候选之间的距离尽量和没标记时一样（用户 11-19：编辑按钮太宽）。
             // 11-25 小铅笔缩到字高 0.3 像一道斜线，改成了实心小圆点；11-27 他要笔／点／关自己选，笔比原来大一点。
@@ -1875,6 +1906,25 @@ internal fun androidx.compose.ui.unit.Density.learnedMarkReservedPx(fontSize: an
 
 private const val LEARNED_DOT_RATIO = 0.18f
 private const val LEARNED_PEN_RATIO = 0.3f
+
+/** 异步加载占位的通用图标边长（跟候选字号走）。 */
+internal fun candidateLoadingIconSize(fontSize: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.unit.TextUnit =
+    (fontSize.value * 0.95f).sp
+
+/** 宿主给插件候选画的右上角标记边长（跟候选字号走）。 */
+internal fun candidatePluginBadgeSize(fontSize: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.unit.TextUnit =
+    (fontSize.value * 0.62f).sp
+
+/** 插件候选标记在字后多占的宽：和学习标记同一套留白，量宽度与绘制共用。 */
+internal fun androidx.compose.ui.unit.Density.candidatePluginBadgeReservedPx(
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    padding: androidx.compose.ui.unit.Dp,
+    followed: Boolean,
+): Int {
+    val advance = learnedMarkGap(fontSize) + candidatePluginBadgeSize(fontSize).toPx()
+    val extra = if (followed) advance else maxOf(0f, advance - padding.toPx())
+    return kotlin.math.ceil(extra - 0.01f).toInt().coerceAtLeast(0)
+}
 
 /** 候选上下的留白。 */
 private val CANDIDATE_ITEM_VERTICAL_PADDING = 2.dp
@@ -2799,6 +2849,8 @@ internal fun FixedCandidateStrip(
      * 露全它就滑到头了；一屏没排满时调 [onNearEnd] 接上后面的。
      */
     firstScreenOnly: Boolean = false,
+    loadingCandidateIndices: Set<Int> = emptySet(),
+    candidatePluginIds: List<String?> = emptyList(),
 ) {
     // 首尾长候选连同注释会试十多种换行排版，候选列表局部更新时复用这些结果。
     val measurer = rememberTextMeasurer(cacheSize = 32)
@@ -2871,20 +2923,32 @@ internal fun FixedCandidateStrip(
         val fullCorrectionScheme = LocalCorrectionFullScheme.current
         val twoLineHeight = LocalCandidateRowHeight.current - 4.dp
         val selectedWeight = LocalSelectedCandidateWeight.current
-        val window = remember(selectedWeight, twoLineHeight, viewport, all, candidates.size, shownComments, commentsAreGlosses, scrollable, focused, selectedIndex, fontSize, density, measurer, textWidths, inheritedTextStyle, showNumberLabels, itemSpacing, itemPadding, constraints.maxWidth, AppFonts.candidateFontFamily, AppFonts.commentFontFamily, localGap, learnedCandidates, learnedPen, correctedCandidates, fullCorrectionScheme, firstScreenOnly) {
+        val window = remember(selectedWeight, twoLineHeight, viewport, all, candidates.size, shownComments, commentsAreGlosses, scrollable, focused, selectedIndex, fontSize, density, measurer, textWidths, inheritedTextStyle, showNumberLabels, itemSpacing, itemPadding, constraints.maxWidth, AppFonts.candidateFontFamily, AppFonts.commentFontFamily, localGap, learnedCandidates, learnedPen, correctedCandidates, fullCorrectionScheme, firstScreenOnly, loadingCandidateIndices, candidatePluginIds) {
             fun weightAt(index: Int) = if (index == selectedIndex) selectedWeight else FontWeight.Normal
             val bodyWidths = HashMap<Int, Int>()
+            val loadingSizePx = with(density) { candidateLoadingIconSize(fontSize).toPx().roundToInt() }
             fun bodyWidth(index: Int): Int = bodyWidths.getOrPut(index) {
-                val numbered = index < candidates.size
-                val text = candidateNumberedText(all[index], index, showNumberLabels && numbered)
-                val primary = textWidths.of(text,
-                    candidatePrimaryTextStyle(fontSize, AppFonts.candidateFontFamily, weightAt(index)))
-                primary + with(density) { 2 * itemPadding.roundToPx() }
+                if (index < candidates.size && index in loadingCandidateIndices) {
+                    loadingSizePx + with(density) { 2 * itemPadding.roundToPx() }
+                } else {
+                    val numbered = index < candidates.size
+                    val text = candidateNumberedText(all[index], index, showNumberLabels && numbered)
+                    val primary = textWidths.of(text,
+                        candidatePrimaryTextStyle(fontSize, AppFonts.candidateFontFamily, weightAt(index)))
+                    primary + with(density) { 2 * itemPadding.roundToPx() }
+                }
             }
-            // 学习标记画在字后面，不往字里挪，量宽度时一样算上（[learnedMarkReservedPx]）。
-            fun markWidth(index: Int, followed: Boolean): Int =
-                if (index < candidates.size && all[index] in learnedCandidates)
-                    with(density) { learnedMarkReservedPx(fontSize, learnedPen, itemPadding, followed) } else 0
+            // 右上角标记（插件图标优先，否则学习标记）画在字后，不往字里挪，量宽度时一样算上。
+            fun markWidth(index: Int, followed: Boolean): Int {
+                if (index >= candidates.size || index in loadingCandidateIndices) return 0
+                return when {
+                    candidatePluginIds.getOrNull(index) != null ->
+                        with(density) { candidatePluginBadgeReservedPx(fontSize, itemPadding, followed) }
+                    all[index] in learnedCandidates ->
+                        with(density) { learnedMarkReservedPx(fontSize, learnedPen, itemPadding, followed) }
+                    else -> 0
+                }
+            }
             val fullWidths = HashMap<Int, Int>()
             fun widthAt(index: Int): Int = fullWidths.getOrPut(index) {
                 val secondaryText = candidateSecondaryText(shownComments.getOrElse(index) { "" },
@@ -3022,7 +3086,9 @@ internal fun FixedCandidateStrip(
                 selectionFill = itemDrawsFill,
                 onFocusedBounds = { focusedBounds = it; focusedOnScreen = true },
                 onFocusedGone = { focusedOnScreen = false },
-                firstScreenOnly = firstScreenOnly)
+                firstScreenOnly = firstScreenOnly,
+                loadingCandidateIndices = loadingCandidateIndices,
+                candidatePluginIds = candidatePluginIds)
             return@BoxWithConstraints
         }
         val showDividers = candidateDividersShown(itemSpacing, itemPadding)
@@ -3058,6 +3124,8 @@ internal fun FixedCandidateStrip(
                     onSentenceSelectionEnd = callbacks.onSentenceSelectionEnd.takeIf { index == 0 && !showNumberLabels },
                     learned = index < candidates.size && all[index] in learnedCandidates,
                     correction = if (index < candidates.size) correctedCandidates[all[index]].orEmpty() else "",
+                    asyncLoading = index < candidates.size && index in loadingCandidateIndices,
+                    providerPluginId = if (index < candidates.size) candidatePluginIds.getOrNull(index) else null,
                     selectionFill = itemDrawsFill, horizontalPadding = itemPadding, fit = window.fits[index])
                 }
             }
@@ -3087,6 +3155,8 @@ private fun ScrollableCandidateRow(
     onFocusedBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
     onFocusedGone: () -> Unit,
     firstScreenOnly: Boolean = false,
+    loadingCandidateIndices: Set<Int> = emptySet(),
+    candidatePluginIds: List<String?> = emptyList(),
 ) {
     val start = shown.first.takeUnless { shown.isEmpty() } ?: 0
     val showDividers = candidateDividersShown(itemSpacing, itemPadding)
@@ -3228,6 +3298,8 @@ private fun ScrollableCandidateRow(
                     onSentenceSelectionEnd = callbacks.onSentenceSelectionEnd.takeIf { index == 0 && !showNumberLabels },
                 learned = numbered && all[index] in LocalLearnedCandidates.current,
                 correction = if (numbered) corrections[all[index]].orEmpty() else "",
+                asyncLoading = numbered && index in loadingCandidateIndices,
+                providerPluginId = if (numbered) candidatePluginIds.getOrNull(index) else null,
                 selectionFill = selectionFill,
                 interactive = !hidden, horizontalPadding = itemPadding, fit = fits[index])
         }

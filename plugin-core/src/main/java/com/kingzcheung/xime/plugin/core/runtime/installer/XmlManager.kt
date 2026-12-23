@@ -164,6 +164,16 @@ class XmlManager(private val context: Application) {
             if (cap.candidateTransform) {
                 root["candidateTransform"] = true
             }
+            cap.candidateProvider?.let {
+                root["candidateProvider"] = mapOf(
+                    "debounceMs" to it.debounceMs,
+                    "timeoutMs" to it.timeoutMs,
+                    "maxCandidates" to it.maxCandidates,
+                    "learnSelected" to it.learnSelected,
+                    "priority" to it.priority,
+                    "requiresNetwork" to it.requiresNetwork,
+                )
+            }
             if (cap.quickSendRead) {
                 root["quickSendRead"] = true
             }
@@ -236,6 +246,16 @@ class XmlManager(private val context: Application) {
                     },
                     events = (root["events"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
                     candidateTransform = (root["candidateTransform"] as? Boolean) ?: false,
+                    candidateProvider = (root["candidateProvider"] as? Map<*, *>)?.let { m ->
+                        com.kingzcheung.xime.plugin.core.model.PluginCapabilities.CandidateProviderCapabilities.normalized(
+                            debounceMs = (m["debounceMs"] as? Number)?.toLong() ?: 250L,
+                            timeoutMs = (m["timeoutMs"] as? Number)?.toLong() ?: 4_000L,
+                            maxCandidates = (m["maxCandidates"] as? Number)?.toInt() ?: 3,
+                            learnSelected = (m["learnSelected"] as? Boolean) ?: false,
+                            priority = (m["priority"] as? Number)?.toInt() ?: 0,
+                            requiresNetwork = (m["requiresNetwork"] as? Boolean) ?: false,
+                        )
+                    },
                     quickSendRead = (root["quickSendRead"] as? Boolean) ?: false,
                     clipboardRead = (root["clipboardRead"] as? Boolean) ?: false,
                     contacts = (root["contacts"] as? Boolean) ?: false,

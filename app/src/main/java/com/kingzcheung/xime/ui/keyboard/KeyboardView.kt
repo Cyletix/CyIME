@@ -1949,6 +1949,24 @@ fun KeyboardView(
                         else barStrokeIndices?.map { cs.candidates[it] } ?: cs.candidates
                     val barComments = if (expandedBar) railExpanded.map { it.second.comment }
                         else barStrokeIndices?.map { cs.candidateComments.getOrElse(it) { "" } } ?: cs.candidateComments
+                    val sourceLoading = cs.candidates.indices.filterTo(HashSet()) { index ->
+                        cs.candidateActions.getOrNull(index)?.isAsyncLoading == true
+                    }
+                    val sourcePlugins = cs.candidates.indices.map { index ->
+                        cs.candidateActions.getOrNull(index)?.providerPluginId
+                    }
+                    val barLoading: Set<Int>
+                    val barPlugins: List<String?>
+                    when {
+                        expandedBar -> { barLoading = emptySet(); barPlugins = emptyList() }
+                        barStrokeIndices != null -> {
+                            barLoading = barStrokeIndices.mapIndexedNotNull { visible, source ->
+                                visible.takeIf { source in sourceLoading }
+                            }.toSet()
+                            barPlugins = barStrokeIndices.map { sourcePlugins.getOrNull(it) }
+                        }
+                        else -> { barLoading = sourceLoading; barPlugins = sourcePlugins }
+                    }
                     val (shownTexts, shownComments) = when {
                         glossSwap -> CandidateGlossary.swapped(barTexts, barComments)
                         glossChinese && auxCommentActive -> barTexts to com.kingzcheung.xime.rime.AuxCodeComments.annotate(barTexts, barComments)
@@ -1988,6 +2006,8 @@ fun KeyboardView(
                         hardwareHighlightIndex = hardwareCandidateHighlight,
                         associationHighlightIndex = cs.focusedT9AssociationIndex,
                         deletionRecovery = cs.isDeletionRecovery,
+                        loadingCandidateIndices = barLoading,
+                        candidatePluginIds = barPlugins,
                     )
                 }
             }

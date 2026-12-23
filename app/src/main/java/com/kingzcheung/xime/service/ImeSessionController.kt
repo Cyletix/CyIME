@@ -236,7 +236,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             byAnchor[null]?.filter { it.panelCommit }?.forEach { inj ->
                 mergedCands.add(inj.snapshot.text)
                 mergedComments.add(inj.snapshot.comment)
-                mergedActions.add(CandidateAction.plugin(inj.snapshot.text, true))
+                mergedActions.add(CandidateAction.plugin(inj.snapshot.text, true, inj.providerPluginId))
             }
             val t9KeepBarActions = service.t9PartialSegments.isEmpty() &&
                 t9FilteredTexts.size == bar.texts.size && baseCands.size == bar.actions.size
@@ -244,7 +244,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 byAnchor[idx]?.forEach { inj ->
                     mergedCands.add(inj.snapshot.text)
                     mergedComments.add(inj.snapshot.comment)
-                    mergedActions.add(CandidateAction.plugin(inj.snapshot.text, inj.panelCommit))
+                    mergedActions.add(CandidateAction.plugin(inj.snapshot.text, inj.panelCommit, inj.providerPluginId))
                 }
                 mergedCands.add(cand)
                 mergedComments.add(baseComments.getOrElse(idx) { "" })
@@ -253,7 +253,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             byAnchor[null]?.filterNot { it.panelCommit }?.forEach { inj ->
                 mergedCands.add(inj.snapshot.text)
                 mergedComments.add(inj.snapshot.comment)
-                mergedActions.add(CandidateAction.plugin(inj.snapshot.text, inj.panelCommit))
+                mergedActions.add(CandidateAction.plugin(inj.snapshot.text, inj.panelCommit, inj.providerPluginId))
             }
             // 九键滑行的备选（#214）：插在首选之后；已经分段上屏了一部分时不给（这一笔已不是整个组合）。
             if (service.t9PartialSegments.isEmpty() && mergedCands.isNotEmpty()) {
@@ -338,6 +338,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 service.endComposingInputBox()
             }
         }
+        service.asyncCandidates.onCandidatesUpdated()
     }
 
     /** 九键「下一项」换了高亮：输入框模式里的编码跟着换成高亮候选的拼音。 */
@@ -498,6 +499,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 service.endComposingInputBox()
             }
         }
+        service.asyncCandidates.onCandidatesUpdated()
     }
 
     private val schemaRefreshRevision = java.util.concurrent.atomic.AtomicLong()

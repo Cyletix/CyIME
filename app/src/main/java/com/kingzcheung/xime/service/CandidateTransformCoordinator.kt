@@ -44,6 +44,8 @@ data class T9CandidateInjection(
     val glideInput: String? = null,
     /** 插件面板候选：点了上屏到应用并关面板（见 [CandidateAction.panelCommit]）。 */
     val panelCommit: Boolean = false,
+    /** 提供该候选的插件 id（右上角显示插件图标）。 */
+    val providerPluginId: String? = null,
 )
 
 /**
@@ -73,6 +75,7 @@ internal class CandidateTransformCoordinator(private val service: XimeInputMetho
             engineCandidates: List<RimeCandidate>,
             maxCandidates: Int = LuaScriptRuntime.TRANSFORM_MAX_CANDIDATES,
             panelCommit: Boolean = false,
+            providerPluginId: String? = null,
         ): CandidateTransformResult? {
             val display = ArrayList<RimeCandidate>(items.size)
             val actions = ArrayList<CandidateAction>(items.size)
@@ -88,7 +91,7 @@ internal class CandidateTransformCoordinator(private val service: XimeInputMetho
                 } else {
                     val text = item.text?.takeIf { it.isNotEmpty() } ?: continue
                     display.add(RimeCandidate(text, item.comment ?: ""))
-                    actions.add(CandidateAction.plugin(text, panelCommit))
+                    actions.add(CandidateAction.plugin(text, panelCommit, providerPluginId))
                 }
             }
             if (display.isEmpty()) return null
@@ -224,7 +227,8 @@ internal class CandidateTransformCoordinator(private val service: XimeInputMetho
             }
             is CandidateTransformOutcome.Success -> {
                 failureCircuit.record(runtime, false)
-                val transformed = buildDisplay(outcome.items, engineCandidates, panelCommit = panel != null)
+                val transformed = buildDisplay(outcome.items, engineCandidates, panelCommit = panel != null,
+                    providerPluginId = pluginId)
                 logTransform("QWERTY", pluginId, inputText, "inject", transformed?.candidates?.size ?: 0)
                 transformed
             }
@@ -300,7 +304,7 @@ internal class CandidateTransformCoordinator(private val service: XimeInputMetho
                     val text = item.text?.takeIf { it.isNotEmpty() } ?: continue
                     injections.add(
                         T9CandidateInjection(lastEngineAnchor, PluginCandidateSnapshot(text, item.comment ?: ""),
-                            panelCommit = panel != null)
+                            panelCommit = panel != null, providerPluginId = pluginId)
                     )
                 }
                 logTransform("T9", pluginId, result.inputText, "inject", injections.size)

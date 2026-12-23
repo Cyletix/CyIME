@@ -8,6 +8,7 @@ import com.kingzcheung.xime.keyboard.OverlayRoute
 import com.kingzcheung.xime.rime.RimeCandidate
 import com.kingzcheung.xime.rime.resolveRimeCandidateIndex
 import com.kingzcheung.xime.settings.DoublePinyinSchemes
+import com.kingzcheung.xime.settings.IncognitoState
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState
 import com.kingzcheung.xime.ui.keyboard.isT9Schema
@@ -3900,6 +3901,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         } else {
             null
         }
+        // 异步候选还在加载：占位项点了/数字选了都不上屏，也不触发引擎选词。
+        if (pendingAction?.isAsyncLoading == true) return
         val isT9 = isT9Schema(service.uiState.value.currentSchemaId)
         val glideInput = pendingAction?.glideInput
         if (glideInput != null && isT9) {
@@ -3917,17 +3920,29 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     commitPanelCandidate(pendingAction.commitText, isT9)
                     return
                 }
-                if (pendingAction.isPrivate) commitPrivateText(pendingAction.commitText, isT9Schema(service.uiState.value.currentSchemaId))
-                else {
-                    // 英文单词方案的改正词（ImeSessionController.scheduleWordsFixes）也跟「选词后自动加空格」、出下一词。
-                    val text = pendingAction.commitText
-                    val autoSpace = !isT9 && wordsAutoSpaceAfter(text)
-                    commitSelectedText(if (autoSpace) "$text " else text)
-                    if (autoSpace) {
-                        englishAutoSpace.arm(text)
-                        withEditor { requestWordsSchemeNextWords() }
-                    }
+                if (pendingAction.isPrivate) {
+                    commitPrivateText(pendingAction.commitText, isT9Schema(service.uiState.value.currentSchemaId))
+                    return
                 }
+                if (isT9) {
+                    if (pendingAction.isAsyncCandidate) {
+                        // 九键异步提供者候选：按九键会话清（数字缓冲和 partial 累积都清掉），不记调频。
+                        val delivered = commitPreparedText(pendingAction.commitText, t9 = true)
+                        if (delivered.accepted) learnAsyncCandidate(pendingAction)
+                    } else {
+                        commitSelectedText(pendingAction.commitText)
+                    }
+                    return
+                }
+                // 英文单词方案的改正词（ImeSessionController.scheduleWordsFixes）也跟「选词后自动加空格」、出下一词。
+                val text = pendingAction.commitText
+                val autoSpace = wordsAutoSpaceAfter(text)
+                val delivered = commitSelectedText(if (autoSpace) "$text " else text)
+                if (autoSpace) {
+                    englishAutoSpace.arm(text)
+                    withEditor { requestWordsSchemeNextWords() }
+                }
+                if (delivered.accepted) learnAsyncCandidate(pendingAction)
                 return
             }
         }
@@ -4066,10 +4081,26 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
      * 插件候选直接上屏（所见即所得）：不经引擎 select/commit。
      * 先上屏并清空候选状态（与 enter 提交分支同序），再清引擎组合态。
      */
-    internal suspend fun commitSelectedText(text: String) {
+    internal suspend fun commitSelectedText(text: String): TextCommitResult =
         deliverCandidateCommit(PendingCandidateCommit(
             InputCommandOwner.requireOwner(), text, false
         ))
+
+    /**
+     * 选中的异步候选按原编码/方案补记进用户词库（仅插件声明 `learn_selected` 时带回字段）：
+     * 排在当前上屏命令之后、下一键之前，不打断上屏；失败只记日志。密码/无痕/内部输入框不学习。
+     */
+    internal fun learnAsyncCandidate(action: CandidateAction) {
+        val schema = action.asyncLearnSchema?.takeIf { it.isNotBlank() } ?: return
+        val code = action.asyncLearnCode?.takeIf { it.isNotBlank() } ?: return
+        val text = action.commitText.takeIf { it.isNotBlank() } ?: return
+        if (IncognitoState.active || service.isSecretEditor() || service.uiState.value.inputTarget.isInternal) return
+        postRimeJob("async_candidate_learn") {
+            if (IncognitoState.active || service.isSecretEditor() || service.uiState.value.inputTarget.isInternal) return@postRimeJob
+            if (!service.rimeEngine.learnWord(schema, code, text)) {
+                FileLogger.w("AsyncCandidates", "learn selected candidate failed")
+            }
+        }
     }
 
     /**
@@ -4472,6 +4503,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 }
                 if (displayIndex < 0) return@postRimeJob
                 if (!snapshot.isComposing && snapshot.inputText.isEmpty()) return@postRimeJob
+                if (snapshot.candidateActions.getOrNull(displayIndex)?.isAsyncLoading == true) return@postRimeJob
                 val target = snapshot.forgetTarget(displayIndex, global = false)
                 if (target == null) {
                     showForgetResult(snapshot.candidates.getOrNull(displayIndex).orEmpty(), -1)
@@ -4517,6 +4549,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
     private fun forgetCandidate(index: Int, global: Boolean) {
         val snapshot = service.candidateState.value
+        if (!global && snapshot.candidateActions.getOrNull(index)?.isAsyncLoading == true) return
         val target = snapshot.forgetTarget(index, global)
         if (target == null) {
             showForgetResult(snapshot.candidates.getOrNull(index).orEmpty(), -1)

@@ -19,14 +19,36 @@ data class CandidateAction(
     val glideInput: String? = null,
     /** 插件面板候选（[CandidateTransformCoordinator] 在插件面板里打字时给的）：点了上屏到应用并关面板，不进面板输入框。 */
     val panelCommit: Boolean = false,
+    /** 异步候选请求中的占位项：点了/数字选词都不上屏，也不学习；只用于候选栏显示加载提示。 */
+    val isAsyncLoading: Boolean = false,
+    /** 异步候选提供者返回的候选项：选中后直接上屏（可选按当次编码记进用户词库）。 */
+    val isAsyncCandidate: Boolean = false,
+    /** 宿主按插件能力 `learn_selected` 决定是否带回：方案 id 与当时按键的原样编码。 */
+    val asyncLearnSchema: String? = null,
+    val asyncLearnCode: String? = null,
+    /** 插件提供的候选：来源插件 id，候选栏右上角显示该插件 manifest 的图标。 */
+    val providerPluginId: String? = null,
 ) {
     val isPluginCandidate: Boolean get() = engineIndex < 0
 
     companion object {
         fun engine(index: Int) = CandidateAction(engineIndex = index, commitText = "")
-        fun plugin(text: String, panelCommit: Boolean = false) =
-            CandidateAction(engineIndex = -1, commitText = text, panelCommit = panelCommit)
+        fun plugin(text: String, panelCommit: Boolean = false, providerPluginId: String? = null) =
+            CandidateAction(engineIndex = -1, commitText = text, panelCommit = panelCommit,
+                providerPluginId = providerPluginId?.takeIf { it.isNotBlank() })
         fun contact(text: String) = CandidateAction(engineIndex = -1, commitText = text, isPrivate = true)
         fun glide(text: String, input: String) = CandidateAction(engineIndex = -1, commitText = text, glideInput = input)
+        fun asyncLoading() = CandidateAction(engineIndex = -1, commitText = "", isAsyncLoading = true)
+        fun async(
+            text: String,
+            learnSchema: String? = null,
+            learnCode: String? = null,
+            providerPluginId: String? = null,
+        ) = CandidateAction(
+            engineIndex = -1, commitText = text, isAsyncCandidate = true,
+            asyncLearnSchema = learnSchema?.takeIf { it.isNotBlank() },
+            asyncLearnCode = learnCode?.takeIf { it.isNotBlank() },
+            providerPluginId = providerPluginId?.takeIf { it.isNotBlank() },
+        )
     }
 }

@@ -71,6 +71,15 @@ package com.kingzcheung.xime.plugin.core.lua.sdk
  *   键和编码都是当前布局和引擎的（九键/14 键/双拼/合并键/自建布局都能用），插件只看候选。
  *   用途：拆字（面板里打「日非」的读音，候选栏直接给「暃」）。
  *
+ * ### 异步候选提供者（可选，manifest 声明 `capabilities.candidate_provider` 才调用）
+ * - `provideCandidates(request)` -> { candidates: { { text: string, comment?: string }, ... } } 或 nil
+ *   `request`: { input_text, preedit, reading, schema_id, language, scheme, layout, layout_kind, mode }
+ *   `reading` 是宿主可还原的读音提示（拼音引擎为规范全拼；其他方案可能为空）。
+ *   - 宿主在打字停顿（manifest 的 debounce_ms）后调用；调用在插件专用线程，不在主线程/按键线程，可做网络 IO
+ *   - 密码框、无痕、终端、内部输入框和工具面板输入不会发起请求
+ *   - 返回 nil/空 = 无结果；宿主负责加载占位、超时、取消、版本校验、去重和插入候选栏
+ *   - 候选数量/文本长度由宿主校验截断；选中后是否按当次编码学习由 manifest `learn_selected` 控制
+ *
  * ### 快捷发送只读（可选，manifest 声明 `capabilities.quick_send_read: true` 才注入）
  * - `host.quickSend.list()` -> { { id, text, code, timestamp, isPinned }, ... }
  *   快捷发送条目（宿主 Room 的 isQuickSend 子集，内存缓存同步读取，timestamp 降序，
@@ -117,7 +126,7 @@ package com.kingzcheung.xime.plugin.core.lua.sdk
 object LuaPluginContract {
 
     /** SDK 版本（宿主注入的 host.sdkVersion）。插件 manifest 可声明 `sdkVersion` 声明所需 SDK 版本。 */
-    const val SDK_VERSION = "0.3.0"
+    const val SDK_VERSION = "0.4.0"
 
     // ---- 宿主注入的全局对象 ----
     const val GLOBAL_HOST = "host"
@@ -131,6 +140,9 @@ object LuaPluginContract {
 
     // ---- 候选词变换（可选：manifest capabilities.candidate_transform 声明后才调用） ----
     const val FN_TRANSFORM_CANDIDATES = "transformCandidates"
+
+    // ---- 异步候选提供者（可选：manifest capabilities.candidate_provider 声明后才调用） ----
+    const val FN_PROVIDE_CANDIDATES = "provideCandidates"
 
     // ---- emoji ----
     const val FN_GET_CATEGORIES = "getCategories"

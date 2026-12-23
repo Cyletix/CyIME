@@ -151,3 +151,14 @@ plugins:
     downloadUrl:
     - url: https://raw.githubusercontent.com/Cyletix/CyIME/main/store/plugins/packages/transcribe-0.1.1.xipk
       sha256: ee770764feb0e5146bdff3d8480d6cad0ca298c82398f3acc323c0f26f07011f
+- id: com.kingzcheung.xime.plugin.cloud_candidates
+  name: 云候选
+  description: 打全拼停一下，在候选栏第二位给出百度或谷歌的云端新词、人名候选（不用密钥）。在设置里选来源；密码框、无痕、终端和面板不发送。
+  pluginType: candidate_provider
+  appVersion: '>=1.16.13'
+  currentVersion: 0.1.1
+  versions:
+  - version: 0.1.1
+    downloadUrl:
+    - url: https://raw.githubusercontent.com/Cyletix/CyIME/main/store/plugins/packages/cloud-candidates-0.1.1.xipk
+      sha256: a078e691000f6b5b295b506ff14233d86911d3509cb7d3bdf92776652ee1eec0
