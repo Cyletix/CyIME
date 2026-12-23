@@ -12,6 +12,9 @@ package com.kingzcheung.xime.service
  * - 超了预算、但算完时没有键在排队（人真停下来在看候选），谁也没等，不算慢（12-22）：以前这样也算，慢一些的手机上
  *   长句的补算常被停掉，14 键、双拼长句就只剩没整理的首选。公开对话 10820 句（云端主机引擎）按补算耗时放慢 1.5 倍
  *   套以前的规则，14 键首选对 78.5% → 70.7%、双拼 81.6% → 76.8%（平板实测的长句补算在 102～128 ms）。
+ * - 有键在等的，按它真等了多久算（12-23）：空格一按下就开始补算，抬手时已经算了一截，真等的只有剩下那点。以前按整段算，
+ *   补算 120 ms 的手机上连着两次「打完马上按空格」，这么长的句子就五分钟不再整理，空格上屏的又是没整理的那句
+ *   （模拟器 51200461461、51207895573）。
  *
  * 只在主线程调用。时间都是 uptime 毫秒。
  */
@@ -60,11 +63,12 @@ internal class OmissionPause(
 
     /**
      * 补算实际耗时（只算引擎里的时间，不含排队）。没超预算就把这一档连续超时的次数清掉。
-     * [blocked]：算完时有键（字母、退格、空格……）排在它后面等着。超了预算但没人等的，这一档的记录不动。
+     * [waitedMs]：算完时排在它后面的键（字母、退格、空格……）等了多久，没有就是 0。超了预算、但没人等到预算那么久的，
+     * 这一档的记录不动。
      */
-    fun onRefined(length: Int, elapsedMs: Long, now: Long, blocked: Boolean = true) {
+    fun onRefined(length: Int, elapsedMs: Long, now: Long, waitedMs: Long = elapsedMs) {
         val bucket = bucket(length)
-        if (elapsedMs > budgetMs && !blocked) return
+        if (elapsedMs > budgetMs && waitedMs <= budgetMs) return
         if (elapsedMs > budgetMs) {
             if (slowCount[bucket] < slowRuns) slowCount[bucket]++
             slowAt[bucket] = now

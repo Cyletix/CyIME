@@ -59,6 +59,7 @@ public final class RimeEngine {
     public native int nativeT9RefinementState();
     public native boolean nativeRefineT9Sentences();
     public native boolean nativeRefineOmission();
+    public native boolean nativeRefineWords();
     public native String nativeT9ScoringStatus();
     public native String nativeGetInput();
     public native boolean nativeSetInput(String input);

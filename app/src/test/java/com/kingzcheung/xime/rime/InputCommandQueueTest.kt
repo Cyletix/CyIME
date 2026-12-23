@@ -48,6 +48,24 @@ class InputCommandQueueTest {
         } finally { queue.close() }
     }
 
+    /** 停顿整理用它看按键真等了多久：从最早排着的那个算起，都做完了是 0。 */
+    @Test fun waitedMillisCountsFromTheOldestPendingAction() = runBlocking {
+        val clock = java.util.concurrent.atomic.AtomicLong(5_000_000_000L)
+        val queue = InputCommandQueue(this, Dispatchers.Default, nanoTime = { clock.get() })
+        val release = CompletableDeferred<Unit>()
+        try {
+            assertEquals(0L, queue.waitedMillis)
+            queue.submit { release.await() }
+            clock.addAndGet(70_000_000L)
+            queue.submit { }
+            clock.addAndGet(10_000_000L)
+            assertEquals(80L, queue.waitedMillis)
+            release.complete(Unit)
+            awaitIdle(queue)
+            assertEquals(0L, queue.waitedMillis)
+        } finally { queue.close() }
+    }
+
     @Test fun rapidYouNeverDropsQueuedLetters() = runBlocking {
         val queue = InputCommandQueue(this, Dispatchers.Default)
         val typed = StringBuilder()

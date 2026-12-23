@@ -33,8 +33,8 @@ class InputCommandQueue(
     private val pending = java.util.concurrent.atomic.AtomicInteger()
     val hasPendingCommands: Boolean get() = pending.get() != 0
     @Volatile private var pendingSince = 0L
-    /** 从空着到现在一直有动作没做完，有多久了；空着是 null。 */
-    val pendingForMillis: Long? get() = if (hasPendingCommands) (nanoTime() - pendingSince) / 1_000_000 else null
+    /** 最早排进来、还没做完的那一个等了多少毫秒；没有就是 0。 */
+    val waitedMillis: Long get() = if (hasPendingCommands) (nanoTime() - pendingSince) / 1_000_000 else 0L
 
     private suspend fun <T> measured(enqueued: Long, kind: String, meter: LongArray, block: suspend () -> T): T {
         val started = nanoTime()
@@ -94,7 +94,8 @@ class InputCommandQueue(
     }
 
     private fun enqueue(turn: CompletableDeferred<Unit>, job: Job, kind: String) {
-        if (pending.getAndIncrement() == 0) pendingSince = nanoTime()
+        if (pending.get() == 0) pendingSince = nanoTime()
+        pending.incrementAndGet()
         runCatching { onQueued(kind) }
         job.invokeOnCompletion { pending.decrementAndGet() }
         if (!jobs.trySend(Entry(turn, job)).isSuccess) job.cancel()

@@ -201,6 +201,67 @@ class SpaceAfterTypingImeTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** 先选前半句：键序、点哪个、剩下的首选该是什么（装了整句模型时；云端主机引擎上选完再停一下才对的几句）。 */
+    private val picks = mapOf(
+        "rime_ice" to listOf(Triple("haichagecanguan", "还差个", "餐馆"), Triple("dengwotanwanxiangmu", "等我", "谈完项目"),
+            Triple("canguanzhoubianyounaxiejingdiana", "餐馆", "周边有哪些景点啊")),
+        "pinyin_14jian" to listOf(Triple("dengwotanwanxiangmu", "等我", "谈完项目"),
+            Triple("canguanzhoubianyounaxiejingdiana", "餐馆", "周边有哪些景点啊")),
+    )
+
+    /** 只有完整版的词组模型分得清的句子：精简模型读「等我」后面仍是「贪玩项目」（模拟器 51192264155）。 */
+    private val fullModelOnly = setOf("dengwotanwanxiangmu")
+
+    /** 选好前半句以后，剩下的部分也接着选好的字整理，而且不等打字的停顿。 */
+    @Test fun theRestAfterAPickIsRefinedToo(): Unit = withKeyboard { context ->
+        val full = java.io.File(context.filesDir, "rime/t9_ngram.lm").length() > 100_000_000L
+        val failures = ArrayList<String>()
+        var picked = 0; var changed = 0
+        for ((schema, inputs) in picks) {
+            switchTo(schema)
+            for ((letters, first, rest) in inputs) {
+                val keys = letters.map { letter ->
+                    if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
+                repeat(2) { round ->   // 第一遍让模型热起来，不算
+                    rule.runOnUiThread { editor.setText("") }
+                    drain()
+                    keys.forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(300) }
+                    SystemClock.sleep(1500); drain()
+                    val index = service.candidateState.value.candidates.indexOf(first)
+                    if (index < 0) Log.i(TAG, "$schema $letters pick=$first absent in ${service.candidateState.value.candidates}")
+                    else {
+                        val before = service.candidateState.value.engineRevision
+                        val at = SystemClock.uptimeMillis()
+                        rule.runOnUiThread { service.keyRouter.selectCandidate(index) }
+                        val limit = at + 5000
+                        while (service.candidateState.value.engineRevision == before && SystemClock.uptimeMillis() < limit) SystemClock.sleep(2)
+                        val now = service.candidateState.value
+                        while (service.candidateState.value.engineRevision == now.engineRevision && SystemClock.uptimeMillis() < limit) SystemClock.sleep(2)
+                        val refined = service.candidateState.value
+                        val millis = SystemClock.uptimeMillis() - at
+                        Log.i(TAG, "$schema $letters round=$round pick=$first now=${now.candidates.firstOrNull()} " +
+                            "refined=${refined.candidates.firstOrNull()} ms=$millis scoring=${service.rimeEngine.t9ScoringStatus()}")
+                        if (round == 1) {
+                            picked++
+                            if (refined.candidates.firstOrNull() != now.candidates.firstOrNull()) changed++
+                            if (refined.candidates.firstOrNull() != rest && (full || letters !in fullModelOnly))
+                                failures.add("$schema 选了「$first」，剩下的首选是「${refined.candidates.firstOrNull()}」，该是「$rest」")
+                        }
+                    }
+                    service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
+                }
+            }
+        }
+        val scoring = service.rimeEngine.t9ScoringStatus()
+        Log.i(TAG, "RESULT picked=$picked changedByRefining=$changed failed=${failures.size} scoring=$scoring $failures")
+        assertTrue("前半句都不在候选栏上", picked > 0)
+        // 没带整句模型的包没有东西可整理。
+        if ("sentence=ready" in scoring.toString()) {
+            assertTrue(failures.joinToString("\n"), failures.isEmpty())
+            assertTrue("选完以后没有整理过", changed > 0)
+        }
+    }
+
     private fun press(service: XimeInputMethodService, schema: String, key: String) {
         if (schema != "t9_pinyin") return checkNotNull(service.keyboardCallbacks).onKeyPress(key, false)
         val field = service.keyboardViewModel.javaClass.getDeclaredField("retainedT9Controller").apply { isAccessible = true }
