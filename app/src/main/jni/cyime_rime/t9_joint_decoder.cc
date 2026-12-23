@@ -509,6 +509,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     vector<std::pair<size_t, double>> order;
     for (size_t i = 0; i < listed; ++i)
       order.emplace_back(i, paths[i].sentence.entry().weight + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
+    bool rerank_displaced = false;
     if (apply && kv) {
       size_t winner_j = 0;
       double best_gain = o.t9_sentence_margin_;
@@ -524,7 +525,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         }
       }
       const double top_anchor = order[0].second;
-      if (winner_j > 0) order[indices[winner_j]].second = top_anchor + 1e-3;
+      if (winner_j > 0) {
+        order[indices[winner_j]].second = top_anchor + 1e-3;
+        rerank_displaced = true;
+      }
       if (o.t9_sentence_reorder_all_ && indices.size() > 2) {
         // Order remaining kv-eligible sentence candidates by combined (dec + w * kv) strictly below top_anchor
         vector<std::pair<double, size_t>> rest;
@@ -547,6 +551,22 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (x.sentence.text() != y.sentence.text()) return x.sentence.text() < y.sentence.text();
       return x.sentence.code() < y.sentence.code();
     });
+    // When pause reranking replaces the sentence that led while typing (paths[0]), keep that displaced
+    // pre-pause #1 right behind the new winner so it never flashes and vanishes from the candidate bar
+    // (2026-12-23: T9 946585426583 showed 音律联觉 at #1 while typing, then pause rerank promoted
+    // 辛苦坚决 and far_behind dropped 音律联觉 completely).
+    if (rerank_displaced && order.size() > 1 && order.front().first != 0) {
+      auto it = std::find_if(order.begin() + 1, order.end(),
+                             [](const std::pair<size_t, double>& item) { return item.first == 0; });
+      if (it != order.end()) {
+        auto kept_prev = *it;
+        if (order.size() > 2 && it != order.begin() + 1) {
+          kept_prev.second = std::min(order.front().second - 5e-4, std::max(kept_prev.second, order[1].second + 1e-4));
+        }
+        order.erase(it);
+        order.insert(order.begin() + 1, kept_prev);
+      }
+    }
     // The letter layouts choose among the sentences later (T9RescoreSentences) and take only the first of these.
     if (searching && !o.t9_joint_)
       std::stable_partition(order.begin(), order.end(), [&](const auto& item) { return paths[item.first].searched; });
@@ -638,7 +658,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       const auto& item = order[position];
       const auto& path = paths[item.first];
       bool extra = false;
-      const bool kept_vowel = position == demoted || path.displaced;
+      const bool kept_vowel = position == demoted || path.displaced || (rerank_displaced && item.first == 0);
       // t9/display_sentences: whole-input sentences shown before the dictionary words
       // (1 = the best sentence, then shorter words, as stock Rime; 0 = all decoded).
       // When a sentence ending in a particle (吗, 呢, 吧…) is among the first three, one more sentence is
