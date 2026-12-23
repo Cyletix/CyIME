@@ -1782,8 +1782,9 @@ class CandidatePolicy : public Filter {
 #endif
   }
   // The first word typed after the previous message of an empty box (PreviousMessage.kt) is chosen by that message too,
-  // as one after a comma (below). Host comparisons only: CYIME_WORD_AFTER_MESSAGE=0 leaves it as before 2026-12-24,
-  // CYIME_WORD_AFTER_MESSAGE_NINE=0 on nine keys only, CYIME_WORD_AFTER_MESSAGE_MARGIN adds to the first word's margin.
+  // as one after a comma (below), nine keys included, and the first word keeps ln 0.5 more (kAfterMessageMargin). Host
+  // comparisons only: CYIME_WORD_AFTER_MESSAGE=0 leaves it as before 2026-12-24, CYIME_WORD_AFTER_MESSAGE_NINE=0 on nine
+  // keys only, CYIME_WORD_AFTER_MESSAGE_MARGIN for kAfterMessageMargin.
   static bool WordsAfterMessage(bool nine) {
 #if defined(CYIME_T9_WORK_COUNTERS)
     static const bool on = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE"); return !v || *v != '0'; }();
@@ -1794,12 +1795,17 @@ class CandidatePolicy : public Filter {
     return true;
 #endif
   }
+  // First word typed after a message, `tune` half of the KdConv/CrossWOZ turns (each word at most 12 times, 2929, 34 MB
+  // model), right first / made right / made wrong with 0, 0.5, 1: nine keys 1950 160 45, 1934 130 31, 1921 107 21; 14 keys
+  // 2070 111 24, 2062 93 14, 2041 67 9; full pinyin 2296 82 12, 2285 65 6, 2271 47 2 (before: 1835, 1983, 2226). Half the
+  // common words lost (知道 → 直到, 不是 → 你是) for a few less gained.
+  static constexpr double kAfterMessageMargin = 0.5;
   static double AfterMessageMargin() {
 #if defined(CYIME_T9_WORK_COUNTERS)
-    static const double margin = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_MARGIN"); return v ? std::atof(v) : 0.0; }();
+    static const double margin = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_MARGIN"); return v ? std::atof(v) : kAfterMessageMargin; }();
     return margin;
 #else
-    return 0.0;
+    return kAfterMessageMargin;
 #endif
   }
   // One word at a time (没有 | 一遍, 昨晚 | 刷): the sentence model weighs whole sentences, and a word on its own came
@@ -1828,8 +1834,8 @@ class CandidatePolicy : public Filter {
     // the model makes the rest of the clause before (「你好，」 帮 -> 棒). Not nine keys: better on the half it was
     // tuned on, not on the other. First words after a mark, CrossWOZ, the half not tuned on, 34 MB model, host engine
     // (2026-12-24), first choice right of 1789: 14 keys 1637 -> 1656, full pinyin and Xiaohe 1649 -> 1671; each word
-    // counted at most 12 times, 2362: 1926 -> 1948, 2041 -> 2059, 2041 -> 2058. Not after the previous message, not
-    // measured.
+    // counted at most 12 times, 2362: 1926 -> 1948, 2041 -> 2059, 2041 -> 2058. After the previous message of an empty
+    // box too, on nine keys as well (WordsAfterMessage above).
     auto run = left.end();
     for (size_t n = 0; n < 16 && run != left.begin() + 1; ++n) {
       auto at = run;
