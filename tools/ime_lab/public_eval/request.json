@@ -1,55 +1,33 @@
 {
  "half": "final",
- "learn": 900,
- "shards": 1,
- "schemas": "rime_ice,pinyin_14jian,t9_pinyin",
- "pairs": [
-  [
-   "word",
-   "text"
-  ],
-  [
-   "mixed-old",
-   "mixed-new"
-  ]
- ],
+ "every": 1,
+ "shards": 10,
+ "list": 6,
+ "cases": "context-cases.tsv",
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "dump": true,
  "runs": [
   {
-   "tag": "word",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_LEARNED_TEXT": "0"
-   },
+   "tag": "now34",
+   "ref": "e4d34af9438ad6091ad1279f63a7ce755d4256f2",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "text",
+   "tag": "new34",
    "ref": "HEAD",
-   "env": {
-    "CYIME_LEARNED_TEXT": "1"
-   },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "mixed-old",
-   "ref": "2d06db2932e3a4e1548c4acf3ba82b25d699687d",
-   "mixed": true,
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
+   "tag": "now17",
+   "ref": "e4d34af9438ad6091ad1279f63a7ce755d4256f2"
   },
   {
-   "tag": "mixed-new",
-   "ref": "HEAD",
-   "mixed": true,
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
+   "tag": "new17",
+   "ref": "HEAD"
   }
  ]
 }
-

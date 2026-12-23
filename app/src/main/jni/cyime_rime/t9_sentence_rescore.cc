@@ -790,48 +790,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       }
       return bonus;
     };
-    // 试验：按文字算，不按这一句从哪几个词拼出来算（CYIME_LEARNED_TEXT=1，只在主机评测版用）。
-    static const bool by_text = [] { const char* v = std::getenv("CYIME_LEARNED_TEXT"); return v && *v == '1'; }();
-    std::unordered_map<string, double> context_bonuses;
-    auto text_bonus = [&](const string& text) {
-      if (!learned_context) return 0.0;
-      const auto known = context_bonuses.find(text);
-      if (known != context_bonuses.end()) return known->second;
-      vector<size_t> at;
-      for (size_t i = 0; i <= text.size(); ++i)
-        if (i == text.size() || (static_cast<unsigned char>(text[i]) & 0xC0) != 0x80) at.push_back(i);
-      vector<double> best(at.size(), 0.0);  // up to each character, over the words typed at the places before it
-      for (size_t from = 0; from + 1 < at.size(); ++from) {
-        best[from + 1] = std::max(best[from + 1], best[from]);
-        const auto where = learned_context->At(learned_before + text.substr(0, at[from]));
-        for (const auto* place : {where.one, where.two}) {
-          if (!place) continue;
-          for (const auto& typed : place->words) {
-            const string& word = typed.first;
-            if (text.compare(at[from], word.size(), word) != 0) continue;
-            const auto to = std::lower_bound(at.begin(), at.end(), at[from] + word.size());
-            if (to == at.end() || *to != at[from] + word.size()) continue;
-            const int32_t id = word_id(word);
-            double p = 0;
-            if (id != ::T9NgramModel::kUnseen) {
-              p = ngram->LogProb(::T9NgramModel::kUnseen, id);
-            }
-            else {
-              vector<int32_t> parts;
-              int32_t last2, last;
-              ngram->Decompose(word, &parts);
-              p = ngram->Chain(::T9NgramModel::kUnseen, ::T9NgramModel::kUnseen, false, false, parts, &last2, &last);
-            }
-            double& here = best[static_cast<size_t>(to - at.begin())];
-            here = std::max(here, best[from] + cyime::LearnedContext::Bonus(where, word, std::exp(p)));
-          }
-        }
-      }
-      return context_bonuses[text] = best.back();
-    };
     auto total = [&](const Sentence& sentence) {
       return score(sentence) + rime_weight * sentence.weight() - near_penalty * near_words(sentence) +
-             learned_share * learned_bonus(sentence) + (by_text ? text_bonus(sentence.text()) : context_bonus(sentence));
+             learned_share * learned_bonus(sentence) + context_bonus(sentence);
     };
     deque<an<Sentence>> pool;
     for (const auto& sentence : *sentences)
