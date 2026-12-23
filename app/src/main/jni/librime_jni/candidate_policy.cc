@@ -1797,8 +1797,9 @@ class CandidatePolicy : public Filter {
     }
     const bool numeric = context->input().find_first_not_of("23456789' ") == string::npos;
     const bool after_mark = run == left.end();
+    const size_t last = left.find_last_not_of(' ');
     if (after_mark && (!WordsAfterMark() || numeric || left.back() == kPreviousMessageEnd ||
-                       std::isalnum(static_cast<unsigned char>(left.back())) ||  // 走了3 | 公里: no new clause
+                       std::isalnum(static_cast<unsigned char>(left[last])) ||  // 走了3 | 公里: no new clause
                        cyime::HanBefore(left, 17).empty())) return {};
     constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
     constexpr size_t kRead = 24, kWords = 12, kCharacters = 3;
@@ -1813,6 +1814,8 @@ class CandidatePolicy : public Filter {
         : run == left.begin() + 1 ? unseen : model.Bos();
     vector<string> words;
     vector<double> values, picks, typed;
+    constexpr double kByHand = 0.5;
+    bool by_hand = false;  // a line of several words put together by hand here before
     size_t characters = 0;
     const Language* language = nullptr;
     menu->Prepare(kRead);
@@ -1873,19 +1876,23 @@ class CandidatePolicy : public Filter {
         // 周边 + 有, put together by hand before: the second word was typed after the first.
         const auto* learned = UserDictionary::LearnedContextOf(language->name());
         string text = left.substr(1);
+        bool every = learned != nullptr;
         for (const auto& part : sentence->components()) {
+          every = every && cyime::LearnedContext::Amount(learned->At(text).one, part.text) >= kByHand;
           if (learned) typed.back() += learned->Bonus(text, part.text, std::exp(model.LogProb(unseen, model.Id(part.text))));
           text += part.text;
         }
+        by_hand = by_hand || every;
       }
     }
     if (words.size() < 2 || !T9SentenceModelLoaded(word_model_)) return {};
     const auto* learned = learned_context_ && language ? UserDictionary::LearnedContextOf(language->name()) : nullptr;
     const auto where = learned && !learned->empty() ? learned->At(left.substr(1)) : cyime::LearnedContext::Where();
-    // Typed at the start of a clause before, one of these words or another: what was learned decides (put right once,
-    // 71 of 150 words led the next time on 26 keys, and 47 with the model weighed in).
-    if (after_mark && std::any_of(words.begin(), words.end(), [&](const string& word) {
-          return cyime::LearnedContext::Amount(where.one, word) > 0; })) return {};
+    // One of these words was picked by hand at the start of a clause: what was learned decides (put right once, 71 of
+    // 150 words led the next time on 26 keys, and 47 with the model weighed in). A first choice taken as it stood
+    // (kAccepted) does not count, or taking the model's word would turn the model off for it.
+    if (after_mark && (by_hand || std::any_of(words.begin(), words.end(), [&](const string& word) {
+          return cyime::LearnedContext::Amount(where.one, word) >= kByHand; }))) return {};
     vector<double> scores;
     // The Han characters right before the cursor, as the edit model reads them; after a mark, the text with its marks.
     if (!T9ScoreSentencesSync(word_model_, after_mark ? left : string(run, left.end()), words, &scores, 1)) return {};
