@@ -203,20 +203,10 @@ internal fun rememberImeKeyboardCallbacks(
                 service.restoreParkedClipboardStrip()
             },
             onToggleDarkMode = { service.toggleDarkMode() },
-            // 角标、长按、空格两侧标点键和符号面板上屏的符号：第三方方案把它当编码键时同样先交给 Rime（#87）。
-            // 雾凇 26 键打着 Unicode 码（U26）时角标、长按的数字也接进编码（U2603 → ☃）。
-            onCommitText = { text ->
-                if (service.inputReadiness.ticket() != null) {
-                    val numberShown = numberPanelShown(service)
-                    val schemeCode = if (numberShown) null else service.keyRouter.schemeCodeKey(text)
-                    val auxText = if (numberShown || service.keyRouter.unicodeCodeDigit(text) || service.keyRouter.continuesPhraseCode(text)) null
-                        else service.keyRouter.auxCode.acceptsCommittedText(text)
-                    if (schemeCode != null) service.keyRouter.handleKeyPress(schemeCode, false)
-                    else if (!numberShown && service.keyRouter.unicodeCodeDigit(text)) service.keyRouter.handleKeyPress(text, false)
-                    else if (auxText != null) service.keyRouter.handleKeyPress(auxText, auxText.singleOrNull()?.isUpperCase() == true)
-                    else service.textCommit.commitLiteralText(text)
-                }
-            },
+            // 角标、长按、空格两侧标点键和符号面板上屏的符号（[commitKeyText]）。
+            onCommitText = { text -> commitKeyText(service, text, numberRow = false) },
+            // 数字行：同一条路，只是打着中文时数字先上屏候选（ImeTextCommit.literalSubmission）。
+            onNumberRowText = { text -> commitKeyText(service, text, numberRow = true) },
             onCommitExactText = { text ->
                 if (service.inputReadiness.ticket() != null) {
                     val numberShown = numberPanelShown(service)
@@ -554,6 +544,9 @@ internal fun rememberImeKeyboardCallbacks(
                 onGlobalCandidateDelete = { globalIndex ->
                     service.keyRouter.deleteCandidateGlobal(globalIndex)
                 },
+                onAssociationDelete = { word ->
+                    service.keyRouter.forgetAssociationCandidate(word)
+                },
                 onEmojiCandidateTone = { index, global, base, toned ->
                     service.keyRouter.selectEmojiCandidateTone(index, global, base, toned)
                 },
@@ -694,9 +687,16 @@ internal fun rememberImeKeyboardCallbacks(
                 },
                 onHideQuickSendForm = {
                     val reopenEmoji = service.uiState.value.kaomojiDraft
-                    android.util.Log.d("QuickSendForm", "onHideQuickSendForm invoked (kaomoji=$reopenEmoji)")
+                    val reopenPhrases = com.kingzcheung.xime.phrases.QuickPhraseStore.getInstance(service).consumeReturnToBoard()
+                    android.util.Log.d("QuickSendForm", "onHideQuickSendForm invoked (kaomoji=$reopenEmoji, phrases=$reopenPhrases)")
                     service.closeQuickSend()
-                    service.keyboardViewModel.showOverlay(if (reopenEmoji) OverlayRoute.Emoji else OverlayRoute.Clipboard(0))
+                    service.keyboardViewModel.showOverlay(
+                        when {
+                            reopenEmoji -> OverlayRoute.Emoji
+                            reopenPhrases -> OverlayRoute.Phrases
+                            else -> OverlayRoute.Clipboard(0)
+                        }
+                    )
                 },
                 // 关闭表单时由 closeQuickSend 统一还原回车键。
                 onQuickSendFormFocusChange = { focused: Boolean ->
@@ -792,6 +792,22 @@ private fun spaceCursorSelecting(service: XimeInputMethodService): Boolean =
 /** 数字面板上的 . / 是数字和运算符，不当方案编码键（#87）。 */
 private fun numberPanelShown(service: XimeInputMethodService): Boolean =
     service.keyboardViewModel.keyboardState.value is com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState.Number
+
+/**
+ * 角标、长按、空格两侧标点键、符号面板和数字行上屏的字：第三方方案把它当编码键时同样先交给 Rime（#87）；
+ * 雾凇 26 键打着 Unicode 码（U26）时角标、长按的数字也接进编码（U2603 → ☃）。[numberRow]：数字行点的，见 ImeTextCommit.literalSubmission。
+ */
+private fun commitKeyText(service: XimeInputMethodService, text: String, numberRow: Boolean) {
+    if (service.inputReadiness.ticket() == null) return
+    val numberShown = numberPanelShown(service)
+    val schemeCode = if (numberShown) null else service.keyRouter.schemeCodeKey(text)
+    val auxText = if (numberShown || service.keyRouter.unicodeCodeDigit(text) || service.keyRouter.continuesPhraseCode(text)) null
+        else service.keyRouter.auxCode.acceptsCommittedText(text)
+    if (schemeCode != null) service.keyRouter.handleKeyPress(schemeCode, false)
+    else if (!numberShown && service.keyRouter.unicodeCodeDigit(text)) service.keyRouter.handleKeyPress(text, false)
+    else if (auxText != null) service.keyRouter.handleKeyPress(auxText, auxText.singleOrNull()?.isUpperCase() == true)
+    else service.textCommit.commitLiteralText(text, numberRow = numberRow)
+}
 
 /** 在当前按键事务中执行。已选片段、余码和未完成的拼音都要保留原分词行为。 */
 internal suspend fun commitIdleT9One(hasPartial: Boolean, engineIdle: () -> Boolean,

@@ -2361,6 +2361,8 @@ Ctrl（!@# 键）	Ctrl (the !@# key)
 气泡	Bubble
 拼音显示声调	Show tones on pinyin
 拼音显示改正后的读音	Show corrected pinyin
+拼音用分词号分隔	Separate pinyin with apostrophes
+自动音节也用 ' 隔开（如 ni'hao）；关掉时自动用空格	Also separate automatic syllables with ' (e.g. ni'hao); off uses spaces
 首选是纠错来的词时，拼音换成改正后的读音，改动的字母标红。关掉时照打的字母显示	When the first candidate comes from a correction, the pinyin shows the corrected reading with changed letters in red. Off: shows the letters as typed
 拼音气泡不透明度：{0}%	Pinyin bubble opacity: {0}%
 键盘上方拼音气泡的底色。100% 是实底，后面有画面也看得清；调低更透。	Background of the pinyin bubble above the keyboard. 100% is solid and readable over anything; lower is more transparent.
@@ -5064,6 +5066,13 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 要回原版：删掉这份文件，再点「重新部署(修复)」。	To get the original back, delete this file and tap “Redeploy (repair)”.
 第 {0} 行的「{1}」重复了：第 {2} 行已经有一个。Rime 只会认其中一块，或者整份读不了。	Line {0}: “{1}” is repeated; line {2} already has one. Rime will use only one of them, or can't read the file at all.
 第 {0} 行附近格式不对：{1}	Format error near line {0}: {1}
+网盘里已经有 {0} 组别的设备建好的同步。要和那些设备互通，请在那台设备上点「显示同步码」，把同步码填到这里再保存。	The storage already has {0} sync group(s) made by other devices. To sync with them, tap “Show sync code” on that device and enter the code here, then save.
+这个同步码来自另一个网盘地址（{0}）。两台设备要填同一个网盘地址和账号才能互通，在「WebDAV 同步与备份」里改。	This sync code is from another storage address ({0}). Both devices need the same storage address and account to sync; change it in “WebDAV sync and backup”.
+网盘已连通 · 这组同步里还没有别的设备传过内容	Storage connected · no other device in this group has uploaded yet
+网盘已连通 · 同组另有 {0} 台设备	Storage connected · {0} other device(s) in this group
+网盘里已有同步	Storage already has a sync group
+网盘里已经有一组同步（电脑或别的手机建的，也可能是这台手机以前建的）。\n\n要和那台设备互通：点「取消」，在那台设备上点「显示同步码」，扫码或把同步码粘贴到这里再保存。\n确实要另起一组（和那些设备互不相通）：点「仍然新建」。	The storage already has a sync group (made by a computer or another phone, or by this phone earlier).\n\nTo sync with that device: tap Cancel, tap “Show sync code” on it, then scan or paste the code here and save.\nTo really start a separate group (not synced with those devices): tap “Create anyway”.
+仍然新建	Create anyway
 超出时删最早的，固定和分组的不算	Oldest go first; fixed and grouped don't count
 到期自动删，固定和分组的保留	Deleted when expired; fixed and grouped stay
 超出时删最早的图片，固定的保留	Oldest images go first; fixed ones stay
@@ -5694,6 +5703,8 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 已开：{0}。开关管所有键盘，分键盘在「{1}」选	On for: {0}. This switch covers all keyboards; choose per keyboard in “{1}”
 双字母键左滑输入左边的字母，右滑输入右边的，上下滑照常出角标；和打拼音时划笔画、键上手写、左右滑移动光标不能同时开。现在改的是单独设置过的「{0}」	On two-letter keys, swipe left for the left letter and right for the right one; swiping up or down still types hints. Can't be combined with strokes while typing pinyin, handwriting on keys, or swiping sideways to move the cursor. This now changes “{0}”, which is set separately
 英文键盘现在长按字母不弹这一排。在「更多」里选英文，把「角标输入方式」改成「滑动＋气泡」才会弹出。	Holding a letter on the English keyboard does not show this row now. Pick English under “More” and set “Corner symbol input” to “Swipe + popup”.
+
+辅码单字	Aux char first
 「{0}」还没启用，这里只能试滑动和长按，打不出中文	“{0}” isn't enabled yet. You can only try swipes and long presses here, not type Chinese.
 删掉了 {0} 个词，打字时不会出现	{0} removed words won't appear when you type
 查看	View
@@ -5703,3 +5714,14 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 音频过短，无法作为按键音	The audio is too short for a key sound
 所选音频几乎静音，未检测到按键声	The audio is nearly silent; no key press was found
 重置失败，请检查存储空间	Could not reset. Check the free storage
+收起再打开保留当前面板	Keep current panel on hide and reopen
+同一个输入框收起键盘再打开时，保留刚才的数字页、符号页和大写锁定；关闭则回到打字键盘	When hiding and reopening the keyboard in the same field, keep the number pad, symbol page, and Caps Lock; when off, return to the typing keyboard
+打拼音、仓颉时在逗号键上下滑插入分词符 '	While typing Pinyin or Cangjie, swipe down on the comma key to insert the ' separator
+打拼音时 Shift 键变成分词键（仓颉组字时默认开启）	Shift becomes the separator key while typing Pinyin (on by default when composing Cangjie)
+展开候选	Expand candidates
+清空候选	Clear candidates
+强调色的是设成了动作，比如撤销、复制、展开候选。	Accent-colored labels are actions such as Undo, Copy, or Expand candidates.
+按键间距	Key spacing
+小屏手机选标准或宽松可拉开键帽间隙减少误触，触控命中范围仍覆盖整格	Standard or Relaxed widens visual gaps between keycaps on compact phones to reduce mis-taps while keeping full-cell touch targets
+紧凑	Compact
+宽松	Relaxed

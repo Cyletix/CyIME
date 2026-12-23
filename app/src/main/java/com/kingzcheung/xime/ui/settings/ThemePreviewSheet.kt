@@ -89,7 +89,8 @@ fun ThemePreviewSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val glass = remember(theme.id) { FrostedGlassPreferences.readProfiles(context) }
+    val glass = remember(theme.id) { FrostedGlassPreferences.readProfiles(context).let {
+        if (FrostedGlassPreferences.themeAllowsGlass(context, theme.id)) it else it.withEnabled(false) } }
     AppearancePreviewSheet(theme.name, theme, glass, onApply, onDismiss)
 }
 

@@ -249,7 +249,7 @@ internal fun dropReadingKeys(reading: String, keys: Int): String {
 
 /** Preserve confirmed Chinese text and real codes; make Latin syllable spaces visible. */
 internal fun pinyinPreviewText(preedit: String): String = preedit.trim()
-    .replace(Regex("(?<=[a-zA-ZüÜ'])\\s+(?=[a-zA-ZüÜ'])"), "'")
+    .replace(Regex("(?<=[a-zA-ZüÜ;0-9]\\|?)\\s+(?=[a-zA-ZüÜ;0-9])"), "'")
 
 /**
  * 字母键盘（26 键、14 键、双拼）的编码显示：自动分割画空格，手动分词号画 '（用户 12-06：空格表示自动分割，分词号表示手动分割；
@@ -287,11 +287,21 @@ internal fun markPreeditSeparators(preedit: String, input: String, sameKey: (Cha
     return out.toString()
 }
 
-internal fun editablePreeditText(text: String, schema: String, isAscii: Boolean, input: String? = null): String {
+internal fun editablePreeditText(
+    text: String,
+    schema: String,
+    isAscii: Boolean,
+    input: String? = null,
+    apostropheSeparator: Boolean = false,
+): String {
     if (isAscii) return text
     val profile = com.kingzcheung.xime.settings.InputProfiles.describe(schema)
-    if (profile.layout.kind == com.kingzcheung.xime.settings.LayoutKind.T9) return text
     if (!profile.capabilities.editablePinyin) return text
+    // 开启「拼音用分词号分隔」时，拼音系（含全拼、双拼、14 键、自建合键、九键、万象）的自动分割也显示 '；英文单词方案不受影响。
+    if (apostropheSeparator && profile.scheme != com.kingzcheung.xime.settings.InputScheme.WORDS) {
+        return pinyinPreviewText(text)
+    }
+    if (profile.layout.kind == com.kingzcheung.xime.settings.LayoutKind.T9) return text
     if (input.isNullOrEmpty() || PinyinEditBuffer.isStrokeCode(schema)) return pinyinPreviewText(text)
     val groups = com.kingzcheung.xime.settings.CustomKeyboardLayouts.forSchema(schema)?.rows?.flatten()
         ?: if (profile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14) merged14Groups else emptyList()
@@ -483,10 +493,11 @@ internal fun resolveMergedPreeditPrefix(
 }
 
 /**
- * 编辑条上显示的编码：在自动分割处插空格（只显示）。[rawOffset]、[displayOffset] 在显示位置和编辑缓冲位置之间换算；
- * 光标在自动分割上时画在空格前面，紧贴前一个字母（退格删的就是它）。
+ * 编辑条上显示的编码：在自动分割处插分隔符（默认空格，开启「拼音用分词号分隔」时为 '；只显示，不占退格删除）。
+ * [rawOffset]、[displayOffset] 在显示位置和编辑缓冲位置之间换算；
+ * 光标在自动分割上时画在分隔符前面，紧贴前一个字母（退格删的就是它）。
  */
-internal class PreeditEditorText(code: String, breaks: List<Int>) {
+internal class PreeditEditorText(code: String, breaks: List<Int>, separator: Char = ' ') {
     val text: String
     private val raws: IntArray
     init {
@@ -496,7 +507,7 @@ internal class PreeditEditorText(code: String, breaks: List<Int>) {
         var keys = 0
         code.forEachIndexed { index, c ->
             if (c != '\'' && keys in at && shown.isNotEmpty() && shown.last() != '\'' && shown.last() != ' ') {
-                shown.append(' '); map.add(index)
+                shown.append(separator); map.add(index)
             }
             shown.append(c); map.add(index + 1)
             if (c != '\'') keys++

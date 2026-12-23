@@ -634,9 +634,16 @@ internal fun ClipboardBoardView(
     BoxWithConstraints(modifier.fillMaxSize().keyboardPanelBackground(colors.surface).testTag("clipboard-board")
         .onGloballyPositioned { boardCoordinates[0] = it }) {
         val menuDensity = LocalDensity.current
-        LaunchedEffect(constraints.maxWidth, constraints.maxHeight, menuDensity.density, menuDensity.fontScale) {
-            // The source rectangles are opening-time snapshots. Resizing must not reuse stale anchors.
-            menu = false; itemMenu = null; groupMenu = null; deleting = null
+        // 仅在菜单确实打开且几何发生变化时关闭，避免剪贴板高刷拖动期间每像素取消并重建协程。
+        val lastMenuBounds = remember { arrayOfNulls<List<Number>>(1) }
+        val currentMenuBounds = listOf(constraints.maxWidth, constraints.maxHeight, menuDensity.density, menuDensity.fontScale)
+        if (lastMenuBounds[0] != currentMenuBounds) {
+            lastMenuBounds[0] = currentMenuBounds
+            if (menu || itemMenu != null || groupMenu != null || deleting != null) {
+                SideEffect {
+                    menu = false; itemMenu = null; groupMenu = null; deleting = null
+                }
+            }
         }
         val list = remember(cards, listLayout) { clipboardListLayout(listLayout, cards) }
         val columns = if (list) 1 else clipboardColumnCount(maxWidth.value)

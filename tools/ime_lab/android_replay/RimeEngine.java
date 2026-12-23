@@ -93,4 +93,9 @@ public final class RimeEngine {
     public native long[] nativeHostRestoreUserDict(String snapshot, String dictName);
     public native void nativeKeyWaiting(boolean commit);
     public native void nativeSetRefinementAwaited(boolean awaited);
+
+    public native boolean nativeHideCandidateText(String text);
+    public native boolean nativeRestoreHiddenCandidate(String text);
+    public native int nativeLearn(String rows);
+    public native int nativeRestoreUserDict(String file);
 }

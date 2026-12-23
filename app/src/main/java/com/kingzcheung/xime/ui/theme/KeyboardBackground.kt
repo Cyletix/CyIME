@@ -145,7 +145,8 @@ fun Modifier.keyboardBackground(
                     drawImageBackground(bitmap, shown, fallbackColor)
                     drawImageOverlay(shown, isDark)
                 })
-                imageSlot.update(bitmap, { null }, draw)
+                // 按图片来源路径做逻辑身份，同一张图重排或重包时不触发 800ms 淡入置零闪白。
+                imageSlot.update(if (bitmap == null) null else src, { null }, draw)
             }
             if (bitmap != null && imageSlot != null) return this
             if (bitmap != null) {
@@ -168,28 +169,64 @@ private fun themeImageSource(background: BackgroundConfig, isDark: Boolean): Str
 
 private class ThemeImage(val still: ImageBitmap? = null, val gif: KeyboardGif? = null)
 
+private object ThemeImageMemoryCache {
+    private val cache = android.util.LruCache<String, ImageBitmap>(3)
+
+    fun key(context: android.content.Context, src: String, target: Int): String =
+        "$src|$target|${themeImageFileStamp(context, src)}"
+
+    @Synchronized fun get(key: String): ImageBitmap? = cache.get(key)
+
+    @Synchronized fun put(key: String, bitmap: ImageBitmap) {
+        cache.put(key, bitmap)
+    }
+
+    @Synchronized fun clearForTest() {
+        cache.evictAll()
+    }
+}
+
+/** 文件长度与修改时间戳；内置资源用常量标记，避免换图覆写同名文件时命中过期缓存。 */
+internal fun themeImageFileStamp(context: android.content.Context, src: String): String {
+    val file = themeImageFile(context, src) ?: return "asset"
+    return "${file.length()}:${file.lastModified()}"
+}
+
+internal fun clearThemeImageCachesForTest() {
+    ThemeImageMemoryCache.clearForTest()
+    clearFrostedBackdropCachesForTest()
+}
+
 @Composable
 private fun rememberThemeImage(src: String): Pair<String, ThemeImage>? {
     val gif = LocalKeyboardGif.current?.takeIf { it.src == src }
     if (gif != null) return remember(gif) { src to ThemeImage(gif = gif) }
     val context = LocalContext.current
-    var decoded by remember { mutableStateOf<Pair<String, ImageBitmap>?>(null) }
-    LaunchedEffect(src) {
+    val target = context.resources.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }
+    val cacheKey = remember(context, src, target) { ThemeImageMemoryCache.key(context, src, target) }
+    val cached = remember(cacheKey) { ThemeImageMemoryCache.get(cacheKey)?.let { src to it } }
+    var decoded by remember { mutableStateOf(cached) }
+    LaunchedEffect(cacheKey) {
+        if (cached != null) {
+            decoded = cached
+            return@LaunchedEffect
+        }
         decoded = try {
             withContext(Dispatchers.Default) {
+                ThemeImageMemoryCache.get(cacheKey)?.let { return@withContext it }
                 // 按屏幕宽度降采样：4000 px 的主题图整张解码要占几十 MB，键盘只铺满一屏宽。
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 openThemeImageStream(context, src)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                val target = context.resources.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }
                 var sample = 1
                 while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target / 2) sample *= 2
                 openThemeImageStream(context, src)?.use { stream ->
                     BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-                }
+                }?.also { ThemeImageMemoryCache.put(cacheKey, it) }
             }
         } catch (e: Exception) { null }?.let { src to it }
     }
-    return remember(decoded) { decoded?.let { (from, image) -> from to ThemeImage(still = image) } }
+    val active = cached ?: decoded
+    return remember(active) { active?.let { (from, image) -> from to ThemeImage(still = image) } }
 }
 
 /** 半透明遮罩（默认黑色）压住图片，提升按键与候选字对比度。 */

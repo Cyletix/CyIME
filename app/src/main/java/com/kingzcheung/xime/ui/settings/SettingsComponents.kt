@@ -629,6 +629,9 @@ fun KeyboardThemeCard(
     previewDark: Boolean? = null,
     previewAspectRatio: Float = 1.75f,
 ) {
+    // 扁平主题和玻璃二选一：卡片按这套主题真正的画法预览（[com.kingzcheung.xime.ui.theme.ThemeLook.glass]）。
+    @Suppress("NAME_SHADOWING")
+    val glass = if (theme.look?.glass == false) glass.withEnabled(false) else glass
     val kbColors = KeysConfigHelper.getKeyboardColors()
     val selectionColor = MaterialTheme.colorScheme.primary
     val swatchColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) theme.accentDark else theme.accentLight

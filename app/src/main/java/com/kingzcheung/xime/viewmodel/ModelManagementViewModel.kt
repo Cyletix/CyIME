@@ -30,6 +30,8 @@ data class ModelItemState(
     val downloadState: ModelDownloadState = ModelDownloadState.Idle,
     /** 本地已下载的模型版本（无则未下载或版本未知） */
     val installedVersion: String? = null,
+    /** 当前已装版本是否由用户主动选定并锁定（不被自动更新换回默认版）。 */
+    val isPinned: Boolean = false,
     /** 输入法目录里和这个候选模型同名、认不出版本的文件（挡着下载的这一版装不上）。 */
     val unknownFiles: List<String> = emptyList(),
 ) {
@@ -127,6 +129,12 @@ class ModelManagementViewModel(application: Application) : AndroidViewModel(appl
                     ModelManager.getModelSizeOnDisk(context, model.id)
                 }
             } else 0L
+            val installedVersion = if (downloaded) withContext(Dispatchers.IO) {
+                ModelManager.installedVersionOf(context, model)?.version
+            } ?: versions[model.id] else null
+            val pinned = if (downloaded && installedVersion != null) withContext(Dispatchers.IO) {
+                com.kingzcheung.xime.model.ModelAutoUpdater.pinnedVersion(context, model.id) == installedVersion
+            } else false
             ModelItemState(
                 model = model,
                 isDownloaded = downloaded,
@@ -134,9 +142,8 @@ class ModelManagementViewModel(application: Application) : AndroidViewModel(appl
                 unknownFiles = if (downloaded) emptyList() else withContext(Dispatchers.IO) {
                     ModelManager.unknownRuntimeFiles(context, model)
                 },
-                installedVersion = if (downloaded) withContext(Dispatchers.IO) {
-                    ModelManager.installedVersionOf(context, model)?.version
-                } ?: versions[model.id] else null,
+                installedVersion = installedVersion,
+                isPinned = pinned,
                 downloadState = ModelManager.downloadStates.value[model.id]
                     ?.takeUnless { it is ModelDownloadState.Complete } ?: ModelDownloadState.Idle,
             )
@@ -215,7 +222,7 @@ class ModelManagementViewModel(application: Application) : AndroidViewModel(appl
                     }
                     else -> {}
                 }
-            }, selectedVersion, replaceUnknown = replaceUnknown)
+            }, selectedVersion, replaceUnknown = replaceUnknown, pinInstalledVersion = true)
 
             if (downloadError != null) {
                 // 失败原因留在按钮和详情页上，再弹一句：以前这里改回空闲，按钮回到「获取」，看不出发生了什么。
@@ -237,21 +244,30 @@ class ModelManagementViewModel(application: Application) : AndroidViewModel(appl
                 val actualVersion = if (downloaded) withContext(Dispatchers.IO) {
                     MarketVersionStore.getModelVersion(context, modelId)
                 } else null
-                updateModelState(index) {
-                    it.copy(
-                        isDownloaded = downloaded,
-                        diskSize = size,
-                        installedVersion = actualVersion,
-                        downloadState = ModelDownloadState.Idle,
-                        unknownFiles = if (downloaded) emptyList() else it.unknownFiles,
-                    )
-                }
-                if (downloaded) {
+                val pinned = if (downloaded && actualVersion != null) {
                     // 特意装了旧版本就固定在这一版，不被自动更新换掉；装最新版时解除。
                     withContext(Dispatchers.IO) {
                         val model = _uiState.value.models[index].model
                         com.kingzcheung.xime.model.ModelAutoUpdater.onUserInstalled(context, model,
                             model.versions.firstOrNull { it.version == actualVersion })
+                        com.kingzcheung.xime.model.ModelAutoUpdater.pinnedVersion(context, modelId) == actualVersion
+                    }
+                } else false
+                updateModelState(index) {
+                    it.copy(
+                        isDownloaded = downloaded,
+                        diskSize = size,
+                        installedVersion = actualVersion,
+                        isPinned = pinned,
+                        downloadState = ModelDownloadState.Idle,
+                        unknownFiles = if (downloaded) emptyList() else it.unknownFiles,
+                    )
+                }
+                if (downloaded) {
+                    if (actualVersion != null) {
+                        _uiState.update { s ->
+                            s.copy(selectedVersions = s.selectedVersions + (modelId to actualVersion))
+                        }
                     }
                     // 词组模型键盘马上换上（RimeEngine.reloadT9ModelIfChanged），其他候选模型仍要重启输入法。
                     val ngram = modelId in com.kingzcheung.xime.model.CandidateModelCatalog.NGRAM_TIERS
@@ -280,7 +296,7 @@ class ModelManagementViewModel(application: Application) : AndroidViewModel(appl
                 val index = _uiState.value.models.indexOfFirst { it.model.id == modelId }
                 if (index >= 0) {
                     updateModelState(index) {
-                        it.copy(isDownloaded = false, diskSize = 0, installedVersion = null)
+                        it.copy(isDownloaded = false, diskSize = 0, installedVersion = null, isPinned = false)
                     }
                 }
                 _uiState.update { s -> s.copy(toastMessage = "模型已删除") }

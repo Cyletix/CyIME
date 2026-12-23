@@ -51,6 +51,8 @@ data class SchemaMeta(
     val languageChosen: Boolean = false,
     /** 仅 CyIME 生成的方案可以按「原方案 × 自建布局」处理，不能靠用户文件名猜。 */
     val generatedLayout: Boolean = false,
+    /** schema.dependencies 中声明的依赖方案 ID（用于详情页展示与关联文件跳转）。 */
+    val dependencies: List<String> = emptyList(),
 ) {
     fun toSchemaInfo() = SchemaInfo(schemaId, name, version, author, description,
         isDownloaded = true, language = language, scheme = scheme)
@@ -786,14 +788,18 @@ object SchemaManager {
             ?: return emptyList()
 
         for (file in schemaFiles) {
-            val meta = parseSchemaYaml(file)?.let {
+            val rawText = runCatching { file.readText().trimStart('\uFEFF') }.getOrNull() ?: continue
+            val stem = file.name.removeSuffix(".schema.yaml")
+            // 内部编译依赖、辅助码查表和导入词库依赖不是用户可启用的输入方案，仅保留文件参与 Rime 部署。
+            if (CyimeInputDefaults.isInternalDependencyYaml(stem, rawText)) continue
+            val meta = parseSchemaYamlText(rawText, file.name)?.let {
+                if (CyimeInputDefaults.isInternalDependencyYaml(it.schemaId, rawText)) return@let null
                 if (!it.languageAssignable) it
                 else SchemaLanguageChoice.resolve(it, SchemaLanguageChoice.isAppProvided(context, it.schemaId)) {
                     SchemaLanguageChoice.get(context, it.schemaId)
                 }
             }
-            // Compilation-only tables of imported English words are not input modes.
-            if (meta != null && !CellDictionaryEnglish.isDependency(meta.schemaId)) {
+            if (meta != null) {
                 schemas.add(meta)
             }
         }
@@ -803,18 +809,22 @@ object SchemaManager {
         return schemas
     }
 
-    internal fun parseSchemaYaml(file: File): SchemaMeta? {
+    internal fun parseSchemaYaml(file: File): SchemaMeta? =
+        runCatching { file.readText().trimStart('\uFEFF') }.getOrNull()?.let { parseSchemaYamlText(it, file.name) }
+
+    internal fun parseSchemaYamlText(text: String, fileName: String = ""): SchemaMeta? {
         return try {
-            val text = file.readText().trimStart('\uFEFF')
             val schemaBlock = extractSchemaBlock(text) ?: return null
             val entry = yaml.decodeFromString(SchemaYaml.serializer(), schemaBlock).schema
             if (entry.schemaId.isEmpty()) return null
 
             val author = parseAuthorFromText(text)
+            val dependencies = parseDependenciesFromSchemaBlock(schemaBlock)
             val declared = entry.language?.let {
                 InputLanguage.fromId(it.trim().replace('_', '-').substringBefore('-').lowercase(java.util.Locale.ROOT))
             }
             val builtinLanguage = InputProfiles.builtin(entry.schemaId).language
+            val isInternal = CyimeInputDefaults.isInternalDependencyYaml(entry.schemaId, text)
 
             SchemaMeta(
                 schemaId = entry.schemaId,
@@ -824,14 +834,42 @@ object SchemaManager {
                 description = entry.description ?: "",
                 language = declared ?: builtinLanguage,
                 scheme = entry.inputScheme?.let(InputScheme::fromId) ?: InputProfiles.builtin(entry.schemaId).scheme,
-                languageAssignable = declared == null && builtinLanguage == InputLanguage.UNSPECIFIED,
-                generatedLayout = text.lineSequence().first() == DoublePinyinScheme.GENERATED_MARK + entry.schemaId &&
+                languageAssignable = !isInternal && declared == null && builtinLanguage == InputLanguage.UNSPECIFIED,
+                generatedLayout = text.lineSequence().firstOrNull() == DoublePinyinScheme.GENERATED_MARK + entry.schemaId &&
                     DoublePinyinScheme.splitLayoutVariant(entry.schemaId) != null,
+                dependencies = dependencies,
             )
         } catch (e: Exception) {
-            try { Log.w(TAG, "Failed to parse schema file: ${file.name}, error=${e.message}, skip", e) } catch (_: Exception) {}
+            try { Log.w(TAG, "Failed to parse schema file: $fileName, error=${e.message}, skip", e) } catch (_: Exception) {}
             null
         }
+    }
+
+    internal fun parseDependenciesFromSchemaBlock(schemaBlock: String): List<String> {
+        val lines = schemaBlock.lines()
+        val start = lines.indexOfFirst { it.trimStart().startsWith("dependencies:") }
+        if (start < 0) return emptyList()
+        val header = lines[start]
+        val indent = header.length - header.trimStart().length
+        val inline = header.substringAfter("dependencies:").trim()
+        if (inline.startsWith("[") && inline.endsWith("]")) {
+            return inline.removePrefix("[").removeSuffix("]").split(',')
+                .map { it.trim().removeSurrounding("\"").removeSurrounding("'") }
+                .filter { it.isNotEmpty() }
+        }
+        val result = mutableListOf<String>()
+        for (line in lines.drop(start + 1)) {
+            val trimmed = line.trimStart()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+            val lineIndent = line.length - trimmed.length
+            if (lineIndent <= indent && !trimmed.startsWith("- ")) break
+            if (trimmed.startsWith("- ")) {
+                val dep = trimmed.removePrefix("- ").substringBefore(" #").trim()
+                    .removeSurrounding("\"").removeSurrounding("'")
+                if (dep.isNotEmpty()) result.add(dep)
+            }
+        }
+        return result
     }
 
     /**

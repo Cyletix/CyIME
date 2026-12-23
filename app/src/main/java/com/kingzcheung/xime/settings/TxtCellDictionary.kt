@@ -71,6 +71,8 @@ object TxtCellDictionary {
         val frost = columns == null && isFrostExport(headerLines)
         val seen = LongSet()
         val english = LinkedHashSet<String>()
+        // 没有 tab 的英文行：行尾用空格隔开的数字可能是词频列（life 0），读完按整份文件判断（[withoutCountColumn]）。
+        val spaced = HashSet<String>()
         val strokeSeen = LongSet()
         var skipped = 0
         // 有 [annotator] 时，读不出拼音的中文词和单字先记下，读完再按内置词库一起注音（11-26）。
@@ -83,7 +85,7 @@ object TxtCellDictionary {
             val trimmed = raw.trim()
             if (trimmed.isEmpty() || trimmed.startsWith("#")) return@lines
             val latin = englishWord(trimmed)
-            if (latin != null) { english += latin; return@lines }
+            if (latin != null) { english += latin; if ('\t' !in trimmed) spaced += latin; return@lines }
             val row = if (frost) frostRow(trimmed) else columns?.let { rimeRow(raw, it) }
             // Rime 行只看词和拼音两列，权重、stem 等列不混进拼音；显式写了编码和权重的 Rime 单字保留自身权重（不拿默认 100 顶生僻字）。
             val line = row?.line ?: trimmed
@@ -138,7 +140,26 @@ object TxtCellDictionary {
         require(seen.size > 0 || english.isNotEmpty() || strokeSeen.size > 0 || known > 0) {
             "没有读到带拼音或笔画编码的词条（每行“词 拼音”“拼音 词”或“词 笔画编码”）"
         }
-        return Summary(seen.size, skipped, english.toList(), strokeSeen.size, annotated, known)
+        return Summary(seen.size, skipped, withoutCountColumn(english.toList()) { it in spaced }, strokeSeen.size,
+            annotated, known)
+    }
+
+    /** 英文行尾用空格隔开的整数（`life 0`、`the 23135851` 的词频列）。 */
+    private val countTail = Regex(" [0-9]{1,18}$")
+
+    /**
+     * 12-19 群友：导入的词库每行写成「词 权重」（`life 0`），英文补全就出「life 0」。行尾的数字是词频列还是词的一部分
+     * （RTX 4090、Llama 3、Dota 2），一行看不出来，按整份文件看：至少 5 行、且过半的英文行都以「空格+整数」结尾，
+     * 这份文件就写了词频列，每行末尾的数字都去掉；否则原样保留。[spaced]：这一行的数字只用空格隔开（tab 分列的行，
+     * 权重本来就在 tab 后面，不会进词里）。导入时和读已导入的英文词（[CellDictionaryStore.englishWords]）用同一条。
+     */
+    fun withoutCountColumn(words: List<String>, spaced: (String) -> Boolean = { true }): List<String> {
+        val counted = words.count { spaced(it) && countTail.containsMatchIn(it) }
+        if (counted < 5 || counted * 2 <= words.size) return words
+        return words.mapNotNull { word ->
+            if (!spaced(word) || !countTail.containsMatchIn(word)) word
+            else englishWord(word.replace(countTail, ""))
+        }.distinct()
     }
 
     /** 行里的中文词（一到 32 个字），没有是 null。 */

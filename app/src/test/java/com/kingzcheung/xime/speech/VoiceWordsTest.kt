@@ -28,6 +28,16 @@ class VoiceWordsTest {
         assertTrue(got.all { it.user })
     }
 
+    @Test fun grammarPhrasesAreLeftOut_namesStay() {
+        val got = VoiceWords.select(sequenceOf("怎么把", "是这样", "输入法的", "那它", "我不可能", "烟绯", "刻晴", "输入法"), emptySequence(), model)
+        assertEquals(listOf("烟绯", "刻晴", "输入法"), got.map { it.text })
+    }
+
+    @Test fun withoutModel_bundledCommonWordsAreLeftOut() {
+        val got = VoiceWords.select(sequenceOf("一下", "现在", "烟绯", "问题", "刻晴"), emptySequence(), null)
+        assertEquals(listOf("烟绯", "刻晴"), got.map { it.text })
+    }
+
     @Test fun transducerHotwords_spaceSeparatedCharsWithScore() {
         val text = VoiceWords.transducerHotwords(listOf(VoiceWords.Word("烟绯", true), VoiceWords.Word("刻晴", false)))
         assertEquals("烟 绯 :2.0\n刻 晴 :1.5", text)

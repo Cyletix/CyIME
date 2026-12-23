@@ -275,6 +275,8 @@ class KeySettingsBackupTest {
     @Test
     fun t06_fourteenKeyCornersAndT9SwipesRoundTrip() {
         FourteenKeySymbols.save(app, mapOf("up.qw" to "①", "down.er" to ""))
+        LetterSwipeBindings.saveMerged(app, InputLayout.MERGED14.id,
+            mapOf("as.down" to "select_all", "df.down" to "expand_candidates"), FourteenKeySymbols.keys)
         LetterSwipeBindings.saveT9(app, mapOf("2.lower" to "paste", "9.lower" to "select_all"))
         KeyboardInputPreferences.read(app).copy(
             fourteenLetterSwipe = false,
@@ -286,12 +288,15 @@ class KeySettingsBackupTest {
         val exported = KeySettingsBackup.encode(app)
 
         FourteenKeySymbols.save(app, mapOf("up.qw" to "9", "up.ty" to "残留", "down.er" to "@"))
+        LetterSwipeBindings.saveMerged(app, InputLayout.MERGED14.id, mapOf("zx.up" to "cut"), FourteenKeySymbols.keys)
         LetterSwipeBindings.saveT9(app, mapOf("5.lower" to "cut"))
         KeyboardInputPreferences.read(app).copy(fourteenLetterSwipe = true, t9FlickLetters = false).save(app)
 
         KeySettingsBackup.apply(app, KeySettingsBackup.decode(exported))
 
         assertEquals(mapOf("up.qw" to "①", "down.er" to ""), FourteenKeySymbols.load(app))
+        assertEquals(mapOf("as.down" to "select_all", "df.down" to "expand_candidates"),
+            LetterSwipeBindings.loadMerged(app, InputLayout.MERGED14.id))
         assertEquals(mapOf("2.lower" to "paste", "9.lower" to "select_all"), LetterSwipeBindings.loadT9(app))
         val restoredPrefs = KeyboardInputPreferences.read(app)
         assertFalse(restoredPrefs.fourteenLetterSwipe)
