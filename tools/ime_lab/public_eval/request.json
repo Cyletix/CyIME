@@ -7,13 +7,13 @@
  "runs": [
   {"tag": "r6", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
   {"tag": "r6w4m17", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"},
-   "set": {"rime_ice": {"t9/sentence_weight": "4", "t9/sentence_margin": "1.7"}, "double_pinyin_flypy": {"t9/sentence_weight": "4", "t9/sentence_margin": "1.7"}}},
+   "set": {"rime_ice": {"cyime/sentence_weight": "4", "cyime/sentence_margin": "1.7"}, "double_pinyin_flypy": {"t9/sentence_weight": "4", "t9/sentence_margin": "1.7"}}},
   {"tag": "r6w3m05", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"},
-   "set": {"rime_ice": {"t9/sentence_weight": "3", "t9/sentence_margin": "0.5"}, "double_pinyin_flypy": {"t9/sentence_weight": "3", "t9/sentence_margin": "0.5"}}},
+   "set": {"rime_ice": {"cyime/sentence_weight": "3", "cyime/sentence_margin": "0.5"}, "double_pinyin_flypy": {"t9/sentence_weight": "3", "t9/sentence_margin": "0.5"}}},
   {"tag": "dr5", "ref": "HEAD"},
   {"tag": "dr5w4m17", "ref": "HEAD",
-   "set": {"rime_ice": {"t9/sentence_weight": "4", "t9/sentence_margin": "1.7"}, "double_pinyin_flypy": {"t9/sentence_weight": "4", "t9/sentence_margin": "1.7"}}},
+   "set": {"rime_ice": {"cyime/sentence_weight": "4", "cyime/sentence_margin": "1.7"}, "double_pinyin_flypy": {"t9/sentence_weight": "4", "t9/sentence_margin": "1.7"}}},
   {"tag": "dr5w3m05", "ref": "HEAD",
-   "set": {"rime_ice": {"t9/sentence_weight": "3", "t9/sentence_margin": "0.5"}, "double_pinyin_flypy": {"t9/sentence_weight": "3", "t9/sentence_margin": "0.5"}}}
+   "set": {"rime_ice": {"cyime/sentence_weight": "3", "cyime/sentence_margin": "0.5"}, "double_pinyin_flypy": {"t9/sentence_weight": "3", "t9/sentence_margin": "0.5"}}}
  ]
 }
