@@ -12,7 +12,8 @@ import java.util.List;
  * MODE plain | touch as in TouchProbe. OPTION: session options switched on for the run (cyime_t9_typing_correction).
  * -Dkey.ms=N waits N ms per key like a typist (default 0).
  * Output columns like TouchProbe (touch_sim/score.py, cmp.py read them); the candidates are those after the pause the
- * keyboard refines in, column 6 is the rank right after the last key and column 7 the microseconds the pause took.
+ * keyboard refines in, column 6 is the rank right after the last key and column 7 the microseconds the pause took;
+ * column 8 is the first candidate right after the last key (what was seen while typing), column 9 its rank after the pause.
  */
 public final class MergedTouchProbe {
   static int rank(String[][] rows, String text) {
@@ -54,7 +55,9 @@ public final class MergedTouchProbe {
           if (keyMs > 0) RimeEngine.waitForKeyInterval(k0, keyMs);
         }
         long us = (System.nanoTime() - t0) / 1000;
-        int immediate = rank(e.nativeInspectCandidates(100), f[2]);
+        String[][] typing = e.nativeInspectCandidates(100);
+        int immediate = rank(typing, f[2]);
+        String typingFirst = typing.length > 0 ? typing[0][0] : "";
         long w0 = System.nanoTime();
         int state = e.nativeT9RefinementState();
         while (state == 1 && (System.nanoTime() - w0) / 1_000_000 < 3000) { Thread.sleep(2); state = e.nativeT9RefinementState(); }
@@ -65,7 +68,7 @@ public final class MergedTouchProbe {
         StringBuilder top = new StringBuilder();
         for (int i = 0; i < Math.min(10, rows.length); ++i) { if (i > 0) top.append('|'); top.append(rows[i][0].replace('\t', ' ').replace('|', '/')); }
         out.println(String.join("\t", f[0], f[1], f[2], String.valueOf(rank(rows, f[2])), rows.length > 0 ? rows[0][0] : "",
-            String.valueOf(immediate), String.valueOf(waited), "", "", e.nativeT9ScoringStatus(), top.toString(), String.valueOf(us)));
+            String.valueOf(immediate), String.valueOf(waited), typingFirst.replace('\t', ' '), String.valueOf(rank(rows, typingFirst)), e.nativeT9ScoringStatus(), top.toString(), String.valueOf(us)));
         if (touch) e.nativeSetTouchCosts("");
       }
     } finally { e.nativeDestroy(); }

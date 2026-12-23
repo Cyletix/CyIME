@@ -449,6 +449,18 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   auto corrected = [&](const an<Sentence>& sentence) {
     return q.enable_correction && q.IsCorrection(sentence->code(), sentence->end() - q.start);
   };
+  // The reading through several slips (`fixes`, below) goes before what the other rules put first, however they end:
+  // what led while typing, itself perhaps a correction, follows it and does not vanish from the menu at the pause.
+  struct PutFirst {
+    deque<an<Sentence>>* list;
+    an<Sentence> winner;
+    ~PutFirst() {
+      if (!winner) return;
+      list->erase(std::remove_if(list->begin(), list->end(), [&](const an<Sentence>& s) { return s->text() == winner->text(); }),
+                  list->end());
+      list->push_front(winner);
+    }
+  } joint{sentences, nullptr};
   an<Sentence> chosen = sentences->front();
   auto needs_fuzzy = [&](const an<Sentence>& sentence) {
     return !ReadsWithoutFuzzy(q.syllables, sentence->code(), 0, sentence->start() - q.start, sentence->end() - q.start);
@@ -1059,13 +1071,11 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             }
           }
           if (winner) {
+            // The rules below go on: the sentence that led at the key, itself perhaps a correction, follows this one
+            // (2026-12-23, as in the shared desktop engine 6c26137: before, the menu kept only this one, the lead and the
+            // typed choice, and a correction a rule below had put first while typing vanished under the eyes).
             if (stray_decided) *stray_decided = true;
-            sentences->clear();
-            sentences->push_back(winner);
-            sentences->push_back(lead);
-            if (chosen != lead && chosen->text() != lead->text() && chosen->text() != winner->text())
-              sentences->push_back(chosen);
-            return;
+            joint.winner = winner;
           }
         }
       }
