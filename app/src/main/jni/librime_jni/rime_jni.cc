@@ -4178,10 +4178,9 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetIncognito(
 // 见 learned_context.h 的 TypedText。只记在内存里，不碰引擎，任何线程都能调。
 JNIEXPORT void JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeNoteTypedText(JNIEnv* env, jobject, jstring text) {
-    const char* typed = text ? env->GetStringUTFChars(text, nullptr) : nullptr;
-    if (!typed) return;
-    cyime::TypedText::Here().Shown(typed);
-    env->ReleaseStringUTFChars(text, typed);
+    if (!text) return;
+    // Real UTF-8 (CandidateUtf8), not Java's modified UTF-8: an emoji before the cursor was stored as two surrogates.
+    cyime::TypedText::Here().Shown(CandidateUtf8(env, text));
 }
 
 // 键盘换到另一个输入框（可能是另一个聊天）；[forget]：换了应用，之前打的「他/她/它」不再作数（recent_pronoun.h）。
