@@ -5736,6 +5736,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         events.forEach { ic.sendKeyEvent(it) }
     }
 
+    /** 上一次开始输入的应用（见 [com.kingzcheung.xime.rime.RimeEngine.noteOtherField]）。 */
+    private var typingInApp: String? = null
+
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         if (directBootLocked && !promoteFromDirectBootIfUnlocked("onStartInput")) {
             super.onStartInput(attribute, restarting)
@@ -5747,6 +5750,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         keyRouter.selectedEnglishCompletion.clear()
         digitSeparatorGuess.reset()
         if (!restarting) stylusFieldInk?.onStartInput()
+        // 没有输入框的界面（看图、桌面，TYPE_NULL）不算换了地方，回来接着打的多半还是原来那个聊天。
+        if (!restarting && attribute?.packageName != null && attribute.inputType != android.text.InputType.TYPE_NULL) {
+            val app = attribute.packageName
+            runCatching { rimeEngine.noteOtherField(forget = app != typingInApp) }
+            typingInApp = app
+        }
         editorStartedAt = android.os.SystemClock.uptimeMillis()
         resolveNullEditorKeyHold(attribute)
         val preview = KeyboardPanelLaunch.isPreview(attribute, packageName)
