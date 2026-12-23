@@ -860,8 +860,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 拖着悬浮窗时先收起渐隐细条（6 个模糊小窗口），只挪整块那一个；停稳后放回（见 floatingWindowMoving）。
         val bands = if (glassTopFeatherOn && rect != null && !floatingWindowMoving) com.kingzcheung.xime.ui.theme.glassTopFeatherBands(
             rect.left, rect.top, rect.right, rect.bottom, featherPx) else emptyList()
-        val featherShiftY = if (bands.isEmpty()) 0 else blurAnchorShift(origin, glassAnchorOrigin()).y
-        glassTopFeatherTop.value = if (bands.isEmpty()) null else (rect!!.top + featherShiftY).toFloat()
+        val nowAnchor = if (bands.isEmpty()) null else glassAnchorOrigin()
+        val featherShiftY = if (bands.isEmpty()) 0 else blurAnchorShift(origin, nowAnchor).y
+        glassTopFeatherTop.value = if (bands.isEmpty()) null else fixedCardRootState.value?.top
+            ?: (rect!!.top + featherShiftY - (nowAnchor?.y ?: 0)).toFloat()
         val roundedTop = bands.isEmpty() && (uiState.value.isFloatingMode || SettingsPreferences.roundedKeyboardTop(this))
         val roundedBottom = !splitJoinedBottom && (uiState.value.isFloatingMode || SettingsPreferences.roundedKeyboardBottom(this))
         val topRadii = if (rect != null && (splitJoinedBottom || (roundedTop && (glassPreeditFillLeft || glassPreeditFillRight)) || (roundedTop != roundedBottom))) {
@@ -1076,7 +1078,30 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         ViewModelProvider(
             _viewModelStore,
             androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory(applicationContext as android.app.Application)
-        ).get(KeyboardViewModel::class.java)
+        ).get(KeyboardViewModel::class.java).also { vm ->
+            vm.onAutoCapsRefreshRequested = { refreshAutoCaps() }
+        }
+    }
+
+    /**
+     * 把「首字母大写」的当前句首判断同步到键盘显示（[KeyboardViewModel.autoCaps]），
+     * 让句首时键帽与 Shift 立即显示大写，且长按字母气泡默认把小写排在手指下。
+     * 没开开关、中文/日文/韩文或密码/网址框时不读 InputConnection，零额外开销。
+     */
+    internal fun refreshAutoCaps(clearSuppression: Boolean = false) {
+        if (clearSuppression) keyboardViewModel.clearAutoCapsSuppression()
+        val state = uiState.value
+        val active = !directBootLocked &&
+            isInputViewShown &&
+            !state.inputTarget.isInternal &&
+            !editorInputPolicy.field.scoped &&
+            !isSecretEditor() &&
+            !isTerminalEditor() &&
+            autoCapEligibleMode(state.inputProfile, state.isAsciiMode) &&
+            candidateState.value.pendingEnglishText.isEmpty() &&
+            !candidateState.value.isComposing &&
+            englishSentenceStart(this, editorConnection(), currentInputEditorInfo?.inputType ?: 0, wordStart = true)
+        keyboardViewModel.setAutoCaps(active)
     }
 
     /** 候选展开页自动收起：候选与联想均空（编码删空）时收起在位展开页，不留空页。
@@ -1776,6 +1801,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                         bottomButtons = SettingsPreferences.getBottomButtons(this@XimeInputMethodService))
                 }
                 SettingsPreferences.KEY_CHINESE_PREDICTION -> onPredictionSettingChanged()
+                ENGLISH_SENTENCE_CAPS -> refreshAutoCaps(clearSuppression = true)
                 SettingsPreferences.KEY_DIRECT_COMPLETION, EnglishPhrases.PREF_KEY,
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_CAPITAL_I_KEY,
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ENGLISH_TYPO_CORRECTION_KEY -> keyRouter.refreshDirectWordCompletion()
@@ -3458,6 +3484,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                         modifier = Modifier.fillMaxSize(),
                         clipboardInMotion = clipboardInMotion,
                         topFeather = glassTopFeatherTop,
+                        topFeatherInRoot = true,
                         fixedCard = fixedCardRootState.takeUnless { state.showKeyboardResize || handwritingExpanded },
                         fixedCardInRoot = true,
                         motion = backgroundMotion,
@@ -5736,6 +5763,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         events.forEach { ic.sendKeyEvent(it) }
     }
 
+    /** 上一次开始输入的应用（见 [com.kingzcheung.xime.rime.RimeEngine.noteOtherField]）。 */
+    private var typingInApp: String? = null
+
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         if (directBootLocked && !promoteFromDirectBootIfUnlocked("onStartInput")) {
             super.onStartInput(attribute, restarting)
@@ -5747,6 +5777,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         keyRouter.selectedEnglishCompletion.clear()
         digitSeparatorGuess.reset()
         if (!restarting) stylusFieldInk?.onStartInput()
+        // 没有输入框的界面（看图、桌面，TYPE_NULL）不算换了地方，回来接着打的多半还是原来那个聊天。
+        if (!restarting && attribute?.packageName != null && attribute.inputType != android.text.InputType.TYPE_NULL) {
+            val app = attribute.packageName
+            runCatching { rimeEngine.noteOtherField(forget = app != typingInApp) }
+            typingInApp = app
+        }
         editorStartedAt = android.os.SystemClock.uptimeMillis()
         resolveNullEditorKeyHold(attribute)
         val preview = KeyboardPanelLaunch.isPreview(attribute, packageName)
@@ -6134,6 +6170,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         com.kingzcheung.xime.rime.AuxCodeComments.prepare(this)
         // 通讯录插件：启用且授权时后台读入（只在内存），关了就丢掉。
         com.kingzcheung.xime.contacts.ContactSuggestions.sync(this)
+        refreshAutoCaps(clearSuppression = true)
     }
 
     /** 手写上次是全屏就直接全屏打开（11-05）；首次和上次半屏都照旧半屏。 */
@@ -6251,6 +6288,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         inlineComposition.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         keyRouter.onHangulSelectionChanged(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        refreshAutoCaps(clearSuppression = oldSelStart != newSelStart || oldSelEnd != newSelEnd)
         val restored = if (candidateState.value.isComposing && !uiState.value.inputTarget.isInternal &&
             !uiState.value.isVoiceMode && !isSecretEditor())
             inlineComposition.restoreLostSpan(currentInputConnection, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
@@ -6801,6 +6839,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         keyRouter.cancelPendingSendFallback()
         com.kingzcheung.xime.ui.keyboard.KeyPressOrder.discardDeferredTaps()
         keyRouter.dismissDeletionRecovery()
+        keyboardViewModel.setAutoCaps(false)
+        keyboardViewModel.clearAutoCapsSuppression()
         gameShowExplicit = false
         explicitNullInputShow = false
         gamepadInput.reset()

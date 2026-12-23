@@ -59,6 +59,7 @@
 #include <vector>
 
 #include "learned_evidence.h"
+#include "recent_pronoun.h"
 
 namespace cyime {
 
@@ -491,7 +492,15 @@ class TypedText {
   void Learned(const std::string& text) { Append(&learned_, text); }
   // What the keyboard put into the editor by any way (a pick, an association, handwriting, voice), as it stands there:
   // 漢語 where traditional output is on and the dictionary has 汉语.
-  void Shown(const std::string& text) { Append(&shown_, text); }
+  void Shown(const std::string& text) {
+    Append(&shown_, text);
+    pronoun_.Typed(text);
+  }
+  // Which of 他, 她 and 它 was put there last (recent_pronoun.h); a word added to the dictionary is not typed.
+  const RecentPronoun& pronoun() const { return pronoun_; }
+  // The keyboard went to another text field; in another app, or with learning turned off (incognito, or an order that may
+  // not move), what was typed before moves nothing any more.
+  void OtherField(bool forget) { forget ? pronoun_.Clear() : pronoun_.OtherField(); }
 
   // `before`, what the app reads before the cursor, as far back as its characters were typed here or already name a
   // place in `places` (nothing new is written then); further back it is not known.
@@ -508,6 +517,7 @@ class TypedText {
     std::lock_guard<std::mutex> lock(mutex_);
     learned_.clear();
     shown_.clear();
+    pronoun_.Clear();
   }
 
  private:
@@ -529,6 +539,7 @@ class TypedText {
   static constexpr size_t kMost = 192;  // bytes: 64 characters
   mutable std::mutex mutex_;  // the editor is written on another thread than the engine's
   std::string learned_, shown_;
+  RecentPronoun pronoun_;
 };
 
 }  // namespace cyime

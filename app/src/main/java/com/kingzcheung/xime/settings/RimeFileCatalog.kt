@@ -116,14 +116,50 @@ object RimeFileCatalog {
         )
     }
 
-    /** 对任意 rime/ 下的文件或目录分类，给出安全删除权限、默认显隐状态和中文归属说明。 */
+    /**
+     * 对任意 rime/ 下的文件或目录分类，给出安全删除权限、默认显隐状态和中文归属说明。
+     * 受保护目录里的东西一样受保护：日语学习记录 `azookey/memory`、`sync/` 里的学习记录备份，只看自己的名字会被当成
+     * 普通配置删掉。
+     */
     fun classify(
         relativePath: String,
         isDirectory: Boolean,
         index: RimeFileIndex = RimeFileIndex(),
     ): RimeFileMetadata {
+        val own = classifyByName(relativePath, isDirectory, index)
+        if (!own.canDelete) return own
+        val parts = relativePath.replace('\\', '/').trim('/').split('/').filter { it.isNotEmpty() }
+        for (depth in parts.size - 1 downTo 1) {
+            val parent = classifyByName(parts.take(depth).joinToString("/"), true, index)
+            // 只跟着学习数据、内部隐藏目录走；内置词库、lua 这些可见目录里的文件照旧
+            if (!parent.canDelete && (parent.category == RimeFileCategory.USER_DATA_PROTECTED || parent.hiddenByDefault)) {
+                return own.copy(
+                    category = parent.category,
+                    subtitle = "${parent.subtitle.substringBefore(" · ")}里的文件 · 受保护",
+                    canDelete = false,
+                )
+            }
+        }
+        return own
+    }
+
+    private fun classifyByName(
+        relativePath: String,
+        isDirectory: Boolean,
+        index: RimeFileIndex,
+    ): RimeFileMetadata {
         val normalized = relativePath.replace('\\', '/').trimStart('/')
         val name = normalized.substringAfterLast('/')
+
+        // 学习记录导出的快照（Rime 同步时写的 *.userdb.txt），删了就少一份能恢复的学习记录
+        if (!isDirectory && name.endsWith(".userdb.txt", ignoreCase = true)) {
+            return RimeFileMetadata(
+                category = RimeFileCategory.USER_DATA_PROTECTED,
+                subtitle = "用户学习词库快照 · 受保护",
+                canDelete = false,
+                hiddenByDefault = true,
+            )
+        }
 
         // 1. 点开头的内部维护文件（.cyime-bundled-manifest / .cyime-bundled-revision / .cyime-missing-glyphs 等）
         if (name.startsWith(".")) {

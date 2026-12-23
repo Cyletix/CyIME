@@ -2051,8 +2051,9 @@ private fun Modifier.glassStripBoost(alpha: Float): Modifier {
         origin = if (useRoot) it.positionInRoot() else it.positionInWindow()
         backdrop?.reportSurfaceTop?.invoke(surfaceKey, origin.y)
     }.then(com.kingzcheung.xime.ui.theme.motionRedrawIsolation(backdrop?.motion)).drawBehind {
-        val windowY = if (useRoot) view.liveWindowPosition(origin, windowLoc).y else origin.y
-        drawUnderTopFeather(feather?.top?.value?.minus(windowY), feather?.heightPx ?: 0f) {
+        val featherTop = if (useRoot) feather?.localTop(view, origin.y, windowLoc)
+            else feather?.top?.value?.minus(origin.y)
+        drawUnderTopFeather(featherTop, feather?.heightPx ?: 0f) {
             val activeFrame = backdrop?.currentFrame
             val image = backdrop?.image?.takeIf { activeFrame != null && activeFrame.size.width > 0 && activeFrame.size.height > 0 }
             if (image == null || activeFrame == null) drawRect(fallback.copy(alpha = 1f), alpha = alpha)

@@ -262,7 +262,9 @@ private fun LayoutDisplayPage(
                     val wideKeys = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences().wideKeys
                     SettingsToggleItem(Icons.TwoTone.Straighten, "加宽按键",
                         "缩小边距和键缝，按键更宽",
-                        checked = wideKeys, onCheckedChange = { SettingsPreferences.setWideKeysEnabled(context, it) })
+                        checked = wideKeys, onCheckedChange = { SettingsPreferences.setWideKeysEnabled(context, it) },
+                        // 分体模式不启用加宽按键（KeyboardLayout: widenKeys = wideKeys && !splitKeyboard），置灰并说明。
+                        lockMessage = if (split) "关闭「分体键盘」后可用" else null)
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     val evenMerged = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences().evenMergedKeys
                     SettingsToggleItem(Icons.TwoTone.ViewWeek, "合并键均匀排布",
@@ -343,7 +345,7 @@ private fun LayoutDisplayPage(
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "同一个输入框收起键盘再打开时，保留刚才的数字页、符号页和大写锁定；关闭则回到打字键盘",
+                                text = "同一个输入框收起键盘再打开时，保留刚才的大写锁定，并在一分钟内保留刚才的数字页和符号页（超过一分钟看下方「记住上次停在的数字/符号页」）；关闭则回到打字键盘",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -375,7 +377,7 @@ private fun LayoutDisplayPage(
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "收起键盘时停在数字键盘或符号页，下次在同一个应用里打开还在这页；关着时，收起不到一分钟再打开仍在原来那页。数字框、密码框照输入框的要求",
+                                text = "收起键盘时停在数字键盘或符号页，下次在同一个应用里打开还在这页；数字框、密码框照输入框的要求",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

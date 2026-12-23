@@ -35,6 +35,7 @@ public final class LearnScriptProbe {
   static String before;
   static String schema;
   static String left;  // the text before the cursor; null: unknown
+  static boolean incognito;
 
   static String qwertyNeighbors() {
     String[] rows = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
@@ -120,6 +121,7 @@ public final class LearnScriptProbe {
   }
 
   static void finish(RimeEngine e, String text) {
+    if (!incognito) e.nativeNoteTypedText(text);  // as the keyboard tells of every commit it may remember
     if (t9) {
       e.nativeT9Memorize(text, "");
       e.nativeT9ClearComposition(1);
@@ -191,7 +193,8 @@ public final class LearnScriptProbe {
         } else if (c[0].equals("O")) {
           e.nativeSetOption(c[1], c[2].equals("1"));
         } else if (c[0].equals("I")) {
-          e.nativeSetIncognito(c[1].equals("1"));
+          incognito = c[1].equals("1");
+          e.nativeSetIncognito(incognito);
         } else if (c[0].equals("T")) {
           type(e, c[1]);
           String[][] r = rows(e);

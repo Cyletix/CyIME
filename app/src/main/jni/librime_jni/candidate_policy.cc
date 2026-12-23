@@ -207,6 +207,11 @@ bool WholeAndSpelt(const an<Candidate>& candidate, size_t end) {
   return phrase && candidate->start() == 0 && candidate->end() == end && SpellingCoverage(phrase) >= 1.0;
 }
 
+// A sentence that is one dictionary word reading every key with full syllables, as typed.
+bool WholeWord(const an<Sentence>& sentence, size_t end) {
+  return sentence && sentence->components().size() == 1 && !Corrected(sentence) && WholeAndSpelt(sentence, end);
+}
+
 // Kinds of single edit a nine-key lookup may offer (the keyboard's 拼音纠错 switches, see RefineOmission).
 enum : int { kEditOmission = 1, kEditSwap = 2, kEditTap = 4, kEditAll = 7, kEditExtra = 8 };
 
@@ -479,8 +484,10 @@ class PolicyTranslation : public Translation {
       // sentence after one ending in a particle: 直播吗, then 遗憾吗).
       // When the best sentence was read through a tap near the border of two keys (cyime_touch_border), the first one
       // read as typed stays right behind it, however its syllables end (2026-12-22).
+      // One dictionary word typed in full is no composition (2026-12-23, nine keys 482648264: 观光 first, 荒唐 the second
+      // sentence and so taken out of the words, came 64th, behind every prefix, with the rare 黄汤 second).
       if (numeric && As<Sentence>(p) && !best_ends.empty() && SyllableEnds(p) != best_ends &&
-          !SameLastWord(p, best_sentence)) {
+          !SameLastWord(p, best_sentence) && !WholeWord(As<Sentence>(p), end_)) {
         if (corrected_leads && p->end() == end_ && !Corrected(p)) corrected_leads = false;
         else group = 2;
       }

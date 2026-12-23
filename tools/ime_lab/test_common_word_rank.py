@@ -63,7 +63,7 @@ class FixtureTest(unittest.TestCase):
                 code, text, pinyin = line.split("\t")
                 self.assertEqual(rank.digits(pinyin), code)
                 cases.add(code + "\t" + text)
-        self.assertEqual(len(cases), 3000)
+        self.assertEqual(len(cases), 3003)  # 生成的 3000 个，加手工的 3 个（荒唐、风筝、风向）
         self.assertIn("5324\t可爱", cases)
         for edition in baseline["editions"].values():
             self.assertLessEqual(set(edition["known"]), cases)
