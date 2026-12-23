@@ -18,6 +18,7 @@
 #include <rime/dict/user_dictionary.h>
 #include <rime/gear/poet.h>
 #include <utf8.h>
+#include <utf8_safe.h>
 #include <rime/gear/script_translator.h>
 #include <rime/gear/translator_commons.h>
 #include <sentence_dump.h>
@@ -561,9 +562,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             // no word longer than eight, so a longer whole would only cost the sentence its kept prefix states.
             if (!(word.commit_count > 0 || word.evidence > 0)) continue;
             if (word.commit_count <= 0 && word.weight < -13.5) continue;
-            // unchecked: runs on every key; the checked one throws on a malformed learned word, and nothing above
-            // catches it, so the keyboard would go down (independent review 12-24).
-            const auto chars = utf8::unchecked::distance(word.text.begin(), word.text.end());
+            // Not utf8::distance: runs on every key; that one throws on a malformed learned word, and nothing above
+            // catches it, so the keyboard would go down (independent review 12-24). utf8_safe.h.
+            const auto chars = cyime::SafeDistance(word.text.begin(), word.text.end());
             if (chars < 2 || chars > 8) continue;
             const bool has_latin = std::any_of(word.text.begin(), word.text.end(),
                                                [](char ch) { return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'); });
@@ -923,7 +924,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     an<Sentence> read_lead, read_winner, read_chosen;
     auto kv_ok = [&](const an<Sentence>& s) {
       if (!s || s->fuzzy_spelling()) return false;
-      const auto nchars = utf8::unchecked::distance(s->text().begin(), s->text().end());
+      const auto nchars = cyime::SafeDistance(s->text().begin(), s->text().end());
       const int min_c = std::max(4, kv_opts->min_syllables);
       if (nchars < min_c || nchars > 36) return false;
       if (nchars == 4 && s->components().size() < 2) return false;

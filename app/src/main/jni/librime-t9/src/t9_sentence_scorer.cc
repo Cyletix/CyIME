@@ -8,6 +8,7 @@
 #include <rime/service.h>
 #include <onnxruntime_cxx_api.h>
 #include <utf8.h>
+#include "utf8_safe.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -172,7 +173,7 @@ struct SentenceScorer {
     std::vector<int32_t> tokens;
     for (auto p = text.begin(); p != text.end();) {
       const auto begin = p;
-      utf8::next(p, text.end());
+      cyime::SafeNext(p, text.end());
       const auto it = vocabulary.find(std::string(begin, p));
       tokens.push_back(it == vocabulary.end() ? 3 : static_cast<int32_t>(it->second));
     }
@@ -230,7 +231,7 @@ struct SentenceScorer {
     int64_t depth = 0;
     for (auto p = ctx.begin(); p != ctx.end();) {
       auto begin = p;
-      utf8::next(p, ctx.end());
+      cyime::SafeNext(p, ctx.end());
       const auto it = vocabulary.find(std::string(begin, p));
       const int64_t tok = (it == vocabulary.end()) ? 3 : it->second;
       const int32_t u = static_cast<int32_t>(ids.size());
@@ -250,14 +251,14 @@ struct SentenceScorer {
     std::vector<std::vector<int32_t>> cand_nodes(texts.size());
     for (size_t i = 0; i < texts.size(); ++i) {
       const auto& text = texts[i];
-      const auto count = utf8::distance(text.begin(), text.end());
+      const auto count = cyime::SafeDistance(text.begin(), text.end());
       if (count < min_characters || count > 36 || ctx_depth + count >= 126) continue;
       int32_t node = ctx_node;
       int64_t ptok = ctx_last_tok;
       int64_t d = ctx_depth;
       for (auto p = text.begin(); p != text.end();) {
         auto begin = p;
-        utf8::next(p, text.end());
+        cyime::SafeNext(p, text.end());
         const auto it = vocabulary.find(std::string(begin, p));
         const int64_t tok = (it == vocabulary.end()) ? 3 : it->second;
         const auto key = std::make_pair(node, tok);
@@ -322,7 +323,7 @@ struct SentenceScorer {
     auto p = text.begin();
     while (p != text.end()) {
       const auto begin = p;
-      utf8::next(p, text.end());
+      cyime::SafeNext(p, text.end());
       auto token = vocabulary.find(std::string(begin, p));
       if (token == vocabulary.end()) return std::numeric_limits<double>::quiet_NaN();
       ids.push_back(token->second);
@@ -612,7 +613,7 @@ bool T9RequestSentenceScores(const std::string& model, const std::string& left_c
   const bool is_kv = T9UsesKvScorer(model);
   size_t valid_count = 0;
   for (const auto& text : texts) {
-    const auto count = utf8::distance(text.begin(), text.end());
+    const auto count = cyime::SafeDistance(text.begin(), text.end());
     if (is_kv ? (count >= 4 && count <= 36) : (count >= 5 && count <= 24)) ++valid_count;
     else if (!is_kv) { T9CancelSentenceScores(); return false; }
   }

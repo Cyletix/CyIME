@@ -20,6 +20,7 @@
 #include <rime/dict/dictionary.h>
 #include <rime/gear/translator_commons.h>
 #include <utf8.h>
+#include <utf8_safe.h>
 
 #include "t9_script_options.h"
 
@@ -336,7 +337,7 @@ an<Sentence> CylmSentence(const string& best_record, size_t unit, const string& 
       code.push_back(found->second);
     }
     if (exact_input && (key != exact_input->size() || code.size() < 6)) return nullptr;
-    if (!code.empty() && code.size() == static_cast<size_t>(utf8::unchecked::distance(text.begin(), text.end()))) {
+    if (!code.empty() && code.size() == static_cast<size_t>(cyime::SafeDistance(text.begin(), text.end()))) {
       entry.code = code;
       language = translator_language;
     }
@@ -519,7 +520,7 @@ void T9ApplyCylmSentence(CylmModel* model, bool offer_alternative, const string&
   // Keep all existing sentence choices ahead of one exact long spelling. No extra decode or wait.
   auto keep_first = [&] {
     if (offer_alternative && !digits && rime->end() - start == in.size() && in.size() >= 6 && unit != string::npos &&
-        utf8::unchecked::distance(text.begin(), text.end()) >= 6 &&
+        cyime::SafeDistance(text.begin(), text.end()) >= 6 &&
         std::none_of(sentences->begin(), sentences->end(), [&](const auto& s) { return s->text() == text; })) {
       if (auto extra = CylmSentence(best_record, unit, text, rime, dict, translator_language, start, syllabifier, &in))
         sentences->push_back(extra);
@@ -530,7 +531,7 @@ void T9ApplyCylmSentence(CylmModel* model, bool offer_alternative, const string&
   {
     auto chars = [](const string& t) {
       vector<uint32_t> out;
-      for (auto it = t.begin(); it != t.end();) out.push_back(utf8::unchecked::next(it));
+      for (auto it = t.begin(); it != t.end();) out.push_back(cyime::SafeNext(it, t.end()));
       return out;
     };
     const auto a = chars(rime->text()), b = chars(text);
@@ -566,7 +567,7 @@ void T9ApplyCylmSentence(CylmModel* model, bool offer_alternative, const string&
     if (part.commit_count > 0) return Stats().Add(false, false, ready, wait_ms, ms);
   if (GuardUnknownWords())
     for (const auto& part : rime->components())
-      if (utf8::unchecked::distance(part.text.begin(), part.text.end()) >= 2 && !cylm_has_word(model, part.text.c_str()))
+      if (cyime::SafeDistance(part.text.begin(), part.text.end()) >= 2 && !cylm_has_word(model, part.text.c_str()))
         return Stats().Add(false, false, ready, wait_ms, ms);
   auto sentence = CylmSentence(best_record, unit, text, rime, dict, translator_language, start, syllabifier, nullptr);
   sentences->front() = sentence;
