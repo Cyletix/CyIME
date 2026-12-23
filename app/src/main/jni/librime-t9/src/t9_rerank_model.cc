@@ -680,15 +680,13 @@ class Weights {
   }
   size_t Operations(const char* name) const { const auto it = operations_.find(name); return it == operations_.end() ? 0 : it->second; }
   const Tensor* Get(const std::string& name) const { const auto it = tensors_.find(name); return it == tensors_.end() ? nullptr : &it->second; }
-  std::string Named(const std::string& begin, const std::string& end) const {
-    std::string found;
-    for (const auto& t : tensors_)
-      if (t.first.size() > begin.size() + end.size() && t.first.compare(0, begin.size(), begin) == 0 &&
-          t.first.compare(t.first.size() - end.size(), end.size(), end) == 0) {
-        if (!found.empty()) return std::string();
-        found = t.first.substr(0, t.first.size() - end.size());
-      }
-    return found;
+  // The weights the network multiplies by, in the order it does (a file lists its operations in the order they run), without
+  // their ending.
+  std::string Matrix(size_t which) const {
+    static const std::string end = "_quantized";
+    if (which >= matrices_.size() || matrices_[which].size() <= end.size()) return std::string();
+    const std::string& name = matrices_[which];
+    return name.compare(name.size() - end.size(), end.size(), end) ? std::string() : name.substr(0, name.size() - end.size());
   }
   bool Floats(const std::string& name, size_t want, std::vector<float>* out) const {
     const Tensor* t = Get(name);
@@ -721,10 +719,12 @@ class Weights {
       if (f.number == 1) {
         Fields node(f.bytes);
         std::string operation;
+        std::vector<std::string> taken;
         float epsilon = 1e-5f;
         uint64_t axis = ~uint64_t{0};  // -1
         while (node.Next()) {
           if (node.number == 4 && node.kind == 2) operation = Text(node.bytes);
+          if (node.number == 1 && node.kind == 2) taken.push_back(Text(node.bytes));
           if (node.number != 5 || node.kind != 2) continue;
           Fields field(node.bytes);
           std::string name;
@@ -741,6 +741,7 @@ class Weights {
         }
         if (node.bad()) return false;
         ++operations_[operation];
+        if (operation == "MatMulInteger") matrices_.push_back(taken.size() > 1 ? taken[1] : std::string());
         if (operation == "LayerNormalization" && (std::fabs(epsilon - 1e-5f) > 1e-9f || axis != ~uint64_t{0})) usual_norms_ = false;
       } else if (f.number == 11) {  // an input: its name and its shape, 0 where the shape is open
         std::string name;
@@ -793,6 +794,7 @@ class Weights {
   }
   std::unordered_map<std::string, Tensor> tensors_;
   std::unordered_map<std::string, size_t> operations_;
+  std::vector<std::string> matrices_;
   std::unordered_map<std::string, std::vector<uint64_t>> inputs_;
   bool usual_norms_ = true;
 };
@@ -968,18 +970,24 @@ std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path& 
     if (!bias.empty() && !w.Floats(bias, out, &into->bias)) return false;
     return into->Pack(table, in, out);
   };
+  // Some exporters name the matrices after the layers (lm.blocks.0.qkv.weight), others number them (onnx::MatMul_940, t9_rerank-
+  // r6-pt1, 2026-12-23: not read here until then, and ONNX Runtime took its place). By their order in the network they are the
+  // same: four in a layer, then the head. Their shapes and biases are checked below either way.
   for (size_t i = 0; i < layers; ++i) {
     const std::string p = "lm.blocks." + std::to_string(i) + ".";
+    const auto named = [&](const char* name, size_t which) {
+      return w.Get(p + name + "_quantized") ? p + name : w.Matrix(4 * i + which);
+    };
     m->layers_.emplace_back();
     Layer& l = m->layers_.back();
     if (!w.Floats(p + "ln1.weight", d, &l.gain1) || !w.Floats(p + "ln1.bias", d, &l.bias1) ||
         !w.Floats(p + "ln2.weight", d, &l.gain2) || !w.Floats(p + "ln2.bias", d, &l.bias2) ||
-        !matrix(p + "qkv.weight", d, 3 * d, p + "qkv.bias", &l.look) || !matrix(p + "proj.weight", d, d, p + "proj.bias", &l.join) ||
-        !matrix(p + "ff.0.weight", d, 4 * d, p + "ff.0.bias", &l.up) || !matrix(p + "ff.2.weight", 4 * d, d, p + "ff.2.bias", &l.down))
+        !matrix(named("qkv.weight", 0), d, 3 * d, p + "qkv.bias", &l.look) || !matrix(named("proj.weight", 1), d, d, p + "proj.bias", &l.join) ||
+        !matrix(named("ff.0.weight", 2), d, 4 * d, p + "ff.0.bias", &l.up) || !matrix(named("ff.2.weight", 3), 4 * d, d, p + "ff.2.bias", &l.down))
       return nullptr;
   }
   m->head_.reset(new Matrix);
-  const std::string head = w.Named("onnx::MatMul", "_quantized");
+  const std::string head = w.Matrix(4 * layers);
   if (head.empty() || !w.Floats("lm.ln.weight", d, &m->last_gain_) || !w.Floats("lm.ln.bias", d, &m->last_bias_) ||
       !matrix(head, d, m->vocabulary_, "", m->head_.get()))
     return nullptr;
