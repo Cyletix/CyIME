@@ -8,14 +8,14 @@
 // So the sentence model's score of a sentence whose first 他/她/它 is another than the last one typed here is lowered by
 // kPronounPull (ln units), which fades with the time since. Lowered, not the same one raised: that would favour 他 over 塔 and 踏
 // too, about which this says nothing. It only orders sentences the engine made for the same keys; one the models find
-// much likelier (它 for a thing by its verb) still leads. Whole sentences only: a word by itself (ta) keeps the order
-// the picks gave it.
+// much likelier (它 for a thing by its verb) still leads. A word or a piece of a message (她的, 知道她) follows too since 2026-12-24
+// (candidate_policy.cc): typed piece by piece, 他 came first again and again however often it was corrected.
 //
 // That holds within one conversation. With the last one of another conversation the sentences right fell from 1260 to
 // 1130 of 2581 (nine keys), where they rise to 1513 within one; at half the pull 1213 and 1434. So a text field that may
 // be another chat halves it (OtherField), and the caller forgets it with the app.
 //
-// What is kept: one character and when, in memory only. Nothing is counted, stored or sent, and what may not be learned
+// What is kept: one character (and one for 他们/她们/它们) and when, in memory only. Nothing is counted, stored or sent, and what may not be learned
 // (incognito, passwords) is not noted: this is part of TypedText (learned_context.h), whose callers see to that.
 //
 // Header only, no Rime types: unit tested in t9_test (test/recent_pronoun_test.cc).
@@ -81,33 +81,25 @@ inline std::string PronounAsIn(std::string text, const std::string& other) {
   return text;
 }
 
-// Lowers the scores of the sentences that turn to another one than `last` ("": not known), typed `minutes` ago. `before`:
-// the text before them; one named there is the latest there is. A score that is not finite stays as it is.
-inline void WeighPronouns(const std::string& before, std::string last, double minutes, const std::vector<std::string>& texts,
-                          std::vector<double>* scores, double share = 1.0) {
-  if (!scores || scores->size() != texts.size()) return;
-  double pull = kPronounPull * share * (minutes > 0 ? std::exp2(-minutes / kPronounHalfMinutes) : 1.0);
-  const std::string named = PronounIn(before, false);
-  if (!named.empty()) {
-    last = named;
-    pull = kPronounPull;
-  }
-  if (last.empty()) return;
-  for (size_t i = 0; i < texts.size(); ++i) {
-    const std::string first = PronounIn(texts[i], true);
-    if (!first.empty() && first != last) (*scores)[i] -= pull;
-  }
+// Whether the 他/她/它 at `at` is 他们, 她们 or 它们.
+inline bool PronounOfMany(const std::string& text, size_t at) { return text.compare(at + 3, 3, "们") == 0; }
+
+// The last 他们/她们/它们 of `text`, its first character, or "".
+inline std::string PronounOfManyIn(std::string text) {
+  for (size_t at; (at = PronounAt(text, false)) != std::string::npos; text.resize(at))
+    if (PronounOfMany(text, at)) return text.substr(at, 3);
+  return std::string();
 }
 
 class RecentPronoun {
  public:
   // What was typed here. Text without one of them changes nothing.
   void Typed(const std::string& text, double now = PronounMinutes()) {
-    const std::string last = PronounIn(text, false);
+    const std::string last = PronounIn(text, false), many = PronounOfManyIn(text);
     if (last.empty()) return;
     std::lock_guard<std::mutex> lock(mutex_);
-    last_ = last;
-    at_ = now;
+    last_ = {last, now};
+    if (!many.empty()) many_ = {many, now};
     share_ = 1.0;
   }
 
@@ -117,25 +109,51 @@ class RecentPronoun {
     share_ = 0.5;
   }
 
+  // The one that `text`, typed after `before`, is likely to have where its first 他/她/它 stands ("": it has none, or not known),
+  // and how much a text with another loses. One named in the text before is the latest there is. 他们 follows only the
+  // last 他们/她们/它们: after 她 comes 他们 more often than 她们 (18 to 10 times in KdConv and CrossWOZ, after 它 138 to 53),
+  // and following the last of any kind 177 of 787 were wrong, this way 81.
+  std::string Follow(const std::string& before, const std::string& text, double* pull, double now = PronounMinutes()) const {
+    *pull = 0;
+    const size_t at = PronounAt(text, true);
+    if (at == std::string::npos) return std::string();
+    const bool of_many = PronounOfMany(text, at);
+    const std::string named = of_many ? PronounOfManyIn(before) : PronounIn(before, false);
+    if (!named.empty()) {
+      *pull = kPronounPull;
+      return named;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    const Last& last = of_many ? many_ : last_;
+    const double minutes = now - last.at;
+    *pull = last.which.empty() ? 0 : kPronounPull * share_ * (minutes > 0 ? std::exp2(-minutes / kPronounHalfMinutes) : 1.0);
+    return last.which;
+  }
+
+  // Lowers the scores of the sentences, typed after `before`, that turn to another one. A score that is not finite stays as it is.
   void Weigh(const std::string& before, const std::vector<std::string>& texts, std::vector<double>* scores,
              double now = PronounMinutes()) const {
-    std::unique_lock<std::mutex> lock(mutex_);
-    const std::string last = last_;
-    const double minutes = now - at_, share = share_;
-    lock.unlock();
-    WeighPronouns(before, last, minutes, texts, scores, share);
+    if (!scores || scores->size() != texts.size()) return;
+    for (size_t i = 0; i < texts.size(); ++i) {
+      double pull = 0;
+      const std::string follows = Follow(before, texts[i], &pull, now);
+      if (!follows.empty() && PronounIn(texts[i], true) != follows) (*scores)[i] -= pull;
+    }
   }
 
   void Clear() {
     std::lock_guard<std::mutex> lock(mutex_);
-    last_.clear();
+    last_ = many_ = Last();
   }
 
  private:
+  struct Last {
+    std::string which;
+    double at = 0;
+  };
   mutable std::mutex mutex_;  // the editor is written on another thread than the engine's
-  std::string last_;
+  Last last_, many_;          // of any kind; of 他们, 她们, 它们
   double share_ = 1.0;
-  double at_ = 0;
 };
 
 }  // namespace cyime

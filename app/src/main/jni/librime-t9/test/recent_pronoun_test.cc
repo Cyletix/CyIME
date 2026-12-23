@@ -57,6 +57,25 @@ TEST(RecentPronoun, TheSentenceThatTurnsToAnotherOneLoses) {
   EXPECT_EQ(weighed("", t0)[0], -10);
 }
 
+TEST(RecentPronoun, SeveralPeopleFollowSeveral) {
+  RecentPronoun recent;
+  double pull = 0;
+  EXPECT_EQ(recent.Follow("", "他的", &pull, 0), "");
+  recent.Typed("她真好", 0);
+  EXPECT_EQ(recent.Follow("", "知道他", &pull, 0), "她");
+  EXPECT_EQ(pull, cyime::kPronounPull);
+  EXPECT_EQ(recent.Follow("", "我们", &pull, 0), "");
+  EXPECT_EQ(recent.Follow("", "他们都来", &pull, 0), "") << "她, then 他们 or 她们: not known";
+  EXPECT_EQ(pull, 0);
+  recent.Typed("他们和她们都来", 0);
+  EXPECT_EQ(recent.Follow("", "他们都来", &pull, 0), "她");
+  recent.Typed("他走了", 0);
+  EXPECT_EQ(recent.Follow("", "她的", &pull, 0), "他");
+  EXPECT_EQ(recent.Follow("", "他们都来", &pull, 0), "她") << "the last of several";
+  EXPECT_EQ(recent.Follow("它们和她，", "他们都来", &pull, 0), "它");
+  EXPECT_EQ(recent.Follow("它们和她，", "他来", &pull, 0), "她");
+}
+
 TEST(RecentPronoun, LeavesWhatHasNoScore) {
   RecentPronoun recent;
   recent.Typed("她");
