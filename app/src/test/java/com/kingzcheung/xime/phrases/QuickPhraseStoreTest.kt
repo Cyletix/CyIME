@@ -7,6 +7,35 @@ import org.junit.Test
 import java.io.File
 
 class QuickPhraseStoreTest {
+    @Test fun unreadableFileIsKeptBeforeTheNextSaveOverwritesIt() {
+        val dir = kotlin.io.path.createTempDirectory("quick-phrases-bad").toFile()
+        try {
+            val file = File(dir, QuickPhraseStore.FILE_NAME)
+            file.writeText("{\"groups\":[{\"id\":\"default\",\"name\":\"常用\"}],\"items\":[{\"id\":\"p1\",\"te")
+            val broken = file.readText()
+            val store = QuickPhraseStore(file)
+            store.addPhrase("新加的一条").getOrThrow()
+            // 坏掉的那份原样留着，没被空表加一条盖掉。
+            assertEquals(broken, File(dir, QuickPhraseStore.FILE_NAME + ".bad").readText())
+            assertEquals(listOf("新加的一条"), QuickPhraseStore(file).state.value.items.map { it.text })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun contentLeftOnlyInThePendingFileIsRead() {
+        val dir = kotlin.io.path.createTempDirectory("quick-phrases-pending").toFile()
+        try {
+            val file = File(dir, QuickPhraseStore.FILE_NAME)
+            QuickPhraseStore(file).addPhrase("留在临时文件里").getOrThrow()
+            // 以前的写法换名失败时先删正式文件：内容只剩在 .tmp 里。
+            assertTrue(file.renameTo(File(dir, QuickPhraseStore.FILE_NAME + ".tmp")))
+            assertEquals(listOf("留在临时文件里"), QuickPhraseStore(file).state.value.items.map { it.text })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun defaultGroupExistsAndCrudPersistsIndependently() {
         val dir = kotlin.io.path.createTempDirectory("quick-phrases-test").toFile()
         try {

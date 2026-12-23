@@ -141,7 +141,8 @@ class WindowsSecureTransport internal constructor(
 
         fun getBlob(peer: WindowsPeer, hash: String, expectedSize: Long): ByteArray? {
             if (!hash.matches(Regex("[0-9a-f]{64}")) || expectedSize !in 1..ClipboardProfile.MAX_IMAGE_BYTES) return null
-            val origin = WindowsPairingProtocol.localOrigin(peer.origin)
+            // 带着钥匙，和文字一样可以走组网地址（#1234）；以前图片只认本地网络，走 Tailscale 时一直取不到。
+            val origin = WindowsPairingProtocol.peerOrigin(peer.origin)
             val pin = WindowsPairingProtocol.fingerprint(peer.fingerprint)
             require(peer.token.matches(Regex("[A-Za-z0-9_-]{43}")))
             val client = buildBlobClient(pin, pinnedTrust(pin))
@@ -169,7 +170,8 @@ class WindowsSecureTransport internal constructor(
 
         fun putBlob(peer: WindowsPeer, hash: String, bytes: ByteArray): Int {
             if (!hash.matches(Regex("[0-9a-f]{64}")) || bytes.isEmpty() || bytes.size > ClipboardProfile.MAX_IMAGE_BYTES) return 400
-            val origin = WindowsPairingProtocol.localOrigin(peer.origin)
+            // 带着钥匙，和文字一样可以走组网地址（#1234）；以前图片只认本地网络，走 Tailscale 时一直取不到。
+            val origin = WindowsPairingProtocol.peerOrigin(peer.origin)
             val pin = WindowsPairingProtocol.fingerprint(peer.fingerprint)
             require(peer.token.matches(Regex("[A-Za-z0-9_-]{43}")))
             val client = buildBlobClient(pin, pinnedTrust(pin))
