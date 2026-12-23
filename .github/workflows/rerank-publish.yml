@@ -1,0 +1,29 @@
+# 把预训练草稿 Release 里的一个整句重排模型复制进公开的 models 发布（只加文件，不改已有文件）。
+# 改 tools/ime_lab/rerank_pretrain/publish.json 推送触发：{"from": "草稿里的文件名", "to": "models 里的新文件名", "sha256": "..."}
+name: Rerank Publish
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches: ['claude/project-thread-ec2f2c']
+    paths: ['tools/ime_lab/rerank_pretrain/publish.json']
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -e
+          T=tools/ime_lab/rerank_pretrain
+          read from to sha < <(python3 -c "import json; r=json.load(open('$T/publish.json')); print(r['from'], r['to'], r['sha256'])")
+          python3 $T/rel.py get "$from" /tmp/model
+          echo "$sha  /tmp/model" | sha256sum -c
+          if gh release view models --json assets --jq '.assets[].name' | grep -qx "$to"; then echo "$to already in models"; exit 1; fi
+          cp /tmp/model "/tmp/$to" && gh release upload models "/tmp/$to"
+          gh release view models --json assets --jq ".assets[] | select(.name==\"$to\") | [.name, .size] | @tsv"
