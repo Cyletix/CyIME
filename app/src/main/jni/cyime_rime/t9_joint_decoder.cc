@@ -1735,6 +1735,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     else
       border_lines.clear();
   }
+  // The words put together that a dictionary word took the first place from (t9/whole_word_pieces_margin, below), on input
+  // so short that no second sentence is shown (t9/more_sentences_min_keys): shown a little behind (candidate_policy.cc), no other candidate spells them.
+  const T9Line* pieces_line = nullptr;
   // One word typed as the whole input (t9/whole_word_weight_margin): the word model scores it as a sentence start,
   // where 事后 (often as 事 + 后) is likelier than 时候 and 王子 than 样子, though the dictionary has 时候 ten times
   // more often. When the first sentence reads as a dictionary word of the whole input and another dictionary word of
@@ -1821,6 +1824,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         for (auto line = top; line && line->entry; line = line->previous)
           if (utf8::distance(line->entry->text.begin(), line->entry->text.end()) > 1) { margin += kLongerPiece; break; }
         other_first = best->weight - top->score > margin;
+        // Before 2026-12-23 they were gone from the menu altogether (家在 behind 加载, 可莉 behind 科技).
+        if (other_first && total < o.t9_more_sentences_min_keys_) pieces_line = top.get();
       }
     }
     // The beam seldom keeps 时候 itself (its places at the end go to likelier pairs such as 是 后): the line is made here.
@@ -2214,7 +2219,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         });
     const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
         ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
-    paths.push_back({*sentence, line->prior, coverage, line.get() == displaced_line, kv_eligible, border, end});
+    const bool displaced = line.get() == displaced_line || (pieces_line && !displaced_line && line.get() == pieces_line);
+    paths.push_back({*sentence, line->prior, coverage, displaced, kv_eligible, border, end});
     paths.back().pinned = place_led && !border && line.get() == pinned_line;
     paths.back().searched = line->searched;
   };
