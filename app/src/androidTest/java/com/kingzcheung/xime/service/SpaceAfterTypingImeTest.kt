@@ -240,14 +240,19 @@ class SpaceAfterTypingImeTest {
 
     /** 先选前半句：键序、点哪个、剩下的首选该是什么（装了整句模型时；云端主机引擎上选完再停一下才对的几句）。 */
     private val picks = mapOf(
-        "rime_ice" to listOf(Triple("haichagecanguan", "还差个", "餐馆"), Triple("yaozainazhanshangche", "要在", "哪站上车"),
+        "rime_ice" to listOf(Triple("haichagecanguan", "还差个", "餐馆"), Triple("zhefujinyoumeiyoucanguan", "这附近", "有没有餐馆"),
             Triple("canguanzhoubianyounaxiejingdiana", "餐馆", "周边有哪些景点啊")),
         "pinyin_14jian" to listOf(Triple("dengwotanwanxiangmu", "等我", "谈完项目"),
             Triple("canguanzhoubianyounaxiejingdiana", "餐馆", "周边有哪些景点啊")),
     )
 
-    /** 只有完整版的词组模型分得清的句子：精简模型读「等我」后面仍是「贪玩项目」（模拟器 51192264155）。 */
-    private val fullModelOnly = setOf("dengwotanwanxiangmu", "yaozainazhanshangche")
+    /**
+     * 只有完整版的词组模型分得清的句子：精简模型读「等我」后面仍是「贪玩项目」（模拟器 51192264155）。
+     * 选句子要两种算法都明显分得开：重排模型在手机上自己算，模拟器上是 ONNX Runtime 算（日志里 rerank=onnx，51281309763），同一句分数差零点几。
+     * 「要在｜哪站上车」两种算出的差正好跨过门槛（自己算多赢 0.7，ONNX Runtime 算差 1），手机上对、模拟器上错
+     * （51251702200），换成「这附近｜有没有餐馆」（两种都比门槛多 15 以上，云端主机引擎 2026-12-23）。
+     */
+    private val fullModelOnly = setOf("dengwotanwanxiangmu", "zhefujinyoumeiyoucanguan")
 
     /** 选好前半句以后，剩下的部分也接着选好的字整理，而且不等打字的停顿。 */
     @Test fun theRestAfterAPickIsRefinedToo(): Unit = withKeyboard { context ->
