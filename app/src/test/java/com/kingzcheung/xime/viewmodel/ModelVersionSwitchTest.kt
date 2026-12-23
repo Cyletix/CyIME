@@ -13,16 +13,17 @@ class ModelVersionSwitchTest {
 
     @Test fun otherDownloadableVersionsCanBeSwitchedTo() {
         val r5 = installed("v10d-dr5pro")
-        assertTrue(r5.canSwitchTo("v10d-r6pro"))
+        assertTrue(r5.canSwitchTo("v10d-r6pt1"))
         assertFalse(r5.canSwitchTo("v10d-dr5pro"))
-        assertTrue(installed("v10d-r6pro").canSwitchTo("v10d-dr5pro"))
+        assertTrue(installed("v10d-r6pt1").canSwitchTo("v10d-dr5pro"))
         // 已退役的旧版不再提供；没装时走普通的「下载」。
         assertFalse(r5.canSwitchTo("v3-ls-tri-c3"))
-        assertFalse(installed(null).canSwitchTo("v10d-r6pro"))
+        assertFalse(installed(null).canSwitchTo("v10d-r6pt1"))
     }
 
     @Test fun enhancedVersionIsNotOfferedTheDefaultAsAnUpdate() {
-        assertFalse(installed("v10d-r6pro").hasUpdate)
+        assertFalse(installed("v10d-r6pt1").hasUpdate)
+        assertTrue(installed("v10d-r6pro").hasUpdate)
         assertFalse(installed("v10d-dr5pro").hasUpdate)
         assertTrue(installed("v3-ls-tri-jue1105-c3").hasUpdate)
     }

@@ -28,7 +28,7 @@ echo "== 不带整句模型"; run plain "$1"
 models=https://github.com/Cyletix/CyIME/releases/download/models
 put() { curl -fsSL -o /tmp/model "$models/$1" && $adb push /tmp/model "/data/local/tmp/$2" > /dev/null &&
   $adb shell "run-as com.cyletix.cyime sh -c 'cat /data/local/tmp/$2 > files/rime/$2'" && $adb shell "rm /data/local/tmp/$2"; }
-put t9_ngram-model-v10d-p1e-08.c3.lm t9_ngram.lm && put t9_rerank-r6-pro.onnx t9_rerank.onnx && put t9_rerank-v1.vocab t9_rerank.vocab || status=1
+put t9_ngram-model-v10d-p1e-08.c3.lm t9_ngram.lm && put t9_rerank-r6-pt1.onnx t9_rerank.onnx && put t9_rerank-v1.vocab t9_rerank.vocab || status=1
 $adb shell run-as com.cyletix.cyime ls -la files/rime | grep "t9_\(ngram\|rerank\)"
 echo "== 带整句模型"; run models "$1"
 $adb exec-out screencap -p > "$out/last-screen.png"
