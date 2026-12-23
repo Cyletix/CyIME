@@ -194,6 +194,9 @@ def transfer_scripts(layout: str, group_set: dict, cases: dict, shards: int) -> 
         lines = []
 
         def measure(stage, taught):
+            # 量的是记下来的学习：这些句子互不相干，当作换了应用再打。刚打过的「他/她/它」只在同一段聊天里跟着走
+            # （recent_pronoun.h，只在内存里），不清掉的话教完带「她」的句子，后面不相干的「他」句都算被带坏（2026-12-23）。
+            lines.append("N\t1")
             for gi, g in groups:
                 for kind, items in (("same", g["teach"][:taught]), ("hold", g["hold"]), ("counter", g["counter"])):
                     for case_id, _, _ in items:
@@ -213,6 +216,7 @@ def transfer_scripts(layout: str, group_set: dict, cases: dict, shards: int) -> 
         # 直接上屏：普通句量一遍，每句照首选上屏一次，再量一遍。
         lines = [f"M\ta0.guard.x.{c}\t{k(c)}\t{cases[c]['text']}" for c in guard]
         lines += [f"F\t{k(c)}" for c in guard]
+        lines.append("N\t1")  # 同上：量记下来的学习，不量刚打过的那个字
         lines += [f"M\ta1.guard.x.{c}\t{k(c)}\t{cases[c]['text']}" for c in guard]
         scripts[f"accept{shard}"] = lines
     return scripts

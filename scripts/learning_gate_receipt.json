@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "ed4a0714d207c0d48c8bea9bac8c5c4c5f10ce655960148e209970d25a6f1eba",
+  "fingerprint": "7bc1b11e6084ca54fdb974f6bfed101c5794c9ed5c252a38807c7aa08457a739",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -11,12 +11,12 @@
     "26键": {
       "sentences": 650,
       "fresh": {
-        "first": 548,
-        "score4": 86.19
+        "first": 567,
+        "score4": 88.38
       },
       "learned": {
-        "first": 548,
-        "score4": 86.31
+        "first": 567,
+        "score4": 88.5
       },
       "lost": [
         "约",
@@ -104,7 +104,7 @@
               186
             ],
             "counter": [
-              218,
+              217,
               240
             ],
             "guard": [
@@ -139,7 +139,7 @@
               227
             ],
             "counter": [
-              218,
+              217,
               240
             ],
             "guard": [
@@ -174,7 +174,7 @@
               186
             ],
             "counter": [
-              218,
+              217,
               240
             ],
             "guard": [
@@ -190,8 +190,8 @@
         },
         "accept": {
           "sentences": 300,
-          "broken": 0,
-          "fixed": 0
+          "broken": 2,
+          "fixed": 1
         }
       },
       "effectProblems": []
@@ -199,12 +199,12 @@
     "14键": {
       "sentences": 650,
       "fresh": {
-        "first": 511,
-        "score4": 80.48
+        "first": 529,
+        "score4": 82.6
       },
       "learned": {
-        "first": 510,
-        "score4": 80.48
+        "first": 528,
+        "score4": 82.6
       },
       "lost": [
         "约",
@@ -377,7 +377,7 @@
         },
         "accept": {
           "sentences": 300,
-          "broken": 0,
+          "broken": 2,
           "fixed": 0
         }
       },
@@ -568,7 +568,7 @@
         },
         "accept": {
           "sentences": 300,
-          "broken": 0,
+          "broken": 1,
           "fixed": 0
         }
       },
