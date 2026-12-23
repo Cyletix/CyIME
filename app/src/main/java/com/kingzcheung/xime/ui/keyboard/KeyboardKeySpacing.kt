@@ -97,7 +97,8 @@ internal fun KeyboardKeySpacingScope(
 ) {
     BoxWithConstraints(modifier) {
         val widened = widenKeys && applyGutter
-        val basePolicy = if (widened) policy.widened() else policy
+        val spacedPolicy = if (applyGutter) policy.withSpacing(KeySpacings.current) else policy
+        val basePolicy = if (widened) spacedPolicy.widened() else spacedPolicy
         // 不铺 gutter 时（嵌套面板/编辑盘）：不加键宽上限，度量按真实格宽算，
         // 避免"按上限缩格"却又不把多出的宽度变成留白。
         val effectivePolicy = when {

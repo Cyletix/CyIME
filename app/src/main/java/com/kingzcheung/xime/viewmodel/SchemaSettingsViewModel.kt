@@ -43,6 +43,8 @@ data class SchemaUiState(
     /** 上次部署没生效的方案和原因。 */
     val schemaProblems: Map<String, String> = emptyMap(),
     val importReport: String? = null,
+    val bundledSchemaIds: Set<String> = emptySet(),
+    val owningPackageBySchema: Map<String, String> = emptyMap(),
 )
 
 class SchemaSettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -86,6 +88,15 @@ class SchemaSettingsViewModel(application: Application) : AndroidViewModel(appli
             val (deployed, problems) = withContext(Dispatchers.IO) {
                 RimeConfigHelper.compiledSchemaList(context)?.toSet() to RimeConfigHelper.schemaProblems(context)
             }
+            val (bundledIds, owningPackages) = withContext(Dispatchers.IO) {
+                val bundled = allSchemas.mapNotNull { s ->
+                    s.schemaId.takeIf { SchemaManager.isBundledSchema(context, it) }
+                }.toSet()
+                val owners = allSchemas.mapNotNull { s ->
+                    com.kingzcheung.xime.settings.RimeFileCatalog.findOwningPackageId(context, s.schemaId)?.let { s.schemaId to it }
+                }.toMap()
+                bundled to owners
+            }
             // 语言与方案页需要所有组合，只有独立的启停开关列表排除联动项。
             val sorted = allSchemas.sortedByDescending { it.schemaId in enabledSchemas }
             _uiState.update {
@@ -95,6 +106,8 @@ class SchemaSettingsViewModel(application: Application) : AndroidViewModel(appli
                     currentSchema = currentSchema,
                     deployedSchemas = deployed,
                     schemaProblems = problems,
+                    bundledSchemaIds = bundledIds,
+                    owningPackageBySchema = owningPackages,
                 )
             }
         }

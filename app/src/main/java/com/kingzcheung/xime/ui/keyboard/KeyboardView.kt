@@ -121,6 +121,8 @@ import com.kingzcheung.xime.service.focusedT9AssociationIndex
 import com.kingzcheung.xime.service.usesT9CandidateNavigation
 import com.kingzcheung.xime.service.showsTypedEnglishWord
 import com.kingzcheung.xime.service.isDeletionRecovery
+import com.kingzcheung.xime.service.isDigitPhraseList
+import com.kingzcheung.xime.service.isFieldPhraseList
 import com.kingzcheung.xime.service.ExpandedCandidatePager
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.SettingsPreferences
@@ -576,6 +578,21 @@ fun KeyboardView(
                 when {
                     action.startsWith("text:") -> callbacks.onCommitText?.invoke(action.removePrefix("text:"))
                     action == "clipboard" -> viewModel.showOverlay(OverlayRoute.Clipboard(0))
+                    action == "expand_candidates" -> {
+                        val cs = candidateState.value
+                        if (viewModel.candidatePageExpanded.value || cs.candidates.isNotEmpty() || cs.associationCandidates.isNotEmpty()) {
+                            viewModel.setCandidatePageExpanded(!viewModel.candidatePageExpanded.value)
+                        }
+                    }
+                    action == "clear_composition" -> {
+                        val cs = candidateState.value
+                        if (cs.isComposing || cs.inputText.isNotEmpty() || cs.pendingEnglishText.isNotEmpty()) {
+                            callbacks.onKeyPress("clear_composition", false)
+                        } else {
+                            callbacks.onClearAssociation?.invoke()
+                        }
+                    }
+                    action == "hide_keyboard" -> callbacks.onHideKeyboard?.invoke()
                     else -> callbacks.onToolbarEditingAction?.invoke(action)
                 }
             },
@@ -1288,8 +1305,8 @@ fun KeyboardView(
                         viewModel.toggleOverlay(OverlayRoute.Clipboard(0))
                     })
                     ToolbarButton.PHRASES -> ({
-                        // 打开时落在排在最前的分组（没有分组就是「全部」）；常用语开着时点它收起，剪贴板开着时点它切到常用语（#874）。
-                        viewModel.toggleOverlay(OverlayRoute.Clipboard(0, phrases = true))
+                        // 独立常用语面板（不再套壳剪贴板），再次点击收起。
+                        viewModel.toggleOverlay(OverlayRoute.Phrases)
                     })
                     ToolbarButton.OCR -> ({
                         com.kingzcheung.xime.ocr.OcrGallerySelection.uri.value = null
@@ -1397,8 +1414,8 @@ fun KeyboardView(
                 else item is ToolbarButtonItem.Builtin && when (item.button) {
                 ToolbarButton.EDIT -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Edit
                 ToolbarButton.EMOJI -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Emoji
-                ToolbarButton.CLIPBOARD -> ((page as? KeyboardPage.Overlay)?.route as? OverlayRoute.Clipboard)?.phrases == false
-                ToolbarButton.PHRASES -> ((page as? KeyboardPage.Overlay)?.route as? OverlayRoute.Clipboard)?.phrases == true
+                ToolbarButton.CLIPBOARD -> (page as? KeyboardPage.Overlay)?.route is OverlayRoute.Clipboard
+                ToolbarButton.PHRASES -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Phrases
                 ToolbarButton.OCR -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Ocr
                 ToolbarButton.SYMBOL -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Symbol
                 ToolbarButton.SCHEMA -> (page as? KeyboardPage.Overlay)?.route == OverlayRoute.SchemaList
@@ -1638,6 +1655,97 @@ fun KeyboardView(
                         callbacks.onQuickSendCodeFocusChange?.invoke(focused)
                     },
                 )
+            } else if (state.showQuickSendForm && com.kingzcheung.xime.phrases.QuickPhraseStore.getInstance(LocalContext.current).activeDraft() != null) {
+                val phraseStore = com.kingzcheung.xime.phrases.QuickPhraseStore.getInstance(LocalContext.current)
+                val draft = remember(state.showQuickSendForm, state.quickSendEditingItemText, state.quickSendEditingItemCode) {
+                    phraseStore.activeDraft()
+                }
+                when (draft) {
+                    is com.kingzcheung.xime.phrases.QuickPhraseDraft.Phrase -> {
+                        val groupName = phraseStore.state.value.groupById(draft.groupId).name
+                        QuickSendFormArea(
+                            title = if (draft.editId != null) "编辑常用语" else "新增常用语到「$groupName」",
+                            backgroundColor = Color.Transparent,
+                            textColor = keyTextColor,
+                            accentColor = accentColor,
+                            isFocused = state.quickSendFormFocused,
+                            initialText = draft.initialText,
+                            initialCode = draft.initialCode,
+                            cardBgColor = keyBgColor,
+                            editingItemId = draft.editId?.hashCode()?.toLong(),
+                            showCode = true,
+                            hintText = "输入常用语内容",
+                            onClose = { text: String, code: String ->
+                                val result = if (draft.editId == null) {
+                                    phraseStore.addPhrase(text, code, draft.groupId)
+                                } else {
+                                    phraseStore.updatePhrase(draft.editId, text, code, draft.groupId)
+                                }
+                                result.onSuccess {
+                                    phraseStore.clearDraft()
+                                    callbacks.onHideQuickSendForm?.invoke()
+                                }.onFailure { err ->
+                                    QuickSendFormEditTextHolder.editText?.apply {
+                                        error = err.message ?: "无法保存常用语"
+                                        requestFocus()
+                                    }
+                                }
+                            },
+                            onCancel = {
+                                phraseStore.clearDraft()
+                                callbacks.onHideQuickSendForm?.invoke()
+                            },
+                            onFocusChange = { focused: Boolean ->
+                                callbacks.onQuickSendFormFocusChange?.invoke(focused)
+                            },
+                            onCodeFocusChange = { focused: Boolean ->
+                                callbacks.onQuickSendCodeFocusChange?.invoke(focused)
+                            },
+                        )
+                    }
+                    is com.kingzcheung.xime.phrases.QuickPhraseDraft.Group -> {
+                        QuickSendFormArea(
+                            title = if (draft.editId != null) "重命名分组" else "新建常用语分组",
+                            backgroundColor = Color.Transparent,
+                            textColor = keyTextColor,
+                            accentColor = accentColor,
+                            isFocused = state.quickSendFormFocused,
+                            initialText = draft.initialName,
+                            cardBgColor = keyBgColor,
+                            showCode = false,
+                            singleLineEditor = true,
+                            hintText = "输入分组名称（最多10字）",
+                            emptyErrorText = "请输入分组名称",
+                            onClose = { name: String, _: String ->
+                                val result = if (draft.editId == null) {
+                                    phraseStore.addGroup(name)
+                                } else {
+                                    phraseStore.renameGroup(draft.editId, name)
+                                }
+                                result.onSuccess {
+                                    phraseStore.clearDraft()
+                                    callbacks.onHideQuickSendForm?.invoke()
+                                }.onFailure { err ->
+                                    QuickSendFormEditTextHolder.editText?.apply {
+                                        error = err.message ?: "分组名称不可用"
+                                        requestFocus()
+                                    }
+                                }
+                            },
+                            onCancel = {
+                                phraseStore.clearDraft()
+                                callbacks.onHideQuickSendForm?.invoke()
+                            },
+                            onFocusChange = { focused: Boolean ->
+                                callbacks.onQuickSendFormFocusChange?.invoke(focused)
+                            },
+                            onCodeFocusChange = { focused: Boolean ->
+                                callbacks.onQuickSendCodeFocusChange?.invoke(focused)
+                            },
+                        )
+                    }
+                    null -> Unit
+                }
             } else if (state.showQuickSendForm) {
                 val clipboardGroups = com.kingzcheung.xime.clipboard.ClipboardGroupStore.getInstance(LocalContext.current)
                 // Keep the title tied to the destination selected when opening the form.
@@ -1888,6 +1996,7 @@ fun KeyboardView(
             val shiftModeNow by viewModel.shiftMode.collectAsStateWithLifecycle()
             val glossSwap = glossChinese &&
                 CandidateGlossary.swapHeld(shiftModeNow == com.kingzcheung.xime.viewmodel.ShiftMode.HELD)
+            val preeditApostropheSeparator = rememberPreeditApostropheSeparator()
             val candidateBarState = remember(
                 cs.candidates, cs.candidateComments, cs.inputText, cs.preeditText, cs.isComposing,
                 cs.associationCandidates, cs.pendingEnglishText, cs.englishFirstCompletionPending, cs.isShowingRecentClipboard, cs.hasNextPage, cs.hasExpandedExtras,
@@ -1895,7 +2004,7 @@ fun KeyboardView(
                 railExpanded, expandedDataMode, isHandwritingPage, cs.smsVerificationCode, cs.clipboardImage, cs.clipboardExtractedCount,
                 cs.candidateFocus, cs.engineRevision, cs.candidateActions, state.inputProfile,
                 hardwareCandidateHighlight, glossRevision, japaneseDictRevision, japaneseKanjiRevision,
-                auxCommentRevision, auxCommentActive, glossChinese, glossJapanese, glossSwap,
+                auxCommentRevision, auxCommentActive, glossChinese, glossJapanese, glossSwap, preeditApostropheSeparator,
                 liveGlide, englishGlide, sentenceEdit, sentenceCode, sentenceWord, sentenceWords, sentenceConfirmed,
                 strokeActive, strokeCode, barStrokeIndices, visibleAssociations, sentenceWordIndices, cs.auxCodeLabel, cs.isDeletionRecovery,
             ) {
@@ -1965,7 +2074,7 @@ fun KeyboardView(
                         candidateComments = shownComments,
                         inputText = cs.inputText,
                         // 辅助码只显示在拼音后面（“辅 ky·ˋ”），不进编码、不随回车上屏；无拼音展示串时也保留辅助码标签。
-                        preeditText = cs.shownPreedit(state.inputProfile).ifEmpty { cs.inputText }.let { shown ->
+                        preeditText = cs.shownPreedit(state.inputProfile, preeditApostropheSeparator).ifEmpty { cs.inputText }.let { shown ->
                             when {
                                 cs.auxCodeLabel.isEmpty() -> shown
                                 shown.isEmpty() -> cs.auxCodeLabel
@@ -2204,6 +2313,7 @@ fun KeyboardView(
                     },
                     onCandidateLongPress = { index ->
                         if (sentenceEdit != null) return@CandidateBarCallbacks
+                        if (cs.showsCalculator) return@CandidateBarCallbacks
                         // 手写候选：读手写列表（不是引擎列表），长按＝忘掉这个字从手写里学到的笔迹
                         val handwritingWord = if (showHandwritingCandidates) handwritingCandidates.getOrNull(index) else null
                         val railEntry = if (expandedDataMode && !showHandwritingCandidates) railExpanded.getOrNull(index) else null
@@ -2215,7 +2325,7 @@ fun KeyboardView(
                                 "忘掉「$handwritingWord」从手写里学到的笔迹？内置的写法和训练样本照常能认。") {
                                 com.kingzcheung.xime.handwriting.HandwritingTemplates.forget(handwritingContext, handwritingWord)
                             }
-                        } else if (!word.isNullOrEmpty()) {
+                        } else if (!word.isNullOrEmpty() && state.inputProfile.language != com.kingzcheung.xime.settings.InputLanguage.JAPANESE) {
                             val first = (railEntry?.first ?: index) == 0
                             val parts = sentenceParts(callbacks, cs, word, first = first, state.inputProfile, inputPreferences.sentenceDragEdit)
                             val swap = if (glossSwap) null else t9SameReadingSwap(callbacks, cs, word, first, state.inputProfile,
@@ -2233,6 +2343,26 @@ fun KeyboardView(
                                     callbacks.onGlobalCandidateDelete?.invoke(railEntry.first)
                                 } else {
                                     callbacks.onCandidateDelete?.invoke(localIdx)
+                                }
+                            }
+                        }
+                    },
+                    onAssociationLongPress = { index ->
+                        if (sentenceEdit != null || cs.isShowingRecentClipboard || cs.isDeletionRecovery ||
+                            cs.isDigitPhraseList || cs.isFieldPhraseList) return@CandidateBarCallbacks
+                        if (cs.showsTypedEnglishWord) {
+                            // 下标 0 是正在输入的原词，下标 >= 1 才是英文/字母补全候选。
+                            val word = if (index >= 1) cs.associationCandidates.getOrNull(index - 1) else null
+                            if (!word.isNullOrEmpty()) {
+                                deletePending = DeletePendingWord(word, "忘掉英文补全「$word」？个人学过的会被删掉，词库词会排到后面。") {
+                                    callbacks.onAssociationDelete?.invoke(word)
+                                }
+                            }
+                        } else {
+                            val word = visibleAssociations.getOrNull(index)
+                            if (!word.isNullOrEmpty()) {
+                                deletePending = DeletePendingWord(word, "忘掉联想词「$word」？当前上文后不再推荐它，以后手动输入会自动恢复。") {
+                                    callbacks.onAssociationDelete?.invoke(word)
                                 }
                             }
                         }
@@ -2563,7 +2693,8 @@ fun KeyboardView(
                             callbacks.onGlobalCandidateSelect?.let { clearCandidateStroke(); it(selected) }
                         },
                         onCandidateLongPress = { entry ->
-                            if (sentenceEdit != null) return@CandidatePageCallbacks
+                            if (sentenceEdit != null || cs.showsCalculator ||
+                                state.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.JAPANESE) return@CandidatePageCallbacks
                             if (!expandedReady || !candidateState.value.expandedCandidatesLoaded) return@CandidatePageCallbacks
                             // 长按删除自造词：与候选栏共用确认弹窗
                             val word = cs.expandedCandidates
@@ -3319,6 +3450,27 @@ fun KeyboardView(
                         schemaSwitches = state.schemaSwitches,
                         onToggleSchemaSwitch = callbacks.onToggleSchemaSwitch,
                         modifier = panelMaterial.fillMaxSize().padding(bottom = renderedBottomPaddingDp.dp)
+                    )
+                    is OverlayRoute.Phrases -> com.kingzcheung.xime.ui.menubar.QuickPhraseBoardView(
+                        onSelectPhrase = { text, closeAfter ->
+                            callbacks.onClipboardRecordCommitted?.invoke()
+                            callbacks.onClipboardSelect?.invoke(text)
+                            if (closeAfter) viewModel.leaveClipboard()
+                        },
+                        onOpenDraftForm = { draft ->
+                            viewModel.closeOverlay()
+                            when (draft) {
+                                is com.kingzcheung.xime.phrases.QuickPhraseDraft.Phrase ->
+                                    if (draft.editId != null) callbacks.onQuickSendEditItem?.invoke(0L, draft.initialText, draft.initialCode)
+                                    else callbacks.onShowQuickSendForm?.invoke()
+                                is com.kingzcheung.xime.phrases.QuickPhraseDraft.Group ->
+                                    if (draft.editId != null) callbacks.onQuickSendEditItem?.invoke(0L, draft.initialName, "")
+                                    else callbacks.onShowQuickSendForm?.invoke()
+                            }
+                        },
+                        onFeedback = toolbarFeedback,
+                        bottomPaddingDp = renderedBottomPaddingDp,
+                        modifier = panelMaterial.fillMaxWidth().fillMaxHeight(),
                     )
                     is OverlayRoute.Clipboard -> ClipboardView(
                         clipboardItems = state.clipboardItems,

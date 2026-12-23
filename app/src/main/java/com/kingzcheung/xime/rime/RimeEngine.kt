@@ -2344,11 +2344,14 @@ class RimeEngine {
         2
     }
 
+    private data class DemoteTarget(val code: String, val isSentence: Boolean, val inTopSlots: Boolean)
+
     /** 已在锁里核对过原文和版本：真正忘掉。 */
     private fun forgetValidated(index: Int, expectedText: String, global: Boolean,
         forgetTypedEnglish: Boolean, demoteDictionaryEnglish: Boolean): Int {
-        // 引擎现拼的整句（两个词以上）：忘不掉什么，忘完还在就记进 cyime_sentence_block.txt，同一串编码不再排它第一（12-12）。
-        val sentenceCode = composedSentenceCode(expectedText)
+        // 动手前记下该候选对应的编码、是否整句（含 CyLM 1-component 整句与 Rime 现拼整句）以及是否在前排：
+        // 忘掉学习后若仍在眼皮底下（未学过的词库词、高权重基础词、CyLM 错整句），记入降权表立刻挪到后排（不删词库，手选一次恢复）。
+        val demoteTarget = demotableCandidate(index, global, expectedText)
         candidateRevision.incrementAndGet()
         // 回车记过的英文词由 Lua 从文件给出。忘掉后如果词库也有，照原规则一次就把它排到后面。
         val typed = forgetTypedEnglish && EnglishWordMemory.forget(File(userDataDir), expectedText)
@@ -2361,21 +2364,31 @@ class RimeEngine {
             nativeRefreshComposition()
             return 4
         }
-        if ((result == 1 || result == 2) && sentenceCode != null &&
-            SentenceBlockList.block(File(userDataDir), sentenceCode, expectedText)) {
+        val stillInTop = result == 1 &&
+            nativeGetCandidateBatch(0, DEMOTE_TOP_SLOTS).any { it.firstOrNull() == expectedText }
+        if (demoteTarget != null &&
+            ((result == 2 && (demoteTarget.isSentence || demoteTarget.inTopSlots)) || stillInTop) &&
+            SentenceBlockList.block(File(userDataDir), demoteTarget.code, expectedText)) {
             nativeRefreshComposition()
-            return FORGET_SENTENCE_BLOCKED
+            return if (demoteTarget.isSentence) FORGET_SENTENCE_BLOCKED else FORGET_DEMOTED
         }
         return result
     }
 
-    /** [text] 是引擎前几个候选里现拼的整句时，它盖住的那段编码（去掉分隔符）；不是整句或对不上时 null。须在锁内调用。 */
-    private fun composedSentenceCode(text: String): String? {
+    /** 读取待忘记候选的编码、整句标记及是否处于前 [DEMOTE_TOP_SLOTS] 位；须在锁内调用。 */
+    private fun demotableCandidate(index: Int, global: Boolean, text: String): DemoteTarget? {
         if (userDataDir.isEmpty() || nativeIsAsciiMode()) return null
-        val row = nativeInspectCandidates(SENTENCE_ROW_SEARCH).firstOrNull {
-            it.getOrNull(0) == text && splitSentenceWords(text, it.getOrNull(9).orEmpty()) != null
-        } ?: return null
-        return candidateRowCode(row)?.let(SentenceBlockList::normalizeCode)?.takeIf { it.isNotEmpty() }
+        val scanLimit = maxOf(SENTENCE_ROW_SEARCH, if (global) minOf(index + 1, 60) else 20)
+        val rows = nativeInspectCandidates(scanLimit)
+        val matchedIndex = if (global && index in rows.indices && rows[index].getOrNull(0) == text) index
+            else rows.indexOfFirst { it.getOrNull(0) == text }
+        val row = rows.getOrNull(matchedIndex)
+        val code = (row?.let(::candidateRowCode) ?: nativeGetInput().orEmpty())
+            .let(SentenceBlockList::normalizeCode).takeIf { it.isNotEmpty() } ?: return null
+        val isSentence = row != null &&
+            (row.getOrNull(2) == "sentence" || splitSentenceWords(text, row.getOrNull(9).orEmpty()) != null)
+        val inTopSlots = if (matchedIndex >= 0) matchedIndex < DEMOTE_TOP_SLOTS else (!global && index < DEMOTE_TOP_SLOTS)
+        return DemoteTarget(code, isSentence, inTopSlots)
     }
 
     /**
@@ -2941,11 +2954,17 @@ private const val SENTENCE_WORD_SEARCH = 200
 /** 长按拆词时在引擎前几个候选里找候选栏首选那句（见 [RimeEngine.firstSentenceWords]）。 */
 private const val SENTENCE_ROW_SEARCH = 10
 
-/** 忘掉后能撤销的结果：1 已忘掉仍有候选、3 已忘掉未再看到、4 英文词后移、5 整句不再首选（2 没有学习记录、0 失败什么都没改）。 */
-internal val UNDOABLE_FORGET_RESULTS = setOf(1, 3, 4, FORGET_SENTENCE_BLOCKED)
+/** 降权后移覆盖的前排位数（与 C++ `sentence_block::kKeep` 保持一致）。 */
+private const val DEMOTE_TOP_SLOTS = 6
 
-/** 删的是现算整句：记进 cyime_sentence_block.txt，同一串编码不再排它第一（[SentenceBlockList]）。 */
+/** 忘掉后能撤销的结果：1 已忘掉仍有候选、3 已忘掉未再看到、4 英文词后移、5 整句不再首选、6 词条降权后移。 */
+internal val UNDOABLE_FORGET_RESULTS = setOf(1, 3, 4, FORGET_SENTENCE_BLOCKED, FORGET_DEMOTED)
+
+/** 删的是现算/CyLM 整句：记进 cyime_sentence_block.txt，同一串编码不再排它第一（[SentenceBlockList]）。 */
 internal const val FORGET_SENTENCE_BLOCKED = 5
+
+/** 删的是未学过或清学习后仍在前排的词库词：记进 cyime_sentence_block.txt 降权到后排，手选一次回到原位。 */
+internal const val FORGET_DEMOTED = 6
 
 /** 繁体输出时将九键学习/退格减学习的词条转回简体对齐底表词库（#698）；独立纯函数便于无 JNI 单元测试覆盖。 */
 internal inline fun resolveLearnedText(text: String, learnAsSimplified: Boolean, simplify: (String) -> String): String =

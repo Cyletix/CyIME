@@ -993,6 +993,8 @@ object KeysConfigHelper {
     private var symbolOverridesK14: Map<String, String> = emptyMap()
     /** 自建双字母布局各自的角标修改，按布局 id。 */
     private var symbolOverridesCustom: Map<String, Map<String, String>> = emptyMap()
+    /** 合并键布局各自的上下滑动作绑定（按 layoutId，独立于 26 键，不占 KeyboardInputPreferences 寄存器）。 */
+    private var swipeBindingsByLayout: Map<String, Map<String, String>> = emptyMap()
 
     private fun loadXimeConfig(context: Context) {
         try {
@@ -1023,6 +1025,9 @@ object KeysConfigHelper {
             symbolOverridesK14 = FourteenKeySymbols.load(context)
             symbolOverridesCustom = customLayouts.filter(CustomLayoutSymbols::editable)
                 .associate { it.id to CustomLayoutSymbols.load(context, it) }
+            val mergedIds = (InputLayout.BUILTIN_MERGED.map { it.id } +
+                customLayouts.filter(CustomLayoutSymbols::editable).map { it.id }).distinct()
+            swipeBindingsByLayout = mergedIds.associateWith { LetterSwipeBindings.loadMerged(context, it) }
             // 键盘手势（从原始 YAML 手动解析）
             val parsed = parseKeyboardFromAssets(context)
             _keyGestureConfigZhBase = parsed?.first ?: emptyMap()
@@ -2106,6 +2111,24 @@ object KeysConfigHelper {
             }
             else -> config[normalized]
         }
+    }
+
+    /**
+     * 当前激活的合并键布局（14/17/18 键、自建双字母布局）在 [key] 上的上下滑动作绑定。
+     * Shift 或分体把双字母键拆成单字母时，按 [MergedKeySymbols.ownerOf] 映射回原合并键。
+     */
+    internal fun activeMergedSwipeBindings(key: String, isAsciiMode: Boolean = false): Pair<String, Map<String, String>>? {
+        if (isAsciiMode) return null
+        val schemaId = _activeSchemaId
+        val profile = InputProfiles.current(schemaId, isAsciiMode)
+        if (profile.language != InputLanguage.CHINESE || !LayoutTraits.of(profile.layout).mergedKeys) return null
+        val bindings = swipeBindingsByLayout[profile.layout.id].orEmpty()
+        if (bindings.isEmpty()) return null
+        val rows = _mergedRows[profile.layout.id]?.takeIf { it.isNotEmpty() } ?: _zhRows
+        val keys = rows.flatten().filter { cell -> cell.isNotEmpty() && cell.all { it in 'a'..'z' } }
+        val normalized = key.lowercase()
+        val owner = MergedKeySymbols.ownerOf(keys, normalized)
+        return if (owner in keys) owner to bindings else null
     }
 
     fun getKeyDisplayLabel(key: String, isAsciiMode: Boolean = false, isShifted: Boolean = false): String {

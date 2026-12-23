@@ -29,8 +29,12 @@ internal class ImeNavigationUnderlay : android.graphics.drawable.Drawable() {
 
     fun setCard(value: android.graphics.Rect?) {
         if (card == value) return
+        val prev = card
+        val bottomChanged = prev == null || value == null ||
+            prev.left != value.left || prev.right != value.right || prev.bottom != value.bottom
         card = value?.let { android.graphics.Rect(it) }
-        invalidateSelf()
+        // draw() 只画卡片底边以下的导航区兜底，竖向拖动改变 top 时不必每帧重绘整个 DecorView 背景。
+        if (bottomChanged) invalidateSelf()
     }
 
     override fun draw(canvas: android.graphics.Canvas) {
@@ -427,6 +431,27 @@ internal fun fixedKeyboardTopPx(hostTop: Int, hostHeight: Int, targetHeight: Int
         kotlin.math.abs(card.height() - cardHeight) > 1 ||
         kotlin.math.abs(card.bottom + bottomSpace - (hostTop + hostHeight)) > 1) return top
     return card.top
+}
+
+/**
+ * 剪贴板可拖动展开期间固定键盘容器预先撑到最大可拖高度，避免拖动每帧重排窗口；
+ * 报给系统的避让顶线始终以当前可见卡片顶边为准（尚未量到新尺寸时按预期内容高推算），
+ * 防止打开剪贴板首帧把宿主页顶到 80% 屏高，并确保卡片上方透明区域继续把触摸透传给宿主应用。
+ */
+internal fun clipboardPreExpandedTopPx(
+    decorHeight: Int,
+    expectedCardHeightPx: Int,
+    expectedBottomSpacePx: Int,
+    card: android.graphics.Rect?,
+): Int {
+    val safeDecor = decorHeight.coerceAtLeast(0)
+    val fallbackTop = (safeDecor - expectedCardHeightPx - expectedBottomSpacePx).coerceIn(0, safeDecor)
+    if (card == null || expectedCardHeightPx <= 0) return fallbackTop
+    return if (kotlin.math.abs(card.height() - expectedCardHeightPx) <= 2) {
+        card.top.coerceIn(0, safeDecor)
+    } else {
+        fallbackTop
+    }
 }
 
 /**

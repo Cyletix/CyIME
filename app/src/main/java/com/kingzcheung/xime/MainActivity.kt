@@ -134,6 +134,12 @@ class MainActivity : ComponentActivity() {
         override fun handleOnBackPressed() = finishAndRemoveTask()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 换完壁纸或开关系统调色板回到设置时，立刻刷新莫奈取色缓存。
+        com.kingzcheung.xime.ui.theme.KeyboardThemes.refreshDynamicSchemes(this)
+    }
+
     override fun onDestroy() {
         prewarmScope.cancel()
         super.onDestroy()

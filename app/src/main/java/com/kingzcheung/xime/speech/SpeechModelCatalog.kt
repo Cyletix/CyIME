@@ -12,6 +12,13 @@ object SpeechModelCatalog {
     const val PARAFORMER = "paraformer-zh-en-int8"
     const val SENSEVOICE = "sensevoice-multilingual-int8"
     const val TWO_PASS = "paraformer-sensevoice"
+    /**
+     * 边说边出字：X-ASR 480 ms 流式 Zipformer（中英、自带标点）。2026-12-15 同录音对 Paraformer：公开 152 段字错率 10.66→6.20%，
+     * 他本人 53 段 17.52→7.75%；平板载入 4.0 s 对 1.3 s（zipformer-caption-1215）。下载了就由调度器代替 Paraformer。
+     */
+    const val XSTREAM = "xasr-480ms-zh-en-punct-int8"
+    /** [XSTREAM] 边说边出字 + SenseVoice 停顿后校正。 */
+    const val XSTREAM_TWO_PASS = "xstream-sensevoice"
     /** 整句定稿的可选模型：X-ASR 中英 Zipformer（离线、自带标点）；何时代替 SenseVoice 见 [SpeechModelSelection.xasrFinalizes]。 */
     const val XASR = "xasr-zh-en-punct-int8"
     /** 长录音与音视频导入深度精修大模型：Qwen3-ASR 0.6B INT8（上游官方归档，国内走 CyIME 魔搭副本）。 */
@@ -63,6 +70,18 @@ object SpeechModelCatalog {
                     ModelFile("decoder-epoch-99-avg-1.onnx", "", "", 0L),
                     ModelFile("joiner-epoch-99-avg-1.int8.onnx", "", "", 0L),
                     ModelFile("tokens.txt", "", "", 0L),
+                )))),
+        // 上游官方归档原样；魔搭上放逐字节副本作国内线路（还没传上去时 404，自动换下一条）。
+        ModelInfo(XSTREAM, "X-ASR 流式 · 中英边说边出字", "边说边出字，比 Paraformer 准；下载后中文语音自动改用它。", ModelCategory.ASR,
+            versions = listOf(ModelVersion(version = "2026-06-05", size = "133.9MB",
+                archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2",
+                sha256 = "fa5f63d618e5a01526e275a358bb7772e403f84808a4769fba52cffd8160bf74",
+                archiveMirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2"),
+                files = listOf(
+                    ModelFile("encoder.int8.onnx", "", "908596dcc137a73b95be908ca55e88caa1b3dbbe8027c171615f4b0609c5eb1e", 155278641L),
+                    ModelFile("decoder.onnx", "", "a1cbc9eac2d5e3fb6617a218c67ad6daaa7f4e0fd225f08b2c22ab0413c8c257", 11309084L),
+                    ModelFile("joiner.int8.onnx", "", "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3", 2581422L),
+                    ModelFile("tokens.txt", "", "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c", 58806L),
                 )))),
         ModelInfo("sensevoice-multilingual-int8", "SenseVoice · 多语言", "支持中英日粤韩，停顿后出字；可独立识别，也可为流式模型二次校正。", ModelCategory.ASR,
             versions = listOf(ModelVersion(version = "2365baeacb50", size = "228.5 MB", files = listOf(

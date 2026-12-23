@@ -277,4 +277,28 @@ class PinyinEditBufferTest {
         assertEquals(0 to "", resolveMergedPreeditPrefix("ming tian qu", 4, "明天去"))
         assertEquals(0 to "", resolveMergedPreeditPrefix("ming tian", 0, ""))
     }
+
+    /** 「拼音用分词号分隔」（12-18）：默认关保留自动空格；打开后全拼/双拼/14 键/九键用 ' 分隔，英文/西文/非拼音不变。 */
+    @Test fun apostropheSeparatorOptionAppliesToPinyinLayoutsAndSkipsNonPinyin() {
+        assertEquals("zhe'dui'ma", editablePreeditText("zhe dui ma", "rime_ice", false, "zheduima", apostropheSeparator = true))
+        assertEquals("zhe'dui'ma", editablePreeditText("zhe'dui ma", "rime_ice", false, "zhe'duima", apostropheSeparator = true))
+        assertEquals("zhe'dui'ma", editablePreeditText("zhe dui ma", "pinyin_14jian", false, "zheduima", apostropheSeparator = true))
+        assertEquals("p;'vg", editablePreeditText("p; vg", "double_pinyin_mspy", false, "p;vg", apostropheSeparator = true))
+        assertEquals("ni|'hao", editablePreeditText("ni| hao", "rime_ice", false, "nihao", apostropheSeparator = true))
+        assertEquals("ni'hao'6", editablePreeditText("ni hao 6", "t9_pinyin", false, "644266", apostropheSeparator = true))
+        assertEquals("ni'gan'ma", editablePreeditText("ni gan'ma", "t9_pinyin", false, "64426'62", apostropheSeparator = true))
+        assertEquals("你好 shi'jie", editablePreeditText("你好 shi jie", "rime_ice", false, "shijie", apostropheSeparator = true))
+        // 反例：英文、英文单词、西文模式、笔画与辅助码后缀都不改。
+        assertEquals("hello world", editablePreeditText("hello world", "english", false, "hello world", apostropheSeparator = true))
+        assertEquals("hello world", editablePreeditText("hello world", "english_words", false, "hello world", apostropheSeparator = true))
+        assertEquals("ni hao", editablePreeditText("ni hao", "rime_ice", true, "nihao", apostropheSeparator = true))
+        assertEquals("ni'hao 辅 ky", pinyinPreviewText("ni hao 辅 ky"))
+        // 编辑条开分词号：自动分割画成 ' 但仍不在缓冲里，光标与点按偏移照旧不占删除。
+        val shown = PreeditEditorText("zheduima", listOf(3, 6), separator = '\'')
+        assertEquals("zhe'dui'ma", shown.text)
+        assertEquals(7, shown.displayOffset(6))
+        assertEquals(6, shown.rawOffset(7))
+        assertEquals(6, shown.rawOffset(8))
+        assertEquals("zhe'dui'ma", PreeditEditorText("zhe'duima", listOf(6), separator = '\'').text)
+    }
 }

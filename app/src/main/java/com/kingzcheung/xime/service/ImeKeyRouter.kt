@@ -317,7 +317,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             // and still commits any other character as text.
             if (service.currentInputConnection == null) return@withEditor false
             typeInKeyField(literal)
-            if (phrases.isNotEmpty() || numbers != null) offerDirectFieldDigitPhrases(phrases, numbers)
+            val hasQuickPhrases = com.kingzcheung.xime.phrases.QuickPhraseStore.getInstance(service).hasAnyItems()
+            if (phrases.isNotEmpty() || numbers != null || hasQuickPhrases) offerDirectFieldDigitPhrases(phrases, numbers)
             return@withEditor true
         }
         val committed = service.currentInputConnection?.commitText(literal, 1) == true
@@ -501,7 +502,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     internal suspend fun offerDigitPhrases() {
         val numbers = if (NumberHistory.isEnabled(service)) NumberHistory.load(service) else null
         val phrases = if (DigitPhrases.isEnabled(service)) DigitPhrases.phrases(service) else emptyList()
-        if (phrases.isEmpty() && numbers == null) return
+        val hasQuickPhrases = com.kingzcheung.xime.phrases.QuickPhraseStore.getInstance(service).hasAnyItems()
+        if (phrases.isEmpty() && numbers == null && !hasQuickPhrases) return
         val finished = withEditor { showDigitPhrases(phrases, numbers) }
         // 上一串打完了的数字：记一次（文件在后台写）。
         finished?.let { NumberHistory.record(service, it) }
@@ -543,11 +545,12 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         NumberHistory.record(service, finished)
     }
 
-    /** 打数字给的那一组：先是「我的短语」，再是记下的常用数字。 */
+    /** 打数字给的那一组：独立常用语（含前 3 位自动联想与快捷码）→「我的短语」→ 记下的常用数字。 */
     private fun digitWords(typed: String, phrases: List<com.kingzcheung.xime.settings.DictEntry>, numbers: NumberMemory?): List<String> {
         val code = DigitPhrases.code(typed)
+        val quickPhrases = com.kingzcheung.xime.phrases.QuickPhraseStore.getInstance(service).suggestForDigits(code)
         val learned = numbers?.suggestions(code).orEmpty()
-        return (DigitPhrases.matching(code, phrases) + learned).distinct().take(DigitPhrases.LIMIT)
+        return (quickPhrases + DigitPhrases.matching(code, phrases) + learned).distinct().take(DigitPhrases.LIMIT)
     }
 
     /**
@@ -4590,7 +4593,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val selectedAssoc = hardwareCandidateSelection(state, english, service.predictionManager.hasPendingPrediction)
         if (selectedAssoc != null && state.associationCandidates.isNotEmpty() && !state.isShowingRecentClipboard) {
             val word = state.associationCandidates.getOrNull(selectedAssoc).orEmpty()
-            showForgetResult(word, -1)
+            if (word.isNotEmpty()) forgetAssociationCandidate(word)
+            else showForgetResult(word, -1)
             return true
         }
         return false
@@ -4598,8 +4602,14 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
     internal fun forgetHardwareEnglishCompletion(word: String, prefix: String) {
         val sessionId = service.uiState.value.inputSessionId
+        val ui = service.uiState.value
+        val langId = if (ui.isAsciiMode) com.kingzcheung.xime.settings.InputLanguage.ENGLISH.id else ui.inputProfile.language.id
         postRimeJob {
-            val result = service.rimeEngine.forgetEnglishCompletion(word, demoteDictionary = true)
+            val directRemoved = runCatching {
+                com.kingzcheung.xime.association.DirectWordLearning.forget(service, langId, word)
+            }.isSuccess
+            val rimeResult = service.rimeEngine.forgetEnglishCompletion(word, demoteDictionary = true)
+            val result = if (rimeResult in 3..4) rimeResult else if (directRemoved) 3 else rimeResult
             withEditor {
                 if (service.uiState.value.inputSessionId != sessionId) return@withEditor
                 val current = service.candidateState.value
@@ -4609,6 +4619,34 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     )
                 }
                 showForgetResult(word, result)
+            }
+        }
+    }
+
+    /** 触屏长按或实体键盘删联想/英文补全候选：英文走个人词表+降权，中文联想清个人学习并写入屏蔽表。 */
+    internal fun forgetAssociationCandidate(word: String) {
+        if (word.isEmpty()) return
+        val state = service.candidateState.value
+        if (state.isShowingRecentClipboard || state.isDeletionRecovery || state.isDigitPhraseList || state.isFieldPhraseList) return
+        if (state.pendingEnglishText.isNotEmpty()) {
+            forgetHardwareEnglishCompletion(word, state.pendingEnglishText)
+            return
+        }
+        val contextText = service.predictionManager.lastCommittedText
+        val sessionId = service.uiState.value.inputSessionId
+        // 立刻从当前联想栏移除，不让用户等 IO。
+        service.candidateState.value = state.copy(
+            associationCandidates = state.associationCandidates.filterNot { it == word },
+        )
+        postRimeJob("forget-association") {
+            val done = service.predictionManager.forgetAssociation(contextText, word)
+            withEditor {
+                if (service.uiState.value.inputSessionId != sessionId) return@withEditor
+                val message = if (done) "已忘记联想「$word」，以后手打会自动恢复" else "未能忘记联想「$word」"
+                forgetUndo.notice(message)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    android.widget.Toast.makeText(service, message, android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -4646,6 +4684,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             forgetTypedEnglish = ui.typesEnglishCapitals(), demoteDictionaryEnglish = ui.composesEnglishInChinese(),
         ), null)
         val result = outcome.result
+        if (result in setOf(1, 3)) service.predictionManager.forgetWord(target.text)
         FileLogger.i(XimeInputMethodService.TAG,
             "ForgetCandidate: len=${target.text.length} global=$global index=${target.index} result=$result undo=${outcome.undo != null}")
         // 原生删除失败也可能已经换了候选版本。九键须连同左栏、插件和滑行备选一起重读。
@@ -4890,6 +4929,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             3 -> "已忘记「$text」，以后再选会重新学习"
             4 -> "「$text」以后排到后面，再选它就回到原位"
             com.kingzcheung.xime.rime.FORGET_SENTENCE_BLOCKED -> "这串编码不再首选这条整句「$text」，手选一次就回到原位"
+            com.kingzcheung.xime.rime.FORGET_DEMOTED -> "「$text」已移到后排，手选一次就回到原位"
             2 -> if (sentence) "「$text」为即时组句（无个人词频），可按数字或长按拆词分段重选"
                 else "「$text」没有学习记录，排序不变"
             else -> "「$text」没有学习记录，排序不变"

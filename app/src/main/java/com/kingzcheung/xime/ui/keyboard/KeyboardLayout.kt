@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -146,6 +147,8 @@ fun KeyboardLayout(
     }
     // Typewise honeycomb: a fourth letter row, short rows offset half a key, hexagonal letter caps.
     val honeycomb = letterLayout?.honeycomb == true
+    // ClearFlow: 5×6 ortholinear center grid (4/6/6/6/4 letters + 4 corner punctuations) flanked by dual-space sidebars.
+    val clearFlow = letterLayout?.clearFlow == true
     val splitKeyboard = LocalKeyboardInputPreferences.current.splitKeyboardEnabled &&
         supportsSplitKeyboard(uiState.currentSchemaId, isAsciiMode)
     // 「邻键纠错」全拼、双拼共用（11-03 统一）：关了两边都不交键位表，引擎不纠。开着时双拼只在两个键拼不成任何音节时纠
@@ -184,12 +187,14 @@ fun KeyboardLayout(
     // Shared physical frame and bottom-row spacing for 14/26 keys. The paired
     // alphabet keys still occupy their own five-column rows inside that frame.
     val fourteenKey = !isAsciiMode && uiState.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14
-    // 逗号键分词（默认关）：中文全拼、双拼时标点键多一个 ' 角标，字母键角标里的 ' 打拼音时也是分词。
+    // 逗号键分词（默认关）：中文全拼、双拼、仓颉时标点键多一个 ' 角标，字母键角标里的 ' 组字时也是分词。
     val syllableSplit = syllableSplitActive(LocalKeyboardInputPreferences.current.syllableSplitKey, isAsciiMode, uiState.inputProfile)
+    val cangjieSplit = cangjieComposingSplitActive(isAsciiMode, uiState.inputProfile)
     // 英文和西、德、法、意语：同一个开关让标点键多一个 ' 角标，打单词时它接进词里（what's），见 apostropheSplitActive。
     val apostropheKey = apostropheSplitActive(LocalKeyboardInputPreferences.current.syllableSplitKey, isAsciiMode, uiState.inputProfile)
-    // Shift 键分词（默认关）：同样只管中文全拼、双拼；关着时 Shift 键原样不动。
-    val shiftSplit = syllableSplitActive(LocalKeyboardInputPreferences.current.shiftSyllableSplit, isAsciiMode, uiState.inputProfile)
+    // Shift 键分词（默认关；仓颉组字时默认开）：关着时非仓颉方案的 Shift 键原样不动。
+    val shiftSplit = syllableSplitActive(LocalKeyboardInputPreferences.current.shiftSyllableSplit, isAsciiMode, uiState.inputProfile) ||
+        cangjieSplit
     // 英文和西、德、法、意语：打单词时 Shift 键写 '，点一下打撇号（what's）；没在打词时照旧是 Shift。
     val shiftApostrophe = apostropheSplitActive(LocalKeyboardInputPreferences.current.shiftSyllableSplit, isAsciiMode, uiState.inputProfile)
     val shiftComposingSplit: (() -> Boolean)? = if (shiftSplit && candidateState != null)
@@ -416,10 +421,15 @@ fun KeyboardLayout(
     val onKeyRelease = callbacks.onKeyRelease
     val onVoiceModeChange = callbacks.onVoiceModeChange
     // 逗号键分词开着时，角标上屏的 ' 改走按键：打拼音时是分词，没在打拼音时照旧上屏 '。关着时原样不动。
-    val onCommitText: ((String) -> Unit)? = remember<((String) -> Unit)?>(callbacks.onCommitText, onKeyPress, syllableSplit) {
+    val onCommitText: ((String) -> Unit)? = remember<((String) -> Unit)?>(
+        callbacks.onCommitText, onKeyPress, syllableSplit, cangjieSplit, candidateState
+    ) {
         val commit = callbacks.onCommitText
-        if (!syllableSplit || commit == null) commit
-        else { text: String -> if (cornerTypesSeparator(true, text)) onKeyPress(SYLLABLE_SEPARATOR) else commit(text) }
+        if ((!syllableSplit && !cangjieSplit) || commit == null) commit
+        else { text: String ->
+            val composingCangjie = cangjieSplit && candidateState?.value?.isComposing == true
+            if (cornerTypesSeparator(syllableSplit || composingCangjie, text)) onKeyPress(SYLLABLE_SEPARATOR) else commit(text)
+        }
     }
     val onGestureAction: (GestureAction, String) -> Unit = { action, value ->
         when (action) {
@@ -823,6 +833,165 @@ fun KeyboardLayout(
                         }
                     }
 
+                    // ClearFlow 5×6 正交双侧空格布局：直接接管主键盘区（保留上方可选数字行、滑行轨迹与全部主题/手势）。
+                    if (clearFlow) {
+                    // 这一段单独成一个不内联的 lambda：内联在 KeyboardLayout 里会让这个方法超过 256 个寄存器，正式包一弹键盘就闪退（12-21，只挪位置不改行为）。
+                    val clearFlowArea: @Composable ColumnScope.() -> Unit = {
+                        val cfPunctuationFull = LocalKeyboardPunctuation.current?.full ?: !isAsciiMode
+                        val cfDirectEnglishPunct = isAsciiMode || uiState.inputProfile.language.typesLettersDirectly
+                        val cfCommitPunctuation: (String) -> Unit = { text ->
+                            if (isAsciiMode || (cfPunctuationFull && text.any { it.code > 0x7E })) onKeyPress(text)
+                            else (callbacks.onCommitExactText ?: onCommitText ?: onKeyPress)(text)
+                        }
+                        val cfEnterTargetId = remember { Any() }
+                        var cfEnterBounds by remember { mutableStateOf(Rect.Zero) }
+                        val cfShiftEnter: () -> Unit = {
+                            onGestureAction(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND)
+                        }
+                        DisposableEffect(shiftSlideTargets) { onDispose { shiftSlideTargets.remove(cfEnterTargetId) } }
+                        androidx.compose.runtime.SideEffect {
+                            if (cfEnterBounds != Rect.Zero) shiftSlideTargets.putEnter(cfEnterTargetId, cfEnterBounds, cfShiftEnter)
+                        }
+                        val cfLangGesture = KeysConfigHelper.getKeyGesture("earth", isAsciiMode)
+                        val cfLangTapAction = cfLangGesture?.tap?.action
+                        val cfLangTapValue = cfLangGesture?.tap?.value?.takeIf { it.isNotEmpty() } ?: "ime_switch"
+                        val cfLangOnClick: () -> Unit = remember(cfLangTapAction, cfLangTapValue, onKeyPress, onGestureAction) {
+                            {
+                                if (cfLangTapAction != null && cfLangTapAction != GestureAction.COMMIT) {
+                                    onGestureAction(cfLangTapAction, cfLangTapValue)
+                                } else {
+                                    onKeyPress(cfLangTapValue)
+                                }
+                            }
+                        }
+                        ClearFlowKeyboardBody(
+                            rows = renderRows,
+                            isVoiceDummy = isVoiceMode && !isVoiceSticky,
+                            isShifted = isShifted,
+                            isAsciiMode = isAsciiMode,
+                            punctuationFull = cfPunctuationFull,
+                            directEnglishPunct = cfDirectEnglishPunct,
+                            syllableSplit = syllableSplit || apostropheKey,
+                            swapModeKeys = numberRowPrefs.swapModeKeys,
+                            symbolLongPressMs = LocalKeyboardInputPreferences.current.symbolLongPressMs,
+                            configVersion = cfgVer,
+                            swipeDownHintsEnabled = swipeDownHintsEnabled,
+                            swipeUpHintsEnabled = swipeUpHintsEnabled,
+                            keyBackgroundColor = keyBackgroundColor,
+                            keyTextColor = keyTextColor,
+                            specialKeyBackgroundColor = specialKeyBackgroundColor,
+                            specialKeyTextColor = specialKeyTextColor,
+                            keyboardBackgroundColor = keyboardBackgroundColor,
+                            shadowEnabled = shadowEnabled,
+                            shadowElevation = shadowElevation,
+                            shadowShapeRadius = shadowShapeRadius,
+                            onKeyPress = onKeyPress,
+                            onKeyPressDown = onKeyPressDown,
+                            onKeyRelease = onKeyRelease,
+                            onCommitText = onCommitText,
+                            onCommitPunctuation = cfCommitPunctuation,
+                            onGestureAction = onGestureAction,
+                            onSwipeStateChange = { state, bounds -> processSwipeState(state, bounds) },
+                            shiftKey = { mod ->
+                                SemicolonShiftKey(
+                                    ingActive = ingOnShift,
+                                    onKeyPress = onKeyPress,
+                                    onKeyPressDown = onKeyPressDown,
+                                    backgroundColor = specialKeyBackgroundColor,
+                                    textColor = specialKeyTextColor,
+                                    modifier = mod,
+                                    shadowEnabled = shadowEnabled,
+                                    shadowElevation = shadowElevation,
+                                    shadowShapeRadius = shadowShapeRadius,
+                                ) {
+                                    ShiftCapsKeyButton(
+                                        viewModel = viewModel,
+                                        shiftMode = shiftMode,
+                                        onKeyPress = onKeyPress,
+                                        onKeyPressDown = onKeyPressDown,
+                                        backgroundColor = specialKeyBackgroundColor,
+                                        iconColor = specialKeyTextColor,
+                                        accentColor = KeyboardThemes.getAccentColor(uiState.themeId, uiState.isDarkTheme),
+                                        panelColor = keyboardBackgroundColor,
+                                        modifier = mod.fillMaxHeight(),
+                                        shadowEnabled = shadowEnabled,
+                                        shadowElevation = shadowElevation,
+                                        shadowShapeRadius = shadowShapeRadius,
+                                        composingSplit = shiftComposingSplit,
+                                        composingSplitLabel = if (shiftSplit) "分词" else SYLLABLE_SEPARATOR,
+                                        splitRedundant = if (shiftSplit && candidateState != null) {
+                                            { candidateState.value.inputText.endsWith(SYLLABLE_SEPARATOR) }
+                                        } else null,
+                                        tapKey = CHOONPU_INPUT.takeIf { choonpuOnShift },
+                                        tapLabel = CHOONPU_KEY.takeIf { choonpuOnShift },
+                                    )
+                                }
+                            },
+                            languageKey = { mod ->
+                                LanguageKeyButton(
+                                    icon = rememberVectorPainter(Icons.Default.Language),
+                                    onClick = cfLangOnClick,
+                                    backgroundColor = specialKeyBackgroundColor,
+                                    iconColor = specialKeyTextColor,
+                                    modifier = mod.testTag("clearflow-language-key"),
+                                    onPress = { onKeyPressDown?.invoke(cfLangTapValue) },
+                                    onRelease = { onKeyRelease?.invoke(cfLangTapValue) },
+                                    shadowEnabled = shadowEnabled,
+                                    shadowElevation = shadowElevation,
+                                    shadowShapeRadius = shadowShapeRadius,
+                                )
+                            },
+                            sideSpaceKey = { tag, mod ->
+                                SpaceKeyButton(
+                                    onClick = { onKeyPress("space") },
+                                    backgroundColor = specialKeyBackgroundColor,
+                                    textColor = specialKeyTextColor,
+                                    schemaName = if (isAsciiMode) "英文" else schemaName,
+                                    modifier = mod,
+                                    onPress = { onKeyPressDown?.invoke("space") },
+                                    onRelease = { onKeyRelease?.invoke("space") },
+                                    isVoiceMode = isVoiceMode,
+                                    voiceSticky = isVoiceSticky,
+                                    isSttEnabled = isSttEnabled,
+                                    onVoiceModeChange = onVoiceModeChange,
+                                    shadowEnabled = shadowEnabled,
+                                    shadowElevation = shadowElevation,
+                                    shadowShapeRadius = shadowShapeRadius,
+                                    verticalLabel = true,
+                                    testTagName = tag,
+                                )
+                            },
+                            deleteKey = deleteKey,
+                            enterKey = { mod ->
+                                ActionKeyButton(
+                                    text = heldEnterText(enterKeyText, shiftSlideTargets.ctrlFaces, shiftMode == ShiftMode.HELD),
+                                    onClick = {
+                                        if (!shiftSlideTargets.ctrlEnter()) {
+                                            if (viewModel.shiftMode.value == ShiftMode.HELD) {
+                                                viewModel.onCharacterTyped()
+                                                cfShiftEnter()
+                                            } else onKeyPress("enter")
+                                        }
+                                    },
+                                    backgroundColor = specialKeyBackgroundColor,
+                                    textColor = specialKeyTextColor,
+                                    modifier = mod.testTag("qwerty-enter-key")
+                                        .onGloballyPositioned { cfEnterBounds = dragSpace.bounds(it) },
+                                    onPress = { onKeyPressDown?.invoke("enter") },
+                                    onRelease = { onKeyRelease?.invoke("enter") },
+                                    shadowEnabled = shadowEnabled,
+                                    shadowElevation = shadowElevation,
+                                    shadowShapeRadius = shadowShapeRadius,
+                                    onLongClick = enterLongPressNewline(enterKeyText) { if (!shiftSlideTargets.ctrlEnter()) cfShiftEnter() },
+                                )
+                            },
+                            modifier = Modifier.weight(5f),
+                        )
+                    }
+                    clearFlowArea()
+                    } else {
+                    // 单独成不内联的 lambda，理由同上面的 clearFlowArea（只挪位置不改行为）。
+                    val firstRowArea: @Composable ColumnScope.() -> Unit = {
                     // 第一行
                     if (isVoiceMode && !isVoiceSticky) {
                         Box(modifier = Modifier.weight(1f)) {
@@ -870,7 +1039,11 @@ fun KeyboardLayout(
                             )
                         }
                     }
+                    }
+                    firstRowArea()
 
+                    // 单独成不内联的 lambda，理由同上面的 clearFlowArea（只挪位置不改行为）。
+                    val secondRowArea: @Composable ColumnScope.() -> Unit = {
                     // 第二行
                     if (isVoiceMode && !isVoiceSticky) {
                         // 右半补 G 时行尾留白交给这一行自己算（右半贴到行尾），与正常按键行一致。
@@ -931,7 +1104,11 @@ fun KeyboardLayout(
                             )
                         }
                     }
+                    }
+                    secondRowArea()
 
+                    // 单独成不内联的 lambda，理由同上面的 clearFlowArea（只挪位置不改行为）。
+                    val thirdRowArea: @Composable ColumnScope.() -> Unit = {
                     // 第三行
                     if (isVoiceMode && !isVoiceSticky) {
                         Box(modifier = Modifier.weight(1f)) {
@@ -1164,7 +1341,11 @@ fun KeyboardLayout(
                             }
                         }
                     }
+                    }
+                    thirdRowArea()
 
+                    // 单独成不内联的 lambda，理由同上面的 clearFlowArea（只挪位置不改行为）。
+                    val fourthLetterRowArea: @Composable ColumnScope.() -> Unit = {
                     // 蜂窝布局的第四行字母（zxcvbnm），与第二行同宽对齐。注音的第四行 10 键，删除键在末尾占一键半宽。
                     renderRows.getOrNull(3)?.let { row3 ->
                         Row(modifier = Modifier.weight(1f)) {
@@ -1201,7 +1382,11 @@ fun KeyboardLayout(
                         }
                         Spacer(Modifier.height(honeycombOverhang))
                     }
+                    }
+                    fourthLetterRowArea()
 
+                    // 单独成不内联的 lambda，理由同上面的 clearFlowArea（只挪位置不改行为）。
+                    val controlRowArea: @Composable ColumnScope.() -> Unit = {
                     // 底排保留共用权重及逗号/地球等宽；宽屏实体字母错位不移动底排。
                     // 注音的底排同 26 键的比例（首行 11 键不是旧式布局）。
                     val bottom = letterKeyboardBottomRow(keyRows, fourteenKey || zhuyin)
@@ -1696,6 +1881,9 @@ fun KeyboardLayout(
                             )
                         }
                     }
+                    }
+                    controlRowArea()
+                    }
                 }
 
             }
@@ -1726,7 +1914,7 @@ fun KeyboardLayout(
 }
 
 @Composable
-private fun DummyKeyboardRow(
+internal fun DummyKeyboardRow(
     keys: List<String>,
     weightedLetters: Boolean,
     /** 每个键的份数（14 键拆开时，见 [splitPairSpans]）；null 按 [letterKeySpan]。 */
@@ -1832,7 +2020,7 @@ private fun DummyBottomRow(
 }
 
 @Composable
-private fun DummyKeyButton(
+internal fun DummyKeyButton(
     backgroundColor: Color,
     modifier: Modifier = Modifier
 ) {

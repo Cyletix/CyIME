@@ -22,6 +22,7 @@ import androidx.compose.material.icons.twotone.AspectRatio
 import androidx.compose.material.icons.twotone.DataObject
 import androidx.compose.material.icons.twotone.RecordVoiceOver
 import androidx.compose.material.icons.twotone.Spellcheck
+import androidx.compose.material.icons.twotone.SpaceBar
 import androidx.compose.material.icons.twotone.EmojiSymbols
 import androidx.compose.material.icons.twotone.EmojiEmotions
 import androidx.compose.material.icons.twotone.DashboardCustomize
@@ -56,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -215,6 +217,48 @@ private fun LayoutDisplayPage(
                         "用键盘背景填满分体中缝和两侧空白",
                         checked = filled, onCheckedChange = { SettingsPreferences.setKeyboardBlankFilled(context, it) })
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    val spacingStops = com.kingzcheung.xime.ui.keyboard.KeySpacingPreset.entries
+                    val currentSpacing = com.kingzcheung.xime.ui.keyboard.KeySpacings.current
+                    var spacingPos by remember(currentSpacing) {
+                        androidx.compose.runtime.mutableFloatStateOf(spacingStops.indexOf(currentSpacing).coerceAtLeast(0).toFloat())
+                    }
+                    val shownSpacing = spacingStops[spacingPos.roundToInt().coerceIn(0, spacingStops.lastIndex)]
+                    Column(
+                        modifier = Modifier.settingsSearchAnchor("按键间距")
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("按键间距", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(shownSpacing.title, style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text("小屏手机选标准或宽松可拉开键帽间隙减少误触，触控命中范围仍覆盖整格",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp))
+                        Slider(
+                            value = spacingPos,
+                            onValueChange = { spacingPos = it },
+                            onValueChangeFinished = {
+                                val chosen = spacingStops[spacingPos.roundToInt().coerceIn(0, spacingStops.lastIndex)]
+                                if (chosen != currentSpacing) SettingsPreferences.setKeySpacing(context, chosen)
+                            },
+                            valueRange = 0f..spacingStops.lastIndex.toFloat(),
+                            steps = (spacingStops.size - 2).coerceAtLeast(0),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            spacingStops.forEach { stop ->
+                                Text(stop.title, style = MaterialTheme.typography.bodySmall,
+                                    color = if (stop == shownSpacing) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     val wideKeys = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences().wideKeys
                     SettingsToggleItem(Icons.TwoTone.Straighten, "加宽按键",
                         "缩小边距和键缝，按键更宽",
@@ -279,6 +323,36 @@ private fun LayoutDisplayPage(
                             onCheckedChange = { newValue ->
                                 autoNumberKeyboard = newValue
                                 SettingsPreferences.setAutoNumberKeyboardEnabled(context, newValue)
+                            }
+                        )
+                    }
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    var keepStateOnHide by remember {
+                        mutableStateOf(SettingsPreferences.isKeepStateOnHideEnabled(context))
+                    }
+                    Row(
+                        modifier = Modifier.settingsSearchAnchor("收起再打开保留当前面板")
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "收起再打开保留当前面板",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "同一个输入框收起键盘再打开时，保留刚才的数字页、符号页和大写锁定；关闭则回到打字键盘",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = keepStateOnHide,
+                            onCheckedChange = { newValue ->
+                                keepStateOnHide = newValue
+                                SettingsPreferences.setKeepStateOnHideEnabled(context, newValue)
                             }
                         )
                     }
@@ -520,6 +594,11 @@ private fun LayoutDisplayPage(
                                 preeditTones, { preeditTones = it; SettingsPreferences.setPreeditTones(context, it) })
                         }
                     }
+                    // 拼音用分词号分隔（12-18 B 站反馈：习惯旧版用 ' 隔开音节）：默认关（自动空格、手动 '），输入框和候选栏两边都生效。
+                    var preeditApostrophe by remember { mutableStateOf(SettingsPreferences.preeditApostropheSeparator(context)) }
+                    SettingsToggleItem(Icons.TwoTone.SpaceBar, "拼音用分词号分隔",
+                        "自动音节也用 ' 隔开（如 ni'hao）；关掉时自动用空格",
+                        preeditApostrophe, { preeditApostrophe = it; SettingsPreferences.setPreeditApostropheSeparator(context, it) })
                     // 不常改的两项放在这一组最后（11-22 他：按常用程度排）。
                     DoublePinyinRawPreeditToggle()
                     var showCorrectionMarks by remember { mutableStateOf(SettingsPreferences.showCorrectionMarks(context)) }

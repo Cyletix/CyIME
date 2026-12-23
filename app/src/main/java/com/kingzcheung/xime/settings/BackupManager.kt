@@ -91,6 +91,7 @@ object BackupManager {
 
     /** 剪贴板记录在备份包里的条目。 */
     internal const val CLIPBOARD_ENTRY = META_PREFIX + "clipboard.json"
+    internal const val QUICK_PHRASES_ENTRY = META_PREFIX + "quick_phrases.json"
 
     /**
      * 备份带哪些剪贴板记录（用户 11-11 转述「备份不包括剪贴板」）：固定的和分组里的总是带；普通历史只在打开
@@ -354,6 +355,10 @@ object BackupManager {
                     put(META_PREFIX + "prefs/$name.json", keepKeys(prefsToJson(prefs), keys).toByteArray(Charsets.UTF_8))
             }
             clipboard?.let { put(CLIPBOARD_ENTRY, it.toByteArray(Charsets.UTF_8)) }
+            runCatching {
+                val phrasesJson = com.kingzcheung.xime.phrases.QuickPhraseStore.getInstance(context).exportJson()
+                put(QUICK_PHRASES_ENTRY, phrasesJson.toByteArray(Charsets.UTF_8))
+            }.onFailure { Log.w(TAG, "quick phrases backup skipped", it) }
             typingStats?.let { put(TYPING_STATS_ENTRY, it.toByteArray(Charsets.UTF_8)) }
             files.forEach { (name, file) ->
                 zos.putNextEntry(ZipEntry(name))
@@ -534,6 +539,11 @@ object BackupManager {
                     .importItems(com.kingzcheung.xime.clipboard.ClipboardImport.parse(json))
             }
         }.onFailure { Log.w(TAG, "restore clipboard failed", it) }
+        runCatching {
+            metaTextEntry(bytes, QUICK_PHRASES_ENTRY, 4L * 1024 * 1024)?.let { json ->
+                com.kingzcheung.xime.phrases.QuickPhraseStore.getInstance(context).importJson(json, merge = true)
+            }
+        }.onFailure { Log.w(TAG, "restore quick phrases failed", it) }
         // 打字统计合并进现在的（不覆盖，重装后新打的不丢）；这一步失败也不算恢复失败。
         runCatching {
             typingStatsEntry(bytes)?.let { com.kingzcheung.xime.stats.TypingStats.restoreBackup(context, it) }

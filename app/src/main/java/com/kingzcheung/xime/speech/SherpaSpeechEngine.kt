@@ -4,6 +4,8 @@ import android.content.Context
 import com.k2fsa.sherpa.onnx.*
 import java.io.File
 
+private val CJK_MARK_SPACE = Regex("(?<=[，。？！、；：])\\s+")
+
 /** 0.25 s; X-ASR fails below 1440 samples (see [SherpaSpeechEngine.createXasr]). */
 private const val XASR_MIN_SAMPLES = 4000
 
@@ -38,6 +40,8 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     private var japaneseVad: Vad? = null // Refinement worker only; capture owns the other VAD.
     private val japanese get() = SpeechModelCatalog.isJapaneseZipformer(selection.mode)
     private val paraformer get() = selection.first?.modelType == "paraformer"
+    /** X-ASR 480 ms 流式（[SpeechModelCatalog.XSTREAM]）：自带标点，句尾要多补静音。 */
+    private val xstream get() = selection.first?.id == SpeechModelCatalog.XSTREAM
     override val hasRefinement get() = selection.first != null && selection.secondDir != null
     override val isStreaming get() = online != null
     override val maxSegmentMs get() = if (japanese) 20000 else super.maxSegmentMs
@@ -127,19 +131,24 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val s = stream ?: recognizer.createStream().also { stream = it }
         s.acceptWaveform(samples, 16000)
         while (recognizer.isReady(s)) recognizer.decode(s)
-        return recognizer.getResult(s).text
+        return streamingText(recognizer.getResult(s).text)
     }
     override fun finishStream(): String {
         val recognizer = online ?: return ""
         val s = stream ?: return ""
         try {
             if (selection.first?.modelType == "paraformer") s.setOption("is_final", "1")
-            else s.acceptWaveform(FloatArray(4800), 16000) // Zipformer right context / final short chunk
+            // Zipformer right context / final short chunk. X-ASR 480 ms 只补 0.3 s 会丢句尾字（2026-12-15，中英混说 + 会议
+            // 字错率 12.28%；补 0.6 / 0.8 / 1.0 s 为 10.23 / 9.69 / 9.37%）。
+            else s.acceptWaveform(FloatArray(if (xstream) 16000 else 4800), 16000)
             s.inputFinished()
             while (recognizer.isReady(s)) recognizer.decode(s)
-            return recognizer.getResult(s).text
+            return streamingText(recognizer.getResult(s).text)
         } finally { s.release(); stream = null }
     }
+    /** X-ASR 流式在中文标点后面带一个空格（「第一， 我就」），去掉；别的模型不出标点，原样。 */
+    private fun streamingText(text: String): String = if (xstream) text.replace(CJK_MARK_SPACE, "") else text
+
     override fun refine(samples: FloatArray): String {
         val recognizer = if (ctcSenseVoice && !japanese) null else refiner()
         if (japanese) return JapaneseZipformerDecoding.decode(samples, recognize = { padded ->
@@ -294,12 +303,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         val sv = ctc()
         val r = sv.run(samples)
         val words = VoiceWords.forFiles(filesDir)
-        val ids = if (words.isEmpty()) greedy(r.frames) else {
-            val search = ctcSearch?.takeIf { ctcWords === words } ?: CtcHotwordSearch(words.mapNotNull { w ->
-                sv.encode(w.text)?.let { it to if (w.user) VoiceWords.SV_USER_LAMBDA else VoiceWords.SV_CELL_LAMBDA }
-            }).also { ctcSearch = it; ctcWords = words }
-            search.search(r.frames, SenseVoiceCtc.BLANK)
-        }
+        val ids = if (words.isEmpty()) greedy(r.frames) else withUserWords(sv, words, r.frames)
         val second = sv.text(ids)
         return cleanSenseVoiceText(fuseWith(first, second, r.frames, sv, samples.size), r.lang, keepMarks = punctuated)
     }
@@ -340,6 +344,16 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             else RichTranscript(fused, r.lang, r.event)
     }
 
+    private val plainSearch = CtcHotwordSearch(emptyList())
+
+    /** 给用户词加分解一遍；只在听不清的地方让词表改结果（[CtcHotwordSearch.searchGated]，[VoiceWords.SV_ACOUSTIC_GATE]）。 */
+    private fun withUserWords(sv: SenseVoiceCtc, words: List<VoiceWords.Word>, frames: List<CtcHotwordSearch.Frame>): IntArray {
+        val search = ctcSearch?.takeIf { ctcWords === words } ?: CtcHotwordSearch(words.mapNotNull { w ->
+            sv.encode(w.text)?.let { it to if (w.user) VoiceWords.SV_USER_LAMBDA else VoiceWords.SV_CELL_LAMBDA }
+        }).also { ctcSearch = it; ctcWords = words }
+        return search.searchGated(frames, plainSearch, VoiceWords.SV_ACOUSTIC_GATE, SenseVoiceCtc.BLANK)
+    }
+
     private fun greedy(frames: List<CtcHotwordSearch.Frame>): IntArray {
         val ids = ArrayList<Int>(); var prev = -1
         for (f in frames) { val id = f.ids[0]; if (id != prev && id != SenseVoiceCtc.BLANK) ids.add(id); prev = id }
@@ -350,13 +364,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     private fun decodeCtc(samples: FloatArray, words: Boolean): RichTranscript {
         val sv = ctc()
         val r = sv.run(samples)
-        if (words) {
-            val list = VoiceWords.forFiles(filesDir)
-            val search = ctcSearch?.takeIf { ctcWords === list } ?: CtcHotwordSearch(list.mapNotNull { w ->
-                sv.encode(w.text)?.let { it to if (w.user) VoiceWords.SV_USER_LAMBDA else VoiceWords.SV_CELL_LAMBDA }
-            }).also { ctcSearch = it; ctcWords = list }
-            return RichTranscript(sv.text(search.search(r.frames, SenseVoiceCtc.BLANK)), r.lang, r.event)
-        }
+        if (words) return RichTranscript(sv.text(withUserWords(sv, VoiceWords.forFiles(filesDir), r.frames)), r.lang, r.event)
         val ids = ArrayList<Int>(); val times = ArrayList<Float>(); var prev = -1
         r.frames.forEachIndexed { t, f ->
             val id = f.ids[0]

@@ -134,6 +134,7 @@ class XimeApplication : Application(), ImageLoaderFactory {
         com.kingzcheung.xime.update.AppUpdater.init(this)
         com.kingzcheung.xime.ui.theme.VisualStyles.current = SettingsPreferences.getVisualStyle(this)
         com.kingzcheung.xime.ui.theme.KeyShapes.current = SettingsPreferences.getKeyShape(this)
+        com.kingzcheung.xime.ui.keyboard.KeySpacings.current = SettingsPreferences.getKeySpacing(this)
         com.kingzcheung.xime.ui.theme.IconAppearance.reload(this)
         try {
             com.kingzcheung.xime.ui.theme.LauncherIcons.apply(this, com.kingzcheung.xime.ui.theme.IconAppearance.effective)
