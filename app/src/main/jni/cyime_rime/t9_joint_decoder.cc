@@ -37,6 +37,7 @@
 #include <t9_sentence_scorer.h>
 #include <t9_suppression.h>
 #include <utf8.h>
+#include <utf8_safe.h>
 
 #include "t9_script_options.h"
 #include "t9_sentence_rescore.h"
@@ -293,7 +294,7 @@ static double T9WholeTextPrior(GramDb* db, const string& text) {
   // No UTF-8 code point takes more than four bytes. Avoid walking every long
   // hypothesis in the beam just to find that the gram key cannot hold it.
   if (!db || text.size() > 4 * grammar::kMaxEncodedUnicode ||
-      utf8::distance(text.begin(), text.end()) > grammar::kMaxEncodedUnicode) return -1;
+      cyime::SafeDistance(text.begin(), text.end()) > grammar::kMaxEncodedUnicode) return -1;
   T9_WORK_COUNT(whole_text_priors); T9_WORK_COUNT(gram_lookups);
   const auto encoded = grammar::encode(text);
   GramDb::Match matches[GramDb::kMaxResults];
@@ -619,7 +620,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           ? ordered_by[lead] - ordered_by[index]
           : paths[lead].sentence.entry().weight - paths[index].sentence.entry().weight;
       const string& text = paths[lead].sentence.text();
-      const auto characters = std::max<std::ptrdiff_t>(1, utf8::unchecked::distance(text.begin(), text.end()));
+      const auto characters = std::max<std::ptrdiff_t>(1, cyime::SafeDistance(text.begin(), text.end()));
       return gap > o.t9_display_sentence_margin_ * static_cast<double>(characters);
     };
     // When pause reranking replaces the sentence that led while typing (paths[0]), that sentence stays in the
@@ -1758,10 +1759,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       return entry && !entry->IsPredictiveMatch() && (evidence_of_keys || entry->commit_count <= 0) &&
              std::isfinite(entry->weight) &&
              entry->quality_len + 1e-9 >= static_cast<double>(total) &&
-             utf8::distance(entry->text.begin(), entry->text.end()) >= 2;
+             cyime::SafeDistance(entry->text.begin(), entry->text.end()) >= 2;
     };
     an<DictEntry> shown, best;
-    if (whole && utf8::distance(top->text.begin(), top->text.end()) >= 2)
+    if (whole && cyime::SafeDistance(top->text.begin(), top->text.end()) >= 2)
       for (const auto& entry : *whole) {
         if (!system_word(entry)) continue;
         if (entry->text == top->text) { if (!shown || entry->weight > shown->weight) shown = entry; }
@@ -1824,7 +1825,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         constexpr double kModelWeight = 1.5, kLongerPiece = 2.5;
         double margin = o.t9_whole_word_pieces_margin_ + kModelWeight * std::max(0.0, top->score - model_score(best));
         for (auto line = top; line && line->entry; line = line->previous)
-          if (utf8::distance(line->entry->text.begin(), line->entry->text.end()) > 1) { margin += kLongerPiece; break; }
+          if (cyime::SafeDistance(line->entry->text.begin(), line->entry->text.end()) > 1) { margin += kLongerPiece; break; }
         other_first = best->weight - top->score > margin;
         // Before 2026-12-23 they were gone from the menu altogether (家在 behind 加载, 可莉 behind 科技).
         if (other_first && !top->corrected && total < o.t9_more_sentences_min_keys_) pieces_line = top.get();
@@ -1885,7 +1886,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // never moved on nine keys; the user layer λ alone gives a pick 5%). One syllable typed in full is a whole input
     // like a word is.
     auto spelled_word = [&](const an<DictEntry>& entry) {
-      return utf8::distance(entry->text.begin(), entry->text.end()) >= 1 &&
+      return cyime::SafeDistance(entry->text.begin(), entry->text.end()) >= 1 &&
              entry->quality_len + 1e-9 >= static_cast<double>(total);
     };
     // A learned word may be shown through words of the model (是要 = 是 + 要, the better segmentation of the same
@@ -1953,7 +1954,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         // A single character not picked keeps its score (a whole syllable has dozens of them), so the model's best
         // character stays next in line behind the picked one and is shown second (T9Path::displaced).
         const auto& text = final[i].second->text;
-        const bool single = utf8::distance(text.begin(), text.end()) == 1;
+        const bool single = cyime::SafeDistance(text.begin(), text.end()) == 1;
         final[i].first = log_add((single ? 0.0 : std::log(1 - kappa)) + final[i].first,
             user[i] == most ? std::log(kappa / winners) + mass : -std::numeric_limits<double>::infinity());
       }
@@ -2105,7 +2106,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       for (auto it = final.begin(); it != final.end(); ++it) {
         const auto& line = *it->second;
         if (line.code.size() != 1 || line.corrected || line.matched_length + 1e-9 < total ||
-            utf8::distance(line.text.begin(), line.text.end()) != 1) continue;
+            cyime::SafeDistance(line.text.begin(), line.text.end()) != 1) continue;
         const auto joined = model.Id(left + line.text);
         if (joined == ::T9NgramModel::kUnseen) continue;
         const double score = model.Start(joined, false);
@@ -2154,7 +2155,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       return line->entry && line->entry->commit_count > 0 && !(line->previous && line->previous->entry);
     };
     const auto& top = final.front().second;
-    if (learned_whole_line(top) && utf8::distance(top->text.begin(), top->text.end()) >= 2 &&
+    if (learned_whole_line(top) && cyime::SafeDistance(top->text.begin(), top->text.end()) >= 2 &&
         o.t9_ngram_->Id(top->text) == ::T9NgramModel::kUnseen) {
       for (size_t i = 1; i < final.size(); ++i) {
         const auto& line = final[i].second;
