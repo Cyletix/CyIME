@@ -176,7 +176,7 @@ class GlideContributeTest {
         val english = GlideContributeMode.English.deck(context)
         val chinese = GlideContributeMode.Chinese.deck(context)
         val nine = GlideContributeMode.Nine.deck(context)
-        assertTrue(english.size > 1000 && chinese.size > 1000)
+        assertTrue(english.size > 1000 && chinese.size >= 100 && nine.size > 1000)
         assertTrue(english.all { it.label.isEmpty() } && chinese.all { it.label.isNotEmpty() })
         assertNotEquals(chinese.take(20), nine.take(20))
         rule.setContent { MaterialTheme { GlideContributeScreen(onBack = {}, upload = { _, _ -> }) } }

@@ -98,19 +98,20 @@ class ModelVersionSwitchTest {
         rule.onNodeWithText("已安装").assertIsDisplayed()
     }
 
-    @Test fun marketCardShowsUpdateForPinnedR6WhenR5Selected() {
-        val r6Item = ModelItemState(
+    @Test fun marketCardShowsUpdateForPinnedLegacyWhenDefaultSelected() {
+        val legacy = ngramModel.versions.first { it.version == "v3-ls-tri-jue1105-c3" }
+        val legacyItem = ModelItemState(
             model = ngramModel,
             isDownloaded = true,
-            installedVersion = r6.version,
+            installedVersion = legacy.version,
             isPinned = true,
         )
         var clicked = false
         rule.setContent {
             XimeTheme {
                 ModelTrailingButton(
-                    item = r6Item,
-                    selectedVersion = r5.version,
+                    item = legacyItem,
+                    selectedVersion = r6.version,
                     onDownload = { clicked = true },
                 )
             }
@@ -120,18 +121,19 @@ class ModelVersionSwitchTest {
     }
 
     @Test fun marketCardShowsUpdateForUnpinnedOlderVersion() {
-        val r6Item = ModelItemState(
+        val legacy = ngramModel.versions.first { it.version == "v3-ls-tri-jue1105-c3" }
+        val legacyItem = ModelItemState(
             model = ngramModel,
             isDownloaded = true,
-            installedVersion = r6.version,
+            installedVersion = legacy.version,
             isPinned = false,
         )
         var clicked = false
         rule.setContent {
             XimeTheme {
                 ModelTrailingButton(
-                    item = r6Item,
-                    selectedVersion = r6.version,
+                    item = legacyItem,
+                    selectedVersion = legacy.version,
                     onDownload = { clicked = true },
                 )
             }
@@ -197,13 +199,13 @@ class ModelVersionSwitchTest {
         rule.onNodeWithText("下载").assertIsDisplayed()
     }
 
-    @Test fun installingR6PinsVersionSoAutoUpdaterDoesNotRevertToR5() {
-        ModelAutoUpdater.onUserInstalled(app, ngramModel, r6)
-        val pinned = ModelAutoUpdater.pinnedVersion(app, ngramModel.id)
-        assertEquals(r6.version, pinned)
-        assertNull(ModelAutoUpdater.pendingUpdate(ngramModel, r6, pinned))
-
+    @Test fun installingR5PinsVersionSoAutoUpdaterDoesNotRevertToR6() {
         ModelAutoUpdater.onUserInstalled(app, ngramModel, r5)
+        val pinned = ModelAutoUpdater.pinnedVersion(app, ngramModel.id)
+        assertEquals(r5.version, pinned)
+        assertNull(ModelAutoUpdater.pendingUpdate(ngramModel, r5, pinned))
+
+        ModelAutoUpdater.onUserInstalled(app, ngramModel, r6)
         assertNull(ModelAutoUpdater.pinnedVersion(app, ngramModel.id))
     }
 }

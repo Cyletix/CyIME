@@ -40,15 +40,23 @@ class WindowsPairingProtocolTest {
         }
     }
     @Test fun discoveryAcceptsLocalLiteralAndOverlayAddressesOnly() {
-        for (origin in listOf(
+        val localOrigins = listOf(
             "https://192.168.1.10:4443",
             "https://10.0.0.2:8443/",
+            "https://[fd12::2]:4443",
+        )
+        val overlayOrigins = listOf(
             "https://100.64.0.1:18740",
             "https://100.100.42.9:18741/",
             "https://100.127.255.254:4443",
-            "https://[fd12::2]:4443",
-        )) {
+        )
+        for (origin in localOrigins) {
             assertEquals(origin.trimEnd('/'), WindowsPairingProtocol.localOrigin(origin))
+            assertEquals(origin.trimEnd('/'), WindowsPairingProtocol.peerOrigin(origin))
+        }
+        for (origin in overlayOrigins) {
+            assertTrue(origin, runCatching { WindowsPairingProtocol.localOrigin(origin) }.isFailure)
+            assertEquals(origin.trimEnd('/'), WindowsPairingProtocol.peerOrigin(origin))
         }
         for (origin in listOf(
             "http://192.168.1.2:4443",
@@ -63,6 +71,7 @@ class WindowsPairingProtocolTest {
             "https://192.168.1.2:0",
         )) {
             assertTrue(origin, runCatching { WindowsPairingProtocol.localOrigin(origin) }.isFailure)
+            assertTrue(origin, runCatching { WindowsPairingProtocol.peerOrigin(origin) }.isFailure)
         }
     }
 

@@ -25,6 +25,7 @@ service/RawCompositionCommit.kt	2	编码换算	原样上屏时合并键编码换
 service/T9CandidateNavigation.kt	4	布局专属	九键、笔画键盘用方向键选候选
 service/XimeInputMethodService.kt	7	画键盘	键盘尺寸；打字统计按键盘分类；合并键读音（电脑 main 12-07 新合入一处）
 settings/CellDictionaryEnglish.kt	3	编码换算+待迁移	导入词库里的英文词按键盘编码；所有合并键都按 14 键编，17/18/自建合并键上打不出
+settings/ChineseSchemas.kt	1	设置页	方案详情与显示名去掉末尾重复的「九键」后缀
 settings/CyimeInputDefaults.kt	1	编码换算	14 键双拼依赖的方案
 settings/DoublePinyinScheme.kt	1	布局专属	乱序十七自带的键盘段
 settings/DoublePinyinSchemes.kt	1	编码换算	只有小鹤模板 26 键双拼的字母表含大写
@@ -49,4 +50,5 @@ ui/keyboard/NumberKeyboardLayout.kt	2	画键盘	数字键盘跟随的底层键�
 ui/settings/LayoutInputSettingsScreen.kt	3	设置页	布局与输入页按布局列选项
 ui/settings/LayoutPreviewChoices.kt	8	设置页	布局缩略图
 ui/settings/QwertySymbolEditor.kt	1	设置页	14 键符号编辑
+ui/settings/SchemaSettingsScreen.kt	1	设置页	方案列表判断自定义双拼的九键派生方案
 viewmodel/KeyboardViewModel.kt	7	画键盘	键盘页面状态机

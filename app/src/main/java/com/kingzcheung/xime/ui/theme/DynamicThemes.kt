@@ -3,7 +3,6 @@ package com.kingzcheung.xime.ui.theme
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.content.Context
-import android.os.Build
 import android.provider.Settings
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
@@ -275,7 +274,7 @@ object DynamicThemes {
     }
 
     private fun resolveMaterialSchemes(context: Context): ResolvedSchemes? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        if (!AndroidPlatform.dynamicColor) return null
         val systemActive = isSystemMonetActive(context)
         if (systemActive) {
             readSystemDynamicSchemes(context)?.let { (l, d) ->
@@ -298,7 +297,7 @@ object DynamicThemes {
     }
 
     private fun readSystemDynamicSchemes(context: Context): Pair<ColorScheme, ColorScheme>? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        if (!AndroidPlatform.dynamicColor) return null
         return runCatching {
             dynamicLightColorScheme(context) to dynamicDarkColorScheme(context)
         }.getOrNull()
