@@ -46,12 +46,13 @@ size_t PreviousMessageChars() {
   return chars > 0 && chars <= 64 ? static_cast<size_t>(chars) : 32;
 }
 // CYIME_CONTEXT_MIX=0.5 or 0.5,sum: a clause that begins anew (after a mark, or in an empty box after a message) is read
-// twice, after that text and as a beginning; the share of the first reading, of the logarithms or (sum) of the chances.
-struct ContextMix { double share = 1; bool sum = false; };
+// twice, after that text and as a beginning; the share of the first reading, of the logarithms or (sum) of the chances; last: finished sentences
+// only, the beginnings of a search (T9ScoreBeginnings) are read after the text alone.
+struct ContextMix { double share = 1; bool sum = false, last = false; };
 ContextMix MixOfReadings() {
   static const ContextMix mix = [] {
     ContextMix m;
-    if (const char* v = std::getenv("CYIME_CONTEXT_MIX")) { m.share = std::atof(v); m.sum = std::strstr(v, "sum") != nullptr; }
+    if (const char* v = std::getenv("CYIME_CONTEXT_MIX")) { m.share = std::atof(v); m.sum = std::strstr(v, "sum") != nullptr; m.last = std::strstr(v, "last") != nullptr; }
     return m;
   }();
   return mix;
@@ -185,7 +186,7 @@ struct SentenceScorer {
   }
 
   std::vector<double> ScoreOwn(const std::string& left_context, const std::vector<std::string>& texts,
-                               int min_characters) {
+                               int min_characters, bool beginnings = false) {
     const auto context = Tokens(ExtractTrailingHanContext(left_context, 16));
     std::vector<std::vector<int32_t>> tokens;
     for (const auto& text : texts) {
@@ -196,7 +197,7 @@ struct SentenceScorer {
     auto scores = own->Score(context, tokens);
 #if defined(CYIME_T9_WORK_COUNTERS)
     const auto mix = MixOfReadings();
-    if (!context.empty() && mix.share < 1 && !GoesOn(left_context)) {
+    if (!context.empty() && mix.share < 1 && !(beginnings && mix.last) && !GoesOn(left_context)) {
       const auto anew = own->Score({}, tokens);
       for (size_t i = 0; i < scores.size(); ++i) {
         if (!mix.sum) { scores[i] = mix.share * scores[i] + (1 - mix.share) * anew[i]; continue; }
@@ -747,7 +748,7 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
     std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
     auto* s = SearchScorer(model);
     if (!s) return false;
-    *scores = s->ScoreOwn(left_context, texts, 1);
+    *scores = s->ScoreOwn(left_context, texts, 1, true);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
