@@ -1225,7 +1225,7 @@ void T9Processor::MarkChangedFromOffered(T9CommitCapture* captured) const {
 void T9Processor::LearnContextOfCommit(const std::vector<T9CommitCapture>& capture) {
     if (!context_learning_ || !user_dict_ || IncognitoActive(engine_)) return;
     std::string before = !commit_before_.empty() && commit_before_[0] == '\x1e'
-        ? commit_before_.substr(1) : std::string(1, cyime::kUnknownBefore);
+        ? user_dict_->TypedHere(commit_before_.substr(1)) : std::string(1, cyime::kUnknownBefore);
     std::string text;
     for (const auto& part : capture) {
         if (part.table_code.empty()) {

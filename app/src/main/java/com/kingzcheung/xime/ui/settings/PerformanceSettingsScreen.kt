@@ -181,7 +181,7 @@ fun PerformanceSettingsContent(onBack: () -> Unit, onOpenSetupGuide: (() -> Unit
             val models = com.kingzcheung.xime.speech.AsrModelManager(context)
             com.kingzcheung.xime.settings.InputLanguage.speech.any { language ->
                 models.getSelectedModelId(language) in setOf(com.kingzcheung.xime.speech.SpeechModelCatalog.TWO_PASS,
-                    com.kingzcheung.xime.speech.SpeechModelCatalog.ZIPFORMER_TWO_PASS)
+                    com.kingzcheung.xime.speech.SpeechModelCatalog.ZIPFORMER_TWO_PASS, com.kingzcheung.xime.speech.SpeechModelCatalog.XSTREAM_TWO_PASS)
             }
         }.getOrDefault(true)
     }

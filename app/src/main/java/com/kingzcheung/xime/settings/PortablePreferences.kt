@@ -44,7 +44,8 @@ internal object PortablePreferences {
     private val accents = mapOf(
         "blue" to "soft_blue", "lavender" to "lavender_purple", "system" to "dynamic",
     ) + listOf("pure_black", "purple_gray", "sakura_pink", "mint_green", "cream_beige",
-        "olivcelso_desert", "sunset_gradient", "aurora_gradient").associateWith { it }
+        "olivcelso_desert", "sunset_gradient", "aurora_gradient",
+        com.kingzcheung.xime.ui.theme.FlatThemes.SAGE_ID, com.kingzcheung.xime.ui.theme.FlatThemes.AMBER_ID).associateWith { it }
 
     data class Changes(
         val input: JsonObject,

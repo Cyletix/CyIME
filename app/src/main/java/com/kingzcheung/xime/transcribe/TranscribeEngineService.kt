@@ -1109,6 +1109,8 @@ class TranscribeEngineService : Service() {
             out
         }
         val raw = qwen.decode(pcm) // decode 已截掉结束符并清理
+        if (ThirdPassGate.windowLost(drafts, raw))
+            return drafts.map { ThirdPassGate.Decision(it.trim(), upgraded = false, rejectReason = "window_truncated") }
         val pieces = RefineWindows.splitByDrafts(drafts, raw)
         val decisions = drafts.indices.map { gate.refine(drafts[it], pieces[it]) }.toMutableList()
         val rejected = decisions.indices.filter { i ->

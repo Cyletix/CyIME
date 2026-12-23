@@ -50,6 +50,7 @@ class ClipboardSyncBridge(
     private var skipBackoff = false
     private var worker: Job? = null
     private var pollingWatch: Job? = null
+    private var imagePushJob: Job? = null
     private var session: ClipboardSyncSession? = null
     private var lastPullAt = Long.MIN_VALUE
     /** 上次和对方成功来往（推出去或拉回来）的时间。 */
@@ -131,6 +132,46 @@ class ClipboardSyncBridge(
         if (mesh) {
             // 收起键盘时也要能收到对方推来的内容。先开接收端口：后面网盘那一步出错也不能让局域网同步跟着停。
             DeviceHost.setReceiving(true)
+            (plugin as? WindowsSecureTransport)?.onImagePulled = { profile, bytes ->
+                clipboardManager.receiveSyncedImage(bytes, profile.dataName ?: "clipboard.png", profile.hash)
+            }
+            clipboardManager.images.onLocalImageCaptured = localImage@{ image, bytes ->
+                if (com.kingzcheung.xime.settings.IncognitoState.active ||
+                    com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(appContext)) return@localImage
+                if (bytes.isEmpty() || bytes.size > ClipboardProfile.MAX_IMAGE_BYTES) return@localImage
+                val hash = image.sha256 ?: ClipboardProfile.sha256Hex(bytes)
+                if (ClipboardClock.isReceived(hash)) return@localImage
+                val dataName = when (image.mimeType) {
+                    "image/jpeg" -> "clipboard.jpg"
+                    "image/webp" -> "clipboard.webp"
+                    else -> "clipboard.png"
+                }
+                val stamp = ClipboardClock.noteLocal(hash, image.timestamp)
+                val profile = ClipboardProfile.fromImage(hash, bytes.size.toLong(), dataName, "CyIME-Android")
+                DeviceHost.cacheLocalImage(profile, bytes, image.timestamp)
+                ClipboardRelayChannel.localCopiedImage(hash, image.mimeType, bytes, image.timestamp)
+                val transport = plugin as? WindowsSecureTransport ?: return@localImage
+                imagePushJob?.cancel()
+                imagePushJob = scope.launch {
+                    val waits = longArrayOf(0L, 30_000L, 120_000L, 600_000L)
+                    for (w in waits) {
+                        if (w > 0) kotlinx.coroutines.delay(w)
+                        if (!ClipboardClock.isCurrent(hash)) return@launch
+                        try {
+                            if (transport.pushImage(profile, bytes, stamp)) {
+                                failing = false
+                                lastContactAt = SystemClock.elapsedRealtime()
+                                return@launch
+                            }
+                        } catch (e: WindowsSecureTransport.SyncPaused) {
+                            return@launch
+                        } catch (e: WindowsSecureTransport.TransferFailure) {
+                            if (e.status in intArrayOf(400, 401, 403, 413, 415)) return@launch
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            }
             try { ClipboardRelayChannel.attach(appContext, clipboardManager) }
             catch (e: Exception) { FileLogger.w("ClipboardSync", "relay attach failed (${e.javaClass.simpleName})") }
             noteLocal(port.read())
@@ -192,7 +233,12 @@ class ClipboardSyncBridge(
     fun stop() {
         // 同步关掉或重建：键盘显示的标记一并清掉，免得之后在后台一直找电脑。
         if (visible && mesh) { visible = false; WindowsDevices.setKeyboardShown(false) }
-        if (mesh && worker != null) { WindowsDevices.onCatchUp = null; DeviceHost.setReceiving(false); ClipboardRelayChannel.detach() }
+        if (mesh && worker != null) {
+            imagePushJob?.cancel(); imagePushJob = null
+            clipboardManager.images.onLocalImageCaptured = null
+            (plugin as? WindowsSecureTransport)?.onImagePulled = null
+            WindowsDevices.onCatchUp = null; DeviceHost.setReceiving(false); ClipboardRelayChannel.detach()
+        }
         pollingWatch?.cancel()
         pollingWatch = null
         session?.close()

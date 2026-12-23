@@ -76,8 +76,10 @@ internal fun BoxScope.KeyboardBackgroundMotionLayer(
                     applyMotionPose(t, slot.frame() ?: Rect(Offset.Zero, size))
                 }
         ) {
-            // 换图时旧图垫在下面，新图在自己的一层里淡入；淡完旧图就丢掉，平时只有一层。
-            if (slot.previousDraw != null) Box(Modifier.fillMaxSize().drawBehind { slot.previousDraw?.invoke(this) })
+            // 换图时旧图垫在下面，新图在自己的一层里淡入；淡完旧图就丢掉。
+            // 始终保留底层节点在绘制阶段读 previousDraw：SideEffect 同步置 previousDraw 与 fade=0f 时，
+            // 当帧即可画出旧图，不再出现「新图 alpha=0 且旧图节点尚未入树」的整帧空白闪白。
+            Box(Modifier.fillMaxSize().drawBehind { slot.previousDraw?.invoke(this) })
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = slot.fade.floatValue }.drawBehind { slot.draw?.invoke(this) })
         }
         // 放大、缩小走到头后渐变回起点：起点的样子在这一层淡入（平时不透明度 0，渲染线程直接跳过不画）。

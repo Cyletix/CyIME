@@ -204,6 +204,34 @@ TEST(LearnedContext, TwoDevicesMergeWordByWord) {
   EXPECT_TRUE(LearnedContext::MergePacked("", "").empty());
 }
 
+// 2026-12-23: the text before the cursor may be somebody else's, or typed in incognito. It names a place only as far as
+// it was typed here with learning on, or the place is in the records already.
+TEST(LearnedContext, OnlyTextTypedHereNamesAPlace) {
+  const std::string unknown(1, cyime::kUnknownBefore);
+  LearnedContext learned;
+  cyime::TypedText typed;
+  EXPECT_EQ(typed.Within("他的密语", learned), unknown);
+  EXPECT_EQ(typed.Within("", learned), "") << "the start of a text";
+  EXPECT_EQ(typed.Within("他的密语，", learned), "他的密语，") << "a mark: no character of it is kept";
+  EXPECT_EQ(typed.Within(unknown, learned), unknown);
+  EXPECT_TRUE(learned.Add(typed.Within("他的密语", learned), "很多", 1, 1).empty());
+  typed.Learned("我们说汉语");
+  EXPECT_EQ(typed.Within("密语", learned), unknown + "语") << "语 was typed here, 密 was not";
+  EXPECT_EQ(typed.Within("说汉语", learned), "说汉语");
+  EXPECT_EQ(typed.Within("我", learned), "我");
+  learned.Add("密语", "很多", 1, 1);
+  EXPECT_EQ(typed.Within("他的密语", learned), "他的密语") << "a place already in the records";
+  for (int i = 0; i < 200; ++i) typed.Learned("天天");
+  EXPECT_EQ(typed.Within("说汉", learned), unknown) << "typed long ago";
+  EXPECT_EQ(typed.Within("天天", learned), "天天");
+  typed.Shown("漢");
+  typed.Shown("語");
+  EXPECT_EQ(typed.Within("漢語", learned), "漢語") << "as it stands in the editor, across two commits";
+  typed.Clear();
+  EXPECT_EQ(typed.Within("天天", learned), unknown);
+  EXPECT_EQ(typed.Within("漢語", learned), unknown);
+}
+
 TEST(LearnedContext, BoundedWordsAndPlaces) {
   LearnedContext learned;
   for (int i = 0; i < 30; ++i) learned.Add("没有", "词" + std::to_string(i), 1.0, i);
@@ -382,8 +410,10 @@ TEST(LearnedContext, RimeAndTheMenuReadIt) {
               std::string::npos) << path;
     EXPECT_NE(patch.find("cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(entry->weight))"),
               std::string::npos) << path << ": the sentence maker no longer adds what was typed at a place";
-    EXPECT_NE(patch.find("cyime::LearnedContext::MergePacked(ours, value)"), std::string::npos)
+    EXPECT_NE(patch.find("cyime::LearnedContext::MergePacked(ours.empty() ? theirs : ours, theirs)"), std::string::npos)
         << path << ": places are no longer merged word by word between devices";
+    EXPECT_NE(patch.find("user_dict_->TypedHere(left)"), std::string::npos)
+        << path << ": text not typed here is written into the records again";
   }
   const std::string jni = std::string(CYIME_RIME_PATCH).substr(0, std::string(CYIME_RIME_PATCH).rfind("/cmake/"));
   const std::string rescore = ReadAll(jni + "/cyime_rime/t9_sentence_rescore.cc");
@@ -413,6 +443,7 @@ TEST(LearnedContext, NineKeysCountAndReadIt) {
   EXPECT_NE(processor.find("config->GetBool(\"t9/learned_context\", &context_learning_);"), std::string::npos);
   EXPECT_NE(processor.find("if (context_learning_) user_dict_->set_context_learning(true);"), std::string::npos);
   EXPECT_NE(processor.find("if (result) LearnContextOfCommit(*capture);"), std::string::npos);
+  EXPECT_NE(processor.find("user_dict_->TypedHere(commit_before_.substr(1))"), std::string::npos);
   EXPECT_NE(processor.find("const double amount = part.by_hand ? 1.0 : cyime::kAccepted;"), std::string::npos);
   EXPECT_NE(processor.find("capture->by_hand = i > 0;"), std::string::npos);
   // The text before is read while nothing of the composition is picked: the app appends each pick to it.

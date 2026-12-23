@@ -40,9 +40,9 @@ MAX_BACK = 45           # 反选最多试这么多次
 HABIT = (40, 2)         # 首选连选 40 次，再选别的 2 次
 BOX_BACK = 10           # 连着打：选偏 30 次以后反选这么多次，再选错一次
 BOX_SEEN = 12           # 光标前给引擎看的字数
-# 连着打的句子：光标前是这两句（都以「这个」结尾）时各把那个词选一次，再整句打第三句；别的字后面的一句作对照
+# 连着打的句子：打完这两句（都以「这个」结尾；要真的打，光标前的字不是在这里打的不记，2026-12-23）时各把那个词选一次，再整句打第三句；别的字后面的一句作对照
 # （应该还是原来的首选）。教的时候是在候选栏里动手选的词，不是照首选上屏（照首选上屏只算 0.1 次）。
-PLACE_TEACH = ("他说这个", "你看这个")
+PLACE_TEACH = (("tashuozhege", "他说这个"), ("nikanzhege", "你看这个"))
 # 整句教：这两句整句打出来、把带那个词的一句选上屏（平板上就是这么教的），再量第三句。
 PLACE_SENTENCES = (("niyouzhege", "你有这个"), ("tayouzhege", "他有这个"))
 PLACE_SAME = ("womenmeiyouzhege", "我们没有这个")
@@ -142,8 +142,8 @@ def place_scripts(layout: str, scan: Path) -> dict[str, list[str]]:
         same = f"M\t%s.{py}\t{keys(PLACE_SAME[0] + py)}\t{PLACE_SAME[1]}{low}"
         other = f"M\t%s.{py}\t{keys(PLACE_OTHER[0] + py)}\t{PLACE_OTHER[1]}{first}"
         lines += ["C\t", same % "two.same0", "C\t", other % "two.other0"]
-        for teach in PLACE_TEACH:
-            lines += [f"C\t{teach}", f"T\t{keys(py)}\t{low}"]
+        for teach_py, teach in PLACE_TEACH:
+            lines += ["C\t", f"T\t{keys(teach_py)}\t{teach}", f"C\t{teach}", f"T\t{keys(py)}\t{low}"]
         lines += ["C\t", same % "two.same2", "C\t", other % "two.other2"]
     scripts["two"] = lines
     lines = []

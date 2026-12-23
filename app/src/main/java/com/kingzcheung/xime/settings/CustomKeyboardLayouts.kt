@@ -26,6 +26,10 @@ data class CustomKeyboardLayout(
     val mergedGroups: List<String> = rows.flatten().filter { it.length > 1 }
     /** Four staggered rows of single letters (6/7/6/7, Typewise): a honeycomb, not the ten-unit frame. */
     val honeycomb: Boolean get() = rows.map { it.size } == HONEYCOMB_ROWS
+    /** Five rows of single letters (4/6/6/6/4, ClearFlow): 5×6 ortholinear center grid flanked by sidebars. */
+    val clearFlow: Boolean get() = rows.map { it.size } == CLEARFLOW_ROWS
+    /** Non-QWERTY geometric grids (Typewise honeycomb or ClearFlow 5×6) without a 10/9/7 reference frame. */
+    val specialGrid: Boolean get() = honeycomb || clearFlow
 
     // 功能键只存宽度，不写进字母行，避免改变方案、编码和合并键。
     fun supportsSideKey(key: String) = isSideKey(key) && rows.size == 3
@@ -52,7 +56,7 @@ data class CustomKeyboardLayout(
 
     fun valid(): Boolean {
         if (name.isBlank() || name.length > 32) return false
-        if (honeycomb) return (id in BuiltinLetterLayouts.ids || id.matches(Regex("custom_pinyin_[a-f0-9]{32}"))) &&
+        if (specialGrid) return (id in BuiltinLetterLayouts.ids || id.matches(Regex("custom_pinyin_[a-f0-9]{32}"))) &&
             rows.flatten().all { it.length == 1 && it[0] in 'a'..'z' } &&
             rows.flatten().joinToString("").toSet() == ('a'..'z').toSet()
         // 内置排列（QWJRTK、Cyletix10、Colemak）是起点，按键可以像自定义布局一样调整（方案由当前排列生成）。
@@ -68,7 +72,7 @@ data class CustomKeyboardLayout(
     fun typingRows(): List<List<String>> = rows.map { row -> row.filterNot { it == EMPTY_SLOT } }
     fun hasSemicolon() = rows.any { ";" in it }
     private fun hasExtraSlot() = hasSemicolon() || rows.any { EMPTY_SLOT in it }
-    fun withSpareSlot(): CustomKeyboardLayout = if (hasExtraSlot() || honeycomb) this else
+    fun withSpareSlot(): CustomKeyboardLayout = if (hasExtraSlot() || specialGrid) this else
         copy(rows = rows.mapIndexed { index, row -> if (index == 1) row + EMPTY_SLOT else row })
     fun setSemicolonEnabled(enabled: Boolean): CustomKeyboardLayout {
         val layout = withSpareSlot()
@@ -87,8 +91,8 @@ data class CustomKeyboardLayout(
         hasExtraSlot() -> listOf(BASE[0], BASE[1] + ";", BASE[2])
         else -> BASE
     }
-    /** A honeycomb has no QWERTY position to compare with, so no letter counts as moved. */
-    fun movedLetters(): Set<Char> = if (honeycomb) emptySet() else rows.zip(referenceRows()).flatMap { (row, original) ->
+    /** Non-QWERTY geometric grids have no QWERTY position to compare with, so no letter counts as moved. */
+    fun movedLetters(): Set<Char> = if (specialGrid) emptySet() else rows.zip(referenceRows()).flatMap { (row, original) ->
         row.joinToString("").zip(original).filter { (letter, base) -> letter != base && letter in 'a'..'z' }.map { it.first }
     }.toSet()
     fun isRed(letter: Char): Boolean = letter.lowercaseChar().let {
@@ -131,7 +135,7 @@ data class CustomKeyboardLayout(
      * 拿分号键占掉的那一格，26 个字母各占一格不落空，分号键自己不带角标。不在这个布局里的键、分号键返回 null。
      */
     fun positionLetter(key: String): String? {
-        if (honeycomb) return key.takeIf { it.length == 1 && rows.any { row -> key in row } }
+        if (specialGrid) return key.takeIf { it.length == 1 && rows.any { row -> key in row } }
         val reference = referenceRows()
         val slots = buildMap<String, Char> {
             rows.forEachIndexed { rowIndex, row ->
@@ -156,8 +160,8 @@ data class CustomKeyboardLayout(
             row.forEach { key ->
                 if (key == EMPTY_SLOT) { column++; return@forEach }
                 val source = base[key.first().toString()] ?: KeyGestureConfig()
-                // Swipes keep their physical position; a honeycomb has none to keep, so each letter keeps its own.
-                val hint = if (honeycomb) source.swipeUp else base[referenceRows()[rowIndex][column].toString()]?.swipeUp
+                // Swipes keep their physical position; non-QWERTY geometric grids have none to keep, so each letter keeps its own.
+                val hint = if (specialGrid) source.swipeUp else base[referenceRows()[rowIndex][column].toString()]?.swipeUp
                 result[key] = source.copy(
                     tap = GestureDef(label = key, value = key.first().toString()), swipeUp = hint,
                     longPress = if (key.length == 1) source.longPress else mergedLongPress(key, base)
@@ -271,6 +275,7 @@ data class CustomKeyboardLayout(
         /** 1.15.19 及以前生成的整表替换规则（字母表 → 代表字母），初始化时换成 [mergedRules]。 */
         fun legacyRule(layout: CustomKeyboardLayout) = "    - xlit/abcdefghijklmnopqrstuvwxyz/${layout.encode("abcdefghijklmnopqrstuvwxyz")}/\n"
         val HONEYCOMB_ROWS = listOf(6, 7, 6, 7)
+        val CLEARFLOW_ROWS = listOf(4, 6, 6, 6, 4)
         val BASE = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
         fun fresh() = CustomKeyboardLayout("custom_pinyin_" + UUID.randomUUID().toString().replace("-", ""), "我的布局", BASE.map { it.map(Char::toString) })
     }
@@ -453,11 +458,24 @@ object CustomKeyboardLayouts {
             cached = old.filterNot { it.id == id }
         }
         CustomLayoutSymbols.clear(context, id)
+        LetterLayouts.clearIfUsing(context, id)
         // 删掉双拼在这个布局上的版本；正在用时换回那个双拼方案的 26 键。
         DoublePinyinSchemes.syncLayouts(context)
-        if (SettingsPreferences.getCurrentSchema(context) == id) SettingsPreferences.setCurrentSchema(context, "rime_ice")
+        if (SettingsPreferences.getCurrentSchema(context) == id) {
+            SettingsPreferences.setCurrentSchema(context, "rime_ice")
+            InputModes.selectProfile(context, "rime_ice")
+        }
         SchemaManager.setEnabledSchemas(context, (remaining + "rime_ice").distinct())
         notifyChanged(context)
+    }
+
+    /** 快速重命名自建布局（不改变按键排列），同步重写其 .schema.yaml 并通知部署。 */
+    fun rename(context: Context, id: String, newName: String) {
+        val trimmed = newName.trim()
+        require(trimmed.length in 1..32) { "布局名称需为 1 至 32 个字" }
+        val existing = load(context).firstOrNull { it.id == id } ?: error("未找到该自定义布局")
+        if (existing.name == trimmed) return
+        save(context, existing.copy(name = trimmed))
     }
     /** 布局管理里的「滑动精确选字母」：存开关、重写导入方案的布局版本，再按改布局一样通知部署。在后台线程调用。 */
     fun setImportedExactSwipe(context: Context, on: Boolean) {

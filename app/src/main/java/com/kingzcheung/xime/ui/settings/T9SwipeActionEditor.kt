@@ -96,6 +96,10 @@ private fun actionIcon(id: String) = when (id) {
     "clipboard" -> Icons.AutoMirrored.Outlined.Assignment
     "undo" -> Icons.AutoMirrored.Outlined.Undo
     "home" -> Icons.Outlined.VerticalAlignTop
+    "end" -> Icons.Outlined.VerticalAlignBottom
+    "expand_candidates" -> Icons.Outlined.ExpandMore
+    "clear_composition" -> Icons.Outlined.Clear
+    "hide_keyboard" -> Icons.Outlined.KeyboardHide
     else -> Icons.Outlined.VerticalAlignBottom
 }
 

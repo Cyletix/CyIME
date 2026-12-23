@@ -131,6 +131,33 @@ bool Corrected(const an<Phrase>& phrase) {
   return phrase && phrase->correction_marks().find('=') != std::string::npos;
 }
 
+// Syllables read otherwise than typed: corrected ones (typed=read in correction_marks), or one when the reading goes
+// through a fuzzy spelling (模糊音) only.
+int CorrectedSyllables(const an<Candidate>& candidate) {
+  const auto phrase = As<Phrase>(Candidate::GetGenuineCandidate(candidate));
+  if (!phrase) return 0;
+  const auto marks = phrase->correction_marks();
+  return std::max<int>(static_cast<int>(std::count(marks.begin(), marks.end(), '=')), phrase->fuzzy_spelling() ? 1 : 0);
+}
+
+// 26 keys: the reading is spelt with the typed letters and one more, i.e. the typed input is its spelling with
+// exactly one letter left out (caoche for chao che: 超车). correction_marks lists each syllable as typed, or as
+// typed=read where it was corrected.
+bool LeavesOneOut(const an<Candidate>& candidate, const std::string& input) {
+  const auto phrase = As<Phrase>(Candidate::GetGenuineCandidate(candidate));
+  if (!phrase || input.empty()) return false;
+  std::string spelt;
+  std::istringstream syllables(phrase->correction_marks());
+  for (std::string syllable; syllables >> syllable;) {
+    const auto eq = syllable.find('=');
+    spelt += eq == std::string::npos ? syllable : syllable.substr(eq + 1);
+  }
+  if (spelt.size() != input.size() + 1) return false;
+  for (size_t i = 0; i < spelt.size(); ++i)
+    if (spelt.compare(0, i, input, 0, i) == 0 && spelt.compare(i + 1, std::string::npos, input, i) == 0) return true;
+  return false;
+}
+
 // Every corrected syllable is the typed letters with one key replaced, same length (wp=wo, ni for nu): a slip of one
 // key on a whole syllable. Not a reading that grows the letters into a longer syllable (ok read as kong).
 bool OneKeySubstitution(const std::string& marks) {
@@ -829,8 +856,18 @@ class PolicyTranslation : public Translation {
       // 14 keys (pause_letters): readings spelt as typed come first in the pause prism and are passed over one by one
       // (LetterKeyEdit), so its first reading being the first candidate says nothing (PC check: 时候 for shi huo, whose
       // first reading 失火 is spelt as typed).
+      // 26 keys (pause_likely without pause_kinds, see Apply; 2026-12-21, 这也敢草车 for 这也敢超车): the pause prism
+      // lists the readings spelt as typed too, so its first reading is often the first candidate itself (caoche: 槽车,
+      // then 倒车 and 超车), and looking no further left a dropped letter's common word out of the menu altogether.
+      // There the readings are passed over one by one, as on 14 keys, and a reading is taken only when it is the typed
+      // letters with exactly one left out (LeavesOneOut) and pause_likely finds it likely enough. Where the prism's
+      // first reading is another, it is offered as before, but a reading with two or more syllables changed must pass
+      // pause_likely too (zheyegancaoche gained 这也感到错愕 third: cao read as dao, che as cuo e).
+      const bool weighed = !numeric && pause_kinds < 0 && !pause_letters && static_cast<bool>(pause_likely);
+      const bool past_typed = weighed && alternatives && !alternatives->exhausted() && alternatives->Peek() &&
+                              alternatives->Peek()->text() == head_.front()->text();
       if (alternatives && !alternatives->exhausted() && alternatives->Peek() &&
-          (pause_letters || alternatives->Peek()->text() != head_.front()->text())) {
+          (pause_letters || past_typed || alternatives->Peek()->text() != head_.front()->text())) {
         const auto original = head_;
         // Letter-input corrections the typing already found (neighbour key, swapped, doubled or extra letter)
         // are not pushed down by a rarer omission reading: an omission reading goes above such a correction in the
@@ -864,6 +901,9 @@ class PolicyTranslation : public Translation {
           if (pause_kinds >= 0 && (!(kind & pause_kinds) ||
                                    (pause_likely && !pause_likely(c, head_.front(), head_.front()->end() == end_, kind,
                                                                   spelt_word)))) continue;
+          if (past_typed && !LeavesOneOut(c, input)) continue;
+          if (weighed && (past_typed || CorrectedSyllables(c) >= 2) &&
+              !pause_likely(c, head_.front(), head_.front()->end() == end_, kind, spelt_word)) continue;
           auto same = [&](const auto& item) { return item->text() == c->text(); };
           auto first_five = original.begin() + std::min<size_t>(5, original.size());
           // 14 keys: a word in the first five that reads only part of the keys does not count as offered (choosing it
@@ -1611,6 +1651,19 @@ class CandidatePolicy : public Filter {
                  Likely(edited, first, pause_margin_, start);
         }
         return Likely(edited, first, kind != kEditOmission ? pause_swap_margin_ : pause_margin_, start);
+      };
+    // 26 keys (full pinyin, no pause gate; 2026-12-21「去除掉一些明显不符合普遍使用逻辑或者频率低的，让正常候选词在首位」):
+    // a pause reading that PolicyTranslation weighs (a dropped letter past the typed reading, or two or more syllables
+    // changed) is taken when the word model finds its text more likely than the first candidate's after paying ln 100
+    // for each syllable read otherwise, the penalty Rime itself gives a corrected syllable: one slip has to be 100 times
+    // more likely, two 10000 times. Cloud replay (efce55f59, word model, no CyLM): with one letter h left out of 3643
+    // common words, the word in the first three 1453 -> 2056; any one letter left out of 1500 words 842 -> 946; 7276
+    // words and 1200 clauses typed right keep every rank, and corrected sentences among the first three of those
+    // clauses fall from 635 to 355.
+    if (!pause_gate_ && full_pinyin_ && edit_model_)
+      pause_likely = [this](const an<Candidate>& edited, const an<Candidate>& first, bool, int, bool) {
+        static const double kSlip = std::log(100.0);
+        return Likely(edited->text(), first->text(), kSlip * CorrectedSyllables(edited));
       };
     // The pause prism is opened only after a pause, never while typing, and never while an explicit cyime_aux filter
     // constrains the composition (the helper prism does not evaluate cyime_aux conditions).

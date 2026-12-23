@@ -83,7 +83,17 @@ enum class LayoutFeature(
     KEY_CURSOR("左右滑移动光标", ALL_SCHEMES, setOf(LayoutNeed.LETTER_OR_DIGIT_KEYS, LayoutNeed.FREE_LEFT_RIGHT)),
     /** 「键上手势 › 左右滑选字母 / 拂动选字母」（12-18）：一个键上有几个字母，滑出其中一个。 */
     KEY_LETTER_SLIDE("键上滑出选字母", CHINESE_SCHEMES, setOf(LayoutNeed.SLIDE_OUT_LETTERS)),
+    /**
+     * 打着中文时字母键上滑、下滑、长按打的数字接在打的字母后面原样上屏（群友 12-19：h2o、bo1bo2、s1s 连着打，
+     * 打 h 上滑 2 成了「和2」）。数字行照旧先上屏候选（11-21 误触），见 ImeTextCommit.literalSubmission。
+     * 要 26 个字母各占一个键：合并键、九键、笔画、注音送进引擎的是键码，原样上屏不是用户按的字母，照旧先上屏候选。
+     */
+    CORNER_DIGIT_AFTER_LETTERS("打着中文时角标数字接在字母后面", LETTER_CODE_SCHEMES, setOf(LayoutNeed.ONE_KEY_PER_LETTER)),
 }
+
+/** 编码就是键上字母的中文方案（拼音、双拼、五笔、导入方案）；仓颉键上是字根，不算。 */
+private val LETTER_CODE_SCHEMES: Set<InputScheme> get() = setOf(InputScheme.PINYIN, InputScheme.DOUBLE_PINYIN, InputScheme.WUBI,
+    InputScheme.WUBI_PINYIN, InputScheme.EXTERNAL)
 
 private val PINYIN_FAMILY: Set<InputScheme> get() = setOf(InputScheme.PINYIN, InputScheme.DOUBLE_PINYIN)
 

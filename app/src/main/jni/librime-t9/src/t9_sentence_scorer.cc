@@ -799,9 +799,15 @@ void T9ReleaseSentenceScorer() {
 void T9SetGrammarStatus(bool loaded) { grammar_loaded = loaded; }
 bool T9SentenceScorerReady() { return (scorer && scorer->Loaded()) || SharedScorer().instance != nullptr; }
 std::string T9ScoringStatus() {
-  return std::string("grammar=") + (grammar_loaded ? "ready" : "unavailable") +
+  std::string status = std::string("grammar=") + (grammar_loaded ? "ready" : "unavailable") +
       ";sentence=" + (scorer && !(SharedScorer().instance && scorer->Status() == "loading") ? scorer->Status()
                           : SharedScorer().instance ? "ready" : "not_requested");
+  // Who computes the rerank model: its own code (phones, x86 with AVX2) or ONNX Runtime; the two differ by a few tenths
+  // for a sentence, enough to turn a near tie (tests on the emulator). Only when the model is free this moment.
+  auto& holder = SharedScorer();
+  std::unique_lock<std::mutex> lock(holder.infer_mutex, std::try_to_lock);
+  if (lock.owns_lock() && holder.instance && holder.instance->kv) status += holder.instance->own ? ";rerank=own" : ";rerank=onnx";
+  return status;
 }
 }  // namespace rime
 #endif
