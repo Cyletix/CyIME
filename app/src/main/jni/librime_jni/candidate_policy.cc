@@ -1797,6 +1797,9 @@ class CandidatePolicy : public Filter {
   // already typed. Cloud host engine, 3,000 words of public dialogue typed one by one after their text, first choice:
   // nine keys 86.9% -> 92.9%, 14 keys 87.8% -> 93.9%, 26 keys and double pinyin 91.8% -> 95.1% (2026-12-22).
   // Returns the word to lead (empty: the first stays) for the menu as it stands.
+  // The pieces that no dictionary has (餐馆吗, 地址是) are weighed too, listed or not (t9_unlisted.h, 2026-12-24); on nine
+  // keys also words of another length than the first (的你 and 帮). Four characters were worse with it: 14 keys 13 of
+  // 980 righted, 16 lost; there the sentences are weighed whole (T9RescoreSentences).
   string ChooseWord(Menu* menu) const {
     auto* context = engine_->context();
     const string typed_before = TextBefore(context);
@@ -1877,7 +1880,7 @@ class CandidatePolicy : public Filter {
       const bool fits = count > 0 && count <= kCharacters && p->code().size() == count &&
           (p->type() == "phrase" || p->type() == "user_phrase" || p->type() == "sentence") && !Corrected(p) &&
           (sentence ? SpellingCoverage(p) >= 1.0 : p->is_exact_match() && p->spelt_in_full() && !p->fuzzy_spelling()) &&
-          (!characters || count == characters);
+          (numeric || !characters || count == characters);
       if (!fits) {
         // The first is no such word (a date, an English word, a correction): it stays.
         if (!i) return {};

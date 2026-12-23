@@ -765,16 +765,16 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (extra && !kept_vowel && !chosen) particle_alternative = true;
     }
     if (whole_input && !sentences->empty()) {
-      // What is left unlisted, for the word choice after a pause: as many characters as the first sentence, as typed.
+      // What is left unlisted, for the word choice after a pause (t9_unlisted.h).
       auto rest = std::make_shared<T9Unlisted>();
       const size_t characters = sentences->front()->code().size();
-      if (characters > 1 && characters <= kPieceCharacters) {
+      if (characters <= kPieceCharacters) {
         rest->input = input;
         rest->before = o.t9_left_context_;
         for (const auto& item : order) {
           if (rest->sentences.size() >= kUnlisted) break;
           const auto& path = paths[item.first];
-          if (path.border || path.sentence.code().size() != characters || displayed.count(path.sentence.text())) continue;
+          if (path.border || path.sentence.code().size() > kPieceCharacters || displayed.count(path.sentence.text())) continue;
 #ifndef T9_ALGO_ONLY_BUILD
           if (suppressed && suppressed->Contains("t9_pinyin", path.sentence.text())) continue;
 #endif
