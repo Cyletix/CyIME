@@ -23,6 +23,8 @@ import java.nio.file.Files;
  *                       composition starts (no text: unknown, as before any C line)
  *   O option 1|0        a session option for the lines that follow (O cyime_mixed_input 1: 中英混输 on)
  *   I 1|0               incognito on or off for the lines that follow, as the app sets it
+ *   N 1|0               the keyboard went to another text field (1: of another app), as the app tells the engine:
+ *                       what was typed last (他/她/它, recent_pronoun.h) counts half, or no longer
  *   U text              the word just committed was deleted: nativeUnlearn, as 「删掉刚打的词不学习」 calls it
  *   S file              what the user dictionary holds now, written to `file` (Rime's text snapshot)
  *   # ...               copied to OUT
@@ -215,6 +217,8 @@ public final class LearnScriptProbe {
         } else if (c[0].equals("F")) {
           type(e, c[1]);
           out.println("F\t" + c[1] + "\t" + commitFirst(e));
+        } else if (c[0].equals("N")) {
+          e.nativeNoteOtherField(c[1].equals("1"));
         } else if (c[0].equals("K")) {
           type(e, c[1]);
           e.nativeProcessKey(c[2].charAt(0), 0);
