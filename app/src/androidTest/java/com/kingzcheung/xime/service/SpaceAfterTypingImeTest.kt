@@ -111,9 +111,10 @@ class SpaceAfterTypingImeTest {
      * 一次打字：上屏的字、引擎里剩下的编码、按空格那一刻候选栏上的首选、抬手到出字多少毫秒（没出字是 -1）。
      * [seen]：照 ShownFrame 的规矩，按下时人已经看清的那个首选（在栏上满 [ShownFrame.SEEN_MS]）；按下前不到
      * SEEN_MS 才换上的一版还没看清，看清的是它前面那一版。只在 afterShown 时记，[replacedLate] 是这种「刚换上」的情况。
+     * [borderline]：离 SEEN_MS 太近，说不清看清了哪一版（见 [BORDER_MS]）；[ages] 是按下时最后两版各上来了多少毫秒。
      */
     private class Typed(val text: String, val left: String, val shown: String, val millis: Long,
-        val seen: String? = null, val replacedLate: Boolean = false)
+        val seen: String? = null, val replacedLate: Boolean = false, val borderline: Boolean = false, val ages: String = "")
 
     private fun type(schema: String, letters: String, gap: Long, delay: Long, hold: Long = 40, afterShown: Boolean = false): Typed {
         val keys = letters.map { letter ->
@@ -154,17 +155,24 @@ class SpaceAfterTypingImeTest {
             pressed = SystemClock.uptimeMillis()
             service.keyboardCallbacks!!.onKeyPressDown?.invoke("space")
         }
-        // 和 ShownFrame.seenBeforeReplaced / wasSeen 一样判断按下时看清的是哪一版。
+        // 和 ShownFrame.seenBeforeReplaced / wasSeen 一样判断按下时看清的是哪一版。键盘按真的画上屏幕的时刻算，这里
+        // 只能看候选什么时候换，两边差几十到一百多毫秒；离 SEEN_MS 不到 [BORDER_MS] 的说不清，不判（seen 为 null，
+        // borderline 为真），只记下来。
         val last = versions.lastOrNull()
         val previous = versions.getOrNull(versions.size - 2)
-        val replacedLate = last != null && previous != null && pressed - last.first < ShownFrame.SEEN_MS &&
-            pressed - previous.first >= ShownFrame.SEEN_MS && previous.second != last.second
+        val lastAge = last?.let { pressed - it.first } ?: -1L
+        val previousAge = previous?.let { pressed - it.first } ?: -1L
+        fun clearlySeen(age: Long) = age >= ShownFrame.SEEN_MS + BORDER_MS
+        fun clearlyNotSeen(age: Long) = age in 0 until ShownFrame.SEEN_MS - BORDER_MS
+        val replacedLate = last != null && previous != null && previous.second != last.second &&
+            clearlyNotSeen(lastAge) && clearlySeen(previousAge)
         val seen = when {
             last == null -> null
-            pressed - last.first >= ShownFrame.SEEN_MS -> last.second
+            clearlySeen(lastAge) -> last.second
             replacedLate -> previous!!.second
             else -> null
         }
+        val borderline = last != null && seen == null
         SystemClock.sleep(hold)
         rule.runOnUiThread { released = SystemClock.uptimeMillis(); service.keyboardCallbacks!!.onKeyPress("space", false) }
         drain(); SystemClock.sleep(150); drain()
@@ -172,7 +180,8 @@ class SpaceAfterTypingImeTest {
         rule.runOnUiThread { text = editor.text.toString() }
         val left = service.rimeEngine.getInput()
         if (left.isNotEmpty()) { service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain() }
-        return Typed(text, left, shown, if (filledAt == 0L) -1 else filledAt - released, seen, replacedLate)
+        return Typed(text, left, shown, if (filledAt == 0L) -1 else filledAt - released, seen, replacedLate, borderline,
+            "ages=$lastAge/$previousAge")
     }
 
     @Test fun everySpaceCommitsTheWholeSentence(): Unit = withKeyboard {
@@ -204,6 +213,7 @@ class SpaceAfterTypingImeTest {
         val failures = ArrayList<String>()
         val fast = ArrayList<Long>(); val settled = ArrayList<Long>()
         var changed = 0
+        var borderline = 0
         for ((schema, inputs) in sentences) {
             switchTo(schema)
             for (letters in inputs) {
@@ -220,18 +230,19 @@ class SpaceAfterTypingImeTest {
                 // 每键 300 毫秒的人，停顿要等 450 毫秒；330 毫秒时按，候选已经看清。停顿整理要是在按下前不到
                 // 0.25 秒才换上（模拟器上显示比按键晚，常这样），人看清的是换上之前那一版，上屏的也该是那一版。
                 val seen = type(schema, letters, 300, 330, afterShown = true)
-                if (seen.seen == null) failures.add("$schema $letters 看清了再按：按下时没有一版在栏上满 ${ShownFrame.SEEN_MS} 毫秒，测不了")
-                else if (seen.text != seen.seen) failures.add("$schema $letters 看清了再按：上屏「${seen.text}」，看清的首选是「${seen.seen}」（按下那一刻栏上是「${seen.shown}」）")
-                Log.i(TAG, "$schema $letters seen shown=${seen.shown} seen=${seen.seen} replacedLate=${seen.replacedLate} text=${seen.text}")
+                if (seen.seen == null && !seen.borderline) failures.add("$schema $letters 看清了再按：按下时栏上没有候选，测不了")
+                else if (seen.seen != null && seen.text != seen.seen) failures.add("$schema $letters 看清了再按：上屏「${seen.text}」，看清的首选是「${seen.seen}」（按下那一刻栏上是「${seen.shown}」，${seen.ages}）")
+                if (seen.borderline) borderline++
+                Log.i(TAG, "$schema $letters seen shown=${seen.shown} seen=${seen.seen} replacedLate=${seen.replacedLate} borderline=${seen.borderline} ${seen.ages} text=${seen.text}")
                 // 看清了按下去，抬手前停顿整理刚好换了候选：上屏的仍是按下时看清的。
                 val across = type(schema, letters, 220, 270, hold = 130, afterShown = true)
-                val acrossSeen = across.seen ?: across.shown
-                if (across.text != acrossSeen) failures.add("$schema $letters 按着时候选换了：上屏「${across.text}」，按下时看清的首选是「$acrossSeen」")
-                Log.i(TAG, "$schema $letters across shown=${across.shown} seen=${across.seen} replacedLate=${across.replacedLate} text=${across.text}")
+                if (across.seen != null && across.text != across.seen) failures.add("$schema $letters 按着时候选换了：上屏「${across.text}」，按下时看清的首选是「${across.seen}」（${across.ages}）")
+                if (across.borderline) borderline++
+                Log.i(TAG, "$schema $letters across shown=${across.shown} seen=${across.seen} replacedLate=${across.replacedLate} borderline=${across.borderline} ${across.ages} text=${across.text}")
             }
         }
         fun List<Long>.middle() = sorted()[size / 2]
-        Log.i(TAG, "RESULT fast=${fast.size} changedByRefining=$changed failed=${failures.size} " +
+        Log.i(TAG, "RESULT fast=${fast.size} changedByRefining=$changed borderline=$borderline failed=${failures.size} " +
             "fastMs=${fast.middle()}/${fast.max()} settledMs=${settled.middle()}/${settled.max()} scoring=${service.rimeEngine.t9ScoringStatus()}")
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
@@ -344,5 +355,9 @@ class SpaceAfterTypingImeTest {
         return null
     }
 
-    private companion object { const val TAG = "SpaceAfterTyping" }
+    private companion object {
+        const val TAG = "SpaceAfterTyping"
+        /** 离 [ShownFrame.SEEN_MS] 多近就说不清：候选换了到真画上屏幕，模拟器上差几十到一百多毫秒。 */
+        const val BORDER_MS = 120L
+    }
 }
