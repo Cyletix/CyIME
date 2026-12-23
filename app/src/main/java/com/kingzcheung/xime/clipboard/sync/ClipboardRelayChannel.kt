@@ -239,6 +239,28 @@ object ClipboardRelayChannel {
         }
     }
 
+    /** 本机复制了非敏感图片：以不可变 CYB1 加密块先传 .blob 再更新 .cyr；收到的图片不再回传。 */
+    fun localCopiedImage(hash: String, mimeType: String, bytes: ByteArray, copiedAt: Long) {
+        val current = sync ?: return
+        if (bytes.isEmpty() || bytes.size > RelayItem.MAX_IMAGE_BYTES || ClipboardClock.isReceived(hash)) return
+        val mime = when (mimeType) {
+            "image/jpeg" -> "image/jpeg"
+            "image/webp" -> "image/webp"
+            else -> "image/png"
+        }
+        val stamp = ClipboardClock.stampOf(hash) ?: ClipboardClock.noteLocal(hash, copiedAt)
+        if (stamp <= current.seen) return
+        val item = RelayItem.fromImage(hash, bytes.size.toLong(), stamp, DeviceHost.deviceName().ifBlank { Build.MODEL }, deviceId(), mime)
+        scope.launch {
+            try {
+                lock.withLock { current.upload(item, bytes) }
+                saveSeen(current)
+                succeed("图片已上传到网盘")
+            } catch (e: RelayFailure) { fail(e.message ?: "图片上传失败") }
+            catch (e: IllegalArgumentException) { fail(e.message ?: "图片上传失败") }
+        }
+    }
+
     private suspend fun poll() {
         val current = sync ?: return
         val now = SystemClock.elapsedRealtime()
@@ -246,19 +268,37 @@ object ClipboardRelayChannel {
         lastPollAt = now
         try {
             // 先写进剪贴板再记「看过」：写不进去时这条留到下一轮再取，不会就此再也收不到。
-            var received = false
-            val item = lock.withLock {
-                current.poll { got ->
-                    received = ClipboardClock.receive(got.hash, got.stamp) { clipboard?.copyReceivedToSystemClipboard(got.text) }
+            var receivedKind: String? = null
+            val got = lock.withLock {
+                current.pollWithBlob { entry ->
+                    val item = entry.item
+                    if (item.type == "image" && entry.blobBytes != null) {
+                        val accepted = ClipboardClock.receive(item.hash, item.stamp) {
+                            val dataName = when (item.mime) {
+                                "image/jpeg" -> "clipboard.jpg"
+                                "image/webp" -> "clipboard.webp"
+                                else -> "clipboard.png"
+                            }
+                            clipboard?.receiveSyncedImage(entry.blobBytes, dataName, item.hash)
+                        }
+                        if (accepted) receivedKind = "image"
+                    } else if (item.type == "text") {
+                        val accepted = ClipboardClock.receive(item.hash, item.stamp) {
+                            clipboard?.copyReceivedToSystemClipboard(item.text)
+                        }
+                        if (accepted) receivedKind = "text"
+                    }
                 }
             }
             saveSeen(current)
-            if (item != null && received) {
-                succeed("已从网盘取回新内容")
-            } else {
-                // 说出同组还有没有别人：两台设备各建一组时，以前两边都只写「网盘已连通」。
-                val peers = current.peers
-                succeed(if (peers == 0) "网盘已连通 · 这组同步里还没有别的设备传过内容" else "网盘已连通 · 同组另有 $peers 台设备")
+            when (if (got != null) receivedKind else null) {
+                "image" -> succeed("已从网盘取回新图片")
+                "text" -> succeed("已从网盘取回新内容")
+                else -> {
+                    // 说出同组还有没有别人：两台设备各建一组时，以前两边都只写「网盘已连通」。
+                    val peers = current.peers
+                    succeed(if (peers == 0) "网盘已连通 · 这组同步里还没有别的设备传过内容" else "网盘已连通 · 同组另有 $peers 台设备")
+                }
             }
         } catch (e: RelayFailure) {
             // 不记 URL、账号和内容。

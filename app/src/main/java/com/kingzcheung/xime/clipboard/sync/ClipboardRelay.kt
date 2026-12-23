@@ -26,26 +26,117 @@ data class RelayItem(
     val source: String?,
     val version: Int = 1,
     val type: String = "text",
+    val blob: String? = null,
+    val mime: String? = null,
 ) {
-    val valid: Boolean get() = version == 1 && stamp > 0 && type == "text" && size <= MAX_TEXT_BYTES &&
-        size == text.toByteArray(Charsets.UTF_8).size.toLong() && hash == ClipboardProfile.sha256Hex(text.toByteArray(Charsets.UTF_8))
+    val valid: Boolean get() = version == 1 && stamp > 0 && (
+        (type == "text" && blob == null && size <= MAX_TEXT_BYTES &&
+            size == text.toByteArray(Charsets.UTF_8).size.toLong() &&
+            hash == ClipboardProfile.sha256Hex(text.toByteArray(Charsets.UTF_8))) ||
+            (type == "image" && text.isEmpty() && size in 1..MAX_IMAGE_BYTES.toLong() &&
+                hash.matches(HASH_REGEX) && validBlobName(blob, expectedHash = hash) &&
+                (mime == null || mime == "image/png" || mime == "image/jpeg" || mime == "image/webp"))
+        )
 
     fun toJson(): ByteArray = JSONObject().put("v", version).put("stamp", stamp).put("type", type).put("text", text)
-        .put("hash", hash).put("size", size).put("source", source ?: JSONObject.NULL).toString().toByteArray(Charsets.UTF_8)
+        .put("hash", hash).put("size", size).put("source", source ?: JSONObject.NULL)
+        .apply {
+            if (blob != null) put("blob", blob)
+            if (mime != null) put("mime", mime)
+        }
+        .toString().toByteArray(Charsets.UTF_8)
 
     companion object {
         const val MAX_TEXT_BYTES = 64 * 1024
+        const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
+        private val HASH_REGEX = Regex("[0-9a-f]{64}")
+
+        fun makeBlobName(deviceId: String, hash: String): String {
+            val dev = UUID.fromString(deviceId).toString().lowercase()
+            require(hash.matches(HASH_REGEX)) { "invalid blob hash" }
+            return "$dev-${hash.take(24)}.blob"
+        }
+
+        fun validBlobName(name: String?, expectedDeviceId: String? = null, expectedHash: String? = null): Boolean {
+            if (name == null || name.length != 66 || !name.endsWith(".blob") || name[36] != '-') return false
+            val dev = runCatching { UUID.fromString(name.substring(0, 36)).toString().lowercase() }.getOrNull() ?: return false
+            if (name.substring(0, 36) != dev) return false
+            val prefix = name.substring(37, 61)
+            if (!prefix.all { it in '0'..'9' || it in 'a'..'f' }) return false
+            if (expectedDeviceId != null) {
+                val expDev = runCatching { UUID.fromString(expectedDeviceId).toString().lowercase() }.getOrNull() ?: return false
+                if (dev != expDev) return false
+            }
+            if (expectedHash != null && !expectedHash.startsWith(prefix)) return false
+            return true
+        }
 
         fun fromText(text: String, stamp: Long, source: String): RelayItem {
             val bytes = text.toByteArray(Charsets.UTF_8)
             return RelayItem(stamp, text, ClipboardProfile.sha256Hex(bytes), bytes.size.toLong(), source)
         }
 
+        fun fromImage(hash: String, size: Long, stamp: Long, source: String, deviceId: String, mime: String = "image/png"): RelayItem =
+            RelayItem(stamp, "", hash, size, source, 1, "image", makeBlobName(deviceId, hash), mime)
+
         fun fromJson(bytes: ByteArray): RelayItem? = try {
             val json = JSONObject(String(bytes, Charsets.UTF_8))
-            RelayItem(json.getLong("stamp"), json.getString("text"), json.getString("hash"), json.getLong("size"),
-                json.optString("source").takeIf { !json.isNull("source") && it.isNotEmpty() }, json.getInt("v"), json.getString("type"))
+            RelayItem(
+                stamp = json.getLong("stamp"),
+                text = json.getString("text"),
+                hash = json.getString("hash"),
+                size = json.getLong("size"),
+                source = json.optString("source").takeIf { !json.isNull("source") && it.isNotEmpty() },
+                version = json.getInt("v"),
+                type = json.getString("type"),
+                blob = json.optString("blob").takeIf { !json.isNull("blob") && it.isNotEmpty() },
+                mime = json.optString("mime").takeIf { !json.isNull("mime") && it.isNotEmpty() },
+            )
         } catch (_: JSONException) { null }
+    }
+}
+
+/** .blob 文件：「CYB1」+ 12 字节 nonce + AES-256-GCM 密文 + 16 字节 tag；绑定组、设备与图片 SHA-256。 */
+object RelayBlobEnvelope {
+    private val MAGIC = "CYB1".toByteArray(Charsets.US_ASCII)
+    const val KEY_SIZE = 32
+    const val NONCE_SIZE = 12
+    const val TAG_SIZE = 16
+    const val MAX_BLOB_FILE_BYTES = RelayItem.MAX_IMAGE_BYTES + 4 + NONCE_SIZE + TAG_SIZE
+    private val HASH_REGEX = Regex("[0-9a-f]{64}")
+    private val random = SecureRandom()
+
+    private fun associated(groupId: String, deviceId: String, hash: String): ByteArray {
+        val g = UUID.fromString(groupId).toString().lowercase()
+        val d = UUID.fromString(deviceId).toString().lowercase()
+        return "CYB1\n$g\n$d\n${hash.lowercase()}".toByteArray(Charsets.UTF_8)
+    }
+
+    fun seal(key: ByteArray, groupId: String, deviceId: String, hash: String, plain: ByteArray): ByteArray {
+        require(key.size == KEY_SIZE) { "relay key must be 32 bytes" }
+        require(plain.isNotEmpty() && plain.size <= RelayItem.MAX_IMAGE_BYTES) { "图片大小超出中转限制。" }
+        require(hash.matches(HASH_REGEX) && ClipboardProfile.sha256Hex(plain) == hash) { "图片校验和不匹配。" }
+        val nonce = ByteArray(NONCE_SIZE).also(random::nextBytes)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_SIZE * 8, nonce))
+        cipher.updateAAD(associated(groupId, deviceId, hash))
+        return MAGIC + nonce + cipher.doFinal(plain)
+    }
+
+    fun open(key: ByteArray, groupId: String, deviceId: String, hash: String, file: ByteArray): ByteArray? {
+        if (key.size != KEY_SIZE || !hash.matches(HASH_REGEX)) return null
+        val aad = runCatching { associated(groupId, deviceId, hash) }.getOrNull() ?: return null
+        if (file.size <= MAGIC.size + NONCE_SIZE + TAG_SIZE || file.size > MAX_BLOB_FILE_BYTES ||
+            !file.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) return null
+        val plain = try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"),
+                GCMParameterSpec(TAG_SIZE * 8, file, MAGIC.size, NONCE_SIZE))
+            cipher.updateAAD(aad)
+            cipher.doFinal(file, MAGIC.size + NONCE_SIZE, file.size - MAGIC.size - NONCE_SIZE)
+        } catch (_: AEADBadTagException) { return null }
+        catch (_: java.security.GeneralSecurityException) { return null }
+        return plain.takeIf { ClipboardProfile.sha256Hex(it) == hash }
     }
 }
 
@@ -150,6 +241,10 @@ interface RelayStore {
     suspend fun get(deviceId: String): ByteArray?
     /** 网盘里 CyIME-Sync/ 下已有的同步组（文件夹还没有时为空）。 */
     suspend fun listGroups(): List<String> = emptyList()
+    suspend fun putBlob(blobName: String, file: ByteArray) { throw UnsupportedOperationException("blob relay not supported") }
+    suspend fun getBlob(blobName: String): ByteArray? = null
+    suspend fun deleteBlob(blobName: String) {}
+    suspend fun listDeviceBlobs(deviceId: String): List<String> = emptyList()
 }
 
 /**
@@ -169,6 +264,8 @@ fun sameStorage(a: String, b: String): Boolean {
     val x = parts(a) ?: return false
     return x == parts(b)
 }
+
+data class RelayReceived(val item: RelayItem, val blobBytes: ByteArray? = null)
 
 /** 网盘读写失败。[message] 可以直接给用户看；[status] 是 HTTP 状态码（连不上时为 0）。 */
 class RelayFailure(message: String, val status: Int = 0, cause: Throwable? = null) : Exception(message, cause)
@@ -223,6 +320,29 @@ fun parseRelayList(xml: String): List<RelayEntry> {
     return list
 }
 
+fun parseRelayDeviceBlobs(xml: String, deviceId: String): List<String> {
+    val normalized = runCatching { UUID.fromString(deviceId).toString().lowercase() }.getOrNull() ?: return emptyList()
+    val document = try {
+        DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            isExpandEntityReferences = false
+        }.newDocumentBuilder().parse(xml.byteInputStream(Charsets.UTF_8))
+    } catch (_: Exception) { return emptyList() }
+    val responses = document.getElementsByTagNameNS("DAV:", "response")
+    val list = ArrayList<String>()
+    for (i in 0 until responses.length) {
+        val response = responses.item(i) as? Element ?: continue
+        val nodes = response.getElementsByTagNameNS("DAV:", "href")
+        val rawHref = if (nodes.length > 0) nodes.item(0).textContent?.trim().orEmpty() else ""
+        val href = runCatching { java.net.URLDecoder.decode(rawHref.replace("+", "%2B"), "UTF-8") }
+            .getOrNull()?.trimEnd('/') ?: continue
+        val name = href.substringAfterLast('/')
+        if (RelayItem.validBlobName(name, expectedDeviceId = normalized) && name !in list) list += name
+    }
+    return list
+}
+
 /**
  * 一轮中转：本机最新一条比上次传的新就上传；再读别的设备变了的文件，返回比见过的都新的那一条。
  * 调用方把它写进剪贴板，并且不能再上传（它带着发出那台的序号）。[seen] 从上次保存的值接着用。
@@ -235,6 +355,8 @@ class RelaySync(
     seen: Long = 0,
 ) {
     private val versions = HashMap<String, String>()
+    private val cachedItems = HashMap<String, RelayItem>()
+    private val keptBlobs = ArrayDeque<String>()
     private var uploaded = 0L
     private var ready = false
 
@@ -246,38 +368,85 @@ class RelaySync(
     @Volatile var peers: Int = 0
         private set
 
-    suspend fun upload(item: RelayItem) {
+    suspend fun upload(item: RelayItem, blobPlain: ByteArray? = null) {
         if (!item.valid || item.stamp <= uploaded || item.stamp <= seen) return
+        if (item.type == "image" && (blobPlain == null || blobPlain.size.toLong() != item.size ||
+                !RelayItem.validBlobName(item.blob, expectedDeviceId = deviceId, expectedHash = item.hash))) {
+            throw IllegalArgumentException("invalid image relay payload")
+        }
         if (!ready) { store.ensureFolder(); ready = true }
+        if (item.type == "image") {
+            // CE-6: 先完整上传不可变内容寻址 .blob，再更新 <deviceId>.cyr，并保留最近 2 个块防并发读取缺块。
+            val blobName = item.blob!!
+            store.putBlob(blobName, RelayBlobEnvelope.seal(key, groupId, deviceId, item.hash, blobPlain!!))
+            if (blobName !in keptBlobs) keptBlobs.addLast(blobName)
+            while (keptBlobs.size > 2) keptBlobs.removeFirst()
+        }
         store.put(deviceId, RelayEnvelope.seal(key, groupId, deviceId, item))
         uploaded = item.stamp
         seen = maxOf(seen, item.stamp)
+        if (item.type == "image") {
+            runCatching {
+                for (old in store.listDeviceBlobs(deviceId)) {
+                    if (old !in keptBlobs) store.deleteBlob(old)
+                }
+            }
+        }
     }
 
     /**
      * 读一轮。有新的就交给 [deliver]（写进剪贴板），它成功返回后才记「看过」：它抛异常（系统不让写剪贴板）时
      * 这一轮什么也不记，下一轮重读，不会把没写进去的那条当成已经收到。
      */
-    suspend fun poll(deliver: (RelayItem) -> Unit = {}): RelayItem? {
+    suspend fun poll(deliver: (RelayItem) -> Unit = {}): RelayItem? =
+        pollWithBlob { deliver(it.item) }?.item
+
+    suspend fun pollWithBlob(deliver: (RelayReceived) -> Unit = {}): RelayReceived? {
         var newest: RelayItem? = null
-        // 全部读完才记「看过」：读到一半键盘收起会取消，先记的话已读到的那条就丢了，文件不变也不会再读。
-        val read = HashMap<String, String>()
+        var newestDevice: String? = null
+        // 全部读完并交给调用方成功才记「看过」：读到一半键盘收起会取消，先记的话已读到的那条就丢了。
+        val readVersions = HashMap<String, String>()
+        val readItems = HashMap<String, RelayItem?>()
         var others = 0
         for (entry in store.list()) {
             if (entry.deviceId.equals(deviceId, ignoreCase = true)) continue
             others++
             if (entry.length > RelayEnvelope.MAX_FILE_BYTES) continue
-            if (versions[entry.deviceId] == entry.version) continue
-            val file = store.get(entry.deviceId)
-            read[entry.deviceId] = entry.version
-            if (file == null) continue
-            val item = RelayEnvelope.open(key, groupId, entry.deviceId, file) ?: continue
-            if (item.stamp > seen && (newest == null || item.stamp > newest.stamp)) newest = item
+            val keyId = entry.deviceId.lowercase()
+            val item = if (versions[keyId] == entry.version) {
+                cachedItems[keyId]
+            } else {
+                val file = store.get(entry.deviceId)
+                readVersions[keyId] = entry.version
+                val opened = file?.let { RelayEnvelope.open(key, groupId, entry.deviceId, it) }
+                readItems[keyId] = opened
+                opened
+            }
+            if (item != null && item.stamp > seen && (newest == null || item.stamp > newest.stamp)) {
+                newest = item
+                newestDevice = entry.deviceId
+            }
         }
-        newest?.let(deliver)
-        versions += read
         peers = others
-        newest?.let { seen = it.stamp }
-        return newest
+        val win = newest
+        val owner = newestDevice
+        if (win == null || owner == null) {
+            versions += readVersions
+            for ((k, v) in readItems) if (v != null) cachedItems[k] = v else cachedItems.remove(k)
+            return null
+        }
+        val received = if (win.type == "image") {
+            if (!RelayItem.validBlobName(win.blob, expectedDeviceId = owner, expectedHash = win.hash)) return null
+            val encryptedBlob = store.getBlob(win.blob!!) ?: return null
+            val plainBlob = RelayBlobEnvelope.open(key, groupId, owner, win.hash, encryptedBlob) ?: return null
+            RelayReceived(win, plainBlob)
+        } else {
+            RelayReceived(win, null)
+        }
+        deliver(received)
+        versions += readVersions
+        for ((k, v) in readItems) if (v != null) cachedItems[k] = v else cachedItems.remove(k)
+        seen = win.stamp
+        return received
     }
 }

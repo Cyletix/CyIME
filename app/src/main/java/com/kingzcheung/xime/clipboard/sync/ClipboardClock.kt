@@ -35,6 +35,13 @@ object ClipboardClock {
     /** Received from another device: never forwarded again. */
     @Synchronized fun isReceived(hash: String): Boolean = current?.let { it.hash == hash && it.received } == true
 
+    /** Pure check before downloading/accepting a large image blob: true when [hash]/[stamp] is newer than what this device holds. */
+    @Synchronized fun wouldAccept(hash: String, stamp: Long): Boolean {
+        val held = current ?: return true
+        if (held.hash == hash) return false
+        return stamp <= 0L || stamp > held.stamp
+    }
+
     /**
      * Another device sent [hash] with [stamp] (0 = an older CyIME without numbers). True when it is
      * newer than what this device holds and should be written; the caller then writes it.
