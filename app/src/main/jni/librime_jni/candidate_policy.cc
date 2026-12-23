@@ -1792,6 +1792,33 @@ class CandidatePolicy : public Filter {
     return true;
 #endif
   }
+  // The first word typed after the previous message of an empty box (PreviousMessage.kt) is chosen by that message too,
+  // as one after a comma (below), nine keys included, and the first word keeps ln 0.5 more (kAfterMessageMargin). Host
+  // comparisons only: CYIME_WORD_AFTER_MESSAGE=0 leaves it as before 2026-12-24, CYIME_WORD_AFTER_MESSAGE_NINE=0 on nine
+  // keys only, CYIME_WORD_AFTER_MESSAGE_MARGIN for kAfterMessageMargin.
+  static bool WordsAfterMessage(bool nine) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const bool on = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE"); return !v || *v != '0'; }();
+    static const bool on_nine = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_NINE"); return !v || *v != '0'; }();
+    return on && (!nine || on_nine);
+#else
+    (void)nine;
+    return true;
+#endif
+  }
+  // First word typed after a message, `tune` half of the KdConv/CrossWOZ turns (each word at most 12 times, 2929, 34 MB
+  // model), right first / made right / made wrong with 0, 0.5, 1: nine keys 1950 160 45, 1934 130 31, 1921 107 21; 14 keys
+  // 2070 111 24, 2062 93 14, 2041 67 9; full pinyin 2296 82 12, 2285 65 6, 2271 47 2 (before: 1835, 1983, 2226). Half the
+  // common words lost (知道 → 直到, 不是 → 你是) for a few less gained.
+  static constexpr double kAfterMessageMargin = 0.5;
+  static double AfterMessageMargin() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const double margin = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_MARGIN"); return v ? std::atof(v) : kAfterMessageMargin; }();
+    return margin;
+#else
+    return kAfterMessageMargin;
+#endif
+  }
   static bool ReadsUnlisted() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_WORD_UNLISTED=0 chooses among the words of the menu, as before 2026-12-24.
@@ -1812,12 +1839,13 @@ class CandidatePolicy : public Filter {
   // 980 righted, 16 lost; there the sentences are weighed whole (T9RescoreSentences).
   // Nothing to go on from before the cursor: see ChooseWord.
   static bool NothingBefore(const string& before) {
-    return before.size() <= 1 || before.back() == kPreviousMessageEnd || before.back() == '\n';
+    return before.size() <= 1 || before.back() == '\n' ||
+           (before.back() == kPreviousMessageEnd && cyime::HanBefore(cyime::ReadNumbers(before), 17).empty());
   }
-  // Right after a comma or full stop of a text in Chinese. (K60 | 手机 goes on, it is no new clause.)
+  // Right after a comma or full stop of a text in Chinese, or in an empty box after a message in Chinese. (K60 | 手机 goes on, it is no new clause.)
   static bool NewClause(const string& before) {
     const size_t last = before.find_last_not_of(' ');
-    return !before.empty() && before.back() != kPreviousMessageEnd && !cyime::GoesOnAfterHan(before) &&
+    return !before.empty() && !cyime::GoesOnAfterHan(before) &&
            last != string::npos && !std::isalnum(static_cast<unsigned char>(before[last])) &&
            !cyime::HanBefore(cyime::ReadNumbers(before), 17).empty();
   }
@@ -1831,8 +1859,7 @@ class CandidatePolicy : public Filter {
     const bool number = cyime::EndsInNumber(left);
     if (number) left.pop_back();
     const size_t start = context->composition().back().start;
-    // Nothing here to go on from: an empty box (whatever message was sent before it), a text the app does not tell, a
-    // new line. Letters only, and pieces of three characters (below).
+    // Nothing here to go on from: an empty box, a text the app does not tell, a new line. Letters only, and pieces of three characters (below).
     const bool at_start = PiecesAtStart() && NothingBefore(typed_before);
     if (at_start) left = "\x1e";
     if (word_model_.empty() || !edit_model_ || (!at_start && left.size() < 4) || left.front() != '\x1e' ||
@@ -1847,8 +1874,8 @@ class CandidatePolicy : public Filter {
     // the model makes the rest of the clause before (「你好，」 帮 -> 棒). Not nine keys: better on the half it was
     // tuned on, not on the other. First words after a mark, CrossWOZ, the half not tuned on, 34 MB model, host engine
     // (2026-12-24), first choice right of 1789: 14 keys 1637 -> 1656, full pinyin and Xiaohe 1649 -> 1671; each word
-    // counted at most 12 times, 2362: 1926 -> 1948, 2041 -> 2059, 2041 -> 2058. Not after the previous message, not
-    // measured.
+    // counted at most 12 times, 2362: 1926 -> 1948, 2041 -> 2059, 2041 -> 2058. After the previous message of an empty
+    // box too, on nine keys as well (WordsAfterMessage above).
     // Three characters (地址是, 是一张) are more often a piece of a sentence than a word: there the word model's estimate
     // of a sentence that begins so counts, after a mark and at the start alike, and the pieces that are not in the menu are
     // read (WantsPieces). Of two characters this gained nothing at the start (14 keys 12 righted, 9 lost).
@@ -1861,7 +1888,9 @@ class CandidatePolicy : public Filter {
     }
     const bool numeric = context->input().find_first_not_of("23456789' ") == string::npos;
     const bool after_mark = run == left.end();
-    if (after_mark && (!WordsAfterMark() || numeric || (!at_start && !NewClause(typed_before)))) return {};
+    const bool after_message = after_mark && !at_start && left.back() == kPreviousMessageEnd;
+    if (after_mark && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
+                       (!at_start && !NewClause(typed_before)))) return {};
     constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
     constexpr double kStartMargin = 1.0;      // 0, 0.5, 1 tried
     constexpr size_t kRead = 24, kWords = 12, kUnlisted = 6, kCharacters = 3;
@@ -1957,7 +1986,7 @@ class CandidatePolicy : public Filter {
       words.push_back(p->text());
       lines.push_back(sentence != nullptr);
       made.push_back(sentence && sentence->components().size() > 1);
-      values.push_back(after_mark && (characters < 3 || !PiecesAtStart()) ? common : common + here - anywhere);
+      values.push_back(after_mark && (numeric || characters < 3 || !PiecesAtStart()) ? common : common + here - anywhere);
       alone.push_back(common);
       picks.push_back(!sentence ? p->entry().choices
           : sentence->components().size() == 1 ? sentence->components().front().choices
@@ -2000,9 +2029,10 @@ class CandidatePolicy : public Filter {
       if (!std::isfinite(scores[i])) return {};
       values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
     }
-    values.front() += at_start ? kStartMargin : word_margin_;
+    const double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
+    values.front() += margin;
     size_t winner = std::max_element(values.begin(), values.end()) - values.begin();
-    bool starts = after_mark && characters == 3 && PiecesAtStart();
+    bool starts = after_mark && !numeric && characters == 3 && PiecesAtStart();
     if (starts && !made.front() && (!made[winner] || picked_first)) {
       starts = false;
       // One word against another: 不一定 and 你一定, 以外的 and 意外的. How a sentence begins does not tell them apart (the
@@ -2010,7 +2040,7 @@ class CandidatePolicy : public Filter {
       if (at_start) return {};
       for (size_t i = 0; i < from_menu; ++i) values[i] = alone[i] + kAfterMarkWeight * scores[i];
       values.resize(from_menu); words.resize(from_menu); picks.resize(from_menu); typed.resize(from_menu);
-      values.front() += word_margin_;
+      values.front() += margin;
       winner = std::max_element(values.begin(), values.end()) - values.begin();
     }
     // What the user picked: on these very keys (nine keys, learned_evidence.h, 4.) and after the same characters
