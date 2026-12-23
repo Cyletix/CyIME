@@ -67,6 +67,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
      * 连着几次打完马上按空格，14 键的长句停多久都只剩没整理的首选，要过五分钟才恢复（模拟器 51200461461 等三次）。
      */
     private val spacePause = OmissionPause()
+    /** 只有词的那一步也分开记空格等的（12-23）：不然键盘刚打开模型还冷时按两次空格，停下来看候选时的词重排也一起停 5 分钟。 */
+    private val wordSpacePause = OmissionPause()
     /** 空格最近一次按下的时刻（松开也不清）。 */
     private var lastSpaceAt = -SPACE_HOLD_MS
     /** 旧帧归属随显示调用传入；编码回显已不再借用旧帧，见 [com.kingzcheung.xime.rime.t9RawPreedit]。 */
@@ -163,7 +165,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     }
 
     private fun pauseOf(waiting: Unrefined, forSpace: Boolean) =
-        if (waiting.wordsOnly) wordPause else if (forSpace) spacePause else omissionPause
+        if (waiting.wordsOnly) (if (forSpace) wordSpacePause else wordPause) else if (forSpace) spacePause else omissionPause
     private fun withinBudget(waiting: Unrefined, now: Long, forSpace: Boolean) =
         pauseOf(waiting, forSpace).withinBudget(waiting.state.inputText.length, now)
 
