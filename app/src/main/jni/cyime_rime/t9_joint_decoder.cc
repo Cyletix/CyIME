@@ -1825,7 +1825,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           if (utf8::distance(line->entry->text.begin(), line->entry->text.end()) > 1) { margin += kLongerPiece; break; }
         other_first = best->weight - top->score > margin;
         // Before 2026-12-23 they were gone from the menu altogether (家在 behind 加载, 可莉 behind 科技).
-        if (other_first && total < o.t9_more_sentences_min_keys_) pieces_line = top.get();
+        if (other_first && !top->corrected && total < o.t9_more_sentences_min_keys_) pieces_line = top.get();
       }
     }
     // The beam seldom keeps 时候 itself (its places at the end go to likelier pairs such as 是 后): the line is made here.

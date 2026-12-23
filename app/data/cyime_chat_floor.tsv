@@ -911,8 +911,6 @@
 齿轮	chi lun	25922
 网点	wang dian	25917
 消费者	xiao fei zhe	25912
-资产	zi chan	25889
-仪表	yi biao	25888
 创伤	chuang shang	25849
 测验	ce yan	25803
 调控	tiao kong	25797
@@ -1462,7 +1460,6 @@
 亲朋好友	qin peng hao you	17713
 周瑜	zhou yu	17712
 服务体系	fu wu ti xi	17671
-可靠性	ke kao xing	17666
 婚约	hun yue	17662
 票据	piao ju	17660
 反射	fan she	17620
@@ -1680,7 +1677,6 @@
 工程施工	gong cheng shi gong	15710
 江东	jiang dong	15705
 穿插	chuan cha	15703
-铝合金	lv he jin	15683
 会计报表	kuai ji bao biao	15678
 人事部门	ren shi bu men	15675
 资源共享	zi yuan gong xiang	15671
@@ -1722,7 +1718,6 @@
 断电	duan dian	15331
 非公有制	fei gong you zhi	15331
 少妇	shao fu	15330
-山鸡	shan ji	15318
 猛男	meng nan	15316
 视力	shi li	15305
 气泡	qi pao	15297
@@ -1815,7 +1810,6 @@
 许诺	xu nuo	14515
 回购	hui gou	14514
 喷出	pen chu	14492
-极易	ji yi	14489
 管线	guan xian	14454
 胎盘	tai pan	14433
 华尔街	hua er jie	14423
@@ -1936,6 +1930,7 @@
 创建活动	chuang jian huo dong	13586
 胁迫	xie po	13574
 产品线	chan pin xian	13557
+山鸡	shan ji	13554
 专辑名称	zhuan ji ming cheng	13553
 应立即	ying li ji	13552
 开发人员	kai fa ren yuan	13547
@@ -2069,6 +2064,7 @@
 凌空	ling kong	12748
 全日制	quan ri zhi	12747
 路易	lu yi	12739
+铝合金	lv he jin	12730
 服务商	fu wu shang	12729
 领主	ling zhu	12714
 查获	cha huo	12695
@@ -2160,7 +2156,6 @@
 康师傅	kang shi fu	12270
 网络管理	wang luo guan li	12269
 新生儿	xin sheng er	12246
-总收入	zong shou ru	12245
 车市	che shi	12242
 纱布	sha bu	12234
 罪行	zui xing	12232
@@ -2253,6 +2248,7 @@
 省局	sheng ju	11794
 折旧	zhe jiu	11785
 赝品	yan pin	11785
+总收入	zong shou ru	11783
 引流	yin liu	11779
 足额	zu e	11776
 索尔	suo er	11775
@@ -2569,7 +2565,6 @@
 成群	cheng qun	10388
 直肠	zhi chang	10387
 光靠	guang kao	10374
-投保人	tou bao ren	10364
 多平方米	duo ping fang mi	10350
 专利申请	zhuan li shen qing	10348
 发明专利	fa ming zhuan li	10343
@@ -2608,7 +2603,6 @@
 全面实施	quan mian shi shi	10248
 纵深	zong shen	10243
 商业价值	shang ye jia zhi	10237
-悟性	wu xing	10223
 防风	fang feng	10222
 调价	tiao jia	10200
 园林绿化	yuan lin lv hua	10199
@@ -2655,7 +2649,6 @@
 功用	gong yong	10053
 当归	dang gui	10053
 史蒂夫	shi di fu	10047
-台湾地区	tai wan di qu	10046
 马超	ma chao	10045
 据称	ju cheng	10043
 故此	gu ci	10043
@@ -2711,11 +2704,9 @@
 评论家	ping lun jia	9841
 梁静茹	liang jing ru	9836
 费城	fei cheng	9826
-服务站	fu wu zhan	9818
 国际域名	guo ji yu ming	9816
 文理	wen li	9813
 喷洒	pen sa	9812
-持有人	chi you ren	9812
 齐备	qi bei	9811
 破防	po fang	9807
 拒收	ju shou	9804
@@ -2737,6 +2728,7 @@
 水厂	shui chang	9760
 诺斯	nuo si	9749
 机电产品	ji dian chan pin	9741
+台湾地区	tai wan di qu	9739
 残废	can fei	9734
 彩屏	cai ping	9733
 租借	zu jie	9733
@@ -2790,7 +2782,6 @@
 金融服务	jin rong fu wu	9578
 小鸡	xiao ji	9576
 管理机制	guan li ji zhi	9575
-借记	jie ji	9574
 不然的话	bu ran de hua	9572
 天佑	tian you	9572
 复用	fu yong	9571
@@ -2917,6 +2908,7 @@
 损害赔偿	sun hai pei chang	9128
 物质基础	wu zhi ji chu	9123
 草率	cao shuai	9115
+借记	jie ji	9110
 理财产品	li cai chan pin	9106
 宗族	zong zu	9104
 清军	qing jun	9101
@@ -3016,7 +3008,6 @@
 超度	chao du	8815
 性子	xing zi	8814
 日益增长	ri yi zeng zhang	8813
-应于	ying yu	8807
 汽车行业	qi che hang ye	8806
 大熊	da xiong	8803
 中药饮片	zhong yao yin pian	8801
@@ -3182,10 +3173,10 @@
 鼻梁	bi liang	8354
 著有	zhu you	8350
 诡计	gui ji	8350
-陈水扁	chen shui bian	8350
 汇入	hui ru	8348
 船队	chuan dui	8347
 射中	she zhong	8337
+陈水扁	chen shui bian	8337
 阿拉伯语	a la bo yu	8331
 布鲁斯	bu lu si	8330
 假若	jia ruo	8328
@@ -3285,7 +3276,6 @@
 穆斯林	mu si lin	8040
 你爸	ni ba	8035
 团员青年	tuan yuan qing nian	8031
-出租人	chu zu ren	8028
 仰头	yang tou	8025
 羊群	yang qun	8023
 该院	gai yuan	8022
@@ -3305,6 +3295,7 @@
 誉为	yu wei	7999
 霉菌	mei jun	7998
 中海	zhong hai	7994
+悟性	wu xing	7994
 前轮	qian lun	7990
 卫星电视	wei xing dian shi	7990
 诸君	zhu jun	7989
@@ -3483,7 +3474,6 @@
 殷勤	yin qin	7631
 成本价	cheng ben jia	7627
 名头	ming tou	7626
-出资人	chu zi ren	7625
 税源	shui yuan	7625
 财政政策	cai zheng zheng ce	7620
 千家	qian jia	7619
@@ -3642,6 +3632,8 @@
 牲口	sheng kou	7354
 干涸	gan he	7349
 操控	cao kong	7344
+出租人	chu zu ren	7342
+出资人	chu zi ren	7342
 存储介质	cun chu jie zhi	7342
 维特	wei te	7342
 治本	zhi ben	7334
@@ -3673,7 +3665,6 @@
 划拨	hua bo	7274
 嘉靖	jia jing	7274
 机动车辆	ji dong che liang	7273
-科学管理	ke xue guan li	7271
 行刑	xing xing	7268
 隔膜	ge mo	7262
 本职工作	ben zhi gong zuo	7261
@@ -3913,6 +3904,7 @@
 财务总监	cai wu zong jian	6886
 两国关系	liang guo guan xi	6884
 合营	he ying	6881
+应于	ying yu	6880
 镀层	du ceng	6880
 巴特勒	ba te le	6879
 给力	gei li	6879
@@ -4348,6 +4340,7 @@
 浏览者	liu lan zhe	6233
 水价	shui jia	6232
 主持会议	zhu chi hui yi	6230
+科学管理	ke xue guan li	6230
 霍乱	huo luan	6226
 石林	shi lin	6225
 收购价格	shou gou jia ge	6223
@@ -4720,7 +4713,6 @@
 温存	wen cun	5683
 草鞋	cao xie	5683
 商品销售	shang pin xiao shou	5682
-机械加工	ji xie jia gong	5681
 古埃及	gu ai ji	5679
 频谱	pin pu	5678
 张柏芝	zhang bo zhi	5672
@@ -4868,7 +4860,6 @@
 疱疹	pao zhen	5475
 粉煤灰	fen mei hui	5475
 卡斯特罗	ka si te luo	5474
-国货	guo huo	5473
 民族风情	min zu feng qing	5473
 海航	hai hang	5473
 箭矢	jian shi	5472
@@ -5082,7 +5073,6 @@
 齐国	qi guo	5190
 约翰尼	yue han ni	5189
 基本国策	ji ben guo ce	5188
-第一轮	di yi lun	5188
 脏腑	zang fu	5187
 法律纠纷	fa lv jiu fen	5184
 贸易型	mao yi xing	5184
@@ -5177,7 +5167,6 @@
 纯银	chun yin	5045
 一中	yi zhong	5043
 体型	ti xing	5042
-交易方式	jiao yi fang shi	5041
 关中	guan zhong	5041
 基本思路	ji ben si lu	5035
 爽朗	shuang lang	5035
@@ -5393,7 +5382,6 @@
 同一	tong yi	4778
 精神科	jing shen ke	4776
 金三角	jin san jiao	4776
-减速机	jian su ji	4775
 黄鹤	huang he	4775
 没的	mei de	4772
 能效	neng xiao	4772
@@ -5436,7 +5424,6 @@
 开发成本	kai fa cheng ben	4724
 颅内	lu nei	4720
 诱因	you yin	4718
-交通部门	jiao tong bu men	4715
 令人瞩目	ling ren zhu mu	4715
 生母	sheng mu	4712
 粉饰	fen shi	4711
@@ -5470,7 +5457,6 @@
 数据文件	shu ju wen jian	4678
 商业行为	shang ye xing wei	4677
 反革命	fan ge ming	4673
-维修服务	wei xiu fu wu	4673
 民主主义	min zhu zhu yi	4668
 湿疹	shi zhen	4668
 市镇	shi zhen	4667
@@ -5543,10 +5529,8 @@
 元凶	yuan xiong	4568
 监管局	jian guan ju	4568
 埋头苦干	mai tou ku gan	4567
-紧固件	jin gu jian	4567
 伦斯	lun si	4566
 口交	kou jiao	4566
-留言簿	liu yan bu	4564
 首日	shou ri	4563
 铜币	tong bi	4562
 挂历	gua li	4560
@@ -5623,7 +5607,6 @@
 特长生	te chang sheng	4481
 启动资金	qi dong zi jin	4480
 黄飞鸿	huang fei hong	4479
-洛伊	luo yi	4477
 诸天	zhu tian	4476
 马步	ma bu	4475
 本杰明	ben jie ming	4469
@@ -5674,6 +5657,7 @@
 生态平衡	sheng tai ping heng	4420
 草书	cao shu	4420
 国军	guo jun	4419
+机械加工	ji xie jia gong	4419
 滚轮	gun lun	4419
 货轮	huo lun	4418
 广域	guang yu	4417
@@ -5683,6 +5667,7 @@
 罗莎	luo sha	4413
 我弟	wo di	4408
 柠檬酸	ning meng suan	4406
+洛伊	luo yi	4406
 华特	hua te	4405
 面色苍白	mian se cang bai	4405
 音响设备	yin xiang she bei	4404
@@ -5691,6 +5676,7 @@
 黄金海岸	huang jin hai an	4403
 癌变	ai bian	4401
 复活节	fu huo jie	4400
+紧固件	jin gu jian	4400
 忙的	mang de	4399
 主讲人	zhu jiang ren	4396
 潘金莲	pan jin lian	4396
@@ -5763,6 +5749,7 @@
 悠远	you yuan	4328
 草堂	cao tang	4328
 唐伯虎	tang bo hu	4327
+国货	guo huo	4327
 挂帅	gua shuai	4326
 筹集资金	chou ji zi jin	4326
 速生	su sheng	4326
@@ -5782,7 +5769,6 @@
 钙化	gai hua	4305
 明艳	ming yan	4302
 佩尔	pei er	4300
-招聘者	zhao pin zhe	4298
 收税	shou shui	4298
 雏鹰	chu ying	4298
 呼吸系统	hu xi xi tong	4296
@@ -5843,7 +5829,6 @@
 价值连城	jia zhi lian cheng	4214
 台湾省	tai wan sheng	4213
 四轮	si lun	4213
-制导	zhi dao	4211
 拐点	guai dian	4211
 传奇色彩	chuan qi se cai	4210
 令人窒息	ling ren zhi xi	4209
@@ -5945,7 +5930,6 @@
 舒爽	shu shuang	4107
 推荐人	tui jian ren	4098
 汇丰	hui feng	4096
-机架	ji jia	4094
 福地	fu di	4089
 诱使	you shi	4085
 迷药	mi yao	4085
@@ -5971,6 +5955,7 @@
 开放日	kai fang ri	4055
 五脏六腑	wu zang liu fu	4052
 乌贼	wu zei	4049
+交通部门	jiao tong bu men	4048
 果糖	guo tang	4048
 富家	fu jia	4046
 护理人员	hu li ren yuan	4045
@@ -6027,10 +6012,7 @@
 虫卵	chong luan	3976
 天剑	tian jian	3975
 繁荣昌盛	fan rong chang sheng	3973
-创建者	chuang jian zhe	3971
-持久性	chi jiu xing	3970
 骨骼	gu ge	3966
-战功	zhan gong	3963
 药酒	yao jiu	3963
 保释	bao shi	3962
 劳教	lao jiao	3961
@@ -6128,6 +6110,7 @@
 安分	an fen	3841
 喉头	hou tou	3837
 穆勒	mu le	3837
+制导	zhi dao	3836
 第九次	di jiu ci	3834
 芬达	fen da	3834
 五光十色	wu guang shi se	3833
@@ -6144,6 +6127,7 @@
 吴越	wu yue	3825
 声压	sheng ya	3822
 费玉清	fei yu qing	3821
+战功	zhan gong	3819
 储备粮	chu bei liang	3816
 损人利己	sun ren li ji	3816
 大法师	da fa shi	3814
@@ -6164,7 +6148,6 @@
 民国时期	min guo shi qi	3786
 英皇	ying huang	3785
 莫言	mo yan	3785
-遗精	yi jing	3784
 小川	xiao chuan	3782
 广播公司	guang bo gong si	3781
 按摩师	an mo shi	3781
@@ -6210,6 +6193,8 @@
 德林	de lin	3721
 超导	chao dao	3720
 芭比娃娃	ba bi wa wa	3719
+创建者	chuang jian zhe	3717
+持久性	chi jiu xing	3716
 无线耳机	wu xian er ji	3716
 医学博士	yi xue bo shi	3712
 盆友	pen you	3711
@@ -6302,6 +6287,7 @@
 四大名著	si da ming zhu	3583
 干将	gan jiang	3581
 自然选择	zi ran xuan ze	3578
+遗精	yi jing	3578
 平民化	ping min hua	3576
 时兴	shi xing	3575
 封建王朝	feng jian wang chao	3572
@@ -6358,7 +6344,6 @@
 男女关系	nan nv guan xi	3512
 舞娘	wu niang	3512
 狄仁杰	di ren jie	3510
-崔永元	cui yong yuan	3508
 炎黄子孙	yan huang zi sun	3508
 胃炎	wei yan	3508
 左方	zuo fang	3507
@@ -6402,12 +6387,10 @@
 同甘共苦	tong gan gong ku	3469
 常见于	chang jian yu	3468
 测试题	ce shi ti	3467
-刘女士	liu nv shi	3466
 国税局	guo shui ju	3466
 苏俄	su e	3466
 垮台	kua tai	3465
 温室效应	wen shi xiao ying	3464
-闲钱	xian qian	3462
 妈祖	ma zu	3459
 五彩斑斓	wu cai ban lan	3457
 核弹头	he dan tou	3457
@@ -6428,7 +6411,6 @@
 中国武术	zhong guo wu shu	3435
 深红色	shen hong se	3435
 战局	zhan ju	3432
-敢死队	gan si dui	3431
 鱼粉	yu fen	3431
 挖空心思	wa kong xin si	3430
 乐声	yue sheng	3429
@@ -6437,7 +6419,6 @@
 张含韵	zhang han yun	3428
 志士	zhi shi	3424
 西数	xi shu	3423
-高悬	gao xuan	3423
 莫里	mo li	3422
 吕蒙	lv meng	3419
 车神	che shen	3416
@@ -6470,16 +6451,14 @@
 烂摊子	lan tan zi	3383
 聚变	ju bian	3383
 高潮迭起	gao chao die qi	3382
-喷枪	pen qiang	3381
 零线	ling xian	3379
-优胜者	you sheng zhe	3377
 外翻	wai fan	3375
 奶头	nai tou	3372
 明理	ming li	3371
 纪律性	ji lv xing	3371
 舒伯特	shu bo te	3370
+闲钱	xian qian	3369
 合办	he ban	3367
-法律系	fa lv xi	3367
 米切尔	mi qie er	3367
 兽性	shou xing	3362
 干员	gan yuan	3362
@@ -6498,7 +6477,6 @@
 体毛	ti mao	3348
 牛犊	niu du	3348
 玉皇	yu huang	3346
-真功夫	zhen gong fu	3345
 执行命令	zhi xing ming ling	3343
 飘飘然	piao piao ran	3340
 吃紧	chi jin	3339
@@ -6525,6 +6503,7 @@
 鹿角	lu jiao	3319
 假性	jia xing	3317
 破空	po kong	3315
+优胜者	you sheng zhe	3314
 李嘉欣	li jia xin	3314
 都美	dou mei	3314
 低吟	di yin	3313
@@ -6536,6 +6515,7 @@
 向善	xiang shan	3300
 生离死别	sheng li si bie	3299
 蒙哥马利	meng ge ma li	3297
+喷枪	pen qiang	3295
 草民	cao min	3295
 厚颜无耻	hou yan wu chi	3293
 流亡	liu wang	3293
@@ -6569,6 +6549,7 @@
 菲比	fei bi	3262
 压价	ya jia	3261
 主战场	zhu zhan chang	3258
+真功夫	zhen gong fu	3258
 打击犯罪	da ji fan zui	3256
 问人	wen ren	3254
 电影频道	dian ying pin dao	3251
@@ -6609,6 +6590,7 @@
 边城	bian cheng	3199
 内奸	nei jian	3197
 铰链	jiao lian	3197
+崔永元	cui yong yuan	3196
 安史之乱	an shi zhi luan	3195
 工蚁	gong yi	3195
 爆炸事件	bao zha shi jian	3195
@@ -6745,7 +6727,6 @@
 手机信号	shou ji xin hao	3020
 俄亥俄州	e hai e zhou	3016
 亚尼	ya ni	3015
-罗杰斯	luo jie si	3015
 闷骚	men sao	3015
 色魔	se mo	3014
 列宁格勒	lie ning ge le	3012
@@ -6779,6 +6760,7 @@
 橡皮擦	xiang pi ca	2999
 远视	yuan shi	2999
 狙击步枪	ju ji bu qiang	2998
+罗杰斯	luo jie si	2990
 孙儿	sun er	2988
 小李	xiao li	2988
 三千年	san qian nian	2987
@@ -6841,6 +6823,7 @@
 炎炎夏日	yan yan xia ri	2897
 诺兰	nuo lan	2896
 铁头	tie tou	2893
+高悬	gao xuan	2891
 卖国	mai guo	2889
 第四阶段	di si jie duan	2889
 葵花宝典	kui hua bao dian	2888
@@ -6854,6 +6837,7 @@
 点穴	dian xue	2875
 公堂	gong tang	2874
 生长激素	sheng zhang ji su	2872
+敢死队	gan si dui	2869
 黑客帝国	hei ke di guo	2869
 头盖骨	tou gai gu	2868
 老千	lao qian	2868
@@ -6861,7 +6845,6 @@
 阳了	yang le	2863
 血样	xue yang	2861
 濒死	bin si	2860
-执行官	zhi xing guan	2859
 出示证件	chu shi zheng jian	2856
 举荐	ju jian	2855
 得罪人	de zui ren	2854
@@ -6885,6 +6868,7 @@
 幻梦	huan meng	2839
 迈尔	mai er	2836
 甘宁	gan ning	2835
+执行官	zhi xing guan	2834
 铺成	pu cheng	2832
 地气	di qi	2831
 七情六欲	qi qing liu yu	2830
@@ -6910,7 +6894,6 @@
 休宁	xiu ning	2796
 蝴蝶效应	hu die xiao ying	2795
 挺身	ting shen	2793
-花花草草	hua hua cao cao	2793
 甄子丹	zhen zi dan	2790
 抽时间	chou shi jian	2789
 睾酮	gao tong	2785
@@ -7015,7 +6998,6 @@
 光斑	guang ban	2617
 芭蕾舞团	ba lei wu tuan	2614
 解析几何	jie xi ji he	2614
-防护服	fang hu fu	2611
 神宗	shen zong	2610
 死路	si lu	2608
 情报部门	qing bao bu men	2606
@@ -7101,7 +7083,6 @@
 不知死活	bu zhi si huo	2477
 虎口	hu kou	2474
 明争暗斗	ming zheng an dou	2472
-吸毒者	xi du zhe	2470
 四射	si she	2468
 爽歪歪	shuang wai wai	2467
 骑射	qi she	2467
@@ -7184,7 +7165,6 @@
 波比	bo bi	2326
 早哦	zao o	2324
 吴昕	wu xin	2317
-抢劫案	qiang jie an	2317
 九死一生	jiu si yi sheng	2315
 十之八九	shi zhi ba jiu	2312
 帕金森	pa jin sen	2310
@@ -7196,6 +7176,7 @@
 组曲	zu qu	2301
 噢耶	o ye	2298
 火箭筒	huo jian tong	2297
+花花草草	hua hua cao cao	2296
 麦哲伦	mai zhe lun	2296
 灭顶之灾	mie ding zhi zai	2295
 没下	mei xia	2294
@@ -7257,6 +7238,7 @@
 李云迪	li yun di	2185
 旌旗	jing qi	2184
 卡斯特	ka si te	2183
+抢劫案	qiang jie an	2183
 日出日落	ri chu ri luo	2182
 海南大学	hai nan da xue	2181
 禁售	jin shou	2178
@@ -7375,7 +7357,6 @@
 副处	fu chu	1984
 凭吊	ping diao	1982
 买完	mai wan	1979
-中日韩	zhong ri han	1978
 盛放	cheng fang	1978
 装药	zhuang yao	1975
 刘晓庆	liu xiao qing	1971
@@ -7418,7 +7399,6 @@
 弯弯的	wan wan de	1909
 白芷	bai zhi	1909
 黑啊	hei a	1908
-史官	shi guan	1905
 重机枪	zhong ji qiang	1905
 青雀	qing que	1904
 内务部	nei wu bu	1900
@@ -7461,7 +7441,6 @@
 海星	hai xing	1851
 鼠尾草	shu wei cao	1850
 喝啊	he a	1849
-冷却液	leng que ye	1842
 莎拉	sha la	1842
 抗税	kang shui	1841
 联合政府	lian he zheng fu	1841
@@ -7481,8 +7460,8 @@
 那波	na bo	1819
 纸尿裤	zhi niao ku	1818
 马群	ma qun	1818
-波特兰	bo te lan	1809
 曼德拉	man de la	1806
+冷却液	leng que ye	1805
 瘦啦	shou la	1803
 考啊	kao a	1803
 己酉	ji you	1797
@@ -7559,8 +7538,8 @@
 有哦	you o	1616
 生理期	sheng li qi	1613
 那集	na ji	1608
+史官	shi guan	1606
 败仗	bai zhang	1603
-万军	wan jun	1602
 舶来品	bo lai pin	1601
 就他	jiu ta	1600
 腕豪	wan hao	1600
@@ -7588,6 +7567,7 @@
 美死	mei si	1549
 黄金分割	huang jin fen ge	1549
 来哦	lai o	1545
+中日韩	zhong ri han	1543
 我脚	wo jiao	1543
 沟槽	gou cao	1543
 生完	sheng wan	1537
@@ -7624,6 +7604,7 @@
 拖欠工资	tuo qian gong zi	1472
 麦芽糖	mai ya tang	1471
 芈月	mi yue	1468
+万军	wan jun	1467
 刘秀	liu xiu	1462
 永恩	yong en	1462
 粉丝团	fen si tuan	1459
@@ -8593,8 +8574,8 @@
 胡佛	hu fo	447
 萨克	sa ke	447
 拱火	gong huo	446
-八九年	ba jiu nian	445
 明星队	ming xing dui	443
+八九年	ba jiu nian	441
 北电	bei dian	441
 狮王	shi wang	441
 龙洞	long dong	440

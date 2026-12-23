@@ -186,10 +186,16 @@ def floors(original, current, usage, is_word, added=()):
         now = weight = current.get(key, 0)
         if key in result:
             limits = [new - 1 for group in groups(key) for old, new, text in ahead[group] if old > now and text != key[0]]
-            result[key] = weight = max(now, min([result[key]] + limits))
+            weight = min([result[key]] + limits)
+            # Too small a raise is none, and must not limit others as if it had been made.
+            if weight > max(1.3 * now, 50):
+                result[key] = weight
+            else:
+                del result[key]
+                weight = now
         for group in groups(key):
             ahead[group].append((now, weight, key[0]))
-    return {key: weight for key, weight in result.items() if weight > max(1.3 * current.get(key, 0), 50)}
+    return result
 
 
 def main():
