@@ -1781,6 +1781,33 @@ class CandidatePolicy : public Filter {
     return true;
 #endif
   }
+  // The first word typed after the previous message of an empty box (PreviousMessage.kt). Host comparisons only:
+  // CYIME_WORD_AFTER_MESSAGE=1 lets it be chosen by that message like a word after a comma (measured, then decided).
+  static bool WordsAfterMessage() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const bool on = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE"); return v && *v == '1'; }();
+    return on;
+#else
+    return false;
+#endif
+  }
+  // CYIME_WORD_AFTER_MESSAGE_NINE=1: nine keys too (host comparisons only).
+  static bool NineAfterMessage() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const bool on = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_NINE"); return v && *v == '1'; }();
+    return on;
+#else
+    return false;
+#endif
+  }
+  static double AfterMessageWeight() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const double weight = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_WEIGHT"); return v ? std::atof(v) : 1.0; }();
+    return weight;
+#else
+    return 1.0;
+#endif
+  }
   // One word at a time (没有 | 一遍, 昨晚 | 刷): the sentence model weighs whole sentences, and a word on its own came
   // first by how common it is, helped only by the two words before (t9/context_weight). After a pause the words that
   // read all the keys are weighed by the same small language model, which reads up to 16 characters of what is
@@ -1819,7 +1846,9 @@ class CandidatePolicy : public Filter {
     const bool numeric = context->input().find_first_not_of("23456789' ") == string::npos;
     const bool after_mark = run == left.end();
     const size_t last = typed_before.find_last_not_of(' ');
-    if (after_mark && (!WordsAfterMark() || numeric || left.back() == kPreviousMessageEnd ||
+    const bool after_message = after_mark && left.back() == kPreviousMessageEnd;
+    if (after_mark && (!WordsAfterMark() || (numeric && !(after_message && NineAfterMessage())) ||
+                       (after_message && !WordsAfterMessage()) ||
                        std::isalnum(static_cast<unsigned char>(typed_before[last])) ||  // K60 | 手机: no new clause
                        cyime::HanBefore(left, 17).empty())) return {};
     constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
@@ -1924,7 +1953,7 @@ class CandidatePolicy : public Filter {
     if (!T9ScoreSentencesSync(word_model_, after_mark ? left : string(run, left.end()), words, &scores, 1)) return {};
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
-      values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
+      values[i] += (after_message ? AfterMessageWeight() : after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
     }
     values.front() += word_margin_;
     size_t winner = std::max_element(values.begin(), values.end()) - values.begin();
