@@ -1,5 +1,6 @@
 #ifndef T9_ALGO_ONLY_BUILD
 #include "t9_sentence_scorer.h"
+#include "learned_context.h"
 #include "sentence_context.h"
 #include "t9_ngram_model.h"
 #include "t9_rerank_model.h"
@@ -624,7 +625,9 @@ bool T9RequestSentenceScores(const std::string& model, const std::string& left_c
     }
     if (!scorer) scorer = std::make_unique<AsyncScorer>();
     requested = true;
-    return scorer->Request(resolved, left_context, texts, scores);
+    const bool ready = scorer->Request(resolved, left_context, texts, scores);
+    if (ready && is_kv) cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
+    return ready;
   } catch (const std::exception& error) {
     T9CancelSentenceScores();
     LOG(ERROR) << "T9 sentence worker unavailable: " << error.what();
@@ -691,6 +694,7 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
     auto* s = holder.Ensure(resolved, revision);
     if (!s || !s->kv) return false;
     *scores = s->ScoreSentences(left_context, texts, min_characters, [] { return refining && search_open && (KeyWaits() || SearchTimeUp()); });
+    if (min_characters > 1) cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sync sentence scoring unavailable: " << error.what();
@@ -728,6 +732,7 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
     auto* s = SearchScorer(model);
     if (!s) return false;
     *scores = s->ScoreOwn(left_context, texts, 1);
+    cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
