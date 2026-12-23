@@ -13,6 +13,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -44,10 +45,28 @@ size_t PreviousMessageChars() {
   static const int chars = [] { const char* v = std::getenv("CYIME_PREVIOUS_CHARS"); return v ? std::atoi(v) : 0; }();
   return chars > 0 && chars <= 64 ? static_cast<size_t>(chars) : 32;
 }
+// CYIME_CONTEXT_MIX=0.5 or 0.5,sum: a clause that begins anew (after a mark, or in an empty box after a message) is read
+// twice, after that text and as a beginning; the share of the first reading, of the logarithms or (sum) of the chances.
+struct ContextMix { double share = 1; bool sum = false; };
+ContextMix MixOfReadings() {
+  static const ContextMix mix = [] {
+    ContextMix m;
+    if (const char* v = std::getenv("CYIME_CONTEXT_MIX")) { m.share = std::atof(v); m.sum = std::strstr(v, "sum") != nullptr; }
+    return m;
+  }();
+  return mix;
+}
 #else
 bool ContextStopsAtPunctuation() { return false; }
 size_t PreviousMessageChars() { return 32; }
 #endif
+
+// The composition goes on right after a Han character: the same clause.
+bool GoesOn(const std::string& raw) {
+  if (raw.empty() || raw.back() == kPreviousMessageEnd) return false;
+  auto at = raw.end();
+  return IsHanCode(utf8::prior(at, raw.begin()));
+}
 
 // The sentence model's context: the Han characters among the last `max_chars` characters before the composition,
 // read on over punctuation, spaces and other non-Han characters (the model's vocabulary has no punctuation, and it
@@ -174,7 +193,19 @@ struct SentenceScorer {
       const size_t count = tokens.back().size();
       if (count < static_cast<size_t>(std::max(1, min_characters)) || count > 36 || context.size() + count >= 126) tokens.back().clear();
     }
-    return own->Score(context, tokens);
+    auto scores = own->Score(context, tokens);
+#if defined(CYIME_T9_WORK_COUNTERS)
+    const auto mix = MixOfReadings();
+    if (!context.empty() && mix.share < 1 && !GoesOn(left_context)) {
+      const auto anew = own->Score({}, tokens);
+      for (size_t i = 0; i < scores.size(); ++i) {
+        if (!mix.sum) { scores[i] = mix.share * scores[i] + (1 - mix.share) * anew[i]; continue; }
+        const double x = scores[i] + std::log(mix.share), y = anew[i] + std::log(1 - mix.share), top = std::max(x, y);
+        scores[i] = top + std::log(std::exp(x - top) + std::exp(y - top));
+      }
+    }
+#endif
+    return scores;
   }
 
   // Tree-Attention deduplicated KV scoring over optional Han context + N-best candidates.
@@ -578,6 +609,11 @@ std::string T9TrailingHanContext(const std::string& raw) {
   if (raw.empty()) return raw;
   // The previous message of an empty text box (the app's PreviousMessage): read as on the letter layouts.
   if (raw.back() == kPreviousMessageEnd) return PreviousMessageForNineKeys() ? raw : raw.substr(0, raw[0] == '\x1e');
+#if defined(CYIME_T9_WORK_COUNTERS)
+  // Host comparisons only: CYIME_CONTEXT_NINE=join reads on over the marks on nine keys too.
+  static const bool join = [] { const char* v = std::getenv("CYIME_CONTEXT_NINE"); return v && std::string(v) == "join"; }();
+  if (join) return raw;
+#endif
   const size_t start = raw[0] == '\x1e' ? 1 : 0;
   auto run = raw.end();
   while (run != raw.begin() + start) {
