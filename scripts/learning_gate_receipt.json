@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "7977f2e2c6149f525afcc43198814edb9e5469540294d0686a15721bfbc97864",
+  "fingerprint": "8dd065cedcbb5ce3ffe9fb75c75da0406dddae662bf2fffad0f11d8ee170f58c",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -123,7 +123,7 @@
               62
             ],
             "hold": [
-              79,
+              80,
               273
             ],
             "holdTwo": [
@@ -135,7 +135,7 @@
               17
             ],
             "holdNone": [
-              63,
+              64,
               227
             ],
             "counter": [
@@ -146,7 +146,7 @@
               214,
               300
             ],
-            "holdScore4": 32.19,
+            "holdScore4": 32.55,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -158,7 +158,7 @@
               186
             ],
             "hold": [
-              93,
+              94,
               273
             ],
             "holdTwo": [
@@ -170,7 +170,7 @@
               36
             ],
             "holdNone": [
-              56,
+              57,
               186
             ],
             "counter": [
@@ -181,7 +181,7 @@
               214,
               300
             ],
-            "holdScore4": 37.5,
+            "holdScore4": 37.87,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
