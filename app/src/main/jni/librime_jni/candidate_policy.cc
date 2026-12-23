@@ -1802,6 +1802,14 @@ class CandidatePolicy : public Filter {
   // 2070 111 24, 2062 93 14, 2041 67 9; full pinyin 2296 82 12, 2285 65 6, 2271 47 2 (before: 1835, 1983, 2226). Half the
   // common words lost (知道 → 直到, 不是 → 你是) for a few less gained.
   static constexpr double kAfterMessageMargin = 0.5;
+  static double AssembledPenalty() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const double p = [] { const char* v = std::getenv("CYIME_WORD_ASSEMBLED_PENALTY"); return v ? std::atof(v) : 0.0; }();
+    return p;
+#else
+    return 0.0;
+#endif
+  }
   static double AfterMessageMargin() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     static const double margin = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_MARGIN"); return v ? std::atof(v) : kAfterMessageMargin; }();
@@ -1879,7 +1887,7 @@ class CandidatePolicy : public Filter {
         : run == left.begin() + 1 ? unseen : model.Bos();
     vector<string> words;
     vector<double> values, picks, typed;
-    vector<char> lines;
+    vector<char> lines, assembled;
     constexpr double kByHand = 0.5;
     bool by_hand = false;  // a line of several words put together by hand here before
     size_t characters = 0;
@@ -1954,6 +1962,7 @@ class CandidatePolicy : public Filter {
           : sentence->components().size() == 1 ? sentence->components().front().weight : anywhere;
       words.push_back(p->text());
       lines.push_back(sentence != nullptr);
+      assembled.push_back(sentence && sentence->components().size() > 1);
       values.push_back(after_mark ? common : common + here - anywhere);
       picks.push_back(!sentence ? p->entry().choices
           : sentence->components().size() == 1 ? sentence->components().front().choices
@@ -1996,6 +2005,10 @@ class CandidatePolicy : public Filter {
       values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
     }
     values.front() += word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
+    // Experiment (host only): after a message, a line put together of several words pays this against a dictionary word.
+    if (after_message && !assembled.front())
+      for (size_t i = 1; i < values.size(); ++i)
+        if (assembled[i]) values[i] -= AssembledPenalty();
     size_t winner = std::max_element(values.begin(), values.end()) - values.begin();
     // What the user picked: on these very keys (nine keys, learned_evidence.h, 4.) and after the same characters
     // (learned_context.h), counted as everywhere. The two models read the same text, so together they are surer than
