@@ -29,6 +29,13 @@ int main() {
   Expect("\x1e明天下午3", "\x1e明天下午三" + end);
   Expect("2", "两" + end);
   Expect("第2", "第二" + end);
+  Expect("周2", "周二" + end);
+  Expect("星期2下午3", "星期二下午三" + end);
+  Expect("2.5", "二点五" + end);
+  Expect("8:05", "八点零五" + end);
+  Expect("100500", "十万零五百" + end);
+  Expect("10,000", "十,000");
+  Expect("2,3", "两,三" + end);
   Expect("12月2", "十二月二" + end);
   Expect("10", "十" + end);
   Expect("今年25", "今年二十五" + end);

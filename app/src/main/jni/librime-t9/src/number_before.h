@@ -16,8 +16,10 @@
 #ifndef CYIME_NUMBER_BEFORE_H_
 #define CYIME_NUMBER_BEFORE_H_
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <string>
 
 namespace cyime {
@@ -54,7 +56,8 @@ inline std::string ReadWhole(const std::string& digits, const char* two) {
   if (n.size() > 4) {
     if (n.size() > 8 || n.compare(n.size() - 2, 2, "00") != 0) return {};
     const std::string low = n.substr(n.size() - 4);
-    return ReadWhole(n.substr(0, n.size() - 4), "两") + "万" + (low == "0000" ? std::string() : ReadWhole(low, "二"));
+    return ReadWhole(n.substr(0, n.size() - 4), "两") + "万" +
+           (low == "0000" ? std::string() : (low[0] == '0' ? "零" : "") + ReadWhole(low, "二"));
   }
   if (n.size() == 1) return n == "2" ? two : ReadDigits(n);
   // 1998, 2026: a year nearly always.
@@ -76,8 +79,9 @@ inline std::string ReadWhole(const std::string& digits, const char* two) {
 }
 
 // The text with its numbers as they are said. Left as they are: digits next to a Latin letter (K60, 5G, iPhone15), after a
-// slash or an underscore, and numbers ReadWhole does not read. Nothing here throws, whatever the bytes are.
+// slash or an underscore, the thousands of 10,000, and numbers ReadWhole does not read. Nothing here throws, whatever the bytes are.
 inline std::string ReadNumbers(const std::string& text) {
+  static const char* const kOrdinal[] = {"第", "月", "周", "星期", "礼拜", "初"};
   const auto digit = [](char c) { return c >= '0' && c <= '9'; };
   const auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
   const auto ends = [](const std::string& s, const char* tail) {
@@ -90,6 +94,9 @@ inline std::string ReadNumbers(const std::string& text) {
     size_t end = i;
     while (end < text.size() && digit(text[end])) ++end;
     const std::string run = text.substr(i, end - i);
+    // 二点五, but 两 on its own; an ordinal is 二 (第二, 周二, 十二月二日).
+    const bool ordinal = std::any_of(std::begin(kOrdinal), std::end(kOrdinal), [&](const char* word) { return ends(out, word); }) ||
+                         (end + 1 < text.size() && text[end] == '.' && digit(text[end + 1]));
     const char before = i ? text[i - 1] : ' ';
     const bool goes_on = i > 1 && digit(text[i - 2]);  // 4.5, 8:30: the part behind the mark
     std::string read;
@@ -97,9 +104,9 @@ inline std::string ReadNumbers(const std::string& text) {
     } else if (before == '.') {
       if (goes_on && run.size() <= 2 && out.back() == '.') read = "点" + ReadDigits(run);
     } else if (before == ':') {
-      if (goes_on && run.size() == 2 && out.back() == ':') read = "点" + (run == "00" ? std::string() : ReadWhole(run, "二"));
-    } else if (before != '/' && before != '_') {
-      read = ReadWhole(run, ends(out, "第") || ends(out, "月") ? "二" : "两");
+      if (goes_on && run.size() == 2 && out.back() == ':') read = "点" + (run == "00" ? std::string() : (run[0] == '0' ? "零" : "") + ReadWhole(run, "二"));
+    } else if (before != '/' && before != '_' && !(before == ',' && goes_on && run.size() == 3)) {
+      read = ReadWhole(run, ordinal ? "二" : "两");
     }
     if (!read.empty() && (before == '.' || before == ':')) out.pop_back();  // the mark is read
     out += read.empty() ? run : read;

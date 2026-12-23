@@ -1141,6 +1141,13 @@ class PolicyTranslation : public Translation {
     const size_t winner = ModelLead(context, false, nullptr);
     if (winner) std::rotate(head_.begin(), head_.begin() + winner, head_.begin() + winner + 1);
   }
+  // Whether numbers in general go before the text: the model has it joined to most of these.
+  static bool Counted(const T9NgramModel& model, const string& text) {
+    int joined = 0;
+    for (const char* numeral : {"三", "四", "五", "六", "八"})
+      if (model.Id(numeral + text) != T9NgramModel::kUnseen) ++joined;
+    return joined >= 3;
+  }
   // The word the model puts first after the text before (0: the first stays) and, in `gain`, how much more likely
   // than the first it finds it (ln). `learned_too`: words the user picked before are weighed like the others
   // (PreferInContext); without it they are left alone, a learned word that leads stays and none is moved up.
@@ -1199,7 +1206,8 @@ class PolicyTranslation : public Translation {
       const auto p = word(head_[i]);
       if (!p || !p->is_exact_match() || p->code() != first->code() ||
           HanCharacters(p->text()).size() != first->code().size()) break;
-      const auto compound = model.Id(tail + p->text());
+      // Behind a number only what is counted: 十块, 两遍, not 十足 (for 10 组), 五官 (5 关), 四川 (4 串) or 一般 (1 班).
+      const auto compound = number && !Counted(model, p->text()) ? unseen : model.Id(tail + p->text());
       if (compound != unseen) {
         const double score = model.Start(compound, false);
         if (!i) joined_top = score;
