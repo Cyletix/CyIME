@@ -243,7 +243,28 @@ size_t HanCount(std::string_view s) {
   return n;
 }
 
-std::vector<WholeSpan> ExtractWholeSpans(const an<Candidate>& cand) {
+// Whether a word the model lacks is priced once, by its own weight: a dictionary word that is used at all, or a name the
+// user picked (two to four characters, none of which make a word of the model together, as in t9_sentence_rescore.cc).
+// Not any other phrase the user picked: the model prices its words, and once whole it cost a tenth of them. After 能帮我找一家
+// was picked once, 能帮我找一家有 came out 能帮我找一家you: the mixed sentence had the phrase at the one price, the
+// pinyin sentence, made of other words, had not (2026-12-23, 9 of 1000 sentences typed one after another).
+bool PricedWhole(const T9NgramModel* model, const DictEntry& word) {
+  const size_t chars = HanCount(word.text);
+  if (chars < 2) return false;
+  if (!(word.commit_count > 0 || word.evidence > 0)) return word.weight >= -13.5;
+  if (word.evidence > 0 && word.sentence_weight - word.evidence_bonus >= -13.5) return true;  // the dictionary's share
+  if (chars > 4 || !model) return false;
+  std::vector<size_t> at;
+  for (size_t i = 0; i < word.text.size(); ++i)
+    if ((static_cast<unsigned char>(word.text[i]) & 0xc0) != 0x80) at.push_back(i);
+  at.push_back(word.text.size());
+  for (size_t i = 0; i + 2 < at.size(); ++i)
+    for (size_t j = i + 2; j < at.size(); ++j)
+      if (model->Id(word.text.substr(at[i], at[j] - at[i])) != T9NgramModel::kUnseen) return false;
+  return true;
+}
+
+std::vector<WholeSpan> ExtractWholeSpans(const T9NgramModel* model, const an<Candidate>& cand) {
   std::vector<WholeSpan> out;
   if (!cand) return out;
   auto genuine = Candidate::GetGenuineCandidate(cand);
@@ -256,14 +277,15 @@ std::vector<WholeSpan> ExtractWholeSpans(const an<Candidate>& cand) {
         out.clear();
         break;
       }
-      if (HanCount(w.text) >= 2 && (w.commit_count > 0 || w.weight >= -13.5)) {
+      if (PricedWhole(model, w)) {
         out.push_back({byte, len, w.weight + kDictionaryToModel});
       }
       byte += len;
     }
   } else if (auto phrase = As<Phrase>(genuine)) {
     const std::string& full = cand->text();
-    if (HanCount(full) >= 2 && phrase->weight() >= -13.5) {
+    if (phrase->entry().text == full ? PricedWhole(model, phrase->entry())
+                                     : HanCount(full) >= 2 && phrase->weight() >= -13.5) {
       out.push_back({0, full.size(), phrase->weight() + kDictionaryToModel});
     }
   }
@@ -907,7 +929,7 @@ class MixedTranslator : public Translator {
       if (std::any_of(readings.begin(), readings.end(), [&](const auto& r) { return r.text == text; })) continue;
       auto phrase = As<Phrase>(Candidate::GetGenuineCandidate(c));
       readings.push_back({text, phrase && phrase->spelt_in_full(),
-                          c->preedit().empty() ? raw_piece : c->preedit(), ExtractWholeSpans(c)});
+                          c->preedit().empty() ? raw_piece : c->preedit(), ExtractWholeSpans(Model(), c)});
     }
     return readings.empty() ? nullptr : &readings;
   }
@@ -1145,16 +1167,10 @@ class MixedOrder : public Filter {
         if (LostTypedEnglish(raw, mixed->text(), first->text())) place = 0;
       }
     } else {
-      const auto generation = T9NgramModel::Generation();
-      if (!model_checked_ || generation != model_generation_) {
-        model_ = OpenModel(engine_);
-        model_checked_ = true;
-        model_generation_ = generation;
-      }
-      if (!model_ || !mixed->scored()) {
+      if (!Model() || !mixed->scored()) {
         place = (spelt_whole || (spelt_partial && (mixed->partial_tail() || keys_merged_))) ? 1 : 0;
       } else {
-        const auto first_wholes = ExtractWholeSpans(first);
+        const auto first_wholes = ExtractWholeSpans(model_.get(), first);
         std::vector<Token> first_tokens;
         Tokenize(model_.get(), first->text(), &first_tokens, &first_wholes);
         ChainState first_state;
@@ -1197,6 +1213,16 @@ class MixedOrder : public Filter {
   }
 
  private:
+  const T9NgramModel* Model() {
+    const auto generation = T9NgramModel::Generation();
+    if (!model_checked_ || generation != model_generation_) {
+      model_ = OpenModel(engine_);
+      model_checked_ = true;
+      model_generation_ = generation;
+    }
+    return model_.get();
+  }
+
   // The menu's first candidates for the input typed so far that read all of it in Chinese (MenuFirsts).
   void Remember(const std::vector<an<Candidate>>& head, const Segment& segment) {
     const std::string& input = engine_->context()->input();
@@ -1208,7 +1234,7 @@ class MixedOrder : public Filter {
       if (text.empty() || std::any_of(text.begin(), text.end(), [](char ch) { return static_cast<unsigned char>(ch) < 0x80; }))
         continue;
       auto phrase = As<Phrase>(Candidate::GetGenuineCandidate(c));
-      readings.push_back({text, phrase && phrase->spelt_in_full(), c->preedit(), ExtractWholeSpans(c)});
+      readings.push_back({text, phrase && phrase->spelt_in_full(), c->preedit(), ExtractWholeSpans(Model(), c)});
     }
     if (readings.empty()) return;
     auto& firsts = MenuFirsts()[engine_];

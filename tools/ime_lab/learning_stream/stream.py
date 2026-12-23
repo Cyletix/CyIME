@@ -48,8 +48,10 @@ def run(args):
     for layout in args.layouts.split(","):
         keys = LAYOUTS[layout]
         for kind, line in (("base", lambda r, k: f"M\t{r[0]}\t{k}\t{r[3]}\n"), ("learn", lambda r, k: f"T\t{k}\t{r[3]}\n")):
+            if kind == "base" and args.learn_only:
+                continue
             script = out / f"{kind}-{layout}.txt"
-            script.write_text("".join(line(r, keys(r[4].replace("'", ""))) for r in rows), encoding="utf-8")
+            script.write_text(("O\tcyime_mixed_input\t1\n" if args.mixed else "") + "".join(line(r, keys(r[4].replace("'", ""))) for r in rows), encoding="utf-8")
             user = Path(tempfile.mkdtemp(dir=out)) / "user"
             shutil.copytree(work / "tpl4", user, symlinks=True)
             jobs.append((subprocess.Popen(["java", "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", str(classes), "LearnScriptProbe",
@@ -95,6 +97,7 @@ def main():
     r.add_argument("work"), r.add_argument("out")
     r.add_argument("--half", default="tune"), r.add_argument("--start", type=int, default=0), r.add_argument("--n", type=int, default=900)
     r.add_argument("--layouts", default="t9_pinyin,pinyin_14jian,rime_ice")
+    r.add_argument("--mixed", action="store_true", help="开着中英混输"), r.add_argument("--learn-only", action="store_true", help="不跑对照")
     c = sub.add_parser("compare")
     c.add_argument("files", nargs="+"), c.add_argument("-v", action="store_true")
     args = ap.parse_args()
