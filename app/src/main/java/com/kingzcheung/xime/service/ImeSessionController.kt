@@ -88,6 +88,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private var seenAtSpaceDown: SpacePick? = null
     /** 九键的整句重排上一次让空格白等满了的时刻；之后 [T9_SLOW_MS] 内不再等。只在按键线程读写。 */
     private var t9SlowAt = -T9_SLOW_MS
+    private var t9SpaceWaitMs = T9_SPACE_WAIT_MS
 
     private fun scheduleOmission(ascii: Boolean) {
         val state = service.candidateState.value
@@ -301,7 +302,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private suspend fun refineT9Sentences(revision: Long): Long {
         val engine = service.rimeEngine
         val started = android.os.SystemClock.uptimeMillis()
-        val deadline = if (started - t9SlowAt < T9_SLOW_MS) started else started + T9_SPACE_WAIT_MS
+        val deadline = if (started - t9SlowAt < T9_SLOW_MS) started else started + t9SpaceWaitMs
         while (true) {
             when (engine.t9RefinementState()) {
                 // 撤回过先算的键时，算好的可能是另一串数字的：这时没有改动，引擎已改要这一串的，接着等。

@@ -207,6 +207,7 @@ class SpaceAfterTypingImeTest {
         val controller = service.sessionController
         controller.javaClass.getDeclaredField("spacePause").apply { isAccessible = true }
             .set(controller, OmissionPause(budgetMs = millis))
+        controller.javaClass.getDeclaredField("t9SpaceWaitMs").apply { isAccessible = true }.setLong(controller, millis)
     }
 
     /** 慢手机：连着几次打完马上按空格都等久了，以后按空格不再等；停下来看候选时照旧整理。 */
