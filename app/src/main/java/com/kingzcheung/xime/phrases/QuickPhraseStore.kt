@@ -77,6 +77,8 @@ class QuickPhraseStore internal constructor(
 ) {
     private val lock = Any()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** 同步「我的短语」一次只跑一件，按发起的先后。 */
+    private val personalDictLane = Dispatchers.IO.limitedParallelism(1)
     private val _state = MutableStateFlow(loadFromDisk())
     val state: StateFlow<QuickPhraseState> = _state.asStateFlow()
 
@@ -453,54 +455,88 @@ class QuickPhraseStore internal constructor(
                 }
             }
         }
-        toSync.forEach { item -> syncPersonalDictAsync(null, "", item.text, item.code) }
+        syncPersonalDictAsync(toSync.map { PersonalDictChange(null, "", it.text, it.code) })
         return added
     }
 
     // ---- 同步到「我的短语」custom_phrase.txt ----
 
-    private fun syncPersonalDictAsync(oldText: String?, oldCode: String, newText: String?, newCode: String) {
+    /** 一处要同步到「我的短语」的改动：去掉 old（有的话），加上 new（有的话）。 */
+    private data class PersonalDictChange(val oldText: String?, val oldCode: String, val newText: String?, val newCode: String)
+
+    private fun syncPersonalDictAsync(oldText: String?, oldCode: String, newText: String?, newCode: String) =
+        syncPersonalDictAsync(listOf(PersonalDictChange(oldText, oldCode, newText, newCode)))
+
+    /**
+     * 同步到 custom_phrase.txt。走 [PersonalDictManager.editCustomPhrases]（和设置页同一把锁，表读不出来就不写，
+     * 不会把读失败当成空表存回去、清掉用户的短语），并且按发起的先后一件一件做：先加后删不会留下删掉的那条。
+     * 恢复备份时一批改动只读写、部署一次。
+     */
+    private fun syncPersonalDictAsync(changes: List<PersonalDictChange>) {
         val ctx = appContext ?: return
-        ioScope.launch {
+        if (changes.isEmpty()) return
+        ioScope.launch(personalDictLane) {
             runCatching {
-                val entries = PersonalDictManager.loadCustomPhrases(ctx, null).toMutableList()
                 var changed = false
-                if (!oldText.isNullOrEmpty() && oldCode.isNotEmpty()) {
-                    val encodedOld = PhraseLineBreaks.stored(oldText)
-                    val removed = entries.removeAll { it.code == oldCode && (it.word == oldText || it.word == encodedOld) }
-                    if (removed) changed = true
-                }
-                if (!newText.isNullOrEmpty() && newCode.isNotEmpty()) {
-                    val encodedNew = PhraseLineBreaks.stored(newText)
-                    if (entries.none { it.code == newCode && (it.word == newText || it.word == encodedNew) }) {
-                        entries.add(DictEntry(encodedNew, newCode, null))
-                        changed = true
+                PersonalDictManager.editCustomPhrases(ctx, null) { current ->
+                    val entries = current.toMutableList()
+                    for (c in changes) {
+                        if (!c.oldText.isNullOrEmpty() && c.oldCode.isNotEmpty()) {
+                            val encodedOld = PhraseLineBreaks.stored(c.oldText)
+                            if (entries.removeAll { it.code == c.oldCode && (it.word == c.oldText || it.word == encodedOld) }) changed = true
+                        }
+                        if (!c.newText.isNullOrEmpty() && c.newCode.isNotEmpty()) {
+                            val encodedNew = PhraseLineBreaks.stored(c.newText)
+                            if (entries.none { it.code == c.newCode && (it.word == c.newText || it.word == encodedNew) }) {
+                                entries.add(DictEntry(encodedNew, c.newCode, null))
+                                changed = true
+                            }
+                        }
                     }
+                    if (changed) entries else current
                 }
-                if (changed) {
-                    PersonalDictManager.saveCustomPhrases(ctx, null, entries)
-                    PersonalDictManager.applyCustomPhrases(ctx, null)
-                }
+                if (changed) PersonalDictManager.applyCustomPhrases(ctx, null)
             }.onFailure { Log.w(TAG, "sync custom_phrase failed", it) }
         }
     }
 
     // ---- 磁盘持久化 ----
 
+    private val pendingFile: File get() = File(file.parentFile, "${file.name}.tmp")
+
     private fun loadFromDisk(): QuickPhraseState {
-        if (!file.isFile) return QuickPhraseState()
-        return runCatching { decodeJson(file.readText(Charsets.UTF_8)) }.getOrNull() ?: QuickPhraseState()
+        if (!file.isFile) {
+            // 以前的写法在换名失败时先删掉正式文件再换：那时内容只剩在 .tmp 里。
+            return pendingFile.takeIf { it.isFile }
+                ?.let { runCatching { decodeJson(it.readText(Charsets.UTF_8)) }.getOrNull() }
+                ?: QuickPhraseState()
+        }
+        val raw = runCatching { file.readText(Charsets.UTF_8) }
+        raw.getOrNull()?.let { text -> decodeJson(text)?.let { return it } }
+        // 读不出来或格式坏了：原样留一份，免得下一次保存拿空表把用户的常用语盖掉。只留第一次坏掉的那份。
+        runCatching { Log.e(TAG, "quick phrases unreadable, kept a copy", raw.exceptionOrNull()) }
+        runCatching {
+            val kept = File(file.parentFile, "${file.name}.bad")
+            if (!kept.exists()) file.copyTo(kept)
+        }
+        return QuickPhraseState()
     }
 
     private fun persistLocked(next: QuickPhraseState) {
         _state.value = next
         runCatching {
             file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, "${file.name}.tmp")
-            tmp.writeText(encodeJson(next), Charsets.UTF_8)
-            if (!tmp.renameTo(file)) {
-                file.delete()
-                if (!tmp.renameTo(file)) error("rename failed")
+            val pending = pendingFile
+            try {
+                // 先写盘再换名：断电时留下的是旧的或新的一整份，不是半截或空文件。
+                pending.outputStream().use { stream ->
+                    stream.write(encodeJson(next).toByteArray(Charsets.UTF_8))
+                    stream.fd.sync()
+                }
+                java.nio.file.Files.move(pending.toPath(), file.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                pending.delete()
             }
         }.onFailure { Log.e(TAG, "persist quick phrases failed", it) }
     }

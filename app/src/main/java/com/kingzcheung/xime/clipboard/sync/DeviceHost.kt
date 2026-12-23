@@ -74,6 +74,7 @@ object DeviceHost {
     private const val MAX_BODY = 72 * 1024
     private const val MAX_TEXT = 65536
     private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
+    private const val MAX_LARGE_BODIES = 2
     private const val MAX_CACHED_BLOBS = 4
     private const val IMAGE_CAP_HEADER = "x-cyime-clip-caps"
     private const val IMAGE_CAP_VALUE = "image-v1"
@@ -98,6 +99,7 @@ object DeviceHost {
     private val blobLock = Any()
     private val imageBlobs = LinkedHashMap<String, ByteArray>(8, 0.75f, true)
     private var pendingBlob: PendingBlob? = null
+    private val largeBodies = java.util.concurrent.atomic.AtomicInteger()
     @Volatile private var localCachedImage: Pair<Long, ClipboardProfile>? = null
     @Volatile private var server: ServerSocket? = null
     @Volatile private var acceptor: Job? = null
@@ -459,15 +461,26 @@ object DeviceHost {
             line.indexOf(':').takeIf { it > 0 }?.let { line.substring(0, it).trim().lowercase() to line.substring(it + 1).trim() }
         }.toMap()
         val length = headers["content-length"]?.toIntOrNull() ?: 0
-        val maxAllowed = if (parts[1].startsWith("/api/clipboard/blob/")) MAX_IMAGE_BYTES else MAX_BODY
+        // 只有已配对设备送图片才收大的正文，而且同时最多收两份：先看凭证再开内存。
+        val imageUpload = parts[0] == "PUT" && parts[1].startsWith("/api/clipboard/blob/") &&
+            authorize(headers["authorization"]) != null
+        val maxAllowed = if (imageUpload) MAX_IMAGE_BYTES else MAX_BODY
         if (length !in 0..maxAllowed) { write(output, Response(413)); return }
-        val body = ByteArray(length).also { buffer ->
-            var read = 0
-            while (read < length) { val n = input.read(buffer, read, length - read); if (n < 0) return; read += n }
+        val large = length > MAX_BODY
+        if (large && largeBodies.incrementAndGet() > MAX_LARGE_BODIES) {
+            largeBodies.decrementAndGet(); write(output, Response(503)); return
         }
-        val remote = remoteAddr?.hostAddress.orEmpty()
-        val response = runCatching { route(parts[0], parts[1], headers, body, remote, remoteAddr, localAddr) }.getOrElse { Response(400) }
-        write(output, response)
+        try {
+            val body = ByteArray(length).also { buffer ->
+                var read = 0
+                while (read < length) { val n = input.read(buffer, read, length - read); if (n < 0) return; read += n }
+            }
+            val remote = remoteAddr?.hostAddress.orEmpty()
+            val response = runCatching { route(parts[0], parts[1], headers, body, remote, remoteAddr, localAddr) }.getOrElse { Response(400) }
+            write(output, response)
+        } finally {
+            if (large) largeBodies.decrementAndGet()
+        }
     }
 
     private fun readHead(input: InputStream): String? {
