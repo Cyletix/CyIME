@@ -551,22 +551,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (x.sentence.text() != y.sentence.text()) return x.sentence.text() < y.sentence.text();
       return x.sentence.code() < y.sentence.code();
     });
-    // When pause reranking replaces the sentence that led while typing (paths[0]), keep that displaced
-    // pre-pause #1 right behind the new winner so it never flashes and vanishes from the candidate bar
-    // (2026-12-23: T9 946585426583 showed 音律联觉 at #1 while typing, then pause rerank promoted
-    // 辛苦坚决 and far_behind dropped 音律联觉 completely).
-    if (rerank_displaced && order.size() > 1 && order.front().first != 0) {
-      auto it = std::find_if(order.begin() + 1, order.end(),
-                             [](const std::pair<size_t, double>& item) { return item.first == 0; });
-      if (it != order.end()) {
-        auto kept_prev = *it;
-        if (order.size() > 2 && it != order.begin() + 1) {
-          kept_prev.second = std::min(order.front().second - 5e-4, std::max(kept_prev.second, order[1].second + 1e-4));
-        }
-        order.erase(it);
-        order.insert(order.begin() + 1, kept_prev);
-      }
-    }
     // The letter layouts choose among the sentences later (T9RescoreSentences) and take only the first of these.
     if (searching && !o.t9_joint_)
       std::stable_partition(order.begin(), order.end(), [&](const auto& item) { return paths[item.first].searched; });
@@ -638,6 +622,26 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       const auto characters = std::max<std::ptrdiff_t>(1, utf8::unchecked::distance(text.begin(), text.end()));
       return gap > o.t9_display_sentence_margin_ * static_cast<double>(characters);
     };
+    // When pause reranking replaces the sentence that led while typing (paths[0]), that sentence stays in the
+    // menu, past the limits below, so what was first a moment ago does not vanish (2026-12-23: 946585426583 showed
+    // 音律联觉 first while typing, the pause put 辛苦坚决 first and the margin dropped 音律联觉). It goes right
+    // behind the new first sentence, unless the second sentence the models agree on is listed there (near enough
+    // and the input long enough): then behind that one. Put second always, it took the place of the wanted second
+    // sentence in 12 of 650 chat sentences and was the wanted one itself in 3 (host replay, first choices equal).
+    if (rerank_displaced && demoted == order.size() && order.size() > 2 && order.front().first != 0) {
+      auto it = std::find_if(order.begin() + 1, order.end(),
+                             [](const std::pair<size_t, double>& item) { return item.first == 0; });
+      if (it != order.end() && it != order.begin() + 1) {
+        const bool second_listed = o.t9_display_sentences_ != 1 && total >= o.t9_more_sentences_min_keys_ &&
+                                   !far_behind(order[1].first);
+        auto kept = *it;
+        order.erase(it);
+        const size_t place = second_listed ? 2 : 1;
+        const double below = place < order.size() ? order[place].second + 1e-4 : kept.second;
+        kept.second = std::min(order[place - 1].second - 5e-4, std::max(kept.second, below));
+        order.insert(order.begin() + place, kept);
+      }
+    }
     set<string> displayed;
 #ifndef T9_ALGO_ONLY_BUILD
     // Sentences the user deleted (long press) are skipped here, so the next best one takes the slot.
