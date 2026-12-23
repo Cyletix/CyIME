@@ -929,7 +929,7 @@ class MixedTranslator : public Translator {
       if (std::any_of(readings.begin(), readings.end(), [&](const auto& r) { return r.text == text; })) continue;
       auto phrase = As<Phrase>(Candidate::GetGenuineCandidate(c));
       readings.push_back({text, phrase && phrase->spelt_in_full(),
-                          c->preedit().empty() ? raw_piece : c->preedit(), ExtractWholeSpans(Model(), c)});
+                          c->preedit().empty() ? raw_piece : c->preedit(), ExtractWholeSpans(model_.get(), c)});
     }
     return readings.empty() ? nullptr : &readings;
   }
