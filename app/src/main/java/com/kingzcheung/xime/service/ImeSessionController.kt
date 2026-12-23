@@ -67,6 +67,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
      * 连着几次打完马上按空格，14 键的长句停多久都只剩没整理的首选，要过五分钟才恢复（模拟器 51200461461 等三次）。
      */
     private val spacePause = OmissionPause()
+    /** 只按前文重挑首选的那一步，空格等着的也单独记：键盘刚打开、模型还没热时按两次空格，不该让停顿时的重挑停五分钟。 */
+    private val wordSpacePause = OmissionPause()
     /** 空格最近一次按下的时刻（松开也不清）。 */
     private var lastSpaceAt = -SPACE_HOLD_MS
     /** 旧帧归属随显示调用传入；编码回显已不再借用旧帧，见 [com.kingzcheung.xime.rime.t9RawPreedit]。 */
@@ -137,8 +139,12 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             if (picked && service.inputCommands.hasPendingCommands) kotlinx.coroutines.delay(omissionPause.delayMs())
             if (service.uiState.value.inputSessionId != waiting.session ||
                 !state.hasSameSelectionSource(service.candidateState.value) || service.inputCommands.hasPendingCommands ||
-                !withinBudget(waiting, android.os.SystemClock.uptimeMillis(), forSpace))
+                !withinBudget(waiting, android.os.SystemClock.uptimeMillis(), forSpace)) {
+                // 空格按下时顶替了等着的停顿整理，自己又没做成（长按空格移光标，或正赶上别的键）：排回去，不然这一句没人整理。
+                // 后面的键换了候选，或者空格上了屏，[scheduleOmission] 会取消它。
+                if (forSpace && unrefined === waiting) launchOmission(waiting, omissionPause.delayMs())
                 return@launch
+            }
             if (unrefined === waiting) unrefined = null
             var elapsedMs = -1L
             var waitedMs = 0L
@@ -163,7 +169,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     }
 
     private fun pauseOf(waiting: Unrefined, forSpace: Boolean) =
-        if (waiting.wordsOnly) wordPause else if (forSpace) spacePause else omissionPause
+        if (waiting.wordsOnly) (if (forSpace) wordSpacePause else wordPause) else if (forSpace) spacePause else omissionPause
     private fun withinBudget(waiting: Unrefined, now: Long, forSpace: Boolean) =
         pauseOf(waiting, forSpace).withinBudget(waiting.state.inputText.length, now)
 

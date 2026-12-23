@@ -23,6 +23,7 @@ import com.kingzcheung.xime.settings.SchemaManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -202,12 +203,20 @@ class SpaceAfterTypingImeTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** 改过的上限改回去：输入法服务一直活着，不改回去后面的测试会跟着顺序变。 */
+    private var restoreBudget: (() -> Unit)? = null
+
+    @After fun restoreSpaceBudget() { restoreBudget?.invoke(); restoreBudget = null }
+
     /** 空格最多等多久算慢（见 ImeSessionController.spacePause）。 */
     private fun spaceBudget(millis: Long) {
         val controller = service.sessionController
-        controller.javaClass.getDeclaredField("spacePause").apply { isAccessible = true }
-            .set(controller, OmissionPause(budgetMs = millis))
-        controller.javaClass.getDeclaredField("t9SpaceWaitMs").apply { isAccessible = true }.setLong(controller, millis)
+        val pause = controller.javaClass.getDeclaredField("spacePause").apply { isAccessible = true }
+        val wait = controller.javaClass.getDeclaredField("t9SpaceWaitMs").apply { isAccessible = true }
+        val before = pause.get(controller) to wait.getLong(controller)
+        if (restoreBudget == null) restoreBudget = { pause.set(controller, before.first); wait.setLong(controller, before.second) }
+        pause.set(controller, OmissionPause(budgetMs = millis))
+        wait.setLong(controller, millis)
     }
 
     /** 慢手机：连着几次打完马上按空格都等久了，以后按空格不再等；停下来看候选时照旧整理。 */
