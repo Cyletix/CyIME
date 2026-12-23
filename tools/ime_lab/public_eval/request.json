@@ -2,18 +2,18 @@
  "half": "final",
  "every": 2,
  "shards": 6,
- "list": 15,
- "schemas": "t9_pinyin,pinyin_14jian",
+ "list": 10,
+ "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
-   "tag": "dev34",
-   "ref": "425457e1fd083318d75afe5d6fa89f3c023c56d2",
+   "tag": "old",
+   "ref": "08e7426e01d859fb3a1025b317dbe6960f6643b7",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "new34",
+   "tag": "next",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
