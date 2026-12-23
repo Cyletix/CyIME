@@ -214,7 +214,7 @@ class SpaceAfterTypingImeTest {
 
     /** 选好前半句以后，剩下的部分也接着选好的字整理，而且不等打字的停顿。 */
     @Test fun theRestAfterAPickIsRefinedToo(): Unit = withKeyboard { context ->
-        val full = java.io.File(context.filesDir, "rime/t9_ngram.lm").exists()
+        val full = java.io.File(context.filesDir, "rime/t9_ngram.lm").length() > 100_000_000L
         val failures = ArrayList<String>()
         var picked = 0; var changed = 0
         for ((schema, inputs) in picks) {

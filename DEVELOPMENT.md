@@ -50,7 +50,7 @@
   和「把选的字上屏、再重新打剩下的」一样准（70、67、67），这一步能做的已经做满。`tune` 半 1543 句结论相同。
 - 代码：`librime-t9/src/text_before.h`（选好的字算进前文），`candidate_policy.cc` 的 `RefineOmission`、`RefineWordChoice`、`PhraseContext`，`ImeSessionController.scheduleOmission`。漏键、打反的补查仍只对没选过词的整串做。
 - 量法：`tools/ime_lab/public_eval/FixupProbe.java`（参数同 SentenceEvalProbe）和 `fixup.py`。
-- 查过：独立审查 6 条改了 5 条（剩一个词的长句被跳过、繁体、逐键按前文选词没跟上等）；引擎小测试加了 `text_before_test`；模拟器里真的点候选，5 句都整理成对的，从点下去到换好约 0.1–0.3 秒（51192264155）。学习门禁公开那一半过。
+- 查过：独立审查 6 条改了 5 条（剩一个词的长句被跳过、繁体、逐键按前文选词没跟上等）；引擎小测试加了 `text_before_test`；模拟器里真的点候选，5 句都整理成对的，从点下去到换好约 0.1–0.3 秒（51192264155、51200461461）。学习门禁公开那一半过。
 - **没做**：停顿整理的耗时预算按整串长度记，慢手机上长句连续超时后，选完剩下的短句也会跟着停几分钟。
 - 排序源码和引擎补丁变了，**学习门禁本人记录那一半要作者在本机跑**。未真机。
 - 真机试法：26 键打 canguanzhoubianyounaxiejingdiana，首选多半是「参观周边……」，点「餐馆」，后面应是「周边有哪些景点啊」。
