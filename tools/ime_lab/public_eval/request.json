@@ -3,7 +3,7 @@
  "every": 2,
  "shards": 8,
  "list": 8,
- "cases": "context-cases.tsv",
+ "cases": "dialog-cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "runs": [
   {
@@ -11,6 +11,9 @@
    "ref": "9962cd08914c31348a6ef5d60eea4f67b31a2f40",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "context.previous": "true"
    }
   },
   {
@@ -18,6 +21,9 @@
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "context.previous": "true"
    }
   },
   {
@@ -28,21 +34,33 @@
    },
    "env": {
     "CYIME_CONTEXT_HOPE": "1000"
+   },
+   "java": {
+    "context.previous": "true"
    }
   },
   {
    "tag": "now17",
-   "ref": "9962cd08914c31348a6ef5d60eea4f67b31a2f40"
+   "ref": "9962cd08914c31348a6ef5d60eea4f67b31a2f40",
+   "java": {
+    "context.previous": "true"
+   }
   },
   {
    "tag": "new17",
-   "ref": "HEAD"
+   "ref": "HEAD",
+   "java": {
+    "context.previous": "true"
+   }
   },
   {
    "tag": "half17",
    "ref": "HEAD",
    "env": {
     "CYIME_CONTEXT_SHARE": "0.5"
+   },
+   "java": {
+    "context.previous": "true"
    }
   },
   {
@@ -50,6 +68,9 @@
    "ref": "HEAD",
    "env": {
     "CYIME_CONTEXT_SHARE": "0.3"
+   },
+   "java": {
+    "context.previous": "true"
    }
   }
  ]
