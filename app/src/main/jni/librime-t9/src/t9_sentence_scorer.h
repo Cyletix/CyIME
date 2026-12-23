@@ -10,9 +10,6 @@ inline bool T9UsesKvScorer(const std::string& model) {
 }
 // Fast cached file-existence check (<50 ns after first lookup; auto-invalidates on model reload).
 bool T9SentenceModelAvailable(const std::string& model);
-// The Han characters right before the composition, with the "\x1e" mark of known context kept: the context of the
-// sentence model as it was read before 2026-12-23 (nine keys still read it so, see ExtractTrailingHanContext).
-std::string T9TrailingHanContext(const std::string& raw);
 // Ends the context of an empty text box that the app filled with the message the keyboard committed there just
 // before (PreviousMessage.kt). A mark, so the user dictionary's places (learned_context.h), the word model's first
 // word (T9DecodeJoint) and the menu's word choice (ChooseWord) read the start of a sentence, as for an empty box;

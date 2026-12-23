@@ -460,12 +460,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                          T9SentenceModelAvailable(o.t9_sentence_model_);
   const bool searching = searchable && T9BeginSentenceSearch(o.t9_sentence_model_, total);
   bool search_failed = false;  // cut short: what follows goes on as if there had been none
-  // Nine keys read the context up to the first character that is not Han; the letter layouts read on over the
-  // punctuation before it (t9_sentence_scorer.cc, ExtractTrailingHanContext).
-  const string given = ((kv || searching) && o.t9_sentence_use_context_)
+  const string kv_ctx = ((kv || searching) && o.t9_sentence_use_context_)
       ? (!o.t9_left_context_.empty() ? o.t9_left_context_ : preceding)
       : string();
-  const string kv_ctx = is_numeric_input(input) ? T9TrailingHanContext(given) : given;
   // Rebuild native objects with this query's syllabifier/spans. Neither Menu
   // indices nor mutable Phrase entries from a previous query are reused.
   auto restore = [&](const vector<T9Path>& paths) {

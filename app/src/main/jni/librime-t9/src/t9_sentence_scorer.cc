@@ -13,7 +13,6 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
-#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -45,21 +44,35 @@ size_t PreviousMessageChars() {
   static const int chars = [] { const char* v = std::getenv("CYIME_PREVIOUS_CHARS"); return v ? std::atoi(v) : 0; }();
   return chars > 0 && chars <= 64 ? static_cast<size_t>(chars) : 32;
 }
-// CYIME_CONTEXT_MIX=0.5 or 0.5,sum: a clause that begins anew (after a mark, or in an empty box after a message) is read
-// twice, after that text and as a beginning; the share of the first reading, of the logarithms or (sum) of the chances; last: finished sentences
-// only, the beginnings of a search (T9ScoreBeginnings) are read after the text alone.
-struct ContextMix { double share = 1; bool sum = false, last = false; };
-ContextMix MixOfReadings() {
-  static const ContextMix mix = [] {
-    ContextMix m;
-    if (const char* v = std::getenv("CYIME_CONTEXT_MIX")) { m.share = std::atof(v); m.sum = std::strstr(v, "sum") != nullptr; m.last = std::strstr(v, "last") != nullptr; }
-    return m;
-  }();
-  return mix;
-}
 #else
 bool ContextStopsAtPunctuation() { return false; }
 size_t PreviousMessageChars() { return 32; }
+#endif
+
+// How much of a sentence's score is its reading after the text before it; the rest is its reading as a beginning. After a
+// comma or a message sent the model takes both for one run of characters (its vocabulary has no punctuation): it knows
+// better what is meant, and takes the sentence for the rest of the one before (「…玩，」 吃完饭 → 吃晚饭). Read both ways the
+// second goes and most of the first stays. Share of the first reading, `tune` half of the public dialogues, host engine,
+// 34 MB model, first choice right (2026-12-23):
+//   after a comma, 5772 clauses: nine keys none 4543, 0.3 4645, 0.5 4685, 0.7 4692, all 4656; 14 keys 4644, 4709, 4727,
+//   4759, 4733; full pinyin 4962, 5029, 5049, 5054, 5020;
+//   after the previous message, 8536: nine keys none 5527, 0.5 5734, 0.7 5758, all 5719, and with the message of another
+//   chat 0.5 5409, 0.7 5347, all 5165. That happens, so the message counts for less.
+constexpr double kAfterMark = 0.7, kAfterMessage = 0.5;
+// ln: a sentence this far behind in the first reading is not read a second time.
+constexpr double kNoHope = 6.0;
+
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons only. CYIME_CONTEXT_SHARE=1: one reading, as before; CYIME_CONTEXT_HOPE: kNoHope.
+double Setting(const char* name, double usual) { const char* v = std::getenv(name); return v ? std::atof(v) : usual; }
+double ShareAfter(bool message) {
+  static const double share = Setting("CYIME_CONTEXT_SHARE", -1);
+  return share >= 0 ? share : message ? kAfterMessage : kAfterMark;
+}
+double NoHope() { static const double hope = Setting("CYIME_CONTEXT_HOPE", kNoHope); return hope; }
+#else
+double ShareAfter(bool message) { return message ? kAfterMessage : kAfterMark; }
+double NoHope() { return kNoHope; }
 #endif
 
 // The composition goes on right after a Han character: the same clause.
@@ -74,8 +87,8 @@ bool GoesOn(const std::string& raw) {
 // was trained on runs of Han characters); a line break ends it (the line above is another message). Until
 // 2026-12-23 it stopped at the first character that is not Han, so after 「好的，」 the clause had no context at all.
 // CrossWOZ clauses after a comma, 5986 (34 MB model, host engine): first choice right, 14 keys 4832 → 4925,
-// full pinyin 5111 → 5167, Xiaohe 5112 → 5168. Nine keys keep the old rule (T9TrailingHanContext at the caller):
-// with the 17 MB model they lost 4604 → 4545.
+// full pinyin 5111 → 5167, Xiaohe 5112 → 5168. Nine keys gained nothing from it (301 better, 289 worse) until such a
+// sentence was read both ways (kAfterMark above).
 std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars = 16) {
   if (raw.empty()) return {};
   const std::string text = (raw[0] == '\x1e') ? raw.substr(1) : raw;
@@ -186,7 +199,7 @@ struct SentenceScorer {
   }
 
   std::vector<double> ScoreOwn(const std::string& left_context, const std::vector<std::string>& texts,
-                               int min_characters, bool beginnings = false) {
+                               int min_characters) {
     const auto context = Tokens(ExtractTrailingHanContext(left_context, 16));
     std::vector<std::vector<int32_t>> tokens;
     for (const auto& text : texts) {
@@ -194,18 +207,28 @@ struct SentenceScorer {
       const size_t count = tokens.back().size();
       if (count < static_cast<size_t>(std::max(1, min_characters)) || count > 36 || context.size() + count >= 126) tokens.back().clear();
     }
-    auto scores = own->Score(context, tokens);
-#if defined(CYIME_T9_WORK_COUNTERS)
-    const auto mix = MixOfReadings();
-    if (!context.empty() && mix.share < 1 && !(beginnings && mix.last) && !GoesOn(left_context)) {
-      const auto anew = own->Score({}, tokens);
-      for (size_t i = 0; i < scores.size(); ++i) {
-        if (!mix.sum) { scores[i] = mix.share * scores[i] + (1 - mix.share) * anew[i]; continue; }
-        const double x = scores[i] + std::log(mix.share), y = anew[i] + std::log(1 - mix.share), top = std::max(x, y);
-        scores[i] = top + std::log(std::exp(x - top) + std::exp(y - top));
-      }
-    }
-#endif
+    return own->Score(context, tokens);
+  }
+
+  // Whole sentences: read after `left_context`, and where a clause begins anew also without it (kAfterMark). Not the
+  // beginnings of a search (T9ScoreBeginnings): there are many, and they are only for finding the sentences.
+  std::vector<double> ScoreSentences(const std::string& left_context, const std::vector<std::string>& texts,
+                                     int min_characters = 4) {
+    auto scores = ScoreKv(left_context, texts, min_characters);
+    if (left_context.empty() || GoesOn(left_context) || ExtractTrailingHanContext(left_context, 16).empty()) return scores;
+    const double share = ShareAfter(left_context.back() == kPreviousMessageEnd);
+    size_t best = scores.size();
+    for (size_t i = 0; i < scores.size(); ++i)
+      if (std::isfinite(scores[i]) && (best == scores.size() || scores[i] > scores[best])) best = i;
+    if (share >= 1 || best == scores.size()) return scores;
+    auto near = texts;
+    for (size_t i = 0; i < scores.size(); ++i)
+      if (!(scores[i] >= scores[best] - NoHope())) near[i].clear();
+    const auto anew = ScoreKv(std::string(), near, min_characters);
+    // One not read again moves as the best one does.
+    const double moved = anew[best] - scores[best];
+    for (size_t i = 0; i < scores.size(); ++i)
+      scores[i] += (1 - share) * (std::isfinite(anew[i]) ? anew[i] - scores[i] : moved);
     return scores;
   }
 
@@ -544,7 +567,7 @@ class AsyncScorer {
         if (!s) {
           failed = true;
         } else if (s->kv) {
-          result = s->ScoreKv(context, texts);
+          result = s->ScoreSentences(context, texts);
         } else {
           for (const auto& text : texts) {
             { std::lock_guard<std::mutex> guard(mutex_);
@@ -594,35 +617,6 @@ bool T9SentenceModelAvailable(const std::string& model) {
   } catch (...) {
     return false;
   }
-}
-
-#if defined(CYIME_T9_WORK_COUNTERS)
-// Host comparisons only: CYIME_PREVIOUS_NINE=off gives nine keys no previous message.
-bool PreviousMessageForNineKeys() {
-  static const bool on = [] { const char* v = std::getenv("CYIME_PREVIOUS_NINE"); return !v || std::string(v) != "off"; }();
-  return on;
-}
-#else
-bool PreviousMessageForNineKeys() { return true; }
-#endif
-
-std::string T9TrailingHanContext(const std::string& raw) {
-  if (raw.empty()) return raw;
-  // The previous message of an empty text box (the app's PreviousMessage): read as on the letter layouts.
-  if (raw.back() == kPreviousMessageEnd) return PreviousMessageForNineKeys() ? raw : raw.substr(0, raw[0] == '\x1e');
-#if defined(CYIME_T9_WORK_COUNTERS)
-  // Host comparisons only: CYIME_CONTEXT_NINE=join reads on over the marks on nine keys too.
-  static const bool join = [] { const char* v = std::getenv("CYIME_CONTEXT_NINE"); return v && std::string(v) == "join"; }();
-  if (join) return raw;
-#endif
-  const size_t start = raw[0] == '\x1e' ? 1 : 0;
-  auto run = raw.end();
-  while (run != raw.begin() + start) {
-    auto at = run;
-    if (!IsHanCode(utf8::prior(at, raw.begin() + start))) break;
-    run = at;
-  }
-  return raw.substr(0, start) + std::string(run, raw.end());
 }
 
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
@@ -711,7 +705,7 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
     std::lock_guard<std::mutex> infer_lock(holder.infer_mutex);
     auto* s = holder.Ensure(resolved, revision);
     if (!s || !s->kv) return false;
-    *scores = s->ScoreKv(left_context, texts, min_characters);
+    *scores = s->ScoreSentences(left_context, texts, min_characters);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sync sentence scoring unavailable: " << error.what();
@@ -748,7 +742,7 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
     std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
     auto* s = SearchScorer(model);
     if (!s) return false;
-    *scores = s->ScoreOwn(left_context, texts, 1, true);
+    *scores = s->ScoreOwn(left_context, texts, 1);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
