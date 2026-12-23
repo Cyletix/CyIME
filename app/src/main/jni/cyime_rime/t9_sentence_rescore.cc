@@ -911,6 +911,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     }
     // What the engine gives the sentence that leads before the corrections are weighed, the neural part left out.
     double lead_engine = near_choice && near_score > chosen_score ? near_score : chosen_score;
+    // The sentences the sentence model read besides the one that leads, by both models together, best first: what each is
+    // worth over the one that led before it was asked (`read_lead`, worth 0 here).
+    vector<std::pair<double, an<Sentence>>> read_next;
+    an<Sentence> read_lead;
     auto kv_ok = [&](const an<Sentence>& s) {
       if (!s || s->fuzzy_spelling()) return false;
       const auto nchars = utf8::distance(s->text().begin(), s->text().end());
@@ -989,6 +993,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                                   kv_opts->weight * (neural[j] - neural[0]);
               if (gain > best_gain && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram)) { best_gain = gain; win = j; }
             }
+            read_lead = incumbent;
+            for (size_t j = 0; j < cands.size(); ++j)
+              if (j != win && std::isfinite(neural[j]) && (!j || T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram)))
+                read_next.emplace_back(cands[j].eng_score - cands[0].eng_score + kv_opts->weight * (neural[j] - neural[0]),
+                                       cands[j].sent);
+            std::stable_sort(read_next.begin(), read_next.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
             if (win > 0) {
               // Promote KV winner into near_choice slot so existing incumbent remains runner-up behind it!
               near_choice = cands[win].sent;
@@ -1392,11 +1402,28 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       }
     }
     if (near_choice && near_score > chosen_score) {
+      // Behind it: the sentence that led before the sentence model was asked (what was first a moment ago does not vanish),
+      // and one more. That one was the typed choice of Rime's n-best, made of the first words of each stretch, whatever
+      // the models thought of it; where both models read the sentences it is now the one they put next, and it stands
+      // before the one that led when they prefer it (as nine keys, t9_joint_decoder.cc).
+      an<Sentence> next = chosen;
+      bool next_first = false;
+      if (read_lead && read_lead->text() != chosen->text() && kv_ok(chosen)) {
+        for (const auto& item : read_next) {
+          const string& text = item.second->text();
+          if (text == near_choice->text() || (typed_led && text == typed_led->text()) || (near_led && text == near_led->text())) continue;
+          next = item.second;
+          next_first = item.first > 0;
+          break;
+        }
+      }
       sentences->clear();
       sentences->push_back(near_choice);
       if (typed_led) sentences->push_back(typed_led);
-      if (near_led) sentences->push_back(near_led);
-      sentences->push_back(chosen);
+      if (near_led && !next_first) sentences->push_back(near_led);
+      // The reranker may put `chosen` itself back first: listed twice it took a place of t9/menu_sentences.
+      if (next->text() != near_choice->text()) sentences->push_back(next);
+      if (near_led && next_first) sentences->push_back(near_led);
       if (fuzzy_choice && fuzzy_choice->text() != chosen->text() && fuzzy_choice->text() != near_choice->text())
         sentences->push_back(fuzzy_choice);
       if (kept_fix && kept_fix->text() != chosen->text() && kept_fix->text() != near_choice->text())
