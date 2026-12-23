@@ -2,73 +2,54 @@
  "half": "tune",
  "every": 2,
  "shards": 8,
- "list": 6,
+ "list": 8,
  "cases": "context-cases.tsv",
- "dump": true,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "runs": [
   {
-   "tag": "stop",
-   "ref": "HEAD",
+   "tag": "now34",
+   "ref": "9962cd08914c31348a6ef5d60eea4f67b31a2f40",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_CONTEXT_MODE": "stop"
    }
   },
   {
-   "tag": "join",
+   "tag": "new34",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_CONTEXT_NINE": "join"
    }
   },
   {
-   "tag": "mix3",
+   "tag": "all34",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "env": {
-    "CYIME_CONTEXT_NINE": "join",
-    "CYIME_CONTEXT_MIX": "0.3"
+    "CYIME_CONTEXT_HOPE": "1000"
    }
   },
   {
-   "tag": "mix5",
+   "tag": "now17",
+   "ref": "9962cd08914c31348a6ef5d60eea4f67b31a2f40"
+  },
+  {
+   "tag": "new17",
+   "ref": "HEAD"
+  },
+  {
+   "tag": "half17",
    "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
    "env": {
-    "CYIME_CONTEXT_NINE": "join",
-    "CYIME_CONTEXT_MIX": "0.5"
+    "CYIME_CONTEXT_SHARE": "0.5"
    }
   },
   {
-   "tag": "mix7",
+   "tag": "third17",
    "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
    "env": {
-    "CYIME_CONTEXT_NINE": "join",
-    "CYIME_CONTEXT_MIX": "0.7"
-   }
-  },
-  {
-   "tag": "sum5",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_CONTEXT_NINE": "join",
-    "CYIME_CONTEXT_MIX": "0.5,sum"
+    "CYIME_CONTEXT_SHARE": "0.3"
    }
   }
  ]
