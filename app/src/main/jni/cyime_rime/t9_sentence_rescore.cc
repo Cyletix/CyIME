@@ -542,12 +542,15 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             // Only what the user typed: a dictionary word the model lacks is weighed by a rough rule
             // (kDictionaryToModel), and shared it put rare words over sentences a new install has right
             // (我要和我姐去住宿 lost to 截污治污).
+            // Two to eight characters: one character has its own path in the text's splits, and score_text reads
+            // no word longer than eight, so a longer whole would only cost the sentence its kept prefix states.
             if (!(word.commit_count > 0 || word.evidence > 0)) continue;
+            if (word.commit_count <= 0 && word.weight < -13.5) continue;
+            const auto chars = utf8::distance(word.text.begin(), word.text.end());
+            if (chars < 2 || chars > 8) continue;
             const bool has_latin = std::any_of(word.text.begin(), word.text.end(),
                                                [](char ch) { return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'); });
-            if (!has_latin) {
-              if (utf8::distance(word.text.begin(), word.text.end()) < 2 || word_id(word.text) != ::T9NgramModel::kUnseen) continue;
-            }
+            if (!has_latin && word_id(word.text) != ::T9NgramModel::kUnseen) continue;
             auto at = shared_wholes.emplace(word.text, word.weight).first;
             at->second = std::max(at->second, word.weight);
           }
