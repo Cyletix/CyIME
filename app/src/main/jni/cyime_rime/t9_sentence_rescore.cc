@@ -448,11 +448,6 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   auto corrected = [&](const an<Sentence>& sentence) {
     return q.enable_correction && q.IsCorrection(sentence->code(), sentence->end() - q.start);
   };
-  // What a search read (t9/search_lines) serves the scores asked for here and is given back at the end.
-  struct SearchEnd {
-    bool any;
-    ~SearchEnd() { if (any) T9EndSentenceSearch(); }
-  } search_end{!T9SearchedSentences().sentences.empty()};
   an<Sentence> chosen = sentences->front();
   auto needs_fuzzy = [&](const an<Sentence>& sentence) {
     return !ReadsWithoutFuzzy(q.syllables, sentence->code(), 0, sentence->start() - q.start, sentence->end() - q.start);

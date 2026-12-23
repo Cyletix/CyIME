@@ -32,6 +32,9 @@ class InputCommandQueue(
     private val jobs = Channel<Entry>(Channel.UNLIMITED)
     private val pending = java.util.concurrent.atomic.AtomicInteger()
     val hasPendingCommands: Boolean get() = pending.get() != 0
+    @Volatile private var pendingSince = 0L
+    /** 从空着到现在一直有动作没做完，有多久了；空着是 null。 */
+    val pendingForMillis: Long? get() = if (hasPendingCommands) (nanoTime() - pendingSince) / 1_000_000 else null
 
     private suspend fun <T> measured(enqueued: Long, kind: String, meter: LongArray, block: suspend () -> T): T {
         val started = nanoTime()
@@ -91,7 +94,7 @@ class InputCommandQueue(
     }
 
     private fun enqueue(turn: CompletableDeferred<Unit>, job: Job, kind: String) {
-        pending.incrementAndGet()
+        if (pending.getAndIncrement() == 0) pendingSince = nanoTime()
         runCatching { onQueued(kind) }
         job.invokeOnCompletion { pending.decrementAndGet() }
         if (!jobs.trySend(Entry(turn, job)).isSuccess) job.cancel()

@@ -455,9 +455,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       : o.t9_result_budget_;
   // t9/search_lines: after a pause the word model and the sentence model look for the sentence together (below).
   // Four syllables take eight keys or so; shorter input is left to the word model, as the sentence model leaves it.
-  const bool searching = o.t9_search_lines_ > 0 && T9RefiningSentences() && o.t9_ngram_ && total >= 8 &&
+  const bool searchable = o.t9_search_lines_ > 0 && T9RefiningSentences() && o.t9_ngram_ && total >= 8 &&
                          total == input.size() && T9UsesKvScorer(o.t9_sentence_model_) &&
                          T9SentenceModelAvailable(o.t9_sentence_model_);
+  const bool searching = searchable && T9BeginSentenceSearch(o.t9_sentence_model_, total);
+  bool search_failed = false;  // cut short: what follows goes on as if there had been none
   // Nine keys read the context up to the first character that is not Han; the letter layouts read on over the
   // punctuation before it (t9_sentence_scorer.cc, ExtractTrailingHanContext).
   const string given = ((kv || searching) && o.t9_sentence_use_context_)
@@ -492,7 +494,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // The sentences found together were not among those the scores were asked for while keys arrived: read here, what
     // is left of them to read.
     const bool ready = o.t9_joint_ &&
-        (searching ? T9ScoreSentencesSync(o.t9_sentence_model_, kv_ctx, texts, &neural)
+        (searching && !search_failed ? T9ScoreSentencesSync(o.t9_sentence_model_, kv_ctx, texts, &neural)
                    : T9RequestSentenceScores(o.t9_sentence_model_, kv_ctx, texts, &neural));
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
@@ -789,6 +791,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     if (const auto* paths = slip_sentences ? nullptr : cache->results.Find(cache_key)) {
       T9_WORK_COUNT(joint_cache_hits);
+      for (const auto& path : *paths) if (path.searched) searched.sentences.push_back(path.sentence.text());
       restore(*paths);
       return !sentences->empty();
     }
@@ -1139,7 +1142,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   // `search` (t9/search_lines): from the lines of `out` itself, each place weighed by the sentence model before its lines
   // are extended (every line into a place comes from an earlier one, so they are all there by then).
-  bool search_failed = false;
   // How much a sentence through each place loses at least, by the frequencies of its words alone.
   vector<double> detour;
   constexpr double kDetour = 7.0;       // places further off are left out
@@ -1515,7 +1517,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // word model, and the sentence model could only choose among them: a sentence best for the two together had often lost
   // its place halfway, to beginnings that only the word model prefers. Here both weigh every beginning. The lines keep
   // the word model's score alone, so that everything below compares them with the others as before; they only join.
-  if (searching && states.count(0) && !states.at(0).empty() && T9BeginSentenceSearch(o.t9_sentence_model_)) {
+  // The sentence model reads no sentence of more than 36 characters.
+  if (searching && states.count(0) && !states.at(0).empty() && states.count(total) && !states.at(total).empty() &&
+      states.at(total).front()->code.size() <= 36) {
     // Most places are worth nothing: the best sentence through them, each word by its frequency alone, is far behind
     // the best of all. One pass from each side finds that out, without the sentence model, which only has to read the
     // rest.
@@ -1556,7 +1560,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     extend(graph, together, false, 0, true);
     const auto last = together.find(total);
     if (!search_failed && last != together.end()) weigh_searched(last->second);
-    if (search_failed) T9EndSentenceSearch();
+    if (!search_failed) T9SentenceSearchDone();
     if (!search_failed && last != together.end()) {
       auto& finished = states[total];
       for (const auto& line : last->second) {
@@ -2193,8 +2197,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (paths.size() < effective_result_budget || line->searched) add_path(rank, line, false);
   for (const auto& [rank, line] : border_lines) add_path(rank, line, true);
   restore(paths);
-  // What the search read serves the scores above; the letter layouts ask for theirs in T9RescoreSentences.
-  if (searching && o.t9_joint_) T9EndSentenceSearch();
   // (A search that was cut short is not what these keys come to.)
   if (cache && !slip_sentences && !search_failed) {
     size_t bytes = paths.capacity() * sizeof(T9Path);

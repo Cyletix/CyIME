@@ -1923,6 +1923,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             key == "enter" -> "enter"
             key.length == 1 && key[0].isLetter() -> "letter"
             key.length == 1 && key[0].isDigit() -> "digit"
+            key.length == 1 -> "mark"
             else -> "key"
         }
         if (latencyKind == "letter" && hardwareEvent == null) KeyLatencyProbe.fired(service.uiState.value.inputProfile.layout.id)

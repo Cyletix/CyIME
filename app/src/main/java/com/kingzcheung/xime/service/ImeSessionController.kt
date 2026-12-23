@@ -133,7 +133,10 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                     elapsedMs = android.os.SystemClock.uptimeMillis() - started
                     // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；展开页读候选不走队列，另看。
                     // 都没有就是人停着在看，谁也没等。
-                    blocked = service.inputCommands.hasPendingCommands || service.expandedCandidatesLoading
+                    // 只算键真等了多久：人停着看候选时算的那一段谁也没等，键一来找整句就收手。
+                    val waitedMs = service.inputCommands.pendingForMillis
+                    blocked = waitedMs != null || service.expandedCandidatesLoading
+                    if (waitedMs != null && !service.expandedCandidatesLoading) elapsedMs = minOf(elapsedMs, waitedMs)
                 }
             }
             noteRefined(waiting, elapsedMs, changed, blocked)
@@ -149,9 +152,9 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private fun withinBudget(waiting: Unrefined, now: Long) =
         pauseOf(waiting).withinBudget(waiting.state.inputText.length, now)
 
-    private fun refine(waiting: Unrefined): Boolean =
+    private fun refine(waiting: Unrefined, awaited: Boolean = false): Boolean =
         if (waiting.wordsOnly) service.rimeEngine.refineWords(waiting.state.engineRevision)
-        else service.rimeEngine.refineOmission(waiting.state.engineRevision)
+        else service.rimeEngine.refineOmission(waiting.state.engineRevision, awaited)
 
     /** [blocked]：算完时有键排着等它（空格那一路本来就是空格在等，总是 true），见 [OmissionPause.onRefined]。 */
     private fun noteRefined(waiting: Unrefined, elapsedMs: Long, changed: Boolean, blocked: Boolean = true) {
@@ -255,7 +258,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             }
             if (waiting != null) {
                 val started = android.os.SystemClock.uptimeMillis()
-                val changed = refine(waiting)
+                val changed = refine(waiting, awaited = true)
                 val elapsedMs = android.os.SystemClock.uptimeMillis() - started
                 withContext(Dispatchers.Main) {
                     noteRefined(waiting, elapsedMs, changed)
@@ -285,7 +288,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             when (engine.t9RefinementState()) {
                 // 撤回过先算的键时，算好的可能是另一串数字的：这时没有改动，引擎已改要这一串的，接着等。
                 2 -> {
-                    val ranked = engine.refineQueuedT9Result(revision)
+                    val ranked = engine.refineQueuedT9Result(revision, awaited = true)
                     if (ranked != null) return ranked.engineRevision
                     if (engine.t9RefinementState() != 1) return revision
                 }
