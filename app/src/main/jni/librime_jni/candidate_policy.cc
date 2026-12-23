@@ -17,6 +17,7 @@
 #include <unordered_map>
 #include <utility>
 #include <utf8.h>
+#include <utf8_safe.h>
 #include <rime/candidate.h>
 #include <rime/config.h>
 #include <rime/context.h>
@@ -95,7 +96,7 @@ std::vector<std::string> HanCharacters(const std::string& text) {
   auto it = text.begin();
   while (it != text.end()) {
     const auto begin = it;
-    const auto cp = utf8::next(it, text.end());
+    const auto cp = SafeNext(it, text.end());
     if (!((cp >= 0x3400 && cp <= 0x9fff) || (cp >= 0x20000 && cp <= 0x323af)))
       return {};
     chars.emplace_back(begin, it);
@@ -743,7 +744,7 @@ class PolicyTranslation : public Translation {
           // HanCharacters() is empty for a text with letters, so the characters of S形 are counted here.
           size_t han = 0;
           for (auto it = p->text().begin(); it != p->text().end();) {
-            const auto cp = utf8::next(it, p->text().end());
+            const auto cp = SafeNext(it, p->text().end());
             han += (cp >= 0x3400 && cp <= 0x9fff) || (cp >= 0x20000 && cp <= 0x323af);
           }
           const double weight = p->weight() + kPartlyTyped * static_cast<double>(han);
