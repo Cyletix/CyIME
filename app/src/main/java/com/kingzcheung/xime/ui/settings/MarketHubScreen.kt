@@ -1679,6 +1679,7 @@ internal fun pluginCategoryIcon(pluginType: String): ImageVector = when (pluginT
     "emoji" -> Icons.Default.SentimentSatisfiedAlt
     "speech" -> Icons.Default.GraphicEq
     "prediction" -> Icons.Default.AutoAwesome
+    "candidate_provider" -> Icons.Default.CloudDownload
     "clipboard_sync" -> Icons.Default.Sync
     "tool" -> Icons.Default.AutoFixHigh
     else -> Icons.Default.Extension
@@ -1692,6 +1693,7 @@ internal fun pluginCategoryColors(pluginType: String): Pair<Color, Color> {
         "emoji" -> scheme.tertiaryContainer to scheme.onTertiaryContainer
         "speech" -> scheme.primaryContainer to scheme.onPrimaryContainer
         "prediction" -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        "candidate_provider" -> scheme.tertiaryContainer to scheme.onTertiaryContainer
         else -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
     }
 }
@@ -1700,6 +1702,7 @@ internal fun pluginCategoryLabel(pluginType: String): String = when (pluginType)
     "emoji" -> "表情"
     "speech" -> "语音转文本"
     "prediction" -> "智能预测"
+    "candidate_provider" -> "候选增强"
     "clipboard_sync" -> "剪贴板同步"
     "tool" -> "工具"
     else -> "其他"

@@ -1398,6 +1398,53 @@ public:
         return inspectSession(session_id_, limit);
     }
 
+    // 异步候选提供者的标准全拼：当前组合里拼音注释覆盖完整编码的首个候选（14 键/九键的键位要经引擎还原），
+    // 返回 {reading, input}。只在后台停顿后、有异步候选提供者插件时调用，不参与按键热路径。
+    std::vector<std::string> candidateReadingInfo() {
+        std::vector<std::string> out{"", ""};
+        if (!rime || !initialized_) return out;
+        auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
+        if (!session || !session->context()) return out;
+        auto* context = session->context();
+        const std::string input = context->input();
+        out[1] = input;
+        if (input.empty() || context->composition().empty()) return out;
+        auto menu = context->composition().back().menu;
+        if (!menu) return out;
+        constexpr size_t kScanLimit = 100;
+        menu->Prepare(kScanLimit);
+        const size_t count = std::min(menu->candidate_count(), kScanLimit);
+        for (size_t i = 0; i < count; ++i) {
+            auto c = menu->GetCandidateAt(i);
+            if (!c || c->start() != 0) continue;
+            bool covers = c->end() >= input.size();
+            if (!covers) {
+                covers = true;
+                for (size_t pos = c->end(); pos < input.size(); ++pos) {
+                    if (input[pos] != '\'' && input[pos] != ' ') { covers = false; break; }
+                }
+            }
+            if (!covers) continue;
+            auto genuine = rime::Candidate::GetGenuineCandidate(c);
+            if (!genuine) continue;
+            const auto& type = genuine->type();
+            if (type != "phrase" && type != "user_phrase" && type != "sentence") continue;
+            std::string comment = genuine->comment();
+            if (comment.empty()) comment = c->comment();
+            std::string normalized = rime::NormalizePinyinComment(comment);
+            normalized.erase(std::remove(normalized.begin(), normalized.end(), ' '), normalized.end());
+            bool letters = !normalized.empty();
+            for (char ch : normalized) {
+                if (ch < 'a' || ch > 'z') { letters = false; break; }
+            }
+            if (letters) {
+                out[0] = std::move(normalized);
+                break;
+            }
+        }
+        return out;
+    }
+
     // 查词页（他 11-30「查词页改版」、12-07「照做」）：在一个临时会话里按 [schema] 打 [code]，读前 [limit] 个候选，
     // 列同 inspectCandidates。不提交、不学习（无痕），不碰正在打字的那个会话；九键临时会话顶掉的 T9Processor 指针用完放回。
     std::vector<std::vector<std::string>> lookupCandidates(const std::string& schema, const std::string& code, size_t limit) {
@@ -3335,6 +3382,20 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeInspectCandidates(JNIEnv* env, j
         }
         env->SetObjectArrayElement(result, i, row);
         env->DeleteLocalRef(row);
+    }
+    return result;
+}
+
+// 异步候选提供者：读当前组合的标准全拼（14 键/九键从候选注释还原；不提交、不修改输入）。
+JNIEXPORT jobjectArray JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeCandidateReadingInfo(JNIEnv* env, jobject) {
+    auto values = Rime::Instance().candidateReadingInfo();
+    jclass strings = env->FindClass("java/lang/String");
+    jobjectArray result = env->NewObjectArray(values.size(), strings, nullptr);
+    for (size_t i = 0; i < values.size(); ++i) {
+        auto value = CandidateString(env, values[i]);
+        env->SetObjectArrayElement(result, i, value);
+        env->DeleteLocalRef(value);
     }
     return result;
 }

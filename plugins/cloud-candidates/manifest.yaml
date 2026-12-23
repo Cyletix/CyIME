@@ -1,0 +1,29 @@
+id: com.kingzcheung.xime.plugin.cloud_candidates
+
+name: 云候选
+icon: "☁"
+description: 打全拼停一下，在候选栏第二位给出百度或谷歌的云端新词、人名候选（不用密钥）。在设置里选来源；密码框、无痕、终端和面板不发送。
+
+version: 0.1.1
+
+type: candidate_provider
+activation: multi
+
+entry: main.lua
+
+minHostVersion: 1.16.13
+
+# 只访问两个云接口，不需要自定义地址
+network:
+  hosts:
+    - olimenew.baidu.com
+    - www.google.com
+
+capabilities:
+  candidate_provider:
+    debounce_ms: 200
+    timeout_ms: 4000
+    max_candidates: 1
+    learn_selected: true
+    priority: 0
+    requires_network: true

@@ -12,6 +12,10 @@ sealed interface CandidateBarState {
         val hasMore: Boolean = false,
         val associationCandidates: List<String> = emptyList(),
         val highlightIndex: Int = 0,
+        /** 与 [candidates] 对齐：正在异步加载的候选下标，UI 用通用加载图标代替文字。 */
+        val loadingCandidateIndices: Set<Int> = emptySet(),
+        /** 与 [candidates] 对齐：插件提供的候选来自哪个插件，右上角由宿主画插件候选标记。 */
+        val candidatePluginIds: List<String?> = emptyList(),
     ) : CandidateBarState
 
     data class AssociationOnly(
@@ -86,6 +90,8 @@ sealed interface CandidateBarState {
             hardwareHighlightIndex: Int? = null,
             associationHighlightIndex: Int? = null,
             deletionRecovery: Boolean = false,
+            loadingCandidateIndices: Set<Int> = emptySet(),
+            candidatePluginIds: List<String?> = emptyList(),
         ): CandidateBarState {
             val hasCandidates = candidates.isNotEmpty()
             val hasAssociations = associationCandidates.isNotEmpty()
@@ -105,6 +111,8 @@ sealed interface CandidateBarState {
                         hasMore = hasCandidates && hasNextPage,
                         associationCandidates = associationCandidates,
                         highlightIndex = hardwareHighlightIndex ?: highlightIndex,
+                        loadingCandidateIndices = loadingCandidateIndices,
+                        candidatePluginIds = candidatePluginIds,
                     )
                 !isComposing && !hasInput && hasAssociations && !hasCandidates ->
                     AssociationOnly(
@@ -122,6 +130,8 @@ sealed interface CandidateBarState {
                         preeditText = preeditText,
                         hasMore = hasCandidates && hasNextPage,
                         highlightIndex = hardwareHighlightIndex ?: highlightIndex,
+                        loadingCandidateIndices = loadingCandidateIndices,
+                        candidatePluginIds = candidatePluginIds,
                     )
                 else -> Idle
             }

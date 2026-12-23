@@ -276,6 +276,9 @@ fun PluginConfigFormScreen(
                     if (about.isNotEmpty()) SettingsNote(about)
                 }
                 if (note != null) item { SettingsNote(note) }
+                if (installedInfo?.capabilities?.candidateProvider != null) item {
+                    SettingsNote("打字停顿时会把当前编码和输入形态交给此插件；密码框、无痕和终端不发送，联网域名需在下方授权。")
+                }
                 if (installedInfo != null && canEnableFromSettings(installedInfo)) item {
                     SettingsSection(title = "插件") {
                         SettingsToggleItem(

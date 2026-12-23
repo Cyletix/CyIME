@@ -22,6 +22,12 @@ class PluginCategoryTest {
     }
 
     @Test
+    fun `fromId maps async candidate provider`() {
+        assertEquals(PluginCategory.CANDIDATE_PROVIDER, PluginCategory.fromId("candidate_provider"))
+        assertEquals(PluginCategory.CANDIDATE_PROVIDER, PluginCategory.fromId("  CANDIDATE_PROVIDER "))
+    }
+
+    @Test
     fun `fromId maps tool`() {
         assertEquals(PluginCategory.TOOL, PluginCategory.fromId("tool"))
         assertEquals(PluginCategory.TOOL, PluginCategory.fromId("  Tool "))
@@ -45,6 +51,7 @@ class PluginCategoryTest {
         assertEquals(Activation.MULTI, PluginCategory.EMOJI.activation)
         assertEquals(Activation.SINGLE, PluginCategory.ASR.activation)
         assertEquals(Activation.MULTI, PluginCategory.PREDICTION.activation)
+        assertEquals(Activation.MULTI, PluginCategory.CANDIDATE_PROVIDER.activation)
         assertEquals(Activation.SINGLE, PluginCategory.CLIPBOARD_SYNC.activation)
         assertEquals(Activation.MULTI, PluginCategory.TOOL.activation)
         assertEquals(Activation.NONE, PluginCategory.UNKNOWN.activation)

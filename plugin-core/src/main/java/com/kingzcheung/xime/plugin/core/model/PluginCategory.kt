@@ -14,6 +14,7 @@ enum class PluginCategory(
     EMOJI("emoji", "表情", Activation.MULTI),
     ASR("speech", "语音转文本", Activation.SINGLE),
     PREDICTION("prediction", "智能预测", Activation.MULTI),
+    CANDIDATE_PROVIDER("candidate_provider", "候选增强", Activation.MULTI),
     CLIPBOARD_SYNC("clipboard_sync", "剪贴板同步", Activation.SINGLE),
     BACKUP("backup", "备份", Activation.SINGLE),
     TOOL("tool", "工具", Activation.MULTI),

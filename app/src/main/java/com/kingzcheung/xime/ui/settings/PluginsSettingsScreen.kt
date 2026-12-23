@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.AddBox
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.FileOpen
@@ -788,6 +789,7 @@ private fun getCategoryIcon(category: PluginCategory): ImageVector = when (categ
     PluginCategory.EMOJI -> Icons.Default.Face
     PluginCategory.ASR -> Icons.Default.Mic
     PluginCategory.PREDICTION -> Icons.Default.AutoAwesome
+    PluginCategory.CANDIDATE_PROVIDER -> Icons.Default.Cloud
     PluginCategory.CLIPBOARD_SYNC -> Icons.Default.Sync
     PluginCategory.BACKUP -> Icons.Default.Backup
     PluginCategory.TOOL -> Icons.Default.AutoFixHigh

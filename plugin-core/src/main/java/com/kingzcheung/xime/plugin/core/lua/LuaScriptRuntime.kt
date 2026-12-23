@@ -83,6 +83,13 @@ class LuaScriptRuntime(
         /** 候选词变换响应候选总数上限（超限截断，防插件撑爆候选栏）。 */
         const val TRANSFORM_MAX_CANDIDATES = 20
 
+        /** 异步候选提供者：请求超时夹取范围与响应硬上限（防慢插件/超长文本占资源）。 */
+        const val MIN_CANDIDATE_PROVIDER_TIMEOUT_MS = 500L
+        const val MAX_CANDIDATE_PROVIDER_TIMEOUT_MS = 10_000L
+        const val MAX_CANDIDATE_PROVIDER_CANDIDATES = 5
+        private const val MAX_CANDIDATE_PROVIDER_TEXT = 256
+        private const val MAX_CANDIDATE_PROVIDER_COMMENT = 128
+
         /** zlib.gunzip 解压输出上限（防压缩炸弹撑爆内存）。 */
         private const val MAX_GUNZIP_OUTPUT_BYTES = 16 * 1024 * 1024
 
@@ -443,6 +450,79 @@ class LuaScriptRuntime(
         }
         if (items.isEmpty()) return CandidateTransformOutcome.NoResponse
         return CandidateTransformOutcome.Success(items)
+    }
+
+    // ---- 异步候选提供者（manifest capabilities.candidate_provider 声明后调用） ----
+
+    /**
+     * 调用插件 `provideCandidates(request)`。
+     *
+     * 线程契约：调用方必须在后台线程（插件引擎/IO）调用，本方法阻塞等待至多 [timeoutMs]；
+     * 不占用按键线程和主线程。超时/报错会按 [runGuarded] 的毒化策略停止该插件实例，避免卡死执行线程；
+     * 超时本身由宿主异步协调器丢弃结果并移除加载占位。
+     */
+    fun provideCandidates(
+        request: CandidateProviderRequest,
+        timeoutMs: Long,
+        maxCandidates: Int,
+    ): CandidateProviderOutcome {
+        if (!loaded) return CandidateProviderOutcome.NoResponse
+        val reqTable = LuaValue.tableOf()
+        reqTable.set("input_text", LuaValue.valueOf(request.inputText))
+        reqTable.set("preedit", LuaValue.valueOf(request.preedit))
+        reqTable.set("reading", LuaValue.valueOf(request.reading))
+        reqTable.set("schema_id", LuaValue.valueOf(request.schemaId))
+        reqTable.set("language", LuaValue.valueOf(request.language))
+        reqTable.set("scheme", LuaValue.valueOf(request.scheme))
+        reqTable.set("layout", LuaValue.valueOf(request.layout))
+        reqTable.set("layout_kind", LuaValue.valueOf(request.layoutKind))
+        reqTable.set("mode", LuaValue.valueOf(request.mode))
+        val limit = maxCandidates.coerceIn(1, MAX_CANDIDATE_PROVIDER_CANDIDATES)
+        return try {
+            val result = runGuarded(
+                timeoutMs.coerceIn(MIN_CANDIDATE_PROVIDER_TIMEOUT_MS, MAX_CANDIDATE_PROVIDER_TIMEOUT_MS),
+                poisonOnTimeout = true,
+            ) {
+                synchronized(luaLock) {
+                    if (!loaded) return@runGuarded LuaValue.NIL
+                    val fn = pluginTable.get(LuaPluginContract.FN_PROVIDE_CANDIDATES)
+                    if (!fn.isfunction()) return@runGuarded LuaValue.NIL
+                    fn.invoke(reqTable).arg1()
+                }
+            }
+            when {
+                result == null -> CandidateProviderOutcome.Failed
+                result.isnil() -> CandidateProviderOutcome.NoResponse
+                result.istable() -> parseCandidateProviderResponse(result, limit)
+                else -> CandidateProviderOutcome.Failed
+            }
+        } catch (e: Exception) {
+            api.log("provideCandidates 调用失败: ${e.message}")
+            CandidateProviderOutcome.Failed
+        }
+    }
+
+    /** 解析 { candidates = { { text = ..., comment = ... }, ... } }；非法项丢弃，缺失/非表结构 = Failed。 */
+    private fun parseCandidateProviderResponse(result: LuaValue, limit: Int): CandidateProviderOutcome {
+        val listTable = result.get("candidates")
+        if (!listTable.istable()) return CandidateProviderOutcome.Failed
+        val items = ArrayList<CandidateProviderCandidate>(limit)
+        for (v in tableToList(listTable)) {
+            if (items.size >= limit) break
+            if (!v.istable()) continue
+            // LuaJ 的 isstring() 会把数字也当成可转字符串；这里只接受真正的 Lua 字符串。
+            val textValue = v.get("text")
+            if (textValue !is LuaString) continue
+            val text = textValue.tojstring()
+            if (text.isBlank() || text.length > MAX_CANDIDATE_PROVIDER_TEXT) continue
+            val commentValue = v.get("comment")
+            val comment = if (commentValue is LuaString && commentValue.tojstring().length <= MAX_CANDIDATE_PROVIDER_COMMENT) {
+                commentValue.tojstring()
+            } else ""
+            items.add(CandidateProviderCandidate(text = text, comment = comment))
+        }
+        return if (items.isEmpty()) CandidateProviderOutcome.NoResponse
+        else CandidateProviderOutcome.Success(items)
     }
 
     /** 把 SSE 会话的流事件转发为 Lua 回调（宿主后台线程调用）。 */

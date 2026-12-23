@@ -5587,3 +5587,9 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 标点表读不出来	the table can't be read
 标点表里没有 half_shape / full_shape	the table has no half_shape or full_shape
 {0} 的标点表	{0}'s punctuation table
+加载中…	Loading…
+云候选来源	Cloud candidate source
+国内选百度；谷歌需能访问 Google	Baidu works in mainland China; Google needs access to Google
+百度	Baidu
+谷歌	Google
+打字停顿时会把当前编码和输入形态交给此插件；密码框、无痕和终端不发送，联网域名需在下方授权。	At a typing pause, the current code and input shape are sent to this plugin; they are never sent from password fields, incognito mode, or terminals, and network hosts must be authorized below.

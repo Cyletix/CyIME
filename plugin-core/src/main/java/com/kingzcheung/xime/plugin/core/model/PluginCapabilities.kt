@@ -23,6 +23,10 @@ data class PluginCapabilities(
      *  主流程（hotPath）的能力，硬超时 15ms + 敏感输入短路 + 连续超时熔断。 */
     @kotlinx.serialization.SerialName("candidate_transform")
     val candidateTransform: Boolean = false,
+    /** 异步候选提供者（manifest 声明 `candidate_provider`）：宿主在打字停顿后异步调用
+     *  `provideCandidates(request)`，由宿主负责加载占位、超时、取消、版本校验、去重和插入候选栏。 */
+    @kotlinx.serialization.SerialName("candidate_provider")
+    val candidateProvider: CandidateProviderCapabilities? = null,
     /** 快捷发送只读能力（manifest 声明 `quick_send_read: true`）：声明后宿主注入
      *  `host.quickSend`（list()），并允许订阅 `quick_send_changed` 事件。 */
     @kotlinx.serialization.SerialName("quick_send_read")
@@ -50,6 +54,51 @@ data class PluginCapabilities(
 ) {
     companion object {
         val EMPTY = PluginCapabilities()
+    }
+
+    /**
+     * 异步候选提供者参数。宿主按这些边界调度：停顿 [debounceMs] 后请求，硬超时 [timeoutMs]，
+     * 最多接收 [maxCandidates] 条候选；[learnSelected] 开启时选中候选按当次编码交给 Rime 用户词库学习。
+     * 多个提供者同时启用时按 [priority] 降序、插件 id 升序选第一个（确定性，便于排障）。
+     * [requiresNetwork] 为 true 时离线构建（无 INTERNET）不调用，也不插入加载占位。
+     */
+    data class CandidateProviderCapabilities(
+        val debounceMs: Long = DEFAULT_DEBOUNCE_MS,
+        val timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+        val maxCandidates: Int = DEFAULT_MAX_CANDIDATES,
+        val learnSelected: Boolean = false,
+        val priority: Int = 0,
+        val requiresNetwork: Boolean = false,
+    ) {
+        companion object {
+            const val MIN_DEBOUNCE_MS = 100L
+            const val MAX_DEBOUNCE_MS = 2_000L
+            const val DEFAULT_DEBOUNCE_MS = 250L
+            const val MIN_TIMEOUT_MS = 500L
+            const val MAX_TIMEOUT_MS = 10_000L
+            const val DEFAULT_TIMEOUT_MS = 4_000L
+            const val MIN_CANDIDATES = 1
+            const val MAX_CANDIDATES = 5
+            const val DEFAULT_MAX_CANDIDATES = 3
+            const val MIN_PRIORITY = -100
+            const val MAX_PRIORITY = 100
+
+            fun normalized(
+                debounceMs: Long = DEFAULT_DEBOUNCE_MS,
+                timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+                maxCandidates: Int = DEFAULT_MAX_CANDIDATES,
+                learnSelected: Boolean = false,
+                priority: Int = 0,
+                requiresNetwork: Boolean = false,
+            ) = CandidateProviderCapabilities(
+                debounceMs = debounceMs.coerceIn(MIN_DEBOUNCE_MS, MAX_DEBOUNCE_MS),
+                timeoutMs = timeoutMs.coerceIn(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS),
+                maxCandidates = maxCandidates.coerceIn(MIN_CANDIDATES, MAX_CANDIDATES),
+                learnSelected = learnSelected,
+                priority = priority.coerceIn(MIN_PRIORITY, MAX_PRIORITY),
+                requiresNetwork = requiresNetwork,
+            )
+        }
     }
 
     /** emoji 表情能力声明。 */

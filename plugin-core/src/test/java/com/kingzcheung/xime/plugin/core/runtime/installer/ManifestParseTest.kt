@@ -345,4 +345,29 @@ class ManifestParseTest {
         val other = (InstallerManager.parseManifestContent("id: x\ntype: tool\ncapabilities:\n  tool:\n    display: passive") as PluginParseResult.Success).config
         assertTrue(other.capabilities?.tool?.panelCandidates != true)
     }
+    @Test
+    fun `云候选插件声明异步提供者能力并限制参数范围`() {
+        val content = java.io.File("../plugins/cloud-candidates/manifest.yaml").readText()
+        val config = (InstallerManager.parseManifestContent(content) as PluginParseResult.Success).config
+        assertEquals("candidate_provider", config.type)
+        assertEquals(listOf("olimenew.baidu.com", "www.google.com"), config.declaredHosts)
+        val cap = config.capabilities?.candidateProvider!!
+        assertEquals(200L, cap.debounceMs)
+        assertEquals(4_000L, cap.timeoutMs)
+        assertEquals(1, cap.maxCandidates)
+        assertTrue(cap.learnSelected)
+        assertEquals(0, cap.priority)
+        assertTrue(cap.requiresNetwork)
+        val clamped = (InstallerManager.parseManifestContent(
+            content.replace("debounce_ms: 200", "debounce_ms: 1")
+                .replace("timeout_ms: 4000", "timeout_ms: 999999")
+                .replace("max_candidates: 1", "max_candidates: 99")
+                .replace("priority: 0", "priority: 999")
+        ) as PluginParseResult.Success).config.capabilities!!.candidateProvider!!
+        assertEquals(100L, clamped.debounceMs)
+        assertEquals(10_000L, clamped.timeoutMs)
+        assertEquals(5, clamped.maxCandidates)
+        assertEquals(100, clamped.priority)
+    }
+
 }

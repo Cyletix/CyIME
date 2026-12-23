@@ -61,6 +61,14 @@ data class RimeComposition @JvmOverloads constructor(
     }
 }
 
+/** 异步候选请求所需信息（后台读引擎时一次取回）：规范拼音读音与原始输入。 */
+internal data class CandidateReadingInfo(
+    /** 归一化后的全拼（去声调、无声调符号、无分隔），合并键和九键才用；26 键用 [input] 直接规整。 */
+    val reading: String,
+    /** 引擎当前组合输入（26 键为小写拼音字母，14 键为合并键大写字母，九键为数字串）。 */
+    val input: String,
+)
+
 data class RimeProcessResult @JvmOverloads constructor(
     val processed: Boolean,
     val committedText: String,
@@ -794,6 +802,20 @@ class RimeEngine {
         if (!nativeHasSession()) emptyArray() else nativeInspectCandidates(limit.coerceIn(0, 500))
     }
     private external fun nativeInspectCandidates(limit: Int): Array<Array<String>>
+
+    /**
+     * 异步候选提供者请求用的当前组合信息：宿主能从候选拼音注释还原出的规范全拼
+     * （14 键、九键靠它还原；26 键可直接用输入），以及引擎原始输入。
+     * 后台停顿后调用；拿不到引擎锁/在维护时返回 null，不影响输入。
+     */
+    @androidx.annotation.WorkerThread
+    internal fun candidateReadingInfo(): CandidateReadingInfo? = tryLocked(null) {
+        if (!isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@tryLocked null
+        val row = nativeCandidateReadingInfo()
+        if (row.size < 2) return@tryLocked null
+        CandidateReadingInfo(reading = row[0], input = row[1])
+    }
+    private external fun nativeCandidateReadingInfo(): Array<String>
 
     internal fun conversionPreview(): String = locked { nativeConversionPreview() }
     internal fun highlightCandidate(index: Int): Boolean = locked { nativeHighlightCandidate(index) }

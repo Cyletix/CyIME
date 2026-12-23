@@ -82,6 +82,7 @@ enum class PluginCapabilityDef(
 | `events` | EVENT | FIRE_AND_FORGET | onPluginEvent | false | conflated 投递 | 事件订阅（input_changed / text_committed） |
 | `prediction` | PULL | SYNC | （预留） | false | 待定 | PREDICTION 消费页未实现（audit §7.3） |
 | `candidate_transform` | PULL | SYNC | transformCandidates | **true** | **15ms** | 首个 hotPath 能力，规范见 §5 |
+| `candidate_provider` | PULL | SYNC（宿主 IO 异步调用） | provideCandidates | **false** | `timeout_ms`（默认 4s） | 异步候选提供者，规范见 §10 |
 | `quick_send_read` | PULL | SYNC | host.quickSend.list() | false | 沿用现状（180s） | 已停用（2026-10-20）：固定剪贴板不对插件开放，list() 恒为空，宿主不再投递 `quick_send_changed` |
 | `clipboard_read` | PULL | SYNC | host.clipboard.get() | false | 沿用现状（180s） | 剪贴板当前文本只读；外发仍受网络三重门约束 |
 
@@ -267,3 +268,71 @@ T9 分支不受影响（见 5.5 边界）。
 - 不推翻现有插件骨架（生命周期/安全/网络门/配置存储），只收敛能力协议层。
 - 不合并 APK/Lua 双形态（各有存在理由：ASR 需要 SDK，Lua 面向轻量插件），收敛点仅在 manifest 解析产物。
 - 不在实现 candidate_transform 的 PR 里顺手做阶段 2-4 的重构（遵守"每次只做一个功能点"）。
+
+## 10. 异步候选提供者（`candidate_provider`）
+
+> 2026-12-23：首个不占按键热路径的候选能力。插件负责请求/解析，宿主负责停顿、加载、取消、校验和候选栏。
+
+### 10.1 定位
+
+现有 `candidate_transform` 是按键线程同步热路径（15ms 硬超时，禁止网络/文件 IO），只适合纯内存改造。
+需要网络、模型或任何耗时计算的候选来源不应塞进 `candidate_transform`，而是声明 `candidate_provider`：
+
+- 调用发生在插件专用执行线程（宿主在 `Dispatchers.IO` 异步调用），不占按键线程/主线程。
+- 插件导出 `provideCandidates(request)`，可在调用内使用 `host.http` 等受限 API（仍受网络域名白名单和三重门约束）。
+- 宿主统一管理 debounce、超时、同提供者单飞、在途期间的最新状态补算、会话/版本校验、加载占位、候选栏插入、
+  去重、文本校验、敏感输入豁免和可选的选词学习。插件不能直接改候选栏或 UI。
+
+### 10.2 manifest 声明
+
+```yaml
+capabilities:
+  candidate_provider:
+    debounce_ms: 200        # 100..2000，默认 250：最后一次候选刷新后停顿多久发起
+    timeout_ms: 4000        # 500..10000，默认 4000：宿主等待插件调用的硬超时
+    max_candidates: 3       # 1..5，默认 3：宿主最多接收/插入的候选数
+    learn_selected: false   # 默认 false；true 时选中候选按当次编码交给 Rime 用户词库学习
+    priority: 0             # -100..100，默认 0；多提供者启用时 priority 降序、插件 id 升序取第一个
+    requires_network: false # 默认 false；true 时离线构建（无 INTERNET）不调用、不显示加载占位
+```
+
+声明即能力，未声明不调用、不开通道；旧注册表缺字段按默认值兼容。`learn_selected` 是显式 opt-in：
+只应给“返回的词确实能由当次编码打出”的插件使用；宿主用 `RimeEngine.learnWord` 再次校验并拒绝敏感输入学习。
+
+### 10.3 Lua 契约
+
+```lua
+function plugin.provideCandidates(request)
+  -- request = {
+  --   input_text = "yanglikun",  -- 引擎原始输入（26 键字母 / 14 键合并键 / 九键数字）
+  --   preedit = "yang'li'kun",   -- 候选栏显示编码
+  --   reading = "yanglikun",     -- 读音提示：拼音引擎为规范全拼（a-z，小写）；其他方案可能为空
+  --   schema_id = "rime_ice",
+  --   language = "zh", scheme = "pinyin", layout = "qwerty",
+  --   layout_kind = "alphabetic", -- alphabetic/t9/merged/...
+  --   mode = "keyboard",
+  -- }
+  -- 返回 nil / { candidates = {} } = 无结果；结构非法/报错/超时 = 失败
+  return { candidates = {
+    { text = "杨丽坤", comment = "" },
+  } }
+end
+```
+
+返回项只接受真正的字符串 `text`（空/控制字符/超过 128 字符丢弃），可选 `comment`（超过 64 字符丢弃）；
+运行时上限 5 条，宿主再按 `max_candidates` 截断并按输入顺序去重（与本地候选/加载占位重复的丢弃）。
+宿主不会把本地候选列表、剪贴板、上屏历史或完整上下文发给插件。
+
+### 10.4 宿主行为与安全边界
+
+- 触发：候选状态刷新后（`applyComposition` / `updateUIWithResult`），仅当前组合、非首页、非 ASCII、
+  非部署中、英文待处理为空、九键无 partial 分段时。
+- 敏感输入豁免：密码/不学习输入框、无痕、终端、内部输入框、工具面板输入/剪贴板搜索时不调用且清除占位。
+- 占位：插件声明的 debounce 后在本地首选之后（本地为空则第一位）插入加载占位；候选栏把它画成通用加载图标，
+  不显示文字。结果回来若版本/编码/方案/会话仍匹配才替换，否则丢弃；失败/无结果/超时移除占位。
+- 候选栏标记：插件提供的候选（`candidate_provider` 与其他候选变换插件）在右上角显示宿主统一的插件候选标记；
+  不读取插件 manifest 的 `icon`，该字段只用于插件管理页。
+- 并发：同一提供者同时只有一个插件调用在途；在途期间用户继续输入产生的新状态会在它结束后再按最新状态停表，
+  不堆积插件调用。换框/收起/清空会作废旧请求和占位。
+- 权限：插件必须显式启用并在联网授权里同意其声明的域名；`host.http` 的白名单与网络三重门照旧生效。
+- 数据可见性：插件设置页在声明该能力时显示固定的数据外发说明；插件自己的设置和联网授权沿用现有插件页。

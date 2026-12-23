@@ -86,6 +86,9 @@ internal data class CapabilitiesConfig(
     /** 候选词变换能力（hotPath，硬超时 15ms）。 */
     @kotlinx.serialization.SerialName("candidate_transform")
     val candidateTransform: Boolean = false,
+    /** 异步候选提供者能力（宿主负责停顿、加载、超时、取消、校验与插入候选栏）。 */
+    @kotlinx.serialization.SerialName("candidate_provider")
+    val candidateProvider: CandidateProviderCapabilitiesConfig? = null,
     /** 快捷发送只读能力（注入 host.quickSend）。 */
     @kotlinx.serialization.SerialName("quick_send_read")
     val quickSendRead: Boolean = false,
@@ -103,6 +106,16 @@ internal data class CapabilitiesConfig(
     val japanese: Boolean = false,
     /** 录音转文字（录音和转写页在宿主里，插件只管装没装）。 */
     val transcribe: Boolean = false
+)
+
+@Serializable
+internal data class CandidateProviderCapabilitiesConfig(
+    @kotlinx.serialization.SerialName("debounce_ms") val debounceMs: Long = 250L,
+    @kotlinx.serialization.SerialName("timeout_ms") val timeoutMs: Long = 4_000L,
+    @kotlinx.serialization.SerialName("max_candidates") val maxCandidates: Int = 3,
+    @kotlinx.serialization.SerialName("learn_selected") val learnSelected: Boolean = false,
+    val priority: Int = 0,
+    @kotlinx.serialization.SerialName("requires_network") val requiresNetwork: Boolean = false,
 )
 
 @Serializable
@@ -191,6 +204,16 @@ private fun CapabilitiesConfig.toModel(): com.kingzcheung.xime.plugin.core.model
         },
         events = events.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct(),
         candidateTransform = candidateTransform,
+        candidateProvider = candidateProvider?.let {
+            com.kingzcheung.xime.plugin.core.model.PluginCapabilities.CandidateProviderCapabilities.normalized(
+                debounceMs = it.debounceMs,
+                timeoutMs = it.timeoutMs,
+                maxCandidates = it.maxCandidates,
+                learnSelected = it.learnSelected,
+                priority = it.priority,
+                requiresNetwork = it.requiresNetwork,
+            )
+        },
         quickSendRead = quickSendRead,
         clipboardRead = clipboardRead,
         contacts = contacts,

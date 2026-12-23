@@ -123,6 +123,21 @@ class CandidateTransformCoordinatorTest {
     }
 
     @Test
+    fun `插件候选带上来源插件 id 供候选栏显示图标`() {
+        val result = CandidateTransformCoordinator.buildDisplay(
+            items = listOf(CandidateTransformItem(engineIndex = null, text = "插件词", comment = null)),
+            engineCandidates = engine,
+            providerPluginId = "com.example.plugin",
+        )!!
+        assertEquals("com.example.plugin", result.actions[0].providerPluginId)
+        val plain = CandidateTransformCoordinator.buildDisplay(
+            items = listOf(CandidateTransformItem(engineIndex = null, text = "普通词", comment = null)),
+            engineCandidates = engine,
+        )!!
+        assertNull(plain.actions[0].providerPluginId)
+    }
+
+    @Test
     fun `面板里给的插件候选点了上屏到应用，引擎引用照旧`() {
         val result = CandidateTransformCoordinator.buildDisplay(
             items = listOf(
