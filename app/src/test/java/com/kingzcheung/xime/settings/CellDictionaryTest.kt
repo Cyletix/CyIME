@@ -417,5 +417,31 @@ class CellDictionaryTest {
         assertTrue(directoryHasNoTemp(store.directory))
     }
 
+    @Test fun `mixed Latin-Han words from userdb wire into Chinese tables without leaking to English completions`() {
+        val store = store()
+        val userdb = "# Rime user dictionary\n#@/db_type\tuserdb\nI盘\ti pan \tc=0 d=0 t=571718\nU盘\tu pan \tc=0 d=0 t=571718\nU盾\tu dun \tc=0 d=0 t=571718\n"
+        val entry = store.installFile(userdb.byteInputStream())
+        assertEquals(0, entry.count)
+        assertEquals(0, entry.english)
+        assertEquals(3, entry.mixed)
+        assertEquals(listOf("I盘", "U盘", "U盾"), store.mixedWords(entry.id).map { it.word })
+
+        store.select(entry.id, true)
+        store.markApplied(setOf(entry.id))
+        assertTrue("中英混合词不能混入纯英文补全", store.englishCompletions("u", 10).isEmpty())
+
+        val rime = temp.newFolder()
+        val schemas = listOf(SchemaMeta("rime_ice", "拼音"), SchemaMeta("t9_pinyin", "九键"))
+        schemas.forEach { File(rime, "${it.schemaId}.schema.yaml").writeText("translator:\n  dictionary: rime_ice\n") }
+        // 即使未开启「分类词库英文候选」(includeEnglish = false)，中英混合词仍进入中文方案混输词表。
+        CellDictionaryRime.prepare(rime, store, schemas, setOf(entry.id), includeEnglish = false)
+        val en26 = File(rime, "${CellDictionaryEnglish.Kind.ALPHABETIC.dictionary}.dict.yaml").readText()
+        assertTrue(en26.contains("I盘\tipan\t100\n"))
+        assertTrue(en26.contains("U盘\tupan\t100\n"))
+        assertTrue(en26.contains("U盾\tudun\t100\n"))
+        val en9 = File(rime, "${CellDictionaryEnglish.Kind.T9.dictionary}.dict.yaml").readText()
+        assertTrue(en9.contains("U盘\t8726\t100\n"))
+    }
+
     private fun directoryHasNoTemp(directory: File) = directory.listFiles().orEmpty().none { it.name.endsWith(".tmp") }
 }

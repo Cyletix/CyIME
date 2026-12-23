@@ -174,7 +174,7 @@ internal fun AuxCodeSettingsContent(back: () -> Unit) {
                         semicolonAux = on
                     })
                 SettingsNote(
-                    if (keyboardPrefs.qwertySemicolonKey || currentSchemaUsesSemicolon)
+                    if (keyboardPrefs.qwertySemicolonKey || (currentSchemaUsesSemicolon && !keyboardPrefs.doublePinyinSemicolonOnShift))
                         "26 键中排分号键已开启，可在「键盘布局 › 26 键」或自定义布局编辑中统一调整"
                     else
                         "也可使用 V 键角标或物理键盘输入分号；需要在 26 键中排常驻分号键可前往「键盘布局 › 26 键」开启",

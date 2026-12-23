@@ -326,7 +326,11 @@ private fun ThemeSettingsPage(
             item {
                 SettingsSection(title = "桌面图标") {
                     SettingsItem(icon = Icons.TwoTone.Apps, title = "图标设置",
-                        subtitle = if (com.kingzcheung.xime.ui.theme.IconAppearance.linked) "与视觉样式同步" else "独立选择",
+                        subtitle = when {
+                            com.kingzcheung.xime.ui.theme.IconAppearance.followTheme -> "跟随主题色"
+                            com.kingzcheung.xime.ui.theme.IconAppearance.linked -> "与视觉样式同步"
+                            else -> "独立选择"
+                        },
                         onClick = openIcons, showArrow = true)
                 }
             }

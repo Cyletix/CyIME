@@ -518,8 +518,9 @@ internal fun SharedGestureSettings(
         Column(Modifier.settingsSearchAnchor("长按时长", bleed = 16.dp, bleedVertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("长按时长：${symbolLongPressLabel(settings.symbolLongPressSeconds)} 秒", style = MaterialTheme.typography.titleSmall)
-            Text(longPressDurationNote(settings, SlideKeyboard.entries.any { settings.effectiveCornerMode(it) == CornerMode.SWIPE_LONG } ||
-                settings.cornerSettings.layouts.any { (key, own) -> settings.viewedAs(own.keyboard, key).effectiveCornerMode(own.keyboard) == CornerMode.SWIPE_LONG }),
+            val cornerUsesLongPress: (CornerMode) -> Boolean = { it == CornerMode.SWIPE_LONG || it == CornerMode.LONG_ONLY }
+            Text(longPressDurationNote(settings, SlideKeyboard.entries.any { cornerUsesLongPress(settings.effectiveCornerMode(it)) } ||
+                settings.cornerSettings.layouts.any { (key, own) -> cornerUsesLongPress(settings.viewedAs(own.keyboard, key).effectiveCornerMode(own.keyboard)) }),
                 style = MaterialTheme.typography.bodySmall)
             Slider(value = settings.symbolLongPressSeconds, modifier = Modifier.testTag("symbol-long-press-slider"),
                 onValueChange = { onChange(settings.copy(symbolLongPressSeconds = normalizeSymbolLongPressSeconds(it), longPressScalesAll = true)) },

@@ -34,7 +34,7 @@ object TxtCellDictionary {
      * [annotated]：没写拼音、按内置词库注上的词（已算在 [count] 里）；[known]：内置词库里本来就有的单字，不重复导入。
      */
     data class Summary(val count: Int, val skipped: Int, val english: List<String>, val stroke: Int = 0,
-        val annotated: Int = 0, val known: Int = 0)
+        val annotated: Int = 0, val known: Int = 0, val mixed: Int = 0)
 
     /** 没写拼音的词按内置词库注音（[PinyinAnnotation]）：给要查的文字，返回它们在词库里的读音。 */
     fun interface Annotator {
@@ -45,19 +45,23 @@ object TxtCellDictionary {
     fun parse(bytes: ByteArray): ScelDictionary.Parsed {
         require(bytes.size <= MAX_BYTES) { "词库超过 128 MB，请拆分后导入" }
         val entries = ArrayList<DictEntry>()
-        val summary = read({ bytes.inputStream() }) { entries += it }
+        val mixed = ArrayList<DictEntry>()
+        val summary = read({ bytes.inputStream() }, mixed = { mixed += it }) { entries += it }
         // 这条路不存笔画词（只有 installFile 存），只有笔画编码时照旧报没读到词，不装一个空词库。
-        require(entries.isNotEmpty() || summary.english.isNotEmpty()) { "没有读到带拼音的词条（每行“词 拼音”或“拼音 词”）" }
-        return ScelDictionary.Parsed("", entries, summary.skipped, summary.english)
+        require(entries.isNotEmpty() || summary.english.isNotEmpty() || mixed.isNotEmpty()) {
+            "没有读到带拼音的词条（每行“词 拼音”或“拼音 词”）"
+        }
+        return ScelDictionary.Parsed("", entries, summary.skipped, summary.english, mixed)
     }
 
     /**
      * Streams the file twice (encoding and Rime header check, then the words). [sink] gets each word and pinyin
      * once, in file order. Duplicates are found by a 64-bit key, so 1.5 million words take 16 MB, not a map of all.
      * A line with no pinyin but a stroke code (`猫娘 pz`, h s p n z) goes to [stroke] once instead of being skipped.
+     * Mixed Latin+Han words with an explicit code (`U盘\tu pan`, `B站\tb zhan`) go to [mixed] once.
      */
     fun read(open: () -> InputStream, stroke: (String) -> Unit = {}, annotator: Annotator? = null,
-             sink: (DictEntry) -> Unit): Summary {
+             mixed: (DictEntry) -> Unit = {}, sink: (DictEntry) -> Unit): Summary {
         val (charset, bom) = charset(open)
         // A Rime .dict.yaml: only the entries after its header, the first "..." line after line one.
         var header = -1
@@ -74,6 +78,7 @@ object TxtCellDictionary {
         // 没有 tab 的英文行：行尾用空格隔开的数字可能是词频列（life 0），读完按整份文件判断（[withoutCountColumn]）。
         val spaced = HashSet<String>()
         val strokeSeen = LongSet()
+        val mixedSeen = LongSet()
         var skipped = 0
         // 有 [annotator] 时，读不出拼音的中文词和单字先记下，读完再按内置词库一起注音（11-26）。
         val pending = LinkedHashSet<String>()
@@ -84,11 +89,21 @@ object TxtCellDictionary {
             if (index <= header) return@lines
             val trimmed = raw.trim()
             if (trimmed.isEmpty() || trimmed.startsWith("#")) return@lines
-            val latin = englishWord(trimmed)
-            if (latin != null) { english += latin; if ('\t' !in trimmed) spaced += latin; return@lines }
-            val row = if (frost) frostRow(trimmed) else columns?.let { rimeRow(raw, it) }
+            val userdb = if (columns == null && !frost) userdbRow(raw) else null
+            if (userdb != null) {
+                if (userdb.deleted) return@lines
+                if (userdb.english != null) {
+                    englishWord(userdb.english)?.let { english += it } ?: run { skipped++ }
+                    return@lines
+                }
+            }
+            val effectiveRaw = userdb?.line ?: raw
+            val effectiveTrimmed = userdb?.line ?: trimmed
+            val latin = if (userdb != null) null else englishWord(effectiveTrimmed)
+            if (latin != null) { english += latin; if ('\t' !in effectiveTrimmed) spaced += latin; return@lines }
+            val row = if (frost) frostRow(effectiveTrimmed) else columns?.let { rimeRow(effectiveRaw, it) }
             // Rime 行只看词和拼音两列，权重、stem 等列不混进拼音；显式写了编码和权重的 Rime 单字保留自身权重（不拿默认 100 顶生僻字）。
-            val line = row?.line ?: trimmed
+            val line = row?.line ?: effectiveTrimmed
             val weight = row?.weight ?: DEFAULT_WEIGHT
             val explicitRimeSingle = columns != null && columns.code >= 0 && row?.weight != null
             val entry = if (frost && row != null) {
@@ -103,6 +118,14 @@ object TxtCellDictionary {
                 } else null
             } else parseLine(line, weight, minChars = if (explicitRimeSingle) 1 else 2)
             if (entry == null) {
+                val mixedWord = mixedEntry(line, weight)
+                if (mixedWord != null) {
+                    if (mixedSeen.add(key(mixedWord.word, mixedWord.code))) mixed(mixedWord)
+                    require(seen.size + pending.size + english.size + strokeSeen.size + mixedSeen.size <= MAX_ENTRIES) {
+                        "词库超过 200 万条词语，请拆分后导入"
+                    }
+                    return@lines
+                }
                 val strokeWord = strokeWord(line)
                 if (strokeWord != null) {
                     if (strokeSeen.add(key(strokeWord, "\u0001"))) stroke(strokeWord)
@@ -113,11 +136,15 @@ object TxtCellDictionary {
                 pending += text
                 if (weight != DEFAULT_WEIGHT && text !in pendingWeights) pendingWeights[text] = weight
                 if (text.codePointLength() == 1) singleCode(line, text)?.let { singleCodes[text] = it }
-                require(seen.size + pending.size + english.size + strokeSeen.size <= MAX_ENTRIES) { "词库超过 200 万条词语，请拆分后导入" }
+                require(seen.size + pending.size + english.size + strokeSeen.size + mixedSeen.size <= MAX_ENTRIES) {
+                    "词库超过 200 万条词语，请拆分后导入"
+                }
                 return@lines
             }
             if (seen.add(key(entry.word, entry.code))) sink(entry)
-            require(seen.size + english.size + strokeSeen.size <= MAX_ENTRIES) { "词库超过 200 万条词语，请拆分后导入" }
+            require(seen.size + english.size + strokeSeen.size + mixedSeen.size <= MAX_ENTRIES) {
+                "词库超过 200 万条词语，请拆分后导入"
+            }
         }
         var annotated = 0
         var known = 0
@@ -137,11 +164,11 @@ object TxtCellDictionary {
                 if (seen.add(key(text, code))) sink(DictEntry(text, code, pendingWeights[text] ?: DEFAULT_WEIGHT))
             }
         }
-        require(seen.size > 0 || english.isNotEmpty() || strokeSeen.size > 0 || known > 0) {
+        require(seen.size > 0 || english.isNotEmpty() || strokeSeen.size > 0 || mixedSeen.size > 0 || known > 0) {
             "没有读到带拼音或笔画编码的词条（每行“词 拼音”“拼音 词”或“词 笔画编码”）"
         }
         return Summary(seen.size, skipped, withoutCountColumn(english.toList()) { it in spaced }, strokeSeen.size,
-            annotated, known)
+            annotated, known, mixedSeen.size)
     }
 
     /** 英文行尾用空格隔开的整数（`life 0`、`the 23135851` 的词频列）。 */
@@ -207,6 +234,85 @@ object TxtCellDictionary {
 
     /** Columns that are no pinyin: Gboard's language (`zh-CN`), Rime user dictionary stats (`c=3 d=0.9 t=12`). */
     private val notPinyin = Regex("[a-z]{2,3}[-_][A-Za-z]{2,4}|[a-z]=.*|[+-]?[0-9]+(?:\\.[0-9]+)?[eE][+-]?[0-9]+")
+    private val userdbStats = Regex("""c=(-?\d+)(?:\s+[a-z]=[^\s]+)*""")
+    private val mixedCode = Regex("[a-z0-9' ]+")
+    private const val USERDB_ENCODED_PREFIX = "\u007Fenc\u001F"
+
+    private data class UserdbRow(val line: String? = null, val english: String? = null, val deleted: Boolean = false)
+
+    /**
+     * Rime 用户词典快照（`*.userdb.txt`）的一行：`编码<TAB>词<TAB>c=次数 d=… t=…`（也兼容词在前、编码在后）。
+     * - `c < 0` 是用户删掉的词条，跳过不再导入；
+     * - 纯英文/ASCII 词条按实际词那一列取（避免把标准 userdb 第一列的小写编码当成词）。
+     */
+    private fun userdbRow(raw: String): UserdbRow? {
+        val fields = raw.split('\t')
+        if (fields.size != 3) return null
+        val stats = userdbStats.matchEntire(fields[2].trim()) ?: return null
+        val commits = stats.groupValues[1].toIntOrNull()
+        if (commits != null && commits < 0) return UserdbRow(deleted = true)
+        val col0 = fields[0].removePrefix(USERDB_ENCODED_PREFIX)
+        val col1 = fields[1]
+        val c0Han = col0.containsHan()
+        val c1Han = col1.containsHan()
+        if (!c0Han && !c1Han) {
+            // Rime 导出的编码列末尾通常带一个空格；词在前时 col1 带尾空格、col0 不带，否则按标准「编码<TAB>词」取 col1。
+            val word = if (col1.endsWith(' ') && !col0.endsWith(' ')) col0.trim() else col1.trim()
+            return UserdbRow(english = word)
+        }
+        val text = if (c0Han && !c1Han) col0.trim() else col1.trim()
+        val code = if (c0Han && !c1Han) col1.trim() else col0.trim()
+        if (text.isEmpty() || code.isEmpty()) return UserdbRow(line = text)
+        return UserdbRow(line = "$text\t$code")
+    }
+
+    private fun String.containsHan(): Boolean {
+        var i = 0
+        while (i < length) {
+            val cp = codePointAt(i)
+            if (isDictionaryHan(cp)) return true
+            i += Character.charCount(cp)
+        }
+        return false
+    }
+
+    private fun String.isMixedHanWord(): Boolean {
+        var count = 0
+        var hasHan = false
+        var hasAsciiAlnum = false
+        var i = 0
+        while (i < length) {
+            val cp = codePointAt(i)
+            val han = isDictionaryHan(cp)
+            val alnum = cp in 'A'.code..'Z'.code || cp in 'a'.code..'z'.code || cp in '0'.code..'9'.code
+            val allowedPunct = cp == '-'.code || cp == '_'.code || cp == '+'.code || cp == '.'.code || cp == '\''.code
+            if (!han && !alnum && !allowedPunct) return false
+            if (han) hasHan = true
+            if (alnum) hasAsciiAlnum = true
+            if (++count > 32) return false
+            i += Character.charCount(cp)
+        }
+        return count >= 2 && hasHan && hasAsciiAlnum
+    }
+
+    /**
+     * 带显式编码的中英混合词（如 Rime userdb / dict.yaml 里的 `U盘\tu pan`、`I盘\ti pan`、`B站\tb zhan`）。
+     * 中文主词库包不认单字母音节（u/i/b），交由中英混输词表（[CellDictionaryEnglish]）承载。
+     */
+    internal fun mixedEntry(line: String, weight: Int = DEFAULT_WEIGHT): DictEntry? {
+        val parts = (if ('\t' in line) line.split('\t') else line.split(' ', ',', '，'))
+            .map(String::trim)
+            .filter { it.isNotEmpty() && !notPinyin.matches(it) }
+        val word = parts.firstOrNull { it.isMixedHanWord() } ?: return null
+        val rawCode = parts.filter { it != word && !number.matches(it) && it.any(Char::isLetter) }
+            .joinToString(" ")
+        if (rawCode.isEmpty()) return null
+        val normalized = toneless(rawCode.lowercase()).replace('ü', 'v').replace("u:", "v")
+        if (!mixedCode.matches(normalized)) return null
+        val typed = CellDictionaryEnglish.letters(normalized)
+        if (typed.length !in 2..32 || typed.none { it in 'a'..'z' }) return null
+        return DictEntry(word, typed, weight)
+    }
 
     internal fun parseLine(line: String, weight: Int = DEFAULT_WEIGHT, minChars: Int = 2): DictEntry? {
         // Baidu mobile writes `你好(ni|hao) 20000`.
