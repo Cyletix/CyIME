@@ -1,5 +1,7 @@
 #include "t9_cylm_sentence.h"
 
+#include "number_before.h"
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -307,7 +309,8 @@ bool CylmInput(const string& in, bool* digits) {
 }
 
 string CylmContext(const string& left_context) {
-  return !left_context.empty() && left_context[0] == '\x1e' ? left_context.substr(1) : string();
+  if (left_context.empty() || left_context[0] != '\x1e') return string();
+  return left_context.substr(1, left_context.size() - 1 - (cyime::EndsInNumber(left_context) ? 1 : 0));  // number_before.h
 }
 // An extra candidate must account for every typed letter and explicit syllable boundary,
 // so selecting it can consume and learn the same full-pinyin composition.
