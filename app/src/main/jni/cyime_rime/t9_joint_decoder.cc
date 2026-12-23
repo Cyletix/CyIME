@@ -33,6 +33,7 @@
 #include <t9_decode_cache.h>
 #include <t9_lookup_trace.h>
 #include <t9_ngram_model.h>
+#include <sentence_context.h>
 #include <t9_sentence_scorer.h>
 #include <t9_suppression.h>
 #include <utf8.h>
@@ -460,9 +461,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                          T9SentenceModelAvailable(o.t9_sentence_model_);
   const bool searching = searchable && T9BeginSentenceSearch(o.t9_sentence_model_, total);
   bool search_failed = false;  // cut short: what follows goes on as if there had been none
-  const string kv_ctx = ((kv || searching) && o.t9_sentence_use_context_)
+  const string given = ((kv || searching) && o.t9_sentence_use_context_)
       ? (!o.t9_left_context_.empty() ? o.t9_left_context_ : preceding)
       : string();
+  // After a mark, or in an empty box after a message, the sentence model reads the text before it. Right after a Han
+  // character nine keys read only the Han characters there, without what stands before a mark further left.
+  const string kv_ctx = is_numeric_input(input) && cyime::GoesOnAfterHan(given) ? cyime::HanRightBefore(given) : given;
   // Rebuild native objects with this query's syllabifier/spans. Neither Menu
   // indices nor mutable Phrase entries from a previous query are reused.
   auto restore = [&](const vector<T9Path>& paths) {
