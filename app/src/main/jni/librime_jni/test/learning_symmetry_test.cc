@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
   user.EndContextCommit("密语");
   if (other.TypedHere("密语") != "密语") return 54;
   // 2026-12-23: a word deleted here does not come back after the characters a backup has it at; the others there do.
-  if (!user.UpdateEntry(entry("骂"), 1) || !user.UpdateEntry(entry("骂"), -1) || !user.CommitPendingTransaction()) return 55;
+  if (!user.UpdateEntry(entry("骂"), 1) || !user.UpdateEntry(entry("骂"), -1)) return 55;
   if (UserDbValue(row("骂")).commits >= 0) return 56;
   {
     UserDbMerger merger(db.get());

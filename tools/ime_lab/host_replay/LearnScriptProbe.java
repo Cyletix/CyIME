@@ -22,6 +22,7 @@ import java.nio.file.Files;
  *   C [text]            the text before the cursor for the lines that follow, as the app tells the engine when a
  *                       composition starts (no text: unknown, as before any C line)
  *   O option 1|0        a session option for the lines that follow (O cyime_mixed_input 1: 中英混输 on)
+ *   I 1|0               incognito on or off for the lines that follow, as the app sets it
  *   U text              the word just committed was deleted: nativeUnlearn, as 「删掉刚打的词不学习」 calls it
  *   S file              what the user dictionary holds now, written to `file` (Rime's text snapshot)
  *   # ...               copied to OUT
@@ -189,6 +190,8 @@ public final class LearnScriptProbe {
           left = c.length > 1 ? c[1] : null;
         } else if (c[0].equals("O")) {
           e.nativeSetOption(c[1], c[2].equals("1"));
+        } else if (c[0].equals("I")) {
+          e.nativeSetIncognito(c[1].equals("1"));
         } else if (c[0].equals("T")) {
           type(e, c[1]);
           String[][] r = rows(e);

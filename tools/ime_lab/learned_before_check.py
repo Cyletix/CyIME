@@ -5,7 +5,8 @@
   别人写的    光标前是没在这里打过的字，选一个词：记录里不能有那几个字；接着打自己的话照常记
   无痕        开着无痕打一个词，关掉无痕接着打：记录里不能有无痕时打的那个词
   自己打的    自己刚打过的字在光标前：照旧按前面两个字记（不能为了上面两条就什么都不记）
-  标点        标点由 Rime 自己上屏时，这一次的词当时就记，不和下一次的词连成一个词（你好，世界 不能记成 你好世界）
+  标点        标点由 Rime 自己上屏时，这一次的词当时就记，不和下一次的词连成一个词（电脑版有过「我们，世界」记成「我们世界」；
+              安卓这边复现不了，留着防回归）
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/learned_before_check.py 工作目录
@@ -37,10 +38,10 @@ def main() -> int:
             typed = lambda code, text: f"T\t{keys(code)}\t{text}"
             rows = ["C\t隔壁老王", typed("women", "我们"), f"S\t{shot('others')}",
                     "C\t隔壁老王我们", typed("mingtian", "明天"), f"S\t{shot('own')}",
-                    "C", "O\t_cyime_incognito\t1", typed("mimi", "秘密"), "O\t_cyime_incognito\t0",
+                    "C", "I\t1", typed("mimi", "秘密"), "I\t0",
                     "C\t秘密", typed("henduo", "很多"), f"S\t{shot('incognito')}"]
             if schema != "t9_pinyin":  # 九键的标点不经过 Rime 上屏
-                rows += ["C", f"K\t{keys('nihao')}\t,", "C\t你好，", typed("shijie", "世界"), f"S\t{shot('mark')}"]
+                rows += ["C", f"K\t{keys('jintian')}\t,", "C\t今天，", typed("shijie", "世界"), f"S\t{shot('mark')}"]
             probe.run(work, run_dir, schema, "\n".join(rows) + "\n")
             done = (run_dir / f"{schema}.out").read_text(encoding="utf-8")
             read = lambda n: shot(n).read_text(encoding="utf-8")
@@ -51,8 +52,8 @@ def main() -> int:
                       ("自己打的照旧按前面两个字记", "明天" in places("own").get("2我们", "") and "明天" in places("own").get("1们", "")),
                       ("无痕时打的字不进记录", "秘" not in read("incognito") and "密" not in read("incognito") and "很多" in words("incognito"))]
             if schema != "t9_pinyin":
-                checks += [("标点上屏的词当时就记", {"你好", "世界"} <= words("mark") and "你好世界" not in words("mark")),
-                           ("标点后面是新的一句", "世界" in places("mark").get("1^", "") and "1好" not in places("mark"))]
+                checks += [("标点上屏的词当时就记", {"今天", "世界"} <= words("mark") and "今天世界" not in words("mark")),
+                           ("标点后面是新的一句", "世界" in places("mark").get("1^", "") and "1天" not in places("mark"))]
             for what, right in checks:
                 count += 1
                 if not right:
