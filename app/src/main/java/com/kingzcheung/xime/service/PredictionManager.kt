@@ -241,6 +241,41 @@ class PredictionManager(
         learn(text, learningHistory.accept(_lastCommittedText, text))
     }
 
+    fun recordAssociationSelection(prefix: String, text: String): String? {
+        if (com.kingzcheung.xime.settings.IncognitoState.active || !SettingsPreferences.isSmartPredictionEnabled(context) ||
+            prefix.isEmpty() || _lastCommittedText != (prefix + text).takeLast(MAX_CONTEXT_LENGTH)) return null
+        rememberSelection(prefix, text)
+        return learningHistory.takePrevious(text)?.takeIf { prefix.endsWith(it) }
+    }
+
+    internal fun recordPinyinSelection(text: String) {
+        if (com.kingzcheung.xime.settings.IncognitoState.active || !SettingsPreferences.isSmartPredictionEnabled(context) ||
+            text.isEmpty() || text.length > 16 || !_lastCommittedText.endsWith(text) ||
+            !text.codePoints().allMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }) return
+        // A reopened editor may contain pasted text. Only reuse a key already learned, never
+        // turn an arbitrary draft returned by the host into a new personal preference.
+        val visible = _lastCommittedText.dropLast(text.length)
+        val prefix = learningHistory.choicePrefix.takeIf { it.isNotEmpty() && visible.endsWith(it) }
+            ?: AssociationManager.compositionChoices(visible, repeatedOnly = false).firstOrNull()?.context ?: return
+        rememberSelection(prefix, text)
+    }
+
+    private fun rememberSelection(prefix: String, text: String) {
+        val bridge = traditionalBridge()
+        if (bridge == null && AssociationManager.isInitialized()) {
+            AssociationManager.recordSelection(prefix, text)
+            return
+        }
+        val generation = AssociationManager.learningGeneration
+        serviceScope.launch(learningLane) {
+            if (!AssociationManager.isInitialized() && !AssociationManager.initialize(context)) return@launch
+            if (generation != AssociationManager.learningGeneration || com.kingzcheung.xime.settings.IncognitoState.active ||
+                !SettingsPreferences.isSmartPredictionEnabled(context)) return@launch
+            AssociationManager.recordSelection(bridge?.toSimplified?.invoke(prefix) ?: prefix,
+                bridge?.toSimplified?.invoke(text) ?: text)
+        }
+    }
+
     /** 学习记录一律存简体，切回简体后繁体时打的也能联想出来。 */
     private fun learn(text: String, neighbours: LearningNeighbours) {
         val (preceding, previous, wordContext) = neighbours
@@ -335,17 +370,24 @@ class PredictionManager(
 internal data class LearningNeighbours(val preceding: String, val previous: String, val wordContext: String)
 
 /**
- * 只保存已允许学习的末两字和最近两个短词。显示用的宿主上文可能来自粘贴、别的输入法或无痕模式，
+ * 只保存已允许学习的上屏内容。显示用的宿主上文可能来自粘贴、别的输入法或无痕模式，
  * 只能比对位置，绝不能从中截取学习数据。普通上屏先更新一次显示上下文，随即调用 [accept]。
  * 粘贴和移动光标只更新显示，下一次更新时须切断此前的接续，即使两段恰好同字结尾。
  */
 internal class LearningHistory {
+    private var pairPrefix = ""
+    private var typedTail = ""
+    var choicePrefix = ""
+        private set
     private var tail = ""
     private var previousWord = ""
     private var wordPair = ""
     private var pending = false
 
     fun clear() {
+        pairPrefix = ""
+        typedTail = ""
+        choicePrefix = ""
         tail = ""
         previousWord = ""
         wordPair = ""
@@ -353,8 +395,15 @@ internal class LearningHistory {
     }
 
     fun contextUpdated() {
+        pairPrefix = ""
         if (pending) clear()
         pending = true
+    }
+
+    fun takePrevious(suffix: String): String? {
+        val previous = pairPrefix
+        pairPrefix = ""
+        return previous.takeIf { it.isNotEmpty() && previousWord == suffix }
     }
 
     fun accept(context: String, text: String): LearningNeighbours {
@@ -362,6 +411,9 @@ internal class LearningHistory {
         val matches = pending && text.isNotEmpty() && context.endsWith(text) &&
             context.regionMatches(start - tail.length, tail, 0, tail.length)
         val preceding = if (matches) tail else ""
+        val known = typedTail.takeLast(start.coerceAtLeast(0))
+        choicePrefix = if (matches && context.regionMatches(start - known.length, known, 0, known.length)) known else ""
+        typedTail = (choicePrefix + text.takeLast(24)).takeLast(24)
         val previous = if (matches && context.regionMatches(start - previousWord.length, previousWord, 0,
                 previousWord.length)) previousWord else ""
         val wordContext = if (previous.isNotEmpty() &&
@@ -371,6 +423,7 @@ internal class LearningHistory {
         tail = if (text.length >= 2) text.takeLast(2) else (preceding + text).takeLast(2)
         previousWord = if (text.length <= 2 * TypedPhraseTable.MAX_LENGTH) text else ""
         wordPair = TypedPhraseTable.wordContext(previous, previousWord)
+        pairPrefix = previous
         return LearningNeighbours(preceding, previous, wordContext)
     }
 }

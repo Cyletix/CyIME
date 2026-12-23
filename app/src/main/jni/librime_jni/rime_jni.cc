@@ -21,6 +21,7 @@
 #include "candidate_learning.h"
 #include "candidate_policy.h"
 #include "candidate_pins.h"
+#include <initial_history.h>
 #include "emoji_limit.h"
 #include "portable_user_db.h"
 #include "jni_text.h"
@@ -37,6 +38,8 @@ int T9CylmForget(const std::string& text, int wait_ms);
 }
 #include <android/log.h>
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -1341,7 +1344,7 @@ public:
     }
 
     // Whether the current schema's translator dictionary has this text (its reverse lookup table).
-    bool inSystemDictionary(const std::string& text) {
+    bool inSystemDictionary(const std::string& text, std::string* readings = nullptr) {
         char schema_id[256] = {0};
         if (!rime || !session_id_ || !rime->get_current_schema(session_id_, schema_id, sizeof(schema_id))) return false;
         if (system_dict_schema_ != schema_id) {
@@ -1360,7 +1363,7 @@ public:
             }
         }
         std::string code;
-        return system_dict_ && system_dict_->ReverseLookup(text, &code);
+        return system_dict_ && system_dict_->ReverseLookup(text, readings ? readings : &code);
     }
     std::string system_dict_schema_;
     std::unique_ptr<rime::ReverseLookupDictionary> system_dict_;
@@ -1615,6 +1618,99 @@ public:
         }
         if (auto* context = session->context()) context->RefreshNonConfirmedComposition();
         return taken;
+    }
+
+    // Only needed for an explicitly picked association with more than one reading.
+    // Match the entire word against its dictionary code, including syllables beyond the index.
+    static double readingWeight(rime::Dictionary& dict, const std::string& text, const std::string& spelling) {
+        const double missing = -std::numeric_limits<double>::infinity();
+        rime::Code code;
+        std::istringstream syllables(spelling);
+        for (std::string key; syllables >> key;) {
+            int id = 0;
+            if (!dict.prism()->GetValue(key, &id)) return missing;
+            bool found = false;
+            for (auto item = dict.prism()->QuerySpelling(id); !item.exhausted(); item.Next()) {
+                if (dict.primary_table()->GetSyllableById(item.syllable_id()) != key) continue;
+                code.push_back(item.syllable_id());
+                found = true;
+                break;
+            }
+            if (!found) return missing;
+        }
+        double best = missing;
+        for (const auto& table : dict.tables()) {
+            for (auto words = table->QueryPhrases(code); !words.exhausted(); words.Next()) {
+                if (code.size() > rime::Code::kIndexCodeMaxLength) {
+                    const auto* extra = words.extra_code();
+                    if (!extra || extra->size != code.size() - rime::Code::kIndexCodeMaxLength ||
+                        !std::equal(extra->begin(), extra->end(), code.begin() + rime::Code::kIndexCodeMaxLength))
+                        continue;
+                }
+                auto* entry = words.entry();
+                if (entry && table->GetEntryText(*entry) == text)
+                    best = std::max(best, static_cast<double>(entry->weight));
+            }
+        }
+        return best;
+    }
+
+    bool learnAssociation(const std::string& prefix, const std::string& suffix) {
+        if (!rime || !session_id_ || prefix.empty() || suffix.empty() || getCurrentSchema() != "rime_ice")
+            return false;
+        auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
+        auto* ctx = session ? session->context() : nullptr;
+        if (!ctx || ctx->get_option("_cyime_incognito") || ctx->get_option("ascii_mode")) return false;
+        const auto source = ctx->get_property("_cyime_join_source");
+        const auto tab = source.find('\t');
+        if (tab == std::string::npos) return false;
+        ctx->set_property("_cyime_join_source", "");
+        const std::string reading = source.substr(tab + 1);
+        std::vector<std::string> endings(1);
+        for (size_t i = 0; i < suffix.size();) {
+            size_t next = i + 1;
+            while (next < suffix.size() && (suffix[next] & 0xc0) == 0x80) ++next;
+            std::string choices;
+            if (!inSystemDictionary(suffix.substr(i, next - i), &choices)) return false;
+            std::istringstream codes(choices);
+            std::vector<std::string> extended;
+            for (std::string code; codes >> code;) {
+                if (code.find_first_not_of("abcdefghijklmnopqrstuvwxyz") != std::string::npos) continue;
+                for (const auto& head : endings) {
+                    if (extended.size() >= 16) return false;
+                    extended.push_back(head.empty() ? code : head + " " + code);
+                }
+            }
+            if (extended.empty()) return false;
+            endings.swap(extended);
+            i = next;
+        }
+        std::string extra = endings.front();
+        if (endings.size() > 1) {
+            auto dict = cyime::pinyin_selection::OpenDictionary(session->schema());
+            if (!dict) return false;
+            // Prefer the reading attested across the boundary. Fall back to the
+            // suffix alone only when one reading has substantially more support.
+            bool resolved = false;
+            for (bool whole : {true, false}) {
+                double best = -std::numeric_limits<double>::infinity(), runner = best;
+                for (const auto& tail : endings) {
+                    const double w = readingWeight(*dict, whole ? prefix + suffix : suffix,
+                                                   whole ? reading + " " + tail : tail);
+                    if (w > best) { runner = best; best = w; extra = tail; }
+                    else if (w > runner) runner = w;
+                }
+                if (!std::isfinite(best)) continue;
+                resolved = best - runner > (whole ? 0.0 : std::log(10.0));
+                break;
+            }
+            if (!resolved) return false;
+        }
+        auto* dictionaries = rime::UserDictionary::Require("user_dictionary");
+        if (!dictionaries) return false;
+        rime::the<rime::UserDictionary> user(dictionaries->Create(rime::Ticket(session->schema(), "translator")));
+        return user && user->Load() &&
+            user->LearnAssociation(prefix, reading, source.substr(0, tab), suffix, extra);
     }
 
     // Developer tool: teaches the current schema's user dictionary words the user wrote elsewhere (his own
@@ -2337,6 +2433,24 @@ public:
         char existing[512] = {};
         rime->get_property(session_id_, "cyime_neighbors", existing, sizeof(existing));
         if (std::string(existing) != value) rime->set_property(session_id_, "cyime_neighbors", value);
+    }
+
+    void setSegmentChoices(const std::string& confirmed, const std::string& choices) {
+        if (!rime || !session_id_) return;
+        rime->set_property(session_id_, "cyime_segment_text", confirmed.c_str());
+        rime->set_property(session_id_, "cyime_segment_choices", choices.c_str());
+    }
+
+    void setContextChoices(const std::string& choices) {
+        if (!rime || !session_id_) return;
+        // The bundled full-pinyin dictionary knows all the readings of a single character.
+        // No hint for other schemes, missing entries or multiple competing continuations.
+        std::string readings;
+        if (choices.size() > 2 && choices.find('\n', 1) == choices.size() - 1 &&
+            getCurrentSchema() == "rime_ice")
+            inSystemDictionary(choices.substr(1, choices.size() - 2), &readings);
+        rime->set_property(session_id_, "cyime_context_readings", readings.c_str());
+        rime->set_property(session_id_, "cyime_context_choices", choices.c_str());
     }
 
     // 组词前已上屏的文字（"\x1e" + 文字），九键词组模型用作第一个词的上文；空串表示未知。
@@ -3242,6 +3356,16 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeGetInput(
     return env->NewStringUTF(Rime::Instance().getInput());
 }
 
+// Only the keyboard's explicit selection path contributes an initial-code vote.
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativePickCandidate(
+    JNIEnv*, jobject, jint index, jboolean global) {
+    cyime::InitialPick pick;
+    auto& engine = Rime::Instance();
+    return (global ? engine.selectCandidateByGlobalIndex(index) : engine.selectCandidate(index))
+            ? JNI_TRUE : JNI_FALSE;
+}
+
 // 选择候选词
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeSelectCandidate(
@@ -4109,6 +4233,18 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetNeighborMap(JNIEnv* env, jobj
     env->ReleaseStringUTFChars(value, encoded);
 }
 
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetSegmentChoices(
+        JNIEnv* env, jobject, jstring confirmed, jstring choices) {
+    Rime::Instance().setSegmentChoices(confirmed ? CandidateUtf8(env, confirmed) : std::string(),
+                                       choices ? CandidateUtf8(env, choices) : std::string());
+}
+
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetContextChoices(JNIEnv* env, jobject, jstring choices) {
+    Rime::Instance().setContextChoices(choices ? CandidateUtf8(env, choices) : std::string());
+}
+
 // 组词前已上屏的文字；null 表示未知（不提供上文）。
 JNIEXPORT void JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetT9LeftContext(JNIEnv* env, jobject, jstring text) {
@@ -4454,6 +4590,13 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeUnlearn(JNIEnv* env, jobject, js
     const std::string copy(text ? text : "");
     if (text) env->ReleaseStringUTFChars(rows, text);
     return Rime::Instance().unlearn(copy);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeLearnAssociation(
+    JNIEnv* env, jobject, jstring prefix, jstring suffix) {
+    return Rime::Instance().learnAssociation(CandidateUtf8(env, prefix), CandidateUtf8(env, suffix))
+        ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jint JNICALL
