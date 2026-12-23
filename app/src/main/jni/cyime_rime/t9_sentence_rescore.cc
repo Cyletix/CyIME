@@ -914,8 +914,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // The sentences the sentence model read besides the one that leads, by both models together, best first: what each is
     // worth over the one that led before it was asked (`read_lead`, worth 0 here).
     // `read_lead`, `read_winner`, `read_chosen`: what led before, what the model put first and the typed choice then, when
-    // the model put another sentence first and read the typed choice too; the menu below takes `read_next` only while
-    // these still hold (a rule after it may put another sentence first or make another typed choice).
+    // the model put another sentence first; the menu below takes `read_next` only while these still hold (a rule after it
+    // may put another sentence first or make another typed choice). The typed choice need not have been read: too unlikely
+    // to be, or passed over for what the two models found together, it is not the one they would put next.
     vector<std::pair<double, an<Sentence>>> read_next;
     an<Sentence> read_lead, read_winner, read_chosen;
     auto kv_ok = [&](const an<Sentence>& s) {
@@ -996,9 +997,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                                   kv_opts->weight * (neural[j] - neural[0]);
               if (gain > best_gain && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram)) { best_gain = gain; win = j; }
             }
-            const bool chosen_read = std::any_of(cands.begin(), cands.end(), [&](const Cand& c) {
-              return c.sent == chosen && std::isfinite(neural[&c - cands.data()]); });
-            if (win > 0 && chosen_read) {
+            if (win > 0) {
               read_lead = incumbent;
               read_winner = cands[win].sent;
               read_chosen = chosen;
@@ -1418,7 +1417,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       an<Sentence> next = chosen;
       bool next_first = false;
       if (read_lead && near_choice == read_winner && chosen == read_chosen &&
-          read_lead->text() != chosen->text()) {
+          read_lead->text() != chosen->text() && kv_ok(chosen)) {
         for (const auto& item : read_next) {
           const string& text = item.second->text();
           if (text == near_choice->text() || (typed_led && text == typed_led->text()) || (near_led && text == near_led->text())) continue;
