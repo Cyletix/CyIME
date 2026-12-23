@@ -1781,31 +1781,25 @@ class CandidatePolicy : public Filter {
     return true;
 #endif
   }
-  // The first word typed after the previous message of an empty box (PreviousMessage.kt). Host comparisons only:
-  // CYIME_WORD_AFTER_MESSAGE=1 lets it be chosen by that message like a word after a comma (measured, then decided).
-  static bool WordsAfterMessage() {
+  // The first word typed after the previous message of an empty box (PreviousMessage.kt) is chosen by that message too,
+  // as one after a comma (below). Host comparisons only: CYIME_WORD_AFTER_MESSAGE=0 leaves it as before 2026-12-24,
+  // CYIME_WORD_AFTER_MESSAGE_NINE=0 on nine keys only, CYIME_WORD_AFTER_MESSAGE_MARGIN adds to the first word's margin.
+  static bool WordsAfterMessage(bool nine) {
 #if defined(CYIME_T9_WORK_COUNTERS)
-    static const bool on = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE"); return v && *v == '1'; }();
-    return on;
+    static const bool on = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE"); return !v || *v != '0'; }();
+    static const bool on_nine = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_NINE"); return !v || *v != '0'; }();
+    return on && (!nine || on_nine);
 #else
-    return false;
+    (void)nine;
+    return true;
 #endif
   }
-  // CYIME_WORD_AFTER_MESSAGE_NINE=1: nine keys too (host comparisons only).
-  static bool NineAfterMessage() {
+  static double AfterMessageMargin() {
 #if defined(CYIME_T9_WORK_COUNTERS)
-    static const bool on = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_NINE"); return v && *v == '1'; }();
-    return on;
+    static const double margin = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_MARGIN"); return v ? std::atof(v) : 0.0; }();
+    return margin;
 #else
-    return false;
-#endif
-  }
-  static double AfterMessageWeight() {
-#if defined(CYIME_T9_WORK_COUNTERS)
-    static const double weight = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_WEIGHT"); return v ? std::atof(v) : 1.0; }();
-    return weight;
-#else
-    return 1.0;
+    return 0.0;
 #endif
   }
   // One word at a time (没有 | 一遍, 昨晚 | 刷): the sentence model weighs whole sentences, and a word on its own came
@@ -1847,8 +1841,7 @@ class CandidatePolicy : public Filter {
     const bool after_mark = run == left.end();
     const size_t last = typed_before.find_last_not_of(' ');
     const bool after_message = after_mark && left.back() == kPreviousMessageEnd;
-    if (after_mark && (!WordsAfterMark() || (numeric && !(after_message && NineAfterMessage())) ||
-                       (after_message && !WordsAfterMessage()) ||
+    if (after_mark && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
                        std::isalnum(static_cast<unsigned char>(typed_before[last])) ||  // K60 | 手机: no new clause
                        cyime::HanBefore(left, 17).empty())) return {};
     constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
@@ -1953,9 +1946,9 @@ class CandidatePolicy : public Filter {
     if (!T9ScoreSentencesSync(word_model_, after_mark ? left : string(run, left.end()), words, &scores, 1)) return {};
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
-      values[i] += (after_message ? AfterMessageWeight() : after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
+      values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
     }
-    values.front() += word_margin_;
+    values.front() += word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
     size_t winner = std::max_element(values.begin(), values.end()) - values.begin();
     // What the user picked: on these very keys (nine keys, learned_evidence.h, 4.) and after the same characters
     // (learned_context.h), counted as everywhere. The two models read the same text, so together they are surer than
