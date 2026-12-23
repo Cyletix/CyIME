@@ -9,7 +9,9 @@ import java.util.Arrays;
  * 4. 等着上屏的整理（awaited）不被后面的键打断，结果也一样。
  */
 public final class SearchInterruptProbe {
-  static final long WAIT_MS = 60;
+  // 两核云端机器上，不收手时（search_lines: 0，改前的样子）按键多等的中位数：14 键 176～192、26 键 81～92 毫秒。
+  // 收手后 14 键 55～81（停不下来的是查词那一段）、26 键和九键 3～13。
+  static final long WAIT_MS = 100;
   static RimeEngine e;
   static boolean nine;
 
