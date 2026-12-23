@@ -9,6 +9,9 @@
 
   1. 两个字、单独说得出口的词（整条消息就是它的占三成以上，或 jieba 词典里有）：权重至少 n / 10。
   2. 雾凇原来 5000 以上、jieba 词典里有的词：本该混成 原权重^0.7 × n^0.3，现在不到它三分之一的，提到它的六成。
+  3. 词典里根本没有的「单字 + 语气词」（真哒、赞啊、早呀、对哇、谁了、哎呦）：九键两个音节只出词典里的词，没有就整个打不出来，
+     只能一个字一个字点。单字要是动词、形容词、代词、叹词（号、斤、岁 这类跟在数字后面的不算），单独说得出口。补进去，最多 3000，
+     和 cyime_user_fixes.tsv 里「没啊、在呢」那批一样：打得出来，不抢更常说的词。
 
 不越过更常说的：同一串九键数字、字数相同的词里，谁的 n 不比它小，就排在谁后面。三个字以上的词在 14 键、26 键上还常打首字母，
 首字母在 14 键上按同样几个键的也这样比（不然 起来时 会被 浅蓝色、快去吧 被 狂犬病 顶掉）。
@@ -32,6 +35,7 @@ import zipfile
 from pathlib import Path
 
 import jieba
+import jieba.posseg
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -39,6 +43,11 @@ sys.path.insert(0, str(HERE / "ngram"))
 from ext_weights import FastModel  # noqa: E402
 
 SHARE, MESSAGE, MIN_WORD, MIN_NEW = 0.1, 0.3, 2e-7, 1e-6
+PARTICLES = {"啊": "a", "吗": "ma", "吧": "ba", "呢": "ne", "呀": "ya", "啦": "la", "嘛": "ma", "哦": "o", "哇": "wa", "呗": "bei",
+             "咯": "lo", "诶": "ei", "哈": "ha", "噢": "o", "喔": "o", "哟": "yo", "耶": "ye", "了": "le", "么": "me", "呐": "na",
+             "嘞": "lei", "哒": "da", "呦": "you"}
+BEFORE, ALSO = "varep", set("真约别不妈")  # jieba's tags of the characters a particle follows, and a few it tags otherwise
+MIN_SPOKEN, SPOKEN_ALONE, SPOKEN_TOP = 1e-6, 0.25, 3000
 BLEND, GAP, MIN_FORMAL, FORMAL_BASE = 0.6, 3, 1e-7, 5000
 SCALE = 1.08  # 聊天次数正常的 3 万个两字词，现在的权重和 原^0.7 × n^0.3 之比的中位数
 VULGAR = re.compile("[屄肏屌艹婊]|[傻煞牛装苦撕逗懵二沙]逼|逼[逼叨]|[我日]操|操[你他她它蛋逼]|[卧握我]草|[卧握]槽|煞笔|傻比|沙比|尼玛|妈的|鸡巴|狗日|贱人|去死|撒币|[乳胸臀]|屁股|阴[茎道部唇]|处女|性[交爱欲奴]|做爱|裸体|强奸|卖淫|嫖|色情|淫")
@@ -112,7 +121,24 @@ class Usage:
         return total
 
 
-def floors(original, current, usage, is_word):
+def spoken(characters, texts, usage, tag):
+    """{(text, code): P} of a character and a particle said on their own and in no dictionary.
+    characters: {character: its most used reading}; texts: every word of every dictionary."""
+    found = {}
+    for character, reading in characters.items():
+        if not (tag(character)[:1] in BEFORE or character in ALSO):
+            continue
+        for particle, code in PARTICLES.items():
+            text = character + particle
+            if character == particle or text in texts or VULGAR.search(text) or FRAGMENT.search(text):
+                continue
+            used = usage.of(text)
+            if used >= MIN_SPOKEN and usage.alone(text) >= SPOKEN_ALONE * used:
+                found[text, reading + " " + code] = used
+    return found
+
+
+def floors(original, current, usage, is_word, added=()):
     """{(text, code): weight} to raise to. original: rime-ice's base weights; current: the built ones."""
     total = sum(original.values())
     readings = collections.defaultdict(list)
@@ -141,6 +167,10 @@ def floors(original, current, usage, is_word):
                 goal = max(goal, int(BLEND * blended))
             if goal:
                 result[text, code] = goal
+    for key, used in dict(added).items():
+        chat[key] = used * total
+        result[key] = min(int(SHARE * chat[key]), SPOKEN_TOP)
+
     def groups(key):
         text, code = key
         yield len(text), "".join(KEYS.get(c, "") for c in code)
@@ -151,13 +181,13 @@ def floors(original, current, usage, is_word):
     # one that is behind already (a fragment nobody raises) stays behind.
     ahead = collections.defaultdict(list)
     for key in sorted(chat, key=lambda k: (-chat[k], k)):
-        now = weight = current[key]
+        now = weight = current.get(key, 0)
         if key in result:
             limits = [new - 1 for group in groups(key) for old, new, text in ahead[group] if old > now and text != key[0]]
             result[key] = weight = max(now, min([result[key]] + limits))
         for group in groups(key):
             ahead[group].append((now, weight, key[0]))
-    return {key: weight for key, weight in result.items() if weight > 1.3 * current[key]}
+    return {key: weight for key, weight in result.items() if weight > max(1.3 * current.get(key, 0), 50)}
 
 
 def main():
@@ -167,13 +197,25 @@ def main():
         original = {(t, c): w for t, c, w in rows(io.TextIOWrapper(z.open(name), "utf-8"))}
     with open(built / "cn_dicts/base.dict.yaml", encoding="utf-8") as f:
         current = {(t, c): w for t, c, w in rows(f)}
-    jieba.initialize()
-    result = floors(original, current, Usage(model), lambda text: jieba.dt.FREQ.get(text, 0) > 0)
+    characters, texts = {}, {text for text, _ in current}
+    for name in ("8105", "ext", "tencent"):
+        with open(built / f"cn_dicts/{name}.dict.yaml", encoding="utf-8") as f:
+            if name == "8105":
+                for text, code, weight in sorted(rows(f), key=lambda row: row[2]):
+                    characters[text] = code
+            else:
+                texts |= {line.split("\t")[0] for line in f}
+    with open(built / "cyime_terms.dict.yaml", encoding="utf-8") as f:
+        texts |= {line.split("\t")[0] for line in f}
+    jieba.posseg.initialize()
+    usage = Usage(model)
+    added = spoken(characters, texts, usage, lambda c: jieba.posseg.dt.word_tag_tab.get(c, "-"))
+    result = floors(original, current, usage, lambda text: jieba.dt.FREQ.get(text, 0) > 0, added)
     with open(output, "w", encoding="utf-8", newline="\n") as f:
         f.write(HEADER)
         for (text, code), weight in sorted(result.items(), key=lambda item: (-item[1], item[0])):
             f.write(f"{text}\t{code}\t{weight}\n")
-    print(len(result), "->", output)
+    print(len(result), "of them new", sum(key in result for key in added), "->", output)
 
 
 if __name__ == "__main__":
