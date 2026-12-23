@@ -1,67 +1,11 @@
 {
- "half": "final",
- "every": 2,
+ "half": "tune",
+ "every": 1,
  "shards": 8,
- "list": 12,
- "cases": "dialog-cases.tsv",
+ "list": 5,
+ "pool": true,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
-  {
-   "tag": "none34",
-   "ref": "HEAD",
-   "java": {
-    "context.off": "true"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "prev34",
-   "ref": "HEAD",
-   "java": {
-    "context.previous": "true"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "prev34x16",
-   "ref": "HEAD",
-   "java": {
-    "context.previous": "true"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_PREVIOUS_CHARS": "16"
-   }
-  },
-  {
-   "tag": "none17",
-   "ref": "HEAD",
-   "java": {
-    "context.off": "true"
-   }
-  },
-  {
-   "tag": "prev17",
-   "ref": "HEAD",
-   "java": {
-    "context.previous": "true"
-   }
-  },
-  {
-   "tag": "prev17x16",
-   "ref": "HEAD",
-   "java": {
-    "context.previous": "true"
-   },
-   "env": {
-    "CYIME_PREVIOUS_CHARS": "16"
-   }
-  }
+  {"tag": "r6", "ref": "HEAD", "pool": true, "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}
  ]
 }
