@@ -923,7 +923,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     an<Sentence> read_lead, read_winner, read_chosen;
     auto kv_ok = [&](const an<Sentence>& s) {
       if (!s || s->fuzzy_spelling()) return false;
-      const auto nchars = utf8::distance(s->text().begin(), s->text().end());
+      const auto nchars = utf8::unchecked::distance(s->text().begin(), s->text().end());
       const int min_c = std::max(4, kv_opts->min_syllables);
       if (nchars < min_c || nchars > 36) return false;
       if (nchars == 4 && s->components().size() < 2) return false;
