@@ -207,9 +207,13 @@ bool WholeAndSpelt(const an<Candidate>& candidate, size_t end) {
   return phrase && candidate->start() == 0 && candidate->end() == end && SpellingCoverage(phrase) >= 1.0;
 }
 
-// A sentence that is one dictionary word reading every key with full syllables, as typed.
+// A sentence reading every key left (all of the input, or what follows the part already chosen) with full syllables, as
+// typed; and one that is a single dictionary word.
+bool TypedInFull(const an<Phrase>& phrase, size_t end) {
+  return phrase && phrase->end() == end && !Corrected(phrase) && SpellingCoverage(phrase) >= 1.0;
+}
 bool WholeWord(const an<Sentence>& sentence, size_t end) {
-  return sentence && sentence->components().size() == 1 && !Corrected(sentence) && WholeAndSpelt(sentence, end);
+  return sentence && sentence->components().size() == 1 && TypedInFull(sentence, end);
 }
 
 // Kinds of single edit a nine-key lookup may offer (the keyboard's 拼音纠错 switches, see RefineOmission).
@@ -463,6 +467,12 @@ class PolicyTranslation : public Translation {
     }
     const auto best_ends = best_sentence ? SyllableEnds(best_sentence) : std::vector<size_t>();
     bool corrected_leads = numeric && Corrected(best_sentence);
+    // On short nine-key input (under t9/more_sentences_min_keys) a second sentence is only there when a dictionary word
+    // took its place, and it is shown right behind that word (T9Path::displaced), however its syllables end.
+    // With a reading chosen on the left rail the input holds letters too (ke'54).
+    const bool nine = input.find_first_of("23456789") != std::string::npos;
+    const bool behind_word = nine && best_sentence && end_ - best_sentence->start() < 9 &&
+                             WholeWord(As<Sentence>(best_sentence), end_);
     // 26 keys: after the whole-input words, the shorter words that break the input where the first one does come
     // before those that read its syllables another way (2026-11-06, kejishuip: 科技 and 客机 before 科技社会, which
     // reads shui as s + hui, and 科技树, which stops inside shui). Both stay; only their order changes.
@@ -487,7 +497,8 @@ class PolicyTranslation : public Translation {
       // One dictionary word typed in full is no composition (2026-12-23, nine keys 482648264: 观光 first, 荒唐 the second
       // sentence and so taken out of the words, came 64th, behind every prefix, with the rare 黄汤 second).
       if (numeric && As<Sentence>(p) && !best_ends.empty() && SyllableEnds(p) != best_ends &&
-          !SameLastWord(p, best_sentence) && !WholeWord(As<Sentence>(p), end_)) {
+          !SameLastWord(p, best_sentence) && !WholeWord(As<Sentence>(p), end_) &&
+          !(behind_word && TypedInFull(p, end_))) {
         if (corrected_leads && p->end() == end_ && !Corrected(p)) corrected_leads = false;
         else group = 2;
       }
@@ -521,6 +532,20 @@ class PolicyTranslation : public Translation {
       });
       if (sentence != ranked.end() && weaker != sentence)
         std::rotate(weaker, sentence, sentence + 1);
+    }
+    // That second sentence is what the word model reads and no dictionary has (家在 behind 加载, 可莉 behind 科技): within
+    // reach, behind two more words of the whole input, not before them (级后 behind 机构 is as common).
+    if (behind_word && ranked.size() > 2 && ranked.front().group == 0) {
+      const auto sentence = std::find_if(ranked.begin() + 1, ranked.end(), [&](const auto& r) {
+        const auto p = As<Sentence>(Candidate::GetGenuineCandidate(r.candidate));
+        return p && p->components().size() > 1 && r.group == 0 && TypedInFull(p, end_) && !Learned(r.candidate);
+      });
+      if (sentence != ranked.end()) {
+        auto after = sentence + 1;
+        for (size_t place = sentence - ranked.begin(); place < 3 && after != ranked.end() && after->group == 0 &&
+             TypedInFull(As<Phrase>(Candidate::GetGenuineCandidate(after->candidate)), end_); ++place) ++after;
+        std::rotate(sentence, sentence + 1, after);
+      }
     }
     for (size_t i = 0; i < slots.size(); ++i) head_[slots[i]] = ranked[i].candidate;
     if (context.alone) WordsAmongCharacters(*context.alone);
