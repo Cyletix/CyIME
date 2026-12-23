@@ -26,7 +26,11 @@ FIRST = [("这个景点的", "dizhishi", "地址是", ALL), ("他们家人均", 
          ("附近有什么好吃的", "canguanya", "餐馆呀", ALL), ("我想知道这个景点的", "youwanshichang", "游玩时长", ALL),
          ("周边还有其他", "jingdianma", "景点吗", "九键"), ("那么周边的景点有", "naxiene", "哪些呢", "九键"),
          ("你可以帮我找", "geanpai", "个安排", "26键 九键"), ("而且这", "shougeshi", "首歌是", "九键")]
-KEPT = [("我们明天", "xiawu", "下午", "26键 14键"), ("他是一个", "yanyuan", "演员", ALL),
+# 前面什么都没有，或者逗号后面。
+START = [("", "jiageshi", "价格是", "26键 14键"), ("", "nadangshi", "那当时", "26键 14键"), ("", "gongsishi", "公司是", "14键"),
+         ("你好，", "jiudianshi", "酒店是", "26键 14键")]
+KEPT = [("", "buyiding", "不一定", ALL), ("", "youmeiyou", "有没有", ALL), ("", "naliyou", "哪里有", "26键"),
+        ("我们明天", "xiawu", "下午", "26键 14键"), ("他是一个", "yanyuan", "演员", ALL),
         ("今天晚上", "chishenme", "吃什么", ALL), ("我们一起去", "tushuguan", "图书馆", ALL),
         ("你们学校的", "yundonghui", "运动会", ALL), ("这个周末去", "dongwuyuan", "动物园", ALL)]
 
@@ -43,9 +47,9 @@ def main() -> int:
                         str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
         for name, (schema, keys) in LAYOUTS.items():
             rows = []
-            for left, reading, text, where in FIRST + KEPT:
+            for left, reading, text, where in FIRST + START + KEPT:
                 if name in where:
-                    rows += [f"C\t{left}", f"M\t1\t{keys(reading)}\t{text}"]
+                    rows += ["C" + "\t" * bool(left) + left, f"M\t1\t{keys(reading)}\t{text}"]
             # 动手选过两次别的词，同样的前文下次就是它（前文要是在这里打的，选词记录才按它记）。
             code = keys("dizhishi")
             rows += ["C\t这个", f"T\t{keys('jingdian')}\t景点", "C\t这个景点", f"R\t2\t{code}\t地质师",
