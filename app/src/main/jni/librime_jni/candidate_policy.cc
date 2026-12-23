@@ -2117,6 +2117,8 @@ class CandidatePolicy : public Filter {
       }
     }
     // The first words again with the 他/她/它 typed here last, where the engine has them with another one only.
+    // Of kPronounPull. build_pronoun_piece_set.py, `tune` half, pieces after a Chinese character: 1, 1.7, 2.5, 4 gave 337,
+    // 357, 358, 352 of 495 (nine keys) and 377, 400, 399, 394 (26 keys), and fewer and fewer where the talk turns to another.
     constexpr double kWordPronoun = 1.5;
     constexpr size_t kOthers = 3;
     const auto& recent = cyime::TypedText::Here().pronoun();

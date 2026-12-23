@@ -94,6 +94,44 @@ inline std::string PronounOfManyIn(std::string text) {
   return std::string();
 }
 
+// One that was typed: its character ("": none), when, and how much it still counts (another text field, perhaps another chat).
+struct PronounTyped {
+  std::string which;
+  double at = 0, share = 1.0;
+};
+
+// The one that `text`, typed after `before`, is likely to have where its first 他/她/它 stands ("": it has none, or not known),
+// and how much a text with another loses. One named in the text before is the latest there is; else `last`, the last of any
+// kind. 他们 follows only `many`, the last 他们/她们/它们: after 她 comes 他们 more often than 她们 (18 to 10 times in KdConv and
+// CrossWOZ, after 它 138 to 53), and following the last of any kind 177 of 787 were wrong, this way 81.
+inline std::string FollowPronoun(const std::string& before, const std::string& text, const PronounTyped& last,
+                                 const PronounTyped& many, double now, double* pull) {
+  *pull = 0;
+  const size_t at = PronounAt(text, true);
+  if (at == std::string::npos) return std::string();
+  const bool of_many = PronounOfMany(text, at);
+  const std::string named = of_many ? PronounOfManyIn(before) : PronounIn(before, false);
+  if (!named.empty()) {
+    *pull = kPronounPull;
+    return named;
+  }
+  const PronounTyped& typed = of_many ? many : last;
+  const double minutes = now - typed.at;
+  if (!typed.which.empty()) *pull = kPronounPull * typed.share * (minutes > 0 ? std::exp2(-minutes / kPronounHalfMinutes) : 1.0);
+  return typed.which;
+}
+
+// Lowers the scores of the sentences, typed after `before`, that turn to another one. A score that is not finite stays as it is.
+inline void WeighPronouns(const std::string& before, const PronounTyped& last, const PronounTyped& many, double now,
+                          const std::vector<std::string>& texts, std::vector<double>* scores) {
+  if (!scores || scores->size() != texts.size()) return;
+  for (size_t i = 0; i < texts.size(); ++i) {
+    double pull = 0;
+    const std::string follows = FollowPronoun(before, texts[i], last, many, now, &pull);
+    if (!follows.empty() && PronounIn(texts[i], true) != follows) (*scores)[i] -= pull;
+  }
+}
+
 class RecentPronoun {
  public:
   // What was typed here. Text without one of them changes nothing.
@@ -111,50 +149,25 @@ class RecentPronoun {
     last_.share = many_.share = 0.5;
   }
 
-  // The one that `text`, typed after `before`, is likely to have where its first 他/她/它 stands ("": it has none, or not known),
-  // and how much a text with another loses. One named in the text before is the latest there is. 他们 follows only the
-  // last 他们/她们/它们: after 她 comes 他们 more often than 她们 (18 to 10 times in KdConv and CrossWOZ, after 它 138 to 53),
-  // and following the last of any kind 177 of 787 were wrong, this way 81.
   std::string Follow(const std::string& before, const std::string& text, double* pull, double now = PronounMinutes()) const {
-    *pull = 0;
-    const size_t at = PronounAt(text, true);
-    if (at == std::string::npos) return std::string();
-    const bool of_many = PronounOfMany(text, at);
-    const std::string named = of_many ? PronounOfManyIn(before) : PronounIn(before, false);
-    if (!named.empty()) {
-      *pull = kPronounPull;
-      return named;
-    }
     std::lock_guard<std::mutex> lock(mutex_);
-    const Last& last = of_many ? many_ : last_;
-    const double minutes = now - last.at;
-    *pull = last.which.empty() ? 0 : kPronounPull * last.share * (minutes > 0 ? std::exp2(-minutes / kPronounHalfMinutes) : 1.0);
-    return last.which;
+    return FollowPronoun(before, text, last_, many_, now, pull);
   }
 
-  // Lowers the scores of the sentences, typed after `before`, that turn to another one. A score that is not finite stays as it is.
   void Weigh(const std::string& before, const std::vector<std::string>& texts, std::vector<double>* scores,
              double now = PronounMinutes()) const {
-    if (!scores || scores->size() != texts.size()) return;
-    for (size_t i = 0; i < texts.size(); ++i) {
-      double pull = 0;
-      const std::string follows = Follow(before, texts[i], &pull, now);
-      if (!follows.empty() && PronounIn(texts[i], true) != follows) (*scores)[i] -= pull;
-    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    WeighPronouns(before, last_, many_, now, texts, scores);
   }
 
   void Clear() {
     std::lock_guard<std::mutex> lock(mutex_);
-    last_ = many_ = Last();
+    last_ = many_ = PronounTyped();
   }
 
  private:
-  struct Last {
-    std::string which;
-    double at = 0, share = 1.0;
-  };
   mutable std::mutex mutex_;  // the editor is written on another thread than the engine's
-  Last last_, many_;          // of any kind; of 他们, 她们, 它们
+  PronounTyped last_, many_;  // of any kind; of 他们, 她们, 它们
 };
 
 }  // namespace cyime
