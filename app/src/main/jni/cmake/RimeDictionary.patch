@@ -5444,7 +5444,7 @@ index 99e4511..04eb010 100644
 +    if (seg.end > start)
 +      break;
 +    if (auto cand = seg.GetSelectedCandidate())
-+      before += cand->text();
++      before += Candidate::GetGenuineCandidate(cand)->text();
 +  }
 +  return before;
 +}
