@@ -111,7 +111,8 @@ inline std::string ReadNumbers(const std::string& text) {
     if (!read.empty() && (before == '.' || before == ':')) out.pop_back();  // the mark is read
     out += read.empty() ? run : read;
     i = end;
-    if (i == text.size() && !read.empty()) out += kNumberEnd;
+    // 3 公里, with a space, as well.
+    if (!read.empty() && text.find_first_not_of(' ', i) == std::string::npos) return out + kNumberEnd;
   }
   return out;
 }

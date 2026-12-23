@@ -29,6 +29,7 @@ int main() {
   Expect("\x1e明天下午3", "\x1e明天下午三" + end);
   Expect("2", "两" + end);
   Expect("第2", "第二" + end);
+  Expect("走了3 ", "走了三" + end);
   Expect("周2", "周二" + end);
   Expect("星期2下午3", "星期二下午三" + end);
   Expect("2.5", "二点五" + end);
@@ -78,7 +79,7 @@ int main() {
     for (int k = random() % 14; k > 0; --k) bytes += random() % 9 ? some[random() % some.size()] : static_cast<char>(random() % 255 + 1);
     const std::string read = ReadNumbers(bytes);
     HanBefore(read, 16);
-    if (EndsInNumber(read) && bytes.back() != kNumberEnd && !(bytes.back() >= '0' && bytes.back() <= '9')) { Check(false, "a mark behind no number"); break; }
+    if (EndsInNumber(read) && bytes.back() != kNumberEnd && !(bytes.back() >= '0' && bytes.back() <= '9') && bytes.back() != ' ') { Check(false, "a mark behind no number"); break; }
   }
   // What follows a number goes on from the numeral and is no sentence start; the mark itself is not read.
   Check(HanBefore(ReadNumbers("\x1e我住8"), 16) == "我住八", "the sentence model's text");
