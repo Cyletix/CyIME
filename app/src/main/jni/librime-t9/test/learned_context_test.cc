@@ -322,6 +322,24 @@ TEST(LearnedContext, APhraseWithTheCharactersBeforeIsTheSameChoice) {
   EXPECT_EQ(LearnedContext::Amount(nullptr, "意义"), 0.0);
 }
 
+// A first candidate taken after a part of the sentence was picked is a pick by hand when the sentence that led for
+// all the letters had other characters there (2026-12-23).
+TEST(LearnedContext, AFirstCandidateAfterAPickIsByHandWhenTheSentenceHadOtherCharacters) {
+  EXPECT_TRUE(cyime::ChangedFromOffered("他有这个权利", "他有这个", "权力"));
+  EXPECT_FALSE(cyime::ChangedFromOffered("他有这个权利", "他有这个", "权利")) << "what the sentence had: as offered";
+  EXPECT_FALSE(cyime::ChangedFromOffered("他有这个权利", "他有", "这个"));
+  EXPECT_TRUE(cyime::ChangedFromOffered("他有这个权利", "他有", "着个"));
+  EXPECT_FALSE(cyime::ChangedFromOffered("他有这个权利", "", "他有这个权利"));
+  EXPECT_TRUE(cyime::ChangedFromOffered("他有这个权利", "", "她"));
+  // The sentence offered ends before this text (letters typed after it led): nothing is known, as offered.
+  EXPECT_FALSE(cyime::ChangedFromOffered("他有这个", "他有这个", "权力"));
+  EXPECT_FALSE(cyime::ChangedFromOffered("他有这个权", "他有这个", "权力"));
+  EXPECT_FALSE(cyime::ChangedFromOffered("", "", "权力"));
+  // Letters and characters outside the BMP count as one character each.
+  EXPECT_TRUE(cyime::ChangedFromOffered("用iPhone拍照", "用iPhone", "排着"));
+  EXPECT_FALSE(cyime::ChangedFromOffered("\xF0\xA0\x80\x80有权利", "\xF0\xA0\x80\x80有", "权利"));
+}
+
 TEST(LearnedContext, TheMenuCountsOnlyTheWordsOffered) {
   using cyime::LearnedContext;
   const std::vector<std::string> words = {"意义", "异议"};
@@ -448,5 +466,25 @@ TEST(LearnedContext, WhatWasTypedBeforeOpensHalfThePlacesAtMost) {
   EXPECT_NE(entry.find("if (!cyime::ContextBrings(*places, before)) continue;"), std::string::npos);
   EXPECT_NE(entry.find("times * cyime::kAccepted);"), std::string::npos);
   EXPECT_NE(entry.find("Java_com_kingzcheung_xime_rime_RimeEngine_nativeLearnContext"), std::string::npos);
+}
+// Both ways of typing ask whether a first candidate changed what the sentence offered (ChangedFromOffered): the
+// letter layouts at the commit, nine keys at both places that keep a picked part.
+TEST(LearnedContext, BothWaysOfTypingAskWhatTheSentenceOffered) {
+  const std::string jni = std::string(CYIME_RIME_PATCH).substr(0, std::string(CYIME_RIME_PATCH).rfind("/cmake/"));
+  const std::string patch = ReadAll(CYIME_RIME_PATCH);
+  ASSERT_FALSE(patch.empty());
+  EXPECT_NE(patch.find("queue_by_hand_.push_back(seg.selected_index > 0 || ChangedWhatWasOffered(seg, phrase->text()));"),
+            std::string::npos);
+  EXPECT_NE(patch.find("return found && cyime::ChangedFromOffered(offered, taken, text);"), std::string::npos);
+  const std::string nine = ReadAll(jni + "/librime-t9/src/t9_processor.cc");
+  ASSERT_FALSE(nine.empty());
+  EXPECT_NE(nine.find("captured->by_hand = cyime::ChangedFromOffered(captures[first].led, taken, captured->text);"),
+            std::string::npos);
+  const std::string kept = "MarkChangedFromOffered(&captured);\n    undo_model_.PushCommitCapture(captured);";
+  size_t places = 0;
+  for (size_t at = nine.find(kept); at != std::string::npos; at = nine.find(kept, at + 1)) ++places;
+  EXPECT_EQ(places, 2u);
+  EXPECT_EQ(nine.find("\n    undo_model_.PushCommitCapture(captured);"), nine.find(kept) + kept.find("\n    undo_model_"))
+      << "no place keeps a picked part without asking";
 }
 #endif  // CYIME_RIME_PATCH

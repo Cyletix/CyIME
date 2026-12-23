@@ -30,6 +30,11 @@
 // Taking what the engine offered says little (it would have been typed with or without the user wanting that very
 // word), and counted in full it bends the engine towards itself: 300 sentences accepted, counted 1 each, broke 1 to
 // 4 of 120 other sentences; counted 0.1, none.
+// A first candidate taken after a part of the sentence was picked is by hand too when the candidate that led for all
+// the letters, before anything was picked, had other characters there (ChangedFromOffered, 2026-12-23): the user
+// changed the sentence, by picking what comes before and then taking this. Counted as offered, the second
+// correction of a word weighed a tenth of the first (the list of the letters left leads with the word once it was
+// picked after these characters), and a third sentence still led with the other word.
 //
 // With this rule, the same 62 corrections typed a phrase at a time (26 keys, three sentences taught each; in
 // brackets the engine without places): the 186 places taught, 158 right (84); 273 places in other sentences, 156
@@ -81,6 +86,24 @@ constexpr size_t kContextPlaces = 6000;
 constexpr double kContextLeast = 0.02;
 // Stands in the text before for "not known from here back" (the app could not read the text before the cursor).
 constexpr char kUnknownBefore = '\x1a';
+
+// Whether `text`, which stands after `taken` (what was picked of the sentence before it), is other than what
+// `offered` (the candidate that led for all the letters) has at these characters. False when `offered` ends before.
+inline bool ChangedFromOffered(const std::string& offered, const std::string& taken, const std::string& text) {
+  const auto chars = [](const std::string& s) {
+    size_t n = 0;
+    for (const char c : s) n += (static_cast<unsigned char>(c) & 0xC0) != 0x80;
+    return n;
+  };
+  const auto byte_of = [](const std::string& s, size_t n) {  // where character n begins; npos past the end
+    for (size_t i = 0; i < s.size(); ++i)
+      if ((static_cast<unsigned char>(s[i]) & 0xC0) != 0x80 && n-- == 0) return i;
+    return n == 0 ? s.size() : std::string::npos;
+  };
+  const size_t from = byte_of(offered, chars(taken)), to = byte_of(offered, chars(taken) + chars(text));
+  if (from == std::string::npos || to == std::string::npos) return false;
+  return offered.compare(from, to - from, text) != 0;
+}
 
 class LearnedContext {
  public:

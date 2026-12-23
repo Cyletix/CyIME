@@ -916,13 +916,14 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // follows it, and where nothing was typed after these characters nothing changes.
     // The same text comes cut in several ways (the n-best holds 权 and 力 where the word 权力 is the second word of
     // its letters; the first dictionary word of a span may be a phrase, 这个世界, where another sentence has 这个 and
-    // a word), and a place holds a word as it was cut when it was typed. So each sentence has its own stretch: the
-    // shortest run of its whole words that holds every character that differs. The two must end together, and the
-    // word is asked about from where the later one begins: there both sentences have a word boundary, or one of
-    // them is inside a phrase (这个世界 against 这个 and 师姐). What was typed of the word after the characters
-    // before it counts, and what was typed anywhere of the phrase made of those characters and the word: typing
-    // 这个世界 is a choice of 世界 after 这个. So a choice made one way can be made back the other way, whichever
-    // way the sentence picked is cut.
+    // a word), and a place holds a word as it was cut when it was typed. So two stretches are asked about. The
+    // shortest that holds every character that differs and begins and ends between words in both sentences: what
+    // either sentence records there when it is typed is a choice at this same place. And, when one sentence has
+    // the characters before the word and the word as one phrase (这个世界 against 这个 and 师姐), each sentence's
+    // own whole words from where the later one begins: what was typed of the word after the characters before it
+    // counts, and what was typed anywhere of the phrase made of those characters and the word (typing 这个世界 is
+    // a choice of 世界 after 这个). So a choice made one way can be made back the other way, whichever way the
+    // sentence picked is cut.
     if (const cyime::LearnedContext* places = q.translator ? q.translator->learned_context() : nullptr;
         places && !places->empty() && typed_all.size() > 1) {
       const an<Sentence> lead = near_choice && near_score > chosen_score ? near_choice : chosen;
@@ -962,27 +963,36 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         size_t first = 0, last = chars;  // the characters that differ are in [first, last)
         while (first < chars && same(first)) ++first;
         while (last > first && same(last - 1)) --last;
+        const auto put = [&](size_t from, size_t to) {
+          const string word = text.substr(cut.at[from], cut.at[to] - cut.at[from]);
+          auto& group = others[{from, to}];
+          const auto seen =
+              std::find_if(group.begin(), group.end(), [&](const Other& other) { return other.word == word; });
+          if (seen == group.end()) group.push_back({item.first, item.second, word});
+          else if (item.first > seen->value) *seen = {item.first, item.second, word};
+        };
+        // Where both sentences have a word boundary on either side: one of them may have the word in parts (权 and
+        // 力 against 权利), and what was typed there was the word, after the characters before it.
+        size_t both_from = first, both_to = last;
+        while (both_from > 0 && !(lead_cut.word[both_from] && cut.word[both_from])) --both_from;
+        while (both_to < chars && !(lead_cut.word[both_to] && cut.word[both_to])) ++both_to;
+        if (both_from > 0) put(both_from, both_to);
+        // Each sentence's own whole words, from where the later stretch begins, when the other stretch is one
+        // phrase that begins earlier (这个世界 against 这个 and 师姐).
         size_t lead_begins = first, begins = first, lead_ends = last, ends = last;
         while (lead_begins > 0 && !lead_cut.word[lead_begins]) --lead_begins;
         while (begins > 0 && !cut.word[begins]) --begins;
         while (lead_ends < chars && !lead_cut.word[lead_ends]) ++lead_ends;
         while (ends < chars && !cut.word[ends]) ++ends;
-        if (lead_ends != ends) continue;
         const size_t from = std::max(lead_begins, begins), to = ends;
-        if (from == 0) continue;
-        // A stretch that begins before `from` must be one phrase (no word boundary inside it).
+        if (lead_ends != ends || from == 0 || lead_begins == begins) continue;
         const auto one_word = [](const Cut& c, size_t a, size_t b) {
           for (size_t i = a + 1; i < b; ++i)
             if (c.word[i]) return false;
           return true;
         };
-        if ((lead_begins < from && !one_word(lead_cut, lead_begins, to)) || (begins < from && !one_word(cut, begins, to)))
-          continue;
-        const string word = text.substr(cut.at[from], cut.at[to] - cut.at[from]);
-        auto& group = others[{from, to}];
-        const auto seen = std::find_if(group.begin(), group.end(), [&](const Other& other) { return other.word == word; });
-        if (seen == group.end()) group.push_back({item.first, item.second, word});
-        else if (item.first > seen->value) *seen = {item.first, item.second, word};
+        if (!one_word(lead_begins < from ? lead_cut : cut, std::min(lead_begins, begins), to)) continue;
+        put(from, to);
       }
       const string learned_before = others.empty() ? string() : q.translator->LearnedBefore(q.start);
       for (const auto& group : others) {

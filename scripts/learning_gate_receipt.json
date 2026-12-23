@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "68c1ff74f6f5552d5d2564b24e036e37a2995511bafadcfae50b713d20efbc59",
+  "fingerprint": "0404924b2a023880c87d9fccb943f825e501497406f5e95119a4d18c1896d8a4",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -81,7 +81,7 @@
           "otherAfter": 8,
           "otherBroken": 0,
           "sentenceBefore": 0,
-          "sentenceAfter": 9,
+          "sentenceAfter": 10,
           "sentenceOtherBroken": 0
         },
         "transfer": {
@@ -266,7 +266,7 @@
           "otherAfter": 6,
           "otherBroken": 0,
           "sentenceBefore": 0,
-          "sentenceAfter": 10,
+          "sentenceAfter": 11,
           "sentenceOtherBroken": 0
         },
         "transfer": {
