@@ -442,17 +442,14 @@ class TypedText {
   }
 
   // What a commit taught, as the dictionary has it.
-  void Learned(const std::string& text) {
-    Append(&learned_, text);
-    pronoun_.Typed(text);
-  }
+  void Learned(const std::string& text) { Append(&learned_, text); }
   // What the keyboard put into the editor by any way (a pick, an association, handwriting, voice), as it stands there:
   // 漢語 where traditional output is on and the dictionary has 汉语.
   void Shown(const std::string& text) {
     Append(&shown_, text);
     pronoun_.Typed(text);
   }
-  // Which of 他, 她 and 它 was typed last (recent_pronoun.h).
+  // Which of 他, 她 and 它 was put there last (recent_pronoun.h); a word added to the dictionary is not typed.
   const RecentPronoun& pronoun() const { return pronoun_; }
   // The keyboard went to another text field; in another app, or with learning turned off (incognito, or an order that may
   // not move), what was typed before moves nothing any more.

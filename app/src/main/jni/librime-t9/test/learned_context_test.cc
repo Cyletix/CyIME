@@ -227,7 +227,9 @@ TEST(LearnedContext, OnlyTextTypedHereNamesAPlace) {
   typed.Shown("漢");
   typed.Shown("語");
   EXPECT_EQ(typed.Within("漢語", learned), "漢語") << "as it stands in the editor, across two commits";
-  typed.Learned("我去找她");
+  typed.Learned("我去找他");
+  typed.Shown("我去找她");
+  typed.Learned("其中有他");
   std::vector<double> scores{0, 0};
   typed.pronoun().Weigh("", {"他明天来吗", "她明天来吗"}, &scores);
   EXPECT_EQ(scores[1], 0);

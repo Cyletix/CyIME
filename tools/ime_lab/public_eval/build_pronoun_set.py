@@ -21,7 +21,7 @@ from build_dialog_set import dialogues  # noqa: E402
 from build_set import HAN, MAX_CHARS, MIN_CHARS, contextual_reading, dictionary_reading, half, readings  # noqa: E402
 
 RUN = re.compile(rf"(?<![0-9A-Za-z{HAN}])[{HAN}]+(?![0-9A-Za-z{HAN}])")
-OWN = re.compile("(?<![其吉])[他她它]")
+OWN = re.compile("(?<![吉维排利])(?<!(?<![尤与极])其)[他她它](?![人乡]|妈(?!妈))")  # as PronounAt in recent_pronoun.h
 
 
 def main():

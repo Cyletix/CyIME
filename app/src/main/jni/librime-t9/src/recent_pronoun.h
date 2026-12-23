@@ -6,9 +6,10 @@
 // one again: in the dialogues of KdConv and CrossWOZ 83 to 96 of 100 times, where 他 every time is right 33 to 73 times.
 //
 // So the sentence model's score of a sentence whose first 他/她/它 is another than the last one typed here is lowered by
-// kPull (ln units), which fades with the time since. Lowered, not the same one raised: that would favour 他 over 塔 and 踏
+// kPronounPull (ln units), which fades with the time since. Lowered, not the same one raised: that would favour 他 over 塔 and 踏
 // too, about which this says nothing. It only orders sentences the engine made for the same keys; one the models find
-// much likelier (它 for a thing by its verb) still leads.
+// much likelier (它 for a thing by its verb) still leads. Whole sentences only: a word by itself (ta) keeps the order
+// the picks gave it.
 //
 // That holds within one conversation. With the last one of another conversation the sentences right fell from 1260 to
 // 1130 of 2581 (nine keys), where they rise to 1513 within one; at half the pull 1213 and 1434. So a text field that may
@@ -24,6 +25,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <ctime>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -35,15 +37,31 @@ namespace cyime {
 constexpr double kPronounPull = 3.0;
 constexpr double kPronounHalfMinutes = 10.0;  // the talk may have moved on: half as much after this long
 
-// Where the first or the last 他/她/它 of `text` begins that stands for somebody or something (not in 其他, 其它, 吉他);
-// std::string::npos for none. Each is three bytes.
+// Minutes on a clock that goes on while the device sleeps.
+inline double PronounMinutes() {
+#if defined(CLOCK_BOOTTIME)
+  timespec now{};
+  if (clock_gettime(CLOCK_BOOTTIME, &now) == 0) return static_cast<double>(now.tv_sec) / 60.0;
+#endif
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count() / 60.0;
+}
+
+// Where the first or the last 他/她/它 of `text` begins that stands for somebody or something (not the ones
+// that are part of a word, 其他, 吉他, 维他命, 他人); std::string::npos for none. Each is three bytes.
 inline size_t PronounAt(const std::string& text, bool first) {
   size_t found = std::string::npos;
   for (size_t at = 0; at + 3 <= text.size(); ++at) {
     const unsigned char lead = static_cast<unsigned char>(text[at]);
     if (lead != 0xE4 && lead != 0xE5) continue;
     if (text.compare(at, 3, "他") != 0 && text.compare(at, 3, "她") != 0 && text.compare(at, 3, "它") != 0) continue;
-    if (at >= 3 && (text.compare(at - 3, 3, "其") == 0 || text.compare(at - 3, 3, "吉") == 0)) continue;
+    const auto is = [&](size_t from, const char* c) { return text.compare(from, 3, c) == 0; };
+    if (at >= 3) {
+      if (is(at - 3, "吉") || is(at - 3, "维") || is(at - 3, "排") || is(at - 3, "利")) continue;
+      // 尤其她, 与其他去: there 其 belongs to the word before.
+      if (is(at - 3, "其") && !(at >= 6 && (is(at - 6, "尤") || is(at - 6, "与") || is(at - 6, "极")))) continue;
+    }
+    if (at + 6 <= text.size() && (is(at + 3, "人") || is(at + 3, "乡"))) continue;
+    if (at + 6 <= text.size() && is(at + 3, "妈") && !(at + 9 <= text.size() && is(at + 6, "妈"))) continue;  // 他妈的
     found = at;
     if (first) break;
   }
@@ -83,10 +101,8 @@ inline void WeighPronouns(const std::string& before, std::string last, double mi
 
 class RecentPronoun {
  public:
-  using Clock = std::chrono::steady_clock;
-
   // What was typed here. Text without one of them changes nothing.
-  void Typed(const std::string& text, Clock::time_point now = Clock::now()) {
+  void Typed(const std::string& text, double now = PronounMinutes()) {
     const std::string last = PronounIn(text, false);
     if (last.empty()) return;
     std::lock_guard<std::mutex> lock(mutex_);
@@ -95,17 +111,17 @@ class RecentPronoun {
     share_ = 1.0;
   }
 
-  // Another text field, perhaps another chat, perhaps the same one again.
+  // Another text field, perhaps another chat, perhaps the same one again: half, however often it is told.
   void OtherField() {
     std::lock_guard<std::mutex> lock(mutex_);
-    share_ *= 0.5;
+    share_ = 0.5;
   }
 
   void Weigh(const std::string& before, const std::vector<std::string>& texts, std::vector<double>* scores,
-             Clock::time_point now = Clock::now()) const {
+             double now = PronounMinutes()) const {
     std::unique_lock<std::mutex> lock(mutex_);
     const std::string last = last_;
-    const double minutes = std::chrono::duration<double>(now - at_).count() / 60.0, share = share_;
+    const double minutes = now - at_, share = share_;
     lock.unlock();
     WeighPronouns(before, last, minutes, texts, scores, share);
   }
@@ -119,7 +135,7 @@ class RecentPronoun {
   mutable std::mutex mutex_;  // the editor is written on another thread than the engine's
   std::string last_;
   double share_ = 1.0;
-  Clock::time_point at_;
+  double at_ = 0;
 };
 
 }  // namespace cyime

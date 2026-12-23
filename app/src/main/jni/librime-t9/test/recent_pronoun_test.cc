@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <chrono>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -10,7 +9,6 @@
 
 using cyime::PronounIn;
 using cyime::RecentPronoun;
-using std::chrono::minutes;
 
 TEST(RecentPronoun, FindsTheOneThatStandsForSomebody) {
   EXPECT_EQ(PronounIn("我和她说他来了", true), "她");
@@ -18,6 +16,9 @@ TEST(RecentPronoun, FindsTheOneThatStandsForSomebody) {
   EXPECT_EQ(PronounIn("把它们收好，还有其他的", false), "它") << "其他 is no pronoun";
   EXPECT_EQ(PronounIn("其它吉他", true), "");
   EXPECT_EQ(PronounIn("", true), "");
+  for (const char* word : {"维他命", "影响他人", "他乡", "真他妈的累", "排他"}) EXPECT_EQ(PronounIn(word, true), "") << word;
+  EXPECT_EQ(PronounIn("尤其她喜欢", true), "她");
+  EXPECT_EQ(PronounIn("他妈妈来了", true), "他");
   EXPECT_EQ(PronounIn("abc，。", false), "");
   EXPECT_EQ(PronounIn("\xE5\xA5", false), "") << "half a character";
 }
@@ -31,22 +32,23 @@ TEST(RecentPronoun, AsInAnotherText) {
 TEST(RecentPronoun, TheSentenceThatTurnsToAnotherOneLoses) {
   RecentPronoun recent;
   const std::vector<std::string> texts{"他明天来吗", "她明天来吗", "它明天来吗", "踏明天来吗"};
-  const auto weighed = [&](const std::string& before, RecentPronoun::Clock::time_point now) {
+  const auto weighed = [&](const std::string& before, double now) {
     std::vector<double> scores{-10, -11, -12, -13};
     recent.Weigh(before, texts, &scores, now);
     return scores;
   };
-  const RecentPronoun::Clock::time_point t0{};
+  const double t0 = 100;
   EXPECT_EQ(weighed("", t0), (std::vector<double>{-10, -11, -12, -13})) << "nothing typed yet";
   recent.Typed("我刚见到她", t0);
   recent.Typed("好的，其他的再说", t0);
   constexpr double kPull = cyime::kPronounPull;
   EXPECT_EQ(weighed("", t0), (std::vector<double>{-10 - kPull, -11, -12 - kPull, -13}));
-  EXPECT_NEAR(weighed("", t0 + minutes(10))[0], -10 - kPull / 2, 1e-9) << "fades";
-  EXPECT_NEAR(weighed("", t0 + minutes(600))[0], -10, 1e-9);
+  EXPECT_NEAR(weighed("", t0 + 10)[0], -10 - kPull / 2, 1e-9) << "fades";
+  EXPECT_NEAR(weighed("", t0 + 600)[0], -10, 1e-9);
   EXPECT_EQ(weighed("它坏了，", t0), (std::vector<double>{-10 - kPull, -11 - kPull, -12, -13})) << "the text before is later";
   recent.Typed("他也来", t0);
   EXPECT_EQ(weighed("", t0)[1], -11 - kPull) << "the last one typed counts";
+  recent.OtherField();
   recent.OtherField();
   EXPECT_EQ(weighed("", t0)[1], -11 - kPull / 2) << "perhaps another chat";
   recent.Typed("他也来", t0);
