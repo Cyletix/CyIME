@@ -26,7 +26,8 @@ object CyimeInputDefaults {
     val dependencies = setOf("cyime_t9_english", "cyime_k14_english", "cyime_cn_en", "cyime_omission", "cyime_letter_swap",
         "cyime_digit_edit", "cyime_digit_tap", "melt_eng", "radical_pinyin", "numbers", "handwriting", "stroke_phrase",
         StrokeCellDictionary.NAME,
-        "flypydz", "flypyok") + SpellingPatches.AuxCode.schemaIds + CellDictionaryEnglish.Kind.entries.map { it.dictionary }
+        "flypydz", "flypyok") + SpellingPatches.AuxCode.schemaIds +
+        CellDictionaryEnglish.Kind.entries.flatMap { listOf(it.dictionary, it.chineseDictionary) }
 
     /**
      * 只给别的方案当索引或词表、自己不是输入方式的方案：上面固定的几个，加每个双拼方案停顿纠错、uU 拆字用的索引和混合词词典，
