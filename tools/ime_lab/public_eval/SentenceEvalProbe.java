@@ -67,7 +67,10 @@ public final class SentenceEvalProbe {
           String keys = schema.equals("double_pinyin_flypy") ? f[3] : T9MixedLearnProbe.digits(f[2].replace("'", ""));
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
           // build_context_set.py cases: the text before the clause is what the app reports in front of the cursor.
-          String[] before = f.length > 5 ? f[5].split("\u001f", -1) : new String[0];
+          // -Dcontext.shuffle=true: the context of a clause far down the list, as if the text box were in another chat.
+          String[] row = f;
+          if (Boolean.getBoolean("context.shuffle")) row = lines.get(1 + (n - 1 + (lines.size() - 1) / 2) % (lines.size() - 1)).split("\t", -1);
+          String[] before = row.length > 5 ? row[5].split("\u001f", -1) : new String[0];
           String given = noContext || before.length == 0 ? null : before[Math.min(pick, before.length - 1)];
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
           e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);

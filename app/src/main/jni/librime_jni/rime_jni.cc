@@ -4195,10 +4195,10 @@ JNIEXPORT void JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetT9LeftContext(JNIEnv* env, jobject, jstring text) {
     std::string value;
     if (text) {
-        const char* chars = env->GetStringUTFChars(text, nullptr);
-        if (!chars) return;
-        value = std::string("\x1e") + chars;
-        env->ReleaseStringUTFChars(text, chars);
+        // Standard UTF-8: JNI's own writes an emoji, or half of one, as bytes that are none. A NUL would end the property.
+        const std::string before = CandidateUtf8(env, text);
+        const size_t nul = before.rfind('\0');
+        value = "\x1e" + (nul == std::string::npos ? before : before.substr(nul + 1));
     }
     Rime::Instance().setT9LeftContext(value);
 }
