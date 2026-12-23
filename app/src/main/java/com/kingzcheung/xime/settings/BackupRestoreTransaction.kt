@@ -145,6 +145,10 @@ internal object BackupRestoreTransaction {
                                 require(BackupManager.isCellEntry(file)) { "备份包包含未知文件: $file" }
                                 target(File(filesDir, BackupManager.CELLS_DIR), file)
                             }
+                            rel.startsWith("cell_extras/") -> rel.removePrefix("cell_extras/").let { file ->
+                                require(BackupManager.isCellExtraEntry(file)) { "备份包包含未知文件: $file" }
+                                target(File(filesDir, BackupManager.CELLS_DIR), file)
+                            }
                             rel.startsWith("key_sounds/") -> rel.removePrefix("key_sounds/").let { file ->
                                 require(com.kingzcheung.xime.service.CustomKeySounds.isBackupEntry(file)) { "备份包包含未知文件: $file" }
                                 target(com.kingzcheung.xime.service.CustomKeySounds.dir(filesDir), file)

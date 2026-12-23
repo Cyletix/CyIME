@@ -448,15 +448,43 @@ class BackupManagerTest {
         val files = tempDir.newFolder("files")
         val cells = File(files, BackupManager.CELLS_DIR).apply { mkdirs() }
         listOf("state.json", "cell_local_abc.dict.yaml", "cell_local_abc.en.txt", "cell_sogou_1.dict.yaml",
-            "word-updates-3.json", "cell_builtin_arknights.dict.yaml", "cell_builtin_arknights.en.txt", ".cell-1.tmp")
+            "word-updates-3.json", "cell_builtin_arknights.dict.yaml", "cell_builtin_arknights.en.txt", ".cell-1.tmp",
+            "cell_local_abc.mixed.txt", "cell_local_def.stroke.txt", "cell_builtin_arknights.mixed.txt")
             .forEach { File(cells, it).writeText(it) }
 
         val plain = BackupManager.localBackupFiles(files, includePersonal = false).map { it.first }
         assertEquals(
-            listOf("cell_local_abc.dict.yaml", "cell_local_abc.en.txt", "cell_sogou_1.dict.yaml", "state.json",
-                "word-updates-3.json").map { "${BackupManager.META_PREFIX}cells/$it" },
+            listOf("cell_local_abc.mixed.txt", "cell_local_def.stroke.txt").map { "${BackupManager.META_PREFIX}cell_extras/$it" } +
+                listOf("cell_local_abc.dict.yaml", "cell_local_abc.en.txt", "cell_sogou_1.dict.yaml", "state.json",
+                    "word-updates-3.json").map { "${BackupManager.META_PREFIX}cells/$it" },
             plain
         )
+    }
+
+    @Test
+    fun `imported mixed and stroke word lists come back after restore`() {
+        val filesDir = tempDir.newFolder("files")
+        val result = restore(filesDir, zipOfText(mapOf(
+            "${BackupManager.META_PREFIX}settings.json" to "{}",
+            "${BackupManager.META_PREFIX}cells/cell_local_abc.dict.yaml" to "words",
+            "${BackupManager.META_PREFIX}cell_extras/cell_local_abc.mixed.txt" to "U盘\tupan",
+            "${BackupManager.META_PREFIX}cell_extras/cell_local_abc.stroke.txt" to "笔画",
+        )))
+        assertTrue(result.exceptionOrNull()?.toString(), result.isSuccess)
+        assertEquals("U盘\tupan", File(filesDir, "cell-dictionaries/cell_local_abc.mixed.txt").readText())
+        assertEquals("笔画", File(filesDir, "cell-dictionaries/cell_local_abc.stroke.txt").readText())
+    }
+
+    @Test
+    fun `restore rejects other files in the extra word lists folder`() {
+        for ((i, name) in listOf("../plugins.xml", "cell_local_abc.dict.yaml", "cell_builtin_x.mixed.txt").withIndex()) {
+            val filesDir = tempDir.newFolder("files-extra-$i")
+            val result = restore(filesDir, zipOfText(mapOf(
+                "${BackupManager.META_PREFIX}settings.json" to "{}",
+                "${BackupManager.META_PREFIX}cell_extras/$name" to "x",
+            )))
+            assertTrue(name, result.isFailure)
+        }
     }
 
     @Test
