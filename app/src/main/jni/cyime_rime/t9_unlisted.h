@@ -9,6 +9,7 @@
 #ifndef CYIME_T9_UNLISTED_H_
 #define CYIME_T9_UNLISTED_H_
 
+#include <map>
 #include <memory>
 #include <rime/common.h>
 
@@ -19,6 +20,9 @@ class Sentence;
 struct T9Unlisted {
   string input, before;  // the keys not picked yet, and the text before them as the models read it (cyime::TextRead)
   vector<an<Sentence>> sentences;  // best first
+  // Nine keys: the user's choices on these keys of the lines put together from several words, listed or not (餐馆吗 picked
+  // before: the decoder knows it, the words of the line do not).
+  std::map<string, double> choices;
 };
 std::shared_ptr<const T9Unlisted> T9UnlistedSentences();
 

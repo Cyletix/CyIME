@@ -1609,6 +1609,7 @@ class CandidatePolicy : public Filter {
   ~CandidatePolicy() override {
     const auto it = spelling_policies.find(engine_->context());
     if (it != spelling_policies.end() && it->second == this) spelling_policies.erase(it);
+    if (!chosen_.text.empty()) T9ListSentence({}, {}, {});
   }
   EditLookup* Edits() {
     string dictionary;
@@ -1800,7 +1801,8 @@ class CandidatePolicy : public Filter {
   // The pieces that no dictionary has (餐馆吗, 地址是) are weighed too, listed or not (t9_unlisted.h, 2026-12-24); on nine
   // keys also words of another length than the first (的你 and 帮). Four characters were worse with it: 14 keys 13 of
   // 980 righted, 16 lost; there the sentences are weighed whole (T9RescoreSentences).
-  string ChooseWord(Menu* menu) const {
+  // `pieces`: letters, and the sentences not listed were made for this. `unlisted_one`: the word is one of those.
+  string ChooseWord(Menu* menu, bool pieces, bool* unlisted_one) const {
     auto* context = engine_->context();
     const string typed_before = TextBefore(context);
     // For the models the numbers are read as they are said (number_before.h).
@@ -1854,7 +1856,7 @@ class CandidatePolicy : public Filter {
     const Language* language = nullptr;
     menu->Prepare(kRead);
     // Then the sentences that are not in the menu (t9_unlisted.h).
-    const auto unlisted = ReadsUnlisted() ? T9UnlistedSentences() : nullptr;
+    const auto unlisted = ReadsUnlisted() && (numeric || pieces) ? T9UnlistedSentences() : nullptr;
     const bool others = unlisted && unlisted->input == context->input().substr(start) &&
                         unlisted->before == cyime::TextRead(context);
     size_t next = 0, from_menu = 0;
@@ -1862,7 +1864,7 @@ class CandidatePolicy : public Filter {
       an<Candidate> c;
       if (!next && i < kRead && words.size() < kWords) c = menu->GetCandidateAt(i);
       if (!c) {
-        if (!next) from_menu = words.size();
+        if (!next) from_menu = words.size();  // what follows is not in the menu
         if (!i || !others || next >= unlisted->sentences.size() || words.size() >= from_menu + kUnlisted) break;
         c = unlisted->sentences[next++];
         if (hidden.count(c->text())) continue;
@@ -1920,7 +1922,8 @@ class CandidatePolicy : public Filter {
       words.push_back(p->text());
       values.push_back(after_mark ? common : common + here - anywhere);
       picks.push_back(!sentence ? p->entry().choices
-          : sentence->components().size() == 1 ? sentence->components().front().choices : 0.0);
+          : sentence->components().size() == 1 ? sentence->components().front().choices
+          : others && unlisted->choices.count(p->text()) ? unlisted->choices.at(p->text()) : 0.0);
       typed.push_back(0.0);
       if (sentence && sentence->components().size() > 1 && learned_context_ && language) {
         // 周边 + 有, put together by hand before: the second word was typed after the first.
@@ -1943,6 +1946,14 @@ class CandidatePolicy : public Filter {
     // (kAccepted) does not count, or taking the model's word would turn the model off for it.
     if (after_mark && (by_hand || std::any_of(words.begin(), words.end(), [&](const string& word) {
           return cyime::LearnedContext::Amount(where.one, word) >= kByHand; }))) return {};
+    // The same for the sentences that are not in the menu, after the same two characters (put right twice, 地质师 stayed
+    // behind 地址是).
+    if (words.size() > from_menu &&
+        std::any_of(words.begin(), words.begin() + from_menu, [&](const string& word) {
+          return cyime::LearnedContext::Amount(where.two, word) >= kByHand; })) {
+      words.resize(from_menu); values.resize(from_menu); picks.resize(from_menu); typed.resize(from_menu);
+      if (words.size() < 2) return {};
+    }
     vector<double> scores;
     // The Han characters right before the cursor, as the edit model reads them; after a mark, the text with its marks.
     if (!T9ScoreSentencesSync(word_model_, after_mark ? left : string(run, left.end()), words, &scores, 1)) return {};
@@ -1978,24 +1989,30 @@ class CandidatePolicy : public Filter {
         winner = cyime::LearnedContext::Leads(where, words, shares);
       }
     }
+    *unlisted_one = winner >= from_menu;
     return winner ? words[winner] : string();
   }
-  void SetChosen(const string& text) {
+  void SetChosen(const string& text, bool unlisted = false) {
     chosen_ = text.empty() ? Chosen() : Chosen{engine_->context()->input(),
                                                TextBefore(engine_->context()), text};
-    if (text.empty()) return T9ListSentence({}, {}, {});
+    if (!unlisted) return T9ListSentence({}, {}, {});
     T9ListSentence(chosen_.input.substr(engine_->context()->composition().back().start),
                    cyime::TextRead(engine_->context()), text);
   }
-  // Letters: whether the sentences of a short piece are to be made for the word choice (t9_unlisted.h): right after a
-  // Chinese character, and no more keys than three syllables take.
-  bool WantsPieces() const {
+  // Letters: whether the sentences of a short piece are to be made for the word choice (t9_unlisted.h), which costs what a
+  // key does: right after a Chinese character, where the first candidate is a piece of two or three characters.
+  bool WantsPieces(Menu* menu) const {
     const auto* context = engine_->context();
     const size_t start = context->composition().back().start;
     constexpr size_t kMostKeys = 18;
-    return ReadsUnlisted() && !word_model_.empty() && edit_model_ && context->input().size() - start <= kMostKeys &&
-           context->input().find_first_of("23456789", start) == string::npos &&
-           cyime::GoesOnAfterHan(TextBefore(context));
+    if (!ReadsUnlisted() || word_model_.empty() || !edit_model_ || context->input().size() - start > kMostKeys ||
+        context->input().find_first_of("23456789", start) != string::npos || !cyime::GoesOnAfterHan(TextBefore(context)) ||
+        !context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
+        cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema()) || !T9SentenceModelLoaded(word_model_))
+      return false;
+    const auto first = As<Phrase>(Candidate::GetGenuineCandidate(menu->GetCandidateAt(0)));
+    const size_t characters = first && first->end() == context->input().size() ? HanCharacters(first->text()).size() : 0;
+    return characters >= 2 && characters <= 3 && !Corrected(first);
   }
   bool ChoosesWords() const { return !word_model_.empty(); }
 
@@ -2186,17 +2203,18 @@ bool RefineWordChoice(rime::Context* context) {
       context->input().size() - RestStart(context->composition()) > 32 || context->composition().back().selected_index != 0) return false;
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
-  const bool pieces = registered->second->WantsPieces();
+  const bool pieces = registered->second->WantsPieces(original.menu.get());
   if (pieces) {
     const T9PiecesWanted wanted;
     context->RefreshNonConfirmedComposition();
   }
-  const string word = registered->second->ChooseWord(original.menu.get());
+  bool unlisted = false;
+  const string word = registered->second->ChooseWord(original.menu.get(), pieces, &unlisted);
   if (word.empty()) {
     if (pieces && !context->composition().empty()) context->composition().back() = original;
     return false;
   }
-  registered->second->SetChosen(word);
+  registered->second->SetChosen(word, unlisted);
   if (context->RefreshNonConfirmedComposition() && !context->composition().empty()) {
     const auto menu = context->composition().back().menu;
     const auto first = menu && menu->Prepare(1) ? menu->GetCandidateAt(0) : nullptr;
@@ -2206,6 +2224,11 @@ bool RefineWordChoice(rime::Context* context) {
   registered->second->SetChosen({});
   if (!context->composition().empty()) context->composition().back() = original;
   return false;
+}
+
+void DropWordChoice(rime::Context* context) {
+  const auto registered = spelling_policies.find(context);
+  if (registered != spelling_policies.end()) registered->second->SetChosen({});
 }
 
 void InitializeCandidatePolicy(const std::string& user_dir, const std::string& shared_dir) {

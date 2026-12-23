@@ -25,8 +25,8 @@ ALL = "26键 14键 九键"
 FIRST = [("这个景点的", "dizhishi", "地址是", ALL), ("他们家人均", "xiaofeishi", "消费是", ALL),
          ("附近有什么好吃的", "canguanya", "餐馆呀", ALL), ("我想知道这个景点的", "youwanshichang", "游玩时长", ALL),
          ("周边还有其他", "jingdianma", "景点吗", "九键"), ("那么周边的景点有", "naxiene", "哪些呢", "九键"),
-         ("你可以帮我找", "geanpai", "个安排", ALL), ("而且这", "shougeshi", "首歌是", "九键")]
-KEPT = [("我们明天", "xiawu", "下午", ALL), ("他是一个", "yanyuan", "演员", ALL),
+         ("你可以帮我找", "geanpai", "个安排", "26键 九键"), ("而且这", "shougeshi", "首歌是", "九键")]
+KEPT = [("我们明天", "xiawu", "下午", "26键 14键"), ("他是一个", "yanyuan", "演员", ALL),
         ("今天晚上", "chishenme", "吃什么", ALL), ("我们一起去", "tushuguan", "图书馆", ALL),
         ("你们学校的", "yundonghui", "运动会", ALL), ("这个周末去", "dongwuyuan", "动物园", ALL)]
 
@@ -46,8 +46,10 @@ def main() -> int:
             for left, reading, text, where in FIRST + KEPT:
                 if name in where:
                     rows += [f"C\t{left}", f"M\t1\t{keys(reading)}\t{text}"]
-            # 动手选过两次别的词，同样的前文下次就是它。
-            rows += ["C\t这个景点的", f"R\t2\t{keys('dizhishi')}\t地质师", f"M\t1\t{keys('dizhishi')}\t地质师"]
+            # 动手选过两次别的词，同样的前文下次就是它（前文要是在这里打的，选词记录才按它记）。
+            code = keys("dizhishi")
+            rows += ["C\t这个", f"T\t{keys('jingdian')}\t景点", "C\t这个景点", f"R\t2\t{code}\t地质师",
+                     "C\t这个景点", f"M\t1\t{code}\t地质师"]
             for row in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
                 count += 1
                 if row[4] != "1":
