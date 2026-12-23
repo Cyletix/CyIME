@@ -11,9 +11,10 @@ inline bool T9UsesKvScorer(const std::string& model) {
 // Fast cached file-existence check (<50 ns after first lookup; auto-invalidates on model reload).
 bool T9SentenceModelAvailable(const std::string& model);
 // Ends the context of an empty text box that the app filled with the message the keyboard committed there just
-// before (PreviousMessage.kt). A mark, so the user dictionary's places (learned_context.h), the word model's first
-// word (T9DecodeJoint) and the menu's word choice (ChooseWord) read the start of a sentence, as for an empty box;
-// only the sentence model reads the characters before it (ExtractTrailingHanContext reads on over marks).
+// before (PreviousMessage.kt). A mark, so the user dictionary's places (learned_context.h) and the word model's first
+// word (T9DecodeJoint) read the start of a sentence, as for an empty box; the sentence model reads the characters
+// before it (ExtractTrailingHanContext reads on over marks), for whole sentences and, since 2026-12-24, for the first
+// word of two or three characters (ChooseWord, as after a comma).
 constexpr char kPreviousMessageEnd = '\x1d';
 // Inference owns no Rime objects. Requests coalesce to the latest text batch.
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
