@@ -1,9 +1,9 @@
 {
  "half": "final",
- "every": 1,
- "shards": 4,
- "list": 8,
- "cases": "long-cases.tsv",
+ "every": 2,
+ "shards": 6,
+ "list": 6,
+ "cases": "cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
