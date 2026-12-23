@@ -2,7 +2,7 @@
  "half": "final",
  "every": 1,
  "shards": 10,
- "list": 6,
+ "list": 8,
  "cases": "pronoun-cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
