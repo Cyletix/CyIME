@@ -169,6 +169,7 @@ class SpaceAfterTypingImeTest {
      * 顺带记下空格到出字的时间：马上按的和早就整理好的（1500 毫秒）比。
      */
     @Test fun aFastSpaceTakesTheFinalSentenceAndALaterOneWhatWasShown(): Unit = withKeyboard {
+        spaceBudget(5000L)   // 看的是「等得起时上屏哪一句」，不看这台模拟器快不快
         val failures = ArrayList<String>()
         val fast = ArrayList<Long>(); val settled = ArrayList<Long>()
         var changed = 0
@@ -198,6 +199,33 @@ class SpaceAfterTypingImeTest {
         fun List<Long>.middle() = sorted()[size / 2]
         Log.i(TAG, "RESULT fast=${fast.size} changedByRefining=$changed failed=${failures.size} " +
             "fastMs=${fast.middle()}/${fast.max()} settledMs=${settled.middle()}/${settled.max()} scoring=${service.rimeEngine.t9ScoringStatus()}")
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** 空格最多等多久算慢（见 ImeSessionController.spacePause）。 */
+    private fun spaceBudget(millis: Long) {
+        val controller = service.sessionController
+        controller.javaClass.getDeclaredField("spacePause").apply { isAccessible = true }
+            .set(controller, OmissionPause(budgetMs = millis))
+        controller.javaClass.getDeclaredField("t9SpaceWaitMs").apply { isAccessible = true }.setLong(controller, millis)
+    }
+
+    /** 慢手机：连着几次打完马上按空格都等久了，以后按空格不再等；停下来看候选时照旧整理。 */
+    @Test fun slowSpacesDoNotStopTheRefinementOfAPause(): Unit = withKeyboard { context ->
+        spaceBudget(0L)
+        val full = java.io.File(context.filesDir, "rime/t9_ngram.lm").length() > 100_000_000L
+        val failures = ArrayList<String>()
+        for ((schema, letters, refined) in listOf(
+            Triple("rime_ice", "bachexinghechepaigaosuwo", "把车型和车牌告诉我"),
+            Triple("pinyin_14jian", "bachexinghechepaigaosuwo", "把车型和车牌告诉我"),
+            Triple("pinyin_14jian", "woyuelenvpengyouqujingdian", "我约了女朋友去景点"))) {
+            switchTo(schema)
+            repeat(4) { type(schema, letters, 70, 70) }
+            val final = type(schema, letters, 70, 1500)
+            Log.i(TAG, "$schema $letters slow spaces, then a pause: ${final.text} full=$full")
+            if (full && final.text != refined) failures.add("$schema 停够了上屏「${final.text}」，该是「$refined」")
+        }
+        Log.i(TAG, "RESULT slowSpaces failed=${failures.size}")
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
