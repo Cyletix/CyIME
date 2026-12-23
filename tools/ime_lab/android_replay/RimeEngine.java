@@ -90,4 +90,6 @@ public final class RimeEngine {
     public native String[] nativeHostWorkCounterNames();
     public native long[] nativeHostTakeWorkCounters();
     public native long[] nativeHostRestoreUserDict(String snapshot, String dictName);
+    public native void nativeKeyWaiting(boolean commit);
+    public native void nativeSetRefinementAwaited(boolean awaited);
 }

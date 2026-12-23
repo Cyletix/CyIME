@@ -30,21 +30,39 @@ class InputCommandQueueTest {
         } finally { queue.close() }
     }
 
-    /** 停顿整理用它看按键真等了多久：从最早排着的那个算起，都做完了是 0。 */
-    @Test fun waitedMillisCountsFromTheOldestPendingAction() = runBlocking {
+    /** 停顿整理用它看按键真等了多久：从最早排着的那个算起，都做完了是空。 */
+    @Test fun pendingForMillisCountsFromTheOldestPendingAction() = runBlocking {
         val clock = java.util.concurrent.atomic.AtomicLong(5_000_000_000L)
         val queue = InputCommandQueue(this, Dispatchers.Default, nanoTime = { clock.get() })
         val release = CompletableDeferred<Unit>()
         try {
-            assertEquals(0L, queue.waitedMillis)
+            assertNull(queue.pendingForMillis)
             queue.submit { release.await() }
             clock.addAndGet(70_000_000L)
             queue.submit { }
             clock.addAndGet(10_000_000L)
-            assertEquals(80L, queue.waitedMillis)
+            assertEquals(80L, queue.pendingForMillis)
             release.complete(Unit)
             awaitIdle(queue)
-            assertEquals(0L, queue.waitedMillis)
+            assertNull(queue.pendingForMillis)
+        } finally { queue.close() }
+    }
+
+    @Test fun aKeyQueuedDuringALongActionIsNotedAtOnce() = runBlocking {
+        val noted = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val queue = InputCommandQueue(this, Dispatchers.Default, onQueued = { noted += it; if (it == "broken") error("note failed") })
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        try {
+            val refine = queue.submit(kind = "t9-refine") { entered.complete(Unit); release.await() }
+            withTimeout(3000) { entered.await() }
+            val key = queue.submit(kind = "digit") {}
+            assertEquals(listOf("t9-refine", "digit"), noted.toList())  // 整理还没完，按键已经知会到
+            assertFalse(key.isCompleted)
+            val broken = queue.submit(kind = "broken") {}
+            release.complete(Unit)
+            withTimeout(3000) { joinAll(refine, key, broken) }
+            awaitIdle(queue)
         } finally { queue.close() }
     }
 

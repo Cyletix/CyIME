@@ -912,6 +912,11 @@ void T9RerankModel::Forget() {
   std::vector<int8_t>().swap(tree_->end);
 }
 
+void T9RerankModel::Remember(size_t characters) {
+  kept_ = characters;
+  if (tree_->nodes.size() > std::max(kKept, kept_)) Forget();
+}
+
 std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path& onnx_file) {
   if (!Quick()) return nullptr;
   const MappedFile file(onnx_file);
@@ -1104,7 +1109,7 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
   const auto good = [&](int32_t token) { return token >= 0 && static_cast<size_t>(token) < vocabulary_; };
   if (!std::all_of(context.begin(), context.end(), good)) return result;
   last_read_ = 0;
-  if (tree_->nodes.size() > kKept) Forget();
+  if (tree_->nodes.size() > std::max(kKept, kept_)) Forget();
   std::vector<std::vector<int32_t>> way(texts.size());
   const auto lay = [&]() -> size_t {  // the nodes these texts need; from which on they are new
     const size_t old = tree_->nodes.size();
@@ -1123,7 +1128,7 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
   };
   if (context.size() + 1 >= places_) return result;
   size_t from = lay();
-  if (from && tree_->nodes.size() > kKept) {  // no room for what is remembered beside what is asked
+  if (from && tree_->nodes.size() > std::max(kKept, kept_)) {  // no room for what is remembered beside what is asked
     Forget();
     from = lay();
   }
@@ -1158,7 +1163,7 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
     }
     result[i] = total;
   }
-  if (tree_->nodes.size() > kKept) Forget();
+  if (tree_->nodes.size() > std::max(kKept, kept_)) Forget();
   return result;
 }
 
@@ -1173,6 +1178,7 @@ std::vector<double> T9RerankModel::Score(const std::vector<int32_t>&, const std:
   return std::vector<double>(texts.size(), std::numeric_limits<double>::quiet_NaN());
 }
 void T9RerankModel::Forget() {}
+void T9RerankModel::Remember(size_t) {}
 void T9RerankModel::Read(size_t) {}
 void T9RerankModel::Weigh(const std::vector<int32_t>&) {}
 #endif

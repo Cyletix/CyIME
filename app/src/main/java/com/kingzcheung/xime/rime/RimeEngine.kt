@@ -2739,12 +2739,12 @@ class RimeEngine {
         if (!isInitialized || !nativeHasSession()) 0 else nativeT9RefinementState()
     }
 
-    internal fun refineQueuedT9Result(revision: Long): RimeProcessResult? = locked(keepSpeculation = true) {
+    internal fun refineQueuedT9Result(revision: Long, awaited: Boolean = false): RimeProcessResult? = locked(keepSpeculation = true) {
         if (speculationPending()) return@locked null
         settleSpeculation()
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
         val before = nativeGetProcessResult(true)
-        if (!nativeRefineT9Sentences()) return@locked null
+        if (!awaiting(awaited) { nativeRefineT9Sentences() }) return@locked null
         val after = nativeGetProcessResult(true)
         // 重排没有改变候选与编码时不升版本、不重新发布：此前看到的候选仍然有效，点击不会被当作过期丢弃。
         if (before.preeditText == after.preeditText && before.candidates.contentEquals(after.candidates)) return@locked null
@@ -2756,8 +2756,24 @@ class RimeEngine {
     private external fun nativeRefineT9Sentences(): Boolean
     private external fun nativeRefineOmission(): Boolean
     private external fun nativeRefineWords(): Boolean
+    private external fun nativeKeyWaiting(commit: Boolean)
+    private external fun nativeSetRefinementAwaited(awaited: Boolean)
 
-    internal fun refineOmission(revision: Long): Boolean = refine(revision) { nativeRefineOmission() }
+    /**
+     * 不加锁，任何线程：有按键排进了队列。停顿后正在找整句的话马上收手，不让这个键等。
+     * [commit]：排进来的是要上屏首选的（空格、标点），值得再等几十毫秒把整句找完。
+     */
+    internal fun noteKeyWaiting(commit: Boolean) { if (isInitialized) nativeKeyWaiting(commit) }
+
+    /** 有人等着上屏的整理：后面的键不打断它，找整句的时间短。只在持锁时调用。 */
+    private inline fun <T> awaiting(awaited: Boolean, block: () -> T): T {
+        if (!awaited) return block()
+        nativeSetRefinementAwaited(true)
+        try { return block() } finally { nativeSetRefinementAwaited(false) }
+    }
+
+    internal fun refineOmission(revision: Long, awaited: Boolean = false): Boolean =
+        refine(revision) { awaiting(awaited) { nativeRefineOmission() } }
 
     /** 只按前面已经上屏的字重新挑一次首选（一个字词、两三个字的词），不查漏键和打反；[refineOmission] 里已经包含它。 */
     internal fun refineWords(revision: Long): Boolean = refine(revision) { nativeRefineWords() }

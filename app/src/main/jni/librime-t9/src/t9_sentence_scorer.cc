@@ -8,6 +8,7 @@
 #include <utf8.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -615,9 +616,56 @@ bool T9RequestSentenceScores(const std::string& model, const std::string& left_c
   }
 }
 
+namespace {
+// Characters a search may keep read: 64 KB each in the larger model, given back when it ends.
+constexpr size_t kSearchedCharacters = 640;
+
+using Clock = std::chrono::steady_clock;
+#if defined(__ANDROID__)
+constexpr bool kTimed = true;
+#else
+constexpr bool kTimed = false;  // host replays do not depend on the machine's speed
+#endif
+constexpr double kIdleMs = 400;   // nobody waits: a slow phone gives up here
+constexpr double kCommitMs = 50;  // a commit waits
+
+// Written by any thread.
+std::atomic<unsigned> keys_waiting{0}, commits_waiting{0};
+// The engine thread's own: the refinement under way (T9SetRefiningSentences) and the search in it.
+unsigned keys_before = 0, commits_before = 0;
+bool awaited_next = false, awaited = false, search_open = false;
+size_t search_keys = 0;
+Clock::time_point search_began, commit_seen;
+bool commit_waits = false;
+double ms_per_key = 0;  // of recent searches; 0: none yet
+
+double MsSince(Clock::time_point from) { return std::chrono::duration<double, std::milli>(Clock::now() - from).count(); }
+
+bool KeyWaits() { return !awaited && keys_waiting.load(std::memory_order_relaxed) != keys_before; }
+
+bool SearchTimeUp() {
+  if (!kTimed) return false;
+  if (!commit_waits && !awaited && commits_waiting.load(std::memory_order_relaxed) != commits_before) {
+    commit_waits = true;
+    commit_seen = Clock::now();
+  }
+  return MsSince(search_began) > (awaited ? kCommitMs : kIdleMs) || (commit_waits && MsSince(commit_seen) > kCommitMs);
+}
+
+// The scorer with the model read, or null. The caller holds the lock.
+SentenceScorer* SearchScorer(const std::string& model) {
+  if (model.empty() || !T9UsesKvScorer(model)) return nullptr;
+  const auto resolved = ModelPathCache().Resolve(model);
+  if (resolved.empty() || resolved.stem().string() != "t9_rerank") return nullptr;
+  auto* s = SharedScorer().Ensure(resolved, T9NgramModel::Generation());
+  return s && s->kv && s->own ? s : nullptr;
+}
+}  // namespace
+
 bool T9ScoreSentencesSync(const std::string& model, const std::string& left_context,
                           const std::vector<std::string>& texts, std::vector<double>* scores, int min_characters) {
   if (model.empty() || texts.size() < 2 || !scores || !T9UsesKvScorer(model)) return false;
+  if (refining && search_open && KeyWaits()) return false;  // a key waits: this candidate list is gone in a moment
   try {
     const auto resolved = ModelPathCache().Resolve(model);
     if (resolved.empty() || resolved.stem().string() != "t9_rerank") return false;
@@ -633,6 +681,51 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
     return false;
   }
 }
+
+bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
+  if (!refining || KeyWaits() || (kTimed && awaited && ms_per_key * static_cast<double>(keys) > kCommitMs)) return false;
+  try {
+    std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+    auto* s = SearchScorer(model);
+    if (!s) return false;
+    s->own->Remember(kSearchedCharacters);
+    search_open = true;
+    search_keys = std::max<size_t>(1, keys);
+    search_began = Clock::now();
+    return true;
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
+    return false;
+  }
+}
+
+bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
+                       const std::vector<std::string>& texts, std::vector<double>* scores) {
+  if (texts.empty() || !scores || KeyWaits()) return false;
+  if (SearchTimeUp()) {
+    // At least this slow: the next commit does not wait for a search of this length.
+    ms_per_key = std::max(ms_per_key, 1.5 * MsSince(search_began) / static_cast<double>(search_keys));
+    return false;
+  }
+  try {
+    std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+    auto* s = SearchScorer(model);
+    if (!s) return false;
+    *scores = s->ScoreOwn(left_context, texts, 1);
+    return scores->size() == texts.size();
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
+    return false;
+  }
+}
+
+void T9SentenceSearchDone() {
+  const double took = MsSince(search_began) / static_cast<double>(search_keys);
+  ms_per_key = ms_per_key > 0 ? 0.7 * ms_per_key + 0.3 * took : took;
+}
+
+void T9KeyWaiting(bool commit) { (commit ? commits_waiting : keys_waiting).fetch_add(1, std::memory_order_relaxed); }
+void T9SetRefinementAwaited(bool value) { awaited_next = value; }
 
 bool T9SentenceModelLoaded(const std::string& model) {
 #if defined(__ANDROID__)
@@ -664,7 +757,21 @@ bool T9SentenceModelLoaded(const std::string& model) {
 int T9SentenceRefinementState() { return !requested || !scorer ? 0 : scorer->State(); }
 void T9CancelSentenceScores() { requested = false; if (scorer) scorer->Cancel(); }
 bool T9RefiningSentences() { return refining; }
-void T9SetRefiningSentences(bool active) { refining = active; }
+void T9SetRefiningSentences(bool active) {
+  refining = active;
+  if (active) {
+    keys_before = keys_waiting.load(std::memory_order_relaxed);
+    commits_before = commits_waiting.load(std::memory_order_relaxed);
+    awaited = awaited_next;
+    commit_waits = false;
+    return;
+  }
+  awaited = false;
+  if (!search_open) return;
+  search_open = false;
+  std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+  if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
+}
 void T9ReleaseSentenceScorer() {
   scorer.reset();
   SharedScorer().Reset();

@@ -1,5 +1,7 @@
 #include "t9_sentence_rescore.h"
 
+#include "t9_joint_decoder.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -883,10 +885,19 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             others.push_back({val, s, true});
           }
         }
+        // The sentences found with the sentence model's help (t9/search_lines) are always among those it chooses from.
+        const auto& searched = T9SearchedSentences().sentences;
+        const auto found_together = [&](const Cand& c) {
+          return std::find(searched.begin(), searched.end(), c.sent->text()) != searched.end();
+        };
         std::stable_sort(others.begin(), others.end(), [](const Cand& a, const Cand& b) {
           return a.eng_score > b.eng_score;
         });
-        const size_t cap = static_cast<size_t>(std::max(2, std::min(28, kv_opts->max_candidates)));
+        size_t cap = static_cast<size_t>(std::max(2, std::min(28, kv_opts->max_candidates)));
+        if (built && !searched.empty()) {
+          const auto rest = std::stable_partition(others.begin(), others.end(), found_together);
+          cap = static_cast<size_t>(1 + (rest - others.begin())) + T9SearchedSentences().beside;
+        }
         for (size_t i = 0; i < others.size() && cands.size() < cap; ++i) {
           cands.push_back(std::move(others[i]));
         }

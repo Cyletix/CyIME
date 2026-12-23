@@ -4251,6 +4251,17 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineWords(JNIEnv*, jobject) {
     return Rime::Instance().refineWords() ? JNI_TRUE : JNI_FALSE;
 }
 
+// Any thread, no engine lock: see T9KeyWaiting.
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeKeyWaiting(JNIEnv*, jobject, jboolean commit) {
+    rime::T9KeyWaiting(commit == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetRefinementAwaited(JNIEnv*, jobject, jboolean awaited) {
+    rime::T9SetRefinementAwaited(awaited == JNI_TRUE);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineT9Sentences(JNIEnv*, jobject) {
     return Rime::Instance().refineT9Sentences() ? JNI_TRUE : JNI_FALSE;
