@@ -1,6 +1,7 @@
 #ifndef T9_ALGO_ONLY_BUILD
 #include "t9_sentence_scorer.h"
 #include "learned_context.h"
+#include "number_before.h"
 #include "sentence_context.h"
 #include "t9_ngram_model.h"
 #include "t9_rerank_model.h"
@@ -197,7 +198,8 @@ struct SentenceScorer {
   std::vector<double> ScoreSentences(const std::string& left_context, const std::vector<std::string>& texts,
                                      int min_characters, const std::function<bool()>& hurry) {
     auto scores = ScoreKv(left_context, texts, min_characters);
-    if (left_context.empty() || cyime::GoesOnAfterHan(left_context) || ExtractTrailingHanContext(left_context, 16).empty()) return scores;
+    // The words after a number go on from it (number_before.h).
+    if (left_context.empty() || cyime::EndsInNumber(left_context) || cyime::GoesOnAfterHan(left_context) || ExtractTrailingHanContext(left_context, 16).empty()) return scores;
     const double share = ShareAfter(left_context.back() == kPreviousMessageEnd);
     size_t best = scores.size();
     for (size_t i = 0; i < scores.size(); ++i)

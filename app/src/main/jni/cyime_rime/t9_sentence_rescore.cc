@@ -1,6 +1,7 @@
 #include "t9_sentence_rescore.h"
 
 #include "t9_joint_decoder.h"
+#include "number_before.h"
 
 #include <algorithm>
 #include <cmath>
@@ -520,10 +521,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // character right before the composition is a sentence start. Used only with t9/context_weight > 0: the score is
     // then the score without context moved that share of the way towards the score with it, so the context only
     // decides between sentences the model already finds about as likely.
+    // A number there is read both ways (number_before.h).
     bool context_known = false;
+    const bool after_number = cyime::EndsInNumber(left_context);
     int32_t context_prev2 = ::T9NgramModel::kUnseen, context_prev1 = ::T9NgramModel::kUnseen;
     if (context_weight > 0 && !left_context.empty() && left_context[0] == '\x1e') {
-      const string history = left_context.substr(1);
+      const string history = left_context.substr(1, left_context.size() - 1 - (after_number ? 1 : 0));
       auto run = history.end();
       size_t chars = 0;
       bool bounded = false;
@@ -660,7 +663,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       // Scores after a context are not kept by prefix (the kept states assume no history).
       const bool keep = wholes.empty() && !with_context;
       vector<vector<State>> states(n + 1);
-      if (with_context) states[0].push_back({0, context_prev2, context_prev1, true});
+      if (with_context && after_number) {
+        states[0].push_back({-std::log(2.0), context_prev2, context_prev1, true});
+        states[0].push_back({-std::log(2.0), ::T9NgramModel::kUnseen, ngram->Bos(), true});
+      } else if (with_context) states[0].push_back({0, context_prev2, context_prev1, true});
       else states[0].push_back({0, root, root, false});
       size_t first = 1;
       string prefix;

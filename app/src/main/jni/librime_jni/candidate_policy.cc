@@ -374,6 +374,7 @@ static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(con
 struct PhraseContext {
   const T9NgramModel* model = nullptr;
   string left;
+  string read;  // `left` for the model, its numbers as they are said (number_before.h)
   size_t start = 0;  // where the letters after `left` begin: behind the words picked so far
   double weight = 0;
   // t9/learned_context (learned_context.h): PreferInContext instead of PreferHomophone.
@@ -1148,6 +1149,8 @@ class PolicyTranslation : public Translation {
     const auto& model = *context.model;
     const auto& left = context.left;
     if (left.size() < 2 || left.front() != '\x1e') return 0;
+    const bool number = cyime::EndsInNumber(context.read);
+    const string read(context.read, 0, context.read.size() - (number ? 1 : 0));
     const auto word = [&](const an<Candidate>& c) -> an<Phrase> {
       const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
       if (!p || As<Sentence>(p) || p->start() != context.start || p->end() != end_) return nullptr;
@@ -1158,33 +1161,37 @@ class PolicyTranslation : public Translation {
     const auto first = word(head_.front());
     if (!first || !first->spelt_in_full()) return 0;
 
-    auto run = left.end();
-    for (size_t n = 0; n < 16 && run != left.begin() + 1; ++n) {
+    auto run = read.end();
+    for (size_t n = 0; n < 16 && run != read.begin() + 1; ++n) {
       auto at = run;
       const auto ch = utf8::unchecked::prior(at);
       if (!((ch >= 0x3400 && ch <= 0x4dbf) || (ch >= 0x4e00 && ch <= 0x9fff) || ch == 0x3007)) break;
       run = at;
     }
-    if (run == left.end()) return 0;
+    if (run == read.end()) return 0;
     vector<int32_t> parts;
-    model.Decompose(string(run, left.end()), &parts);
+    model.Decompose(string(run, read.end()), &parts);
     constexpr auto unseen = T9NgramModel::kUnseen;
     const auto prev = parts.back();
-    const auto prev2 = parts.size() > 1 ? parts[parts.size() - 2] : run == left.begin() + 1 ? unseen : model.Bos();
+    const auto prev2 = parts.size() > 1 ? parts[parts.size() - 2] : run == read.begin() + 1 ? unseen : model.Bos();
+    const auto here = [&](int32_t id) {
+      const double p = model.LogProb3(prev2, prev, id);
+      return number ? cyime::AfterNumber(p, model.Start(id, true)) : p;
+    };
     const auto top = model.Id(first->text());
     if (prev == unseen || top == unseen) return 0;
 
     // Backoff alone gives every homophone the same lift, preserving the dictionary order.
-    double split_best = model.LogProb3(prev2, prev, top);
+    double split_best = here(top);
     const double top_lift = split_best - model.LogProb(unseen, top);
     double best = 0;
     size_t winner = 0;
     // Recover the last complete model token (解 + 封, 不太 + 行). Never peel 解 off 了解.
-    auto last = left.end();
+    auto last = read.end();
     do {
       utf8::unchecked::prior(last);
-    } while (last != run && model.Id(&*last, left.end() - last) != prev);
-    const string tail(last, left.end());
+    } while (last != run && model.Id(&*last, read.end() - last) != prev);
+    const string tail(last, read.end());
     double joined_best = -std::numeric_limits<double>::infinity();
     double joined_top = joined_best;
     size_t joined_winner = 0;
@@ -1201,7 +1208,7 @@ class PolicyTranslation : public Translation {
       if (i == 0) continue;
       const auto id = model.Id(p->text());
       if (id == unseen) continue;
-      const double split = model.LogProb3(prev2, prev, id);
+      const double split = here(id);
       split_best = std::max(split_best, split);
       const double lift = split - model.LogProb(unseen, id);
       if (lift <= top_lift + 1e-6) continue;
@@ -1722,6 +1729,7 @@ class CandidatePolicy : public Filter {
     if (rest && !numeric && learned_context_ && !explicit_aux) context.learned = true;
     if (context.model || context.learned) {
       context.left = TextBefore(engine_->context());
+      context.read = cyime::ReadNumbers(context.left);
       context.start = comp.back().start;
     }
     if (menu_by_likelihood_ && edit_model_ && whole && !numeric && !explicit_aux)
@@ -1762,7 +1770,11 @@ class CandidatePolicy : public Filter {
   // Returns the word to lead (empty: the first stays) for the menu as it stands.
   string ChooseWord(Menu* menu) const {
     auto* context = engine_->context();
-    const string left = TextBefore(context);
+    const string typed_before = TextBefore(context);
+    // For the models the numbers are read as they are said (number_before.h).
+    string left = cyime::ReadNumbers(typed_before);
+    const bool number = cyime::EndsInNumber(left);
+    if (number) left.pop_back();
     const size_t start = context->composition().back().start;
     if (word_model_.empty() || !edit_model_ || left.size() < 4 || left.front() != '\x1e' ||
         !context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
@@ -1830,13 +1842,18 @@ class CandidatePolicy : public Filter {
       // model finds it after this text than anywhere. A line of several words has only the word model's estimate.
       vector<int32_t> units;
       model.Decompose(p->text(), &units);
-      double here = 0, anywhere = 0;
-      int32_t last2 = prev2, last = prev, before = unseen;
+      double here = 0, anywhere = 0, anew = 0;
+      int32_t last2 = prev2, last = prev, before = unseen, start2 = unseen, start1 = model.Bos();
       for (const auto unit : units) {
         here += model.LogProb3(last2, last, unit);
+        if (number) {
+          anew += model.LogProb3(start2, start1, unit);
+          start2 = start1; start1 = unit;
+        }
         anywhere += model.LogProb(before, unit);
         last2 = last; last = before = unit;
       }
+      if (number) here = cyime::AfterNumber(here, anew);
       const double common = !sentence ? p->weight()
           : sentence->components().size() == 1 ? sentence->components().front().weight : anywhere;
       words.push_back(p->text());
@@ -1847,7 +1864,7 @@ class CandidatePolicy : public Filter {
       if (sentence && sentence->components().size() > 1 && learned_context_ && language) {
         // 周边 + 有, put together by hand before: the second word was typed after the first.
         const auto* learned = UserDictionary::LearnedContextOf(language->name());
-        string text = left.substr(1);
+        string text = typed_before.substr(1);
         for (const auto& part : sentence->components()) {
           if (learned) typed.back() += learned->Bonus(text, part.text, std::exp(model.LogProb(unseen, model.Id(part.text))));
           text += part.text;
@@ -1870,7 +1887,7 @@ class CandidatePolicy : public Filter {
     // strength at 68 (71 without the sentence model).
     constexpr double kSure = 0.5;
     const auto* learned = learned_context_ && language ? UserDictionary::LearnedContextOf(language->name()) : nullptr;
-    const auto where = learned && !learned->empty() ? learned->At(left.substr(1)) : cyime::LearnedContext::Where();
+    const auto where = learned && !learned->empty() ? learned->At(typed_before.substr(1)) : cyime::LearnedContext::Where();
     const auto some = [](const vector<double>& amounts) {
       return std::any_of(amounts.begin(), amounts.end(), [](double n) { return n > 0; });
     };

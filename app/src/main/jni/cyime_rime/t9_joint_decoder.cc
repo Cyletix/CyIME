@@ -1044,7 +1044,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     auto root = New<T9Line>();
     // Committed text before the composition ("\x1e" + text from the app; absent = unknown):
     // its last two model words are the first word's history. Nothing or a non-Han character
-    // right before the composition is a sentence start, as for the training Han runs.
+    // right before the composition is a sentence start, as for the training Han runs; so is a number (its mark,
+    // number_before.h): with the numeral as another root beside it 900 public phrases after a number came out 597
+    // against 612, and 611 to 614 with that root 1 to 3 ln behind.
     if (o.t9_ngram_ && !o.t9_left_context_.empty() && o.t9_left_context_[0] == '\x1e') {
       const string text = o.t9_left_context_.substr(1);
       auto run = text.end();

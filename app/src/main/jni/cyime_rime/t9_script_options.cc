@@ -53,9 +53,9 @@ vector<std::pair<size_t, string>> T9BorderTaps(const string& touch, double borde
 
 void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   // Text before the letters read here: committed before the composition, set by the app (RimeEngine.setT9LeftContext),
-  // and the words picked so far (text_before.h);
+  // and the words picked so far, numbers as they are said (text_before.h);
   // `context` is the engine context parameter added by PinyinSyllableSelection.cmake.
-  if (context) t9_left_context_ = cyime::TextBefore(context);
+  if (context) t9_left_context_ = cyime::TextRead(context);
   if (context) t9_neighbors_ = context->get_property("cyime_neighbors");
   if (!config) return;
   // 九键打字时纠错 (translator/cyime_merged_neighbor_option) reads a different syllable graph on and off: like the

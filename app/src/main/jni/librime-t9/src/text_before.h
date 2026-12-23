@@ -15,6 +15,8 @@
 #include <rime/composition.h>
 #include <rime/context.h>
 
+#include "number_before.h"
+
 namespace cyime {
 
 // The part of the input not picked yet starts here: after the last of the words picked in a row from the start.
@@ -43,6 +45,10 @@ inline std::string TextBefore(const rime::Context* context) {
   if (picked.empty()) return text;
   return (text.empty() ? std::string("\x1e") : text) + picked;
 }
+
+// The same for the models, its numbers as they are said (number_before.h). What was typed here is counted by the text as it
+// stands (learned_context.h), so TextBefore stays as it is.
+inline std::string TextRead(const rime::Context* context) { return ReadNumbers(TextBefore(context)); }
 
 }  // namespace cyime
 
