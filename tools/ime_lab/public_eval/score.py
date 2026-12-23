@@ -7,6 +7,7 @@ Per layout: cases, first candidate right (after the pause), the same right after
 in the first 5, and the rank-weighted score 1/0.5/0.25/0.125 for ranks 1-4 (rank_score.py's
 default, 0-100). compare adds paired changes: cases that became right, that became wrong,
 and an exact sign-test p for the two.
+Where a sentence comes several times, with other text before it, the line below counts each sentence once: go by that one.
 "宽" counts a first candidate that differs from the target only in 他/她/它/祂 as right: the keys cannot tell
 them apart and every keyboard puts 他 first, so strict top-1 understates every layout alike.
 """
@@ -87,6 +88,15 @@ def main():
         w1 = 100 * sum(weight(new[k]["rank"]) for k in keys_) / len(keys_)
         print(f"{NAMES[schema]}\t{len(keys_)} 句\t首选对 {b} → {b + len(up) - len(down)}\t变对 {len(up)}\t变错 {len(down)}\t"
               f"p={sign_p(len(up), len(down)):.3g}\t加权 {w0:.1f} → {w1:.1f}")
+        # The same words after another context are not another sentence (context-cases.tsv: 推荐您去 288 times): each counts once.
+        texts = defaultdict(list)
+        for k in keys_:
+            texts[text.get(k[1], k[1])].append((base[k]["rank"] == 1, new[k]["rank"] == 1))
+        if len(texts) < len(keys_):
+            shares = [(sum(x for x, _ in v) / len(v), sum(y for _, y in v) / len(v)) for v in texts.values()]
+            more, less = sum(y > x for x, y in shares), sum(y < x for x, y in shares)
+            print(f"  不同的句子 {len(shares)}\t首选对 {100 * sum(x for x, _ in shares) / len(shares):.2f}% → "
+                  f"{100 * sum(y for _, y in shares) / len(shares):.2f}%\t变好 {more}\t变差 {less}\tp={sign_p(more, less):.3g}")
         for k in down[:show]:
             print(f"  变错 {k[1]} {text.get(k[1], '')}: {base[k]['first']} → {new[k]['first']}（{new[k]['rank']}）")
 
