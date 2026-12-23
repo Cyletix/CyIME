@@ -2756,6 +2756,12 @@ class RimeEngine {
     private external fun nativeRefineT9Sentences(): Boolean
     private external fun nativeRefineOmission(): Boolean
     private external fun nativeRefineWords(): Boolean
+    private external fun nativeKeyWaiting()
+
+    /**
+     * 不加锁，任何线程：有按键排进了队列。停顿后正在找整句的话马上收手，按原来的整句给，不让这个键等。
+     */
+    internal fun noteKeyWaiting() { if (isInitialized) nativeKeyWaiting() }
 
     internal fun refineOmission(revision: Long): Boolean = refine(revision) { nativeRefineOmission() }
 

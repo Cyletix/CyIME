@@ -348,6 +348,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     "exec_p50_ms=${s.executionP50} exec_p95_ms=${s.executionP95} " +
                     "engine_p50_ms=${s.engineP50} engine_p95_ms=${s.engineP95} engine_max_ms=${s.engineMax}")
             }
+        }, onQueued = { kind ->
+            // 空格要的就是整理好的那句，等它找完；别的动作不等。
+            if (kind != "space") rimeEngine.noteKeyWaiting()
         })
     internal val uiEventChannel = Channel<suspend () -> Unit>(Channel.CONFLATED)
 

@@ -4251,6 +4251,12 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineWords(JNIEnv*, jobject) {
     return Rime::Instance().refineWords() ? JNI_TRUE : JNI_FALSE;
 }
 
+// Any thread, no engine lock: a key was queued, a search for the sentence ends early.
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeKeyWaiting(JNIEnv*, jobject) {
+    rime::T9InterruptSentenceSearch();
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineT9Sentences(JNIEnv*, jobject) {
     return Rime::Instance().refineT9Sentences() ? JNI_TRUE : JNI_FALSE;

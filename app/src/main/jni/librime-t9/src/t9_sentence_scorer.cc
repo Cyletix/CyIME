@@ -637,6 +637,15 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
 namespace {
 // Characters a search may keep read: 64 KB each in the larger model, given back when it ends.
 constexpr size_t kSearchedCharacters = 640;
+#if defined(__ANDROID__)
+// A slow phone gives up here and chooses among the word model's sentences, as without a search.
+constexpr auto kSearchTime = std::chrono::milliseconds(400);
+#else
+constexpr auto kSearchTime = std::chrono::minutes(1);  // host replays do not depend on the machine's speed
+#endif
+std::atomic<unsigned> search_waits{0};
+unsigned search_waits_before = 0;
+std::chrono::steady_clock::time_point search_began;
 
 // The scorer with the model read, or null. The caller holds the lock.
 SentenceScorer* SearchScorer(const std::string& model) {
@@ -653,6 +662,8 @@ bool T9BeginSentenceSearch(const std::string& model) {
     std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
     auto* s = SearchScorer(model);
     if (s) s->own->Remember(kSearchedCharacters);
+    search_waits_before = search_waits.load(std::memory_order_relaxed);
+    search_began = std::chrono::steady_clock::now();
     return s != nullptr;
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
@@ -662,7 +673,9 @@ bool T9BeginSentenceSearch(const std::string& model) {
 
 bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
                        const std::vector<std::string>& texts, std::vector<double>* scores) {
-  if (texts.empty() || !scores) return false;
+  if (texts.empty() || !scores || search_waits.load(std::memory_order_relaxed) != search_waits_before ||
+      std::chrono::steady_clock::now() - search_began > kSearchTime)
+    return false;
   try {
     std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
     auto* s = SearchScorer(model);
@@ -674,6 +687,8 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
     return false;
   }
 }
+
+void T9InterruptSentenceSearch() { search_waits.fetch_add(1, std::memory_order_relaxed); }
 
 void T9EndSentenceSearch() {
   std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);

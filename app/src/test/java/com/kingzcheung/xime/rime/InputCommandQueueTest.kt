@@ -30,6 +30,24 @@ class InputCommandQueueTest {
         } finally { queue.close() }
     }
 
+    @Test fun aKeyQueuedDuringALongActionIsNotedAtOnce() = runBlocking {
+        val noted = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val queue = InputCommandQueue(this, Dispatchers.Default, onQueued = { noted += it; if (it == "broken") error("note failed") })
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        try {
+            val refine = queue.submit(kind = "t9-refine") { entered.complete(Unit); release.await() }
+            withTimeout(3000) { entered.await() }
+            val key = queue.submit(kind = "digit") {}
+            assertEquals(listOf("t9-refine", "digit"), noted.toList())  // 整理还没完，按键已经知会到
+            assertFalse(key.isCompleted)
+            val broken = queue.submit(kind = "broken") {}
+            release.complete(Unit)
+            withTimeout(3000) { joinAll(refine, key, broken) }
+            awaitIdle(queue)
+        } finally { queue.close() }
+    }
+
     @Test fun rapidYouNeverDropsQueuedLetters() = runBlocking {
         val queue = InputCommandQueue(this, Dispatchers.Default)
         val typed = StringBuilder()

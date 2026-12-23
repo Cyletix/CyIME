@@ -38,6 +38,8 @@ bool T9BeginSentenceSearch(const std::string& model);
 bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
                        const std::vector<std::string>& texts, std::vector<double>* scores);
 void T9EndSentenceSearch();
+// Someone waits for the engine (a key was queued; any thread): a search under way ends at the next place.
+void T9InterruptSentenceSearch();
 // Whether the model can score right now. Not read yet: it is read in the background and this says false, so that the
 // first word after the keyboard starts does not hold up the next key.
 bool T9SentenceModelLoaded(const std::string& model);

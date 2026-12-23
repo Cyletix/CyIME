@@ -23,6 +23,8 @@ class InputCommandQueue(
     private val nanoTime: () -> Long = System::nanoTime,
     private val reportFailure: ((Throwable) -> Unit)? = null,
     private val reportSample: (InputCommandSample) -> Unit = {},
+    /** 每排进一个动作叫一次，给它的类别（在排它的那个线程上，排进去之前）。 */
+    private val onQueued: (kind: String) -> Unit = {},
 ) : AutoCloseable {
     private val lifetime = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + lifetime + dispatcher)
@@ -69,7 +71,7 @@ class InputCommandQueue(
                 report(failure)
             }
         }
-        enqueue(turn, job)
+        enqueue(turn, job, kind)
         return job
     }
 
@@ -83,13 +85,14 @@ class InputCommandQueue(
         val result = scope.async(caller + current.asContextElement(this) + EngineTimeMeter.current.asContextElement(meter)) {
             turn.await(); measured(enqueued, kind, meter, block)
         }
-        enqueue(turn, result)
+        enqueue(turn, result, kind)
         try { return result.await() }
         finally { result.cancel() }
     }
 
-    private fun enqueue(turn: CompletableDeferred<Unit>, job: Job) {
+    private fun enqueue(turn: CompletableDeferred<Unit>, job: Job, kind: String) {
         pending.incrementAndGet()
+        runCatching { onQueued(kind) }
         job.invokeOnCompletion { pending.decrementAndGet() }
         if (!jobs.trySend(Entry(turn, job)).isSuccess) job.cancel()
     }

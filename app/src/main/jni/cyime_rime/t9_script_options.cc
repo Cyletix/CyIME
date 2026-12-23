@@ -185,6 +185,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     budget("t9/sentence_beam", t9_sentence_beam_, 8, 128);
     config->GetInt("t9/search_lines", &t9_search_lines_);
     config->GetInt("t9/search_tried", &t9_search_tried_);
+    config->GetInt("t9/search_beside", &t9_search_beside_);
     t9_search_lines_ = std::clamp(t9_search_lines_, 0, 32);
     t9_search_tried_ = std::clamp(t9_search_tried_, std::max(1, t9_search_lines_), 96);
     budget("t9/result_budget", t9_result_budget_, 3, 64);

@@ -142,6 +142,9 @@ struct T9ScriptOptions {
   // that is best for the two together was often dropped halfway. See T9DecodeJoint.
   int t9_search_lines_ = 0;
   int t9_search_tried_ = 16;
+  // t9/search_beside: how many of the word model's own sentences the sentence model still reads beside the ones found
+  // that way, in place of t9/sentence_max_candidates. They are read for what follows the first sentence, and in case.
+  int t9_search_beside_ = 8;
   // t9/slip_whole_words (14 keys): the best corrected dictionary word for all the keys joins the sentences, so the
   // slip rule above weighs it against the typed choice too (TAUDAJE: 太大了 against 太大可). See ScriptTranslation.
   bool t9_slip_whole_words_ = false;

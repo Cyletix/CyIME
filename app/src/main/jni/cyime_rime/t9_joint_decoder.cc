@@ -395,9 +395,9 @@ constexpr size_t kTailLinesPerStart = 8;
 constexpr size_t kTailFirstWordSyllables = 2;
 
 namespace {
-thread_local vector<string> searched_sentences;
+thread_local T9Searched searched;
 }  // namespace
-const vector<string>& T9SearchedSentences() { return searched_sentences; }
+const T9Searched& T9SearchedSentences() { return searched; }
 
 bool T9HasTouchCosts(const SyllableGraph& graph) {
   // An edit no point speaks for costs ln 100 exactly (NearSearchCorrector); the keyboard's costs come in tenths.
@@ -416,7 +416,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                    deque<an<Sentence>>* slip_sentences) {
   const auto& syllables = q.syllables;
   const size_t total = syllables.interpreted_length;
-  searched_sentences.clear();
+  searched.sentences.clear();
+  searched.beside = static_cast<size_t>(std::max(1, o.t9_search_beside_));
   if (!total) return false;
   T9_WORK_COUNT(joint_decodes);
   const auto& input = q.input;
@@ -474,8 +475,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (!paths.empty() && paths.front().kv_eligible) {
         // Without the sentences read through a tap near a border: one more text in the batch moves the scores of all
         // the others a little, enough to turn 溜达回来 into 就打回来 (they are scored below, by themselves).
+        const bool found = std::any_of(paths.begin(), paths.end(), [](const T9Path& path) { return path.searched; });
+        const size_t most = found ? searched.beside : max_kv_cands;
         for (size_t i = 0, usual = 0; i < listed; ++i) {
-          if (!paths[i].kv_eligible || (!paths[i].searched && usual >= max_kv_cands)) continue;
+          if (!paths[i].kv_eligible || (!paths[i].searched && usual >= most)) continue;
           if (!paths[i].searched) ++usual;
           indices.push_back(i);
           texts.push_back(paths[i].sentence.text());
@@ -1557,8 +1560,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (!search_failed && last != together.end()) {
       auto& finished = states[total];
       for (const auto& line : last->second) {
-        if (searched_sentences.size() >= static_cast<size_t>(o.t9_search_lines_)) break;
-        searched_sentences.push_back(line->text);
+        if (searched.sentences.size() >= static_cast<size_t>(o.t9_search_lines_)) break;
+        searched.sentences.push_back(line->text);
         const auto same = std::find_if(finished.begin(), finished.end(),
                                        [&](const auto& other) { return other->text == line->text && !other->corrected; });
         if (same != finished.end()) { (*same)->searched = true; continue; }
@@ -2189,7 +2192,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   restore(paths);
   // What the search read serves the scores above; the letter layouts ask for theirs in T9RescoreSentences.
   if (searching && o.t9_joint_) T9EndSentenceSearch();
-  if (cache && !slip_sentences) {
+  // (A search that was cut short is not what these keys come to.)
+  if (cache && !slip_sentences && !search_failed) {
     size_t bytes = paths.capacity() * sizeof(T9Path);
     for (const auto& path : paths) bytes += T9SentenceBytes(path.sentence);
     cache->results.Put(cache_key, std::move(paths), bytes);
