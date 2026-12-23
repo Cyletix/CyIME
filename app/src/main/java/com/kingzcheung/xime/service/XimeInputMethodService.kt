@@ -8410,6 +8410,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         if (inlineComposition.text != null) inlineComposition.ended()
         if (isSensitive || isSecretEditor()) return TextCommitResult.ACCEPTED_HOST
         pluginEvents.onTextCommitted(delivered, isPaste)
+        // 选词记录里「前面的字」只认在这里打过的（见 RimeEngine.noteTypedText）。
+        if (!isPaste && !com.kingzcheung.xime.settings.IncognitoState.active) runCatching { rimeEngine.noteTypedText(delivered) }
         typingStatsSource().let { source ->
             com.kingzcheung.xime.stats.TypingStats.onCommit(delivered, isPaste, source, softKeyboard = !hasHardwareKeyboard,
                 combo = typingStatsCombo(source, !hasHardwareKeyboard))

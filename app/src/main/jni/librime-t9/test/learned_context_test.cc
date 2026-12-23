@@ -215,17 +215,21 @@ TEST(LearnedContext, OnlyTextTypedHereNamesAPlace) {
   EXPECT_EQ(typed.Within("他的密语，", learned), "他的密语，") << "a mark: no character of it is kept";
   EXPECT_EQ(typed.Within(unknown, learned), unknown);
   EXPECT_TRUE(learned.Add(typed.Within("他的密语", learned), "很多", 1, 1).empty());
-  typed.Note("我们说汉语");
+  typed.Learned("我们说汉语");
   EXPECT_EQ(typed.Within("密语", learned), unknown + "语") << "语 was typed here, 密 was not";
   EXPECT_EQ(typed.Within("说汉语", learned), "说汉语");
   EXPECT_EQ(typed.Within("我", learned), "我");
   learned.Add("密语", "很多", 1, 1);
   EXPECT_EQ(typed.Within("他的密语", learned), "他的密语") << "a place already in the records";
-  for (int i = 0; i < 200; ++i) typed.Note("天天");
+  for (int i = 0; i < 200; ++i) typed.Learned("天天");
   EXPECT_EQ(typed.Within("说汉", learned), unknown) << "typed long ago";
   EXPECT_EQ(typed.Within("天天", learned), "天天");
+  typed.Shown("漢");
+  typed.Shown("語");
+  EXPECT_EQ(typed.Within("漢語", learned), "漢語") << "as it stands in the editor, across two commits";
   typed.Clear();
   EXPECT_EQ(typed.Within("天天", learned), unknown);
+  EXPECT_EQ(typed.Within("漢語", learned), unknown);
 }
 
 TEST(LearnedContext, BoundedWordsAndPlaces) {
@@ -342,7 +346,7 @@ TEST(LearnedContext, RimeAndTheMenuReadIt) {
               std::string::npos) << path;
     EXPECT_NE(patch.find("cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(entry->weight))"),
               std::string::npos) << path << ": the sentence maker no longer adds what was typed at a place";
-    EXPECT_NE(patch.find("cyime::LearnedContext::MergePacked(ours, other.Pack(place))"), std::string::npos)
+    EXPECT_NE(patch.find("cyime::LearnedContext::MergePacked(ours.empty() ? theirs : ours, theirs)"), std::string::npos)
         << path << ": places are no longer merged word by word between devices";
     EXPECT_NE(patch.find("user_dict_->TypedHere(left)"), std::string::npos)
         << path << ": text not typed here is written into the records again";

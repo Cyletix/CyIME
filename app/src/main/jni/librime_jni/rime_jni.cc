@@ -4173,6 +4173,16 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetIncognito(
     Rime::Instance().setIncognito(on == JNI_TRUE);
 }
 
+// 键盘刚往输入框里上屏的字（可以学习时），照输入框里的样子（繁体就是繁体）：选词记录里「前面的字」只认在这里打过的，
+// 见 learned_context.h 的 TypedText。只记在内存里，不碰引擎，任何线程都能调。
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeNoteTypedText(JNIEnv* env, jobject, jstring text) {
+    const char* typed = text ? env->GetStringUTFChars(text, nullptr) : nullptr;
+    if (!typed) return;
+    cyime::TypedText::Here().Shown(typed);
+    env->ReleaseStringUTFChars(text, typed);
+}
+
 // 读取 Rime 选项
 JNIEXPORT void JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetNeighborMap(JNIEnv* env, jobject, jstring value) {
