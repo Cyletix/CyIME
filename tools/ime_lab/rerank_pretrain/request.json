@@ -1,11 +1,11 @@
 {
-  "round": 1,
-  "start": "base",
-  "workers": 6,
-  "minutes": 285,
-  "lr": 1e-4,
-  "kl": 0.2,
-  "chars_per_worker": 30000000,
-  "continue": true,
-  "max_round": 40
+ "round": 2,
+ "start": "round-1.pt",
+ "workers": 6,
+ "minutes": 90,
+ "lr": 0.0001,
+ "kl": 0.2,
+ "chars_per_worker": 10000000,
+ "continue": true,
+ "max_round": 40
 }
