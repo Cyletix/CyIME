@@ -1404,6 +1404,14 @@ class RimeEngine {
         true
     }
 
+    /**
+     * 键盘刚往输入框里上屏了 [text]（点候选、联想、手写、语音，照输入框里的样子）。选词记录按「前面的字」记，只认在这里
+     * 打过的字，别人写的、粘贴的、无痕时打的不写进去；调用方已排除粘贴、密码框、联系人和无痕。只在内存里，不等引擎锁。
+     */
+    internal fun noteTypedText(text: String) {
+        if (isInitialized && !learningOff) nativeNoteTypedText(text)
+    }
+
     /** 无痕：引擎不从上屏学习；会话重建后由原生层自动补设。 */
     fun setIncognito(on: Boolean) = locked {
         learningOff = on
@@ -2043,6 +2051,7 @@ class RimeEngine {
     private external fun nativeT9LeavesDigits(text: String): Boolean
     private external fun nativeT9Memorize(text: String, pinyin: String): Boolean
     private external fun nativeSetIncognito(on: Boolean)
+    private external fun nativeNoteTypedText(text: String)
     private external fun nativeT9Forget(text: String, pinyin: String): Boolean
     private external fun nativeUnlearn(rows: String): Int
     private external fun nativeLearn(rows: String): Int

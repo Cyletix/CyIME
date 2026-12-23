@@ -44,7 +44,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -425,6 +427,61 @@ class LearnedContext {
 
   std::unordered_map<std::string, Place> places_;
   std::unordered_set<std::string> lasts_;
+};
+
+// The last characters typed here while learning was on, only in memory. What the app reads before the cursor may be
+// somebody else's text (a message being edited, a document), pasted, or typed while nothing may be learned
+// (incognito): it helps to choose, but its characters are not written into the user's records as the name of a place.
+class TypedText {
+ public:
+  // Of the whole process: switching the layout or the scheme does not forget it.
+  static TypedText& Here() {
+    static TypedText here;
+    return here;
+  }
+
+  // What a commit taught, as the dictionary has it.
+  void Learned(const std::string& text) { Append(&learned_, text); }
+  // What the keyboard put into the editor by any way (a pick, an association, handwriting, voice), as it stands there:
+  // 漢語 where traditional output is on and the dictionary has 汉语.
+  void Shown(const std::string& text) { Append(&shown_, text); }
+
+  // `before`, what the app reads before the cursor, as far back as its characters were typed here or already name a
+  // place in `places` (nothing new is written then); further back it is not known.
+  std::string Within(const std::string& before, const LearnedContext& places) const {
+    const std::string one = LearnedContext::Key(before, 1), two = LearnedContext::Key(before, 2);
+    if (one.empty() || one == "1^") return before;  // not known, or the start of a text: no character of it is kept
+    const std::string last = one.substr(1);
+    if (!Known(one, last, places)) return std::string(1, kUnknownBefore);
+    if (two.empty() || two == "2^" + last || Known(two, two.substr(1), places)) return before;
+    return std::string(1, kUnknownBefore) + last;
+  }
+
+  void Clear() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    learned_.clear();
+    shown_.clear();
+  }
+
+ private:
+  bool Known(const std::string& key, const std::string& characters, const LearnedContext& places) const {
+    if (places.Find(key)) return true;
+    std::lock_guard<std::mutex> lock(mutex_);
+    return learned_.find(characters) != std::string::npos || shown_.find(characters) != std::string::npos;
+  }
+
+  void Append(std::string* typed, const std::string& text) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    *typed += text;
+    if (typed->size() <= kMost * 2) return;
+    size_t from = typed->size() - kMost;
+    while (from < typed->size() && (static_cast<unsigned char>((*typed)[from]) & 0xC0) == 0x80) ++from;
+    typed->erase(0, from);
+  }
+
+  static constexpr size_t kMost = 192;  // bytes: 64 characters
+  mutable std::mutex mutex_;  // the editor is written on another thread than the engine's
+  std::string learned_, shown_;
 };
 
 }  // namespace cyime

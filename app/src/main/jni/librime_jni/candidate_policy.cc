@@ -1419,7 +1419,12 @@ class PolicyTranslation : public Translation {
           // One slip corrects one syllable. A reading through more corrected syllables (GABGZGUBQUE: 当众侮辱 for
           // 刚准确) is listed only where the word model put it first (t9/slip_correction_margin, paid per syllable).
           const bool one_slip = std::count(marks.begin(), marks.end(), '=') == 1;
-          if (cand->end() != end_ || merged_corrected_whole_ >= kMergedWholeCorrections || (!one_slip && !head_.empty()))
+          // Or right behind such a one: where the keys rested and another reading went first (t9/touch_joint_weight), the
+          // one that led while typing must not vanish under the eyes, nor be lost to a space already on its way.
+          const bool led_before = head_.size() == 1 && As<Sentence>(p) &&
+                                  As<Sentence>(Candidate::GetGenuineCandidate(head_.front())) &&
+                                  As<Phrase>(Candidate::GetGenuineCandidate(head_.front()))->correction_marks().find('=') != std::string::npos;
+          if (cand->end() != end_ || merged_corrected_whole_ >= kMergedWholeCorrections || (!one_slip && !head_.empty() && !led_before))
             return nullptr;
           ++merged_corrected_whole_;
         }

@@ -7,6 +7,7 @@
 #include <rime/dict/table.h>
 #include <rime/dict/user_db.h>
 #include <rime/dict/user_dictionary.h>
+#include <learned_context.h>
 #include <learned_evidence.h>
 #include <cmath>
 #include <filesystem>
@@ -132,6 +133,28 @@ int main(int argc, char** argv) {
   if (odd.commits != 3 || odd.lee != 3.0 || !(odd.Choices(100) >= 0)) return 26;
   UserDbValue broken;
   if (!broken.Unpack("c=3 d=1 t=100 l=3 r=x") || broken.commits != 3 || broken.cee != -1.0) return 27;
+  // 2026-12-23: what stands before the cursor is somebody else's text until it was typed here with learning on: its
+  // characters name no place. What was committed is remembered for every dictionary open on the database.
+  user.set_context_learning(true);
+  other.set_context_learning(true);
+  const string unknown(1, cyime::kUnknownBefore);
+  if (user.TypedHere("密语") != unknown || user.TypedHere("好的，") != "好的，") return 51;
+  user.LearnContext(user.TypedHere("密语"), "吗", 1.0);
+  user.EndContextCommit("吗");
+  if (!user.learned_context()->empty()) return 52;
+  if (other.TypedHere("密语吗") != unknown + "吗") return 53;
+  user.LearnContext("", "密语", 1.0);
+  user.EndContextCommit("密语");
+  if (other.TypedHere("密语") != "密语") return 54;
+  // 2026-12-23: a word deleted here does not come back after the characters a backup has it at; the others there do.
+  if (!user.UpdateEntry(entry("骂"), 1) || !user.UpdateEntry(entry("骂"), -1)) return 55;
+  if (UserDbValue(row("骂")).commits >= 0) return 56;
+  {
+    UserDbMerger merger(db.get());
+    if (!merger.MetaPut("/x/1妈", "5\x1f骂\x1f""3\x1f吗\x1f""2")) return 57;
+  }
+  string place;
+  if (!db->MetaFetch("/x/1妈", &place) || place.find("吗") == string::npos || place.find("骂") != string::npos) return 58;
   std::cout << "learning symmetry checks passed\n";
   return 0;
 }

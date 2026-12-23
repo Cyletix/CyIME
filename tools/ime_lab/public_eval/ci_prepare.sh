@@ -4,7 +4,7 @@
 set -eu
 repo=$(cd "$1" && pwd); tools=$(cd "$2" && pwd); work=$3; out=$4
 mkdir -p "$work"
-bash "$tools/tools/ime_lab/host_replay/cloud_setup.sh" "$repo" "$work" || { cat "$work"/build.err | tail -40; exit 1; }
+bash "$tools/tools/ime_lab/host_replay/cloud_setup.sh" "$repo" "$work" || { tail -40 "$work"/build.err; grep -h -A3 "error:" "$work"/hostcache/builds/*/build.log | tail -40; exit 1; }
 rm -rf "$work/tpl4"; cp -a "$work/tpl" "$work/tpl4"; rm -rf "$work/tpl4/build"
 sed -i 's/^    - schema: rime_ice$/    - schema: rime_ice\n    - schema: double_pinyin_flypy/' "$work/tpl4/default.custom.yaml"
 grep -q double_pinyin_flypy "$work/tpl4/default.custom.yaml"
