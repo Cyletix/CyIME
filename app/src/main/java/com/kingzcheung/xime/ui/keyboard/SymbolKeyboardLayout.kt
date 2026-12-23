@@ -31,7 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
-import com.kingzcheung.xime.keyboard.commonSymbolsFor
+import com.kingzcheung.xime.keyboard.symbolDisplayCategories
 import com.kingzcheung.xime.keyboard.KeyboardInputPage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,8 +67,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.data.RecentUsageStore
-import com.kingzcheung.xime.data.SymbolCategory
-import com.kingzcheung.xime.data.SymbolData
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import kotlinx.coroutines.launch
 
@@ -102,7 +100,9 @@ fun SymbolKeyboardLayout(
     // 锁定键（他 12-04）：锁上 = 点完符号留在符号页（默认，和以前一样）；打开 = 点一个符号就回打字键盘。
     // 就是设置里「选完符号自动返回」那一个开关，这里只是把它放到面板上，不另存一份。
     var returnAfterPick by remember { mutableStateOf(SettingsPreferences.isSymbolReturnAfterPickEnabled(context)) }
-    // 常用在首屏；最近使用（LRU）作为紧邻分类，点击符号时置顶记录
+    // 「常用」页可关（#1179）：关掉后「最近」当第一页；「常用符号栏」照旧编辑，重新打开开关就回到这一页最前面。
+    val showCommonPage = LocalKeyboardInputPreferences.current.symbolCommonPage
+    // 常用（默认）在首屏；最近使用（LRU）作为紧邻分类，点击符号时置顶记录
     var recentSymbols by remember {
         mutableStateOf(RecentUsageStore.get(context, RecentUsageStore.KEY_RECENT_SYMBOLS))
     }
@@ -113,19 +113,14 @@ fun SymbolKeyboardLayout(
     val literalPage = LocalKeyboardPunctuation.current.let { it != null && !it.japanese && !it.chinese && !it.numberPanel }
     // 「按键符号 › 常用符号栏」里自己填的符号、短语排在「常用」页最前面，按原样上屏（默认的「符号」键进的就是这个面板）。
     val ownCommon = LocalKeyboardInputPreferences.current.symbolsFor(SideSymbolTarget.COMMON).orEmpty()
-    val displayCategories = remember(recentSymbols, textLabel, japanese, ownCommon) {
-        listOf(SymbolCategory(name = "常用", id = "common",
-                symbols = ownCommon + commonSymbolsFor(textLabel).filterNot { it in ownCommon }),
-            SymbolCategory(name = "最近", id = "recentSymbols", symbols = recentSymbols)) +
-            SymbolData.categories.map { category ->
-                if (japanese && category.id == "punctuationSymbols") category.copy(name = "全")
-                else category
-            }
+    val displayCategories = remember(recentSymbols, textLabel, japanese, ownCommon, showCommonPage) {
+        symbolDisplayCategories(showCommonPage, ownCommon, textLabel, recentSymbols, japanese)
     }
     val scope = rememberCoroutineScope()
 
     val pagerState = rememberPagerState(
-        initialPage = 0, // Common symbols are always the first page, including on a fresh install.
+        // 第一页：开着是「常用」，关掉（设置里「符号键盘显示常用页」）是「最近」。
+        initialPage = 0,
         pageCount = { displayCategories.size }
     )
 

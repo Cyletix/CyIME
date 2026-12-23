@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.twotone.Dialpad
+import androidx.compose.material.icons.twotone.Category
 import androidx.compose.material.icons.twotone.FormatListNumbered
 import androidx.compose.material.icons.twotone.FormatBold
 import androidx.compose.material.icons.twotone.FormatColorFill
@@ -152,6 +153,15 @@ private fun LayoutDisplayPage(
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     SettingsItem(Icons.TwoTone.EmojiSymbols, KEY_EDITOR_TITLE, "每个键的符号和滑动动作（26 键、九键）、角标输入与反转方向、侧栏和数字行",
                         onClick = { openKeyEditor(context) }, showArrow = true)
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    // 符号键盘的「常用」页可关（#1179，默认开）：关掉后「最近」当第一页，少切一页。
+                    // 只关符号键盘的分类页：「常用符号栏」照旧编辑，重新打开开关就回到「常用」页最前面。
+                    val symbolCommonPage = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences().symbolCommonPage
+                    SettingsToggleItem(Icons.TwoTone.Category, "符号键盘显示常用页",
+                        "关掉后打开符号键盘直接在最近一页",
+                        checked = symbolCommonPage, onCheckedChange = {
+                            SettingsPreferences.setSymbolCommonPageEnabled(context, it)
+                        })
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     var punctuationCandidate by remember {
                         mutableStateOf(SettingsPreferences.isPunctuationCommitsCandidateEnabled(context))

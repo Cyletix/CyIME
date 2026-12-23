@@ -1,5 +1,8 @@
 package com.kingzcheung.xime.keyboard
 
+import com.kingzcheung.xime.data.SymbolCategory
+import com.kingzcheung.xime.data.SymbolData
+
 /** Two fixed slots: symbols at the left edge, numbers immediately beside them. */
 enum class KeyboardInputPage { TEXT, SYMBOLS, NUMBERS }
 
@@ -56,3 +59,23 @@ fun commonSymbolsFor(textLabel: String): List<String> = when (textLabel) {
         "—", "·", "@", "#", "￥", "%", "&", "*", "+", "-", "=", "/", "\\",
         "℃", "°", "×", "÷", "±", "≈", "≠", "‰", "√", "※", "→", "←", "☆", "★", "♡", "✓")
 }
+
+/**
+ * 符号键盘底栏的分类页列表：先「常用」再「最近」，后面接 [SymbolData.categories] 的固定分类。
+ * 「常用」= 自己填的常用符号栏（[ownCommon]，最前面）+ 自带的常用符号；可以在设置里关掉（#1179，默认开），
+ * 关掉后「最近」当第一页。日文键盘「中」页改叫「全」。从 SymbolKeyboardLayout 抽出来便于单测。
+ */
+fun symbolDisplayCategories(
+    showCommon: Boolean,
+    ownCommon: List<String>,
+    textLabel: String,
+    recentSymbols: List<String>,
+    japanese: Boolean,
+): List<SymbolCategory> =
+    (if (showCommon) listOf(SymbolCategory(name = "常用", id = "common",
+        symbols = ownCommon + commonSymbolsFor(textLabel).filterNot { it in ownCommon })) else emptyList()) +
+        listOf(SymbolCategory(name = "最近", id = "recentSymbols", symbols = recentSymbols)) +
+        SymbolData.categories.map { category ->
+            if (japanese && category.id == "punctuationSymbols") category.copy(name = "全")
+            else category
+        }

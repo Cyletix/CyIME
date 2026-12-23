@@ -163,6 +163,58 @@ class SymbolNavigationTest {
 
     @Test fun commonSymbolPortraitKeepsReturnLeftAndEnterRight() = assertCommonSymbolNavigation(false)
 
+    /** 「常用」页可在设置里关掉（#1179）：关掉后没有「常用」tab，「最近」当第一页，固定分类照旧。 */
+    @Test fun commonCategoryCanBeTurnedOffAndRecentBecomesTheFirstPage() {
+        rule.setContent {
+            CompositionLocalProvider(
+                com.kingzcheung.xime.ui.keyboard.LocalKeyboardInputPreferences provides
+                    com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences(symbolCommonPage = false)) {
+                MaterialTheme {
+                    SymbolKeyboardLayout(onSelect = {}, onBack = {}, onNumber = {},
+                        backgroundColor = Color.Black, textColor = Color.White,
+                        accentColor = Color.Blue, keyBgColor = Color.Gray, modifier = Modifier.size(360.dp, 240.dp))
+                }
+            }
+        }
+        rule.onNodeWithTag("symbol-category:common", true).assertDoesNotExist()
+        rule.onNodeWithTag("symbol-category:recentSymbols", true).assertIsSelected()
+        rule.onNodeWithTag("symbol-category:punctuationSymbols", true).assertExists()
+    }
+
+    /** 设置里拨「符号键盘显示常用页」不用重开面板：开着的那块立刻少一页，拨回来又长出来。 */
+    @Test fun commonPageFollowsTheSettingsToggleWithoutClosingThePanel() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        // 拨开关只动测试自己的设置，不碰这台设备上真的设置（同 TabletSplitResizeTest）。
+        val context = object : android.content.ContextWrapper(app) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences("symbol_common_page_test_$name", mode)
+        }
+        com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context).edit().clear().commit()
+        com.kingzcheung.xime.settings.KeysConfigHelper.loadConfig(app)
+        val vm = com.kingzcheung.xime.viewmodel.KeyboardViewModel(app)
+        vm.setKeyboardState(com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState.Chinese)
+        rule.setContent {
+            CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalContext provides context,
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f)) {
+                MaterialTheme {
+                    com.kingzcheung.xime.ui.keyboard.KeyboardView(vm,
+                        com.kingzcheung.xime.viewmodel.KeyboardUiState(currentSchemaId = "luna_pinyin"),
+                        com.kingzcheung.xime.ui.keyboard.KeyboardCallbacks(
+                            onKeyPress = { _, _ -> }, onCandidateSelect = {}),
+                        modifier = Modifier.size(360.dp, 240.dp))
+                }
+            }
+        }
+        rule.runOnIdle { vm.pushOverlay(com.kingzcheung.xime.keyboard.OverlayRoute.Symbol) }
+        rule.onNodeWithTag("symbol-category:common", true).assertIsDisplayed()
+        rule.runOnIdle { com.kingzcheung.xime.settings.SettingsPreferences.setSymbolCommonPageEnabled(context, false) }
+        rule.onNodeWithTag("symbol-category:common", true).assertDoesNotExist()
+        rule.onNodeWithTag("symbol-category:recentSymbols", true).assertIsSelected()
+        rule.runOnIdle { com.kingzcheung.xime.settings.SettingsPreferences.setSymbolCommonPageEnabled(context, true) }
+        rule.onNodeWithTag("symbol-category:common", true).assertIsDisplayed()
+    }
+
     @Test fun symbolModeKeysKeepStandardQwertyBoundsAfterSwitching() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
         com.kingzcheung.xime.settings.KeysConfigHelper.loadConfig(app)

@@ -89,6 +89,17 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_SYMBOL_RETURN_AFTER_PICK, enabled).apply()
     }
 
+    /**
+     * 符号键盘显示「常用」分类页；默认开 = 原来的样子。关掉后「最近」当第一页（#1179、#853、#83：
+     * 好几位要少切一页）。只管符号键盘的分类页，「常用符号栏」照旧编辑，重新打开开关就回到「常用」页最前面。
+     */
+    const val KEY_SYMBOL_COMMON_PAGE = "symbol_common_page"
+    fun isSymbolCommonPageEnabled(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_SYMBOL_COMMON_PAGE, true)
+    fun setSymbolCommonPageEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_SYMBOL_COMMON_PAGE, enabled).apply()
+    }
+
     const val KEY_EMOJI_RETURN_AFTER_PICK = "emoji_return_after_pick"
     fun isEmojiReturnAfterPickEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_EMOJI_RETURN_AFTER_PICK, false)
