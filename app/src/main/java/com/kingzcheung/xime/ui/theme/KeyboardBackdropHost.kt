@@ -134,8 +134,10 @@ internal fun KeyboardBackdropHost(
     backdropHeight: Dp,
     modifier: Modifier = Modifier,
     clipboardInMotion: Boolean = false,
-    /** 「柔化顶部边缘」生效时固定卡片上沿在窗口里的 y，见 [GlassTopFeatherSource]。 */
+    /** 「柔化顶部边缘」生效时固定卡片上沿的 y，见 [GlassTopFeatherSource]。 */
     topFeather: androidx.compose.runtime.State<Float?>? = null,
+    /** True when [topFeather] is already measured in this ComposeView's root coordinates. */
+    topFeatherInRoot: Boolean = false,
     fixedCard: androidx.compose.runtime.State<androidx.compose.ui.geometry.Rect?>? = null,
     /** True when [fixedCard] is already measured in this ComposeView's root coordinates. */
     fixedCardInRoot: Boolean = false,
@@ -226,8 +228,9 @@ internal fun KeyboardBackdropHost(
     } else Modifier
 
     val featherHeightPx = with(density) { GLASS_TOP_FEATHER_HEIGHT.roundToPx().toFloat() }
-    val feather = remember(windowRoot, topFeather, featherHeightPx) {
-        topFeather?.let { GlassTopFeatherSource(windowRoot, it, featherHeightPx) }
+    val featherRoot = if (topFeatherInRoot) composeView else null
+    val feather = remember(windowRoot, topFeather, featherHeightPx, featherRoot) {
+        topFeather?.let { GlassTopFeatherSource(windowRoot, it, featherHeightPx, featherRoot) }
     }
     Box(modifier.then(positionModifier)) {
         CompositionLocalProvider(LocalSharedKeyboardBackdrop provides backdrop,

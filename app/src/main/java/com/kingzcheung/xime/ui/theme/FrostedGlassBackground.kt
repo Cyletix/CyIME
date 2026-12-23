@@ -133,8 +133,9 @@ internal fun Modifier.frostedGlassBackground(
             if (origin != nextOrigin) origin = nextOrigin
             report(surfaceKey, nextOrigin.y)
         }.then(motionRedrawIsolation(shared.motion.takeIf { imageSlot == null })).drawWithContent {
-            val windowY = if (useRoot) view.liveWindowPosition(origin, windowLoc).y else origin.y
-            if (shared.opacity > 0f) drawUnderTopFeather(feather?.top?.value?.minus(windowY), feather?.heightPx ?: 0f) {
+            val featherTop = if (useRoot) feather?.localTop(view, origin.y, windowLoc)
+                else feather?.top?.value?.minus(origin.y)
+            if (shared.opacity > 0f) drawUnderTopFeather(featherTop, feather?.heightPx ?: 0f) {
                 val activeFrame = shared.currentFrame
                 val image = shared.image?.takeIf { activeFrame.size.width > 0 && activeFrame.size.height > 0 }
                 if (image == null) drawRect(shared.fallback, alpha = shared.opacity)
@@ -194,8 +195,7 @@ internal fun Modifier.frostedGlassBackground(
         // The cached theme bitmap is opaque. Draw exactly one source with material alpha,
         // or its fallback while loading; labels and keycaps remain outside this operation.
         val opacity = normalized.backgroundOpacity
-        val featherWindowY = if (feather == null) 0f else view.liveWindowPosition(Offset(0f, featherRootY), featherLoc).y
-        if (opacity > 0f) drawUnderTopFeather(feather?.top?.value?.minus(featherWindowY), feather?.heightPx ?: 0f) {
+        if (opacity > 0f) drawUnderTopFeather(feather?.localTop(view, featherRootY, featherLoc), feather?.heightPx ?: 0f) {
             val image = blurredImage
             val layer = pixels.layer(IntSize(size.width.roundToInt(), size.height.roundToInt()))
             if (gif != null) { if (imageSlot == null) drawGif(size.width, size.height) }

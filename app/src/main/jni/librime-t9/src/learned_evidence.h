@@ -139,6 +139,12 @@ inline double LearnedBonus(double dictionary_weight, double learned_weight) {
   return std::isfinite(learned_weight) ? std::max(0.0, learned_weight - base) : 0.0;
 }
 
+// Whether the dictionary itself has a learned word, at a weight a bonus is measured from (above an unknown word's):
+// what is left of its sentence weight without what the picks added. False where no evidence was worked out for it.
+inline bool DictionaryKnows(double evidence, double sentence_weight, double evidence_bonus) {
+  return evidence > 0 && sentence_weight - evidence_bonus > kUnknownWordWeight + 1e-9;
+}
+
 // 3. above: `bonus` is LearnedBonus of a word whose picks came to `user` = evidence / prior_commits (a probability),
 // `model_weight` the scorer's own ln P of the text (not finite: it has none). The bonus measured from the likelier of
 // the two estimates; never above `bonus`, never below 0.

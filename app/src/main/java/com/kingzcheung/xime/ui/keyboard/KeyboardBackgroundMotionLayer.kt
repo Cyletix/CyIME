@@ -28,8 +28,8 @@ import com.kingzcheung.xime.ui.theme.BackgroundImageSlot
 import com.kingzcheung.xime.ui.theme.BackgroundMotionPath
 import com.kingzcheung.xime.ui.theme.KeyboardBackgroundMotion
 import com.kingzcheung.xime.ui.theme.LocalGlassTopFeather
-import com.kingzcheung.xime.ui.theme.drawUnderTopFeather
 import com.kingzcheung.xime.ui.theme.liveWindowPosition
+import com.kingzcheung.xime.ui.theme.maskTopFeather
 
 /**
  * 动态背景时键盘本体的背景图：放在键盘内容最底下的一层，图由 [slot] 提供（keyboardBackground 在原来的位置不再画图）。
@@ -52,17 +52,22 @@ internal fun BoxScope.KeyboardBackgroundMotionLayer(
     val feather = LocalGlassTopFeather.current?.takeIf { glass && it.windowRoot === root }
     val windowLoc = remember { IntArray(2) }
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    val featherActive = feather?.top?.value != null
     Box(
         Modifier.matchParentSize()
             .bleedBottomOut(bleedPx)
             .onGloballyPositioned { rootOrigin = it.positionInRoot() }
             .clipToBounds()
+            .graphicsLayer {
+                compositingStrategy = if (featherActive) androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                    else androidx.compose.ui.graphics.CompositingStrategy.Auto
+            }
             .drawWithContent {
-                val origin = view.liveWindowPosition(rootOrigin, windowLoc)
-                val featherTop = feather?.top?.value?.minus(origin.y)
-                if (featherTop == null) drawContent()
-                else drawUnderTopFeather(featherTop, feather.heightPx) { this@drawWithContent.drawContent() }
+                drawContent()
+                val featherTop = feather?.localTop(view, rootOrigin.y, windowLoc)
+                if (featherTop != null) maskTopFeather(featherTop, feather.heightPx)
                 // 与 splitGapCutout 一样清掉中缝；那边清的是图层下面的底色，这里清图层画上来的图。
+                val origin = view.liveWindowPosition(rootOrigin, windowLoc)
                 splitGap?.cutout(origin.y + size.height)?.let { cutout ->
                     cutout.translate(Offset(-origin.x, -origin.y))
                     drawPath(cutout, Color.Transparent, blendMode = BlendMode.Clear)

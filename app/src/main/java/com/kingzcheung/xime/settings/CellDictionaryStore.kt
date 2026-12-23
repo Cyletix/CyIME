@@ -33,6 +33,8 @@ data class InstalledCellDictionary(
     val builtinVersion: Int = 0,
     /** 是否来自在线整表更新；启动同步 APK 自带词库时，不把更高版本的在线整表降回旧版。 */
     val builtinOnline: Boolean = false,
+    /** 中英混合词（如 U盘\tupan、B站\tbzhan），写入中文方案的混输词表（CellDictionaryEnglish）。 */
+    val mixed: Int = 0,
 )
 
 @Serializable
@@ -58,8 +60,8 @@ data class CellDictionaryState(
 /** Downloaded data stays outside Rime until explicitly applied. Never edits learned user dictionaries. */
 class CellDictionaryStore(val directory: File) {
     companion object {
-        // v3 restores Frost Fcitx5 frequencies and readings previously lost to scientific notation.
-        private const val WEIGHT_FORMAT = 3
+        // v4 adds Rime userdb deleted-entry filtering and mixed Latin+Han word support.
+        private const val WEIGHT_FORMAT = 4
         private val lock = Any()
         @Volatile private var englishIndex: Pair<File, List<String>>? = null
         private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
@@ -147,6 +149,16 @@ class CellDictionaryStore(val directory: File) {
     /** 笔画词库的词，一行一个；没有时不存在。应用词库时进笔画方案的 stroke_cells（[StrokeCellDictionary]）。 */
     fun strokeWordsFile(id: String): File = File(directory, dictionaryFile(id).name.removeSuffix(".dict.yaml") + ".stroke.txt")
 
+    /** 中英混合词（每行 `词<TAB>编码<TAB>权重`）；没有时不存在。 */
+    fun mixedWordsFile(id: String): File = File(directory, dictionaryFile(id).name.removeSuffix(".dict.yaml") + ".mixed.txt")
+
+    fun mixedWords(id: String): List<DictEntry> = mixedWordsFile(id).takeIf { it.isFile }?.readLines()
+        ?.mapNotNull { line ->
+            val cols = line.split('\t')
+            if (cols.size < 2 || cols[0].isBlank() || cols[1].isBlank()) null
+            else DictEntry(cols[0], cols[1], cols.getOrNull(2)?.toIntOrNull() ?: TxtCellDictionary.DEFAULT_WEIGHT)
+        }.orEmpty()
+
     /** 已导入的英文词；以前导入时连词频列一起存下的（`life 0`，12-19）读出时去掉（[TxtCellDictionary.withoutCountColumn]）。 */
     fun englishWords(id: String): List<String> = englishFile(id).takeIf { it.isFile }?.readLines()
         ?.filter { it.isNotBlank() }?.let(TxtCellDictionary::withoutCountColumn).orEmpty()
@@ -191,14 +203,16 @@ class CellDictionaryStore(val directory: File) {
         val parsed = when {
             offer != null || scel -> ScelDictionary.parse(bytes)
             bytes.firstOrNull { it.toInt().toChar() !in " \r\n\t" } == '{'.code.toByte() -> JsonCellDictionary.parse(bytes)
-            else -> TxtCellDictionary.parse(bytes)  // 词 拼音 / 拼音 词 / Rime .dict.yaml
+            else -> TxtCellDictionary.parse(bytes)  // 词 拼音 / 拼音 词 / Rime .dict.yaml / .userdb.txt
         }
         val entry = InstalledCellDictionary(id, offer?.name ?: parsed.name.ifBlank { "本地词库" },
             offer?.category ?: "本地导入", parsed.entries.size, parsed.skipped, offer?.sourceUrl.orEmpty(), hash,
-            parsed.english.size)
+            parsed.english.size, mixed = parsed.mixed.size)
         writeAtomic(dictionaryFile(id), ScelDictionary.toRime("cell_$id", parsed.entries))
         if (parsed.english.isEmpty()) englishFile(id).delete()
         else writeAtomic(englishFile(id), parsed.english.joinToString("\n", postfix = "\n"))
+        if (parsed.mixed.isEmpty()) mixedWordsFile(id).delete()
+        else writeAtomic(mixedWordsFile(id), parsed.mixed.joinToString("\n", postfix = "\n") { "${it.word}\t${it.code}\t${it.weight}" })
         save(old.copy(installed = old.installed.filterNot { it.id == id } + entry))
         entry
     }
@@ -262,11 +276,19 @@ class CellDictionaryStore(val directory: File) {
         read().installed.firstOrNull { it.id == id }?.let { if (reusable(it)) return it }
         val converted = File.createTempFile(".import-", ".tmp", directory)
         val strokeWords = File.createTempFile(".import-", ".tmp", directory)
+        val mixedWords = File.createTempFile(".import-", ".tmp", directory)
         try {
             val summary = converted.bufferedWriter().use { output ->
                 strokeWords.bufferedWriter().use { stroke ->
-                    output.write(ScelDictionary.rimeHeader("cell_$id"))
-                    TxtCellDictionary.read({ source.inputStream() }, { stroke.append(it).append('\n') }, annotator) { output.rimeLine(it) }
+                    mixedWords.bufferedWriter().use { mixed ->
+                        output.write(ScelDictionary.rimeHeader("cell_$id"))
+                        TxtCellDictionary.read(
+                            { source.inputStream() },
+                            { stroke.append(it).append('\n') },
+                            annotator,
+                            mixed = { mixed.append(it.word).append('\t').append(it.code).append('\t').append(it.weight.toString()).append('\n') },
+                        ) { output.rimeLine(it) }
+                    }
                 }
             }
             return synchronized(lock) {
@@ -274,14 +296,20 @@ class CellDictionaryStore(val directory: File) {
                 old.installed.firstOrNull { it.id == id }?.let { if (reusable(it)) return@synchronized it }
                 val entry = InstalledCellDictionary(id, "本地词库", "本地导入", summary.count, summary.skipped, "", hash,
                     summary.english.size, summary.stroke, summary.annotated, summary.known, annotator != null,
-                    weightsKept = true, weightFormat = WEIGHT_FORMAT)
+                    weightsKept = true, weightFormat = WEIGHT_FORMAT, mixed = summary.mixed)
                 val previous = dictionaryFile(id)
+                val prevMixed = mixedWordsFile(id)
+                val mixedChanged = if (summary.mixed == 0) prevMixed.isFile
+                    else (!prevMixed.isFile || prevMixed.length() != mixedWords.length() || !sameBytes(prevMixed, mixedWords))
                 val reimportPending = old.reimportPending || (id in old.applied &&
-                    (!previous.isFile || previous.length() != converted.length() || !sameBytes(previous, converted)))
+                    (!previous.isFile || previous.length() != converted.length() || !sameBytes(previous, converted) || mixedChanged))
                 Files.move(converted.toPath(), dictionaryFile(id).toPath(), StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE)
                 if (summary.stroke == 0) strokeWordsFile(id).delete()
                 else Files.move(strokeWords.toPath(), strokeWordsFile(id).toPath(), StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE)
+                if (summary.mixed == 0) mixedWordsFile(id).delete()
+                else Files.move(mixedWords.toPath(), mixedWordsFile(id).toPath(), StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE)
                 if (summary.english.isEmpty()) englishFile(id).delete()
                 else writeAtomic(englishFile(id), summary.english.joinToString("\n", postfix = "\n"))
@@ -289,7 +317,7 @@ class CellDictionaryStore(val directory: File) {
                     reimportPending = reimportPending))
                 entry
             }
-        } finally { converted.delete(); strokeWords.delete() }
+        } finally { converted.delete(); strokeWords.delete(); mixedWords.delete() }
     }
 
     /**
@@ -413,6 +441,7 @@ class CellDictionaryStore(val directory: File) {
         dictionaryFile(id).delete()
         englishFile(id).delete()
         strokeWordsFile(id).delete()
+        mixedWordsFile(id).delete()
         save(old.copy(installed = old.installed.filterNot { it.id == id }, selected = old.selected - id))
     }
 

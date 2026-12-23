@@ -165,6 +165,21 @@ class KeyboardViewModel(application: Application) : AndroidViewModel(application
 
     private val shiftState = KeyboardShiftState()
     val shiftMode: StateFlow<ShiftMode> = shiftState.mode
+    val autoCaps: StateFlow<Boolean> = shiftState.autoCaps
+    val isAutoCapsSuppressed: Boolean get() = shiftState.isAutoCapsSuppressed
+    internal var onAutoCapsRefreshRequested: (() -> Unit)? = null
+
+    fun setAutoCaps(active: Boolean) {
+        shiftState.setAutoCaps(active)
+    }
+
+    fun clearAutoCapsSuppression() {
+        shiftState.clearAutoCapsSuppression()
+    }
+
+    fun requestAutoCapsRefresh() {
+        onAutoCapsRefreshRequested?.invoke()
+    }
 
     private val _keyboardState = MutableStateFlow<KeyboardLayoutState>(KeyboardLayoutState.Chinese)
     val keyboardState: StateFlow<KeyboardLayoutState> = _keyboardState.asStateFlow()

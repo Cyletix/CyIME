@@ -347,6 +347,8 @@ fun KeyboardLayout(
     }
     val dragSpace = LocalKeyDragSpace.current
     val shiftMode by viewModel.shiftMode.collectAsStateWithLifecycle()
+    val autoCaps by viewModel.autoCaps.collectAsStateWithLifecycle()
+    val visualShiftMode = com.kingzcheung.xime.viewmodel.visualShiftMode(shiftMode, autoCaps)
     // 14 键按住 Shift 拖动时，双字母键拆回单字母键，键帽显示手指实际停的那个字母；松开 Shift 恢复（用户 10-21）。
     // 按住符号键当 Ctrl 时同样拆开，每个字母各显示自己的快捷键（用户 10-24）；和键面一起等按满时限或拖出才拆，点一下开符号不闪（10-31）。
     // Shift 亮着（单次、锁定、按住）时也拆开：大写只能是一个确定的字母，点哪个出哪个，bn 不再只出 B（10-27）。
@@ -386,7 +388,7 @@ fun KeyboardLayout(
     // 「右半边也放 G 键」只在 26 键分体时生效；14 键、注音、蜂窝和不分体的键盘不受影响。
     val splitRightG = splitKeyboard && !fourteenKey && !zhuyin && !honeycomb &&
         LocalKeyboardInputPreferences.current.splitRightG
-    val isShifted = shiftMode.isShifted
+    val isShifted = visualShiftMode.isShifted
 
     val context = LocalContext.current
     val kbColors = KeysConfigHelper.getKeyboardColors()
@@ -604,6 +606,7 @@ fun KeyboardLayout(
             heldPreview?.let { callbacks.onGlidePreviewFinish?.invoke(it, false) }; return@trace
         }
         val shift = viewModel.shiftMode.value
+        val suppressAutoCap = viewModel.isAutoCapsSuppressed
         // 中文：双拼按当前方案换码，全拼为空。
         val doublePinyin = chineseGlideEncoding?.doublePinyin
         val chinese = chineseGlide
@@ -641,6 +644,9 @@ fun KeyboardLayout(
                     kotlinx.coroutines.withContext(inputContext) { onKeyPress(value) }
                 }
                 return@launch
+            }
+            if (!chinese && suppressAutoCap && !shift.isShifted) {
+                com.kingzcheung.xime.service.ExplicitLowercase.markWord()
             }
             viewModel.onCharacterTyped()
             if (chinese) {
@@ -912,7 +918,7 @@ fun KeyboardLayout(
                                 ) {
                                     ShiftCapsKeyButton(
                                         viewModel = viewModel,
-                                        shiftMode = shiftMode,
+                                        shiftMode = visualShiftMode,
                                         onKeyPress = onKeyPress,
                                         onKeyPressDown = onKeyPressDown,
                                         backgroundColor = specialKeyBackgroundColor,
@@ -1182,7 +1188,7 @@ fun KeyboardLayout(
                             ) {
                             ShiftCapsKeyButton(
                                 viewModel = viewModel,
-                                shiftMode = shiftMode,
+                                shiftMode = visualShiftMode,
                                 onKeyPress = onKeyPress,
                                 onKeyPressDown = onKeyPressDown,
                                 backgroundColor = specialKeyBackgroundColor,

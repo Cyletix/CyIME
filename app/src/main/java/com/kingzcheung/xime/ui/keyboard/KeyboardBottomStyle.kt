@@ -34,6 +34,26 @@ internal fun rememberFloatingGeometryLocked(): Boolean =
     rememberBooleanChoice(SettingsPreferences.KEY_FLOATING_GEOMETRY_LOCKED, SettingsPreferences::floatingGeometryLocked)
 
 @Composable
+internal fun rememberJapaneseDirectKana(): Boolean =
+    rememberBooleanChoice(SettingsPreferences.KEY_JAPANESE_DIRECT_KANA, SettingsPreferences::isJapaneseDirectKanaEnabled)
+
+@Composable
+internal fun rememberJapaneseDirectKanaKatakana(): Boolean =
+    rememberBooleanChoice(SettingsPreferences.KEY_JAPANESE_DIRECT_KANA_KATAKANA, SettingsPreferences::isJapaneseDirectKanaKatakana)
+
+@Composable
+internal fun rememberJapaneseHwKeepInk(): Boolean =
+    rememberBooleanChoice(SettingsPreferences.KEY_JAPANESE_HW_KEEP_INK, SettingsPreferences::isJapaneseHandwritingKeepInkEnabled)
+
+@Composable
+internal fun rememberJapaneseHwReadings(): Boolean =
+    rememberBooleanChoice(SettingsPreferences.KEY_JAPANESE_HW_READINGS, SettingsPreferences::isJapaneseHandwritingReadingsEnabled)
+
+@Composable
+internal fun rememberJapaneseCandidateReadings(): Boolean =
+    rememberBooleanChoice(SettingsPreferences.KEY_JAPANESE_CANDIDATE_READINGS, SettingsPreferences::isJapaneseCandidateReadingsEnabled)
+
+@Composable
 private fun rememberBooleanChoice(prefKey: String, read: (android.content.Context) -> Boolean): Boolean {
     val context = LocalContext.current
     var value by remember(context, prefKey) { mutableStateOf(read(context)) }

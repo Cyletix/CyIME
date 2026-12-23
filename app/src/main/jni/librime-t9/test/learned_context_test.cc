@@ -311,6 +311,70 @@ TEST(LearnedContext, AHabitHoldsAgainstOnePick) {
   EXPECT_EQ(LearnedContext::Leads(learned.At("人生的"), words, shares), 0u);
 }
 
+// A sentence that leads may hold the word inside a phrase (这个世界 is one dictionary word) where another has the
+// characters before it and a word (这个, 师姐). Picked that way, the choice is recorded under the phrase, at the
+// place before the phrase: it is the same choice as 世界 after 这个 (t9_sentence_rescore.cc), so a choice made in
+// sentences cut one way is made back by sentences cut the other way (2026-12-23).
+TEST(LearnedContext, APhraseWithTheCharactersBeforeIsTheSameChoice) {
+  using cyime::LearnedContext;
+  const std::vector<double> shares = {0.7, 0.3};  // 世界, 师姐
+  const auto leads = [&](const LearnedContext& learned, const std::string& before) {
+    const auto where = learned.At(before);
+    std::vector<double> one, two;
+    for (const std::string word : {"世界", "师姐"}) {
+      const double phrase = learned.TypedAnywhere("这个" + word);
+      one.push_back(LearnedContext::Amount(where.one, word) + learned.TypedAnywhere("个" + word) + phrase);
+      two.push_back(LearnedContext::Amount(where.two, word) + phrase);
+    }
+    return LearnedContext::Leads(one, two, shares);
+  };
+  LearnedContext learned;
+  EXPECT_EQ(leads(learned, "我们没有这个"), 0u);
+  EXPECT_EQ(learned.TypedAnywhere("这个世界"), 0.0);
+  learned.Add("你有这个", "师姐", 1.0, 1);
+  EXPECT_EQ(leads(learned, "我们没有这个"), 1u) << "picked after the same two characters";
+  learned.Add("我们没有", "这个世界", 1.0, 2);
+  EXPECT_EQ(learned.TypedAnywhere("这个世界"), 1.0) << "once, not once a level";
+  EXPECT_EQ(leads(learned, "他们有这个"), 0u) << "one pick back, as a phrase, after other characters";
+  // Twice one way: once back is not enough, twice is.
+  LearnedContext twice;
+  twice.Add("你有这个", "师姐", 1.0, 1);
+  twice.Add("他有这个", "师姐", 1.0, 2);
+  twice.Add("我们没有", "这个世界", 1.0, 3);
+  EXPECT_EQ(leads(twice, "大家都爱这个"), 1u);
+  twice.Add("他们有", "这个世界", 1.0, 4);
+  EXPECT_EQ(leads(twice, "大家都爱这个"), 0u);
+  // The amounts given are the amounts read: the same answer as by the places.
+  const std::vector<std::string> words = {"意义", "异议"};
+  LearnedContext plain;
+  plain.Add("他没有", "异议", 1.0, 1);
+  const auto where = plain.At("大家都没有");
+  const std::vector<double> menu = {0.7, 0.3};
+  const std::vector<double> one = {LearnedContext::Amount(where.one, "意义"), LearnedContext::Amount(where.one, "异议")};
+  const std::vector<double> two = {LearnedContext::Amount(where.two, "意义"), LearnedContext::Amount(where.two, "异议")};
+  EXPECT_EQ(LearnedContext::Leads(where, words, menu), 1u);
+  EXPECT_EQ(LearnedContext::Leads(one, two, menu), 1u);
+  EXPECT_EQ(LearnedContext::Amount(nullptr, "意义"), 0.0);
+}
+
+// A first candidate taken after a part of the sentence was picked is a pick by hand when the sentence that led for
+// all the letters had other characters there (2026-12-23).
+TEST(LearnedContext, AFirstCandidateAfterAPickIsByHandWhenTheSentenceHadOtherCharacters) {
+  EXPECT_TRUE(cyime::ChangedFromOffered("他有这个权利", "他有这个", "权力"));
+  EXPECT_FALSE(cyime::ChangedFromOffered("他有这个权利", "他有这个", "权利")) << "what the sentence had: as offered";
+  EXPECT_FALSE(cyime::ChangedFromOffered("他有这个权利", "他有", "这个"));
+  EXPECT_TRUE(cyime::ChangedFromOffered("他有这个权利", "他有", "着个"));
+  EXPECT_FALSE(cyime::ChangedFromOffered("他有这个权利", "", "他有这个权利"));
+  EXPECT_TRUE(cyime::ChangedFromOffered("他有这个权利", "", "她"));
+  // The sentence offered ends before this text (letters typed after it led): nothing is known, as offered.
+  EXPECT_FALSE(cyime::ChangedFromOffered("他有这个", "他有这个", "权力"));
+  EXPECT_FALSE(cyime::ChangedFromOffered("他有这个权", "他有这个", "权力"));
+  EXPECT_FALSE(cyime::ChangedFromOffered("", "", "权力"));
+  // Letters and characters outside the BMP count as one character each.
+  EXPECT_TRUE(cyime::ChangedFromOffered("用iPhone拍照", "用iPhone", "排着"));
+  EXPECT_FALSE(cyime::ChangedFromOffered("\xF0\xA0\x80\x80有权利", "\xF0\xA0\x80\x80有", "权利"));
+}
+
 TEST(LearnedContext, TheMenuCountsOnlyTheWordsOffered) {
   using cyime::LearnedContext;
   const std::vector<std::string> words = {"意义", "异议"};
@@ -440,5 +504,25 @@ TEST(LearnedContext, WhatWasTypedBeforeOpensHalfThePlacesAtMost) {
   EXPECT_NE(entry.find("if (!cyime::ContextBrings(*places, before)) continue;"), std::string::npos);
   EXPECT_NE(entry.find("times * cyime::kAccepted);"), std::string::npos);
   EXPECT_NE(entry.find("Java_com_kingzcheung_xime_rime_RimeEngine_nativeLearnContext"), std::string::npos);
+}
+// Both ways of typing ask whether a first candidate changed what the sentence offered (ChangedFromOffered): the
+// letter layouts at the commit, nine keys at both places that keep a picked part.
+TEST(LearnedContext, BothWaysOfTypingAskWhatTheSentenceOffered) {
+  const std::string jni = std::string(CYIME_RIME_PATCH).substr(0, std::string(CYIME_RIME_PATCH).rfind("/cmake/"));
+  const std::string patch = ReadAll(CYIME_RIME_PATCH);
+  ASSERT_FALSE(patch.empty());
+  EXPECT_NE(patch.find("queue_by_hand_.push_back(seg.selected_index > 0 || ChangedWhatWasOffered(seg, phrase->text()));"),
+            std::string::npos);
+  EXPECT_NE(patch.find("return found && cyime::ChangedFromOffered(offered, taken, text);"), std::string::npos);
+  const std::string nine = ReadAll(jni + "/librime-t9/src/t9_processor.cc");
+  ASSERT_FALSE(nine.empty());
+  EXPECT_NE(nine.find("captured->by_hand = cyime::ChangedFromOffered(captures[first].led, taken, captured->text);"),
+            std::string::npos);
+  const std::string kept = "MarkChangedFromOffered(&captured);\n    undo_model_.PushCommitCapture(captured);";
+  size_t places = 0;
+  for (size_t at = nine.find(kept); at != std::string::npos; at = nine.find(kept, at + 1)) ++places;
+  EXPECT_EQ(places, 2u);
+  EXPECT_EQ(nine.find("\n    undo_model_.PushCommitCapture(captured);"), nine.find(kept) + kept.find("\n    undo_model_"))
+      << "no place keeps a picked part without asking";
 }
 #endif  // CYIME_RIME_PATCH

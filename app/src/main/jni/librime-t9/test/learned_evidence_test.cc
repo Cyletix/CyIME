@@ -22,6 +22,16 @@ const double kPrior = 3000, kCodePrior = 10;
 const double kNone = -std::numeric_limits<double>::infinity();
 }
 
+// Whether the dictionary itself has a learned word is read from what is left of its sentence weight without the picks.
+TEST(LearnedEvidence, DictionaryKnowsAWordAboveTheUnknownWeight) {
+  const double weight = -6.2, learned = LearnedWeight(weight, 3.0, kPrior), bonus = LearnedBonus(weight, learned);
+  EXPECT_TRUE(cyime::DictionaryKnows(3.0, learned, bonus));
+  // A word only the user dictionary has is weighed from an unknown word's weight: nothing is left above it.
+  const double made = LearnedWeight(kNone, 3.0, kPrior);
+  EXPECT_FALSE(cyime::DictionaryKnows(3.0, made, LearnedBonus(kNone, made)));
+  EXPECT_FALSE(cyime::DictionaryKnows(0.0, weight, 0.0)) << "no evidence was worked out for it";
+}
+
 // Learning adds: a learned word is never below the same dictionary word, on either scale.
 TEST(LearnedEvidence, NeverBelowTheDictionaryWord) {
   for (double weight : {-0.34, -2.07, -5.0, -9.0, -13.0})
