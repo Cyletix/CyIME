@@ -35,18 +35,32 @@ namespace cyime {
 constexpr double kPronounPull = 3.0;
 constexpr double kPronounHalfMinutes = 10.0;  // the talk may have moved on: half as much after this long
 
-// The first or the last 他/她/它 of `text` that stands for somebody or something (not in 其他, 其它, 吉他), or "".
-inline std::string PronounIn(const std::string& text, bool first) {
-  std::string found;
+// Where the first or the last 他/她/它 of `text` begins that stands for somebody or something (not in 其他, 其它, 吉他);
+// std::string::npos for none. Each is three bytes.
+inline size_t PronounAt(const std::string& text, bool first) {
+  size_t found = std::string::npos;
   for (size_t at = 0; at + 3 <= text.size(); ++at) {
     const unsigned char lead = static_cast<unsigned char>(text[at]);
     if (lead != 0xE4 && lead != 0xE5) continue;
     if (text.compare(at, 3, "他") != 0 && text.compare(at, 3, "她") != 0 && text.compare(at, 3, "它") != 0) continue;
     if (at >= 3 && (text.compare(at - 3, 3, "其") == 0 || text.compare(at - 3, 3, "吉") == 0)) continue;
-    found = text.substr(at, 3);
+    found = at;
     if (first) break;
   }
   return found;
+}
+
+// That one, or "".
+inline std::string PronounIn(const std::string& text, bool first) {
+  const size_t at = PronounAt(text, first);
+  return at == std::string::npos ? std::string() : text.substr(at, 3);
+}
+
+// `text` with its first 他/她/它 as in `other`: what is left to compare of the two when that choice was made elsewhere.
+inline std::string PronounAsIn(std::string text, const std::string& other) {
+  const size_t at = PronounAt(text, true), its = PronounAt(other, true);
+  if (at != std::string::npos && its != std::string::npos) text.replace(at, 3, other, its, 3);
+  return text;
 }
 
 // Lowers the scores of the sentences that turn to another one than `last` ("": not known), typed `minutes` ago. `before`:

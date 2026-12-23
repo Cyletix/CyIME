@@ -1,6 +1,7 @@
 // 中英混输: see mixed_input.h.
 #include "mixed_input.h"
 #include "exact_letter_mask.h"
+#include "recent_pronoun.h"
 
 #include <algorithm>
 #include <array>
@@ -1172,7 +1173,9 @@ class MixedOrder : public Filter {
       } else {
         const auto first_wholes = ExtractWholeSpans(model_.get(), first);
         std::vector<Token> first_tokens;
-        Tokenize(model_.get(), first->text(), &first_tokens, &first_wholes);
+        // 她 where the sentence model goes on about her, although the word model finds 他 likelier: that is no reason for a
+        // sentence with letters in it (他性欲you before 她性欲有, 2026-12-23).
+        Tokenize(model_.get(), cyime::PronounAsIn(first->text(), mixed->text()), &first_tokens, &first_wholes);
         ChainState first_state;
         Extend(model_.get(), first_tokens, &first_state);
         gap = mixed->score() - first_state.score;

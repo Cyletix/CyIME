@@ -22,6 +22,12 @@ TEST(RecentPronoun, FindsTheOneThatStandsForSomebody) {
   EXPECT_EQ(PronounIn("\xE5\xA5", false), "") << "half a character";
 }
 
+TEST(RecentPronoun, AsInAnotherText) {
+  EXPECT_EQ(cyime::PronounAsIn("其他人等她给他", "他用iPhone"), "其他人等他给他");
+  EXPECT_EQ(cyime::PronounAsIn("她来了", "没有"), "她来了");
+  EXPECT_EQ(cyime::PronounAsIn("没有", "她来了"), "没有");
+}
+
 TEST(RecentPronoun, TheSentenceThatTurnsToAnotherOneLoses) {
   RecentPronoun recent;
   const std::vector<std::string> texts{"他明天来吗", "她明天来吗", "它明天来吗", "踏明天来吗"};
