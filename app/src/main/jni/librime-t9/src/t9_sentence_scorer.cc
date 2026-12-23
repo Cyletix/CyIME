@@ -1,5 +1,6 @@
 #ifndef T9_ALGO_ONLY_BUILD
 #include "t9_sentence_scorer.h"
+#include "sentence_context.h"
 #include "t9_ngram_model.h"
 #include "t9_rerank_model.h"
 #include <rime/resource.h>
@@ -31,8 +32,6 @@
 namespace rime {
 namespace {
 
-bool IsHanCode(uint32_t c) { return (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007; }
-
 #if defined(CYIME_T9_WORK_COUNTERS)
 // Host comparisons only: CYIME_CONTEXT_MODE=stop reads the context as before 2026-12-23.
 bool ContextStopsAtPunctuation() {
@@ -57,25 +56,10 @@ size_t PreviousMessageChars() { return 32; }
 // full pinyin 5111 → 5167, Xiaohe 5112 → 5168. Nine keys keep the old rule (T9TrailingHanContext at the caller):
 // with the 17 MB model they lost 4604 → 4545.
 std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars = 16) {
-  if (raw.empty()) return {};
-  const std::string text = (raw[0] == '\x1e') ? raw.substr(1) : raw;
-  const bool stop = ContextStopsAtPunctuation();
   // The previous message of an empty box (PreviousMessage.kt) is read further: dialogues of KdConv and CrossWOZ,
   // first clause of a turn, 17 MB model, nine keys right 5951 → 6023 with 16 characters of it, → 6071 with 32.
-  if (!text.empty() && text.back() == kPreviousMessageEnd) max_chars = PreviousMessageChars() + 1;
-  auto run = text.end();
-  size_t chars = 0;
-  std::string joined;
-  while (chars < max_chars && run != text.begin()) {
-    auto at = run;
-    const uint32_t c = utf8::prior(at, text.begin());
-    const bool han = IsHanCode(c);
-    if (!han && (stop || c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029)) break;
-    if (han) joined.insert(0, std::string(at, run));
-    run = at;
-    ++chars;
-  }
-  return joined;
+  if (!raw.empty() && raw.back() == kPreviousMessageEnd) max_chars = PreviousMessageChars() + 1;
+  return cyime::HanBefore(raw, max_chars, ContextStopsAtPunctuation());
 }
 
 int DebounceMs() {
@@ -578,14 +562,7 @@ std::string T9TrailingHanContext(const std::string& raw) {
   if (raw.empty()) return raw;
   // The previous message of an empty text box (the app's PreviousMessage): read as on the letter layouts.
   if (raw.back() == kPreviousMessageEnd) return PreviousMessageForNineKeys() ? raw : raw.substr(0, raw[0] == '\x1e');
-  const size_t start = raw[0] == '\x1e' ? 1 : 0;
-  auto run = raw.end();
-  while (run != raw.begin() + start) {
-    auto at = run;
-    if (!IsHanCode(utf8::prior(at, raw.begin() + start))) break;
-    run = at;
-  }
-  return raw.substr(0, start) + std::string(run, raw.end());
+  return cyime::HanRightBefore(raw);
 }
 
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
