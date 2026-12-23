@@ -1,14 +1,14 @@
 {
- "half": "tune",
+ "half": "final",
  "every": 2,
  "shards": 8,
  "list": 8,
  "cases": "context-cases.tsv",
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
    "tag": "now34",
-   "ref": "9962cd08914c31348a6ef5d60eea4f67b31a2f40",
+   "ref": "e4d34af9438ad6091ad1279f63a7ce755d4256f2",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
@@ -21,36 +21,12 @@
    }
   },
   {
-   "tag": "all34",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_CONTEXT_HOPE": "1000"
-   }
-  },
-  {
    "tag": "now17",
-   "ref": "9962cd08914c31348a6ef5d60eea4f67b31a2f40"
+   "ref": "e4d34af9438ad6091ad1279f63a7ce755d4256f2"
   },
   {
    "tag": "new17",
    "ref": "HEAD"
-  },
-  {
-   "tag": "half17",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_CONTEXT_SHARE": "0.5"
-   }
-  },
-  {
-   "tag": "third17",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_CONTEXT_SHARE": "0.3"
-   }
   }
  ]
 }
