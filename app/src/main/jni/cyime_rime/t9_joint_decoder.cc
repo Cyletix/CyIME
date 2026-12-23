@@ -1323,11 +1323,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               // from the likelier of its dictionary weight and the model's own ln P of the text (LearnedTextBonus:
               // the model knows no readings, and a rare reading picked a few times gained e^4), and nothing else.
               // learned_context.h: and what the user typed after the same characters, measured from the model's
-              // probability of the word on its own, the rule of the letter layouts (Poet, T9RescoreSentences).
-              // Not from its probability here, after this line's words: the places are characters, shared by lines
-              // whose words differ, and the user's share backs off to what it is measured from, so a word the model
-              // finds unlikely after this line was lifted to about the user's share and a likely one hardly at all.
-              // One pick of 评分 after 个 made 笑一个评分是 as likely as 找一个评分是 (2026-12-23).
+              // probability of the word here, or on its own where that is likelier. The places are characters, shared
+              // by lines whose words differ, and the user's share backs off to what it is measured from: measured from
+              // the probability here alone, a word the model finds unlikely after this line was lifted to about the
+              // user's share and a likely one hardly at all. One pick of 评分 after 个 made 笑一个评分是 as likely as
+              // 找一个评分是 (2026-12-23). Measured from the word on its own everywhere, 900 sentences typed in order
+              // won 9 and lost 5.
               double typed_here = 0.0;
               if (learned_at && !typo_unconfirmed) {
                 double alone = lp;
@@ -1338,7 +1339,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                 } else if (lm.id != ::T9NgramModel::kUnseen) {
                   alone = o.t9_ngram_->LogProb(::T9NgramModel::kUnseen, lm.id);
                 }
-                typed_here = cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(alone));
+                typed_here = cyime::LearnedContext::Bonus(learned_at, entry->text, std::exp(std::max(lp, alone)));
               }
               lp += typed_here;
               placed += typed_here;
