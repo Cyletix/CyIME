@@ -1918,6 +1918,9 @@ class CandidatePolicy : public Filter {
         if (!i) return {};
         continue;
       }
+      // After a mark or a message no word of one character, the first or one further down (nine keys mix lengths): the
+      // model reads it as the end of the clause before (帮 -> 棒).
+      if (after_mark && count < 2 && i) continue;
       if (!i) {
         if (after_mark && count < 2) return {};
         characters = count;
