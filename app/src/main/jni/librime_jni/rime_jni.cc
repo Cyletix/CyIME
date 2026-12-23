@@ -323,6 +323,7 @@ public:
 
     void setIncognito(bool on) {
         incognito_ = on;
+        if (on) cyime::TypedText::Here().OtherField(true);
         if (rime && session_id_) rime->set_option(session_id_, "_cyime_incognito", on ? True : False);
     }
 
@@ -4181,6 +4182,12 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeNoteTypedText(JNIEnv* env, jobje
     if (!typed) return;
     cyime::TypedText::Here().Shown(typed);
     env->ReleaseStringUTFChars(text, typed);
+}
+
+// 键盘换到另一个输入框（可能是另一个聊天）；[forget]：换了应用，之前打的「他/她/它」不再作数（recent_pronoun.h）。
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeNoteOtherField(JNIEnv*, jobject, jboolean forget) {
+    cyime::TypedText::Here().OtherField(forget == JNI_TRUE);
 }
 
 // 读取 Rime 选项

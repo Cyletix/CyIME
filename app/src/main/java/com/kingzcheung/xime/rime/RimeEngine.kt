@@ -1412,6 +1412,14 @@ class RimeEngine {
         if (isInitialized && !learningOff) nativeNoteTypedText(text)
     }
 
+    /**
+     * 键盘换到另一个输入框。整句里「他/她/它」跟着上一次打的走（recent_pronoun.h），换了聊天就未必还在说那个人：同一个应用里
+     * 少听一半，换了应用（[forget]）不再听。
+     */
+    internal fun noteOtherField(forget: Boolean) {
+        if (isInitialized) nativeNoteOtherField(forget)
+    }
+
     /** 无痕：引擎不从上屏学习；会话重建后由原生层自动补设。 */
     fun setIncognito(on: Boolean) = locked {
         learningOff = on
@@ -2052,6 +2060,7 @@ class RimeEngine {
     private external fun nativeT9Memorize(text: String, pinyin: String): Boolean
     private external fun nativeSetIncognito(on: Boolean)
     private external fun nativeNoteTypedText(text: String)
+    private external fun nativeNoteOtherField(forget: Boolean)
     private external fun nativeT9Forget(text: String, pinyin: String): Boolean
     private external fun nativeUnlearn(rows: String): Int
     private external fun nativeLearn(rows: String): Int

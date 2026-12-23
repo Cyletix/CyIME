@@ -49,6 +49,7 @@ public final class RimeEngine {
     public native void nativeSetNeighborMap(String encoded);
     public native void nativeSetTouchCosts(String encoded);
     public native void nativeSetT9LeftContext(String text);
+    public native void nativeNoteTypedText(String text);
     public native boolean nativeProcessKey(int keycode, int mask);
     public native void nativeT9FlushRimeInput();
     public native void nativeT9ClearComposition(int mode);

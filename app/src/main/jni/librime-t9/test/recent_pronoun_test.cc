@@ -1,0 +1,62 @@
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cmath>
+#include <limits>
+#include <string>
+#include <vector>
+
+#include "recent_pronoun.h"
+
+using cyime::PronounIn;
+using cyime::RecentPronoun;
+using std::chrono::minutes;
+
+TEST(RecentPronoun, FindsTheOneThatStandsForSomebody) {
+  EXPECT_EQ(PronounIn("我和她说他来了", true), "她");
+  EXPECT_EQ(PronounIn("我和她说他来了", false), "他");
+  EXPECT_EQ(PronounIn("把它们收好，还有其他的", false), "它") << "其他 is no pronoun";
+  EXPECT_EQ(PronounIn("其它吉他", true), "");
+  EXPECT_EQ(PronounIn("", true), "");
+  EXPECT_EQ(PronounIn("abc，。", false), "");
+  EXPECT_EQ(PronounIn("\xE5\xA5", false), "") << "half a character";
+}
+
+TEST(RecentPronoun, TheSentenceThatTurnsToAnotherOneLoses) {
+  RecentPronoun recent;
+  const std::vector<std::string> texts{"他明天来吗", "她明天来吗", "它明天来吗", "踏明天来吗"};
+  const auto weighed = [&](const std::string& before, RecentPronoun::Clock::time_point now) {
+    std::vector<double> scores{-10, -11, -12, -13};
+    recent.Weigh(before, texts, &scores, now);
+    return scores;
+  };
+  const RecentPronoun::Clock::time_point t0{};
+  EXPECT_EQ(weighed("", t0), (std::vector<double>{-10, -11, -12, -13})) << "nothing typed yet";
+  recent.Typed("我刚见到她", t0);
+  recent.Typed("好的，其他的再说", t0);
+  constexpr double kPull = cyime::kPronounPull;
+  EXPECT_EQ(weighed("", t0), (std::vector<double>{-10 - kPull, -11, -12 - kPull, -13}));
+  EXPECT_NEAR(weighed("", t0 + minutes(10))[0], -10 - kPull / 2, 1e-9) << "fades";
+  EXPECT_NEAR(weighed("", t0 + minutes(600))[0], -10, 1e-9);
+  EXPECT_EQ(weighed("它坏了，", t0), (std::vector<double>{-10 - kPull, -11 - kPull, -12, -13})) << "the text before is later";
+  recent.Typed("他也来", t0);
+  EXPECT_EQ(weighed("", t0)[1], -11 - kPull) << "the last one typed counts";
+  recent.OtherField();
+  EXPECT_EQ(weighed("", t0)[1], -11 - kPull / 2) << "perhaps another chat";
+  recent.Typed("他也来", t0);
+  EXPECT_EQ(weighed("", t0)[1], -11 - kPull);
+  recent.Clear();
+  EXPECT_EQ(weighed("", t0)[0], -10);
+}
+
+TEST(RecentPronoun, LeavesWhatHasNoScore) {
+  RecentPronoun recent;
+  recent.Typed("她");
+  std::vector<double> scores{std::numeric_limits<double>::quiet_NaN(), -std::numeric_limits<double>::infinity()};
+  recent.Weigh("", {"他来了吗", "他走了吗"}, &scores);
+  EXPECT_TRUE(std::isnan(scores[0]));
+  EXPECT_TRUE(std::isinf(scores[1]));
+  std::vector<double> fewer{-1};
+  recent.Weigh("", {"他来了吗", "他走了吗"}, &fewer);
+  EXPECT_EQ(fewer, std::vector<double>{-1});
+}

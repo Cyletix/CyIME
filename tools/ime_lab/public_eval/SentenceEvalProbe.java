@@ -21,6 +21,8 @@ import java.util.List;
  * -Dkey.ms=N waits N ms per key like a typist (default 0); -Dsettle.ms caps the pause wait (default 3000).
  * A sixth CASES column (keys.py of build_context_set.py cases) is set as the text before the cursor; -Dcontext.off=true
  * types the same clauses without it. Texts separated by U+001F: -Dcontext.pick=N takes the Nth.
+ * A seventh column (build_pronoun_set.py): with -Dnote.last=true the engine is told that it was typed before the clause, as
+ * the keyboard tells it of every commit; clauses without one ("-") are left out, for nothing takes the one before back.
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
@@ -64,6 +66,10 @@ public final class SentenceEvalProbe {
         for (int n = 1; n < lines.size(); n++) {
           if ((n - 1) % count != shard || lines.get(n).isEmpty()) continue;
           String[] f = lines.get(n).split("\t", -1);
+          if (Boolean.getBoolean("note.last")) {
+            if (f.length < 7 || f[6].equals("-")) continue;
+            e.nativeNoteTypedText(f[6]);
+          }
           String keys = schema.equals("double_pinyin_flypy") ? f[3] : T9MixedLearnProbe.digits(f[2].replace("'", ""));
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
           // build_context_set.py cases: the text before the clause is what the app reports in front of the cursor.
