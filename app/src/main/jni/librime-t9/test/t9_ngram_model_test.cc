@@ -198,4 +198,27 @@ TEST_F(NgramModelTest, HeaderCountsThatOverflowTheBoundsCheckAreRefused) {
   std::ofstream(bad2, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
   EXPECT_FALSE(T9NgramModel::Open(bad2));
 }
+
+// A learned word that is no model word holds its place against the sentence model as a name does (T9KeepsLearnedNames).
+// A word the dictionary has, which the model reads from its parts as likelier than a word it never saw, is no name:
+// 2026-12-23, on nine keys two of 650 chat sentences that a fresh install had right stayed wrong with a learned
+// dictionary word in the first sentence, though the sentence model preferred the right one by four times the margin.
+TEST_F(NgramModelTest, ADictionaryWordTheModelCanReadIsNoName) {
+  const std::string path = (directory / "names.lm").string();
+  cyime_t9_ngram::WriteStats stats;
+  ASSERT_TRUE(cyime_t9_ngram::WriteV3(path, TinyModel(), &stats));
+  auto model = T9NgramModel::Open(path);
+  ASSERT_TRUE(model);
+  // 我们: not a model word, its parts 我 and 们 are; read as a chain it is far above an unseen word (-3.0 against -12).
+  EXPECT_TRUE(model->LearnedName("我们", 1, false)) << "a word the dictionary lacks stays a name";
+  EXPECT_FALSE(model->LearnedName("我们", 1, true)) << "a dictionary word the model can read is weighed like the others";
+  EXPECT_FALSE(model->LearnedName("我们", 30, true)) << "however often it was picked";
+  // 你他: both characters outside the model, so the model has nothing to say about it wherever it stands.
+  EXPECT_TRUE(model->LearnedName("你他", 1, true));
+  EXPECT_TRUE(model->LearnedName("你他", 1, false));
+  // Unchanged: never picked, a model word, a single character.
+  EXPECT_FALSE(model->LearnedName("我们", 0, false));
+  EXPECT_FALSE(model->LearnedName("的", 5, false));
+  EXPECT_FALSE(model->LearnedName("你", 5, false));
+}
 }  // namespace

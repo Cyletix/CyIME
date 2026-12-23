@@ -624,6 +624,7 @@ bool T9Processor::ChooseWord(const std::string& candidate_pinyin,
           !input_buffer_.selections.empty() ? 1 : 0);
     // One capture per selected segment, even when its code is unavailable, so undo
     // always removes the matching selection. Missing codes must not be guessed.
+    MarkChangedFromOffered(&captured);
     undo_model_.PushCommitCapture(captured);
     pending_fullcommit_capture_.reset();
     bool complete_capture = true;
@@ -961,6 +962,7 @@ std::optional<bool> T9Processor::SelectLetterCandidate(const std::string& candid
     while (rest < input.size() && (input[rest] == manual_delimiter_ || input[rest] == ' ' || input[rest] == '\''))
         ++rest;
     // 每段一条调频捕获，整句选完后和数字串一样整句记忆（MemorizeEntry）。
+    MarkChangedFromOffered(&captured);
     undo_model_.PushCommitCapture(captured);
     pending_fullcommit_capture_.reset();
     if (rest >= input.size()) {
@@ -1203,6 +1205,20 @@ bool T9Processor::MemorizeEntry(const std::string& text,
     return WriteDictEntry(text, entry.code, 1);
 }
 
+// A first candidate taken after a part of the sentence was picked: by hand when the candidate that led for all the
+// keys, before anything was picked, had other characters where this text now stands (learned_context.h,
+// ChangedFromOffered). The letter layouts: ScriptTranslator::ChangedWhatWasOffered.
+void T9Processor::MarkChangedFromOffered(T9CommitCapture* captured) const {
+    if (captured->by_hand || !captured->valid() || !captured->table_code.empty()) return;
+    const auto& captures = undo_model_.commit_captures();
+    size_t first = 0;
+    while (first < captures.size() && captures[first].led.empty()) ++first;
+    if (first == captures.size()) return;
+    std::string taken;
+    for (size_t i = first; i < captures.size(); ++i) taken += captures[i].text;
+    captured->by_hand = cyime::ChangedFromOffered(captures[first].led, taken, captured->text);
+}
+
 // learned_context.h: every Chinese word of the commit is counted after the characters before it, a pick past the
 // first candidate 1, a first candidate taken as it stood cyime::kAccepted. A word from the English dictionary is not
 // counted; it stands in the text before the next word, where a letter starts the text anew.
@@ -1329,6 +1345,10 @@ int T9Processor::QueryRimeConsumedDigits(
                 // learned_context.h: past the first candidate is a choice made by hand; a sentence is counted word
                 // by word.
                 capture->by_hand = i > 0;
+                if (i > 0)
+                    if (auto first = Candidate::GetGenuineCandidate(seg.menu->GetCandidateAt(0)))
+                        if (first->start() == genuine->start() && first->end() > genuine->end())
+                            capture->led = first->text();
                 if (auto sentence = As<Sentence>(genuine))
                     for (const auto& word : sentence->components()) capture->words.push_back(word.text);
             }
