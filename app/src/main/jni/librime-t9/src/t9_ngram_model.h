@@ -52,13 +52,21 @@ class T9NgramModel {
   // A word the user picked that is no word of the model and none of whose parts is one either (徐梓菡: three single
   // characters), or picked three times or more: a name, which any model finds unlikely wherever it stands. A phrase
   // put together of known words (去 + 名叫) picked once or twice may be a mistake and is weighed like the others.
-  bool LearnedName(const std::string& text, int commits) const {
+  // `in_dictionary`: the dictionary itself has the word (cyime::DictionaryKnows). Such a word is no name where the
+  // model, reading its parts, finds it likelier than a word it has never seen: it is ordinary vocabulary the model
+  // happens to split, and the model can tell where it fits. A common character said twice is a dictionary word and no
+  // model word, its parts two single characters: learned, it stood for a noun of the same nine keys at the end of a
+  // sentence and for a verb at the start of another, and the sentence model, which had both sentences right, was not
+  // asked. A word the dictionary lacks stays a name whatever its characters (阿楠: two common ones).
+  bool LearnedName(const std::string& text, int commits, bool in_dictionary) const {
     if (commits <= 0 || Id(text) != kUnseen) return false;
     std::vector<int32_t> parts;
     Decompose(text, &parts);
     size_t characters = 0;
     for (const char c : text) characters += (static_cast<unsigned char>(c) & 0xC0) != 0x80;
-    return characters > 1 && (parts.size() == characters || commits >= 3);
+    if (characters <= 1 || (parts.size() != characters && commits < 3)) return false;
+    return !in_dictionary ||
+           !(Chain(kUnseen, kUnseen, false, false, parts, nullptr, nullptr) > LogProb(kUnseen, kUnseen));
   }
   // Word pairs that are mostly a corpus misspelling (觉 的 for 觉得); a short list, scanned linearly.
   using Pairs = std::vector<std::pair<int32_t, int32_t>>;

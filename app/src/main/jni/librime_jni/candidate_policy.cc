@@ -1728,9 +1728,12 @@ class CandidatePolicy : public Filter {
         characters = count;
         language = p->language();
         // A name the user picked and the models do not know (徐梓菡): the sentence model finds it unlikely anywhere.
-        const int commits = sentence ? sentence->components().size() == 1 ? sentence->components().front().commit_count : 0
-                                     : p->entry().commit_count;
-        if (model.LearnedName(p->text(), commits)) return {};
+        const DictEntry* word = !sentence ? &p->entry()
+                                : sentence->components().size() == 1 ? &sentence->components().front() : nullptr;
+        if (word && model.LearnedName(p->text(), word->commit_count,
+                                      cyime::DictionaryKnows(word->evidence, word->sentence_weight,
+                                                             word->evidence_bonus)))
+          return {};
       }
       if (std::find(words.begin(), words.end(), p->text()) != words.end()) continue;
       // How common the word is by the dictionary (with the user's own picks), moved by how much likelier the word
