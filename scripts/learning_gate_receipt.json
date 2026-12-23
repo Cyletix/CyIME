@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "8dd065cedcbb5ce3ffe9fb75c75da0406dddae662bf2fffad0f11d8ee170f58c",
+  "fingerprint": "ed4a0714d207c0d48c8bea9bac8c5c4c5f10ce655960148e209970d25a6f1eba",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -291,7 +291,7 @@
               186
             ],
             "counter": [
-              187,
+              186,
               240
             ],
             "guard": [
@@ -326,7 +326,7 @@
               227
             ],
             "counter": [
-              189,
+              188,
               240
             ],
             "guard": [
@@ -361,7 +361,7 @@
               186
             ],
             "counter": [
-              189,
+              188,
               240
             ],
             "guard": [
@@ -387,11 +387,11 @@
       "sentences": 650,
       "fresh": {
         "first": 488,
-        "score4": 79.96
+        "score4": 80.08
       },
       "learned": {
         "first": 486,
-        "score4": 79.6
+        "score4": 79.71
       },
       "lost": [
         "这也太难了吧",
@@ -489,7 +489,7 @@
               172,
               300
             ],
-            "holdScore4": 39.74,
+            "holdScore4": 40.11,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -524,7 +524,7 @@
               172,
               300
             ],
-            "holdScore4": 40.84,
+            "holdScore4": 41.21,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
@@ -559,7 +559,7 @@
               172,
               300
             ],
-            "holdScore4": 43.41,
+            "holdScore4": 43.77,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
