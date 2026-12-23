@@ -108,10 +108,17 @@ class SpaceAfterTypingImeTest {
         assertTrue("没切到 $schema", service.uiState.value.currentSchemaId == schema)
     }
 
-    /** 一次打字：上屏的字、引擎里剩下的编码、按空格那一刻候选栏上的首选、抬手到出字多少毫秒（没出字是 -1）。 */
-    private class Typed(val text: String, val left: String, val shown: String, val millis: Long)
+    /**
+     * 一次打字：上屏的字、引擎里剩下的编码、按空格那一刻候选栏上的首选、抬手到出字多少毫秒（没出字是 -1）。
+     * [seen]：照 ShownFrame 的规矩，空格该上屏的首选：栏上这一版满 [ShownFrame.SEEN_MS] 就是它；前一版被换掉前已经满
+     * SEEN_MS、这一版按下前不到 SEEN_MS 才换上（[replacedLate]），是前一版；都不是，谁也没看清，不判（null）。
+     * 只在 afterShown 时记。[borderline]：离 SEEN_MS 太近说不清（见 [BORDER_MS]）；[ages] 是这一版上来多久、前一版在栏上多久。
+     */
+    private class Typed(val text: String, val left: String, val shown: String, val millis: Long,
+        val seen: String? = null, val replacedLate: Boolean = false, val borderline: Boolean = false, val ages: String = "")
 
-    private fun type(schema: String, letters: String, gap: Long, delay: Long, hold: Long = 40, afterShown: Boolean = false): Typed {
+    private fun type(schema: String, letters: String, gap: Long, delay: Long, hold: Long = 40, afterShown: Boolean = false,
+        stable: Boolean = false): Typed {
         val keys = letters.map { letter ->
             if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
         rule.runOnUiThread { editor.setText("") }
@@ -123,17 +130,54 @@ class SpaceAfterTypingImeTest {
         }
         val before = service.candidateState.value.engineRevision
         rule.runOnUiThread { press(service, schema, keys.last()) }
+        // 候选栏上每一版首选和放上来的时刻（只在 afterShown 时记）。
+        val versions = ArrayList<Pair<Long, String>>()
         if (afterShown) {
             // 从候选真的放上来算起：模拟器慢，从按键算会差几十毫秒，按下时就还不算看清。
             val limit = SystemClock.uptimeMillis() + 3000
             while (service.candidateState.value.engineRevision == before && SystemClock.uptimeMillis() < limit) SystemClock.sleep(2)
-        }
-        SystemClock.sleep(delay)
+            // 等的这段时间里停顿整理可能换上新的一版（模拟器上显示比按键晚，停顿是从按键算的），一版一版记下来。
+            // [stable]：从最后一次换候选算起等 [delay]（停顿整理换上的那一版也要看清），最多 3 秒。
+            var revision = -1L
+            var end = SystemClock.uptimeMillis() + delay
+            val cap = SystemClock.uptimeMillis() + 3000
+            while (true) {
+                val state = service.candidateState.value
+                if (state.engineRevision != revision) {
+                    revision = state.engineRevision
+                    versions.add(SystemClock.uptimeMillis() to state.candidates.firstOrNull().orEmpty())
+                    if (stable) end = minOf(cap, SystemClock.uptimeMillis() + delay)
+                }
+                if (SystemClock.uptimeMillis() >= end) break
+                SystemClock.sleep(2)
+            }
+        } else SystemClock.sleep(delay)
         var shown = ""
         var released = 0L
+        var pressed = 0L
         rule.runOnUiThread {
             shown = service.candidateState.value.candidates.firstOrNull().orEmpty()
+            pressed = SystemClock.uptimeMillis()
             service.keyboardCallbacks!!.onKeyPressDown?.invoke("space")
+        }
+        // 和 ShownFrame 一样判断按下时看清的是哪一版：这一版已经在栏上满 SEEN_MS 就是它；不然，前一版在被换掉以前
+        // 已经在栏上满 SEEN_MS（onShown 只在这时记下被换掉的那一版）、这一版是按下前不到 SEEN_MS 才换上的，就是前一版；
+        // 都不是，就是谁也没看清，键盘上屏整理完的首选。键盘在主线程放上候选时记时刻，这里另一个线程
+        // 每 2 毫秒看一次，两边差几毫秒；离 SEEN_MS 不到 [BORDER_MS] 的说不清，不判，只数个数。
+        val last = versions.lastOrNull()
+        val previous = versions.getOrNull(versions.size - 2)
+        val lastAge = last?.let { pressed - it.first } ?: -1L
+        val previousUp = if (last != null && previous != null) last.first - previous.first else -1L
+        fun near(age: Long) = age >= 0 && kotlin.math.abs(age - ShownFrame.SEEN_MS) < BORDER_MS
+        val borderline = near(lastAge) || (lastAge < ShownFrame.SEEN_MS && near(previousUp))
+        val replacedLate = !borderline && previous != null && previous.second != last?.second &&
+            lastAge < ShownFrame.SEEN_MS && previousUp >= ShownFrame.SEEN_MS
+        // 谁也没看清时键盘上屏整理完的首选，按下时可能还在整理，这里不知道是哪一句，也不判。
+        val seen = when {
+            last == null || borderline -> null
+            replacedLate -> previous!!.second
+            lastAge >= ShownFrame.SEEN_MS -> last.second
+            else -> null
         }
         SystemClock.sleep(hold)
         rule.runOnUiThread { released = SystemClock.uptimeMillis(); service.keyboardCallbacks!!.onKeyPress("space", false) }
@@ -142,7 +186,8 @@ class SpaceAfterTypingImeTest {
         rule.runOnUiThread { text = editor.text.toString() }
         val left = service.rimeEngine.getInput()
         if (left.isNotEmpty()) { service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain() }
-        return Typed(text, left, shown, if (filledAt == 0L) -1 else filledAt - released)
+        return Typed(text, left, shown, if (filledAt == 0L) -1 else filledAt - released, seen, replacedLate, borderline,
+            "shown=${lastAge}ms previousUp=${previousUp}ms")
     }
 
     @Test fun everySpaceCommitsTheWholeSentence(): Unit = withKeyboard {
@@ -174,6 +219,7 @@ class SpaceAfterTypingImeTest {
         val failures = ArrayList<String>()
         val fast = ArrayList<Long>(); val settled = ArrayList<Long>()
         var changed = 0
+        var borderline = 0
         for ((schema, inputs) in sentences) {
             switchTo(schema)
             for (letters in inputs) {
@@ -187,18 +233,24 @@ class SpaceAfterTypingImeTest {
                     if (typed.text != final.text) failures.add("$schema $letters 隔 $delay 毫秒：上屏「${typed.text}」，停够了是「${final.text}」")
                     Log.i(TAG, "$schema $letters delay=$delay shown=${typed.shown} text=${typed.text} final=${final.text} ms=${typed.millis} settled=${final.millis}")
                 }
-                // 每键 300 毫秒的人，停顿要等 450 毫秒；330 毫秒时按，候选已经看清、还没整理。
-                val seen = type(schema, letters, 300, 330, afterShown = true)
-                if (seen.text != seen.shown) failures.add("$schema $letters 看清了再按：上屏「${seen.text}」，当时首选是「${seen.shown}」")
-                Log.i(TAG, "$schema $letters seen shown=${seen.shown} text=${seen.text}")
-                // 看清了按下去，抬手前停顿整理刚好换了候选：上屏的仍是按下时看见的。
+                // 每键 300 毫秒的人，看清了候选才按：栏上最后一版（停顿整理换上的也算）放了 330 毫秒再按，上屏的就是它。
+                // 以前从候选第一次放上来算 330 毫秒，九键的整理常在那之后 0.1～0.2 秒才换上，按下时新的一版还没看清，
+                // 键盘照规矩上屏整理后的，测试却拿栏上的比，时好时坏（51235559543、51256065461）。
+                val seen = type(schema, letters, 300, 330, afterShown = true, stable = true)
+                if (seen.seen == null) failures.add("$schema $letters 看清了再按：按下时栏上那一版没放满 ${ShownFrame.SEEN_MS} 毫秒，测不了（${seen.ages}）")
+                else if (seen.text != seen.seen) failures.add("$schema $letters 看清了再按：上屏「${seen.text}」，看清的首选是「${seen.seen}」（${seen.ages}）")
+                if (seen.borderline) borderline++
+                Log.i(TAG, "$schema $letters seen shown=${seen.shown} seen=${seen.seen} replacedLate=${seen.replacedLate} borderline=${seen.borderline} ${seen.ages} text=${seen.text}")
+                // 看清了按下去，抬手前停顿整理刚好换了候选：上屏的仍是按下时看清的。按下时谁也没看清的（整理就在按下前
+                // 不久换上）不判，只数个数。
                 val across = type(schema, letters, 220, 270, hold = 130, afterShown = true)
-                if (across.text != across.shown) failures.add("$schema $letters 按着时候选换了：上屏「${across.text}」，按下时首选是「${across.shown}」")
-                Log.i(TAG, "$schema $letters across shown=${across.shown} text=${across.text}")
+                if (across.seen != null && across.text != across.seen) failures.add("$schema $letters 按着时候选换了：上屏「${across.text}」，按下时看清的首选是「${across.seen}」（${across.ages}）")
+                if (across.borderline) borderline++
+                Log.i(TAG, "$schema $letters across shown=${across.shown} seen=${across.seen} replacedLate=${across.replacedLate} borderline=${across.borderline} ${across.ages} text=${across.text}")
             }
         }
         fun List<Long>.middle() = sorted()[size / 2]
-        Log.i(TAG, "RESULT fast=${fast.size} changedByRefining=$changed failed=${failures.size} " +
+        Log.i(TAG, "RESULT fast=${fast.size} changedByRefining=$changed borderline=$borderline failed=${failures.size} " +
             "fastMs=${fast.middle()}/${fast.max()} settledMs=${settled.middle()}/${settled.max()} scoring=${service.rimeEngine.t9ScoringStatus()}")
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
@@ -324,5 +376,9 @@ class SpaceAfterTypingImeTest {
         return null
     }
 
-    private companion object { const val TAG = "SpaceAfterTyping" }
+    private companion object {
+        const val TAG = "SpaceAfterTyping"
+        /** 离 [ShownFrame.SEEN_MS] 多近就说不清：键盘和测试在两个线程上看候选什么时候换，差几毫秒。 */
+        const val BORDER_MS = 10L
+    }
 }
