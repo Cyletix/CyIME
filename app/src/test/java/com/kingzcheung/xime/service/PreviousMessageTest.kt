@@ -52,6 +52,15 @@ class PreviousMessageTest {
         assertNull("无痕时打的不记", PreviousMessage.context(chat, secret = false, now = 3))
     }
 
+    @Test fun `another text box of the same app is another chat`() {
+        val one = Any(); val other = Any()
+        PreviousMessage.committed(chat, "明天见", secret = false, now = 0, connection = one)
+        assertEquals("明天见", PreviousMessage.context(chat, secret = false, now = 1, connection = one))
+        assertNull("换了聊天对象（宿主给了新的连接）", PreviousMessage.context(chat, secret = false, now = 1, connection = other))
+        PreviousMessage.committed(chat, "好", secret = false, now = 2, connection = other)
+        assertEquals("好", PreviousMessage.context(chat, secret = false, now = 3, connection = other))
+    }
+
     @Test fun `deleting empties it`() {
         PreviousMessage.committed(chat, "打错了", secret = false, now = 0)
         PreviousMessage.clear()

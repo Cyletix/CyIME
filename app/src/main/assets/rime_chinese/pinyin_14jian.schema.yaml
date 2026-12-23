@@ -319,7 +319,10 @@ t9:
   source_budget: 16
   pool_budget: 16
   dictionary_beam: 64
-  sentence_beam: 8
+  # 2026-12-23 8 → 16：组句多留一倍的半句，停手时可挑的整句里有正确答案的多了（公开对话 final 半 10820 句 91.0% → 92.6%）。
+  # 首选对：final 8483 → 8511（变对 50、变错 22，p=0.001），tune 8479 → 8494（44 / 29），34 MB 重排 5410 句 4316 → 4342；
+  # 打字途中每个键的首选一句不变，每键、停手的耗时云端量不出差别；学习门禁公开那一半逐项不变（tools/ime_lab/recall/README.md）。
+  sentence_beam: 16
   result_budget: 12
   spelling_penalty: 0
   word_penalty: 8.0
