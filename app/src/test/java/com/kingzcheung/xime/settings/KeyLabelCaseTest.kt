@@ -21,4 +21,28 @@ class KeyLabelCaseTest {
         assertEquals("ㄱ", keyLabelWithCase("ㄱ", isShifted = false))
         for (label in listOf("手", "ㄅ", "，", "@language", "q1")) assertEquals(label, keyLabelWithCase(label, isShifted = true))
     }
+
+    @Test fun `uyghur shift uses the standard second letter`() {
+        // 维吾尔文没有大小写：Shift 换成同一键上的另一个字母（د → ژ、ا → ف、ە → گ、ى → خ、ق → ج、ك → ۆ、ل → لا、ئ → ؟）。
+        assertEquals("ژ", keyLabelWithCase("د", isShifted = true))
+        assertEquals("ف", keyLabelWithCase("ا", isShifted = true))
+        assertEquals("گ", keyLabelWithCase("ە", isShifted = true))
+        assertEquals("خ", keyLabelWithCase("ى", isShifted = true))
+        assertEquals("ج", keyLabelWithCase("ق", isShifted = true))
+        assertEquals("ۆ", keyLabelWithCase("ك", isShifted = true))
+        assertEquals("لا", keyLabelWithCase("ل", isShifted = true))
+        assertEquals("؟", keyLabelWithCase("ئ", isShifted = true))
+        // 没在 Shift 层、或没按 Shift 的键不变。
+        assertEquals("د", keyLabelWithCase("د", isShifted = false))
+        assertEquals("گ", keyLabelWithCase("گ", isShifted = true))
+        assertEquals("خ", keyLabelWithCase("خ", isShifted = true))
+        assertEquals("ئ", keyLabelWithCase("ئ", isShifted = false))
+        // 字母键实际送出的文字和键帽同一套映射；ß 仍保持单个 ß。
+        assertEquals("ژ", shiftedLetterText("د", true))
+        assertEquals("د", shiftedLetterText("د", false))
+        assertEquals("لا", shiftedLetterText("ل", true))
+        assertEquals("؟", shiftedLetterText("ئ", true))
+        assertEquals("ß", shiftedLetterText("ß", true))
+        assertEquals("G", shiftedLetterText("g", true))
+    }
 }

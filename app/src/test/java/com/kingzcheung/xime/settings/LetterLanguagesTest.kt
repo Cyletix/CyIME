@@ -47,6 +47,7 @@ class LetterLanguagesTest {
         assertEquals("26键", InputProfiles.resolveLayout("qwerty_vietnamese").displayName)
         assertEquals("26键", InputProfiles.resolveLayout("qwerty_malay").displayName)
         assertEquals("ЙЦУКЕН", InputProfiles.resolveLayout("jcuken_russian").displayName)
+        assertEquals("ئۇيغۇرچە", InputProfiles.resolveLayout("qwerty_uyghur").displayName)
     }
 
     @Test fun `offered off by default with no speech recognizer`() {
@@ -104,6 +105,8 @@ class LetterLanguagesTest {
         assertEquals(listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"), russian.map { it.joinToString("") })
         val korean = requireNotNull(KeysConfigHelper.parseKeyboardLayoutYamlText(yaml, "dubeolsik_korean"))
         assertEquals(listOf("ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ", "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ", "ㅋㅌㅊㅍㅠㅜㅡ"), korean.map { it.joinToString("") })
+        val uyghur = requireNotNull(KeysConfigHelper.parseKeyboardLayoutYamlText(yaml, "qwerty_uyghur"))
+        assertEquals(listOf("چۋېرتيۇڭوپ", "ھسداەىقكل", "زشغۈبنمئ"), uyghur.map { it.joinToString("") })
         val expected = mapOf(
             "qwerty_spanish" to mapOf("a" to "á", "e" to "é", "i" to "í", "o" to "ó", "u" to "ú", "n" to "ñ"),
             "qwerty_german" to mapOf("a" to "ä", "o" to "ö", "u" to "ü", "s" to "ß"),
@@ -127,6 +130,9 @@ class LetterLanguagesTest {
         }
         assertTrue(requireNotNull(KeysConfigHelper.parseKeyboardYamlSection(yaml, "qwerty_spanish"))["'"]
             ?.longPress?.values.orEmpty().map { it.label }.containsAll(listOf("¿", "¡")))
+        // 维吾尔语长按不再出字母（Shift 层的字母改为上滑角标），逗号键长按仍有 ؟、؛ 等标点。
+        val uyghurKeys = requireNotNull(KeysConfigHelper.parseKeyboardYamlSection(yaml, "qwerty_uyghur"))
+        assertEquals(listOf("،", ".", "؟", "؛", "!", "?"), uyghurKeys["'"]?.longPress?.values.orEmpty().map { it.label })
         // 越南语 o 长按还有 ơ、a 还有 â；马来语没有特殊字母，逗号键长按里有叠词用的 -。
         val vietnamese = requireNotNull(KeysConfigHelper.parseKeyboardYamlSection(yaml, "qwerty_vietnamese"))
         assertEquals(listOf("ô", "ơ"), vietnamese["o"]?.longPress?.values.orEmpty().map { it.label })
@@ -190,6 +196,28 @@ class LetterLanguagesTest {
         KeysConfigHelper.setActiveKeyboardSchema(LetterLanguage.RUSSIAN.schemaId)
         assertEquals("1", KeysConfigHelper.getKeyGesture("й", false)?.swipeUp?.value)
         assertNull(KeysConfigHelper.getKeyGesture("х", false)?.swipeUp)
+    }
+
+    @Test fun `uyghur shift letters sit above their keys and type on swipe up`() {
+        loadKeyboards()
+        KeysConfigHelper.setActiveKeyboardSchema(LetterLanguage.UYGHUR.schemaId)
+        val rows = requireNotNull(KeysConfigHelper.parseKeyboardLayoutYamlText(yaml, "qwerty_uyghur"))
+        val expected = mapOf(
+            "د" to "ژ", "ا" to "ف", "ە" to "گ", "ى" to "خ",
+            "ق" to "ج", "ك" to "ۆ", "ل" to "لا", "ئ" to "؟",
+        )
+        for ((key, shifted) in expected) {
+            val up = KeysConfigHelper.getKeyGesture(key, false)?.swipeUp
+            assertEquals("$key label", shifted, up?.label)
+            assertEquals("$key value", shifted, up?.value)
+        }
+        for (key in rows.flatten()) {
+            // 维吾尔语不套英文键盘的数字/符号角标：没有 Shift 层的键上下都没有角标，有 Shift 层的也没有下角标。
+            assertNull("$key down", KeysConfigHelper.getKeyGesture(key, false)?.swipeDown)
+            if (key !in expected) assertNull("$key up", KeysConfigHelper.getKeyGesture(key, false)?.swipeUp)
+        }
+        // 切到英文时仍是英文键盘的角标（q 上滑是 1）。
+        assertEquals("1", KeysConfigHelper.getKeyGesture("q", true)?.swipeUp?.value)
     }
 
     /** 法语 AZERTY（用户 11-16）：法语的第二个布局，默认不用；选了只换按键排列，长按、语言、方案都不变，角标跟着位置走。 */

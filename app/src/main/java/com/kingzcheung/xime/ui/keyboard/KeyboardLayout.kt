@@ -56,6 +56,9 @@ import com.kingzcheung.xime.settings.ButtonLayout
 import com.kingzcheung.xime.settings.CustomKeyboardLayout
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.swipeHandlerFor
+import com.kingzcheung.xime.settings.shiftedLetterText
+import com.kingzcheung.xime.settings.LetterLanguage
+import com.kingzcheung.xime.service.isDirectLetter
 import com.kingzcheung.xime.keyboard.GestureAction
 
 /** 半角 → 全角标点映射，中文模式下键帽显示用。提交仍走半角由 Rime 处理。 */
@@ -1116,7 +1119,7 @@ fun KeyboardLayout(
                                         layoutMode = KeysConfigHelper.getButtonLayout(isAsciiMode),
                                         followSymbolSwipeDirection = true,
                                         text = displayText,
-                                        letterGroup = if (isShifted) key.uppercase() else key,
+                                        letterGroup = keyLetterGroup(key, isShifted),
                                         onLetterSelection = onKeyPress,
                                         onClick = onClick,
                                         backgroundColor = keyBackgroundColor,
@@ -1135,7 +1138,8 @@ fun KeyboardLayout(
                     ?: if ((swipeDownDisplay == DisplayMode.KEY || swipeDownDisplay == DisplayMode.BOTH) && swipeDownHintsEnabled) swipeDownLabel else null,
                                         onSwipe = if (swipeUpCommitValue != null && swipeUpAction != GestureAction.NONE) { {
                     if (swipeUpAction == null || swipeUpAction == GestureAction.COMMIT) {
-                        (onCommitText ?: onKeyPress)(swipeUpCommitValue)
+                        swipeUpCommit(swipeUpCommitValue, onCommitText, onKeyPress,
+                            KeysConfigHelper.longPressLetters(isAsciiMode))
                     } else {
                         onGestureAction?.invoke(swipeUpAction, swipeUpCommitValue)
                     }
@@ -1209,9 +1213,12 @@ fun KeyboardLayout(
                     // 注音对齐排列：空格右边放 ㄦ 和删除键，不放句号键（句号在逗号键上滑和长按里）。
                     val periodOnRight = bottomPrefs.qwertyPeriodKey && !zhuyinAligned
                     val punctuationFull = LocalKeyboardPunctuation.current?.full ?: !isAsciiMode
+                    val uyghurPunctuation = !isAsciiMode &&
+                        uiState.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.UYGHUR
                     val (leftPunctuation, rightPunctuation) = spacePunctuationKeys(commaOnLeft, periodOnRight,
                         punctuationFull, english = isAsciiMode || uiState.inputProfile.language.typesLettersDirectly,
-                        japanese = LocalKeyboardPunctuation.current?.japanese == true)
+                        japanese = LocalKeyboardPunctuation.current?.japanese == true,
+                        uyghur = uyghurPunctuation)
                     val punctuationCount = (if (commaOnLeft) 1 else 0) + (if (periodOnRight) 1 else 0)
                     val zhuyinBottomKeyWeight = bottom.punctuation * com.kingzcheung.xime.service.ZhuyinKeys.ALIGNED_BOTTOM_KEY_WEIGHT
                     val bottomSpaceWeight = bottom.space + bottom.punctuation * (1 - punctuationCount) -
@@ -1313,6 +1320,7 @@ fun KeyboardLayout(
                                         alternate = leftPunctuation.alternate,
                                         rightSide = false,
                                         asciiMode = directEnglishPunct,
+                                        uyghur = uyghurPunctuation,
                                     )
                                     PunctuationKey(
                                         leftPunctuation,
@@ -1473,6 +1481,7 @@ fun KeyboardLayout(
                                     alternate = rightPunctuation.alternate,
                                     rightSide = true,
                                     asciiMode = directEnglishPunct,
+                                    uyghur = uyghurPunctuation,
                                 )
                                 PunctuationKey(
                                     rightPunctuation,
@@ -1974,7 +1983,7 @@ fun KeyboardRowWithConfig(
                 layoutMode = KeysConfigHelper.getButtonLayout(isAsciiMode),
                 followSymbolSwipeDirection = true,
                 text = displayText,
-                letterGroup = if (isShifted) key.uppercase() else key,
+                letterGroup = keyLetterGroup(key, isShifted),
                 onLetterSelection = onKeyPress,
                 onClick = onClick,
                 backgroundColor = config.keyBackgroundColor,
@@ -1996,7 +2005,8 @@ fun KeyboardRowWithConfig(
                     ?: if ((swipeDownDisplay == DisplayMode.KEY || swipeDownDisplay == DisplayMode.BOTH) && swipeDownHintsEnabled) swipeDownLabel else null,
                 onSwipe = if (swipeUpCommitValue != null && swipeUpAction != GestureAction.NONE) { {
                     if (swipeUpAction == null || swipeUpAction == GestureAction.COMMIT) {
-                        (onCommitText ?: onKeyPress)(swipeUpCommitValue)
+                        swipeUpCommit(swipeUpCommitValue, onCommitText, onKeyPress,
+                            KeysConfigHelper.longPressLetters(isAsciiMode))
                     } else {
                         onGestureAction?.invoke(swipeUpAction, swipeUpCommitValue)
                     }
@@ -2384,7 +2394,7 @@ fun CompactKeyboardRowWithConfig(
 
             SwipeableKeyButtonLandscape(
                 text = compactDisplayText,
-                letterGroup = if (isShifted) key.uppercase() else key,
+                letterGroup = keyLetterGroup(key, isShifted),
                 onLetterSelection = onKeyPress,
                 onClick = compactOnClick,
                 backgroundColor = config.keyBackgroundColor,
@@ -2400,7 +2410,8 @@ fun CompactKeyboardRowWithConfig(
                 swipeDownKeyLabel = swipeDownKeyLabel,
                 onSwipe = if (swipeUpCommitValue != null && swipeUpAction != GestureAction.NONE) { {
                     if (swipeUpAction == null || swipeUpAction == GestureAction.COMMIT) {
-                        (onCommitText ?: onKeyPress)(swipeUpCommitValue)
+                        swipeUpCommit(swipeUpCommitValue, onCommitText, onKeyPress,
+                            KeysConfigHelper.longPressLetters(isAsciiMode))
                     } else {
                         onGestureAction?.invoke(swipeUpAction, swipeUpCommitValue)
                     }
@@ -2476,6 +2487,24 @@ internal fun commitLongPressChoice(label: String, onCommitText: ((String) -> Uni
         com.kingzcheung.xime.service.ExplicitLowercase.mark(label)
         onKeyPress(label)
     } else (onCommitText ?: onKeyPress)(label)
+}
+
+/**
+ * 上滑出的值是本语言字母（维吾尔语 Shift 层字母）时走字母输入，和点按一样接进正在打的词；
+ * 符号、多字符组合（لا、؟ 这类）照旧直接上屏。
+ */
+private fun swipeUpCommit(value: String, onCommitText: ((String) -> Unit)?, onKeyPress: (String) -> Unit,
+    accentLetters: String) {
+    if (isDirectLetter(value, accentLetters)) onKeyPress(value) else (onCommitText ?: onKeyPress)(value)
+}
+
+/**
+ * 键上的字母组：维吾尔语 Shift 层是多字符（ل → لا）或标点（ئ → ؟）时，仍用基础字母登记 Shift 拖动/选字，
+ * 送出的文字由按键线程按 Shift 状态映射；其他键照旧用 Shift 后的单个字母。
+ */
+private fun keyLetterGroup(key: String, isShifted: Boolean): String {
+    val shifted = shiftedLetterText(key, isShifted)
+    return if (shifted.length == 1 && LetterLanguage.isKeyLetter(shifted[0])) shifted else key
 }
 
 /**

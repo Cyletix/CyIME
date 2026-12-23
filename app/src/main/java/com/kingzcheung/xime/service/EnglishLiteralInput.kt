@@ -5,6 +5,7 @@ import android.text.InputType
 import android.text.TextUtils
 import android.view.inputmethod.InputConnection
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.settings.shiftedLetterText
 
 /** a–z typed straight into the editor; on a [com.kingzcheung.xime.settings.LetterLanguage] keyboard also its [extraLetters] (ñ, ä, é, й…). */
 internal fun isDirectLetter(key: String, extraLetters: String): Boolean = key.length == 1 &&
@@ -25,7 +26,8 @@ internal fun apostropheJoinsWord(language: com.kingzcheung.xime.settings.InputLa
         com.kingzcheung.xime.settings.LetterLanguage.of(language).let {
             it != null && it != com.kingzcheung.xime.settings.LetterLanguage.RUSSIAN &&
                 it != com.kingzcheung.xime.settings.LetterLanguage.KOREAN &&
-                it != com.kingzcheung.xime.settings.LetterLanguage.VIETNAMESE
+                it != com.kingzcheung.xime.settings.LetterLanguage.VIETNAMESE &&
+                it != com.kingzcheung.xime.settings.LetterLanguage.UYGHUR
         })
 
 /**
@@ -52,8 +54,8 @@ internal fun commitEnglishLetter(
 ): CandidateState? {
     // 撇号、马来语的连字符（[markJoinsWord]）也像字母一样接进当前词，补全按整个词找。
     require(key.length == 1 && (key[0].isLetter() || key[0] in '0'..'9' || key == WORD_APOSTROPHE || key == WORD_HYPHEN))
-    // ß 没有单个大写字母（uppercase 是 SS）：Shift 时照旧打 ß。
-    val text = if (shifted) key.uppercase().takeIf { it.length == 1 } ?: key else key.lowercase()
+    // ß 没有单个大写字母（uppercase 是 SS）：Shift 时照旧打 ß。维吾尔语 Shift 换成同一键上的另一个字母（د → ژ、ل → لا）。
+    val text = if (shifted) shiftedLetterText(key, true) else key.lowercase()
     if (!commit(if (afterGlide) " $text" else text)) return null
     val supportsCompletion = replaceSupported()
     val pending = (if (afterGlide) "" else state.pendingEnglishText) + text

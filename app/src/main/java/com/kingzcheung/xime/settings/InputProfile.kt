@@ -4,7 +4,7 @@ package com.kingzcheung.xime.settings
 enum class InputLanguage(val id: String, val displayName: String) {
     CHINESE("zh", "中文"), JAPANESE("ja", "日语"), ENGLISH("en", "英文"), SPANISH("es", "西班牙语"),
     GERMAN("de", "德语"), FRENCH("fr", "法语"), ITALIAN("it", "意大利语"), RUSSIAN("ru", "俄语"), KOREAN("ko", "韩语"),
-    VIETNAMESE("vi", "越南语"), MALAY("ms", "马来语"),
+    VIETNAMESE("vi", "越南语"), MALAY("ms", "马来语"), UYGHUR("ug", "维吾尔语"),
     UNSPECIFIED("und", "未标注语言");
 
     /** Languages typed letter by letter straight into the editor (see [LetterLanguage]), with word completions above. */
@@ -16,7 +16,7 @@ enum class InputLanguage(val id: String, val displayName: String) {
          * 这个顺序就是各页列语言的默认顺序：中文、英文、日语，其余在后（用户 11-19：有的页面日语排在英语上面）。
          */
         val supported = if (com.kingzcheung.xime.BuildConfig.ELDER) listOf(CHINESE, ENGLISH)
-            else listOf(CHINESE, ENGLISH, JAPANESE, SPANISH, GERMAN, FRENCH, ITALIAN, RUSSIAN, KOREAN, VIETNAMESE, MALAY)
+            else listOf(CHINESE, ENGLISH, JAPANESE, SPANISH, GERMAN, FRENCH, ITALIAN, RUSSIAN, KOREAN, VIETNAMESE, MALAY, UYGHUR)
         /**
          * Languages a shipped speech recognizer can transcribe. Of the [LetterLanguage]s only Korean has one:
          * SenseVoice also recognizes Korean (GitHub #453), so it is the only Korean recognizer.
@@ -240,6 +240,8 @@ object InputProfiles {
         "jcuken_russian" -> InputLayout(section, "ЙЦУКЕН", LayoutKind.ALPHABETIC)
         LetterLayouts.AZERTY_FRENCH -> InputLayout(section, "AZERTY", LayoutKind.ALPHABETIC)
         "dubeolsik_korean" -> InputLayout(section, "두벌식", LayoutKind.ALPHABETIC)
+        // 维吾尔文标准键盘（10/9/8 键），键位名用本民族文字，和俄语 ЙЦУКЕН、韩语 두벌식一样。
+        "qwerty_uyghur" -> InputLayout(section, "ئۇيغۇرچە", LayoutKind.ALPHABETIC)
         // 仓颉只是键帽换成字根，仍是中文的 26 键：同一个布局，方案行里与拼音、双拼、五笔并列。
         "qwerty_cangjie" -> InputLayout.QWERTY
         "t9" -> InputLayout.T9

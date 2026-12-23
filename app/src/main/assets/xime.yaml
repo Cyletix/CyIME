@@ -785,6 +785,49 @@ keyboard:
       "'": { tap: { label: ",", value: "," }, swipe_up: { label: ".", value: "." }, long_press: { display: "bubble", values: [",", ".", "-", "'", "?", "!"] } }
       earth: { tap: { label: "@language", action: "toggle_ascii" }, long_press: { display: "bubble", values: [ { label: "选择输入法", action: "command", value: "show_ime_picker" } ] } }
 
+  # 维吾尔语：标准维吾尔文（阿拉伯字母）键盘，键位按 GB/T 12510 / Android 维吾尔语键盘。
+  # 字母逐字上屏，没有大小写；Shift 打同一键上的另一个字母（د → ژ、ا → ف、ە → گ、ى → خ、ق → ج、ك → ۆ、ل → لا、ئ → ؟），
+  # 这些字母同时作为上滑角标显示在键上，不按 Shift 上滑也能输入。第三行末尾的 ئ 是单独一键（标准键盘的 / 键）。
+  # 维吾尔语不套英文键盘的数字/符号角标，也不参与句首自动大写。
+  qwerty_uyghur:
+    schemas: [uyghur]
+    button_layout: standard
+    layout:
+      rows:
+        - ["چ", "ۋ", "ې", "ر", "ت", "ي", "ۇ", "ڭ", "و", "پ"]
+        - ["ھ", "س", "د", "ا", "ە", "ى", "ق", "ك", "ل"]
+        - ["ز", "ش", "غ", "ۈ", "ب", "ن", "م", "ئ"]
+    keys:
+      "چ": { tap: { label: "چ", value: "چ" } }
+      "ۋ": { tap: { label: "ۋ", value: "ۋ" } }
+      "ې": { tap: { label: "ې", value: "ې" } }
+      "ر": { tap: { label: "ر", value: "ر" } }
+      "ت": { tap: { label: "ت", value: "ت" } }
+      "ي": { tap: { label: "ي", value: "ي" } }
+      "ۇ": { tap: { label: "ۇ", value: "ۇ" } }
+      "ڭ": { tap: { label: "ڭ", value: "ڭ" } }
+      "و": { tap: { label: "و", value: "و" } }
+      "پ": { tap: { label: "پ", value: "پ" } }
+      "ھ": { tap: { label: "ھ", value: "ھ" } }
+      "س": { tap: { label: "س", value: "س" } }
+      "د": { tap: { label: "د", value: "د" }, swipe_up: { label: "ژ", value: "ژ" } }
+      "ا": { tap: { label: "ا", value: "ا" }, swipe_up: { label: "ف", value: "ف" } }
+      "ە": { tap: { label: "ە", value: "ە" }, swipe_up: { label: "گ", value: "گ" } }
+      "ى": { tap: { label: "ى", value: "ى" }, swipe_up: { label: "خ", value: "خ" } }
+      "ق": { tap: { label: "ق", value: "ق" }, swipe_up: { label: "ج", value: "ج" } }
+      "ك": { tap: { label: "ك", value: "ك" }, swipe_up: { label: "ۆ", value: "ۆ" } }
+      "ل": { tap: { label: "ل", value: "ل" }, swipe_up: { label: "لا", value: "لا" } }
+      "ز": { tap: { label: "ز", value: "ز" } }
+      "ش": { tap: { label: "ش", value: "ش" } }
+      "غ": { tap: { label: "غ", value: "غ" } }
+      "ۈ": { tap: { label: "ۈ", value: "ۈ" } }
+      "ب": { tap: { label: "ب", value: "ب" } }
+      "ن": { tap: { label: "ن", value: "ن" } }
+      "م": { tap: { label: "م", value: "م" } }
+      "ئ": { tap: { label: "ئ", value: "ئ" }, swipe_up: { label: "؟", value: "؟" } }
+      "'": { tap: { label: "،", value: "،" }, swipe_up: { label: ".", value: "." }, long_press: { display: "bubble", values: ["،", ".", "؟", "؛", "!", "?"] } }
+      earth: { tap: { label: "@language", action: "toggle_ascii" }, long_press: { display: "bubble", values: [ { label: "选择输入法", action: "command", value: "show_ime_picker" } ] } }
+
   # 俄语：ЙЦУКЕН，字母逐字上屏，补全不用打 ё。长按 е 出 ё、长按 ь 出 ъ。
   # 上下角标跟着位置走：同一行同一格取 26 键那个字母的角标（第一排 й…з 是 1…0），超出 26 键的格不带。
   jcuken_russian:

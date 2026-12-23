@@ -210,15 +210,21 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         if (!selecting) resetSelection()
         val extracted = snapshot(ic)
         val text = extracted?.text
+        var logicalSteps = steps
+        val visualSteps = steps
         if (text != null && extracted.selectionStart in 0..text.length && extracted.selectionEnd in 0..text.length) {
             val start = extracted.selectionStart
             val end = extracted.selectionEnd
             if (selecting) syncSelection(extracted)
             val collapsed = !selecting && start != end
+            // 维吾尔文等从右往左的文字：向右滑/按右键要往逻辑前面走，光标在屏幕上才向右。
+            // 方向看光标前那个强字符（就是屏幕上光标右边那一段文字）；数字、标点跳过。
+            val cursor = if (selecting) active!! - extracted.startOffset else end
+            logicalSteps = if (isRtlAt(text, cursor)) -steps else steps
             val from = if (collapsed) {
-                if (steps < 0) minOf(start, end) else maxOf(start, end)
+                if (logicalSteps < 0) minOf(start, end) else maxOf(start, end)
             } else if (selecting) active!! - extracted.startOffset else end
-            val remaining = if (collapsed) steps - steps.compareTo(0) else steps
+            val remaining = if (collapsed) logicalSteps - logicalSteps.compareTo(0) else logicalSteps
             val next = offsetByCharacters(text, from, remaining)
             val moved = Character.codePointCount(text, minOf(from, next), maxOf(from, next))
             // 片段边缘不一定是文档边缘：查询光标周围文本后计算绝对位置，
@@ -238,21 +244,42 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         if (!allowKeyEventFallback) return false
         val wasDragging = dragging
         dragging = false
-        try { return moveByKeys(ic, steps, selecting) } finally { dragging = wasDragging }
+        try { return moveByKeys(ic, logicalSteps, visualSteps, selecting) } finally { dragging = wasDragging }
     }
 
-    private fun moveByKeys(ic: InputConnection, steps: Int, selecting: Boolean): Boolean {
-        val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+    private fun moveByKeys(ic: InputConnection, logicalSteps: Int, visualSteps: Int, selecting: Boolean): Boolean {
+        val key = if (visualSteps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         var moved = false
-        repeat(abs(steps)) {
+        repeat(abs(logicalSteps)) {
             val current = snapshot(ic)
             val hasSelection = current?.let { it.selectionStart != it.selectionEnd }
                 ?: runCatching { !ic.getSelectedText(0).isNullOrEmpty() }.getOrDefault(false)
             // 有选区、不扩选时方向键只是折叠选区，宿主不会把焦点移走；其余情况到头了就停（#403）。
-            if ((selecting || !hasSelection) && sideHasText(ic, steps < 0) { current } == false) return moved
+            if ((selecting || !hasSelection) && sideHasText(ic, logicalSteps < 0) { current } == false) return moved
             moved = sendDirection(ic, key, selecting) || moved
         }
         return moved
+    }
+
+    /** 光标所在的强字符方向是不是从右往左（阿拉伯/维吾尔字母）；数字、标点等弱字符跳过，先看光标前，再看光标后。 */
+    private fun isRtlAt(text: CharSequence, position: Int): Boolean {
+        var i = position.coerceIn(0, text.length) - 1
+        while (i >= 0) {
+            when (Character.getDirectionality(text[i])) {
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return false
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return true
+            }
+            i--
+        }
+        i = position.coerceIn(0, text.length)
+        while (i < text.length) {
+            when (Character.getDirectionality(text[i])) {
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return false
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return true
+            }
+            i++
+        }
+        return false
     }
 
     /**

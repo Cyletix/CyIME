@@ -159,6 +159,38 @@ class EditorCursorTest {
         assertEquals(7, ticks)
     }
 
+    // 维吾尔文从右往左：向右滑/按右键在屏幕上往右，逻辑位置要往减小的方向走；英文仍按逻辑方向。
+    @Test fun `rtl text moves visually with swipe and arrow keys`() {
+        val rtl = "ئۇيغۇر"
+        val swipe = editor(3, text = rtl)
+        val cursor = EditorCursor()
+        cursor.moveWithFeedback(swipe, 1) {}
+        verify(swipe).setSelection(2, 2)
+        cursor.moveWithFeedback(swipe, -1) {}
+        verify(swipe).setSelection(3, 3)
+
+        val arrow = editor(3, text = rtl)
+        cursor.movePhysical(arrow, KeyEvent.KEYCODE_DPAD_RIGHT)
+        verify(arrow).setSelection(2, 2)
+        cursor.movePhysical(arrow, KeyEvent.KEYCODE_DPAD_LEFT)
+        verify(arrow).setSelection(3, 3)
+
+        val ltr = editor(1, text = "abcd")
+        cursor.moveWithFeedback(ltr, 1) {}
+        verify(ltr).setSelection(2, 2)
+        cursor.movePhysical(ltr, KeyEvent.KEYCODE_DPAD_LEFT)
+        verify(ltr).setSelection(1, 1)
+    }
+
+    @Test fun `rtl shift selection extends visually`() {
+        val ic = editor(3, text = "ئۇيغۇر")
+        val cursor = EditorCursor()
+        cursor.moveWithFeedback(ic, 1, selecting = true) {}
+        verify(ic).setSelection(2, 3)
+        cursor.moveWithFeedback(ic, -1, selecting = true) {}
+        verify(ic).setSelection(3, 3)
+    }
+
     // 用户 10-31：长按空格滑动延迟很大。每格都向宿主要一次全文，宿主主线程忙时一次约 130 ms，
     // 一格等一格越拖越远。拖动中只读一次文字，之后每格只发 setSelection，逐格照样走。
     @Test fun `space drag reads the editor text once and then moves one character per step`() {

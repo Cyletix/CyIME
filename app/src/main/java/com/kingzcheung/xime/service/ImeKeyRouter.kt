@@ -8,7 +8,9 @@ import com.kingzcheung.xime.keyboard.OverlayRoute
 import com.kingzcheung.xime.rime.RimeCandidate
 import com.kingzcheung.xime.rime.resolveRimeCandidateIndex
 import com.kingzcheung.xime.settings.DoublePinyinSchemes
+import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.settings.shiftedLetterText
 import com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState
 import com.kingzcheung.xime.ui.keyboard.isT9Schema
 import com.kingzcheung.xime.util.FileLogger
@@ -260,7 +262,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     "word_separator" -> "'"
                     // 数字键盘左栏、数字行里自己填的多字内容（手机号、短语）照填的字上屏（12-02 群友：登录页手机号框里
                     // 把左栏改成手机号，点了没反应）。以前这里只认一个字，多字的一律当功能键丢掉。框收不下的字（中文）照旧不上。
-                    else -> if (key.length == 1) { if (shifted) key.uppercase() else key }
+                    else -> if (key.length == 1) { shiftedLetterText(key, shifted) }
                         else if (DirectFieldPhrases.isCellText(key, sideCellTexts())) key else ""
                 }
                 if (typeFieldPhraseCode(literal)) return true
@@ -1262,6 +1264,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     /** 「首字母大写」：英文和西、德、法、意、俄语键盘都按这一个开关（日语英数、密码、终端等除外）。 */
     private fun capitalizeEnglishHere(): Boolean {
         val state = service.uiState.value
+        // 维吾尔文没有大小写，Shift 是另一层字母（ژ ف ج ۆ），不能按句首自动大写去按 Shift。
+        if (state.inputProfile.language == InputLanguage.UYGHUR) return false
         if (state.inputTarget.isInternal || service.editorInputPolicy.field.scoped || service.isSecretEditor() ||
             service.isTerminalEditor() || service.textCommit.isJapaneseProfile()) return false
         return englishSentenceStart(service, service.editorConnection(), service.currentInputEditorInfo?.inputType ?: 0,
@@ -1842,7 +1846,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             }
                             return
                         }
-                        val char = if (isShifted) key.uppercase() else key
+                        val char = shiftedLetterText(key, isShifted)
                         ToolPanelEditTextHolder.editText?.let { et ->
                             val start = et.selectionStart.coerceAtLeast(0)
                             et.text?.insert(start, char)
