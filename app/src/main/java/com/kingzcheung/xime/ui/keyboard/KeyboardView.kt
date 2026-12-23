@@ -521,7 +521,7 @@ fun KeyboardView(
     LaunchedEffect(
         state.isAsciiMode,
         state.currentSchemaId,
-        state.inputTarget,
+        state.inputProfile,
         state.inputSessionId,
         inputPreferences.englishSentenceCaps,
     ) {
@@ -589,7 +589,7 @@ fun KeyboardView(
         LocalFunctionKeyColors provides KeyboardKeyColors(specialKeyBgColor, specialKeyTextColor),
         LocalEnterKeyText provides state.enterKeyText,
         LocalEnterLongPressNewline provides callbacks.onGestureAction?.let { action ->
-            { action(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND) }
+            { action(com.kingzcheung.xime.keyboard.GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND) }
         },
         LocalKeyboardInputActions provides KeyboardInputActions(
             englishLetters = state.isAsciiMode,

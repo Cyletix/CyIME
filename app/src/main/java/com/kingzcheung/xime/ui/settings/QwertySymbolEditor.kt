@@ -33,6 +33,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.settings.*
+import com.kingzcheung.xime.ui.keyboard.effectiveCornerMode
+import com.kingzcheung.xime.ui.keyboard.forSlideKeyboard
 import com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.rememberSwipeHintsEnabled
 import com.kingzcheung.xime.ui.keyboard.viewedAs
@@ -567,7 +569,7 @@ internal fun LetterSymbolBoardPreview(
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 private fun KeySymbolDialog(key: String, subtitle: String, up: String, down: String,
-    swipes: Map<String, String>?, upperSlot: String?, lowerSlot: String, glideOwnsSwipes: Boolean = false,
+    swipes: Map<String, String>?, upperSlot: String?, lowerSlot: String?, glideOwnsSwipes: Boolean = false,
     allowHorizontalFree: Boolean = true,
     upShown: Boolean = true, downShown: Boolean = true, followUp: Boolean? = null, followDown: Boolean? = null,
     onDismiss: () -> Unit, onDone: (String, String, Map<String, String>?, Boolean?, Boolean?) -> Unit) {
@@ -590,7 +592,6 @@ private fun KeySymbolDialog(key: String, subtitle: String, up: String, down: Str
     // 空着的方向：26 键含左滑、右滑；合并键左右滑用于选字母，只开放空着的竖向（如长按输入时原来输入上方符号的那一滑）。
     val candidateDirections = if (allowHorizontalFree) directions.keys else LetterSwipeBindings.verticalDirections
     val freeDirections = if (swipeDraft == null) emptyList() else candidateDirections.filter { it != upperSlot && it != lowerSlot }
-    val upperDirection = if (lowerSlot == "up") "down" else "up"
     var open by rememberSaveable(key) { mutableStateOf("upper") }
     var leaving by remember(key) { mutableStateOf(false) }
     val askFirst by rememberUpdatedState(changed)
@@ -609,8 +610,8 @@ private fun KeySymbolDialog(key: String, subtitle: String, up: String, down: Str
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // 和键盘上同一个规矩：上方那一滑设了动作，右上角写动作名；左右滑键面上不写。
                     val draft = swipeDraft.orEmpty()
-                    val upperBound = LetterSwipeBindings.label(draft["$letter.$upperDirection"])
-                    val lowerBound = LetterSwipeBindings.label(draft["$letter.$lowerSlot"])
+                    val upperBound = upperSlot?.let { LetterSwipeBindings.label(draft["$letter.$it"]) }
+                    val lowerBound = lowerSlot?.let { LetterSwipeBindings.label(draft["$letter.$it"]) }
                     SettingsKeyFace(key.uppercase(), upperBound ?: upText, lowerBound ?: downText,
                         Modifier.size(width = 72.dp, height = 84.dp).testTag("symbol-editor-keycap"),
                         mainSize = 26.sp, cornerSize = 13.sp, upperShown = upShown, lowerShown = downShown,
