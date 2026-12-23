@@ -1817,7 +1817,7 @@ class CandidatePolicy : public Filter {
   // Right after a comma or full stop of a text in Chinese. (K60 | 手机 goes on, it is no new clause.)
   static bool NewClause(const string& before) {
     const size_t last = before.find_last_not_of(' ');
-    return before.size() >= 4 && before.back() != kPreviousMessageEnd && !cyime::GoesOnAfterHan(before) &&
+    return !before.empty() && before.back() != kPreviousMessageEnd && !cyime::GoesOnAfterHan(before) &&
            last != string::npos && !std::isalnum(static_cast<unsigned char>(before[last])) &&
            !cyime::HanBefore(cyime::ReadNumbers(before), 17).empty();
   }
@@ -1877,8 +1877,10 @@ class CandidatePolicy : public Filter {
     vector<string> words;
     vector<double> values, picks, typed;
     vector<char> lines;
+    vector<char> made;     // of several words
     vector<double> alone;  // after a mark or at the start: the values words are compared by among themselves
     constexpr double kByHand = 0.5;
+    bool picked_first = false;  // the first was picked before: after a mark no made-up sentence passes it
     bool by_hand = false;  // a line of several words put together by hand here before
     size_t characters = 0;
     const Language* language = nullptr;
@@ -1928,7 +1930,10 @@ class CandidatePolicy : public Filter {
                                                              word->evidence_bonus)))
           return {};
         // Picked before at the start of a sentence, where nothing tells one time from another.
-        if (at_start && word && word->choices >= kByHand) return {};
+        if (after_mark && word && word->choices >= kByHand) {
+          if (at_start) return {};
+          picked_first = true;
+        }
       }
       if (std::find(words.begin(), words.end(), p->text()) != words.end()) continue;
       // How common the word is by the dictionary (with the user's own picks), moved by how much likelier the word
@@ -1951,6 +1956,7 @@ class CandidatePolicy : public Filter {
           : sentence->components().size() == 1 ? sentence->components().front().weight : anywhere;
       words.push_back(p->text());
       lines.push_back(sentence != nullptr);
+      made.push_back(sentence && sentence->components().size() > 1);
       values.push_back(after_mark && (characters < 3 || !PiecesAtStart()) ? common : common + here - anywhere);
       alone.push_back(common);
       picks.push_back(!sentence ? p->entry().choices
@@ -1960,14 +1966,14 @@ class CandidatePolicy : public Filter {
       if (sentence && sentence->components().size() > 1 && learned_context_ && language) {
         // 周边 + 有, put together by hand before: the second word was typed after the first.
         const auto* learned = UserDictionary::LearnedContextOf(language->name());
-        string text = typed_before.empty() ? string() : typed_before.substr(1);
+        string text = typed_before.empty() ? string(1, cyime::kUnknownBefore) : typed_before.substr(1);
         bool every = learned != nullptr;
         for (const auto& part : sentence->components()) {
           every = every && cyime::LearnedContext::Amount(learned->At(text).one, part.text) >= kByHand;
           if (learned) typed.back() += learned->Bonus(text, part.text, std::exp(model.LogProb(unseen, model.Id(part.text))));
           text += part.text;
         }
-        by_hand = by_hand || every;
+        by_hand = by_hand || (every && !next);  // one not in the menu gains by it, and stops nothing
       }
     }
     if (words.size() < 2 || !T9SentenceModelLoaded(word_model_)) return {};
@@ -1996,7 +2002,9 @@ class CandidatePolicy : public Filter {
     }
     values.front() += at_start ? kStartMargin : word_margin_;
     size_t winner = std::max_element(values.begin(), values.end()) - values.begin();
-    if (after_mark && characters == 3 && PiecesAtStart() && !lines[winner] && !lines.front()) {
+    bool starts = after_mark && characters == 3 && PiecesAtStart();
+    if (starts && !made.front() && (!made[winner] || picked_first)) {
+      starts = false;
       // One word against another: 不一定 and 你一定, 以外的 and 意外的. How a sentence begins does not tell them apart (the
       // 3,000 commonest words of three characters: 14 keys 19 righted, 36 lost); after a mark, as for two characters.
       if (at_start) return {};
@@ -2031,6 +2039,8 @@ class CandidatePolicy : public Filter {
         winner = cyime::LearnedContext::Leads(where, words, shares);
       }
     }
+    // What was learned moved another word up: no more than above.
+    if (starts && winner && !made[winner] && !made.front()) return {};
     *line = lines[winner];
     return winner ? words[winner] : string();
   }
