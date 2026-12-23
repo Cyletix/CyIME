@@ -18,7 +18,7 @@ keys, outs, pools, teacher = sys.argv[1:5]
 examples = train.load(keys, outs, pools)
 big = train.load_teacher(teacher)
 for b in (0.0, 0.5, 1.0, 1.5, 2.0, 3.0):
-    taught = train.with_teacher(examples, big, defaultdict(lambda: b), 12)
+    taught = train.with_teacher(examples, big, {k: b for k in train.MARGIN}, 12)
     right = defaultdict(lambda: [0, 0, 0, 0])
     for e in taught:
         t = train.choice(e["eng"], [(x - y) / train.WEIGHT for x, y in zip(e["teacher"], e["eng"])], train.MARGIN[e["schema"]])
