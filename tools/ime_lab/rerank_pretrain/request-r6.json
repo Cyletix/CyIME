@@ -8,6 +8,6 @@
  "lr": 7e-05,
  "kl": 0.05,
  "chars_per_worker": 7000000,
- "continue": true,
+ "continue": false,
  "max_round": 40
 }
