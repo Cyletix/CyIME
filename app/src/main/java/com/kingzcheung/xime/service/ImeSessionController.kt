@@ -133,17 +133,18 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 return@launch
             if (unrefined === waiting) unrefined = null
             var elapsedMs = -1L
-            var blocked = true
+            var waitedMs = 0L
             val changed = withContext(service.keyProcessingDispatcher) {
                 val started = android.os.SystemClock.uptimeMillis()
                 refine(waiting).also {
                     elapsedMs = android.os.SystemClock.uptimeMillis() - started
                     // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；展开页读候选不走队列，另看。
                     // 都没有就是人停着在看，谁也没等。
-                    blocked = service.inputCommands.hasPendingCommands || service.expandedCandidatesLoading
+                    waitedMs = if (service.expandedCandidatesLoading) elapsedMs
+                        else service.inputCommands.waitedMillis.coerceAtMost(elapsedMs)
                 }
             }
-            noteRefined(waiting, elapsedMs, changed, blocked)
+            noteRefined(waiting, elapsedMs, changed, waitedMs)
             if (changed && service.uiState.value.inputSessionId == waiting.session &&
                 service.candidateState.value.engineRevision == state.engineRevision) {
                 omissionRevision = state.engineRevision + 1
@@ -160,13 +161,13 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         if (waiting.wordsOnly) service.rimeEngine.refineWords(waiting.state.engineRevision)
         else service.rimeEngine.refineOmission(waiting.state.engineRevision)
 
-    /** [blocked]：算完时有键排着等它（空格那一路本来就是空格在等，总是 true），见 [OmissionPause.onRefined]。 */
-    private fun noteRefined(waiting: Unrefined, elapsedMs: Long, changed: Boolean, blocked: Boolean = true) {
+    /** [waitedMs]：算完时排着的键等了多久（空格那一路是空格从头等到尾），见 [OmissionPause.onRefined]。 */
+    private fun noteRefined(waiting: Unrefined, elapsedMs: Long, changed: Boolean, waitedMs: Long = elapsedMs) {
         // 一两毫秒就回来又没改动的，多半是没有真算（正赶上下一个键），不拿它当「不慢了」。
         if (elapsedMs < 0 || (!changed && elapsedMs < 3)) return
         val length = waiting.state.inputText.length
-        pauseOf(waiting).onRefined(length, elapsedMs, android.os.SystemClock.uptimeMillis(), blocked)
-        if (KeyLatencyProbe.enabled) android.util.Log.d(KeyLatencyProbe.TAG, "refine len=$length ms=$elapsedMs changed=$changed blocked=$blocked")
+        pauseOf(waiting).onRefined(length, elapsedMs, android.os.SystemClock.uptimeMillis(), waitedMs)
+        if (KeyLatencyProbe.enabled) android.util.Log.d(KeyLatencyProbe.TAG, "refine len=$length ms=$elapsedMs changed=$changed waited=$waitedMs")
     }
 
     /**
