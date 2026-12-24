@@ -28,7 +28,8 @@ object ImportedTextEncoding {
             Kind.UTF16 -> Charsets.UTF_16
             else -> return kind
         }
-        val pending = File(file.parentFile, ".encoding.${java.util.UUID.randomUUID()}.converting")
+        // 叫 .installing：进程被杀留下的，StorageHousekeeping 下次启动清掉。
+        val pending = File(file.parentFile, ".encoding.${java.util.UUID.randomUUID()}.installing")
         try {
             java.io.InputStreamReader(file.inputStream().buffered(), strict(charset)).use { reader ->
                 pending.outputStream().buffered().writer(Charsets.UTF_8).use { writer ->
@@ -73,13 +74,14 @@ object ImportedTextEncoding {
         val (multi, bad) = utf8Counts(file)
         if (bad == 0L) return Kind.UTF8
         // 大半是好好的 UTF-8 汉字、夹着几处坏的：是坏了的 UTF-8，不是别的编码（GBK 的字节碰巧凑成 UTF-8 的很少）。
-        if (multi >= bad) return Kind.DAMAGED_UTF8
-        val gbk = commonHits(file, GB18030) ?: return Kind.UNKNOWN
+        if (multi > 4 * bad) return Kind.DAMAGED_UTF8
+        val gbk = commonHits(file, GB18030)
         val big5 = commonHits(file, BIG5)
         return when {
-            big5 == null -> Kind.GBK
-            gbk > 2 * big5 -> Kind.GBK
-            big5 > 2 * gbk -> Kind.BIG5
+            // 解出来一个常用字都没有的（日文 Shift_JIS 之类）不当成 GBK 转。
+            gbk != null && gbk > 0 && (big5 == null || gbk > 2 * big5) -> Kind.GBK
+            big5 != null && big5 > 0 && (gbk == null || big5 > 2 * gbk) -> Kind.BIG5
+            multi >= bad -> Kind.DAMAGED_UTF8
             else -> Kind.UNKNOWN
         }
     }

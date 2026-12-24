@@ -54,7 +54,7 @@ class ImportedTextEncodingTest {
         val utf16 = file("c.txt", "你好\tnh\r\n谢谢\txx\r\n".toByteArray(Charsets.UTF_16))
         assertEquals(ImportedTextEncoding.Kind.UTF16, ImportedTextEncoding.fixInPlace(utf16))
         assertEquals("你好\tnh\r\n谢谢\txx\r\n", utf8(utf16))
-        assertEquals(emptyList<String>(), work.list().orEmpty().filter { it.endsWith(".converting") })
+        assertEquals(emptyList<String>(), work.list().orEmpty().filter { it.startsWith(".encoding.") })
     }
 
     @Test fun utf8AndWhatCannotBeToldApartAreLeftAlone() {
@@ -80,6 +80,19 @@ class ImportedTextEncodingTest {
         assertEquals(ImportedTextEncoding.Kind.UNKNOWN, ImportedTextEncoding.fixInPlace(o))
         assertArrayEquals(one, o.readBytes())
         assertTrue("UTF-8" in ImportedTextEncoding.note("one.txt", ImportedTextEncoding.Kind.UNKNOWN)!!)
+        // 日文 Shift_JIS 解得开 GBK，但一个常用汉字也解不出：不当成 GBK 转。
+        val sjis = "こんにちは\tkonnichiha\nありがとう\tarigatou\n".toByteArray(Charset.forName("Shift_JIS"))
+        val j = file("ja.txt", sjis)
+        assertTrue(ImportedTextEncoding.fixInPlace(j) != ImportedTextEncoding.Kind.GBK)
+        assertArrayEquals(sjis, j.readBytes())
+    }
+
+    /** 短的 GBK 方案文件，字节碰巧凑成几个 UTF-8 字：仍认成 GBK，不说成「坏了几个字节」。 */
+    @Test fun shortGbkSchemaIsNotTakenForDamagedUtf8() {
+        val text = "schema:\n  schema_id: flypy\n  name: 小鹤双拼\n"
+        val f = file("flypy.schema.yaml", text.toByteArray(Charset.forName("GBK")))
+        assertEquals(ImportedTextEncoding.Kind.GBK, ImportedTextEncoding.fixInPlace(f))
+        assertEquals(text, utf8(f))
     }
 
     @Test fun onlyTextFilesAreLookedAt() {

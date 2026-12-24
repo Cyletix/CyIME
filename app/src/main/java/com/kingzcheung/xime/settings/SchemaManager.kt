@@ -334,13 +334,13 @@ object SchemaManager {
 
             // 电脑上存成 GBK、Big5、UTF-16 的方案和词库，Rime 读出来全是乱码：装之前转成 UTF-8（ImportedTextEncoding）。
             // 内置方案集都是 UTF-8，词库又大，不看。
-            val encodingNotes = if (packageId == SchemaManifestManager.BUILTIN_PACKAGE_ID) emptyList() else
+            val encodingNotes: List<Pair<String, String>> = if (packageId == SchemaManifestManager.BUILTIN_PACKAGE_ID) emptyList() else
                 targetFiles.filter(ImportedTextEncoding::isText).mapNotNull { name ->
                     val file = File(staged, name)
                     if (!file.isFile || !file.canonicalPath.startsWith(staged.canonicalPath + File.separator)) return@mapNotNull null
                     runCatching { ImportedTextEncoding.note(name, ImportedTextEncoding.fixInPlace(file)) }
                         .onFailure { FileLogger.w(TAG, "installPackageFromMarketDir: encoding check skipped for $name: ${it.message}") }
-                        .getOrNull()
+                        .getOrNull()?.let { name to it }
                 }
 
             // Rime 装载根目录下以 schema_id 命名的方案；目录名和文件名不是方案 ID。
@@ -442,7 +442,8 @@ object SchemaManager {
             FileLogger.i(TAG, "installPackageFromMarketDir: success for $packageId, firstSchema=$firstSchema")
             InstallFromDirResult(success = true, newSchemaIds = newIds, unresolvedDeps = unresolved,
                 parseFailures = parseFailures, resourcesOnly = definitions.isEmpty(), keptExistingFiles = keptExisting,
-                notes = listOfNotNull(packagePunctuationNote) + badGrammars.map { (name, why) -> "「$name」没有导入：$why" } + encodingNotes,
+                notes = listOfNotNull(packagePunctuationNote) + badGrammars.map { (name, why) -> "「$name」没有导入：$why" } +
+                    encodingNotes.filter { it.first in installedFiles }.map { it.second },
                 grammarModels = installedFiles.filter { '/' !in it && GrammarModelFile.isGrammar(it) })
         } catch (e: Exception) {
             FileLogger.e(TAG, "installPackageFromMarketDir: UNCAUGHT exception for $packageId", e)
