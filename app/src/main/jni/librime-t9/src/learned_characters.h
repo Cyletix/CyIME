@@ -33,7 +33,7 @@ class LearnedCharacters {
  public:
   // How likely any character is anywhere, and what the estimate with one character less is worth, in choices.
   static constexpr double kAnyCharacter = 0.02;
-  static constexpr double kWorth[3] = {5.0, 2.0, 1.0};
+  static constexpr double kWorth[3] = {10.0, 5.0, 2.0};
 
   void Clear() { rows_.clear(); }
   bool empty() const { return rows_.empty(); }
