@@ -53,7 +53,7 @@
 - **本人学习记录那一半门禁要重放**（`candidate_policy.cc` 变了；没装 `t9_second.onnx` 时逐句不变）
 - 怎么退回：`SecondWordShare()` 返回 0（主机上 `CYIME_SECOND_WORD_SHARE=0`）；或删掉 `t9_second.onnx`
 - 量法：`build_first_word_dialog_set.py --most 12`（探针加 `-Dcontext.previous=true`）、`build_first_word_set.py --most 12`、`build_piece_set.py ... 2,3`（`keys.py --every 12`），`run.sh` 两次，主机引擎设 `CYIME_SECOND_WORD_SHARE=0` 是改前
-- 真机试法：装上第二个模型，微信里发「这部电影什么时候上映的？」，再九键打 shangying（7426494664）停一下，首选应是「上映」
+- 真机试法：装上第二个模型，微信里发「这部电影什么时候上映的？」，再九键打 shangying（742649464）停一下，首选应是「上映」
 
 ## 双拼也按「前面的字」记选过的词（2026-12-25）
 
