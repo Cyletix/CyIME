@@ -1444,6 +1444,10 @@ val prepareChineseDictionaries by tasks.registering {
                     "  prefer_user_entries: true\n  ngram_dictionary_prior: 0.02\n  reading_table: cyime_readings\n" +
                     // 2026-12-14 学过的词按「词库概率 + 选过的次数」算分，同全拼（上面 26 键 t9 段 learned_evidence_prior）。
                     "  learned_evidence_prior: 3000\n  learned_code_prior: 10\n  learned_evidence_share: 0.5\n" +
+                    // 2026-12-25 选过的词也按前面的字记（learned_context.h），同全拼（上面 26 键 t9 段 learned_context，A126/A127
+                    // 当时只开了全拼）。小鹤边打边学（六种话题各 1000 句，错了动手改，34 MB 重排，主机真引擎）：变对 110、变错 11
+                    // （CrossWOZ 896 → 947）；学完只看日常 230 句六份一句不变；马上换话题、一次不改约 1800 句变对 1、变错 18（景点 → 经典）。
+                    "  learned_context: true\n" +
                     // 2026-12-04 上文同全拼（上面 26 键 t9 段 context_weight）。小鹤：接真上文 2000 句 +17（18/1），另 1146 句
                     // +7（11/4）；空输入框 2153 句 +9（10/1）；上文无关 1146 句 −5（1/6）。其他双拼方案由这份生成，同用此值。
                     "  context_weight: 0.5\n" +
