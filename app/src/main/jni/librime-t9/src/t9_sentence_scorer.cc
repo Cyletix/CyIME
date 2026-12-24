@@ -753,16 +753,39 @@ struct SecondHolder {
   std::mutex mutex;                            // the model and its state; scoring holds it
   std::unique_ptr<cyime::T9RerankModel> model;  // null: none yet, or not to be had
   path file, failed;
+  // Size and time of the file read (`file`) and of the one that could not be (`failed`; empty: there was none).
+  std::string file_stamp, failed_stamp;
   std::atomic<bool> loading{false};
   std::thread loader;
   ~SecondHolder() { if (loader.joinable()) loader.join(); }
-  // Ready to read `wanted`; false meanwhile (the first call starts reading it in the background).
-  bool Ready(const path& wanted) {
-    if (model && file == wanted) return true;
-    if (failed == wanted || loading.load()) return false;
+  static std::string Stamp(const path& at) {
     std::error_code error;
-    if (!std::filesystem::is_regular_file(wanted, error)) { failed = wanted; return false; }
+    if (!std::filesystem::is_regular_file(at, error)) return std::string();
+    const auto size = std::filesystem::file_size(at, error);
+    if (error) return std::string();
+    const auto time = std::filesystem::last_write_time(at, error);
+    if (error) return std::string();
+    return std::to_string(size) + ":" + std::to_string(time.time_since_epoch().count());
+  }
+  // Ready to read `wanted`; false meanwhile (the first call starts reading it in the background).
+  // 2026-12-25 review: the file taken away (the model removed in the app) takes the model out of memory too (about 60 MB)
+  // and it is no longer asked; a file put there or replaced later is read then. A file that cannot be read is tried again
+  // only once it changes, so a bad file is not read again at every pause.
+  bool Ready(const path& wanted) {
+    if (model && file == wanted) {
+      if (Stamp(wanted) == file_stamp) return true;
+      model.reset();
+      file.clear();
+    }
+    if (loading.load()) return false;
+    if (failed == wanted) {
+      if (Stamp(wanted) == failed_stamp) return false;
+      failed.clear();
+    }
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(wanted, error)) { failed = wanted; failed_stamp.clear(); return false; }
     const auto load = [this, wanted] {
+      const std::string stamp = Stamp(wanted);  // before reading: changed while read, it is read again
       std::unique_ptr<cyime::T9RerankModel> read;
       try {
         read = cyime::T9RerankModel::Load(wanted);
@@ -770,8 +793,8 @@ struct SecondHolder {
         LOG(ERROR) << "T9 second sentence model not read: " << error.what();
       }
       std::lock_guard<std::mutex> lock(mutex);
-      if (read && read->vocabulary() == 8000 && read->places() >= 126) { model = std::move(read); file = wanted; }
-      else { model.reset(); failed = wanted; LOG(ERROR) << "T9 second sentence model unusable: " << wanted; }
+      if (read && read->vocabulary() == 8000 && read->places() >= 126) { model = std::move(read); file = wanted; file_stamp = stamp; }
+      else { model.reset(); failed = wanted; failed_stamp = stamp; LOG(ERROR) << "T9 second sentence model unusable: " << wanted; }
       loading = false;
     };
     if (loader.joinable()) loader.join();
@@ -792,6 +815,8 @@ struct SecondHolder {
     model.reset();
     file.clear();
     failed.clear();
+    file_stamp.clear();
+    failed_stamp.clear();
   }
 };
 
