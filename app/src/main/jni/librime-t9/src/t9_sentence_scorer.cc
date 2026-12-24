@@ -727,6 +727,122 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
   }
 }
 
+namespace {
+// The second model: 6 layers 768 wide (uer/gpt2-distil-chinese-cluecorpussmall, 60 M) or more, read by the same class as the
+// rerank model. Public pools of the pause (CrossWOZ, KdConv, reviews: 4043 sentences a keyboard, host engine, 34 MB rerank;
+// tools/ime_lab/second_opinion), best 4 within 6 of the first, share 1.5: first choice right nine keys 2957 -> 3099,
+// 14 keys 3060 -> 3154, full pinyin 3341 -> 3396. Our own rerank models as the second gained a fifth of that: two models
+// that learnt from the same text agree on what they get wrong.
+constexpr size_t kSecondMost = 4;
+constexpr double kSecondSpan = 6.0, kSecondShare = 1.5;
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons: CYIME_SECOND_SHARE (0: off), CYIME_SECOND_MOST, CYIME_SECOND_SPAN, CYIME_SECOND_CONTEXT=0 (read without
+// the text before).
+double SecondShare() { static const double v = Setting("CYIME_SECOND_SHARE", kSecondShare); return v; }
+size_t SecondMost() { static const double v = Setting("CYIME_SECOND_MOST", kSecondMost); return static_cast<size_t>(v); }
+double SecondSpan() { static const double v = Setting("CYIME_SECOND_SPAN", kSecondSpan); return v; }
+bool SecondReadsContext() { static const bool v = Setting("CYIME_SECOND_CONTEXT", 1) != 0; return v; }
+#else
+double SecondShare() { return kSecondShare; }
+size_t SecondMost() { return kSecondMost; }
+double SecondSpan() { return kSecondSpan; }
+bool SecondReadsContext() { return true; }
+#endif
+
+struct SecondHolder {
+  std::mutex mutex;                            // the model and its state; scoring holds it
+  std::unique_ptr<cyime::T9RerankModel> model;  // null: none yet, or not to be had
+  path file, failed;
+  std::atomic<bool> loading{false};
+  std::thread loader;
+  ~SecondHolder() { if (loader.joinable()) loader.join(); }
+  // Ready to read `wanted`; false meanwhile (the first call starts reading it in the background).
+  bool Ready(const path& wanted) {
+    if (model && file == wanted) return true;
+    if (failed == wanted || loading.load()) return false;
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(wanted, error)) { failed = wanted; return false; }
+    const auto load = [this, wanted] {
+      std::unique_ptr<cyime::T9RerankModel> read;
+      try {
+        read = cyime::T9RerankModel::Load(wanted);
+      } catch (const std::exception& error) {
+        LOG(ERROR) << "T9 second sentence model not read: " << error.what();
+      }
+      std::lock_guard<std::mutex> lock(mutex);
+      if (read && read->vocabulary() == 8000 && read->places() >= 126) { model = std::move(read); file = wanted; }
+      else { model.reset(); failed = wanted; LOG(ERROR) << "T9 second sentence model unusable: " << wanted; }
+      loading = false;
+    };
+    if (loader.joinable()) loader.join();
+    loading = true;
+#if defined(__ANDROID__)
+    loader = std::thread([this, load] { setpriority(PRIO_PROCESS, 0, 10); load(); });
+    return false;
+#else
+    mutex.unlock();  // the caller holds it; on the host it is read at once, so that a run does not depend on the disk
+    load();
+    mutex.lock();
+    return model && file == wanted;
+#endif
+  }
+  void Release() {
+    if (loader.joinable()) loader.join();
+    std::lock_guard<std::mutex> lock(mutex);
+    model.reset();
+    file.clear();
+    failed.clear();
+  }
+};
+
+SecondHolder& Second() {
+  static SecondHolder holder;
+  return holder;
+}
+}  // namespace
+
+size_t T9ChooseWithSecond(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
+                          const std::vector<double>& gains, const std::vector<char>& learned, size_t today) {
+  if (texts.size() != gains.size() || learned.size() != texts.size() || today >= texts.size() || !(SecondShare() > 0)) return today;
+  if (refining && search_open && KeyWaits()) return today;
+  std::vector<size_t> near;
+  for (size_t i = 0; i < texts.size(); ++i)
+    if (std::isfinite(gains[i]) && gains[i] >= gains[today] - SecondSpan()) near.push_back(i);
+  std::stable_sort(near.begin(), near.end(), [&](size_t a, size_t b) { return gains[a] > gains[b]; });
+  if (near.size() > SecondMost()) near.resize(SecondMost());
+  if (near.size() < 2 || std::any_of(near.begin(), near.end(), [&](size_t i) { return learned[i] != 0; })) return today;
+  try {
+    const auto resolved = ModelPathCache().Resolve(model);
+    if (resolved.empty()) return today;
+    std::vector<int32_t> context;
+    std::vector<std::vector<int32_t>> tokens;
+    {
+      // The characters as the rerank model has them (the same vocabulary).
+      std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+      const auto* s = SharedScorer().instance.get();
+      if (!s || !s->kv || SharedScorer().loaded_path != resolved) return today;
+      if (SecondReadsContext()) context = s->Tokens(ExtractTrailingHanContext(left_context));
+      for (size_t i : near) tokens.push_back(s->Tokens(texts[i]));
+    }
+    auto& second = Second();
+    std::lock_guard<std::mutex> lock(second.mutex);
+    if (!second.Ready(resolved.parent_path() / "t9_second.onnx")) return today;
+    if (context.size() + 40 >= second.model->places()) context.erase(context.begin(), context.end() - std::min(context.size(), second.model->places() - 41));
+    const auto scores = second.model->Score(context, tokens);
+    size_t pick = today;
+    double best = -std::numeric_limits<double>::infinity();
+    for (size_t k = 0; k < near.size(); ++k) {
+      if (!std::isfinite(scores[k])) return today;  // all of them or none
+      const double value = gains[near[k]] + SecondShare() * scores[k];
+      if (value > best) { best = value; pick = near[k]; }
+    }
+    return pick;
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 second sentence model unavailable: " << error.what();
+    return today;
+  }
+}
+
 bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
   if (!refining || KeyWaits() || (kTimed && awaited && ms_per_key * static_cast<double>(keys) > kCommitMs)) return false;
   try {
@@ -819,6 +935,7 @@ void T9SetRefiningSentences(bool active) {
   if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
 }
 void T9ReleaseSentenceScorer() {
+  Second().Release();
   scorer.reset();
   SharedScorer().Reset();
   ModelPathCache().Reset();

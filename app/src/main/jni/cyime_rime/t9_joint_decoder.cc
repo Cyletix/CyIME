@@ -590,6 +590,20 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           winner_j = j;
         }
       }
+      // The best few once more by the second model (T9ChooseWithSecond), from the same gains.
+      if (!paths.front().pinned && indices.size() > 1) {
+        vector<double> gains(indices.size(), std::numeric_limits<double>::quiet_NaN());
+        vector<char> learned(indices.size(), 0);
+        gains[0] = o.t9_sentence_margin_;
+        for (size_t j = 0; j < indices.size(); ++j) {
+          for (const auto& word : paths[indices[j]].sentence.components())
+            if (word.commit_count > 0 || word.evidence > 0) learned[j] = 1;
+          if (j && std::isfinite(neural[j]) &&
+              T9KeepsLearnedNames(paths[0].sentence, paths[indices[j]].sentence, o.t9_ngram_.get()))
+            gains[j] = order[indices[j]].second - order[0].second + o.t9_sentence_weight_ * (neural[j] - neural[0]);
+        }
+        winner_j = T9ChooseWithSecond(o.t9_sentence_model_, kv_ctx, texts, gains, learned, winner_j);
+      }
       const double top_anchor = order[0].second;
       if (winner_j > 0) {
         order[indices[winner_j]].second = top_anchor + 1e-3;
