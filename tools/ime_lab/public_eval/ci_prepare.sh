@@ -1,13 +1,13 @@
 #!/bin/bash
-# ci_prepare.sh REPO TOOLS WORK OUT.tar.zst：编 REPO 的主机版引擎，备好用户目录（多一个小鹤双拼）、评测程序和用例，打成一包。
+# ci_prepare.sh REPO TOOLS WORK OUT.tar.zst：编 REPO 的主机版引擎，备好用户目录（多一个小鹤双拼、14 键小鹤双拼）、评测程序和用例，打成一包。
 # REPO 是要量的版本，TOOLS 是带这套评测脚本的版本（量旧版本时两个不同）。
 set -eu
 repo=$(cd "$1" && pwd); tools=$(cd "$2" && pwd); work=$3; out=$4
 mkdir -p "$work"
 bash "$tools/tools/ime_lab/host_replay/cloud_setup.sh" "$repo" "$work" || { tail -40 "$work"/build.err; grep -h -A3 "error:" "$work"/hostcache/builds/*/build.log | tail -40; exit 1; }
 rm -rf "$work/tpl4"; cp -a "$work/tpl" "$work/tpl4"; rm -rf "$work/tpl4/build"
-sed -i 's/^    - schema: rime_ice$/    - schema: rime_ice\n    - schema: double_pinyin_flypy/' "$work/tpl4/default.custom.yaml"
-grep -q double_pinyin_flypy "$work/tpl4/default.custom.yaml"
+sed -i 's/^    - schema: rime_ice$/    - schema: rime_ice\n    - schema: double_pinyin_flypy\n    - schema: double_pinyin_flypy_14jian/' "$work/tpl4/default.custom.yaml"
+grep -q 'schema: double_pinyin_flypy_14jian' "$work/tpl4/default.custom.yaml"
 java=$tools/tools/ime_lab; J=$work/hostcache/dependencies/javac; mkdir -p "$work/evcls"
 "$J" -d "$work/evcls" "$java/android_replay/RimeEngine.java" "$java/host_replay/T9MixedLearnProbe.java" "$java/public_eval/SentenceEvalProbe.java"
 libs=$(python3 -c "import json; print(':'.join(json.load(open('$work/paths.json')).values()))")

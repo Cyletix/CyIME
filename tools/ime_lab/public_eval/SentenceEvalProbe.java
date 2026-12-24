@@ -12,7 +12,7 @@ import java.util.List;
  *
  * SentenceEvalProbe LIB USER CASES OUT SCHEMAS SHARD/COUNT
  *   CASES: keys.tsv of keys.py (id, text, pinyin, flypy); SCHEMAS: comma list of t9_pinyin, pinyin_14jian,
- *   rime_ice, double_pinyin_flypy; SHARD/COUNT: this process takes rows with index % COUNT == SHARD.
+ *   rime_ice, double_pinyin_flypy, double_pinyin_flypy_14jian; SHARD/COUNT: this process takes rows with index % COUNT == SHARD.
  * Output, one row per schema and case: schema, id, keys, rank right after the last key, rank after the pause
  * (1-based within 100, -1 = absent), first candidate after the pause, first 5 after the pause (| separated),
  * microseconds for typing, microseconds waiting for the refinement, the engine's scoring status
@@ -31,6 +31,12 @@ public final class SentenceEvalProbe {
   static int rank(String[][] rows, String text) {
     for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && rows[i][0].equals(text)) return i + 1;
     return -1;
+  }
+
+  static String merged14(String letters) {
+    StringBuilder b = new StringBuilder();
+    for (char c : letters.toCharArray()) if (c >= 'a' && c <= 'z') b.append(T9MixedLearnProbe.KEYS14.charAt(c - 'a'));
+    return b.toString();
   }
 
   public static void main(String[] a) throws Exception {
@@ -63,7 +69,10 @@ public final class SentenceEvalProbe {
         // On a pause the keyboard refines like ChatReplay.settle(): nine keys' queued sentence scores, and the
         // spelling/sentence pass of schemas with an edit or omission schema (14 keys, 26 keys, 双拼).
         boolean idle = e.nativeGetSchemaString(schema, "cyime_edit_schema") != null
-            || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null;
+            || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null
+            // 14 键双拼的补查方案是空名（读出来是 null），键盘从 12-25 起停一下照样交给引擎整理（ImeSessionController.pauseRefines）。
+            // -Drefine.k14double=true 照这样量；不写 = 以前的键盘，停一下什么也不做。
+            || Boolean.getBoolean("refine.k14double") && schema.equals("double_pinyin_flypy_14jian");
         for (int n = 1; n < lines.size(); n++) {
           if ((n - 1) % count != shard || lines.get(n).isEmpty()) continue;
           String[] f = lines.get(n).split("\t", -1);
@@ -71,7 +80,10 @@ public final class SentenceEvalProbe {
             if (f.length < 7 || f[6].equals("-")) continue;
             e.nativeNoteTypedText(f[6]);
           }
-          String keys = schema.equals("double_pinyin_flypy") ? f[3] : T9MixedLearnProbe.digits(f[2].replace("'", ""));
+          // 14 键小鹤双拼：小鹤的键再按到 14 键的合并键上（键位同 14 键全拼）。
+          String keys = schema.equals("double_pinyin_flypy") ? f[3]
+              : schema.equals("double_pinyin_flypy_14jian") ? merged14(f[3])
+              : T9MixedLearnProbe.digits(f[2].replace("'", ""));
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
           // build_context_set.py cases: the text before the clause is what the app reports in front of the cursor.
           // -Dcontext.shuffle=true: the context of a clause far down the list, as if the text box were in another chat.

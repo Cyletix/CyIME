@@ -178,4 +178,19 @@ class OmissionPauseTest {
         // 只有合并键的代表字母算：别的大写（26 键里 Shift 打的大写）不算。
         assertFalse(pauseInputLetters("GAOW", merged14 = true))
     }
+
+    /** 14 键双拼（12-25）：补查没做，停一下照样整理；别的没做补查的合并键布局照旧不整理。 */
+    @Test fun fourteenKeyDoublePinyinRefinesWithoutLookups() {
+        val capital = com.kingzcheung.xime.settings.TapCode.MERGED_CAPITAL
+        val lower = com.kingzcheung.xime.settings.TapCode.LOWERCASE_LETTER
+        val double = com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN
+        val pinyin = com.kingzcheung.xime.settings.InputScheme.PINYIN
+        assertTrue(pauseRefines(false, double, capital))
+        assertTrue(pauseRefines(true, pinyin, capital))
+        assertTrue(pauseRefines(true, double, lower))
+        assertFalse(pauseRefines(false, double, lower))
+        assertFalse(pauseRefines(false, pinyin, capital))
+        // 14 键双拼的编码：小鹤 zuo → zo → ZO，ming → mk → mJ（j、k 同一个键）。
+        assertTrue(pauseInputLetters("ZOmJ", merged14 = true))
+    }
 }
