@@ -15,6 +15,8 @@ import java.io.File
  */
 internal object VoiceWords {
     const val USER_FILE = "voice/user_words.txt"
+    /** `voice/user_words.txt` 第二列标记：用户手工添加的短语或个人词，不经虚词过滤（避免误删「张有才」「李和平」等人名）。 */
+    const val MANUAL_TAG = "manual"
     const val MAX_CHARS = 6
     const val MAX_USER = 1000
     const val MAX_CELL = 3000
@@ -43,7 +45,7 @@ internal object VoiceWords {
     private const val FUNCTION_START = "我你他她它这那是有在就要用把被给和也都很太还又再才"
     private const val FUNCTION_END = "的了呢吗吧啊么着过它他她我你这那是有在把被给得地"
     /** 虚词开头或结尾的短语（与 Windows VoiceWords.Phrase 同一张字表）。 */
-    fun grammarPhrase(text: String) = text.isNotEmpty() && (text.first() in FUNCTION_START || text.last() in FUNCTION_END)
+    fun grammarPhrase(text: String) = text.isNotEmpty() && (text[0] in FUNCTION_START || text[text.length - 1] in FUNCTION_END)
 
     data class Word(val text: String, val user: Boolean)
 
@@ -51,21 +53,42 @@ internal object VoiceWords {
     fun eligible(text: String) = text.length in 2..MAX_CHARS && text.all(::isHan)
 
     /**
-     * [user]：用户词，重要的在前。[cell]：细胞词库的词，重要的在前。[model] 为 null 时按随包常见词表筛。
-     * 同一个词只留一次（用户词优先）。
+     * [manual]：用户手工加的短语/个人词，优先保留且跳过虚词过滤（避免误删带「有/和/才/在」等人名）。
+     * [user]：用户词库自动学到的词，重要的在前。[cell]：细胞词库的词，重要的在前。[model] 为 null 时按随包常见词表筛。
+     * 同一个词只留一次（手工词 > 学到的词 > 细胞词库）。
      */
-    fun select(user: Sequence<String>, cell: Sequence<String>, model: WordLanguageModel?): List<Word> {
+    fun select(
+        user: Sequence<String>,
+        cell: Sequence<String>,
+        model: WordLanguageModel?,
+        manual: Sequence<String> = emptySequence(),
+    ): List<Word> {
         val seen = HashSet<String>()
         fun common(w: String): Boolean {
             val m = model ?: return w in bundledCommon
             val id = m.id(w)
             return id >= 0 && m.unigram(id) > COMMON
         }
-        fun take(words: Sequence<String>, limit: Int, isUser: Boolean): List<Word> =
-            words.map { it.trim() }.filter { eligible(it) && it !in seen && !common(it) && !grammarPhrase(it) }
+        fun take(words: Sequence<String>, limit: Int, isUser: Boolean, skipGrammarFilter: Boolean = false): List<Word> =
+            if (limit <= 0) emptyList()
+            else words.map { it.trim() }
+                .filter { eligible(it) && it !in seen && !common(it) && (skipGrammarFilter || !grammarPhrase(it)) }
                 .onEach { seen.add(it) }.take(limit).map { Word(it, isUser) }.toList()
-        val own = take(user, MAX_USER, true)
-        return own + take(cell, MAX_CELL, false)
+        val ownManual = take(manual, MAX_USER, isUser = true, skipGrammarFilter = true)
+        val ownLearned = take(user, MAX_USER - ownManual.size, isUser = true, skipGrammarFilter = false)
+        return ownManual + ownLearned + take(cell, MAX_CELL, isUser = false, skipGrammarFilter = false)
+    }
+
+    internal fun parseUserLines(lines: Iterable<String>): Pair<List<String>, List<String>> {
+        val manual = ArrayList<String>()
+        val learned = ArrayList<String>()
+        for (raw in lines) {
+            if (raw.isBlank()) continue
+            val tab = raw.indexOf('\t')
+            if (tab > 0 && raw.substring(tab + 1).trim() == MANUAL_TAG) manual += raw.substring(0, tab).trim()
+            else learned += (if (tab > 0) raw.substring(0, tab) else raw).trim()
+        }
+        return manual to learned
     }
 
     /** sherpa-onnx 离线 transducer 的热词串（modelingUnit = "bpe"）：每行一个词，字之间空格，行尾 `:分数`。 */
@@ -124,7 +147,7 @@ internal object VoiceWords {
         val lm = File(filesDir, "rime/t9_ngram.lm")
         val key = (listOf(userFile, lm) + cellFiles).joinToString("|") { "${it.name}:${it.isFile}:${it.length()}:${it.lastModified()}" }
         cached?.let { if (it.first == key) return@runCatching it.second }
-        val user = if (userFile.isFile) userFile.readLines(Charsets.UTF_8).map { it.substringBefore('\t') } else emptyList()
+        val (manual, user) = if (userFile.isFile) parseUserLines(userFile.readLines(Charsets.UTF_8)) else (emptyList<String>() to emptyList())
         // 细胞词库各自按权重排好后轮流取，一本大词库（如方舟 5000 多条）不会把别的挤掉。
         val perDict = cellFiles.map { f -> f.useLines(Charsets.UTF_8) { cellWords(it) } }
         val cell = sequence {
@@ -132,6 +155,6 @@ internal object VoiceWords {
             for (i in 0 until longest) for (d in perDict) if (i < d.size) yield(d[i])
         }
         val model = if (lm.isFile) runCatching { WordNgram.open(lm) }.getOrNull() else null
-        select(user.asSequence(), cell, model).also { cached = key to it }
+        select(user.asSequence(), cell, model, manual = manual.asSequence()).also { cached = key to it }
     }.getOrDefault(emptyList())
 }

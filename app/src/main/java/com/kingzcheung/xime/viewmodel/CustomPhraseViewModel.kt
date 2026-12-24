@@ -11,9 +11,13 @@ import com.kingzcheung.xime.settings.PhraseLineBreaks
 import com.kingzcheung.xime.settings.PinGroups
 import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.settings.WordLookup
+import com.kingzcheung.xime.settings.WordLookupCore
 import com.kingzcheung.xime.rime.RimeConfigHelper
 import com.kingzcheung.xime.rime.RimeEngine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +39,12 @@ data class CustomPhraseUiState(
     val editWeight: String = "",
     /** 编辑框里的「固定在第几位」，空＝不固定。 */
     val editPlace: String = "",
+    /** 纯汉字短语（如人名）保存时是否同时加入拼音词库，让全拼、简拼与整句都能打出。 */
+    val editAddToPinyin: Boolean = true,
+    /** 自动注上或用户修改后的拼音读音（空格隔开，如 zhang xiao ming）。 */
+    val editPinyin: String = "",
+    /** 正在按内置词库自动注音。 */
+    val editPinyinLoading: Boolean = false,
     /** 固定的词（长按候选固定的、短语填了第几位的），按编码排。 */
     val pins: List<PinnedWord> = emptyList(),
     /** 设置页列的固定：按输入方式分组，我的短语带出的几条合成一行。 */
@@ -57,6 +67,8 @@ internal fun phrasePlace(text: String): Int? = text.trim().toIntOrNull()?.takeIf
 class CustomPhraseViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application.applicationContext
     private var schemaId: String? = null
+    private var pinyinLookupJob: Job? = null
+    private var editPinyinManuallyEdited: Boolean = false
 
     private val _uiState = MutableStateFlow(CustomPhraseUiState())
     val uiState: StateFlow<CustomPhraseUiState> = _uiState.asStateFlow()
@@ -188,7 +200,14 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    fun addEntry(word: String, code: String, weight: Int? = null, place: Int? = null) {
+    fun addEntry(
+        word: String,
+        code: String,
+        weight: Int? = null,
+        place: Int? = null,
+        addToPinyin: Boolean = false,
+        pinyinReading: String = "",
+    ) {
         val trimmedWord = word.trim()
         val trimmedCode = code.trim()
         if (trimmedWord.isEmpty() || trimmedCode.isEmpty()) return
@@ -197,6 +216,13 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
             if (!edit { it + entry }) return@launch
             applyPhrases()
             applyPlace(null, entry, place)
+            if (addToPinyin && WordLookupCore.isPinyinLearnablePhrase(trimmedWord)) {
+                val learned = withContext(Dispatchers.IO) { WordLookup.learnPhrase(context, trimmedWord, pinyinReading) }
+                _uiState.update {
+                    it.copy(importMessage = if (learned) "已保存「$trimmedWord」，全拼、简拼、整句与语音热词均可用"
+                        else "已保存短语「$trimmedWord」，但未能写入拼音词库，请检查读音或在「查词」页补充")
+                }
+            }
         }
     }
 
@@ -272,7 +298,15 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
         return count
     }
 
-    fun updateEntry(index: Int, word: String, code: String, weight: Int? = null, place: Int? = null) {
+    fun updateEntry(
+        index: Int,
+        word: String,
+        code: String,
+        weight: Int? = null,
+        place: Int? = null,
+        addToPinyin: Boolean = false,
+        pinyinReading: String = "",
+    ) {
         val trimmedWord = word.trim()
         val trimmedCode = code.trim()
         if (trimmedWord.isEmpty() || trimmedCode.isEmpty()) return
@@ -286,6 +320,13 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
             if (!saved) return@launch
             applyPhrases()
             applyPlace(old, entry, place)
+            if (addToPinyin && WordLookupCore.isPinyinLearnablePhrase(trimmedWord)) {
+                val learned = withContext(Dispatchers.IO) { WordLookup.learnPhrase(context, trimmedWord, pinyinReading) }
+                _uiState.update {
+                    it.copy(importMessage = if (learned) "已更新「$trimmedWord」并加入拼音词库，全拼、简拼与语音热词均可用"
+                        else "已更新短语「$trimmedWord」，但未能写入拼音词库，请检查读音或在「查词」页补充")
+                }
+            }
         }
     }
 
@@ -316,11 +357,19 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun showAddDialog() {
-        _uiState.update { it.copy(showAddDialog = true, editWord = "", editCode = "", editWeight = "", editPlace = "", editIndex = -1) }
+        pinyinLookupJob?.cancel()
+        editPinyinManuallyEdited = false
+        _uiState.update {
+            it.copy(
+                showAddDialog = true, editWord = "", editCode = "", editWeight = "", editPlace = "",
+                editAddToPinyin = true, editPinyin = "", editPinyinLoading = false, editIndex = -1,
+            )
+        }
     }
 
     fun hideAddDialog() {
-        _uiState.update { it.copy(showAddDialog = false) }
+        pinyinLookupJob?.cancel()
+        _uiState.update { it.copy(showAddDialog = false, editPinyinLoading = false) }
     }
 
     fun showEditDialog() {
@@ -328,22 +377,73 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun hideEditDialog() {
-        _uiState.update { it.copy(showEditDialog = false) }
+        pinyinLookupJob?.cancel()
+        _uiState.update { it.copy(showEditDialog = false, editPinyinLoading = false) }
     }
 
     fun setEditing(index: Int, entry: DictEntry) {
+        pinyinLookupJob?.cancel()
+        editPinyinManuallyEdited = false
         _uiState.update { it.copy(
             editIndex = index,
             // 编辑框里是真的换行，存的时候再换成 U+2028。
             editWord = PhraseLineBreaks.typed(entry.word),
             editCode = entry.code,
             editWeight = entry.weight?.toString() ?: "",
-            editPlace = placeOf(entry)?.toString() ?: ""
+            editPlace = placeOf(entry)?.toString() ?: "",
+            editAddToPinyin = false,
+            editPinyin = "",
+            editPinyinLoading = false,
         ) }
     }
 
     fun setEditWord(word: String) {
         _uiState.update { it.copy(editWord = word) }
+        if (!editPinyinManuallyEdited && _uiState.value.editAddToPinyin) {
+            schedulePinyinAnnotation(word)
+        } else if (!WordLookupCore.isPinyinLearnablePhrase(word)) {
+            pinyinLookupJob?.cancel()
+            _uiState.update { it.copy(editPinyinLoading = false) }
+        }
+    }
+
+    fun setEditAddToPinyin(enabled: Boolean) {
+        _uiState.update { it.copy(editAddToPinyin = enabled) }
+        if (!enabled) {
+            pinyinLookupJob?.cancel()
+            _uiState.update { it.copy(editPinyinLoading = false) }
+        } else if (_uiState.value.editPinyin.isBlank()) {
+            schedulePinyinAnnotation(_uiState.value.editWord, immediate = true)
+        }
+    }
+
+    fun setEditPinyin(pinyin: String) {
+        pinyinLookupJob?.cancel()
+        editPinyinManuallyEdited = true
+        _uiState.update { it.copy(editPinyin = pinyin, editPinyinLoading = false) }
+    }
+
+    private fun schedulePinyinAnnotation(word: String, immediate: Boolean = false) {
+        pinyinLookupJob?.cancel()
+        val trimmed = word.trim()
+        if (!WordLookupCore.isPinyinLearnablePhrase(trimmed)) {
+            _uiState.update { it.copy(editPinyin = "", editPinyinLoading = false) }
+            return
+        }
+        _uiState.update { it.copy(editPinyinLoading = true) }
+        pinyinLookupJob = viewModelScope.launch {
+            if (!immediate) delay(150)
+            val reading = withContext(Dispatchers.IO) {
+                runCatching { WordLookupCore.readingFromRimeDir(SchemaManager.getRimeDir(context), trimmed) }.getOrDefault("")
+            }
+            _uiState.update {
+                if (it.editWord.trim() == trimmed && !editPinyinManuallyEdited) {
+                    it.copy(editPinyin = reading, editPinyinLoading = false)
+                } else {
+                    it.copy(editPinyinLoading = false)
+                }
+            }
+        }
     }
 
     fun setEditCode(code: String) {

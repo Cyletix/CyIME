@@ -14,15 +14,17 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     private val appContext: Context = context.applicationContext ?: context
     private val filesDir: File = context.filesDir
     private val noBackupDir: File = context.noBackupFilesDir
-    /** X-ASR 用束搜索带用户词（[VoiceWords]）时的热词串；加载 X-ASR 时定下，空串 = 贪心、无热词（与以前相同）。 */
+    /** X-ASR 用束搜索带用户词（[VoiceWords]）时的热词串；随词表文件变动动态刷新，空串 = 贪心、无热词。 */
     private var xasrHotwords = ""
+    private var xasrBpeEnabled = false
+    private var xasrWordsRef: List<VoiceWords.Word>? = null
     /**
      * 中文 SenseVoice、有用户词（[VoiceWords]）时：SenseVoice 改由 onnxruntime 直接跑（[SenseVoiceCtc]），听写定稿时给用户词
      * 加分（[CtcHotwordSearch]），字幕照旧贪心；这时不再加载 sherpa-onnx 的 SenseVoice，内存不翻倍。没有用户词时与以前完全相同。
      * 2026-11-15 合成语音测评（asr-lexicon-1115）：300 个用户词召回 106→245（10 dB 93→243），对照句字错率不变、无误加；
      * 不加词时与 sherpa-onnx 字错率相同（9.92 / 9.85，对照 6.08 / 5.97，差别是 onnxruntime 版本间的近似平局）。
      */
-    private val ctcSenseVoice = selection.recognitionLanguage == "zh" && selection.secondDir != null &&
+    private val ctcSenseVoice: Boolean get() = selection.recognitionLanguage == "zh" && selection.secondDir != null &&
         !SpeechModelCatalog.isJapaneseZipformer(selection.mode) &&
         // 有流式首遍时也走这条路：二次校正要每帧概率做声音证据（[EvidenceFusion]，speech-arch-1214）。
         (selection.first != null || VoiceWords.forFiles(filesDir).isNotEmpty())
@@ -186,12 +188,13 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     }
     override fun refinePunctuated(samples: FloatArray): String {
         if (japanese) return refine(samples)
-        val xasr = selection.finalizerDir?.let { dir -> finalizer ?: createXasr(dir).also { finalizer = it } }
-        if (xasr == null && ctcSenseVoice) return decodeCtc(samples, words = true).let { cleanSenseVoiceText(it.text, it.language, keepMarks = true) }
-        val recognizer = xasr ?: refiner()
-        val s = if (xasr != null && xasrHotwords.isNotEmpty()) recognizer.createStream(xasrHotwords) else recognizer.createStream()
+        val xasrPair = selection.finalizerDir?.let { activeXasr(it) }
+        if (xasrPair == null && ctcSenseVoice) return decodeCtc(samples, words = true).let { cleanSenseVoiceText(it.text, it.language, keepMarks = true) }
+        val recognizer = xasrPair?.first ?: refiner()
+        val hotwords = xasrPair?.second.orEmpty()
+        val s = if (xasrPair != null && hotwords.isNotEmpty()) recognizer.createStream(hotwords) else recognizer.createStream()
         try {
-            s.acceptWaveform(if (xasr != null && samples.size < XASR_MIN_SAMPLES) samples.copyOf(XASR_MIN_SAMPLES) else samples, 16000)
+            s.acceptWaveform(if (xasrPair != null && samples.size < XASR_MIN_SAMPLES) samples.copyOf(XASR_MIN_SAMPLES) else samples, 16000)
             recognizer.decode(s)
             val result = recognizer.getResult(s)
             return cleanSenseVoiceText(result.text, result.lang, keepMarks = true)
@@ -247,6 +250,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     /** 阶梯释放后在第一次定稿时重新加载 SenseVoice；日语模型本身就是离线识别器，不在此释放。 */
     private fun refiner(): OfflineRecognizer = offline ?: run {
         check(!japanese)
+        senseVoiceCtc?.close(); senseVoiceCtc = null
         createSenseVoice(checkNotNull(selection.secondDir)).also { offline = it }
     }
     override val refinementLoaded: Boolean get() = japanese || online == null ||
@@ -265,6 +269,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         offline?.release(); offline = null
         senseVoiceCtc?.close(); senseVoiceCtc = null
         finalizer?.release(); finalizer = null
+        xasrBpeEnabled = false; xasrWordsRef = null; xasrHotwords = ""
         return true
     }
     // The X-ASR int8 export aborts in its encoder (Reshape) on inputs of 40.2 s or more (2026-10-30 scan,
@@ -272,9 +277,23 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     // It also fails (Conv input shape) below 1440 samples, so shorter input is padded with silence.
     // 用户词（VoiceWords）：有词且 bpe.model 能导出 bpe.vocab 时改用束搜索 + 每次识别带热词。2026-11-15 合成语音
     // 测评（asr-lexicon-1115）：300 个用户词召回 137→197，对照句字错率 5.97→6.01、无误加，每句多约 25 ms。
+    private fun activeXasr(dir: File): Pair<OfflineRecognizer, String> {
+        val latest = if (selection.recognitionLanguage == "zh") VoiceWords.forFiles(filesDir) else emptyList()
+        if (finalizer == null || (!xasrBpeEnabled && latest.isNotEmpty() && File(dir, "bpe.model").isFile)) {
+            finalizer?.release(); finalizer = null
+            finalizer = createXasr(dir)
+        } else if (xasrBpeEnabled && latest !== xasrWordsRef) {
+            xasrWordsRef = latest
+            xasrHotwords = VoiceWords.transducerHotwords(latest)
+        }
+        return checkNotNull(finalizer) to xasrHotwords
+    }
+
     private fun createXasr(dir: File): OfflineRecognizer {
         val words = if (selection.recognitionLanguage == "zh") VoiceWords.forFiles(filesDir) else emptyList()
         val vocab = if (words.isEmpty()) null else File(dir, "bpe.model").takeIf { it.isFile }?.let { BpeVocab.fileFor(it, noBackupDir) }
+        xasrBpeEnabled = vocab != null
+        xasrWordsRef = words
         xasrHotwords = if (vocab != null) VoiceWords.transducerHotwords(words) else ""
         return OfflineRecognizer(config = OfflineRecognizerConfig(modelConfig = OfflineModelConfig(
             transducer = OfflineTransducerModelConfig(requireFile(dir, "encoder-epoch-99-avg-1.int8.onnx"),
@@ -284,7 +303,10 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             decodingMethod = if (vocab != null) "modified_beam_search" else "greedy_search",
             hotwordsScore = VoiceWords.CELL_SCORE))
     }
-    private fun ctc(): SenseVoiceCtc = senseVoiceCtc ?: SenseVoiceCtc(checkNotNull(selection.secondDir)).also { senseVoiceCtc = it }
+    private fun ctc(): SenseVoiceCtc = senseVoiceCtc ?: run {
+        offline?.release(); offline = null
+        SenseVoiceCtc(checkNotNull(selection.secondDir)).also { senseVoiceCtc = it }
+    }
 
     /** 逐处融合的判定模型和调度表（assets/speech/，两端共用）。 */
     private val fusionModel by lazy { FusionModel.load(appContext) }

@@ -177,6 +177,7 @@ object PersonalDictManager {
         if (schemaId != null) ensureSchemaPack(context, schemaId) else ensureSchemaPacks(context)
         if (patches() != before) deploy()
         notifyKeyboard()
+        com.kingzcheung.xime.service.VoiceUserWords.refreshAsync(context)
     }
 
     /** 清理 custom_phrase 文件（仅当文件为空时删除，避免丢失用户数据）。 */

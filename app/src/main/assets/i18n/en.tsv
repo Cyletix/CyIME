@@ -5725,3 +5725,16 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 小屏手机选标准或宽松可拉开键帽间隙减少误触，触控命中范围仍覆盖整格	Standard or Relaxed widens visual gaps between keycaps on compact phones to reduce mis-taps while keeping full-cell touch targets
 紧凑	Compact
 宽松	Relaxed
+同时加入拼音词库	Also add to Pinyin dictionary
+全拼、简拼、整句都能打出，并同步语音热词	Type with full Pinyin, initials, sentences, and sync voice hotwords
+拼音读音（空格隔开，多音字可改）	Pinyin reading (space-separated; editable)
+例如 zhang xiao ming	e.g. zhang xiao ming
+正在按词库自动注音…	Auto-annotating Pinyin…
+请填写 {0} 个字的拼音，音节用空格隔开	Enter {0} Pinyin syllables separated by spaces
+自动按内置词库注音，多音字可直接修改	Auto-filled from built-in dictionary; edit polyphones as needed
+加入拼音词库	Add to Pinyin dictionary
+已加入拼音词库，全拼、简拼与语音热词均可用	Added to Pinyin dictionary for full Pinyin, initials, and voice hotwords
+已保存「{0}」，全拼、简拼、整句与语音热词均可用	Saved “{0}” for full Pinyin, initials, sentences, and voice hotwords
+已更新「{0}」并加入拼音词库，全拼、简拼与语音热词均可用	Updated “{0}” and added to Pinyin dictionary
+已保存短语「{0}」，但未能写入拼音词库，请检查读音或在「查词」页补充	Saved phrase “{0}”, but could not add to Pinyin dictionary; check the reading or add it in Lookup
+已更新短语「{0}」，但未能写入拼音词库，请检查读音或在「查词」页补充	Updated phrase “{0}”, but could not add to Pinyin dictionary; check the reading or add it in Lookup
