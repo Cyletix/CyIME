@@ -35,8 +35,8 @@ internal fun Modifier.sentenceCandidateGesture(
         fun localPoint(raw: Offset): Offset {
             val origin = pointOffset()
             return Offset(
-                (raw.x - origin.x).coerceIn(0f, layout.size.width.toFloat().coerceAtLeast(1f) - 1f),
-                (raw.y - origin.y).coerceIn(0f, layout.size.height.toFloat().coerceAtLeast(1f) - 1f),
+                minOf(maxOf(raw.x - origin.x, 0f), layout.size.width.toFloat().coerceAtLeast(1f) - 1f),
+                minOf(maxOf(raw.y - origin.y, 0f), layout.size.height.toFloat().coerceAtLeast(1f) - 1f),
             )
         }
         fun characterAt(point: Offset): Int {

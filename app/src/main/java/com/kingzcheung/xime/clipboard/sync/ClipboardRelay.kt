@@ -379,9 +379,10 @@ class RelaySync(
         if (!ready) { store.ensureFolder(); ready = true }
         if (item.type == "image") {
             // CE-6: 先完整上传不可变内容寻址 .blob，再更新 <deviceId>.cyr，并保留最近 2 个块防并发读取缺块。
-            val blobName = item.blob!!
+            val blobName = item.blob ?: throw IllegalArgumentException("missing image relay blob name")
+            val plain = blobPlain ?: throw IllegalArgumentException("missing image relay blob payload")
             // 加密最多 8 MB 的图片放到计算线程：同步这条路跑在主线程上，在这里算会卡住键盘。
-            val sealed = withContext(Dispatchers.Default) { RelayBlobEnvelope.seal(key, groupId, deviceId, item.hash, blobPlain!!) }
+            val sealed = withContext(Dispatchers.Default) { RelayBlobEnvelope.seal(key, groupId, deviceId, item.hash, plain) }
             store.putBlob(blobName, sealed)
             if (blobName !in keptBlobs) keptBlobs.addLast(blobName)
             while (keptBlobs.size > 2) keptBlobs.removeFirst()
@@ -441,7 +442,8 @@ class RelaySync(
         }
         val received = if (win.type == "image") {
             if (!RelayItem.validBlobName(win.blob, expectedDeviceId = owner, expectedHash = win.hash)) return null
-            val encryptedBlob = store.getBlob(win.blob!!) ?: return null
+            val winBlob = win.blob ?: return null
+            val encryptedBlob = store.getBlob(winBlob) ?: return null
             val plainBlob = withContext(Dispatchers.Default) { RelayBlobEnvelope.open(key, groupId, owner, win.hash, encryptedBlob) }
                 ?: return null
             RelayReceived(win, plainBlob)

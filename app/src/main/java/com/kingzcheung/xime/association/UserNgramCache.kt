@@ -249,8 +249,8 @@ class UserNgramCache(context: Context) {
         return synchronized(stateLock) {
             var changed = phrases.remove(context, word)
             val first = wordTokens.firstOrNull()
-            if (first != null && ctxTokens.isNotEmpty()) {
-                val last1 = ctxTokens.last()
+            val last1 = ctxTokens.lastOrNull()
+            if (first != null && last1 != null) {
                 if (wordTokens.size == 1) {
                     if (bigramTrie.remove(listOf(last1, first))) changed = true
                     if (ctxTokens.size >= 2 && trigramTrie.remove(listOf(ctxTokens[ctxTokens.size - 2], last1, first))) {

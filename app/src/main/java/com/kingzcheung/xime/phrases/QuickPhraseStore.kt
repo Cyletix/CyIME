@@ -115,7 +115,7 @@ class QuickPhraseStore internal constructor(
         val cleanCode = normalizeCode(code)
         val created = synchronized(lock) {
             val current = _state.value
-            val targetGroup = if (current.groups.any { it.id == groupId }) groupId else current.groups.first().id
+            val targetGroup = if (current.groups.any { it.id == groupId }) groupId else current.groups.firstOrNull()?.id ?: DEFAULT_GROUP_ID
             val item = QuickPhraseItem(
                 id = newId("p"),
                 text = cleanText,

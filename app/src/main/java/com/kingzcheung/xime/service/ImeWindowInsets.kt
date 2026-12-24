@@ -313,7 +313,7 @@ private fun imeNavButtonHeightInDecorPx(decor: View): Int {
             val frame = android.graphics.Rect()
             val windowBounds = android.graphics.Rect()
             if (view.getGlobalVisibleRect(frame) && decor.getGlobalVisibleRect(windowBounds)) {
-                return (windowBounds.bottom - frame.top).coerceIn(0, windowBounds.height())
+                return minOf(maxOf(windowBounds.bottom - frame.top, 0), maxOf(windowBounds.height(), 0))
             }
         }
         if (view is android.view.ViewGroup) for (i in 0 until view.childCount) {
@@ -445,10 +445,10 @@ internal fun clipboardPreExpandedTopPx(
     card: android.graphics.Rect?,
 ): Int {
     val safeDecor = decorHeight.coerceAtLeast(0)
-    val fallbackTop = (safeDecor - expectedCardHeightPx - expectedBottomSpacePx).coerceIn(0, safeDecor)
+    val fallbackTop = minOf(maxOf(safeDecor - expectedCardHeightPx - expectedBottomSpacePx, 0), safeDecor)
     if (card == null || expectedCardHeightPx <= 0) return fallbackTop
     return if (kotlin.math.abs(card.height() - expectedCardHeightPx) <= 2) {
-        card.top.coerceIn(0, safeDecor)
+        minOf(maxOf(card.top, 0), safeDecor)
     } else {
         fallbackTop
     }

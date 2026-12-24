@@ -36,7 +36,6 @@
 namespace rime {
 namespace {
 
-#if defined(CYIME_T9_WORK_COUNTERS)
 // How far back the sentence model reads (2026-12-24, until then 16 and 32): what the keyboard reads before the cursor
 // (XimeInputMethodService.sentenceContextBefore) and of a previous message (PreviousMessage.MAX_CHARS). KdConv and
 // CrossWOZ dialogues, first clause of a turn after all the same person said before, the 34 MB model, `final` half
@@ -46,6 +45,8 @@ namespace {
 // The pause's p95 grows 15-42 ms. 88 characters were no better than 64; the model was trained on runs of 2-40.
 constexpr size_t kFieldChars = 48;
 constexpr size_t kPreviousChars = 64;
+
+#if defined(CYIME_T9_WORK_COUNTERS)
 // Host comparisons only: CYIME_CONTEXT_MODE=stop reads the context as before 2026-12-23.
 bool ContextStopsAtPunctuation() {
   static const bool stop = [] { const char* v = std::getenv("CYIME_CONTEXT_MODE"); return v && std::string(v) == "stop"; }();

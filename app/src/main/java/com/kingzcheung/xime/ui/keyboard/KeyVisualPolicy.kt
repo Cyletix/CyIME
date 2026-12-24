@@ -88,9 +88,9 @@ internal data class KeyVisualPolicy(
     fun withSpacing(preset: KeySpacingPreset): KeyVisualPolicy =
         if (preset == KeySpacingPreset.STANDARD) this
         else copy(
-            gapX = (gapX * preset.factor).coerceIn(minGapX, maxGapX),
-            gapY = (gapY * preset.factor).coerceIn(minGapY, maxGapY),
-            rowGapAtMaxScale = rowGapAtMaxScale?.let { (it * preset.factor).coerceIn(minGapY, maxGapY) },
+            gapX = minOf(maxOf(gapX * preset.factor, minGapX), maxOf(minGapX, maxGapX)),
+            gapY = minOf(maxOf(gapY * preset.factor, minGapY), maxOf(minGapY, maxGapY)),
+            rowGapAtMaxScale = rowGapAtMaxScale?.let { minOf(maxOf(it * preset.factor, minGapY), maxOf(minGapY, maxGapY)) },
         )
 
     fun widened(): KeyVisualPolicy {
