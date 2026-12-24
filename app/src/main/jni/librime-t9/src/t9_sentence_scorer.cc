@@ -734,14 +734,11 @@ namespace {
 // tools/ime_lab/second_opinion), best 4 within 6 of the first, share 1.5: first choice right nine keys 2957 -> 3099,
 // 14 keys 3060 -> 3154, full pinyin 3341 -> 3396. Our own rerank models as the second gained a fifth of that: two models
 // that learnt from the same text agree on what they get wrong.
-constexpr size_t kSecondMost = 4;
-constexpr double kSecondSpan = 6.0, kSecondShare = 1.5;
-// In the search by both models from left to right (t9/search_lines) too: how much it counts there, and how many of a
-// place's best lines it reads.
-constexpr double kSecondSearchShare = 0;
-constexpr size_t kSecondSearchMost = 12;
-// Whether the search under way made it keep more characters (T9SetRefiningSentences(false) gives them back).
-bool second_searching = false;
+// 2026-12-25: 6 of them and share 3 since the pause searches wider (t9_joint_decoder.cc): the pools of the pause on public
+// formal text and CrossWOZ (tune halves, 2615 cases a keyboard, second_sweep.py) chose right 59 times more over the six
+// columns than with 4 and 1.5, none of them worse.
+constexpr size_t kSecondMost = 6;
+constexpr double kSecondSpan = 6.0, kSecondShare = 3.0;
 #if defined(CYIME_T9_WORK_COUNTERS)
 // Host comparisons: CYIME_SECOND_SHARE (0: off), CYIME_SECOND_MOST, CYIME_SECOND_SPAN, CYIME_SECOND_CONTEXT=0 (read without
 // the text before).
@@ -749,11 +746,7 @@ double SecondShare() { static const double v = Setting("CYIME_SECOND_SHARE", kSe
 size_t SecondMost() { static const double v = Setting("CYIME_SECOND_MOST", kSecondMost); return static_cast<size_t>(v); }
 double SecondSpan() { static const double v = Setting("CYIME_SECOND_SPAN", kSecondSpan); return v; }
 bool SecondReadsContext() { static const bool v = Setting("CYIME_SECOND_CONTEXT", 1) != 0; return v; }
-double SecondSearchShare() { static const double v = Setting("CYIME_SECOND_SEARCH", kSecondSearchShare); return v; }
-size_t SecondSearchMost() { static const double v = Setting("CYIME_SECOND_SEARCH_MOST", kSecondSearchMost); return static_cast<size_t>(v); }
 #else
-double SecondSearchShare() { return kSecondSearchShare; }
-size_t SecondSearchMost() { return kSecondSearchMost; }
 double SecondShare() { return kSecondShare; }
 size_t SecondMost() { return kSecondMost; }
 double SecondSpan() { return kSecondSpan; }
@@ -960,20 +953,6 @@ bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
   }
 }
 
-double T9SecondSearchShare() { return SecondSearchShare(); }
-size_t T9SecondSearchMost() { return SecondSearchMost(); }
-
-bool T9SecondScoreBeginnings(const std::string& model, const std::string& left_context,
-                             const std::vector<std::string>& texts, std::vector<double>* scores) {
-  if (!search_open || KeyWaits() || SearchTimeUp()) return false;
-  if (!second_searching) {
-    auto& second = Second();
-    std::lock_guard<std::mutex> lock(second.mutex);
-    if (second.model) { second.model->Remember(kSearchedCharacters); second_searching = true; }
-  }
-  return T9SecondScores(model, left_context, texts, scores);
-}
-
 bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
                        const std::vector<std::string>& texts, std::vector<double>* scores) {
   if (texts.empty() || !scores || KeyWaits()) return false;
@@ -1052,11 +1031,6 @@ void T9SetRefiningSentences(bool active) {
   search_open = false;
   std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
   if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
-  if (second_searching) {
-    second_searching = false;
-    std::lock_guard<std::mutex> second_lock(Second().mutex);
-    if (Second().model) Second().model->Remember(0);
-  }
 }
 void T9ReleaseSentenceScorer() {
   Second().Release();

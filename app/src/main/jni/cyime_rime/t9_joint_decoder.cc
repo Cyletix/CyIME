@@ -7,6 +7,7 @@
 #include <iterator>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <deque>
 #include <fstream>
 #include <sstream>
@@ -72,8 +73,7 @@ struct T9Line {
   // t9/search_lines: ln P of the text by the sentence model, and what a line is ranked by beside its score while the two
   // models look for the sentence together: that, weighed; before it is known, that of the line it extends and for the
   // new word what the word model says of it.
-  // `second`: ln P by the second sentence model (T9SecondScoreBeginnings), weighed in too where there is one.
-  double neural = 0, second = 0, ahead = 0;
+  double neural = 0, ahead = 0;
   bool searched = false;  // one of the sentences found that way
 };
 
@@ -1298,8 +1298,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     size_t tried, lines;
   };
   SearchWidth width{7.0, 13.0, 9.0, static_cast<size_t>(o.t9_search_tried_), static_cast<size_t>(o.t9_search_lines_)};
-  double second_share = T9SecondSearchShare();
-  static const bool x2 = getenv("CYIME_X2");
   auto weigh_searched = [&](vector<an<T9Line>>& lines) {
     const auto rank = [](const an<T9Line>& line) { return line->score + line->ahead; };
     const auto within = [&](double most) {
@@ -1325,17 +1323,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     lines.resize(kept);
     std::stable_sort(lines.begin(), lines.end(), better);
     if (!lines.empty()) within(width.near);
-    if (lines.empty() || !(second_share > 0)) return;
-    if (lines.size() > T9SecondSearchMost()) lines.resize(T9SecondSearchMost());
-    texts.clear();
-    for (const auto& line : lines) texts.push_back(line->text);
-    const bool read = T9SecondScoreBeginnings(o.t9_sentence_model_, kv_ctx, texts, &values);
-    if (!read) { second_share = 0; return; }
-    for (size_t i = 0; i < lines.size(); ++i) {
-      lines[i]->second = values[i];
-      lines[i]->ahead += second_share * values[i];
-    }
-    std::stable_sort(lines.begin(), lines.end(), better);
   };
   auto extend = [&](const WordGraph& words, map<size_t, vector<an<T9Line>>>& out, bool tail, size_t tail_lines,
                     bool search = false) {
@@ -1532,8 +1519,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                 score = std::max(score, previous->score + pair.log_floor);
             }
           }
-          const double ahead = search ? o.t9_sentence_weight_ * (previous->neural + score - previous->score) +
-                                            second_share * (previous->second + (x2 ? 0.0 : score - previous->score)) : 0.0;
+          const double ahead = search ? o.t9_sentence_weight_ * (previous->neural + score - previous->score) : 0.0;
           if (!correction_quota || search) {
             if (target.size() >= beam && score + ahead < target.back()->score + target.back()->ahead) {
               T9_WORK_COUNT(beam_rejected); continue;
@@ -1725,7 +1711,15 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // learnt from chat, says little of a word before the sentence model has read it, and the right one was left out long
     // before the end (复核期限, 由发行人向, 致敬). What the first pass read is remembered, so the second one costs only
     // what it adds; it does without waiting for anybody, and cut short it leaves what the first one found.
+    // Public formal text (tools/ime_lab/public_eval/build_formal_set.py, tune half, 1898 clauses, host engine, second model on):
+    // first choice right nine keys 1339 -> 1385, 14 keys 1386 -> 1427, full pinyin 1532 -> 1567; CrossWOZ (5398) within
+    // four sentences either way. Each of the five on its own gained less (Sentence Eval 51675960388, 51675964845).
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons: CYIME_TWICE=0 (one pass, as before), CYIME_DETOUR, CYIME_FAR, CYIME_NEAR, CYIME_TRIED, CYIME_LINES.
     static const auto knob = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
+#else
+    static const auto knob = [](const char*, double usual) { return usual; };
+#endif
     static const SearchWidth wider{knob("CYIME_DETOUR", 12), knob("CYIME_FAR", 30), knob("CYIME_NEAR", 14),
                                    static_cast<size_t>(knob("CYIME_TRIED", 32)), static_cast<size_t>(knob("CYIME_LINES", 10))};
     static const bool twice = knob("CYIME_TWICE", 1) != 0;
