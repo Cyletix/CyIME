@@ -260,7 +260,8 @@ object WordLookup {
         val engine = RimeEngine.getInstance()
         val normalized = reading?.let { WordLookupCore.normalizePinyinReading(it, word.codePointLength()) }
         var ok = keyboards.map { engine.learnWord(it.schemaId, it.code, word) }.any { it }
-        if (!ok && normalized != null) {
+        // 兜底写的是现在这个方案的用户词库：只在它本身是这些拼音键盘之一时写，五笔、英文里写了也打不出来。
+        if (!ok && normalized != null && runCatching { engine.getCurrentSchema() }.getOrNull() in keyboards.map { it.schemaId }) {
             ok = engine.learn("$word\t$normalized\t1") > 0
         }
         if (ok) com.kingzcheung.xime.service.VoiceUserWords.refreshAsync(context)
