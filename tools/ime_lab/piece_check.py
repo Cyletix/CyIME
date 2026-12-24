@@ -30,6 +30,10 @@ FIRST = [("这个景点的", "dizhishi", "地址是", ALL), ("他们家人均", 
 # 前面什么都没有，或者逗号后面。
 START = [("", "jiageshi", "价格是", "26键 14键"), ("", "nadangshi", "那当时", "26键 14键"), ("", "gongsishi", "公司是", "14键"),
          ("你好，", "jiudianshi", "酒店是", "26键 14键")]
+# 前面没有字时，几个单字拼出来的人名、碎片（开哥、手哥、艺兴、古耐）不压着词库里更常用的词；数字后面照旧（3 天了），自己选过的照旧。
+ALONE = [("", code, word, "九键") for code, word in (("laige", "来个"), ("shouge", "首歌"), ("zixing", "自行"), ("huobi", "货币"),
+         ("gonghui", "工会"), ("jvlie", "剧烈"), ("menglie", "猛烈"), ("dange", "单个"), ("huohua", "火花"), ("nitu", "泥土"))]
+ALONE += [("明天要去3", "tianle", "天了", "九键")]
 KEPT = [("", "buyiding", "不一定", ALL), ("", "youmeiyou", "有没有", ALL), ("", "naliyou", "哪里有", "26键"),
         ("我们明天", "xiawu", "下午", "26键 14键"), ("他是一个", "yanyuan", "演员", ALL),
         ("今天晚上", "chishenme", "吃什么", ALL), ("我们一起去", "tushuguan", "图书馆", ALL),
@@ -53,7 +57,7 @@ def main() -> int:
                         str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
         for name, (schema, keys) in LAYOUTS.items():
             rows = []
-            for left, reading, text, where in FIRST + START + KEPT:
+            for left, reading, text, where in FIRST + START + ALONE + KEPT:
                 if name in where:
                     rows += ["C" + "\t" * bool(left) + left, f"M\t1\t{keys(reading)}\t{text}"]
             for left, reading, text, where in SEEN:
@@ -63,6 +67,8 @@ def main() -> int:
             code = keys("dizhishi")
             rows += ["C\t这个", f"T\t{keys('jingdian')}\t景点", "C\t这个景点", f"R\t2\t{code}\t地质师",
                      "C\t这个景点", f"M\t1\t{code}\t地质师"]
+            if name == "九键":
+                rows += ["C", f"R\t2\t{keys('kaige')}\t开哥", "C", f"M\t1\t{keys('kaige')}\t开哥"]
             for row in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
                 count += 1
                 if not 1 <= int(row[4]) <= int(row[1]):
