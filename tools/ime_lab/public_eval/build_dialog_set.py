@@ -11,8 +11,9 @@ build_set.py) and the same person spoke before in the dialogue with at least 4 H
     python3 -I build_dialog_set.py REPOS_DIR DICT_DIR OUT_DIR
 
 REPOS_DIR has the clones KdConv/ and CrossWOZ/. OUT_DIR gets dialog-cases.tsv: id, half, group, text, pinyin, context;
-the context column holds two texts separated by U+001F, the same person's previous message and the other person's
-(SentenceEvalProbe -Dcontext.pick=0 or 1).
+the context column holds three texts separated by U+001F: the same person's previous message, the other person's, and
+everything the same person said before in the dialogue, joined as if sent one after another, its last HISTORY characters
+(SentenceEvalProbe -Dcontext.pick=0, 1 or 2).
 """
 import json
 import re
@@ -25,6 +26,7 @@ from build_set import HAN, MAX_CHARS, MIN_CHARS, contextual_reading, dictionary_
 
 OPENING = re.compile(rf"\s*([{HAN}]+)(?![0-9A-Za-z０-９Ａ-Ｚａ-ｚ{HAN}])")
 MIN_CONTEXT = 4
+HISTORY = 128
 
 
 def dialogues(repos):
@@ -60,7 +62,8 @@ def main():
             if mine is None or mine != contextual_reading(text):
                 stats["reading"] += 1
                 continue
-            rows.append((half(text), group, text, "'".join(mine), clean(turns[i - 2]) + "\x1f" + clean(turns[i - 1])))
+            rows.append((half(text), group, text, "'".join(mine), clean(turns[i - 2]) + "\x1f" + clean(turns[i - 1])
+                         + "\x1f" + "，".join(clean(t).rstrip("。！？!?.,， ") for t in turns[i % 2:i:2])[-HISTORY:] + "。"))
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "dialog-cases.tsv", "w", encoding="utf-8", newline="\n") as f:
         f.write("id\thalf\tgroup\ttext\tpinyin\tcontext\n")

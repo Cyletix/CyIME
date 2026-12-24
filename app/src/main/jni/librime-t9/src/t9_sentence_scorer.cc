@@ -45,11 +45,17 @@ bool ContextStopsAtPunctuation() {
 // CYIME_PREVIOUS_CHARS: how many characters of a previous message (kPreviousMessageEnd) are read.
 size_t PreviousMessageChars() {
   static const int chars = [] { const char* v = std::getenv("CYIME_PREVIOUS_CHARS"); return v ? std::atoi(v) : 0; }();
-  return chars > 0 && chars <= 64 ? static_cast<size_t>(chars) : 32;
+  return chars > 0 && chars <= 100 ? static_cast<size_t>(chars) : 32;
+}
+// CYIME_FIELD_CHARS: how many characters before the cursor are read when the text box is not empty.
+size_t FieldChars() {
+  static const int chars = [] { const char* v = std::getenv("CYIME_FIELD_CHARS"); return v ? std::atoi(v) : 0; }();
+  return chars > 0 && chars <= 100 ? static_cast<size_t>(chars) : 16;
 }
 #else
 bool ContextStopsAtPunctuation() { return false; }
 size_t PreviousMessageChars() { return 32; }
+size_t FieldChars() { return 16; }
 #endif
 
 // How much of a sentence's score is its reading after the text before it; the rest is its reading as a beginning. After a
@@ -87,7 +93,7 @@ double NoHope() { return kNoHope; }
 // CrossWOZ clauses after a comma, 5986 (34 MB model, host engine): first choice right, 14 keys 4832 → 4925,
 // full pinyin 5111 → 5167, Xiaohe 5112 → 5168. Nine keys gained nothing from it (301 better, 289 worse) until such a
 // sentence was read both ways (kAfterMark above).
-std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars = 16) {
+std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars = FieldChars()) {
   // The previous message of an empty box (PreviousMessage.kt) is read further: dialogues of KdConv and CrossWOZ,
   // first clause of a turn, 17 MB model, nine keys right 5951 → 6023 with 16 characters of it, → 6071 with 32.
   if (!raw.empty() && raw.back() == kPreviousMessageEnd) max_chars = PreviousMessageChars() + 1;
@@ -183,7 +189,7 @@ struct SentenceScorer {
 
   std::vector<double> ScoreOwn(const std::string& left_context, const std::vector<std::string>& texts,
                                int min_characters) {
-    const auto context = Tokens(ExtractTrailingHanContext(left_context, 16));
+    const auto context = Tokens(ExtractTrailingHanContext(left_context));
     std::vector<std::vector<int32_t>> tokens;
     for (const auto& text : texts) {
       tokens.push_back(Tokens(text));
@@ -200,7 +206,7 @@ struct SentenceScorer {
                                      int min_characters, const std::function<bool()>& hurry) {
     auto scores = ScoreKv(left_context, texts, min_characters);
     // The words after a number go on from it (number_before.h).
-    if (left_context.empty() || cyime::EndsInNumber(left_context) || cyime::GoesOnAfterHan(left_context) || ExtractTrailingHanContext(left_context, 16).empty()) return scores;
+    if (left_context.empty() || cyime::EndsInNumber(left_context) || cyime::GoesOnAfterHan(left_context) || ExtractTrailingHanContext(left_context).empty()) return scores;
     const double share = ShareAfter(left_context.back() == kPreviousMessageEnd);
     size_t best = scores.size();
     for (size_t i = 0; i < scores.size(); ++i)
@@ -227,7 +233,7 @@ struct SentenceScorer {
     std::vector<int32_t> parents;
     std::map<std::pair<int32_t, int64_t>, int32_t> children;
 
-    const std::string ctx = ExtractTrailingHanContext(left_context, 16);
+    const std::string ctx = ExtractTrailingHanContext(left_context);
     int32_t cur = -1;
     int64_t prev_tok = 1;  // <s>
     int64_t depth = 0;
