@@ -894,13 +894,18 @@ fun SwipeableKeyButton(
         val keyWidthDp = maxWidth.value
         // 和角标一起显示时键面实际写的上下角标（截短规则同下面单独画角标时）。
         val dpUpCorner = upCornerLabel?.takeIf { it.isNotEmpty() && it != badgeText }
-            ?.let { punctuationKeyLabel(if (it.length <= 4) it else it.take(4)) }
+            ?.let { cornerPunctuationKeyLabel(if (it.length <= 4) it else it.take(4)) }
         val dpDownCorner = downCornerLabel?.takeIf { it.isNotEmpty() }
-            ?.let { punctuationKeyLabel(if (it.length <= 4) it else it.take(4)) }
+            ?.let { cornerPunctuationKeyLabel(if (it.length <= 4) it else it.take(4)) }
         // 放不下（键太小）时为 null：这个键退回只画键位提示、不画角标，不让两者重叠。
         val dpCornerLayout = if (dpWithCorners && hintsVisible) fitDoublePinyinWithCorners(
             doublePinyinHint?.initial, doublePinyinHint?.finals.orEmpty(), dpUpCorner, dpDownCorner,
             maxWidth.value, maxHeight.value, effectiveSwipeFontSize.value, labelSize, density.fontScale) else null
+        val dpFallbackLetterSp = if (dpWithCorners && hintsVisible && dpCornerLayout == null) {
+            uniformDoublePinyinCornerLetterSp(maxHeight.value, effectiveSwipeFontSize.value, labelSize, density.fontScale)
+                ?.let { minOf(labelSize, it) }
+        } else null
+        val renderedLetterSp = dpCornerLayout?.letterSp ?: dpFallbackLetterSp ?: labelSize
         val dpHint = doublePinyinHint?.takeIf { hintsVisible && dpCornerLayout == null }
         val dpFinals = dpHint?.let { fitDoublePinyinFinals(it.finals, maxWidth.value - 6f, maxHeight.value * 0.42f,
             effectiveSwipeFontSize.value, density.fontScale) }
@@ -951,7 +956,7 @@ fun SwipeableKeyButton(
                         if (hintsVisible && !dpHidesCorners && flickPreview?.fromTop != true && !swipeUpHint.isNullOrEmpty()) {
                             val displayText = if (swipeUpHint.length <= 2) swipeUpHint else swipeUpHint.take(2)
                             Text(
-                                text = punctuationKeyLabel(displayText),
+                                text = cornerPunctuationKeyLabel(displayText),
                                 color = keyHintColor(resolvedText, frostedGlass, 0.6f, LocalKeyboardInputPreferences.current.cornerHintOpacity),
                                 fontSize = effectiveSwipeFontSize,
                                 fontWeight = FontWeight.Medium,
@@ -973,7 +978,7 @@ fun SwipeableKeyButton(
                             ) {
                                 val displayText = if (swipeDownHint.length <= 12) swipeDownHint else swipeDownHint.take(12)
                                 Text(
-                                    text = punctuationKeyLabel(displayText),
+                                    text = cornerPunctuationKeyLabel(displayText),
                                     color = keyHintColor(resolvedText, frostedGlass, 0.7f, LocalKeyboardInputPreferences.current.cornerHintOpacity),
                                     fontSize = adjustedFontSize,
                                     fontWeight = FontWeight.Medium,
@@ -1011,8 +1016,8 @@ fun SwipeableKeyButton(
                                 .height((dpCornerLayout.letterSp * 1.2f * density.fontScale).dp)
                                 .clipToBounds().wrapContentHeight(unbounded = true) else Modifier),
                         color = resolvedText,
-                        fontSize = (dpCornerLayout?.letterSp ?: labelSize).sp,
-                        lineHeight = ((dpCornerLayout?.letterSp ?: labelSize) * 1.2f).sp,
+                        fontSize = renderedLetterSp.sp,
+                        lineHeight = (renderedLetterSp * 1.2f).sp,
                         fontWeight = if (text.length > 2) maxOf(FontWeight.Medium, ThemeLooks.keyLabelWeight) else ThemeLooks.keyLabelWeight,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -1026,7 +1031,7 @@ fun SwipeableKeyButton(
                     val keyLabel = upCornerLabel
                     val displayText = if (keyLabel.length <= 4) keyLabel else keyLabel.take(4)
                     Text(
-                        text = punctuationKeyLabel(displayText),
+                        text = cornerPunctuationKeyLabel(displayText),
                         color = keyHintColor(resolvedText, frostedGlass, 0.6f, LocalKeyboardInputPreferences.current.cornerHintOpacity),
                         fontSize = effectiveSwipeFontSize,
                         lineHeight = (effectiveSwipeFontSize.value * 1.2f).sp,
@@ -1041,7 +1046,7 @@ fun SwipeableKeyButton(
                 if (downLine == null && hintsVisible && !dpHidesCorners && flickPreview?.fromTop != false && !downCornerLabel.isNullOrEmpty()) {
                     val displayText = if (downCornerLabel.length <= 4) downCornerLabel else downCornerLabel.take(4)
                     Text(
-                        text = punctuationKeyLabel(displayText),
+                        text = cornerPunctuationKeyLabel(displayText),
                         color = keyHintColor(resolvedText, frostedGlass, 0.5f, LocalKeyboardInputPreferences.current.cornerHintOpacity),
                         fontSize = effectiveSwipeFontSize,
                         lineHeight = (effectiveSwipeFontSize.value * 1.2f).sp,

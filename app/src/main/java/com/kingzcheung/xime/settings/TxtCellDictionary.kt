@@ -317,12 +317,59 @@ object TxtCellDictionary {
     internal fun parseLine(line: String, weight: Int = DEFAULT_WEIGHT, minChars: Int = 2): DictEntry? {
         // Baidu mobile writes `你好(ni|hao) 20000`.
         val fields = line.split('\t', ' ', ',', '，', '(', ')', '|').filter { it.isNotEmpty() && !notPinyin.matches(it) }
-        val text = fields.firstOrNull { it.isDictionaryHanWord(min = minChars) } ?: return null
+        val text = fields.firstOrNull { it.isDictionaryHanWord(min = minChars) }
+        if (text == null) return symbolPinyinLine(line, weight)
         val pinyin = toneless(fields.filter { it != text && it.any(Char::isLetter) }
             .joinToString(" ").lowercase()).replace('ü', 'v').replace("u:", "v")
         if (pinyin.isEmpty() || !letters.matches(pinyin)) return null
         val code = syllables(pinyin, text.codePointLength()) ?: return null
         return DictEntry(text, code, weight)
+    }
+
+    /**
+     * 符号词条（#1247，如 Unicode 易经卦符 U+4DC0–U+4DFF `䷀\tqian wei tian`）：
+     * 词列为非 ASCII Unicode 符号串（1–16 个码点、含符号字符、不含 ASCII 字母/数字/空白），
+     * 编码列为明确以空格或撇号分隔的 1–16 个有效拼音音节；允许单符号对应多音节拼音。
+     */
+    internal fun symbolPinyinLine(line: String, weight: Int = DEFAULT_WEIGHT): DictEntry? {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty() || trimmed.startsWith('#')) return null
+        val columns = trimmed.split('\t').map { it.trim() }.filter { it.isNotEmpty() }
+        val (text, rawCode) = if (columns.size >= 2) {
+            columns[0] to columns[1]
+        } else {
+            val split = trimmed.split(Regex("[ \t]+"), limit = 2)
+            if (split.size < 2) return null
+            split[0] to split[1]
+        }
+        if (!isDictionarySymbolWord(text)) return null
+        val normalized = toneless(rawCode.lowercase()).replace('ü', 'v').replace("u:", "v")
+        if (normalized.isEmpty() || !letters.matches(normalized)) return null
+        val given = normalized.split(' ', '\'').filter { it.isNotEmpty() }
+            .map { if (it == "lue" || it == "nue") it.replace('u', 'v') else it }
+        if (given.size !in 1..16 || !given.all { it in SYLLABLES }) return null
+        return DictEntry(text, given.joinToString(" "), weight)
+    }
+
+    private fun isDictionarySymbolWord(text: String): Boolean {
+        if (text.isEmpty()) return false
+        var count = 0
+        var hasSymbol = false
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            i += Character.charCount(cp)
+            count++
+            // 汉字、字母是字（OTHER_LETTER）：「张三★ zhang」这类混着字的行不当符号词收，读音和字数对不上。
+            if (count > 16 || cp < 0x80 || Character.isWhitespace(cp) || Character.isISOControl(cp) || Character.isLetter(cp)) return false
+            val type = Character.getType(cp)
+            if (type == Character.OTHER_SYMBOL.toInt() || type == Character.MATH_SYMBOL.toInt() ||
+                type == Character.CURRENCY_SYMBOL.toInt() || type == Character.MODIFIER_SYMBOL.toInt() ||
+                cp in 0x4DC0..0x4DFF) {
+                hasSymbol = true
+            }
+        }
+        return hasSymbol
     }
 
     /** 没写权重的词（别的输入法的词频列不读，SCEL 也一样）。 */

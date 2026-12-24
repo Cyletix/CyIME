@@ -869,7 +869,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         val nowAnchor = if (bands.isEmpty()) null else glassAnchorOrigin()
         val featherShiftY = if (bands.isEmpty()) 0 else blurAnchorShift(origin, nowAnchor).y
         glassTopFeatherTop.value = if (bands.isEmpty()) null else fixedCardRootState.value?.top
-            ?: (rect!!.top + featherShiftY - (nowAnchor?.y ?: 0)).toFloat()
+            ?: rect?.let { (it.top + featherShiftY - (nowAnchor?.y ?: 0)).toFloat() }
         val roundedTop = bands.isEmpty() && (uiState.value.isFloatingMode || SettingsPreferences.roundedKeyboardTop(this))
         val roundedBottom = !splitJoinedBottom && (uiState.value.isFloatingMode || SettingsPreferences.roundedKeyboardBottom(this))
         val topRadii = if (rect != null && (splitJoinedBottom || (roundedTop && (glassPreeditFillLeft || glassPreeditFillRight)) || (roundedTop != roundedBottom))) {
@@ -880,7 +880,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             floatArrayOf(topLeftR, topLeftR, topRightR, topRightR, bottomR, bottomR, bottomR, bottomR)
         } else null
         updateGlassSurface("keyboard", if (bands.isEmpty()) rect
-            else android.graphics.Rect(rect!!.left, rect.top + featherPx, rect.right, rect.bottom), origin, topRadii)
+            else rect?.let { android.graphics.Rect(it.left, it.top + featherPx, it.right, it.bottom) }, origin, topRadii)
         for (i in 0 until com.kingzcheung.xime.ui.theme.GLASS_TOP_FEATHER_STEPS) {
             val name = "keyboard-edge-$i"
             val band = bands.getOrNull(i)
@@ -2475,8 +2475,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         val shouldUse = (if (preferredId.isNotEmpty()) {
             enabled.firstOrNull { it.first == preferredId }
         } else null) ?: enabled.first()
-        if (shouldUse.first != clipboardSyncBridge?.pluginId ||
-            !clipboardSyncBridge!!.usesPlugin(shouldUse.second)) {
+        val bridge = clipboardSyncBridge
+        if (bridge == null || shouldUse.first != bridge.pluginId ||
+            !bridge.usesPlugin(shouldUse.second)) {
             stopClipboardSync()
             startClipboardSyncIfEnabled()
         }
@@ -3496,7 +3497,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                         motion = backgroundMotion,
                         gifRunning = backgroundMotionWindowShown.value && !state.isCompact && !state.voiceCollapsed,
                         liveBackdropHeightDp = if (clipboardFixedExpandable) {
-                            { clipboardExpansion!!.height + floatingDragBarHeight + overlayPanelExtra + contentBottomPaddingDp + activeBottomDp }
+                            { (clipboardExpansion?.height ?: contentHeight.toFloat()) + floatingDragBarHeight + overlayPanelExtra + contentBottomPaddingDp + activeBottomDp }
                         } else null,
                     ) {
                         // Sync FrameLayout height with Compose content height
@@ -3504,7 +3505,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                         // 彻底消除每帧 ViewRootImpl 重排、宿主页抖动及 ColorOS 窗口尺寸切换引发的闪白。
                         val totalDp = when {
                             handwritingExpanded || state.showKeyboardResize || state.isCompact || state.voiceCollapsed || state.isFloatingMode -> effectiveScreenH
-                            clipboardFixedExpandable -> (clipboardExpansion!!.expandedHeight + floatingDragBarHeight + overlayPanelExtra +
+                            clipboardFixedExpandable -> ((clipboardExpansion?.expandedHeight ?: contentHeight) + floatingDragBarHeight + overlayPanelExtra +
                                 contentBottomPaddingDp + activeBottomDp).coerceAtMost(effectiveScreenH)
                             else -> contentHeight + contentBottomPaddingDp + activeBottomDp
                         }
@@ -4023,9 +4024,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                                 Modifier
                                     .fillMaxWidth()
                                     .layout { measurable, constraints ->
-                                        val liveHeightPx = ((clipboardExpansion!!.height + floatingDragBarHeight +
-                                            contentBottomPaddingDp + overlayPanelExtra) * density.density)
-                                            .roundToInt().coerceIn(0, constraints.maxHeight)
+                                        val rawLivePx = (((clipboardExpansion?.height ?: contentHeight.toFloat()) + floatingDragBarHeight +
+                                            contentBottomPaddingDp + overlayPanelExtra) * density.density).roundToInt()
+                                        val liveHeightPx = minOf(maxOf(rawLivePx, 0), maxOf(constraints.maxHeight, 0))
                                         val placeable = measurable.measure(
                                             constraints.copy(minHeight = liveHeightPx, maxHeight = liveHeightPx)
                                         )
@@ -7577,10 +7578,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             ?: runCatching { ic?.getTextBeforeCursor(window, 0) }.getOrNull()
         fun after(): CharSequence? = (if (AndroidPlatform.initialSurroundingText) attribute?.getInitialTextAfterCursor(window, 0) else null)
             ?: runCatching { ic?.getTextAfterCursor(window, 0) }.getOrNull()
-        val region = if (sameField && ic != null) locateDetachedComposition(text, selStart, selEnd, before(), after()) else null
-        val removed = region != null && runCatching {
-            ic!!.beginBatchEdit()
-            try { ic.setComposingRegion(region.start, region.end) && ic.setComposingText("", 1) } finally { ic.endBatchEdit() }
+        val conn = ic
+        val region = if (sameField && conn != null) locateDetachedComposition(text, selStart, selEnd, before(), after()) else null
+        val removed = region != null && conn != null && runCatching {
+            conn.beginBatchEdit()
+            try { conn.setComposingRegion(region.start, region.end) && conn.setComposingText("", 1) } finally { conn.endBatchEdit() }
         }.getOrDefault(false)
         // 只记长度与位置，不记文字内容。
         FileLogger.w("InputLifecycle", "inline composition detached: restarting=$restarting sameField=$sameField " +
@@ -8442,8 +8444,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // not reappear after a paste, including rejected/internal-editor pastes.
         if (isPaste) dismissPredictionsForPaste()
         val result = commitTextSilently(text, isPaste, caret = caret)
-        // 粘贴进来的（可能是复制的密码、别人的话）不算自己发的上一条消息。
-        if (isPaste) PreviousMessage.clear()
         if (result != TextCommitResult.ACCEPTED_HOST || isPaste || !allowPrediction) return result
         if (isSecretEditor() || editorInputPolicy.directInput) return result
         if (!canPredictAfter(text)) {
@@ -8517,6 +8517,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 「我的短语」的换行在短语表里是 U+2028，上屏换回换行；粘贴的原文不动。
         val delivered = if (isPaste) text else com.kingzcheung.xime.settings.PhraseLineBreaks.typed(text)
         val target = uiState.value.inputTarget
+        val safeCaretBack = minOf(maxOf(caret.caretBack, 0), delivered.length)
         if (target.isInternal) {
             val editor = target.editText() ?: return TextCommitResult.NO_CONNECTION
             val editable = editor.text ?: return TextCommitResult.NO_CONNECTION
@@ -8525,12 +8526,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             val overtype = caret.overtype
             if (overtype != null && start == end && editable.startsWith(overtype, end)) end += overtype.length
             editable.replace(start, end, if (isPaste) delivered else withTextLocale(delivered))
-            editor.setSelection(start + delivered.length - caret.caretBack.coerceIn(0, delivered.length))
+            editor.setSelection(start + delivered.length - safeCaretBack)
             return TextCommitResult.ACCEPTED_INTERNAL
         }
         val connection = currentInputConnection ?: return TextCommitResult.NO_CONNECTION
         // 正在组合韩语音节时直接上屏符号/表情/粘贴，先定格当前音节避免被 commitText 覆盖。
         if (keyRouter.isHangulComposingSpanActive) keyRouter.finishHangulComposition(finishSpan = true)
+        // 上屏前光标前面哪些字是在这里打的；下面记英文词时用（粘贴的邀请码、密码不记）。
+        val typedBefore = (connection as? TrackedInputConnection)?.typed?.text.orEmpty()
         // 数字后面先上的半角 . ,：接着上屏的不是数字就先改成全角 。，；同一个键再点一次只改不加（11-25）。
         if (isPaste) digitSeparatorGuess.reset()
         else if (digitSeparatorGuess.beforeCommit(connection, delivered, android.os.SystemClock.uptimeMillis()))
@@ -8542,6 +8545,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             else -> connection.commitText(if (isPaste) delivered else withTextLocale(delivered), 1)
         }
         if (!committed) return TextCommitResult.REJECTED
+        // 粘贴进来的（可能是复制的密码、别人的话）不算在这里打的，也不算自己发的上一条消息。
+        if (isPaste) {
+            PreviousMessage.clear()
+            (connection as? TrackedInputConnection)?.typed?.clear()
+        }
         if (inlineComposition.text != null) inlineComposition.ended()
         if (isSensitive || isSecretEditor()) return TextCommitResult.ACCEPTED_HOST
         pluginEvents.onTextCommitted(delivered, isPaste)
@@ -8552,16 +8560,20 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 combo = typingStatsCombo(source, !hasHardwareKeyboard))
             if (!isPaste) noteTypoCommit(text, source)
         }
-        // 英文记忆（11-25 他：英文直出、九键、14 键里打的 Abc123 也要记住）：一个不是字母的字上屏后看它前面的词，
-        // 带数字或中间有大写的记进 cyime_en_memory.txt，雾凇 26 键、英文单词方案里打开头就补全。
-        if (!isPaste && delivered.length == 1 && !delivered[0].isLetter() && !com.kingzcheung.xime.settings.IncognitoState.active)
+        // 英文记忆（11-25 他：英文直出、九键、14 键里打的 Abc123 也要记住）：空格、标点（含自动补空格的 ". " / ", "）、
+        // 换行或数字上屏后看它前面的词，带数字或中间有大写的记进 cyime_en_memory.txt，
+        // 雾凇 26 键、英文单词方案和英文直接输入键盘里打开头都能补全。
+        val memoryDelimiter = delivered.dropLast(safeCaretBack)
+        if (!isPaste && com.kingzcheung.xime.settings.EnglishWordMemory.isTypedDelimiter(memoryDelimiter) &&
+            !com.kingzcheung.xime.settings.IncognitoState.active)
             runCatching { connection.getTextBeforeCursor(64, 0)?.toString() }.getOrNull()
-                ?.takeIf { it.endsWith(delivered) }
+                ?.takeIf { it.endsWith(memoryDelimiter) }
                 // 前面那个词是刚点的英文联系人名字（McAdams 这类中间大写的）：不记，联系人不进英文记忆。
                 ?.takeIf { !com.kingzcheung.xime.contacts.ContactSuggestions.isActive ||
                     !com.kingzcheung.xime.settings.EnglishWordMemory.endsWithWord(it,
-                        com.kingzcheung.xime.contacts.ContactSuggestions::isContactWord) }
-                ?.let { com.kingzcheung.xime.settings.EnglishWordMemory.rememberTyped(SchemaManager.getRimeDir(this), it) }
+                        com.kingzcheung.xime.contacts.ContactSuggestions::isContactWord, memoryDelimiter.length) }
+                ?.let { com.kingzcheung.xime.settings.EnglishWordMemory.rememberTyped(
+                    SchemaManager.getRimeDir(this), it, memoryDelimiter.length, typed = typedBefore + memoryDelimiter) }
         if (isChineseMode) {
             val before = runCatching { connection.getTextBeforeCursor(25, 0)?.toString() }.getOrNull()
             // 有的宿主（抖音直播间评论框等）上屏后马上问，回的是空串或上屏前的旧文字：拿它当联想上下文就没有联想。

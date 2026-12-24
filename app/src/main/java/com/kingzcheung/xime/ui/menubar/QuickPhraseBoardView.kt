@@ -329,8 +329,10 @@ internal fun QuickPhraseBoardContent(
                     .fillMaxWidth()
                     .clipboardCategorySwipe(!sorting && !moreMenuOpen && itemMenu == null && moveMenu == null && deletingItem == null && deletingGroup == null) { delta ->
                         val idx = state.groups.indexOfFirst { it.id == activeGroup.id }.coerceAtLeast(0)
-                        val target = state.groups[(idx + delta).coerceIn(0, state.groups.lastIndex)]
-                        if (target.id != activeGroup.id) selectGroup(target)
+                        val clamped = minOf(maxOf(idx + delta, 0), maxOf(state.groups.lastIndex, 0))
+                        state.groups.getOrNull(clamped)?.let { target ->
+                            if (target.id != activeGroup.id) selectGroup(target)
+                        }
                     }
             ) {
                 if (sorting) {

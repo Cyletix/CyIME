@@ -222,7 +222,7 @@ private fun LayoutDisplayPage(
                     var spacingPos by remember(currentSpacing) {
                         androidx.compose.runtime.mutableFloatStateOf(spacingStops.indexOf(currentSpacing).coerceAtLeast(0).toFloat())
                     }
-                    val shownSpacing = spacingStops[spacingPos.roundToInt().coerceIn(0, spacingStops.lastIndex)]
+                    val shownSpacing = spacingStops.getOrElse(minOf(maxOf(spacingPos.roundToInt(), 0), maxOf(spacingStops.lastIndex, 0))) { currentSpacing }
                     Column(
                         modifier = Modifier.settingsSearchAnchor("按键间距")
                             .fillMaxWidth()
@@ -242,7 +242,7 @@ private fun LayoutDisplayPage(
                             value = spacingPos,
                             onValueChange = { spacingPos = it },
                             onValueChangeFinished = {
-                                val chosen = spacingStops[spacingPos.roundToInt().coerceIn(0, spacingStops.lastIndex)]
+                                val chosen = spacingStops.getOrElse(minOf(maxOf(spacingPos.roundToInt(), 0), maxOf(spacingStops.lastIndex, 0))) { currentSpacing }
                                 if (chosen != currentSpacing) SettingsPreferences.setKeySpacing(context, chosen)
                             },
                             valueRange = 0f..spacingStops.lastIndex.toFloat(),

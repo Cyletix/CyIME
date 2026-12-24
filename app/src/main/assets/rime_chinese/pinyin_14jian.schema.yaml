@@ -89,10 +89,12 @@ speller:
     # 简拼与容错规则（与 pinyin_simp 一致）
     - abbrev/^([a-z]).+$/$1/
     - abbrev/^([zcs]h).+$/$1/
-    # 略、虐在雾凇词库里写作 lve、nve，补上大家习惯打的 lue、nue（同 26 键和九键）。2026-12-21 以前方向写反了（照抄自用
-    # pinyin_simp 词库的方案，那份词库写作 lue），一条也没派生出来：打 hulue 出不了忽略，只能打 hulve（GitHub #1237）。
+    # 略、虐在雾凇词库里写作 lve、nve，补上大家习惯打的 lue、nue（同 26 键和九键，GitHub #1237）。
+    - derive/^([nl])ue$/$1ve/
     - derive/^([nl])ve$/$1ue/
-    # 不派生 ju/qu/xu/yu 的 v 写法：14 键上 v 和 c 同键，QC 会被读成“去”，C 就当不了声母（JQC 出不来讲清楚）。
+    # ju/qu/xu/yu 的 v(ü) 写法（如 yvce、qv）：先用占位符 Ⓥ 派生，避免被后面 [cv]->C 合并进 C 键导致 QC 与 JQC 冲突，
+    # 待全部合并键派生完成后再统一还原为精确字母 v（#1253）。
+    - derive/^([jqxy])u/$1Ⓥ/
     # 容错拼写降权（fuzz，同九键 10-03）：原来是 derive，和打准的同权，只比词频；14 键一个键两个字母，
     # 容错读法常常就是另一个常用词，打对的被抢第一（11-29 回放：5638 个打对的词里 30 个）。
     - fuzz/un$/uen/
@@ -187,6 +189,7 @@ speller:
     - derive/^(.{6})[zx](.*)$/$1Z$2/
     - derive/^(.{6})[cv](.*)$/$1C$2/
     - derive/^(.{6})[bn](.*)$/$1B$2/
+    - xlit/Ⓥ/v/
 
 translator:
   prefer_sentence_prefix: true

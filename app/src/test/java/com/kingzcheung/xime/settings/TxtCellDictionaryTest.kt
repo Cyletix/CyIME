@@ -182,6 +182,22 @@ class TxtCellDictionaryTest {
         assertEquals(100_000, set.size)
     }
 
+    /** #1247：Unicode 易经卦符（U+4DC0–U+4DFF）与多音节拼音词条应正确识别为词库词条。 */
+    @Test
+    fun `yijing hexagram symbols with space-separated pinyin are imported`() {
+        val text = "䷀\tqian wei tian\n䷁\tkun wei di\n䷿\thuo shui wei ji\n"
+        val parsed = TxtCellDictionary.parse(text.toByteArray(Charsets.UTF_8))
+        assertEquals(listOf("䷀", "䷁", "䷿"), parsed.entries.map { it.word })
+        assertEquals(listOf("qian wei tian", "kun wei di", "huo shui wei ji"), parsed.entries.map { it.code })
+        assertEquals(0, parsed.skipped)
+        // 无效编码或纯 ASCII 不得误收为符号词条
+        assertNull(TxtCellDictionary.parseLine("䷀\tnot_a_syllable_xyz"))
+        assertNull(TxtCellDictionary.parseLine("abc\tqian wei tian"))
+        // 混着汉字的不当符号词：读音和字数对不上
+        assertNull(TxtCellDictionary.parseLine("张三★ zhang"))
+        assertNull(TxtCellDictionary.parseLine("笑😀\txiao"))
+    }
+
     @Test
     fun `rime userdb imports directly, skips deleted entries, keeps English word case and mixed words`() {
         val userdb = """

@@ -242,7 +242,7 @@ private fun normalizeSwitchText(raw: String): String = buildString(raw.length) {
  */
 internal fun presentSchemaSwitch(sw: SchemaSwitchUiState): SwitchPresentation {
     val cleaned = sw.states.map(::normalizeSwitchText)
-    val idx = sw.currentIndex.coerceIn(0, (cleaned.size - 1).coerceAtLeast(0))
+    val idx = minOf(maxOf(sw.currentIndex, 0), maxOf(cleaned.size - 1, 0))
     return when (sw.name) {
         "ascii_mode" -> {
             val english = idx > 0

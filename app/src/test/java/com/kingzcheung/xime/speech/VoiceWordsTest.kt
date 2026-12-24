@@ -62,4 +62,52 @@ class VoiceWordsTest {
         assertEquals(listOf("可莉", "安柏", "迪卢克"), VoiceWords.cellWords(lines))
         assertEquals(listOf("可莉"), VoiceWords.cellWords(sequenceOf("可莉\tke li\t1")))
     }
+
+    @Test fun manualPhrasesBypassGrammarFilterWhileLearnedStayFiltered() {
+        val got = VoiceWords.select(
+            user = sequenceOf("怎么把", "是这样", "刻晴"),
+            cell = emptySequence(),
+            model = model,
+            manual = sequenceOf("张有才", "李和平", "那英", "我们"),
+        )
+        assertEquals(
+            listOf("张有才" to true, "李和平" to true, "那英" to true, "刻晴" to true),
+            got.map { it.text to it.user },
+        )
+    }
+
+    @Test fun mergeLinesPreservesLearnedWhenEngineExportUnavailable() {
+        val existing = listOf(
+            "旧短语\t${VoiceWords.MANUAL_TAG}",
+            "烟绯",
+            "刻晴",
+        )
+        val merged = com.kingzcheung.xime.service.VoiceUserWords.mergeLines(
+            manual = listOf("张有才", "刻晴", "单"),
+            learned = null,
+            existingLines = existing,
+        )
+        assertEquals(
+            listOf("张有才\t${VoiceWords.MANUAL_TAG}", "刻晴\t${VoiceWords.MANUAL_TAG}", "烟绯"),
+            merged,
+        )
+    }
+
+    @Test fun forFilesReadsManualTagAndInvalidatesCacheOnChange() {
+        val dir = java.nio.file.Files.createTempDirectory("voice-words-test").toFile()
+        try {
+            val userFile = java.io.File(dir, VoiceWords.USER_FILE)
+            userFile.parentFile!!.mkdirs()
+            userFile.writeText("张有才\t${VoiceWords.MANUAL_TAG}\n怎么把\n烟绯\n", Charsets.UTF_8)
+            val first = VoiceWords.forFiles(dir)
+            assertEquals(listOf("张有才", "烟绯"), first.map { it.text })
+
+            userFile.writeText("张有才\t${VoiceWords.MANUAL_TAG}\n李和平\t${VoiceWords.MANUAL_TAG}\n烟绯\n", Charsets.UTF_8)
+            userFile.setLastModified(userFile.lastModified() + 2000L)
+            val second = VoiceWords.forFiles(dir)
+            assertEquals(listOf("张有才", "李和平", "烟绯"), second.map { it.text })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

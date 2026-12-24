@@ -362,7 +362,7 @@ fun SymbolKeyboardLayout(
                         itemStart < current + leftMargin -> itemStart - leftMargin
                         itemEnd > current + viewport - rightMargin -> itemEnd - viewport + rightMargin
                         else -> return@LaunchedEffect
-                    }.roundToInt().coerceIn(0, maxScroll)
+                    }.roundToInt().let { minOf(maxOf(it, 0), maxOf(maxScroll, 0)) }
                     if (target != tabScroll.value) {
                         tabScroll.animateScrollTo(target)
                     }

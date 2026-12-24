@@ -167,8 +167,10 @@ internal fun CustomLayoutManager(themeId: String, dark: Boolean, createNew: Bool
                             pendingEditId = null
                         }
                         pendingCopyId != null -> {
-                            BuiltinLetterLayouts.find(pendingCopyId!!)?.let { preset ->
-                                edit(preset.copy(id = CustomKeyboardLayout.fresh().id, name = (preset.name.take(27) + " 副本")))
+                            pendingCopyId?.let { copyId ->
+                                BuiltinLetterLayouts.find(copyId)?.let { preset ->
+                                    edit(preset.copy(id = CustomKeyboardLayout.fresh().id, name = (preset.name.take(27) + " 副本")))
+                                }
                             }
                             pendingCopyId = null
                         }
@@ -365,7 +367,7 @@ internal fun CustomLayoutManager(themeId: String, dark: Boolean, createNew: Bool
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { selected?.let { update(layout.merge(it)) }; selected = null },
-                    enabled = !busy && selected != null && layout.merge(selected!!) != layout) { Text("合并右侧") }
+                    enabled = !busy && selected?.let { layout.merge(it) != layout } == true) { Text("合并右侧") }
                 OutlinedButton(onClick = { selected?.let { update(layout.split(it)) }; selected = null },
                     enabled = !busy && selected?.length == 2) { Text("拆分") }
                 TextButton(onClick = { update(layout.copy(rows = listOf("qwertyuiop", "asdfghjkl_", "zxcvbnm").map { it.map(Char::toString) }, widths = emptyMap())); selected = null }, enabled = !busy) { Text("恢复原位") }
@@ -580,7 +582,9 @@ private fun CustomLayoutGrid(layout: CustomKeyboardLayout, selected: String?, en
                     }
                 }
             }
-            if (dragging != null) Text("${dragging!!.uppercase()} → ${target?.uppercase() ?: "拖到目标按键"}", style = MaterialTheme.typography.labelMedium)
+            dragging?.let { dragKey ->
+                Text("${dragKey.uppercase()} → ${target?.uppercase() ?: "拖到目标按键"}", style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }

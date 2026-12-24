@@ -93,8 +93,8 @@ object ImportedTextEncoding {
         return when {
             // 解出来的字里最常用的字不到四分之一的不当成 GBK、Big5 转：转了就改不回去。韩文 EUC-KR 按 GBK 解得开，
             // 一成多是常用字（480 个里 60 个）；真的中文文字里这五百个字占一半以上，GBK 的五笔词组表 17 个里 14 个。
-            mostlyCommon(gbkCounts) && (big5 == null || gbk!! > 2 * big5) -> Kind.GBK
-            mostlyCommon(big5Counts) && (gbk == null || big5!! > 2 * gbk) -> Kind.BIG5
+            gbk != null && mostlyCommon(gbkCounts) && (big5 == null || gbk > 2 * big5) -> Kind.GBK
+            big5 != null && mostlyCommon(big5Counts) && (gbk == null || big5 > 2 * gbk) -> Kind.BIG5
             multi >= bad -> Kind.DAMAGED_UTF8
             else -> Kind.UNKNOWN
         }
