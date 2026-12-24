@@ -37,7 +37,7 @@ def main():
         boards.update(json.load(lzma.open(path, "rt", encoding="utf-8")))
     torch.set_num_threads(4)
     tokenizer = BertTokenizerFast.from_pretrained(name)
-    model = (getattr(transformers, kind) if kind else AutoModelForCausalLM if ar else AutoModelForMaskedLM).from_pretrained(name).eval()
+    model = (getattr(transformers, kind) if kind else AutoModelForCausalLM if ar else AutoModelForMaskedLM).from_pretrained(name, **({"low_cpu_mem_usage": False} if kind else {})).eval()
     size = sum(p.numel() for p in model.parameters()) / 1e6
     vocabulary = tokenizer.get_vocab()
     unknown, mask, start, end = (vocabulary.get(t, vocabulary.get("[UNK]", 0)) for t in ("[UNK]", "[MASK]", "[CLS]", "[SEP]"))
