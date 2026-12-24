@@ -264,7 +264,8 @@ object WordLookup {
         if (!ok && normalized != null && runCatching { engine.getCurrentSchema() }.getOrNull() in keyboards.map { it.schemaId }) {
             ok = engine.learn("$word\t$normalized\t1") > 0
         }
-        if (ok) com.kingzcheung.xime.service.VoiceUserWords.refreshAsync(context)
+        // 学进的是用户词库：要导出它才进得了热词。
+        if (ok) com.kingzcheung.xime.service.VoiceUserWords.refreshAsync(context, exportLearned = true)
         return ok
     }
 

@@ -19,32 +19,39 @@ internal object VoiceUserWords {
     private const val REFRESH_MS = 6 * 60 * 60 * 1000L
     private val running = AtomicBoolean(false)
     private val rerunRequested = AtomicBoolean(false)
+    private val exportRequested = AtomicBoolean(false)
 
     fun refreshIfStale(context: Context) {
         val app = context.applicationContext ?: return
         val file = File(app.filesDir ?: return, VoiceWords.USER_FILE)
         if (file.isFile && System.currentTimeMillis() - file.lastModified() < REFRESH_MS) return
-        startWorker(app)
+        startWorker(app, exportLearned = true)
     }
 
-    /** 新增/修改/删除短语、应用词库或主动学词后立刻在后台同步热词，不再等 6 小时。 */
-    fun refreshAsync(context: Context) {
+    /**
+     * 新增/修改/删除短语、应用词库或主动学词后立刻在后台同步热词，不再等 6 小时。
+     * [exportLearned] 为 false（部署、应用词库、改短语）时只写手工短语，不导出整个用户词库：导出要拿引擎锁，
+     * 部署刚完就打字时按键会排在它后面；学到的词留到下次开始语音时补拉（[refresh] 把文件时间拨回去）。
+     */
+    fun refreshAsync(context: Context, exportLearned: Boolean = false) {
         val app = context.applicationContext ?: return
         if (app.filesDir == null) return
-        startWorker(app)
+        startWorker(app, exportLearned)
     }
 
-    private fun startWorker(app: Context) {
+    private fun startWorker(app: Context, exportLearned: Boolean) {
+        if (exportLearned) exportRequested.set(true)
         rerunRequested.set(true)
         if (!running.compareAndSet(false, true)) return
         Thread({
             try {
                 while (rerunRequested.getAndSet(false)) {
-                    runCatching { refresh(app) }
+                    val export = exportRequested.getAndSet(false)
+                    runCatching { refresh(app, export) }
                 }
             } finally {
                 running.set(false)
-                if (rerunRequested.get()) startWorker(app)
+                if (rerunRequested.get()) startWorker(app, exportRequested.get())
             }
         }, "VoiceUserWords").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
     }
@@ -61,7 +68,7 @@ internal object VoiceUserWords {
     }
 
     @WorkerThread
-    fun refresh(context: Context) {
+    fun refresh(context: Context, exportLearned: Boolean = true) {
         val engine = RimeEngine.getInstance()
         val schema = runCatching { engine.getCurrentSchema() }.getOrDefault("")
         val own = buildList {
@@ -72,7 +79,7 @@ internal object VoiceUserWords {
             }
         }
         val raw = File(context.cacheDir, "voice_userdb.txt")
-        val learned = try {
+        val learned = if (!exportLearned) null else try {
             if (engine.exportUserDict(raw.path)) raw.useLines(Charsets.UTF_8) { VoiceWords.learnedWords(it) } else null
         } finally { raw.delete() }
         val file = File(context.filesDir, VoiceWords.USER_FILE)
