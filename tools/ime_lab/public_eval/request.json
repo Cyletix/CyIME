@@ -1,57 +1,17 @@
 {
- "learn": 1000,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
- "shards": 5,
- "sets": [
-  {
-   "cases": "stream-cases.tsv",
-   "half": "kd-film",
-   "also": "cases.tsv:final:600"
-  },
-  {
-   "cases": "stream-cases.tsv",
-   "half": "kd-music",
-   "also": "cases.tsv:final:600"
-  },
-  {
-   "cases": "cases.tsv",
-   "half": "tune",
-   "also": "stream-cases.tsv:kd-film:600"
-  },
-  {
-   "cases": "stream-cases.tsv",
-   "half": "review",
-   "also": "stream-cases.tsv:kd-music:600,cases.tsv:final:400"
-  },
-  {
-   "cases": "stream-cases.tsv",
-   "half": "shop",
-   "also": "stream-cases.tsv:kd-travel:600"
-  }
- ],
+ "half": "tune",
+ "every": 2,
+ "shards": 6,
+ "schemas": "pinyin_14jian",
+ "dump": true,
  "runs": [
   {
-   "tag": "old",
+   "tag": "now",
    "ref": "HEAD",
-   "env": {
-    "CYIME_LEARNED_CHARACTERS": "0"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "new",
-   "ref": "HEAD",
+   "pool": true,
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   }
- ],
- "pairs": [
-  [
-   "old",
-   "new"
-  ]
  ]
 }
