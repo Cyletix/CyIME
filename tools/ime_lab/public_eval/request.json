@@ -1,21 +1,53 @@
 {
  "half": "final",
- "every": 1,
- "shards": 6,
- "list": 10,
- "cases": "context-cases.tsv",
+ "every": 2,
+ "shards": 8,
+ "list": 8,
+ "cases": "dialog-cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
    "tag": "old",
    "ref": "edaf899ba",
+   "java": {
+    "context.previous": "true",
+    "context.pick": "0"
+   },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
    "tag": "new",
-   "ref": "HEAD",
+   "ref": "feb1d091c",
+   "java": {
+    "context.previous": "true",
+    "context.pick": "0"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "oldx",
+   "ref": "edaf899ba",
+   "java": {
+    "context.previous": "true",
+    "context.pick": "0",
+    "context.shuffle": "true"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "newx",
+   "ref": "feb1d091c",
+   "java": {
+    "context.previous": "true",
+    "context.pick": "0",
+    "context.shuffle": "true"
+   },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
