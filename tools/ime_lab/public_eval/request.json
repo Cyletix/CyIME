@@ -1,14 +1,13 @@
 {
- "half": "tune",
+ "half": "final",
+ 
  "every": 2,
  "shards": 4,
  "list": 15,
  "schemas": "double_pinyin_flypy_14jian",
  "runs": [
   {"tag": "before", "ref": "dd1852bd00058485f95aeedf5572885f406be1c8", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
-  {"tag": "after", "ref": "483f7d732d6ef0c830a78460a3096e4cf0e123df", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
-  {"tag": "beam8", "ref": "483f7d732d6ef0c830a78460a3096e4cf0e123df", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}, "set": {"double_pinyin_flypy_14jian": {"t9/sentence_beam": "8"}}},
-  {"tag": "noeos", "ref": "483f7d732d6ef0c830a78460a3096e4cf0e123df", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}, "set": {"double_pinyin_flypy_14jian": {"t9/pause_eos_weight": "0"}}}
+  {"tag": "after", "ref": "483f7d732d6ef0c830a78460a3096e4cf0e123df", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}
  ],
- "pairs": [["before", "after"], ["beam8", "after"], ["noeos", "after"]]
+ "pairs": [["before", "after"]]
 }
