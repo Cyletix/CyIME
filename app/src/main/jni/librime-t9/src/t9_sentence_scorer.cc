@@ -874,6 +874,41 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
   }
 }
 
+bool T9SecondScores(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
+                    std::vector<double>* scores) {
+  if (!scores || texts.empty() || !(SecondShare() > 0)) return false;
+  // As in T9ChooseWithSecond: it cannot stop half way, so not with a key or a commit waiting.
+  const auto waits = [] { return refining && (KeyWaits() || (awaited && search_open && SearchTimeUp())); };
+  if (waits()) return false;
+  try {
+    const auto resolved = ModelPathCache().Resolve(model);
+    if (resolved.empty()) return false;
+    std::vector<int32_t> context;
+    std::vector<std::vector<int32_t>> tokens;
+    {
+      std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+      const auto* s = SharedScorer().instance.get();
+      if (!s || !s->kv || SharedScorer().loaded_path != resolved) return false;
+      if (SecondReadsContext()) context = s->Tokens(ExtractTrailingHanContext(left_context));
+      for (const auto& text : texts) {
+        tokens.push_back(s->Tokens(text));
+        if (tokens.back().empty() || tokens.back().size() > 36) return false;
+      }
+    }
+    auto& second = Second();
+    std::lock_guard<std::mutex> lock(second.mutex);
+    if (!second.Ready(resolved.parent_path() / "t9_second.onnx")) return false;
+    if (context.size() + 40 >= second.model->places()) context.erase(context.begin(), context.end() - std::min(context.size(), second.model->places() - 41));
+    if (waits()) return false;
+    *scores = second.model->Score(context, tokens);
+    return scores->size() == texts.size() &&
+           std::all_of(scores->begin(), scores->end(), [](double v) { return std::isfinite(v); });
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 second sentence model unavailable: " << error.what();
+    return false;
+  }
+}
+
 bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
   if (!refining || KeyWaits() || (kTimed && awaited && ms_per_key * static_cast<double>(keys) > kCommitMs)) return false;
   try {

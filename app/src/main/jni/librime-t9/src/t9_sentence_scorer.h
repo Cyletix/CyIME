@@ -56,6 +56,11 @@ bool T9SentenceModelLoaded(const std::string& model);
 // on the host at once), or a key waits.
 size_t T9ChooseWithSecond(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                           const std::vector<double>& gains, const std::vector<char>& learned, size_t today);
+// What the second model makes of each of `texts` after `left_context` (log probability, as T9ChooseWithSecond reads it), for
+// the words weighed one at a time (CandidatePolicy::ChooseWord, 2026-12-25). False, and nothing to go by, where
+// T9ChooseWithSecond would keep today's choice: no such file, not read yet, a key waits.
+bool T9SecondScores(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
+                    std::vector<double>* scores);
 int T9SentenceRefinementState();
 void T9CancelSentenceScores();
 bool T9RefiningSentences();
