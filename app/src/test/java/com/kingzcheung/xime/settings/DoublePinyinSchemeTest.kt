@@ -666,6 +666,25 @@ class DoublePinyinSchemeTest {
     private fun text14(scheme: DoublePinyinScheme) = scheme.k14Schema(base14).substringAfter("  algebra:\n").lines()
         .takeWhile { it.startsWith("    - ") }.map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
 
+    /**
+     * #1286：14 键双拼单打英文词，和 14 键全拼同一张英文表、同一段设置；由键位表生成的各家 14 键双拼也带上。
+     * 英文表在中文翻译器前面（Rime 只比相邻翻译器的候选），依赖里有它才会部署。
+     */
+    @Test fun fourteenKeyDoublePinyinTypesEnglishWordsLikeFourteenKeyPinyin() {
+        val pinyin14 = listOf("src/main/assets", "app/src/main/assets").map { java.io.File(it, "rime_chinese/pinyin_14jian.schema.yaml") }
+            .first { it.isFile }.readText()
+        fun section(text: String) = Regex("(?ms)^k14_english:\\n.*?(?=^\\S)").find(text)?.value
+        val expected = section(pinyin14)
+        assertTrue(expected != null && expected.contains("  dictionary: cyime_k14_english\n"))
+        for (text in listOf(base14) + (DoublePinyinScheme.BUILTINS.drop(1) + custom).map { it.k14Schema(base14) }) {
+            assertEquals(expected, section(text))
+            val translators = text.substringAfter("  translators:\n").lines().takeWhile { it.startsWith("    ") }
+                .filter { it.startsWith("    - ") }.map { it.removePrefix("    - ") }
+            assertTrue(translators.toString(), translators.indexOf("t9_english_translator@k14_english") in 0 until translators.indexOf("script_translator"))
+            assertTrue(Regex("(?m)^  dependencies:\\n(?:    - .*\\n)*    - cyime_k14_english\\n").containsMatchIn(text))
+        }
+    }
+
     @Test fun fourteenKeyVersionTypesEachKeyExactlyOrMerged() {
         val groups = mapOf("qw" to 'Q', "er" to 'E', "ty" to 'T', "ui" to 'U', "op" to 'O', "as" to 'A', "df" to 'D',
             "gh" to 'G', "jk" to 'J', "zx" to 'Z', "cv" to 'C', "bn" to 'B')
