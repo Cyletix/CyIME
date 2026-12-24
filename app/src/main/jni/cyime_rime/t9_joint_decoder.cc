@@ -527,6 +527,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                          T9SentenceModelAvailable(o.t9_sentence_model_);
   const bool searching = searchable && T9BeginSentenceSearch(o.t9_sentence_model_, total);
   bool search_failed = false;  // cut short: what follows goes on as if there had been none
+  bool found_by_search = false;
   const string given = ((kv || searching) && o.t9_sentence_use_context_)
       ? (!o.t9_left_context_.empty() ? o.t9_left_context_ : preceding)
       : string();
@@ -1290,12 +1291,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // are extended (every line into a place comes from an earlier one, so they are all there by then).
   // How much a sentence through each place loses at least, by the frequencies of its words alone.
   vector<double> detour;
-  static const auto knob = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
-  static const double kDetour = knob("CYIME_DETOUR", 7.0);       // places further off are left out
-  static const double kFarBehind = knob("CYIME_FAR", 13.0);   // lines this far behind the best one of their place are not read,
-  static const double kNearEnough = knob("CYIME_NEAR", 9.0);   // and once read these are not extended
-  static const size_t search_lines = static_cast<size_t>(knob("CYIME_LINES", o.t9_search_lines_));
-  static const size_t search_tried = static_cast<size_t>(knob("CYIME_TRIED", o.t9_search_tried_));
+  struct SearchWidth {
+    double detour;  // places further off are left out
+    double far;     // lines this far behind the best one of their place are not read,
+    double near;    // and once read these are not extended
+    size_t tried, lines;
+  };
+  SearchWidth width{7.0, 13.0, 9.0, static_cast<size_t>(o.t9_search_tried_), static_cast<size_t>(o.t9_search_lines_)};
   double second_share = T9SecondSearchShare();
   static const bool x2 = getenv("CYIME_X2");
   auto weigh_searched = [&](vector<an<T9Line>>& lines) {
@@ -1307,7 +1309,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       lines.resize(near);
     };
     if (lines.empty()) return;
-    within(kFarBehind);
+    within(width.far);
     vector<string> texts;
     for (const auto& line : lines) texts.push_back(line->text);
     vector<double> values;
@@ -1322,7 +1324,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     lines.resize(kept);
     std::stable_sort(lines.begin(), lines.end(), better);
-    if (!lines.empty()) within(kNearEnough);
+    if (!lines.empty()) within(width.near);
     if (lines.empty() || !(second_share > 0)) return;
     if (lines.size() > T9SecondSearchMost()) lines.resize(T9SecondSearchMost());
     texts.clear();
@@ -1338,18 +1340,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   auto extend = [&](const WordGraph& words, map<size_t, vector<an<T9Line>>>& out, bool tail, size_t tail_lines,
                     bool search = false) {
   auto& from_states = search ? out : states;
-  const size_t beam = search ? search_tried : o.t9_sentence_beam_;
+  const size_t beam = search ? width.tried : o.t9_sentence_beam_;
   for (const auto& start : words) {
     const auto found = from_states.find(start.first);
     if (found == from_states.end()) continue;
     if (search && start.first > 0) {
       weigh_searched(found->second);
       if (search_failed) return;
-      if (found->second.size() > search_lines) found->second.resize(search_lines);
+      if (found->second.size() > width.lines) found->second.resize(width.lines);
     }
     for (const auto& end : start.second) {
       if (end.first <= start.first || static_cast<size_t>(end.first) > total || static_cast<size_t>(end.first) <= stable) continue;
-      if (search && detour[static_cast<size_t>(end.first)] > kDetour) continue;
+      if (search && detour[static_cast<size_t>(end.first)] > width.detour) continue;
       auto& target = out[end.first];
       vector<int> fuzzy_initials;
       if (std::any_of(fuzzy_initial_edges.begin(), fuzzy_initial_edges.end(), [&](const auto& edge) {
@@ -1719,24 +1721,39 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       detour[place] = after[0] - before[place] - after[place];
       if (!std::isfinite(detour[place])) detour[place] = std::numeric_limits<double>::infinity();
     }
-    map<size_t, vector<an<T9Line>>> together;
-    together[0].push_back(states.at(0).front());
-    extend(graph, together, false, 0, true);
-    const auto last = together.find(total);
-    if (!search_failed && last != together.end()) weigh_searched(last->second);
-    if (!search_failed) T9SentenceSearchDone();
-    if (!search_failed && last != together.end()) {
+    // Twice: first as narrow as conversation needs, then wider. In written text (news, manuals, law) the word model, which
+    // learnt from chat, says little of a word before the sentence model has read it, and the right one was left out long
+    // before the end (复核期限, 由发行人向, 致敬). What the first pass read is remembered, so the second one costs only
+    // what it adds; it does without waiting for anybody, and cut short it leaves what the first one found.
+    static const auto knob = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
+    static const SearchWidth wider{knob("CYIME_DETOUR", 12), knob("CYIME_FAR", 30), knob("CYIME_NEAR", 14),
+                                   static_cast<size_t>(knob("CYIME_TRIED", 32)), static_cast<size_t>(knob("CYIME_LINES", 10))};
+    static const bool twice = knob("CYIME_TWICE", 1) != 0;
+    for (int pass = 0; pass < (twice ? 2 : 1) && !search_failed; ++pass) {
+      if (pass && !T9SearchMayGoOn()) break;
+      if (pass) width = wider;
+      map<size_t, vector<an<T9Line>>> together;
+      together[0].push_back(states.at(0).front());
+      extend(graph, together, false, 0, true);
+      const auto last = together.find(total);
+      if (!search_failed && last != together.end()) weigh_searched(last->second);
+      if (search_failed || last == together.end()) break;
+      if (!pass) T9SentenceSearchDone();
       auto& finished = states[total];
       for (const auto& line : last->second) {
-        searched.sentences.push_back(line->text);
         const auto same = std::find_if(finished.begin(), finished.end(),
                                        [&](const auto& other) { return other->text == line->text && !other->corrected; });
+        if (same != finished.end() && (*same)->searched) continue;
+        searched.sentences.push_back(line->text);
         if (same != finished.end()) { (*same)->searched = true; continue; }
         line->ahead = 0;
         line->searched = true;
         finished.push_back(line);
       }
+      found_by_search = true;
     }
+    // The second pass cut short: what follows still reads the sentences of the first.
+    if (found_by_search) search_failed = false;
   }
   // Last syllable still being typed (t9/tail_completion_weight, ln units for each key still to type; 0 = off): 542 is
   // jia, and also the start of jian, jiang, jiao. Nine keys spell every prefix of jian as a syllable of its own, so

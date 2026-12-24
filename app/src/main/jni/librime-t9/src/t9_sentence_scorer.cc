@@ -678,6 +678,7 @@ std::atomic<unsigned> keys_waiting{0}, commits_waiting{0};
 // The engine thread's own: the refinement under way (T9SetRefiningSentences) and the search in it.
 unsigned keys_before = 0, commits_before = 0;
 bool awaited_next = false, awaited = false, search_open = false;
+bool search_reached_end = false;  // once: what follows is the wider pass, which no commit waits for
 size_t search_keys = 0;
 Clock::time_point search_began, commit_seen;
 bool commit_waits = false;
@@ -927,6 +928,7 @@ bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
     if (!s) return false;
     s->own->Remember(kSearchedCharacters);
     search_open = true;
+    search_reached_end = false;
     search_keys = std::max<size_t>(1, keys);
     search_began = Clock::now();
     return true;
@@ -955,7 +957,7 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
   if (texts.empty() || !scores || KeyWaits()) return false;
   if (SearchTimeUp()) {
     // At least this slow: the next commit does not wait for a search of this length.
-    ms_per_key = std::max(ms_per_key, 1.5 * MsSince(search_began) / static_cast<double>(search_keys));
+    if (!search_reached_end) ms_per_key = std::max(ms_per_key, 1.5 * MsSince(search_began) / static_cast<double>(search_keys));
     return false;
   }
   try {
@@ -972,8 +974,13 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
 }
 
 void T9SentenceSearchDone() {
+  search_reached_end = true;
   const double took = MsSince(search_began) / static_cast<double>(search_keys);
   ms_per_key = ms_per_key > 0 ? 0.7 * ms_per_key + 0.3 * took : took;
+}
+
+bool T9SearchMayGoOn() {
+  return search_open && !awaited && !KeyWaits() && !SearchTimeUp() && !commit_waits;
 }
 
 void T9KeyWaiting(bool commit) { (commit ? commits_waiting : keys_waiting).fetch_add(1, std::memory_order_relaxed); }
