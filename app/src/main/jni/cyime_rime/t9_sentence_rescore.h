@@ -19,13 +19,22 @@ namespace rime {
 class Sentence;
 
 // What the user's own characters after characters (learned_characters.h) weigh in the sentence model's score.
+// Half (2026-12-24): in full, a word taught in three sentences took over sentences that mean the other word of the
+// same keys (吃嘛 typed once, 你吃吗 came out 你吃嘛; nine keys: 4 of 240 such sentences lost, 1 won, and the learning
+// gate stops that). At half none is lost on any keyboard and most of the gain stays: sentences never typed that come
+// out right after three taught ones, of 273, without / half / full: 26 keys 94 / 113 / 118, 14 keys 80 / 93 / 99,
+// nine keys 84 / 93 / 101 (three quarters on nine keys: 97, 3 lost).
+constexpr double kT9LearnedCharactersShare = 0.5;
 inline double T9LearnedCharactersShare() {
 #if defined(CYIME_T9_WORK_COUNTERS)
   // Host comparisons only: CYIME_LEARNED_CHARACTERS=0 is the engine without them.
-  static const double share = [] { const char* v = std::getenv("CYIME_LEARNED_CHARACTERS"); return v ? std::atof(v) : 1.0; }();
+  static const double share = [] {
+    const char* v = std::getenv("CYIME_LEARNED_CHARACTERS");
+    return v ? std::atof(v) : kT9LearnedCharactersShare;
+  }();
   return share;
 #else
-  return 1.0;
+  return kT9LearnedCharactersShare;
 #endif
 }
 

@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "7bc1b11e6084ca54fdb974f6bfed101c5794c9ed5c252a38807c7aa08457a739",
+  "fingerprint": "ede7acf13fbd685537b3666dfd88df28019449c13e38635bffdf87faf36f59ff",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -12,7 +12,7 @@
       "sentences": 650,
       "fresh": {
         "first": 567,
-        "score4": 88.38
+        "score4": 88.46
       },
       "learned": {
         "first": 567,
@@ -79,11 +79,11 @@
           "sameBefore": 1,
           "sameAfter": 8,
           "otherBefore": 5,
-          "otherAfter": 5,
-          "otherBroken": 0,
+          "otherAfter": 4,
+          "otherBroken": 1,
           "sentenceBefore": 1,
           "sentenceAfter": 10,
-          "sentenceOtherBroken": 0
+          "sentenceOtherBroken": 2
         },
         "transfer": {
           "k0": {
@@ -111,7 +111,7 @@
               214,
               300
             ],
-            "holdScore4": 30.17,
+            "holdScore4": 30.36,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -123,7 +123,7 @@
               62
             ],
             "hold": [
-              80,
+              90,
               273
             ],
             "holdTwo": [
@@ -131,11 +131,11 @@
               29
             ],
             "holdOne": [
-              5,
+              8,
               17
             ],
             "holdNone": [
-              64,
+              71,
               227
             ],
             "counter": [
@@ -146,7 +146,7 @@
               214,
               300
             ],
-            "holdScore4": 32.55,
+            "holdScore4": 36.4,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -158,32 +158,32 @@
               186
             ],
             "hold": [
-              94,
+              113,
               273
             ],
             "holdTwo": [
-              24,
+              31,
               51
             ],
             "holdOne": [
-              13,
+              19,
               36
             ],
             "holdNone": [
-              57,
+              63,
               186
             ],
             "counter": [
-              217,
+              218,
               240
             ],
             "guard": [
               214,
               300
             ],
-            "holdScore4": 37.87,
+            "holdScore4": 44.55,
             "counterBroken": 0,
-            "counterFixed": 0,
+            "counterFixed": 1,
             "guardBroken": 0,
             "guardFixed": 0
           }
@@ -191,7 +191,7 @@
         "accept": {
           "sentences": 300,
           "broken": 2,
-          "fixed": 1
+          "fixed": 0
         }
       },
       "effectProblems": []
@@ -199,18 +199,19 @@
     "14键": {
       "sentences": 650,
       "fresh": {
-        "first": 529,
-        "score4": 82.6
+        "first": 528,
+        "score4": 82.62
       },
       "learned": {
         "first": 528,
-        "score4": 82.6
+        "score4": 82.69
       },
       "lost": [
         "约",
         "要背着点你家孩子"
       ],
       "won": [
+        "食堂吧",
         "女孩儿先交了定金"
       ],
       "passed": true,
@@ -298,7 +299,7 @@
               184,
               300
             ],
-            "holdScore4": 25.46,
+            "holdScore4": 27.56,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -310,7 +311,7 @@
               62
             ],
             "hold": [
-              71,
+              84,
               273
             ],
             "holdTwo": [
@@ -318,26 +319,26 @@
               29
             ],
             "holdOne": [
-              5,
+              7,
               17
             ],
             "holdNone": [
-              54,
+              65,
               227
             ],
             "counter": [
-              188,
+              187,
               240
             ],
             "guard": [
-              184,
+              185,
               300
             ],
-            "holdScore4": 28.21,
-            "counterBroken": 0,
+            "holdScore4": 34.43,
+            "counterBroken": 1,
             "counterFixed": 2,
             "guardBroken": 0,
-            "guardFixed": 0
+            "guardFixed": 1
           },
           "k3": {
             "same": [
@@ -345,19 +346,19 @@
               186
             ],
             "hold": [
-              80,
+              93,
               273
             ],
             "holdTwo": [
-              22,
+              26,
               51
             ],
             "holdOne": [
-              11,
+              12,
               36
             ],
             "holdNone": [
-              47,
+              55,
               186
             ],
             "counter": [
@@ -365,20 +366,20 @@
               240
             ],
             "guard": [
-              182,
+              183,
               300
             ],
-            "holdScore4": 31.5,
-            "counterBroken": 0,
-            "counterFixed": 2,
+            "holdScore4": 37.87,
+            "counterBroken": 1,
+            "counterFixed": 3,
             "guardBroken": 2,
-            "guardFixed": 0
+            "guardFixed": 1
           }
         },
         "accept": {
           "sentences": 300,
-          "broken": 2,
-          "fixed": 0
+          "broken": 3,
+          "fixed": 2
         }
       },
       "effectProblems": []
@@ -501,7 +502,7 @@
               62
             ],
             "hold": [
-              75,
+              85,
               273
             ],
             "holdTwo": [
@@ -509,11 +510,11 @@
               29
             ],
             "holdOne": [
-              3,
+              5,
               17
             ],
             "holdNone": [
-              62,
+              70,
               227
             ],
             "counter": [
@@ -521,14 +522,14 @@
               240
             ],
             "guard": [
-              172,
+              173,
               300
             ],
-            "holdScore4": 41.21,
+            "holdScore4": 44.32,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
-            "guardFixed": 0
+            "guardFixed": 1
           },
           "k3": {
             "same": [
@@ -536,19 +537,19 @@
               186
             ],
             "hold": [
-              84,
+              93,
               273
             ],
             "holdTwo": [
-              22,
+              24,
               51
             ],
             "holdOne": [
-              12,
+              13,
               36
             ],
             "holdNone": [
-              50,
+              56,
               186
             ],
             "counter": [
@@ -556,20 +557,20 @@
               240
             ],
             "guard": [
-              172,
+              173,
               300
             ],
-            "holdScore4": 43.77,
+            "holdScore4": 46.61,
             "counterBroken": 0,
             "counterFixed": 1,
             "guardBroken": 0,
-            "guardFixed": 0
+            "guardFixed": 1
           }
         },
         "accept": {
           "sentences": 300,
-          "broken": 1,
-          "fixed": 0
+          "broken": 2,
+          "fixed": 1
         }
       },
       "effectProblems": []
