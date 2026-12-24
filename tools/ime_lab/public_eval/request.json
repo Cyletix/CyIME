@@ -1,15 +1,20 @@
 {
  "half": "final",
  "every": 2,
- "shards": 4,
- "list": 15,
- "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy,t9_pinyin",
+ "shards": 6,
+ "list": 8,
+ "cases": "dialog-cases.tsv",
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "models_run": 51602382582,
  "models_pattern": "second-0",
  "runs": [
   {
    "tag": "today",
    "ref": "HEAD",
+   "java": {
+    "context.pick": "2",
+    "context.last": "48"
+   },
    "env": {
     "CYIME_SECOND_SHARE": "0"
    },
@@ -21,6 +26,25 @@
   {
    "tag": "second",
    "ref": "HEAD",
+   "java": {
+    "context.pick": "2",
+    "context.last": "48"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
+    "t9_second.onnx": "t9_second.onnx"
+   }
+  },
+  {
+   "tag": "second-bare",
+   "ref": "HEAD",
+   "java": {
+    "context.pick": "2",
+    "context.last": "48"
+   },
+   "env": {
+    "CYIME_SECOND_CONTEXT": "0"
+   },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
     "t9_second.onnx": "t9_second.onnx"
@@ -31,6 +55,10 @@
   [
    "today",
    "second"
+  ],
+  [
+   "today",
+   "second-bare"
   ]
  ]
 }
