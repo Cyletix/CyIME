@@ -437,6 +437,8 @@ struct PhraseContext {
   size_t chosen_start = 0;
   string chosen_from;  // not empty: listed for the chosen one to be made from, which takes its place
   double code_prior = 0;  // t9/learned_code_prior: what the words of some keys are worth in picks
+  // Letters: the candidate that led when the typing stopped (RefineOmission, RefineWordChoice): see KeepSeen.
+  an<Candidate> seen;
 };
 
 // 14 keys (2026-12-08, 「14 键本身就有这种重码，所以尽可能用权重去修」): a key covers two letters, so the keys typed
@@ -1126,6 +1128,7 @@ class PolicyTranslation : public Translation {
       }
     }
     K14EnglishNotFirst();
+    KeepSeen(context.seen);
     if (particles) particles->Promote(input, particle_start, head_, hidden, seen_);
     Advance();
   }
@@ -1142,6 +1145,31 @@ class PolicyTranslation : public Translation {
       return !HanCharacters(c->text()).empty();
     });
     if (chinese != head_.end()) std::rotate(head_.begin(), chinese, chinese + 1);
+  }
+  // The candidate the user was looking at when the typing stopped does not vanish from the menu. After a pause the menu
+  // is made again and of other sentences (t9/model_sentences_on_pause, T9PieceSentences), and the rules that keep what led
+  // (t9_sentence_rescore.cc) only know what led among those: 餐馆的 gave way to 参观的 and could be found nowhere. Pieces of
+  // public dialogue after their text and at the start of a message, 2439 of one to six characters (2026-12-24, 34 MB
+  // model): it was gone at 95 on 14 keys, 39 in Xiaohe and 8 on 26 keys, and was the one wanted at 6, 17 and 0. It
+  // stands third where another candidate reads all the keys behind the new first one: the models prefer that one
+  // (nine keys, 2026-12-23: held at the second place it took 12 wanted sentences from there and gave 3).
+  void KeepSeen(const an<Candidate>& seen) {
+    if (!seen || head_.empty() || hidden.count(seen->text())) return;
+    const auto same = [&](const an<Candidate>& c) { return c->text() == seen->text(); };
+    if (std::any_of(head_.begin(), head_.end(), same)) return;
+    size_t place = 1;
+    while (place < SeenPlace() && place < head_.size() && head_[place]->end() == end_) ++place;
+    head_.insert(head_.begin() + place, seen);
+    seen_.insert(seen->text());
+  }
+  static size_t SeenPlace() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_SEEN_PLACE=1 puts it second.
+    static const size_t place = [] { const char* v = std::getenv("CYIME_SEEN_PLACE"); return v ? std::atoi(v) : 2; }();
+    return place;
+#else
+    return 2;
+#endif
   }
   // A word in the user's own dictionary: picked before (user_phrase, or a table word with commits).
   // CyIME (menu_likelihood.h, 2026-12-20, 待办 A138, t9/menu_by_likelihood): behind the first candidate, the candidates
@@ -1710,6 +1738,7 @@ class CandidatePolicy : public Filter {
     const auto& input = engine_->context()->input();
     // Typed again from the start (after another word was picked, say): chosen anew, with what was learned since.
     if (!chosen_.text.empty() && chosen_.input != input) SetChosen({});
+    if (seen_.first && seen_.input != input) seen_ = Seen();
     const bool numeric = !input.empty() && input.find_first_not_of("23456789' ") == std::string::npos;
     const bool explicit_aux = !engine_->context()->get_property("cyime_aux").empty();
     const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
@@ -1817,6 +1846,10 @@ class CandidatePolicy : public Filter {
       context.chosen_start = comp.back().start;
       context.chosen_from = chosen_.listed;
     }
+    if (at_end && !numeric && !explicit_aux && !auto_aux && seen_.first && KeepsSeen() && RestStart(comp) != kNoRest &&
+        seen_.first->start() == comp.back().start && seen_.left == TextBefore(engine_->context()) &&
+        !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema()))
+      context.seen = seen_.first;
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
     context.reading_chosen = cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
@@ -2273,6 +2306,34 @@ class CandidatePolicy : public Filter {
     T9ListSentence(chosen_.input.substr(engine_->context()->composition().back().start),
                    cyime::TextRead(engine_->context()), made_from.empty() ? text : made_from);
   }
+  static bool KeepsSeen() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_KEEP_SEEN=0 lets it vanish, as before 2026-12-24.
+    static const bool on = [] { const char* v = std::getenv("CYIME_KEEP_SEEN"); return !v || *v != '0'; }();
+    return on;
+#else
+    return true;
+#endif
+  }
+  // What leads as the typing stops, before anything makes the menu again (PolicyTranslation::KeepSeen). The first of
+  // several refinements of the same keys after the same text counts: the later ones see what the first made of it.
+  void NoteSeen(Menu* menu) {
+    const auto* context = engine_->context();
+    const auto& input = context->input();
+    // A menu narrowed by auxiliary codes or a reading chosen on the left shows what fits them, not what led.
+    if (!context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
+        cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema())) return;
+    if (seen_.first && seen_.input == input && seen_.left == TextBefore(context)) return;
+    seen_ = Seen();
+    const auto shown = menu->GetCandidateAt(0);
+    // Not a reading of a slip added after an earlier pause.
+    if (!shown || shown->type() == "cyime_omission" || shown->type() == "cyime_spelling_edit") return;
+    const auto first = Candidate::GetGenuineCandidate(shown);
+    if (!As<Phrase>(first) || first->end() != input.size() || HanCharacters(first->text()).empty()) return;
+    seen_ = Seen{input, TextBefore(context), first};
+  }
+  // The user deleted a candidate, or what was learned of it: it does not come back.
+  void DropSeen() { seen_ = Seen(); }
   // Letters: whether the sentences of a short piece are to be made for the word choice (t9_unlisted.h), which costs what a
   // key does: where the first candidate is a piece of two or three characters right after a Chinese character, or of three
   // where a sentence begins.
@@ -2298,6 +2359,8 @@ class CandidatePolicy : public Filter {
   // `listed`: the sentence listed only to make it from (WithPronoun).
   struct Chosen { string input, left, text, listed; };
   Chosen chosen_;
+  struct Seen { string input, left; an<Candidate> first; };
+  Seen seen_;
   string word_model_;
   double word_weight_ = 0, word_margin_ = 0.5, code_prior_ = 0, line_weight_ = 2.05;
   Translator* Omission() {
@@ -2380,6 +2443,7 @@ bool RefineOmission(rime::Context* context) {
       (registered == spelling_policies.end() || !registered->second->PauseLookup(context->input().size())))
     return false;
   if (context->composition().size() > 1 && !sentences) return false;
+  if (!numeric && registered != spelling_policies.end()) registered->second->NoteSeen(original.menu.get());
   const auto policy = numeric ? registered : spelling_policies.end();
   if (policy != spelling_policies.end()) {
     auto* edits = policy->second->Edits();
@@ -2571,6 +2635,7 @@ bool RefineWordChoice(rime::Context* context) {
       context->input().size() - RestStart(context->composition()) > 32 || context->composition().back().selected_index != 0) return false;
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
+  registered->second->NoteSeen(original.menu.get());
   const bool pieces = registered->second->WantsPieces(original.menu.get());
   if (pieces) {
     const T9PiecesWanted wanted;
@@ -2601,7 +2666,9 @@ bool RefineWordChoice(rime::Context* context) {
 
 void DropWordChoice(rime::Context* context) {
   const auto registered = spelling_policies.find(context);
-  if (registered != spelling_policies.end()) registered->second->SetChosen({});
+  if (registered == spelling_policies.end()) return;
+  registered->second->SetChosen({});
+  registered->second->DropSeen();
 }
 
 void InitializeCandidatePolicy(const std::string& user_dir, const std::string& shared_dir) {

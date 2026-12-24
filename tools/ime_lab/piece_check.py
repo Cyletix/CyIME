@@ -5,6 +5,7 @@
   想要的      接着前文打，停一下排第一
   不乱换      词典词本来就对的，照旧排第一；没挑中的拼句不多占候选栏
   学得会      动手改选过的词，同样的前文下次排第一
+  不消失      打字时看见的首选被换下来以后，还排在前三
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/piece_check.py 工作目录
@@ -34,6 +35,11 @@ KEPT = [("", "buyiding", "不一定", ALL), ("", "youmeiyou", "有没有", ALL),
         ("今天晚上", "chishenme", "吃什么", ALL), ("我们一起去", "tushuguan", "图书馆", ALL),
         ("你们学校的", "yundonghui", "运动会", ALL), ("这个周末去", "dongwuyuan", "动物园", ALL)]
 
+# 打字时排第一、停一下被换下来的那句，还要翻得到（以前整个从候选里消失），排前三。
+SEEN = [("很好，多谢。另外", "womenhaiding", "我们还定", "14键"), ("你好，我想问一下", "youshenmetuijiancai", "有什么推荐才", "14键"),
+        ("你好，我想问一下", "zhoubiandecanguanyou", "周边的参观有", "14键"), ("抱歉，", "fujinbing", "附近并", "14键"),
+        ("", "zhoubianbing", "周边并", "14键")]
+
 
 def main() -> int:
     if len(sys.argv) < 2:
@@ -50,15 +56,18 @@ def main() -> int:
             for left, reading, text, where in FIRST + START + KEPT:
                 if name in where:
                     rows += ["C" + "\t" * bool(left) + left, f"M\t1\t{keys(reading)}\t{text}"]
+            for left, reading, text, where in SEEN:
+                if name in where:
+                    rows += ["C" + "\t" * bool(left) + left, f"M\t3\t{keys(reading)}\t{text}"]
             # 动手选过两次别的词，同样的前文下次就是它（前文要是在这里打的，选词记录才按它记）。
             code = keys("dizhishi")
             rows += ["C\t这个", f"T\t{keys('jingdian')}\t景点", "C\t这个景点", f"R\t2\t{code}\t地质师",
                      "C\t这个景点", f"M\t1\t{code}\t地质师"]
             for row in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
                 count += 1
-                if row[4] != "1":
+                if not 1 <= int(row[4]) <= int(row[1]):
                     bad += 1
-                    print(f"{name} {row[2]} 的「{row[3]}」排第 {row[4]}，应排第一：{row[5]}")
+                    print(f"{name} {row[2]} 的「{row[3]}」排第 {row[4]}，应排前 {row[1]}：{row[5]}")
                 elif "-v" in sys.argv:
                     print(name, *row[2:], sep="\t")
     print(f"{count - bad} / {count} 条对")
