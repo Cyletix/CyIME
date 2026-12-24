@@ -22,7 +22,9 @@
 #ifndef CYIME_RECENT_PRONOUN_H_
 #define CYIME_RECENT_PRONOUN_H_
 
+#include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <cmath>
 #include <cstddef>
 #include <ctime>
@@ -121,14 +123,32 @@ inline std::string FollowPronoun(const std::string& before, const std::string& t
   return typed.which;
 }
 
+// Host comparisons only (2026-12-24, in measurement): CYIME_PRONOUN_COUNTERPART=1 lowers a sentence only where the same
+// sentence with the one that follows is among `texts` too. Lowering 他是多好 alone lifted 她十多号 above it.
+#if defined(CYIME_T9_WORK_COUNTERS)
+inline bool PronounCounterpartOnly() {
+  static const bool on = std::getenv("CYIME_PRONOUN_COUNTERPART") != nullptr;
+  return on;
+}
+#else
+inline bool PronounCounterpartOnly() { return false; }
+#endif
+
 // Lowers the scores of the sentences, typed after `before`, that turn to another one. A score that is not finite stays as it is.
 inline void WeighPronouns(const std::string& before, const PronounTyped& last, const PronounTyped& many, double now,
                           const std::vector<std::string>& texts, std::vector<double>* scores) {
   if (!scores || scores->size() != texts.size()) return;
+  const bool counterpart = PronounCounterpartOnly();
   for (size_t i = 0; i < texts.size(); ++i) {
     double pull = 0;
     const std::string follows = FollowPronoun(before, texts[i], last, many, now, &pull);
-    if (!follows.empty() && PronounIn(texts[i], true) != follows) (*scores)[i] -= pull;
+    if (follows.empty() || PronounIn(texts[i], true) == follows) continue;
+    if (counterpart) {
+      std::string other = texts[i];
+      other.replace(PronounAt(other, true), 3, follows);
+      if (std::find(texts.begin(), texts.end(), other) == texts.end()) continue;
+    }
+    (*scores)[i] -= pull;
   }
 }
 
