@@ -34,6 +34,9 @@ def run(args):
     out.mkdir(parents=True, exist_ok=True)
     read = lambda name: [line.rstrip("\n").split("\t") for line in open(work / "eval" / name, encoding="utf-8")][1:]
     rows = sorted((r for r in read(args.cases) if r[1] == args.half), key=lambda r: r[0])[args.start:args.start + args.n]
+    also = []  # --also：换了话题接着打、接着学
+    for name, half, n in (x.split(":") for x in args.also.split(",") if x):
+        also.append((half, sorted((r for r in read(name) if r[1] == half), key=lambda r: r[0])[:int(n)]))
     then = []  # --then：学完再看这些句子，只看不上屏
     for name, half, n in (x.split(":") for x in args.then.split(",") if x):
         then += sorted((r for r in read(name) if r[1] == half), key=lambda r: r[0])[:int(n)]
@@ -55,6 +58,7 @@ def run(args):
                 continue
             script = out / f"{kind}-{layout}.txt"
             script.write_text(("O\tcyime_mixed_input\t1\n" if args.mixed else "") + "".join(line(r, keys(r[4].replace("'", ""))) for r in rows)
+                              + "".join(f"# also {half}\n" + "".join(line(r, keys(r[4].replace("'", ""))) for r in part) for half, part in also)
                               + "".join(f"M\tthen {r[1]}\t{keys(r[4].replace(chr(39), ''))}\t{r[3]}\n" for r in then), encoding="utf-8")
             user = Path(tempfile.mkdtemp(dir=out)) / "user"
             shutil.copytree(work / "tpl4", user, symlinks=True)
@@ -69,22 +73,24 @@ def run(args):
 
 
 def load(path):
-    rows = []
+    rows, also = [], ""
     for line in open(path, encoding="utf-8"):
         f = line.rstrip("\n").split("\t")
+        if line.startswith("# also "):
+            also = "换到 " + line[7:].strip()
         if f[0] == "M":
-            rows.append((int(f[4]) == 1, f[5].split(" | ")[0], f[3], f[1][5:] if f[1].startswith("then ") else ""))
+            rows.append((int(f[4]) == 1, f[5].split(" | ")[0], f[3], "学完以后看 " + f[1][5:] if f[1].startswith("then ") else also))
         elif f[0] == "T":
-            rows.append((f[4] == "rank_before=1", f[5].split(" | ")[0], f[2], ""))
+            rows.append((f[4] == "rank_before=1", f[5].split(" | ")[0], f[2], also))
     return rows
 
 
 def compare(args):
     runs = [load(p) for p in args.files]
-    if any(r[3] == "" for r in runs[-1]):  # --then 的那些另列
+    if any(r[3] for r in runs[-1]):  # --also、--then 的那些另列
         for half in sorted({r[3] for r in runs[-1]} - {""}):
             some = [[r for r in run if r[3] == half] for run in runs]
-            report(f"学完以后看 {half}", some, args.v)
+            report(half, some, args.v)
         runs = [[r for r in run if r[3] == ""] for run in runs]
     report("", runs, args.v)
 
@@ -115,6 +121,7 @@ def main():
     r.add_argument("--half", default="tune"), r.add_argument("--start", type=int, default=0), r.add_argument("--n", type=int, default=900)
     r.add_argument("--cases", default="cases.tsv", help="WORK/eval 里的用例文件，如 stream-cases.tsv（--half kd-film、review…）")
     r.add_argument("--accept", action="store_true", help="从不改，对错都照首选上屏（只看 --then 的句子有没有被自己的错带歪）")
+    r.add_argument("--also", default="", help="换话题接着打、错了照样改：文件:哪一份:几句，逗号隔开")
     r.add_argument("--then", default="", help="学完再看这些、不上屏：文件:哪一份:几句，逗号隔开，如 stream-cases.tsv:daily:300")
     r.add_argument("--layouts", default="t9_pinyin,pinyin_14jian,rime_ice")
     r.add_argument("--mixed", action="store_true", help="开着中英混输"), r.add_argument("--learn-only", action="store_true", help="不跑对照")
