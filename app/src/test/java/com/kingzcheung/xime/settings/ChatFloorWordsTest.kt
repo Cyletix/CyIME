@@ -54,6 +54,22 @@ class ChatFloorWordsTest {
         )) assertTrue("$common $rare", weight(common.first, common.second) > weight(rare.first, rare.second))
     }
 
+    @Test fun `words chat says clearly more come before the others on the same keys`() {
+        // 2026-12-24：同一串键上聊天里明显更常说的两字词排到前面；书面里常用得多的不让。
+        for ((common, other) in listOf(
+            ("老师" to "lao shi") to ("考试" to "kao shi"),
+            ("哭了" to "ku le") to ("旅客" to "lv ke"),
+            ("骂人" to "ma ren") to ("那人" to "na ren"),
+            ("午安" to "wu an") to ("预案" to "yu an"),
+            ("谈谈" to "tan tan") to ("探讨" to "tan tao"),
+            ("带走" to "dai zou") to ("带有" to "dai you"),
+            ("小组" to "xiao zu") to ("咸鱼" to "xian yu"),
+            ("建立" to "jian li") to ("剪辑" to "jian ji"),
+            ("行李" to "xing li") to ("英里" to "ying li"),
+            ("概括" to "gai kuo") to ("海伦" to "hai lun"),
+        )) assertTrue("$common $other", weight(common.first, common.second) > weight(other.first, other.second))
+    }
+
     @Test fun `a character and a particle can be typed as one`() {
         for ((text, code) in listOf("没啊" to "mei a", "对哇" to "dui wa", "妈耶" to "ma ye", "早呀" to "zao ya", "赞啊" to "zan a", "哎呦" to "ai you"))
             assertTrue(text, weight(text, code) >= 500)
