@@ -6,6 +6,9 @@ schema:
   version: "1.2"
   language: zh
   input_scheme: double_pinyin
+  # 英文词表和 14 键全拼同一份（按合并键编码，见下面 k14_english）。
+  dependencies:
+    - cyime_k14_english
   description: |
     小鹤双拼十四键，与二十六键使用同一份雾凇词库。
     合并键 qw/er/ty/ui/op、as/df/gh/jk/l、zx/cv/bn/m 由词库消歧。
@@ -43,6 +46,9 @@ engine:
     - fallback_segmentor
   translators:
     - punct_translator
+    # 英文词（2026-12-25 #1286：14 键双拼以前只有中英混输里夹在句子里的几个英文词，单打一个英文词打不出来，选过也不记）：
+    # 和 14 键全拼同一张表、同一套规则（cyime_candidate_policy：没选过的英文词不排第一，四个键以上排在拼全了的中文后面）。
+    - t9_english_translator@k14_english
     - script_translator
     # 中英混输（设置「中英混输」，默认关；关着时只看一下开关就返回）：一句里夹英文单词，整句一起出，和 26 键同一套
     # （引擎 librime_jni/mixed_input.cc，英文按 14 键的合并键查词，下面 cyime_mixed_order 用词模型决定排第几）。
@@ -163,6 +169,26 @@ translator:
   # 不能套用二十六键 preedit_format 将合并代表字母误显示成另一音节。
 
 # 生僻字按本方案的拼写规则算出每个读音的精确字母编码，合并键逐位换成键上的字母再查（AU 补 ai、si、su）。
+# 英文词（同九键英文词表，按 14 键合并键编码）：整词排在中文后，按到第 4 个键起再给出最多 3 个开头相符的词。
+# 中英混合词（B站、T恤）也在这张表里。选过的词和九键一样按用户词频学习（2026-11-08 以前 14 键英文不学习）。
+k14_english:
+  dictionary: cyime_k14_english
+  enable_completion: false
+  enable_sentence: false
+  enable_user_dict: true
+  initial_quality: -1
+  # 四个键以上的整词和中英混合词（B站）：这里给的分高于单字，保证进入候选规则（cyime_candidate_policy）排的前 64 个，
+  # 再由它放到所有拼全了的中文候选后面，最早第 6 位。选过的词照常按用户词频往前排。2026-11-08 以前排在全部中文后面
+  # （九键 shit 第 87、14 键 B站 第 118），等于打不出来。三个键以下的纯英文词不变。
+  exact_quality: 1.01
+  # 三个键以下、在中文里常用的英文词（ok、app，cyime_english_weights.txt 过常用线）逐字母打出时，分数从 -1 提到 0.2，
+  # 和九键的短词一样：排在简拼猜的词（OJ 的 评价，0.001 左右）前面，拼全了的中文（1 以上）后面。同一个词只提一种写法，
+  # 不常用的、缩写展开的（UUD 的 User ID）不变（2026-12-07 #871：14 键 OJ 翻 300 个都没有 ok）。
+  common_short_quality: 0.2
+  comment_format: []
+  completion_limit: 3
+  completion_keys: "QETUOADGJZCBlm"
+
 cyime_rare_merged_keys: true
 
 # 停一下以后的整理（整句重排、两个模型一起拼、单打一个词看前文、他/她/它跟着走）由引擎在「补漏键、打反」那一步里做，
