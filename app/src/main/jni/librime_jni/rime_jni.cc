@@ -1938,15 +1938,18 @@ public:
         // look-up keeps the word chosen here in front.
         const bool chosen = cyime::RefineWordChoice(session->context());
         std::string schema;
-        return ((session->schema()->config()->GetString("cyime_omission_schema", &schema) ||
-                 session->schema()->config()->GetString("cyime_edit_schema", &schema)) &&
-                cyime::RefineOmission(session->context())) || chosen;
+        const bool refined = (session->schema()->config()->GetString("cyime_omission_schema", &schema) ||
+                              session->schema()->config()->GetString("cyime_edit_schema", &schema)) &&
+                             cyime::RefineOmission(session->context());
+        return cyime::RefinePronoun(session->context()) || refined || chosen;
     }
 
     bool refineWords() {
         if (!rime || !session_id_) return false;
         auto session = rime::Service::instance().GetSession(session_id_);
-        return session && cyime::RefineWordChoice(session->context());
+        if (!session) return false;
+        const bool chosen = cyime::RefineWordChoice(session->context());
+        return cyime::RefinePronoun(session->context()) || chosen;
     }
 
     bool refineT9Sentences() {

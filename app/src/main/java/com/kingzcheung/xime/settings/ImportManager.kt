@@ -175,7 +175,7 @@ object ImportManager {
                     GrammarModelFile.isGrammar(name) -> GrammarModelFile.importedMessage(name, GrammarModelFile.usedBy(context, name))
                     r.installedDirect -> "已导入，正在应用"
                     else -> "导入成功"
-                }, grammarModels = if (r.success && GrammarModelFile.isGrammar(name)) listOf(name) else emptyList())
+                } + r.note?.let { "\n$it" }.orEmpty(), grammarModels = if (r.success && GrammarModelFile.isGrammar(name)) listOf(name) else emptyList())
               } finally {
                 report(token, null)
               }

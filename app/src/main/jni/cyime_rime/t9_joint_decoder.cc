@@ -423,6 +423,11 @@ std::shared_ptr<const T9Unlisted> T9UnlistedSentences() {
   return unlisted;
 }
 
+void T9ForgetUnlisted() {
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  unlisted.reset();
+}
+
 void T9ListSentence(const string& input, const string& before, const string& text) {
   std::lock_guard<std::mutex> lock(unlisted_mutex);
   listed_too.input = text.empty() ? string() : input;
@@ -559,6 +564,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
              : std::isfinite(neural[0]));
+    // What the user typed after the same characters, for the sentence model too (learned_characters.h).
+    if (apply && kv) T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
 #if defined(CYIME_T9_WORK_COUNTERS)
     if (apply && kv)
       for (size_t j = 0; j < indices.size(); ++j)
@@ -829,6 +836,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (!scored.empty() && T9ScoreSentencesSync(o.t9_sentence_model_, kv_ctx, batch, &values) &&
           values.size() == batch.size() &&
           std::all_of(values.begin(), values.end(), [](double value) { return std::isfinite(value); })) {
+        T9AddLearnedCharacters(learned_context, learned_before, batch, &values);
 #if defined(CYIME_T9_WORK_COUNTERS)
         // Numbered from 100: 100 the sentence that leads, then the ones through a tap near a border.
         T9DumpSentence(input, 100, paths[lead].sentence.entry().weight, typed_weight, values[0], paths[lead].sentence);
@@ -1150,7 +1158,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       while (chars < 16) {
         if (run == text.begin()) break;
         auto at = run;
-        const uint32_t c = utf8::unchecked::prior(at);
+        const uint32_t c = cyime::SafePrior(at, text.begin());
         if (!((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007)) { bounded = true; break; }
         run = at; ++chars;
       }
@@ -1283,6 +1291,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     for (const auto& line : lines) texts.push_back(line->text);
     vector<double> values;
     if (!T9ScoreBeginnings(o.t9_sentence_model_, kv_ctx, texts, &values)) { search_failed = true; return; }
+    T9AddLearnedCharacters(learned_context, learned_before, texts, &values);
     size_t kept = 0;
     for (size_t i = 0; i < lines.size(); ++i) {
       if (!std::isfinite(values[i])) continue;
@@ -2184,7 +2193,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const auto& root = *states.at(0).front();
     const auto& top = *final.front().second;
     auto at = o.t9_left_context_.end();
-    utf8::unchecked::prior(at);
+    cyime::SafePrior(at, o.t9_left_context_.begin());
     const string left(at, o.t9_left_context_.end());
     const auto learned = learned_whole.find(static_cast<int>(total));
     const bool preferred = learned != learned_whole.end() && !unconfirmed(final.front()) &&

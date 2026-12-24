@@ -563,6 +563,8 @@ std::string ActiveCode(Context* context) {
   return NormalizeCode(input.substr(segment.start, segment.end - segment.start));
 }
 
+bool Blocked(Context* context, const std::string& text) { return block_file.Contains(ActiveCode(context), text); }
+
 std::vector<std::string> Pinned(const std::string& code) {
   std::vector<std::string> texts;
   std::lock_guard<std::mutex> lock(mutex);

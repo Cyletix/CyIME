@@ -533,7 +533,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       bool bounded = false;
       while (chars < 16 && run != history.begin()) {
         auto at = run;
-        const uint32_t c = utf8::unchecked::prior(at);
+        const uint32_t c = cyime::SafePrior(at, history.begin());
         if (!((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007)) { bounded = true; break; }
         run = at;
         ++chars;
@@ -994,6 +994,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const string kv_ctx = kv_opts->use_context ? left_context : string();
           if (T9ScoreSentencesSync(kv_opts->model, kv_ctx, texts, &neural) &&
               neural.size() == cands.size() && std::isfinite(neural[0])) {
+            // What the user typed after the same characters, for the sentence model too (learned_characters.h).
+            T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
 #if defined(CYIME_T9_WORK_COUNTERS)
             for (size_t j = 0; j < cands.size(); ++j)
               T9DumpSentence(q.input, j, cands[j].eng_score, 0.0, neural[j], *cands[j].sent);
@@ -1244,6 +1246,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         vector<double> neural;
         if (T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
             neural.size() == texts.size() && std::isfinite(neural[0])) {
+          T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
           an<Sentence> winner;
           double best_gain = margin;
           for (size_t j = 0; j < weighed.size(); ++j) {
@@ -1399,6 +1402,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         if (slips.size() > 1 &&
             T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
             neural.size() == slips.size() && std::isfinite(neural[0])) {
+          T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
           size_t win = 0;
           double best_gain = kv_opts->margin;
           for (size_t j = 1; j < slips.size(); ++j) {

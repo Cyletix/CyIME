@@ -46,6 +46,25 @@ inline uint32_t SafeNext(It& p, It end) {
   return utf8::unchecked::next(check);
 }
 
+// Moves `p` back over one character, never before `begin`, and returns its code point, or U+FFFD for bytes that are none
+// (then `p` moves back one byte). utf8::unchecked::prior reads up to three bytes past the end when the text ends in a
+// lead byte alone, and before the beginning when it begins with continuation bytes (2026-12-24 review: the text before
+// the keys holds the words picked so far, which can be a learned word in GBK).
+template <typename It>
+inline uint32_t SafePrior(It& p, It begin) {
+  const It end = p;
+  if (p == begin) return 0xFFFD;
+  --p;
+  for (int back = 0; back < 3 && p != begin && IsContinuationByte(*p); ++back) --p;
+  if (!utf8::is_valid(p, end)) {
+    p = end;
+    --p;
+    return 0xFFFD;
+  }
+  It check = p;
+  return utf8::unchecked::next(check);
+}
+
 }  // namespace cyime
 
 #endif  // CYIME_UTF8_SAFE_H_

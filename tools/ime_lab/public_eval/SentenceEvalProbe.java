@@ -20,7 +20,8 @@ import java.util.List;
  * e.g. t9_rerank.vocab missing, and the run does not measure the shipped engine).
  * -Dkey.ms=N waits N ms per key like a typist (default 0); -Dsettle.ms caps the pause wait (default 3000).
  * A sixth CASES column (keys.py of build_context_set.py cases) is set as the text before the cursor; -Dcontext.off=true
- * types the same clauses without it. Texts separated by U+001F: -Dcontext.pick=N takes the Nth.
+ * types the same clauses without it. Texts separated by U+001F: -Dcontext.pick=N takes the Nth; -Dcontext.last=N keeps its
+ * last N chars.
  * A seventh column (build_pronoun_set.py): with -Dnote.last=true the engine is told that it was typed before the clause, as
  * the keyboard tells it of every commit; clauses without one ("-") are left out, for nothing takes the one before back.
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
@@ -78,6 +79,9 @@ public final class SentenceEvalProbe {
           if (Boolean.getBoolean("context.shuffle")) row = lines.get(1 + (n - 1 + (lines.size() - 1) / 2) % (lines.size() - 1)).split("\t", -1);
           String[] before = row.length > 5 ? row[5].split("\u001f", -1) : new String[0];
           String given = noContext || before.length == 0 ? null : before[Math.min(pick, before.length - 1)];
+          // -Dcontext.last=N: only its last N chars, as the app reads them (getTextBeforeCursor(N), PreviousMessage.MAX_CHARS).
+          int last = Integer.getInteger("context.last", 0);
+          if (given != null && last > 0 && given.length() > last) given = given.substring(given.length() - last);
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
           e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);
           long t0 = System.nanoTime();

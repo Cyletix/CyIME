@@ -58,6 +58,7 @@
 #include <utility>
 #include <vector>
 
+#include "learned_characters.h"
 #include "learned_evidence.h"
 #include "recent_pronoun.h"
 
@@ -149,6 +150,7 @@ class LearnedContext {
   std::vector<std::string> Add(const std::string& before, const std::string& word, double amount, uint64_t now) {
     std::vector<std::string> changed;
     if (word.empty() || !(amount > 0)) return changed;
+    stale_ = true;
     for (int level = 1; level <= 2; ++level) {
       const std::string key = Key(before, level);
       if (key.empty()) continue;
@@ -179,6 +181,7 @@ class LearnedContext {
   std::vector<std::string> Bring(const std::string& before, const std::string& word, double amount, uint64_t now) {
     std::vector<std::string> changed;
     if (word.empty() || !(amount > 0)) return changed;
+    stale_ = true;
     for (int level = 1; level <= 2; ++level) {
       const std::string key = Key(before, level);
       if (key.empty()) continue;
@@ -246,6 +249,20 @@ class LearnedContext {
     return Bonus(At(before), word, p);
   }
 
+  // What the user typed after the same characters, for the sentence model's score of a whole text (learned_characters.h).
+  // The counts are made again when a place has changed since: once after a commit, not every key (3 ms on a computer
+  // with 5,700 places). Not for two threads at once, const as it is: the engine's own only.
+  double CharacterGain(const std::string& before, const std::string& text) const {
+    if (stale_) {
+      characters_.Clear();
+      for (const auto& place : places_)
+        for (const auto& word : place.second.words) characters_.Add(place.first, word.first, word.second);
+      characters_.Finish();
+      stale_ = false;
+    }
+    return characters_.Gain(before, text, kUnknownBefore);
+  }
+
   // Which of the words offered for the same keys leads at `where`. `shares`: each word's share among them by the
   // menu alone (they sum to 1; the first is the one the menu leads with). The user's share of a word here backs off
   // to that share, as in Bonus, but counted among these words only: what else was typed after these characters
@@ -301,6 +318,7 @@ class LearnedContext {
   // Takes back `amount` of `word` after `before` (a commit undone). Returns the keys of the places changed.
   std::vector<std::string> Remove(const std::string& before, const std::string& word, double amount) {
     std::vector<std::string> changed;
+    stale_ = true;
     for (int level = 1; level <= 2; ++level) {
       const std::string key = Key(before, level);
       const auto it = key.empty() ? places_.end() : places_.find(key);
@@ -317,6 +335,7 @@ class LearnedContext {
   // The word is forgotten (the user's "forget this word"): gone from every place. Returns the keys changed.
   std::vector<std::string> Forget(const std::string& word) {
     std::vector<std::string> changed;
+    stale_ = true;
     for (auto& place : places_) {
       auto& words = place.second.words;
       const auto size = words.size();
@@ -331,6 +350,7 @@ class LearnedContext {
 
   // A place as storage has it now (a commit taken back): `value` empty or unreadable, nothing is typed there.
   void Restore(const std::string& key, const std::string& value) {
+    stale_ = true;
     if (value.empty() || !Unpack(key, value)) places_.erase(key);
   }
 
@@ -378,6 +398,7 @@ class LearnedContext {
       place.words.emplace_back(fields[i], std::min(amount, EvidenceMost()));
     }
     if (place.words.empty()) return false;
+    stale_ = true;
     places_[key] = std::move(place);
     lasts_.insert(Last(key));
     return true;
@@ -411,6 +432,7 @@ class LearnedContext {
   std::vector<std::string> DropOldest() {
     std::vector<std::string> dropped;
     if (places_.size() <= kContextPlaces) return dropped;
+    stale_ = true;
     std::vector<std::pair<uint64_t, std::string>> order;
     order.reserve(places_.size());
     for (const auto& place : places_) order.emplace_back(place.second.used, place.first);
@@ -428,6 +450,8 @@ class LearnedContext {
   void Clear() {
     places_.clear();
     lasts_.clear();
+    characters_.Clear();
+    stale_ = false;
   }
 
   template <class F>
@@ -474,6 +498,8 @@ class LearnedContext {
   }
 
   std::unordered_map<std::string, Place> places_;
+  mutable LearnedCharacters characters_;  // of places_, unless stale_
+  mutable bool stale_ = false;
   std::unordered_set<std::string> lasts_;
 };
 
