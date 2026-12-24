@@ -1,12 +1,66 @@
 {
- "half": "final",
- "every": 2,
- "shards": 4,
- "list": 15,
- "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy,t9_pinyin",
- "runs": [
-  {"tag": "before", "ref": "9bd935fe2d129e373ef9d441552821a8a5250dcb", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
-  {"tag": "after", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}
+ "learn": 1000,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "shards": 6,
+ "sets": [
+  {
+   "cases": "cases.tsv",
+   "half": "final",
+   "then": "stream-cases.tsv:daily:230,stream-cases.tsv:review:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "kd-film",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "kd-music",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "kd-travel",
+   "then": "stream-cases.tsv:daily:230,stream-cases.tsv:review:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "shop",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "review",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  }
  ],
- "pairs": [["before", "after"]]
+ "models_run": 51602382582,
+ "models_pattern": "second-0",
+ "runs": [
+  {
+   "tag": "off",
+   "ref": "HEAD",
+   "env": {
+    "CYIME_SECOND_SHARE": "0"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
+    "t9_second.onnx": "t9_second.onnx"
+   }
+  },
+  {
+   "tag": "second",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
+    "t9_second.onnx": "t9_second.onnx"
+   }
+  }
+ ],
+ "pairs": [
+  [
+   "off",
+   "second"
+  ]
+ ]
 }
