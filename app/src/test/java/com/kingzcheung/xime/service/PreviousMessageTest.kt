@@ -28,7 +28,7 @@ class PreviousMessageTest {
     }
 
     @Test fun `only the same app, only a short while, only the last characters`() {
-        PreviousMessage.committed(chat, "一二三四五六七八九十".repeat(4), secret = false, now = 0)
+        PreviousMessage.committed(chat, "一二三四五六七八九十".repeat(8), secret = false, now = 0)
         assertEquals(PreviousMessage.MAX_CHARS, PreviousMessage.context(chat, secret = false, now = 1)!!.length)
         assertNull("别的应用", PreviousMessage.context("com.example.notes", secret = false, now = 1))
         assertNull("隔太久", PreviousMessage.context(chat, secret = false, now = PreviousMessage.MAX_AGE_MS + 1))

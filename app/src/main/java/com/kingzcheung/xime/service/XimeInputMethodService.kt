@@ -203,6 +203,12 @@ data class T9PartialSegment(val text: String, val pinyin: String)
 class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner, ActionExecutor {
 
     companion object {
+        /**
+         * 整句看光标前几个字（2026-12-24 起，以前 16）：引擎 `t9_sentence_scorer.cc` kFieldChars 同数。多轮对话里自己前面写的
+         * 话当输入框里的字，没参与调参的 9749 句首选对：九键 6641 → 6784、14 键 7019 → 7141、26 键 7605 → 7736（云端主机引擎）。
+         * 64 字以内由 [TrackedInputConnection] 记着，不多问宿主一次。
+         */
+        internal const val SENTENCE_CONTEXT_CHARS = 48
         /** 键盘与语音悬浮条互换、悬浮条进出时内容下沉/上浮的距离。 */
         private const val CONTENT_SHIFT_DP = 24f
         /** App 收起键盘后等这么久再弹出悬浮条：翻看时 App 可能连续收起几次。 */
@@ -7611,12 +7617,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     internal fun isSecretEditor(): Boolean = editorSecret
 
     /**
-     * 整句的前文：光标前 16 个字；输入框空着时是这个键盘刚在同一个应用里上屏的字（[PreviousMessage]，发完一条接着打）。
+     * 整句的前文：光标前 [SENTENCE_CONTEXT_CHARS] 个字；输入框空着时是这个键盘刚在同一个应用里上屏的字（[PreviousMessage]，发完一条接着打）。
      * 调用方已排除密码框和正在组词的情况。
      */
     internal fun sentenceContextBefore(): String? {
         val connection = currentInputConnection
-        return PreviousMessage.before(runCatching { connection?.getTextBeforeCursor(16, 0) }.getOrNull(),
+        return PreviousMessage.before(runCatching { connection?.getTextBeforeCursor(SENTENCE_CONTEXT_CHARS, 0) }.getOrNull(),
             currentInputEditorInfo?.packageName, isSecretEditor(),
             connection = (connection as? TrackedInputConnection)?.base ?: connection)
     }
