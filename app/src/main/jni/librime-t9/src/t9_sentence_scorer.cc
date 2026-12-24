@@ -804,7 +804,12 @@ SecondHolder& Second() {
 size_t T9ChooseWithSecond(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                           const std::vector<double>& gains, const std::vector<char>& learned, size_t today) {
   if (texts.size() != gains.size() || learned.size() != texts.size() || today >= texts.size() || !(SecondShare() > 0)) return today;
-  if (refining && search_open && KeyWaits()) return today;
+  // A key or a commit waiting: today's choice, at once. The second model cannot stop half way (no cancel in Score), so it is
+  // not started when a key came since the pause began, with or without a search open (short input, a slow phone that
+  // declined the search, nine keys' own path), nor when a commit waits on the refinement and its time is up
+  // (2026-12-25 review: the rerank model stops in these cases, the second model ran to the end).
+  const auto waits = [] { return refining && (KeyWaits() || (awaited && search_open && SearchTimeUp())); };
+  if (waits()) return today;
   std::vector<size_t> near;
   for (size_t i = 0; i < texts.size(); ++i)
     if (std::isfinite(gains[i]) && gains[i] >= gains[today] - SecondSpan()) near.push_back(i);
@@ -828,6 +833,7 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
     std::lock_guard<std::mutex> lock(second.mutex);
     if (!second.Ready(resolved.parent_path() / "t9_second.onnx")) return today;
     if (context.size() + 40 >= second.model->places()) context.erase(context.begin(), context.end() - std::min(context.size(), second.model->places() - 41));
+    if (waits()) return today;  // the tokens and the lock took a while
     const auto scores = second.model->Score(context, tokens);
     size_t pick = today;
     double best = -std::numeric_limits<double>::infinity();
