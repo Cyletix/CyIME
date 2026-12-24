@@ -91,6 +91,10 @@ struct T9ScriptOptions {
   // together (赵丽 for 942654, 着急): the word comes first when its dictionary weight is above the score of the pieces
   // by this much and the model hardly prefers the pieces.
   double t9_whole_word_pieces_margin_ = 0;
+  // t9/whole_word_alone_margin (ln units, absent = off): the same for single characters put together (开哥 for 52443,
+  // 来个) typed with no text before them: the word comes first when the model has it more often by this much anywhere in a
+  // text, not only at the start of one, and its dictionary weight is above the score of the pieces.
+  double t9_whole_word_alone_margin_ = -100;
   // t9/whole_word_sum_margin (ln units, 0 = off): the same where both are words of the model and the dictionary's lead
   // is below t9/whole_word_weight_margin: the leads of the dictionary and of the model are added up (想法 over 长大).
   double t9_whole_word_sum_margin_ = 0;

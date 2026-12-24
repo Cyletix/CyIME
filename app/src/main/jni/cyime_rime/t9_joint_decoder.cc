@@ -21,6 +21,7 @@
 #include <gram_encoding.h>
 #include <learned_context.h>
 #include <learned_evidence.h>
+#include <number_before.h>
 #include <rime/dict/dictionary.h>
 #include <rime/dict/prism.h>
 #include <rime/dict/user_dictionary.h>
@@ -1931,6 +1932,32 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         for (auto line = top; line && line->entry; line = line->previous)
           if (cyime::SafeDistance(line->entry->text.begin(), line->entry->text.end()) > 1) { margin += kLongerPiece; break; }
         other_first = best->weight - top->score > margin;
+        // Characters put together and typed with no text before them: 开哥 led 来个, 手哥 首歌, 艺兴 自行 and 火华 火花,
+        // because the model knows them as the start of a message (开哥 晚安) and the rule above asks the dictionary for
+        // twenty times more. A short piece is as often the middle of what is being said: counted anywhere in a text the
+        // model itself has the words more often (t9/whole_word_alone_margin). Not after a number (3 + 天了, 8 + 块的),
+        // where these are what people type.
+        const auto& root = states.at(0).front();
+        if (!other_first && o.t9_whole_word_alone_margin_ > -100 && best->weight > top->score &&
+            (root->lm_id == ::T9NgramModel::kUnseen || root->lm_id == o.t9_ngram_->Bos()) &&
+            !cyime::EndsInNumber(o.t9_left_context_)) {
+          vector<int32_t> pieces;
+          bool single = true;
+          for (auto line = top; line && line->entry; line = line->previous) {
+            single = single && cyime::SafeDistance(line->entry->text.begin(), line->entry->text.end()) == 1;
+            pieces.insert(pieces.begin(), lm_entry_of(line->entry).id);
+          }
+          const auto& other = lm_entry_of(best);
+          vector<int32_t> word = other.parts;
+          if (word.empty()) word.push_back(other.id);
+          auto anywhere = [&](const vector<int32_t>& ids) {
+            if (std::count(ids.begin(), ids.end(), ::T9NgramModel::kUnseen)) return -std::numeric_limits<double>::infinity();
+            double p = o.t9_ngram_->Start(ids.front(), false);
+            for (size_t k = 1; k < ids.size(); ++k) p += o.t9_ngram_->LogProb(ids[k - 1], ids[k]);
+            return p;
+          };
+          other_first = single && anywhere(word) > anywhere(pieces) + o.t9_whole_word_alone_margin_;
+        }
         // Before 2026-12-23 they were gone from the menu altogether (家在 behind 加载, 可莉 behind 科技).
         if (other_first && !top->corrected && total < o.t9_more_sentences_min_keys_) pieces_line = top.get();
       }
