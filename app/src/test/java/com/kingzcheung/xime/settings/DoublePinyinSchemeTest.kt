@@ -845,7 +845,9 @@ class DoublePinyinSchemeTest {
         // 分号不当起码：没在打字时按分号（外接键盘）仍出「；」，同 26 键。
         assertTrue(text.contains("  initials: zyxwvutsrqponmlkjihgfedcbaQETUOADGJZCB\n"))
         assertEquals(1, Regex("(?m)^  initials:").findAll(text).count())
-        assertTrue(DoublePinyinScheme.BUILTINS.filter { !it.usesSemicolon }.none { it.k14Schema(base14).contains("  initials:") })
+        // 不用分号的方案不加起码表（有的方案没有 14 键版，k14Schema 会拒绝）。
+        val others = DoublePinyinScheme.BUILTINS.filter { !it.usesSemicolon }.mapNotNull { runCatching { it.k14Schema(base14) }.getOrNull() }
+        assertTrue(others.isNotEmpty() && others.none { it.contains("  initials:") })
         val rules = text.substringAfter("  algebra:\n").lines().takeWhile { it.startsWith("    - ") }
             .map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
         val bing = spellings(rules, "bing")
