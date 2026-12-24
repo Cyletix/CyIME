@@ -1256,7 +1256,7 @@ class PolicyTranslation : public Translation {
     auto run = read.end();
     for (size_t n = 0; n < 16 && run != read.begin() + 1; ++n) {
       auto at = run;
-      const auto ch = utf8::unchecked::prior(at);
+      const auto ch = cyime::SafePrior(at, read.begin());
       if (!((ch >= 0x3400 && ch <= 0x4dbf) || (ch >= 0x4e00 && ch <= 0x9fff) || ch == 0x3007)) break;
       run = at;
     }
@@ -1281,7 +1281,7 @@ class PolicyTranslation : public Translation {
     // Recover the last complete model token (解 + 封, 不太 + 行). Never peel 解 off 了解.
     auto last = read.end();
     do {
-      utf8::unchecked::prior(last);
+      cyime::SafePrior(last, run);
     } while (last != run && model.Id(&*last, read.end() - last) != prev);
     const string tail(last, read.end());
     double joined_best = -std::numeric_limits<double>::infinity();
@@ -1693,6 +1693,7 @@ class CandidatePolicy : public Filter {
     const auto it = spelling_policies.find(engine_->context());
     if (it != spelling_policies.end() && it->second == this) spelling_policies.erase(it);
     if (!chosen_.text.empty()) T9ListSentence({}, {}, {});
+    T9ForgetUnlisted();
   }
   EditLookup* Edits() {
     string dictionary;
@@ -2018,7 +2019,7 @@ class CandidatePolicy : public Filter {
     auto run = left.end();
     for (size_t n = 0; n < 16 && run != left.begin() + 1; ++n) {
       auto at = run;
-      const auto ch = utf8::unchecked::prior(at);
+      const auto ch = cyime::SafePrior(at, left.begin());
       if (!((ch >= 0x3400 && ch <= 0x4dbf) || (ch >= 0x4e00 && ch <= 0x9fff) || ch == 0x3007)) break;
       run = at;
     }

@@ -423,6 +423,11 @@ std::shared_ptr<const T9Unlisted> T9UnlistedSentences() {
   return unlisted;
 }
 
+void T9ForgetUnlisted() {
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  unlisted.reset();
+}
+
 void T9ListSentence(const string& input, const string& before, const string& text) {
   std::lock_guard<std::mutex> lock(unlisted_mutex);
   listed_too.input = text.empty() ? string() : input;
@@ -1153,7 +1158,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       while (chars < 16) {
         if (run == text.begin()) break;
         auto at = run;
-        const uint32_t c = utf8::unchecked::prior(at);
+        const uint32_t c = cyime::SafePrior(at, text.begin());
         if (!((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007)) { bounded = true; break; }
         run = at; ++chars;
       }
@@ -2188,7 +2193,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const auto& root = *states.at(0).front();
     const auto& top = *final.front().second;
     auto at = o.t9_left_context_.end();
-    utf8::unchecked::prior(at);
+    cyime::SafePrior(at, o.t9_left_context_.begin());
     const string left(at, o.t9_left_context_.end());
     const auto learned = learned_whole.find(static_cast<int>(total));
     const bool preferred = learned != learned_whole.end() && !unconfirmed(final.front()) &&

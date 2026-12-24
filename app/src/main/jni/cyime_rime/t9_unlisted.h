@@ -26,6 +26,10 @@ struct T9Unlisted {
 };
 std::shared_ptr<const T9Unlisted> T9UnlistedSentences();
 
+// Drop them: their sentences point at the translator that made them (the syllabifier of a correction reads its
+// dictionary), and that one goes when the engine or its schema does (CandidatePolicy's destructor, 2026-12-24 review).
+void T9ForgetUnlisted();
+
 // From now on the sentence `text` of these keys after this text is listed too; an empty text: none is.
 void T9ListSentence(const string& input, const string& before, const string& text);
 

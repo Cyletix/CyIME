@@ -65,22 +65,36 @@ object ImportedTextEncoding {
     }
 
     fun detect(file: File): Kind {
-        val head = ByteArray(2)
-        val headRead = file.inputStream().use { it.read(head) }
-        if (headRead == 2 && ((head[0] == 0xFF.toByte() && head[1] == 0xFE.toByte()) ||
+        val head = ByteArray(4)
+        // InputStream.readNBytes 要安卓 13，这里自己读满四个字节。
+        val headRead = file.inputStream().use { input ->
+            var got = 0
+            while (got < head.size) {
+                val n = input.read(head, got, head.size - got)
+                if (n < 0) break
+                got += n
+            }
+            got
+        }
+        if (headRead >= 2 && ((head[0] == 0xFF.toByte() && head[1] == 0xFE.toByte()) ||
                 (head[0] == 0xFE.toByte() && head[1] == 0xFF.toByte()))) {
+            // FF FE 00 00 是 UTF-32LE 的 BOM：按 UTF-16 解会在每个字后面夹一个 U+0000，不转。
+            if (headRead == 4 && head[0] == 0xFF.toByte() && head[2] == 0.toByte() && head[3] == 0.toByte()) return Kind.UNKNOWN
             return if (commonHits(file, Charsets.UTF_16) != null) Kind.UTF16 else Kind.UNKNOWN
         }
         val (multi, bad) = utf8Counts(file)
         if (bad == 0L) return Kind.UTF8
         // 大半是好好的 UTF-8 汉字、夹着几处坏的：是坏了的 UTF-8，不是别的编码（GBK 的字节碰巧凑成 UTF-8 的很少）。
         if (multi > 4 * bad) return Kind.DAMAGED_UTF8
-        val gbk = commonHits(file, GB18030)
-        val big5 = commonHits(file, BIG5)
+        val gbkCounts = commonHits(file, GB18030)
+        val big5Counts = commonHits(file, BIG5)
+        val gbk = gbkCounts?.first
+        val big5 = big5Counts?.first
         return when {
-            // 解出来一个常用字都没有的（日文 Shift_JIS 之类）不当成 GBK 转。
-            gbk != null && gbk > 0 && (big5 == null || gbk > 2 * big5) -> Kind.GBK
-            big5 != null && big5 > 0 && (gbk == null || big5 > 2 * gbk) -> Kind.BIG5
+            // 解出来的字里最常用的字不到四分之一的不当成 GBK、Big5 转：转了就改不回去。韩文 EUC-KR 按 GBK 解得开，
+            // 一成多是常用字（480 个里 60 个）；真的中文文字里这五百个字占一半以上，GBK 的五笔词组表 17 个里 14 个。
+            mostlyCommon(gbkCounts) && (big5 == null || gbk!! > 2 * big5) -> Kind.GBK
+            mostlyCommon(big5Counts) && (gbk == null || big5!! > 2 * gbk) -> Kind.BIG5
             multi >= bad -> Kind.DAMAGED_UTF8
             else -> Kind.UNKNOWN
         }
@@ -120,18 +134,27 @@ object ImportedTextEncoding {
         return multi to bad
     }
 
-    /** 严格按 [charset] 解，解得开时数出最常用的字有几个；解不开返回 null。 */
-    private fun commonHits(file: File, charset: Charset): Long? = try {
+    private fun mostlyCommon(counts: Pair<Long, Long>?): Boolean =
+        counts != null && counts.first > 0 && counts.first * 4 >= counts.second
+
+    /** 严格按 [charset] 解，解得开时数出最常用的字有几个、不是 ASCII 的字一共几个；解不开返回 null。 */
+    private fun commonHits(file: File, charset: Charset): Pair<Long, Long>? = try {
         var hits = 0L
+        var wide = 0L
         java.io.InputStreamReader(file.inputStream().buffered(), strict(charset)).use { reader ->
             val buffer = CharArray(BUFFER)
             while (true) {
                 val n = reader.read(buffer)
                 if (n < 0) break
-                for (i in 0 until n) if (buffer[i] in COMMON) hits++
+                for (i in 0 until n) {
+                    val c = buffer[i]
+                    if (c.code < 0x80 || c == '\uFEFF') continue
+                    wide++
+                    if (c in COMMON) hits++
+                }
             }
         }
-        hits
+        hits to wide
     } catch (e: CharacterCodingException) {
         null
     }

@@ -85,6 +85,17 @@ class ImportedTextEncodingTest {
         val j = file("ja.txt", sjis)
         assertTrue(ImportedTextEncoding.fixInPlace(j) != ImportedTextEncoding.Kind.GBK)
         assertArrayEquals(sjis, j.readBytes())
+        // 韩文 EUC-KR 按 GBK 解得开，还解出一成多常用汉字（审查查出，以前会当成 GBK 转掉，改不回去）。
+        val euckr = "안녕하세요\tannyeong\n감사합니다\tgamsa\n학교에 갑니다\thakgyo\n".repeat(30).toByteArray(Charset.forName("EUC-KR"))
+        val k = file("ko.dict.yaml", euckr)
+        val kind = ImportedTextEncoding.fixInPlace(k)
+        assertTrue(kind.toString(), kind != ImportedTextEncoding.Kind.GBK && kind != ImportedTextEncoding.Kind.BIG5)
+        assertArrayEquals(euckr, k.readBytes())
+        // UTF-32LE 的 BOM 是 FF FE 00 00，开头和 UTF-16LE 一样：不当成 UTF-16 转（会夹进一串 U+0000）。
+        val utf32 = "\uFEFF中国\tzhongguo\n".toByteArray(Charset.forName("UTF-32LE"))
+        val u = file("u32.txt", utf32)
+        assertEquals(ImportedTextEncoding.Kind.UNKNOWN, ImportedTextEncoding.fixInPlace(u))
+        assertArrayEquals(utf32, u.readBytes())
     }
 
     /** 短的 GBK 方案文件，字节碰巧凑成几个 UTF-8 字：仍认成 GBK，不说成「坏了几个字节」。 */

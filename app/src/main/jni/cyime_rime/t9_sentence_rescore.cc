@@ -533,7 +533,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       bool bounded = false;
       while (chars < 16 && run != history.begin()) {
         auto at = run;
-        const uint32_t c = utf8::unchecked::prior(at);
+        const uint32_t c = cyime::SafePrior(at, history.begin());
         if (!((c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || c == 0x3007)) { bounded = true; break; }
         run = at;
         ++chars;
