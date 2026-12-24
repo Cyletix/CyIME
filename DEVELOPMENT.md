@@ -120,6 +120,7 @@
   - `pronoun_check` 62 / 70、`piece_check` 47 / 51、`learned_before_check` 16 / 16、`mixed_word_check` 31 / 31，改前改后逐条相同（这台容器的数，和回执里的环境不同）
 - **代价**：停一下的等待（主机）p95 九键 +34～42 毫秒、其他 +15～17 毫秒；没有前文的句子不变。手机上没量。
 - **试过没用的**：读 88 字（发完一条）、64 字（输入框）：多出来的几乎没用，等待更长。重排模型训练时见过的前文就 20 字左右，再长它也用不上。
+- **试过没用的：拿公开多轮聊天按长前文接着训重排模型**（2026-12-24 傍晚，`…1Gpe5Jzsj`，别再走）：LCCC 40 万个小句接在对话里前面的汉字（最多 64 字）后面训 34 MB r6-pro 一小轮。LCCC 留出的句子读得准多了（每字 ln P −3.85 → −3.47，前文帮的忙 0.09 → 0.23），可真引擎上这套 9749 句首选对 九键 6784 → 6799、14 键 7141 → 7134、26 键 7736 → 7745（都在误差里，Sentence Eval 51548913113）；只按前文读（不混不看前文那一遍）更差（14 键 7084，p=0.003）。做法和数字在公开仓库旁支 `claude/autodev-ctxtrain` 的 `tools/ime_lab/rerank_ctx/README.md`
 - 测试：完整单元测试 51501527780、引擎小测试 51501551984 过（`PreviousMessageTest` 按 64 字改）。
 - 量法：`public_eval/build_dialog_set.py` 第三列（同一个人前面的话连起来），`SentenceEvalProbe -Dcontext.pick=2 -Dcontext.last=N`（只给最后 N 个字，和键盘一样）；主机引擎设 `CYIME_FIELD_CHARS=16 CYIME_PREVIOUS_CHARS=32` 是改前。
 - 怎么退回：`kFieldChars` 改回 16、`kPreviousChars` 改回 32，键盘两个数同样改回。**本人学习记录那一半门禁要重放**（整句分数变了）。
