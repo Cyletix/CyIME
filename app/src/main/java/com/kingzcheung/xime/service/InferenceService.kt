@@ -179,7 +179,8 @@ class InferenceService : Service() {
             }.onFailure { Log.w(TAG, "rare hanzi templates unreadable", it) }.getOrNull()
         }
         val effectiveRare = exactRare ?: if (modelSha.equals(OCHWPRO_V1_3_SHA, ignoreCase = true)) {
-            runCatching { com.kingzcheung.xime.handwriting.HandwritingRarePack.request(this) }
+            // 这里是 :inference 进程：只用手上已有的模板，不在这里发起下载（主进程的 migrateOnce / afterInstall 会补，
+            // 也照「删掉的不补、移动数据等 Wi-Fi」的规矩）。在这里叫下载器会另起一套和主进程抢同一批文件。
             packCopies.firstNotNullOfOrNull { read ->
                 runCatching {
                     HanziRareTemplates.decode(

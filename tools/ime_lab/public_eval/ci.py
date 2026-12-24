@@ -5,7 +5,9 @@
               {"tag": "wide", "ref": "HEAD", "set": {"t9_pinyin": {"t9/display_sentences": "0"}}}]}
 
 "ref" is a commit, branch or HEAD (the pushed commit). "set" changes scalar keys of a schema before it is deployed.
-"files" replaces model files of the user directory with others of the public models release, {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}.
+"files" replaces model files of the user directory with others of the public models release, {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}
+(or of the folder CYIME_LOCAL_MODELS, for models trained in the same run). "models_run": <run id> takes the model-* attachments
+of that run of this repository (Rerank Context) into that folder; "models_pattern" names other attachments (Second Opinion: "second-0").
 "pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
 "cases": "context-cases.tsv" types the clauses of build_context_set.py after the text before them.
@@ -39,6 +41,8 @@ def plan(request, sha):
     # to change a few sentences in a thousand.
     evals = [{"shard": shard} for shard in range(request.get("shards", 1))]
     print("engines=" + json.dumps(engines))
+    print("models_run=" + str(request.get("models_run", "")))
+    print("models_pattern=" + request.get("models_pattern", "model-*"))
     print("evals=" + json.dumps(evals))
 
 
@@ -102,6 +106,9 @@ def evaluate_run(request, work, run, engine, shard, out):
         built.unlink(missing_ok=True)
     for name, asset in run.get("files", {}).items():
         path = work / "models" / asset
+        local = Path(os.environ.get("CYIME_LOCAL_MODELS", "/nonexistent")) / asset  # trained in the same run
+        if not path.exists() and local.exists():
+            shutil.copyfile(local, path)
         if not path.exists():
             subprocess.check_call(["curl", "-fsSL", "--retry", "5", "--retry-all-errors", "-o", str(path), "https://github.com/Cyletix/CyIME/releases/download/models/" + asset])
         (work / "tpl4" / name).unlink(missing_ok=True)

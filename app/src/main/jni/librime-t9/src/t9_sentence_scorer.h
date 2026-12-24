@@ -47,6 +47,15 @@ void T9SetRefinementAwaited(bool awaited);
 // Whether the model can score right now. Not read yet: it is read in the background and this says false, so that the
 // first word after the keyboard starts does not hold up the next key.
 bool T9SentenceModelLoaded(const std::string& model);
+// The second opinion (second_opinion in tools/ime_lab, 2026-12-24): where the pause chooses among whole sentences, the best few
+// of today's choice are read once more by another public language model, t9_second.onnx beside t9_rerank.onnx (the same
+// characters, t9_rerank.vocab, and the same network, so T9RerankModel reads it), which learnt from other text than t9_rerank
+// did. `gains`: what today's choice gives each of `texts` (comparable among them, NaN: may not lead), `today` the one it
+// chose; `learned`: the sentence has a word the user chose (those are left as they are). Returns the one to put first:
+// `today` when there is no such file, it is not read yet (it is read in the background the first time it is asked for, and
+// on the host at once), or a key waits.
+size_t T9ChooseWithSecond(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
+                          const std::vector<double>& gains, const std::vector<char>& learned, size_t today);
 int T9SentenceRefinementState();
 void T9CancelSentenceScores();
 bool T9RefiningSentences();
