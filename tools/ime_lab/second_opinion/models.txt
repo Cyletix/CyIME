@@ -1,5 +1,3 @@
-# 一行一个模型；从左到右读的后面写 ar，要把每句的分打进日志的再写 dump。改这个文件并推送就开跑。
-uer/gpt2-distil-chinese-cluecorpussmall ar dump
-uer/gpt2-chinese-cluecorpussmall ar dump
-uer/gpt2-medium-chinese-cluecorpussmall ar dump
-Langboat/mengzi-gpt-neo-base ar
+# 一行一个模型；从左到右读的后面写 ar，要把每句的分打进日志的再写 dump，要转成引擎读的文件再写 convert。改这个文件并推送就开跑。
+uer/gpt2-distil-chinese-cluecorpussmall ar convert
+uer/gpt2-chinese-cluecorpussmall ar convert

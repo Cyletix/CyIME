@@ -29,7 +29,7 @@ jobs:
         model: ${{ fromJSON(needs.plan.outputs.models) }}
     steps:
       - uses: actions/checkout@v7
-      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q 'transformers<5' numpy
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q 'transformers<5' numpy onnx onnxruntime
       - name: license
         run: |
           m=$(echo "${{ matrix.model }}" | cut -d' ' -f1)
@@ -37,3 +37,15 @@ jobs:
           curl -fsSL "https://huggingface.co/$m/raw/main/README.md" | head -120 || true
       - name: score
         run: cd tools/ime_lab/second_opinion && python3 models.py pool-9.json.xz,pool-14.json.xz,pool-26.json.xz ${{ matrix.model }}
+      # "convert": the engine's file of it (convert.py), read back over the same pools; the file is kept as an attachment.
+      - name: convert
+        if: contains(matrix.model, 'convert')
+        run: |
+          cd tools/ime_lab/second_opinion
+          curl -fsSL -o t9_rerank.vocab https://github.com/Cyletix/CyIME/releases/download/models/t9_rerank-v1.vocab
+          python3 convert.py "$(echo '${{ matrix.model }}' | cut -d' ' -f1)" t9_rerank.vocab t9_second.onnx
+          ls -l t9_second.onnx; sha256sum t9_second.onnx
+          python3 read_onnx.py t9_second.onnx t9_rerank.vocab pool-9.json.xz,pool-14.json.xz,pool-26.json.xz
+      - if: contains(matrix.model, 'convert')
+        uses: actions/upload-artifact@v7
+        with: { name: 'second-${{ strategy.job-index }}', path: tools/ime_lab/second_opinion/t9_second.onnx, retention-days: 14, compression-level: 0 }
