@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#include <map>
 
 #include <rime/common.h>
 #include <rime/dict/vocabulary.h>
@@ -62,9 +63,12 @@ inline void T9AddLearnedCharacters(const cyime::LearnedContext* learned, const s
 //   3  as 0, only a word that not all of the sentences read again have (what they differ by);
 //   4  as 1, the same;
 //   5, 6  as 3, 4, and not a sentence the user's characters (learned_characters.h) put behind today's choice by more
-//         than kT9SecondLearnedEdge.
+//         than kT9SecondLearnedEdge;
+//   7, 8  as 3, 2, and not a sentence whose words that the others do not all have the user typed less of than of today's
+//         choice's (LearnedContext::TypedAnywhere, by more than kT9SecondTypedEdge): 景点 typed, 经典 never.
 constexpr int kT9SecondLearned = 0;
 constexpr double kT9SecondLearnedEdge = 0.5;
+constexpr double kT9SecondTypedEdge = 0.25;
 inline int T9SecondLearnedMode() {
 #if defined(CYIME_T9_WORK_COUNTERS)
   static const int mode = [] { const char* v = std::getenv("CYIME_SECOND_LEARNED"); return v ? std::atoi(v) : kT9SecondLearned; }();
@@ -74,7 +78,7 @@ inline int T9SecondLearnedMode() {
 #endif
 }
 inline bool T9SecondKeepsWord(const DictEntry& word, int mode) {
-  if (mode == 2) return false;
+  if (mode == 2 || mode == 8) return false;
   if (mode == 1 || mode == 4 || mode == 6) return word.choices >= 0.5;
   return word.commit_count > 0 || word.evidence > 0;
 }
@@ -88,12 +92,36 @@ void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const
         if (T9SecondKeepsWord(word, mode)) (*learned)[j] = 1;
     return;
   }
-  if (mode >= 5 && learned_context && !learned_context->empty() && win < texts.size()) {
+  if ((mode == 5 || mode == 6) && learned_context && !learned_context->empty() && win < texts.size()) {
     const auto own = [&](size_t j) { return weight * T9LearnedCharactersShare() * learned_context->CharacterGain(before, texts[j]); };
     const double first = own(win);
     for (size_t j = 0; j < texts.size(); ++j)
       if (j != win && std::isfinite((*gains)[j]) && own(j) < first - kT9SecondLearnedEdge)
         (*gains)[j] = std::numeric_limits<double>::quiet_NaN();
+  }
+  if ((mode == 7 || mode == 8) && learned_context && !learned_context->empty() && win < texts.size()) {
+    const auto first = T9SecondNear(*gains, win);
+    std::map<string, double> seen;  // TypedAnywhere walks every place: once a word
+    const auto typed = [&](size_t j) {
+      double sum = 0;
+      for (const auto& word : components(j))
+        if (std::any_of(first.begin(), first.end(), [&](size_t k) { return texts[k].find(word.text) == string::npos; })) {
+          auto it = seen.find(word.text);
+          if (it == seen.end()) it = seen.emplace(word.text, learned_context->TypedAnywhere(word.text)).first;
+          sum += it->second;
+        }
+      return sum;
+    };
+    const double own = typed(win);
+    // Those that come in among the best few for one taken out are looked at too.
+    for (bool again = own > 0; again;) {
+      again = false;
+      for (const size_t j : T9SecondNear(*gains, win))
+        if (j != win && typed(j) < own - kT9SecondTypedEdge) {
+          (*gains)[j] = std::numeric_limits<double>::quiet_NaN();
+          again = true;
+        }
+    }
   }
   const auto near = T9SecondNear(*gains, win);
   for (const size_t j : near)

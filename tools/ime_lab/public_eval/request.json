@@ -69,10 +69,21 @@
    }
   },
   {
-   "tag": "diffown",
+   "tag": "typed",
    "ref": "HEAD",
    "env": {
-    "CYIME_SECOND_LEARNED": "5"
+    "CYIME_SECOND_LEARNED": "7"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
+    "t9_second.onnx": "t9_second.onnx"
+   }
+  },
+  {
+   "tag": "typedonly",
+   "ref": "HEAD",
+   "env": {
+    "CYIME_SECOND_LEARNED": "8"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -91,7 +102,11 @@
   ],
   [
    "old",
-   "diffown"
+   "typed"
+  ],
+  [
+   "old",
+   "typedonly"
   ],
   [
    "off",
@@ -99,7 +114,11 @@
   ],
   [
    "off",
-   "diffown"
+   "typed"
+  ],
+  [
+   "off",
+   "typedonly"
   ]
  ]
 }
