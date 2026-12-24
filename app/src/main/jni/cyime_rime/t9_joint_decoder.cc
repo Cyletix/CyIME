@@ -72,7 +72,8 @@ struct T9Line {
   // t9/search_lines: ln P of the text by the sentence model, and what a line is ranked by beside its score while the two
   // models look for the sentence together: that, weighed; before it is known, that of the line it extends and for the
   // new word what the word model says of it.
-  double neural = 0, ahead = 0;
+  // `second`: ln P by the second sentence model (T9SecondScoreBeginnings), weighed in too where there is one.
+  double neural = 0, second = 0, ahead = 0;
   bool searched = false;  // one of the sentences found that way
 };
 
@@ -1289,9 +1290,14 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // are extended (every line into a place comes from an earlier one, so they are all there by then).
   // How much a sentence through each place loses at least, by the frequencies of its words alone.
   vector<double> detour;
-  constexpr double kDetour = 7.0;       // places further off are left out
-  constexpr double kFarBehind = 13.0;   // lines this far behind the best one of their place are not read,
-  constexpr double kNearEnough = 9.0;   // and once read these are not extended
+  static const auto knob = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
+  static const double kDetour = knob("CYIME_DETOUR", 7.0);       // places further off are left out
+  static const double kFarBehind = knob("CYIME_FAR", 13.0);   // lines this far behind the best one of their place are not read,
+  static const double kNearEnough = knob("CYIME_NEAR", 9.0);   // and once read these are not extended
+  static const size_t search_lines = static_cast<size_t>(knob("CYIME_LINES", o.t9_search_lines_));
+  static const size_t search_tried = static_cast<size_t>(knob("CYIME_TRIED", o.t9_search_tried_));
+  double second_share = T9SecondSearchShare();
+  static const bool x2 = getenv("CYIME_X2");
   auto weigh_searched = [&](vector<an<T9Line>>& lines) {
     const auto rank = [](const an<T9Line>& line) { return line->score + line->ahead; };
     const auto within = [&](double most) {
@@ -1317,18 +1323,29 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     lines.resize(kept);
     std::stable_sort(lines.begin(), lines.end(), better);
     if (!lines.empty()) within(kNearEnough);
+    if (lines.empty() || !(second_share > 0)) return;
+    if (lines.size() > T9SecondSearchMost()) lines.resize(T9SecondSearchMost());
+    texts.clear();
+    for (const auto& line : lines) texts.push_back(line->text);
+    const bool read = T9SecondScoreBeginnings(o.t9_sentence_model_, kv_ctx, texts, &values);
+    if (!read) { second_share = 0; return; }
+    for (size_t i = 0; i < lines.size(); ++i) {
+      lines[i]->second = values[i];
+      lines[i]->ahead += second_share * values[i];
+    }
+    std::stable_sort(lines.begin(), lines.end(), better);
   };
   auto extend = [&](const WordGraph& words, map<size_t, vector<an<T9Line>>>& out, bool tail, size_t tail_lines,
                     bool search = false) {
   auto& from_states = search ? out : states;
-  const size_t beam = search ? static_cast<size_t>(o.t9_search_tried_) : o.t9_sentence_beam_;
+  const size_t beam = search ? search_tried : o.t9_sentence_beam_;
   for (const auto& start : words) {
     const auto found = from_states.find(start.first);
     if (found == from_states.end()) continue;
     if (search && start.first > 0) {
       weigh_searched(found->second);
       if (search_failed) return;
-      if (found->second.size() > static_cast<size_t>(o.t9_search_lines_)) found->second.resize(static_cast<size_t>(o.t9_search_lines_));
+      if (found->second.size() > search_lines) found->second.resize(search_lines);
     }
     for (const auto& end : start.second) {
       if (end.first <= start.first || static_cast<size_t>(end.first) > total || static_cast<size_t>(end.first) <= stable) continue;
@@ -1513,7 +1530,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                 score = std::max(score, previous->score + pair.log_floor);
             }
           }
-          const double ahead = search ? o.t9_sentence_weight_ * (previous->neural + score - previous->score) : 0.0;
+          const double ahead = search ? o.t9_sentence_weight_ * (previous->neural + score - previous->score) +
+                                            second_share * (previous->second + (x2 ? 0.0 : score - previous->score)) : 0.0;
           if (!correction_quota || search) {
             if (target.size() >= beam && score + ahead < target.back()->score + target.back()->ahead) {
               T9_WORK_COUNT(beam_rejected); continue;

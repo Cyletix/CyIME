@@ -61,6 +61,12 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
 // T9ChooseWithSecond would keep today's choice: no such file, not read yet, a key waits.
 bool T9SecondScores(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                     std::vector<double>* scores);
+// The same in the search from left to right (T9ScoreBeginnings), for the best lines of a place; what it reads is there for the
+// next place. The share it counts with there (0: not asked) and how many lines of a place it reads.
+bool T9SecondScoreBeginnings(const std::string& model, const std::string& left_context,
+                             const std::vector<std::string>& texts, std::vector<double>* scores);
+double T9SecondSearchShare();
+size_t T9SecondSearchMost();
 int T9SentenceRefinementState();
 void T9CancelSentenceScores();
 bool T9RefiningSentences();
