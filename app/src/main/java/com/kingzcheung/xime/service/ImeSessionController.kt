@@ -173,8 +173,10 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         pauseOf(waiting, forSpace).withinBudget(waiting.state.inputText.length, now)
 
     private fun refine(waiting: Unrefined, awaited: Boolean = false): Boolean =
-        if (waiting.wordsOnly) service.rimeEngine.refineWords(waiting.state.engineRevision)
-        else service.rimeEngine.refineOmission(waiting.state.engineRevision, awaited)
+        (if (waiting.wordsOnly) service.rimeEngine.refineWords(waiting.state.engineRevision)
+        else service.rimeEngine.refineOmission(waiting.state.engineRevision, awaited)).also { changed ->
+            if (changed) service.keyRouter.onRefined(waiting.state.engineRevision)
+        }
 
     /** [waitedMs]：算完时排着的键等了多久（空格那一路是空格从头等到尾），见 [OmissionPause.onRefined]。 */
     private fun noteRefined(waiting: Unrefined, elapsedMs: Long, changed: Boolean, waitedMs: Long = elapsedMs, forSpace: Boolean) {

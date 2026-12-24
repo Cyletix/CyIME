@@ -7215,10 +7215,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         if (code == lastGlidePreviewCode && glideRimePreview.value != null) return
         lastGlidePreviewCode = code
-        val revision = glidePreviewRevision
+        val startRevision = glidePreviewRevision
         val seq = ++glidePreviewSequence
         keyRouter.postRimeJob("glide_preview") {
             if (seq != glidePreviewSequence) return@postRimeJob
+            // 滑到一半，前面几笔停一下整理好了：编码没变，只是候选换了版本，预览照旧。
+            val revision = rimeEngine.refinedRevision(startRevision) ?: startRevision
             val result = rimeEngine.glidePreview(code, revision)
             if (result == null) {
                 withContext(Dispatchers.Main) {

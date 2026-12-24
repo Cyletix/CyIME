@@ -449,6 +449,9 @@ object CustomKeyboardLayouts {
                     .replaceFirst(Regex("^translator:\\r?\\n"), "translator:\n  enable_correction: true\n  cyime_neighbor_correction: true\n")
                 updated = updated.replaceRange(section.range, translator)
             }
+            // 中文 26 键换成了商店里的版本时，布局的方案不跟着重新生成（refreshedSchema），旧文件里的纠错索引在这里拿掉。
+            if (layout.mergedGroups.isNotEmpty() && Regex("(?m)^cyime_(?:omission|edit)_schema:").containsMatchIn(updated))
+                updated = CustomKeyboardLayout.refineOnly(updated)
             if (updated == old) continue
             val backup = File(context.filesDir, "rime-upgrade-backups/neighbor-correction/${file.name}")
             if (!backup.exists()) { backup.parentFile!!.mkdirs(); writeAtomically(backup, old) }

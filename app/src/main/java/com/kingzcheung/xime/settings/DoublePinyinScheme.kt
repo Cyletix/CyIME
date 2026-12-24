@@ -621,6 +621,8 @@ data class DoublePinyinScheme(
                 append("  - schema/schema_id: $variantId\n")
                 append("    schema/name: $name\n")
                 append("    translator/prism: $variantId\n")
+                // 原方案要是 CyIME 自己那份改名来的，带着按每键一个字母编的纠错索引，合并键上不能用（见 CustomKeyboardLayout.refineOnly）。
+                if (groups.any { it.length > 1 }) append("    cyime_omission_schema: \"\"\n    cyime_edit_schema: \"\"\n")
                 if (scheme == InputScheme.DOUBLE_PINYIN) {
                     append("    translator/enable_correction: false\n")
                     append("    translator/preedit_format: []\n")
