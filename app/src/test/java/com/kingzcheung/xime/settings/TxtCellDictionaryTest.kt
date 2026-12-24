@@ -193,6 +193,9 @@ class TxtCellDictionaryTest {
         // 无效编码或纯 ASCII 不得误收为符号词条
         assertNull(TxtCellDictionary.parseLine("䷀\tnot_a_syllable_xyz"))
         assertNull(TxtCellDictionary.parseLine("abc\tqian wei tian"))
+        // 混着汉字的不当符号词：读音和字数对不上
+        assertNull(TxtCellDictionary.parseLine("张三★ zhang"))
+        assertNull(TxtCellDictionary.parseLine("笑😀\txiao"))
     }
 
     @Test

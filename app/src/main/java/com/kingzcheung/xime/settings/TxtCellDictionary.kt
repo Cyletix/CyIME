@@ -360,7 +360,8 @@ object TxtCellDictionary {
             val cp = text.codePointAt(i)
             i += Character.charCount(cp)
             count++
-            if (count > 16 || cp < 0x80 || Character.isWhitespace(cp) || Character.isISOControl(cp)) return false
+            // 汉字、字母是字（OTHER_LETTER）：「张三★ zhang」这类混着字的行不当符号词收，读音和字数对不上。
+            if (count > 16 || cp < 0x80 || Character.isWhitespace(cp) || Character.isISOControl(cp) || Character.isLetter(cp)) return false
             val type = Character.getType(cp)
             if (type == Character.OTHER_SYMBOL.toInt() || type == Character.MATH_SYMBOL.toInt() ||
                 type == Character.CURRENCY_SYMBOL.toInt() || type == Character.MODIFIER_SYMBOL.toInt() ||
