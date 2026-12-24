@@ -15,7 +15,7 @@ import math
 import sys
 from collections import defaultdict
 
-NAMES = {"t9_pinyin": "九键", "pinyin_14jian": "14 键", "rime_ice": "26 键全拼", "double_pinyin_flypy": "小鹤双拼"}
+NAMES = {"t9_pinyin": "九键", "pinyin_14jian": "14 键", "rime_ice": "26 键全拼", "double_pinyin_flypy": "小鹤双拼", "double_pinyin_flypy_14jian": "14 键小鹤双拼"}
 
 
 def load(paths):

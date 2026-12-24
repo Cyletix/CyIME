@@ -69,7 +69,10 @@ public final class SentenceEvalProbe {
         // On a pause the keyboard refines like ChatReplay.settle(): nine keys' queued sentence scores, and the
         // spelling/sentence pass of schemas with an edit or omission schema (14 keys, 26 keys, 双拼).
         boolean idle = e.nativeGetSchemaString(schema, "cyime_edit_schema") != null
-            || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null;
+            || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null
+            // 14 键双拼的补查方案是空名（读出来是 null），键盘从 12-25 起停一下照样交给引擎整理（ImeSessionController.pauseRefines）。
+            // -Drefine.k14double=true 照这样量；不写 = 以前的键盘，停一下什么也不做。
+            || Boolean.getBoolean("refine.k14double") && schema.equals("double_pinyin_flypy_14jian");
         for (int n = 1; n < lines.size(); n++) {
           if ((n - 1) % count != shard || lines.get(n).isEmpty()) continue;
           String[] f = lines.get(n).split("\t", -1);
