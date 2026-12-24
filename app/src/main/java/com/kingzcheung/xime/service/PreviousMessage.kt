@@ -9,6 +9,8 @@ import com.kingzcheung.xime.settings.IncognitoState
  *
  * KdConv、CrossWOZ 多轮对话 9745 句（只用来量），每句是一轮话的开头，拿自己上一条当前文（32 字），
  * 34 MB 整句重排首选对：九键 63.3% → 66.1%，14 键 67.0% → 68.9%，26 键 74.0% → 76.0%（云端主机引擎，未真机）。
+ * 2026-12-24 起记 64 字（自己前几条连着）：没参与调参的 9749 句，首选对九键 6724 → 6824、14 键 7111 → 7182、
+ * 26 键 7704 → 7769（Sentence Eval 51496429471）；记 88 字不比 64 好。
  *
  * - 只在内存里，不写文件、不进备份、不联网；进程没了就没了。
  * - 只认同一个输入连接（[owner]，宿主给的那个 InputConnection）：换了聊天对象、换了页面，宿主多半给一个新的连接，
@@ -21,7 +23,7 @@ import com.kingzcheung.xime.settings.IncognitoState
  *   （librime-t9 `t9_sentence_scorer.cc`）。学到的东西不会跨两条消息。
  */
 internal object PreviousMessage {
-    const val MAX_CHARS = 32
+    const val MAX_CHARS = 64
     const val MAX_AGE_MS = 5 * 60_000L
     /** 上一条消息到这里为止（引擎 kPreviousMessageEnd）。 */
     const val END = '\u001d'
