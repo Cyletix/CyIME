@@ -332,6 +332,17 @@ object SchemaManager {
                 return@withContext InstallFromDirResult(success = false, failureReason = "安装失败")
             }
 
+            // 电脑上存成 GBK、Big5、UTF-16 的方案和词库，Rime 读出来全是乱码：装之前转成 UTF-8（ImportedTextEncoding）。
+            // 内置方案集都是 UTF-8，词库又大，不看。
+            val encodingNotes = if (packageId == SchemaManifestManager.BUILTIN_PACKAGE_ID) emptyList() else
+                targetFiles.filter(ImportedTextEncoding::isText).mapNotNull { name ->
+                    val file = File(staged, name)
+                    if (!file.isFile || !file.canonicalPath.startsWith(staged.canonicalPath + File.separator)) return@mapNotNull null
+                    runCatching { ImportedTextEncoding.note(name, ImportedTextEncoding.fixInPlace(file)) }
+                        .onFailure { FileLogger.w(TAG, "installPackageFromMarketDir: encoding check skipped for $name: ${it.message}") }
+                        .getOrNull()
+                }
+
             // Rime 装载根目录下以 schema_id 命名的方案；目录名和文件名不是方案 ID。
             val definitions = targetFiles.filter { it.endsWith(".schema.yaml") }
             val rootDefinitions = definitions.filterNot { '/' in it || '\\' in it }
@@ -431,7 +442,7 @@ object SchemaManager {
             FileLogger.i(TAG, "installPackageFromMarketDir: success for $packageId, firstSchema=$firstSchema")
             InstallFromDirResult(success = true, newSchemaIds = newIds, unresolvedDeps = unresolved,
                 parseFailures = parseFailures, resourcesOnly = definitions.isEmpty(), keptExistingFiles = keptExisting,
-                notes = listOfNotNull(packagePunctuationNote) + badGrammars.map { (name, why) -> "「$name」没有导入：$why" },
+                notes = listOfNotNull(packagePunctuationNote) + badGrammars.map { (name, why) -> "「$name」没有导入：$why" } + encodingNotes,
                 grammarModels = installedFiles.filter { '/' !in it && GrammarModelFile.isGrammar(it) })
         } catch (e: Exception) {
             FileLogger.e(TAG, "installPackageFromMarketDir: UNCAUGHT exception for $packageId", e)
@@ -1316,7 +1327,8 @@ object SchemaManager {
 
     /** [packageId]：压缩包存进 market/ 的目录名，由 [ImportManager] 接着安装。 */
     data class ImportResult(val success: Boolean, val installedDirect: Boolean = false, val packageId: String? = null,
-                            /** 没导入成的原因，说得清才有。 */ val reason: String? = null)
+                            /** 没导入成的原因，说得清才有。 */ val reason: String? = null,
+                            /** 导入成了、要告诉用户的一句（转了编码）。 */ val note: String? = null)
 
     /**
      * 先写到旁边的临时文件，写完、[check] 没说有问题，再一次换上。引擎正映射着旧的语法模型，原地改写会让输入法崩溃；
@@ -1438,7 +1450,10 @@ object SchemaManager {
             // 非压缩包：直接放入 rime/ 目录，不经过 market
             val rimeDir = getRimeDir(context)
             try {
+                var encodingNote: String? = null
                 replaceFile(File(rimeDir, name), inputStream) {
+                    if (ImportedTextEncoding.isText(name))
+                        encodingNote = runCatching { ImportedTextEncoding.note(name, ImportedTextEncoding.fixInPlace(it)) }.getOrNull()
                     if (GrammarModelFile.isGrammar(name)) GrammarModelFile.problem(it) else null
                 }?.let { return@withContext ImportResult(false, reason = it) }
                 // 如果是 .schema.yaml 文件，自动启用
@@ -1457,7 +1472,7 @@ object SchemaManager {
                     }.onFailure { FileLogger.w(TAG, "saveImportedFile: frontend config reload skipped: ${it.message}") }
                 }
                 FileLogger.i(TAG, "Imported $name -> rime/ (direct)")
-                ImportResult(true, installedDirect = true)
+                ImportResult(true, installedDirect = true, note = encodingNote)
             } catch (e: Exception) {
                 FileLogger.e(TAG, "Failed to import $name directly", e)
                 ImportResult(false, reason = writeFailure(e))
