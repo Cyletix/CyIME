@@ -29,6 +29,25 @@
 namespace rime {
 
 namespace {
+// Which words keep the second model out of a sentence (T9ChooseWithSecond's `learned`). Host comparisons:
+// CYIME_SECOND_LEARNED 0 (any word the user dictionary has: committed or with evidence), 1 (picked by hand: choices of
+// kByHand or more), 2 (none).
+int SecondLearnedMode() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const int v = [] { const char* e = std::getenv("CYIME_SECOND_LEARNED"); return e ? std::atoi(e) : 0; }();
+  return v;
+#else
+  return 0;
+#endif
+}
+bool SecondSkipsFor(const DictEntry& word) {
+  switch (SecondLearnedMode()) {
+    case 1: return word.choices >= 0.5;
+    case 2: return false;
+    default: return word.commit_count > 0 || word.evidence > 0;
+  }
+}
+
 // Whether the typed letters read in full syllables without any correction, the last syllable included
 // (aniu reads a'niu, so the corrected 按钮 never leads 阿牛). Abbreviated or unreadable letters do not count,
 // except a mixed word's syllable typed whole (bzhan for B站), which is spelled as an abbreviation.
@@ -1014,7 +1033,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               gains[0] = kv_opts->margin;
               for (size_t j = 0; j < cands.size(); ++j) {
                 for (const auto& word : cands[j].sent->components())
-                  if (word.commit_count > 0 || word.evidence > 0) learned[j] = 1;
+                  if (SecondSkipsFor(word)) learned[j] = 1;
                 if (j && std::isfinite(neural[j]) && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram))
                   gains[j] = (cands[j].eng_score - cands[0].eng_score) + kv_opts->weight * (neural[j] - neural[0]);
               }
