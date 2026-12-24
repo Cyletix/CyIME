@@ -1,14 +1,14 @@
 {
  "half": "final",
  "every": 2,
- "shards": 8,
+ "shards": 10,
  "list": 8,
  "cases": "dialog-cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
    "tag": "old",
-   "ref": "edaf899ba",
+   "ref": "edaf899ba4aac8f196a941016dca4c8e1f6831f7",
    "java": {
     "context.previous": "true",
     "context.pick": "0"
@@ -19,7 +19,7 @@
   },
   {
    "tag": "new",
-   "ref": "feb1d091c",
+   "ref": "feb1d091c369e8a5a86fc38a2c5e7adfb274b41a",
    "java": {
     "context.previous": "true",
     "context.pick": "0"
@@ -30,7 +30,7 @@
   },
   {
    "tag": "oldx",
-   "ref": "edaf899ba",
+   "ref": "edaf899ba4aac8f196a941016dca4c8e1f6831f7",
    "java": {
     "context.previous": "true",
     "context.pick": "0",
@@ -42,11 +42,31 @@
   },
   {
    "tag": "newx",
-   "ref": "feb1d091c",
+   "ref": "feb1d091c369e8a5a86fc38a2c5e7adfb274b41a",
    "java": {
     "context.previous": "true",
     "context.pick": "0",
     "context.shuffle": "true"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "oldc",
+   "ref": "edaf899ba4aac8f196a941016dca4c8e1f6831f7",
+   "java": {
+    "context.pick": "0"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "newc",
+   "ref": "feb1d091c369e8a5a86fc38a2c5e7adfb274b41a",
+   "java": {
+    "context.pick": "0"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
