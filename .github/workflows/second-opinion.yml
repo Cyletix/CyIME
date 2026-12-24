@@ -2,7 +2,7 @@
 name: Second Opinion
 
 permissions:
-  contents: read
+  contents: write  # rel.py: the converted files go into a draft release (never published)
 
 on:
   push:
@@ -46,6 +46,9 @@ jobs:
           python3 convert.py "$(echo '${{ matrix.model }}' | cut -d' ' -f1)" t9_rerank.vocab t9_second.onnx
           ls -l t9_second.onnx; sha256sum t9_second.onnx
           python3 read_onnx.py t9_second.onnx t9_rerank.vocab pool-9.json.xz,pool-14.json.xz,pool-26.json.xz
+      - if: contains(matrix.model, 'convert')
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+        run: cd tools/ime_lab/second_opinion && python3 rel.py put "t9_second-$(echo '${{ matrix.model }}' | cut -d' ' -f1 | tr '/' '_').onnx" t9_second.onnx
       - if: contains(matrix.model, 'convert')
         uses: actions/upload-artifact@v7
         with: { name: 'second-${{ strategy.job-index }}', path: tools/ime_lab/second_opinion/t9_second.onnx, retention-days: 14, compression-level: 0 }
