@@ -456,8 +456,8 @@ data class DoublePinyinScheme(
         text = text.replaceRange(translator.range, translatorBlock)
         // 停顿后的纠错和邻键纠错一样不开：合并键上一个键是几个字母，少一个键、两键打反的读法太多。
         text = text.replace(Regex("(?m)^    - ${Regex.escape(PAUSE_PREFIX)}\\S+[ \\t]*\\n"), "")
-            .replace(Regex("(?m)^cyime_omission_schema:.*\\n"), "")
             .replace(Regex("(?m)^cyime_pause_correction:[ \\t]*\\n(?:  .*\\n)*"), "")
+        text = CustomKeyboardLayout.refineOnly(text)
         return "$GENERATED_MARK$layoutVariantId\n$text"
     }
 
@@ -621,6 +621,8 @@ data class DoublePinyinScheme(
                 append("  - schema/schema_id: $variantId\n")
                 append("    schema/name: $name\n")
                 append("    translator/prism: $variantId\n")
+                // 原方案要是 CyIME 自己那份改名来的，带着按每键一个字母编的纠错索引，合并键上不能用（见 CustomKeyboardLayout.refineOnly）。
+                if (groups.any { it.length > 1 }) append("    cyime_omission_schema: \"\"\n    cyime_edit_schema: \"\"\n")
                 if (scheme == InputScheme.DOUBLE_PINYIN) {
                     append("    translator/enable_correction: false\n")
                     append("    translator/preedit_format: []\n")

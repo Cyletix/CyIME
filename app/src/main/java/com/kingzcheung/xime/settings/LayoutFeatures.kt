@@ -231,7 +231,7 @@ object LayoutFeatures {
             "九键用自己的纠错（设置里「九键纠错」），按数字键算") { t, _ -> t.tap == TapCode.DIGIT },
         LayoutException(LayoutFeature.PAUSE_CORRECTION, "有合并键的布局（除 14 键全拼）：17/18 键、自建十八键等、14 键双拼",
             LayoutExceptionKind.NOT_YET,
-            "引擎补漏键、打反是按每键一个字母（或 14 键全拼的大写代表字母）写的；合并键送代表字母，补进去的字母要换成代表字母，引擎还没做") { t, s ->
+            "引擎补漏键、打反是按每键一个字母（或 14 键全拼的大写代表字母）写的；合并键送代表字母，补进去的字母要换成代表字母，引擎还没做。14 键双拼、自建合并键停一下照样整理整句，只是不补查") { t, s ->
             t.mergedKeys && !(t.tap == TapCode.MERGED_CAPITAL && s == InputScheme.PINYIN)
         },
         LayoutException(LayoutFeature.SYLLABLE_RAIL, "九键", LayoutExceptionKind.OTHER_ENTRY,

@@ -406,7 +406,8 @@ jobs:
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.id=central-mirror -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: |
           if [ -z "$ONLY" ]; then
-            ./gradlew :app:testDebugUnitTest :plugin-core:testDebugUnitTest --no-daemon
+            # 模拟器测试的代码也编一遍（不跑）：2026-12-25 发现少一个 import，已经几天编不过，没人知道。
+            ./gradlew :app:testDebugUnitTest :plugin-core:testDebugUnitTest :app:compileDebugAndroidTestKotlin --continue --no-daemon
           else
             set -f; args=(); for name in $ONLY; do args+=(--tests "$name"); done
             ./gradlew :app:testDebugUnitTest "${args[@]}" --no-daemon

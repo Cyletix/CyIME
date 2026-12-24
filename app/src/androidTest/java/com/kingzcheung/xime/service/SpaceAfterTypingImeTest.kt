@@ -290,6 +290,33 @@ class SpaceAfterTypingImeTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** 滑行每一笔前面补的 '（手动分词也是它）、关掉漏键和顺序纠错：停一下照样整理整句（12-25，以前都不整理）。 */
+    @Test fun separatorsAndSwitchedOffCorrectionsStillRefine(): Unit = withKeyboard { context ->
+        val full = java.io.File(context.filesDir, "rime/t9_ngram.lm").length() > 100_000_000L
+        val failures = ArrayList<String>()
+        fun check(what: String, schema: String, letters: String) {
+            type(schema, letters, 70, 1500)
+            val final = type(schema, letters, 70, 1500).text
+            Log.i(TAG, "$schema $letters $what: $final full=$full scoring=${service.rimeEngine.t9ScoringStatus()}")
+            if (full && final != "把车型和车牌告诉我") failures.add("$what $schema $letters 停够了上屏「$final」")
+        }
+        val typos = listOf(com.kingzcheung.xime.settings.SpellingPatches.Typo.OMISSION, com.kingzcheung.xime.settings.SpellingPatches.Typo.TRANSPOSITION)
+        val before = typos.map { com.kingzcheung.xime.settings.SpellingPatches.typo(context, it) }
+        try {
+            for (schema in listOf("rime_ice", "pinyin_14jian")) {
+                switchTo(schema)
+                check("分词符", schema, "bachexing'hechepai'gaosuwo")
+            }
+            switchTo("rime_ice")
+            typos.forEach { com.kingzcheung.xime.settings.SpellingPatches.setTypo(context, it, false) }
+            check("纠错关了", "rime_ice", "bachexinghechepaigaosuwo")
+        } finally {
+            typos.zip(before).forEach { (typo, on) -> com.kingzcheung.xime.settings.SpellingPatches.setTypo(context, typo, on) }
+        }
+        Log.i(TAG, "RESULT separators failed=${failures.size}")
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
     /** 先选前半句：键序、点哪个、剩下的首选该是什么（装了整句模型时；云端主机引擎上选完再停一下才对的几句）。 */
     private val picks = mapOf(
         "rime_ice" to listOf(Triple("haichagecanguan", "还差个", "餐馆"), Triple("zhefujinyoumeiyoucanguan", "这附近", "有没有餐馆"),

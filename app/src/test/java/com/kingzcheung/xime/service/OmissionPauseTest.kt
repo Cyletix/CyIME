@@ -146,50 +146,44 @@ class OmissionPauseTest {
         assertTrue(pause.withinBudget(33, 120_007L))
     }
 
-    /** 停顿后要不要让引擎补查：全拼看漏键、顺序两个开关；双拼少打一个键跟漏键，多按一下、打反要先开着邻键纠错。 */
-    @Test fun pauseLookupFollowsTheTypoSwitches() {
-        val omission = com.kingzcheung.xime.settings.SpellingPatches.Typo.OMISSION
-        val swap = com.kingzcheung.xime.settings.SpellingPatches.Typo.TRANSPOSITION
-        val extra = com.kingzcheung.xime.settings.SpellingPatches.Typo.EXTRA
-        fun wanted(doublePinyin: Boolean, neighbor: Boolean, vararg on: com.kingzcheung.xime.settings.SpellingPatches.Typo) =
-            pauseLookupWanted(doublePinyin, neighbor) { it in on }
-        // 26 键全拼和原来一样：漏键、顺序有一个开着就查，多键不在停顿后查。
-        assertTrue(wanted(false, false, omission))
-        assertTrue(wanted(false, false, swap))
-        assertFalse(wanted(false, true, extra))
-        assertFalse(wanted(false, true))
-        // 双拼：漏键不看邻键纠错；多键、顺序在邻键纠错关着时不起作用。
-        assertTrue(wanted(true, false, omission))
-        assertTrue(wanted(true, true, extra))
-        assertTrue(wanted(true, true, swap))
-        assertFalse(wanted(true, false, extra, swap))
-        assertFalse(wanted(true, true))
-    }
-
     /** 14 键（11-20）停顿纠错查合并键的大写代表字母和 l、m；26 键照旧只查小写。 */
     @Test fun mergedKeysInputIsLookedUpOnlyOn14Keys() {
         assertTrue(pauseInputLetters("GAOlAO", merged14 = true))
         assertTrue(pauseInputLetters("BUGAOmA", merged14 = true))
         assertTrue(pauseInputLetters("nihao", merged14 = false))
         assertFalse(pauseInputLetters("GAOlAO", merged14 = false))
-        // 选过拼音后留下的精确字母（小写 a、s 等）纠错索引不认。
-        assertFalse(pauseInputLetters("BUGaO", merged14 = true))
+        // 滑出来的精确字母、分词符（滑行每一笔前面都有）、微软双拼的分号（ing）：整句照样整理。
+        assertTrue(pauseInputLetters("BUGaO", merged14 = true))
+        assertTrue(pauseInputLetters("BUGAO'mA", merged14 = true))
+        assertTrue(pauseInputLetters("women'mingtian'jian", merged14 = false))
+        assertTrue(pauseInputLetters("m;tmjm", merged14 = false))
+        assertFalse(pauseInputLetters("m;tm", merged14 = true))
+        assertFalse(pauseInputLetters("abc123", merged14 = false))
         assertFalse(pauseInputLetters("GAO1", merged14 = true))
         // 只有合并键的代表字母算：别的大写（26 键里 Shift 打的大写）不算。
         assertFalse(pauseInputLetters("GAOW", merged14 = true))
     }
 
-    /** 14 键双拼（12-25）：补查没做，停一下照样整理；别的没做补查的合并键布局照旧不整理。 */
-    @Test fun fourteenKeyDoublePinyinRefinesWithoutLookups() {
-        val capital = com.kingzcheung.xime.settings.TapCode.MERGED_CAPITAL
-        val lower = com.kingzcheung.xime.settings.TapCode.LOWERCASE_LETTER
+    /** 14 键双拼、自建合并键布局（12-25）：补查没做，停一下照样整理；内置 17/18 键没有整句模型，照旧不整理。 */
+    @Test fun mergedKeysWithoutLookupsStillRefine() {
+        fun traits(tap: com.kingzcheung.xime.settings.TapCode, merged: Boolean, slides: Boolean = merged) =
+            com.kingzcheung.xime.settings.LayoutTraits("x", letterKeys = true, mergedKeys = merged, oneKeyPerLetter = !merged,
+                tap = tap, slideOutLetters = slides)
+        val capital = traits(com.kingzcheung.xime.settings.TapCode.MERGED_CAPITAL, true)
+        val custom = traits(com.kingzcheung.xime.settings.TapCode.LOWERCASE_LETTER, true)
+        val builtin18 = traits(com.kingzcheung.xime.settings.TapCode.LOWERCASE_LETTER, true, slides = false)
+        val single = traits(com.kingzcheung.xime.settings.TapCode.LOWERCASE_LETTER, false)
         val double = com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN
         val pinyin = com.kingzcheung.xime.settings.InputScheme.PINYIN
         assertTrue(pauseRefines(false, double, capital))
         assertTrue(pauseRefines(true, pinyin, capital))
-        assertTrue(pauseRefines(true, double, lower))
-        assertFalse(pauseRefines(false, double, lower))
         assertFalse(pauseRefines(false, pinyin, capital))
+        assertTrue(pauseRefines(true, double, single))
+        assertFalse(pauseRefines(false, double, single))
+        assertTrue(pauseRefines(false, pinyin, custom))
+        assertTrue(pauseRefines(false, double, custom))
+        assertFalse(pauseRefines(false, com.kingzcheung.xime.settings.InputScheme.WUBI, custom))
+        assertFalse(pauseRefines(false, pinyin, builtin18))
         // 14 键双拼的编码：小鹤 zuo → zo → ZO，ming → mk → mJ（j、k 同一个键）。
         assertTrue(pauseInputLetters("ZOmJ", merged14 = true))
     }

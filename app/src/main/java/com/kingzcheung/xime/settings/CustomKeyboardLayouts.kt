@@ -201,6 +201,7 @@ data class CustomKeyboardLayout(
             text = text.replace("cyime_particle_shortcuts:/common\n  alphabet: $letters",
                 "cyime_particle_shortcuts:/common\n  alphabet: ${encode(letters)}")
             englishSchemaId?.let { text = withLayoutEnglish(text, it) }
+            text = refineOnly(text)
         }
         return text
     }
@@ -260,6 +261,17 @@ data class CustomKeyboardLayout(
     }
 
     companion object {
+        /**
+         * 合并键布局停一下只整理（整句重排、单打一个词看前文），不补漏键、打反：26 键的纠错索引按每键一个字母编，
+         * 合并键送的是代表字母，对不上。补查方案写成空名，引擎就只整理（同 14 键双拼，见 pauseRefines）。
+         */
+        internal fun refineOnly(text: String): String {
+            val rest = text.replace(Regex("(?m)^cyime_edit_schema:.*\\r?\\n"), "")
+            val line = Regex("(?m)^cyime_omission_schema:[^\\r\\n]*")
+            return if (line.containsMatchIn(rest)) rest.replace(line, "cyime_omission_schema: \"\"")
+                else rest.trimEnd() + "\n\ncyime_omission_schema: \"\"\n"
+        }
+
         const val EMPTY_SLOT = "_"
         /** 自建合并键布局的英文拼写表方案名前缀（[englishSchemaId]），只给部署编表用，不在方案列表里。 */
         const val ENGLISH_PREFIX = "cyime_layout_eng_"
@@ -437,6 +449,9 @@ object CustomKeyboardLayouts {
                     .replaceFirst(Regex("^translator:\\r?\\n"), "translator:\n  enable_correction: true\n  cyime_neighbor_correction: true\n")
                 updated = updated.replaceRange(section.range, translator)
             }
+            // 中文 26 键换成了商店里的版本时，布局的方案不跟着重新生成（refreshedSchema），旧文件里的纠错索引在这里拿掉。
+            if (layout.mergedGroups.isNotEmpty() && Regex("(?m)^cyime_(?:omission|edit)_schema:").containsMatchIn(updated))
+                updated = CustomKeyboardLayout.refineOnly(updated)
             if (updated == old) continue
             val backup = File(context.filesDir, "rime-upgrade-backups/neighbor-correction/${file.name}")
             if (!backup.exists()) { backup.parentFile!!.mkdirs(); writeAtomically(backup, old) }
