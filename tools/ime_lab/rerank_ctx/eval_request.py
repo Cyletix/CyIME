@@ -25,6 +25,10 @@ local = os.environ.get("CYIME_LOCAL_MODELS")  # in the eval job: only the varian
 runs = [{"tag": "base", "ref": "HEAD", "java": java, "files": {"t9_rerank.onnx": r["base"]}}]
 runs += [{"tag": v["tag"], "ref": "HEAD", "java": java, "files": {"t9_rerank.onnx": f"t9_rerank-{v['tag']}.onnx"}}
          for v in r["variants"] if not local or (Path(local) / f"t9_rerank-{v['tag']}.onnx").exists()]
+if r.get("share_one") and cases in ("dialog-cases.tsv", "context-cases.tsv"):
+    # also read the clause after its context only (CYIME_CONTEXT_SHARE=1): a model that reads context well may not
+    # need the reading without it mixed in (kAfterMark, kAfterMessage)
+    runs += [{**x, "tag": x["tag"] + "-s1", "env": {"CYIME_CONTEXT_SHARE": "1"}} for x in runs[1:]]
 out = {"half": "final", "every": r.get("every", 2), "shards": r.get("shards", 6), "list": 10, "cases": cases,
        "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy", "runs": runs}
 json.dump(out, open(sys.argv[3], "w", encoding="utf-8"))

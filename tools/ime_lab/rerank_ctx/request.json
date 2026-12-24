@@ -2,10 +2,33 @@
  "base": "t9_rerank-r6-pro.onnx",
  "minutes": 285,
  "variants": [
-  {"tag": "c2", "train": ["--lr", "2e-5"]},
-  {"tag": "c5", "train": ["--lr", "5e-5"]},
-  {"tag": "c2n", "train": ["--lr", "2e-5", "--none", "0.4", "--full", "0.8"]}
+  {
+   "tag": "c2",
+   "train": [
+    "--lr",
+    "2e-5"
+   ]
+  },
+  {
+   "tag": "c5",
+   "train": [
+    "--lr",
+    "5e-5"
+   ]
+  },
+  {
+   "tag": "c2n",
+   "train": [
+    "--lr",
+    "2e-5",
+    "--none",
+    "0.4",
+    "--full",
+    "0.8"
+   ]
+  }
  ],
  "every": 2,
- "shards": 6
+ "shards": 6,
+ "share_one": true
 }
