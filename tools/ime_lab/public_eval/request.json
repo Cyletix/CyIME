@@ -3,9 +3,9 @@
  "every": 2,
  "shards": 4,
  "list": 15,
- "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy,t9_pinyin",
+ "schemas": "t9_pinyin",
  "runs": [
-  {"tag": "before", "ref": "9bd935fe2d129e373ef9d441552821a8a5250dcb", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
+  {"tag": "before", "ref": "15a19712aba9dea723c4b76355dc36037ee5752c", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
   {"tag": "after", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}
  ],
  "pairs": [["before", "after"]]
