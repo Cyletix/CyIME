@@ -181,6 +181,7 @@
 - 防回归：`tools/ime_lab/pronoun_check.py`（70 条），`recent_pronoun_test.cc`。评测：`public_eval/build_pronoun_piece_set.py`、`piece_stream.py`；主机引擎设 `CYIME_WORD_PRONOUN=0 CYIME_LINE_PRONOUN=0` 是改前。学习门禁公开那一半三种布局过，piece_check 51、装B J盘 31、前面的字 16 条不变。
 - 怎么退回：`PronounShare` 返回 0。**本人学习记录那一半门禁要重放**（`candidate_policy.cc`、`recent_pronoun.h` 变了）。
 - 真机试法：备忘录里打「我昨天见到她了」（把「他」改成「她」），再打「你知道」上屏、打 tade 停一下，首选应是「她的」；再打 tamen，应是「他们」。
+- **试过没用的**（2026-12-24 傍晚，`…1Gpe5Jzsj`，别再走）：整句里「她」会把别的带「她」的句子也抬上来（26 键「他是多好」出「她十多号」），试了只在「同一句换成跟着的那个」也在候选里时才压低。公开对话带他/她/它、本人前面打过的 7020 句（`final`，34 MB，Sentence Eval 51532086077）首选对：九键 4829 → 4805（变对 6、变错 30）、14 键 4845 → 4847、26 键 5360 → 5342（21 / 39）、双拼 5363 → 5345。现在这样一律压低，换掉的多半也是对的，不改。开关只在旁支 `claude/autodev-pronounpair`
 
 ## 一条消息的第一段、逗号后面的第一段：三个字的说法（价格是、那当时、公司是）停一下首选更常对（26 键、14 键、双拼，2026-12-24）
 
