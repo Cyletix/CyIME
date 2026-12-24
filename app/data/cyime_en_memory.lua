@@ -158,6 +158,21 @@ local function fini(env)
     if env.commit_connection then env.commit_connection:disconnect() end
 end
 
+-- Letters match case-insensitively, while every uppercase letter the user explicitly typed must also be uppercase
+-- in `w`: KFC does not bring back lowercase kfc, whereas Cyi / Cyime (sentence start or Shift+C) still recalls CyIME.
+local function matches_typed(w, code, lower, upper)
+    if #w < #code or w:lower():sub(1, #lower) ~= lower then return false end
+    if not upper then return true end
+    for j = 1, #code do
+        local b = code:byte(j)
+        if b >= 65 and b <= 90 then
+            local wb = w:byte(j)
+            if wb < 65 or wb > 90 then return false end
+        end
+    end
+    return true
+end
+
 local function remembered_order(input, env, yield)
     local code = env.engine.context.input
     if #code < 2 or #code > 40 or not code:match("^%a+$") then
@@ -166,21 +181,22 @@ local function remembered_order(input, env, yield)
     end
     local words = load_words()
     local lower = code:lower()
-    -- Typed capitals spell the word: KFC does not bring back a remembered lowercase kfc.
+    -- Typed capitals constrain uppercase positions: KFC does not bring back a remembered lowercase kfc.
     local upper = code:find("%u") ~= nil
-    local typed = upper and code or lower
     local exact, prefixes, seen = nil, {}, {}
     -- Chinese 26 keys wait for 3 letters (two are mostly pinyin); the English words schema only types English.
     local min_prefix = env.engine.schema.schema_id == "cyime_english" and 2 or 3
     for i = #words, 1, -1 do
         local w = words[i]
-        local lw = upper and w or w:lower()
-        if not seen[w] then
-            seen[w] = true
-            if lw == typed then
-                exact = exact or w
-            elseif #lower >= min_prefix and #prefixes < MAX_PREFIX and lw:sub(1, #typed) == typed then
-                prefixes[#prefixes + 1] = w
+        if matches_typed(w, code, lower, upper) then
+            local key = w:lower()
+            if not seen[key] then
+                seen[key] = true
+                if #w == #code then
+                    exact = exact or w
+                elseif #lower >= min_prefix and #prefixes < MAX_PREFIX then
+                    prefixes[#prefixes + 1] = w
+                end
             end
         end
     end

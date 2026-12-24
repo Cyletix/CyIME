@@ -123,6 +123,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             else -> EnterKeyAction.enter(options, type, terminal, appSend = SettingsPreferences.isEnterSendsEnabled(service),
                 hint = info?.hintText)
         }
+        // 回车换行、发送前，若光标前紧挨着手打的混合大小写/带数字英文词（如 CyIME、GPT4），一并记进英文记忆。
+        rememberEnglishBeforeCursor(ic)
         // Ctrl+回车在没声明动作的框里执行「发送」；有的应用不理这个动作，见 [sendWithFallback]。
         if (ctrl && !terminal && plan == EnterKeyAction.EditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEND))
             return sendWithFallback(ic, info?.packageName)
@@ -148,6 +150,18 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             EnterKeyAction.ShiftEnterKey -> com.kingzcheung.xime.keyboard.CtrlShortcuts.shiftEnterKeyEvents(
                 android.os.SystemClock.uptimeMillis()).forEach(ic::sendKeyEvent)
         }
+    }
+
+    /** 句末直接按回车换行或发送时，不经 commitTextSilently；在此补记光标前的混合大小写/带数字英文词（无痕、密码、联系人除外）。 */
+    private fun rememberEnglishBeforeCursor(ic: android.view.inputmethod.InputConnection) {
+        if (service.uiState.value.inputTarget.isInternal || service.isSecretEditor() ||
+            com.kingzcheung.xime.settings.IncognitoState.active) return
+        val before = runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull() ?: return
+        if (com.kingzcheung.xime.contacts.ContactSuggestions.isActive &&
+            com.kingzcheung.xime.settings.EnglishWordMemory.endsWithWord(before,
+                com.kingzcheung.xime.contacts.ContactSuggestions::isContactWord, delimiterLength = 0)) return
+        com.kingzcheung.xime.settings.EnglishWordMemory.rememberTyped(
+            com.kingzcheung.xime.settings.SchemaManager.getRimeDir(service), before, delimiterLength = 0)
     }
 
     private fun sendShortcutGuide(used: Boolean, messageField: Boolean = true) {
@@ -1197,13 +1211,15 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     internal val englishAutoSpace = EnglishAutoSpace()
 
     /**
-     * 紧跟自动空格的键：空格不再多打，句末标点放到空格前面，右括号去掉空格；返回 true 表示这个键已处理完。
+     * 紧跟自动空格的键：空格不再多打，句末标点删掉词后多余空格（仅当「标点后自动加空格」开启时在标点后补空格），
+     * 右括号去掉空格；返回 true 表示这个键已处理完。
      * 其他键、或光标前已不是刚上屏的“词+空格”时返回 false，键照常处理、空格保留。
      */
     internal suspend fun consumeEnglishAutoSpace(key: String): Boolean {
         if (EnglishAutoSpace.isNeutral(key)) return false
         val armed = englishAutoSpace.take() ?: return false
-        val replacement = EnglishAutoSpace.replacementFor(key) ?: return false
+        val punctuationSpace = englishPunctuationSpaceEnabled()
+        val replacement = EnglishAutoSpace.replacementFor(key, punctuationSpace) ?: return false
         return withEditor {
             if (service.uiState.value.inputTarget.isInternal) return@withEditor false
             val ic = service.currentInputConnection ?: return@withEditor false
@@ -1217,7 +1233,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 // 宿主不收标点就把空格放回去，什么都不丢。
                 if (!service.commitTextAndPredict(replacement, isPaste = false, allowPrediction = false).accepted) ic.commitText(" ", 1)
                 // 开着「标点后自动加空格」时，换到标点后面的空格同样只管下一个键：连打 ... ?! 空格一直留在最后。
-                else if (replacement.length == 2 && replacement[1] == ' ' && englishPunctuationSpaceEnabled())
+                else if (replacement.length == 2 && replacement[1] == ' ' && punctuationSpace)
                     englishAutoSpace.arm(replacement.substring(0, 1))
             } finally {
                 ic.endBatchEdit()
@@ -3520,12 +3536,28 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (!state.isDeletionRecovery) associationWordAt(state, index)?.let(com.kingzcheung.xime.stats.TypingStats::onAssociationPicked)
         // 直接上屏的语言记住从候选里选的词（不是打的原样字母，也不学拆开的两个词），下次排前面（DirectWordLearning）。
         // 无痕模式、密码框不学。
-        if (!state.isDeletionRecovery && !emailSuffix && picked != null && !picked.equals(prefix, ignoreCase = true) &&
+        if (!state.isDeletionRecovery && !emailSuffix && picked != null &&
             ' ' !in picked && picked.any { it.isLetter() } && !com.kingzcheung.xime.settings.IncognitoState.active && !service.isSecretEditor()) {
-            service.uiState.value.let { ui ->
-                if (ui.isAsciiMode) com.kingzcheung.xime.association.AssociationService.ENGLISH_LEARNING
-                else ui.inputProfile.language.takeIf { it.typesLettersDirectly }?.id
-            }?.let { language -> com.kingzcheung.xime.association.DirectWordLearning.record(service, language, picked) }
+            val ui = service.uiState.value
+            val isEnglishDirect = ui.isAsciiMode || ui.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.ENGLISH
+            if (!picked.equals(prefix, ignoreCase = true)) {
+                (if (ui.isAsciiMode) com.kingzcheung.xime.association.AssociationService.ENGLISH_LEARNING
+                else ui.inputProfile.language.takeIf { it.typesLettersDirectly }?.id)
+                    ?.let { language -> com.kingzcheung.xime.association.DirectWordLearning.record(service, language, picked) }
+            }
+            // 英文直出：点选第 0 项原词确认非词库词（CyIME、Cyletix）或再次点选混合大小写/带数字词时，记入/刷新 cyime_en_memory.txt。
+            val isContact = com.kingzcheung.xime.contacts.ContactSuggestions.isActive &&
+                com.kingzcheung.xime.contacts.ContactSuggestions.isContactWord(picked)
+            if (isEnglishDirect && !isContact) {
+                val explicitRaw = index == 0 && state.showsTypedEnglishWord &&
+                    (com.kingzcheung.xime.settings.EnglishWordMemory.isShaped(picked) ||
+                        com.kingzcheung.xime.settings.EnglishWordMemory.isLearnable(picked) &&
+                        !com.kingzcheung.xime.association.AssociationService.isKnownEnglishWord(picked))
+                if (explicitRaw || com.kingzcheung.xime.settings.EnglishWordMemory.isShaped(picked)) {
+                    com.kingzcheung.xime.settings.EnglishWordMemory.remember(
+                        com.kingzcheung.xime.settings.SchemaManager.getRimeDir(service), picked)
+                }
+            }
         }
         if (autoSpace) associationWordAt(state, index)?.let(englishAutoSpace::arm)
         if (caret != null && picked != null) selectedEnglishCompletion.arm(prefix, picked,
@@ -4611,6 +4643,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val rimeResult = service.rimeEngine.forgetEnglishCompletion(word, demoteDictionary = true)
             val result = if (rimeResult in 3..4) rimeResult else if (directRemoved) 3 else rimeResult
             withEditor {
+                englishCompletionCache.clear()
                 if (service.uiState.value.inputSessionId != sessionId) return@withEditor
                 val current = service.candidateState.value
                 if (result in 3..4 && current.pendingEnglishText == prefix) {
