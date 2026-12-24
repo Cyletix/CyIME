@@ -1,86 +1,19 @@
 {
- "half": "tune",
- "every": 2,
- "shards": 3,
- "list": 6,
+ "half": "final",
+ "shards": 4,
+ "list": 10,
  "cases": "formal-context-cases.tsv",
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "models_run": 51602382582,
  "models_pattern": "second-0",
  "runs": [
   {
-   "tag": "base",
-   "ref": "HEAD",
-   "env": {},
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "far20",
+   "tag": "now",
    "ref": "HEAD",
    "env": {
-    "CYIME_FAR": "20"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "far30",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "f30n14",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_NEAR": "14"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "f30d12",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_DETOUR": "12"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "f30t32",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_TRIED": "32"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "f30l10",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_LINES": "10"
+    "CYIME_TWICE": "0",
+    "CYIME_SECOND_SHARE": "1.5",
+    "CYIME_SECOND_MOST": "4"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -91,11 +24,8 @@
    "tag": "wide",
    "ref": "HEAD",
    "env": {
-    "CYIME_FAR": "30",
-    "CYIME_NEAR": "14",
-    "CYIME_DETOUR": "12",
-    "CYIME_TRIED": "32",
-    "CYIME_LINES": "10"
+    "CYIME_SECOND_SHARE": "1.5",
+    "CYIME_SECOND_MOST": "4"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -103,11 +33,18 @@
    }
   },
   {
-   "tag": "f30ss",
+   "tag": "new",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
+    "t9_second.onnx": "t9_second.onnx"
+   }
+  },
+  {
+   "tag": "slow",
    "ref": "HEAD",
    "env": {
-    "CYIME_FAR": "30",
-    "CYIME_SECOND_SEARCH": "1.5"
+    "CYIME_SEARCH_MS": "200"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -115,42 +52,13 @@
    }
   },
   {
-   "tag": "widess",
+   "tag": "slownow",
    "ref": "HEAD",
    "env": {
-    "CYIME_FAR": "30",
-    "CYIME_NEAR": "14",
-    "CYIME_DETOUR": "12",
-    "CYIME_TRIED": "32",
-    "CYIME_LINES": "10",
-    "CYIME_SECOND_SEARCH": "1.5"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "base0",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_SECOND_SHARE": "0"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "wide0",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_NEAR": "14",
-    "CYIME_DETOUR": "12",
-    "CYIME_TRIED": "32",
-    "CYIME_LINES": "10",
-    "CYIME_SECOND_SHARE": "0"
+    "CYIME_TWICE": "0",
+    "CYIME_SECOND_SHARE": "1.5",
+    "CYIME_SECOND_MOST": "4",
+    "CYIME_SEARCH_MS": "200"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
