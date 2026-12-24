@@ -152,7 +152,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
     }
 
-    /** 句末直接按回车换行或发送时，不经 commitTextSilently；在此补记光标前的混合大小写/带数字英文词（无痕、密码、联系人除外）。 */
+    /** 句末直接按回车换行或发送时，不经 commitTextSilently；在此补记光标前的混合大小写/带数字英文词（无痕、密码、联系人、粘贴的除外）。 */
     private fun rememberEnglishBeforeCursor(ic: android.view.inputmethod.InputConnection) {
         if (service.uiState.value.inputTarget.isInternal || service.isSecretEditor() ||
             com.kingzcheung.xime.settings.IncognitoState.active) return
@@ -161,7 +161,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             com.kingzcheung.xime.settings.EnglishWordMemory.endsWithWord(before,
                 com.kingzcheung.xime.contacts.ContactSuggestions::isContactWord, delimiterLength = 0)) return
         com.kingzcheung.xime.settings.EnglishWordMemory.rememberTyped(
-            com.kingzcheung.xime.settings.SchemaManager.getRimeDir(service), before, delimiterLength = 0)
+            com.kingzcheung.xime.settings.SchemaManager.getRimeDir(service), before, delimiterLength = 0,
+            typed = (ic as? TrackedInputConnection)?.typed?.text.orEmpty())
     }
 
     private fun sendShortcutGuide(used: Boolean, messageField: Boolean = true) {

@@ -205,4 +205,18 @@ class EnglishWordMemoryTest {
         assertTrue(EnglishWordMemory.suggestions(dir, "cyi").isEmpty)
         assertTrue(EnglishWordMemory.suggestions(dir, "cyime").isEmpty)
     }
+
+    @Test
+    fun onlyWordsTypedOnThisKeyboardAreRemembered() {
+        val dir = tempDir.root
+        EnglishWordMemory.rememberTyped(dir, "码 xKfQz ", typed = " ")
+        EnglishWordMemory.rememberTyped(dir, "xKfQz", delimiterLength = 0, typed = "z")
+        EnglishWordMemory.rememberTyped(dir, "Token12", typed = "2")
+        // 打过的更长的词结尾碰巧一样，也不算。
+        EnglishWordMemory.rememberTyped(dir, "码 KfQz ", typed = "xKfQz ")
+        assertFalse(File(dir, EnglishWordMemory.FILE_NAME).exists())
+        EnglishWordMemory.rememberTyped(dir, "装 CyIME ", typed = "CyIME ")
+        EnglishWordMemory.rememberTyped(dir, "GPT4", typed = "用GPT4")
+        assertEquals(listOf("CyIME", "GPT4"), words(dir))
+    }
 }

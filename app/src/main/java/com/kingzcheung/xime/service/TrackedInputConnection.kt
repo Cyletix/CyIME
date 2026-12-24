@@ -23,6 +23,8 @@ internal class TrackedInputConnection(
     private val onErased: () -> Unit = {},
 ) : InputConnectionWrapper(base, false) {
     internal val memory = EditorTextMemory()
+    /** 光标前哪些字是在这里打的（粘贴的、别人写的不算）。 */
+    internal val typed = TypedTail()
 
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
         if (flags != 0 || n < 0) return super.getTextBeforeCursor(n, flags)
@@ -37,36 +39,47 @@ internal class TrackedInputConnection(
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
         super.commitText(text, newCursorPosition).also {
             memory.committed(text, newCursorPosition, it)
+            if (it && newCursorPosition == 1) typed.committed(text) else typed.clear()
             if (it && text != null) runCatching { onCommitted(text) }
         }
 
     override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean =
-        super.setComposingText(text, newCursorPosition).also { memory.composingSet(text, it) }
+        super.setComposingText(text, newCursorPosition).also {
+            memory.composingSet(text, it)
+            if (it) typed.composingSet(text) else typed.clear()
+        }
 
     override fun finishComposingText(): Boolean {
         memory.composingFinished()
+        typed.composingFinished()
         return super.finishComposingText()
     }
 
     override fun setComposingRegion(start: Int, end: Int): Boolean {
         memory.composingRegion(start, end)
+        typed.composingRegion()
         return super.setComposingRegion(start, end)
     }
 
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
         memory.edited()
+        typed.deleted(beforeLength)
         runCatching(onErased)
         return super.deleteSurroundingText(beforeLength, afterLength)
     }
 
     override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
         memory.edited()
+        typed.deleted(beforeLength)
         runCatching(onErased)
         return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
     }
 
     override fun sendKeyEvent(event: KeyEvent?): Boolean {
         memory.edited()
+        // 退格去掉一个字；别的键（方向、回车、终端里的字母）以后从头算。
+        if (event == null || event.keyCode != KeyEvent.KEYCODE_DEL || event.isCtrlPressed || event.isAltPressed) typed.clear()
+        else if (event.action == KeyEvent.ACTION_DOWN) typed.deleted(1)
         // 回车是发出去，不清；退格、向后删清掉。
         if (event?.keyCode == KeyEvent.KEYCODE_DEL || event?.keyCode == KeyEvent.KEYCODE_FORWARD_DEL) runCatching(onErased)
         return super.sendKeyEvent(event)
@@ -74,37 +87,44 @@ internal class TrackedInputConnection(
 
     override fun setSelection(start: Int, end: Int): Boolean {
         memory.edited()
+        typed.clear()
         return super.setSelection(start, end)
     }
 
     override fun performContextMenuAction(id: Int): Boolean {
         memory.edited()
+        typed.clear()
         runCatching(onErased)
         return super.performContextMenuAction(id)
     }
 
     override fun performEditorAction(editorAction: Int): Boolean {
         memory.edited()
+        typed.clear()
         return super.performEditorAction(editorAction)
     }
 
     override fun performPrivateCommand(action: String?, data: Bundle?): Boolean {
         memory.edited()
+        typed.clear()
         return super.performPrivateCommand(action, data)
     }
 
     override fun commitCompletion(text: CompletionInfo?): Boolean {
         memory.edited()
+        typed.clear()
         return super.commitCompletion(text)
     }
 
     override fun commitCorrection(correctionInfo: CorrectionInfo?): Boolean {
         memory.edited()
+        typed.clear()
         return super.commitCorrection(correctionInfo)
     }
 
     override fun commitContent(inputContentInfo: InputContentInfo, flags: Int, opts: Bundle?): Boolean {
         memory.edited()
+        typed.clear()
         // 授权图片读取时框架拿 currentInputConnection 和发起调用的原连接比身份，对不上就不授权。
         return withRawConnection { super.commitContent(inputContentInfo, flags, opts) }
     }
@@ -116,11 +136,13 @@ internal class TrackedInputConnection(
         consumer: java.util.function.IntConsumer?,
     ) {
         memory.edited()
+        typed.clear()
         super.performHandwritingGesture(gesture, executor, consumer)
     }
 
     override fun closeConnection() {
         memory.edited()
+        typed.clear()
         super.closeConnection()
     }
 

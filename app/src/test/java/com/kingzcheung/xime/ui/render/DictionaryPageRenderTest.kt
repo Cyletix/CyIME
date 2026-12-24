@@ -180,6 +180,9 @@ class DictionaryPageRenderTest {
         rule.onNodeWithTag("phrase-save-button").assertIsNotEnabled()
         rule.runOnIdle { addToPinyin.value = false }
         rule.onNodeWithTag("phrase-save-button").assertIsEnabled()
+        // A character the dictionary has no reading for must not keep the phrase itself from being saved.
+        rule.runOnIdle { pinyin.value = ""; addToPinyin.value = true }
+        rule.onNodeWithTag("phrase-save-button").assertIsEnabled()
 
         // Non-Hanzi phrases hide the Pinyin switch entirely.
         rule.runOnIdle { word.value = "user@example.com"; addToPinyin.value = true }

@@ -279,7 +279,9 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     // 测评（asr-lexicon-1115）：300 个用户词召回 137→197，对照句字错率 5.97→6.01、无误加，每句多约 25 ms。
     private fun activeXasr(dir: File): Pair<OfflineRecognizer, String> {
         val latest = if (selection.recognitionLanguage == "zh") VoiceWords.forFiles(filesDir) else emptyList()
-        if (finalizer == null || (!xasrBpeEnabled && latest.isNotEmpty() && File(dir, "bpe.model").isFile)) {
+        // 加载时还没有用户词的，有了词重新加载一次；带着词加载过、词表却建不出来的不再试，否则每句话都要重新加载模型。
+        if (finalizer == null || (!xasrBpeEnabled && xasrWordsRef.isNullOrEmpty() && latest.isNotEmpty() &&
+                File(dir, "bpe.model").isFile)) {
             finalizer?.release(); finalizer = null
             finalizer = createXasr(dir)
         } else if (xasrBpeEnabled && latest !== xasrWordsRef) {

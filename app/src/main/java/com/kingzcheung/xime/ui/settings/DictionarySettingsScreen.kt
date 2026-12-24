@@ -410,6 +410,7 @@ internal fun PhraseEditDialog(
                             when {
                                 pinyinLoading && pinyin.isBlank() -> Text("正在按词库自动注音…")
                                 pinyinInvalid -> Text("请填写 $charCount 个字的拼音，音节用空格隔开")
+                                pinyin.isBlank() -> Text("没查到读音：填上才会加入拼音词库，空着只存成短语")
                                 else -> Text("自动按内置词库注音，多音字可直接修改")
                             }
                         },
@@ -430,7 +431,7 @@ internal fun PhraseEditDialog(
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = onConfirm,
-                    enabled = trimmedWord.isNotEmpty() && code.isNotBlank() && (!learnable || !addToPinyin || normalizedPinyin != null),
+                    enabled = trimmedWord.isNotEmpty() && code.isNotBlank() && !pinyinInvalid,
                     modifier = Modifier.testTag("phrase-save-button"),
                 ) { Text("保存") }
             }

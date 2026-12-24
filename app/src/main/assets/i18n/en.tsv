@@ -5732,6 +5732,7 @@ Qwen3-ASR 0.6B · 录音和字幕精修	Qwen3-ASR 0.6B · Refines recordings and
 正在按词库自动注音…	Auto-annotating Pinyin…
 请填写 {0} 个字的拼音，音节用空格隔开	Enter {0} Pinyin syllables separated by spaces
 自动按内置词库注音，多音字可直接修改	Auto-filled from built-in dictionary; edit polyphones as needed
+没查到读音：填上才会加入拼音词库，空着只存成短语	No reading found: fill it in to add to the Pinyin dictionary, or leave blank to save the phrase only
 加入拼音词库	Add to Pinyin dictionary
 已加入拼音词库，全拼、简拼与语音热词均可用	Added to Pinyin dictionary for full Pinyin, initials, and voice hotwords
 已保存「{0}」，全拼、简拼、整句与语音热词均可用	Saved “{0}” for full Pinyin, initials, sentences, and voice hotwords

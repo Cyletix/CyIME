@@ -8444,8 +8444,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // not reappear after a paste, including rejected/internal-editor pastes.
         if (isPaste) dismissPredictionsForPaste()
         val result = commitTextSilently(text, isPaste, caret = caret)
-        // 粘贴进来的（可能是复制的密码、别人的话）不算自己发的上一条消息。
-        if (isPaste) PreviousMessage.clear()
         if (result != TextCommitResult.ACCEPTED_HOST || isPaste || !allowPrediction) return result
         if (isSecretEditor() || editorInputPolicy.directInput) return result
         if (!canPredictAfter(text)) {
@@ -8534,6 +8532,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         val connection = currentInputConnection ?: return TextCommitResult.NO_CONNECTION
         // 正在组合韩语音节时直接上屏符号/表情/粘贴，先定格当前音节避免被 commitText 覆盖。
         if (keyRouter.isHangulComposingSpanActive) keyRouter.finishHangulComposition(finishSpan = true)
+        // 上屏前光标前面哪些字是在这里打的；下面记英文词时用（粘贴的邀请码、密码不记）。
+        val typedBefore = (connection as? TrackedInputConnection)?.typed?.text.orEmpty()
         // 数字后面先上的半角 . ,：接着上屏的不是数字就先改成全角 。，；同一个键再点一次只改不加（11-25）。
         if (isPaste) digitSeparatorGuess.reset()
         else if (digitSeparatorGuess.beforeCommit(connection, delivered, android.os.SystemClock.uptimeMillis()))
@@ -8545,6 +8545,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             else -> connection.commitText(if (isPaste) delivered else withTextLocale(delivered), 1)
         }
         if (!committed) return TextCommitResult.REJECTED
+        // 粘贴进来的（可能是复制的密码、别人的话）不算在这里打的，也不算自己发的上一条消息。
+        if (isPaste) {
+            PreviousMessage.clear()
+            (connection as? TrackedInputConnection)?.typed?.clear()
+        }
         if (inlineComposition.text != null) inlineComposition.ended()
         if (isSensitive || isSecretEditor()) return TextCommitResult.ACCEPTED_HOST
         pluginEvents.onTextCommitted(delivered, isPaste)
@@ -8568,7 +8573,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     !com.kingzcheung.xime.settings.EnglishWordMemory.endsWithWord(it,
                         com.kingzcheung.xime.contacts.ContactSuggestions::isContactWord, memoryDelimiter.length) }
                 ?.let { com.kingzcheung.xime.settings.EnglishWordMemory.rememberTyped(
-                    SchemaManager.getRimeDir(this), it, memoryDelimiter.length) }
+                    SchemaManager.getRimeDir(this), it, memoryDelimiter.length, typed = typedBefore + memoryDelimiter) }
         if (isChineseMode) {
             val before = runCatching { connection.getTextBeforeCursor(25, 0)?.toString() }.getOrNull()
             // 有的宿主（抖音直播间评论框等）上屏后马上问，回的是空串或上屏前的旧文字：拿它当联想上下文就没有联想。

@@ -217,7 +217,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
             applyPhrases()
             applyPlace(null, entry, place)
             if (addToPinyin && WordLookupCore.isPinyinLearnablePhrase(trimmedWord)) {
-                val learned = withContext(Dispatchers.IO) { WordLookup.learnPhrase(context, trimmedWord, pinyinReading) }
+                val learned = learnPhrase(trimmedWord, pinyinReading)
                 _uiState.update {
                     it.copy(importMessage = if (learned) "已保存「$trimmedWord」，全拼、简拼、整句与语音热词均可用"
                         else "已保存短语「$trimmedWord」，但未能写入拼音词库，请检查读音或在「查词」页补充")
@@ -321,7 +321,7 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
             applyPhrases()
             applyPlace(old, entry, place)
             if (addToPinyin && WordLookupCore.isPinyinLearnablePhrase(trimmedWord)) {
-                val learned = withContext(Dispatchers.IO) { WordLookup.learnPhrase(context, trimmedWord, pinyinReading) }
+                val learned = learnPhrase(trimmedWord, pinyinReading)
                 _uiState.update {
                     it.copy(importMessage = if (learned) "已更新「$trimmedWord」并加入拼音词库，全拼、简拼与语音热词均可用"
                         else "已更新短语「$trimmedWord」，但未能写入拼音词库，请检查读音或在「查词」页补充")
@@ -397,7 +397,17 @@ class CustomPhraseViewModel(application: Application) : AndroidViewModel(applica
         ) }
     }
 
+    /** 读音空着（还没注好就点了保存）时在这里补注一次；注不出来只存成短语。 */
+    private suspend fun learnPhrase(word: String, reading: String): Boolean = withContext(Dispatchers.IO) {
+        val known = reading.ifBlank {
+            runCatching { WordLookupCore.readingFromRimeDir(SchemaManager.getRimeDir(context), word) }.getOrDefault("")
+        }
+        known.isNotBlank() && WordLookup.learnPhrase(context, word, known)
+    }
+
     fun setEditWord(word: String) {
+        // 换了词，手改过的读音是上一个词的：重新注音，不然「张三」改成「李四」会存成 zhang san。
+        if (word.trim() != _uiState.value.editWord.trim()) editPinyinManuallyEdited = false
         _uiState.update { it.copy(editWord = word) }
         if (!editPinyinManuallyEdited && _uiState.value.editAddToPinyin) {
             schedulePinyinAnnotation(word)

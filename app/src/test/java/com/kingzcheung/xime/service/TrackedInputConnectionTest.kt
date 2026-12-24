@@ -135,4 +135,51 @@ class TrackedInputConnectionTest {
         typeWord(ic, host, "def")
         assertEquals(reads + 3, host.reads)
     }
+
+    /** 回车记英文词（[com.kingzcheung.xime.settings.EnglishWordMemory.rememberTyped]）的那一步：输入框里的字 + 在这里打过的字。 */
+    private fun remembered(ic: TrackedInputConnection, host: Host): List<String> {
+        val dir = java.nio.file.Files.createTempDirectory("typed").toFile()
+        com.kingzcheung.xime.settings.EnglishWordMemory.rememberTyped(dir, host.truth(64), delimiterLength = 0, typed = ic.typed.text)
+        val file = java.io.File(dir, com.kingzcheung.xime.settings.EnglishWordMemory.FILE_NAME)
+        return (if (file.isFile) file.readLines() else emptyList()).also { dir.deleteRecursively() }
+    }
+
+    @Test fun `words typed here are remembered on Enter, also after fixing a slip`() {
+        val host = Host("别人写的 ")
+        val ic = tracked(host)
+        "CyIMR".forEach { ic.commitText(it.toString(), 1) }
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+        ic.commitText("E", 1)
+        assertEquals(listOf("CyIME"), remembered(ic, host))
+    }
+
+    @Test fun `pasted text and text already in the box are not remembered`() {
+        // 粘贴的邀请码、密码：上屏以后从头算（XimeInputMethodService.commitTextSilently）。
+        val pasted = Host()
+        val ic = tracked(pasted)
+        ic.commitText("xKfQzTw", 1)
+        ic.typed.clear()
+        assertEquals(emptyList<String>(), remembered(ic, pasted))
+        // 粘贴的后面接着打几个字，整个词仍不是在这里打的。
+        ic.commitText("Ab", 1)
+        assertEquals(emptyList<String>(), remembered(ic, pasted))
+        // 本来就在输入框里的、点到那个词后面的。
+        val other = Host("McKinley")
+        assertEquals(emptyList<String>(), remembered(tracked(other), other))
+        val moved = Host("aBcD ")
+        val typing = tracked(moved)
+        typing.commitText("iPhone", 1)
+        typing.setSelection(4, 4)
+        assertEquals(emptyList<String>(), remembered(typing, moved))
+    }
+
+    @Test fun `nothing typed in incognito is kept`() {
+        val host = Host()
+        val ic = tracked(host)
+        com.kingzcheung.xime.settings.IncognitoState.manual = true
+        try { ic.commitText("CyIME", 1) } finally { com.kingzcheung.xime.settings.IncognitoState.manual = false }
+        assertEquals("", ic.typed.text)
+        assertEquals(emptyList<String>(), remembered(ic, host))
+    }
 }

@@ -157,22 +157,32 @@ object EnglishWordMemory {
      * (Abc1 -> Abc12, [rememberWithDigits]); a space, mark, or Enter ends the word before it, which is remembered when
      * it has digits or a capital after its first letter (iPhone, CyIME, GPT4). Plain words (hello, The) are not: those
      * are dictionary words or a capital at the start of a sentence.
+     *
+     * [typed] is what this keyboard typed right before the caret, the boundary included ([before] by default): text that
+     * was pasted (an invite code, a copied password) or written by someone else is not a word the user typed, so the
+     * whole token has to be in it.
      */
     @Synchronized
-    fun rememberTyped(rimeDir: File, before: String, delimiterLength: Int = 1) {
+    fun rememberTyped(rimeDir: File, before: String, delimiterLength: Int = 1, typed: String = before) {
         if (delimiterLength < 0 || before.length < delimiterLength) return
         if (delimiterLength > 0) {
             val tail = before.substring(before.length - delimiterLength)
             if (tail.any { it.isLetter() }) return
             if (tail.all { it in '0'..'9' }) {
-                wordWithDigits(before)?.let { (word, digits) -> rememberWithDigits(rimeDir, word, digits) }
+                wordWithDigits(before)?.takeIf { (word, digits) -> typedHere(typed, word + digits) }
+                    ?.let { (word, digits) -> rememberWithDigits(rimeDir, word, digits) }
                 return
             }
         }
         val head = if (delimiterLength == 0) before else before.dropLast(delimiterLength)
         val token = TYPED.find(head)?.value ?: return
-        if (isShaped(token)) remember(rimeDir, token)
+        if (isShaped(token) && typedHere(typed, token + before.takeLast(delimiterLength))) remember(rimeDir, token)
     }
+
+    /** [typed] ends with the whole [token], not with a longer word that happens to end the same way. */
+    private fun typedHere(typed: String, token: String): Boolean =
+        typed.endsWith(token) && typed.getOrNull(typed.length - token.length - 1)
+            ?.let { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' } != true
 
     /** A word, maybe with digits, right at the end: not glued to more letters or digits in front. */
     private val TYPED = Regex("(?<![A-Za-z0-9])[A-Za-z]{2,40}[0-9]{0,12}$")
