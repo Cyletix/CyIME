@@ -1,6 +1,6 @@
 {
  "learn": 1000,
- "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "shards": 6,
  "sets": [
   {
@@ -58,10 +58,10 @@
    }
   },
   {
-   "tag": "diffown",
+   "tag": "diff",
    "ref": "HEAD",
    "env": {
-    "CYIME_SECOND_LEARNED": "5"
+    "CYIME_SECOND_LEARNED": "3"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -69,10 +69,10 @@
    }
   },
   {
-   "tag": "diffhandown",
+   "tag": "diffown",
    "ref": "HEAD",
    "env": {
-    "CYIME_SECOND_LEARNED": "6"
+    "CYIME_SECOND_LEARNED": "5"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -87,19 +87,19 @@
   ],
   [
    "old",
-   "diffown"
+   "diff"
   ],
   [
    "old",
-   "diffhandown"
-  ],
-  [
-   "off",
    "diffown"
   ],
   [
    "off",
-   "diffhandown"
+   "diff"
+  ],
+  [
+   "off",
+   "diffown"
   ]
  ]
 }

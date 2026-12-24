@@ -3,12 +3,17 @@
 #ifndef CYIME_T9_SENTENCE_RESCORE_H_
 #define CYIME_T9_SENTENCE_RESCORE_H_
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <limits>
 
 #include <rime/common.h>
+#include <rime/dict/vocabulary.h>
 #include <rime/gear/poet.h>
 
 #include <learned_context.h>
+#include <t9_sentence_scorer.h>
 
 #include "t9_script_query.h"
 
@@ -45,6 +50,57 @@ inline void T9AddLearnedCharacters(const cyime::LearnedContext* learned, const s
   if (!learned || learned->empty() || scores->size() != texts.size()) return;
   for (size_t i = 0; i < texts.size(); ++i)
     (*scores)[i] += T9LearnedCharactersShare() * learned->CharacterGain(before, texts[i]);
+}
+
+// What keeps the second model (T9ChooseWithSecond) from undoing what the user taught, where a pause chooses among
+// whole sentences (nine keys: t9_joint_decoder.cc; the letter layouts: t9_sentence_rescore.cc). `gains`, `win`: as
+// T9ChooseWithSecond takes them; `components(j)`: the words of `texts[j]`. Sets `learned` and takes out of `gains` what
+// the second model must not choose. Host comparisons: CYIME_SECOND_LEARNED
+//   0  a sentence with any word the user dictionary has (committed, or with evidence) is not read again at all;
+//   1  the same, only words picked by hand (choices of 0.5 or more: one pick, or five taken as they stood);
+//   2  nothing kept;
+//   3  as 0, only a word that not all of the sentences read again have (what they differ by);
+//   4  as 1, the same;
+//   5, 6  as 3, 4, and not a sentence the user's characters (learned_characters.h) put behind today's choice by more
+//         than kT9SecondLearnedEdge.
+constexpr int kT9SecondLearned = 0;
+constexpr double kT9SecondLearnedEdge = 0.5;
+inline int T9SecondLearnedMode() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const int mode = [] { const char* v = std::getenv("CYIME_SECOND_LEARNED"); return v ? std::atoi(v) : kT9SecondLearned; }();
+  return mode;
+#else
+  return kT9SecondLearned;
+#endif
+}
+inline bool T9SecondKeepsWord(const DictEntry& word, int mode) {
+  if (mode == 2) return false;
+  if (mode == 1 || mode == 4 || mode == 6) return word.choices >= 0.5;
+  return word.commit_count > 0 || word.evidence > 0;
+}
+template <class Components>
+void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const string& before, const vector<string>& texts,
+                             double weight, size_t win, Components components, vector<double>* gains, vector<char>* learned) {
+  const int mode = T9SecondLearnedMode();
+  if (mode < 3) {
+    for (size_t j = 0; j < texts.size(); ++j)
+      for (const auto& word : components(j))
+        if (T9SecondKeepsWord(word, mode)) (*learned)[j] = 1;
+    return;
+  }
+  if (mode >= 5 && learned_context && !learned_context->empty() && win < texts.size()) {
+    const auto own = [&](size_t j) { return weight * T9LearnedCharactersShare() * learned_context->CharacterGain(before, texts[j]); };
+    const double first = own(win);
+    for (size_t j = 0; j < texts.size(); ++j)
+      if (j != win && std::isfinite((*gains)[j]) && own(j) < first - kT9SecondLearnedEdge)
+        (*gains)[j] = std::numeric_limits<double>::quiet_NaN();
+  }
+  const auto near = T9SecondNear(*gains, win);
+  for (const size_t j : near)
+    for (const auto& word : components(j))
+      if (T9SecondKeepsWord(word, mode) &&
+          std::any_of(near.begin(), near.end(), [&](size_t k) { return texts[k].find(word.text) == string::npos; }))
+        (*learned)[j] = 1;
 }
 
 // Leaves one sentence in `sentences`: the word model's choice among Rime's n-best made without
