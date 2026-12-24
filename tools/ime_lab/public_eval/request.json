@@ -58,10 +58,10 @@
    }
   },
   {
-   "tag": "hand",
+   "tag": "diff",
    "ref": "HEAD",
    "env": {
-    "CYIME_SECOND_LEARNED": "1"
+    "CYIME_SECOND_LEARNED": "3"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -69,10 +69,10 @@
    }
   },
   {
-   "tag": "none",
+   "tag": "diffhand",
    "ref": "HEAD",
    "env": {
-    "CYIME_SECOND_LEARNED": "2"
+    "CYIME_SECOND_LEARNED": "4"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -87,15 +87,19 @@
   ],
   [
    "old",
-   "hand"
+   "diff"
   ],
   [
    "old",
-   "none"
+   "diffhand"
   ],
   [
    "off",
-   "hand"
+   "diff"
+  ],
+  [
+   "off",
+   "diffhand"
   ]
  ]
 }

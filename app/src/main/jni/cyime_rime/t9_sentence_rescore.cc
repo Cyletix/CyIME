@@ -31,7 +31,7 @@ namespace rime {
 namespace {
 // Which words keep the second model out of a sentence (T9ChooseWithSecond's `learned`). Host comparisons:
 // CYIME_SECOND_LEARNED 0 (any word the user dictionary has: committed or with evidence), 1 (picked by hand: choices of
-// kByHand or more), 2 (none).
+// kByHand or more), 2 (none), 3 (as 0, only a word that not all of the sentences read again have), 4 (as 1, the same).
 int SecondLearnedMode() {
 #if defined(CYIME_T9_WORK_COUNTERS)
   static const int v = [] { const char* e = std::getenv("CYIME_SECOND_LEARNED"); return e ? std::atoi(e) : 0; }();
@@ -42,9 +42,9 @@ int SecondLearnedMode() {
 }
 bool SecondSkipsFor(const DictEntry& word) {
   switch (SecondLearnedMode()) {
-    case 1: return word.choices >= 0.5;
+    case 1: case 4: return word.choices >= 0.5;
     case 2: return false;
-    default: return word.commit_count > 0 || word.evidence > 0;
+    default: return word.commit_count > 0 || word.evidence > 0;  // 0, 3
   }
 }
 
@@ -1032,10 +1032,19 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               vector<char> learned(cands.size(), 0);
               gains[0] = kv_opts->margin;
               for (size_t j = 0; j < cands.size(); ++j) {
-                for (const auto& word : cands[j].sent->components())
-                  if (SecondSkipsFor(word)) learned[j] = 1;
+                if (SecondLearnedMode() < 3)
+                  for (const auto& word : cands[j].sent->components())
+                    if (SecondSkipsFor(word)) learned[j] = 1;
                 if (j && std::isfinite(neural[j]) && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram))
                   gains[j] = (cands[j].eng_score - cands[0].eng_score) + kv_opts->weight * (neural[j] - neural[0]);
+              }
+              if (SecondLearnedMode() >= 3) {
+                // Only a learned word the sentences read again do not all have: one they share is not what they differ by.
+                const auto near = T9SecondNear(gains, win);
+                for (const size_t j : near)
+                  for (const auto& word : cands[j].sent->components())
+                    if (SecondSkipsFor(word) && std::any_of(near.begin(), near.end(), [&](size_t k) {
+                          return texts[k].find(word.text) == string::npos; })) learned[j] = 1;
               }
               const size_t second = T9ChooseWithSecond(kv_opts->model, kv_ctx, texts, gains, learned, win);
               // A sentence the second model puts first takes the first place as one today's choice puts there does.
