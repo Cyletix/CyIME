@@ -1,0 +1,34 @@
+# 停一下挑整句时再问一个公开的语言模型，能多对几句：离线比较，做法见 tools/ime_lab/second_opinion/models.py。只用公开语料。
+name: Second Opinion
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: ['claude/autodev-twoscorers*']
+    paths: ['tools/ime_lab/second_opinion/models.txt']
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      models: ${{ steps.plan.outputs.models }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        run: python3 -c "import json; print('models=' + json.dumps([l.strip() for l in open('tools/ime_lab/second_opinion/models.txt') if l.strip() and not l.startswith('#')]))" >> "$GITHUB_OUTPUT"
+  score:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        model: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q 'transformers<5' numpy
+      - name: score
+        run: cd tools/ime_lab/second_opinion && python3 models.py pool-9.json.xz,pool-14.json.xz,pool-26.json.xz ${{ matrix.model }}

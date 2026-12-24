@@ -1,0 +1,98 @@
+"""What another language model would add to the choice of the pause: a second opinion between the best few sentences.
+
+    python3 models.py POOL.json.xz[,...] MODEL [ar] [--drop N]
+
+The pools come from pack.py (today's choice and its scores). MODEL: a masked language model of Hugging Face (every character
+masked in turn, the sum of ln P: pseudo log likelihood) or, with `ar`, a left-to-right one. Asked only where a second
+sentence is within SPAN of the best, about the best MOST. gain = today's score + share * this model's.
+Prints for every share: sentences right first, how many turned right and wrong, on each keyboard and all together.
+"""
+import json
+import lzma
+import sys
+import time
+from collections import defaultdict
+
+import torch
+from transformers import AutoModelForCausalLM, AutoModelForMaskedLM, BertTokenizerFast
+
+MOST, SPAN = 4, 6.0
+SHARES = (0.1, 0.15, 0.2, 0.25, 0.35, 0.5, 0.75, 1.0)
+
+
+def main():
+    paths, name = sys.argv[1].split(","), sys.argv[2]
+    ar = "ar" in sys.argv[3:]
+    boards = {}
+    for path in paths:
+        boards.update(json.load(lzma.open(path, "rt", encoding="utf-8")))
+    torch.set_num_threads(4)
+    tokenizer = BertTokenizerFast.from_pretrained(name)
+    model = (AutoModelForCausalLM if ar else AutoModelForMaskedLM).from_pretrained(name).eval()
+    size = sum(p.numel() for p in model.parameters()) / 1e6
+    vocabulary = tokenizer.get_vocab()
+    unknown, mask, start, end = (vocabulary[t] for t in ("[UNK]", "[MASK]", "[CLS]", "[SEP]"))
+
+    def near(rows):
+        return [r for r in rows[:MOST] if r[1] >= rows[0][1] - SPAN]
+
+    texts = sorted({r[0] for rows in boards.values() for c in rows if len(near(c[2])) > 1 for r in near(c[2])}, key=len)
+    score, passes, began = {}, 0, time.time()
+    with torch.inference_mode():
+        for at in range(0, len(texts), 24):
+            batch, rows, where, target = texts[at:at + 24], [], [], []
+            longest = max(map(len, batch)) + 2
+            for t in batch:
+                ids = [start] + [vocabulary.get(c, unknown) for c in t] + [end]
+                pad = [0] * (longest - len(ids))
+                if ar:
+                    rows.append(ids + pad)
+                    continue
+                for i in range(1, len(t) + 1):
+                    rows.append(ids[:i] + [mask] + ids[i + 1:] + pad)
+                    where.append(i)
+                    target.append(ids[i])
+            x = torch.tensor(rows)
+            attention = torch.zeros_like(x)
+            line = 0
+            for t in batch:
+                for _ in range(1 if ar else len(t)):
+                    attention[line, :len(t) + 2] = 1
+                    line += 1
+            if ar:
+                logits = model(input_ids=x, attention_mask=attention).logits.log_softmax(-1)
+                for b, t in enumerate(batch):
+                    # The end of the sentence counts: [SEP] after the last character.
+                    score[t] = sum(float(logits[b, i, rows[b][i + 1]]) for i in range(len(t) + 1))
+                passes += len(batch)
+                continue
+            head = model
+            hidden = head.base_model(input_ids=x, attention_mask=attention)[0]
+            picked = hidden[torch.arange(len(rows)), torch.tensor(where)]
+            logits = (head.cls(picked) if hasattr(head, "cls") else head.lm_head(picked)).log_softmax(-1)
+            values = logits[torch.arange(len(rows)), torch.tensor(target)].tolist()
+            passes += len(rows)
+            line = 0
+            for t in batch:
+                score[t] = sum(values[line:line + len(t)])
+                line += len(t)
+    took = time.time() - began
+    print(f"### {name}{' (ar)' if ar else ''}: {size:.1f} M parameters, {len(texts)} sentences, {passes} passes, {took:.0f} s")
+    for share in (0.0,) + SHARES:
+        line, total, better, worse, parts = [], 0, 0, 0, defaultdict(int)
+        for board, rows in boards.items():
+            right = up = down = 0
+            for case, want, some in rows:
+                pool = near(some)
+                first = max(pool, key=lambda r: r[1] + share * score[r[0]])[0] if len(pool) > 1 and share else some[0][0]
+                was, now = some[0][0] == want, first == want
+                right += now
+                up += now and not was
+                down += was and not now
+                parts[case.split(":")[0]] += now - was
+            line.append(f"{board} {right} (+{up} -{down})")
+            total, better, worse = total + right, better + up, worse + down
+        print(f"{share:4.2f}  {total}  +{better} -{worse}  |  " + "  ".join(line) + "  |  " + " ".join(f"{k}{v:+d}" for k, v in parts.items()))
+
+
+main()
