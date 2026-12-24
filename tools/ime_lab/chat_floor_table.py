@@ -16,7 +16,11 @@
   4. 单独打一个两字词时的先后（2026-12-24）：同一串键上，聊天里明显更常说的两字词（至少 1.5 倍）还排在后面的，权重提到
      1.76 × 原权重^0.4 × n^0.6（多半是六成看聊天、四成看书面），够不着就不动。前三条先做完，这一条只在它们的结果上加，不改它们。
      只有提了能越过别人（九键或 14 键）才提。书面里常用得多的（jieba 词频三倍以上：小组、建立、概括）不让，除非聊天里
-     差八倍以上。人名、专名不提；难听的、出人命的不主动换到第一个。
+     差八倍以上；不让的，提到它的三成为止（九键上权重差不到 2.7 倍的由词组模型定先后）。人名、专名不提；难听的、出人命的不主动换到第一个。
+
+  5. 词典里没有、常常整条单独发出去的两字说法（生快、好赞、为毛、哦豁；数字后面的 年了、岁的）：九键两个音节只出词典里的词，
+     不补就整个打不出来。照第 3 条补，最多 3000。同音词更常说的（多半是错别字）、人名、作者删掉的词不补；
+     九键本来就拼得出来排第一的（天了、个赞、得瑟、起的）不补，补进词典反而靠后。
 
 不越过更常说的：同一串九键数字、字数相同的词里，谁的 n 不比它小，就排在谁后面。三个字以上的词在 14 键、26 键上还常打首字母，
 首字母在 14 键上按同样几个键的也这样比（不然 起来时 会被 浅蓝色、快去吧 被 狂犬病 顶掉）。
@@ -57,7 +61,8 @@ FIRST_ALREADY = set("真哒 出吗 怕啊 转啊".split())  # nine keys already 
 BLEND, GAP, MIN_FORMAL, FORMAL_BASE = 0.6, 3, 1e-7, 5000
 CHAT, LEVEL, MIN_CHAT = 0.6, 1.76, 2e-6  # LEVEL: the median of now / (weight^0.4 × n^0.6) over the common two-character words
 CLEARLY, WRITTEN, SPOKEN_ANYWAY = 1.5, 3, 8
-NOT_FIRST = re.compile("约炮|裤裆|黑鬼|[拉狗]屎|尸体|俘虏|囚犯|沙雕|诈骗")  # rule 4 only
+BEHIND = 0.3  # nine keys let the word model order words whose weights are within e (whole_word_weight_margin)
+NOT_FIRST = re.compile("几把|撒尿|毒品|擦边|投敌|腐女|快滚|滚出|狗贼|约炮|裤裆|黑鬼|[拉狗]屎|尸体|俘虏|囚犯|沙雕|诈骗")  # rule 4 only
 SCALE = 1.08  # 聊天次数正常的 3 万个两字词，现在的权重和 原^0.7 × n^0.3 之比的中位数
 VULGAR = re.compile("[屄肏屌艹婊]|[傻煞牛装苦撕逗懵二沙]逼|逼[逼叨]|[我日]操|操[你他她它蛋逼]|[卧握我]草|[卧握]槽|煞笔|傻比|沙比|尼玛|妈的|鸡巴|狗日|贱人|去死|撒币|[乳胸臀]|屁股|阴[茎道部唇]|处女|性[交爱欲奴]|做爱|裸体|强奸|卖淫|嫖|色情|淫"
                     "|[轮鸡通]奸|贱[货人种]|[下犯]贱|妓|智障|白痴|脑残|基佬|鬼子|裸[体照]|赤裸|全裸|毒龙|自杀|自残|跳楼|割腕|上吊")
@@ -206,6 +211,21 @@ def floors(original, current, usage, is_word, added=()):
     return result
 
 
+SAYINGS = """年了 nian le|生快 sheng kuai|年的 nian de|好赞 hao zan|换吗 huan ma|赞我 zan wo|晚好 wan hao
+为毛 wei mao|破音 po yin|孩纸 hai zhi|已赞 yi zan|啊呸 a pei|啊哦 a o|哦豁 o huo|秒赞 miao zan|岁的 sui de
+天呢 tian ne|好牛 hao niu|哦吼 o hou|分的 fen de|债见 zhai jian|哦对 o dui|号去 hao qu|哇偶 wa ou|我快 wo kuai|年啊 nian a|哟呵 yo he
+哟喂 yo wei|互赞 hu zan|欧耶 ou ye|真滴 zhen di|丑拒 chou ju|必过 bi guo|求图 qiu tu|你帅 ni shuai
+我丢 wo diu|求送 qiu song|诶我 ei wo|我帅 wo shuai|噗嗤 pu chi|借楼 jie lou|你瘦 ni shou|别介 bie jie
+一哈 yi ha|必火 bi huo|求回 qiu hui|更了 geng le|人了 ren le|哦天 o tian|混球 hun qiu|么事 me shi|寸的 cun de|米有 mi you|赞你 zan ni
+忧桑 you sang|开森 kai sen|你丑 ni chou|度的 du de|哇啊 wa a|你出 ni chu|考的 kao de|好暖 hao nuan"""
+
+
+def sayings(texts, usage):
+    """Rule 5: SAYINGS was chosen from the two-character whole messages the word model gives P >= 4e-6 (say_list.py)."""
+    rows = (row.split(" ", 1) for line in SAYINGS.split("\n") for row in line.split("|"))
+    return {(text, code): usage.of(text) for text, code in rows if text not in texts}
+
+
 def clearer(original, current, usage, is_word, books, is_name):
     """Rule 4: {(text, code): weight}. current: the built weights with the first three rules' raises."""
     total, whole, same_keys = sum(original.values()), collections.Counter(), collections.defaultdict(list)
@@ -231,7 +251,9 @@ def clearer(original, current, usage, is_word, books, is_name):
         for rival in rivals:
             far = SPOKEN_ANYWAY if books(rival[0]) + 5 > WRITTEN * (books(text) + 5) else CLEARLY
             if new[rival] >= now and chat[key] < far * chat[rival]:
-                goal = min(goal, new[rival] - 1)
+                goal = min(goal, int(BEHIND * new[rival]))
+            elif new[rival] < now and chat[key] < chat[rival]:  # 主唱, said more than the heavier 主场: do not pull further away
+                goal = min(goal, int(new[rival] / (BEHIND * 1.3)))
         if goal > max(1.3 * now, 50) and any(now <= new[rival] < goal for rival in rivals):
             new[key] = goal
     return {key: weight for key, weight in new.items() if weight != current[key]}
@@ -261,6 +283,7 @@ def main():
     jieba.posseg.initialize()
     usage = Usage(model)
     added = spoken(characters, texts, usage, lambda c: jieba.posseg.dt.word_tag_tab.get(c, "-"))
+    added.update(sayings(texts, usage))
     result = floors(original, current, usage, lambda text: jieba.dt.FREQ.get(text, 0) > 0, added)
     tags = jieba.posseg.dt.word_tag_tab
     first = {key: max(weight, result.get(key, 0)) for key, weight in current.items()}

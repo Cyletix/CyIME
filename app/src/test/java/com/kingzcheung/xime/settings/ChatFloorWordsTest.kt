@@ -73,6 +73,9 @@ class ChatFloorWordsTest {
     @Test fun `a character and a particle can be typed as one`() {
         for ((text, code) in listOf("没啊" to "mei a", "对哇" to "dui wa", "妈耶" to "ma ye", "早呀" to "zao ya", "赞啊" to "zan a", "哎呦" to "ai you"))
             assertTrue(text, weight(text, code) >= 500)
+        // 词典里没有、常整条单独发出去的两字说法（2026-12-24）。
+        for ((text, code) in listOf("生快" to "sheng kuai", "好赞" to "hao zan", "为毛" to "wei mao", "哦豁" to "o huo", "年了" to "nian le"))
+            assertTrue(text, weight(text, code) in 500..3000)
         // 不抢更常说的。
         assertTrue(weight("对哇", "dui wa") < weight("对吗", "dui ma"))
     }
