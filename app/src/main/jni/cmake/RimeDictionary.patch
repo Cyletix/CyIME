@@ -4022,6 +4022,60 @@ index 9da80fa..cba0e7d 100644
    StartSession();
    CommitEntry commit_entry(this);
    for (auto& seg : ctx->composition()) {
+diff --git a/src/rime/gear/opencc.cc b/src/rime/gear/opencc.cc
+index 4b088ed..4622691 100644
+--- a/src/rime/gear/opencc.cc
++++ b/src/rime/gear/opencc.cc
+@@ -3,6 +3,7 @@
+ // Distributed under the BSD License
+ //
+ #include <sstream>
++#include <utf8.h>
+ #include <rime/common.h>
+ #include <rime/gear/opencc.h>
+ #include <opencc/Config.hpp>  // Place OpenCC #includes here to avoid VS2015 compilation errors
+@@ -14,6 +15,14 @@
+ 
+ namespace rime {
+ 
++// CyIME: OpenCC throws on bytes that are not UTF-8 (a word learned or imported
++// in GBK, half a character) and nothing between a key press and the menu
++// catches it, so the keyboard's process ended. Such text has no other form: it
++// is shown as it is, and can be deleted.
++static bool IsConvertible(const string& text) {
++  return utf8::is_valid(text.begin(), text.end());
++}
++
+ Opencc::Opencc(const path& config_path)
+     : initialized_(false), config_path_(config_path) {}
+ 
+@@ -35,6 +44,8 @@ void Opencc::Initialize() {
+ }
+ 
+ bool Opencc::ConvertWord(const string& text, vector<string>* forms) {
++  if (!IsConvertible(text))
++    return false;
+   Initialize();
+   if (converter_ == nullptr) {
+     return false;
+@@ -100,6 +111,8 @@ bool Opencc::ConvertWord(const string& text, vector<string>* forms) {
+ }
+ 
+ bool Opencc::RandomConvertText(const string& text, string* simplified) {
++  if (!IsConvertible(text))
++    return false;
+   Initialize();
+   if (dict_ == nullptr)
+     return false;
+@@ -133,6 +146,8 @@ bool Opencc::RandomConvertText(const string& text, string* simplified) {
+ }
+ 
+ bool Opencc::ConvertText(const string& text, string* simplified) {
++  if (!IsConvertible(text))
++    return false;
+   Initialize();
+   if (converter_ == nullptr)
+     return false;
 diff --git a/src/rime/gear/poet.cc b/src/rime/gear/poet.cc
 index dc647cd..c340420 100644
 --- a/src/rime/gear/poet.cc
