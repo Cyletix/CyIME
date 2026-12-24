@@ -1,57 +1,72 @@
 {
- "learn": 1000,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
- "shards": 5,
- "sets": [
-  {
-   "cases": "stream-cases.tsv",
-   "half": "kd-film",
-   "also": "cases.tsv:final:600"
-  },
-  {
-   "cases": "stream-cases.tsv",
-   "half": "kd-music",
-   "also": "cases.tsv:final:600"
-  },
-  {
-   "cases": "cases.tsv",
-   "half": "tune",
-   "also": "stream-cases.tsv:kd-film:600"
-  },
-  {
-   "cases": "stream-cases.tsv",
-   "half": "review",
-   "also": "stream-cases.tsv:kd-music:600,cases.tsv:final:400"
-  },
-  {
-   "cases": "stream-cases.tsv",
-   "half": "shop",
-   "also": "stream-cases.tsv:kd-travel:600"
-  }
- ],
+ "half": "final",
+ "every": 2,
+ "shards": 8,
+ "list": 8,
+ "cases": "dialog-cases.tsv",
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "models_run": 51525630544,
  "runs": [
   {
-   "tag": "old",
+   "tag": "base",
    "ref": "HEAD",
-   "env": {
-    "CYIME_LEARNED_CHARACTERS": "0"
+   "java": {
+    "context.pick": "2",
+    "context.last": "48"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "new",
+   "tag": "c2",
    "ref": "HEAD",
+   "java": {
+    "context.pick": "2",
+    "context.last": "48"
+   },
    "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+    "t9_rerank.onnx": "t9_rerank-c2.onnx"
+   }
+  },
+  {
+   "tag": "c2n",
+   "ref": "HEAD",
+   "java": {
+    "context.pick": "2",
+    "context.last": "48"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-c2n.onnx"
+   }
+  },
+  {
+   "tag": "c2-s1",
+   "ref": "HEAD",
+   "java": {
+    "context.pick": "2",
+    "context.last": "48"
+   },
+   "env": {
+    "CYIME_CONTEXT_SHARE": "1"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-c2.onnx"
+   }
+  },
+  {
+   "tag": "c2n-s1",
+   "ref": "HEAD",
+   "java": {
+    "context.pick": "2",
+    "context.last": "48"
+   },
+   "env": {
+    "CYIME_CONTEXT_SHARE": "1"
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-c2n.onnx"
    }
   }
- ],
- "pairs": [
-  [
-   "old",
-   "new"
-  ]
  ]
 }
