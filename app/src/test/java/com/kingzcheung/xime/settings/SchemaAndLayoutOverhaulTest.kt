@@ -125,13 +125,17 @@ class SchemaAndLayoutOverhaulTest {
         assertFalse(wubiDb.canDelete)
         assertEquals(RimeFileCategory.USER_DATA_PROTECTED, wubiDb.category)
 
-        // 3. 编译目录与二进制产物默认隐藏且禁止删除
+        // 3. 编译目录与二进制产物默认隐藏且禁止删除；用户导入的 .gram 语法模型可见且可删（#1249）
         val buildMeta = RimeFileCatalog.classify("build", isDirectory = true, index = index)
         assertTrue(buildMeta.hiddenByDefault)
         assertFalse(buildMeta.canDelete)
         val binMeta = RimeFileCatalog.classify("build/rime_ice.table.bin", isDirectory = false, index = index)
         assertTrue(binMeta.hiddenByDefault)
         assertFalse(binMeta.canDelete)
+        val gramMeta = RimeFileCatalog.classify("wanxiang-lts-zh-hans.gram", isDirectory = false, index = index)
+        assertFalse(gramMeta.hiddenByDefault)
+        assertTrue(gramMeta.canDelete)
+        assertEquals(RimeFileCategory.USER_CONFIG, gramMeta.category)
 
         // 4. 内部依赖方案默认隐藏且禁止删除
         val strokeCellsMeta = RimeFileCatalog.classify("stroke_cells.schema.yaml", isDirectory = false, index = index)

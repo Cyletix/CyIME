@@ -433,6 +433,7 @@ object RimeConfigHelper {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         com.kingzcheung.xime.settings.RimeSwitcherHotkeys.invalidateCache()
         prefs.edit().putLong(DEPLOYMENT_REVISION, prefs.getLong(DEPLOYMENT_REVISION, 0L) + 1L).apply()
+        com.kingzcheung.xime.service.VoiceUserWords.refreshAsync(context)
         true
     }
 
@@ -921,6 +922,10 @@ object RimeConfigHelper {
             shared.update(it.name.toByteArray())
             fileUpdateDigest(shared, it)
         }
+        // 导入的语法模型（.gram，如万象 wanxiang-lts-zh-hans.gram）变更须失效部署哈希与冷启快路径（#1249）。
+        rimeDir.listFiles()?.filter { it.isFile && it.name.endsWith(".gram", ignoreCase = true) }?.sortedBy { it.name }?.forEach {
+            shared.update("gram:${it.name}:${it.length()}:${it.lastModified()}".toByteArray())
+        }
         rimeDir.walkTopDown().onEnter { it == rimeDir || it.name !in setOf("build", "market") }
             .filter { it.isFile && it.parentFile != rimeDir && it.name.endsWith(".dict.yaml") }
             .sortedBy { it.relativeTo(rimeDir).path }.forEach {
@@ -1067,6 +1072,12 @@ object RimeConfigHelper {
             ?.forEach { dictFile ->
                 digest.update(dictFile.name.toByteArray())
                 fileUpdateDigest(digest, dictFile)
+            }
+        rimeDir.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".gram", ignoreCase = true) }
+            ?.sortedBy { it.name }
+            ?.forEach { gramFile ->
+                digest.update("gram:${gramFile.name}:${gramFile.length()}:${gramFile.lastModified()}".toByteArray())
             }
 
         rimeDir.walkTopDown().onEnter { it == rimeDir || it.name !in setOf("build", "market") }

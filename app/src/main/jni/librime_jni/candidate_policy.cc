@@ -31,6 +31,7 @@
 #include <learned_context.h>
 #include <learned_evidence.h>
 #include <menu_likelihood.h>
+#include <exact_letter_mask.h>
 #include <rime/gear/memory.h>
 #include <rime/gear/translator_commons.h>
 #include <rime/language.h>
@@ -460,7 +461,8 @@ class PolicyTranslation : public Translation {
                     Dictionary* omission_dict = nullptr,
                     const std::function<bool(const an<Candidate>&, const an<Candidate>&)>& completion_leads = nullptr,
                     bool deep_mixed = false, bool common_english_only = false,
-                    const PhraseContext& context = {})
+                    const PhraseContext& context = {},
+                    const std::string& exact_lookup = {})
       : source_(source), end_(input.size()), drop_corrections_(drop_corrections),
         merged_corrections_(merged_corrections), common_english_only_(common_english_only),
         reading_chosen_(context.reading_chosen) {
@@ -1129,7 +1131,7 @@ class PolicyTranslation : public Translation {
     }
     K14EnglishNotFirst();
     KeepSeen(context.seen);
-    if (particles) particles->Promote(input, particle_start, head_, hidden, seen_);
+    if (particles) particles->Promote(input, particle_start, head_, hidden, seen_, exact_lookup);
     Advance();
   }
   bool Next() override { current_.reset(); Advance(); return !exhausted(); }
@@ -1854,6 +1856,8 @@ class CandidatePolicy : public Filter {
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
     context.reading_chosen = cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
+    const auto exact_prop = engine_->context()->get_property(cyime::exact_letter::kProperty);
+    const std::string exact_lookup(cyime::exact_letter::Lookup(exact_prop, input));
     return New<PolicyTranslation>(source, input, numeric, omission,
                                   edits, idle && numeric ? pending_digit_edit : nullptr,
                                   whole || tail ? &particles_ : nullptr, tail ? comp.back().start : 0, short_letters,
@@ -1862,7 +1866,7 @@ class CandidatePolicy : public Filter {
                                   completion_leads, mixed_table_ && whole,
                                   // 中英混输 off: only English and mixed words common in Chinese text (UncommonEnglish).
                                   !english_weights.empty() && !engine_->context()->get_option("cyime_mixed_input"),
-                                  context);
+                                  context, exact_lookup);
   }
   static bool WordsAfterMark() {
 #if defined(CYIME_T9_WORK_COUNTERS)

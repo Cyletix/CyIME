@@ -203,13 +203,15 @@ fun KeyboardLayout(
         remember(candidateState) { { typingWord(candidateState.value.pendingEnglishText) } } else null
     // 双拼键位提示（默认关）：双拼字母键盘每个键写出 zh/ch/sh 和韵母，和双拼方案页的键位图一样。设置写的是「用双拼时，按键上
     // 显示声母和韵母」，以前 14 键和自建合并键布局不显示；现在合并键把两个字母的提示接起来写（[forKey]），字小了自动缩、分两行。
+    // 14 键或无分号键的自建合并键布局上，微软等用分号表示 ing 的方案把分号并到 L 键（#1259），键位提示同步显示在 L 键上。
+    val semicolonMergedToL = fourteenKey || (letterLayout?.mergedGroups?.isNotEmpty() == true && !letterLayout.hasSemicolon())
     val dpKeyHints = if (doublePinyin && !isAsciiMode &&
-        LocalKeyboardInputPreferences.current.doublePinyinKeyHints) remember(uiState.currentSchemaId, cfgVer, fourteenKey, letterLayout) {
+        LocalKeyboardInputPreferences.current.doublePinyinKeyHints) remember(uiState.currentSchemaId, cfgVer, semicolonMergedToL) {
         com.kingzcheung.xime.settings.DoublePinyinSchemes.find(uiState.currentSchemaId)?.let { scheme ->
             // 自带键盘的双拼（乱序十七）键帽已经写着声母（Zh、HP），提示只写韵母，不在角上再写一遍 zh。
-            doublePinyinKeyHints(scheme).let { hints -> if (scheme.ownLayout == null) hints else hints.mapValues { it.value.copy(initial = null) } }
-                // 14 键、自建合并键布局没有分号键，微软双拼的 ing 在 L 键上打，提示也写在 L 键上（#1259）。
-                .let { hints -> if (fourteenKey || letterLayout?.mergedGroups?.isNotEmpty() == true) hints.withSemicolonOnL() else hints }
+            doublePinyinKeyHints(scheme, semicolonOnL = semicolonMergedToL).let { hints ->
+                if (scheme.ownLayout == null) hints else hints.mapValues { it.value.copy(initial = null) }
+            }
         }
     } else null
     // 「ing 放在 Shift 键上」（默认关）：第二排不补分号键（KeysConfigHelper.setSemicolonOnShift，KeyboardView 交给它），
@@ -1275,12 +1277,14 @@ fun KeyboardLayout(
                                     val onClick = remember(key, commitValue, onKeyPress) { { onKeyPress(commitValue) } }
                                     val onPress: (() -> Unit)? = remember(key, onKeyPressDown) { { onKeyPressDown?.invoke(key); Unit } }
                                     val onRelease: (() -> Unit)? = remember(key, onKeyRelease) { { onKeyRelease?.invoke(key); Unit } }
+                                    val commitCornerText = if (LocalKeyboardPunctuation.current?.japanese == true) (onCommitText ?: onKeyPress)
+                                        else (LocalKeyboardInputActions.current.onCommitExactText ?: onCommitText ?: onKeyPress)
                                     val onSwipeDown = if (swipeDownAction != null && swipeDownAction != GestureAction.NONE && swipeDownLabel != null) {
-                                        remember(key, onKeyPress, onGestureAction, onCommitText, swipeDownAction, swipeDownValue, swipeDownLabel) {
+                                        remember(key, onKeyPress, onGestureAction, commitCornerText, swipeDownAction, swipeDownValue, swipeDownLabel) {
                                             val label = swipeDownLabel
                                             { _: String ->
                                                 if (swipeDownAction == GestureAction.COMMIT) {
-                                                    (onCommitText ?: onKeyPress)(swipeDownValue?.ifEmpty { label } ?: label)
+                                                    commitCornerText(swipeDownValue?.ifEmpty { label } ?: label)
                                                 } else {
                                                     onGestureAction?.invoke(
                                                         swipeDownAction,
@@ -1290,7 +1294,7 @@ fun KeyboardLayout(
                                             }
                                         }
                                     } else null
-                                    val onLongPressSelect: ((String) -> Unit)? = remember(key, longPressGestureMap, onGestureAction, onCommitText, onKeyPress) { { selectedLabel: String ->
+                                    val onLongPressSelect: ((String) -> Unit)? = remember(key, letterLayout, longPressGestureMap, onGestureAction, onCommitText, onKeyPress) { { selectedLabel: String ->
                                         val gesture = longPressGestureMap?.get(selectedLabel)
                                         if (gesture != null && gesture.action != GestureAction.COMMIT) {
                                             onGestureAction?.invoke(
@@ -1298,7 +1302,11 @@ fun KeyboardLayout(
                                                 gesture.value.ifEmpty { selectedLabel })
                                         } else {
                                             // 气泡里显示的是 Shift 后的大写（È），送出的仍是原字母（è），大小写照点按一样由 Shift 决定。
-                                            commitLongPressChoice(gesture?.label ?: selectedLabel, onCommitText, onKeyPress, KeysConfigHelper.longPressLetters(isAsciiMode), shown = selectedLabel)
+                                            // 自建合并键长按选出键上第一个小写字母（如 we 选 w）时附带精确字母标记，防止被当成合并键点按（#1257）。
+                                            val rawChoice = gesture?.label ?: selectedLabel
+                                            commitLongPressChoice(rawChoice, onCommitText, { letter ->
+                                                com.kingzcheung.xime.service.CustomMergedSwipe.dispatch(letterLayout, key, letter, onKeyPress)
+                                            }, KeysConfigHelper.longPressLetters(isAsciiMode), shown = selectedLabel)
                                         }
                                         Unit
                                     } }
@@ -1326,7 +1334,7 @@ fun KeyboardLayout(
                     ?: if ((swipeDownDisplay == DisplayMode.KEY || swipeDownDisplay == DisplayMode.BOTH) && swipeDownHintsEnabled) swipeDownLabel else null,
                                         onSwipe = if (swipeUpCommitValue != null && swipeUpAction != GestureAction.NONE) { {
                     if (swipeUpAction == null || swipeUpAction == GestureAction.COMMIT) {
-                        (onCommitText ?: onKeyPress)(swipeUpCommitValue)
+                        commitCornerText(swipeUpCommitValue)
                     } else {
                         onGestureAction?.invoke(swipeUpAction, swipeUpCommitValue)
                     }
@@ -2142,12 +2150,14 @@ fun KeyboardRowWithConfig(
             val onClick = remember(key, commitValue, onKeyPress) { { onKeyPress(commitValue) } }
             val onPress: (() -> Unit)? = remember(key, onKeyPressDown) { { onKeyPressDown?.invoke(key); Unit } }
             val onRelease: (() -> Unit)? = remember(key, onKeyRelease) { { onKeyRelease?.invoke(key); Unit } }
+            val commitCornerText = if (LocalKeyboardPunctuation.current?.japanese == true) (onCommitText ?: onKeyPress)
+                else (LocalKeyboardInputActions.current.onCommitExactText ?: onCommitText ?: onKeyPress)
             val onSwipeDown: ((String) -> Unit)? = if (swipeDownAction != null && swipeDownAction != GestureAction.NONE && swipeDownLabel != null) {
-                remember(key, onKeyPress, onGestureAction, onCommitText, swipeDownAction, swipeDownValue, swipeDownLabel) {
+                remember(key, onKeyPress, onGestureAction, commitCornerText, swipeDownAction, swipeDownValue, swipeDownLabel) {
                     val label = swipeDownLabel
                     { _: String ->
                         if (swipeDownAction == GestureAction.COMMIT) {
-                            (onCommitText ?: onKeyPress)(swipeDownValue?.ifEmpty { label } ?: label)
+                            commitCornerText(swipeDownValue?.ifEmpty { label } ?: label)
                         } else {
                             onGestureAction?.invoke(
                                 swipeDownAction,
@@ -2157,7 +2167,7 @@ fun KeyboardRowWithConfig(
                     }
                 }
             } else null
-            val onLongPressSelect: ((String) -> Unit)? = remember(key, longPressGestureMap, onGestureAction, onCommitText, onKeyPress) { { selectedLabel: String ->
+            val onLongPressSelect: ((String) -> Unit)? = remember(key, customLayout, longPressGestureMap, onGestureAction, onCommitText, onKeyPress) { { selectedLabel: String ->
                 val gesture = longPressGestureMap?.get(selectedLabel)
                 if (gesture != null && gesture.action != GestureAction.COMMIT) {
                     onGestureAction?.invoke(
@@ -2165,7 +2175,11 @@ fun KeyboardRowWithConfig(
                         gesture.value.ifEmpty { selectedLabel })
                 } else {
                     // 气泡里显示的是 Shift 后的大写（È），送出的仍是原字母（è），大小写照点按一样由 Shift 决定。
-                    commitLongPressChoice(gesture?.label ?: selectedLabel, onCommitText, onKeyPress, KeysConfigHelper.longPressLetters(isAsciiMode), shown = selectedLabel)
+                    // 自建合并键长按选出键上第一个小写字母（如 we 选 w）时附带精确字母标记，防止被当成合并键点按（#1257）。
+                    val rawChoice = gesture?.label ?: selectedLabel
+                    commitLongPressChoice(rawChoice, onCommitText, { letter ->
+                        com.kingzcheung.xime.service.CustomMergedSwipe.dispatch(customLayout, key, letter, onKeyPress)
+                    }, KeysConfigHelper.longPressLetters(isAsciiMode), shown = selectedLabel)
                 }
                 Unit
             } }
@@ -2198,7 +2212,7 @@ fun KeyboardRowWithConfig(
                     ?: if ((swipeDownDisplay == DisplayMode.KEY || swipeDownDisplay == DisplayMode.BOTH) && swipeDownHintsEnabled) swipeDownLabel else null,
                 onSwipe = if (swipeUpCommitValue != null && swipeUpAction != GestureAction.NONE) { {
                     if (swipeUpAction == null || swipeUpAction == GestureAction.COMMIT) {
-                        (onCommitText ?: onKeyPress)(swipeUpCommitValue)
+                        commitCornerText(swipeUpCommitValue)
                     } else {
                         onGestureAction?.invoke(swipeUpAction, swipeUpCommitValue)
                     }

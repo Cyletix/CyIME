@@ -193,15 +193,23 @@ object RimeFileCatalog {
             )
         }
 
-        // 3. 编译目录与二进制产物
+        // 3. 编译目录与二进制产物（.gram 为用户导入的 octagram 语法模型，保留可见可管理，#1249）
         if (normalized == "build" || normalized.startsWith("build/") ||
-            (!isDirectory && (name.endsWith(".bin", ignoreCase = true) || name.endsWith(".gram", ignoreCase = true)))
+            (!isDirectory && name.endsWith(".bin", ignoreCase = true))
         ) {
             return RimeFileMetadata(
                 category = RimeFileCategory.INTERNAL_CACHE_PROTECTED,
                 subtitle = if (isDirectory) "Rime 编译缓存目录 · 自动生成" else "Rime 编译产物 · 自动生成",
                 canDelete = false,
                 hiddenByDefault = true,
+            )
+        }
+        if (!isDirectory && name.endsWith(".gram", ignoreCase = true)) {
+            return RimeFileMetadata(
+                category = RimeFileCategory.USER_CONFIG,
+                subtitle = "Rime 语法模型",
+                canDelete = true,
+                hiddenByDefault = false,
             )
         }
 

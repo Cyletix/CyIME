@@ -408,6 +408,10 @@ data class DoublePinyinScheme(
         // 每个字的两位各自可以换成合并键；词库里的单个大写字母音节与合并键的大写编码同形，14 键用不到，先删掉。
         val merged = (0..1).flatMap { position -> K14_GROUPS.map { (letters, key) -> "derive/^(.{$position})[$letters](.*)$/\$1$key\$2/" } }
         text = replaceList(text, "speller", "algebra", listOf("erase/^[A-Z]$/") + algebra() + semicolonOnL() + merged)
+        if (usesSemicolon) {
+            // 14 键上微软双拼同时支持 L 键（derive/;/l/）与直接输入分号键（外接键盘/角标，#1259）。
+            text = text.replaceFirst(Regex("(?m)^(  alphabet: [^\\r\\n;#]*?)([ \\t]*(?:#.*)?)$"), "$1;$2")
+        }
         val prism = Regex("(?m)^  prism: double_pinyin_flypy_14jian\\b.*$")
         check(prism.containsMatchIn(text)) { "14 键小鹤双拼方案缺少 prism" }
         text = text.replace(prism, "  prism: $k14")
