@@ -3,7 +3,7 @@ DoublePinyinScheme.layoutSchema 的 Python 版；那两处改了这里要跟着�
 
     python3 -I layout_schema.py USER [--groups we,rt,io,sd,fg,jk,xc,bn] [--old]
 
-写出 eval_layout.schema.yaml（全拼）、它的英文拼写表、小鹤双拼在这个布局上的版本 eval_layout_flypy，并加进 default.custom.yaml。
+写出 eval_layout.schema.yaml（全拼）、它的英文拼写表、小鹤双拼在这个布局上的版本 eval_layout_flypy、ing 在分号上的小鹤 eval_semicolon，并加进 default.custom.yaml。
 之后部署一次（SentenceEvalProbe -Ddeploy.only=true）。--old：停一下还不整理时的样子（2026-12-25 以前的方案）。
 """
 import argparse
@@ -12,6 +12,7 @@ from pathlib import Path
 
 ID = "eval_layout"
 FLYPY = "eval_layout_flypy"
+SEMICOLON = "eval_semicolon"
 SECTION = r"(?ms)^%s:\n.*?(?=^[a-zA-Z_][a-zA-Z_0-9]*:|\Z)"
 
 
@@ -87,6 +88,16 @@ def double(base, groups, old):
     return {FLYPY: text if old else refine_only(text)}
 
 
+def semicolon(base):
+    """小鹤双拼，只把 ing 挪到分号上（微软双拼那样）：量停一下整理带分号的编码。补漏键、打反的索引还是小鹤那份。"""
+    text = re.sub(r"(?m)^  schema_id: .*$", f"  schema_id: {SEMICOLON}", base, count=1)
+    text, a = re.subn(r"(?m)^(  alphabet: \S+)$", r"\1;", text, count=1)
+    text, b = re.subn(r"(?m)^    - xform/ing\$\|uai\$/Ⓚ/$", "    - xform/ing$/;/\n    - xform/uai$/Ⓚ/", text)
+    text, c = re.subn(r"(?m)^  prism: \S+.*$", f"  prism: {SEMICOLON}", text, count=1)
+    assert a and b and c, (a, b, c)
+    return {SEMICOLON: text}
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("user", type=Path)
@@ -95,12 +106,12 @@ def main():
     a = p.parse_args()
     groups = a.groups.split(",")
     read = lambda name: (a.user / f"{name}.schema.yaml").read_text(encoding="utf-8").replace("\r\n", "\n")
-    files = full(read("rime_ice"), groups, a.old) | double(read("double_pinyin_flypy"), groups, a.old)
+    files = full(read("rime_ice"), groups, a.old) | double(read("double_pinyin_flypy"), groups, a.old) | semicolon(read("double_pinyin_flypy"))
     for name, text in files.items():
         (a.user / f"{name}.schema.yaml").write_text(text, encoding="utf-8", newline="\n")
     custom = a.user / "default.custom.yaml"
     listed = custom.read_text(encoding="utf-8")
-    for name in (ID, FLYPY):
+    for name in (ID, FLYPY, SEMICOLON):
         if f"schema: {name}\n" not in listed:
             listed = listed.replace("    - schema: rime_ice\n", f"    - schema: rime_ice\n    - schema: {name}\n", 1)
     assert FLYPY in listed

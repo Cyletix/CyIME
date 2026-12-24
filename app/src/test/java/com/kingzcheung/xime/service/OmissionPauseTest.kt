@@ -152,8 +152,13 @@ class OmissionPauseTest {
         assertTrue(pauseInputLetters("BUGAOmA", merged14 = true))
         assertTrue(pauseInputLetters("nihao", merged14 = false))
         assertFalse(pauseInputLetters("GAOlAO", merged14 = false))
-        // 选过拼音后留下的精确字母（小写 a、s 等）纠错索引不认。
-        assertFalse(pauseInputLetters("BUGaO", merged14 = true))
+        // 滑出来的精确字母、分词符（滑行每一笔前面都有）、微软双拼的分号（ing）：整句照样整理。
+        assertTrue(pauseInputLetters("BUGaO", merged14 = true))
+        assertTrue(pauseInputLetters("BUGAO'mA", merged14 = true))
+        assertTrue(pauseInputLetters("women'mingtian'jian", merged14 = false))
+        assertTrue(pauseInputLetters("m;tmjm", merged14 = false))
+        assertFalse(pauseInputLetters("m;tm", merged14 = true))
+        assertFalse(pauseInputLetters("abc123", merged14 = false))
         assertFalse(pauseInputLetters("GAO1", merged14 = true))
         // 只有合并键的代表字母算：别的大写（26 键里 Shift 打的大写）不算。
         assertFalse(pauseInputLetters("GAOW", merged14 = true))

@@ -1597,6 +1597,10 @@ class PolicyTranslation : public Translation {
   an<Candidate> current_;
 };
 
+// Typed with a key that is no letter: ; is ing in 微软双拼, ' parts syllables (a glide puts one before each stroke). The
+// indexes of slips (cyime_omission_schema, cyime_edit_schema) are made of letters only.
+bool BeyondLetters(const string& input) { return input.find_first_of(";'") != string::npos; }
+
 class CandidatePolicy;
 // Each opt-in schema owns its lookup until its filter is destroyed on a schema
 // switch or session close. RefineOmission can probe it before rebuilding a menu.
@@ -1746,8 +1750,8 @@ class CandidatePolicy : public Filter {
     const bool explicit_aux = !engine_->context()->get_property("cyime_aux").empty();
     const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
     const auto& parts = engine_->context()->composition();
-    // The look-ups of slips read the whole input, not what is left of it after a pick.
-    const bool idle = omission_context == engine_->context() && parts.size() == 1;
+    // The look-ups of slips read the whole input, not what is left of it after a pick, and nothing but letters.
+    const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input);
     auto* edits = !explicit_aux && idle && !numeric && !engine_->context()->get_property("cyime_neighbors").empty() ?
         Edits() : nullptr;
     const auto& comp = engine_->context()->composition();
@@ -2494,7 +2498,9 @@ bool RefineOmission(rime::Context* context) {
   const size_t rest = context ? RestStart(context->composition()) : kNoRest;
   if (rest == kNoRest || context->input().size() < rest + 4 || context->input().size() > 80 ||
       // Letters: a-z, and the 14-key merged keys (QETUOADGJZCB); a scheme without a pause prism for them finds nothing.
-      (context->input().find_first_not_of("abcdefghijklmnopqrstuvwxyzQETUOADGJZCB") != std::string::npos &&
+      // And ; (ing of 微软双拼) and ' (between the strokes of a glide, or typed): the sentences are weighed all the same,
+      // slips are not looked up (BeyondLetters).
+      (context->input().find_first_not_of("abcdefghijklmnopqrstuvwxyzQETUOADGJZCB;'") != std::string::npos &&
        (context->input().size() < 6 || context->input().size() > 32 ||
         context->input().find_first_not_of("23456789") != std::string::npos)) ||
       context->caret_pos() != context->input().size() ||
@@ -2508,7 +2514,8 @@ bool RefineOmission(rime::Context* context) {
   const bool sentences = !numeric && registered != spelling_policies.end() && registered->second->PauseSentences();
   // Letters: nothing to look up when the scheme has no pause prism, its switches are all off or the input is too long.
   if (!numeric && !sentences &&
-      (registered == spelling_policies.end() || !registered->second->PauseLookup(context->input().size())))
+      (registered == spelling_policies.end() || !registered->second->PauseLookup(context->input().size()) ||
+       BeyondLetters(context->input())))
     return false;
   if (context->composition().size() > 1 && !sentences) return false;
   if (!numeric && registered != spelling_policies.end()) registered->second->NoteSeen(original.menu.get());
