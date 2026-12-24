@@ -994,6 +994,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const string kv_ctx = kv_opts->use_context ? left_context : string();
           if (T9ScoreSentencesSync(kv_opts->model, kv_ctx, texts, &neural) &&
               neural.size() == cands.size() && std::isfinite(neural[0])) {
+            // What the user typed after the same characters, for the sentence model too (learned_characters.h).
+            if (learned_context)
+              for (size_t j = 0; j < cands.size(); ++j)
+                neural[j] += T9LearnedCharactersShare() * learned_context->CharacterGain(learned_before, texts[j]);
 #if defined(CYIME_T9_WORK_COUNTERS)
             for (size_t j = 0; j < cands.size(); ++j)
               T9DumpSentence(q.input, j, cands[j].eng_score, 0.0, neural[j], *cands[j].sent);

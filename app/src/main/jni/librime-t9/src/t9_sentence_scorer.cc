@@ -645,10 +645,13 @@ constexpr size_t kSearchedCharacters = 640;
 using Clock = std::chrono::steady_clock;
 #if defined(__ANDROID__)
 constexpr bool kTimed = true;
-#else
-constexpr bool kTimed = false;  // host replays do not depend on the machine's speed
-#endif
 constexpr double kIdleMs = 400;   // nobody waits: a slow phone gives up here
+#else
+// Host replays do not depend on the machine's speed, unless CYIME_SEARCH_MS gives the search a limit: 200 stands for a
+// phone half as fast as this computer.
+const double kIdleMs = Setting("CYIME_SEARCH_MS", 0);
+const bool kTimed = kIdleMs > 0;
+#endif
 constexpr double kCommitMs = 50;  // a commit waits
 
 // Written by any thread.

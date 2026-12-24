@@ -559,6 +559,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
              : std::isfinite(neural[0]));
+    // What the user typed after the same characters, for the sentence model too (learned_characters.h).
+    if (apply && kv && learned_context)
+      for (size_t j = 0; j < texts.size(); ++j)
+        neural[j] += T9LearnedCharactersShare() * learned_context->CharacterGain(learned_before, texts[j]);
 #if defined(CYIME_T9_WORK_COUNTERS)
     if (apply && kv)
       for (size_t j = 0; j < indices.size(); ++j)
@@ -1283,6 +1287,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     for (const auto& line : lines) texts.push_back(line->text);
     vector<double> values;
     if (!T9ScoreBeginnings(o.t9_sentence_model_, kv_ctx, texts, &values)) { search_failed = true; return; }
+    if (learned_context)
+      for (size_t i = 0; i < values.size(); ++i)
+        values[i] += T9LearnedCharactersShare() * learned_context->CharacterGain(learned_before, texts[i]);
     size_t kept = 0;
     for (size_t i = 0; i < lines.size(); ++i) {
       if (!std::isfinite(values[i])) continue;
