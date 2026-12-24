@@ -4,6 +4,7 @@ name: Sentence Eval
 
 permissions:
   contents: read
+  actions: read  # "models_run": models trained in another run of this repository (rerank-ctx.yml)
 
 on:
   push:
@@ -19,6 +20,7 @@ jobs:
     outputs:
       engines: ${{ steps.plan.outputs.engines }}
       evals: ${{ steps.plan.outputs.evals }}
+      models_run: ${{ steps.plan.outputs.models_run }}
     steps:
       - uses: actions/checkout@v7
       - id: plan
@@ -68,7 +70,10 @@ jobs:
         with: { pattern: 'engine-*', path: /home/runner/engines }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
-      - run: python3 -I tools/ime_lab/public_eval/ci.py eval tools/ime_lab/public_eval/request.json "$WORK" "${{ matrix.shard }}" /home/runner/out "$GITHUB_SHA"
+      - if: ${{ needs.plan.outputs.models_run != '' }}
+        uses: actions/download-artifact@v8
+        with: { pattern: 'model-*', path: /home/runner/local-models, merge-multiple: true, run-id: '${{ needs.plan.outputs.models_run }}', github-token: '${{ github.token }}' }
+      - run: CYIME_LOCAL_MODELS=/home/runner/local-models python3 -I tools/ime_lab/public_eval/ci.py eval tools/ime_lab/public_eval/request.json "$WORK" "${{ matrix.shard }}" /home/runner/out "$GITHUB_SHA"
       - uses: actions/upload-artifact@v7
         with: { name: 'out-${{ matrix.shard }}', path: /home/runner/out, retention-days: 30 }
 

@@ -6,7 +6,8 @@
 
 "ref" is a commit, branch or HEAD (the pushed commit). "set" changes scalar keys of a schema before it is deployed.
 "files" replaces model files of the user directory with others of the public models release, {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}
-(or of the folder CYIME_LOCAL_MODELS, for models trained in the same run).
+(or of the folder CYIME_LOCAL_MODELS, for models trained in the same run). "models_run": <run id> takes the model-* attachments
+of that run of this repository (Rerank Context) into that folder.
 "pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
 "cases": "context-cases.tsv" types the clauses of build_context_set.py after the text before them.
@@ -40,6 +41,7 @@ def plan(request, sha):
     # to change a few sentences in a thousand.
     evals = [{"shard": shard} for shard in range(request.get("shards", 1))]
     print("engines=" + json.dumps(engines))
+    print("models_run=" + str(request.get("models_run", "")))
     print("evals=" + json.dumps(evals))
 
 
