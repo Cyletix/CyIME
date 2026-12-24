@@ -735,11 +735,11 @@ namespace {
 // tools/ime_lab/second_opinion), best 4 within 6 of the first, share 1.5: first choice right nine keys 2957 -> 3099,
 // 14 keys 3060 -> 3154, full pinyin 3341 -> 3396. Our own rerank models as the second gained a fifth of that: two models
 // that learnt from the same text agree on what they get wrong.
-// 2026-12-25: 6 of them and share 3 since the pause searches wider (t9_joint_decoder.cc): the pools of the pause on public
-// formal text and CrossWOZ (tune halves, 2615 cases a keyboard, second_sweep.py) chose right 59 times more over the six
-// columns than with 4 and 1.5, none of them worse.
-constexpr size_t kSecondMost = 6;
-constexpr double kSecondSpan = 6.0, kSecondShare = 3.0;
+// 2026-12-25, tried and not kept: 6 of them and share 3 chose right more often in the tune halves of formal text and CrossWOZ
+// (second_sweep.py), but in the final half of CrossWOZ (10820) 14 keys lost 28 sentences, nine keys 12 (Sentence Eval
+// 51684614452); formal text gained 5 to 10 of 3740.
+constexpr size_t kSecondMost = 4;
+constexpr double kSecondSpan = 6.0, kSecondShare = 1.5;
 #if defined(CYIME_T9_WORK_COUNTERS)
 // Host comparisons: CYIME_SECOND_SHARE (0: off), CYIME_SECOND_MOST, CYIME_SECOND_SPAN, CYIME_SECOND_CONTEXT=0 (read without
 // the text before).
