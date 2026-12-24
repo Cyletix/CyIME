@@ -1,12 +1,16 @@
 """What another language model would add to the choice of the pause: a second opinion between the best few sentences.
 
-    python3 models.py POOL.json.xz[,...] MODEL [ar] [--drop N]
+    python3 models.py POOL.json.xz[,...] MODEL [ar] [dump]
 
 The pools come from pack.py (today's choice and its scores). MODEL: a masked language model of Hugging Face (every character
 masked in turn, the sum of ln P: pseudo log likelihood) or, with `ar`, a left-to-right one. Asked only where a second
 sentence is within SPAN of the best, about the best MOST. gain = today's score + share * this model's.
+`dump`: every sentence of the pools is read, and the scores go to the log (100ths, 16 bit, base64, sentences sorted) for
+trying other rules without the model.
 Prints for every share: sentences right first, how many turned right and wrong, on each keyboard and all together.
 """
+import array
+import base64
 import json
 import lzma
 import sys
@@ -17,12 +21,12 @@ import torch
 from transformers import AutoModelForCausalLM, AutoModelForMaskedLM, BertTokenizerFast
 
 MOST, SPAN = 4, 6.0
-SHARES = (0.1, 0.15, 0.2, 0.25, 0.35, 0.5, 0.75, 1.0)
+SHARES = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0)
 
 
 def main():
     paths, name = sys.argv[1].split(","), sys.argv[2]
-    ar = "ar" in sys.argv[3:]
+    ar, dump = "ar" in sys.argv[3:], "dump" in sys.argv[3:]
     boards = {}
     for path in paths:
         boards.update(json.load(lzma.open(path, "rt", encoding="utf-8")))
@@ -36,7 +40,8 @@ def main():
     def near(rows):
         return [r for r in rows[:MOST] if r[1] >= rows[0][1] - SPAN]
 
-    texts = sorted({r[0] for rows in boards.values() for c in rows if len(near(c[2])) > 1 for r in near(c[2])}, key=len)
+    texts = sorted({r[0] for rows in boards.values() for c in rows if len(near(c[2])) > 1 for r in near(c[2])}
+                   | ({r[0] for rows in boards.values() for c in rows for r in c[2]} if dump else set()), key=len)
     score, passes, began = {}, 0, time.time()
     with torch.inference_mode():
         for at in range(0, len(texts), 24):
@@ -77,6 +82,10 @@ def main():
                 score[t] = sum(values[line:line + len(t)])
                 line += len(t)
     took = time.time() - began
+    if dump:
+        data = base64.b64encode(array.array("h", [max(-32768, round(100 * score[t])) for t in sorted(score)]).tobytes()).decode()
+        for at in range(0, len(data), 3000):
+            print("DUMP", name, at // 3000, data[at:at + 3000])
     print(f"### {name}{' (ar)' if ar else ''}: {size:.1f} M parameters, {len(texts)} sentences, {passes} passes, {took:.0f} s")
     for share in (0.0,) + SHARES:
         line, total, better, worse, parts = [], 0, 0, 0, defaultdict(int)

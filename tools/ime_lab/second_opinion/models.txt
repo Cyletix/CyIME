@@ -1,13 +1,5 @@
-# 一行一个模型；从左到右读的后面写 ar。改这个文件并推送就开跑。
-uer/chinese_roberta_L-4_H-512
-uer/chinese_roberta_L-2_H-512
-uer/chinese_roberta_L-8_H-512
-uer/chinese_roberta_L-6_H-768
-uer/chinese_roberta_L-12_H-768
-hfl/rbt3
-hfl/rbt6
-hfl/chinese-roberta-wwm-ext
-hfl/chinese-macbert-base
-hfl/minirbt-h288
-uer/gpt2-distil-chinese-cluecorpussmall ar
-uer/gpt2-chinese-cluecorpussmall ar
+# 一行一个模型；从左到右读的后面写 ar，要把每句的分打进日志的再写 dump。改这个文件并推送就开跑。
+uer/gpt2-distil-chinese-cluecorpussmall ar dump
+uer/gpt2-chinese-cluecorpussmall ar dump
+uer/gpt2-medium-chinese-cluecorpussmall ar dump
+Langboat/mengzi-gpt-neo-base ar

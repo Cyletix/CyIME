@@ -30,5 +30,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q 'transformers<5' numpy
+      - name: license
+        run: |
+          m=$(echo "${{ matrix.model }}" | cut -d' ' -f1)
+          curl -fsSL "https://huggingface.co/api/models/$m" | python3 -c "import json,sys; d=json.load(sys.stdin); print('LICENSE', d.get('id'), d.get('cardData'), [t for t in d.get('tags', []) if 'license' in t], d.get('sha'), [f['rfilename'] for f in d.get('siblings', [])])"
+          curl -fsSL "https://huggingface.co/$m/raw/main/README.md" | head -120 || true
       - name: score
         run: cd tools/ime_lab/second_opinion && python3 models.py pool-9.json.xz,pool-14.json.xz,pool-26.json.xz ${{ matrix.model }}
