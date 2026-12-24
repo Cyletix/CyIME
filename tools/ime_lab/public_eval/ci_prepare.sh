@@ -21,6 +21,8 @@ mkdir -p "$work/dialogs"
 for name in KdConv CrossWOZ; do [ -d "$work/dialogs/$name" ] || git clone -q --depth 1 "https://github.com/thu-coai/$name" "$work/dialogs/$name"; done
 python3 "$java/public_eval/build_dialog_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_pronoun_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
+curl -fsSL -o "$work/sdist/snownlp-0.12.3.tar.gz" https://files.pythonhosted.org/packages/source/s/snownlp/snownlp-0.12.3.tar.gz
+python3 "$java/public_eval/build_stream_set.py" "$work/dialogs" "$work/sdist/snownlp-0.12.3.tar.gz" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 cd "$work"
 engine=$(python3 -c "import json,os; print(os.path.relpath(json.load(open('paths.json'))['engine']))")
 tar -I 'zstd -3 -T0' -cf "$out" paths.json tpl4 models evcls eval "$engine" hostcache/dependencies/onnxruntime-*

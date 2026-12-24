@@ -1,23 +1,62 @@
 {
- "half": "final",
- "every": 2,
+ "learn": 1500,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "shards": 6,
- "list": 10,
- "schemas": "pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "sets": [
+  {
+   "cases": "cases.tsv",
+   "half": "final",
+   "then": "stream-cases.tsv:daily:230,stream-cases.tsv:review:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "kd-film",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "kd-music",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "kd-travel",
+   "then": "stream-cases.tsv:daily:230,stream-cases.tsv:review:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "shop",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "review",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  }
+ ],
  "runs": [
   {
    "tag": "old",
-   "ref": "08e7426e01d859fb3a1025b317dbe6960f6643b7",
+   "ref": "HEAD",
+   "env": {
+    "CYIME_LEARNED_CHARACTERS": "0"
+   },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "next",
+   "tag": "new",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   }
+ ],
+ "pairs": [
+  [
+   "old",
+   "new"
+  ]
  ]
 }
