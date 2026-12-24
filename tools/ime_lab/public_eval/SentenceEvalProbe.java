@@ -26,7 +26,8 @@ import java.util.List;
  * A seventh column (build_pronoun_set.py): with -Dnote.last=true the engine is told that it was typed before the clause, as
  * the keyboard tells it of every commit; clauses without one ("-") are left out, for nothing takes the one before back.
  * -Drefine.SCHEMA=none | words: on a pause the letter keyboards do nothing, or only weigh a single word by the text before it
- * (nativeRefineWords), as the app did for some layouts and switches before 2026-12-25; not given = the whole pass.
+ * (nativeRefineWords), as the app did for some layouts and switches before 2026-12-25; not given = the whole pass;
+ * full = the whole pass also when the schema names no look-up (漏键, 顺序 switched off: both names empty, read back as null).
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
@@ -87,7 +88,8 @@ public final class SentenceEvalProbe {
             // 14 键双拼的补查方案是空名（读出来是 null），键盘从 12-25 起停一下照样交给引擎整理（ImeSessionController.pauseRefines）。
             // -Drefine.k14double=true 照这样量；不写 = 以前的键盘，停一下什么也不做。
             || Boolean.getBoolean("refine.k14double") && schema.equals("double_pinyin_flypy_14jian")
-            || schema.startsWith("eval_layout");
+            || schema.startsWith("eval_layout")
+            || System.getProperty("refine." + schema, "").equals("full");
         String refine = nine ? "" : System.getProperty("refine." + schema, "");
         for (int n = 1; n < lines.size(); n++) {
           if ((n - 1) % count != shard || lines.get(n).isEmpty()) continue;

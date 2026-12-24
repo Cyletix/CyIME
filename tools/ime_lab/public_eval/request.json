@@ -1,9 +1,9 @@
 {
  "half": "final",
  "every": 2,
- "shards": 4,
+ "shards": 3,
  "list": 25,
- "schemas": "eval_layout,eval_layout_flypy,rime_ice,double_pinyin_flypy",
+ "schemas": "rime_ice",
  "runs": [
   {
    "tag": "before",
@@ -18,10 +18,7 @@
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "java": {
-    "refine.eval_layout": "none",
-    "refine.eval_layout_flypy": "none",
-    "refine.rime_ice": "words",
-    "refine.double_pinyin_flypy": "words"
+    "refine.rime_ice": "words"
    }
   },
   {
@@ -33,6 +30,16 @@
      "cyime_edit_schema": "\"\""
     }
    },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "refine.rime_ice": "full"
+   }
+  },
+  {
+   "tag": "on",
+   "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
