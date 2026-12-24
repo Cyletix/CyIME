@@ -1906,7 +1906,14 @@ class CandidatePolicy : public Filter {
   // common words lost (知道 → 直到, 不是 → 你是) for a few less gained.
   static constexpr double kAfterMessageMargin = 0.5;
   // The second model (T9ChooseWithSecond) on the best few words too, as on the best few sentences (2026-12-25). Host
-  // comparisons: CYIME_SECOND_WORD_SHARE (0: off), CYIME_SECOND_WORD_MOST, CYIME_SECOND_WORD_SPAN.
+  // engine, 34 MB rerank, new install, the `final` half (public dialogue, KdConv + CrossWOZ), first choice right, off -> on:
+  // first word after the previous message 3058: nine keys 2001 -> 2104, 14 keys 2118 -> 2217, full pinyin 2332 -> 2411;
+  // after a comma 2907: 14 keys 2291 -> 2329, full pinyin 2443 -> 2469 (nine keys do not choose there); pieces of two or
+  // three characters after Han characters 2743: nine keys 1915 -> 2039, 14 keys 1975 -> 2080, full pinyin 2202 -> 2276.
+  // The 3000 commonest words of three characters alone: not one changed. Share 1 and 2, span 3 and 6 tried on the `tune`
+  // half: alike, 2 lost more. The pause waits longer (p95 on the host +5 to +35 ms). Nine keys mix words of two and three
+  // characters, which the second model reads without regard to length. Host comparisons: CYIME_SECOND_WORD_SHARE (0: off),
+  // CYIME_SECOND_WORD_MOST, CYIME_SECOND_WORD_SPAN.
   static constexpr double kSecondWordShare = 1.0, kSecondWordSpan = 6.0;
   static constexpr size_t kSecondWordMost = 4;
   static double SecondWordShare() {
@@ -2287,7 +2294,9 @@ class CandidatePolicy : public Filter {
       if (near.size() < 2) return;
       vector<string> texts;
       for (const size_t i : near) {
-        if (picks[i] > 0 || typed[i] > 0 || cyime::LearnedContext::Amount(where.one, words[i]) > 0) return;
+        // Picked by hand, as above (kByHand): one taken as it stood (kAccepted) does not turn it off, or the word it lifted
+        // would lose its place the next time (2026-12-25 review).
+        if (picks[i] >= kByHand || typed[i] > 0 || cyime::LearnedContext::Amount(where.one, words[i]) >= kByHand) return;
         texts.push_back(words[i]);
       }
       vector<double> second;
