@@ -18,6 +18,7 @@ import time
 from collections import defaultdict
 
 import torch
+import transformers
 from transformers import AutoModelForCausalLM, AutoModelForMaskedLM, BertTokenizerFast
 
 MOST, SPAN = 4, 6.0
@@ -27,12 +28,16 @@ SHARES = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0)
 def main():
     paths, name = sys.argv[1].split(","), sys.argv[2]
     ar, dump = "ar" in sys.argv[3:], "dump" in sys.argv[3:]
+    # cls=GPT2LMHeadModel: a model whose config.json names no model_type (CDial-GPT). speaker: CDial-GPT's
+    # [speaker1] after [CLS], as one turn of a chat is read in its training.
+    kind = next((a[4:] for a in sys.argv[3:] if a.startswith("cls=")), None)
+    speaker = "speaker" in sys.argv[3:]
     boards = {}
     for path in paths:
         boards.update(json.load(lzma.open(path, "rt", encoding="utf-8")))
     torch.set_num_threads(4)
     tokenizer = BertTokenizerFast.from_pretrained(name)
-    model = (AutoModelForCausalLM if ar else AutoModelForMaskedLM).from_pretrained(name).eval()
+    model = (getattr(transformers, kind) if kind else AutoModelForCausalLM if ar else AutoModelForMaskedLM).from_pretrained(name).eval()
     size = sum(p.numel() for p in model.parameters()) / 1e6
     vocabulary = tokenizer.get_vocab()
     unknown, mask, start, end = (vocabulary.get(t, vocabulary.get("[UNK]", 0)) for t in ("[UNK]", "[MASK]", "[CLS]", "[SEP]"))
@@ -46,9 +51,10 @@ def main():
     with torch.inference_mode():
         for at in range(0, len(texts), 24):
             batch, rows, where, target = texts[at:at + 24], [], [], []
-            longest = max(map(len, batch)) + 2
+            lead = [start] + ([vocabulary["[speaker1]"]] if speaker else [])
+            longest = max(map(len, batch)) + len(lead) + 1
             for t in batch:
-                ids = [start] + [vocabulary.get(c, unknown) for c in t] + [end]
+                ids = lead + [vocabulary.get(c, unknown) for c in t] + [end]
                 pad = [0] * (longest - len(ids))
                 if ar:
                     rows.append(ids + pad)
@@ -62,13 +68,14 @@ def main():
             line = 0
             for t in batch:
                 for _ in range(1 if ar else len(t)):
-                    attention[line, :len(t) + 2] = 1
+                    attention[line, :len(t) + len(lead) + 1] = 1
                     line += 1
             if ar:
-                logits = model(input_ids=x, attention_mask=attention).logits.log_softmax(-1)
+                extra = {"token_type_ids": torch.full_like(x, lead[-1])} if speaker else {}
+                logits = model(input_ids=x, attention_mask=attention, **extra).logits.log_softmax(-1)
                 for b, t in enumerate(batch):
                     # The end of the sentence counts: [SEP] after the last character.
-                    score[t] = sum(float(logits[b, i, rows[b][i + 1]]) for i in range(len(t) + 1))
+                    score[t] = sum(float(logits[b, i, rows[b][i + 1]]) for i in range(len(lead) - 1, len(lead) + len(t)))
                 passes += len(batch)
                 continue
             head = model
