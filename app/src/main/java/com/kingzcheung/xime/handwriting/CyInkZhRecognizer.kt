@@ -54,6 +54,7 @@ object CyInkZhRecognizer {
     private const val V13_TOP_K = 16
     private const val MULTI_STRONG_PROB = 0.55f
     private const val MULTI_MAX_SEGMENTS = 6
+    private const val OCHWPRO_V1_3_SHA = "e0250abf61e7efdf9ae0e4abd64ef7d52d86fc412d9f11a7c2615cdd4fca6d2b"
 
     internal data class Meta(
         val numClasses: Int,
@@ -80,6 +81,8 @@ object CyInkZhRecognizer {
     private var session2d: OrtSession? = null
     private var sessionBoundary: OrtSession? = null
     private var meta: Meta? = null
+    @Volatile private var rareTemplates: HanziRareTemplates? = null
+    @Volatile private var frequency: Map<String, Int> = emptyMap()
 
     private val parallelV13Executor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "cyink-zh-v13").apply { isDaemon = true }
@@ -133,6 +136,111 @@ object CyInkZhRecognizer {
         session2d = null
         sessionBoundary = null
         meta = null
+        rareTemplates = null
+        frequency = emptyMap()
+    }
+
+    private fun sha256File(file: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun ensureAuxLoaded(context: Context) {
+        runCatching { HandwritingEngine.initialize(context, com.kingzcheung.xime.settings.InputLanguage.CHINESE) }
+        if (frequency.isEmpty()) {
+            runCatching {
+                val map = HashMap<String, Int>(16384)
+                context.assets.open("handwriting/hanzi_frequency.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    for (line in lines) {
+                        val tab = line.indexOf('\t')
+                        if (tab <= 0) continue
+                        line.substring(tab + 1).trim().toIntOrNull()?.let { map[line.substring(0, tab)] = it }
+                    }
+                }
+                if (map.isNotEmpty()) frequency = map
+            }
+        }
+        if (rareTemplates == null) {
+            runCatching {
+                val packCopies = HandwritingRarePack.copies(context)
+                if (packCopies.isEmpty()) return@runCatching
+                val personal = HandwritingEngine.personalModelFile(context).isFile
+                val ochFile = File(ModelStorage.getModelDir(context, "ochwpro"), "ochwpro.onnx")
+                val modelSha = if (personal || !ochFile.isFile) null else runCatching { sha256File(ochFile) }.getOrNull()
+                val exact = packCopies.firstNotNullOfOrNull { read ->
+                    runCatching {
+                        HanziRareTemplates.decode(
+                            String(read(HandwritingRarePack.META), Charsets.UTF_8),
+                            read(HandwritingRarePack.BIN),
+                            modelSha,
+                        )
+                    }.getOrNull()
+                }
+                rareTemplates = exact ?: if (modelSha != null && modelSha.equals(OCHWPRO_V1_3_SHA, ignoreCase = true)) {
+                    runCatching { HandwritingRarePack.request(context) }
+                    packCopies.firstNotNullOfOrNull { read ->
+                        runCatching {
+                            HanziRareTemplates.decode(
+                                String(read(HandwritingRarePack.META), Charsets.UTF_8),
+                                read(HandwritingRarePack.BIN),
+                                null,
+                            )
+                        }.getOrNull()
+                    }
+                } else null
+            }
+        }
+    }
+
+    /**
+     * 将 8,555 类主干词表外的生僻字/日文汉字等模板匹配结果（[HanziRareTemplates]）并入候选列表，
+     * 常用字前 [HandwritingCandidatePolicy.RARE_AFTER] 位保持不让位，高置信度模板字正常浮出；
+     * 具体类别开关（日文汉字、韩文汉字、粤语字）随后由调用方传入的 `filter`（`CharacterSwitchLists`）严格裁决。
+     */
+    internal fun mergeOovRareCandidates(
+        ranked: List<HandwritingCandidate>,
+        singleBase: List<HandwritingCandidate>,
+        v13Raw: List<HandwritingRawCandidate>,
+        rare: HanziRareTemplates?,
+        freq: Map<String, Int>,
+        topK: Int,
+    ): List<HandwritingCandidate> {
+        if (rare == null || v13Raw.isEmpty() || singleBase.isEmpty() || topK <= 0) {
+            return ranked.take(topK)
+        }
+        val rawPairs = v13Raw.map { it.index to it.score }
+        val rareMatches = rare.match(
+            rawPairs,
+            HandwritingCandidatePolicy.RARE_MAX * 2,
+            HandwritingCandidatePolicy.RARE_MIN_SIMILARITY,
+        )
+        if (rareMatches.isEmpty()) return ranked.take(topK)
+        val mass = max(1e-6f, min(1f, v13Raw.sumOf { it.score.toDouble() }.toFloat()))
+        val mergedSingles = HandwritingCandidatePolicy.mergeRare(singleBase, rareMatches, freq, mass)
+        val baseChars = singleBase.mapTo(HashSet()) { it.char }
+        val existingChars = ranked.mapTo(HashSet()) { it.char }
+        val promotedLead = mergedSingles.takeWhile { it.char !in baseChars }
+            .filter { it.char !in existingChars }
+        val tailAdded = mergedSingles.drop(promotedLead.size)
+            .filter { it.char !in baseChars && it.char !in existingChars }
+        if (promotedLead.isEmpty() && tailAdded.isEmpty()) return ranked.take(topK)
+        val anchor = min(HandwritingCandidatePolicy.RARE_AFTER, ranked.size)
+        val combinedChars = (promotedLead.map { it.char } +
+            ranked.take(anchor).map { it.char } +
+            tailAdded.map { it.char } +
+            ranked.drop(anchor).map { it.char }).distinct().take(topK)
+        val fallbackScore = ranked.lastOrNull()?.score ?: singleBase.lastOrNull()?.score ?: 1e-6f
+        return combinedChars.mapIndexed { i, ch ->
+            HandwritingCandidate(ch, ranked.getOrNull(i)?.score ?: fallbackScore)
+        }
     }
 
     /** 单字双流识别（供 [HandwritingJoin] 停顿合字等单字场景复用），分数为校准后概率 `(0, 1]`。 */
@@ -145,12 +253,15 @@ object CyInkZhRecognizer {
         val clean = strokes.filter { it.isNotEmpty() }
         if (clean.isEmpty() || topK <= 0) return emptyList()
         if (!ensureLoaded(context)) return emptyList()
+        ensureAuxLoaded(context)
         val e = env ?: return emptyList()
         val s2 = session2d ?: return emptyList()
         val m = meta ?: return emptyList()
         return try {
-            val lp = runDualSingle(e, s2, clean, m)
-            topSingleCandidates(lp, m.vocab, topK)
+            val rare = rareTemplates
+            val (lp, v13Raw) = runDualSingle(e, s2, clean, m, rare != null)
+            val base = topSingleCandidates(lp, m.vocab, topK + HandwritingCandidatePolicy.RARE_MAX)
+            mergeOovRareCandidates(base, base, v13Raw, rare, frequency, topK)
         } catch (t: Throwable) {
             Log.e(TAG, "CyInk-Zh recognizeSingle failed", t)
             FileLogger.e(TAG, "CyInk-Zh recognizeSingle failed", t)
@@ -173,15 +284,23 @@ object CyInkZhRecognizer {
         val clean = strokes.filter { it.isNotEmpty() }
         if (clean.isEmpty() || topK <= 0) return emptyList()
         if (!ensureLoaded(context)) return emptyList()
+        ensureAuxLoaded(context)
         val e = env ?: return emptyList()
         val s2 = session2d ?: return emptyList()
         val m = meta ?: return emptyList()
+        val rare = rareTemplates
+        val freq = frequency
+        val poolK = topK + HandwritingCandidatePolicy.RARE_MAX
+        fun singleWithOov(lp: FloatArray, v13Raw: List<HandwritingRawCandidate>, limit: Int): List<HandwritingCandidate> {
+            val base = topSingleCandidates(lp, m.vocab, limit + HandwritingCandidatePolicy.RARE_MAX)
+            return filter(mergeOovRareCandidates(base, base, v13Raw, rare, freq, limit + HandwritingCandidatePolicy.RARE_MAX)).take(limit)
+        }
         return try {
             checkActive()
-            val wholeLp = runDualSingle(e, s2, clean, m)
+            val (wholeLp, wholeV13Raw) = runDualSingle(e, s2, clean, m, rare != null)
             val sb = sessionBoundary
             if (clean.size < 2 || sb == null) {
-                val cands = filter(topSingleCandidates(wholeLp, m.vocab, topK))
+                val cands = singleWithOov(wholeLp, wholeV13Raw, topK)
                 return if (cands.isEmpty()) emptyList()
                 else listOf(OverlappedHandwritingRecognizer.Segment(0, clean.size, cands))
             }
@@ -199,7 +318,7 @@ object CyInkZhRecognizer {
 
             // 明显单字快速短路：免去所有切分推理
             if (maxProb < m.skipTau && s1Best > -1.2f) {
-                val cands = filter(topSingleCandidates(wholeLp, m.vocab, topK))
+                val cands = singleWithOov(wholeLp, wholeV13Raw, topK)
                 return if (cands.isEmpty()) emptyList()
                 else listOf(OverlappedHandwritingRecognizer.Segment(0, clean.size, cands))
             }
@@ -208,8 +327,8 @@ object CyInkZhRecognizer {
             val strongCuts = collectStrongMultiCuts(clean.size, probs, mLogits)
             if (strongCuts.size >= 2 && s1Best < -1.0f) {
                 checkActive()
-                val wholeBackup = filter(topSingleCandidates(wholeLp, m.vocab, 8))
-                val segs = recognizeMultiSegments(e, s2, clean, strongCuts, wholeBackup, m, filter, checkActive)
+                val wholeBackup = singleWithOov(wholeLp, wholeV13Raw, 8)
+                val segs = recognizeMultiSegments(e, s2, clean, strongCuts, wholeBackup, m, rare, freq, filter, checkActive)
                 if (segs.isNotEmpty()) return segs
             }
 
@@ -223,7 +342,7 @@ object CyInkZhRecognizer {
                 }
             }
             if (picked.isEmpty()) {
-                val cands = filter(topSingleCandidates(wholeLp, m.vocab, topK))
+                val cands = singleWithOov(wholeLp, wholeV13Raw, topK)
                 return if (cands.isEmpty()) emptyList()
                 else listOf(OverlappedHandwritingRecognizer.Segment(0, clean.size, cands))
             }
@@ -234,7 +353,7 @@ object CyInkZhRecognizer {
                 crops.add(clean.subList(0, sp.j))
                 crops.add(clean.subList(sp.j, clean.size))
             }
-            val cropLps = runDualBatch(e, s2, crops, m, checkActive)
+            val (cropLps, _) = runDualBatch(e, s2, crops, m, false, checkActive)
             val splitPairs = ArrayList<Triple<SplitPick, FloatArray, FloatArray>>(picked.size)
             for (i in picked.indices) {
                 splitPairs.add(Triple(picked[i], cropLps[2 * i], cropLps[2 * i + 1]))
@@ -244,9 +363,11 @@ object CyInkZhRecognizer {
                 splitLps = splitPairs,
                 aspect = strokeAspect(clean),
                 meta = m,
-                topK = topK,
+                topK = poolK,
             )
-            val filtered = filter(ranked)
+            val singleBase = topSingleCandidates(wholeLp, m.vocab, poolK)
+            val withOov = mergeOovRareCandidates(ranked, singleBase, wholeV13Raw, rare, freq, poolK)
+            val filtered = filter(withOov).take(topK)
             if (filtered.isEmpty()) emptyList()
             else listOf(OverlappedHandwritingRecognizer.Segment(0, clean.size, filtered))
         } catch (t: Throwable) {
@@ -281,6 +402,8 @@ object CyInkZhRecognizer {
         cuts: List<Int>,
         wholeBackup: List<HandwritingCandidate>,
         meta: Meta,
+        rare: HanziRareTemplates?,
+        freq: Map<String, Int>,
         filter: (List<HandwritingCandidate>) -> List<HandwritingCandidate>,
         checkActive: () -> Unit,
     ): List<OverlappedHandwritingRecognizer.Segment> {
@@ -296,11 +419,14 @@ object CyInkZhRecognizer {
         if (bounds.size < 2) return emptyList()
 
         val slices = bounds.map { (a, b) -> strokes.subList(a, b) }
-        val lps = runDualBatch(e, s2, slices, meta, checkActive)
+        val (lps, v13All) = runDualBatch(e, s2, slices, meta, rare != null, checkActive)
         val out = ArrayList<OverlappedHandwritingRecognizer.Segment>(bounds.size)
+        val segPoolK = 8 + HandwritingCandidatePolicy.RARE_MAX
         for (i in bounds.indices) {
             val (a, b) = bounds[i]
-            val cands = filter(topSingleCandidates(lps[i], meta.vocab, 8))
+            val base = topSingleCandidates(lps[i], meta.vocab, segPoolK)
+            val withOov = mergeOovRareCandidates(base, base, v13All.getOrNull(i).orEmpty(), rare, freq, segPoolK)
+            val cands = filter(withOov).take(8)
             if (cands.isEmpty()) return emptyList()
             val isLast = i == bounds.lastIndex
             out.add(
@@ -320,10 +446,12 @@ object CyInkZhRecognizer {
         s2: OrtSession,
         strokes: List<List<Pair<Float, Float>>>,
         meta: Meta,
-    ): FloatArray {
-        val futureV13 = if (HandwritingEngine.isInitialized() && meta.wBase > 0f) {
+        needRareQuery: Boolean = false,
+    ): Pair<FloatArray, List<HandwritingRawCandidate>> {
+        val queryN = if (needRareQuery) HanziRareTemplates.QUERY_TOP else V13_TOP_K
+        val futureV13 = if (HandwritingEngine.isInitialized() && (meta.wBase > 0f || needRareQuery)) {
             parallelV13Executor.submit<List<HandwritingRawCandidate>> {
-                runCatching { HandwritingEngine.predictRaw(strokes, V13_TOP_K) }.getOrDefault(emptyList())
+                runCatching { HandwritingEngine.predictRaw(strokes, queryN) }.getOrDefault(emptyList())
             }
         } else {
             null
@@ -336,7 +464,7 @@ object CyInkZhRecognizer {
             throw t
         }
         val v13Raw = futureV13?.let { runCatching { it.get() }.getOrDefault(emptyList()) }.orEmpty()
-        return fuseDualLogProbs(logits2d, v13Raw, meta)
+        return fuseDualLogProbs(logits2d, v13Raw.take(V13_TOP_K), meta) to v13Raw
     }
 
     private fun runDualBatch(
@@ -344,14 +472,16 @@ object CyInkZhRecognizer {
         s2: OrtSession,
         strokeList: List<List<List<Pair<Float, Float>>>>,
         meta: Meta,
+        needRareQuery: Boolean = false,
         checkActive: () -> Unit,
-    ): Array<FloatArray> {
-        if (strokeList.isEmpty()) return emptyArray()
-        val useV13 = HandwritingEngine.isInitialized() && meta.wBase > 0f
+    ): Pair<Array<FloatArray>, Array<List<HandwritingRawCandidate>>> {
+        if (strokeList.isEmpty()) return emptyArray<FloatArray>() to emptyArray()
+        val queryN = if (needRareQuery) HanziRareTemplates.QUERY_TOP else V13_TOP_K
+        val useV13 = HandwritingEngine.isInitialized() && (meta.wBase > 0f || needRareQuery)
         val futureV13 = if (useV13) {
             parallelV13Executor.submit<Array<List<HandwritingRawCandidate>>> {
                 Array(strokeList.size) { i ->
-                    runCatching { HandwritingEngine.predictRaw(strokeList[i], V13_TOP_K) }.getOrDefault(emptyList())
+                    runCatching { HandwritingEngine.predictRaw(strokeList[i], queryN) }.getOrDefault(emptyList())
                 }
             }
         } else {
@@ -366,9 +496,11 @@ object CyInkZhRecognizer {
             throw t
         }
         val v13All = futureV13?.let { runCatching { it.get() }.getOrNull() }
-        return Array(strokeList.size) { i ->
-            fuseDualLogProbs(logits2d[i], v13All?.getOrNull(i).orEmpty(), meta)
+            ?: Array(strokeList.size) { emptyList() }
+        val fused = Array(strokeList.size) { i ->
+            fuseDualLogProbs(logits2d[i], v13All.getOrNull(i).orEmpty().take(V13_TOP_K), meta)
         }
+        return fused to v13All
     }
 
     private fun run2dBatch(

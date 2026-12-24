@@ -160,16 +160,18 @@ object DefaultModelInstaller {
                         // 前一模型可能下载较久，用户此时删除后续模型应立即从队列退出。
                         if (!isPendingDefault(app, id)) continue
                         val model = ModelManager.getModel(id) ?: continue
-                        // 下载先写暂存目录，已有完整市场版本可以直接复用，包括非最新版本。
-                        val ready = ModelManager.isModelDownloaded(app, model)
+                        // 下载先写暂存目录，已有完整市场版本可以直接复用，包括非最新版本（手写生僻字模板若与已升级手写模型哈希失配仍需换新）。
+                        val ready = ModelManager.isModelDownloaded(app, model) &&
+                            (id != BuiltinModelCatalog.HANDWRITING_RARE || !com.kingzcheung.xime.handwriting.HandwritingRarePack.missing(app))
                         var complete = ready
                         if (!ready) {
                             prefs.edit().putBoolean("pending_$id", true).commit()
                             ModelManager.downloadModel(app, model, { state ->
                                 complete = state is ModelDownloadState.Complete
-                            }, onlyIfDefaultPending = true)
+                            }, version = if (id == BuiltinModelCatalog.HANDWRITING_RARE) model.resolvedVersion() else null, onlyIfDefaultPending = true)
                         }
-                        if (complete && ModelManager.isModelDownloaded(app, model)) {
+                        if (complete && ModelManager.isModelDownloaded(app, model) &&
+                            (id != BuiltinModelCatalog.HANDWRITING_RARE || !com.kingzcheung.xime.handwriting.HandwritingRarePack.missing(app))) {
                             // 完成后不再自动补回，用户在模型中心删除模型也是有效选择。
                             markHandled(app, id)
                             if (id == DeviceDefaults.voiceModel(app)) {

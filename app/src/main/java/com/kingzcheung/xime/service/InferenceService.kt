@@ -17,6 +17,8 @@ class InferenceService : Service() {
     companion object {
         private const val TAG = "InferenceService"
         private const val MODEL_HANDWRITING = "handwriting"
+        /** ochwpro v1.3：与 v1.2 同为 7185 类字表上的贡献样本微调，新版生僻字模板尚未下完或离线时允许暂用现有同字表模板。 */
+        private const val OCHWPRO_V1_3_SHA = "e0250abf61e7efdf9ae0e4abd64ef7d52d86fc412d9f11a7c2615cdd4fca6d2b"
     }
 
     private var onnxLibsLoaded = false
@@ -166,13 +168,29 @@ class InferenceService : Service() {
         // 下载的和安装包里的都有时先试下载的：手写模型从网上换了新版后只有它对得上。
         val personal = File(modelPath).name == "ochwpro-personal.onnx"
         val modelSha = runCatching { if (personal) null else sha256(File(modelPath)) }.getOrNull()
-        HandwritingInference.loadRareTemplates(
-            com.kingzcheung.xime.handwriting.HandwritingRarePack.copies(this).firstNotNullOfOrNull { read ->
+        val packCopies = com.kingzcheung.xime.handwriting.HandwritingRarePack.copies(this)
+        val exactRare = packCopies.firstNotNullOfOrNull { read ->
+            runCatching {
+                HanziRareTemplates.decode(
+                    String(read(com.kingzcheung.xime.handwriting.HandwritingRarePack.META), Charsets.UTF_8),
+                    read(com.kingzcheung.xime.handwriting.HandwritingRarePack.BIN),
+                    modelSha,
+                )
+            }.onFailure { Log.w(TAG, "rare hanzi templates unreadable", it) }.getOrNull()
+        }
+        val effectiveRare = exactRare ?: if (modelSha.equals(OCHWPRO_V1_3_SHA, ignoreCase = true)) {
+            runCatching { com.kingzcheung.xime.handwriting.HandwritingRarePack.request(this) }
+            packCopies.firstNotNullOfOrNull { read ->
                 runCatching {
-                    HanziRareTemplates.decode(String(read(com.kingzcheung.xime.handwriting.HandwritingRarePack.META), Charsets.UTF_8),
-                        read(com.kingzcheung.xime.handwriting.HandwritingRarePack.BIN), modelSha)
-                }.onFailure { Log.w(TAG, "rare hanzi templates unreadable", it) }.getOrNull()
-            })
+                    HanziRareTemplates.decode(
+                        String(read(com.kingzcheung.xime.handwriting.HandwritingRarePack.META), Charsets.UTF_8),
+                        read(com.kingzcheung.xime.handwriting.HandwritingRarePack.BIN),
+                        null,
+                    )
+                }.getOrNull()
+            }
+        } else null
+        HandwritingInference.loadRareTemplates(effectiveRare)
         return true
     }
 

@@ -273,4 +273,53 @@ class CyInkZhRecognizerTest {
         assertEquals(-3.302759f, fused[2], 1e-3f)
         assertEquals(-1.19547f, fused[7358], 1e-3f)
     }
+
+    @Test fun mergeOovRareCandidatesRecallsOutOfVocabCharacterIntoUnifiedOutput() {
+        // Construct a 1-template HanziRareTemplates for 栞 matching class 10 (.6) + class 11 (.4)
+        val n = 2
+        val norm = kotlin.math.sqrt(0.6 + 0.4).toFloat()
+        val rec = ByteBuffer.allocate(2 + n * 3).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(0) // label index 0 = 栞
+            putShort(10); put(Math.round(kotlin.math.sqrt(0.6f) / norm * 255).toByte())
+            putShort(11); put(Math.round(kotlin.math.sqrt(0.4f) / norm * 255).toByte())
+        }.array()
+        val metaJson = org.json.JSONObject()
+            .put("model_sha256", "abc")
+            .put("n", n)
+            .put("count", 1)
+            .put("labels", "栞")
+            .toString()
+        val templates = HanziRareTemplates.decode(metaJson, rec, null)!!
+
+        val baseSingles = listOf(
+            HandwritingCandidate("架", 0.50f),
+            HandwritingCandidate("刊", 0.25f),
+            HandwritingCandidate("某", 0.12f),
+            HandwritingCandidate("朵", 0.08f),
+            HandwritingCandidate("荣", 0.05f),
+        )
+        val unifiedRanked = listOf(
+            HandwritingCandidate("架", 0.48f),
+            HandwritingCandidate("干本", 0.22f),
+            HandwritingCandidate("刊", 0.15f),
+            HandwritingCandidate("某", 0.09f),
+            HandwritingCandidate("朵", 0.06f),
+        )
+        val v13Raw = listOf(
+            HandwritingRawCandidate("架", 10, 0.58f),
+            HandwritingRawCandidate("刊", 11, 0.40f),
+        )
+        val merged = CyInkZhRecognizer.mergeOovRareCandidates(
+            ranked = unifiedRanked,
+            singleBase = baseSingles,
+            v13Raw = v13Raw,
+            rare = templates,
+            freq = mapOf("架" to 5000, "刊" to 4000, "某" to 3500, "栞" to 2),
+            topK = 6,
+        )
+        assertTrue("栞 must be recalled into CyInkZh candidates: $merged", merged.any { it.char == "栞" })
+        // Top-3 common/split candidates keep their places ahead of low-frequency OOV unless OOV dominates
+        assertEquals("架", merged[0].char)
+        assertTrue("栞 should sit right after top-3 anchor, got $merged", merged.indexOfFirst { it.char == "栞" } in 0..3)
+    }
 }
