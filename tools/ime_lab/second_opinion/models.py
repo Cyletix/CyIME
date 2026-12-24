@@ -35,7 +35,7 @@ def main():
     model = (AutoModelForCausalLM if ar else AutoModelForMaskedLM).from_pretrained(name).eval()
     size = sum(p.numel() for p in model.parameters()) / 1e6
     vocabulary = tokenizer.get_vocab()
-    unknown, mask, start, end = (vocabulary[t] for t in ("[UNK]", "[MASK]", "[CLS]", "[SEP]"))
+    unknown, mask, start, end = (vocabulary.get(t, vocabulary.get("[UNK]", 0)) for t in ("[UNK]", "[MASK]", "[CLS]", "[SEP]"))
 
     def near(rows):
         return [r for r in rows[:MOST] if r[1] >= rows[0][1] - SPAN]
