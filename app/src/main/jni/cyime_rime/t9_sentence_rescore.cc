@@ -31,7 +31,10 @@ namespace rime {
 namespace {
 // Which words keep the second model out of a sentence (T9ChooseWithSecond's `learned`). Host comparisons:
 // CYIME_SECOND_LEARNED 0 (any word the user dictionary has: committed or with evidence), 1 (picked by hand: choices of
-// kByHand or more), 2 (none), 3 (as 0, only a word that not all of the sentences read again have), 4 (as 1, the same).
+// kByHand or more), 2 (none), 3 (as 0, only a word that not all of the sentences read again have), 4 (as 1, the same);
+// 5 and 6: as 3 and 4, and not a sentence the user's characters (learned_characters.h) put behind today's choice by more
+// than kSecondLearnedEdge.
+constexpr double kSecondLearnedEdge = 0.5;
 int SecondLearnedMode() {
 #if defined(CYIME_T9_WORK_COUNTERS)
   static const int v = [] { const char* e = std::getenv("CYIME_SECOND_LEARNED"); return e ? std::atoi(e) : 0; }();
@@ -42,9 +45,9 @@ int SecondLearnedMode() {
 }
 bool SecondSkipsFor(const DictEntry& word) {
   switch (SecondLearnedMode()) {
-    case 1: case 4: return word.choices >= 0.5;
+    case 1: case 4: case 6: return word.choices >= 0.5;
     case 2: return false;
-    default: return word.commit_count > 0 || word.evidence > 0;  // 0, 3
+    default: return word.commit_count > 0 || word.evidence > 0;  // 0, 3, 5
   }
 }
 
@@ -1013,6 +1016,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const string kv_ctx = kv_opts->use_context ? left_context : string();
           if (T9ScoreSentencesSync(kv_opts->model, kv_ctx, texts, &neural) &&
               neural.size() == cands.size() && std::isfinite(neural[0])) {
+            const vector<double> unlearned = neural;  // before what the user typed (the second model below)
             // What the user typed after the same characters, for the sentence model too (learned_characters.h).
             T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -1037,6 +1041,15 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                     if (SecondSkipsFor(word)) learned[j] = 1;
                 if (j && std::isfinite(neural[j]) && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram))
                   gains[j] = (cands[j].eng_score - cands[0].eng_score) + kv_opts->weight * (neural[j] - neural[0]);
+              }
+              if (SecondLearnedMode() >= 5 && std::isfinite(neural[win]) && std::isfinite(unlearned[win])) {
+                // What the user typed after the same characters (learned_characters.h) put today's choice ahead of some of
+                // them: the second model does not take one of those (it knows nothing of the user, 景点 → 经典).
+                const double own = kv_opts->weight * (neural[win] - unlearned[win]);
+                for (size_t j = 0; j < cands.size(); ++j)
+                  if (j != win && std::isfinite(neural[j]) && std::isfinite(unlearned[j]) &&
+                      kv_opts->weight * (neural[j] - unlearned[j]) < own - kSecondLearnedEdge)
+                    gains[j] = std::numeric_limits<double>::quiet_NaN();
               }
               if (SecondLearnedMode() >= 3) {
                 // Only a learned word the sentences read again do not all have: one they share is not what they differ by.
