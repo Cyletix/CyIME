@@ -24,6 +24,7 @@ python3 "$java/public_eval/build_pronoun_set.py" "$work/dialogs" "$work/chinese/
 curl -fsSL -o "$work/sdist/snownlp-0.12.3.tar.gz" https://files.pythonhosted.org/packages/source/s/snownlp/snownlp-0.12.3.tar.gz
 python3 "$java/public_eval/build_stream_set.py" "$work/dialogs" "$work/sdist/snownlp-0.12.3.tar.gz" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_formal_set.py" "$work/formal-text" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"; rm -rf "$work/formal-text"
+python3 "$java/public_eval/build_nova_set.py" "$work/nova" "$work/eval"; rm -rf "$work/nova"
 cd "$work"
 engine=$(python3 -c "import json,os; print(os.path.relpath(json.load(open('paths.json'))['engine']))")
 tar -I 'zstd -3 -T0' -cf "$out" paths.json tpl4 models evcls eval "$engine" hostcache/dependencies/onnxruntime-*

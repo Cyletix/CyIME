@@ -871,6 +871,26 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
     if (context.size() + 40 >= second.model->places()) context.erase(context.begin(), context.end() - std::min(context.size(), second.model->places() - 41));
     if (waits()) return today;  // the tokens and the lock took a while
     const auto scores = second.model->Score(context, tokens);
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Offline comparisons of how many, how far and how much (tools/ime_lab/public_eval/second_sweep.py): every sentence
+    // within 16 of today's choice with what both sides make of it.
+    static std::FILE* const dump = [] { const char* name = std::getenv("CYIME_SECOND_DUMP"); return name && *name ? std::fopen(name, "a") : nullptr; }();
+    if (dump) {
+      std::vector<size_t> wide;
+      std::vector<std::vector<int32_t>> all;
+      for (size_t i = 0; i < texts.size(); ++i) {
+        if (!std::isfinite(gains[i]) || gains[i] < gains[today] - 16) continue;
+        wide.push_back(i);
+        std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+        all.push_back(SharedScorer().instance->Tokens(texts[i]));
+      }
+      const auto read = second.model->Score(context, all);
+      std::fprintf(dump, "#\t%s\n", left_context.c_str());
+      for (size_t k = 0; k < wide.size(); ++k)
+        std::fprintf(dump, "%s\t%.4f\t%.4f\t%d\n", texts[wide[k]].c_str(), gains[wide[k]], read[k], wide[k] == today);
+      std::fflush(dump);
+    }
+#endif
     size_t pick = today;
     double best = -std::numeric_limits<double>::infinity();
     for (size_t k = 0; k < near.size(); ++k) {
