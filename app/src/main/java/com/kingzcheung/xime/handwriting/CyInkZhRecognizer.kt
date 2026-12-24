@@ -185,7 +185,7 @@ object CyInkZhRecognizer {
                     }.getOrNull()
                 }
                 rareTemplates = exact ?: if (modelSha != null && modelSha.equals(OCHWPRO_V1_3_SHA, ignoreCase = true)) {
-                    runCatching { HandwritingRarePack.request(context) }
+                    // 只用已有的模板：每次加载都去补下，删掉了的也会被下回来（主进程启动、手写模型换新时会按规矩补）。
                     packCopies.firstNotNullOfOrNull { read ->
                         runCatching {
                             HanziRareTemplates.decode(

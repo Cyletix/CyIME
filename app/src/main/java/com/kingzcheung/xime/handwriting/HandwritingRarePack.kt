@@ -18,6 +18,8 @@ import kotlinx.coroutines.launch
  */
 object HandwritingRarePack {
     private const val KEY_MIGRATED = "handwriting_rare_migrated"
+    /** 已经为哪一版手写模型（ochwpro.onnx 的哈希）换过一次模板。网上暂时没有配得上的模板时，不再每次启动重下。 */
+    private const val KEY_TRIED_FOR = "handwriting_rare_tried_for"
     private const val HANDWRITING_MODEL = "ochwpro"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -48,18 +50,33 @@ object HandwritingRarePack {
         ModelManager.getModel(BuiltinModelCatalog.HANDWRITING_RARE) ?: return false
         val copies = copies(app)
         if (copies.isEmpty()) return true
-        val model = ModelManager.getModel(HANDWRITING_MODEL) ?: return false
-        val sha = ModelManager.installedVersionOf(app, model)?.files
+        ModelManager.getModel(HANDWRITING_MODEL) ?: return false
+        return isTemplateMismatch(copies, modelSha(app))
+    }
+
+    private fun modelSha(app: Context): String? {
+        val model = ModelManager.getModel(HANDWRITING_MODEL) ?: return null
+        return ModelManager.installedVersionOf(app, model)?.files
             ?.firstOrNull { it.name == "ochwpro.onnx" }?.sha256?.takeIf { it.isNotEmpty() }
-        return isTemplateMismatch(copies, sha)
     }
 
     /** 排进默认模型队列（没网、失败时以后自动再试；在模型管理里删掉就不再自动补），并马上开始下。 */
     fun request(context: Context) {
         val app = context.applicationContext ?: context
+        // 下载器、队列和它记的「删掉了、处理过」都只在主进程里算数；别的进程（:inference）叫进来会和主进程抢同一批文件。
+        if (!DefaultModelInstaller.isMainProcess(app)) return
         if (!missing(app)) return
         val pack = ModelManager.getModel(BuiltinModelCatalog.HANDWRITING_RARE) ?: return
+        // 已经下着一份模板、只是配不上现在的手写模型：同一版手写模型只换一次。
+        val sha = modelSha(app)
+        val prefs = SettingsPreferences.getPrefsPublic(app)
+        if (sha != null && ModelManager.isModelDownloaded(app, pack)) {
+            if (prefs.getString(KEY_TRIED_FOR, null) == sha) return
+            prefs.edit().putString(KEY_TRIED_FOR, sha).apply()
+        }
         DefaultModelInstaller.requestGuided(app, setOf(pack.id), allowMetered = false)
+        // 用移动数据时只排队，等 Wi-Fi 由队列来下（和别的默认模型一样，不悄悄用流量）。
+        if (!DefaultModelInstaller.meteredAllowed(app)) return
         scope.launch {
             ModelManager.loadFromRemote(app)
             if (!missing(app)) return@launch
