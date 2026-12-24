@@ -183,7 +183,7 @@ object AssociationService {
         val memory = if (englishOptions && completeWords) runCatching {
             com.kingzcheung.xime.settings.EnglishWordMemory.suggestions(
                 com.kingzcheung.xime.settings.SchemaManager.getRimeDir(context), prefix)
-        }.getOrNull() else null
+        }.getOrNull()?.let { m -> memoryKeepingTypedWord(prefix, m, ::isKnownEnglishWord) } else null
         val memoryByLower = if (memory == null || memory.isEmpty) emptyMap() else buildMap {
             memory.exact?.let { put(it.lowercase(), it) }
             memory.prefixes.forEach { put(it.lowercase(), it) }
@@ -242,6 +242,20 @@ object AssociationService {
         return if (capitalI)
             (listOf("I") + completed).distinctBy { it.lowercase() }.take(topK)
         else completed
+    }
+
+    /**
+     * 打了大写的词典词（It、Us）不被只是大写位对得上的记忆（IT、US）换掉：记忆里的那个改成补全排在后面。
+     * 打的不是词典词（Cyime）时照旧给记住的 CyIME。
+     */
+    internal fun memoryKeepingTypedWord(
+        prefix: String,
+        memory: com.kingzcheung.xime.settings.EnglishWordMemory.Suggestions,
+        known: (String) -> Boolean,
+    ): com.kingzcheung.xime.settings.EnglishWordMemory.Suggestions {
+        val exact = memory.exact ?: return memory
+        if (exact == prefix || prefix.none { it.isUpperCase() } || !known(prefix)) return memory
+        return memory.copy(exact = null, prefixes = listOf(exact) + memory.prefixes)
     }
 
     /**

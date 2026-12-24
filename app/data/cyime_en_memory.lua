@@ -210,10 +210,16 @@ local function remembered_order(input, env, yield)
     local function emit_head()
         local offset = english_first(head[1], upper) and 0 or 4
         -- Abc typed, the dictionary has ABC before Abc: the one spelled as typed goes first, first time too.
+        -- Also when the remembered spelling only matches the typed capitals (It typed, IT remembered): It stays
+        -- first and IT goes with the completions. Cyime still brings CyIME first: no word is spelled Cyime (the raw letters do not count).
         local own
-        if not exact and upper and #code >= 2 then
+        if upper and #code >= 2 and exact ~= code then
             for _, cand in ipairs(head) do
-                if cand.text == code then exact, own = code, cand break end
+                if cand.text == code and (not exact or cand.type ~= "raw") then
+                    if exact then table.insert(prefixes, 1, exact) end
+                    exact, own = code, cand
+                    break
+                end
             end
         end
         local out, inserted = {}, {}
@@ -231,7 +237,10 @@ local function remembered_order(input, env, yield)
                 for _, text in ipairs(slots[pos]) do add(text) end
                 slots[pos] = nil
             elseif i <= #head then
-                if not inserted[head[i].text] then out[#out + 1] = head[i] end
+                if not inserted[head[i].text] then
+                    out[#out + 1] = head[i]
+                    inserted[head[i].text] = true
+                end
                 i = i + 1
             else
                 -- Fewer candidates than the slot: the remaining words follow.

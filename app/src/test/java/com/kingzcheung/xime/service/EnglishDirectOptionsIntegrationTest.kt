@@ -153,4 +153,17 @@ class EnglishDirectOptionsIntegrationTest {
             DirectWordLearning.forget(app, AssociationService.ENGLISH_LEARNING, "CyIME")
         }
     }
+
+    @Test fun typedDictionaryWordWithCapitalIsNotReplacedByRememberedCapitals() {
+        val memory = EnglishWordMemory.Suggestions("IT", emptyList())
+        val known = setOf("it")::contains
+        // It（句首大写）是词典词：记住的 IT 改成补全，不当首选。
+        assertEquals(EnglishWordMemory.Suggestions(null, listOf("IT")),
+            AssociationService.memoryKeepingTypedWord("It", memory) { known(it.lowercase()) })
+        // 打的就是 IT、全小写 it、或不是词典词的 Cyime：照旧。
+        assertEquals(memory, AssociationService.memoryKeepingTypedWord("IT", memory) { known(it.lowercase()) })
+        assertEquals(memory, AssociationService.memoryKeepingTypedWord("it", memory) { known(it.lowercase()) })
+        val cy = EnglishWordMemory.Suggestions("CyIME", emptyList())
+        assertEquals(cy, AssociationService.memoryKeepingTypedWord("Cyime", cy) { false })
+    }
 }

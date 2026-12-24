@@ -842,6 +842,10 @@ class DoublePinyinSchemeTest {
     @Test fun microsoftFourteenKeyAcceptsLAndSemicolonForIng() {
         val text = DoublePinyinScheme.MICROSOFT.k14Schema(base14)
         assertTrue("alphabet 应含分号", Regex("(?m)^  alphabet: .*;").containsMatchIn(text))
+        // 分号不当起码：没在打字时按分号（外接键盘）仍出「；」，同 26 键。
+        assertTrue(text.contains("  initials: zyxwvutsrqponmlkjihgfedcbaQETUOADGJZCB\n"))
+        assertEquals(1, Regex("(?m)^  initials:").findAll(text).count())
+        assertTrue(DoublePinyinScheme.BUILTINS.filter { !it.usesSemicolon }.none { it.k14Schema(base14).contains("  initials:") })
         val rules = text.substringAfter("  algebra:\n").lines().takeWhile { it.startsWith("    - ") }
             .map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
         val bing = spellings(rules, "bing")

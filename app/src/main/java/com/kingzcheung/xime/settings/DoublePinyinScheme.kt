@@ -410,6 +410,10 @@ data class DoublePinyinScheme(
         text = replaceList(text, "speller", "algebra", listOf("erase/^[A-Z]$/") + algebra() + semicolonOnL() + merged)
         if (usesSemicolon) {
             // 14 键上微软双拼同时支持 L 键（derive/;/l/）与直接输入分号键（外接键盘/角标，#1259）。
+            // 分号只进字母表、不进 initials（同 26 键）：方案没写 initials 时 librime 拿字母表当起码，没在打字时按分号就不出「；」。
+            val alphabet = Regex("(?m)^  alphabet: ([^\\r\\n;#\\s]+)").find(text)?.groupValues?.get(1)
+            if (alphabet != null && !Regex("(?m)^  initials:").containsMatchIn(text))
+                text = text.replaceFirst(Regex("(?m)^(  alphabet: .*)$"), "$1\n  initials: $alphabet")
             text = text.replaceFirst(Regex("(?m)^(  alphabet: [^\\r\\n;#]*?)([ \\t]*(?:#.*)?)$"), "$1;$2")
         }
         val prism = Regex("(?m)^  prism: double_pinyin_flypy_14jian\\b.*$")

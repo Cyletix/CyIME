@@ -214,6 +214,8 @@ internal fun rememberImeKeyboardCallbacks(
                     val auxText = if (numberShown || service.keyRouter.unicodeCodeDigit(text) || service.keyRouter.continuesPhraseCode(text)) null
                         else service.keyRouter.auxCode.acceptsCommittedText(text)
                     if (schemeCode != null) service.keyRouter.handleKeyPress(schemeCode, false)
+                    // 雾凇 26 键打着 Unicode 码（U26）时，角标上下滑出的数字同样接进编码，和 [commitKeyText] 一样。
+                    else if (!numberShown && service.keyRouter.unicodeCodeDigit(text)) service.keyRouter.handleKeyPress(text, false)
                     else if (auxText != null) service.keyRouter.handleKeyPress(auxText, auxText.singleOrNull()?.isUpperCase() == true)
                     else service.textCommit.commitLiteralText(text, preserveWidth = true)
                 }
