@@ -15,6 +15,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <condition_variable>
 #include <cstdlib>
 #include <filesystem>
@@ -873,11 +874,14 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
     if (dump) {
       std::vector<size_t> wide;
       std::vector<std::vector<int32_t>> all;
-      for (size_t i = 0; i < texts.size(); ++i) {
-        if (!std::isfinite(gains[i]) || gains[i] < gains[today] - 16) continue;
-        wide.push_back(i);
+      {
         std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
-        all.push_back(SharedScorer().instance->Tokens(texts[i]));
+        const auto* s = SharedScorer().instance.get();
+        for (size_t i = 0; s && i < texts.size(); ++i) {
+          if (!std::isfinite(gains[i]) || gains[i] < gains[today] - 16) continue;
+          wide.push_back(i);
+          all.push_back(s->Tokens(texts[i]));
+        }
       }
       const auto read = second.model->Score(context, all);
       std::fprintf(dump, "#\t%s\n", left_context.c_str());
@@ -956,7 +960,8 @@ bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
 bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
                        const std::vector<std::string>& texts, std::vector<double>* scores) {
   if (texts.empty() || !scores || KeyWaits()) return false;
-  if (SearchTimeUp()) {
+  // The wider pass (T9SearchMayGoOn) stops for a commit at once: what is shown is what it commits.
+  if (SearchTimeUp() || (search_reached_end && commit_waits)) {
     // At least this slow: the next commit does not wait for a search of this length.
     if (!search_reached_end) ms_per_key = std::max(ms_per_key, 1.5 * MsSince(search_began) / static_cast<double>(search_keys));
     return false;

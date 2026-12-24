@@ -528,6 +528,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   const bool searching = searchable && T9BeginSentenceSearch(o.t9_sentence_model_, total);
   bool search_failed = false;  // cut short: what follows goes on as if there had been none
   bool found_by_search = false;
+  bool search_partial = false;  // the wider pass was wanted and did not finish: not cached, the next pause tries again
   const string given = ((kv || searching) && o.t9_sentence_use_context_)
       ? (!o.t9_left_context_.empty() ? o.t9_left_context_ : preceding)
       : string();
@@ -1724,8 +1725,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                                    static_cast<size_t>(knob("CYIME_TRIED", 32)), static_cast<size_t>(knob("CYIME_LINES", 10))};
     static const bool twice = knob("CYIME_TWICE", 1) != 0;
     for (int pass = 0; pass < (twice ? 2 : 1) && !search_failed; ++pass) {
+      if (pass) search_partial = true;
       if (pass && !T9SearchMayGoOn()) break;
-      if (pass) width = wider;
+      if (pass)  // never narrower than the schema's own
+        width = {std::max(width.detour, wider.detour), std::max(width.far, wider.far), std::max(width.near, wider.near),
+                 std::max(width.tried, wider.tried), std::max(width.lines, wider.lines)};
       map<size_t, vector<an<T9Line>>> together;
       together[0].push_back(states.at(0).front());
       extend(graph, together, false, 0, true);
@@ -1734,6 +1738,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (search_failed || last == together.end()) break;
       if (!pass) T9SentenceSearchDone();
       auto& finished = states[total];
+      // The wider pass adds its best few only: every one is read again when the pause chooses.
+      if (pass && last->second.size() > width.lines) last->second.resize(width.lines);
       for (const auto& line : last->second) {
         const auto same = std::find_if(finished.begin(), finished.end(),
                                        [&](const auto& other) { return other->text == line->text && !other->corrected; });
@@ -1745,6 +1751,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         finished.push_back(line);
       }
       found_by_search = true;
+      if (pass) search_partial = false;
     }
     // The second pass cut short: what follows still reads the sentences of the first.
     if (found_by_search) search_failed = false;
@@ -2409,7 +2416,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   for (const auto& [rank, line] : border_lines) add_path(rank, line, true);
   restore(paths);
   // (A search that was cut short is not what these keys come to.)
-  if (cache && !slip_sentences && !search_failed) {
+  if (cache && !slip_sentences && !search_failed && !search_partial) {
     size_t bytes = paths.capacity() * sizeof(T9Path);
     for (const auto& path : paths) bytes += T9SentenceBytes(path.sentence);
     cache->results.Put(cache_key, std::move(paths), bytes);
