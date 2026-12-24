@@ -50,7 +50,7 @@ def run(args):
     jobs = []
     for layout in args.layouts.split(","):
         keys = LAYOUTS[layout]
-        for kind, line in (("base", lambda r, k: f"M\t{r[0]}\t{k}\t{r[3]}\n"), ("learn", lambda r, k: f"T\t{k}\t{r[3]}\n")):
+        for kind, line in (("base", lambda r, k: f"M\t{r[0]}\t{k}\t{r[3]}\n"), ("learn", lambda r, k: f"F\t{k}\n" if args.accept else f"T\t{k}\t{r[3]}\n")):
             if kind == "base" and args.learn_only:
                 continue
             script = out / f"{kind}-{layout}.txt"
@@ -91,6 +91,8 @@ def compare(args):
 
 def report(title, runs, verbose):
     n = min(len(r) for r in runs)
+    if not n:
+        return
     if title:
         print(title + "：", end="")
     print(f"{n} 句，首选对（各份依次）")
@@ -112,6 +114,7 @@ def main():
     r.add_argument("work"), r.add_argument("out")
     r.add_argument("--half", default="tune"), r.add_argument("--start", type=int, default=0), r.add_argument("--n", type=int, default=900)
     r.add_argument("--cases", default="cases.tsv", help="WORK/eval 里的用例文件，如 stream-cases.tsv（--half kd-film、review…）")
+    r.add_argument("--accept", action="store_true", help="从不改，对错都照首选上屏（只看 --then 的句子有没有被自己的错带歪）")
     r.add_argument("--then", default="", help="学完再看这些、不上屏：文件:哪一份:几句，逗号隔开，如 stream-cases.tsv:daily:300")
     r.add_argument("--layouts", default="t9_pinyin,pinyin_14jian,rime_ice")
     r.add_argument("--mixed", action="store_true", help="开着中英混输"), r.add_argument("--learn-only", action="store_true", help="不跑对照")

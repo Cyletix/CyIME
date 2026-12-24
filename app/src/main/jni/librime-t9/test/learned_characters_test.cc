@@ -67,6 +67,17 @@ TEST(LearnedCharacters, ForgottenAndTakenBackAreGone) {
   EXPECT_EQ(learned.CharacterGain("我在", "书店"), 0.0);
 }
 
+TEST(LearnedCharacters, ALongerWordStillSpeaksForAForgottenOne) {
+  LearnedContext learned;
+  learned.Add("附近的", "景点", 1.0, 1);
+  learned.Add("我想去", "景点门票", 1.0, 2);
+  const double both = learned.CharacterGain("附近的", "景点");
+  learned.Forget("景点");
+  EXPECT_LT(learned.CharacterGain("附近的", "景点"), both);
+  learned.Forget("景点门票");
+  EXPECT_EQ(learned.CharacterGain("附近的", "景点"), 0.0);
+}
+
 TEST(LearnedCharacters, MarksLettersAndTheUnknownStartAnew) {
   LearnedContext learned;
   learned.Add("好的，", "书店", 1.0, 1);  // the start of a text

@@ -995,9 +995,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           if (T9ScoreSentencesSync(kv_opts->model, kv_ctx, texts, &neural) &&
               neural.size() == cands.size() && std::isfinite(neural[0])) {
             // What the user typed after the same characters, for the sentence model too (learned_characters.h).
-            if (learned_context)
-              for (size_t j = 0; j < cands.size(); ++j)
-                neural[j] += T9LearnedCharactersShare() * learned_context->CharacterGain(learned_before, texts[j]);
+            T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
 #if defined(CYIME_T9_WORK_COUNTERS)
             for (size_t j = 0; j < cands.size(); ++j)
               T9DumpSentence(q.input, j, cands[j].eng_score, 0.0, neural[j], *cands[j].sent);
@@ -1248,6 +1246,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         vector<double> neural;
         if (T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
             neural.size() == texts.size() && std::isfinite(neural[0])) {
+          T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
           an<Sentence> winner;
           double best_gain = margin;
           for (size_t j = 0; j < weighed.size(); ++j) {
@@ -1403,6 +1402,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         if (slips.size() > 1 &&
             T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
             neural.size() == slips.size() && std::isfinite(neural[0])) {
+          T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
           size_t win = 0;
           double best_gain = kv_opts->margin;
           for (size_t j = 1; j < slips.size(); ++j) {

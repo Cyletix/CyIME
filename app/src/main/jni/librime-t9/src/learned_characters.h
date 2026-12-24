@@ -13,7 +13,8 @@
 // the words in it. As everywhere in learned_context.h a text gains by what was typed and never loses by it.
 //
 // Nothing new is stored: the counts are made from the places (one character before: the places of one; two and three:
-// the places of two), so a word forgotten, taken back or typed in incognito is as absent here as there.
+// the places of two), so what is taken back or typed in incognito is as absent here as there. A word forgotten is gone
+// from the places; a longer word that holds it (景点门票 for 景点) was typed too and still speaks for its characters.
 //
 // Header only, no Rime types: unit tested in t9_test (test/learned_characters_test.cc).
 #ifndef CYIME_LEARNED_CHARACTERS_H_

@@ -646,11 +646,14 @@ using Clock = std::chrono::steady_clock;
 #if defined(__ANDROID__)
 constexpr bool kTimed = true;
 constexpr double kIdleMs = 400;   // nobody waits: a slow phone gives up here
-#else
+#elif defined(CYIME_T9_WORK_COUNTERS)
 // Host replays do not depend on the machine's speed, unless CYIME_SEARCH_MS gives the search a limit: 200 stands for a
 // phone half as fast as this computer.
 const double kIdleMs = Setting("CYIME_SEARCH_MS", 0);
 const bool kTimed = kIdleMs > 0;
+#else
+constexpr bool kTimed = false;
+constexpr double kIdleMs = 400;
 #endif
 constexpr double kCommitMs = 50;  // a commit waits
 

@@ -560,9 +560,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
              : std::isfinite(neural[0]));
     // What the user typed after the same characters, for the sentence model too (learned_characters.h).
-    if (apply && kv && learned_context)
-      for (size_t j = 0; j < texts.size(); ++j)
-        neural[j] += T9LearnedCharactersShare() * learned_context->CharacterGain(learned_before, texts[j]);
+    if (apply && kv) T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
 #if defined(CYIME_T9_WORK_COUNTERS)
     if (apply && kv)
       for (size_t j = 0; j < indices.size(); ++j)
@@ -833,6 +831,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (!scored.empty() && T9ScoreSentencesSync(o.t9_sentence_model_, kv_ctx, batch, &values) &&
           values.size() == batch.size() &&
           std::all_of(values.begin(), values.end(), [](double value) { return std::isfinite(value); })) {
+        T9AddLearnedCharacters(learned_context, learned_before, batch, &values);
 #if defined(CYIME_T9_WORK_COUNTERS)
         // Numbered from 100: 100 the sentence that leads, then the ones through a tap near a border.
         T9DumpSentence(input, 100, paths[lead].sentence.entry().weight, typed_weight, values[0], paths[lead].sentence);
@@ -1287,9 +1286,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     for (const auto& line : lines) texts.push_back(line->text);
     vector<double> values;
     if (!T9ScoreBeginnings(o.t9_sentence_model_, kv_ctx, texts, &values)) { search_failed = true; return; }
-    if (learned_context)
-      for (size_t i = 0; i < values.size(); ++i)
-        values[i] += T9LearnedCharactersShare() * learned_context->CharacterGain(learned_before, texts[i]);
+    T9AddLearnedCharacters(learned_context, learned_before, texts, &values);
     size_t kept = 0;
     for (size_t i = 0; i < lines.size(); ++i) {
       if (!std::isfinite(values[i])) continue;

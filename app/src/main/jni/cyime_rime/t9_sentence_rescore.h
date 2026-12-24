@@ -8,6 +8,8 @@
 #include <rime/common.h>
 #include <rime/gear/poet.h>
 
+#include <learned_context.h>
+
 #include "t9_script_query.h"
 
 class T9NgramModel;
@@ -25,6 +27,15 @@ inline double T9LearnedCharactersShare() {
 #else
   return 1.0;
 #endif
+}
+
+// Adds it to the sentence model's `scores` of `texts`, which stand after `before` (Translator::LearnedBefore). Wherever
+// that model compares sentences after a pause: left out of one, a sentence that leads thanks to it would lose there.
+inline void T9AddLearnedCharacters(const cyime::LearnedContext* learned, const string& before, const vector<string>& texts,
+                                   vector<double>* scores) {
+  if (!learned || learned->empty() || scores->size() != texts.size()) return;
+  for (size_t i = 0; i < texts.size(); ++i)
+    (*scores)[i] += T9LearnedCharactersShare() * learned->CharacterGain(before, texts[i]);
 }
 
 // Leaves one sentence in `sentences`: the word model's choice among Rime's n-best made without
