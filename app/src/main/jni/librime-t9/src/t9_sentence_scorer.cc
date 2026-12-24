@@ -37,6 +37,15 @@ namespace rime {
 namespace {
 
 #if defined(CYIME_T9_WORK_COUNTERS)
+// How far back the sentence model reads (2026-12-24, until then 16 and 32): what the keyboard reads before the cursor
+// (XimeInputMethodService.sentenceContextBefore) and of a previous message (PreviousMessage.MAX_CHARS). KdConv and
+// CrossWOZ dialogues, first clause of a turn after all the same person said before, the 34 MB model, `final` half
+// 9749 sentences as the keyboard hands them over (Sentence Eval 51496429471, host engine): first choice right
+//   in the text box, 16 -> 48: nine keys 6641 -> 6784, 14 keys 7019 -> 7141, full pinyin 7605 -> 7736, Xiaohe 7606 -> 7740;
+//   after a message, 32 -> 64: nine keys 6724 -> 6824, 14 keys 7111 -> 7182, full pinyin 7704 -> 7769, Xiaohe 7705 -> 7773.
+// The pause's p95 grows 15-42 ms. 88 characters were no better than 64; the model was trained on runs of 2-40.
+constexpr size_t kFieldChars = 48;
+constexpr size_t kPreviousChars = 64;
 // Host comparisons only: CYIME_CONTEXT_MODE=stop reads the context as before 2026-12-23.
 bool ContextStopsAtPunctuation() {
   static const bool stop = [] { const char* v = std::getenv("CYIME_CONTEXT_MODE"); return v && std::string(v) == "stop"; }();
@@ -45,17 +54,17 @@ bool ContextStopsAtPunctuation() {
 // CYIME_PREVIOUS_CHARS: how many characters of a previous message (kPreviousMessageEnd) are read.
 size_t PreviousMessageChars() {
   static const int chars = [] { const char* v = std::getenv("CYIME_PREVIOUS_CHARS"); return v ? std::atoi(v) : 0; }();
-  return chars > 0 && chars <= 100 ? static_cast<size_t>(chars) : 32;
+  return chars > 0 && chars <= 100 ? static_cast<size_t>(chars) : kPreviousChars;
 }
 // CYIME_FIELD_CHARS: how many characters before the cursor are read when the text box is not empty.
 size_t FieldChars() {
   static const int chars = [] { const char* v = std::getenv("CYIME_FIELD_CHARS"); return v ? std::atoi(v) : 0; }();
-  return chars > 0 && chars <= 100 ? static_cast<size_t>(chars) : 16;
+  return chars > 0 && chars <= 100 ? static_cast<size_t>(chars) : kFieldChars;
 }
 #else
 bool ContextStopsAtPunctuation() { return false; }
-size_t PreviousMessageChars() { return 32; }
-size_t FieldChars() { return 16; }
+size_t PreviousMessageChars() { return kPreviousChars; }
+size_t FieldChars() { return kFieldChars; }
 #endif
 
 // How much of a sentence's score is its reading after the text before it; the rest is its reading as a beginning. After a
