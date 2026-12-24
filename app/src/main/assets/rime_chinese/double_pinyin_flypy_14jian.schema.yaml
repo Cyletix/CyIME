@@ -234,6 +234,8 @@ t9:
   model_sentences_on_pause: true
   model_sentences_rime_weight: 0.15
   sentence_model: t9_rerank
+  # 停一下后整句再加句尾概率（2026-12-25 补上，同 14 键全拼、26 键双拼，见 pinyin_14jian.schema.yaml）。
+  pause_eos_weight: 1
   sentence_weight: 2.05
   sentence_margin: 1.40
   sentence_min_syllables: 4
@@ -246,11 +248,15 @@ t9:
   search_lines: 6
   search_tried: 16
   search_beside: 8
+  # 单打一个词时停一下按前文重挑首选（2026-12-25 补上，同 14 键全拼、26 键双拼，见 t9_pinyin.schema.yaml）。
+  word_choice_weight: 0.75
+  word_choice_margin: 0.5
   joint_requires_ngram: true
   source_budget: 16
   pool_budget: 16
   dictionary_beam: 64
-  sentence_beam: 8
+  # 2026-12-25 8 → 16，同 14 键全拼（12-23 那次只改了全拼）：合并键读音多，组句多留一倍的半句，正确的整句更常进可挑的那批。
+  sentence_beam: 16
   result_budget: 12
   spelling_penalty: 0
   word_penalty: 8.0
