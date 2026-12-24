@@ -13,6 +13,8 @@ import java.util.TreeMap;
  * 随机按键：每种键盘打字、选词、退格、空格、标点、大写、固定、忘词、开关无痕，看住三件事：
  * 选中的词一定上屏或留在编码前面；没打完的编码不会一声不响消失；同一屏候选没有重复。
  * ChaosInputProbe 只有三种拼音键盘，查的是清空和异常；这里补上双拼、五笔、仓颉、速成、注音、笔画，查的是文字。
+ * -Dpause=true：再加上「光标前有字」和「停一下」。随机给前文（汉字、数字、标点、上一条消息、表情、被切成一半的表情），
+ * 随机停下来整理候选（键盘停手后做的那几步），看住：编码不变，候选不重复，打字时看见的首选还翻得到。
  * 参数：引擎库目录、部署用的用户目录（专用的拷贝，会写进学习记录）、种子、每种键盘的步数、方案……
  */
 public final class RandomTypingProbe {
@@ -22,6 +24,12 @@ public final class RandomTypingProbe {
   /** App 按设置写给引擎的开关（ImeSessionController），会改写、增删候选。没有这项的方案不受影响。 */
   static final String[] OPTIONS = {"emoji", "cyime_symbol_names", "cyime_chemical_formulas", "traditionalization",
       "cyime_datetime", "full_shape"};
+  /** 光标前的字，键盘照 getTextBeforeCursor 给：可能从表情中间切开；\u001d 前面的是上一条消息（PreviousMessage.kt）。 */
+  static final String[] BEFORE = {"我们去", "这家店的", "好的，", "周边有什么酒店呢？", "3", "下午 3:", "25", "2.5", "一共10", "星期2",
+      "\n", "。", "她说", "123456789012", "abc", "v2", "😀", "好😀", "\uDE00好", "好\uD83D", "妈妈来了\u001d", "周边有景点吗？\u001d",
+      "😀\u001d", "\u001d", "１２", "①", "\u200d", " ", "你好 ", "龘", "𠮷", "𠮷3", "\u001d3", "好的，\u001d，"};
+  static final boolean PAUSE = Boolean.getBoolean("pause");
+  static int pauses, changed;
   static RimeEngine e;
   static String schema;
   static Random r;
@@ -59,11 +67,14 @@ public final class RandomTypingProbe {
       for (String sample : samples.get(kind.getKey())) System.out.println("    " + sample);
       if (!kind.getKey().contains("（提示）")) bad += kind.getValue();
     }
+    if (PAUSE) System.out.println("停顿 " + pauses + " 次，换了首选 " + changed + " 次");
     System.out.println("VIOLATIONS " + bad);
     if (bad != 0) System.exit(1);
   }
 
   static void step() {
+    if (PAUSE && r.nextInt(5) == 0 && !e.nativeGetInput().isEmpty()) { pause(); look(); return; }
+    if (PAUSE && e.nativeGetInput().isEmpty() && digits().isEmpty() && r.nextInt(3) == 0) before();
     int pick = r.nextInt(100);
     // 九键下空格、标点、大写不直接送引擎：App 自己选首选、清空、再上屏。
     if (schema.startsWith("t9") && pick >= 82 && pick < 93) { if (pick < 87) press('\'', 0); else clear(); return; }
@@ -88,6 +99,39 @@ public final class RandomTypingProbe {
       }
     }
     look();
+  }
+
+  static void before() {
+    String text = r.nextInt(4) == 0 ? null : BEFORE[r.nextInt(BEFORE.length)];
+    if (text != null && r.nextInt(4) == 0) text = BEFORE[r.nextInt(BEFORE.length)] + text;
+    log("前文[" + text + "]");
+    e.nativeSetT9LeftContext(text);
+    if (r.nextInt(6) == 0) e.nativeNoteOtherField(r.nextBoolean());
+    if (text != null && r.nextInt(4) == 0) e.nativeNoteTypedText(text);
+  }
+
+  /** 停手以后键盘做的整理（SentenceEvalProbe、ChatReplay.settle 同样的几步）。 */
+  static void pause() {
+    String input = e.nativeGetInput(), left = digits();
+    String[][] rows = e.nativeInspectCandidates(60);
+    String first = rows.length == 0 ? null : rows[0][0];
+    log("停");
+    pauses++;
+    long until = System.currentTimeMillis() + 5000;
+    int state = e.nativeT9RefinementState();
+    try {
+      while (state == 1 && System.currentTimeMillis() < until) { Thread.sleep(2); state = e.nativeT9RefinementState(); }
+    } catch (InterruptedException ignored) { }
+    if (state == 1) report("整理五秒没做完", input);
+    if (state == 2) e.nativeRefineT9Sentences();
+    if (state != 1 && !schema.startsWith("t9")) e.nativeRefineOmission();
+    if (!e.nativeGetInput().equals(input) || !digits().equals(left)) report("停一下编码变了", input + " → " + e.nativeGetInput());
+    rows = e.nativeInspectCandidates(200);
+    if (first == null) return;
+    if (rows.length == 0) { report("停一下候选没了", input + " 原首选 " + first); return; }
+    if (!rows[0][0].equals(first)) changed++;
+    for (String[] row : rows) if (row[0].equals(first)) return;
+    report("停一下原首选翻不到了", input + " 原首选 " + first + " 现首选 " + rows[0][0]);
   }
 
   static char letter() {
