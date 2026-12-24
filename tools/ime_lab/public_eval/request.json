@@ -11,7 +11,8 @@
    "ref": "HEAD",
    "java": {
     "context.previous": "true",
-    "context.pick": "2"
+    "context.pick": "2",
+    "context.last": "32"
    },
    "env": {
     "CYIME_PREVIOUS_CHARS": "32"
@@ -25,7 +26,8 @@
    "ref": "HEAD",
    "java": {
     "context.previous": "true",
-    "context.pick": "2"
+    "context.pick": "2",
+    "context.last": "48"
    },
    "env": {
     "CYIME_PREVIOUS_CHARS": "48"
@@ -39,7 +41,8 @@
    "ref": "HEAD",
    "java": {
     "context.previous": "true",
-    "context.pick": "2"
+    "context.pick": "2",
+    "context.last": "64"
    },
    "env": {
     "CYIME_PREVIOUS_CHARS": "64"
@@ -52,7 +55,8 @@
    "tag": "f16",
    "ref": "HEAD",
    "java": {
-    "context.pick": "2"
+    "context.pick": "2",
+    "context.last": "16"
    },
    "env": {
     "CYIME_FIELD_CHARS": "16"
@@ -65,7 +69,8 @@
    "tag": "f32",
    "ref": "HEAD",
    "java": {
-    "context.pick": "2"
+    "context.pick": "2",
+    "context.last": "32"
    },
    "env": {
     "CYIME_FIELD_CHARS": "32"
@@ -78,7 +83,8 @@
    "tag": "f48",
    "ref": "HEAD",
    "java": {
-    "context.pick": "2"
+    "context.pick": "2",
+    "context.last": "48"
    },
    "env": {
     "CYIME_FIELD_CHARS": "48"
