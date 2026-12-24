@@ -22,32 +22,25 @@ import kotlinx.coroutines.withContext
 internal const val FULL_SHAPE_ASCII_OPTION = "cyime_full_shape_ascii"
 
 /**
- * 字母键盘停一下后要不要让引擎补查一遍。26 键全拼补漏键和打反两种，各跟自己的开关（关掉时方案补丁已让引擎不查）；
- * 双拼补少打一个键、同一个键多按一下、两个键打反，后两种和设置页一样要先开着邻键纠错。
+ * 停一下以后要不要整理：补漏键、打反做了的布局（[com.kingzcheung.xime.settings.LayoutFeature.PAUSE_CORRECTION]），加上合并键布局
+ * （14 键双拼、自建的 18 键 20 键）。合并键的补查还没做，可整句重排、两个模型一起拼、单打一个词看前文、他/她/它跟着走也都在这一步里，
+ * 以前跟着一起不做，方案 t9 段里的整句重排从来没用上（2026-12-25）。这些方案把补查方案写成空名，引擎只整理、不补查。
+ * 内置 17/18 键和导入的合并键布局用的是别的方案，没有整句模型，仍不整理。
  */
-internal fun pauseLookupWanted(
-    doublePinyin: Boolean, neighbor: Boolean, typo: (com.kingzcheung.xime.settings.SpellingPatches.Typo) -> Boolean,
-): Boolean {
-    val omission = typo(com.kingzcheung.xime.settings.SpellingPatches.Typo.OMISSION)
-    val swap = typo(com.kingzcheung.xime.settings.SpellingPatches.Typo.TRANSPOSITION)
-    return if (!doublePinyin) omission || swap
-        else omission || (neighbor && (swap || typo(com.kingzcheung.xime.settings.SpellingPatches.Typo.EXTRA)))
-}
+internal fun pauseRefines(lookups: Boolean, scheme: com.kingzcheung.xime.settings.InputScheme,
+                          traits: com.kingzcheung.xime.settings.LayoutTraits): Boolean =
+    lookups || when (traits.tap) {
+        com.kingzcheung.xime.settings.TapCode.MERGED_CAPITAL -> scheme == com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN
+        // 自建布局的方案由 26 键方案生成（CustomKeyboardLayout.schema、DoublePinyinScheme.layoutSchema）。
+        com.kingzcheung.xime.settings.TapCode.LOWERCASE_LETTER -> traits.mergedKeys && traits.slideOutLetters &&
+            (scheme == com.kingzcheung.xime.settings.InputScheme.PINYIN || scheme == com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN)
+        else -> false
+    }
 
 /**
  * 停顿纠错查的输入：26 键只有小写字母；14 键只有合并键的大写代表字母（QETUOADGJZCB）和 l、m。
  * 14 键里选过拼音后出现的单个精确字母（小写 a、s 等）纠错索引不认，这时不查。
  */
-/**
- * 停一下以后要不要整理：补漏键、打反做了的布局（[com.kingzcheung.xime.settings.LayoutFeature.PAUSE_CORRECTION]），加上 14 键双拼。
- * 14 键双拼的补查还没做，可整句重排、两个模型一起拼、单打一个词看前文、他/她/它跟着走也都在这一步里，以前跟着一起不做，
- * 方案 t9 段里的整句重排从来没用上（2026-12-25）。它的方案把补查方案写成空名，引擎只整理、不补查。
- */
-internal fun pauseRefines(lookups: Boolean, scheme: com.kingzcheung.xime.settings.InputScheme,
-                          tap: com.kingzcheung.xime.settings.TapCode): Boolean =
-    lookups || scheme == com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN &&
-        tap == com.kingzcheung.xime.settings.TapCode.MERGED_CAPITAL
-
 internal fun pauseInputLetters(input: String, merged14: Boolean): Boolean =
     if (merged14) input.all { it in "QETUOADGJZCBlm" } else input.all { it in 'a'..'z' }
 
@@ -117,25 +110,18 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         val ui = service.uiState.value
         val profile = ui.inputProfile
         // 哪些布局停一下后补：26 键全拼/双拼（11-16）、14 键全拼（11-20，输入是大写代表字母 QETUOADGJZCB，l、m 单独）、
-        // 乱序十七这类每键一个字母的合并键盘。由 LayoutFeatures 按布局能力定，没做的（合并键双拼、自建合并键等）在那里登记。
-        val doublePinyin = profile.scheme == com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN
+        // 乱序十七这类每键一个字母的合并键盘。由 LayoutFeatures 按布局能力定；没做的合并键双拼、自建合并键只整理（见 pauseRefines）。
         val traits = com.kingzcheung.xime.settings.LayoutTraits.of(profile.layout)
         val capital = traits.tap == com.kingzcheung.xime.settings.TapCode.MERGED_CAPITAL
-        val merged14 = profile.scheme == com.kingzcheung.xime.settings.InputScheme.PINYIN && capital
-        // 14 键双拼：不补查，停一下只整理（见 pauseRefines）。
-        val merged14Double = doublePinyin && capital
         if (ascii || !service.isChineseMode || !state.isComposing || state.hasPrevPage ||
             profile.language != InputLanguage.CHINESE ||
             !pauseRefines(com.kingzcheung.xime.settings.LayoutFeatures.supports(
-                com.kingzcheung.xime.settings.LayoutFeature.PAUSE_CORRECTION, profile, traits), profile.scheme, traits.tap) ||
+                com.kingzcheung.xime.settings.LayoutFeature.PAUSE_CORRECTION, profile, traits), profile.scheme, traits) ||
             profile.mode != com.kingzcheung.xime.settings.InputMode.KEYBOARD ||
             state.inputText.length !in 1..80 || !pauseInputLetters(state.inputText, capital)) return
-        // 停顿后只补漏键和打反两种读法（双拼、14 键还有多键）：都关了就不再算一遍（引擎也不查，这里省掉这次调用）。
-        // 14 键全拼停一下后引擎还要拿词组模型拼的整句和首选比一次（方案里的 t9/model_sentences_on_pause），纠错都关了也要算。
-        // 不查漏键、打反时（三个字母以下，或都关了）只按前面的字重挑一次首选。
-        val wordsOnly = state.inputText.length < 4 || !merged14 && !merged14Double && !pauseLookupWanted(doublePinyin || merged14, SettingsPreferences.getPrefsPublic(service).getBoolean("neighbor_correction", true)) {
-                com.kingzcheung.xime.settings.SpellingPatches.typo(service, it)
-            }
+        // 三个字母以下只按前面的字重挑一次首选。更长的不管纠错开没开都整理：关掉的那几种引擎自己不查（方案补丁写成空名，双拼、
+        // 14 键看会话选项），整句重排照做。以前 26 键、双拼把停顿后的纠错都关了，整句重排也跟着没了（2026-12-25）。
+        val wordsOnly = state.inputText.length < 4
         val waiting = Unrefined(state, ui.inputSessionId, wordsOnly)
         unrefined = waiting
         // 停顿按自己的打字节奏算，打字途中不补算；补算占着引擎时退格和下一键都得等（见 OmissionPause）。
