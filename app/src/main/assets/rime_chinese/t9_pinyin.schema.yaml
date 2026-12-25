@@ -340,6 +340,8 @@ translator:
   cyime_touch_border: 2.5
   # 停一下整理整句时放宽到这么多（2026-12-25）：打字途中照上一行，不变慢；八下以上才放宽，只影响整句，词照上一行列。
   cyime_touch_border_on_pause: 4.7
+  # 照键读、照落点读都不成话时，再试漏了一个键、多了一个键、两个键打反（2026-12-25），每处当成落点代价这么多。
+  cyime_pause_edit_cost: 4.6
   cyime_extra_letter_correction: true
   cyime_transposition_correction: true
   cyime_max_word_corrections: 1
