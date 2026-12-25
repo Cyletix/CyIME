@@ -202,7 +202,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         bool* stray_decided = nullptr, const vector<int>* built_fuzzy = nullptr,
                         double fuzzy_penalty = 0.0, const string& left_context = string(),
                         double context_weight = 0.0, const T9KvRescoreOptions* kv_opts = nullptr,
-                        double eos_weight = 0.0, const deque<an<Sentence>>* fixes = nullptr);
+                        double eos_weight = 0.0, const deque<an<Sentence>>* fixes = nullptr,
+                        const vector<double>* built_cost = nullptr);
+// `built_cost` (beside `built`, t9/shorthand_word): what each built sentence pays for words typed by their initials.
+// When such a sentence leads, the one that leads without them follows it.
 // `eos_weight` (t9/pause_eos_weight, given only after a pause): every sentence's score also gets that weight of
 // ln P(</s> | its last two words), the input being most likely typed to its end then.
 // `fixes` (t9/touch_joint_weight, given only after a pause and with touch points): sentences the joint decoder read

@@ -472,7 +472,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         const deque<an<Sentence>>* built, double built_rime_weight, bool* stray_decided,
                         const vector<int>* built_fuzzy, double fuzzy_penalty,
                         const string& left_context, double context_weight,
-                        const T9KvRescoreOptions* kv_opts, double eos_weight, const deque<an<Sentence>>* fixes) {
+                        const T9KvRescoreOptions* kv_opts, double eos_weight, const deque<an<Sentence>>* fixes,
+                        const vector<double>* built_cost) {
   // translator/max_sentences gave the n-best to choose from; the menu keeps one sentence, as with
   // max_sentences: 1 (followed by Rime's best when that one is a correction).
   auto corrected = [&](const an<Sentence>& sentence) {
@@ -483,10 +484,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   struct PutFirst {
     deque<an<Sentence>>* list;
     an<Sentence> winner;
-    an<Sentence> over;  // `winner` was weighed against this one only: where a rule put another first, that stays before it
+    std::set<string> behind;  // corrected sentences better than `winner`: where a rule puts one of them first, it stays there
     ~PutFirst() {
       if (!winner) return;
-      if (over && !list->empty() && list->front()->text() != over->text()) {
+      if (!list->empty() && behind.count(list->front()->text())) {
         if (std::none_of(list->begin(), list->end(), [&](const an<Sentence>& s) { return s->text() == winner->text(); }))
           list->insert(list->begin() + 1, winner);
         return;
@@ -495,7 +496,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                   list->end());
       list->push_front(winner);
     }
-  } joint{sentences, nullptr, nullptr};
+  } joint{sentences, nullptr, {}};
   an<Sentence> chosen = sentences->front();
   auto needs_fuzzy = [&](const an<Sentence>& sentence) {
     return !ReadsWithoutFuzzy(q.syllables, sentence->code(), 0, sentence->start() - q.start, sentence->end() - q.start);
@@ -928,8 +929,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       for (size_t i = 0; i < built->size(); ++i) {
         const auto& sentence = (*built)[i];
         const int fuzzy = built_fuzzy && i < built_fuzzy->size() ? (*built_fuzzy)[i] : 0;
+        const double cost = built_cost && i < built_cost->size() ? (*built_cost)[i] : 0.0;
         const double value = total(*sentence) + built_rime_weight * (sentence->weight() - chosen->weight()) -
-                             fuzzy * fuzzy_penalty;
+                             fuzzy * fuzzy_penalty - cost;
         if (runners_up) ranked.emplace_back(value, sentence);
         if (!fuzzy) typed_all.emplace_back(value, sentence);
         // 2026-11-29: a built sentence read through a fuzzy spelling does not lead either when a sentence reads the
@@ -940,7 +942,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           continue;
         }
         if (value > near_score) { near_score = value; near_choice = sentence; }
-        if (!fuzzy && value > typed_score) { typed_score = value; typed_choice = sentence; }
+        if (!fuzzy && !(cost > 0) && value > typed_score) { typed_score = value; typed_choice = sentence; }
       }
       if (typed_choice && typed_choice != near_choice && typed_score > chosen_score &&
           typed_choice->text() != near_choice->text() && typed_choice->text() != chosen->text())
@@ -998,7 +1000,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             if (fz && plain) continue;
             const auto& s = (*built)[i];
             if (!kv_ok(s) || !seen_txt.insert(s->text()).second) continue;
-            const double val = total(*s) + built_rime_weight * (s->weight() - chosen->weight()) - fz * fuzzy_penalty;
+            const double val = total(*s) + built_rime_weight * (s->weight() - chosen->weight()) - fz * fuzzy_penalty -
+                               (built_cost && i < built_cost->size() ? (*built_cost)[i] : 0.0);
             others.push_back({val, s, true});
           }
         }
@@ -1373,7 +1376,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           for (size_t j = 0; j < readings.size(); ++j)
             T9DumpSentence(q.input, 201 + j, readings[j].engine, readings[j].cost, neural[j + 1], *readings[j].sentence);
 #endif
-          double best_gain = kv_opts->fuzzy_margin * kv_opts->weight;
+          double best_gain = kv_opts->fuzzy_margin * kv_opts->weight, winner_score = 0;
           for (size_t j = 0; j < readings.size(); ++j) {
             if (!std::isfinite(neural[j + 1])) continue;
             const double gain =
@@ -1381,9 +1384,17 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             if (gain > best_gain && T9KeepsLearnedNames(*lead, *readings[j].sentence, ngram)) {
               best_gain = gain;
               joint.winner = readings[j].sentence;
-              joint.over = lead;
+              winner_score = readings[j].engine - readings[j].cost;
             }
           }
+          // The rules below may still put a corrected sentence first, weighed against the typed one alone.
+          if (joint.winner)
+            for (const auto& s : *sentences) {
+              if (!corrected(s)) continue;
+              const string marks = s->correction_marks();
+              const double slips = static_cast<double>(std::max<std::ptrdiff_t>(1, std::count(marks.begin(), marks.end(), '=')));
+              if (total(*s) - slip_margin * slips > winner_score) joint.behind.insert(s->text());
+            }
         }
       }
     }
