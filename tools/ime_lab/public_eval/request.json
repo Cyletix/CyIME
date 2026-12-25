@@ -1,63 +1,135 @@
 {
- "half": "final",
- "every": 5,
- "shards": 4,
- "list": 12,
- "schemas": "rime_ice,pinyin_14jian,double_pinyin_flypy,double_pinyin_flypy_14jian",
+ "half": "tune",
+ "every": 9,
+ "shards": 7,
+ "list": 8,
+ "touch": [
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "slip",
+   "from": 5
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "wrong",
+   "from": 5
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "swap",
+   "from": 5
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "from": 5
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "from": 2
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "from": 7
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "from": 0
+  }
+ ],
  "runs": [
   {
-   "tag": "off0",
-   "ref": "18b1c6b6a9fbc0dcdd8937bc1d6afb4a7831d920",
+   "tag": "off",
+   "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
+   "set": {
+    "double_pinyin_flypy": {
+     "t9/touch_joint_weight": "0",
+     "t9/touch_joint_margin": "5.7",
+     "t9/touch_joint_read_margin": "16.0",
+     "translator/cyime_pause_edit_cost": "0"
+    }
    }
   },
   {
-   "tag": "off1",
+   "tag": "w3r22",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
+   "set": {
+    "double_pinyin_flypy": {
+     "t9/touch_joint_weight": "3.0",
+     "t9/touch_joint_margin": "8.0",
+     "t9/touch_joint_read_margin": "22.0",
+     "translator/cyime_pause_edit_cost": "5.0"
+    }
    }
   },
   {
-   "tag": "on1",
+   "tag": "w3r28",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
-   },
-   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing"
+   "set": {
+    "double_pinyin_flypy": {
+     "t9/touch_joint_weight": "3.0",
+     "t9/touch_joint_margin": "8.0",
+     "t9/touch_joint_read_margin": "28.0",
+     "translator/cyime_pause_edit_cost": "5.0"
+    }
+   }
   },
   {
-   "tag": "all1",
+   "tag": "w4r20",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
-   },
-   "fuzzy": "z_zh,c_ch,s_sh,n_l,f_h,r_l,an_ang,en_eng,in_ing,ian_iang,uan_uang"
+   "set": {
+    "double_pinyin_flypy": {
+     "t9/touch_joint_weight": "4.0",
+     "t9/touch_joint_margin": "8.0",
+     "t9/touch_joint_read_margin": "20.0",
+     "translator/cyime_pause_edit_cost": "4.0"
+    }
+   }
   },
   {
-   "tag": "south1",
+   "tag": "w4r26",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
+   "set": {
+    "double_pinyin_flypy": {
+     "t9/touch_joint_weight": "4.0",
+     "t9/touch_joint_margin": "8.0",
+     "t9/touch_joint_read_margin": "26.0",
+     "translator/cyime_pause_edit_cost": "4.0"
+    }
+   }
+  },
+  {
+   "tag": "w5r20",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing",
-   "accent": "south"
+   "set": {
+    "double_pinyin_flypy": {
+     "t9/touch_joint_weight": "5.0",
+     "t9/touch_joint_margin": "8.0",
+     "t9/touch_joint_read_margin": "20.0",
+     "translator/cyime_pause_edit_cost": "4.0"
+    }
+   }
   }
  ]
 }
