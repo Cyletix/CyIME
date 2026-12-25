@@ -43,6 +43,8 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
 void T9SentenceSearchDone();
 // Whether a second, wider pass may follow: nobody waits for the result, and there is time left.
 bool T9SearchMayGoOn();
+// The same for a short one where what the first pass found makes little sense: until the wider pass would have to end.
+bool T9SearchHasTime();
 // Any thread, no lock. A key was queued behind the refinement: it stops at the next place, with what it has. With
 // `commit` the queued action puts the first candidate into the text (space, a punctuation mark): it is worth a moment.
 void T9KeyWaiting(bool commit);

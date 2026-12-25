@@ -10,7 +10,7 @@ With two runs only clauses both have are counted, and those whose rest got right
 """
 import sys
 
-NAMES = {"t9_pinyin": "九键", "pinyin_14jian": "14 键", "rime_ice": "26 键全拼", "double_pinyin_flypy": "小鹤双拼"}
+NAMES = {"t9_pinyin": "九键", "pinyin_14jian": "14 键", "rime_ice": "26 键全拼", "double_pinyin_flypy": "小鹤双拼", "double_pinyin_flypy_14jian": "14 键小鹤双拼"}
 SAME = str.maketrans("她它祂", "他他他")
 
 

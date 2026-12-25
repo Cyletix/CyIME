@@ -940,6 +940,11 @@ val prepareChineseDictionaries by tasks.registering {
             // every syllable. 2026-11-17 cloud engine, 6457 real SMS clauses nobody trained on, typed by the finger
             // model: clauses with one swap 19.2% -> 43.6% first choice; alone on 2000 clauses 39 fixed, none broken.
             "  cyime_transposition_anywhere: true\n" +
+            // After a pause a sentence is also read with one letter left out, one too many or two in the wrong order, by both
+            // models (T9DecodeJoint search_edits, 2026-12-25), each at the price of a tap this far off (ln). 4.6 finds more
+            // (1302 of 2399 with a letter left out, against 1121; 449 without) and takes more from sentences with one key
+            // pressed for the next (1847 without, 1778 at 4.6, 1822 now): tools/ime_lab/touch_sim/README.md.
+            "  cyime_pause_edit_cost: 6.6\n" +
             // One letter typed too many inside a syllable (zhonng → 中, shhi → 是), only as an extra key press
             // (same key twice or a neighbour); same 20x gate, never first (docs/development/typo-correction-20261021.md).
             "  cyime_extra_letter_correction: true\n" +
@@ -1164,6 +1169,9 @@ val prepareChineseDictionaries by tasks.registering {
             "  touch_joint_slip: 4.0\n" +
             "  touch_joint_margin: 5.7\n" +
             "  touch_joint_read_margin: 16.0\n" +
+            // translator/cyime_pause_edit_cost: the better the letters read without it, the less it is believed.
+            "  pause_edit_reads: -15.0\n" +
+            "  pause_edit_doubt: 2.0\n" +
             // initials_choices: input typed as initials only (wmjs, xydj) kept the dictionary's order and made no sentence
             // when a dictionary word had those initials. With a count above 0 the leading whole words and the sentences
             // made of words are ordered by the same score as full input (word model + rescore_rime_weight of Rime's
