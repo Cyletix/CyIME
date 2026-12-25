@@ -2,6 +2,7 @@
 #include "../../cyime_rime/rest_of_keys.h"
 
 #include <cstdio>
+#include <initializer_list>
 #include <memory>
 
 #include <rime/common.h>
@@ -10,6 +11,12 @@ using namespace rime;
 
 static int failures = 0;
 #define CHECK(x) do { if (!(x)) { std::printf("%s:%d: %s\n", __FILE__, __LINE__, #x); ++failures; } } while (0)
+
+static DictEntryList Words(std::initializer_list<an<DictEntry>> words) {
+  DictEntryList list;
+  for (const auto& word : words) list.push_back(word);
+  return list;
+}
 
 static an<DictEntry> Word(size_t syllables, double weight) {
   auto entry = New<DictEntry>();
@@ -22,10 +29,10 @@ int main() {
   using Graph = map<int, map<int, DictEntryList>>;
   // Eight keys. 要 (3 keys) leaves keys that read as a common phrase; 丸子 (5 keys) leaves three no word reads as typed.
   Graph graph;
-  graph[0][3] = {Word(1, -5.0)};
-  graph[0][5] = {Word(2, -11.0), Word(2, -9.0)};
-  graph[3][8] = {Word(2, -8.0)};
-  graph[5][6] = {Word(1, -9.0)};
+  graph[0][3] = Words({Word(1, -5.0)});
+  graph[0][5] = Words({Word(2, -11.0), Word(2, -9.0)});
+  graph[3][8] = Words({Word(2, -8.0)});
+  graph[5][6] = Words({Word(1, -9.0)});
   cyime::WordSpans spans;
   cyime::AddWordSpans(graph, &spans);
   CHECK(spans[0][3] == -5.0 - cyime::kAloneCost);

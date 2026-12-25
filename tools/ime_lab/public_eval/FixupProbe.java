@@ -10,6 +10,7 @@ import java.util.List;
  * the clause pick, as a person does, the longest candidate that begins the rest of the clause among the first LOOK;
  * pause again, and so on until the first candidate is all of the rest (one more tap or a space).
  * -Dstrategy=near: not the longest but the one that costs least (cost()): nobody looks through 60 words for a longer one.
+ * -Dtrace=true: a STEP line for every pick, with the first 16 candidates there.
  * After the first pick the rest is also typed afresh behind the picked text (as if that had been committed): what the
  * engine can do for the same keys after the same text, the bar for what follows a pick.
  *
@@ -62,6 +63,7 @@ public final class FixupProbe {
     if (!e.nativeCreateSession()) throw new Exception("no session");
     String[] part = a[5].split("/");
     int shard = Integer.parseInt(part[0]), count = Integer.parseInt(part[1]), look = Integer.getInteger("look", 100);
+    boolean trace = Boolean.getBoolean("trace");
     boolean near = "near".equals(System.getProperty("strategy"));
     List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
     try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
@@ -103,6 +105,11 @@ public final class FixupProbe {
             picks++;
             places += best + 1;
             String t = rows[best][0];
+            if (trace) {
+              StringBuilder b = new StringBuilder("STEP " + schema + " " + f[0] + " " + rest + " -> " + t + " @" + (best + 1) + " |");
+              for (int i = 0; i < Math.min(rows.length, 16); i++) b.append(' ').append(rows[i][0]);
+              out.println(b);
+            }
             if (t.equals(rest)) break;
             done += t;
             if (nine) {
