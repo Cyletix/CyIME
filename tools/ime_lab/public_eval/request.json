@@ -1,3 +1,3 @@
 {"half": "final", "every": 2, "shards": 4, "list": 15, "schemas": "t9_pinyin,pinyin_14jian",
- "runs": [{"tag": "base", "ref": "b6670994a", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
+ "runs": [{"tag": "base", "ref": "b6670994a53684aa7214590dfb596b628a5188ab", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
           {"tag": "review", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}]}

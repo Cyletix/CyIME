@@ -848,15 +848,14 @@ index 0729681..6915dc7 100644
  
  template <class Loader, class ResourceProvider = ConfigResourceProvider>
 diff --git a/src/rime/config/config_data.cc b/src/rime/config/config_data.cc
-index e3e73db..81fb26f 100644
+index e3e73db..201fc76 100644
 --- a/src/rime/config/config_data.cc
 +++ b/src/rime/config/config_data.cc
-@@ -7,8 +7,13 @@
- #include <fstream>
+@@ -8,7 +8,12 @@
  #include <sstream>
  #include <boost/algorithm/string.hpp>
-+#include <atomic>
  #include <filesystem>
++#include <mutex>
  #include <yaml-cpp/yaml.h>
 +#ifndef _WIN32
 +#include <fcntl.h>
@@ -865,7 +864,7 @@ index e3e73db..81fb26f 100644
  #include <rime/config/config_compiler.h>
  #include <rime/config/config_cow_ref.h>
  #include <rime/config/config_data.h>
-@@ -21,13 +26,57 @@ an<ConfigItem> ConvertFromYaml(const YAML::Node& yaml_node,
+@@ -21,13 +26,59 @@ an<ConfigItem> ConvertFromYaml(const YAML::Node& yaml_node,
  
  void EmitYaml(an<ConfigItem> node, YAML::Emitter* emitter, int depth);
  
@@ -894,10 +893,12 @@ index e3e73db..81fb26f 100644
 +    return false;
 +  // CyIME: written beside the file and moved into its place. Written into the file itself, a process killed (or a disk
 +  // full) half way left an empty user.yaml, and with it every switch the user had set was gone.
-+  // One name a save: two holders of the same file (one let go while another loads it again) never write one file.
-+  static std::atomic<unsigned> saves{0};
++  // One save at a time in the process: two holders of the same file (one let go while another loads it again) never
++  // write the one file beside it together.
++  static std::mutex saving;
++  std::lock_guard<std::mutex> one_at_a_time(saving);
 +  path beside(file_path_);
-+  beside += ".saving" + std::to_string(saves++);
++  beside += ".saving";
 +  std::error_code error;
 +  bool written = false;
 +  {
@@ -924,7 +925,7 @@ index e3e73db..81fb26f 100644
  }
  
  bool ConfigData::LoadFromStream(std::istream& stream) {
-@@ -200,6 +249,7 @@ an<ConfigItemRef> TraverseCopyOnWrite(an<ConfigItemRef> head,
+@@ -200,6 +251,7 @@ an<ConfigItemRef> TraverseCopyOnWrite(an<ConfigItemRef> head,
  
  bool ConfigData::TraverseWrite(const string& node_path, an<ConfigItem> item) {
    LOG(INFO) << "write: " << node_path;
@@ -932,7 +933,7 @@ index e3e73db..81fb26f 100644
    auto root = New<ConfigDataRootRef>(this);
    if (auto target = TraverseCopyOnWrite(root, node_path)) {
      *target = item;
-@@ -225,11 +275,11 @@ string ConfigData::JoinPath(const vector<string>& keys) {
+@@ -225,11 +277,11 @@ string ConfigData::JoinPath(const vector<string>& keys) {
  an<ConfigItem> ConfigData::Traverse(const string& node_path) {
    DLOG(INFO) << "traverse: " << node_path;
    if (node_path.empty() || node_path == "/") {
