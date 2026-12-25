@@ -21,7 +21,7 @@ GROUPS = {
     "n_l": ["^n/l", "^l/n"], "f_h": ["^f/h", "^h/f"], "r_l": ["^r/l", "^l/r"],
     "an_ang": ["(^|[^iu])ang$/$1an", "(^|[^iu])an$/$1ang"], "en_eng": ["eng$/en", "en$/eng"],
     "in_ing": ["ing$/in", "in$/ing"], "ian_iang": ["iang$/ian", "ian$/iang"], "uan_uang": ["uang$/uan", "uan$/uang"]}
-SCHEMAS = "rime_ice,pinyin_14jian,double_pinyin_flypy,t9_pinyin"
+SCHEMAS = "rime_ice,pinyin_14jian,double_pinyin_flypy,double_pinyin_flypy_14jian"
 SYLLABLES = set("""a ai an ang ao ba bai ban bang bao bei ben beng bi bian biao bie bin bing bo bu ca cai can cang cao ce cen
 ceng cha chai chan chang chao che chen cheng chi chong chou chu chua chuai chuan chuang chui chun chuo ci cong cou cu cuan cui
 cun cuo da dai dan dang dao de dei den deng di dian diao die ding diu dong dou du duan dui dun duo e ei en eng er fa fan fang
