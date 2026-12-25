@@ -58,6 +58,8 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
                           const std::vector<double>& gains, const std::vector<char>& learned, size_t today);
 // The ones T9ChooseWithSecond reads again, best first: of `gains`, the best few as close as it looks to `today`'s.
 std::vector<size_t> T9SecondNear(const std::vector<double>& gains, size_t today);
+// Whether T9ChooseWithSecond may be asked at all: the file is there (it may not be read yet). For the work before it.
+bool T9SecondWanted(const std::string& model);
 // What the second model makes of each of `texts` after `left_context` (log probability, as T9ChooseWithSecond reads it), for
 // the words weighed one at a time (CandidatePolicy::ChooseWord, 2026-12-25). False, and nothing to go by, where
 // T9ChooseWithSecond would keep today's choice: no such file, not read yet, a key waits.

@@ -826,6 +826,17 @@ SecondHolder& Second() {
 }
 }  // namespace
 
+bool T9SecondWanted(const std::string& model) {
+  if (!(SecondShare() > 0)) return false;
+  try {
+    const auto resolved = ModelPathCache().Resolve(model);
+    std::error_code error;
+    return !resolved.empty() && std::filesystem::is_regular_file(resolved.parent_path() / "t9_second.onnx", error);
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
 std::vector<size_t> T9SecondNear(const std::vector<double>& gains, size_t today) {
   std::vector<size_t> near;
   if (today >= gains.size()) return near;

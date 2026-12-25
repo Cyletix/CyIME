@@ -1015,9 +1015,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               for (size_t j = 1; j < cands.size(); ++j)
                 if (std::isfinite(neural[j]) && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram))
                   gains[j] = (cands[j].eng_score - cands[0].eng_score) + kv_opts->weight * (neural[j] - neural[0]);
-              T9KeepLearnedFromSecond(learned_context, learned_before, texts, kv_opts->weight, win,
-                                      [&](size_t j) -> const vector<DictEntry>& { return cands[j].sent->components(); },
-                                      &gains, &learned);
+              if (T9SecondWanted(kv_opts->model))
+                T9KeepLearnedFromSecond(learned_context, texts, win,
+                                        [&](size_t j) -> const vector<DictEntry>& { return cands[j].sent->components(); },
+                                        &gains, &learned);
               const size_t second = T9ChooseWithSecond(kv_opts->model, kv_ctx, texts, gains, learned, win);
               // A sentence the second model puts first takes the first place as one today's choice puts there does.
               if (second != win) { win = second; best_gain = std::max(gains[win], kv_opts->margin); }

@@ -55,19 +55,24 @@ inline void T9AddLearnedCharacters(const cyime::LearnedContext* learned, const s
 
 // What keeps the second model (T9ChooseWithSecond) from undoing what the user taught, where a pause chooses among
 // whole sentences (nine keys: t9_joint_decoder.cc; the letter layouts: t9_sentence_rescore.cc). `gains`, `win`: as
-// T9ChooseWithSecond takes them; `components(j)`: the words of `texts[j]`. Sets `learned` and takes out of `gains` what
-// the second model must not choose. Host comparisons: CYIME_SECOND_LEARNED
-//   0  a sentence with any word the user dictionary has (committed, or with evidence) is not read again at all;
-//   1  the same, only words picked by hand (choices of 0.5 or more: one pick, or five taken as they stood);
-//   2  nothing kept;
-//   3  as 0, only a word that not all of the sentences read again have (what they differ by);
-//   4  as 1, the same;
-//   5, 6  as 3, 4, and not a sentence the user's characters (learned_characters.h) put behind today's choice by more
-//         than kT9SecondLearnedEdge;
-//   7, 8  as 3, 2, and not a sentence whose words that the others do not all have the user typed less of than of today's
-//         choice's (LearnedContext::TypedAnywhere, by more than kT9SecondTypedEdge): 景点 typed, 经典 never.
-constexpr int kT9SecondLearned = 0;
-constexpr double kT9SecondLearnedEdge = 0.5;
+// T9ChooseWithSecond takes them; `components(j)`: the words of `texts[j]`. Sets `learned` (that model is not asked) and
+// takes out of `gains` the sentences it must not choose (2026-12-25):
+//  - a sentence of the best few with a word the user dictionary has (committed, or with evidence) that not all of them
+//    have: what they differ by is the user's (a word they all have, 我们 typed every day, says nothing of which is meant);
+//  - a sentence whose words that not all of the best few have the user typed less of (LearnedContext::TypedAnywhere)
+//    than of today's choice's, by more than kT9SecondTypedEdge: 景点 typed, 经典 never.
+// Before, any word the user dictionary had kept the second model out of the sentence, and every word taken as it
+// stood once is there: after a few days of use it was hardly ever asked on the letter layouts. Host engine, 34 MB
+// rerank, six topics of 1000 sentences typed in order with learning on and mistakes corrected by hand (Sentence Eval
+// 51683257786), first choice right, without the second model / before / now: 14 keys 4746 / 4760 / 4802, full pinyin
+// 5158 / 5168 / 5188, 小鹤 5162 / 5172 / 5194, nine keys 4640 / 4748 / 4768; after that, 1800 sentences of other topics
+// not learned: 1407 / 1408 / 1426, 1502 / 1500 / 1510, 1505 / 1502 / 1512, 1325 / 1357 / 1362; 1380 everyday
+// sentences: 1250 / 1253 / 1262, 1306 / 1315 / 1320, 1306 / 1315 / 1326, 1177 / 1175 / 1173. A new install has no
+// such words: not one sentence changes. Tried: no hold at all (14 keys 4832, but 景点 → 经典 again after it was taught,
+// 57 times against 15); words picked by hand only (choices >= 0.5: 4808); what the user's characters add
+// (learned_characters.h) as the hold: no change. Host comparisons: CYIME_SECOND_LEARNED 0 (before), 3 (the first hold
+// only), 8 (the second only: 14 keys 4851, but 景点 → 经典 20 times and 1245 of the everyday ones).
+constexpr int kT9SecondLearned = 7;
 constexpr double kT9SecondTypedEdge = 0.25;
 inline int T9SecondLearnedMode() {
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -77,29 +82,19 @@ inline int T9SecondLearnedMode() {
   return kT9SecondLearned;
 #endif
 }
-inline bool T9SecondKeepsWord(const DictEntry& word, int mode) {
-  if (mode == 2 || mode == 8) return false;
-  if (mode == 1 || mode == 4 || mode == 6) return word.choices >= 0.5;
-  return word.commit_count > 0 || word.evidence > 0;
-}
 template <class Components>
-void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const string& before, const vector<string>& texts,
-                             double weight, size_t win, Components components, vector<double>* gains, vector<char>* learned) {
+void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const vector<string>& texts, size_t win,
+                             Components components, vector<double>* gains, vector<char>* learned) {
   const int mode = T9SecondLearnedMode();
-  if (mode < 3) {
+  const auto user_has = [](const DictEntry& word) { return word.commit_count > 0 || word.evidence > 0; };
+  if (mode == 0) {
     for (size_t j = 0; j < texts.size(); ++j)
       for (const auto& word : components(j))
-        if (T9SecondKeepsWord(word, mode)) (*learned)[j] = 1;
+        if (user_has(word)) (*learned)[j] = 1;
     return;
   }
-  if ((mode == 5 || mode == 6) && learned_context && !learned_context->empty() && win < texts.size()) {
-    const auto own = [&](size_t j) { return weight * T9LearnedCharactersShare() * learned_context->CharacterGain(before, texts[j]); };
-    const double first = own(win);
-    for (size_t j = 0; j < texts.size(); ++j)
-      if (j != win && std::isfinite((*gains)[j]) && own(j) < first - kT9SecondLearnedEdge)
-        (*gains)[j] = std::numeric_limits<double>::quiet_NaN();
-  }
-  if ((mode == 7 || mode == 8) && learned_context && !learned_context->empty() && win < texts.size()) {
+  if (win >= texts.size()) return;
+  if ((mode == 7 || mode == 8) && learned_context && !learned_context->empty()) {
     const auto first = T9SecondNear(*gains, win);
     std::map<string, double> seen;  // TypedAnywhere walks every place: once a word
     const auto typed = [&](size_t j) {
@@ -123,10 +118,11 @@ void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const
         }
     }
   }
+  if (mode == 8) return;
   const auto near = T9SecondNear(*gains, win);
   for (const size_t j : near)
     for (const auto& word : components(j))
-      if (T9SecondKeepsWord(word, mode) &&
+      if (user_has(word) &&
           std::any_of(near.begin(), near.end(), [&](size_t k) { return texts[k].find(word.text) == string::npos; }))
         (*learned)[j] = 1;
 }

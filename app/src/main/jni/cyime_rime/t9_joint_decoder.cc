@@ -600,9 +600,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           if (std::isfinite(neural[j]) &&
               T9KeepsLearnedNames(paths[0].sentence, paths[indices[j]].sentence, o.t9_ngram_.get()))
             gains[j] = order[indices[j]].second - order[0].second + o.t9_sentence_weight_ * (neural[j] - neural[0]);
-        T9KeepLearnedFromSecond(learned_context, learned_before, texts, o.t9_sentence_weight_, winner_j,
-                                [&](size_t j) -> const vector<DictEntry>& { return paths[indices[j]].sentence.components(); },
-                                &gains, &learned);
+        if (T9SecondWanted(o.t9_sentence_model_))
+          T9KeepLearnedFromSecond(learned_context, texts, winner_j,
+                                  [&](size_t j) -> const vector<DictEntry>& { return paths[indices[j]].sentence.components(); },
+                                  &gains, &learned);
         winner_j = T9ChooseWithSecond(o.t9_sentence_model_, kv_ctx, texts, gains, learned, winner_j);
       }
       const double top_anchor = order[0].second;
