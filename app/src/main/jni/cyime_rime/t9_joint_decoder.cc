@@ -659,6 +659,13 @@ bool T9HasTouchCosts(const SyllableGraph& graph) {
   return false;
 }
 
+// Nine keys with syllables chosen on the left rail: their letters, then the keys left (qing'426789 for 742 6789 with
+// "qing" chosen), or all of it letters (every syllable chosen, or every letter flicked).
+static bool ReadsOnFromLetters(const string& input) {
+  const size_t rest = input.find_first_not_of("abcdefghijklmnopqrstuvwxyz' ");
+  return !input.empty() && (rest == string::npos || input.find_first_not_of("23456789' ", rest) == string::npos);
+}
+
 bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
                    Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences,
                    deque<an<Sentence>>* slip_sentences) {
@@ -669,6 +676,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   if (!total) return false;
   T9_WORK_COUNT(joint_decodes);
   const auto& input = q.input;
+  // Until 2026-12-25 a syllable chosen on the rail made the input one of letters here: no sentence model, no search by
+  // both models, no text before the cursor. Of 1200 sentences typed right, the first choice was the sentence at 923
+  // before the first syllable was chosen (the right one) and at 644 after.
+  const bool nine_keys = is_numeric_input(input) || (o.t9_joint_ && ReadsOnFromLetters(input));
+  // Letters flicked one by one go to Rime past T9InputController, which weighs the sentences after a pause: no scores are
+  // asked for that nothing would read.
+  const bool pause_weighs = is_numeric_input(input) || (nine_keys && !o.t9_rail_choice_.empty());
   // Learned words weigh as the dictionary's word with their picks added (learned_evidence.h).
   const bool evidence = o.t9_learned_evidence_prior_ > 0 && user_dict && user_dict->evidence_prior() > 0;
   // Nine keys with evidence: a pick of a word that reads all the keys counts among everything the keys were decoded
@@ -729,7 +743,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       : string();
   // After a mark, or in an empty box after a message, the sentence model reads the text before it. Right after a Han
   // character nine keys read only the Han characters there, without what stands before a mark further left.
-  const string kv_ctx = is_numeric_input(input) && cyime::GoesOnAfterHan(given) ? cyime::HanRightBefore(given) : given;
+  const string kv_ctx = nine_keys && cyime::GoesOnAfterHan(given) ? cyime::HanRightBefore(given) : given;
   // Rebuild native objects with this query's syllabifier/spans. Neither Menu
   // indices nor mutable Phrase entries from a previous query are reused.
   auto restore = [&](const vector<T9Path>& paths) {
@@ -963,7 +977,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool particle_near = std::any_of(order.begin(), order.begin() + std::min<size_t>(order.size(), 3),
         [&](const auto& item) { return !particle_stem(paths[item.first].sentence).empty(); });
     // A sentence the word choice took from those not listed (T9ListSentence, below).
-    const bool whole_input = total == input.size() && is_numeric_input(input) && q.translator->scheme_translator();
+    const bool whole_input = total == input.size() && nine_keys && q.translator->scheme_translator();
     const string listed_too_text = whole_input ? ListedToo(input, o.t9_left_context_) : string();
     bool closed = false;  // no more are listed but that one
     for (size_t position = 0; position < order.size(); ++position) {
@@ -1124,7 +1138,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
   };
   string cache_key = q.input + "#" + std::to_string(q.start) +
-                     "#" + std::to_string(q.end_of_input) + (searching ? "#search" : "") + (q.every_initial ? "#initials" : "");
+                     "#" + std::to_string(q.end_of_input) + (searching ? "#search" : "") + (q.every_initial ? "#initials" : "") +
+                     // A reading chosen on the rail is read without 模糊音, the same letters flicked with it.
+                     (o.t9_rail_choice_.empty() ? "" : "#rail" + o.t9_rail_choice_);
   // Taps near a border read otherwise (cyime_touch); the places are those of the whole input, this one's start included.
   if (q.enable_correction)
     for (const auto& tap : wide_slips ? o.t9_pause_taps_ : o.t9_border_taps_)
@@ -1258,7 +1274,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // The dictionary does not build the chunks of those words either (skip_end): with a previous frame every
     // end at or before the stable boundary is carried or was dropped, never built here.
     auto buckets = dict->LookupAll(syllables, starts, &q.translator->blacklist(), false, 0, o.t9_dictionary_beam_,
-                                   is_numeric_input(input), previous ? stable : 0);
+                                   nine_keys, previous ? stable : 0);
     for (auto& start : buckets)
       T9Collect(system[start.first], start.second, o.t9_source_budget_,
                 [&](int end) { return carried(static_cast<int>(start.first), end) == 0; });
@@ -1286,10 +1302,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             learned_whole[end.first].push_back(entry);
     // Compare *dictionary* weights before the merge replaces one of the two
     // copies with the user's recency weight. Never rewrite the user record.
-    // Only a complete numeric input is ambiguous here, not a locked spelling,
+    // Only a complete nine-key input is ambiguous here, not a spelling in letters,
     // a prefix inside a sentence, or a personal word absent from the dictionary.
     // (With evidence one pick moves a word by one pick among the words of the keys: nothing to hold back.)
-    if (!evidence_of_keys && start == 0 && learned_whole.count(total) && is_numeric_input(input)) {
+    if (!evidence_of_keys && start == 0 && learned_whole.count(total) && nine_keys) {
       const auto whole = system[start].find(static_cast<int>(total));
       if (whole != system[start].end()) {
         for (const auto& pick : learned_whole.at(total)) {
@@ -1550,7 +1566,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // Held for the whole decode: [domain] points into it.
   std::shared_ptr<const DomainPairIndex> domain_index;
   vector<std::pair<size_t, const DomainPair*>> domain;
-  if (o.t9_joint_ && total >= 6 && is_numeric_input(input)) {
+  if (o.t9_joint_ && total >= 6 && nine_keys) {
     domain_index = LoadDomainPairs();
     for (size_t end = std::max<size_t>(6, stable + 1); domain_index && end <= total; ++end) {
       const auto* pairs = DomainPairsEndingAt(*domain_index, input, end);
@@ -2199,7 +2215,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // syllable starts, which is that row.
       auto buckets = dict->LookupAll(tail_graph, starts, &q.translator->blacklist(), false, first_completed,
                                      o.t9_dictionary_beam_,
-                                     is_numeric_input(input));
+                                     nine_keys);
       WordGraph words;
       for (auto& start : buckets) {
         map<int, DictEntryList> found;
@@ -2543,7 +2559,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // these characters nothing changes.
   bool place_led = false;
   const T9Line* pinned_line = nullptr;  // the line the place put first; later reorderings must not move the pin
-  if (learned_context && final.size() > 1 && is_numeric_input(input)) {
+  if (learned_context && final.size() > 1 && nine_keys) {
     const auto as_typed = [&](const T9Line& line) {
       return !line.corrected && line.matched_length + 1e-9 >= static_cast<double>(total);
     };
@@ -2645,7 +2661,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // (了解). Compare with the best split reading, including its context.
   if (o.t9_ngram_ && final.size() > 1 && final.front().second->code.size() == 1 &&
       !o.t9_left_context_.empty() && o.t9_left_context_[0] == '\x1e' &&
-      o.t9_left_context_.size() > 1 && is_numeric_input(input)) {
+      o.t9_left_context_.size() > 1 && nine_keys) {
     const auto& model = *o.t9_ngram_;
     const auto& root = *states.at(0).front();
     const auto& top = *final.front().second;
@@ -2732,7 +2748,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // A first line the user's choices at its place put there is not reviewed: the review swaps the first two lines
   // when they are close, and the pin would then hold the line the choices did not pick.
   if (o.t9_joint_ && o.t9_ngram_ && !displaced_line && !learned_whole.count(total) && !place_led &&
-      total >= 8 && total == input.size() && is_numeric_input(input))
+      total >= 8 && total == input.size() && nine_keys)
     T9ReviewLongSentence(final, total, evidence);
   // A new domain term can displace the ordinary homophone from the two
   // displayed sentences. Keep the best competing reading of the same
@@ -2776,7 +2792,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const size_t min_kv_syl = static_cast<size_t>(std::max(4, o.t9_sentence_min_syllables_));
     const bool spelt_out = line->matched_length + 1e-9 >= total;
     const bool eligible = kv && o.t9_joint_ && !displaced_line && !learned_whole.count(total) &&
-        total == input.size() && is_numeric_input(input) && !line->unsupported_slip &&
+        total == input.size() && pause_weighs && !line->unsupported_slip &&
         line->code.size() >= min_kv_syl && line->code.size() <= 36 &&
         (line->code.size() >= 5 || components.size() >= 2) &&
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {

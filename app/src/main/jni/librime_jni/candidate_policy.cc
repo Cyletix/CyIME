@@ -1700,6 +1700,7 @@ class CandidatePolicy : public Filter {
     // longest input looked up (the lookup grows with length). The keyboard's 漏键, 多键, 顺序 switches reach it as
     // session options, see PauseKinds.
     pause_gate_ = engine_->schema()->config()->GetDouble("cyime_pause_correction/margin", &pause_margin_);
+    engine_->schema()->config()->GetBool("t9/joint_decoder", &nine_keys_);
     engine_->schema()->config()->GetInt("cyime_pause_correction/max_keys", &pause_max_keys_);
     // letters (14 keys): one key a letter, so the slip kind is read from the letters of the reading's syllables.
     engine_->schema()->config()->GetBool("cyime_pause_correction/letters", &pause_letters_);
@@ -1912,6 +1913,10 @@ class CandidatePolicy : public Filter {
                                   !english_weights.empty() && !engine_->context()->get_option("cyime_mixed_input"),
                                   context, exact_lookup);
   }
+  // Nine keys, also with syllables chosen on the left rail, which stand in the input as letters (qing'426789).
+  bool NineKeys(const string& input) const {
+    return nine_keys_ || input.find_first_not_of("23456789' ") == string::npos;
+  }
   static bool WordsAfterMark() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_WORD_AFTER_MARK=0 leaves the first word after punctuation as before 2026-12-24.
@@ -2036,7 +2041,7 @@ class CandidatePolicy : public Filter {
     };
     double ahead = value(text) - value(first->text());
     vector<double> scores;
-    const bool numeric = engine_->context()->input().find_first_not_of("23456789' ") == string::npos;
+    const bool numeric = NineKeys(engine_->context()->input());
     const string read = numeric && cyime::GoesOnAfterHan(before) ? cyime::HanRightBefore(before) : before;
     if (!T9SentenceModelLoaded(word_model_) ||
         !T9ScoreSentencesSync(word_model_, read, {first->text(), text}, &scores, 1) ||
@@ -2106,7 +2111,7 @@ class CandidatePolicy : public Filter {
       if (!((ch >= 0x3400 && ch <= 0x4dbf) || (ch >= 0x4e00 && ch <= 0x9fff) || ch == 0x3007)) break;
       run = at;
     }
-    const bool numeric = context->input().find_first_not_of("23456789' ") == string::npos;
+    const bool numeric = NineKeys(context->input());
     const bool after_mark = run == left.end();
     const bool after_message = after_mark && !at_start && left.back() == kPreviousMessageEnd;
     choice->open = after_mark;
@@ -2455,7 +2460,8 @@ class CandidatePolicy : public Filter {
     const auto* context = engine_->context();
     const size_t start = context->composition().back().start;
     constexpr size_t kMostKeys = 18;
-    if (!ReadsUnlisted() || word_model_.empty() || !edit_model_ || context->input().size() - start > kMostKeys ||
+    // (Nine keys make no such sentences, T9PieceSentences: with every syllable chosen on the rail the input is letters too.)
+    if (nine_keys_ || !ReadsUnlisted() || word_model_.empty() || !edit_model_ || context->input().size() - start > kMostKeys ||
         context->input().find_first_of("23456789", start) != string::npos ||
         !context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
         cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema()) || !T9SentenceModelLoaded(word_model_))
@@ -2503,6 +2509,7 @@ class CandidatePolicy : public Filter {
   double edit_margin_ = 0.0;
   // cyime_pause_correction/margin is set: a double pinyin scheme, whose pause readings are gated and sorted by kind.
   bool pause_gate_ = false;
+  bool nine_keys_ = false;  // t9/joint_decoder
   double pause_margin_ = 0.0;
   double pause_swap_margin_ = 0.0;
   double pause_word_margin_ = 0.0;
