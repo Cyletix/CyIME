@@ -1414,6 +1414,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             override suspend fun performInsertTextGesture(point: ScreenPoint, text: String): Boolean =
                 performStylusInsertText(point, text)
             override fun commit(text: String) { currentInputConnection?.commitText(text, 1) }
+            override fun shown(text: String): String =
+                if (activeLanguage() == com.kingzcheung.xime.settings.InputLanguage.CHINESE && traditionalChineseOutput()) rimeEngine.toTraditional(text)
+                else text
             @RequiresApi(33) override fun finish() { finishStylusHandwriting() }
             @RequiresApi(33) override fun finishConnectionless(text: CharSequence) {
                 if (com.kingzcheung.xime.platform.AndroidPlatform.connectionlessStylusHandwriting) {

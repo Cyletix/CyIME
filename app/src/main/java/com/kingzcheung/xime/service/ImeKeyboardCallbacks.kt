@@ -442,6 +442,7 @@ internal fun rememberImeKeyboardCallbacks(
                     // 滑行、手写按前文挑词用的词组模型是简体的，繁体输出时先转回简体。
                     service.rimeEngine.readText(left)
                 },
+                handwritingOutput = { if (service.traditionalChineseOutput()) service.rimeEngine::toTraditional else null },
             ),
             t9 = T9Callbacks(
                 t9LeftContext = {

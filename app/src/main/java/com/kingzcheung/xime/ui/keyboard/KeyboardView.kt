@@ -1497,11 +1497,15 @@ fun KeyboardView(
                             ?.let { com.kingzcheung.xime.handwriting.HandwritingSentenceRank(it, left) }
                     },
                     leftContext = { handwritingCallbacks.glideLeftContext() },
+                    output = { if (chinese) handwritingCallbacks.handwritingOutput() else null },
                 )
             }
             LaunchedEffect(Unit) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     com.kingzcheung.xime.handwriting.HandwritingWords.load(handwritingWordsContext)
+                    // 繁体输出的转换表第一次用要从文件读：在后台先读好，第一个手写候选不在主线程等（同语音）。
+                    if (state.inputProfile.language == InputLanguage.CHINESE)
+                        runCatching { handwritingCallbacks.handwritingOutput()?.invoke("手写") }
                 }
             }
             fun refreshHandwritingCandidates() {
