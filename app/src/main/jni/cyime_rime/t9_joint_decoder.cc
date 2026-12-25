@@ -593,6 +593,13 @@ void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*i
 
 void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
                           Dictionary* dict, UserDictionary* user_dict, T9Shorthand* made_ready) {
+  // Keys that read as well as this were typed in full.
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const double reads_well = [] { const char* v = std::getenv("CYIME_SHORT_BELOW"); return v && *v ? std::atof(v) : std::numeric_limits<double>::infinity(); }();
+#else
+  constexpr double reads_well = std::numeric_limits<double>::infinity();
+#endif
+  if (searched.as_typed >= reads_well) return;
   const T9Searched before = searched;
   deque<an<Sentence>> made;
   {
@@ -737,6 +744,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                    deque<an<Sentence>>* slip_sentences) {
   const size_t total = q.syllables.interpreted_length;
   searched.sentences.clear();
+  searched.as_typed = -std::numeric_limits<double>::infinity();
   searched.paid.clear();
   searched.beside = static_cast<size_t>(std::max(1, o.t9_search_beside_));
   if (!total) return false;
@@ -2330,9 +2338,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // The letter layouts give the sentence model twice the share: the measure is the nine keys' and the 14 keys'.
           constexpr double kShare = 2.05;
           const double ahead = o.t9_sentence_weight_ > 0 ? best->ahead * kShare / o.t9_sentence_weight_ : best->ahead;
-          const double as_typed = (best->score + ahead) / static_cast<double>(best->code.size());
-          widen = as_typed < wide_below;
-          edit = as_typed < edits_below;
+          searched.as_typed = (best->score + ahead) / static_cast<double>(best->code.size());
+          widen = searched.as_typed < wide_below;
+          edit = searched.as_typed < edits_below;
         }
       }
       auto& finished = states[total];
