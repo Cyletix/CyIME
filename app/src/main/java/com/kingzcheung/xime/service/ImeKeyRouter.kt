@@ -1661,13 +1661,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     /**
-     * 字母键 [letter] 的落点（keyboard/TouchCosts.kt），邻键纠错关着（[neighbors] 为空）时不交。双拼不交：它的纠错规则不同，
-     * 按落点算还没量过好坏，照旧按邻键表、固定代价。14 键（12-22）按键码算，[merged] = 两个字母的键；自建的合并键布局
-     * 量不齐 26 个字母的位置，本来就没有落点。
+     * 字母键 [letter] 的落点（keyboard/TouchCosts.kt），邻键纠错关着（[neighbors] 为空）时不交。26 键双拼（12-25）也交，
+     * 引擎只在停一下整理整句时用（方案的 cyime_touch_on_pause_only），打字途中照旧按邻键表、固定代价。14 键（12-22）按键码算，
+     * [merged] = 两个字母的键；14 键双拼不交，还没量过。自建的合并键布局量不齐 26 个字母的位置，本来就没有落点。
      */
     private fun touchEntry(letter: Char, merged: Boolean, neighbors: String, use: Boolean): String? {
         val profile = service.uiState.value.inputProfile
-        if (neighbors.isEmpty() || profile.scheme != com.kingzcheung.xime.settings.InputScheme.PINYIN) return null
+        if (neighbors.isEmpty() || !com.kingzcheung.xime.keyboard.LiveTouch.sentFor(profile)) return null
         if (profile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14)
             return com.kingzcheung.xime.keyboard.LiveTouch.entryFor(if (merged) letter.uppercaseChar() else letter, use,
                 com.kingzcheung.xime.keyboard.LiveMergedKeys.fourteen)

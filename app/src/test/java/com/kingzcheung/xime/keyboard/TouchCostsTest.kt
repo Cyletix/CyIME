@@ -173,4 +173,18 @@ class TouchCostsTest {
         assertEquals("", typed("7464").rail("7464", "qing"))
         assertEquals("", TouchTrail().rail("", ""))
     }
+
+    /** 双拼只有 26 键交落点（12-25）；五笔、注音这些不交。 */
+    @Test fun whoSendsTouchPoints() {
+        fun sent(scheme: com.kingzcheung.xime.settings.InputScheme, layout: com.kingzcheung.xime.settings.InputLayout) =
+            LiveTouch.sentFor(com.kingzcheung.xime.settings.InputProfile(com.kingzcheung.xime.settings.InputLanguage.CHINESE, scheme,
+                layout, com.kingzcheung.xime.settings.EngineProfile.Rime("test")))
+        val qwerty = com.kingzcheung.xime.settings.InputLayout.QWERTY
+        val fourteen = com.kingzcheung.xime.settings.InputLayout.MERGED14
+        assertTrue(sent(com.kingzcheung.xime.settings.InputScheme.PINYIN, qwerty))
+        assertTrue(sent(com.kingzcheung.xime.settings.InputScheme.PINYIN, fourteen))
+        assertTrue(sent(com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN, qwerty))
+        assertEquals(false, sent(com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN, fourteen))
+        assertEquals(false, sent(com.kingzcheung.xime.settings.InputScheme.WUBI, qwerty))
+    }
 }

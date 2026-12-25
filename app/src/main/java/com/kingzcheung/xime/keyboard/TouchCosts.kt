@@ -193,6 +193,13 @@ object LiveTouch {
         if ((letter in 'a'..'z' || letter in 'A'..'Z' || letter in '2'..'9') && x.isFinite() && y.isFinite()) downs[letter] = Down(x, y, SystemClock.uptimeMillis())
     }
 
+    /** 这种打法的落点交不交给引擎：拼音都交；双拼只有 26 键（12-25），引擎在停一下时才用；14 键双拼还没量过，不交。 */
+    fun sentFor(profile: com.kingzcheung.xime.settings.InputProfile) = when (profile.scheme) {
+        com.kingzcheung.xime.settings.InputScheme.PINYIN -> true
+        com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN -> profile.layout.kind == com.kingzcheung.xime.settings.LayoutKind.ALPHABETIC
+        else -> false
+    }
+
     /**
      * [letter] 这一键交给引擎的一段（[TouchCosts.entry]），没有落点或键盘没量到时为 null。[use]：这一键已经打出来，落点用掉，
      * 下一键没有自己的落点（读屏点按、分体键盘右边那个 g）时不会拿到它；按下时先算的那一次只看不用掉。
