@@ -1610,6 +1610,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   const SyllableGraph* reading = &syllables;
   // Its words read through a key left out, one too many or two in the wrong order: one of them to a sentence.
   std::unordered_set<const DictEntry*> edits;
+  SyllableGraph edited;
   // Resolve the sparse set of matches once per input, outside the beam.
   // Held for the whole decode: [domain] points into it.
   std::shared_ptr<const DomainPairIndex> domain_index;
@@ -2119,6 +2120,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // a slip had spoilt and this search put right 46 (host replay, 2026-12-25).
     constexpr double kReadsWell = -12.0;
     bool poor = true;
+    // A search through slips or edits is begun later too where the keys as typed make little sense: it has more to find
+    // than the wider pass, and cut short it leaves what there was.
+    const auto has_time = [&] { return poor ? T9SearchHasTime() : T9SearchMayGoOn(); };
     // The same for the best sentence found so far, what its slips cost left out: where the taps explain the keys, an edit
     // need not (search_edits).
     double reads = kNone;
@@ -2132,7 +2136,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // Before this only the word model put such sentences together, a few beginnings at a place.
     const auto search_through = [&](const WordGraph& graph) {
       // Not for a commit that waits: it takes what was seen.
-      if (!T9SearchMayGoOn()) { slips_partial = true; return; }
+      if (!has_time()) { slips_partial = true; return; }
       const SearchWidth usual = width;
       const auto typed_detour = detour;
       width = {10, 16, 10, 24, 8};
@@ -2168,10 +2172,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // to a sentence. Every syllable may have any key more, thousands of words, so only those are read that lose least by
     // frequency alone, between the best way to them and the best way on (both through the taps).
     constexpr size_t kEditsWeighed = 400, kEditsRead = 30, kEditsPerSpan = 6;
-    SyllableGraph edited;
+    bool edits_searched = false;
     const auto search_edits = [&] {
+      if (edits_searched) return;
+      edits_searched = true;
       if (!(wide_slips || slip_sentences) || slips_partial || !std::isfinite(reads)) return;
-      if (!T9SearchMayGoOn()) { slips_partial = true; return; }
+      if (!has_time()) { slips_partial = true; return; }
       if (!q.translator->BuildEditGraph(input, &edited)) return;
       // The better the sentence reads without it, the less an edit is believed (t9/pause_edit_reads, t9/pause_edit_doubt).
       const double doubt = o.t9_pause_edit_doubt_ * std::max(0.0, reads - o.t9_pause_edit_reads_);
@@ -2192,7 +2198,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                           [](const Edit& a, const Edit& b) { return a.value > b.value; });
         found_edits.resize(most);
       };
-      if (!T9SearchMayGoOn()) { slips_partial = true; return; }
+      if (!has_time()) { slips_partial = true; return; }
       auto buckets = dict->LookupAll(edited, origins, &q.translator->blacklist(), false, 0, o.t9_dictionary_beam_, true, 0);
       for (auto& start : buckets) {
         map<int, DictEntryList> found;
@@ -2248,16 +2254,16 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       for (size_t i = known; i < finished.size(); ++i)
         if (finished[i]->edited) finished[i]->score -= doubt;
       if (finished.size() > known) correction_quota = true;
-      // What shows a sentence's reading asks the syllabifier's graph: the edits of these join it (words are not listed
-      // through them, cyime_word_correction_most).
-      for (size_t i = known; i < finished.size(); ++i)
-        T9AddReading(edited, finished[i]->code, total, const_cast<SyllableGraph*>(&q.syllables));
-      // Those edges are in this graph only: made again with the next one, not taken from the cache without them.
+      // Their edges are in this query's graph only (below): made again with the next one, not taken from the cache
+      // without them.
       if (finished.size() > known) slips_partial = true;
     };
     // Once is enough for words typed by their initials (T9ShorthandSentences).
     for (int pass = 0; pass < (twice && !shorthand ? 2 : 1) && !search_failed; ++pass) {
-      if (pass && poor) search_slips();
+      if (pass && poor) {
+        search_slips();
+        if (reads < o.t9_pause_edit_reads_) search_edits();
+      }
       if (pass) search_partial = true;
       if (pass && !T9SearchMayGoOn()) break;
       if (pass)  // never narrower than the schema's own
@@ -2396,6 +2402,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       extend(words, tail_states, true, kTailLinesPerStart);
     }
   }
+  // What shows a sentence's reading asks the syllabifier's graph: the edits of these join it, once nothing more is looked
+  // up here (words are not listed through them, SyllableGraph::cyime_edits).
+  if (states.count(total))
+    for (const auto& line : states.at(total))
+      if (line->edited) T9AddReading(edited, line->code, total, const_cast<SyllableGraph*>(&q.syllables));
   // Explicit final beam: all survivors receive the same bounded second pass.
   // Reorder the actual native Sentence objects before filters and Menu indexing.
   // Sentence end (n-gram </s>, weighted by t9/ngram_eos_weight): how naturally a finished
