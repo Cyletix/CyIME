@@ -2789,6 +2789,7 @@ class RimeEngine {
     private external fun nativeRefineWords(): Boolean
     private external fun nativeKeyWaiting(commit: Boolean)
     private external fun nativeListWaiting()
+    private external fun nativeRefinementGaveWay(): Boolean
     private external fun nativeRestSecondModel()
     private external fun nativeSetRefinementAwaited(awaited: Boolean)
 
@@ -2815,8 +2816,19 @@ class RimeEngine {
         try { return block() } finally { nativeSetRefinementAwaited(false) }
     }
 
-    internal fun refineOmission(revision: Long, awaited: Boolean = false): Boolean =
-        refine(revision) { awaiting(awaited) { nativeRefineOmission() } }
+    internal fun refineOmission(revision: Long, awaited: Boolean = false): Boolean {
+        refinementGaveWay = false
+        return refine(revision) {
+            awaiting(awaited) { nativeRefineOmission() }.also { refinementGaveWay = nativeRefinementGaveWay() }
+        }
+    }
+
+    /**
+     * 上一次 [refineOmission] 做到一半给按键让了路，候选还是原来的。来的键要是没改编码，或者它前面还排着空格，
+     * 这一版要再整理。在按键线程上紧接着读。
+     */
+    @Volatile internal var refinementGaveWay = false
+        private set
 
     /** 只按前面已经上屏的字重新挑一次首选（一个字词、两三个字的词），不查漏键和打反；[refineOmission] 里已经包含它。 */
     internal fun refineWords(revision: Long): Boolean = refine(revision) { nativeRefineWords() }

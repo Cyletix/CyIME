@@ -2495,7 +2495,11 @@ bool StoreHidden(const std::set<std::string>& next) {
 }
 }
 
+namespace { bool omission_gave_way = false; }
+bool TakeRefineOmissionGaveWay() { return std::exchange(omission_gave_way, false); }
+
 bool RefineOmission(rime::Context* context) {
+  omission_gave_way = false;
   // After a pick in letters the rest of the input has its sentences made and weighed like an input of its own
   // (behind the words picked, text_before.h). The look-ups of slips stay with an input nothing was picked from.
   const size_t rest = context ? RestStart(context->composition()) : kNoRest;
@@ -2557,6 +2561,11 @@ bool RefineOmission(rime::Context* context) {
   auto menu = context->composition().back().menu;
   if (!menu) return false;
   menu->Prepare(5);
+  if (sentences && rime::T9RefinementGaveWay()) {
+    omission_gave_way = true;
+    context->composition().back() = original;
+    return false;
+  }
   // Late filters (e.g. simplified/traditional conversion) run after CandidatePolicy.
   // Keep the menu the user saw if the refresh failed to add anything or displaced a protected choice.
   bool keep = omission_inserted;

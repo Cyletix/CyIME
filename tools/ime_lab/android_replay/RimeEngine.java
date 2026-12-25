@@ -94,6 +94,7 @@ public final class RimeEngine {
     public native long[] nativeHostRestoreUserDict(String snapshot, String dictName);
     public native void nativeKeyWaiting(boolean commit);
     public native void nativeListWaiting();
+    public native boolean nativeRefinementGaveWay();
     public native void nativeRestSecondModel();
     public native void nativeSetRefinementAwaited(boolean awaited);
 

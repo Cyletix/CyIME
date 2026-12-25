@@ -4277,6 +4277,11 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeKeyWaiting(JNIEnv*, jobject, jbo
     rime::T9KeyWaiting(commit == JNI_TRUE);
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefinementGaveWay(JNIEnv*, jobject) {
+    return cyime::TakeRefineOmissionGaveWay() ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeListWaiting(JNIEnv*, jobject) {
     rime::T9ListWaiting();

@@ -83,6 +83,9 @@ bool T9RefiningSentences();
 // During a refinement (T9SetRefiningSentences) somebody's key waits, and this candidate list is gone in a moment: what has
 // not begun need not begin. False for a commit, which takes what the refinement makes.
 bool T9KeyWaitsForRefinement();
+// The refinement that ended last left something out for a key. What it made is half done: not shown, and to be made again
+// when the key turns out to change nothing, or when a space queued before that key wants it.
+bool T9RefinementGaveWay();
 void T9SetRefiningSentences(bool active);
 void T9ReleaseSentenceScorer();
 void T9SetGrammarStatus(bool loaded);

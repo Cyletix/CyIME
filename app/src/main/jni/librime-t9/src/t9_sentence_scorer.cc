@@ -701,7 +701,13 @@ double ms_per_key = 0;  // of recent searches; 0: none yet
 
 double MsSince(Clock::time_point from) { return std::chrono::duration<double, std::milli>(Clock::now() - from).count(); }
 
-bool KeyWaits() { return !awaited && keys_waiting.load(std::memory_order_relaxed) != keys_before; }
+// Something of the refinement was left out for a key (T9RefinementGaveWay).
+bool gave_way = false;
+bool KeyWaits() {
+  const bool waits = !awaited && keys_waiting.load(std::memory_order_relaxed) != keys_before;
+  if (waits && refining) gave_way = true;
+  return waits;
+}
 // The single word's choice (T9SetChoosingWords): keys queued since it began.
 bool choosing_words = false;
 unsigned word_keys_before = 0;
@@ -868,7 +874,8 @@ struct SecondHolder {
   // Whether there was a model in memory.
   bool Release(std::chrono::seconds rest = std::chrono::seconds(0)) {
     std::lock_guard<std::mutex> lock(mutex);
-    rests_until = std::chrono::steady_clock::now() + rest;
+    // Closing the engine (no rest) does not end one; and with nothing to give back there is nothing to keep away.
+    if (rest.count() > 0 && (model || loading.load())) rests_until = std::chrono::steady_clock::now() + rest;
     ++generation;
     if (loader.joinable()) loader.detach();
     const bool had = model != nullptr;
@@ -1107,9 +1114,11 @@ int T9SentenceRefinementState() { return !requested || !scorer ? 0 : scorer->Sta
 void T9CancelSentenceScores() { requested = false; if (scorer) scorer->Cancel(); }
 bool T9RefiningSentences() { return refining; }
 bool T9KeyWaitsForRefinement() { return refining && KeyWaits(); }
+bool T9RefinementGaveWay() { return gave_way; }
 void T9SetRefiningSentences(bool active) {
   refining = active;
   if (active) {
+    gave_way = false;
     keys_before = keys_waiting.load(std::memory_order_relaxed);
     commits_before = commits_waiting.load(std::memory_order_relaxed);
     lists_before = lists_waiting.load(std::memory_order_relaxed);
