@@ -186,6 +186,8 @@ class SpaceAfterTypingImeTest {
         drain(); SystemClock.sleep(150); drain()
         var text = ""
         rule.runOnUiThread { text = editor.text.toString() }
+        // 多按的那个字母像人一样退格删掉，不然它混进下一轮（「啊我们一起去吃饭」，51719409762）。
+        if (next != null) { rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPress("delete", false) }; drain(); SystemClock.sleep(150); drain() }
         val left = service.rimeEngine.getInput()
         if (left.isNotEmpty()) { service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain() }
         return Typed(text, left, shown, if (filledAt == 0L) -1 else filledAt - released, seen, replacedLate, borderline,
