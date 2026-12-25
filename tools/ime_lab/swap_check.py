@@ -1,9 +1,10 @@
 """一句里两个键打反、正好跨在两个字中间（上一个字的最后一键和下一个字的第一键），停一下首选要自己变回来；打对的不许变。
-九键、14 键、26 键，真引擎，约一分钟。
+九键、14 键、26 键、小鹤双拼，真引擎，约两分钟。
 
 2026-12-26。以前只认一个音节里面的打反，跨在两个字中间的一概找不到：九键打反的句子三分之一是这种，双拼一半。
   跨字打反    停一下排第一（t9_crossed_swap.h）
   字内打反    照旧排第一（translator/cyime_pause_swap_cost）
+  双拼漏、多  一句里漏一个键、多一个键，后面的字全错开一个键，也要排第一；打到一半（最后一个字只打了头一个键）不许当成漏键
   打对的      首选不变
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
@@ -26,7 +27,13 @@ sys.path.insert(0, str(SIM))
 import gen_merged  # noqa: E402
 import sim  # noqa: E402
 
-LAYOUTS = {"九键": "t9_pinyin", "14键": "pinyin_14jian", "26键": "rime_ice"}
+LAYOUTS = {"九键": "t9_pinyin", "14键": "pinyin_14jian", "26键": "rime_ice", "双拼": "double_pinyin_flypy"}
+# 双拼另外几句：种类、第几个键（从 0 数）、拼音、上屏的字。
+DOUBLE = [("反", 2, "wo men ming tian xia wu yi qi qu kan dian ying", "我们明天下午一起去看电影"), ("反", 5, "qing gei wo tui jian yi jia can guan", "请给我推荐一家餐馆"),
+          ("反", 4, "zhe ge zhou mo ni you kong ma", "这个周末你有空吗"), ("多", 3, "wo men ming tian xia wu yi qi qu kan dian ying", "我们明天下午一起去看电影"),
+          ("多", 9, "qing gei wo tui jian yi jia can guan", "请给我推荐一家餐馆"), ("漏", 11, "qing gei wo tui jian yi jia can guan", "请给我推荐一家餐馆"),
+          ("漏", 13, "wo men ming tian xia wu yi qi qu kan dian ying", "我们明天下午一起去看电影")]
+HALF = [("ni shen me shi hou hui lai", "你什么时候回来"), ("wo xiang qu mai dong xi", "我想去买东西"), ("jin tian wan shang chi shen me", "今天晚上吃什么")]
 # 「|」前后两个字母打反；没写布局的三种都要对。
 SWAPPED = [("mingtian xiawu yiqi qu kan|dianying", "明天下午一起去看电影", ""), ("wo xiang|gei ta da ge dianhua", "我想给他打个电话", ""),
            ("zhe jia canting|de fuwu hen hao", "这家餐厅的服务很好", "九键 26键"), ("ni shenme shihou|huijia chifan", "你什么时候回家吃饭", "九键 26键"),
@@ -37,7 +44,7 @@ SWAPPED = [("mingtian xiawu yiqi qu kan|dianying", "明天下午一起去看电�
 
 
 def cases(layout: str, schema: str) -> list[list[str]]:
-    if layout == "26键":
+    if layout in ("26键", "双拼"):
         meta = json.loads((SIM / "plan/meta.json").read_text(encoding="utf-8"))
         centers = {k: tuple(v) for k, v in meta["centers"].items()}
         code = {c: c for c in centers}
@@ -47,6 +54,17 @@ def cases(layout: str, schema: str) -> list[list[str]]:
         near = gen_merged.neighbors(boxes)
         tap = lambda k: gen_merged.entry(*gen_merged.center(boxes[k]), k, boxes, near, 0.26, 9.2, 4.6)
     rows = []
+    if layout == "双拼":
+        sys.path.insert(0, str(ROOT / "tools/ime_lab/public_eval"))
+        from keys import flypy
+        for kind, at, spelt, text in DOUBLE:
+            keys = "".join(flypy(x) for x in spelt.split())
+            typed = keys[:at] + (keys[at + 1] + keys[at] + keys[at + 2:] if kind == "反" else keys[at] + keys[at:] if kind == "多" else keys[at + 1:])
+            rows += [[f"双拼{kind}{len(rows)}", typed, text], [f"双拼打对{len(rows)}", keys, text]]
+        for spelt, text in HALF:
+            keys = "".join(flypy(x) for x in spelt.split())
+            rows.append([f"双拼半个{len(rows)}", keys[:-1], text[:-1]])  # 最后一个字还没打完：前面的字不许变
+        return [[name, typed, text, ";".join(tap(k) for k in typed), "", ""] for name, typed, text in rows]
     for spelt, text, where in SWAPPED:
         if where and layout not in where:
             continue
@@ -81,6 +99,13 @@ def main() -> int:
             source, out, user = run / f"{schema}.tsv", run / f"{schema}.out", run / f"user-{schema}"
             source.write_text("".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
             shutil.copytree(work / "tpl", user, symlinks=True)
+            if layout == "双拼":  # 备好的目录里没有，加进去部署一次
+                shutil.rmtree(user / "build", ignore_errors=True)
+                settings = user / "default.custom.yaml"
+                settings.write_text(settings.read_text(encoding="utf-8").replace("    - schema: rime_ice\n", f"    - schema: rime_ice\n    - schema: {schema}\n"), encoding="utf-8")
+                subprocess.run([sys.executable, "-I", str(ROOT / "tools/ime_lab/public_eval/layout_schema.py"), str(user)], check=True, stdout=subprocess.DEVNULL)
+                subprocess.run(["java", "-Xmx2g", "-Dfile.encoding=UTF-8", "-cp", str(work / "classes"), "SeedReplay", libraries.split(":")[0], str(user), "deploy"],
+                               env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             near = subprocess.run([sys.executable, "-I", str(SIM / "gen_merged.py"), "neighbors", "k14"] if layout == "14键" else
                                   [sys.executable, "-I", str(SIM / "sim.py"), "neighbors", str(SIM / "geom.json")], check=True, capture_output=True, text=True).stdout.strip()
             subprocess.run(["java", "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", str(run / "classes"), "MergedTouchProbe", libraries.split(":")[0], str(user),
@@ -89,7 +114,7 @@ def main() -> int:
             for row in rows:
                 count += 1
                 first = got[row[0]][4] if row[0] in got else "（没有结果）"
-                if first != row[2]:
+                if not first.startswith(row[2]) if "半个" in row[0] else first != row[2]:
                     bad += 1
                     print(f"{row[0]} {row[1]} 出「{first}」，应为「{row[2]}」")
                 elif "-v" in sys.argv:
