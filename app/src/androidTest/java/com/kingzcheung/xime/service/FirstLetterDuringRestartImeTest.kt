@@ -72,6 +72,13 @@ class FirstLetterDuringRestartImeTest {
             rule.runOnUiThread { service.keyRouter.postRimeJob { withContext(Dispatchers.Main) { done.set(true) } } }
             rule.waitUntil(20_000) { done.get() }
         }
+        // 引擎正忙（在整理候选）时读编码会读成空的，等它闲下来。
+        fun code(): String {
+            val limit = SystemClock.uptimeMillis() + 5000
+            var value = service.rimeEngine.getInput()
+            while (value.isEmpty() && SystemClock.uptimeMillis() < limit) { SystemClock.sleep(50); value = service.rimeEngine.getInput() }
+            return value
+        }
         val failures = ArrayList<String>()
         var inTheGap = 0
         try {
@@ -93,7 +100,8 @@ class FirstLetterDuringRestartImeTest {
                     }
                     clear()
                     type(keys); drain(); SystemClock.sleep(300)
-                    val whole = service.rimeEngine.getInput()
+                    val whole = code()
+                    if (whole.isEmpty()) failures.add("$place $schema 对照没读到编码，测不了")
                     repeat(5) { round ->
                         clear()
                         var gap = false
@@ -103,12 +111,15 @@ class FirstLetterDuringRestartImeTest {
                             val limit = SystemClock.uptimeMillis() + 3000
                             while (service.inputCommands.hasPendingCommands && SystemClock.uptimeMillis() < limit) SystemClock.sleep(1)
                             gap = !service.inputCommands.hasPendingCommands && !service.candidateState.value.isComposing
-                            service.onStartInput(service.currentInputEditorInfo, true)
+                            // 系统重启输入时两步连着来；清编码的是第二步排进队列的引擎准备。
+                            val info = service.currentInputEditorInfo
+                            service.onStartInput(info, true)
+                            service.onStartInputView(info, true)
                         }
                         if (gap) inTheGap++
                         drain()
                         type(keys.drop(1)); drain(); SystemClock.sleep(300); drain()
-                        val input = service.rimeEngine.getInput()
+                        val input = code()
                         val shown = service.candidateState.value.candidates.firstOrNull().orEmpty()
                         Log.i(TAG, "$place $schema round=$round gap=$gap input=$input whole=$whole first=$shown")
                         if (input != whole) failures.add("$place $schema 第 $round 次：剩「$input」，该是「$whole」")
