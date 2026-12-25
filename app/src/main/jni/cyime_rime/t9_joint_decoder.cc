@@ -660,7 +660,7 @@ bool T9HasTouchCosts(const SyllableGraph& graph) {
 }
 
 // Nine keys with syllables chosen on the left rail: their letters, then the keys left (qing'426789 for 742 6789 with
-// "qing" chosen), or all of it letters (every syllable chosen, or flicked). The same sentence as before the choice.
+// "qing" chosen), or all of it letters (every syllable chosen, or every letter flicked).
 static bool ReadsOnFromLetters(const string& input) {
   const size_t rest = input.find_first_not_of("abcdefghijklmnopqrstuvwxyz' ");
   return !input.empty() && (rest == string::npos || input.find_first_not_of("23456789' ", rest) == string::npos);
@@ -680,6 +680,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // both models, no text before the cursor. Of 1200 sentences typed right, the first choice was the sentence at 923
   // before the first syllable was chosen (the right one) and at 644 after.
   const bool nine_keys = is_numeric_input(input) || (o.t9_joint_ && ReadsOnFromLetters(input));
+  // Letters flicked one by one go to Rime past T9InputController, which weighs the sentences after a pause: no scores are
+  // asked for that nothing would read.
+  const bool pause_weighs = is_numeric_input(input) || (nine_keys && !o.t9_rail_choice_.empty());
   // Learned words weigh as the dictionary's word with their picks added (learned_evidence.h).
   const bool evidence = o.t9_learned_evidence_prior_ > 0 && user_dict && user_dict->evidence_prior() > 0;
   // Nine keys with evidence: a pick of a word that reads all the keys counts among everything the keys were decoded
@@ -1131,7 +1134,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
   };
   string cache_key = q.input + "#" + std::to_string(q.start) +
-                     "#" + std::to_string(q.end_of_input) + (searching ? "#search" : "") + (q.every_initial ? "#initials" : "");
+                     "#" + std::to_string(q.end_of_input) + (searching ? "#search" : "") + (q.every_initial ? "#initials" : "") +
+                     // A reading chosen on the rail is read without 模糊音, the same letters flicked with it.
+                     (o.t9_rail_choice_.empty() ? "" : "#rail" + o.t9_rail_choice_);
   // Taps near a border read otherwise (cyime_touch); the places are those of the whole input, this one's start included.
   if (q.enable_correction)
     for (const auto& tap : wide_slips ? o.t9_pause_taps_ : o.t9_border_taps_)
@@ -1293,7 +1298,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             learned_whole[end.first].push_back(entry);
     // Compare *dictionary* weights before the merge replaces one of the two
     // copies with the user's recency weight. Never rewrite the user record.
-    // Only a complete numeric input is ambiguous here, not a locked spelling,
+    // Only a complete nine-key input is ambiguous here, not a spelling in letters,
     // a prefix inside a sentence, or a personal word absent from the dictionary.
     // (With evidence one pick moves a word by one pick among the words of the keys: nothing to hold back.)
     if (!evidence_of_keys && start == 0 && learned_whole.count(total) && nine_keys) {
@@ -2783,7 +2788,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const size_t min_kv_syl = static_cast<size_t>(std::max(4, o.t9_sentence_min_syllables_));
     const bool spelt_out = line->matched_length + 1e-9 >= total;
     const bool eligible = kv && o.t9_joint_ && !displaced_line && !learned_whole.count(total) &&
-        total == input.size() && nine_keys && !line->unsupported_slip &&
+        total == input.size() && pause_weighs && !line->unsupported_slip &&
         line->code.size() >= min_kv_syl && line->code.size() <= 36 &&
         (line->code.size() >= 5 || components.size() >= 2) &&
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {

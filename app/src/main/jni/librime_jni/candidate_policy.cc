@@ -2424,7 +2424,8 @@ class CandidatePolicy : public Filter {
     const auto* context = engine_->context();
     const size_t start = context->composition().back().start;
     constexpr size_t kMostKeys = 18;
-    if (!ReadsUnlisted() || word_model_.empty() || !edit_model_ || context->input().size() - start > kMostKeys ||
+    // (Nine keys make no such sentences, T9PieceSentences: with every syllable chosen on the rail the input is letters too.)
+    if (nine_keys_ || !ReadsUnlisted() || word_model_.empty() || !edit_model_ || context->input().size() - start > kMostKeys ||
         context->input().find_first_of("23456789", start) != string::npos ||
         !context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
         cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema()) || !T9SentenceModelLoaded(word_model_))
