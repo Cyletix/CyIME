@@ -42,8 +42,6 @@ void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_
                           Dictionary* dict, UserDictionary* user_dict, T9Shorthand* made);
 // They join the sentences T9SearchedSentences names (T9RescoreSentences reads those first).
 void T9JoinSearched(const T9Shorthand& made);
-// Whether the keys read so well as typed in full (t9/shorthand_fluent) that none are to be looked for.
-bool T9ReadsFluently(const T9ScriptOptions& o, size_t keys);
 // Nine keys: puts the best of `made` first when the engine's score and the sentence model's together are better than the
 // first sentence's by t9/sentence_margin; that one follows it.
 void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Shorthand* made,
@@ -58,8 +56,6 @@ void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*i
 struct T9Searched {
   vector<string> sentences;
   size_t beside = 8;
-  // Of the best sentence found: what both models say of it together, unweighted; 0: none found.
-  double fluent = 0;
   // Nine keys, after a pause (T9PreferShorthand): the engine's score of every sentence made, and whether the user's own
   // choices hold the first place.
   map<string, double> weights;

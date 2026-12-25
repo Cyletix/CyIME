@@ -58,9 +58,6 @@ struct T9ScriptOptions {
   double t9_shorthand_word_ = -1, t9_shorthand_tail_ = 3;
   // t9/shorthand_rival: what a word by its initials pays besides where its keys are also a syllable typed in full.
   double t9_shorthand_rival_ = 0;
-  // t9/shorthand_fluent (ln units for each key, 0: always look): none are looked for when the best sentence typed in full
-  // is likelier than this by the word model and the sentence model together.
-  double t9_shorthand_fluent_ = 0;
   bool t9_prefer_user_entries_ = false;
   double t9_correction_penalty_ = -4.605170185988091;  // log(0.01): Rime's corrected-syllable credibility
   // t9/fuzzy_initial_penalty (ln units, 0 = off): what a word pays in the nine-key sentence for each key read as the

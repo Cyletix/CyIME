@@ -4530,7 +4530,7 @@ index 459f31d..2999cd9 100644
  
  }  // namespace rime
 diff --git a/src/rime/gear/script_translator.cc b/src/rime/gear/script_translator.cc
-index 99e4511..1665661 100644
+index 99e4511..0ffb804 100644
 --- a/src/rime/gear/script_translator.cc
 +++ b/src/rime/gear/script_translator.cc
 @@ -7,10 +7,15 @@
@@ -6035,7 +6035,7 @@ index 99e4511..1665661 100644
 +  // The sentence model reads no more than 36 characters.
 +  const string& lead = sentences_.front()->text();
 +  if (cyime::SafeDistance(lead.begin(), lead.end()) > 36) return nullptr;
-+  if (T9ReadsFluently(*this, input.size()) || !T9SearchMayAdd()) return nullptr;
++  if (!T9SearchMayAdd()) return nullptr;
 +  auto initials = New<ScriptSyllabifier>(translator_, nullptr, input, start_, shorthand_context_, shorthand_schema_);
 +  if (initials->BuildInitialsGraph(*dict->prism()) != input.size() || T9KeyCame()) return nullptr;
 +  auto made = New<T9Shorthand>();

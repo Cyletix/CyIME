@@ -7,7 +7,6 @@
 #include <iterator>
 #include <chrono>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <fstream>
@@ -529,13 +528,6 @@ void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*i
 void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
                           Dictionary* dict, UserDictionary* user_dict, T9Shorthand* made_ready) {
   const T9Searched before = searched;
-#if defined(CYIME_T9_WORK_COUNTERS)
-  if (const char* path = std::getenv("CYIME_SHORT_DEBUG"))  // host only: what each input read as typed in full comes to
-    if (FILE* f = std::fopen(path, "a")) {
-      std::fprintf(f, "@%s\t%.2f\n", q.input.c_str(), before.fluent);
-      std::fclose(f);
-    }
-#endif
   deque<an<Sentence>> made;
   {
     // An initial begins many more words than a syllable: more of them are looked at. Put back however this ends.
@@ -581,11 +573,6 @@ void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_
 
 void T9JoinSearched(const T9Shorthand& made) {
   searched.sentences.insert(searched.sentences.end(), made.searched.begin(), made.searched.end());
-}
-
-bool T9ReadsFluently(const T9ScriptOptions& o, size_t keys) {
-  return o.t9_shorthand_fluent_ < 0 && searched.fluent < 0 &&
-         searched.fluent > o.t9_shorthand_fluent_ * static_cast<double>(keys);
 }
 
 void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Shorthand* made,
@@ -642,17 +629,6 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
     T9KeepLearnedFromSecond(learned, texts, winner,
                             [&](size_t j) -> const vector<DictEntry>& { return read[j]->components(); }, &gains, &kept);
   winner = T9ChooseWithSecond(o.t9_sentence_model_, context, texts, gains, kept, winner);
-#if defined(CYIME_T9_WORK_COUNTERS)
-  if (const char* path = std::getenv("CYIME_SHORT_DEBUG")) {  // host only
-    if (FILE* f = std::fopen(path, "a")) {
-      std::fprintf(f, "%s\t%zu", q.input.c_str(), winner);
-      for (size_t j = 0; j < texts.size(); ++j)
-        std::fprintf(f, "\t%s|%.2f|%.2f", texts[j].c_str(), j ? read[j]->weight() : weight->second, neural[j]);
-      std::fprintf(f, "\n");
-      std::fclose(f);
-    }
-  }
-#endif
   made->lead = lead->text();
   made->first = winner ? read[winner] : nullptr;
   put_first();
@@ -675,7 +651,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                    deque<an<Sentence>>* slip_sentences) {
   const size_t total = q.syllables.interpreted_length;
   searched.sentences.clear();
-  searched.fluent = 0;
   searched.paid.clear();
   searched.beside = static_cast<size_t>(std::max(1, o.t9_search_beside_));
   if (!total) return false;
@@ -2099,7 +2074,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (!search_failed && last != together.end()) weigh_searched(last->second);
       if (!search_failed && last == together.end() && !pass) search_slips();
       if (search_failed || last == together.end()) break;
-      if (!last->second.empty()) searched.fluent = last->second.front()->score + last->second.front()->neural;
       if (!pass && !shorthand) {
         T9SentenceSearchDone();
         if (!last->second.empty()) {
@@ -2245,10 +2219,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     final.emplace_back(rank, line);
   }
   // What reads in full the other decoding has.
-  if (shorthand)
+  if (shorthand) {
     final.erase(std::remove_if(final.begin(), final.end(), [](const auto& ranked) { return !ranked.second->shorthand; }),
                 final.end());
-  if (final.empty()) return false;
+    if (final.empty()) return false;
+  }
   std::stable_sort(final.begin(), final.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
   if (slip_sentences) {
     // t9/touch_joint_weight: the lines read through slips, whole, best first; T9RescoreSentences weighs them. First the
