@@ -1,3 +1,4 @@
+#include "rest_of_keys.h"
 #include "t9_sentence_rescore.h"
 
 #include "t9_joint_decoder.h"
@@ -502,6 +503,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         const string& left_context, double context_weight,
                         const T9KvRescoreOptions* kv_opts, double eos_weight, const deque<an<Sentence>>* fixes,
                         const vector<double>* built_cost) {
+  // For the order of the words that read part of the letters (candidate_policy.cc, OrderPieces).
+  if (sentence_graph) {
+    cyime::WordSpans spans;
+    cyime::AddWordSpans(*sentence_graph, &spans);
+    cyime::RestOfKeysNotes::Shared().Put(q.input, cyime::RestOfKeys(spans, q.input.size()));
+  }
   // translator/max_sentences gave the n-best to choose from; the menu keeps one sentence, as with
   // max_sentences: 1 (followed by Rime's best when that one is a correction).
   auto corrected = [&](const an<Sentence>& sentence) {

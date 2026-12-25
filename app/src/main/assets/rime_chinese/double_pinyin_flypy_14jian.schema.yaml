@@ -271,6 +271,8 @@ t9:
   pause_eos_weight: 1
   sentence_weight: 2.05
   sentence_margin: 1.40
+  # 首选整句不对时，后面那些词按「常不常用 + 剩下的键还拼不拼得通」排（2026-12-25，同 14 键全拼，见 pinyin_14jian.schema.yaml）。
+  pieces_by_rest: true
   sentence_min_syllables: 4
   sentence_max_candidates: 24
   sentence_use_context: true

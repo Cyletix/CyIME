@@ -47,6 +47,7 @@
 #include <t9_sentence_scorer.h>
 #include <text_before.h>
 #include "../cyime_rime/t9_unlisted.h"
+#include "../cyime_rime/rest_of_keys.h"
 
 namespace cyime {
 namespace {
@@ -442,6 +443,9 @@ struct PhraseContext {
   double code_prior = 0;  // t9/learned_code_prior: what the words of some keys are worth in picks
   // Letters: the candidate that led when the typing stopped (RefineOmission, RefineWordChoice): see KeepSeen.
   an<Candidate> seen;
+  // rest_of_keys.h, by place in what is left of the input after `rest_start`; null: the words for part of it stay longest first.
+  const std::vector<double>* rest = nullptr;
+  size_t rest_start = 0;
 };
 
 // 14 keys (2026-12-08, 「14 键本身就有这种重码，所以尽可能用权重去修」): a key covers two letters, so the keys typed
@@ -1164,6 +1168,7 @@ class PolicyTranslation : public Translation {
           std::rotate(head_.begin(), typed, typed + 1);
       }
     }
+    if (context.rest) OrderPieces(*context.rest, context.rest_start);
     K14EnglishNotFirst();
     KeepSeen(context.seen);
     if (particles) particles->Promote(input, particle_start, head_, hidden, seen_, exact_lookup);
@@ -1461,6 +1466,32 @@ class PolicyTranslation : public Translation {
     }
     for (size_t i = 0; i < slots.size(); ++i) head_[slots[i]] = items[i].candidate;
   }
+  // Merged keys (nine keys, 14 keys): the words that read part of the input, by their own weight and how well the keys
+  // they leave behind read (rest_of_keys.h), not longest first. They are what is picked from when the sentence is not the
+  // one meant, and its first word stood behind dozens of longer ones that leave nonsense behind. Whatever reads all the
+  // keys keeps its place, and so do sentences, English and corrected words.
+  void OrderPieces(const std::vector<double>& rest, size_t start) {
+    if (head_.empty() || head_.front()->end() != end_ || rest.size() != end_ - start + 1) return;
+    constexpr size_t kRead = 256;  // 要 came 74th, 于 88th
+    while (head_.size() < kRead && !source_->exhausted()) {
+      auto cand = Prepare(source_->Peek());
+      source_->Next();
+      if (cand) head_.push_back(cand);
+    }
+    struct Piece { an<Candidate> candidate; double score; };
+    std::vector<size_t> slots;
+    std::vector<Piece> pieces;
+    for (size_t i = 0; i < head_.size(); ++i) {
+      const auto p = As<Phrase>(Candidate::GetGenuineCandidate(head_[i]));
+      if (!p || As<Sentence>(p) || p->start() != start || p->end() >= end_ || p->end() <= start || p->type() == "completion" ||
+          Corrected(p) || HanCharacters(p->text()).empty() || HasLatin(p->text())) continue;
+      slots.push_back(i);
+      pieces.push_back({head_[i], cyime::PieceScore(p->weight(), HanCharacters(p->text()).size(), rest[p->end() - start])});
+    }
+    std::stable_sort(pieces.begin(), pieces.end(), [](const Piece& a, const Piece& b) { return a.score > b.score; });
+    for (size_t i = 0; i < slots.size(); ++i) head_[slots[i]] = pieces[i].candidate;
+    KeepFixedOrder();
+  }
   // Pairs the user ranks for himself, whatever was learned (2026-10-31): the plain 那个 comes
   // before the question 哪个 on the same span, even after picking 哪个 more often. Only the
   // first word moves, to just before the second; nothing else changes place.
@@ -1685,6 +1716,7 @@ class CandidatePolicy : public Filter {
     engine_->schema()->config()->GetDouble("t9/word_choice_margin", &word_margin_);
     engine_->schema()->config()->GetDouble("t9/sentence_weight", &line_weight_);
     engine_->schema()->config()->GetDouble("t9/learned_code_prior", &code_prior_);
+    engine_->schema()->config()->GetBool("t9/pieces_by_rest", &pieces_by_rest_);
     if (engine_->schema()->config()->GetString("cyime_edit_schema", &edit_id_) || !omission_id_.empty() ||
         pause_sentences_ || !word_model_.empty())
       spelling_policies[engine_->context()] = this;
@@ -1897,6 +1929,11 @@ class CandidatePolicy : public Filter {
         seen_.first->start() == comp.back().start && seen_.left == TextBefore(engine_->context()) &&
         !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema()))
       context.seen = seen_.first;
+    if (at_end && pieces_by_rest_ && !explicit_aux && !auto_aux && comp.back().start < input.size() &&
+        !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema())) {
+      context.rest_start = comp.back().start;
+      context.rest = cyime::RestOfKeysNotes::Shared().Find(input.substr(context.rest_start));
+    }
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
     context.reading_chosen = cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
@@ -2510,6 +2547,7 @@ class CandidatePolicy : public Filter {
   int pause_max_keys_ = 0;
   bool pause_letters_ = false;
   bool pause_sentences_ = false;
+  bool pieces_by_rest_ = false;  // t9/pieces_by_rest: PolicyTranslation::OrderPieces
   bool merged_corrections_ = false;
   // How much more common than 2000 times (ln units, either sign) a corrected word must be to lead the word as typed.
   double correction_lead_bias_ = 0.0;

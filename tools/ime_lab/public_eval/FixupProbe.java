@@ -9,6 +9,7 @@ import java.util.List;
  * What it takes to put a wrong sentence right (no device): type a clause, pause, and when the first candidate is not
  * the clause pick, as a person does, the longest candidate that begins the rest of the clause among the first LOOK;
  * pause again, and so on until the first candidate is all of the rest (one more tap or a space).
+ * -Dstrategy=near: not the longest but the one that costs least (cost()): nobody looks through 60 words for a longer one.
  * After the first pick the rest is also typed afresh behind the picked text (as if that had been committed): what the
  * engine can do for the same keys after the same text, the bar for what follows a pick.
  *
@@ -44,6 +45,9 @@ public final class FixupProbe {
     e.nativeRefineWords();
   }
 
+  /** What picking there costs a person: the tap, looking past the others, less what a longer word saves later. */
+  static double cost(int place, String text) { return 1 + place / 6.0 - 0.6 * (text.length() - 1); }
+
   static String first(String[][] rows) { return rows.length > 0 ? rows[0][0].replace('\t', ' ') : ""; }
 
   public static void main(String[] a) throws Exception {
@@ -58,6 +62,7 @@ public final class FixupProbe {
     if (!e.nativeCreateSession()) throw new Exception("no session");
     String[] part = a[5].split("/");
     int shard = Integer.parseInt(part[0]), count = Integer.parseInt(part[1]), look = Integer.getInteger("look", 100);
+    boolean near = "near".equals(System.getProperty("strategy"));
     List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
     try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
       for (String schema : a[4].split(",")) {
@@ -91,7 +96,8 @@ public final class FixupProbe {
             int best = -1;
             for (int i = 0; i < rows.length; i++) {
               String t = rows[i][0];
-              if (!t.isEmpty() && rest.startsWith(t) && (best < 0 || t.length() > rows[best][0].length())) best = i;
+              if (!t.isEmpty() && rest.startsWith(t) && (best < 0 || (near ? cost(i, t) < cost(best, rows[best][0])
+                                                                            : t.length() > rows[best][0].length()))) best = i;
             }
             if (best < 0) { picks = -1; break; }
             picks++;
