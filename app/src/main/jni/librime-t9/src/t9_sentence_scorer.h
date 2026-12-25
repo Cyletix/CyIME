@@ -80,6 +80,9 @@ void T9RestSecondModel();
 int T9SentenceRefinementState();
 void T9CancelSentenceScores();
 bool T9RefiningSentences();
+// During a refinement (T9SetRefiningSentences) somebody's key waits, and this candidate list is gone in a moment: what has
+// not begun need not begin. False for a commit, which takes what the refinement makes.
+bool T9KeyWaitsForRefinement();
 void T9SetRefiningSentences(bool active);
 void T9ReleaseSentenceScorer();
 void T9SetGrammarStatus(bool loaded);

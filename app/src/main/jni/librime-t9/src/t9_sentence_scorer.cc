@@ -745,7 +745,7 @@ SentenceScorer* SearchScorer(const std::string& model) {
 bool T9ScoreSentencesSync(const std::string& model, const std::string& left_context,
                           const std::vector<std::string>& texts, std::vector<double>* scores, int min_characters) {
   if (model.empty() || texts.size() < 2 || !scores || !T9UsesKvScorer(model)) return false;
-  if (refining && search_open && KeyWaits()) return false;  // a key waits: this candidate list is gone in a moment
+  if (refining && KeyWaits()) return false;  // a key waits: this candidate list is gone in a moment
   try {
     const auto resolved = ModelPathCache().Resolve(model);
     if (resolved.empty() || resolved.stem().string() != "t9_rerank") return false;
@@ -754,9 +754,9 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
     std::lock_guard<std::mutex> infer_lock(holder.infer_mutex);
     auto* s = holder.Ensure(resolved, revision);
     if (!s || !s->kv) return false;
-    const auto key = [] { return refining && search_open && KeyWaits(); };
+    const auto key = [] { return refining && KeyWaits(); };
     *scores = s->ScoreSentences(left_context, texts, min_characters,
-                                [] { return refining && search_open && (KeyWaits() || SearchTimeUp()); }, key);
+                                [] { return refining && (KeyWaits() || (search_open && SearchTimeUp())); }, key);
     if (key()) return false;  // perhaps stopped half way
     if (min_characters > 1) cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
     return scores->size() == texts.size();
@@ -1100,6 +1100,7 @@ bool T9SentenceModelLoaded(const std::string& model) {
 int T9SentenceRefinementState() { return !requested || !scorer ? 0 : scorer->State(); }
 void T9CancelSentenceScores() { requested = false; if (scorer) scorer->Cancel(); }
 bool T9RefiningSentences() { return refining; }
+bool T9KeyWaitsForRefinement() { return refining && KeyWaits(); }
 void T9SetRefiningSentences(bool active) {
   refining = active;
   if (active) {

@@ -1751,7 +1751,10 @@ class CandidatePolicy : public Filter {
     const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
     const auto& parts = engine_->context()->composition();
     // The look-ups of slips read the whole input, not what is left of it after a pick, and nothing but letters.
-    const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input);
+    // Nor for a key that came meanwhile: they take about 100 ms on a computer with 14 keys (2026-12-25), and stop for nothing
+    // once begun.
+    const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input) &&
+                      !rime::T9KeyWaitsForRefinement();
     auto* edits = !explicit_aux && idle && !numeric && !engine_->context()->get_property("cyime_neighbors").empty() ?
         Edits() : nullptr;
     const auto& comp = engine_->context()->composition();
