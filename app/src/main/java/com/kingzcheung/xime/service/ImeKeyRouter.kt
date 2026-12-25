@@ -1171,14 +1171,24 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             block()
         }
 
+    // 交给主线程的候选画面编到几号、画到几号。通道只留最新一份，所以比编号，不数个数。
+    private val framesPublished = java.util.concurrent.atomic.AtomicLong()
+    @Volatile private var frameApplied = 0L
+
+    /** 按键已经算完、画面还没画上去：这时 [CandidateState.isComposing] 还是按键前的样子。先看队列空没空，再看这个。 */
+    internal val hasUnshownFrame: Boolean get() = framesPublished.get() != frameApplied
+
     private fun publishUi(block: suspend () -> Unit) {
         val owner = InputCommandOwner.requireOwner()
+        val frame = framesPublished.incrementAndGet()
         service.uiEventChannel.trySend {
-            if (service.inputReadiness.accepts(owner.admission) && service.uiState.value.inputSessionId == owner.editor) {
-                KeyLatencyProbe.handed()
-                withContext(owner.context()) { block() }
-                KeyLatencyProbe.applied()
-            }
+            try {
+                if (service.inputReadiness.accepts(owner.admission) && service.uiState.value.inputSessionId == owner.editor) {
+                    KeyLatencyProbe.handed()
+                    withContext(owner.context()) { block() }
+                    KeyLatencyProbe.applied()
+                }
+            } finally { frameApplied = frame }
         }
     }
 
