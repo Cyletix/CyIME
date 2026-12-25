@@ -2788,6 +2788,8 @@ class RimeEngine {
     private external fun nativeRefineOmission(): Boolean
     private external fun nativeRefineWords(): Boolean
     private external fun nativeKeyWaiting(commit: Boolean)
+    private external fun nativeListWaiting()
+    private external fun nativeRestSecondModel()
     private external fun nativeSetRefinementAwaited(awaited: Boolean)
 
     /**
@@ -2795,6 +2797,16 @@ class RimeEngine {
      * [commit]：排进来的是要上屏首选的（空格、标点），值得再等几十毫秒把整句找完。
      */
     internal fun noteKeyWaiting(commit: Boolean) { if (isInitialized) nativeKeyWaiting(commit) }
+
+    /** 不加锁，任何线程：打开了展开页，读候选排在整理后面。放宽再拼的那一遍马上收手，头一遍照常拼完。 */
+    internal fun noteListWaiting() { if (isInitialized) nativeListWaiting() }
+
+    /**
+     * 系统缺内存：放掉停顿时帮着挑整句的第二个模型（t9_second.onnx，约 60 MB），三分钟后停下来打字再读回，
+     * 这期间照没装它时那样挑。没装就什么都不做。正在读句子时要等它读完，不在主线程调用。
+     */
+    @androidx.annotation.WorkerThread
+    fun restSecondModel() { if (isInitialized) nativeRestSecondModel() }
 
     /** 有人等着上屏的整理：后面的键不打断它，找整句的时间短。只在持锁时调用。 */
     private inline fun <T> awaiting(awaited: Boolean, block: () -> T): T {

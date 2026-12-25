@@ -44,6 +44,9 @@ bool T9SearchMayGoOn();
 // Any thread, no lock. A key was queued behind the refinement: it stops at the next place, with what it has. With
 // `commit` the queued action puts the first candidate into the text (space, a punctuation mark): it is worth a moment.
 void T9KeyWaiting(bool commit);
+// The same for somebody who reads on in the list of candidates (the opened page): the second, wider pass of a search stops,
+// the first goes on, since what it finds leads that list too.
+void T9ListWaiting();
 // Before a refinement that a commit waits for already: later keys do not stop it, and it has less time.
 void T9SetRefinementAwaited(bool awaited);
 // Around the pause's choice of a single word (RefineWordChoice), which is no sentence refinement: a key queued meanwhile
@@ -70,6 +73,10 @@ bool T9SecondWanted(const std::string& model);
 // T9ChooseWithSecond would keep today's choice: no such file, not read yet, a key waits.
 bool T9SecondScores(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                     std::vector<double>* scores);
+// The system is short of memory: gives back what the second model takes (about 60 MB) and leaves it for three minutes; then
+// the next pause reads it again. Meanwhile the choice is the one without the file. Any thread but the interface's: waits
+// for a sentence being read.
+void T9RestSecondModel();
 int T9SentenceRefinementState();
 void T9CancelSentenceScores();
 bool T9RefiningSentences();
