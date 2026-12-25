@@ -9,7 +9,10 @@
 //   P(given | a surname just before) = P(a name follows this character) x P(given | it is a given name).
 // The first factor is how often the character stands as a surname (its share of the population, times how often a full
 // name is typed at all) out of how often the model has seen it as a word: nearly always for 刘, hardly ever for 于.
-// The second is a table of given names in three steps of how common they are (tools/dictionaries/given_names).
+// The second is a table of given names in three steps of how common they are, and of what people are called by their
+// surname (总, 老师, 姐) (tools/dictionaries/given_names).
+// A name the user picked is somebody he knows: of all the names that could stand there it takes a share of its own
+// (Known), or every other name of the same keys, each as good as the next, would come before his friend's.
 // No table of whole names: which surname goes with which given name says nothing, and nobody is listed.
 #include <algorithm>
 #include <cmath>
@@ -26,6 +29,9 @@ class PersonNames {
  public:
   // Of all the words typed, the share that are surnames with a given name behind them.
   static constexpr double kRate = 0.002;
+  // Of the names typed, the share of one the user has picked before. (0.03 to 0.3 hardly differ: a stranger's name of
+  // the same keys has a thousandth or less.)
+  static constexpr double kKnown = 0.1;
   // However rare the character is otherwise, a given name follows it no more often than this.
   static constexpr double kMost = 0.5;
 
@@ -49,6 +55,7 @@ class PersonNames {
       if (text.empty() || !(weight > 0)) continue;
       if (line[0] == 'S') {
         const int32_t word = id(text);
+        if (word >= 0) surnames_[text] = word;
         if (word >= 0) after_[word] = std::log(std::min(kMost, rate * weight / 100 / std::exp(frequency(word))));
       } else if (line[0] == 'G' && given_.emplace(text, weight).second) {
         total += weight;
@@ -63,10 +70,24 @@ class PersonNames {
     const auto found = word < 0 ? after_.end() : after_.find(word);
     return found == after_.end() ? Never() : found->second;
   }
+  // Whether one of these states (`prev1`: the last word) ends in a surname: most do not, and need no look at the names.
+  template <class States>
+  bool FollowsAny(const States& states) const {
+    return std::any_of(states.begin(), states.end(), [&](const auto& state) { return after_.count(state.prev1) > 0; });
+  }
   // ln P(this given name | a given name stands here); -inf for a text that is none of the table.
   double Given(const std::string& text) const {
     const auto found = given_.find(text);
     return found == given_.end() ? Never() : found->second;
+  }
+  // The surname's word when the text is a surname and a given name (or 老师, 总) of the table; -1 for any other.
+  int32_t SurnameOf(const std::string& text) const {
+    for (const size_t bytes : {size_t{3}, size_t{6}}) {  // 王, 欧阳: Chinese characters of three bytes
+      if (text.size() <= bytes) break;
+      const auto found = surnames_.find(text.substr(0, bytes));
+      if (found != surnames_.end() && given_.count(text.substr(bytes))) return found->second;
+    }
+    return -1;
   }
   // ln(e^a + e^b), either of them may be Never().
   static double Either(double a, double b) {
@@ -77,6 +98,7 @@ class PersonNames {
   static double Never() { return -std::numeric_limits<double>::infinity(); }
 
  private:
+  std::unordered_map<std::string, int32_t> surnames_;
   std::unordered_map<int32_t, double> after_;
   std::unordered_map<std::string, double> given_;
 };

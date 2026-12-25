@@ -62,6 +62,8 @@ class T9NgramModel {
   // asked. A word the dictionary lacks stays a name whatever its characters (阿楠: two common ones).
   bool LearnedName(const std::string& text, int commits, bool in_dictionary) const {
     if (commits <= 0 || Id(text) != kUnseen) return false;
+    // 杨志刚: 志刚 is a word of the model, so by its parts alone the name would be a phrase until picked three times.
+    if (const auto* names = Names(); names && names->SurnameOf(text) >= 0) return true;
     std::vector<int32_t> parts;
     Decompose(text, &parts);
     size_t characters = 0;
