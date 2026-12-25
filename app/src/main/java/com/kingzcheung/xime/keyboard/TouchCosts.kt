@@ -68,10 +68,13 @@ object TouchCosts {
 class TouchTrail {
     private var input = ""
     private val entries = ArrayList<String>()
+    // 左栏点过读音的那几个键（编码里已经换成字母），撤回读音时还给它们。
+    private var chosen = ""
+    private val chosenEntries = ArrayList<String>()
 
     /** [before] 后面接一个 [typed]（落点 [entry]，没有给 null）时交给引擎的整串；全都没有落点时给空串。 */
     fun next(before: String, typed: Char, entry: String?): String {
-        // 只认原样接着打、从后面删过的；中间或前面变过（九键左边点了读音，数字换成字母加隔音符）的，位置已经错开，都不算。
+        // 只认原样接着打、从后面删过的；中间或前面变过的，位置已经错开，都不算（九键左边点读音见 [rail]）。
         val same = input.startsWith(before)
         val kept = ArrayList<String>(before.length + 1)
         for (i in before.indices) {
@@ -79,6 +82,7 @@ class TouchTrail {
             kept += if (same && known != null && (known == "?" || known[0] == before[i])) known else "?"
         }
         kept += entry?.takeIf { it.isNotEmpty() && it[0] == typed } ?: "?"
+        if (!same) forgetChosen()
         input = before + typed
         entries.clear()
         entries.addAll(kept)
@@ -91,6 +95,7 @@ class TouchTrail {
      * 宁可不纠，也不把别的键的落点算到它头上。
      */
     fun rebase(now: String): String {
+        forgetChosen()
         val dropped = input.length - now.length
         val front = input.startsWith(now)
         val back = input.endsWith(now)
@@ -105,9 +110,44 @@ class TouchTrail {
         return if (entries.all { it == "?" }) "" else entries.joinToString(";")
     }
 
+    /**
+     * 九键左栏点了读音、撤回读音：编码从 [before] 变成 [now]，前面几个键换成了字母（7464426 → qing'426），后面的键没动。
+     * 落点跟着后面的键挪，换成字母的不算；撤回来时那几个键的落点还在。对不上的都不要。返回交给引擎的整串。
+     * 以前点过读音，后面的落点全作废，本来停一下就纠回来的按偏又错回去（2026-12-25）。
+     */
+    fun rail(before: String, now: String): String {
+        if (!input.startsWith(before)) { clear(); return "" }
+        while (entries.size > before.length) entries.removeAt(entries.lastIndex)
+        input = before
+        val was = before.letters()
+        val keys = chosen + before.substring(was)
+        val all = chosenEntries + entries.drop(was)
+        val letters = now.letters()
+        val left = now.substring(letters)
+        // 一个字母都没有时是全部撤回；点着的时候剩下的是后半段。
+        if (now.isEmpty() || !keys.endsWith(left) || letters == 0 && keys != left) { clear(); return "" }
+        chosen = keys.dropLast(left.length)
+        chosenEntries.clear()
+        chosenEntries += all.take(chosen.length)
+        entries.clear()
+        repeat(letters) { entries += "?" }
+        entries += all.drop(chosen.length)
+        input = now
+        return if (entries.all { it == "?" }) "" else entries.joinToString(";")
+    }
+
+    /** 开头有几位是点过的读音（字母和隔音符）；没点过是 0。 */
+    private fun String.letters() = if (firstOrNull() !in 'a'..'z') 0 else indexOfFirst { it in '2'..'9' }.let { if (it < 0) length else it }
+
+    private fun forgetChosen() {
+        chosen = ""
+        chosenEntries.clear()
+    }
+
     fun clear() {
         input = ""
         entries.clear()
+        forgetChosen()
     }
 }
 

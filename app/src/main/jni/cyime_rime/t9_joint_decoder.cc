@@ -779,7 +779,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // After a pause the keys are read through more taps than the words are listed through (t9_pause_taps_): one character
   // alone too, and two slips in a word. Only for a search by both models: without one (a key waits, a slow phone) the
   // keys are read as they were while typing, and what was made then is there at once.
-  const bool wide_slips = searching && !shorthand && q.syllables.cyime_word_correction_most >= 0 && is_numeric_input(input);
+  const bool wide_slips = searching && !shorthand && q.syllables.cyime_word_correction_most >= 0 && pause_weighs;
   SyllableGraph every_tap;
   if (wide_slips) {
     every_tap = q.syllables;
