@@ -171,8 +171,16 @@ def touch_run(request, work, sets, entry, shard, tag, out, env):
     rows = [x.split("\t") for x in (sets / request.get("cases", "cases.tsv")).read_text(encoding="utf-8").split("\n")[1:] if x]
     rows = [r for r in rows if r[1] == entry.get("half", request.get("half", "tune"))][entry.get("from", 0)::entry.get("every", request.get("every", 1))]
     source, taps = work / "touch-source.tsv", out / f"touch-{shard}-cases.tsv"
-    source.write_text("".join(f"{r[0]}\t{r[4].replace(chr(39), '')}\t{r[3]}\n" for r in rows), encoding="utf-8")
-    layout = {"t9_pinyin": "t9", "pinyin_14jian": "k14"}.get(schema)
+    double = schema.startswith("double_pinyin_flypy")
+    if double:
+        sys.path.insert(0, str(HERE))
+        from keys import flypy
+    lines = []
+    for r in rows:
+        keys = [flypy(s) if double else s for s in r[4].split("'")]
+        if None not in keys: lines.append(f"{r[0]}\t{''.join(keys)}\t{r[3]}\n")
+    source.write_text("".join(lines), encoding="utf-8")
+    layout = {"t9_pinyin": "t9", "pinyin_14jian": "k14", "double_pinyin_flypy_14jian": "k14"}.get(schema)
     subprocess.check_call([sys.executable, "-I", str(sim / ("gen_merged.py" if layout else "gen2.py"))] + ([layout] if layout else [])
                           + [str(source), str(taps), entry["mode"]] + entry.get("args", []))
     subprocess.check_call(["javac", "-encoding", "UTF-8", "-cp", str(work / "evcls"), "-d", str(work / "evcls"),
