@@ -745,13 +745,21 @@ object RimeConfigHelper {
     internal const val DEPLOYED_APK_STAMP = "rime_deployed_apk_stamp"
     internal const val DEPLOYED_OS_FINGERPRINT = "rime_deployed_os_fingerprint"
 
-    /** 上次存哈希之后改过的部署输入文件（只记文件名，最多 12 个）：查「为什么又重新部署」。 */
-    private fun changedSinceHash(context: Context): String {
+    /** 上次存哈希之后改过的部署输入文件（只记文件名，最多 12 个）：查「为什么又重新部署」、能不能走冷启快路。 */
+    internal fun changedSinceHash(context: Context): String {
         val since = SettingsPreferences.getPrefsPublic(context).getLong(DEPLOYMENT_HASH_AT, 0L)
+        return changedSince(File(context.filesDir, "rime"), since)
+    }
+
+    /**
+     * user.yaml 不算：它是引擎自己记的状态（上次的方案、开关），不是编译词库用的。每次起引擎选方案都会重写它，
+     * 算进来的话冷启快路（[canUseColdStartFastPath]）装好以后的第二次启动起就再也走不上，每次都要把词典整个读一遍算哈希。
+     */
+    internal fun changedSince(rimeDir: File, since: Long): String {
         if (since <= 0L) return "unknown"
-        val rimeDir = File(context.filesDir, "rime")
+        val state = File(rimeDir, "user.yaml")
         val changed = rimeDir.walkTopDown().onEnter { it == rimeDir || it.name !in setOf("build", "market") }
-            .filter { it.isFile && it.lastModified() > since && it.name.endsWith(".yaml") }
+            .filter { it.isFile && it.lastModified() > since && it.name.endsWith(".yaml") && it != state }
             .map { it.relativeTo(rimeDir).invariantSeparatorsPath }.sorted().toList()
         return if (changed.isEmpty()) "none" else changed.take(12).joinToString(",") + if (changed.size > 12) ",+${changed.size - 12}" else ""
     }

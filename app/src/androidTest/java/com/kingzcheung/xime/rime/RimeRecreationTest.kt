@@ -59,4 +59,39 @@ class RimeRecreationTest {
         assertTrue(prefs.getLong(RimeConfigHelper.DEPLOYMENT_REVISION, 0L) > previous)
         assertChineseWorks(RimeEngine.getInstance())
     }
+
+    /**
+     * 装好、部署过、换过几次方案以后，进程被收掉再起来要走快路（不再把词典整个读一遍算哈希），打字照常；改过的开关还在。
+     * 以前换方案重写 user.yaml 就被当成「部署输入变了」，快路从来走不上（2026-12-25）。
+     */
+    @Test fun coldStartTakesTheFastPathAndKeepsSwitches(): Unit = runBlocking {
+        assertTrue(RimeConfigHelper.prepareEngine(context))
+        val engine = RimeEngine.getInstance()
+        val key = "var/option/cold_start_probe"
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        Thread.sleep(1_100L)  // 文件时间比记下哈希的时刻晚，才像真的
+        assertChineseWorks(engine)
+        engine.setUserConfigBool(key, true)
+        assertTrue("A switch must be on disk while the engine is open",
+            java.io.File(RimePaths.user(context), "user.yaml").readText().contains("cold_start_probe: true"))
+        assertEquals("Only engine state changed", "none", RimeConfigHelper.changedSinceHash(context))
+        assertTrue("The next cold start has to take the fast path", RimeConfigHelper.canUseColdStartFastPath(context))
+        suspend fun restart(fast: Boolean): Long {
+            engine.destroy()
+            val at = prefs.getLong("rime_deployment_hash_at", 0L)
+            if (!fast) prefs.edit().putLong("rime_deployment_hash_at", 1L).commit()  // 都算变过：老路
+            val began = android.os.SystemClock.elapsedRealtime()
+            assertTrue(RimeConfigHelper.prepareEngine(context))
+            val took = android.os.SystemClock.elapsedRealtime() - began
+            if (!fast) prefs.edit().putLong("rime_deployment_hash_at", at).commit()
+            assertChineseWorks(engine)
+            assertTrue("The switch is lost after a restart", engine.getUserConfigBool(key))
+            return took
+        }
+        val slow = List(3) { restart(false) }
+        val fast = List(3) { restart(true) }
+        println("COLD_START slow=$slow fast=$fast ms")
+        android.util.Log.w("COLD_START", "slow=$slow fast=$fast ms")
+        engine.setUserConfigBool(key, false)
+    }
 }

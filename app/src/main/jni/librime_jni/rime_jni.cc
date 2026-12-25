@@ -41,7 +41,9 @@ int T9CylmForget(const std::string& text, int wait_ms);
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <atomic>
 #include <mutex>
+#include <shared_mutex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -189,6 +191,8 @@ public:
         LOGI("Rime setup completed");
         
         rime->initialize(&traits);
+        // 部署用的组件现在就登记好：librime 第一次部署时才往同一张表里加，那时别的线程可能正在查（settings_users_）。
+        rime::LoadModules(rime::kDeployerModules);
         cyime::InitializeCandidatePolicy(user_data_dir_, shared_data_dir_);
         LOGI("Rime initialize completed");
         initialized_ = true;
@@ -2104,6 +2108,7 @@ public:
     }
 
     void getAvailableSchemas(std::vector<std::pair<std::string, std::string>>& schemas) {
+        std::shared_lock<std::shared_mutex> using_settings(settings_users_);
         if (!rime || !initialized_) return;
         
         RimeSchemaList schema_list = {0};
@@ -2434,6 +2439,9 @@ public:
     }
 
     void destroy() {
+        // 先说已经关了，再等正在读写设置的线程出来，然后才拆组件：以前先拆后说，界面线程读设置撞上恢复备份会用到拆掉的组件。
+        initialized_ = false;
+        { std::unique_lock<std::shared_mutex> wait_for_them(settings_users_); }
         if (rime) {
             if (session_id_) {
                 rime->destroy_session(session_id_);
@@ -2441,11 +2449,11 @@ public:
             }
             rime->finalize();
         }
-        initialized_ = false;
     }
 
     // 读取方案配置中的字符串项（schema + custom.yaml patch 合并后的最终值）
     std::string getSchemaString(const char* schema_id, const char* key) {
+        std::shared_lock<std::shared_mutex> using_settings(settings_users_);
         if (!rime || !initialized_) {
             LOGE("getSchemaString: rime not initialized");
             return "";
@@ -2465,6 +2473,7 @@ public:
 
     // 读取方案配置中的列表项（schema + custom.yaml patch 合并后的最终值）
     std::vector<std::string> getSchemaList(const char* schema_id, const char* key) {
+        std::shared_lock<std::shared_mutex> using_settings(settings_users_);
         std::vector<std::string> items;
         if (!rime || !initialized_) {
             LOGE("getSchemaList: rime not initialized");
@@ -2490,6 +2499,7 @@ public:
 
     // 读取 user.yaml 用户状态字符串（user_config 组件 auto_save=true）
     std::string getUserConfigString(const char* key) {
+        std::shared_lock<std::shared_mutex> using_settings(settings_users_);
         if (!rime || !initialized_) {
             LOGE("getUserConfigString: rime not initialized");
             return "";
@@ -2507,6 +2517,7 @@ public:
 
     // 读取 user.yaml 用户状态布尔值
     bool getUserConfigBool(const char* key) {
+        std::shared_lock<std::shared_mutex> using_settings(settings_users_);
         if (!rime || !initialized_) return false;
         RimeConfig config;
         if (!rime->user_config_open("user", &config)) return false;
@@ -2519,25 +2530,32 @@ public:
     // 写 user.yaml 用户状态字符串。当场写盘：auto_save 要等最后一个用着它的人放手才写，而会话一直用着它，
     // 系统把进程收掉（安卓上天天有）时，上次换方案以后改的开关就都没了。
     bool setUserConfigString(const char* key, const char* value) {
+        std::shared_lock<std::shared_mutex> using_settings(settings_users_);
         if (!rime || !initialized_) {
             LOGE("setUserConfigString: rime not initialized");
             return false;
         }
         RimeConfig config;
         if (!rime->user_config_open("user", &config)) return false;
-        bool result = rime->config_set_string(&config, key, value);
-        if (result) static_cast<rime::Config*>(config.ptr)->Save();
+        auto* user = static_cast<rime::Config*>(config.ptr);
+        std::string before;
+        // 和现在一样就不写：换一次语言会原样写好几遍，有的在主线程上。
+        bool result = user->GetString(key, &before) && before == value;
+        if (!result && (result = rime->config_set_string(&config, key, value))) user->Save();
         rime->config_close(&config);
         return result;
     }
 
     // 写 user.yaml 用户状态布尔值
     bool setUserConfigBool(const char* key, bool value) {
+        std::shared_lock<std::shared_mutex> using_settings(settings_users_);
         if (!rime || !initialized_) return false;
         RimeConfig config;
         if (!rime->user_config_open("user", &config)) return false;
-        bool result = rime->config_set_bool(&config, key, value ? True : False);
-        if (result) static_cast<rime::Config*>(config.ptr)->Save();
+        auto* user = static_cast<rime::Config*>(config.ptr);
+        bool before = false;
+        bool result = user->GetBool(key, &before) && before == value;
+        if (!result && (result = rime->config_set_bool(&config, key, value ? True : False))) user->Save();
         rime->config_close(&config);
         return result;
     }
@@ -2566,7 +2584,7 @@ private:
     };
     std::optional<KeySpecUndo> spec_undo_;
     RimeApi* rime;
-    RimeSessionId session_id_ = 0;
+    std::atomic<RimeSessionId> session_id_{0};  // hasSession() 不拿锁就读
     RimeSessionId aux_session_ = 0;          // 辅助码：清空输入时清条件的回调接在哪个会话上
     rime::connection aux_connection_;
     std::string aux_auto_table_;             // 双拼辅助码自动识别的形码表（开关关着时为空）
@@ -2577,7 +2595,9 @@ private:
     bool incognito_ = false;
     std::string user_data_dir_;
     std::string shared_data_dir_;
-    bool initialized_ = false;
+    std::atomic<bool> initialized_{false};
+    // 方案和 user.yaml 的设置不拿引擎锁就能读写（RimeEngine.kt）：读写时共享着它，关引擎（destroy）等它们都出来。
+    std::shared_mutex settings_users_;
     // app 设置的每页候选数覆盖值（<=0 表示未设置）；会话重建后由
     // reapplyPageSizeIfNeeded 重新对齐，保证不被方案自带值（PC 默认 5）漂移
     int page_size_override_ = 0;

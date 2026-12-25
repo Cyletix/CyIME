@@ -1477,9 +1477,9 @@ class RimeEngine {
         typoCommit.also { typoCommit = null }?.takeIf { it.text == text }
     }
 
-    fun getOption(option: String): Boolean {
-        if (!nativeHasSession()) return false
-        return nativeGetOption(option)
+    /** 拿锁读：引擎那边打着字也会改这张表，不拿锁读会撞上。只在后台线程调（方案开关的读写都在按键线程或 IO 线程）。 */
+    fun getOption(option: String): Boolean = locked(keepSpeculation = true) {
+        nativeHasSession() && nativeGetOption(option)
     }
 
     fun setPageSize(schemaId: String, pageSize: Int) {
@@ -1844,13 +1844,13 @@ class RimeEngine {
         return nativeGetUserConfigBool(key)
     }
 
-    /** 写 user.yaml 用户状态字符串（auto_save，自动落盘）。 */
+    /** 写 user.yaml 用户状态字符串（和现在不同时当场写盘）。 */
     fun setUserConfigString(key: String, value: String) {
         if (!isInitialized) return
         nativeSetUserConfigString(key, value)
     }
 
-    /** 写 user.yaml 用户状态布尔值（auto_save，自动落盘）。 */
+    /** 写 user.yaml 用户状态布尔值（和现在不同时当场写盘）。 */
     fun setUserConfigBool(key: String, value: Boolean) {
         if (!isInitialized) return
         nativeSetUserConfigBool(key, value)

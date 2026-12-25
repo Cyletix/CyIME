@@ -14,7 +14,8 @@ on:
       - 'app/src/main/jni/librime_jni/**'
       - 'app/src/main/jni/librime-t9/**'
       - 'app/src/main/jni/cyime_rime/**'
-      - 'tools/ime_lab/host_replay/memory_check.sh'
+      - 'app/src/main/jni/cmake/OctagramT9.patch'
+      - 'tools/ime_lab/host_replay/**'
       - '.github/workflows/memory-check.yml'
 
 concurrency:

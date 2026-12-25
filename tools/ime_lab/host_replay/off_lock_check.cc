@@ -110,6 +110,7 @@ void CALL(nativeRestSecondModel)(JNIEnv*, jobject);
 void CALL(nativeReleaseT9ModelPages)(JNIEnv*, jobject);
 jstring CALL(nativeOpenccConvert)(JNIEnv*, jobject, jstring, jstring);
 jboolean CALL(nativeIsMaintaining)(JNIEnv*, jobject);
+jboolean CALL(nativeHasSession)(JNIEnv*, jobject);
 jobjectArray CALL(nativeGetAvailableSchemas)(JNIEnv*, jobject);
 jobjectArray CALL(nativeGetSchemaList)(JNIEnv*, jobject, jstring, jstring);
 jstring CALL(nativeGetSchemaString)(JNIEnv*, jobject, jstring, jstring);
@@ -132,7 +133,7 @@ int main(int argc, char** argv) {
   if (!E(nativeCreateSession)) { std::fprintf(stderr, "no session\n"); return 2; }
   std::mutex engine;
   std::atomic<bool> stop{false};
-  std::atomic<long> keys{0}, pauses{0}, picks{0}, settings{0}, edits{0}, memory{0};
+  std::atomic<long> keys{0}, pauses{0}, picks{0}, settings{0}, edits{0}, memory{0}, reopened{0};
   using Random = std::mt19937;
   const auto pick = [](Random& r, int n) { return static_cast<int>(r() % n); };
   const auto nap = [&](Random& r, int most) { std::this_thread::sleep_for(std::chrono::microseconds(1 + pick(r, most))); };
@@ -144,7 +145,15 @@ int main(int argc, char** argv) {
   std::thread typing([&] {
     Random r(seed);
     const std::string letters = "aaaeeeiiiinnnoouughhsszzdjxylmwbctqrkfpv";
-    while (!stop) {
+    for (int turn = 1; !stop; ++turn) {
+      if (turn % 6 == 0) {  // restoring a backup closes the engine and opens it again
+        std::lock_guard<std::mutex> lock(engine);
+        Fresh();
+        E(nativeDestroy);
+        E(nativeInitialize, S(user), S(user));
+        if (!E(nativeCreateSession)) { std::fprintf(stderr, "no session after opening again\n"); std::_Exit(3); }
+        ++reopened;
+      }
       const char* schema = schemas[pick(r, 3)];
       const bool nine = !std::strncmp(schema, "t9", 2);
       { std::lock_guard<std::mutex> lock(engine); Fresh(); E(nativeSwitchSchema, S(schema)); clear(nine); }
@@ -188,6 +197,7 @@ int main(int argc, char** argv) {
       E(nativeGetSchemaList, S(schema), S("engine/translators"));
       if (pick(r, 8) == 0) E(nativeGetAvailableSchemas);
       E(nativeIsMaintaining);
+      E(nativeHasSession);
       ++settings;
       nap(r, 20000);
     }
@@ -220,7 +230,7 @@ int main(int argc, char** argv) {
   stop = true;
   typing.join(); ui.join(); editor.join(); trimming.join();
   E(nativeDestroy);
-  std::printf("按键 %ld，整理 %ld，选词 %ld；不拿锁的：设置 %ld，输入框 %ld，内存 %ld\n", keys.load(), pauses.load(), picks.load(),
-              settings.load(), edits.load(), memory.load());
+  std::printf("按键 %ld，整理 %ld，选词 %ld，关开引擎 %ld；不拿锁的：设置 %ld，输入框 %ld，内存 %ld\n", keys.load(), pauses.load(), picks.load(),
+              reopened.load(), settings.load(), edits.load(), memory.load());
   return 0;
 }

@@ -780,7 +780,7 @@ index e5dfaf9..35f26b0 100644
  #define RIME_THIS_CALL(f) (this->*(f))
  
 diff --git a/src/rime/config/config_component.cc b/src/rime/config/config_component.cc
-index 60c1107..595f3df 100644
+index 60c1107..e51820a 100644
 --- a/src/rime/config/config_component.cc
 +++ b/src/rime/config/config_component.cc
 @@ -138,12 +138,11 @@ bool Config::SetItem(const string& path, an<ConfigItem> item) {
@@ -798,12 +798,13 @@ index 60c1107..595f3df 100644
  }
  
  const ResourceType ConfigResourceProvider::kDefaultResourceType = {"config", "",
-@@ -181,15 +180,18 @@ Config* ConfigComponentBase::Create(const string& file_name) {
+@@ -181,15 +180,19 @@ Config* ConfigComponentBase::Create(const string& file_name) {
  
  an<ConfigData> ConfigComponentBase::GetConfigData(const string& file_name) {
    auto config_id = resource_resolver_->ToResourceId(file_name);
 +  // CyIME: schemas and user.yaml are opened on several threads. Two at once broke the map, or the copy found not expired
-+  // was gone when it was locked. Loading stays inside, so that two do not each read a file and one of them lose its writes.
++  // was gone when it was locked. Loading stays inside, so that two do not each read the file. Who writes user.yaml has to
++  // Save before letting go of it: once the last holder is gone the next one reads what is on disk.
 +  std::lock_guard<std::recursive_mutex> guard(cache_mutex_);
    // keep a weak reference to the shared config data in the component
    weak<ConfigData>& wp(cache_[config_id]);
@@ -8659,6 +8660,20 @@ index 067e912..b778336 100644
      }
      auto uniquified = As<UniquifiedCandidate>(*previous);
      if (!uniquified) {
+diff --git a/src/rime/lever/deployment_tasks.cc b/src/rime/lever/deployment_tasks.cc
+index 6e6ff89..b702883 100644
+--- a/src/rime/lever/deployment_tasks.cc
++++ b/src/rime/lever/deployment_tasks.cc
+@@ -250,6 +250,9 @@ bool WorkspaceUpdate::Run(Deployer* deployer) {
+   the<Config> user_config(Config::Require("user_config")->Create("user"));
+   // TODO: store as 64-bit number to avoid the year 2038 problem
+   user_config->SetInt("var/last_build_time", (int)time(NULL));
++  // CyIME: saved while it is still the shared copy. Left to the destructor, another thread could already have read the
++  // file again and written its own.
++  user_config->Save();
+ 
+   return failure == 0;
+ }
 diff --git a/src/rime/menu.cc b/src/rime/menu.cc
 index f5cef68..6f7fcbe 100644
 --- a/src/rime/menu.cc
