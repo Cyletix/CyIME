@@ -1,22 +1,14 @@
 {
  "cases": "spoken-cases.tsv",
  "half": "tune",
- "every": 5,
+ "every": 4,
  "shards": 5,
- "list": 20,
+ "list": 0,
  "dump": true,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "models_run": 51602382582,
  "models_pattern": "second-0",
  "runs": [
-  {
-   "tag": "base",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "pool": true
-  },
   {
    "tag": "second",
    "ref": "HEAD",
@@ -24,7 +16,7 @@
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
     "t9_second.onnx": "t9_second.onnx"
    },
-   "pool": false
+   "pool": true
   }
  ]
 }
