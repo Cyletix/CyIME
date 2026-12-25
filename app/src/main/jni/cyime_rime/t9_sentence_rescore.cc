@@ -148,18 +148,25 @@ bool ReadsThroughBorderTaps(const SyllableGraph& graph, const Code& code, size_t
 // Whether code[depth..] reads over the graph from pos to target without a fuzzy spelling (模糊音), corrections
 // allowed (2026-11-29). A corrected sentence that also needs a fuzzy syllable (aoxianle: 我想了, a for w and xian
 // for xiang) deviates from the letters twice, and the rules below charge it for both.
-bool ReadsWithoutFuzzy(const SyllableGraph& graph, const Code& code, size_t depth, size_t pos, size_t target) {
-  if (depth == code.size()) return pos == target;
-  const auto from = graph.edges.find(pos);
-  if (from == graph.edges.end()) return false;
-  for (const auto& to : from->second) {
-    if (to.first > target) continue;
-    const auto spelling = to.second.find(code[depth]);
-    if (spelling != to.second.end() && spelling->second.type != kFuzzySpelling &&
-        ReadsWithoutFuzzy(graph, code, depth + 1, to.first, target))
-      return true;
+// Each place is looked at once for every syllable, as in ReadsAsTyped: following every way there on its own took twice as
+// long with every few letters (app typed over and over: 0.8 s a key at 72 letters, 2026-12-26).
+bool ReadsWithoutFuzzy(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
+  std::set<size_t> reached{start};
+  for (const auto syllable : code) {
+    std::set<size_t> next;
+    for (const size_t at : reached) {
+      const auto from = graph.edges.find(at);
+      if (from == graph.edges.end()) continue;
+      for (const auto& to : from->second) {
+        if (to.first > target) continue;
+        const auto spelling = to.second.find(syllable);
+        if (spelling != to.second.end() && spelling->second.type != kFuzzySpelling) next.insert(to.first);
+      }
+    }
+    if (next.empty()) return false;
+    reached.swap(next);
   }
-  return false;
+  return reached.count(target) > 0;
 }
 
 // What reading the code over the graph from start to target costs when every fuzzy spelling (模糊音) of a syllable costs
@@ -536,7 +543,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   } joint{sentences, nullptr, {}};
   an<Sentence> chosen = sentences->front();
   auto needs_fuzzy = [&](const an<Sentence>& sentence) {
-    return !ReadsWithoutFuzzy(q.syllables, sentence->code(), 0, sentence->start() - q.start, sentence->end() - q.start);
+    return !ReadsWithoutFuzzy(q.syllables, sentence->code(), sentence->start() - q.start, sentence->end() - q.start);
   };
   // The best sentence read through a fuzzy spelling when a typed one was chosen instead (see below).
   an<Sentence> fuzzy_choice;
