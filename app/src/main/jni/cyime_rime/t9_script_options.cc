@@ -16,6 +16,7 @@
 #include <rime/resource.h>
 #include <rime/service.h>
 #include <t9_ngram_model.h>
+#include <t9_rail_choice.h>
 #include <t9_sentence_scorer.h>
 #include <text_before.h>
 
@@ -56,6 +57,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   // and the words picked so far, numbers as they are said (text_before.h);
   // `context` is the engine context parameter added by PinyinSyllableSelection.cmake.
   if (context) t9_left_context_ = cyime::TextRead(context);
+  if (context) t9_rail_choice_ = context->get_property(cyime::kRailChoice);
   if (context) t9_neighbors_ = context->get_property("cyime_neighbors");
   if (!config) return;
   // 九键打字时纠错 (translator/cyime_merged_neighbor_option) reads a different syllable graph on and off: like the
