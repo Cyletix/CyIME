@@ -272,11 +272,13 @@ t9:
   slip_correction_margin: 7.0
   # 停一下以后，把每个键按在哪里、想按的可能是旁边哪个键一起算：按偏几下的整句也拼出来，和照键读的那句比同一个分数
   # （词和词库 + 整句模型 − 落点说它有多不像 × weight − 每偏一下 slip）。照键读得通时要多赢 read_margin 才排第一，读不通时
-  # 多赢 margin。2026-12-22 云端模拟落点（没有真机）：200 句按偏的首选对 111 → 137，450 句全打对的不变。
-  touch_joint_weight: 3.0
+  # 多赢 margin。2026-12-25 两个模型一起找这些读法以后重新量的（3 / 8 / 24 → 2 / 4 / 12；云端模拟落点，没有真机）：公开对话
+  # 按偏的 2399 句首选对 1655 → 1703，按错一个键的 2399 句 1132 → 1402，全打对的 14394 句变错 4 句。再松一点（2 / 4 / 10）
+  # 变错 7 句；3 / 3 / 5 只变错 3 句，可按错一个键的只到 1269。
+  touch_joint_weight: 2.0
   touch_joint_slip: 4.0
-  touch_joint_margin: 8.0
-  touch_joint_read_margin: 24.0
+  touch_joint_margin: 4.0
+  touch_joint_read_margin: 12.0
   slip_whole_words: true
   sentence_rescore: true
   ngram_model: t9_ngram
