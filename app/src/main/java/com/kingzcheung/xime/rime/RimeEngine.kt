@@ -369,6 +369,14 @@ class RimeEngine {
         return costs
     }
 
+    /** 九键左栏点了读音或撤回：编码从 [before] 变了，后面的键的落点跟着挪（锁内调用）；停一下整理时用。 */
+    private fun moveTouchWithRail(before: String) {
+        val costs = touchTrail.rail(before, nativeGetInput().orEmpty())
+        if (costs == appliedTouch) return
+        nativeSetTouchCosts(costs)
+        appliedTouch = costs
+    }
+
     /** 先算键的附带条件里落点那一段：没有落点时不加，和原来的条件一样。 */
     private fun touchTag(costs: String) = if (costs.isEmpty()) "" else "\u0002" + costs
 
@@ -2225,7 +2233,10 @@ class RimeEngine {
             setLeftContext(leftContext)
         }
         if (keycode in '2'.code..'9'.code) applyTouch(nativeGetInput().orEmpty(), keycode, touch)
+        val railed = if (keycode == 0xff08) nativeGetInput().orEmpty().takeIf { it.firstOrNull() in 'a'..'z' } else null
         val processed = processQueuedT9Key(keycode)
+        // 退格撤回了左栏点的读音：字母换回数字，落点也还给它们。
+        if (railed != null && !railed.startsWith(nativeGetInput().orEmpty())) moveTouchWithRail(railed)
         val undone = if (keycode == 0xff08) nativeT9GetAndConsumeUndoneRightCommitCount() else 0
         if (undone > 0 && t9LeftContext != null) {
             // An undone partial commit is no longer history; fall back to an unknown context.
@@ -2246,8 +2257,10 @@ class RimeEngine {
     @androidx.annotation.WorkerThread
     internal fun selectQueuedT9Pinyin(pinyin: String, digitLength: Int): RimeProcessResult? = mutateLocked {
         if (!isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@mutateLocked null
+        val before = nativeGetInput().orEmpty()
         val processed = nativeT9SelectPinyinDirect(pinyin, digitLength)
         nativeT9FlushRimeInput()
+        moveTouchWithRail(before)
         withDisplayPreedit(nativeGetProcessResult(processed))
     }
 
