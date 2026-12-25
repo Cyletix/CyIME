@@ -741,8 +741,10 @@ object RimeConfigHelper {
             SettingsPreferences.setDeploymentHash(context, hash)
             storeDeploymentParts(context, parts ?: deploymentParts(context))
             val editor = SettingsPreferences.getPrefsPublic(context).edit()
-                // 记开始算哈希的时刻，不是编完的时刻：编译要几秒到几十秒，当中改的文件不在这份哈希里，要算「改过」。
-                .putLong(DEPLOYMENT_HASH_AT, checkedAt - 50L)
+            // 记开始算哈希的时刻，不是编完的时刻：编译要几秒到几十秒，当中改的文件不在这份哈希里，要算「改过」。
+            // 算的当中在文件浏览器里删过文件（[requireFullStart]）：这份哈希不算数，记号留着。
+            if (!fullStartAskedSince(context, checkedAt))
+                editor.putLong(DEPLOYMENT_HASH_AT, checkedAt - 50L).remove(FULL_START_ASKED_AT)
             val apkStamp = currentApkStamp(context)
             if (apkStamp.isNotEmpty()) editor.putString(DEPLOYED_APK_STAMP, apkStamp)
             val osFp = android.os.Build.FINGERPRINT.orEmpty()
@@ -770,8 +772,8 @@ object RimeConfigHelper {
             dirty = true
         }
         // 留 50 毫秒：文件时间取自内核的粗时钟，比 currentTimeMillis 早几毫秒，算的当中被改的文件不能漏过。
-        if (prefs.getLong(DEPLOYMENT_HASH_AT, 0L) != checkedAt - 50L) {
-            editor.putLong(DEPLOYMENT_HASH_AT, checkedAt - 50L)
+        if (prefs.getLong(DEPLOYMENT_HASH_AT, 0L) != checkedAt - 50L && !fullStartAskedSince(context, checkedAt)) {
+            editor.putLong(DEPLOYMENT_HASH_AT, checkedAt - 50L).remove(FULL_START_ASKED_AT)
             dirty = true
         }
         if (dirty) editor.apply()
@@ -789,8 +791,15 @@ object RimeConfigHelper {
 
     /** 在文件浏览器里存过、删过 rime/ 里的文件：下次起进程完整核对一遍。删掉的文件从时间上看不出来，lua、txt 也不在 [changedSince] 里。 */
     fun requireFullStart(context: Context) {
-        SettingsPreferences.getPrefsPublic(context).edit().putLong(DEPLOYMENT_HASH_AT, 1L).apply()
+        SettingsPreferences.getPrefsPublic(context).edit().putLong(DEPLOYMENT_HASH_AT, 1L)
+            .putLong(FULL_START_ASKED_AT, System.currentTimeMillis()).apply()
     }
+
+    /** 这次核对开始（[checkedAt]）以后才要求过完整核对：正在跑的部署记下结果时不能把那个记号盖掉（12-26 复查）。 */
+    private fun fullStartAskedSince(context: Context, checkedAt: Long): Boolean =
+        SettingsPreferences.getPrefsPublic(context).getLong(FULL_START_ASKED_AT, 0L) >= checkedAt - 50L
+
+    private const val FULL_START_ASKED_AT = "rime_full_start_asked_at"
 
     /**
      * user.yaml 不算：它是引擎自己记的状态（上次的方案、开关），不是编译词库用的。每次起引擎选方案都会重写它，
