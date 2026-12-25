@@ -186,7 +186,7 @@ use_preset_vocabulary: false
     Expect("两个键打反", reads("436463436", 3, 6, 2), "改");
     Expect("最后多的一个键不算", reads("4364364364", 6, 10, 2), "无");
     rime::pausing = false;
-    Expect("没停不找", reads("436463436", 3, 6, 2), "无");
+    Expect("没停不找，读不到底", reads("436463436", 3, 6, 2), "没建");
   }
   api->destroy_session(session);
   api->finalize();
