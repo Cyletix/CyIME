@@ -772,11 +772,7 @@ class RimePackageIsolationPropertyTest {
             RimeConfigHelper.patchDefaultCustomContent(fuzzText, 20)
             RimeConfigHelper.migrateLegacySwitcherHotkeys(fuzzText)
             SchemaManager.replaceSchemaListBlock(fuzzText, listOf("rime_ice", "t9_pinyin"))
-            // RimeYamlCheck 对含 NUL (\u0000) 抛出未捕获 ReaderException 已立档为已知反例 CE-002，
-            // 主门禁继续对全部非 NUL 畸形/控制字符 YAML 做 Fuzz，其余 8 个解析入口连同 NUL 一并做 Fuzz。
-            if ('\u0000' !in fuzzText) {
-                RimeYamlCheck.problem(fuzzText)
-            }
+            RimeYamlCheck.problem(fuzzText)
 
             val fakeEntries = fuzzText.lines().filter { it.isNotEmpty() }.take(12)
             SchemaManager.findSchemaBaseDir(fakeEntries)

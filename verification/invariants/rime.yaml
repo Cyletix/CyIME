@@ -255,14 +255,12 @@ invariants:
       所有公开解析/校验/修补函数对随机 fuzz 输入均正常返回结果或受控 null/错误文案，不抛未捕获异常。
     tests:
       - com.kingzcheung.xime.verification.RimePackageIsolationPropertyTest#rime008_fuzzMalformedYamlAndPathsNeverCrashParsers
-      - com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce002_rimeYamlCheckThrowsUncaughtReaderExceptionOnNulCharacter
-    known_counterexamples:
-      - CE-002
+      - com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce002_rimeYamlCheckReportsControlCharactersInsteadOfThrowing
     verification_methods:
       - fuzz
       - property_based
-    verification_level: partially_verified
-    status: partial
+    verification_level: test_verified
+    status: verified
     ci_tier: fast
 
   - id: RIME-009

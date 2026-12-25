@@ -27,7 +27,6 @@ import com.kingzcheung.xime.ui.keyboard.forSlideKeyboard
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,14 +73,12 @@ class KnownCounterexamplesWatchTest {
         )
     }
 
+    /** 2026-12-25 已修：说清哪一行有控制字符，不再抛异常。留着防回归。 */
     @Test
-    fun ce002_rimeYamlCheckThrowsUncaughtReaderExceptionOnNulCharacter() {
-        val caught = runCatching { RimeYamlCheck.problem("\u0000") }.exceptionOrNull()
-        assertNotNull(
-            "CE-002 已修复！请移除 Fuzz 中的 NUL 隔离并关闭 verification/counterexamples.yaml#CE-002",
-            caught,
-        )
-        assertEquals("ReaderException", caught!!::class.java.simpleName)
+    fun ce002_rimeYamlCheckReportsControlCharactersInsteadOfThrowing() {
+        assertTrue(RimeYamlCheck.problem("\u0000")!!.contains("第 1 行"))
+        assertTrue(RimeYamlCheck.problem("patch:\n  a: 1\n  b: \u0001x\n")!!.contains("第 3 行"))
+        assertEquals(null, RimeYamlCheck.problem("patch:\n  a: \"\\0\"\n"))
     }
 
     @Test
