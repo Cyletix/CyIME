@@ -1335,7 +1335,10 @@ class MixedOrder : public Filter {
     auto phrase = As<Phrase>(genuine);
     const bool corrected = genuine && (genuine->type() == "cyime_omission" || genuine->type() == "cyime_spelling_edit" ||
                                        (phrase && (phrase->correction_marks().find('=') != std::string::npos ||
-                                                   phrase->fuzzy_spelling())));
+                                                   // 模糊音 the user turned on: letters that are syllables in full are what
+                                                   // was typed by that accent. Not on merged keys, which read as
+                                                   // syllables whatever was meant (周边酒店you went before 周边酒店有).
+                                                   (phrase->fuzzy_spelling() && (keys_merged_ || mixed->typed_tail() != 0)))));
     const bool spelt_whole = mixed->typed_tail() == 0 && !corrected;
     const bool spelt_partial = mixed->typed_tail() == 1 && !corrected;
     const bool partial_win = spelt_partial && !mixed->partial_tail();
