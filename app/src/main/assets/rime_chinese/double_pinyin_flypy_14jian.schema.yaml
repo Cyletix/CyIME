@@ -264,6 +264,8 @@ t9:
   model_sentences: 18
   model_sentences_on_pause: true
   model_sentences_rime_weight: 0.15
+  # 开了模糊音时，停一下也拼经过模糊音读法的句子（2026-12-25 补上，同 14 键全拼、26 键双拼，见 pinyin_14jian.schema.yaml）。
+  model_sentences_fuzzy_penalty: 1
   sentence_model: t9_rerank
   # 停一下后整句再加句尾概率（2026-12-25 补上，同 14 键全拼、26 键双拼，见 pinyin_14jian.schema.yaml）。
   pause_eos_weight: 1

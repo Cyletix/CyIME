@@ -144,6 +144,9 @@ struct T9ScriptOptions {
   double t9_touch_joint_slip_ = 4.0;
   double t9_touch_joint_margin_ = 5.7;
   double t9_touch_joint_read_margin_ = 21.7;
+  // translator/cyime_user_fuzzy: the user turned 模糊音 on (SpellingPatches.kt writes it). The fuzz/ rules of the schemas
+  // themselves (14 keys: ou left out as o) make the same kind of spelling, and what is said of 模糊音 is not meant for them.
+  bool t9_user_fuzzy_ = false;
   // t9/search_lines (after a pause; 0 = off): the word model and the sentence model look for the sentence together, from
   // the first key to the last, this many beginnings kept at every place, out of t9/search_tried that the word model
   // offers there. Without it the sentence model only chooses among sentences the word model finished alone: a sentence
