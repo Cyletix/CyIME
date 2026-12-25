@@ -1,6 +1,5 @@
-{"half": "tune", "every": 4, "shards": 4, "list": 15, "schemas": "t9_pinyin",
+{"half": "final", "every": 4, "shards": 4, "list": 15, "schemas": "t9_pinyin",
  "runs": [{"tag": "base", "ref": "d15250c285fb560af0250795286f52221a99be39", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}, "java": {"nine.letters": "true"}},
           {"tag": "flick", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}, "java": {"nine.letters": "true"}},
-          {"tag": "flickwords", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}, "java": {"nine.letters": "true", "nine.refine": "words"}},
           {"tag": "digits0", "ref": "d15250c285fb560af0250795286f52221a99be39", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
           {"tag": "digits", "ref": "HEAD", "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}]}
