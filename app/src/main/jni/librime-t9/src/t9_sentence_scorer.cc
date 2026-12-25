@@ -15,6 +15,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <condition_variable>
 #include <cstdlib>
 #include <filesystem>
@@ -24,6 +25,9 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#if defined(__ANDROID__) || defined(__GLIBC__)
+#include <malloc.h>
+#endif
 #include <system_error>
 #include <thread>
 #include <unordered_map>
@@ -197,8 +201,9 @@ struct SentenceScorer {
     return tokens;
   }
 
+  // `stop`: as T9RerankModel::Score asks it, between layers; then every score is NaN.
   std::vector<double> ScoreOwn(const std::string& left_context, const std::vector<std::string>& texts,
-                               int min_characters) {
+                               int min_characters, const std::function<bool()>& stop = {}) {
     const auto context = Tokens(ExtractTrailingHanContext(left_context));
     std::vector<std::vector<int32_t>> tokens;
     for (const auto& text : texts) {
@@ -206,15 +211,16 @@ struct SentenceScorer {
       const size_t count = tokens.back().size();
       if (count < static_cast<size_t>(std::max(1, min_characters)) || count > 36 || context.size() + count >= 126) tokens.back().clear();
     }
-    return own->Score(context, tokens);
+    return own->Score(context, tokens, stop);
   }
 
   // Whole sentences: read after `left_context`, and where a clause begins anew also without it (kAfterMark). Not the
   // beginnings of a search (T9ScoreBeginnings): there are many, and they are only for finding the sentences. `hurry`:
   // somebody waits, the first reading has to do (for all of these texts alike).
   std::vector<double> ScoreSentences(const std::string& left_context, const std::vector<std::string>& texts,
-                                     int min_characters, const std::function<bool()>& hurry) {
-    auto scores = ScoreKv(left_context, texts, min_characters);
+                                     int min_characters, const std::function<bool()>& hurry,
+                                     const std::function<bool()>& stop = {}) {
+    auto scores = ScoreKv(left_context, texts, min_characters, stop);
     // The words after a number go on from it (number_before.h).
     if (left_context.empty() || cyime::EndsInNumber(left_context) || cyime::GoesOnAfterHan(left_context) || ExtractTrailingHanContext(left_context).empty()) return scores;
     const double share = ShareAfter(left_context.back() == kPreviousMessageEnd);
@@ -226,7 +232,7 @@ struct SentenceScorer {
     // The first one is what the callers compare the others with: always read.
     for (size_t i = 1; i < scores.size(); ++i)
       if (!(scores[i] >= scores[best] - NoHope())) near[i].clear();
-    const auto anew = ScoreKv(std::string(), near, min_characters);
+    const auto anew = ScoreKv(std::string(), near, min_characters, stop);
     // One not read again moves as the best one does.
     const double moved = anew[best] - scores[best];
     for (size_t i = 0; i < scores.size(); ++i)
@@ -237,8 +243,8 @@ struct SentenceScorer {
   // Tree-Attention deduplicated KV scoring over optional Han context + N-best candidates.
   // Shared context and shared candidate prefixes execute once; no branch attends to sibling branches.
   std::vector<double> ScoreKv(const std::string& left_context, const std::vector<std::string>& texts,
-                              int min_characters = 4) {
-    if (own) return ScoreOwn(left_context, texts, min_characters);
+                              int min_characters = 4, const std::function<bool()>& stop = {}) {
+    if (own) return ScoreOwn(left_context, texts, min_characters, stop);
     std::vector<int64_t> ids, positions, targets;
     std::vector<int32_t> parents;
     std::map<std::pair<int32_t, int64_t>, int32_t> children;
@@ -624,8 +630,10 @@ bool T9SentenceModelAvailable(const std::string& model) {
   }
 }
 
+static void T9CancelWanted();
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
                              const std::vector<std::string>& texts, std::vector<double>* scores) {
+  T9CancelWanted();
   requested = false;
   if (model.empty() || texts.empty()) { T9CancelSentenceScores(); return false; }
   const bool is_kv = T9UsesKvScorer(model);
@@ -672,12 +680,22 @@ constexpr bool kTimed = false;
 constexpr double kIdleMs = 400;
 #endif
 constexpr double kCommitMs = 50;  // a commit waits
+// The wider pass (T9SearchMayGoOn) ends at this share of kIdleMs. It used to run up to all of it, and then the choice among
+// what both passes found had no time left to read the sentences a second time without the text before (kAfterMark): on a
+// phone that is slow enough for the wider pass to be cut short, the pause after a comma or a message sent chose by the
+// first reading alone (2026-12-25 review).
+#if defined(CYIME_T9_WORK_COUNTERS)
+const double kWiderUntil = Setting("CYIME_WIDER_UNTIL", 0.75);
+#else
+constexpr double kWiderUntil = 0.75;
+#endif
 
 // Written by any thread.
-std::atomic<unsigned> keys_waiting{0}, commits_waiting{0};
+std::atomic<unsigned> keys_waiting{0}, commits_waiting{0}, lists_waiting{0};
 // The engine thread's own: the refinement under way (T9SetRefiningSentences) and the search in it.
-unsigned keys_before = 0, commits_before = 0;
+unsigned keys_before = 0, commits_before = 0, lists_before = 0;
 bool awaited_next = false, awaited = false, search_open = false;
+bool search_reached_end = false;  // once: what follows is the wider pass, which no commit waits for
 size_t search_keys = 0;
 Clock::time_point search_began, commit_seen;
 bool commit_waits = false;
@@ -685,20 +703,45 @@ double ms_per_key = 0;  // of recent searches; 0: none yet
 
 double MsSince(Clock::time_point from) { return std::chrono::duration<double, std::milli>(Clock::now() - from).count(); }
 
-bool KeyWaits() { return !awaited && keys_waiting.load(std::memory_order_relaxed) != keys_before; }
+// Something of the refinement was left out for a key (T9RefinementGaveWay).
+bool gave_way = false;
+bool KeyWaits() {
+  const bool waits = !awaited && keys_waiting.load(std::memory_order_relaxed) != keys_before;
+  if (waits && refining) gave_way = true;
+  return waits;
+}
 // The single word's choice (T9SetChoosingWords): keys queued since it began.
 bool choosing_words = false;
 unsigned word_keys_before = 0;
 bool KeyWaitsForWord() { return choosing_words && keys_waiting.load(std::memory_order_relaxed) != word_keys_before; }
 
-bool SearchTimeUp() {
-  if (!kTimed) return false;
-  if (!commit_waits && !awaited && commits_waiting.load(std::memory_order_relaxed) != commits_before) {
+// A commit queued behind a refinement nobody waited for when it began has waited long enough.
+bool CommitTimeUp() {
+  if (!kTimed || awaited) return false;
+  if (!commit_waits && commits_waiting.load(std::memory_order_relaxed) != commits_before) {
     commit_waits = true;
     commit_seen = Clock::now();
   }
-  return MsSince(search_began) > (awaited ? kCommitMs : kIdleMs) || (commit_waits && MsSince(commit_seen) > kCommitMs);
+  return commit_waits && MsSince(commit_seen) > kCommitMs;
 }
+
+bool SearchTimeUp() {
+  if (!kTimed) return false;
+  const bool commit = CommitTimeUp();
+  return MsSince(search_began) > (awaited ? kCommitMs : kIdleMs) || commit;
+}
+
+// Whether the wider pass has to end: also for somebody who opens the list of all candidates, which is read behind the
+// refinement (T9ListWaiting) and gains nothing by it.
+bool WiderTimeUp() {
+  return commit_waits || lists_waiting.load(std::memory_order_relaxed) != lists_before ||
+         (kTimed && MsSince(search_began) > kWiderUntil * kIdleMs);
+}
+
+// The second model, before and between its layers: a key waits, or a commit has waited long enough, whether the
+// refinement was begun for it (`awaited`) or it came meanwhile. Until 2026-12-25 the latter was not looked at: a space
+// pressed while the second model read waited until it had read to the end.
+bool SecondHasToStop() { return refining && (KeyWaits() || (awaited ? search_open && SearchTimeUp() : CommitTimeUp())); }
 
 // The scorer with the model read, or null. The caller holds the lock.
 SentenceScorer* SearchScorer(const std::string& model) {
@@ -713,7 +756,7 @@ SentenceScorer* SearchScorer(const std::string& model) {
 bool T9ScoreSentencesSync(const std::string& model, const std::string& left_context,
                           const std::vector<std::string>& texts, std::vector<double>* scores, int min_characters) {
   if (model.empty() || texts.size() < 2 || !scores || !T9UsesKvScorer(model)) return false;
-  if (refining && search_open && KeyWaits()) return false;  // a key waits: this candidate list is gone in a moment
+  if (refining && KeyWaits()) return false;  // a key waits: this candidate list is gone in a moment
   try {
     const auto resolved = ModelPathCache().Resolve(model);
     if (resolved.empty() || resolved.stem().string() != "t9_rerank") return false;
@@ -722,7 +765,10 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
     std::lock_guard<std::mutex> infer_lock(holder.infer_mutex);
     auto* s = holder.Ensure(resolved, revision);
     if (!s || !s->kv) return false;
-    *scores = s->ScoreSentences(left_context, texts, min_characters, [] { return refining && search_open && (KeyWaits() || SearchTimeUp()); });
+    const auto key = [] { return refining && KeyWaits(); };
+    *scores = s->ScoreSentences(left_context, texts, min_characters,
+                                [] { return refining && (KeyWaits() || (search_open && SearchTimeUp())); }, key);
+    if (key()) return false;  // perhaps stopped half way
     if (min_characters > 1) cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
@@ -737,6 +783,9 @@ namespace {
 // tools/ime_lab/second_opinion), best 4 within 6 of the first, share 1.5: first choice right nine keys 2957 -> 3099,
 // 14 keys 3060 -> 3154, full pinyin 3341 -> 3396. Our own rerank models as the second gained a fifth of that: two models
 // that learnt from the same text agree on what they get wrong.
+// 2026-12-25, tried and not kept: 6 of them and share 3 chose right more often in the tune halves of formal text and CrossWOZ
+// (second_sweep.py), but in the final half of CrossWOZ (10820) 14 keys lost 28 sentences, nine keys 12 (Sentence Eval
+// 51684614452); formal text gained 5 to 10 of 3740.
 constexpr size_t kSecondMost = 4;
 constexpr double kSecondSpan = 6.0, kSecondShare = 1.5;
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -766,6 +815,8 @@ struct SecondHolder {
   // seconds on a slow phone). The holder is never destroyed, so that such a read may still end after the process began to
   // exit.
   uint64_t generation = 0;
+  // Given back for want of memory (T9RestSecondModel): not read again before this, or the next pause would take it back.
+  std::chrono::steady_clock::time_point rests_until{};
   static std::string Stamp(const path& at) {
     std::error_code error;
     if (!std::filesystem::is_regular_file(at, error)) return std::string();
@@ -787,7 +838,7 @@ struct SecondHolder {
       model.reset();
       file.clear();
     }
-    if (loading.load()) return false;
+    if (loading.load() || std::chrono::steady_clock::now() < rests_until) return false;
     if (failed == wanted) {
       if (Stamp(wanted) == failed_stamp) return false;
       failed.clear();
@@ -822,15 +873,20 @@ struct SecondHolder {
   }
   // Without waiting for a read under way: it ends on its own and is thrown away. Until then `loading` keeps a new one
   // from starting beside it.
-  void Release() {
+  // Whether there was a model in memory.
+  bool Release(std::chrono::seconds rest = std::chrono::seconds(0)) {
     std::lock_guard<std::mutex> lock(mutex);
+    // Closing the engine (no rest) does not end one; and with nothing to give back there is nothing to keep away.
+    if (rest.count() > 0 && (model || loading.load())) rests_until = std::chrono::steady_clock::now() + rest;
     ++generation;
     if (loader.joinable()) loader.detach();
+    const bool had = model != nullptr;
     model.reset();
     file.clear();
     failed.clear();
     file_stamp.clear();
     failed_stamp.clear();
+    return had;
   }
 };
 
@@ -840,6 +896,27 @@ SecondHolder& Second() {
 }
 }  // namespace
 
+bool T9SecondWanted(const std::string& model) {
+  if (!(SecondShare() > 0)) return false;
+  try {
+    const auto resolved = ModelPathCache().Resolve(model);
+    std::error_code error;
+    return !resolved.empty() && std::filesystem::is_regular_file(resolved.parent_path() / "t9_second.onnx", error);
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
+std::vector<size_t> T9SecondNear(const std::vector<double>& gains, size_t today) {
+  std::vector<size_t> near;
+  if (today >= gains.size()) return near;
+  for (size_t i = 0; i < gains.size(); ++i)
+    if (std::isfinite(gains[i]) && gains[i] >= gains[today] - SecondSpan()) near.push_back(i);
+  std::stable_sort(near.begin(), near.end(), [&](size_t a, size_t b) { return gains[a] > gains[b]; });
+  if (near.size() > SecondMost()) near.resize(SecondMost());
+  return near;
+}
+
 size_t T9ChooseWithSecond(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                           const std::vector<double>& gains, const std::vector<char>& learned, size_t today) {
   if (texts.size() != gains.size() || learned.size() != texts.size() || today >= texts.size() || !(SecondShare() > 0)) return today;
@@ -847,13 +924,9 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
   // not started when a key came since the pause began, with or without a search open (short input, a slow phone that
   // declined the search, nine keys' own path), nor when a commit waits on the refinement and its time is up
   // (2026-12-25 review: the rerank model stops in these cases, the second model ran to the end).
-  const auto waits = [] { return refining && (KeyWaits() || (awaited && search_open && SearchTimeUp())); };
+  const auto waits = SecondHasToStop;
   if (waits()) return today;
-  std::vector<size_t> near;
-  for (size_t i = 0; i < texts.size(); ++i)
-    if (std::isfinite(gains[i]) && gains[i] >= gains[today] - SecondSpan()) near.push_back(i);
-  std::stable_sort(near.begin(), near.end(), [&](size_t a, size_t b) { return gains[a] > gains[b]; });
-  if (near.size() > SecondMost()) near.resize(SecondMost());
+  const std::vector<size_t> near = T9SecondNear(gains, today);
   if (near.size() < 2 || std::any_of(near.begin(), near.end(), [&](size_t i) { return learned[i] != 0; })) return today;
   try {
     const auto resolved = ModelPathCache().Resolve(model);
@@ -875,6 +948,29 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
     if (waits()) return today;  // the tokens and the lock took a while
     // A key coming while it reads: given up after the layer under way, today's choice (all NaN below).
     const auto scores = second.model->Score(context, tokens, waits);
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Offline comparisons of how many, how far and how much (tools/ime_lab/public_eval/second_sweep.py): every sentence
+    // within 16 of today's choice with what both sides make of it.
+    static std::FILE* const dump = [] { const char* name = std::getenv("CYIME_SECOND_DUMP"); return name && *name ? std::fopen(name, "a") : nullptr; }();
+    if (dump) {
+      std::vector<size_t> wide;
+      std::vector<std::vector<int32_t>> all;
+      {
+        std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
+        const auto* s = SharedScorer().instance.get();
+        for (size_t i = 0; s && i < texts.size(); ++i) {
+          if (!std::isfinite(gains[i]) || gains[i] < gains[today] - 16) continue;
+          wide.push_back(i);
+          all.push_back(s->Tokens(texts[i]));
+        }
+      }
+      const auto read = second.model->Score(context, all);
+      std::fprintf(dump, "#\t%s\n", left_context.c_str());
+      for (size_t k = 0; k < wide.size(); ++k)
+        std::fprintf(dump, "%s\t%.4f\t%.4f\t%d\n", texts[wide[k]].c_str(), gains[wide[k]], read[k], wide[k] == today);
+      std::fflush(dump);
+    }
+#endif
     size_t pick = today;
     double best = -std::numeric_limits<double>::infinity();
     for (size_t k = 0; k < near.size(); ++k) {
@@ -894,7 +990,7 @@ bool T9SecondScores(const std::string& model, const std::string& left_context, c
   if (!scores || texts.empty() || !(SecondShare() > 0)) return false;
   // As in T9ChooseWithSecond: not with a key or a commit waiting, and given up between its layers when one comes. The
   // single word's choice is no sentence refinement (`refining` false): there a key queued since it began counts.
-  const auto waits = [] { return KeyWaitsForWord() || (refining && (KeyWaits() || (awaited && search_open && SearchTimeUp()))); };
+  const auto waits = [] { return KeyWaitsForWord() || SecondHasToStop(); };
   if (waits()) return false;
   try {
     const auto resolved = ModelPathCache().Resolve(model);
@@ -925,7 +1021,9 @@ bool T9SecondScores(const std::string& model, const std::string& left_context, c
   }
 }
 
-bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
+bool T9BeginSentenceSearch(const std::string& model, size_t keys, bool further) {
+  // One more search in the same pause has what is left of its time, and no commit waits for it.
+  if (further && search_open) return T9SearchMayAdd() && (search_reached_end = true);
   if (!refining || KeyWaits() || (kTimed && awaited && ms_per_key * static_cast<double>(keys) > kCommitMs)) return false;
   try {
     std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
@@ -933,6 +1031,7 @@ bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
     if (!s) return false;
     s->own->Remember(kSearchedCharacters);
     search_open = true;
+    search_reached_end = false;
     search_keys = std::max<size_t>(1, keys);
     search_began = Clock::now();
     return true;
@@ -945,16 +1044,20 @@ bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
 bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
                        const std::vector<std::string>& texts, std::vector<double>* scores) {
   if (texts.empty() || !scores || KeyWaits()) return false;
-  if (SearchTimeUp()) {
+  // The wider pass (T9SearchMayGoOn) stops for a commit at once: what is shown is what it commits.
+  if (SearchTimeUp() || (search_reached_end && WiderTimeUp())) {
     // At least this slow: the next commit does not wait for a search of this length.
-    ms_per_key = std::max(ms_per_key, 1.5 * MsSince(search_began) / static_cast<double>(search_keys));
+    if (!search_reached_end) ms_per_key = std::max(ms_per_key, 1.5 * MsSince(search_began) / static_cast<double>(search_keys));
     return false;
   }
   try {
     std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
     auto* s = SearchScorer(model);
     if (!s) return false;
-    *scores = s->ScoreOwn(left_context, texts, 1);
+    // A key stops it between layers too: the wider pass reads up to 32 beginnings at once. Not a commit, which goes on with
+    // what is there: stopping forgets what was read.
+    *scores = s->ScoreOwn(left_context, texts, 1, [] { return KeyWaits(); });
+    if (KeyWaits()) return false;
     cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
@@ -964,11 +1067,26 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
 }
 
 void T9SentenceSearchDone() {
+  search_reached_end = true;
   const double took = MsSince(search_began) / static_cast<double>(search_keys);
   ms_per_key = ms_per_key > 0 ? 0.7 * ms_per_key + 0.3 * took : took;
 }
 
+bool T9SearchMayAdd() {
+  if (!refining || awaited || KeyWaits() || commits_waiting.load(std::memory_order_relaxed) != commits_before) return false;
+  return !kTimed || !search_open || 4 * MsSince(search_began) < 3 * kIdleMs;
+}
+
+bool T9SearchHasTime() { return search_open && !awaited && !KeyWaits() && !SearchTimeUp() && !WiderTimeUp(); }
+
+bool T9SearchMayGoOn() {
+  // The wider pass costs about three quarters of the first one again (host, 2026-12-25): begun later than half the time
+  // there is, it would mostly be cut short, and the sentence the first one found would only show later.
+  return T9SearchHasTime() && (!kTimed || 2 * MsSince(search_began) < kIdleMs);
+}
+
 void T9KeyWaiting(bool commit) { (commit ? commits_waiting : keys_waiting).fetch_add(1, std::memory_order_relaxed); }
+void T9ListWaiting() { lists_waiting.fetch_add(1, std::memory_order_relaxed); }
 void T9SetRefinementAwaited(bool value) { awaited_next = value; }
 void T9SetChoosingWords(bool active) {
   choosing_words = active;
@@ -1002,14 +1120,33 @@ bool T9SentenceModelLoaded(const std::string& model) {
 #endif
 }
 
-int T9SentenceRefinementState() { return !requested || !scorer ? 0 : scorer->State(); }
-void T9CancelSentenceScores() { requested = false; if (scorer) scorer->Cancel(); }
-bool T9RefiningSentences() { return refining; }
+namespace {
+bool wanted = false, only_wanted = false;  // the refinement under way was asked for by T9WantRefinement alone
+int whole_pause = 0;
+}
+void T9WantRefinement() { wanted = true; }
+void T9ForgetWanted() { wanted = false; }
+int T9SentenceRefinementState() { return wanted ? 2 : !requested || !scorer ? 0 : scorer->State(); }
+void T9CancelSentenceScores() { requested = wanted = false; if (scorer) scorer->Cancel(); }
+static void T9CancelWanted() { wanted = false; }
+bool T9RefiningSentences() { return refining && (!only_wanted || whole_pause); }
+bool T9InPause() { return refining; }
+bool T9KeyCame() {
+  return refining && (KeyWaits() || (!awaited && commits_waiting.load(std::memory_order_relaxed) != commits_before));
+}
+T9WholePause::T9WholePause() { ++whole_pause; }
+T9WholePause::~T9WholePause() { --whole_pause; }
+bool T9KeyWaitsForRefinement() { return refining && KeyWaits(); }
+bool T9RefinementGaveWay() { return gave_way; }
 void T9SetRefiningSentences(bool active) {
   refining = active;
   if (active) {
+    gave_way = false;
+    only_wanted = wanted;
+    wanted = false;
     keys_before = keys_waiting.load(std::memory_order_relaxed);
     commits_before = commits_waiting.load(std::memory_order_relaxed);
+    lists_before = lists_waiting.load(std::memory_order_relaxed);
     awaited = awaited_next;
     commit_waits = false;
     return;
@@ -1019,6 +1156,16 @@ void T9SetRefiningSentences(bool active) {
   search_open = false;
   std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
   if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
+}
+void T9RestSecondModel() {
+  if (!Second().Release(std::chrono::minutes(3))) return;
+  // The allocator keeps freed memory for the next one who asks: without this the process stays as large as before (glibc,
+  // 2026-12-25: 139 MB before and after).
+#if defined(__ANDROID__) && __ANDROID_API__ >= 28
+  mallopt(M_PURGE, 0);
+#elif defined(__GLIBC__)
+  malloc_trim(0);
+#endif
 }
 void T9ReleaseSentenceScorer() {
   Second().Release();

@@ -3,12 +3,18 @@
 #ifndef CYIME_T9_SENTENCE_RESCORE_H_
 #define CYIME_T9_SENTENCE_RESCORE_H_
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <limits>
+#include <map>
 
 #include <rime/common.h>
+#include <rime/dict/vocabulary.h>
 #include <rime/gear/poet.h>
 
 #include <learned_context.h>
+#include <t9_sentence_scorer.h>
 
 #include "t9_script_query.h"
 
@@ -45,6 +51,80 @@ inline void T9AddLearnedCharacters(const cyime::LearnedContext* learned, const s
   if (!learned || learned->empty() || scores->size() != texts.size()) return;
   for (size_t i = 0; i < texts.size(); ++i)
     (*scores)[i] += T9LearnedCharactersShare() * learned->CharacterGain(before, texts[i]);
+}
+
+// What keeps the second model (T9ChooseWithSecond) from undoing what the user taught, where a pause chooses among
+// whole sentences (nine keys: t9_joint_decoder.cc; the letter layouts: t9_sentence_rescore.cc). `gains`, `win`: as
+// T9ChooseWithSecond takes them; `components(j)`: the words of `texts[j]`. Sets `learned` (that model is not asked) and
+// takes out of `gains` the sentences it must not choose (2026-12-25):
+//  - a sentence of the best few with a word the user dictionary has (committed, or with evidence) that not all of them
+//    have: what they differ by is the user's (a word they all have, 我们 typed every day, says nothing of which is meant);
+//  - a sentence whose words that not all of the best few have the user typed less of (LearnedContext::TypedAnywhere)
+//    than of today's choice's, by more than kT9SecondTypedEdge: 景点 typed, 经典 never.
+// Before, any word the user dictionary had kept the second model out of the sentence, and every word taken as it
+// stood once is there: after a few days of use it was hardly ever asked on the letter layouts. Host engine, 34 MB
+// rerank, six topics of 1000 sentences typed in order with learning on and mistakes corrected by hand (Sentence Eval
+// 51683257786), first choice right, without the second model / before / now: 14 keys 4746 / 4760 / 4802, full pinyin
+// 5158 / 5168 / 5188, 小鹤 5162 / 5172 / 5194, nine keys 4640 / 4748 / 4768; after that, 1800 sentences of other topics
+// not learned: 1407 / 1408 / 1426, 1502 / 1500 / 1510, 1505 / 1502 / 1512, 1325 / 1357 / 1362; 1380 everyday
+// sentences: 1250 / 1253 / 1262, 1306 / 1315 / 1320, 1306 / 1315 / 1326, 1177 / 1175 / 1173. A new install has no
+// such words: not one sentence changes. Tried: no hold at all (14 keys 4832, but 景点 → 经典 again after it was taught,
+// 57 times against 15); words picked by hand only (choices >= 0.5: 4808); what the user's characters add
+// (learned_characters.h) as the hold: no change. Host comparisons: CYIME_SECOND_LEARNED 0 (before), 3 (the first hold
+// only), 8 (the second only: 14 keys 4851, but 景点 → 经典 20 times and 1245 of the everyday ones).
+constexpr int kT9SecondLearned = 7;
+constexpr double kT9SecondTypedEdge = 0.25;
+inline int T9SecondLearnedMode() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const int mode = [] { const char* v = std::getenv("CYIME_SECOND_LEARNED"); return v ? std::atoi(v) : kT9SecondLearned; }();
+  return mode;
+#else
+  return kT9SecondLearned;
+#endif
+}
+template <class Components>
+void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const vector<string>& texts, size_t win,
+                             Components components, vector<double>* gains, vector<char>* learned) {
+  const int mode = T9SecondLearnedMode();
+  const auto user_has = [](const DictEntry& word) { return word.commit_count > 0 || word.evidence > 0; };
+  if (mode == 0) {
+    for (size_t j = 0; j < texts.size(); ++j)
+      for (const auto& word : components(j))
+        if (user_has(word)) (*learned)[j] = 1;
+    return;
+  }
+  if (win >= texts.size()) return;
+  if ((mode == 7 || mode == 8) && learned_context && !learned_context->empty()) {
+    const auto first = T9SecondNear(*gains, win);
+    std::map<string, double> seen;  // TypedAnywhere walks every place: once a word
+    const auto typed = [&](size_t j) {
+      double sum = 0;
+      for (const auto& word : components(j))
+        if (std::any_of(first.begin(), first.end(), [&](size_t k) { return texts[k].find(word.text) == string::npos; })) {
+          auto it = seen.find(word.text);
+          if (it == seen.end()) it = seen.emplace(word.text, learned_context->TypedAnywhere(word.text)).first;
+          sum += it->second;
+        }
+      return sum;
+    };
+    const double own = typed(win);
+    // Those that come in among the best few for one taken out are looked at too.
+    for (bool again = own > 0; again;) {
+      again = false;
+      for (const size_t j : T9SecondNear(*gains, win))
+        if (j != win && typed(j) < own - kT9SecondTypedEdge) {
+          (*gains)[j] = std::numeric_limits<double>::quiet_NaN();
+          again = true;
+        }
+    }
+  }
+  if (mode == 8) return;
+  const auto near = T9SecondNear(*gains, win);
+  for (const size_t j : near)
+    for (const auto& word : components(j))
+      if (user_has(word) &&
+          std::any_of(near.begin(), near.end(), [&](size_t k) { return texts[k].find(word.text) == string::npos; }))
+        (*learned)[j] = 1;
 }
 
 // Leaves one sentence in `sentences`: the word model's choice among Rime's n-best made without
@@ -95,6 +175,12 @@ struct T9KvRescoreOptions {
   double touch_slip = 0.0;
   double touch_margin = 0.0;
   double touch_read_margin = 0.0;
+  // 模糊音 turned on by the user (translator/cyime_user_fuzzy), after a pause: a sentence that reads some syllables only through a fuzzy spelling leads the ones that read the
+  // letters as typed when both models together find it better by `fuzzy_margin` times `weight`, `fuzzy_slip` paid for each
+  // such syllable. Off: the typed reading is always first.
+  bool user_fuzzy = false;
+  double fuzzy_slip = 1.5;
+  double fuzzy_margin = 3.0;
 };
 
 bool T9InitialsOnly(const string& input);
@@ -116,7 +202,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         bool* stray_decided = nullptr, const vector<int>* built_fuzzy = nullptr,
                         double fuzzy_penalty = 0.0, const string& left_context = string(),
                         double context_weight = 0.0, const T9KvRescoreOptions* kv_opts = nullptr,
-                        double eos_weight = 0.0, const deque<an<Sentence>>* fixes = nullptr);
+                        double eos_weight = 0.0, const deque<an<Sentence>>* fixes = nullptr,
+                        const vector<double>* built_cost = nullptr);
+// `built_cost` (beside `built`, t9/shorthand_word): what each built sentence pays for words typed by their initials.
+// When such a sentence leads, the one that leads without them follows it.
 // `eos_weight` (t9/pause_eos_weight, given only after a pause): every sentence's score also gets that weight of
 // ln P(</s> | its last two words), the input being most likely typed to its end then.
 // `fixes` (t9/touch_joint_weight, given only after a pause and with touch points): sentences the joint decoder read

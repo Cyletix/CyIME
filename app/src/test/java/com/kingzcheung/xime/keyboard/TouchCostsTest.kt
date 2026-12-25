@@ -147,4 +147,35 @@ class TouchCostsTest {
         "6444".forEachIndexed { i, d -> rail.next("6444".take(i), d, "$d,55") }
         assertEquals("?;?;?;?;?;4,55", rail.next("ni'44", '4', "4,55"))
     }
+
+    @Test fun trailFollowsTheReadingsChosenOnTheRail() {
+        fun typed(keys: String) = TouchTrail().also { t ->
+            keys.forEachIndexed { i, d -> t.next(keys.take(i), d, "$d,${d - 1}$i") }
+        }
+        val t = typed("7464426")
+        assertEquals("?;?;?;?;?;4,34;2,15;6,56", t.rail("7464426", "qing'426"))
+        // 接着打，再点第二个字。
+        assertEquals("?;?;?;?;?;4,34;2,15;6,56;7,69", t.next("qing'426", '7', "7,69"))
+        assertEquals("?;".repeat(9) + "7,69", t.rail("qing'4267", "qing'gao'7"))
+        // 一个一个撤回，落点还在。
+        assertEquals("?;?;?;?;?;4,34;2,15;6,56;7,69", t.rail("qing'gao'7", "qing'4267"))
+        assertEquals("7,60;4,31;6,52;4,33;4,34;2,15;6,56;7,69", t.rail("qing'4267", "74644267"))
+        // 点过以后删了一个键再撤回。
+        val shorter = typed("7464426")
+        shorter.rail("7464426", "qing'426")
+        assertEquals("7,60;4,31;6,52;4,33;4,34;2,15", shorter.rail("qing'42", "746442"))
+        // 模糊音：选的读音比按的键长或短，后面的键照样对得上。
+        assertEquals("?;?;?;?;?;2,13;6,54", typed("94626").rail("94626", "xing'26"))
+        // 和记下的对不上：都不要。
+        assertEquals("", typed("7464").rail("9999", "xx'99"))
+        assertEquals("", typed("7464").rail("7464", "qing'88"))
+        // 全点完了，没有剩下的键。
+        assertEquals("", typed("7464").rail("7464", "qing"))
+        assertEquals("", TouchTrail().rail("", ""))
+    }
+
+    /** 双拼也交落点（12-25）；五笔、注音这些不交。 */
+    @Test fun whoSendsTouchPoints() {
+        assertEquals(listOf("pinyin", "double_pinyin"), com.kingzcheung.xime.settings.InputScheme.entries.filter(LiveTouch::sentFor).map { it.id })
+    }
 }

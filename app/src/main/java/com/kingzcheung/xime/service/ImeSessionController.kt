@@ -53,6 +53,10 @@ internal val SIMPLIFIED_DICTIONARY_SCHEMES = setOf(
     InputScheme.PINYIN, InputScheme.DOUBLE_PINYIN, InputScheme.WUBI, InputScheme.WUBI_PINYIN, InputScheme.STROKE,
 )
 
+/** 繁体输出时，光标前的字先转成简体再给整句模型看的方案。注音的声调表是繁体，词库和模型仍是简体。 */
+internal fun readsContextAsSimplified(scheme: InputScheme): Boolean =
+    scheme in SIMPLIFIED_DICTIONARY_SCHEMES || scheme == InputScheme.ZHUYIN
+
 /**
  * 输入会话组合/UI 更新与方案开关。
  *
@@ -147,9 +151,11 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             if (unrefined === waiting) unrefined = null
             var elapsedMs = -1L
             var waitedMs = 0L
+            var gaveWay = false
             val changed = withContext(service.keyProcessingDispatcher) {
                 val started = android.os.SystemClock.uptimeMillis()
                 refine(waiting).also {
+                    gaveWay = !waiting.wordsOnly && service.rimeEngine.refinementGaveWay
                     elapsedMs = android.os.SystemClock.uptimeMillis() - started
                     // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；展开页读候选不走队列，另看。
                     // 都没有就是人停着在看，谁也没等。
@@ -159,6 +165,13 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 }
             }
             noteRefined(waiting, elapsedMs, changed, waitedMs, forSpace)
+            // 做到一半给按键让了路：这一版仍算没整理。排在那个键前面的空格会接着整理再上屏（[refineForSpace]，它排在这一步
+            // 后面）；那个键没改编码（滑开取消了）的，停一下再来一次。编码变了，[scheduleOmission] 会取消。
+            if (gaveWay && unrefined == null && service.uiState.value.inputSessionId == waiting.session &&
+                service.candidateState.value.engineRevision == state.engineRevision) {
+                unrefined = waiting
+                launchOmission(waiting, omissionPause.delayMs())
+            }
             if (changed && service.uiState.value.inputSessionId == waiting.session &&
                 service.candidateState.value.engineRevision == state.engineRevision) {
                 omissionRevision = state.engineRevision + 1
@@ -931,9 +944,10 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         val traditional = prefs.getBoolean(KeyboardInputPreferences.TRADITIONAL_OUTPUT_KEY, false)
         // 繁体输出时学词、减学习按简体对词条（#698）。只对词库是简体、靠 traditionalization 显示繁体的中文方案：
         // 仓颉、注音码表本身是繁体，日语等其他语言和自定义编码的词库不一定是简体，都不转。
-        service.rimeEngine.learnAsSimplified = traditional &&
-            service.uiState.value.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE &&
-            scheme in SIMPLIFIED_DICTIONARY_SCHEMES
+        val traditionalChinese = traditional &&
+            service.uiState.value.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE
+        service.rimeEngine.learnAsSimplified = traditionalChinese && scheme in SIMPLIFIED_DICTIONARY_SCHEMES
+        service.rimeEngine.readAsSimplified = traditionalChinese && readsContextAsSimplified(scheme)
         // 日语长音键：默认 L 键就是 ー；选了单独的 ー 键时 L 是字母 l。翻译器读选项，显示与退格读同一个值。
         val lLetter = !com.kingzcheung.xime.ui.keyboard.JapaneseLongVowelKey.fromName(
             prefs.getString(KeyboardInputPreferences.JAPANESE_LONG_VOWEL_KEY, null)).lIsLongVowel

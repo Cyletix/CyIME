@@ -1171,14 +1171,24 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             block()
         }
 
+    // 交给主线程的候选画面编到几号、画到几号。通道只留最新一份，所以比编号，不数个数。
+    private val framesPublished = java.util.concurrent.atomic.AtomicLong()
+    @Volatile private var frameApplied = 0L
+
+    /** 按键已经算完、画面还没画上去：这时 [CandidateState.isComposing] 还是按键前的样子。先看队列空没空，再看这个。 */
+    internal val hasUnshownFrame: Boolean get() = framesPublished.get() != frameApplied
+
     private fun publishUi(block: suspend () -> Unit) {
         val owner = InputCommandOwner.requireOwner()
+        val frame = framesPublished.incrementAndGet()
         service.uiEventChannel.trySend {
-            if (service.inputReadiness.accepts(owner.admission) && service.uiState.value.inputSessionId == owner.editor) {
-                KeyLatencyProbe.handed()
-                withContext(owner.context()) { block() }
-                KeyLatencyProbe.applied()
-            }
+            try {
+                if (service.inputReadiness.accepts(owner.admission) && service.uiState.value.inputSessionId == owner.editor) {
+                    KeyLatencyProbe.handed()
+                    withContext(owner.context()) { block() }
+                    KeyLatencyProbe.applied()
+                }
+            } finally { frameApplied = frame }
         }
     }
 
@@ -1661,13 +1671,13 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     }
 
     /**
-     * 字母键 [letter] 的落点（keyboard/TouchCosts.kt），邻键纠错关着（[neighbors] 为空）时不交。双拼不交：它的纠错规则不同，
-     * 按落点算还没量过好坏，照旧按邻键表、固定代价。14 键（12-22）按键码算，[merged] = 两个字母的键；自建的合并键布局
-     * 量不齐 26 个字母的位置，本来就没有落点。
+     * 字母键 [letter] 的落点（keyboard/TouchCosts.kt），邻键纠错关着（[neighbors] 为空）时不交。双拼（12-25）也交，
+     * 引擎只在停一下整理整句时用（方案的 cyime_touch_on_pause_only），打字途中照旧按邻键表、固定代价。14 键（12-22）按键码算，
+     * [merged] = 两个字母的键。自建的合并键布局量不齐 26 个字母的位置，本来就没有落点。
      */
     private fun touchEntry(letter: Char, merged: Boolean, neighbors: String, use: Boolean): String? {
         val profile = service.uiState.value.inputProfile
-        if (neighbors.isEmpty() || profile.scheme != com.kingzcheung.xime.settings.InputScheme.PINYIN) return null
+        if (neighbors.isEmpty() || !com.kingzcheung.xime.keyboard.LiveTouch.sentFor(profile.scheme)) return null
         if (profile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14)
             return com.kingzcheung.xime.keyboard.LiveTouch.entryFor(if (merged) letter.uppercaseChar() else letter, use,
                 com.kingzcheung.xime.keyboard.LiveMergedKeys.fourteen)

@@ -30,6 +30,13 @@ import java.util.List;
  * full = the whole pass also when the schema names no look-up (漏键, 顺序 switched off: both names empty, read back as null).
  * -Dtype.split=N: a ' after every N syllables, as gliding types them (26 keys, 双拼, 14 keys). -Dtype.exact=true: 14 keys with one
  * letter, in the middle, slid out exactly (lower case). Schema eval_semicolon (layout_schema.py): 小鹤 with ing on ; as 微软双拼 has it.
+ * -Drail.count=N: after the pause, choose the readings of the first N syllables on the rail, as a reader who sees the wrong word
+ * does, and pause again; three more columns: rank then, first candidate and input
+ * then. -Drail.sentences=true: as T9InputController did until 2026-12-25 once a reading was chosen, only whole sentences are weighed. -Dnine.split=N: nine keys, a ' (分词键) after every N syllables.
+ * -Dnine.letters=true: nine keys, every letter flicked, so that the input is letters.
+ * -Dtraditional=true: 繁体输出 on; the text before the cursor stands there in traditional characters, as this keyboard put it, and
+ * the clause looked for is the traditional one. -Dtraditional.read=simplified: that text goes to the engine turned back into
+ * simplified characters (RimeEngine.setLeftContext since 2026-12-25); not given = as it stands, what the app did before.
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
@@ -64,13 +71,38 @@ public final class SentenceEvalProbe {
       case "double_pinyin_flypy_14jian": return merged14(flypy);
       case "eval_layout": return grouped(pinyin);
       case "eval_layout_flypy": return grouped(flypy);
-      default: return T9MixedLearnProbe.digits(pinyin);
+      default: return schema.equals("t9_pinyin") && Boolean.getBoolean("nine.letters") ? pinyin : T9MixedLearnProbe.digits(pinyin);
     }
+  }
+
+  /** Chooses the reading of syllable `index` of the clause on the rail; false when the rail does not offer it. */
+  static boolean choose(RimeEngine e, boolean nine, String pinyin, int index) {
+    if (nine) {
+      boolean taken = e.nativeT9SelectPinyinDirect(pinyin, pinyin.length());
+      e.nativeT9FlushRimeInput();
+      return taken;
+    }
+    for (String row : e.nativePinyinSyllableOptions()) {
+      String[] option = row.split("\t", -1);
+      if (option[1].equals(pinyin))
+        return e.nativeSelectPinyinSyllable(e.nativeGetInput(), e.nativeGetCurrentSchema(), Integer.parseInt(option[2]),
+            Integer.parseInt(option[3]), Integer.parseInt(option[0]));
+    }
+    return false;
+  }
+
+  /** What the keyboard does when typing stops. */
+  static void settle(RimeEngine e, boolean idle, long settleMs) throws Exception {
+    long start = System.nanoTime();
+    int state = e.nativeT9RefinementState();
+    while (state == 1 && (System.nanoTime() - start) / 1_000_000 < settleMs) { Thread.sleep(2); state = e.nativeT9RefinementState(); }
+    if (state == 2) e.nativeRefineT9Sentences();
+    if (idle && state != 1) e.nativeRefineOmission();
   }
 
   static String typed(String schema, String[] f) {
     String[] syllables = f[2].split("'");
-    int split = Integer.getInteger("type.split", 0);
+    int split = Integer.getInteger(schema.equals("t9_pinyin") ? "nine.split" : "type.split", 0);
     if (f[3].length() != 2 * syllables.length) throw new IllegalArgumentException("flypy " + f[0]);
     StringBuilder keys = new StringBuilder();
     for (int i = 0; i < syllables.length; i++) {
@@ -103,11 +135,16 @@ public final class SentenceEvalProbe {
     long settleMs = Long.getLong("settle.ms", 3000), keyMs = Long.getLong("key.ms", 0);
     boolean noContext = Boolean.getBoolean("context.off");
     int pick = Integer.getInteger("context.pick", 0);
+    boolean traditional = Boolean.getBoolean("traditional");
+    boolean readSimplified = System.getProperty("traditional.read", "").equals("simplified");
+    String toTraditional = new File(a[1], "opencc/cyime_s2tw.json").getPath(), toSimplified =
+        new File(a[1], new File(a[1], "opencc/cyime_tw2s.json").isFile() ? "opencc/cyime_tw2s.json" : "opencc/cyime_t2s.json").getPath();
     List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
     try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
       for (String schema : a[4].split(",")) {
         if (!e.nativeSwitchSchema(schema)) throw new Exception("schema unavailable " + schema);
         e.nativeSetOption("ascii_mode", false);
+        e.nativeSetOption("traditionalization", traditional);
         T9MixedLearnProbe.schema = schema;
         boolean nine = schema.equals("t9_pinyin");
         // On a pause the keyboard refines like ChatReplay.settle(): nine keys' queued sentence scores, and the
@@ -123,6 +160,7 @@ public final class SentenceEvalProbe {
         for (int n = 1; n < lines.size(); n++) {
           if ((n - 1) % count != shard || lines.get(n).isEmpty()) continue;
           String[] f = lines.get(n).split("\t", -1);
+          if (traditional) f[1] = e.nativeOpenccConvert(toTraditional, f[1]);
           if (Boolean.getBoolean("note.last")) {
             if (f.length < 7 || f[6].equals("-")) continue;
             e.nativeNoteTypedText(f[6]);
@@ -139,12 +177,26 @@ public final class SentenceEvalProbe {
           // -Dcontext.last=N: only its last N chars, as the app reads them (getTextBeforeCursor(N), PreviousMessage.MAX_CHARS).
           int last = Integer.getInteger("context.last", 0);
           if (given != null && last > 0 && given.length() > last) given = given.substring(given.length() - last);
+          if (traditional && given != null) {
+            given = e.nativeOpenccConvert(toTraditional, given);
+            if (readSimplified) given = e.nativeOpenccConvert(toSimplified, given);
+          }
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
           e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);
+          int fix = Integer.getInteger("nine.fix", 0), at = 0;
+          java.util.Map<Integer, Character> fixed = fix > 0 ? new java.util.HashMap<>() : null;
+          if (fix > 0) {
+            int from = 0;
+            String[] syllables = f[2].split("'");
+            for (int i = 0; i < syllables.length; from += syllables[i++].length()) if (i > 0 && i % fix == 0) fixed.put(from, syllables[i].charAt(0));
+          }
           long t0 = System.nanoTime();
           for (char c : keys.toCharArray()) {
             long k0 = System.nanoTime();
-            if (!e.nativeProcessKey(c, 0)) throw new Exception("unhandled key " + c + " in " + f[0]);
+            // -Dnine.fix=N: every Nth syllable but the first is begun by flicking its first letter instead of tapping the key.
+            Character flicked = nine && fixed != null ? fixed.get(at++) : null;
+            if (flicked != null ? !e.nativeT9FixLetter(String.valueOf(flicked)) : !e.nativeProcessKey(c, 0))
+              throw new Exception("unhandled key " + c + " in " + f[0]);
             if (nine) e.nativeT9FlushRimeInput();
             if (keyMs > 0) RimeEngine.waitForKeyInterval(k0, keyMs);
           }
@@ -160,9 +212,19 @@ public final class SentenceEvalProbe {
           String[][] rows = e.nativeInspectCandidates(100);
           StringBuilder top = new StringBuilder();
           for (int i = 0; i < Math.min(5, rows.length); i++) { if (i > 0) top.append('|'); top.append(rows[i][0].replace('\t', ' ').replace('|', '/')); }
+          int rail = Integer.getInteger("rail.count", 0);
+          String chosen = "";
+          if (rail > 0) {
+            String[] syllables = f[2].split("'");
+            boolean offered = true;
+            for (int i = 0; i < Math.min(rail, syllables.length) && offered; i++) offered = choose(e, nine, syllables[i], i);
+            settle(e, idle && !Boolean.getBoolean("rail.sentences"), settleMs);
+            String[][] then = e.nativeInspectCandidates(100);
+            chosen = "\t" + (offered ? rank(then, f[1]) : -9) + "\t" + (then.length > 0 ? then[0][0].replace('\t', ' ') : "") + "\t" + e.nativeGetInput();
+          }
           out.println(String.join("\t", schema, f[0], keys, String.valueOf(immediate), String.valueOf(rank(rows, f[1])),
               rows.length > 0 ? rows[0][0].replace('\t', ' ') : "", top.toString(), String.valueOf(typed), String.valueOf(waited),
-              e.nativeT9ScoringStatus()));
+              e.nativeT9ScoringStatus()) + chosen);
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
         }
       }

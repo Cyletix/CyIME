@@ -9,12 +9,18 @@
 (or of the folder CYIME_LOCAL_MODELS, for models trained in the same run). "models_run": <run id> takes the model-* attachments
 of that run of this repository (Rerank Context) into that folder; "models_pattern" names other attachments (Second Opinion: "second-0").
 "pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
+"fuzzy": "z_zh,c_ch" turns these 模糊音 groups on as the settings page does, "accent": "flat" types the clauses as someone with that
+accent would (fuzzy.py); both belong to a run.
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
 "cases": "context-cases.tsv" types the clauses of build_context_set.py after the text before them.
+"cases": "shorthand-cases.tsv", "short": true: common words typed by their initials (build_shorthand_set.py).
 "learn": 900 with "sets": [{"cases": "stream-cases.tsv", "half": "review", "start": 0, "then": "stream-cases.tsv:daily:300"}] takes one set
 to a machine ("shards" = how many) instead of "half" of cases.tsv; see build_stream_set.py.
 "learn": 900 types that many sentences in order with learning on (learning_stream/stream.py) and compares "pairs" of tags; a run
 with "mixed": true has 中英混输 on.
+"touch": [{"schema": "t9_pinyin", "mode": "slip"}, ...] types the sentences of "cases" with a simulated finger instead
+(touch_sim/README.md): one entry a machine ("shards" is their number), "mode" clean | slip | wrong | drop | extra | swap, "args" more arguments for
+gen_merged.py / gen2.py, "half", "every" and "from" as wanted; every run gets the same taps. "points": "plain" keeps them from the engine, as a physical keyboard does.
 "dump": true prints keys.tsv, out-*.tsv and pool-*.tsv tar.zst-compressed in base64 lines "DUMP <line>" at the end of the
 score step's log, for offline work where the run's attachments cannot be downloaded.
 
@@ -27,6 +33,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fuzzy  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
@@ -91,11 +100,20 @@ def evaluate_run(request, work, run, engine, shard, out):
     subprocess.check_call(["tar", "-I", "zstd", "-xf", engine_file("e0"), "-C", str(cases), "eval"])
     keys = work / "keys.tsv"
     subprocess.check_call([sys.executable, "-I", str(HERE / "keys.py"), str(cases / "eval" / request.get("cases", "cases.tsv")), str(keys),
-                           "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))])
+                           "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))]
+                          + (["--short"] if request.get("short") else []))
     lines = keys.read_text(encoding="utf-8").split("\n")
     head, rows = lines[0], [x for x in lines[1:] if x]
     keys.write_text("\n".join([head] + rows[int(shard)::request.get("shards", 1)]) + "\n", encoding="utf-8")
     (out / "keys.tsv").write_text("\n".join(lines), encoding="utf-8")
+    if run.get("accent"):
+        typed = work / "keys-accent.tsv"
+        fuzzy.accent(keys, typed, run["accent"])
+        keys = typed
+    if run.get("fuzzy"):
+        fuzzy.patch(work / "tpl4", run["fuzzy"], request["schemas"])
+        for schema in request["schemas"].split(","):
+            (work / "tpl4/build" / (schema + ".schema.yaml")).unlink(missing_ok=True)
     for schema, values in run.get("set", {}).items():
         path = work / "tpl4" / (schema + ".schema.yaml")
         text = path.read_text(encoding="utf-8")
@@ -115,10 +133,12 @@ def evaluate_run(request, work, run, engine, shard, out):
         (work / "tpl4" / name).symlink_to(path)
     libs = ":".join(json.loads((work / "paths.json").read_text(encoding="utf-8")).values())
     env = dict(os.environ, LC_ALL="C.UTF-8", LD_LIBRARY_PATH=libs, **run.get("env", {}), POOL="1" if run.get("pool") else "")
-    if run.get("set"):  # deploy again with the changed schemas
+    if run.get("set") or run.get("fuzzy"):  # deploy again with the changed schemas
         subprocess.check_call(["java", "-Dfile.encoding=UTF-8", "-Ddeploy.only=true", "-cp", str(work / "evcls"), "SentenceEvalProbe",
                                libs.split(":")[0], str(work / "tpl4"), "", "", "", "0/1"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for schema, values in run["set"].items():
+        for schema in request["schemas"].split(",") if run.get("fuzzy") else []:
+            assert "fuzz/" + fuzzy.GROUPS[run["fuzzy"].split(",")[0]][0] in (work / "tpl4/build" / (schema + ".schema.yaml")).read_text(encoding="utf-8"), schema
+        for schema, values in run.get("set", {}).items():
             built = (work / "tpl4/build" / (schema + ".schema.yaml")).read_text(encoding="utf-8")
             for key, value in values.items():
                 assert re.search(rf"^\s*{re.escape(key.split('/')[-1])}: \"?{re.escape(str(value))}\"?\s*$", built, re.M), (schema, key, value)
@@ -132,9 +152,12 @@ def evaluate_run(request, work, run, engine, shard, out):
         for path in (out / tag).glob("learn-*.tsv"):
             path.rename(out / f"learn-{shard}-{tag}-{path.name[6:]}")
         return
+    if request.get("touch"):
+        touch_run(request, work, cases / "eval", request["touch"][int(shard)], shard, tag, out, env)
+        return
     procs = os.cpu_count()
     subprocess.check_call(["bash", str(HERE / "run.sh"), str(work), str(keys), f"{tag}-{shard}", str(procs), request.get("schemas", "t9_pinyin,pinyin_14jian")], env=env)
-    for path in sorted((work / "eval").glob(f"out-{tag}-{shard}-*.tsv")) + sorted((work / "eval").glob(f"pool-{tag}-{shard}-*.tsv")):
+    for path in sorted((work / "eval").glob(f"out-{tag}-{shard}-*.tsv")) + sorted((work / "eval").glob(f"pool-{tag}-{shard}-*.tsv")) + sorted((work / "eval").glob(f"snd-{tag}-{shard}-*.tsv")):
         (out / path.name).write_bytes(path.read_bytes())
     logs = [p.read_text(encoding="utf-8", errors="replace") for p in sorted((work / "eval").glob(f"log-{tag}-{shard}-*"))]
     if any("FAILED" in x for x in logs):
@@ -142,8 +165,51 @@ def evaluate_run(request, work, run, engine, shard, out):
         raise SystemExit("probe failed")
 
 
+def touch_run(request, work, sets, entry, shard, tag, out, env):
+    """One layout and one kind of finger (touch_sim/), split over the machine's cores."""
+    sim, schema = HERE.parent / "touch_sim", entry["schema"]
+    rows = [x.split("\t") for x in (sets / request.get("cases", "cases.tsv")).read_text(encoding="utf-8").split("\n")[1:] if x]
+    rows = [r for r in rows if r[1] == entry.get("half", request.get("half", "tune"))][entry.get("from", 0)::entry.get("every", request.get("every", 1))]
+    source, taps = work / "touch-source.tsv", out / f"touch-{shard}-cases.tsv"
+    double = schema.startswith("double_pinyin_flypy")
+    if double:
+        sys.path.insert(0, str(HERE))
+        from keys import flypy
+    lines = []
+    for r in rows:
+        keys = [flypy(s) if double else s for s in r[4].split("'")]
+        if None not in keys: lines.append(f"{r[0]}\t{''.join(keys)}\t{r[3]}\n")
+    source.write_text("".join(lines), encoding="utf-8")
+    layout = {"t9_pinyin": "t9", "pinyin_14jian": "k14", "double_pinyin_flypy_14jian": "k14"}.get(schema)
+    subprocess.check_call([sys.executable, "-I", str(sim / ("gen_merged.py" if layout else "gen2.py"))] + ([layout] if layout else [])
+                          + [str(source), str(taps), entry["mode"]] + entry.get("args", []))
+    subprocess.check_call(["javac", "-encoding", "UTF-8", "-cp", str(work / "evcls"), "-d", str(work / "evcls"),
+                           str(HERE.parent / "host_replay/MergedTouchProbe.java")])
+    lines, procs = taps.read_text(encoding="utf-8").splitlines(True), []
+    for i in range(os.cpu_count()):
+        part = work / f"touch-part-{i}.tsv"
+        part.write_text("".join(lines[i::os.cpu_count()]), encoding="utf-8")
+        procs.append(subprocess.Popen(["bash", str(sim / "run_merged.sh"), str(work), f"{tag}-{i}", str(part), schema, entry.get("points", "touch")],
+                                      env=dict(env, PROBE_CLASSES=str(work / "evcls"), TPL=str(work / "tpl4"), NEAR="-")))
+    for p in procs: p.wait()
+    logs = [(work / f"touch/log-{tag}-{i}").read_text(encoding="utf-8", errors="replace") for i in range(len(procs))]
+    if any("FAILED" in x for x in logs):
+        print("\n".join(x[-3000:] for x in logs))
+        raise SystemExit("probe failed")
+    (out / f"touch-{shard}-{tag}.tsv").write_text("".join((work / f"touch/out-{tag}-{i}.tsv").read_text(encoding="utf-8") for i in range(len(procs))), encoding="utf-8")
+
+
 def score(request, out):
     out, runs = Path(out), request["runs"]
+    if request.get("touch"):
+        for shard, entry in enumerate(request["touch"]):
+            print(f"== {json.dumps(entry, ensure_ascii=False)}", flush=True)
+            path = {r["tag"]: out / f"touch-{shard}-{r['tag']}.tsv" for r in runs}
+            done = [f"{t}={p}" for t, p in path.items() if p.exists()]
+            if done:
+                subprocess.check_call([sys.executable, "-I", str(HERE.parent / "touch_sim/summary.py"), str(out / f"touch-{shard}-cases.tsv")] + done
+                                      + ["--list", str(request.get("list", 10))])
+        return
     if request.get("learn"):
         for pair, schema, shard in ((p, s, k) for p in request["pairs"] for k in range(request.get("shards", 1)) for s in request["schemas"].split(",")):
                 if not all((out / f"learn-{shard}-{tag}-{schema}.tsv").exists() for tag in pair):

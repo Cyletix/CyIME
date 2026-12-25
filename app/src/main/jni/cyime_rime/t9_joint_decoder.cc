@@ -2,11 +2,13 @@
 // scored by the word n-gram model (or dictionary weight + grammar without it). Formerly
 // cmake/T9JointDecoder.inc, compiled inside Rime's script translator.
 #include "t9_joint_decoder.h"
+#include "rest_of_keys.h"
 
 #include <algorithm>
 #include <iterator>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <deque>
 #include <fstream>
 #include <sstream>
@@ -15,6 +17,7 @@
 #include <mutex>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 
 #include <boost/algorithm/string/join.hpp>
 #include <gram_db.h>
@@ -63,7 +66,10 @@ struct T9Line {
   bool corrected = false;
   // One of those corrections has nothing but the key's place for it: no touch point, or the finger came down well inside
   // the key it typed. Without one (every correction a tap near the border) the sentence model may weigh the line too.
+  bool edited = false;  // through one of `edits` (T9DecodeJoint)
   bool unsupported_slip = false;
+  double slip_cost = 0;  // of its corrections, and how many words they are in (host comparisons: sentence_dump.h)
+  int slips = 0;
   // What the words of the line gained by the place they stand at (LearnedContext::Bonus), part of score.
   double placed = 0;
   // What the user's picks added to score in all (learned_evidence.h, learned_context.h): score less this is what the
@@ -74,6 +80,8 @@ struct T9Line {
   // new word what the word model says of it.
   double neural = 0, ahead = 0;
   bool searched = false;  // one of the sentences found that way
+  bool shorthand = false;  // a word of it is typed by its initials (T9ShorthandSentences)
+  double paid = 0;  // what those words cost it, part of score
 };
 
 // The same observed pairs supply post-commit predictions. During typing,
@@ -261,6 +269,27 @@ static bool T9ReadsUncorrected(const SyllableGraph& graph, const Code& code, siz
   return false;
 }
 
+// Whether the keys spell every syllable of `code` but the last in full, and leave no more for that one than the start of
+// a syllable takes.
+static bool T9SpeltButLast(const SyllableGraph& graph, const Code& code, size_t target) {
+  constexpr size_t kLongestStart = 5;  // zhuan of zhuang
+  std::set<size_t> reached{0};
+  for (size_t depth = 0; depth + 1 < code.size() && !reached.empty(); ++depth) {
+    std::set<size_t> next;
+    for (const size_t from : reached) {
+      const auto row = graph.edges.find(from);
+      if (row == graph.edges.end()) continue;
+      for (const auto& to : row->second) {
+        const auto spelling = to.second.find(code[depth]);
+        if (to.first < target && spelling != to.second.end() && spelling->second.type == kNormalSpelling &&
+            !spelling->second.is_correction) next.insert(to.first);
+      }
+    }
+    reached.swap(next);
+  }
+  return !reached.empty() && target - *reached.rbegin() <= kLongestStart;
+}
+
 // What reading `code` over [pos, target) costs: the least, over its paths, of the corrected syllables' costs, ln 100 for
 // one without a touch point; infinity when it does not read there.
 // Worked out place by place: a key held down reads in very many ways, and trying them one by one doubles with each key.
@@ -290,6 +319,58 @@ static double T9CorrectionCost(const SyllableGraph& graph, const Code& code, siz
     reached.swap(next);
   }
   return best;
+}
+
+// How many syllables of `code` over [start, target) are read through a key left out, one too many or two in the wrong
+// order (EdgeProperties::cyime_edit), by the way with the fewest; -1: it does not read there.
+static int T9Edits(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
+  map<size_t, int> reached{{start, 0}};
+  for (size_t depth = 0; depth < code.size() && !reached.empty(); ++depth) {
+    map<size_t, int> next;
+    for (const auto& at : reached) {
+      const auto from = graph.edges.find(at.first);
+      if (from == graph.edges.end()) continue;
+      for (const auto& to : from->second) {
+        const auto spelling = to.second.find(code[depth]);
+        if (to.first > target || spelling == to.second.end()) continue;
+        const int count = at.second + (spelling->second.cyime_edit ? 1 : 0);
+        const auto known = next.emplace(to.first, count);
+        if (!known.second) known.first->second = std::min(known.first->second, count);
+      }
+    }
+    reached.swap(next);
+  }
+  const auto end = reached.find(target);
+  return end == reached.end() ? -1 : end->second;
+}
+
+// Adds to `graph` the edges `code` reads all the keys over in `from`, by the way that costs least.
+static void T9AddReading(const SyllableGraph& from, const Code& code, size_t target, SyllableGraph* graph) {
+  struct Step { double cost; size_t before; const EdgeProperties* edge; };
+  vector<map<size_t, Step>> steps(code.size() + 1);
+  steps[0][0] = {0, 0, nullptr};
+  for (size_t depth = 0; depth < code.size(); ++depth)
+    for (const auto& at : steps[depth]) {
+      const auto row = from.edges.find(at.first);
+      if (row == from.edges.end()) continue;
+      for (const auto& to : row->second) {
+        const auto spelling = to.second.find(code[depth]);
+        if (to.first > target || spelling == to.second.end()) continue;
+        const auto& edge = spelling->second;
+        const double cost = at.second.cost + (edge.is_correction ? std::max(0.0, edge.cyime_touch_cost) : 0.0);
+        const auto known = steps[depth + 1].find(to.first);
+        if (known == steps[depth + 1].end() || cost < known->second.cost) steps[depth + 1][to.first] = {cost, at.first, &edge};
+      }
+    }
+  size_t place = target;
+  for (size_t depth = code.size(); depth > 0; --depth) {
+    const auto at = steps[depth].find(place);
+    if (at == steps[depth].end()) return;
+    const size_t start = at->second.before;
+    const auto added = graph->edges[start][place].emplace(code[depth - 1], *at->second.edge);
+    if (added.second) graph->indices[start][code[depth - 1]].push_back(&added.first->second);
+    place = start;
+  }
 }
 
 static double T9WholeTextPrior(GramDb* db, const string& text) {
@@ -341,11 +422,18 @@ struct T9Path {
   // Read through a tap near the border of two keys (cyime_touch_border). Such paths stand after all others in the
   // list and are weighed against the sentence that leads without them, never among the others.
   bool border = false;
+  // Not kv_eligible only because a key of it is not spelt out (请 as 上坡 for 74464 with a 7 pressed for 4): weighed
+  // against the sentences read through a tap near a border, which often spell all of the keys.
+  bool cut_short = false;
+  // The same, and what is not spelt out is the last syllable only, which is likely still being typed (这家酒店 with the n
+  // to come): it gives way no sooner than a sentence that is spelt out.
+  bool still_typing = false;
   double end = 0;  // ln P(the sentence ends here), only for sentence_dump.h
   // The first sentence, where the user's choices after the same characters keep it first (learned_context.h, Leads):
   // the sentence model orders the others and leaves it.
   bool pinned = false;
   bool searched = false;  // T9Line::searched
+  bool learned_whole = false;  // the user has typed a word or sentence that reads all these keys
   double choices = 0;  // the user's choices of this whole text on these keys (learned_evidence.h, 5.)
 };
 struct T9JointFrame {
@@ -356,6 +444,7 @@ struct T9JointFrame {
   map<size_t, vector<an<T9Line>>> states;
   // Learned user-dictionary words from the first key on, by end (t9/ngram_user_input_weight).
   map<int, DictEntryList> learned_whole;
+  cyime::WordSpans spans;  // of every word, those `merged` no longer holds too (rest_of_keys.h)
 };
 struct T9JointCache {
   T9DecodeCache<vector<T9Path>> results;
@@ -411,6 +500,33 @@ std::shared_ptr<const T9Unlisted> unlisted;
 struct { string input, before, text; } listed_too;
 thread_local int pieces_wanted = 0;
 thread_local bool making_pieces = false;
+// T9ShorthandSentences: words may be typed by their initials, at this cost each.
+struct Shorthand { double word, tail, rival; };
+thread_local const Shorthand* shorthand = nullptr;
+constexpr size_t kShorthandKeys = 5;
+// Words looked at for a stretch of keys, and how many of those typed in full and by initials are tried.
+constexpr size_t kShorthandLooked = 64, kShorthandBeam = 96, kFullWords = 24, kShorthandWords = 32;
+
+// How the keys from `at` to `to` spell `code`: 0 not at all, 1 in full, 2 every syllable by its initial, 3 in full but for
+// the last syllable, its initial alone. A word half in full, half initials, is not how people type.
+int HowTyped(const SyllableGraph& graph, const Code& code, size_t at, size_t to) {
+  const std::function<bool(size_t, size_t, int)> reads = [&](size_t depth, size_t from, int how) {
+    if (depth == code.size()) return from == to;
+    const auto row = graph.edges.find(from);
+    if (row == graph.edges.end()) return false;
+    const bool initial = how == 2 || (how == 3 && depth + 1 == code.size());
+    for (const auto& end : row->second) {
+      if (end.first > to) break;
+      const auto spelling = end.second.find(code[depth]);
+      if (spelling == end.second.end() || spelling->second.is_correction || spelling->second.type > kAbbreviation ||
+          (spelling->second.type == kAbbreviation) != initial) continue;
+      if (reads(depth + 1, end.first, how)) return true;
+    }
+    return false;
+  };
+  for (int how = 1; how <= 3; ++how) if (reads(0, at, how)) return how;
+  return 0;
+}
 constexpr size_t kUnlisted = 12, kPieceCharacters = 3;
 
 string ListedToo(const string& input, const string& before) {
@@ -465,6 +581,128 @@ void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*i
   unlisted = std::move(rest);
 }
 
+void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
+                          Dictionary* dict, UserDictionary* user_dict, T9Shorthand* made_ready) {
+  const T9Searched before = searched;
+  deque<an<Sentence>> made;
+  {
+    // An initial begins many more words than a syllable: more of them are looked at. Put back however this ends.
+    struct Scope {
+      T9ScriptOptions& o;
+      const Shorthand cost;
+      const size_t source, pool, beam, whole, shown;
+      const double tail;
+      explicit Scope(T9ScriptOptions& options)
+          : o(options), cost{o.t9_shorthand_word_, o.t9_shorthand_tail_, o.t9_shorthand_rival_},
+            source(o.t9_source_budget_), pool(o.t9_pool_budget_), beam(o.t9_dictionary_beam_),
+            whole(o.t9_whole_input_phrases_), shown(o.t9_display_sentences_), tail(o.t9_tail_completion_weight_) {
+        o.t9_source_budget_ = o.t9_pool_budget_ = kShorthandLooked;
+        o.t9_dictionary_beam_ = std::max<size_t>(beam, kShorthandBeam);
+        o.t9_whole_input_phrases_ = o.t9_display_sentences_ = 0;
+        o.t9_tail_completion_weight_ = 0;
+        shorthand = &cost;
+      }
+      ~Scope() {
+        shorthand = nullptr;
+        o.t9_source_budget_ = source;
+        o.t9_pool_budget_ = pool;
+        o.t9_dictionary_beam_ = beam;
+        o.t9_whole_input_phrases_ = whole;
+        o.t9_display_sentences_ = shown;
+        o.t9_tail_completion_weight_ = tail;
+      }
+    } scope(o);
+    T9DecodeJoint(q, o, is_numeric_input, dict, user_dict, &made);
+  }
+  auto found = std::move(searched);
+  searched = before;
+  for (const auto& sentence : made) {
+    if (sentence->end() != q.start + q.input.size()) continue;
+    const auto paid = found.paid.find(sentence->text());
+    if (paid == found.paid.end()) continue;
+    made_ready->sentences.push_back(sentence);
+    made_ready->costs.push_back(paid->second);
+    if (std::find(found.sentences.begin(), found.sentences.end(), sentence->text()) != found.sentences.end())
+      made_ready->searched.push_back(sentence->text());
+  }
+}
+
+void T9JoinSearched(const T9Shorthand& made) {
+  searched.sentences.insert(searched.sentences.end(), made.searched.begin(), made.searched.end());
+}
+
+void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Shorthand* made,
+                       deque<an<Sentence>>* sentences) {
+  if (made->sentences.empty() || sentences->empty() || !T9UsesKvScorer(o.t9_sentence_model_)) return;
+  const an<Sentence> lead = sentences->front();
+  // What the user chose for these keys stays first.
+  if (searched.held || (lead->components().size() == 1 && lead->components().front().commit_count > 0)) return;
+  const auto put_first = [&] {
+    if (!made->first) return;
+    auto first = New<Sentence>(*made->first);
+    const double side = made->second ? -1.0 : 1.0;
+    first->set_weight(lead->weight() + side * 1e-3);
+    first->set_quality(lead->quality() + side * 1e-6);
+    sentences->erase(std::remove_if(sentences->begin(), sentences->end(),
+                                    [&](const an<Sentence>& s) { return s->text() == first->text(); }), sentences->end());
+    sentences->insert(sentences->begin() + (made->second && !sentences->empty() ? 1 : 0), first);
+  };
+  // Made again outside the pause (the look-up of slips, a deleted candidate): as the pause left it.
+  if (!T9InPause() || made->lead == lead->text()) { put_first(); return; }
+  const auto weight = searched.weights.find(lead->text());
+  if (weight == searched.weights.end()) return;
+  const auto characters = [](const an<Sentence>& s) { return cyime::SafeDistance(s->text().begin(), s->text().end()); };
+  if (characters(lead) > 36) return;
+  vector<an<Sentence>> read{lead};
+  vector<string> texts{lead->text()};
+  for (const auto& sentence : made->sentences) {
+    if (texts.size() > 16) break;
+    if (characters(sentence) < 4 || characters(sentence) > 36 ||
+        std::find(texts.begin(), texts.end(), sentence->text()) != texts.end()) continue;
+    read.push_back(sentence);
+    texts.push_back(sentence->text());
+  }
+  if (texts.size() < 2) return;
+  const string preceding = q.translator->GetPrecedingText(q.start);
+  const string given = o.t9_sentence_use_context_ ? (!o.t9_left_context_.empty() ? o.t9_left_context_ : preceding) : string();
+  const string context = cyime::GoesOnAfterHan(given) ? cyime::HanRightBefore(given) : given;
+  vector<double> neural;
+  if (!T9ScoreSentencesSync(o.t9_sentence_model_, context, texts, &neural) || neural.size() != texts.size() ||
+      !std::isfinite(neural[0])) return;
+  const cyime::LearnedContext* learned = q.translator->learned_context();
+  if (learned && learned->empty()) learned = nullptr;
+  T9AddLearnedCharacters(learned, learned ? q.translator->LearnedBefore(q.start) : string(), texts, &neural);
+  size_t winner = 0;
+  vector<double> gains(texts.size(), std::numeric_limits<double>::quiet_NaN());
+  gains[0] = o.t9_sentence_margin_;
+  double best = gains[0];
+  for (size_t j = 1; j < texts.size(); ++j) {
+    if (!std::isfinite(neural[j]) || !T9KeepsLearnedNames(*lead, *read[j], o.t9_ngram_.get())) continue;
+    gains[j] = read[j]->weight() - weight->second + o.t9_sentence_weight_ * (neural[j] - neural[0]);
+    if (gains[j] > best) { best = gains[j]; winner = j; }
+  }
+  vector<char> kept(texts.size(), 0);
+  if (T9SecondWanted(o.t9_sentence_model_))
+    T9KeepLearnedFromSecond(learned, texts, winner,
+                            [&](size_t j) -> const vector<DictEntry>& { return read[j]->components(); }, &gains, &kept);
+  winner = T9ChooseWithSecond(o.t9_sentence_model_, context, texts, gains, kept, winner);
+  made->lead = lead->text();
+  made->first = winner ? read[winner] : nullptr;
+  // The last key is a word by itself as typed (哦 on 6, 啊 on 2) and all that differs is what
+  // else it could begin (呢, 吗, 吧): as typed first, the other one next.
+  const auto stem = [](const string& text) {
+    size_t at = text.size();
+    while (at > 0 && (static_cast<unsigned char>(text[--at]) & 0xC0) == 0x80) {}
+    return text.substr(0, at);
+  };
+  made->second = false;
+  if (winner && !lead->word_lengths().empty() && stem(texts[winner]) == stem(texts[0])) {
+    const size_t to = q.input.size(), from = to - std::min(to, lead->word_lengths().back());
+    made->second = HowTyped(q.syllables, lead->components().back().code, from, to) == 1;
+  }
+  put_first();
+}
+
 bool T9HasTouchCosts(const SyllableGraph& graph) {
   // An edit no point speaks for costs ln 100 exactly (NearSearchCorrector); the keyboard's costs come in tenths.
   constexpr double kEditCost = 4.605170185988091;
@@ -477,16 +715,30 @@ bool T9HasTouchCosts(const SyllableGraph& graph) {
   return false;
 }
 
+// Nine keys with syllables chosen on the left rail: their letters, then the keys left (qing'426789 for 742 6789 with
+// "qing" chosen), or all of it letters (every syllable chosen, or every letter flicked).
+static bool ReadsOnFromLetters(const string& input) {
+  const size_t rest = input.find_first_not_of("abcdefghijklmnopqrstuvwxyz' ");
+  return !input.empty() && (rest == string::npos || input.find_first_not_of("23456789' ", rest) == string::npos);
+}
+
 bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
                    Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences,
                    deque<an<Sentence>>* slip_sentences) {
-  const auto& syllables = q.syllables;
-  const size_t total = syllables.interpreted_length;
+  const size_t total = q.syllables.interpreted_length;
   searched.sentences.clear();
+  searched.paid.clear();
   searched.beside = static_cast<size_t>(std::max(1, o.t9_search_beside_));
   if (!total) return false;
   T9_WORK_COUNT(joint_decodes);
   const auto& input = q.input;
+  // Until 2026-12-25 a syllable chosen on the rail made the input one of letters here: no sentence model, no search by
+  // both models, no text before the cursor. Of 1200 sentences typed right, the first choice was the sentence at 923
+  // before the first syllable was chosen (the right one) and at 644 after.
+  const bool nine_keys = is_numeric_input(input) || (o.t9_joint_ && ReadsOnFromLetters(input));
+  // Letters flicked one by one go to Rime past T9InputController, which weighs the sentences after a pause: no scores are
+  // asked for that nothing would read.
+  const bool pause_weighs = is_numeric_input(input) || (nine_keys && !o.t9_rail_choice_.empty());
   // Learned words weigh as the dictionary's word with their picks added (learned_evidence.h).
   const bool evidence = o.t9_learned_evidence_prior_ > 0 && user_dict && user_dict->evidence_prior() > 0;
   // Nine keys with evidence: a pick of a word that reads all the keys counts among everything the keys were decoded
@@ -513,7 +765,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   const string cache_context = preceding + '\x1f' + o.t9_left_context_ +
       (q.enable_correction ? '\x1f' + o.t9_neighbors_ : string());
   T9JointCache* cache = nullptr;
-  const bool kv = o.t9_joint_ && T9UsesKvScorer(o.t9_sentence_model_) &&
+  const bool kv = o.t9_joint_ && !shorthand && T9UsesKvScorer(o.t9_sentence_model_) &&
                   T9SentenceModelAvailable(o.t9_sentence_model_);
   const size_t max_kv_cands = static_cast<size_t>(std::max(2, std::min(32, o.t9_sentence_max_candidates_)));
   const size_t effective_result_budget = (kv && !single_t9_key && total >= 8)
@@ -521,17 +773,33 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       : o.t9_result_budget_;
   // t9/search_lines: after a pause the word model and the sentence model look for the sentence together (below).
   // Four syllables take eight keys or so; shorter input is left to the word model, as the sentence model leaves it.
-  const bool searchable = o.t9_search_lines_ > 0 && !making_pieces && T9RefiningSentences() && o.t9_ngram_ && total >= 8 &&
+  const bool searchable = o.t9_search_lines_ > 0 && !making_pieces && T9RefiningSentences() && o.t9_ngram_ &&
+                         total >= (shorthand ? kShorthandKeys : 8) &&
                          total == input.size() && T9UsesKvScorer(o.t9_sentence_model_) &&
                          T9SentenceModelAvailable(o.t9_sentence_model_);
-  const bool searching = searchable && T9BeginSentenceSearch(o.t9_sentence_model_, total);
+  const bool searching = searchable && T9BeginSentenceSearch(o.t9_sentence_model_, total, shorthand != nullptr);
+  // After a pause the keys are read through more taps than the words are listed through (t9_pause_taps_): one character
+  // alone too, and two slips in a word. Only for a search by both models: without one (a key waits, a slow phone) the
+  // keys are read as they were while typing, and what was made then is there at once.
+  const bool wide_slips = searching && !shorthand && q.syllables.cyime_word_correction_most >= 0 && pause_weighs;
+  SyllableGraph every_tap;
+  if (wide_slips) {
+    every_tap = q.syllables;
+    every_tap.cyime_word_correction_most = -1;
+    every_tap.cyime_corrected_word_min_syllables = 1;
+    every_tap.cyime_max_word_corrections = 2;
+  }
+  const auto& syllables = wide_slips ? every_tap : q.syllables;
   bool search_failed = false;  // cut short: what follows goes on as if there had been none
+  bool found_by_search = false;
+  bool slips_searched = false, slips_partial = false;  // the same for the search through slips
+  bool search_partial = false;  // the wider pass was wanted and did not finish: not cached, the next pause tries again
   const string given = ((kv || searching) && o.t9_sentence_use_context_)
       ? (!o.t9_left_context_.empty() ? o.t9_left_context_ : preceding)
       : string();
   // After a mark, or in an empty box after a message, the sentence model reads the text before it. Right after a Han
   // character nine keys read only the Han characters there, without what stands before a mark further left.
-  const string kv_ctx = is_numeric_input(input) && cyime::GoesOnAfterHan(given) ? cyime::HanRightBefore(given) : given;
+  const string kv_ctx = nine_keys && cyime::GoesOnAfterHan(given) ? cyime::HanRightBefore(given) : given;
   // Rebuild native objects with this query's syllabifier/spans. Neither Menu
   // indices nor mutable Phrase entries from a previous query are reused.
   auto restore = [&](const vector<T9Path>& paths) {
@@ -539,6 +807,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         std::count_if(paths.begin(), paths.end(), [](const T9Path& path) { return !path.border; }));
     vector<string> texts;
     vector<size_t> indices;
+    bool asked = false;
     if (kv) {
       if (!paths.empty() && paths.front().kv_eligible) {
         // Without the sentences read through a tap near a border: one more text in the batch moves the scores of all
@@ -553,15 +822,32 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         }
         if (texts.size() < 2) { texts.clear(); indices.clear(); }
       }
-    } else if (o.t9_joint_ && !o.t9_sentence_model_.empty()) {
+      // The keys as typed are not spelt out by two sentences (请帮我 with a 7 pressed for the 4: 上坡噶昂我), but a tap near
+      // a border reads as another key: without a request there is no pause to weigh the two against each other in
+      // (T9SentenceRefinementState), and the keys as typed stood whatever they said.
+      if (texts.empty() && !T9RefiningSentences() && listed && !o.t9_pause_taps_.empty() &&
+          (paths.front().kv_eligible || paths.front().cut_short) && !paths.front().still_typing) {
+        // (Not where only the last syllable is short of a key: a pause there is one in the middle of typing, and it was
+        // never refined. The end of the sentence counts then, and 味道还是不错 with the o to come would turn into 味道还是步步.)
+        // (Two texts at least; the scores are not used, the pause reads other sentences.)
+        vector<double> unused;
+        T9RequestSentenceScores(o.t9_sentence_model_, kv_ctx, {paths.front().sentence.text(), paths.front().sentence.text()}, &unused);
+        asked = true;
+      }
+    } else if (o.t9_joint_ && !shorthand && !o.t9_sentence_model_.empty()) {
       for (size_t i = 0; i < listed; ++i) texts.push_back(preceding + paths[i].sentence.text());
     }
     vector<double> neural;
     // The sentences found together were not among those the scores were asked for while keys arrived: read here, what
     // is left of them to read.
-    const bool ready = o.t9_joint_ &&
+    const bool ready = o.t9_joint_ && !asked && !shorthand &&
         (searching && !search_failed ? T9ScoreSentencesSync(o.t9_sentence_model_, kv_ctx, texts, &neural)
                    : T9RequestSentenceScores(o.t9_sentence_model_, kv_ctx, texts, &neural));
+    // Nothing asked the pause for a look at these keys (what leads is short, or read through an initial): the sentences
+    // with words typed by their initials are made only then (T9PreferShorthand).
+    if (o.t9_joint_ && !shorthand && o.t9_shorthand_word_ >= 0 && !T9InPause() && !asked && texts.empty() &&
+        total == input.size() && total >= kShorthandKeys && is_numeric_input(input))
+      T9WantRefinement();
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
              : std::isfinite(neural[0]));
@@ -576,6 +862,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     vector<std::pair<size_t, double>> order;
     for (size_t i = 0; i < listed; ++i)
       order.emplace_back(i, paths[i].sentence.entry().weight + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
+    if (o.t9_joint_ && !shorthand && o.t9_shorthand_word_ >= 0 && T9InPause()) {
+      searched.weights.clear();
+      searched.held = !paths.empty() && (paths.front().pinned || paths.front().learned_whole || paths.front().displaced ||
+                                         paths.front().choices > 0);
+      for (const auto& path : paths) searched.weights.emplace(path.sentence.text(), path.sentence.entry().weight);
+    }
     bool rerank_displaced = false;
     if (apply && kv) {
       size_t winner_j = 0;
@@ -596,13 +888,14 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         vector<double> gains(indices.size(), std::numeric_limits<double>::quiet_NaN());
         vector<char> learned(indices.size(), 0);
         gains[0] = o.t9_sentence_margin_;
-        for (size_t j = 0; j < indices.size(); ++j) {
-          for (const auto& word : paths[indices[j]].sentence.components())
-            if (word.commit_count > 0 || word.evidence > 0) learned[j] = 1;
-          if (j && std::isfinite(neural[j]) &&
+        for (size_t j = 1; j < indices.size(); ++j)
+          if (std::isfinite(neural[j]) &&
               T9KeepsLearnedNames(paths[0].sentence, paths[indices[j]].sentence, o.t9_ngram_.get()))
             gains[j] = order[indices[j]].second - order[0].second + o.t9_sentence_weight_ * (neural[j] - neural[0]);
-        }
+        if (T9SecondWanted(o.t9_sentence_model_))
+          T9KeepLearnedFromSecond(learned_context, texts, winner_j,
+                                  [&](size_t j) -> const vector<DictEntry>& { return paths[indices[j]].sentence.components(); },
+                                  &gains, &learned);
         winner_j = T9ChooseWithSecond(o.t9_sentence_model_, kv_ctx, texts, gains, learned, winner_j);
       }
       const double top_anchor = order[0].second;
@@ -740,7 +1033,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool particle_near = std::any_of(order.begin(), order.begin() + std::min<size_t>(order.size(), 3),
         [&](const auto& item) { return !particle_stem(paths[item.first].sentence).empty(); });
     // A sentence the word choice took from those not listed (T9ListSentence, below).
-    const bool whole_input = total == input.size() && is_numeric_input(input) && q.translator->scheme_translator();
+    const bool whole_input = total == input.size() && nine_keys && q.translator->scheme_translator();
     const string listed_too_text = whole_input ? ListedToo(input, o.t9_left_context_) : string();
     bool closed = false;  // no more are listed but that one
     for (size_t position = 0; position < order.size(); ++position) {
@@ -794,7 +1087,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       sentences->push_back(std::move(sentence));
       if (extra && !kept_vowel && !chosen) particle_alternative = true;
     }
-    if (whole_input && !sentences->empty()) {
+    if (whole_input && !shorthand && !sentences->empty()) {
       // What is left unlisted, for the word choice after a pause (t9_unlisted.h).
       auto rest = std::make_shared<T9Unlisted>();
       const size_t characters = sentences->front()->code().size();
@@ -840,9 +1133,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     auto best_first = [](const auto& a, const auto& b) { return a.first > b.first; };
     std::stable_sort(slips.begin(), slips.end(), best_first);
     const bool ahead = slips.front().first > typed_weight;
-    bool leads = ahead;
+    // (Where the sentence model has no say, after a pause as while typing: by the word model's alone, with the margin.)
+    bool leads = wide_slips ? slips.front().first - typed_weight > o.t9_pause_slip_margin_ : ahead;
     double lead_score = typed_weight;
-    if (T9RefiningSentences() && kv && paths[lead].kv_eligible) {
+    if (T9RefiningSentences() && kv && (paths[lead].kv_eligible || paths[lead].cut_short)) {
       vector<string> batch{paths[lead].sentence.text()};
       vector<std::pair<double, size_t>> scored;
       for (const auto& slip : slips)
@@ -856,7 +1150,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         // Numbered from 100: 100 the sentence that leads, then the ones through a tap near a border.
         T9DumpSentence(input, 100, paths[lead].sentence.entry().weight, typed_weight, values[0], paths[lead].sentence);
         for (size_t j = 0; j < scored.size(); ++j)
-          T9DumpSentence(input, 101 + j, scored[j].first, 0.0, values[j + 1], paths[scored[j].second].sentence);
+          T9DumpSentence(input, 101 + j, scored[j].first, paths[scored[j].second].end, values[j + 1], paths[scored[j].second].sentence);
 #endif
         lead_score = paths[lead].sentence.entry().weight + o.t9_sentence_weight_ * values[0];
         for (size_t j = 0; j < scored.size(); ++j) scored[j].first += o.t9_sentence_weight_ * values[j + 1];
@@ -865,9 +1159,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         // Not one the decoder itself finds far less likely: the sentence model knows few names and terms, and 伯牙绝弦
         // typed right lost to 安娜决战, 16 behind in the decoder's scores, by more than any margin on the sum.
         const double behind = paths[lead].sentence.entry().weight - paths[slips.front().second].sentence.entry().weight;
-        leads = slips.front().first - lead_score >
-                    (ahead ? o.t9_border_slip_ahead_ : o.t9_sentence_margin_ + o.t9_border_slip_margin_) &&
-                (ahead || behind <= o.t9_border_slip_margin_) &&
+        // (After a pause the search weighs every one by both models, and what its taps say is paid: one margin.)
+        const double margin = wide_slips ? (paths[lead].cut_short && !paths[lead].still_typing ? o.t9_pause_slip_cut_margin_ : o.t9_pause_slip_margin_)
+                              : ahead    ? o.t9_border_slip_ahead_
+                                         : o.t9_sentence_margin_ + o.t9_border_slip_margin_;
+        leads = slips.front().first - lead_score > margin &&
+                (wide_slips || ahead || behind <= o.t9_border_slip_margin_) &&
                 T9KeepsLearnedNames(paths[lead].sentence, paths[slips.front().second].sentence, o.t9_ngram_.get());
       }
     }
@@ -886,6 +1183,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       while (o.t9_display_sentences_ && sentences->size() > 1 && sentences->size() >= o.t9_display_sentences_)
         sentences->pop_back();
       sentences->push_front(make(slips.front().second, weight + 1e-3));
+    } else if (wide_slips && slips.front().first > lead_score && o.t9_display_sentences_ != 1) {
+      // Both models prefer it, not by enough to take the first place from the keys as typed: right behind that one,
+      // before the second sentence they read as.
+      sentences->insert(sentences->begin() + 1, make(slips.front().second, sentences->front()->weight() - 5e-4));
     } else if (sentences->size() == 1 && o.t9_display_sentences_ != 1 && total >= o.t9_more_sentences_min_keys_ &&
                lead_score - slips.front().first <= o.t9_border_slip_margin_) {
       // Only where a place for a second sentence is left; no sentence read as typed gives way.
@@ -893,13 +1194,15 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
   };
   string cache_key = q.input + "#" + std::to_string(q.start) +
-                     "#" + std::to_string(q.end_of_input) + (searching ? "#search" : "");
+                     "#" + std::to_string(q.end_of_input) + (searching ? "#search" : "") + (q.every_initial ? "#initials" : "") +
+                     // A reading chosen on the rail is read without 模糊音, the same letters flicked with it.
+                     (o.t9_rail_choice_.empty() ? "" : "#rail" + o.t9_rail_choice_);
   // Taps near a border read otherwise (cyime_touch); the places are those of the whole input, this one's start included.
   if (q.enable_correction)
-    for (const auto& tap : o.t9_border_taps_)
+    for (const auto& tap : wide_slips ? o.t9_pause_taps_ : o.t9_border_taps_)
       if (tap.first >= q.start && tap.first < q.start + q.input.size())
         cache_key += "#" + std::to_string(tap.first) + tap.second;
-  if (o.t9_decoded_cache_ && (!q.enable_correction || o.t9_cache_with_correction_) &&
+  if (o.t9_decoded_cache_ && !shorthand && (!q.enable_correction || o.t9_cache_with_correction_) &&
       !q.translator->strict_spelling()) {
     auto& owned = q.translator->t9_joint_cache;
     if (!owned) owned = New<T9JointCache>();
@@ -1027,7 +1330,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // The dictionary does not build the chunks of those words either (skip_end): with a previous frame every
     // end at or before the stable boundary is carried or was dropped, never built here.
     auto buckets = dict->LookupAll(syllables, starts, &q.translator->blacklist(), false, 0, o.t9_dictionary_beam_,
-                                   is_numeric_input(input), previous ? stable : 0);
+                                   nine_keys, previous ? stable : 0);
     for (auto& start : buckets)
       T9Collect(system[start.first], start.second, o.t9_source_budget_,
                 [&](int end) { return carried(static_cast<int>(start.first), end) == 0; });
@@ -1048,13 +1351,17 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     if (start == 0 && o.t9_ngram_user_input_weight_ > 0)
       for (const auto& end : user)
         for (const auto& entry : end.second)
-          if (entry && entry->commit_count > 0) learned_whole[end.first].push_back(entry);
+          // (Not one the keys spell only through slips after a pause: it would stand for the whole input, which the
+          // sentence model then leaves alone.)
+          if (entry && entry->commit_count > 0 &&
+              (!wide_slips || T9ReadsUncorrected(syllables, entry->code, 0, start, static_cast<size_t>(end.first))))
+            learned_whole[end.first].push_back(entry);
     // Compare *dictionary* weights before the merge replaces one of the two
     // copies with the user's recency weight. Never rewrite the user record.
-    // Only a complete numeric input is ambiguous here, not a locked spelling,
+    // Only a complete nine-key input is ambiguous here, not a spelling in letters,
     // a prefix inside a sentence, or a personal word absent from the dictionary.
     // (With evidence one pick moves a word by one pick among the words of the keys: nothing to hold back.)
-    if (!evidence_of_keys && start == 0 && learned_whole.count(total) && is_numeric_input(input)) {
+    if (!evidence_of_keys && start == 0 && learned_whole.count(total) && nine_keys) {
       const auto whole = system[start].find(static_cast<int>(total));
       if (whole != system[start].end()) {
         for (const auto& pick : learned_whole.at(total)) {
@@ -1156,6 +1463,34 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       }
     }
   }
+  if (shorthand && T9KeyCame()) return false;
+  // Only the words people type by their initials, and what each costs.
+  std::unordered_map<const DictEntry*, double> shorthand_cost;
+  if (shorthand) {
+    // The last key is a syllable by itself, too (14 keys: the A of 啊, and of 是, 谁).
+    const auto last = syllables.edges.find(total - 1);
+    const bool ends_in_full = last != syllables.edges.end() && last->second.count(total) &&
+        std::any_of(last->second.at(total).begin(), last->second.at(total).end(), [](const auto& spelling) {
+          return spelling.second.type < kAbbreviation && !spelling.second.is_correction; });
+    for (auto& start : graph)
+      for (auto& end : start.second) {
+        auto& list = end.second;
+        size_t full = 0, initials = 0;
+        list.erase(std::remove_if(list.begin(), list.end(), [&](const an<DictEntry>& entry) {
+          const int how = HowTyped(syllables, entry->code, static_cast<size_t>(start.first), static_cast<size_t>(end.first));
+          if (how == 1) return ++full > kFullWords;
+          if (how && initials >= kShorthandWords) return true;
+          if (how == 2 && entry->code.size() > 1) {
+            // The same keys are a syllable typed in full, too (14 keys: na and 不是): that is what they mostly are.
+            shorthand_cost[entry.get()] = shorthand->word + (full ? shorthand->rival : 0.0); ++initials; return false;
+          }
+          if (how >= 2 && static_cast<size_t>(end.first) == total) {
+            shorthand_cost[entry.get()] = shorthand->tail + (ends_in_full ? shorthand->rival : 0.0); ++initials; return false;
+          }
+          return true;
+        }), list.end());
+      }
+  }
   map<size_t, vector<an<T9Line>>> states;
   if (previous) for (const auto& state : previous->states) if (state.first <= stable) states.insert(state);
   if (states.empty()) {
@@ -1202,6 +1537,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     double learned = 0;
   };
   std::unordered_map<const DictEntry*, T9LmEntry> lm_entries;
+  // lm_entries goes by the address: words weighed for the search of edits and not taken stay alive as long as it does.
+  vector<an<DictEntry>> weighed_edits;
   auto lm_entry_of = [&](const an<DictEntry>& entry) -> const T9LmEntry& {
     const auto found = lm_entries.find(entry.get());
     if (found != lm_entries.end()) return found->second;
@@ -1266,14 +1603,37 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // scored after every line, half the work of a key with 九键打字时纠错 on, for few slips read back.
   constexpr int kCorrectedWordsPerSpan = 4;
   constexpr size_t kCorrectedSentences = 3;
+  // (With the wider taps of a pause they are all there is to go by: none is told apart.)
+  const double kBorderCost = wide_slips ? std::numeric_limits<double>::infinity() : 3.0;
+  // What a word read through a correction pays (t9/pause_slip_charge; t9/correction_penalty while typing).
+  const auto slip_charge = [&](double cost) {
+    return wide_slips ? o.t9_pause_slip_charge_ + o.t9_pause_slip_weight_ * cost
+                      : std::max(0.0, -o.t9_correction_penalty_ - 4.605170185988091) + cost;
+  };
+  // What T9RescoreSentences will take from a line of `slip_sentences` beside its score (t9/touch_joint_weight,
+  // t9/touch_joint_slip): the search weighs them as they will be weighed.
+  const auto unpaid = [&](int slips, double cost) {
+    return slip_sentences ? o.t9_touch_joint_slip_ * slips + (o.t9_touch_joint_weight_ - 1.0) * cost : 0.0;
+  };
+  // All of it: what a line lost to its slips, in the search.
+  const auto paid_for_slips = [&](int slips, double cost) {
+    return slip_sentences ? cost + unpaid(slips, cost) : slips * slip_charge(0) + (slip_charge(cost) - slip_charge(0));
+  };
+  // The search through every tap (wide_slips) tries more corrected words at each span, and hands on more sentences.
+  constexpr int kSearchedWordsPerSpan = 8;
+  constexpr size_t kSearchedSlips = 8;
   // Well under ln 100, where the keyboard caps the cost and the point stops telling a slip from a key aimed at wrongly.
-  constexpr double kBorderCost = 3.0;
-  const bool correction_quota = !correction_edges.empty();
+  bool correction_quota = !correction_edges.empty();
+  // The graph the words of a search are read over (search_edits has one of its own).
+  const SyllableGraph* reading = &syllables;
+  // Its words read through a key left out, one too many or two in the wrong order: one of them to a sentence.
+  std::unordered_set<const DictEntry*> edits;
+  SyllableGraph edited;
   // Resolve the sparse set of matches once per input, outside the beam.
   // Held for the whole decode: [domain] points into it.
   std::shared_ptr<const DomainPairIndex> domain_index;
   vector<std::pair<size_t, const DomainPair*>> domain;
-  if (o.t9_joint_ && total >= 6 && is_numeric_input(input)) {
+  if (o.t9_joint_ && total >= 6 && nine_keys) {
     domain_index = LoadDomainPairs();
     for (size_t end = std::max<size_t>(6, stable + 1); domain_index && end <= total; ++end) {
       const auto* pairs = DomainPairsEndingAt(*domain_index, input, end);
@@ -1289,9 +1649,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // are extended (every line into a place comes from an earlier one, so they are all there by then).
   // How much a sentence through each place loses at least, by the frequencies of its words alone.
   vector<double> detour;
-  constexpr double kDetour = 7.0;       // places further off are left out
-  constexpr double kFarBehind = 13.0;   // lines this far behind the best one of their place are not read,
-  constexpr double kNearEnough = 9.0;   // and once read these are not extended
+  struct SearchWidth {
+    double detour;  // places further off are left out
+    double far;     // lines this far behind the best one of their place are not read,
+    double near;    // and once read these are not extended
+    size_t tried, lines;
+  };
+  SearchWidth width{7.0, 13.0, 9.0, static_cast<size_t>(o.t9_search_tried_), static_cast<size_t>(o.t9_search_lines_)};
   auto weigh_searched = [&](vector<an<T9Line>>& lines) {
     const auto rank = [](const an<T9Line>& line) { return line->score + line->ahead; };
     const auto within = [&](double most) {
@@ -1301,7 +1665,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       lines.resize(near);
     };
     if (lines.empty()) return;
-    within(kFarBehind);
+    within(width.far);
     vector<string> texts;
     for (const auto& line : lines) texts.push_back(line->text);
     vector<double> values;
@@ -1311,28 +1675,32 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     for (size_t i = 0; i < lines.size(); ++i) {
       if (!std::isfinite(values[i])) continue;
       lines[i]->neural = values[i];
-      lines[i]->ahead = o.t9_sentence_weight_ * values[i];
+      lines[i]->ahead = o.t9_sentence_weight_ * values[i] - unpaid(lines[i]->slips, lines[i]->slip_cost);
       lines[kept++] = lines[i];
     }
     lines.resize(kept);
     std::stable_sort(lines.begin(), lines.end(), better);
-    if (!lines.empty()) within(kNearEnough);
+    if (!lines.empty()) within(width.near);
   };
   auto extend = [&](const WordGraph& words, map<size_t, vector<an<T9Line>>>& out, bool tail, size_t tail_lines,
-                    bool search = false) {
+                    bool search = false, bool slips = false) {
   auto& from_states = search ? out : states;
-  const size_t beam = search ? static_cast<size_t>(o.t9_search_tried_) : o.t9_sentence_beam_;
+  const size_t beam = search ? width.tried : o.t9_sentence_beam_;
   for (const auto& start : words) {
     const auto found = from_states.find(start.first);
     if (found == from_states.end()) continue;
     if (search && start.first > 0) {
       weigh_searched(found->second);
       if (search_failed) return;
-      if (found->second.size() > static_cast<size_t>(o.t9_search_lines_)) found->second.resize(static_cast<size_t>(o.t9_search_lines_));
+      if (shorthand) {
+        size_t kept[2] = {0, 0};
+        found->second.erase(std::remove_if(found->second.begin(), found->second.end(), [&](const an<T9Line>& line) {
+          return ++kept[line->shorthand] > (line->shorthand ? width.lines : (width.lines + 1) / 2); }), found->second.end());
+      } else if (found->second.size() > width.lines) found->second.resize(width.lines);
     }
     for (const auto& end : start.second) {
       if (end.first <= start.first || static_cast<size_t>(end.first) > total || static_cast<size_t>(end.first) <= stable) continue;
-      if (search && detour[static_cast<size_t>(end.first)] > kDetour) continue;
+      if (search && detour[static_cast<size_t>(end.first)] > width.detour) continue;
       auto& target = out[end.first];
       vector<int> fuzzy_initials;
       if (std::any_of(fuzzy_initial_edges.begin(), fuzzy_initial_edges.end(), [&](const auto& edge) {
@@ -1340,7 +1708,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           })) {
         fuzzy_initials.reserve(end.second.size());
         for (const auto& entry : end.second)
-          fuzzy_initials.push_back(T9FuzzyInitials(syllables, entry->code, 0, static_cast<size_t>(start.first),
+          fuzzy_initials.push_back(T9FuzzyInitials(*reading, entry->code, 0, static_cast<size_t>(start.first),
                                                    static_cast<size_t>(end.first)));
       }
       // Whether each word reads its span only through a corrected syllable: the same for every line it extends, and a
@@ -1356,19 +1724,20 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         });
         corrected.reserve(end.second.size());
         for (const auto& entry : end.second)
-          corrected.push_back(over_correction && !T9ReadsUncorrected(syllables, entry->code, 0,
+          corrected.push_back(over_correction && !T9ReadsUncorrected(*reading, entry->code, 0,
                                   static_cast<size_t>(start.first), static_cast<size_t>(end.first)) ? 1 : 0);
         corrected_cost.assign(corrected.size(), 0.0);
         for (size_t i = 0; over_correction && i < corrected.size(); ++i) {
           if (!corrected[i]) continue;
-          const double cost = T9CorrectionCost(syllables, end.second[i]->code, static_cast<size_t>(start.first),
+          const double cost = T9CorrectionCost(*reading, end.second[i]->code, static_cast<size_t>(start.first),
                                                static_cast<size_t>(end.first));
           corrected_cost[i] = std::isfinite(cost) ? cost : 4.605170185988091;
         }
         // 2: a corrected word past kCorrectedWordsPerSpan, not tried.
         int kept = 0;
-        for (auto& flag : corrected)
-          if (flag && ++kept > kCorrectedWordsPerSpan) flag = 2;
+        for (size_t i = 0; i < corrected.size(); ++i)
+          if (corrected[i] && !edits.count(end.second[i].get()) &&
+              ++kept > (slips ? kSearchedWordsPerSpan : kCorrectedWordsPerSpan)) corrected[i] = 2;
       }
       size_t used = 0, used_corrected = 0;
       for (const auto& previous : found->second) {
@@ -1382,8 +1751,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         for (const auto& entry : end.second) {
           if (entry->IsPredictiveMatch()) continue;
           if (!corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())] == 2) continue;
+          const bool edit = !edits.empty() && edits.count(entry.get());
+          if (edit && previous->edited) continue;
           // Slips have their own rules (restore, T9RescoreSentences); the search reads the keys as they were typed.
-          if (search && !corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())]) continue;
+          if (search && !slips && !corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())]) continue;
           T9_WORK_COUNT(beam_evaluations);
           double score = previous->score;
           double placed = previous->placed;
@@ -1484,9 +1855,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // With a touch point the key in the middle of which the finger came down costs as before, one on whose border
           // it did costs less by what the point says.
           // For `slip_sentences` T9RescoreSentences takes the penalty for each slip.
-          if (entry_corrected)
-            score += (slip_sentences ? 0.0 : std::min(0.0, o.t9_correction_penalty_ + 4.605170185988091)) -
-                     corrected_cost[static_cast<size_t>(&entry - end.second.data())];
+          const double entry_cost = entry_corrected ? corrected_cost[static_cast<size_t>(&entry - end.second.data())] : 0.0;
+          const double charge = !entry_corrected ? 0.0 : slip_sentences ? entry_cost : slip_charge(entry_cost);
+          score -= charge;
           // t9/fuzzy_initial_penalty: a word reached only through a fuzzy initial (T9FuzzyInitials) pays for each.
           if (!fuzzy_initials.empty()) {
             const int fuzzy = fuzzy_initials[static_cast<size_t>(&entry - end.second.data())];
@@ -1501,6 +1872,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             score += o.t9_tail_completion_weight_ * static_cast<double>(completed.second);
           }
           score -= spelling_penalty * std::max(0.0, unmatched);
+          bool by_initials = previous->shorthand;
+          double paid = previous->paid;
+          if (!shorthand_cost.empty()) {
+            const auto cost = shorthand_cost.find(entry.get());
+            if (cost != shorthand_cost.end()) { score -= cost->second; paid += cost->second; by_initials = true; }
+          }
           const bool line_corrected = previous->corrected || entry_corrected;
           if (!domain.empty() && !tail && !line_corrected && previous->entry &&
               (evidence || (!entry->commit_count && !previous->entry->commit_count)) && unmatched <= 1e-9 &&
@@ -1513,8 +1890,20 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                 score = std::max(score, previous->score + pair.log_floor);
             }
           }
-          const double ahead = search ? o.t9_sentence_weight_ * (previous->neural + score - previous->score) : 0.0;
-          if (!correction_quota || search) {
+          const int line_slips = previous->slips + (entry_corrected ? 1 : 0);
+          const double line_cost = previous->slip_cost + entry_cost;
+          const double ahead = !search ? 0.0 : o.t9_sentence_weight_ * (previous->neural + score + charge - previous->score) -
+                                                   unpaid(line_slips, line_cost);
+          if (shorthand) {
+            // Lines typed in full so far and lines with a word by its initials keep places of their own: the first would
+            // take them all, and only the second are wanted at the end.
+            if (!by_initials && static_cast<size_t>(end.first) == total) continue;
+            size_t same = 0;
+            const T9Line* worst = nullptr;
+            for (const auto& other : target)
+              if (other->shorthand == by_initials) { ++same; worst = other.get(); }
+            if (same >= beam && score + ahead < worst->score + worst->ahead) continue;
+          } else if (!correction_quota || search) {
             if (target.size() >= beam && score + ahead < target.back()->score + target.back()->ahead) {
               T9_WORK_COUNT(beam_rejected); continue;
             }
@@ -1543,8 +1932,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           line->placed = placed;
           line->picked = picked;
           line->corrected = line_corrected;
+          line->edited = previous->edited || edit;
+          line->slip_cost = line_cost;
+          line->slips = line_slips;
+          line->shorthand = by_initials;
+          line->paid = paid;
           line->unsupported_slip = previous->unsupported_slip ||
-              (entry_corrected && corrected_cost[static_cast<size_t>(&entry - end.second.data())] > kBorderCost);
+              (entry_corrected && entry_cost > kBorderCost);
           auto duplicate = std::find_if(target.begin(), target.end(), [&](const auto& other) {
             return line->text == other->text && line->code == other->code;
           });
@@ -1586,7 +1980,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           const auto pos = std::lower_bound(target.begin(), target.end(), line, better);
           target.insert(pos, line);
           T9_WORK_COUNT(beam_insertions);
-          if (!correction_quota || search) {
+          if (shorthand) {
+            if (static_cast<size_t>(std::count_if(target.begin(), target.end(), [&](const auto& other) {
+                  return other->shorthand == by_initials; })) > beam)
+              target.erase(std::next(std::find_if(target.rbegin(), target.rend(), [&](const auto& other) {
+                return other->shorthand == by_initials; })).base());
+          } else if (!correction_quota || search) {
             if (target.size() > beam) target.pop_back();
           } else {
             for (const bool kind : {false, true}) {
@@ -1605,6 +2004,17 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   };
   extend(graph, states, false, 0);
+  cyime::WordSpans spans;
+  // (Not from the wider taps of a pause: the note of the keys as typed stands, and the order the user is looking at.)
+  if (!shorthand && !slip_sentences && !making_pieces && !wide_slips && cyime::RestOfKeysNotes::Shared().wanted()) {
+    cyime::AddWordSpans(graph, &spans);
+    // Words the frame before had and this one no longer builds: only those that end where nothing changed.
+    if (previous)
+      for (const auto& start : previous->spans)
+        for (const auto& end : start.second)
+          if (static_cast<size_t>(end.first) <= stable) spans[start.first].emplace(end.first, end.second);
+    cyime::RestOfKeysNotes::Shared().Put(input, cyime::RestOfKeys(spans, total));
+  }
   if (cache && !searching) {
     // Keep the search frontier, not every dictionary bucket behind it. The
     // lattice already owns the winning prefixes. If future pruning moves the
@@ -1655,7 +2065,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         cache->frame_bytes -= cache->frames.front().bytes; cache->frames.pop_front();
       }
       cache->frames.push_back({syllables.edges, total, bytes, std::move(frontier),
-          std::move(system_reach), std::move(user_reach), std::move(omitted_end), states, learned_whole});
+          std::move(system_reach), std::move(user_reach), std::move(omitted_end), states, learned_whole, std::move(spans)});
       cache->frame_bytes += bytes;
     }
   }
@@ -1670,55 +2080,261 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // the best of all. One pass from each side finds that out, without the sentence model, which only has to read the
     // rest.
     constexpr double kNone = -std::numeric_limits<double>::infinity();
-    vector<double> before(total + 1, kNone), after(total + 1, kNone);
-    map<std::pair<size_t, size_t>, double> alone;
-    for (const auto& start : graph)
-      for (const auto& end : start.second) {
-        const auto from = static_cast<size_t>(start.first), to = static_cast<size_t>(end.first);
-        if (to <= from || to > total) continue;
-        const bool over_correction = std::any_of(correction_edges.begin(), correction_edges.end(), [&](const auto& edge) {
-          return edge.first >= from && edge.second <= to;
-        });
-        double best = kNone;
-        for (const auto& entry : end.second) {
-          if (entry->IsPredictiveMatch() || (over_correction && !T9ReadsUncorrected(syllables, entry->code, 0, from, to))) continue;
-          const auto& lm = lm_entry_of(entry);
-          double value = lm.reading + lm.learned -
-                         spelling_penalty * std::max(0.0, static_cast<double>(to - from) - entry->quality_len);
-          if (lm.parts.empty()) value += o.t9_ngram_->LogProb(::T9NgramModel::kUnseen, lm.id);
-          for (const int32_t part : lm.parts) value += o.t9_ngram_->LogProb(::T9NgramModel::kUnseen, part);
-          best = std::max(best, value);
+    vector<double> before, after;  // the best way to a place and on from it
+    // A word by itself, what it pays for its slips left out.
+    const auto word_alone = [&](const an<DictEntry>& entry, size_t from, size_t to) {
+      const auto& lm = lm_entry_of(entry);
+      double value = lm.reading + lm.learned -
+                     spelling_penalty * std::max(0.0, static_cast<double>(to - from) - entry->quality_len);
+      if (lm.parts.empty()) value += o.t9_ngram_->LogProb(::T9NgramModel::kUnseen, lm.id);
+      for (const int32_t part : lm.parts) value += o.t9_ngram_->LogProb(::T9NgramModel::kUnseen, part);
+      return value;
+    };
+    const auto find_detours = [&](const WordGraph& graph, bool slips) {
+      before.assign(total + 1, kNone);
+      after.assign(total + 1, kNone);
+      map<std::pair<size_t, size_t>, double> alone;
+      for (const auto& start : graph)
+        for (const auto& end : start.second) {
+          const auto from = static_cast<size_t>(start.first), to = static_cast<size_t>(end.first);
+          if (to <= from || to > total) continue;
+          const bool over_correction = std::any_of(correction_edges.begin(), correction_edges.end(), [&](const auto& edge) {
+            return edge.first >= from && edge.second <= to;
+          });
+          double best = kNone;
+          for (const auto& entry : end.second) {
+            if (entry->IsPredictiveMatch()) continue;
+            double slip = 0;
+            if (over_correction && !T9ReadsUncorrected(*reading, entry->code, 0, from, to)) {
+              if (!slips) continue;
+              const double cost = T9CorrectionCost(*reading, entry->code, from, to);
+              slip = slip_sentences ? -cost - unpaid(1, cost) : -slip_charge(cost);
+            }
+            const auto cost = shorthand_cost.find(entry.get());
+            if (cost != shorthand_cost.end()) slip -= cost->second;
+            best = std::max(best, slip + word_alone(entry, from, to));
+          }
+          if (std::isfinite(best)) alone.emplace(std::make_pair(from, to), best);
         }
-        if (std::isfinite(best)) alone.emplace(std::make_pair(from, to), best);
+      before[0] = after[total] = 0;
+      for (const auto& word : alone)
+        before[word.first.second] = std::max(before[word.first.second], before[word.first.first] + word.second);
+      for (auto word = alone.rbegin(); word != alone.rend(); ++word)
+        after[word->first.first] = std::max(after[word->first.first], after[word->first.second] + word->second);
+      detour.resize(total + 1);
+      for (size_t place = 0; place <= total; ++place) {
+        detour[place] = after[0] - before[place] - after[place];
+        if (!std::isfinite(detour[place])) detour[place] = std::numeric_limits<double>::infinity();
       }
-    before[0] = after[total] = 0;
-    for (const auto& word : alone)
-      before[word.first.second] = std::max(before[word.first.second], before[word.first.first] + word.second);
-    for (auto word = alone.rbegin(); word != alone.rend(); ++word)
-      after[word->first.first] = std::max(after[word->first.first], after[word->first.second] + word->second);
-    detour.resize(total + 1);
-    for (size_t place = 0; place <= total; ++place) {
-      detour[place] = after[0] - before[place] - after[place];
-      if (!std::isfinite(detour[place])) detour[place] = std::numeric_limits<double>::infinity();
-    }
-    map<size_t, vector<an<T9Line>>> together;
-    together[0].push_back(states.at(0).front());
-    extend(graph, together, false, 0, true);
-    const auto last = together.find(total);
-    if (!search_failed && last != together.end()) weigh_searched(last->second);
-    if (!search_failed) T9SentenceSearchDone();
-    if (!search_failed && last != together.end()) {
+    };
+    find_detours(graph, false);
+    // Twice: first as narrow as conversation needs, then wider. In written text (news, manuals, law) the word model, which
+    // learnt from chat, says little of a word before the sentence model has read it, and the right one was left out long
+    // before the end (复核期限, 由发行人向, 致敬). What the first pass read is remembered, so the second one costs only
+    // what it adds; it does without waiting for anybody, and cut short it leaves what the first one found.
+    // Public formal text (tools/ime_lab/public_eval/build_formal_set.py, tune half, 1898 clauses, host engine, second model on):
+    // first choice right nine keys 1339 -> 1385, 14 keys 1386 -> 1427, full pinyin 1532 -> 1567; CrossWOZ (5398) within
+    // four sentences either way. Each of the five on its own gained less (Sentence Eval 51675960388, 51675964845).
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons: CYIME_TWICE=0 (one pass, as before), CYIME_DETOUR, CYIME_FAR, CYIME_NEAR, CYIME_TRIED, CYIME_LINES.
+    static const auto knob = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
+#else
+    static const auto knob = [](const char*, double usual) { return usual; };
+#endif
+    static const SearchWidth wider{knob("CYIME_DETOUR", 12), knob("CYIME_FAR", 30), knob("CYIME_NEAR", 14),
+                                   static_cast<size_t>(knob("CYIME_TRIED", 32)), static_cast<size_t>(knob("CYIME_LINES", 10))};
+    static const bool twice = knob("CYIME_TWICE", 1) != 0;
+    // Where the keys as typed read well (ln units a character, both models) the wider pass goes first, else this one:
+    // a slow phone has time for one of them. Of 1180 public sentences typed right half are above it, of the 906 that
+    // a slip had spoilt and this search put right 46 (host replay, 2026-12-25).
+    constexpr double kReadsWell = -12.0;
+    bool poor = true;
+    // A search through slips or edits is begun later too where the keys as typed make little sense: it has more to find
+    // than the wider pass, and cut short it leaves what there was.
+    const auto has_time = [&] { return poor ? T9SearchHasTime() : T9SearchMayGoOn(); };
+    // The same for the best sentence found so far, what its slips cost left out: where the taps explain the keys, an edit
+    // need not (search_edits).
+    double reads = kNone;
+    const auto note_reading = [&](const vector<an<T9Line>>& lines) {
+      if (search_failed || lines.empty()) return;
+      for (const auto& line : lines)
+        reads = std::max(reads, (line->score + line->ahead + paid_for_slips(line->slips, line->slip_cost)) /
+                                    static_cast<double>(line->code.size()));
+    };
+    // Once more with the words read through slips (cyime_touch_border_on_pause, cyime_touch), each paying for its own.
+    // Before this only the word model put such sentences together, a few beginnings at a place.
+    const auto search_through = [&](const WordGraph& graph) {
+      // Not for a commit that waits: it takes what was seen.
+      if (!has_time()) { slips_partial = true; return; }
+      const SearchWidth usual = width;
+      const auto typed_detour = detour;
+      width = {10, 16, 10, 24, 8};
+      find_detours(graph, true);
+      map<size_t, vector<an<T9Line>>> read;
+      read[0].push_back(states.at(0).front());
+      extend(graph, read, false, 0, true, true);
+      const auto ends = read.find(total);
+      if (!search_failed && ends != read.end()) weigh_searched(ends->second);
+      if (ends != read.end()) note_reading(ends->second);
       auto& finished = states[total];
+      if (!search_failed && ends != read.end())
+        for (const auto& line : ends->second) {
+          if (!line->corrected || (line->unsupported_slip && !slip_sentences)) continue;
+          const auto same = std::find_if(finished.begin(), finished.end(),
+                                         [&](const auto& other) { return other->text == line->text; });
+          if (same != finished.end()) { if ((*same)->corrected) (*same)->searched = true; continue; }
+          line->ahead = 0;
+          line->searched = true;
+          finished.push_back(line);
+        }
+      slips_partial = search_failed;
+      search_failed = false;
+      width = usual;
+      detour = typed_detour;
+    };
+    const auto search_slips = [&] {
+      slips_searched = true;
+      if (!(wide_slips || slip_sentences) || correction_edges.empty()) return;
+      search_through(graph);
+    };
+    // A key left out, one too many, or two in the wrong order (translator/cyime_pause_edit_cost, 2026-12-25): one of them
+    // to a sentence. Every syllable may have any key more, thousands of words, so only those are read that lose least by
+    // frequency alone, between the best way to them and the best way on (both through the taps).
+    constexpr size_t kEditsWeighed = 400, kEditsRead = 30, kEditsPerSpan = 6;
+    bool edits_searched = false;
+    const auto search_edits = [&] {
+      if (edits_searched) return;
+      edits_searched = true;
+      if (!(wide_slips || slip_sentences) || slips_partial || !std::isfinite(reads)) return;
+      // Double pinyin with a key over: likely the first of the next syllable, which is still being typed.
+      if (o.t9_rescore_keys_per_syllable_ > 1 && total % o.t9_rescore_keys_per_syllable_) return;
+      if (!has_time()) { slips_partial = true; return; }
+      if (!q.translator->BuildEditGraph(input, &edited)) return;
+      // The better the sentence reads without it, the less an edit is believed (t9/pause_edit_reads, t9/pause_edit_doubt).
+      const double doubt = o.t9_pause_edit_doubt_ * std::max(0.0, reads - o.t9_pause_edit_reads_);
+      edited.cyime_word_correction_most = -1;
+      edited.cyime_corrected_word_min_syllables = 1;
+      edited.cyime_max_word_corrections = 2;
+      const auto typed_detour = detour;
+      find_detours(graph, true);
+      detour = typed_detour;
+      vector<size_t> origins;
+      for (const auto& row : edited.edges)
+        if (row.first < total && std::isfinite(before[row.first])) origins.push_back(row.first);
+      struct Edit { double value; int from, to; an<DictEntry> entry; };
+      vector<Edit> found_edits;
+      const auto keep = [&](size_t most) {
+        most = std::min(most, found_edits.size());
+        std::partial_sort(found_edits.begin(), found_edits.begin() + static_cast<std::ptrdiff_t>(most), found_edits.end(),
+                          [](const Edit& a, const Edit& b) { return a.value > b.value; });
+        found_edits.resize(most);
+      };
+      if (!has_time()) { slips_partial = true; return; }
+      auto buckets = dict->LookupAll(edited, origins, &q.translator->blacklist(), false, 0, o.t9_dictionary_beam_, true, 0);
+      for (auto& start : buckets) {
+        map<int, DictEntryList> found;
+        T9Collect(found, start.second, std::min(kEditsPerSpan, static_cast<size_t>(o.t9_source_budget_)));
+        for (const auto& end : found) {
+          const auto to = static_cast<size_t>(end.first);
+          if (to > total || !std::isfinite(after[to])) continue;
+          // First by the dictionary's own weight, without a walk through the graph for each.
+          for (const auto& entry : end.second)
+            if (!entry->IsPredictiveMatch())
+              found_edits.push_back({before[start.first] + entry->weight + after[to], static_cast<int>(start.first), end.first, entry});
+        }
+      }
+      keep(kEditsWeighed);
+      size_t left = 0;
+      for (auto& edit : found_edits) {
+        const auto from = static_cast<size_t>(edit.from), to = static_cast<size_t>(edit.to);
+        if (T9Edits(edited, edit.entry->code, from, to) != 1) continue;
+        // Read through the taps already.
+        const auto words_there = graph.find(edit.from);
+        if (words_there != graph.end()) {
+          const auto there = words_there->second.find(edit.to);
+          if (there != words_there->second.end() && std::any_of(there->second.begin(), there->second.end(), [&](const auto& other) {
+                return other->text == edit.entry->text && other->code == edit.entry->code; })) continue;
+        }
+        edit.value = before[from] + word_alone(edit.entry, from, to) + after[to] -
+                     paid_for_slips(1, T9CorrectionCost(edited, edit.entry->code, from, to));
+        weighed_edits.push_back(edit.entry);
+        if (&found_edits[left] != &edit) found_edits[left] = std::move(edit);
+        ++left;
+      }
+      found_edits.resize(left);
+      keep(kEditsRead);
+      if (found_edits.empty()) return;
+      WordGraph words = graph;
+      for (const auto& edit : found_edits) {
+        words[edit.from][edit.to].push_back(edit.entry);
+        edits.insert(edit.entry.get());
+      }
+      const auto tapped = correction_edges;
+      correction_edges.clear();
+      for (const auto& from : edited.edges)
+        for (const auto& to : from.second)
+          if (std::any_of(to.second.begin(), to.second.end(), [](const auto& spelling) { return spelling.second.is_correction; }))
+            correction_edges.emplace_back(from.first, to.first);
+      reading = &edited;
+      const size_t known = states[total].size();
+      search_through(words);
+      edits.clear();
+      reading = &syllables;
+      correction_edges = tapped;
+      const auto& finished = states[total];
+      for (size_t i = known; i < finished.size(); ++i)
+        if (finished[i]->edited) finished[i]->score -= doubt;
+      if (finished.size() > known) correction_quota = true;
+      // Their edges are in this query's graph only (below): made again with the next one, not taken from the cache
+      // without them.
+      if (finished.size() > known) slips_partial = true;
+    };
+    // Once is enough for words typed by their initials (T9ShorthandSentences).
+    for (int pass = 0; pass < (twice && !shorthand ? 2 : 1) && !search_failed; ++pass) {
+      if (pass && poor) {
+        search_slips();
+        if (reads < o.t9_pause_edit_reads_) search_edits();
+      }
+      if (pass) search_partial = true;
+      if (pass && !T9SearchMayGoOn()) break;
+      if (pass)  // never narrower than the schema's own
+        width = {std::max(width.detour, wider.detour), std::max(width.far, wider.far), std::max(width.near, wider.near),
+                 std::max(width.tried, wider.tried), std::max(width.lines, wider.lines)};
+      map<size_t, vector<an<T9Line>>> together;
+      together[0].push_back(states.at(0).front());
+      extend(graph, together, false, 0, true);
+      const auto last = together.find(total);
+      if (!search_failed && last != together.end()) weigh_searched(last->second);
+      if (!search_failed && last == together.end() && !pass) search_slips();
+      if (search_failed || last == together.end()) break;
+      note_reading(last->second);
+      if (!pass && !shorthand) {
+        T9SentenceSearchDone();
+        if (!last->second.empty()) {
+          const auto& best = last->second.front();
+          poor = (best->score + best->ahead) / static_cast<double>(best->code.size()) < kReadsWell;
+        }
+      }
+      auto& finished = states[total];
+      // The wider pass adds its best few only: every one is read again when the pause chooses.
+      if (pass && last->second.size() > width.lines) last->second.resize(width.lines);
       for (const auto& line : last->second) {
-        searched.sentences.push_back(line->text);
         const auto same = std::find_if(finished.begin(), finished.end(),
                                        [&](const auto& other) { return other->text == line->text && !other->corrected; });
+        if (same != finished.end() && (*same)->searched) continue;
+        searched.sentences.push_back(line->text);
         if (same != finished.end()) { (*same)->searched = true; continue; }
         line->ahead = 0;
         line->searched = true;
         finished.push_back(line);
       }
+      found_by_search = true;
+      if (pass) search_partial = false;
     }
+    if (!slips_searched && found_by_search && !search_failed) search_slips();
+    if (!search_failed) search_edits();
+    // The second pass cut short: what follows still reads the sentences of the first.
+    if (found_by_search) search_failed = false;
   }
   // Last syllable still being typed (t9/tail_completion_weight, ln units for each key still to type; 0 = off): 542 is
   // jia, and also the start of jian, jiang, jiao. Nine keys spell every prefix of jian as a syllable of its own, so
@@ -1734,7 +2350,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     set<SyllableId> typed;
     for (const auto& row : syllables.edges) {
       const auto last = row.second.find(total);
-      if (last != row.second.end()) for (const auto& spelling : last->second) typed.insert(spelling.first);
+      if (last != row.second.end()) for (const auto& spelling : last->second)
+        if (!wide_slips || !spelling.second.is_correction) typed.insert(spelling.first);
     }
     for (const auto& row : syllables.edges) {
       const auto last = row.second.find(total);
@@ -1743,7 +2360,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // Digits that spell no syllable yet (842: tia, only the start of tian/tiao) are completed too: 546842 showed
       // 吉姆哈 while 今天 was being typed (2026-11-25).
       if (last != row.second.end() && std::none_of(last->second.begin(), last->second.end(),
-                       [](const auto& spelling) { return spelling.second.type == kNormalSpelling; })) continue;
+                       [&](const auto& spelling) { return spelling.second.type == kNormalSpelling &&
+                                                          (!wide_slips || !spelling.second.is_correction); })) continue;
       vector<Prism::Match> keys;
       prism->ExpandSearch(input.substr(row.first, length), &keys, 64);
       for (const auto& key : keys) {
@@ -1778,7 +2396,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         const auto row = syllables.edges.find(origin);
         if (row == syllables.edges.end()) continue;
         for (const auto& end : row->second)
-          if (static_cast<size_t>(end.first) < total) tail_graph.edges[origin][end.first] = end.second;
+          if (static_cast<size_t>(end.first) < total) {
+            // Only a few words are looked at from each start: with every tap of a pause read otherwise too, those read
+            // through slips took the places (味道还是不错 with the o to come gave way to 味道还是步步).
+            if (!wide_slips) { tail_graph.edges[origin][end.first] = end.second; continue; }
+            for (const auto& spelling : end.second)
+              if (!spelling.second.is_correction) tail_graph.edges[origin][end.first].insert(spelling);
+          }
       }
       tail_graph.input_length = syllables.input_length;
       tail_graph.interpreted_length = total;
@@ -1793,7 +2417,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // syllable starts, which is that row.
       auto buckets = dict->LookupAll(tail_graph, starts, &q.translator->blacklist(), false, first_completed,
                                      o.t9_dictionary_beam_,
-                                     is_numeric_input(input));
+                                     nine_keys);
       WordGraph words;
       for (auto& start : buckets) {
         map<int, DictEntryList> found;
@@ -1809,6 +2433,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       extend(words, tail_states, true, kTailLinesPerStart);
     }
   }
+  // What shows a sentence's reading asks the syllabifier's graph: the edits of these join it, once nothing more is looked
+  // up here (words are not listed through them, SyllableGraph::cyime_edits).
+  if (states.count(total))
+    for (const auto& line : states.at(total))
+      if (line->edited) T9AddReading(edited, line->code, total, const_cast<SyllableGraph*>(&q.syllables));
   // Explicit final beam: all survivors receive the same bounded second pass.
   // Reorder the actual native Sentence objects before filters and Menu indexing.
   // Sentence end (n-gram </s>, weighted by t9/ngram_eos_weight): how naturally a finished
@@ -1829,11 +2458,19 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       rank += eos_weight * o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos());
     final.emplace_back(rank, line);
   }
+  // What reads in full the other decoding has.
+  if (shorthand) {
+    final.erase(std::remove_if(final.begin(), final.end(), [](const auto& ranked) { return !ranked.second->shorthand; }),
+                final.end());
+    if (final.empty()) return false;
+  }
   std::stable_sort(final.begin(), final.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
   if (slip_sentences) {
-    // t9/touch_joint_weight: the lines read through slips, whole, best first; T9RescoreSentences weighs them.
-    for (const auto& ranked : final) {
-      if (!ranked.second->corrected) continue;
+    // t9/touch_joint_weight: the lines read through slips, whole, best first; T9RescoreSentences weighs them. First the
+    // ones the search by both models found: they are the likeliest to lead.
+    for (const bool found : {true, false}) for (const auto& ranked : final) {
+      if (!ranked.second->corrected || ranked.second->searched != found) continue;
+      if (slip_sentences->size() >= 12) break;
       auto sentence = New<Sentence>(q.translator->language());
       vector<an<T9Line>> parts;
       for (auto cursor = ranked.second; cursor && cursor->entry; cursor = cursor->previous) parts.push_back(cursor);
@@ -1841,8 +2478,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       sentence->Offset(q.start);
       sentence->set_syllabifier(q.syllabifier);
       slip_sentences->push_back(sentence);
-      if (slip_sentences->size() >= 12) break;
     }
+    // They are not among the sentences handed on below: only those read as typed keep a place for having been found.
+    for (auto& ranked : final) if (ranked.second->corrected) ranked.second->searched = false;
   }
   // Lines read through a tap near a border (cyime_touch_border) are set aside: every rule below, and the sentence
   // model, order the others as if there were none. restore() weighs them against the one that leads.
@@ -1850,7 +2488,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   if (correction_quota) {
     const auto border = [](const auto& ranked) { return ranked.second->corrected && !ranked.second->unsupported_slip; };
     for (const auto& ranked : final)
-      if (border(ranked) && border_lines.size() < kCorrectedSentences) border_lines.push_back(ranked);
+      if (border(ranked) && border_lines.size() < (ranked.second->searched ? kSearchedSlips : kCorrectedSentences))
+        border_lines.push_back(ranked);
     if (border_lines.size() < final.size() && !std::all_of(final.begin(), final.end(), border))
       final.erase(std::remove_if(final.begin(), final.end(), border), final.end());
     else
@@ -2127,7 +2766,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // these characters nothing changes.
   bool place_led = false;
   const T9Line* pinned_line = nullptr;  // the line the place put first; later reorderings must not move the pin
-  if (learned_context && final.size() > 1 && is_numeric_input(input)) {
+  if (learned_context && final.size() > 1 && nine_keys) {
     const auto as_typed = [&](const T9Line& line) {
       return !line.corrected && line.matched_length + 1e-9 >= static_cast<double>(total);
     };
@@ -2229,7 +2868,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // (了解). Compare with the best split reading, including its context.
   if (o.t9_ngram_ && final.size() > 1 && final.front().second->code.size() == 1 &&
       !o.t9_left_context_.empty() && o.t9_left_context_[0] == '\x1e' &&
-      o.t9_left_context_.size() > 1 && is_numeric_input(input)) {
+      o.t9_left_context_.size() > 1 && nine_keys) {
     const auto& model = *o.t9_ngram_;
     const auto& root = *states.at(0).front();
     const auto& top = *final.front().second;
@@ -2316,7 +2955,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // A first line the user's choices at its place put there is not reviewed: the review swaps the first two lines
   // when they are close, and the pin would then hold the line the choices did not pick.
   if (o.t9_joint_ && o.t9_ngram_ && !displaced_line && !learned_whole.count(total) && !place_led &&
-      total >= 8 && total == input.size() && is_numeric_input(input))
+      total >= 8 && total == input.size() && nine_keys)
     T9ReviewLongSentence(final, total, evidence);
   // A new domain term can displace the ordinary homophone from the two
   // displayed sentences. Keep the best competing reading of the same
@@ -2358,20 +2997,24 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // The experimental KV scorer only sees complete, unlearned numeric
     // readings. Cache this with the path so an idle refresh has the same set.
     const size_t min_kv_syl = static_cast<size_t>(std::max(4, o.t9_sentence_min_syllables_));
-    const bool kv_eligible = kv && o.t9_joint_ && !displaced_line && !learned_whole.count(total) &&
-        total == input.size() && is_numeric_input(input) && !line->unsupported_slip &&
-        line->matched_length + 1e-9 >= total &&
+    const bool spelt_out = line->matched_length + 1e-9 >= total;
+    const bool eligible = kv && o.t9_joint_ && !displaced_line && !learned_whole.count(total) &&
+        total == input.size() && pause_weighs && !line->unsupported_slip &&
         line->code.size() >= min_kv_syl && line->code.size() <= 36 &&
         (line->code.size() >= 5 || components.size() >= 2) &&
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {
           return (!evidence && part->entry->commit_count > 0) || part->entry->IsPredictiveMatch();
         });
-    const double end = T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
+    const bool kv_eligible = eligible && spelt_out;
+    const double end = border ? 100 * line->slips + line->slip_cost : T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
         ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
     const bool displaced = line.get() == displaced_line || (pieces_line && !displaced_line && line.get() == pieces_line);
-    paths.push_back({*sentence, line->prior, coverage, displaced, kv_eligible, border, end});
+    paths.push_back({*sentence, line->prior, coverage, displaced, kv_eligible, border, eligible && !spelt_out,
+                     eligible && !spelt_out && !border && T9SpeltButLast(syllables, line->code, total), end});
     paths.back().pinned = place_led && !border && line.get() == pinned_line;
     paths.back().searched = line->searched;
+    paths.back().learned_whole = learned_whole.count(total) > 0;
+    if (shorthand) searched.paid.emplace(line->text, line->paid);
     if (const auto made_here = choices.find(line.get()); made_here != choices.end())
       paths.back().choices = made_here->second;
   };
@@ -2380,7 +3023,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   for (const auto& [rank, line] : border_lines) add_path(rank, line, true);
   restore(paths);
   // (A search that was cut short is not what these keys come to.)
-  if (cache && !slip_sentences && !search_failed) {
+  if (cache && !slip_sentences && !search_failed && !search_partial && !slips_partial) {
     size_t bytes = paths.capacity() * sizeof(T9Path);
     for (const auto& path : paths) bytes += T9SentenceBytes(path.sentence);
     cache->results.Put(cache_key, std::move(paths), bytes);

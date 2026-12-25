@@ -160,6 +160,9 @@ translator:
   # 第一二排上下相邻（第三排和第二排错开，不算）。「邻键纠错」关着时 App 设 _cyime_merged_neighbor_off，不纠。
   enable_correction: true
   cyime_neighbor_correction: true
+  # 落点只在停一下、八下以上时用：打字途中用，认错键的常用词会往后退。
+  cyime_touch_on_pause_only: true
+  cyime_pause_edit_cost: 6.6
   cyime_merged_key_neighbors: "Q:EA;E:QTD;T:EUG;U:TOJ;O:Ul;A:DQ;D:AGE;G:DJT;J:GlU;l:JO;Z:C;C:ZB;B:Cm;m:B"
   spelling_hints: 8
   always_show_comments: true
@@ -254,6 +257,15 @@ t9:
   # 让词组模型比，词组模型认为纠出的常见 e^7 倍以上（每纠一个音节算一次）才排第一，原样的退第二。打的键本身拼得
   # 出词时不造句，不纠；英文和专名照样第一（CTUmE 仍是 CyIME）。2026-11-22 门槛扫过 5～9，回归数字见 k14-correct-1122。
   slip_correction_margin: 7.0
+  # 停一下按落点把按偏、按错、打反的整句也由两个模型找出来（2026-12-25），同 14 键全拼，见 pinyin_14jian.schema.yaml 的
+  # touch_joint_*、pause_edit_*。双拼按错一个键多半还是一个读得通的音节，照键读的要让得更难：打对的 7197 句变错 1 句，按错一个键的
+  # 2399 句首选对 447 → 652，按偏的 1293 → 1528（Sentence Eval 51769747944，云端模拟落点，没有真机）。
+  touch_joint_weight: 2.0
+  touch_joint_slip: 4.0
+  touch_joint_margin: 6.0
+  touch_joint_read_margin: 16.0
+  pause_edit_reads: -15.0
+  pause_edit_doubt: 3.0
   slip_whole_words: true
   sentence_rescore: true
   rescore_keys_per_syllable: 2
@@ -264,6 +276,8 @@ t9:
   model_sentences: 18
   model_sentences_on_pause: true
   model_sentences_rime_weight: 0.15
+  # 开了模糊音时，停一下也拼经过模糊音读法的句子（2026-12-25 补上，同 14 键全拼、26 键双拼，见 pinyin_14jian.schema.yaml）。
+  model_sentences_fuzzy_penalty: 1
   sentence_model: t9_rerank
   # 停一下后整句再加句尾概率（2026-12-25 补上，同 14 键全拼、26 键双拼，见 pinyin_14jian.schema.yaml）。
   pause_eos_weight: 1

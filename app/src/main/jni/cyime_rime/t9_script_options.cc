@@ -16,6 +16,7 @@
 #include <rime/resource.h>
 #include <rime/service.h>
 #include <t9_ngram_model.h>
+#include <t9_rail_choice.h>
 #include <t9_sentence_scorer.h>
 #include <text_before.h>
 
@@ -56,6 +57,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   // and the words picked so far, numbers as they are said (text_before.h);
   // `context` is the engine context parameter added by PinyinSyllableSelection.cmake.
   if (context) t9_left_context_ = cyime::TextRead(context);
+  if (context) t9_rail_choice_ = context->get_property(cyime::kRailChoice);
   if (context) t9_neighbors_ = context->get_property("cyime_neighbors");
   if (!config) return;
   // 九键打字时纠错 (translator/cyime_merged_neighbor_option) reads a different syllable graph on and off: like the
@@ -67,7 +69,19 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   double border = 0;
   config->GetDouble("translator/cyime_touch_border", &border);
   if (context && !merged_option.empty() && context->get_option(merged_option)) border = 99.0;
-  if (context && border > 0) t9_border_taps_ = T9BorderTaps(context->get_property("cyime_touch"), border);
+  double on_pause = 0;
+  config->GetDouble("translator/cyime_touch_border_on_pause", &on_pause);
+  if (context && border > 0) {
+    const string touch = context->get_property("cyime_touch");
+    if (on_pause > border && context->input().size() >= 8) t9_pause_taps_ = T9BorderTaps(touch, on_pause);
+    t9_border_taps_ = T9BorderTaps(touch, border);
+  }
+  config->GetDouble("t9/pause_slip_charge", &t9_pause_slip_charge_);
+  config->GetDouble("t9/pause_slip_weight", &t9_pause_slip_weight_);
+  config->GetDouble("t9/pause_slip_margin", &t9_pause_slip_margin_);
+  config->GetDouble("t9/pause_slip_cut_margin", &t9_pause_slip_cut_margin_);
+  config->GetDouble("t9/pause_edit_reads", &t9_pause_edit_reads_);
+  config->GetDouble("t9/pause_edit_doubt", &t9_pause_edit_doubt_);
   config->GetDouble("t9/border_slip_margin", &t9_border_slip_margin_);
   config->GetDouble("t9/border_slip_ahead", &t9_border_slip_ahead_);
   config->GetBool("t9/joint_decoder", &t9_joint_);
@@ -137,6 +151,8 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     config->GetDouble("t9/touch_joint_slip", &t9_touch_joint_slip_);
     config->GetDouble("t9/touch_joint_margin", &t9_touch_joint_margin_);
     config->GetDouble("t9/touch_joint_read_margin", &t9_touch_joint_read_margin_);
+    config->GetBool("t9/touch_joint_without_points", &t9_touch_joint_without_points_);
+    config->GetBool("translator/cyime_user_fuzzy", &t9_user_fuzzy_);
     config->GetBool("t9/slip_whole_words", &t9_slip_whole_words_);
     config->GetInt("t9/initials_choices", &t9_initials_choices_);
     config->GetDouble("t9/initials_lead_margin", &t9_initials_lead_margin_);
@@ -258,6 +274,14 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     if (!model_sentences) config->GetDouble("t9/correction_penalty", &t9_correction_penalty_);
     config->GetBool("t9/prefer_user_entries", &t9_prefer_user_entries_);
     { int whole = 0; config->GetInt("t9/whole_input_phrases", &whole); t9_whole_input_phrases_ = static_cast<size_t>(std::max(0, whole)); }
+    config->GetDouble("t9/shorthand_word", &t9_shorthand_word_);
+    config->GetDouble("t9/shorthand_tail", &t9_shorthand_tail_);
+    config->GetDouble("t9/shorthand_rival", &t9_shorthand_rival_);
+#if defined(CYIME_T9_WORK_COUNTERS)
+    if (const char* v = std::getenv("CYIME_SHORT_WORD")) t9_shorthand_word_ = std::atof(v);
+    if (const char* v = std::getenv("CYIME_SHORT_RIVAL")) t9_shorthand_rival_ = std::atof(v);
+    if (const char* v = std::getenv("CYIME_SHORT_TAIL")) t9_shorthand_tail_ = std::atof(v);
+#endif
     // 26-key uses the decoder only with the word model; without the model file it keeps
     // the ordinary Rime phrase/sentence path rather than dictionary weights + word penalty.
     bool requires_ngram = false;

@@ -1,6 +1,8 @@
+#include "rest_of_keys.h"
 #include "t9_sentence_rescore.h"
 
 #include "t9_joint_decoder.h"
+#include "fuzzy_rank.h"
 #include "number_before.h"
 
 #include <algorithm>
@@ -158,6 +160,30 @@ bool ReadsWithoutFuzzy(const SyllableGraph& graph, const Code& code, size_t dept
   return false;
 }
 
+// What reading the code over the graph from start to target costs when every fuzzy spelling (模糊音) of a syllable costs
+// cost[its place], the cheapest way; no correction. Infinite: it does not read. Each place is looked at once, as in ReadSlips.
+double FuzzyCost(const SyllableGraph& graph, const Code& code, const vector<double>& cost, size_t start, size_t target) {
+  std::map<size_t, double> reached{{start, 0.0}};
+  for (size_t i = 0; i < code.size() && !reached.empty(); ++i) {
+    std::map<size_t, double> next;
+    for (const auto& at : reached) {
+      const auto from = graph.edges.find(at.first);
+      if (from == graph.edges.end()) continue;
+      for (const auto& to : from->second) {
+        if (to.first > target) continue;
+        const auto spelling = to.second.find(code[i]);
+        if (spelling == to.second.end() || spelling->second.is_correction || spelling->second.type > kFuzzySpelling) continue;
+        const double paid = at.second + (spelling->second.type == kFuzzySpelling ? cost[i] : 0.0);
+        const auto known = next.emplace(to.first, paid).first;
+        known->second = std::min(known->second, paid);
+      }
+    }
+    reached.swap(next);
+  }
+  const auto end = reached.find(target);
+  return end == reached.end() ? std::numeric_limits<double>::infinity() : end->second;
+}
+
 // The typed sentences nearest to a corrected one (2026-11-29): each run of corrected words is replaced by words the
 // letters spell as typed over the same span (up to three words, the dictionary's first few over each part). One
 // sentence takes the replacement of highest dictionary weight in every run; the others change one run to another
@@ -170,18 +196,40 @@ vector<an<Sentence>> TypedCounterparts(const T9ScriptQuery& q, const Sentence& f
   if (words.empty() || lengths.size() != words.size()) return result;
   vector<size_t> at{0};
   for (size_t length : lengths) at.push_back(at.back() + length);
-  auto typed_words = [&](size_t from, size_t to, size_t most) {
-    vector<const DictEntry*> found;
+  // What was looked at for a span is kept: the walks below come back to the same ones hundreds of times, and asking
+  // whether a word is a correction walks the syllable graph (14 keys, a long sentence after a slip: 40% of the time of a
+  // key, 2026-12-25).
+  struct Looked { vector<const DictEntry*> typed; size_t entries = 0; };
+  map<std::pair<size_t, size_t>, Looked> looked;
+  auto typed_words = [&](size_t from, size_t to, size_t most) -> vector<const DictEntry*> {
     const auto a = graph->find(static_cast<int>(from));
-    if (a == graph->end()) return found;
+    if (a == graph->end()) return {};
     const auto b = a->second.find(static_cast<int>(to));
-    if (b == a->second.end()) return found;
-    for (const auto& entry : b->second) {
-      if (q.IsCorrection(entry->code, to, from)) continue;
-      found.push_back(entry.get());
-      if (found.size() >= most) break;
+    if (b == a->second.end()) return {};
+    auto& found = looked[{from, to}];
+    for (; found.typed.size() < most && found.entries < b->second.size(); ++found.entries) {
+      const auto& entry = b->second[found.entries];
+      if (!q.IsCorrection(entry->code, to, from)) found.typed.push_back(entry.get());
     }
-    return found;
+    return {found.typed.begin(), found.typed.begin() + static_cast<std::ptrdiff_t>(std::min(most, found.typed.size()))};
+  };
+  // The fewest typed words from each place to `to`. A walk that cannot arrive in the words it has left is not begun: nearly
+  // all of them, on keys that read as typed only here and there.
+  auto words_needed = [&](size_t from, size_t to) {
+    map<size_t, size_t> needed{{to, 0}};
+    for (auto a = graph->lower_bound(static_cast<int>(to)); a != graph->begin();) {
+      --a;
+      if (static_cast<size_t>(a->first) < from) break;
+      size_t fewest = std::numeric_limits<size_t>::max();
+      for (const auto& next : a->second) {
+        const auto rest = needed.find(static_cast<size_t>(next.first));
+        if (rest != needed.end() && rest->second + 1 < fewest &&
+            !typed_words(static_cast<size_t>(a->first), static_cast<size_t>(next.first), 1).empty())
+          fewest = rest->second + 1;
+      }
+      if (fewest != std::numeric_limits<size_t>::max()) needed[static_cast<size_t>(a->first)] = fewest;
+    }
+    return needed;
   };
   // Grammar::Evaluate without a grammar: every word of a line costs this beside its own weight.
   constexpr double kWordCost = -13.815510557964274;
@@ -202,6 +250,7 @@ vector<an<Sentence>> TypedCounterparts(const T9ScriptQuery& q, const Sentence& f
     Run run{span.first, span.second, 0, {}};
     for (size_t k = run.first; k < run.last; ++k) run.weight += words[k].weight + kWordCost;
     const size_t from = at[run.first], to = at[run.last];
+    const auto needed = words_needed(from, to);
     // Paths of up to five typed words from `from` to `to`.
     std::function<void(size_t, Words&, double)> walk = [&](size_t pos, Words& path, double weight) {
       if (pos == to) { run.options.push_back({path, weight}); return; }
@@ -210,6 +259,8 @@ vector<an<Sentence>> TypedCounterparts(const T9ScriptQuery& q, const Sentence& f
       if (a == graph->end()) return;
       for (const auto& next : a->second) {
         if (static_cast<size_t>(next.first) > to) break;
+        const auto rest = needed.find(static_cast<size_t>(next.first));
+        if (rest == needed.end() || path.size() + 1 + rest->second > 5) continue;
         for (const DictEntry* entry : typed_words(pos, next.first, path.empty() && next.first == static_cast<int>(to) ? 4 : 2)) {
           path.emplace_back(entry, next.first);
           walk(next.first, path, weight + entry->weight + kWordCost);
@@ -293,6 +344,7 @@ vector<an<Sentence>> TypedCounterparts(const T9ScriptQuery& q, const Sentence& f
   vector<Edit> edits;
   auto options_over = [&](size_t from, size_t to) {
     vector<Option> options;
+    const auto needed = words_needed(from, to);
     std::function<void(size_t, Words&, double)> walk = [&](size_t pos, Words& path, double weight) {
       if (pos == to) { options.push_back({path, weight}); return; }
       if (path.size() == 3 || options.size() >= 24) return;
@@ -300,6 +352,8 @@ vector<an<Sentence>> TypedCounterparts(const T9ScriptQuery& q, const Sentence& f
       if (a == graph->end()) return;
       for (const auto& next : a->second) {
         if (static_cast<size_t>(next.first) > to) break;
+        const auto rest = needed.find(static_cast<size_t>(next.first));
+        if (rest == needed.end() || path.size() + 1 + rest->second > 3) continue;
         for (const DictEntry* entry : typed_words(pos, next.first, 4)) {
           path.emplace_back(entry, next.first);
           walk(next.first, path, weight + entry->weight + kWordCost);
@@ -447,7 +501,14 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         const deque<an<Sentence>>* built, double built_rime_weight, bool* stray_decided,
                         const vector<int>* built_fuzzy, double fuzzy_penalty,
                         const string& left_context, double context_weight,
-                        const T9KvRescoreOptions* kv_opts, double eos_weight, const deque<an<Sentence>>* fixes) {
+                        const T9KvRescoreOptions* kv_opts, double eos_weight, const deque<an<Sentence>>* fixes,
+                        const vector<double>* built_cost) {
+  // For the order of the words that read part of the letters (candidate_policy.cc, OrderPieces).
+  if (sentence_graph && cyime::RestOfKeysNotes::Shared().wanted()) {
+    cyime::WordSpans spans;
+    cyime::AddWordSpans(*sentence_graph, &spans);
+    cyime::RestOfKeysNotes::Shared().Put(q.input, cyime::RestOfKeys(spans, q.input.size()));
+  }
   // translator/max_sentences gave the n-best to choose from; the menu keeps one sentence, as with
   // max_sentences: 1 (followed by Rime's best when that one is a correction).
   auto corrected = [&](const an<Sentence>& sentence) {
@@ -458,13 +519,19 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   struct PutFirst {
     deque<an<Sentence>>* list;
     an<Sentence> winner;
+    std::set<string> behind;  // corrected sentences better than `winner`: where a rule puts one of them first, it stays there
     ~PutFirst() {
       if (!winner) return;
+      if (!list->empty() && behind.count(list->front()->text())) {
+        if (std::none_of(list->begin(), list->end(), [&](const an<Sentence>& s) { return s->text() == winner->text(); }))
+          list->insert(list->begin() + 1, winner);
+        return;
+      }
       list->erase(std::remove_if(list->begin(), list->end(), [&](const an<Sentence>& s) { return s->text() == winner->text(); }),
                   list->end());
       list->push_front(winner);
     }
-  } joint{sentences, nullptr};
+  } joint{sentences, nullptr, {}};
   an<Sentence> chosen = sentences->front();
   auto needs_fuzzy = [&](const an<Sentence>& sentence) {
     return !ReadsWithoutFuzzy(q.syllables, sentence->code(), 0, sentence->start() - q.start, sentence->end() - q.start);
@@ -897,8 +964,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       for (size_t i = 0; i < built->size(); ++i) {
         const auto& sentence = (*built)[i];
         const int fuzzy = built_fuzzy && i < built_fuzzy->size() ? (*built_fuzzy)[i] : 0;
+        const double cost = built_cost && i < built_cost->size() ? (*built_cost)[i] : 0.0;
         const double value = total(*sentence) + built_rime_weight * (sentence->weight() - chosen->weight()) -
-                             fuzzy * fuzzy_penalty;
+                             fuzzy * fuzzy_penalty - cost;
         if (runners_up) ranked.emplace_back(value, sentence);
         if (!fuzzy) typed_all.emplace_back(value, sentence);
         // 2026-11-29: a built sentence read through a fuzzy spelling does not lead either when a sentence reads the
@@ -909,7 +977,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           continue;
         }
         if (value > near_score) { near_score = value; near_choice = sentence; }
-        if (!fuzzy && value > typed_score) { typed_score = value; typed_choice = sentence; }
+        if (!fuzzy && !(cost > 0) && value > typed_score) { typed_score = value; typed_choice = sentence; }
       }
       if (typed_choice && typed_choice != near_choice && typed_score > chosen_score &&
           typed_choice->text() != near_choice->text() && typed_choice->text() != chosen->text())
@@ -928,12 +996,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // to be, or passed over for what the two models found together, it is not the one they would put next.
     vector<std::pair<double, an<Sentence>>> read_next;
     an<Sentence> read_lead, read_winner, read_chosen;
-    auto kv_ok = [&](const an<Sentence>& s) {
-      if (!s || s->fuzzy_spelling()) return false;
+    auto kv_reads = [&](const an<Sentence>& s, bool one_word) {
+      if (!s) return false;
       const auto nchars = cyime::SafeDistance(s->text().begin(), s->text().end());
       const int min_c = std::max(4, kv_opts->min_syllables);
       if (nchars < min_c || nchars > 36) return false;
-      if (nchars == 4 && s->components().size() < 2) return false;
+      if (nchars == 4 && !one_word && s->components().size() < 2) return false;
       // A sentence with a learned word was kept from the sentence model ("preserves user-learned entries"): with
       // his dictionary that was 106 of 545 sentences the model could have corrected, and most of the 37 first
       // choices lost. With t9/learned_evidence_prior the picks are in the score the model's gain is added to.
@@ -942,6 +1010,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         return (learned_out && w.commit_count > 0) || w.IsPredictiveMatch();
       });
     };
+    auto kv_ok = [&](const an<Sentence>& s) { return s && !s->fuzzy_spelling() && kv_reads(s, false); };
     // All-layout post-pause Neural KV Reranking over clean, exact-typed whole sentences (pool + built).
     // Preserves user-learned entries (commit_count > 0) and never lets fuzzy or typo-corrected readings jump exact ones.
     if (T9RefiningSentences() && kv_opts && !kv_opts->model.empty() && T9UsesKvScorer(kv_opts->model)) {
@@ -966,7 +1035,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             if (fz && plain) continue;
             const auto& s = (*built)[i];
             if (!kv_ok(s) || !seen_txt.insert(s->text()).second) continue;
-            const double val = total(*s) + built_rime_weight * (s->weight() - chosen->weight()) - fz * fuzzy_penalty;
+            const double val = total(*s) + built_rime_weight * (s->weight() - chosen->weight()) - fz * fuzzy_penalty -
+                               (built_cost && i < built_cost->size() ? (*built_cost)[i] : 0.0);
             others.push_back({val, s, true});
           }
         }
@@ -1012,12 +1082,13 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               vector<double> gains(cands.size(), std::numeric_limits<double>::quiet_NaN());
               vector<char> learned(cands.size(), 0);
               gains[0] = kv_opts->margin;
-              for (size_t j = 0; j < cands.size(); ++j) {
-                for (const auto& word : cands[j].sent->components())
-                  if (word.commit_count > 0 || word.evidence > 0) learned[j] = 1;
-                if (j && std::isfinite(neural[j]) && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram))
+              for (size_t j = 1; j < cands.size(); ++j)
+                if (std::isfinite(neural[j]) && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram))
                   gains[j] = (cands[j].eng_score - cands[0].eng_score) + kv_opts->weight * (neural[j] - neural[0]);
-              }
+              if (T9SecondWanted(kv_opts->model))
+                T9KeepLearnedFromSecond(learned_context, texts, win,
+                                        [&](size_t j) -> const vector<DictEntry>& { return cands[j].sent->components(); },
+                                        &gains, &learned);
               const size_t second = T9ChooseWithSecond(kv_opts->model, kv_ctx, texts, gains, learned, win);
               // A sentence the second model puts first takes the first place as one today's choice puts there does.
               if (second != win) { win = second; best_gain = std::max(gains[win], kv_opts->margin); }
@@ -1278,6 +1349,87 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             if (stray_decided) *stray_decided = true;
             joint.winner = winner;
           }
+        }
+      }
+    }
+    // 模糊音 (2026-12-25). Somebody who turned it on because zh and z sound alike to them types the wrong one often, and the
+    // letters nearly always still read as something, so the rule above (a sentence that reads the letters as typed leads)
+    // gave them the wrong sentence every time (xiaofeisuipin: 消费岁品, never 消费水平). Once the typing stops, the best
+    // sentences through fuzzy spellings are weighed by both models against the one that leads: each fuzzy syllable costs
+    // `fuzzy_slip` and the sum has to be better by a margin, so that letters typed right keep the first place. What led
+    // follows it. Public dialogue (tools/ime_lab/public_eval/fuzzy.py): DEVELOPMENT.md「开着模糊音的整句」.
+    if (!joint.winner && T9RefiningSentences() && kv_opts && kv_opts->user_fuzzy && !kv_opts->model.empty() &&
+        T9UsesKvScorer(kv_opts->model)) {
+      const an<Sentence> lead = near_choice && near_score > chosen_score ? near_choice : chosen;
+      struct Reading {
+        an<Sentence> sentence;
+        double engine, cost;
+      };
+      vector<Reading> readings;
+      // What the fuzzy syllables of a sentence cost it.
+      const auto pays = [&](const an<Sentence>& s) {
+        constexpr double kParticle = 8.0;  // TypedByHeart
+        vector<double> cost(s->code().size(), kv_opts->fuzzy_slip);
+        const string& text = s->text();
+        if (text.size() == 3 * cost.size())
+          for (size_t i = 0; i < cost.size(); ++i)
+            if (cyime::TypedByHeart(text.substr(3 * i, 3))) cost[i] = std::max(cost[i], kParticle);
+        return FuzzyCost(q.syllables, s->code(), cost, s->start() - q.start, s->end() - q.start);
+      };
+      double lead_score = lead_engine;
+      if (kv_reads(lead, false) && std::isfinite(lead_engine)) {
+        if (lead->fuzzy_spelling())
+          if (const double paid = pays(lead); std::isfinite(paid)) lead_score -= paid;
+        std::set<string> seen{lead->text()};
+        const auto add = [&](const an<Sentence>& s, double engine) {
+          if (s->end() != lead->end() || !kv_reads(s, true) || !std::isfinite(engine) || seen.count(s->text())) return;
+          const double paid = pays(s);
+          if (!(paid > 0) || !std::isfinite(paid)) return;
+          seen.insert(s->text());
+          readings.push_back({s, engine, paid});
+        };
+        for (const auto& s : pool)
+          if (s->fuzzy_spelling()) add(s, total(*s));
+        if (built && built_fuzzy)
+          for (size_t i = 0; i < built->size() && i < built_fuzzy->size(); ++i)
+            if ((*built_fuzzy)[i] > 0)
+              add((*built)[i], total(*(*built)[i]) + built_rime_weight * ((*built)[i]->weight() - chosen->weight()));
+      }
+      std::stable_sort(readings.begin(), readings.end(),
+                       [](const Reading& a, const Reading& b) { return a.engine - a.cost > b.engine - b.cost; });
+      constexpr size_t kRead = 12;
+      if (readings.size() > kRead) readings.resize(kRead);
+      if (!readings.empty()) {
+        vector<string> texts{lead->text()};
+        for (const auto& reading : readings) texts.push_back(reading.sentence->text());
+        vector<double> neural;
+        if (T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
+            neural.size() == texts.size() && std::isfinite(neural[0])) {
+          T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
+#if defined(CYIME_T9_WORK_COUNTERS)
+          T9DumpSentence(q.input, 200, lead_engine, 0.0, neural[0], *lead);
+          for (size_t j = 0; j < readings.size(); ++j)
+            T9DumpSentence(q.input, 201 + j, readings[j].engine, readings[j].cost, neural[j + 1], *readings[j].sentence);
+#endif
+          double best_gain = kv_opts->fuzzy_margin * kv_opts->weight, winner_score = 0;
+          for (size_t j = 0; j < readings.size(); ++j) {
+            if (!std::isfinite(neural[j + 1])) continue;
+            const double gain =
+                readings[j].engine - readings[j].cost - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
+            if (gain > best_gain && T9KeepsLearnedNames(*lead, *readings[j].sentence, ngram)) {
+              best_gain = gain;
+              joint.winner = readings[j].sentence;
+              winner_score = readings[j].engine - readings[j].cost;
+            }
+          }
+          // The rules below may still put a corrected sentence first, weighed against the typed one alone.
+          if (joint.winner)
+            for (const auto& s : *sentences) {
+              if (!corrected(s)) continue;
+              const string marks = s->correction_marks();
+              const double slips = static_cast<double>(std::max<std::ptrdiff_t>(1, std::count(marks.begin(), marks.end(), '=')));
+              if (total(*s) - slip_margin * slips > winner_score) joint.behind.insert(s->text());
+            }
         }
       }
     }

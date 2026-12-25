@@ -342,7 +342,7 @@ val prepareChineseDictionaries by tasks.registering {
         // 每个见. Raise the existing rime-ice entries here; missing ones are added to cyime_terms below.
         // The user's must-pass words (app/data/cyime_user_fixes.tsv) use the same floor, one code each.
         val domainFloors = (restoredWords.readLines() + domainTerms.readLines() + userFixes.readLines() + newWords.readLines() + spokenPhrases.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }
-            .map { it.split('\t') }.associate { (it[0] + "\t" + it[1]) to it[2].toInt() }.toMutableMap()
+            .map { it.split('\t') }.groupingBy { it[0] + "\t" + it[1] }.fold(0) { most, row -> maxOf(most, row[2].toInt()) }.toMutableMap() // in two lists: the larger (飞书 1470 of user_fixes, 734 of new_words)
         chatFloor.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
             val (text, code, weight) = line.split('\t')
             domainFloors.merge(text + "\t" + code, weight.toInt(), ::maxOf)
@@ -937,6 +937,11 @@ val prepareChineseDictionaries by tasks.registering {
             // every syllable. 2026-11-17 cloud engine, 6457 real SMS clauses nobody trained on, typed by the finger
             // model: clauses with one swap 19.2% -> 43.6% first choice; alone on 2000 clauses 39 fixed, none broken.
             "  cyime_transposition_anywhere: true\n" +
+            // After a pause a sentence is also read with one letter left out, one too many or two in the wrong order, by both
+            // models (T9DecodeJoint search_edits, 2026-12-25), each at the price of a tap this far off (ln). 4.6 finds more
+            // (1302 of 2399 with a letter left out, against 1121; 449 without) and takes more from sentences with one key
+            // pressed for the next (1847 without, 1778 at 4.6, 1822 now): tools/ime_lab/touch_sim/README.md.
+            "  cyime_pause_edit_cost: 6.6\n" +
             // One letter typed too many inside a syllable (zhonng → 中, shhi → 是), only as an extra key press
             // (same key twice or a neighbour); same 20x gate, never first (docs/development/typo-correction-20261021.md).
             "  cyime_extra_letter_correction: true\n" +
@@ -1090,12 +1095,17 @@ val prepareChineseDictionaries by tasks.registering {
             // 云端 3ec5d6b + v10d：tune 每 3 句取 1 句 2153 句首选 1668 → 1682（修好 14、改坏 0），hot 840 句 546 → 558（13/1）；
             // 4 / 8 / 16 句结果相同。reading_table 给拼句用（少见读音扣分，否则 kuai 会拼出「会」）。
             "  model_sentences: 16\n  model_sentences_on_pause: true\n  model_sentences_rime_weight: 0.15\n  reading_table: cyime_readings\n" +
+            // 2026-12-25 开了模糊音时，停一下词组模型也拼经过模糊音读法的句子（同 14 键，见 pinyin_14jian.schema.yaml）；
+            // 排不排第一由两个模型一起定（t9_sentence_rescore.cc 的 fuzzy_slip）。没开模糊音时结果不变。
+            "  model_sentences_fuzzy_penalty: 1\n" +
             // 2026-12-23 整句重排的份量 2.05 → 4、门槛 1.15 → 1.7：34 MB 重排成了默认以后更可信，可以多听它的。公开对话（CrossWOZ）
             // tune 半 21591 句离线定、final 半 10820 句真引擎复核：首选对 34 MB 9037 → 9103（错句少 3.7%，变对 208、变错 142，p=5e-4），
             // 17 MB 8838 → 8913（少 3.8%），前 5 也多；停顿等待不变。学习门禁公开那一半过（新装首选 530 → 529）。双拼同改（下面）。
             "  sentence_model: t9_rerank\n  sentence_weight: 4\n  sentence_margin: 1.7\n  sentence_min_syllables: 4\n  sentence_max_candidates: 24\n  sentence_use_context: true\n" +
                     // 2026-12-23 停一下时两个模型一起拼整句，见 t9_pinyin.schema.yaml 的 search_lines。
                     "  search_lines: 6\n  search_tried: 16\n  search_beside: 8\n" +
+            // 2026-12-25 一句里夹着简拼（ws 为什么、最后一个字只打声母），见 pinyin_14jian.schema.yaml 的 shorthand_word。
+            "  shorthand_word: 4\n  shorthand_tail: 4\n" +
             // 2026-12-14 停一下后整句再加句尾概率 ln P(</s> | 末两词)（t9/pause_eos_weight，见 T9ScriptOptions）：打字途中不加（句子可能
             // 还没完），停下时只像一句话开头的说法让位给在这里能结束的。typo-correction-1214 打对的长句：调参一半首选 +1/−0，
             // 留出一半 +3/−0（26 键）；每个键耗时不变（只在停顿那一次算）。
@@ -1149,11 +1159,16 @@ val prepareChineseDictionaries by tasks.registering {
             // model's - touch_joint_weight for each nat the points say against them - touch_joint_slip for each slip
             // (T9ScriptOptions). They lead by touch_joint_margin, or by touch_joint_read_margin where the letters read in
             // full as typed; correction_lead_bias is added to both. 2026-12-22, simulated touches in the cloud, not on a
-            // device: tools/ime_lab/touch_sim/README.md.
+            // device: tools/ime_lab/touch_sim/README.md. read_margin 21.7 -> 16 on 2026-12-25, with the search by both
+            // models: 2399 public sentences with one key pressed for the next 1831 -> 1859, 2399 typed right unchanged; at 12 one
+            // of those lost its place, at 8 four.
             "  touch_joint_weight: 3.0\n" +
             "  touch_joint_slip: 4.0\n" +
             "  touch_joint_margin: 5.7\n" +
-            "  touch_joint_read_margin: 21.7\n" +
+            "  touch_joint_read_margin: 16.0\n" +
+            // translator/cyime_pause_edit_cost: the better the letters read without it, the less it is believed.
+            "  pause_edit_reads: -15.0\n" +
+            "  pause_edit_doubt: 2.0\n" +
             // initials_choices: input typed as initials only (wmjs, xydj) kept the dictionary's order and made no sentence
             // when a dictionary word had those initials. With a count above 0 the leading whole words and the sentences
             // made of words are ordered by the same score as full input (word model + rescore_rime_weight of Rime's
@@ -1399,6 +1414,9 @@ val prepareChineseDictionaries by tasks.registering {
         // without the model nothing changes. Per key (cloud, rough): median 0.58 -> 0.68 ms, p90 1.03 -> 1.15.
         doublePinyin.writeText(taiwanForms(doublePinyin.readText()).replace("\ntranslator:\n",
             "\ntranslator:\n  enable_correction: true\n  cyime_neighbor_correction: true\n" +
+            // 2026-12-25 落点只在停一下、八下以上时用（打字途中用会让认错键的常用词往后退，touch_sim/README.md），和打反的一起
+            // 由两个模型找，同全拼（上面 26 键 cyime_pause_edit_cost）。
+            "  cyime_touch_on_pause_only: true\n  cyime_pause_edit_cost: 5.0\n" +
             "  sentence_char_homophones: 4\n  sentence_position_penalty: -2.0\n" +
             "  sentence_position_final_only: [${particles.joinToString(", ")}]\n" +
             "  sentence_position_initial_only: [把, 被]\n" +
@@ -1433,6 +1451,9 @@ val prepareChineseDictionaries by tasks.registering {
                     // 2026-12-04 停顿后让词组模型自己再拼句，同全拼（上面 26 键 t9 段）；拼句设置值同 26 键。云端 3ec5d6b + v10d：
                     // tune 双拼 2153 句首选 1666 → 1680（修好 14、改坏 0）。每个键的候选和耗时不变。
                     "  model_sentences: 16\n  model_sentences_on_pause: true\n  model_sentences_rime_weight: 0.15\n" +
+                    // 2026-12-25 开了模糊音时，停一下词组模型也拼经过模糊音读法的句子（同 14 键，见 pinyin_14jian.schema.yaml）；
+                    // 排不排第一由两个模型一起定（t9_sentence_rescore.cc 的 fuzzy_slip）。没开模糊音时结果不变。
+                    "  model_sentences_fuzzy_penalty: 1\n" +
                     // 2026-12-23 份量 4、门槛 1.7，同全拼（上面 26 键 t9 段）：小鹤 final 半 10820 句首选对 34 MB 9042 → 9108，17 MB 8843 → 8920。
                     "  sentence_model: t9_rerank\n  sentence_weight: 4\n  sentence_margin: 1.7\n  sentence_min_syllables: 4\n  sentence_max_candidates: 24\n  sentence_use_context: true\n" +
                     // 2026-12-23 停一下时两个模型一起拼整句，见 t9_pinyin.schema.yaml 的 search_lines。
@@ -1452,7 +1473,12 @@ val prepareChineseDictionaries by tasks.registering {
                     // +7（11/4）；空输入框 2153 句 +9（10/1）；上文无关 1146 句 −5（1/6）。其他双拼方案由这份生成，同用此值。
                     "  context_weight: 0.5\n" +
                     // 2026-12-22 单打一个词时按前文重挑首选，同全拼。
-                    "  word_choice_weight: 0.75\n  word_choice_margin: 0.5\n"
+                    "  word_choice_weight: 0.75\n  word_choice_margin: 0.5\n" +
+                    // 2026-12-25 按偏、打反的整句停一下由两个模型找，同全拼（上面 26 键 t9 段 touch_joint_*、pause_edit_*）。双拼按错一个键
+                    // 多半还是一个读得通的音节，照键读的要让得更难：打对的 9596 句，多赢 22 才换变错 11 句，28 变错 2 句；按错一个键的 2399 句
+                    // 首选对 328 → 1202、1049（Sentence Eval 51773316653，云端模拟落点，没有真机）。
+                    "  touch_joint_weight: 3.0\n  touch_joint_slip: 4.0\n  touch_joint_margin: 8.0\n  touch_joint_read_margin: 28.0\n" +
+                    "  pause_edit_reads: -15.0\n  pause_edit_doubt: 2.0\n"
             })
         // Double pinyin after a pause (2026-11-16): one key left out, a key pressed twice, two keys swapped. A helper
         // prism spells every two-key code those ways as well; it is read only after a pause, and candidate_policy.cc

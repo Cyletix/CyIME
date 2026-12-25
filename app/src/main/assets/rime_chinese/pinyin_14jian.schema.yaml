@@ -200,6 +200,12 @@ translator:
   # 第一二排上下相邻（第三排和第二排错开，不算）。「邻键纠错」关着时 App 设 _cyime_merged_neighbor_off，不纠。
   enable_correction: true
   cyime_neighbor_correction: true
+  # 一个词最多纠两处；每个位置只留最像的 24 个纠过的词头（2026-12-25）。14 键几乎每个音节都有几种纠法，长句里按错一个键以后，
+  # 每键一半时间花在把它们全走一遍：云端 240 句按偏的，每键 95% 55 → 29 毫秒、最慢 145 → 79，首选逐句不变。
+  cyime_max_word_corrections: 2
+  cyime_corrected_prefixes: 24
+  # 停一下再试漏了一个键、多了一个键、两个键打反（2026-12-25），一处当成落点代价这么多（ln）。只影响整句。
+  cyime_pause_edit_cost: 5.6
   cyime_merged_key_neighbors: "Q:EA;E:QTD;T:EUG;U:TOJ;O:Ul;A:DQ;D:AGE;G:DJT;J:GlU;l:JO;Z:C;C:ZB;B:Cm;m:B"
   # 两个键打反（2026-12-14「纠错没有百度好」）：和 26 键一样打字途中当场纠，句中任何位置都查（不只词首）。
   # 以前 14 键只在停顿后、同一个音节里查打反，句子里打反几乎救不回来。打错字评测（typo-correction-1214，
@@ -268,11 +274,16 @@ t9:
   slip_correction_margin: 7.0
   # 停一下以后，把每个键按在哪里、想按的可能是旁边哪个键一起算：按偏几下的整句也拼出来，和照键读的那句比同一个分数
   # （词和词库 + 整句模型 − 落点说它有多不像 × weight − 每偏一下 slip）。照键读得通时要多赢 read_margin 才排第一，读不通时
-  # 多赢 margin。2026-12-22 云端模拟落点（没有真机）：200 句按偏的首选对 111 → 137，450 句全打对的不变。
-  touch_joint_weight: 3.0
+  # 多赢 margin。2026-12-25 两个模型一起找这些读法以后重新量的（3 / 8 / 24 → 2 / 4 / 12；云端模拟落点，没有真机）：公开对话
+  # 按偏的 2399 句首选对 1655 → 1703，按错一个键的 2399 句 1132 → 1402，全打对的 14394 句变错 4 句。再松一点（2 / 4 / 10）
+  # 变错 7 句；3 / 3 / 5 只变错 3 句，可按错一个键的只到 1269。
+  touch_joint_weight: 2.0
   touch_joint_slip: 4.0
-  touch_joint_margin: 8.0
-  touch_joint_read_margin: 24.0
+  touch_joint_margin: 4.0
+  touch_joint_read_margin: 12.0
+  # 停一下再试漏了一个键、多了一个键、两个键打反（translator/cyime_pause_edit_cost），同九键，见 t9_pinyin.schema.yaml。
+  pause_edit_reads: -15.0
+  pause_edit_doubt: 3.0
   slip_whole_words: true
   sentence_rescore: true
   ngram_model: t9_ngram
@@ -314,6 +325,13 @@ t9:
   search_lines: 6
   search_tried: 16
   search_beside: 8
+  # shorthand_*（2026-12-25）：一句里夹着简拼（ws 为什么、最后一个字只打声母），停一下另拼一遍留着首字母读法的句子，和按键拼全的一起
+  # 挑。以前首字母的键凑巧读得成拼全的音节（QA 是 wa，也是 其实 的 q s），首字母的读法就整个剪掉。每个打首字母的词扣
+  # shorthand_word、最后一个字只打声母扣 shorthand_tail（ln 分），那几个键也读得成拼全的音节时再扣 shorthand_rival。
+  # shorthand_word 不写 = 不拼。数字见 DEVELOPMENT.md「一句里夹着简拼」。
+  shorthand_word: 4
+  shorthand_tail: 4
+  shorthand_rival: 4
   # 2026-12-22 单打一个词时按前文重挑首选（同九键，见 t9_pinyin.schema.yaml）。公开对话 3000 个词：首选对 87.8% → 93.9%。
   word_choice_weight: 0.75
   word_choice_margin: 0.5

@@ -54,6 +54,10 @@ struct T9ScriptOptions {
   // t9/tail_completion_weight (ln units, 0 = off): words ending in a syllable the last typed digits only begin.
   double t9_tail_completion_weight_ = 0;
   size_t t9_whole_input_phrases_ = 0;
+  // t9/shorthand_word, t9/shorthand_tail (ln units; word < 0: off): T9ShorthandSentences.
+  double t9_shorthand_word_ = -1, t9_shorthand_tail_ = 3;
+  // t9/shorthand_rival: what a word by its initials pays besides where its keys are also a syllable typed in full.
+  double t9_shorthand_rival_ = 0;
   bool t9_prefer_user_entries_ = false;
   double t9_correction_penalty_ = -4.605170185988091;  // log(0.01): Rime's corrected-syllable credibility
   // t9/fuzzy_initial_penalty (ln units, 0 = off): what a word pays in the nine-key sentence for each key read as the
@@ -140,6 +144,12 @@ struct T9ScriptOptions {
   double t9_touch_joint_slip_ = 4.0;
   double t9_touch_joint_margin_ = 5.7;
   double t9_touch_joint_read_margin_ = 21.7;
+  // t9/touch_joint_without_points: also with a keyboard that tells no points (a physical one): every neighbour of a key
+  // then costs ln 100.
+  bool t9_touch_joint_without_points_ = false;
+  // translator/cyime_user_fuzzy: the user turned 模糊音 on (SpellingPatches.kt writes it). The fuzz/ rules of the schemas
+  // themselves (14 keys: ou left out as o) make the same kind of spelling, and what is said of 模糊音 is not meant for them.
+  bool t9_user_fuzzy_ = false;
   // t9/search_lines (after a pause; 0 = off): the word model and the sentence model look for the sentence together, from
   // the first key to the last, this many beginnings kept at every place, out of t9/search_tried that the word model
   // offers there. Without it the sentence model only chooses among sentences the word model finished alone: a sentence
@@ -201,6 +211,7 @@ struct T9ScriptOptions {
   double t9_final_g_word_margin_ = 0;
   bool t9_ngram_merge_segmentations_ = false;
   string t9_left_context_;
+  string t9_rail_choice_;  // readings chosen on the nine-key rail, qing'bang (t9_rail_choice.h)
   // t9/context_weight: share of the committed text's say in T9RescoreSentences (letter layouts; 0 = off).
   double t9_context_weight_ = 0;
   string t9_neighbors_;
@@ -212,6 +223,23 @@ struct T9ScriptOptions {
   double t9_border_slip_margin_ = 8.0;
   // t9/border_slip_ahead: the same where the decoder's own scores already put the corrected sentence first.
   double t9_border_slip_ahead_ = 0.0;
+  // translator/cyime_touch_border_on_pause (nine keys, 2026-12-25): where the keys rest, every tap that says another key
+  // was not out of the question is read as that key too, several in a sentence, and the word model and the sentence
+  // model look for the sentence through them together (T9DecodeJoint). Such taps, as t9_border_taps_:
+  vector<std::pair<size_t, string>> t9_pause_taps_;
+  // What a word read through slips pays there: t9/pause_slip_charge + t9/pause_slip_weight for each nat the taps say
+  // against it (ln units of the two models' sum, which is why a nat of the finger's counts more than one). The sentence
+  // leads when it is better than the one the keys spell by t9/pause_slip_margin, or by t9/pause_slip_cut_margin where
+  // they spell none in full.
+  double t9_pause_slip_charge_ = 5.5;
+  double t9_pause_slip_weight_ = 3.0;
+  double t9_pause_slip_margin_ = 6.0;
+  double t9_pause_slip_cut_margin_ = 2.0;
+  // A sentence with a key left out, one too many or two in the wrong order (translator/cyime_pause_edit_cost) pays
+  // t9/pause_edit_doubt more for each unit (ln, a syllable) by which the best one without reads better than
+  // t9/pause_edit_reads.
+  double t9_pause_edit_reads_ = -14.0;
+  double t9_pause_edit_doubt_ = 1.0;
   size_t t9_more_sentences_min_keys_ = 0;
   bool t9_cache_with_correction_ = false;
   std::shared_ptr<CylmModel> t9_cylm_;

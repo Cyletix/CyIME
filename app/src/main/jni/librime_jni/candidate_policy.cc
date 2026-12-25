@@ -2,6 +2,7 @@
 #include "candidate_pins.h"
 #include "basic_particle_choices.h"
 #include "mixed_input.h"
+#include "fuzzy_rank.h"
 #include "mixed_word_rank.h"
 #include <algorithm>
 #include <cctype>
@@ -46,6 +47,7 @@
 #include <t9_sentence_scorer.h>
 #include <text_before.h>
 #include "../cyime_rime/t9_unlisted.h"
+#include "../cyime_rime/rest_of_keys.h"
 
 namespace cyime {
 namespace {
@@ -423,6 +425,7 @@ struct PhraseContext {
   bool learned = false;
   // translator/cyime_fuzzy_lead_margin (14 keys, ln units; 0 = off): see FuzzyLeads.
   double fuzzy_lead_margin = 0;
+  bool user_fuzzy = false;  // translator/cyime_user_fuzzy: 模糊音 is on, not only the schema's own fuzz/ rules (fuzzy_rank.h)
   // Explicit auxiliary filter (cyime_aux) or double-pinyin direct auxiliary table (cyime_aux_auto) is active.
   bool explicit_aux = false;
   bool auto_aux = false;
@@ -440,6 +443,10 @@ struct PhraseContext {
   double code_prior = 0;  // t9/learned_code_prior: what the words of some keys are worth in picks
   // Letters: the candidate that led when the typing stopped (RefineOmission, RefineWordChoice): see KeepSeen.
   an<Candidate> seen;
+  // rest_of_keys.h, by place in what is left of the input after `rest_start`; empty: the words for part of it stay longest
+  // first. A copy: a look-up made on the way (the pause prism) may note the same keys again.
+  std::vector<double> rest;
+  size_t rest_start = 0;
 };
 
 // 14 keys (2026-12-08, 「14 键本身就有这种重码，所以尽可能用权重去修」): a key covers two letters, so the keys typed
@@ -449,6 +456,19 @@ struct PhraseContext {
 // the two rules below that put the typed word first otherwise still apply. Corrections are not weighed here.
 static bool FuzzyLeads(const an<Phrase>& fuzzy, const an<Phrase>& typed, double margin) {
   return margin > 0 && fuzzy && typed && fuzzy->weight() - typed->weight() >= margin;
+}
+
+// Whether the word read through a fuzzy spelling (模糊音) stays before the one typed right (fuzzy_rank.h).
+static bool FuzzyFarLikelier(const an<Candidate>& fuzzy, const an<Candidate>& typed) {
+  const auto word = As<Phrase>(Candidate::GetGenuineCandidate(fuzzy));
+  const auto other = As<Phrase>(Candidate::GetGenuineCandidate(typed));
+  return word && other && !As<Sentence>(word) && word->type() != "completion" && word->is_exact_match() &&
+         cyime::FuzzyWordLeads(HanCharacters(word->text()).size(), word->weight(), Learned(fuzzy), other->weight(), Learned(typed));
+}
+
+// The word RefineWordChoice put first is one read through a fuzzy spelling: it was weighed against those typed right there.
+static bool ChosenFuzzy(const an<Candidate>& c, const PhraseContext& context) {
+  return context.user_fuzzy && !context.chosen.empty() && c->text() == context.chosen;
 }
 
 class PolicyTranslation : public Translation {
@@ -514,6 +534,8 @@ class PolicyTranslation : public Translation {
     }
     const auto best_ends = best_sentence ? SyllableEnds(best_sentence) : std::vector<size_t>();
     bool corrected_leads = numeric && Corrected(best_sentence);
+    // The other way round after a pause (t9/pause_slip_margin): the sentence read through a slip that comes second.
+    bool corrected_beside = numeric && !corrected_leads && T9RefiningSentences();
     // On short nine-key input (under t9/more_sentences_min_keys) a second sentence is only there when a dictionary word
     // took its place, and it is shown right behind that word (T9Path::displaced), however its syllables end.
     // With a reading chosen on the left rail the input holds letters too (ke'54).
@@ -547,6 +569,7 @@ class PolicyTranslation : public Translation {
           !SameLastWord(p, best_sentence) && !WholeWord(As<Sentence>(p), end_) &&
           !(behind_word && TypedInFull(p, end_))) {
         if (corrected_leads && p->end() == end_ && !Corrected(p)) corrected_leads = false;
+        else if (corrected_beside && p->end() == end_ && Corrected(p)) corrected_beside = false;
         else group = 2;
       }
       if (group == 1 && !whole_ends.empty()) {
@@ -626,6 +649,8 @@ class PolicyTranslation : public Translation {
     // with n/l on, ne gave 了 before 呢 and neng 冷 before 能, the frequent fuzzy word winning by weight). The best
     // such word moves up to the first fuzzy word's place; the fuzzy words keep their order after it. Sentences
     // stay where they are, and nine-key digits keep their own order.
+    // Not with auxiliary codes, whose words are weighed up for matching them.
+    const bool weigh_fuzzy = context.user_fuzzy && !context.explicit_aux && !context.auto_aux;
     if (!numeric) {
       auto whole_word = [&](const an<Candidate>& c) -> an<Phrase> {
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
@@ -637,8 +662,18 @@ class PolicyTranslation : public Translation {
           const auto p = whole_word(c);
           return p && !p->fuzzy_spelling();
         });
-        if (typed != head_.end() && !FuzzyLeads(whole_word(*first), whole_word(*typed), context.fuzzy_lead_margin))
+        if (typed != head_.end() && !FuzzyLeads(whole_word(*first), whole_word(*typed), context.fuzzy_lead_margin) &&
+            !(weigh_fuzzy && FuzzyFarLikelier(*first, *typed)) && !ChosenFuzzy(*first, context))
           std::rotate(first, typed, typed + 1);
+      }
+      // Nor does a piece put together from the typed letters (粗去, 桑班) stand before a dictionary word far likelier.
+      const auto lead = !weigh_fuzzy || head_.empty() || head_.front()->text() == context.chosen ? nullptr : As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
+      if (lead && lead->end() == end_ && lead->components().size() > 1 && !lead->fuzzy_spelling()) {
+        const auto word = std::find_if(head_.begin() + 1, head_.end(), [&](const auto& c) { return whole_word(c) != nullptr; });
+        const auto of = word == head_.end() ? nullptr : whole_word(*word);
+        if (of && of->fuzzy_spelling() && of->type() != "completion" && of->is_exact_match() &&
+            cyime::FuzzyWordLeadsPiece(HanCharacters(of->text()).size(), of->text(), of->weight(), lead->weight()))
+          std::rotate(head_.begin(), word, word + 1);
       }
     }
     // A whole English word should not lose to guessed Chinese abbreviations.
@@ -914,8 +949,10 @@ class PolicyTranslation : public Translation {
                  p->type() != "completion" && !Corrected(p) && !p->fuzzy_spelling();
         });
         if (exact != head_.end() &&
-            (Corrected(top) || !FuzzyLeads(top, As<Phrase>(Candidate::GetGenuineCandidate(*exact)),
-                                           context.fuzzy_lead_margin)))
+            (Corrected(top) || (!FuzzyLeads(top, As<Phrase>(Candidate::GetGenuineCandidate(*exact)),
+                                            context.fuzzy_lead_margin) &&
+                                !(weigh_fuzzy && FuzzyFarLikelier(head_.front(), *exact)) &&
+                                !ChosenFuzzy(head_.front(), context))))
           std::rotate(head_.begin(), exact, exact + 1);
       }
     }
@@ -1124,11 +1161,15 @@ class PolicyTranslation : public Translation {
           if (is_corrected(item)) return false;
           return item == *second || (!chosen && !HanCharacters(item->text()).empty());
         });
+        // A sentence put together with such a word in it is no word: the model weighed it (你告诉我一亿K金G点的电话吧 stood
+        // before 你告诉我一下景点的电话吧, one key pressed for the next, 2026-12-25).
+        const bool typed_sentence = typed != head_.end() && As<Sentence>(Candidate::GetGenuineCandidate(*typed));
         if (typed != head_.end() && (*typed)->start() == 0 && (*typed)->end() == end_ &&
-            (!chosen || HanCharacters((*typed)->text()).empty()))
+            (!chosen || (HanCharacters((*typed)->text()).empty() && !typed_sentence)))
           std::rotate(head_.begin(), typed, typed + 1);
       }
     }
+    if (!context.rest.empty()) OrderPieces(context.rest, context.rest_start);
     K14EnglishNotFirst();
     KeepSeen(context.seen);
     if (particles) particles->Promote(input, particle_start, head_, hidden, seen_, exact_lookup);
@@ -1426,6 +1467,32 @@ class PolicyTranslation : public Translation {
     }
     for (size_t i = 0; i < slots.size(); ++i) head_[slots[i]] = items[i].candidate;
   }
+  // Merged keys (nine keys, 14 keys): the words that read part of the input, by their own weight and how well the keys
+  // they leave behind read (rest_of_keys.h), not longest first. They are what is picked from when the sentence is not the
+  // one meant, and its first word stood behind dozens of longer ones that leave nonsense behind. Whatever reads all the
+  // keys keeps its place, and so do sentences, English and corrected words.
+  void OrderPieces(const std::vector<double>& rest, size_t start) {
+    if (head_.empty() || head_.front()->end() != end_ || rest.size() != end_ - start + 1) return;
+    constexpr size_t kRead = 160;  // 要 came 74th, 于 88th. Fewer than the pins look through (candidate_pins.cc, kScan).
+    while (head_.size() < kRead && !source_->exhausted()) {
+      auto cand = Prepare(source_->Peek());
+      source_->Next();
+      if (cand) head_.push_back(cand);
+    }
+    struct Piece { an<Candidate> candidate; double score; };
+    std::vector<size_t> slots;
+    std::vector<Piece> pieces;
+    for (size_t i = 0; i < head_.size(); ++i) {
+      const auto p = As<Phrase>(Candidate::GetGenuineCandidate(head_[i]));
+      if (!p || As<Sentence>(p) || p->start() != start || p->end() >= end_ || p->end() <= start || p->type() == "completion" ||
+          Corrected(p) || HanCharacters(p->text()).empty() || HasLatin(p->text())) continue;
+      slots.push_back(i);
+      pieces.push_back({head_[i], cyime::PieceScore(p->weight(), HanCharacters(p->text()).size(), rest[p->end() - start])});
+    }
+    std::stable_sort(pieces.begin(), pieces.end(), [](const Piece& a, const Piece& b) { return a.score > b.score; });
+    for (size_t i = 0; i < slots.size(); ++i) head_[slots[i]] = pieces[i].candidate;
+    KeepFixedOrder();
+  }
   // Pairs the user ranks for himself, whatever was learned (2026-10-31): the plain 那个 comes
   // before the question 哪个 on the same span, even after picking 哪个 more often. Only the
   // first word moves, to just before the second; nothing else changes place.
@@ -1650,6 +1717,8 @@ class CandidatePolicy : public Filter {
     engine_->schema()->config()->GetDouble("t9/word_choice_margin", &word_margin_);
     engine_->schema()->config()->GetDouble("t9/sentence_weight", &line_weight_);
     engine_->schema()->config()->GetDouble("t9/learned_code_prior", &code_prior_);
+    engine_->schema()->config()->GetBool("t9/pieces_by_rest", &pieces_by_rest_);
+    cyime::RestOfKeysNotes::Shared().Open(pieces_by_rest_);
     if (engine_->schema()->config()->GetString("cyime_edit_schema", &edit_id_) || !omission_id_.empty() ||
         pause_sentences_ || !word_model_.empty())
       spelling_policies[engine_->context()] = this;
@@ -1658,12 +1727,14 @@ class CandidatePolicy : public Filter {
     if (engine_->schema()->config()->GetString("t9/alone_table", &alone) && !alone.empty())
       alone_ = LoadAlone(Service::instance().deployer().shared_data_dir / (alone + ".txt"));
     engine_->schema()->config()->GetDouble("translator/cyime_fuzzy_lead_margin", &fuzzy_lead_margin_);
+    engine_->schema()->config()->GetBool("translator/cyime_user_fuzzy", &user_fuzzy_);
     // cyime_pause_correction (double pinyin, two keys a syllable): the pause prism (cyime_omission_schema) reads one
     // key left out, pressed twice or swapped with its neighbour. margin is the word-model gate (ln units): such a
     // reading is offered only when its text is that much more likely than the first candidate's. max_keys is the
     // longest input looked up (the lookup grows with length). The keyboard's 漏键, 多键, 顺序 switches reach it as
     // session options, see PauseKinds.
     pause_gate_ = engine_->schema()->config()->GetDouble("cyime_pause_correction/margin", &pause_margin_);
+    engine_->schema()->config()->GetBool("t9/joint_decoder", &nine_keys_);
     engine_->schema()->config()->GetInt("cyime_pause_correction/max_keys", &pause_max_keys_);
     // letters (14 keys): one key a letter, so the slip kind is read from the letters of the reading's syllables.
     engine_->schema()->config()->GetBool("cyime_pause_correction/letters", &pause_letters_);
@@ -1751,7 +1822,10 @@ class CandidatePolicy : public Filter {
     const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
     const auto& parts = engine_->context()->composition();
     // The look-ups of slips read the whole input, not what is left of it after a pick, and nothing but letters.
-    const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input);
+    // Nor for a key that came meanwhile: they take about 100 ms on a computer with 14 keys (2026-12-25), and stop for nothing
+    // once begun.
+    const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input) &&
+                      !rime::T9KeyWaitsForRefinement();
     auto* edits = !explicit_aux && idle && !numeric && !engine_->context()->get_property("cyime_neighbors").empty() ?
         Edits() : nullptr;
     const auto& comp = engine_->context()->composition();
@@ -1842,6 +1916,7 @@ class CandidatePolicy : public Filter {
         return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, nullptr, nullptr);
       };
     context.fuzzy_lead_margin = fuzzy_lead_margin_;
+    context.user_fuzzy = user_fuzzy_;
     context.code_prior = code_prior_;
     if (alone_ && whole && numeric && !explicit_aux) {
       const auto row = alone_->find(input);
@@ -1857,6 +1932,11 @@ class CandidatePolicy : public Filter {
         seen_.first->start() == comp.back().start && seen_.left == TextBefore(engine_->context()) &&
         !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema()))
       context.seen = seen_.first;
+    if (at_end && pieces_by_rest_ && !explicit_aux && !auto_aux && comp.back().start < input.size() &&
+        !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema())) {
+      context.rest_start = comp.back().start;
+      if (const auto* rest = cyime::RestOfKeysNotes::Shared().Find(input.substr(context.rest_start))) context.rest = *rest;
+    }
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
     context.reading_chosen = cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
@@ -1871,6 +1951,10 @@ class CandidatePolicy : public Filter {
                                   // 中英混输 off: only English and mixed words common in Chinese text (UncommonEnglish).
                                   !english_weights.empty() && !engine_->context()->get_option("cyime_mixed_input"),
                                   context, exact_lookup);
+  }
+  // Nine keys, also with syllables chosen on the left rail, which stand in the input as letters (qing'426789).
+  bool NineKeys(const string& input) const {
+    return nine_keys_ || input.find_first_not_of("23456789' ") == string::npos;
   }
   static bool WordsAfterMark() {
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -1996,7 +2080,7 @@ class CandidatePolicy : public Filter {
     };
     double ahead = value(text) - value(first->text());
     vector<double> scores;
-    const bool numeric = engine_->context()->input().find_first_not_of("23456789' ") == string::npos;
+    const bool numeric = NineKeys(engine_->context()->input());
     const string read = numeric && cyime::GoesOnAfterHan(before) ? cyime::HanRightBefore(before) : before;
     if (!T9SentenceModelLoaded(word_model_) ||
         !T9ScoreSentencesSync(word_model_, read, {first->text(), text}, &scores, 1) ||
@@ -2066,7 +2150,7 @@ class CandidatePolicy : public Filter {
       if (!((ch >= 0x3400 && ch <= 0x4dbf) || (ch >= 0x4e00 && ch <= 0x9fff) || ch == 0x3007)) break;
       run = at;
     }
-    const bool numeric = context->input().find_first_not_of("23456789' ") == string::npos;
+    const bool numeric = NineKeys(context->input());
     const bool after_mark = run == left.end();
     const bool after_message = after_mark && !at_start && left.back() == kPreviousMessageEnd;
     choice->open = after_mark;
@@ -2122,7 +2206,8 @@ class CandidatePolicy : public Filter {
       const size_t count = p && p->start() == start && p->end() == end ? HanCharacters(p->text()).size() : 0;
       const bool fits = count > 0 && count <= kCharacters && p->code().size() == count &&
           (p->type() == "phrase" || p->type() == "user_phrase" || p->type() == "sentence") && !Corrected(p) &&
-          (sentence ? SpellingCoverage(p) >= 1.0 : p->is_exact_match() && p->spelt_in_full() && !p->fuzzy_spelling()) &&
+          (p->fuzzy_spelling() && user_fuzzy_ ? !numeric && (sentence || p->is_exact_match())
+                               : sentence ? SpellingCoverage(p) >= 1.0 : p->is_exact_match() && p->spelt_in_full() && !p->fuzzy_spelling()) &&
           (numeric || !characters || count == characters);
       if (!fits) {
         // The first is no such word (a date, an English word, a correction): it stays.
@@ -2174,8 +2259,9 @@ class CandidatePolicy : public Filter {
       lines.push_back(sentence != nullptr);
       made.push_back(sentence && sentence->components().size() > 1);
       by_place_too = !(after_mark && (numeric || characters < 3 || !PiecesAtStart()));
-      values.push_back(by_place_too ? common + here - anywhere : common);
-      alone.push_back(common);
+      const double fuzzy = p->fuzzy_spelling() && user_fuzzy_ ? cyime::FuzzyWordCost(p->text(), Learned(c)) : 0.0;
+      values.push_back((by_place_too ? common + here - anywhere : common) - fuzzy);
+      alone.push_back(common - fuzzy);
       picks.push_back(!sentence ? p->entry().choices
           : sentence->components().size() == 1 ? sentence->components().front().choices
           : others && unlisted->choices.count(p->text()) ? unlisted->choices.at(p->text()) : 0.0);
@@ -2413,7 +2499,8 @@ class CandidatePolicy : public Filter {
     const auto* context = engine_->context();
     const size_t start = context->composition().back().start;
     constexpr size_t kMostKeys = 18;
-    if (!ReadsUnlisted() || word_model_.empty() || !edit_model_ || context->input().size() - start > kMostKeys ||
+    // (Nine keys make no such sentences, T9PieceSentences: with every syllable chosen on the rail the input is letters too.)
+    if (nine_keys_ || !ReadsUnlisted() || word_model_.empty() || !edit_model_ || context->input().size() - start > kMostKeys ||
         context->input().find_first_of("23456789", start) != string::npos ||
         !context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
         cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema()) || !T9SentenceModelLoaded(word_model_))
@@ -2461,6 +2548,7 @@ class CandidatePolicy : public Filter {
   double edit_margin_ = 0.0;
   // cyime_pause_correction/margin is set: a double pinyin scheme, whose pause readings are gated and sorted by kind.
   bool pause_gate_ = false;
+  bool nine_keys_ = false;  // t9/joint_decoder
   double pause_margin_ = 0.0;
   double pause_swap_margin_ = 0.0;
   double pause_word_margin_ = 0.0;
@@ -2468,11 +2556,13 @@ class CandidatePolicy : public Filter {
   int pause_max_keys_ = 0;
   bool pause_letters_ = false;
   bool pause_sentences_ = false;
+  bool pieces_by_rest_ = false;  // t9/pieces_by_rest: PolicyTranslation::OrderPieces
   bool merged_corrections_ = false;
   // How much more common than 2000 times (ln units, either sign) a corrected word must be to lead the word as typed.
   double correction_lead_bias_ = 0.0;
   // translator/cyime_fuzzy_lead_margin (PhraseContext::fuzzy_lead_margin).
   double fuzzy_lead_margin_ = 0.0;
+  bool user_fuzzy_ = false;
   BasicParticleChoices particles_;
   bool selected_tail_ = false;
   bool full_pinyin_ = false;
@@ -2492,7 +2582,11 @@ bool StoreHidden(const std::set<std::string>& next) {
 }
 }
 
+namespace { bool omission_gave_way = false; }
+bool TakeRefineOmissionGaveWay() { return std::exchange(omission_gave_way, false); }
+
 bool RefineOmission(rime::Context* context) {
+  omission_gave_way = false;
   // After a pick in letters the rest of the input has its sentences made and weighed like an input of its own
   // (behind the words picked, text_before.h). The look-ups of slips stay with an input nothing was picked from.
   const size_t rest = context ? RestStart(context->composition()) : kNoRest;
@@ -2542,7 +2636,7 @@ bool RefineOmission(rime::Context* context) {
   struct Scope {
     Scope(rime::Context* ctx, an<Candidate> digit_edit, bool sentences) : sentences(sentences) {
       omission_context = ctx; omission_inserted = false; completion_led = false; pending_digit_edit = std::move(digit_edit);
-      if (sentences) rime::T9SetRefiningSentences(true);
+      if (sentences) { rime::T9ForgetWanted(); rime::T9SetRefiningSentences(true); }
     }
     ~Scope() {
       omission_context = nullptr; pending_digit_edit.reset();
@@ -2554,6 +2648,11 @@ bool RefineOmission(rime::Context* context) {
   auto menu = context->composition().back().menu;
   if (!menu) return false;
   menu->Prepare(5);
+  if (sentences && rime::T9RefinementGaveWay()) {
+    omission_gave_way = true;
+    context->composition().back() = original;
+    return false;
+  }
   // Late filters (e.g. simplified/traditional conversion) run after CandidatePolicy.
   // Keep the menu the user saw if the refresh failed to add anything or displaced a protected choice.
   bool keep = omission_inserted;
