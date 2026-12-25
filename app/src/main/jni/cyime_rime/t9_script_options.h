@@ -54,6 +54,11 @@ struct T9ScriptOptions {
   // t9/tail_completion_weight (ln units, 0 = off): words ending in a syllable the last typed digits only begin.
   double t9_tail_completion_weight_ = 0;
   size_t t9_whole_input_phrases_ = 0;
+  // t9/shorthand_word, t9/shorthand_tail (ln units; word < 0: off): T9ShorthandSentences.
+  double t9_shorthand_word_ = -1, t9_shorthand_tail_ = 3;
+  // t9/shorthand_fluent (ln units for each key, 0: always look): none are looked for when the best sentence typed in full
+  // is likelier than this by the word model and the sentence model together.
+  double t9_shorthand_fluent_ = 0;
   bool t9_prefer_user_entries_ = false;
   double t9_correction_penalty_ = -4.605170185988091;  // log(0.01): Rime's corrected-syllable credibility
   // t9/fuzzy_initial_penalty (ln units, 0 = off): what a word pays in the nine-key sentence for each key read as the

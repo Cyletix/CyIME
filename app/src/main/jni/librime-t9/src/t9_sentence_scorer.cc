@@ -625,8 +625,10 @@ bool T9SentenceModelAvailable(const std::string& model) {
   }
 }
 
+static void T9CancelWanted();
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
                              const std::vector<std::string>& texts, std::vector<double>* scores) {
+  T9CancelWanted();
   requested = false;
   if (model.empty() || texts.empty()) { T9CancelSentenceScores(); return false; }
   const bool is_kv = T9UsesKvScorer(model);
@@ -970,7 +972,9 @@ bool T9SecondScores(const std::string& model, const std::string& left_context, c
   }
 }
 
-bool T9BeginSentenceSearch(const std::string& model, size_t keys) {
+bool T9BeginSentenceSearch(const std::string& model, size_t keys, bool further) {
+  // One more search in the same pause has what is left of its time, and no commit waits for it.
+  if (further && search_open) return T9SearchMayAdd() && (search_reached_end = true);
   if (!refining || KeyWaits() || (kTimed && awaited && ms_per_key * static_cast<double>(keys) > kCommitMs)) return false;
   try {
     std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
@@ -1016,6 +1020,11 @@ void T9SentenceSearchDone() {
   ms_per_key = ms_per_key > 0 ? 0.7 * ms_per_key + 0.3 * took : took;
 }
 
+bool T9SearchMayAdd() {
+  if (!refining || awaited || KeyWaits() || commits_waiting.load(std::memory_order_relaxed) != commits_before) return false;
+  return !kTimed || !search_open || 4 * MsSince(search_began) < 3 * kIdleMs;
+}
+
 bool T9SearchMayGoOn() {
   // The wider pass costs about three quarters of the first one again (host, 2026-12-25): begun later than half the time
   // there is, it would mostly be cut short, and the sentence the first one found would only show later.
@@ -1057,8 +1066,11 @@ bool T9SentenceModelLoaded(const std::string& model) {
 #endif
 }
 
-int T9SentenceRefinementState() { return !requested || !scorer ? 0 : scorer->State(); }
-void T9CancelSentenceScores() { requested = false; if (scorer) scorer->Cancel(); }
+namespace { bool wanted = false; }
+void T9WantRefinement() { wanted = true; }
+int T9SentenceRefinementState() { return wanted ? 2 : !requested || !scorer ? 0 : scorer->State(); }
+void T9CancelSentenceScores() { requested = wanted = false; if (scorer) scorer->Cancel(); }
+static void T9CancelWanted() { wanted = false; }
 bool T9RefiningSentences() { return refining; }
 void T9SetRefiningSentences(bool active) {
   refining = active;

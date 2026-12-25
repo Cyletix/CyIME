@@ -24,6 +24,17 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
 
 // Letters (t9_unlisted.h): after a pause, the sentences of two or three characters for the word choice, where a dictionary
 // word reads the keys and none were made; one it chose joins `sentences`. Called at the end of Evaluate.
+// Sentences with a word typed by its initials, or the last syllable by its initial (t9/shorthand_word, _tail), over a graph
+// that keeps every initial (Syllabifier::KeepInitials); `costs`: what each paid for it.
+void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
+                          Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences,
+                          vector<double>* costs);
+
+// Nine keys: puts the best of `made` (T9ShorthandSentences) first when the engine's score and the sentence model's together
+// are better than the first sentence's by t9/sentence_margin; that one follows it.
+void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, const deque<an<Sentence>>& made,
+                       deque<an<Sentence>>* sentences);
+
 void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
                       Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences);
 
@@ -33,6 +44,9 @@ void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*i
 struct T9Searched {
   vector<string> sentences;
   size_t beside = 8;
+  // Of the best sentence found: what both models say of it together, unweighted; 0: none found.
+  double fluent = 0;
+  map<string, double> weights;  // nine keys, after a pause: the engine's score of every sentence made (T9PreferShorthand)
 };
 const T9Searched& T9SearchedSentences();
 

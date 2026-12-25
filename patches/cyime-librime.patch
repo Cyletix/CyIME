@@ -16,7 +16,7 @@ index 5242f6d..b0660f1 100644
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
 diff --git a/src/rime/algo/syllabifier.cc b/src/rime/algo/syllabifier.cc
-index a575178..ad0be31 100644
+index a575178..b6ab33a 100644
 --- a/src/rime/algo/syllabifier.cc
 +++ b/src/rime/algo/syllabifier.cc
 @@ -6,6 +6,7 @@
@@ -296,7 +296,7 @@ index a575178..ad0be31 100644
 -      (std::max)(graph->vertices[farthest], kFuzzySpelling);
 +      (std::max)(graph->vertices[farthest],
 +          input.size() == 1 && ((input[0] >= '2' && input[0] <= '9') ||
-+                                (input[0] >= 'a' && input[0] <= 'z'))
++                                (input[0] >= 'a' && input[0] <= 'z')) || keep_initials_
 +              ? kAbbreviation : kFuzzySpelling);
 +  // CyIME: while the end is reached only through an initial, nothing here removed the initial readings of the
 +  // letters before it either. That is every key that starts a syllable (women m), and every key after a slip the
@@ -307,7 +307,7 @@ index a575178..ad0be31 100644
 +  // happens to spell a syllable is often initials (kad 可爱的, eq 而且, awm 爱我吗). Letters only; nine-key input
 +  // is unchanged.
 +  const int kSpelledInitialsWindow = 8;
-+  const bool spelled_stretches = input.size() > 1 && last_type >= kAbbreviation &&
++  const bool spelled_stretches = !keep_initials_ && input.size() > 1 && last_type >= kAbbreviation &&
 +      input.find_first_not_of("23456789' ") != std::string::npos;
 +  // spelled_until[i]: the farthest position, still connected to the end, that the letters read in full up to from
 +  // a position at or before i; -1 when there is none.
@@ -340,7 +340,7 @@ index a575178..ad0be31 100644
 +      spelled_until[i] = until;
 +    }
 +  }
-+  const bool t9_settled = last_type >= kAbbreviation && input.size() > kT9SettledMinDigits &&
++  const bool t9_settled = !keep_initials_ && last_type >= kAbbreviation && input.size() > kT9SettledMinDigits &&
 +      input.find_first_not_of("23456789' ") == std::string::npos;
 +  const vector<int> t9_settled_until = t9_settled ? T9SettledUntil(*graph, input, farthest) : vector<int>();
 +  // Letters from `from` to `to` lie inside such a stretch, its last kSpelledInitialsWindow letters aside.
@@ -640,7 +640,7 @@ index a575178..ad0be31 100644
    for (const auto& start : graph->edges) {
      auto& index(graph->indices[start.first]);
 diff --git a/src/rime/algo/syllabifier.h b/src/rime/algo/syllabifier.h
-index 1d7b77a..da08036 100644
+index 1d7b77a..1be444a 100644
 --- a/src/rime/algo/syllabifier.h
 +++ b/src/rime/algo/syllabifier.h
 @@ -9,6 +9,7 @@
@@ -681,15 +681,17 @@ index 1d7b77a..da08036 100644
  };
  
  // ── T9（九键）增量音节图缓存 ──
-@@ -85,6 +102,7 @@ class Syllabifier {
+@@ -85,6 +102,9 @@ class Syllabifier {
                                    SyllableGraph* graph,
                                    SyllableGraphCache* cache);
    RIME_DLL void EnableCorrection(Corrector* corrector);
 +  void PreserveFinalNe() { preserve_final_ne_ = true; }
++  // CyIME (t9/shorthand_*): keys that read in full keep their readings as initials too.
++  void KeepInitials() { keep_initials_ = true; }
  
   protected:
    bool TryExtendSyllableGraph(const string& input,
-@@ -97,11 +115,15 @@ class Syllabifier {
+@@ -97,11 +117,16 @@ class Syllabifier {
                                 size_t farthest,
                                 SyllableGraphCache* cache);
    void CheckOverlappedSpellings(SyllableGraph* graph, size_t start, size_t end);
@@ -702,6 +704,7 @@ index 1d7b77a..da08036 100644
    bool enable_completion_ = false;
    bool strict_spelling_ = false;
 +  bool preserve_final_ne_ = false;
++  bool keep_initials_ = false;
    Corrector* corrector_ = nullptr;
  };
  
@@ -4480,7 +4483,7 @@ index 459f31d..2999cd9 100644
  
  }  // namespace rime
 diff --git a/src/rime/gear/script_translator.cc b/src/rime/gear/script_translator.cc
-index 99e4511..29caeea 100644
+index 99e4511..80f8aed 100644
 --- a/src/rime/gear/script_translator.cc
 +++ b/src/rime/gear/script_translator.cc
 @@ -7,10 +7,15 @@
@@ -4618,7 +4621,7 @@ index 99e4511..29caeea 100644
    return false;
  }
  
-@@ -106,23 +159,42 @@ class ScriptSyllabifier : public PhraseSyllabifier {
+@@ -106,23 +159,47 @@ class ScriptSyllabifier : public PhraseSyllabifier {
    ScriptSyllabifier(ScriptTranslator* translator,
                      Corrector* corrector,
                      const string& input,
@@ -4646,6 +4649,11 @@ index 99e4511..29caeea 100644
 +  virtual bool UsesFuzzySpelling(const Phrase* phrase);
 +  virtual bool SpeltInFull(const Phrase* phrase);
    size_t BuildSyllableGraph(Prism& prism);
++  // t9/shorthand_word: the graph with every initial kept, no corrections.
++  size_t BuildInitialsGraph(Prism& prism) {
++    syllabifier_.KeepInitials();
++    return syllabifier_.BuildSyllableGraph(input_, prism, &syllable_graph_);
++  }
 +  bool pinyin_constrained() const { return pinyin_constrained_; }
    string GetPreeditString(const Phrase& cand) const;
    string GetOriginalSpelling(const Phrase& cand) const;
@@ -4663,7 +4671,7 @@ index 99e4511..29caeea 100644
  
    const SyllableGraph& syllable_graph() const { return syllable_graph_; }
    const string& input() const { return input_; }
-@@ -131,11 +203,16 @@ class ScriptSyllabifier : public PhraseSyllabifier {
+@@ -131,11 +208,16 @@ class ScriptSyllabifier : public PhraseSyllabifier {
    ScriptTranslator* translator_;
    string input_;
    size_t start_;
@@ -4681,7 +4689,7 @@ index 99e4511..29caeea 100644
   public:
    ScriptTranslation(ScriptTranslator* translator,
                      Corrector* corrector,
-@@ -144,29 +221,79 @@ class ScriptTranslation : public Translation {
+@@ -144,29 +226,82 @@ class ScriptTranslation : public Translation {
                      size_t start,
                      size_t end_of_input,
                      int max_sentences,
@@ -4694,6 +4702,7 @@ index 99e4511..29caeea 100644
          syllabifier_(
 -            New<ScriptSyllabifier>(translator, corrector, input, start)),
 +            New<ScriptSyllabifier>(translator, corrector, input, start, context, schema)),
++        shorthand_context_(context), shorthand_schema_(schema),
          enable_correction_(corrector),
          max_sentences_(max_sentences),
          sentence_cutoff_threshold_(sentence_cutoff_threshold) {
@@ -4744,6 +4753,8 @@ index 99e4511..29caeea 100644
 +            end_of_input_, enable_correction_, syllabifier_.get(), &T9IsCorrection};
 +  }
 +  // CyLM's best sentence takes the place of Rime's sentence (cyime_rime/t9_cylm_sentence.cc).
++  an<PhraseSyllabifier> MakeShorthand(Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* made,
++                                      vector<double>* costs);
 +  void ApplyCylmSentence(Dictionary* dict) {
 +    // Under 辅助码 conditions CyLM's sentence is not made with them; keep it only when it meets every condition.
 +    if (!t9_cylm_ || sentences_.empty()) return;
@@ -4764,7 +4775,7 @@ index 99e4511..29caeea 100644
    WordGraph PrepareForMakingSentence(Dictionary* dict,
                                       UserDictionary* user_dict);
    // 增量：只查新桶（end > old_interpreted）追加进缓存的 inc->graph，
-@@ -175,19 +302,84 @@ class ScriptTranslation : public Translation {
+@@ -175,19 +310,86 @@ class ScriptTranslation : public Translation {
    void EnrollIncrementalBuckets(Dictionary* dict,
                                  UserDictionary* user_dict,
                                  size_t old_interpreted);
@@ -4825,6 +4836,8 @@ index 99e4511..29caeea 100644
 +    return more > max_sentences_ && ShortInput() ? more : max_sentences_;
 +  }
    an<ScriptSyllabifier> syllabifier_;
++  Context* shorthand_context_ = nullptr;
++  Schema* shorthand_schema_ = nullptr;
  
    an<DictEntryCollector> phrase_;
    an<UserDictEntryCollector> user_phrase_;
@@ -4849,7 +4862,7 @@ index 99e4511..29caeea 100644
  
    an<Phrase> candidate_ = nullptr;
    size_t candidate_index_ = 0;
-@@ -210,6 +402,18 @@ class ScriptTranslation : public Translation {
+@@ -210,6 +412,18 @@ class ScriptTranslation : public Translation {
    bool enable_correction_;
  };
  
@@ -4868,7 +4881,7 @@ index 99e4511..29caeea 100644
  // ScriptTranslator implementation
  
  ScriptTranslator::ScriptTranslator(const Ticket& ticket)
-@@ -227,7 +431,39 @@ ScriptTranslator::ScriptTranslator(const Ticket& ticket)
+@@ -227,7 +441,39 @@ ScriptTranslator::ScriptTranslator(const Ticket& ticket)
                           &enable_word_completion_)) {
        enable_word_completion_ = enable_completion_;
      }
@@ -4908,7 +4921,7 @@ index 99e4511..29caeea 100644
      config->GetBool(name_space_ + "/incremental_compose",
                      &incremental_enabled_);
      poet_.reset(new Poet(language(), config));
-@@ -262,18 +498,579 @@ an<Translation> ScriptTranslator::Query(const string& input,
+@@ -262,18 +508,579 @@ an<Translation> ScriptTranslator::Query(const string& input,
    // the translator should survive translations it creates
    auto result = New<ScriptTranslation>(
        this, corrector_.get(), poet_.get(), input, segment.start, end_of_input,
@@ -5495,7 +5508,7 @@ index 99e4511..29caeea 100644
  int ScriptTranslator::core_word_length() const {
    if (max_word_length_ <= 0) {
      return core_word_length_;
-@@ -322,6 +1119,108 @@ bool ScriptTranslator::ConcatenatePhrases(CommitEntry& commit_entry,
+@@ -322,6 +1129,108 @@ bool ScriptTranslator::ConcatenatePhrases(CommitEntry& commit_entry,
    return true;
  }
  
@@ -5604,7 +5617,7 @@ index 99e4511..29caeea 100644
  bool ScriptTranslator::ProcessSegmentOnCommit(CommitEntry& commit_entry,
                                                const Segment& seg) {
    auto phrase =
-@@ -329,29 +1228,55 @@ bool ScriptTranslator::ProcessSegmentOnCommit(CommitEntry& commit_entry,
+@@ -329,29 +1238,55 @@ bool ScriptTranslator::ProcessSegmentOnCommit(CommitEntry& commit_entry,
    bool recognized = Language::intelligible(phrase, this);
    if (recognized) {
      queue_.push_back(phrase);
@@ -5660,7 +5673,7 @@ index 99e4511..29caeea 100644
    return result;
  }
  
-@@ -393,12 +1318,15 @@ Spans ScriptSyllabifier::Syllabify(const Phrase* phrase) {
+@@ -393,12 +1328,15 @@ Spans ScriptSyllabifier::Syllabify(const Phrase* phrase) {
    Spans result;
    vector<size_t> vertices;
    vertices.push_back(start_);
@@ -5677,7 +5690,7 @@ index 99e4511..29caeea 100644
      result.set_vertices(std::move(vertices));
    }
    return result;
-@@ -413,12 +1341,28 @@ size_t ScriptSyllabifier::BuildSyllableGraph(Prism& prism) {
+@@ -413,12 +1351,28 @@ size_t ScriptSyllabifier::BuildSyllableGraph(Prism& prism) {
      if (inc->enabled)
        cache = &inc->syllable_cache;
    }
@@ -5709,7 +5722,7 @@ index 99e4511..29caeea 100644
    vector<bool> path_attributes;
    path_attributes.reserve(8);
  
-@@ -435,7 +1379,15 @@ bool ScriptSyllabifier::IsCorrection(const Code& code,
+@@ -435,7 +1389,15 @@ bool ScriptSyllabifier::IsCorrection(const Code& code,
            if (end_iter != start_iter->second.end()) {
              auto prop_iter = end_iter->second.find(id);
              if (prop_iter != end_iter->second.end()) {
@@ -5726,7 +5739,7 @@ index 99e4511..29caeea 100644
                return;
              }
            }
-@@ -446,7 +1398,7 @@ bool ScriptSyllabifier::IsCorrection(const Code& code,
+@@ -446,7 +1408,7 @@ bool ScriptSyllabifier::IsCorrection(const Code& code,
        // pop
        [&](SyllabifyTask* task, size_t depth) { path_attributes.pop_back(); }};
  
@@ -5735,7 +5748,7 @@ index 99e4511..29caeea 100644
      for (bool is_correction : path_attributes) {
        if (is_correction)
          return true;
-@@ -455,6 +1407,197 @@ bool ScriptSyllabifier::IsCorrection(const Code& code,
+@@ -455,6 +1417,197 @@ bool ScriptSyllabifier::IsCorrection(const Code& code,
    return false;
  }
  
@@ -5933,7 +5946,7 @@ index 99e4511..29caeea 100644
  string ScriptSyllabifier::GetPreeditString(const Phrase& cand) const {
    const auto& delimiters = translator_->delimiters();
    std::stack<size_t> lengths;
-@@ -492,12 +1635,18 @@ string ScriptSyllabifier::GetOriginalSpelling(const Phrase& cand) const {
+@@ -492,12 +1645,33 @@ string ScriptSyllabifier::GetOriginalSpelling(const Phrase& cand) const {
  
  template <class Ptr, class Iter>
  static bool has_exact_match_phrase(Ptr ptr, Iter iter, size_t consumed) {
@@ -5950,10 +5963,25 @@ index 99e4511..29caeea 100644
 +  return one && one * times == text.size() && std::equal(text.begin() + one, text.end(), text.begin());
 +}
 +
++// CyIME (t9/shorthand_word): sentences with words typed by their initials, over a graph of its own that keeps them; the
++// syllabifier they were read with, null when none were looked for. Only after a pause.
++an<PhraseSyllabifier> ScriptTranslation::MakeShorthand(Dictionary* dict, UserDictionary* user_dict,
++                                                       deque<an<Sentence>>* made, vector<double>* costs) {
++  if (t9_shorthand_word_ < 0 || !t9_ngram_ || !T9RefiningSentences() || !translator_->scheme_translator() ||
++      syllabifier_->pinyin_constrained() || T9InitialsOnly(syllabifier_->input())) return nullptr;
++  auto initials = New<ScriptSyllabifier>(translator_, nullptr, syllabifier_->input(), start_, shorthand_context_, shorthand_schema_);
++  if (initials->BuildInitialsGraph(*dict->prism()) != syllabifier_->input().size()) return nullptr;
++  const an<PhraseSyllabifier> phrase_syllabifier = initials;
++  const T9ScriptQuery query{translator_, phrase_syllabifier, initials->input(), initials->syllable_graph(), start_,
++                            end_of_input_, false, initials.get(), &T9IsCorrection};
++  T9ShorthandSentences(query, *this, &IsT9NumericInput, dict, user_dict, made, costs);
++  return phrase_syllabifier;
++}
++
  bool ScriptTranslation::Evaluate(Dictionary* dict, UserDictionary* user_dict) {
    size_t consumed = syllabifier_->BuildSyllableGraph(*dict->prism());
    const auto& syllable_graph = syllabifier_->syllable_graph();
-@@ -508,7 +1657,8 @@ bool ScriptTranslation::Evaluate(Dictionary* dict, UserDictionary* user_dict) {
+@@ -508,7 +1682,8 @@ bool ScriptTranslation::Evaluate(Dictionary* dict, UserDictionary* user_dict) {
      T9IncTimer pos0_timer("stage-eval-pos0");
      phrase_ =
          dict->Lookup(syllable_graph, 0, &translator_->blacklist(),
@@ -5963,7 +5991,7 @@ index 99e4511..29caeea 100644
      if (user_dict) {
        const size_t kUnlimitedDepth = 0;
        const size_t kNumSyllablesToPredictWord = 4;
-@@ -520,24 +1670,182 @@ bool ScriptTranslation::Evaluate(Dictionary* dict, UserDictionary* user_dict) {
+@@ -520,24 +1695,188 @@ bool ScriptTranslation::Evaluate(Dictionary* dict, UserDictionary* user_dict) {
    if (!phrase_ && !user_phrase_)
      return false;
  
@@ -6066,7 +6094,7 @@ index 99e4511..29caeea 100644
 +      it = it->second.exhausted() ? phrase_->erase(it) : std::next(it);
 +    phrase_iter_ = phrase_->rbegin();
 +  }
-+
+ 
 +  // 辅助码 conditions: the joint decoder (and its cache) knows nothing of them; the script sentences below use the
 +  // filtered word graph (MakeAuxSentences).
 +  if (t9_joint_ && !aux_) {
@@ -6074,11 +6102,17 @@ index 99e4511..29caeea 100644
 +      // cyime_rime/t9_joint_decoder.cc
 +      const an<PhraseSyllabifier> phrase_syllabifier = syllabifier_;
 +      T9DecodeJoint(T9Query(phrase_syllabifier), *this, &IsT9NumericInput, dict, user_dict, &sentences_);
++      if (IsT9NumericInput(syllabifier_->input()) && !sentences_.empty()) {
++        deque<an<Sentence>> made;
++        vector<double> costs;
++        if (const auto initials = MakeShorthand(dict, user_dict, &made, &costs))
++          T9PreferShorthand(T9Query(phrase_syllabifier), *this, made, &sentences_);
++      }
 +    }
 +    ApplyCylmSentence(dict);
 +    return !CheckEmpty();
 +  }
- 
++
 +  // CyIME: a whole-input phrase read through the initial of a final merged 14-key key (ZGUAGABGA: 猪上树)
 +  // goes behind phrases of the typed syllables and does not stop sentence making (智商啊 stays first),
 +  // as a corrected one does.
@@ -6149,7 +6183,7 @@ index 99e4511..29caeea 100644
  
    bool has_at_least_two_syllables = syllable_graph.edges.size() >= 2;
    DLOG(INFO) << "consumed: " << consumed
-@@ -545,8 +1853,25 @@ bool ScriptTranslation::Evaluate(Dictionary* dict, UserDictionary* user_dict) {
+@@ -545,8 +1884,25 @@ bool ScriptTranslation::Evaluate(Dictionary* dict, UserDictionary* user_dict) {
               << ", has_reliable_user_phrase: " << has_reliable_user_phrase
               << ", has_at_least_two_syllables: " << has_at_least_two_syllables;
    // make sentences when there is no exact-matching phrase candidate
@@ -6177,7 +6211,7 @@ index 99e4511..29caeea 100644
      if (max_sentences_ > 1)
        sentences_ = MakeSentences(dict, user_dict);
      else if (max_sentences_) {
-@@ -558,9 +1883,463 @@ bool ScriptTranslation::Evaluate(Dictionary* dict, UserDictionary* user_dict) {
+@@ -558,9 +1914,497 @@ bool ScriptTranslation::Evaluate(Dictionary* dict, UserDictionary* user_dict) {
      }
    }
  
@@ -6422,6 +6456,40 @@ index 99e4511..29caeea 100644
 +      ++(near ? fuzzy_added : added);
 +    }
 +  }
++  vector<double> built_cost(model_built.size(), 0.0);
++  if (t9_model_sentences_ > 0 && t9_sentence_rescore_ && !initials_choice && !sentences_.empty() &&
++      sentences_.front()->end() == start_ + syllabifier_->input().size()) {
++    deque<an<Sentence>> made;
++    vector<double> costs;
++    if (const auto phrase_syllabifier = MakeShorthand(dict, user_dict, &made, &costs)) {
++      const string preceding = translator_->GetPrecedingText(start_);
++      for (size_t n = 0; n < made.size(); ++n) {
++        const auto same = [&](const auto& listed) { return listed->text() == made[n]->text(); };
++        if (std::any_of(sentences_.begin(), sentences_.end(), same) ||
++            std::any_of(model_built.begin(), model_built.end(), same)) continue;
++        const auto& words = made[n]->components();
++        const auto& lengths = made[n]->word_lengths();
++        auto sentence = New<Sentence>(translator_->language());
++        size_t stop = 0;
++        double weight = 0;
++        string context = preceding, learned_text = learned_before_;
++        for (size_t i = 0; i < words.size(); ++i) {
++          stop += lengths[i];
++          const DictEntry& word = words[i];
++          weight += poet_->WordWeight(word, context) - poet_->PositionAdjust(word.text, true, true) +
++                    poet_->PositionAdjust(word.text, i == 0, i + 1 == words.size()) + LearnedPoet()->LearnedBonus(learned_text, word);
++          sentence->Extend(word, stop, weight);
++          context = word.text;
++          learned_text += word.text;
++        }
++        sentence->Offset(start_);
++        sentence->set_syllabifier(phrase_syllabifier);
++        model_built.push_back(sentence);
++        built_fuzzy.push_back(0);
++        built_cost.push_back(costs[n]);
++      }
++    }
++  }
 +  bool stray_decided = false;
 +  T9KvRescoreOptions kv_opts;
 +  const T9KvRescoreOptions* kv_ptr = nullptr;
@@ -6449,7 +6517,7 @@ index 99e4511..29caeea 100644
 +                       model_built.empty() ? nullptr : &model_built, t9_model_sentences_rime_weight_,
 +                       &stray_decided, &built_fuzzy, std::max(0.0, t9_model_sentences_fuzzy_penalty_), t9_left_context_, t9_context_weight_, kv_ptr,
 +                       T9RefiningSentences() ? t9_pause_eos_weight_ : 0.0,
-+                       joint_fixes.empty() ? nullptr : &joint_fixes);
++                       joint_fixes.empty() ? nullptr : &joint_fixes, &built_cost);
 +    initials_ranked_ = initials_choice;
 +  }
 +  // With stray initials (Syllabifier::MarkStrayInitials) the typed reading only stands through initials weighed as
@@ -6641,7 +6709,7 @@ index 99e4511..29caeea 100644
  bool ScriptTranslation::Next() {
    do {
      if (exhausted())
-@@ -574,6 +2353,8 @@ bool ScriptTranslation::Next() {
+@@ -574,6 +2418,8 @@ bool ScriptTranslation::Next() {
        case kSentence:
          if (!sentences_.empty())
            sentences_.pop_front();
@@ -6650,7 +6718,7 @@ index 99e4511..29caeea 100644
          break;
        case kUserPhrase: {
          UserDictEntryIterator& uter(user_phrase_iter_->second);
-@@ -599,8 +2380,9 @@ bool ScriptTranslation::Next() {
+@@ -599,8 +2445,9 @@ bool ScriptTranslation::Next() {
      }
    } while (enable_correction_ &&
             syllabifier_->IsCorrection(candidate_->code(),
@@ -6662,7 +6730,7 @@ index 99e4511..29caeea 100644
             ++correction_count_ > max_corrections_);
    if (!CheckEmpty()) {
      ++candidate_index_;
-@@ -647,11 +2429,27 @@ iter_incremented:
+@@ -647,11 +2494,27 @@ iter_incremented:
      candidate_ = nullptr;
      return false;
    }
@@ -6691,7 +6759,7 @@ index 99e4511..29caeea 100644
    const size_t full_code_length = end_of_input_ - start_;
    size_t user_phrase_code_length = 0;
    if (user_phrase_ && user_phrase_iter_ != user_phrase_->rend()) {
-@@ -665,17 +2463,45 @@ iter_incremented:
+@@ -665,17 +2528,45 @@ iter_incremented:
        prefer_user_phrase(
            user_phrase_code_length, phrase_code_length,
            // 編碼長度相同時, 用戶詞優先
@@ -6738,7 +6806,7 @@ index 99e4511..29caeea 100644
              // 長詞聯想之前須至少出一個嚴格匹配的候選
              // 故確定首選之際, 系統嚴格匹配 > 用戶長詞聯想
              const int kNumExactMatchOnTop = 1;
-@@ -705,7 +2531,17 @@ iter_incremented:
+@@ -705,7 +2596,17 @@ iter_incremented:
        ++phrase_iter_;
        goto iter_incremented;
      }
@@ -6757,7 +6825,7 @@ index 99e4511..29caeea 100644
      DLOG(INFO) << "phrase '" << entry->text
                 << "', code length: " << phrase_code_length;
      candidate_source_ = kSysPhrase;
-@@ -725,7 +2561,7 @@ iter_incremented:
+@@ -725,7 +2626,7 @@ iter_incremented:
  }
  
  bool ScriptTranslation::CheckEmpty() {
@@ -6766,7 +6834,7 @@ index 99e4511..29caeea 100644
                  (!user_phrase_ || user_phrase_iter_ == user_phrase_->rend()));
    return exhausted();
  }
-@@ -733,15 +2569,197 @@ bool ScriptTranslation::CheckEmpty() {
+@@ -733,15 +2634,197 @@ bool ScriptTranslation::CheckEmpty() {
  template <class QueryResult>
  void ScriptTranslation::EnrollEntries(
      map<int, DictEntryList>& entries_by_end_pos,
@@ -6843,10 +6911,10 @@ index 99e4511..29caeea 100644
               !y.second.exhausted()) {
 +        if (!take_corrected()) break;
 +        if (enrolled == 0) first_weight = y.second.Peek()->weight;
-         homophones.push_back(y.second.Peek());
++        homophones.push_back(y.second.Peek());
 +        ++enrolled;
-         if (!y.second.Next())
-           break;
++        if (!y.second.Next())
++          break;
 +        skip_doubled();
 +      }
 +      const auto is_char = [](const string& text) {
@@ -6876,9 +6944,9 @@ index 99e4511..29caeea 100644
 +      const size_t chars = static_cast<size_t>(std::max(0, translator_->sentence_char_homophones()));
 +      while (typed_count() < chars && take_corrected() &&
 +             is_char(y.second.Peek()->text)) {
-+        homophones.push_back(y.second.Peek());
-+        if (!y.second.Next())
-+          break;
+         homophones.push_back(y.second.Peek());
+         if (!y.second.Next())
+           break;
 +        skip_doubled();
 +      }
 +      if (enable_correction_) {
@@ -6966,7 +7034,7 @@ index 99e4511..29caeea 100644
        }
      }
    }
-@@ -761,16 +2779,66 @@ static bool has_completion_edge(const SyllableGraph& graph) {
+@@ -761,16 +2844,66 @@ static bool has_completion_edge(const SyllableGraph& graph) {
  }
  
  // 九键输入特征：纯数字串（用于限定增量回退诊断日志的输出范围）
@@ -7035,7 +7103,7 @@ index 99e4511..29caeea 100644
  bool ScriptTranslator::TryBeginIncremental(const string& input,
                                             UserDictionary* user_dict,
                                             size_t* old_interpreted) {
-@@ -806,7 +2874,7 @@ bool ScriptTranslator::TryBeginIncremental(const string& input,
+@@ -806,7 +2939,7 @@ bool ScriptTranslator::TryBeginIncremental(const string& input,
    if (miss) {
      // 仅诊断九键场景的回退（字母输入每键都会 miss，不打扰）；
      // glog 不进 logcat，用 android log 直出（tag 与 [TIMING] 一致）
@@ -7044,7 +7112,7 @@ index 99e4511..29caeea 100644
        T9_INC_LOG("T9 incremental MISS (%s): '%s'", miss, input.c_str());
      return false;
    }
-@@ -841,8 +2909,163 @@ void ScriptTranslator::CommitIncremental(const string& input,
+@@ -841,8 +2974,163 @@ void ScriptTranslator::CommitIncremental(const string& input,
      inc->lattice.reset();
  }
  
@@ -7208,7 +7276,7 @@ index 99e4511..29caeea 100644
    const auto& syllable_graph = syllabifier_->syllable_graph();
    const size_t interpreted = syllable_graph.interpreted_length;
    const string preceding = translator_->GetPrecedingText(start_);
-@@ -851,10 +3074,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -851,10 +3139,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
    auto* inc = translator_->incremental_state();
    size_t old_interpreted = 0;
    const bool use_incremental =
@@ -7222,7 +7290,7 @@ index 99e4511..29caeea 100644
  
    if (use_incremental) {
      DLOG(INFO) << "T9 incremental MakeSentence: " << old_interpreted
-@@ -865,11 +3089,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -865,11 +3154,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
      an<Sentence> sentence;
      {
        T9IncTimer t("stage-inc-poet");
@@ -7236,7 +7304,7 @@ index 99e4511..29caeea 100644
                                         &inc->lattice);
        }
      }
-@@ -877,6 +3101,14 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -877,6 +3166,14 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
        sentence->Offset(start_);
        sentence->set_syllabifier(syllabifier_);
      }
@@ -7251,7 +7319,7 @@ index 99e4511..29caeea 100644
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
      return sentence;
-@@ -884,29 +3116,40 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -884,29 +3181,40 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
  
    WordGraph graph = PrepareForMakingSentence(dict, user_dict);
    an<Sentence> sentence;
@@ -7297,7 +7365,7 @@ index 99e4511..29caeea 100644
    const auto& syllable_graph = syllabifier_->syllable_graph();
    const size_t interpreted = syllable_graph.interpreted_length;
    const string preceding = translator_->GetPrecedingText(start_);
-@@ -915,10 +3158,11 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -915,10 +3223,11 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
    auto* inc = translator_->incremental_state();
    size_t old_interpreted = 0;
    const bool use_incremental =
@@ -7311,7 +7379,7 @@ index 99e4511..29caeea 100644
  
    if (use_incremental) {
      // 多句 Poet 算法的 states 列表没有增量接口，但它在缓存图上整体
-@@ -926,13 +3170,20 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -926,13 +3235,20 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
      // 的增量 + 窗口剪枝覆盖，与 MakeSentence 共享同一套缓存。
      EnrollIncrementalBuckets(dict, user_dict, old_interpreted);
      T9IncTimer t("stage-inc-poet-multi");
@@ -7334,7 +7402,7 @@ index 99e4511..29caeea 100644
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
      return sentences;
-@@ -944,13 +3195,23 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -944,13 +3260,23 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
    if (inc)
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
@@ -7360,7 +7428,7 @@ index 99e4511..29caeea 100644
    return sentences;
  }
  
-@@ -980,13 +3241,16 @@ void ScriptTranslation::EnrollIncrementalBuckets(
+@@ -980,13 +3306,16 @@ void ScriptTranslation::EnrollIncrementalBuckets(
          max_span * kMaxSyllablesForUserPhraseQuery;
      const size_t min_start =
          old_interpreted > kReach ? old_interpreted - kReach : 0;
@@ -7378,7 +7446,7 @@ index 99e4511..29caeea 100644
      }
    }
    {
-@@ -999,10 +3263,200 @@ void ScriptTranslation::EnrollIncrementalBuckets(
+@@ -999,8 +3328,198 @@ void ScriptTranslation::EnrollIncrementalBuckets(
                                         &translator_->blacklist(), false,
                                         old_interpreted + 1);
      for (auto& kv : sys_buckets)
@@ -7506,7 +7574,7 @@ index 99e4511..29caeea 100644
 +        return false;  // the condition falls inside a word whose syllables cannot be told apart
 +    }
 +    if (index >= chars.size() || !rule.chars.count(chars[index])) return false;
-+  }
+   }
 +  return true;
 +}
 +
@@ -7542,9 +7610,9 @@ index 99e4511..29caeea 100644
 +    for (auto it = user_phrase_->begin(); it != user_phrase_->end();)
 +      it = it->second.exhausted() ? user_phrase_->erase(it) : std::next(it);
 +    user_phrase_iter_ = user_phrase_->rbegin();
-   }
- }
- 
++  }
++}
++
 +deque<an<Sentence>> ScriptTranslation::MakeAuxSentences(Dictionary* dict, UserDictionary* user_dict, int count) {
 +  const WordGraph graph = PrepareForMakingSentence(dict, user_dict);
 +  t9_own_sentence_graph_.clear();
@@ -7575,12 +7643,10 @@ index 99e4511..29caeea 100644
 +                                  [this](const an<Sentence>& s) { return !s || !AuxAllowsSentence(*s); }),
 +                   sentences_.end());
 +  if (sentences_.empty()) learned_first_ = false;
-+}
-+
+ }
+ 
  // 全量建图（上游 1.17.0 从 MakeSentence 抽出）；这里并入多源查询
- // LookupAll（单次遍历收集全部 start 桶），供 MakeSentence 全量回退与
- // MakeSentences 共用。
-@@ -1011,24 +3465,44 @@ WordGraph ScriptTranslation::PrepareForMakingSentence(
+@@ -1011,24 +3530,44 @@ WordGraph ScriptTranslation::PrepareForMakingSentence(
      UserDictionary* user_dict) {
    const int kMaxSyllablesForUserPhraseQuery = 5;
    const auto& syllable_graph = syllabifier_->syllable_graph();
