@@ -1,6 +1,8 @@
 """Touch cases for keyboards with several letters on a key (14 keys, nine keys), no device needed.
 gen_merged.py LAYOUT SRC.tsv OUT.tsv MODE [--k 0.2592] [--seed N] [--sigma 0.26] [--slip C] [--every N]
-LAYOUT k14 | t9. SRC: id, full pinyin (no separators), target. MODE clean | slip | wrong, as in gen2.py.
+LAYOUT k14 | t9. SRC: id, full pinyin (no separators), target. MODE clean | slip | wrong, as in gen2.py; drop | extra | swap:
+one key left out (not the first), one too many (half the time the same key twice, half a neighbour of it), two neighbouring
+different keys in the wrong order, the finger else as in clean.
 Geometry: the 26-key tablet boxes of plan/meta.json with the letters of one key joined (14 keys); three columns twice as
 wide as a letter key on the same rows (nine keys). The finger's spread is the same in pixels as on 26 keys (k x the
 26-key pitch), so a key twice as wide is missed sideways far less often, and up or down as often as before.
@@ -98,9 +100,17 @@ def main():
             aimed = list(want)
             if mode == "wrong":
                 i = rng.randrange(len(aimed)); aimed[i] = rng.choice(sorted(near[aimed[i]]))
+            i = rng.randrange(1, len(aimed)) if mode in ("drop", "extra") and len(aimed) > 1 else 0
+            if mode == "drop": del aimed[i]
+            elif mode == "extra":
+                aimed.insert(i, aimed[i - 1] if rng.random() < .5 else rng.choice(sorted(near[aimed[i - 1]])))
+            elif mode == "swap":
+                places = [j for j in range(1, len(aimed)) if aimed[j] != aimed[j - 1]]
+                if not places: continue
+                i = rng.choice(places); aimed[i - 1], aimed[i] = aimed[i], aimed[i - 1]
             taps = [draw(c, mode != "slip") for c in aimed]
             hits = "".join(t[2] for t in taps)
-            letters += len(want); missed += sum(h != w for h, w in zip(hits, want))
+            letters += len(want); missed += len(hits) != len(want) or sum(h != w for h, w in zip(hits, want))
             touch = ";".join(entry(x, y, h, boxes, near, sigma, 9.2, slip) for x, y, h in taps)
             fo.write("\t".join([f[0], hits, f[2], touch, "".join(want), ""]) + "\n")
     print(f"{out}: {missed}/{letters} keys missed ({missed / max(1, letters):.1%})")
