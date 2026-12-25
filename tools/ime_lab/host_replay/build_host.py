@@ -260,9 +260,12 @@ def build(args):
                  "-DCYIME_T9_WORK_COUNTERS=ON"]
     if args.sanitize:
         # -O1 keeps stacks readable; _GLIBCXX_ASSERTIONS also stops at out-of-range operator[] and front() of empty containers.
-        checks = {"address": "address,undefined -fno-sanitize=vptr", "thread": "thread"}[args.sanitize]
-        flags = f"-fsanitize={checks} -fno-omit-frame-pointer -g1 -D_GLIBCXX_ASSERTIONS"
-        configure += [f"-DCMAKE_{language}_FLAGS={flags}" for language in ("C", "CXX")]
+        # vptr would want the type information of LevelDB, which is built without. Lua (the only C here) leaves coroutines by
+        # longjmp, which fills up the thread checker's own stack: it is not instrumented there.
+        checks = {"address": "-fsanitize=address,undefined -fno-sanitize=vptr", "thread": "-fsanitize=thread"}[args.sanitize]
+        common = "-fno-omit-frame-pointer -g1 -D_GLIBCXX_ASSERTIONS -DCYIME_SECOND_IN_BACKGROUND "
+        configure += ["-DCMAKE_CXX_FLAGS=" + common + checks,
+                      "-DCMAKE_C_FLAGS=" + common + ("" if args.sanitize == "thread" else checks)]
         configure += [f"-DCMAKE_{language}_FLAGS_RELEASE=-O1 -DNDEBUG" for language in ("C", "CXX")]
     compile_args = [tools["cmake"], "--build", directory, "--target", "rime_jni", "--parallel", "2"]
     manifest = {"format_version": 1, "status": "building", "backend": "linux-x86_64-production-jni",
