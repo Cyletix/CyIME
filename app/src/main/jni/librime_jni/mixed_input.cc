@@ -84,7 +84,10 @@ constexpr double kPieceBehindMerged = 8.0;
 constexpr double kRankSpan = 2.0;
 constexpr double kUnrankedExtra = 3.0;
 // Two-letter words: almost all are abbreviations or pinyin syllables; only these and capitals typed on purpose.
-const std::set<std::string> kTwoLetter = {"ok", "hi", "go", "no", "up", "ai", "id", "pk", "ps", "tv", "pc"};
+// (Those with a v, or that begin with i or u, read as no pinyin, not by their initials either: MV 的导演 came out 美V的导演.
+// CD, QQ, HR stay out: cd is 成都 to someone who types common words by their initials.)
+const std::set<std::string> kTwoLetter = {"ok", "hi", "go", "no", "up", "ai", "id", "pk", "ps", "tv", "pc",
+                                          "mv", "vr", "vs", "ip", "iq", "it", "ui"};
 
 bool IsLetter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 char Lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
@@ -1115,6 +1118,22 @@ bool LostTypedEnglish(std::string_view raw, std::string_view mixed, std::string_
   return false;
 }
 
+// What the letters typed small were made into when the pinyin sentence could not read them: a letter by itself for a
+// word (帮我打开我I放I for wifi; the dictionary has the 26 letters for what Shift types, i and v reach them as an
+// abbreviation), or an abbreviation of letters only (夫人OST等人 for frost). U盘 and B站 are words of their own.
+enum class Letters { kNone, kWord, kAlone };
+Letters LettersAmong(const an<Candidate>& genuine) {
+  const auto sentence = As<Sentence>(genuine);
+  if (!sentence) return Letters::kNone;
+  auto found = Letters::kNone;
+  for (const auto& word : sentence->components()) {
+    if (word.text.empty() || !std::all_of(word.text.begin(), word.text.end(), IsLetter)) continue;
+    if (word.text.size() == 1) return Letters::kAlone;
+    found = Letters::kWord;
+  }
+  return found;
+}
+
 class MixedOrder : public Filter {
  public:
   explicit MixedOrder(const Ticket& ticket) : Filter(ticket) {
@@ -1166,6 +1185,20 @@ class MixedOrder : public Filter {
       if (!keys_merged_ && genuine && genuine->type() == "sentence" && mixed->end() <= input.size()) {
         auto raw = input.substr(mixed->start(), mixed->end() - mixed->start());
         if (LostTypedEnglish(raw, mixed->text(), first->text())) place = 0;
+      }
+      if (place && genuine && genuine->type() == "sentence" && mixed->scored() && mixed->end() <= input.size() && Model() &&
+          input.substr(mixed->start(), mixed->end() - mixed->start()).find_first_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ") ==
+              std::string_view::npos) {
+        const auto letters = LettersAmong(genuine);
+        if (letters != Letters::kNone) {
+          const auto wholes = ExtractWholeSpans(model_.get(), first);
+          std::vector<Token> tokens;
+          Tokenize(model_.get(), first->text(), &tokens, &wholes);
+          ChainState state;
+          Extend(model_.get(), tokens, &state);
+          gap = mixed->score() - state.score;
+          if (gap > (letters == Letters::kAlone ? -kOtherKeep : 0.0)) place = 0;
+        }
       }
     } else {
       if (!Model() || !mixed->scored()) {

@@ -37,12 +37,15 @@ import java.util.List;
  * -Dtraditional=true: 繁体输出 on; the text before the cursor stands there in traditional characters, as this keyboard put it, and
  * the clause looked for is the traditional one. -Dtraditional.read=simplified: that text goes to the engine turned back into
  * simplified characters (RimeEngine.setLeftContext since 2026-12-25); not given = as it stands, what the app did before.
+ * -Dmixed=true: 中英混输 on, and English in the candidates counts in any case (build_mixed_set.py: iphone for iPhone).
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
 public final class SentenceEvalProbe {
+  static final boolean MIXED = Boolean.getBoolean("mixed");
+
   static int rank(String[][] rows, String text) {
-    for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && rows[i][0].equals(text)) return i + 1;
+    for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && (MIXED ? rows[i][0].equalsIgnoreCase(text) : rows[i][0].equals(text))) return i + 1;
     return -1;
   }
 
@@ -145,6 +148,7 @@ public final class SentenceEvalProbe {
         if (!e.nativeSwitchSchema(schema)) throw new Exception("schema unavailable " + schema);
         e.nativeSetOption("ascii_mode", false);
         e.nativeSetOption("traditionalization", traditional);
+        if (MIXED) e.nativeSetOption("cyime_mixed_input", true);
         T9MixedLearnProbe.schema = schema;
         boolean nine = schema.equals("t9_pinyin");
         // On a pause the keyboard refines like ChatReplay.settle(): nine keys' queued sentence scores, and the
