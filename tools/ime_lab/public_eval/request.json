@@ -1,4 +1,4 @@
-{"half": "tune", "every": 3, "shards": 6, "list": 25, "cases": "shorthand-cases.tsv",
+{"half": "tune", "every": 3, "shards": 6, "list": 25, "cases": "shorthand-cases.tsv", "short": true,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "runs": [{"tag": "base", "ref": "022fb6a3e4b9ab0a3f367259094aeec765fdc660", "java": {"context.previous": "true"}, "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}},
           {"tag": "pool", "ref": "HEAD", "java": {"context.previous": "true"}, "files": {"t9_rerank.onnx": "t9_rerank-r6-pro.onnx"}}]}
