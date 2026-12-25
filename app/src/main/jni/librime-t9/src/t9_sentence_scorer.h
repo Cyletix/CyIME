@@ -72,8 +72,19 @@ bool T9SecondWanted(const std::string& model);
 // T9ChooseWithSecond would keep today's choice: no such file, not read yet, a key waits.
 bool T9SecondScores(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                     std::vector<double>* scores);
-// Nine keys, no scores asked for: the pause is still to look at these keys (T9SentenceRefinementState 2).
-void T9WantRefinement();
+// Nine keys, no scores asked for: the pause is still to look at these keys, once (T9SentenceRefinementState 2), for words
+// typed by their initials (T9ShorthandSentences). The sentences as typed stay as they are then, T9RefiningSentences is
+// false: this may be a pause in the middle of typing.
+void T9WantRefinement(const std::string& keys);
+// A refinement of either kind is under way.
+bool T9InPause();
+// A key was queued since it began.
+bool T9KeyCame();
+// While one lives, a refinement of the second kind counts as one of the first (T9RefiningSentences).
+struct T9WholePause {
+  T9WholePause();
+  ~T9WholePause();
+};
 int T9SentenceRefinementState();
 void T9CancelSentenceScores();
 bool T9RefiningSentences();
