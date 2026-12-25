@@ -10,6 +10,7 @@ import java.util.List;
  * the clause pick, as a person does, the longest candidate that begins the rest of the clause among the first LOOK;
  * pause again, and so on until the first candidate is all of the rest (one more tap or a space).
  * -Dstrategy=near: not the longest but the one that costs least (cost()): nobody looks through 60 words for a longer one.
+ * -Dseed=FILE: with a user dictionary (*.userdb.txt, as SeedReplay), for someone who has typed for a while.
  * -Dtrace=true: a STEP line for every pick, with the first 16 candidates there.
  * After the first pick the rest is also typed afresh behind the picked text (as if that had been committed): what the
  * engine can do for the same keys after the same text, the bar for what follows a pick.
@@ -60,6 +61,14 @@ public final class FixupProbe {
       e.nativeStartMaintenance(true);
       while (e.nativeIsMaintaining()) Thread.sleep(100);
     }
+    String seed = System.getProperty("seed");
+    if (seed != null) {
+      String name = "";
+      for (String line : Files.readAllLines(new File(seed).toPath(), StandardCharsets.UTF_8))
+        if (line.startsWith("#@/db_name\t")) name = line.substring(11).trim().replaceAll("\\.userdb$", "");
+      long[] restored = e.nativeHostRestoreUserDict(seed, name);
+      if (restored == null || restored[0] <= 0) throw new Exception("could not restore " + seed);
+    }
     if (!e.nativeCreateSession()) throw new Exception("no session");
     String[] part = a[5].split("/");
     int shard = Integer.parseInt(part[0]), count = Integer.parseInt(part[1]), look = Integer.getInteger("look", 100);
@@ -82,7 +91,7 @@ public final class FixupProbe {
           String[] syllables = f[2].split("'");
           String[] codes = new String[syllables.length];
           for (int i = 0; i < codes.length; i++)
-            codes[i] = schema.equals("double_pinyin_flypy") ? f[3].substring(2 * i, 2 * i + 2) : T9MixedLearnProbe.digits(syllables[i]);
+            codes[i] = SentenceEvalProbe.typed(schema, syllables[i], f[3].substring(2 * i, 2 * i + 2));
           if (codes.length != text.length()) continue;
           String left = f.length > 5 ? f[5].split("\u001f", -1)[0] : "";
           e.nativeSetT9LeftContext(left);
