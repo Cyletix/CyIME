@@ -2708,6 +2708,11 @@ bool RefineWordChoice(rime::Context* context) {
       context->caret_pos() != context->input().size() || RestStart(context->composition()) == kNoRest ||
       context->input().size() == RestStart(context->composition()) ||
       context->input().size() - RestStart(context->composition()) > 32 || context->composition().back().selected_index != 0) return false;
+  // Keys queued from here on stop the second model's reading (T9SecondScores in ChooseWord).
+  struct Choosing {
+    Choosing() { rime::T9SetChoosingWords(true); }
+    ~Choosing() { rime::T9SetChoosingWords(false); }
+  } choosing;
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
   registered->second->NoteSeen(original.menu.get());
