@@ -15,6 +15,10 @@
 #include <rime/schema.h>
 #include <rime/ticket.h>
 #include <rime/algo/syllabifier.h>
+#include <rime/dict/corrector.h>
+#include <rime/dict/dictionary.h>
+#include <rime/dict/user_dictionary.h>
+#include <rime/gear/poet.h>
 #include <rime/gear/script_translator.h>
 #include <cstdio>
 #include <filesystem>
