@@ -34,6 +34,9 @@ import java.util.List;
  * does, and pause again; three more columns: rank then, first candidate and input
  * then. -Drail.sentences=true: as T9InputController did until 2026-12-25 once a reading was chosen, only whole sentences are weighed. -Dnine.split=N: nine keys, a ' (分词键) after every N syllables.
  * -Dnine.letters=true: nine keys, every letter flicked, so that the input is letters.
+ * -Dtraditional=true: 繁体输出 on; the text before the cursor stands there in traditional characters, as this keyboard put it, and
+ * the clause looked for is the traditional one. -Dtraditional.read=simplified: that text goes to the engine turned back into
+ * simplified characters (RimeEngine.setLeftContext since 2026-12-25); not given = as it stands, what the app did before.
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
@@ -132,11 +135,16 @@ public final class SentenceEvalProbe {
     long settleMs = Long.getLong("settle.ms", 3000), keyMs = Long.getLong("key.ms", 0);
     boolean noContext = Boolean.getBoolean("context.off");
     int pick = Integer.getInteger("context.pick", 0);
+    boolean traditional = Boolean.getBoolean("traditional");
+    boolean readSimplified = System.getProperty("traditional.read", "").equals("simplified");
+    String toTraditional = new File(a[1], "opencc/cyime_s2tw.json").getPath(), toSimplified =
+        new File(a[1], new File(a[1], "opencc/cyime_tw2s.json").isFile() ? "opencc/cyime_tw2s.json" : "opencc/cyime_t2s.json").getPath();
     List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
     try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
       for (String schema : a[4].split(",")) {
         if (!e.nativeSwitchSchema(schema)) throw new Exception("schema unavailable " + schema);
         e.nativeSetOption("ascii_mode", false);
+        e.nativeSetOption("traditionalization", traditional);
         T9MixedLearnProbe.schema = schema;
         boolean nine = schema.equals("t9_pinyin");
         // On a pause the keyboard refines like ChatReplay.settle(): nine keys' queued sentence scores, and the
@@ -152,6 +160,7 @@ public final class SentenceEvalProbe {
         for (int n = 1; n < lines.size(); n++) {
           if ((n - 1) % count != shard || lines.get(n).isEmpty()) continue;
           String[] f = lines.get(n).split("\t", -1);
+          if (traditional) f[1] = e.nativeOpenccConvert(toTraditional, f[1]);
           if (Boolean.getBoolean("note.last")) {
             if (f.length < 7 || f[6].equals("-")) continue;
             e.nativeNoteTypedText(f[6]);
@@ -168,6 +177,10 @@ public final class SentenceEvalProbe {
           // -Dcontext.last=N: only its last N chars, as the app reads them (getTextBeforeCursor(N), PreviousMessage.MAX_CHARS).
           int last = Integer.getInteger("context.last", 0);
           if (given != null && last > 0 && given.length() > last) given = given.substring(given.length() - last);
+          if (traditional && given != null) {
+            given = e.nativeOpenccConvert(toTraditional, given);
+            if (readSimplified) given = e.nativeOpenccConvert(toSimplified, given);
+          }
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
           e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);
           long t0 = System.nanoTime();

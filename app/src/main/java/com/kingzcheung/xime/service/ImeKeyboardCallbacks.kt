@@ -434,8 +434,10 @@ internal fun rememberImeKeyboardCallbacks(
                     }?.takeIf { it >= 0 } ?: before.length
                     val committed = before.subSequence(0, composingStart).toString()
                     val state = service.candidateState.value
-                    if (state.inputText.isEmpty() && service.t9PartialSegments.isEmpty()) committed
-                    else committed + service.t9PartialSegments.joinToString("") { it.text } + state.candidates.firstOrNull().orEmpty()
+                    val left = if (state.inputText.isEmpty() && service.t9PartialSegments.isEmpty()) committed
+                        else committed + service.t9PartialSegments.joinToString("") { it.text } + state.candidates.firstOrNull().orEmpty()
+                    // 滑行、手写按前文挑词用的词组模型是简体的，繁体输出时先转回简体。
+                    service.rimeEngine.readText(left)
                 },
             ),
             t9 = T9Callbacks(
