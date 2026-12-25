@@ -221,4 +221,43 @@ TEST_F(NgramModelTest, ADictionaryWordTheModelCanReadIsNoName) {
   EXPECT_FALSE(model->LearnedName("的", 5, false));
   EXPECT_FALSE(model->LearnedName("你", 5, false));
 }
+
+// person_names.h: 我 stands as a surname here, 心怡 and 昊天 are given names the model has never seen.
+TEST_F(NgramModelTest, AGivenNameAfterASurnameIsReadAsAName) {
+  const std::string path = (directory / "person.lm").string(), table = (directory / "names.txt").string();
+  cyime_t9_ngram::WriteStats stats;
+  ASSERT_TRUE(cyime_t9_ngram::WriteV3(path, TinyModel(), &stats));
+  auto model = T9NgramModel::Open(path);
+  ASSERT_TRUE(model);
+  EXPECT_EQ(nullptr, model->Names()) << "none before the schema names a table";
+  std::ofstream(table, std::ios::binary) << "# 说明\nS\t我\t10\r\nS\t你\t5\nS\t的\t0\nG\t心怡\t3\nG\t昊天\t1\nG\t心怡\t9\n"
+                                         << "G\t坏行\nX\t别的\t1\n\n";
+  model->UseNames(table);
+  const auto* names = model->Names();
+  ASSERT_NE(nullptr, names);
+  // ln P(我 anywhere) = -2.5: a surname with a given name behind it is kRate x 10% of all words.
+  const double tol = 1.5 / cyime_t9_ngram::kLogScale;
+  EXPECT_NEAR(std::log(cyime::PersonNames::kRate * 0.1) + 2.5, names->After(model->Id("我")), tol);
+  EXPECT_FALSE(std::isfinite(names->After(model->Id("们"))));
+  EXPECT_FALSE(std::isfinite(names->After(model->Id("的")))) << "no share, no surname";
+  EXPECT_FALSE(std::isfinite(names->After(T9NgramModel::kUnseen))) << "你 is no model word: nothing is known of it";
+  EXPECT_NEAR(std::log(0.75), names->Given("心怡"), 1e-9) << "the first row of a name counts";
+  EXPECT_NEAR(std::log(0.25), names->Given("昊天"), 1e-9);
+  EXPECT_FALSE(std::isfinite(names->Given("坏行")));
+  EXPECT_NEAR(std::log(0.5), cyime::PersonNames::Either(std::log(0.25), std::log(0.25)), 1e-9);
+  EXPECT_EQ(-3.0, cyime::PersonNames::Either(-3.0, cyime::PersonNames::Never()));
+  EXPECT_EQ(-3.0, cyime::PersonNames::Either(cyime::PersonNames::Never(), -3.0));
+  model->UseNames((directory / "missing.txt").string());
+  EXPECT_EQ(names, model->Names()) << "read once";
+}
+
+TEST_F(NgramModelTest, WithoutATableThereAreNoNames) {
+  const std::string path = (directory / "nameless.lm").string();
+  cyime_t9_ngram::WriteStats stats;
+  ASSERT_TRUE(cyime_t9_ngram::WriteV3(path, TinyModel(), &stats));
+  auto model = T9NgramModel::Open(path);
+  ASSERT_TRUE(model);
+  model->UseNames((directory / "missing.txt").string());
+  EXPECT_EQ(nullptr, model->Names());
+}
 }  // namespace
