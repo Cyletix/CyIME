@@ -33,6 +33,7 @@ import java.util.List;
  * -Drail.count=N: after the pause, choose the readings of the first N syllables on the rail, as a reader who sees the wrong word
  * does, and pause again; three more columns: rank then, first candidate and input
  * then. -Drail.sentences=true: as T9InputController did until 2026-12-25 once a reading was chosen, only whole sentences are weighed. -Dnine.split=N: nine keys, a ' (分词键) after every N syllables.
+ * -Dnine.letters=true: nine keys, every letter flicked, so that the input is letters.
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
@@ -67,7 +68,7 @@ public final class SentenceEvalProbe {
       case "double_pinyin_flypy_14jian": return merged14(flypy);
       case "eval_layout": return grouped(pinyin);
       case "eval_layout_flypy": return grouped(flypy);
-      default: return T9MixedLearnProbe.digits(pinyin);
+      default: return schema.equals("t9_pinyin") && Boolean.getBoolean("nine.letters") ? pinyin : T9MixedLearnProbe.digits(pinyin);
     }
   }
 
