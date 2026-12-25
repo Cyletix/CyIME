@@ -128,9 +128,8 @@ TW_REV = "CyimeTWRev.txt"
 TW_ONLY = "CyimeTWOnly.txt"
 # Characters only Taiwan writes, which no simplified character of the dictionary turns into: without a line here they cannot
 # be typed at all with 繁体输出 on (#1287, 妳). The first form is what a sentence gets, the others follow it in the candidates.
-# Every character of cyime_tw.dict.yaml that has another way to be written there and is not in a table of OpenCC's.
-CHARACTER_FORMS = {"你": "你 妳", "炮": "炮 砲", "侄": "姪 侄", "寸": "寸 吋", "尺": "尺 呎", "眯": "瞇 眯", "捶": "捶 搥",
-                   "睿": "睿 叡", "丘": "丘 坵"}
+# (叡 is left out: names of the dictionary have it, 林柏叡.) Every other character of cyime_tw.dict.yaml that has another way to be written there and is not in a table of OpenCC's.
+CHARACTER_FORMS = {"你": "你 妳", "炮": "炮 砲", "侄": "姪 侄", "寸": "寸 吋", "尺": "尺 呎", "眯": "瞇 眯", "捶": "捶 搥", "丘": "丘 坵"}
 WORD_FORMS = {"你们": "你們 妳們"}
 # 砲 where a gun is meant (鞭炮, 炮製 keep theirs); 姪 for a brother's children.
 WORD_FORMS |= {word: word.translate(str.maketrans("炮弹开轰击侄儿", "砲彈開轟擊姪兒")) for word in (
@@ -140,14 +139,16 @@ WORD_FORMS["侄孙"] = "姪孫"
 # 讚 for a like on a page and for praise in chat; 贊 stays in 贊成, 贊同, 贊助, also after the same words.
 _LIKES = {"按": "按", "点": "點", "好": "好", "超": "超", "很": "很", "太": "太", "真": "真", "给": "給", "求": "求", "个": "個"}
 WORD_FORMS |= {a + "赞": b + "讚" for a, b in _LIKES.items()}
-WORD_FORMS |= {a + "赞" + c: b + "贊" + d for a, b in _LIKES.items() for c, d in {"同": "同", "成": "成", "助": "助", "许": "許"}.items()}
+WORD_FORMS |= {a + "赞" + c: b + "贊" + d for a, b in _LIKES.items() for c, d in {"同": "同", "成": "成", "助": "助", "许": "許", "比亚": "比亞"}.items()}
 WORD_FORMS |= {a + "赞" + c: b + "讚" + d for a, b in _LIKES.items() for c, d in {"美": "美", "扬": "揚", "叹": "歎", "赏": "賞"}.items()}
 WORD_FORMS |= {"赞" + c: "讚" + d for c, d in {"喔": "喔", "哦": "哦", "啦": "啦", "耶": "耶", "赞": "讚", "数": "數", "爆": "爆"}.items()}
 # 乾 for hair, clothes, a floor; 喂 as a greeting.
-WORD_FORMS |= {"头发干": "頭髮乾", "头发还没干": "頭髮還沒乾", "衣服干": "衣服乾", "衣服还没干": "衣服還沒乾", "地板干": "地板乾",
+WORD_FORMS |= {"头发干了": "頭髮乾了", "头发还没干": "頭髮還沒乾", "衣服干了": "衣服乾了", "衣服还没干": "衣服還沒乾", "地板干了": "地板乾了",
                "干透": "乾透", "喂你好": "喂你好"}
+WORD_FORMS |= {a + "干了什么": b + "幹了什麼" for a, b in {"头发": "頭髮", "衣服": "衣服", "地板": "地板"}.items()}
+WORD_FORMS |= {"点" + c + "赞": "點" + d + "讚" for c, d in {"个": "個", "了": "了", "过": "過", "了个": "了個", "一个": "一個"}.items()}
 # Only for text read back (learning, the text before the cursor), not for what 仓颉 and 注音 show: there 妳 is what was typed.
-ONLY_TAIWAN = {"妳": "你", "砲": "炮", "姪": "侄", "吋": "寸", "呎": "尺", "瞇": "眯", "搥": "捶", "叡": "睿", "坵": "丘"}
+ONLY_TAIWAN = {"妳": "你", "砲": "炮", "姪": "侄", "吋": "寸", "呎": "尺", "瞇": "眯", "搥": "捶", "坵": "丘"}
 
 
 def table_text(table: dict[str, str]) -> str:

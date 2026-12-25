@@ -31,14 +31,14 @@ public final class TraditionalOutputProbe {
         for (String[] pair : new String[][]{{"周杰伦的歌", "周杰倫的歌"}, {"听杰倫", "聽杰倫"},
             {"杰威尔音乐", "杰威爾音樂"}, {"李連杰", "李連杰"}, {"杰出的林俊杰", "傑出的林俊傑"},
             {"余先生的其余著作", "余先生的其餘著作"}, {"很赞同按个赞", "很贊同按個讚"}, {"侄子的大炮", "姪子的大砲"},
-            {"头发干了", "頭髮乾了"}, {"喂你好", "喂你好"}, {"你们", "你們"}}) {
+            {"头发干了", "頭髮乾了"}, {"喂你好", "喂你好"}, {"买衣服干嘛", "買衣服幹嘛"}, {"给赞比亚", "給贊比亞"}, {"点个赞", "點個讚"}, {"你们", "你們"}}) {
           String result = e.nativeOpenccConvert(path, pair[0]);
           check(config + " " + pair[0] + " -> " + result, pair[1].equals(result));
           check(config + " converts its output consistently", result.equals(e.nativeOpenccConvert(path, result)));
         }
       }
       // Back to simplified, for learning and for the text before the cursor (cyime_tw2s.json) and for 注音, 仓颉 (cyime_t2s.json).
-      for (String[] pair : new String[][]{{"看著我睡著了", "看着我睡着了"}, {"名著和著作", "名著和著作"}, {"不要著急", "不要着急"},
+      for (String[] pair : new String[][]{{"看著我睡著了", "看着我睡着了"}, {"名著和著作", "名著和著作"}, {"看著書", "看着书"}, {"顯著增加", "显著增加"}, {"林柏叡", "林柏叡"}, {"不要著急", "不要着急"},
           {"暱稱想像揹包", "昵称想象背包"}, {"这个景点的", "这个景点的"}, {"顯著", "显著"}, {"显著", "显著"}}) {
         for (String config : new String[]{"cyime_tw2s.json", "cyime_t2s.json"}) {
           String result = e.nativeOpenccConvert(new File(user, "opencc/" + config).getAbsolutePath(), pair[0]);

@@ -90,9 +90,13 @@ def table() -> dict[str, str]:
             i += length
         return text
 
+    # Misspelled words of the dictionary, 着 for 著; 看着书, 要着急 are right.
+    wrong = ("显着", "编着", "名着", "原着", "土着", "卓着", "昭着", "巨着", "专着")
     for form in sorted(source, key=lambda f: (len(f), f)):
         word = source[form]
-        if len(form) > 1 and weights[word] >= (1 if any(c in characters for c in word) else MIN_WEIGHT) and by_table(form) != word:
+        if any(bad in word for bad in wrong):
+            continue
+        if len(form) > 1 and weights[word] >= (1 if any(c in characters for c in form) else MIN_WEIGHT) and by_table(form) != word:
             result[form] = word
     # Text already simplified stays (显著, 著称), whatever is asked twice or was typed before 繁体输出 was on.
     for word in sorted(weights, key=lambda w: (len(w), w)):
