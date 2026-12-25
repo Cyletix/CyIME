@@ -209,7 +209,7 @@ int main(int argc, char** argv) {
     const std::string table = user + "/opencc/cyime_tw2s.json";
     while (!stop) {
       Fresh();
-      if (pick(r, 4) == 0) E(nativeRestSecondModel);
+      if (pick(r, 400) == 0) E(nativeRestSecondModel);  // it then stays away for three minutes
       if (pick(r, 2)) E(nativeReleaseT9ModelPages);
       E(nativeOpenccConvert, S(table), S("推薦的菜"));
       ++memory;
