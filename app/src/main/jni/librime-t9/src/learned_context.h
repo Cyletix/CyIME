@@ -296,6 +296,20 @@ class LearnedContext {
     return sum;
   }
 
+  // What was typed of two characters one after the other, wherever they stood: in a word (景点 in 景点门票) or as the last
+  // character before a word and its first (的景 of 的 + 景点). Unlike TypedAnywhere it does not ask how the text was cut:
+  // the words the engine knows and the ones the user typed are often cut differently. Walks every place of one character.
+  double TypedPair(const std::string& pair) const {
+    double sum = 0;
+    for (const auto& place : places_) {
+      if (place.first.size() < 2 || place.first[0] != '1') continue;
+      const std::string last = place.first.substr(1);
+      for (const auto& entry : place.second.words)
+        if ((last + entry.first).find(pair) != std::string::npos) sum += entry.second;
+    }
+    return sum;
+  }
+
   // Leads with the amounts given: `one[i]` and `two[i]` are what was typed of word i after the character and after
   // the two characters before it.
   static size_t Leads(const std::vector<double>& one, const std::vector<double>& two,

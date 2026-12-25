@@ -94,6 +94,49 @@ void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const
     return;
   }
   if (win >= texts.size()) return;
+  if (mode >= 9 && learned_context && !learned_context->empty()) {
+    // Host comparison: by pairs of characters. 9: the sum over the pairs that not all of them have; 10: place by place, the
+    // pairs of today's choice where the other sentence has other characters, each against the one it would become (both of
+    // the same length), given up at the first one lost; 11, 12: the same without the hold below.
+    const auto pairs = [](const string& text) {
+      vector<string> out;
+      vector<size_t> at;
+      for (size_t i = 0; i < text.size(); ++i)
+        if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80) at.push_back(i);
+      at.push_back(text.size());
+      for (size_t i = 0; i + 2 < at.size(); ++i) out.push_back(text.substr(at[i], at[i + 2] - at[i]));
+      return out;
+    };
+    std::map<string, double> seen;
+    const auto typed = [&](const string& pair) {
+      auto it = seen.find(pair);
+      if (it == seen.end()) it = seen.emplace(pair, learned_context->TypedPair(pair)).first;
+      return it->second;
+    };
+    const auto own = pairs(texts[win]);
+    const auto loses = [&](size_t j) {
+      const auto other = pairs(texts[j]);
+      double sum = 0;
+      const bool placed = (mode == 10 || mode == 12) && other.size() == own.size();
+      if (placed) {
+        for (size_t i = 0; i < own.size(); ++i)
+          if (own[i] != other[i] && typed(own[i]) > typed(other[i]) + kT9SecondTypedEdge) return true;
+        return false;
+      }
+      for (const auto& pair : own) if (texts[j].find(pair) == string::npos) sum += typed(pair);
+      for (const auto& pair : other) if (texts[win].find(pair) == string::npos) sum -= typed(pair);
+      return sum > kT9SecondTypedEdge;
+    };
+    for (bool again = true; again;) {
+      again = false;
+      for (const size_t j : T9SecondNear(*gains, win))
+        if (j != win && loses(j)) {
+          (*gains)[j] = std::numeric_limits<double>::quiet_NaN();
+          again = true;
+        }
+    }
+    if (mode >= 11) return;
+  }
   if ((mode == 7 || mode == 8) && learned_context && !learned_context->empty()) {
     const auto first = T9SecondNear(*gains, win);
     std::map<string, double> seen;  // TypedAnywhere walks every place: once a word
