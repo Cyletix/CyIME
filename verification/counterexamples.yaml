@@ -57,8 +57,9 @@ counterexamples:
       SpellingPatches.patch(on) -> PackageDefaults.sync() -> SpellingPatches.patch(same rules) -> PackageDefaults.sync() 返回 true 并重写磁盘文件
     root_cause: >-
       两个补丁函数每次写入都先 withoutBlock 再插回 patch: 紧下方，导致块顺序来回翻转，updated != original。
-    watch_test: com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce004_alternatingSpellingAndPackageSyncCausesNonIdempotentRewrite
-    status: open_unfixed
+    watch_test: com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce004_alternatingSpellingAndPackageSyncDoesNotRewrite
+    status: fixed
+    fixed: "2026-12-25：SpellingPatches.patch 有自己那一段就原地替换；监视测试改成防回归，RIME-007 属性测试不再隔离跨块重排"
 
   - id: CE-005
     invariant_id: RIME-005

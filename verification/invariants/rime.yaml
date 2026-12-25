@@ -225,16 +225,14 @@ invariants:
     tests:
       - com.kingzcheung.xime.verification.RimePackageIsolationPropertyTest#rime007_packagePunctuationAndSpellingPatchesStayIndependentAndIdempotent
       - com.kingzcheung.xime.verification.RimePackageLifecycleStatefulTest#statefulPackageLifecyclePreservesIsolationAndConsistency
-      - com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce004_alternatingSpellingAndPackageSyncCausesNonIdempotentRewrite
+      - com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce004_alternatingSpellingAndPackageSyncDoesNotRewrite
       - com.kingzcheung.xime.settings.PackageDefaultsTest
-    known_counterexamples:
-      - CE-004
     verification_methods:
       - unit
       - property_based
       - stateful
-    verification_level: partially_verified
-    status: partial
+    verification_level: test_verified
+    status: verified
     ci_tier: fast
 
   - id: RIME-008
