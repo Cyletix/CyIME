@@ -6,6 +6,7 @@
   不乱换      词典词本来就对的，照旧排第一；没挑中的拼句不多占候选栏
   学得会      动手改选过的词，同样的前文下次排第一
   不消失      打字时看见的首选被换下来以后，还排在前三
+  翻得到      词典里没有的说法（没关火、有点懒）不当首选，也要排在读满所有键的词后面，不能哪一页都没有；选两次以后排第一
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/piece_check.py 工作目录
@@ -44,6 +45,10 @@ SEEN = [("很好，多谢。另外", "womenhaiding", "我们还定", "14键"), (
         ("你好，我想问一下", "zhoubiandecanguanyou", "周边的参观有", "14键"), ("抱歉，", "fujinbing", "附近并", "14键"),
         ("", "zhoubianbing", "周边并", "14键")]
 
+# 词典里没有的说法，不是首选也要翻得到（2026-12-25，以前哪一页都没有）。
+LISTED = [("", "meiguanhuo", "没关火", ALL), ("", "youdianlan", "有点懒", "26键 14键"), ("", "tarangwo", "他让我", "26键 14键"),
+          ("", "tousuwo", "投诉我", "九键"), ("", "ninazou", "你拿走", ALL), ("", "zuonaer", "坐哪儿", ALL)]
+
 
 def main() -> int:
     if len(sys.argv) < 2:
@@ -63,6 +68,10 @@ def main() -> int:
             for left, reading, text, where in SEEN:
                 if name in where:
                     rows += ["C" + "\t" * bool(left) + left, f"M\t3\t{keys(reading)}\t{text}"]
+            for left, reading, text, where in LISTED:
+                if name in where:
+                    code = keys(reading)
+                    rows += ["C" + "\t" * bool(left) + left, f"M\t12\t{code}\t{text}", f"R\t2\t{code}\t{text}", f"M\t1\t{code}\t{text}"]
             # 动手选过两次别的词，同样的前文下次就是它（前文要是在这里打的，选词记录才按它记）。
             code = keys("dizhishi")
             rows += ["C\t这个", f"T\t{keys('jingdian')}\t景点", "C\t这个景点", f"R\t2\t{code}\t地质师",
