@@ -449,7 +449,17 @@ struct Shorthand { double word, tail, rival; };
 thread_local const Shorthand* shorthand = nullptr;
 constexpr size_t kShorthandKeys = 5;
 // Words looked at for a stretch of keys, and how many of those typed in full and by initials are tried.
-constexpr size_t kShorthandLooked = 64, kShorthandBeam = 96, kFullWords = 24, kShorthandWords = 32;
+#if defined(CYIME_T9_WORK_COUNTERS)
+// Host comparisons: CYIME_SHORT_LOOKED, CYIME_SHORT_BEAM, CYIME_SHORT_FULL, CYIME_SHORT_WORDS.
+size_t ShorthandMost(const char* name, size_t usual) {
+  const char* v = std::getenv(name);
+  return v && *v ? static_cast<size_t>(std::max(1, std::atoi(v))) : usual;
+}
+const size_t kShorthandLooked = ShorthandMost("CYIME_SHORT_LOOKED", 32), kShorthandBeam = ShorthandMost("CYIME_SHORT_BEAM", 32),
+             kFullWords = ShorthandMost("CYIME_SHORT_FULL", 12), kShorthandWords = ShorthandMost("CYIME_SHORT_WORDS", 16);
+#else
+constexpr size_t kShorthandLooked = 32, kShorthandBeam = 32, kFullWords = 12, kShorthandWords = 16;
+#endif
 
 // How the keys from `at` to `to` spell `code`: 0 not at all, 1 in full, 2 every syllable by its initial, 3 in full but for
 // the last syllable, its initial alone. A word half in full, half initials, is not how people type.
