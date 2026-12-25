@@ -9,6 +9,8 @@
 (or of the folder CYIME_LOCAL_MODELS, for models trained in the same run). "models_run": <run id> takes the model-* attachments
 of that run of this repository (Rerank Context) into that folder; "models_pattern" names other attachments (Second Opinion: "second-0").
 "pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
+"fuzzy": "z_zh,c_ch" turns these 模糊音 groups on as the settings page does, "accent": "flat" types the clauses as someone with that
+accent would (fuzzy.py); both belong to a run.
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
 "cases": "context-cases.tsv" types the clauses of build_context_set.py after the text before them.
 "learn": 900 with "sets": [{"cases": "stream-cases.tsv", "half": "review", "start": 0, "then": "stream-cases.tsv:daily:300"}] takes one set
@@ -27,6 +29,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fuzzy  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
@@ -96,6 +101,14 @@ def evaluate_run(request, work, run, engine, shard, out):
     head, rows = lines[0], [x for x in lines[1:] if x]
     keys.write_text("\n".join([head] + rows[int(shard)::request.get("shards", 1)]) + "\n", encoding="utf-8")
     (out / "keys.tsv").write_text("\n".join(lines), encoding="utf-8")
+    if run.get("accent"):
+        typed = work / "keys-accent.tsv"
+        fuzzy.accent(keys, typed, run["accent"])
+        keys = typed
+    if run.get("fuzzy"):
+        fuzzy.patch(work / "tpl4", run["fuzzy"], request["schemas"])
+        for schema in request["schemas"].split(","):
+            (work / "tpl4/build" / (schema + ".schema.yaml")).unlink(missing_ok=True)
     for schema, values in run.get("set", {}).items():
         path = work / "tpl4" / (schema + ".schema.yaml")
         text = path.read_text(encoding="utf-8")
@@ -115,10 +128,12 @@ def evaluate_run(request, work, run, engine, shard, out):
         (work / "tpl4" / name).symlink_to(path)
     libs = ":".join(json.loads((work / "paths.json").read_text(encoding="utf-8")).values())
     env = dict(os.environ, LC_ALL="C.UTF-8", LD_LIBRARY_PATH=libs, **run.get("env", {}), POOL="1" if run.get("pool") else "")
-    if run.get("set"):  # deploy again with the changed schemas
+    if run.get("set") or run.get("fuzzy"):  # deploy again with the changed schemas
         subprocess.check_call(["java", "-Dfile.encoding=UTF-8", "-Ddeploy.only=true", "-cp", str(work / "evcls"), "SentenceEvalProbe",
                                libs.split(":")[0], str(work / "tpl4"), "", "", "", "0/1"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for schema, values in run["set"].items():
+        for schema in request["schemas"].split(",") if run.get("fuzzy") else []:
+            assert "fuzz/" + fuzzy.GROUPS[run["fuzzy"].split(",")[0]][0] in (work / "tpl4/build" / (schema + ".schema.yaml")).read_text(encoding="utf-8"), schema
+        for schema, values in run.get("set", {}).items():
             built = (work / "tpl4/build" / (schema + ".schema.yaml")).read_text(encoding="utf-8")
             for key, value in values.items():
                 assert re.search(rf"^\s*{re.escape(key.split('/')[-1])}: \"?{re.escape(str(value))}\"?\s*$", built, re.M), (schema, key, value)
