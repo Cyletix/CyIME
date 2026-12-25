@@ -780,7 +780,7 @@ index e5dfaf9..35f26b0 100644
  #define RIME_THIS_CALL(f) (this->*(f))
  
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..6d36f9a 100644
+index 85cac5c..756f8b3 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -908,6 +908,7 @@ index 85cac5c..6d36f9a 100644
 +  if (whole_key.empty())
      return;
  
+-  using record = struct {
 +  // CyIME supplies measured adjacency for the active layout. Missing geometry
 +  // deliberately means no correction, never a fallback to a different keyboard.
 +  // CyIME (2026-12-22): translator/cyime_touch_border (nine keys): with 九键打字时纠错 off, a tap on the border of two
@@ -969,7 +970,7 @@ index 85cac5c..6d36f9a 100644
 +    return fallback;
 +  };
 +
-   using record = struct {
++  struct record {
      size_t node_pos;
      size_t idx;
      size_t distance;
