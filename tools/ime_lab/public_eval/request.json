@@ -1,78 +1,65 @@
 {
  "half": "tune",
- "cases": "shorthand-cases.tsv",
- "short": true,
  "every": 4,
- "shards": 5,
+ "shards": 4,
  "list": 0,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
+ "schemas": "rime_ice,double_pinyin_flypy",
  "runs": [
   {
-   "tag": "before",
-   "ref": "26406ce816f23a638d6c314480e5187198ed6cf0",
+   "tag": "base",
+   "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
    }
   },
   {
-   "tag": "wide64",
+   "tag": "w9",
    "env": {
-    "CYIME_SHORT_LOOKED": "64",
-    "CYIME_SHORT_BEAM": "96",
-    "CYIME_SHORT_FULL": "24",
-    "CYIME_SHORT_WORDS": "32"
+    "CYIME_WIDE_BELOW": "-9"
    },
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
    }
   },
   {
-   "tag": "b32",
+   "tag": "w10",
    "env": {
-    "CYIME_SHORT_LOOKED": "32",
-    "CYIME_SHORT_BEAM": "96",
-    "CYIME_SHORT_FULL": "12",
-    "CYIME_SHORT_WORDS": "16"
+    "CYIME_WIDE_BELOW": "-10"
    },
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
    }
   },
   {
-   "tag": "c32",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
-   }
-  },
-  {
-   "tag": "d24",
+   "tag": "w11",
    "env": {
-    "CYIME_SHORT_LOOKED": "24",
-    "CYIME_SHORT_BEAM": "24",
-    "CYIME_SHORT_FULL": "8",
-    "CYIME_SHORT_WORDS": "12"
+    "CYIME_WIDE_BELOW": "-11"
    },
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "w12",
+   "env": {
+    "CYIME_WIDE_BELOW": "-12"
    },
-   "java": {
-    "refine.k14double": "true"
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "w13",
+   "env": {
+    "CYIME_WIDE_BELOW": "-13"
+   },
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   }
  ]

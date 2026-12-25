@@ -455,10 +455,10 @@ size_t ShorthandMost(const char* name, size_t usual) {
   const char* v = std::getenv(name);
   return v && *v ? static_cast<size_t>(std::max(1, std::atoi(v))) : usual;
 }
-const size_t kShorthandLooked = ShorthandMost("CYIME_SHORT_LOOKED", 32), kShorthandBeam = ShorthandMost("CYIME_SHORT_BEAM", 32),
+const size_t kShorthandLooked = ShorthandMost("CYIME_SHORT_LOOKED", 32), kShorthandBeam = ShorthandMost("CYIME_SHORT_BEAM", 96),
              kFullWords = ShorthandMost("CYIME_SHORT_FULL", 12), kShorthandWords = ShorthandMost("CYIME_SHORT_WORDS", 16);
 #else
-constexpr size_t kShorthandLooked = 32, kShorthandBeam = 32, kFullWords = 12, kShorthandWords = 16;
+constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kShorthandWords = 16;
 #endif
 
 // How the keys from `at` to `to` spell `code`: 0 not at all, 1 in full, 2 every syllable by its initial, 3 in full but for
@@ -2071,7 +2071,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     constexpr double kReadsWell = -12.0;
     bool poor = true;
     // And where they read better than this no wider pass is made at all.
-    static const double wide_below = knob("CYIME_WIDE_BELOW", 0);
+    static const double wide_below = knob("CYIME_WIDE_BELOW", std::numeric_limits<double>::infinity());
     bool widen = true;
     // Once more with the words read through slips (cyime_touch_border_on_pause, cyime_touch), each paying for its own.
     // Before this only the word model put such sentences together, a few beginnings at a place.
@@ -2127,7 +2127,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           const auto& best = last->second.front();
           const double reads = (best->score + best->ahead) / static_cast<double>(best->code.size());
           poor = reads < kReadsWell;
-          widen = reads < wide_below;
+          // The letter layouts give the sentence model twice the share: the measure is the nine keys' and the 14 keys'.
+          constexpr double kShare = 2.05;
+          const double ahead = o.t9_sentence_weight_ > 0 ? best->ahead * kShare / o.t9_sentence_weight_ : best->ahead;
+          widen = (best->score + ahead) / static_cast<double>(best->code.size()) < wide_below;
         }
       }
       auto& finished = states[total];
