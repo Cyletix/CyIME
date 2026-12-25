@@ -4277,6 +4277,22 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeKeyWaiting(JNIEnv*, jobject, jbo
     rime::T9KeyWaiting(commit == JNI_TRUE);
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefinementGaveWay(JNIEnv*, jobject) {
+    return cyime::TakeRefineOmissionGaveWay() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeListWaiting(JNIEnv*, jobject) {
+    rime::T9ListWaiting();
+}
+
+// 系统缺内存：放掉停顿时帮着挑整句的第二个模型，三分钟后停下来打字再读回。
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeRestSecondModel(JNIEnv*, jobject) {
+    rime::T9RestSecondModel();
+}
+
 JNIEXPORT void JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetRefinementAwaited(JNIEnv*, jobject, jboolean awaited) {
     rime::T9SetRefinementAwaited(awaited == JNI_TRUE);

@@ -1147,7 +1147,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     private val expandedCandidateLoader by lazy {
-        ExpandedCandidateLoader(serviceScope, keyProcessingDispatcher, rimeEngine::readCandidateBatch)
+        ExpandedCandidateLoader(serviceScope, keyProcessingDispatcher, rimeEngine::noteListWaiting, rimeEngine::readCandidateBatch)
     }
 
     /** 展开页正在读候选：它不走按键队列，直接排在按键线程上，停顿整理慢了它也在等。 */
@@ -6830,6 +6830,19 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 内存回收会让词库与语法文件的缓存页失效，之后的按键变慢；记下级别供对照。
         FileLogger.w("InputMemory", "trim level=$level")
         DictionaryPrefetch.onTrimMemory(level)
+        if (DictionaryPrefetch.isPressure(level)) serviceScope.launch(Dispatchers.IO) { rimeEngine.restSecondModel() }
+    }
+
+    /**
+     * Android 14 起多数系统不再告诉应用缺内存（见 AsrMemoryPressure），收起键盘时自己看一眼。
+     * 第二个模型只有约 60 MB，只在系统真的吃紧时放，不看「低于总内存的 1/8」那条。
+     */
+    private fun restSecondModelIfMemoryTight() {
+        val memory = android.app.ActivityManager.MemoryInfo()
+        val manager = getSystemService(android.app.ActivityManager::class.java) ?: return
+        manager.getMemoryInfo(memory)
+        if (com.kingzcheung.xime.speech.AsrMemoryPressure.isTight(memory.availMem, memory.threshold, 0, memory.lowMemory))
+            rimeEngine.restSecondModel()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -6855,7 +6868,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         KeyboardPanelLaunch.previewVisible = false
         DictionaryPrefetch.onHide()
         // 九键换回 26 键后收起：九键词组模型读进来的页不再算在输入法头上。
-        serviceScope.launch(Dispatchers.IO) { rimeEngine.releaseT9ModelIfUnused(rimeEngine.getCurrentSchema()) }
+        serviceScope.launch(Dispatchers.IO) {
+            rimeEngine.releaseT9ModelIfUnused(rimeEngine.getCurrentSchema())
+            restSecondModelIfMemoryTight()
+        }
         if (!lockCompositionSuspended) discardInlinePinyinBeforeFrameworkFinish()
         // The search bar belongs to this keyboard session; leaving restores learning.
         closeClipboardSearch(openBoard = false)
