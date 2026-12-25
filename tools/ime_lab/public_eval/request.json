@@ -1,24 +1,63 @@
 {
  "half": "final",
- "every": 4,
+ "every": 5,
  "shards": 4,
- "list": 8,
- "schemas": "t9_pinyin,pinyin_14jian,double_pinyin_flypy_14jian,rime_ice",
- "cases": "spoken-cases.tsv",
+ "list": 12,
+ "schemas": "rime_ice,pinyin_14jian,double_pinyin_flypy,double_pinyin_flypy_14jian",
  "runs": [
   {
-   "tag": "off",
-   "ref": "f86211fc29b57e6741426fe04a0bd7053b88c9b0",
+   "tag": "off0",
+   "ref": "18b1c6b6a9fbc0dcdd8937bc1d6afb4a7831d920",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "refine.k14double": "true"
    }
   },
   {
-   "tag": "on",
+   "tag": "off1",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "refine.k14double": "true"
    }
+  },
+  {
+   "tag": "on1",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "refine.k14double": "true"
+   },
+   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing"
+  },
+  {
+   "tag": "all1",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "refine.k14double": "true"
+   },
+   "fuzzy": "z_zh,c_ch,s_sh,n_l,f_h,r_l,an_ang,en_eng,in_ing,ian_iang,uan_uang"
+  },
+  {
+   "tag": "south1",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "refine.k14double": "true"
+   },
+   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing",
+   "accent": "south"
   }
  ]
 }

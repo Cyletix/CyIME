@@ -1473,7 +1473,7 @@ class PolicyTranslation : public Translation {
   // keys keeps its place, and so do sentences, English and corrected words.
   void OrderPieces(const std::vector<double>& rest, size_t start) {
     if (head_.empty() || head_.front()->end() != end_ || rest.size() != end_ - start + 1) return;
-    constexpr size_t kRead = 256;  // 要 came 74th, 于 88th
+    constexpr size_t kRead = 160;  // 要 came 74th, 于 88th. Fewer than the pins look through (candidate_pins.cc, kScan).
     while (head_.size() < kRead && !source_->exhausted()) {
       auto cand = Prepare(source_->Peek());
       source_->Next();
