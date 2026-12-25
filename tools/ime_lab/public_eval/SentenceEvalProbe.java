@@ -183,10 +183,20 @@ public final class SentenceEvalProbe {
           }
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
           e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);
+          int fix = Integer.getInteger("nine.fix", 0), at = 0;
+          java.util.Map<Integer, Character> fixed = fix > 0 ? new java.util.HashMap<>() : null;
+          if (fix > 0) {
+            int from = 0;
+            String[] syllables = f[2].split("'");
+            for (int i = 0; i < syllables.length; from += syllables[i++].length()) if (i > 0 && i % fix == 0) fixed.put(from, syllables[i].charAt(0));
+          }
           long t0 = System.nanoTime();
           for (char c : keys.toCharArray()) {
             long k0 = System.nanoTime();
-            if (!e.nativeProcessKey(c, 0)) throw new Exception("unhandled key " + c + " in " + f[0]);
+            // -Dnine.fix=N: every Nth syllable but the first is begun by flicking its first letter instead of tapping the key.
+            Character flicked = nine && fixed != null ? fixed.get(at++) : null;
+            if (flicked != null ? !e.nativeT9FixLetter(String.valueOf(flicked)) : !e.nativeProcessKey(c, 0))
+              throw new Exception("unhandled key " + c + " in " + f[0]);
             if (nine) e.nativeT9FlushRimeInput();
             if (keyMs > 0) RimeEngine.waitForKeyInterval(k0, keyMs);
           }
