@@ -593,13 +593,15 @@ void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*i
 
 void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
                           Dictionary* dict, UserDictionary* user_dict, T9Shorthand* made_ready) {
-  // Keys that read as well as this were typed in full.
+  // Digits without a word that reads worse than this were typed in full. The average of the sentence hides the one place
+  // initials spoil (as good as -11 a character, 16 of 1532 sentences with them were lost). Not on the letter layouts:
+  // there a syllable read out of initials is a common word as often as not.
 #if defined(CYIME_T9_WORK_COUNTERS)
-  static const double reads_well = [] { const char* v = std::getenv("CYIME_SHORT_BELOW"); return v && *v ? std::atof(v) : std::numeric_limits<double>::infinity(); }();
+  static const double reads_well = [] { const char* v = std::getenv("CYIME_SHORT_BELOW"); return v && *v ? std::atof(v) : -16.0; }();
 #else
-  constexpr double reads_well = std::numeric_limits<double>::infinity();
+  constexpr double reads_well = -16.0;
 #endif
-  if (searched.as_typed >= reads_well) return;
+  if (is_numeric_input(q.input) && searched.worst_word >= reads_well) return;
   const T9Searched before = searched;
   deque<an<Sentence>> made;
   {
@@ -744,7 +746,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                    deque<an<Sentence>>* slip_sentences) {
   const size_t total = q.syllables.interpreted_length;
   searched.sentences.clear();
-  searched.as_typed = -std::numeric_limits<double>::infinity();
+  searched.worst_word = -std::numeric_limits<double>::infinity();
   searched.paid.clear();
   searched.beside = static_cast<size_t>(std::max(1, o.t9_search_beside_));
   if (!total) return false;
@@ -2168,10 +2170,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     constexpr double kReadsWell = -12.0;
     bool poor = true;
     // And where they read better than this no wider pass is made at all.
-    static const double wide_below = knob("CYIME_WIDE_BELOW", std::numeric_limits<double>::infinity());
-    // Nor are edits looked for (search_edits) where they read better than this.
-    static const double edits_below = knob("CYIME_EDITS_BELOW", std::numeric_limits<double>::infinity());
-    bool widen = true, edit = true;
+    static const double wide_below = knob("CYIME_WIDE_BELOW", -11);
+    bool widen = true;
     // A search through slips or edits is begun later too where the keys as typed make little sense: it has more to find
     // than the wider pass, and cut short it leaves what there was.
     const auto has_time = [&] { return poor ? T9SearchHasTime() : T9SearchMayGoOn(); };
@@ -2337,10 +2337,17 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           poor = (best->score + best->ahead) / static_cast<double>(best->code.size()) < kReadsWell;
           // The letter layouts give the sentence model twice the share: the measure is the nine keys' and the 14 keys'.
           constexpr double kShare = 2.05;
-          const double ahead = o.t9_sentence_weight_ > 0 ? best->ahead * kShare / o.t9_sentence_weight_ : best->ahead;
-          searched.as_typed = (best->score + ahead) / static_cast<double>(best->code.size());
-          widen = searched.as_typed < wide_below;
-          edit = searched.as_typed < edits_below;
+          const double share = o.t9_sentence_weight_ > 0 ? kShare / o.t9_sentence_weight_ : 1.0;
+          const double ahead = share * best->ahead;
+          widen = (best->score + ahead) / static_cast<double>(best->code.size()) < wide_below;
+          double worst = 0;
+          for (const T9Line* line = best.get(); line->previous; line = line->previous.get()) {
+            const T9Line& before = *line->previous;
+            const auto characters = static_cast<double>(line->code.size() - before.code.size());
+            if (characters > 0)
+              worst = std::min(worst, (line->score - before.score + share * (line->ahead - before.ahead)) / characters);
+          }
+          searched.worst_word = worst;
         }
       }
       auto& finished = states[total];
@@ -2360,7 +2367,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (pass) search_partial = false;
     }
     if (!slips_searched && found_by_search && !search_failed) search_slips();
-    if (!search_failed && edit) search_edits();
+    if (!search_failed) search_edits();
     // The second pass cut short: what follows still reads the sentences of the first.
     if (found_by_search) search_failed = false;
   }
