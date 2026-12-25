@@ -2793,6 +2793,11 @@ class RimeEngine {
         if (!isInitialized || !nativeHasSession()) 0 else nativeT9RefinementState()
     }
 
+    /** 九键左栏空着：没点过读音、没在挑读音。一整句都用拂动打字母时就是这样（ImeSessionController 停一下整理它）。 */
+    internal fun t9LeftPanelIdle(): Boolean = locked(keepSpeculation = true) {
+        isInitialized && nativeHasSession() && nativeT9GetLeftPanelState().orEmpty().let { it.isEmpty() || it.startsWith("IDLE") }
+    }
+
     internal fun refineQueuedT9Result(revision: Long, awaited: Boolean = false): RimeProcessResult? = locked(keepSpeculation = true) {
         if (speculationPending()) return@locked null
         settleSpeculation()
