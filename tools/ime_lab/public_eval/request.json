@@ -1,22 +1,111 @@
 {
- "half": "final",
- "every": 6,
- "shards": 4,
- "list": 15,
- "cases": "spoken-cases.tsv",
+ "half": "tune",
+ "shards": 18,
+ "list": 8,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy,double_pinyin_flypy_14jian",
+ "touch": [
+  {
+   "schema": "t9_pinyin",
+   "mode": "swap",
+   "every": 9
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "swap",
+   "every": 9
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "swap",
+   "every": 9
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "swap",
+   "every": 9
+  },
+  {
+   "schema": "double_pinyin_flypy_14jian",
+   "mode": "swap",
+   "every": 9
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "clean",
+   "every": 6,
+   "from": 2
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "clean",
+   "every": 6,
+   "from": 2
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "clean",
+   "every": 6,
+   "from": 2
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "every": 6,
+   "from": 2
+  },
+  {
+   "schema": "double_pinyin_flypy_14jian",
+   "mode": "clean",
+   "every": 6,
+   "from": 2
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "wrong",
+   "every": 12
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "wrong",
+   "every": 12
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "wrong",
+   "every": 12
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "wrong",
+   "every": 12
+  },
+  {
+   "schema": "double_pinyin_flypy_14jian",
+   "mode": "wrong",
+   "every": 12
+  },
+  {
+   "schema": "t9_pinyin",
+   "mode": "drop",
+   "every": 12
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "drop",
+   "every": 12
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "drop",
+   "every": 12
+  }
+ ],
  "runs": [
   {
-   "tag": "off",
-   "ref": "HEAD",
+   "tag": "base",
+   "ref": "92f73f831",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
-   },
-   "env": {
-    "CYIME_PIECES_LISTED": "0"
    }
   },
   {
@@ -24,9 +113,54 @@
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "s1",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
+   "set": {
+    "t9_pinyin": {
+     "translator/cyime_pause_swap_cost": "3.0"
+    },
+    "pinyin_14jian": {
+     "translator/cyime_pause_swap_cost": "4.0"
+    },
+    "rime_ice": {
+     "translator/cyime_pause_swap_cost": "5.0"
+    },
+    "double_pinyin_flypy": {
+     "translator/cyime_pause_swap_cost": "3.0"
+    },
+    "double_pinyin_flypy_14jian": {
+     "translator/cyime_pause_swap_cost": "5.0"
+    }
+   }
+  },
+  {
+   "tag": "s2",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "set": {
+    "t9_pinyin": {
+     "translator/cyime_pause_swap_cost": "1.5"
+    },
+    "pinyin_14jian": {
+     "translator/cyime_pause_swap_cost": "2.5"
+    },
+    "rime_ice": {
+     "translator/cyime_pause_swap_cost": "3.5"
+    },
+    "double_pinyin_flypy": {
+     "translator/cyime_pause_swap_cost": "1.0"
+    },
+    "double_pinyin_flypy_14jian": {
+     "translator/cyime_pause_swap_cost": "3.0"
+    }
    }
   }
  ]

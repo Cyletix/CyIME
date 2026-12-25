@@ -107,7 +107,8 @@ SlipReading ReadSlips(const SyllableGraph& graph, const Code& code, size_t start
         SlipReading value = at.second;
         if (edge.is_correction) {
           value.cost += edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost : 4.605170185988091;
-          ++value.slips;
+          // Two keys swapped across two syllables are one slip, in the first of the two (T9CrossedGraph).
+          if (!edge.cyime_edit || edge.cyime_touch_cost > 0) ++value.slips;
         }
         auto& known = next[to.first];
         if (value.cost < known.cost || (value.cost == known.cost && value.slips < known.slips)) known = value;
