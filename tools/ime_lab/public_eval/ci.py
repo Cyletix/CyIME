@@ -19,7 +19,7 @@ to a machine ("shards" = how many) instead of "half" of cases.tsv; see build_str
 "learn": 900 types that many sentences in order with learning on (learning_stream/stream.py) and compares "pairs" of tags; a run
 with "mixed": true has 中英混输 on.
 "touch": [{"schema": "t9_pinyin", "mode": "slip"}, ...] types the sentences of "cases" with a simulated finger instead
-(touch_sim/README.md): one entry a machine ("shards" is their number), "mode" clean | slip | wrong, "args" more arguments for
+(touch_sim/README.md): one entry a machine ("shards" is their number), "mode" clean | slip | wrong | drop | extra | swap, "args" more arguments for
 gen_merged.py / gen2.py, "half", "every" and "from" as wanted; every run gets the same taps.
 "dump": true prints keys.tsv, out-*.tsv and pool-*.tsv tar.zst-compressed in base64 lines "DUMP <line>" at the end of the
 score step's log, for offline work where the run's attachments cannot be downloaded.
@@ -157,7 +157,7 @@ def evaluate_run(request, work, run, engine, shard, out):
         return
     procs = os.cpu_count()
     subprocess.check_call(["bash", str(HERE / "run.sh"), str(work), str(keys), f"{tag}-{shard}", str(procs), request.get("schemas", "t9_pinyin,pinyin_14jian")], env=env)
-    for path in sorted((work / "eval").glob(f"out-{tag}-{shard}-*.tsv")) + sorted((work / "eval").glob(f"pool-{tag}-{shard}-*.tsv")):
+    for path in sorted((work / "eval").glob(f"out-{tag}-{shard}-*.tsv")) + sorted((work / "eval").glob(f"pool-{tag}-{shard}-*.tsv")) + sorted((work / "eval").glob(f"snd-{tag}-{shard}-*.tsv")):
         (out / path.name).write_bytes(path.read_bytes())
     logs = [p.read_text(encoding="utf-8", errors="replace") for p in sorted((work / "eval").glob(f"log-{tag}-{shard}-*"))]
     if any("FAILED" in x for x in logs):

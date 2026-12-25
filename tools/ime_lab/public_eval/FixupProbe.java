@@ -9,6 +9,9 @@ import java.util.List;
  * What it takes to put a wrong sentence right (no device): type a clause, pause, and when the first candidate is not
  * the clause pick, as a person does, the longest candidate that begins the rest of the clause among the first LOOK;
  * pause again, and so on until the first candidate is all of the rest (one more tap or a space).
+ * -Dstrategy=near: not the longest but the one that costs least (cost()): nobody looks through 60 words for a longer one.
+ * -Dseed=FILE: with a user dictionary (*.userdb.txt, as SeedReplay), for someone who has typed for a while.
+ * -Dtrace=true: a STEP line for every pick, with the first 16 candidates there.
  * After the first pick the rest is also typed afresh behind the picked text (as if that had been committed): what the
  * engine can do for the same keys after the same text, the bar for what follows a pick.
  *
@@ -44,6 +47,9 @@ public final class FixupProbe {
     e.nativeRefineWords();
   }
 
+  /** What picking there costs a person: the tap, looking past the others, less what a longer word saves later. */
+  static double cost(int place, String text) { return 1 + place / 6.0 - 0.6 * (text.length() - 1); }
+
   static String first(String[][] rows) { return rows.length > 0 ? rows[0][0].replace('\t', ' ') : ""; }
 
   public static void main(String[] a) throws Exception {
@@ -55,9 +61,19 @@ public final class FixupProbe {
       e.nativeStartMaintenance(true);
       while (e.nativeIsMaintaining()) Thread.sleep(100);
     }
+    String seed = System.getProperty("seed");
+    if (seed != null) {
+      String name = "";
+      for (String line : Files.readAllLines(new File(seed).toPath(), StandardCharsets.UTF_8))
+        if (line.startsWith("#@/db_name\t")) name = line.substring(11).trim().replaceAll("\\.userdb$", "");
+      long[] restored = e.nativeHostRestoreUserDict(seed, name);
+      if (restored == null || restored[0] <= 0) throw new Exception("could not restore " + seed);
+    }
     if (!e.nativeCreateSession()) throw new Exception("no session");
     String[] part = a[5].split("/");
     int shard = Integer.parseInt(part[0]), count = Integer.parseInt(part[1]), look = Integer.getInteger("look", 100);
+    boolean trace = Boolean.getBoolean("trace");
+    boolean near = "near".equals(System.getProperty("strategy"));
     List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
     try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
       for (String schema : a[4].split(",")) {
@@ -75,7 +91,7 @@ public final class FixupProbe {
           String[] syllables = f[2].split("'");
           String[] codes = new String[syllables.length];
           for (int i = 0; i < codes.length; i++)
-            codes[i] = schema.equals("double_pinyin_flypy") ? f[3].substring(2 * i, 2 * i + 2) : T9MixedLearnProbe.digits(syllables[i]);
+            codes[i] = SentenceEvalProbe.typed(schema, syllables[i], f[3].substring(2 * i, 2 * i + 2));
           if (codes.length != text.length()) continue;
           String left = f.length > 5 ? f[5].split("\u001f", -1)[0] : "";
           e.nativeSetT9LeftContext(left);
@@ -91,12 +107,18 @@ public final class FixupProbe {
             int best = -1;
             for (int i = 0; i < rows.length; i++) {
               String t = rows[i][0];
-              if (!t.isEmpty() && rest.startsWith(t) && (best < 0 || t.length() > rows[best][0].length())) best = i;
+              if (!t.isEmpty() && rest.startsWith(t) && (best < 0 || (near ? cost(i, t) < cost(best, rows[best][0])
+                                                                            : t.length() > rows[best][0].length()))) best = i;
             }
             if (best < 0) { picks = -1; break; }
             picks++;
             places += best + 1;
             String t = rows[best][0];
+            if (trace) {
+              StringBuilder b = new StringBuilder("STEP " + schema + " " + f[0] + " " + rest + " -> " + t + " @" + (best + 1) + " |");
+              for (int i = 0; i < Math.min(rows.length, 16); i++) b.append(' ').append(rows[i][0]);
+              out.println(b);
+            }
             if (t.equals(rest)) break;
             done += t;
             if (nine) {

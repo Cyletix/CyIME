@@ -53,6 +53,9 @@ t9:
   sentence_model: t9_rerank
   sentence_weight: 2.05
   sentence_margin: 1.70
+  # 首选整句不对时，后面那些只读前几个键的词按「常不常用 + 剩下的键还拼不拼得通」排（2026-12-25），不再长的在前：九键打「要依我说」，
+  # 「要」以前排在 万一 早已 演绎 燕子 丸子 惋惜 … 后面第 74 个。整句和首选不动。数字见 DEVELOPMENT.md「首选不对时」。false = 照旧。
+  pieces_by_rest: true
   sentence_min_syllables: 4
   sentence_max_candidates: 24
   sentence_reorder_all: true
@@ -96,6 +99,10 @@ t9:
   pause_slip_weight: 3.0
   pause_slip_margin: 6.0
   pause_slip_cut_margin: 2.0
+  # 停一下再试漏了一个键、多了一个键、两个键打反（translator/cyime_pause_edit_cost），一句最多一处。照键读得越通顺越不信：
+  # 每个音节比 pause_edit_reads 好 1（ln）多扣 pause_edit_doubt。
+  pause_edit_reads: -14.0
+  pause_edit_doubt: 1.0
   # 句尾语气词（与 app/data/sentence_final_particles.txt 同一张表，构建时检查）。2026-11-02「礼貌吗打不出来」：
   # 九键 5462662 只显示一条整句「济南吗」，「礼貌吗」整个候选栏都没有。下面三条只在输入能以语气词结尾时起作用：
   # 1. 前三条整句里有以语气词结尾的，就按 particle_eos_weight 加上“句子在这里结束”的概率排（我们吗 胜过 我们那）；
@@ -343,6 +350,8 @@ translator:
   cyime_touch_border: 2.5
   # 停一下整理整句时放宽到这么多（2026-12-25）：打字途中照上一行，不变慢；八下以上才放宽，只影响整句，词照上一行列。
   cyime_touch_border_on_pause: 4.7
+  # 停一下再试漏了一个键、多了一个键、两个键打反（2026-12-25），一处当成落点代价这么多（ln）。只影响整句。
+  cyime_pause_edit_cost: 4.6
   cyime_extra_letter_correction: true
   cyime_transposition_correction: true
   cyime_max_word_corrections: 1
