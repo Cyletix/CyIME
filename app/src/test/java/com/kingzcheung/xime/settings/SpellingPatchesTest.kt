@@ -320,6 +320,8 @@ class SpellingPatchesTest {
         // 14 键（11-20）：停顿纠错一个索引管三种，开关由会话选项各管各的，关了漏键也不把索引写成空名。
         val k14 = schema + "cyime_omission_schema: cyime_pause_14jian\ncyime_pause_correction:\n  margin: 3.0\n  letters: true\n"
         assertTrue(SpellingPatches.typoParts(k14, emptySet()).all { it.lines.isEmpty() })
+        // 本来就是空名的（合并键布局停一下只整理、不补查）不再写一遍，免得多部署一次。
+        assertTrue(SpellingPatches.typoParts(schema + "cyime_omission_schema: \"\"\n", emptySet()).all { it.lines.isEmpty() })
         // 写出来是合法补丁，Rime 读到的是 false 和空名。
         val custom = SpellingPatches.patch("", lines)!!
         val patch = (SchemaManager.yaml.parseToYamlNode(custom) as YamlMap).entries.entries.single { it.key.content == "patch" }.value as YamlMap

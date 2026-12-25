@@ -44,6 +44,9 @@ void T9SentenceSearchDone();
 void T9KeyWaiting(bool commit);
 // Before a refinement that a commit waits for already: later keys do not stop it, and it has less time.
 void T9SetRefinementAwaited(bool awaited);
+// Around the pause's choice of a single word (RefineWordChoice), which is no sentence refinement: a key queued meanwhile
+// stops the second model there too (T9SecondScores), where it used to read to the end.
+void T9SetChoosingWords(bool active);
 // Whether the model can score right now. Not read yet: it is read in the background and this says false, so that the
 // first word after the keyboard starts does not hold up the next key.
 bool T9SentenceModelLoaded(const std::string& model);
@@ -56,6 +59,11 @@ bool T9SentenceModelLoaded(const std::string& model);
 // on the host at once), or a key waits.
 size_t T9ChooseWithSecond(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                           const std::vector<double>& gains, const std::vector<char>& learned, size_t today);
+// What the second model makes of each of `texts` after `left_context` (log probability, as T9ChooseWithSecond reads it), for
+// the words weighed one at a time (CandidatePolicy::ChooseWord, 2026-12-25). False, and nothing to go by, where
+// T9ChooseWithSecond would keep today's choice: no such file, not read yet, a key waits.
+bool T9SecondScores(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
+                    std::vector<double>* scores);
 int T9SentenceRefinementState();
 void T9CancelSentenceScores();
 bool T9RefiningSentences();

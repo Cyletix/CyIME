@@ -1597,6 +1597,10 @@ class PolicyTranslation : public Translation {
   an<Candidate> current_;
 };
 
+// Typed with a key that is no letter: ; is ing in 微软双拼, ' parts syllables (a glide puts one before each stroke). The
+// indexes of slips (cyime_omission_schema, cyime_edit_schema) are made of letters only.
+bool BeyondLetters(const string& input) { return input.find_first_of(";'") != string::npos; }
+
 class CandidatePolicy;
 // Each opt-in schema owns its lookup until its filter is destroyed on a schema
 // switch or session close. RefineOmission can probe it before rebuilding a menu.
@@ -1746,8 +1750,8 @@ class CandidatePolicy : public Filter {
     const bool explicit_aux = !engine_->context()->get_property("cyime_aux").empty();
     const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
     const auto& parts = engine_->context()->composition();
-    // The look-ups of slips read the whole input, not what is left of it after a pick.
-    const bool idle = omission_context == engine_->context() && parts.size() == 1;
+    // The look-ups of slips read the whole input, not what is left of it after a pick, and nothing but letters.
+    const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input);
     auto* edits = !explicit_aux && idle && !numeric && !engine_->context()->get_property("cyime_neighbors").empty() ?
         Edits() : nullptr;
     const auto& comp = engine_->context()->composition();
@@ -1905,6 +1909,41 @@ class CandidatePolicy : public Filter {
   // 2070 111 24, 2062 93 14, 2041 67 9; full pinyin 2296 82 12, 2285 65 6, 2271 47 2 (before: 1835, 1983, 2226). Half the
   // common words lost (知道 → 直到, 不是 → 你是) for a few less gained.
   static constexpr double kAfterMessageMargin = 0.5;
+  // The second model (T9ChooseWithSecond) on the best few words too, as on the best few sentences (2026-12-25). Host
+  // engine, 34 MB rerank, new install, the `final` half (public dialogue, KdConv + CrossWOZ), first choice right, off -> on:
+  // first word after the previous message 3058: nine keys 2001 -> 2104, 14 keys 2118 -> 2217, full pinyin 2332 -> 2411;
+  // after a comma 2907: 14 keys 2291 -> 2329, full pinyin 2443 -> 2469 (nine keys do not choose there); pieces of two or
+  // three characters after Han characters 2743: nine keys 1915 -> 2039, 14 keys 1975 -> 2080, full pinyin 2202 -> 2276.
+  // The 3000 commonest words of three characters alone: not one changed. Share 1 and 2, span 3 and 6 tried on the `tune`
+  // half: alike, 2 lost more. The pause waits longer (p95 on the host +5 to +35 ms). Nine keys mix words of two and three
+  // characters, which the second model reads without regard to length. Host comparisons: CYIME_SECOND_WORD_SHARE (0: off),
+  // CYIME_SECOND_WORD_MOST, CYIME_SECOND_WORD_SPAN.
+  static constexpr double kSecondWordShare = 1.0, kSecondWordSpan = 6.0;
+  static constexpr size_t kSecondWordMost = 4;
+  static double SecondWordShare() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const double v = [] { const char* e = std::getenv("CYIME_SECOND_WORD_SHARE"); return e ? std::atof(e) : kSecondWordShare; }();
+    return v;
+#else
+    return kSecondWordShare;
+#endif
+  }
+  static double SecondWordSpan() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const double v = [] { const char* e = std::getenv("CYIME_SECOND_WORD_SPAN"); return e ? std::atof(e) : kSecondWordSpan; }();
+    return v;
+#else
+    return kSecondWordSpan;
+#endif
+  }
+  static size_t SecondWordMost() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    static const size_t v = [] { const char* e = std::getenv("CYIME_SECOND_WORD_MOST"); return e ? static_cast<size_t>(std::atoi(e)) : kSecondWordMost; }();
+    return v;
+#else
+    return kSecondWordMost;
+#endif
+  }
   static double AfterMessageMargin() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     static const double margin = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_MARGIN"); return v ? std::atof(v) : kAfterMessageMargin; }();
@@ -2243,6 +2282,33 @@ class CandidatePolicy : public Filter {
     }
     const double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
     values.front() += margin;
+    // The best few, as close as kSecondWordSpan to the first, read once more by the second model (T9SecondScores): each
+    // loses its share of how much less likely that model finds it than the likeliest of them, so the one to lead is one of
+    // them still. Not where the user picked one of them (learning decides there), and not without the file.
+    const string second_context = after_mark ? left : string(run, left.end());
+    const auto ask_second = [&] {
+      const double share = SecondWordShare();
+      if (!(share > 0) || values.size() < 2) return;
+      const size_t top = std::max_element(values.begin(), values.end()) - values.begin();
+      vector<size_t> near;
+      for (size_t i = 0; i < values.size(); ++i)
+        if (values[i] >= values[top] - SecondWordSpan()) near.push_back(i);
+      std::stable_sort(near.begin(), near.end(), [&](size_t a, size_t b) { return values[a] > values[b]; });
+      if (near.size() > SecondWordMost()) near.resize(SecondWordMost());
+      if (near.size() < 2) return;
+      vector<string> texts;
+      for (const size_t i : near) {
+        // Picked by hand, as above (kByHand): one taken as it stood (kAccepted) does not turn it off, or the word it lifted
+        // would lose its place the next time (2026-12-25 review).
+        if (picks[i] >= kByHand || typed[i] > 0 || cyime::LearnedContext::Amount(where.one, words[i]) >= kByHand) return;
+        texts.push_back(words[i]);
+      }
+      vector<double> second;
+      if (!T9SecondScores(word_model_, second_context, texts, &second)) return;
+      const double most = *std::max_element(second.begin(), second.end());
+      for (size_t k = 0; k < near.size(); ++k) values[near[k]] += share * (second[k] - most);
+    };
+    ask_second();
     size_t winner = std::max_element(values.begin(), values.end()) - values.begin();
     bool starts = after_mark && !numeric && characters == 3 && PiecesAtStart();
     if (starts && !made.front() && (!made[winner] || picked_first)) {
@@ -2254,6 +2320,7 @@ class CandidatePolicy : public Filter {
       menu_only();
       for (size_t i = 0; i < words.size(); ++i) values[i] = alone[i] + kAfterMarkWeight * scores[i] - turns[i];
       values.front() += margin;
+      ask_second();
       winner = std::max_element(values.begin(), values.end()) - values.begin();
     }
     const vector<double> unlearned = values;
@@ -2431,7 +2498,9 @@ bool RefineOmission(rime::Context* context) {
   const size_t rest = context ? RestStart(context->composition()) : kNoRest;
   if (rest == kNoRest || context->input().size() < rest + 4 || context->input().size() > 80 ||
       // Letters: a-z, and the 14-key merged keys (QETUOADGJZCB); a scheme without a pause prism for them finds nothing.
-      (context->input().find_first_not_of("abcdefghijklmnopqrstuvwxyzQETUOADGJZCB") != std::string::npos &&
+      // And ; (ing of 微软双拼) and ' (between the strokes of a glide, or typed): the sentences are weighed all the same,
+      // slips are not looked up (BeyondLetters).
+      (context->input().find_first_not_of("abcdefghijklmnopqrstuvwxyzQETUOADGJZCB;'") != std::string::npos &&
        (context->input().size() < 6 || context->input().size() > 32 ||
         context->input().find_first_not_of("23456789") != std::string::npos)) ||
       context->caret_pos() != context->input().size() ||
@@ -2445,7 +2514,8 @@ bool RefineOmission(rime::Context* context) {
   const bool sentences = !numeric && registered != spelling_policies.end() && registered->second->PauseSentences();
   // Letters: nothing to look up when the scheme has no pause prism, its switches are all off or the input is too long.
   if (!numeric && !sentences &&
-      (registered == spelling_policies.end() || !registered->second->PauseLookup(context->input().size())))
+      (registered == spelling_policies.end() || !registered->second->PauseLookup(context->input().size()) ||
+       BeyondLetters(context->input())))
     return false;
   if (context->composition().size() > 1 && !sentences) return false;
   if (!numeric && registered != spelling_policies.end()) registered->second->NoteSeen(original.menu.get());
@@ -2638,6 +2708,11 @@ bool RefineWordChoice(rime::Context* context) {
       context->caret_pos() != context->input().size() || RestStart(context->composition()) == kNoRest ||
       context->input().size() == RestStart(context->composition()) ||
       context->input().size() - RestStart(context->composition()) > 32 || context->composition().back().selected_index != 0) return false;
+  // Keys queued from here on stop the second model's reading (T9SecondScores in ChooseWord).
+  struct Choosing {
+    Choosing() { rime::T9SetChoosingWords(true); }
+    ~Choosing() { rime::T9SetChoosingWords(false); }
+  } choosing;
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
   registered->second->NoteSeen(original.menu.get());

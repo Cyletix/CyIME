@@ -85,6 +85,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             ui.currentSchemaId, ui.inputSessionId, ui.inputTarget, service.rimeEngine.currentCandidateRevision())
     }
 
+    /** 停一下整理换了候选（[revision] 是整理前的版本），见 [ChineseGlideDeleteHistory.refined]。在按键线程调用。 */
+    internal fun onRefined(revision: Long) {
+        if (chineseGlideDeleteEnabled()) chineseGlideDeletes.refined(revision, chineseGlideState())
+    }
+
     private fun chineseCodeSyllables(code: String, result: com.kingzcheung.xime.rime.RimeProcessResult?,
         allowIncomplete: Boolean = false): List<String>? {
         val ui = service.uiState.value

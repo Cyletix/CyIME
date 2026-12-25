@@ -247,6 +247,29 @@ TEST_F(RerankModelTest, ReadsWhatIsSharedOnce) {
   EXPECT_EQ(own->last_read(), 2u);
 }
 
+TEST_F(RerankModelTest, StoppedHalfWayKeepsNothingHalfRead) {
+  const auto own = cyime::T9RerankModel::Load(Write(model_.File()));
+  const auto fresh = cyime::T9RerankModel::Load(Write(model_.File()));
+  ASSERT_TRUE(own && fresh);
+  const std::vector<int32_t> context{9, 8, 7};
+  const std::vector<std::vector<int32_t>> texts{{10, 11, 12, 13}, {10, 11, 12, 14, 15}, {16, 17, 18, 19}};
+  for (int asked = 0; asked <= kLayers; ++asked) {  // stopped before the first layer, before the next ones, before the head
+    own->Forget();
+    own->Score(context, {{10, 11, 20, 21}});  // something read before, which a stop must not spoil either
+    int times = 0;
+    const auto stopped = own->Score(context, texts, [&] { return times++ >= asked; });
+    for (double v : stopped) EXPECT_TRUE(std::isnan(v)) << asked;
+    EXPECT_GT(times, 0);
+    const auto again = own->Score(context, texts);
+    for (size_t i = 0; i < texts.size(); ++i) EXPECT_EQ(again[i], fresh->Score(context, {texts[i]})[0]) << asked;
+  }
+  own->Forget();
+  int asked = 0;
+  const auto whole = own->Score(context, texts, [&] { ++asked; return false; });  // never stopping: the same numbers
+  EXPECT_GT(asked, 1);
+  for (size_t i = 0; i < texts.size(); ++i) EXPECT_EQ(whole[i], fresh->Score(context, {texts[i]})[0]);
+}
+
 TEST_F(RerankModelTest, LeavesOutWhatItCannotRead) {
   const auto own = cyime::T9RerankModel::Load(Write(model_.File()));
   ASSERT_TRUE(own);

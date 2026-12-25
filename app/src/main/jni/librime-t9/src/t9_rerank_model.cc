@@ -995,10 +995,10 @@ std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path& 
 }
 
 // Reads the nodes from `from` on, all of one layer before the next: a matrix is fetched from memory once for all of them.
-void T9RerankModel::Read(size_t from) {
+bool T9RerankModel::Read(size_t from, const std::function<bool()>& stop) {
   Tree& t = *tree_;
   const size_t d = width_, block = layers_.size() * 2 * d, n = t.nodes.size() - from;
-  if (!n) return;
+  if (!n) return true;
 #if !defined(CYIME_RERANK_ONE_THREAD)
   if (!t.pair && !t.alone && std::thread::hardware_concurrency() > 1) {
     try {
@@ -1030,6 +1030,7 @@ void T9RerankModel::Read(size_t from) {
   };
   const auto add = [&](size_t o, size_t i, const F8& v) { Put(&state[i * d + o], Eight(&state[i * d + o]) + v); };
   for (size_t layer = 0; layer < layers_.size(); ++layer) {
+    if (stop && stop()) return false;
     const Layer& l = layers_[layer];
     for (size_t i = 0; i < n; ++i) Normalize(&state[i * d], l.gain1, l.bias1, &a[i * d]);
     times(l.look, a, [&](size_t o, size_t i, const F8& v) { Put(&look[i * 3 * d + o], v); });
@@ -1061,6 +1062,7 @@ void T9RerankModel::Read(size_t from) {
     Normalize(&state[i * d], last_gain_, last_bias_, a.data());
     t.nodes[from + i].scale = Quantize(a.data(), d, &t.end[(from + i) * d]);
   }
+  return true;
 }
 
 // The sum over everything that could follow each of these characters, as a logarithm.
@@ -1103,16 +1105,18 @@ void T9RerankModel::Weigh(const std::vector<int32_t>& nodes) {
   }
 }
 
-std::vector<double> T9RerankModel::Score(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts) {
+std::vector<double> T9RerankModel::Score(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
+                                         const std::function<bool()>& stop) {
   try {
-    return ReadAndWeigh(context, texts);
+    return ReadAndWeigh(context, texts, stop);
   } catch (...) {  // out of memory: characters noted but not read must not count as read the next time
     Forget();
     throw;
   }
 }
 
-std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts) {
+std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
+                                                const std::function<bool()>& stop) {
   std::vector<double> result(texts.size(), std::numeric_limits<double>::quiet_NaN());
   const auto good = [&](int32_t token) { return token >= 0 && static_cast<size_t>(token) < vocabulary_; };
   if (!std::all_of(context.begin(), context.end(), good)) return result;
@@ -1141,7 +1145,11 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
     from = lay();
   }
   last_read_ = tree_->nodes.size() - from;
-  Read(from);
+  // Stopped: the new characters are noted but not read (or half), so all of it goes, as after a throw.
+  if (!Read(from, stop) || (stop && stop())) {
+    Forget();
+    return result;
+  }
   std::vector<int32_t> open;
   for (const auto& nodes : way)
     for (int32_t node : nodes)
@@ -1182,12 +1190,13 @@ struct T9RerankModel::Tree {};
 T9RerankModel::T9RerankModel() = default;
 T9RerankModel::~T9RerankModel() = default;
 std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path&) { return nullptr; }
-std::vector<double> T9RerankModel::Score(const std::vector<int32_t>&, const std::vector<std::vector<int32_t>>& texts) {
+std::vector<double> T9RerankModel::Score(const std::vector<int32_t>&, const std::vector<std::vector<int32_t>>& texts,
+                                         const std::function<bool()>&) {
   return std::vector<double>(texts.size(), std::numeric_limits<double>::quiet_NaN());
 }
 void T9RerankModel::Forget() {}
 void T9RerankModel::Remember(size_t) {}
-void T9RerankModel::Read(size_t) {}
+bool T9RerankModel::Read(size_t, const std::function<bool()>&) { return true; }
 void T9RerankModel::Weigh(const std::vector<int32_t>&) {}
 #endif
 

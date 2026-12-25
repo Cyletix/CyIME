@@ -12,7 +12,8 @@ import java.util.List;
  *
  * SentenceEvalProbe LIB USER CASES OUT SCHEMAS SHARD/COUNT
  *   CASES: keys.tsv of keys.py (id, text, pinyin, flypy); SCHEMAS: comma list of t9_pinyin, pinyin_14jian,
- *   rime_ice, double_pinyin_flypy, double_pinyin_flypy_14jian; SHARD/COUNT: this process takes rows with index % COUNT == SHARD.
+ *   rime_ice, double_pinyin_flypy, double_pinyin_flypy_14jian, and eval_layout, eval_layout_flypy (layout_schema.py: a layout of
+ *   the user's own with two letters on a key, -Dlayout.groups=we,rt,io,sd,fg,jk,xc,bn as given to it); SHARD/COUNT: this process takes rows with index % COUNT == SHARD.
  * Output, one row per schema and case: schema, id, keys, rank right after the last key, rank after the pause
  * (1-based within 100, -1 = absent), first candidate after the pause, first 5 after the pause (| separated),
  * microseconds for typing, microseconds waiting for the refinement, the engine's scoring status
@@ -24,6 +25,11 @@ import java.util.List;
  * last N chars.
  * A seventh column (build_pronoun_set.py): with -Dnote.last=true the engine is told that it was typed before the clause, as
  * the keyboard tells it of every commit; clauses without one ("-") are left out, for nothing takes the one before back.
+ * -Drefine.SCHEMA=none | words: on a pause the letter keyboards do nothing, or only weigh a single word by the text before it
+ * (nativeRefineWords), as the app did for some layouts and switches before 2026-12-25; not given = the whole pass;
+ * full = the whole pass also when the schema names no look-up (漏键, 顺序 switched off: both names empty, read back as null).
+ * -Dtype.split=N: a ' after every N syllables, as gliding types them (26 keys, 双拼, 14 keys). -Dtype.exact=true: 14 keys with one
+ * letter, in the middle, slid out exactly (lower case). Schema eval_semicolon (layout_schema.py): 小鹤 with ing on ; as 微软双拼 has it.
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
@@ -37,6 +43,44 @@ public final class SentenceEvalProbe {
     StringBuilder b = new StringBuilder();
     for (char c : letters.toCharArray()) if (c >= 'a' && c <= 'z') b.append(T9MixedLearnProbe.KEYS14.charAt(c - 'a'));
     return b.toString();
+  }
+
+  /** What tapping the keys of the user's own layout types: a key with two letters sends the first. */
+  static String grouped(String letters) {
+    StringBuilder b = new StringBuilder();
+    for (char c : letters.toCharArray()) {
+      char key = c;
+      for (String g : System.getProperty("layout.groups", "we,rt,io,sd,fg,jk,xc,bn").split(",")) if (g.indexOf(c) > 0) key = g.charAt(0);
+      if (c >= 'a' && c <= 'z') b.append(key);
+    }
+    return b.toString();
+  }
+
+  /** The keys of one syllable. */
+  static String typed(String schema, String pinyin, String flypy) {
+    switch (schema) {
+      case "double_pinyin_flypy": return flypy;
+      case "eval_semicolon": return pinyin.endsWith("ing") ? flypy.charAt(0) + ";" : flypy;
+      case "double_pinyin_flypy_14jian": return merged14(flypy);
+      case "eval_layout": return grouped(pinyin);
+      case "eval_layout_flypy": return grouped(flypy);
+      default: return T9MixedLearnProbe.digits(pinyin);
+    }
+  }
+
+  static String typed(String schema, String[] f) {
+    String[] syllables = f[2].split("'");
+    int split = Integer.getInteger("type.split", 0);
+    if (f[3].length() != 2 * syllables.length) throw new IllegalArgumentException("flypy " + f[0]);
+    StringBuilder keys = new StringBuilder();
+    for (int i = 0; i < syllables.length; i++) {
+      if (split > 0 && i > 0 && i % split == 0) keys.append('\'');
+      String code = typed(schema, syllables[i], f[3].substring(2 * i, 2 * i + 2));
+      if (Boolean.getBoolean("type.exact") && schema.equals("pinyin_14jian") && i == syllables.length / 2)
+        code = syllables[i].charAt(0) + code.substring(1);
+      keys.append(code);
+    }
+    return keys.toString();
   }
 
   public static void main(String[] a) throws Exception {
@@ -72,7 +116,10 @@ public final class SentenceEvalProbe {
             || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null
             // 14 键双拼的补查方案是空名（读出来是 null），键盘从 12-25 起停一下照样交给引擎整理（ImeSessionController.pauseRefines）。
             // -Drefine.k14double=true 照这样量；不写 = 以前的键盘，停一下什么也不做。
-            || Boolean.getBoolean("refine.k14double") && schema.equals("double_pinyin_flypy_14jian");
+            || Boolean.getBoolean("refine.k14double") && schema.equals("double_pinyin_flypy_14jian")
+            || schema.startsWith("eval_layout")
+            || System.getProperty("refine." + schema, "").equals("full");
+        String refine = nine ? "" : System.getProperty("refine." + schema, "");
         for (int n = 1; n < lines.size(); n++) {
           if ((n - 1) % count != shard || lines.get(n).isEmpty()) continue;
           String[] f = lines.get(n).split("\t", -1);
@@ -81,9 +128,7 @@ public final class SentenceEvalProbe {
             e.nativeNoteTypedText(f[6]);
           }
           // 14 键小鹤双拼：小鹤的键再按到 14 键的合并键上（键位同 14 键全拼）。
-          String keys = schema.equals("double_pinyin_flypy") ? f[3]
-              : schema.equals("double_pinyin_flypy_14jian") ? merged14(f[3])
-              : T9MixedLearnProbe.digits(f[2].replace("'", ""));
+          String keys = typed(schema, f);
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
           // build_context_set.py cases: the text before the clause is what the app reports in front of the cursor.
           // -Dcontext.shuffle=true: the context of a clause far down the list, as if the text box were in another chat.
@@ -109,7 +154,8 @@ public final class SentenceEvalProbe {
           int state = e.nativeT9RefinementState();
           while (state == 1 && (System.nanoTime() - w0) / 1_000_000 < settleMs) { Thread.sleep(5); state = e.nativeT9RefinementState(); }
           if (state == 2) e.nativeRefineT9Sentences();
-          if (idle && state != 1) e.nativeRefineOmission();
+          if (refine.equals("words")) e.nativeRefineWords();
+          else if (idle && state != 1 && !refine.equals("none")) e.nativeRefineOmission();
           long waited = (System.nanoTime() - w0) / 1000;
           String[][] rows = e.nativeInspectCandidates(100);
           StringBuilder top = new StringBuilder();

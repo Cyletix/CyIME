@@ -22,10 +22,21 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 K14 = "qwQerEtyTuiUopOasAdfDghGjkJzxZcvCbnB"
+sys.path.insert(0, str(HERE.parent / "public_eval"))
+from keys import flypy  # noqa: E402  小鹤双拼的键
+
+
+def merged14(s):
+    return "".join(c if K14.find(c) < 0 else K14[K14.find(c) - K14.find(c) % 3 + 2] for c in s)
+
+
+# 每种布局按的键，从带 ' 的全拼算（双拼要知道音节在哪断）。
 LAYOUTS = {
-    "t9_pinyin": lambda s: "".join("22233344455566677778889999"[ord(c) - 97] for c in s),
-    "pinyin_14jian": lambda s: "".join(c if K14.find(c) < 0 else K14[K14.find(c) - K14.find(c) % 3 + 2] for c in s),
-    "rime_ice": lambda s: s,
+    "t9_pinyin": lambda p: "".join("22233344455566677778889999"[ord(c) - 97] for c in p.replace("'", "")),
+    "pinyin_14jian": lambda p: merged14(p.replace("'", "")),
+    "rime_ice": lambda p: p.replace("'", ""),
+    "double_pinyin_flypy": lambda p: "".join(flypy(x) or x for x in p.split("'")),
+    "double_pinyin_flypy_14jian": lambda p: merged14("".join(flypy(x) or x for x in p.split("'"))),
 }
 
 
@@ -57,9 +68,9 @@ def run(args):
             if kind == "base" and args.learn_only:
                 continue
             script = out / f"{kind}-{layout}.txt"
-            script.write_text(("O\tcyime_mixed_input\t1\n" if args.mixed else "") + "".join(line(r, keys(r[4].replace("'", ""))) for r in rows)
-                              + "".join(f"# also {half}\n" + "".join(line(r, keys(r[4].replace("'", ""))) for r in part) for half, part in also)
-                              + "".join(f"M\tthen {r[1]}\t{keys(r[4].replace(chr(39), ''))}\t{r[3]}\n" for r in then), encoding="utf-8")
+            script.write_text(("O\tcyime_mixed_input\t1\n" if args.mixed else "") + "".join(line(r, keys(r[4])) for r in rows)
+                              + "".join(f"# also {half}\n" + "".join(line(r, keys(r[4])) for r in part) for half, part in also)
+                              + "".join(f"M\tthen {r[1]}\t{keys(r[4])}\t{r[3]}\n" for r in then), encoding="utf-8")
             user = Path(tempfile.mkdtemp(dir=out)) / "user"
             shutil.copytree(work / "tpl4", user, symlinks=True)
             jobs.append((subprocess.Popen(["java", "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", str(classes), "LearnScriptProbe",
