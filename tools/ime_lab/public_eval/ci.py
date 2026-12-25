@@ -15,6 +15,9 @@ of that run of this repository (Rerank Context) into that folder; "models_patter
 to a machine ("shards" = how many) instead of "half" of cases.tsv; see build_stream_set.py.
 "learn": 900 types that many sentences in order with learning on (learning_stream/stream.py) and compares "pairs" of tags; a run
 with "mixed": true has 中英混输 on.
+"touch": [{"schema": "t9_pinyin", "mode": "slip"}, ...] types the sentences of "cases" with a simulated finger instead
+(touch_sim/README.md): one entry a machine ("shards" is their number), "mode" clean | slip | wrong, "args" more arguments for
+gen_merged.py / gen2.py, "half", "every" and "from" as wanted; every run gets the same taps.
 "dump": true prints keys.tsv, out-*.tsv and pool-*.tsv tar.zst-compressed in base64 lines "DUMP <line>" at the end of the
 score step's log, for offline work where the run's attachments cannot be downloaded.
 
@@ -132,6 +135,9 @@ def evaluate_run(request, work, run, engine, shard, out):
         for path in (out / tag).glob("learn-*.tsv"):
             path.rename(out / f"learn-{shard}-{tag}-{path.name[6:]}")
         return
+    if request.get("touch"):
+        touch_run(request, work, cases / "eval", request["touch"][int(shard)], shard, tag, out, env)
+        return
     procs = os.cpu_count()
     subprocess.check_call(["bash", str(HERE / "run.sh"), str(work), str(keys), f"{tag}-{shard}", str(procs), request.get("schemas", "t9_pinyin,pinyin_14jian")], env=env)
     for path in sorted((work / "eval").glob(f"out-{tag}-{shard}-*.tsv")) + sorted((work / "eval").glob(f"pool-{tag}-{shard}-*.tsv")):
@@ -142,8 +148,43 @@ def evaluate_run(request, work, run, engine, shard, out):
         raise SystemExit("probe failed")
 
 
+def touch_run(request, work, sets, entry, shard, tag, out, env):
+    """One layout and one kind of finger (touch_sim/), split over the machine's cores."""
+    sim, schema = HERE.parent / "touch_sim", entry["schema"]
+    rows = [x.split("\t") for x in (sets / request.get("cases", "cases.tsv")).read_text(encoding="utf-8").split("\n")[1:] if x]
+    rows = [r for r in rows if r[1] == entry.get("half", request.get("half", "tune"))][entry.get("from", 0)::entry.get("every", request.get("every", 1))]
+    source, taps = work / "touch-source.tsv", out / f"touch-{shard}-cases.tsv"
+    source.write_text("".join(f"{r[0]}\t{r[4].replace(chr(39), '')}\t{r[3]}\n" for r in rows), encoding="utf-8")
+    layout = {"t9_pinyin": "t9", "pinyin_14jian": "k14"}.get(schema)
+    subprocess.check_call([sys.executable, "-I", str(sim / ("gen_merged.py" if layout else "gen2.py"))] + ([layout] if layout else [])
+                          + [str(source), str(taps), entry["mode"]] + entry.get("args", []))
+    subprocess.check_call(["javac", "-encoding", "UTF-8", "-cp", str(work / "evcls"), "-d", str(work / "evcls"),
+                           str(HERE.parent / "host_replay/MergedTouchProbe.java")])
+    lines, procs = taps.read_text(encoding="utf-8").splitlines(True), []
+    for i in range(os.cpu_count()):
+        part = work / f"touch-part-{i}.tsv"
+        part.write_text("".join(lines[i::os.cpu_count()]), encoding="utf-8")
+        procs.append(subprocess.Popen(["bash", str(sim / "run_merged.sh"), str(work), f"{tag}-{i}", str(part), schema, "touch"],
+                                      env=dict(env, PROBE_CLASSES=str(work / "evcls"), TPL=str(work / "tpl4"), NEAR="-")))
+    for p in procs: p.wait()
+    logs = [(work / f"touch/log-{tag}-{i}").read_text(encoding="utf-8", errors="replace") for i in range(len(procs))]
+    if any("FAILED" in x for x in logs):
+        print("\n".join(x[-3000:] for x in logs))
+        raise SystemExit("probe failed")
+    (out / f"touch-{shard}-{tag}.tsv").write_text("".join((work / f"touch/out-{tag}-{i}.tsv").read_text(encoding="utf-8") for i in range(len(procs))), encoding="utf-8")
+
+
 def score(request, out):
     out, runs = Path(out), request["runs"]
+    if request.get("touch"):
+        for shard, entry in enumerate(request["touch"]):
+            print(f"== {json.dumps(entry, ensure_ascii=False)}", flush=True)
+            path = {r["tag"]: out / f"touch-{shard}-{r['tag']}.tsv" for r in runs}
+            done = [f"{t}={p}" for t, p in path.items() if p.exists()]
+            if done:
+                subprocess.check_call([sys.executable, "-I", str(HERE.parent / "touch_sim/summary.py"), str(out / f"touch-{shard}-cases.tsv")] + done
+                                      + ["--list", str(request.get("list", 10))])
+        return
     if request.get("learn"):
         for pair, schema, shard in ((p, s, k) for p in request["pairs"] for k in range(request.get("shards", 1)) for s in request["schemas"].split(",")):
                 if not all((out / f"learn-{shard}-{tag}-{schema}.tsv").exists() for tag in pair):

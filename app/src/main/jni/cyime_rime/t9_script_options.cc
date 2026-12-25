@@ -67,7 +67,17 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   double border = 0;
   config->GetDouble("translator/cyime_touch_border", &border);
   if (context && !merged_option.empty() && context->get_option(merged_option)) border = 99.0;
-  if (context && border > 0) t9_border_taps_ = T9BorderTaps(context->get_property("cyime_touch"), border);
+  double on_pause = 0;
+  config->GetDouble("translator/cyime_touch_border_on_pause", &on_pause);
+  if (context && border > 0) {
+    const string touch = context->get_property("cyime_touch");
+    if (on_pause > border && context->input().size() >= 8) t9_pause_taps_ = T9BorderTaps(touch, on_pause);
+    t9_border_taps_ = T9BorderTaps(touch, border);
+  }
+  config->GetDouble("t9/pause_slip_charge", &t9_pause_slip_charge_);
+  config->GetDouble("t9/pause_slip_weight", &t9_pause_slip_weight_);
+  config->GetDouble("t9/pause_slip_margin", &t9_pause_slip_margin_);
+  config->GetDouble("t9/pause_slip_cut_margin", &t9_pause_slip_cut_margin_);
   config->GetDouble("t9/border_slip_margin", &t9_border_slip_margin_);
   config->GetDouble("t9/border_slip_ahead", &t9_border_slip_ahead_);
   config->GetBool("t9/joint_decoder", &t9_joint_);
