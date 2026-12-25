@@ -956,7 +956,9 @@ val prepareChineseDictionaries by tasks.registering {
             // models (T9DecodeJoint search_edits, 2026-12-25), each at the price of a tap this far off (ln). 4.6 finds more
             // (1302 of 2399 with a letter left out, against 1121; 449 without) and takes more from sentences with one key
             // pressed for the next (1847 without, 1778 at 4.6, 1822 now): tools/ime_lab/touch_sim/README.md.
-            "  cyime_pause_edit_cost: 6.6\n" +
+            // Two keys swapped are cheaper (2026-12-26): one such place a key, against one for every key that may be missing.
+            // Across two syllables too (t9_crossed_swap.h).
+            "  cyime_pause_edit_cost: 6.6\n  cyime_pause_swap_cost: 3.5\n" +
             // One letter typed too many inside a syllable (zhonng → 中, shhi → 是), only as an extra key press
             // (same key twice or a neighbour); same 20x gate, never first (docs/development/typo-correction-20261021.md).
             "  cyime_extra_letter_correction: true\n" +
@@ -1431,7 +1433,8 @@ val prepareChineseDictionaries by tasks.registering {
             "\ntranslator:\n  enable_correction: true\n  cyime_neighbor_correction: true\n" +
             // 2026-12-25 落点只在停一下、八下以上时用（打字途中用会让认错键的常用词往后退，touch_sim/README.md），和打反的一起
             // 由两个模型找，同全拼（上面 26 键 cyime_pause_edit_cost）。
-            "  cyime_touch_on_pause_only: true\n  cyime_pause_edit_cost: 5.0\n" +
+            // 打反 2026-12-26 单独定价：1.0 多救回 1%，但打对的「最低价格是」成了「在芝加哥时」。
+            "  cyime_touch_on_pause_only: true\n  cyime_pause_edit_cost: 5.0\n  cyime_pause_swap_cost: 3.0\n" +
             "  sentence_char_homophones: 4\n  sentence_position_penalty: -2.0\n" +
             "  sentence_position_final_only: [${particles.joinToString(", ")}]\n" +
             "  sentence_position_initial_only: [把, 被]\n" +
