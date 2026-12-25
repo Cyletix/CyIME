@@ -848,10 +848,43 @@ index 0729681..6915dc7 100644
  
  template <class Loader, class ResourceProvider = ConfigResourceProvider>
 diff --git a/src/rime/config/config_data.cc b/src/rime/config/config_data.cc
-index e3e73db..602cf1b 100644
+index e3e73db..81fb26f 100644
 --- a/src/rime/config/config_data.cc
 +++ b/src/rime/config/config_data.cc
-@@ -27,7 +27,34 @@ ConfigData::~ConfigData() {
+@@ -7,8 +7,13 @@
+ #include <fstream>
+ #include <sstream>
+ #include <boost/algorithm/string.hpp>
++#include <atomic>
+ #include <filesystem>
+ #include <yaml-cpp/yaml.h>
++#ifndef _WIN32
++#include <fcntl.h>
++#include <unistd.h>
++#endif
+ #include <rime/config/config_compiler.h>
+ #include <rime/config/config_cow_ref.h>
+ #include <rime/config/config_data.h>
+@@ -21,13 +26,57 @@ an<ConfigItem> ConvertFromYaml(const YAML::Node& yaml_node,
+ 
+ void EmitYaml(an<ConfigItem> node, YAML::Emitter* emitter, int depth);
+ 
++namespace {
++// CyIME: what was written reaches the disk before it is moved into place (f2fs, ext4 without auto_da_alloc: a power
++// cut soon after could leave the renamed file empty), and the move itself after it.
++void SyncToDisk(const path& file, bool directory) {
++#ifndef _WIN32
++  const int fd = ::open(file.c_str(), O_RDONLY | (directory ? O_DIRECTORY : 0));
++  if (fd < 0) return;
++  ::fsync(fd);
++  ::close(fd);
++#endif
++}
++}  // namespace
++
+ ConfigData::~ConfigData() {
+   if (auto_save_)
+     Save();
  }
  
  bool ConfigData::Save() {
@@ -861,8 +894,10 @@ index e3e73db..602cf1b 100644
 +    return false;
 +  // CyIME: written beside the file and moved into its place. Written into the file itself, a process killed (or a disk
 +  // full) half way left an empty user.yaml, and with it every switch the user had set was gone.
++  // One name a save: two holders of the same file (one let go while another loads it again) never write one file.
++  static std::atomic<unsigned> saves{0};
 +  path beside(file_path_);
-+  beside += ".saving";
++  beside += ".saving" + std::to_string(saves++);
 +  std::error_code error;
 +  bool written = false;
 +  {
@@ -871,6 +906,7 @@ index e3e73db..602cf1b 100644
 +    out.close();
 +    written = written && !out.fail();
 +  }
++  if (written) SyncToDisk(beside, false);
 +  if (!written) {
 +    LOG(ERROR) << "config not saved, the file is left as it was: " << file_path_;
 +    std::filesystem::remove(beside, error);
@@ -882,12 +918,13 @@ index e3e73db..602cf1b 100644
 +    std::filesystem::remove(beside, error);
 +    return SaveToFile(file_path_);
 +  }
++  SyncToDisk(path(file_path_).parent_path(), true);
 +  modified_ = false;
 +  return true;
  }
  
  bool ConfigData::LoadFromStream(std::istream& stream) {
-@@ -200,6 +227,7 @@ an<ConfigItemRef> TraverseCopyOnWrite(an<ConfigItemRef> head,
+@@ -200,6 +249,7 @@ an<ConfigItemRef> TraverseCopyOnWrite(an<ConfigItemRef> head,
  
  bool ConfigData::TraverseWrite(const string& node_path, an<ConfigItem> item) {
    LOG(INFO) << "write: " << node_path;
@@ -895,7 +932,7 @@ index e3e73db..602cf1b 100644
    auto root = New<ConfigDataRootRef>(this);
    if (auto target = TraverseCopyOnWrite(root, node_path)) {
      *target = item;
-@@ -225,11 +253,11 @@ string ConfigData::JoinPath(const vector<string>& keys) {
+@@ -225,11 +275,11 @@ string ConfigData::JoinPath(const vector<string>& keys) {
  an<ConfigItem> ConfigData::Traverse(const string& node_path) {
    DLOG(INFO) << "traverse: " << node_path;
    if (node_path.empty() || node_path == "/") {
@@ -1124,8 +1161,8 @@ index 85cac5c..d0f23e1 100644
 +      for (size_t i = 0; i < whole.size() && touch_offset != string::npos; ++i)
 +        if (touch_known_[i] && touch_letters_[i] != whole[i]) touch_offset = string::npos;
 +    }
-+    if (border_only && touch_offset == string::npos) return;
 +  }
++  if (border_only && touch_offset == string::npos) return;  // also when touch points were not read (pause only)
 +  const double border = border_only && OnPause() ? touch_border_on_pause_ : touch_border_;
 +  // The keys the finger may have meant at `pos` of `key`, each with its cost.
 +  vector<std::pair<char, double>> fallback;

@@ -2046,9 +2046,15 @@ object KeysConfigHelper {
      * 没标语言的导入方案直接用 xime.yaml 的表，表里角标是「画（、上屏 (」这样写的：上滑下滑也上屏画着的那个
      * （已知反例 CE-003；中文键盘的角标由 [QwertySwipeSymbols] 给，本来就一致）。
      */
-    internal fun cornersAsPrinted(config: KeyGestureConfig): KeyGestureConfig {
-        fun printed(def: GestureDef?) = if (def != null && sameButWidth(def.label, def.value)) def.copy(value = def.label) else def
-        return config.copy(swipeUp = printed(config.swipeUp), swipeDown = printed(config.swipeDown))
+    internal fun cornersAsPrinted(config: KeyGestureConfig, fullWidth: Boolean = true): KeyGestureConfig {
+        // 半角时反过来：画的也换成半角的那个，和上屏的一样。
+        fun printed(def: GestureDef?) = if (def == null || !sameButWidth(def.label, def.value)) def
+            else if (fullWidth) def.copy(value = def.label)
+            else com.kingzcheung.xime.service.punctuationWidth(def.value, full = false).let { def.copy(label = it, value = it) }
+        // 点按：全角时送画着的（[fullWidthFace]）；半角时键面画送出的半角那个（逗号键画「，」送 , 时画 ,）。
+        val tap = config.tap?.takeIf { !fullWidth && sameButWidth(it.label, it.value) }
+            ?.let { it.copy(label = com.kingzcheung.xime.service.punctuationWidth(it.value, full = false)) } ?: config.tap
+        return config.copy(tap = tap, swipeUp = printed(config.swipeUp), swipeDown = printed(config.swipeDown))
     }
 
     /** 主键区有没有键画着 [value] 的全角样子、送的却是半角的 [value]（逗号键：画「，」送 ,）；没有给 null。 */
@@ -2104,7 +2110,7 @@ object KeysConfigHelper {
         val letters = LetterLanguage.of(profile.language)
         if (profile.language !in setOf(InputLanguage.CHINESE, InputLanguage.ENGLISH) && letters == null)
             return config[normalized]?.let { withoutNumberRowDigits(normalized, it) }
-                ?.let { if (profile.language == InputLanguage.UNSPECIFIED) cornersAsPrinted(it) else it }
+                ?.let { if (profile.language == InputLanguage.UNSPECIFIED) cornersAsPrinted(it, cornerFullWidth) else it }
         // 西班牙、德、法、俄、韩语键盘用英文键盘的角标（同一位置同一个半角符号）。
         val english = englishKeyboard || letters != null
         val custom = letterLayout(schemaId, isAsciiMode)
