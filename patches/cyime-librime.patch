@@ -4673,7 +4673,7 @@ index 99e4511..fbc74c9 100644
  #include <rime/common.h>
  #include <rime/composition.h>
  #include <rime/candidate.h>
-@@ -19,13 +24,30 @@
+@@ -19,13 +24,31 @@
  #include <rime/engine.h>
  #include <rime/language.h>
  #include <rime/schema.h>
@@ -4698,6 +4698,7 @@ index 99e4511..fbc74c9 100644
 +#include <full_pinyin_aux.h>
 +#include <full_pinyin_tail.h>
  #include <rime/gear/script_translator.h>
++#include <learned_given_name.h>
 +#include <learned_spelling.h>
 +#include <menu_likelihood.h>
 +#include <type_traits>
@@ -5863,6 +5864,18 @@ index 99e4511..fbc74c9 100644
 +  if (spelling_memo_.size() >= kMemoSize) spelling_memo_.clear();
 +  spelling_memo_.emplace(code, result);
    return result;
+ }
+ 
+@@ -381,9 +1337,11 @@ bool ScriptTranslator::ProcessSegmentOnCommit(CommitEntry& commit_entry,
+   return true;
+ }
+ 
+ bool ScriptTranslator::Memorize(const CommitEntry& commit_entry) {
+   UpdateElements(commit_entry);
+   user_dict_->UpdateEntry(commit_entry, 1);
++  // CyIME (learned_given_name.h): 张心怡 picked, 心怡 alone counts as used too.
++  cyime::LearnGivenName(user_dict_.get(), static_cast<const DictEntry&>(commit_entry));
+   return true;
  }
  
 @@ -393,12 +1349,15 @@ Spans ScriptSyllabifier::Syllabify(const Phrase* phrase) {

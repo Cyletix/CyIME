@@ -1574,7 +1574,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // What the picks of a learned word add to the model's score of it (learned_evidence.h, 3.): the same for every
     // line the word extends, so it is worked out once for the word and not for each of them.
     double learned = 0;
+    // ln P(the word | a given name stands here) (person_names.h); -inf for a word that is none.
+    double given = cyime::PersonNames::Never();
+    // The surname of a name the user has picked before (杨志刚 learned whole); kUnseen for any other word.
+    int32_t known_by = ::T9NgramModel::kUnseen;
   };
+  // A given name after a surname (心怡 after 张), whatever the model has seen of the two.
+  const cyime::PersonNames* const names = o.t9_ngram_ ? o.t9_ngram_->Names() : nullptr;
   std::unordered_map<const DictEntry*, T9LmEntry> lm_entries;
   // lm_entries goes by the address: words weighed for the search of edits and not taken stay alive as long as it does.
   vector<an<DictEntry>> weighed_edits;
@@ -1589,6 +1595,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       for (size_t k = 1; k < lm.parts.size(); ++k)
         if (::T9NgramModel::HasPair(*typos, lm.parts[k - 1], lm.parts[k])) lm.typo = true;
     }
+    if (names) lm.given = names->Given(entry->text);
+    if (names && entry->commit_count > 0 && lm.id == ::T9NgramModel::kUnseen) lm.known_by = names->PersonsSurname(entry->text);
     lm.particle = o.t9_final_particles_ && o.t9_final_particles_->count(entry->text);
     if (evidence && lm.parts.empty() && entry->evidence_bonus > 0)
       lm.learned = o.t9_learned_evidence_share_ * cyime::LearnedTextBonus(
@@ -1849,6 +1857,17 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               lp = lm.particle && o.t9_particle_bigram_after_start_ && previous->lm_prev == o.t9_ngram_->Bos()
                   ? o.t9_ngram_->LogProb(previous->lm_id, lm.id)
                   : o.t9_ngram_->LogProb3(previous->lm_prev, previous->lm_id, lm.id);
+            }
+            // Not where the last keys only begin its last syllable: a name comes when it is all there.
+            if (!tail && std::isfinite(lm.given))
+              lp = cyime::PersonNames::Either(lp, names->After(previous->lm_id) + lm.given);
+            if (lm.known_by != ::T9NgramModel::kUnseen) {
+              const double unpicked = lp;
+              lp = cyime::PersonNames::Either(
+                  lp, (first ? o.t9_ngram_->Start(lm.known_by, o.t9_ngram_sentence_start_)
+                             : o.t9_ngram_->LogProb3(previous->lm_prev, previous->lm_id, lm.known_by)) +
+                          names->After(lm.known_by) + std::log(cyime::PersonNames::kKnown));
+              picked += lp - unpicked;
             }
             if (evidence) {
               // CyIME (learned_evidence.h): the user layer below gave a learned word a floor that ignored the words

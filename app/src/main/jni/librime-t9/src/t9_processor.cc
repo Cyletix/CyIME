@@ -1,3 +1,4 @@
+#include "learned_given_name.h"
 #include "t9_processor.h"
 #include "t9_rail_choice.h"
 #include <rime/candidate.h>
@@ -853,6 +854,7 @@ bool T9Processor::WriteDictEntry(const std::string& text,
     user_dict_->Load();
     const char* op = commits > 0 ? "Memorize" : "Forget";
     if (user_dict_->UpdateEntry(entry, commits)) {
+        if (commits > 0) cyime::LearnGivenName(user_dict_.get(), entry);
         T9LOG(">> %sEntry OK: '%s'", op, text.c_str());
         // learned_evidence.h, 5.: the word was chosen for these keys, so every other learned word the same keys
         // spell (9443: 资格 beside 一个, another reading altogether) gives way by one choice. Full pinyin only: the

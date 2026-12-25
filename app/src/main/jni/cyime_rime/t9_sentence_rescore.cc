@@ -668,8 +668,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       // to readings the model knows only as pieces (我上班站看了 over 我上B站看了, 帮我拍一下这张图 over 帮我P一下这张图).
       constexpr double kInContext = 2.1;
       constexpr double kDictionaryToModel = -3.75 + kInContext;
-      struct Whole { size_t start, end; double weight; };
+      // known_by: the surname of a name the user has picked before (person_names.h), kUnseen for any other word.
+      struct Whole { size_t start, end; double weight; int32_t known_by = ::T9NgramModel::kUnseen; };
       vector<Whole> wholes;
+      const cyime::PersonNames* const names = ngram->Names();
       {
         size_t byte = 0;
         for (const auto& word : sentence.components()) {
@@ -704,8 +706,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const double weight = shared.second + kDictionaryToModel;
           auto same = std::find_if(wholes.begin(), wholes.end(),
                                    [&](const Whole& w) { return w.start == char_start && w.end == char_end; });
-          if (same == wholes.end()) wholes.push_back({char_start, char_end, weight});
-          else same->weight = std::max(same->weight, weight);
+          const int32_t known_by = names ? names->PersonsSurname(shared.first) : ::T9NgramModel::kUnseen;
+          if (same == wholes.end()) wholes.push_back({char_start, char_end, weight, known_by});
+          else { same->weight = std::max(same->weight, weight); same->known_by = known_by; }
         }
       }
       struct State { double value; int32_t prev2, prev1; bool started; };
@@ -722,10 +725,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       // out again for every sentence. A sentence with a mixed word scored whole is worked out on its own.
       thread_local std::unordered_map<string, vector<State>> kept;
       thread_local const T9NgramModel* kept_model = nullptr;
+      thread_local const cyime::PersonNames* kept_names = nullptr;  // read by the first schema that names a table
       thread_local bool kept_start = false;
-      if (kept_model != ngram || kept_start != ngram_sentence_start || kept.size() > 2048) {
+      if (kept_model != ngram || kept_names != names || kept_start != ngram_sentence_start || kept.size() > 2048) {
         kept.clear();
         kept_model = ngram;
+        kept_names = names;
         kept_start = ngram_sentence_start;
       }
       // Scores after a context are not kept by prefix (the kept states assume no history).
@@ -752,10 +757,22 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const auto whole = id == ::T9NgramModel::kUnseen
               ? std::find_if(wholes.begin(), wholes.end(), [&](const Whole& w) { return w.start == start && w.end == end; })
               : wholes.end();
-          if (id == ::T9NgramModel::kUnseen && end - start > 1 && whole == wholes.end()) continue;
+          const bool unread = id == ::T9NgramModel::kUnseen && end - start > 1 && whole == wholes.end();
+          // A given name or a form of address after a surname (person_names.h), whether or not the model has it as a word.
+          const double given = names && end - start <= 2 && names->FollowsAny(states[start])
+              ? names->Given(text.substr(at[start], at[end] - at[start])) : cyime::PersonNames::Never();
+          if (unread && !std::isfinite(given)) continue;
           for (const State& from : states[start]) {
-            const double value = from.value + (whole != wholes.end() ? whole->weight : from.started
-                ? ngram->LogProb3(from.prev2, from.prev1, id) : ngram->Start(id, ngram_sentence_start));
+            const auto next_word = [&](int32_t word) {
+              return from.started ? ngram->LogProb3(from.prev2, from.prev1, word) : ngram->Start(word, ngram_sentence_start);
+            };
+            double as_name = std::isfinite(given) && from.started ? names->After(from.prev1) + given
+                                                                  : cyime::PersonNames::Never();
+            if (whole != wholes.end() && whole->known_by != ::T9NgramModel::kUnseen)
+              as_name = next_word(whole->known_by) + names->After(whole->known_by) + std::log(cyime::PersonNames::kKnown);
+            if (unread && !std::isfinite(as_name)) continue;
+            const double as_word = unread ? cyime::PersonNames::Never() : whole != wholes.end() ? whole->weight : next_word(id);
+            const double value = from.value + cyime::PersonNames::Either(as_word, as_name);
             const State next{value, from.started ? from.prev1 : root, id, true};
             // One state per last word (it decides the next transition), the best kStates kept.
             auto same = std::find_if(here.begin(), here.end(), [&](const State& s) { return s.prev1 == id; });

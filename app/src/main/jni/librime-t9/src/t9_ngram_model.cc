@@ -75,6 +75,20 @@ std::shared_ptr<const T9NgramModel> T9NgramModel::Open(const std::string& path) 
   return model;
 }
 
+void T9NgramModel::UseNames(const std::string& path) const {
+  if (names_read_.load(std::memory_order_acquire)) return;
+  static std::mutex mutex;
+  std::lock_guard<std::mutex> lock(mutex);
+  if (names_read_.load(std::memory_order_relaxed)) return;
+  auto names = std::make_shared<cyime::PersonNames>();
+  if (names->Load(path, [&](const std::string& text) { return Id(text); }, [&](int32_t word) { return LnMl(word); })) {
+    names_kept_ = names;
+    names_.store(names.get(), std::memory_order_release);
+    cyime::PersonNames::Share(names);
+  }
+  names_read_.store(true, std::memory_order_release);
+}
+
 T9NgramModel::~T9NgramModel() {
   if (data_) munmap(data_, size_);
 }
