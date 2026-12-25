@@ -447,6 +447,21 @@ class SpellingPatchesTest {
         assertEquals("0", (patch.entries.entries.single { it.key.content == "translator/cyime_fuzzy_lead_margin" }.value as YamlScalar).content)
     }
 
+    /**
+     * 开着模糊音时告诉引擎是用户开的（12-25）：方案自带的 fuzz/ 规则在引擎里是同一种读法，没写这个键的候选不变。
+     * 关掉时这一行跟着拿掉。
+     */
+    @Test fun fuzzyPinyinTellsTheEngineTheUserTurnedItOn() {
+        assertTrue(SpellingPatches.userFuzzyLines(emptySet()).isEmpty())
+        val on = SpellingPatches.patch("", SpellingPatches.userFuzzyLines(setOf(SpellingPatches.Fuzzy.Z)))!!
+        val patch = (SchemaManager.yaml.parseToYamlNode(on) as YamlMap).entries.entries.single { it.key.content == "patch" }.value as YamlMap
+        assertEquals("true", (patch.entries.entries.single { it.key.content == SpellingPatches.USER_FUZZY }.value as YamlScalar).content)
+        assertFalse(SpellingPatches.patch(on, emptyList())!!.contains(SpellingPatches.USER_FUZZY))
+        // 出厂方案自己不能带着它。
+        for (name in listOf("pinyin_14jian", "t9_pinyin", "double_pinyin_flypy_14jian"))
+            assertFalse(java.io.File("src/main/assets/rime_chinese/$name.schema.yaml").readText().contains("cyime_user_fuzzy"))
+    }
+
     /** 默认档就是出厂方案里写的数：改了一边忘了另一边，默认档的人会拿到别的强度。 */
     @Test fun defaultStrengthMatchesTheShippedSchemes() {
         val gradle = java.io.File("build-logic/tasks-chinese.gradle.kts").readText()
