@@ -207,8 +207,11 @@ private fun ThemeSettingsPage(
                                     SettingsPreferences.setGlassLiquid(context, next == 2)
                                 }
                             }
-                            if (material > 0 && themeAllowsGlass) PerformanceCostNote(if (material == 2) com.kingzcheung.xime.settings.PerformanceCosts.Item.LIQUID_GLASS
-                                else com.kingzcheung.xime.settings.PerformanceCosts.Item.GLASS, Modifier.padding(top = 6.dp))
+                            // 液态玻璃叠在玻璃上，表里只记多出来的那部分，这里要两样加起来（#1291）。
+                            if (material == 1 && themeAllowsGlass) PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.GLASS, Modifier.padding(top = 6.dp))
+                            if (material == 2 && themeAllowsGlass) PerformanceCostTotalNote(
+                                setOf(com.kingzcheung.xime.settings.PerformanceCosts.Item.GLASS, com.kingzcheung.xime.settings.PerformanceCosts.Item.LIQUID_GLASS),
+                                label = "性能开销", tag = "liquid-glass", modifier = Modifier.padding(top = 6.dp))
                         }
                     }
                     // 11-15「有用户想加强液态玻璃的效果」：三档，标准就是原来的样子、是默认。液态玻璃开着才显示。
