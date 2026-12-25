@@ -641,9 +641,14 @@ object SpellingPatches {
             val head = base.trimEnd().removeSuffix("...").trimEnd()
             (if (head.isEmpty()) "" else head + newline) + "patch:$newline$block"
         } else {
-            val at = patchLine.range.last + 1
-            val before = base.substring(0, at)
-            (if (before.endsWith("\n")) before else before + newline) + block + base.substring(at)
+            // 已经有这一段就原地换。以前每次都挪到最前面，分类词库那一段也这样：两段都有的方案（默认就有十几个）每次冷启动
+            // 都被互相重写一遍，内容没变，冷启动快路却当成方案改过、走不上（2026-12-25）。
+            val there = managed(start, end).find(original)?.takeIf { it.range.first > patchLine.range.first }
+            if (there != null) original.replaceRange(there.range, block) else {
+                val at = patchLine.range.last + 1
+                val before = base.substring(0, at)
+                (if (before.endsWith("\n")) before else before + newline) + block + base.substring(at)
+            }
         }
         return output.takeIf { runCatching { SchemaManager.yaml.parseToYamlNode(it) }.isSuccess }
     }

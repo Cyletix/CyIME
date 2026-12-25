@@ -864,6 +864,9 @@ struct SecondHolder {
 #if defined(__ANDROID__)
     loader = std::thread([this, load] { setpriority(PRIO_PROCESS, 0, 10); load(); });
     return false;
+#elif defined(CYIME_SECOND_IN_BACKGROUND)  // as on the phone, for the thread checker (build_host.py --sanitize)
+    loader = std::thread(load);
+    return false;
 #else
     mutex.unlock();  // the caller holds it; on the host it is read at once, so that a run does not depend on the disk
     load();
