@@ -2,7 +2,6 @@
 #ifndef CYIME_T9_JOINT_DECODER_H_
 #define CYIME_T9_JOINT_DECODER_H_
 
-#include <limits>
 #include <rime/common.h>
 
 #include "t9_script_query.h"
@@ -62,8 +61,6 @@ struct T9Searched {
   // choices hold the first place.
   map<string, double> weights;
   bool held = false;
-  // The word that reads worst in the best sentence of the first pass, the keys as typed (both models, ln a character).
-  double worst_word = -std::numeric_limits<double>::infinity();
   map<string, double> paid;  // T9ShorthandSentences: what each sentence paid for its words typed by their initials
 };
 const T9Searched& T9SearchedSentences();

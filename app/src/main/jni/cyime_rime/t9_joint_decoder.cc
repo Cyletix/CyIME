@@ -504,7 +504,10 @@ thread_local bool making_pieces = false;
 struct Shorthand { double word, tail, rival; };
 thread_local const Shorthand* shorthand = nullptr;
 constexpr size_t kShorthandKeys = 5;
-// Words looked at for a stretch of keys, and how many of those typed in full and by initials are tried.
+// Words looked at for a stretch of keys, and how many of those typed in full and by initials are tried. Half
+// as many as at first: the lookup no longer brings the words half in full, half initials (SyllableGraph::cyime_unmixed_words),
+// which had taken most of the places. 4700 sentences with initials, `tune` half, nine keys 1510 -> 1532 right, 14 keys
+// 2322 -> 2331. A beam of 32 lost 因为, 正在, 朋友 on nine keys (1522), 24 words 1503.
 #if defined(CYIME_T9_WORK_COUNTERS)
 // Host comparisons: CYIME_SHORT_LOOKED, CYIME_SHORT_BEAM, CYIME_SHORT_FULL, CYIME_SHORT_WORDS.
 size_t ShorthandMost(const char* name, size_t usual) {
@@ -593,15 +596,8 @@ void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*i
 
 void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
                           Dictionary* dict, UserDictionary* user_dict, T9Shorthand* made_ready) {
-  // Digits without a word that reads worse than this were typed in full. The average of the sentence hides the one place
-  // initials spoil (as good as -11 a character, 16 of 1532 sentences with them were lost). Not on the letter layouts:
-  // there a syllable read out of initials is a common word as often as not.
-#if defined(CYIME_T9_WORK_COUNTERS)
-  static const double reads_well = [] { const char* v = std::getenv("CYIME_SHORT_BELOW"); return v && *v ? std::atof(v) : -16.0; }();
-#else
-  constexpr double reads_well = -16.0;
-#endif
-  if (is_numeric_input(q.input) && searched.worst_word >= reads_well) return;
+  // Not left out where the keys as typed read well: by the average of the sentence 14 keys lost 162 of 2331 sentences
+  // with initials in them, and by its worst word nine keys 60 of 2999 (2026-12-25).
   const T9Searched before = searched;
   deque<an<Sentence>> made;
   {
@@ -746,7 +742,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                    deque<an<Sentence>>* slip_sentences) {
   const size_t total = q.syllables.interpreted_length;
   searched.sentences.clear();
-  searched.worst_word = -std::numeric_limits<double>::infinity();
   searched.paid.clear();
   searched.beside = static_cast<size_t>(std::max(1, o.t9_search_beside_));
   if (!total) return false;
@@ -2169,7 +2164,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // a slip had spoilt and this search put right 46 (host replay, 2026-12-25).
     constexpr double kReadsWell = -12.0;
     bool poor = true;
-    // And where they read better than this no wider pass is made at all.
+    // And where they read better than this no wider pass is made at all. `tune` halves, 5398 public dialogue clauses and
+    // 4500 formal ones a layout: at -11 first choice right changes by -1 to +1 and -1 to -2; at -12 nine keys lose 6
+    // formal ones. About three dialogue clauses in ten read that well (Sentence Eval 51767845688, 51767849303,
+    // 51774092190, 51774095360). The search for a key left out or one too many stays: skipped here, 14 keys found 71 of
+    // 1247 sentences less (51775954350), for the average hides the one place that is wrong.
     static const double wide_below = knob("CYIME_WIDE_BELOW", -11);
     bool widen = true;
     // A search through slips or edits is begun later too where the keys as typed make little sense: it has more to find
@@ -2339,17 +2338,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           poor = (best->score + best->ahead) / static_cast<double>(best->code.size()) < kReadsWell;
           // The letter layouts give the sentence model twice the share: the measure is the nine keys' and the 14 keys'.
           constexpr double kShare = 2.05;
-          const double share = o.t9_sentence_weight_ > 0 ? kShare / o.t9_sentence_weight_ : 1.0;
-          const double ahead = share * best->ahead;
+          const double ahead = o.t9_sentence_weight_ > 0 ? best->ahead * kShare / o.t9_sentence_weight_ : best->ahead;
           widen = (best->score + ahead) / static_cast<double>(best->code.size()) < wide_below;
-          double worst = 0;
-          for (const T9Line* line = best.get(); line->previous; line = line->previous.get()) {
-            const T9Line& before = *line->previous;
-            const auto characters = static_cast<double>(line->code.size() - before.code.size());
-            if (characters > 0)
-              worst = std::min(worst, (line->score - before.score + share * (line->ahead - before.ahead)) / characters);
-          }
-          searched.worst_word = worst;
         }
       }
       auto& finished = states[total];
