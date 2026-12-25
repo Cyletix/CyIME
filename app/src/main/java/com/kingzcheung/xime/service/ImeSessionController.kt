@@ -45,6 +45,13 @@ internal fun pauseRefines(lookups: Boolean, scheme: com.kingzcheung.xime.setting
 internal fun pauseInputLetters(input: String, merged14: Boolean): Boolean =
     input.all { it in 'a'..'z' || it == '\'' || if (merged14) it in "QETUOADGJZCB" else it == ';' }
 
+/**
+ * 九键一整句都用拂动打出来的字母（数字串是空的，字母照普通字母进了引擎，T9InputController 不经手），可以分词键隔开。
+ * 引擎照九键读（t9_joint_decoder.cc 的 ReadsOnFromLetters），停一下由 [ImeSessionController] 整理（2026-12-26）。
+ */
+internal fun t9Flicked(engineInput: String): Boolean =
+    engineInput.length in 1..80 && engineInput.any { it in 'a'..'z' } && engineInput.all { it in 'a'..'z' || it == '\'' }
+
 /** 方案里也有、但由设置页开关决定的 Rime 开关：不从 user.yaml 恢复，见 [ImeSessionController.applyCandidateOptions]。 */
 private val SETTING_SWITCHES = setOf("traditionalization", "emoji")
 
@@ -90,8 +97,11 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         private set
     private val t9DigitPreeditLog = T9DigitPreeditLog()
 
-    /** 这一版候选还没整理（停顿还没到）。空格先到时由 [refineForSpace] 接着做。只在主线程读写。 */
-    private class Unrefined(val state: CandidateState, val session: Long, val wordsOnly: Boolean)
+    /**
+     * 这一版候选还没整理（停顿还没到）。空格先到时由 [refineForSpace] 接着做。只在主线程读写。
+     * [t9]：九键一整句都用拂动打的字母（[t9Flicked]），先用上后台给整句打的分，再照字母键盘整理。
+     */
+    private class Unrefined(val state: CandidateState, val session: Long, val wordsOnly: Boolean, val t9: Boolean = false)
     private var unrefined: Unrefined? = null
     private val shownFrame = ShownFrame()
     private var spaceDownAt = 0L
@@ -100,7 +110,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private var t9SlowAt = -T9_SLOW_MS
     private var t9SpaceWaitMs = T9_SPACE_WAIT_MS
 
-    private fun scheduleOmission(ascii: Boolean) {
+    /** [viaT9Controller]：这一版是 T9InputController 交来的（数字串、左栏点过读音），停一下由它自己整理。 */
+    private fun scheduleOmission(ascii: Boolean, viaT9Controller: Boolean = false) {
         val state = service.candidateState.value
         val now = android.os.SystemClock.uptimeMillis()
         shownFrame.onShown(state.engineRevision, now, state)
@@ -114,6 +125,17 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         omissionInput = state.inputText
         val ui = service.uiState.value
         val profile = ui.inputProfile
+        if (isT9Schema(ui.currentSchemaId)) {
+            // 九键一整句都用拂动打字母：字母不经过 T9InputController，照普通字母进引擎，以前停一下没人整理，只有按空格时挑一次词
+            // （2026-12-26）。数字串和左栏点过读音的照旧由 T9InputController 整理。
+            if (viaT9Controller || ascii || !service.isChineseMode || !state.isComposing || state.hasPrevPage ||
+                profile.language != InputLanguage.CHINESE || profile.mode != com.kingzcheung.xime.settings.InputMode.KEYBOARD ||
+                !t9Flicked(state.engineInput)) return
+            val waiting = Unrefined(state, ui.inputSessionId, state.engineInput.length < 4, t9 = true)
+            unrefined = waiting
+            launchOmission(waiting, if (picked) PICKED_DELAY_MS else omissionPause.delayMs(), picked)
+            return
+        }
         // 哪些布局停一下后补：26 键全拼/双拼（11-16）、14 键全拼（11-20，输入是大写代表字母 QETUOADGJZCB，l、m 单独）、
         // 乱序十七这类每键一个字母的合并键盘。由 LayoutFeatures 按布局能力定；没做的合并键双拼、自建合并键只整理（见 pauseRefines）。
         val traits = com.kingzcheung.xime.settings.LayoutTraits.of(profile.layout)
@@ -152,9 +174,13 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             var elapsedMs = -1L
             var waitedMs = 0L
             var gaveWay = false
+            var scored = false
             val changed = withContext(service.keyProcessingDispatcher) {
+                // 九键拂动整句：等后台的整句打分（等的这一段谁也没等，不算进整理用了多久）。
+                val revision = if (waiting.t9) awaitT9Scores(state.engineRevision) else state.engineRevision
+                scored = revision != state.engineRevision
                 val started = android.os.SystemClock.uptimeMillis()
-                refine(waiting).also {
+                (refine(waiting, revision = revision) || scored).also {
                     gaveWay = !waiting.wordsOnly && service.rimeEngine.refinementGaveWay
                     elapsedMs = android.os.SystemClock.uptimeMillis() - started
                     // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；展开页读候选不走队列，另看。
@@ -174,7 +200,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             }
             if (changed && service.uiState.value.inputSessionId == waiting.session &&
                 service.candidateState.value.engineRevision == state.engineRevision) {
-                omissionRevision = state.engineRevision + 1
+                // 九键先用上整句打分、再整理，一次停顿可能换两版。
+                omissionRevision = if (waiting.t9) service.rimeEngine.currentCandidateRevision() else state.engineRevision + 1
                 service.updateUI()
             }
         }
@@ -185,11 +212,34 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private fun withinBudget(waiting: Unrefined, now: Long, forSpace: Boolean) =
         pauseOf(waiting, forSpace).withinBudget(waiting.state.inputText.length, now)
 
-    private fun refine(waiting: Unrefined, awaited: Boolean = false): Boolean =
-        (if (waiting.wordsOnly) service.rimeEngine.refineWords(waiting.state.engineRevision)
-        else service.rimeEngine.refineOmission(waiting.state.engineRevision, awaited)).also { changed ->
-            if (changed) service.keyRouter.onRefined(waiting.state.engineRevision)
+    private fun refine(waiting: Unrefined, awaited: Boolean = false, revision: Long = waiting.state.engineRevision): Boolean =
+        (if (waiting.wordsOnly) service.rimeEngine.refineWords(revision)
+        else service.rimeEngine.refineOmission(revision, awaited)).also { changed ->
+            if (changed) service.keyRouter.onRefined(revision)
         }
+
+    /**
+     * 九键拂动整句：后台给整句打的分好了就换上，还在算就等一会儿（最多 [T9_PAUSE_WAIT_MS]，来了键就不等）。
+     * 返回换上以后的版本；没换是 [revision] 自己。在按键线程上调用，和 T9InputController 停一下时做的一样。
+     */
+    private suspend fun awaitT9Scores(revision: Long): Long {
+        val engine = service.rimeEngine
+        val started = android.os.SystemClock.uptimeMillis()
+        while (true) {
+            when (engine.t9RefinementState()) {
+                2 -> {
+                    engine.refineQueuedT9Result(revision)?.let { return it.engineRevision }
+                    // 撤回过先算的键时，算好的可能是另一串的：引擎已改要这一串的，接着等。
+                    if (engine.t9RefinementState() != 1) return revision
+                }
+                1 -> Unit
+                else -> return revision
+            }
+            if (service.inputCommands.hasPendingCommands ||
+                android.os.SystemClock.uptimeMillis() - started >= T9_PAUSE_WAIT_MS) return revision
+            kotlinx.coroutines.delay(16)
+        }
+    }
 
     /** [waitedMs]：算完时排着的键等了多久（空格那一路是空格从头等到尾），见 [OmissionPause.onRefined]。 */
     private fun noteRefined(waiting: Unrefined, elapsedMs: Long, changed: Boolean, waitedMs: Long = elapsedMs, forSpace: Boolean) {
@@ -216,7 +266,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         seenAtSpaceDown = if (state.isComposing && state.candidates.isNotEmpty() &&
             (index != 0 || shownFrame.wasSeen(state.engineRevision, now))) SpacePick(state, index) else seenBefore(now)
         val waiting = unrefined ?: return
-        if (seenAtSpaceDown != null || !withinBudget(waiting, now, forSpace = true)) return
+        // 九键（拂动整句）的空格照旧在 [refineT9ForSpace] 里挑，不在按下时先整理。
+        if (waiting.t9 || seenAtSpaceDown != null || !withinBudget(waiting, now, forSpace = true)) return
         omissionJob?.cancel()
         launchOmission(waiting, 0L, forSpace = true)
     }
@@ -286,8 +337,11 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             state = service.candidateState.value
         }
         val revision = state.engineRevision
-        if (isT9Schema(service.uiState.value.currentSchemaId)) refineT9ForSpace(revision)
-        else {
+        if (isT9Schema(service.uiState.value.currentSchemaId)) {
+            // 拂动整句等着的停顿整理不再做：空格这一步自己挑，上屏以后它已经过时。
+            withContext(Dispatchers.Main) { if (unrefined?.t9 == true) { unrefined = null; omissionJob?.cancel() } }
+            refineT9ForSpace(revision)
+        } else {
             val session = service.uiState.value.inputSessionId
             val waiting = withContext(Dispatchers.Main) {
                 unrefined?.takeIf {
@@ -347,6 +401,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         const val PICKED_DELAY_MS = 30L
         const val T9_SPACE_WAIT_MS = 100L
         const val T9_SLOW_MS = 60_000L
+        /** 停一下以后等九键整句打分最多多久，和 T9InputController 一样。 */
+        const val T9_PAUSE_WAIT_MS = 4_000L
     }
 
     private var wordsFixJob: kotlinx.coroutines.Job? = null
@@ -400,6 +456,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         composition: com.kingzcheung.xime.rime.RimeComposition,
         pluginActions: List<CandidateAction> = emptyList(),
         t9PluginInjections: List<T9CandidateInjection> = emptyList(),
+        viaT9Controller: Boolean = false,
     ) {
         if (suppressFieldComposition()) return
         val inputText = composition.input
@@ -554,7 +611,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         }
         scheduleWordsFixes(inputText, isAsciiMode, hasPrevPage)
         // 展开态时刷新跨页全量候选并重置页码（编码已变化）
-        scheduleOmission(isAsciiMode)
+        scheduleOmission(isAsciiMode, viaT9Controller)
         service.refreshExpandedCandidates()
         // composing 快照 → 插件（input_changed 事件；T9 与候选栏同源显示态）
         service.pluginEvents.dispatchInputChanged(if (isT9Schema) displayText else inputText)

@@ -207,4 +207,16 @@ class OmissionPauseTest {
         // 14 键双拼的编码：小鹤 zuo → zo → ZO，ming → mk → mJ（j、k 同一个键）。
         assertTrue(pauseInputLetters("ZOmJ", merged14 = true))
     }
+
+    /** 九键一整句都用拂动打字母（12-26）：停一下也整理；数字串、点过读音以后还剩数字的，归 T9InputController。 */
+    @Test fun nineKeysFlickedLettersRefineOnPause() {
+        assertTrue(t9Flicked("womenquchifan"))
+        assertTrue(t9Flicked("wo'men"))
+        assertFalse(t9Flicked("9426"))
+        assertFalse(t9Flicked("qing'426"))
+        assertFalse(t9Flicked(""))
+        assertFalse(t9Flicked("'"))
+        assertFalse(t9Flicked("HK"))
+        assertFalse(t9Flicked("a".repeat(81)))
+    }
 }
