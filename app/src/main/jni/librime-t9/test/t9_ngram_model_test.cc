@@ -247,6 +247,15 @@ TEST_F(NgramModelTest, AGivenNameAfterASurnameIsReadAsAName) {
   EXPECT_NEAR(std::log(0.5), cyime::PersonNames::Either(std::log(0.25), std::log(0.25)), 1e-9);
   EXPECT_EQ(-3.0, cyime::PersonNames::Either(-3.0, cyime::PersonNames::Never()));
   EXPECT_EQ(-3.0, cyime::PersonNames::Either(cyime::PersonNames::Never(), -3.0));
+  EXPECT_EQ(model->Id("我"), names->SurnameOf("我心怡"));
+  EXPECT_NEAR(std::log(0.75), names->GivenAfterSurname("我心怡"), 1e-9);
+  for (const char* text : {"我", "心怡", "我们", "们心怡", "我心怡我", "你心怡", ""}) {
+    EXPECT_EQ(-1, names->SurnameOf(text)) << text;
+    EXPECT_FALSE(std::isfinite(names->GivenAfterSurname(text))) << text;
+  }
+  // Picked once, a name holds its place as one from then on, though the dictionary has it or the model reads its parts.
+  EXPECT_TRUE(model->LearnedName("我心怡", 1, true));
+  EXPECT_FALSE(model->LearnedName("我心怡", 0, true));
   model->UseNames((directory / "missing.txt").string());
   EXPECT_EQ(names, model->Names()) << "read once";
 }

@@ -82,12 +82,13 @@ class PersonNames {
   }
   // The surname's word when the text is a surname and a given name (or 老师, 总) of the table; -1 for any other.
   int32_t SurnameOf(const std::string& text) const {
-    for (const size_t bytes : {size_t{3}, size_t{6}}) {  // 王, 欧阳: Chinese characters of three bytes
-      if (text.size() <= bytes) break;
-      const auto found = surnames_.find(text.substr(0, bytes));
-      if (found != surnames_.end() && given_.count(text.substr(bytes))) return found->second;
-    }
-    return -1;
+    const size_t bytes = SurnameBytes(text);
+    return bytes ? surnames_.find(text.substr(0, bytes))->second : -1;
+  }
+  // Given() of what follows the surname in such a text; -inf for any other.
+  double GivenAfterSurname(const std::string& text) const {
+    const size_t bytes = SurnameBytes(text);
+    return bytes ? Given(text.substr(bytes)) : Never();
   }
   // ln(e^a + e^b), either of them may be Never().
   static double Either(double a, double b) {
@@ -98,6 +99,12 @@ class PersonNames {
   static double Never() { return -std::numeric_limits<double>::infinity(); }
 
  private:
+  size_t SurnameBytes(const std::string& text) const {
+    for (const size_t bytes : {size_t{3}, size_t{6}})  // 王, 欧阳: Chinese characters of three bytes
+      if (text.size() > bytes && surnames_.count(text.substr(0, bytes)) && given_.count(text.substr(bytes))) return bytes;
+    return 0;
+  }
+
   std::unordered_map<std::string, int32_t> surnames_;
   std::unordered_map<int32_t, double> after_;
   std::unordered_map<std::string, double> given_;
