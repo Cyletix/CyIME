@@ -2119,13 +2119,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // a slip had spoilt and this search put right 46 (host replay, 2026-12-25).
     constexpr double kReadsWell = -12.0;
     bool poor = true;
-    // The same for the best sentence found so far.
+    // The same for the best sentence found so far, what its slips cost left out: where the taps explain the keys, an edit
+    // need not (search_edits).
     double reads = kNone;
     const auto note_reading = [&](const vector<an<T9Line>>& lines) {
       if (search_failed || lines.empty()) return;
-      static const double back = std::getenv("CYIME_ADDBACK") ? std::atof(std::getenv("CYIME_ADDBACK")) : 1.0;
       for (const auto& line : lines)
-        reads = std::max(reads, (line->score + line->ahead + back * paid_for_slips(line->slips, line->slip_cost)) /
+        reads = std::max(reads, (line->score + line->ahead + paid_for_slips(line->slips, line->slip_cost)) /
                                     static_cast<double>(line->code.size()));
     };
     // Once more with the words read through slips (cyime_touch_border_on_pause, cyime_touch), each paying for its own.
@@ -2225,8 +2225,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         ++left;
       }
       found_edits.resize(left);
-      static const bool dbg = std::getenv("CYIME_EDIT_DBG") != nullptr;
-      if (dbg) { keep(400); fprintf(stderr, "EDITS %s", input.c_str()); for (const auto& e : found_edits) fprintf(stderr, " %d-%d:%s:%.1f", e.from, e.to, e.entry->text.c_str(), e.value); fprintf(stderr, "\n"); }
       keep(kEditsRead);
       if (found_edits.empty()) return;
       WordGraph words = graph;
