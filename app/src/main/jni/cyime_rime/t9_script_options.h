@@ -214,8 +214,8 @@ struct T9ScriptOptions {
   double t9_border_slip_ahead_ = 0.0;
   // translator/cyime_touch_border_on_pause (nine keys, 2026-12-25): where the keys rest, every tap that says another key
   // was not out of the question is read as that key too, several in a sentence, and the word model and the sentence
-  // model look for the sentence through them together (T9DecodeJoint). Whether there is such a tap:
-  bool t9_pause_taps_ = false;
+  // model look for the sentence through them together (T9DecodeJoint). Such taps, as t9_border_taps_:
+  vector<std::pair<size_t, string>> t9_pause_taps_;
   // What a word read through slips pays there: t9/pause_slip_charge + t9/pause_slip_weight for each nat the taps say
   // against it (ln units of the two models' sum, which is why a nat of the finger's counts more than one). The sentence
   // leads when it is better than the one the keys spell by t9/pause_slip_margin, or by t9/pause_slip_cut_margin where

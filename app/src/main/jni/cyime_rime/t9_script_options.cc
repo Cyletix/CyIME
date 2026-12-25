@@ -71,10 +71,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   config->GetDouble("translator/cyime_touch_border_on_pause", &on_pause);
   if (context && border > 0) {
     const string touch = context->get_property("cyime_touch");
-    if (on_pause > border && context->input().size() >= 8) {
-      t9_pause_taps_ = !T9BorderTaps(touch, on_pause).empty();
-      if (T9RefiningSentences()) border = on_pause;
-    }
+    if (on_pause > border && context->input().size() >= 8) t9_pause_taps_ = T9BorderTaps(touch, on_pause);
     t9_border_taps_ = T9BorderTaps(touch, border);
   }
   config->GetDouble("t9/pause_slip_charge", &t9_pause_slip_charge_);
