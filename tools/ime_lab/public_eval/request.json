@@ -2,10 +2,10 @@
  "half": "final",
  "every": 3,
  "shards": 6,
- "list": 0,
+ "list": 25,
  "cases": "dialog-cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
- "dump": true,
+ "dump": false,
  "runs": [
   {
    "tag": "base",
