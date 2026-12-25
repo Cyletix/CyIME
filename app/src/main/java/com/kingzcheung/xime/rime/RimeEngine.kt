@@ -2788,6 +2788,9 @@ class RimeEngine {
     private external fun nativeRefineOmission(): Boolean
     private external fun nativeRefineWords(): Boolean
     private external fun nativeKeyWaiting(commit: Boolean)
+    private external fun nativeListWaiting()
+    private external fun nativeRefinementGaveWay(): Boolean
+    private external fun nativeRestSecondModel()
     private external fun nativeSetRefinementAwaited(awaited: Boolean)
 
     /**
@@ -2796,6 +2799,16 @@ class RimeEngine {
      */
     internal fun noteKeyWaiting(commit: Boolean) { if (isInitialized) nativeKeyWaiting(commit) }
 
+    /** 不加锁，任何线程：打开了展开页，读候选排在整理后面。放宽再拼的那一遍马上收手，头一遍照常拼完。 */
+    internal fun noteListWaiting() { if (isInitialized) nativeListWaiting() }
+
+    /**
+     * 系统缺内存：放掉停顿时帮着挑整句的第二个模型（t9_second.onnx，约 60 MB），三分钟后停下来打字再读回，
+     * 这期间照没装它时那样挑。没装就什么都不做。正在读句子时要等它读完，不在主线程调用。
+     */
+    @androidx.annotation.WorkerThread
+    fun restSecondModel() { if (isInitialized) nativeRestSecondModel() }
+
     /** 有人等着上屏的整理：后面的键不打断它，找整句的时间短。只在持锁时调用。 */
     private inline fun <T> awaiting(awaited: Boolean, block: () -> T): T {
         if (!awaited) return block()
@@ -2803,8 +2816,19 @@ class RimeEngine {
         try { return block() } finally { nativeSetRefinementAwaited(false) }
     }
 
-    internal fun refineOmission(revision: Long, awaited: Boolean = false): Boolean =
-        refine(revision) { awaiting(awaited) { nativeRefineOmission() } }
+    internal fun refineOmission(revision: Long, awaited: Boolean = false): Boolean {
+        refinementGaveWay = false
+        return refine(revision) {
+            awaiting(awaited) { nativeRefineOmission() }.also { refinementGaveWay = nativeRefinementGaveWay() }
+        }
+    }
+
+    /**
+     * 上一次 [refineOmission] 做到一半给按键让了路，候选还是原来的。来的键要是没改编码，或者它前面还排着空格，
+     * 这一版要再整理。在按键线程上紧接着读。
+     */
+    @Volatile internal var refinementGaveWay = false
+        private set
 
     /** 只按前面已经上屏的字重新挑一次首选（一个字词、两三个字的词），不查漏键和打反；[refineOmission] 里已经包含它。 */
     internal fun refineWords(revision: Long): Boolean = refine(revision) { nativeRefineWords() }

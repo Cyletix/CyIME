@@ -147,9 +147,11 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             if (unrefined === waiting) unrefined = null
             var elapsedMs = -1L
             var waitedMs = 0L
+            var gaveWay = false
             val changed = withContext(service.keyProcessingDispatcher) {
                 val started = android.os.SystemClock.uptimeMillis()
                 refine(waiting).also {
+                    gaveWay = !waiting.wordsOnly && service.rimeEngine.refinementGaveWay
                     elapsedMs = android.os.SystemClock.uptimeMillis() - started
                     // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；展开页读候选不走队列，另看。
                     // 都没有就是人停着在看，谁也没等。
@@ -159,6 +161,13 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 }
             }
             noteRefined(waiting, elapsedMs, changed, waitedMs, forSpace)
+            // 做到一半给按键让了路：这一版仍算没整理。排在那个键前面的空格会接着整理再上屏（[refineForSpace]，它排在这一步
+            // 后面）；那个键没改编码（滑开取消了）的，停一下再来一次。编码变了，[scheduleOmission] 会取消。
+            if (gaveWay && unrefined == null && service.uiState.value.inputSessionId == waiting.session &&
+                service.candidateState.value.engineRevision == state.engineRevision) {
+                unrefined = waiting
+                launchOmission(waiting, omissionPause.delayMs())
+            }
             if (changed && service.uiState.value.inputSessionId == waiting.session &&
                 service.candidateState.value.engineRevision == state.engineRevision) {
                 omissionRevision = state.engineRevision + 1

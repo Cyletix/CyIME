@@ -6,7 +6,8 @@ import java.util.Arrays;
  * SearchInterruptProbe LIB USER   退出码 0 = 过。用户目录是一次性的副本。
  * 九键、14 键、26 键各打一句长句，在整理开始后 1～120 毫秒的不同时刻从另一个线程知会「有键在等」：
  * 1. 收到知会到整理返回不超过 WAIT_MS（中位数）；2. 候选不空；3. 同一串键再整理一遍，和从没被打断过的一样；
- * 4. 等着上屏的整理（awaited）不被后面的键打断，结果也一样。
+ * 4. 等着上屏的整理（awaited）不被后面的键打断，结果也一样；
+ * 5. 字母键盘给键让了路的，要报「让了路」（nativeRefinementGaveWay），候选照旧是整理前的：前面排着的空格靠它知道要接着整理。
  */
 public final class SearchInterruptProbe {
   static final long WAIT_MS = 60;
@@ -46,6 +47,7 @@ public final class SearchInterruptProbe {
       int counted = 0;
       for (int round = 0; round < waits.length; round++) {
         type(keys.substring(0, keys.length() - 1)); type(keys);  // 别的串挤一挤缓存
+        String[] plain = texts();
         final long delay = 1 + round * 3L;
         final long[] at = {0};
         Thread other = new Thread(() -> {
@@ -56,6 +58,10 @@ public final class SearchInterruptProbe {
         long done = System.nanoTime();
         other.join();
         if (done > at[0]) waits[counted++] = (done - at[0]) / 1_000_000;
+        final boolean gaveWay = e.nativeRefinementGaveWay();
+        if (!nine && gaveWay && !Arrays.equals(plain, texts())) { System.out.println("坏：让了路却留下半截候选 " + schema + " " + delay); ok = false; }
+        if (!nine && !gaveWay && done > at[0] + 1_000_000 && !Arrays.equals(whole, texts())) { System.out.println("坏：没整理完却没说让了路 " + schema + " " + delay); ok = false; }
+        if (nine && gaveWay) { System.out.println("坏：九键查漏键不该说让路"); ok = false; }
         if (texts().length == 0) { System.out.println("坏：被打断后没有候选 " + schema); ok = false; }
         type(keys); refine();
         if (!Arrays.equals(whole, texts())) { System.out.println("坏：打断过以后再整理不一样 " + schema + " " + delay + " " + Arrays.toString(texts())); ok = false; }
@@ -65,6 +71,7 @@ public final class SearchInterruptProbe {
       e.nativeSetRefinementAwaited(true);
       Thread later = new Thread(() -> { for (int i = 0; i < 40; i++) { e.nativeKeyWaiting(false); try { Thread.sleep(3); } catch (InterruptedException x) { return; } } });
       later.start(); refine(); e.nativeSetRefinementAwaited(false); later.join();
+      if (!nine && e.nativeRefinementGaveWay()) { System.out.println("坏：等着上屏的整理让了路 " + schema); ok = false; }
       if (!Arrays.equals(whole, texts())) { System.out.println("坏：等着上屏的整理被后面的键打断 " + schema); ok = false; }
       long middle = counted > 0 ? waits[counted / 2] : 0, most = counted > 0 ? waits[counted - 1] : 0;
       System.out.println(schema + " 打断在整理当中 " + counted + " 次，之后多等 中位 " + middle + " 最多 " + most + " 毫秒；首选 " + whole[0]);
