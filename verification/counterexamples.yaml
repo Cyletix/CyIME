@@ -48,7 +48,7 @@ counterexamples:
       未显式绑定语言的导入方案 language 为 UNSPECIFIED，落入 punctuationWidth(..., full=false) 改写。
     watch_test: com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce003_unspecifiedExternalSchemaCommitsSymbolsAsPrinted
     status: fixed
-    fixed: "2026-12-26：没标语言的导入方案和中文一样，屏幕键盘上的符号印什么上屏什么（InputLanguage.symbolsAsPrinted）；实体键盘照旧跟全角/半角"
+    fixed: "2026-12-26：没标语言的导入方案和中文一样，屏幕键盘上的符号印什么上屏什么（InputLanguage.symbolsAsPrinted）；实体键盘照旧跟全角/半角；xime.yaml 里「画（、送 (」的角标也送画着的那个"
 
   - id: CE-004
     invariant_id: RIME-007

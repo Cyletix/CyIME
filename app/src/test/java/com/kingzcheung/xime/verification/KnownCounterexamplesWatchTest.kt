@@ -12,6 +12,8 @@ import com.kingzcheung.xime.service.ImeKeyRouter
 import com.kingzcheung.xime.service.ImeTextCommit
 import com.kingzcheung.xime.service.InputUIState
 import com.kingzcheung.xime.service.XimeInputMethodService
+import com.kingzcheung.xime.settings.GestureDef
+import com.kingzcheung.xime.settings.KeyGestureConfig
 import com.kingzcheung.xime.settings.InputProfiles
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.PackageDefaults
@@ -98,6 +100,13 @@ class KnownCounterexamplesWatchTest {
             for (symbol in listOf("』", "/", "@", "，", "、", "(")) assertEquals(symbol, commit.keyboardLiteral(symbol, hardware = false))
         }
         assertEquals("/", commit.keyboardLiteral("／", hardware = true))
+        // 键上滑的角标：画着「（」就上屏「（」；逗号键画「，」送 , 。
+        KeysConfigHelper.loadConfig(app)
+        val raw = KeyGestureConfig(swipeUp = GestureDef(label = "（", value = "("), swipeDown = GestureDef(label = "@", value = "@"))
+        assertEquals("（", KeysConfigHelper.cornersAsPrinted(raw).swipeUp?.value)
+        assertEquals("@", KeysConfigHelper.cornersAsPrinted(raw).swipeDown?.value)
+        assertEquals("，", KeysConfigHelper.fullWidthFace(","))
+        assertEquals(null, KeysConfigHelper.fullWidthFace("/"))
     }
 
     /** 2026-12-25 已修：有自己那一段就原地换，不再挪到最前面。留着防回归。 */
