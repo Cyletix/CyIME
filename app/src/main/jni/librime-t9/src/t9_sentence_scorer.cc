@@ -845,6 +845,27 @@ SecondHolder& Second() {
 }
 }  // namespace
 
+bool T9SecondWanted(const std::string& model) {
+  if (!(SecondShare() > 0)) return false;
+  try {
+    const auto resolved = ModelPathCache().Resolve(model);
+    std::error_code error;
+    return !resolved.empty() && std::filesystem::is_regular_file(resolved.parent_path() / "t9_second.onnx", error);
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
+std::vector<size_t> T9SecondNear(const std::vector<double>& gains, size_t today) {
+  std::vector<size_t> near;
+  if (today >= gains.size()) return near;
+  for (size_t i = 0; i < gains.size(); ++i)
+    if (std::isfinite(gains[i]) && gains[i] >= gains[today] - SecondSpan()) near.push_back(i);
+  std::stable_sort(near.begin(), near.end(), [&](size_t a, size_t b) { return gains[a] > gains[b]; });
+  if (near.size() > SecondMost()) near.resize(SecondMost());
+  return near;
+}
+
 size_t T9ChooseWithSecond(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                           const std::vector<double>& gains, const std::vector<char>& learned, size_t today) {
   if (texts.size() != gains.size() || learned.size() != texts.size() || today >= texts.size() || !(SecondShare() > 0)) return today;
@@ -854,11 +875,7 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
   // (2026-12-25 review: the rerank model stops in these cases, the second model ran to the end).
   const auto waits = [] { return refining && (KeyWaits() || (awaited && search_open && SearchTimeUp())); };
   if (waits()) return today;
-  std::vector<size_t> near;
-  for (size_t i = 0; i < texts.size(); ++i)
-    if (std::isfinite(gains[i]) && gains[i] >= gains[today] - SecondSpan()) near.push_back(i);
-  std::stable_sort(near.begin(), near.end(), [&](size_t a, size_t b) { return gains[a] > gains[b]; });
-  if (near.size() > SecondMost()) near.resize(SecondMost());
+  const std::vector<size_t> near = T9SecondNear(gains, today);
   if (near.size() < 2 || std::any_of(near.begin(), near.end(), [&](size_t i) { return learned[i] != 0; })) return today;
   try {
     const auto resolved = ModelPathCache().Resolve(model);
