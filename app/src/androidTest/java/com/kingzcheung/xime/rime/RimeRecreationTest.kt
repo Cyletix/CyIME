@@ -69,7 +69,11 @@ class RimeRecreationTest {
         val engine = RimeEngine.getInstance()
         val key = "var/option/cold_start_probe"
         val prefs = SettingsPreferences.getPrefsPublic(context)
-        Thread.sleep(1_100L)  // 文件时间比记下哈希的时刻晚，才像真的
+        // 刚装好那次部署以后补丁还会再写一遍；再完整起一次（哈希核对过、没变），以后才该走快路。
+        Thread.sleep(200L)
+        engine.destroy()
+        assertTrue(RimeConfigHelper.prepareEngine(context))
+        Thread.sleep(200L)
         assertChineseWorks(engine)
         engine.setUserConfigBool(key, true)
         assertTrue("A switch must be on disk while the engine is open",

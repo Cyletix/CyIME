@@ -554,6 +554,7 @@ object RimeConfigHelper {
                 FileLogger.w(TAG, "Rebuilding damaged Rime cache: ${damaged.joinToString()}")
             }
             val hashStartedAt = android.os.SystemClock.elapsedRealtime()
+            val hashStartedWall = System.currentTimeMillis()
             val currentHash = computeDeploymentHash(context)
             val storedHash = SettingsPreferences.getDeploymentHash(context)
             val hashMs = android.os.SystemClock.elapsedRealtime() - hashStartedAt
@@ -563,7 +564,7 @@ object RimeConfigHelper {
             if (damaged.isEmpty() && currentHash.isNotEmpty() && currentHash == storedHash && deploymentUsable(context)) {
                 // 升级前部署的还没有分方案摘要：补存一次，下次启停方案就能走快路。
                 if (storedDeploymentParts(context) == null) storeDeploymentParts(context)
-                storeFastPathStampsIfMissing(context)
+                storeFastPathStamps(context, hashStartedWall)
                 SettingsPreferences.setDeploymentDone(context, true)
                 return true
             }
@@ -720,7 +721,11 @@ object RimeConfigHelper {
         }
     }
 
-    private fun storeFastPathStampsIfMissing(context: Context) {
+    /**
+     * 哈希刚核对过、和部署时一样：补上快路要的版本标记，并把「核对过」的时刻推到这次开始算之前（[checkedAt]）。
+     * 时刻以前只在真部署时记。部署以后原样重写过一次的文件（模糊音补丁）内容没变、不会再部署，却永远算「改过」，快路一直走不上。
+     */
+    private fun storeFastPathStamps(context: Context, checkedAt: Long) {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val editor = prefs.edit()
         var dirty = false
@@ -734,8 +739,9 @@ object RimeConfigHelper {
             editor.putString(DEPLOYED_OS_FINGERPRINT, osFp)
             dirty = true
         }
-        if (prefs.getLong(DEPLOYMENT_HASH_AT, 0L) <= 0L) {
-            editor.putLong(DEPLOYMENT_HASH_AT, System.currentTimeMillis())
+        // 留 50 毫秒：文件时间取自内核的粗时钟，比 currentTimeMillis 早几毫秒，算的当中被改的文件不能漏过。
+        if (prefs.getLong(DEPLOYMENT_HASH_AT, 0L) < checkedAt - 50L) {
+            editor.putLong(DEPLOYMENT_HASH_AT, checkedAt - 50L)
             dirty = true
         }
         if (dirty) editor.apply()
