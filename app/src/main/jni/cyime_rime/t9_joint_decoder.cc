@@ -777,9 +777,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // both models, no text before the cursor. Of 1200 sentences typed right, the first choice was the sentence at 923
   // before the first syllable was chosen (the right one) and at 644 after.
   const bool nine_keys = is_numeric_input(input) || (o.t9_joint_ && ReadsOnFromLetters(input));
-  // Letters flicked one by one go to Rime past T9InputController, which weighs the sentences after a pause: no scores are
-  // asked for that nothing would read.
+  // Keys whose taps were read after a pause (T9InputController): letters flicked one by one go to Rime past it, and are
+  // letters, not taps.
   const bool pause_weighs = is_numeric_input(input) || (nine_keys && !o.t9_rail_choice_.empty());
+  // Whose sentences are weighed after a pause: those flicked letters too, since 2026-12-26 by ImeSessionController
+  // (of 600 sentences flicked, the first choice was the sentence at 421 before, 519 when weighed).
+  const bool pause_scores = nine_keys;
   // Learned words weigh as the dictionary's word with their picks added (learned_evidence.h).
   const bool evidence = o.t9_learned_evidence_prior_ > 0 && user_dict && user_dict->evidence_prior() > 0;
   // Nine keys with evidence: a pick of a word that reads all the keys counts among everything the keys were decoded
@@ -3207,7 +3210,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const size_t min_kv_syl = static_cast<size_t>(std::max(4, o.t9_sentence_min_syllables_));
     const bool spelt_out = line->matched_length + 1e-9 >= total;
     const bool eligible = kv && o.t9_joint_ && !displaced_line && !learned_whole.count(total) &&
-        total == input.size() && pause_weighs && !line->unsupported_slip &&
+        total == input.size() && pause_scores && !line->unsupported_slip &&
         line->code.size() >= min_kv_syl && line->code.size() <= 36 &&
         (line->code.size() >= 5 || components.size() >= 2) &&
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {
