@@ -1,8 +1,8 @@
 {
- "cases": "spoken-cases.tsv",
+ "cases": "cases.tsv",
  "half": "tune",
- "every": 4,
- "shards": 5,
+ "every": 2,
+ "shards": 4,
  "list": 0,
  "dump": true,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
