@@ -1,27 +1,55 @@
 {
- "half": "tune",
- "every": 2,
- "shards": 3,
- "list": 6,
- "cases": "formal-context-cases.tsv",
+ "learn": 1000,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
+ "shards": 6,
+ "sets": [
+  {
+   "cases": "cases.tsv",
+   "half": "final",
+   "then": "stream-cases.tsv:daily:230,stream-cases.tsv:review:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "kd-film",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "kd-music",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "kd-travel",
+   "then": "stream-cases.tsv:daily:230,stream-cases.tsv:review:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "shop",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  },
+  {
+   "cases": "stream-cases.tsv",
+   "half": "review",
+   "then": "stream-cases.tsv:daily:230,cases.tsv:final:300"
+  }
+ ],
  "models_run": 51602382582,
  "models_pattern": "second-0",
  "runs": [
   {
-   "tag": "base",
+   "tag": "now",
    "ref": "HEAD",
-   "env": {},
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
     "t9_second.onnx": "t9_second.onnx"
    }
   },
   {
-   "tag": "far20",
+   "tag": "sum9",
    "ref": "HEAD",
    "env": {
-    "CYIME_FAR": "20"
+    "CYIME_SECOND_LEARNED": "9"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -29,10 +57,10 @@
    }
   },
   {
-   "tag": "far30",
+   "tag": "place10",
    "ref": "HEAD",
    "env": {
-    "CYIME_FAR": "30"
+    "CYIME_SECOND_LEARNED": "10"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -40,11 +68,10 @@
    }
   },
   {
-   "tag": "f30n14",
+   "tag": "sum11",
    "ref": "HEAD",
    "env": {
-    "CYIME_FAR": "30",
-    "CYIME_NEAR": "14"
+    "CYIME_SECOND_LEARNED": "11"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
@@ -52,110 +79,33 @@
    }
   },
   {
-   "tag": "f30d12",
+   "tag": "place12",
    "ref": "HEAD",
    "env": {
-    "CYIME_FAR": "30",
-    "CYIME_DETOUR": "12"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "f30t32",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_TRIED": "32"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "f30l10",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_LINES": "10"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "wide",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_NEAR": "14",
-    "CYIME_DETOUR": "12",
-    "CYIME_TRIED": "32",
-    "CYIME_LINES": "10"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "f30ss",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_SECOND_SEARCH": "1.5"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "widess",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_NEAR": "14",
-    "CYIME_DETOUR": "12",
-    "CYIME_TRIED": "32",
-    "CYIME_LINES": "10",
-    "CYIME_SECOND_SEARCH": "1.5"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "base0",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_SECOND_SHARE": "0"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
-    "t9_second.onnx": "t9_second.onnx"
-   }
-  },
-  {
-   "tag": "wide0",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_FAR": "30",
-    "CYIME_NEAR": "14",
-    "CYIME_DETOUR": "12",
-    "CYIME_TRIED": "32",
-    "CYIME_LINES": "10",
-    "CYIME_SECOND_SHARE": "0"
+    "CYIME_SECOND_LEARNED": "12"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
     "t9_second.onnx": "t9_second.onnx"
    }
   }
+ ],
+ "pairs": [
+  [
+   "now",
+   "sum9"
+  ],
+  [
+   "now",
+   "place10"
+  ],
+  [
+   "now",
+   "sum11"
+  ],
+  [
+   "now",
+   "place12"
+  ]
  ]
 }
