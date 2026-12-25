@@ -196,6 +196,7 @@ fun RimeFileBrowserContent(
         } else {
             file.delete()
         }
+        com.kingzcheung.xime.rime.RimeConfigHelper.requireFullStart(context)
         showDeleteDialog = null
         refresh()
         com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "已删除: ${file.name}", Toast.LENGTH_SHORT).show()
@@ -569,6 +570,7 @@ private fun YamlEditor(
         }
         try {
             file.writeText(content, Charsets.UTF_8)
+            com.kingzcheung.xime.rime.RimeConfigHelper.requireFullStart(context)
             isModified = false
             reloadKeyboardConfig()
             com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, if (keyboardConfig) "已保存，键盘已更新" else "已保存", Toast.LENGTH_SHORT).show()
@@ -602,6 +604,7 @@ private fun YamlEditor(
                 TextButton(onClick = {
                     showDeleteConfirm = false
                     file.delete()
+                    com.kingzcheung.xime.rime.RimeConfigHelper.requireFullStart(context)
                     reloadKeyboardConfig()
                     com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "已删除: ${file.name}", Toast.LENGTH_SHORT).show()
                     onDeleted()

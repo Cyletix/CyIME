@@ -65,6 +65,7 @@ object RimeFileCatalog {
     private val INTERNAL_DATA_FILES = setOf(
         "installation.yaml",
         "user.yaml",
+        "user.yaml.saving",
         "cyime-hidden-candidates.txt",
         "cyime_en_memory.txt",
         "cyime_english_weights.txt",
