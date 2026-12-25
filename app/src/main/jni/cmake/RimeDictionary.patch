@@ -948,7 +948,7 @@ index daec1b2..da1e3db 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..756f8b3 100644
+index 85cac5c..d0f23e1 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -965,7 +965,7 @@ index 85cac5c..756f8b3 100644
  
  using namespace rime;
  using namespace corrector;
-@@ -243,45 +247,267 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +247,268 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -1111,7 +1111,8 @@ index 85cac5c..756f8b3 100644
 +  constexpr double kEditCost = 4.605170185988091;
 +  // Touch points line up with this key when the key is the end of the input the keyboard described (cyime_touch).
 +  size_t touch_offset = string::npos;
-+  if (engine_) {
++  if (engine_ && (!touch_on_pause_only_ ||
++                  (T9RefiningSentences() && engine_->context()->input().size() >= kPauseKeys))) {
 +    RefreshTouch();
 +    const string& whole = engine_->context()->input();
 +    if (!touch_letters_.empty() && touch_letters_.size() >= whole.size() && whole_key.size() <= whole.size() &&
@@ -1245,7 +1246,7 @@ index 85cac5c..756f8b3 100644
        }
      }
    }
-@@ -299,6 +525,50 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +526,53 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
@@ -1284,6 +1285,9 @@ index 85cac5c..756f8b3 100644
 +    string on_option;
 +    if (ticket.schema->config()->GetString(ticket.name_space + "/cyime_merged_neighbor_option", &on_option))
 +      corrector->set_merged_neighbor_option(on_option);
++    bool pause_only = false;
++    if (ticket.schema->config()->GetBool(ticket.name_space + "/cyime_touch_on_pause_only", &pause_only))
++      corrector->set_touch_on_pause_only(pause_only);
 +    double border = 0;
 +    if (ticket.schema->config()->GetDouble(ticket.name_space + "/cyime_touch_border", &border))
 +      corrector->set_touch_border(border);
@@ -1297,7 +1301,7 @@ index 85cac5c..756f8b3 100644
  #if 0
    if (!ticket.schema) return nullptr;
 diff --git a/src/rime/dict/corrector.h b/src/rime/dict/corrector.h
-index f363419..86e5b5d 100644
+index f363419..84dcf76 100644
 --- a/src/rime/dict/corrector.h
 +++ b/src/rime/dict/corrector.h
 @@ -17,6 +17,7 @@
@@ -1375,7 +1379,7 @@ index f363419..86e5b5d 100644
  };
  
  class CorrectorComponent : public Corrector::Component {
-@@ -115,11 +155,92 @@ class EditDistanceCorrector : public Corrector, public Prism {
+@@ -115,11 +155,97 @@ class EditDistanceCorrector : public Corrector, public Prism {
  class RIME_DLL NearSearchCorrector : public Corrector {
   public:
    NearSearchCorrector() = default;
@@ -1414,6 +1418,10 @@ index f363419..86e5b5d 100644
 +  // translator/cyime_touch_border (nats, 0 = off): while neighbour correction is off, a key whose touch point makes
 +  // another key cost at most this is still read as that key too (ToleranceSearch).
 +  void set_touch_border(double border) { touch_border_ = border; }
++  // translator/cyime_touch_on_pause_only (double pinyin, 2026-12-25): the touch points are read only where the keys rest,
++  // for input of kPauseKeys keys or more. In double pinyin a slip mostly spells another syllable: while typing they put
++  // common words typed with a wrong key further back, in a whole sentence the sentence model tells.
++  void set_touch_on_pause_only(bool only) { touch_on_pause_only_ = only; }
 +  // translator/cyime_touch_border_on_pause (2026-12-25): the same where the keys rest and the sentence is put together
 +  // once more with the sentence model (T9RefiningSentences), for input of kPauseKeys keys or more. Wider: four slips in
 +  // five come down within 2.5, nearly all within 4.5, and the sentence model tells which were slips. Only sentences are
@@ -1444,6 +1452,7 @@ index f363419..86e5b5d 100644
 +  size_t corrected_prefixes_ = 0;
 +  string merged_neighbor_option_;
 +  double touch_border_ = 0;
++  bool touch_on_pause_only_ = false;
 +  double touch_border_on_pause_ = 0;
 +  double pause_edit_cost_ = 0;
 +  bool reads_edits_ = false;
@@ -4800,7 +4809,7 @@ index 459f31d..2999cd9 100644
  
  }  // namespace rime
 diff --git a/src/rime/gear/script_translator.cc b/src/rime/gear/script_translator.cc
-index 99e4511..457a142 100644
+index 99e4511..0134e63 100644
 --- a/src/rime/gear/script_translator.cc
 +++ b/src/rime/gear/script_translator.cc
 @@ -7,10 +7,15 @@
@@ -6757,7 +6766,7 @@ index 99e4511..457a142 100644
 +    // t9/touch_joint_weight: with touch points the decoder's sentences through slips are weighed too (`joint_fixes`),
 +    // most of all where the letters do not read through.
 +    const bool joint_touch = t9_touch_joint_weight_ > 0 && enable_correction_ && T9RefiningSentences() &&
-+                             T9HasTouchCosts(syllable_graph);
++                             (t9_touch_joint_without_points_ || T9HasTouchCosts(syllable_graph));
 +    if (readable || joint_touch) {
 +      const an<PhraseSyllabifier> phrase_syllabifier = syllabifier_;
 +      T9DecodeJoint(T9Query(phrase_syllabifier), *this, &IsT9NumericInput, dict, user_dict, &built,

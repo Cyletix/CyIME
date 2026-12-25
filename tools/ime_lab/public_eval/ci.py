@@ -20,7 +20,7 @@ to a machine ("shards" = how many) instead of "half" of cases.tsv; see build_str
 with "mixed": true has 中英混输 on.
 "touch": [{"schema": "t9_pinyin", "mode": "slip"}, ...] types the sentences of "cases" with a simulated finger instead
 (touch_sim/README.md): one entry a machine ("shards" is their number), "mode" clean | slip | wrong | drop | extra | swap, "args" more arguments for
-gen_merged.py / gen2.py, "half", "every" and "from" as wanted; every run gets the same taps.
+gen_merged.py / gen2.py, "half", "every" and "from" as wanted; every run gets the same taps. "points": "plain" keeps them from the engine, as a physical keyboard does.
 "dump": true prints keys.tsv, out-*.tsv and pool-*.tsv tar.zst-compressed in base64 lines "DUMP <line>" at the end of the
 score step's log, for offline work where the run's attachments cannot be downloaded.
 
@@ -171,8 +171,16 @@ def touch_run(request, work, sets, entry, shard, tag, out, env):
     rows = [x.split("\t") for x in (sets / request.get("cases", "cases.tsv")).read_text(encoding="utf-8").split("\n")[1:] if x]
     rows = [r for r in rows if r[1] == entry.get("half", request.get("half", "tune"))][entry.get("from", 0)::entry.get("every", request.get("every", 1))]
     source, taps = work / "touch-source.tsv", out / f"touch-{shard}-cases.tsv"
-    source.write_text("".join(f"{r[0]}\t{r[4].replace(chr(39), '')}\t{r[3]}\n" for r in rows), encoding="utf-8")
-    layout = {"t9_pinyin": "t9", "pinyin_14jian": "k14"}.get(schema)
+    double = schema.startswith("double_pinyin_flypy")
+    if double:
+        sys.path.insert(0, str(HERE))
+        from keys import flypy
+    lines = []
+    for r in rows:
+        keys = [flypy(s) if double else s for s in r[4].split("'")]
+        if None not in keys: lines.append(f"{r[0]}\t{''.join(keys)}\t{r[3]}\n")
+    source.write_text("".join(lines), encoding="utf-8")
+    layout = {"t9_pinyin": "t9", "pinyin_14jian": "k14", "double_pinyin_flypy_14jian": "k14"}.get(schema)
     subprocess.check_call([sys.executable, "-I", str(sim / ("gen_merged.py" if layout else "gen2.py"))] + ([layout] if layout else [])
                           + [str(source), str(taps), entry["mode"]] + entry.get("args", []))
     subprocess.check_call(["javac", "-encoding", "UTF-8", "-cp", str(work / "evcls"), "-d", str(work / "evcls"),
@@ -181,7 +189,7 @@ def touch_run(request, work, sets, entry, shard, tag, out, env):
     for i in range(os.cpu_count()):
         part = work / f"touch-part-{i}.tsv"
         part.write_text("".join(lines[i::os.cpu_count()]), encoding="utf-8")
-        procs.append(subprocess.Popen(["bash", str(sim / "run_merged.sh"), str(work), f"{tag}-{i}", str(part), schema, "touch"],
+        procs.append(subprocess.Popen(["bash", str(sim / "run_merged.sh"), str(work), f"{tag}-{i}", str(part), schema, entry.get("points", "touch")],
                                       env=dict(env, PROBE_CLASSES=str(work / "evcls"), TPL=str(work / "tpl4"), NEAR="-")))
     for p in procs: p.wait()
     logs = [(work / f"touch/log-{tag}-{i}").read_text(encoding="utf-8", errors="replace") for i in range(len(procs))]

@@ -173,4 +173,9 @@ class TouchCostsTest {
         assertEquals("", typed("7464").rail("7464", "qing"))
         assertEquals("", TouchTrail().rail("", ""))
     }
+
+    /** 双拼也交落点（12-25）；五笔、注音这些不交。 */
+    @Test fun whoSendsTouchPoints() {
+        assertEquals(listOf("pinyin", "double_pinyin"), com.kingzcheung.xime.settings.InputScheme.entries.filter(LiveTouch::sentFor).map { it.id })
+    }
 }

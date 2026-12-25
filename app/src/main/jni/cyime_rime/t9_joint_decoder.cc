@@ -2206,6 +2206,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (edits_searched) return;
       edits_searched = true;
       if (!(wide_slips || slip_sentences) || slips_partial || !std::isfinite(reads)) return;
+      // Double pinyin with a key over: likely the first of the next syllable, which is still being typed.
+      if (o.t9_rescore_keys_per_syllable_ > 1 && total % o.t9_rescore_keys_per_syllable_) return;
       if (!has_time()) { slips_partial = true; return; }
       if (!q.translator->BuildEditGraph(input, &edited)) return;
       // The better the sentence reads without it, the less an edit is believed (t9/pause_edit_reads, t9/pause_edit_doubt).

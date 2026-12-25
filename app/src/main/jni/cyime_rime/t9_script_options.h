@@ -144,6 +144,9 @@ struct T9ScriptOptions {
   double t9_touch_joint_slip_ = 4.0;
   double t9_touch_joint_margin_ = 5.7;
   double t9_touch_joint_read_margin_ = 21.7;
+  // t9/touch_joint_without_points: also with a keyboard that tells no points (a physical one): every neighbour of a key
+  // then costs ln 100.
+  bool t9_touch_joint_without_points_ = false;
   // translator/cyime_user_fuzzy: the user turned 模糊音 on (SpellingPatches.kt writes it). The fuzz/ rules of the schemas
   // themselves (14 keys: ou left out as o) make the same kind of spelling, and what is said of 模糊音 is not meant for them.
   bool t9_user_fuzzy_ = false;
