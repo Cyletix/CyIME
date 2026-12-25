@@ -1597,6 +1597,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   const auto unpaid = [&](int slips, double cost) {
     return slip_sentences ? o.t9_touch_joint_slip_ * slips + (o.t9_touch_joint_weight_ - 1.0) * cost : 0.0;
   };
+  // All of it: what a line lost to its slips, in the search.
+  const auto paid_for_slips = [&](int slips, double cost) {
+    return slip_sentences ? cost + unpaid(slips, cost) : slips * slip_charge(0) + (slip_charge(cost) - slip_charge(0));
+  };
   // The search through every tap (wide_slips) tries more corrected words at each span, and hands on more sentences.
   constexpr int kSearchedWordsPerSpan = 8;
   constexpr size_t kSearchedSlips = 8;
@@ -2121,7 +2125,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (search_failed || lines.empty()) return;
       static const double back = std::getenv("CYIME_ADDBACK") ? std::atof(std::getenv("CYIME_ADDBACK")) : 1.0;
       for (const auto& line : lines)
-        reads = std::max(reads, (line->score + line->ahead + back * (line->slips * slip_charge(0) + line->slip_cost * o.t9_pause_slip_weight_)) / static_cast<double>(line->code.size()));
+        reads = std::max(reads, (line->score + line->ahead + back * paid_for_slips(line->slips, line->slip_cost)) /
+                                    static_cast<double>(line->code.size()));
     };
     // Once more with the words read through slips (cyime_touch_border_on_pause, cyime_touch), each paying for its own.
     // Before this only the word model put such sentences together, a few beginnings at a place.
@@ -2165,7 +2170,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     constexpr size_t kEditsWeighed = 400, kEditsRead = 30, kEditsPerSpan = 6;
     SyllableGraph edited;
     const auto search_edits = [&] {
-      if (!wide_slips || slips_partial || !std::isfinite(reads)) return;
+      if (!(wide_slips || slip_sentences) || slips_partial || !std::isfinite(reads)) return;
       if (!T9SearchMayGoOn()) { slips_partial = true; return; }
       if (!q.translator->BuildEditGraph(input, &edited)) return;
       // The better the sentence reads without it, the less an edit is believed (t9/pause_edit_reads, t9/pause_edit_doubt).
@@ -2214,7 +2219,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                 return other->text == edit.entry->text && other->code == edit.entry->code; })) continue;
         }
         edit.value = before[from] + word_alone(edit.entry, from, to) + after[to] -
-                     slip_charge(T9CorrectionCost(edited, edit.entry->code, from, to));
+                     paid_for_slips(1, T9CorrectionCost(edited, edit.entry->code, from, to));
         weighed_edits.push_back(edit.entry);
         if (&found_edits[left] != &edit) found_edits[left] = std::move(edit);
         ++left;
