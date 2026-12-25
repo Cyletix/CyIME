@@ -323,3 +323,5 @@ t9:
   learned_context: true
   ngram_dictionary_prior: 0.02
   reading_table: cyime_readings
+  # 姓后面跟着常见的名（张 + 心怡）按「人名」这一类算分，不按没见过的词算（librime-t9/src/person_names.h）。不写 = 不用。
+  person_names: cyime_given_names

@@ -162,6 +162,9 @@ val prepareChineseDictionaries by tasks.registering {
     // 游戏名、网络流行语（tools/dictionaries/new_words.py 生成，和 cyime_domain_terms.tsv 一样只往上提）。
     val newWords = file("data/cyime_new_words.tsv")
     inputs.file(newWords)
+    // 常见的名（心怡、梓涵），词库里原来没有，tools/dictionaries/given_names/build.py 生成，同样只往上提。
+    val givenNames = file("data/cyime_given_names.tsv")
+    inputs.file(givenNames)
     // 雾凇删掉或压到最低的地名（金华、常州）和另一种写法（其它、作出），tools/dictionaries/restored_words.py 生成，同样只往上提。
     val restoredWords = file("data/cyime_restored_words.tsv")
     inputs.file(restoredWords)
@@ -353,7 +356,7 @@ val prepareChineseDictionaries by tasks.registering {
         // rate the IME's own words near zero (上屏 43, 出词 11), so 只输入声母 came out 只输入圣母 and 每个键
         // 每个见. Raise the existing rime-ice entries here; missing ones are added to cyime_terms below.
         // The user's must-pass words (app/data/cyime_user_fixes.tsv) use the same floor, one code each.
-        val domainFloors = (restoredWords.readLines() + domainTerms.readLines() + userFixes.readLines() + newWords.readLines() + spokenPhrases.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }
+        val domainFloors = (restoredWords.readLines() + domainTerms.readLines() + userFixes.readLines() + newWords.readLines() + givenNames.readLines() + spokenPhrases.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.split('\t') }.groupingBy { it[0] + "\t" + it[1] }.fold(0) { most, row -> maxOf(most, row[2].toInt()) }.toMutableMap() // in two lists: the larger (飞书 1470 of user_fixes, 734 of new_words)
         chatFloor.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
             val (text, code, weight) = line.split('\t')
@@ -1106,7 +1109,7 @@ val prepareChineseDictionaries by tasks.registering {
             // 只在那几句里挑，它会选对的那句常常不在里面（首选错的 485 句里 108 句）。只在停顿后算一次，每个键的候选和耗时不变。
             // 云端 3ec5d6b + v10d：tune 每 3 句取 1 句 2153 句首选 1668 → 1682（修好 14、改坏 0），hot 840 句 546 → 558（13/1）；
             // 4 / 8 / 16 句结果相同。reading_table 给拼句用（少见读音扣分，否则 kuai 会拼出「会」）。
-            "  model_sentences: 16\n  model_sentences_on_pause: true\n  model_sentences_rime_weight: 0.15\n  reading_table: cyime_readings\n" +
+            "  model_sentences: 16\n  model_sentences_on_pause: true\n  model_sentences_rime_weight: 0.15\n  reading_table: cyime_readings\n  person_names: cyime_given_names\n" +
             // 2026-12-25 开了模糊音时，停一下词组模型也拼经过模糊音读法的句子（同 14 键，见 pinyin_14jian.schema.yaml）；
             // 排不排第一由两个模型一起定（t9_sentence_rescore.cc 的 fuzzy_slip）。没开模糊音时结果不变。
             "  model_sentences_fuzzy_penalty: 1\n" +
@@ -1474,7 +1477,7 @@ val prepareChineseDictionaries by tasks.registering {
                     "  pause_eos_weight: 1\n" +
                     "  joint_requires_ngram: true\n  source_budget: 16\n  pool_budget: 16\n  dictionary_beam: 64\n  sentence_beam: 8\n" +
                     "  result_budget: 12\n  spelling_penalty: 0\n  word_penalty: 8.0\n  whole_input_phrases: 16\n" +
-                    "  prefer_user_entries: true\n  ngram_dictionary_prior: 0.02\n  reading_table: cyime_readings\n" +
+                    "  prefer_user_entries: true\n  ngram_dictionary_prior: 0.02\n  reading_table: cyime_readings\n  person_names: cyime_given_names\n" +
                     // 2026-12-14 学过的词按「词库概率 + 选过的次数」算分，同全拼（上面 26 键 t9 段 learned_evidence_prior）。
                     "  learned_evidence_prior: 3000\n  learned_code_prior: 10\n  learned_evidence_share: 0.5\n" +
                     // 2026-12-25 选过的词也按前面的字记（learned_context.h），同全拼（上面 26 键 t9 段 learned_context，A126/A127

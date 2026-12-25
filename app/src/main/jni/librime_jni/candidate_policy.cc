@@ -2252,6 +2252,15 @@ class CandidatePolicy : public Filter {
         anywhere += model.LogProb(before, unit);
         last2 = last; last = before = unit;
       }
+      // 程 + 志强, a surname and a given name put together: read as a name too (person_names.h), as in the sentences.
+      if (const auto* names = model.Names(); names && sentence && sentence->components().size() > 1) {
+        if (const int32_t surname = names->SurnameOf(p->text()); surname != unseen) {
+          const double as_name = names->After(surname) + names->GivenAfterSurname(p->text());
+          here = cyime::PersonNames::Either(here, model.LogProb3(prev2, prev, surname) + as_name);
+          anew = cyime::PersonNames::Either(anew, model.LogProb(model.Bos(), surname) + as_name);
+          anywhere = cyime::PersonNames::Either(anywhere, model.LogProb(unseen, surname) + as_name);
+        }
+      }
       if (number) here = cyime::AfterNumber(here, anew);
       const double common = !sentence ? p->weight()
           : sentence->components().size() == 1 ? sentence->components().front().weight : anywhere;
