@@ -89,8 +89,8 @@ t9:
   # 停一下以后（2026-12-25，translator/cyime_touch_border_on_pause）：一句里按偏几下都算，词组模型和整句重排一起拼。每个按偏了的
   # 词扣 pause_slip_charge + pause_slip_weight × 落点说它有多不像（ln）；比照键读的那句好过 pause_slip_margin 才排第一，照键
   # 读不成整句时好过 pause_slip_cut_margin 就行。数字见 tools/ime_lab/touch_sim/README.md。
-  pause_slip_charge: 4.0
-  pause_slip_weight: 2.0
+  pause_slip_charge: 5.5
+  pause_slip_weight: 3.0
   pause_slip_margin: 6.0
   pause_slip_cut_margin: 2.0
   # 句尾语气词（与 app/data/sentence_final_particles.txt 同一张表，构建时检查）。2026-11-02「礼貌吗打不出来」：
@@ -339,7 +339,7 @@ translator:
   # 那几下才也按旁边的键读，别的一概不纠。多数句子一下也没有，读法和耗时都和以前一样。
   cyime_touch_border: 2.5
   # 停一下整理整句时放宽到这么多（2026-12-25）：打字途中照上一行，不变慢；八下以上才放宽，只影响整句，词照上一行列。
-  cyime_touch_border_on_pause: 4.5
+  cyime_touch_border_on_pause: 4.7
   cyime_extra_letter_correction: true
   cyime_transposition_correction: true
   cyime_max_word_corrections: 1

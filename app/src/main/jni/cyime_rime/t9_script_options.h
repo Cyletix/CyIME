@@ -220,8 +220,8 @@ struct T9ScriptOptions {
   // against it (ln units of the two models' sum, which is why a nat of the finger's counts more than one). The sentence
   // leads when it is better than the one the keys spell by t9/pause_slip_margin, or by t9/pause_slip_cut_margin where
   // they spell none in full.
-  double t9_pause_slip_charge_ = 4.0;
-  double t9_pause_slip_weight_ = 2.0;
+  double t9_pause_slip_charge_ = 5.5;
+  double t9_pause_slip_weight_ = 3.0;
   double t9_pause_slip_margin_ = 6.0;
   double t9_pause_slip_cut_margin_ = 2.0;
   size_t t9_more_sentences_min_keys_ = 0;

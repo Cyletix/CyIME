@@ -265,6 +265,27 @@ static bool T9ReadsUncorrected(const SyllableGraph& graph, const Code& code, siz
   return false;
 }
 
+// Whether the keys spell every syllable of `code` but the last in full, and leave no more for that one than the start of
+// a syllable takes.
+static bool T9SpeltButLast(const SyllableGraph& graph, const Code& code, size_t target) {
+  constexpr size_t kLongestStart = 5;  // zhuan of zhuang
+  std::set<size_t> reached{0};
+  for (size_t depth = 0; depth + 1 < code.size() && !reached.empty(); ++depth) {
+    std::set<size_t> next;
+    for (const size_t from : reached) {
+      const auto row = graph.edges.find(from);
+      if (row == graph.edges.end()) continue;
+      for (const auto& to : row->second) {
+        const auto spelling = to.second.find(code[depth]);
+        if (to.first < target && spelling != to.second.end() && spelling->second.type == kNormalSpelling &&
+            !spelling->second.is_correction) next.insert(to.first);
+      }
+    }
+    reached.swap(next);
+  }
+  return !reached.empty() && target - *reached.rbegin() <= kLongestStart;
+}
+
 // What reading `code` over [pos, target) costs: the least, over its paths, of the corrected syllables' costs, ln 100 for
 // one without a touch point; infinity when it does not read there.
 // Worked out place by place: a key held down reads in very many ways, and trying them one by one doubles with each key.
@@ -348,6 +369,9 @@ struct T9Path {
   // Not kv_eligible only because a key of it is not spelt out (请 as 上坡 for 74464 with a 7 pressed for 4): weighed
   // against the sentences read through a tap near a border, which often spell all of the keys.
   bool cut_short = false;
+  // The same, and what is not spelt out is the last syllable only, which is likely still being typed (这家酒店 with the n
+  // to come): it gives way no sooner than a sentence that is spelt out.
+  bool still_typing = false;
   double end = 0;  // ln P(the sentence ends here), only for sentence_dump.h
   // The first sentence, where the user's choices after the same characters keep it first (learned_context.h, Leads):
   // the sentence model orders the others and leaves it.
@@ -577,7 +601,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // a border reads as another key: without a request there is no pause to weigh the two against each other in
       // (T9SentenceRefinementState), and the keys as typed stood whatever they said.
       if (texts.empty() && !T9RefiningSentences() && listed && o.t9_pause_taps_ &&
-          (paths.front().kv_eligible || paths.front().cut_short)) {
+          (paths.front().kv_eligible || paths.front().cut_short) && !paths.front().still_typing) {
+        // (Not where only the last syllable is short of a key: a pause there is one in the middle of typing, and it was
+        // never refined. The end of the sentence counts then, and 味道还是不错 with the o to come would turn into 味道还是步步.)
         // (Two texts at least; the scores are not used, the pause reads other sentences.)
         vector<double> unused;
         T9RequestSentenceScores(o.t9_sentence_model_, kv_ctx, {paths.front().sentence.text(), paths[listed > 1 ? 1 : 0].sentence.text()}, &unused);
@@ -896,7 +922,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         // typed right lost to 安娜决战, 16 behind in the decoder's scores, by more than any margin on the sum.
         const double behind = paths[lead].sentence.entry().weight - paths[slips.front().second].sentence.entry().weight;
         // (After a pause the search weighs every one by both models, and what its taps say is paid: one margin.)
-        const double margin = wide_slips ? (paths[lead].cut_short ? o.t9_pause_slip_cut_margin_ : o.t9_pause_slip_margin_)
+        const double margin = wide_slips ? (paths[lead].cut_short && !paths[lead].still_typing ? o.t9_pause_slip_cut_margin_ : o.t9_pause_slip_margin_)
                               : ahead    ? o.t9_border_slip_ahead_
                                          : o.t9_sentence_margin_ + o.t9_border_slip_margin_;
         leads = slips.front().first - lead_score > margin &&
@@ -1299,11 +1325,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // scored after every line, half the work of a key with 九键打字时纠错 on, for few slips read back.
   constexpr int kCorrectedWordsPerSpan = 4;
   constexpr size_t kCorrectedSentences = 3;
-#if defined(CYIME_T9_WORK_COUNTERS)
-  static const auto slip_knob = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
-#else
-  static const auto slip_knob = [](const char*, double usual) { return usual; };
-#endif
   // (With the wider taps of a pause they are all there is to go by: none is told apart.)
   const double kBorderCost = wide_slips ? std::numeric_limits<double>::infinity() : 3.0;
   // What a word read through a correction pays (t9/pause_slip_charge; t9/correction_penalty while typing).
@@ -1316,9 +1337,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   const auto unpaid = [&](int slips, double cost) {
     return slip_sentences ? o.t9_touch_joint_slip_ * slips + (o.t9_touch_joint_weight_ - 1.0) * cost : 0.0;
   };
-  static const bool slip_search = slip_knob("CYIME_SLIP_SEARCH", 1) != 0;
-  static const int slip_words = static_cast<int>(slip_knob("CYIME_SLIP_WORDS", 8));
-  static const size_t slip_sentences_kept = static_cast<size_t>(slip_knob("CYIME_SLIP_KEPT", 8));
+  // The search through every tap (wide_slips) tries more corrected words at each span, and hands on more sentences.
+  constexpr int kSearchedWordsPerSpan = 8;
+  constexpr size_t kSearchedSlips = 8;
   // Well under ln 100, where the keyboard caps the cost and the point stops telling a slip from a key aimed at wrongly.
   const bool correction_quota = !correction_edges.empty();
   // Resolve the sparse set of matches once per input, outside the beam.
@@ -1424,7 +1445,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         // 2: a corrected word past kCorrectedWordsPerSpan, not tried.
         int kept = 0;
         for (auto& flag : corrected)
-          if (flag && ++kept > (slips ? slip_words : kCorrectedWordsPerSpan)) flag = 2;
+          if (flag && ++kept > (slips ? kSearchedWordsPerSpan : kCorrectedWordsPerSpan)) flag = 2;
       }
       size_t used = 0, used_corrected = 0;
       for (const auto& previous : found->second) {
@@ -1790,10 +1811,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const auto search_slips = [&] {
     // Taps near a border (cyime_touch_border): once more with the words read through them, each paying what a slip
     // costs. Before this only the word model put such sentences together, six beginnings at a place.
-    if (slip_search && (wide_slips || slip_sentences) && !correction_edges.empty()) {
-      static const SearchWidth with_slips{slip_knob("CYIME_SLIP_DETOUR", 10), slip_knob("CYIME_SLIP_FAR", 16),
-                                          slip_knob("CYIME_SLIP_NEAR", 10), static_cast<size_t>(slip_knob("CYIME_SLIP_TRIED", 24)),
-                                          static_cast<size_t>(slip_knob("CYIME_SLIP_LINES", 8))};
+    if ((wide_slips || slip_sentences) && !correction_edges.empty()) {
+      constexpr SearchWidth with_slips{10, 16, 10, 24, 8};
       const SearchWidth usual = width;
       const auto typed_detour = detour;
       width = with_slips;
@@ -1913,7 +1932,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         const auto row = syllables.edges.find(origin);
         if (row == syllables.edges.end()) continue;
         for (const auto& end : row->second)
-          if (static_cast<size_t>(end.first) < total) tail_graph.edges[origin][end.first] = end.second;
+          if (static_cast<size_t>(end.first) < total) {
+            // Only a few words are looked at from each start: with every tap of a pause read otherwise too, those read
+            // through slips took the places (味道还是不错 with the o to come gave way to 味道还是步步).
+            if (!wide_slips) { tail_graph.edges[origin][end.first] = end.second; continue; }
+            for (const auto& spelling : end.second)
+              if (!spelling.second.is_correction) tail_graph.edges[origin][end.first].insert(spelling);
+          }
       }
       tail_graph.input_length = syllables.input_length;
       tail_graph.interpreted_length = total;
@@ -1986,7 +2011,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   if (correction_quota) {
     const auto border = [](const auto& ranked) { return ranked.second->corrected && !ranked.second->unsupported_slip; };
     for (const auto& ranked : final)
-      if (border(ranked) && border_lines.size() < (ranked.second->searched ? slip_sentences_kept : kCorrectedSentences))
+      if (border(ranked) && border_lines.size() < (ranked.second->searched ? kSearchedSlips : kCorrectedSentences))
         border_lines.push_back(ranked);
     if (border_lines.size() < final.size() && !std::all_of(final.begin(), final.end(), border))
       final.erase(std::remove_if(final.begin(), final.end(), border), final.end());
@@ -2507,7 +2532,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const double end = border ? 100 * line->slips + line->slip_cost : T9_SENTENCE_DUMPED && o.t9_joint_ && o.t9_ngram_
         ? o.t9_ngram_->LogProb3(line->lm_prev, line->lm_id, o.t9_ngram_->Eos()) : 0.0;
     const bool displaced = line.get() == displaced_line || (pieces_line && !displaced_line && line.get() == pieces_line);
-    paths.push_back({*sentence, line->prior, coverage, displaced, kv_eligible, border, eligible && !spelt_out, end});
+    paths.push_back({*sentence, line->prior, coverage, displaced, kv_eligible, border, eligible && !spelt_out,
+                     eligible && !spelt_out && !border && T9SpeltButLast(syllables, line->code, total), end});
     paths.back().pinned = place_led && !border && line.get() == pinned_line;
     paths.back().searched = line->searched;
     if (const auto made_here = choices.find(line.get()); made_here != choices.end())
