@@ -11,15 +11,15 @@
 int main() {
   int failures = 0;
   const auto check = [&](bool ok, const char* what) { if (!ok) { ++failures; std::printf("不对：%s\n", what); } };
-  // 音节按名字排：Pyi 0，ge 1，hai 2，shi 3，zhe 4。
-  const rime::Syllabary syllabary{"Pyi", "ge", "hai", "shi", "zhe"};
+  // 音节按名字排：Pyi 0，e 1，ge 2，hai 3，shi 4，zhe 5。
+  const rime::Syllabary syllabary{"Pyi", "e", "ge", "hai", "shi", "zhe"};
   rime::Script script;
   const auto spell = [&](const char* keys, const char* syllable, rime::SpellingType type) {
     rime::Spelling spelling{std::string(syllable)};
     spelling.properties.type = type;
     script[keys].push_back(spelling);
   };
-  for (const auto& [keys, syllable] : {std::pair{"794", "Pyi"}, {"43", "ge"}, {"424", "hai"}, {"744", "shi"}, {"943", "zhe"}})
+  for (const auto& [keys, syllable] : {std::pair{"794", "Pyi"}, {"3", "e"}, {"43", "ge"}, {"424", "hai"}, {"744", "shi"}, {"943", "zhe"}})
     spell(keys, syllable, rime::kNormalSpelling);
   for (const auto& [keys, syllable] : {std::pair{"4", "ge"}, {"4", "hai"}, {"7", "shi"}, {"9", "zhe"}})
     spell(keys, syllable, rime::kAbbreviation);
@@ -40,8 +40,8 @@ int main() {
     syllabifier.SetStandsAlone(alone);
     rime::SyllableGraph graph;
     check(syllabifier.BuildSyllableGraph(input, prism, &graph) == static_cast<int>(input.size()), "没读到底");
-    check(reads(graph, 0, 1, 2) && reads(graph, 1, 2, 3) && reads(graph, 2, 5, 4), "还是这：两个首字母要读得出来");
-    check(!reads(graph, 5, 6, 1), "拼得全的 43 不再留首字母");
+    check(reads(graph, 0, 1, 3) && reads(graph, 1, 2, 4) && reads(graph, 2, 5, 5), "还是这：两个首字母要读得出来");
+    check(!reads(graph, 5, 6, 2), "拼得全的 43 不再留首字母");
   }
   {
     rime::Syllabifier syllabifier(" '");
@@ -49,13 +49,13 @@ int main() {
     syllabifier.KeepInitials(false);
     rime::SyllableGraph graph;
     syllabifier.BuildSyllableGraph("43943", prism, &graph);
-    check(reads(graph, 0, 1, 2) && reads(graph, 0, 2, 1) && reads(graph, 2, 3, 4), "拼得全的键也留着首字母");
+    check(reads(graph, 0, 1, 3) && reads(graph, 0, 2, 2) && reads(graph, 2, 5, 5), "拼得全的键也留着首字母");
   }
   {
     rime::Syllabifier syllabifier(" '");
     rime::SyllableGraph graph;
     syllabifier.BuildSyllableGraph("43943", prism, &graph);
-    check(!reads(graph, 0, 1, 2) && reads(graph, 0, 2, 1), "平时拼得全就不读首字母");
+    check(!reads(graph, 0, 1, 3) && reads(graph, 0, 2, 2), "平时拼得全就不读首字母");
   }
   {
     rime::Syllabifier syllabifier(" '");
@@ -63,7 +63,7 @@ int main() {
     syllabifier.KeepInitials(true);
     rime::SyllableGraph graph;
     syllabifier.BuildSyllableGraph(input, prism, &graph);
-    check(reads(graph, 1, 2, 3) && !reads(graph, 5, 6, 1), "settle：拼得全的地方照旧去掉");
+    check(reads(graph, 1, 2, 4) && !reads(graph, 5, 6, 2), "settle：拼得全的地方照旧去掉");
   }
   std::error_code ignored;
   std::filesystem::remove(file, ignored);

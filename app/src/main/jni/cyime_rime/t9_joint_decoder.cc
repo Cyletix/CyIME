@@ -379,6 +379,7 @@ struct T9Path {
   // the sentence model orders the others and leaves it.
   bool pinned = false;
   bool searched = false;  // T9Line::searched
+  bool learned_whole = false;  // the user has typed a word or sentence that reads all these keys
   double choices = 0;  // the user's choices of this whole text on these keys (learned_evidence.h, 5.)
 };
 struct T9JointFrame {
@@ -602,7 +603,8 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
                                     [&](const an<Sentence>& s) { return s->text() == first->text(); }), sentences->end());
     sentences->push_front(first);
   };
-  if (made->lead == lead->text()) { put_first(); return; }
+  // Made again outside the pause (the look-up of slips, a deleted candidate): as the pause left it.
+  if (!T9InPause() || made->lead == lead->text()) { put_first(); return; }
   const auto weight = searched.weights.find(lead->text());
   if (weight == searched.weights.end()) return;
   const auto characters = [](const an<Sentence>& s) { return cyime::SafeDistance(s->text().begin(), s->text().end()); };
@@ -787,7 +789,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // with words typed by their initials are made only then (T9PreferShorthand).
     if (o.t9_joint_ && !shorthand && o.t9_shorthand_word_ >= 0 && !T9InPause() && !asked && texts.empty() &&
         total == input.size() && total >= kShorthandKeys && is_numeric_input(input))
-      T9WantRefinement(input + '\x1f' + o.t9_left_context_);
+      T9WantRefinement();
     const bool apply = T9RefiningSentences() && ready && !texts.empty() && neural.size() == texts.size() &&
         (!kv ? std::all_of(neural.begin(), neural.end(), [](double n) { return std::isfinite(n); })
              : std::isfinite(neural[0]));
@@ -804,7 +806,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       order.emplace_back(i, paths[i].sentence.entry().weight + (apply && !kv ? o.t9_sentence_weight_ * neural[i] : 0));
     if (o.t9_joint_ && !shorthand && o.t9_shorthand_word_ >= 0 && T9InPause()) {
       searched.weights.clear();
-      searched.held = !paths.empty() && paths.front().pinned;
+      searched.held = !paths.empty() && (paths.front().pinned || paths.front().learned_whole || paths.front().displaced ||
+                                         paths.front().choices > 0);
       for (const auto& path : paths) searched.weights.emplace(path.sentence.text(), path.sentence.entry().weight);
     }
     bool rerank_displaced = false;
@@ -1026,7 +1029,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       sentences->push_back(std::move(sentence));
       if (extra && !kept_vowel && !chosen) particle_alternative = true;
     }
-    if (whole_input && !sentences->empty()) {
+    if (whole_input && !shorthand && !sentences->empty()) {
       // What is left unlisted, for the word choice after a pause (t9_unlisted.h).
       auto rest = std::make_shared<T9Unlisted>();
       const size_t characters = sentences->front()->code().size();
@@ -1396,6 +1399,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       }
     }
   }
+  if (shorthand && T9KeyCame()) return false;
   // Only the words people type by their initials, and what each costs.
   std::unordered_map<const DictEntry*, double> shorthand_cost;
   if (shorthand) {
@@ -2794,6 +2798,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                      eligible && !spelt_out && !border && T9SpeltButLast(syllables, line->code, total), end});
     paths.back().pinned = place_led && !border && line.get() == pinned_line;
     paths.back().searched = line->searched;
+    paths.back().learned_whole = learned_whole.count(total) > 0;
     if (shorthand) searched.paid.emplace(line->text, line->paid);
     if (const auto made_here = choices.find(line.get()); made_here != choices.end())
       paths.back().choices = made_here->second;
