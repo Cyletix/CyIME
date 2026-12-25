@@ -175,6 +175,10 @@ struct T9KvRescoreOptions {
   double touch_slip = 0.0;
   double touch_margin = 0.0;
   double touch_read_margin = 0.0;
+  // 模糊音 after a pause: a sentence that reads some syllables only through a fuzzy spelling leads the ones that read the
+  // letters as typed when both models together find it better by `fuzzy_margin` and `fuzzy_slip` for each such syllable.
+  double fuzzy_slip = 2.0;
+  double fuzzy_margin = 4.0;
 };
 
 bool T9InitialsOnly(const string& input);

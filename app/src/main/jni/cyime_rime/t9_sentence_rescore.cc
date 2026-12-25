@@ -158,6 +158,26 @@ bool ReadsWithoutFuzzy(const SyllableGraph& graph, const Code& code, size_t dept
   return false;
 }
 
+// The fewest fuzzy spellings (模糊音) code[depth..] reads over the graph with from pos to target, no correction; -1: it
+// does not read.
+int FuzzySyllables(const SyllableGraph& graph, const Code& code, size_t depth, size_t pos, size_t target) {
+  if (depth == code.size()) return pos == target ? 0 : -1;
+  const auto from = graph.edges.find(pos);
+  if (from == graph.edges.end()) return -1;
+  int fewest = -1;
+  for (const auto& to : from->second) {
+    if (to.first > target) continue;
+    const auto spelling = to.second.find(code[depth]);
+    if (spelling == to.second.end() || spelling->second.is_correction || spelling->second.type > kFuzzySpelling) continue;
+    const int rest = FuzzySyllables(graph, code, depth + 1, to.first, target);
+    if (rest < 0) continue;
+    const int all = rest + (spelling->second.type == kFuzzySpelling ? 1 : 0);
+    if (fewest < 0 || all < fewest) fewest = all;
+    if (fewest == 0) break;
+  }
+  return fewest;
+}
+
 // The typed sentences nearest to a corrected one (2026-11-29): each run of corrected words is replaced by words the
 // letters spell as typed over the same span (up to three words, the dictionary's first few over each part). One
 // sentence takes the replacement of highest dictionary weight in every run; the others change one run to another
@@ -928,8 +948,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // to be, or passed over for what the two models found together, it is not the one they would put next.
     vector<std::pair<double, an<Sentence>>> read_next;
     an<Sentence> read_lead, read_winner, read_chosen;
-    auto kv_ok = [&](const an<Sentence>& s) {
-      if (!s || s->fuzzy_spelling()) return false;
+    auto kv_reads = [&](const an<Sentence>& s) {
+      if (!s) return false;
       const auto nchars = cyime::SafeDistance(s->text().begin(), s->text().end());
       const int min_c = std::max(4, kv_opts->min_syllables);
       if (nchars < min_c || nchars > 36) return false;
@@ -942,6 +962,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         return (learned_out && w.commit_count > 0) || w.IsPredictiveMatch();
       });
     };
+    auto kv_ok = [&](const an<Sentence>& s) { return s && !s->fuzzy_spelling() && kv_reads(s); };
     // All-layout post-pause Neural KV Reranking over clean, exact-typed whole sentences (pool + built).
     // Preserves user-learned entries (commit_count > 0) and never lets fuzzy or typo-corrected readings jump exact ones.
     if (T9RefiningSentences() && kv_opts && !kv_opts->model.empty() && T9UsesKvScorer(kv_opts->model)) {
@@ -1278,6 +1299,62 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             // typed choice, and a correction a rule below had put first while typing vanished under the eyes).
             if (stray_decided) *stray_decided = true;
             joint.winner = winner;
+          }
+        }
+      }
+    }
+    // 模糊音 (2026-12-25). Somebody who turned it on because zh and z sound alike to them types the wrong one often, and the
+    // letters nearly always still read as something, so the rule above (a sentence that reads the letters as typed leads)
+    // gave them the wrong sentence every time (wosixuesen: 我四学森). Once the typing stops, the best sentences through fuzzy
+    // spellings are weighed by both models against the one that leads: each fuzzy syllable costs `fuzzy_slip`, and the
+    // sum has to be better by `fuzzy_margin`, so that letters typed right keep the first place. What led follows it.
+    if (!joint.winner && T9RefiningSentences() && kv_opts && kv_opts->fuzzy_margin > 0 && !kv_opts->model.empty() &&
+        T9UsesKvScorer(kv_opts->model)) {
+      const an<Sentence> lead = near_choice && near_score > chosen_score ? near_choice : chosen;
+      struct Reading {
+        an<Sentence> sentence;
+        double score;
+        int fuzzy;
+      };
+      vector<Reading> readings;
+      if (kv_reads(lead) && std::isfinite(lead_engine)) {
+        std::set<string> seen{lead->text()};
+        const auto add = [&](const an<Sentence>& s, double engine) {
+          if (s->end() != lead->end() || !kv_reads(s) || !std::isfinite(engine)) return;
+          const int fuzzy = FuzzySyllables(q.syllables, s->code(), 0, s->start() - q.start, s->end() - q.start);
+          if (fuzzy > 0 && seen.insert(s->text()).second) readings.push_back({s, engine - kv_opts->fuzzy_slip * fuzzy, fuzzy});
+        };
+        for (const auto& s : pool)
+          if (s->fuzzy_spelling()) add(s, total(*s));
+        if (built && built_fuzzy)
+          for (size_t i = 0; i < built->size() && i < built_fuzzy->size(); ++i)
+            if ((*built_fuzzy)[i] > 0)
+              add((*built)[i], total(*(*built)[i]) + built_rime_weight * ((*built)[i]->weight() - chosen->weight()));
+      }
+      std::stable_sort(readings.begin(), readings.end(), [](const Reading& a, const Reading& b) { return a.score > b.score; });
+      constexpr size_t kRead = 12;
+      if (readings.size() > kRead) readings.resize(kRead);
+      if (!readings.empty()) {
+        vector<string> texts{lead->text()};
+        for (const auto& reading : readings) texts.push_back(reading.sentence->text());
+        vector<double> neural;
+        if (T9ScoreSentencesSync(kv_opts->model, kv_opts->use_context ? left_context : string(), texts, &neural) &&
+            neural.size() == texts.size() && std::isfinite(neural[0])) {
+          T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
+#if defined(CYIME_T9_WORK_COUNTERS)
+          T9DumpSentence(q.input, 200, lead_engine, 0.0, neural[0], *lead);
+          for (size_t j = 0; j < readings.size(); ++j)
+            T9DumpSentence(q.input, 201 + j, readings[j].score + kv_opts->fuzzy_slip * readings[j].fuzzy, readings[j].fuzzy,
+                           neural[j + 1], *readings[j].sentence);
+#endif
+          double best_gain = kv_opts->fuzzy_margin;
+          for (size_t j = 0; j < readings.size(); ++j) {
+            if (!std::isfinite(neural[j + 1])) continue;
+            const double gain = readings[j].score - lead_engine + kv_opts->weight * (neural[j + 1] - neural[0]);
+            if (gain > best_gain && T9KeepsLearnedNames(*lead, *readings[j].sentence, ngram)) {
+              best_gain = gain;
+              joint.winner = readings[j].sentence;
+            }
           }
         }
       }
