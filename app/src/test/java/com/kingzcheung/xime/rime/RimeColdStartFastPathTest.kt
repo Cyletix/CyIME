@@ -86,6 +86,10 @@ class RimeColdStartFastPathTest {
             write("default.custom.yaml", since + 60_000)
             assertEquals("cn_dicts/user.yaml,default.custom.yaml", RimeConfigHelper.changedSince(rime, since))
             assertEquals("unknown", RimeConfigHelper.changedSince(rime, 0L))
+            assertEquals("手机日期往回调过", "unknown", RimeConfigHelper.changedSince(rime, System.currentTimeMillis() + 86_400_000L))
+            write("custom_phrase.txt", since + 200_000)
+            write("custom_phrase_t9.txt", since + 200_000)
+            assertEquals("换算出来的那几份不算，原稿算", "custom_phrase.txt", RimeConfigHelper.changedSince(rime, since + 100_000))
         } finally { rime.deleteRecursively() }
     }
 }

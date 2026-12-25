@@ -331,8 +331,11 @@ object RimeConfigHelper {
         val success = synchronized(deploymentLock) {
             // 「重新部署(修复)」也重编方案列表：librime 只按秒级修改时间判断要不要重编，列表旧了它会一直认为不用编。
             dropCompiledSchemaList(context, "redeploy")
+            // 编译前算：编的当中又改了文件，下次启动才认得出（同 ensureDeployment）。
+            val checkedAt = System.currentTimeMillis()
+            val hash = computeDeploymentHash(context)
             val usable = engine.deploy() && deploymentUsable(context)
-            if (usable) storeDeploymentHash(context)
+            if (usable) storeDeploymentHash(context, hash, checkedAt = checkedAt)
             SettingsPreferences.setDeploymentDone(context, usable)
             usable
         }
@@ -446,11 +449,13 @@ object RimeConfigHelper {
                 val bindings = manager.prepare(context, ids, english, revision)
                 // Recreate the live session, as ordinary incremental maintenance retains loaded tables.
                 // Native compilation still reuses unchanged dictionaries by checksum.
+                val checkedAt = System.currentTimeMillis()
+                val hash = computeDeploymentHash(context)
                 val usable = engine.deploy() && deploymentUsable(context) &&
                     manager.verify(context, bindings)
                 SettingsPreferences.setDeploymentDone(context, usable)
                 check(usable) { "词库编译失败，已保留待应用选择" }
-                storeDeploymentHash(context)
+                storeDeploymentHash(context, hash, checkedAt = checkedAt)
                 preparedInProcess = true
             }
         }
@@ -647,7 +652,7 @@ object RimeConfigHelper {
                 usable = deployed && deploymentUsable(context)
             }
             if (usable) {
-                storeDeploymentHash(context, currentHash, parts)
+                storeDeploymentHash(context, currentHash, parts, hashStartedWall)
                 SettingsPreferences.setDeploymentDone(context, true)
                 return true
             }
@@ -727,8 +732,8 @@ object RimeConfigHelper {
         initializeRimeDataAsync(context)
     }
 
-    fun storeDeploymentHash(context: Context, hash: String = computeDeploymentHash(context),
-                            parts: Map<String, String>? = null) {
+    fun storeDeploymentHash(context: Context, hash: String,
+                            parts: Map<String, String>? = null, checkedAt: Long) {
         if (hash.isNotEmpty()) {
             // 三条部署的路（启动、「重新部署」、应用词库）都从这里记下结果：上次记下以后新编的文件马上写进闪存。
             flushBuildArtifacts(RimePaths.candidateBuild(context),
@@ -736,7 +741,8 @@ object RimeConfigHelper {
             SettingsPreferences.setDeploymentHash(context, hash)
             storeDeploymentParts(context, parts ?: deploymentParts(context))
             val editor = SettingsPreferences.getPrefsPublic(context).edit()
-                .putLong(DEPLOYMENT_HASH_AT, System.currentTimeMillis())
+                // 记开始算哈希的时刻，不是编完的时刻：编译要几秒到几十秒，当中改的文件不在这份哈希里，要算「改过」。
+                .putLong(DEPLOYMENT_HASH_AT, checkedAt - 50L)
             val apkStamp = currentApkStamp(context)
             if (apkStamp.isNotEmpty()) editor.putString(DEPLOYED_APK_STAMP, apkStamp)
             val osFp = android.os.Build.FINGERPRINT.orEmpty()
@@ -764,7 +770,7 @@ object RimeConfigHelper {
             dirty = true
         }
         // 留 50 毫秒：文件时间取自内核的粗时钟，比 currentTimeMillis 早几毫秒，算的当中被改的文件不能漏过。
-        if (prefs.getLong(DEPLOYMENT_HASH_AT, 0L) < checkedAt - 50L) {
+        if (prefs.getLong(DEPLOYMENT_HASH_AT, 0L) != checkedAt - 50L) {
             editor.putLong(DEPLOYMENT_HASH_AT, checkedAt - 50L)
             dirty = true
         }
@@ -781,15 +787,23 @@ object RimeConfigHelper {
         return changedSince(File(context.filesDir, "rime"), since)
     }
 
+    /** 在文件浏览器里存过、删过 rime/ 里的文件：下次起进程完整核对一遍。删掉的文件从时间上看不出来，lua、txt 也不在 [changedSince] 里。 */
+    fun requireFullStart(context: Context) {
+        SettingsPreferences.getPrefsPublic(context).edit().putLong(DEPLOYMENT_HASH_AT, 1L).apply()
+    }
+
     /**
      * user.yaml 不算：它是引擎自己记的状态（上次的方案、开关），不是编译词库用的。每次起引擎选方案都会重写它，
      * 算进来的话冷启快路（[canUseColdStartFastPath]）装好以后的第二次启动起就再也走不上，每次都要把词典整个读一遍算哈希。
      */
     internal fun changedSince(rimeDir: File, since: Long): String {
-        if (since <= 0L) return "unknown"
+        // 记下的时刻比现在还晚：手机的日期往回调过，按它比什么都像没改过，不能信。
+        if (since <= 0L || since > System.currentTimeMillis()) return "unknown"
         val state = File(rimeDir, "user.yaml")
+        // 「我的短语」原稿：九键、14 键、双拼各自换算的那几份只在完整核对时重做。
+        val phrases = File(rimeDir, "custom_phrase.txt")
         val changed = rimeDir.walkTopDown().onEnter { it == rimeDir || it.name !in setOf("build", "market") }
-            .filter { it.isFile && it.lastModified() > since && it.name.endsWith(".yaml") && it != state }
+            .filter { it.isFile && it.lastModified() > since && (it.name.endsWith(".yaml") && it != state || it == phrases) }
             .map { it.relativeTo(rimeDir).invariantSeparatorsPath }.sorted().toList()
         return if (changed.isEmpty()) "none" else changed.take(12).joinToString(",") + if (changed.size > 12) ",+${changed.size - 12}" else ""
     }

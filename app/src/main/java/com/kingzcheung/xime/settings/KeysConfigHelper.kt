@@ -1000,6 +1000,8 @@ object KeysConfigHelper {
         try {
             val customLayouts = CustomKeyboardLayouts.load(context)
             LetterLayouts.load(context)
+            // 自建双拼的键位表（; 键、滑行、键上提示都查它）。以前靠启动时的完整核对顺带读进来，冷启动快路不走那一遍。
+            runCatching { DoublePinyinSchemes.load(context) }
             val currentPrefs = SettingsPreferences.getPrefsPublic(context)
             semicolonOnShift = currentPrefs.getBoolean(
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.DOUBLE_PINYIN_SEMICOLON_ON_SHIFT_KEY, false)
