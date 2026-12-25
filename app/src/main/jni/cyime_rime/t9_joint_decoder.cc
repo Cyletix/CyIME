@@ -43,6 +43,7 @@
 #include <utf8.h>
 #include <utf8_safe.h>
 
+#include "t9_crossed_swap.h"
 #include "t9_script_options.h"
 #include "t9_sentence_rescore.h"
 #include "t9_unlisted.h"
@@ -373,95 +374,6 @@ static void T9AddReading(const SyllableGraph& from, const Code& code, size_t beg
     if (added.second) graph->indices[start][code[depth - 1]].push_back(&added.first->second);
     place = start;
   }
-}
-
-// Two neighbouring keys in the wrong order where one syllable ends and the next begins (2026-12-26): wm en for wo men in
-// double pinyin (wmoe), 我们 as 9 366 6 on nine keys. No syllable reads the pair, so two edges stand for it, meeting
-// between the two keys: a syllable that ends in the second of them, and one that begins with the first. Half of all
-// neighbouring keys in double pinyin lie that way, a third on nine keys. The first edge costs `cost`, the other nothing:
-// that is how they are told apart (Half). Beside them the graph has the syllables typed in full, so that a word may reach
-// over the pair.
-enum class Half { kNone, kEnds, kBegins };
-static Half T9HalfOf(const EdgeProperties& edge) {
-  return !edge.cyime_edit ? Half::kNone : edge.cyime_touch_cost > 0 ? Half::kEnds : Half::kBegins;
-}
-
-static bool T9CrossedGraph(const string& input, const SyllableGraph& typed, Prism* prism, double cost, SyllableGraph* graph) {
-  constexpr size_t kLongest = 6;  // keys of a syllable: zhuang
-  if (!prism || !(cost > 0)) return false;
-  graph->input_length = typed.input_length;
-  graph->interpreted_length = typed.interpreted_length;
-  for (const auto& from : typed.edges)
-    for (const auto& to : from.second)
-      for (const auto& spelling : to.second)
-        if (!spelling.second.is_correction && spelling.second.type <= kFuzzySpelling)
-          graph->edges[from.first][to.first].insert(spelling);
-  const auto is_key = [&](size_t at) { return std::isalnum(static_cast<unsigned char>(input[at])) != 0; };
-  bool any = false;
-  const auto add = [&](const string& keys, size_t from, size_t to, double paid) {
-    int value = -1;
-    if (!prism->GetValue(keys, &value)) return;
-    for (auto accessor = prism->QuerySpelling(value); !accessor.exhausted(); accessor.Next()) {
-      EdgeProperties props(accessor.properties());
-      if (props.is_correction || props.type > kFuzzySpelling) continue;
-      props.is_correction = true;
-      props.cyime_edit = true;
-      props.cyime_touch_cost = paid;
-      props.credibility = -paid;
-      props.end_pos = to;
-      any |= graph->edges[from][to].emplace(accessor.syllable_id(), props).second;
-    }
-  };
-  const size_t total = input.size();
-  for (size_t first = 1; first + 1 < total; ++first) {
-    if (input[first] == input[first + 1] || !is_key(first) || !is_key(first + 1)) continue;
-    const size_t middle = first + 1;
-    for (size_t from = first; from-- > 0 && first - from < kLongest && is_key(from);)
-      if (typed.edges.count(from)) add(input.substr(from, first - from) + input[middle], from, middle, cost);
-    string keys(1, input[first]);
-    for (size_t at = middle + 1; at <= total && keys.size() <= kLongest; ++at) {
-      if (at == total || typed.edges.count(at)) add(keys, middle, at, 0);
-      if (at == total || !is_key(at)) break;
-      keys += input[at];
-    }
-  }
-  // As Syllabifier::Transpose.
-  graph->indices.clear();
-  for (const auto& from : graph->edges)
-    for (auto to = from.second.rbegin(); to != from.second.rend(); ++to)
-      for (const auto& spelling : to->second) graph->indices[from.first][spelling.first].push_back(&spelling.second);
-  graph->cyime_edits = true;
-  graph->cyime_word_correction_most = -1;
-  graph->cyime_corrected_word_min_syllables = 1;
-  graph->cyime_max_word_corrections = 2;
-  return any;
-}
-
-// How `code` reads such a pair over [start, target) of T9CrossedGraph: 1 whole, 2 its last syllable ends in the first key
-// of one, 3 its first begins with the second of one; 0: none, more than one, or half of one elsewhere.
-static int T9CrossedPart(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
-  // state: 0 none so far, 1 read whole, 2 the first half just read, 3 began with the second half
-  set<std::pair<size_t, int>> reached{{start, 0}};
-  for (size_t depth = 0; depth < code.size() && !reached.empty(); ++depth) {
-    set<std::pair<size_t, int>> next;
-    for (const auto& at : reached) {
-      const auto from = graph.edges.find(at.first);
-      if (from == graph.edges.end()) continue;
-      for (const auto& to : from->second) {
-        const auto spelling = to.second.find(code[depth]);
-        if (to.first > target || spelling == to.second.end()) continue;
-        const Half half = T9HalfOf(spelling->second);
-        const int state = half == Half::kEnds ? (at.second == 0 ? 2 : -1)
-                          : half == Half::kBegins ? (at.second == 2 ? 1 : at.second == 0 && depth == 0 ? 3 : -1)
-                          : at.second == 2 ? -1 : at.second;
-        if (state >= 0) next.emplace(to.first, state);
-      }
-    }
-    reached.swap(next);
-  }
-  for (const int part : {1, 2, 3})
-    if (reached.count({target, part})) return part;
-  return 0;
 }
 
 static double T9WholeTextPrior(GramDb* db, const string& text) {

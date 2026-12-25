@@ -103,7 +103,7 @@
  "runs": [
   {
    "tag": "base",
-   "ref": "92f73f831",
+   "ref": "92f73f831bac722cb21367a5a92bd2171f3befee",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }

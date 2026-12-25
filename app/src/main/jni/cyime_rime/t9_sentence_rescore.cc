@@ -1,6 +1,7 @@
 #include "rest_of_keys.h"
 #include "t9_sentence_rescore.h"
 
+#include "t9_crossed_swap.h"
 #include "t9_joint_decoder.h"
 #include "fuzzy_rank.h"
 #include "number_before.h"
@@ -107,8 +108,8 @@ SlipReading ReadSlips(const SyllableGraph& graph, const Code& code, size_t start
         SlipReading value = at.second;
         if (edge.is_correction) {
           value.cost += edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost : 4.605170185988091;
-          // Two keys swapped across two syllables are one slip, in the first of the two (T9CrossedGraph).
-          if (!edge.cyime_edit || edge.cyime_touch_cost > 0) ++value.slips;
+          // Two keys swapped across two syllables are one slip, in the first of the two (t9_crossed_swap.h).
+          if (T9HalfOf(edge) != Half::kBegins) ++value.slips;
         }
         auto& known = next[to.first];
         if (value.cost < known.cost || (value.cost == known.cost && value.slips < known.slips)) known = value;
