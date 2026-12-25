@@ -37,6 +37,7 @@ struct T9Shorthand {
   // Nine keys (T9PreferShorthand): the sentence they were compared with, and the one that goes before it (null: none).
   string lead;
   an<Sentence> first;
+  bool second = false;  // it only follows that sentence
 };
 void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
                           Dictionary* dict, UserDictionary* user_dict, T9Shorthand* made);

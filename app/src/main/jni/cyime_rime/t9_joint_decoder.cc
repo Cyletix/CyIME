@@ -584,11 +584,12 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   const auto put_first = [&] {
     if (!made->first) return;
     auto first = New<Sentence>(*made->first);
-    first->set_weight(lead->weight() + 1e-3);
-    first->set_quality(lead->quality() + 1e-6);
+    const double side = made->second ? -1.0 : 1.0;
+    first->set_weight(lead->weight() + side * 1e-3);
+    first->set_quality(lead->quality() + side * 1e-6);
     sentences->erase(std::remove_if(sentences->begin(), sentences->end(),
                                     [&](const an<Sentence>& s) { return s->text() == first->text(); }), sentences->end());
-    sentences->push_front(first);
+    sentences->insert(sentences->begin() + (made->second && !sentences->empty() ? 1 : 0), first);
   };
   // Made again outside the pause (the look-up of slips, a deleted candidate): as the pause left it.
   if (!T9InPause() || made->lead == lead->text()) { put_first(); return; }
@@ -631,6 +632,18 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   winner = T9ChooseWithSecond(o.t9_sentence_model_, context, texts, gains, kept, winner);
   made->lead = lead->text();
   made->first = winner ? read[winner] : nullptr;
+  // The last key is a word by itself as typed (哦 on 6, 啊 on 2) and all that differs is what
+  // else it could begin (呢, 吗, 吧): as typed first, the other one next.
+  const auto stem = [](const string& text) {
+    size_t at = text.size();
+    while (at > 0 && (static_cast<unsigned char>(text[--at]) & 0xC0) == 0x80) {}
+    return text.substr(0, at);
+  };
+  made->second = false;
+  if (winner && !lead->word_lengths().empty() && stem(texts[winner]) == stem(texts[0])) {
+    const size_t to = q.input.size(), from = to - std::min(to, lead->word_lengths().back());
+    made->second = HowTyped(q.syllables, lead->components().back().code, from, to) == 1;
+  }
   put_first();
 }
 
