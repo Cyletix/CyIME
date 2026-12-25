@@ -10,6 +10,7 @@ import java.util.List;
  * MergedTouchProbe LIB USER CASES OUT SCHEMA NEIGHBORS MODE [OPTION...]
  * CASES: id, typed codes, target, touch string, intended codes (touch_sim/gen_merged.py).
  * MODE plain | touch as in TouchProbe. OPTION: session options switched on for the run (cyime_t9_typing_correction).
+ * -Duserdb=FILE.userdb.txt (its name in -Duserdb.name, rime_ice) starts with those words learned.
  * -Dkey.ms=N waits N ms per key like a typist (default 0).
  * Output columns like TouchProbe (touch_sim/score.py, cmp.py read them); the candidates are those after the pause the
  * keyboard refines in, column 6 is the rank right after the last key and column 7 the microseconds the pause took;
@@ -30,6 +31,11 @@ public final class MergedTouchProbe {
     if (!new File(a[1], "build/" + schema + ".schema.yaml").isFile()) {
       e.nativeStartMaintenance(true);
       while (e.nativeIsMaintaining()) Thread.sleep(100);
+    }
+    String learned = System.getProperty("userdb", "");  // a *.userdb.txt: someone who has used the keyboard for a while
+    if (!learned.isEmpty()) {
+      long[] restored = e.nativeHostRestoreUserDict(learned, System.getProperty("userdb.name", "rime_ice"));
+      if (restored == null || restored[0] <= 0) throw new Exception("could not restore " + learned);
     }
     if (!e.nativeCreateSession() || !e.nativeSwitchSchema(schema)) throw new Exception("no session");
     e.nativeSetOption("ascii_mode", false);

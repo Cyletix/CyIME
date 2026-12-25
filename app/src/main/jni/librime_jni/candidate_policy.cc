@@ -514,6 +514,8 @@ class PolicyTranslation : public Translation {
     }
     const auto best_ends = best_sentence ? SyllableEnds(best_sentence) : std::vector<size_t>();
     bool corrected_leads = numeric && Corrected(best_sentence);
+    // The other way round after a pause (t9/pause_slip_margin): the sentence read through a slip that comes second.
+    bool corrected_beside = numeric && !corrected_leads && T9RefiningSentences();
     // On short nine-key input (under t9/more_sentences_min_keys) a second sentence is only there when a dictionary word
     // took its place, and it is shown right behind that word (T9Path::displaced), however its syllables end.
     // With a reading chosen on the left rail the input holds letters too (ke'54).
@@ -547,6 +549,7 @@ class PolicyTranslation : public Translation {
           !SameLastWord(p, best_sentence) && !WholeWord(As<Sentence>(p), end_) &&
           !(behind_word && TypedInFull(p, end_))) {
         if (corrected_leads && p->end() == end_ && !Corrected(p)) corrected_leads = false;
+        else if (corrected_beside && p->end() == end_ && Corrected(p)) corrected_beside = false;
         else group = 2;
       }
       if (group == 1 && !whole_ends.empty()) {

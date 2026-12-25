@@ -948,6 +948,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       while (o.t9_display_sentences_ && sentences->size() > 1 && sentences->size() >= o.t9_display_sentences_)
         sentences->pop_back();
       sentences->push_front(make(slips.front().second, weight + 1e-3));
+    } else if (wide_slips && slips.front().first > lead_score && o.t9_display_sentences_ != 1) {
+      // Both models prefer it, not by enough to take the first place from the keys as typed: right behind that one,
+      // before the second sentence they read as.
+      sentences->insert(sentences->begin() + 1, make(slips.front().second, sentences->front()->weight() - 5e-4));
     } else if (sentences->size() == 1 && o.t9_display_sentences_ != 1 && total >= o.t9_more_sentences_min_keys_ &&
                lead_score - slips.front().first <= o.t9_border_slip_margin_) {
       // Only where a place for a second sentence is left; no sentence read as typed gives way.
