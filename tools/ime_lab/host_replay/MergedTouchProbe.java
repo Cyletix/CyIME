@@ -43,7 +43,8 @@ public final class MergedTouchProbe {
     for (int i = 7; i < a.length; ++i) e.nativeSetOption(a[i], true);
     boolean nine = schema.equals("t9_pinyin"), touch = a[6].equals("touch");
     boolean idle = e.nativeGetSchemaString(schema, "cyime_edit_schema") != null
-        || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null;
+        || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null
+        || schema.startsWith("double_pinyin");  // 14 keys: an empty name, refined all the same (InputProfile.pauseRefines)
     long keyMs = Long.getLong("key.ms", 0);
     // -Drail.keys=KEYS.tsv (public_eval/keys.py: id, text, pinyin): after the pause the reading of the first syllable is chosen
     // on the nine-key rail and the pause taken again; the candidates and column 7 are those then. -Drail.moved=true: the touch

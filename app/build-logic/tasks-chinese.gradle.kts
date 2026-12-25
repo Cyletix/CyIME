@@ -1414,6 +1414,9 @@ val prepareChineseDictionaries by tasks.registering {
         // without the model nothing changes. Per key (cloud, rough): median 0.58 -> 0.68 ms, p90 1.03 -> 1.15.
         doublePinyin.writeText(taiwanForms(doublePinyin.readText()).replace("\ntranslator:\n",
             "\ntranslator:\n  enable_correction: true\n  cyime_neighbor_correction: true\n" +
+            // 2026-12-25 落点只在停一下、八下以上时用（打字途中用会让认错键的常用词往后退，touch_sim/README.md），和打反的一起
+            // 由两个模型找，同全拼（上面 26 键 cyime_pause_edit_cost）。
+            "  cyime_touch_on_pause_only: true\n  cyime_pause_edit_cost: 5.0\n" +
             "  sentence_char_homophones: 4\n  sentence_position_penalty: -2.0\n" +
             "  sentence_position_final_only: [${particles.joinToString(", ")}]\n" +
             "  sentence_position_initial_only: [把, 被]\n" +
@@ -1470,7 +1473,12 @@ val prepareChineseDictionaries by tasks.registering {
                     // +7（11/4）；空输入框 2153 句 +9（10/1）；上文无关 1146 句 −5（1/6）。其他双拼方案由这份生成，同用此值。
                     "  context_weight: 0.5\n" +
                     // 2026-12-22 单打一个词时按前文重挑首选，同全拼。
-                    "  word_choice_weight: 0.75\n  word_choice_margin: 0.5\n"
+                    "  word_choice_weight: 0.75\n  word_choice_margin: 0.5\n" +
+                    // 2026-12-25 按偏、打反的整句停一下由两个模型找，同全拼（上面 26 键 t9 段 touch_joint_*、pause_edit_*）。双拼按错一个键
+                    // 多半还是一个读得通的音节，照键读的要让得更难：打对的 9596 句，多赢 22 才换变错 11 句，28 变错 2 句；按错一个键的 2399 句
+                    // 首选对 328 → 1202、1049（Sentence Eval 51773316653，云端模拟落点，没有真机）。
+                    "  touch_joint_weight: 3.0\n  touch_joint_slip: 4.0\n  touch_joint_margin: 8.0\n  touch_joint_read_margin: 28.0\n" +
+                    "  pause_edit_reads: -15.0\n  pause_edit_doubt: 2.0\n"
             })
         // Double pinyin after a pause (2026-11-16): one key left out, a key pressed twice, two keys swapped. A helper
         // prism spells every two-key code those ways as well; it is read only after a pause, and candidate_policy.cc
