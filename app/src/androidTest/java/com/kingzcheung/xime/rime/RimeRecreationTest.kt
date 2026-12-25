@@ -72,13 +72,31 @@ class RimeRecreationTest {
         // 刚装好那次部署以后补丁还会再写一遍；再完整起一次（哈希核对过、没变），以后才该走快路。
         Thread.sleep(200L)
         engine.destroy()
+        val rime = RimePaths.edit(context)
+        fun patches() = rime.listFiles().orEmpty().filter { it.name.endsWith(".custom.yaml") }.associate { it.name to (it.lastModified() to it.readText()) }
+        val before = patches()
+        val began = System.currentTimeMillis()
         assertTrue(RimeConfigHelper.prepareEngine(context))
+        val ready = System.currentTimeMillis()
+        val prepared = patches()
+        val hashAt = prefs.getLong("rime_deployment_hash_at", 0L)
         Thread.sleep(200L)
         assertChineseWorks(engine)
+        fun evidence(): String {
+            val now = patches()
+            val rows = now.keys.sorted().map { name ->
+                fun step(from: Pair<Long, String>?, to: Pair<Long, String>?) = if (from?.first == to?.first) "-" else if (from?.second == to?.second) "rewritten" else "changed"
+                "$name ${now.getValue(name).first - hashAt}ms prepare=${step(before[name], prepared[name])} typing=${step(prepared[name], now[name])}"
+            }
+            val log = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "4000")).inputStream.bufferedReader().readLines()
+                .filter { "prepareEngine" in it || "Deployment hash" in it || "applySchemaChanges" in it || "Incremental" in it }.takeLast(8)
+            return "hashAt=${hashAt - began}ms ready=${ready - began}ms after start\n" + rows.joinToString("\n") + "\n" + log.joinToString("\n") +
+                "\n" + now["pinyin_simp.custom.yaml"]?.second.orEmpty().take(600)
+        }
         engine.setUserConfigBool(key, true)
         assertTrue("A switch must be on disk while the engine is open",
             java.io.File(RimePaths.user(context), "user.yaml").readText().contains("cold_start_probe: true"))
-        assertEquals("Only engine state changed", "none", RimeConfigHelper.changedSinceHash(context))
+        assertEquals("Only engine state changed; " + evidence(), "none", RimeConfigHelper.changedSinceHash(context))
         assertTrue("The next cold start has to take the fast path", RimeConfigHelper.canUseColdStartFastPath(context))
         suspend fun restart(fast: Boolean): Long {
             engine.destroy()
