@@ -8,7 +8,7 @@
   app/data/cyime_given_names.tsv                          词库里没有、或者压得太低的：词、拼音、权重（构建时只往上提）。
                                                           两个字的名（心怡）；常见的姓配称呼（张姐、陈工）、小李 老王、姓配单字名（刘军）
 三个字的全名不收：姓和名各一张表，引擎自己拼（张 + 心怡）。
-名在词库里的权重按档给，再压到同音、同一串键上最常用的词的一半以下，平常的词不会被名压住（和 new_words.py 同一条规矩）。
+名在词库里的权重按档给，再按同音、同一串键上最常用的词压一压，平常的词不会被名压住（规矩写在 main 里）。
 """
 import argparse
 import sys
@@ -22,14 +22,23 @@ import new_words  # noqa: E402
 SHARE = {1: 8, 2: 3, 3: 1}  # 引擎那张表里一档的一个名有多常见（相对）
 SHARE_ONE = {1: 80, 2: 25, 3: 6}  # 单字名的（单字名约占两成，字少，一个字的份量大）
 COUNT_ONE = {1: 30, 2: 12, 3: 4}  # 词库里姓 + 单字名，每一个百分点人口的姓多少次
+RARE_SAME = 100  # 同音词比这还少见就不管它（小叙、蛮缺）
 LEAST = 8  # 比这还少见的不收
 
 
-# 当姓、称呼时和 pypinyin 单字读音不一样的。
-SAID = {"单": "shan", "曾": "zeng", "解": "xie", "仇": "qiu", "区": "ou", "查": "zha", "盖": "ge", "尉": "wei", "缪": "miao", "朴": "piao",
-        "翟": "zhai", "覃": "qin", "任": "ren", "华": "hua", "宁": "ning", "乐": "yue", "召": "shao", "冼": "xian", "员": "yun", "长": "chang",
-        "吕": "lv", "佳": "jia", "大夫": "dai fu", "会计": "kuai ji", "教练": "jiao lian", "校长": "xiao zhang", "行": "hang", "都": "du",
-        "尧": "yao", "阿": "a", "阿姨": "a yi", "处": "chu", "种": "chong", "燕": "yan", "兴": "xing", "正": "zheng"}
+# 和 pypinyin 单字读音不一样的：当姓时，当名、称呼时。
+SURNAME_SAID = {"单": "shan", "曾": "zeng", "解": "xie", "仇": "qiu", "区": "ou", "查": "zha", "盖": "ge", "尉": "wei", "缪": "miao",
+                "朴": "piao", "翟": "zhai", "覃": "qin", "任": "ren", "华": "hua", "宁": "ning", "乐": "yue", "召": "shao", "冼": "xian",
+                "员": "yun", "吕": "lv", "尧": "yao", "燕": "yan", "种": "chong", "卜": "bu", "都": "du"}
+SAID = {"大夫": "dai fu", "会计": "kuai ji", "教练": "jiao lian", "校长": "xiao zhang", "阿姨": "a yi", "阿": "a", "处": "chu",
+        "长": "chang", "乐": "le", "兴": "xing", "正": "zheng", "佳": "jia", "燕": "yan"}
+# 两个字的名里读错的字：长胜、长贵 是 chang，书珩、玉琢、言蹊。
+IN_GIVEN = {"长": "chang", "珩": "heng", "琢": "zhuo", "蹊": "xi", "乐": "le"}
+
+
+def given_code(name):
+    code = new_words.pinyin(name)[0].split(" ")
+    return " ".join(IN_GIVEN.get(c, said) for c, said in zip(name, code))
 
 
 def read_given():
@@ -84,30 +93,34 @@ def main():
             k = code.replace(" ", "").translate(table)
             keys[k] = max(keys.get(k, (0, "")), max(entries))
     # 词 → (读音, 想要的权重)。姓的读音按姓念（单 shan、曾 zeng），名和称呼按词念。
+    addresses = {s[0] + c for s in surnames for c in after} | {c + s[0] for s in surnames for c in before}
     wanted = {name: (None, weights[tier]) for name, tier in names.items()}
     say = lambda text: SAID.get(text) or new_words.pinyin(text)[0]
+    family = lambda text: SURNAME_SAID.get(text) or new_words.pinyin(text)[0]
     for surname, share in ((x[0], float(x[1])) for x in surnames):
         for called, count in after.items():
-            wanted.setdefault(surname + called, (f"{say(surname)} {say(called)}", round(count * share)))
+            wanted.setdefault(surname + called, (f"{family(surname)} {say(called)}", round(count * share)))
         for called, count in before.items():
-            wanted.setdefault(called + surname, (f"{say(called)} {say(surname)}", round(count * share)))
+            wanted.setdefault(called + surname, (f"{say(called)} {family(surname)}", round(count * share)))
         for name, tier in one.items():
-            wanted.setdefault(surname + name, (f"{say(surname)} {say(name)}", round(COUNT_ONE[tier] * share)))
+            wanted.setdefault(surname + name, (f"{family(surname)} {say(name)}", round(COUNT_ONE[tier] * share)))
     rows = []
     for name, (code, weight) in wanted.items():
         if weight < LEAST:
             continue
         own_code, own = words.get(name, (None, 0))
-        code = code or own_code or new_words.pinyin(name)[0]
+        code = code or own_code or given_code(name)
         if own_code and own_code != code:
             own = 0  # 词库里那个是另一个读音（高兴、长乐）
-        others = [w for w, x in by_code.get(code, []) if x != name]
+        # 同音词：名不超过最常用那个的一半（哪怕它自己也少见：家旺 不压 贾汪）；称呼不超过它（李总、理综 本来就差不多）。
+        same = max((w for w, x in by_code.get(code, []) if x != name), default=0)
+        if same >= RARE_SAME:
+            weight = min(weight, same if name in addresses else same // 2)
+        # 九键、14 键同一串键上读音不同的词：都不超过最常用那个的一半。
         for table in (new_words.KEYS9, new_words.KEYS14):
             top, word = keys.get(code.replace(" ", "").translate(table), (0, ""))
-            if word != name:
-                others.append(top)
-        if others and max(others) >= new_words.RARE:
-            weight = min(weight, max(others) // 2)
+            if word != name and top >= new_words.RARE:
+                weight = min(weight, top // 2)
         if own < weight:
             rows.append(f"{name}\t{code}\t{max(weight, 1)}\n")
     a.data.write_text("# 常见的名，词库里没有或压得太低的。tools/dictionaries/given_names/build.py 生成，不手改。构建时只往上提。\n" +

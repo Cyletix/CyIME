@@ -2,8 +2,9 @@
 #define CYIME_LEARNED_GIVEN_NAME_H_
 
 // Who has typed 张心怡 calls her 心怡 (2026-12-25): a whole commit that is a surname and a given name of the table
-// (person_names.h) counts as one pick of the given name too. Before, the name came whole the next time, and 心怡 alone
-// was as far down as on a new install, behind every other word of its keys. Of two characters only: one alone is an
+// (person_names.h) counts as a use of the given name too, as the words inside a sentence do (0.1 of a pick): the
+// given name was not picked on its own keys, and a whole pick each time put 建国 over 见过, 世杰 over 世界 for somebody
+// who had only ever typed 王建国, 张世杰. Before, 心怡 alone was as far down as on a new install. Of two characters only: one alone is an
 // ordinary character. Forms of address (老师, 总) are words everybody says and are left out.
 // Called inside the transaction of the commit, so that taking the commit back (UserDictionary::Unlearn) takes this back.
 #include <cstddef>
@@ -22,7 +23,7 @@ bool LearnGivenName(Dictionary* dictionary, const Entry& whole) {
   Entry part;
   part.text = given;
   part.code.assign(whole.code.end() - 2, whole.code.end());
-  return dictionary->UpdateEntry(part, 1);
+  return dictionary->UpdateEntry(part, 0);
 }
 
 }  // namespace cyime

@@ -33,6 +33,8 @@ class PersonNames {
  public:
   // Of all the words typed, the share that are surnames with a given name behind them.
   static constexpr double kRate = 0.002;
+  // A character is above all a surname when a given name follows it at least this often (张, 李 0.5; 和 0.0003, 时 0.004).
+  static constexpr double kSurnameAtLeast = 0.05;
   // Of the names typed, the share of one the user has picked before. (0.03 to 0.3 hardly differ: a stranger's name of
   // the same keys has a thousandth or less.)
   static constexpr double kKnown = 0.1;
@@ -101,6 +103,13 @@ class PersonNames {
     const size_t bytes = SurnameBytes(text);
     const std::string given = bytes ? text.substr(bytes) : std::string();
     return address_.count(given) ? std::string() : given;
+  }
+  // The surname's word of a person's name in full, where the character is above all a surname (张, 李; not 和, 向, 时);
+  // -1 for any other text. Picked once, 向老师, 和老师 or 和世界 taken for somebody known turned 像老师一样 into 向老师一样.
+  int32_t PersonsSurname(const std::string& text) const {
+    if (PersonIn(text).empty()) return -1;
+    const int32_t surname = SurnameOf(text);
+    return After(surname) >= std::log(kSurnameAtLeast) ? surname : -1;
   }
   // The table read last, for the learning of a commit, which has no model at hand. Every schema names the same one.
   static std::shared_ptr<const PersonNames> Shared() {

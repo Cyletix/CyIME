@@ -5859,7 +5859,7 @@ index 99e4511..0134e63 100644
  bool ScriptTranslator::Memorize(const CommitEntry& commit_entry) {
    UpdateElements(commit_entry);
    user_dict_->UpdateEntry(commit_entry, 1);
-+  // CyIME (learned_given_name.h): 张心怡 picked, 心怡 alone counts as picked too.
++  // CyIME (learned_given_name.h): 张心怡 picked, 心怡 alone counts as used too.
 +  cyime::LearnGivenName(user_dict_.get(), static_cast<const DictEntry&>(commit_entry));
    return true;
  }

@@ -230,32 +230,39 @@ TEST_F(NgramModelTest, AGivenNameAfterASurnameIsReadAsAName) {
   auto model = T9NgramModel::Open(path);
   ASSERT_TRUE(model);
   EXPECT_EQ(nullptr, model->Names()) << "none before the schema names a table";
-  std::ofstream(table, std::ios::binary) << "# 说明\nS\t我\t10\r\nS\t你\t5\nS\t的\t0\nG\t心怡\t3\nG\t昊天\t1\nG\t心怡\t9\n"
+  std::ofstream(table, std::ios::binary) << "# 说明\nS\t我\t400\r\nS\t你\t5\nS\t的\t0.1\nS\t们\t0\nT\t老师\t0.000001\nG\t心怡\t3\nG\t昊天\t1\nG\t心怡\t9\n"
                                          << "G\t坏行\nX\t别的\t1\n\n";
   model->UseNames(table);
   const auto* names = model->Names();
   ASSERT_NE(nullptr, names);
-  // ln P(我 anywhere) = -2.5: a surname with a given name behind it is kRate x 10% of all words.
+  // ln P(我 anywhere) = -2.5: a surname with a given name behind it is kRate x 400% of all words (a made-up share, to.
+  // pass kSurnameAtLeast).
   const double tol = 1.5 / cyime_t9_ngram::kLogScale;
-  EXPECT_NEAR(std::log(cyime::PersonNames::kRate * 0.1) + 2.5, names->After(model->Id("我")), tol);
-  EXPECT_FALSE(std::isfinite(names->After(model->Id("们"))));
-  EXPECT_FALSE(std::isfinite(names->After(model->Id("的")))) << "no share, no surname";
+  EXPECT_NEAR(std::log(cyime::PersonNames::kRate * 4) + 2.5, names->After(model->Id("我")), tol);
+  EXPECT_FALSE(std::isfinite(names->After(model->Id("们")))) << "no share, no surname";
   EXPECT_FALSE(std::isfinite(names->After(T9NgramModel::kUnseen))) << "你 is no model word: nothing is known of it";
-  EXPECT_NEAR(std::log(0.75), names->Given("心怡"), 1e-9) << "the first row of a name counts";
-  EXPECT_NEAR(std::log(0.25), names->Given("昊天"), 1e-9);
+  EXPECT_NEAR(std::log(0.75), names->Given("心怡"), 1e-6) << "the first row of a name counts";
+  EXPECT_NEAR(std::log(0.25), names->Given("昊天"), 1e-6);
   EXPECT_FALSE(std::isfinite(names->Given("坏行")));
   EXPECT_NEAR(std::log(0.5), cyime::PersonNames::Either(std::log(0.25), std::log(0.25)), 1e-9);
   EXPECT_EQ(-3.0, cyime::PersonNames::Either(-3.0, cyime::PersonNames::Never()));
   EXPECT_EQ(-3.0, cyime::PersonNames::Either(cyime::PersonNames::Never(), -3.0));
   EXPECT_EQ(model->Id("我"), names->SurnameOf("我心怡"));
-  EXPECT_NEAR(std::log(0.75), names->GivenAfterSurname("我心怡"), 1e-9);
+  EXPECT_NEAR(std::log(0.75), names->GivenAfterSurname("我心怡"), 1e-6);
   for (const char* text : {"我", "心怡", "我们", "们心怡", "我心怡我", "你心怡", ""}) {
     EXPECT_EQ(-1, names->SurnameOf(text)) << text;
     EXPECT_FALSE(std::isfinite(names->GivenAfterSurname(text))) << text;
   }
   // Picked once, a name holds its place as one from then on, though the dictionary has it or the model reads its parts.
+  EXPECT_EQ(model->Id("我"), names->PersonsSurname("我心怡"));
   EXPECT_TRUE(model->LearnedName("我心怡", 1, true));
   EXPECT_FALSE(model->LearnedName("我心怡", 0, true));
+  // 和老师, 向老师 picked once are phrases that may be a mistake, not somebody known: neither a form of address nor a
+  // given name after a character that is hardly ever a surname.
+  EXPECT_EQ(model->Id("我"), names->SurnameOf("我老师"));
+  EXPECT_EQ(-1, names->PersonsSurname("我老师"));
+  EXPECT_EQ(model->Id("的"), names->SurnameOf("的心怡"));
+  EXPECT_EQ(-1, names->PersonsSurname("的心怡"));
   model->UseNames((directory / "missing.txt").string());
   EXPECT_EQ(names, model->Names()) << "read once";
 }

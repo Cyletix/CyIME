@@ -706,7 +706,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const double weight = shared.second + kDictionaryToModel;
           auto same = std::find_if(wholes.begin(), wholes.end(),
                                    [&](const Whole& w) { return w.start == char_start && w.end == char_end; });
-          const int32_t known_by = names ? names->SurnameOf(shared.first) : ::T9NgramModel::kUnseen;
+          const int32_t known_by = names ? names->PersonsSurname(shared.first) : ::T9NgramModel::kUnseen;
           if (same == wholes.end()) wholes.push_back({char_start, char_end, weight, known_by});
           else { same->weight = std::max(same->weight, weight); same->known_by = known_by; }
         }
@@ -725,10 +725,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       // out again for every sentence. A sentence with a mixed word scored whole is worked out on its own.
       thread_local std::unordered_map<string, vector<State>> kept;
       thread_local const T9NgramModel* kept_model = nullptr;
+      thread_local const cyime::PersonNames* kept_names = nullptr;  // read by the first schema that names a table
       thread_local bool kept_start = false;
-      if (kept_model != ngram || kept_start != ngram_sentence_start || kept.size() > 2048) {
+      if (kept_model != ngram || kept_names != names || kept_start != ngram_sentence_start || kept.size() > 2048) {
         kept.clear();
         kept_model = ngram;
+        kept_names = names;
         kept_start = ngram_sentence_start;
       }
       // Scores after a context are not kept by prefix (the kept states assume no history).

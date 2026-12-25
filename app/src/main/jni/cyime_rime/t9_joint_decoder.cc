@@ -1557,7 +1557,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         if (::T9NgramModel::HasPair(*typos, lm.parts[k - 1], lm.parts[k])) lm.typo = true;
     }
     if (names) lm.given = names->Given(entry->text);
-    if (names && entry->commit_count > 0 && lm.id == ::T9NgramModel::kUnseen) lm.known_by = names->SurnameOf(entry->text);
+    if (names && entry->commit_count > 0 && lm.id == ::T9NgramModel::kUnseen) lm.known_by = names->PersonsSurname(entry->text);
     lm.particle = o.t9_final_particles_ && o.t9_final_particles_->count(entry->text);
     if (evidence && lm.parts.empty() && entry->evidence_bonus > 0)
       lm.learned = o.t9_learned_evidence_share_ * cyime::LearnedTextBonus(
@@ -1822,11 +1822,14 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             // Not where the last keys only begin its last syllable: a name comes when it is all there.
             if (!tail && std::isfinite(lm.given))
               lp = cyime::PersonNames::Either(lp, names->After(previous->lm_id) + lm.given);
-            if (lm.known_by != ::T9NgramModel::kUnseen)
+            if (lm.known_by != ::T9NgramModel::kUnseen) {
+              const double unpicked = lp;
               lp = cyime::PersonNames::Either(
                   lp, (first ? o.t9_ngram_->Start(lm.known_by, o.t9_ngram_sentence_start_)
                              : o.t9_ngram_->LogProb3(previous->lm_prev, previous->lm_id, lm.known_by)) +
                           names->After(lm.known_by) + std::log(cyime::PersonNames::kKnown));
+              picked += lp - unpicked;
+            }
             if (evidence) {
               // CyIME (learned_evidence.h): the user layer below gave a learned word a floor that ignored the words
               // around it (λ·P(user): with λ 0.3 a word picked lately was never less likely than ln 0.00075 = -7.2
