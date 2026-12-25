@@ -1,22 +1,12 @@
 {
- "half": "final",
+ "half": "tune",
  "every": 4,
- "shards": 4,
- "list": 6,
+ "shards": 6,
+ "list": 0,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
-   "tag": "old",
-   "ref": "425457e1fd083318d75afe5d6fa89f3c023c56d2",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
-   }
-  },
-  {
-   "tag": "new",
+   "tag": "base",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
@@ -26,11 +16,11 @@
    }
   },
   {
-   "tag": "slow2",
-   "ref": "HEAD",
+   "tag": "w11",
    "env": {
-    "CYIME_SEARCH_MS": "200"
+    "CYIME_WIDE_BELOW": "-11"
    },
+   "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
@@ -39,11 +29,11 @@
    }
   },
   {
-   "tag": "slow4",
-   "ref": "HEAD",
+   "tag": "w12",
    "env": {
-    "CYIME_SEARCH_MS": "100"
+    "CYIME_WIDE_BELOW": "-12"
    },
+   "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
@@ -52,11 +42,50 @@
    }
   },
   {
-   "tag": "slow8",
-   "ref": "HEAD",
+   "tag": "w13",
    "env": {
-    "CYIME_SEARCH_MS": "50"
+    "CYIME_WIDE_BELOW": "-13"
    },
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "refine.k14double": "true"
+   }
+  },
+  {
+   "tag": "w14",
+   "env": {
+    "CYIME_WIDE_BELOW": "-14"
+   },
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "refine.k14double": "true"
+   }
+  },
+  {
+   "tag": "w15",
+   "env": {
+    "CYIME_WIDE_BELOW": "-15"
+   },
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "java": {
+    "refine.k14double": "true"
+   }
+  },
+  {
+   "tag": "once",
+   "env": {
+    "CYIME_TWICE": "0"
+   },
+   "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },

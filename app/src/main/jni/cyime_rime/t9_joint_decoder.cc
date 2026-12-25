@@ -2060,6 +2060,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // a slip had spoilt and this search put right 46 (host replay, 2026-12-25).
     constexpr double kReadsWell = -12.0;
     bool poor = true;
+    // And where they read better than this no wider pass is made at all.
+    static const double wide_below = knob("CYIME_WIDE_BELOW", 0);
+    bool widen = true;
     // Once more with the words read through slips (cyime_touch_border_on_pause, cyime_touch), each paying for its own.
     // Before this only the word model put such sentences together, a few beginnings at a place.
     const auto search_slips = [&] {
@@ -2095,6 +2098,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // Once is enough for words typed by their initials (T9ShorthandSentences).
     for (int pass = 0; pass < (twice && !shorthand ? 2 : 1) && !search_failed; ++pass) {
       if (pass && poor) search_slips();
+      if (pass && !widen) break;
       if (pass) search_partial = true;
       if (pass && !T9SearchMayGoOn()) break;
       if (pass)  // never narrower than the schema's own
@@ -2111,7 +2115,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         T9SentenceSearchDone();
         if (!last->second.empty()) {
           const auto& best = last->second.front();
-          poor = (best->score + best->ahead) / static_cast<double>(best->code.size()) < kReadsWell;
+          const double reads = (best->score + best->ahead) / static_cast<double>(best->code.size());
+          poor = reads < kReadsWell;
+          widen = reads < wide_below;
         }
       }
       auto& finished = states[total];
