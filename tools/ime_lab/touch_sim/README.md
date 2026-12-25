@@ -46,7 +46,7 @@ python3 -I <仓库>/tools/ime_lab/touch_sim/cmp.py c-n08.tsv out-base-n08.tsv ou
 同一只手指、同一块平板：14 键把 26 键键位里成对的字母并成一个键；九键是三列、每列两个字母键宽、行高相同。手指散布按像素和 26 键一样，所以横向很少按偏，上下按偏和 26 键一样多。
 
 ```
-python3 -I tools/ime_lab/touch_sim/gen_merged.py t9 句子.tsv c-slip.tsv slip      # k14 / t9；clean、wrong 同 gen2.py
+python3 -I tools/ime_lab/touch_sim/gen_merged.py t9 句子.tsv c-slip.tsv slip      # k14 / t9；clean、wrong 同 gen2.py；drop、extra、swap = 漏一个键、多一个键、两个键打反（26 键 gen2.py 也有）
 J=<工作目录>/hostcache/dependencies/javac; mkdir -p <工作目录>/tcls
 $J -d <工作目录>/tcls tools/ime_lab/android_replay/RimeEngine.java tools/ime_lab/host_replay/MergedTouchProbe.java
 NEAR=- tools/ime_lab/touch_sim/run_merged.sh <工作目录> t9-base c-slip.tsv t9_pinyin plain    # 九键 NEAR=-：「九键打字时纠错」关着
@@ -145,3 +145,23 @@ PROBE_CLASSES=$CP tools/ime_lab/touch_sim/run_probe.sh touch-wrong $LIB c-wrong.
 
 14 键、26 键的「几处按偏一起解」也让两个模型一起找了一遍（`T9DecodeJoint` 的 `slip_sentences`）：各 2399 句，14 键按偏 1634 → 1660
 （变对 34、变错 8）、按错一个键 1091 → 1129（44 / 6），26 键 1634 → 1638、1825 → 1831，全打对的一句没变（Sentence Eval 51710003232）。
+
+## 停一下：漏一个键、多一个键、两个键打反（2026-12-25）
+
+`translator/cyime_pause_edit_cost`、`t9/pause_edit_reads`、`t9/pause_edit_doubt`。以前九键完全找不回来（漏一个键要在每个位置试八个键，读法成千上万）。
+现在一句最多认一处：先用词频算出「到这里最好的读法 + 这个词 + 后面最好的读法」，几千个词里只留 30 个，再和按偏的读法一样由两个模型
+从左到右拼。照键读（按偏的分先加回去）得越通顺越不信：每个音节比 `pause_edit_reads` 好 1，多扣 `pause_edit_doubt`。
+
+- **一定要和「按错一个键」那档一起看**：漏键的读法比旁边键的多得多，门槛松了会把按错键本来找得回来的句子抢走。
+- 句尾最后一个键不算多打：那多半是下一个字的开头（有门票价格 + 是 的 s）。
+- 两个键正好跨在两个音节的边上打反，认不出来（要两个音节各改一处）。
+- 九键 `tune` 半各 2399 句（Sentence Eval 51750656010，不限时）：
+
+| 代价 / 通顺线 / 每差 1 多扣 | 漏一个键 | 多一个键 | 打反 | 按错一个键 | 按偏 | 全打对 4798 句 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 不找 | 68 | 1 | 70 | 1135 | 1679 | 3890 |
+| 3.6 / — / 0 | 442 | 1502 | 872 | 1074 | 1655 | 3885 |
+| 4.6 / — / 0 | 369 | 1350 | 782 | 1105 | 1674 | 3888 |
+| 3.6 / −15 / 2 | 386 | 1347 | 820 | 1109 | 1676 | 3889 |
+| **4.6 / −14 / 1**（现在） | 355 | 1310 | 767 | 1117 | 1680 | 3889 |
+| 5.6 / — / 0 | 289 | 1178 | 667 | 1127 | 1678 | 3890 |
