@@ -264,13 +264,13 @@ class SpaceAfterTypingImeTest {
         spaceBudget(5000L)
         val failures = ArrayList<String>()
         var total = 0; var changed = 0
-        for ((schema, inputs) in sentences.filterKeys { it != "t9_pinyin" }) {
+        for ((schema, inputs) in sentences) {
             switchTo(schema)
             for (letters in inputs) {
                 type(schema, letters, 70, 1500)
                 val final = type(schema, letters, 70, 1500).text
                 for (delay in listOf(0L, 40L, 80L, 120L)) for (hold in listOf(10L, 40L, 80L)) {
-                    val typed = type(schema, letters, 70, delay, hold = hold, next = if (schema == "pinyin_14jian") "as" else "a")
+                    val typed = type(schema, letters, 70, delay, hold = hold, next = when (schema) { "pinyin_14jian" -> "as"; "t9_pinyin" -> "2"; else -> "a" })
                     total++
                     if (typed.shown != final) changed++
                     if (!typed.text.startsWith(final)) failures.add("$schema $letters 隔 $delay 毫秒、按 $hold 毫秒：上屏「${typed.text}」，停够了是「$final」")
