@@ -2498,11 +2498,9 @@ public:
         if (!rime->user_config_open("user", &config)) {
             return "";
         }
+        // 不用 config_get_cstring：它给的指针指着配置里的字，别的线程（换方案）这时改了设置，那段内存就放掉了。
         std::string value;
-        const char* str = rime->config_get_cstring(&config, key);
-        if (str) {
-            value = str;
-        }
+        static_cast<rime::Config*>(config.ptr)->GetString(key, &value);
         rime->config_close(&config);
         return value;
     }
@@ -2518,7 +2516,8 @@ public:
         return value == True;
     }
 
-    // 写 user.yaml 用户状态字符串（user_config 组件 auto_save=true）
+    // 写 user.yaml 用户状态字符串。当场写盘：auto_save 要等最后一个用着它的人放手才写，而会话一直用着它，
+    // 系统把进程收掉（安卓上天天有）时，上次换方案以后改的开关就都没了。
     bool setUserConfigString(const char* key, const char* value) {
         if (!rime || !initialized_) {
             LOGE("setUserConfigString: rime not initialized");
@@ -2527,6 +2526,7 @@ public:
         RimeConfig config;
         if (!rime->user_config_open("user", &config)) return false;
         bool result = rime->config_set_string(&config, key, value);
+        if (result) static_cast<rime::Config*>(config.ptr)->Save();
         rime->config_close(&config);
         return result;
     }
@@ -2537,6 +2537,7 @@ public:
         RimeConfig config;
         if (!rime->user_config_open("user", &config)) return false;
         bool result = rime->config_set_bool(&config, key, value ? True : False);
+        if (result) static_cast<rime::Config*>(config.ptr)->Save();
         rime->config_close(&config);
         return result;
     }
