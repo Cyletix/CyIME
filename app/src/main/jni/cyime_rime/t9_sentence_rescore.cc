@@ -947,12 +947,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // to be, or passed over for what the two models found together, it is not the one they would put next.
     vector<std::pair<double, an<Sentence>>> read_next;
     an<Sentence> read_lead, read_winner, read_chosen;
-    auto kv_reads = [&](const an<Sentence>& s) {
+    auto kv_reads = [&](const an<Sentence>& s, bool one_word) {
       if (!s) return false;
       const auto nchars = cyime::SafeDistance(s->text().begin(), s->text().end());
       const int min_c = std::max(4, kv_opts->min_syllables);
       if (nchars < min_c || nchars > 36) return false;
-      if (nchars == 4 && s->components().size() < 2) return false;
+      if (nchars == 4 && !one_word && s->components().size() < 2) return false;
       // A sentence with a learned word was kept from the sentence model ("preserves user-learned entries"): with
       // his dictionary that was 106 of 545 sentences the model could have corrected, and most of the 37 first
       // choices lost. With t9/learned_evidence_prior the picks are in the score the model's gain is added to.
@@ -961,7 +961,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         return (learned_out && w.commit_count > 0) || w.IsPredictiveMatch();
       });
     };
-    auto kv_ok = [&](const an<Sentence>& s) { return s && !s->fuzzy_spelling() && kv_reads(s); };
+    auto kv_ok = [&](const an<Sentence>& s) { return s && !s->fuzzy_spelling() && kv_reads(s, false); };
     // All-layout post-pause Neural KV Reranking over clean, exact-typed whole sentences (pool + built).
     // Preserves user-learned entries (commit_count > 0) and never lets fuzzy or typo-corrected readings jump exact ones.
     if (T9RefiningSentences() && kv_opts && !kv_opts->model.empty() && T9UsesKvScorer(kv_opts->model)) {
@@ -1316,10 +1316,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         double engine, cost;
       };
       vector<Reading> readings;
-      if (kv_reads(lead) && std::isfinite(lead_engine)) {
+      if (kv_reads(lead, false) && std::isfinite(lead_engine)) {
         std::set<string> seen{lead->text()};
         const auto add = [&](const an<Sentence>& s, double engine) {
-          if (s->end() != lead->end() || !kv_reads(s) || !std::isfinite(engine) || seen.count(s->text())) return;
+          if (s->end() != lead->end() || !kv_reads(s, true) || !std::isfinite(engine) || seen.count(s->text())) return;
           // 了 and 呢 are typed by heart whatever n and l sound like, and end the same sentences: with n/l on, one in fifty
           // sentences typed right that end in 呢 came out with 了. Taking one for the other costs more.
           constexpr double kParticle = 8.0;
