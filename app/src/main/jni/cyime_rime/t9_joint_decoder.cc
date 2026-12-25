@@ -1311,6 +1311,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     return wide_slips ? o.t9_pause_slip_charge_ + o.t9_pause_slip_weight_ * cost
                       : std::max(0.0, -o.t9_correction_penalty_ - 4.605170185988091) + cost;
   };
+  // What T9RescoreSentences will take from a line of `slip_sentences` beside its score (t9/touch_joint_weight,
+  // t9/touch_joint_slip): the search weighs them as they will be weighed.
+  const auto unpaid = [&](int slips, double cost) {
+    return slip_sentences ? o.t9_touch_joint_slip_ * slips + (o.t9_touch_joint_weight_ - 1.0) * cost : 0.0;
+  };
   static const bool slip_search = slip_knob("CYIME_SLIP_SEARCH", 1) != 0;
   static const int slip_words = static_cast<int>(slip_knob("CYIME_SLIP_WORDS", 8));
   static const size_t slip_sentences_kept = static_cast<size_t>(slip_knob("CYIME_SLIP_KEPT", 8));
@@ -1362,7 +1367,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     for (size_t i = 0; i < lines.size(); ++i) {
       if (!std::isfinite(values[i])) continue;
       lines[i]->neural = values[i];
-      lines[i]->ahead = o.t9_sentence_weight_ * values[i];
+      lines[i]->ahead = o.t9_sentence_weight_ * values[i] - unpaid(lines[i]->slips, lines[i]->slip_cost);
       lines[kept++] = lines[i];
     }
     lines.resize(kept);
@@ -1535,9 +1540,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // With a touch point the key in the middle of which the finger came down costs as before, one on whose border
           // it did costs less by what the point says.
           // For `slip_sentences` T9RescoreSentences takes the penalty for each slip.
-          if (entry_corrected)
-            score -= slip_sentences ? corrected_cost[static_cast<size_t>(&entry - end.second.data())]
-                                    : slip_charge(corrected_cost[static_cast<size_t>(&entry - end.second.data())]);
+          const double entry_cost = entry_corrected ? corrected_cost[static_cast<size_t>(&entry - end.second.data())] : 0.0;
+          const double charge = !entry_corrected ? 0.0 : slip_sentences ? entry_cost : slip_charge(entry_cost);
+          score -= charge;
           // t9/fuzzy_initial_penalty: a word reached only through a fuzzy initial (T9FuzzyInitials) pays for each.
           if (!fuzzy_initials.empty()) {
             const int fuzzy = fuzzy_initials[static_cast<size_t>(&entry - end.second.data())];
@@ -1564,7 +1569,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                 score = std::max(score, previous->score + pair.log_floor);
             }
           }
-          const double ahead = search ? o.t9_sentence_weight_ * (previous->neural + score - previous->score) : 0.0;
+          const int line_slips = previous->slips + (entry_corrected ? 1 : 0);
+          const double line_cost = previous->slip_cost + entry_cost;
+          const double ahead = !search ? 0.0 : o.t9_sentence_weight_ * (previous->neural + score + charge - previous->score) -
+                                                   unpaid(line_slips, line_cost);
           if (!correction_quota || search) {
             if (target.size() >= beam && score + ahead < target.back()->score + target.back()->ahead) {
               T9_WORK_COUNT(beam_rejected); continue;
@@ -1594,10 +1602,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           line->placed = placed;
           line->picked = picked;
           line->corrected = line_corrected;
-          line->slip_cost = previous->slip_cost + (entry_corrected ? corrected_cost[static_cast<size_t>(&entry - end.second.data())] : 0.0);
-          line->slips = previous->slips + (entry_corrected ? 1 : 0);
+          line->slip_cost = line_cost;
+          line->slips = line_slips;
           line->unsupported_slip = previous->unsupported_slip ||
-              (entry_corrected && corrected_cost[static_cast<size_t>(&entry - end.second.data())] > kBorderCost);
+              (entry_corrected && entry_cost > kBorderCost);
           auto duplicate = std::find_if(target.begin(), target.end(), [&](const auto& other) {
             return line->text == other->text && line->code == other->code;
           });
@@ -1739,7 +1747,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           double slip = 0;
           if (over_correction && !T9ReadsUncorrected(syllables, entry->code, 0, from, to)) {
             if (!slips) continue;
-            slip = -slip_charge(T9CorrectionCost(syllables, entry->code, from, to));
+            const double cost = T9CorrectionCost(syllables, entry->code, from, to);
+            slip = slip_sentences ? -cost - unpaid(1, cost) : -slip_charge(cost);
           }
           const auto& lm = lm_entry_of(entry);
           double value = slip + lm.reading + lm.learned -
@@ -1781,7 +1790,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const auto search_slips = [&] {
     // Taps near a border (cyime_touch_border): once more with the words read through them, each paying what a slip
     // costs. Before this only the word model put such sentences together, six beginnings at a place.
-    if (slip_search && wide_slips && !correction_edges.empty()) {
+    if (slip_search && (wide_slips || slip_sentences) && !correction_edges.empty()) {
       static const SearchWidth with_slips{slip_knob("CYIME_SLIP_DETOUR", 10), slip_knob("CYIME_SLIP_FAR", 16),
                                           slip_knob("CYIME_SLIP_NEAR", 10), static_cast<size_t>(slip_knob("CYIME_SLIP_TRIED", 24)),
                                           static_cast<size_t>(slip_knob("CYIME_SLIP_LINES", 8))};
@@ -1797,7 +1806,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (!search_failed && ends != read.end()) weigh_searched(ends->second);
       if (!search_failed && ends != read.end())
         for (const auto& line : ends->second) {
-          if (!line->corrected || line->unsupported_slip) continue;
+          if (!line->corrected || (line->unsupported_slip && !slip_sentences)) continue;
           const auto same = std::find_if(finished.begin(), finished.end(),
                                          [&](const auto& other) { return other->text == line->text; });
           if (same != finished.end()) { if ((*same)->corrected) (*same)->searched = true; continue; }
@@ -1957,9 +1966,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   std::stable_sort(final.begin(), final.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
   if (slip_sentences) {
-    // t9/touch_joint_weight: the lines read through slips, whole, best first; T9RescoreSentences weighs them.
-    for (const auto& ranked : final) {
-      if (!ranked.second->corrected) continue;
+    // t9/touch_joint_weight: the lines read through slips, whole, best first; T9RescoreSentences weighs them. First the
+    // ones the search by both models found: they are the likeliest to lead.
+    for (const bool found : {true, false}) for (const auto& ranked : final) {
+      if (!ranked.second->corrected || ranked.second->searched != found) continue;
+      if (slip_sentences->size() >= 12) break;
       auto sentence = New<Sentence>(q.translator->language());
       vector<an<T9Line>> parts;
       for (auto cursor = ranked.second; cursor && cursor->entry; cursor = cursor->previous) parts.push_back(cursor);
@@ -1967,7 +1978,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       sentence->Offset(q.start);
       sentence->set_syllabifier(q.syllabifier);
       slip_sentences->push_back(sentence);
-      if (slip_sentences->size() >= 12) break;
     }
   }
   // Lines read through a tap near a border (cyime_touch_border) are set aside: every rule below, and the sentence
