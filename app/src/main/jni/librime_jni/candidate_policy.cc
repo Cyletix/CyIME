@@ -1124,8 +1124,11 @@ class PolicyTranslation : public Translation {
           if (is_corrected(item)) return false;
           return item == *second || (!chosen && !HanCharacters(item->text()).empty());
         });
+        // A sentence put together with such a word in it is no word: the model weighed it (你告诉我一亿K金G点的电话吧 stood
+        // before 你告诉我一下景点的电话吧, one key pressed for the next, 2026-12-25).
+        const bool typed_sentence = typed != head_.end() && As<Sentence>(Candidate::GetGenuineCandidate(*typed));
         if (typed != head_.end() && (*typed)->start() == 0 && (*typed)->end() == end_ &&
-            (!chosen || HanCharacters((*typed)->text()).empty()))
+            (!chosen || (HanCharacters((*typed)->text()).empty() && !typed_sentence)))
           std::rotate(head_.begin(), typed, typed + 1);
       }
     }

@@ -9,6 +9,7 @@
 namespace rime {
 
 class Dictionary;
+class PhraseSyllabifier;
 class Sentence;
 class UserDictionary;
 struct T9ScriptOptions;
@@ -24,15 +25,28 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
 
 // Letters (t9_unlisted.h): after a pause, the sentences of two or three characters for the word choice, where a dictionary
 // word reads the keys and none were made; one it chose joins `sentences`. Called at the end of Evaluate.
-// Sentences with a word typed by its initials, or the last syllable by its initial (t9/shorthand_word, _tail), over a graph
-// that keeps every initial (Syllabifier::KeepInitials); `costs`: what each paid for it.
+// Sentences with a word typed by its initials, or the last syllable by its initial (t9/shorthand_word, _tail), made in the
+// pause over a graph that keeps every initial (Syllabifier::KeepInitials). The translator keeps the last ones: the menu is
+// made again for the same keys, by a commit that waits for no search too, and has to show the same first sentence.
+struct T9Shorthand {
+  string key;  // the keys and what stands before them
+  an<PhraseSyllabifier> syllabifier;
+  deque<an<Sentence>> sentences;
+  vector<double> costs;     // what each paid for its words typed by their initials
+  vector<string> searched;  // of these, found by both models together
+  // Nine keys (T9PreferShorthand): the sentence they were compared with, and the one that goes before it (null: none).
+  string lead;
+  an<Sentence> first;
+};
 void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
-                          Dictionary* dict, UserDictionary* user_dict, deque<an<Sentence>>* sentences,
-                          vector<double>* costs);
-
-// Nine keys: puts the best of `made` (T9ShorthandSentences) first when the engine's score and the sentence model's together
-// are better than the first sentence's by t9/sentence_margin; that one follows it.
-void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, const deque<an<Sentence>>& made,
+                          Dictionary* dict, UserDictionary* user_dict, T9Shorthand* made);
+// They join the sentences T9SearchedSentences names (T9RescoreSentences reads those first).
+void T9JoinSearched(const T9Shorthand& made);
+// Whether the keys read so well as typed in full (t9/shorthand_fluent) that none are to be looked for.
+bool T9ReadsFluently(const T9ScriptOptions& o, size_t keys);
+// Nine keys: puts the best of `made` first when the engine's score and the sentence model's together are better than the
+// first sentence's by t9/sentence_margin; that one follows it.
+void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Shorthand* made,
                        deque<an<Sentence>>* sentences);
 
 void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
@@ -46,7 +60,11 @@ struct T9Searched {
   size_t beside = 8;
   // Of the best sentence found: what both models say of it together, unweighted; 0: none found.
   double fluent = 0;
-  map<string, double> weights;  // nine keys, after a pause: the engine's score of every sentence made (T9PreferShorthand)
+  // Nine keys, after a pause (T9PreferShorthand): the engine's score of every sentence made, and whether the user's own
+  // choices hold the first place.
+  map<string, double> weights;
+  bool held = false;
+  map<string, double> paid;  // T9ShorthandSentences: what each sentence paid for its words typed by their initials
 };
 const T9Searched& T9SearchedSentences();
 

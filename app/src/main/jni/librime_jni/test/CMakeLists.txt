@@ -54,3 +54,7 @@ add_executable(spelling_path_test spelling_path_test.cc)
 target_link_libraries(spelling_path_test PRIVATE rime)
 add_test(NAME spelling_path_test COMMAND spelling_path_test)
 set_tests_properties(spelling_path_test PROPERTIES TIMEOUT 30)
+
+add_executable(initials_graph_test initials_graph_test.cc)
+target_link_libraries(initials_graph_test PRIVATE rime)
+add_test(NAME initials_graph_test COMMAND initials_graph_test)
