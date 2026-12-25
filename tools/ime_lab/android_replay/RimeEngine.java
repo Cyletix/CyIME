@@ -37,6 +37,7 @@ public final class RimeEngine {
     public native boolean nativeStartMaintenance(boolean full);
     public native boolean nativeIsMaintaining();
     public native boolean nativeCreateSession();
+    public native String[][] nativeLookupCandidates(String schema, String code, int limit);
     public native int nativeLearnContext(String rows);
     public native boolean nativeSwitchSchema(String schema);
     public native boolean nativeSetAuxCode(byte[] spec);
