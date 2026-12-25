@@ -2398,7 +2398,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
               weighed_edits.push_back(entry);
               const double value = word_alone(entry, from, to) + (part == 3 ? 0 : before[from] - paid) + (part == 2 ? 0 : after[to]);
               ++kept;
-              Edit edit{value, static_cast<int>(from), end.first, entry, part == 3 ? 0 : o.t9_pause_swap_cost_, part};
+              Edit edit{value, static_cast<int>(from), static_cast<int>(to), entry, part == 3 ? 0 : o.t9_pause_swap_cost_, part};
               if (part == 1) whole.push_back(edit);
               else (part == 2 ? ending[to] : beginning[from]).push_back(edit);
             }
