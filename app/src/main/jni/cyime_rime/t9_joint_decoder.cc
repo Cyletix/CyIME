@@ -631,16 +631,22 @@ void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_
     struct Scope {
       T9ScriptOptions& o;
       const Shorthand cost;
-      const size_t source, pool, beam, whole, shown;
-      const double tail;
+      const size_t source, pool, beam, whole, shown, more_keys;
+      const double tail, margin;
       explicit Scope(T9ScriptOptions& options)
           : o(options), cost{o.t9_shorthand_word_, o.t9_shorthand_tail_, o.t9_shorthand_rival_},
             source(o.t9_source_budget_), pool(o.t9_pool_budget_), beam(o.t9_dictionary_beam_),
-            whole(o.t9_whole_input_phrases_), shown(o.t9_display_sentences_), tail(o.t9_tail_completion_weight_) {
+            whole(o.t9_whole_input_phrases_), shown(o.t9_display_sentences_),
+            more_keys(o.t9_more_sentences_min_keys_), tail(o.t9_tail_completion_weight_),
+            margin(o.t9_display_sentence_margin_) {
         o.t9_source_budget_ = o.t9_pool_budget_ = kShorthandLooked;
         o.t9_dictionary_beam_ = std::max<size_t>(beam, kShorthandBeam);
         o.t9_whole_input_phrases_ = o.t9_display_sentences_ = 0;
         o.t9_tail_completion_weight_ = 0;
+        // Every sentence found is compared by both models afterwards: none cut by the menu's limits, which the word
+        // model alone decides here (2026-12-26 review: 5 to 8 nine keys left one, longer input lost those behind).
+        o.t9_more_sentences_min_keys_ = 0;
+        o.t9_display_sentence_margin_ = 0;
         shorthand = &cost;
       }
       ~Scope() {
@@ -651,6 +657,8 @@ void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_
         o.t9_whole_input_phrases_ = whole;
         o.t9_display_sentences_ = shown;
         o.t9_tail_completion_weight_ = tail;
+        o.t9_more_sentences_min_keys_ = more_keys;
+        o.t9_display_sentence_margin_ = margin;
       }
     } scope(o);
     T9DecodeJoint(q, o, is_numeric_input, dict, user_dict, &made);
