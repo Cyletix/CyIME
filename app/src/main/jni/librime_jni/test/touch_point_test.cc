@@ -7,10 +7,23 @@
 // - 九键（12-22，translator/cyime_touch_border）：「九键打字时纠错」关着时，只有按在两个键缝边上的那一下也按旁边的键读，
 //   按得端正、没有落点时一概不纠；键码是数字，落点里用逗号隔开。
 // - 九键停一下（12-25，translator/cyime_touch_border_on_pause）：放宽到更远的落点，只给整句用，词照打字途中列。
+// - 停一下漏一个键、多一个键、两个键打反（12-25，translator/cyime_pause_edit_cost）：另建一张音节图（BuildEditGraph），同一个
+//   音节可以有几种长短；整句最后多的一个键不算（那是下一个字的开头）。
 #include <rime_api.h>
+#include <rime/context.h>
+#include <rime/engine.h>
+#include <rime/schema.h>
+#include <rime/ticket.h>
+#include <rime/algo/syllabifier.h>
+#include <rime/dict/corrector.h>
+#include <rime/dict/dictionary.h>
+#include <rime/dict/user_dictionary.h>
+#include <rime/gear/poet.h>
+#include <rime/gear/script_translator.h>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
 
 // 整句打分那一层这里不编（见 CMakeLists.txt），停没停由测试说了算。
@@ -100,6 +113,7 @@ translator:
   cyime_transposition_correction: true
   cyime_touch_border: 2.5
   cyime_touch_border_on_pause: 4.5
+  cyime_pause_edit_cost: 4.6
 )";
   std::ofstream(root / "letters.dict.yaml") << R"(---
 name: letters
@@ -147,6 +161,33 @@ use_preset_vocabulary: false
   rime::pausing = false;
   api->set_option(session, "typing_correction", True);
   Expect("九键，打字时纠错开着", Type("436", "4;3,240;6"), "很 汉");
+  {
+    std::unique_ptr<rime::Engine> engine(rime::Engine::Create());
+    engine->ApplySchema(new rime::Schema("nine"));
+    const auto translator = rime::New<rime::ScriptTranslator>(rime::Ticket(engine.get(), "translator"));
+    // 音节按名字排：bao 0，han 1，hen 2。从 from 到 to 读得成 id 吗：照键读 = 键，漏、多、反 = 改，读不成 = 无。
+    const auto reads = [&](const std::string& keys, size_t from, size_t to, rime::SyllableId id) -> std::string {
+      std::string touch;
+      for (const char key : keys) touch += (touch.empty() ? "" : ";") + std::string(1, key);
+      engine->context()->set_property("cyime_touch", touch);
+      engine->context()->set_input(keys);
+      rime::SyllableGraph graph;
+      if (!translator->BuildEditGraph(keys, &graph)) return "没建";
+      const auto row = graph.edges.find(from);
+      if (row == graph.edges.end() || !row->second.count(to) || !row->second.at(to).count(id)) return "无";
+      const auto& edge = row->second.at(to).at(id);
+      return edge.cyime_edit ? edge.is_correction && edge.cyime_touch_cost == 4.6 ? "改" : "代价不对" : "键";
+    };
+    rime::pausing = true;
+    Expect("漏一个键", reads("43646436", 3, 5, 2), "改");
+    Expect("漏一个键，旁边照键读", reads("43646436", 0, 3, 2), "键");
+    Expect("多一个键", reads("4364436436", 3, 7, 2), "改");
+    Expect("多一个键，照键读的短的还在", reads("4364366436", 3, 6, 2), "键");
+    Expect("两个键打反", reads("436463436", 3, 6, 2), "改");
+    Expect("最后多的一个键不算", reads("4364364364", 6, 10, 2), "无");
+    rime::pausing = false;
+    Expect("没停不找，读不到底", reads("436463436", 3, 6, 2), "没建");
+  }
   api->destroy_session(session);
   api->finalize();
   return failures ? 2 : 0;

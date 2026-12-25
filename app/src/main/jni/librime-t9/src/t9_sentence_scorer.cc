@@ -1077,11 +1077,12 @@ bool T9SearchMayAdd() {
   return !kTimed || !search_open || 4 * MsSince(search_began) < 3 * kIdleMs;
 }
 
+bool T9SearchHasTime() { return search_open && !awaited && !KeyWaits() && !SearchTimeUp() && !WiderTimeUp(); }
+
 bool T9SearchMayGoOn() {
   // The wider pass costs about three quarters of the first one again (host, 2026-12-25): begun later than half the time
   // there is, it would mostly be cut short, and the sentence the first one found would only show later.
-  return search_open && !awaited && !KeyWaits() && !SearchTimeUp() && !WiderTimeUp() &&
-         (!kTimed || 2 * MsSince(search_began) < kIdleMs);
+  return T9SearchHasTime() && (!kTimed || 2 * MsSince(search_began) < kIdleMs);
 }
 
 void T9KeyWaiting(bool commit) { (commit ? commits_waiting : keys_waiting).fetch_add(1, std::memory_order_relaxed); }
