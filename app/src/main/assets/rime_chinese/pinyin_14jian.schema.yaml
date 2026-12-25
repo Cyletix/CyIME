@@ -398,6 +398,8 @@ t9:
   menu_sentence_margin: 6.9
   ngram_dictionary_prior: 0.02
   reading_table: cyime_readings
+  # 姓后面跟着常见的名（张 + 心怡）按「人名」这一类算分，不按没见过的词算（librime-t9/src/person_names.h）。不写 = 不用。
+  person_names: cyime_given_names
 
 # 停一下后的纠错（2026-11-20，原来 14 键完全没有纠错）：同一个音节里少按一个键、一个键多按一下、两个键打反。
 # 纠错索引 cyime_pause_14jian 由 tasks-chinese.gradle.kts 生成（只按合并键拼写）；只在停顿后查一次，打字途中不增加耗时。

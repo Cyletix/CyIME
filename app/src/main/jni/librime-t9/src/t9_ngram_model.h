@@ -5,6 +5,7 @@
 // collocation is ln P(word | previous words) from one set of corpus counts (t9_ngram_format.h).
 // Reads the original (version 2) and the compact (version 3) file layout.
 // Pure C++ with no Rime types, so it also links into the algorithm tests.
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -12,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "person_names.h"
 #include "t9_ngram_format.h"
 
 class T9NgramModel {
@@ -68,6 +70,10 @@ class T9NgramModel {
     return !in_dictionary ||
            !(Chain(kUnseen, kUnseen, false, false, parts, nullptr, nullptr) > LogProb(kUnseen, kUnseen));
   }
+  // t9/person_names (person_names.h): surnames and given names, read once per model from `path`; a second call is a
+  // load of a pointer. Without the file, or before the call, there are none.
+  void UseNames(const std::string& path) const;
+  const cyime::PersonNames* Names() const { return names_.load(std::memory_order_acquire); }
   // Word pairs that are mostly a corpus misspelling (觉 的 for 觉得); a short list, scanned linearly.
   using Pairs = std::vector<std::pair<int32_t, int32_t>>;
   static bool HasPair(const Pairs& pairs, int32_t first, int32_t second) {
@@ -111,6 +117,8 @@ class T9NgramModel {
   int64_t FindBigram(uint64_t first, uint64_t last, uint32_t word) const;
   int64_t FindTrigram(uint64_t first, uint64_t last, uint32_t word) const;
 
+  mutable std::atomic<const cyime::PersonNames*> names_{nullptr};
+  mutable std::atomic<bool> names_read_{false};
   bool compact_ = false;
   uint32_t version_ = 0;
   uint32_t words_count_ = 0;

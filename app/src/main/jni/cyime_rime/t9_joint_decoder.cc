@@ -1479,7 +1479,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // What the picks of a learned word add to the model's score of it (learned_evidence.h, 3.): the same for every
     // line the word extends, so it is worked out once for the word and not for each of them.
     double learned = 0;
+    // ln P(the word | a given name stands here) (person_names.h); -inf for a word that is none.
+    double given = cyime::PersonNames::Never();
   };
+  // A given name after a surname (心怡 after 张), whatever the model has seen of the two.
+  const cyime::PersonNames* const names = o.t9_ngram_ ? o.t9_ngram_->Names() : nullptr;
   std::unordered_map<const DictEntry*, T9LmEntry> lm_entries;
   auto lm_entry_of = [&](const an<DictEntry>& entry) -> const T9LmEntry& {
     const auto found = lm_entries.find(entry.get());
@@ -1492,6 +1496,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       for (size_t k = 1; k < lm.parts.size(); ++k)
         if (::T9NgramModel::HasPair(*typos, lm.parts[k - 1], lm.parts[k])) lm.typo = true;
     }
+    if (names) lm.given = names->Given(entry->text);
     lm.particle = o.t9_final_particles_ && o.t9_final_particles_->count(entry->text);
     if (evidence && lm.parts.empty() && entry->evidence_bonus > 0)
       lm.learned = o.t9_learned_evidence_share_ * cyime::LearnedTextBonus(
@@ -1741,6 +1746,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                   ? o.t9_ngram_->LogProb(previous->lm_id, lm.id)
                   : o.t9_ngram_->LogProb3(previous->lm_prev, previous->lm_id, lm.id);
             }
+            // Not where the last keys only begin its last syllable: a name comes when it is all there.
+            if (!tail && std::isfinite(lm.given))
+              lp = cyime::PersonNames::Either(lp, names->After(previous->lm_id) + lm.given);
             if (evidence) {
               // CyIME (learned_evidence.h): the user layer below gave a learned word a floor that ignored the words
               // around it (λ·P(user): with λ 0.3 a word picked lately was never less likely than ln 0.00075 = -7.2

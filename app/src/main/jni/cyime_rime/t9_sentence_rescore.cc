@@ -709,6 +709,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         return std::max(a, b) + std::log1p(std::exp(-std::fabs(a - b)));
       };
       const int32_t root = ngram_sentence_start ? ngram->Bos() : ::T9NgramModel::kUnseen;
+      const cyime::PersonNames* const names = ngram->Names();
       // The states after a character depend only on the text up to it (and on the model and the start rule),
       // and the sentences of one n-best, and of the next key's, mostly begin alike. They are kept by prefix and
       // a sentence starts from its longest prefix kept: the same states and the same sum, without working them
@@ -745,10 +746,18 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const auto whole = id == ::T9NgramModel::kUnseen
               ? std::find_if(wholes.begin(), wholes.end(), [&](const Whole& w) { return w.start == start && w.end == end; })
               : wholes.end();
-          if (id == ::T9NgramModel::kUnseen && end - start > 1 && whole == wholes.end()) continue;
+          const bool unread = id == ::T9NgramModel::kUnseen && end - start > 1 && whole == wholes.end();
+          // A given name after a surname (person_names.h), whether or not the model has it as a word.
+          const double given = names && end - start == 2 ? names->Given(text.substr(at[start], at[end] - at[start]))
+                                                         : cyime::PersonNames::Never();
+          if (unread && !std::isfinite(given)) continue;
           for (const State& from : states[start]) {
-            const double value = from.value + (whole != wholes.end() ? whole->weight : from.started
-                ? ngram->LogProb3(from.prev2, from.prev1, id) : ngram->Start(id, ngram_sentence_start));
+            const double as_name = std::isfinite(given) && from.started ? names->After(from.prev1) + given
+                                                                        : cyime::PersonNames::Never();
+            if (unread && !std::isfinite(as_name)) continue;
+            const double as_word = unread ? cyime::PersonNames::Never() : whole != wholes.end() ? whole->weight
+                : from.started ? ngram->LogProb3(from.prev2, from.prev1, id) : ngram->Start(id, ngram_sentence_start);
+            const double value = from.value + cyime::PersonNames::Either(as_word, as_name);
             const State next{value, from.started ? from.prev1 : root, id, true};
             // One state per last word (it decides the next transition), the best kStates kept.
             auto same = std::find_if(here.begin(), here.end(), [&](const State& s) { return s.prev1 == id; });
