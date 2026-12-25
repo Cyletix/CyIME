@@ -30,6 +30,9 @@ import java.util.List;
  * full = the whole pass also when the schema names no look-up (漏键, 顺序 switched off: both names empty, read back as null).
  * -Dtype.split=N: a ' after every N syllables, as gliding types them (26 keys, 双拼, 14 keys). -Dtype.exact=true: 14 keys with one
  * letter, in the middle, slid out exactly (lower case). Schema eval_semicolon (layout_schema.py): 小鹤 with ing on ; as 微软双拼 has it.
+ * -Drail.count=N: after the pause, choose the readings of the first N syllables on the rail, as a reader who sees the wrong word
+ * does, and pause again; three more columns: rank then, first candidate and input
+ * then. -Drail.sentences=true: as T9InputController did until 2026-12-25 once a reading was chosen, only whole sentences are weighed. -Dnine.split=N: nine keys, a ' (分词键) after every N syllables.
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
@@ -68,9 +71,34 @@ public final class SentenceEvalProbe {
     }
   }
 
+  /** Chooses the reading of syllable `index` of the clause on the rail; false when the rail does not offer it. */
+  static boolean choose(RimeEngine e, boolean nine, String pinyin, int index) {
+    if (nine) {
+      boolean taken = e.nativeT9SelectPinyinDirect(pinyin, pinyin.length());
+      e.nativeT9FlushRimeInput();
+      return taken;
+    }
+    for (String row : e.nativePinyinSyllableOptions()) {
+      String[] option = row.split("\t", -1);
+      if (option[1].equals(pinyin))
+        return e.nativeSelectPinyinSyllable(e.nativeGetInput(), e.nativeGetCurrentSchema(), Integer.parseInt(option[2]),
+            Integer.parseInt(option[3]), Integer.parseInt(option[0]));
+    }
+    return false;
+  }
+
+  /** What the keyboard does when typing stops. */
+  static void settle(RimeEngine e, boolean idle, long settleMs) throws Exception {
+    long start = System.nanoTime();
+    int state = e.nativeT9RefinementState();
+    while (state == 1 && (System.nanoTime() - start) / 1_000_000 < settleMs) { Thread.sleep(2); state = e.nativeT9RefinementState(); }
+    if (state == 2) e.nativeRefineT9Sentences();
+    if (idle && state != 1) e.nativeRefineOmission();
+  }
+
   static String typed(String schema, String[] f) {
     String[] syllables = f[2].split("'");
-    int split = Integer.getInteger("type.split", 0);
+    int split = Integer.getInteger(schema.equals("t9_pinyin") ? "nine.split" : "type.split", 0);
     if (f[3].length() != 2 * syllables.length) throw new IllegalArgumentException("flypy " + f[0]);
     StringBuilder keys = new StringBuilder();
     for (int i = 0; i < syllables.length; i++) {
@@ -160,9 +188,19 @@ public final class SentenceEvalProbe {
           String[][] rows = e.nativeInspectCandidates(100);
           StringBuilder top = new StringBuilder();
           for (int i = 0; i < Math.min(5, rows.length); i++) { if (i > 0) top.append('|'); top.append(rows[i][0].replace('\t', ' ').replace('|', '/')); }
+          int rail = Integer.getInteger("rail.count", 0);
+          String chosen = "";
+          if (rail > 0) {
+            String[] syllables = f[2].split("'");
+            boolean offered = true;
+            for (int i = 0; i < Math.min(rail, syllables.length) && offered; i++) offered = choose(e, nine, syllables[i], i);
+            settle(e, idle && !Boolean.getBoolean("rail.sentences"), settleMs);
+            String[][] then = e.nativeInspectCandidates(100);
+            chosen = "\t" + (offered ? rank(then, f[1]) : -9) + "\t" + (then.length > 0 ? then[0][0].replace('\t', ' ') : "") + "\t" + e.nativeGetInput();
+          }
           out.println(String.join("\t", schema, f[0], keys, String.valueOf(immediate), String.valueOf(rank(rows, f[1])),
               rows.length > 0 ? rows[0][0].replace('\t', ' ') : "", top.toString(), String.valueOf(typed), String.valueOf(waited),
-              e.nativeT9ScoringStatus()));
+              e.nativeT9ScoringStatus()) + chosen);
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
         }
       }
