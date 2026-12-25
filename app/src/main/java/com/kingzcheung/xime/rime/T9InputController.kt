@@ -330,11 +330,11 @@ class T9InputController(
     private val pause = com.kingzcheung.xime.service.OmissionPause()
 
     /** 停顿后引擎再看一遍；不到 [SLIP_DIGITS] 键时只有按前文重挑首选这一件事。 */
-    private fun refinePaused(length: Int, revision: Long): Boolean {
+    private fun refinePaused(length: Int, revision: Long, slips: Boolean): Boolean {
         val started = android.os.SystemClock.uptimeMillis()
-        val wordsOnly = length < SLIP_DIGITS
+        val wordsOnly = !slips || length < SLIP_DIGITS
         if (wordsOnly && !synchronized(pause) { pause.withinBudget(length, started) }) return false
-        return rimeEngine.refineOmission(revision).also {
+        return (if (slips) rimeEngine.refineOmission(revision) else rimeEngine.refineWords(revision)).also {
             val now = android.os.SystemClock.uptimeMillis()
             if (wordsOnly) synchronized(pause) { pause.onRefined(length, now - started, now) }
         }
@@ -344,6 +344,16 @@ class T9InputController(
     private fun rawDigitsForSpelling(input: String, panel: LeftPanelInfo) =
         input.length in 1..32 && panel.selectedPinyin.isEmpty() && !panel.leftLocked &&
             input.all { it in '2'..'9' }
+
+    /**
+     * 停一下后再看一遍。左栏点过读音、按过分词键的（qing'426、94'26）不查漏键和按错，但照样按前面的字重挑首选：
+     * 点了「de」再停下，「评分」后面应是「的哟」，不是「得我」（2026-12-25 以前这一步整个跳过）。
+     */
+    private fun refineWhenPaused(data: T9RefreshData, revision: Long): Boolean {
+        val input = data.result.inputText
+        val slips = rawDigitsForSpelling(input, data.panel)
+        return (slips || input.length in 1..32) && refinePaused(input.length, revision, slips)
+    }
 
     private fun scheduleRefinement(revision: Long, generation: Long, admission: Long, epoch: Long,
                                    data: T9RefreshData, attempt: Int = 0) {
@@ -361,8 +371,7 @@ class T9InputController(
                         return@withContext
                     }
                     val ranked = if (state == 2) rimeEngine.refineQueuedT9Result(revision) else null
-                    val edited = rawDigitsForSpelling(data.result.inputText, data.panel) &&
-                        refinePaused(data.result.inputText.length, ranked?.engineRevision ?: revision)
+                    val edited = refineWhenPaused(data, ranked?.engineRevision ?: revision)
                     if (edited || ranked != null) {
                         refreshOnBackground(result = if (edited) null else ranked, admission = admission,
                             epoch = epoch, refineWhenIdle = false)
