@@ -2096,8 +2096,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     double reads = kNone;
     const auto note_reading = [&](const vector<an<T9Line>>& lines) {
       if (search_failed || lines.empty()) return;
-      const auto& best = lines.front();
-      reads = std::max(reads, (best->score + best->ahead) / static_cast<double>(best->code.size()));
+      static const double back = std::getenv("CYIME_ADDBACK") ? std::atof(std::getenv("CYIME_ADDBACK")) : 1.0;
+      for (const auto& line : lines)
+        reads = std::max(reads, (line->score + line->ahead + back * (line->slips * slip_charge(0) + line->slip_cost * o.t9_pause_slip_weight_)) / static_cast<double>(line->code.size()));
     };
     // Once more with the words read through slips (cyime_touch_border_on_pause, cyime_touch), each paying for its own.
     // Before this only the word model put such sentences together, a few beginnings at a place.
