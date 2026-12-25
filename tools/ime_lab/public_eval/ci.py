@@ -20,7 +20,7 @@ to a machine ("shards" = how many) instead of "half" of cases.tsv; see build_str
 with "mixed": true has 中英混输 on.
 "touch": [{"schema": "t9_pinyin", "mode": "slip"}, ...] types the sentences of "cases" with a simulated finger instead
 (touch_sim/README.md): one entry a machine ("shards" is their number), "mode" clean | slip | wrong | drop | extra | swap, "args" more arguments for
-gen_merged.py / gen2.py, "half", "every" and "from" as wanted; every run gets the same taps.
+gen_merged.py / gen2.py, "half", "every" and "from" as wanted; every run gets the same taps. "points": "plain" keeps them from the engine, as a physical keyboard does.
 "dump": true prints keys.tsv, out-*.tsv and pool-*.tsv tar.zst-compressed in base64 lines "DUMP <line>" at the end of the
 score step's log, for offline work where the run's attachments cannot be downloaded.
 
@@ -189,7 +189,7 @@ def touch_run(request, work, sets, entry, shard, tag, out, env):
     for i in range(os.cpu_count()):
         part = work / f"touch-part-{i}.tsv"
         part.write_text("".join(lines[i::os.cpu_count()]), encoding="utf-8")
-        procs.append(subprocess.Popen(["bash", str(sim / "run_merged.sh"), str(work), f"{tag}-{i}", str(part), schema, "touch"],
+        procs.append(subprocess.Popen(["bash", str(sim / "run_merged.sh"), str(work), f"{tag}-{i}", str(part), schema, entry.get("points", "touch")],
                                       env=dict(env, PROBE_CLASSES=str(work / "evcls"), TPL=str(work / "tpl4"), NEAR="-")))
     for p in procs: p.wait()
     logs = [(work / f"touch/log-{tag}-{i}").read_text(encoding="utf-8", errors="replace") for i in range(len(procs))]

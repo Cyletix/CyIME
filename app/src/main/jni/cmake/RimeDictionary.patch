@@ -4641,7 +4641,7 @@ index 459f31d..2999cd9 100644
  
  }  // namespace rime
 diff --git a/src/rime/gear/script_translator.cc b/src/rime/gear/script_translator.cc
-index 99e4511..457a142 100644
+index 99e4511..0134e63 100644
 --- a/src/rime/gear/script_translator.cc
 +++ b/src/rime/gear/script_translator.cc
 @@ -7,10 +7,15 @@
@@ -6598,7 +6598,7 @@ index 99e4511..457a142 100644
 +    // t9/touch_joint_weight: with touch points the decoder's sentences through slips are weighed too (`joint_fixes`),
 +    // most of all where the letters do not read through.
 +    const bool joint_touch = t9_touch_joint_weight_ > 0 && enable_correction_ && T9RefiningSentences() &&
-+                             T9HasTouchCosts(syllable_graph);
++                             (t9_touch_joint_without_points_ || T9HasTouchCosts(syllable_graph));
 +    if (readable || joint_touch) {
 +      const an<PhraseSyllabifier> phrase_syllabifier = syllabifier_;
 +      T9DecodeJoint(T9Query(phrase_syllabifier), *this, &IsT9NumericInput, dict, user_dict, &built,
