@@ -11,6 +11,7 @@ of that run of this repository (Rerank Context) into that folder; "models_patter
 "pool": true keeps every sentence the pause chose among with its scores and prints what other weights would have chosen (pool.py).
 "env" and "java" give environment variables and -D options to the engine. "half": "final" is for before/after numbers only.
 "cases": "context-cases.tsv" types the clauses of build_context_set.py after the text before them.
+"cases": "shorthand-cases.tsv", "short": true: common words typed by their initials (build_shorthand_set.py).
 "learn": 900 with "sets": [{"cases": "stream-cases.tsv", "half": "review", "start": 0, "then": "stream-cases.tsv:daily:300"}] takes one set
 to a machine ("shards" = how many) instead of "half" of cases.tsv; see build_stream_set.py.
 "learn": 900 types that many sentences in order with learning on (learning_stream/stream.py) and compares "pairs" of tags; a run
@@ -94,7 +95,8 @@ def evaluate_run(request, work, run, engine, shard, out):
     subprocess.check_call(["tar", "-I", "zstd", "-xf", engine_file("e0"), "-C", str(cases), "eval"])
     keys = work / "keys.tsv"
     subprocess.check_call([sys.executable, "-I", str(HERE / "keys.py"), str(cases / "eval" / request.get("cases", "cases.tsv")), str(keys),
-                           "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))])
+                           "--half", request.get("half", "tune"), "--every", str(request.get("every", 1))]
+                          + (["--short"] if request.get("short") else []))
     lines = keys.read_text(encoding="utf-8").split("\n")
     head, rows = lines[0], [x for x in lines[1:] if x]
     keys.write_text("\n".join([head] + rows[int(shard)::request.get("shards", 1)]) + "\n", encoding="utf-8")
