@@ -107,11 +107,9 @@ invariants:
       与原持久化意图严格相等，且所有互斥/临时降级不变量继续成立。
     tests:
       - com.kingzcheung.xime.verification.GestureMutualExclusionStatefulTest#gesture001_004_statefulRandomSequencesWithPersistenceRoundTrip
-      - com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce001_forSlideKeyboardWithoutManualSlideViewFlagWipesMergedKeyLettersOnSave
+      - com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce001_savingTheKeyboardsOwnCopyKeepsOtherKeyboardsGestures
       - com.kingzcheung.xime.ui.keyboard.LayoutGesturesTest
       - com.kingzcheung.xime.ui.keyboard.CornerModeMigrationTest
-    known_counterexamples:
-      - CE-001
     verification_methods:
       - stateful
       - property_based

@@ -16,8 +16,9 @@ counterexamples:
       KeySlides.kt:673 与 KeyboardInputPreferences.kt:347 均声明 forSlideKeyboard 结果应安全可存盘且 slideView=true，
       但 forSlideKeyboard 未设 slideView=true（仅 KeyboardView.kt:433 调用方手工补了 .copy(slideView = true)）。
       直接存盘会触发 KeySlides.reconcile 将当前非合并键盘的 fourteenLetterSwipe=false 反向写回 keySlides.merged。
-    watch_test: com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce001_forSlideKeyboardWithoutManualSlideViewFlagWipesMergedKeyLettersOnSave
-    status: open_unfixed
+    watch_test: com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce001_savingTheKeyboardsOwnCopyKeepsOtherKeyboardsGestures
+    status: fixed
+    fixed: "2026-12-26：forSlideKeyboard 自己置 slideView=true，调用方不用再补；状态机测试改成直接存盘"
 
   - id: CE-002
     invariant_id: RIME-008
@@ -45,8 +46,9 @@ counterexamples:
     root_cause: >-
       ImeTextCommit.keyboardLiteral 仅当 state.inputProfile.language == InputLanguage.CHINESE 时设 chineseKeyboard=true；
       未显式绑定语言的导入方案 language 为 UNSPECIFIED，落入 punctuationWidth(..., full=false) 改写。
-    watch_test: com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce003_unspecifiedExternalSchemaCornerSymbolIsRewrittenInHalfWidth
-    status: open_unfixed
+    watch_test: com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce003_unspecifiedExternalSchemaCommitsSymbolsAsPrinted
+    status: fixed
+    fixed: "2026-12-26：没标语言的导入方案和中文一样，屏幕键盘上的符号印什么上屏什么（InputLanguage.symbolsAsPrinted）；实体键盘照旧跟全角/半角"
 
   - id: CE-004
     invariant_id: RIME-007
@@ -73,5 +75,6 @@ counterexamples:
       installPackageFromMarketDir 返回 success=false，但 rime/ 新方案文件与 .manifests/<pkg>.json 仍残留于磁盘。
     root_cause: >-
       SchemaManager.kt:425 catch (e: Exception) 直接返回失败，未对已完成的 installStagedFiles 执行回滚卸载。
-    watch_test: com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce005_postInstallExceptionLeavesHalfInstalledPackageOnDisk
-    status: open_unfixed
+    watch_test: com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce005_postInstallExceptionRollsBackThePackage
+    status: fixed
+    fixed: "2026-12-26：装好文件以后的步骤放进 installStagedFiles 的 finish 里做，出错或被取消时文件、清单、注册表、登记、启用列表都退回"

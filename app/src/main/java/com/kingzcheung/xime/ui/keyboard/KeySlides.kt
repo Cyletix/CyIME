@@ -709,5 +709,7 @@ fun KeyboardInputPreferences.forSlideKeyboard(keyboard: SlideKeyboard?, profile:
         cornerSettings = cornerSettings.copy(cornersOnLongPress = corner && mode == CornerMode.LONG_ONLY,
             vacantSlideTaps = keyboard != null, slideStored = stored),
         keySlideMode = null,
+        // 拿这一份去存盘时，滑动开关照存着的写，不把别的键盘的选择清掉（已知反例 CE-001）。
+        slideView = true,
     )
 }
