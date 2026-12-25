@@ -503,7 +503,7 @@ internal fun rememberImeKeyboardCallbacks(
                     // composition 由 T9 控制器在 flush 后一次取回并传入，
                     // 避免在此再次 getComposition 造成重复 JNI 往返。
                     // 控制器已在 Main 执行并校验刷新代际；二次 post 会让旧快照越过 literal 复位。
-                    service.sessionController.applyComposition(composition, emptyList(), injections)
+                    service.sessionController.applyComposition(composition, emptyList(), injections, viaT9Controller = true)
                 },
                 onTCandidateTransform = { result ->
                     // T9 后台线程（t9Dispatcher）调用：同步等插件至多 15ms，主线程零等待

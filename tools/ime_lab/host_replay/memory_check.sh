@@ -59,10 +59,17 @@ done
 fresh; probe typing "打字、选词、停一下" RandomTypingProbe "$library" "$user" 7 $((2500 * times)) t9_pinyin pinyin_14jian rime_ice
 # 停一下按落点找按偏、漏键、打反：随机的字母很少走得到，用 swap_check.py 的句子。慢机器上放宽时限，让它找完。
 python3 "$repo/tools/ime_lab/swap_check.py" --cases "$work"
-for schema in t9_pinyin pinyin_14jian rime_ice; do
-  near=-; [ $schema = pinyin_14jian ] && near=$(python3 -I "$repo/tools/ime_lab/touch_sim/gen_merged.py" neighbors k14)
-  [ $schema = rime_ice ] && near=$(python3 -I "$repo/tools/ime_lab/touch_sim/sim.py" neighbors "$repo/tools/ime_lab/touch_sim/geom.json")
-  fresh; CYIME_SEARCH_MS=6000 probe swap-$schema "两个键打反，$schema" MergedTouchProbe "$library" "$user" "$work/swap-$schema.tsv" "$work/swap-$schema.out" $schema "$near" touch
+plain=$(python3 -c "import json; print(json.load(open('$work/paths.json'))['engine'])")
+for schema in t9_pinyin pinyin_14jian rime_ice double_pinyin_flypy; do
+  near=$(python3 -I "$repo/tools/ime_lab/touch_sim/sim.py" neighbors "$repo/tools/ime_lab/touch_sim/geom.json")
+  [ $schema = t9_pinyin ] && near=-; [ $schema = pinyin_14jian ] && near=$(python3 -I "$repo/tools/ime_lab/touch_sim/gen_merged.py" neighbors k14)
+  fresh
+  if [ $schema = double_pinyin_flypy ]; then  # 双拼不在备好的目录里：加进去，用没装检查器的引擎部署
+    rm -rf "$user/build"; sed -i "s/^    - schema: rime_ice$/&\n    - schema: $schema/" "$user/default.custom.yaml"
+    python3 -I "$repo/tools/ime_lab/public_eval/layout_schema.py" "$user" > /dev/null
+    LD_LIBRARY_PATH="$plain:$ort" java -Dfile.encoding=UTF-8 -cp "$work/classes" SeedReplay "$plain" "$user" deploy > "$work/memory-deploy.log" 2>&1
+  fi
+  CYIME_SEARCH_MS=6000 probe swap-$schema "一句里打错键，$schema" MergedTouchProbe "$library" "$user" "$work/swap-$schema.tsv" "$work/swap-$schema.out" $schema "$near" touch
 done
 fresh; probe switches "方案里的开关几个线程一起改" UserSwitchProbe "$library" "$user"
 exit $bad

@@ -33,7 +33,8 @@ import java.util.List;
  * -Drail.count=N: after the pause, choose the readings of the first N syllables on the rail, as a reader who sees the wrong word
  * does, and pause again; three more columns: rank then, first candidate and input
  * then. -Drail.sentences=true: as T9InputController did until 2026-12-25 once a reading was chosen, only whole sentences are weighed. -Dnine.split=N: nine keys, a ' (分词键) after every N syllables.
- * -Dnine.letters=true: nine keys, every letter flicked, so that the input is letters.
+ * -Dnine.letters=true: nine keys, every letter flicked, so that the input is letters. -Dnine.refine=words | none: after the
+ * queued sentence scores, nine keys only weigh a word by the text before it (nativeRefineWords), or do nothing more.
  * -Dtraditional=true: 繁体输出 on; the text before the cursor stands there in traditional characters, as this keyboard put it, and
  * the clause looked for is the traditional one. -Dtraditional.read=simplified: that text goes to the engine turned back into
  * simplified characters (RimeEngine.setLeftContext since 2026-12-25); not given = as it stands, what the app did before.
@@ -160,7 +161,8 @@ public final class SentenceEvalProbe {
             || Boolean.getBoolean("refine.k14double") && schema.equals("double_pinyin_flypy_14jian")
             || schema.startsWith("eval_layout")
             || System.getProperty("refine." + schema, "").equals("full");
-        String refine = nine ? "" : System.getProperty("refine." + schema, "");
+        // -Dnine.refine=words | none: nine keys after their sentences are weighed, only a word by the text before it, or nothing more.
+        String refine = nine ? System.getProperty("nine.refine", "") : System.getProperty("refine." + schema, "");
         for (int n = 1; n < lines.size(); n++) {
           if ((n - 1) % count != shard || lines.get(n).isEmpty()) continue;
           String[] f = lines.get(n).split("\t", -1);
