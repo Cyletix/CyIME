@@ -1677,7 +1677,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
      */
     private fun touchEntry(letter: Char, merged: Boolean, neighbors: String, use: Boolean): String? {
         val profile = service.uiState.value.inputProfile
-        if (neighbors.isEmpty() || !com.kingzcheung.xime.keyboard.LiveTouch.sentFor(profile)) return null
+        if (neighbors.isEmpty() || !com.kingzcheung.xime.keyboard.LiveTouch.sentFor(profile.scheme)) return null
         if (profile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14)
             return com.kingzcheung.xime.keyboard.LiveTouch.entryFor(if (merged) letter.uppercaseChar() else letter, use,
                 com.kingzcheung.xime.keyboard.LiveMergedKeys.fourteen)

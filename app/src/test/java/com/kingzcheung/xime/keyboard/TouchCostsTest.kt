@@ -174,19 +174,8 @@ class TouchCostsTest {
         assertEquals("", TouchTrail().rail("", ""))
     }
 
-    /** 双拼 26 键、14 键也交落点（12-25）；17 键双拼、五笔这些不交。 */
+    /** 双拼也交落点（12-25）；五笔、注音这些不交。 */
     @Test fun whoSendsTouchPoints() {
-        fun sent(scheme: com.kingzcheung.xime.settings.InputScheme, layout: com.kingzcheung.xime.settings.InputLayout) =
-            LiveTouch.sentFor(com.kingzcheung.xime.settings.InputProfile(com.kingzcheung.xime.settings.InputLanguage.CHINESE, scheme,
-                layout, com.kingzcheung.xime.settings.EngineProfile.Rime("test")))
-        val qwerty = com.kingzcheung.xime.settings.InputLayout.QWERTY
-        val fourteen = com.kingzcheung.xime.settings.InputLayout.MERGED14
-        assertTrue(sent(com.kingzcheung.xime.settings.InputScheme.PINYIN, qwerty))
-        assertTrue(sent(com.kingzcheung.xime.settings.InputScheme.PINYIN, fourteen))
-        assertTrue(sent(com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN, qwerty))
-        assertTrue(sent(com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN, fourteen))
-        assertEquals(false, sent(com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN,
-            com.kingzcheung.xime.settings.InputLayout.BUILTIN_MERGED[1]))
-        assertEquals(false, sent(com.kingzcheung.xime.settings.InputScheme.WUBI, qwerty))
+        assertEquals(listOf("pinyin", "double_pinyin"), com.kingzcheung.xime.settings.InputScheme.entries.filter(LiveTouch::sentFor).map { it.id })
     }
 }
