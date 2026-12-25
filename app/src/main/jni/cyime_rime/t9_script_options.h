@@ -212,6 +212,18 @@ struct T9ScriptOptions {
   double t9_border_slip_margin_ = 8.0;
   // t9/border_slip_ahead: the same where the decoder's own scores already put the corrected sentence first.
   double t9_border_slip_ahead_ = 0.0;
+  // translator/cyime_touch_border_on_pause (nine keys, 2026-12-25): where the keys rest, every tap that says another key
+  // was not out of the question is read as that key too, several in a sentence, and the word model and the sentence
+  // model look for the sentence through them together (T9DecodeJoint). Such taps, as t9_border_taps_:
+  vector<std::pair<size_t, string>> t9_pause_taps_;
+  // What a word read through slips pays there: t9/pause_slip_charge + t9/pause_slip_weight for each nat the taps say
+  // against it (ln units of the two models' sum, which is why a nat of the finger's counts more than one). The sentence
+  // leads when it is better than the one the keys spell by t9/pause_slip_margin, or by t9/pause_slip_cut_margin where
+  // they spell none in full.
+  double t9_pause_slip_charge_ = 5.5;
+  double t9_pause_slip_weight_ = 3.0;
+  double t9_pause_slip_margin_ = 6.0;
+  double t9_pause_slip_cut_margin_ = 2.0;
   size_t t9_more_sentences_min_keys_ = 0;
   bool t9_cache_with_correction_ = false;
   std::shared_ptr<CylmModel> t9_cylm_;

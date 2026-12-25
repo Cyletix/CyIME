@@ -86,6 +86,13 @@ t9:
   # 按在两个键缝边上的那一下（translator/cyime_touch_border，2026-12-22）按旁边的键读出的句子，停手后重排模型也拿来比；
   # 照键读的句子排第一时，要比它好 e^8 倍以上才换，打对的不被抢走（云端 2399 句打对的公开对话，数字见 touch_sim/README）。
   border_slip_margin: 8.0
+  # 停一下以后（2026-12-25，translator/cyime_touch_border_on_pause）：一句里按偏几下都算，词组模型和整句重排一起拼。每个按偏了的
+  # 词扣 pause_slip_charge + pause_slip_weight × 落点说它有多不像（ln）；比照键读的那句好过 pause_slip_margin 才排第一，照键
+  # 读不成整句时好过 pause_slip_cut_margin 就行。数字见 tools/ime_lab/touch_sim/README.md。
+  pause_slip_charge: 5.5
+  pause_slip_weight: 3.0
+  pause_slip_margin: 6.0
+  pause_slip_cut_margin: 2.0
   # 句尾语气词（与 app/data/sentence_final_particles.txt 同一张表，构建时检查）。2026-11-02「礼貌吗打不出来」：
   # 九键 5462662 只显示一条整句「济南吗」，「礼貌吗」整个候选栏都没有。下面三条只在输入能以语气词结尾时起作用：
   # 1. 前三条整句里有以语气词结尾的，就按 particle_eos_weight 加上“句子在这里结束”的概率排（我们吗 胜过 我们那）；
@@ -331,6 +338,8 @@ translator:
   # 按在两个键缝边上的那一下（2026-12-22）：上面那个开关关着时，只有落点说明旁边的键同样可能（代价不超过这么多，ln 分）的
   # 那几下才也按旁边的键读，别的一概不纠。多数句子一下也没有，读法和耗时都和以前一样。
   cyime_touch_border: 2.5
+  # 停一下整理整句时放宽到这么多（2026-12-25）：打字途中照上一行，不变慢；八下以上才放宽，只影响整句，词照上一行列。
+  cyime_touch_border_on_pause: 4.7
   cyime_extra_letter_correction: true
   cyime_transposition_correction: true
   cyime_max_word_corrections: 1
