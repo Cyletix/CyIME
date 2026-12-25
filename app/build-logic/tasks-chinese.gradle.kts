@@ -342,7 +342,7 @@ val prepareChineseDictionaries by tasks.registering {
         // 每个见. Raise the existing rime-ice entries here; missing ones are added to cyime_terms below.
         // The user's must-pass words (app/data/cyime_user_fixes.tsv) use the same floor, one code each.
         val domainFloors = (restoredWords.readLines() + domainTerms.readLines() + userFixes.readLines() + newWords.readLines() + spokenPhrases.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }
-            .map { it.split('\t') }.associate { (it[0] + "\t" + it[1]) to it[2].toInt() }.toMutableMap()
+            .map { it.split('\t') }.groupingBy { it[0] + "\t" + it[1] }.fold(0) { most, row -> maxOf(most, row[2].toInt()) }.toMutableMap() // in two lists: the larger (飞书 1470 of user_fixes, 734 of new_words)
         chatFloor.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
             val (text, code, weight) = line.split('\t')
             domainFloors.merge(text + "\t" + code, weight.toInt(), ::maxOf)
