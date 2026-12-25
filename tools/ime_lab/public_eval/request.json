@@ -1,6 +1,6 @@
 {
- "half": "tune",
- "every": 6,
+ "half": "final",
+ "every": 3,
  "shards": 6,
  "list": 0,
  "cases": "shorthand-cases.tsv",
@@ -14,107 +14,29 @@
     "CYIME_SHORT_WORD": "-1"
    },
    "java": {
-    "context.off": "true"
+    "context.previous": "true"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "w2t2",
+   "tag": "new",
    "ref": "HEAD",
-   "env": {
-    "CYIME_SHORT_WORD": "2",
-    "CYIME_SHORT_TAIL": "2"
-   },
+   "env": {},
    "java": {
-    "context.off": "true"
+    "context.previous": "true"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "w3t3",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_SHORT_WORD": "3",
-    "CYIME_SHORT_TAIL": "3"
-   },
+   "tag": "old",
+   "ref": "13d882040",
+   "env": {},
    "java": {
-    "context.off": "true"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "w4t4",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_SHORT_WORD": "4",
-    "CYIME_SHORT_TAIL": "4"
-   },
-   "java": {
-    "context.off": "true"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "w5t5",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_SHORT_WORD": "5",
-    "CYIME_SHORT_TAIL": "5"
-   },
-   "java": {
-    "context.off": "true"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "w6t6",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_SHORT_WORD": "6",
-    "CYIME_SHORT_TAIL": "6"
-   },
-   "java": {
-    "context.off": "true"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "w4f28",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_SHORT_WORD": "4",
-    "CYIME_SHORT_TAIL": "4",
-    "CYIME_SHORT_FLUENT": "-2.8"
-   },
-   "java": {
-    "context.off": "true"
-   },
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "w4x2",
-   "ref": "HEAD",
-   "env": {
-    "CYIME_SHORT_WORD": "4",
-    "CYIME_SHORT_TAIL": "4",
-    "CYIME_SHORT_TWICE": "1"
-   },
-   "java": {
-    "context.off": "true"
+    "context.previous": "true"
    },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
