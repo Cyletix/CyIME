@@ -1247,7 +1247,9 @@ class PolicyTranslation : public Translation {
       if (sentence->components().size() < 2 || !TypedInFull(sentence, end_) || HanCharacters(text).size() < 2 || hidden.count(text) ||
           std::any_of(head_.begin(), head_.end(), [&](const auto& c) { return c->text() == text; })) continue;
       if (context.piece_worth(text) < least) continue;
+      unlisted->describe(sentence);
       head_.insert(head_.begin() + place++, sentence);
+      seen_.insert(text);
       context.pieces_listed->insert(text);
       ++listed;
     }
@@ -1984,7 +1986,11 @@ class CandidatePolicy : public Filter {
       context.rest_start = comp.back().start;
       if (const auto* rest = cyime::RestOfKeysNotes::Shared().Find(input.substr(context.rest_start))) context.rest = *rest;
     }
-    if (at_end && !explicit_aux && !auto_aux && edit_model_ && comp.back().start < input.size() && RestStart(comp) != kNoRest) {
+    // Letters: a syllable chosen on the rail and a letter slid out change what the keys may read, not the input, and the
+    // sentences made before that stay until the next pause.
+    if (at_end && !explicit_aux && !auto_aux && edit_model_ && comp.back().start < input.size() && RestStart(comp) != kNoRest &&
+        (NineKeys(input) || (engine_->context()->get_property(cyime::exact_letter::kProperty).empty() &&
+                             !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema())))) {
       context.pieces = [keys = input.substr(comp.back().start), before = cyime::TextRead(engine_->context())] {
         auto unlisted = T9UnlistedSentences();
         return unlisted && unlisted->input == keys && unlisted->before == before ? unlisted : nullptr;
@@ -2252,7 +2258,7 @@ class CandidatePolicy : public Filter {
         if (!i || !others || next >= unlisted->sentences.size() || words.size() >= from_menu + kUnlisted) break;
         c = unlisted->sentences[next++];
         if (hidden.count(c->text())) continue;
-      } else if (others && ListedPiece(c)) {
+      } else if (ListedPiece(c)) {
         continue;  // weighed with those not listed, below
       }
       // Readings of slips are words of another spelling, whatever they look like inside.
@@ -2583,6 +2589,9 @@ class CandidatePolicy : public Filter {
     const auto sentence = pieces_listed_.empty() ? nullptr : As<Sentence>(Candidate::GetGenuineCandidate(c));
     return sentence && pieces_listed_.count(sentence->text());
   }
+  // To go with a menu that is put back.
+  const std::set<string>& PiecesInMenu() const { return pieces_listed_; }
+  void SetPiecesInMenu(const std::set<string>& listed) { pieces_listed_ = listed; }
   bool ListsPieces(Menu* menu) const {
     if (pieces_listed_.empty()) return false;
     for (size_t i = 0; i < 64; ++i) {
@@ -2726,13 +2735,18 @@ bool RefineOmission(rime::Context* context) {
     }
     const bool sentences;
   } scope(context, digit_edit, sentences);
+  const auto listed = registered != spelling_policies.end() ? registered->second->PiecesInMenu() : std::set<string>();
+  const auto put_back = [&] {
+    context->composition().back() = original;
+    if (registered != spelling_policies.end()) registered->second->SetPiecesInMenu(listed);
+  };
   if (!context->RefreshNonConfirmedComposition() || context->composition().empty()) return false;
   auto menu = context->composition().back().menu;
   if (!menu) return false;
   menu->Prepare(5);
   if (sentences && rime::T9RefinementGaveWay()) {
     omission_gave_way = true;
-    context->composition().back() = original;
+    put_back();
     return false;
   }
   // Late filters (e.g. simplified/traditional conversion) run after CandidatePolicy.
@@ -2789,7 +2803,7 @@ bool RefineOmission(rime::Context* context) {
       }
     }
   }
-  if (!keep) context->composition().back() = original;
+  if (!keep) put_back();
   return keep;
 }
 
@@ -2897,7 +2911,14 @@ bool RefineWordChoice(rime::Context* context) {
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
   registered->second->NoteSeen(original.menu.get());
-  const bool pieces = registered->second->WantsPieces(original.menu.get());
+  const auto listed = registered->second->PiecesInMenu();
+  const auto put_back = [&] {
+    if (!context->composition().empty()) context->composition().back() = original;
+    registered->second->SetPiecesInMenu(listed);
+  };
+  // While a space waits for the first candidate only those that may become it.
+  const bool pieces = registered->second->WantsPieces(original.menu.get()) &&
+                      (!rime::T9RefinementAwaited() || registered->second->ChoosesPieces(original.menu.get()));
   if (pieces) {
     const T9PiecesWanted wanted;
     context->RefreshNonConfirmedComposition();
@@ -2918,7 +2939,7 @@ bool RefineWordChoice(rime::Context* context) {
       const auto first = menu && menu->Prepare(1) ? menu->GetCandidateAt(0) : nullptr;
       if (first && first->text() == original.menu->GetCandidateAt(0)->text() && registered->second->ListsPieces(menu.get()) &&
           !registered->second->ListsPieces(original.menu.get())) return true;
-      context->composition().back() = original;
+      put_back();
     }
     return false;
   }
@@ -2930,7 +2951,7 @@ bool RefineWordChoice(rime::Context* context) {
   }
   // A later rule kept another word first: the menu the user saw stays.
   registered->second->SetChosen({});
-  if (!context->composition().empty()) context->composition().back() = original;
+  put_back();
   return false;
 }
 

@@ -542,6 +542,28 @@ int HowTyped(const SyllableGraph& graph, const Code& code, size_t at, size_t to)
 }
 constexpr size_t kUnlisted = 12, kPieceCharacters = 3;
 
+// T9Unlisted::describe. As ScriptTranslation::Peek, whose syllabifier is declared in Rime's own file alone.
+std::function<void(const an<Sentence>&)> Describe(const T9ScriptQuery& q) {
+  return [translator = q.translator, input = q.input, start = q.start](const an<Sentence>& sentence) {
+    if (sentence->preedit().empty()) {
+      string keys;
+      const auto spans = sentence->spans();
+      for (size_t at = sentence->start(); at < sentence->end();) {
+        const size_t next = spans.NextStop(at);
+        if (next <= at) return;
+        if (!keys.empty() && translator->delimiters().find(keys.back()) == string::npos) keys += translator->delimiters().at(0);
+        keys += input.substr(at - start, next - at);
+        at = next;
+      }
+      sentence->set_preedit(translator->FormatPreedit(keys));
+    }
+    if (sentence->comment().empty() && static_cast<int>(sentence->code().size()) <= translator->spelling_hints()) {
+      const string spelling = translator->Spell(sentence->code());
+      if (!spelling.empty() && (translator->always_show_comments() || spelling != sentence->preedit())) sentence->set_comment(spelling);
+    }
+  };
+}
+
 string ListedToo(const string& input, const string& before) {
   std::lock_guard<std::mutex> lock(unlisted_mutex);
   return listed_too.input == input && listed_too.before == before ? listed_too.text : string();
@@ -581,6 +603,7 @@ void T9PieceSentences(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*i
   auto rest = std::make_shared<T9Unlisted>();
   rest->input = q.input;
   rest->before = o.t9_left_context_;
+  rest->describe = Describe(q);
   for (const auto& sentence : made) {
     const size_t characters = sentence->code().size();
     if (characters < 2 || characters > kPieceCharacters || sentence->end() != q.start + q.input.size() ||
@@ -1109,6 +1132,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (characters <= kPieceCharacters) {
         rest->input = input;
         rest->before = o.t9_left_context_;
+        rest->describe = Describe(q);
         for (const auto& path : paths)
           if (path.choices > 0) rest->choices[path.sentence.text()] = path.choices;
         for (const auto& item : order) {

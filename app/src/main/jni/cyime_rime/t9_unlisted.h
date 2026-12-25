@@ -9,6 +9,7 @@
 #ifndef CYIME_T9_UNLISTED_H_
 #define CYIME_T9_UNLISTED_H_
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <rime/common.h>
@@ -23,6 +24,9 @@ struct T9Unlisted {
   // Nine keys: the user's choices on these keys of the lines put together from several words, listed or not (餐馆吗 picked
   // before: the decoder knows it, the words of the line do not).
   std::map<string, double> choices;
+  // Gives one that is listed after all its pinyin and its keys, as Rime gives those it lists (ScriptTranslation::Peek):
+  // the letters slid out on nine keys are matched against the pinyin.
+  std::function<void(const an<Sentence>&)> describe = [](const an<Sentence>&) {};
 };
 std::shared_ptr<const T9Unlisted> T9UnlistedSentences();
 

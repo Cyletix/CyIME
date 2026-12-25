@@ -1088,6 +1088,7 @@ bool T9SearchMayGoOn() {
 void T9KeyWaiting(bool commit) { (commit ? commits_waiting : keys_waiting).fetch_add(1, std::memory_order_relaxed); }
 void T9ListWaiting() { lists_waiting.fetch_add(1, std::memory_order_relaxed); }
 void T9SetRefinementAwaited(bool value) { awaited_next = value; }
+bool T9RefinementAwaited() { return awaited_next; }
 void T9SetChoosingWords(bool active) {
   choosing_words = active;
   if (active) word_keys_before = keys_waiting.load(std::memory_order_relaxed);

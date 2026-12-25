@@ -14,7 +14,10 @@
 """
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -85,6 +88,19 @@ def main() -> int:
                     print(f"{name} {row[2]} 的「{row[3]}」排第 {row[4]}，应排前 {row[1]}：{row[5]}")
                 elif "-v" in sys.argv:
                     print(name, *row[2:], sep="\t")
+        # 滑出过一个字母、左栏选过读音以后，翻得到的说法也要合得上（PieceListProbe.java）。
+        subprocess.run([str(work / "hostcache/dependencies/javac"), "-d", str(run_dir / "classes"),
+                        str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
+                        str(probe.ROOT / "tools/ime_lab/host_replay/PieceListProbe.java")], check=True, stderr=subprocess.DEVNULL)
+        libraries, user = json.loads((work / "paths.json").read_text(encoding="utf-8")), run_dir / "fixed"
+        shutil.copytree(work / "tpl", user, symlinks=True)
+        result = subprocess.run(["java", "-Dfile.encoding=UTF-8", "-cp", str(run_dir / "classes"), "PieceListProbe",
+                                 libraries["engine"], str(user)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                env={**os.environ, "LC_ALL": "C.UTF-8", "LD_LIBRARY_PATH": ":".join(libraries.values())})
+        rows = [row for row in result.stdout.decode("utf-8", "replace").splitlines() if row[:5] in ("PASS ", "FAIL ")]
+        failed = [row for row in rows if row.startswith("FAIL")]
+        count, bad = count + 8, bad + len(failed) + 8 - len(rows)
+        print(*failed, sep="\n", end="\n" * bool(failed))
     print(f"{count - bad} / {count} 条对")
     return 1 if bad else 0
 
