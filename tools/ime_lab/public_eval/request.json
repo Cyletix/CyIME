@@ -1,7 +1,7 @@
 {
  "half": "final",
  "shards": 13,
- "list": 12,
+ "list": 13,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy,double_pinyin_flypy_14jian",
  "touch": [
   {

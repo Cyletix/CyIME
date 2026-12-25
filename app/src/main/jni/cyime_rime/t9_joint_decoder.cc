@@ -2344,6 +2344,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // Double pinyin with a key over: likely the first of the next syllable, which is still being typed. Else a key was left
       // out or typed twice, and then nothing after it reads (T9RescoreSentences asks for more there).
       const bool shifted = o.t9_rescore_keys_per_syllable_ > 1 && total % o.t9_rescore_keys_per_syllable_;
+      if (shifted && input.find('\'') != string::npos) return;  // where a syllable ends is said, not counted
       if (!has_time()) { slips_partial = true; return; }
       if (!q.translator->BuildEditGraph(input, &edited)) return;
       // The better the sentence reads without it, the less an edit is believed (t9/pause_edit_reads, t9/pause_edit_doubt).
@@ -2378,8 +2379,21 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         typed_words = &shifted_words;
         if (!has_time()) { slips_partial = true; return; }
       }
+      // From here on the words are read over the graph with the edits.
+      const auto tapped = correction_edges;
+      const auto read_edited = [&] {
+        correction_edges.clear();
+        for (const auto& from : edited.edges)
+          for (const auto& to : from.second)
+            if (std::any_of(to.second.begin(), to.second.end(), [](const auto& spelling) { return spelling.second.is_correction; }))
+              correction_edges.emplace_back(from.first, to.first);
+        reading = &edited;
+      };
+      const auto read_typed = [&] { correction_edges = tapped; reading = &syllables; };
       const auto typed_detour = detour;
+      if (shifted) read_edited();  // the keys as typed have no syllables where the shifted words are
       find_detours(*typed_words, true);
+      read_typed();
       detour = typed_detour;
       vector<size_t> origins;
       for (const auto& row : edited.edges)
@@ -2491,18 +2505,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         words[edit.from][edit.to].push_back(edit.entry);
         edits[edit.entry.get()] = {edit.cost, edit.part};
       }
-      const auto tapped = correction_edges;
-      correction_edges.clear();
-      for (const auto& from : edited.edges)
-        for (const auto& to : from.second)
-          if (std::any_of(to.second.begin(), to.second.end(), [](const auto& spelling) { return spelling.second.is_correction; }))
-            correction_edges.emplace_back(from.first, to.first);
-      reading = &edited;
+      read_edited();
       const size_t known = states[total].size();
       search_through(words);
       edits.clear();
-      reading = &syllables;
-      correction_edges = tapped;
+      read_typed();
       const auto& finished = states[total];
       for (size_t i = known; i < finished.size(); ++i)
         if (finished[i]->edited) finished[i]->score -= doubt;
