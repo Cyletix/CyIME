@@ -53,6 +53,7 @@ void T9KeyWaiting(bool commit);
 void T9ListWaiting();
 // Before a refinement that a commit waits for already: later keys do not stop it, and it has less time.
 void T9SetRefinementAwaited(bool awaited);
+bool T9RefinementAwaited();
 // Around the pause's choice of a single word (RefineWordChoice), which is no sentence refinement: a key queued meanwhile
 // stops the second model there too (T9SecondScores), where it used to read to the end.
 void T9SetChoosingWords(bool active);

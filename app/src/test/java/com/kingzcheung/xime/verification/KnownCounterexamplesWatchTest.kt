@@ -27,7 +27,6 @@ import com.kingzcheung.xime.ui.keyboard.forSlideKeyboard
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,14 +73,12 @@ class KnownCounterexamplesWatchTest {
         )
     }
 
+    /** 2026-12-25 已修：说清哪一行有控制字符，不再抛异常。留着防回归。 */
     @Test
-    fun ce002_rimeYamlCheckThrowsUncaughtReaderExceptionOnNulCharacter() {
-        val caught = runCatching { RimeYamlCheck.problem("\u0000") }.exceptionOrNull()
-        assertNotNull(
-            "CE-002 已修复！请移除 Fuzz 中的 NUL 隔离并关闭 verification/counterexamples.yaml#CE-002",
-            caught,
-        )
-        assertEquals("ReaderException", caught!!::class.java.simpleName)
+    fun ce002_rimeYamlCheckReportsControlCharactersInsteadOfThrowing() {
+        assertTrue(RimeYamlCheck.problem("\u0000")!!.contains("第 1 行"))
+        assertTrue(RimeYamlCheck.problem("patch:\n  a: 1\n  b: \u0001x\n")!!.contains("第 3 行"))
+        assertEquals(null, RimeYamlCheck.problem("patch:\n  a: \"\\0\"\n"))
     }
 
     @Test
@@ -107,8 +104,9 @@ class KnownCounterexamplesWatchTest {
         )
     }
 
+    /** 2026-12-25 已修：有自己那一段就原地换，不再挪到最前面。留着防回归。 */
     @Test
-    fun ce004_alternatingSpellingAndPackageSyncCausesNonIdempotentRewrite() {
+    fun ce004_alternatingSpellingAndPackageSyncDoesNotRewrite() {
         val root = Files.createTempDirectory("ce004-").toFile()
         try {
             val files = File(root, "files").apply { mkdirs() }
@@ -126,13 +124,11 @@ class KnownCounterexamplesWatchTest {
 
             custom.writeText(SpellingPatches.patch("", rules)!!)
             assertTrue(PackageDefaults.sync(context, rime))
-            // 用完全相同的拼写规则再次 patch（块被移回 patch: 首行）
-            custom.writeText(SpellingPatches.patch(custom.readText(), rules)!!)
-            val rewritten = PackageDefaults.sync(context, rime)
-            assertTrue(
-                "CE-004 已修复！请将交替块顺序幂等转正为 RIME-007 主门禁并关闭 verification/counterexamples.yaml#CE-004",
-                rewritten,
-            )
+            // 用完全相同的拼写规则再次 patch（以前块被移回 patch: 首行，两边每次启动都互相重写一遍）
+            val settled = custom.readText()
+            assertEquals("拼写规则没变，不该动文件", settled, SpellingPatches.patch(settled, rules))
+            assertFalse("包标点没变，不该动文件", PackageDefaults.sync(context, rime))
+            assertEquals(settled, custom.readText())
         } finally {
             root.deleteRecursively()
         }

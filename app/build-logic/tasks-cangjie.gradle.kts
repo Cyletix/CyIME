@@ -21,16 +21,28 @@ fun cangjieSha(file: File): String {
     }
     return md.digest().joinToString("") { "%02x".format(it) }
 }
+// GitHub 的下载时不时回 503、429（12-25 一天里几次云端测试没跑成都是它）：等一等再要，最多五次，约一分钟。
+fun cangjieConnect(url: String): HttpURLConnection {
+    for (attempt in 1..5) {
+        val connection = URI(url).toURL().openConnection() as HttpURLConnection
+        connection.connectTimeout = 30000
+        connection.readTimeout = 600000
+        val code = runCatching { connection.responseCode }.getOrElse { if (attempt == 5) throw it else -1 }
+        if (code == 200) return connection
+        connection.disconnect()
+        check(attempt < 5 && (code == -1 || code == 429 || code >= 500)) { "HTTP $code: $url" }
+        logger.lifecycle("HTTP $code, trying again: $url")
+        Thread.sleep(4000L shl (attempt - 1))
+    }
+    error("unreachable")
+}
 fun cangjieFetch(url: String, target: File, sha: String) {
     if (target.isFile && cangjieSha(target) == sha) return
     check(!gradle.startParameter.isOffline) { "Run prepareCangjieDictionary once online." }
     target.parentFile.mkdirs()
     val pending = File(target.parentFile, "${target.name}.download")
-    val connection = URI(url).toURL().openConnection() as HttpURLConnection
-    connection.connectTimeout = 30000
-    connection.readTimeout = 600000
+    val connection = cangjieConnect(url)
     try {
-        check(connection.responseCode == 200) { "${target.name} HTTP ${connection.responseCode}" }
         connection.inputStream.use { i -> pending.outputStream().use { i.copyTo(it) } }
         check(cangjieSha(pending) == sha) { "${target.name} checksum mismatch" }
         pending.copyTo(target, overwrite = true)

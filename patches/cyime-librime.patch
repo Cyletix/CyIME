@@ -782,6 +782,174 @@ index e5dfaf9..35f26b0 100644
  // call a pointer to member function on this
  #define RIME_THIS_CALL(f) (this->*(f))
  
+diff --git a/src/rime/config/config_component.cc b/src/rime/config/config_component.cc
+index 60c1107..e51820a 100644
+--- a/src/rime/config/config_component.cc
++++ b/src/rime/config/config_component.cc
+@@ -138,12 +138,11 @@ bool Config::SetItem(const string& path, an<ConfigItem> item) {
+ }
+ 
+ an<ConfigItem> Config::GetItem() const {
+-  return data_->root;
++  return data_->TakeRoot();
+ }
+ 
+ void Config::SetItem(an<ConfigItem> item) {
+-  data_->root = item;
+-  set_modified();
++  data_->ReplaceRoot(item);
+ }
+ 
+ const ResourceType ConfigResourceProvider::kDefaultResourceType = {"config", "",
+@@ -181,15 +180,19 @@ Config* ConfigComponentBase::Create(const string& file_name) {
+ 
+ an<ConfigData> ConfigComponentBase::GetConfigData(const string& file_name) {
+   auto config_id = resource_resolver_->ToResourceId(file_name);
++  // CyIME: schemas and user.yaml are opened on several threads. Two at once broke the map, or the copy found not expired
++  // was gone when it was locked. Loading stays inside, so that two do not each read the file. Who writes user.yaml has to
++  // Save before letting go of it: once the last holder is gone the next one reads what is on disk.
++  std::lock_guard<std::recursive_mutex> guard(cache_mutex_);
+   // keep a weak reference to the shared config data in the component
+   weak<ConfigData>& wp(cache_[config_id]);
+-  if (wp.expired()) {  // create a new copy and load it
+-    auto data = LoadConfig(config_id);
+-    wp = data;
+-    return data;
+-  }
+   // obtain the shared copy
+-  return wp.lock();
++  if (auto shared = wp.lock())
++    return shared;
++  // create a new copy and load it
++  auto data = LoadConfig(config_id);
++  wp = data;
++  return data;
+ }
+ 
+ an<ConfigData> ConfigLoader::LoadConfig(ResourceResolver* resource_resolver,
+diff --git a/src/rime/config/config_component.h b/src/rime/config/config_component.h
+index 0729681..6915dc7 100644
+--- a/src/rime/config/config_component.h
++++ b/src/rime/config/config_component.h
+@@ -8,6 +8,7 @@
+ #define RIME_CONFIG_COMPONENT_H_
+ 
+ #include <iostream>
++#include <mutex>
+ #include <type_traits>
+ #include <rime/common.h>
+ #include <rime/component.h>
+@@ -103,6 +104,7 @@ class ConfigComponentBase : public Config::Component {
+  private:
+   an<ConfigData> GetConfigData(const string& file_name);
+   map<string, weak<ConfigData>> cache_;
++  std::recursive_mutex cache_mutex_;
+ };
+ 
+ template <class Loader, class ResourceProvider = ConfigResourceProvider>
+diff --git a/src/rime/config/config_data.cc b/src/rime/config/config_data.cc
+index e3e73db..602cf1b 100644
+--- a/src/rime/config/config_data.cc
++++ b/src/rime/config/config_data.cc
+@@ -27,7 +27,34 @@ ConfigData::~ConfigData() {
+ }
+ 
+ bool ConfigData::Save() {
+-  return modified_ && !file_path_.empty() && SaveToFile(file_path_);
++  std::lock_guard<std::recursive_mutex> lock(mutex_);
++  if (!modified_ || file_path_.empty())
++    return false;
++  // CyIME: written beside the file and moved into its place. Written into the file itself, a process killed (or a disk
++  // full) half way left an empty user.yaml, and with it every switch the user had set was gone.
++  path beside(file_path_);
++  beside += ".saving";
++  std::error_code error;
++  bool written = false;
++  {
++    std::ofstream out(beside.c_str());
++    written = SaveToStream(out);
++    out.close();
++    written = written && !out.fail();
++  }
++  if (!written) {
++    LOG(ERROR) << "config not saved, the file is left as it was: " << file_path_;
++    std::filesystem::remove(beside, error);
++    return false;  // still modified_: the next Save tries again
++  }
++  std::filesystem::rename(beside, file_path_, error);
++  if (error) {
++    LOG(WARNING) << "config written in place: " << error.message();
++    std::filesystem::remove(beside, error);
++    return SaveToFile(file_path_);
++  }
++  modified_ = false;
++  return true;
+ }
+ 
+ bool ConfigData::LoadFromStream(std::istream& stream) {
+@@ -200,6 +227,7 @@ an<ConfigItemRef> TraverseCopyOnWrite(an<ConfigItemRef> head,
+ 
+ bool ConfigData::TraverseWrite(const string& node_path, an<ConfigItem> item) {
+   LOG(INFO) << "write: " << node_path;
++  std::lock_guard<std::recursive_mutex> lock(mutex_);
+   auto root = New<ConfigDataRootRef>(this);
+   if (auto target = TraverseCopyOnWrite(root, node_path)) {
+     *target = item;
+@@ -225,11 +253,11 @@ string ConfigData::JoinPath(const vector<string>& keys) {
+ an<ConfigItem> ConfigData::Traverse(const string& node_path) {
+   DLOG(INFO) << "traverse: " << node_path;
+   if (node_path.empty() || node_path == "/") {
+-    return root;
++    return TakeRoot();
+   }
+   vector<string> keys = SplitPath(node_path);
+   // find the YAML::Node, and wrap it!
+-  an<ConfigItem> p = root;
++  an<ConfigItem> p = TakeRoot();
+   for (auto it = keys.begin(), end = keys.end(); it != end; ++it) {
+     ConfigItem::ValueType node_type = ConfigItem::kMap;
+     size_t list_index = 0;
+diff --git a/src/rime/config/config_data.h b/src/rime/config/config_data.h
+index daec1b2..da1e3db 100644
+--- a/src/rime/config/config_data.h
++++ b/src/rime/config/config_data.h
+@@ -7,6 +7,7 @@
+ #define RIME_CONFIG_DATA_H_
+ 
+ #include <iostream>
++#include <mutex>
+ #include <rime/common.h>
+ 
+ namespace rime {
+@@ -39,6 +40,17 @@ class ConfigData {
+   const path& file_path() const { return file_path_; }
+   bool modified() const { return modified_; }
+   void set_modified() { modified_ = true; }
++  // CyIME: the tree as it is now. Writes replace the nodes on their path (config_cow_ref.h), so what was taken here
++  // stays whole while another thread writes; only the root itself has to be handed over under the lock.
++  an<ConfigItem> TakeRoot() const {
++    std::lock_guard<std::recursive_mutex> lock(mutex_);
++    return root;
++  }
++  void ReplaceRoot(an<ConfigItem> item) {
++    std::lock_guard<std::recursive_mutex> lock(mutex_);
++    root = item;
++    modified_ = true;
++  }
+   void set_auto_save(bool auto_save) { auto_save_ = auto_save; }
+ 
+   an<ConfigItem> root;
+@@ -47,6 +59,10 @@ class ConfigData {
+   path file_path_;
+   bool modified_ = false;
+   bool auto_save_ = false;
++  // CyIME: user.yaml is one ConfigData for everybody. The app reads and writes its switches on other threads while the
++  // engine's thread writes the schema it changes to (TSan, 2026-12-25): a reader could take a root just being freed,
++  // and of two writers one lost what it wrote.
++  mutable std::recursive_mutex mutex_;
+ };
+ 
+ }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
 index 85cac5c..d0f23e1 100644
 --- a/src/rime/dict/corrector.cc
@@ -8528,6 +8696,20 @@ index 067e912..b778336 100644
      }
      auto uniquified = As<UniquifiedCandidate>(*previous);
      if (!uniquified) {
+diff --git a/src/rime/lever/deployment_tasks.cc b/src/rime/lever/deployment_tasks.cc
+index 6e6ff89..b702883 100644
+--- a/src/rime/lever/deployment_tasks.cc
++++ b/src/rime/lever/deployment_tasks.cc
+@@ -250,6 +250,9 @@ bool WorkspaceUpdate::Run(Deployer* deployer) {
+   the<Config> user_config(Config::Require("user_config")->Create("user"));
+   // TODO: store as 64-bit number to avoid the year 2038 problem
+   user_config->SetInt("var/last_build_time", (int)time(NULL));
++  // CyIME: saved while it is still the shared copy. Left to the destructor, another thread could already have read the
++  // file again and written its own.
++  user_config->Save();
+ 
+   return failure == 0;
+ }
 diff --git a/src/rime/menu.cc b/src/rime/menu.cc
 index f5cef68..6f7fcbe 100644
 --- a/src/rime/menu.cc

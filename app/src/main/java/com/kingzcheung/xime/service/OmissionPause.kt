@@ -49,9 +49,22 @@ internal class OmissionPause(
 
     fun delayMs(): Long {
         if (gapCount < 3) return minDelayMs
-        val sorted = gaps.copyOf(gapCount).also { it.sort() }
-        return (sorted[gapCount / 2] * 3 / 2).coerceIn(minDelayMs, maxDelayMs)
+        return (medianGap() * 3 / 2).coerceIn(minDelayMs, maxDelayMs)
     }
+
+    /**
+     * 九键：停下来 [askedAfterMs] 时问过一次，整句的分数后台还没算好，隔多久再问（12-25）。以前一律再等 100 毫秒，
+     * 分数在 105 毫秒算好的也要等到 200 毫秒才整理。现在过了「真停下来」那个点就勤着问，算好就整理。
+     * 那个点是这个人字母间隔的 1.5 倍，最多 [SURELY_PAUSED_MS]（以前就是这时候问第二次，不比以前晚）：再早多半还在打字，
+     * 整理了首选也是白跳一下。等了一秒还没好的是模型还在读，慢慢问。
+     */
+    fun askAgainMs(askedAfterMs: Long): Long {
+        if (askedAfterMs >= LOADING_MS) return 100L
+        val paused = if (gapCount < 3) SURELY_PAUSED_MS else (medianGap() * 3 / 2).coerceAtMost(SURELY_PAUSED_MS)
+        return (paused - askedAfterMs).coerceIn(ASK_AGAIN_MS, 100L)
+    }
+
+    private fun medianGap(): Long = gaps.copyOf(gapCount).also { it.sort() }[gapCount / 2]
 
     /** 这么长的拼音现在补不补算：同档或更短的档连续超过预算、还没到重试时间就不补。 */
     fun withinBudget(length: Int, now: Long): Boolean {
@@ -82,5 +95,8 @@ internal class OmissionPause(
     private companion object {
         const val BUCKETS = 11
         const val MAX_GAP_MS = 1500L
+        const val SURELY_PAUSED_MS = 200L
+        const val ASK_AGAIN_MS = 16L
+        const val LOADING_MS = 1_000L
     }
 }

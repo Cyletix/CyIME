@@ -887,4 +887,21 @@ class KeySettingsBackupTest {
         }
         return out.toByteArray()
     }
+
+    /** 冷启动快路不走启动时的完整核对：自建双拼的键位表得随键盘配置读进来，不然 ; 键、滑行、键上提示都没了。 */
+    @Test
+    fun keyboardConfigAloneBringsBackCustomDoublePinyin() {
+        val scheme = DoublePinyinScheme.fresh(DoublePinyinScheme.ALL_BUILTINS.first { it.id == "double_pinyin_flypy" }, "自建")
+        val json = org.json.JSONArray().put(
+            JSONObject().put("id", scheme.id).put("name", scheme.name)
+                .put("initials", JSONObject(scheme.initials.mapValues { it.value.toString() }))
+                .put("finals", JSONObject(scheme.finals.mapValues { it.value.toString() }))
+                .put("zero", JSONObject(scheme.zero)),
+        ).toString()
+        DoublePinyinSchemes.load(app)  // 文件还没有：进程刚起来时内存里就是空的
+        assertEquals(null, DoublePinyinSchemes.find(scheme.id))
+        File(app.filesDir, DoublePinyinSchemes.FILE).writeText(json)
+        KeysConfigHelper.loadConfig(app)
+        assertEquals("自建", DoublePinyinSchemes.find(scheme.id)?.name)
+    }
 }

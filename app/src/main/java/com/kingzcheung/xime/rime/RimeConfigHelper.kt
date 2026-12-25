@@ -90,15 +90,36 @@ object RimeConfigHelper {
         cellDictPending: Boolean,
         candidateModelPending: Boolean,
         japaneseDictPending: Boolean,
-    ): Boolean {
-        if (!deploymentDone || !storedHashNotEmpty) return false
-        if (apkStamp.isEmpty() || apkStamp != deployedApkStamp) return false
-        if (osFingerprint.isNotEmpty() && osFingerprint != deployedOsFingerprint) return false
-        if (!defaultCustomMigrated || hasInstallMarker) return false
-        if (!activeBuildHealthy || !hasRequiredArtifacts || !compiledCoversEnabled) return false
-        if (changedSinceHash != "none") return false
-        if (cellDictPending || candidateModelPending || japaneseDictPending) return false
-        return true
+    ): Boolean = coldStartBlocker(deploymentDone, storedHashNotEmpty, apkStamp, deployedApkStamp, osFingerprint, deployedOsFingerprint, defaultCustomMigrated, hasInstallMarker, activeBuildHealthy, hasRequiredArtifacts, compiledCoversEnabled, changedSinceHash, cellDictPending, candidateModelPending, japaneseDictPending) == null
+
+    /** 冷启快路走不上时是哪一道门槛，走得上为 null。进共享日志：「每次开键盘都要等」时一眼看出卡在哪。 */
+    internal fun coldStartBlocker(
+        deploymentDone: Boolean,
+        storedHashNotEmpty: Boolean,
+        apkStamp: String,
+        deployedApkStamp: String,
+        osFingerprint: String,
+        deployedOsFingerprint: String,
+        defaultCustomMigrated: Boolean,
+        hasInstallMarker: Boolean,
+        activeBuildHealthy: Boolean,
+        hasRequiredArtifacts: Boolean,
+        compiledCoversEnabled: Boolean,
+        changedSinceHash: String,
+        cellDictPending: Boolean,
+        candidateModelPending: Boolean,
+        japaneseDictPending: Boolean,
+    ): String? = when {
+        !deploymentDone || !storedHashNotEmpty -> "not deployed"
+        apkStamp.isEmpty() || apkStamp != deployedApkStamp -> "app updated"
+        osFingerprint.isNotEmpty() && osFingerprint != deployedOsFingerprint -> "system updated"
+        !defaultCustomMigrated || hasInstallMarker -> "unfinished install"
+        !activeBuildHealthy || !hasRequiredArtifacts -> "build incomplete"
+        !compiledCoversEnabled -> "schema list"
+        changedSinceHash != "none" -> "changed $changedSinceHash"
+        cellDictPending || candidateModelPending || japaneseDictPending ->
+            "pending" + (if (cellDictPending) " cells" else "") + (if (candidateModelPending) " model" else "") + (if (japaneseDictPending) " japanese" else "")
+        else -> null
     }
 
     /**
@@ -106,7 +127,9 @@ object RimeConfigHelper {
      * 进程被系统回收重启后，若 APK 与系统版本均未更新、build 产物完整、启用列表已编入且无未同步的 yaml/词库/模型改动，
      * 直接拉起引擎会话，跳过全量资源遍历与大词典 SHA-256。任一门禁不满足或会话不可用时自动无缝回退完整初始化。
      */
-    internal fun canUseColdStartFastPath(context: Context): Boolean {
+    internal fun canUseColdStartFastPath(context: Context): Boolean = coldStartBlocker(context) == null
+
+    internal fun coldStartBlocker(context: Context): String? {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val editDir = RimePaths.edit(context)
         val activeBuild = RimePaths.activeBuild(context)
@@ -121,7 +144,7 @@ object RimeConfigHelper {
             .getOrDefault(true)
         val jpPending = runCatching { com.kingzcheung.xime.settings.JapanesePack.hasPendingDictionaryInstall(context) }
             .getOrDefault(true)
-        return shouldUseColdStartFastPath(
+        return coldStartBlocker(
             deploymentDone = SettingsPreferences.isDeploymentDone(context),
             storedHashNotEmpty = SettingsPreferences.getDeploymentHash(context).isNotEmpty(),
             apkStamp = currentApkStamp(context),
@@ -157,7 +180,8 @@ object RimeConfigHelper {
         // 每步用时进共享日志：用户报「键盘加载半分钟」时一眼看出慢在拷资源、起引擎还是重新编译。
         // 每一步也报给 PreparationProgress，设置向导显示第几步、在做什么（11-20 用户卡在「正在准备词库」不知道在干什么）。
         val t0 = android.os.SystemClock.elapsedRealtime()
-        if (canUseColdStartFastPath(context)) {
+        val blocker = coldStartBlocker(context)
+        if (blocker == null) {
             runCatching { com.kingzcheung.xime.settings.JapanesePack.exportLibraryPath(context) }
             PreparationProgress.enter(PreparationProgress.Step.ENGINE)
             RimeEngine.getInstance().initialize(
@@ -180,7 +204,7 @@ object RimeConfigHelper {
         PreparationProgress.enter(PreparationProgress.Step.COMPILE, "正在检查哪些词库要重新编译")
         val usable = ensureDeployment(context) || (retryWithoutCellEnglish(context) && ensureDeployment(context)) ||
             (addBuiltinWhenNothingCompiles(context) && ensureDeployment(context))
-        FileLogger.w(TAG, "prepareEngine: data=${t1 - t0}ms init=${t2 - t1}ms deploy=${android.os.SystemClock.elapsedRealtime() - t2}ms usable=$usable")
+        FileLogger.w(TAG, "prepareEngine: data=${t1 - t0}ms init=${t2 - t1}ms deploy=${android.os.SystemClock.elapsedRealtime() - t2}ms usable=$usable full=${blocker ?: "fast path unusable"}")
         if (usable) PreparationProgress.enter(PreparationProgress.Step.DONE)
         preparedInProcess = usable
         usable
@@ -307,8 +331,11 @@ object RimeConfigHelper {
         val success = synchronized(deploymentLock) {
             // 「重新部署(修复)」也重编方案列表：librime 只按秒级修改时间判断要不要重编，列表旧了它会一直认为不用编。
             dropCompiledSchemaList(context, "redeploy")
+            // 编译前算：编的当中又改了文件，下次启动才认得出（同 ensureDeployment）。
+            val checkedAt = System.currentTimeMillis()
+            val hash = computeDeploymentHash(context)
             val usable = engine.deploy() && deploymentUsable(context)
-            if (usable) storeDeploymentHash(context)
+            if (usable) storeDeploymentHash(context, hash, checkedAt = checkedAt)
             SettingsPreferences.setDeploymentDone(context, usable)
             usable
         }
@@ -422,11 +449,13 @@ object RimeConfigHelper {
                 val bindings = manager.prepare(context, ids, english, revision)
                 // Recreate the live session, as ordinary incremental maintenance retains loaded tables.
                 // Native compilation still reuses unchanged dictionaries by checksum.
+                val checkedAt = System.currentTimeMillis()
+                val hash = computeDeploymentHash(context)
                 val usable = engine.deploy() && deploymentUsable(context) &&
                     manager.verify(context, bindings)
                 SettingsPreferences.setDeploymentDone(context, usable)
                 check(usable) { "词库编译失败，已保留待应用选择" }
-                storeDeploymentHash(context)
+                storeDeploymentHash(context, hash, checkedAt = checkedAt)
                 preparedInProcess = true
             }
         }
@@ -554,6 +583,7 @@ object RimeConfigHelper {
                 FileLogger.w(TAG, "Rebuilding damaged Rime cache: ${damaged.joinToString()}")
             }
             val hashStartedAt = android.os.SystemClock.elapsedRealtime()
+            val hashStartedWall = System.currentTimeMillis()
             val currentHash = computeDeploymentHash(context)
             val storedHash = SettingsPreferences.getDeploymentHash(context)
             val hashMs = android.os.SystemClock.elapsedRealtime() - hashStartedAt
@@ -563,7 +593,7 @@ object RimeConfigHelper {
             if (damaged.isEmpty() && currentHash.isNotEmpty() && currentHash == storedHash && deploymentUsable(context)) {
                 // 升级前部署的还没有分方案摘要：补存一次，下次启停方案就能走快路。
                 if (storedDeploymentParts(context) == null) storeDeploymentParts(context)
-                storeFastPathStampsIfMissing(context)
+                storeFastPathStamps(context, hashStartedWall)
                 SettingsPreferences.setDeploymentDone(context, true)
                 return true
             }
@@ -622,7 +652,7 @@ object RimeConfigHelper {
                 usable = deployed && deploymentUsable(context)
             }
             if (usable) {
-                storeDeploymentHash(context, currentHash, parts)
+                storeDeploymentHash(context, currentHash, parts, hashStartedWall)
                 SettingsPreferences.setDeploymentDone(context, true)
                 return true
             }
@@ -702,8 +732,8 @@ object RimeConfigHelper {
         initializeRimeDataAsync(context)
     }
 
-    fun storeDeploymentHash(context: Context, hash: String = computeDeploymentHash(context),
-                            parts: Map<String, String>? = null) {
+    fun storeDeploymentHash(context: Context, hash: String,
+                            parts: Map<String, String>? = null, checkedAt: Long) {
         if (hash.isNotEmpty()) {
             // 三条部署的路（启动、「重新部署」、应用词库）都从这里记下结果：上次记下以后新编的文件马上写进闪存。
             flushBuildArtifacts(RimePaths.candidateBuild(context),
@@ -711,7 +741,8 @@ object RimeConfigHelper {
             SettingsPreferences.setDeploymentHash(context, hash)
             storeDeploymentParts(context, parts ?: deploymentParts(context))
             val editor = SettingsPreferences.getPrefsPublic(context).edit()
-                .putLong(DEPLOYMENT_HASH_AT, System.currentTimeMillis())
+                // 记开始算哈希的时刻，不是编完的时刻：编译要几秒到几十秒，当中改的文件不在这份哈希里，要算「改过」。
+                .putLong(DEPLOYMENT_HASH_AT, checkedAt - 50L)
             val apkStamp = currentApkStamp(context)
             if (apkStamp.isNotEmpty()) editor.putString(DEPLOYED_APK_STAMP, apkStamp)
             val osFp = android.os.Build.FINGERPRINT.orEmpty()
@@ -720,7 +751,11 @@ object RimeConfigHelper {
         }
     }
 
-    private fun storeFastPathStampsIfMissing(context: Context) {
+    /**
+     * 哈希刚核对过、和部署时一样：补上快路要的版本标记，并把「核对过」的时刻推到这次开始算之前（[checkedAt]）。
+     * 时刻以前只在真部署时记。部署以后原样重写过一次的文件（模糊音补丁）内容没变、不会再部署，却永远算「改过」，快路一直走不上。
+     */
+    private fun storeFastPathStamps(context: Context, checkedAt: Long) {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val editor = prefs.edit()
         var dirty = false
@@ -734,8 +769,9 @@ object RimeConfigHelper {
             editor.putString(DEPLOYED_OS_FINGERPRINT, osFp)
             dirty = true
         }
-        if (prefs.getLong(DEPLOYMENT_HASH_AT, 0L) <= 0L) {
-            editor.putLong(DEPLOYMENT_HASH_AT, System.currentTimeMillis())
+        // 留 50 毫秒：文件时间取自内核的粗时钟，比 currentTimeMillis 早几毫秒，算的当中被改的文件不能漏过。
+        if (prefs.getLong(DEPLOYMENT_HASH_AT, 0L) != checkedAt - 50L) {
+            editor.putLong(DEPLOYMENT_HASH_AT, checkedAt - 50L)
             dirty = true
         }
         if (dirty) editor.apply()
@@ -745,13 +781,29 @@ object RimeConfigHelper {
     internal const val DEPLOYED_APK_STAMP = "rime_deployed_apk_stamp"
     internal const val DEPLOYED_OS_FINGERPRINT = "rime_deployed_os_fingerprint"
 
-    /** 上次存哈希之后改过的部署输入文件（只记文件名，最多 12 个）：查「为什么又重新部署」。 */
-    private fun changedSinceHash(context: Context): String {
+    /** 上次存哈希之后改过的部署输入文件（只记文件名，最多 12 个）：查「为什么又重新部署」、能不能走冷启快路。 */
+    internal fun changedSinceHash(context: Context): String {
         val since = SettingsPreferences.getPrefsPublic(context).getLong(DEPLOYMENT_HASH_AT, 0L)
-        if (since <= 0L) return "unknown"
-        val rimeDir = File(context.filesDir, "rime")
+        return changedSince(File(context.filesDir, "rime"), since)
+    }
+
+    /** 在文件浏览器里存过、删过 rime/ 里的文件：下次起进程完整核对一遍。删掉的文件从时间上看不出来，lua、txt 也不在 [changedSince] 里。 */
+    fun requireFullStart(context: Context) {
+        SettingsPreferences.getPrefsPublic(context).edit().putLong(DEPLOYMENT_HASH_AT, 1L).apply()
+    }
+
+    /**
+     * user.yaml 不算：它是引擎自己记的状态（上次的方案、开关），不是编译词库用的。每次起引擎选方案都会重写它，
+     * 算进来的话冷启快路（[canUseColdStartFastPath]）装好以后的第二次启动起就再也走不上，每次都要把词典整个读一遍算哈希。
+     */
+    internal fun changedSince(rimeDir: File, since: Long): String {
+        // 记下的时刻比现在还晚：手机的日期往回调过，按它比什么都像没改过，不能信。
+        if (since <= 0L || since > System.currentTimeMillis()) return "unknown"
+        val state = File(rimeDir, "user.yaml")
+        // 「我的短语」原稿：九键、14 键、双拼各自换算的那几份只在完整核对时重做。
+        val phrases = File(rimeDir, "custom_phrase.txt")
         val changed = rimeDir.walkTopDown().onEnter { it == rimeDir || it.name !in setOf("build", "market") }
-            .filter { it.isFile && it.lastModified() > since && it.name.endsWith(".yaml") }
+            .filter { it.isFile && it.lastModified() > since && (it.name.endsWith(".yaml") && it != state || it == phrases) }
             .map { it.relativeTo(rimeDir).invariantSeparatorsPath }.sorted().toList()
         return if (changed.isEmpty()) "none" else changed.take(12).joinToString(",") + if (changed.size > 12) ",+${changed.size - 12}" else ""
     }
