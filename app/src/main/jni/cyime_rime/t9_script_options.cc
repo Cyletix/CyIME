@@ -147,6 +147,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     config->GetDouble("t9/touch_joint_slip", &t9_touch_joint_slip_);
     config->GetDouble("t9/touch_joint_margin", &t9_touch_joint_margin_);
     config->GetDouble("t9/touch_joint_read_margin", &t9_touch_joint_read_margin_);
+    config->GetBool("translator/cyime_user_fuzzy", &t9_user_fuzzy_);
     config->GetBool("t9/slip_whole_words", &t9_slip_whole_words_);
     config->GetInt("t9/initials_choices", &t9_initials_choices_);
     config->GetDouble("t9/initials_lead_margin", &t9_initials_lead_margin_);

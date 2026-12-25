@@ -175,9 +175,10 @@ struct T9KvRescoreOptions {
   double touch_slip = 0.0;
   double touch_margin = 0.0;
   double touch_read_margin = 0.0;
-  // 模糊音 after a pause: a sentence that reads some syllables only through a fuzzy spelling leads the ones that read the
+  // 模糊音 turned on by the user (translator/cyime_user_fuzzy), after a pause: a sentence that reads some syllables only through a fuzzy spelling leads the ones that read the
   // letters as typed when both models together find it better by `fuzzy_margin` times `weight`, `fuzzy_slip` paid for each
-  // such syllable. 0 leaves the typed reading first always.
+  // such syllable. Off: the typed reading is always first.
+  bool user_fuzzy = false;
   double fuzzy_slip = 1.5;
   double fuzzy_margin = 3.0;
 };

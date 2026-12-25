@@ -106,6 +106,7 @@ def patch(user, groups, schemas=SCHEMAS):
         lines = ["patch:", '  "speller/algebra":']
         lines += ["    - \"%s\"" % r.replace("\\", "\\\\").replace('"', '\\"')
                   for r in [x for x in stage if x.startswith("erase/")] + fuzz + rules]
+        lines.append('  "translator/cyime_user_fuzzy": true')
         if re.search(r"(?m)^  cyime_fuzzy_lead_margin:", text):
             lines.append('  "translator/cyime_fuzzy_lead_margin": 0')
         custom = user / (schema + ".custom.yaml")

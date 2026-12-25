@@ -1,13 +1,13 @@
 {
  "half": "final",
  "every": 5,
- "shards": 6,
+ "shards": 4,
  "list": 12,
  "schemas": "rime_ice,pinyin_14jian,double_pinyin_flypy,double_pinyin_flypy_14jian",
  "runs": [
   {
    "tag": "off0",
-   "ref": "13d88204081e827bfc9f84fc7ccbcb8be3164af5",
+   "ref": "8c28b9722bfa5f1d21bbfd9ae793e6c0a7bc71fe",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
@@ -26,17 +26,6 @@
    }
   },
   {
-   "tag": "on0",
-   "ref": "13d88204081e827bfc9f84fc7ccbcb8be3164af5",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
-   },
-   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing,n_l"
-  },
-  {
    "tag": "on1",
    "ref": "HEAD",
    "files": {
@@ -45,18 +34,7 @@
    "java": {
     "refine.k14double": "true"
    },
-   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing,n_l"
-  },
-  {
-   "tag": "all0",
-   "ref": "13d88204081e827bfc9f84fc7ccbcb8be3164af5",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
-   },
-   "fuzzy": "z_zh,c_ch,s_sh,n_l,f_h,r_l,an_ang,en_eng,in_ing,ian_iang,uan_uang"
+   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing"
   },
   {
    "tag": "all1",
@@ -70,18 +48,6 @@
    "fuzzy": "z_zh,c_ch,s_sh,n_l,f_h,r_l,an_ang,en_eng,in_ing,ian_iang,uan_uang"
   },
   {
-   "tag": "south0",
-   "ref": "13d88204081e827bfc9f84fc7ccbcb8be3164af5",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
-   },
-   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing",
-   "accent": "south"
-  },
-  {
    "tag": "south1",
    "ref": "HEAD",
    "files": {
@@ -92,54 +58,6 @@
    },
    "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing",
    "accent": "south"
-  },
-  {
-   "tag": "some0",
-   "ref": "13d88204081e827bfc9f84fc7ccbcb8be3164af5",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
-   },
-   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing,n_l",
-   "accent": "some"
-  },
-  {
-   "tag": "some1",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
-   },
-   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing,n_l",
-   "accent": "some"
-  },
-  {
-   "tag": "nasal1",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
-   },
-   "fuzzy": "en_eng,in_ing",
-   "accent": "nasal"
-  },
-  {
-   "tag": "flat1",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true"
-   },
-   "fuzzy": "z_zh,c_ch,s_sh",
-   "accent": "flat"
   }
  ]
 }

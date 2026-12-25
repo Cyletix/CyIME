@@ -424,6 +424,7 @@ struct PhraseContext {
   bool learned = false;
   // translator/cyime_fuzzy_lead_margin (14 keys, ln units; 0 = off): see FuzzyLeads.
   double fuzzy_lead_margin = 0;
+  bool user_fuzzy = false;  // translator/cyime_user_fuzzy: 模糊音 is on, not only the schema's own fuzz/ rules (fuzzy_rank.h)
   // Explicit auxiliary filter (cyime_aux) or double-pinyin direct auxiliary table (cyime_aux_auto) is active.
   bool explicit_aux = false;
   bool auto_aux = false;
@@ -456,8 +457,13 @@ static bool FuzzyLeads(const an<Phrase>& fuzzy, const an<Phrase>& typed, double 
 static bool FuzzyFarLikelier(const an<Candidate>& fuzzy, const an<Candidate>& typed) {
   const auto word = As<Phrase>(Candidate::GetGenuineCandidate(fuzzy));
   const auto other = As<Phrase>(Candidate::GetGenuineCandidate(typed));
-  return word && other && !As<Sentence>(word) &&
+  return word && other && !As<Sentence>(word) && word->type() != "completion" && word->is_exact_match() &&
          cyime::FuzzyWordLeads(HanCharacters(word->text()).size(), word->weight(), Learned(fuzzy), other->weight(), Learned(typed));
+}
+
+// The word RefineWordChoice put first is one read through a fuzzy spelling: it was weighed against those typed right there.
+static bool ChosenFuzzy(const an<Candidate>& c, const PhraseContext& context) {
+  return context.user_fuzzy && !context.chosen.empty() && c->text() == context.chosen;
 }
 
 class PolicyTranslation : public Translation {
@@ -635,6 +641,8 @@ class PolicyTranslation : public Translation {
     // with n/l on, ne gave 了 before 呢 and neng 冷 before 能, the frequent fuzzy word winning by weight). The best
     // such word moves up to the first fuzzy word's place; the fuzzy words keep their order after it. Sentences
     // stay where they are, and nine-key digits keep their own order.
+    // Not with auxiliary codes, whose words are weighed up for matching them.
+    const bool weigh_fuzzy = context.user_fuzzy && !context.explicit_aux && !context.auto_aux;
     if (!numeric) {
       auto whole_word = [&](const an<Candidate>& c) -> an<Phrase> {
         const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
@@ -647,15 +655,15 @@ class PolicyTranslation : public Translation {
           return p && !p->fuzzy_spelling();
         });
         if (typed != head_.end() && !FuzzyLeads(whole_word(*first), whole_word(*typed), context.fuzzy_lead_margin) &&
-            !FuzzyFarLikelier(*first, *typed))
+            !(weigh_fuzzy && FuzzyFarLikelier(*first, *typed)) && !ChosenFuzzy(*first, context))
           std::rotate(first, typed, typed + 1);
       }
       // Nor does a piece put together from the typed letters (粗去, 桑班) stand before a dictionary word far likelier.
-      const auto lead = head_.empty() ? nullptr : As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
+      const auto lead = !weigh_fuzzy || head_.empty() || head_.front()->text() == context.chosen ? nullptr : As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
       if (lead && lead->end() == end_ && lead->components().size() > 1 && !lead->fuzzy_spelling()) {
         const auto word = std::find_if(head_.begin() + 1, head_.end(), [&](const auto& c) { return whole_word(c) != nullptr; });
         const auto of = word == head_.end() ? nullptr : whole_word(*word);
-        if (of && of->fuzzy_spelling() &&
+        if (of && of->fuzzy_spelling() && of->type() != "completion" && of->is_exact_match() &&
             cyime::FuzzyWordLeadsPiece(HanCharacters(of->text()).size(), of->text(), of->weight(), lead->weight()))
           std::rotate(head_.begin(), word, word + 1);
       }
@@ -935,7 +943,8 @@ class PolicyTranslation : public Translation {
         if (exact != head_.end() &&
             (Corrected(top) || (!FuzzyLeads(top, As<Phrase>(Candidate::GetGenuineCandidate(*exact)),
                                             context.fuzzy_lead_margin) &&
-                                !FuzzyFarLikelier(head_.front(), *exact))))
+                                !(weigh_fuzzy && FuzzyFarLikelier(head_.front(), *exact)) &&
+                                !ChosenFuzzy(head_.front(), context))))
           std::rotate(head_.begin(), exact, exact + 1);
       }
     }
@@ -1681,6 +1690,7 @@ class CandidatePolicy : public Filter {
     if (engine_->schema()->config()->GetString("t9/alone_table", &alone) && !alone.empty())
       alone_ = LoadAlone(Service::instance().deployer().shared_data_dir / (alone + ".txt"));
     engine_->schema()->config()->GetDouble("translator/cyime_fuzzy_lead_margin", &fuzzy_lead_margin_);
+    engine_->schema()->config()->GetBool("translator/cyime_user_fuzzy", &user_fuzzy_);
     // cyime_pause_correction (double pinyin, two keys a syllable): the pause prism (cyime_omission_schema) reads one
     // key left out, pressed twice or swapped with its neighbour. margin is the word-model gate (ln units): such a
     // reading is offered only when its text is that much more likely than the first candidate's. max_keys is the
@@ -1868,6 +1878,7 @@ class CandidatePolicy : public Filter {
         return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, false, parts, nullptr, nullptr);
       };
     context.fuzzy_lead_margin = fuzzy_lead_margin_;
+    context.user_fuzzy = user_fuzzy_;
     context.code_prior = code_prior_;
     if (alone_ && whole && numeric && !explicit_aux) {
       const auto row = alone_->find(input);
@@ -2148,8 +2159,8 @@ class CandidatePolicy : public Filter {
       const size_t count = p && p->start() == start && p->end() == end ? HanCharacters(p->text()).size() : 0;
       const bool fits = count > 0 && count <= kCharacters && p->code().size() == count &&
           (p->type() == "phrase" || p->type() == "user_phrase" || p->type() == "sentence") && !Corrected(p) &&
-          (p->fuzzy_spelling() ? !numeric && (sentence || p->is_exact_match())
-                               : sentence ? SpellingCoverage(p) >= 1.0 : p->is_exact_match() && p->spelt_in_full()) &&
+          (p->fuzzy_spelling() && user_fuzzy_ ? !numeric && (sentence || p->is_exact_match())
+                               : sentence ? SpellingCoverage(p) >= 1.0 : p->is_exact_match() && p->spelt_in_full() && !p->fuzzy_spelling()) &&
           (numeric || !characters || count == characters);
       if (!fits) {
         // The first is no such word (a date, an English word, a correction): it stays.
@@ -2201,7 +2212,7 @@ class CandidatePolicy : public Filter {
       lines.push_back(sentence != nullptr);
       made.push_back(sentence && sentence->components().size() > 1);
       by_place_too = !(after_mark && (numeric || characters < 3 || !PiecesAtStart()));
-      const double fuzzy = p->fuzzy_spelling() ? cyime::FuzzyWordCost(p->text()) : 0.0;
+      const double fuzzy = p->fuzzy_spelling() && user_fuzzy_ ? cyime::FuzzyWordCost(p->text(), Learned(c)) : 0.0;
       values.push_back((by_place_too ? common + here - anywhere : common) - fuzzy);
       alone.push_back(common - fuzzy);
       picks.push_back(!sentence ? p->entry().choices
@@ -2501,6 +2512,7 @@ class CandidatePolicy : public Filter {
   double correction_lead_bias_ = 0.0;
   // translator/cyime_fuzzy_lead_margin (PhraseContext::fuzzy_lead_margin).
   double fuzzy_lead_margin_ = 0.0;
+  bool user_fuzzy_ = false;
   BasicParticleChoices particles_;
   bool selected_tail_ = false;
   bool full_pinyin_ = false;

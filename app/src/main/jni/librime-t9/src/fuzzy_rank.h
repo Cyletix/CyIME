@@ -3,7 +3,8 @@
 // 模糊音 (2026-12-25): what a word or a sentence read through a fuzzy spelling needs to go before one that reads the letters
 // as typed. The word typed right goes first, but somebody who turned 模糊音 on because zh and z sound alike to them types
 // the wrong one often, and the letters nearly always still read as something: 自导 stood before 知道 (zidao), 民田 before
-// 明天 (mintian), 粗去 before 出去 (cuqu), however often 知道 was picked.
+// 明天 (mintian), 粗去 before 出去 (cuqu), however often 知道 was picked. Only where the user turned 模糊音 on
+// (translator/cyime_user_fuzzy): the schemas have fuzz/ rules of their own (14 keys: DO is 都 with the u left out).
 #include <cstddef>
 #include <string>
 
@@ -35,8 +36,9 @@ inline bool FuzzyWordLeadsPiece(size_t characters, const std::string& text, doub
 // What a word or a short piece pays when the sentence model weighs the words of a pause (RefineWordChoice), ln units.
 // Pieces of public dialogue of two to four characters after their text (build_piece_set.py, `tune` half, 1778, 26 keys),
 // typed by somebody without zh ch sh ing eng: first choice right 1144 before, 1363, 1356, 1346, 1327 with a cost of 2, 4,
-// 6, 8; typed right 1481, then 1479, 1481, 1482, 1482.
-inline double FuzzyWordCost(const std::string& text) { return TypedByHeart(text) ? 11.0 : 5.0; }
+// 6, 8; typed right 1481, then 1479, 1481, 1482, 1482. One typed before pays what FuzzyWordLeads asks of it, or it would
+// lead while the keys arrive and fall back at the pause.
+inline double FuzzyWordCost(const std::string& text, bool learned) { return TypedByHeart(text) ? 11.0 : learned ? 3.0 : 5.0; }
 
 }  // namespace cyime
 

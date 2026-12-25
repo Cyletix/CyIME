@@ -35,6 +35,7 @@ int main() {
   Check(!FuzzyWordLeadsPiece(2, "除却", Fuzzy(300), made), "少见的词不顶");
   Check(!FuzzyWordLeadsPiece(4, "提供注册", Fuzzy(1206736), made), "四个字");
   Check(!FuzzyWordLeadsPiece(3, "不少了", Fuzzy(1206736), made), "了");
-  Check(cyime::FuzzyWordCost("我是") < cyime::FuzzyWordCost("好了"), "了、呢扣得多");
+  Check(cyime::FuzzyWordCost("我是", false) < cyime::FuzzyWordCost("好了", true), "了、呢扣得多");
+  Check(cyime::FuzzyWordCost("我是", true) <= 3.0, "学过的停一下不掉下去");
   std::puts("fuzzy rank ok");
 }
