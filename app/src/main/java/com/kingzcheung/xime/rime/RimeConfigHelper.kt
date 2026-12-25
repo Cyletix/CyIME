@@ -90,15 +90,36 @@ object RimeConfigHelper {
         cellDictPending: Boolean,
         candidateModelPending: Boolean,
         japaneseDictPending: Boolean,
-    ): Boolean {
-        if (!deploymentDone || !storedHashNotEmpty) return false
-        if (apkStamp.isEmpty() || apkStamp != deployedApkStamp) return false
-        if (osFingerprint.isNotEmpty() && osFingerprint != deployedOsFingerprint) return false
-        if (!defaultCustomMigrated || hasInstallMarker) return false
-        if (!activeBuildHealthy || !hasRequiredArtifacts || !compiledCoversEnabled) return false
-        if (changedSinceHash != "none") return false
-        if (cellDictPending || candidateModelPending || japaneseDictPending) return false
-        return true
+    ): Boolean = coldStartBlocker(deploymentDone, storedHashNotEmpty, apkStamp, deployedApkStamp, osFingerprint, deployedOsFingerprint, defaultCustomMigrated, hasInstallMarker, activeBuildHealthy, hasRequiredArtifacts, compiledCoversEnabled, changedSinceHash, cellDictPending, candidateModelPending, japaneseDictPending) == null
+
+    /** 冷启快路走不上时是哪一道门槛，走得上为 null。进共享日志：「每次开键盘都要等」时一眼看出卡在哪。 */
+    internal fun coldStartBlocker(
+        deploymentDone: Boolean,
+        storedHashNotEmpty: Boolean,
+        apkStamp: String,
+        deployedApkStamp: String,
+        osFingerprint: String,
+        deployedOsFingerprint: String,
+        defaultCustomMigrated: Boolean,
+        hasInstallMarker: Boolean,
+        activeBuildHealthy: Boolean,
+        hasRequiredArtifacts: Boolean,
+        compiledCoversEnabled: Boolean,
+        changedSinceHash: String,
+        cellDictPending: Boolean,
+        candidateModelPending: Boolean,
+        japaneseDictPending: Boolean,
+    ): String? = when {
+        !deploymentDone || !storedHashNotEmpty -> "not deployed"
+        apkStamp.isEmpty() || apkStamp != deployedApkStamp -> "app updated"
+        osFingerprint.isNotEmpty() && osFingerprint != deployedOsFingerprint -> "system updated"
+        !defaultCustomMigrated || hasInstallMarker -> "unfinished install"
+        !activeBuildHealthy || !hasRequiredArtifacts -> "build incomplete"
+        !compiledCoversEnabled -> "schema list"
+        changedSinceHash != "none" -> "changed $changedSinceHash"
+        cellDictPending || candidateModelPending || japaneseDictPending ->
+            "pending" + (if (cellDictPending) " cells" else "") + (if (candidateModelPending) " model" else "") + (if (japaneseDictPending) " japanese" else "")
+        else -> null
     }
 
     /**
@@ -106,7 +127,9 @@ object RimeConfigHelper {
      * 进程被系统回收重启后，若 APK 与系统版本均未更新、build 产物完整、启用列表已编入且无未同步的 yaml/词库/模型改动，
      * 直接拉起引擎会话，跳过全量资源遍历与大词典 SHA-256。任一门禁不满足或会话不可用时自动无缝回退完整初始化。
      */
-    internal fun canUseColdStartFastPath(context: Context): Boolean {
+    internal fun canUseColdStartFastPath(context: Context): Boolean = coldStartBlocker(context) == null
+
+    internal fun coldStartBlocker(context: Context): String? {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         val editDir = RimePaths.edit(context)
         val activeBuild = RimePaths.activeBuild(context)
@@ -121,7 +144,7 @@ object RimeConfigHelper {
             .getOrDefault(true)
         val jpPending = runCatching { com.kingzcheung.xime.settings.JapanesePack.hasPendingDictionaryInstall(context) }
             .getOrDefault(true)
-        return shouldUseColdStartFastPath(
+        return coldStartBlocker(
             deploymentDone = SettingsPreferences.isDeploymentDone(context),
             storedHashNotEmpty = SettingsPreferences.getDeploymentHash(context).isNotEmpty(),
             apkStamp = currentApkStamp(context),
@@ -157,7 +180,8 @@ object RimeConfigHelper {
         // 每步用时进共享日志：用户报「键盘加载半分钟」时一眼看出慢在拷资源、起引擎还是重新编译。
         // 每一步也报给 PreparationProgress，设置向导显示第几步、在做什么（11-20 用户卡在「正在准备词库」不知道在干什么）。
         val t0 = android.os.SystemClock.elapsedRealtime()
-        if (canUseColdStartFastPath(context)) {
+        val blocker = coldStartBlocker(context)
+        if (blocker == null) {
             runCatching { com.kingzcheung.xime.settings.JapanesePack.exportLibraryPath(context) }
             PreparationProgress.enter(PreparationProgress.Step.ENGINE)
             RimeEngine.getInstance().initialize(
@@ -180,7 +204,7 @@ object RimeConfigHelper {
         PreparationProgress.enter(PreparationProgress.Step.COMPILE, "正在检查哪些词库要重新编译")
         val usable = ensureDeployment(context) || (retryWithoutCellEnglish(context) && ensureDeployment(context)) ||
             (addBuiltinWhenNothingCompiles(context) && ensureDeployment(context))
-        FileLogger.w(TAG, "prepareEngine: data=${t1 - t0}ms init=${t2 - t1}ms deploy=${android.os.SystemClock.elapsedRealtime() - t2}ms usable=$usable")
+        FileLogger.w(TAG, "prepareEngine: data=${t1 - t0}ms init=${t2 - t1}ms deploy=${android.os.SystemClock.elapsedRealtime() - t2}ms usable=$usable full=${blocker ?: "fast path unusable"}")
         if (usable) PreparationProgress.enter(PreparationProgress.Step.DONE)
         preparedInProcess = usable
         usable

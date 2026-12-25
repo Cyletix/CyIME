@@ -97,7 +97,7 @@ class RimeRecreationTest {
         assertTrue("A switch must be on disk while the engine is open",
             java.io.File(RimePaths.user(context), "user.yaml").readText().contains("cold_start_probe: true"))
         assertEquals("Only engine state changed; " + evidence(), "none", RimeConfigHelper.changedSinceHash(context))
-        assertTrue("The next cold start has to take the fast path", RimeConfigHelper.canUseColdStartFastPath(context))
+        assertEquals("The next cold start has to take the fast path", null, RimeConfigHelper.coldStartBlocker(context))
         suspend fun restart(fast: Boolean): Long {
             engine.destroy()
             val at = prefs.getLong("rime_deployment_hash_at", 0L)
@@ -112,8 +112,7 @@ class RimeRecreationTest {
         }
         val slow = List(3) { restart(false) }
         val fast = List(3) { restart(true) }
-        println("COLD_START slow=$slow fast=$fast ms")
-        android.util.Log.w("COLD_START", "slow=$slow fast=$fast ms")
+        android.util.Log.w("RimeRecreationTest", "COLD_START slow=$slow fast=$fast ms")
         engine.setUserConfigBool(key, false)
     }
 }
