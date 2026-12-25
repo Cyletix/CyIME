@@ -1,6 +1,7 @@
 {
  "half": "tune",
- "every": 4,
+ "cases": "formal-cases.tsv",
+ "every": 1,
  "shards": 4,
  "list": 0,
  "schemas": "rime_ice,double_pinyin_flypy",
