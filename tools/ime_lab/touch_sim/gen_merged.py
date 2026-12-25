@@ -101,7 +101,7 @@ def main():
             if mode == "wrong":
                 i = rng.randrange(len(aimed)); aimed[i] = rng.choice(sorted(near[aimed[i]]))
             i = rng.randrange(1, len(aimed)) if mode in ("drop", "extra") and len(aimed) > 1 else 0
-            if mode == "drop": del aimed[i]
+            if mode == "drop" and i: del aimed[i]
             elif mode == "extra":
                 aimed.insert(i, aimed[i - 1] if rng.random() < .5 else rng.choice(sorted(near[aimed[i - 1]])))
             elif mode == "swap":
