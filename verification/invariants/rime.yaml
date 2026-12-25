@@ -131,10 +131,8 @@ invariants:
     tests:
       - com.kingzcheung.xime.verification.RimeSchemaSwitchAndCornerContractTest#rime004_cornerLiteralCommitBypassesRimePunctuationForAllBuiltinAndNonCodeExternalSymbols
       - com.kingzcheung.xime.verification.RimeSchemaSwitchAndCornerContractTest#rime004_externalRecognizerLeadCharBoundaryIsExplicitlyCharacterized
-      - com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce003_unspecifiedExternalSchemaCornerSymbolIsRewrittenInHalfWidth
+      - com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce003_unspecifiedExternalSchemaCommitsSymbolsAsPrinted
       - com.kingzcheung.xime.service.InputTextPolicyTest
-    known_counterexamples:
-      - CE-003
     verification_methods:
       - unit
       - property_based
@@ -164,10 +162,8 @@ invariants:
     tests:
       - com.kingzcheung.xime.verification.RimePackageIsolationPropertyTest#rime005_faultInjectedImportsAndUninstallsPreserveExistingSchemasAtomically
       - com.kingzcheung.xime.verification.RimePackageLifecycleStatefulTest#statefulPackageLifecyclePreservesIsolationAndConsistency
-      - com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce005_postInstallExceptionLeavesHalfInstalledPackageOnDisk
+      - com.kingzcheung.xime.verification.KnownCounterexamplesWatchTest#ce005_postInstallExceptionRollsBackThePackage
       - com.kingzcheung.xime.settings.SchemaPackageSafetyTest
-    known_counterexamples:
-      - CE-005
     verification_methods:
       - unit
       - property_based

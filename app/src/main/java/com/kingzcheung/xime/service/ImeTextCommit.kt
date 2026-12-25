@@ -197,8 +197,7 @@ internal class ImeTextCommit(private val service: XimeInputMethodService) {
         hardware: Boolean = false): String {
         if (service.keyRouter.usesDirectFieldInput) return service.editorInputPolicy.field.typedLiteral(text)
         val state = service.uiState.value
-        val chineseKeyboard = !hardware && !state.isAsciiMode &&
-            state.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE
+        val chineseKeyboard = !hardware && !state.isAsciiMode && state.inputProfile.language.symbolsAsPrinted
         return keyboardLiteralWidth(text, isFullWidthPunctuation(),
             state.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.JAPANESE,
             numberPanel, preserveWidth, chineseKeyboard)
