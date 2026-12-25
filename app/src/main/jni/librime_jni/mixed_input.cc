@@ -495,7 +495,9 @@ class MixedTranslator : public Translator {
   explicit MixedTranslator(const Ticket& ticket) : Translator(ticket) {
     if (!engine_) return;
     keys_.Read(engine_->schema()->config());
-    double_pinyin_ = engine_->schema()->schema_id().find("double_pinyin") != std::string::npos;
+    // Built-in double pinyin, and the user's own layouts made from it (DoublePinyinScheme.CUSTOM_PREFIX).
+    const std::string& id = engine_->schema()->schema_id();
+    double_pinyin_ = id.find("double_pinyin") != std::string::npos || id.rfind("custom_shuangpin_", 0) == 0;
     Context* context = engine_->context();
     if (context->get_option(kOption)) MakePinyin();
     // Made when the option is on, so the default (off) costs nothing; never while a key is composed.

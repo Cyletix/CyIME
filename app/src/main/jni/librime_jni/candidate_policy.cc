@@ -1767,7 +1767,7 @@ class CandidatePolicy : public Filter {
     engine_->schema()->config()->GetDouble("t9/sentence_weight", &line_weight_);
     engine_->schema()->config()->GetDouble("t9/learned_code_prior", &code_prior_);
     engine_->schema()->config()->GetBool("t9/pieces_by_rest", &pieces_by_rest_);
-    cyime::RestOfKeysNotes::Shared().Open(pieces_by_rest_);
+    cyime::RestOfKeysNotes::Shared().Open(pieces_by_rest_, engine_->schema()->schema_id());
     if (engine_->schema()->config()->GetString("cyime_edit_schema", &edit_id_) || !omission_id_.empty() ||
         pause_sentences_ || !word_model_.empty())
       spelling_policies[engine_->context()] = this;
@@ -1820,6 +1820,7 @@ class CandidatePolicy : public Filter {
     if (it != spelling_policies.end() && it->second == this) spelling_policies.erase(it);
     if (!chosen_.text.empty()) T9ListSentence({}, {}, {});
     T9ForgetUnlisted();
+    cyime::RestOfKeysNotes::Shared().Close(pieces_by_rest_);
   }
   EditLookup* Edits() {
     string dictionary;
@@ -2258,8 +2259,8 @@ class CandidatePolicy : public Filter {
         if (!i || !others || next >= unlisted->sentences.size() || words.size() >= from_menu + kUnlisted) break;
         c = unlisted->sentences[next++];
         if (hidden.count(c->text())) continue;
-      } else if (ListedPiece(c)) {
-        continue;  // weighed with those not listed, below
+      } else if (others && ListedPiece(c)) {
+        continue;  // weighed with those not listed, below (without them, as any other in the menu: never left unweighed)
       }
       // Readings of slips are words of another spelling, whatever they look like inside.
       bool slip = false;

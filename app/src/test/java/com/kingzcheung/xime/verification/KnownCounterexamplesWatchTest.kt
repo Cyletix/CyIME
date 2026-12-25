@@ -105,6 +105,14 @@ class KnownCounterexamplesWatchTest {
         val raw = KeyGestureConfig(swipeUp = GestureDef(label = "（", value = "("), swipeDown = GestureDef(label = "@", value = "@"))
         assertEquals("（", KeysConfigHelper.cornersAsPrinted(raw).swipeUp?.value)
         assertEquals("@", KeysConfigHelper.cornersAsPrinted(raw).swipeDown?.value)
+        // 半角时画的、送的都是半角的那个；逗号键（画「，」送 ,）键面也画 ,，不再画着「，」送 ,。
+        val half = KeysConfigHelper.cornersAsPrinted(raw.copy(tap = GestureDef(label = "，", value = ",")), fullWidth = false)
+        assertEquals("(", half.swipeUp?.value)
+        assertEquals("(", half.swipeUp?.label)
+        assertEquals("@", half.swipeDown?.value)
+        assertEquals(",", half.tap?.label)
+        assertEquals(",", half.tap?.value)
+        assertEquals("，", KeysConfigHelper.cornersAsPrinted(raw.copy(tap = GestureDef(label = "，", value = ","))).tap?.label)
         assertEquals("，", KeysConfigHelper.fullWidthFace(","))
         assertEquals(null, KeysConfigHelper.fullWidthFace("/"))
     }

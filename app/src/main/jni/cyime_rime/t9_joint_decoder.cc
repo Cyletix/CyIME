@@ -777,9 +777,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // both models, no text before the cursor. Of 1200 sentences typed right, the first choice was the sentence at 923
   // before the first syllable was chosen (the right one) and at 644 after.
   const bool nine_keys = is_numeric_input(input) || (o.t9_joint_ && ReadsOnFromLetters(input));
-  // Letters flicked one by one go to Rime past T9InputController, which weighs the sentences after a pause: no scores are
-  // asked for that nothing would read.
+  // Keys whose taps were read after a pause (T9InputController): letters flicked one by one go to Rime past it, and are
+  // letters, not taps.
   const bool pause_weighs = is_numeric_input(input) || (nine_keys && !o.t9_rail_choice_.empty());
+  // Whose sentences are weighed after a pause: those flicked letters too, since 2026-12-26 by ImeSessionController
+  // (of 600 sentences flicked, the first choice was the sentence at 421 before, 519 when weighed).
+  const bool pause_scores = nine_keys;
   // Learned words weigh as the dictionary's word with their picks added (learned_evidence.h).
   const bool evidence = o.t9_learned_evidence_prior_ > 0 && user_dict && user_dict->evidence_prior() > 0;
   // Nine keys with evidence: a pick of a word that reads all the keys counts among everything the keys were decoded
@@ -1219,11 +1222,25 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       sentence->set_quality(path.coverage + 0.1 * (0.5 + std::atan(weight / 10.0) / 3.141592653589793) + q.translator->initial_quality());
       return sentence;
     };
+    // Down to `keep` sentences, the first `stay` never: from the end, past the one that led while typing (it stays on
+    // top of the limit, as above; 2026-12-26 review: a slip taking the first place dropped it).
+    const string typed_first = rerank_displaced ? paths[0].sentence.text() : string();
+    auto give_way = [&](size_t keep, size_t stay) {
+      keep = std::max(keep, stay);
+      const auto kept = [&](const an<Sentence>& one) { return !typed_first.empty() && one->text() == typed_first; };
+      if (sentences->size() > stay && std::any_of(sentences->begin() + stay, sentences->end(), kept)) ++keep;
+      while (sentences->size() > keep) {
+        size_t at = sentences->size() - 1;
+        while (at >= stay && kept((*sentences)[at])) --at;
+        if (at < stay) break;
+        sentences->erase(sentences->begin() + at);
+      }
+    };
     if (leads) {
       // What was typed follows, one place away at most, in the number of sentences usually shown.
       const double weight = sentences->front()->weight();
-      while (o.t9_display_sentences_ && sentences->size() > 1 && sentences->size() >= o.t9_display_sentences_)
-        sentences->pop_back();
+      // The one that led while typing, put back by the pause (rerank_displaced, above), stays: one behind it gives way.
+      if (o.t9_display_sentences_) give_way(o.t9_display_sentences_ - 1, 1);
       sentences->push_front(make(slips.front().second, weight + 1e-3));
     } else if (wide_slips && slips.front().first > lead_score && o.t9_display_sentences_ != 1) {
       // Both models prefer it, not by enough to take the first place from the keys as typed: right behind that one,
@@ -3242,7 +3259,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const size_t min_kv_syl = static_cast<size_t>(std::max(4, o.t9_sentence_min_syllables_));
     const bool spelt_out = line->matched_length + 1e-9 >= total;
     const bool eligible = kv && o.t9_joint_ && !displaced_line && !learned_whole.count(total) &&
-        total == input.size() && pause_weighs && !line->unsupported_slip &&
+        total == input.size() && pause_scores && !line->unsupported_slip &&
         line->code.size() >= min_kv_syl && line->code.size() <= 36 &&
         (line->code.size() >= 5 || components.size() >= 2) &&
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {
