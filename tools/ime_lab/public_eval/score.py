@@ -5,7 +5,7 @@
 
 Per layout: cases, first candidate right (after the pause), the same right after the last key,
 in the first 5, and the rank-weighted score 1/0.5/0.25/0.125 for ranks 1-4 (rank_score.py's
-default, 0-100). compare adds paired changes: cases that became right, that became wrong,
+default, 0-100); how long the pause took, and a key (each sentence's mean). compare adds paired changes: cases that became right, that became wrong,
 and an exact sign-test p for the two.
 Where a sentence comes several times, with other text before it, the line below counts each sentence once: go by that one.
 "宽" counts a first candidate that differs from the target only in 他/她/它/祂 as right: the keys cannot tell
@@ -53,9 +53,11 @@ def summary(rows, text):
             continue
         n = len(rs)
         waits = sorted(r["wait_us"] for r in rs)
+        keys = sorted(r["type_us"] / max(1, len(r["keys"])) for r in rs)
         out.append(dict(schema=schema, n=n, top1=sum(r["rank"] == 1 for r in rs), loose1=sum(r["loose1"] for r in rs), now1=sum(r["now"] == 1 for r in rs),
                         top5=sum(1 <= r["rank"] <= 5 for r in rs), score=100 * sum(weight(r["rank"]) for r in rs) / n,
-                        wait_p95_ms=waits[int(0.95 * (n - 1))] / 1000))
+                        wait_p50_ms=waits[n // 2] / 1000, wait_p95_ms=waits[int(0.95 * (n - 1))] / 1000,
+                        key_p50_ms=keys[n // 2] / 1000, key_p95_ms=keys[int(0.95 * (n - 1))] / 1000))
     return out
 
 
@@ -74,7 +76,8 @@ def main():
         for s in summary(load(sys.argv[3:]), text):
             print(f"{NAMES[s['schema']]}\t{s['n']} 句\t首选对 {s['top1']}（{100 * s['top1'] / s['n']:.1f}%）\t"
                   f"宽 {s['loose1']}（{100 * s['loose1'] / s['n']:.1f}%）\t"
-                  f"不停顿 {s['now1']}\t前 5 {s['top5']}\t加权 {s['score']:.1f}\t等待 p95 {s['wait_p95_ms']:.0f} ms")
+                  f"不停顿 {s['now1']}\t前 5 {s['top5']}\t加权 {s['score']:.1f}\t等待 中位 {s['wait_p50_ms']:.0f} p95 {s['wait_p95_ms']:.0f} ms\t"
+                  f"每键 中位 {s['key_p50_ms']:.1f} p95 {s['key_p95_ms']:.1f} ms")
         return
     base, new = load(sys.argv[3].split(",")), load(sys.argv[4].split(","))
     show = int(sys.argv[sys.argv.index("--list") + 1]) if "--list" in sys.argv else 0
