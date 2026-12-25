@@ -23,7 +23,9 @@ FLYPY = "double_pinyin_flypy"
 # 编码、词、最多排第几。
 FULL = [("bzhan", "B站", 1), ("txu", "T恤", 1), ("cluo", "C罗", 1), ("bchao", "B超", 1), ("cpan", "C盘", 1), ("qbi", "Q币", 5),
         ("zhuangb", "装备", 1), ("jpan", "键盘", 1), ("weid", "味道", 1), ("jiaq", "假期", 1),
-        ("zhuangb", "装B", 6), ("jpan", "J盘", 6)]
+        ("zhuangb", "装B", 6), ("jpan", "J盘", 6),
+        # 12-26：读不通的英文以前拆成单个字母当字（帮我打开我I放I、把这个发I了删掉），压在对的前面。
+        ("bangwodakaiwifi", "帮我打开WiFi", 1), ("bazhegefileshandiao", "把这个file删掉", 1)]
 DOUBLE = [("bvj", "B站", 1), ("txu", "T恤", 1), ("clo", "C罗", 1), ("bic", "B超", 1), ("dav", "大V", 1), ("qbi", "Q币", 1),
           ("cpj", "C盘", 1), ("vlb", "装备", 1), ("jpj", "姐姐", 1), ("dzb", "都不", 1), ("wwd", "味道", 1),
           ("vlb", "装B", 6), ("jpj", "J盘", 6)]
