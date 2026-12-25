@@ -16,7 +16,7 @@ index 5242f6d..b0660f1 100644
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
 diff --git a/src/rime/algo/syllabifier.cc b/src/rime/algo/syllabifier.cc
-index a575178..48819f6 100644
+index a575178..72af60b 100644
 --- a/src/rime/algo/syllabifier.cc
 +++ b/src/rime/algo/syllabifier.cc
 @@ -6,6 +6,7 @@
@@ -461,7 +461,7 @@ index a575178..48819f6 100644
  
    if (enable_completion_ && farthest < input.length()) {
      DLOG(INFO) << "completion enabled";
-@@ -298,6 +632,26 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -298,6 +632,27 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      }
    }
  
@@ -481,6 +481,7 @@ index a575178..48819f6 100644
 +  graph->cyime_stray_initials = false;
 +  graph->cyime_max_word_corrections = corrector_ ? corrector_->MaxWordCorrections() : -1;
 +  graph->cyime_corrected_word_min_syllables = corrector_ ? corrector_->CorrectedWordMinSyllables() : 0;
++  graph->cyime_corrected_prefixes = corrector_ ? corrector_->CorrectedPrefixes() : 0;
 +  graph->cyime_word_correction_most = corrector_ ? corrector_->WordCorrectionMost() : -1;
 +  if (corrector_ && corrector_->CorrectsStrayInitials())
 +    MarkStrayInitials(input, graph, farthest);
@@ -488,7 +489,7 @@ index a575178..48819f6 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    DLOG(INFO) << "input length: " << graph->input_length;
-@@ -427,7 +781,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -427,7 +782,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
    set<int> good;
    good.insert(farthest);
    SpellingType last_type =
@@ -503,7 +504,7 @@ index a575178..48819f6 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -436,15 +796,35 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -436,15 +797,35 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -540,7 +541,7 @@ index a575178..48819f6 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -458,7 +838,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -458,7 +839,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -551,7 +552,7 @@ index a575178..48819f6 100644
        graph->vertices.erase(i);
        graph->edges.erase(i);
        continue;
-@@ -541,6 +923,90 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
+@@ -541,6 +924,90 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
    }
  }
  
@@ -643,7 +644,7 @@ index a575178..48819f6 100644
    for (const auto& start : graph->edges) {
      auto& index(graph->indices[start.first]);
 diff --git a/src/rime/algo/syllabifier.h b/src/rime/algo/syllabifier.h
-index 1d7b77a..cf870f5 100644
+index 1d7b77a..9849a1a 100644
 --- a/src/rime/algo/syllabifier.h
 +++ b/src/rime/algo/syllabifier.h
 @@ -8,7 +8,10 @@
@@ -668,7 +669,7 @@ index 1d7b77a..cf870f5 100644
  };
  
  using SpellingMap = map<SyllableId, EdgeProperties>;
-@@ -42,6 +49,22 @@ struct SyllableGraph {
+@@ -42,6 +49,26 @@ struct SyllableGraph {
    VertexMap vertices;
    EdgeMap edges;
    SpellingIndices indices;
@@ -684,6 +685,10 @@ index 1d7b77a..cf870f5 100644
 +  // CyIME: a word read through a corrected syllable has at least this many syllables (0 = any); nine keys take two:
 +  // each corrected syllable brought dozens of single characters, and a slip is told from the typed reading by a word.
 +  int cyime_corrected_word_min_syllables = 0;
++  // How many word beginnings read through a corrected syllable are followed at each place and length, the likeliest
++  // ones (Corrector::CorrectedPrefixes); 0 = all. On 14 keys nearly every syllable has several corrected readings, and
++  // on a long sentence with a slip in it following them all was half the time of a key (2026-12-25).
++  size_t cyime_corrected_prefixes = 0;
 +  // The most a corrected syllable may cost (EdgeProperties::cyime_touch_cost) in a dictionary word, -1 = any
 +  // (Corrector::WordCorrectionMost): after a pause the joint decoder reads the keys through more taps than words are
 +  // listed through; it takes a copy of the graph without the limit.
@@ -691,7 +696,7 @@ index 1d7b77a..cf870f5 100644
  };
  
  // ── T9（九键）增量音节图缓存 ──
-@@ -85,6 +108,13 @@ class Syllabifier {
+@@ -85,6 +112,13 @@ class Syllabifier {
                                    SyllableGraph* graph,
                                    SyllableGraphCache* cache);
    RIME_DLL void EnableCorrection(Corrector* corrector);
@@ -705,7 +710,7 @@ index 1d7b77a..cf870f5 100644
  
   protected:
    bool TryExtendSyllableGraph(const string& input,
-@@ -97,11 +127,17 @@ class Syllabifier {
+@@ -97,11 +131,17 @@ class Syllabifier {
                                 size_t farthest,
                                 SyllableGraphCache* cache);
    void CheckOverlappedSpellings(SyllableGraph* graph, size_t start, size_t end);
@@ -743,7 +748,7 @@ index e5dfaf9..35f26b0 100644
  #define RIME_THIS_CALL(f) (this->*(f))
  
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..c32f927 100644
+index 85cac5c..6f1b540 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -1008,7 +1013,7 @@ index 85cac5c..c32f927 100644
        }
      }
    }
-@@ -299,6 +494,45 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +494,48 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
@@ -1041,6 +1046,9 @@ index 85cac5c..c32f927 100644
 +    int least = 0;
 +    if (ticket.schema->config()->GetInt(ticket.name_space + "/cyime_corrected_word_min_syllables", &least))
 +      corrector->set_corrected_word_min_syllables(least);
++    int prefixes = 0;
++    if (ticket.schema->config()->GetInt(ticket.name_space + "/cyime_corrected_prefixes", &prefixes))
++      corrector->set_corrected_prefixes(prefixes);
 +    string on_option;
 +    if (ticket.schema->config()->GetString(ticket.name_space + "/cyime_merged_neighbor_option", &on_option))
 +      corrector->set_merged_neighbor_option(on_option);
@@ -1055,7 +1063,7 @@ index 85cac5c..c32f927 100644
  #if 0
    if (!ticket.schema) return nullptr;
 diff --git a/src/rime/dict/corrector.h b/src/rime/dict/corrector.h
-index f363419..289d2af 100644
+index f363419..3d8a5e0 100644
 --- a/src/rime/dict/corrector.h
 +++ b/src/rime/dict/corrector.h
 @@ -17,6 +17,7 @@
@@ -1088,7 +1096,7 @@ index f363419..289d2af 100644
        (*this)[syllable] = correction;
      }
    };
-@@ -60,6 +65,33 @@ class Corrector : public Class<Corrector, const Ticket&> {
+@@ -60,6 +65,35 @@ class Corrector : public Class<Corrector, const Ticket&> {
                                          const string& key,
                                          corrector::Corrections* results,
                                          size_t tolerance) = 0;
@@ -1117,12 +1125,14 @@ index f363419..289d2af 100644
 +  // SyllableGraph::cyime_max_word_corrections.
 +  virtual int MaxWordCorrections() const { return -1; }
 +  virtual int CorrectedWordMinSyllables() const { return 0; }
++  // SyllableGraph::cyime_corrected_prefixes.
++  virtual size_t CorrectedPrefixes() const { return 0; }
 +  // SyllableGraph::cyime_word_correction_most.
 +  virtual double WordCorrectionMost() const { return -1; }
  };
  
  class CorrectorComponent : public Corrector::Component {
-@@ -115,11 +147,82 @@ class EditDistanceCorrector : public Corrector, public Prism {
+@@ -115,11 +149,86 @@ class EditDistanceCorrector : public Corrector, public Prism {
  class RIME_DLL NearSearchCorrector : public Corrector {
   public:
    NearSearchCorrector() = default;
@@ -1152,6 +1162,9 @@ index f363419..289d2af 100644
 +  int MaxWordCorrections() const override { return max_word_corrections_; }
 +  // translator/cyime_corrected_word_min_syllables.
 +  void set_corrected_word_min_syllables(int least) { corrected_word_min_syllables_ = least; }
++  // translator/cyime_corrected_prefixes.
++  void set_corrected_prefixes(int most) { corrected_prefixes_ = most > 0 ? static_cast<size_t>(most) : 0; }
++  size_t CorrectedPrefixes() const override { return corrected_prefixes_; }
 +  // translator/cyime_merged_neighbor_option: a session option that must be on for merged_neighbors_ to apply (nine
 +  // keys: 九键打字时纠错, off unless set). Without it 14 keys follow 邻键纠错 (_cyime_merged_neighbor_off).
 +  void set_merged_neighbor_option(const string& option) { merged_neighbor_option_ = option; }
@@ -1181,6 +1194,7 @@ index f363419..289d2af 100644
 +  bool corrects_into_initials_ = true;
 +  int max_word_corrections_ = -1;
 +  int corrected_word_min_syllables_ = 0;
++  size_t corrected_prefixes_ = 0;
 +  string merged_neighbor_option_;
 +  double touch_border_ = 0;
 +  double touch_border_on_pause_ = 0;
@@ -2027,7 +2041,7 @@ index 204878d..87386db 100644
  
  class RIME_DLL StringTableBuilder : public StringTable {
 diff --git a/src/rime/dict/table.cc b/src/rime/dict/table.cc
-index 1b38958..d6c5882 100644
+index 1b38958..7b9cd94 100644
 --- a/src/rime/dict/table.cc
 +++ b/src/rime/dict/table.cc
 @@ -8,8 +8,10 @@
@@ -2312,7 +2326,7 @@ index 1b38958..d6c5882 100644
    if (!result || !index_ || start_positions.empty())
      return false;
    // 多起点 BFS：队列元素携带来源 start（结果分组键）与当前遍历位置。
-@@ -598,8 +732,34 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -598,8 +732,38 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
      size_t origin;       // 结果分组的来源 start
      size_t current_pos;  // BFS 当前位置
      TableQuery query;
@@ -2327,9 +2341,12 @@ index 1b38958..d6c5882 100644
 +  // eleventh key to corrected readings, and 我打不了呢 came first). Theirs holds kCorrectedPrefixBeam: with the full
 +  // width 九键打字时纠错 spent about a sixth more time a key, for few more slips read back.
 +  constexpr size_t kCorrectedPrefixBeam = 4;
++  // Without a beam the typed prefixes are all followed, the corrected ones too unless the schema says how many
++  // (SyllableGraph::cyime_corrected_prefixes).
++  const size_t corrected_beam = syll_graph.cyime_corrected_prefixes;
 +  map<std::tuple<size_t, size_t, bool>, vector<QueueItem>> next_level;
 +  auto enqueue = [&](QueueItem next) {
-+    if (!sentence_beam_width) { q.push(std::move(next)); return; }
++    if (!sentence_beam_width && !(corrected_beam && next.corrections > 0)) { q.push(std::move(next)); return; }
 +    auto& beam = next_level[std::make_tuple(next.origin, next.current_pos, next.corrections > 0)];
 +    auto better = [](const QueueItem& a, const QueueItem& b) {
 +      if (a.query.quality_len_sum() != b.query.quality_len_sum())
@@ -2339,7 +2356,8 @@ index 1b38958..d6c5882 100644
 +    };
 +    auto at = std::find_if(beam.begin(), beam.end(),
 +                           [&](const QueueItem& old) { return better(next, old); });
-+    const size_t width = next.corrections > 0 ? std::min(sentence_beam_width, kCorrectedPrefixBeam) : sentence_beam_width;
++    const size_t width = !sentence_beam_width ? corrected_beam
++                         : next.corrections > 0 ? std::min(sentence_beam_width, kCorrectedPrefixBeam) : sentence_beam_width;
 +    if (at == beam.end() && beam.size() >= width) return;
 +    beam.insert(at, std::move(next));
 +    if (beam.size() > width) beam.pop_back();
@@ -2347,7 +2365,7 @@ index 1b38958..d6c5882 100644
    for (size_t start_pos : start_positions) {
      if (start_pos >= syll_graph.interpreted_length)
        continue;
-@@ -609,11 +769,23 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -609,11 +773,23 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
    }
    if (q.empty())
      return false;
@@ -2375,7 +2393,7 @@ index 1b38958..d6c5882 100644
      auto index = syll_graph.indices.find(current_pos);
      if (index == syll_graph.indices.end()) {
        continue;
-@@ -625,16 +797,31 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -625,16 +801,31 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
        if (collect_here) {
          TableAccessor accessor(query.Access(-1));
          if (!accessor.exhausted()) {
@@ -2411,7 +2429,7 @@ index 1b38958..d6c5882 100644
  
          double penalty = 0.0;
          if (false) {
-@@ -651,19 +838,36 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+@@ -651,19 +842,36 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
          bool is_normal_spelling = props->type == kNormalSpelling;
          double delta_quality_len =
              (is_normal_spelling ? 1.0 : 0.0) * (end_pos - current_pos);
@@ -2446,7 +2464,7 @@ index 1b38958..d6c5882 100644
 -          q.push(QueueItem{item.origin, end_pos, query});
 +          // The weight only ranks a beam; without one it is not read (two more places in the table file per edge).
 +          double weight = 0.0;
-+          if (sentence_beam_width) {
++          if (sentence_beam_width || (corrected_beam && corrections > 0)) {
 +            const auto& syllable_entries = index_->at[syll_id].entries;
 +            weight = syllable_entries.size ? syllable_entries.at[0].weight : 0.0;
 +          }

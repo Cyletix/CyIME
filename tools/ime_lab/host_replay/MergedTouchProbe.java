@@ -10,10 +10,12 @@ import java.util.List;
  * MergedTouchProbe LIB USER CASES OUT SCHEMA NEIGHBORS MODE [OPTION...]
  * CASES: id, typed codes, target, touch string, intended codes (touch_sim/gen_merged.py).
  * MODE plain | touch as in TouchProbe. OPTION: session options switched on for the run (cyime_t9_typing_correction).
+ * -Duserdb=FILE.userdb.txt (its name in -Duserdb.name, rime_ice) starts with those words learned.
  * -Dkey.ms=N waits N ms per key like a typist (default 0).
  * Output columns like TouchProbe (touch_sim/score.py, cmp.py read them); the candidates are those after the pause the
  * keyboard refines in, column 6 is the rank right after the last key and column 7 the microseconds the pause took;
- * column 8 is the first candidate right after the last key (what was seen while typing), column 9 its rank after the pause.
+ * column 8 is the first candidate right after the last key (what was seen while typing), column 9 its rank after the pause,
+ * column 12 the microseconds all the keys took, column 13 each key's.
  */
 public final class MergedTouchProbe {
   static int rank(String[][] rows, String text) {
@@ -31,6 +33,11 @@ public final class MergedTouchProbe {
       e.nativeStartMaintenance(true);
       while (e.nativeIsMaintaining()) Thread.sleep(100);
     }
+    String learned = System.getProperty("userdb", "");  // a *.userdb.txt: someone who has used the keyboard for a while
+    if (!learned.isEmpty()) {
+      long[] restored = e.nativeHostRestoreUserDict(learned, System.getProperty("userdb.name", "rime_ice"));
+      if (restored == null || restored[0] <= 0) throw new Exception("could not restore " + learned);
+    }
     if (!e.nativeCreateSession() || !e.nativeSwitchSchema(schema)) throw new Exception("no session");
     e.nativeSetOption("ascii_mode", false);
     for (int i = 7; i < a.length; ++i) e.nativeSetOption(a[i], true);
@@ -46,12 +53,14 @@ public final class MergedTouchProbe {
         if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
         e.nativeSetNeighborMap(a[5].equals("-") ? "" : a[5]);
         String[] entries = f[3].split(";", -1);
+        StringBuilder each = new StringBuilder();
         long t0 = System.nanoTime();
         for (int i = 0; i < f[1].length(); ++i) {
           if (touch) e.nativeSetTouchCosts(String.join(";", java.util.Arrays.copyOf(entries, i + 1)));
           long k0 = System.nanoTime();
           if (!e.nativeProcessKey(f[1].charAt(i), 0)) throw new Exception("unhandled " + f[1].charAt(i));
           if (nine) e.nativeT9FlushRimeInput();
+          each.append(i > 0 ? "," : "").append((System.nanoTime() - k0) / 1000);
           if (keyMs > 0) RimeEngine.waitForKeyInterval(k0, keyMs);
         }
         long us = (System.nanoTime() - t0) / 1000;
@@ -68,7 +77,7 @@ public final class MergedTouchProbe {
         StringBuilder top = new StringBuilder();
         for (int i = 0; i < Math.min(10, rows.length); ++i) { if (i > 0) top.append('|'); top.append(rows[i][0].replace('\t', ' ').replace('|', '/')); }
         out.println(String.join("\t", f[0], f[1], f[2], String.valueOf(rank(rows, f[2])), rows.length > 0 ? rows[0][0] : "",
-            String.valueOf(immediate), String.valueOf(waited), typingFirst.replace('\t', ' '), String.valueOf(rank(rows, typingFirst)), e.nativeT9ScoringStatus(), top.toString(), String.valueOf(us)));
+            String.valueOf(immediate), String.valueOf(waited), typingFirst.replace('\t', ' '), String.valueOf(rank(rows, typingFirst)), e.nativeT9ScoringStatus(), top.toString(), String.valueOf(us), each.toString()));
         if (touch) e.nativeSetTouchCosts("");
       }
     } finally { e.nativeDestroy(); }

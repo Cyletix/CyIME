@@ -1154,11 +1154,13 @@ val prepareChineseDictionaries by tasks.registering {
             // model's - touch_joint_weight for each nat the points say against them - touch_joint_slip for each slip
             // (T9ScriptOptions). They lead by touch_joint_margin, or by touch_joint_read_margin where the letters read in
             // full as typed; correction_lead_bias is added to both. 2026-12-22, simulated touches in the cloud, not on a
-            // device: tools/ime_lab/touch_sim/README.md.
+            // device: tools/ime_lab/touch_sim/README.md. read_margin 21.7 -> 16 on 2026-12-25, with the search by both
+            // models: 2399 public sentences with one key pressed for the next 1831 -> 1859, 2399 typed right unchanged; at 12 one
+            // of those lost its place, at 8 four.
             "  touch_joint_weight: 3.0\n" +
             "  touch_joint_slip: 4.0\n" +
             "  touch_joint_margin: 5.7\n" +
-            "  touch_joint_read_margin: 21.7\n" +
+            "  touch_joint_read_margin: 16.0\n" +
             // initials_choices: input typed as initials only (wmjs, xydj) kept the dictionary's order and made no sentence
             // when a dictionary word had those initials. With a count above 0 the leading whole words and the sentences
             // made of words are ordered by the same score as full input (word model + rescore_rime_weight of Rime's

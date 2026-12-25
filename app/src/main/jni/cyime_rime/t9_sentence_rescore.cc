@@ -195,18 +195,40 @@ vector<an<Sentence>> TypedCounterparts(const T9ScriptQuery& q, const Sentence& f
   if (words.empty() || lengths.size() != words.size()) return result;
   vector<size_t> at{0};
   for (size_t length : lengths) at.push_back(at.back() + length);
-  auto typed_words = [&](size_t from, size_t to, size_t most) {
-    vector<const DictEntry*> found;
+  // What was looked at for a span is kept: the walks below come back to the same ones hundreds of times, and asking
+  // whether a word is a correction walks the syllable graph (14 keys, a long sentence after a slip: 40% of the time of a
+  // key, 2026-12-25).
+  struct Looked { vector<const DictEntry*> typed; size_t entries = 0; };
+  map<std::pair<size_t, size_t>, Looked> looked;
+  auto typed_words = [&](size_t from, size_t to, size_t most) -> vector<const DictEntry*> {
     const auto a = graph->find(static_cast<int>(from));
-    if (a == graph->end()) return found;
+    if (a == graph->end()) return {};
     const auto b = a->second.find(static_cast<int>(to));
-    if (b == a->second.end()) return found;
-    for (const auto& entry : b->second) {
-      if (q.IsCorrection(entry->code, to, from)) continue;
-      found.push_back(entry.get());
-      if (found.size() >= most) break;
+    if (b == a->second.end()) return {};
+    auto& found = looked[{from, to}];
+    for (; found.typed.size() < most && found.entries < b->second.size(); ++found.entries) {
+      const auto& entry = b->second[found.entries];
+      if (!q.IsCorrection(entry->code, to, from)) found.typed.push_back(entry.get());
     }
-    return found;
+    return {found.typed.begin(), found.typed.begin() + static_cast<std::ptrdiff_t>(std::min(most, found.typed.size()))};
+  };
+  // The fewest typed words from each place to `to`. A walk that cannot arrive in the words it has left is not begun: nearly
+  // all of them, on keys that read as typed only here and there.
+  auto words_needed = [&](size_t from, size_t to) {
+    map<size_t, size_t> needed{{to, 0}};
+    for (auto a = graph->lower_bound(static_cast<int>(to)); a != graph->begin();) {
+      --a;
+      if (static_cast<size_t>(a->first) < from) break;
+      size_t fewest = std::numeric_limits<size_t>::max();
+      for (const auto& next : a->second) {
+        const auto rest = needed.find(static_cast<size_t>(next.first));
+        if (rest != needed.end() && rest->second + 1 < fewest &&
+            !typed_words(static_cast<size_t>(a->first), static_cast<size_t>(next.first), 1).empty())
+          fewest = rest->second + 1;
+      }
+      if (fewest != std::numeric_limits<size_t>::max()) needed[static_cast<size_t>(a->first)] = fewest;
+    }
+    return needed;
   };
   // Grammar::Evaluate without a grammar: every word of a line costs this beside its own weight.
   constexpr double kWordCost = -13.815510557964274;
@@ -227,6 +249,7 @@ vector<an<Sentence>> TypedCounterparts(const T9ScriptQuery& q, const Sentence& f
     Run run{span.first, span.second, 0, {}};
     for (size_t k = run.first; k < run.last; ++k) run.weight += words[k].weight + kWordCost;
     const size_t from = at[run.first], to = at[run.last];
+    const auto needed = words_needed(from, to);
     // Paths of up to five typed words from `from` to `to`.
     std::function<void(size_t, Words&, double)> walk = [&](size_t pos, Words& path, double weight) {
       if (pos == to) { run.options.push_back({path, weight}); return; }
@@ -235,6 +258,8 @@ vector<an<Sentence>> TypedCounterparts(const T9ScriptQuery& q, const Sentence& f
       if (a == graph->end()) return;
       for (const auto& next : a->second) {
         if (static_cast<size_t>(next.first) > to) break;
+        const auto rest = needed.find(static_cast<size_t>(next.first));
+        if (rest == needed.end() || path.size() + 1 + rest->second > 5) continue;
         for (const DictEntry* entry : typed_words(pos, next.first, path.empty() && next.first == static_cast<int>(to) ? 4 : 2)) {
           path.emplace_back(entry, next.first);
           walk(next.first, path, weight + entry->weight + kWordCost);
@@ -318,6 +343,7 @@ vector<an<Sentence>> TypedCounterparts(const T9ScriptQuery& q, const Sentence& f
   vector<Edit> edits;
   auto options_over = [&](size_t from, size_t to) {
     vector<Option> options;
+    const auto needed = words_needed(from, to);
     std::function<void(size_t, Words&, double)> walk = [&](size_t pos, Words& path, double weight) {
       if (pos == to) { options.push_back({path, weight}); return; }
       if (path.size() == 3 || options.size() >= 24) return;
@@ -325,6 +351,8 @@ vector<an<Sentence>> TypedCounterparts(const T9ScriptQuery& q, const Sentence& f
       if (a == graph->end()) return;
       for (const auto& next : a->second) {
         if (static_cast<size_t>(next.first) > to) break;
+        const auto rest = needed.find(static_cast<size_t>(next.first));
+        if (rest == needed.end() || path.size() + 1 + rest->second > 3) continue;
         for (const DictEntry* entry : typed_words(pos, next.first, 4)) {
           path.emplace_back(entry, next.first);
           walk(next.first, path, weight + entry->weight + kWordCost);
