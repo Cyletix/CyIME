@@ -118,7 +118,7 @@ class SpaceAfterTypingImeTest {
         val seen: String? = null, val replacedLate: Boolean = false, val borderline: Boolean = false, val ages: String = "")
 
     private fun type(schema: String, letters: String, gap: Long, delay: Long, hold: Long = 40, afterShown: Boolean = false,
-        stable: Boolean = false): Typed {
+        stable: Boolean = false, next: String? = null): Typed {
         val keys = letters.map { letter ->
             if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
         rule.runOnUiThread { editor.setText("") }
@@ -180,10 +180,14 @@ class SpaceAfterTypingImeTest {
             else -> null
         }
         SystemClock.sleep(hold)
-        rule.runOnUiThread { released = SystemClock.uptimeMillis(); service.keyboardCallbacks!!.onKeyPress("space", false) }
+        rule.runOnUiThread { released = SystemClock.uptimeMillis(); service.keyboardCallbacks!!.onKeyPress("space", false)
+            // 空格一抬手就按下一个字母：它排在空格后面，不许把空格等着的整理打断成半截。
+            if (next != null) press(service, schema, next) }
         drain(); SystemClock.sleep(150); drain()
         var text = ""
         rule.runOnUiThread { text = editor.text.toString() }
+        // 多按的那个字母像人一样退格删掉，不然它混进下一轮（「啊我们一起去吃饭」，51719409762）。
+        if (next != null) { rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPress("delete", false) }; drain(); SystemClock.sleep(150); drain() }
         val left = service.rimeEngine.getInput()
         if (left.isNotEmpty()) { service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain() }
         return Typed(text, left, shown, if (filledAt == 0L) -1 else filledAt - released, seen, replacedLate, borderline,
@@ -253,6 +257,29 @@ class SpaceAfterTypingImeTest {
         Log.i(TAG, "RESULT fast=${fast.size} changedByRefining=$changed borderline=$borderline failed=${failures.size} " +
             "fastMs=${fast.middle()}/${fast.max()} settledMs=${settled.middle()}/${settled.max()} scoring=${service.rimeEngine.t9ScoringStatus()}")
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** 打完马上按空格、紧接着按下一个字母（12-25）：上屏的仍是整理好的那一句，后面的字母不抢。 */
+    @Test fun aKeyRightAfterTheSpaceDoesNotCutTheSentenceShort(): Unit = withKeyboard {
+        spaceBudget(5000L)
+        val failures = ArrayList<String>()
+        var total = 0; var changed = 0
+        for ((schema, inputs) in sentences.filterKeys { it != "t9_pinyin" }) {
+            switchTo(schema)
+            for (letters in inputs) {
+                type(schema, letters, 70, 1500)
+                val final = type(schema, letters, 70, 1500).text
+                for (delay in listOf(0L, 40L, 80L, 120L)) for (hold in listOf(10L, 40L, 80L)) {
+                    val typed = type(schema, letters, 70, delay, hold = hold, next = if (schema == "pinyin_14jian") "as" else "a")
+                    total++
+                    if (typed.shown != final) changed++
+                    if (!typed.text.startsWith(final)) failures.add("$schema $letters 隔 $delay 毫秒、按 $hold 毫秒：上屏「${typed.text}」，停够了是「$final」")
+                    Log.i(TAG, "$schema $letters then-key delay=$delay hold=$hold shown=${typed.shown} text=${typed.text} final=$final")
+                }
+            }
+        }
+        Log.i(TAG, "RESULT thenKey total=$total changedByRefining=$changed failed=${failures.size}")
+        assertTrue("${failures.size}/$total\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 
     /** 改过的上限改回去：输入法服务一直活着，不改回去后面的测试会跟着顺序变。 */
