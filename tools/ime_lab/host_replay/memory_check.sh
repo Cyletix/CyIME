@@ -30,9 +30,9 @@ if [ "$kind" = thread ]; then
   echo 'called_from_lib:libonnxruntime' > "$work/tsan.supp"
   export TSAN_OPTIONS="suppressions=$work/tsan.supp:ignore_noninstrumented_modules=1:second_deadlock_stack=1:history_size=5"
   for seed in 1 2; do
-    fresh; code=0
+    fresh; code=0; reopen=6; [ $seed = 2 ] && reopen=1  # 第二遍专门反复关、开引擎（恢复备份就是这样）
     # 线程检查器要求固定的内存布局（setarch -R）；慢约二十倍，停顿的时限跟着放宽。
-    CYIME_SEARCH_MS=1500 timeout $((600 * times)) setarch -R "$work/off_lock_check" "$user" $seed $((120 * times)) > "$work/memory-thread-$seed.log" 2>&1 || code=$?
+    CYIME_SEARCH_MS=1500 timeout $((600 * times)) setarch -R "$work/off_lock_check" "$user" $seed $((120 * times)) $reopen > "$work/memory-thread-$seed.log" 2>&1 || code=$?
     grep -a '^按键' "$work/memory-thread-$seed.log" || true
     judge "不拿锁的调用和打字一起跑，种子 $seed" $code "$work/memory-thread-$seed.log"
   done

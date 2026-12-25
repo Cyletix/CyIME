@@ -1,11 +1,12 @@
 // The native calls the app makes without holding the engine lock, run beside an engine that types, refines and changes
-// schemas: off_lock_check USER SEED SECONDS. Meant for an engine built with build_host.py --sanitize thread (memory_check.sh);
+// schemas: off_lock_check USER SEED SECONDS [REOPEN: every how many schema changes, 6]. Meant for an engine built with build_host.py --sanitize thread (memory_check.sh);
 // the thread checker then reports data that two threads touch at once. No JVM: it raises SIGSEGV on purpose and does not
 // last under TSan, so the entry points of librime_jni.so are called through the small JNI table below.
 //
 // Keep `ui`, `editor` and `memory` in step with RimeEngine.kt: every external fun called there outside locked / tryLocked.
 #include <jni.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -122,10 +123,11 @@ jboolean CALL(nativeSetUserConfigBool)(JNIEnv*, jobject, jstring, jboolean);
 #define E(name, ...) CALL(name)(Env(), nullptr __VA_OPT__(,) __VA_ARGS__)
 
 int main(int argc, char** argv) {
-  if (argc < 4) { std::fprintf(stderr, "off_lock_check USER SEED SECONDS\n"); return 2; }
+  if (argc < 4) { std::fprintf(stderr, "off_lock_check USER SEED SECONDS [REOPEN]\n"); return 2; }
   const std::string user = argv[1];
   const unsigned seed = std::strtoul(argv[2], nullptr, 10);
   const int seconds = std::atoi(argv[3]);
+  const int reopen = argc > 4 ? std::max(1, std::atoi(argv[4])) : 6;
   const char* const schemas[] = {"t9_pinyin", "rime_ice", "pinyin_14jian"};
   const char* const before[] = {"我们去", "这家店的", "好的，", "周边有什么酒店呢？", "3", "她说", "妈妈来了\x1d", "\n", "这部电影"};
   E(nativeInitialize, S(user), S(user));
@@ -146,7 +148,7 @@ int main(int argc, char** argv) {
     Random r(seed);
     const std::string letters = "aaaeeeiiiinnnoouughhsszzdjxylmwbctqrkfpv";
     for (int turn = 1; !stop; ++turn) {
-      if (turn % 6 == 0) {  // restoring a backup closes the engine and opens it again
+      if (turn % reopen == 0) {  // restoring a backup closes the engine and opens it again
         std::lock_guard<std::mutex> lock(engine);
         Fresh();
         E(nativeDestroy);
@@ -157,7 +159,7 @@ int main(int argc, char** argv) {
       const char* schema = schemas[pick(r, 3)];
       const bool nine = !std::strncmp(schema, "t9", 2);
       { std::lock_guard<std::mutex> lock(engine); Fresh(); E(nativeSwitchSchema, S(schema)); clear(nine); }
-      for (int i = 0; i < 40 && !stop; ++i) {
+      for (int i = 0; i < (reopen < 3 ? 5 : 40) && !stop; ++i) {
         std::lock_guard<std::mutex> lock(engine);
         Fresh();
         if (i % 14 == 0) { clear(nine); E(nativeSetT9LeftContext, S(before[pick(r, 9)])); if (pick(r, 6) == 0) E(nativeSetIncognito, pick(r, 2)); }
