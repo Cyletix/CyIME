@@ -108,7 +108,8 @@ public final class SentenceEvalProbe {
     int pick = Integer.getInteger("context.pick", 0);
     boolean traditional = Boolean.getBoolean("traditional");
     boolean readSimplified = System.getProperty("traditional.read", "").equals("simplified");
-    String toTraditional = new File(a[1], "opencc/cyime_s2tw.json").getPath(), toSimplified = new File(a[1], "opencc/cyime_t2s.json").getPath();
+    String toTraditional = new File(a[1], "opencc/cyime_s2tw.json").getPath(), toSimplified =
+        new File(a[1], new File(a[1], "opencc/cyime_tw2s.json").isFile() ? "opencc/cyime_tw2s.json" : "opencc/cyime_t2s.json").getPath();
     List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
     try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
       for (String schema : a[4].split(",")) {

@@ -411,8 +411,7 @@ class RimeEngine {
             // 首键（12-08）：和抬手时 processQueuedLetterKeyAndGetResult 一样先把光标前的上文交给词组模型。
             // 抬手时会再读一遍上文，和这里的对不上就撤掉重算，候选不会因为先算而变。
             if (nativeGetInput().isNullOrEmpty()) {
-                t9LeftContext = leftContext
-                nativeSetT9LeftContext(leftContext)
+                setLeftContext(leftContext)
                 keySpeculation.begin(keycode, firstKeyTag(neighbors, leftContext) + touchTag)
             } else keySpeculation.begin(keycode, neighbors + touchTag)
         }
@@ -435,8 +434,7 @@ class RimeEngine {
             if (!nativeCanSpeculatePinyinKey(keycode)) return@locked false
             val touchTag = touchTag(applyTouch(nativeGetInput().orEmpty(), keycode, touch))
             if (nativeGetInput().isNullOrEmpty()) {
-                t9LeftContext = leftContext
-                nativeSetT9LeftContext(leftContext)
+                setLeftContext(leftContext)
                 t9Speculation.begin(keycode, firstKeyTag(T9_SPECULATION_TAG, leftContext) + touchTag)
             } else t9Speculation.begin(keycode, T9_SPECULATION_TAG + touchTag)
         }
@@ -747,8 +745,7 @@ class RimeEngine {
         settleSpeculation()
         if (isInitialized && nativeHasSession() && nativeGetInput().isNullOrEmpty() &&
             nativeT9GetRemainingDigits().isNullOrEmpty()) {
-            t9LeftContext = leftContext
-            nativeSetT9LeftContext(leftContext)
+            setLeftContext(leftContext)
         }
         if (isInitialized && nativeHasSession()) applyTouch(nativeGetInput().orEmpty(), keycode, touch)
         processKeyAndGetResult(keycode, mask)
@@ -1409,7 +1406,8 @@ class RimeEngine {
      * 打过的字，别人写的、粘贴的、无痕时打的不写进去；调用方已排除粘贴、密码框、联系人和无痕。只在内存里，不等引擎锁。
      */
     internal fun noteTypedText(text: String) {
-        if (isInitialized && !learningOff) nativeNoteTypedText(text)
+        // 和交给引擎的前文同一个写法（[setLeftContext]），对得上才认得出是在这里打的。
+        if (isInitialized && !learningOff) nativeNoteTypedText(readText(text))
     }
 
     /**
@@ -1522,8 +1520,7 @@ class RimeEngine {
             // 九键的上文只有九键键盘会更新（每次开始组词时重设）。换到别的布局后它还留在引擎里，
             // 14 键停手后拼整句会把九键最后上屏的那句当成上文。换方案就清掉，九键下次开始组词会重新设。
             if (switched && t9LeftContext != null) {
-                t9LeftContext = null
-                nativeSetT9LeftContext(null)
+                setLeftContext(null)
             }
             if (!switched) {
                 // 常见于方案未部署（不在 schema_list，如老版本升级残留）：
@@ -1651,12 +1648,12 @@ class RimeEngine {
     }
 
     /**
-     * 繁体转简体（opencc/cyime_t2s.json，仓颉、注音转简体用的同一份）：繁体输出时联想拿上文去查简体联想表、
-     * 个人学习也记成简体。其余同 [toTraditional]。
+     * 繁体转简体（opencc/cyime_tw2s.json：仓颉、注音转简体用的 cyime_t2s.json，再加「妳、砲」这些台湾才写的字）：繁体输出时
+     * 联想拿上文去查简体联想表、个人学习记成简体、光标前的字给整句模型看。其余同 [toTraditional]。
      */
     fun toSimplified(text: String): String {
         if (text.isEmpty()) return text
-        val config = simplifiedConfig ?: openccConfig("cyime_t2s.json")?.also { simplifiedConfig = it } ?: return text
+        val config = simplifiedConfig ?: (openccConfig("cyime_tw2s.json") ?: openccConfig("cyime_t2s.json"))?.also { simplifiedConfig = it } ?: return text
         return runCatching { nativeOpenccConvert(config, text) }.getOrNull() ?: text
     }
 
@@ -1950,6 +1947,12 @@ class RimeEngine {
      */
     @Volatile var learnAsSimplified: Boolean = false
 
+    /** 光标前的字、刚上屏的字按简体交给引擎：同 [learnAsSimplified]，另加注音（词库、整句模型也是简体的，只是学词不走这里）。 */
+    @Volatile var readAsSimplified: Boolean = false
+
+    /** 光标前的字给模型看的写法（见 [readAsSimplified]）。 */
+    internal fun readText(text: String): String = resolveLearnedText(text, readAsSimplified, ::toSimplified)
+
     /** 写进、减去用户词库的字：繁体输出时转回简体（见 [learnAsSimplified]），其他时候原样。 */
     internal fun learnedText(text: String): String = resolveLearnedText(text, learnAsSimplified, ::toSimplified)
 
@@ -2181,6 +2184,15 @@ class RimeEngine {
     /** Text committed before the current T9 composition plus its partial choices; null = unknown. */
     private var t9LeftContext: String? = null
 
+    /**
+     * 光标前的字交给引擎：整句模型、词组模型、选词记录都是简体的，繁体输出时先转回简体（[readAsSimplified]）。
+     * 以前原样交过去，「這個景點的」模型一个字也不认得，开着繁体输出的人整句、单打都等于没有前文（2026-12-25）。
+     */
+    private fun setLeftContext(text: String?) {
+        t9LeftContext = text
+        nativeSetT9LeftContext(text?.let { readText(it.substringAfterLast('\u0000')) })
+    }
+
     internal data class T9KeyResult(
         val state: RimeProcessResult,
         val composingBefore: Boolean,
@@ -2210,16 +2222,14 @@ class RimeEngine {
             (!nativeGetInput().isNullOrEmpty() || !nativeT9GetRemainingDigits().isNullOrEmpty())
         if (keycode != 0xff08 && nativeGetInput().isNullOrEmpty() && nativeT9GetRemainingDigits().isNullOrEmpty()) {
             // A new composition: committed text before it is the phrase model's history.
-            t9LeftContext = leftContext
-            nativeSetT9LeftContext(leftContext)
+            setLeftContext(leftContext)
         }
         if (keycode in '2'.code..'9'.code) applyTouch(nativeGetInput().orEmpty(), keycode, touch)
         val processed = processQueuedT9Key(keycode)
         val undone = if (keycode == 0xff08) nativeT9GetAndConsumeUndoneRightCommitCount() else 0
         if (undone > 0 && t9LeftContext != null) {
             // An undone partial commit is no longer history; fall back to an unknown context.
-            t9LeftContext = null
-            nativeSetT9LeftContext(null)
+            setLeftContext(null)
         }
         T9KeyResult(withDisplayPreedit(nativeGetProcessResult(processed)), before, undone)
     }
@@ -2246,7 +2256,7 @@ class RimeEngine {
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
         candidateRevision.incrementAndGet()
         // A partial choice becomes history for the remaining digits (ignored after a full commit).
-        if (text != null) t9LeftContext?.let { t9LeftContext = it + text; nativeSetT9LeftContext(it + text) }
+        if (text != null) t9LeftContext?.let { setLeftContext(it + text) }
         val before = nativeGetInput().orEmpty()
         val caretKeys = nativePinyinEditSnapshot().getOrNull(1)?.toIntOrNull()
             ?.takeIf { it < before.length }?.let { codeKeysBefore(before, it) }
