@@ -11,7 +11,7 @@ libs=$(python3 -c "import json; print(':'.join(json.load(open('$work/paths.json'
 [ -z "${LIB:-}" ] || libs=$LIB:${libs#*:}
 tpl=$work/tpl; [ "${schema#double}" = "$schema" ] || tpl=$work/tpl4; tpl=${TPL:-$tpl}
 case $schema in
-  pinyin_14jian) near=$(python3 -I "$here/gen_merged.py" neighbors k14);;
+  pinyin_14jian|double_pinyin_flypy_14jian) near=$(python3 -I "$here/gen_merged.py" neighbors k14);;
   t9_pinyin) near=${NEAR:-$(python3 -I "$here/gen_merged.py" neighbors t9)};;
   *) near=${PREFIX:-}$(python3 -I "$here/sim.py" neighbors "$here/geom.json");;
 esac
