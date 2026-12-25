@@ -2161,7 +2161,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     bool poor = true;
     // And where they read better than this no wider pass is made at all.
     static const double wide_below = knob("CYIME_WIDE_BELOW", std::numeric_limits<double>::infinity());
-    bool widen = true;
+    // Nor are edits looked for (search_edits) where they read better than this.
+    static const double edits_below = knob("CYIME_EDITS_BELOW", std::numeric_limits<double>::infinity());
+    bool widen = true, edit = true;
     // A search through slips or edits is begun later too where the keys as typed make little sense: it has more to find
     // than the wider pass, and cut short it leaves what there was.
     const auto has_time = [&] { return poor ? T9SearchHasTime() : T9SearchMayGoOn(); };
@@ -2328,7 +2330,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // The letter layouts give the sentence model twice the share: the measure is the nine keys' and the 14 keys'.
           constexpr double kShare = 2.05;
           const double ahead = o.t9_sentence_weight_ > 0 ? best->ahead * kShare / o.t9_sentence_weight_ : best->ahead;
-          widen = (best->score + ahead) / static_cast<double>(best->code.size()) < wide_below;
+          const double as_typed = (best->score + ahead) / static_cast<double>(best->code.size());
+          widen = as_typed < wide_below;
+          edit = as_typed < edits_below;
         }
       }
       auto& finished = states[total];
@@ -2348,7 +2352,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (pass) search_partial = false;
     }
     if (!slips_searched && found_by_search && !search_failed) search_slips();
-    if (!search_failed) search_edits();
+    if (!search_failed && edit) search_edits();
     // The second pass cut short: what follows still reads the sentences of the first.
     if (found_by_search) search_failed = false;
   }
