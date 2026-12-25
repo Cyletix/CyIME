@@ -1672,6 +1672,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // The search through every tap (wide_slips) tries more corrected words at each span, and hands on more sentences.
   constexpr int kSearchedWordsPerSpan = 8;
   constexpr size_t kSearchedSlips = 8;
+  constexpr size_t kHalfwayLines = 4;
   // Well under ln 100, where the keyboard caps the cost and the point stops telling a slip from a key aimed at wrongly.
   bool correction_quota = !correction_edges.empty();
   // The graph the words of a search are read over (search_edits has one of its own).
@@ -1742,6 +1743,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const auto found = from_states.find(start.first);
     if (found == from_states.end()) continue;
     if (search && start.first > 0) {
+      // A line halfway through a swapped pair has paid for all of it and has only one word to show for it: weighed by
+      // itself, with places of its own.
+      vector<an<T9Line>> halfway;
+      if (!edits.empty()) {
+        const auto typed = std::stable_partition(found->second.begin(), found->second.end(),
+                                                 [](const an<T9Line>& line) { return !line->halfway; });
+        halfway.assign(typed, found->second.end());
+        found->second.erase(typed, found->second.end());
+        weigh_searched(halfway);
+        if (search_failed) return;
+        if (halfway.size() > kHalfwayLines) halfway.resize(kHalfwayLines);
+      }
       weigh_searched(found->second);
       if (search_failed) return;
       if (shorthand) {
@@ -1749,6 +1762,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         found->second.erase(std::remove_if(found->second.begin(), found->second.end(), [&](const an<T9Line>& line) {
           return ++kept[line->shorthand] > (line->shorthand ? width.lines : (width.lines + 1) / 2); }), found->second.end());
       } else if (found->second.size() > width.lines) found->second.resize(width.lines);
+      found->second.insert(found->second.end(), halfway.begin(), halfway.end());
     }
     for (const auto& end : start.second) {
       if (end.first <= start.first || static_cast<size_t>(end.first) > total || static_cast<size_t>(end.first) <= stable) continue;
@@ -1974,6 +1988,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             for (const auto& other : target)
               if (other->shorthand == by_initials) { ++same; worst = other.get(); }
             if (same >= beam && score + ahead < worst->score + worst->ahead) continue;
+          } else if (part == 2) {
+            // (kHalfwayLines: few come here, find_crossed took the best.)
           } else if (!correction_quota || search) {
             if (target.size() >= beam && score + ahead < target.back()->score + target.back()->ahead) {
               T9_WORK_COUNT(beam_rejected); continue;
@@ -2058,6 +2074,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                   return other->shorthand == by_initials; })) > beam)
               target.erase(std::next(std::find_if(target.rbegin(), target.rend(), [&](const auto& other) {
                 return other->shorthand == by_initials; })).base());
+          } else if (!edits.empty()) {
+            const bool halfway = line->halfway;
+            if (static_cast<size_t>(std::count_if(target.begin(), target.end(), [&](const auto& other) {
+                  return other->halfway == halfway; })) > beam)
+              target.erase(std::next(std::find_if(target.rbegin(), target.rend(), [&](const auto& other) {
+                return other->halfway == halfway; })).base());
           } else if (!correction_quota || search) {
             if (target.size() > beam) target.pop_back();
           } else {
@@ -2167,6 +2189,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       before.assign(total + 1, kNone);
       after.assign(total + 1, kNone);
       map<std::pair<size_t, size_t>, double> alone;
+      // The two words of a pair swapped across two syllables only go together: they are one way from the start of the first
+      // to the end of the second (the second alone would be a way that pays for nothing).
+      map<size_t, map<size_t, double>> ending, beginning;
       for (const auto& start : graph)
         for (const auto& end : start.second) {
           const auto from = static_cast<size_t>(start.first), to = static_cast<size_t>(end.first);
@@ -2175,12 +2200,18 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             return edge.first >= from && edge.second <= to;
           });
           double best = kNone;
+          const auto halfway = [&](map<size_t, double>& ways, size_t place, double value) {
+            const auto known = ways.emplace(place, value);
+            if (!known.second) known.first->second = std::max(known.first->second, value);
+          };
           for (const auto& entry : end.second) {
             if (entry->IsPredictiveMatch()) continue;
             double slip = 0;
             const auto edit = edits.empty() ? edits.end() : edits.find(entry.get());
             if (edit != edits.end()) {
-              if (edit->second.part != 3) slip = -paid_for_slips(1, edit->second.cost);
+              if (edit->second.part == 3) { halfway(beginning[from], to, word_alone(entry, from, to)); continue; }
+              slip = -paid_for_slips(1, edit->second.cost);
+              if (edit->second.part == 2) { halfway(ending[to], from, slip + word_alone(entry, from, to)); continue; }
             } else if (over_correction && !T9ReadsUncorrected(*reading, entry->code, 0, from, to)) {
               if (!slips) continue;
               const double cost = T9CorrectionCost(*reading, entry->code, from, to);
@@ -2192,6 +2223,15 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           }
           if (std::isfinite(best)) alone.emplace(std::make_pair(from, to), best);
         }
+      for (const auto& place : ending) {
+        const auto rest = beginning.find(place.first);
+        if (rest == beginning.end()) continue;
+        for (const auto& first : place.second)
+          for (const auto& second : rest->second) {
+            const auto way = alone.emplace(std::make_pair(first.first, second.first), first.second + second.second);
+            if (!way.second) way.first->second = std::max(way.first->second, first.second + second.second);
+          }
+      }
       before[0] = after[total] = 0;
       for (const auto& word : alone)
         before[word.first.second] = std::max(before[word.first.second], before[word.first.first] + word.second);
@@ -2202,6 +2242,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         detour[place] = after[0] - before[place] - after[place];
         if (!std::isfinite(detour[place])) detour[place] = std::numeric_limits<double>::infinity();
       }
+      for (const auto& place : ending)
+        if (const auto rest = beginning.find(place.first); rest != beginning.end())
+          for (const auto& first : place.second)
+            for (const auto& second : rest->second) {
+              const double way = after[0] - before[first.first] - first.second - second.second - after[second.first];
+              if (std::isfinite(way)) detour[place.first] = std::min(detour[place.first], way);
+            }
     };
     find_detours(graph, false);
     // Twice: first as narrow as conversation needs, then wider. In written text (news, manuals, law) the word model, which
@@ -2284,7 +2331,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // to a sentence. Every syllable may have any key more, thousands of words, so only those are read that lose least by
     // frequency alone, between the best way to them and the best way on (both through the taps).
     constexpr size_t kEditsWeighed = 400, kEditsRead = 30, kEditsPerSpan = 6;
-    static const size_t kCrossedPerSpan = static_cast<size_t>(knob("CYIME_CROSSED_SPAN", 32)),
+    static const size_t kCrossedPerSpan = static_cast<size_t>(knob("CYIME_CROSSED_SPAN", 8)),
+                        kCrossedLooked = static_cast<size_t>(knob("CYIME_CROSSED_LOOKED", 48)),
                         kCrossedPerPlace = static_cast<size_t>(knob("CYIME_CROSSED_PLACE", 6)),
                         kCrossedRead = static_cast<size_t>(knob("CYIME_CROSSED_READ", 24));
     static const bool crosses = knob("CYIME_CROSSED", 1) != 0;
@@ -2318,9 +2366,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       };
       // Two keys swapped across two syllables: the word that ends in the one and the word that begins with the other go
       // together, or one word reads both.
+      bool cut_short = false;
       const auto find_crossed = [&](vector<Edit>* found) {
-        if (!crosses || !has_time() ||
-            !T9CrossedGraph(input, syllables, dict->prism().get(), o.t9_pause_swap_cost_, &crossed)) return;
+        if (!crosses) return;
+        if (!has_time()) { cut_short = true; return; }
+        if (!T9CrossedGraph(input, syllables, dict->prism().get(), o.t9_pause_swap_cost_, &crossed)) return;
         vector<size_t> places;
         for (const auto& row : crossed.edges)
           if (row.first < total) places.push_back(row.first);
@@ -2331,18 +2381,23 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         vector<Pair> pairs;
         deque<Edit> whole;
         for (auto& start : words) {
-          map<int, DictEntryList> read;
-          T9Collect(read, start.second, kCrossedPerSpan);
+          if (!start.second) continue;
+          if (!has_time()) { cut_short = true; return; }
           const size_t from = start.first;
-          for (const auto& end : read) {
+          for (auto& end : *start.second) {
             const auto to = static_cast<size_t>(end.first);
             if (to > total) continue;
-            for (const auto& entry : end.second) {
+            // Most words are read as typed: looked at, not counted.
+            size_t kept = 0;
+            for (size_t looked = 0; looked < kCrossedLooked && kept < kCrossedPerSpan && !end.second.exhausted();
+                 ++looked, end.second.Next()) {
+              const auto entry = end.second.Peek();
               if (entry->IsPredictiveMatch()) continue;
               const int part = T9CrossedPart(crossed, entry->code, from, to);
               if (!part || (part != 3 && !std::isfinite(before[from])) || (part != 2 && !std::isfinite(after[to]))) continue;
-              const double value = word_alone(entry, from, to) + (part == 3 ? 0 : before[from] - paid) + (part == 2 ? 0 : after[to]);
               weighed_edits.push_back(entry);
+              const double value = word_alone(entry, from, to) + (part == 3 ? 0 : before[from] - paid) + (part == 2 ? 0 : after[to]);
+              ++kept;
               Edit edit{value, static_cast<int>(from), end.first, entry, part == 3 ? 0 : o.t9_pause_swap_cost_, part};
               if (part == 1) whole.push_back(edit);
               else (part == 2 ? ending[to] : beginning[from]).push_back(edit);
@@ -2402,7 +2457,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       found_edits.resize(left);
       keep(kEditsRead);
       find_crossed(&found_edits);
-      if (found_edits.empty()) return;
+      if (found_edits.empty()) { slips_partial = cut_short; return; }
       WordGraph words = graph;
       for (const auto& edit : found_edits) {
         words[edit.from][edit.to].push_back(edit.entry);
@@ -2426,7 +2481,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (finished.size() > known) correction_quota = true;
       // Their edges are in this query's graph only (below): made again with the next one, not taken from the cache
       // without them.
-      if (finished.size() > known) slips_partial = true;
+      if (finished.size() > known || cut_short) slips_partial = true;
     };
     // Once is enough for words typed by their initials (T9ShorthandSentences).
     for (int pass = 0; pass < (twice && !shorthand ? 2 : 1) && !search_failed; ++pass) {
