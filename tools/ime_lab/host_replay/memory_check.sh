@@ -40,7 +40,7 @@ if [ "$kind" = thread ]; then
 fi
 
 "$cache/dependencies/javac" -encoding UTF-8 -cp "$work/classes" -d "$work/classes" "$repo/tools/ime_lab/android_replay/RimeEngine.java" \
-  "$here/EveryCallProbe.java" "$here/RandomTypingProbe.java" "$here/UserSwitchProbe.java" 2> /dev/null
+  "$here/EveryCallProbe.java" "$here/RandomTypingProbe.java" "$here/UserSwitchProbe.java" "$here/MergedTouchProbe.java" 2> /dev/null
 ort=$(python3 -c "import json; print(json.load(open('$work/paths.json'))['onnxruntime'])")
 unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
 probe() {  # 日志名 说明 程序 参数……
@@ -57,5 +57,12 @@ for seed in 1 2; do
   [ $bad = 0 ] || tail -c 600 "$user/every-call-trace.txt" 2>/dev/null || true
 done
 fresh; probe typing "打字、选词、停一下" RandomTypingProbe "$library" "$user" 7 $((2500 * times)) t9_pinyin pinyin_14jian rime_ice
+# 停一下按落点找按偏、漏键、打反：随机的字母很少走得到，用 swap_check.py 的句子。慢机器上放宽时限，让它找完。
+python3 "$repo/tools/ime_lab/swap_check.py" --cases "$work"
+for schema in t9_pinyin pinyin_14jian rime_ice; do
+  near=-; [ $schema = pinyin_14jian ] && near=$(python3 -I "$repo/tools/ime_lab/touch_sim/gen_merged.py" neighbors k14)
+  [ $schema = rime_ice ] && near=$(python3 -I "$repo/tools/ime_lab/touch_sim/sim.py" neighbors "$repo/tools/ime_lab/touch_sim/geom.json")
+  fresh; CYIME_SEARCH_MS=6000 probe swap-$schema "两个键打反，$schema" MergedTouchProbe "$library" "$user" "$work/swap-$schema.tsv" "$work/swap-$schema.out" $schema "$near" touch
+done
 fresh; probe switches "方案里的开关几个线程一起改" UserSwitchProbe "$library" "$user"
 exit $bad

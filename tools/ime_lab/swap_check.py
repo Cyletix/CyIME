@@ -64,6 +64,10 @@ def cases(layout: str, schema: str) -> list[list[str]]:
 def main() -> int:
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
+    if sys.argv[1] == "--cases":  # 只写用例，给 memory_check.sh 用
+        for layout, schema in LAYOUTS.items():
+            Path(sys.argv[2], f"swap-{schema}.tsv").write_text("".join("\t".join(r) + "\n" for r in cases(layout, schema)), encoding="utf-8")
+        return 0
     work, bad, count = Path(sys.argv[1]).resolve(), 0, 0
     libraries = ":".join(json.loads((work / "paths.json").read_text(encoding="utf-8")).values())
     env = dict(os.environ, LC_ALL="C.UTF-8", LD_LIBRARY_PATH=libraries)
