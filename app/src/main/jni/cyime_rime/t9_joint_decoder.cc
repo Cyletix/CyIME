@@ -2,6 +2,7 @@
 // scored by the word n-gram model (or dictionary weight + grammar without it). Formerly
 // cmake/T9JointDecoder.inc, compiled inside Rime's script translator.
 #include "t9_joint_decoder.h"
+#include "rest_of_keys.h"
 
 #include <algorithm>
 #include <iterator>
@@ -443,6 +444,7 @@ struct T9JointFrame {
   map<size_t, vector<an<T9Line>>> states;
   // Learned user-dictionary words from the first key on, by end (t9/ngram_user_input_weight).
   map<int, DictEntryList> learned_whole;
+  cyime::WordSpans spans;  // of every word, those `merged` no longer holds too (rest_of_keys.h)
 };
 struct T9JointCache {
   T9DecodeCache<vector<T9Path>> results;
@@ -2002,6 +2004,17 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   }
   };
   extend(graph, states, false, 0);
+  cyime::WordSpans spans;
+  // (Not from the wider taps of a pause: the note of the keys as typed stands, and the order the user is looking at.)
+  if (!shorthand && !slip_sentences && !making_pieces && !wide_slips && cyime::RestOfKeysNotes::Shared().wanted()) {
+    cyime::AddWordSpans(graph, &spans);
+    // Words the frame before had and this one no longer builds: only those that end where nothing changed.
+    if (previous)
+      for (const auto& start : previous->spans)
+        for (const auto& end : start.second)
+          if (static_cast<size_t>(end.first) <= stable) spans[start.first].emplace(end.first, end.second);
+    cyime::RestOfKeysNotes::Shared().Put(input, cyime::RestOfKeys(spans, total));
+  }
   if (cache && !searching) {
     // Keep the search frontier, not every dictionary bucket behind it. The
     // lattice already owns the winning prefixes. If future pruning moves the
@@ -2052,7 +2065,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         cache->frame_bytes -= cache->frames.front().bytes; cache->frames.pop_front();
       }
       cache->frames.push_back({syllables.edges, total, bytes, std::move(frontier),
-          std::move(system_reach), std::move(user_reach), std::move(omitted_end), states, learned_whole});
+          std::move(system_reach), std::move(user_reach), std::move(omitted_end), states, learned_whole, std::move(spans)});
       cache->frame_bytes += bytes;
     }
   }
