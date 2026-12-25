@@ -1774,7 +1774,10 @@ class CandidatePolicy : public Filter {
     const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
     const auto& parts = engine_->context()->composition();
     // The look-ups of slips read the whole input, not what is left of it after a pick, and nothing but letters.
-    const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input);
+    // Nor for a key that came meanwhile: they take about 100 ms on a computer with 14 keys (2026-12-25), and stop for nothing
+    // once begun.
+    const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input) &&
+                      !rime::T9KeyWaitsForRefinement();
     auto* edits = !explicit_aux && idle && !numeric && !engine_->context()->get_property("cyime_neighbors").empty() ?
         Edits() : nullptr;
     const auto& comp = engine_->context()->composition();
@@ -2517,7 +2520,11 @@ bool StoreHidden(const std::set<std::string>& next) {
 }
 }
 
+namespace { bool omission_gave_way = false; }
+bool TakeRefineOmissionGaveWay() { return std::exchange(omission_gave_way, false); }
+
 bool RefineOmission(rime::Context* context) {
+  omission_gave_way = false;
   // After a pick in letters the rest of the input has its sentences made and weighed like an input of its own
   // (behind the words picked, text_before.h). The look-ups of slips stay with an input nothing was picked from.
   const size_t rest = context ? RestStart(context->composition()) : kNoRest;
@@ -2579,6 +2586,11 @@ bool RefineOmission(rime::Context* context) {
   auto menu = context->composition().back().menu;
   if (!menu) return false;
   menu->Prepare(5);
+  if (sentences && rime::T9RefinementGaveWay()) {
+    omission_gave_way = true;
+    context->composition().back() = original;
+    return false;
+  }
   // Late filters (e.g. simplified/traditional conversion) run after CandidatePolicy.
   // Keep the menu the user saw if the refresh failed to add anything or displaced a protected choice.
   bool keep = omission_inserted;

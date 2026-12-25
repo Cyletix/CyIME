@@ -11,6 +11,8 @@ import kotlinx.coroutines.withContext
 internal class ExpandedCandidateLoader(
     private val scope: CoroutineScope,
     private val worker: CoroutineDispatcher,
+    /** 开始读之前叫一声：正在整理的放宽那遍不走按键队列看不见有人在等，见 RimeEngine.noteListWaiting。 */
+    private val onWaiting: () -> Unit = {},
     private val readBatch: (revision: Long, offset: Int, count: Int) -> List<RimeCandidate>?,
 ) {
     private var request = 0L
@@ -41,6 +43,7 @@ internal class ExpandedCandidateLoader(
         cancel()
         if (revision == 0L) return
         val id = request
+        onWaiting()
         job = scope.launch {
             val candidates = ArrayList(initial)
             var published = candidates.size

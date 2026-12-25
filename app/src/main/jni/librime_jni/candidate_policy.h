@@ -6,6 +6,9 @@ namespace rime { class Context; }
 
 namespace cyime {
 bool RefineOmission(rime::Context* context);
+// The last RefineOmission stopped half way for a key and left the menu as it was: it is worth doing again. Asked once: the next
+// pause may be of a scheme that has no such look-up.
+bool TakeRefineOmissionGaveWay();
 // After a pause: which of the words that read all the keys fits what is typed before them (t9/word_choice_weight).
 // True when another word leads the menu now.
 bool RefineWordChoice(rime::Context* context);
