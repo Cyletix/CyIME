@@ -1,63 +1,147 @@
 {
- "half": "final",
- "every": 5,
- "shards": 4,
- "list": 12,
- "schemas": "rime_ice,pinyin_14jian,double_pinyin_flypy,double_pinyin_flypy_14jian",
+ "half": "tune",
+ "every": 9,
+ "shards": 7,
+ "list": 8,
+ "touch": [
+  {
+   "schema": "pinyin_14jian",
+   "mode": "drop",
+   "from": 5
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "extra",
+   "from": 5
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "swap",
+   "from": 5
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "slip",
+   "from": 5
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "wrong",
+   "from": 5
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "clean",
+   "from": 5
+  },
+  {
+   "schema": "pinyin_14jian",
+   "mode": "clean",
+   "from": 2
+  }
+ ],
  "runs": [
   {
-   "tag": "off0",
-   "ref": "18b1c6b6a9fbc0dcdd8937bc1d6afb4a7831d920",
+   "tag": "off",
+   "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
+   "env": {
+    "CYIME_ADDBACK": "0"
+   },
+   "set": {
+    "pinyin_14jian": {
+     "translator/cyime_pause_edit_cost": "0",
+     "t9/pause_edit_doubt": "0.0",
+     "t9/pause_edit_reads": "-15.0"
+    }
    }
   },
   {
-   "tag": "off1",
+   "tag": "c36d2",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
+   "env": {
+    "CYIME_ADDBACK": "1"
+   },
+   "set": {
+    "pinyin_14jian": {
+     "translator/cyime_pause_edit_cost": "3.6",
+     "t9/pause_edit_doubt": "2.0",
+     "t9/pause_edit_reads": "-15.0"
+    }
    }
   },
   {
-   "tag": "on1",
+   "tag": "c46d2",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
+   "env": {
+    "CYIME_ADDBACK": "1"
    },
-   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing"
+   "set": {
+    "pinyin_14jian": {
+     "translator/cyime_pause_edit_cost": "4.6",
+     "t9/pause_edit_doubt": "2.0",
+     "t9/pause_edit_reads": "-15.0"
+    }
+   }
   },
   {
-   "tag": "all1",
+   "tag": "c56d2",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
+   "env": {
+    "CYIME_ADDBACK": "1"
    },
-   "fuzzy": "z_zh,c_ch,s_sh,n_l,f_h,r_l,an_ang,en_eng,in_ing,ian_iang,uan_uang"
+   "set": {
+    "pinyin_14jian": {
+     "translator/cyime_pause_edit_cost": "5.6",
+     "t9/pause_edit_doubt": "2.0",
+     "t9/pause_edit_reads": "-15.0"
+    }
+   }
   },
   {
-   "tag": "south1",
+   "tag": "c46d3",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
-   "java": {
-    "refine.k14double": "true"
+   "env": {
+    "CYIME_ADDBACK": "1"
    },
-   "fuzzy": "z_zh,c_ch,s_sh,en_eng,in_ing",
-   "accent": "south"
+   "set": {
+    "pinyin_14jian": {
+     "translator/cyime_pause_edit_cost": "4.6",
+     "t9/pause_edit_doubt": "3.0",
+     "t9/pause_edit_reads": "-15.0"
+    }
+   }
+  },
+  {
+   "tag": "c36d4",
+   "ref": "HEAD",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   },
+   "env": {
+    "CYIME_ADDBACK": "1"
+   },
+   "set": {
+    "pinyin_14jian": {
+     "translator/cyime_pause_edit_cost": "3.6",
+     "t9/pause_edit_doubt": "4.0",
+     "t9/pause_edit_reads": "-15.0"
+    }
+   }
   }
  ]
 }
