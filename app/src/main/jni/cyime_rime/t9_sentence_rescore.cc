@@ -1,6 +1,7 @@
 #include "rest_of_keys.h"
 #include "t9_sentence_rescore.h"
 
+#include "t9_crossed_swap.h"
 #include "t9_joint_decoder.h"
 #include "fuzzy_rank.h"
 #include "number_before.h"
@@ -107,7 +108,8 @@ SlipReading ReadSlips(const SyllableGraph& graph, const Code& code, size_t start
         SlipReading value = at.second;
         if (edge.is_correction) {
           value.cost += edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost : 4.605170185988091;
-          ++value.slips;
+          // Two keys swapped across two syllables are one slip, in the first of the two (t9_crossed_swap.h).
+          if (T9HalfOf(edge) != Half::kBegins) ++value.slips;
         }
         auto& known = next[to.first];
         if (value.cost < known.cost || (value.cost == known.cost && value.slips < known.slips)) known = value;
@@ -1328,7 +1330,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       for (const auto& sentence : *fixes) add(sentence);
       std::stable_sort(readings.begin(), readings.end(),
                        [](const Reading& a, const Reading& b) { return a.score > b.score; });
-      const double lead_score = weigh(lead, lead_engine);
+      // Where no sentence reads the letters as typed the one that leads is a correction itself, which nothing above scored:
+      // it is weighed like the others here (2026-12-26; before, the readings were not looked at, just where a slip or a swap
+      // was plain: hbdusrgv kept 印度算贵, though 还不算贵 had been found).
+      const double lead_score = weigh(lead, std::isfinite(lead_engine) || !corrected(lead) ? lead_engine : total(*lead));
       // The sentence model hardly ever makes up for a best reading further behind than this (typed right, most are).
       constexpr double kOutOfReach = 10.0;
       if (!readings.empty() && std::isfinite(lead_score) && readings.front().score > lead_score - kOutOfReach &&

@@ -163,6 +163,8 @@ translator:
   # 落点只在停一下、八下以上时用：打字途中用，认错键的常用词会往后退。
   cyime_touch_on_pause_only: true
   cyime_pause_edit_cost: 6.6
+  # 两个键打反单独定价（2026-12-26）：漏掉的键可能是任何一个，打反每处只有一种，便宜一些也不误伤。跨在两个字中间的也认。
+  cyime_pause_swap_cost: 3.0
   cyime_merged_key_neighbors: "Q:EA;E:QTD;T:EUG;U:TOJ;O:Ul;A:DQ;D:AGE;G:DJT;J:GlU;l:JO;Z:C;C:ZB;B:Cm;m:B"
   spelling_hints: 8
   always_show_comments: true
