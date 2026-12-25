@@ -25,6 +25,9 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#if defined(__ANDROID__) || defined(__GLIBC__)
+#include <malloc.h>
+#endif
 #include <system_error>
 #include <thread>
 #include <unordered_map>
@@ -862,16 +865,19 @@ struct SecondHolder {
   }
   // Without waiting for a read under way: it ends on its own and is thrown away. Until then `loading` keeps a new one
   // from starting beside it.
-  void Release(std::chrono::seconds rest = std::chrono::seconds(0)) {
+  // Whether there was a model in memory.
+  bool Release(std::chrono::seconds rest = std::chrono::seconds(0)) {
     std::lock_guard<std::mutex> lock(mutex);
     rests_until = std::chrono::steady_clock::now() + rest;
     ++generation;
     if (loader.joinable()) loader.detach();
+    const bool had = model != nullptr;
     model.reset();
     file.clear();
     failed.clear();
     file_stamp.clear();
     failed_stamp.clear();
+    return had;
   }
 };
 
@@ -1117,7 +1123,16 @@ void T9SetRefiningSentences(bool active) {
   std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
   if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
 }
-void T9RestSecondModel() { Second().Release(std::chrono::minutes(3)); }
+void T9RestSecondModel() {
+  if (!Second().Release(std::chrono::minutes(3))) return;
+  // The allocator keeps freed memory for the next one who asks: without this the process stays as large as before (glibc,
+  // 2026-12-25: 139 MB before and after).
+#if defined(__ANDROID__) && __ANDROID_API__ >= 28
+  mallopt(M_PURGE, 0);
+#elif defined(__GLIBC__)
+  malloc_trim(0);
+#endif
+}
 void T9ReleaseSentenceScorer() {
   Second().Release();
   scorer.reset();
