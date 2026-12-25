@@ -471,4 +471,21 @@ class SpellingPatchesTest {
         assertTrue(nine.contains("\ncyime_edit_schema: cyime_digit_edit\n"))
         assertTrue(nine.contains("    - cyime_digit_edit\n    - cyime_digit_tap\n"))
     }
+
+    /** 分类词库那一段和拼写这一段同在一个文件里：各写各的不能把对方挤来挤去，否则每次冷启动都互相重写一遍、快路走不上。 */
+    @Test fun blocksOfTwoWritersStayWhereTheyAre() {
+        val rules = listOf("\"translator/enable_correction\": true")
+        val pack = "user_cyime_cells_26f4c5df42679b62"
+        for (user in listOf("", "patch:\n  \"menu/page_size\": 7\n", "patch:\r\n  \"menu/page_size\": 7\r\n")) {
+            var text = CellDictionaryRime.patch(SpellingPatches.patch(user, rules)!!, pack)
+            repeat(3) {
+                assertEquals(text, SpellingPatches.patch(text, rules))
+                assertEquals(text, CellDictionaryRime.patch(text, pack))
+            }
+            // 开关变了：只换自己那一段，词库那段原样；关掉以后只剩词库那段。
+            val changed = SpellingPatches.patch(text, listOf("\"translator/enable_correction\": false"))!!
+            assertEquals(text.replace("enable_correction\": true", "enable_correction\": false"), changed)
+            assertEquals(CellDictionaryRime.patch(user, pack), SpellingPatches.patch(changed, emptyList()))
+        }
+    }
 }
