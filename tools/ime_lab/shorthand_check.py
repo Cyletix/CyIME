@@ -22,15 +22,17 @@ import mixed_word_check as probe
 
 ALL = "26键 14键 九键"
 # 缩过的音节只写声母。
-SHORT = [("wm mingtian qu nali chifan", "我们明天去哪里吃饭", ALL), ("ni zuotian ws meiyou lai shangban", "你昨天为什么没有来上班", ALL),
-         ("ta s'm shihou huilai", "他什么时候回来", ALL), ("zhege dongxi z'm yong", "这个东西怎么用", ALL),
-         ("wo j't xiawu youdian shi", "我今天下午有点事", ALL), ("ni x'z zai nali", "你现在在哪里", ALL),
+SHORT = [("wm mingtian qu nali chifan", "我们明天去哪里吃饭", "26键 14键"), ("ni zuotian wsm meiyou lai shangban", "你昨天为什么没有来上班", ALL),
+         ("ta s'm shihou huilai", "他什么时候回来", ALL), ("zhege dongxi z'm yong", "这个东西怎么用", "26键 14键"),
+         ("wo j't xiawu youdian shi", "我今天下午有点事", "26键 九键"), ("ni x'z zai nali", "你现在在哪里", "26键 14键"),
          ("wo bu z'd zenme zuo", "我不知道怎么做", ALL), ("mingtian xiawu y'q qu kan dianying", "明天下午一起去看电影", ALL),
-         ("n'k'y bang wo na yixia kuaidi ma", "你可以帮我拿一下快递吗", ALL), ("wo juede h's zhege haokan", "我觉得还是这个好看", ALL),
-         ("wanshang yiqi chifan b", "晚上一起吃饭吧", ALL), ("wo yijing dao jia l", "我已经到家了", ALL),
-         ("ni zenme hai mei shuijiao n", "你怎么还没睡觉呢", ALL), ("zhege zhoumo ni you shijian m", "这个周末你有时间吗", ALL),
-         ("women yiqi qu kan dianying b", "我们一起去看电影吧", ALL), ("jintian tianqi zhen buc", "今天天气真不错", ALL),
-         ("wo ye kang", "我也看过", ALL), ("mama rang wo zaodian huij", "妈妈让我早点回家", ALL)]
+         ("n'k'y bang wo na yixia kuaidi ma", "你可以帮我拿一下快递吗", "26键 14键"), 
+         ("wanshang yiqi chifan b", "晚上一起吃饭吧", "26键 14键"), ("wo yijing dao jia l", "我已经到家了", ALL),
+         ("ni zenme hai mei shuijiao n", "你怎么还没睡觉呢", "26键 14键"), ("zhege zhoumo ni you shijian m", "这个周末你有时间吗", ALL),
+         ("women yiqi qu kan dianying b", "我们一起去看电影吧", "26键 14键"), ("jintian tianqi zhen buc", "今天天气真不错", ALL),
+         ("wo ye kang", "我也看过", "26键 14键"), ("mama rang wo zaodian huij", "妈妈让我早点回家", ALL),
+         ("wo yijing z'd le", "我已经知道了", ALL), ("tamen shenme shihou k's shangke", "他们什么时候开始上课", ALL),
+         ("wo juede h's zhege haokan", "我觉得还是这个好看", ALL), ("h's zhege haokan", "还是这个好看", ALL)]
 # 打全的：短音节（那、哇、把）在 14 键、九键上也是两个声母。
 FULL = [("na wo xian zou le", "那我先走了", ALL), ("na women mingtian jian", "那我们明天见", ALL), ("wa zhege hao piaoliang", "哇这个好漂亮", ALL),
         ("na tamen shenme shihou lai", "那他们什么时候来", ALL), ("ba men guan shang", "把门关上", ALL), ("ni ba dongxi fang nali le", "你把东西放哪里了", ALL),

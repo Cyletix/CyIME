@@ -1066,15 +1066,31 @@ bool T9SentenceModelLoaded(const std::string& model) {
 #endif
 }
 
-namespace { bool wanted = false; }
-void T9WantRefinement() { wanted = true; }
+namespace {
+bool wanted = false, only_wanted = false;  // the refinement under way was asked for by T9WantRefinement alone
+std::string wanted_for, refined_for;
+int whole_pause = 0;
+}
+void T9WantRefinement(const std::string& keys) {
+  // Once for the same keys: the menu made again after that pause does not ask for another.
+  wanted = keys != refined_for;
+  if (wanted) refined_for.clear();
+  wanted_for = keys;
+}
 int T9SentenceRefinementState() { return wanted ? 2 : !requested || !scorer ? 0 : scorer->State(); }
 void T9CancelSentenceScores() { requested = wanted = false; if (scorer) scorer->Cancel(); }
 static void T9CancelWanted() { wanted = false; }
-bool T9RefiningSentences() { return refining; }
+bool T9RefiningSentences() { return refining && (!only_wanted || whole_pause); }
+bool T9InPause() { return refining; }
+bool T9KeyCame() { return refining && KeyWaits(); }
+T9WholePause::T9WholePause() { ++whole_pause; }
+T9WholePause::~T9WholePause() { --whole_pause; }
 void T9SetRefiningSentences(bool active) {
   refining = active;
   if (active) {
+    only_wanted = wanted;
+    if (wanted) refined_for = wanted_for;
+    wanted = false;
     keys_before = keys_waiting.load(std::memory_order_relaxed);
     commits_before = commits_waiting.load(std::memory_order_relaxed);
     awaited = awaited_next;
