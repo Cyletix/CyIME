@@ -200,6 +200,10 @@ translator:
   # 第一二排上下相邻（第三排和第二排错开，不算）。「邻键纠错」关着时 App 设 _cyime_merged_neighbor_off，不纠。
   enable_correction: true
   cyime_neighbor_correction: true
+  # 一个词最多纠两处；每个位置只留最像的 24 个纠过的词头（2026-12-25）。14 键几乎每个音节都有几种纠法，长句里按错一个键以后，
+  # 每键一半时间花在把它们全走一遍：云端 240 句按偏的，每键 95% 55 → 29 毫秒、最慢 145 → 79，首选逐句不变。
+  cyime_max_word_corrections: 2
+  cyime_corrected_prefixes: 24
   cyime_merged_key_neighbors: "Q:EA;E:QTD;T:EUG;U:TOJ;O:Ul;A:DQ;D:AGE;G:DJT;J:GlU;l:JO;Z:C;C:ZB;B:Cm;m:B"
   # 两个键打反（2026-12-14「纠错没有百度好」）：和 26 键一样打字途中当场纠，句中任何位置都查（不只词首）。
   # 以前 14 键只在停顿后、同一个音节里查打反，句子里打反几乎救不回来。打错字评测（typo-correction-1214，
