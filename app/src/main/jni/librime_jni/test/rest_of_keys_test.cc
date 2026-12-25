@@ -49,7 +49,7 @@ int main() {
 
   auto& notes = cyime::RestOfKeysNotes::Shared();
   CHECK(!notes.wanted());
-  notes.Open(true);
+  notes.Open(true, "t9_pinyin");
   CHECK(notes.wanted() && !notes.Find("926"));
   notes.Put("926", {1.0});
   notes.Put("926", {2.0});
@@ -57,8 +57,24 @@ int main() {
   for (int i = 0; i < 200; ++i) notes.Put(std::to_string(1000 + i), {0.0});
   CHECK(!notes.Find("926") && notes.Find("1199") && !notes.Find("1000"));
 
-  notes.Open(false);  // another scheme: nothing of the last one stays
-  CHECK(!notes.wanted() && !notes.Find("1199"));
+  // A short-lived session of another scheme beside the keyboard's (the word lookup page): the keyboard's notes stay
+  // wanted and kept, also after it is let go.
+  notes.Open(false, "rime_ice");
+  CHECK(notes.wanted() && notes.Find("1199"));
+  notes.Close(false);
+  CHECK(notes.wanted() && notes.Find("1199"));
+  // One of the same scheme beside it: the notes stay (the same keys spell the same words); let go, still wanted.
+  notes.Open(true, "t9_pinyin");
+  CHECK(notes.wanted() && notes.Find("1199"));
+  notes.Close(true);
+  CHECK(notes.wanted());
+  // The keyboard's let go, and one of other keys reads them: nothing of the last one stays.
+  notes.Close(true);
+  CHECK(!notes.wanted());
+  notes.Open(true, "t9_other");
+  CHECK(notes.wanted() && !notes.Find("1199"));
+  notes.Close(true);
+  CHECK(!notes.wanted());
 
   if (!failures) std::printf("ok\n");
   return failures ? 1 : 0;

@@ -68,9 +68,17 @@ inline double PieceScore(double weight, size_t characters, double rest) {
 class RestOfKeysNotes {
  public:
   static RestOfKeysNotes& Shared() { static RestOfKeysNotes notes; return notes; }
-  // A scheme is opened: whether its candidate policy reads the notes (t9/pieces_by_rest), and nothing of the last one's.
-  void Open(bool wanted) { wanted_ = wanted; notes_.clear(); }
-  bool wanted() const { return wanted_; }
+  // A candidate policy is made (Open) or let go (Close), with whether it reads the notes (t9/pieces_by_rest). Short-lived
+  // sessions (the word lookup page, sentence edits, glide previews) make their own beside the keyboard's: a count, so
+  // one of another scheme no longer switches the notes off for the keyboard until it is rebuilt, and the notes are
+  // cleared only when a scheme of other keys starts to read them (the same keys spell the same words in it).
+  void Open(bool wanted, const std::string& schema) {
+    if (!wanted) return;
+    ++wanted_;
+    if (schema != schema_) { notes_.clear(); schema_ = schema; }
+  }
+  void Close(bool wanted) { if (wanted && wanted_ > 0) --wanted_; }
+  bool wanted() const { return wanted_ > 0; }
   void Put(const std::string& keys, std::vector<double> rest) {
     for (auto it = notes_.begin(); it != notes_.end(); ++it)
       if (it->first == keys) { notes_.erase(it); break; }
@@ -83,7 +91,8 @@ class RestOfKeysNotes {
   }
 
  private:
-  bool wanted_ = false;
+  int wanted_ = 0;
+  std::string schema_;
   std::deque<std::pair<std::string, std::vector<double>>> notes_;
 };
 
