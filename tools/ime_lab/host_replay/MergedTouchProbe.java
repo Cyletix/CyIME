@@ -45,6 +45,17 @@ public final class MergedTouchProbe {
     boolean idle = e.nativeGetSchemaString(schema, "cyime_edit_schema") != null
         || e.nativeGetSchemaString(schema, "cyime_omission_schema") != null;
     long keyMs = Long.getLong("key.ms", 0);
+    // -Drail.keys=KEYS.tsv (public_eval/keys.py: id, text, pinyin): after the pause the reading of the first syllable is chosen
+    // on the nine-key rail and the pause taken again; the candidates and column 7 are those then. -Drail.moved=true: the touch
+    // points of the keys left move with them.
+    java.util.Map<String, String> first = null;
+    if (!System.getProperty("rail.keys", "").isEmpty()) {
+      first = new java.util.HashMap<>();
+      for (String line : Files.readAllLines(new File(System.getProperty("rail.keys")).toPath(), StandardCharsets.UTF_8)) {
+        String[] f = line.split("\t", -1);
+        first.put(f[0], f[2].split("'")[0]);
+      }
+    }
     List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
     try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
       for (String line : lines) {
@@ -73,6 +84,27 @@ public final class MergedTouchProbe {
         if (state == 2) e.nativeRefineT9Sentences();
         if (idle && state != 1) e.nativeRefineOmission();
         long waited = (System.nanoTime() - w0) / 1000;
+        if (first != null) {
+          String reading = first.get(f[0]);
+          int used = reading == null ? 0 : reading.length();
+          // Only where its keys were hit: the rail offers the readings of the keys typed.
+          if (used == 0 || used > f[1].length() || !f[1].substring(0, used).equals(f[4].substring(0, used))) continue;
+          e.nativeT9SelectPinyinDirect(reading, used);
+          e.nativeT9FlushRimeInput();
+          if (touch) {
+            String now = e.nativeGetInput(), left = f[1].substring(used);
+            if (!now.endsWith(left)) throw new Exception("input " + now);
+            // As TouchTrail.rebase: no points for the letters chosen, the keys left keep theirs.
+            e.nativeSetTouchCosts(!Boolean.getBoolean("rail.moved") ? "" : "?;".repeat(now.length() - left.length())
+                + String.join(";", java.util.Arrays.copyOfRange(entries, used, entries.length)));
+          }
+          w0 = System.nanoTime();
+          state = e.nativeT9RefinementState();
+          while (state == 1 && (System.nanoTime() - w0) / 1_000_000 < 3000) { Thread.sleep(2); state = e.nativeT9RefinementState(); }
+          if (state == 2) e.nativeRefineT9Sentences();
+          e.nativeRefineWords();
+          waited = (System.nanoTime() - w0) / 1000;
+        }
         String[][] rows = e.nativeInspectCandidates(100);
         StringBuilder top = new StringBuilder();
         for (int i = 0; i < Math.min(10, rows.length); ++i) { if (i > 0) top.append('|'); top.append(rows[i][0].replace('\t', ' ').replace('|', '/')); }
