@@ -39,6 +39,7 @@ object EnglishWordMemory {
             val lines = if (file.exists()) file.readLines() else emptyList()
             if (lines.lastOrNull() == text) return
             if (lines.size >= MAX_WORDS * 2) write(file, compact(lines + text)) else file.appendText("$text\n")
+            readBack = null
         }
     }
 
@@ -71,6 +72,7 @@ object EnglishWordMemory {
                 lines.size >= MAX_WORDS * 2 -> write(file, compact(lines + token))
                 else -> file.appendText("$token\n")
             }
+            readBack = null
         }
     }
 
@@ -147,9 +149,62 @@ object EnglishWordMemory {
             val kept = lines.filterNot { it.trim().equals(text, ignoreCase = true) }
             if (kept.size == lines.size) return false
             write(file, compact(kept))
+            readBack = null
             true
         }.getOrDefault(false)
     }
+
+    /**
+     * 读回的记住的词：读时的文件标识（路径:大小:修改时间）、全部词（新的在后）、去重后新的在前并按小写首字母分组。
+     * 英文直接输入每键都查，去重、分组只在读文件时做一次。12-18 红米 trace：以前每键 stat 文件、扫一遍全部、建一个 HashSet，
+     * 再切一次 IO 线程，约 0.96 ms；现在约 0.16 ms。
+     */
+    private class ReadBack(val dir: String, val key: String, val words: List<String>, val recent: Map<Char, List<String>>) {
+        @Volatile var checkedAt = System.nanoTime()
+    }
+
+    @Volatile private var readBack: ReadBack? = null
+
+    /**
+     * 文件标识（大小、修改时间）最多隔这么久查一次：12-18 红米 trace，每键 stat 文件（连同 filesDir）在小核上约 0.2 ms。这里自己写文件时
+     * 立刻作废；备份恢复、撤销删除这些别处改的，最多晚这么久读到。
+     */
+    private const val RECHECK_NANOS = 1_000_000_000L
+
+    private fun readBack(rimeDir: File): ReadBack {
+        readBack?.takeIf { it.dir == rimeDir.path && System.nanoTime() - it.checkedAt < RECHECK_NANOS }?.let { return it }
+        // 重读和写文件（remember、forget 都 @Synchronized）互斥：读到一半文件被改，不会把旧内容存回去。
+        synchronized(this) {
+            val cached = readBack?.takeIf { it.dir == rimeDir.path }
+            val now = System.nanoTime()
+            val file = File(rimeDir, FILE_NAME)
+            val key = "${file.length()}:${file.lastModified()}"
+            if (cached != null && cached.key == key) return cached.also { it.checkedAt = now }
+            val words = runCatching { file.readLines().map { it.trim() }.filter { STORED.matches(it) } }.getOrDefault(emptyList())
+            return ReadBack(rimeDir.path, key, words, words.asReversed().distinct().groupBy { it[0].lowercaseChar() }).also { readBack = it }
+        }
+    }
+
+    fun words(rimeDir: File): List<String> = readBack(rimeDir).words
+
+    /**
+     * 英文直接输入读回（同 lua/cyime_en_memory.lua 的英文单词方案）：和 [typed] 相同的词，以及以它开头的词（最近打过的优先，
+     * 最多 [MAX_PREFIX] 个）。只打小写时不分大小写；打了大写时大小写也要对上（KFC 不带出记住的 kfc）。
+     */
+    fun lookup(rimeDir: File, typed: String): Pair<String?, List<String>> {
+        if (!WORD.matches(typed)) return null to emptyList()
+        val upper = typed.any { it.isUpperCase() }
+        var exact: String? = null
+        val prefixes = ArrayList<String>(MAX_PREFIX)
+        for (word in readBack(rimeDir).recent[typed[0].lowercaseChar()].orEmpty()) {
+            if (word.length == typed.length && word.equals(typed, ignoreCase = !upper)) { if (exact == null) exact = word }
+            else if (prefixes.size < MAX_PREFIX && word.length > typed.length && word.startsWith(typed, ignoreCase = !upper)) prefixes += word
+            if (exact != null && prefixes.size >= MAX_PREFIX) break
+        }
+        return exact to prefixes
+    }
+
+    private const val MAX_PREFIX = 2
 
     /** Latest spelling of each word last, at most [MAX_WORDS]. */
     internal fun compact(lines: List<String>): List<String> =

@@ -70,6 +70,8 @@
         "typing_stats": {"keyMs": 0.1, "memoryMb": 0, "estimated": true},
         "digit_phrase_candidates": {"keyMs": 0.0, "memoryMb": 0, "estimated": true},
         "background_motion": {"keyMs": 0.5, "memoryMb": 1, "estimated": true, "idleCpuSecPerMin": 23.9, "idleRenderShare": 0.4},
+        "english_typo_correction": {"keyMs": 0.08, "keyP95Ms": 0.04, "memoryMb": 0, "basis": "engine"},
+        "english_auto_correct": {"keyMs": 0.0, "keyP95Ms": 0.0, "memoryMb": 0, "basis": "engine"},
         "t9_fuzzy_z_zh": {"keyMs": 0.05, "keyP95Ms": 0.50, "baselineKeyMs": 39.0, "basis": "engine"},
         "t9_fuzzy_c_ch": {"keyMs": 0.05, "keyP95Ms": 0.50, "baselineKeyMs": 39.0, "basis": "engine"},
         "t9_fuzzy_s_sh": {"keyMs": 0.05, "keyP95Ms": 0.50, "baselineKeyMs": 39.0, "basis": "engine"},

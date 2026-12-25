@@ -98,6 +98,18 @@ word and word-pair frequencies derived (counts only, no text) by tools/glide_lab
 Changes: only word and word-pair counts were kept and turned into scores; no sentence text is included.
 
 ================================================================================
+English correction word list
+================================================================================
+
+english_lexicon.bin is a word list with frequencies, capitalization and offensive-word marks built by
+tools/english_lexicon/build_english_lexicon.py. Its main source is the AOSP LatinIME en_US word list
+(dictionaries/en_US_wordlist.combined), with British spellings added from the en_GB word list
+(dictionaries/en_GB_wordlist.combined), Copyright (C) The Android Open Source Project, Apache-2.0:
+https://android.googlesource.com/platform/packages/inputmethods/LatinIME
+It also merges english.txt, the word frequencies of english_bigrams.txt (see above) and the plain-letter
+words of the bundled rime-ice English dictionary.
+
+================================================================================
 Spanish, German, French, Italian, Russian, Vietnamese and Malay word lists
 ================================================================================
 

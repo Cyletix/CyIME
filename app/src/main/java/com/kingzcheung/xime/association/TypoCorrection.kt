@@ -62,7 +62,18 @@ internal object TypoCorrection {
         }
     }
 
-    /** 网格上算不算邻键（只给 [edits] 的改动种类用）。 */
+    /**
+     * 按键盘上量到的距离，几个键宽以内算按到旁边（[weightedEdits] 的种类 0，英文自动纠正据此判断能不能直接换）。
+     * 默认 QWERTY（行距 [ROW_PITCH]）下和网格 [near] 一样：同行挨着、上下行错开半个或一个键算，再远不算。
+     * 12-18 review：以前种类只看网格，AZERTY、自定义布局上按偏判断不对。
+     */
+    internal const val NEAR_KEY_WIDTHS = 1.7f
+
+    /** 按到旁边的键：量到的距离在 [NEAR_KEY_WIDTHS] 以内（0 是同一个键，同 [slipCost] 当量不到）；量不到时看网格 [near]。 */
+    internal fun beside(a: Char, b: Char, distance: Float?): Boolean =
+        if (distance == null) near(a, b) else distance > 0f && distance <= NEAR_KEY_WIDTHS
+
+    /** 网格上算不算邻键（量不到距离的键用它）。 */
     internal fun near(a: Char, b: Char): Boolean {
         if (a == b) return false
         val pa = positions[a] ?: return false
@@ -99,10 +110,11 @@ internal object TypoCorrection {
             put(typed.removeRange(i, i + 1), if (doubled) Edit(0, SWAP_OR_DOUBLE) else Edit(1, MISS_OR_EXTRA))
             if (i + 1 < typed.length && typed[i] != typed[i + 1])
                 put(typed.substring(0, i) + typed[i + 1] + typed[i] + typed.substring(i + 2), Edit(0, SWAP_OR_DOUBLE))
-            for (c in alphabet) if (c != typed[i])
-                // 打的是 typed[i]，本来想按的是 c：代价看这两个键离多远。
-                put(typed.substring(0, i) + c + typed.substring(i + 1),
-                    Edit(if (near(typed[i], c)) 0 else 2, slipCost(keys.distance(typed[i], c))))
+            for (c in alphabet) if (c != typed[i]) {
+                // 打的是 typed[i]，本来想按的是 c：代价看这两个键离多远，算不算按到旁边也按这块键盘量到的距离。
+                val distance = keys.distance(typed[i], c)
+                put(typed.substring(0, i) + c + typed.substring(i + 1), Edit(if (beside(typed[i], c, distance)) 0 else 2, slipCost(distance)))
+            }
         }
         for (i in 0..typed.length) for (c in alphabet) {
             val doubling = (i > 0 && typed[i - 1] == c) || (i < typed.length && typed[i] == c)
@@ -121,7 +133,11 @@ internal object TypoCorrection {
     internal const val SWAP_OR_DOUBLE = 2.0
     internal const val SLIP_BASE = 0.0
     internal const val TOUCH_SIGMA = 0.45
-    internal const val MISS_OR_EXTRA = 5.5
+    /**
+     * 漏打或多打一个字母。12-18 由 5.5 降到 4.5：codespell 常用词错拼 2400 条（孤立的词）候选首位 80.2 → 80.6%、自动纠正换错 82 → 77，
+     * 有上文的 the webt 不再排成 went（b→n 按偏 2.5 + went 接在 the 后的代价）而是 web。
+     */
+    internal const val MISS_OR_EXTRA = 4.5
     internal const val FAR_KEY = 9.5
     /** 漏了两个词中间的空格（thankyou）的代价。 */
     internal const val MISSING_SPACE = 0.5
@@ -153,17 +169,30 @@ internal object TypoCorrection {
      */
     fun scored(typed: String, alphabet: String, limit: Int = LIMIT, maxRank: Int = Int.MAX_VALUE,
         previous: String? = null, context: Context? = null, splits: Boolean = false, keys: KeyDistance = QWERTY,
-        singleLetterWords: Set<String> = ENGLISH_SINGLE_LETTER_WORDS, rank: (String) -> Pair<String, Int>?): List<Pair<String, Double>> {
+        singleLetterWords: Set<String> = ENGLISH_SINGLE_LETTER_WORDS, rank: (String) -> Pair<String, Int>?): List<Pair<String, Double>> =
+        fixes(typed, alphabet, limit, maxRank, previous, context, splits, keys, singleLetterWords, rank).map { it.word to it.score }
+
+    /**
+     * 一个改正：[score] 同 [scored]，其中改动本身的代价是 [edit]；[kind] 同 [edits]（0 打反、按到旁边、双字母，1 漏打或多打，
+     * 2 按错远处的键；拆开的连写词记 2）。
+     */
+    data class Fix(val word: String, val score: Double, val kind: Int, val edit: Double)
+
+    /** 同 [scored]，另带每个改正的改动种类（英文自动纠正据此判断能不能直接换，见 EnglishAutoCorrectPolicy）。 */
+    fun fixes(typed: String, alphabet: String, limit: Int = LIMIT, maxRank: Int = Int.MAX_VALUE,
+        previous: String? = null, context: Context? = null, splits: Boolean = false, keys: KeyDistance = QWERTY,
+        singleLetterWords: Set<String> = ENGLISH_SINGLE_LETTER_WORDS, rank: (String) -> Pair<String, Int>?): List<Fix> {
         if (typed.length !in MIN_LENGTH..MAX_LENGTH || typed.any { !it.isLetter() } || limit <= 0) return emptyList()
         val before = contextKey(previous)
         fun wordCost(word: String, r: Int): Double = context?.cost(before, word.lowercase())?.toDouble() ?: rankCost(r)
         val own = rank(typed)?.let { (word, r) -> wordCost(word, r) }
         val single = weightedEdits(typed, alphabet, keys).mapNotNull { (variant, edit) ->
-            rank(variant)?.takeIf { it.second <= maxRank }?.let { (word, r) -> word to edit.cost + wordCost(word, r) }
+            rank(variant)?.takeIf { it.second <= maxRank }?.let { (word, r) -> Fix(word, edit.cost + wordCost(word, r), edit.kind, edit.cost) }
         }
-        val split = if (splits) splitScores(typed, maxRank, before, context, singleLetterWords, rank) else emptyList()
-        return (single + split).groupBy { it.first.lowercase() }.map { (_, same) -> same.minBy { it.second } }
-            .filter { own == null || it.second < own }.sortedBy { it.second }.take(limit)
+        val split = if (splits) splitScores(typed, maxRank, before, context, singleLetterWords, rank).map { Fix(it.first, it.second, 2, MISSING_SPACE) }
+            else emptyList()
+        return (single + split).groupBy { it.word.lowercase() }.map { (_, same) -> same.minBy { it.score } }
+            .filter { own == null || it.score < own }.sortedBy { it.score }.take(limit)
     }
 
     /**

@@ -16,6 +16,10 @@ data class CandidateState(
     val pendingEnglishText: String = "",
     /** Hold the idle toolbar until the first English completion lookup finishes. */
     val englishFirstCompletionPending: Boolean = false,
+    /** 英文候选异步查询中；UI 在超时前暂留上一帧候选栏，避免闪烁中间态。 */
+    val englishWordsLoading: Boolean = false,
+    /** 英文下一词异步查询中；UI 暂留上一帧候选栏，避免闪出工具栏。 */
+    val englishNextWordsLoading: Boolean = false,
     /** 刚由滑行整词上屏的词；光标仍紧跟它时，下一个点按字母先补空格。 */
     val glidedWord: String = "",
     val isShowingRecentClipboard: Boolean = false,
@@ -26,6 +30,10 @@ data class CandidateState(
     /** 英文直接输入打这个词时「智能联想」关着：不补词，原词也不单独放上候选栏，见 [showsTypedEnglishWord]。 */
     val englishCompletionOff: Boolean = false,
     val englishCapitalIFirst: Boolean = false,
+    /** 待应用的自动纠正目标（见 [englishAutoCorrectionTarget]）。 */
+    val englishAutoCorrection: EnglishAutoCorrection? = null,
+    /** 退格接回的既有词；未修改直接按空格时不触发自动纠正。 */
+    val englishResumedWord: String = "",
     /** 候选词变换映射（插件 candidate_transform 能力）：与 [candidates] 平行；
      *  空列表 = 纯引擎语义（显示 index 即引擎 index）。见 CandidateAction。 */
     val candidateActions: List<CandidateAction> = emptyList(),
@@ -122,6 +130,8 @@ internal fun CandidateState.stillOffers(current: CandidateState, index: Int, exp
         candidateActions.getOrNull(index) == current.candidateActions.getOrNull(index)
 }
 
+/** 候选栏高亮的自动纠正项；[previous] 为查询时的前词，应用前须复核（[englishCorrectionToApply]）。 */
+data class EnglishAutoCorrection(val typed: String, val target: String, val previous: String?)
 /**
  * 组合普通编码与当前生效的辅助码/声调状态（如 `辅 ˉ`、`辅 ld`）：
  * 即使「编码位置」设为「显示在输入框」（[showCodeInBar] = false），由于辅助码状态不写入宿主内联组合文本，

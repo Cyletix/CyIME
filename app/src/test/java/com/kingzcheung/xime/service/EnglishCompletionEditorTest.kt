@@ -78,12 +78,34 @@ class EnglishCompletionEditorTest {
         editor.setText("and and")
         editor.setSelection(7)
         val host = object : DeferredSelection() {
+            override fun setComposingRegion(start: Int, end: Int) = false
             override fun endBatchEdit() = super.endBatchEdit().also { editor.setSelection(0, 3) }
         }
         assertFalse(host.commitEnglishCompletion("and", "Android"))
         assertEquals("and and", editor.text.toString())
-        assertEquals(0, editor.selectionStart)
-        assertEquals(3, editor.selectionEnd)
+        assertEquals(7, editor.selectionStart)
+        assertEquals(7, editor.selectionEnd)
+    }
+
+    @Test fun selectionTheEditorCannotReportIsNotLeftBehind() {
+        editor.setText("abc teh")
+        editor.setSelection(7)
+        var selected = false
+        val host = object : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
+            override fun setComposingRegion(start: Int, end: Int) = false
+            override fun setSelection(start: Int, end: Int) = super.setSelection(start, end).also { selected = start != end }
+            override fun getSelectedText(flags: Int): CharSequence? = if (selected) null else super.getSelectedText(flags)
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =
+                if (selected) null else super.getSurroundingText(beforeLength, afterLength, flags)
+            override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int) =
+                if (selected) null else super.getExtractedText(request, flags)
+        }
+        assertFalse(host.commitVerifiedCandidate("teh", "the"))
+        assertEquals("abc teh", editor.text.toString())
+        assertEquals(7, editor.selectionStart)
+        assertEquals(7, editor.selectionEnd)
+        host.commitText(" ", 1)
+        assertEquals("abc teh ", editor.text.toString())
     }
 
     @Test fun rejectedWriteAfterDeferredSelectionRestoresCaret() {
@@ -121,18 +143,92 @@ class EnglishCompletionEditorTest {
         }
     }
 
-    @Test fun spellingCorrectionsRequireTheEditorToSelectTheOriginalWord() {
+    @Test fun spellingCorrectionsDoNotNeedTheEditorToSelect() {
         editor.setText("前dont后")
         editor.setSelection(5)
         val host = editor.onCreateInputConnection(EditorInfo())!!
         val ignoresSelection = object : InputConnectionWrapper(host, false) {
             override fun setSelection(start: Int, end: Int) = true
         }
-        assertFalse(ignoresSelection.commitEnglishCompletion("dont", "don't"))
-        assertEquals("前dont后", editor.text.toString())
-        assertTrue(host.commitEnglishCompletion("dont", "don't"))
+        assertTrue(ignoresSelection.commitEnglishCompletion("dont", "don't"))
         assertEquals("前don't后", editor.text.toString())
         assertEquals(6, editor.selectionEnd)
+    }
+
+    @Test fun correctionReplacesThroughTheComposingRegionWithoutSelecting() {
+        editor.setText("前howecer后")
+        editor.setSelection(8)
+        val selections = mutableListOf<Pair<Int, Int>>()
+        val host = object : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
+            override fun setSelection(start: Int, end: Int) = super.setSelection(start, end).also { selections += start to end }
+        }
+        assertTrue(host.commitEnglishCompletion("howecer", "however"))
+        assertEquals("前however后", editor.text.toString())
+        assertEquals(8, editor.selectionEnd)
+        assertEquals(emptyList<Pair<Int, Int>>(), selections)
+        assertEquals(-1, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(editor.text))
+    }
+
+    /** WebView 读回的文字不带样式，看不到组合区：照样走组合区替换，不闪出选区（小米笔记正文 12-16 实测会闪）。 */
+    @Test fun editorWithoutStyledTextStillReplacesWithoutSelecting() {
+        editor.setText("前howecer后")
+        editor.setSelection(8)
+        val selections = mutableListOf<Pair<Int, Int>>()
+        val plain = object : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
+            override fun setSelection(start: Int, end: Int) = super.setSelection(start, end).also { selections += start to end }
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? =
+                super.getSurroundingText(beforeLength, afterLength, 0)?.let {
+                    SurroundingText(it.text.toString(), it.selectionStart, it.selectionEnd, it.offset)
+                }
+            override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int) =
+                super.getExtractedText(request, flags)?.apply { text = text?.toString() }
+        }
+        assertTrue(plain.commitEnglishCompletion("howecer", "however"))
+        assertEquals("前however后", editor.text.toString())
+        assertEquals(emptyList<Pair<Int, Int>>(), selections)
+        assertEquals(-1, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(editor.text))
+    }
+
+    @Test fun expandedComposingRegionDoesNotOverwriteSurroundingText() {
+        editor.setText("abc teh def")
+        editor.setSelection(7)
+        val expands = object : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
+            override fun setComposingRegion(start: Int, end: Int) = super.setComposingRegion(0, editor.text.length)
+        }
+        assertTrue(expands.commitEnglishCompletion("teh", "the"))
+        assertEquals("abc the def", editor.text.toString())
+        assertEquals(-1, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(editor.text))
+
+        editor.setText("abc teh def")
+        editor.setSelection(7)
+        val expandsAndNoSelect = object : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
+            override fun setComposingRegion(start: Int, end: Int) = super.setComposingRegion(0, editor.text.length)
+            override fun setSelection(start: Int, end: Int) = false
+        }
+        assertFalse(expandsAndNoSelect.commitEnglishCompletion("teh", "the"))
+        assertEquals("abc teh def", editor.text.toString())
+        assertEquals(-1, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(editor.text))
+    }
+
+    @Test fun exceptionDuringComposingVerificationClearsComposingRegion() {
+        editor.setText("abc teh")
+        editor.setSelection(7)
+        var composingSet = false
+        val throwsOnVerify = object : InputConnectionWrapper(editor.onCreateInputConnection(EditorInfo()), false) {
+            override fun setComposingRegion(start: Int, end: Int) =
+                super.setComposingRegion(start, end).also { composingSet = it }
+            override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+                if (composingSet) throw IllegalStateException("host failure")
+                return super.getSurroundingText(beforeLength, afterLength, flags)
+            }
+            override fun getExtractedText(request: android.view.inputmethod.ExtractedTextRequest?, flags: Int) =
+                if (composingSet) throw IllegalStateException("host failure")
+                else super.getExtractedText(request, flags)
+        }
+        assertFalse(throwsOnVerify.commitVerifiedCandidate("teh", "the"))
+        assertEquals(-1, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(editor.text))
+        throwsOnVerify.commitText(" ", 1)
+        assertEquals("abc teh ", editor.text.toString())
     }
 
     @Test fun choosingAMixedPhraseReplacesOnlyItsTypedShortcut() {

@@ -31,6 +31,26 @@ class EnglishWordMemoryTest {
     }
 
     @Test
+    fun readsBackTheSameWordAndTheNewestTwoItStarts() {
+        val dir = tempDir.root
+        val file = File(dir, EnglishWordMemory.FILE_NAME)
+        file.writeText("Abc123\nObsidian\nObscure\nObsession\nkfc\n")
+        assertEquals(null to listOf("Obsession", "Obscure"), EnglishWordMemory.lookup(dir, "obs"))
+        assertEquals("Obsidian" to emptyList<String>(), EnglishWordMemory.lookup(dir, "obsidian"))
+        assertEquals(null to listOf("Abc123"), EnglishWordMemory.lookup(dir, "abc"))
+        // 打了大写时大小写也要对上：KFC 不带出 kfc。
+        assertEquals("kfc" to emptyList<String>(), EnglishWordMemory.lookup(dir, "kfc"))
+        assertEquals(null to emptyList<String>(), EnglishWordMemory.lookup(dir, "KFC"))
+        // 自己记的词马上读得到。
+        EnglishWordMemory.remember(dir, "Obscurity")
+        assertEquals(null to listOf("Obscurity", "Obsession"), EnglishWordMemory.lookup(dir, "obs"))
+        // 别处改了文件（备份恢复、撤销删除）：一秒内不重新 stat，之后读到。
+        file.appendText("Obsolete\n")
+        Thread.sleep(1100)
+        assertEquals(null to listOf("Obsolete", "Obscurity"), EnglishWordMemory.lookup(dir, "obs"))
+    }
+
+    @Test
     fun remembersWordsAsTyped() {
         val dir = tempDir.root
         EnglishWordMemory.remember(dir, "Obsidian")

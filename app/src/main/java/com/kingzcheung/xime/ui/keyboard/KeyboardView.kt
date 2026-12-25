@@ -120,6 +120,7 @@ import com.kingzcheung.xime.service.shownPreedit
 import com.kingzcheung.xime.service.focusedT9AssociationIndex
 import com.kingzcheung.xime.service.usesT9CandidateNavigation
 import com.kingzcheung.xime.service.showsTypedEnglishWord
+import com.kingzcheung.xime.service.englishAutoCorrectionTarget
 import com.kingzcheung.xime.service.isDeletionRecovery
 import com.kingzcheung.xime.service.ExpandedCandidatePager
 import com.kingzcheung.xime.settings.KeysConfigHelper
@@ -1889,6 +1890,7 @@ fun KeyboardView(
             val candidateBarState = remember(
                 cs.candidates, cs.candidateComments, cs.inputText, cs.preeditText, cs.isComposing,
                 cs.associationCandidates, cs.pendingEnglishText, cs.englishFirstCompletionPending, cs.isShowingRecentClipboard, cs.hasNextPage, cs.hasExpandedExtras,
+                cs.englishAutoCorrection,
                 cs.calculatorCandidates, handwritingCandidates, handwritingComments, showHandwritingCandidates,
                 railExpanded, expandedDataMode, isHandwritingPage, cs.smsVerificationCode, cs.clipboardImage, cs.clipboardExtractedCount,
                 cs.candidateFocus, cs.engineRevision, cs.candidateActions, state.inputProfile,
@@ -1986,7 +1988,7 @@ fun KeyboardView(
                         highlightIndex = if (expandedDataMode || !cs.usesT9CandidateNavigation(state.inputProfile)) 0
                             else cs.highlightedCandidateIndex,
                         hardwareHighlightIndex = hardwareCandidateHighlight,
-                        associationHighlightIndex = cs.focusedT9AssociationIndex,
+                        associationHighlightIndex = cs.focusedT9AssociationIndex ?: cs.englishAutoCorrectionTarget?.let { 1 },
                         deletionRecovery = cs.isDeletionRecovery,
                     )
                 }
@@ -1994,14 +1996,25 @@ fun KeyboardView(
 
             val predictionPending = predictionTransition?.collectAsStateWithLifecycle()?.value == true
             var previousBar by remember(state.inputSessionId) { mutableStateOf<CandidateBarState?>(null) }
+            // 英文候选或下一词异步查询期间暂留上一帧候选栏，超时 [ENGLISH_WORDS_HOLD_MS] 后释放，避免闪烁中间态。
+            val englishLoading = cs.englishWordsLoading && cs.pendingEnglishText.isNotEmpty() ||
+                cs.englishNextWordsLoading && cs.pendingEnglishText.isEmpty() && cs.associationCandidates.isEmpty() && !cs.isComposing
+            var englishHoldExpiredFor by remember(state.inputSessionId) { mutableStateOf<String?>(null) }
+            LaunchedEffect(englishLoading, cs.pendingEnglishText) {
+                if (!englishLoading) { englishHoldExpiredFor = null; return@LaunchedEffect }
+                kotlinx.coroutines.delay(ENGLISH_WORDS_HOLD_MS)
+                englishHoldExpiredFor = cs.pendingEnglishText
+            }
+            val englishHold = englishLoading && englishHoldExpiredFor != cs.pendingEnglishText && previousBar != null
             SideEffect {
-                if (candidateBarState is CandidateBarState.ChineseCandidates || candidateBarState is CandidateBarState.AssociationOnly) {
+                if (englishHold) Unit
+                else if (candidateBarState is CandidateBarState.ChineseCandidates || candidateBarState is CandidateBarState.AssociationOnly) {
                     previousBar = candidateBarState.takeUnless { it is CandidateBarState.AssociationOnly && it.deletionRecovery }
                 } else if (candidateBarState is CandidateBarState.Idle && !predictionPending) {
                     previousBar = null
                 }
             }
-            val holdingBar = predictionPending && candidateBarState is CandidateBarState.Idle && previousBar != null
+            val holdingBar = predictionPending && candidateBarState is CandidateBarState.Idle && previousBar != null || englishHold
             val correctionVisible = rememberCorrectionMarksVisible()
             val doublePinyinKeysShown = rememberDoublePinyinKeysShown()
             val correctionScheme = remember(state.currentSchemaId) {
@@ -4533,3 +4546,5 @@ private fun KeyboardDeployOverlay(
         }
     }
 }
+
+private const val ENGLISH_WORDS_HOLD_MS = 150L

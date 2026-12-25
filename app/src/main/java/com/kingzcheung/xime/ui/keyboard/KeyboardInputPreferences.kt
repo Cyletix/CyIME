@@ -543,6 +543,13 @@ data class KeyboardInputPreferences(
         /** 英文拼错时给正确的词；补全时读它，改了下一个字母就生效。读不到就是开（12-14 起，见 [ENGLISH_TYPO_CORRECTION_DEFAULT]）。 */
         const val ENGLISH_TYPO_CORRECTION_KEY = "english_typo_correction"
         /**
+         * 自动纠正三个开关（默认关 / 大小写开 / 退格撤销开）不进这个类：输入时 association/EnglishAutoCorrect.kt 直接读盘，
+         * 设置页用 rememberBooleanChoice。正式包本类的构造和 copy 已贴着 256 个寄存器（见 CornerSettings），多三个参数就 VerifyError。
+         */
+        const val ENGLISH_AUTO_CORRECT_KEY = "english_auto_correct"
+        const val ENGLISH_AUTO_CORRECT_UNDO_KEY = "english_auto_correct_undo"
+        const val ENGLISH_AUTO_CORRECT_CASE_KEY = "english_auto_correct_case"
+        /**
          * 「拼错时给正确的词」默认开（12-14）：改正词只放进候选栏原词后面、点了才换，空格和上屏都不变，
          * 和 Gboard 一样打 fime 就看得到 fine。所有读这个开关的地方都用这个默认值。
          */

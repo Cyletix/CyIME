@@ -113,6 +113,9 @@ class PerformanceCostsTest {
         // 11-23：605 MB 是 11-03 Paraformer 常驻时测的，现在默认 SenseVoice，重测前算估算，写「约」。
         assertTrue(tablet.voiceResident!!.estimated)
         assertEquals("耗电 ≈0 · 每键 ≈0 · 内存约 +605 MB", PerformanceCosts.describe(tablet.voiceResident, tablet))
+        // 和别的开关共用数据、有时不多占内存的写成范围，不另加说明。
+        assertEquals("耗电 ≈0 · 每键 ≈0 · 内存约 +0–4 MB", PerformanceCosts.describe(
+            PerformanceCosts.Cost(keyMs = 0.0, memoryMb = 4.0, memoryMinMb = 0.0, estimated = true), tablet))
         // 动态背景：键盘停着时的 CPU 是平板 11-23 实测（开 26.0 秒/分钟、关 2.2 秒/分钟），换成每小时几 % 电是推算，写「约」；
         // 读不到本机参数按 5000 mAh 算。每键和内存还是估算，写「约」。
         assertEquals("耗电每小时约 2.6% · 每键约 +0.5 ms · 内存约 +1 MB",

@@ -2213,6 +2213,25 @@ Ctrl(左下角 !@# 键)	Ctrl (the !@# key at bottom left)
 打 ,	Type ,
 打 @ 时给邮箱后缀	Suggest email domains after @
 密码框里不给。	Not offered in password fields.
+单独的 i 改成 I	Capitalize a lone i
+句中单独打的 i 按空格时改成 I	A lone i in a sentence becomes I when you press space
+英文纠错	English correction
+拼错时给正确的词	Suggest the right word for typos
+按键盘上的键距给改对的词，如 fime → fine、thankyou → thank you	Suggest the right word by key distance on your keyboard, e.g. fime → fine, thankyou → thank you
+自动纠正	Auto-correct
+有把握时输入空格或符号自动纠错	Fix typos automatically on space or punctuation when confident
+要先打开「拼错时给正确的词」	Turn on “Suggest the right word for typos” first
+自动纠正大小写	Auto-correct capitalization
+自动纠正常见单词的大小写，如 iphone -> iPhone	Fix the capitalization of common words, e.g. iphone -> iPhone
+要先打开「自动纠正」	Turn on “Auto-correct” first
+退格撤销自动纠正	Backspace undoes auto-correct
+改完紧接着按退格改回原词，以后不再改它	Press backspace right after a correction to get the original word back; it won't be corrected again
+清空 {0} 个不再纠正的词	Clear {0} words exempt from correction
+清空 {0} 个不再纠正的词？	Clear {0} words exempt from correction?
+这些是撤销过自动纠正的词，清空后打错时会照常自动纠正。	These are words whose auto-correction you undid. After clearing, typos in them are auto-corrected again.
+清空不再纠正的词	Clear words exempt from correction
+LatinIME 英文词典	LatinIME English dictionary
+英文纠错词表	English correction word list
 中文输入	Chinese input
 英文输入	English input
 中文输出	Chinese output
@@ -2245,7 +2264,7 @@ settings-fold:语言键切换方式	=
 已安装的方案	Installed schemes
 输入设置	Input settings
 繁体、生僻字、拼音纠错、模糊音	Traditional, rare characters, pinyin correction, fuzzy pinyin
-自动切英文、自动加空格、邮箱后缀	Auto English, auto space, email domains
+自动切英文、自动加空格、邮箱后缀、英文纠错	Auto English, auto space, email domains, English correction
 更多语言	More languages
 收起更多语言	Collapse more languages
 展开更多语言	Expand more languages
@@ -4489,6 +4508,8 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 内存 ≈0	Memory ≈0
 内存没测	Memory not measured
 内存约 +{0} MB	Memory about +{0} MB
+内存约 +{0}–{1} MB	Memory about +{0}–{1} MB
+内存 +{0}–{1} MB	Memory +{0}–{1} MB
 只在滑行时边滑边认词，多用些 CPU；点按打字不受影响	Only while gliding: words are recognized as you slide, using a bit more CPU. Tapping is unaffected
 只在按删除时多画约 0.2 秒	Only when you press Delete: about 0.2 s of extra drawing
 只在点空格、回车时多画约 0.4 秒	Only when you tap Space or Enter: about 0.4 s of extra drawing
