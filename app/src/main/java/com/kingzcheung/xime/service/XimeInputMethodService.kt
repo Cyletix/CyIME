@@ -7528,8 +7528,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         val caretContinues = selStart >= 0 && selStart == selEnd && (selStart == voiceHostCaret || selStart == voiceHostCaretBefore ||
             ((if (AndroidPlatform.initialSurroundingText) attribute.getInitialTextAfterCursor(1, 0) else null)
                 ?: runCatching { ic.getTextAfterCursor(1, 0) }.getOrNull())?.isEmpty() == true)
+        // 刚打下的字母引擎收了、候选还没画出来时，队列已经空了，界面上也还不算在打拼音：同样不能丢（12-25）。
+        // 引擎正忙（null）按还有编码算。
+        val keysQueued = inputCommands.hasPendingCommands ||
+            keyRouter.hasUnshownFrame && rimeEngine.compositionActiveForDeletion() != false
         val resume = restartResume(TerminalEditor.inputTextLocation(this) == SettingsPreferences.INPUT_TEXT_INPUT_BOX,
-            inlineComposition.active, code, candidateState.value.isComposing, inputCommands.hasPendingCommands, caretContinues)
+            inlineComposition.active, code, candidateState.value.isComposing, keysQueued, caretContinues)
         if (resume == RestartResume.KEEP && !afterLock) {
             // 框里没有我们写的编码，宿主的初始光标可信：之后的编码、上屏从这里接着写。
             (ic as? TrackedInputConnection)?.memory?.started(selStart, selEnd, enabled = true)
