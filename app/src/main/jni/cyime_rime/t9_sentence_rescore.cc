@@ -91,6 +91,7 @@ double TouchSlipAdjustment(const SyllableGraph& graph, const Code& code, size_t 
 struct SlipReading {
   double cost = std::numeric_limits<double>::infinity();
   int slips = 0;
+  bool edit = false;  // through a key left out, one too many or two in the wrong order
 };
 
 SlipReading ReadSlips(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
@@ -110,6 +111,7 @@ SlipReading ReadSlips(const SyllableGraph& graph, const Code& code, size_t start
           value.cost += edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost : 4.605170185988091;
           // Two keys swapped across two syllables are one slip, in the first of the two (t9_crossed_swap.h).
           if (T9HalfOf(edge) != Half::kBegins) ++value.slips;
+          value.edit |= edge.cyime_edit;
         }
         auto& known = next[to.first];
         if (value.cost < known.cost || (value.cost == known.cost && value.slips < known.slips)) known = value;
@@ -1341,6 +1343,11 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         const double margin = corrected(lead) ? 0.0
                               : TypedReadsInFull(q.syllables) ? kv_opts->touch_read_margin
                                                               : kv_opts->touch_margin;
+        // Double pinyin with a key over is how every other pause in the middle of a sentence looks: the first key of a
+        // syllable. A sentence with a key left out or one too many has to be better by as much as one that reads in full asks
+        // for (2026-12-26).
+        const bool key_over = keys_per_syllable > 1 && q.syllables.interpreted_length % keys_per_syllable;
+        const double edit_margin = corrected(lead) ? kv_opts->touch_margin : kv_opts->touch_read_margin;
         vector<string> texts{lead->text()};
         vector<Reading> weighed;
         const size_t cap = static_cast<size_t>(std::max(2, std::min(28, kv_opts->max_candidates)));
@@ -1358,7 +1365,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           double best_gain = margin;
           for (size_t j = 0; j < weighed.size(); ++j) {
             if (!std::isfinite(neural[j + 1])) continue;
-            const double gain = weighed[j].score - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
+            double gain = weighed[j].score - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
+            if (key_over) {
+              const auto& sentence = *weighed[j].sentence;
+              if (ReadSlips(q.syllables, sentence.code(), sentence.start() - q.start, sentence.end() - q.start).edit)
+                gain -= std::max(0.0, edit_margin - margin);
+            }
             if (gain > best_gain && T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram)) {
               best_gain = gain;
               winner = weighed[j].sentence;

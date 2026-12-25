@@ -21,16 +21,30 @@ inline Half T9HalfOf(const EdgeProperties& edge) {
   return !edge.cyime_edit ? Half::kNone : edge.cyime_touch_cost > 0 ? Half::kEnds : Half::kBegins;
 }
 
+// As Syllabifier::Transpose.
+inline void T9IndexSpellings(SyllableGraph* graph) {
+  graph->indices.clear();
+  for (const auto& from : graph->edges)
+    for (auto to = from.second.rbegin(); to != from.second.rend(); ++to)
+      for (const auto& spelling : to->second) graph->indices[from.first][spelling.first].push_back(&spelling.second);
+}
+
+// The syllables of `from` that the keys spell in full, without a correction.
+inline void T9TypedGraph(const SyllableGraph& from, SyllableGraph* graph) {
+  graph->input_length = from.input_length;
+  graph->interpreted_length = from.interpreted_length;
+  for (const auto& start : from.edges)
+    for (const auto& to : start.second)
+      for (const auto& spelling : to.second)
+        if (!spelling.second.is_correction && spelling.second.type <= kFuzzySpelling)
+          graph->edges[start.first][to.first].insert(spelling);
+  T9IndexSpellings(graph);
+}
+
 inline bool T9CrossedGraph(const string& input, const SyllableGraph& typed, Prism* prism, double cost, SyllableGraph* graph) {
   constexpr size_t kLongest = 6;  // keys of a syllable: zhuang
   if (!prism || !(cost > 0)) return false;
-  graph->input_length = typed.input_length;
-  graph->interpreted_length = typed.interpreted_length;
-  for (const auto& from : typed.edges)
-    for (const auto& to : from.second)
-      for (const auto& spelling : to.second)
-        if (!spelling.second.is_correction && spelling.second.type <= kFuzzySpelling)
-          graph->edges[from.first][to.first].insert(spelling);
+  T9TypedGraph(typed, graph);
   const auto is_key = [&](size_t at) { return std::isalnum(static_cast<unsigned char>(input[at])) != 0; };
   bool any = false;
   const auto add = [&](const string& keys, size_t from, size_t to, double paid) {
@@ -60,11 +74,7 @@ inline bool T9CrossedGraph(const string& input, const SyllableGraph& typed, Pris
       keys += input[at];
     }
   }
-  // As Syllabifier::Transpose.
-  graph->indices.clear();
-  for (const auto& from : graph->edges)
-    for (auto to = from.second.rbegin(); to != from.second.rend(); ++to)
-      for (const auto& spelling : to->second) graph->indices[from.first][spelling.first].push_back(&spelling.second);
+  T9IndexSpellings(graph);
   graph->cyime_edits = true;
   graph->cyime_word_correction_most = -1;
   graph->cyime_corrected_word_min_syllables = 1;

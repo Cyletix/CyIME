@@ -2341,8 +2341,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (edits_searched) return;
       edits_searched = true;
       if (!(wide_slips || slip_sentences) || slips_partial || !std::isfinite(reads)) return;
-      // Double pinyin with a key over: likely the first of the next syllable, which is still being typed.
-      if (o.t9_rescore_keys_per_syllable_ > 1 && total % o.t9_rescore_keys_per_syllable_) return;
+      // Double pinyin with a key over: likely the first of the next syllable, which is still being typed. Else a key was left
+      // out or typed twice, and then nothing after it reads (T9RescoreSentences asks for more there).
+      const bool shifted = o.t9_rescore_keys_per_syllable_ > 1 && total % o.t9_rescore_keys_per_syllable_;
       if (!has_time()) { slips_partial = true; return; }
       if (!q.translator->BuildEditGraph(input, &edited)) return;
       // The better the sentence reads without it, the less an edit is believed (t9/pause_edit_reads, t9/pause_edit_doubt).
@@ -2350,8 +2351,35 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       edited.cyime_word_correction_most = -1;
       edited.cyime_corrected_word_min_syllables = 1;
       edited.cyime_max_word_corrections = 2;
+      // In double pinyin a key left out or one too many puts every syllable after it one key further on, where the keys as
+      // typed have none: the words there are looked up too, as they were typed.
+      WordGraph shifted_words;
+      const WordGraph* typed_words = &graph;
+      if (shifted) {
+        SyllableGraph rest;
+        T9TypedGraph(edited, &rest);
+        vector<size_t> places;
+        for (const auto& row : rest.edges)
+          if (row.first % o.t9_rescore_keys_per_syllable_) places.push_back(row.first);
+        shifted_words = graph;
+        for (auto& start : dict->LookupAll(rest, places, &q.translator->blacklist(), false, 0, o.t9_dictionary_beam_, true, 0)) {
+          map<int, DictEntryList> read;
+          T9Collect(read, start.second, static_cast<size_t>(o.t9_source_budget_));
+          for (const auto& end : read) {
+            auto& there = shifted_words[static_cast<int>(start.first)][end.first];
+            for (const auto& entry : end.second) {
+              if (entry->IsPredictiveMatch() || std::any_of(there.begin(), there.end(), [&](const auto& other) {
+                    return other->text == entry->text && other->code == entry->code; })) continue;
+              there.push_back(entry);
+              weighed_edits.push_back(entry);
+            }
+          }
+        }
+        typed_words = &shifted_words;
+        if (!has_time()) { slips_partial = true; return; }
+      }
       const auto typed_detour = detour;
-      find_detours(graph, true);
+      find_detours(*typed_words, true);
       detour = typed_detour;
       vector<size_t> origins;
       for (const auto& row : edited.edges)
@@ -2368,7 +2396,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // together, or one word reads both.
       bool cut_short = false;
       const auto find_crossed = [&](vector<Edit>* found) {
-        if (!crosses) return;
+        if (!crosses || shifted) return;
         if (!has_time()) { cut_short = true; return; }
         if (!T9CrossedGraph(input, syllables, dict->prism().get(), o.t9_pause_swap_cost_, &crossed)) return;
         vector<size_t> places;
@@ -2458,7 +2486,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       keep(kEditsRead);
       find_crossed(&found_edits);
       if (found_edits.empty()) { slips_partial = cut_short; return; }
-      WordGraph words = graph;
+      WordGraph words = *typed_words;
       for (const auto& edit : found_edits) {
         words[edit.from][edit.to].push_back(edit.entry);
         edits[edit.entry.get()] = {edit.cost, edit.part};
