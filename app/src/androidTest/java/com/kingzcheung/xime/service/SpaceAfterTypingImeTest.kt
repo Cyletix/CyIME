@@ -344,6 +344,27 @@ class SpaceAfterTypingImeTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** 一句里夹着简拼（什么 只打 sm，12-25）：停一下换上的那句，按空格上屏的就是它，不变回打字时的。 */
+    @Test fun wordsTypedByInitialsStayUntilTheSpace(): Unit = withKeyboard { context ->
+        val full = java.io.File(context.filesDir, "rime/t9_ngram.lm").length() > 100_000_000L
+        val failures = ArrayList<String>()
+        for ((schema, letters, wanted) in listOf(
+            Triple("rime_ice", "tasmshihouhuilai", "他什么时候回来"),
+            Triple("pinyin_14jian", "tasmshihouhuilai", "他什么时候回来"),
+            Triple("pinyin_14jian", "wobuzdzenmezuo", "我不知道怎么做"),
+            Triple("t9_pinyin", "96289393663986", "我不知道怎么做"),
+            Triple("t9_pinyin", "4794343426526", "还是这个好看"))) {
+            if (service.uiState.value.currentSchemaId != schema) switchTo(schema)
+            type(schema, letters, 70, 1500)
+            val typed = type(schema, letters, 70, 1500)
+            Log.i(TAG, "$schema $letters initials: shown=${typed.shown} text=${typed.text} full=$full scoring=${service.rimeEngine.t9ScoringStatus()}")
+            if (typed.text != typed.shown) failures.add("$schema $letters 看见「${typed.shown}」，上屏「${typed.text}」")
+            if (full && typed.text != wanted) failures.add("$schema $letters 上屏「${typed.text}」，该是「$wanted」")
+        }
+        Log.i(TAG, "RESULT initials failed=${failures.size}")
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
     /** 先选前半句：键序、点哪个、剩下的首选该是什么（装了整句模型时；云端主机引擎上选完再停一下才对的几句）。 */
     private val picks = mapOf(
         "rime_ice" to listOf(Triple("haichagecanguan", "还差个", "餐馆"), Triple("zhefujinyoumeiyoucanguan", "这附近", "有没有餐馆"),

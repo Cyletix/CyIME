@@ -33,7 +33,9 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
 // beginning costs its last characters only; it is given back when the refinement ends (T9SetRefiningSentences(false)).
 // Begin says whether to search at all: not where ONNX Runtime computes the model (it would read all of it every time),
 // not once a key waits, and not for a commit that waits for the result when input of `keys` keys would take too long.
-bool T9BeginSentenceSearch(const std::string& model, size_t keys);
+bool T9BeginSentenceSearch(const std::string& model, size_t keys, bool further = false);
+// Whether there is time in this pause for one more look (nobody waits, less than three quarters of its time gone).
+bool T9SearchMayAdd();
 // False: no more of this search (a key waits, or its time is up); take what there is without it.
 bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
                        const std::vector<std::string>& texts, std::vector<double>* scores);
@@ -73,6 +75,20 @@ bool T9SecondWanted(const std::string& model);
 // T9ChooseWithSecond would keep today's choice: no such file, not read yet, a key waits.
 bool T9SecondScores(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                     std::vector<double>* scores);
+// Nine keys, no scores asked for: the pause is still to look at these keys (T9SentenceRefinementState 2), for words
+// typed by their initials (T9ShorthandSentences). The sentences as typed stay as they are then, T9RefiningSentences is
+// false: this may be a pause in the middle of typing.
+void T9WantRefinement();
+void T9ForgetWanted();  // another layout: its pause is one of its own
+// A refinement of either kind is under way.
+bool T9InPause();
+// A key, or a commit nobody waited with, was queued since it began.
+bool T9KeyCame();
+// While one lives, a refinement of the second kind counts as one of the first (T9RefiningSentences).
+struct T9WholePause {
+  T9WholePause();
+  ~T9WholePause();
+};
 // The system is short of memory: gives back what the second model takes (about 60 MB) and leaves it for three minutes; then
 // the next pause reads it again. Meanwhile the choice is the one without the file. Any thread but the interface's: waits
 // for a sentence being read.

@@ -2552,7 +2552,7 @@ bool RefineOmission(rime::Context* context) {
   struct Scope {
     Scope(rime::Context* ctx, an<Candidate> digit_edit, bool sentences) : sentences(sentences) {
       omission_context = ctx; omission_inserted = false; completion_led = false; pending_digit_edit = std::move(digit_edit);
-      if (sentences) rime::T9SetRefiningSentences(true);
+      if (sentences) { rime::T9ForgetWanted(); rime::T9SetRefiningSentences(true); }
     }
     ~Scope() {
       omission_context = nullptr; pending_digit_edit.reset();

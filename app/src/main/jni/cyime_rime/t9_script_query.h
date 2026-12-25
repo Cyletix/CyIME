@@ -24,6 +24,7 @@ struct T9ScriptQuery {
   bool enable_correction;
   const void* script_syllabifier;
   bool (*is_correction)(const void* script_syllabifier, const Code& code, size_t code_length, size_t start);
+  bool every_initial = false;  // the graph keeps every initial (Syllabifier::KeepInitials): its results are cached apart
 
   // ScriptSyllabifier::IsCorrection.
   bool IsCorrection(const Code& code, size_t code_length, size_t from = 0) const {
