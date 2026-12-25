@@ -443,8 +443,9 @@ struct PhraseContext {
   double code_prior = 0;  // t9/learned_code_prior: what the words of some keys are worth in picks
   // Letters: the candidate that led when the typing stopped (RefineOmission, RefineWordChoice): see KeepSeen.
   an<Candidate> seen;
-  // rest_of_keys.h, by place in what is left of the input after `rest_start`; null: the words for part of it stay longest first.
-  const std::vector<double>* rest = nullptr;
+  // rest_of_keys.h, by place in what is left of the input after `rest_start`; empty: the words for part of it stay longest
+  // first. A copy: a look-up made on the way (the pause prism) may note the same keys again.
+  std::vector<double> rest;
   size_t rest_start = 0;
 };
 
@@ -1168,7 +1169,7 @@ class PolicyTranslation : public Translation {
           std::rotate(head_.begin(), typed, typed + 1);
       }
     }
-    if (context.rest) OrderPieces(*context.rest, context.rest_start);
+    if (!context.rest.empty()) OrderPieces(context.rest, context.rest_start);
     K14EnglishNotFirst();
     KeepSeen(context.seen);
     if (particles) particles->Promote(input, particle_start, head_, hidden, seen_, exact_lookup);
@@ -1717,6 +1718,7 @@ class CandidatePolicy : public Filter {
     engine_->schema()->config()->GetDouble("t9/sentence_weight", &line_weight_);
     engine_->schema()->config()->GetDouble("t9/learned_code_prior", &code_prior_);
     engine_->schema()->config()->GetBool("t9/pieces_by_rest", &pieces_by_rest_);
+    cyime::RestOfKeysNotes::Shared().Open(pieces_by_rest_);
     if (engine_->schema()->config()->GetString("cyime_edit_schema", &edit_id_) || !omission_id_.empty() ||
         pause_sentences_ || !word_model_.empty())
       spelling_policies[engine_->context()] = this;
@@ -1933,7 +1935,7 @@ class CandidatePolicy : public Filter {
     if (at_end && pieces_by_rest_ && !explicit_aux && !auto_aux && comp.back().start < input.size() &&
         !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema())) {
       context.rest_start = comp.back().start;
-      context.rest = cyime::RestOfKeysNotes::Shared().Find(input.substr(context.rest_start));
+      if (const auto* rest = cyime::RestOfKeysNotes::Shared().Find(input.substr(context.rest_start))) context.rest = *rest;
     }
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;

@@ -1936,7 +1936,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   };
   extend(graph, states, false, 0);
   cyime::WordSpans spans;
-  if (!shorthand && !slip_sentences && !making_pieces) {
+  // (Not from the wider taps of a pause: the note of the keys as typed stands, and the order the user is looking at.)
+  if (!shorthand && !slip_sentences && !making_pieces && !wide_slips && cyime::RestOfKeysNotes::Shared().wanted()) {
     cyime::AddWordSpans(graph, &spans);
     // Words the frame before had and this one no longer builds: only those that end where nothing changed.
     if (previous)

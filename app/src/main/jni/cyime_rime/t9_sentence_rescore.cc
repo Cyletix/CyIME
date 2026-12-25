@@ -504,7 +504,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         const T9KvRescoreOptions* kv_opts, double eos_weight, const deque<an<Sentence>>* fixes,
                         const vector<double>* built_cost) {
   // For the order of the words that read part of the letters (candidate_policy.cc, OrderPieces).
-  if (sentence_graph) {
+  if (sentence_graph && cyime::RestOfKeysNotes::Shared().wanted()) {
     cyime::WordSpans spans;
     cyime::AddWordSpans(*sentence_graph, &spans);
     cyime::RestOfKeysNotes::Shared().Put(q.input, cyime::RestOfKeys(spans, q.input.size()));

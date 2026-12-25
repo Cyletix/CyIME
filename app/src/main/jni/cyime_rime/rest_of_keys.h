@@ -68,11 +68,14 @@ inline double PieceScore(double weight, size_t characters, double rest) {
 class RestOfKeysNotes {
  public:
   static RestOfKeysNotes& Shared() { static RestOfKeysNotes notes; return notes; }
+  // A scheme is opened: whether its candidate policy reads the notes (t9/pieces_by_rest), and nothing of the last one's.
+  void Open(bool wanted) { wanted_ = wanted; notes_.clear(); }
+  bool wanted() const { return wanted_; }
   void Put(const std::string& keys, std::vector<double> rest) {
     for (auto it = notes_.begin(); it != notes_.end(); ++it)
       if (it->first == keys) { notes_.erase(it); break; }
     notes_.emplace_front(keys, std::move(rest));
-    if (notes_.size() > 48) notes_.pop_back();
+    if (notes_.size() > 128) notes_.pop_back();
   }
   const std::vector<double>* Find(const std::string& keys) const {
     for (const auto& note : notes_) if (note.first == keys) return &note.second;
@@ -80,6 +83,7 @@ class RestOfKeysNotes {
   }
 
  private:
+  bool wanted_ = false;
   std::deque<std::pair<std::string, std::vector<double>>> notes_;
 };
 

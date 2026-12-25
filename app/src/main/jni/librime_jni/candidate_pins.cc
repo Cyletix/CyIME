@@ -30,7 +30,8 @@ using namespace rime;
 
 constexpr char kHeader[] = "# CyIME pinned candidates 1: code<TAB>text<TAB>pinned at (Unix seconds)[<TAB>place[<TAB>schema]]";
 // How far down the list a pinned word is looked for. The menu of a code rarely goes this deep.
-constexpr size_t kScan = 200;
+// Past what PolicyTranslation::OrderPieces puts in another order (256), so that a pinned word stays within reach.
+constexpr size_t kScan = 320;
 constexpr size_t kMaxPins = 5000, kMaxCode = 64, kMaxText = 256, kMaxSchema = 64;
 
 struct Pin { std::string text; long long time = 0; int place = 0; std::string schema; };

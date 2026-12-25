@@ -48,12 +48,17 @@ int main() {
   CHECK(cyime::PieceScore(-9.0, 2, -4.0) > cyime::PieceScore(-9.0, 1, -4.0));
 
   auto& notes = cyime::RestOfKeysNotes::Shared();
-  CHECK(!notes.Find("926"));
+  CHECK(!notes.wanted());
+  notes.Open(true);
+  CHECK(notes.wanted() && !notes.Find("926"));
   notes.Put("926", {1.0});
   notes.Put("926", {2.0});
   CHECK(notes.Find("926") && notes.Find("926")->front() == 2.0);
-  for (int i = 0; i < 100; ++i) notes.Put(std::to_string(1000 + i), {0.0});
-  CHECK(!notes.Find("926") && notes.Find("1099") && !notes.Find("1000"));
+  for (int i = 0; i < 200; ++i) notes.Put(std::to_string(1000 + i), {0.0});
+  CHECK(!notes.Find("926") && notes.Find("1199") && !notes.Find("1000"));
+
+  notes.Open(false);  // another scheme: nothing of the last one stays
+  CHECK(!notes.wanted() && !notes.Find("1199"));
 
   if (!failures) std::printf("ok\n");
   return failures ? 1 : 0;
