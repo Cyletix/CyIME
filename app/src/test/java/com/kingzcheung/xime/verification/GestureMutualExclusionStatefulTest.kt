@@ -279,13 +279,13 @@ class GestureMutualExclusionStatefulTest {
                         next
                     }
                     is GestureCmd.SaveFromRuntimeCopyAndRestart -> {
-                        // 模拟 KeyboardView.kt:433 真实运行时路径：切到具体键盘得到 forSlideKeyboard 运行副本（带 slideView=true），
-                        // 从运行副本存盘并重新 read（重启应用）。注：不带 slideView=true 直接存盘的缺陷已立档为已知反例 CE-001。
+                        // 模拟 KeyboardView.kt:433 真实运行时路径：切到具体键盘得到 forSlideKeyboard 运行副本，
+                        // 从运行副本存盘并重新 read（重启应用）。以前要手工补 slideView=true 才不丢别的键盘的手势（CE-001，2026-12-26 修）。
                         prefs.save(app)
                         val beforeRestart = KeyboardInputPreferences.read(app)
                         val profile = InputProfiles.current(cmd.schemaId)
                         val kb = SlideKeyboard.of(profile, cmd.schemaId == InputModes.ENGLISH, mainLetterPage = true)
-                        beforeRestart.forSlideKeyboard(kb, profile).copy(slideView = true).save(app)
+                        beforeRestart.forSlideKeyboard(kb, profile).save(app)
                         val afterRestart = KeyboardInputPreferences.read(app)
                         assertEquals("$tag 重启后 keySlides 丢失/漂移", beforeRestart.keySlides, afterRestart.keySlides)
                         assertEquals("$tag 重启后 cornerModes 丢失/漂移", beforeRestart.cornerModes, afterRestart.cornerModes)

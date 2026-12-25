@@ -123,7 +123,7 @@ internal fun rememberImeKeyboardCallbacks(
                     // 微软双拼的 ing 在分号上，或开启了「分号键引导辅助码」：分号键交给按键队列按实时组合态判断；空闲时照旧按全角/半角标点上屏。
                     val semicolonCode = key == ";" && (service.keyRouter.semicolonIsCode() || service.keyRouter.auxCode.semicolonTriggerArmed())
                     val semicolonIdlePunctuation = key == ";" && !numberPanel && !service.uiState.value.isAsciiMode &&
-                        service.uiState.value.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE &&
+                        service.uiState.value.inputProfile.language.symbolsAsPrinted &&
                         !semicolonCode && service.keyRouter.schemeCodeKey(key) == null
                     // 第三方方案字母表里的符号（声笔的 ; ' , . /）是编码键：交给按键队列送进 Rime（#87）。
                     val schemeCode = if (numberPanel) null else service.keyRouter.schemeCodeKey(key)
@@ -140,7 +140,10 @@ internal fun rememberImeKeyboardCallbacks(
                     } else if (semicolonIdlePunctuation) {
                         service.textCommit.commitLiteralText(service.keyRouter.semicolonPunctuation(), preserveWidth = true)
                     } else if (!numberPanel && !separator && !semicolonCode && isLiteralPunctuation(key)) {
-                        service.textCommit.commitLiteralText(key)
+                        val face = if (!service.uiState.value.isAsciiMode && service.textCommit.isFullWidthPunctuation() &&
+                            service.uiState.value.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.UNSPECIFIED)
+                            com.kingzcheung.xime.settings.KeysConfigHelper.fullWidthFace(key) else null
+                        service.textCommit.commitLiteralText(face ?: key)
                     } else {
                         val mergedKey = com.kingzcheung.xime.rime.MergedLetterInput.isGroup(key,
                             !service.uiState.value.isAsciiMode &&

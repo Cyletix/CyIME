@@ -13,6 +13,7 @@ import com.charleskorn.kaml.YamlNode
 import com.charleskorn.kaml.YamlScalar
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -382,69 +383,82 @@ object SchemaManager {
                 return@withContext InstallFromDirResult(false, failureReason =
                     badGrammars.entries.joinToString("\n") { (name, why) -> "「$name」没有导入：$why" })
             val installTargets = targetFiles - unreadableFiles.toSet() - badGrammars.keys + listOfNotNull(punctuationFile)
-            val installedFiles = SchemaManifestManager.installStagedFiles(
+            var listedBefore: Boolean? = null
+            var enabledBefore: List<String>? = null
+            var frontendChanged = false
+            try {
+              SchemaManifestManager.installStagedFiles(
                 context, packageId, displayName, version, fromMarket, staged, installTargets,
                 overwriteUserConfig = overwriteUserConfig,
-            )
-            if (installedFiles.any { it == "xime.custom.yaml" || it.startsWith("themes/") }) {
+              ) { installedFiles ->
+                frontendChanged = installedFiles.any { it == "xime.custom.yaml" || it.startsWith("themes/") }
                 // 导入包更新了前端键盘/皮肤配置或背景图：立刻刷新内存配置，不必等重启输入法才生效（#1122）。
-                runCatching {
-                    KeysConfigHelper.loadConfig(context)
-                    com.kingzcheung.xime.ui.theme.KeyboardThemes.reload(context)
-                }.onFailure { FileLogger.w(TAG, "installPackageFromMarketDir: frontend config reload skipped: ${it.message}") }
+                if (frontendChanged) reloadFrontendConfig(context)
+                val keptExisting = installTargets.distinct().filter { name ->
+                    name !in installedFiles && !SchemaManifestManager.isProtectedSystemFile(name) &&
+                        File(staged, name).isFile && File(getRimeDir(context), name).exists()
+                }
+                if (keptExisting.isNotEmpty()) FileLogger.i(TAG, "installPackageFromMarketDir: kept existing $keptExisting")
+
+                val after = discoverSchemas(context).map { it.schemaId }.toSet()
+                val newIds = (after - before).toList()
+                FileLogger.i(TAG, "installPackageFromMarketDir: schemas after install: $after, new: $newIds")
+
+                var unresolved = emptyList<String>()
+                var dependencyIds = emptyList<String>()
+                if (dependencies.isNotEmpty()) {
+                    val completion = RimeDependencyResolver.complete(
+                        context = context,
+                        schemaId = newIds.firstOrNull() ?: packageId,
+                        dependencies = dependencies,
+                        resolveUrl = resolveDepUrl,
+                    )
+                    unresolved = (completion.unresolved + completion.failedToDownload + completion.stillMissingFiles).distinct()
+                    dependencyIds = completion.downloaded
+                } else if (!fromMarket) {
+                    unresolved = targetSchemaIds.flatMap { RimeDependencyResolver.missingImportFiles(getRimeDir(context), getBuildDir(context), it) }.distinct()
+                }
+
+                SchemaManifestManager.appendDependencies(context, packageId, dependencyIds)
+
+                if (fromMarket) {
+                    listedBefore = packageId in SettingsPreferences.getInstalledMarketIds(context)
+                    SettingsPreferences.addInstalledMarketId(context, packageId)
+                }
+
+                // 至少启用一个新方案，避免 RimeEngine 因 schema_list 为空而挂起。
+                // 更新已安装方案时（switchEnabled=false）不强制切换启用列表，保留用户现有方案。
+                val availableIds = targetSchemaIds.intersect(after)
+                val firstSchema = CuratedRimeSchemes.preferredSchema(packageId, availableIds)
+                    ?: declaredOrder.firstOrNull { it in availableIds }
+                    ?: newIds.firstOrNull { it in availableIds }
+                    ?: availableIds.firstOrNull()
+                if (firstSchema != null && switchEnabled) {
+                    val enabled = getEnabledSchemas(context)
+                    enabledBefore = enabled
+                    setEnabledSchemas(context, (enabled + firstSchema).distinct())
+                    LanguagePreferences.enableForSchema(context, firstSchema)
+                }
+
+                // 包的标点补丁跟着新装的方案写好（没变不写），接下来的部署就带上。
+                runCatching { PackageDefaults.sync(context) }
+                    .onFailure { FileLogger.e(TAG, "installPackageFromMarketDir: package punctuation failed", it) }
+                FileLogger.i(TAG, "installPackageFromMarketDir: success for $packageId, firstSchema=$firstSchema")
+                InstallFromDirResult(success = true, newSchemaIds = newIds, unresolvedDeps = unresolved,
+                    parseFailures = parseFailures, resourcesOnly = definitions.isEmpty(), keptExistingFiles = keptExisting,
+                    notes = listOfNotNull(packagePunctuationNote) + badGrammars.map { (name, why) -> "「$name」没有导入：$why" } +
+                        encodingNotes.filter { it.first in installedFiles }.map { it.second },
+                    grammarModels = installedFiles.filter { '/' !in it && GrammarModelFile.isGrammar(it) })
+              }
+            } catch (e: Exception) {
+                // 文件和清单已经退回（installStagedFiles）；这里退登记、启用的方案和内存里的键盘配置。
+                if (listedBefore == false) runCatching { SettingsPreferences.removeInstalledMarketId(context, packageId) }
+                enabledBefore?.let { before -> runCatching { setEnabledSchemas(context, before) } }
+                if (frontendChanged) reloadFrontendConfig(context)
+                throw e
             }
-            val keptExisting = installTargets.distinct().filter { name ->
-                name !in installedFiles && !SchemaManifestManager.isProtectedSystemFile(name) &&
-                    File(staged, name).isFile && File(getRimeDir(context), name).exists()
-            }
-            if (keptExisting.isNotEmpty()) FileLogger.i(TAG, "installPackageFromMarketDir: kept existing $keptExisting")
-
-            val after = discoverSchemas(context).map { it.schemaId }.toSet()
-            val newIds = (after - before).toList()
-            FileLogger.i(TAG, "installPackageFromMarketDir: schemas after install: $after, new: $newIds")
-
-            var unresolved = emptyList<String>()
-            var dependencyIds = emptyList<String>()
-            if (dependencies.isNotEmpty()) {
-                val completion = RimeDependencyResolver.complete(
-                    context = context,
-                    schemaId = newIds.firstOrNull() ?: packageId,
-                    dependencies = dependencies,
-                    resolveUrl = resolveDepUrl,
-                )
-                unresolved = (completion.unresolved + completion.failedToDownload + completion.stillMissingFiles).distinct()
-                dependencyIds = completion.downloaded
-            } else if (!fromMarket) {
-                unresolved = targetSchemaIds.flatMap { RimeDependencyResolver.missingImportFiles(getRimeDir(context), getBuildDir(context), it) }.distinct()
-            }
-
-            SchemaManifestManager.appendDependencies(context, packageId, dependencyIds)
-
-            if (fromMarket) {
-                SettingsPreferences.addInstalledMarketId(context, packageId)
-            }
-
-            // 至少启用一个新方案，避免 RimeEngine 因 schema_list 为空而挂起。
-            // 更新已安装方案时（switchEnabled=false）不强制切换启用列表，保留用户现有方案。
-            val availableIds = targetSchemaIds.intersect(after)
-            val firstSchema = CuratedRimeSchemes.preferredSchema(packageId, availableIds)
-                ?: declaredOrder.firstOrNull { it in availableIds }
-                ?: newIds.firstOrNull { it in availableIds }
-                ?: availableIds.firstOrNull()
-            if (firstSchema != null && switchEnabled) {
-                setEnabledSchemas(context, (getEnabledSchemas(context) + firstSchema).distinct())
-                LanguagePreferences.enableForSchema(context, firstSchema)
-            }
-
-            // 包的标点补丁跟着新装的方案写好（没变不写），接下来的部署就带上。
-            runCatching { PackageDefaults.sync(context) }
-                .onFailure { FileLogger.e(TAG, "installPackageFromMarketDir: package punctuation failed", it) }
-            FileLogger.i(TAG, "installPackageFromMarketDir: success for $packageId, firstSchema=$firstSchema")
-            InstallFromDirResult(success = true, newSchemaIds = newIds, unresolvedDeps = unresolved,
-                parseFailures = parseFailures, resourcesOnly = definitions.isEmpty(), keptExistingFiles = keptExisting,
-                notes = listOfNotNull(packagePunctuationNote) + badGrammars.map { (name, why) -> "「$name」没有导入：$why" } +
-                    encodingNotes.filter { it.first in installedFiles }.map { it.second },
-                grammarModels = installedFiles.filter { '/' !in it && GrammarModelFile.isGrammar(it) })
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             FileLogger.e(TAG, "installPackageFromMarketDir: UNCAUGHT exception for $packageId", e)
             return@withContext InstallFromDirResult(success = false, failureReason = "安装异常: ${e.message}")
@@ -452,6 +466,13 @@ object SchemaManager {
             staged.deleteRecursively()
         }
       }
+    }
+
+    private fun reloadFrontendConfig(context: Context) {
+        runCatching {
+            KeysConfigHelper.loadConfig(context)
+            com.kingzcheung.xime.ui.theme.KeyboardThemes.reload(context)
+        }.onFailure { FileLogger.w(TAG, "installPackageFromMarketDir: frontend config reload skipped: ${it.message}") }
     }
 
     /**

@@ -2038,6 +2038,23 @@ object KeysConfigHelper {
             swipeDown = if (digit(config.swipeDown)) empty else config.swipeDown)
     }
 
+    /** 只差全角、半角的两个标点：「（」和「(」。 */
+    private fun sameButWidth(a: String, b: String): Boolean = a != b && a.length == 1 && b.length == 1 &&
+        com.kingzcheung.xime.service.punctuationWidth(a, full = true) == com.kingzcheung.xime.service.punctuationWidth(b, full = true)
+
+    /**
+     * 没标语言的导入方案直接用 xime.yaml 的表，表里角标是「画（、上屏 (」这样写的：上滑下滑也上屏画着的那个
+     * （已知反例 CE-003；中文键盘的角标由 [QwertySwipeSymbols] 给，本来就一致）。
+     */
+    internal fun cornersAsPrinted(config: KeyGestureConfig): KeyGestureConfig {
+        fun printed(def: GestureDef?) = if (def != null && sameButWidth(def.label, def.value)) def.copy(value = def.label) else def
+        return config.copy(swipeUp = printed(config.swipeUp), swipeDown = printed(config.swipeDown))
+    }
+
+    /** 主键区有没有键画着 [value] 的全角样子、送的却是半角的 [value]（逗号键：画「，」送 ,）；没有给 null。 */
+    internal fun fullWidthFace(value: String): String? = _keyGestureConfig.value.values
+        .firstOrNull { it.tap?.value == value && sameButWidth(it.tap.label, value) }?.tap?.label
+
     /**
      * 根据输入模式获取某个按键的手势配置。英文键盘的字母键长按列表按「英文长按弹出」勾的分类排（[EnglishLongPress]）；
      * 勾的是默认（只有西欧字母）时原样，和 xime.yaml 的表一样。
@@ -2087,6 +2104,7 @@ object KeysConfigHelper {
         val letters = LetterLanguage.of(profile.language)
         if (profile.language !in setOf(InputLanguage.CHINESE, InputLanguage.ENGLISH) && letters == null)
             return config[normalized]?.let { withoutNumberRowDigits(normalized, it) }
+                ?.let { if (profile.language == InputLanguage.UNSPECIFIED) cornersAsPrinted(it) else it }
         // 西班牙、德、法、俄、韩语键盘用英文键盘的角标（同一位置同一个半角符号）。
         val english = englishKeyboard || letters != null
         val custom = letterLayout(schemaId, isAsciiMode)

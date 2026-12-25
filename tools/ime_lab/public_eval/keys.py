@@ -36,6 +36,7 @@ def main():
     p.add_argument("--half", default="final")
     p.add_argument("--every", type=int, default=1)
     p.add_argument("--short", action="store_true")
+    p.add_argument("--mixed", action="store_true")  # build_mixed_set.py: English words have no 双拼 code; full pinyin and 14 keys only
     a = p.parse_args()
     rows = [l.rstrip("\n").split("\t") for l in open(a.cases, encoding="utf-8")][1:]
     rows = [r for r in rows if a.half == "all" or r[1] == a.half][::a.every]
@@ -44,7 +45,7 @@ def main():
         context = len(rows[0]) > 5 if rows else False  # build_context_set.py: the text before the clause; build_pronoun_set.py: and the pronoun before it
         f.write("id\ttext\tpinyin\tflypy\tgroup" + ("\tcontext" if context else "") + ("\tlast" if rows and len(rows[0]) > 6 else "") + "\n")
         for r in rows:
-            codes = [flypy(s, a.short) for s in r[4].split("'")]
+            codes = ["xx" if a.mixed else flypy(s, a.short) for s in r[4].split("'")]
             if None in codes:
                 continue
             f.write("\t".join([r[0], r[3], r[4], "".join(codes), r[2]] + r[5:7]) + "\n")

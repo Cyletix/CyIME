@@ -12,6 +12,8 @@ import com.kingzcheung.xime.service.ImeKeyRouter
 import com.kingzcheung.xime.service.ImeTextCommit
 import com.kingzcheung.xime.service.InputUIState
 import com.kingzcheung.xime.service.XimeInputMethodService
+import com.kingzcheung.xime.settings.GestureDef
+import com.kingzcheung.xime.settings.KeyGestureConfig
 import com.kingzcheung.xime.settings.InputProfiles
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.PackageDefaults
@@ -43,9 +45,8 @@ import java.util.zip.ZipOutputStream
 /**
  * 已知真实反例监测测试（对应 verification/counterexamples.yaml 中的 CE-001..CE-005）。
  *
- * 本次建立验证体系遵循「不改变现有产品行为」，故将试点自动化验证真实抓出的 5 条生产代码反例
- * 锁定在此监测套件中（断言当前反例仍可复现）；
- * 一旦未来修复了任一条缺陷，对应的 Watch 测试会立即失败提醒，将其转正为永久阻断门禁并更新 counterexamples.yaml。
+ * 试点自动化验证抓出的 5 条生产代码反例都已修好（2026-12-25、12-26），这里留着防回归。
+ * 以后再立档的反例：没修时断言「仍可复现」，修好后改成断言正确的行为，并更新 counterexamples.yaml。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class)
@@ -54,23 +55,20 @@ class KnownCounterexamplesWatchTest {
     private val app: Application
         get() = ApplicationProvider.getApplicationContext()
 
+    /** 2026-12-26 已修：键盘用的那一份自己带着记号，直接存盘也不动别的键盘的手势。留着防回归。 */
     @Test
-    fun ce001_forSlideKeyboardWithoutManualSlideViewFlagWipesMergedKeyLettersOnSave() {
+    fun ce001_savingTheKeyboardsOwnCopyKeepsOtherKeyboardsGestures() {
         SettingsPreferences.getPrefsPublic(app).edit().clear().commit()
         KeysConfigHelper.loadConfig(app)
         val initial = KeyboardInputPreferences()
         initial.save(app)
         assertTrue(KeySlide.KEY_LETTERS in KeyboardInputPreferences.read(app).keySlides.merged)
 
-        // 直接拿 forSlideKeyboard 结果存盘（未手工补 .copy(slideView = true)）
+        // 直接拿 forSlideKeyboard 结果存盘
         val runtime = KeyboardInputPreferences.read(app)
             .forSlideKeyboard(SlideKeyboard.CHINESE_LETTERS, InputProfiles.current("rime_ice"))
-        assertFalse("CE-001 现状：forSlideKeyboard 未置 slideView=true", runtime.slideView)
         runtime.save(app)
-        assertFalse(
-            "CE-001 已修复！请将本断言转正为 GESTURE-004 主门禁并关闭 verification/counterexamples.yaml#CE-001",
-            KeySlide.KEY_LETTERS in KeyboardInputPreferences.read(app).keySlides.merged,
-        )
+        assertEquals(initial.keySlides, KeyboardInputPreferences.read(app).keySlides)
     }
 
     /** 2026-12-25 已修：说清哪一行有控制字符，不再抛异常。留着防回归。 */
@@ -81,9 +79,9 @@ class KnownCounterexamplesWatchTest {
         assertEquals(null, RimeYamlCheck.problem("patch:\n  a: \"\\0\"\n"))
     }
 
+    /** 2026-12-26 已修：没标语言的导入方案，屏幕键盘上的符号也是印什么上屏什么；实体键盘照旧跟全角/半角。留着防回归。 */
     @Test
-    fun ce003_unspecifiedExternalSchemaCornerSymbolIsRewrittenInHalfWidth() {
-        SettingsPreferences.setPunctuationFullWidth(app, false)
+    fun ce003_unspecifiedExternalSchemaCommitsSymbolsAsPrinted() {
         val service = mock<XimeInputMethodService>()
         val uiState = mutableStateOf(InputUIState(currentSchemaId = "external_lince", isAsciiMode = false))
         val candidateState = mutableStateOf(CandidateState())
@@ -96,12 +94,19 @@ class KnownCounterexamplesWatchTest {
         doAnswer { inv -> app.getSharedPreferences(inv.getArgument(0), inv.getArgument(1)) }
             .`when`(service).getSharedPreferences(org.mockito.kotlin.any(), org.mockito.kotlin.any())
 
-        val literal = ImeTextCommit(service).keyboardLiteral("』", hardware = false)
-        assertEquals(
-            "CE-003 已修复！请将未绑定语言外部方案纳入 RIME-004 主门禁并关闭 verification/counterexamples.yaml#CE-003",
-            "\"",
-            literal,
-        )
+        val commit = ImeTextCommit(service)
+        for (full in listOf(true, false)) {
+            SettingsPreferences.setPunctuationFullWidth(app, full)
+            for (symbol in listOf("』", "/", "@", "，", "、", "(")) assertEquals(symbol, commit.keyboardLiteral(symbol, hardware = false))
+        }
+        assertEquals("/", commit.keyboardLiteral("／", hardware = true))
+        // 键上滑的角标：画着「（」就上屏「（」；逗号键画「，」送 , 。
+        KeysConfigHelper.loadConfig(app)
+        val raw = KeyGestureConfig(swipeUp = GestureDef(label = "（", value = "("), swipeDown = GestureDef(label = "@", value = "@"))
+        assertEquals("（", KeysConfigHelper.cornersAsPrinted(raw).swipeUp?.value)
+        assertEquals("@", KeysConfigHelper.cornersAsPrinted(raw).swipeDown?.value)
+        assertEquals("，", KeysConfigHelper.fullWidthFace(","))
+        assertEquals(null, KeysConfigHelper.fullWidthFace("/"))
     }
 
     /** 2026-12-25 已修：有自己那一段就原地换，不再挪到最前面。留着防回归。 */
@@ -134,8 +139,9 @@ class KnownCounterexamplesWatchTest {
         }
     }
 
+    /** 2026-12-26 已修：文件装好以后的步骤（登记、启用、下载依赖）出错也整个退回。留着防回归。 */
     @Test
-    fun ce005_postInstallExceptionLeavesHalfInstalledPackageOnDisk() {
+    fun ce005_postInstallExceptionRollsBackThePackage() {
         val root = Files.createTempDirectory("ce005-").toFile()
         try {
             val files = File(root, "files").apply { mkdirs() }
@@ -163,11 +169,9 @@ class KnownCounterexamplesWatchTest {
                 )
             }
             assertFalse(result.success)
-            assertTrue(
-                "CE-005 已修复！请将后置异常回滚转正为 RIME-005 主门禁并关闭 verification/counterexamples.yaml#CE-005",
-                File(rime, "half_schema.schema.yaml").isFile &&
-                    SchemaManifestManager.getManifestFile(context, "pkg_ce5").isFile,
-            )
+            assertFalse(File(rime, "half_schema.schema.yaml").exists())
+            assertFalse(SchemaManifestManager.getManifestFile(context, "pkg_ce5").exists())
+            assertFalse("half_schema" in SchemaManifestManager.getRegistryFile(context).takeIf { it.exists() }?.readText().orEmpty())
         } finally {
             root.deleteRecursively()
         }

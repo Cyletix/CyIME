@@ -1998,7 +1998,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             // 分号是编码键的方案（微软双拼）或中排分号键/分号引导辅助码排进队列后遇到空闲态：没在打字时点屏幕上的分号键按全半角标点上屏。
             if (hardwareEvent == null && key == ";" && schemeCode == null &&
                 (semicolonIsCode() || (!service.uiState.value.isAsciiMode &&
-                    service.uiState.value.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE)) &&
+                    service.uiState.value.inputProfile.language.symbolsAsPrinted)) &&
                 service.t9PartialSegments.isEmpty() &&
                 service.rimeEngine.readQueuedInput().isNullOrEmpty()) {
                 service.textCommit.literalSubmission(semicolonPunctuation(), preserveWidth = true)?.invoke()

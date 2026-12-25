@@ -10,6 +10,12 @@ enum class InputLanguage(val id: String, val displayName: String) {
     /** Languages typed letter by letter straight into the editor (see [LetterLanguage]), with word completions above. */
     val typesLettersDirectly: Boolean get() = this == ENGLISH || LetterLanguage.of(this) != null
 
+    /**
+     * 屏幕键盘上的符号印什么上屏什么，不跟全角/半角转换。没标语言的导入方案也算：多半是中文，键帽本来就照原样画，
+     * 按宽度转的话键上印着 /、上屏是 ／（已知反例 CE-003）。
+     */
+    val symbolsAsPrinted: Boolean get() = this == CHINESE || this == UNSPECIFIED
+
     companion object {
         /**
          * The elder package offers only Chinese and English; see docs/development/elder-pack-spec.md.
