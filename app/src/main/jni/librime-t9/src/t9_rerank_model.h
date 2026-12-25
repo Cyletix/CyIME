@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -21,7 +22,10 @@ class T9RerankModel {
 
   // ln P of each text after `context` (both as token numbers, without <s>); the characters added up. NaN for an empty
   // text and for one longer than the model has places for. The same numbers whatever was scored before and beside it.
-  std::vector<double> Score(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts);
+  // `stop`, asked between layers: true gives up at once, every text NaN, and nothing half read is kept (the second
+  // model takes a layer of its six where a key would otherwise wait for all of them).
+  std::vector<double> Score(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
+                            const std::function<bool()>& stop = {});
 
   size_t vocabulary() const { return vocabulary_; }
   size_t places() const { return places_; }
@@ -38,8 +42,9 @@ class T9RerankModel {
   struct Layer;
   struct Tree;
   T9RerankModel();
-  std::vector<double> ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts);
-  void Read(size_t from);
+  std::vector<double> ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
+                                   const std::function<bool()>& stop);
+  bool Read(size_t from, const std::function<bool()>& stop);  // false: stopped
   void Weigh(const std::vector<int32_t>& nodes);
   size_t vocabulary_ = 0, places_ = 0, width_ = 0, last_read_ = 0, kept_ = 0;
   std::vector<float> embedding_scale_;

@@ -686,6 +686,10 @@ double ms_per_key = 0;  // of recent searches; 0: none yet
 double MsSince(Clock::time_point from) { return std::chrono::duration<double, std::milli>(Clock::now() - from).count(); }
 
 bool KeyWaits() { return !awaited && keys_waiting.load(std::memory_order_relaxed) != keys_before; }
+// The single word's choice (T9SetChoosingWords): keys queued since it began.
+bool choosing_words = false;
+unsigned word_keys_before = 0;
+bool KeyWaitsForWord() { return choosing_words && keys_waiting.load(std::memory_order_relaxed) != word_keys_before; }
 
 bool SearchTimeUp() {
   if (!kTimed) return false;
@@ -757,7 +761,11 @@ struct SecondHolder {
   std::string file_stamp, failed_stamp;
   std::atomic<bool> loading{false};
   std::thread loader;
-  ~SecondHolder() { if (loader.joinable()) loader.join(); }
+  // Counted up by Release (under `mutex`): a read begun before it is thrown away when it ends, so that Release need not
+  // wait for it (2026-12-25 review: closing the engine, restoring a backup, waited for 55 MB read on a low priority thread,
+  // seconds on a slow phone). The holder is never destroyed, so that such a read may still end after the process began to
+  // exit.
+  uint64_t generation = 0;
   static std::string Stamp(const path& at) {
     std::error_code error;
     if (!std::filesystem::is_regular_file(at, error)) return std::string();
@@ -786,7 +794,7 @@ struct SecondHolder {
     }
     std::error_code error;
     if (!std::filesystem::is_regular_file(wanted, error)) { failed = wanted; failed_stamp.clear(); return false; }
-    const auto load = [this, wanted] {
+    const auto load = [this, wanted, began = generation] {
       const std::string stamp = Stamp(wanted);  // before reading: changed while read, it is read again
       std::unique_ptr<cyime::T9RerankModel> read;
       try {
@@ -795,6 +803,7 @@ struct SecondHolder {
         LOG(ERROR) << "T9 second sentence model not read: " << error.what();
       }
       std::lock_guard<std::mutex> lock(mutex);
+      if (began != generation) { loading = false; return; }  // released meanwhile: this one is not wanted any more
       if (read && read->vocabulary() == 8000 && read->places() >= 126) { model = std::move(read); file = wanted; file_stamp = stamp; }
       else { model.reset(); failed = wanted; failed_stamp = stamp; LOG(ERROR) << "T9 second sentence model unusable: " << wanted; }
       loading = false;
@@ -811,9 +820,12 @@ struct SecondHolder {
     return model && file == wanted;
 #endif
   }
+  // Without waiting for a read under way: it ends on its own and is thrown away. Until then `loading` keeps a new one
+  // from starting beside it.
   void Release() {
-    if (loader.joinable()) loader.join();
     std::lock_guard<std::mutex> lock(mutex);
+    ++generation;
+    if (loader.joinable()) loader.detach();
     model.reset();
     file.clear();
     failed.clear();
@@ -823,8 +835,8 @@ struct SecondHolder {
 };
 
 SecondHolder& Second() {
-  static SecondHolder holder;
-  return holder;
+  static SecondHolder* const holder = new SecondHolder;  // never destroyed: see `generation`
+  return *holder;
 }
 }  // namespace
 
@@ -861,7 +873,8 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
     if (!second.Ready(resolved.parent_path() / "t9_second.onnx")) return today;
     if (context.size() + 40 >= second.model->places()) context.erase(context.begin(), context.end() - std::min(context.size(), second.model->places() - 41));
     if (waits()) return today;  // the tokens and the lock took a while
-    const auto scores = second.model->Score(context, tokens);
+    // A key coming while it reads: given up after the layer under way, today's choice (all NaN below).
+    const auto scores = second.model->Score(context, tokens, waits);
     size_t pick = today;
     double best = -std::numeric_limits<double>::infinity();
     for (size_t k = 0; k < near.size(); ++k) {
@@ -879,8 +892,9 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
 bool T9SecondScores(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                     std::vector<double>* scores) {
   if (!scores || texts.empty() || !(SecondShare() > 0)) return false;
-  // As in T9ChooseWithSecond: it cannot stop half way, so not with a key or a commit waiting.
-  const auto waits = [] { return refining && (KeyWaits() || (awaited && search_open && SearchTimeUp())); };
+  // As in T9ChooseWithSecond: not with a key or a commit waiting, and given up between its layers when one comes. The
+  // single word's choice is no sentence refinement (`refining` false): there a key queued since it began counts.
+  const auto waits = [] { return KeyWaitsForWord() || (refining && (KeyWaits() || (awaited && search_open && SearchTimeUp()))); };
   if (waits()) return false;
   try {
     const auto resolved = ModelPathCache().Resolve(model);
@@ -902,7 +916,7 @@ bool T9SecondScores(const std::string& model, const std::string& left_context, c
     if (!second.Ready(resolved.parent_path() / "t9_second.onnx")) return false;
     if (context.size() + 40 >= second.model->places()) context.erase(context.begin(), context.end() - std::min(context.size(), second.model->places() - 41));
     if (waits()) return false;
-    *scores = second.model->Score(context, tokens);
+    *scores = second.model->Score(context, tokens, waits);
     return scores->size() == texts.size() &&
            std::all_of(scores->begin(), scores->end(), [](double v) { return std::isfinite(v); });
   } catch (const std::exception& error) {
@@ -956,6 +970,10 @@ void T9SentenceSearchDone() {
 
 void T9KeyWaiting(bool commit) { (commit ? commits_waiting : keys_waiting).fetch_add(1, std::memory_order_relaxed); }
 void T9SetRefinementAwaited(bool value) { awaited_next = value; }
+void T9SetChoosingWords(bool active) {
+  choosing_words = active;
+  if (active) word_keys_before = keys_waiting.load(std::memory_order_relaxed);
+}
 
 bool T9SentenceModelLoaded(const std::string& model) {
 #if defined(__ANDROID__)

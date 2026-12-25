@@ -44,6 +44,9 @@ void T9SentenceSearchDone();
 void T9KeyWaiting(bool commit);
 // Before a refinement that a commit waits for already: later keys do not stop it, and it has less time.
 void T9SetRefinementAwaited(bool awaited);
+// Around the pause's choice of a single word (RefineWordChoice), which is no sentence refinement: a key queued meanwhile
+// stops the second model there too (T9SecondScores), where it used to read to the end.
+void T9SetChoosingWords(bool active);
 // Whether the model can score right now. Not read yet: it is read in the background and this says false, so that the
 // first word after the keyboard starts does not hold up the next key.
 bool T9SentenceModelLoaded(const std::string& model);
