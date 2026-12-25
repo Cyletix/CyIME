@@ -20,8 +20,12 @@
 #include <cstdlib>
 #include <fstream>
 #include <limits>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
 
 namespace cyime {
 
@@ -36,7 +40,8 @@ class PersonNames {
   static constexpr double kMost = 0.5;
 
   // `id(character)`: the model's word, negative when it has none; `frequency(id)`: ln of its probability anywhere.
-  // Rows: S<TAB>surname<TAB>share of the population in percent; G<TAB>given name<TAB>weight. Others are skipped.
+  // Rows: S<TAB>surname<TAB>share of the population in percent; G<TAB>given name<TAB>weight; T<TAB>form of address
+  // after a surname (总, 老师)<TAB>weight, on the scale of the given names. Others are skipped.
   template <class Id, class Frequency>
   bool Load(const std::string& path, const Id& id, const Frequency& frequency) {
     std::ifstream file(path);
@@ -57,8 +62,9 @@ class PersonNames {
         const int32_t word = id(text);
         if (word >= 0) surnames_[text] = word;
         if (word >= 0) after_[word] = std::log(std::min(kMost, rate * weight / 100 / std::exp(frequency(word))));
-      } else if (line[0] == 'G' && given_.emplace(text, weight).second) {
+      } else if ((line[0] == 'G' || line[0] == 'T') && given_.emplace(text, weight).second) {
         total += weight;
+        if (line[0] == 'T') address_.insert(text);
       }
     }
     for (auto& name : given_) name.second = std::log(name.second / total);
@@ -90,6 +96,21 @@ class PersonNames {
     const size_t bytes = SurnameBytes(text);
     return bytes ? Given(text.substr(bytes)) : Never();
   }
+  // The given name in a text that is a surname and a given name; empty for any other, 王老师 among them.
+  std::string PersonIn(const std::string& text) const {
+    const size_t bytes = SurnameBytes(text);
+    const std::string given = bytes ? text.substr(bytes) : std::string();
+    return address_.count(given) ? std::string() : given;
+  }
+  // The table read last, for the learning of a commit, which has no model at hand. Every schema names the same one.
+  static std::shared_ptr<const PersonNames> Shared() {
+    std::lock_guard<std::mutex> hold(SharedLock());
+    return SharedTable();
+  }
+  static void Share(std::shared_ptr<const PersonNames> names) {
+    std::lock_guard<std::mutex> hold(SharedLock());
+    SharedTable() = std::move(names);
+  }
   // ln(e^a + e^b), either of them may be Never().
   static double Either(double a, double b) {
     if (!std::isfinite(a)) return b;
@@ -108,6 +129,16 @@ class PersonNames {
   std::unordered_map<std::string, int32_t> surnames_;
   std::unordered_map<int32_t, double> after_;
   std::unordered_map<std::string, double> given_;
+  std::unordered_set<std::string> address_;
+
+  static std::mutex& SharedLock() {
+    static std::mutex lock;
+    return lock;
+  }
+  static std::shared_ptr<const PersonNames>& SharedTable() {
+    static std::shared_ptr<const PersonNames> table;
+    return table;
+  }
 };
 
 }  // namespace cyime

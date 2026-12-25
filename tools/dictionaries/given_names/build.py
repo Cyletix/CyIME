@@ -4,7 +4,7 @@
   uv run --with pypinyin python tools/dictionaries/given_names/build.py [--weights 800,300,100]
 
 读同目录的 given-names.txt（两个字的名，分三档）、surnames.tsv（姓）、called.tsv（称呼、单字名）。写两份：
-  app/src/main/assets/rime_chinese/cyime_given_names.txt  引擎用：S 姓 占人口百分比、G 名和称呼 分量（librime-t9/src/person_names.h）
+  app/src/main/assets/rime_chinese/cyime_given_names.txt  引擎用：S 姓 占人口百分比、G 名 分量、T 称呼 分量（librime-t9/src/person_names.h）
   app/data/cyime_given_names.tsv                          词库里没有、或者压得太低的：词、拼音、权重（构建时只往上提）。
                                                           两个字的名（心怡）；常见的姓配称呼（张姐、陈工）、小李 老王、姓配单字名（刘军）
 三个字的全名不收：姓和名各一张表，引擎自己拼（张 + 心怡）。
@@ -71,7 +71,7 @@ def main():
                        "".join(f"S\t{x[0]}\t{x[1]}\n" for x in surnames) +
                        "".join(f"G\t{n}\t{SHARE[t]}\n" for n, t in names.items()) +
                        "".join(f"G\t{n}\t{SHARE_ONE[t]}\n" for n, t in one.items() if n not in after) +
-                       "".join(f"G\t{n}\t{w}\n" for n, w in after.items()), encoding="utf-8", newline="\n")
+                       "".join(f"T\t{n}\t{w}\n" for n, w in after.items()), encoding="utf-8", newline="\n")
     words, by_code, _ = new_words.load_dict()
     for line in (ROOT / "app/data/cyime_new_words.tsv").read_text(encoding="utf-8").splitlines():
         f = line.split("\t")

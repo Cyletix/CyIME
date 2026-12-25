@@ -120,6 +120,7 @@ class T9NgramModel {
   int64_t FindTrigram(uint64_t first, uint64_t last, uint32_t word) const;
 
   mutable std::atomic<const cyime::PersonNames*> names_{nullptr};
+  mutable std::shared_ptr<const cyime::PersonNames> names_kept_;
   mutable std::atomic<bool> names_read_{false};
   bool compact_ = false;
   uint32_t version_ = 0;
