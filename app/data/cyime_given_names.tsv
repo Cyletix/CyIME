@@ -78,7 +78,7 @@
 万姐	wan jie	51
 万姨	wan yi	10
 万导	wan dao	11
-万小姐	wan xiao jie	28
+万小姐	wan xiao jie	14
 万局	wan ju	8
 万工	wan gong	19
 万律师	wan lv shi	15
@@ -202,7 +202,7 @@
 东辉	dong hui	100
 东雪	dong xue	100
 东霞	dong xia	100
-严主任	yan zhu ren	28
+严主任	yan zhu ren	3
 严医生	yan yi sheng	38
 严叔	yan shu	23
 严叔叔	yan shu shu	19
@@ -364,7 +364,7 @@
 乔工	qiao gong	13
 乔师傅	qiao shi fu	26
 乔律师	qiao lv shi	10
-乔总	qiao zong	65
+乔总	qiao zong	1
 乔教练	qiao jiao lian	10
 乔某	qiao mou	13
 乔爷爷	qiao ye ye	8
@@ -1440,13 +1440,13 @@
 兰叔	lan shu	12
 兰叔叔	lan shu shu	10
 兰同学	lan tong xue	15
-兰哥	lan ge	27
+兰哥	lan ge	11
 兰姐	lan jie	27
 兰娟	lan juan	100
 兰工	lan gong	10
 兰师傅	lan shi fu	20
 兰律师	lan lv shi	8
-兰总	lan zong	50
+兰总	lan zong	10
 兰教授	lan jiao shou	8
 兰教练	lan jiao lian	8
 兰某	lan mou	10
@@ -1455,7 +1455,7 @@
 兰老板	lan lao ban	15
 兰英	lan ying	300
 兰阿姨	lan a yi	15
-关主任	guan zhu ren	15
+关主任	guan zhu ren	11
 关医生	guan yi sheng	20
 关叔	guan shu	12
 关叔叔	guan shu shu	10
@@ -1463,7 +1463,7 @@
 关姐	guan jie	27
 关工	guan gong	10
 关律师	guan lv shi	8
-关总	guan zong	50
+关总	guan zong	32
 关教授	guan jiao shou	8
 关教练	guan jiao lian	8
 关某	guan mou	10
@@ -2256,7 +2256,7 @@
 可馨	ke xin	800
 史主任	shi zhu ren	32
 史书记	shi shu ji	10
-史医生	shi yi sheng	42
+史医生	shi yi sheng	1
 史叔	shi shu	25
 史叔叔	shi shu shu	21
 史同学	shi tong xue	32
@@ -2340,14 +2340,14 @@
 司女士	si nv shi	11
 司姐	si jie	12
 司师傅	si shi fu	9
-司总	si zong	22
+司总	si zong	2
 司老师	si lao shi	106
 吉医生	ji yi sheng	9
 吉哥	ji ge	12
 吉女士	ji nv shi	11
 吉姐	ji jie	12
 吉师傅	ji shi fu	9
-吉总	ji zong	22
+吉总	ji zong	11
 吉老师	ji lao shi	103
 向主任	xiang zhu ren	26
 向丽	xiang li	100
@@ -3739,7 +3739,7 @@
 姬哥	ji ge	9
 姬女士	ji nv shi	8
 姬姐	ji jie	9
-姬总	ji zong	16
+姬总	ji zong	11
 姬老师	ji lao shi	77
 娄医生	lou yi sheng	8
 娄哥	lou ge	11
@@ -3962,7 +3962,7 @@
 孔导	kong dao	10
 孔工	kong gong	17
 孔律师	kong lv shi	14
-孔总	kong zong	85
+孔总	kong zong	22
 孔教练	kong jiao lian	14
 孔某	kong mou	17
 孔校长	kong xiao zhang	8
@@ -4101,7 +4101,7 @@
 孟刚	meng gang	9
 孟勇	meng yong	9
 孟医生	meng yi sheng	58
-孟叔	meng shu	35
+孟叔	meng shu	31
 孟叔叔	meng shu shu	29
 孟同学	meng tong xue	44
 孟哥	meng ge	78
@@ -4121,7 +4121,7 @@
 孟平	meng ping	9
 孟强	meng qiang	9
 孟律师	meng lv shi	23
-孟总	meng zong	145
+孟总	meng zong	7
 孟护士	meng hu shi	9
 孟敏	meng min	9
 孟教练	meng jiao lian	23
@@ -4156,7 +4156,7 @@
 季小姐	ji xiao jie	11
 季工	ji gong	8
 季师傅	ji shi fu	15
-季总	ji zong	38
+季总	ji zong	11
 季某	ji mou	8
 季经理	ji jing li	11
 季老板	ji lao ban	11
@@ -4712,7 +4712,7 @@
 小凡	xiao fan	300
 小凤	xiao feng	300
 小刁	xiao diao	90
-小匡	xiao kuang	69
+小匡	xiao kuang	33
 小卓	xiao zhuo	129
 小单	xiao shan	228
 小南	xiao nan	63
@@ -4745,7 +4745,7 @@
 小宫	xiao gong	117
 小寇	xiao kou	87
 小封	xiao feng	69
-小尚	xiao shang	246
+小尚	xiao shang	59
 小尤	xiao you	156
 小尹	xiao yin	780
 小屈	xiao qu	165
@@ -4783,7 +4783,7 @@
 小查	xiao zha	75
 小柯	xiao ke	240
 小栗	xiao li	60
-小栾	xiao luan	90
+小栾	xiao luan	25
 小桂	xiao gui	99
 小桑	xiao sang	84
 小楚	xiao chu	60
@@ -4807,7 +4807,7 @@
 小滕	xiao teng	165
 小潘	xiao pan	1249
 小焦	xiao jiao	300
-小牟	xiao mou	159
+小牟	xiao mou	11
 小琳	xiao lin	300
 小琴	xiao qin	800
 小瑜	xiao yu	300
@@ -4821,7 +4821,7 @@
 小磊	xiao lei	300
 小祁	xiao qi	183
 小祝	xiao zhu	270
-小秦	xiao qin	870
+小秦	xiao qin	1
 小程	xiao cheng	1350
 小窦	xiao dou	120
 小章	xiao zhang	360
@@ -4866,7 +4866,7 @@
 小袁	xiao yuan	1500
 小裴	xiao pei	228
 小褚	xiao chu	123
-小覃	xiao qin	540
+小覃	xiao qin	1
 小解	xiao xie	159
 小詹	xiao zhan	330
 小许	xiao xu	677
@@ -4880,7 +4880,7 @@
 小连	xiao lian	129
 小迟	xiao chi	72
 小邓	xiao deng	1860
-小邝	xiao kuang	72
+小邝	xiao kuang	33
 小邢	xiao xing	420
 小邬	xiao wu	96
 小邱	xiao qiu	960
@@ -4898,7 +4898,7 @@
 小阳	xiao yang	300
 小陆	xiao lu	1080
 小陈	xiao chen	8519
-小隋	xiao sui	90
+小隋	xiao sui	34
 小雷	xiao lei	638
 小霍	xiao huo	225
 小霞	xiao xia	800
@@ -5013,7 +5013,7 @@
 尹平	yin ping	8
 尹强	yin qiang	8
 尹律师	yin lv shi	21
-尹总	yin zong	130
+尹总	yin zong	9
 尹护士	yin hu shi	8
 尹敏	yin min	8
 尹教授	yin jiao shou	21
@@ -5093,7 +5093,6 @@
 岳林	yue lin	100
 岳某	yue mou	11
 岳经理	yue jing li	16
-岳老师	yue lao shi	264
 岳老板	yue lao ban	16
 岳阿姨	yue a yi	16
 岳鹏	yue peng	100
@@ -5219,7 +5218,7 @@
 席哥	xi ge	10
 席女士	xi nv shi	9
 席姐	xi jie	10
-席总	xi zong	18
+席总	xi zong	2
 席老师	xi lao shi	86
 常主任	chang zhu ren	24
 常书记	chang shu ji	8
@@ -5274,7 +5273,7 @@
 庄工	zhuang gong	12
 庄师傅	zhuang shi fu	24
 庄律师	zhuang lv shi	10
-庄总	zhuang zong	60
+庄总	zhuang zong	4
 庄教授	zhuang jiao shou	10
 庄教练	zhuang jiao lian	10
 庄某	zhuang mou	12
@@ -5312,7 +5311,7 @@
 庞太太	pang tai tai	8
 庞女士	pang nv shi	32
 庞奶奶	pang nai nai	8
-庞姐	pang jie	35
+庞姐	pang jie	9
 庞导	pang dao	8
 庞小姐	pang xiao jie	20
 庞工	pang gong	13
@@ -5346,7 +5345,7 @@
 康某	kang mou	16
 康校长	kang xiao zhang	8
 康爷爷	kang ye ye	10
-康经理	kang jing li	24
+康经理	kang jing li	4
 康老师	kang lao shi	384
 康老板	kang lao ban	24
 康阿姨	kang a yi	24
@@ -6855,7 +6854,7 @@
 方鹏	fang peng	9
 施主任	shi zhu ren	22
 施书记	shi shu ji	8
-施医生	shi yi sheng	30
+施医生	shi yi sheng	1
 施叔	shi shu	18
 施叔叔	shi shu shu	15
 施同学	shi tong xue	22
@@ -6910,7 +6909,7 @@
 旭飞	xu fei	100
 旭鹏	xu peng	100
 时主任	shi zhu ren	8
-时医生	shi yi sheng	10
+时医生	shi yi sheng	1
 时华	shi hua	100
 时同学	shi tong xue	8
 时哥	shi ge	14
@@ -6971,7 +6970,7 @@
 易安	yi an	100
 易导	yi dao	8
 易工	yi gong	13
-易师傅	yi shi fu	26
+易师傅	yi shi fu	12
 易律师	yi lv shi	10
 易总	yi zong	65
 易成	yi cheng	100
@@ -8438,7 +8437,7 @@
 柳工	liu gong	10
 柳师傅	liu shi fu	20
 柳律师	liu lv shi	8
-柳总	liu zong	50
+柳总	liu zong	11
 柳教授	liu jiao shou	8
 柳教练	liu jiao lian	8
 柳某	liu mou	10
@@ -8856,7 +8855,7 @@
 樊总	fan zong	75
 樊教授	fan jiao shou	12
 樊教练	fan jiao lian	12
-樊某	fan mou	15
+樊某	fan mou	11
 樊校长	fan xiao zhang	8
 樊爷爷	fan ye ye	9
 樊经理	fan jing li	22
@@ -8899,7 +8898,7 @@
 欧叔叔	ou shu shu	11
 欧同学	ou tong xue	16
 欧哥	ou ge	30
-欧姐	ou jie	30
+欧姐	ou jie	11
 欧工	ou gong	11
 欧师傅	ou shi fu	22
 欧律师	ou lv shi	9
@@ -9038,8 +9037,8 @@
 段医生	duan yi sheng	48
 段叔	duan shu	29
 段叔叔	duan shu shu	24
-段同学	duan tong xue	36
-段哥	duan ge	65
+段同学	duan tong xue	14
+段哥	duan ge	43
 段大夫	duan dai fu	10
 段太太	duan tai tai	14
 段奶奶	duan nai nai	14
@@ -9073,7 +9072,7 @@
 殷工	yin gong	11
 殷师傅	yin shi fu	22
 殷律师	yin lv shi	9
-殷总	yin zong	55
+殷总	yin zong	9
 殷教授	yin jiao shou	9
 殷教练	yin jiao lian	9
 殷某	yin mou	11
@@ -9129,11 +9128,11 @@
 毕阿姨	bi a yi	12
 毛主任	mao zhu ren	30
 毛书记	mao shu ji	10
-毛医生	mao yi sheng	40
+毛医生	mao yi sheng	21
 毛叔	mao shu	24
 毛叔叔	mao shu shu	20
 毛同学	mao tong xue	30
-毛哥	mao ge	54
+毛哥	mao ge	32
 毛大夫	mao dai fu	8
 毛太太	mao tai tai	12
 毛奶奶	mao nai nai	12
@@ -9150,7 +9149,7 @@
 毛某	mao mou	20
 毛校长	mao xiao zhang	10
 毛老板	mao lao ban	30
-毛董	mao dong	8
+毛董	mao dong	4
 毛警官	mao jing guan	8
 毛部长	mao bu zhang	8
 毛队	mao dui	8
@@ -9264,7 +9263,7 @@
 江教练	jiang jiao lian	22
 江明	jiang ming	8
 江杰	jiang jie	8
-江某	jiang mou	28
+江某	jiang mou	11
 江校长	jiang xiao zhang	14
 江洋	jiang yang	8
 江磊	jiang lei	8
@@ -9294,12 +9293,12 @@
 汤姐	tang jie	46
 汤姨	tang yi	8
 汤导	tang dao	10
-汤工	tang gong	17
+汤工	tang gong	2
 汤律师	tang lv shi	14
-汤总	tang zong	85
+汤总	tang zong	9
 汤教授	tang jiao shou	14
 汤教练	tang jiao lian	14
-汤某	tang mou	17
+汤某	tang mou	1
 汤校长	tang xiao zhang	8
 汤爷爷	tang ye ye	10
 汤经理	tang jing li	26
@@ -9964,10 +9963,10 @@
 熊刚	xiong gang	9
 熊勇	xiong yong	9
 熊医生	xiong yi sheng	58
-熊叔	xiong shu	35
+熊叔	xiong shu	2
 熊叔叔	xiong shu shu	29
 熊同学	xiong tong xue	44
-熊哥	xiong ge	78
+熊哥	xiong ge	2
 熊处	xiong chu	9
 熊大夫	xiong dai fu	12
 熊太太	xiong tai tai	17
@@ -10631,7 +10630,7 @@
 申叔	shen shu	13
 申叔叔	shen shu shu	11
 申同学	shen tong xue	16
-申哥	shen ge	30
+申哥	shen ge	11
 申姐	shen jie	30
 申小姐	shen xiao jie	16
 申工	shen gong	11
@@ -10719,7 +10718,7 @@
 盛姐	sheng jie	20
 盛宇	sheng yu	100
 盛小姐	sheng xiao jie	11
-盛师傅	sheng shi fu	15
+盛师傅	sheng shi fu	10
 盛平	sheng ping	100
 盛强	sheng qiang	100
 盛总	sheng zong	37
@@ -10997,7 +10996,7 @@
 秦勇	qin yong	9
 秦叔	qin shu	35
 秦同学	qin tong xue	44
-秦哥	qin ge	78
+秦哥	qin ge	36
 秦处	qin chu	9
 秦奶奶	qin nai nai	17
 秦姐	qin jie	78
@@ -11011,7 +11010,7 @@
 秦平	qin ping	9
 秦强	qin qiang	9
 秦律师	qin lv shi	23
-秦总	qin zong	145
+秦总	qin zong	40
 秦护士	qin hu shi	9
 秦敏	qin min	9
 秦教练	qin jiao lian	23
@@ -11387,7 +11386,7 @@
 纪小姐	ji xiao jie	12
 纪工	ji gong	8
 纪师傅	ji shi fu	16
-纪总	ji zong	40
+纪总	ji zong	11
 纪某	ji mou	8
 纪经理	ji jing li	12
 纪老师	ji lao shi	136
@@ -11741,7 +11740,7 @@
 老丛	lao cong	81
 老乐	lao yue	66
 老仇	lao qiu	90
-老仲	lao zhong	81
+老仲	lao zhong	53
 老任	lao ren	1230
 老伍	lao wu	390
 老佘	lao she	75
@@ -11763,7 +11762,7 @@
 老包	lao bao	261
 老匡	lao kuang	69
 老华	lao hua	183
-老卓	lao zhuo	129
+老卓	lao zhuo	26
 老单	lao shan	228
 老南	lao nan	63
 老卜	lao bu	114
@@ -11779,7 +11778,7 @@
 老吕	lao lv	1350
 老吴	lao wu	6000
 老唐	lao tang	1979
-老商	lao shang	90
+老商	lao shang	42
 老喻	lao yu	183
 老夏	lao xia	960
 老姚	lao yao	1200
@@ -11789,13 +11788,13 @@
 老孙	lao sun	854
 老季	lao ji	228
 老宁	lao ning	249
-老安	lao an	390
+老安	lao an	4
 老宋	lao song	2100
 老宗	lao zong	102
 老宫	lao gong	117
 老寇	lao kou	87
 老封	lao feng	69
-老尚	lao shang	246
+老尚	lao shang	42
 老尤	lao you	156
 老尹	lao yin	780
 老屈	lao qu	165
@@ -11807,15 +11806,15 @@
 老巫	lao wu	87
 老席	lao xi	108
 老常	lao chang	480
-老庄	lao zhuang	360
+老庄	lao zhuang	26
 老应	lao ying	99
 老庞	lao pang	390
-老康	lao kang	480
+老康	lao kang	5
 老廖	lao liao	1110
 老彭	lao peng	1536
 老惠	lao hui	66
 老戚	lao qi	120
-老敖	lao ao	78
+老敖	lao ao	20
 老文	lao wen	450
 老方	lao fang	930
 老施	lao shi	450
@@ -11839,7 +11838,7 @@
 老梅	lao mei	237
 老楚	lao chu	60
 老樊	lao fan	450
-老欧	lao ou	330
+老欧	lao ou	3
 老欧阳	lao ou yang	204
 老武	lao wu	540
 老段	lao duan	720
@@ -11853,14 +11852,14 @@
 老涂	lao tu	225
 老温	lao wen	480
 老游	lao you	213
-老滕	lao teng	165
+老滕	lao teng	34
 老潘	lao pan	1560
 老焦	lao jiao	300
 老熊	lao xiong	870
 老燕	lao yan	60
 老牟	lao mou	159
 老班	lao ban	63
-老甄	lao zhen	81
+老甄	lao zhen	52
 老甘	lao gan	285
 老申	lao shen	330
 老盛	lao sheng	222
@@ -11877,7 +11876,7 @@
 老简	lao jian	129
 老管	lao guan	195
 老纪	lao ji	240
-老缪	lao miao	129
+老缪	lao miao	20
 老翟	lao zhai	330
 老耿	lao geng	330
 老聂	lao nie	360
@@ -11888,7 +11887,7 @@
 老芦	lao lu	126
 老苏	lao su	1380
 老苑	lao yuan	75
-老苗	lao miao	225
+老苗	lao miao	20
 老苟	lao gou	96
 老范	lao fan	1080
 老荆	lao jing	66
@@ -11913,12 +11912,12 @@
 老谷	lao gu	225
 老费	lao fei	117
 老贺	lao he	630
-老辛	lao xin	210
+老辛	lao xin	89
 老连	lao lian	129
 老迟	lao chi	72
 老邓	lao deng	1850
 老邝	lao kuang	72
-老邢	lao xing	420
+老邢	lao xing	11
 老邬	lao wu	96
 老邱	lao qiu	960
 老邵	lao shao	600
@@ -11926,13 +11925,13 @@
 老郁	lao yu	63
 老郎	lao lang	84
 老郑	lao zheng	2790
-老郝	lao hao	600
+老郝	lao hao	11
 老郭	lao guo	3390
 老鄢	lao yan	60
 老金	lao jin	1050
 老钟	lao zhong	1200
 老钱	lao qian	570
-老闵	lao min	96
+老闵	lao min	28
 老阎	lao yan	810
 老阮	lao ruan	246
 老阳	lao yang	150
@@ -11967,7 +11966,6 @@
 耿同学	geng tong xue	16
 耿哥	geng ge	30
 耿女士	geng nv shi	28
-耿姐	geng jie	30
 耿小姐	geng xiao jie	16
 耿工	geng gong	11
 耿师傅	geng shi fu	22
@@ -11990,7 +11988,7 @@
 聂工	nie gong	12
 聂师傅	nie shi fu	24
 聂律师	nie lv shi	10
-聂总	nie zong	60
+聂总	nie zong	8
 聂教授	nie jiao shou	10
 聂教练	nie jiao lian	10
 聂某	nie mou	12
@@ -12414,7 +12412,7 @@
 苗工	miao gong	8
 苗师傅	miao shi fu	15
 苗总	miao zong	38
-苗某	miao mou	8
+苗某	miao mou	1
 苗经理	miao jing li	11
 苗老师	miao lao shi	171
 苗老板	miao lao ban	11
@@ -12567,7 +12565,7 @@
 荣兰	rong lan	100
 荣军	rong jun	100
 荣发	rong fa	100
-荣哥	rong ge	8
+荣哥	rong ge	1
 荣国	rong guo	100
 荣姐	rong jie	8
 荣富	rong fu	100
@@ -12618,7 +12616,7 @@
 莫工	mo gong	18
 莫师傅	mo shi fu	36
 莫律师	mo lv shi	14
-莫总	mo zong	90
+莫总	mo zong	11
 莫教授	mo jiao shou	14
 莫教练	mo jiao lian	14
 莫某	mo mou	18
@@ -12736,7 +12734,7 @@
 葛小姐	ge xiao jie	22
 葛工	ge gong	15
 葛律师	ge lv shi	12
-葛总	ge zong	75
+葛总	ge zong	3
 葛教授	ge jiao shou	12
 葛教练	ge jiao lian	12
 葛某	ge mou	15
@@ -12868,7 +12866,7 @@
 蒙姐	meng jie	17
 蒙小姐	meng xiao jie	9
 蒙师傅	meng shi fu	12
-蒙总	meng zong	31
+蒙总	meng zong	7
 蒙经理	meng jing li	9
 蒙老师	meng lao shi	149
 蒙老板	meng lao ban	9
@@ -12890,10 +12888,10 @@
 蓝医生	lan yi sheng	14
 蓝叔	lan shu	9
 蓝同学	lan tong xue	11
-蓝哥	lan ge	19
+蓝哥	lan ge	11
 蓝姐	lan jie	19
 蓝师傅	lan shi fu	14
-蓝总	lan zong	36
+蓝总	lan zong	10
 蓝经理	lan jing li	11
 蓝老师	lan lao shi	135
 蓝老板	lan lao ban	11
@@ -12984,7 +12982,7 @@
 薛婷	xue ting	8
 薛导	xue dao	16
 薛局	xue ju	10
-薛工	xue gong	26
+薛工	xue gong	18
 薛平	xue ping	8
 薛律师	xue lv shi	21
 薛总	xue zong	130
@@ -13099,7 +13097,7 @@
 覃叔	qin shu	22
 覃叔叔	qin shu shu	18
 覃同学	qin tong xue	27
-覃哥	qin ge	49
+覃哥	qin ge	36
 覃太太	qin tai tai	11
 覃女士	qin nv shi	45
 覃奶奶	qin nai nai	11
@@ -13110,10 +13108,10 @@
 覃工	qin gong	18
 覃师傅	qin shi fu	36
 覃律师	qin lv shi	14
-覃总	qin zong	90
+覃总	qin zong	40
 覃教授	qin jiao shou	14
 覃教练	qin jiao lian	14
-覃某	qin mou	18
+覃某	qin mou	11
 覃校长	qin xiao zhang	9
 覃爷爷	qin ye ye	11
 覃经理	qin jing li	27
@@ -13126,7 +13124,7 @@
 解同学	xie tong xue	8
 解哥	xie ge	14
 解女士	xie nv shi	13
-解姐	xie jie	14
+解姐	xie jie	11
 解小姐	xie xiao jie	8
 解师傅	xie shi fu	11
 解总	xie zong	26
@@ -14007,7 +14005,7 @@
 路同学	lu tong xue	11
 路哥	lu ge	19
 路女士	lu nv shi	18
-路姐	lu jie	19
+路姐	lu jie	11
 路小姐	lu xiao jie	11
 路师傅	lu shi fu	14
 路平	lu ping	100
@@ -14091,7 +14089,7 @@
 连哥	lian ge	12
 连姐	lian jie	12
 连弟	lian di	100
-连总	lian zong	22
+连总	lian zong	1
 连明	lian ming	100
 连杰	lian jie	100
 连海	lian hai	100
@@ -14190,7 +14188,7 @@
 邢哥	xing ge	38
 邢太太	xing tai tai	8
 邢奶奶	xing nai nai	8
-邢姐	xing jie	38
+邢姐	xing jie	28
 邢导	xing dao	8
 邢小姐	xing xiao jie	21
 邢工	xing gong	14
@@ -14272,7 +14270,7 @@
 邵叔	shao shu	24
 邵叔叔	shao shu shu	20
 邵同学	shao tong xue	30
-邵哥	shao ge	54
+邵哥	shao ge	1
 邵大夫	shao dai fu	8
 邵太太	shao tai tai	12
 邵奶奶	shao nai nai	12
@@ -14284,7 +14282,7 @@
 邵工	shao gong	20
 邵师傅	shao shi fu	40
 邵律师	shao lv shi	16
-邵总	shao zong	100
+邵总	shao zong	25
 邵教授	shao jiao shou	16
 邵教练	shao jiao lian	16
 邵某	shao mou	20
@@ -14507,7 +14505,7 @@
 郝小姐	hao xiao jie	30
 郝局	hao ju	8
 郝工	hao gong	20
-郝律师	hao lv shi	16
+郝律师	hao lv shi	12
 郝总	hao zong	100
 郝教授	hao jiao shou	16
 郝教练	hao jiao lian	16
@@ -14926,14 +14924,14 @@
 阎军	yan jun	8
 阎刚	yan gang	8
 阎勇	yan yong	8
-阎医生	yan yi sheng	54
+阎医生	yan yi sheng	13
 阎叔	yan shu	32
 阎叔叔	yan shu shu	27
 阎同学	yan tong xue	40
 阎哥	yan ge	73
 阎处	yan chu	8
 阎大夫	yan dai fu	11
-阎太太	yan tai tai	16
+阎太太	yan tai tai	12
 阎女士	yan nv shi	68
 阎奶奶	yan nai nai	16
 阎姐	yan jie	73
@@ -15032,7 +15030,7 @@
 阿卢	a lu	24
 阿史	a shi	13
 阿叶	a ye	29
-阿向	a xiang	10
+阿向	a xiang	1
 阿吕	a lv	27
 阿吴	a wu	120
 阿周	a zhou	114
@@ -15096,12 +15094,12 @@
 阿许	a xu	40
 阿谢	a xie	46
 阿谭	a tan	23
-阿贺	a he	13
+阿贺	a he	3
 阿贾	a jia	20
 阿赖	a lai	11
 阿赵	a zhao	120
 阿邓	a deng	37
-阿邢	a xing	8
+阿邢	a xing	1
 阿邱	a qiu	19
 阿邵	a shao	12
 阿邹	a zou	18
@@ -15474,7 +15472,7 @@
 陶院长	tao yuan zhang	8
 隋哥	sui ge	8
 隋女士	sui nv shi	8
-隋姐	sui jie	8
+隋姐	sui jie	5
 隋总	sui zong	15
 隋老师	sui lao shi	72
 雁云	yan yun	100
@@ -15695,7 +15693,7 @@
 雷太太	lei tai tai	14
 雷奶奶	lei nai nai	14
 雷姐	lei jie	65
-雷姨	lei yi	12
+雷姨	lei yi	2
 雷导	lei dao	14
 雷局	lei ju	10
 雷工	lei gong	24
@@ -16002,8 +16000,8 @@
 颖轩	ying xuan	100
 颖雯	ying wen	100
 颖颖	ying ying	100
-颜主任	yan zhu ren	18
-颜医生	yan yi sheng	24
+颜主任	yan zhu ren	3
+颜医生	yan yi sheng	13
 颜叔	yan shu	14
 颜叔叔	yan shu shu	12
 颜同学	yan tong xue	18
@@ -16187,7 +16185,7 @@
 骆姐	luo jie	20
 骆小姐	luo xiao jie	11
 骆师傅	luo shi fu	15
-骆总	luo zong	36
+骆总	luo zong	5
 骆经理	luo jing li	11
 骆老师	luo lao shi	159
 骆老板	luo lao ban	11
@@ -16366,7 +16364,7 @@
 鲁叔叔	lu shu shu	11
 鲁同学	lu tong xue	16
 鲁哥	lu ge	30
-鲁姐	lu jie	30
+鲁姐	lu jie	11
 鲁工	lu gong	11
 鲁师傅	lu shi fu	22
 鲁律师	lu lv shi	9
@@ -16743,7 +16741,7 @@
 齐家	qi jia	100
 齐导	qi dao	8
 齐工	qi gong	13
-齐师傅	qi shi fu	26
+齐师傅	qi shi fu	12
 齐律师	qi lv shi	10
 齐总	qi zong	65
 齐教授	qi jiao shou	10
@@ -16781,7 +16779,7 @@
 龙爷爷	long ye ye	13
 龙生	long sheng	100
 龙祥	long xiang	100
-龙经理	long jing li	32
+龙经理	long jing li	2
 龙老师	long lao shi	504
 龙老板	long lao ban	32
 龙英	long ying	100
@@ -16801,14 +16799,14 @@
 龚大夫	gong dai fu	8
 龚太太	gong tai tai	12
 龚奶奶	gong nai nai	12
-龚姐	gong jie	54
+龚姐	gong jie	45
 龚姨	gong yi	10
 龚导	gong dao	12
 龚小姐	gong xiao jie	30
 龚局	gong ju	8
 龚工	gong gong	20
 龚律师	gong lv shi	16
-龚总	gong zong	100
+龚总	gong zong	32
 龚教授	gong jiao shou	16
 龚教练	gong jiao lian	16
 龚某	gong mou	20

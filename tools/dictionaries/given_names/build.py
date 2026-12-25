@@ -104,6 +104,7 @@ def main():
             wanted.setdefault(called + surname, (f"{say(called)} {family(surname)}", round(count * share)))
         for name, tier in one.items():
             wanted.setdefault(surname + name, (f"{family(surname)} {say(name)}", round(COUNT_ONE[tier] * share)))
+    rare = {x for s in surnames if float(s[1]) < 0.3 for x in [s[0] + c for c in after] + [c + s[0] for c in before]}
     rows = []
     for name, (code, weight) in wanted.items():
         if weight < LEAST:
@@ -116,6 +117,8 @@ def main():
         same = max((w for w, x in by_code.get(code, []) if x != name), default=0)
         if same >= RARE_SAME:
             weight = min(weight, same if name in addresses else same // 2)
+        elif same and name in rare:  # 少见的姓：不越过任何同音词（老甄 / 落枕）
+            weight = min(weight, same)
         # 九键、14 键同一串键上读音不同的词：都不超过最常用那个的一半。
         for table in (new_words.KEYS9, new_words.KEYS14):
             top, word = keys.get(code.replace(" ", "").translate(table), (0, ""))
