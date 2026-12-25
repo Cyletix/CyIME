@@ -2,6 +2,7 @@
 #include "candidate_pins.h"
 #include "basic_particle_choices.h"
 #include "mixed_input.h"
+#include "fuzzy_rank.h"
 #include "mixed_word_rank.h"
 #include <algorithm>
 #include <cctype>
@@ -451,31 +452,13 @@ static bool FuzzyLeads(const an<Phrase>& fuzzy, const an<Phrase>& typed, double 
   return margin > 0 && fuzzy && typed && fuzzy->weight() - typed->weight() >= margin;
 }
 
-// 了 and 呢 are typed by heart whatever n and l sound like to the user, so a fuzzy spelling is hardly ever why one of them
-// fits the letters (t9_sentence_rescore.cc has the same for whole sentences).
-static bool TypedByHeart(const std::string& text) {
-  return text.find("了") != std::string::npos || text.find("呢") != std::string::npos;
-}
-
-// 模糊音 (2026-12-25): the word the letters spell as typed goes first, and somebody who turned 模糊音 on because the two
-// sound alike to them then had an unheard-of word before every common one (zidao: 自导, 知道; mintian: 民田, 明天), and
-// picking 知道 taught nothing. A word of two characters or more read through a fuzzy spelling now keeps the place its
-// weight gave it when the typed one is a thousand times as rare, or twenty times when the user has typed the first before
-// and never the other. Two words in use stay as they were, the typed one first (素质 / 数字), and so do single characters
-// (呢 / 了). The typed word follows it.
+// Whether the word read through a fuzzy spelling (模糊音) stays before the one typed right (fuzzy_rank.h).
 static bool FuzzyFarLikelier(const an<Candidate>& fuzzy, const an<Candidate>& typed) {
-  constexpr double kUnheardOf = 6.9, kTaught = 3.0;  // ln 1000, ln 20
   const auto word = As<Phrase>(Candidate::GetGenuineCandidate(fuzzy));
   const auto other = As<Phrase>(Candidate::GetGenuineCandidate(typed));
-  if (!word || !other || As<Sentence>(word) || Learned(typed) || HanCharacters(word->text()).size() < 2) return false;
-  return word->weight() - other->weight() >= (Learned(fuzzy) ? kTaught : kUnheardOf);
+  return word && other && !As<Sentence>(word) &&
+         cyime::FuzzyWordLeads(HanCharacters(word->text()).size(), word->weight(), Learned(fuzzy), other->weight(), Learned(typed));
 }
-
-// What a word or a short piece read through a fuzzy spelling pays when the sentence model weighs the words of a pause
-// against those typed right (RefineWordChoice), ln units. Pieces of public dialogue of two to four characters after their
-// text (build_piece_set.py, `tune` half, 1778, 26 keys), typed by somebody without zh ch sh ing eng: first choice right
-// 1144 before, 1363, 1356, 1346, 1327 with a cost of 2, 4, 6, 8; typed right 1481, then 1479, 1481, 1482, 1482.
-static double FuzzyWordCost(const std::string& text) { return TypedByHeart(text) ? 11.0 : 5.0; }
 
 class PolicyTranslation : public Translation {
  public:
@@ -667,17 +650,13 @@ class PolicyTranslation : public Translation {
             !FuzzyFarLikelier(*first, *typed))
           std::rotate(first, typed, typed + 1);
       }
-      // Nor does a piece of two or three characters put together from the typed letters (粗去, 桑班, 为森么) stand before a
-      // dictionary word it is far less likely than: there is no word of these letters to protect. A second word in a
-      // sentence costs it about 14 besides its own weight, so this is a gap of ln 400 between 出去 and 粗 with 去. Longer
-      // ones are weighed after the pause (t9_sentence_rescore.cc): 提供租车 is no slip for 提供注册.
-      constexpr double kPutTogether = 20.0;
+      // Nor does a piece put together from the typed letters (粗去, 桑班) stand before a dictionary word far likelier.
       const auto lead = head_.empty() ? nullptr : As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
       if (lead && lead->end() == end_ && lead->components().size() > 1 && !lead->fuzzy_spelling()) {
         const auto word = std::find_if(head_.begin() + 1, head_.end(), [&](const auto& c) { return whole_word(c) != nullptr; });
         const auto of = word == head_.end() ? nullptr : whole_word(*word);
-        const size_t characters = of && of->fuzzy_spelling() ? HanCharacters(of->text()).size() : 0;
-        if ((characters == 2 || characters == 3) && !TypedByHeart(of->text()) && of->weight() - lead->weight() >= kPutTogether)
+        if (of && of->fuzzy_spelling() &&
+            cyime::FuzzyWordLeadsPiece(HanCharacters(of->text()).size(), of->text(), of->weight(), lead->weight()))
           std::rotate(head_.begin(), word, word + 1);
       }
     }
@@ -2219,7 +2198,7 @@ class CandidatePolicy : public Filter {
       lines.push_back(sentence != nullptr);
       made.push_back(sentence && sentence->components().size() > 1);
       by_place_too = !(after_mark && (numeric || characters < 3 || !PiecesAtStart()));
-      const double fuzzy = p->fuzzy_spelling() ? FuzzyWordCost(p->text()) : 0.0;
+      const double fuzzy = p->fuzzy_spelling() ? cyime::FuzzyWordCost(p->text()) : 0.0;
       values.push_back((by_place_too ? common + here - anywhere : common) - fuzzy);
       alone.push_back(common - fuzzy);
       picks.push_back(!sentence ? p->entry().choices

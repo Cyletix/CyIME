@@ -1,6 +1,7 @@
 #include "t9_sentence_rescore.h"
 
 #include "t9_joint_decoder.h"
+#include "fuzzy_rank.h"
 #include "number_before.h"
 
 #include <algorithm>
@@ -1320,14 +1321,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         std::set<string> seen{lead->text()};
         const auto add = [&](const an<Sentence>& s, double engine) {
           if (s->end() != lead->end() || !kv_reads(s, true) || !std::isfinite(engine) || seen.count(s->text())) return;
-          // 了 and 呢 are typed by heart whatever n and l sound like, and end the same sentences: with n/l on, one in fifty
-          // sentences typed right that end in 呢 came out with 了. Taking one for the other costs more.
-          constexpr double kParticle = 8.0;
+          constexpr double kParticle = 8.0;  // TypedByHeart
           vector<double> cost(s->code().size(), kv_opts->fuzzy_slip);
           const string& text = s->text();
           if (text.size() == 3 * cost.size())
             for (size_t i = 0; i < cost.size(); ++i)
-              if (!text.compare(3 * i, 3, "了") || !text.compare(3 * i, 3, "呢")) cost[i] = std::max(cost[i], kParticle);
+              if (cyime::TypedByHeart(text.substr(3 * i, 3))) cost[i] = std::max(cost[i], kParticle);
           const double paid = FuzzyCost(q.syllables, s->code(), cost, 0, s->start() - q.start, s->end() - q.start);
           if (!(paid > 0) || !std::isfinite(paid)) return;
           seen.insert(text);
