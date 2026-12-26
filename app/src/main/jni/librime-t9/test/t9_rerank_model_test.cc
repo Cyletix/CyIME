@@ -214,6 +214,76 @@ TEST_F(RerankModelTest, GivesTheNumbersOfTheNetworkWrittenOutPlainly) {
   }
 }
 
+// Half a byte holds -7..7 as they are: every matrix, output and input at its place, the head's own row included.
+TEST_F(RerankModelTest, InHalfTheRoomSmallWeightsGiveTheSameNumbers) {
+  Model small;
+  for (const auto& name : Model::Matrices()) {
+    Table& t = small.tables.at(name);
+    for (int8_t& q : t.q) q = static_cast<int8_t>(std::max(-7, std::min(7, q / 6)));
+    t.scale *= 6;
+  }
+  const auto whole = cyime::T9RerankModel::Load(Write(small.File()));
+  const auto half = cyime::T9RerankModel::Load(Write(small.File()), true);
+  ASSERT_TRUE(whole && half);
+  for (size_t before : {0u, 5u}) {
+    const auto context = Some(before);
+    std::vector<std::vector<int32_t>> texts;
+    for (size_t i = 0; i < 9; ++i) texts.push_back(Some(1 + i));
+    EXPECT_EQ(whole->Score(context, texts), half->Score(context, texts));
+  }
+}
+
+// The largest weights there are stay on their side: 7 steps of 19 would wrap round in a signed byte. 126 beside multiples of
+// 18 fits as it is; 127 beside multiples of 19 looks as if 19 were the step (it gave -123 until 2026-12-26).
+TEST_F(RerankModelTest, InHalfTheRoomTheLargestWeightsDoNotWrapRound) {
+  for (const int top : {126, 127}) {
+    Model large;
+    for (const auto& name : Model::Matrices()) {
+      Table& t = large.tables.at(name);
+      // Steps differ from one share to the next, and from one output to the next: 18 where there is a largest one, 1 elsewhere.
+      for (int r = 0; r < t.rows; ++r)
+        for (int c = 0; c < t.columns; ++c) {
+          int8_t& q = t.q[static_cast<size_t>(r * t.columns + c)];
+          const bool wide = (r / 32 + c) % 3 == 0;
+          const int seventh = std::max(-7, std::min(7, q / 9));
+          q = static_cast<int8_t>(wide ? (r % 32 == 5 ? (c % 2 ? top : -top) : (top == 127 ? 19 : 18) * (seventh / 2)) : seventh);
+        }
+      t.scale *= 0.7f;
+    }
+    const auto whole = cyime::T9RerankModel::Load(Write(large.File()));
+    const auto half = cyime::T9RerankModel::Load(Write(large.File()), true);
+    ASSERT_TRUE(whole && half);
+    const std::vector<std::vector<int32_t>> texts{Some(9), Some(6), Some(3)};
+    const auto a = whole->Score({}, texts), b = half->Score({}, texts);
+    for (size_t i = 0; i < texts.size(); ++i) {
+      if (top == 126) EXPECT_EQ(a[i], b[i]);
+      else EXPECT_NEAR(a[i], b[i], 0.1 * static_cast<double>(texts[i].size()));  // 127 becomes 126, not -123
+    }
+  }
+}
+
+// Larger ones are cut to sixteen steps for each 32: a little off, and the same whatever was read before.
+TEST_F(RerankModelTest, InHalfTheRoomLargeWeightsAreCloseToTheNetwork) {
+  const auto own = cyime::T9RerankModel::Load(Write(model_.File()), true);
+  const auto fresh = cyime::T9RerankModel::Load(Write(model_.File()), true);
+  ASSERT_TRUE(own && fresh);
+  double off = 0, all = 0;
+  for (int turn = 0; turn < 20; ++turn) {
+    const auto context = Some(static_cast<size_t>(turn % 3 * 4));
+    const std::vector<std::vector<int32_t>> texts{Some(9), Some(9), Some(4)};
+    const auto scores = own->Score(context, texts);
+    for (size_t i = 0; i < texts.size(); ++i) {
+      const double want = model_.Plain(context, texts[i]);
+      off += std::abs(scores[i] - want);
+      all += static_cast<double>(texts[i].size());
+      fresh->Forget();
+      EXPECT_EQ(scores[i], fresh->Score(context, {texts[i]})[0]);
+    }
+  }
+  EXPECT_LT(off / all, 0.12);  // ln, a character
+  EXPECT_GT(off / all, 0.002);  // it was cut
+}
+
 TEST_F(RerankModelTest, WhatWasReadBeforeChangesNoNumber) {
   const auto own = cyime::T9RerankModel::Load(Write(model_.File()));
   const auto fresh = cyime::T9RerankModel::Load(Write(model_.File()));

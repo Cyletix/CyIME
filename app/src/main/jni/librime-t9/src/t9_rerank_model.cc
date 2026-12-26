@@ -464,6 +464,90 @@ void Shift(int8_t* x, size_t n) {
   }
 }
 
+// ---- Half a byte for each weight. ----
+// kShare inputs of an output share a step: weight = step * (half - 8), 0 <= half < 16. In the order the kernels want the
+// weights, 32 at a time: the first 16 in the low halves of 16 bytes, the other 16 in the high ones.
+constexpr size_t kShare = 32;
+constexpr size_t kMostHalved = 4096;  // inputs of a matrix kept so: eight outputs are opened on the stack
+
+// 32 weights from 16 bytes, by the steps of their outputs.
+inline void OpenHalves(const uint8_t* from, const int8_t* steps, int8_t* into) {
+#if defined(__ARM_NEON) || defined(__aarch64__)
+  const uint8x16_t h = vld1q_u8(from);
+  const int8x16_t eight = vdupq_n_s8(8);
+  vst1q_s8(into, vmulq_s8(vsubq_s8(vreinterpretq_s8_u8(vandq_u8(h, vdupq_n_u8(15))), eight), vld1q_s8(steps)));
+  vst1q_s8(into + 16, vmulq_s8(vsubq_s8(vreinterpretq_s8_u8(vshrq_n_u8(h, 4)), eight), vld1q_s8(steps + 16)));
+#elif defined(CYIME_X86)
+  const __m128i low = _mm_set1_epi8(15), eight = _mm_set1_epi8(8), even = _mm_set1_epi16(255);
+  const __m128i h = _mm_loadu_si128(reinterpret_cast<const __m128i*>(from));
+  const auto times = [&](const __m128i& halves, const int8_t* by, int8_t* to) {
+    const __m128i x = _mm_sub_epi8(halves, eight), s = _mm_loadu_si128(reinterpret_cast<const __m128i*>(by));
+    const __m128i a = _mm_mullo_epi16(x, s), b = _mm_mullo_epi16(_mm_srli_epi16(x, 8), _mm_srli_epi16(s, 8));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(to), _mm_or_si128(_mm_and_si128(a, even), _mm_slli_epi16(b, 8)));
+  };
+  times(_mm_and_si128(h, low), steps, into);
+  times(_mm_and_si128(_mm_srli_epi16(h, 4), low), steps + 16, into + 16);
+#else
+  for (size_t k = 0; k < 16; ++k) {
+    into[k] = static_cast<int8_t>(((from[k] & 15) - 8) * steps[k]);
+    into[16 + k] = static_cast<int8_t>(((from[k] >> 4) - 8) * steps[16 + k]);
+  }
+#endif
+}
+
+// The steps of eight outputs, each as often as the kernels take weights of an output at a time (4 or 8), by the 16: what
+// was just written byte by byte is slow to read back in one piece.
+inline void SpreadSteps(const int8_t* steps, size_t group, int8_t* into) {
+#if defined(__ARM_NEON) || defined(__aarch64__)
+  const int8x8_t s = vld1_s8(steps);
+  const int8x8x2_t two = vzip_s8(s, s), a = vzip_s8(two.val[0], two.val[0]), b = vzip_s8(two.val[1], two.val[1]);
+  if (group == 4) {
+    vst1q_s8(into, vcombine_s8(a.val[0], a.val[1]));
+    vst1q_s8(into + 16, vcombine_s8(b.val[0], b.val[1]));
+    return;
+  }
+  const int8x8_t by4[4] = {a.val[0], a.val[1], b.val[0], b.val[1]};  // 00001111 22223333 ...
+  for (int k = 0; k < 4; ++k) {
+    const int32x2_t w = vreinterpret_s32_s8(by4[k]);
+    vst1q_s8(into + 16 * k, vcombine_s8(vreinterpret_s8_s32(vdup_lane_s32(w, 0)), vreinterpret_s8_s32(vdup_lane_s32(w, 1))));
+  }
+#elif defined(CYIME_X86)
+  if (group == 4) {
+    const __m128i s = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(steps)), two = _mm_unpacklo_epi8(s, s);
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(into), _mm_unpacklo_epi16(two, two));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(into + 16), _mm_unpackhi_epi16(two, two));
+    return;
+  }
+  for (size_t lane = 0; lane < kOuts; ++lane) std::memset(into + lane * group, steps[lane], group);
+#else
+  for (size_t lane = 0; lane < kOuts; ++lane) std::memset(into + lane * group, steps[lane], group);
+#endif
+}
+
+// The step for the weights of one output that share it, and their halves: of the smallest step that holds them all and the
+// next finer one, which cuts the largest off, the one that is less far off altogether.
+int ShareStep(const int8_t* weights, uint8_t* halves) {
+  int top = 0;
+  for (size_t k = 0; k < kShare; ++k) top = std::max(top, std::abs(static_cast<int>(weights[k])));
+  // At most 18: 7 * 19 is no longer a signed byte once opened (127 became -123).
+  const int whole = std::min(18, std::max(1, (top + 6) / 7));
+  int best = 0, least = std::numeric_limits<int>::max();
+  for (int step = whole; step >= std::max(1, whole - 1); --step) {
+    uint8_t some[kShare];
+    int off = 0;
+    const int over = 65536 / (2 * step) + 1;  // n * over >> 16 is n / (2 * step) for the n there are (under 700)
+    for (size_t k = 0; k < kShare; ++k) {
+      const int w = weights[k];  // rounded to the nearest, halves up
+      const int half = std::min(15, std::max(0, 2 * (w + 8 * step) + step) * over >> 16);
+      some[k] = static_cast<uint8_t>(half);
+      const int far = (half - 8) * step - w;
+      off += far * far;
+    }
+    if (off < least) { least = off; best = step; std::memcpy(halves, some, kShare); }
+  }
+  return best;
+}
+
 // ---- Two threads for one matrix, as ONNX Runtime had. ----
 // Both take the next piece until none is left. The helper joins a matrix only while it is open; when the caller runs out
 // of pieces and nobody joined, it goes on at once, so it never waits for a thread that has not come to run, only for a
@@ -804,15 +888,16 @@ class Weights {
 struct T9RerankModel::Matrix {
   size_t in = 0, out = 0;
   float scale = 0;
-  std::vector<int8_t> weight;  // as the kernels want them
+  std::vector<int8_t> weight;  // as the kernels want them; empty when they are kept in half the room:
+  std::vector<uint8_t> halves;
+  std::vector<int8_t> steps;   // of each kShare inputs, eight outputs together
   std::vector<float> sum;      // of the weights of each output, for the zero point of the input
   std::vector<float> bias;
 
   // From a table input x output.
   // False when a weight does not fit the kernels (uint8 tables far off the middle).
-  bool Pack(const ByteTable& w, size_t inputs, size_t outputs) {
+  bool Pack(const ByteTable& w, size_t inputs, size_t outputs, bool half) {
     in = inputs; out = outputs; scale = w.scale;
-    weight.resize(in * out);
     std::vector<int32_t> sums(out, 0);
     const size_t group = TheKernel().group;
     // The files have int8 without a zero point, which copies as it is; anything else goes number by number first.
@@ -826,21 +911,66 @@ struct T9RerankModel::Matrix {
       }
       from = plain.data();
     }
-    // A cache line of outputs at a time: the table lies the other way round in the file, and going through it output by
-    // output took several times as long.
-    constexpr size_t kLine = 64;
-    for (size_t line = 0; line < out; line += kLine)
-      for (size_t i = 0; i < in; i += group)
-        for (size_t block = line; block < std::min(out, line + kLine); block += kOuts) {
-          int8_t* into = &weight[block * in + i * kOuts];
-          for (size_t k = 0; k < group; ++k)
-            for (size_t o = 0; o < kOuts; ++o) into[o * group + k] = from[(i + k) * out + block + o];
-        }
-    for (size_t i = 0; i < in; ++i)
-      for (size_t o = 0; o < out; ++o) sums[o] += from[i * out + o];
+    if (half) {
+      Halve(from, group, &sums);
+    } else {
+      weight.resize(in * out);
+      // A cache line of outputs at a time: the table lies the other way round in the file, and going through it output by
+      // output took several times as long.
+      constexpr size_t kLine = 64;
+      for (size_t line = 0; line < out; line += kLine)
+        for (size_t i = 0; i < in; i += group)
+          for (size_t block = line; block < std::min(out, line + kLine); block += kOuts) {
+            int8_t* into = &weight[block * in + i * kOuts];
+            for (size_t k = 0; k < group; ++k)
+              for (size_t o = 0; o < kOuts; ++o) into[o * group + k] = from[(i + k) * out + block + o];
+          }
+      for (size_t i = 0; i < in; ++i)
+        for (size_t o = 0; o < out; ++o) sums[o] += from[i * out + o];
+    }
     sum.assign(sums.begin(), sums.end());
     if (bias.empty()) bias.assign(out, 0.0f);
     return true;
+  }
+
+  // Straight from the table (`from`: input x output), a cache line of outputs and kShare inputs at a time: the weights never
+  // lie in memory whole, which the allocator would keep for itself.
+  void Halve(const int8_t* from, size_t group, std::vector<int32_t>* sums) {
+    halves.assign(in * out / 2, 0);
+    steps.resize(in / kShare * out);
+    constexpr size_t kLine = 64;
+    for (size_t i = 0; i < in; i += kShare)
+      for (size_t line = 0; line < out; line += kLine) {
+        int8_t mine[kLine][kShare];
+        const size_t some = std::min(kLine, out - line);
+        for (size_t k = 0; k < kShare; ++k)
+          for (size_t o = 0; o < some; ++o) mine[o][k] = from[(i + k) * out + line + o];
+        for (size_t o = 0; o < some; ++o) {
+          const size_t block = (line + o) / kOuts * kOuts, lane = o % kOuts, begin = block * in + i * kOuts;
+          uint8_t cut[kShare];
+          const int step = ShareStep(mine[o], cut);
+          steps[begin / kShare + lane] = static_cast<int8_t>(step);
+          uint8_t* into = &halves[begin / 2];
+          for (size_t k = 0; k < kShare; ++k) {
+            const size_t at = k / group * group * kOuts + lane * group + k % group;
+            into[at / 32 * 16 + at % 16] |= static_cast<uint8_t>(at % 32 < 16 ? cut[k] : cut[k] << 4);
+            (*sums)[line + o] += (cut[k] - 8) * step;
+          }
+        }
+      }
+  }
+
+  // The weights of the eight outputs from `o` on, as the kernels want them; in `room` (in * kOuts) when they are halved.
+  const int8_t* Weights(size_t o, int8_t* room) const {
+    if (halves.empty()) return &weight[o * in];
+    const size_t group = TheKernel().group;
+    for (size_t i = 0; i < in; i += kShare) {
+      int8_t step[kOuts * 8];
+      SpreadSteps(&steps[(o * in + i * kOuts) / kShare], group, step);
+      const uint8_t* from = &halves[(o * in + i * kOuts) / 2];
+      for (size_t k = 0; k < kShare * kOuts; k += 32) OpenHalves(from + k / 2, step + k % (kOuts * group), room + i * kOuts + k);
+    }
+    return room;
   }
 
   // `x`: rows as Quantize and Shift leave them. use(output, row, numbers): eight outputs of a row at a time. Pieces of kPiece outputs, by both hands when it is
@@ -852,13 +982,15 @@ struct T9RerankModel::Matrix {
     const auto piece = [&](size_t p) {
       int32_t sums[kRows][kOuts];
       const int8_t* at[kRows];
+      int8_t room[kMostHalved * kOuts];
       for (size_t o = p * kPiece; o < std::min(out, (p + 1) * kPiece); o += kOuts) {
         const F8 totals = Eight(&sum[o]), biases = Eight(&bias[o]);
         const I8 shift = kernel.shifted ? Whole(totals) << 7 : Same(0);
+        const int8_t* weights = Weights(o, room);
         for (size_t r = 0; r < rows; r += kRows) {
           const size_t some = std::min(kRows, rows - r);
           for (size_t k = 0; k < some; ++k) at[k] = &x[(r + k) * in];
-          kernel.run(&weight[o * in], at, some, in, sums);
+          kernel.run(weights, at, some, in, sums);
           for (size_t k = 0; k < some; ++k) {
             const Scale& q = scales[r + k];
             use(o, r + k, (Real(EightWhole(sums[k]) - shift) - totals * All(static_cast<float>(q.zero))) * All(q.step * scale) + biases);
@@ -919,7 +1051,7 @@ void T9RerankModel::Remember(size_t characters) {
   if (tree_->nodes.size() > std::max(kKept, kept_)) Forget();
 }
 
-std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path& onnx_file) {
+std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path& onnx_file, bool half) {
   if (!Quick()) return nullptr;
   const MappedFile file(onnx_file);
   if (!file.bytes().size) return nullptr;
@@ -968,7 +1100,7 @@ std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path& 
   const auto matrix = [&](const std::string& name, size_t in, size_t out, const std::string& bias, Matrix* into) {
     if (in % 16 || out % kOuts || !w.Table(name, in, out, &table)) return false;
     if (!bias.empty() && !w.Floats(bias, out, &into->bias)) return false;
-    return into->Pack(table, in, out);
+    return into->Pack(table, in, out, half && in % kShare == 0 && in <= kMostHalved);
   };
   // Some exporters name the matrices after the layers (lm.blocks.0.qkv.weight), others number them (onnx::MatMul_940, t9_rerank-
   // r6-pt1, 2026-12-23: not read here until then, and ONNX Runtime took its place). By their order in the network they are the
@@ -1158,6 +1290,7 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
   // The character that did follow: one row of the head.
   std::map<std::pair<int32_t, int32_t>, double> known;
   const size_t d = width_;
+  std::vector<int8_t> room(head_->halves.empty() ? 0 : d * kOuts);
   for (size_t i = 0; i < texts.size(); ++i) {
     if (way[i].empty()) continue;
     double total = 0;
@@ -1167,7 +1300,7 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
         const auto& node = tree_->nodes[static_cast<size_t>(way[i][k])];
         const size_t token = static_cast<size_t>(texts[i][k]), o = token / kOuts * kOuts, lane = token % kOuts;
         const int8_t* x = &tree_->end[static_cast<size_t>(way[i][k]) * d];
-        const int8_t* w = &head_->weight[o * d];
+        const int8_t* w = head_->Weights(o, room.data());
         int32_t sum = 0;
         const size_t group = TheKernel().group;
         for (size_t j = 0; j < d; j += group)
@@ -1189,7 +1322,7 @@ struct T9RerankModel::Layer {};
 struct T9RerankModel::Tree {};
 T9RerankModel::T9RerankModel() = default;
 T9RerankModel::~T9RerankModel() = default;
-std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path&) { return nullptr; }
+std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path&, bool) { return nullptr; }
 std::vector<double> T9RerankModel::Score(const std::vector<int32_t>&, const std::vector<std::vector<int32_t>>& texts,
                                          const std::function<bool()>&) {
   return std::vector<double>(texts.size(), std::numeric_limits<double>::quiet_NaN());
