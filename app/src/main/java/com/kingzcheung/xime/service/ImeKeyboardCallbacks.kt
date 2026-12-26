@@ -544,6 +544,8 @@ internal fun rememberImeKeyboardCallbacks(
                     if (moved == null) FileLogger.w("InputLatency", "candidate tap dropped: frame changed")
                     moved
                 },
+                onCandidateTouch = service.sessionController::onCandidateTouch,
+                selectAimed = service.sessionController::selectAimedCandidate,
                 onCandidateDelete = { index ->
                     service.keyRouter.deleteCandidate(index)
                 },

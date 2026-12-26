@@ -55,3 +55,40 @@ internal inline fun CandidateState.refinedTapGlobalIndex(
     val rows = read(offset, 16) ?: return null
     return rows.indices.uniqueRow(target) { rows[it] }?.plus(offset)
 }
+
+/** 手指碰到候选栏时指着的词：[state] 是那一版候选，[index] 是它在那一版里第几个。 */
+internal class CandidateAim(val state: CandidateState, val index: Int)
+
+/**
+ * 手指碰到候选栏的那一刻，人瞄准的是哪一版的哪个词。和空格一个规矩（[ShownFrame]）：看清了旧的一版、新的一版刚换上
+ * 还来不及看就按下的，瞄准的是旧的那一版；不然就是手指底下现在这个。
+ *
+ * [shown] 是现在的候选，[seen] 是刚被整理换掉、之前已经看清的那一版（没有是 null）。[current]、[earlier] 是候选栏量出来的：
+ * 现在画着的和前一版画着的候选里，手指那个位置上的词。字对不上的（插件换过的、正在过渡的）不猜，返回 null，照旧处理。
+ */
+internal fun candidateAim(shown: CandidateState, seen: CandidateState?,
+    current: com.kingzcheung.xime.ui.keyboard.BarWord?, earlier: com.kingzcheung.xime.ui.keyboard.BarWord?): CandidateAim? {
+    fun CandidateState.aim(word: com.kingzcheung.xime.ui.keyboard.BarWord?): CandidateAim? =
+        word?.takeIf { engineRow(it.index, false)?.text == it.text }?.let { CandidateAim(this, it.index) }
+    if (seen != null && seen.sameKeysAs(shown)) {
+        seen.aim(earlier)?.let { return it }
+        // 新的一版刚放上来、还没画出来：画着的仍是旧的那一版。
+        if (shown.aim(current) == null) seen.aim(current)?.let { return it }
+    }
+    return shown.aim(current)
+}
+
+/**
+ * 瞄准的第 [index] 个词在整理以后的 [current] 里排第几：字和读音都一样的；整句只认字（九键整理后首选会换读音，
+ * 「可莉 → 科技」那类，回显和注释跟着变）。不是整句的不能只认字：同一个字读音不同，用掉的键数也不同。
+ * 不是同一串按键、找不到或者不止一个，返回 null。
+ */
+internal fun CandidateState.aimedIndexIn(current: CandidateState, index: Int): Int? {
+    val target = engineRow(index, false) ?: return null
+    if (!sameKeysAs(current)) return null
+    current.candidates.indices.uniqueRow(target) { current.engineRow(it, false) }?.let { return it }
+    val sentence = wholeSentenceAt(index) ?: return null
+    return current.candidates.indices.singleOrNull {
+        current.engineRow(it, false) != null && current.wholeSentenceAt(it) == sentence
+    }
+}

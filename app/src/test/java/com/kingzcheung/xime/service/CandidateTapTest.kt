@@ -103,4 +103,40 @@ class CandidateTapTest {
         assertNull(old.updatedTapIndex(moved.copy(candidateActions = listOf(
             CandidateAction.engine(0), CandidateAction.plugin("你"))), 0, false, 8))
     }
+
+    private fun word(state: CandidateState, index: Int) = com.kingzcheung.xime.ui.keyboard.BarWord(index, state.candidates[index])
+
+    @Test fun theFingerAimsAtTheListThatWasReadNotTheOneThatJustReplacedIt() {
+        // 没有刚换过：就是手指底下这个。
+        candidateAim(old, null, word(old, 1), null)!!.let { assertSame(old, it.state); assertEquals(1, it.index) }
+        // 刚换上来不及看：是前一版那个位置上的词。候选长短不一，前一版的位置和现在的不一定同一个序号。
+        candidateAim(moved, old, word(moved, 0), word(old, 1))!!.let { assertSame(old, it.state); assertEquals(1, it.index) }
+        // 新的一版还没画出来：栏上画着的仍是旧的。
+        val longer = moved.copy(candidates = listOf("妮", "你", "泥"))
+        candidateAim(longer, old, word(old, 0), null)!!.let { assertSame(old, it.state); assertEquals(0, it.index) }
+        // 后来又按了键的，不是同一串，不算前一版。
+        candidateAim(moved.copy(inputText = "nin"), old, word(moved, 0), word(old, 0))!!.let { assertEquals(0, it.index); assertNotSame(old, it.state) }
+        // 画着的字和候选对不上，不猜。
+        assertNull(candidateAim(old, null, com.kingzcheung.xime.ui.keyboard.BarWord(0, "他"), null))
+        assertNull(candidateAim(old, null, null, null))
+        assertNull(candidateAim(old.copy(isShowingRecentClipboard = true), null, word(old, 0), null))
+    }
+
+    @Test fun theAimedWordIsFoundByWordAndReadingAndAWholeSentenceByWordOnly() {
+        assertEquals(1, old.aimedIndexIn(moved, 0))
+        assertNull(old.aimedIndexIn(moved, 2))
+        assertNull(old.aimedIndexIn(moved.copy(inputText = "nin"), 0))
+        // 只占前几个键的词换了读音就不是同一个：用掉的键数可能不同。
+        val part = old.copy(preeditText = "hai you", candidates = listOf("还有", "还"), candidateComments = listOf("hai you", "hai"))
+        val otherReading = part.copy(engineRevision = 8, candidates = listOf("环游", "还", "还有"), candidateComments = listOf("huan you", "huan", "hai you"))
+        assertNull(part.aimedIndexIn(otherReading, 1))
+        assertEquals(2, part.aimedIndexIn(otherReading, 0))
+        // 九键整理后首选换了读音，回显和注释跟着变，数字没变：整句认字。
+        val nine = CandidateState(candidates = listOf("可莉", "科技"), candidateComments = listOf("ke li", "ke ji"), inputText = "keli",
+            preeditText = "ke li", isComposing = true, engineRevision = 7, engineInput = "5354")
+        val refined = nine.copy(candidates = listOf("科技", "可莉"), candidateComments = listOf("ke ji", ""), inputText = "keji",
+            preeditText = "ke ji", engineRevision = 8)
+        assertEquals(1, nine.aimedIndexIn(refined, 0))
+        assertNull(nine.aimedIndexIn(refined.copy(candidates = listOf("科技", "可以")), 0))
+    }
 }

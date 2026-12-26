@@ -4529,6 +4529,32 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
     }
 
+    /**
+     * 点的词刚被停顿整理换了位置或者换掉（[aim]）：还在就按新位置照常选；整句已经不在新的候选里，照它的字上屏，和空格一样
+     * （ImeSessionController.refineForSpace）；都不行就不选，绝不换成别的词。
+     */
+    internal fun selectReplacedCandidate(aim: CandidateAim) {
+        aim.state.aimedIndexIn(service.candidateState.value, aim.index)?.let { return selectCandidate(it) }
+        forgetUndo.dismiss()
+        if (usesDirectFieldInput) return
+        service.composeViewRef?.let { service.feedbackManager.performKeyPressEffect(view = it) }
+        postRimeJob("select") {
+            val current = service.candidateState.value
+            aim.state.aimedIndexIn(current, aim.index)?.let {
+                return@postRimeJob selectCandidateAsync(it, snapshot = current, fromTap = true)
+            }
+            val sentence = aim.state.wholeSentenceAt(aim.index)?.takeIf { aim.state.sameKeysAs(current) && current.isComposing }
+            if (sentence == null) {
+                // 只记发生过，不记候选内容。
+                FileLogger.w("InputLatency", "candidate tap dropped: aimed word replaced")
+                return@postRimeJob
+            }
+            // 九键先选好的前半句只记在 t9PartialSegments 里，还没进输入框，和选候选上屏时一样接在前面。
+            val t9 = isT9Schema(service.uiState.value.currentSchemaId)
+            commitPreparedText(if (t9) service.t9PartialSegments.joinToString("") { it.text } + sentence else sentence, t9)
+        }
+    }
+
     /** 中文键盘且不在临时英文状态。物理键盘下 isChineseMode 依赖屏幕键盘上报，改看输入方案的语言。 */
     private fun chineseKeyboardActive(): Boolean = service.uiState.value.let {
         !it.isAsciiMode && it.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE

@@ -31,6 +31,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -133,6 +135,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.onSizeChanged
@@ -216,6 +219,8 @@ internal fun sentenceCandidateText(text: String, index: Int, drag: IntRange?,
 data class CandidateBarCallbacks(
     val onCandidateSelect: (Int) -> Unit,
     val onVisibleCandidatesChanged: ((List<String>) -> Unit)? = null,
+    /** 手指刚碰到候选栏：现在画着的、前一版画着的候选里，那个位置上的词，见 [CandidateTapAim]。 */
+    val onCandidateTouch: ((current: BarWord?, earlier: BarWord?) -> Unit)? = null,
     val onVisibleAssociationsChanged: ((List<String>) -> Unit)? = null,
     val onLogoClick: (() -> Unit)? = null,
     val onBack: (() -> Unit)? = null,
@@ -2888,8 +2893,18 @@ internal fun FixedCandidateStrip(
     val highlightAccent = visuals.accentColor
     val associationFocus = associationHighlight?.takeIf { candidates.isEmpty() }
     val highlightVisible = candidates.isNotEmpty() || associationFocus in associations.indices
+    // 手指落下时指着哪个词，见 [CandidateTapAim]。只在按下时看一眼，不接手势。
+    val tapAim = remember { CandidateTapAim() }
+    val currentTouch by rememberUpdatedState(callbacks.onCandidateTouch)
+    val noteTouch = if (callbacks.onCandidateTouch == null) Modifier else Modifier.pointerInput(tapAim) {
+        awaitEachGesture {
+            val x = awaitFirstDown(requireUnconsumed = false,
+                pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial).position.x
+            currentTouch?.invoke(tapAim.current(x), tapAim.earlier(x))
+        }
+    }
     // 候选栏里这条铺满栏高（见 candidateGapTaps），候选照旧上下居中。
-    BoxWithConstraints(modifier.clipToBounds().testTag("candidate-fixed-strip")
+    BoxWithConstraints(modifier.then(noteTouch).clipToBounds().testTag("candidate-fixed-strip")
         .onGloballyPositioned { stripOriginX = it.positionInWindow().x; stripRootOrigin = it.boundsInRoot().topLeft }
         .drawBehind {
             val rect = highlightBox.value
@@ -3069,8 +3084,16 @@ internal fun FixedCandidateStrip(
                 selectionFill = itemDrawsFill,
                 onFocusedBounds = { focusedBounds = it; focusedOnScreen = true },
                 onFocusedGone = { focusedOnScreen = false },
-                firstScreenOnly = firstScreenOnly)
+                firstScreenOnly = firstScreenOnly, tapAim = tapAim.takeIf { callbacks.onCandidateTouch != null })
             return@BoxWithConstraints
+        }
+        // 分体、不能滑的那一行：各个词排在哪里由排版好的格子现量。
+        val itemPlaces = remember { HashMap<Int, androidx.compose.ui.layout.LayoutCoordinates>() }
+        if (callbacks.onCandidateTouch != null) tapAim.showing(all, android.os.SystemClock.uptimeMillis()) {
+            itemPlaces.entries.filter { it.value.isAttached }.map { (index, item) ->
+                val bounds = item.boundsInRoot()
+                CandidateTapAim.Place(index, bounds.left - stripRootOrigin.x, bounds.right - stripRootOrigin.x)
+            }
         }
         val showDividers = candidateDividersShown(itemSpacing, itemPadding)
         val itemDividerColor = candidateDividerColor(visuals.textColor)
@@ -3097,6 +3120,7 @@ internal fun FixedCandidateStrip(
                         // 分体时中缝两边各自从头排，中缝那里不画竖线。
                         .then(if (showDividers && position > 0) Modifier.candidateLeadingDivider(itemDividerColor,
                             itemSpacing, fontSize) else Modifier)
+                        .then(if (callbacks.onCandidateTouch != null) Modifier.onGloballyPositioned { itemPlaces[index] = it } else Modifier)
                         .then(if (index == focused) Modifier.onGloballyPositioned { focusedBounds = it.boundsInRoot(); focusedOnScreen = true } else Modifier),
                     onLongClick = if (index < candidates.size) callbacks.onCandidateLongPress?.let { action -> { action(index) } }
                         else callbacks.onAssociationLongPress?.let { action -> { action(index - candidates.size) } },
@@ -3135,12 +3159,22 @@ private fun ScrollableCandidateRow(
     onFocusedBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
     onFocusedGone: () -> Unit,
     firstScreenOnly: Boolean = false,
+    /** 记下各个词排在哪里，给手指按下时用；不用时是 null。 */
+    tapAim: CandidateTapAim? = null,
 ) {
     val start = shown.first.takeUnless { shown.isEmpty() } ?: 0
     val showDividers = candidateDividersShown(itemSpacing, itemPadding)
     val itemDividerColor = candidateDividerColor(visuals.textColor)
     // 新编码或键盘焦点换了一屏：直接从那一屏开始，不带上一次滑到的位置。
     val listState = remember(scrollKey, start) { androidx.compose.foundation.lazy.LazyListState(start) }
+    // 量位置只读现成的排版结果，不在组合里登记（登记了每键要多重组一遍，见下面 readablePrefix）。
+    tapAim?.showing(all, android.os.SystemClock.uptimeMillis()) {
+        androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+            listState.layoutInfo.visibleItemsInfo.map {
+                CandidateTapAim.Place(it.index, it.offset.toFloat(), (it.offset + it.size).toFloat())
+            }
+        }
+    }
     var revealed by remember(listState) { mutableStateOf(false) }
     var lastKeyboardFocus by remember(listState) { mutableStateOf(focused) }
     LaunchedEffect(listState, focused) {

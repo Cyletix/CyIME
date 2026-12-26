@@ -14,6 +14,7 @@ import android.view.inspector.WindowInspector
 import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.filters.SdkSuppress
@@ -311,6 +312,100 @@ class SpaceAfterTypingImeTest {
         Log.i(TAG, "RESULT fast=${fast.size} changedByRefining=$changed borderline=$borderline failed=${failures.size} " +
             "fastMs=${fast.middle()}/${fast.max()} settledMs=${settled.middle()}/${settled.max()} scoring=${service.rimeEngine.t9ScoringStatus()}")
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** 候选栏上第 [index] 个词（按左右顺序）在屏幕上的中心，和栏上从左到右的位置。在主线程调用。 */
+    private fun candidateSpots(): List<android.graphics.PointF> {
+        val drops = com.kingzcheung.xime.ui.keyboard.CandidateDropTargets.shared
+        val targets = drops.javaClass.getDeclaredField("targets").apply { isAccessible = true }.get(drops) as Map<*, *>
+        val view = service.composeViewRef!!.rootView
+        val origin = IntArray(2).also { view.getLocationOnScreen(it) }
+        return targets.keys.mapNotNull { id ->
+            val node = id!!.javaClass.declaredFields.firstOrNull { it.name == "coordinates" }?.apply { isAccessible = true }?.get(id)
+                as? androidx.compose.ui.layout.LayoutCoordinates
+            node?.takeIf { it.isAttached }?.boundsInWindow()?.takeIf { it.width > 0f }
+        }.sortedBy { it.left }.map { android.graphics.PointF(origin[0] + it.left + minOf(it.width / 2, 60f), origin[1] + it.center.y) }
+    }
+
+    private fun touch(action: Int, down: Long, at: android.graphics.PointF) {
+        val event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.x, at.y, 0)
+        event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+        InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
+        event.recycle()
+    }
+
+    /**
+     * 手指点候选，停顿整理刚好这时候换了候选（2026-12-27，#1302「首候选词突然刷新成其他的」）。真的触摸，两种时机：
+     * 按着的时候换的；看清了、手指还没落下时刚换的（人来不及反应）。选中的都要是看清的那一版里手指指着的词，不能是换上来的那个。
+     * 撞不上的（整理没换这个位置、换得太早）不算，只数个数。
+     */
+    @Test fun aTappedCandidateIsTheOneTheFingerAimedAt(): Unit = withKeyboard {
+        val failures = ArrayList<String>()
+        var covered = 0; var missed = 0
+        for ((schema, inputs) in sentences) {
+            switchTo(schema)
+            for (letters in inputs) for (index in 0..1) for (holding in listOf(true, false)) repeat(2) {
+                val keys = letters.map { letter ->
+                    if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
+                rule.runOnUiThread { editor.setText("") }
+                drain()
+                keys.dropLast(1).forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(300) }
+                val before = service.candidateState.value.engineRevision
+                rule.runOnUiThread { press(service, schema, keys.last()) }
+                val limit = SystemClock.uptimeMillis() + 3000
+                while (service.candidateState.value.engineRevision == before && SystemClock.uptimeMillis() < limit) SystemClock.sleep(2)
+                val old = service.candidateState.value
+                val shownAt = SystemClock.uptimeMillis()
+                val aimed = old.candidates.getOrNull(index)
+                fun replaced() = service.candidateState.value.let { it.engineRevision != old.engineRevision && it.candidates.getOrNull(index) != aimed }
+                SystemClock.sleep(120)
+                var spot: android.graphics.PointF? = null
+                rule.runOnUiThread { spot = candidateSpots().getOrNull(index) }
+                val at = spot
+                var how = ""
+                if (aimed != null && at != null && !replaced()) {
+                    // 看清以后（比 SEEN_MS 多留一点）才算数。
+                    if (holding) {
+                        while (SystemClock.uptimeMillis() < shownAt + 262 && !replaced()) SystemClock.sleep(1)
+                        if (!replaced()) {
+                            val down = SystemClock.uptimeMillis()
+                            touch(android.view.MotionEvent.ACTION_DOWN, down, at)
+                            while (!replaced() && SystemClock.uptimeMillis() < down + 320) SystemClock.sleep(2)
+                            val changed = replaced()
+                            if (changed) SystemClock.sleep(50)
+                            touch(android.view.MotionEvent.ACTION_UP, down, at)
+                            if (changed) how = "按着时换"
+                        }
+                    } else {
+                        while (!replaced() && SystemClock.uptimeMillis() < shownAt + 1500) SystemClock.sleep(1)
+                        val swapped = SystemClock.uptimeMillis()
+                        if (replaced() && swapped - shownAt >= 262) {
+                            SystemClock.sleep(70)
+                            val down = SystemClock.uptimeMillis()
+                            touch(android.view.MotionEvent.ACTION_DOWN, down, at); SystemClock.sleep(40)
+                            touch(android.view.MotionEvent.ACTION_UP, down, at)
+                            if (down - swapped < 230) how = "刚换就点"
+                        }
+                    }
+                }
+                val now = service.candidateState.value.candidates
+                drain(); SystemClock.sleep(250); drain()
+                var text = ""
+                rule.runOnUiThread { text = editor.text.toString() + service.t9PartialSegments.joinToString("") { it.text } }
+                val after = service.candidateState.value
+                if (how.isEmpty()) missed++ else {
+                    covered++
+                    val fine = text.startsWith(aimed!!) || after.preeditText.startsWith(aimed)
+                    if (!fine) failures.add("$schema $letters 第 ${index + 1} 个（$how）：点的是「$aimed」，选中的是「$text${after.preeditText}」")
+                    Log.i(TAG, "$schema $letters tap=$index how=$how fine=$fine aimed=$aimed text=$text preedit=${after.preeditText} now=${now.take(3)}")
+                }
+                service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
+            }
+        }
+        val scoring = service.rimeEngine.t9ScoringStatus()
+        Log.i(TAG, "RESULT tap covered=$covered missed=$missed failed=${failures.size} scoring=$scoring")
+        assertTrue("${failures.size}/$covered\n" + failures.joinToString("\n"), failures.isEmpty())
+        if ("sentence=ready" in scoring.toString()) assertTrue("一次都没撞上", covered > 0)
     }
 
     /** 打完马上按空格、紧接着按下一个字母（12-25）：上屏的仍是整理好的那一句，后面的字母不抢。 */
