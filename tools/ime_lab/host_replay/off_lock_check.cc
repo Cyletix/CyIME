@@ -100,6 +100,8 @@ void CALL(nativeSetRefinementAwaited)(JNIEnv*, jobject, jboolean);
 jboolean CALL(nativeT9SelectCandidate)(JNIEnv*, jobject, jstring, jstring, jint);
 jboolean CALL(nativeSelectCandidateByGlobalIndex)(JNIEnv*, jobject, jint);
 void CALL(nativeSetT9LeftContext)(JNIEnv*, jobject, jstring);
+void CALL(nativeSetTextAfter)(JNIEnv*, jobject, jstring);
+void CALL(nativeSetTextRemoved)(JNIEnv*, jobject, jstring);
 void CALL(nativeSetIncognito)(JNIEnv*, jobject, jboolean);
 void CALL(nativeDestroy)(JNIEnv*, jobject);
 // Without the lock:
@@ -162,7 +164,7 @@ int main(int argc, char** argv) {
       for (int i = 0; i < (reopen < 3 ? 5 : 40) && !stop; ++i) {
         std::lock_guard<std::mutex> lock(engine);
         Fresh();
-        if (i % 14 == 0) { clear(nine); E(nativeSetT9LeftContext, S(before[pick(r, 9)])); if (pick(r, 6) == 0) E(nativeSetIncognito, pick(r, 2)); }
+        if (i % 14 == 0) { clear(nine); E(nativeSetT9LeftContext, S(before[pick(r, 9)])); E(nativeSetTextAfter, S(before[pick(r, 9)])); E(nativeSetTextRemoved, S(before[pick(r, 9)])); if (pick(r, 6) == 0) E(nativeSetIncognito, pick(r, 2)); }
         E(nativeProcessKey, nine ? '2' + pick(r, 8) : letters[pick(r, letters.size())], 0);
         if (nine) E(nativeT9FlushRimeInput);
         E(nativeInspectCandidates, 20);

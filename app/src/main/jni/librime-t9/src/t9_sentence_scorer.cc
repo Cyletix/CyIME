@@ -146,7 +146,9 @@ thread_local int pieces_only = 0;
 // Host engine as above, words the engine had got wrong, deleted and typed again, first choice right (nine keys of 624, full
 // pinyin of 189): 0 175 / 49, 3 273 / 90, 5 312 / 100; the right word deleted and typed again, of 747: 0 696 / 722,
 // 3 662 / 694, 5 617 / 669. Everything from the wrong word on typed again, 352 / 210: 0 53 / 34, 4 154 / 125. The beginning:
-// from 1 on it takes more from what was deleted by mistake than it puts right.
+// from 1 on it takes more from what was deleted by mistake than it puts right. With learning on, the wrong word chosen there
+// just before (-Dremoved.learned=true), the `final` half, new install, words / everything typed again, before -> now: nine
+// keys 12.7% -> 35.8% / 3.7% -> 27.2%, 14 keys 14.9% -> 42.6% / 5.7% -> 30.9%, full pinyin 15.8% -> 37.8% / 5.9% -> 35.4%.
 constexpr double kRemoved = 4.0, kRemovedBeginning = 0.5;
 #if defined(CYIME_T9_WORK_COUNTERS)
 double Removed(bool all) {
