@@ -117,6 +117,7 @@ def crosswoz(path):
 
 def kdconv(d):
     for f in sorted(Path(d).glob("data/*/*.json")):
+        if f.stem not in ("train", "dev", "test"): continue
         for dialog in json.load(open(f, encoding="utf-8")):
             for m in dialog["messages"]: yield m["message"]
 
