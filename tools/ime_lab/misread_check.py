@@ -27,7 +27,8 @@ WORDS = [("zheige", "这个", (1, 1, 1)), ("dongwan", "东莞", (1, 1, 2)), ("zh
 LINES = [("mingtianqudongwanchuchai", "明天去东莞出差"), ("jintiantianqihennuanhe", "今天天气很暖和"), ("fuzhiniantieyixia", "复制粘贴一下"), ("biezhuojimanmanlai", "别着急慢慢来"),
          ("zheigeduoshaoqian", "这个多少钱"), ("xiashuidaodusaile", "下水道堵塞了")]
 # 读对的句子：里面有一段正好是误读（zhan ting 也是 暂停），两个模型更喜欢误读那个词也不让它排第一（2026-12-27）。九键同一串键另有读法，不看。
-RIGHT = [("yilouyoushangxialiangcengzhanting", "一楼有上下两层展厅")]
+# 词典本来就收的口语音（哪 nei）不算误读，不能被扣（tasks-chinese.gradle.kts 的 spokenReadings）。
+RIGHT = [("yilouyoushangxialiangcengzhanting", "一楼有上下两层展厅"), ("jiudianneijiahao", "酒店哪家好")]
 # 读对的、撞键的常用词还在第一。
 KEPT = [("zhanshi", "展示", (1, 1, 0)), ("chengjiu", "成就", (1, 1, 1)), ("jijie", "季节", (1, 0, 0)), ("tongpao", "同袍", (1, 1, 1)),
         ("duicheng", "堆成", (1, 1, 1)), ("naohua", "脑花", (1, 1, 0)), ("zipao", "紫袍", (1, 1, 0)),

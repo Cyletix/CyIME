@@ -1869,8 +1869,14 @@ val prepareChineseDictionaries by tasks.registering {
                         .putIfAbsent(fields[1], fields.getOrNull(2)?.trim()?.toDoubleOrNull() ?: 0.0)
                 }
             }
+        // 词典本来就收的口语音、又音不算误读（哪家 nei jia、谁 shui、熟人 shou ren），照旧由上下文挑。
+        val spokenReadings = setOf("谁 shei", "谁 shui", "这 zhei", "哪 nei", "熟 shou", "尾 yi", "色 shai")
         val misreadCodes = file("data/cyime_misread.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
-            .map { it.substringBeforeLast('\t') }.toSet()
+            .map { it.substringBeforeLast('\t') }.filterNot { entry ->
+                val (text, code) = entry.split('\t')
+                val syllables = code.split(' ')
+                text.length == syllables.size && text.indices.any { "${text[it]} ${syllables[it]}" in spokenReadings }
+            }.toSet()
         val readings = firstWeight.flatMap { (text, codes) ->
             val top = codes.values.maxOrNull() ?: 0.0
             if (codes.size < 2 || top <= 0) emptyList() else codes.mapNotNull { (code, weight) ->
