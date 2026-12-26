@@ -23,4 +23,4 @@ jobs:
           git clone -q --depth 1 https://github.com/thu-coai/KdConv KdConv
           git clone -q --depth 1 https://github.com/scutcyr/CPED CPED
           python3 -W ignore tools/ime_lab/next_word/collect.py app/src/main/assets t9_rerank-${{ matrix.model }}.onnx t9_rerank-v1.vocab out.pkl crosswoz:convlab.tar.gz kdconv:KdConv cped:CPED --places 8000 --threads 4
-          python3 tools/ime_lab/next_word/eval.py out.pkl --half tune --sweep
+          python3 tools/ime_lab/next_word/eval.py out.pkl --half final --sweep
