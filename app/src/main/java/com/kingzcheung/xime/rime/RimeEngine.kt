@@ -615,10 +615,13 @@ class RimeEngine {
                         runCatching { com.kingzcheung.xime.settings.LegacySuppression.release(File(userDataDir)) }
                             .onSuccess { if (it > 0) Log.i(TAG, "legacy nine-key deletions released: $it") }
                             .onFailure { Log.w(TAG, "legacy nine-key deletions kept", it) }
+                        // 上次开着时没找到的模型引擎记着，不忘掉的话这次照旧当没有（引擎关着的那会儿下好的）。先记文件再开：
+                        // 开的途中才下好的，记下的和现在的对不上，[t9ModelChanged] 看得出来。
+                        loadedT9Model = t9ModelIdentity()
+                        nativeForgetT9Models()
                         nativeInitialize(userDataDir, sharedDataDir)
                         mergedAlphabet = null
                         sessionReplaced()
-                        loadedT9Model = t9ModelIdentity()
                         loadedGrammars = grammarFiles()
                         isInitialized = true
 
@@ -1748,6 +1751,9 @@ class RimeEngine {
         return listOf("t9_ngram.lm", "t9_rerank.onnx").joinToString("|") { fileIdentity(java.io.File(userDataDir, it)) }
     }
 
+    /** rime/ 里的整句模型和引擎开着的不是同一份（装上、换档、删掉过）。只看两个文件的大小和时间，不拿引擎锁。 */
+    fun t9ModelChanged(): Boolean = isInitialized && t9ModelIdentity() != loadedT9Model
+
     /** 上次开会话时，方案用的语法模型（*.gram，按文件名）各是哪个文件。 */
     @Volatile private var loadedGrammars: Map<String, String> = emptyMap()
 
@@ -1797,7 +1803,7 @@ class RimeEngine {
      */
     @androidx.annotation.WorkerThread
     fun reloadT9ModelIfChanged(): Boolean {
-        if (!isInitialized) return false
+        if (!t9ModelChanged()) return false
         mutateLocked {
             val now = t9ModelIdentity()
             if (now == loadedT9Model) return false

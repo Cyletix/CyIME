@@ -2079,7 +2079,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 设置里装上、换档或删掉词组模型：不用重新启动输入法，下一个键就按新模型（2026-11-27，以前提示重启后生效）。
         serviceScope.launch {
             com.kingzcheung.xime.model.ModelManager.installedRevision.drop(1).collect {
-                withContext(Dispatchers.IO) { rimeEngine.reloadT9ModelIfChanged() }
+                withContext(Dispatchers.IO) {
+                    com.kingzcheung.xime.rime.applyChangedModel(rimeEngine::t9ModelChanged, ::reloadSentenceModel)
+                }
             }
         }
         initRimeEngine()
@@ -2149,6 +2151,21 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         initRimeEngine()
     }
 
+    /**
+     * 换上现在的整句模型。查有没有在打字、重开会话、写回开关拿着同一把锁做完：中间插进一个键，那个键会随旧会话没了，
+     * 或者在没有繁体输出、中／西文这些开关的新会话里打出来。键盘还在准备的不用写回，准备完自己会写。
+     */
+    private fun reloadSentenceModel(): com.kingzcheung.xime.rime.ModelReload {
+        RimeEngine.rimeLock.lock()
+        try {
+            if (rimeEngine.isTyping()) return com.kingzcheung.xime.rime.ModelReload.TYPING
+            if (!rimeEngine.reloadT9ModelIfChanged()) return com.kingzcheung.xime.rime.ModelReload.REFUSED
+            FileLogger.w(TAG, "sentence model changed, session reopened")
+            if (inputReadiness.ticket() != null) sessionController.restorePersistedSchemaOptions()
+            return com.kingzcheung.xime.rime.ModelReload.DONE
+        } finally { RimeEngine.rimeLock.unlock() }
+    }
+
     /** [languagesOnly]：设置里只改了启用的语言。方案已部署好时静默刷新语言列表，不弹「正在准备」遮罩；
      * 真要部署（新开的语言带方案）时由 prepareAutomatically 报出在准备哪种语言。 */
     private fun initRimeEngine(languagesOnly: Boolean = false) {
@@ -2182,6 +2199,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
                 if (!quiet) notifyDeploymentStatus(true, "正在准备词库，首次使用需要稍候...")
                 RimeConfigHelper.prepareAutomatically(this@XimeInputMethodService) { notifyDeploymentStatus(true, it) }
+                // 键盘还没弹出过时下好的整句模型（新装的多半这样：在设置里走完推荐配置，才第一次切到 CyIME）：上面那个收不到，
+                // 引擎一直当没有，直到进程重启（2026-12-27）。换上以后会话是新的，下面照常切方案、写回开关。
+                if (rimeEngine.reloadT9ModelIfChanged()) FileLogger.w(TAG, "initRimeEngine: sentence model arrived before the keyboard")
                 check(rimeEngine.ensureSession(180_000L)) { "输入会话未就绪" }
 
                 withContext(Dispatchers.Main) {
