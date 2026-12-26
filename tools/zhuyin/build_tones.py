@@ -46,17 +46,12 @@ def main():
     han = re.compile(r"[㐀-鿿]+")
     table, any_syllable = collections.defaultdict(set), collections.defaultdict(set)
 
-    def add(char, syllable, t):
-        any_syllable[char].add(t)
+    def add(char, syllable, t, alone=True):
+        if alone:
+            any_syllable[char].add(t)
         for form in {char, t2s.convert(char)}:
             table[syllable, t].add(form)
 
-    for line in open(args.mcbopomofo + "/BPMFBase.txt", encoding="utf-8"):
-        fields = line.split()
-        if len(fields) >= 2 and len(fields[0]) == 1 and han.fullmatch(fields[0]):
-            any_syllable[fields[0]].add(tone(fields[1]))
-            if pinyin(fields[1]):
-                add(fields[0], pinyin(fields[1]), tone(fields[1]))
     said, common = collections.Counter(), collections.Counter()
     occ = {}
     for line in open(args.mcbopomofo + "/phrase.occ", encoding="utf-8"):
@@ -73,6 +68,21 @@ def main():
     for (char, syllable, t), phrases in said.items():
         if phrases > 1 or common[char, syllable, t] >= 10 or t == 5:
             add(char, syllable, t)
+    # A tone no phrase has, of a character common in phrases as that syllable (其 ㄑㄧˉ, 只 ㄓˉ which is 隻): not what is meant,
+    # and it put 其實 before 七十, 只是 before 知識.
+    often, readings = collections.Counter(), collections.defaultdict(set)
+    for (char, syllable, t), count in common.items():
+        often[char, syllable] += count
+        readings[char].add(syllable)
+    for line in open(args.mcbopomofo + "/BPMFBase.txt", encoding="utf-8"):
+        fields = line.split()
+        if len(fields) >= 2 and len(fields[0]) == 1 and han.fullmatch(fields[0]):
+            syllable, t = pinyin(fields[1]), tone(fields[1])
+            heard = any(said[fields[0], s, t] for s in readings[fields[0]])
+            if syllable is None:
+                any_syllable[fields[0]].add(t)
+            elif said[fields[0], syllable, t] or often[fields[0], syllable] < 300:
+                add(fields[0], syllable, t, heard or sum(often[fields[0], s] for s in readings[fields[0]]) < 300)
     for char in "".join({char for (syllable, t), chars in list(table.items()) for char in chars}):
         reading = re.fullmatch("([a-zü]+)([1-4])", mainland(char, style=Style.TONE3)[0][0])
         if reading:
@@ -82,6 +92,7 @@ def main():
             add(char, syllable, t)
     for (syllable, char), t in NOT.items():
         table[syllable, t].discard(char)
+        any_syllable[char].discard(t)
     for word, readings in phrases_dict.items():
         for char, reading in list(zip(word, readings))[1:]:
             syllable = reading[0].replace("ü", "v")
