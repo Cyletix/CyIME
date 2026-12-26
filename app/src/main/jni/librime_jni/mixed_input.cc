@@ -157,10 +157,16 @@ class Lexicon {
     words_.clear();
     next_word_.clear();
     // 54 thousand lines, 20 ms on a computer.
-    std::unordered_set<std::string> common;
-    if (common_) common = CommonWords();
+    std::unordered_map<std::string, bool> counted;
+    if (common_) counted = CountedWords();
+    // What was not counted stays (UncommonEnglish); of these only names with a capital inside, which the lists hold on
+    // purpose (iPhone, KTV, YouTube: 700).
     const auto wanted = [&](std::string_view text, std::string_view code) {
-      return Usable(text, code) && (!common_ || common.count(std::string(code)));
+      if (!Usable(text, code)) return false;
+      if (!common_) return true;
+      if (counted.empty()) return false;
+      const auto it = counted.find(std::string(code));
+      return it != counted.end() ? it->second : HasCapital(text.substr(1));
     };
     const auto english = ReadFile("cyime_english.dict.yaml");
     std::vector<int> weights(1, 0);  // of each node
@@ -233,9 +239,10 @@ class Lexicon {
     return current;
   }
   // The words the setting promises when 中英混输 is off: as candidate_policy.cc's UncommonEnglish takes them.
-  std::unordered_set<std::string> CommonWords() const {
+  // True for the common ones, false for the others it has counted.
+  std::unordered_map<std::string, bool> CountedWords() const {
     const auto file = ReadFile("cyime_english_weights.txt");
-    std::unordered_set<std::string> words;
+    std::unordered_map<std::string, bool> words;
     std::string_view rest(file);
     double common = 0;
     while (!rest.empty()) {
@@ -246,7 +253,7 @@ class Lexicon {
       if (tab == std::string_view::npos) continue;
       const double number = std::atof(std::string(line.substr(tab + 1)).c_str());
       if (line.substr(0, tab) == "#! common") common = number;
-      else if (common > 0 && number >= common) words.emplace(line.substr(0, tab));
+      else words.emplace(line.substr(0, tab), common > 0 && number >= common);
     }
     return words;
   }

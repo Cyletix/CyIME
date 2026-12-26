@@ -6,6 +6,7 @@
 小写打的不许变：冷门英文照旧不出，ml、kw 照旧是中文。
 
 2026-12-27：一句拼音里按 Shift 打的英文词（关着中英混输，默认）：制作人是LI你打 → 制作人是Linda，词表里没有的名字原样留着。
+小写打的常用英文（okmeiwenti：以前「欧卡没问题」）也认。
 一个大写字母后面接拼音的（U盘、K歌、A型、D美术馆）照旧是字母。规则在 librime_jni/mixed_input.cc 的 shifted_only_。pHs 以前首选「怕H是」，现在照样子打的 pH 就是 pH，「怕H是」第二。
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
@@ -39,7 +40,12 @@ SENTENCES = [("gaosuLisa", "告诉Lisa", 1), ("zhizuorenshiLinda", "制作人是
              ("wodeUpan", "我的U盘", 1), ("quKge", "去K歌", 1), ("woshiAxing", "我是A型", 1), ("jiaoshizaiAdong", "教室在A栋", 1),
              ("Bzhanshangkan", "B站上看", 1), ("Dmeishuguanhaowanma", "D美术馆好玩吗", 2), ("woyaomaiTxu", "我要买T恤", 1), ("womenqu", "我们去", 1),
              ("wodeBook", "我的Book", 1), ("woaiMac", "我爱Mac", 1), ("woyaomaiPC", "我要买PC", 1), ("taitaiTai", "太太Tai", 1),
-             ("gaosu'Lisa'lai", "Lisalaid", 0)]
+             ("gaosu'Lisa'lai", "Lisalaid", 0),
+             # 小写打的，中文里常用的（关着混输时说明里说留着的那些）；不常用的照旧不出，读得成拼音的照旧是中文。
+             ("okmeiwenti", "ok没问题", 1), ("womendepptzuohaole", "我们的PPT做好了", 1), ("womenyongwifiba", "我们用WiFi吧", 1),
+             ("kannbazongjuesai", "看NBA总决赛", 1), ("zhegelogobuhaokan", "这个logo不好看", 1), ("woyaomaiiphone", "我要买iPhone", 1),
+             ("womenquktv", "我们去KTV", 1), ("woxihuannintendo", "我喜欢Nintendo", 0), ("danshiwomen", "但是我们", 1),
+             ("womenmendou", "我们men都", 0), ("wohenhaoma", "我很好吗", 1)]
 FULL += SENTENCES
 DOUBLE = [("mL", "mL", 1), ("kWh", "kWh", 1), ("PayPal", "PayPal", 1), ("Nintendo", "Nintendo", 1), ("paypal", "PayPal", 0)]
 
