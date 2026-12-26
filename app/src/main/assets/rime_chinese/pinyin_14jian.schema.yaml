@@ -104,6 +104,9 @@ speller:
     # 学过的词又按用户词优先，92462 出了 显存（xian c）、样本（yang b），打对的 在吗 排到第 64（12-07）。
     - fuzz/([dtngkhrzcs])o(u|ng)$/$1o/
     - fuzz/ong$/on/
+    # 儿化只打一个 r（这儿 zher），见 build-logic 的 cyime_erhua。
+    - abbrev/^-(.+)$/$1r/
+    - erase/^-/
     # 每一位可独立为精确字母或合并键，不将精确字母重新映射成歧义编码。
     - derive/^(.{0})[qw](.*)$/$1Q$2/
     - derive/^(.{0})[er](.*)$/$1E$2/
