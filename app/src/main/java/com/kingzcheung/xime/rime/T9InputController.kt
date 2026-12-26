@@ -347,7 +347,7 @@ class T9InputController(
             val now = android.os.SystemClock.uptimeMillis()
             if (wordsOnly) {
                 val elapsed = now - started
-                synchronized(pause) { pause.onRefined(length, elapsed, now, waitedWhileRefining(elapsed)) }
+                synchronized(pause) { pause.onRefined(length, elapsed, now) }
             }
         }
     }
