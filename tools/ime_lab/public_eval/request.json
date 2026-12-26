@@ -15,7 +15,7 @@
   },
   {
    "tag": "on",
-   "ref": "5660e20154aa963b6116ca9b8d28c2286e79913e",
+   "ref": "0619dc341068b4b06c8d7fcacf9e5e81856ee2c9",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
