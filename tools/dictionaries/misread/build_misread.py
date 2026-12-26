@@ -3,7 +3,7 @@
 
     python3 build_misread.py RIME_ICE_DIR [OUT.tsv]      # RIME_ICE_DIR：prepareChineseDictionaries 的输出（带 cn_dicts）
 
-规则说哪个字常被读成什么；词从基础词库、others 里取，词频够的才补，词库里已经有这个读音的不补。
+规则说哪个字常被读成什么；词从基础、扩展词库和我们自己补的词（优惠券）里取，词频够的才补，词库里已经有这个读音、权重也够的不动。
 权重：原词的 SHARE 倍，再压到同一串拼音，九键、14 键同一串键上读对的词下面（读对的永远在前），见 weigh()。
 """
 import collections, sys
@@ -45,8 +45,8 @@ def expand(root):
         by_code[joined] = max(by_code[joined], weight)
         for keys in merged(joined):
             by_digits[keys] = max(by_digits[keys], weight)
-        if name == "base" and 2 <= len(text) <= 6 and len(code.split()) == len(text):
-            words[text][code] = weight
+        if name in ("base", "ext", "terms") and 2 <= len(text) <= 6 and len(code.split()) == len(text):
+            words[text][code] = max(weight, words[text].get(code, 0))
     by_char = collections.defaultdict(set)
     for text in words:
         for c in set(text): by_char[c].add(text)
@@ -83,11 +83,21 @@ def weigh(weight, code, by_code, by_digits):
 
 
 if __name__ == "__main__":
-    known, by_code, by_digits, found, unused = expand(Path(sys.argv[1]))
+    root = Path(sys.argv[1])
+    known, by_code, by_digits, found, unused = expand(root)
     for rule in unused: print("没有词：", *rule, file=sys.stderr)
-    have = [k for k in found if k in known]
-    print(f"规则配出 {len(found)} 条，词库已有 {len(have)} 条", file=sys.stderr)
-    rows = [(text, code, weigh(w, code, by_code, by_digits), w, right) for (text, code), (w, right, _) in found.items() if (text, code) not in known]
+    # 雾凇 others 表里手收的错音（主角 zhu jiao、馄饨 hun dun）没写词频，等于 0，九键上翻不到、整句里出不来：一起提上来。
+    best = {}
+    for (text, code), weight in known.items():
+        if weight > best.get(text, (0, ""))[0]: best[text] = weight, code
+    for name, text, code, _ in entries(root):
+        if name == "others" and known[(text, code)] == 0 and best.get(text, (0,))[0] > 0:
+            found.setdefault((text, code), (*best[text], "others"))
+    rows = []
+    for (text, code), (weight, right, _) in found.items():
+        mine = weigh(weight, code, by_code, by_digits)
+        if known.get((text, code), 0) * 3 < mine: rows.append((text, code, mine, weight, right))
+    print(f"配出 {len(found)} 条，词库已有、权重也够的 {len(found) - len(rows)} 条", file=sys.stderr)
     rows.sort(key=lambda r: (-r[3], r[0], r[1]))
     if len(sys.argv) > 2:
         head = ("# 常被读错、口语异读的词（词、人们也这样打的读音、权重）。tools/dictionaries/misread/build_misread.py 生成，不要手改；\n"
