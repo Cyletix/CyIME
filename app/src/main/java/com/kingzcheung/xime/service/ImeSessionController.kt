@@ -406,7 +406,9 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 else -> return revision
             }
             if (android.os.SystemClock.uptimeMillis() >= deadline) {
-                if (deadline > started) t9SlowAt = android.os.SystemClock.uptimeMillis()
+                // 三十来个字以上的本来就要算久一点，不因为它让后面的短句也不等。
+                if (deadline > started && service.candidateState.value.inputText.length <= T9_LONG_KEYS)
+                    t9SlowAt = android.os.SystemClock.uptimeMillis()
                 return revision
             }
             kotlinx.coroutines.delay(5)
@@ -418,6 +420,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         const val PICKED_DELAY_MS = 30L
         const val T9_SPACE_WAIT_MS = 100L
         const val T9_SLOW_MS = 60_000L
+        const val T9_LONG_KEYS = 100
         /** 停一下以后等九键整句打分最多多久，和 T9InputController 一样。 */
         const val T9_PAUSE_WAIT_MS = 4_000L
     }

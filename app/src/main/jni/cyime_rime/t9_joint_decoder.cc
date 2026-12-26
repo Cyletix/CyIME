@@ -701,12 +701,13 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   const auto weight = searched.weights.find(lead->text());
   if (weight == searched.weights.end()) return;
   const auto characters = [](const an<Sentence>& s) { return cyime::SafeDistance(s->text().begin(), s->text().end()); };
-  if (static_cast<size_t>(characters(lead)) > T9MostCharacters()) return;
+  // Common words by their initials are not looked for in more (MakeShorthand): one more pass over the input takes long.
+  if (characters(lead) > 36) return;
   vector<an<Sentence>> read{lead};
   vector<string> texts{lead->text()};
   for (const auto& sentence : made->sentences) {
     if (texts.size() > 16) break;
-    if (characters(sentence) < 4 || static_cast<size_t>(characters(sentence)) > T9MostCharacters() ||
+    if (characters(sentence) < 4 || characters(sentence) > 36 ||
         std::find(texts.begin(), texts.end(), sentence->text()) != texts.end()) continue;
     read.push_back(sentence);
     texts.push_back(sentence->text());

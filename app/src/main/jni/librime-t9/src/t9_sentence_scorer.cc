@@ -276,7 +276,7 @@ struct SentenceScorer {
     for (size_t i = 0; i < texts.size(); ++i) {
       const auto& text = texts[i];
       const auto count = cyime::SafeDistance(text.begin(), text.end());
-      if (count < min_characters || count > static_cast<std::ptrdiff_t>(T9MostCharacters()) || ctx_depth + count >= 126) continue;
+      if (count < min_characters || count > 36 || ctx_depth + count >= 126) continue;  // more would not fit in the 1280 below
       int32_t node = ctx_node;
       int64_t ptok = ctx_last_tok;
       int64_t d = ctx_depth;
