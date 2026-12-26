@@ -334,7 +334,7 @@ class SpaceAfterTypingImeTest {
     }
 
     /** 等一会儿，边等边让键盘照常刷新：测试框架接管了画面的时钟，光睡不刷新，栏上画着的一直是上一个键的候选（52001168162）。 */
-    private fun wait(millis: Long) {
+    private fun linger(millis: Long) {
         val until = SystemClock.uptimeMillis() + millis
         do { rule.mainClock.advanceTimeByFrame(); SystemClock.sleep(minOf(8L, millis)) } while (SystemClock.uptimeMillis() < until)
     }
@@ -370,7 +370,7 @@ class SpaceAfterTypingImeTest {
                     if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
                 rule.runOnUiThread { editor.setText("") }
                 drain()
-                keys.dropLast(1).forEach { key -> rule.runOnUiThread { press(service, schema, key) }; wait(70) }
+                keys.dropLast(1).forEach { key -> rule.runOnUiThread { press(service, schema, key) }; linger(70) }
                 val before = service.candidateState.value.engineRevision
                 rule.runOnUiThread { press(service, schema, keys.last()) }
                 // 键排着队时，前面几个键的候选也会一版一版放上来：等到最后一个键的。
@@ -381,7 +381,7 @@ class SpaceAfterTypingImeTest {
                 val shownAt = SystemClock.uptimeMillis()
                 val aimed = old.candidates.getOrNull(index)
                 fun replaced() = service.candidateState.value.let { it.engineRevision != old.engineRevision && it.candidates.getOrNull(index) != aimed }
-                wait(120)
+                linger(120)
                 var spot: android.graphics.PointF? = null
                 rule.runOnUiThread { spot = candidateSpots().getOrNull(index) }
                 val at = spot
@@ -390,37 +390,37 @@ class SpaceAfterTypingImeTest {
                     if (holding) {
                         // 九键换得早，早点按下去；按下时手指底下是它就算。
                         val from = shownAt + if (schema == "t9_pinyin") 130 else 480
-                        while (SystemClock.uptimeMillis() < from && !replaced()) wait(1)
+                        while (SystemClock.uptimeMillis() < from && !replaced()) linger(1)
                         if (!replaced()) {
                             val down = SystemClock.uptimeMillis()
                             touch(android.view.MotionEvent.ACTION_DOWN, down, at)
-                            while (!replaced() && SystemClock.uptimeMillis() < down + 330) wait(1)
+                            while (!replaced() && SystemClock.uptimeMillis() < down + 330) linger(1)
                             val changed = replaced()
-                            if (changed) wait(40)
+                            if (changed) linger(40)
                             touch(android.view.MotionEvent.ACTION_UP, down, at)
                             if (changed) how = "按着时换"
                         }
                     } else {
-                        while (!replaced() && SystemClock.uptimeMillis() < shownAt + 1500) wait(1)
+                        while (!replaced() && SystemClock.uptimeMillis() < shownAt + 1500) linger(1)
                         val swapped = SystemClock.uptimeMillis()
                         if (replaced() && swapped - shownAt >= 262) {
-                            wait(70)
+                            linger(70)
                             val down = SystemClock.uptimeMillis()
-                            touch(android.view.MotionEvent.ACTION_DOWN, down, at); wait(40)
+                            touch(android.view.MotionEvent.ACTION_DOWN, down, at); linger(40)
                             touch(android.view.MotionEvent.ACTION_UP, down, at)
                             if (down - swapped < 230) how = "刚换就点"
                         }
                     }
                 }
                 val now = service.candidateState.value.candidates
-                drain(); wait(250); drain()
+                drain(); linger(250); drain()
                 val clicked = aim == null || aim.get(controller) == null
                 var text = ""
                 rule.runOnUiThread { text = editor.text.toString() + service.t9PartialSegments.joinToString("") { it.text } }
                 val after = service.candidateState.value
                 if (how.isEmpty()) {
                     missed++
-                    wait(800)
+                    linger(800)
                     val last = service.candidateState.value
                     Log.i(TAG, "$schema $letters tap=$index holding=$holding missed spot=${at != null} revisions=$before,${old.engineRevision},${last.engineRevision} aimed=$aimed last=${last.candidates.take(3)}")
                 } else {
