@@ -1,146 +1,131 @@
 {
- "half": "final",
- "shards": 25,
- "list": 8,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy,double_pinyin_flypy_14jian",
+ "half": "tune",
+ "shards": 14,
+ "list": 30,
+ "schemas": "rime_ice,double_pinyin_flypy",
  "touch": [
   {
-   "schema": "t9_pinyin",
-   "mode": "swap+swap",
-   "every": 12
-  },
-  {
-   "schema": "t9_pinyin",
-   "mode": "extra+swap",
-   "every": 12
-  },
-  {
-   "schema": "t9_pinyin",
-   "mode": "extra+extra",
-   "every": 12
-  },
-  {
-   "schema": "t9_pinyin",
-   "mode": "slip+swap",
-   "every": 12
-  },
-  {
-   "schema": "t9_pinyin",
-   "mode": "clean",
-   "every": 4
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "swap+swap",
-   "every": 12
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "extra+swap",
-   "every": 12
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "extra+extra",
-   "every": 12
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "slip+swap",
-   "every": 12
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "clean",
-   "every": 4
+   "schema": "rime_ice",
+   "mode": "wrong",
+   "every": 10
   },
   {
    "schema": "rime_ice",
-   "mode": "swap+swap",
-   "every": 12
+   "mode": "slip",
+   "every": 10
   },
   {
    "schema": "rime_ice",
-   "mode": "extra+swap",
-   "every": 12
+   "mode": "swap",
+   "every": 10
   },
   {
    "schema": "rime_ice",
-   "mode": "extra+extra",
-   "every": 12
+   "mode": "extra",
+   "every": 10
   },
   {
-   "schema": "rime_ice",
-   "mode": "slip+swap",
-   "every": 12
+   "schema": "double_pinyin_flypy",
+   "mode": "wrong",
+   "every": 10
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "slip",
+   "every": 10
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "swap",
+   "every": 10
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "extra",
+   "every": 10
   },
   {
    "schema": "rime_ice",
    "mode": "clean",
-   "every": 4
+   "every": 9,
+   "from": 0
   },
   {
-   "schema": "double_pinyin_flypy",
-   "mode": "swap+swap",
-   "every": 12
+   "schema": "rime_ice",
+   "mode": "clean",
+   "every": 9,
+   "from": 3
   },
   {
-   "schema": "double_pinyin_flypy",
-   "mode": "extra+swap",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "extra+extra",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "slip+swap",
-   "every": 12
+   "schema": "rime_ice",
+   "mode": "clean",
+   "every": 9,
+   "from": 6
   },
   {
    "schema": "double_pinyin_flypy",
    "mode": "clean",
-   "every": 4
+   "every": 9,
+   "from": 0
   },
   {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "swap+swap",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "extra+swap",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "extra+extra",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "slip+swap",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
+   "schema": "double_pinyin_flypy",
    "mode": "clean",
-   "every": 4
+   "every": 9,
+   "from": 3
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "every": 9,
+   "from": 6
   }
  ],
  "runs": [
   {
-   "tag": "base",
-   "ref": "d5d4677e8c8c01f13fc5b86f69e4444f013af78c",
+   "tag": "now",
+   "ref": "fff72e2d1580150b3da9a57dbc38babafdfc1424",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "two",
-   "ref": "HEAD",
+   "tag": "best",
+   "ref": "c3f088effd65e6dd90966107c12133d494d558f7",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "mid",
+   "ref": "c3f088effd65e6dd90966107c12133d494d558f7",
+   "set": {
+    "rime_ice": {
+     "t9/touch_joint_margin": "7.0",
+     "t9/touch_joint_read_margin": "19"
+    },
+    "double_pinyin_flypy": {
+     "t9/touch_joint_margin": "10",
+     "t9/touch_joint_read_margin": "32"
+    }
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "high",
+   "ref": "c3f088effd65e6dd90966107c12133d494d558f7",
+   "set": {
+    "rime_ice": {
+     "t9/touch_joint_margin": "8.5",
+     "t9/touch_joint_read_margin": "22"
+    },
+    "double_pinyin_flypy": {
+     "t9/touch_joint_margin": "12",
+     "t9/touch_joint_read_margin": "36"
+    }
+   },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }

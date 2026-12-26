@@ -92,6 +92,8 @@ def main():
             h = hit(x, y)
             if h in near and (not exact or h == aim): return x, y, h
 
+    if set(mode.split("+")) - {"clean", "slip", "wrong", "drop", "extra", "swap"}: raise SystemExit("unknown mode " + mode)
+
     def spoil(aimed, kind):
         """One wrong key put into the keys aimed at. False: the sentence has no place for it."""
         if kind == "wrong":
