@@ -1840,12 +1840,15 @@ class CandidatePolicy : public Filter {
                       (context->get_option("_cyime_pause_swap_off") ? 0 : kEditSwap);
     return kinds;
   }
+  // The look-ups of slips grow with the input and cannot be stopped once begun; the sentences of longer input are weighed
+  // all the same (RefineOmission), which stops for a key.
+  static constexpr size_t kMostLookedUpKeys = 80;
   bool OmissionLookup(size_t keys) const {
-    return HasOmission() && (!pause_gate_ || (PauseKinds() != 0 &&
+    return keys <= kMostLookedUpKeys && HasOmission() && (!pause_gate_ || (PauseKinds() != 0 &&
         (pause_max_keys_ <= 0 || keys <= static_cast<size_t>(pause_max_keys_))));
   }
   // Letters: whether a pause has anything to look up for input of this many keys.
-  bool PauseLookup(size_t keys) const { return !edit_id_.empty() || OmissionLookup(keys); }
+  bool PauseLookup(size_t keys) const { return keys <= kMostLookedUpKeys && (!edit_id_.empty() || OmissionLookup(keys)); }
   // Letters: the word model's sentences are made after a pause (t9/model_sentences_on_pause).
   bool PauseSentences() const { return pause_sentences_; }
   bool EditLikely(const string& edited, const string& first) const { return Likely(edited, first, edit_margin_); }
@@ -1876,7 +1879,7 @@ class CandidatePolicy : public Filter {
     // once begun.
     const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input) &&
                       !rime::T9KeyWaitsForRefinement();
-    auto* edits = !explicit_aux && idle && !numeric && !engine_->context()->get_property("cyime_neighbors").empty() ?
+    auto* edits = !explicit_aux && idle && !numeric && input.size() <= kMostLookedUpKeys && !engine_->context()->get_property("cyime_neighbors").empty() ?
         Edits() : nullptr;
     const auto& comp = engine_->context()->composition();
     const bool at_end = !comp.empty() && comp.back().HasTag("abc") && comp.back().end == input.size() &&
@@ -2686,12 +2689,16 @@ bool StoreHidden(const std::set<std::string>& next) {
 namespace { bool omission_gave_way = false; }
 bool TakeRefineOmissionGaveWay() { return std::exchange(omission_gave_way, false); }
 
+// Letters a pause looks at: more than sentences of kT9MostCharacters take (some 3 a character, at most 6), so that their own
+// limit decides. ImeSessionController.MAX_PAUSE_KEYS is the same.
+constexpr size_t kMostPauseKeys = 240;
+
 bool RefineOmission(rime::Context* context) {
   omission_gave_way = false;
   // After a pick in letters the rest of the input has its sentences made and weighed like an input of its own
   // (behind the words picked, text_before.h). The look-ups of slips stay with an input nothing was picked from.
   const size_t rest = context ? RestStart(context->composition()) : kNoRest;
-  if (rest == kNoRest || context->input().size() < rest + 4 || context->input().size() > 80 ||
+  if (rest == kNoRest || context->input().size() < rest + 4 || context->input().size() > kMostPauseKeys ||
       // Letters: a-z, and the 14-key merged keys (QETUOADGJZCB); a scheme without a pause prism for them finds nothing.
       // And ; (ing of 微软双拼) and ' (between the strokes of a glide, or typed): the sentences are weighed all the same,
       // slips are not looked up (BeyondLetters).

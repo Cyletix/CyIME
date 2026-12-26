@@ -209,7 +209,7 @@ struct SentenceScorer {
     for (const auto& text : texts) {
       tokens.push_back(Tokens(text));
       const size_t count = tokens.back().size();
-      if (count < static_cast<size_t>(std::max(1, min_characters)) || count > 36 || context.size() + count >= 126) tokens.back().clear();
+      if (count < static_cast<size_t>(std::max(1, min_characters)) || count > T9MostCharacters() || context.size() + count >= 126) tokens.back().clear();
     }
     return own->Score(context, tokens, stop);
   }
@@ -276,7 +276,7 @@ struct SentenceScorer {
     for (size_t i = 0; i < texts.size(); ++i) {
       const auto& text = texts[i];
       const auto count = cyime::SafeDistance(text.begin(), text.end());
-      if (count < min_characters || count > 36 || ctx_depth + count >= 126) continue;
+      if (count < min_characters || count > 36 || ctx_depth + count >= 126) continue;  // more would not fit in the 1280 below
       int32_t node = ctx_node;
       int64_t ptok = ctx_last_tok;
       int64_t d = ctx_depth;
@@ -621,6 +621,13 @@ bool refining = false;
 bool requested = false;
 }  // namespace
 
+#if defined(CYIME_T9_WORK_COUNTERS)
+size_t T9MostCharacters() {
+  static const size_t most = static_cast<size_t>(Setting("CYIME_MOST_CHARACTERS", static_cast<double>(kT9MostCharacters)));
+  return most;
+}
+#endif
+
 bool T9SentenceModelAvailable(const std::string& model) {
   if (model.empty()) return false;
   try {
@@ -640,7 +647,7 @@ bool T9RequestSentenceScores(const std::string& model, const std::string& left_c
   size_t valid_count = 0;
   for (const auto& text : texts) {
     const auto count = cyime::SafeDistance(text.begin(), text.end());
-    if (is_kv ? (count >= 4 && count <= 36) : (count >= 5 && count <= 24)) ++valid_count;
+    if (is_kv ? (count >= 4 && count <= static_cast<std::ptrdiff_t>(T9MostCharacters())) : (count >= 5 && count <= 24)) ++valid_count;
     else if (!is_kv) { T9CancelSentenceScores(); return false; }
   }
   if (valid_count < 2 && is_kv) { T9CancelSentenceScores(); return false; }
@@ -904,6 +911,13 @@ SecondHolder& Second() {
   static SecondHolder* const holder = new SecondHolder;  // never destroyed: see `generation`
   return *holder;
 }
+// The second model's places hold the longest of the texts; the farthest characters before them go.
+void KeepRoom(std::vector<int32_t>* context, const std::vector<std::vector<int32_t>>& texts, size_t places) {
+  size_t longest = 0;
+  for (const auto& text : texts) longest = std::max(longest, text.size());
+  const size_t room = places > longest + 4 ? places - longest - 4 : 0;
+  if (context->size() > room) context->erase(context->begin(), context->end() - room);
+}
 }  // namespace
 
 bool T9SecondWanted(const std::string& model) {
@@ -954,7 +968,7 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
     auto& second = Second();
     std::lock_guard<std::mutex> lock(second.mutex);
     if (!second.Ready(resolved.parent_path() / "t9_second.onnx")) return today;
-    if (context.size() + 40 >= second.model->places()) context.erase(context.begin(), context.end() - std::min(context.size(), second.model->places() - 41));
+    KeepRoom(&context, tokens, second.model->places());
     if (waits()) return today;  // the tokens and the lock took a while
     // A key coming while it reads: given up after the layer under way, today's choice (all NaN below).
     const auto scores = second.model->Score(context, tokens, waits);
@@ -1014,13 +1028,13 @@ bool T9SecondScores(const std::string& model, const std::string& left_context, c
       if (SecondReadsContext()) context = s->Tokens(ExtractTrailingHanContext(left_context));
       for (const auto& text : texts) {
         tokens.push_back(s->Tokens(text));
-        if (tokens.back().empty() || tokens.back().size() > 36) return false;
+        if (tokens.back().empty() || tokens.back().size() > T9MostCharacters()) return false;
       }
     }
     auto& second = Second();
     std::lock_guard<std::mutex> lock(second.mutex);
     if (!second.Ready(resolved.parent_path() / "t9_second.onnx")) return false;
-    if (context.size() + 40 >= second.model->places()) context.erase(context.begin(), context.end() - std::min(context.size(), second.model->places() - 41));
+    KeepRoom(&context, tokens, second.model->places());
     if (waits()) return false;
     *scores = second.model->Score(context, tokens, waits);
     return scores->size() == texts.size() &&
