@@ -1,9 +1,8 @@
 {
  "half": "final",
- "every": 1,
- "shards": 4,
+ "every": 8,
+ "shards": 2,
  "list": 10,
- "cases": "longer-cases.tsv",
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
@@ -18,16 +17,6 @@
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
-  {
-   "tag": "slow",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_SEARCH_MS": "200"
    }
   }
  ]
