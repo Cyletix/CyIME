@@ -2080,13 +2080,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         serviceScope.launch {
             com.kingzcheung.xime.model.ModelManager.installedRevision.drop(1).collect {
                 withContext(Dispatchers.IO) {
-                    val applied = com.kingzcheung.xime.rime.applyChangedModel(rimeEngine::t9ModelChanged, rimeEngine::isTyping,
-                        rimeEngine::reloadT9ModelIfChanged)
-                    if (applied) {
-                        FileLogger.w(TAG, "sentence model changed, session reopened")
-                        // 重开的会话不带繁体输出、中／西文这些开关。键盘还在准备的，准备完会自己写回。
-                        if (inputReadiness.ticket() != null) sessionController.restorePersistedSchemaOptions()
-                    }
+                    com.kingzcheung.xime.rime.applyChangedModel(rimeEngine::t9ModelChanged, ::reloadSentenceModel)
                 }
             }
         }
@@ -2155,6 +2149,21 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         FileLogger.w(TAG, "initRimeEngine: manual retry after ${engineRecovery.failureCount} failures")
         uiState.value = uiState.value.copy(deploymentMessage = "正在重试…先用基础键盘打字")
         initRimeEngine()
+    }
+
+    /**
+     * 换上现在的整句模型。查有没有在打字、重开会话、写回开关拿着同一把锁做完：中间插进一个键，那个键会随旧会话没了，
+     * 或者在没有繁体输出、中／西文这些开关的新会话里打出来。键盘还在准备的不用写回，准备完自己会写。
+     */
+    private fun reloadSentenceModel(): com.kingzcheung.xime.rime.ModelReload {
+        RimeEngine.rimeLock.lock()
+        try {
+            if (rimeEngine.isTyping()) return com.kingzcheung.xime.rime.ModelReload.TYPING
+            if (!rimeEngine.reloadT9ModelIfChanged()) return com.kingzcheung.xime.rime.ModelReload.REFUSED
+            FileLogger.w(TAG, "sentence model changed, session reopened")
+            if (inputReadiness.ticket() != null) sessionController.restorePersistedSchemaOptions()
+            return com.kingzcheung.xime.rime.ModelReload.DONE
+        } finally { RimeEngine.rimeLock.unlock() }
     }
 
     /** [languagesOnly]：设置里只改了启用的语言。方案已部署好时静默刷新语言列表，不弹「正在准备」遮罩；
