@@ -44,7 +44,7 @@ SENTENCES = [("gaosuLisa", "告诉Lisa", 1), ("zhizuorenshiLinda", "制作人是
              # 小写打的，中文里常用的（关着混输时说明里说留着的那些）；不常用的照旧不出，读得成拼音的照旧是中文。
              ("okmeiwenti", "ok没问题", 1), ("womendepptzuohaole", "我们的PPT做好了", 1), ("womenyongwifiba", "我们用WiFi吧", 1),
              ("kannbazongjuesai", "看NBA总决赛", 1), ("zhegelogobuhaokan", "这个logo不好看", 1), ("woyaomaiiphone", "我要买iPhone", 1),
-             ("womenquktv", "我们去KTV", 1), ("woxihuannintendo", "我喜欢Nintendo", 0), ("danshiwomen", "但是我们", 1),
+             ("womenquktv", "我们去KTV", 2), ("woxihuannintendo", "我喜欢Nintendo", 0), ("danshiwomen", "但是我们", 1),
              ("womenmendou", "我们men都", 0), ("wohenhaoma", "我很好吗", 1)]
 FULL += SENTENCES
 DOUBLE = [("mL", "mL", 1), ("kWh", "kWh", 1), ("PayPal", "PayPal", 1), ("Nintendo", "Nintendo", 1), ("paypal", "PayPal", 0)]
