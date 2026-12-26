@@ -5,6 +5,7 @@
 --every N keeps every N-th case (quick runs); the full set is the default.
 """
 import argparse
+import re
 
 INITIALS = {"zh": "v", "ch": "i", "sh": "u"}
 FINALS = {"iu": "q", "ei": "w", "uan": "r", "ue": "t", "ve": "t", "un": "y", "uo": "o", "ie": "p",
@@ -36,7 +37,8 @@ def main():
     p.add_argument("--half", default="final")
     p.add_argument("--every", type=int, default=1)
     p.add_argument("--short", action="store_true")
-    p.add_argument("--mixed", action="store_true")  # build_mixed_set.py: English words have no 双拼 code; full pinyin and 14 keys only
+    p.add_argument("--mixed", action="store_true")  # build_mixed_set.py: the English word has no 双拼 code (xx), it is typed by its letters
+    p.add_argument("--capitals", action="store_true")  # with --mixed: the English word with the capitals people wrote, only clauses that have some
     a = p.parse_args()
     rows = [l.rstrip("\n").split("\t") for l in open(a.cases, encoding="utf-8")][1:]
     rows = [r for r in rows if a.half == "all" or r[1] == a.half][::a.every]
@@ -45,7 +47,17 @@ def main():
         context = len(rows[0]) > 5 if rows else False  # build_context_set.py: the text before the clause; build_pronoun_set.py: and the pronoun before it
         f.write("id\ttext\tpinyin\tflypy\tgroup" + ("\tcontext" if context else "") + ("\tlast" if rows and len(rows[0]) > 6 else "") + "\n")
         for r in rows:
-            codes = ["xx" if a.mixed else flypy(s, a.short) for s in r[4].split("'")]
+            syllables = r[4].split("'")
+            english = -1
+            if a.mixed:  # one English word a clause; the characters before it tell which syllable it is (men, you)
+                word = re.search("[A-Za-z]+", r[3])
+                english = word.start()
+                if a.capitals:
+                    if word.group() == word.group().lower():
+                        continue
+                    syllables[english] = word.group()
+                    r[4] = "'".join(syllables)
+            codes = ["xx" if i == english else flypy(s, a.short) for i, s in enumerate(syllables)]
             if None in codes:
                 continue
             f.write("\t".join([r[0], r[3], r[4], "".join(codes), r[2]] + r[5:7]) + "\n")

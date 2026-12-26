@@ -101,6 +101,14 @@ std::string LowerOf(const std::string& s) {
   return out;
 }
 
+bool IsCapital(char c) { return c >= 'A' && c <= 'Z'; }
+bool HasCapital(std::string_view s) { return std::any_of(s.begin(), s.end(), IsCapital); }
+
+// eBay, iPhone, eBook: names that begin so, however the list writes them.
+bool SmallThenCapital(std::string_view s, size_t at) {
+  return at + 1 < s.size() && (s[at] == 'e' || s[at] == 'i') && IsCapital(s[at + 1]);
+}
+
 // ---- English word list ----
 
 struct Word {
@@ -221,9 +229,17 @@ int32_t EnglishId(const T9NgramModel* model, const std::string& text) {
   return model->Id(upper);
 }
 
+// Letters no list has, typed with Shift (Rihanna, Johnnylulu): as they were typed, a word however long.
+constexpr size_t kMinName = 3;
+// … no longer than this where the capital may be a letter before pinyin: 少年A渡边修哉 in 双拼 came out as one word otherwise.
+constexpr size_t kLongestNameOrLetter = 7;
+constexpr double kNameBase = 3.0, kNameLetter = 2.0;
 double UnknownEnglish(const T9NgramModel* model, const std::string& text) {
   const double unseen = model->LogProb(T9NgramModel::kUnseen, T9NgramModel::kUnseen);
   const int weight = Lexicon::Get().Weight(LowerOf(text));
+  if (weight == 0 && text.size() >= kMinName && IsCapital(text[0]) && !IsCapital(text[1])) {
+    return unseen - kNameBase - kNameLetter * text.size();
+  }
   if (weight > 1) return unseen - kRankSpan * (1.0 - std::min(weight, 10000) / 10000.0);
   return unseen - kRankSpan - kUnrankedExtra;
 }
@@ -437,6 +453,10 @@ class MixedCandidate : public SimpleCandidate {
   int typed_tail() const { return typed_tail_; }
   // Whether the mixed candidate itself ends with an incomplete Chinese syllable.
   bool partial_tail() const { return partial_tail_; }
+  // Every capital typed may also be a letter by itself with pinyin after it (Upan, Eye…): the menu's reading is weighed.
+  bool letter_possible() const { return letter_possible_; }
+  void set_letter_possible(bool in_part) { letter_possible_ = true; letter_in_part_ = in_part; }
+  bool letter_in_part() const { return letter_in_part_; }  // the last syllable after the last letter is typed in part (St)
   double score() const { return score_; }
   bool scored() const { return scored_; }
 
@@ -444,6 +464,7 @@ class MixedCandidate : public SimpleCandidate {
   double score_;
   int typed_tail_;
   bool scored_, completion_, explicit_word_, partial_tail_;
+  bool letter_possible_ = false, letter_in_part_ = false;
 };
 
 // The main translator's settings and dictionary, without the user dictionary: what is picked is learned once, by the
@@ -467,8 +488,12 @@ an<const T9NgramModel> OpenModel(Engine* engine) {
 // The mixed sentence the translator made for the engine's current input. The translator hands it to the order filter
 // here instead of to the menu: the candidate rules (cyime_candidate_policy) order the menu as if it were not there,
 // and the filter leaves every input without one untouched.
-std::map<const Engine*, an<MixedCandidate>>& Produced() {
-  static std::map<const Engine*, an<MixedCandidate>> produced;
+struct Made {
+  an<MixedCandidate> sentence;
+  an<MixedCandidate> completion;  // of the English word being typed at the end, in second place
+};
+std::map<const Engine*, Made>& Produced() {
+  static std::map<const Engine*, Made> produced;
   return produced;
 }
 
@@ -531,14 +556,23 @@ class MixedTranslator : public Translator {
   an<Translation> Query(const std::string& input, const Segment& segment) override {
     if (!engine_) return nullptr;
     Produced().erase(engine_);
-    if (auto candidate = Make(input, segment)) Produced()[engine_] = candidate;
+    Made made;
+    made.sentence = Make(input, segment, &made.completion);
+    if (made.sentence || made.completion) Produced()[engine_] = made;
     return nullptr;
   }
 
  private:
-  an<MixedCandidate> Make(const std::string& raw, const Segment& segment) {
-    if (!engine_->context()->get_option(kOption) || !pinyin_) return nullptr;
+  an<MixedCandidate> Make(const std::string& raw, const Segment& segment, an<MixedCandidate>* completed) {
     if (!segment.HasTag("abc")) return nullptr;
+    // With the option off (the default) only words typed with Shift are English inside Chinese: pinyin has no capitals
+    // (zhizuorenshiLinda put in 制作人是LI你打). On merged keys a capital is a key.
+    shifted_only_ = !engine_->context()->get_option(kOption);
+    if (shifted_only_ && (keys_.merged || !HasCapital(raw))) return nullptr;
+    if (!pinyin_) {
+      if (!shifted_only_) return nullptr;
+      MakePinyin();
+    }
     const size_t n = raw.size();
     if (n < 3 || n > kMaxInput) return nullptr;
     for (char c : raw) if (!IsLetter(c) && c != '\'') return nullptr;
@@ -570,7 +604,7 @@ class MixedTranslator : public Translator {
           !Lexicon::Get().Weight(LowerOf(input.substr(shift)))) {
         auto separated_input = input;
         separated_input.insert(shift, 1, '\'');
-        if (auto c = ExplicitPieces(separated_input, raw, segment, model, n, shift); c && c->completion()) return c;
+        if (auto c = ExplicitPieces(separated_input, raw, segment, model, n, shift); c && c->completion()) *completed = c;
       }
     }
 
@@ -578,11 +612,25 @@ class MixedTranslator : public Translator {
     std::vector<std::vector<std::pair<size_t, std::vector<int>>>> spans(n + 1);
     bool any = false;
     for (size_t i = 0; i < n; ++i) FindWords(input, i, model, &spans[i], &any);
+    // A word written with its capital inside, typed so (iPad): not its end as a word (Pad). What goes on past it stays
+    // (maiMacBook: MacBook, not iMac).
+    for (size_t i = 0; !keys_.merged && i < n; ++i) {
+      if (IsCapital(input[i])) continue;
+      for (const auto& span : spans[i]) {
+        const auto typed = std::string_view(input).substr(i, span.first - i);
+        if (!HasCapital(typed) || !(SmallThenCapital(input, i) ||
+            std::any_of(span.second.begin(), span.second.end(), [&](int w) { return Lexicon::Get().word(w).text == typed; }))) continue;
+        for (size_t j = i + 1; j < span.first; ++j)
+          spans[j].erase(std::remove_if(spans[j].begin(), spans[j].end(), [&](const auto& s) { return s.first <= span.first; }), spans[j].end());
+      }
+    }
+    Prism& prism = *dict->prism();
+    Table* table = dict->primary_table().get();
+    if (!keys_.merged) FindNames(prism, table, input, raw, &spans, &any);
     if (!any) return nullptr;
 
     // Pinyin, from the start, each word's start and each word's end: full[i] = ends e where input[i, e) reads as
     // whole syllables; tail[i]: input[i, n) reads with the last syllable typed in part.
-    Prism& prism = *dict->prism();
     std::vector<std::set<size_t>> full(n + 1);
     std::vector<int> tail(n + 1, -1);  // -1 no, 0 whole syllables, 1 last syllable in part
     std::set<size_t> starts{0};
@@ -591,8 +639,20 @@ class MixedTranslator : public Translator {
     std::set<size_t> word_starts;
     for (size_t i = 0; i < n; ++i) if (!spans[i].empty()) word_starts.insert(i);
     starts.insert(word_starts.begin(), word_starts.end());  // for kPinyinWordMerged
-    Table* table = dict->primary_table().get();
     for (size_t s : starts) if (s < n) Reach(prism, table, input, raw, s, &full[s], &tail[s]);
+    // Where one capital was typed and pinyin follows it to the next capital or the end (Upan, Azuo), it may be a letter by
+    // itself, as the main translator reads it. Everywhere else it can only have begun a word.
+    const auto letter_alone = [&](size_t at, bool* in_part) {
+      if (at + 1 >= n || !IsCapital(input[at])) return true;
+      const size_t next = std::find_if(input.begin() + at + 1, input.end(), IsCapital) - input.begin();
+      if (next == at + 1) return false;
+      std::set<size_t> to;
+      int last = -1;
+      Reach(prism, table, input.substr(0, next), raw.substr(0, next), at + 1, &to, &last);
+      if (to.count(next)) return true;
+      *in_part = next == n && last == 1;
+      return *in_part;
+    };
 
     // The sentence: a search from left to right over English words and pinyin pieces (the letters between two words,
     // or before the first, or after the last), at least one of each; a piece never follows a piece. States: position,
@@ -678,8 +738,9 @@ class MixedTranslator : public Translator {
           const double cost = keys_.merged && full[at].count(span.first) ? kPinyinWordMerged : 0.0;
           const std::string raw_word = raw.substr(at, span.first - at);
           for (int w : span.second) {
-            const std::string wt = WordText(input, at, span.first, Lexicon::Get().word(w));
-            options.push_back({wt, cost, keys_.merged ? raw_word : wt});
+            const std::string wt = w < 0 ? raw_word : WordText(input, at, span.first, Lexicon::Get().word(w));
+            // 双拼 spells a character in two keys, not three: as many letters more hold more Chinese.
+            options.push_back({wt, w < 0 && double_pinyin_ ? kNameLetter / 2 * raw_word.size() : cost, keys_.merged ? raw_word : wt});
           }
           add(from, options, at, span.first - at, false, &beams[to]);
         }
@@ -764,8 +825,11 @@ class MixedTranslator : public Translator {
       // MixedOrder goes by the word model alone: a sentence both models prefer does not lose the place the first one had.
       score = std::max(score, chosen.score);
     }
+    bool certain = false, in_part = false;
+    for (size_t i = 0; !keys_.merged && i < n && !certain; ++i) certain = IsCapital(input[i]) && !letter_alone(i, &in_part);
     auto candidate = New<MixedCandidate>(segment.start, segment.start + n, text, score, tail[0],
                                          model != nullptr, false, false, partial_tail);
+    if (!certain) candidate->set_letter_possible(in_part);
     if (!keys_.merged && !preedit.empty()) candidate->set_preedit(preedit);
     return candidate;
   }
@@ -1026,6 +1090,32 @@ class MixedTranslator : public Translator {
     }
   }
 
+  // A word no list has, typed with a capital in front: from it to the next capital, the end, or where the letters after it
+  // read as whole syllables (the last one perhaps in part).
+  void FindNames(Prism& prism, Table* table, const std::string& input, const std::string& raw,
+                 std::vector<std::vector<std::pair<size_t, std::vector<int>>>>* spans, bool* any) const {
+    const size_t n = input.size();
+    for (size_t at = 0; at + kMinName <= n; ++at) {
+      if (!IsCapital(input[at]) || (at && IsCapital(input[at - 1]))) continue;
+      const size_t next = std::find_if(input.begin() + at + 1, input.end(), IsCapital) - input.begin();
+      std::set<size_t> alone;
+      int part = -1;
+      Reach(prism, table, input.substr(0, next), raw.substr(0, next), at + 1, &alone, &part);
+      const size_t longest = alone.count(next) || (next == n && part == 1) ? kLongestNameOrLetter : kMaxWord;
+      for (size_t end = at + kMinName; end <= std::min(next, at + longest); ++end) {
+        if (Lexicon::Get().Weight(LowerOf(input.substr(at, end - at)))) continue;
+        if (end < next) {
+          std::set<size_t> to;
+          int last = -1;
+          Reach(prism, table, input.substr(0, next), raw.substr(0, next), end, &to, &last);
+          if (!to.count(next) && !(next == n && last == 1)) continue;
+        }
+        (*spans)[at].push_back({end, {-1}});
+        *any = true;
+      }
+    }
+  }
+
   static double Unigram(const T9NgramModel* model, const std::string& text) {
     const int32_t id = EnglishId(model, text);
     return id == T9NgramModel::kUnseen ? UnknownEnglish(model, text) : model->Start(id, false);
@@ -1037,9 +1127,27 @@ class MixedTranslator : public Translator {
   bool Admitted(const std::string& input, size_t start, size_t end, const Word& word,
                 const T9NgramModel* model) const {
     const size_t length = end - start;
+    if (shifted_only_ && !HasCapital(std::string_view(input).substr(start, length))) return false;
+    if (!keys_.merged && HasCapital(std::string_view(input).substr(start, length))) {
+      // The capital starts the word: Emma after waiwenmingcheng, not Gemma. A word with its capital inside may (iPhone, eBay).
+      // Two capitals and more, then small letters: the word ended with the capitals (CMdeshengao, not cmd), unless it is
+      // written so (GHz).
+      const bool front = IsCapital(input[start]);
+      if (!front && IsCapital(word.text[0]) && !SmallThenCapital(input, start)) return false;
+      const bool acronym = front && IsCapital(input[start + 1]);
+      // … and no word starts with the last of them (TVBdeqianyue: TVB, not TV and Bd).
+      if (front && !acronym && start && IsCapital(input[start - 1])) return false;
+      for (size_t i = 1; i < length; ++i) {
+        const bool typed = IsCapital(input[start + i]);
+        if (typed ? !front && !IsCapital(word.text[i]) && !(i == 1 && SmallThenCapital(input, start)) : acronym && word.text != input.substr(start, length)) return false;
+      }
+    }
     const bool typed_caps = !keys_.merged && std::all_of(input.begin() + start, input.begin() + end,
                                                          [](char c) { return c >= 'A' && c <= 'Z'; });
     // Merged keys spell several letters per key: two keys spell too many words to count any.
+    if (length == 2 && !keys_.merged && HasCapital(word.text) && std::string_view(input).substr(start, 2) == word.text)
+      return true;  // mL, kW, dB as they are written
+    if (length == 2 && !keys_.merged && IsCapital(input[start]) && !IsCapital(input[start + 1]) && word.weight > 1) return true;
     if (length == 2) return !keys_.merged && (kTwoLetter.count(LowerOf(word.text)) || (typed_caps && word.caps) ||
                                                    (!double_pinyin_ && kNoPinyin.count(LowerOf(word.text))));
     if (typed_caps) return true;
@@ -1234,6 +1342,7 @@ class MixedTranslator : public Translator {
 
   KeyMap keys_;
   bool double_pinyin_ = false;
+  bool shifted_only_ = false;
   bool auto_aux_fourteen_ = false;
   std::string auto_aux_spec_;
   std::unordered_map<std::string, std::unordered_set<uint32_t>> auto_aux_;
@@ -1269,6 +1378,23 @@ constexpr double kPartialTailKeep = 6.0;
 constexpr double kPartialTailLeadMerged = 3.0;
 constexpr double kPartialTailKeepMerged = 3.0;
 
+// A capital with pinyin after it is a letter (A座, D美术馆) or begins a word (Eason, Tom). The word leads when the sentence is
+// this much likelier with it. Clauses people wrote, `tune` half: the word's lead is 14 and more in most of 160 with one, at
+// most 12.2 in 27 with a letter; with the last syllable typed in part (St, My) 7 to 12.
+constexpr double kLetterLead = 13.0;
+constexpr double kLetterPartLead = 5.0;
+constexpr double kLetterNameLead = 16.0;  // a word no list has
+
+bool HasName(const std::string& text) {
+  for (size_t i = 0; i < text.size();) {
+    size_t end = i;
+    while (end < text.size() && IsLetter(text[end])) ++end;
+    if (end >= i + kMinName && !Lexicon::Get().Weight(LowerOf(text.substr(i, end - i)))) return true;
+    i = std::max(end, i + 1);
+  }
+  return false;
+}
+
 // An ordinary keyboard's Shift can explicitly spell an English word in the middle of Chinese.
 // Only promote a mixed candidate over an engine-built sentence that lost the typed word.
 bool LostTypedEnglish(std::string_view raw, std::string_view mixed, std::string_view first) {
@@ -1282,8 +1408,10 @@ bool LostTypedEnglish(std::string_view raw, std::string_view mixed, std::string_
     size_t end = i + 1;
     while (end < mixed.size() && IsLetter(mixed[end])) ++end;
     auto word = mixed.substr(i, end - i);
-    if (word.size() >= 2 && word.find_first_of(upper) != std::string_view::npos &&
-        raw.find(word) != std::string_view::npos && first.find(word) == std::string_view::npos) return true;
+    // As typed or as the list writes it (Wifi: WiFi, Youtube: YouTube).
+    const auto at = LowerOf(std::string(raw)).find(LowerOf(std::string(word)));
+    if (word.size() >= 2 && at != std::string::npos && raw.substr(at, word.size()).find_first_of(upper) != std::string_view::npos &&
+        first.find(word) == std::string_view::npos && first.find(raw.substr(at, word.size())) == std::string_view::npos) return true;
     i = end;
   }
   return false;
@@ -1315,7 +1443,8 @@ class MixedOrder : public Filter {
   }
 
   an<Translation> Apply(an<Translation> translation, CandidateList*) override {
-    if (!translation || !engine_->context()->get_option(kOption)) return translation;
+    // With the option off a word typed with Shift may still come (MixedTranslator::Make), not on merged keys.
+    if (!translation || (keys_merged_ && !engine_->context()->get_option(kOption))) return translation;
     const auto& composition = engine_->context()->composition();
     if (composition.empty()) return translation;
     // The first kPieceReadings candidates, remembered for the inputs typed after this one; the mixed sentence goes
@@ -1327,8 +1456,9 @@ class MixedOrder : public Filter {
     }
     Remember(head, composition.back());
     const auto produced = Produced().find(engine_);
-    if (produced == Produced().end() || !produced->second) return Rejoin(head, translation);
-    const an<MixedCandidate> mixed = produced->second;
+    if (produced == Produced().end()) return Rejoin(head, translation);
+    const an<MixedCandidate> completion = produced->second.completion;
+    const an<MixedCandidate> mixed = produced->second.sentence ? produced->second.sentence : completion;
     if (composition.back().start != mixed->start() || composition.back().end != mixed->end())
       return Rejoin(head, translation);
     an<Candidate> first = head.empty() ? nullptr : head.front();
@@ -1360,6 +1490,22 @@ class MixedOrder : public Filter {
       if (!keys_merged_ && genuine && genuine->type() == "sentence" && mixed->end() <= input.size()) {
         auto raw = input.substr(mixed->start(), mixed->end() - mixed->start());
         if (LostTypedEnglish(raw, mixed->text(), first->text())) place = 0;
+        if (place == 0 && mixed->letter_possible() && mixed->scored() && Model()) {
+          const auto wholes = ExtractWholeSpans(model_.get(), first);
+          std::vector<Token> tokens;
+          Tokenize(model_.get(), first->text(), &tokens, &wholes);
+          ChainState state;
+          Extend(model_.get(), tokens, &state);
+          // U盘, K歌: a word of the dictionary with the letter typed in it (not M码 read out of Emma).
+          bool one = false;
+          if (const auto sentence = As<Sentence>(genuine))
+            for (const auto& w : sentence->components())
+              one = one || (HasCapital(w.text) && HanCount(w.text) > 0 && std::all_of(w.text.begin(), w.text.end(), [&](char c) {
+                      return !IsLetter(c) || raw.find(c) != std::string_view::npos;
+                    }));
+          const double lead = mixed->letter_in_part() ? kLetterPartLead : HasName(mixed->text()) ? kLetterNameLead : kLetterLead;
+          if (one || mixed->score() - state.score < lead) place = 1;
+        }
       }
       if (place && genuine && genuine->type() == "sentence" && mixed->scored() && mixed->end() <= input.size() && Model() &&
           input.substr(mixed->start(), mixed->end() - mixed->start()).find_first_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ") ==
@@ -1420,6 +1566,8 @@ class MixedOrder : public Filter {
       if (explicit_aux || direct_aux_char) place = 1;
     }
     if (place >= 0) head.insert(head.begin() + std::min<size_t>(place, head.size()), mixed);
+    if (completion && completion != mixed && completion->text() != mixed->text())
+      head.insert(head.begin() + std::min<size_t>(place == 1 ? 2 : 1, head.size()), completion);
     return Rejoin(head, translation);
   }
 

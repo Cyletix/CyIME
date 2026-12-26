@@ -166,12 +166,14 @@ class OmissionPauseTest {
         assertTrue(pause.withinBudget(33, 120_007L))
     }
 
-    /** 14 键（11-20）停顿纠错查合并键的大写代表字母和 l、m；26 键照旧只查小写。 */
+    /** 14 键（11-20）停顿纠错查合并键的大写代表字母和 l、m；26 键的大写是按 Shift 打的，整句照样整理（2026-12-27），纠错引擎不查。 */
     @Test fun mergedKeysInputIsLookedUpOnlyOn14Keys() {
         assertTrue(pauseInputLetters("GAOlAO", merged14 = true))
         assertTrue(pauseInputLetters("BUGAOmA", merged14 = true))
         assertTrue(pauseInputLetters("nihao", merged14 = false))
-        assertFalse(pauseInputLetters("GAOlAO", merged14 = false))
+        assertTrue(pauseInputLetters("woshiTom", merged14 = false))
+        assertTrue(pauseInputLetters("zaiMTVshangkan", merged14 = false))
+        assertFalse(pauseInputLetters("woyaoB1", merged14 = false))
         // 滑出来的精确字母、分词符（滑行每一笔前面都有）、微软双拼的分号（ing）：整句照样整理。
         assertTrue(pauseInputLetters("BUGaO", merged14 = true))
         assertTrue(pauseInputLetters("BUGAO'mA", merged14 = true))
@@ -180,7 +182,7 @@ class OmissionPauseTest {
         assertFalse(pauseInputLetters("m;tm", merged14 = true))
         assertFalse(pauseInputLetters("abc123", merged14 = false))
         assertFalse(pauseInputLetters("GAO1", merged14 = true))
-        // 只有合并键的代表字母算：别的大写（26 键里 Shift 打的大写）不算。
+        // 14 键只有合并键的代表字母算。
         assertFalse(pauseInputLetters("GAOW", merged14 = true))
     }
 

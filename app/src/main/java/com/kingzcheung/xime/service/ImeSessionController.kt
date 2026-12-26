@@ -45,13 +45,15 @@ internal fun pauseRefines(lookups: Boolean, scheme: com.kingzcheung.xime.setting
 internal const val MAX_PAUSE_KEYS = 240
 
 /**
- * 停一下能整理的输入：26 键是小写字母，14 键是合并键的大写代表字母（QETUOADGJZCB）、l、m 和滑出来的精确字母（小写）。
+ * 停一下能整理的输入：26 键是字母，14 键是合并键的大写代表字母（QETUOADGJZCB）、l、m 和滑出来的精确字母（小写）。
  * 微软双拼的 ing 是分号；滑行输入每一笔前面自动补一个 '，手动分词也是它。以前这几样一出现整句就不整理（2026-12-25）；
  * 漏键、打反仍只在全是字母时查（引擎 candidate_policy.cc 的 BeyondLetters），精确字母 14 键的纠错索引不认，查不出东西。
+ * 26 键按 Shift 打的大写（woshiTom、kanMTV）也整理：以前整句有一个大写就从来不整理（2026-12-27）。
  * 注音的输入是大千键码：字母、数字、- , . / ; 和空格（第一声）都是拼写。
  */
 internal fun pauseInputLetters(input: String, merged14: Boolean, zhuyin: Boolean = false): Boolean =
-    if (zhuyin) input.all(ZhuyinKeys::isCode) else input.all { it in 'a'..'z' || it == '\'' || if (merged14) it in "QETUOADGJZCB" else it == ';' }
+    if (zhuyin) input.all(ZhuyinKeys::isCode) else input.all {
+        it in 'a'..'z' || it == '\'' || if (merged14) it in "QETUOADGJZCB" else it == ';' || it in 'A'..'Z' }
 
 /**
  * 九键一整句都用拂动打出来的字母（数字串是空的，字母照普通字母进了引擎，T9InputController 不经手），可以分词键隔开。
