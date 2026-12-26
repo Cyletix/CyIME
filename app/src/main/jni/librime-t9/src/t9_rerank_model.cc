@@ -529,7 +529,8 @@ inline void SpreadSteps(const int8_t* steps, size_t group, int8_t* into) {
 int ShareStep(const int8_t* weights, uint8_t* halves) {
   int top = 0;
   for (size_t k = 0; k < kShare; ++k) top = std::max(top, std::abs(static_cast<int>(weights[k])));
-  const int whole = std::max(1, (top + 6) / 7);
+  // At most 18: 7 * 19 is no longer a signed byte once opened (127 became -123).
+  const int whole = std::min(18, std::max(1, (top + 6) / 7));
   int best = 0, least = std::numeric_limits<int>::max();
   for (int step = whole; step >= std::max(1, whole - 1); --step) {
     uint8_t some[kShare];
