@@ -2866,9 +2866,16 @@ class RimeEngine {
         return refine(revision) { nativeRefineWords() }
     }
 
+    /**
+     * 撤掉按下时先算、又没成点按的键（滑开取消了）。先算的键平时等下一次碰引擎才撤，可停一下的整理特意不撤它，
+     * 就一直等着。只在手指都抬了、没有排着的键时叫：真点按的那一下这时已经排在前面处理完了。撤错了也只是抬手时重算。
+     */
+    @androidx.annotation.WorkerThread
+    internal fun settleAbandonedKey() = locked { }
+
     private inline fun refine(revision: Long, crossinline native: () -> Boolean): Boolean = locked(keepSpeculation = true) {
         // 停顿补算撞上刚按下、已先算的键（12-08）：不补了，否则先算的结果被撤掉、这一键抬手时还要等补算和重算。
-        // 记下来：手指停在键上没抬、又滑开取消了的，这一句以前就再也不整理了（2026-12-26）。
+        // 记下来，停一下再问：手指还按着的等它抬起，滑开取消了的由调用方先撤掉（[settleAbandonedKey]）。
         if (speculationPending()) { refinementGaveWay = true; return@locked false }
         settleSpeculation()
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining())

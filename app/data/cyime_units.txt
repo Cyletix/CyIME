@@ -2,14 +2,13 @@
 # 要的写法一个都没有。雾凇的英文词表只有 GHz、pH。只进 26 键和双拼查英文的那张表（melt_eng）：
 # 要按这个大小写打（或全大写）才出，小写的 ml、kw、db 照旧是中文，九键、14 键不变。
 # 只收至少有一个大写字母的；全小写的（kg、cm）和拼音简拼分不开，不收。
+# 全大写的只收 MB、GB（以前排在 MBA、GBA 后面）；KB、TB、MW 按大写打，引擎本来就把字母原样排第一，不收。
 mL
 Hz
 kHz
 MHz
 THz
 kW
-MW
-GW
 kWh
 kWp
 Wh
@@ -31,13 +30,9 @@ GPa
 mmHg
 kN
 kJ
-MJ
 mSv
-KB
 MB
 GB
-TB
-PB
 KiB
 MiB
 GiB

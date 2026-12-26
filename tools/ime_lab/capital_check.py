@@ -22,10 +22,10 @@ from mixed_word_check import FLYPY, ROOT, run
 FULL = [("pH", "pH", 1), ("pH", "噢H", 0), ("pT", "怕T", 1), ("pHs", "怕H是", 1), ("pHhao", "怕H好", 1), ("pHzhi", "pH值", 1),
         ("sT", "是T", 1), ("sT", "啊", 0), ("nihaoH", "你好H", 1), ("woyaopT", "我要跑T", 3),
         ("mL", "mL", 1), ("kW", "kW", 1), ("kWh", "kWh", 1), ("dB", "dB", 1), ("mAh", "mAh", 1), ("MB", "MB", 1),
-        ("Hz", "Hz", 1), ("mmHg", "mmHg", 1), ("GHz", "GHz", 1), ("mL", "没L", 2),
+        ("GB", "GB", 1), ("KB", "KB", 1), ("TB", "TB", 1), ("Hz", "Hz", 1), ("mmHg", "mmHg", 1), ("GHz", "GHz", 1), ("mL", "没L", 2),
         ("Nintendo", "Nintendo", 1), ("PayPal", "PayPal", 1), ("LaTeX", "LaTeX", 1), ("mRNA", "mRNA", 1),
         ("HTTPS", "HTTPS", 1), ("MV", "MV", 1), ("OK", "OK", 1), ("iPhone", "iPhone", 1),
-        ("ml", "买了", 1), ("ml", "mL", 0), ("kw", "kW", 0), ("db", "dB", 0), ("ph", "配合", 1), ("ph", "pH", 0),
+        ("ml", "买了", 1), ("ml", "mL", 0), ("kw", "kW", 0), ("db", "dB", 0), ("mb", "明白", 1), ("gb", "GB", 0), ("mb", "MB", 0), ("ph", "配合", 1), ("ph", "pH", 0),
         ("whose", "whose", 0), ("nintendo", "Nintendo", 0), ("ok", "ok", 1), ("google", "Google", 1)]
 DOUBLE = [("mL", "mL", 1), ("kWh", "kWh", 1), ("PayPal", "PayPal", 1), ("Nintendo", "Nintendo", 1), ("paypal", "PayPal", 0)]
 

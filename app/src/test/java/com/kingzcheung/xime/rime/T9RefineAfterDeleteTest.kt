@@ -2,6 +2,7 @@ package com.kingzcheung.xime.rime
 
 import android.app.Application
 import android.os.Looper
+import com.kingzcheung.xime.ui.keyboard.KeyPressOrder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -11,13 +12,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.atLeastOnce
-import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -97,25 +95,18 @@ class T9RefineAfterDeleteTest {
         verify(engine).refineOmission(eq(revision), any())
     }
 
-    /** 停下来那一刻下一个键正按着，又滑开取消了：编码没变，停一下再整理，整理完就不再问。 */
-    @Test fun aKeyHeldAndLetGoDoesNotLoseTheRefinement() {
-        whenever(engine.refinementGaveWay).thenReturn(true, true, false)
-        "94664486732".forEach { controller.onDigitPressed(it.toString()); idle(50) }
-        idle(3_000)
-        verify(engine, times(3)).refineOmission(eq(revision), any())
-    }
-
-    /** 那个键真打了进来：旧的一版不再整理。 */
-    @Test fun aKeyThatIsTypedEndsTheRetries() {
-        whenever(engine.refinementGaveWay).thenReturn(true)
+    /** 手指按了下一个键又滑开取消：先算的那一键没人来取，引擎一直说「还在算」。手指抬了就撤掉它，照样整理。 */
+    @Test fun aKeySlidOffDoesNotLoseTheRefinement() {
         "9466448673".forEach { controller.onDigitPressed(it.toString()); idle(50) }
-        idle(150)
-        val before = revision
-        verify(engine, atLeastOnce()).refineOmission(eq(before), any())
-        whenever(engine.refinementGaveWay).thenReturn(false)
-        clearInvocations(engine)
-        controller.onDigitPressed("2"); idle(3_000)
-        verify(engine, never()).refineOmission(eq(before), any())
+        var held = true
+        whenever(engine.t9RefinementState()).thenAnswer { if (held) 1 else 0 }
+        whenever(engine.settleAbandonedKey()).thenAnswer { held = false }
+        val finger = KeyPressOrder.begin {}
+        idle(600)
+        verify(engine, never()).refineOmission(eq(revision), any())
+        verify(engine, never()).settleAbandonedKey()
+        KeyPressOrder.end(finger)
+        idle(1_000)
         verify(engine).refineOmission(eq(revision), any())
     }
 

@@ -141,7 +141,7 @@ bool Corrected(const an<Phrase>& phrase) {
 bool InitialReadAsVowel(const an<Phrase>& phrase, const std::string& input) {
   if (!Corrected(phrase)) return false;
   std::istringstream syllables(phrase->correction_marks());
-  size_t at = 0;
+  size_t at = phrase->start();  // behind what was picked before it
   for (std::string syllable; syllables >> syllable;) {
     const auto eq = syllable.find('=');
     const auto typed = syllable.substr(0, eq);
@@ -149,7 +149,8 @@ bool InitialReadAsVowel(const an<Phrase>& phrase, const std::string& input) {
     if (at == std::string::npos) return false;
     at += typed.size();
     if (eq != std::string::npos &&
-        (typed.size() != 1 || !std::islower(static_cast<unsigned char>(typed[0])) || at >= input.size() || !std::isupper(static_cast<unsigned char>(input[at])))) return false;
+        (typed.size() != 1 || !std::islower(static_cast<unsigned char>(typed[0])) || at >= input.size() ||
+         !std::isupper(static_cast<unsigned char>(input[at])))) return false;
   }
   return true;
 }
@@ -1000,7 +1001,7 @@ class PolicyTranslation : public Translation {
       for (auto from = head_.begin(); from != head_.end();) {
         const auto until = std::find_if(from, head_.end(), [&](const auto& c) { return c->end() != (*from)->end(); });
         std::stable_partition(from, until, [&](const auto& c) {
-          return !InitialReadAsVowel(As<Phrase>(Candidate::GetGenuineCandidate(c)), input);
+          return Learned(c) || !InitialReadAsVowel(As<Phrase>(Candidate::GetGenuineCandidate(c)), input);
         });
         from = until;
       }
