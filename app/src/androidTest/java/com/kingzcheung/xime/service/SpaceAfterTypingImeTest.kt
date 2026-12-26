@@ -244,7 +244,12 @@ class SpaceAfterTypingImeTest {
                 rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPressDown?.invoke("space"); service.keyboardCallbacks!!.onKeyPress("space", false) }
                 drain(); SystemClock.sleep(300); drain()
                 check(editor.text.toString() == "我们下午去$wrong", "$schema 上屏「${editor.text}」，首选是「$wrong」")
-                repeat(wrong.length) { rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPress("delete", false) }; drain(); SystemClock.sleep(120) }
+                // 一下一下按，删到位为止：上屏以后马上按的那一下可能只是收起联想，不删字。
+                var presses = 0
+                while (editor.text.length > 5 && presses++ < 3 * wrong.length) {
+                    rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPressDown?.invoke("delete"); service.keyboardCallbacks!!.onKeyPress("delete", false) }
+                    drain(); SystemClock.sleep(400); drain()
+                }
                 check(editor.text.toString() == "我们下午去", "$schema 退格以后「${editor.text}」")
                 val told = context()
                 check(com.kingzcheung.xime.rime.CursorText.removed(told) == wrong, "$schema 刚删掉「$wrong」，交给引擎的是「${told.map { if (it < ' ') '|' else it }.joinToString("")}」")
