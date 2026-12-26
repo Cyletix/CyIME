@@ -2154,10 +2154,10 @@ class CandidatePolicy : public Filter {
   // each, first choice right before -> now (lost): all but the last syllable in full, nine keys 430 -> 640 (5), 14 keys
   // 617 -> 803 (7), 26 keys 846 -> 958 (8); by initials alone 59 -> 108 (3), 226 -> 401 (9), 420 -> 631 (10). margin 0: 655 (10),
   // 829 (33), 972 (33); 114, 414 (32), 658 (45). Typed in full, 1200, nine keys: cost 0 loses 22, 2 8, 3 6, 4 3; letters none.
-  // `habit`: more still where the first is a word the user picked for such keys (nine keys count their picks below): 150 words
-  // picked three times and typed again after another text lead at 86 of them without it (136 when the text was not read),
-  // 126 with 4; typed on and on, each word picked as it goes (800 words, 26 keys and 14 keys, two sources), 0, 3 and 99 give
-  // 1075, 1073 and 1042 of 1456.
+  // `habit`: so much more for each time the user picked the first for such keys (nine keys count their picks below), or what
+  // was taught would be turned back: 150 words picked three times and typed again after another text lead at 86 of them
+  // without it on 26 keys, at 136 with 3, and at 136 when the text was not read. Typed on and on, each word picked as it goes
+  // (800 words, 26 keys and 14 keys, two sources), first right of 1456: 943 before, 1075 without it, 1067 with 2, 1063 with 3.
   struct Initials { double cost, margin, habit; size_t read, words; };
   static const Initials* WeighsInitials(bool numeric) {
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -2567,7 +2567,7 @@ class CandidatePolicy : public Filter {
       values[i] -= turns.back();
     }
     double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
-    if (initials && initials_lead) margin += initials->margin + (picks.front() >= kByHand ? initials->habit : 0.0);
+    if (initials && initials_lead) margin += initials->margin + (picks.front() >= kByHand ? initials->habit * picks.front() : 0.0);
     values.front() += margin;
     // The best few, as close as kSecondWordSpan to the first, read once more by the second model (T9SecondScores): each
     // loses its share of how much less likely that model finds it than the likeliest of them, so the one to lead is one of
