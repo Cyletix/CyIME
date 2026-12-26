@@ -53,6 +53,13 @@ unsigned T9NgramModel::Generation() {
   return OpenGeneration();
 }
 
+size_t T9NgramModel::OpenedBytes() {
+  std::lock_guard<std::mutex> lock(OpenMutex());
+  size_t bytes = 0;
+  for (const auto& entry : OpenModels()) if (entry.second) bytes += entry.second->size_;
+  return bytes;
+}
+
 void T9NgramModel::ReleaseResidentPages() {
   std::lock_guard<std::mutex> lock(OpenMutex());
   for (const auto& entry : OpenModels()) {
