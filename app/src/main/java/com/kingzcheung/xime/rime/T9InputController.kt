@@ -46,6 +46,8 @@ class T9InputController(
     private val onConsumeAuxDelete: (() -> Boolean)? = null,
     private val onUnconsumedDelete: (suspend (com.kingzcheung.xime.keyboard.RepeatInput?) -> Unit)? = null,
     private val candidateTransform: ((RimeProcessResult) -> List<com.kingzcheung.xime.service.T9CandidateInjection>?)? = null,
+    /** 展开页正在读候选：它不走按键队列，停顿整理慢了它也在等（同 ImeSessionController 那边）。 */
+    private val listWaiting: () -> Boolean = { false },
 ) {
     companion object {
         private const val TAG = "T9InputController"
@@ -343,9 +345,20 @@ class T9InputController(
         if (wordsOnly && !synchronized(pause) { pause.withinBudget(length, started) }) return false
         return (if (slips) rimeEngine.refineOmission(revision) else rimeEngine.refineWords(revision)).also {
             val now = android.os.SystemClock.uptimeMillis()
-            if (wordsOnly) synchronized(pause) { pause.onRefined(length, now - started, now) }
+            if (wordsOnly) {
+                val elapsed = now - started
+                synchronized(pause) { pause.onRefined(length, elapsed, now, waitedWhileRefining(elapsed)) }
+            }
         }
     }
+
+    /**
+     * 重挑首选那 [elapsedMs] 里真有人在等的时间（12-27）：排在它后面的键从排进来等到现在，或者展开页一直在等。
+     * 以前按整段算，慢手机上人停着看候选、谁也没等，也连着两次超过预算，这么长的短词就五分钟不再按前面的字挑；
+     * 字母键盘 12-22 起就只算真等的（[com.kingzcheung.xime.service.OmissionPause.onRefined]）。
+     */
+    private fun waitedWhileRefining(elapsedMs: Long): Long =
+        if (listWaiting()) elapsedMs else (commands.queuedBehindForMillis ?: 0L).coerceIn(0L, elapsedMs)
 
     /** 停一下后引擎可以再看一遍的输入：六键以上查漏键、按错，再短的只按前面的字重挑首选（引擎自己分）。 */
     private fun rawDigitsForSpelling(input: String, panel: LeftPanelInfo) =

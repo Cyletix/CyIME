@@ -48,6 +48,35 @@ class InputCommandQueueTest {
         } finally { queue.close() }
     }
 
+    /** 九键的停顿整理自己就排在队列里：只看排在它后面、还没轮到的那个等了多久，它自己不算。 */
+    @Test fun queuedBehindForMillisOnlyCountsWhatWaitsBehindTheRunningAction() = runBlocking {
+        val clock = java.util.concurrent.atomic.AtomicLong(5_000_000_000L)
+        val queue = InputCommandQueue(this, Dispatchers.Default, nanoTime = { clock.get() })
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val secondEntered = CompletableDeferred<Unit>()
+        val secondRelease = CompletableDeferred<Unit>()
+        try {
+            assertNull(queue.queuedBehindForMillis)
+            queue.submit(kind = "t9-refine") { entered.complete(Unit); release.await() }
+            withTimeout(3000) { entered.await() }
+            clock.addAndGet(120_000_000L)
+            assertNull(queue.queuedBehindForMillis)  // 只有它自己在做，后面没人等
+            assertEquals(120L, queue.pendingForMillis)  // 这个会把它自己也算进去
+            queue.submit(kind = "digit") { secondEntered.complete(Unit); secondRelease.await() }
+            clock.addAndGet(30_000_000L)
+            queue.submit(kind = "delete") { }
+            clock.addAndGet(20_000_000L)
+            assertEquals(50L, queue.queuedBehindForMillis)  // 从最早排进来的那个键算
+            release.complete(Unit)
+            withTimeout(3000) { secondEntered.await() }
+            assertEquals(20L, queue.queuedBehindForMillis)  // 轮到第一个键了，剩下退格在等
+            secondRelease.complete(Unit)
+            awaitIdle(queue)
+            assertNull(queue.queuedBehindForMillis)
+        } finally { queue.close() }
+    }
+
     @Test fun aKeyQueuedDuringALongActionIsNotedAtOnce() = runBlocking {
         val noted = java.util.Collections.synchronizedList(mutableListOf<String>())
         val queue = InputCommandQueue(this, Dispatchers.Default, onQueued = { noted += it; if (it == "broken") error("note failed") })

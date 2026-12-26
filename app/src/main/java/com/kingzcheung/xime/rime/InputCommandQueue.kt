@@ -35,6 +35,14 @@ class InputCommandQueue(
     @Volatile private var pendingSince = 0L
     /** 从空着到现在一直有动作没做完，有多久了；空着是 null。 */
     val pendingForMillis: Long? get() = if (hasPendingCommands) (nanoTime() - pendingSince) / 1_000_000 else null
+    /** 排进来、还没轮到的动作各自排进来的时间，最早的在前（正在做的那个已经拿走了）。 */
+    private val waitingSince = java.util.ArrayDeque<Long>()
+    /**
+     * 正在做的动作后面，最早排进来、还没轮到的那个已经等了多久；后面没有排着的是 null。
+     * 给排在队列里自己做的停顿整理用（九键）：[pendingForMillis] 把它自己也算进去了，看不出后面有没有键在等。
+     */
+    val queuedBehindForMillis: Long? get() = synchronized(waitingSince) { waitingSince.peekFirst() }
+        ?.let { (nanoTime() - it) / 1_000_000 }
 
     private suspend fun <T> measured(enqueued: Long, kind: String, meter: LongArray, block: suspend () -> T): T {
         val started = nanoTime()
@@ -51,6 +59,7 @@ class InputCommandQueue(
     init {
         scope.launch {
             for (entry in jobs) {
+                synchronized(waitingSince) { waitingSince.pollFirst() }
                 entry.turn.complete(Unit)
                 entry.job.join()
             }
@@ -97,7 +106,12 @@ class InputCommandQueue(
         if (pending.getAndIncrement() == 0) pendingSince = nanoTime()
         runCatching { onQueued(kind) }
         job.invokeOnCompletion { pending.decrementAndGet() }
-        if (!jobs.trySend(Entry(turn, job)).isSuccess) job.cancel()
+        // 记时间和排进通道在同一把锁里：几个线程同时排时，两边的先后一样，上面取走的正好是轮到的那个。
+        val sent = synchronized(waitingSince) {
+            waitingSince.addLast(nanoTime())
+            jobs.trySend(Entry(turn, job)).isSuccess.also { if (!it) waitingSince.pollLast() }
+        }
+        if (!sent) job.cancel()
     }
 
     override fun close() {
