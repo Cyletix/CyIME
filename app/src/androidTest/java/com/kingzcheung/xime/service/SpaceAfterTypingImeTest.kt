@@ -333,6 +333,12 @@ class SpaceAfterTypingImeTest {
         }.sortedBy { it.left }.map { android.graphics.PointF(origin[0] + it.left + minOf(it.width / 2, 60f), origin[1] + it.center.y) }
     }
 
+    /** 等一会儿，边等边让键盘照常刷新：测试框架接管了画面的时钟，光睡不刷新，栏上画着的一直是上一个键的候选（52001168162）。 */
+    private fun wait(millis: Long) {
+        val until = SystemClock.uptimeMillis() + millis
+        do { rule.mainClock.advanceTimeByFrame(); SystemClock.sleep(minOf(8L, millis)) } while (SystemClock.uptimeMillis() < until)
+    }
+
     private fun touch(action: Int, down: Long, at: android.graphics.PointF) {
         val event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.x, at.y, 0)
         event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
@@ -348,7 +354,7 @@ class SpaceAfterTypingImeTest {
      */
     @Test fun aTappedCandidateIsTheOneTheFingerAimedAt(): Unit = withKeyboard {
         val failures = ArrayList<String>()
-        var covered = 0; var missed = 0
+        var covered = 0; var missed = 0; var dropped = 0
         val timings = java.util.TreeMap<String, Int>()
         val controller = service.sessionController
         val pause = controller.javaClass.getDeclaredField("omissionPause").apply { isAccessible = true }
@@ -364,7 +370,7 @@ class SpaceAfterTypingImeTest {
                     if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
                 rule.runOnUiThread { editor.setText("") }
                 drain()
-                keys.dropLast(1).forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(70) }
+                keys.dropLast(1).forEach { key -> rule.runOnUiThread { press(service, schema, key) }; wait(70) }
                 val before = service.candidateState.value.engineRevision
                 rule.runOnUiThread { press(service, schema, keys.last()) }
                 // 键排着队时，前面几个键的候选也会一版一版放上来：等到最后一个键的。
@@ -375,7 +381,7 @@ class SpaceAfterTypingImeTest {
                 val shownAt = SystemClock.uptimeMillis()
                 val aimed = old.candidates.getOrNull(index)
                 fun replaced() = service.candidateState.value.let { it.engineRevision != old.engineRevision && it.candidates.getOrNull(index) != aimed }
-                SystemClock.sleep(120)
+                wait(120)
                 var spot: android.graphics.PointF? = null
                 rule.runOnUiThread { spot = candidateSpots().getOrNull(index) }
                 val at = spot
@@ -384,37 +390,37 @@ class SpaceAfterTypingImeTest {
                     if (holding) {
                         // 九键换得早，早点按下去；按下时手指底下是它就算。
                         val from = shownAt + if (schema == "t9_pinyin") 130 else 480
-                        while (SystemClock.uptimeMillis() < from && !replaced()) SystemClock.sleep(1)
+                        while (SystemClock.uptimeMillis() < from && !replaced()) wait(1)
                         if (!replaced()) {
                             val down = SystemClock.uptimeMillis()
                             touch(android.view.MotionEvent.ACTION_DOWN, down, at)
-                            while (!replaced() && SystemClock.uptimeMillis() < down + 330) SystemClock.sleep(2)
+                            while (!replaced() && SystemClock.uptimeMillis() < down + 330) wait(1)
                             val changed = replaced()
-                            if (changed) SystemClock.sleep(40)
+                            if (changed) wait(40)
                             touch(android.view.MotionEvent.ACTION_UP, down, at)
                             if (changed) how = "按着时换"
                         }
                     } else {
-                        while (!replaced() && SystemClock.uptimeMillis() < shownAt + 1500) SystemClock.sleep(1)
+                        while (!replaced() && SystemClock.uptimeMillis() < shownAt + 1500) wait(1)
                         val swapped = SystemClock.uptimeMillis()
                         if (replaced() && swapped - shownAt >= 262) {
-                            SystemClock.sleep(70)
+                            wait(70)
                             val down = SystemClock.uptimeMillis()
-                            touch(android.view.MotionEvent.ACTION_DOWN, down, at); SystemClock.sleep(40)
+                            touch(android.view.MotionEvent.ACTION_DOWN, down, at); wait(40)
                             touch(android.view.MotionEvent.ACTION_UP, down, at)
                             if (down - swapped < 230) how = "刚换就点"
                         }
                     }
                 }
                 val now = service.candidateState.value.candidates
-                drain(); SystemClock.sleep(250); drain()
+                drain(); wait(250); drain()
                 val clicked = aim == null || aim.get(controller) == null
                 var text = ""
                 rule.runOnUiThread { text = editor.text.toString() + service.t9PartialSegments.joinToString("") { it.text } }
                 val after = service.candidateState.value
                 if (how.isEmpty()) {
                     missed++
-                    SystemClock.sleep(800)
+                    wait(800)
                     val last = service.candidateState.value
                     Log.i(TAG, "$schema $letters tap=$index holding=$holding missed spot=${at != null} revisions=$before,${old.engineRevision},${last.engineRevision} aimed=$aimed last=${last.candidates.take(3)}")
                 } else {
@@ -423,16 +429,19 @@ class SpaceAfterTypingImeTest {
                     // 只比开头会把选错的当成对的。拼音也可能写在编辑框里，只看汉字。
                     fun front(line: String) = line.takeWhile { it.code >= 0x2E80 }
                     val chosen = front(text).ifEmpty { front(after.preeditText) }
-                    val fine = chosen == aimed
+                    // 不是整句的词整理以后整页都没有了：不选（再点一次就是新的），不算错；换成别的词才算错。
+                    val gone = chosen.isEmpty() && aimed !in after.candidates && old.wholeSentenceAt(index) == null
+                    if (gone) dropped++
+                    val fine = chosen == aimed || gone
                     timings.merge("$schema $how", 1, Int::plus)
                     if (!fine) failures.add("$schema $letters 第 ${index + 1} 个（$how）：点的是「$aimed」，选中的是「$text${after.preeditText}」（点击传到了 $clicked）")
-                    Log.i(TAG, "$schema $letters tap=$index how=$how fine=$fine clicked=$clicked aimed=$aimed text=$text preedit=${after.preeditText} now=${now.take(3)}")
+                    Log.i(TAG, "$schema $letters tap=$index how=$how fine=$fine gone=$gone clicked=$clicked aimed=$aimed text=$text preedit=${after.preeditText} now=${now.take(3)}")
                 }
                 service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
             }
         }
         val scoring = service.rimeEngine.t9ScoringStatus()
-        Log.i(TAG, "RESULT tap covered=$covered missed=$missed timings=$timings failed=${failures.size} scoring=$scoring")
+        Log.i(TAG, "RESULT tap covered=$covered missed=$missed dropped=$dropped timings=$timings failed=${failures.size} scoring=$scoring")
         assertTrue("${failures.size}/$covered\n" + failures.joinToString("\n"), failures.isEmpty())
         if ("sentence=ready" in scoring.toString()) for (how in listOf("按着时换", "刚换就点"))
             assertTrue("$how 一次都没撞上：$timings", timings.keys.any { it.endsWith(how) })
