@@ -18,7 +18,7 @@ class T9RerankModel {
   // anything else than that network, down to the count of its operations, and on x86 without AVX2, where it would be ten
   // times slower: the caller then uses ONNX Runtime.
   // `half`: the matrices in half a byte a weight instead of one, opened as they are needed. A little over half the memory
-  // (a 55 MB file: 32 MB) for about the same time and slightly other numbers, see tools/ime_lab/second_opinion/README.md.
+  // (a 55 MB file: 32 MB) for about the same time and slightly other numbers, see DEVELOPMENT.md「第二个整句模型在内存里只占一半」.
   static std::unique_ptr<T9RerankModel> Load(const std::filesystem::path& onnx_file, bool half = false);
   ~T9RerankModel();
 
