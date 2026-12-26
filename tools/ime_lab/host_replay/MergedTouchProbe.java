@@ -68,7 +68,9 @@ public final class MergedTouchProbe {
         StringBuilder each = new StringBuilder();
         long t0 = System.nanoTime();
         for (int i = 0; i < f[1].length(); ++i) {
-          if (touch) e.nativeSetTouchCosts(String.join(";", java.util.Arrays.copyOf(entries, i + 1)));
+          if (touch) try {
+            e.nativeSetTouchCosts(String.join(";", java.util.Arrays.copyOf(entries, i + 1)));
+          } catch (UnsatisfiedLinkError old) { touch = false; }  // 1.16.13：键盘还不把落点交给引擎
           long k0 = System.nanoTime();
           if (!e.nativeProcessKey(f[1].charAt(i), 0)) throw new Exception("unhandled " + f[1].charAt(i));
           if (nine) e.nativeT9FlushRimeInput();
