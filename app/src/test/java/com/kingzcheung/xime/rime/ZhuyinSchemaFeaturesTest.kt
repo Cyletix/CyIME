@@ -17,6 +17,23 @@ class ZhuyinSchemaFeaturesTest {
         return block.map { it.trim() }.filter { it.startsWith("- ") }.map { it.removePrefix("- ") }.toList()
     }
 
+    /** 整句按声调拼（12-27）：方案指名的声调表要在包里、每行读得懂；候选规则认简体，排在转正体之前。 */
+    @Test fun sentencesAreMadeByTheTonesTyped() {
+        val assets = File("src/main/assets/rime_chinese")
+        val schema = File(assets, "cyime_zhuyin.schema.yaml").readText()
+        val table = Regex("\n  cyime_tone_table: (\\w+)\n").find(schema)!!.groupValues[1]
+        val lines = File(assets, "$table.txt").readLines().filterNot { it.startsWith("#") }
+        assertTrue(lines.size > 1000)
+        lines.forEach { assertTrue(it, Regex("[a-z]+\t[1-6]\t\\S+").matches(it)) }
+        fun has(syllable: String, tone: Int, char: String) = lines.any { it.startsWith("$syllable\t$tone\t") && char in it }
+        assertTrue(has("sheng", 1, "声") && has("sheng", 1, "聲") && !has("sheng", 4, "声"))
+        assertTrue("一、不 变调也认", has("bu", 2, "不") && has("yi", 4, "一"))
+        val filters = filters("cyime_zhuyin")
+        assertTrue(filters.indexOf("cyime_candidate_policy") in 0 until filters.indexOf("simplifier@zh_tw"))
+        assertTrue(filters.indexOf("cyime_hidden_as_shown") > filters.indexOf("simplifier@zhuyin_simplified"))
+        assertTrue("数字键是拼写，不是九键", "\n  digits_spell: true\n" in schema)
+    }
+
     @Test fun zhuyinRunsTheChineseOutputFiltersBeforeTaiwanForms() {
         val zhuyin = filters("cyime_zhuyin")
         val k14 = filters("pinyin_14jian")

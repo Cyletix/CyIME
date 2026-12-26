@@ -46,6 +46,8 @@ import java.util.List;
  * scores took to be put on (nativeRefineT9Sentences), the first candidate then, microseconds of the look-up after it
  * (nativeRefineOmission), and the first candidate before the pause. Tells how long the last step holds back a first choice
  * that is final already.
+ * Schema cyime_zhuyin (注音): the keys are read from -Dzhuyin.keys=FILE (zhuyin_keys.py), -Dzhuyin.tones=typed (default) | none |
+ * mainland; run it with -Dtraditional=true, as that keyboard writes, and -Drefine.cyime_zhuyin=full.
  * -Dmixed=true: 中英混输 on, and English in the candidates counts in any case (build_mixed_set.py: iphone for iPhone).
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
@@ -145,6 +147,21 @@ public final class SentenceEvalProbe {
     e.nativeSetInput("");
   }
 
+  static java.util.Map<String, String> zhuyin;
+
+  /** Clauses whose keys zhuyin_keys.py has none of are left out (null). */
+  static String zhuyinKeys(String id) throws Exception {
+    if (zhuyin == null) {
+      int column = java.util.Arrays.asList("typed", "none", "mainland").indexOf(System.getProperty("zhuyin.tones", "typed")) + 1;
+      zhuyin = new java.util.HashMap<>();
+      for (String line : Files.readAllLines(new File(System.getProperty("zhuyin.keys")).toPath(), StandardCharsets.UTF_8)) {
+        String[] f = line.split("\t", -1);
+        zhuyin.put(f[0], f[column]);
+      }
+    }
+    return zhuyin.get(id);
+  }
+
   static String typed(String schema, String[] f) {
     String[] syllables = f[2].split("'");
     int split = Integer.getInteger(schema.equals("t9_pinyin") ? "nine.split" : "type.split", 0);
@@ -215,7 +232,8 @@ public final class SentenceEvalProbe {
             e.nativeNoteTypedText(f[6]);
           }
           // 14 键小鹤双拼：小鹤的键再按到 14 键的合并键上（键位同 14 键全拼）。
-          String keys = typed(schema, f);
+          String keys = schema.equals("cyime_zhuyin") ? zhuyinKeys(f[0]) : typed(schema, f);
+          if (keys == null) continue;
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
           // build_context_set.py cases: the text before the clause is what the app reports in front of the cursor.
           // -Dcontext.shuffle=true: the context of a clause far down the list, as if the text box were in another chat.
