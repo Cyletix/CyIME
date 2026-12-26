@@ -105,7 +105,7 @@ speller:
     - fuzz/([dtngkhrzcs])o(u|ng)$/$1o/
     - fuzz/ong$/on/
     # 儿化只打一个 r（这儿 zher），见 build-logic 的 cyime_erhua。
-    - abbrev/^-(.+)$/$1r/
+    - derive/^-(.+)$/$1r/
     - erase/^-/
     # 每一位可独立为精确字母或合并键，不将精确字母重新映射成歧义编码。
     - derive/^(.{0})[qw](.*)$/$1Q$2/
