@@ -52,6 +52,15 @@ vector<std::pair<size_t, string>> T9BorderTaps(const string& touch, double borde
 }
 }  // namespace
 
+namespace {
+// t9/person_names: the table of surnames and given names the word model reads with it (person_names.h).
+void T9UseNames(Config* config, const T9NgramModel* ngram) {
+  string names;
+  if (ngram && config->GetString("t9/person_names", &names) && !names.empty())
+    ngram->UseNames(T9ScriptOptions::T9DeployedPath(names + ".txt"));
+}
+}  // namespace
+
 void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   // Text before the letters read here: committed before the composition, set by the app (RimeEngine.setT9LeftContext),
   // and the words picked so far, numbers as they are said (text_before.h);
@@ -80,6 +89,9 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   config->GetDouble("t9/pause_slip_weight", &t9_pause_slip_weight_);
   config->GetDouble("t9/pause_slip_margin", &t9_pause_slip_margin_);
   config->GetDouble("t9/pause_slip_cut_margin", &t9_pause_slip_cut_margin_);
+  config->GetDouble("translator/cyime_pause_edit_cost", &t9_pause_swap_cost_);
+  double swap = 0;
+  if (config->GetDouble("translator/cyime_pause_swap_cost", &swap) && swap > 0) t9_pause_swap_cost_ = swap;
   config->GetDouble("t9/pause_edit_reads", &t9_pause_edit_reads_);
   config->GetDouble("t9/pause_edit_doubt", &t9_pause_edit_doubt_);
   config->GetDouble("t9/border_slip_margin", &t9_border_slip_margin_);
@@ -142,6 +154,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     string ngram_model;
     if (config->GetString("t9/ngram_model", &ngram_model) && !ngram_model.empty())
       t9_ngram_ = T9NgramModel::Open(T9ResolveOnce("t9_ngram", ".lm", ngram_model));
+    T9UseNames(config, t9_ngram_.get());
     config->GetBool("t9/ngram_sentence_start", &t9_ngram_sentence_start_);
     config->GetDouble("t9/merged_tail_word_margin", &t9_merged_tail_word_margin_);
     config->GetDouble("t9/rescore_rime_weight", &t9_rescore_rime_weight_);
@@ -230,6 +243,7 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
     if (!model_sentences && config->GetString("t9/ngram_model", &ngram_model) && !ngram_model.empty()) {
       // Not .bin: Rime cleanup moves *.bin in the user directory to trash.
       t9_ngram_ = T9NgramModel::Open(T9ResolveOnce("t9_ngram", ".lm", ngram_model));
+      T9UseNames(config, t9_ngram_.get());
     }
     config->GetDouble("t9/ngram_user_weight", &t9_ngram_user_weight_);
     config->GetDouble("t9/ngram_user_input_weight", &t9_ngram_user_input_weight_);

@@ -56,8 +56,8 @@ mutants:
     invariant_id: RIME-005
     description: SchemaManifestManager.installStagedFiles 异常回滚失效，留下半安装脏文件
     file: app/src/main/java/com/kingzcheung/xime/settings/SchemaManifestManager.kt
-    target: '            for ((name, hash) in priorFiles) {'
-    replacement: '            if (false) for ((name, hash) in priorFiles) {'
+    target: '                for ((name, hash) in priorFiles) undo(name) {'
+    replacement: '                if (false) for ((name, hash) in priorFiles) undo(name) {'
     tests:
       - com.kingzcheung.xime.verification.RimePackageIsolationPropertyTest#rime005_faultInjectedImportsAndUninstallsPreserveExistingSchemasAtomically
 

@@ -447,6 +447,11 @@ struct PhraseContext {
   // first. A copy: a look-up made on the way (the pause prism) may note the same keys again.
   std::vector<double> rest;
   size_t rest_start = 0;
+  // The sentences of these keys that are not listed (t9_unlisted.h), asked for once the menu has been read, for the engine
+  // makes them on the way (null: none), ln P(text) of a message that begins so, and where to note what ListPieces listed.
+  std::function<std::shared_ptr<const T9Unlisted>()> pieces;
+  std::function<double(const std::string&)> piece_worth;
+  std::set<string>* pieces_listed = nullptr;
 };
 
 // 14 keys (2026-12-08, 「14 键本身就有这种重码，所以尽可能用权重去修」): a key covers two letters, so the keys typed
@@ -469,6 +474,17 @@ static bool FuzzyFarLikelier(const an<Candidate>& fuzzy, const an<Candidate>& ty
 // The word RefineWordChoice put first is one read through a fuzzy spelling: it was weighed against those typed right there.
 static bool ChosenFuzzy(const an<Candidate>& c, const PhraseContext& context) {
   return context.user_fuzzy && !context.chosen.empty() && c->text() == context.chosen;
+}
+
+// How many sentences PolicyTranslation::ListPieces lists.
+static size_t PiecesListed() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  // Host comparisons only: CYIME_PIECES_LISTED=0 lists none, as before 2026-12-25.
+  static const size_t most = [] { const char* v = std::getenv("CYIME_PIECES_LISTED"); return v ? std::atoi(v) : 3; }();
+  return most;
+#else
+  return 3;
+#endif
 }
 
 class PolicyTranslation : public Translation {
@@ -1172,6 +1188,7 @@ class PolicyTranslation : public Translation {
     if (!context.rest.empty()) OrderPieces(context.rest, context.rest_start);
     K14EnglishNotFirst();
     KeepSeen(context.seen);
+    ListPieces(context);
     if (particles) particles->Promote(input, particle_start, head_, hidden, seen_, exact_lookup);
     Advance();
   }
@@ -1204,6 +1221,38 @@ class PolicyTranslation : public Translation {
     while (place < SeenPlace() && place < head_.size() && head_[place]->end() == end_) ++place;
     head_.insert(head_.begin() + place, seen);
     seen_.insert(seen->text());
+  }
+  // Two or three characters that no dictionary has as one word (没关火, 有点懒, 投诉我): short input lists one sentence on nine
+  // keys and none on letters where a word reads the keys, so when another one was meant it was nowhere, on no page
+  // (nine keys 246 of 1403 everyday phrases, 14 keys 185, 26 keys 132; 2026-12-25). The best kPiecesListed of the others
+  // stand behind the candidates that read all the keys and before those that read a part, none more than kPieceFar less
+  // likely than the first candidate. Nothing else moves: the first candidate and the words keep their places.
+  static constexpr double kPieceFar = 5.0;
+  void ListPieces(const PhraseContext& context) {
+    if (context.pieces_listed) context.pieces_listed->clear();
+    const size_t most = PiecesListed();
+    if (!most || !context.pieces || !context.piece_worth || !context.pieces_listed || head_.empty()) return;
+    const auto first = As<Phrase>(Candidate::GetGenuineCandidate(head_.front()));
+    const size_t characters = first && first->end() == end_ ? HanCharacters(first->text()).size() : 0;
+    if (characters < 2 || characters > 3) return;
+    const auto unlisted = context.pieces();
+    if (!unlisted) return;
+    size_t place = 1;
+    while (place < head_.size() && head_[place]->end() == end_) ++place;
+    const double least = context.piece_worth(first->text()) - kPieceFar;
+    size_t listed = 0;
+    for (const auto& sentence : unlisted->sentences) {
+      if (listed >= most) break;
+      const string& text = sentence->text();
+      if (sentence->components().size() < 2 || !TypedInFull(sentence, end_) || HanCharacters(text).size() < 2 || hidden.count(text) ||
+          std::any_of(head_.begin(), head_.end(), [&](const auto& c) { return c->text() == text; })) continue;
+      if (context.piece_worth(text) < least) continue;
+      unlisted->describe(sentence);
+      head_.insert(head_.begin() + place++, sentence);
+      seen_.insert(text);
+      context.pieces_listed->insert(text);
+      ++listed;
+    }
   }
   static size_t SeenPlace() {
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -1718,7 +1767,7 @@ class CandidatePolicy : public Filter {
     engine_->schema()->config()->GetDouble("t9/sentence_weight", &line_weight_);
     engine_->schema()->config()->GetDouble("t9/learned_code_prior", &code_prior_);
     engine_->schema()->config()->GetBool("t9/pieces_by_rest", &pieces_by_rest_);
-    cyime::RestOfKeysNotes::Shared().Open(pieces_by_rest_);
+    cyime::RestOfKeysNotes::Shared().Open(pieces_by_rest_, engine_->schema()->schema_id());
     if (engine_->schema()->config()->GetString("cyime_edit_schema", &edit_id_) || !omission_id_.empty() ||
         pause_sentences_ || !word_model_.empty())
       spelling_policies[engine_->context()] = this;
@@ -1771,6 +1820,7 @@ class CandidatePolicy : public Filter {
     if (it != spelling_policies.end() && it->second == this) spelling_policies.erase(it);
     if (!chosen_.text.empty()) T9ListSentence({}, {}, {});
     T9ForgetUnlisted();
+    cyime::RestOfKeysNotes::Shared().Close(pieces_by_rest_);
   }
   EditLookup* Edits() {
     string dictionary;
@@ -1937,6 +1987,22 @@ class CandidatePolicy : public Filter {
       context.rest_start = comp.back().start;
       if (const auto* rest = cyime::RestOfKeysNotes::Shared().Find(input.substr(context.rest_start))) context.rest = *rest;
     }
+    // Letters: a syllable chosen on the rail and a letter slid out change what the keys may read, not the input, and the
+    // sentences made before that stay until the next pause.
+    if (at_end && !explicit_aux && !auto_aux && edit_model_ && comp.back().start < input.size() && RestStart(comp) != kNoRest &&
+        (NineKeys(input) || (engine_->context()->get_property(cyime::exact_letter::kProperty).empty() &&
+                             !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema())))) {
+      context.pieces = [keys = input.substr(comp.back().start), before = cyime::TextRead(engine_->context())] {
+        auto unlisted = T9UnlistedSentences();
+        return unlisted && unlisted->input == keys && unlisted->before == before ? unlisted : nullptr;
+      };
+      context.piece_worth = [this](const std::string& text) {
+        std::vector<int32_t> parts;
+        edit_model_->Decompose(text, &parts);
+        return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, true, parts, nullptr, nullptr);
+      };
+    }
+    context.pieces_listed = &pieces_listed_;
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
     context.reading_chosen = cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
@@ -2193,6 +2259,8 @@ class CandidatePolicy : public Filter {
         if (!i || !others || next >= unlisted->sentences.size() || words.size() >= from_menu + kUnlisted) break;
         c = unlisted->sentences[next++];
         if (hidden.count(c->text())) continue;
+      } else if (others && ListedPiece(c)) {
+        continue;  // weighed with those not listed, below (without them, as any other in the menu: never left unweighed)
       }
       // Readings of slips are words of another spelling, whatever they look like inside.
       bool slip = false;
@@ -2251,6 +2319,15 @@ class CandidatePolicy : public Filter {
         }
         anywhere += model.LogProb(before, unit);
         last2 = last; last = before = unit;
+      }
+      // 程 + 志强, a surname and a given name put together: read as a name too (person_names.h), as in the sentences.
+      if (const auto* names = model.Names(); names && sentence && sentence->components().size() > 1) {
+        if (const int32_t surname = names->SurnameOf(p->text()); surname != unseen) {
+          const double as_name = names->After(surname) + names->GivenAfterSurname(p->text());
+          here = cyime::PersonNames::Either(here, model.LogProb3(prev2, prev, surname) + as_name);
+          anew = cyime::PersonNames::Either(anew, model.LogProb(model.Bos(), surname) + as_name);
+          anywhere = cyime::PersonNames::Either(anywhere, model.LogProb(unseen, surname) + as_name);
+        }
       }
       if (number) here = cyime::AfterNumber(here, anew);
       const double common = !sentence ? p->weight()
@@ -2495,6 +2572,7 @@ class CandidatePolicy : public Filter {
   // Letters: whether the sentences of a short piece are to be made for the word choice (t9_unlisted.h), which costs what a
   // key does: where the first candidate is a piece of two or three characters right after a Chinese character, or of three
   // where a sentence begins.
+  // (Of two characters where a sentence begins too, to be listed, not to be chosen: ChoosesPieces.)
   bool WantsPieces(Menu* menu) const {
     const auto* context = engine_->context();
     const size_t start = context->composition().back().start;
@@ -2509,7 +2587,29 @@ class CandidatePolicy : public Filter {
     const size_t characters = first && first->end() == context->input().size() ? HanCharacters(first->text()).size() : 0;
     if (characters < 2 || characters > 3 || Corrected(first)) return false;
     const string before = TextBefore(context);
-    return cyime::GoesOnAfterHan(before) || (characters == 3 && PiecesAtStart() && (NothingBefore(before) || NewClause(before)));
+    return cyime::GoesOnAfterHan(before) || (PiecesAtStart() && (characters == 3 || PiecesListed()) &&
+                                             (NothingBefore(before) || NewClause(before)));
+  }
+  bool ChoosesPieces(Menu* menu) const {
+    const auto first = Candidate::GetGenuineCandidate(menu->GetCandidateAt(0));
+    return HanCharacters(first->text()).size() == 3 || cyime::GoesOnAfterHan(TextBefore(engine_->context()));
+  }
+  // Listed by PolicyTranslation::ListPieces, as far as this menu goes to be looked through.
+  bool ListedPiece(const an<Candidate>& c) const {
+    const auto sentence = pieces_listed_.empty() ? nullptr : As<Sentence>(Candidate::GetGenuineCandidate(c));
+    return sentence && pieces_listed_.count(sentence->text());
+  }
+  // To go with a menu that is put back.
+  const std::set<string>& PiecesInMenu() const { return pieces_listed_; }
+  void SetPiecesInMenu(const std::set<string>& listed) { pieces_listed_ = listed; }
+  bool ListsPieces(Menu* menu) const {
+    if (pieces_listed_.empty()) return false;
+    for (size_t i = 0; i < 64; ++i) {
+      const auto c = menu->Prepare(i + 1) > i ? menu->GetCandidateAt(i) : nullptr;
+      if (!c) return false;
+      if (ListedPiece(c)) return true;
+    }
+    return false;
   }
   bool ChoosesWords() const { return !word_model_.empty(); }
 
@@ -2556,6 +2656,7 @@ class CandidatePolicy : public Filter {
   int pause_max_keys_ = 0;
   bool pause_letters_ = false;
   bool pause_sentences_ = false;
+  std::set<string> pieces_listed_;  // PolicyTranslation::ListPieces
   bool pieces_by_rest_ = false;  // t9/pieces_by_rest: PolicyTranslation::OrderPieces
   bool merged_corrections_ = false;
   // How much more common than 2000 times (ln units, either sign) a corrected word must be to lead the word as typed.
@@ -2644,13 +2745,18 @@ bool RefineOmission(rime::Context* context) {
     }
     const bool sentences;
   } scope(context, digit_edit, sentences);
+  const auto listed = registered != spelling_policies.end() ? registered->second->PiecesInMenu() : std::set<string>();
+  const auto put_back = [&] {
+    context->composition().back() = original;
+    if (registered != spelling_policies.end()) registered->second->SetPiecesInMenu(listed);
+  };
   if (!context->RefreshNonConfirmedComposition() || context->composition().empty()) return false;
   auto menu = context->composition().back().menu;
   if (!menu) return false;
   menu->Prepare(5);
   if (sentences && rime::T9RefinementGaveWay()) {
     omission_gave_way = true;
-    context->composition().back() = original;
+    put_back();
     return false;
   }
   // Late filters (e.g. simplified/traditional conversion) run after CandidatePolicy.
@@ -2707,7 +2813,7 @@ bool RefineOmission(rime::Context* context) {
       }
     }
   }
-  if (!keep) context->composition().back() = original;
+  if (!keep) put_back();
   return keep;
 }
 
@@ -2815,20 +2921,36 @@ bool RefineWordChoice(rime::Context* context) {
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
   registered->second->NoteSeen(original.menu.get());
-  const bool pieces = registered->second->WantsPieces(original.menu.get());
+  const auto listed = registered->second->PiecesInMenu();
+  const auto put_back = [&] {
+    if (!context->composition().empty()) context->composition().back() = original;
+    registered->second->SetPiecesInMenu(listed);
+  };
+  // While a space waits for the first candidate only those that may become it.
+  const bool pieces = registered->second->WantsPieces(original.menu.get()) &&
+                      (!rime::T9RefinementAwaited() || registered->second->ChoosesPieces(original.menu.get()));
   if (pieces) {
     const T9PiecesWanted wanted;
     context->RefreshNonConfirmedComposition();
   }
   CandidatePolicy::Choice choice;
-  string word = registered->second->ChooseWord(original.menu.get(), pieces, &choice);
+  string word = registered->second->ChooseWord(original.menu.get(), pieces && registered->second->ChoosesPieces(original.menu.get()),
+                                               &choice);
   if (word.empty() && choice.open) {
     const auto first = WholeWithPronoun(context, original.menu->GetCandidateAt(0));
     // Whole sentences: RefinePronoun, when they are weighed.
     if (first) word = registered->second->PronounToFollow(first, TextBefore(context), false);
   }
   if (word.empty()) {
-    if (pieces && !context->composition().empty()) context->composition().back() = original;
+    if (pieces && !context->composition().empty()) {
+      // The menu made with the pieces, when it lists some (ListPieces) and leads with the same. What the look-up of slips
+      // adds comes after this step; a menu that has the pieces already went through both.
+      const auto menu = context->composition().back().menu;
+      const auto first = menu && menu->Prepare(1) ? menu->GetCandidateAt(0) : nullptr;
+      if (first && first->text() == original.menu->GetCandidateAt(0)->text() && registered->second->ListsPieces(menu.get()) &&
+          !registered->second->ListsPieces(original.menu.get())) return true;
+      put_back();
+    }
     return false;
   }
   registered->second->SetChosen(word, choice.line, choice.made_from, choice.extra);
@@ -2839,7 +2961,7 @@ bool RefineWordChoice(rime::Context* context) {
   }
   // A later rule kept another word first: the menu the user saw stays.
   registered->second->SetChosen({});
-  if (!context->composition().empty()) context->composition().back() = original;
+  put_back();
   return false;
 }
 

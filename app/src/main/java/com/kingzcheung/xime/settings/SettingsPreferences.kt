@@ -1008,7 +1008,9 @@ object SettingsPreferences {
             .putBoolean(KEY_CURRENT_SCHEMA_DUAL, true)
             .apply()
         try {
-            if (com.kingzcheung.xime.rime.RimeEngine.isInitialized()) {
+            // 手写不是引擎里的方案：写进 user.yaml（现在当场落盘），进程被收掉后引擎会改开列表里的第一个方案。
+            if (com.kingzcheung.xime.rime.RimeEngine.isInitialized() &&
+                !com.kingzcheung.xime.ui.keyboard.isHandwritingSchema(schemaId)) {
                 com.kingzcheung.xime.rime.RimeEngine.getInstance()
                     .setUserConfigString("var/previously_selected_schema", schemaId)
             }

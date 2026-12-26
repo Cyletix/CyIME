@@ -587,9 +587,9 @@ internal fun LiquidGlassStrengthChoice(
             when (current) {
                 com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STANDARD -> Unit
                 com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STRONG ->
-                    PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.LIQUID_GLASS_STRONG)
+                    PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.LIQUID_GLASS_STRONG, label = "比标准多")
                 com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STRONGEST ->
-                    PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.LIQUID_GLASS_STRONGEST)
+                    PerformanceCostNote(com.kingzcheung.xime.settings.PerformanceCosts.Item.LIQUID_GLASS_STRONGEST, label = "比标准多")
             }
         }
     }

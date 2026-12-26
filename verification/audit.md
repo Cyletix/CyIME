@@ -76,11 +76,11 @@
 
 | 编号 | 对应约束 | 发现手段 | 源码位置 | 核心现象 |
 |---|---|---|---|---|
-| `CE-001` | `GESTURE-004` | Stateful + Delta-Debugging（20 步缩至 1 步） | `KeySlides.kt:675-709` | `forSlideKeyboard()` 未置 `slideView=true`，直接对其结果调用 `save()` 会把 `keySlides.merged` 中的 `KEY_LETTERS` 静默抹除 |
-| `CE-002` | `RIME-008` | Fuzz 测试（第 0 次迭代） | `RimeYamlCheck.kt:17-27` | 含 `\u0000` 非法控制字符的 YAML 触发底层 `ReaderException` 未捕获崩溃（漏 catch `snakeyaml-engine-kmp` 异常） |
-| `CE-003` | `RIME-004` | Property-based Testing（第 4 次迭代） | `ImeTextCommit.kt:196-205` | 未绑定语言的第三方方案（`language=UNSPECIFIED`）在半角模式下，屏幕角标全角符号（如 `』`）被改写为半角 `"` |
-| `CE-004` | `RIME-007` | Property-based Testing（第 1 次迭代） | `SpellingPatches.kt:618-639` | `SpellingPatches.patch` 与 `PackageDefaults.sync` 互相将补丁块插回 `patch:` 顶部，交替调用导致无内容变化时反复重写文件 |
-| `CE-005` | `RIME-005` | Stateful + Delta-Debugging（15 步缩至 2 步） | `SchemaManager.kt:364-428` | `installStagedFiles` 提交后若后置步骤抛异常，`installPackageFromMarketDir` 返回 `success=false` 但不回滚已落盘文件与清单 |
+| `CE-001` | `GESTURE-004` | Stateful + Delta-Debugging（20 步缩至 1 步） | `KeySlides.kt:675-709` | `forSlideKeyboard()` 未置 `slideView=true`，直接对其结果调用 `save()` 会把 `keySlides.merged` 中的 `KEY_LETTERS` 静默抹除（**2026-12-26 已修**） |
+| `CE-002` | `RIME-008` | Fuzz 测试（第 0 次迭代） | `RimeYamlCheck.kt:17-27` | 含 `\u0000` 非法控制字符的 YAML 触发底层 `ReaderException` 未捕获崩溃（漏 catch `snakeyaml-engine-kmp` 异常；**2026-12-25 已修**） |
+| `CE-003` | `RIME-004` | Property-based Testing（第 4 次迭代） | `ImeTextCommit.kt:196-205` | 未绑定语言的第三方方案（`language=UNSPECIFIED`）在半角模式下，屏幕角标全角符号（如 `』`）被改写为半角 `"`（**2026-12-26 已修**） |
+| `CE-004` | `RIME-007` | Property-based Testing（第 1 次迭代） | `SpellingPatches.kt:618-639` | `SpellingPatches.patch` 与 `PackageDefaults.sync` 互相将补丁块插回 `patch:` 顶部，交替调用导致无内容变化时反复重写文件（**2026-12-25 已修**） |
+| `CE-005` | `RIME-005` | Stateful + Delta-Debugging（15 步缩至 2 步） | `SchemaManager.kt:364-428` | `installStagedFiles` 提交后若后置步骤抛异常，`installPackageFromMarketDir` 返回 `success=false` 但不回滚已落盘文件与清单（**2026-12-26 已修**） |
 
 ## 4. 第五阶段受控变异测试结果（验证测试有效性）
 

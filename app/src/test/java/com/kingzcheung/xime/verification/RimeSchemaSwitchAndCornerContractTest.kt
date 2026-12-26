@@ -263,11 +263,10 @@ class RimeSchemaSwitchAndCornerContractTest {
             generate = { r ->
                 val isExternal = r.nextInt(5) == 0
                 if (isExternal) {
-                    // 外部未绑定语言方案在全角下及非改写符号下原样上屏；
-                    // 半角下全角引号/顿号被改写已立档为已知反例 CE-003，此处继续覆盖外部全角与不被重写符号，
-                    // 并对全部内置中文方案全覆盖全部全/半角符号。
+                    // 外部未绑定语言方案也是印什么上屏什么，全角、半角都一样（CE-003，2026-12-26 修）；
+                    // 半角符号可能是方案自己的编码键，这里不测。内置中文方案覆盖全部全/半角符号。
                     val nonAscii = listOf("、", "…", "—", "·", "￥", "÷", "「", "」", "『", "』", "《", "》", "【", "】")
-                    CornerCase("external_lince", nonAscii[r.nextInt(nonAscii.size)], fullWidth = true, composing = r.nextBoolean())
+                    CornerCase("external_lince", nonAscii[r.nextInt(nonAscii.size)], fullWidth = r.nextBoolean(), composing = r.nextBoolean())
                 } else {
                     CornerCase(
                         builtinSchemas[r.nextInt(builtinSchemas.size)],

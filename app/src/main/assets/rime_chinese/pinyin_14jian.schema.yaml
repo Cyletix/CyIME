@@ -206,6 +206,8 @@ translator:
   cyime_corrected_prefixes: 24
   # 停一下再试漏了一个键、多了一个键、两个键打反（2026-12-25），一处当成落点代价这么多（ln）。只影响整句。
   cyime_pause_edit_cost: 5.6
+  # 两个键打反单独定价（2026-12-26）：漏掉的键可能是任何一个，打反每处只有一种，便宜一些也不误伤。跨在两个字中间的也认。
+  cyime_pause_swap_cost: 2.5
   cyime_merged_key_neighbors: "Q:EA;E:QTD;T:EUG;U:TOJ;O:Ul;A:DQ;D:AGE;G:DJT;J:GlU;l:JO;Z:C;C:ZB;B:Cm;m:B"
   # 两个键打反（2026-12-14「纠错没有百度好」）：和 26 键一样打字途中当场纠，句中任何位置都查（不只词首）。
   # 以前 14 键只在停顿后、同一个音节里查打反，句子里打反几乎救不回来。打错字评测（typo-correction-1214，
@@ -403,6 +405,8 @@ t9:
   menu_sentence_margin: 6.9
   ngram_dictionary_prior: 0.02
   reading_table: cyime_readings
+  # 姓后面跟着常见的名（张 + 心怡）按「人名」这一类算分，不按没见过的词算（librime-t9/src/person_names.h）。不写 = 不用。
+  person_names: cyime_given_names
 
 # 停一下后的纠错（2026-11-20，原来 14 键完全没有纠错）：同一个音节里少按一个键、一个键多按一下、两个键打反。
 # 纠错索引 cyime_pause_14jian 由 tasks-chinese.gradle.kts 生成（只按合并键拼写）；只在停顿后查一次，打字途中不增加耗时。

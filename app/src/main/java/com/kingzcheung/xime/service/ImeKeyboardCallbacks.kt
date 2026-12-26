@@ -123,7 +123,7 @@ internal fun rememberImeKeyboardCallbacks(
                     // 微软双拼的 ing 在分号上，或开启了「分号键引导辅助码」：分号键交给按键队列按实时组合态判断；空闲时照旧按全角/半角标点上屏。
                     val semicolonCode = key == ";" && (service.keyRouter.semicolonIsCode() || service.keyRouter.auxCode.semicolonTriggerArmed())
                     val semicolonIdlePunctuation = key == ";" && !numberPanel && !service.uiState.value.isAsciiMode &&
-                        service.uiState.value.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE &&
+                        service.uiState.value.inputProfile.language.symbolsAsPrinted &&
                         !semicolonCode && service.keyRouter.schemeCodeKey(key) == null
                     // 第三方方案字母表里的符号（声笔的 ; ' , . /）是编码键：交给按键队列送进 Rime（#87）。
                     val schemeCode = if (numberPanel) null else service.keyRouter.schemeCodeKey(key)
@@ -140,7 +140,10 @@ internal fun rememberImeKeyboardCallbacks(
                     } else if (semicolonIdlePunctuation) {
                         service.textCommit.commitLiteralText(service.keyRouter.semicolonPunctuation(), preserveWidth = true)
                     } else if (!numberPanel && !separator && !semicolonCode && isLiteralPunctuation(key)) {
-                        service.textCommit.commitLiteralText(key)
+                        val face = if (!service.uiState.value.isAsciiMode && service.textCommit.isFullWidthPunctuation() &&
+                            service.uiState.value.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.UNSPECIFIED)
+                            com.kingzcheung.xime.settings.KeysConfigHelper.fullWidthFace(key) else null
+                        service.textCommit.commitLiteralText(face ?: key)
                     } else {
                         val mergedKey = com.kingzcheung.xime.rime.MergedLetterInput.isGroup(key,
                             !service.uiState.value.isAsciiMode &&
@@ -439,6 +442,7 @@ internal fun rememberImeKeyboardCallbacks(
                     // 滑行、手写按前文挑词用的词组模型是简体的，繁体输出时先转回简体。
                     service.rimeEngine.readText(left)
                 },
+                handwritingOutput = { if (service.traditionalChineseOutput()) service.rimeEngine::toTraditional else null },
             ),
             t9 = T9Callbacks(
                 t9LeftContext = {
@@ -500,7 +504,7 @@ internal fun rememberImeKeyboardCallbacks(
                     // composition 由 T9 控制器在 flush 后一次取回并传入，
                     // 避免在此再次 getComposition 造成重复 JNI 往返。
                     // 控制器已在 Main 执行并校验刷新代际；二次 post 会让旧快照越过 literal 复位。
-                    service.sessionController.applyComposition(composition, emptyList(), injections)
+                    service.sessionController.applyComposition(composition, emptyList(), injections, viaT9Controller = true)
                 },
                 onTCandidateTransform = { result ->
                     // T9 后台线程（t9Dispatcher）调用：同步等插件至多 15ms，主线程零等待

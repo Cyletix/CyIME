@@ -44,6 +44,26 @@ class OmissionPauseTest {
         assertEquals(450L, pause.delayMs())
     }
 
+    /** 九键第一次问（100 ms）分数没算好：打字中等的那一段照旧，过了就勤着问，从来不比以前（再等 100 ms）晚。 */
+    @Test fun asksAgainSoonOnceTheTypistHasSurelyStopped() {
+        val unknown = OmissionPause()
+        assertEquals(100L, unknown.askAgainMs(100L))
+        assertEquals(16L, unknown.askAgainMs(200L))
+        assertEquals(16L, unknown.askAgainMs(260L))
+        val usual = OmissionPause()
+        typed(usual, 180L, 12)
+        assertEquals(100L, usual.askAgainMs(100L))
+        assertEquals(70L, usual.askAgainMs(130L))
+        val fast = OmissionPause()
+        typed(fast, 90L, 12)
+        assertEquals(35L, fast.askAgainMs(100L))
+        assertEquals(16L, fast.askAgainMs(135L))
+        for (asked in 0L..4_000L) for (pause in listOf(unknown, usual, fast)) assertTrue(pause.askAgainMs(asked) in 16L..100L)
+    }
+
+    /** 等了一秒还没好的是模型还在读，不用一直催。 */
+    @Test fun asksSlowlyWhileTheModelLoads() = assertEquals(100L, OmissionPause().askAgainMs(1_000L))
+
     /** 某个长度的补算连续两次超时，之后这么长和更长的拼音不再补算；短的照常；过了重试时间再试。 */
     @Test fun slowRefineSkipsThisAndLongerInputsForAWhile() {
         val pause = OmissionPause(budgetMs = 100L, retryMs = 60_000L)
@@ -186,5 +206,17 @@ class OmissionPauseTest {
         assertFalse(pauseRefines(false, pinyin, builtin18))
         // 14 键双拼的编码：小鹤 zuo → zo → ZO，ming → mk → mJ（j、k 同一个键）。
         assertTrue(pauseInputLetters("ZOmJ", merged14 = true))
+    }
+
+    /** 九键一整句都用拂动打字母（12-26）：停一下也整理；数字串、点过读音以后还剩数字的，归 T9InputController。 */
+    @Test fun nineKeysFlickedLettersRefineOnPause() {
+        assertTrue(t9Flicked("womenquchifan"))
+        assertTrue(t9Flicked("wo'men"))
+        assertFalse(t9Flicked("9426"))
+        assertFalse(t9Flicked("qing'426"))
+        assertFalse(t9Flicked(""))
+        assertFalse(t9Flicked("'"))
+        assertFalse(t9Flicked("HK"))
+        assertFalse(t9Flicked("a".repeat(81)))
     }
 }

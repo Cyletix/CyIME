@@ -55,7 +55,10 @@ class T9InputController(
         private const val SLIP_DIGITS = 6
         /** 比这短的多半是一两个词，等停下来再整理；再长的多半是整句，后台一算完就换上。 */
         private const val SHORT_DIGITS = 12
-        private const val REFINE_POLL_MS = 100L
+        /** 长的编码停这么久先问一次后台算好了没有；没好的话隔多久再问见 [com.kingzcheung.xime.service.OmissionPause.askAgainMs]。 */
+        private const val REFINE_FIRST_MS = 100L
+        /** 一直没算好（模型读不出来）就不再问。 */
+        private const val REFINE_GIVE_UP_MS = 4_000L
 
         /** 普通和展开左栏共用同一份点选目标。6464 的 min 既能精确取前三键，也能由 ming 模糊得到。 */
         internal fun railOptions(
@@ -356,9 +359,11 @@ class T9InputController(
     }
 
     private fun scheduleRefinement(revision: Long, generation: Long, admission: Long, epoch: Long,
-                                   data: T9RefreshData, attempt: Int = 0) {
+                                   data: T9RefreshData, since: Long? = null) {
         refinementPoll?.let(mainHandler::removeCallbacks)
-        if (attempt >= 40 || !accepts(admission, epoch) || generation != uiGeneration.get()) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (since != null && now - since >= REFINE_GIVE_UP_MS) return
+        if (!accepts(admission, epoch) || generation != uiGeneration.get()) return
         val ownerContext = captureInputContext()
         val poll = Runnable {
             if (!accepts(admission, epoch) || generation != uiGeneration.get()) return@Runnable
@@ -367,7 +372,7 @@ class T9InputController(
                     if (!accepts(admission, epoch) || generation != uiGeneration.get() || !rimeEngine.isCandidateRevisionCurrent(revision)) return@withContext
                     val state = rimeEngine.t9RefinementState()
                     if (state == 1) {
-                        mainHandler.post { scheduleRefinement(revision, generation, admission, epoch, data, attempt + 1) }
+                        mainHandler.post { scheduleRefinement(revision, generation, admission, epoch, data, since ?: now) }
                         return@withContext
                     }
                     val ranked = if (state == 2) rimeEngine.refineQueuedT9Result(revision) else null
@@ -380,8 +385,11 @@ class T9InputController(
             }
         }
         refinementPoll = poll
-        mainHandler.postDelayed(poll, if (attempt == 0 && data.result.inputText.length < SHORT_DIGITS)
-            synchronized(pause) { pause.delayMs() } else REFINE_POLL_MS)
+        mainHandler.postDelayed(poll, when {
+            since != null -> synchronized(pause) { pause.askAgainMs(now - since) }
+            data.result.inputText.length < SHORT_DIGITS -> synchronized(pause) { pause.delayMs() }
+            else -> REFINE_FIRST_MS
+        })
     }
 
     /** 一次 flush 后取回的全部刷新数据（composition 全量 + 左栏面板 + 首音节候选）。 */

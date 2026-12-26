@@ -1,6 +1,7 @@
 #include "rest_of_keys.h"
 #include "t9_sentence_rescore.h"
 
+#include "t9_crossed_swap.h"
 #include "t9_joint_decoder.h"
 #include "fuzzy_rank.h"
 #include "number_before.h"
@@ -90,6 +91,7 @@ double TouchSlipAdjustment(const SyllableGraph& graph, const Code& code, size_t 
 struct SlipReading {
   double cost = std::numeric_limits<double>::infinity();
   int slips = 0;
+  bool edit = false;  // through a key left out, one too many or two in the wrong order
 };
 
 SlipReading ReadSlips(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
@@ -107,7 +109,9 @@ SlipReading ReadSlips(const SyllableGraph& graph, const Code& code, size_t start
         SlipReading value = at.second;
         if (edge.is_correction) {
           value.cost += edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost : 4.605170185988091;
-          ++value.slips;
+          // Two keys swapped across two syllables are one slip, in the first of the two (t9_crossed_swap.h).
+          if (T9HalfOf(edge) != Half::kBegins) ++value.slips;
+          value.edit |= edge.cyime_edit;
         }
         auto& known = next[to.first];
         if (value.cost < known.cost || (value.cost == known.cost && value.slips < known.slips)) known = value;
@@ -146,18 +150,25 @@ bool ReadsThroughBorderTaps(const SyllableGraph& graph, const Code& code, size_t
 // Whether code[depth..] reads over the graph from pos to target without a fuzzy spelling (模糊音), corrections
 // allowed (2026-11-29). A corrected sentence that also needs a fuzzy syllable (aoxianle: 我想了, a for w and xian
 // for xiang) deviates from the letters twice, and the rules below charge it for both.
-bool ReadsWithoutFuzzy(const SyllableGraph& graph, const Code& code, size_t depth, size_t pos, size_t target) {
-  if (depth == code.size()) return pos == target;
-  const auto from = graph.edges.find(pos);
-  if (from == graph.edges.end()) return false;
-  for (const auto& to : from->second) {
-    if (to.first > target) continue;
-    const auto spelling = to.second.find(code[depth]);
-    if (spelling != to.second.end() && spelling->second.type != kFuzzySpelling &&
-        ReadsWithoutFuzzy(graph, code, depth + 1, to.first, target))
-      return true;
+// Each place is looked at once for every syllable, as in ReadsAsTyped: following every way there on its own took twice as
+// long with every few letters (app typed over and over: 0.8 s a key at 72 letters, 2026-12-26).
+bool ReadsWithoutFuzzy(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
+  std::set<size_t> reached{start};
+  for (const auto syllable : code) {
+    std::set<size_t> next;
+    for (const size_t at : reached) {
+      const auto from = graph.edges.find(at);
+      if (from == graph.edges.end()) continue;
+      for (const auto& to : from->second) {
+        if (to.first > target) continue;
+        const auto spelling = to.second.find(syllable);
+        if (spelling != to.second.end() && spelling->second.type != kFuzzySpelling) next.insert(to.first);
+      }
+    }
+    if (next.empty()) return false;
+    reached.swap(next);
   }
-  return false;
+  return reached.count(target) > 0;
 }
 
 // What reading the code over the graph from start to target costs when every fuzzy spelling (模糊音) of a syllable costs
@@ -534,7 +545,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   } joint{sentences, nullptr, {}};
   an<Sentence> chosen = sentences->front();
   auto needs_fuzzy = [&](const an<Sentence>& sentence) {
-    return !ReadsWithoutFuzzy(q.syllables, sentence->code(), 0, sentence->start() - q.start, sentence->end() - q.start);
+    return !ReadsWithoutFuzzy(q.syllables, sentence->code(), sentence->start() - q.start, sentence->end() - q.start);
   };
   // The best sentence read through a fuzzy spelling when a typed one was chosen instead (see below).
   an<Sentence> fuzzy_choice;
@@ -668,8 +679,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       // to readings the model knows only as pieces (我上班站看了 over 我上B站看了, 帮我拍一下这张图 over 帮我P一下这张图).
       constexpr double kInContext = 2.1;
       constexpr double kDictionaryToModel = -3.75 + kInContext;
-      struct Whole { size_t start, end; double weight; };
+      // known_by: the surname of a name the user has picked before (person_names.h), kUnseen for any other word.
+      struct Whole { size_t start, end; double weight; int32_t known_by = ::T9NgramModel::kUnseen; };
       vector<Whole> wholes;
+      const cyime::PersonNames* const names = ngram->Names();
       {
         size_t byte = 0;
         for (const auto& word : sentence.components()) {
@@ -704,8 +717,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const double weight = shared.second + kDictionaryToModel;
           auto same = std::find_if(wholes.begin(), wholes.end(),
                                    [&](const Whole& w) { return w.start == char_start && w.end == char_end; });
-          if (same == wholes.end()) wholes.push_back({char_start, char_end, weight});
-          else same->weight = std::max(same->weight, weight);
+          const int32_t known_by = names ? names->PersonsSurname(shared.first) : ::T9NgramModel::kUnseen;
+          if (same == wholes.end()) wholes.push_back({char_start, char_end, weight, known_by});
+          else { same->weight = std::max(same->weight, weight); same->known_by = known_by; }
         }
       }
       struct State { double value; int32_t prev2, prev1; bool started; };
@@ -722,10 +736,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       // out again for every sentence. A sentence with a mixed word scored whole is worked out on its own.
       thread_local std::unordered_map<string, vector<State>> kept;
       thread_local const T9NgramModel* kept_model = nullptr;
+      thread_local const cyime::PersonNames* kept_names = nullptr;  // read by the first schema that names a table
       thread_local bool kept_start = false;
-      if (kept_model != ngram || kept_start != ngram_sentence_start || kept.size() > 2048) {
+      if (kept_model != ngram || kept_names != names || kept_start != ngram_sentence_start || kept.size() > 2048) {
         kept.clear();
         kept_model = ngram;
+        kept_names = names;
         kept_start = ngram_sentence_start;
       }
       // Scores after a context are not kept by prefix (the kept states assume no history).
@@ -752,10 +768,22 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const auto whole = id == ::T9NgramModel::kUnseen
               ? std::find_if(wholes.begin(), wholes.end(), [&](const Whole& w) { return w.start == start && w.end == end; })
               : wholes.end();
-          if (id == ::T9NgramModel::kUnseen && end - start > 1 && whole == wholes.end()) continue;
+          const bool unread = id == ::T9NgramModel::kUnseen && end - start > 1 && whole == wholes.end();
+          // A given name or a form of address after a surname (person_names.h), whether or not the model has it as a word.
+          const double given = names && end - start <= 2 && names->FollowsAny(states[start])
+              ? names->Given(text.substr(at[start], at[end] - at[start])) : cyime::PersonNames::Never();
+          if (unread && !std::isfinite(given)) continue;
           for (const State& from : states[start]) {
-            const double value = from.value + (whole != wholes.end() ? whole->weight : from.started
-                ? ngram->LogProb3(from.prev2, from.prev1, id) : ngram->Start(id, ngram_sentence_start));
+            const auto next_word = [&](int32_t word) {
+              return from.started ? ngram->LogProb3(from.prev2, from.prev1, word) : ngram->Start(word, ngram_sentence_start);
+            };
+            double as_name = std::isfinite(given) && from.started ? names->After(from.prev1) + given
+                                                                  : cyime::PersonNames::Never();
+            if (whole != wholes.end() && whole->known_by != ::T9NgramModel::kUnseen)
+              as_name = next_word(whole->known_by) + names->After(whole->known_by) + std::log(cyime::PersonNames::kKnown);
+            if (unread && !std::isfinite(as_name)) continue;
+            const double as_word = unread ? cyime::PersonNames::Never() : whole != wholes.end() ? whole->weight : next_word(id);
+            const double value = from.value + cyime::PersonNames::Either(as_word, as_name);
             const State next{value, from.started ? from.prev1 : root, id, true};
             // One state per last word (it decides the next transition), the best kStates kept.
             auto same = std::find_if(here.begin(), here.end(), [&](const State& s) { return s.prev1 == id; });
@@ -1311,7 +1339,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       for (const auto& sentence : *fixes) add(sentence);
       std::stable_sort(readings.begin(), readings.end(),
                        [](const Reading& a, const Reading& b) { return a.score > b.score; });
-      const double lead_score = weigh(lead, lead_engine);
+      // Where no sentence reads the letters as typed the one that leads is a correction itself, which nothing above scored:
+      // it is weighed like the others here (2026-12-26; before, the readings were not looked at, just where a slip or a swap
+      // was plain: hbdusrgv kept 印度算贵, though 还不算贵 had been found).
+      const double lead_score = weigh(lead, std::isfinite(lead_engine) || !corrected(lead) ? lead_engine : total(*lead));
       // The sentence model hardly ever makes up for a best reading further behind than this (typed right, most are).
       constexpr double kOutOfReach = 10.0;
       if (!readings.empty() && std::isfinite(lead_score) && readings.front().score > lead_score - kOutOfReach &&
@@ -1319,6 +1350,11 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         const double margin = corrected(lead) ? 0.0
                               : TypedReadsInFull(q.syllables) ? kv_opts->touch_read_margin
                                                               : kv_opts->touch_margin;
+        // Double pinyin with a key over is how every other pause in the middle of a sentence looks: the first key of a
+        // syllable. A sentence with a key left out or one too many has to be better by as much as one that reads in full asks
+        // for (2026-12-26).
+        const bool key_over = keys_per_syllable > 1 && q.syllables.interpreted_length % keys_per_syllable;
+        const double edit_margin = corrected(lead) ? kv_opts->touch_margin : kv_opts->touch_read_margin;
         vector<string> texts{lead->text()};
         vector<Reading> weighed;
         const size_t cap = static_cast<size_t>(std::max(2, std::min(28, kv_opts->max_candidates)));
@@ -1336,7 +1372,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           double best_gain = margin;
           for (size_t j = 0; j < weighed.size(); ++j) {
             if (!std::isfinite(neural[j + 1])) continue;
-            const double gain = weighed[j].score - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
+            double gain = weighed[j].score - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
+            if (key_over) {
+              const auto& sentence = *weighed[j].sentence;
+              if (ReadSlips(q.syllables, sentence.code(), sentence.start() - q.start, sentence.end() - q.start).edit)
+                gain -= std::max(0.0, edit_margin - margin);
+            }
             if (gain > best_gain && T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram)) {
               best_gain = gain;
               winner = weighed[j].sentence;

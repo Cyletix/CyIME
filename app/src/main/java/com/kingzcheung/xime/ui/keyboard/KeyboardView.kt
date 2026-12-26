@@ -435,7 +435,7 @@ fun KeyboardView(
     val inputPreferences = remember(storedInputPreferences, splitFitsScreen, slideKeyboard, spaceNameFade, state.inputProfile, pageCursor) {
         (if (storedInputPreferences.splitKeyboardEnabled && !splitFitsScreen)
             storedInputPreferences.copy(splitKeyboardEnabled = false) else storedInputPreferences)
-            .forSlideKeyboard(slideKeyboard, state.inputProfile, pageCursor).copy(slideView = true, spaceNameFade = spaceNameFade)
+            .forSlideKeyboard(slideKeyboard, state.inputProfile, pageCursor).copy(spaceNameFade = spaceNameFade)
     }
     // 「ing 放在 Shift 键上」与「中排显示分号键」决定 26 键第二排补不补分号键；只由输入法自己的键盘交给 KeysConfigHelper（设置页的预览不改它）。
     LaunchedEffect(inputPreferences.doublePinyinSemicolonOnShift, inputPreferences.qwertySemicolonKey) {
@@ -580,7 +580,7 @@ fun KeyboardView(
             // 全角/半角只作用于中文与日文：英文键盘（含不开 ascii 的英文单词方案）的键面提示与上滑标点保持半角
             full = punctuationFull,
             japanese = state.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.JAPANESE,
-            chinese = !state.isAsciiMode && state.inputProfile.language == com.kingzcheung.xime.settings.InputLanguage.CHINESE),
+            chinese = !state.isAsciiMode && state.inputProfile.language.symbolsAsPrinted),
         LocalKeyboardInputPreferences provides inputPreferences,
         LocalDeleteDrag provides callbacks.startDeleteDrag.takeUnless {
             (page is KeyboardPage.Main && page.type == MainType.HANDWRITING) || !inputPreferences.swipeDistanceDelete },
@@ -1497,11 +1497,15 @@ fun KeyboardView(
                             ?.let { com.kingzcheung.xime.handwriting.HandwritingSentenceRank(it, left) }
                     },
                     leftContext = { handwritingCallbacks.glideLeftContext() },
+                    output = { if (chinese) handwritingCallbacks.handwritingOutput() else null },
                 )
             }
             LaunchedEffect(Unit) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     com.kingzcheung.xime.handwriting.HandwritingWords.load(handwritingWordsContext)
+                    // 繁体输出的转换表第一次用要从文件读：在后台先读好，第一个手写候选不在主线程等（同语音）。
+                    if (state.inputProfile.language == InputLanguage.CHINESE)
+                        runCatching { handwritingCallbacks.handwritingOutput()?.invoke("手写") }
                 }
             }
             fun refreshHandwritingCandidates() {

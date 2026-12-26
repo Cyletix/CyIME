@@ -118,6 +118,7 @@ data class KeyboardCallbacks(
     val onGlidePreviewFinish: ((Long, Boolean) -> Unit)? get() = glide.onGlidePreviewFinish
     val t9GlideComposition: () -> String get() = glide.t9GlideComposition
     val glideLeftContext: () -> String? get() = glide.glideLeftContext
+    val handwritingOutput: () -> ((String) -> String)? get() = glide.handwritingOutput
     // T9Callbacks
     val t9LeftContext: () -> String? get() = t9.t9LeftContext
     val onT9CommitIdleOne: (suspend () -> Boolean)? get() = t9.onT9CommitIdleOne
@@ -276,6 +277,8 @@ data class GlideCallbacks(
     val t9GlideComposition: () -> String = { "" },
     /** 滑行（九键、中文 26 键）按前文排序用的上文：光标前已上屏的字，正在组合时再接上组合里排第一的那句；null 表示未知。 */
     val glideLeftContext: () -> String? = { null },
+    /** 中文手写候选显示、上屏的写法：开着「繁體輸出」时是简转台湾正体，否则 null 原样（#1295；和前文一样，滑行、手写共用这一类）。 */
+    val handwritingOutput: () -> ((String) -> String)? = { null },
     val onCalibratedGlide: ((String, List<String>, Long?, com.kingzcheung.xime.glide.GlideEndpoints?) -> Unit)? = null,
 )
 

@@ -78,9 +78,20 @@ internal object CandidateModelAssets {
             if (SettingsPreferences.getPrefsPublic(context).getBoolean(disabledKey(model.id), false)) continue
             val source = ModelStorage.getModelDir(context, model.id)
             val version = model.versions.firstOrNull { hasDownloadedModelFiles(source, it) } ?: continue
-            if (!hasDownloadedModelFiles(runtime, version)) return true
+            // 上次试过、因为 rime/ 里是用户自己放的模型而没替换，那份又没变过：再试还是一样，不算有东西没装。
+            // 以前一直算，自己放过模型的人每次冷启动都走不上快路（2026-12-25）。
+            if (!hasDownloadedModelFiles(runtime, version) &&
+                SettingsPreferences.getPrefsPublic(context).getString(keptKey(model.id), null) != keptMark(runtime, version)) return true
         }
         return false
+    }
+
+    private fun keptKey(id: String) = "candidate_model_kept_$id"
+
+    /** 下载好的 [version] 和它要去的地方现在放着的文件。 */
+    private fun keptMark(runtime: File, version: ModelVersion): String = version.version + version.files.joinToString("") { info ->
+        val file = modelDownloadFile(runtime, info.name)
+        "|${info.name}:${info.sha256}:${file.length()}:${file.lastModified()}"
     }
 
     fun installAvailable(context: Context, models: List<ModelInfo> = catalog()) {
@@ -89,8 +100,16 @@ internal object CandidateModelAssets {
             val source = ModelStorage.getModelDir(context, model.id)
             val version = model.versions.firstOrNull { hasDownloadedModelFiles(source, it) } ?: continue
             // A user-owned conflicting resource must never prevent ordinary keyboard startup.
-            runCatching { installCandidateModel(source, File(context.filesDir, "rime"), version) }
-                .onFailure { com.kingzcheung.xime.util.FileLogger.w("CandidateModels", "候选增强未应用：${it.message}") }
+            val runtime = File(context.filesDir, "rime")
+            val prefs = SettingsPreferences.getPrefsPublic(context)
+            runCatching { installCandidateModel(source, runtime, version) }
+                .onSuccess { if (prefs.contains(keptKey(model.id))) prefs.edit().remove(keptKey(model.id)).apply() }
+                .onFailure {
+                    com.kingzcheung.xime.util.FileLogger.w("CandidateModels", "候选增强未应用：${it.message}")
+                    // 只有「留着用户自己的」才记；没装成的别的原因（空间不够）下次还要再试。
+                    if (it is KeptUserModelException) prefs.edit().putString(keptKey(model.id), keptMark(runtime, version)).apply()
+                    else if (prefs.contains(keptKey(model.id))) prefs.edit().remove(keptKey(model.id)).apply()
+                }
         }
     }
 
@@ -309,6 +328,9 @@ internal fun relinkSameContent(source: File, existing: File) {
     } finally { temporary.delete() }
 }
 
+/** 同名的模型是用户自己放的，留着没换。 */
+internal class KeptUserModelException(message: String, cause: Throwable) : IOException(message, cause)
+
 /** Validate the complete source before publishing any file; preserve unknown destination content. */
 internal fun installCandidateModel(
     source: File, runtime: File, version: ModelVersion,
@@ -331,7 +353,7 @@ internal fun installCandidateModel(
             try { verifyModelDigest(existing, info.sha256); relinkSameContent(findModelFile(source, version, info.name), existing); false }
             catch (error: IOException) {
                 if (!canReplace(info.name, existing))
-                    throw IOException("保留已有不同版本的 ${info.name}，未覆盖；请先移走该文件后重试", error)
+                    throw KeptUserModelException("保留已有不同版本的 ${info.name}，未覆盖；请先移走该文件后重试", error)
                 replaced += info.name
                 true
             }

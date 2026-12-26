@@ -37,6 +37,7 @@ public final class RimeEngine {
     public native boolean nativeStartMaintenance(boolean full);
     public native boolean nativeIsMaintaining();
     public native boolean nativeCreateSession();
+    public native String[][] nativeLookupCandidates(String schema, String code, int limit);
     public native int nativeLearnContext(String rows);
     public native boolean nativeSwitchSchema(String schema);
     public native boolean nativeSetAuxCode(byte[] spec);
@@ -102,4 +103,13 @@ public final class RimeEngine {
     public native boolean nativeRestoreHiddenCandidate(String text);
     public native int nativeLearn(String rows);
     public native int nativeRestoreUserDict(String file);
+
+    // Read by the app without the engine lock (OffLockProbe).
+    public native String[] nativeGetAvailableSchemas();
+    public native String[] nativeGetSchemaList(String schema, String key);
+    public native String nativeGetUserConfigString(String key);
+    public native boolean nativeGetUserConfigBool(String key);
+    public native boolean nativeSetUserConfigString(String key, String value);
+    public native boolean nativeSetUserConfigBool(String key, boolean value);
+    public native void nativeReleaseT9ModelPages();
 }

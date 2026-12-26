@@ -861,8 +861,18 @@ struct SecondHolder {
     };
     if (loader.joinable()) loader.join();
     loading = true;
+#if defined(__ANDROID__) || defined(CYIME_SECOND_IN_BACKGROUND)  // the latter as on the phone, for the thread checker
+    // No thread to be had (short of memory, the very case it is let go for): tried again later, not never again.
+    try {
 #if defined(__ANDROID__)
-    loader = std::thread([this, load] { setpriority(PRIO_PROCESS, 0, 10); load(); });
+      loader = std::thread([this, load] { setpriority(PRIO_PROCESS, 0, 10); load(); });
+#else
+      loader = std::thread(load);
+#endif
+    } catch (const std::exception& error) {
+      loading = false;
+      LOG(ERROR) << "T9 second sentence model not read, no thread: " << error.what();
+    }
     return false;
 #else
     mutex.unlock();  // the caller holds it; on the host it is read at once, so that a run does not depend on the disk
@@ -1088,6 +1098,7 @@ bool T9SearchMayGoOn() {
 void T9KeyWaiting(bool commit) { (commit ? commits_waiting : keys_waiting).fetch_add(1, std::memory_order_relaxed); }
 void T9ListWaiting() { lists_waiting.fetch_add(1, std::memory_order_relaxed); }
 void T9SetRefinementAwaited(bool value) { awaited_next = value; }
+bool T9RefinementAwaited() { return awaited_next; }
 void T9SetChoosingWords(bool active) {
   choosing_words = active;
   if (active) word_keys_before = keys_waiting.load(std::memory_order_relaxed);

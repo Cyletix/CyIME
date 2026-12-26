@@ -32,13 +32,13 @@ target_compile_definitions(rime PUBLIC RIME_ENABLE_THREADING BOOST_DLL_USE_STD_F
 target_link_libraries(rime PUBLIC PkgConfig::YAMLCPP PkgConfig::OPENCC boost_regex leveldb marisa Threads::Threads
   ${CMAKE_DL_LIBS} -Wl,--unresolved-symbols=ignore-all)
 enable_testing()
-foreach(name convert_bad_bytes_test emoji_limit_test fuzzy_rank_test mixed_word_rank_test number_before_test rest_of_keys_test sentence_block_test sentence_context_test text_before_test uniquifier_pins_test)
+foreach(name convert_bad_bytes_test emoji_limit_test fuzzy_rank_test mixed_word_rank_test number_before_test rest_of_keys_test sentence_block_test sentence_context_test shared_config_test text_before_test uniquifier_pins_test)
   add_executable(${name} ${name}.cc)
   target_link_libraries(${name} PRIVATE rime)
   add_test(NAME ${name} COMMAND ${name})
 endforeach()
 # 这几个自己建目录放用户词库，目录必须还不存在。
-foreach(name candidate_learning_test incognito_phrase_test learning_symmetry_test long_phrase_table_test portable_user_db_test
+foreach(name candidate_learning_test given_name_test incognito_phrase_test learning_symmetry_test long_phrase_table_test portable_user_db_test
     repeated_letter_test touch_point_test words_in_a_row_test)
   add_executable(${name} ${name}.cc)
   target_link_libraries(${name} PRIVATE rime)

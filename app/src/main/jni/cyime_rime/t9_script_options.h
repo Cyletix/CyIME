@@ -238,6 +238,7 @@ struct T9ScriptOptions {
   // A sentence with a key left out, one too many or two in the wrong order (translator/cyime_pause_edit_cost) pays
   // t9/pause_edit_doubt more for each unit (ln, a syllable) by which the best one without reads better than
   // t9/pause_edit_reads.
+  double t9_pause_swap_cost_ = 0.0;  // translator/cyime_pause_swap_cost, or cyime_pause_edit_cost without it
   double t9_pause_edit_reads_ = -14.0;
   double t9_pause_edit_doubt_ = 1.0;
   size_t t9_more_sentences_min_keys_ = 0;

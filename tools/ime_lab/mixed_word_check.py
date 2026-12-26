@@ -23,7 +23,9 @@ FLYPY = "double_pinyin_flypy"
 # 编码、词、最多排第几。
 FULL = [("bzhan", "B站", 1), ("txu", "T恤", 1), ("cluo", "C罗", 1), ("bchao", "B超", 1), ("cpan", "C盘", 1), ("qbi", "Q币", 5),
         ("zhuangb", "装备", 1), ("jpan", "键盘", 1), ("weid", "味道", 1), ("jiaq", "假期", 1),
-        ("zhuangb", "装B", 6), ("jpan", "J盘", 6)]
+        ("zhuangb", "装B", 6), ("jpan", "J盘", 6),
+        # 12-26：读不通的英文以前拆成单个字母当字（帮我打开我I放I、把这个发I了删掉），压在对的前面。
+        ("bangwodakaiwifi", "帮我打开WiFi", 1), ("bazhegefileshandiao", "把这个file删掉", 1)]
 DOUBLE = [("bvj", "B站", 1), ("txu", "T恤", 1), ("clo", "C罗", 1), ("bic", "B超", 1), ("dav", "大V", 1), ("qbi", "Q币", 1),
           ("cpj", "C盘", 1), ("vlb", "装备", 1), ("jpj", "姐姐", 1), ("dzb", "都不", 1), ("wwd", "味道", 1),
           ("vlb", "装B", 6), ("jpj", "J盘", 6)]
@@ -80,6 +82,9 @@ def main() -> int:
         # 选一次装B 不翻过来；一直选到了前面；再选几次装备回得来。
         full = ["R\t1\tzhuangb\t装B", "M\t1\tzhuangb\t装备", "R\t15\tzhuangb\t装B", "M\t1\tzhuangb\t装B",
                 "R\t10\tzhuangb\t装备", "M\t1\tzhuangb\t装备"]
+        # 自己选过的名字夹着英文打，停一下不许被更常见的同音字顶掉（王子选的WiFi）。
+        full += ["R\t2\twangzixuan\t王梓萱", "R\t2\txiaoyuanzi\t小圆籽", "M\t1\twangzixuandewifi\t王梓萱的WiFi",
+                 "M\t1\txiaoyuanzikanlezhegevideo\t小圆籽看了这个video"]
         # 双拼：打全学过的几个词，只打末音节的声母时都在 J盘 前面。
         double = [f"R\t3\t{keys}\t{text}" for keys, text in (("jpjp", "姐姐"), ("jpjt", "解决"), ("jpju", "结局"))]
         double += ["M\t3\tjpj\t姐姐", "M\t3\tjpj\t解决", "M\t3\tjpj\t结局"]
@@ -90,7 +95,7 @@ def main() -> int:
                     bad += 1
                     print(f"{name} {keys} 的「{word}」排第 {place}，应在前 {most}：{first}")
     print(f"{count - bad} / {count} 条对")
-    return 1 if bad or count != len(FULL) + len(DOUBLE) + 6 else 0
+    return 1 if bad or count != len(FULL) + len(DOUBLE) + 8 else 0
 
 
 if __name__ == "__main__":

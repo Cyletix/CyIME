@@ -721,12 +721,11 @@ class RimePackageIsolationPropertyTest {
                             pkgSynced = true
                         }
                         else -> {
-                            // 幂等性检查：紧接上一次包标点同步（无拼写块位置重排，跨块重排见已知反例 CE-004）
-                            // 连续两次 sync 第二次必须返回 false 且不改写文件
+                            // 幂等性检查：同步过一次以后，不管中间开过、关过几次拼写补丁，再同步都必须返回 false 且不改写文件
+                            // （以前跨块会重排，已知反例 CE-004，2026-12-25 修）
                             if (pkgSynced) {
-                                PackageDefaults.sync(env.context, env.rimeDir)
                                 val beforeText = if (custom.isFile) custom.readText() else ""
-                                assertFalse("连续两次无变化 PackageDefaults.sync 第二次必须返回 false", PackageDefaults.sync(env.context, env.rimeDir))
+                                assertFalse("包标点没变化时 PackageDefaults.sync 必须返回 false", PackageDefaults.sync(env.context, env.rimeDir))
                                 assertEquals(beforeText, if (custom.isFile) custom.readText() else "")
                             }
                         }
@@ -773,11 +772,7 @@ class RimePackageIsolationPropertyTest {
             RimeConfigHelper.patchDefaultCustomContent(fuzzText, 20)
             RimeConfigHelper.migrateLegacySwitcherHotkeys(fuzzText)
             SchemaManager.replaceSchemaListBlock(fuzzText, listOf("rime_ice", "t9_pinyin"))
-            // RimeYamlCheck 对含 NUL (\u0000) 抛出未捕获 ReaderException 已立档为已知反例 CE-002，
-            // 主门禁继续对全部非 NUL 畸形/控制字符 YAML 做 Fuzz，其余 8 个解析入口连同 NUL 一并做 Fuzz。
-            if ('\u0000' !in fuzzText) {
-                RimeYamlCheck.problem(fuzzText)
-            }
+            RimeYamlCheck.problem(fuzzText)
 
             val fakeEntries = fuzzText.lines().filter { it.isNotEmpty() }.take(12)
             SchemaManager.findSchemaBaseDir(fakeEntries)
