@@ -63,7 +63,13 @@ class SpaceAfterTypingImeTest {
     private fun drain() {
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
         rule.runOnUiThread { service.keyRouter.postRimeJob { withContext(Dispatchers.Main) { done.set(true) } } }
-        rule.waitUntil(20_000) { done.get() }
+        try { rule.waitUntil(20_000) { done.get() } } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            // 按键队列二十秒没轮到：是卡住了，还是这一件随换输入框被撤掉了，看各线程停在哪。
+            Log.e(TAG, "stuck session=${service.uiState.value.inputSessionId} ticket=${service.inputReadiness.ticket()} pending=${service.inputCommands.hasPendingCommands} for=${service.inputCommands.pendingForMillis}")
+            for ((thread, stack) in Thread.getAllStackTraces()) if (stack.any { "kingzcheung" in it.className })
+                Log.e(TAG, "stuck ${thread.name} ${thread.state}: " + stack.take(14).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" })
+            throw e
+        }
     }
 
     private fun withKeyboard(block: (Context) -> Unit) = runBlocking {
