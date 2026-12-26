@@ -3,12 +3,12 @@
  "half": "final",
  "every": 6,
  "shards": 6,
- "list": 24,
+ "list": 26,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
    "tag": "base",
-   "ref": "d5d4677e8c8c01f13fc5b86f69e4444f013af78c",
+   "ref": "9fe9583dae7ac5d0154f0604b9a1dcbf6d945935",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
