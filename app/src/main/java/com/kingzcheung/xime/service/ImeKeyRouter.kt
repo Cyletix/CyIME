@@ -2469,7 +2469,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         // 和空格上屏一样，打完马上按的先整理再上屏（看清了才按的上屏看见的那个，2026-12-27）。
                         val pick = service.sessionController.refineForSpace(candState,
                             candState.spaceCandidateIndex(state.inputProfile), SpacePress(android.os.SystemClock.uptimeMillis()))
-                        if (pick.text != null) commitPreparedText(pick.text, isT9 = false)
+                        if (pick.text != null) commitPreparedText(pick.text, t9 = false)
                         else selectCandidateAsync(pick.index, snapshot = pick.state)
                         return@command
                     }
