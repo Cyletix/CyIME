@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tarfile
 import urllib.request
+import time
 import uuid
 import zipfile
 
@@ -53,8 +54,16 @@ def download(url, path, expected=None):
     temporary = path.with_name(path.name + ".download-" + uuid.uuid4().hex)
     try:
         print("DOWNLOAD " + url, file=sys.stderr, flush=True)
-        with urllib.request.urlopen(url, timeout=120) as response, temporary.open("wb") as output:
-            shutil.copyfileobj(response, output)
+        for attempt in range(1, 6):  # GitHub 的下载时不时回 503、429（和 tasks-chinese.gradle.kts 的 chineseConnect 一样，最多五次）
+            try:
+                with urllib.request.urlopen(url, timeout=120) as response, temporary.open("wb") as output:
+                    shutil.copyfileobj(response, output)
+                break
+            except OSError as error:  # HTTPError, URLError, a dropped connection, a time-out
+                if attempt == 5 or 400 <= getattr(error, "code", 500) < 500 and error.code != 429:
+                    raise
+                print(f"DOWNLOAD again: {error}", file=sys.stderr, flush=True)
+                time.sleep(4 << (attempt - 1))
         if expected is not None and sha(temporary) != expected:
             raise ValueError("Downloaded hash mismatch: " + url)
         temporary.replace(path)
