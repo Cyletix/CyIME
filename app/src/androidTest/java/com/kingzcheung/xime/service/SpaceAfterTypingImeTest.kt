@@ -57,12 +57,24 @@ class SpaceAfterTypingImeTest {
     private lateinit var service: XimeInputMethodService
     /** 编辑框和平常的一样，许学习（无痕时不记刚删掉的字）。 */
     private var learns = false
+    /** 引擎已经部署好、键盘还没弹出来时做的事。 */
+    private var beforeKeyboard: (Context) -> Unit = {}
     /** 编辑框最近一次有字的时刻，量空格到出字用。 */
     @Volatile private var filledAt = 0L
 
     private fun drain() {
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
-        rule.runOnUiThread { service.keyRouter.postRimeJob { withContext(Dispatchers.Main) { done.set(true) } } }
+        // 排进去的那一刻编辑框正好重开输入（setText 之后常有）：这一件随旧的一次输入被撤掉，队列空着、永远轮不到
+        // （51987924793：pending=false）。撤掉的重排一件；真卡住的队列里还有东西，照样等满二十秒报出来。
+        fun post(): Long { rule.runOnUiThread { service.keyRouter.postRimeJob { withContext(Dispatchers.Main) { done.set(true) } } }; return SystemClock.uptimeMillis() }
+        var posted = post()
+        repeat(4) {
+            runCatching { rule.waitUntil(5_000) { done.get() || SystemClock.uptimeMillis() - posted > 1_500 && !service.inputCommands.hasPendingCommands } }
+            if (done.get()) return
+            if (service.inputCommands.hasPendingCommands) return@repeat
+            Log.i(TAG, "drain: job dropped with its input session, posted again")
+            posted = post()
+        }
         try { rule.waitUntil(20_000) { done.get() } } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
             // 按键队列二十秒没轮到：是卡住了，还是这一件随换输入框被撤掉了，看各线程停在哪。
             Log.e(TAG, "stuck session=${service.uiState.value.inputSessionId} ticket=${service.inputReadiness.ticket()} pending=${service.inputCommands.hasPendingCommands} for=${service.inputCommands.pendingForMillis}")
@@ -79,6 +91,7 @@ class SpaceAfterTypingImeTest {
         SchemaManager.setEnabledSchemas(context, enabled + cases.keys + "cyime_zhuyin")
         assertTrue(RimeConfigHelper.prepareEngine(context))
         assertTrue(RimeConfigHelper.ensureDeployment(context))
+        beforeKeyboard(context)
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val imeId = "${context.packageName}/com.kingzcheung.xime.service.XimeInputMethodService"
         shell("ime enable $imeId"); shell("ime set $imeId")
@@ -231,6 +244,39 @@ class SpaceAfterTypingImeTest {
     }
 
     /**
+     * 键盘弹出来以前才装上的整句模型，引擎要用上（2026-12-27）：先让引擎在没有模型时开一次会话（它记下「没有」），
+     * 再把文件放回来、照装好时那样通知一声，然后才切到 CyIME。
+     */
+    @Test fun aSentenceModelInstalledBeforeTheKeyboardOpensIsUsed() {
+        var tested = false
+        beforeKeyboard = { context ->
+            val rime = java.io.File(context.filesDir, "rime")
+            val files = listOf("t9_ngram.lm", "t9_rerank.onnx").map { java.io.File(rime, it) }
+            if (files.all { it.isFile }) {
+                val engine = com.kingzcheung.xime.rime.RimeEngine.getInstance()
+                val away = files.map { java.io.File(rime, it.name + ".away") }
+                files.zip(away).forEach { (from, to) -> assertTrue(from.renameTo(to)) }
+                try {
+                    engine.reloadT9ModelIfChanged()
+                    engine.ensureSession(60_000L)
+                    val without = engine.t9ScoringStatus()
+                    Log.i(TAG, "late model: without $without")
+                    assertTrue("拿走以后引擎还说有：$without", "ngram=0KB" in without)
+                } finally { files.zip(away).forEach { (to, from) -> assertTrue(from.renameTo(to)) } }
+                com.kingzcheung.xime.model.ModelManager.notifyInstalledModelsChanged()
+                tested = true
+            }
+        }
+        withKeyboard {
+            switchTo("rime_ice")
+            SystemClock.sleep(3000)
+            val status = service.rimeEngine.t9ScoringStatus()
+            Log.i(TAG, "late model: tested=$tested with $status")
+            assertTrue("模型放回来了，引擎里还是没有：$status", !tested || "ngram=0KB" !in status)
+        }
+    }
+
+    /**
      * 回头改错词（2026-12-26）：上屏的词退格删掉、原样重打，键盘要说得出刚删掉的是哪个，有整句模型时停一下首选不再是它；
      * 光标点回句子中间打字，后面的字也交给引擎。
      */
@@ -241,26 +287,34 @@ class SpaceAfterTypingImeTest {
             val failures = ArrayList<String>()
             fun check(fine: Boolean, what: String) { Log.i(TAG, "retype fine=$fine $what"); if (!fine) failures.add(what) }
             fun context(): String { var text = ""; rule.runOnUiThread { text = service.sentenceContextBefore().orEmpty() }; return text }
-            for ((schema, word, middle) in listOf(Triple("rime_ice", "canguan", "pingfen"), Triple("pinyin_14jian", "canguan", "pingfen"),
-                Triple("t9_pinyin", "2264826", "7464336"))) {
+            // 原来考「我们下午去 + 参观 / 餐馆」：这两个词贴着边，换一档模型、前面多学过几个词，扣了分就可能翻不过来
+            //（主机引擎上九键也一样）。经典 / 景点 在四档模型上来回都翻得动。功能整体有多准看 DEVELOPMENT.md，这里只查键盘这条路通不通。
+            val before = "这个"
+            val letters = "jingdian"; val digits = "54643426"
+            for ((schema, word, middle) in listOf(Triple("rime_ice", letters, "pingfen"), Triple("pinyin_14jian", letters, "pingfen"),
+                Triple("t9_pinyin", digits, "7464336"))) {
                 switchTo(schema)
-                rule.runOnUiThread { editor.setText("我们下午去"); editor.setSelection(5) }
+                rule.runOnUiThread { editor.setText(before); editor.setSelection(before.length) }
                 drain(); SystemClock.sleep(300)
                 val wrong = firstAfterPause(schema, word)
                 rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPressDown?.invoke("space"); service.keyboardCallbacks!!.onKeyPress("space", false) }
                 drain(); SystemClock.sleep(300); drain()
-                check(editor.text.toString() == "我们下午去$wrong", "$schema 上屏「${editor.text}」，首选是「$wrong」")
+                check(editor.text.toString() == before + wrong, "$schema 上屏「${editor.text}」，首选是「$wrong」")
                 // 一下一下按，删到位为止：上屏以后马上按的那一下可能只是收起联想，不删字。
                 var presses = 0
-                while (editor.text.length > 5 && presses++ < 3 * wrong.length) {
+                while (editor.text.length > before.length && presses++ < 3 * wrong.length) {
                     rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPressDown?.invoke("delete"); service.keyboardCallbacks!!.onKeyPress("delete", false) }
                     drain(); SystemClock.sleep(400); drain()
                 }
-                check(editor.text.toString() == "我们下午去", "$schema 退格以后「${editor.text}」")
+                check(editor.text.toString() == before, "$schema 退格以后「${editor.text}」")
                 val told = context()
                 check(com.kingzcheung.xime.rime.CursorText.removed(told) == wrong, "$schema 刚删掉「$wrong」，交给引擎的是「${told.map { if (it < ' ') '|' else it }.joinToString("")}」")
                 val again = firstAfterPause(schema, word)
-                check(!models || again != wrong, "$schema 删掉「$wrong」重打，首选「$again」（整句模型 $models）")
+                // 键盘弹出前才下好的模型，引擎也要用上（2026-12-27）：以前文件在、引擎却一直当没有，直到进程重启。
+                val scoring = service.rimeEngine.t9ScoringStatus()
+                check(!models || "sentence=ready" in scoring && "ngram=0KB" !in scoring, "$schema 整句模型在，引擎里的状态是 $scoring，文件 " +
+                    java.io.File(context.filesDir, "rime").listFiles { f -> f.name.startsWith("t9_") && !f.name.endsWith(".yaml") }.orEmpty().joinToString { "${it.name}=${it.length()}" })
+                check(!models || again != wrong, "$schema 删掉「$wrong」重打，首选「$again」（整句模型 $models，$scoring）")
                 service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
 
                 rule.runOnUiThread { editor.setText("这家店的是多少"); editor.setSelection(4) }
