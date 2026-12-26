@@ -45,7 +45,7 @@
   - `KeepsNoText`（每个输入连接一份，只记真假不记文字）：在这个连接里上过屏、从没读回过一个字、宿主没报过大于 0 的光标、也不给 ExtractedText，四样都占才算「不留字」，移光标改发方向键（`TrackedInputConnection.emptyShell`、`EditorCursor`）。只在移光标时多问，不在打字路上
   - `EditorInfoClassifier.isRemoteScreenEditor`：按包名加输入类型认 RustDesk 的画面输入框（它的聊天框、填 ID 的框不算）。那里移光标只发方向键，拼音、韩文组字、语音的临时结果都不写进输入框，不自动补成对符号；联想、学习照旧
 - **没改到的**：别的投屏应用里一个字都没打过时，和真的空输入框分不清，照旧不动；vivo 远控的包名和做法不知道，拼音仍要自己改到候选栏
-- 证据：新测试 `EmptyShellCursorTest` 用系统自己的 `BaseInputConnection`（不带编辑器）试，不是照着猜的；原来「文首文末绝不发方向键」那几十条照跑。@CI@。**没有在 RustDesk、妙享桌面里真的试过**
+- 证据：新测试 `EmptyShellCursorTest` 用系统自己的 `BaseInputConnection`（不带编辑器）试，不是照着猜的；原来「文首文末绝不发方向键」那几十条照跑。相关测试 51895565947、完整单元测试 51897270981 过。**没有在 RustDesk、妙享桌面里真的试过**
 - 怎么退回：`emptyShell()` 和 `isRemoteScreenEditor` 返回 false
 - 真机试法：手机装 RustDesk 连一台电脑，电脑上打开记事本，打一句话，长按空格左滑，看电脑上的光标动不动；再把拼音位置设成「显示在输入框」打「你好」，看电脑上出的是不是「你好」
 
