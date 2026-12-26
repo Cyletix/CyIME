@@ -1,18 +1,11 @@
 {
  "half": "tune",
- "cases": "spoken-cases.tsv",
- "every": 5,
- "shards": 6,
+ "cases": "erhua-cases.tsv",
+ "every": 1,
+ "shards": 2,
  "list": 25,
  "schemas": "rime_ice",
  "runs": [
-  {
-   "tag": "base",
-   "ref": "a19007a1a1a7f3a07a7fe1bc0f3817aef59558cc",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   }
-  },
   {
    "tag": "e0",
    "ref": "HEAD",
@@ -56,5 +49,6 @@
     }
    }
   }
- ]
+ ],
+ "short": true
 }
