@@ -463,6 +463,7 @@ object SpellingPatches {
     }
 
     private const val ALGEBRA = "speller/algebra"
+    private const val ERASE_ERHUA = "erase/^[-=]/"
     private const val PREEDIT_FORMAT = "translator/preedit_format"
     private const val COMMENT_FORMAT = "translator/comment_format"
     internal const val STROKE_SCHEMA = "stroke"
@@ -560,12 +561,12 @@ object SpellingPatches {
      * 模糊音前面先跑一遍方案自己删音节的规则（还是拼音时的那些 erase，即第一条 xform/xlit 之前的），原处照留。
      * 雾凇用 erase/^n$/ 等删掉「嗯 n」，让单个 n 留给简拼；模糊音排在它前面时，n 先被派生成 l、再被 r/l 派生成 r，
      * erase 只删得掉 n 本身：开了 n/l、r/l，jiar 首选成了「加嗯」，加入没了，单个 l、r 也被嗯占住（Windows #635 同一个原因）。
-     * 没开模糊音时不写，规则表和方案一样。
+     * 没开模糊音时不写，规则表和方案一样。儿化的 -zhe（这儿 zher）是派生完才删的，不能提前，否则 zher 打不出。
      */
     internal fun erasedFirst(algebra: List<String>, fuzzy: List<String>): List<String> {
         if (fuzzy.isEmpty()) return fuzzy
         val pinyinStage = algebra.takeWhile { !it.startsWith("xform/") && !it.startsWith("xlit/") }
-        return pinyinStage.filter { it.startsWith("erase/") } + fuzzy
+        return pinyinStage.filter { it.startsWith("erase/") && it != ERASE_ERHUA } + fuzzy
     }
     private fun algebraLines(rules: List<String>): List<String> =
         listOf("\"speller/algebra\":") + rules.map { "  - " + quote(it) }

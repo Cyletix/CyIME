@@ -1824,8 +1824,8 @@ val prepareChineseDictionaries by tasks.registering {
         val othersImport = "  - cn_dicts/others   # 一些杂项\n"
         check(iceDict.readText().split(othersImport).size == 2) { "Upstream rime_ice import list changed" }
         iceDict.writeText(iceDict.readText().replace(othersImport, othersImport + "  - cyime_terms\n  - cyime_di\n  - cyime_mixed\n  - cyime_erhua\n"))
-        // 儿化：前一个字的音节写成 -zhe（一个音节，两个字），各方案的 speller 里一条 abbrev/^-(.+)$/$1r/ 让它打 zher。算简拼一类：
-        // 打全的读得通时（这热 zhere）它不参加；没写这条规则的方案（双拼、注音、导入的）打不出连字符，完全不受影响。
+        // 儿化：前一个字的音节写成 -zhe（一个音节，两个字），26 键、14 键、九键的 speller 里各有一条规则让它打 zher，算打全的。
+        // =tou（头儿）只有 26 键收。别的方案（双拼、注音、导入的）打不出这两个记号；注音的 - 键是 ㄦ，它的方案自己先删。
         val erhuaRows = erhua.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
         check(erhuaRows.size > 100 && erhuaRows.all { it.matches(Regex("[^\t]*儿[^\t]*\t(?:[a-z]+ )*[-=][a-z]+(?: [a-z]+)*\t\\d+")) }) { "Bad row in data/cyime_erhua.tsv" }
         File(root, "cyime_erhua.dict.yaml").writeText(

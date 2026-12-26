@@ -38,6 +38,7 @@ def refine_only(text):
 
 def full(base, groups, old):
     text = base.replace("schema_id: rime_ice", f"schema_id: {ID}").replace("name: 雾凇拼音", 'name: "评测布局"')
+    text = text.replace("abbrev/^[-=](.+)$/", "abbrev/^-(.+)$/")  # 儿化的少见词不给合并键
     m = re.search(SECTION % "speller", text)
     speller = m.group(0)
     pairs = exact_letters(groups, speller)
