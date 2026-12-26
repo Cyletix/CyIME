@@ -49,11 +49,13 @@ engine:
     # 生僻字、日文汉字、韩文汉字、粤语字（设置 › 中文输入，默认关；关着时只看一下开关就返回），见 lua/cyime_rare_chars.lua：
     # 按下面的拼写规则把读音算成大千键码再查（同 14 键），打满一个注音音节时补在同音字后面（11-20）。
     - lua_translator@*cyime_rare_chars
-  # 先按正体匹配声调，再确定输出字形；候选隐藏及去重使用最后显示的字。
+  # 候选规则（cyime_candidate_policy）排最前，同 26 键、14 键：它按词库的简体字认候选，停一下整理时会补回打字时看见的那句，
+  # 放在转正体后面补回来的就是简体（2026-12-27）。再按正体匹配声调、确定输出字形，去重看最后显示的字。
   # 时间日期、表情、符号名同 14 键（设置 › 语言与方案 › 中文输出，默认关）：表按简体词查，所以放在转正体之前，
   # 雾凇词库出来的还是简体（开心 → 😄，时间 → 15:35）。注音原来没接，开了也不出（用户反馈 11-12）。
   # 希腊字母按拼音编码认，注音的大千键码对不上，不接。
   filters:
+    - cyime_candidate_policy
     # 生僻字接在同读音最少见的规范字后面（12-14，lua/cyime_rare_order.lua）。
     - lua_filter@*cyime_rare_order
     - cyime_datetime
@@ -63,7 +65,6 @@ engine:
     - simplifier@zh_tw
     - lua_filter@*cyime_zhuyin_tone
     - simplifier@zhuyin_simplified
-    - cyime_candidate_policy
     - uniquifier
 
 cyime_rare_merged_keys: true
