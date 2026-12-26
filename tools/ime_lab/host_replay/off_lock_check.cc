@@ -256,19 +256,21 @@ int main(int argc, char** argv) {
   int wrong = 0;
   {
     Fresh();
-    E(nativeSwitchSchema, S("rime_ice"));
+    // Nine keys: the letter schemes of this program do not come to the sentence model (2026-12-26, seen by tracing; why is open).
+    E(nativeSwitchSchema, S("t9_pinyin"));
     const auto after = [&](const char* left, const char* texts, jint keys_then) {
       auto* row = Of(E(nativeScoreContinuations, S(left), S(texts), keys_then, 0));
       return row ? row->numbers : std::vector<float>();
     };
     const jint now = E(nativeKeysQueued);
     // The engine may have been opened again a moment ago; the model is read in the background when a sentence first needs it.
-    for (int i = 0; i < 300 && after("请把酒店的", "地址", now).empty(); ++i) {
-      clear(false);
-      for (const char c : std::string("jintiantianqihenhao")) E(nativeProcessKey, c, 0);
-      E(nativeRefineOmission);
-      clear(false);
-      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    // Few rounds: every error Lua jumps out of leaves something on the thread checker's own stack, which some hundred fill.
+    for (int i = 0; i < 10 && after("请把酒店的", "地址", now).empty(); ++i) {
+      clear(true);
+      for (const char c : std::string("5468426842674436426")) E(nativeProcessKey, c, 0);
+      E(nativeT9FlushRimeInput);
+      for (int w = 0; w < 5000 && E(nativeT9RefinementState) == 1; ++w) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+      clear(true);
     }
     const auto hotel = after("请把酒店的", "地址\n时候\n\xF0\xA0\xAE\xB7", now), book = after("这本书的", "地址\n作者\n名字", now);
     const auto alone = after("酒店的", "地址", now), same = after("请把酒店的", "地址", now);
