@@ -33,6 +33,11 @@ class BaseAssociationModel private constructor(
     internal fun hasTwoCharacterContext(word: String): Boolean =
         word.length == 2 && contexts.binarySearch(word) >= 0
 
+    /** 每个单字候选报一次（同一个字会报很多次）。 */
+    internal fun forEachSingleCharacter(visit: (Char) -> Unit) {
+        for (index in 0 until textStart.size - 1) if (textStart[index + 1] - textStart[index] == 1) visit(text[textStart[index]])
+    }
+
     private fun candidate(index: Int): AssociationCandidate =
         AssociationCandidate(String(text, textStart[index], textStart[index + 1] - textStart[index]), scores[index])
 

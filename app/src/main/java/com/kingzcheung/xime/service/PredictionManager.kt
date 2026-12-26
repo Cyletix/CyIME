@@ -24,6 +24,8 @@ class PredictionManager(
         { com.kingzcheung.xime.settings.InputLanguage.ENGLISH },
     /** 「繁体输出」开着时的简繁转换，关着为 null；见 [ScriptBridge]。 */
     private val traditionalBridge: () -> ScriptBridge? = { null },
+    /** 整句模型看着前面一整句话给联想排序；没有时照联想表的顺序。 */
+    private val sentenceScorer: com.kingzcheung.xime.association.ContinuationScorer? = null,
 ) {
     /**
      * 联想表和个人学习都是简体。繁体输出时上文先转简体去查、去学，查出的联想词再转繁体显示，
@@ -72,11 +74,11 @@ class PredictionManager(
                 val afterWholeWord = text == wholeWordContext
                 val chained = text == chainedContext
                 val bridge = traditionalBridge()
-                val assoc = if (bridge == null) AssociationManager.predict(text, MAX_ASSOCIATION_COUNT, afterWholeWord)
+                val assoc = if (bridge == null) AssociationManager.predict(text, MAX_ASSOCIATION_COUNT, afterWholeWord, sentenceScorer)
                     .takeIf { !chained || continuesAssociationChain(it) }.orEmpty().map { it.text }
                 else withContext(Dispatchers.Default) {
                     bridge.traditionalWords(AssociationManager.predict(bridge.toSimplified(text), MAX_ASSOCIATION_COUNT,
-                        afterWholeWord).takeIf { !chained || continuesAssociationChain(it) }.orEmpty().map { it.text })
+                        afterWholeWord, sentenceScorer).takeIf { !chained || continuesAssociationChain(it) }.orEmpty().map { it.text })
                 }
                 if (quickSuffixes.isEmpty()) assoc
                 else (quickSuffixes + assoc).distinct().take(MAX_ASSOCIATION_COUNT)

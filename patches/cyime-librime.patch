@@ -709,10 +709,10 @@ index a575178..4aa052a 100644
 +// CyIME: a mixed word's syllable typed whole is typed in full, so it costs nothing, unlike an initial (b for 不).
 +void Syllabifier::MarkWholeMixed(const string& input, SyllableGraph* graph) const {
 +  graph->cyime_mixed_starts.clear();
-+  const bool digits = !input.empty() && input[0] >= '2' && input[0] <= '9';
 +  for (auto& from : graph->edges)
 +    for (auto& to : from.second) {
 +      if (!IsWholeMixedSpan(input, from.first, to.first)) continue;
++      const bool digits = input[from.first] >= '2' && input[from.first] <= '9';  // also behind a reading chosen on the rail
 +      for (auto& s : to.second)
 +        if (s.second.type == kAbbreviation && !s.second.is_correction) {
 +          s.second.credibility = 0;

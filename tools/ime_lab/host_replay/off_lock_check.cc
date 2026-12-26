@@ -20,7 +20,7 @@
 #include <vector>
 
 namespace {
-struct Object { std::string text; std::u16string wide; std::vector<Object*> items; };
+struct Object { std::string text; std::u16string wide; std::vector<Object*> items; std::vector<float> numbers; };
 thread_local std::deque<Object> objects;  // live until the thread's next Fresh()
 Object* New() { objects.emplace_back(); return &objects.back(); }
 template <class T> T As(Object* o) { return reinterpret_cast<T>(o); }
@@ -71,6 +71,8 @@ const JNINativeInterface_* Table() {
     t->NewObjectArray = [](JNIEnv*, jsize n, jclass, jobject first) { auto* o = New(); o->items.assign(n, Of(first)); return As<jobjectArray>(o); };
     t->GetObjectArrayElement = [](JNIEnv*, jobjectArray a, jsize i) { return As<jobject>(Of(a)->items.at(i)); };
     t->SetObjectArrayElement = [](JNIEnv*, jobjectArray a, jsize i, jobject o) { Of(a)->items.at(i) = Of(o); };
+    t->NewFloatArray = [](JNIEnv*, jsize n) { auto* o = New(); o->numbers.assign(n, 0); return As<jfloatArray>(o); };
+    t->SetFloatArrayRegion = [](JNIEnv*, jfloatArray a, jsize from, jsize n, const jfloat* v) { std::copy(v, v + n, Of(a)->numbers.begin() + from); };
     return t;
   }();
   return table;
@@ -109,6 +111,8 @@ void CALL(nativeKeyWaiting)(JNIEnv*, jobject, jboolean);
 void CALL(nativeListWaiting)(JNIEnv*, jobject);
 void CALL(nativeNoteTypedText)(JNIEnv*, jobject, jstring);
 void CALL(nativeNoteOtherField)(JNIEnv*, jobject, jboolean);
+jint CALL(nativeKeysQueued)(JNIEnv*, jobject);
+jfloatArray CALL(nativeScoreContinuations)(JNIEnv*, jobject, jstring, jstring, jint, jint);
 void CALL(nativeRestSecondModel)(JNIEnv*, jobject);
 void CALL(nativeReleaseT9ModelPages)(JNIEnv*, jobject);
 jstring CALL(nativeOpenccConvert)(JNIEnv*, jobject, jstring, jstring);
@@ -137,7 +141,7 @@ int main(int argc, char** argv) {
   if (!E(nativeCreateSession)) { std::fprintf(stderr, "no session\n"); return 2; }
   std::mutex engine;
   std::atomic<bool> stop{false};
-  std::atomic<long> keys{0}, pauses{0}, picks{0}, settings{0}, edits{0}, memory{0}, reopened{0};
+  std::atomic<long> keys{0}, pauses{0}, picks{0}, settings{0}, edits{0}, memory{0}, reopened{0}, asked{0}, answered{0};
   using Random = std::mt19937;
   const auto pick = [](Random& r, int n) { return static_cast<int>(r() % n); };
   const auto nap = [&](Random& r, int most) { std::this_thread::sleep_for(std::chrono::microseconds(1 + pick(r, most))); };
@@ -230,11 +234,54 @@ int main(int argc, char** argv) {
       nap(r, 400000);
     }
   });
+  // The suggestions after a commit (SentenceContinuations.kt): the sentence model asked beside everything else.
+  std::string characters;
+  for (const char* c : {"的", "名", "地", "时", "人", "酒", "菜", "电", "了", "吗", "\xF0\xA0\xAE\xB7"}) characters += std::string(characters.empty() ? "" : "\n") + c;
+  std::thread suggesting([&] {
+    Random r(seed + 4);
+    while (!stop) {
+      Fresh();
+      const jint now = E(nativeKeysQueued);
+      const char* left = before[pick(r, 9)];
+      ++asked;
+      if (E(nativeScoreContinuations, S(left), S(characters), now, 1 + pick(r, 400)) &&
+          E(nativeScoreContinuations, S(left), S("名字\n地址\n时候\n老板"), now, 1 + pick(r, 400))) ++answered;
+      nap(r, 60000);
+    }
+  });
   std::this_thread::sleep_for(std::chrono::seconds(seconds));
   stop = true;
-  typing.join(); ui.join(); editor.join(); trimming.join();
+  typing.join(); ui.join(); editor.join(); trimming.join(); suggesting.join();
+  // Nobody types now: it has to answer, and to read all of what stands before, not the last characters only.
+  int wrong = 0;
+  {
+    Fresh();
+    // Nine keys: the letter schemes of this program do not come to the sentence model (2026-12-26, seen by tracing; why is open).
+    E(nativeSwitchSchema, S("t9_pinyin"));
+    const auto after = [&](const char* left, const char* texts, jint keys_then) {
+      auto* row = Of(E(nativeScoreContinuations, S(left), S(texts), keys_then, 0));
+      return row ? row->numbers : std::vector<float>();
+    };
+    const jint now = E(nativeKeysQueued);
+    // The engine may have been opened again a moment ago; the model is read in the background when a sentence first needs it.
+    // Few rounds: every error Lua jumps out of leaves something on the thread checker's own stack, which some hundred fill.
+    for (int i = 0; i < 10 && after("请把酒店的", "地址", now).empty(); ++i) {
+      clear(true);
+      for (const char c : std::string("5468426842674436426")) E(nativeProcessKey, c, 0);
+      E(nativeT9FlushRimeInput);
+      for (int w = 0; w < 5000 && E(nativeT9RefinementState) == 1; ++w) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+      clear(true);
+    }
+    const auto hotel = after("请把酒店的", "地址\n时候\n\xF0\xA0\xAE\xB7", now), book = after("这本书的", "地址\n作者\n名字", now);
+    const auto alone = after("酒店的", "地址", now), same = after("请把酒店的", "地址", now);
+    const bool good = hotel.size() == 3 && hotel[0] > hotel[1] && hotel[2] != hotel[2] && book.size() == 3 && book[1] > book[0] &&
+                      alone.size() == 1 && same.size() == 1 && same[0] == hotel[0] && alone[0] != same[0];
+    const bool late = after("请把酒店的", "地址", now - 1).empty();
+    if (!good || !late) { std::printf(hotel.empty() ? "联想一直没答上来\n" : "联想的分不对\n"); wrong = 4; }
+    if (hotel.size() == 3 && book.size() == 3) std::printf("联想：酒店的 地址 %.2f 时候 %.2f，书的 地址 %.2f 作者 %.2f\n", hotel[0], hotel[1], book[0], book[1]);
+  }
   E(nativeDestroy);
-  std::printf("按键 %ld，整理 %ld，选词 %ld，关开引擎 %ld；不拿锁的：设置 %ld，输入框 %ld，内存 %ld\n", keys.load(), pauses.load(), picks.load(),
-              reopened.load(), settings.load(), edits.load(), memory.load());
-  return 0;
+  std::printf("按键 %ld，整理 %ld，选词 %ld，关开引擎 %ld；不拿锁的：设置 %ld，输入框 %ld，内存 %ld，联想 %ld（答上 %ld）\n", keys.load(), pauses.load(), picks.load(),
+              reopened.load(), settings.load(), edits.load(), memory.load(), asked.load(), answered.load());
+  return wrong;
 }
