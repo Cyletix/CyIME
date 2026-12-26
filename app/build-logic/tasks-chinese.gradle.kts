@@ -1182,7 +1182,7 @@ val prepareChineseDictionaries by tasks.registering {
             "  touch_joint_weight: 3.0\n" +
             "  touch_joint_slip: 4.0\n" +
             "  touch_joint_margin: 5.7\n" +
-            "  touch_joint_read_margin: 16.0\n" +
+            "  touch_joint_read_margin: 20.0\n" +
             // translator/cyime_pause_edit_cost: the better the letters read without it, the less it is believed.
             "  pause_edit_reads: -15.0\n" +
             "  pause_edit_doubt: 2.0\n" +
