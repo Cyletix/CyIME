@@ -122,6 +122,9 @@ val prepareChineseDictionaries by tasks.registering {
     // cn_en 没有的混合词（AI漫剧、PPT、PDF），2026-11-13。
     val extraMixedWords = file("data/cyime_mixed_words.tsv")
     inputs.file(extraMixedWords)
+    // 大小写混写的单位（mL、kW，2026-12-26）：只给 26 键、双拼查英文的 melt_eng。
+    val casedUnits = file("data/cyime_units.txt")
+    inputs.file(casedUnits)
     // english.txt 没有的日常词（#774）。
     val everydayEnglish = file("src/main/assets/english_completion_words.txt")
     inputs.file(everydayEnglish)
@@ -869,6 +872,24 @@ val prepareChineseDictionaries by tasks.registering {
             listOf("en_ext", "en").flatMap { File(root, "en_dicts/$it.dict.yaml").readLines() },
             file("src/main/assets/english_contractions.txt").readLines(),
             extraMixed.map { it[0] }.filter { w -> w.all { it in 'A'..'Z' || it in 'a'..'z' } }, everydayWords))
+
+        // Units written in mixed capitals (data/cyime_units.txt): a table of their own that only melt_eng imports, so that
+        // the nine-key and 14-key tables and the English words scheme above do not get them.
+        run {
+            val units = casedUnits.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+            check(units.size > 30 && units.all { u -> u.all { it in 'A'..'Z' || it in 'a'..'z' } && u.any { it in 'A'..'Z' } }) {
+                "Bad row in data/cyime_units.txt"
+            }
+            val known = listOf("en_ext", "en").flatMap { File(root, "en_dicts/$it.dict.yaml").readLines() }
+                .map { it.substringBefore('\t') }.toSet()
+            File(root, "en_dicts/cyime_units.dict.yaml").writeText(
+                "---\nname: cyime_units\nversion: \"1\"\nsort: original\n...\n" +
+                units.filter { it !in known }.joinToString("\n", postfix = "\n") { "$it\t$it" })
+            val melt = File(root, "melt_eng.dict.yaml")
+            val lastImport = Regex("(?m)^  - en_dicts/en\\b.*$")
+            check(lastImport.findAll(melt.readText()).count() == 1) { "Upstream melt_eng imports changed" }
+            melt.writeText(melt.readText().replace(lastImport) { it.value + "\n  - en_dicts/cyime_units" })
+        }
 
         // Same engine, dictionary and options as Chinese26; only the keyboard arrangement differs.
         // A sentence-final particle (吧, 呗, 呢…, app/data/sentence_final_particles.txt) is penalised as the first
