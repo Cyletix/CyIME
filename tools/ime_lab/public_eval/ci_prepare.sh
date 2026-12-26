@@ -15,7 +15,7 @@ libs=$(python3 -c "import json; print(':'.join(json.load(open('$work/paths.json'
 LC_ALL=C.UTF-8 LD_LIBRARY_PATH="$libs" java -Dfile.encoding=UTF-8 -cp "$work/classes" SeedReplay "${libs%%:*}" "$work/tpl4" deploy > "$work/deploy4.log" 2>&1 || { tail -30 "$work/deploy4.log"; exit 1; }
 pip install -q --break-system-packages pypinyin
 mkdir -p "$work/sdist"
-curl -fsSL -o "$work/sdist/convlab-3.0.1.tar.gz" https://files.pythonhosted.org/packages/source/c/convlab/convlab-3.0.1.tar.gz
+curl -fsSL --retry 5 -o "$work/sdist/convlab-3.0.1.tar.gz" https://files.pythonhosted.org/packages/source/c/convlab/convlab-3.0.1.tar.gz
 python3 "$java/public_eval/build_set.py" "$work"/sdist/convlab-*.tar.gz "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_context_set.py" "$work"/sdist/convlab-*.tar.gz "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 mkdir -p "$work/dialogs"
@@ -23,11 +23,12 @@ for name in KdConv CrossWOZ; do [ -d "$work/dialogs/$name" ] || git clone -q --d
 python3 "$java/public_eval/build_dialog_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_shorthand_set.py" "$work/eval/dialog-cases.tsv" "$work/chinese/build/generated/chinese-assets/rime_ice/cn_dicts/base.dict.yaml" "$work/eval/shorthand-cases.tsv"
 python3 "$java/public_eval/build_pronoun_set.py" "$work/dialogs" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
-curl -fsSL -o "$work/sdist/snownlp-0.12.3.tar.gz" https://files.pythonhosted.org/packages/source/s/snownlp/snownlp-0.12.3.tar.gz
+curl -fsSL --retry 5 -o "$work/sdist/snownlp-0.12.3.tar.gz" https://files.pythonhosted.org/packages/source/s/snownlp/snownlp-0.12.3.tar.gz
 python3 "$java/public_eval/build_stream_set.py" "$work/dialogs" "$work/sdist/snownlp-0.12.3.tar.gz" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_formal_set.py" "$work/formal-text" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"; rm -rf "$work/formal-text"
 [ -d "$work/CPED" ] || git clone -q --depth 1 https://github.com/scutcyr/CPED "$work/CPED"
 python3 "$java/public_eval/build_spoken_set.py" "$work/CPED" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"; rm -rf "$work/CPED"
+python3 -I "$java/public_eval/build_misread_set.py" "$tools/app/data/cyime_misread.tsv" "$work/eval/misread-cases.tsv" "$work/eval/cases.tsv" "$work/eval/spoken-cases.tsv"
 python3 "$java/public_eval/build_nova_set.py" "$work/nova" "$work/eval"; rm -rf "$work/nova"
 cd "$work"
 engine=$(python3 -c "import json,os; print(os.path.relpath(json.load(open('paths.json'))['engine']))")
