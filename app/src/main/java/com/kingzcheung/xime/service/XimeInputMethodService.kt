@@ -6290,8 +6290,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         digitSeparatorGuess.selectionChanged(newSelStart, newSelEnd)
         // 先对上回执，下面再问光标前文字时才知道记住的那份还算不算数。
-        (currentInputConnection as? TrackedInputConnection)?.memory
-            ?.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        (currentInputConnection as? TrackedInputConnection)?.let {
+            it.memory.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+            it.keepsNoText.selectionReported(newSelStart, newSelEnd)
+        }
         keyRouter.selectedEnglishCompletion.onSelection(newSelStart, newSelEnd) {
             if (isSecretEditor() || com.kingzcheung.xime.settings.IncognitoState.active) null
             else SelectedEnglishCompletion.caret(currentInputConnection)
