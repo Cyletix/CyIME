@@ -11,7 +11,8 @@ the case is the word, its context the text before the cursor, U+001C, and the te
 --start: the first word of the sentence, with nothing before it.
 --wrong: only the words the engine got wrong when the whole sentence was typed (run.sh outputs of SCHEMA over the same cases):
 each run of wrong characters, widened to whole words; the text around it is right. What stood there wrong follows after another
-U+001C: the user has just deleted it.
+U+001C: the user has just deleted it. --tail: the user went back from the end of the sentence instead, deleted everything down to
+the first wrong word, and types all of it again.
 """
 import argparse
 import hashlib
@@ -37,6 +38,7 @@ def main():
     p.add_argument("--gap", action="store_true")
     p.add_argument("--start", action="store_true")
     p.add_argument("--schema")
+    p.add_argument("--tail", action="store_true")
     p.add_argument("--wrong", nargs="+")
     a = p.parse_args()
     rows = [line.rstrip("\n").split("\t") for line in open(a.cases, encoding="utf-8")][1:]
@@ -75,11 +77,13 @@ def main():
                 if not fit:
                     continue
                 chosen.append(words[fit[int(hashlib.sha256(text.encode()).hexdigest(), 16) % len(fit)]])
+            if a.tail:
+                chosen = [(chosen[0][0], len(text))]
             for i, j in chosen:
                 after = text[j:]
                 if a.gap:
                     after = text[next(w[1] for w in words if w[0] == j):]
-                if not after or j - i > 8:
+                if not (after or a.tail) or j - i > (16 if a.tail else 8):
                     continue
                 if a.wrong:
                     after += "\x1c" + got[i:j]
