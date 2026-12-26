@@ -256,6 +256,7 @@ int main(int argc, char** argv) {
   std::this_thread::sleep_for(std::chrono::seconds(seconds));
   stop = true;
   typing.join(); ui.join(); editor.join(); trimming.join(); suggesting.join();
+  std::fprintf(stderr, "DBG final\n");
   // Nobody types now: it has to answer, and to read all of what stands before, not the last characters only.
   int wrong = 0;
   {
@@ -267,7 +268,7 @@ int main(int argc, char** argv) {
     };
     const jint now = E(nativeKeysQueued);
     // The engine may have been opened again a moment ago; the model is read in the background when a sentence first needs it.
-    for (int i = 0; i < 300 && after("请把酒店的", "地址", now).empty(); ++i) {
+    for (int i = 0; i < 6 && after("请把酒店的", "地址", now).empty(); ++i) {
       clear(false);
       for (const char c : std::string("jintiantianqihenhao")) E(nativeProcessKey, c, 0);
       const std::string typed = Of(E(nativeGetInput)) ? Of(E(nativeGetInput))->text : "-";

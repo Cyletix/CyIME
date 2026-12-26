@@ -2763,6 +2763,7 @@ constexpr size_t kMostPauseKeys = 240;
 
 bool RefineOmission(rime::Context* context) {
   omission_gave_way = false;
+  std::fprintf(stderr, "DBG refine in\n");
   // After a pick in letters the rest of the input has its sentences made and weighed like an input of its own
   // (behind the words picked, text_before.h). The look-ups of slips stay with an input nothing was picked from.
   const size_t rest = context ? RestStart(context->composition()) : kNoRest;
@@ -2774,9 +2775,9 @@ bool RefineOmission(rime::Context* context) {
        (context->input().size() < 6 || context->input().size() > 32 ||
         context->input().find_first_not_of("23456789") != std::string::npos)) ||
       context->caret_pos() != context->input().size() ||
-      context->composition().back().selected_index != 0) return false;
+      context->composition().back().selected_index != 0) return (std::fprintf(stderr, "DBG refine out 1 in=%s\n", context ? context->input().c_str() : "-"), false);
   const auto original = context->composition().back();
-  if (!original.menu || original.menu->Prepare(2) < 2) return false;
+  if (!original.menu || original.menu->Prepare(2) < 2) return (std::fprintf(stderr, "DBG refine out 2 in=%s\n", context ? context->input().c_str() : "-"), false);
   an<Candidate> digit_edit;
   const bool numeric = context->input().front() >= '2' && context->input().front() <= '9';
   const auto registered = spelling_policies.find(context);
@@ -2786,8 +2787,8 @@ bool RefineOmission(rime::Context* context) {
   if (!numeric && !sentences &&
       (registered == spelling_policies.end() || !registered->second->PauseLookup(context->input().size()) ||
        BeyondLetters(context->input())))
-    return false;
-  if (context->composition().size() > 1 && !sentences) return false;
+    return (std::fprintf(stderr, "DBG refine out 3 in=%s\n", context ? context->input().c_str() : "-"), false);
+  if (context->composition().size() > 1 && !sentences) return (std::fprintf(stderr, "DBG refine out 4 in=%s\n", context ? context->input().c_str() : "-"), false);
   if (!numeric && registered != spelling_policies.end()) registered->second->NoteSeen(original.menu.get());
   const auto policy = numeric ? registered : spelling_policies.end();
   if (policy != spelling_policies.end()) {
@@ -2807,7 +2808,7 @@ bool RefineOmission(rime::Context* context) {
       if (!present) break;
       if (present->text() == digit_edit->text()) digit_edit.reset();
     }
-    if (!digit_edit && !policy->second->HasOmission()) return false;
+    if (!digit_edit && !policy->second->HasOmission()) return (std::fprintf(stderr, "DBG refine out 5 in=%s\n", context ? context->input().c_str() : "-"), false);
   }
   struct Scope {
     Scope(rime::Context* ctx, an<Candidate> digit_edit, bool sentences) : sentences(sentences) {
@@ -2825,14 +2826,14 @@ bool RefineOmission(rime::Context* context) {
     context->composition().back() = original;
     if (registered != spelling_policies.end()) registered->second->SetPiecesInMenu(listed);
   };
-  if (!context->RefreshNonConfirmedComposition() || context->composition().empty()) return false;
+  if (!context->RefreshNonConfirmedComposition() || context->composition().empty()) return (std::fprintf(stderr, "DBG refine out 6 in=%s\n", context ? context->input().c_str() : "-"), false);
   auto menu = context->composition().back().menu;
-  if (!menu) return false;
+  if (!menu) return (std::fprintf(stderr, "DBG refine out 7 in=%s\n", context ? context->input().c_str() : "-"), false);
   menu->Prepare(5);
   if (sentences && rime::T9RefinementGaveWay()) {
     omission_gave_way = true;
     put_back();
-    return false;
+    return (std::fprintf(stderr, "DBG refine out 8 in=%s\n", context ? context->input().c_str() : "-"), false);
   }
   // Late filters (e.g. simplified/traditional conversion) run after CandidatePolicy.
   // Keep the menu the user saw if the refresh failed to add anything or displaced a protected choice.

@@ -892,6 +892,7 @@ bool SecondHasToStop() { return refining && (KeyWaits() || (awaited ? search_ope
 SentenceScorer* SearchScorer(const std::string& model) {
   if (model.empty() || !T9UsesKvScorer(model)) return nullptr;
   const auto resolved = ModelPathCache().Resolve(model);
+  std::fprintf(stderr, "DBG search scorer %s -> %s failed=%s\n", model.c_str(), resolved.string().c_str(), SharedScorer().failed_path.string().c_str());
   if (resolved.empty() || resolved.stem().string() != "t9_rerank") return nullptr;
   auto* s = SharedScorer().Ensure(resolved, T9NgramModel::Generation());
   return s && s->kv && s->own ? s : nullptr;
@@ -900,6 +901,7 @@ SentenceScorer* SearchScorer(const std::string& model) {
 
 bool T9ScoreSentencesSync(const std::string& model, const std::string& left_context,
                           const std::vector<std::string>& texts, std::vector<double>* scores, int min_characters) {
+  std::fprintf(stderr, "DBG sync texts=%zu refining=%d keywaits=%d\n", texts.size(), refining, KeyWaits());
   if (model.empty() || texts.size() < 2 || !scores || !T9UsesKvScorer(model)) return false;
   if (refining && KeyWaits()) return false;  // a key waits: this candidate list is gone in a moment
   try {
@@ -1227,6 +1229,7 @@ bool T9SecondScores(const std::string& model, const std::string& left_context, c
 bool T9BeginSentenceSearch(const std::string& model, size_t keys, bool further) {
   // One more search in the same pause has what is left of its time, and no commit waits for it.
   if (further && search_open) return T9SearchMayAdd() && (search_reached_end = true);
+  std::fprintf(stderr, "DBG begin refining=%d keywaits=%d awaited=%d ms=%f keys=%zu\n", refining, KeyWaits(), awaited, ms_per_key, keys);
   if (!refining || KeyWaits() || (kTimed && awaited && ms_per_key * static_cast<double>(keys) > kCommitMs)) return false;
   try {
     std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);

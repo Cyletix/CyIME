@@ -21,7 +21,7 @@ jobs:
           sed -i 's/for seed in 1 2; do/for seed in 2; do/; s#setarch -R "$work/off_lock_check"#gdb -batch -ex "handle SIGSEGV stop nopass" -ex run -ex "bt 40" -ex "thread" --args "$work/off_lock_check"#; s/120 \* times/40 * times/' tools/ime_lab/host_replay/memory_check.sh
           grep -n 'gdb\|for seed' tools/ime_lab/host_replay/memory_check.sh
           lscpu | grep 'Model name'
-          for n in 1 2; do
+          for n in 1 2 3 4; do
             echo "== 第 $n 遍"; bash tools/ime_lab/host_replay/memory_check.sh thread "$w" > /dev/null 2>&1 || true
-            grep -aE 'loop |^#|SIGSEGV|联想|destroy|按键|Thread Sanit|ERROR' "$w/memory-thread-2.log" | grep -av octagram | cut -c1-400 | head -80
+            sed -n "/DBG final/,\$p" "$w/memory-thread-2.log" | grep -aE "DBG|loop|联想|按键" | cut -c1-300 | head -60
           done
