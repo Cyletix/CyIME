@@ -705,12 +705,14 @@ class RimeEngine {
         }
     }
 
-    fun processKeyAndGetResult(keycode: Int, mask: Int): RimeProcessResult {
+    /** [ownField]：打在键盘自己的输入框里（剪贴板搜索等），应用那边光标前后是什么、刚删过什么都不相干。 */
+    fun processKeyAndGetResult(keycode: Int, mask: Int, ownField: Boolean = false): RimeProcessResult {
         if (!isInitialized) return RimeProcessResult(false, "", "", "", emptyArray(), false, false, false)
         return tryMutating(RimeProcessResult(false, "", "", "", emptyArray(), false, false, false)) {
             if (!nativeHasSession() && !createSession())
                 return@tryMutating RimeProcessResult(false, "", "", "", emptyArray(), false, false, false)
             enforceAsciiWidth()
+            if (ownField && nativeGetInput().isNullOrEmpty()) setLeftContext(null)
             withDisplayPreedit(nativeProcessKeyAndGetResult(keycode, mask))
         }
     }

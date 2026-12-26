@@ -91,6 +91,11 @@ internal object ClipboardSalvage {
         return aside
     }
 
+    /** 用户清空历史：[file] 旁边留着的坏库里还有原文，一起删。 */
+    fun forgetAsides(file: File) {
+        file.parentFile?.listFiles().orEmpty().forEach { if (it.name.startsWith("${file.name}.damaged-")) it.delete() }
+    }
+
     private fun removeOldAsides(file: File, now: Long) {
         val prefix = "${file.name}.damaged-"
         file.parentFile?.listFiles().orEmpty().forEach {

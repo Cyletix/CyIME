@@ -5910,11 +5910,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             if (detachedComposition == null) attribute?.initialSelStart ?: -1 else -1,
             if (detachedComposition == null) attribute?.initialSelEnd ?: -1 else -1,
             enabled = !editorSecret && !TerminalEditor.active)
-        (startConnection as? TrackedInputConnection)?.removed?.let {
-            // 有的宿主每改一次字就重启一次输入：同一个框接着算。
+        (startConnection as? TrackedInputConnection)?.let { connection ->
+            val removed = connection.removed
+            // 有的宿主每改一次字就重启一次输入：同一个框接着算。重启时系统给的是新连接，记着的从旧的那个搬过来。
+            connection.removedBefore?.let { before -> if (sameField) removed.continueFrom(before) }
+            connection.removedBefore = null
             if (restarting && !editorSecret && !TerminalEditor.active)
-                it.selected(attribute?.initialSelStart != attribute?.initialSelEnd, attribute?.initialSelStart ?: -1)
-            else it.started(enabled = !editorSecret && !TerminalEditor.active)
+                removed.selected(attribute?.initialSelStart != attribute?.initialSelEnd, attribute?.initialSelStart ?: -1)
+            else removed.started(enabled = !editorSecret && !TerminalEditor.active)
         }
         voicePillResumePending = pillResumeOnStart && voicePillResumeEnabled() &&
             voicePillResume.appliesTo(attribute?.packageName) && voicePillResumeFieldAllowed()
@@ -6260,7 +6263,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     PreviousMessage.committed(currentInputEditorInfo?.packageName, text, isSecretEditor(), connection = base)
                 },
                 onErased = PreviousMessage::clear,
-            ).also { trackedConnection = it }
+            ).also {
+                it.removedBefore = trackedConnection?.removed
+                trackedConnection = it
+            }
         }
     }
 
@@ -7660,11 +7666,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      * 调用方已排除密码框和正在组词的情况。光标后面紧跟着汉字时一起带上（[CursorText]）：回头改中间的词，后面的字也说得出是哪个。
      */
     internal fun sentenceContextBefore(): String? {
+        // 键盘自己的输入框（剪贴板搜索等）：应用那边光标前后是什么、删过什么都不相干。
+        if (uiState.value.inputTarget.isInternal) return null
         val connection = currentInputConnection
         val read = runCatching { connection?.getTextBeforeCursor(SENTENCE_CONTEXT_CHARS, 0) }.getOrNull() ?: return null
-        // 键盘自己的输入框（剪贴板搜索等）：应用那边光标后面是什么、删过什么都不相干。
-        if (uiState.value.inputTarget.isInternal) return PreviousMessage.before(read, currentInputEditorInfo?.packageName, isSecretEditor(),
-            connection = (connection as? TrackedInputConnection)?.base ?: connection)
         val after = runCatching {
             if (connection is TrackedInputConnection) connection.textAfterForSentence()
             else connection?.getTextAfterCursor(CursorText.AFTER_CHARS, 0)

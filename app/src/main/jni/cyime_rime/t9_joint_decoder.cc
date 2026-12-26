@@ -525,7 +525,8 @@ constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kS
 #endif
 
 // How the keys from `at` to `to` spell `code`: 0 not at all, 1 in full, 2 every syllable by its initial, 3 in full but for
-// the last syllable, its initial alone. A word half in full, half initials, is not how people type.
+// the last syllable, its initial alone. A word half in full, half initials, is not how people type. 这儿 typed zher is in full
+// on nine keys (1742 spoken sentences with such words, 25 righted, 9 lost); on 26 keys that lost 7 and righted 1.
 int HowTyped(const SyllableGraph& graph, const Code& code, size_t at, size_t to) {
   const std::function<bool(size_t, size_t, int)> reads = [&](size_t depth, size_t from, int how) {
     if (depth == code.size()) return from == to;
@@ -536,7 +537,7 @@ int HowTyped(const SyllableGraph& graph, const Code& code, size_t at, size_t to)
       if (end.first > to) break;
       const auto spelling = end.second.find(code[depth]);
       if (spelling == end.second.end() || spelling->second.is_correction || spelling->second.type > kAbbreviation ||
-          (spelling->second.type == kAbbreviation) != initial) continue;
+          (spelling->second.type == kAbbreviation && !spelling->second.cyime_typed_in_full) != initial) continue;
       if (reads(depth + 1, end.first, how)) return true;
     }
     return false;
@@ -3285,9 +3286,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     // readings. Cache this with the path so an idle refresh has the same set.
     const size_t min_kv_syl = static_cast<size_t>(std::max(4, o.t9_sentence_min_syllables_));
     const bool spelt_out = line->matched_length + 1e-9 >= total;
+    // Counted in characters: 哪儿 typed nar is one syllable (cyime_erhua.tsv), and 你在哪儿 a sentence like 你在哪里.
+    const size_t said = std::max<size_t>(line->code.size(), cyime::SafeDistance(line->text.begin(), line->text.end()));
     const bool eligible = kv && o.t9_joint_ && !displaced_line && !learned_whole.count(total) &&
         total == input.size() && pause_scores && !line->unsupported_slip &&
-        line->code.size() >= min_kv_syl && line->code.size() <= T9MostCharacters() &&
+        said >= min_kv_syl && said <= T9MostCharacters() &&
         (line->code.size() >= 5 || components.size() >= 2) &&
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {
           return (!evidence && part->entry->commit_count > 0) || part->entry->IsPredictiveMatch();
