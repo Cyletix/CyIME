@@ -1,7 +1,7 @@
 {
- "cases": "spoken-cases.tsv",
+ "cases": "cases.tsv",
  "half": "final",
- "every": 6,
+ "every": 2,
  "shards": 6,
  "list": 20,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
