@@ -25,10 +25,15 @@ class TrackedInputConnectionTest {
         val text = StringBuilder(initial)
         var caret = initial.length
         var reads = 0
+        var readsAfter = 0
         val ic: InputConnection = mock {
             on { getTextBeforeCursor(any(), any()) } doAnswer {
                 reads++
                 text.substring(0, caret).takeLast(it.getArgument<Int>(0))
+            }
+            on { getTextAfterCursor(any(), any()) } doAnswer {
+                readsAfter++
+                text.substring(caret).take(it.getArgument<Int>(0))
             }
             on { commitText(any(), any()) } doAnswer {
                 val inserted = it.getArgument<CharSequence>(0).toString()
@@ -116,6 +121,41 @@ class TrackedInputConnectionTest {
         typeWord(ic, host, "你好世界")
         ic.setSelection(2, 2)
         assertEquals("你好", ic.getTextBeforeCursor(16, 0).toString())
+    }
+
+    /** 回头改中间的词：后面的字问一次就够，自己上屏不改它；点了别处、退格以后重新问。 */
+    @Test fun `the text after the cursor is asked for once and kept while committing`() {
+        val host = Host("我们下午去参观吃饭")
+        host.caret = 7
+        val ic = tracked(host)
+        fun after(): String? { ic.getTextBeforeCursor(16, 0); return ic.textAfterForSentence() }
+        assertEquals("吃饭", after())
+        assertEquals("吃饭", after())
+        assertEquals(1, host.readsAfter)
+        ic.commitText("一家", 1)
+        ic.memory.selectionReported(host.caret, host.caret, -1, -1)
+        assertEquals("吃饭", after())
+        assertEquals(1, host.readsAfter)
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+        assertEquals("吃饭", after())
+        assertEquals("退格以后重新问", 2, host.readsAfter)
+        ic.memory.selectionReported(host.caret, host.caret, -1, -1)
+        host.caret = 5
+        ic.memory.selectionReported(5, 5, -1, -1)
+        assertEquals("参观一吃饭", after())
+        host.caret = host.text.length
+        ic.memory.selectionReported(host.caret, host.caret, -1, -1)
+        assertEquals("", after())
+    }
+
+    @Test fun `a slow editor is not asked a second time`() {
+        val ic = mock<InputConnection> {
+            on { getTextBeforeCursor(any(), any()) } doAnswer { Thread.sleep(60); "我们" }
+            on { getTextAfterCursor(any(), any()) } doReturn "吃饭"
+        }
+        val tracked = TrackedInputConnection(ic).also { it.memory.started(2, 2, enabled = true) }
+        tracked.getTextBeforeCursor(16, 0)
+        assertEquals(null, tracked.textAfterForSentence())
     }
 
     @Test fun `styled reads always go to the editor`() {

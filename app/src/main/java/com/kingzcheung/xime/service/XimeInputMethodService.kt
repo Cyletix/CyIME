@@ -124,6 +124,7 @@ import com.kingzcheung.xime.plugin.core.api.ToolResult
 import com.kingzcheung.xime.plugin.core.lua.PluginEvent
 import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.speech.RecognitionState
+import com.kingzcheung.xime.rime.CursorText
 import com.kingzcheung.xime.rime.RimeConfigHelper
 import com.kingzcheung.xime.rime.RimeEngine
 import com.kingzcheung.xime.rime.T9InputController
@@ -5909,6 +5910,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             if (detachedComposition == null) attribute?.initialSelStart ?: -1 else -1,
             if (detachedComposition == null) attribute?.initialSelEnd ?: -1 else -1,
             enabled = !editorSecret && !TerminalEditor.active)
+        (startConnection as? TrackedInputConnection)?.removed?.let {
+            // 有的宿主每改一次字就重启一次输入：同一个框接着算。
+            if (restarting && !editorSecret && !TerminalEditor.active)
+                it.selected(attribute?.initialSelStart != attribute?.initialSelEnd, attribute?.initialSelStart ?: -1)
+            else it.started(enabled = !editorSecret && !TerminalEditor.active)
+        }
         voicePillResumePending = pillResumeOnStart && voicePillResumeEnabled() &&
             voicePillResume.appliesTo(attribute?.packageName) && voicePillResumeFieldAllowed()
         lastClearedText = ""
@@ -6294,6 +6301,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         (currentInputConnection as? TrackedInputConnection)?.let {
             it.memory.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
             it.keepsNoText.selectionReported(newSelStart, newSelEnd)
+            it.removed.selected(newSelStart != newSelEnd, newSelStart)
         }
         keyRouter.selectedEnglishCompletion.onSelection(newSelStart, newSelEnd) {
             if (isSecretEditor() || com.kingzcheung.xime.settings.IncognitoState.active) null
@@ -7649,13 +7657,23 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /**
      * 整句的前文：光标前 [SENTENCE_CONTEXT_CHARS] 个字；输入框空着时是这个键盘刚在同一个应用里上屏的字（[PreviousMessage]，发完一条接着打）。
-     * 调用方已排除密码框和正在组词的情况。
+     * 调用方已排除密码框和正在组词的情况。光标后面紧跟着汉字时一起带上（[CursorText]）：回头改中间的词，后面的字也说得出是哪个。
      */
     internal fun sentenceContextBefore(): String? {
         val connection = currentInputConnection
-        return PreviousMessage.before(runCatching { connection?.getTextBeforeCursor(SENTENCE_CONTEXT_CHARS, 0) }.getOrNull(),
-            currentInputEditorInfo?.packageName, isSecretEditor(),
+        val read = runCatching { connection?.getTextBeforeCursor(SENTENCE_CONTEXT_CHARS, 0) }.getOrNull() ?: return null
+        // 键盘自己的输入框（剪贴板搜索等）：应用那边光标后面是什么、删过什么都不相干。
+        if (uiState.value.inputTarget.isInternal) return PreviousMessage.before(read, currentInputEditorInfo?.packageName, isSecretEditor(),
             connection = (connection as? TrackedInputConnection)?.base ?: connection)
+        val after = runCatching {
+            if (connection is TrackedInputConnection) connection.textAfterForSentence()
+            else connection?.getTextAfterCursor(CursorText.AFTER_CHARS, 0)
+        }.getOrNull()
+        val removed = (connection as? TrackedInputConnection)?.removed?.read(read.toString(), SENTENCE_CONTEXT_CHARS, after?.toString())
+        // 光标前没有字、后面有：在开头插字，不是刚发完一条。
+        if (read.isEmpty() && !after.isNullOrEmpty()) return CursorText.join("", after, removed)
+        return CursorText.join(PreviousMessage.before(read, currentInputEditorInfo?.packageName, isSecretEditor(),
+            connection = (connection as? TrackedInputConnection)?.base ?: connection), after, removed)
     }
 
     /** 宿主输入框是终端（见 [TerminalEditor]）；键盘自己的输入框（剪贴板搜索等）不算。 */

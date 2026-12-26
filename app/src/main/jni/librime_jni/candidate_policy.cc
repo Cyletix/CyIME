@@ -412,6 +412,11 @@ class EditLookup : public Engine {
 
 // Nine keys (t9/alone_table, tools/ime_lab/nine_key_alone.py): digits that spell one character and also a word of two, each
 // with how common it is on its own, in the unit of candidate weights.
+// The text on both sides of the input: what a choice after a pause was made by, so the same letters elsewhere ask again.
+static string TextAround(const Context* context) { 
+  return TextBefore(context) + '\x1f' + T9TextAfter() + '\x1f' + T9TextRemoved();
+}
+
 using AloneRow = std::unordered_map<string, double>;
 static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(const path& file) {
   auto table = std::make_shared<std::unordered_map<string, AloneRow>>();
@@ -2020,13 +2025,13 @@ class CandidatePolicy : public Filter {
       if (row != alone_->end()) context.alone = &row->second;
     }
     if (at_end && !explicit_aux && !chosen_.text.empty() && chosen_.input == input &&
-        RestStart(comp) != kNoRest && chosen_.left == TextBefore(engine_->context())) {
+        RestStart(comp) != kNoRest && chosen_.left == TextAround(engine_->context())) {
       context.chosen = chosen_.text;
       context.chosen_start = comp.back().start;
       context.chosen_from = chosen_.listed;
     }
     if (at_end && !numeric && !explicit_aux && !auto_aux && seen_.first && KeepsSeen() && RestStart(comp) != kNoRest &&
-        seen_.first->start() == comp.back().start && seen_.left == TextBefore(engine_->context()) &&
+        seen_.first->start() == comp.back().start && seen_.left == TextAround(engine_->context()) &&
         !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema()))
       context.seen = seen_.first;
     if (at_end && pieces_by_rest_ && !explicit_aux && !auto_aux && comp.back().start < input.size() &&
@@ -2149,6 +2154,15 @@ class CandidatePolicy : public Filter {
     return kAfterMessageMargin;
 #endif
   }
+  static bool ReadsAhead() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_WORD_AHEAD=0 weighs no word where nothing before the cursor tells, whatever is after it.
+    static const bool on = [] { const char* v = std::getenv("CYIME_WORD_AHEAD"); return !v || *v != '0'; }();
+    return on;
+#else
+    return true;
+#endif
+  }
   static bool ReadsUnlisted() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_WORD_UNLISTED=0 chooses among the words of the menu, as before 2026-12-24.
@@ -2236,10 +2250,18 @@ class CandidatePolicy : public Filter {
     if (number) left.pop_back();
     const size_t start = context->composition().back().start;
     // Nothing here to go on from: an empty box, a text the app does not tell, a new line. Letters only, and pieces of three characters (below).
-    const bool at_start = PiecesAtStart() && NothingBefore(typed_before);
-    if (at_start) left = "\x1e";
-    choice->open = at_start || left.size() < 4 || left.front() != '\x1e';
-    if (word_model_.empty() || !edit_model_ || (!at_start && choice->open) ||
+    // Characters right after the cursor (T9SetTextAfter), a word put right in the middle of a text, or what was just deleted
+    // here (T9SetTextRemoved): they say which word it is also where nothing before the cursor does, so it is weighed there
+    // too, of whatever length and on nine keys.
+    const string removed = T9TextRemovedAt(typed_before);
+    const auto deleted = [&](const string& text) { return T9BeginsWith(text, removed); };
+    const auto shown = menu->GetCandidateAt(0);
+    const bool ahead = ReadsAhead() && (!T9TextAfter().empty() || (shown && deleted(shown->text())));
+    const bool nothing = NothingBefore(typed_before);
+    const bool at_start = PiecesAtStart() && nothing && !ahead;
+    if (at_start || (nothing && ahead)) left = "\x1e";
+    choice->open = nothing || left.size() < 4 || left.front() != '\x1e';
+    if (word_model_.empty() || !edit_model_ || (!at_start && !(nothing && ahead) && choice->open) ||
         !context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
         cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema()))
       return {};
@@ -2267,8 +2289,8 @@ class CandidatePolicy : public Filter {
     const bool after_mark = run == left.end();
     const bool after_message = after_mark && !at_start && left.back() == kPreviousMessageEnd;
     choice->open = after_mark;
-    if (after_mark && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
-                       (!at_start && !NewClause(typed_before)))) return {};
+    if (after_mark && !ahead && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
+                                 (!at_start && !NewClause(typed_before)))) return {};
     constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
     constexpr double kStartMargin = 1.0;      // 0, 0.5, 1 tried
     constexpr size_t kRead = 24, kWords = 12, kUnlisted = 6, kCharacters = 3;
@@ -2331,9 +2353,9 @@ class CandidatePolicy : public Filter {
       }
       // After a mark or a message no word of one character, the first or one further down (nine keys mix lengths): the
       // model reads it as the end of the clause before (帮 -> 棒).
-      if (after_mark && count < 2 && i) continue;
+      if (after_mark && !ahead && count < 2 && i) continue;
       if (!i) {
-        if (after_mark && count < (at_start ? 3 : 2)) return {};
+        if (after_mark && !ahead && count < (at_start ? 3 : 2)) return {};
         characters = count;
         language = p->language();
         // A name the user picked and the models do not know (徐梓菡): the sentence model finds it unlikely anywhere.
@@ -2400,7 +2422,7 @@ class CandidatePolicy : public Filter {
           if (learned) typed.back() += learned->Bonus(text, part.text, std::exp(model.LogProb(unseen, model.Id(part.text))));
           text += part.text;
         }
-        by_hand = by_hand || (every && !next);  // one not in the menu gains by it, and stops nothing
+        by_hand = by_hand || (every && !next && !deleted(p->text()));  // one not in the menu gains by it, and stops nothing
       }
     }
     // The first words again with the 他/她/它 typed here last, where the engine has them with another one only.
@@ -2469,13 +2491,13 @@ class CandidatePolicy : public Filter {
     // 150 words led the next time on 26 keys, and 47 with the model weighed in). A first choice taken as it stood
     // (kAccepted) does not count, or taking the model's word would turn the model off for it.
     if (after_mark && (by_hand || std::any_of(words.begin(), words.end(), [&](const string& word) {
-          return cyime::LearnedContext::Amount(where.one, word) >= kByHand; }))) return {};
+          return cyime::LearnedContext::Amount(where.one, word) >= kByHand && !deleted(word); }))) return {};
     choice->open = false;
     // The same for the sentences that are not in the menu, after the same two characters (put right twice, 地质师 stayed
     // behind 地址是).
     if (words.size() > from_menu &&
         std::any_of(words.begin(), words.begin() + from_menu, [&](const string& word) {
-          return cyime::LearnedContext::Amount(where.two, word) >= kByHand; })) {
+          return cyime::LearnedContext::Amount(where.two, word) >= kByHand && !deleted(word); })) {
       menu_only();
       if (words.size() < 2) return {};
     }
@@ -2510,7 +2532,7 @@ class CandidatePolicy : public Filter {
       for (const size_t i : near) {
         // Picked by hand, as above (kByHand): one taken as it stood (kAccepted) does not turn it off, or the word it lifted
         // would lose its place the next time (2026-12-25 review).
-        if (picks[i] >= kByHand || typed[i] > 0 || cyime::LearnedContext::Amount(where.one, words[i]) >= kByHand) return;
+        if (!deleted(words[i]) && (picks[i] >= kByHand || typed[i] > 0 || cyime::LearnedContext::Amount(where.one, words[i]) >= kByHand)) return;
         texts.push_back(words[i]);
       }
       vector<double> second;
@@ -2560,6 +2582,8 @@ class CandidatePolicy : public Filter {
         winner = cyime::LearnedContext::Leads(where, words, shares);
       }
     }
+    // What was learned when it went in does not put back the word just deleted here.
+    if (deleted(words[winner])) winner = std::max_element(unlearned.begin(), unlearned.end()) - unlearned.begin();
     // Which of 他, 她 and 它 goes by the last one typed, not by how often each was picked here before.
     {
       double pull = 0;
@@ -2583,7 +2607,7 @@ class CandidatePolicy : public Filter {
   }
   void SetChosen(const string& text, bool line = false, const string& made_from = {}, bool extra = false) {
     chosen_ = text.empty() ? Chosen() : Chosen{engine_->context()->input(),
-                                               TextBefore(engine_->context()), text, extra ? made_from : string()};
+                                               TextAround(engine_->context()), text, extra ? made_from : string()};
     if (!line) return T9ListSentence({}, {}, {});
     T9ListSentence(chosen_.input.substr(engine_->context()->composition().back().start),
                    cyime::TextRead(engine_->context()), made_from.empty() ? text : made_from);
@@ -2605,14 +2629,14 @@ class CandidatePolicy : public Filter {
     // A menu narrowed by auxiliary codes or a reading chosen on the left shows what fits them, not what led.
     if (!context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
         cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema())) return;
-    if (seen_.first && seen_.input == input && seen_.left == TextBefore(context)) return;
+    if (seen_.first && seen_.input == input && seen_.left == TextAround(context)) return;
     seen_ = Seen();
     const auto shown = menu->GetCandidateAt(0);
     // Not a reading of a slip added after an earlier pause.
     if (!shown || shown->type() == "cyime_omission" || shown->type() == "cyime_spelling_edit") return;
     const auto first = Candidate::GetGenuineCandidate(shown);
     if (!As<Phrase>(first) || first->end() != input.size() || HanCharacters(first->text()).empty()) return;
-    seen_ = Seen{input, TextBefore(context), first};
+    seen_ = Seen{input, TextAround(context), first};
   }
   // The user deleted a candidate, or what was learned of it: it does not come back.
   void DropSeen() { seen_ = Seen(); }

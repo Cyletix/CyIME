@@ -123,6 +123,28 @@ public final class SentenceEvalProbe {
     if (idle && state != 1) e.nativeRefineOmission();
   }
 
+  static int committed, notListed;
+
+  /** Types the keys after `left` and chooses `text`, the way LearnScriptProbe does; nothing when the list has not got it. */
+  static void commit(RimeEngine e, boolean nine, boolean idle, long settleMs, String left, String keys, String text) throws Exception {
+    e.nativeSetT9LeftContext(left); e.nativeSetTextAfter(null); e.nativeSetTextRemoved(null);
+    for (char c : keys.toCharArray()) { e.nativeProcessKey(c, 0); if (nine) e.nativeT9FlushRimeInput(); }
+    settle(e, idle, settleMs);
+    String[][] rows = e.nativeInspectCandidates(200);
+    int at = -1;
+    for (int i = 0; i < rows.length && at < 0; i++) if (rows[i].length > 0 && rows[i][0].equals(text)) at = i;
+    if (at < 0) notListed++;
+    else {
+      committed++;
+      if (nine) { e.nativeT9SelectCandidate(rows[at][1], text, text.codePointCount(0, text.length())); e.nativeT9FlushRimeInput(); }
+      else { e.nativeSelectCandidateByGlobalIndex(at); e.nativeCommit(); }
+      e.nativeNoteTypedText(text);
+      if (nine) e.nativeT9Memorize(text, "");
+    }
+    if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); }
+    e.nativeSetInput("");
+  }
+
   static String typed(String schema, String[] f) {
     String[] syllables = f[2].split("'");
     int split = Integer.getInteger(schema.equals("t9_pinyin") ? "nine.split" : "type.split", 0);
@@ -156,6 +178,7 @@ public final class SentenceEvalProbe {
     if (!e.nativeCreateSession()) throw new Exception("no session");
     String[] part = a[5].split("/");
     int shard = Integer.parseInt(part[0]), count = Integer.parseInt(part[1]);
+    boolean hadAfter = false, hadRemoved = false;
     long settleMs = Long.getLong("settle.ms", 3000), keyMs = Long.getLong("key.ms", 0);
     boolean noContext = Boolean.getBoolean("context.off");
     int pick = Integer.getInteger("context.pick", 0);
@@ -207,8 +230,26 @@ public final class SentenceEvalProbe {
             given = e.nativeOpenccConvert(toTraditional, given);
             if (readSimplified) given = e.nativeOpenccConvert(toSimplified, given);
           }
+          // build_middle_set.py: U+001C and then the text after the cursor, and once more what was deleted there.
+          // -Dafter.off=true types the word without the one, -Dremoved.off=true without the other, as the keyboard did until
+          // 2026-12-26; -Dremoved.same=true: what was deleted was the word itself (deleted too far, and wanted back),
+          // -Dremoved.rest=true: the word and everything after it, from the end of the sentence (all of it wanted back, or with the wrong word in it).
+          String after = null;
+          int cursor = given == null ? -1 : given.indexOf('\u001c');
+          if (cursor >= 0) { after = given.substring(cursor + 1); given = given.substring(0, cursor); }
+          String removed = null;
+          int second = after == null ? -1 : after.indexOf('\u001c');
+          if (second >= 0) { removed = after.substring(second + 1); after = after.substring(0, second); }
+          if (Boolean.getBoolean("removed.same")) removed = f[1];
+          if (Boolean.getBoolean("removed.rest")) { removed = (removed != null ? removed : f[1]) + (after == null ? "" : after); after = null; }
+          // -Dremoved.learned=true: what was deleted went in here a moment ago, chosen from the list after the same text, with
+          // learning on, as it is for everybody (the user directory learns: it is a disposable copy).
+          if (Boolean.getBoolean("removed.learned") && removed != null) commit(e, nine, idle, settleMs, given, keys, removed);
+          if (!Boolean.getBoolean("after.off")) { if (after != null || hadAfter) e.nativeSetTextAfter(after); hadAfter = after != null; }
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
           e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);
+          // After the text before it: the engine notes where that was (RimeEngine.setLeftContext).
+          if (!Boolean.getBoolean("removed.off")) { if (removed != null || hadRemoved) e.nativeSetTextRemoved(removed); hadRemoved = removed != null; }
           int fix = Integer.getInteger("nine.fix", 0), at = 0;
           java.util.Map<Integer, Character> fixed = fix > 0 ? new java.util.HashMap<>() : null;
           if (fix > 0) {
@@ -271,5 +312,6 @@ public final class SentenceEvalProbe {
         }
       }
     } finally { e.nativeDestroy(); }
+    if (committed + notListed > 0) System.out.println("committed first " + committed + ", not listed " + notListed);
   }
 }

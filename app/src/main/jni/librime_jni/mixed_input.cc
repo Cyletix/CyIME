@@ -795,6 +795,8 @@ class MixedTranslator : public Translator {
       CylmOff() { T9CylmSuspend(true); }
       ~CylmOff() { T9CylmSuspend(false); }
     } cylm_off;
+    // What stands after the cursor, or was just deleted before it, says nothing of a piece in the middle.
+    const T9PieceOnly piece_only;
     auto translation = pinyin_->Query(!auto_aux_.empty() && keys_.merged ? raw_piece : piece, seg);
     for (int seen = 0; translation && !translation->exhausted() && seen < 3; ++seen, translation->Next()) {
       auto c = translation->Peek();
@@ -1089,6 +1091,8 @@ class MixedTranslator : public Translator {
       CylmOff() { T9CylmSuspend(true); }
       ~CylmOff() { T9CylmSuspend(false); }
     } cylm_off;
+    // What stands after the cursor, or was just deleted before it, says nothing of a piece in the middle.
+    const T9PieceOnly piece_only;
     const std::string& query_piece = (!auto_aux_.empty() && keys_.merged) ? raw_piece : piece;
     auto translation = pinyin_->Query(query_piece, seg);
     for (int seen = 0; translation && !translation->exhausted() && seen < 12 && readings.size() < kPieceReadings;

@@ -26,6 +26,29 @@ size_t T9MostCharacters();  // host comparisons: CYIME_MOST_CHARACTERS
 #else
 constexpr size_t T9MostCharacters() { return kT9MostCharacters; }
 #endif
+// The text right after the cursor (what the app reports, as it stands; empty: none, or not known), for a word put right or
+// put in in the middle of a sentence (2026-12-26). The models read what is typed together with the Han characters that
+// follow it: 「我们下午去 | 吃饭」 canguan is 餐馆, not the 参观 just deleted. For what is typed up to the last key only: the
+// beginnings of a search (T9ScoreBeginnings) are read without it. Any thread.
+void T9SetTextAfter(const std::string& raw);
+// The characters of it that are read; empty: none. Part of what a choice made earlier was made for.
+std::string T9TextAfter();
+// What the user has just deleted right before the cursor, nothing typed or moved since; empty: nothing. Typed again with the
+// same keys it is not what is wanted, or why delete it: what the sentence model makes of it counts for less (WeighRemoved),
+// and what was learned from it when it went in counts for nothing. `left_context`: the text before the cursor there.
+void T9SetTextRemoved(const std::string& raw, const std::string& left_context);
+std::string T9TextRemoved();
+// The same for what is typed right after `left_context`: empty where that is another place (part of the input was picked).
+std::string T9TextRemovedAt(const std::string& left_context);
+// Whether `text` is, or begins with, what was removed there.
+inline bool T9BeginsWith(const std::string& text, const std::string& removed) {
+  return !removed.empty() && text.size() >= removed.size() && !text.compare(0, removed.size(), removed);
+}
+// While one lives, this thread's sentences are pieces of the input that do not reach its end: neither counts.
+struct T9PieceOnly {
+  T9PieceOnly();
+  ~T9PieceOnly();
+};
 // Inference owns no Rime objects. Requests coalesce to the latest text batch.
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
                              const std::vector<std::string>& texts, std::vector<double>* scores);

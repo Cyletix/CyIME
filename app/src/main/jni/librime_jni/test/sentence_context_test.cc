@@ -37,14 +37,19 @@ int main() {
   Expect("the run after a message", HanRightBefore(known + "吃饭" + message + "我们"), known + "我们");
   Expect("the run after half an emoji", HanRightBefore(known + half + "今天"), known + "今天");
   Expect("no run", HanRightBefore(known + "今天，"), known);
+  Expect("after the cursor", HanRightAfter("吃饭，然后回家", 8), "吃饭");
+  Expect("no more than asked", HanRightAfter("吃饭然后回家", 4), "吃饭然后");
+  Expect("a mark, a space, a line, letters, an emoji after the cursor",
+         HanRightAfter("，好", 8) + HanRightAfter(" 好", 8) + HanRightAfter("\n好", 8) + HanRightAfter("ok好", 8) + HanRightAfter(smile + "好", 8), "");
+  Expect("cut in half after the cursor", HanRightAfter("吃饭" + half, 8) + HanRightAfter(std::string("吃饭").substr(0, 5), 8) + HanRightAfter("", 8), "吃饭吃");
   // Any bytes at all.
   unsigned seed = 1;
   for (int i = 0; i < 200000; ++i) {
     std::string bytes;
     for (int n = i % 12; n > 0; --n) bytes += static_cast<char>((seed = seed * 1103515245u + 12345u) >> 16);
     if (utf8::is_valid(bytes.begin(), bytes.end())) continue;
-    const auto joined = HanBefore(bytes, 16), run = HanRightBefore(bytes);
-    if (!utf8::is_valid(joined.begin(), joined.end()) || run.size() > bytes.size()) { Expect("random bytes", false, true); break; }
+    const auto joined = HanBefore(bytes, 16), run = HanRightBefore(bytes), after = HanRightAfter(bytes, 8);
+    if (!utf8::is_valid(after.begin(), after.end()) || !utf8::is_valid(joined.begin(), joined.end()) || run.size() > bytes.size()) { Expect("random bytes", false, true); break; }
     GoesOnAfterHan(bytes);
   }
   if (!failures) std::puts("sentence_context_test passed");

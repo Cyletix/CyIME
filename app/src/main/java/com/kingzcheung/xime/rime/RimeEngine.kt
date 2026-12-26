@@ -2022,6 +2022,8 @@ class RimeEngine {
     private external fun nativeSetNeighborMap(encoded: String)
     private external fun nativeSetTouchCosts(encoded: String)
     private external fun nativeSetT9LeftContext(text: String?)
+    private external fun nativeSetTextAfter(text: String?)
+    private external fun nativeSetTextRemoved(text: String?)
     private external fun nativeGetOption(option: String): Boolean
     private external fun nativeSwitchSchema(schemaId: String): Boolean
     private external fun nativeEnsureT9SchemaPatches(schemaId: String): Boolean
@@ -2191,7 +2193,7 @@ class RimeEngine {
         processed
     }
 
-    /** Text committed before the current T9 composition plus its partial choices; null = unknown. */
+    /** Text committed before the current T9 composition plus its partial choices, and what follows the cursor ([CursorText]); null = unknown. */
     private var t9LeftContext: String? = null
 
     /**
@@ -2200,7 +2202,9 @@ class RimeEngine {
      */
     private fun setLeftContext(text: String?) {
         t9LeftContext = text
-        nativeSetT9LeftContext(text?.let { readText(it.substringAfterLast('\u0000')) })
+        nativeSetT9LeftContext(text?.let { readText(CursorText.before(it).substringAfterLast('\u0000')) })
+        nativeSetTextAfter(text?.let(CursorText::after)?.let(::readText))
+        nativeSetTextRemoved(text?.let(CursorText::removed)?.let(::readText))
     }
 
     internal data class T9KeyResult(
@@ -2271,7 +2275,7 @@ class RimeEngine {
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
         candidateRevision.incrementAndGet()
         // A partial choice becomes history for the remaining digits (ignored after a full commit).
-        if (text != null) t9LeftContext?.let { setLeftContext(it + text) }
+        if (text != null) t9LeftContext?.let { setLeftContext(CursorText.append(it, text)) }
         val before = nativeGetInput().orEmpty()
         val caretKeys = nativePinyinEditSnapshot().getOrNull(1)?.toIntOrNull()
             ?.takeIf { it < before.length }?.let { codeKeysBefore(before, it) }

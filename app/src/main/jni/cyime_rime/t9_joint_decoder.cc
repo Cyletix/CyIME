@@ -735,7 +735,8 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   vector<char> kept(texts.size(), 0);
   if (T9SecondWanted(o.t9_sentence_model_))
     T9KeepLearnedFromSecond(learned, texts, winner,
-                            [&](size_t j) -> const vector<DictEntry>& { return read[j]->components(); }, &gains, &kept);
+                            [&](size_t j) -> const vector<DictEntry>& { return read[j]->components(); }, &gains, &kept,
+                            T9TextRemovedAt(context));
   winner = T9ChooseWithSecond(o.t9_sentence_model_, context, texts, gains, kept, winner);
   made->lead = lead->text();
   made->first = winner ? read[winner] : nullptr;
@@ -816,7 +817,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   const string preceding = q.translator->GetPrecedingText(q.start);
   // Decoded results also depend on the committed text before the composition (n-gram history).
   // With neighbour correction the syllable graph also depends on the measured key geometry.
-  const string cache_context = preceding + '\x1f' + o.t9_left_context_ +
+  const string cache_context = preceding + '\x1f' + o.t9_left_context_ + '\x1f' + T9TextAfter() + '\x1f' + T9TextRemoved() +
       (q.enable_correction ? '\x1f' + o.t9_neighbors_ : string());
   T9JointCache* cache = nullptr;
   const bool kv = o.t9_joint_ && !shorthand && T9UsesKvScorer(o.t9_sentence_model_) &&
@@ -949,7 +950,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         if (T9SecondWanted(o.t9_sentence_model_))
           T9KeepLearnedFromSecond(learned_context, texts, winner_j,
                                   [&](size_t j) -> const vector<DictEntry>& { return paths[indices[j]].sentence.components(); },
-                                  &gains, &learned);
+                                  &gains, &learned, T9TextRemovedAt(kv_ctx));
         winner_j = T9ChooseWithSecond(o.t9_sentence_model_, kv_ctx, texts, gains, learned, winner_j);
       }
       const double top_anchor = order[0].second;
@@ -1417,14 +1418,22 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     // Keep what the user committed from the first key on: the merge below may keep the system entry of a
     // learned word, and the ordering of whole-input words reads the user's own evidence from here.
-    if (start == 0 && o.t9_ngram_user_input_weight_ > 0)
+    // Nor what was just deleted here (T9SetTextRemoved), learned as it went in; a whole sentence is not read as one word
+    // of the user's this time.
+    const string deleted = start == 0 && q.translator ? T9TextRemovedAt(q.translator->LearnedBefore(q.start)) : string();
+    if (!deleted.empty())
+      for (auto& end : user)
+        end.second.erase(std::remove_if(end.second.begin(), end.second.end(), [&](const auto& entry) {
+          return entry && entry->text == deleted && entry->code.size() >= 4; }), end.second.end());
+    if (start == 0 && o.t9_ngram_user_input_weight_ > 0) {
       for (const auto& end : user)
         for (const auto& entry : end.second)
           // (Not one the keys spell only through slips after a pause: it would stand for the whole input, which the
           // sentence model then leaves alone.)
-          if (entry && entry->commit_count > 0 &&
+          if (entry && entry->commit_count > 0 && (deleted.empty() || entry->text != deleted) &&
               (!wide_slips || T9ReadsUncorrected(syllables, entry->code, 0, start, static_cast<size_t>(end.first))))
             learned_whole[end.first].push_back(entry);
+    }
     // Compare *dictionary* weights before the merge replaces one of the two
     // copies with the user's recency weight. Never rewrite the user record.
     // Only a complete nine-key input is ambiguous here, not a spelling in letters,
@@ -3041,6 +3050,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // these characters nothing changes.
   bool place_led = false;
   const T9Line* pinned_line = nullptr;  // the line the place put first; later reorderings must not move the pin
+  const string deleted = q.translator ? T9TextRemovedAt(q.translator->LearnedBefore(q.start)) : string();
   if (learned_context && final.size() > 1 && nine_keys) {
     const auto as_typed = [&](const T9Line& line) {
       return !line.corrected && line.matched_length + 1e-9 >= static_cast<double>(total);
@@ -3090,6 +3100,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         for (auto& share : shares) sum += share = std::min(share, 1.0);
         for (auto& share : shares) share /= sum;
         const size_t leads = cyime::LearnedContext::Leads(where, words, shares);
+        // Not the one just deleted here: the models choose (T9SetTextRemoved).
+        if (T9BeginsWith(final[at[leads]].second->text, deleted)) continue;
         if (!leads && !model) continue;  // the scores alone and the choices made here agree on the first line
         // The choices made here decided between these lines, or the first line led by them against the scores.
         place_led = true;

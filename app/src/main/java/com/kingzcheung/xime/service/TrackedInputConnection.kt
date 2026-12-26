@@ -25,18 +25,41 @@ internal class TrackedInputConnection(
     internal val memory = EditorTextMemory()
     /** 光标前哪些字是在这里打的（粘贴的、别人写的不算）。 */
     internal val typed = TypedTail()
+    /** 刚在这里删掉的字，重打时告诉引擎不是它。 */
+    internal val removed = RemovedText()
     /** 上过屏却什么都读不回来的连接（投屏、远程桌面），见 [emptyShell]。 */
     internal val keepsNoText = KeepsNoText()
+
+    /** 最近一次读宿主的字让人等了很久是什么时候：之后几秒不为光标后面的字再等一次。 */
+    @Volatile private var slowAt = System.nanoTime() - SLOW_REST_NS
+    private fun noteSlow(began: Long) { System.nanoTime().let { if (it - began > SLOW_HOST_NS) slowAt = it } }
 
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
         if (flags != 0 || n < 0) return super.getTextBeforeCursor(n, flags)
         memory.textBefore(n)?.let { return it }
         // 多要一点，后面要得更长（联想 25 字、九键 16 字）时也能直接回答；给调用方的仍是它要的长度。
         val requested = maxOf(n, EditorTextMemory.CAPACITY)
+        val began = System.nanoTime()
         val read = super.getTextBeforeCursor(requested, flags)
+        noteSlow(began)
         memory.learn(read, requested)
         keepsNoText.read(read)
         return if (read == null || read.length <= n) read else read.subSequence(read.length - n, read.length)
+    }
+
+    /**
+     * 光标后面几个字，给整句当后文（[XimeInputMethodService.sentenceContextBefore]，刚读完光标前面的字以后问）。记得就不问宿主；
+     * 宿主正忙（刚才读光标前面的字就等了很久）时不再等第二次，返回 null。别处要改字、移光标时照旧用 getTextAfterCursor 现问。
+     */
+    internal fun textAfterForSentence(): String? {
+        memory.textAfter()?.let { return it }
+        if (System.nanoTime() - slowAt < SLOW_REST_NS) return null
+        val asked = memory.edits
+        val began = System.nanoTime()
+        val read = super.getTextAfterCursor(EditorTextMemory.AFTER, 0)?.toString()?.take(EditorTextMemory.AFTER)
+        noteSlow(began)
+        memory.learnAfter(read, asked)
+        return read
     }
 
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
@@ -44,6 +67,7 @@ internal class TrackedInputConnection(
             memory.committed(text, newCursorPosition, it)
             keepsNoText.committed(text, it)
             if (it && newCursorPosition == 1) typed.committed(text) else typed.clear()
+            if (it && newCursorPosition == 1) removed.committed(text) else removed.clear()
             if (it && text != null) runCatching { onCommitted(text) }
         }
 
@@ -70,6 +94,7 @@ internal class TrackedInputConnection(
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
         memory.edited()
         typed.deleted(beforeLength)
+        removed.erased(beforeLength)
         runCatching(onErased)
         return super.deleteSurroundingText(beforeLength, afterLength)
     }
@@ -77,6 +102,7 @@ internal class TrackedInputConnection(
     override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
         memory.edited()
         typed.deleted(beforeLength)
+        removed.erased(beforeLength)
         runCatching(onErased)
         return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
     }
@@ -85,7 +111,8 @@ internal class TrackedInputConnection(
         memory.edited()
         // 退格去掉一个字；别的键（方向、回车、终端里的字母）以后从头算。
         if (event == null || event.keyCode != KeyEvent.KEYCODE_DEL || event.isCtrlPressed || event.isAltPressed) typed.clear()
-        else if (event.action == KeyEvent.ACTION_DOWN) typed.deleted(1)
+        else if (event.action == KeyEvent.ACTION_DOWN) { typed.deleted(1); removed.erased(1) }
+        if (event != null && event.keyCode in SENDS) removed.clear()
         // 回车是发出去，不清；退格、向后删清掉。
         if (event?.keyCode == KeyEvent.KEYCODE_DEL || event?.keyCode == KeyEvent.KEYCODE_FORWARD_DEL) runCatching(onErased)
         return super.sendKeyEvent(event)
@@ -106,6 +133,7 @@ internal class TrackedInputConnection(
 
     override fun performEditorAction(editorAction: Int): Boolean {
         memory.edited()
+        removed.clear()
         typed.clear()
         return super.performEditorAction(editorAction)
     }
@@ -169,6 +197,9 @@ internal class TrackedInputConnection(
     }
 
     companion object {
+        private const val SLOW_HOST_NS = 30_000_000L
+        private const val SLOW_REST_NS = 5_000_000_000L
+        private val SENDS = intArrayOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         private val raw = ThreadLocal<Boolean>()
 
         /** 本线程正在 [withRawConnection] 里：currentInputConnection 应给宿主的原连接。 */

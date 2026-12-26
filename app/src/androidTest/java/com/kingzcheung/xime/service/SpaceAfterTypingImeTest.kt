@@ -55,6 +55,8 @@ class SpaceAfterTypingImeTest {
 
     private lateinit var editor: EditText
     private lateinit var service: XimeInputMethodService
+    /** 编辑框和平常的一样，许学习（无痕时不记刚删掉的字）。 */
+    private var learns = false
     /** 编辑框最近一次有字的时刻，量空格到出字用。 */
     @Volatile private var filledAt = 0L
 
@@ -79,7 +81,7 @@ class SpaceAfterTypingImeTest {
                 // 不学习：不然打过一遍的句子以后总排第一，量不出整理前后的差别。
                 editor = EditText(it).apply {
                     inputType = InputType.TYPE_CLASS_TEXT
-                    imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                    if (!learns) imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
                 }
                 editor.addTextChangedListener(object : android.text.TextWatcher {
                     override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -212,6 +214,58 @@ class SpaceAfterTypingImeTest {
         }
         Log.i(TAG, "RESULT total=$total failed=${failures.size}")
         assertTrue("${failures.size}/$total 次空格没按预期上屏：\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** 在编辑框现在的光标处打一串，停够了，返回候选栏上的首选。 */
+    private fun firstAfterPause(schema: String, letters: String): String {
+        letters.map { letter -> if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
+            .forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(90) }
+        drain(); SystemClock.sleep(2500); drain()
+        return service.candidateState.value.candidates.firstOrNull().orEmpty()
+    }
+
+    /**
+     * 回头改错词（2026-12-26）：上屏的词退格删掉、原样重打，键盘要说得出刚删掉的是哪个，有整句模型时停一下首选不再是它；
+     * 光标点回句子中间打字，后面的字也交给引擎。
+     */
+    @Test fun aWordDeletedAndTypedAgainIsNotOfferedFirst() {
+        learns = true
+        withKeyboard { context ->
+            val models = java.io.File(context.filesDir, "rime/t9_rerank.onnx").exists()
+            val failures = ArrayList<String>()
+            fun check(fine: Boolean, what: String) { Log.i(TAG, "retype fine=$fine $what"); if (!fine) failures.add(what) }
+            fun context(): String { var text = ""; rule.runOnUiThread { text = service.sentenceContextBefore().orEmpty() }; return text }
+            for ((schema, word, middle) in listOf(Triple("rime_ice", "canguan", "pingfen"), Triple("pinyin_14jian", "canguan", "pingfen"),
+                Triple("t9_pinyin", "2264826", "7464336"))) {
+                switchTo(schema)
+                rule.runOnUiThread { editor.setText("我们下午去"); editor.setSelection(5) }
+                drain(); SystemClock.sleep(300)
+                val wrong = firstAfterPause(schema, word)
+                rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPressDown?.invoke("space"); service.keyboardCallbacks!!.onKeyPress("space", false) }
+                drain(); SystemClock.sleep(300); drain()
+                check(editor.text.toString() == "我们下午去$wrong", "$schema 上屏「${editor.text}」，首选是「$wrong」")
+                // 一下一下按，删到位为止：上屏以后马上按的那一下可能只是收起联想，不删字。
+                var presses = 0
+                while (editor.text.length > 5 && presses++ < 3 * wrong.length) {
+                    rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPressDown?.invoke("delete"); service.keyboardCallbacks!!.onKeyPress("delete", false) }
+                    drain(); SystemClock.sleep(400); drain()
+                }
+                check(editor.text.toString() == "我们下午去", "$schema 退格以后「${editor.text}」")
+                val told = context()
+                check(com.kingzcheung.xime.rime.CursorText.removed(told) == wrong, "$schema 刚删掉「$wrong」，交给引擎的是「${told.map { if (it < ' ') '|' else it }.joinToString("")}」")
+                val again = firstAfterPause(schema, word)
+                check(!models || again != wrong, "$schema 删掉「$wrong」重打，首选「$again」（整句模型 $models）")
+                service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
+
+                rule.runOnUiThread { editor.setText("这家店的是多少"); editor.setSelection(4) }
+                drain(); SystemClock.sleep(300)
+                check(com.kingzcheung.xime.rime.CursorText.after(context()) == "是多少", "$schema 光标后面是「${com.kingzcheung.xime.rime.CursorText.after(context())}」")
+                val first = firstAfterPause(schema, middle)
+                check(!models || first == "评分", "$schema 这家店的【$middle】是多少，首选「$first」（整句模型 $models）")
+                service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
+            }
+            assertTrue(failures.joinToString("\n"), failures.isEmpty())
+        }
     }
 
     /**

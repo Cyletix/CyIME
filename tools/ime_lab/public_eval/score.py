@@ -72,6 +72,7 @@ def sign_p(better, worse):
 def main():
     cmd, keys = sys.argv[1], sys.argv[2]
     text = {l.split("\t")[0]: l.split("\t")[1] for l in open(keys, encoding="utf-8")}
+    group = {l.split("\t")[0]: l.rstrip("\n").split("\t")[4] for l in open(keys, encoding="utf-8")}
     if cmd == "summary":
         for s in summary(load(sys.argv[3:]), text):
             print(f"{NAMES[s['schema']]}\t{s['n']} 句\t首选对 {s['top1']}（{100 * s['top1'] / s['n']:.1f}%）\t"
@@ -92,6 +93,12 @@ def main():
         w1 = 100 * sum(weight(new[k]["rank"]) for k in keys_) / len(keys_)
         print(f"{NAMES[schema]}\t{len(keys_)} 句\t首选对 {b} → {b + len(up) - len(down)}\t变对 {len(up)}\t变错 {len(down)}\t"
               f"p={sign_p(len(up), len(down)):.3g}\t加权 {w0:.1f} → {w1:.1f}")
+        # build_middle_set.py: kinds of cases, not lengths.
+        for kind in ("any", "gap", "start"):
+            some = [k for k in keys_ if group.get(k[1]) == kind]
+            if some:
+                before, after = sum(base[k]["rank"] == 1 for k in some), sum(new[k]["rank"] == 1 for k in some)
+                print(f"  {kind}\t{len(some)}\t首选对 {before}（{100 * before / len(some):.1f}%） → {after}（{100 * after / len(some):.1f}%）")
         # The same words after another context are not another sentence (context-cases.tsv: 推荐您去 288 times): each counts once.
         texts = defaultdict(list)
         for k in keys_:

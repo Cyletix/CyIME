@@ -101,11 +101,18 @@ public final class RandomTypingProbe {
     look();
   }
 
+  static final String[] AROUND = {"吃饭然后回家看电视吧", "的", "，好", "", "参观", "你", "是我们", "不😀", "\ud83d", "时间"};
+
   static void before() {
     String text = r.nextInt(4) == 0 ? null : BEFORE[r.nextInt(BEFORE.length)];
     if (text != null && r.nextInt(4) == 0) text = BEFORE[r.nextInt(BEFORE.length)] + text;
     log("前文[" + text + "]");
     e.nativeSetT9LeftContext(text);
+    // 回头改中间的词：光标后面有字，刚删掉几个字。
+    String after = r.nextInt(3) == 0 ? AROUND[r.nextInt(AROUND.length)] : null, removed = r.nextInt(3) == 0 ? AROUND[r.nextInt(AROUND.length)] : null;
+    log("后文[" + after + "] 删掉[" + removed + "]");
+    e.nativeSetTextAfter(after);
+    e.nativeSetTextRemoved(removed);
     if (r.nextInt(6) == 0) e.nativeNoteOtherField(r.nextBoolean());
     if (text != null && r.nextInt(4) == 0) e.nativeNoteTypedText(text);
   }
