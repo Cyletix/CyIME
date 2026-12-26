@@ -128,6 +128,16 @@ def read_clipboard(folder: Path) -> dict[int, tuple]:
     return {row[0]: row[1:] for row in rows}
 
 
+def clipboard_salvage_problem(whole: dict[int, tuple], left: dict[int, tuple]) -> str | None:
+    """剪贴板库坏了一半以后：读得出的记录要留下，留下的一字不变。一条不剩就是整个库被删了。"""
+    changed = [i for i in left if i in whole and left[i] != whole[i]]
+    if changed:
+        return f"救回来的记录有 {len(changed)} 条和原来不一样，如编号 {changed[0]}"
+    if whole and not set(left) & set(whole):
+        return f"原来的 {len(whole)} 条记录一条也没留下"
+    return None
+
+
 def read_userdb(folder: Path) -> dict[bytes, bytes]:
     import plyvel
     copy = folder.with_name(folder.name + ".read")  # 打开会写日志、合并文件，只碰副本
@@ -488,7 +498,9 @@ class Check(p0_gate.EmulatorGate):
     def damaged(self) -> str:
         self.stop()
         self.sh(f"rm -rf /data/local/tmp/keep && cp -a {DATA} /data/local/tmp/keep", timeout=300)
-        whole = {p.name: count_userdb(p) for p in (self.pull("whole") / "files/rime").glob("*.userdb")}
+        kept = self.pull("whole")
+        whole = {p.name: count_userdb(p) for p in (kept / "files/rime").glob("*.userdb")}
+        whole_clip = read_clipboard(kept / "databases")
         failed = []
         for index, (what, pattern, how) in enumerate(self.DAMAGE):
             self.stop()
@@ -511,7 +523,13 @@ class Check(p0_gate.EmulatorGate):
                 self.crashes(since)
                 snap = self.pull(f"damage-{index}")
                 left = {p.name: count_userdb(p) for p in (snap / "files/rime").glob("*.userdb")}
-                clip = len(read_clipboard(snap / "databases")) if "clipboard" in pattern else None
+                clip = None
+                if "clipboard" in pattern:
+                    left_clip = read_clipboard(snap / "databases")
+                    clip = len(left_clip)
+                    lost = clipboard_salvage_problem(whole_clip, left_clip)
+                    if lost:
+                        raise GateError(lost)
                 self.note(f"{what}：能打字；选词记录 {left.get('rime_ice.userdb')}/{whole.get('rime_ice.userdb')} 条"
                           + (f"，剪贴板剩 {clip} 条，旁边留了 " + (self.sh(f"ls {DATA}/databases | grep kept", check=False).strip().replace(chr(10), "、") or "无")
                              if clip is not None else ""))
