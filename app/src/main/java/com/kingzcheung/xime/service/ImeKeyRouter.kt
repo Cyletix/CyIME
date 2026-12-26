@@ -3279,7 +3279,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             if (step.committed.isNotEmpty()) {
                 service.commitText(step.committed)
             }
-            if (step.pending.isNotEmpty()) {
+            if (service.hostSwallowsText()) {
+                // 远程桌面、终端：没拼完的字母写进组合区就直接发走了，拼成假名再写。
+            } else if (step.pending.isNotEmpty()) {
                 ic?.setComposingText(step.pending, 1)
             } else {
                 ic?.finishComposingText()
@@ -3293,7 +3295,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (!directJapaneseRomaji.backspace()) return false
         val remaining = directJapaneseRomaji.pending
         withEditor {
-            val ic = service.currentInputConnection
+            val ic = service.currentInputConnection.takeUnless { service.hostSwallowsText() }
             if (remaining.isNotEmpty()) ic?.setComposingText(remaining, 1)
             else ic?.setComposingText("", 1)
         }

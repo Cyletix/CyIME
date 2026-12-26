@@ -901,7 +901,8 @@ class VoiceRecognitionHandler(
             if (!TerminalEditor.noComposing) { onComposingWritten(); ic.setComposingText(cleanText, 1); remotePreview = true }
         } else if (ic != null) {
             if (toolbarSession) {
-                updateToolbarText(ic, cleanText)
+                // 远程桌面的画面里改不了已经发走的字：边说边改会和对面对不上，说完一句再写，中间只在键盘上显示。
+                if (!TerminalEditor.remoteScreen) updateToolbarText(ic, cleanText)
             } else if (!TerminalEditor.noComposing) {
                 // 终端收到组合区文字就直接发出去，之后每次改写都会再发一遍：临时结果只显示在键盘上。
                 onComposingWritten()
