@@ -143,6 +143,27 @@ int main(int argc, char** argv) {
   E(nativeInitialize, S(user), S(user));
   E(nativeEnsureT9SchemaPatches, S("t9_pinyin"));
   if (!E(nativeCreateSession)) { std::fprintf(stderr, "no session\n"); return 2; }
+  if (std::getenv("CYIME_SEQ")) {
+    for (int round = 0; round < 3; ++round) {
+      for (const char* schema : {"rime_ice", "pinyin_14jian", "rime_ice", "t9_pinyin", "rime_ice"}) {
+        Fresh();
+        E(nativeSwitchSchema, S(schema));
+        E(nativeSetInput, S("")); 
+        const bool nine = schema[0] == 't' && schema[1] == '9';
+        for (const char c : std::string(nine ? "5468426842674436426" : "jintiantianqihenhao")) E(nativeProcessKey, c, 0);
+        if (nine) E(nativeT9FlushRimeInput);
+        std::fprintf(stderr, "SEQ round %d %s\n", round, schema);
+        E(nativeRefineOmission);
+        auto* status = Of(E(nativeT9ScoringStatus));
+        std::fprintf(stderr, "SEQ status %s\n", status ? status->text.c_str() : "-");
+        if (nine) { E(nativeT9ClearComposition, 1); E(nativeT9FlushRimeInput); }
+        E(nativeSetInput, S("")); E(nativeCommit);
+      }
+      E(nativeDestroy); E(nativeInitialize, S(user), S(user)); E(nativeCreateSession);
+      std::fprintf(stderr, "SEQ reopened\n");
+    }
+    return 0;
+  }
   std::mutex engine;
   std::atomic<bool> stop{false};
   std::atomic<long> keys{0}, pauses{0}, picks{0}, settings{0}, edits{0}, memory{0}, reopened{0}, asked{0}, answered{0};
