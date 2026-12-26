@@ -25,6 +25,8 @@ internal class TrackedInputConnection(
     internal val memory = EditorTextMemory()
     /** 光标前哪些字是在这里打的（粘贴的、别人写的不算）。 */
     internal val typed = TypedTail()
+    /** 上过屏却什么都读不回来的连接（投屏、远程桌面），见 [emptyShell]。 */
+    internal val keepsNoText = KeepsNoText()
 
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
         if (flags != 0 || n < 0) return super.getTextBeforeCursor(n, flags)
@@ -33,12 +35,14 @@ internal class TrackedInputConnection(
         val requested = maxOf(n, EditorTextMemory.CAPACITY)
         val read = super.getTextBeforeCursor(requested, flags)
         memory.learn(read, requested)
+        keepsNoText.read(read)
         return if (read == null || read.length <= n) read else read.subSequence(read.length - n, read.length)
     }
 
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
         super.commitText(text, newCursorPosition).also {
             memory.committed(text, newCursorPosition, it)
+            keepsNoText.committed(text, it)
             if (it && newCursorPosition == 1) typed.committed(text) else typed.clear()
             if (it && text != null) runCatching { onCommitted(text) }
         }
@@ -46,12 +50,14 @@ internal class TrackedInputConnection(
     override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean =
         super.setComposingText(text, newCursorPosition).also {
             memory.composingSet(text, it)
+            keepsNoText.composingSet(text)
             if (it) typed.composingSet(text) else typed.clear()
         }
 
     override fun finishComposingText(): Boolean {
         memory.composingFinished()
         typed.composingFinished()
+        keepsNoText.composingFinished()
         return super.finishComposingText()
     }
 
@@ -144,6 +150,22 @@ internal class TrackedInputConnection(
         memory.edited()
         typed.clear()
         super.closeConnection()
+    }
+
+    /**
+     * 现在就是空壳：有嫌疑（[KeepsNoText.suspected]），当场再问一次仍没有 ExtractedText、光标前后都是空串。
+     * 只在移光标时问，不加在打字路上。光标后面读得到字也记下来，这个连接以后不再当空壳。
+     */
+    internal fun emptyShell(): Boolean {
+        if (!keepsNoText.suspected) return false
+        return runCatching {
+            if (base.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) != null) return false
+            val before = base.getTextBeforeCursor(1, 0)
+            val after = base.getTextAfterCursor(1, 0)
+            keepsNoText.read(before)
+            keepsNoText.read(after)
+            before != null && after != null && before.isEmpty() && after.isEmpty()
+        }.getOrDefault(false)
     }
 
     companion object {
