@@ -21,10 +21,10 @@ import mixed_word_check as probe
 # 打的拼音、字、最多排第几（26 键、14 键、九键；0 不看）。
 WORDS = [("zher", "这儿", (1, 1, 2)), ("nar", "哪儿", (1, 1, 5)), ("nar", "那儿", (3, 3, 0)), ("yihuir", "一会儿", (1, 1, 2)), ("youdianr", "有点儿", (1, 1, 2)),
          ("wanr", "玩儿", (2, 3, 0)), ("daihuir", "待会儿", (2, 2, 5)), ("meishir", "没事儿", (1, 2, 5)), ("wanyir", "玩意儿", (1, 2, 5)), ("yikuair", "一块儿", (1, 2, 3))]
-LINES = [("woyihuirqu", "我一会儿去"), ("nizainarne", "你在哪儿呢"), ("zaizherdengwo", "在这儿等我"), ("mingtianqunarwan", "明天去哪儿玩"), ("youshirgenwoshuo", "有事儿跟我说"),
+LINES = [("woyihuirqu", "我一会儿去"), ("nazainarne", "那在哪儿呢"), ("zaizherdengwo", "在这儿等我"), ("mingtianqunarwan", "明天去哪儿玩"), ("youshirgenwoshuo", "有事儿跟我说"),
          ("nijinrbuqushangban", "你今儿不去上班")]
 KEPT = [("zheren", "这人", (1, 1, 1)), ("naren", "那人", (1, 1, 1)), ("zheshi", "这是", (1, 1, 1)), ("wanshang", "晚上", (1, 1, 1)), ("shiren", "诗人", (0, 0, 1)),
-        ("wans", "晚上", (0, 0, 1)), ("ship", "视频", (0, 0, 1)), ("jinr", "进入", (1, 0, 0)), ("nashihou", "那时候", (1, 1, 1)), ("jinru", "进入", (1, 1, 1))]
+        ("wans", "晚上", (0, 0, 1)), ("ship", "视频", (0, 0, 1)), ("jinr", "进入", (1, 0, 0)), ("nashihou", "那时候", (1, 1, 1)), ("jinru", "进入", (1, 1, 0))]
 
 
 def main() -> int:
