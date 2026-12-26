@@ -176,13 +176,18 @@ double AfterGain(double follows, double anywhere) {
   return AfterShare() * (most + std::log(std::exp(a - most) + std::exp(b - most)));
 }
 
+// How long after a key the background waits before it scores the sentences: keys closer together than this are not worth it.
+// 65 until 2026-12-26: the scoring itself takes some 20 ms on a cloud host, so the scores were there about 86 ms after the
+// last key, and on anything slower they missed the first look the keyboard takes 100 ms after it, whose next one is at
+// up to 200 (T9InputController.scheduleRefinement); a space waits for them too, 100 ms at most. Keys are 100 ms apart and
+// more as a rule, so about as many sentences are scored as before.
 int DebounceMs() {
   static const int configured = []() {
     if (const char* env = std::getenv("CYIME_KV_DEBOUNCE_MS")) {
       const int v = std::atoi(env);
       if (v >= 0 && v <= 500) return v;
     }
-    return 65;
+    return 30;
   }();
   return configured;
 }

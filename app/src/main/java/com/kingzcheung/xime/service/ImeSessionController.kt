@@ -187,9 +187,12 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             var waitedMs = 0L
             var gaveWay = false
             var scored = false
+            // 上面看过没有排着的键；手指也都抬了的话，还挂着的先算键就是滑开取消了的，撤掉它再整理（2026-12-26，以前这一句不再整理）。
+            val fingersUp = com.kingzcheung.xime.ui.keyboard.KeyPressOrder.idle
             // 整理完那一刻引擎的版本，在按键线程上紧接着读：回到主线程时后面的键可能已经又换了一版。
             var refinedRevision = state.engineRevision + 1
             val changed = try { withContext(service.keyProcessingDispatcher) {
+                if (fingersUp) service.rimeEngine.settleAbandonedKey()
                 // 九键拂动整句：等后台的整句打分（等的这一段谁也没等，不算进整理用了多久）。来了键就不再整理，那个键自己会排。
                 val revision = if (waiting.t9) awaitT9Scores(state.engineRevision) else state.engineRevision
                 scored = revision != null && revision != state.engineRevision
@@ -198,7 +201,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 val started = android.os.SystemClock.uptimeMillis()
                 ((revision != null && refine(waiting, revision = revision)) || scored).also {
                     if (waiting.t9) refinedRevision = service.rimeEngine.currentCandidateRevision()
-                    gaveWay = if (revision == null) scoresGaveWay else !waiting.wordsOnly && service.rimeEngine.refinementGaveWay
+                    gaveWay = if (revision == null) scoresGaveWay else service.rimeEngine.refinementGaveWay
                     elapsedMs = android.os.SystemClock.uptimeMillis() - started
                     // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；展开页读候选不走队列，另看。
                     // 都没有就是人停着在看，谁也没等。
@@ -946,7 +949,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 persistSchemaOption(sw.name, newValue)
                 syncSettingPreferenceForSwitch(sw.name, newValue)
                 applyCandidateOptions(persist = false)
-                service.updateUI()
+                withContext(Dispatchers.Main) { service.keyRouter.refreshRemadeMenu() }
             } else if (sw.options.isNotEmpty()) {
                 val nextIndex = (sw.currentIndex + 1) % sw.options.size
                 sw.options.forEachIndexed { i, opt ->
@@ -956,7 +959,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                     syncSettingPreferenceForSwitch(opt, enabled)
                 }
                 applyCandidateOptions(persist = false)
-                service.updateUI()
+                withContext(Dispatchers.Main) { service.keyRouter.refreshRemadeMenu() }
             }
             refreshSchemaSwitches()
         }

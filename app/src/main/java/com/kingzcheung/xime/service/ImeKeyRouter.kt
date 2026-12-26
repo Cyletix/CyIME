@@ -4768,7 +4768,16 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val refreshT9 = service.keyboardCallbacks?.onT9RefreshAfterPreeditEdit
         if (isT9Schema(schemaId) && refreshT9 != null) refreshT9() else service.updateUI()
     }
-    
+
+    /**
+     * 没有按键、候选却重新排过了（固定，切繁体、表情这类开关）：引擎重排时，停一下整理好的那句不在了，要再整理一次。
+     * 九键交回 T9InputController 刷新，它停一下照样整理；以前只重画，九键的首选退回没整理的那句，停多久都不变（2026-12-26）。
+     * 其他键盘重画时自己会排。没在打字的照旧只重画。在主线程上调用。
+     */
+    internal fun refreshRemadeMenu() {
+        if (service.candidateState.value.isComposing) refreshAfterForget(service.uiState.value.currentSchemaId) else service.updateUI()
+    }
+
     internal fun pageDown() {
         postRimeJob {
             service.rimeEngine.pageDown()
@@ -4933,7 +4942,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val done = service.rimeEngine.setCandidatePinnedAtRevision(text, pinned, snapshot.engineRevision)
             FileLogger.i(XimeInputMethodService.TAG, "PinCandidate: len=${text.length} pinned=$pinned result=$done")
             if (done) {
-                withEditor { service.updateUI() }
+                withEditor { refreshRemadeMenu() }
             } else if (pinned) {
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     android.widget.Toast.makeText(service, "「$text」不能固定", android.widget.Toast.LENGTH_SHORT).show()
@@ -4953,7 +4962,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val done = service.rimeEngine.setCandidatePinnedAtPlace(text, place, snapshot.engineRevision)
             FileLogger.i(XimeInputMethodService.TAG, "PinCandidateAt: len=${text.length} place=$place result=$done")
             if (done) {
-                withEditor { service.updateUI() }
+                withEditor { refreshRemadeMenu() }
             } else {
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     android.widget.Toast.makeText(service, "「$text」不能固定", android.widget.Toast.LENGTH_SHORT).show()

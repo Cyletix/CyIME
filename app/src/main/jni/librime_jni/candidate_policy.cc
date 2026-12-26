@@ -137,6 +137,24 @@ bool Corrected(const an<Phrase>& phrase) {
   return phrase && phrase->correction_marks().find('=') != std::string::npos;
 }
 
+// Every corrected syllable of the reading is one letter typed right before a capital (p=o in pH read as o H).
+bool InitialReadAsVowel(const an<Phrase>& phrase, const std::string& input) {
+  if (!Corrected(phrase)) return false;
+  std::istringstream syllables(phrase->correction_marks());
+  size_t at = phrase->start();  // behind what was picked before it
+  for (std::string syllable; syllables >> syllable;) {
+    const auto eq = syllable.find('=');
+    const auto typed = syllable.substr(0, eq);
+    at = input.find(typed, at);
+    if (at == std::string::npos) return false;
+    at += typed.size();
+    if (eq != std::string::npos &&
+        (typed.size() != 1 || !std::islower(static_cast<unsigned char>(typed[0])) || at >= input.size() ||
+         !std::isupper(static_cast<unsigned char>(input[at])))) return false;
+  }
+  return true;
+}
+
 // Syllables read otherwise than typed: corrected ones (typed=read in correction_marks), or one when the reading goes
 // through a fuzzy spelling (模糊音) only.
 int CorrectedSyllables(const an<Candidate>& candidate) {
@@ -506,6 +524,8 @@ class PolicyTranslation : public Translation {
                     const std::string& exact_lookup = {})
       : source_(source), end_(input.size()), drop_corrections_(drop_corrections),
         merged_corrections_(merged_corrections), common_english_only_(common_english_only),
+        capitals_(std::any_of(input.begin(), input.end(), [](unsigned char ch) { return ch < 0x80 && std::isupper(ch); })),
+        input_(capitals_ ? input : std::string()),
         reading_chosen_(context.reading_chosen) {
     // Bound the work independently of dictionary size. This is native candidate
     // identity-preserving ordering, not a separate UI list with stale indices.
@@ -978,6 +998,19 @@ class PolicyTranslation : public Translation {
       }
     }
     if (context.likelihood && !numeric) OrderByLikelihood(context);
+    // A lone initial with a capital after it (pT, 怕T) is an initial, not a slip of a, o or e: 噢T and 噢H是 came first with
+    // 邻键纠错 on, p read as o, for the vowel is a syllable of its own and pays only for the slip, not for being an initial
+    // (2026-12-26, #1298). What reads the letters as typed goes before them, among those that read as many letters; a slip
+    // in a longer syllable (nihsoH) is still put right.
+    if (capitals_ && !numeric && !merged_corrections_) {
+      for (auto from = head_.begin(); from != head_.end();) {
+        const auto until = std::find_if(from, head_.end(), [&](const auto& c) { return c->end() != (*from)->end(); });
+        std::stable_partition(from, until, [&](const auto& c) {
+          return Learned(c) || !InitialReadAsVowel(As<Phrase>(Candidate::GetGenuineCandidate(c)), input);
+        });
+        from = until;
+      }
+    }
     // 2026-11-09「打完前面有 B站，顿一下被挤到后面」: the readings added after a pause (omission, swapped letters)
     // never push down a 26-key mixed word whose code is the whole typed input (bzhan B站, txu T恤): it keeps its
     // place among the first ten and the added readings go before or after it. Chinese words, learned ones too, still
@@ -1642,12 +1675,21 @@ class PolicyTranslation : public Translation {
     const double* weight = EnglishWeight(text);
     return weight && *weight < english_common;
   }
+  // 26 keys: the word was typed to its last letter with a capital among them (Nintendo, PayPal, mRNA, LaTeX). Pinyin has no
+  // capitals, so an English word is meant, however rare it is in Chinese text; without it N哦闹腾都 came first and the word
+  // was nowhere (2026-12-26, #1298). On merged keys a capital is a key, not a letter: their words are in other tables.
+  bool TypedWithCapitals(const an<Candidate>& c) const {
+    if (!capitals_ || c->start() != 0 || c->end() != end_) return false;
+    const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
+    return p && p->language() && p->language()->name() == "melt_eng" &&
+           (p->text() == input_ || SameWordOtherCase(p, input_, end_));
+  }
   static bool HasLatin(const std::string& text) {
     return std::any_of(text.begin(), text.end(), [](unsigned char ch) { return ch < 0x80 && std::isalpha(ch); });
   }
   an<Candidate> Prepare(an<Candidate> cand) {
     if (!cand || hidden.count(cand->text())) return nullptr;
-    if (common_english_only_ && UncommonEnglish(cand)) return nullptr;
+    if (common_english_only_ && UncommonEnglish(cand) && !TypedWithCapitals(cand)) return nullptr;
     if (reading_chosen_ && HasLatin(cand->text())) return nullptr;
     // Two letters or fewer in full pinyin: only a one-key slip on a whole syllable is corrected (wp → 我, ni typed
     // nu). A correction that reads the letters as a longer syllable invents one (2026-11-11: ok gave 空 kong second,
@@ -1710,6 +1752,8 @@ class PolicyTranslation : public Translation {
   static constexpr int kMergedWholeCorrections = 3;
   int merged_corrected_whole_ = 0;
   bool common_english_only_ = false;
+  bool capitals_ = false;  // the input has one
+  std::string input_;
   bool reading_chosen_ = false;
   CandidateList head_;
   CandidateList tail_;  // read ahead past the first 64 for a mixed word (deep_mixed), not yet prepared

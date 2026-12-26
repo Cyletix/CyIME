@@ -2,6 +2,7 @@ package com.kingzcheung.xime.rime
 
 import android.app.Application
 import android.os.Looper
+import com.kingzcheung.xime.ui.keyboard.KeyPressOrder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
@@ -16,6 +17,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -79,6 +81,33 @@ class T9RefineAfterDeleteTest {
         assertEquals("", input)
         verify(engine, never()).refineOmission(eq(revision), any())
         verify(engine, never()).refineWords(eq(revision))
+    }
+
+    /** 固定一个候选、切繁体：没有按键，候选却重排过了，停一下要再整理一次。 */
+    @Test fun aMenuRemadeWithoutAKeyIsRefinedAgain() {
+        "94664486732".forEach { controller.onDigitPressed(it.toString()); idle(50) }
+        idle(1_000)
+        val typed = revision
+        verify(engine).refineOmission(eq(typed), any())
+        revision++
+        controller.refreshAfterPreeditEdit()
+        idle(1_000)
+        verify(engine).refineOmission(eq(revision), any())
+    }
+
+    /** 手指按了下一个键又滑开取消：先算的那一键没人来取，引擎一直说「还在算」。手指抬了就撤掉它，照样整理。 */
+    @Test fun aKeySlidOffDoesNotLoseTheRefinement() {
+        "9466448673".forEach { controller.onDigitPressed(it.toString()); idle(50) }
+        var held = true
+        whenever(engine.t9RefinementState()).thenAnswer { if (held) 1 else 0 }
+        whenever(engine.settleAbandonedKey()).thenAnswer { held = false }
+        val finger = KeyPressOrder.begin {}
+        idle(600)
+        verify(engine, never()).refineOmission(eq(revision), any())
+        verify(engine, never()).settleAbandonedKey()
+        KeyPressOrder.end(finger)
+        idle(1_000)
+        verify(engine).refineOmission(eq(revision), any())
     }
 
     @Test fun flickedSentenceIsHandedToTheKeyboard() {

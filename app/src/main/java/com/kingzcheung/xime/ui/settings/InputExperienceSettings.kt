@@ -558,6 +558,7 @@ private fun stylusFieldStatus(context: android.content.Context): String {
     val on = runCatching {
         android.provider.Settings.Secure.getInt(context.contentResolver, "stylus_handwriting_enabled", 1)
     }.getOrDefault(1) != 0
-    return if (on) "" else "（系统设置里「在文本框中书写」现在是关的，要在系统里打开）"
+    // 笔的事件归不归输入法，系统只看输入法声明过支持没有，不看我们这个开关（#1202：OneNote 里笔点不动，关了系统那项才好）。
+    return if (on) "有的应用（如 OneNote）里笔写不了、点不动，关了这里还不行的，要到系统设置里关「在文本框中书写」" else "（系统设置里「在文本框中书写」现在是关的，要在系统里打开）"
 }
 

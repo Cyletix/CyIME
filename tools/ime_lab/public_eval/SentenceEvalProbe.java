@@ -42,6 +42,10 @@ import java.util.List;
  * not the last key of the clause. The first rank is then what the reader saw until 2026-12-26 on nine keys, where a pause after a backspace did nothing.
  * -Dlast.keys=N: of the last syllable only the first N keys are typed (0: none), as when the reader looks up in the middle of a
  * word; a candidate then counts when it begins with the clause up to that syllable.
+ * -Dstages=true: five more columns, the pause step by step: microseconds until the queued scores were there, microseconds the
+ * scores took to be put on (nativeRefineT9Sentences), the first candidate then, microseconds of the look-up after it
+ * (nativeRefineOmission), and the first candidate before the pause. Tells how long the last step holds back a first choice
+ * that is final already.
  * -Dmixed=true: 中英混输 on, and English in the candidates counts in any case (build_mixed_set.py: iphone for iPhone).
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
@@ -103,6 +107,11 @@ public final class SentenceEvalProbe {
             Integer.parseInt(option[3]), Integer.parseInt(option[0]));
     }
     return false;
+  }
+
+  static String first(RimeEngine e) {
+    String[][] rows = e.nativeInspectCandidates(1);
+    return rows.length > 0 ? rows[0][0].replace('\t', ' ') : "";
   }
 
   /** What the keyboard does when typing stops. */
@@ -266,14 +275,21 @@ public final class SentenceEvalProbe {
             }
           }
           long typed = (System.nanoTime() - t0) / 1000;
-          int immediate = rank(e.nativeInspectCandidates(100), f[1]);
+          String[][] atOnce = e.nativeInspectCandidates(100);
+          int immediate = rank(atOnce, f[1]);
           long w0 = System.nanoTime();
           int state = e.nativeT9RefinementState();
           while (state == 1 && (System.nanoTime() - w0) / 1_000_000 < settleMs) { Thread.sleep(5); state = e.nativeT9RefinementState(); }
+          boolean stages = Boolean.getBoolean("stages");
+          long w1 = System.nanoTime();
           if (state == 2) e.nativeRefineT9Sentences();
+          long w2 = System.nanoTime();
+          String afterScores = stages ? first(e) : "";
+          long w3 = System.nanoTime();
           if (refine.equals("words")) e.nativeRefineWords();
           else if (idle && state != 1 && !refine.equals("none")) e.nativeRefineOmission();
-          long waited = (System.nanoTime() - w0) / 1000;
+          long w4 = System.nanoTime();
+          long waited = (w4 - w0 - (w3 - w2)) / 1000;
           String[][] rows = e.nativeInspectCandidates(100);
           StringBuilder top = new StringBuilder();
           for (int i = 0; i < Math.min(5, rows.length); i++) { if (i > 0) top.append('|'); top.append(rows[i][0].replace('\t', ' ').replace('|', '/')); }
@@ -289,7 +305,8 @@ public final class SentenceEvalProbe {
           }
           out.println(String.join("\t", schema, f[0], keys, String.valueOf(immediate), String.valueOf(rank(rows, f[1])),
               rows.length > 0 ? rows[0][0].replace('\t', ' ') : "", top.toString(), String.valueOf(typed), String.valueOf(waited),
-              e.nativeT9ScoringStatus()) + chosen);
+              e.nativeT9ScoringStatus()) + chosen + (!stages ? "" : "\t" + (w1 - w0) / 1000 + "\t" + (w2 - w1) / 1000 + "\t" + afterScores +
+              "\t" + (w4 - w3) / 1000 + "\t" + (atOnce.length > 0 ? atOnce[0][0].replace('\t', ' ') : "")));
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
         }
       }

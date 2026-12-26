@@ -371,9 +371,12 @@ class T9InputController(
         val ownerContext = captureInputContext()
         val poll = Runnable {
             if (!accepts(admission, epoch) || generation != uiGeneration.get()) return@Runnable
+            // 按下先算过、又滑开取消了的键没人来取：手指都抬了就撤掉它，不然一直当成「还在算」，等满 4 秒这一句就不整理了（2026-12-26）。
+            val fingersUp = com.kingzcheung.xime.ui.keyboard.KeyPressOrder.idle
             enqueue("t9-refine") {
                 kotlinx.coroutines.withContext(ownerContext + commandValidity(admission, epoch)) {
                     if (!accepts(admission, epoch) || generation != uiGeneration.get() || !rimeEngine.isCandidateRevisionCurrent(revision)) return@withContext
+                    if (fingersUp) rimeEngine.settleAbandonedKey()
                     val state = rimeEngine.t9RefinementState()
                     if (state == 1) {
                         mainHandler.post { scheduleRefinement(revision, generation, admission, epoch, data, since ?: now) }

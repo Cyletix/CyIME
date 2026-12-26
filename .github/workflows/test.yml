@@ -405,12 +405,22 @@ jobs:
           ONLY: ${{ github.event.inputs.tests }}
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.id=central-mirror -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: |
+          # 下载依赖碰上 Maven 限流（429）或它自己出错（5xx）时，一项测试都没跑就整个失败（12-26 一天四次）：等一会儿再来，
+          # 只有下载失败才重试，测试没过的照旧当场失败。
+          run() {
+            for wait in 60 180 300 0; do
+              if ./gradlew "$@" --no-daemon 2>&1 | tee /tmp/gradle.log; then return 0; fi
+              if [ "$wait" = 0 ] || ! grep -qE 'Received status code (429|5[0-9][0-9]) from server' /tmp/gradle.log; then return 1; fi
+              echo "下载被限流，$wait 秒后再试"; sleep "$wait"
+            done
+          }
+          set -o pipefail
           if [ -z "$ONLY" ]; then
             # 模拟器测试的代码也编一遍（不跑）：2026-12-25 发现少一个 import，已经几天编不过，没人知道。
-            ./gradlew :app:testDebugUnitTest :plugin-core:testDebugUnitTest :app:compileDebugAndroidTestKotlin --continue --no-daemon
+            run :app:testDebugUnitTest :plugin-core:testDebugUnitTest :app:compileDebugAndroidTestKotlin --continue
           else
             set -f; args=(); for name in $ONLY; do args+=(--tests "$name"); done
-            ./gradlew :app:testDebugUnitTest "${args[@]}" --no-daemon
+            run :app:testDebugUnitTest "${args[@]}"
           fi
         
       # Gradle 只在日志里写一行「某某异常 at 某文件」，完整堆栈在附件里，有的环境下载不了附件。
