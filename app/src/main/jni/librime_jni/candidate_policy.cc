@@ -448,6 +448,7 @@ struct PhraseContext {
   bool learned = false;
   // translator/cyime_fuzzy_lead_margin (14 keys, ln units; 0 = off): see FuzzyLeads.
   double fuzzy_lead_margin = 0;
+  bool digits_spell = false;  // t9/digits_spell: see CandidatePolicy::DigitsSpell
   bool user_fuzzy = false;  // translator/cyime_user_fuzzy: 模糊音 is on, not only the schema's own fuzz/ rules (fuzzy_rank.h)
   // Explicit auxiliary filter (cyime_aux) or double-pinyin direct auxiliary table (cyime_aux_auto) is active.
   bool explicit_aux = false;
@@ -580,7 +581,7 @@ class PolicyTranslation : public Translation {
     // On short nine-key input (under t9/more_sentences_min_keys) a second sentence is only there when a dictionary word
     // took its place, and it is shown right behind that word (T9Path::displaced), however its syllables end.
     // With a reading chosen on the left rail the input holds letters too (ke'54).
-    const bool nine = input.find_first_of("23456789") != std::string::npos;
+    const bool nine = !context.digits_spell && input.find_first_of("23456789") != std::string::npos;
     const bool behind_word = nine && best_sentence && end_ - best_sentence->start() < 9 &&
                              WholeWord(As<Sentence>(best_sentence), end_);
     // 26 keys: after the whole-input words, the shorter words that break the input where the first one does come
@@ -2001,6 +2002,7 @@ class CandidatePolicy : public Filter {
         return Likely(word->text(), first->text(), kCompletionMargin, pause_letters_ ? pause_sentence_start_ : false);
       };
     PhraseContext context;
+    context.digits_spell = digits_spell_;
     // The words after the text before: the whole input, or what is left of it after a pick (text_before.h).
     const bool rest = at_end && RestStart(comp) != kNoRest;
     if (rest && !numeric && phrase_context_weight_ > 0 && edit_model_ && !explicit_aux) {
@@ -2989,6 +2991,42 @@ bool RefinePronoun(rime::Context* context) {
   return true;
 }
 
+namespace {
+// 注音: the names on the list of deleted words are what was shown when they were deleted (計畫), and there the dictionary's
+// simplified 计划 is all the candidate policy sees. After the filter that writes the Taiwan forms.
+class HiddenAsShown : public Filter {
+ public:
+  explicit HiddenAsShown(const Ticket& ticket) : Filter(ticket) {}
+  an<Translation> Apply(an<Translation> source, CandidateList*) override {
+    return hidden.empty() || !source ? source : New<Shown>(source);
+  }
+
+ private:
+  class Shown : public Translation {
+   public:
+    explicit Shown(const an<Translation>& source) : source_(source) { Settle(); }
+    bool Next() override {
+      if (exhausted()) return false;
+      source_->Next();
+      Settle();
+      return !exhausted();
+    }
+    an<Candidate> Peek() override { return exhausted() ? nullptr : source_->Peek(); }
+
+   private:
+    void Settle() {
+      while (!source_->exhausted()) {
+        const auto candidate = source_->Peek();
+        if (candidate && !hidden.count(candidate->text())) return;
+        if (!source_->Next() && source_->exhausted()) break;
+      }
+      set_exhausted(true);
+    }
+    an<Translation> source_;
+  };
+};
+}  // namespace
+
 bool RefineWordChoice(rime::Context* context) {
   const auto registered = spelling_policies.find(context);
   if (!context || registered == spelling_policies.end() || !registered->second->ChoosesWords() ||
@@ -3062,6 +3100,7 @@ void InitializeCandidatePolicy(const std::string& user_dir, const std::string& s
   std::ifstream preferences(hidden_path);
   while (std::getline(preferences, line)) if (!line.empty()) hidden.insert(line);
   Registry::instance().Register("cyime_candidate_policy", new Component<CandidatePolicy>());
+  Registry::instance().Register("cyime_hidden_as_shown", new Component<HiddenAsShown>());
   cyime::RegisterMixedInput();
   pins::Initialize(user_dir);
 }

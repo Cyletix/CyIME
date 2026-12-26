@@ -65,6 +65,8 @@ engine:
     - simplifier@zh_tw
     - lua_filter@*cyime_zhuyin_tone
     - simplifier@zhuyin_simplified
+    # 查词页里删掉的词记的是当时显示的字（計畫）：转好字形以后再对一遍。
+    - cyime_hidden_as_shown
     - uniquifier
 
 cyime_rare_merged_keys: true

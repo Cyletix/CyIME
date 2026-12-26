@@ -2466,7 +2466,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     // （注音用户 11-26：没打声调按回车要直接出候选）。以前上屏的是注音符号本身。没有候选时照下面原来的路走。
                     if (ZhuyinKeys.enterSelectsCandidate(zhuyin = hardwareEvent == null && zhuyinHardwareActive(),
                             composing = candState.isComposing, candidateCount = candState.candidates.size)) {
-                        selectCandidateAsync(candState.spaceCandidateIndex(state.inputProfile), snapshot = candState)
+                        // 和空格上屏一样，打完马上按的先整理再上屏（看清了才按的上屏看见的那个，2026-12-27）。
+                        val pick = service.sessionController.refineForSpace(candState,
+                            candState.spaceCandidateIndex(state.inputProfile), SpacePress(android.os.SystemClock.uptimeMillis()))
+                        if (pick.text != null) commitPreparedText(pick.text, isT9 = false)
+                        else selectCandidateAsync(pick.index, snapshot = pick.state)
                         return@command
                     }
                     val engineInput = service.rimeEngine.getInput()

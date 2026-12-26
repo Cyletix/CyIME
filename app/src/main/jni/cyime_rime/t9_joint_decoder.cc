@@ -1280,7 +1280,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     for (const auto& tap : wide_slips ? o.t9_pause_taps_ : o.t9_border_taps_)
       if (tap.first >= q.start && tap.first < q.start + q.input.size())
         cache_key += "#" + std::to_string(tap.first) + tap.second;
-  if (o.t9_decoded_cache_ && !shorthand && (!q.enable_correction || o.t9_cache_with_correction_) &&
+  // (Not where the keys say tones: the rows compared below are the same for ㄋㄧˇ and ㄋㄧˋ, their words are not.)
+  if (o.t9_decoded_cache_ && !shorthand && !q.tones_allowed && (!q.enable_correction || o.t9_cache_with_correction_) &&
       !q.translator->strict_spelling()) {
     auto& owned = q.translator->t9_joint_cache;
     if (!owned) owned = New<T9JointCache>();

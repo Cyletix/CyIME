@@ -292,6 +292,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         seenAtSpaceDown = if (state.isComposing && state.candidates.isNotEmpty() &&
             (index != 0 || shownFrame.wasSeen(state.engineRevision, now))) SpacePick(state, index) else seenBefore(now)
         val waiting = unrefined ?: return
+        // 注音跟在音节后面的空格是第一声，不上屏：先整理了，抬手时那一声反而要等。
+        if (service.uiState.value.inputProfile.scheme == InputScheme.ZHUYIN && ZhuyinKeys.takesTone(waiting.state.inputText)) return
         // 九键（拂动整句）的空格照旧在 [refineT9ForSpace] 里挑，不在按下时先整理。
         if (waiting.t9 || seenAtSpaceDown != null || !withinBudget(waiting, now, forSpace = true)) return
         omissionJob?.cancel()
