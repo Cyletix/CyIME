@@ -15,7 +15,7 @@
   },
   {
    "tag": "on",
-   "ref": "39ab27b5178d0d098edeb2ee2774e93395afdb23",
+   "ref": "074d04df7ddb1a97a45b8a21185737b73ce6bc13",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
@@ -32,7 +32,7 @@
   },
   {
    "tag": "on200",
-   "ref": "39ab27b5178d0d098edeb2ee2774e93395afdb23",
+   "ref": "074d04df7ddb1a97a45b8a21185737b73ce6bc13",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
