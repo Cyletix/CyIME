@@ -5,6 +5,9 @@
 规则在 librime_jni/candidate_policy.cc 的 TypedWithCapitals、InitialReadAsVowel，单位表 app/data/cyime_units.txt。
 小写打的不许变：冷门英文照旧不出，ml、kw 照旧是中文。
 
+2026-12-27：一句拼音里按 Shift 打的英文词（关着中英混输，默认）：制作人是LI你打 → 制作人是Linda，词表里没有的名字原样留着。
+一个大写字母后面接拼音的（U盘、K歌、A型、D美术馆）照旧是字母。规则在 librime_jni/mixed_input.cc 的 shifted_only_。pHs 以前首选「怕H是」，现在照样子打的 pH 就是 pH，「怕H是」第二。
+
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/capital_check.py 工作目录
 退出码 0 = 全过。只读工作目录里的 tpl，用户目录每次新建。
@@ -19,7 +22,7 @@ import tempfile
 from mixed_word_check import FLYPY, ROOT, run
 
 # 编码、词、最多排第几（0 = 前五个里不许有）。
-FULL = [("pH", "pH", 1), ("pH", "噢H", 0), ("pT", "怕T", 1), ("pHs", "怕H是", 1), ("pHhao", "怕H好", 1), ("pHzhi", "pH值", 1),
+FULL = [("pH", "pH", 1), ("pH", "噢H", 0), ("pT", "怕T", 1), ("pHs", "pH是", 1), ("pHs", "怕H是", 2), ("pHhao", "怕H好", 2), ("pHzhi", "pH值", 1),
         ("sT", "是T", 1), ("sT", "啊", 0), ("nihaoH", "你好H", 1), ("woyaopT", "我要跑T", 3),
         ("mL", "mL", 1), ("kW", "kW", 1), ("kWh", "kWh", 1), ("dB", "dB", 1), ("mAh", "mAh", 1), ("MB", "MB", 1),
         ("GB", "GB", 1), ("KB", "KB", 1), ("TB", "TB", 1), ("Hz", "Hz", 1), ("mmHg", "mmHg", 1), ("GHz", "GHz", 1), ("mL", "没L", 2),
@@ -27,6 +30,15 @@ FULL = [("pH", "pH", 1), ("pH", "噢H", 0), ("pT", "怕T", 1), ("pHs", "怕H是"
         ("HTTPS", "HTTPS", 1), ("MV", "MV", 1), ("OK", "OK", 1), ("iPhone", "iPhone", 1),
         ("ml", "买了", 1), ("ml", "mL", 0), ("kw", "kW", 0), ("db", "dB", 0), ("mb", "明白", 1), ("gb", "GB", 0), ("mb", "MB", 0), ("ph", "配合", 1), ("ph", "pH", 0),
         ("whose", "whose", 0), ("nintendo", "Nintendo", 0), ("ok", "ok", 1), ("google", "Google", 1)]
+SENTENCES = [("gaosuLisa", "告诉Lisa", 1), ("zhizuorenshiLinda", "制作人是Linda", 1), ("gaosuTomwozaijia", "告诉Tom我在家", 1),
+             ("zaiWindowsshang", "在Windows上", 1), ("zaiYoutubeshangkan", "在YouTube上看", 1), ("womenyongWifiba", "我们用WiFi吧", 1),
+             ("woyongiPhonepaizhao", "我用iPhone拍照", 1), ("zaieBayshangmai", "在eBay上买", 1), ("wodeiPad", "我的iPad", 1),
+             ("woyaomaiMacBookPro", "我要买MacBookPro", 1), ("yongChatGPTxiedaima", "用ChatGPT写代码", 1), ("Mikeshuotabuqu", "Mike说他不去", 1),
+             ("womenxihuanEmma", "我们喜欢Emma", 1), ("woxihuanRihanna", "我喜欢Rihanna", 1), ("woxihuanRihannahenhaoting", "我喜欢Rihanna很好听", 1),
+             ("womenqukanMV", "我们去看MV", 1), ("kanNBAzongjuesai", "看NBA总决赛", 1), ("womendePPTzuohaole", "我们的PPT做好了", 1),
+             ("wodeUpan", "我的U盘", 1), ("quKge", "去K歌", 1), ("woshiAxing", "我是A型", 1), ("jiaoshizaiAdong", "教室在A栋", 1),
+             ("Bzhanshangkan", "B站上看", 1), ("Dmeishuguanhaowanma", "D美术馆好玩吗", 2), ("woyaomaiTxu", "我要买T恤", 1), ("womenqu", "我们去", 1)]
+FULL += SENTENCES
 DOUBLE = [("mL", "mL", 1), ("kWh", "kWh", 1), ("PayPal", "PayPal", 1), ("Nintendo", "Nintendo", 1), ("paypal", "PayPal", 0)]
 
 
