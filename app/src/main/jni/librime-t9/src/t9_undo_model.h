@@ -30,6 +30,9 @@ struct T9CommitCapture {
     // the input: what was offered for the letters this candidate and the ones picked after it stand for
     // (T9Processor::MarkChangedFromOffered, 2026-12-23).
     std::string led;
+    // Taken as it stood, with a 他, 她 or 它 that may only follow the talk (recent_pronoun.h, MayOnlyFollow): seen when it is
+    // taken, for afterwards what was typed last is this very text.
+    bool may_only_follow = false;
     bool valid() const { return !text.empty() && (!code.empty() || !table_code.empty()); }
 };
 

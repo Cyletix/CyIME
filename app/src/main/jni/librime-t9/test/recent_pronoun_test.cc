@@ -96,6 +96,31 @@ TEST(RecentPronoun, LeavesWhatHasNoScore) {
   EXPECT_EQ(fewer, std::vector<double>{-1});
 }
 
+TEST(RecentPronoun, ASentenceThatOnlyFollowsIsNotLearnedWhole) {
+  RecentPronoun recent;
+  EXPECT_FALSE(recent.MayOnlyFollow("", "她看起来很累", 0)) << "nothing to follow: the models chose it";
+  recent.Typed("我见到她了", 0);
+  EXPECT_TRUE(recent.MayOnlyFollow("", "她看起来很累", 0));
+  EXPECT_FALSE(recent.MayOnlyFollow("", "它看起来很旧", 0)) << "another than the one followed";
+  EXPECT_FALSE(recent.MayOnlyFollow("", "我们走吧", 0));
+  EXPECT_FALSE(recent.MayOnlyFollow("", "知道她", 0)) << "a piece follows each time it is typed";
+  EXPECT_FALSE(recent.MayOnlyFollow("", "她们都来了吗", 0)) << "她, then 她们: not followed";
+  EXPECT_FALSE(recent.MayOnlyFollow("", "她看起来很累", 60)) << "an hour later hardly followed any more";
+  EXPECT_TRUE(recent.MayOnlyFollow("它坏了，", "它要修一修", 60)) << "named in the text before";
+  recent.Typed("他也来", 0);
+  EXPECT_TRUE(recent.MayOnlyFollow("", "他看起来很累", 0));
+  recent.Clear();
+  EXPECT_FALSE(recent.MayOnlyFollow("", "她看起来很累", 0));
+}
+
+TEST(RecentPronoun, WhatIsLearnedNextToOne) {
+  EXPECT_TRUE(cyime::AboutPronoun("我给", "她"));
+  EXPECT_TRUE(cyime::AboutPronoun("我给她", "创造"));
+  EXPECT_TRUE(cyime::AboutPronoun("我给她做", "饭"));
+  EXPECT_FALSE(cyime::AboutPronoun("我给她创造", "机会"));
+  EXPECT_FALSE(cyime::AboutPronoun("", "其他"));
+}
+
 TEST(RecentPronoun, WithNothingToFollowSheGoesALittleBehindTheSameWithHe) {
   RecentPronoun recent;
   const auto weighed = [&](const std::vector<std::string>& texts, const std::string& before = "") {

@@ -1180,7 +1180,11 @@ bool T9Processor::MemorizeEntry(const std::string& text,
             chinese_text.clear();
             chinese_code.clear();
         };
+        // One first candidate taken as it stood that may only follow the talk (recent_pronoun.h): its words are counted
+        // where they stand below, the sentence is not kept.
+        const bool keep = capture->size() != 1 || !capture->front().may_only_follow;
         for (const auto& part : *capture) {
+            if (!keep) break;
             if (part.table_code.empty()) {
                 chinese_text += part.text;
                 chinese_code.insert(chinese_code.end(), part.code.begin(), part.code.end());
@@ -1213,6 +1217,9 @@ bool T9Processor::MemorizeEntry(const std::string& text,
 void T9Processor::MarkChangedFromOffered(T9CommitCapture* captured) const {
     if (captured->by_hand || !captured->valid() || !captured->table_code.empty()) return;
     const auto& captures = undo_model_.commit_captures();
+    if (captures.empty())
+        captured->may_only_follow = cyime::TypedText::Here().pronoun().MayOnlyFollow(
+            !commit_before_.empty() && commit_before_[0] == '\x1e' ? commit_before_.substr(1) : std::string(), captured->text);
     size_t first = 0;
     while (first < captures.size() && captures[first].led.empty()) ++first;
     if (first == captures.size()) return;
@@ -1233,11 +1240,11 @@ void T9Processor::LearnContextOfCommit(const std::vector<T9CommitCapture>& captu
         if (part.table_code.empty()) {
             const double amount = part.by_hand ? 1.0 : cyime::kAccepted;
             if (part.words.empty()) {
-                user_dict_->LearnContext(before, part.text, amount);
+                if (!part.may_only_follow) user_dict_->LearnContext(before, part.text, amount);
             } else {
                 std::string at = before;
                 for (const auto& word : part.words) {
-                    user_dict_->LearnContext(at, word, amount);
+                    if (!part.may_only_follow || !cyime::AboutPronoun(at, word)) user_dict_->LearnContext(at, word, amount);
                     at += word;
                 }
             }

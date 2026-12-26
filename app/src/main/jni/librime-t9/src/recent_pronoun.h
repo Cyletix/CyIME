@@ -149,6 +149,26 @@ inline void WeighPronouns(const std::string& before, const PronounTyped& last, c
   }
 }
 
+// Whether the sentence `text`, a first candidate taken as it stood after `before`, may have its 他, 她 or 它 only because the talk
+// was of that one. The next talk may be of another, so such a sentence is not learned as a whole, nor that its 她 stands
+// where it does (2026-12-26): of 75 ordinary sentences taken one after another, one wrong 她 led to the next, and all of
+// them came with 她 again when typed another day. The other words are learned as ever. Not a word or a piece (她的,
+// 知道她), which follows the talk each time it is typed.
+inline bool MayOnlyFollow(const std::string& before, const std::string& text, const PronounTyped& last,
+                          const PronounTyped& many, double now) {
+  const std::string its = PronounIn(text, true);
+  if (its.empty() || text.size() <= 3 * 3) return false;
+  double pull = 0;
+  return FollowPronoun(before, text, last, many, now, &pull) == its && pull >= kPronounDefault;
+}
+
+// Whether what is learned of `word`, typed after `before` (learned_context.h: the two characters before it name the
+// place), is about a 他, 她 or 它: it has one, or stands within two characters after one.
+inline bool AboutPronoun(const std::string& before, const std::string& word) {
+  const std::string near = before.size() > 6 ? before.substr(before.size() - 6) : before;
+  return !PronounIn(word, true).empty() || !PronounIn(near, true).empty();
+}
+
 class RecentPronoun {
  public:
   // What was typed here. Text without one of them changes nothing.
@@ -175,6 +195,11 @@ class RecentPronoun {
              double now = PronounMinutes()) const {
     std::lock_guard<std::mutex> lock(mutex_);
     WeighPronouns(before, last_, many_, now, texts, scores);
+  }
+
+  bool MayOnlyFollow(const std::string& before, const std::string& text, double now = PronounMinutes()) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return cyime::MayOnlyFollow(before, text, last_, many_, now);
   }
 
   void Clear() {
