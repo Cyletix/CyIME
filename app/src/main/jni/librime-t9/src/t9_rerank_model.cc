@@ -17,6 +17,7 @@
 
 #if defined(_WIN32)
 #include <fstream>
+#include <functional>
 #else
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -62,7 +63,7 @@ constexpr size_t kHeadWidth = 64;  // of one attention head
 constexpr int32_t kStart = 1;      // <s>
 constexpr size_t kOuts = 8;        // outputs of a matrix worked out side by side
 constexpr size_t kRows = 4;        // characters worked out side by side
-constexpr size_t kKept = 224;      // characters remembered between calls
+constexpr size_t kKept = 224;      // characters remembered between calls, 18 KB each
 
 // ---- Eight numbers at a time. ----
 #if defined(CYIME_X86)
@@ -883,10 +884,12 @@ struct T9RerankModel::Tree {
   bool alone = false;  // no thread was to be had: not asked for again
   struct Node {
     int32_t parent = -1, token = 0, place = 0;
-    bool wanted = false, weighed = false;
+    bool weighed = false;
+    uint32_t last = 0;  // the call that needed it last
     float top = 0, whole = 0;  // the log of the sum over the vocabulary
     Scale scale;
   };
+  uint32_t call = 0;
   std::vector<Node> nodes;
   std::map<std::pair<int32_t, int32_t>, int32_t> after;  // (node, character read next) -> node
   std::vector<float> seen;                              // node, layer: key, value
@@ -899,8 +902,53 @@ struct T9RerankModel::Tree {
       n.parent = parent; n.token = token; n.place = place;
       nodes.push_back(n);
     }
-    nodes[static_cast<size_t>(known.first->second)].wanted = true;
+    nodes[static_cast<size_t>(known.first->second)].last = call;
     return known.first->second;
+  }
+
+  // Takes back the characters from `from` on, noted for a call but not read.
+  void Drop(size_t from, size_t block, size_t width) {
+    for (size_t i = from; i < nodes.size(); ++i) after.erase({nodes[i].parent, nodes[i].token});
+    nodes.resize(from);
+    seen.resize(from * block);
+    end.resize(from * width);
+  }
+
+  // Leaves at most `room` characters: those the last calls needed, of the oldest of these the first ones. `block`, `width`: the
+  // numbers kept for each in `seen` and `end`.
+  void Shrink(size_t room, size_t block, size_t width) {
+    if (nodes.size() <= room) return;
+    std::vector<uint32_t> calls;
+    for (const Node& n : nodes) calls.push_back(n.last);
+    std::nth_element(calls.begin(), calls.begin() + static_cast<std::ptrdiff_t>(room), calls.end(), std::greater<uint32_t>());
+    const uint32_t oldest = calls[room];
+    Leave(oldest, room - static_cast<size_t>(std::count_if(nodes.begin(), nodes.end(), [&](const Node& n) { return n.last > oldest; })),
+          block, width);
+  }
+  // Leaves the characters needed by the calls after `oldest`, and the first `some` of those `oldest` needed last. A character's
+  // beginning comes before it and was needed whenever it was, so what stays still hangs together.
+  void Leave(uint32_t oldest, size_t some, size_t block, size_t width) {
+    std::vector<int32_t> now(nodes.size(), -1);
+    size_t kept = 0;
+    for (size_t i = 0; i < nodes.size(); ++i) {
+      if (nodes[i].last < oldest || (nodes[i].last == oldest && !some)) continue;
+      if (nodes[i].last == oldest) --some;
+      now[i] = static_cast<int32_t>(kept);
+      Node n = nodes[i];
+      if (n.parent >= 0) n.parent = now[static_cast<size_t>(n.parent)];
+      nodes[kept] = n;
+      if (kept != i) {
+        std::copy_n(&seen[i * block], block, &seen[kept * block]);
+        std::copy_n(&end[i * width], width, &end[kept * width]);
+      }
+      ++kept;
+    }
+    nodes.resize(kept);
+    seen.resize(kept * block);
+    end.resize(kept * width);
+    std::map<std::pair<int32_t, int32_t>, int32_t> moved;
+    for (size_t i = 0; i < nodes.size(); ++i) moved.emplace(std::make_pair(nodes[i].parent, nodes[i].token), static_cast<int32_t>(i));
+    after.swap(moved);
   }
 };
 
@@ -914,9 +962,15 @@ void T9RerankModel::Forget() {
   std::vector<int8_t>().swap(tree_->end);
 }
 
+size_t T9RerankModel::Room() const { return std::max(kKept, kept_); }
+
 void T9RerankModel::Remember(size_t characters) {
   kept_ = characters;
-  if (tree_->nodes.size() > std::max(kKept, kept_)) Forget();
+  if (tree_->nodes.size() <= Room()) return;
+  // The memory goes back at once. What stays is the end of what was read: the next pause mostly goes on from there.
+  tree_->Shrink(Room(), layers_.size() * 2 * width_, width_);
+  tree_->seen.shrink_to_fit();
+  tree_->end.shrink_to_fit();
 }
 
 std::unique_ptr<T9RerankModel> T9RerankModel::Load(const std::filesystem::path& onnx_file) {
@@ -1121,7 +1175,7 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
   const auto good = [&](int32_t token) { return token >= 0 && static_cast<size_t>(token) < vocabulary_; };
   if (!std::all_of(context.begin(), context.end(), good)) return result;
   last_read_ = 0;
-  if (tree_->nodes.size() > std::max(kKept, kept_)) Forget();
+  ++tree_->call;
   std::vector<std::vector<int32_t>> way(texts.size());
   const auto lay = [&]() -> size_t {  // the nodes these texts need; from which on they are new
     const size_t old = tree_->nodes.size();
@@ -1140,14 +1194,16 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
   };
   if (context.size() + 1 >= places_) return result;
   size_t from = lay();
-  if (from && tree_->nodes.size() > std::max(kKept, kept_)) {  // no room for what is remembered beside what is asked
-    Forget();
+  const size_t block = layers_.size() * 2 * width_;
+  if (from && tree_->nodes.size() > 2 * Room()) {  // much more than there is room for: only what is asked now stays
+    tree_->Drop(from, block, width_);
+    tree_->Leave(tree_->call - 1, 0, block, width_);
     from = lay();
   }
   last_read_ = tree_->nodes.size() - from;
-  // Stopped: the new characters are noted but not read (or half), so all of it goes, as after a throw.
+  // Stopped: the new characters are noted but not read (or half) and go; what was read before them stays.
   if (!Read(from, stop) || (stop && stop())) {
-    Forget();
+    tree_->Drop(from, block, width_);
     return result;
   }
   std::vector<int32_t> open;
@@ -1179,7 +1235,8 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
     }
     result[i] = total;
   }
-  if (tree_->nodes.size() > std::max(kKept, kept_)) Forget();
+  // Not all of it, as until 2026-12-26: a search for a long sentence then read its beginnings again and again.
+  if (tree_->nodes.size() > Room()) tree_->Shrink(Room() * 3 / 4, block, width_);
   return result;
 }
 

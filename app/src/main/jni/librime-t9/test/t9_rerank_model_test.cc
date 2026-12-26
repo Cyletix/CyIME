@@ -247,6 +247,38 @@ TEST_F(RerankModelTest, ReadsWhatIsSharedOnce) {
   EXPECT_EQ(own->last_read(), 2u);
 }
 
+// A long search asks at one place for more characters than are remembered, and at the next for the same ones and one more.
+// Until 2026-12-26 it read all of them again each time.
+TEST_F(RerankModelTest, ASearchThatNeedsMoreThanItsRoomKeepsTheBeginnings) {
+  const auto own = cyime::T9RerankModel::Load(Write(model_.File()));
+  const auto fresh = cyime::T9RerankModel::Load(Write(model_.File()));
+  ASSERT_TRUE(own && fresh);
+  constexpr size_t kRoom = 300, kTexts = 16;
+  own->Remember(kRoom);
+  std::vector<std::vector<int32_t>> texts;
+  for (size_t i = 0; i < kTexts; ++i) texts.push_back(Some(24));
+  own->Score({}, texts);
+  const size_t all = own->last_read();
+  ASSERT_GT(all, kRoom);
+  for (int place = 0; place < 8; ++place) {
+    for (auto& text : texts) text.push_back(Some(1)[0]);
+    const auto scores = own->Score({}, texts);
+    EXPECT_LE(own->last_read(), all + kTexts * static_cast<size_t>(place + 1) - kRoom * 3 / 4) << place;
+    for (size_t i = 0; i < texts.size(); ++i) {
+      fresh->Forget();
+      EXPECT_EQ(scores[i], fresh->Score({}, {texts[i]})[0]) << place;
+    }
+  }
+  // The search over, the usual room holds: the next pause goes on from what is left.
+  own->Remember(0);
+  const auto scores = own->Score({}, texts);
+  EXPECT_LT(own->last_read(), all + kTexts * 8);
+  for (size_t i = 0; i < texts.size(); ++i) {
+    fresh->Forget();
+    EXPECT_EQ(scores[i], fresh->Score({}, {texts[i]})[0]);
+  }
+}
+
 TEST_F(RerankModelTest, StoppedHalfWayKeepsNothingHalfRead) {
   const auto own = cyime::T9RerankModel::Load(Write(model_.File()));
   const auto fresh = cyime::T9RerankModel::Load(Write(model_.File()));
@@ -260,6 +292,8 @@ TEST_F(RerankModelTest, StoppedHalfWayKeepsNothingHalfRead) {
     const auto stopped = own->Score(context, texts, [&] { return times++ >= asked; });
     for (double v : stopped) EXPECT_TRUE(std::isnan(v)) << asked;
     EXPECT_GT(times, 0);
+    own->Score(context, {{10, 11, 20, 21}});
+    EXPECT_EQ(own->last_read(), 0u) << asked;  // read before the one that was stopped: still there
     const auto again = own->Score(context, texts);
     for (size_t i = 0; i < texts.size(); ++i) EXPECT_EQ(again[i], fresh->Score(context, {texts[i]})[0]) << asked;
   }

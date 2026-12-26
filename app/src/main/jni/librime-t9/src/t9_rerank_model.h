@@ -34,7 +34,7 @@ class T9RerankModel {
   // Forgets what earlier calls read.
   void Forget();
   // How many characters may be remembered from one call to the next (a search from left to right asks for more than the
-  // usual number while it runs); 0 is the usual number, and what is over it is forgotten at once.
+  // usual number while it runs); 0 is the usual number, and of what is over it the oldest is forgotten at once.
   void Remember(size_t characters);
 
  private:
@@ -42,6 +42,7 @@ class T9RerankModel {
   struct Layer;
   struct Tree;
   T9RerankModel();
+  size_t Room() const;
   std::vector<double> ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
                                    const std::function<bool()>& stop);
   bool Read(size_t from, const std::function<bool()>& stop);  // false: stopped
