@@ -383,14 +383,14 @@ class SpaceAfterTypingImeTest {
                 if (aimed != null && at != null && !replaced()) {
                     if (holding) {
                         // 九键换得早，早点按下去；按下时手指底下是它就算。
-                        val from = shownAt + if (schema == "t9_pinyin") 130 else 380
+                        val from = shownAt + if (schema == "t9_pinyin") 130 else 480
                         while (SystemClock.uptimeMillis() < from && !replaced()) SystemClock.sleep(1)
                         if (!replaced()) {
                             val down = SystemClock.uptimeMillis()
                             touch(android.view.MotionEvent.ACTION_DOWN, down, at)
-                            while (!replaced() && SystemClock.uptimeMillis() < down + 380) SystemClock.sleep(2)
+                            while (!replaced() && SystemClock.uptimeMillis() < down + 330) SystemClock.sleep(2)
                             val changed = replaced()
-                            if (changed) SystemClock.sleep(50)
+                            if (changed) SystemClock.sleep(40)
                             touch(android.view.MotionEvent.ACTION_UP, down, at)
                             if (changed) how = "按着时换"
                         }
