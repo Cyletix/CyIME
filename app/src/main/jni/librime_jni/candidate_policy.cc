@@ -449,6 +449,7 @@ struct PhraseContext {
   // translator/cyime_fuzzy_lead_margin (14 keys, ln units; 0 = off): see FuzzyLeads.
   double fuzzy_lead_margin = 0;
   bool digits_spell = false;  // t9/digits_spell: see CandidatePolicy::DigitsSpell
+  bool flicked = false;  // nine keys, and the input is letters flicked one by one
   bool user_fuzzy = false;  // translator/cyime_user_fuzzy: 模糊音 is on, not only the schema's own fuzz/ rules (fuzzy_rank.h)
   // Explicit auxiliary filter (cyime_aux) or double-pinyin direct auxiliary table (cyime_aux_auto) is active.
   bool explicit_aux = false;
@@ -747,6 +748,10 @@ class PolicyTranslation : public Translation {
           // rule above never reached the guessed 偶看 欧卡. A completion is longer than what was typed; the word the keys
           // spell in full goes ahead of it (as a learned completion gives way to a word spelt in full, learned_spelling.h).
           if (phrase && phrase->type() == "completion") { insertion = previous; continue; }
+          // Letters flicked on nine keys (九键双拼): the sentences are the joint decoder's and stand with the words, where
+          // Rime's own came after English. One put together from single words is no word (替么 for time, 躺虫 for this).
+          const auto line = context.flicked ? As<Sentence>(phrase) : nullptr;
+          if (line && line->components().size() > 1) { insertion = previous; continue; }
           if (!phrase || HanCharacters(phrase->text()).empty() ||
               (SpellingCoverage(phrase) >= 1.0 && !Corrected(phrase))) break;
           if (english && !Corrected(phrase) && phrase->weight() >= *english) break;
@@ -2003,6 +2008,7 @@ class CandidatePolicy : public Filter {
       };
     PhraseContext context;
     context.digits_spell = digits_spell_;
+    context.flicked = nine_keys_ && !numeric;
     // The words after the text before: the whole input, or what is left of it after a pick (text_before.h).
     const bool rest = at_end && RestStart(comp) != kNoRest;
     if (rest && !numeric && phrase_context_weight_ > 0 && edit_model_ && !explicit_aux) {

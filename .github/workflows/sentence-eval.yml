@@ -45,8 +45,8 @@ jobs:
       - id: key
         run: |
           cd repo
-          for p in app/src/main/jni patches app/data app/src/main/assets app/build-logic tools/ime_lab/host_replay tools/ime_lab/android_replay; do git rev-parse "HEAD:$p"; done > /tmp/trees
-          (cd ../tools && for p in tools/ime_lab/public_eval/SentenceEvalProbe.java tools/ime_lab/public_eval/ci_prepare.sh tools/ime_lab/public_eval/build_set.py; do git rev-parse "HEAD:$p"; done) >> /tmp/trees
+          for p in app/src/main/jni patches app/data app/src/main/assets app/build-logic tools/ime_lab/host_replay tools/ime_lab/android_replay app/src/main/java/com/kingzcheung/xime/settings/DoublePinyinScheme.kt; do git rev-parse "HEAD:$p"; done > /tmp/trees
+          (cd ../tools && for p in tools/ime_lab/public_eval/SentenceEvalProbe.java tools/ime_lab/public_eval/ci_prepare.sh tools/ime_lab/public_eval/build_set.py tools/ime_lab/public_eval/t9_double_schema.py; do git rev-parse "HEAD:$p"; done) >> /tmp/trees
           echo "key=eval-engine-$(sha256sum < /tmp/trees | cut -c1-24)" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache@v6

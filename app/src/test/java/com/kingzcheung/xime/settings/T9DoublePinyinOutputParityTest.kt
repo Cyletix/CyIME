@@ -18,6 +18,42 @@ class T9DoublePinyinOutputParityTest {
             "cyime_datetime" to "时间日期跟 t9_date_translator 走，快捷码按全拼数字码认（sj rq），九键双拼的码不同",
             "lua_filter@*cyime_greek_letters" to "希腊字母名按全拼读音或全拼数字码比对，九键双拼的两键数字码对不上",
         )
+
+        /** 九键全拼 t9 段有、九键双拼故意不写或写得不一样的设置（不一样的值写在冒号后面）。 */
+        val T9_EXCEPTIONS = mapOf(
+            "dictionary_beam" to "双拼两个数字能读成的音节多，同一串数字的词多：64",
+            "learned_code_prior" to "同上，选一次往前走得多些：3",
+            "shorthand_word" to "双拼没有简拼", "shorthand_tail" to "双拼没有简拼", "erhua_alone_cost" to "双拼没有只打一个 r 的儿化",
+            "digit_edit_margin" to "漏键、打反不查：两个数字几乎都读得成一个字", "cache_with_correction" to "同上", "correction_penalty" to "同上",
+            "border_slip_margin" to "按偏不查，同上", "pause_slip_charge" to "同上", "pause_slip_weight" to "同上",
+            "pause_slip_margin" to "同上", "pause_slip_cut_margin" to "同上", "pause_edit_reads" to "同上", "pause_edit_doubt" to "同上",
+            "alone_table" to "表按全拼数字码查", "enable_date_translator" to "快捷码按全拼数字码认", "enable_abbrev_recall" to "双拼没有简拼",
+            // 九键全拼写着、值等于不用的。
+            "ngram_eos_weight" to "0", "final_particles" to "只给下面三项用", "particle_eos_weight" to "0",
+            "particle_bigram_after_start" to "false", "particle_alternative_margin" to "0", "ngram_merge_segmentations" to "false",
+        )
+    }
+
+    /** t9 段里直接写着的设置（不含再下一层）。 */
+    private fun t9Settings(schema: String): Map<String, String> =
+        schema.substringAfter("\nt9:\n").lineSequence().takeWhile { it.isBlank() || it.startsWith("  ") }
+            .filter { Regex("  [a-zA-Z_]+: .*").matches(it) }
+            .associate { it.trim().substringBefore(":") to it.substringAfter(": ").substringBefore(" #").trim() }
+
+    /**
+     * 整句（2026-12-27）：九键双拼和九键全拼用同一套解码、同一份模型。以前九键双拼整个没接，没人发现；
+     * 九键全拼以后加了、改了设置，这里会失败，直到九键双拼也跟上，或在 [T9_EXCEPTIONS] 写明为什么不用。
+     */
+    @Test fun nineKeyDoublePinyinMakesSentencesAsNineKeyPinyinDoes() {
+        val pinyin = t9Settings(repoFile("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readText())
+        assertEquals("true", pinyin["joint_decoder"])
+        for (scheme in DoublePinyinScheme.BUILTINS) {
+            val double = t9Settings(scheme.t9Schema())
+            for ((key, value) in pinyin) if (key !in T9_EXCEPTIONS) assertEquals("${scheme.id} t9/$key", value, double[key])
+            assertEquals("64", double["dictionary_beam"])
+            assertEquals("3", double["learned_code_prior"])
+        }
+        for (name in T9_EXCEPTIONS.keys) assertTrue(name, name in pinyin)
     }
 
     private fun repoFile(rel: String): File =
