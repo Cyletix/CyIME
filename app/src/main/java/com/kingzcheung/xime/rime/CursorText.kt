@@ -43,5 +43,6 @@ internal object CursorText {
     fun removed(text: String): String? = text.split(AFTER).getOrNull(2)?.takeIf { it.isNotEmpty() }
 
     /** 刚选好的 [chosen] 接在光标前面，后面的字不变；删掉的那个已经换上新的了，不再带着。 */
-    fun append(text: String, chosen: String): String = join(before(text) + chosen, after(text))!!
+    fun append(text: String, chosen: String): String =
+        (before(text) + chosen).let { join(it, after(text)) ?: it }
 }
