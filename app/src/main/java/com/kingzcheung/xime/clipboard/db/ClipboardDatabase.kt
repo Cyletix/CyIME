@@ -180,6 +180,11 @@ abstract class ClipboardDatabase : RoomDatabase() {
             }
         }
 
+        /** 清空历史时：救不全的坏库留在旁边的原件里也有原文（[ClipboardSalvage]），一起删。 */
+        internal fun forgetDamagedCopies(context: Context) {
+            runCatching { ClipboardSalvage.forgetAsides(context.applicationContext.getDatabasePath(DATABASE_NAME)) }
+        }
+
         /** 救库自己出了错也照常往下打开。 */
         private fun repairDamaged(file: File) {
             runCatching { ClipboardSalvage.repair(file) }

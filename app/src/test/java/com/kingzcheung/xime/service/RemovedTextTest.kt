@@ -134,4 +134,23 @@ class RemovedTextTest {
         assertNull(box.removed.read(box.text, 48, null))
         assertEquals("参观", box.read())
     }
+
+    @Test fun `an app that restarts input at every change goes on in a new connection`() {
+        val old = RemovedText()
+        assertNull(old.read("我们下午去", 48, ""))
+        old.committed("参观"); old.selected(false, 7)
+        old.erased(1)
+        val second = RemovedText().apply { continueFrom(old); selected(false, 6) }
+        second.erased(1)
+        val third = RemovedText().apply { continueFrom(second); selected(false, 5) }
+        assertEquals("参观", third.read("我们下午去", 48, ""))
+        // 发出去清空也是重启输入：不算删。
+        third.committed("餐馆"); third.selected(false, 7)
+        val sent = RemovedText().apply { continueFrom(third); selected(false, 0) }
+        sent.erased(1)
+        assertNull(sent.read("", 48, ""))
+        // 密码框里记的什么也没有，搬过来也不记。
+        val secret = RemovedText().apply { started(enabled = false) }
+        assertNull(RemovedText().apply { continueFrom(secret); committed("参观"); erased(2) }.read("", 48, ""))
+    }
 }

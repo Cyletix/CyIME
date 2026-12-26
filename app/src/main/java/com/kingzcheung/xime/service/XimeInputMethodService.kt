@@ -5909,11 +5909,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             if (detachedComposition == null) attribute?.initialSelStart ?: -1 else -1,
             if (detachedComposition == null) attribute?.initialSelEnd ?: -1 else -1,
             enabled = !editorSecret && !TerminalEditor.active)
-        (startConnection as? TrackedInputConnection)?.removed?.let {
-            // 有的宿主每改一次字就重启一次输入：同一个框接着算。
+        (startConnection as? TrackedInputConnection)?.let { connection ->
+            val removed = connection.removed
+            // 有的宿主每改一次字就重启一次输入：同一个框接着算。重启时系统给的是新连接，记着的从旧的那个搬过来。
+            connection.removedBefore?.let { before -> if (sameField) removed.continueFrom(before) }
+            connection.removedBefore = null
             if (restarting && !editorSecret && !TerminalEditor.active)
-                it.selected(attribute?.initialSelStart != attribute?.initialSelEnd, attribute?.initialSelStart ?: -1)
-            else it.started(enabled = !editorSecret && !TerminalEditor.active)
+                removed.selected(attribute?.initialSelStart != attribute?.initialSelEnd, attribute?.initialSelStart ?: -1)
+            else removed.started(enabled = !editorSecret && !TerminalEditor.active)
         }
         voicePillResumePending = pillResumeOnStart && voicePillResumeEnabled() &&
             voicePillResume.appliesTo(attribute?.packageName) && voicePillResumeFieldAllowed()
@@ -6259,7 +6262,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     PreviousMessage.committed(currentInputEditorInfo?.packageName, text, isSecretEditor(), connection = base)
                 },
                 onErased = PreviousMessage::clear,
-            ).also { trackedConnection = it }
+            ).also {
+                it.removedBefore = trackedConnection?.removed
+                trackedConnection = it
+            }
         }
     }
 

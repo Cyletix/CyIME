@@ -31,6 +31,20 @@ internal class RemovedText {
     /** 新输入框：之前的一律不算。 */
     @Synchronized fun started(enabled: Boolean) { clear(); disabled = !enabled }
 
+    /** 应用重启了同一个输入框，系统给了新连接：接着 [other] 记的算。 */
+    @Synchronized fun continueFrom(other: RemovedText) {
+        if (other === this) return
+        synchronized(other) {
+            text = other.text
+            at = other.at
+            until = other.until
+            erased = other.erased
+            replacing = other.replacing
+            disabled = other.disabled
+        }
+        stale = true
+    }
+
     @Synchronized fun erased(count: Int) {
         if (count <= 0 || disabled) return
         erased = (erased + count).coerceAtMost(MAX_TEXT)

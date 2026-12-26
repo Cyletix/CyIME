@@ -201,4 +201,16 @@ class ClipboardSalvageTest {
         assertNull(ClipboardSalvage.repair(file, now = 41 * day))
         assertEquals(listOf("${file.name}.damaged-${35 * day}.kept"), dir.list()!!.filter { it.endsWith(".kept") || it.endsWith(".salvage") })
     }
+
+    @Test
+    fun `clearing the history forgets the damaged copies and nothing else`() {
+        filled()
+        val dir = file.parentFile!!
+        File(dir, "${file.name}.damaged-1.kept").writeText("text")
+        File(dir, "${file.name}.damaged-1.kept-wal").writeText("text")
+        val before = file.readBytes()
+        ClipboardSalvage.forgetAsides(file)
+        assertTrue(dir.list()!!.none { ".damaged-" in it })
+        assertArrayEquals(before, file.readBytes())
+    }
 }
