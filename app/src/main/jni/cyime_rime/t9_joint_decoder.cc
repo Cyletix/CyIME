@@ -392,17 +392,25 @@ static double T9WholeTextPrior(GramDb* db, const string& text) {
 }
 
 
-// wanted(end): false leaves that end's bucket unread (its entries are never built).
-template <class QueryResult, class Wanted>
+// wanted(end): false leaves that end's bucket unread (its entries are never built). allowed(end, entry): false passes the
+// entry over without taking a place of the budget (a word whose characters cannot have the tones typed, T9ScriptQuery).
+template <class QueryResult, class Wanted, class Allowed>
 static void T9Collect(map<int, DictEntryList>& destination,
-                      const an<QueryResult>& result, size_t budget, Wanted wanted) {
+                      const an<QueryResult>& result, size_t budget, Wanted wanted, Allowed allowed) {
   if (!result) return;
   for (auto& end : *result) {
     if (!wanted(end.first)) continue;
     auto& entries = destination[end.first];
     // Bound each source independently, before the source-neutral merge.
-    for (size_t n = 0; n < budget && !end.second.exhausted(); ++n) {
-      entries.push_back(end.second.Peek());
+    // (Passed over at most 16 times as many as are taken: a syllable has some hundred characters.)
+    for (size_t n = 0, passed = 0; n < budget && passed < 16 * budget && !end.second.exhausted();) {
+      const auto entry = end.second.Peek();
+      if (allowed(end.first, *entry)) {
+        entries.push_back(entry);
+        ++n;
+      } else {
+        ++passed;
+      }
       end.second.Next();
     }
   }
@@ -410,7 +418,7 @@ static void T9Collect(map<int, DictEntryList>& destination,
 template <class QueryResult>
 static void T9Collect(map<int, DictEntryList>& destination,
                       const an<QueryResult>& result, size_t budget) {
-  T9Collect(destination, result, budget, [](int) { return true; });
+  T9Collect(destination, result, budget, [](int) { return true; }, [](int, const DictEntry&) { return true; });
 }
 }  // namespace
 
@@ -1403,7 +1411,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                                    nine_keys, previous ? stable : 0);
     for (auto& start : buckets)
       T9Collect(system[start.first], start.second, o.t9_source_budget_,
-                [&](int end) { return carried(static_cast<int>(start.first), end) == 0; });
+                [&](int end) { return carried(static_cast<int>(start.first), end) == 0; },
+                [&](int end, const DictEntry& entry) { return q.TonesAllow(start.first, static_cast<size_t>(end), entry); });
   }
   // One revision check and one cursor of the user dictionary for all the starts of this key.
   UserDictionary::Batch user_batch(user_dict);
@@ -1414,7 +1423,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       T9LookupScope scope(&user_reach); T9OriginScope origin(start);
       // The first start keeps every end: learned_whole below reads the user's words of all of them.
       T9Collect(user, user_dict->Lookup(syllables, start, 0), o.t9_source_budget_,
-                [&](int end) { return start == 0 || carried(static_cast<int>(start), end) == 0; });
+                [&](int end) { return start == 0 || carried(static_cast<int>(start), end) == 0; },
+                [&](int end, const DictEntry& entry) { return q.TonesAllow(start, static_cast<size_t>(end), entry); });
     }
     // Keep what the user committed from the first key on: the merge below may keep the system entry of a
     // learned word, and the ordering of whole-input words reads the user's own evidence from here.
@@ -1533,7 +1543,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         auto& list = graph[0][static_cast<int>(total)];
         for (size_t n = 0; n < o.t9_whole_input_phrases_ && !bucket->second.exhausted(); ++n) {
           auto entry = bucket->second.Peek();
-          if (!entry->IsPredictiveMatch() &&
+          if (!entry->IsPredictiveMatch() && q.TonesAllow(0, total, *entry) &&
               std::none_of(list.begin(), list.end(), [&](const an<DictEntry>& x) { return x->text == entry->text; }))
             list.push_back(entry);
           bucket->second.Next();

@@ -131,6 +131,9 @@ translator:
   enable_correction: true
   cyime_neighbor_correction: true
   cyime_correct_into_initials: false
+  # 整句按打的声调拼（2026-12-27）：声调对不上的字词不进整句（引擎 cyime_rime/tone_table.h，表由 tools/zhuyin/build_tones.py
+  # 从小麦注音生成）。以前拼句、挑句都不看声调，拼好四句以后才由 cyime_zhuyin_tone 把对不上的往后挪。
+  cyime_tone_table: cyime_tones
   # 整句规则同 26 键（tasks-chinese.gradle.kts 检查这一行与 app/data 的语气词、量词表一致）。
   sentence_char_homophones: 4
   sentence_position_penalty: -2.0
@@ -141,11 +144,56 @@ translator:
   preedit_format:
     - "xlit|1qaz2wsxedcrfv5tgbyhnujm8ik,9ol.0p;/- 6347'|ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦˉˊˇˋ˙ |"
 
-# 词组模型给 Rime 的四条整句重新打分，同 26 键、14 键。
+# 整句：同双拼（tasks-chinese.gradle.kts 双拼的 t9 段，每个数的来历见那里和 26 键那段）。注音每个音节两三个键再加声调，
+# 键里看不出元音，音节数按键数算（rescore_keys_per_syllable）。
 t9:
   sentence_rescore: true
+  # 这个方案的数字键是注音和声调（284 是 ㄉㄚˋ），不是九键。
+  digits_spell: true
+  rescore_keys_per_syllable: 2
   ngram_model: t9_ngram
   ngram_sentence_start: false
+  rescore_rime_weight: 0.15
+  near_homophone_penalty: 3.0
+  menu_prefixes: 3
+  # 停一下以后词组模型和整句模型一起拼整句、挑整句。
+  model_sentences: 16
+  model_sentences_on_pause: true
+  model_sentences_rime_weight: 0.15
+  sentence_model: t9_rerank
+  sentence_weight: 4
+  sentence_margin: 1.7
+  sentence_min_syllables: 4
+  sentence_max_candidates: 24
+  sentence_use_context: true
+  search_lines: 6
+  search_tried: 16
+  search_beside: 8
+  pause_eos_weight: 1
+  joint_requires_ngram: true
+  source_budget: 16
+  pool_budget: 16
+  dictionary_beam: 64
+  sentence_beam: 8
+  result_budget: 12
+  spelling_penalty: 0
+  word_penalty: 8.0
+  whole_input_phrases: 16
+  prefer_user_entries: true
+  ngram_dictionary_prior: 0.02
+  reading_table: cyime_readings
+  person_names: cyime_given_names
+  # 学过的词和前文：同双拼。
+  learned_evidence_prior: 3000
+  learned_code_prior: 10
+  learned_evidence_share: 0.5
+  learned_context: true
+  context_weight: 0.5
+  word_choice_weight: 0.75
+  word_choice_margin: 0.5
+
+# 停一下以后的整理由引擎在「补漏键、打反」那一步里做，只有写了补查方案的键盘才走那一步；注音没有补查，写成空名（同 14 键双拼）。
+cyime_omission_schema: ""
 
 zh_tw:
   option_name: zh_tw

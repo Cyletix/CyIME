@@ -26,10 +26,11 @@ internal const val FULL_SHAPE_ASCII_OPTION = "cyime_full_shape_ascii"
  * （14 键双拼、自建的 18 键 20 键）。合并键的补查还没做，可整句重排、两个模型一起拼、单打一个词看前文、他/她/它跟着走也都在这一步里，
  * 以前跟着一起不做，方案 t9 段里的整句重排从来没用上（2026-12-25）。这些方案把补查方案写成空名，引擎只整理、不补查。
  * 内置 17/18 键和导入的合并键布局用的是别的方案，没有整句模型，仍不整理。
+ * 注音（2026-12-27）：以前从来不整理，整句只在 Rime 拼的四句里挑；现在同样整理，按打的声调拼（引擎 cyime_rime/tone_table.h），不补查。
  */
 internal fun pauseRefines(lookups: Boolean, scheme: com.kingzcheung.xime.settings.InputScheme,
                           traits: com.kingzcheung.xime.settings.LayoutTraits): Boolean =
-    lookups || when (traits.tap) {
+    lookups || scheme == com.kingzcheung.xime.settings.InputScheme.ZHUYIN || when (traits.tap) {
         com.kingzcheung.xime.settings.TapCode.MERGED_CAPITAL -> scheme == com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN
         // 自建布局的方案由 26 键方案生成（CustomKeyboardLayout.schema、DoublePinyinScheme.layoutSchema）。
         com.kingzcheung.xime.settings.TapCode.LOWERCASE_LETTER -> traits.mergedKeys && traits.slideOutLetters &&
@@ -47,9 +48,10 @@ internal const val MAX_PAUSE_KEYS = 240
  * 停一下能整理的输入：26 键是小写字母，14 键是合并键的大写代表字母（QETUOADGJZCB）、l、m 和滑出来的精确字母（小写）。
  * 微软双拼的 ing 是分号；滑行输入每一笔前面自动补一个 '，手动分词也是它。以前这几样一出现整句就不整理（2026-12-25）；
  * 漏键、打反仍只在全是字母时查（引擎 candidate_policy.cc 的 BeyondLetters），精确字母 14 键的纠错索引不认，查不出东西。
+ * 注音的输入是大千键码：字母、数字、- , . / ; 和空格（第一声）都是拼写。
  */
-internal fun pauseInputLetters(input: String, merged14: Boolean): Boolean =
-    input.all { it in 'a'..'z' || it == '\'' || if (merged14) it in "QETUOADGJZCB" else it == ';' }
+internal fun pauseInputLetters(input: String, merged14: Boolean, zhuyin: Boolean = false): Boolean =
+    if (zhuyin) input.all(ZhuyinKeys::isCode) else input.all { it in 'a'..'z' || it == '\'' || if (merged14) it in "QETUOADGJZCB" else it == ';' }
 
 /**
  * 九键一整句都用拂动打出来的字母（数字串是空的，字母照普通字母进了引擎，T9InputController 不经手），可以分词键隔开。
@@ -156,7 +158,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             !pauseRefines(com.kingzcheung.xime.settings.LayoutFeatures.supports(
                 com.kingzcheung.xime.settings.LayoutFeature.PAUSE_CORRECTION, profile, traits), profile.scheme, traits) ||
             profile.mode != com.kingzcheung.xime.settings.InputMode.KEYBOARD ||
-            state.inputText.length !in 1..MAX_PAUSE_KEYS || !pauseInputLetters(state.inputText, capital)) return
+            state.inputText.length !in 1..MAX_PAUSE_KEYS ||
+            !pauseInputLetters(state.inputText, capital, profile.scheme == InputScheme.ZHUYIN)) return
         // 三个字母以下只按前面的字重挑一次首选。更长的不管纠错开没开都整理：关掉的那几种引擎自己不查（方案补丁写成空名，双拼、
         // 14 键看会话选项），整句重排照做。以前 26 键、双拼把停顿后的纠错都关了，整句重排也跟着没了（2026-12-25）。
         val wordsOnly = state.inputText.length < 4
