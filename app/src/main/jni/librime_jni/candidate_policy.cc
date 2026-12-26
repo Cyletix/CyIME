@@ -2108,6 +2108,15 @@ class CandidatePolicy : public Filter {
     return kAfterMessageMargin;
 #endif
   }
+  static bool ReadsAhead() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_WORD_AHEAD=0 weighs no word where nothing before the cursor tells, whatever is after it.
+    static const bool on = [] { const char* v = std::getenv("CYIME_WORD_AHEAD"); return !v || *v != '0'; }();
+    return on;
+#else
+    return true;
+#endif
+  }
   static bool ReadsUnlisted() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_WORD_UNLISTED=0 chooses among the words of the menu, as before 2026-12-24.
@@ -2195,10 +2204,14 @@ class CandidatePolicy : public Filter {
     if (number) left.pop_back();
     const size_t start = context->composition().back().start;
     // Nothing here to go on from: an empty box, a text the app does not tell, a new line. Letters only, and pieces of three characters (below).
-    const bool at_start = PiecesAtStart() && NothingBefore(typed_before);
-    if (at_start) left = "\x1e";
-    choice->open = at_start || left.size() < 4 || left.front() != '\x1e';
-    if (word_model_.empty() || !edit_model_ || (!at_start && choice->open) ||
+    // Characters right after the cursor (T9SetTextAfter): a word put right in the middle of a text. They say which word it
+    // is also where nothing before the cursor does, so it is weighed there too, of whatever length and on nine keys.
+    const bool ahead = ReadsAhead() && !T9TextAfter().empty();
+    const bool nothing = NothingBefore(typed_before);
+    const bool at_start = PiecesAtStart() && nothing && !ahead;
+    if (at_start || (nothing && ahead)) left = "\x1e";
+    choice->open = nothing || left.size() < 4 || left.front() != '\x1e';
+    if (word_model_.empty() || !edit_model_ || (!at_start && !(nothing && ahead) && choice->open) ||
         !context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
         cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema()))
       return {};
@@ -2226,8 +2239,8 @@ class CandidatePolicy : public Filter {
     const bool after_mark = run == left.end();
     const bool after_message = after_mark && !at_start && left.back() == kPreviousMessageEnd;
     choice->open = after_mark;
-    if (after_mark && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
-                       (!at_start && !NewClause(typed_before)))) return {};
+    if (after_mark && !ahead && (!WordsAfterMark() || (after_message ? !WordsAfterMessage(numeric) : numeric) ||
+                                 (!at_start && !NewClause(typed_before)))) return {};
     constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
     constexpr double kStartMargin = 1.0;      // 0, 0.5, 1 tried
     constexpr size_t kRead = 24, kWords = 12, kUnlisted = 6, kCharacters = 3;
@@ -2290,9 +2303,9 @@ class CandidatePolicy : public Filter {
       }
       // After a mark or a message no word of one character, the first or one further down (nine keys mix lengths): the
       // model reads it as the end of the clause before (帮 -> 棒).
-      if (after_mark && count < 2 && i) continue;
+      if (after_mark && !ahead && count < 2 && i) continue;
       if (!i) {
-        if (after_mark && count < (at_start ? 3 : 2)) return {};
+        if (after_mark && !ahead && count < (at_start ? 3 : 2)) return {};
         characters = count;
         language = p->language();
         // A name the user picked and the models do not know (徐梓菡): the sentence model finds it unlikely anywhere.
