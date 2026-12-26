@@ -60,11 +60,15 @@ void T9UseNames(Config* config, const T9NgramModel* ngram) {
     ngram->UseNames(T9ScriptOptions::T9DeployedPath(names + ".txt"));
 }
 
-// 九键双拼: one key before a ' is the initial of a character (9'6'5' 在哪里); two keys are a syllable.
-bool KeyAlone(const string& input) {
+// A key tapped (or a letter flicked) by itself before a ' is the initial of a character (9'6'5' 在哪里), in at most `most`
+// keys. A letter chosen on the rail (`chosen`: e, 饿) is a syllable, and so may the keys in `syllables` be (2'43 阿哥): input
+// with no other key alone can be typed in full.
+bool InitialsApart(const string& input, bool chosen, const string& syllables, size_t most) {
+  if (input.size() - static_cast<size_t>(std::count(input.begin(), input.end(), '\'')) > most) return false;
   size_t from = 0;
   for (size_t at; (at = input.find('\'', from)) != string::npos; from = at + 1)
-    if (at == from + 1) return true;
+    if (at == from + 1 && (!chosen || (input[from] >= '2' && input[from] <= '9')) &&
+        syllables.find(input[from]) == string::npos) return true;
   return false;
 }
 }  // namespace
@@ -105,11 +109,16 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   config->GetDouble("t9/border_slip_margin", &t9_border_slip_margin_);
   config->GetDouble("t9/border_slip_ahead", &t9_border_slip_ahead_);
   config->GetBool("t9/joint_decoder", &t9_joint_);
-  // Words typed by their initials so stay Rime's own: the joint decoder charges every initial, and a' e' o' are syllables
-  // typed in full, so 啊 饿 哦 stood in most sentences (300 common words of three characters, a key and ' each: the first
-  // choice was the word at 188 with Rime, at 22 with the decoder; 2026-12-27).
-  bool two_keys = false;
-  if (t9_joint_ && context && config->GetBool("t9/double_pinyin", &two_keys) && two_keys && KeyAlone(context->input()))
+  // t9/initials_apart_keys (nine keys; 0: off): words typed by their initials, a ' after each, are listed by Rime, words
+  // of the dictionary first, up to this many keys. The joint decoder charges every initial but not the syllables that are
+  // one key anyway (啊 饿 哦), and put sentences of those first (哇哦来 for 9'6'5'). 300 common words of three characters:
+  // first choice right 13 -> 171, with only the first one so 148 -> 275 (2026-12-27). t9/one_key_syllables: 啊 饿 哦 on
+  // nine keys; words typed in full come first (饿了 before 多了 for 3'53).
+  int apart = 0;
+  string one_key;
+  config->GetString("t9/one_key_syllables", &one_key);
+  if (t9_joint_ && context && config->GetInt("t9/initials_apart_keys", &apart) && apart > 0 &&
+      InitialsApart(context->input(), !t9_rail_choice_.empty(), one_key, static_cast<size_t>(apart)))
     t9_joint_ = false;
   config->GetBool("t9/decoded_cache", &t9_decoded_cache_);
   config->GetBool("t9/sentence_rescore", &t9_sentence_rescore_);

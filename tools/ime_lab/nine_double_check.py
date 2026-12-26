@@ -6,6 +6,7 @@
   英文        拂出来的英文词在现拼的句子前面，在打全的中文词后面
   左栏        点过读音以后照样整理；微软双拼的 ing 是分号，也算
   学得会      选过两次的排到第一
+九键全拼一起看分词键：声母后面按分词的先出常用词，一个字母就是一个字的（饿了 e'le）仍排第一。
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/nine_double_check.py 工作目录
@@ -36,6 +37,9 @@ ENGLISH = [("time", "time"), ("this", "this"), ("home", "home"), ("hello", "hell
 # 左栏点第一个字的读音，后面照数字（微软双拼）。
 RAIL = [("qing", "qing gao su wo zhe ge jing dian de ping fen shi duo shao", "请告诉我这个景点的评分是多少"),
         ("qing", "qing wen fu jin you shen me can guan", "请问附近有什么餐馆")]
+# 九键全拼的键。
+PINYIN = [("9'5'3'", "我觉得"), ("2'8'3'", "不同的"), ("9'6'5'", "在哪里"), ("7'2'7'", "是不是"), ("7'36", "什么"),
+          ("3'53", "饿了"), ("2'43", "阿哥"), ("6'6'", "哦哦"), ("96'3'53", "我饿了"), ("94'26", "西安")]
 LEARN = [("ban jia", "搬家"), ("shou shu", "手术"), ("fan jie", "樊姐")]
 
 
@@ -50,7 +54,7 @@ def main() -> int:
     source = (ROOT / t9_double_schema.SOURCE).read_text(encoding="utf-8")
     flypy, microsoft = (t9_double_schema.Scheme(source, name) for name in ("FLYPY", "MICROSOFT"))
     code = lambda scheme, pinyin: "".join(scheme.code(s) for s in pinyin.split())
-    rows = {flypy.id: [], microsoft.id: []}
+    rows = {flypy.id: [], microsoft.id: [], "t9_pinyin": [f"M\t分词\t{keys}\t{text}" for keys, text in PINYIN]}
     for pinyin, text in zip(SENTENCES, TEXTS):
         rows[flypy.id] += [f"M\t点数字\t{tapped(flypy, code(flypy, pinyin))}\t{text}", f"M\t拂字母\t{code(flypy, pinyin)}\t{text}"]
     rows[flypy.id] += [f"M\t简拼\t{''.join(tapped(flypy, c) + chr(39) for c in keys.split())}\t{text}" for keys, text in INITIALS]
@@ -79,7 +83,7 @@ def main() -> int:
             copy, script, out = run_dir / f"user-{scheme}", run_dir / f"{scheme}.txt", run_dir / f"{scheme}.tsv"
             shutil.copytree(user, copy, symlinks=True)
             script.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            subprocess.run([*java, "LearnScriptProbe", engine, str(copy), scheme + "_t9", str(script), str(out)], env=env, check=True, capture_output=True)
+            subprocess.run([*java, "LearnScriptProbe", engine, str(copy), scheme if scheme == "t9_pinyin" else scheme + "_t9", str(script), str(out)], env=env, check=True, capture_output=True)
             for line in out.read_text(encoding="utf-8").split("\n"):
                 row = line.split("\t")
                 if row[0] != "M":

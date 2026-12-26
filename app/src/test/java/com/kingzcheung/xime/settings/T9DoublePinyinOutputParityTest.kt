@@ -20,7 +20,8 @@ class T9DoublePinyinOutputParityTest {
         )
 
         /** 九键双拼写得和九键全拼不一样的设置，来由写在方案里（DoublePinyinScheme.t9Schema）。 */
-        val T9_OWN = mapOf("dictionary_beam" to "64", "learned_code_prior" to "3", "more_sentences_min_keys" to "7")
+        val T9_OWN = mapOf("dictionary_beam" to "64", "learned_code_prior" to "3", "more_sentences_min_keys" to "7",
+            "initials_apart_keys" to "7")
 
         /** 九键全拼 t9 段有、九键双拼故意不写的设置。 */
         val T9_EXCEPTIONS = mapOf(
@@ -28,6 +29,7 @@ class T9DoublePinyinOutputParityTest {
             "digit_edit_margin" to "漏键、打反不查：两个数字几乎都读得成一个字", "cache_with_correction" to "同上", "correction_penalty" to "同上",
             "border_slip_margin" to "按偏不查，同上", "pause_slip_charge" to "同上", "pause_slip_weight" to "同上",
             "pause_slip_margin" to "同上", "pause_slip_cut_margin" to "同上", "pause_edit_reads" to "同上", "pause_edit_doubt" to "同上",
+            "one_key_syllables" to "单个键加分词键一律当声母，和 26 键双拼一样",
             "alone_table" to "表按全拼数字码查", "enable_date_translator" to "快捷码按全拼数字码认", "enable_abbrev_recall" to "双拼没有简拼",
             // 九键全拼写着、值等于不用的。
             "ngram_eos_weight" to "0", "final_particles" to "只给下面三项用", "particle_eos_weight" to "0",
