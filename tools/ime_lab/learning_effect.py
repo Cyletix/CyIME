@@ -215,7 +215,11 @@ def transfer_scripts(layout: str, group_set: dict, cases: dict, shards: int) -> 
         scripts[f"xfer{shard}"] = lines
         # 直接上屏：普通句量一遍，每句照首选上屏一次，再量一遍。
         lines = [f"M\ta0.guard.x.{c}\t{k(c)}\t{cases[c]['text']}" for c in guard]
-        lines += [f"F\t{k(c)}" for c in guard]
+        # 每句当成单独一段聊天来上屏（2026-12-26）：这些句子互不相干，连着上屏时前一句的「它」带着后一句也出「它」
+        # （recent_pronoun.h，本来就是给同一段聊天用的），照着上屏以后引擎记住的是这一整句，再量同一句就算「带坏」。
+        # 实测只有这一整句变，换别的句子不变；这里量的是照引擎平常的首选上屏会不会把自己带歪。
+        for c in guard:
+            lines += ["N\t1", f"F\t{k(c)}"]
         lines.append("N\t1")  # 同上：量记下来的学习，不量刚打过的那个字
         lines += [f"M\ta1.guard.x.{c}\t{k(c)}\t{cases[c]['text']}" for c in guard]
         scripts[f"accept{shard}"] = lines
