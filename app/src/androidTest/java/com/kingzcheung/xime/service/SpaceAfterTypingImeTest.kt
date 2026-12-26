@@ -287,11 +287,10 @@ class SpaceAfterTypingImeTest {
             val failures = ArrayList<String>()
             fun check(fine: Boolean, what: String) { Log.i(TAG, "retype fine=$fine $what"); if (!fine) failures.add(what) }
             fun context(): String { var text = ""; rule.runOnUiThread { text = service.sentenceContextBefore().orEmpty() }; return text }
-            // 应用自己下的那份词组模型只有 9 MB，「参观」比「餐馆」重得多，扣了分也翻不过来（主机引擎上一样）；「这个」后面的
-            // 经典 / 景点 它翻得过来。用哪一档就考哪一档该翻的词。小模型上整体有没有用见 DEVELOPMENT.md（九键 8% → 43%）。
-            val full = java.io.File(context.filesDir, "rime/t9_ngram.lm").length() > 100_000_000L
-            val before = if (full) "我们下午去" else "这个"
-            val (letters, digits) = if (full) "canguan" to "2264826" else "jingdian" to "54643426"
+            // 原来考「我们下午去 + 参观 / 餐馆」：这两个词贴着边，换一档模型、前面多学过几个词，扣了分就可能翻不过来
+            //（主机引擎上九键也一样）。经典 / 景点 在四档模型上来回都翻得动。功能整体有多准看 DEVELOPMENT.md，这里只查键盘这条路通不通。
+            val before = "这个"
+            val letters = "jingdian"; val digits = "54643426"
             for ((schema, word, middle) in listOf(Triple("rime_ice", letters, "pingfen"), Triple("pinyin_14jian", letters, "pingfen"),
                 Triple("t9_pinyin", digits, "7464336"))) {
                 switchTo(schema)
