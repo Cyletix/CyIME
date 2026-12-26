@@ -1398,6 +1398,8 @@ std::string T9ScoringStatus() {
   std::string status = std::string("grammar=") + (grammar_loaded ? "ready" : "unavailable") +
       ";sentence=" + (scorer && !(SharedScorer().instance && scorer->Status() == "loading") ? scorer->Status()
                           : SharedScorer().instance ? "ready" : "not_requested");
+  // The word model the schemas read: a file put there after they were opened is not read until they are opened again.
+  status += ";ngram=" + std::to_string(T9NgramModel::OpenedBytes() >> 10) + "KB";
   // Who computes the rerank model: its own code (phones, x86 with AVX2) or ONNX Runtime; the two differ by a few tenths
   // for a sentence, enough to turn a near tie (tests on the emulator). Only when the model is free this moment.
   auto& holder = SharedScorer();

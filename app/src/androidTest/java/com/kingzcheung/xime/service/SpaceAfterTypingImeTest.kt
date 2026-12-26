@@ -272,7 +272,8 @@ class SpaceAfterTypingImeTest {
                 val again = firstAfterPause(schema, word)
                 // 键盘弹出前才下好的模型，引擎也要用上（2026-12-27）：以前文件在、引擎却一直当没有，直到进程重启。
                 val scoring = service.rimeEngine.t9ScoringStatus()
-                check(!models || "sentence=ready" in scoring, "$schema 整句模型在，引擎里的状态是 $scoring")
+                check(!models || "sentence=ready" in scoring && "ngram=0KB" !in scoring, "$schema 整句模型在，引擎里的状态是 $scoring，文件 " +
+                    java.io.File(context.filesDir, "rime").listFiles { f -> f.name.startsWith("t9_") && !f.name.endsWith(".yaml") }.orEmpty().joinToString { "${it.name}=${it.length()}" })
                 check(!models || again != wrong, "$schema 删掉「$wrong」重打，首选「$again」（整句模型 $models，$scoring）")
                 service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
 
