@@ -70,7 +70,7 @@ class SpaceAfterTypingImeTest {
         rule.runOnUiThread { rule.activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val enabled = SchemaManager.getEnabledSchemas(context)
-        SchemaManager.setEnabledSchemas(context, enabled + cases.keys)
+        SchemaManager.setEnabledSchemas(context, enabled + cases.keys + "cyime_zhuyin")
         assertTrue(RimeConfigHelper.prepareEngine(context))
         assertTrue(RimeConfigHelper.ensureDeployment(context))
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -395,6 +395,47 @@ class SpaceAfterTypingImeTest {
             typos.zip(before).forEach { (typo, on) -> com.kingzcheung.xime.settings.SpellingPatches.setTypo(context, typo, on) }
         }
         Log.i(TAG, "RESULT separators failed=${failures.size}")
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /**
+     * 注音（12-27）：整句按打的声调拼，停一下照样整理；第一声的空格不上屏；打完马上按回车和停够了再按，上屏的是同一句。
+     * 「我的生命」只差声调，以前它挡住了拼句，屏上只剩「我的事」。
+     */
+    @Test fun zhuyinSentencesFollowTheTones(): Unit = withKeyboard {
+        switchTo("cyime_zhuyin")
+        val failures = ArrayList<String>()
+        fun enter(keys: String, delay: Long): Pair<String, String> {
+            rule.runOnUiThread { editor.setText("") }
+            drain()
+            keys.forEach { key ->
+                rule.runOnUiThread { press(service, "cyime_zhuyin", if (key == ' ') "space" else key.toString()) }
+                SystemClock.sleep(70)
+            }
+            SystemClock.sleep(delay)
+            var shown = ""
+            rule.runOnUiThread {
+                shown = service.candidateState.value.candidates.firstOrNull().orEmpty()
+                press(service, "cyime_zhuyin", "enter")
+            }
+            drain(); SystemClock.sleep(300); drain()
+            var text = ""
+            rule.runOnUiThread { text = editor.text.toString() }
+            val left = service.rimeEngine.getInput()
+            if (left.isNotEmpty()) { service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain(); failures.add("$keys 还剩「$left」") }
+            return shown to text
+        }
+        for ((keys, wanted) in listOf("ㄨㄛˇㄉㄜ˙ㄕㄥ ㄇㄧㄥˊ" to setOf("我的声明", "我的聲明"),
+            "ㄙㄢ ㄓ ㄇㄠ " to setOf("三只猫", "三隻貓"),
+            "ㄓㄜˋㄐㄧㄢˋㄕˋㄨㄛˇㄇㄟˊㄍㄠˋㄙㄨˋㄨㄛˇㄅㄚˋ" to setOf("这件事我没告诉我爸", "這件事我沒告訴我爸"))) {
+            enter(keys, 1500)
+            val (shown, slow) = enter(keys, 1500)
+            val (_, fast) = enter(keys, 0)
+            Log.i(TAG, "zhuyin $keys shown=$shown slow=$slow fast=$fast scoring=${service.rimeEngine.t9ScoringStatus()}")
+            if (slow !in wanted || shown != slow) failures.add("$keys 看见「$shown」，上屏「$slow」")
+            if (fast != slow) failures.add("$keys 马上按回车上屏「$fast」，停够了是「$slow」")
+        }
+        Log.i(TAG, "RESULT zhuyin failed=${failures.size}")
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
