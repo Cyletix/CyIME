@@ -1,9 +1,9 @@
 {
  "half": "final",
  "every": 4,
- "shards": 4,
- "list": 12,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "shards": 3,
+ "list": 6,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "runs": [
   {
    "tag": "base",
@@ -22,52 +22,37 @@
    }
   },
   {
-   "tag": "rr7",
+   "tag": "pt1",
    "ref": "aace3aa716af8aff8d082cce2ddfebb85d2fffdc",
    "files": {
     "t9_ngram.lm": "t9_ngram-model-v10d-p1e-08.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+    "t9_rerank.onnx": "t9_rerank-r6-pt1.onnx"
    }
   },
   {
-   "tag": "both",
+   "tag": "ng11pt1",
    "ref": "aace3aa716af8aff8d082cce2ddfebb85d2fffdc",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-190m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
+    "t9_rerank.onnx": "t9_rerank-r6-pt1.onnx"
    }
   },
   {
-   "tag": "both67",
-   "ref": "aace3aa716af8aff8d082cce2ddfebb85d2fffdc",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-v11b-67m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx"
-   }
-  },
-  {
-   "tag": "all",
+   "tag": "ng11sec",
    "ref": "aace3aa716af8aff8d082cce2ddfebb85d2fffdc",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-190m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-r7-pro.onnx",
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
     "t9_second.onnx": "t9_second-v2-orth35.onnx"
    }
   },
   {
-   "tag": "old17",
-   "ref": "aace3aa716af8aff8d082cce2ddfebb85d2fffdc",
-   "files": {
-    "t9_ngram.lm": "t9_ngram-model-v10d-p1e-08.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-dr5-pro.onnx"
-   }
-  },
-  {
-   "tag": "new17",
+   "tag": "ng11pt1sec",
    "ref": "aace3aa716af8aff8d082cce2ddfebb85d2fffdc",
    "files": {
     "t9_ngram.lm": "t9_ngram-v11b-190m-v3.c3.lm",
-    "t9_rerank.onnx": "t9_rerank-dr6-pro.onnx"
+    "t9_rerank.onnx": "t9_rerank-r6-pt1.onnx",
+    "t9_second.onnx": "t9_second-v2-orth35.onnx"
    }
   }
  ]
