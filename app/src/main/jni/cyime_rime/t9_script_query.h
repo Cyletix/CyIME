@@ -26,6 +26,13 @@ struct T9ScriptQuery {
   bool (*is_correction)(const void* script_syllabifier, const Code& code, size_t code_length, size_t start);
   bool every_initial = false;  // the graph keeps every initial (Syllabifier::KeepInitials): its results are cached apart
 
+  // A schema whose keys say the tones (translator/cyime_tone_table): ScriptTranslation::TonesAllow. Null: it has none.
+  const void* translation = nullptr;
+  bool (*tones_allowed)(const void* translation, size_t from, size_t to, const DictEntry& entry) = nullptr;
+  bool TonesAllow(size_t from, size_t to, const DictEntry& entry) const {
+    return !tones_allowed || tones_allowed(translation, from, to, entry);
+  }
+
   // ScriptSyllabifier::IsCorrection.
   bool IsCorrection(const Code& code, size_t code_length, size_t from = 0) const {
     return is_correction(script_syllabifier, code, code_length, from);

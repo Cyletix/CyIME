@@ -349,7 +349,8 @@ std::shared_ptr<const T9ScriptOptions::T9Readings> T9ScriptOptions::T9LoadReadin
     const auto a = line.find('\t');
     const auto b = a == string::npos ? a : line.find('\t', a + 1);
     if (b == string::npos || line[0] == '#') continue;
-    (*table)[line.substr(0, a)].emplace_back(line.substr(a + 1, b - a - 1), std::atof(line.c_str() + b + 1));
+    (*table)[line.substr(0, a)].push_back({line.substr(a + 1, b - a - 1), std::atof(line.c_str() + b + 1),
+                                           line.find("\tmisread", b + 1) != string::npos});
   }
   loaded[path] = table;
   return table;

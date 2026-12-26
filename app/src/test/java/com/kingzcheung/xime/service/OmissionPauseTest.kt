@@ -208,6 +208,17 @@ class OmissionPauseTest {
         assertTrue(pauseInputLetters("ZOmJ", merged14 = true))
     }
 
+    /** 注音（12-27）：输入是大千键码，字母、数字、标点键和空格（第一声）都是拼写；以前停一下从来不整理。 */
+    @Test fun zhuyinRefinesOnPause() {
+        val traits = com.kingzcheung.xime.settings.LayoutTraits.of(com.kingzcheung.xime.settings.InputLayout.ZHUYIN)
+        assertTrue(pauseRefines(false, com.kingzcheung.xime.settings.InputScheme.ZHUYIN, traits))
+        assertFalse(pauseRefines(false, com.kingzcheung.xime.settings.InputScheme.STROKE, traits))
+        assertTrue(pauseInputLetters("ji3ap7vu04y94fm4t z04", merged14 = false, zhuyin = true))
+        assertTrue(pauseInputLetters("5k4,;/-.0", merged14 = false, zhuyin = true))
+        assertFalse(pauseInputLetters("ji3A", merged14 = false, zhuyin = true))
+        assertFalse(pauseInputLetters("ji3ap7", merged14 = false))
+    }
+
     /** 九键一整句都用拂动打字母（12-26）：停一下也整理；数字串、点过读音以后还剩数字的，归 T9InputController。 */
     @Test fun nineKeysFlickedLettersRefineOnPause() {
         assertTrue(t9Flicked("womenquchifan"))
