@@ -431,6 +431,41 @@ class SpaceAfterTypingImeTest {
         }
     }
 
+    /**
+     * 上屏后的联想按前面一整句话排（SentenceContinuations）：「请把酒店的」「这家店的」最后两个字一样，照联想表出的一模一样，
+     * 整句模型读得到前面，出的不一样。模拟器慢时可能来不及（联想限 100 毫秒，来不及照表上的出），所以多试几次。
+     */
+    @Test fun suggestionsReadTheWholeSentence(): Unit = withKeyboard {
+        switchTo("rime_ice")
+        fun after(letters: String): Pair<String, List<String>> {
+            val typed = type("rime_ice", letters, 70, 1200)
+            val limit = SystemClock.uptimeMillis() + 5000
+            while (service.candidateState.value.associationCandidates.isEmpty() && SystemClock.uptimeMillis() < limit) SystemClock.sleep(5)
+            return typed.text to service.candidateState.value.associationCandidates
+        }
+        var differed = 0
+        repeat(5) {
+            val (hotel, first) = after("qingbajiudiande")
+            val (shop, second) = after("zhejiadiande")
+            assertTrue("上屏的不是题上的句子：$hotel、$shop", hotel.endsWith("店的") && shop.endsWith("店的"))
+            assertTrue("没出联想：$first $second", first.isNotEmpty() && second.isNotEmpty())
+            if (first != second) differed++
+            Log.i(TAG, "suggest $hotel ${first.take(10)} | $shop ${second.take(10)}")
+        }
+        val engine = service.rimeEngine
+        val began = SystemClock.elapsedRealtime()
+        val scores = engine.scoreContinuations("请把酒店的", listOf("名字", "地址", "时候"), engine.keysQueued(), 5000)
+        val millis = SystemClock.elapsedRealtime() - began
+        val late = engine.scoreContinuations("请把酒店的", listOf("名字", "地址"), engine.keysQueued() - 1, 5000)
+        Log.i(TAG, "RESULT suggest differed=$differed/5 scores=${scores?.toList()} ms=$millis scoring=${engine.t9ScoringStatus()}")
+        assertTrue("后来又按了键还照算", late == null)
+        if ("sentence=ready" in engine.t9ScoringStatus().toString()) {
+            assertTrue("模型没给分", scores != null)
+            assertTrue("「请把酒店的」后面 地址 该比 时候 像：${scores!!.toList()}", scores[1] > scores[2])
+            assertTrue("联想五次都没用上整句模型", differed > 0)
+        } else assertTrue("没有模型时照联想表", differed == 0 && scores == null)
+    }
+
     private fun press(service: XimeInputMethodService, schema: String, key: String) {
         if (schema != "t9_pinyin") return checkNotNull(service.keyboardCallbacks).onKeyPress(key, false)
         val field = service.keyboardViewModel.javaClass.getDeclaredField("retainedT9Controller").apply { isAccessible = true }
