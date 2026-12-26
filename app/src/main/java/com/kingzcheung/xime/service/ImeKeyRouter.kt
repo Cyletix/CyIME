@@ -3336,7 +3336,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             service.predictionManager.invalidatePendingPredictions()
             val current = service.candidateState.value
             val previous = hangul.composing
-            val useSpan = !service.uiState.value.inputTarget.isInternal && !service.isTerminalEditor()
+            val useSpan = !service.uiState.value.inputTarget.isInternal && !service.hostSwallowsText()
             val step = hangul.input(
                 jamo = typed,
                 ic = if (useSpan) service.currentInputConnection else null,
@@ -3391,7 +3391,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     private suspend fun deleteHangulLetter(): Boolean {
         if (!hangul.isActive) return false
         val next = withEditor<Pair<Boolean, CandidateState?>> {
-            val useSpan = !service.uiState.value.inputTarget.isInternal && !service.isTerminalEditor()
+            val useSpan = !service.uiState.value.inputTarget.isInternal && !service.hostSwallowsText()
             val result = hangul.backspace(
                 ic = if (useSpan) service.currentInputConnection else null,
                 useComposingSpan = useSpan,
