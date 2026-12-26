@@ -1179,6 +1179,8 @@ val prepareChineseDictionaries by tasks.registering {
             // device: tools/ime_lab/touch_sim/README.md. read_margin 21.7 -> 16 on 2026-12-25, with the search by both
             // models: 2399 public sentences with one key pressed for the next 1831 -> 1859, 2399 typed right unchanged; at 12 one
             // of those lost its place, at 8 four.
+            // 16 -> 20 on 2026-12-26, with the better of the two weights a sentence may have (T9RescoreSentences): at 16 six of
+            // 7197 typed right lost their place then, at 20 three of 9596 did and two came right (Sentence Eval 51900259219).
             "  touch_joint_weight: 3.0\n" +
             "  touch_joint_slip: 4.0\n" +
             "  touch_joint_margin: 5.7\n" +
