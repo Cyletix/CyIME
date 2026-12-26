@@ -54,6 +54,14 @@ class UpgradeCheckTest(unittest.TestCase):
         self.assertEqual(m.read_clipboard(self.dir), {7: ('文', 'k', 1, 1, 0, 0, 0, 1)})
         self.assertEqual(m.read_clipboard(self.dir / 'none'), {})
 
+    def test_a_half_lost_clipboard_must_keep_some_records_unchanged(self):
+        whole = {1: ("一",), 2: ("二",), 3: ("三",)}
+        self.assertIsNone(m.clipboard_salvage_problem(whole, {1: ("一",), 9: ("新",)}))
+        self.assertIn("一条也没留下", m.clipboard_salvage_problem(whole, {}))
+        self.assertIn("一条也没留下", m.clipboard_salvage_problem(whole, {9: ("新",)}))
+        self.assertIn("编号 2", m.clipboard_salvage_problem(whole, {1: ("一",), 2: ("坏",)}))
+        self.assertIsNone(m.clipboard_salvage_problem({}, {}))
+
     def test_which_files_are_the_users(self):
         for path in ('rime/custom_phrase.txt', 'rime/custom_phrase_t9.txt', 'rime/wubi86.custom.yaml', 'rime/user_mine.dict.yaml',
                      'rime/themes/a.json', 'cell-dictionaries/cell_abc.dict.yaml', 'custom-keyboard-layouts.json'):
