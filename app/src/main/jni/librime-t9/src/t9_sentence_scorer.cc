@@ -1084,7 +1084,7 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
     auto* s = SearchScorer(model);
     if (!s) return false;
     // A key stops it between layers too: the wider pass reads up to 32 beginnings at once. Not a commit, which goes on with
-    // what is there: stopping forgets what was read.
+    // what is there: what the stopped call read is lost.
     *scores = s->ScoreOwn(left_context, texts, 1, [] { return KeyWaits(); });
     if (KeyWaits()) return false;
     cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);

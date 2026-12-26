@@ -63,7 +63,8 @@ constexpr size_t kHeadWidth = 64;  // of one attention head
 constexpr int32_t kStart = 1;      // <s>
 constexpr size_t kOuts = 8;        // outputs of a matrix worked out side by side
 constexpr size_t kRows = 4;        // characters worked out side by side
-constexpr size_t kKept = 224;      // characters remembered between calls, 18 KB each
+constexpr size_t kKept = 224;      // characters remembered between calls, 33 KB each (8 layers of 512; 18 KB in the 17 MB model)
+constexpr size_t kBeside = 128;    // and so many more while a call is read
 
 // ---- Eight numbers at a time. ----
 #if defined(CYIME_X86)
@@ -966,9 +967,18 @@ size_t T9RerankModel::Room() const { return std::max(kKept, kept_); }
 
 void T9RerankModel::Remember(size_t characters) {
   kept_ = characters;
-  if (tree_->nodes.size() <= Room()) return;
-  // The memory goes back at once. What stays is the end of what was read: the next pause mostly goes on from there.
-  tree_->Shrink(Room(), layers_.size() * 2 * width_, width_);
+  // What stays is the end of what was read: the next pause mostly goes on from there.
+  try {
+    tree_->Shrink(Room(), layers_.size() * 2 * width_, width_);
+    GiveBack();
+  } catch (const std::bad_alloc&) {  // called where nothing may be thrown
+    Forget();
+  }
+}
+
+// A large call's memory goes back once it is over; a search keeps it for its next call.
+void T9RerankModel::GiveBack() {
+  if (tree_->seen.capacity() <= 2 * Room() * layers_.size() * 2 * width_) return;
   tree_->seen.shrink_to_fit();
   tree_->end.shrink_to_fit();
 }
@@ -1195,7 +1205,7 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
   if (context.size() + 1 >= places_) return result;
   size_t from = lay();
   const size_t block = layers_.size() * 2 * width_;
-  if (from && tree_->nodes.size() > 2 * Room()) {  // much more than there is room for: only what is asked now stays
+  if (from && tree_->nodes.size() > Room() + kBeside) {  // much more than there is room for: only what is asked now stays
     tree_->Drop(from, block, width_);
     tree_->Leave(tree_->call - 1, 0, block, width_);
     from = lay();
@@ -1204,6 +1214,7 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
   // Stopped: the new characters are noted but not read (or half) and go; what was read before them stays.
   if (!Read(from, stop) || (stop && stop())) {
     tree_->Drop(from, block, width_);
+    GiveBack();
     return result;
   }
   std::vector<int32_t> open;
@@ -1237,6 +1248,7 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
   }
   // Not all of it, as until 2026-12-26: a search for a long sentence then read its beginnings again and again.
   if (tree_->nodes.size() > Room()) tree_->Shrink(Room() * 3 / 4, block, width_);
+  GiveBack();
   return result;
 }
 
