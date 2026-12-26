@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""rules.txt + 生成好的雾凇词库目录 -> app/data/cyime_misread.tsv（词、误读的拼音、权重）。
+
+    python3 build_misread.py RIME_ICE_DIR [OUT.tsv]      # RIME_ICE_DIR：prepareChineseDictionaries 的输出（带 cn_dicts）
+
+规则说哪个字常被读成什么；词从基础词库、others 里取，词频够的才补，词库里已经有这个读音的不补。
+权重：原词的 SHARE 倍，再压到同一串拼音、同一串九键上读对的词下面（读对的永远在前），见 weigh()。
+"""
+import collections, sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+T9 = {c: d for d, cs in zip("23456789", ("abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz")) for c in cs}
+OUT = HERE.parents[2] / "app/data/cyime_misread.tsv"
+LEAST, SHARE = 300, 0.1  # 词频到多少才补；念错的读法占原词几成
+
+
+def rules():
+    for line in (HERE / "rules.txt").read_text(encoding="utf-8").splitlines():
+        fields = line.split()
+        if fields and not line.startswith("#"):
+            yield fields[0], fields[1], fields[2], set(fields[3:])
+
+
+def entries(root):
+    # cyime_terms：我们自己补的词（restored_words 里手写的 105 个念错也在里面）；这张表自己上次补的不算「已有」。
+    own = {tuple(line.split("\t")[:2]) for line in OUT.read_text(encoding="utf-8").splitlines()} if OUT.exists() else set()
+    for name, path in [(n, root / f"cn_dicts/{n}.dict.yaml") for n in ("8105", "base", "ext", "others")] + [("terms", root / "cyime_terms.dict.yaml")]:
+        body = False
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip() == "...":
+                body = True; continue
+            fields = line.split("\t")
+            if body and len(fields) >= 2 and not line.startswith("#") and not (name == "terms" and tuple(fields[:2]) in own):
+                yield name, fields[0], fields[1], int(fields[2]) if len(fields) > 2 and fields[2].isdigit() else 0
+
+
+def expand(root):
+    known, words = {}, collections.defaultdict(dict)
+    by_code, by_digits = collections.Counter(), collections.Counter()
+    for name, text, code, weight in entries(root):
+        known[(text, code)] = max(weight, known.get((text, code), 0))
+        joined = code.replace(" ", "")
+        by_code[joined] = max(by_code[joined], weight)
+        digits = "".join(T9.get(c, c) for c in joined)
+        by_digits[digits] = max(by_digits[digits], weight)
+        if name == "base" and 2 <= len(text) <= 6 and len(code.split()) == len(text):
+            words[text][code] = weight
+    by_char = collections.defaultdict(set)
+    for text in words:
+        for c in set(text): by_char[c].add(text)
+    found, unused = {}, []
+    for char, right, wrong, only in rules():
+        hit = 0
+        for text in (only or by_char[char]):
+            readings = words.get(text, {})
+            for code, weight in readings.items():
+                if weight * 5 < max(readings.values()): continue  # 本来就是收进来的念错（嗜血 shi xie），不在它上面再错一次
+                syllables = code.split()
+                changed = [wrong if c == char and s == right else s for c, s in zip(text, syllables)]
+                if changed == syllables or (weight < LEAST and not only): continue
+                hit += 1
+                key = (text, " ".join(changed))
+                found[key] = max(found.get(key, (0,))[0], weight), code, char
+        if not hit: unused.append((char, right, wrong, *sorted(only)))
+    return known, by_code, by_digits, found, unused
+
+
+def weigh(weight, code, by_code, by_digits):
+    joined = code.replace(" ", ""); digits = "".join(T9.get(c, c) for c in joined)
+    limit = weight * SHARE
+    # 和 restored_words.py 手写的那 105 个一样，同音的到 100 才让；九键同一串数字的到 300 才让。
+    for other, common in ((by_code[joined], 100), (by_digits[digits], 300)):
+        if other >= common: limit = min(limit, other * 0.5)
+    return max(1, int(limit))
+
+
+if __name__ == "__main__":
+    known, by_code, by_digits, found, unused = expand(Path(sys.argv[1]))
+    for rule in unused: print("没有词：", *rule, file=sys.stderr)
+    have = [k for k in found if k in known]
+    print(f"规则配出 {len(found)} 条，词库已有 {len(have)} 条", file=sys.stderr)
+    rows = [(text, code, weigh(w, code, by_code, by_digits), w, right) for (text, code), (w, right, _) in found.items() if (text, code) not in known]
+    rows.sort(key=lambda r: (-r[3], r[0], r[1]))
+    if len(sys.argv) > 2:
+        head = ("# 常被读错、口语异读的词（词、人们也这样打的读音、权重）。tools/dictionaries/misread/build_misread.py 生成，不要手改；\n"
+                "# 哪个字读成什么写在同目录 rules.txt。权重压在同一串拼音、同一串九键上读对的词下面。\n")
+        Path(sys.argv[2]).write_text(head + "".join(f"{t}\t{c}\t{w}\n" for t, c, w, _, _ in rows), encoding="utf-8")
+    else:
+        for r in rows: print(*r, sep="\t")

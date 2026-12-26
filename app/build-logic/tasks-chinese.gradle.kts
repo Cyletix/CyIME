@@ -168,6 +168,9 @@ val prepareChineseDictionaries by tasks.registering {
     // 雾凇删掉或压到最低的地名（金华、常州）和另一种写法（其它、作出），tools/dictionaries/restored_words.py 生成，同样只往上提。
     val restoredWords = file("data/cyime_restored_words.tsv")
     inputs.file(restoredWords)
+    // 常被读错、口语异读的词照那个读音也打得出（着急 zhuo ji、这个 zhei ge），tools/dictionaries/misread/ 生成，见文件头。
+    val misread = file("data/cyime_misread.tsv")
+    inputs.file(misread)
     // 口语「动作 + 时长/动量/结果」短语（讲半天、骂一下、问了一下），词典里没有，逐字拼会出 将半天。同样只往上提，选法见文件头。
     val spokenPhrases = file("data/cyime_spoken_phrases.tsv")
     inputs.file(spokenPhrases)
@@ -1595,7 +1598,9 @@ val prepareChineseDictionaries by tasks.registering {
                 "雫\tna\t1", "吔屎\tye shi\t10", "蚵仔煎\tke zai jian\t50").joinToString("\n", postfix = "\n") +
             directRareChars.joinToString("\n", postfix = "\n") { "$it\t1" } +
             // Only words rime-ice lacks: a second copy of an existing entry is just more to look up.
-            (domainFloors.keys - domainPresent).joinToString("\n", postfix = "\n") { it + "\t" + domainFloors.getValue(it) })
+            (domainFloors.keys - domainPresent).joinToString("\n", postfix = "\n") { it + "\t" + domainFloors.getValue(it) } +
+            // 不进 domainFloors：那张表按词找拼音，同一个词的正确读音会被念错的顶掉。
+            misread.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.joinToString("\n", postfix = "\n"))
         // rime-ice reads the adverbial 地 in 慢慢地/默默地 only as de; many people type it as di (manmandi), which
         // matched nothing and gave 慢慢滴. Offer every such entry under di too, at the same weight: a larger
         // (whole 的/地/得 family) weight was tried and pushed 有效地 over 有效的 for the initials yxd.
