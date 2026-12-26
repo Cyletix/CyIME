@@ -1,11 +1,18 @@
 {
  "half": "tune",
- "cases": "erhua-cases.tsv",
- "every": 1,
- "shards": 3,
+ "cases": "spoken-cases.tsv",
+ "every": 5,
+ "shards": 6,
  "list": 25,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
+ "schemas": "rime_ice",
  "runs": [
+  {
+   "tag": "base",
+   "ref": "a19007a1a1a7f3a07a7fe1bc0f3817aef59558cc",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
   {
    "tag": "e0",
    "ref": "HEAD",
@@ -14,50 +21,40 @@
    }
   },
   {
-   "tag": "e2.0",
+   "tag": "p1.0",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "set": {
-    "t9_pinyin": {
-     "t9/reading_table": "cyime_readings_e2.0"
-    },
-    "pinyin_14jian": {
-     "t9/reading_table": "cyime_readings_e2.0"
+    "rime_ice": {
+     "t9/reading_table": "cyime_readings_ep1.0"
     }
    }
   },
   {
-   "tag": "e3.0",
+   "tag": "p2.0",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "set": {
-    "t9_pinyin": {
-     "t9/reading_table": "cyime_readings_e3.0"
-    },
-    "pinyin_14jian": {
-     "t9/reading_table": "cyime_readings_e3.0"
+    "rime_ice": {
+     "t9/reading_table": "cyime_readings_ep2.0"
     }
    }
   },
   {
-   "tag": "e4.5",
+   "tag": "p3.0",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "set": {
-    "t9_pinyin": {
-     "t9/reading_table": "cyime_readings_e4.5"
-    },
-    "pinyin_14jian": {
-     "t9/reading_table": "cyime_readings_e4.5"
+    "rime_ice": {
+     "t9/reading_table": "cyime_readings_ep3.0"
     }
    }
   }
- ],
- "short": true
+ ]
 }
