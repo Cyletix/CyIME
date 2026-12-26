@@ -695,9 +695,9 @@ inline std::vector<Option> OptionsAt(rime::Context* context, rime::Schema* schem
       }
     }
   }
-  // -hui, the 会儿 of yihuir (cyime_erhua), is a spelling of the build's own, not a reading to choose.
+  // -hui, the 会儿 of yihuir (cyime_erhua; =tou 头儿), is a spelling of the build's own, not a reading to choose.
   result.erase(std::remove_if(result.begin(), result.end(),
-      [](const Option& option) { return option.pinyin[0] == '-'; }), result.end());
+      [](const Option& option) { return option.pinyin[0] == '-' || option.pinyin[0] == '='; }), result.end());
   // Prefer readings used by already-visible candidates, in their existing
   // order. Use the actual syllable IDs and spans rather than formatted comments.
   std::map<std::pair<size_t, rime::SyllableId>, size_t> candidate_rank;

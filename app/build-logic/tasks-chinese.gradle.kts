@@ -1065,10 +1065,10 @@ val prepareChineseDictionaries by tasks.registering {
             // counted as typed, nu showed 女 before 怒 努 and nuer 女儿 before 努尔 (26-key only).
             // A mixed word's syllable (B站 = Bzhan, cyime_mixed above) is typed in lowercase.
             .replace(vuRule, vuRule + "    - abbrev/^(.*[A-Z].*)\$/\\L\$1/\n" +
-                // 儿化只打一个 r（cyime_erhua）：-zhe 打 zher。
-                "    - abbrev/^-(.+)\$/\$1r/\n    - erase/^-/\n")
+                // 儿化只打一个 r（cyime_erhua）：-zhe 打 zher，=tou（头儿）也是，只有 26 键收。
+                "    - abbrev/^[-=](.+)\$/\$1r/\n    - erase/^[-=]/\n")
             .also { check(it.split("    - xform/^/［/\n").size == 2) { "Upstream rime_ice comment format changed" } }
-            .replace("    - xform/^/［/\n", "    - xform/(^| )-([a-z]+)/\$1\$2r/\n    - xform/^/［/\n")
+            .replace("    - xform/^/［/\n", "    - xform/(^| )[-=]([a-z]+)/\$1\$2r/\n    - xform/^/［/\n")
             .also { check(it.split(vuRule).size == 2) { "Upstream v/u spelling rules changed" } }
             .let { withUserPhraseForms(withGreekLetters(withChemicalFormulas(withSymbolNames(withDatetimeHints(it))))) } +
             "\ncyime:\n  candidate_policy: true\n" +
@@ -1827,7 +1827,7 @@ val prepareChineseDictionaries by tasks.registering {
         // 儿化：前一个字的音节写成 -zhe（一个音节，两个字），各方案的 speller 里一条 abbrev/^-(.+)$/$1r/ 让它打 zher。算简拼一类：
         // 打全的读得通时（这热 zhere）它不参加；没写这条规则的方案（双拼、注音、导入的）打不出连字符，完全不受影响。
         val erhuaRows = erhua.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
-        check(erhuaRows.size > 100 && erhuaRows.all { it.matches(Regex("[^\t]*儿[^\t]*\t(?:[a-z]+ )*-[a-z]+(?: [a-z]+)*\t\\d+")) }) { "Bad row in data/cyime_erhua.tsv" }
+        check(erhuaRows.size > 100 && erhuaRows.all { it.matches(Regex("[^\t]*儿[^\t]*\t(?:[a-z]+ )*[-=][a-z]+(?: [a-z]+)*\t\\d+")) }) { "Bad row in data/cyime_erhua.tsv" }
         File(root, "cyime_erhua.dict.yaml").writeText(
             "# 儿化只打一个 r 的词（CyIME tools/dictionaries/erhua/）。\n---\nname: cyime_erhua\nversion: \"1\"\nsort: by_weight\n...\n" +
             erhuaRows.joinToString("\n", postfix = "\n"))
