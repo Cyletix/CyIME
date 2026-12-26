@@ -256,21 +256,26 @@ int main(int argc, char** argv) {
   int wrong = 0;
   {
     Fresh();
-    E(nativeSwitchSchema, S("rime_ice")); clear(false);
-    for (const char c : std::string("jintiantianqihenhao")) E(nativeProcessKey, c, 0);
-    E(nativeRefineOmission);  // reads the model
-    clear(false);
+    E(nativeSwitchSchema, S("rime_ice"));
     const auto after = [&](const char* left, const char* texts, jint keys_then) {
       auto* row = Of(E(nativeScoreContinuations, S(left), S(texts), keys_then, 0));
       return row ? row->numbers : std::vector<float>();
     };
     const jint now = E(nativeKeysQueued);
+    // The engine may have been opened again a moment ago; the model is read in the background when a sentence first needs it.
+    for (int i = 0; i < 300 && after("请把酒店的", "地址", now).empty(); ++i) {
+      clear(false);
+      for (const char c : std::string("jintiantianqihenhao")) E(nativeProcessKey, c, 0);
+      E(nativeRefineOmission);
+      clear(false);
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
     const auto hotel = after("请把酒店的", "地址\n时候\n\xF0\xA0\xAE\xB7", now), book = after("这本书的", "地址\n作者\n名字", now);
     const auto alone = after("酒店的", "地址", now), same = after("请把酒店的", "地址", now);
     const bool good = hotel.size() == 3 && hotel[0] > hotel[1] && hotel[2] != hotel[2] && book.size() == 3 && book[1] > book[0] &&
                       alone.size() == 1 && same.size() == 1 && same[0] == hotel[0] && alone[0] != same[0];
     const bool late = after("请把酒店的", "地址", now - 1).empty();
-    if (!good || !late) { std::printf("联想的分不对\n"); wrong = 4; }
+    if (!good || !late) { std::printf(hotel.empty() ? "联想一直没答上来\n" : "联想的分不对\n"); wrong = 4; }
     if (hotel.size() == 3 && book.size() == 3) std::printf("联想：酒店的 地址 %.2f 时候 %.2f，书的 地址 %.2f 作者 %.2f\n", hotel[0], hotel[1], book[0], book[1]);
   }
   E(nativeDestroy);
