@@ -81,7 +81,8 @@ internal class RemovedText {
         fun ends(end: Int): Boolean {
             val shared = minOf(before.length, end)
             if (!text.regionMatches(end - shared, before, before.length - shared, shared)) return false
-            return if (whole && shared == before.length) end == shared || shared >= MIN_MATCH else shared >= MIN_MATCH
+            // 输入框开头都读到了：记着的也得正好从开头算起。
+            return if (whole && shared == before.length) end == shared else shared >= MIN_MATCH
         }
         val ends = (text.length downTo 0).filter(::ends)
         ends.firstOrNull(::follows)?.let { return it to it }

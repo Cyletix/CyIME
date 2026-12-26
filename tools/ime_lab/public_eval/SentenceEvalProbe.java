@@ -201,7 +201,8 @@ public final class SentenceEvalProbe {
           }
           // build_middle_set.py: U+001C and then the text after the cursor, and once more what was deleted there.
           // -Dafter.off=true types the word without the one, -Dremoved.off=true without the other, as the keyboard did until
-          // 2026-12-26; -Dremoved.same=true: what was deleted was the word itself (deleted too far, and wanted back).
+          // 2026-12-26; -Dremoved.same=true: what was deleted was the word itself (deleted too far, and wanted back),
+          // -Dremoved.rest=true: the word and everything after it, from the end of the sentence (all of it wanted back, or with the wrong word in it).
           String after = null;
           int cursor = given == null ? -1 : given.indexOf('\u001c');
           if (cursor >= 0) { after = given.substring(cursor + 1); given = given.substring(0, cursor); }
@@ -209,6 +210,7 @@ public final class SentenceEvalProbe {
           int second = after == null ? -1 : after.indexOf('\u001c');
           if (second >= 0) { removed = after.substring(second + 1); after = after.substring(0, second); }
           if (Boolean.getBoolean("removed.same")) removed = f[1];
+          if (Boolean.getBoolean("removed.rest")) { removed = (removed != null ? removed : f[1]) + (after == null ? "" : after); after = null; }
           if (!Boolean.getBoolean("removed.off")) { if (removed != null || hadRemoved) e.nativeSetTextRemoved(removed); hadRemoved = removed != null; }
           if (!Boolean.getBoolean("after.off")) { if (after != null || hadAfter) e.nativeSetTextAfter(after); hadAfter = after != null; }
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.

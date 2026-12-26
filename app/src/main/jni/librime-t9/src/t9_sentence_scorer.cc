@@ -115,7 +115,10 @@ std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars =
 }
 
 // How many characters after the cursor are read, how much what the models make of them counts, and the share left to
-// there being something more to type before them (AfterGain).
+// there being something more to type before them (AfterGain). Host engine, 34 MB model, `tune` halves of CrossWOZ and CPED
+// (build_middle_set.py, 2026-12-26), first choice right of 747 words typed into the middle of a sentence, nine keys / full
+// pinyin: without 660 / 701, with 696 / 722 (share 1.5 707 / 724, gap 0.3 695 / 722, 4 characters 693 / 720). The word after
+// it still missing, 720: 629 / 681, with 632 / 674 (share 1.5 624 / 671, gap 0.3 634 / 676).
 constexpr size_t kAfterChars = 8;
 constexpr double kAfterShare = 1.0, kAfterGap = 0.1;
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -134,8 +137,12 @@ std::string text_after;    // the Han characters read
 std::string text_removed;  // as T9SetTextRemoved
 
 // ln, of the sentence model's score: less for a text that begins with what was just deleted (or is all of it), and for one
-// that is only the beginning of it (what is wrong may come after it).
-constexpr double kRemoved = 3.0, kRemovedBeginning = 1.0;
+// that is only the beginning of it (what is wrong may come after it, or it went only because the key was held too long).
+// Host engine as above, words the engine had got wrong, deleted and typed again, first choice right (nine keys of 624, full
+// pinyin of 189): 0 175 / 49, 3 273 / 90, 5 312 / 100; the right word deleted and typed again, of 747: 0 696 / 722,
+// 3 662 / 694, 5 617 / 669. Everything from the wrong word on typed again, 352 / 210: 0 53 / 34, 4 154 / 125. The beginning:
+// from 1 on it takes more from what was deleted by mistake than it puts right.
+constexpr double kRemoved = 4.0, kRemovedBeginning = 0.5;
 #if defined(CYIME_T9_WORK_COUNTERS)
 double Removed(bool all) {
   static const double whole = Setting("CYIME_REMOVED", kRemoved), part = Setting("CYIME_REMOVED_PART", kRemovedBeginning);
