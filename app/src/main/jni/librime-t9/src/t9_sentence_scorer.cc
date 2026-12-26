@@ -941,11 +941,13 @@ double SecondShare() { static const double v = Setting("CYIME_SECOND_SHARE", kSe
 size_t SecondMost() { static const double v = Setting("CYIME_SECOND_MOST", kSecondMost); return static_cast<size_t>(v); }
 double SecondSpan() { static const double v = Setting("CYIME_SECOND_SPAN", kSecondSpan); return v; }
 bool SecondReadsContext() { static const bool v = Setting("CYIME_SECOND_CONTEXT", 1) != 0; return v; }
+bool SecondHalved() { static const bool v = Setting("CYIME_SECOND_HALF", 1) != 0; return v; }
 #else
 double SecondShare() { return kSecondShare; }
 size_t SecondMost() { return kSecondMost; }
 double SecondSpan() { return kSecondSpan; }
 bool SecondReadsContext() { return true; }
+bool SecondHalved() { return true; }
 #endif
 
 struct SecondHolder {
@@ -995,7 +997,8 @@ struct SecondHolder {
       const std::string stamp = Stamp(wanted);  // before reading: changed while read, it is read again
       std::unique_ptr<cyime::T9RerankModel> read;
       try {
-        read = cyime::T9RerankModel::Load(wanted);
+        // In half the room: it only settles between a few sentences, and that came out the same.
+        read = cyime::T9RerankModel::Load(wanted, SecondHalved());
       } catch (const std::exception& error) {
         LOG(ERROR) << "T9 second sentence model not read: " << error.what();
       }

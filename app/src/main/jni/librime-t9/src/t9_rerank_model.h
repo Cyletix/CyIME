@@ -17,7 +17,9 @@ class T9RerankModel {
   // The weights come from the exported model file itself (int8 matrices, float norms and biases). Null when the file is
   // anything else than that network, down to the count of its operations, and on x86 without AVX2, where it would be ten
   // times slower: the caller then uses ONNX Runtime.
-  static std::unique_ptr<T9RerankModel> Load(const std::filesystem::path& onnx_file);
+  // `half`: the matrices in half a byte a weight instead of one, opened as they are needed. A little over half the memory
+  // (a 55 MB file: 32 MB) for about the same time and slightly other numbers, see tools/ime_lab/second_opinion/README.md.
+  static std::unique_ptr<T9RerankModel> Load(const std::filesystem::path& onnx_file, bool half = false);
   ~T9RerankModel();
 
   // ln P of each text after `context` (both as token numbers, without <s>); the characters added up. NaN for an empty

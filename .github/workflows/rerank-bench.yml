@@ -35,6 +35,15 @@ jobs:
           a,b=[np.array([float(l.split(chr(9))[0]) for l in open(f)]) for f in ('ort-$m.txt','own-$m.txt')]
           d=a-b; print('$m ort-own mean %.3f std %.3f max %.2f' % (d.mean(), d.std(), abs(d).max()))"
           done
+          # 第二个模型：一个权重半个字节放（现在的做法）和一个字节放，占多少内存、慢不慢
+          curl -fsSLO "https://github.com/Cyletix/CyIME/releases/download/models/t9_second-v2-orth35.onnx"
+          python3 -c "
+          L=[g.split(chr(10)) for g in open('groups.txt').read().strip().split(chr(10)*2)]
+          open('groups4.txt','w').write((chr(10)*2).join(chr(10).join(g[:4]) for g in L)+chr(10))"
+          for g in groups groups4; do for b in bench bench-one bench-dot bench-dot-one; do for i in 1 2; do
+            echo "second $g $b, a byte a weight"; ./$b t9_second-v2-orth35.onnx t9_rerank-v1.vocab $g.txt
+            echo "second $g $b, half a byte"; HALF=1 ./$b t9_second-v2-orth35.onnx t9_rerank-v1.vocab $g.txt; done; done; done
+          HALF=1 ./bench t9_second-v2-orth35.onnx t9_rerank-v1.vocab groups4.txt p > half.txt; HALF=1 ./bench-dot-one t9_second-v2-orth35.onnx t9_rerank-v1.vocab groups4.txt p | cmp - half.txt
           python3 ort_ops.py t9_rerank-r6-pro.onnx | tail -1
           (sudo apt-get install -y -qq linux-tools-generic >/dev/null 2>&1 || true)
           P=$(ls /usr/lib/linux-tools/*/perf | tail -1)
