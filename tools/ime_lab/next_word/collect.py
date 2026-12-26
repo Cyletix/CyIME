@@ -1,6 +1,6 @@
 """What the keyboard suggests after a commit (联想), and what the sentence model makes of it: one record per place.
 
-    python3 collect.py ASSETS MODEL.onnx VOCAB OUT.pkl [--places N] [--chars 48] CORPUS...
+    python3 collect.py ASSETS MODEL.onnx VOCAB OUT.pkl [--places N] [--chars 25] CORPUS...
 
 CORPUS is crosswoz:CONVLAB_SDIST.tar.gz, kdconv:DIR or cped:DIR (see ../public_eval for the sources; measurement only,
 nothing from them may go into a dictionary, a model or the app). An utterance is cut into words with jieba and "typed" in
@@ -50,8 +50,11 @@ class Tables:
                 c, w, n, t = l.rstrip("\n").split("\t")
                 self.next[c].append((w, int(n) / int(t)))
         self.words = {w for c, r in self.next.items() for w in [c] + [x for x, _ in r] if len(w) >= 2}
+        # first character -> the second characters of its two-character words
         self.starts = collections.defaultdict(set)
-        for w in self.words: self.starts[w[0]].add(w[1])
+        for w in self.words:
+            if len(w) == 2: self.starts[w[0]].add(w[1])
+        self.singles = {w[0] for w in self.words} | {w for r in self.base.values() for w, _, _ in r if len(w) == 1}
 
     def fuse(self, context, whole):
         tail = re.search(f"[{HAN}]*$", context).group()[-4:]
@@ -132,11 +135,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("assets"); ap.add_argument("model"); ap.add_argument("vocab"); ap.add_argument("out")
     ap.add_argument("corpus", nargs="+"); ap.add_argument("--places", type=int, default=3000)
-    ap.add_argument("--chars", type=int, default=48); ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--chars", type=int, default=25); ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--firsts", type=int, default=16)
     a = ap.parse_args()
     T, M = Tables(a.assets), Model(a.model, a.vocab, a.threads)
     jieba.setLogLevel(60)
     records = []
+    single = np.array([t in T.singles for t in M.v])
     for spec in a.corpus:
         kind, path = spec.split(":", 1)
         texts = sorted({t for t in {"crosswoz": crosswoz, "kdconv": kdconv, "cped": cped}[kind](path) if RUN.search(t)},
@@ -160,20 +165,20 @@ def main():
                 table = T.fuse(context, whole)
                 read = "".join(c for c in context if han(c))
                 d0 = M.dist(read, [])[()]
-                top = [int(k) for k in np.argsort(-np.where(M.han, d0, -99))[:24]]
+                top = [int(k) for k in np.argsort(-np.where(single, d0, -99))[:a.firsts]]
                 firsts = {M.v[k] for k in top}
                 heads = {tuple(w[:k]) for w, _ in table for k in range(1, len(w))} | {(c,) for c in firsts}
                 d = M.dist(read, sorted(heads))
                 def lp(w): return float(sum(d[tuple(w[:k])][M.i.get(w[k], 3)] for k in range(len(w))))
                 rows = [(w, s, lp(w)) for w, s in table]
-                own = []
+                own, singles = [], {}
                 for c in firsts:
-                    after = d[(c,)]; p = float(d0[M.i[c]]); joined = 0.0
+                    after = d[(c,)]; p = float(d0[M.i[c]])
                     seconds = [(float(after[M.i[x]]), x) for x in T.starts.get(c, ()) if x in M.i]
-                    joined = sum(np.exp(q) for q, _ in seconds)
-                    own.append((c, p + float(np.log(max(1e-3, 1 - joined)))))
+                    # A single character is worth what the words it begins leave of it.
+                    singles[c] = float(np.log(max(1e-3, 1 - sum(np.exp(q) for q, _ in seconds))))
+                    own.append((c, p + singles[c]))
                     own += [(c + x, p + q) for q, x in sorted(seconds, reverse=True)[:4]]
-                singles = {c: float(np.log(max(1e-3, 1 - sum(np.exp(float(d[(c,)][M.i[x]])) for x in T.starts.get(c, ()) if x in M.i)))) for c in {w for w, _ in table if len(w) == 1} if (c,) in d}
                 records.append(dict(corpus=kind, half="tune" if hashlib.sha256(("h" + t).encode()).digest()[0] & 1 else "final",
                                     context=context, part=part, word=word, rest=rest, whole=whole, table=rows, own=own, singles=singles))
                 n += 1
