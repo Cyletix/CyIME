@@ -4812,7 +4812,7 @@ CyIME 默认使用本地输入与识别。主动启用在线语音或其他联�
 仅删除此布局，保留词库和学习记录。若正在使用此布局，将切换至中文 26 键。	Delete only this layout and keep dictionaries and learning history. If in use, switch to Chinese 26-key.
 当前安装包未经官方签名，可能已被修改。输入法可读取输入内容，请卸载此版本并从官方下载页重新安装 CyIME。	This package lacks the official signature and may have been modified. An input method can read what you type. Uninstall this version and reinstall CyIME from the official download page.
 浅色角标在键盘上隐藏，仍可输入对应符号。	Faded corner labels are hidden but their symbols remain available.
-全拼和双拼支持中英文整句输入。关闭后，仅保留中文中常用的英文词，如 ok、bug、B站。	Enter Chinese and English together in full or double pinyin. When off, only common English terms such as ok, bug and B站 are offered.
+全拼和双拼支持中英文整句输入。关闭后，仅保留中文中常用的英文词，如 ok、bug、B站，和按 Shift 打的英文。	Enter Chinese and English together in full or double pinyin. When off, only common English terms such as ok, bug and B站, and English typed with Shift, are offered.
 14 键支持中英文整句输入，九键不支持。关闭后，九键和 14 键仅保留中文中常用的英文词，如 ok、bug、B站。	Mixed sentences are supported on 14 keys but not nine keys. When off, both layouts offer only common English terms such as ok, bug and B站.
 跳过检测并开始使用	Skip detection and start
 使用移动数据下载	Download using mobile data

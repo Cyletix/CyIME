@@ -11,6 +11,7 @@
 #include <utf8.h>
 #include "utf8_safe.h"
 #include <algorithm>
+#include <cctype>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -279,7 +280,21 @@ struct SentenceScorer {
       const size_t count = tokens.back().size();
       if (count < static_cast<size_t>(std::max(1, min_characters)) || count > T9MostCharacters() || context.size() + count >= 126) tokens.back().clear();
     }
-    return ReadWithAfter(own.get(), context, tokens, after.empty() ? std::vector<int32_t>() : Tokens(after), 126, stop);
+    auto scores = ReadWithAfter(own.get(), context, tokens, after.empty() ? std::vector<int32_t>() : Tokens(after), 126, stop);
+    // Letters are <unk> to the model, and after one it expects another: a character it does not have either went before the
+    // common one (争取PK铞其他对手 for 掉, 2026-12-27). In a sentence with letters such a character pays its share of the
+    // ten thousand characters <unk> stands for.
+    constexpr double kRareAmongLetters = 7.0;
+    for (size_t i = 0; i < texts.size(); ++i) {
+      if (tokens[i].empty() || std::none_of(texts[i].begin(), texts[i].end(), [](unsigned char c) { return c < 0x80 && std::isalpha(c); })) continue;
+      size_t at = 0;
+      for (auto p = texts[i].begin(); p != texts[i].end() && at < tokens[i].size(); ++at) {
+        const bool han = static_cast<unsigned char>(*p) >= 0x80;
+        cyime::SafeNext(p, texts[i].end());
+        if (han && tokens[i][at] == 3) scores[i] -= kRareAmongLetters;
+      }
+    }
+    return scores;
   }
 
   // The scores of `texts` after `context`, each with what `after` adds to it (AfterGain). All alike: where one of them leaves

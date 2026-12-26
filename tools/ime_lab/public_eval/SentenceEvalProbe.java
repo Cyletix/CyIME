@@ -49,11 +49,13 @@ import java.util.List;
  * Schema cyime_zhuyin (注音): the keys are read from -Dzhuyin.keys=FILE (zhuyin_keys.py), -Dzhuyin.tones=typed (default) | none |
  * mainland; run it with -Dtraditional=true, as that keyboard writes, and -Drefine.cyime_zhuyin=full.
  * -Dmixed=true: 中英混输 on, and English in the candidates counts in any case (build_mixed_set.py: iphone for iPhone).
+ * -Dmixed.option=false with it: the same clauses with 中英混输 off, as it is by default. -Dmixed.case=true: only the case that was written counts.
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
 public final class SentenceEvalProbe {
   static final boolean MIXED = Boolean.getBoolean("mixed");
+  static final boolean MIXED_CASE = Boolean.getBoolean("mixed.case");
   static final int LAST_KEYS = Integer.getInteger("last.keys", -1);
 
   static int rank(String[][] rows, String text) {
@@ -62,7 +64,7 @@ public final class SentenceEvalProbe {
       for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && rows[i][0].startsWith(head)) return i + 1;
       return -1;
     }
-    for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && (MIXED ? rows[i][0].equalsIgnoreCase(text) : rows[i][0].equals(text))) return i + 1;
+    for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && (MIXED && !MIXED_CASE ? rows[i][0].equalsIgnoreCase(text) : rows[i][0].equals(text))) return i + 1;
     return -1;
   }
 
@@ -85,6 +87,8 @@ public final class SentenceEvalProbe {
 
   /** The keys of one syllable. */
   static String typed(String schema, String pinyin, String flypy) {
+    // The English word of a clause (keys.py --mixed): its own letters, in the case given.
+    if (MIXED && flypy.equals("@@") && (schema.equals("double_pinyin_flypy") || schema.equals("rime_ice"))) return pinyin;
     switch (schema) {
       case "double_pinyin_flypy": return flypy;
       case "eval_semicolon": return pinyin.endsWith("ing") ? flypy.charAt(0) + ";" : flypy;
@@ -209,7 +213,7 @@ public final class SentenceEvalProbe {
         if (!e.nativeSwitchSchema(schema)) throw new Exception("schema unavailable " + schema);
         e.nativeSetOption("ascii_mode", false);
         e.nativeSetOption("traditionalization", traditional);
-        if (MIXED) e.nativeSetOption("cyime_mixed_input", true);
+        if (MIXED) e.nativeSetOption("cyime_mixed_input", !System.getProperty("mixed.option", "").equals("false"));
         T9MixedLearnProbe.schema = schema;
         boolean nine = schema.equals("t9_pinyin");
         // On a pause the keyboard refines like ChatReplay.settle(): nine keys' queued sentence scores, and the
