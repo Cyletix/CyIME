@@ -38,6 +38,12 @@ internal fun pauseRefines(lookups: Boolean, scheme: com.kingzcheung.xime.setting
     }
 
 /**
+ * 停一下最多整理多少个键（引擎 candidate_policy.cc 的 kMostPauseKeys 一样大）。整句模型最多读 60 个字，全拼大约 3 键一个字；
+ * 以前是 80，一口气打过 27 个字左右，多一个键就整句不整理了，前面整理好的也变回去（2026-12-26）。
+ */
+internal const val MAX_PAUSE_KEYS = 240
+
+/**
  * 停一下能整理的输入：26 键是小写字母，14 键是合并键的大写代表字母（QETUOADGJZCB）、l、m 和滑出来的精确字母（小写）。
  * 微软双拼的 ing 是分号；滑行输入每一笔前面自动补一个 '，手动分词也是它。以前这几样一出现整句就不整理（2026-12-25）；
  * 漏键、打反仍只在全是字母时查（引擎 candidate_policy.cc 的 BeyondLetters），精确字母 14 键的纠错索引不认，查不出东西。
@@ -50,7 +56,7 @@ internal fun pauseInputLetters(input: String, merged14: Boolean): Boolean =
  * 引擎照九键读（t9_joint_decoder.cc 的 ReadsOnFromLetters），停一下由 [ImeSessionController] 整理（2026-12-26）。
  */
 internal fun t9Flicked(engineInput: String): Boolean =
-    engineInput.length in 1..80 && engineInput.any { it in 'a'..'z' } && engineInput.all { it in 'a'..'z' || it == '\'' }
+    engineInput.length in 1..MAX_PAUSE_KEYS && engineInput.any { it in 'a'..'z' } && engineInput.all { it in 'a'..'z' || it == '\'' }
 
 /** 方案里也有、但由设置页开关决定的 Rime 开关：不从 user.yaml 恢复，见 [ImeSessionController.applyCandidateOptions]。 */
 private val SETTING_SWITCHES = setOf("traditionalization", "emoji")
@@ -150,7 +156,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             !pauseRefines(com.kingzcheung.xime.settings.LayoutFeatures.supports(
                 com.kingzcheung.xime.settings.LayoutFeature.PAUSE_CORRECTION, profile, traits), profile.scheme, traits) ||
             profile.mode != com.kingzcheung.xime.settings.InputMode.KEYBOARD ||
-            state.inputText.length !in 1..80 || !pauseInputLetters(state.inputText, capital)) return
+            state.inputText.length !in 1..MAX_PAUSE_KEYS || !pauseInputLetters(state.inputText, capital)) return
         // 三个字母以下只按前面的字重挑一次首选。更长的不管纠错开没开都整理：关掉的那几种引擎自己不查（方案补丁写成空名，双拼、
         // 14 键看会话选项），整句重排照做。以前 26 键、双拼把停顿后的纠错都关了，整句重排也跟着没了（2026-12-25）。
         val wordsOnly = state.inputText.length < 4
@@ -405,7 +411,9 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 else -> return revision
             }
             if (android.os.SystemClock.uptimeMillis() >= deadline) {
-                if (deadline > started) t9SlowAt = android.os.SystemClock.uptimeMillis()
+                // 三十来个字以上的本来就要算久一点，不因为它让后面的短句也不等。
+                if (deadline > started && service.candidateState.value.inputText.length <= T9_LONG_KEYS)
+                    t9SlowAt = android.os.SystemClock.uptimeMillis()
                 return revision
             }
             kotlinx.coroutines.delay(5)
@@ -417,6 +425,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         const val PICKED_DELAY_MS = 30L
         const val T9_SPACE_WAIT_MS = 100L
         const val T9_SLOW_MS = 60_000L
+        const val T9_LONG_KEYS = 100
         /** 停一下以后等九键整句打分最多多久，和 T9InputController 一样。 */
         const val T9_PAUSE_WAIT_MS = 4_000L
     }

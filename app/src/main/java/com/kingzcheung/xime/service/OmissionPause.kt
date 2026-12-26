@@ -93,7 +93,8 @@ internal class OmissionPause(
     private fun bucket(length: Int) = (length / 8).coerceIn(0, BUCKETS - 1)
 
     private companion object {
-        const val BUCKETS = 11
+        /** 到 [MAX_PAUSE_KEYS] 为止每 8 个键一档：两百键的慢，不连累一百键的。 */
+        const val BUCKETS = MAX_PAUSE_KEYS / 8 + 1
         const val MAX_GAP_MS = 1500L
         const val SURELY_PAUSED_MS = 200L
         const val ASK_AGAIN_MS = 16L

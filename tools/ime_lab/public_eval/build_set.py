@@ -20,7 +20,8 @@ final for the before/after numbers only).
 DICT_DIR: the prepared rime_ice tables (WORK/chinese/build/generated/chinese-assets/rime_ice of
 host_replay/cloud_setup.sh: base/ext/8105.dict.yaml under cn_dicts). OUT_DIR gets cases.tsv
 (id, half, group, text, pinyin with ' between syllables) and manifest.json, and long-cases.tsv: whole messages of
-several clauses typed without the punctuation between them, 15-28 characters, as people do on a phone.
+several clauses typed without the punctuation between them, 15-28 characters, as people do on a phone; longer-cases.tsv:
+the same of 29-60 characters (2026-12-26: past 36 the pause used to refine nothing, and no set was long enough to show it).
 """
 import hashlib
 import json
@@ -43,6 +44,7 @@ FILES = {
 }
 MIN_CHARS, MAX_CHARS, SEED = 4, 14, "20261222"
 LONG_MIN, LONG_MAX = 15, 28
+LONGER_MIN, LONGER_MAX = 29, 60
 # Not beside a placeholder: "[酒店]的评分是" without the name is no message anyone types.
 WHOLE = re.compile(rf"(?<![0-9A-Za-z０-９Ａ-Ｚａ-ｚ{HAN}|])[{HAN}]+(?![0-9A-Za-z０-９Ａ-Ｚａ-ｚ{HAN}|])")
 BETWEEN = re.compile(rf"(?<=[{HAN}])[，。、！？；：,!?;:~～…\s]+(?=[{HAN}])")
@@ -80,20 +82,20 @@ def half(text):
     return "tune" if hashlib.sha256((SEED + text).encode()).digest()[0] % 2 == 0 else "final"
 
 
-def long_cases(sdist, words, chars, out_dir):
+def long_cases(sdist, words, chars, path, fewest, most, prefix):
     seen, rows = set(), []
     for group, text in utterances(sdist):
         for run in WHOLE.findall(BETWEEN.sub("", PLACEHOLDER.sub("|", text))):
-            if not LONG_MIN <= len(run) <= LONG_MAX or run in seen:
+            if not fewest <= len(run) <= most or run in seen:
                 continue
             seen.add(run)
             mine = dictionary_reading(run, words, chars)
             if mine is not None and mine == contextual_reading(run):
                 rows.append((half(run), group, run, "'".join(mine)))
-    with open(out_dir / "long-cases.tsv", "w", encoding="utf-8", newline="\n") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("id\thalf\tgroup\ttext\tpinyin\n")
         for k, row in enumerate(rows, 1):
-            f.write(f"cl{k:05}\t" + "\t".join(row) + "\n")
+            f.write(f"{prefix}{k:05}\t" + "\t".join(row) + "\n")
     return len(rows)
 
 
@@ -127,11 +129,12 @@ def main():
         for k, (part, group, run, pinyin) in enumerate(rows, 1):
             f.write(f"cw{k:05}\t{part}\t{group}\t{run}\t{pinyin}\n")
             counts[f"{part}/{group}"] = counts.get(f"{part}/{group}", 0) + 1
-    longer = long_cases(sdist, words, chars, out_dir)
+    long = long_cases(sdist, words, chars, out_dir / "long-cases.tsv", LONG_MIN, LONG_MAX, "cl")
+    longer = long_cases(sdist, words, chars, out_dir / "longer-cases.tsv", LONGER_MIN, LONGER_MAX, "cx")
     digest = hashlib.sha256((out_dir / "cases.tsv").read_bytes()).hexdigest()
     manifest = {"source": "CrossWOZ via ConvLab-3 3.0.1 sdist (PyPI convlab, Apache-2.0)",
                 "sdist_sha256": hashlib.sha256(sdist.read_bytes()).hexdigest(), "seed": SEED,
-                "chars": [MIN_CHARS, MAX_CHARS], "stats": stats, "kept": len(rows), "counts": counts, "long": longer,
+                "chars": [MIN_CHARS, MAX_CHARS], "stats": stats, "kept": len(rows), "counts": counts, "long": long, "longer": longer,
                 "cases_sha256": digest}
     (out_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(manifest, ensure_ascii=False))

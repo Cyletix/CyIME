@@ -16,6 +16,16 @@ bool T9SentenceModelAvailable(const std::string& model);
 // before it (ExtractTrailingHanContext reads on over marks), for whole sentences and, since 2026-12-24, for the first
 // word of two or three characters (ChooseWord, as after a comma).
 constexpr char kPreviousMessageEnd = '\x1d';
+// The longest sentence the sentence model reads, in characters: with 64 characters of a previous message before it 124 of
+// the 126 places the model has. Until 2026-12-26 it was 36, and the pause took no more than 80 letters (some 27 characters of
+// full pinyin): one key more, and nothing of the whole input was refined, so that what the pause had put right before
+// went back to what the word model alone makes of it.
+constexpr size_t kT9MostCharacters = 60;
+#if defined(CYIME_T9_WORK_COUNTERS)
+size_t T9MostCharacters();  // host comparisons: CYIME_MOST_CHARACTERS
+#else
+constexpr size_t T9MostCharacters() { return kT9MostCharacters; }
+#endif
 // Inference owns no Rime objects. Requests coalesce to the latest text batch.
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
                              const std::vector<std::string>& texts, std::vector<double>* scores);
