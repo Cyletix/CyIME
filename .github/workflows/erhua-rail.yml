@@ -1,0 +1,22 @@
+name: Erhua Rail Check
+on:
+  push:
+    branches: [ "claude/autodev-ev-erhuarail" ]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy: { fail-fast: false, matrix: { ref: [ claude/autodev, claude/autodev-erhuarail ] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ matrix.ref }}' }
+      - uses: actions/checkout@v7
+        with: { path: ev }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - run: cp ev/tools/ime_lab/rail_check.py tools/ime_lab/rail_check.py; mv ev "$RUNNER_TEMP/ev"
+      - run: bash tools/ime_lab/host_replay/cloud_setup.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/work"
+      - run: python3 tools/ime_lab/rail_check.py "$RUNNER_TEMP/work" -v || true
+      - run: python3 tools/ime_lab/erhua_check.py "$RUNNER_TEMP/work" || true
