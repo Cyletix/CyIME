@@ -217,6 +217,18 @@ class OmissionPauseTest {
         assertFalse(t9Flicked(""))
         assertFalse(t9Flicked("'"))
         assertFalse(t9Flicked("HK"))
-        assertFalse(t9Flicked("a".repeat(81)))
+        // 一口气打五六十个字也整理（以前到 80 个键为止，12-26）。
+        assertTrue(t9Flicked("a".repeat(MAX_PAUSE_KEYS)))
+        assertFalse(t9Flicked("a".repeat(MAX_PAUSE_KEYS + 1)))
+    }
+
+    /** 很长的句子慢，只停很长的：九十来个键的照样整理；短的慢了，更长的也停。 */
+    @Test fun slowVeryLongSentencesLeaveShorterOnes() {
+        val pause = OmissionPause()
+        repeat(2) { pause.onRefined(200, 500L, 1_000L) }
+        assertFalse(pause.withinBudget(200, 1_001L))
+        assertTrue(pause.withinBudget(96, 1_001L))
+        repeat(2) { pause.onRefined(96, 500L, 1_002L) }
+        assertFalse(pause.withinBudget(150, 1_003L))
     }
 }
