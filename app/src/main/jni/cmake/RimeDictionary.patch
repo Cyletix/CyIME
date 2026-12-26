@@ -489,7 +489,7 @@ index a575178..1a37644 100644
  
    if (enable_completion_ && farthest < input.length()) {
      DLOG(INFO) << "completion enabled";
-@@ -298,6 +658,27 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -298,6 +658,56 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      }
    }
  
@@ -506,6 +506,35 @@ index a575178..1a37644 100644
 +        }
 +    }
 +
++  // CyIME: 今儿 typed jinr (build: cyime_erhua) ends in a letter that is also the initial of 日 人 让. Where the letters
++  // read in full through it, that initial does not count inside the input, as beside any full spelling (进入 led 今儿 in
++  // ni jinr bu qu). At the end of the input it stays: the next syllable may be only begun (jinr of jinru).
++  if (!graph->cyime_mixed_starts.empty()) {
++    set<size_t> reached{0};
++    vector<size_t> erhua_ends;
++    for (const auto& from : graph->edges) {
++      if (!reached.count(from.first)) continue;
++      for (const auto& to : from.second)
++        for (const auto& s : to.second) {
++          if (s.second.is_correction) continue;
++          if (to.first < farthest && s.second.cyime_whole_mixed && input[to.first - 1] == 'r')
++            erhua_ends.push_back(to.first);
++          if (to.first == farthest || s.second.type <= kFuzzySpelling || s.second.cyime_whole_mixed)
++            reached.insert(to.first);
++        }
++    }
++    if (reached.count(farthest))
++      for (const size_t end : erhua_ends) {
++        auto from = graph->edges.find(end - 1);
++        if (from == graph->edges.end()) continue;
++        auto to = from->second.find(end);
++        if (to == from->second.end()) continue;
++        for (auto s = to->second.begin(); s != to->second.end();)
++          if (s->second.type == kAbbreviation && !s->second.is_correction) s = to->second.erase(s); else ++s;
++        if (to->second.empty()) from->second.erase(to);
++      }
++  }
++
 +  graph->cyime_stray_initials = false;
 +  graph->cyime_max_word_corrections = corrector_ ? corrector_->MaxWordCorrections() : -1;
 +  graph->cyime_corrected_word_min_syllables = corrector_ ? corrector_->CorrectedWordMinSyllables() : 0;
@@ -517,7 +546,7 @@ index a575178..1a37644 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    DLOG(INFO) << "input length: " << graph->input_length;
-@@ -427,7 +808,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -427,7 +837,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
    set<int> good;
    good.insert(farthest);
    SpellingType last_type =
@@ -532,7 +561,7 @@ index a575178..1a37644 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -436,15 +823,35 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -436,15 +852,35 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -569,7 +598,7 @@ index a575178..1a37644 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -458,7 +865,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -458,7 +894,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -580,7 +609,7 @@ index a575178..1a37644 100644
        graph->vertices.erase(i);
        graph->edges.erase(i);
        continue;
-@@ -541,6 +950,90 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
+@@ -541,6 +979,90 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
    }
  }
  
