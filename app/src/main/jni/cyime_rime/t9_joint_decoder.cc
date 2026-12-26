@@ -1702,12 +1702,11 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   bool correction_quota = !correction_edges.empty();
   // The graph the words of a search are read over (search_edits has one of its own).
   const SyllableGraph* reading = &syllables;
-  // Its words read through a key left out, one too many or two in the wrong order: one of them to a sentence.
+  // Its words read through a key left out, one too many or two in the wrong order: a sentence has at most two of them.
   // What each costs, and which part it reads of a pair swapped across two syllables (T9CrossedPart; 0: another edit).
   struct EditRead { double cost; int part; };
   std::unordered_map<const DictEntry*, EditRead> edits;
-  int edits_most = 1;    // of them in one sentence,
-  double next_edit = 0;  // and what one after the first costs more
+  constexpr int kEditsToASentence = 2;
   SyllableGraph edited, crossed;
   // Resolve the sparse set of matches once per input, outside the beam.
   // Held for the whole decode: [domain] points into it.
@@ -1852,7 +1851,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           const auto edit_read = edits.empty() ? edits.end() : edits.find(entry.get());
           const bool edit = edit_read != edits.end();
           const int part = edit ? edit_read->second.part : 0;
-          if (previous->halfway != (part == 3) || (edit && part != 3 && previous->edited >= edits_most)) continue;
+          if (previous->halfway != (part == 3) || (edit && part != 3 && previous->edited >= kEditsToASentence)) continue;
           // Slips have their own rules (restore, T9RescoreSentences); the search reads the keys as they were typed.
           if (search && !slips && !corrected.empty() && corrected[static_cast<size_t>(&entry - end.second.data())]) continue;
           T9_WORK_COUNT(beam_evaluations);
@@ -1968,8 +1967,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // For `slip_sentences` T9RescoreSentences takes the penalty for each slip.
           const double entry_cost = entry_corrected ? corrected_cost[static_cast<size_t>(&entry - end.second.data())] : 0.0;
           // (The other half of a swapped pair was paid for with the first.)
-          double charge = !entry_corrected || part == 3 ? 0.0 : slip_sentences ? entry_cost : slip_charge(entry_cost);
-          if (edit && part != 3 && previous->edited) charge += next_edit;
+          const double charge = !entry_corrected || part == 3 ? 0.0 : slip_sentences ? entry_cost : slip_charge(entry_cost);
           score -= charge;
           // t9/fuzzy_initial_penalty: a word reached only through a fuzzy initial (T9FuzzyInitials) pays for each.
           if (!fuzzy_initials.empty()) {
@@ -2355,11 +2353,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (!(wide_slips || slip_sentences) || correction_edges.empty()) return;
       search_through(graph);
     };
-    // A key left out, one too many, or two in the wrong order (translator/cyime_pause_edit_cost, 2026-12-25): one of them
-    // to a sentence. Every syllable may have any key more, thousands of words, so only those are read that lose least by
-    // frequency alone, between the best way to them and the best way on (both through the taps).
-    constexpr size_t kEditsWeighed = 400, kEditsPerSpan = 6;
-    static const size_t kEditsRead = static_cast<size_t>(knob("CYIME_EDITS_READ", 30));
+    // A key left out, one too many, or two in the wrong order (translator/cyime_pause_edit_cost, 2026-12-25). Every
+    // syllable may have any key more, thousands of words, so only those are read that lose least by frequency alone,
+    // between the best way to them and the best way on (both through the taps). A sentence may have two (2026-12-26): each
+    // is ranked with the other place read as badly as without it, which takes the same from every word beside the first, so
+    // the words of both places are among those kept.
+    constexpr size_t kEditsWeighed = 400, kEditsRead = 45, kEditsPerSpan = 6;
     static const size_t kCrossedPerSpan = static_cast<size_t>(knob("CYIME_CROSSED_SPAN", 8)),
                         kCrossedLooked = static_cast<size_t>(knob("CYIME_CROSSED_LOOKED", 48)),
                         kCrossedPerPlace = static_cast<size_t>(knob("CYIME_CROSSED_PLACE", 6)),
@@ -2535,8 +2534,6 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         edits[edit.entry.get()] = {edit.cost, edit.part};
       }
       read_edited();
-      edits_most = static_cast<int>(knob("CYIME_EDITS_MOST", 2));
-      next_edit = knob("CYIME_NEXT_EDIT", 0);
       const size_t known = states[total].size();
       search_through(words);
       edits.clear();
