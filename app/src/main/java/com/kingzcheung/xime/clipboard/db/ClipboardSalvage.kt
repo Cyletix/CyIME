@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.clipboard.db
 
 import android.database.DatabaseErrorHandler
+import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteException
@@ -14,7 +15,7 @@ import java.io.RandomAccessFile
  *
  * 系统默认的做法是一发现坏就删掉整个库文件：坏一页，几百条记录全没。这里赶在 Room 打开之前查一遍，
  * 坏了就在旁边建一个结构相同的新库，按编号一段一段抄，抄不动的那段对半再试，最后只丢真正坏掉的那几条，
- * 编号、固定、分组、敏感标记都照旧。库的结构（文件第一页）也读不出时不动它，仍按原来的办法。
+ * 编号、固定、分组、敏感标记都照旧。库的结构（文件第一页）也读不出时，原件挪到旁边留三十天。
  *
  * 不从「文字」那个索引里补记录：索引里没有敏感标记，补回来的密码会变成普通记录。
  */
@@ -31,32 +32,47 @@ internal object ClipboardSalvage {
     /** 截断的文件最多补到这么大才去读，防止文件头里的页数也是坏的。 */
     private const val MAX_PADDED_BYTES = 64L * 1024 * 1024
 
+    /** 留在旁边的坏库过这么久就删：里面是剪贴板原文，不该一直躺着。 */
+    private const val KEEP_ASIDE_MS = 30L * 24 * 60 * 60 * 1000
+
     /** 什么也不做。系统默认的那个会把坏了的库直接删掉。 */
     val KEEP_FILE = DatabaseErrorHandler { }
 
-    /** 救回了 [records] 条。 */
-    data class Result(val records: Int)
+    /** 救回了 [records] 条；[aside] 是没能全抄出来时留在旁边的原件。 */
+    data class Result(val records: Int, val aside: File? = null)
 
-    /** 库是好的、不存在、说不准（被占用之类）或救不了时返回 null，文件不动；救回来了就已经换成新库。 */
-    fun repair(file: File, maxReads: Int = MAX_READS): Result? {
-        if (!file.isFile || !damaged(file)) return null
+    private class Rebuilt(val records: Int, val complete: Boolean)
+
+    /**
+     * 库是好的、不存在、说不准（被占用之类）时返回 null，文件不动。坏了就换成救出来的新库；
+     * 救不了（结构读不出、存储满了）时把原件挪到旁边，让 Room 建新库，不留给系统去删。
+     */
+    fun repair(file: File, now: Long = System.currentTimeMillis(), maxReads: Int = MAX_READS): Result? {
         val source = File(file.path + ".salvage")
         val rebuilt = File(file.path + ".rebuilt")
+        // 上次救到一半进程没了，会剩下整份副本；库是好的也要清。
+        removeAll(source)
+        removeAll(rebuilt)
+        removeOldAsides(file, now)
+        if (!file.isFile || !damaged(file)) return null
         try {
-            removeAll(source)
-            removeAll(rebuilt)
-            // 只在副本上读：补长度、并日志都会改文件，没救成时原来那份要一字不动。
-            file.copyTo(source)
-            for (suffix in listOf("-wal", "-journal")) {
-                File(file.path + suffix).takeIf { it.isFile }?.copyTo(File(source.path + suffix))
+            val done = runCatching {
+                // 只在副本上读：补长度、并日志都会改文件，没救成时原来那份要一字不动。
+                file.copyTo(source)
+                for (suffix in listOf("-wal", "-journal")) {
+                    File(file.path + suffix).takeIf { it.isFile }?.copyTo(File(source.path + suffix))
+                }
+                padToDeclaredSize(source)
+                rebuild(source, rebuilt, maxReads)?.takeIf { !damaged(rebuilt) }
+                    ?.also { RandomAccessFile(rebuilt, "rw").use { raf -> raf.fd.sync() } }
+            }.getOrNull() ?: return Result(0, setAside(file, now) { from, to -> from.renameTo(to) })
+            // 一条没有，或者没来得及全试一遍：原件另留一份。
+            val aside = if (done.complete && done.records > 0) null else setAside(file, now) { from, to ->
+                runCatching { from.copyTo(to, overwrite = true) }.isSuccess
             }
-            padToDeclaredSize(source)
-            val records = rebuild(source, rebuilt, maxReads) ?: return null
-            if (damaged(rebuilt)) return null
-            RandomAccessFile(rebuilt, "rw").use { it.fd.sync() }
             // 先删旧日志再换主文件：反过来的话，旧日志会被并进新库。中途断了，下次启动照样是坏的，再救一次。
             SIDE_FILES.forEach { File(file.path + it).delete() }
-            return if (rebuilt.renameTo(file)) Result(records) else null
+            return if (rebuilt.renameTo(file)) Result(done.records, aside) else null
         } finally {
             removeAll(source)
             removeAll(rebuilt)
@@ -68,9 +84,27 @@ internal object ClipboardSalvage {
         SIDE_FILES.forEach { File(file.path + it).delete() }
     }
 
-    /** 只有明确读到「坏了」才算坏；打不开、被占用不算。 */
+    private fun setAside(file: File, now: Long, move: (File, File) -> Boolean): File? {
+        val aside = File("${file.path}.damaged-$now.kept")
+        if (!move(file, aside)) return null
+        for (suffix in SIDE_FILES) File(file.path + suffix).takeIf { it.isFile }?.let { move(it, File(aside.path + suffix)) }
+        return aside
+    }
+
+    private fun removeOldAsides(file: File, now: Long) {
+        val prefix = "${file.name}.damaged-"
+        file.parentFile?.listFiles().orEmpty().forEach {
+            val time = if (it.name.startsWith(prefix)) it.name.removePrefix(prefix).substringBefore('.').toLongOrNull() else null
+            if (time != null && now - time > KEEP_ASIDE_MS) it.delete()
+        }
+    }
+
+    /**
+     * 只有明确读到「坏了」才算坏；打不开、被占用不算。
+     * NO_LOCALIZED_COLLATORS：不加的话系统打开时先读 android_metadata，只坏了那一页就整个打不开。
+     */
     private fun damaged(file: File): Boolean = try {
-        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE, KEEP_FILE).use { db ->
+        openExisting(file).use { db ->
             db.rawQuery("PRAGMA quick_check(1)", null).use { it.moveToFirst() && it.getString(0) != "ok" }
         }
     } catch (_: SQLiteDatabaseCorruptException) {
@@ -78,6 +112,9 @@ internal object ClipboardSalvage {
     } catch (_: SQLiteException) {
         false
     }
+
+    private fun openExisting(file: File): SQLiteDatabase = SQLiteDatabase.openDatabase(file.path, null,
+        SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS, KEEP_FILE)
 
     /** 只剩前一半的文件，SQLite 一看长度不够就整个不读；补上零，前面好的那些页就读得出来。 */
     private fun padToDeclaredSize(file: File) = RandomAccessFile(file, "rw").use { raf ->
@@ -91,19 +128,15 @@ internal object ClipboardSalvage {
 
     private class Item(val table: Boolean, val name: String, val sql: String)
 
-    /** 抄进 [target] 的条数；结构读不出、没有剪贴板那张表时返回 null。 */
-    private fun rebuild(source: File, target: File, maxReads: Int): Int? {
+    /** 抄进 [target]；结构读不出、没有剪贴板那张表时返回 null。存储满了这类错误照抛，不当成记录坏了。 */
+    private fun rebuild(source: File, target: File, maxReads: Int): Rebuilt? {
         val items = ArrayList<Item>()
-        val version = try {
-            SQLiteDatabase.openDatabase(source.path, null, SQLiteDatabase.OPEN_READWRITE, KEEP_FILE).use { db ->
-                db.rawQuery("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'" +
-                    " AND name <> 'android_metadata' AND type IN ('table', 'index')", null).use {
-                    while (it.moveToNext()) items += Item(it.getString(0) == "table", it.getString(1), it.getString(2))
-                }
-                db.version
+        val version = openExisting(source).use { db ->
+            db.rawQuery("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'" +
+                " AND name <> 'android_metadata' AND type IN ('table', 'index')", null).use {
+                while (it.moveToNext()) items += Item(it.getString(0) == "table", it.getString(1), it.getString(2))
             }
-        } catch (_: SQLiteException) {
-            return null
+            db.version
         }
         if (items.none { it.table && it.name == TABLE }) return null
         return SQLiteDatabase.openDatabase(target.path, null,
@@ -117,19 +150,20 @@ internal object ClipboardSalvage {
                 val copied = copied { db.execSQL("INSERT INTO main.$name SELECT * FROM damaged.$name") }
                 if (!copied && item.name == ROOM_TABLE) db.execSQL("DROP TABLE main.$name")
             }
-            copyRecords(db, maxReads)
+            val complete = copyRecords(db, maxReads)
             db.execSQL("DETACH DATABASE damaged")
-            // 很长的一条只坏了尾巴时，坏的那段读出来是零：留下前面好的文字，整条都是零的不要。
-            db.execSQL("UPDATE $TABLE SET text = substr(text, 1, instr(text, char(0)) - 1) WHERE instr(text, char(0)) > 0")
-            db.execSQL("DELETE FROM $TABLE WHERE text = ''")
+            trimLostTails(db)
             items.filter { !it.table }.forEach { db.execSQL(it.sql) }
             db.version = version
-            db.rawQuery("SELECT count(*) FROM $TABLE", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+            Rebuilt(db.rawQuery("SELECT count(*) FROM $TABLE", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }, complete)
         }
     }
 
-    /** 一段抄不动就对半分开再抄，直到只剩坏的那一条。知道最大编号时从新的往旧的抄。 */
-    private fun copyRecords(db: SQLiteDatabase, maxReads: Int) {
+    /**
+     * 一段抄不动就对半分开再抄，直到只剩坏的那一条。知道最大编号时从新的往旧的抄。
+     * 返回是不是每一段都试过了。
+     */
+    private fun copyRecords(db: SQLiteDatabase, maxReads: Int): Boolean {
         val newest = newestId(db)
         val ranges = ArrayDeque<LongRange>()
         ranges.addLast(1L..(newest ?: (1L shl 40)))
@@ -148,6 +182,12 @@ internal object ClipboardSalvage {
             if (newest != null) { ranges.addLast(older); ranges.addLast(newer) }
             else { ranges.addLast(newer); ranges.addLast(older) }
         }
+        // 编号接着原来的往下发：坏掉的那几条的编号给了新记录，分组设置会认错。
+        if (newest != null) {
+            db.execSQL("DELETE FROM main.sqlite_sequence WHERE name = '$TABLE'")
+            db.execSQL("INSERT INTO main.sqlite_sequence(name, seq) VALUES('$TABLE', ?)", arrayOf<Any>(newest))
+        }
+        return ranges.isEmpty()
     }
 
     private fun newestId(db: SQLiteDatabase): Long? =
@@ -155,15 +195,50 @@ internal object ClipboardSalvage {
             .firstNotNullOfOrNull { sql ->
                 try {
                     db.rawQuery(sql, null).use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
-                } catch (_: SQLiteException) {
+                } catch (_: SQLiteDatabaseCorruptException) {
                     null
                 }
             }
 
+    /**
+     * 很长的一条只坏了最后一页时，SQLite 照样读得出，坏的那段全是零：文字留下前面好的，
+     * 排在文字后面的编码、搜索用的首字母清空，时间用前一条的（时间是零会最先被当成旧记录清掉）。
+     * 敏感、固定这些真假标记存在记录开头，不受影响。文字中间本来就有零字符的不动。
+     */
+    private fun trimLostTails(db: SQLiteDatabase) {
+        val columns = db.rawQuery("PRAGMA table_info($TABLE)", null).use { c ->
+            buildSet { while (c.moveToNext()) add(c.getString(1)) }
+        }
+        val cut = LinkedHashMap<Long, String>()
+        db.rawQuery("SELECT id, text FROM $TABLE WHERE instr(text, char(0)) > 0", null).use {
+            while (it.moveToNext()) {
+                val text = it.getString(1)
+                val left = text.trimEnd('\u0000')
+                if (left.length < text.length) cut[it.getLong(0)] = left.removeSuffix("\uFFFD")
+            }
+        }
+        val lostToo = LinkedHashSet(cut.keys)
+        for (column in listOf("code", "searchKey").filter { it in columns }) {
+            db.rawQuery("SELECT id FROM $TABLE WHERE instr($column, char(0)) > 0", null).use { while (it.moveToNext()) lostToo += it.getLong(0) }
+            db.execSQL("UPDATE $TABLE SET $column = '' WHERE instr($column, char(0)) > 0")
+        }
+        for ((id, text) in cut) {
+            if (text.isBlank()) db.execSQL("DELETE FROM $TABLE WHERE id = ?", arrayOf<Any>(id))
+            else db.execSQL("UPDATE $TABLE SET text = ? WHERE id = ?", arrayOf<Any>(text, id))
+        }
+        for (id in lostToo) {
+            db.execSQL("UPDATE $TABLE SET timestamp = coalesce((SELECT o.timestamp FROM $TABLE o WHERE o.id < ? AND o.timestamp > 0" +
+                " ORDER BY o.id DESC LIMIT 1), 0) WHERE id = ? AND timestamp = 0", arrayOf<Any>(id, id))
+        }
+    }
+
+    /** 只有读到坏页、坏出来的值不合规矩才算这段抄不动；存储满了、读写出错要让整件事停下来。 */
     private inline fun copied(copy: () -> Unit): Boolean = try {
         copy()
         true
-    } catch (_: SQLiteException) {
+    } catch (_: SQLiteDatabaseCorruptException) {
+        false
+    } catch (_: SQLiteConstraintException) {
         false
     }
 }

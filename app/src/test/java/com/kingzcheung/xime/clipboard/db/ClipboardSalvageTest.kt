@@ -105,27 +105,88 @@ class ClipboardSalvageTest {
         assertEquals(before, readBack())
     }
 
-    /** 第一页坏了救不了，但那份副本得真的留得下：以前读版本号那一下，系统就把文件删了。 */
+    /** 第一页坏了救不了，原件要真的留得下：以前读版本号那一下，或者 Room 一打开，系统就把文件删了。 */
     @Test
-    fun `a database with a bad first page is copied aside, not deleted`() {
+    fun `a database with a bad first page is set aside whole, and a new one opens`() {
+        for (junk in listOf<Byte>(7, 0)) {
+            file.delete()
+            filled()
+            RandomAccessFile(file, "rw").use { it.write(ByteArray(4096) { junk }) }
+            val bytes = file.readBytes()
+            val result = ClipboardSalvage.repair(file, now = 1_000L + junk)
+            assertEquals(0, result!!.records)
+            assertArrayEquals(bytes, result.aside!!.readBytes())
+            assertTrue(!file.exists())
+            assertEquals(emptyMap<Long, ClipboardEntry>(), readBack())
+            opened.removeAt(opened.lastIndex).close()
+        }
+    }
+
+    @Test
+    fun `reading the version of a bad file does not delete it`() {
         filled()
         RandomAccessFile(file, "rw").use { it.write(ByteArray(4096) { 7 }) }
         val bytes = file.readBytes()
-        assertNull(ClipboardSalvage.repair(file))
-        assertArrayEquals(bytes, file.readBytes())
-        // 读出的版本号是乱的，会被当成更新的版本原样挪开；读不出时是复制。哪种都要留着原来的内容。
         val aside = ClipboardDatabase.setAsideNewerDatabase(file, ClipboardDatabase.VERSION, now = 5)
         assertArrayEquals(bytes, aside!!.readBytes())
     }
 
     @Test
-    fun `a bad first page of zeros is copied aside too`() {
+    fun `an unfinished rescue keeps the original too`() {
         filled()
-        RandomAccessFile(file, "rw").use { it.write(ByteArray(4096)) }
+        RandomAccessFile(file, "rw").use { val size = it.length(); it.setLength(size / 2); it.setLength(size) }
         val bytes = file.readBytes()
-        ClipboardDatabase.setAsideNewerDatabase(file, ClipboardDatabase.VERSION, now = 5)
-        val copies = file.parentFile!!.listFiles()!!.filter { it.name.startsWith(file.name) && it.length() == bytes.size.toLong() }
-        assertTrue(copies.isNotEmpty())
-        copies.forEach { assertArrayEquals(bytes, it.readBytes()) }
+        val result = ClipboardSalvage.repair(file, maxReads = 3)
+        assertArrayEquals(bytes, result!!.aside!!.readBytes())
+    }
+
+    @Test
+    fun `numbers go on from where they were`() {
+        val before = filled()
+        // 最新那一页坏了：丢掉的编号不再发给新记录。
+        val page = file.readBytes().let { bytes -> (bytes.size / 4096 - 1 downTo 1).first { bytes[it * 4096].toInt() == 13 } }
+        RandomAccessFile(file, "rw").use { it.seek(page * 4096L); it.write(ByteArray(4096)) }
+        runBlocking { assertEquals(before.keys.max() + 1, open().clipboardDao().insert(ClipboardEntry(text = "新的"))) }
+    }
+
+    /** 几千字的一条，最后一页没落盘：前面的字留下，标记不变，时间不变成零。 */
+    @Test
+    fun `a long record that lost its last page keeps the text before it`() {
+        val long = (0 until 6000).joinToString("") { (0x4e00 + it).toChar().toString() }
+        val id = runBlocking {
+            val db = open(repair = false)
+            db.clipboardDao().insert(ClipboardEntry(text = "前一条", timestamp = 900))
+            db.clipboardDao().insert(ClipboardEntry(text = "a\u0000b", timestamp = 950))
+            db.clipboardDao().insert(ClipboardEntry(text = long, timestamp = 123_456_789_000, isPinned = true, sensitive = true, code = "dz"))
+                .also { db.close(); opened.clear() }
+        }
+        android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE)
+            .use { raw -> raw.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+        val bytes = file.readBytes()
+        // 记录那条溢出链的最后一页：开头四个字节是零、装着「dz」。再弄坏索引的一页，让整个库算坏的。
+        val pages = bytes.size / 4096
+        fun at(page: Int) = bytes.copyOfRange(page * 4096, page * 4096 + 4096)
+        val tail = (1 until pages).first { p -> at(p).let { it.take(4).all { b -> b == 0.toByte() } && String(it, Charsets.ISO_8859_1).contains("dz") } }
+        val index = (1 until pages).first { p -> at(p)[0].toInt() == 10 }
+        RandomAccessFile(file, "rw").use { raf -> listOf(tail, index).forEach { raf.seek(it * 4096L); raf.write(ByteArray(4096)) } }
+        val after = readBack()
+        val saved = after.getValue(id)
+        assertTrue("${saved.text.length}", saved.text.length in 3000 until 6000 && long.startsWith(saved.text))
+        assertTrue(saved.isPinned && saved.sensitive)
+        assertEquals("", saved.code)
+        assertEquals(950L, saved.timestamp)
+        assertEquals("a\u0000b", after.values.first { it.timestamp == 950L && it.id != id }.text)
+    }
+
+    @Test
+    fun `leftovers and old copies are removed even when the database is fine`() {
+        filled()
+        val dir = file.parentFile!!
+        val day = 24L * 60 * 60 * 1000
+        File(dir, "${file.name}.salvage").writeText("copy")
+        File(dir, "${file.name}.damaged-${10 * day}.kept").writeText("old")
+        File(dir, "${file.name}.damaged-${35 * day}.kept").writeText("recent")
+        assertNull(ClipboardSalvage.repair(file, now = 41 * day))
+        assertEquals(listOf("${file.name}.damaged-${35 * day}.kept"), dir.list()!!.filter { it.endsWith(".kept") || it.endsWith(".salvage") })
     }
 }

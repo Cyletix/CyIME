@@ -180,10 +180,10 @@ abstract class ClipboardDatabase : RoomDatabase() {
             }
         }
 
-        /** 救库自己出了错也照常往下打开，不比以前差。 */
+        /** 救库自己出了错也照常往下打开。 */
         private fun repairDamaged(file: File) {
             runCatching { ClipboardSalvage.repair(file) }
-                .onSuccess { if (it != null) android.util.Log.w("ClipboardDatabase", "Clipboard database was damaged; ${it.records} records kept") }
+                .onSuccess { if (it != null) android.util.Log.w("ClipboardDatabase", "Clipboard database was damaged; ${it.records} records kept, original ${if (it.aside == null) "replaced" else "set aside"}") }
                 .onFailure { android.util.Log.e("ClipboardDatabase", "Could not repair the clipboard database", it) }
         }
 
