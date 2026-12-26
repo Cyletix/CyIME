@@ -393,6 +393,10 @@ data class CandidateMenuCallbacks(
     val updatedTapIndex: (com.kingzcheung.xime.service.CandidateState, Int, Boolean) -> Int? = { _, _, _ -> null },
     /** 同上，另外接住「点的时候又打进了字母」：只给手指点候选用，空格不用，见 typedAheadTapIndex。 */
     val movedTapIndex: (com.kingzcheung.xime.service.CandidateState, Int, Boolean) -> Int? = updatedTapIndex,
+    /** 手指刚碰到候选栏：现在画着的、前一版画着的候选里，那个位置上的词（见 CandidateTapAim）。 */
+    val onCandidateTouch: ((current: BarWord?, earlier: BarWord?) -> Unit)? = null,
+    /** 点中候选栏第几个：手指瞄准的词刚被整理换掉时，由服务选瞄准的那个并返回 true；false 照平常的走。 */
+    val selectAimed: (Int) -> Boolean = { false },
     /** 候选展开页长按删除自造词：globalIndex 为跨页全量候选列表中的索引。 */
     val onGlobalCandidateDelete: ((Int) -> Unit)? = null,
     /** 长按联想词或英文补全词选「忘记」：word 为要忘掉的词。 */

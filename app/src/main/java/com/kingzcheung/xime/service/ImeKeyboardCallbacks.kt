@@ -541,9 +541,11 @@ internal fun rememberImeKeyboardCallbacks(
                         service.rimeEngine.refinedRevision(snapshot.engineRevision))
                         ?: snapshot.typedAheadTapIndex(current, index, global)
                     // 只记发生过，不记候选内容（点了没反应的反馈要靠它定位）。
-                    if (moved == null) FileLogger.w("InputLatency", "candidate tap dropped: frame changed")
+                    if (moved == null) FileLogger.w("InputLatency", "candidate tap dropped: frame changed drawn=${snapshot.engineRevision} shown=${current.engineRevision}")
                     moved
                 },
+                onCandidateTouch = service.sessionController::onCandidateTouch,
+                selectAimed = service.sessionController::selectAimedCandidate,
                 onCandidateDelete = { index ->
                     service.keyRouter.deleteCandidate(index)
                 },
