@@ -88,7 +88,7 @@ public final class SentenceEvalProbe {
   /** The keys of one syllable. */
   static String typed(String schema, String pinyin, String flypy) {
     // The English word of a clause (keys.py --mixed): its own letters, in the case given.
-    if (MIXED && flypy.equals("xx") && (schema.equals("double_pinyin_flypy") || schema.equals("rime_ice"))) return pinyin;
+    if (MIXED && flypy.equals("@@") && (schema.equals("double_pinyin_flypy") || schema.equals("rime_ice"))) return pinyin;
     switch (schema) {
       case "double_pinyin_flypy": return flypy;
       case "eval_semicolon": return pinyin.endsWith("ing") ? flypy.charAt(0) + ";" : flypy;

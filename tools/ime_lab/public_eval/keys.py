@@ -37,7 +37,7 @@ def main():
     p.add_argument("--half", default="final")
     p.add_argument("--every", type=int, default=1)
     p.add_argument("--short", action="store_true")
-    p.add_argument("--mixed", action="store_true")  # build_mixed_set.py: the English word has no 双拼 code (xx), it is typed by its letters
+    p.add_argument("--mixed", action="store_true")  # build_mixed_set.py: the English word has no 双拼 code (@@), it is typed by its letters
     p.add_argument("--capitals", action="store_true")  # with --mixed: the English word with the capitals people wrote, only clauses that have some
     a = p.parse_args()
     rows = [l.rstrip("\n").split("\t") for l in open(a.cases, encoding="utf-8")][1:]
@@ -57,7 +57,7 @@ def main():
                         continue
                     syllables[english] = word.group()
                     r[4] = "'".join(syllables)
-            codes = ["xx" if i == english else flypy(s, a.short) for i, s in enumerate(syllables)]
+            codes = ["@@" if i == english else flypy(s, a.short) for i, s in enumerate(syllables)]
             if None in codes:
                 continue
             f.write("\t".join([r[0], r[3], r[4], "".join(codes), r[2]] + r[5:7]) + "\n")
