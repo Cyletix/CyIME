@@ -1066,7 +1066,7 @@ val prepareChineseDictionaries by tasks.registering {
             // A mixed word's syllable (B站 = Bzhan, cyime_mixed above) is typed in lowercase.
             .replace(vuRule, vuRule + "    - abbrev/^(.*[A-Z].*)\$/\\L\$1/\n" +
                 // 儿化只打一个 r（cyime_erhua）：-zhe 打 zher，=tou（头儿）也是，只有 26 键收。
-                "    - abbrev/^[-=](.+)\$/\$1r/\n    - erase/^[-=]/\n")
+                "    - abbrev/^[-=](.+)\$/\$1r/\n    - erase/^[-=].*$/\n")
             .also { check(it.split("    - xform/^/［/\n").size == 2) { "Upstream rime_ice comment format changed" } }
             .replace("    - xform/^/［/\n", "    - xform/(^| )[-=]([a-z]+)/\$1\$2r/\n    - xform/^/［/\n")
             .also { check(it.split(vuRule).size == 2) { "Upstream v/u spelling rules changed" } }

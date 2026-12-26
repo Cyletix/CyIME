@@ -463,7 +463,7 @@ object SpellingPatches {
     }
 
     private const val ALGEBRA = "speller/algebra"
-    private const val ERASE_ERHUA = "erase/^[-=]/"
+    private const val ERASE_ERHUA = "erase/^[-=].*$/"
     private const val PREEDIT_FORMAT = "translator/preedit_format"
     private const val COMMENT_FORMAT = "translator/comment_format"
     internal const val STROKE_SCHEMA = "stroke"

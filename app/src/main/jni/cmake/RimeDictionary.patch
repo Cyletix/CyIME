@@ -18,7 +18,7 @@ index 5242f6d..4a67da8 100644
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
 diff --git a/src/rime/algo/syllabifier.cc b/src/rime/algo/syllabifier.cc
-index a575178..8e8d59e 100644
+index a575178..5657a20 100644
 --- a/src/rime/algo/syllabifier.cc
 +++ b/src/rime/algo/syllabifier.cc
 @@ -6,6 +6,7 @@
@@ -500,7 +500,7 @@ index a575178..8e8d59e 100644
 +  // nijinrbuqu); it stays, because the letters do not say whether there is such a word (shurfa 输入法, shengrkuaile
 +  // 生日快乐). At the end of the input nothing changes: the next syllable may be only begun (jinr of jinru).
 +  if (!graph->cyime_mixed_starts.empty() && input[0] >= 'a') {
-+    static const double kCost = getenv("CYIME_ER") ? atof(getenv("CYIME_ER")) : 6.0;
++    constexpr double kCost = 3.0;
 +    set<size_t> reached{0};
 +    set<size_t> erhua_ends;
 +    for (const auto& from : graph->edges) {

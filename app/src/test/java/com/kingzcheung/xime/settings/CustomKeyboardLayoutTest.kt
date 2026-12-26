@@ -58,6 +58,9 @@ class CustomKeyboardLayoutTest {
         val algebra = entry(entry(node, "speller") as YamlMap, "algebra") as YamlList
         // qw、er 两组：点按的代表字母和长按选的另一个字母都能打（不用整表 xlit，xlit 会把 wen 解成“额”）。
         assertEquals(listOf("derive/[w]/q/", "derive/[r]/e/"), algebra.items.takeLast(2).map { (it as YamlScalar).content })
+        // 儿化：这儿 zher 照样能打，少见的（头儿 tour）不给合并键，同 14 键。
+        val erhua = algebra.items.map { (it as YamlScalar).content }.filter { "-" in it && "r/" in it && it.startsWith("abbrev/") }
+        assertEquals(listOf("abbrev/^-(.+)$/\$1r/"), erhua)
         assertFalse(algebra.items.any { (it as YamlScalar).content.startsWith("xlit/abcdefghijklmnopqrstuvwxyz/") })
         // 拼错的写法降成 fuzz（as 合并时 hso 撞上 hao，haole 出瘦了）；它前面的 v/u 写法仍是 derive。
         val rules = algebra.items.map { (it as YamlScalar).content }

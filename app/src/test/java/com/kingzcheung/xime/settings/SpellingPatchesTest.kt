@@ -187,7 +187,7 @@ class SpellingPatchesTest {
         assertTrue(algebra.any { it.contains("[as]") })
         val items = linkedSetOf(SpellingPatches.Fuzzy.S, SpellingPatches.Fuzzy.AN, SpellingPatches.Fuzzy.EN)
         val custom = SpellingPatches.patch("", SpellingPatches.fuzzyLines(algebra, items))!!
-        val erased = algebra.takeWhile { !it.startsWith("xform/") && !it.startsWith("xlit/") }.filter { it.startsWith("erase/") && it != "erase/^[-=]/" }
+        val erased = algebra.takeWhile { !it.startsWith("xform/") && !it.startsWith("xlit/") }.filter { it.startsWith("erase/") && it != "erase/^[-=].*$/" }
         assertEquals(erased + items.flatMap { it.penalized } + algebra, algebraIn(custom))
     }
 
@@ -227,7 +227,7 @@ class SpellingPatchesTest {
         val fuzzy = linkedSetOf(SpellingPatches.Fuzzy.NL, SpellingPatches.Fuzzy.RL)
         val k14 = rules("pinyin_14jian")
         val nine = rules("t9_pinyin")
-        val letters = listOf("abbrev/^([a-z]).+$/\$1/", "abbrev/^[-=](.+)$/\$1r/", "erase/^[-=]/")
+        val letters = listOf("abbrev/^([a-z]).+$/\$1/", "abbrev/^[-=](.+)$/\$1r/", "erase/^[-=].*$/")
         for (plain in listOf(false, true)) {
             fun with(algebra: List<String>) = if (plain) algebra
                 else algebraIn(SpellingPatches.patch("", SpellingPatches.fuzzyLines(algebra, fuzzy))!!)

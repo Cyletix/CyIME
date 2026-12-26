@@ -333,7 +333,7 @@ speller:
     # 儿化只打一个 r（这儿 zher = 9437），见 build-logic 的 cyime_erhua。写 abbrev 不写 derive：947 能读成 yir 时，
     # 首字母读法（一个人、应该是）照留；三个键以上的这种拼写引擎当打全的算（Syllabifier::IsWholeMixedSpan）。
     - abbrev/^-(.+)$/$1r/
-    - erase/^[-=]/
+    - erase/^[-=].*$/
     # 九宫格数字映射（derive 创建双向映射：数字↔字母）
     - derive/[abc]/2/
     - derive/[def]/3/
