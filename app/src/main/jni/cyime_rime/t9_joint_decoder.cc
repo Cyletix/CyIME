@@ -2384,8 +2384,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // typed have none: the words there are looked up too, as they were typed.
       WordGraph shifted_words;
       const WordGraph* typed_words = &graph;
+      SyllableGraph rest;  // the keys as typed, from every place
       if (shifted) {
-        SyllableGraph rest;
         T9TypedGraph(edited, &rest);
         vector<size_t> places;
         for (const auto& row : rest.edges)
@@ -2438,9 +2438,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       // together, or one word reads both.
       bool cut_short = false;
       const auto find_crossed = [&](vector<Edit>* found) {
-        if (!crosses || shifted) return;
+        if (!crosses) return;
         if (!has_time()) { cut_short = true; return; }
-        if (!T9CrossedGraph(input, syllables, dict->prism().get(), o.t9_pause_swap_cost_, &crossed)) return;
+        if (!T9CrossedGraph(input, shifted ? rest : syllables, dict->prism().get(), o.t9_pause_swap_cost_, &crossed)) return;
         vector<size_t> places;
         for (const auto& row : crossed.edges)
           if (row.first < total) places.push_back(row.first);
