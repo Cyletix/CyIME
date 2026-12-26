@@ -336,13 +336,17 @@ class T9InputController(
     /** 短的编码等人按自己的节奏停下来再整理，打字途中不换首选；只重挑首选的那一步连着慢了就先不做。 */
     private val pause = com.kingzcheung.xime.service.OmissionPause()
 
-    /** 停顿后引擎再看一遍；不到 [SLIP_DIGITS] 键时只有按前文重挑首选这一件事。 */
-    private fun refinePaused(length: Int, revision: Long, slips: Boolean): Boolean {
+    /**
+     * 停顿后引擎再看一遍；不到 [SLIP_DIGITS] 键时只有按前文重挑首选这一件事。返回候选变没变；给按键让了路、没做完的是 null。
+     */
+    private fun refinePaused(length: Int, revision: Long, slips: Boolean): Boolean? {
         val started = android.os.SystemClock.uptimeMillis()
         val wordsOnly = !slips || length < SLIP_DIGITS
         if (wordsOnly && !synchronized(pause) { pause.withinBudget(length, started) }) return false
         return (if (slips) rimeEngine.refineOmission(revision) else rimeEngine.refineWords(revision)).also {
             val now = android.os.SystemClock.uptimeMillis()
+            // 一下就回来的（下一个键正按着，没有真算）不当成「不慢了」。
+            if (rimeEngine.refinementGaveWay && !it) return null
             if (wordsOnly) synchronized(pause) { pause.onRefined(length, now - started, now) }
         }
     }
@@ -356,10 +360,10 @@ class T9InputController(
      * 停一下后再看一遍。左栏点过读音、按过分词键的（qing'426、94'26）不查漏键和按错，但照样按前面的字重挑首选：
      * 点了「de」再停下，「评分」后面应是「的哟」，不是「得我」（2026-12-25 以前这一步整个跳过）。
      */
-    private fun refineWhenPaused(data: T9RefreshData, revision: Long): Boolean {
+    private fun refineWhenPaused(data: T9RefreshData, revision: Long): Boolean? {
         val input = data.result.inputText
         val slips = rawDigitsForSpelling(input, data.panel)
-        return (slips || input.length in 1..32) && refinePaused(input.length, revision, slips)
+        return if (slips || input.length in 1..32) refinePaused(input.length, revision, slips) else false
     }
 
     private fun scheduleRefinement(revision: Long, generation: Long, admission: Long, epoch: Long,
@@ -381,9 +385,13 @@ class T9InputController(
                     }
                     val ranked = if (state == 2) rimeEngine.refineQueuedT9Result(revision) else null
                     val edited = refineWhenPaused(data, ranked?.engineRevision ?: revision)
-                    if (edited || ranked != null) {
-                        refreshOnBackground(result = if (edited) null else ranked, admission = admission,
-                            epoch = epoch, refineWhenIdle = false)
+                    // [edited] 是 null：下一个键正按着（已先算）或刚排进来，没整理完。它改了编码，会照新的一版另排；滑开取消了的，
+                    // 停一下再整理这一句，以前就再也不整理了（2026-12-26）。
+                    if (edited == true || ranked != null) {
+                        refreshOnBackground(result = if (edited == true) null else ranked, admission = admission,
+                            epoch = epoch, refineWhenIdle = edited == null)
+                    } else if (edited == null) {
+                        mainHandler.post { scheduleRefinement(revision, generation, admission, epoch, data, afterDelete = true) }
                     }
                 }
             }

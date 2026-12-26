@@ -2854,18 +2854,22 @@ class RimeEngine {
     }
 
     /**
-     * 上一次 [refineOmission] 做到一半给按键让了路，候选还是原来的。来的键要是没改编码，或者它前面还排着空格，
-     * 这一版要再整理。在按键线程上紧接着读。
+     * 上一次 [refineOmission]、[refineWords] 给按键让了路（做到一半来了键，或者下一个键正按着、已先算），候选还是原来的。
+     * 来的键要是没改编码（滑开取消了），或者它前面还排着空格，这一版要再整理。在按键线程上紧接着读。
      */
     @Volatile internal var refinementGaveWay = false
         private set
 
     /** 只按前面已经上屏的字重新挑一次首选（一个字词、两三个字的词），不查漏键和打反；[refineOmission] 里已经包含它。 */
-    internal fun refineWords(revision: Long): Boolean = refine(revision) { nativeRefineWords() }
+    internal fun refineWords(revision: Long): Boolean {
+        refinementGaveWay = false
+        return refine(revision) { nativeRefineWords() }
+    }
 
     private inline fun refine(revision: Long, crossinline native: () -> Boolean): Boolean = locked(keepSpeculation = true) {
         // 停顿补算撞上刚按下、已先算的键（12-08）：不补了，否则先算的结果被撤掉、这一键抬手时还要等补算和重算。
-        if (speculationPending()) return@locked false
+        // 记下来：手指停在键上没抬、又滑开取消了的，这一句以前就再也不整理了（2026-12-26）。
+        if (speculationPending()) { refinementGaveWay = true; return@locked false }
         settleSpeculation()
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining())
             return@locked false

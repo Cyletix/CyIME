@@ -1766,7 +1766,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.CANTONESE_CHARACTERS_KEY,
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.MIXED_INPUT_KEY -> inputCommands.submit {
                     if (sessionController.applyCandidateOptions(persist = true)) {
-                        withContext(Dispatchers.Main) { updateUI() }
+                        withContext(Dispatchers.Main) { keyRouter.refreshRemadeMenu() }
                     }
                     sessionController.refreshSchemaSwitches()
                 }
