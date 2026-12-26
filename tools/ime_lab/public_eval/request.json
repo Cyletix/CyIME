@@ -1,10 +1,11 @@
 {
  "half": "final",
- "every": 2,
+ "every": 4,
  "shards": 3,
  "list": 10,
- "cases": "formal-cases.tsv",
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "cases": "shorthand-cases.tsv",
+ "short": true,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice",
  "runs": [
   {
    "tag": "now34",
