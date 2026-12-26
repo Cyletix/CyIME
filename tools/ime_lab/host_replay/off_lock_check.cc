@@ -169,7 +169,9 @@ int main(int argc, char** argv) {
         std::lock_guard<std::mutex> lock(engine);
         Fresh();
         if (i % 14 == 0) { clear(nine); E(nativeSetT9LeftContext, S(before[pick(r, 9)])); E(nativeSetTextAfter, S(before[pick(r, 9)])); E(nativeSetTextRemoved, S(before[pick(r, 9)])); if (pick(r, 6) == 0) E(nativeSetIncognito, pick(r, 2)); }
-        E(nativeProcessKey, nine ? '2' + pick(r, 8) : letters[pick(r, letters.size())], 0);
+        // One letter in twelve with Shift: the lists of English words are read on a thread of their own after the first.
+        const char letter = letters[pick(r, letters.size())];
+        E(nativeProcessKey, nine ? '2' + pick(r, 8) : pick(r, 12) ? letter : letter - 'a' + 'A', 0);
         if (nine) E(nativeT9FlushRimeInput);
         E(nativeInspectCandidates, 20);
         ++keys;
