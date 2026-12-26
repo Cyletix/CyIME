@@ -2023,6 +2023,7 @@ class RimeEngine {
     private external fun nativeSetTouchCosts(encoded: String)
     private external fun nativeSetT9LeftContext(text: String?)
     private external fun nativeSetTextAfter(text: String?)
+    private external fun nativeSetTextRemoved(text: String?)
     private external fun nativeGetOption(option: String): Boolean
     private external fun nativeSwitchSchema(schemaId: String): Boolean
     private external fun nativeEnsureT9SchemaPatches(schemaId: String): Boolean
@@ -2203,6 +2204,7 @@ class RimeEngine {
         t9LeftContext = text
         nativeSetT9LeftContext(text?.let { readText(CursorText.before(it).substringAfterLast('\u0000')) })
         nativeSetTextAfter(text?.let(CursorText::after)?.let(::readText))
+        nativeSetTextRemoved(text?.let(CursorText::removed)?.let(::readText))
     }
 
     internal data class T9KeyResult(

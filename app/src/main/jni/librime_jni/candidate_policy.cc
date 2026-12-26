@@ -395,7 +395,9 @@ class EditLookup : public Engine {
 // Nine keys (t9/alone_table, tools/ime_lab/nine_key_alone.py): digits that spell one character and also a word of two, each
 // with how common it is on its own, in the unit of candidate weights.
 // The text on both sides of the input: what a choice after a pause was made by, so the same letters elsewhere ask again.
-static string TextAround(const Context* context) { return TextBefore(context) + '\x1f' + T9TextAfter(); }
+static string TextAround(const Context* context) { 
+  return TextBefore(context) + '\x1f' + T9TextAfter() + '\x1f' + T9TextRemoved();
+}
 
 using AloneRow = std::unordered_map<string, double>;
 static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(const path& file) {
@@ -2204,9 +2206,10 @@ class CandidatePolicy : public Filter {
     if (number) left.pop_back();
     const size_t start = context->composition().back().start;
     // Nothing here to go on from: an empty box, a text the app does not tell, a new line. Letters only, and pieces of three characters (below).
-    // Characters right after the cursor (T9SetTextAfter): a word put right in the middle of a text. They say which word it
-    // is also where nothing before the cursor does, so it is weighed there too, of whatever length and on nine keys.
-    const bool ahead = ReadsAhead() && !T9TextAfter().empty();
+    // Characters right after the cursor (T9SetTextAfter), a word put right in the middle of a text, or what was just deleted
+    // here (T9SetTextRemoved): they say which word it is also where nothing before the cursor does, so it is weighed there
+    // too, of whatever length and on nine keys.
+    const bool ahead = ReadsAhead() && (!T9TextAfter().empty() || !T9TextRemoved().empty());
     const bool nothing = NothingBefore(typed_before);
     const bool at_start = PiecesAtStart() && nothing && !ahead;
     if (at_start || (nothing && ahead)) left = "\x1e";

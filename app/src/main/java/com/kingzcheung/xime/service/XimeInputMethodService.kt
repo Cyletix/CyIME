@@ -6294,6 +6294,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         (currentInputConnection as? TrackedInputConnection)?.let {
             it.memory.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
             it.keepsNoText.selectionReported(newSelStart, newSelEnd)
+            it.removed.selected(newSelStart != newSelEnd)
         }
         keyRouter.selectedEnglishCompletion.onSelection(newSelStart, newSelEnd) {
             if (isSecretEditor() || com.kingzcheung.xime.settings.IncognitoState.active) null
@@ -7658,10 +7659,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             if (connection is TrackedInputConnection) connection.textAfterForSentence()
             else connection?.getTextAfterCursor(CursorText.AFTER_CHARS, 0)
         }.getOrNull()
+        val removed = (connection as? TrackedInputConnection)?.removed?.let {
+            if (com.kingzcheung.xime.settings.IncognitoState.active) { it.clear(); null }
+            else it.read(read.toString(), SENTENCE_CONTEXT_CHARS, after)
+        }
         // 光标前没有字、后面有：在开头插字，不是刚发完一条。
-        if (read.isEmpty() && !after.isNullOrEmpty()) return CursorText.join("", after)
+        if (read.isEmpty() && !after.isNullOrEmpty()) return CursorText.join("", after, removed)
         return CursorText.join(PreviousMessage.before(read, currentInputEditorInfo?.packageName, isSecretEditor(),
-            connection = (connection as? TrackedInputConnection)?.base ?: connection), after)
+            connection = (connection as? TrackedInputConnection)?.base ?: connection), after, removed)
     }
 
     /** 宿主输入框是终端（见 [TerminalEditor]）；键盘自己的输入框（剪贴板搜索等）不算。 */

@@ -130,7 +130,28 @@ double AfterGap() { return kAfterGap; }
 #endif
 
 std::mutex text_after_mutex;
-std::string text_after;  // the Han characters read
+std::string text_after;    // the Han characters read
+std::string text_removed;  // as T9SetTextRemoved
+
+// ln, of the sentence model's score: less for a text that begins with what was just deleted (or is all of it), and for one
+// that is only the beginning of it (what is wrong may come after it).
+constexpr double kRemoved = 3.0, kRemovedBeginning = 1.0;
+#if defined(CYIME_T9_WORK_COUNTERS)
+double Removed(bool all) {
+  static const double whole = Setting("CYIME_REMOVED", kRemoved), part = Setting("CYIME_REMOVED_PART", kRemovedBeginning);
+  return all ? whole : part;
+}
+#else
+double Removed(bool all) { return all ? kRemoved : kRemovedBeginning; }
+#endif
+void WeighRemoved(const std::vector<std::string>& texts, std::vector<double>* scores) {
+  const std::string removed = T9TextRemoved();
+  if (removed.empty() || scores->size() != texts.size()) return;
+  for (size_t i = 0; i < texts.size(); ++i) {
+    const size_t shared = std::min(texts[i].size(), removed.size());
+    if (shared && !texts[i].compare(0, shared, removed, 0, shared)) (*scores)[i] -= Removed(shared == removed.size());
+  }
+}
 
 // What `after` adds to a text, ln: how likely it is right behind the text (`follows`), or, when something is still to be
 // typed between them, as likely as anywhere (`anywhere`). So a text loses no more by it than the gap allows: the first of two
@@ -688,6 +709,14 @@ void T9SetTextAfter(const std::string& raw) {
   std::lock_guard<std::mutex> lock(text_after_mutex);
   text_after.swap(read);
 }
+void T9SetTextRemoved(const std::string& raw) {
+  std::lock_guard<std::mutex> lock(text_after_mutex);
+  text_removed = raw;
+}
+std::string T9TextRemoved() {
+  std::lock_guard<std::mutex> lock(text_after_mutex);
+  return text_removed;
+}
 std::string T9TextAfter() {
   std::lock_guard<std::mutex> lock(text_after_mutex);
   return text_after;
@@ -725,7 +754,10 @@ bool T9RequestSentenceScores(const std::string& model, const std::string& left_c
     if (!scorer) scorer = std::make_unique<AsyncScorer>();
     requested = true;
     const bool ready = scorer->Request(resolved, left_context, texts, scores);
-    if (ready && is_kv) cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
+    if (ready && is_kv) {
+      cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
+      WeighRemoved(texts, scores);
+    }
     return ready;
   } catch (const std::exception& error) {
     T9CancelSentenceScores();
@@ -842,6 +874,7 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
                                 [] { return refining && (KeyWaits() || (search_open && SearchTimeUp())); }, key, T9TextAfter());
     if (key()) return false;  // perhaps stopped half way
     if (min_characters > 1) cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
+    WeighRemoved(texts, scores);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sync sentence scoring unavailable: " << error.what();
@@ -1150,6 +1183,7 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
     *scores = s->ScoreOwn(left_context, texts, 1, [] { return KeyWaits(); });
     if (KeyWaits()) return false;
     cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
+    WeighRemoved(texts, scores);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sentence search unavailable: " << error.what();

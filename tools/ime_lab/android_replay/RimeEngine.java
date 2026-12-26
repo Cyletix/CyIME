@@ -51,6 +51,7 @@ public final class RimeEngine {
     public native void nativeSetTouchCosts(String encoded);
     public native void nativeSetT9LeftContext(String text);
     public native void nativeSetTextAfter(String text);
+    public native void nativeSetTextRemoved(String text);
     public native void nativeNoteTypedText(String text);
     public native void nativeNoteOtherField(boolean forget);
     public native boolean nativeProcessKey(int keycode, int mask);

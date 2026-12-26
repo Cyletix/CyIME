@@ -10,7 +10,8 @@ the case is the word, its context the text before the cursor, U+001C, and the te
 --gap: the next word is not there yet either (the first of two words put in): what follows does not follow this one.
 --start: the first word of the sentence, with nothing before it.
 --wrong: only the words the engine got wrong when the whole sentence was typed (run.sh outputs of SCHEMA over the same cases):
-each run of wrong characters, widened to whole words; the text around it is right.
+each run of wrong characters, widened to whole words; the text around it is right. What stood there wrong follows after another
+U+001C: the user has just deleted it.
 """
 import argparse
 import hashlib
@@ -80,6 +81,8 @@ def main():
                     after = text[next(w[1] for w in words if w[0] == j):]
                 if not after or j - i > 8:
                     continue
+                if a.wrong:
+                    after += "\x1c" + got[i:j]
                 f.write("\t".join([f"{r[0]}-{i}", r[1], str(min(3, j - i)), text[i:j], "'".join(codes[i:j]),
                                    before + text[:i] + "\x1c" + after]) + "\n")
                 kept += 1

@@ -33,6 +33,10 @@ constexpr size_t T9MostCharacters() { return kT9MostCharacters; }
 void T9SetTextAfter(const std::string& raw);
 // The characters of it that are read; empty: none. Part of what a choice made earlier was made for.
 std::string T9TextAfter();
+// What the user has just deleted right before the cursor, nothing typed or moved since; empty: nothing. Typed again with the
+// same keys it is not what is wanted, or why delete it: what the sentence model makes of it counts for less (WeighRemoved).
+void T9SetTextRemoved(const std::string& raw);
+std::string T9TextRemoved();
 // Inference owns no Rime objects. Requests coalesce to the latest text batch.
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
                              const std::vector<std::string>& texts, std::vector<double>* scores);

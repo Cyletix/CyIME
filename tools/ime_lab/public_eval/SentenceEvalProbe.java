@@ -147,7 +147,7 @@ public final class SentenceEvalProbe {
     if (!e.nativeCreateSession()) throw new Exception("no session");
     String[] part = a[5].split("/");
     int shard = Integer.parseInt(part[0]), count = Integer.parseInt(part[1]);
-    boolean hadAfter = false;
+    boolean hadAfter = false, hadRemoved = false;
     long settleMs = Long.getLong("settle.ms", 3000), keyMs = Long.getLong("key.ms", 0);
     boolean noContext = Boolean.getBoolean("context.off");
     int pick = Integer.getInteger("context.pick", 0);
@@ -199,11 +199,17 @@ public final class SentenceEvalProbe {
             given = e.nativeOpenccConvert(toTraditional, given);
             if (readSimplified) given = e.nativeOpenccConvert(toSimplified, given);
           }
-          // build_middle_set.py: U+001C and then the text after the cursor. -Dafter.off=true types the word without it, as
-          // the keyboard did until 2026-12-26.
+          // build_middle_set.py: U+001C and then the text after the cursor, and once more what was deleted there.
+          // -Dafter.off=true types the word without the one, -Dremoved.off=true without the other, as the keyboard did until
+          // 2026-12-26; -Dremoved.same=true: what was deleted was the word itself (deleted too far, and wanted back).
           String after = null;
           int cursor = given == null ? -1 : given.indexOf('\u001c');
           if (cursor >= 0) { after = given.substring(cursor + 1); given = given.substring(0, cursor); }
+          String removed = null;
+          int second = after == null ? -1 : after.indexOf('\u001c');
+          if (second >= 0) { removed = after.substring(second + 1); after = after.substring(0, second); }
+          if (Boolean.getBoolean("removed.same")) removed = f[1];
+          if (!Boolean.getBoolean("removed.off")) { if (removed != null || hadRemoved) e.nativeSetTextRemoved(removed); hadRemoved = removed != null; }
           if (!Boolean.getBoolean("after.off")) { if (after != null || hadAfter) e.nativeSetTextAfter(after); hadAfter = after != null; }
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
           e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);

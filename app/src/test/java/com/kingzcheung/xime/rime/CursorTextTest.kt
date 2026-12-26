@@ -26,4 +26,18 @@ class CursorTextTest {
         assertEquals("", CursorText.before(text))
         assertEquals("吃饭", CursorText.after(text))
     }
+
+    @Test fun `what was just deleted goes along until a word took its place`() {
+        val text = CursorText.join("我们去", "吃饭", "参观")!!
+        assertEquals("我们去", CursorText.before(text))
+        assertEquals("吃饭", CursorText.after(text))
+        assertEquals("参观", CursorText.removed(text))
+        val chosen = CursorText.append(text, "餐馆")
+        assertEquals("吃饭", CursorText.after(chosen))
+        assertNull(CursorText.removed(chosen))
+        val atEnd = CursorText.join("我们去", "", "参观，好")!!
+        assertNull(CursorText.after(atEnd))
+        assertEquals("参观", CursorText.removed(atEnd))
+        assertEquals("我们去", CursorText.join("我们去", null, "ok"))
+    }
 }

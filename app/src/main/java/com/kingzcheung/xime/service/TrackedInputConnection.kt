@@ -25,6 +25,8 @@ internal class TrackedInputConnection(
     internal val memory = EditorTextMemory()
     /** 光标前哪些字是在这里打的（粘贴的、别人写的不算）。 */
     internal val typed = TypedTail()
+    /** 刚在这里删掉的字，重打时告诉引擎不是它。 */
+    internal val removed = RemovedText()
     /** 上过屏却什么都读不回来的连接（投屏、远程桌面），见 [emptyShell]。 */
     internal val keepsNoText = KeepsNoText()
 
@@ -62,6 +64,7 @@ internal class TrackedInputConnection(
             memory.committed(text, newCursorPosition, it)
             keepsNoText.committed(text, it)
             if (it && newCursorPosition == 1) typed.committed(text) else typed.clear()
+            if (it && newCursorPosition == 1) removed.committed(text) else removed.clear()
             if (it && text != null) runCatching { onCommitted(text) }
         }
 
@@ -88,6 +91,7 @@ internal class TrackedInputConnection(
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
         memory.edited()
         typed.deleted(beforeLength)
+        removed.erased(beforeLength)
         runCatching(onErased)
         return super.deleteSurroundingText(beforeLength, afterLength)
     }
@@ -95,6 +99,7 @@ internal class TrackedInputConnection(
     override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
         memory.edited()
         typed.deleted(beforeLength)
+        removed.erased(beforeLength)
         runCatching(onErased)
         return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
     }
@@ -103,7 +108,8 @@ internal class TrackedInputConnection(
         memory.edited()
         // 退格去掉一个字；别的键（方向、回车、终端里的字母）以后从头算。
         if (event == null || event.keyCode != KeyEvent.KEYCODE_DEL || event.isCtrlPressed || event.isAltPressed) typed.clear()
-        else if (event.action == KeyEvent.ACTION_DOWN) typed.deleted(1)
+        else if (event.action == KeyEvent.ACTION_DOWN) { typed.deleted(1); removed.erased(1) }
+        if (event != null && event.keyCode in SENDS) removed.clear()
         // 回车是发出去，不清；退格、向后删清掉。
         if (event?.keyCode == KeyEvent.KEYCODE_DEL || event?.keyCode == KeyEvent.KEYCODE_FORWARD_DEL) runCatching(onErased)
         return super.sendKeyEvent(event)
@@ -124,6 +130,7 @@ internal class TrackedInputConnection(
 
     override fun performEditorAction(editorAction: Int): Boolean {
         memory.edited()
+        removed.clear()
         typed.clear()
         return super.performEditorAction(editorAction)
     }
@@ -188,6 +195,7 @@ internal class TrackedInputConnection(
 
     companion object {
         private const val SLOW_HOST_NS = 30_000_000L
+        private val SENDS = intArrayOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         private val raw = ThreadLocal<Boolean>()
 
         /** 本线程正在 [withRawConnection] 里：currentInputConnection 应给宿主的原连接。 */

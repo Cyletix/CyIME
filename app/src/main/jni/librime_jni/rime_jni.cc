@@ -4250,6 +4250,12 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetTextAfter(JNIEnv* env, jobjec
     rime::T9SetTextAfter(text ? CandidateUtf8(env, text) : std::string());
 }
 
+// 刚在光标前删掉的字（没有传 null）：原样再打一遍，想要的多半不是它（t9_sentence_scorer.h T9SetTextRemoved）。
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetTextRemoved(JNIEnv* env, jobject, jstring text) {
+    rime::T9SetTextRemoved(text ? CandidateUtf8(env, text) : std::string());
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeGetOption(
     JNIEnv* env,
