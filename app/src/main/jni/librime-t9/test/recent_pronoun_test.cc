@@ -39,7 +39,8 @@ TEST(RecentPronoun, TheSentenceThatTurnsToAnotherOneLoses) {
     return scores;
   };
   const double t0 = 100;
-  EXPECT_EQ(weighed("", t0), (std::vector<double>{-10, -11, -12, -13})) << "nothing typed yet";
+  EXPECT_EQ(weighed("", t0), (std::vector<double>{-10, -11 - cyime::kPronounDefault, -12, -13}))
+      << "nothing typed yet: 她 a little behind the same with 他";
   recent.Typed("我刚见到她", t0);
   recent.Typed("好的，其他的再说", t0);
   constexpr double kPull = cyime::kPronounPull;
@@ -93,4 +94,26 @@ TEST(RecentPronoun, LeavesWhatHasNoScore) {
   std::vector<double> fewer{-1};
   recent.Weigh("", {"他来了吗", "他走了吗"}, &fewer);
   EXPECT_EQ(fewer, std::vector<double>{-1});
+}
+
+TEST(RecentPronoun, WithNothingToFollowSheGoesALittleBehindTheSameWithHe) {
+  RecentPronoun recent;
+  const auto weighed = [&](const std::vector<std::string>& texts, const std::string& before = "") {
+    std::vector<double> scores(texts.size(), -10);
+    recent.Weigh(before, texts, &scores, 100);
+    return scores;
+  };
+  constexpr double kDefault = cyime::kPronounDefault;
+  EXPECT_EQ(weighed({"她明天来吗", "他明天来吗"}), (std::vector<double>{-10 - kDefault, -10}));
+  EXPECT_EQ(weighed({"她们明天来吗", "他们明天来吗"}), (std::vector<double>{-10 - kDefault, -10})) << "她们 and 他们 too";
+  EXPECT_EQ(weighed({"她明天来吗", "踏明天来吗"}), (std::vector<double>{-10, -10})) << "only against the same with 他";
+  EXPECT_EQ(weighed({"她明天来吗", "它明天来吗"}), (std::vector<double>{-10, -10})) << "它 is not touched";
+  EXPECT_EQ(weighed({"他说她明天来", "他说他明天来"}), (std::vector<double>{-10, -10})) << "only where the first one stands";
+  EXPECT_EQ(weighed({"我和她说", "我和他说"}, "她刚来，"), (std::vector<double>{-10, -10 - cyime::kPronounPull}))
+      << "named in the text before: that one, not the default";
+  recent.Typed("我见到她了", 100);
+  EXPECT_EQ(weighed({"她明天来吗", "他明天来吗"}), (std::vector<double>{-10, -10 - cyime::kPronounPull})) << "typed here: that one";
+  std::vector<double> few{-10};
+  recent.Weigh("", {"她明天来吗", "他明天来吗"}, &few, 100);
+  EXPECT_EQ(few, std::vector<double>{-10}) << "scores of another size are left";
 }
