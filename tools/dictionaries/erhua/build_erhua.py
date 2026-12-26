@@ -36,6 +36,7 @@ def main():
         if line.startswith("#"): continue
         for text in line.split():
             mark, text = ("=", text[1:]) if text[0] == "=" else ("-", text)
+            text, _, floor = text.partition(":")
             code, weight = words.get(text, ("", 0))
             if not code:  # 词库没有：去掉 儿 按词库读，再没有就逐字读
                 parts = [words.get(p, (" ".join(chars[c][0] for c in p), 0))[0] for p in text.split("儿") if p]
@@ -45,7 +46,7 @@ def main():
             syllables, at = code.split(), text.index("儿")
             assert len(syllables) == len(text) and syllables[at] == "er" and at, (text, code)
             code = " ".join(syllables[:at - 1] + [mark + syllables[at - 1]] + syllables[at + 1:])
-            rows.append((text, code, min(CAP, max(LEAST, weight))))
+            rows.append((text, code, min(CAP, max(LEAST, weight, int(floor or 0)))))
     assert len({r[0] for r in rows}) == len(rows), "重复"
     rows.sort(key=lambda r: (-r[2], r[0]))
     print(len(rows), "词；", len({s for r in rows for s in r[1].split() if s[0] in "-="}), "个儿化音节；自己配的拼音：", guessed, file=sys.stderr)

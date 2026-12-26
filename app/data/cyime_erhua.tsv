@@ -9,9 +9,13 @@
 半点儿	ban -dian	68645
 一点儿	yi -dian	66005
 鱼儿	=yu	60300
+事儿	-shi	60000
+玩儿	-wan	60000
 从那儿	cong -na	55555
 鸟儿	=niao	54870
 在这儿	zai -zhe	50005
+今儿	-jin	40000
+没事儿	mei -shi	40000
 在哪儿	zai -na	37115
 正事儿	zheng -shi	36015
 在那儿	zai -na	35955
@@ -20,8 +24,8 @@
 女孩儿	nv -hai	34490
 一块儿	yi -kuai	33345
 劲儿	=jin	31100
+明儿	-ming	30000
 玩意儿	wan -yi	29840
-玩儿	-wan	29605
 活儿	=huo	29450
 味儿	-wei	24950
 这会儿	zhe -hui	24320
@@ -33,15 +37,14 @@
 猫儿	=mao	18435
 晚点儿	wan -dian	17895
 那会儿	na -hui	17225
-今儿	-jin	17215
 老头儿	lao -tou	15445
+地儿	-di	15000
 自个儿	zi =ge	14385
 水儿	=shui	14185
 样儿	=yang	13820
 这事儿	zhe -shi	13335
 个儿	=ge	12710
 到这儿	dao -zhe	12465
-没事儿	mei -shi	12285
 狗儿	=gou	12075
 待会儿	dai -hui	11930
 份儿	=fen	11680
@@ -72,11 +75,8 @@
 长个儿	zhang -ge	9999
 压根儿	ya -gen	9940
 小孩儿	xiao -hai	9400
-地儿	-di	9390
 宝贝儿	bao -bei	9300
-事儿	-shi	8888
 托儿	=tuo	8845
-明儿	-ming	8450
 影儿	=ying	8230
 边儿	=bian	8000
 眼儿	=yan	7705
