@@ -4,7 +4,7 @@
     python3 build_misread.py RIME_ICE_DIR [OUT.tsv]      # RIME_ICE_DIR：prepareChineseDictionaries 的输出（带 cn_dicts）
 
 规则说哪个字常被读成什么；词从基础、扩展词库和我们自己补的词（优惠券）里取，词频够的才补，词库里已经有这个读音、权重也够的不动。
-权重：原词的 SHARE 倍，再压到同一串拼音，九键、14 键同一串键上读对的词下面（读对的永远在前），见 weigh()。
+权重：原词的 SHARE 倍，再压到同一串拼音，九键、14 键同一串键上读对的词下面（读对的常用词永远在前，词频不到 100 的生僻同音词不管），见 weigh()。
 """
 import collections, sys
 from pathlib import Path
@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 T9 = {c: d for d, cs in zip("23456789", ("abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz")) for c in cs}
 OUT = HERE.parents[2] / "app/data/cyime_misread.tsv"
 K14 = {c: g[0] for g in ("qw", "er", "ty", "ui", "op", "as", "df", "gh", "jk", "l", "zx", "cv", "bn", "m") for c in g}
+SKIP = {"扑街", "仆街", "扑街仔", "仆街仔"}  # 雾凇 others 里的骂人话，不往前提
 LEAST, SHARE = 300, 0.1  # 词频到多少才补；念错的读法占原词几成
 
 
@@ -96,12 +97,17 @@ if __name__ == "__main__":
     for (text, code), weight in known.items():
         if weight > best.get(text, (0, ""))[0]: best[text] = weight, code
     for name, text, code, _ in entries(root):
-        if name == "others" and known[(text, code)] == 0 and best.get(text, (0,))[0] > 0 and plain(code) != plain(best[text][1]):
+        if name == "others" and text not in SKIP and known[(text, code)] == 0 and best.get(text, (0,))[0] > 0 and plain(code) != plain(best[text][1]):
             found.setdefault((text, code), (*best[text], "others"))
-    rows = []
-    for (text, code), (weight, right, _) in found.items():
+    rows, rowed = [], {}
+    for (text, code), (weight, right, _) in sorted(found.items(), key=lambda item: "哪" in item[0][0]):  # 那 先算好
         mine = weigh(weight, code, by_code, by_digits)
-        if known.get((text, code), 0) * 3 < mine: rows.append((text, code, mine, weight, right))
+        if "哪" in text:  # 那个 在 哪个 前面（作者定的），nei ge 也一样
+            that = text.replace("哪", "那")
+            that = max(known.get((that, code), 0), rowed.get((that, code), 0))
+            if that: mine = min(mine, max(1, int(that * 0.9)))
+        if known.get((text, code), 0) * 3 < mine:
+            rows.append((text, code, mine, weight, right)); rowed[(text, code)] = mine
     print(f"配出 {len(found)} 条，词库已有、权重也够的 {len(found) - len(rows)} 条", file=sys.stderr)
     rows.sort(key=lambda r: (-r[3], r[0], r[1]))
     if len(sys.argv) > 2:

@@ -32,11 +32,10 @@
 琢 zuo zhuo 琢磨 琢磨琢磨 琢磨不透
 琢 zhuo zuo 琢磨 琢磨琢磨 琢磨不透
 颤 chan zhan
-炮 pao bao 炮制
 埋 man mai 埋怨
 
 这 zhe zhei 这个 这些 这种 这天 这边 这年 这家 这会儿 这几个 这两个 这一个 这次 这块 这段 这位 这件 这件事 这样 这时候 这段时间
-哪 na nei 哪个 哪些 哪种 哪天 哪边 哪家 哪位 哪年 哪次 哪几个 哪一个 哪块 哪里
+哪 na nei 哪个 哪些 哪种 哪天 哪边 哪家 哪位 哪年 哪次 哪几个 哪一个 哪块
 逮 dai dei 逮住 逮到 逮着 逮着了 被逮
 熟 shu shou 熟了 煮熟 不熟 很熟 熟人 熟食 半生不熟 不太熟 熟的 烤熟 没熟
 色 se shai 掉色 上色
@@ -85,7 +84,6 @@
 儋 dan zhan 儋州 儋州市
 郴 chen bin 郴州 郴州市
 堡 pu bao 十里堡
-陂 pi po 黄陂 黄陂区
 瞿 qu ju
 鄱 po bo
 衢 qu ju 衢州 衢州市
@@ -137,7 +135,6 @@
 歼 jian qian
 纤 xian qian
 枢 shu ou
-滑 hua gu 滑稽
 畸 ji qi
 缉 ji qi
 茄 jia qie 雪茄
@@ -189,7 +186,6 @@
 涮 shuan shua
 吮 shun yun
 殄 tian zhen
-臀 tun dian
 囤 tun dun
 饨 tun dun
 炖 dun tun
@@ -243,7 +239,6 @@
 吭 keng kang
 亢 kang hang
 恪 ke ge
-骸 hai gu
 桦 hua ye
 徊 huai hui
 踝 huai guo
