@@ -2259,6 +2259,7 @@ fun KeyboardView(
                         visibleBarUsesExpanded = expandedDataMode
                     },
                     onVisibleAssociationsChanged = { visibleBarAssociations = it },
+                    onCandidateTouch = callbacks.candidateMenu.onCandidateTouch,
                     onReorderToolbar = if (inlineEditor.active) null else callbacks.onUpdateToolbarButtons?.let { save ->
                         { ids -> save(reorderVisibleToolbar(state.toolbarButtons, ids)) }
                     },
@@ -2311,6 +2312,13 @@ fun KeyboardView(
                         val original = if (global) railExpanded.getOrNull(index)?.first ?: return@select
                             else if (barStrokeIndices != null) (barStrokeIndices.getOrNull(index) ?: return@select)
                             else index
+                        // 栏上就是引擎这一页、没筛过的，才按手指瞄准的词核对（#1302）。
+                        if (!showHandwritingCandidates && !global && barStrokeIndices == null &&
+                            callbacks.candidateMenu.selectAimed(index)) {
+                            closePreeditEditor()
+                            clearCandidateStroke()
+                            return@select
+                        }
                         val selected = if (showHandwritingCandidates || callbacks.isCandidateSnapshotCurrent(cs)) original
                             else callbacks.candidateMenu.movedTapIndex(cs, original, global) ?: return@select
                         closePreeditEditor()

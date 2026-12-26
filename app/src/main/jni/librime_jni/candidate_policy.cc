@@ -1906,6 +1906,11 @@ class CandidatePolicy : public Filter {
   }
   // Letters: whether a pause has anything to look up for input of this many keys.
   bool PauseLookup(size_t keys) const { return keys <= kMostLookedUpKeys && (!edit_id_.empty() || OmissionLookup(keys)); }
+  // Typed with Shift (woshiTom). With 14 keys a capital is the key of two letters (QETUOADGJZCB), and no capital was typed.
+  bool TypedCapitals(const string& input) const {
+    return engine_->schema()->schema_id().find("14jian") == string::npos &&
+           std::any_of(input.begin(), input.end(), [](char c) { return c >= 'A' && c <= 'Z'; });
+  }
   // Letters: the word model's sentences are made after a pause (t9/model_sentences_on_pause).
   bool PauseSentences() const { return pause_sentences_; }
   bool EditLikely(const string& edited, const string& first) const { return Likely(edited, first, edit_margin_); }
@@ -1935,6 +1940,7 @@ class CandidatePolicy : public Filter {
     // Nor for a key that came meanwhile: they take about 100 ms on a computer with 14 keys (2026-12-25), and stop for nothing
     // once begun.
     const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input) && !digits_spell_ &&
+                      !TypedCapitals(input) &&
                       !rime::T9KeyWaitsForRefinement();
     auto* edits = !explicit_aux && idle && !numeric && input.size() <= kMostLookedUpKeys && !engine_->context()->get_property("cyime_neighbors").empty() ?
         Edits() : nullptr;
@@ -2837,11 +2843,14 @@ bool RefineOmission(rime::Context* context) {
   const auto registered = context ? spelling_policies.find(context) : spelling_policies.end();
   // 注音: its keys are the letters, the digits and - , . / ; and the space, all of them spell.
   const bool digits_spell = registered != spelling_policies.end() && registered->second->DigitsSpell();
+  const bool capitals = registered != spelling_policies.end() && registered->second->TypedCapitals(context->input());
   if (rest == kNoRest || context->input().size() < rest + 4 || context->input().size() > kMostPauseKeys ||
       // Letters: a-z, and the 14-key merged keys (QETUOADGJZCB); a scheme without a pause prism for them finds nothing.
       // And ; (ing of 微软双拼) and ' (between the strokes of a glide, or typed): the sentences are weighed all the same,
-      // slips are not looked up (BeyondLetters).
-      (!digits_spell && context->input().find_first_not_of("abcdefghijklmnopqrstuvwxyzQETUOADGJZCB;'") != std::string::npos &&
+      // slips are not looked up (BeyondLetters). So with capitals typed by Shift: until 2026-12-27 one of them anywhere left
+      // the whole sentence as it was while typing.
+      (!digits_spell && context->input().find_first_not_of(capitals ? "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ;'" :
+                                                           "abcdefghijklmnopqrstuvwxyzQETUOADGJZCB;'") != std::string::npos &&
        (context->input().size() < 6 || context->input().size() > 32 ||
         context->input().find_first_not_of("23456789") != std::string::npos)) ||
       context->caret_pos() != context->input().size() ||
@@ -2855,7 +2864,7 @@ bool RefineOmission(rime::Context* context) {
   // Letters: nothing to look up when the scheme has no pause prism, its switches are all off or the input is too long.
   if (!numeric && !sentences &&
       (registered == spelling_policies.end() || !registered->second->PauseLookup(context->input().size()) ||
-       digits_spell || BeyondLetters(context->input())))
+       digits_spell || capitals || BeyondLetters(context->input())))
     return false;
   if (context->composition().size() > 1 && !sentences) return false;
   if (!numeric && registered != spelling_policies.end()) registered->second->NoteSeen(original.menu.get());

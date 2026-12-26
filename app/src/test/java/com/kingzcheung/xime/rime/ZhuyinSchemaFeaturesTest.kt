@@ -24,9 +24,15 @@ class ZhuyinSchemaFeaturesTest {
         val table = Regex("\n  cyime_tone_table: (\\w+)\n").find(schema)!!.groupValues[1]
         val lines = File(assets, "$table.txt").readLines().filterNot { it.startsWith("#") }
         assertTrue(lines.size > 1000)
-        lines.forEach { assertTrue(it, Regex("[a-z]+\t[1-6]\t\\S+").matches(it)) }
+        val (words, syllables) = lines.partition { it.startsWith("=") }
+        syllables.forEach { assertTrue(it, Regex("[a-z]+\t[1-6]\t\\S+").matches(it)) }
         fun has(syllable: String, tone: Int, char: String) = lines.any { it.startsWith("$syllable\t$tone\t") && char in it }
         assertTrue(has("sheng", 1, "声") && has("sheng", 1, "聲") && !has("sheng", 4, "声"))
+        // 只有个别词那么念的按词放行，字在别处不算：溜達 ㄉㄚˉ 不能让 達 压着 搭。
+        assertEquals(1, words.size)
+        assertTrue(Regex("=\t0\t[^\t ]{2,}( [^\t ]{2,})+").matches(words[0]))
+        assertTrue(listOf("溜达", "溜達", "照片", "宁愿", "寧願").all { it in words[0].substring(4).split(" ") })
+        assertTrue(!has("da", 1, "达") && !has("da", 1, "達") && !has("hui", 1, "會") && has("hui", 1, "揮"))
         assertTrue("一、不 变调也认", has("bu", 2, "不") && has("yi", 4, "一"))
         val filters = filters("cyime_zhuyin")
         assertTrue(filters.indexOf("cyime_candidate_policy") in 0 until filters.indexOf("simplifier@zh_tw"))

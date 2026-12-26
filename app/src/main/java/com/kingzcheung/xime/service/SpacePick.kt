@@ -6,9 +6,20 @@ package com.kingzcheung.xime.service
  */
 internal data class SpacePick(val state: CandidateState, val index: Int, val text: String? = null)
 
-/** 第 [index] 个候选的字，只在它把拼音全用上时给（音节数和字数一样）；只用掉一部分的不能直接上屏文字。 */
+/** 先选好、还没上屏的前半句：拼音回显里开头的那些字（「我想qu chi」的「我想」）。 */
+internal val CandidateState.chosenFront: String get() = preeditText.takeWhile { it.code >= 0x2E80 }
+
+/**
+ * 第 [index] 个候选的字，只在它把（剩下的）拼音全用上时给（音节数和字数一样）；只用掉一部分的不能直接上屏文字。
+ * 不含先选好的前半句（[chosenFront]），上屏时要接在前面。不是首选的再看读音有没有用完：打 xian shi 时「西安」也是两个字，
+ * 只用掉了 xian。
+ */
 internal fun CandidateState.wholeSentenceAt(index: Int): String? = candidates.getOrNull(index)?.takeIf { text ->
-    text.isNotEmpty() && text.codePointCount(0, text.length) == preeditText.split(' ', '\'').count { it.isNotEmpty() }
+    val rest = preeditText.drop(chosenFront.length)
+    val reading = candidateComments.getOrNull(index).orEmpty()
+    text.isNotEmpty() && rest.none { it.code >= 0x2E80 } &&
+        text.codePointCount(0, text.length) == rest.split(' ', '\'').count { it.isNotEmpty() } &&
+        (index == 0 || reading.isBlank() || reading.count(Char::isLetter) == rest.count(Char::isLetter))
 }
 
 /** 一次空格：什么时候按下的（uptime 毫秒），按下时已经看清的是哪个候选（来不及看是 null）。 */

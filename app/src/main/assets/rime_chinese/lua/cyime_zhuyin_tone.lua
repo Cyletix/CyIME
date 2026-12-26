@@ -11,7 +11,25 @@ local MARKS = { ["ˉ"] = "1", ["ˊ"] = "2", ["ˇ"] = "3", ["ˋ"] = "4" }
 
 local allowed = {}
 for tones, chars in pairs(TONES) do
-  for _, cp in utf8.codes(chars) do allowed[utf8.char(cp)] = tones end
+  if tones ~= "words" then
+    for _, cp in utf8.codes(chars) do allowed[utf8.char(cp)] = tones end
+  end
+end
+-- 只有个别词这么念的（溜達 ㄉㄚˉ、照片 ㄆㄧㄢˉ）按词放行，那个字在别处不算有这个声调。
+local words, longest = {}, 0
+for word in (TONES.words or ""):gmatch("%S+") do
+  words[word] = true
+  longest = math.max(longest, utf8.len(word))
+end
+
+-- text 的第 index 个字是不是在这样一个词里（整句也算）。
+local function in_word(text, index, length)
+  for from = math.max(1, index - longest + 1), index do
+    for to = index, math.min(length, from + longest - 1) do
+      if words[text:sub(utf8.offset(text, from), utf8.offset(text, to + 1) - 1)] then return true end
+    end
+  end
+  return false
 end
 
 local function fits(cand, text)
@@ -25,7 +43,7 @@ local function fits(cand, text)
   for _, cp in utf8.codes(text) do
     i = i + 1
     local tone, tones = typed[i], allowed[utf8.char(cp)]
-    if tone ~= "" and tones and not tones:find(tone, 1, true) then return false, length end
+    if tone ~= "" and tones and not tones:find(tone, 1, true) and not in_word(text, i, length) then return false, length end
   end
   return true, length
 end

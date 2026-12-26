@@ -45,13 +45,15 @@ internal fun pauseRefines(lookups: Boolean, scheme: com.kingzcheung.xime.setting
 internal const val MAX_PAUSE_KEYS = 240
 
 /**
- * 停一下能整理的输入：26 键是小写字母，14 键是合并键的大写代表字母（QETUOADGJZCB）、l、m 和滑出来的精确字母（小写）。
+ * 停一下能整理的输入：26 键是字母，14 键是合并键的大写代表字母（QETUOADGJZCB）、l、m 和滑出来的精确字母（小写）。
  * 微软双拼的 ing 是分号；滑行输入每一笔前面自动补一个 '，手动分词也是它。以前这几样一出现整句就不整理（2026-12-25）；
  * 漏键、打反仍只在全是字母时查（引擎 candidate_policy.cc 的 BeyondLetters），精确字母 14 键的纠错索引不认，查不出东西。
+ * 26 键按 Shift 打的大写（woshiTom、kanMTV）也整理：以前整句有一个大写就从来不整理（2026-12-27）。
  * 注音的输入是大千键码：字母、数字、- , . / ; 和空格（第一声）都是拼写。
  */
 internal fun pauseInputLetters(input: String, merged14: Boolean, zhuyin: Boolean = false): Boolean =
-    if (zhuyin) input.all(ZhuyinKeys::isCode) else input.all { it in 'a'..'z' || it == '\'' || if (merged14) it in "QETUOADGJZCB" else it == ';' }
+    if (zhuyin) input.all(ZhuyinKeys::isCode) else input.all {
+        it in 'a'..'z' || it == '\'' || if (merged14) it in "QETUOADGJZCB" else it == ';' || it in 'A'..'Z' }
 
 /**
  * 九键一整句都用拂动打出来的字母（数字串是空的，字母照普通字母进了引擎，T9InputController 不经手），可以分词键隔开。
@@ -116,6 +118,9 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private val shownFrame = ShownFrame()
     private var spaceDownAt = 0L
     private var seenAtSpaceDown: SpacePick? = null
+    /** 手指碰到候选栏时瞄准的词和时刻，见 [onCandidateTouch]。只在主线程读写。 */
+    private var tapAim: CandidateAim? = null
+    private var tapAimAt = 0L
     /** 九键的整句重排上一次让空格白等满了的时刻；之后 [T9_SLOW_MS] 内不再等。只在按键线程读写。 */
     private var t9SlowAt = -T9_SLOW_MS
     private var t9SpaceWaitMs = T9_SPACE_WAIT_MS
@@ -314,6 +319,35 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         return press
     }
 
+    /**
+     * 手指刚碰到候选栏（还没抬起，也可能是要滑动）：记下人瞄准的是哪一版的哪个词。抬手前整理换了候选，或者刚换上人还来不及看，
+     * 点中的仍是它，见 [selectAimedCandidate]。只在主线程调用。
+     */
+    internal fun onCandidateTouch(current: com.kingzcheung.xime.ui.keyboard.BarWord?,
+        earlier: com.kingzcheung.xime.ui.keyboard.BarWord?) {
+        val now = android.os.SystemClock.uptimeMillis()
+        tapAimAt = now
+        // 只认整理换掉的：选掉前半句编码也不变，剩下那段的候选不是从旧的一版整理来的。
+        val seen = shownFrame.seenBeforeReplaced(now)?.takeIf { service.rimeEngine.refinedRevision(it.engineRevision) != null }
+        tapAim = candidateAim(service.candidateState.value, seen, current, earlier)
+    }
+
+    /**
+     * 点中了候选栏第 [index] 个。瞄准的那一版已经被整理换掉、这个位置上换成了别的词的，由这里选瞄准的那个，返回 true；
+     * 其余返回 false，照平常的走。
+     */
+    internal fun selectAimedCandidate(index: Int): Boolean {
+        val aim = tapAim ?: return false
+        tapAim = null
+        val now = service.candidateState.value
+        if (android.os.SystemClock.uptimeMillis() - tapAimAt > TAP_HOLD_MS ||
+            aim.state.engineRevision == now.engineRevision || !aim.state.sameKeysAs(now) ||
+            service.rimeEngine.refinedRevision(aim.state.engineRevision) == null) return false
+        if (aim.state.aimedIndexIn(now, aim.index) == index) return false
+        service.keyRouter.selectReplacedCandidate(aim)
+        return true
+    }
+
     /** 看清了首选才按、整理刚好在这之前把它换掉：看见的是换掉之前的那个。 */
     private fun seenBefore(pressedAt: Long): SpacePick? = shownFrame.seenBeforeReplaced(pressedAt)
         ?.takeIf { it.isComposing && it.candidates.isNotEmpty() }
@@ -355,7 +389,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             seen.state.rowIn(latest, seen.index)?.let { return SpacePick(latest, it) }
             // 九键先选好的前半句只记在 t9PartialSegments 里，还没进输入框，和选候选上屏时一样接在前面。
             return SpacePick(latest, 0, text = seen.state.wholeSentenceAt(seen.index)?.let { sentence ->
-                if (!isT9Schema(service.uiState.value.currentSchemaId)) sentence
+                if (!isT9Schema(service.uiState.value.currentSchemaId)) seen.state.chosenFront + sentence
                 else service.t9PartialSegments.joinToString("") { it.text } + sentence
             })
         }
@@ -430,6 +464,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
 
     private companion object {
         const val SPACE_HOLD_MS = 600L
+        /** 点候选从按下到抬起最多这么久；再久的是长按，或者是没走手指的点选（读屏），不按手指瞄准的词算。 */
+        const val TAP_HOLD_MS = 1000L
         const val PICKED_DELAY_MS = 30L
         const val T9_SPACE_WAIT_MS = 100L
         const val T9_SLOW_MS = 60_000L

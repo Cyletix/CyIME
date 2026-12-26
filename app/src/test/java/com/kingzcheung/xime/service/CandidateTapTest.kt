@@ -103,4 +103,64 @@ class CandidateTapTest {
         assertNull(old.updatedTapIndex(moved.copy(candidateActions = listOf(
             CandidateAction.engine(0), CandidateAction.plugin("你"))), 0, false, 8))
     }
+
+    private fun word(state: CandidateState, index: Int) =
+        com.kingzcheung.xime.ui.keyboard.BarWord(index, state.candidates[index], state.candidates)
+
+    /** 栏上量到的位置是更早一版的（字恰好同一个序号也对得上）：不能用，不然点「我想去吃饭」选中「我想去」。 */
+    @Test fun positionsOfAnOlderListAreNotUsed() {
+        val seen = old.copy(candidates = listOf("我想去吃饭", "我想去", "我"))
+        val now = seen.copy(candidates = listOf("我想去吃饭", "我想去", "窝"), engineRevision = 8)
+        val stale = com.kingzcheung.xime.ui.keyboard.BarWord(1, "我想去", listOf("我想去吃", "我想去"))
+        candidateAim(now, seen, com.kingzcheung.xime.ui.keyboard.BarWord(0, "我想去吃饭", listOf("我想去吃饭", "我想去")), stale)!!
+            .let { assertEquals(0, it.index) }
+    }
+
+    /** 照字上屏只上把拼音用完的；先选好的前半句不算在里面，由上屏的一方接上。 */
+    @Test fun onlyAReadingThatUsesAllTheLettersIsCommittedAsText() {
+        val picked = CandidateState(candidates = listOf("去吃", "取"), candidateComments = listOf("qu chi", "qu"),
+            inputText = "woxiangquchi", preeditText = "我想qu chi", isComposing = true)
+        assertEquals("去吃", picked.sentenceToCommit(0))
+        assertEquals("我想", picked.chosenFront)
+        val xianshi = CandidateState(candidates = listOf("现实", "西安", "显示", "先是"),
+            candidateComments = listOf("xian shi", "xi an", "xian shi", ""), inputText = "xianshi", preeditText = "xian shi", isComposing = true)
+        assertEquals("现实", xianshi.sentenceToCommit(0))
+        assertNull(xianshi.sentenceToCommit(1))
+        assertEquals("显示", xianshi.sentenceToCommit(2))
+        assertNull(xianshi.sentenceToCommit(3))
+    }
+
+    @Test fun theFingerAimsAtTheListThatWasReadNotTheOneThatJustReplacedIt() {
+        // 没有刚换过：就是手指底下这个。
+        candidateAim(old, null, word(old, 1), null)!!.let { assertSame(old, it.state); assertEquals(1, it.index) }
+        // 刚换上来不及看：是前一版那个位置上的词。候选长短不一，前一版的位置和现在的不一定同一个序号。
+        candidateAim(moved, old, word(moved, 0), word(old, 1))!!.let { assertSame(old, it.state); assertEquals(1, it.index) }
+        // 新的一版还没画出来：栏上画着的仍是旧的。
+        val longer = moved.copy(candidates = listOf("妮", "你", "泥"))
+        candidateAim(longer, old, word(old, 0), null)!!.let { assertSame(old, it.state); assertEquals(0, it.index) }
+        // 后来又按了键的，不是同一串，不算前一版。
+        candidateAim(moved.copy(inputText = "nin"), old, word(moved, 0), word(old, 0))!!.let { assertEquals(0, it.index); assertNotSame(old, it.state) }
+        // 画着的字和候选对不上，不猜。
+        assertNull(candidateAim(old, null, com.kingzcheung.xime.ui.keyboard.BarWord(0, "他"), null))
+        assertNull(candidateAim(old, null, null, null))
+        assertNull(candidateAim(old.copy(isShowingRecentClipboard = true), null, word(old, 0), null))
+    }
+
+    @Test fun theAimedWordIsFoundByWordAndReadingAndAWholeSentenceByWordOnly() {
+        assertEquals(1, old.aimedIndexIn(moved, 0))
+        assertNull(old.aimedIndexIn(moved, 2))
+        assertNull(old.aimedIndexIn(moved.copy(inputText = "nin"), 0))
+        // 只占前几个键的词换了读音就不是同一个：用掉的键数可能不同。
+        val part = old.copy(preeditText = "hai you", candidates = listOf("还有", "还"), candidateComments = listOf("hai you", "hai"))
+        val otherReading = part.copy(engineRevision = 8, candidates = listOf("环游", "还", "还有"), candidateComments = listOf("huan you", "huan", "hai you"))
+        assertNull(part.aimedIndexIn(otherReading, 1))
+        assertEquals(2, part.aimedIndexIn(otherReading, 0))
+        // 九键整理后首选换了读音，回显和注释跟着变，数字没变：整句认字。
+        val nine = CandidateState(candidates = listOf("可莉", "科技"), candidateComments = listOf("ke li", "ke ji"), inputText = "keli",
+            preeditText = "ke li", isComposing = true, engineRevision = 7, engineInput = "5354")
+        val refined = nine.copy(candidates = listOf("科技", "可莉"), candidateComments = listOf("ke ji", "ke li"), inputText = "keji",
+            preeditText = "ke ji", engineRevision = 8)
+        assertEquals(1, nine.aimedIndexIn(refined, 0))
+        assertNull(nine.aimedIndexIn(refined.copy(candidates = listOf("科技", "可以")), 0))
+    }
 }
