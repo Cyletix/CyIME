@@ -1857,8 +1857,6 @@ val prepareChineseDictionaries by tasks.registering {
         }.sorted()
         check(readings.any { it.startsWith("的\tdi\t") }) { "Minority reading 的 di not found" }
         File(root, "cyime_readings.txt").writeText(readings.joinToString("\n", postfix = "\n"))
-        for (cost in listOf("2.0", "3.0", "4.5", "-1.0", "-2.0", "-3.0")) File(root, "cyime_readings_e${cost.replace("-", "p")}.txt").writeText((readings + erhuaRows.map {
-            it.substringBeforeLast('\t') + "\t" + -cost.toDouble() }).joinToString("\n", postfix = "\n"))
     }
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(prepareChineseDictionaries) }
