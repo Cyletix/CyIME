@@ -178,7 +178,7 @@ public final class LearnScriptProbe {
     System.load(new File(args[0], "librime_jni.so").getAbsolutePath());
     new File(args[1], "logs").mkdirs();
     schema = args[2];
-    t9 = schema.equals("t9_pinyin");
+    t9 = schema.equals("t9_pinyin") || schema.endsWith("_t9");
     RimeEngine e = new RimeEngine();
     e.nativeInitialize(args[1], args[1]);
     try (PrintStream out = new PrintStream(new File(args[4]), "UTF-8")) {
