@@ -323,6 +323,10 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         // 只认整理换掉的：选掉前半句编码也不变，剩下那段的候选不是从旧的一版整理来的。
         val seen = shownFrame.seenBeforeReplaced(now)?.takeIf { service.rimeEngine.refinedRevision(it.engineRevision) != null }
         tapAim = candidateAim(service.candidateState.value, seen, current, earlier)
+        val st = service.candidateState.value
+        android.util.Log.w("InputLatency", "candidate tap DOWN shown=${st.engineRevision} engine=${service.rimeEngine.currentCandidateRevision()} seen=${seen?.engineRevision} cur=${current?.index} ear=${earlier?.index} " +
+            "aim=${tapAim?.state?.engineRevision}/${tapAim?.index} row=${current?.row?.size}/${st.candidates.size} diff=${current?.row?.zip(st.candidates)?.indexOfFirst { it.first != it.second }} " +
+            "prev=${st.hasPrevPage} acts=${st.candidateActions.size} eng=${st.pendingEnglishText.length} comp=${st.isComposing}")
     }
 
     /**
@@ -333,6 +337,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         val aim = tapAim ?: return false
         tapAim = null
         val now = service.candidateState.value
+        android.util.Log.w("InputLatency", "candidate tap UP index=$index aim=${aim.state.engineRevision}/${aim.index} now=${now.engineRevision} engine=${service.rimeEngine.currentCandidateRevision()} " +
+            "refined=${service.rimeEngine.refinedRevision(aim.state.engineRevision)} keys=${aim.state.sameKeysAs(now)} moved=${aim.state.aimedIndexIn(now, aim.index)} age=${android.os.SystemClock.uptimeMillis() - tapAimAt}")
         if (android.os.SystemClock.uptimeMillis() - tapAimAt > TAP_HOLD_MS ||
             aim.state.engineRevision == now.engineRevision || !aim.state.sameKeysAs(now) ||
             service.rimeEngine.refinedRevision(aim.state.engineRevision) == null) return false
