@@ -54,6 +54,7 @@ class Tables:
         self.starts = collections.defaultdict(set)
         for w in self.words:
             if len(w) == 2: self.starts[w[0]].add(w[1])
+        self.triples = {w[:3] for w in self.words if len(w) > 2}
         self.singles = {w[0] for w in self.words} | {w for r in self.base.values() for w, _, _ in r if len(w) == 1}
 
     def fuse(self, context, whole):
@@ -179,6 +180,10 @@ def main():
                     singles[c] = float(np.log(max(1e-3, 1 - sum(np.exp(q) for q, _ in seconds))))
                     own.append((c, p + singles[c]))
                     own += [(c + x, p + q) for q, x in sorted(seconds, reverse=True)[:4]]
+                if whole:  # as SentenceContinuations.kt: the model does not make a finished word longer
+                    given = {w for w, _ in table}
+                    longer = lambda w: (context[-1:] + w in T.triples) if len(w) > 1 else (context[-1:] + w in T.words or context[-2:] + w in T.triples)
+                    own = [(w, q) for w, q in own if w in given or not longer(w)] if table else []
                 records.append(dict(corpus=kind, half="tune" if hashlib.sha256(("h" + t).encode()).digest()[0] & 1 else "final",
                                     context=context, part=part, word=word, rest=rest, whole=whole, table=rows, own=own, singles=singles))
                 n += 1
