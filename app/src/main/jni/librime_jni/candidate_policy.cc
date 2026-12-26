@@ -2686,12 +2686,16 @@ bool StoreHidden(const std::set<std::string>& next) {
 namespace { bool omission_gave_way = false; }
 bool TakeRefineOmissionGaveWay() { return std::exchange(omission_gave_way, false); }
 
+// Letters a pause looks at: more than sentences of kT9MostCharacters take (some 3 a character, at most 6), so that their own
+// limit decides. ImeSessionController.MAX_PAUSE_KEYS is the same.
+constexpr size_t kMostPauseKeys = 240;
+
 bool RefineOmission(rime::Context* context) {
   omission_gave_way = false;
   // After a pick in letters the rest of the input has its sentences made and weighed like an input of its own
   // (behind the words picked, text_before.h). The look-ups of slips stay with an input nothing was picked from.
   const size_t rest = context ? RestStart(context->composition()) : kNoRest;
-  if (rest == kNoRest || context->input().size() < rest + 4 || context->input().size() > 80 ||
+  if (rest == kNoRest || context->input().size() < rest + 4 || context->input().size() > kMostPauseKeys ||
       // Letters: a-z, and the 14-key merged keys (QETUOADGJZCB); a scheme without a pause prism for them finds nothing.
       // And ; (ing of 微软双拼) and ' (between the strokes of a glide, or typed): the sentences are weighed all the same,
       // slips are not looked up (BeyondLetters).

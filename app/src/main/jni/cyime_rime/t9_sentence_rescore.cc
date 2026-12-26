@@ -1030,7 +1030,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       if (!s) return false;
       const auto nchars = cyime::SafeDistance(s->text().begin(), s->text().end());
       const int min_c = std::max(4, kv_opts->min_syllables);
-      if (nchars < min_c || nchars > 36) return false;
+      if (nchars < min_c || static_cast<size_t>(nchars) > T9MostCharacters()) return false;
       if (nchars == 4 && !one_word && s->components().size() < 2) return false;
       // A sentence with a learned word was kept from the sentence model ("preserves user-learned entries"): with
       // his dictionary that was 106 of 545 sentences the model could have corrected, and most of the 37 first

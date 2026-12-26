@@ -701,12 +701,12 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   const auto weight = searched.weights.find(lead->text());
   if (weight == searched.weights.end()) return;
   const auto characters = [](const an<Sentence>& s) { return cyime::SafeDistance(s->text().begin(), s->text().end()); };
-  if (characters(lead) > 36) return;
+  if (static_cast<size_t>(characters(lead)) > T9MostCharacters()) return;
   vector<an<Sentence>> read{lead};
   vector<string> texts{lead->text()};
   for (const auto& sentence : made->sentences) {
     if (texts.size() > 16) break;
-    if (characters(sentence) < 4 || characters(sentence) > 36 ||
+    if (characters(sentence) < 4 || static_cast<size_t>(characters(sentence)) > T9MostCharacters() ||
         std::find(texts.begin(), texts.end(), sentence->text()) != texts.end()) continue;
     read.push_back(sentence);
     texts.push_back(sentence->text());
@@ -2194,9 +2194,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // word model, and the sentence model could only choose among them: a sentence best for the two together had often lost
   // its place halfway, to beginnings that only the word model prefers. Here both weigh every beginning. The lines keep
   // the word model's score alone, so that everything below compares them with the others as before; they only join.
-  // The sentence model reads no sentence of more than 36 characters.
+  // The sentence model reads no sentence of more than T9MostCharacters().
   if (searching && states.count(0) && !states.at(0).empty() && states.count(total) && !states.at(total).empty() &&
-      states.at(total).front()->code.size() <= 36) {
+      states.at(total).front()->code.size() <= T9MostCharacters()) {
     // Most places are worth nothing: the best sentence through them, each word by its frequency alone, is far behind
     // the best of all. One pass from each side finds that out, without the sentence model, which only has to read the
     // rest.
@@ -3270,7 +3270,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     const bool spelt_out = line->matched_length + 1e-9 >= total;
     const bool eligible = kv && o.t9_joint_ && !displaced_line && !learned_whole.count(total) &&
         total == input.size() && pause_scores && !line->unsupported_slip &&
-        line->code.size() >= min_kv_syl && line->code.size() <= 36 &&
+        line->code.size() >= min_kv_syl && line->code.size() <= T9MostCharacters() &&
         (line->code.size() >= 5 || components.size() >= 2) &&
         !std::any_of(components.begin(), components.end(), [&](const auto& part) {
           return (!evidence && part->entry->commit_count > 0) || part->entry->IsPredictiveMatch();
