@@ -67,6 +67,11 @@ def expand(root):
     return known, by_code, by_digits, found, unused
 
 
+def plain(code):
+    """不分平翘舌、前后鼻音：只差这些的（应该 yin gai、结束 jie su）归「模糊音」开关管，不收。"""
+    return code.replace("zh", "z").replace("ch", "c").replace("sh", "s").replace("ng", "n")
+
+
 def merged(joined):
     return ["".join(keys.get(c, c) for c in joined) for keys in (T9, K14)]
 
@@ -91,7 +96,7 @@ if __name__ == "__main__":
     for (text, code), weight in known.items():
         if weight > best.get(text, (0, ""))[0]: best[text] = weight, code
     for name, text, code, _ in entries(root):
-        if name == "others" and known[(text, code)] == 0 and best.get(text, (0,))[0] > 0:
+        if name == "others" and known[(text, code)] == 0 and best.get(text, (0,))[0] > 0 and plain(code) != plain(best[text][1]):
             found.setdefault((text, code), (*best[text], "others"))
     rows = []
     for (text, code), (weight, right, _) in found.items():

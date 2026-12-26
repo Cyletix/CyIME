@@ -2,14 +2,12 @@
 # 哪个字读成什么写在同目录 rules.txt。权重压在同一串拼音，九键、14 键同一串键上读对的词下面。
 这个	zhei ge	284829
 这样	zhei yang	180360
-应该	yin gai	6433
 这种	zhei zhong	145193
 哪里	nei li	9887
 这些	zhei xie	102378
 哪个	nei ge	5678
 这次	zhei ci	20477
 深圳	shen chuan	4783
-结束	jie su	3920
 暂时	zhan shi	47028
 这边	zhei bian	51488
 这位	zhei wei	50992
@@ -380,7 +378,6 @@
 赐给	si gei	1087
 扑街	pu gai	1086
 垂涎	chui yan	1084
-吱声	zhi sheng	1080
 小憩	xiao xi	1080
 几幢	ji chuang	1076
 几幢	ji dong	1076
@@ -523,7 +520,6 @@
 血浆	xie jiang	650
 练瑜伽	lian yu ga	702
 练瑜伽	lian yu qie	702
-槟榔	bin lang	699
 攒了	zuan le	699
 搀扶	can fu	267
 曝光补偿	pu guang bu chang	690
@@ -606,7 +602,6 @@
 小馄饨	xiao hun dun	558
 弦乐	xuan yue	558
 差遣	cha qian	558
-结扎	jie zha	557
 白洋淀	bai yang ding	556
 不良嗜好	bu liang qi hao	555
 配给	pei gei	551
@@ -615,7 +610,6 @@
 应当给予	ying dang gei yu	545
 篡位	zuan wei	534
 亢奋的	hang fen de	529
-心宽体胖	xin kuan ti pang	528
 泥垢	ni hou	528
 纤长	qian chang	526
 交差	jiao cha	524
@@ -919,7 +913,6 @@
 罗刹海市	luo sha hai shi	300
 腰臀比	yao dian bi	300
 薄肌	bao ji	300
-螺蛳粉	luo shi fen	300
 谁了	shei le	300
 劲敌	jin di	299
 狙击步枪	zu ji bu qiang	299
@@ -1010,7 +1003,6 @@
 和稀泥	he xi ni	257
 恪尽职守	ge jin zhi shou	257
 一隅三反	yi ou san fan	257
-心广体胖	xin guang ti pang	257
 曝光模式	pu guang mo shi	257
 磋磨	cha mo	257
 茶垢	cha hou	257
@@ -1831,7 +1823,6 @@
 落炕	luo kang	1
 拱券	gong quan	1
 朱祐樘	zhu you tang	1
-青𬞟之末	qing ping zhi mo	1
 大宛马	da wan ma	1
 柔荑花序	rou yi hua xu	1
 汞齐电极	gong qi dian ji	1
@@ -1845,6 +1836,4 @@
 柔荑	rou yi	1
 榅桲	wen bo	1
 蔚山	wei shan	1
-起于青𬞟之末	qi yu qing ping zhi mo	1
-风起于青𬞟之末	feng qi yu qing ping zhi mo	1
 饮鸩解渴	yin jiu jie ke	1
