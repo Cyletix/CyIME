@@ -99,7 +99,7 @@ t9:
   pause_slip_weight: 3.0
   pause_slip_margin: 6.0
   pause_slip_cut_margin: 2.0
-  # 停一下再试漏了一个键、多了一个键、两个键打反（translator/cyime_pause_edit_cost），一句最多一处。照键读得越通顺越不信：
+  # 停一下再试漏了一个键、多了一个键、两个键打反（translator/cyime_pause_edit_cost），一句最多两处。照键读得越通顺越不信：
   # 每个音节比 pause_edit_reads 好 1（ln）多扣 pause_edit_doubt。
   pause_edit_reads: -14.0
   pause_edit_doubt: 1.0

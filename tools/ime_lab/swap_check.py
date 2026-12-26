@@ -5,6 +5,7 @@
   跨字打反    停一下排第一（t9_crossed_swap.h）
   字内打反    照旧排第一（translator/cyime_pause_swap_cost）
   双拼漏、多  一句里漏一个键、多一个键，后面的字全错开一个键，也要排第一；打到一半（最后一个字只打了头一个键）不许当成漏键
+  一句两处    两处打反、多按的（2026-12-26 起，以前一句只认一处），也要排第一
   打对的      首选不变
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
@@ -32,15 +33,21 @@ LAYOUTS = {"九键": "t9_pinyin", "14键": "pinyin_14jian", "26键": "rime_ice",
 DOUBLE = [("反", 2, "wo men ming tian xia wu yi qi qu kan dian ying", "我们明天下午一起去看电影"), ("反", 5, "qing gei wo tui jian yi jia can guan", "请给我推荐一家餐馆"),
           ("反", 4, "zhe ge zhou mo ni you kong ma", "这个周末你有空吗"), ("多", 3, "wo men ming tian xia wu yi qi qu kan dian ying", "我们明天下午一起去看电影"),
           ("多", 9, "qing gei wo tui jian yi jia can guan", "请给我推荐一家餐馆"), ("漏", 11, "qing gei wo tui jian yi jia can guan", "请给我推荐一家餐馆"),
-          ("漏", 13, "wo men ming tian xia wu yi qi qu kan dian ying", "我们明天下午一起去看电影")]
+          ("漏", 13, "wo men ming tian xia wu yi qi qu kan dian ying", "我们明天下午一起去看电影"),
+          ("反反", 3, "wo men ming tian xia wu yi qi qu kan dian ying", "我们明天下午一起去看电影"), ("反反", 4, "qing gei wo tui jian yi jia can guan", "请给我推荐一家餐馆")]
 HALF = [("ni shen me shi hou hui lai", "你什么时候回来"), ("wo xiang qu mai dong xi", "我想去买东西"), ("jin tian wan shang chi shen me", "今天晚上吃什么")]
-# 「|」前后两个字母打反；没写布局的三种都要对。
+# 「|」前后两个字母打反，「*」前面那个键连按了两下；没写布局的三种都要对。
 SWAPPED = [("mingtian xiawu yiqi qu kan|dianying", "明天下午一起去看电影", ""), ("wo xiang|gei ta da ge dianhua", "我想给他打个电话", ""),
            ("zhe jia canting|de fuwu hen hao", "这家餐厅的服务很好", "九键 26键"), ("ni shenme shihou|huijia chifan", "你什么时候回家吃饭", "九键 26键"),
            ("women zhoumo|qu pashan ba", "我们周末去爬山吧", "14键 26键"), ("wo jintian|meiyou qu shangban", "我今天没有去上班", ""),
            ("qing bang|wo ding yi ge fangjian", "请帮我订一个房间", "九键 26键"), ("ni zhidao|ta zhu zai nali ma", "你知道他住在哪里吗", "九键"),
            ("xiage yue|women yiqi chuqu wan", "下个月我们一起出去玩", ""),
-           ("mingtian xiawu yiqi qu kan dianyi|ng", "明天下午一起去看电影", ""), ("zhe jia canting de fuwu he|n hao", "这家餐厅的服务很好", "")]
+           ("mingtian xiawu yiqi qu kan dianyi|ng", "明天下午一起去看电影", ""), ("zhe jia canting de fuwu he|n hao", "这家餐厅的服务很好", ""),
+           ("mingtian xiawu|yiqi qu kan|dianying", "明天下午一起去看电影", ""), ("min*gtian xiawu yiqi qu kan* dianying", "明天下午一起去看电影", ""),
+           ("wo xi*ang gei ta da ge|dianhua", "我想给他打个电话", "九键 14键"), ("xi|age yue women yi*qi chuqu wan", "下个月我们一起出去玩", ""),
+           ("zhe jia* canting de fuwu he|n hao", "这家餐厅的服务很好", ""),
+           # 只错一处的，不许被错两处的读法换掉（您 → 你）
+           ("dou zhide* nin qu kan yi kan", "都值得您去看一看", "14键"), ("ruguo xiang chi tuijia*n nin qu", "如果想吃推荐您去", "14键")]
 
 
 def cases(layout: str, schema: str) -> list[list[str]]:
@@ -59,7 +66,8 @@ def cases(layout: str, schema: str) -> list[list[str]]:
         from keys import flypy
         for kind, at, spelt, text in DOUBLE:
             keys = "".join(flypy(x) for x in spelt.split())
-            typed = keys[:at] + (keys[at + 1] + keys[at] + keys[at + 2:] if kind == "反" else keys[at] + keys[at:] if kind == "多" else keys[at + 1:])
+            flip = lambda k, i: k[:i] + k[i + 1] + k[i] + k[i + 2:]
+            typed = flip(flip(keys, at), at + 9) if kind == "反反" else keys[:at] + (keys[at + 1] + keys[at] + keys[at + 2:] if kind == "反" else keys[at] + keys[at:] if kind == "多" else keys[at + 1:])
             rows += [[f"双拼{kind}{len(rows)}", typed, text], [f"双拼打对{len(rows)}", keys, text]]
         for spelt, text in HALF:
             keys = "".join(flypy(x) for x in spelt.split())
@@ -69,12 +77,21 @@ def cases(layout: str, schema: str) -> list[list[str]]:
         if where and layout not in where:
             continue
         letters = spelt.replace(" ", "")
-        at = letters.index("|")
-        keys = [code[c] for c in letters.replace("|", "")]
-        swapped = keys[:at - 1] + [keys[at], keys[at - 1]] + keys[at + 1:]
-        if keys[at] == keys[at - 1]:
+        keys = [code[c] for c in letters if c.isalpha()]
+        wrong, at, swaps, same = [], 0, [], 0
+        for c in letters:
+            if c == "|":
+                swaps.append(len(wrong)); same += keys[at] == keys[at - 1]
+            elif c == "*":
+                wrong.append(wrong[-1])
+            else:
+                wrong.append(keys[at]); at += 1
+        slips = len(swaps) + letters.count("*") - same
+        if not slips:
             continue  # 这种布局上是同一个键，打反了也一样
-        for kind, typed in (("打反", swapped), ("打对", keys)):
+        for i in swaps:
+            wrong[i - 1], wrong[i] = wrong[i], wrong[i - 1]
+        for kind, typed in (("打错两处" if slips > 1 else "打错一处", wrong), ("打对", keys)):
             rows.append([f"{layout}{kind}{len(rows)}", "".join(typed), text, ";".join(tap(k) for k in typed), "".join(keys), ""])
     return rows
 
