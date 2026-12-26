@@ -7,7 +7,7 @@
  "runs": [
   {
    "tag": "whole",
-   "ref": "e6be8ba92af0ba83424eefff380b4e9aafa7c31a",
+   "ref": "2a58729aaa495b0cb08033a4d4d1139edc6884f9",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
     "t9_second.onnx": "t9_second-v2-orth35.onnx"
@@ -18,7 +18,7 @@
   },
   {
    "tag": "half",
-   "ref": "e6be8ba92af0ba83424eefff380b4e9aafa7c31a",
+   "ref": "2a58729aaa495b0cb08033a4d4d1139edc6884f9",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
     "t9_second.onnx": "t9_second-v2-orth35.onnx"
@@ -26,7 +26,7 @@
   },
   {
    "tag": "none",
-   "ref": "e6be8ba92af0ba83424eefff380b4e9aafa7c31a",
+   "ref": "2a58729aaa495b0cb08033a4d4d1139edc6884f9",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
