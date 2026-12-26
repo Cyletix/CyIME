@@ -488,7 +488,7 @@ bool CorrectedOnlyAtTail(const T9ScriptQuery& q, const Sentence& sentence) {
 }
 }  // namespace
 
-// What a sentence with a misread word has to win by, beyond t9/sentence_margin, over one read right throughout.
+// What a sentence with a misread word pays beside those read right throughout.
 static double T9MisreadMargin() {
 #if defined(CYIME_T9_WORK_COUNTERS)
   // Host comparisons only: CYIME_MISREAD_MARGIN=0 is the engine before 2026-12-27.
@@ -1115,9 +1115,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             const auto has_misread = [&](const Sentence& s) {
               return misread && std::any_of(s.components().begin(), s.components().end(), *misread);
             };
-            const bool lead_right = !has_misread(*cands[0].sent);
+            const bool lead_misread = has_misread(*cands[0].sent);
             const auto held_back = [&](size_t j) {
-              return lead_right && has_misread(*cands[j].sent) ? T9MisreadMargin() : 0.0;
+              return (static_cast<int>(has_misread(*cands[j].sent)) - static_cast<int>(lead_misread)) * T9MisreadMargin();
             };
             size_t win = 0;
             double best_gain = kv_opts->margin;
