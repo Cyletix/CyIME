@@ -1976,7 +1976,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             if (fuzzy > 0) score -= o.t9_fuzzy_initial_penalty_ * fuzzy;
           }
           if (o.t9_erhua_alone_cost_ > 0 && start.first == 0 && static_cast<size_t>(end.first) == total &&
-              entry->code.size() == 1 && entry->text.size() > 3 && boost::algorithm::ends_with(entry->text, "儿"))
+              entry->text.size() / 3 > entry->code.size() && boost::algorithm::ends_with(entry->text, "儿"))
             score -= o.t9_erhua_alone_cost_;
           // Penalize abbreviated/fuzzy spans. A completed last syllable is not spelled out: it pays
           // t9/tail_completion_weight for each key still to type instead.
