@@ -245,10 +245,11 @@ public final class SentenceEvalProbe {
           // -Dremoved.learned=true: what was deleted went in here a moment ago, chosen from the list after the same text, with
           // learning on, as it is for everybody (the user directory learns: it is a disposable copy).
           if (Boolean.getBoolean("removed.learned") && removed != null) commit(e, nine, idle, settleMs, given, keys, removed);
-          if (!Boolean.getBoolean("removed.off")) { if (removed != null || hadRemoved) e.nativeSetTextRemoved(removed); hadRemoved = removed != null; }
           if (!Boolean.getBoolean("after.off")) { if (after != null || hadAfter) e.nativeSetTextAfter(after); hadAfter = after != null; }
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
           e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);
+          // After the text before it: the engine notes where that was (RimeEngine.setLeftContext).
+          if (!Boolean.getBoolean("removed.off")) { if (removed != null || hadRemoved) e.nativeSetTextRemoved(removed); hadRemoved = removed != null; }
           int fix = Integer.getInteger("nine.fix", 0), at = 0;
           java.util.Map<Integer, Character> fixed = fix > 0 ? new java.util.HashMap<>() : null;
           if (fix > 0) {
