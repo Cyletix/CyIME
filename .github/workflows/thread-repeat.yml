@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   check:
-    strategy: { fail-fast: false, matrix: { ref: [ claude/autodev-ev-thread ], copy: [ 1, 2 ] } }
+    strategy: { fail-fast: false, matrix: { ref: [ claude/autodev-ev-thread ], copy: [ 1, 2, 3, 4 ] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -18,9 +18,10 @@ jobs:
       - run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq gdb
           w=$RUNNER_TEMP/work
-          sed -i 's/for seed in 1 2; do/for seed in 2; do/; s#setarch -R "$work/off_lock_check"#gdb -batch -ex "handle SIGSEGV stop nopass" -ex run -ex "bt 40" -ex "info proc mappings" --args "$work/off_lock_check"#; s/120 \* times/40 * times/' tools/ime_lab/host_replay/memory_check.sh
+          sed -i 's/for seed in 1 2; do/for seed in 2; do/; s#setarch -R "$work/off_lock_check"#gdb -batch -ex "handle SIGSEGV stop nopass" -ex run -ex "bt 40" -ex "thread" --args "$work/off_lock_check"#; s/120 \* times/40 * times/' tools/ime_lab/host_replay/memory_check.sh
           grep -n 'gdb\|for seed' tools/ime_lab/host_replay/memory_check.sh
-          for n in 1 2 3; do
+          lscpu | grep 'Model name'
+          for n in 1 2; do
             echo "== 第 $n 遍"; bash tools/ime_lab/host_replay/memory_check.sh thread "$w" > /dev/null 2>&1 || true
-            grep -avE 'XimeRime|New Thread|Thread .* exited' "$w/memory-thread-2.log" | cut -c1-260 | tail -150
+            grep -aE 'loop |^#|SIGSEGV|联想|destroy|按键|Thread Sanit|ERROR' "$w/memory-thread-2.log" | grep -av octagram | cut -c1-400 | head -80
           done
