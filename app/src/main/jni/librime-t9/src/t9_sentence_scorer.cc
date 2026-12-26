@@ -739,8 +739,16 @@ void T9SetTextAfter(const std::string& raw) {
   std::lock_guard<std::mutex> lock(text_after_mutex);
   text_after.swap(read);
 }
+namespace {
+// PlaceBefore of the text as the models read it: 买了3个 is told as it stands and asked about as 买了三个 (number_before.h).
+std::string PlaceRead(const std::string& left_context) {
+  std::string read = cyime::ReadNumbers(left_context);
+  if (cyime::EndsInNumber(read)) read.pop_back();
+  return cyime::PlaceBefore(read);
+}
+}  // namespace
 void T9SetTextRemoved(const std::string& raw, const std::string& left_context) {
-  const std::string place = cyime::PlaceBefore(left_context);
+  const std::string place = PlaceRead(left_context);
   std::lock_guard<std::mutex> lock(text_after_mutex);
   text_removed = raw;
   removed_place = place;
@@ -753,7 +761,7 @@ std::string T9TextRemoved() {
 std::string T9TextRemovedAt(const std::string& left_context) {
   if (pieces_only) return {};
   std::lock_guard<std::mutex> lock(text_after_mutex);
-  return !text_removed.empty() && cyime::PlaceBefore(left_context) == removed_place ? text_removed : std::string();
+  return !text_removed.empty() && PlaceRead(left_context) == removed_place ? text_removed : std::string();
 }
 T9PieceOnly::T9PieceOnly() { ++pieces_only; }
 T9PieceOnly::~T9PieceOnly() { --pieces_only; }

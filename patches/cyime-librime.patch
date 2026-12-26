@@ -2794,7 +2794,7 @@ index 1b38958..4a80ae8 100644
 +        auto typed = item.typed;
 +        bool lone_initial = false;
 +        if (syll_graph.cyime_unmixed_words) {
-+          const bool initial = props->type == kAbbreviation, last = end_pos == syll_graph.interpreted_length;
++          const bool initial = props->type == kAbbreviation && !props->cyime_whole_mixed, last = end_pos == syll_graph.interpreted_length;
 +          if (props->is_correction || props->type > kAbbreviation) continue;
 +          if (initial ? typed == QueueItem::kInFull && !last : typed == QueueItem::kByInitials) continue;
 +          if (typed == QueueItem::kNothing) typed = initial ? QueueItem::kByInitials : QueueItem::kInFull;
@@ -6381,7 +6381,7 @@ index 99e4511..a594299 100644
 +  if (code.empty())
 +    return false;
 +  const size_t target = std::min(phrase->end() - start_, input_.size());
-+  DeadEnds dead_ends;
++  DeadEnds dead_ends; const bool erhua = phrase->text().find("儿") != string::npos;  // 那儿 typed nar is typed in full
 +  std::function<bool(size_t, size_t)> walk = [&](size_t depth, size_t pos) -> bool {
 +    if (depth == code.size())
 +      return pos == target;
@@ -6393,7 +6393,7 @@ index 99e4511..a594299 100644
 +        continue;
 +      auto spelling = to.second.find(code[depth]);
 +      if (spelling != to.second.end() && !spelling->second.is_correction &&
-+          spelling->second.type == kNormalSpelling && walk(depth + 1, to.first))
++          (spelling->second.type == kNormalSpelling || (erhua && spelling->second.cyime_whole_mixed)) && walk(depth + 1, to.first))
 +        return true;
 +    }
 +    dead_ends.Add(depth, pos, code.size(), target);

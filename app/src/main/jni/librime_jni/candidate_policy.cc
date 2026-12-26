@@ -2146,6 +2146,28 @@ class CandidatePolicy : public Filter {
     return kSecondWordMost;
 #endif
   }
+  // Words not typed in full (明天 mingt or mt, one character by its initial) in ChooseWord: until 2026-12-27 they were never
+  // weighed by the text before, whichever led. `cost`, ln: such a word against a first candidate typed in full (nine keys
+  // 943 is 这 and 一个). `margin`: more than for words typed in full before the first gives way, for people type these by
+  // habit, the first without looking. `read`, `words`: the menu looked through and the words weighed where such a word leads.
+  // Words of 1-3 characters cut from CPED and CrossWOZ with the text before them, `tune` half, host engine, 34 MB model, 1200
+  // each, first choice right before -> now (lost): all but the last syllable in full, nine keys 430 -> 640 (5), 14 keys
+  // 617 -> 803 (7), 26 keys 846 -> 958 (8); by initials alone 59 -> 108 (3), 226 -> 401 (9), 420 -> 631 (10). margin 0: 655 (10),
+  // 829 (33), 972 (33); 114, 414 (32), 658 (45). Typed in full, 1200, nine keys: cost 0 loses 22, 2 8, 3 6, 4 3; letters none.
+  struct Initials { double cost, margin; size_t read, words; };
+  static const Initials* WeighsInitials(bool numeric) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_WORD_INITIALS=0 weighs none, as before; _COST, _MARGIN for both.
+    static const auto from = [](const char* name, double usual) { const char* v = std::getenv(name); return v ? std::atof(v) : usual; };
+    static const bool on = from("CYIME_WORD_INITIALS", 1) != 0;
+    static const Initials letters{from("CYIME_WORD_INITIALS_COST", 2), from("CYIME_WORD_INITIALS_MARGIN", 2), 48, 24};
+    static const Initials nine{from("CYIME_WORD_INITIALS_COST", 4), from("CYIME_WORD_INITIALS_MARGIN", 1), 48, 24};
+    if (!on) return nullptr;
+#else
+    static constexpr Initials letters{2, 2, 48, 24}, nine{4, 1, 48, 24};
+#endif
+    return numeric ? &nine : &letters;
+  }
   static double AfterMessageMargin() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     static const double margin = [] { const char* v = std::getenv("CYIME_WORD_AFTER_MESSAGE_MARGIN"); return v ? std::atof(v) : kAfterMessageMargin; }();
@@ -2293,7 +2315,7 @@ class CandidatePolicy : public Filter {
                                  (!at_start && !NewClause(typed_before)))) return {};
     constexpr double kAfterMarkWeight = 1.0;  // 0.5, 0.75, 1, 1.3 tried
     constexpr double kStartMargin = 1.0;      // 0, 0.5, 1 tried
-    constexpr size_t kRead = 24, kWords = 12, kUnlisted = 6, kCharacters = 3;
+    constexpr size_t kUnlisted = 6, kCharacters = 3;
     constexpr auto unseen = T9NgramModel::kUnseen;
     const size_t end = context->input().size();
     const auto& model = *edit_model_;
@@ -2314,15 +2336,31 @@ class CandidatePolicy : public Filter {
     bool by_hand = false;  // a line of several words put together by hand here before
     size_t characters = 0;
     const Language* language = nullptr;
-    menu->Prepare(kRead);
     // Then the sentences that are not in the menu (t9_unlisted.h).
     const auto unlisted = ReadsUnlisted() && (numeric || pieces) ? T9UnlistedSentences() : nullptr;
     const bool others = unlisted && unlisted->input == context->input().substr(start) &&
                         unlisted->before == cyime::TextRead(context);
+    // 哪儿 typed nar is one syllable (cyime_erhua.tsv), typed in full.
+    const auto erhua = [&](const an<Phrase>& p) {
+      const auto characters = p ? HanCharacters(p->text()) : std::vector<string>();
+      return characters.size() > 1 && p->code().size() + 1 == characters.size() && characters.back() == "儿";
+    };
+    const auto* initials = WeighsInitials(numeric);
+    const auto first_word = As<Phrase>(Candidate::GetGenuineCandidate(shown));
+    // (Nine keys: a word of the whole input comes as a sentence of one.)
+    const auto one_word = [](const an<Phrase>& p) {
+      const auto sentence = As<Sentence>(p);
+      return p && (!sentence || sentence->components().size() == 1);
+    };
+    const bool initials_lead = one_word(first_word) && first_word->start() == start && first_word->end() == end &&
+                               first_word->is_exact_match() && !first_word->fuzzy_spelling() && !first_word->spelt_in_full();
+    const size_t most_read = initials && initials_lead ? initials->read : 24;
+    const size_t most_words = initials && initials_lead ? initials->words : 12;
+    menu->Prepare(most_read);
     size_t next = 0, from_menu = 0;
     for (size_t i = 0;; ++i) {
       an<Candidate> c;
-      if (!next && i < kRead && words.size() < kWords) c = menu->GetCandidateAt(i);
+      if (!next && i < most_read && words.size() < most_words) c = menu->GetCandidateAt(i);
       if (!c) {
         if (!next) from_menu = words.size();  // what follows is not in the menu
         if (!i || !others || next >= unlisted->sentences.size() || words.size() >= from_menu + kUnlisted) break;
@@ -2341,10 +2379,12 @@ class CandidatePolicy : public Filter {
       const auto p = slip ? nullptr : As<Phrase>(Candidate::GetGenuineCandidate(c));
       const auto sentence = As<Sentence>(p);
       const size_t count = p && p->start() == start && p->end() == end ? HanCharacters(p->text()).size() : 0;
-      const bool fits = count > 0 && count <= kCharacters && p->code().size() == count &&
+      const bool fits = count > 0 && count <= kCharacters && (p->code().size() == count || erhua(p)) &&
           (p->type() == "phrase" || p->type() == "user_phrase" || p->type() == "sentence") && !Corrected(p) &&
           (p->fuzzy_spelling() && user_fuzzy_ ? !numeric && (sentence || p->is_exact_match())
-                               : sentence ? SpellingCoverage(p) >= 1.0 : p->is_exact_match() && p->spelt_in_full() && !p->fuzzy_spelling()) &&
+                               : (sentence && SpellingCoverage(p) >= 1.0) ||
+                                     (p->is_exact_match() && !p->fuzzy_spelling() &&
+                                      (initials ? one_word(p) : !sentence && p->spelt_in_full()))) &&
           (numeric || !characters || count == characters);
       if (!fits) {
         // The first is no such word (a date, an English word, a correction): it stays.
@@ -2406,8 +2446,9 @@ class CandidatePolicy : public Filter {
       made.push_back(sentence && sentence->components().size() > 1);
       by_place_too = !(after_mark && (numeric || characters < 3 || !PiecesAtStart()));
       const double fuzzy = p->fuzzy_spelling() && user_fuzzy_ ? cyime::FuzzyWordCost(p->text(), Learned(c)) : 0.0;
-      values.push_back((by_place_too ? common + here - anywhere : common) - fuzzy);
-      alone.push_back(common - fuzzy);
+      const double part = initials && !initials_lead && one_word(p) && !p->spelt_in_full() ? initials->cost : 0.0;
+      values.push_back((by_place_too ? common + here - anywhere : common) - fuzzy - part);
+      alone.push_back(common - fuzzy - part);
       picks.push_back(!sentence ? p->entry().choices
           : sentence->components().size() == 1 ? sentence->components().front().choices
           : others && unlisted->choices.count(p->text()) ? unlisted->choices.at(p->text()) : 0.0);
@@ -2512,7 +2553,8 @@ class CandidatePolicy : public Filter {
                           ? kWordPronoun * PronounShare(false) * pull : 0.0);
       values[i] -= turns.back();
     }
-    const double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
+    const double margin = (at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0)) +
+                          (initials && initials_lead ? initials->margin : 0.0);
     values.front() += margin;
     // The best few, as close as kSecondWordSpan to the first, read once more by the second model (T9SecondScores): each
     // loses its share of how much less likely that model finds it than the likeliest of them, so the one to lead is one of
