@@ -592,6 +592,21 @@ class SpaceAfterTypingImeTest {
      * 模拟器的处理器没有 AVX2，自带的快速推理不启用（rerank=onnx），联想那时照表上的出：这里只查得到不出错、不变样；
      * 算得对不对由 tools/ime_lab/host_replay/off_lock_check.cc 查。
      */
+    /** 关着「中英混输」（默认），一句拼音里按 Shift 打的英文词认得出，一个大写字母接拼音的还是字母（2026-12-27）。 */
+    @Test fun wordsTypedWithShiftInsidePinyin(): Unit = withKeyboard {
+        switchTo("rime_ice")
+        assertTrue("默认应该关着中英混输", !service.rimeEngine.getOption("cyime_mixed_input"))
+        val wanted = listOf("gaosuLisa" to "告诉Lisa", "zaiWindowsshang" to "在Windows上", "womenyongWifiba" to "我们用WiFi吧",
+            "woxihuanRihanna" to "我喜欢Rihanna", "womenqukanMV" to "我们去看MV", "wodeUpan" to "我的U盘", "quKge" to "去K歌")
+        val failures = ArrayList<String>()
+        for (delay in listOf(0L, 1200L)) for ((letters, sentence) in wanted) {
+            val typed = type("rime_ice", letters, 90, delay)
+            Log.i(TAG, "shift $letters delay=$delay text=${typed.text} left=${typed.left}")
+            if (typed.text != sentence || typed.left.isNotEmpty()) failures.add("$letters 隔 $delay 毫秒：「${typed.text}」，还剩「${typed.left}」")
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
     @Test fun suggestionsReadTheWholeSentence(): Unit = withKeyboard {
         switchTo("rime_ice")
         fun after(letters: String): Pair<String, List<String>> {
@@ -624,7 +639,8 @@ class SpaceAfterTypingImeTest {
     }
 
     private fun press(service: XimeInputMethodService, schema: String, key: String) {
-        if (schema != "t9_pinyin") return checkNotNull(service.keyboardCallbacks).onKeyPress(key, false)
+        val shifted = schema == "rime_ice" && key.length == 1 && key[0] in 'A'..'Z'
+        if (schema != "t9_pinyin") return checkNotNull(service.keyboardCallbacks).onKeyPress(if (shifted) key.lowercase() else key, shifted)
         val field = service.keyboardViewModel.javaClass.getDeclaredField("retainedT9Controller").apply { isAccessible = true }
         (field.get(service.keyboardViewModel) as com.kingzcheung.xime.rime.T9InputController).onDigitPressed(key)
     }
