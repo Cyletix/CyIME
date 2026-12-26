@@ -62,7 +62,17 @@ class SpaceAfterTypingImeTest {
 
     private fun drain() {
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
-        rule.runOnUiThread { service.keyRouter.postRimeJob { withContext(Dispatchers.Main) { done.set(true) } } }
+        // 排进去的那一刻编辑框正好重开输入（setText 之后常有）：这一件随旧的一次输入被撤掉，队列空着、永远轮不到
+        // （51987924793：pending=false）。撤掉的重排一件；真卡住的队列里还有东西，照样等满二十秒报出来。
+        fun post(): Long { rule.runOnUiThread { service.keyRouter.postRimeJob { withContext(Dispatchers.Main) { done.set(true) } } }; return SystemClock.uptimeMillis() }
+        var posted = post()
+        repeat(4) {
+            runCatching { rule.waitUntil(5_000) { done.get() || SystemClock.uptimeMillis() - posted > 1_500 && !service.inputCommands.hasPendingCommands } }
+            if (done.get()) return
+            if (service.inputCommands.hasPendingCommands) return@repeat
+            Log.i(TAG, "drain: job dropped with its input session, posted again")
+            posted = post()
+        }
         try { rule.waitUntil(20_000) { done.get() } } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
             // 按键队列二十秒没轮到：是卡住了，还是这一件随换输入框被撤掉了，看各线程停在哪。
             Log.e(TAG, "stuck session=${service.uiState.value.inputSessionId} ticket=${service.inputReadiness.ticket()} pending=${service.inputCommands.hasPendingCommands} for=${service.inputCommands.pendingForMillis}")
@@ -260,7 +270,10 @@ class SpaceAfterTypingImeTest {
                 val told = context()
                 check(com.kingzcheung.xime.rime.CursorText.removed(told) == wrong, "$schema 刚删掉「$wrong」，交给引擎的是「${told.map { if (it < ' ') '|' else it }.joinToString("")}」")
                 val again = firstAfterPause(schema, word)
-                check(!models || again != wrong, "$schema 删掉「$wrong」重打，首选「$again」（整句模型 $models）")
+                // 键盘弹出前才下好的模型，引擎也要用上（2026-12-27）：以前文件在、引擎却一直当没有，直到进程重启。
+                val scoring = service.rimeEngine.t9ScoringStatus()
+                check(!models || "sentence=ready" in scoring, "$schema 整句模型在，引擎里的状态是 $scoring")
+                check(!models || again != wrong, "$schema 删掉「$wrong」重打，首选「$again」（整句模型 $models，$scoring）")
                 service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
 
                 rule.runOnUiThread { editor.setText("这家店的是多少"); editor.setSelection(4) }
