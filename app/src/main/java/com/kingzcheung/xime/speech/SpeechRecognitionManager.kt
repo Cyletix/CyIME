@@ -187,10 +187,7 @@ class SpeechRecognitionManager(
                     }
                     mainHandler.post {
                         loadPending = false
-                        // The last recording may be stopped but not yet cleared here: its finishing posts after it lets the
-                        // backend go, and loading the next backend can be quicker (2026-12-27, local -> online). It is
-                        // handed to the new one as on a reused backend; only one still recording keeps it out.
-                        if (recordingThread?.stopRequested != false && !loadingCancelled && !released) {
+                        if (recordingThread == null && !loadingCancelled && !released) {
                             startRecording()
                         }
                     }
