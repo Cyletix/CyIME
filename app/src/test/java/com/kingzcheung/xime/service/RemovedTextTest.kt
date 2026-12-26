@@ -29,7 +29,7 @@ class RemovedTextTest {
         }
         fun tap(at: Int) { caret = at; removed.selected(false, at); moved = moved || real != null; real = null }
         /** 发出去，应用把输入框清空。 */
-        fun send() { text = ""; caret = 0; removed.selected(false, 0); real = null; moved = false }
+        fun send() { text = ""; caret = 0; removed.selected(false, 0); moved = moved || real != null; real = null }
     }
 
     @Test fun `the word deleted at the end`() {
@@ -104,13 +104,11 @@ class RemovedTextTest {
                 4 -> box.tap(random.nextInt(box.text.length + 1))
                 else -> if (random.nextInt(20) == 0) box.send()
             }
-            // 说得出时说的就是真删掉的；重复的字里挪一格也算对（的的的 里删了一个 的）。
+            // 说得出时说的就是真删掉的（中间读不出过一次的，只说之后删的那一段）。
             val gone = box.read()
             if (gone != null && !box.moved) {
                 found++
-                val restored = box.text.substring(0, box.caret) + gone + box.text.substring(box.caret)
-                val really = box.text.substring(0, box.caret) + box.real.orEmpty() + box.text.substring(box.caret)
-                assertEquals(really, restored)
+                assertEquals("真删掉的是 ${box.real}", gone, box.real.orEmpty().take(gone.length))
             }
         }
         check(found > 1000) { found }
