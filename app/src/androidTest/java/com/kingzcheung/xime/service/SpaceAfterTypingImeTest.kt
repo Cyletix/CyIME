@@ -344,7 +344,7 @@ class SpaceAfterTypingImeTest {
      * 手指点候选，停顿整理刚好这时候换了候选（2026-12-27，#1302「首候选词突然刷新成其他的」）。真的触摸，两种时机：
      * 按着的时候换的；看清了、手指还没落下时刚换的（人来不及反应）。选中的都要是看清的那一版里手指指着的词，不能是换上来的那个。
      * 撞不上的（整理没换这个位置、换得太早）不算，只数个数。模拟器上整理多半赶在看清以前就换好了（104 次只撞上 2 次，
-     * 51989572474），所以 26 键、14 键把停顿固定推迟到 450 毫秒；九键的停顿是写死的，只有按着时换的撞得上。
+     * 51989572474），所以 26 键、14 键把停顿固定推迟到 700 毫秒；九键的停顿是写死的，只有按着时换的撞得上。
      */
     @Test fun aTappedCandidateIsTheOneTheFingerAimedAt(): Unit = withKeyboard {
         val failures = ArrayList<String>()
@@ -354,7 +354,7 @@ class SpaceAfterTypingImeTest {
         val pause = controller.javaClass.getDeclaredField("omissionPause").apply { isAccessible = true }
         val usual = pause.get(controller)
         restoreBudget = { pause.set(controller, usual) }
-        pause.set(controller, OmissionPause(minDelayMs = 450L, maxDelayMs = 450L, budgetMs = 5000L))
+        pause.set(controller, OmissionPause(minDelayMs = 700L, maxDelayMs = 700L, budgetMs = 5000L))
         // 改前的代码里没有这一项：那时是 null。点击传到了键盘，瞄准的就用掉了。
         val aim = runCatching { controller.javaClass.getDeclaredField("tapAim").apply { isAccessible = true } }.getOrNull()
         for ((schema, inputs) in sentences) {
@@ -364,9 +364,11 @@ class SpaceAfterTypingImeTest {
                     if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
                 rule.runOnUiThread { editor.setText("") }
                 drain()
-                keys.dropLast(1).forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(300) }
+                keys.dropLast(1).forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(70) }
                 val before = service.candidateState.value.engineRevision
                 rule.runOnUiThread { press(service, schema, keys.last()) }
+                // 键排着队时，前面几个键的候选也会一版一版放上来：等到最后一个键的。
+                drain()
                 val limit = SystemClock.uptimeMillis() + 3000
                 while (service.candidateState.value.engineRevision == before && SystemClock.uptimeMillis() < limit) SystemClock.sleep(2)
                 val old = service.candidateState.value
@@ -381,12 +383,12 @@ class SpaceAfterTypingImeTest {
                 if (aimed != null && at != null && !replaced()) {
                     if (holding) {
                         // 九键换得早，早点按下去；按下时手指底下是它就算。
-                        val from = shownAt + if (schema == "t9_pinyin") 130 else 262
+                        val from = shownAt + if (schema == "t9_pinyin") 130 else 380
                         while (SystemClock.uptimeMillis() < from && !replaced()) SystemClock.sleep(1)
                         if (!replaced()) {
                             val down = SystemClock.uptimeMillis()
                             touch(android.view.MotionEvent.ACTION_DOWN, down, at)
-                            while (!replaced() && SystemClock.uptimeMillis() < down + 320) SystemClock.sleep(2)
+                            while (!replaced() && SystemClock.uptimeMillis() < down + 380) SystemClock.sleep(2)
                             val changed = replaced()
                             if (changed) SystemClock.sleep(50)
                             touch(android.view.MotionEvent.ACTION_UP, down, at)
@@ -410,7 +412,12 @@ class SpaceAfterTypingImeTest {
                 var text = ""
                 rule.runOnUiThread { text = editor.text.toString() + service.t9PartialSegments.joinToString("") { it.text } }
                 val after = service.candidateState.value
-                if (how.isEmpty()) missed++ else {
+                if (how.isEmpty()) {
+                    missed++
+                    SystemClock.sleep(800)
+                    val last = service.candidateState.value
+                    Log.i(TAG, "$schema $letters tap=$index holding=$holding missed spot=${at != null} revisions=$before,${old.engineRevision},${last.engineRevision} aimed=$aimed last=${last.candidates.take(3)}")
+                } else {
                     covered++
                     // 选中的那几个字：整句已经在编辑框里，只选了前半句的在拼音回显开头。要一字不差：第二个候选常是首选的前半截，
                     // 只比开头会把选错的当成对的。拼音也可能写在编辑框里，只看汉字。
