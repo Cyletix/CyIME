@@ -210,12 +210,8 @@ internal object ClipboardSalvage {
             buildSet { while (c.moveToNext()) add(c.getString(1)) }
         }
         val cut = LinkedHashMap<Long, String>()
-        db.rawQuery("SELECT id, text FROM $TABLE WHERE instr(text, char(0)) > 0", null).use {
-            while (it.moveToNext()) {
-                val text = it.getString(1)
-                val left = text.trimEnd('\u0000')
-                if (left.length < text.length) cut[it.getLong(0)] = left.removeSuffix("\uFFFD")
-            }
+        db.rawQuery("SELECT id, CAST(text AS BLOB) FROM $TABLE WHERE instr(text, char(0)) > 0", null).use {
+            while (it.moveToNext()) textBeforeZeros(it.getBlob(1))?.let { left -> cut[it.getLong(0)] = left }
         }
         val lostToo = LinkedHashSet(cut.keys)
         for (column in listOf("code", "searchKey").filter { it in columns }) {
@@ -230,6 +226,21 @@ internal object ClipboardSalvage {
             db.execSQL("UPDATE $TABLE SET timestamp = coalesce((SELECT o.timestamp FROM $TABLE o WHERE o.id < ? AND o.timestamp > 0" +
                 " ORDER BY o.id DESC LIMIT 1), 0) WHERE id = ? AND timestamp = 0", arrayOf<Any>(id, id))
         }
+    }
+
+    /** 末尾一串零之前的文字；断在一个字的几个字节中间时，那个字不要（硬解码会变成别的字）。末尾没有零时返回 null。 */
+    internal fun textBeforeZeros(bytes: ByteArray): String? {
+        var end = bytes.size
+        while (end > 0 && bytes[end - 1] == 0.toByte()) end--
+        if (end == bytes.size) return null
+        var lead = end - 1
+        while (lead > 0 && end - lead < 4 && bytes[lead].toInt() and 0xC0 == 0x80) lead--
+        if (lead >= 0) {
+            val first = bytes[lead].toInt() and 0xFF
+            val needed = when { first >= 0xF0 -> 4; first >= 0xE0 -> 3; first >= 0xC0 -> 2; else -> 1 }
+            if (end - lead < needed) end = lead
+        }
+        return String(bytes, 0, end, Charsets.UTF_8)
     }
 
     /** 只有读到坏页、坏出来的值不合规矩才算这段抄不动；存储满了、读写出错要让整件事停下来。 */

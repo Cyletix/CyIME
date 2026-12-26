@@ -179,6 +179,18 @@ class ClipboardSalvageTest {
     }
 
     @Test
+    fun `text is cut between characters, never inside one`() {
+        val text = "ab中文é😀"
+        val bytes = text.toByteArray()
+        for (kept in 0..bytes.size) {
+            val left = ClipboardSalvage.textBeforeZeros(bytes.copyOf(kept) + ByteArray(9))!!
+            assertTrue("$kept: $left", text.startsWith(left) && left.toByteArray().size in kept - 3..kept)
+        }
+        assertEquals(text, ClipboardSalvage.textBeforeZeros(bytes + ByteArray(1)))
+        assertNull(ClipboardSalvage.textBeforeZeros(bytes))
+    }
+
+    @Test
     fun `leftovers and old copies are removed even when the database is fine`() {
         filled()
         val dir = file.parentFile!!
