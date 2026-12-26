@@ -3,7 +3,7 @@
  "half": "final",
  "every": 6,
  "shards": 6,
- "list": 20,
+ "list": 21,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
