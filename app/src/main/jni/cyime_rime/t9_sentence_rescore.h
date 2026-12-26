@@ -215,10 +215,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         const std::function<bool(const DictEntry&)>* misread = nullptr);
 // `misread`: whether the word is read here as people misread it (data/cyime_misread.tsv: 暂停 zhan ting), and the user has not
 // picked it so. The scores here are of the text, which says nothing of it: 暂停 went before 展厅 in 一楼有上下两层展厅 typed right.
-// Such a sentence leads one without such words only by kT9MisreadMargin more (ln units; 2026-12-27).
-// 1126 public sentences typed right that hold the keys of a misreading, host engine, 34 MB model: none with a misread word before
-// 展厅 any more, nothing else moves; 617 typed with the misreading: first choice right 479 -> 449 (26 keys), 411 -> 388 (14 keys).
-constexpr double kT9MisreadMargin = 10.0;
+// Such a sentence pays kT9MisreadMargin where the sentence model chooses (ln units; 2026-12-27). Of 1126 public sentences typed right
+// that hold the keys of a misreading, those a misread word is put first in: 13 -> 7 (26 keys), 14 -> 5 (14 keys), none lost; of
+// 617 typed with the misreading the first choice stays right in 479 -> 443 and 411 -> 350 (host engine, 34 MB model).
+constexpr double kT9MisreadMargin = 8.0;
 // `eos_weight` (t9/pause_eos_weight, given only after a pause): every sentence's score also gets that weight of
 // ln P(</s> | its last two words), the input being most likely typed to its end then.
 // `fixes` (t9/touch_joint_weight, given only after a pause and with touch points): sentences the joint decoder read
