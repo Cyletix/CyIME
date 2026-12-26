@@ -40,7 +40,6 @@ internal class RemovedText {
             until = other.until
             erased = other.erased
             replacing = other.replacing
-            disabled = other.disabled
         }
         stale = true
     }

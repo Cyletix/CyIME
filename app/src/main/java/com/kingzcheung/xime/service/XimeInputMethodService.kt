@@ -7665,11 +7665,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      * 调用方已排除密码框和正在组词的情况。光标后面紧跟着汉字时一起带上（[CursorText]）：回头改中间的词，后面的字也说得出是哪个。
      */
     internal fun sentenceContextBefore(): String? {
+        // 键盘自己的输入框（剪贴板搜索等）：应用那边光标前后是什么、删过什么都不相干。
+        if (uiState.value.inputTarget.isInternal) return null
         val connection = currentInputConnection
         val read = runCatching { connection?.getTextBeforeCursor(SENTENCE_CONTEXT_CHARS, 0) }.getOrNull() ?: return null
-        // 键盘自己的输入框（剪贴板搜索等）：应用那边光标后面是什么、删过什么都不相干。
-        if (uiState.value.inputTarget.isInternal) return PreviousMessage.before(read, currentInputEditorInfo?.packageName, isSecretEditor(),
-            connection = (connection as? TrackedInputConnection)?.base ?: connection)
         val after = runCatching {
             if (connection is TrackedInputConnection) connection.textAfterForSentence()
             else connection?.getTextAfterCursor(CursorText.AFTER_CHARS, 0)

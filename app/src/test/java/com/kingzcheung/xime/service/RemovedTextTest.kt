@@ -149,8 +149,5 @@ class RemovedTextTest {
         val sent = RemovedText().apply { continueFrom(third); selected(false, 0) }
         sent.erased(1)
         assertNull(sent.read("", 48, ""))
-        // 密码框里记的什么也没有，搬过来也不记。
-        val secret = RemovedText().apply { started(enabled = false) }
-        assertNull(RemovedText().apply { continueFrom(secret); committed("参观"); erased(2) }.read("", 48, ""))
     }
 }

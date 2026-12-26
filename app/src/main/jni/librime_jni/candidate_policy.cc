@@ -2357,14 +2357,17 @@ class CandidatePolicy : public Filter {
       return p && (!sentence || sentence->components().size() == 1);
     };
     const bool initials_lead = one_word(first_word) && first_word->start() == start && first_word->end() == end &&
-                               first_word->is_exact_match() && !first_word->fuzzy_spelling() && !first_word->spelt_in_full();
+                               first_word->is_exact_match() && !first_word->fuzzy_spelling() && !first_word->spelt_in_full() &&
+                               (!user_fuzzy_ || first_word->initials_as_typed());
     const size_t most_read = initials && initials_lead ? initials->read : 24;
+    // (Behind a first word typed in full those that are not have places of their own.)
     const size_t most_words = initials && initials_lead ? initials->words : 12;
+    size_t in_part = 0;
     menu->Prepare(most_read);
     size_t next = 0, from_menu = 0;
     for (size_t i = 0;; ++i) {
       an<Candidate> c;
-      if (!next && i < most_read && words.size() < most_words) c = menu->GetCandidateAt(i);
+      if (!next && i < most_read && words.size() - in_part < most_words) c = menu->GetCandidateAt(i);
       if (!c) {
         if (!next) from_menu = words.size();  // what follows is not in the menu
         if (!i || !others || next >= unlisted->sentences.size() || words.size() >= from_menu + kUnlisted) break;
@@ -2388,7 +2391,8 @@ class CandidatePolicy : public Filter {
           (p->fuzzy_spelling() && user_fuzzy_ ? !numeric && (sentence || p->is_exact_match())
                                : (sentence && SpellingCoverage(p) >= 1.0) ||
                                      (p->is_exact_match() && !p->fuzzy_spelling() &&
-                                      (initials ? one_word(p) : !sentence && p->spelt_in_full()))) &&
+                                      ((!sentence && p->spelt_in_full()) ||
+                                       (initials && one_word(p) && (!user_fuzzy_ || p->initials_as_typed()))))) &&
           (numeric || !characters || count == characters);
       if (!fits) {
         // The first is no such word (a date, an English word, a correction): it stays.
@@ -2418,6 +2422,11 @@ class CandidatePolicy : public Filter {
         }
       }
       if (std::find(words.begin(), words.end(), p->text()) != words.end()) continue;
+      const bool by_initials = initials && !initials_lead && one_word(p) && !p->fuzzy_spelling() && !p->spelt_in_full();
+      if (by_initials && !next && ++in_part > most_words) {
+        --in_part;
+        continue;
+      }
       // How common the word is by the dictionary (with the user's own picks), moved by how much likelier the word
       // model finds it after this text than anywhere. A line of several words has only the word model's estimate.
       vector<int32_t> units;
@@ -2450,7 +2459,7 @@ class CandidatePolicy : public Filter {
       made.push_back(sentence && sentence->components().size() > 1);
       by_place_too = !(after_mark && (numeric || characters < 3 || !PiecesAtStart()));
       const double fuzzy = p->fuzzy_spelling() && user_fuzzy_ ? cyime::FuzzyWordCost(p->text(), Learned(c)) : 0.0;
-      const double part = initials && !initials_lead && one_word(p) && !p->spelt_in_full() ? initials->cost : 0.0;
+      const double part = by_initials ? initials->cost : 0.0;
       values.push_back((by_place_too ? common + here - anywhere : common) - fuzzy - part);
       alone.push_back(common - fuzzy - part);
       picks.push_back(!sentence ? p->entry().choices
