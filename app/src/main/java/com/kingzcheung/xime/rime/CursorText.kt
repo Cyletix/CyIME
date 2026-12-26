@@ -17,12 +17,22 @@ internal object CursorText {
         if (before == null) return null
         val follows = after?.takeIf(::startsWithHan)
         // 引擎拿它和候选比开头：只留打头的汉字。
-        val gone = removed?.takeIf(::startsWithHan)?.takeWhile { isHan(it.code) || it.isSurrogate() }
+        val gone = removed?.let(::leadingHan)?.takeIf { it.isNotEmpty() }
         return when {
             gone != null -> before + AFTER + (follows ?: "") + AFTER + gone
             follows != null -> before + AFTER + follows
             else -> before
         }
+    }
+
+    private fun leadingHan(text: CharSequence): String {
+        var end = 0
+        while (end < text.length) {
+            val code = Character.codePointAt(text, end)
+            if (!isHan(code)) break
+            end += Character.charCount(code)
+        }
+        return text.substring(0, end)
     }
 
     private fun startsWithHan(text: CharSequence) = text.isNotEmpty() && isHan(Character.codePointAt(text, 0))

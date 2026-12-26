@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.service
 
+import com.kingzcheung.xime.settings.IncognitoState
+
 /**
  * 刚在光标前删掉（或正选中要换掉）的是哪几个字（2026-12-26）。
  *
@@ -23,17 +25,32 @@ internal class RemovedText {
     /** 上次读过以后又删过字、换过地方：[at] 不算数了。 */
     private var stale = true
 
+    /** 密码框、终端：什么也不记。 */
+    private var disabled = false
+
+    /** 新输入框：之前的一律不算。 */
+    @Synchronized fun started(enabled: Boolean) { clear(); disabled = !enabled }
+
     @Synchronized fun erased(count: Int) {
-        if (count <= 0) return
+        if (count <= 0 || disabled) return
         erased = (erased + count).coerceAtMost(MAX_TEXT)
         stale = true
     }
 
-    @Synchronized fun selected(range: Boolean) { replacing = range; stale = true }
+    /**
+     * 宿主报来光标在 [start]，[range]：选中着一段。自己没删过字，光标却回到了开头：多半是发出去、输入框清空了，
+     * 之后再按的退格什么也没删，不能算到发出去的那句头上。
+     */
+    @Synchronized fun selected(range: Boolean, start: Int) {
+        if (!range && start == 0 && erased == 0 && !replacing && at > 0) { clear(); return }
+        replacing = range
+        stale = true
+    }
 
     /** 光标处上屏了 [inserted]。 */
     @Synchronized fun committed(inserted: CharSequence?) {
-        if (inserted.isNullOrEmpty()) return
+        if (inserted.isNullOrEmpty() || disabled) return
+        if (IncognitoState.active) { clear(); return }
         // 删过字又没读过（退格以后直接点标点）：不知道光标在记着的哪里。
         if (stale && erased > 0) text = ""
         if (text.isEmpty()) { at = 0; until = 0 }
@@ -50,10 +67,14 @@ internal class RemovedText {
      * 返回刚删掉的字；没删、不知道时 null。同一处读几次答案一样。
      */
     @Synchronized fun read(before: String, asked: Int, after: String?): String? {
-        if (before.isEmpty() && after.isNullOrEmpty() && erased < text.length && !replacing) { clear(); return null }
-        val place = if (after == null) null else find(before, before.length < asked, after)
+        if (disabled) return null
+        if (IncognitoState.active) { clear(); return null }
+        // 后面的字没读到（宿主正忙）：这次说不出，记着的留着。
+        if (after == null) return null
+        if (before.isEmpty() && after.isEmpty() && erased < text.length && !replacing) { clear(); return null }
+        val place = find(before, before.length < asked, after)
         if (place == null) {
-            text = before + after.orEmpty()
+            text = before + after
             at = before.length
             until = at
             erased = 0
@@ -64,12 +85,12 @@ internal class RemovedText {
         until = place.second
         stale = false
         if (at == until) { erased = 0; return null }
-        return text.substring(at, until).takeIf { replacing || it.length <= erased }
+        return text.substring(at, until)
     }
 
     @Synchronized fun clear() { text = ""; at = 0; until = 0; erased = 0; replacing = false; stale = true }
 
-    /** 记着的字里光标在哪、删到哪：前面接得上 [before]，后面接得上 [after]。先找一个字没少的地方，再找少得最少的。 */
+    /** 记着的字里光标在哪、删到哪：前面接得上 [before]，后面接得上 [after]。先找一个字没少的地方。 */
     private fun find(before: String, whole: Boolean, after: String): Pair<Int, Int>? {
         if (text.isEmpty()) return null
         val open = after.length >= EditorTextMemory.AFTER  // 后面还有没读到的
@@ -86,7 +107,8 @@ internal class RemovedText {
         }
         val ends = (text.length downTo 0).filter(::ends)
         ends.firstOrNull(::follows)?.let { return it to it }
-        for (length in 1..minOf(text.length, MAX_REMOVED))
+        // 少的正好是退格删的那么多才算：在两处各删过、别处也改过的，说不清是哪几个字。
+        for (length in if (replacing) 1..minOf(text.length, MAX_REMOVED) else erased..minOf(erased, MAX_REMOVED))
             for (end in ends) if (end + length <= text.length && follows(end + length)) return end to end + length
         return null
     }
@@ -102,6 +124,6 @@ internal class RemovedText {
         /** 一次删得比这还多，多半是重写，不是改一个词。 */
         const val MAX_REMOVED = 16
         /** 前后至少有这么多字对得上才算同一处。 */
-        private const val MIN_MATCH = 2
+        private const val MIN_MATCH = 4
     }
 }

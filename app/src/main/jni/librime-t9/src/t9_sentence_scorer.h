@@ -34,9 +34,21 @@ void T9SetTextAfter(const std::string& raw);
 // The characters of it that are read; empty: none. Part of what a choice made earlier was made for.
 std::string T9TextAfter();
 // What the user has just deleted right before the cursor, nothing typed or moved since; empty: nothing. Typed again with the
-// same keys it is not what is wanted, or why delete it: what the sentence model makes of it counts for less (WeighRemoved).
-void T9SetTextRemoved(const std::string& raw);
+// same keys it is not what is wanted, or why delete it: what the sentence model makes of it counts for less (WeighRemoved),
+// and what was learned from it when it went in counts for nothing. `left_context`: the text before the cursor there.
+void T9SetTextRemoved(const std::string& raw, const std::string& left_context);
 std::string T9TextRemoved();
+// The same for what is typed right after `left_context`: empty where that is another place (part of the input was picked).
+std::string T9TextRemovedAt(const std::string& left_context);
+// Whether `text` is, or begins with, what was removed there.
+inline bool T9BeginsWith(const std::string& text, const std::string& removed) {
+  return !removed.empty() && text.size() >= removed.size() && !text.compare(0, removed.size(), removed);
+}
+// While one lives, this thread's sentences are pieces of the input that do not reach its end: neither counts.
+struct T9PieceOnly {
+  T9PieceOnly();
+  ~T9PieceOnly();
+};
 // Inference owns no Rime objects. Requests coalesce to the latest text batch.
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
                              const std::vector<std::string>& texts, std::vector<double>* scores);

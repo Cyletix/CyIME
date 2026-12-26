@@ -119,14 +119,18 @@ std::string ExtractTrailingHanContext(const std::string& raw, size_t max_chars =
 // (build_middle_set.py, 2026-12-26), first choice right of 747 words typed into the middle of a sentence, nine keys / full
 // pinyin: without 660 / 701, with 696 / 722 (share 1.5 707 / 724, gap 0.3 695 / 722, 4 characters 693 / 720). The word after
 // it still missing, 720: 629 / 681, with 632 / 674 (share 1.5 624 / 671, gap 0.3 634 / 676).
-constexpr size_t kAfterChars = 8;
+// Read behind the best 12 texts only (24 words of nine keys or 32 sentences would push what the model remembers of the pause
+// out of it).
+constexpr size_t kAfterChars = 8, kAfterMost = 12;
 constexpr double kAfterShare = 1.0, kAfterGap = 0.1;
 #if defined(CYIME_T9_WORK_COUNTERS)
 // Host comparisons: CYIME_AFTER_CHARS (0: not read), CYIME_AFTER_SHARE, CYIME_AFTER_GAP.
 size_t AfterChars() { static const size_t n = static_cast<size_t>(Setting("CYIME_AFTER_CHARS", kAfterChars)); return n; }
 double AfterShare() { static const double v = Setting("CYIME_AFTER_SHARE", kAfterShare); return v; }
 double AfterGap() { static const double v = Setting("CYIME_AFTER_GAP", kAfterGap); return v; }
+size_t AfterMost() { static const size_t n = static_cast<size_t>(Setting("CYIME_AFTER_MOST", kAfterMost)); return n; }
 #else
+size_t AfterMost() { return kAfterMost; }
 size_t AfterChars() { return kAfterChars; }
 double AfterShare() { return kAfterShare; }
 double AfterGap() { return kAfterGap; }
@@ -134,7 +138,8 @@ double AfterGap() { return kAfterGap; }
 
 std::mutex text_after_mutex;
 std::string text_after;    // the Han characters read
-std::string text_removed;  // as T9SetTextRemoved
+std::string text_removed, removed_place;  // as T9SetTextRemoved
+thread_local int pieces_only = 0;
 
 // ln, of the sentence model's score: less for a text that begins with what was just deleted (or is all of it), and for one
 // that is only the beginning of it (what is wrong may come after it, or it went only because the key was held too long).
@@ -151,8 +156,8 @@ double Removed(bool all) {
 #else
 double Removed(bool all) { return all ? kRemoved : kRemovedBeginning; }
 #endif
-void WeighRemoved(const std::vector<std::string>& texts, std::vector<double>* scores) {
-  const std::string removed = T9TextRemoved();
+void WeighRemoved(const std::string& left_context, const std::vector<std::string>& texts, std::vector<double>* scores) {
+  const std::string removed = T9TextRemovedAt(left_context);
   if (removed.empty() || scores->size() != texts.size()) return;
   for (size_t i = 0; i < texts.size(); ++i) {
     const size_t shared = std::min(texts[i].size(), removed.size());
@@ -165,7 +170,6 @@ void WeighRemoved(const std::vector<std::string>& texts, std::vector<double>* sc
 // words put in is not turned into one that happens to go with what stands behind the second.
 double AfterGain(double follows, double anywhere) {
   const double gap = AfterGap();
-  if (!std::isfinite(anywhere) || !(gap > 0)) return AfterShare() * follows;
   const double a = std::log1p(-gap) + follows, b = std::log(gap) + anywhere, most = std::max(a, b);
   return AfterShare() * (most + std::log(std::exp(a - most) + std::exp(b - most)));
 }
@@ -272,26 +276,38 @@ struct SentenceScorer {
   }
 
   // The scores of `texts` after `context`, each with what `after` adds to it (AfterGain). All alike: where one of them leaves
-  // no room for `after`, it is read for none.
+  // no room for `after`, it is read for none. Read behind the first one, which the callers compare the others with, and the
+  // best few: one further back gets what AfterGain gives at least.
   static std::vector<double> ReadWithAfter(cyime::T9RerankModel* model, const std::vector<int32_t>& context,
                                            const std::vector<std::vector<int32_t>>& texts, const std::vector<int32_t>& after,
                                            size_t places, const std::function<bool()>& stop) {
     size_t longest = 0;
     for (const auto& text : texts) longest = std::max(longest, text.size());
     if (after.empty() || context.size() + longest + after.size() >= places) return model->Score(context, texts, stop);
-    // The model gives whole texts: with and without what follows. The beginnings are read once.
-    auto all = texts;
-    for (const auto& text : texts) {
-      all.push_back(text);
-      if (!text.empty()) all.back().insert(all.back().end(), after.begin(), after.end());
+    constexpr double kNone = std::numeric_limits<double>::quiet_NaN();
+    const std::vector<double> stopped(texts.size(), kNone);
+    const double anywhere = model->Score({}, {after}, stop).front();
+    if (!std::isfinite(anywhere)) return stopped;
+    auto scores = model->Score(context, texts, stop);
+    std::vector<size_t> near;
+    for (size_t i = 0; i < scores.size(); ++i)
+      if (std::isfinite(scores[i])) near.push_back(i);
+    if (near.empty()) return scores;
+    std::stable_sort(near.begin(), near.end(), [&](size_t a, size_t b) { return scores[a] > scores[b]; });
+    if (near.size() > AfterMost()) near.resize(AfterMost());
+    if (std::isfinite(scores[0]) && std::find(near.begin(), near.end(), 0) == near.end()) near.push_back(0);
+    std::vector<std::vector<int32_t>> with;
+    for (const size_t i : near) {
+      with.push_back(texts[i]);
+      with.back().insert(with.back().end(), after.begin(), after.end());
     }
-    const auto read = model->Score(context, all, stop);
-    const double anywhere = AfterGap() > 0 ? model->Score({}, {after}, stop).front() : std::numeric_limits<double>::quiet_NaN();
-    std::vector<double> scores(read.begin(), read.begin() + static_cast<std::ptrdiff_t>(texts.size()));
-    for (size_t i = 0; i < scores.size(); ++i) {
-      if (texts[i].empty()) continue;
-      scores[i] += AfterGain(read[texts.size() + i] - read[i], anywhere);  // stopped: not a number, as without it
+    const auto read = model->Score(context, with, stop);
+    std::vector<double> gains(texts.size(), AfterGain(-std::numeric_limits<double>::infinity(), anywhere));
+    for (size_t k = 0; k < near.size(); ++k) {
+      if (!std::isfinite(read[k])) return stopped;
+      gains[near[k]] = AfterGain(read[k] - scores[near[k]], anywhere);
     }
+    for (size_t i = 0; i < scores.size(); ++i) scores[i] += gains[i];
     return scores;
   }
 
@@ -716,15 +732,26 @@ void T9SetTextAfter(const std::string& raw) {
   std::lock_guard<std::mutex> lock(text_after_mutex);
   text_after.swap(read);
 }
-void T9SetTextRemoved(const std::string& raw) {
+void T9SetTextRemoved(const std::string& raw, const std::string& left_context) {
+  const std::string place = cyime::PlaceBefore(left_context);
   std::lock_guard<std::mutex> lock(text_after_mutex);
   text_removed = raw;
+  removed_place = place;
 }
 std::string T9TextRemoved() {
+  if (pieces_only) return {};
   std::lock_guard<std::mutex> lock(text_after_mutex);
   return text_removed;
 }
+std::string T9TextRemovedAt(const std::string& left_context) {
+  if (pieces_only) return {};
+  std::lock_guard<std::mutex> lock(text_after_mutex);
+  return !text_removed.empty() && cyime::PlaceBefore(left_context) == removed_place ? text_removed : std::string();
+}
+T9PieceOnly::T9PieceOnly() { ++pieces_only; }
+T9PieceOnly::~T9PieceOnly() { --pieces_only; }
 std::string T9TextAfter() {
+  if (pieces_only) return {};
   std::lock_guard<std::mutex> lock(text_after_mutex);
   return text_after;
 }
@@ -763,7 +790,7 @@ bool T9RequestSentenceScores(const std::string& model, const std::string& left_c
     const bool ready = scorer->Request(resolved, left_context, texts, scores);
     if (ready && is_kv) {
       cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
-      WeighRemoved(texts, scores);
+      WeighRemoved(left_context, texts, scores);
     }
     return ready;
   } catch (const std::exception& error) {
@@ -881,7 +908,7 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
                                 [] { return refining && (KeyWaits() || (search_open && SearchTimeUp())); }, key, T9TextAfter());
     if (key()) return false;  // perhaps stopped half way
     if (min_characters > 1) cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
-    WeighRemoved(texts, scores);
+    WeighRemoved(left_context, texts, scores);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sync sentence scoring unavailable: " << error.what();
@@ -1190,7 +1217,7 @@ bool T9ScoreBeginnings(const std::string& model, const std::string& left_context
     *scores = s->ScoreOwn(left_context, texts, 1, [] { return KeyWaits(); });
     if (KeyWaits()) return false;
     cyime::TypedText::Here().pronoun().Weigh(left_context, texts, scores);
-    WeighRemoved(texts, scores);
+    WeighRemoved(left_context, texts, scores);
     return scores->size() == texts.size();
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sentence search unavailable: " << error.what();

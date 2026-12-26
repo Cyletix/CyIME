@@ -39,5 +39,6 @@ class CursorTextTest {
         assertNull(CursorText.after(atEnd))
         assertEquals("参观", CursorText.removed(atEnd))
         assertEquals("我们去", CursorText.join("我们去", null, "ok"))
+        assertEquals("参观", CursorText.removed(CursorText.join("我们去", null, "参观😀")!!))
     }
 }

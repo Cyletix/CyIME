@@ -138,6 +138,7 @@ class TrackedInputConnectionTest {
         assertEquals(1, host.readsAfter)
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
         assertEquals("吃饭", after())
+        assertEquals("退格以后重新问", 2, host.readsAfter)
         ic.memory.selectionReported(host.caret, host.caret, -1, -1)
         host.caret = 5
         ic.memory.selectionReported(5, 5, -1, -1)

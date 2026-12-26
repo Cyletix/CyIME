@@ -2428,6 +2428,12 @@ public:
         rime->set_property(session_id_, "cyime_left_context", value.c_str());
     }
 
+    void setTextRemoved(const std::string& value) {
+        if (value.empty() || !rime || !session_id_) return rime::T9SetTextRemoved(std::string(), std::string());
+        const auto session = rime::Service::instance().GetSession(session_id_);
+        rime::T9SetTextRemoved(value, session && session->context() ? session->context()->get_property("cyime_left_context") : std::string());
+    }
+
     Bool getOption(const char* option) {
         if (!rime || !session_id_) {
             LOGE("getOption: rime or session not available");
@@ -4250,10 +4256,10 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetTextAfter(JNIEnv* env, jobjec
     rime::T9SetTextAfter(text ? CandidateUtf8(env, text) : std::string());
 }
 
-// 刚在光标前删掉的字（没有传 null）：原样再打一遍，想要的多半不是它（t9_sentence_scorer.h T9SetTextRemoved）。
+// 刚在光标前删掉的字（没有传 null），在 nativeSetT9LeftContext 之后调：原样再打一遍，想要的多半不是它（t9_sentence_scorer.h T9SetTextRemoved）。
 JNIEXPORT void JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetTextRemoved(JNIEnv* env, jobject, jstring text) {
-    rime::T9SetTextRemoved(text ? CandidateUtf8(env, text) : std::string());
+    Rime::Instance().setTextRemoved(text ? CandidateUtf8(env, text) : std::string());
 }
 
 JNIEXPORT jboolean JNICALL

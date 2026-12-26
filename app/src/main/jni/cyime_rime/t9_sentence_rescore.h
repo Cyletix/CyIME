@@ -49,8 +49,12 @@ inline double T9LearnedCharactersShare() {
 inline void T9AddLearnedCharacters(const cyime::LearnedContext* learned, const string& before, const vector<string>& texts,
                                    vector<double>* scores) {
   if (!learned || learned->empty() || scores->size() != texts.size()) return;
-  for (size_t i = 0; i < texts.size(); ++i)
-    (*scores)[i] += T9LearnedCharactersShare() * learned->CharacterGain(before, texts[i]);
+  // Just deleted here (T9SetTextRemoved): what its going in taught a moment ago does not speak for it.
+  const string removed = T9TextRemovedAt(before);
+  for (size_t i = 0; i < texts.size(); ++i) {
+    const double gain = T9LearnedCharactersShare() * learned->CharacterGain(before, texts[i]);
+    (*scores)[i] += T9BeginsWith(texts[i], removed) ? std::min(gain, 0.0) : gain;
+  }
 }
 
 // What keeps the second model (T9ChooseWithSecond) from undoing what the user taught, where a pause chooses among
@@ -84,7 +88,9 @@ inline int T9SecondLearnedMode() {
 }
 template <class Components>
 void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const vector<string>& texts, size_t win,
-                             Components components, vector<double>* gains, vector<char>* learned) {
+                             Components components, vector<double>* gains, vector<char>* learned,
+                             const string& removed = string()) {
+  // A sentence just deleted here (T9SetTextRemoved): the user does not hold on to it.
   const int mode = T9SecondLearnedMode();
   const auto user_has = [](const DictEntry& word) { return word.commit_count > 0 || word.evidence > 0; };
   if (mode == 0) {
@@ -99,6 +105,7 @@ void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const
     std::map<string, double> seen;  // TypedAnywhere walks every place: once a word
     const auto typed = [&](size_t j) {
       double sum = 0;
+      if (T9BeginsWith(texts[j], removed)) return sum;
       for (const auto& word : components(j))
         if (std::any_of(first.begin(), first.end(), [&](size_t k) { return texts[k].find(word.text) == string::npos; })) {
           auto it = seen.find(word.text);
@@ -112,7 +119,7 @@ void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const
     for (bool again = own > 0; again;) {
       again = false;
       for (const size_t j : T9SecondNear(*gains, win))
-        if (j != win && typed(j) < own - kT9SecondTypedEdge) {
+        if (j != win && !T9BeginsWith(texts[j], removed) && typed(j) < own - kT9SecondTypedEdge) {
           (*gains)[j] = std::numeric_limits<double>::quiet_NaN();
           again = true;
         }
@@ -122,7 +129,7 @@ void T9KeepLearnedFromSecond(const cyime::LearnedContext* learned_context, const
   const auto near = T9SecondNear(*gains, win);
   for (const size_t j : near)
     for (const auto& word : components(j))
-      if (user_has(word) &&
+      if (user_has(word) && !T9BeginsWith(texts[j], removed) &&
           std::any_of(near.begin(), near.end(), [&](size_t k) { return texts[k].find(word.text) == string::npos; }))
         (*learned)[j] = 1;
 }

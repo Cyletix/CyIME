@@ -52,7 +52,7 @@ internal class EditorTextMemory(private val capacity: Int = CAPACITY) {
 
     /** 刚真读到光标后面的文字（要了 [AFTER] 个字符，问之前 [edits] 是 [asked]）；光标前的文字不确定时不记。 */
     @Synchronized fun learnAfter(read: CharSequence?, asked: Int) {
-        if (!disabled && !composing && text != null && asked == edits) after = read?.toString()
+        if (!disabled && !composing && text != null && asked == edits) after = read?.toString().orEmpty()  // 不肯说的宿主也只问一次
     }
 
     /** 刚真读到光标前的文字（要了 [requested] 个字符）。光标位置拿不准时不记。 */

@@ -47,6 +47,14 @@ inline std::string HanRightBefore(const std::string& raw) {
   return raw.substr(0, from) + raw.substr(run);
 }
 
+// The last 16 of the Han characters right before the composition: enough to tell one place in a text from another.
+inline std::string PlaceBefore(const std::string& raw) {
+  size_t at = raw.size(), start = at;
+  uint32_t code = 0;
+  for (int n = 0; n < 16 && CharacterBefore(raw, KnownMark(raw), &at, &code) && IsHanCode(code); ++n) start = at;
+  return raw.substr(start);
+}
+
 // The Han characters among the last `most` characters, read on over punctuation, spaces and emoji; a line break ends it.
 // `stop`: the first character that is not Han does too.
 inline std::string HanBefore(const std::string& raw, size_t most, bool stop = false) {

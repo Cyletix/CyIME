@@ -30,8 +30,9 @@ internal class TrackedInputConnection(
     /** 上过屏却什么都读不回来的连接（投屏、远程桌面），见 [emptyShell]。 */
     internal val keepsNoText = KeepsNoText()
 
-    /** 上一次真去读光标前的字，宿主让人等了很久。 */
-    @Volatile private var slowHost = false
+    /** 最近一次读宿主的字让人等了很久是什么时候：之后几秒不为光标后面的字再等一次。 */
+    @Volatile private var slowAt = System.nanoTime() - SLOW_REST_NS
+    private fun noteSlow(began: Long) { System.nanoTime().let { if (it - began > SLOW_HOST_NS) slowAt = it } }
 
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
         if (flags != 0 || n < 0) return super.getTextBeforeCursor(n, flags)
@@ -40,7 +41,7 @@ internal class TrackedInputConnection(
         val requested = maxOf(n, EditorTextMemory.CAPACITY)
         val began = System.nanoTime()
         val read = super.getTextBeforeCursor(requested, flags)
-        slowHost = System.nanoTime() - began > SLOW_HOST_NS
+        noteSlow(began)
         memory.learn(read, requested)
         keepsNoText.read(read)
         return if (read == null || read.length <= n) read else read.subSequence(read.length - n, read.length)
@@ -52,9 +53,11 @@ internal class TrackedInputConnection(
      */
     internal fun textAfterForSentence(): String? {
         memory.textAfter()?.let { return it }
-        if (slowHost) return null
+        if (System.nanoTime() - slowAt < SLOW_REST_NS) return null
         val asked = memory.edits
+        val began = System.nanoTime()
         val read = super.getTextAfterCursor(EditorTextMemory.AFTER, 0)?.toString()?.take(EditorTextMemory.AFTER)
+        noteSlow(began)
         memory.learnAfter(read, asked)
         return read
     }
@@ -195,6 +198,7 @@ internal class TrackedInputConnection(
 
     companion object {
         private const val SLOW_HOST_NS = 30_000_000L
+        private const val SLOW_REST_NS = 5_000_000_000L
         private val SENDS = intArrayOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         private val raw = ThreadLocal<Boolean>()
 

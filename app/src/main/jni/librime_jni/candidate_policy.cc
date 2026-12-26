@@ -2209,7 +2209,10 @@ class CandidatePolicy : public Filter {
     // Characters right after the cursor (T9SetTextAfter), a word put right in the middle of a text, or what was just deleted
     // here (T9SetTextRemoved): they say which word it is also where nothing before the cursor does, so it is weighed there
     // too, of whatever length and on nine keys.
-    const bool ahead = ReadsAhead() && (!T9TextAfter().empty() || !T9TextRemoved().empty());
+    const string removed = T9TextRemovedAt(typed_before);
+    const auto deleted = [&](const string& text) { return T9BeginsWith(text, removed); };
+    const auto shown = menu->GetCandidateAt(0);
+    const bool ahead = ReadsAhead() && (!T9TextAfter().empty() || (shown && deleted(shown->text())));
     const bool nothing = NothingBefore(typed_before);
     const bool at_start = PiecesAtStart() && nothing && !ahead;
     if (at_start || (nothing && ahead)) left = "\x1e";
@@ -2375,7 +2378,7 @@ class CandidatePolicy : public Filter {
           if (learned) typed.back() += learned->Bonus(text, part.text, std::exp(model.LogProb(unseen, model.Id(part.text))));
           text += part.text;
         }
-        by_hand = by_hand || (every && !next);  // one not in the menu gains by it, and stops nothing
+        by_hand = by_hand || (every && !next && !deleted(p->text()));  // one not in the menu gains by it, and stops nothing
       }
     }
     // The first words again with the 他/她/它 typed here last, where the engine has them with another one only.
@@ -2444,13 +2447,13 @@ class CandidatePolicy : public Filter {
     // 150 words led the next time on 26 keys, and 47 with the model weighed in). A first choice taken as it stood
     // (kAccepted) does not count, or taking the model's word would turn the model off for it.
     if (after_mark && (by_hand || std::any_of(words.begin(), words.end(), [&](const string& word) {
-          return cyime::LearnedContext::Amount(where.one, word) >= kByHand; }))) return {};
+          return cyime::LearnedContext::Amount(where.one, word) >= kByHand && !deleted(word); }))) return {};
     choice->open = false;
     // The same for the sentences that are not in the menu, after the same two characters (put right twice, 地质师 stayed
     // behind 地址是).
     if (words.size() > from_menu &&
         std::any_of(words.begin(), words.begin() + from_menu, [&](const string& word) {
-          return cyime::LearnedContext::Amount(where.two, word) >= kByHand; })) {
+          return cyime::LearnedContext::Amount(where.two, word) >= kByHand && !deleted(word); })) {
       menu_only();
       if (words.size() < 2) return {};
     }
@@ -2485,7 +2488,7 @@ class CandidatePolicy : public Filter {
       for (const size_t i : near) {
         // Picked by hand, as above (kByHand): one taken as it stood (kAccepted) does not turn it off, or the word it lifted
         // would lose its place the next time (2026-12-25 review).
-        if (picks[i] >= kByHand || typed[i] > 0 || cyime::LearnedContext::Amount(where.one, words[i]) >= kByHand) return;
+        if (!deleted(words[i]) && (picks[i] >= kByHand || typed[i] > 0 || cyime::LearnedContext::Amount(where.one, words[i]) >= kByHand)) return;
         texts.push_back(words[i]);
       }
       vector<double> second;
@@ -2535,6 +2538,8 @@ class CandidatePolicy : public Filter {
         winner = cyime::LearnedContext::Leads(where, words, shares);
       }
     }
+    // What was learned when it went in does not put back the word just deleted here.
+    if (deleted(words[winner])) winner = std::max_element(unlearned.begin(), unlearned.end()) - unlearned.begin();
     // Which of 他, 她 and 它 goes by the last one typed, not by how often each was picked here before.
     {
       double pull = 0;

@@ -114,6 +114,28 @@ public final class SentenceEvalProbe {
     if (idle && state != 1) e.nativeRefineOmission();
   }
 
+  static int committed, notListed;
+
+  /** Types the keys after `left` and chooses `text`, the way LearnScriptProbe does; nothing when the list has not got it. */
+  static void commit(RimeEngine e, boolean nine, boolean idle, long settleMs, String left, String keys, String text) throws Exception {
+    e.nativeSetT9LeftContext(left); e.nativeSetTextAfter(null); e.nativeSetTextRemoved(null);
+    for (char c : keys.toCharArray()) { e.nativeProcessKey(c, 0); if (nine) e.nativeT9FlushRimeInput(); }
+    settle(e, idle, settleMs);
+    String[][] rows = e.nativeInspectCandidates(200);
+    int at = -1;
+    for (int i = 0; i < rows.length && at < 0; i++) if (rows[i].length > 0 && rows[i][0].equals(text)) at = i;
+    if (at < 0) notListed++;
+    else {
+      committed++;
+      if (nine) { e.nativeT9SelectCandidate(rows[at][1], text, text.codePointCount(0, text.length())); e.nativeT9FlushRimeInput(); }
+      else { e.nativeSelectCandidateByGlobalIndex(at); e.nativeCommit(); }
+      e.nativeNoteTypedText(text);
+      if (nine) e.nativeT9Memorize(text, "");
+    }
+    if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); }
+    e.nativeSetInput("");
+  }
+
   static String typed(String schema, String[] f) {
     String[] syllables = f[2].split("'");
     int split = Integer.getInteger(schema.equals("t9_pinyin") ? "nine.split" : "type.split", 0);
@@ -211,6 +233,9 @@ public final class SentenceEvalProbe {
           if (second >= 0) { removed = after.substring(second + 1); after = after.substring(0, second); }
           if (Boolean.getBoolean("removed.same")) removed = f[1];
           if (Boolean.getBoolean("removed.rest")) { removed = (removed != null ? removed : f[1]) + (after == null ? "" : after); after = null; }
+          // -Dremoved.learned=true: what was deleted went in here a moment ago, chosen from the list after the same text, with
+          // learning on, as it is for everybody (the user directory learns: it is a disposable copy).
+          if (Boolean.getBoolean("removed.learned") && removed != null) commit(e, nine, idle, settleMs, given, keys, removed);
           if (!Boolean.getBoolean("removed.off")) { if (removed != null || hadRemoved) e.nativeSetTextRemoved(removed); hadRemoved = removed != null; }
           if (!Boolean.getBoolean("after.off")) { if (after != null || hadAfter) e.nativeSetTextAfter(after); hadAfter = after != null; }
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
@@ -269,5 +294,6 @@ public final class SentenceEvalProbe {
         }
       }
     } finally { e.nativeDestroy(); }
+    if (committed + notListed > 0) System.out.println("committed first " + committed + ", not listed " + notListed);
   }
 }
