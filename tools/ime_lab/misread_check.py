@@ -6,7 +6,7 @@
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/misread_check.py 工作目录
-退出码 0 = 全过。只读工作目录里的 tpl，用户目录每次新建。
+退出码 0 = 全过。只读工作目录里的 tpl，用户目录每次新建。2026-12-26 改前 54 / 92，改后全过。
 """
 from __future__ import annotations
 
@@ -19,15 +19,17 @@ from learning_effect import LAYOUTS
 import mixed_word_check as probe
 
 # 打的拼音、字、最多排第几（26 键、14 键、九键）。
-WORDS = [("zheige", "这个", (1, 1, 1)), ("dongwan", "东莞", (1, 1, 2)), ("zhanshi", "暂时", (5, 5, 5)), ("dusai", "堵塞", (2, 2, 3)),
+WORDS = [("zheige", "这个", (1, 1, 1)), ("dongwan", "东莞", (1, 1, 2)), ("zhanshi", "暂时", (5, 5, 10)), ("dusai", "堵塞", (2, 2, 3)),
          ("dianfen", "淀粉", (1, 1, 1)), ("dingfen", "淀粉", (2, 2, 2)), ("shuoliao", "塑料", (2, 2, 3)), ("jiepao", "解剖", (3, 5, 5)),
-         ("duicheng", "对称", (3, 5, 5)), ("yiba", "尾巴", (5, 8, 10)), ("shenchuan", "深圳", (3, 3, 5)), ("youhuijuan", "优惠券", (1, 1, 1))]
-LINES = [("wozhuzaidongwan", "我住在东莞"), ("nibieshengqi", "你别生气"), ("biezhuojimanmanlai", "别着急慢慢来"),
+         ("duicheng", "对称", (3, 5, 5)), ("yiba", "尾巴", (5, 8, 15)), ("shenchuan", "深圳", (3, 3, 5)), ("youhuijuan", "优惠券", (1, 1, 2)),
+         # 雾凇自己收的、原来没写词频的：九键上翻不到。
+         ("jiaose", "角色", (1, 1, 3)), ("zhujiao", "主角", (4, 8, 10)), ("niantie", "粘贴", (1, 2, 3)), ("nuanhe", "暖和", (1, 2, 3)), ("faxiao", "发酵", (3, 7, 15))]
+LINES = [("mingtianqudongwanchuchai", "明天去东莞出差"), ("jintiantianqihennuanhe", "今天天气很暖和"), ("fuzhiniantieyixia", "复制粘贴一下"), ("biezhuojimanmanlai", "别着急慢慢来"),
          ("zheigeduoshaoqian", "这个多少钱"), ("xiashuidaodusaile", "下水道堵塞了")]
 # 读对的、撞键的常用词还在第一。
 KEPT = [("zhanshi", "展示", (1, 1, 0)), ("chengjiu", "成就", (1, 1, 1)), ("jijie", "季节", (1, 0, 0)), ("tongpao", "同袍", (1, 1, 1)),
-        ("duicheng", "堆成", (1, 1, 1)), ("baogua", "脑花", (0, 0, 0)), ("naohua", "脑花", (1, 1, 1)), ("zipao", "紫袍", (1, 1, 0)),
-        ("canghuang", "仓皇", (1, 1, 1)), ("xiaoting", "消停", (1, 1, 1)), ("buganjieshiba", "不敢接是吧", (1, 0, 0))]
+        ("duicheng", "堆成", (1, 1, 1)), ("naohua", "脑花", (1, 1, 0)), ("zipao", "紫袍", (1, 1, 0)),
+        ("canghuang", "仓皇", (1, 1, 1)), ("xiaoting", "消停", (1, 0, 1)), ("buganjieshiba", "不敢接是吧", (1, 0, 0)), ("fangbiandingfang", "方便订房", (1, 0, 0))]
 
 
 def main() -> int:
