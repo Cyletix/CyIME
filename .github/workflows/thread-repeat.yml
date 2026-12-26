@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   check:
-    strategy: { fail-fast: false, matrix: { ref: [ claude/autodev, claude/autodev-nextword ], copy: [ 1, 2, 3 ] } }
+    strategy: { fail-fast: false, matrix: { ref: [ claude/autodev-ev-thread ], copy: [ 1, 2 ] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -17,12 +17,10 @@ jobs:
       - run: bash tools/ime_lab/host_replay/cloud_setup.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/work"
       - run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq gdb
-          sudo sysctl -w kernel.core_pattern="$RUNNER_TEMP/core.%p"; ulimit -c unlimited
           w=$RUNNER_TEMP/work
-          sed -i 's/for seed in 1 2; do/for seed in 2; do/; s/history_size=5"/history_size=5:handle_segv=0:handle_abort=0"/' tools/ime_lab/host_replay/memory_check.sh
-          grep -n 'handle_segv\|for seed' tools/ime_lab/host_replay/memory_check.sh
-          for n in 1 2 3 4 5 6 7 8; do
-            echo "== 第 $n 遍"; bash tools/ime_lab/host_replay/memory_check.sh thread "$w" 2>&1 | grep -aE '^(过|坏|按键|联想)|SUMMARY|WARNING' || true
-            tail -4 "$w/memory-thread-2.log" | cut -c1-300
-            for c in "$RUNNER_TEMP"/core.*; do [ -f "$c" ] || continue; gdb -batch -ex 'bt 30' -ex 'info sharedlibrary' -ex 'x/3i $pc' -ex 'info proc mappings' "$w/off_lock_check" "$c" 2>&1 | grep -v 'warning:\|^\[New' | head -90; sudo rm -f "$c"; done
+          sed -i 's/for seed in 1 2; do/for seed in 2; do/; s#setarch -R "$work/off_lock_check"#gdb -batch -ex "handle SIGSEGV stop nopass" -ex run -ex "bt 40" -ex "x/2i \$pc" -ex "info proc mappings" --args "$work/off_lock_check"#; s/120 \* times/40 * times/' tools/ime_lab/host_replay/memory_check.sh
+          grep -n 'gdb\|for seed' tools/ime_lab/host_replay/memory_check.sh
+          for n in 1 2 3; do
+            echo "== 第 $n 遍"; bash tools/ime_lab/host_replay/memory_check.sh thread "$w" > /dev/null 2>&1 || true
+            grep -avE 'XimeRime|New Thread|Thread .* exited' "$w/memory-thread-2.log" | cut -c1-260 | tail -150
           done

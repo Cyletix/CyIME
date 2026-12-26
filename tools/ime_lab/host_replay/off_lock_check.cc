@@ -112,6 +112,9 @@ void CALL(nativeListWaiting)(JNIEnv*, jobject);
 void CALL(nativeNoteTypedText)(JNIEnv*, jobject, jstring);
 void CALL(nativeNoteOtherField)(JNIEnv*, jobject, jboolean);
 jint CALL(nativeKeysQueued)(JNIEnv*, jobject);
+jstring CALL(nativeT9ScoringStatus)(JNIEnv*, jobject);
+jstring CALL(nativeGetInput)(JNIEnv*, jobject);
+jstring CALL(nativeGetCurrentSchema)(JNIEnv*, jobject);
 jfloatArray CALL(nativeScoreContinuations)(JNIEnv*, jobject, jstring, jstring, jint, jint);
 void CALL(nativeRestSecondModel)(JNIEnv*, jobject);
 void CALL(nativeReleaseT9ModelPages)(JNIEnv*, jobject);
@@ -129,6 +132,7 @@ jboolean CALL(nativeSetUserConfigBool)(JNIEnv*, jobject, jstring, jboolean);
 #define E(name, ...) CALL(name)(Env(), nullptr __VA_OPT__(,) __VA_ARGS__)
 
 int main(int argc, char** argv) {
+  std::setvbuf(stdout, nullptr, _IONBF, 0);
   if (argc < 4) { std::fprintf(stderr, "off_lock_check USER SEED SECONDS [REOPEN]\n"); return 2; }
   const std::string user = argv[1];
   const unsigned seed = std::strtoul(argv[2], nullptr, 10);
@@ -266,7 +270,10 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 300 && after("请把酒店的", "地址", now).empty(); ++i) {
       clear(false);
       for (const char c : std::string("jintiantianqihenhao")) E(nativeProcessKey, c, 0);
-      E(nativeRefineOmission);
+      const std::string typed = Of(E(nativeGetInput)) ? Of(E(nativeGetInput))->text : "-";
+      const bool refined = E(nativeRefineOmission);
+      auto* status = Of(E(nativeT9ScoringStatus)); auto* schema = Of(E(nativeGetCurrentSchema)); auto* rows = Of(E(nativeInspectCandidates, 3));
+      if (i < 3 || i % 50 == 0) std::printf("loop %d refined=%d input=%s schema=%s rows=%zu first=%s status=%s now=%d keys=%d\n", i, refined, typed.c_str(), schema ? schema->text.c_str() : "-", rows ? rows->items.size() : 0, rows && !rows->items.empty() ? rows->items[0]->items[0]->text.c_str() : "-", status ? status->text.c_str() : "-", now, E(nativeKeysQueued));
       clear(false);
       std::this_thread::sleep_for(std::chrono::milliseconds(200));
     }
@@ -278,6 +285,7 @@ int main(int argc, char** argv) {
     if (!good || !late) { std::printf(hotel.empty() ? "联想一直没答上来\n" : "联想的分不对\n"); wrong = 4; }
     if (hotel.size() == 3 && book.size() == 3) std::printf("联想：酒店的 地址 %.2f 时候 %.2f，书的 地址 %.2f 作者 %.2f\n", hotel[0], hotel[1], book[0], book[1]);
   }
+  std::printf("destroy\n");
   E(nativeDestroy);
   std::printf("按键 %ld，整理 %ld，选词 %ld，关开引擎 %ld；不拿锁的：设置 %ld，输入框 %ld，内存 %ld，联想 %ld（答上 %ld）\n", keys.load(), pauses.load(), picks.load(),
               reopened.load(), settings.load(), edits.load(), memory.load(), asked.load(), answered.load());
