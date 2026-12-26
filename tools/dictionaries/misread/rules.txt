@@ -208,7 +208,7 @@
 熨 yu yun
 攒 zan zuan
 憎 zeng ceng
-绽 zhan ding
+绽 zhan ding 破绽 绽开
 拯 zheng cheng
 茁 zhuo chu
 篡 cuan zuan
@@ -236,7 +236,6 @@
 缚 fu bo
 脯 fu pu 果脯 鹿脯 肉脯 猪肉脯 牛肉脯
 脯 pu fu 胸脯 鸡胸脯
-尬 ga jie
 蛤 ge ha
 枸 gou ju
 垢 gou hou
