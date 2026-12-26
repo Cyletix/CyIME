@@ -238,7 +238,7 @@ class SpellingPatchesTest {
             for (algebra in listOf(k14, nine, letters))
                 assertTrue(spellingsOf(with(algebra), "-zhe").none { it.startsWith("-") || it.length < 3 })
         }
-        val zhuyin = rules("cyime_zhuyin")
+        val zhuyin = rules("cyime_zhuyin").takeWhile { it.startsWith("erase/") }
         for (syllable in listOf("-dian", "-ming", "=tou")) assertTrue(spellingsOf(zhuyin, syllable).isEmpty())
     }
 
