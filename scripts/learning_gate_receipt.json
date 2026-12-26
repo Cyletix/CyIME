@@ -1,6 +1,6 @@
 {
   "gateVersion": 3,
-  "fingerprint": "51c664269f4fff4916cff7270aa499c4bb72f814f62d945c973b73ae118a5546",
+  "fingerprint": "c2dc01f28844d20db2ba37e02f33d2560f328b787d5b1d86e92c9547ea2683b4",
   "corpusSha256": "af49feb73ccdf9c9d525ed60a6cc301e85292ed3b4bb076e2feb9d95e6a22b94",
   "userDictSha256": "f3c17464f5d5beb7a00cbc8a9903dcd9039270fd9efd29c85549654a89e95413",
   "seedDictSha256": "ca2d8f0006c0f010eeed2d1d0674ae56621671ae3c2ca9dee39a2f387ac33ccf",
@@ -11,12 +11,12 @@
     "26键": {
       "sentences": 650,
       "fresh": {
-        "first": 568,
-        "score4": 88.6
+        "first": 567,
+        "score4": 88.44
       },
       "learned": {
-        "first": 567,
-        "score4": 88.48
+        "first": 566,
+        "score4": 88.33
       },
       "lost": [
         "约",
@@ -199,19 +199,18 @@
       "sentences": 650,
       "fresh": {
         "first": 530,
-        "score4": 82.92
+        "score4": 82.85
       },
       "learned": {
-        "first": 530,
-        "score4": 83.0
+        "first": 529,
+        "score4": 82.85
       },
       "lost": [
         "约",
         "要背着点你家孩子"
       ],
       "won": [
-        "食堂吧",
-        "女孩儿先交了定金"
+        "食堂吧"
       ],
       "passed": true,
       "seed": {
@@ -298,7 +297,7 @@
               185,
               300
             ],
-            "holdScore4": 29.12,
+            "holdScore4": 29.17,
             "counterBroken": 0,
             "counterFixed": 0,
             "guardBroken": 0,
@@ -333,7 +332,7 @@
               186,
               300
             ],
-            "holdScore4": 34.84,
+            "holdScore4": 34.89,
             "counterBroken": 1,
             "counterFixed": 2,
             "guardBroken": 0,
@@ -368,7 +367,7 @@
               184,
               300
             ],
-            "holdScore4": 38.78,
+            "holdScore4": 38.83,
             "counterBroken": 1,
             "counterFixed": 3,
             "guardBroken": 2,
@@ -387,11 +386,11 @@
       "sentences": 650,
       "fresh": {
         "first": 490,
-        "score4": 80.54
+        "score4": 80.46
       },
       "learned": {
         "first": 488,
-        "score4": 80.1
+        "score4": 80.02
       },
       "lost": [
         "这也太难了吧",
@@ -497,7 +496,7 @@
           },
           "k1": {
             "same": [
-              62,
+              61,
               62
             ],
             "hold": [
@@ -532,7 +531,7 @@
           },
           "k3": {
             "same": [
-              186,
+              185,
               186
             ],
             "hold": [

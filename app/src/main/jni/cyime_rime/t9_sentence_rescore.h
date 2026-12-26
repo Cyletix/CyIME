@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <map>
 
@@ -210,9 +211,14 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         double fuzzy_penalty = 0.0, const string& left_context = string(),
                         double context_weight = 0.0, const T9KvRescoreOptions* kv_opts = nullptr,
                         double eos_weight = 0.0, const deque<an<Sentence>>* fixes = nullptr,
-                        const vector<double>* built_cost = nullptr);
-// `built_cost` (beside `built`, t9/shorthand_word): what each built sentence pays for words typed by their initials.
-// When such a sentence leads, the one that leads without them follows it.
+                        const vector<double>* built_cost = nullptr,
+                        const std::function<bool(const DictEntry&)>* misread = nullptr);
+// `misread`: whether the word is read here as people misread it (data/cyime_misread.tsv: 暂停 zhan ting), and the user has not
+// picked it so. The scores here are of the text, which says nothing of it: 暂停 went before 展厅 in 一楼有上下两层展厅 typed right.
+// Such a sentence pays kT9MisreadMargin where the sentence model chooses (ln units; 2026-12-27). Of 1126 public sentences typed right
+// that hold the keys of a misreading, those a misread word is put first in: 13 -> 7 (26 keys), 14 -> 5 (14 keys), none lost; of
+// 617 typed with the misreading the first choice stays right in 479 -> 443 and 411 -> 350 (host engine, 34 MB model).
+constexpr double kT9MisreadMargin = 8.0;
 // `eos_weight` (t9/pause_eos_weight, given only after a pause): every sentence's score also gets that weight of
 // ln P(</s> | its last two words), the input being most likely typed to its end then.
 // `fixes` (t9/touch_joint_weight, given only after a pause and with touch points): sentences the joint decoder read

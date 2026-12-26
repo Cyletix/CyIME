@@ -488,6 +488,17 @@ bool CorrectedOnlyAtTail(const T9ScriptQuery& q, const Sentence& sentence) {
 }
 }  // namespace
 
+// What a sentence with a misread word pays beside those read right throughout.
+static double T9MisreadMargin() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  // Host comparisons only: CYIME_MISREAD_MARGIN=0 is the engine before 2026-12-27.
+  static const double margin = [] { const char* v = std::getenv("CYIME_MISREAD_MARGIN"); return v ? std::atof(v) : kT9MisreadMargin; }();
+  return margin;
+#else
+  return kT9MisreadMargin;
+#endif
+}
+
 bool T9InitialsOnly(const string& input) {
   if (input.size() < 2) return false;
   for (char ch : input)
@@ -515,7 +526,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                         const vector<int>* built_fuzzy, double fuzzy_penalty,
                         const string& left_context, double context_weight,
                         const T9KvRescoreOptions* kv_opts, double eos_weight, const deque<an<Sentence>>* fixes,
-                        const vector<double>* built_cost) {
+                        const vector<double>* built_cost, const std::function<bool(const DictEntry&)>* misread) {
   // For the order of the words that read part of the letters (candidate_policy.cc, OrderPieces).
   if (sentence_graph && cyime::RestOfKeysNotes::Shared().wanted()) {
     cyime::WordSpans spans;
@@ -1100,12 +1111,20 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             for (size_t j = 0; j < cands.size(); ++j)
               T9DumpSentence(q.input, j, cands[j].eng_score, 0.0, neural[j], *cands[j].sent);
 #endif
+            // Read right goes before misread: the sentence model alone liked 暂停 for 展厅 by more than the margin.
+            const auto has_misread = [&](const Sentence& s) {
+              return misread && std::any_of(s.components().begin(), s.components().end(), *misread);
+            };
+            const bool lead_misread = has_misread(*cands[0].sent);
+            const auto held_back = [&](size_t j) {
+              return (static_cast<int>(has_misread(*cands[j].sent)) - static_cast<int>(lead_misread)) * T9MisreadMargin();
+            };
             size_t win = 0;
             double best_gain = kv_opts->margin;
             for (size_t j = 1; j < cands.size(); ++j) {
               if (!std::isfinite(neural[j])) continue;
               const double gain = (cands[j].eng_score - cands[0].eng_score) +
-                                  kv_opts->weight * (neural[j] - neural[0]);
+                                  kv_opts->weight * (neural[j] - neural[0]) - held_back(j);
               if (gain > best_gain && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram)) { best_gain = gain; win = j; }
             }
             {  // The best few once more by the second model (T9ChooseWithSecond), from the same gains.
@@ -1114,7 +1133,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               gains[0] = kv_opts->margin;
               for (size_t j = 1; j < cands.size(); ++j)
                 if (std::isfinite(neural[j]) && T9KeepsLearnedNames(*cands[0].sent, *cands[j].sent, ngram))
-                  gains[j] = (cands[j].eng_score - cands[0].eng_score) + kv_opts->weight * (neural[j] - neural[0]);
+                  gains[j] = (cands[j].eng_score - cands[0].eng_score) + kv_opts->weight * (neural[j] - neural[0]) - held_back(j);
               if (T9SecondWanted(kv_opts->model))
                 T9KeepLearnedFromSecond(learned_context, texts, win,
                                         [&](size_t j) -> const vector<DictEntry>& { return cands[j].sent->components(); },

@@ -448,6 +448,7 @@ struct PhraseContext {
   bool learned = false;
   // translator/cyime_fuzzy_lead_margin (14 keys, ln units; 0 = off): see FuzzyLeads.
   double fuzzy_lead_margin = 0;
+  bool digits_spell = false;  // t9/digits_spell: see CandidatePolicy::DigitsSpell
   bool user_fuzzy = false;  // translator/cyime_user_fuzzy: 模糊音 is on, not only the schema's own fuzz/ rules (fuzzy_rank.h)
   // Explicit auxiliary filter (cyime_aux) or double-pinyin direct auxiliary table (cyime_aux_auto) is active.
   bool explicit_aux = false;
@@ -580,7 +581,7 @@ class PolicyTranslation : public Translation {
     // On short nine-key input (under t9/more_sentences_min_keys) a second sentence is only there when a dictionary word
     // took its place, and it is shown right behind that word (T9Path::displaced), however its syllables end.
     // With a reading chosen on the left rail the input holds letters too (ke'54).
-    const bool nine = input.find_first_of("23456789") != std::string::npos;
+    const bool nine = !context.digits_spell && input.find_first_of("23456789") != std::string::npos;
     const bool behind_word = nine && best_sentence && end_ - best_sentence->start() < 9 &&
                              WholeWord(As<Sentence>(best_sentence), end_);
     // 26 keys: after the whole-input words, the shorter words that break the input where the first one does come
@@ -1833,6 +1834,8 @@ class CandidatePolicy : public Filter {
     // session options, see PauseKinds.
     pause_gate_ = engine_->schema()->config()->GetDouble("cyime_pause_correction/margin", &pause_margin_);
     engine_->schema()->config()->GetBool("t9/joint_decoder", &nine_keys_);
+    // t9/digits_spell (注音): the keys are all of the 大千 layout, digits among them; none of them is a nine-key input.
+    engine_->schema()->config()->GetBool("t9/digits_spell", &digits_spell_);
     engine_->schema()->config()->GetInt("cyime_pause_correction/max_keys", &pause_max_keys_);
     // letters (14 keys): one key a letter, so the slip kind is read from the letters of the reading's syllables.
     engine_->schema()->config()->GetBool("cyime_pause_correction/letters", &pause_letters_);
@@ -1919,14 +1922,14 @@ class CandidatePolicy : public Filter {
     // Typed again from the start (after another word was picked, say): chosen anew, with what was learned since.
     if (!chosen_.text.empty() && chosen_.input != input) SetChosen({});
     if (seen_.first && seen_.input != input) seen_ = Seen();
-    const bool numeric = !input.empty() && input.find_first_not_of("23456789' ") == std::string::npos;
+    const bool numeric = !digits_spell_ && !input.empty() && input.find_first_not_of("23456789' ") == std::string::npos;
     const bool explicit_aux = !engine_->context()->get_property("cyime_aux").empty();
     const bool auto_aux = !engine_->context()->get_property("cyime_aux_auto").empty();
     const auto& parts = engine_->context()->composition();
     // The look-ups of slips read the whole input, not what is left of it after a pick, and nothing but letters.
     // Nor for a key that came meanwhile: they take about 100 ms on a computer with 14 keys (2026-12-25), and stop for nothing
     // once begun.
-    const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input) &&
+    const bool idle = omission_context == engine_->context() && parts.size() == 1 && !BeyondLetters(input) && !digits_spell_ &&
                       !rime::T9KeyWaitsForRefinement();
     auto* edits = !explicit_aux && idle && !numeric && input.size() <= kMostLookedUpKeys && !engine_->context()->get_property("cyime_neighbors").empty() ?
         Edits() : nullptr;
@@ -1999,6 +2002,7 @@ class CandidatePolicy : public Filter {
         return Likely(word->text(), first->text(), kCompletionMargin, pause_letters_ ? pause_sentence_start_ : false);
       };
     PhraseContext context;
+    context.digits_spell = digits_spell_;
     // The words after the text before: the whole input, or what is left of it after a pick (text_before.h).
     const bool rest = at_end && RestStart(comp) != kNoRest;
     if (rest && !numeric && phrase_context_weight_ > 0 && edit_model_ && !explicit_aux) {
@@ -2072,8 +2076,10 @@ class CandidatePolicy : public Filter {
   }
   // Nine keys, also with syllables chosen on the left rail, which stand in the input as letters (qing'426789).
   bool NineKeys(const string& input) const {
-    return nine_keys_ || input.find_first_not_of("23456789' ") == string::npos;
+    return nine_keys_ || (!digits_spell_ && input.find_first_not_of("23456789' ") == string::npos);
   }
+  // Every key of the schema's own alphabet spells, not only the letters (t9/digits_spell).
+  bool DigitsSpell() const { return digits_spell_; }
   static bool WordsAfterMark() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_WORD_AFTER_MARK=0 leaves the first word after punctuation as before 2026-12-24.
@@ -2705,7 +2711,7 @@ class CandidatePolicy : public Filter {
     constexpr size_t kMostKeys = 18;
     // (Nine keys make no such sentences, T9PieceSentences: with every syllable chosen on the rail the input is letters too.)
     if (nine_keys_ || !ReadsUnlisted() || word_model_.empty() || !edit_model_ || context->input().size() - start > kMostKeys ||
-        context->input().find_first_of("23456789", start) != string::npos ||
+        (!digits_spell_ && context->input().find_first_of("23456789", start) != string::npos) ||
         !context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
         cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema()) || !T9SentenceModelLoaded(word_model_))
       return false;
@@ -2775,6 +2781,7 @@ class CandidatePolicy : public Filter {
   // cyime_pause_correction/margin is set: a double pinyin scheme, whose pause readings are gated and sorted by kind.
   bool pause_gate_ = false;
   bool nine_keys_ = false;  // t9/joint_decoder
+  bool digits_spell_ = false;  // t9/digits_spell
   double pause_margin_ = 0.0;
   double pause_swap_margin_ = 0.0;
   double pause_word_margin_ = 0.0;
@@ -2821,11 +2828,14 @@ bool RefineOmission(rime::Context* context) {
   // After a pick in letters the rest of the input has its sentences made and weighed like an input of its own
   // (behind the words picked, text_before.h). The look-ups of slips stay with an input nothing was picked from.
   const size_t rest = context ? RestStart(context->composition()) : kNoRest;
+  const auto registered = context ? spelling_policies.find(context) : spelling_policies.end();
+  // 注音: its keys are the letters, the digits and - , . / ; and the space, all of them spell.
+  const bool digits_spell = registered != spelling_policies.end() && registered->second->DigitsSpell();
   if (rest == kNoRest || context->input().size() < rest + 4 || context->input().size() > kMostPauseKeys ||
       // Letters: a-z, and the 14-key merged keys (QETUOADGJZCB); a scheme without a pause prism for them finds nothing.
       // And ; (ing of 微软双拼) and ' (between the strokes of a glide, or typed): the sentences are weighed all the same,
       // slips are not looked up (BeyondLetters).
-      (context->input().find_first_not_of("abcdefghijklmnopqrstuvwxyzQETUOADGJZCB;'") != std::string::npos &&
+      (!digits_spell && context->input().find_first_not_of("abcdefghijklmnopqrstuvwxyzQETUOADGJZCB;'") != std::string::npos &&
        (context->input().size() < 6 || context->input().size() > 32 ||
         context->input().find_first_not_of("23456789") != std::string::npos)) ||
       context->caret_pos() != context->input().size() ||
@@ -2833,14 +2843,13 @@ bool RefineOmission(rime::Context* context) {
   const auto original = context->composition().back();
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
   an<Candidate> digit_edit;
-  const bool numeric = context->input().front() >= '2' && context->input().front() <= '9';
-  const auto registered = spelling_policies.find(context);
+  const bool numeric = !digits_spell && context->input().front() >= '2' && context->input().front() <= '9';
   // Letters: the sentences the word model builds are made now when the scheme leaves them to the pause.
   const bool sentences = !numeric && registered != spelling_policies.end() && registered->second->PauseSentences();
   // Letters: nothing to look up when the scheme has no pause prism, its switches are all off or the input is too long.
   if (!numeric && !sentences &&
       (registered == spelling_policies.end() || !registered->second->PauseLookup(context->input().size()) ||
-       BeyondLetters(context->input())))
+       digits_spell || BeyondLetters(context->input())))
     return false;
   if (context->composition().size() > 1 && !sentences) return false;
   if (!numeric && registered != spelling_policies.end()) registered->second->NoteSeen(original.menu.get());
@@ -3037,6 +3046,42 @@ bool RefinePronoun(rime::Context* context) {
   return true;
 }
 
+namespace {
+// 注音: the names on the list of deleted words are what was shown when they were deleted (計畫), and there the dictionary's
+// simplified 计划 is all the candidate policy sees. After the filter that writes the Taiwan forms.
+class HiddenAsShown : public Filter {
+ public:
+  explicit HiddenAsShown(const Ticket& ticket) : Filter(ticket) {}
+  an<Translation> Apply(an<Translation> source, CandidateList*) override {
+    return hidden.empty() || !source ? source : New<Shown>(source);
+  }
+
+ private:
+  class Shown : public Translation {
+   public:
+    explicit Shown(const an<Translation>& source) : source_(source) { Settle(); }
+    bool Next() override {
+      if (exhausted()) return false;
+      source_->Next();
+      Settle();
+      return !exhausted();
+    }
+    an<Candidate> Peek() override { return exhausted() ? nullptr : source_->Peek(); }
+
+   private:
+    void Settle() {
+      while (!source_->exhausted()) {
+        const auto candidate = source_->Peek();
+        if (candidate && !hidden.count(candidate->text())) return;
+        if (!source_->Next() && source_->exhausted()) break;
+      }
+      set_exhausted(true);
+    }
+    an<Translation> source_;
+  };
+};
+}  // namespace
+
 bool RefineWordChoice(rime::Context* context) {
   const auto registered = spelling_policies.find(context);
   if (!context || registered == spelling_policies.end() || !registered->second->ChoosesWords() ||
@@ -3110,6 +3155,7 @@ void InitializeCandidatePolicy(const std::string& user_dir, const std::string& s
   std::ifstream preferences(hidden_path);
   while (std::getline(preferences, line)) if (!line.empty()) hidden.insert(line);
   Registry::instance().Register("cyime_candidate_policy", new Component<CandidatePolicy>());
+  Registry::instance().Register("cyime_hidden_as_shown", new Component<HiddenAsShown>());
   cyime::RegisterMixedInput();
   pins::Initialize(user_dir);
 }
