@@ -36,6 +36,8 @@ data class RimeComposition @JvmOverloads constructor(
     val engineRevision: Long = 0L,
 ) {
     internal var traceEventId: Int = 0
+    /** 九键一整句都是拂动打的字母、左栏空着：停一下由 ImeSessionController 整理，不归 T9InputController。 */
+    internal var t9LettersOnly: Boolean = false
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is RimeComposition) return false

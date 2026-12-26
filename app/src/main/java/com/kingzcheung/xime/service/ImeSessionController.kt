@@ -118,7 +118,10 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     private var t9SlowAt = -T9_SLOW_MS
     private var t9SpaceWaitMs = T9_SPACE_WAIT_MS
 
-    /** [viaT9Controller]：这一版是 T9InputController 交来的（数字串、左栏点过读音），停一下由它自己整理。 */
+    /**
+     * [viaT9Controller]：这一版归 T9InputController（数字串、左栏点过读音），停一下由它自己整理。拂动整句退格以后也由它交来，
+     * 但归这里（[com.kingzcheung.xime.rime.RimeComposition.t9LettersOnly]）。
+     */
     private fun scheduleOmission(ascii: Boolean, viaT9Controller: Boolean = false) {
         val state = service.candidateState.value
         val now = android.os.SystemClock.uptimeMillis()
@@ -190,10 +193,12 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
                 // 九键拂动整句：等后台的整句打分（等的这一段谁也没等，不算进整理用了多久）。来了键就不再整理，那个键自己会排。
                 val revision = if (waiting.t9) awaitT9Scores(state.engineRevision) else state.engineRevision
                 scored = revision != null && revision != state.engineRevision
+                // 等分时来了键：和整理到一半让路一样，那个键没改编码的话停一下再来。引擎里的标记是上一次整理留下的，这里没整理就不能看。
+                val scoresGaveWay = revision == null && service.inputCommands.hasPendingCommands
                 val started = android.os.SystemClock.uptimeMillis()
                 ((revision != null && refine(waiting, revision = revision)) || scored).also {
                     if (waiting.t9) refinedRevision = service.rimeEngine.currentCandidateRevision()
-                    gaveWay = !waiting.wordsOnly && service.rimeEngine.refinementGaveWay
+                    gaveWay = if (revision == null) scoresGaveWay else !waiting.wordsOnly && service.rimeEngine.refinementGaveWay
                     elapsedMs = android.os.SystemClock.uptimeMillis() - started
                     // 算的时候按下的键（含按下就先算的字母）都排在按键队列里等它；展开页读候选不走队列，另看。
                     // 都没有就是人停着在看，谁也没等。

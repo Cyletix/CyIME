@@ -308,7 +308,7 @@ class T9InputController(
             return
         }
         val (finalResult, injections) = InputLatencyTrace.phase(traceId, "candidate-transform") { transformInjections(data.result) }
-        val composition = finalResult.toComposition().also { it.traceEventId = traceId }
+        val composition = finalResult.toComposition().also { it.traceEventId = traceId; it.t9LettersOnly = lettersOnly(data) }
         val gen = uiGeneration.incrementAndGet()
         KeyLatencyProbe.posted(finalResult.inputText.length)
         resultHandler.post {
@@ -323,10 +323,14 @@ class T9InputController(
             }
             KeyLatencyProbe.applied()
             synchronized(pause) { pause.onComposition(finalResult.inputText.length, android.os.SystemClock.uptimeMillis()) }
-            if (refineWhenIdle && onCompositionRefresh != null)
+            if (refineWhenIdle && onCompositionRefresh != null && !composition.t9LettersOnly)
                 scheduleRefinement(finalResult.engineRevision, gen, admission, epoch, data)
         }
     }
+
+    /** 一整句都是拂动打的字母、左栏空着：停一下由 ImeSessionController 照字母键盘整理。 */
+    private fun lettersOnly(data: T9RefreshData) =
+        data.panel.state == LeftPanelState.IDLE && com.kingzcheung.xime.service.t9Flicked(data.result.inputText)
 
     private var refinementPoll: Runnable? = null
     /** 短的编码等人按自己的节奏停下来再整理，打字途中不换首选；只重挑首选的那一步连着慢了就先不做。 */
@@ -359,7 +363,7 @@ class T9InputController(
     }
 
     private fun scheduleRefinement(revision: Long, generation: Long, admission: Long, epoch: Long,
-                                   data: T9RefreshData, since: Long? = null) {
+                                   data: T9RefreshData, since: Long? = null, afterDelete: Boolean = false) {
         refinementPoll?.let(mainHandler::removeCallbacks)
         val now = android.os.SystemClock.uptimeMillis()
         if (since != null && now - since >= REFINE_GIVE_UP_MS) return
@@ -387,7 +391,8 @@ class T9InputController(
         refinementPoll = poll
         mainHandler.postDelayed(poll, when {
             since != null -> synchronized(pause) { pause.askAgainMs(now - since) }
-            data.result.inputText.length < SHORT_DIGITS -> synchronized(pause) { pause.delayMs() }
+            // 连着退格的，等退完再整理：退一个换一次首选，看着乱跳。
+            afterDelete || data.result.inputText.length < SHORT_DIGITS -> synchronized(pause) { pause.delayMs() }
             else -> REFINE_FIRST_MS
         })
     }
@@ -673,7 +678,7 @@ class T9InputController(
         val undoneCount = transaction.undoneSegments
         val data = fetchAll(transaction.state) ?: return
         val (finalResult, injections) = transformInjections(data.result)
-        val composition = finalResult.toComposition()
+        val composition = finalResult.toComposition().also { it.t9LettersOnly = lettersOnly(data) }
         val deleteResult = if (t9DeleteConsumed(transaction.state.processed, undoneCount, transaction.composingBefore))
             DeleteResult.DELETED else DeleteResult.NOT_CONSUMED
         if (deleteResult == DeleteResult.DELETED) hold?.allowsDeletion(imeContent = true)
@@ -688,6 +693,11 @@ class T9InputController(
             if (gen == uiGeneration.get()) {
                 onCompositionRefresh?.invoke(composition, injections)
                 applyCandidates(finalResult, data.panel, data.options)
+                // 退格以后停下来看，和打完一个键停下来一样要整理（2026-12-26）。以前只有打数字才排，多打了一个键再退掉，
+                // 停多久首选都是没挑过的那句。
+                synchronized(pause) { pause.onComposition(finalResult.inputText.length, android.os.SystemClock.uptimeMillis()) }
+                if (onCompositionRefresh != null && finalResult.inputText.isNotEmpty() && !composition.t9LettersOnly)
+                    scheduleRefinement(finalResult.engineRevision, gen, admission, epoch, data, afterDelete = true)
             }
             if (deleteResult != DeleteResult.NOT_CONSUMED ||
                 (onUnconsumedDelete == null && hold?.allowsDeletion(imeContent = false) != false)) {

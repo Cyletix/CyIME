@@ -38,14 +38,24 @@ import java.util.List;
  * -Dtraditional=true: 繁体输出 on; the text before the cursor stands there in traditional characters, as this keyboard put it, and
  * the clause looked for is the traditional one. -Dtraditional.read=simplified: that text goes to the engine turned back into
  * simplified characters (RimeEngine.setLeftContext since 2026-12-25); not given = as it stands, what the app did before.
+ * -Dretract=KEYS: one key too many typed and taken back with backspace before the candidates are read: the first of KEYS that is
+ * not the last key of the clause. The first rank is then what the reader saw until 2026-12-26 on nine keys, where a pause after a backspace did nothing.
+ * -Dlast.keys=N: of the last syllable only the first N keys are typed (0: none), as when the reader looks up in the middle of a
+ * word; a candidate then counts when it begins with the clause up to that syllable.
  * -Dmixed=true: 中英混输 on, and English in the candidates counts in any case (build_mixed_set.py: iphone for iPhone).
  * -Ddeploy.only=true only deploys the user directory (after a schema was changed).
  * The user directory is a disposable copy; nothing is learned (no candidate is ever chosen).
  */
 public final class SentenceEvalProbe {
   static final boolean MIXED = Boolean.getBoolean("mixed");
+  static final int LAST_KEYS = Integer.getInteger("last.keys", -1);
 
   static int rank(String[][] rows, String text) {
+    if (LAST_KEYS >= 0) {
+      String head = text.substring(0, text.length() - 1);
+      for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && rows[i][0].startsWith(head)) return i + 1;
+      return -1;
+    }
     for (int i = 0; i < rows.length; i++) if (rows[i].length > 0 && (MIXED ? rows[i][0].equalsIgnoreCase(text) : rows[i][0].equals(text))) return i + 1;
     return -1;
   }
@@ -112,6 +122,7 @@ public final class SentenceEvalProbe {
     for (int i = 0; i < syllables.length; i++) {
       if (split > 0 && i > 0 && i % split == 0) keys.append('\'');
       String code = typed(schema, syllables[i], f[3].substring(2 * i, 2 * i + 2));
+      if (LAST_KEYS >= 0 && i == syllables.length - 1) code = code.substring(0, Math.min(LAST_KEYS, code.length()));
       if (Boolean.getBoolean("type.exact") && schema.equals("pinyin_14jian") && i == syllables.length / 2)
         code = syllables[i].charAt(0) + code.substring(1);
       keys.append(code);
@@ -205,6 +216,14 @@ public final class SentenceEvalProbe {
               throw new Exception("unhandled key " + c + " in " + f[0]);
             if (nine) e.nativeT9FlushRimeInput();
             if (keyMs > 0) RimeEngine.waitForKeyInterval(k0, keyMs);
+          }
+          String retract = System.getProperty("retract", "");
+          if (!retract.isEmpty()) {
+            char extra = retract.charAt(0) != keys.charAt(keys.length() - 1) || retract.length() == 1 ? retract.charAt(0) : retract.charAt(1);
+            for (int code : new int[] {extra, 0xff08}) {
+              if (!e.nativeProcessKey(code, 0)) throw new Exception("unhandled key " + code + " in " + f[0]);
+              if (nine) e.nativeT9FlushRimeInput();
+            }
           }
           long typed = (System.nanoTime() - t0) / 1000;
           int immediate = rank(e.nativeInspectCandidates(100), f[1]);
