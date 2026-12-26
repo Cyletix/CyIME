@@ -68,8 +68,10 @@ internal class CandidateAim(val state: CandidateState, val index: Int)
  */
 internal fun candidateAim(shown: CandidateState, seen: CandidateState?,
     current: com.kingzcheung.xime.ui.keyboard.BarWord?, earlier: com.kingzcheung.xime.ui.keyboard.BarWord?): CandidateAim? {
-    fun CandidateState.aim(word: com.kingzcheung.xime.ui.keyboard.BarWord?): CandidateAim? =
-        word?.takeIf { engineRow(it.index, false)?.text == it.text }?.let { CandidateAim(this, it.index) }
+    // 只对那一个词不够：画着的那一行整行都要是这一版的，不然位置是别的一版量的。
+    fun CandidateState.aim(word: com.kingzcheung.xime.ui.keyboard.BarWord?): CandidateAim? = word?.takeIf {
+        engineRow(it.index, false)?.text == it.text && it.row.zip(candidates).all { (drawn, own) -> drawn == own }
+    }?.let { CandidateAim(this, it.index) }
     if (seen != null && seen.sameKeysAs(shown)) {
         seen.aim(earlier)?.let { return it }
         // 新的一版刚放上来、还没画出来：画着的仍是旧的那一版。
@@ -91,4 +93,11 @@ internal fun CandidateState.aimedIndexIn(current: CandidateState, index: Int): I
     return current.candidates.indices.singleOrNull {
         current.engineRow(it, false) != null && current.wholeSentenceAt(it) == sentence
     }
+}
+
+/**
+ * 瞄准的整句已经不在新的候选里时，能照字上屏的那一句（不含先选好的前半句）。不是首选又没有读音的，说不准用没用完拼音，不上。
+ */
+internal fun CandidateState.sentenceToCommit(index: Int): String? = wholeSentenceAt(index)?.takeIf {
+    engineRow(index, false) != null && (index == 0 || !candidateComments.getOrNull(index).isNullOrBlank())
 }

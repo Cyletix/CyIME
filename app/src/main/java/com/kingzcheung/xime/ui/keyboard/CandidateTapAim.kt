@@ -2,8 +2,8 @@ package com.kingzcheung.xime.ui.keyboard
 
 import com.kingzcheung.xime.service.ShownFrame
 
-/** 候选栏上的一个词：第几个、什么字。 */
-data class BarWord(val index: Int, val text: String)
+/** 候选栏上的一个词：第几个、什么字；[row] 是它所在的那一整行，用来认是哪一版候选。 */
+data class BarWord(val index: Int, val text: String, val row: List<String> = emptyList())
 
 /**
  * 手指碰到候选栏的那一刻，指着哪个词。
@@ -49,6 +49,6 @@ internal class CandidateTapAim {
 
     private fun List<String>.at(places: List<Place>, x: Float): BarWord? =
         places.minByOrNull { maxOf(it.start - x, 0f, x - it.end) }?.let { place ->
-            getOrNull(place.index)?.let { BarWord(place.index, it) }
+            getOrNull(place.index)?.let { BarWord(place.index, it, this) }
         }
 }

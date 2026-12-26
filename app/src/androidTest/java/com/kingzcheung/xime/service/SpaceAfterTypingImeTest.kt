@@ -342,6 +342,7 @@ class SpaceAfterTypingImeTest {
     @Test fun aTappedCandidateIsTheOneTheFingerAimedAt(): Unit = withKeyboard {
         val failures = ArrayList<String>()
         var covered = 0; var missed = 0
+        val timings = java.util.TreeMap<String, Int>()
         for ((schema, inputs) in sentences) {
             switchTo(schema)
             for (letters in inputs) for (index in 0..1) for (holding in listOf(true, false)) repeat(2) {
@@ -395,7 +396,12 @@ class SpaceAfterTypingImeTest {
                 val after = service.candidateState.value
                 if (how.isEmpty()) missed++ else {
                     covered++
-                    val fine = text.startsWith(aimed!!) || after.preeditText.startsWith(aimed)
+                    // 选中的那几个字：整句已经在编辑框里，只选了前半句的在拼音回显开头。要一字不差：第二个候选常是首选的前半截，
+                    // 只比开头会把选错的当成对的。拼音也可能写在编辑框里，只看汉字。
+                    fun front(line: String) = line.takeWhile { it.code >= 0x2E80 }
+                    val chosen = front(text).ifEmpty { front(after.preeditText) }
+                    val fine = chosen == aimed
+                    timings.merge("$schema $how", 1, Int::plus)
                     if (!fine) failures.add("$schema $letters 第 ${index + 1} 个（$how）：点的是「$aimed」，选中的是「$text${after.preeditText}」")
                     Log.i(TAG, "$schema $letters tap=$index how=$how fine=$fine aimed=$aimed text=$text preedit=${after.preeditText} now=${now.take(3)}")
                 }
@@ -403,9 +409,10 @@ class SpaceAfterTypingImeTest {
             }
         }
         val scoring = service.rimeEngine.t9ScoringStatus()
-        Log.i(TAG, "RESULT tap covered=$covered missed=$missed failed=${failures.size} scoring=$scoring")
+        Log.i(TAG, "RESULT tap covered=$covered missed=$missed timings=$timings failed=${failures.size} scoring=$scoring")
         assertTrue("${failures.size}/$covered\n" + failures.joinToString("\n"), failures.isEmpty())
-        if ("sentence=ready" in scoring.toString()) assertTrue("一次都没撞上", covered > 0)
+        if ("sentence=ready" in scoring.toString()) for (how in listOf("按着时换", "刚换就点"))
+            assertTrue("$how 一次都没撞上：$timings", timings.keys.any { it.endsWith(how) })
     }
 
     /** 打完马上按空格、紧接着按下一个字母（12-25）：上屏的仍是整理好的那一句，后面的字母不抢。 */

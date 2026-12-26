@@ -104,7 +104,31 @@ class CandidateTapTest {
             CandidateAction.engine(0), CandidateAction.plugin("你"))), 0, false, 8))
     }
 
-    private fun word(state: CandidateState, index: Int) = com.kingzcheung.xime.ui.keyboard.BarWord(index, state.candidates[index])
+    private fun word(state: CandidateState, index: Int) =
+        com.kingzcheung.xime.ui.keyboard.BarWord(index, state.candidates[index], state.candidates)
+
+    /** 栏上量到的位置是更早一版的（字恰好同一个序号也对得上）：不能用，不然点「我想去吃饭」选中「我想去」。 */
+    @Test fun positionsOfAnOlderListAreNotUsed() {
+        val seen = old.copy(candidates = listOf("我想去吃饭", "我想去", "我"))
+        val now = seen.copy(candidates = listOf("我想去吃饭", "我想去", "窝"), engineRevision = 8)
+        val stale = com.kingzcheung.xime.ui.keyboard.BarWord(1, "我想去", listOf("我想去吃", "我想去"))
+        candidateAim(now, seen, com.kingzcheung.xime.ui.keyboard.BarWord(0, "我想去吃饭", listOf("我想去吃饭", "我想去")), stale)!!
+            .let { assertEquals(0, it.index) }
+    }
+
+    /** 照字上屏只上把拼音用完的；先选好的前半句不算在里面，由上屏的一方接上。 */
+    @Test fun onlyAReadingThatUsesAllTheLettersIsCommittedAsText() {
+        val picked = CandidateState(candidates = listOf("去吃", "取"), candidateComments = listOf("qu chi", "qu"),
+            inputText = "woxiangquchi", preeditText = "我想qu chi", isComposing = true)
+        assertEquals("去吃", picked.sentenceToCommit(0))
+        assertEquals("我想", picked.chosenFront)
+        val xianshi = CandidateState(candidates = listOf("现实", "西安", "显示", "先是"),
+            candidateComments = listOf("xian shi", "xi an", "xian shi", ""), inputText = "xianshi", preeditText = "xian shi", isComposing = true)
+        assertEquals("现实", xianshi.sentenceToCommit(0))
+        assertNull(xianshi.sentenceToCommit(1))
+        assertEquals("显示", xianshi.sentenceToCommit(2))
+        assertNull(xianshi.sentenceToCommit(3))
+    }
 
     @Test fun theFingerAimsAtTheListThatWasReadNotTheOneThatJustReplacedIt() {
         // 没有刚换过：就是手指底下这个。
@@ -134,7 +158,7 @@ class CandidateTapTest {
         // 九键整理后首选换了读音，回显和注释跟着变，数字没变：整句认字。
         val nine = CandidateState(candidates = listOf("可莉", "科技"), candidateComments = listOf("ke li", "ke ji"), inputText = "keli",
             preeditText = "ke li", isComposing = true, engineRevision = 7, engineInput = "5354")
-        val refined = nine.copy(candidates = listOf("科技", "可莉"), candidateComments = listOf("ke ji", ""), inputText = "keji",
+        val refined = nine.copy(candidates = listOf("科技", "可莉"), candidateComments = listOf("ke ji", "ke li"), inputText = "keji",
             preeditText = "ke ji", engineRevision = 8)
         assertEquals(1, nine.aimedIndexIn(refined, 0))
         assertNull(nine.aimedIndexIn(refined.copy(candidates = listOf("科技", "可以")), 0))

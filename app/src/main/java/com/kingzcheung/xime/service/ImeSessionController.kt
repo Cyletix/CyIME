@@ -382,7 +382,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             seen.state.rowIn(latest, seen.index)?.let { return SpacePick(latest, it) }
             // 九键先选好的前半句只记在 t9PartialSegments 里，还没进输入框，和选候选上屏时一样接在前面。
             return SpacePick(latest, 0, text = seen.state.wholeSentenceAt(seen.index)?.let { sentence ->
-                if (!isT9Schema(service.uiState.value.currentSchemaId)) sentence
+                if (!isT9Schema(service.uiState.value.currentSchemaId)) seen.state.chosenFront + sentence
                 else service.t9PartialSegments.joinToString("") { it.text } + sentence
             })
         }

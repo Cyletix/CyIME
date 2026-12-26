@@ -4018,6 +4018,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
         if (!snapshot.hasSameSelectionSource(displayed) && !snapshot.stillOffers(displayed, index, expandedCandidate) &&
             (refined == null || snapshot.updatedTapIndex(displayed, index, expandedCandidate != null, refined) == null)) {
+            // 排队的这一会儿整理换了候选：整句换了读音的按新位置选，没有了的照字上屏。
+            if (refined != null && expandedCandidate == null) {
+                snapshot.aimedIndexIn(displayed, index)?.let { return selectCandidateAsync(it, snapshot = displayed, fromTap = true) }
+                if (commitReplacedSentence(snapshot, index)) return
+            }
             // 只记发生次数，用来统计点击因候选已变化而作废的频率；不记候选内容。
             FileLogger.w("InputLatency", "candidate tap dropped: source changed")
             return
@@ -4028,8 +4033,12 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             FileLogger.w("InputLatency", "candidate tap dropped: revision changed")
             return
         }
-        val relocated = if (refined != null)
-            refinedTapIndex(snapshot, index, expandedCandidate != null, refined) ?: return else null
+        val relocated = if (refined != null) refinedTapIndex(snapshot, index, expandedCandidate != null, refined) ?: run {
+            // 引擎里已经整理好、候选栏还没换：点的整句没有了，同样照字上屏，不让人觉得点了没反应。
+            if (expandedCandidate != null || !commitReplacedSentence(snapshot, index))
+                FileLogger.w("InputLatency", "candidate tap dropped: word gone after refinement")
+            return
+        } else null
         // 展开页点选（expandedCandidate 非空）：取词/注释以展开页显示的同一份
         // 全量列表为准（所见即所得）。index 是全量索引，不得用于索引引擎当前页的
         // candidates/candidateComments——部分选拼音（SELECTION 态）或候选超页时
@@ -4538,21 +4547,33 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         forgetUndo.dismiss()
         if (usesDirectFieldInput) return
         service.composeViewRef?.let { service.feedbackManager.performKeyPressEffect(view = it) }
+        // 按着 Shift 点是要英文，英文跟着那个词一起没了，不拿中文顶替。
+        val wantsEnglish = com.kingzcheung.xime.gloss.CandidateGlossary.swapHeld(
+            service.keyboardViewModel.shiftMode.value == com.kingzcheung.xime.viewmodel.ShiftMode.HELD) && chineseKeyboardActive()
         postRimeJob("select") {
             val current = service.candidateState.value
-            aim.state.aimedIndexIn(current, aim.index)?.let {
-                return@postRimeJob selectCandidateAsync(it, snapshot = current, fromTap = true)
-            }
-            val sentence = aim.state.wholeSentenceAt(aim.index)?.takeIf { aim.state.sameKeysAs(current) && current.isComposing }
-            if (sentence == null) {
+            val moved = aim.state.aimedIndexIn(current, aim.index)
+            if (moved != null) selectCandidateAsync(moved, snapshot = current, fromTap = true)
+            else if (wantsEnglish || !commitReplacedSentence(aim.state, aim.index)) {
                 // 只记发生过，不记候选内容。
                 FileLogger.w("InputLatency", "candidate tap dropped: aimed word replaced")
-                return@postRimeJob
             }
-            // 九键先选好的前半句只记在 t9PartialSegments 里，还没进输入框，和选候选上屏时一样接在前面。
-            val t9 = isT9Schema(service.uiState.value.currentSchemaId)
-            commitPreparedText(if (t9) service.t9PartialSegments.joinToString("") { it.text } + sentence else sentence, t9)
         }
+    }
+
+    /**
+     * 点的是 [state] 里第 [index] 个，停顿整理以后候选里没有它了：它是把拼音用完的整句，就照字上屏，返回 true。
+     * 只认整理换掉的；后来又按了键的不管。
+     */
+    private suspend fun commitReplacedSentence(state: CandidateState, index: Int): Boolean {
+        val sentence = state.sentenceToCommit(index) ?: return false
+        if (hasPendingCandidateCommit || service.rimeEngine.settleForCommit().isNullOrEmpty() ||
+            service.rimeEngine.refinedRevision(state.engineRevision) == null) return false
+        // 先选好的前半句还没进输入框，和选候选上屏时一样接在前面：九键记在 t9PartialSegments 里，别的只在回显里。
+        val t9 = isT9Schema(service.uiState.value.currentSchemaId)
+        val front = if (t9) service.t9PartialSegments.joinToString("") { it.text } else state.chosenFront
+        commitPreparedText(front + sentence, t9)
+        return true
     }
 
     /** 中文键盘且不在临时英文状态。物理键盘下 isChineseMode 依赖屏幕键盘上报，改看输入方案的语言。 */

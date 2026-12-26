@@ -3167,11 +3167,15 @@ private fun ScrollableCandidateRow(
     val itemDividerColor = candidateDividerColor(visuals.textColor)
     // 新编码或键盘焦点换了一屏：直接从那一屏开始，不带上一次滑到的位置。
     val listState = remember(scrollKey, start) { androidx.compose.foundation.lazy.LazyListState(start) }
+    val rightToLeft = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     // 量位置只读现成的排版结果，不在组合里登记（登记了每键要多重组一遍，见下面 readablePrefix）。
     tapAim?.showing(all, android.os.SystemClock.uptimeMillis()) {
         androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
-            listState.layoutInfo.visibleItemsInfo.map {
-                CandidateTapAim.Place(it.index, it.offset.toFloat(), (it.offset + it.size).toFloat())
+            val info = listState.layoutInfo
+            info.visibleItemsInfo.map {
+                // 系统语言从右往左时，列表的位置从右边算起。
+                val start = if (rightToLeft) info.viewportSize.width - it.offset - it.size else it.offset
+                CandidateTapAim.Place(it.index, start.toFloat(), (start + it.size).toFloat())
             }
         }
     }

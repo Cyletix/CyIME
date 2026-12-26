@@ -39,12 +39,13 @@ class CandidateSwapUnderFingerTest {
         KeyboardThemes.initFromConfig(ApplicationProvider.getApplicationContext())
         var words by mutableStateOf(shown)
         val touched = ArrayList<BarWord?>()
+        val before = ArrayList<BarWord?>()
         val selected = ArrayList<Int>()
         rule.setContent {
             FixedCandidateStrip(words, comments = emptyList(),
                 visuals = CandidateBarVisuals(Color.White, Color.Black, Color.Gray),
                 callbacks = CandidateBarCallbacks(onCandidateSelect = { selected += it },
-                    onCandidateTouch = { current, _ -> touched += current }),
+                    onCandidateTouch = { current, earlier -> touched += current; before += earlier }),
                 fontSize = 19.sp, modifier = Modifier.width(600.dp).height(44.dp),
                 scrollable = scrollable, itemPadding = 10.dp, scrollKey = "bache" to words.first())
         }
@@ -59,9 +60,17 @@ class CandidateSwapUnderFingerTest {
             rule.waitForIdle()
             strip.performTouchInput { up() }
             rule.runOnIdle {
-                assertEquals("按下时画着的词", listOf<BarWord?>(BarWord(index, shown[index])), touched)
+                assertEquals("按下时画着的词", listOf<BarWord?>(BarWord(index, shown[index], shown)), touched)
                 assertEquals("抬手这一下还在（scrollable=$scrollable，第 $index 个）", 1, selected.size)
             }
+            // 看清了旧的一版，刚换上新的就按下：同一个地方在旧的一版自己的排版里是哪个词。
+            rule.runOnIdle { words = shown }
+            rule.waitForIdle()
+            android.os.SystemClock.sleep(300)
+            rule.runOnIdle { words = refined; before.clear() }
+            rule.waitForIdle()
+            strip.performTouchInput { down(at); up() }
+            rule.runOnIdle { assertEquals("前一版那个地方的词", listOf<BarWord?>(BarWord(index, shown[index], shown)), before) }
         }
     }
 
