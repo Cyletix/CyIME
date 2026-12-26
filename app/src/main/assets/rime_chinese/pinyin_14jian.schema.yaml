@@ -331,8 +331,10 @@ t9:
   # 挑。以前首字母的键凑巧读得成拼全的音节（QA 是 wa，也是 其实 的 q s），首字母的读法就整个剪掉。每个打首字母的词扣
   # shorthand_word、最后一个字只打声母扣 shorthand_tail（ln 分），那几个键也读得成拼全的音节时再扣 shorthand_rival。
   # shorthand_word 不写 = 不拼。数字见 DEVELOPMENT.md「一句里夹着简拼」。
+  # shorthand_tail 4 → 2（2026-12-26）：最后一个字只打了头一个键，多半是还没打完，不是简拼。以前扣着 4，打到这里停一下，后面几个键
+  # 就硬读成拼全的字（请帮我找个评分 + s 成了 找个平的吧），前面已经对的字跟着变。再低（0），打完整句的「适合您」会变成「适合你吧」。
   shorthand_word: 4
-  shorthand_tail: 4
+  shorthand_tail: 2
   shorthand_rival: 4
   # 2026-12-22 单打一个词时按前文重挑首选（同九键，见 t9_pinyin.schema.yaml）。公开对话 3000 个词：首选对 87.8% → 93.9%。
   word_choice_weight: 0.75
