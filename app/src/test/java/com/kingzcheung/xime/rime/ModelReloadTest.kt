@@ -39,7 +39,7 @@ class ModelReloadTest {
     @Test fun someoneElseAppliedItMeanwhile() {
         var asked = 0
         assertFalse(run({ asked++ < 2 }) { false })
-        assertEquals(1, pauses.size)
+        assertEquals(2, pauses.size)
     }
 
     @Test fun anEngineThatNeverComesBackIsLeftAlone() {
