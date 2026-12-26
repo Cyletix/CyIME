@@ -116,13 +116,15 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     }
 
     private fun freshSnapshot(ic: InputConnection): ExtractedText? =
-        runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()?.takeIf {
+        if (TerminalEditor.remoteScreen && ic is TrackedInputConnection) null
+        else runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()?.takeIf {
             val length = it.text?.length ?: return@takeIf false
             it.startOffset >= 0 && it.selectionStart in 0..length && it.selectionEnd in 0..length
         } ?: if (emptyShell(ic)) null else surroundingSnapshot(ic)
 
     /** 投屏、远程桌面的空壳连接：读到的空串不说明任何事，光标只能靠方向键让对面去移（#732）。 */
-    private fun emptyShell(ic: InputConnection): Boolean = (ic as? TrackedInputConnection)?.emptyShell() == true
+    private fun emptyShell(ic: InputConnection): Boolean =
+        ic is TrackedInputConnection && (TerminalEditor.remoteScreen || ic.emptyShell())
 
     private fun dragSnapshot(ic: InputConnection): ExtractedText? {
         val now = clock()
