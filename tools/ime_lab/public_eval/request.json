@@ -1,89 +1,36 @@
 {
  "half": "final",
- "shards": 13,
- "list": 13,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy,double_pinyin_flypy_14jian",
- "touch": [
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "drop",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "drop",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "extra",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "extra",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "clean",
-   "every": 4
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "clean",
-   "every": 4
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "slip",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy_14jian",
-   "mode": "slip",
-   "every": 12
-  },
-  {
-   "schema": "t9_pinyin",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "pinyin_14jian",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "swap",
-   "every": 12
-  }
- ],
+ "every": 4,
+ "shards": 2,
+ "list": 8,
+ "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "runs": [
   {
-   "tag": "base",
-   "ref": "d15250c285fb560af0250795286f52221a99be39",
+   "tag": "whole",
+   "ref": "e6be8ba92af0ba83424eefff380b4e9aafa7c31a",
    "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
+    "t9_second.onnx": "t9_second-v2-orth35.onnx"
+   },
+   "env": {
+    "CYIME_SECOND_HALF": "0"
    }
   },
   {
-   "tag": "on",
-   "ref": "HEAD",
+   "tag": "half",
+   "ref": "e6be8ba92af0ba83424eefff380b4e9aafa7c31a",
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx",
+    "t9_second.onnx": "t9_second-v2-orth35.onnx"
+   }
+  },
+  {
+   "tag": "none",
+   "ref": "e6be8ba92af0ba83424eefff380b4e9aafa7c31a",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   }
- ]
+ ],
+ "cases": "dialog-cases.tsv"
 }
