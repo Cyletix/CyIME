@@ -789,15 +789,15 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
   }
 }
 
-bool T9ScoreContinuations(const std::string& left_context, const std::vector<std::string>& texts, double limit_ms,
-                          std::vector<double>* scores) {
+unsigned T9KeysQueued() {
+  return keys_waiting.load(std::memory_order_relaxed) + commits_waiting.load(std::memory_order_relaxed);
+}
+
+bool T9ScoreContinuations(const std::string& left_context, const std::vector<std::string>& texts, unsigned keys,
+                          double limit_ms, std::vector<double>* scores) {
   if (texts.empty() || !scores) return false;
   const auto began = Clock::now();
-  const auto queued = [] {
-    return keys_waiting.load(std::memory_order_relaxed) + commits_waiting.load(std::memory_order_relaxed);
-  };
-  const unsigned before = queued();
-  const auto stop = [&] { return queued() != before || (limit_ms > 0 && MsSince(began) > limit_ms); };
+  const auto stop = [&] { return T9KeysQueued() != keys || (limit_ms > 0 && MsSince(began) > limit_ms); };
   try {
     auto& holder = SharedScorer();
     // Right after a commit the background may still be reading sentences of the keys before it: waited for, as long as

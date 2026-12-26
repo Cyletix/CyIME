@@ -1145,9 +1145,13 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
     from = lay();
   }
   last_read_ = tree_->nodes.size() - from;
-  // Stopped: the new characters are noted but not read (or half), so all of it goes, as after a throw.
+  // Stopped: the new characters are noted but not read (or half), so they go; what was read before stays.
   if (!Read(from, stop) || (stop && stop())) {
-    Forget();
+    Tree& t = *tree_;
+    for (auto at = t.after.begin(); at != t.after.end();) at = static_cast<size_t>(at->second) >= from ? t.after.erase(at) : std::next(at);
+    t.nodes.resize(from);
+    t.seen.resize(from * layers_.size() * 2 * width_);
+    t.end.resize(from * width_);
     return result;
   }
   std::vector<int32_t> open;

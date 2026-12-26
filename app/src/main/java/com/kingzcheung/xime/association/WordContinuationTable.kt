@@ -63,15 +63,17 @@ class WordContinuationTable private constructor(
         }
     }
 
-    /** 表里每个两个字以上的词（上文和接续，同一个词会报很多次）：头两个字和词长。 */
-    internal fun forEachWord(visit: (first: Char, second: Char, length: Int) -> Unit) {
+    /** 表里每个两个字以上的词（上文和接续，同一个词会报很多次）：头三个字（两个字的词第三个是 0）和词长。 */
+    internal fun forEachWord(visit: (first: Char, second: Char, third: Char, length: Int) -> Unit) {
         for (row in 0 until contextCount) {
             val start = contextStart[row]
-            visit(contextText[start], contextText[start + 1], contextStart[row + 1] - start)
+            val length = contextStart[row + 1] - start
+            visit(contextText[start], contextText[start + 1], if (length > 2) contextText[start + 2] else Char(0), length)
         }
         for (index in 0 until textStart.size - 1) {
             val start = textStart[index]
-            if (textStart[index + 1] - start >= 2) visit(text[start], text[start + 1], textStart[index + 1] - start)
+            val length = textStart[index + 1] - start
+            if (length >= 2) visit(text[start], text[start + 1], if (length > 2) text[start + 2] else Char(0), length)
         }
     }
 

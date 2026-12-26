@@ -130,11 +130,13 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
         val phrases = userNgramCache.phraseCandidates(context)
         val phraseConfidence = minOf(1f, phrases.observations / USER_CONFIDENCE_EVENTS)
         val (tables, matched) = publicCandidates(context, afterWholeWord, phraseConfidence)
-        val ranked = if (scorer == null) null else sentence?.rank(context, tables, BASE_WEIGHT, scorer)
+        val ranked = if (scorer == null) null else sentence?.rank(context, tables, BASE_WEIGHT, scorer, afterWholeWord)
         val today = withPersonal(context, tables.toMutableMap(), matched, phrases, phraseConfidence)
         if (ranked == null) return today
         val order = withPersonal(context, ranked.toMutableMap(), matched, phrases, phraseConfidence)
-        return keepLearned(tables.entries.sortedByDescending { it.value }.map { it.key }, today, order)
+        // 忘掉的词不算名次，不然排在它后面的都像是学习提前过的。
+        val byTables = tables.entries.filterNot { blockList.isBlocked(context, it.key) }.sortedByDescending { it.value }.map { it.key }
+        return keepLearned(byTables, today, order)
     }
 
     /**
@@ -152,8 +154,9 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
             if (now < 0) order.add(minOf(place, order.size), candidate)
             else if (now > place) order.add(place, order.removeAt(now))
         }
-        val top = order.maxOfOrNull { it.score } ?: return order
-        val scale = if (top > 0f) (today.firstOrNull()?.score ?: 0f) / top else 0f
+        // 学过的句末标点后面会去掉（usableCandidates），两边都不算它。
+        val top = AssociationManager.usableCandidates(order).maxOfOrNull { it.score } ?: return order
+        val scale = if (top > 0f) (AssociationManager.usableCandidates(today).maxOfOrNull { it.score } ?: 0f) / top else 0f
         return order.map { AssociationCandidate(it.text, it.score * scale) }
     }
 

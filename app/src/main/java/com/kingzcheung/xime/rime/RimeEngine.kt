@@ -2821,7 +2821,8 @@ class RimeEngine {
     private external fun nativeListWaiting()
     private external fun nativeRefinementGaveWay(): Boolean
     private external fun nativeRestSecondModel()
-    private external fun nativeScoreContinuations(left: String, texts: String, limitMs: Int): FloatArray?
+    private external fun nativeKeysQueued(): Int
+    private external fun nativeScoreContinuations(left: String, texts: String, keys: Int, limitMs: Int): FloatArray?
     private external fun nativeSetRefinementAwaited(awaited: Boolean)
 
     /**
@@ -2835,12 +2836,16 @@ class RimeEngine {
 
     /**
      * 上屏后的联想：整句模型看着 [left]（光标前的字）往下接，[texts] 里每个词的 ln P。不加锁，不在主线程调用。
-     * 只用已经在内存里的模型，不为联想去读。没有模型、来了按键、超过 [limitMs] 毫秒时为 null；模型不认识的字是 NaN。
+     * 只用已经在内存里的模型，不为联想去读。没有模型、[keys]（[keysQueued]，这次联想开始时取的）以后又来了键、
+     * 超过 [limitMs] 毫秒时为 null；模型不认识的字是 NaN。
      */
     @androidx.annotation.WorkerThread
-    internal fun scoreContinuations(left: String, texts: List<String>, limitMs: Int): FloatArray? =
+    internal fun scoreContinuations(left: String, texts: List<String>, keys: Int, limitMs: Int): FloatArray? =
         if (!isInitialized || texts.isEmpty()) null
-        else nativeScoreContinuations(left, texts.joinToString("\n"), limitMs)?.takeIf { it.size == texts.size }
+        else nativeScoreContinuations(left, texts.joinToString("\n"), keys, limitMs)?.takeIf { it.size == texts.size }
+
+    /** 到现在排进过几个键。不加锁，任何线程。 */
+    internal fun keysQueued(): Int = if (isInitialized) nativeKeysQueued() else 0
 
     /**
      * 系统缺内存：放掉停顿时帮着挑整句的第二个模型（t9_second.onnx，约 60 MB），三分钟后停下来打字再读回，

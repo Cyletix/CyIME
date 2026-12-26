@@ -3,30 +3,47 @@ package com.kingzcheung.xime.association
 import kotlin.math.exp
 import kotlin.math.ln
 
-/** 整句模型看着上文，给每个词「接在后面」的 ln P；没有模型、来不及时为 null，模型不认识的字为 NaN。 */
+/** 整句模型看着上文，给每个词「接在后面」的 ln P。一次联想从 [begin] 开始，问几次都算同一次。 */
 fun interface ContinuationScorer {
-    fun score(context: String, texts: List<String>): FloatArray?
+    fun begin(): Asking
+
+    /** 没有模型、来不及时为 null；模型不认识的字为 NaN。 */
+    fun interface Asking {
+        fun score(context: String, texts: List<String>): FloatArray?
+    }
 }
 
 /**
- * 给 [ask]（RimeEngine.scoreContinuations，第三个参数是最多几毫秒）限时：联想是上屏后马上要看的，等不得。
- * 手机慢，连着 [GIVE_UP_AFTER] 次都等到了头，就歇 [REST_MS] 不再问，联想照表上的顺序马上出。
- * 没到时间就没答上来的（模型不在内存里、又按了键）不算慢。
+ * 给 [ask]（RimeEngine.scoreContinuations，后两个参数是开始时的按键数和最多几毫秒）限时：联想是上屏后马上要看的，等不得。
+ * 一次联想问几次合起来不超过 [LIMIT_MS]，中间来了键就算了。手机慢，连着 [GIVE_UP_AFTER] 次都等到了头，就歇 [REST_MS]
+ * 不再问，联想照表上的顺序马上出。没到时间就没答上来的（模型不在内存里、又按了键）不算慢。
  */
 internal class TimedContinuations(
     private val now: () -> Long = { System.nanoTime() / 1_000_000L },
-    private val ask: (String, List<String>, Int) -> FloatArray?,
+    private val keys: () -> Int = { 0 },
+    private val ask: (String, List<String>, Int, Int) -> FloatArray?,
 ) : ContinuationScorer {
     private var slow = 0
     private var restsUntil = Long.MIN_VALUE
 
-    @Synchronized override fun score(context: String, texts: List<String>): FloatArray? {
-        val began = now()
-        if (began < restsUntil) return null
-        val scores = ask(context, texts, LIMIT_MS)
-        if (scores != null) slow = 0
-        else if (now() - began >= LIMIT_MS && ++slow >= GIVE_UP_AFTER) { slow = 0; restsUntil = now() + REST_MS }
-        return scores
+    @Synchronized private fun ended(late: Boolean) {
+        if (!late) slow = 0
+        else if (++slow >= GIVE_UP_AFTER) { slow = 0; restsUntil = now() + REST_MS }
+    }
+
+    @Synchronized private fun rests() = now() < restsUntil
+
+    override fun begin(): ContinuationScorer.Asking {
+        if (rests()) return ContinuationScorer.Asking { _, _ -> null }
+        val until = now() + LIMIT_MS
+        val before = keys()
+        return ContinuationScorer.Asking { context, texts ->
+            val left = until - now()
+            val scores = if (left <= 0) null else ask(context, texts, before, left.toInt())
+            // 头一问答上来了还不能算快：慢在后一问。问的单字比词多，后一问是词。
+            if (scores == null) ended(late = now() >= until) else if (texts.any { it.length > 1 }) ended(late = false)
+            scores
+        }
     }
 
     companion object {
@@ -49,13 +66,18 @@ internal class SentenceContinuations private constructor(
     private val singles: List<String>,
     /** 两个字的词，头一个字在高 16 位，升序。 */
     private val pairs: IntArray,
+    /** 三个字以上的词的头三个字，各占 16 位，升序。 */
+    private val triples: LongArray,
 ) {
     /**
      * [table]：联想表给的候选和分数（P 乘 [weight]）。返回按整句排过的候选和分数，同一把尺子；模型没答上来时为 null。
+     * [afterWholeWord]：上屏的是两个字以上的一段，最后一个字已经是词尾（BaseAssociationModel.predict）。模型不知道词到哪为止，
+     * 它自己接的里头，把上文最后的词补长的不要（「你在吃饭莫」后不出 名、非）；联想表因此特意不给的，也不给。
      */
-    fun rank(context: String, table: Map<String, Float>, weight: Float, scorer: ContinuationScorer): Map<String, Float>? {
-        if (context.lastOrNull()?.let(::isHan) != true) return null
-        val alone = scorer.score(context, singles) ?: return null
+    fun rank(context: String, table: Map<String, Float>, weight: Float, scorer: ContinuationScorer, afterWholeWord: Boolean = false): Map<String, Float>? {
+        if (context.lastOrNull()?.let(::isHan) != true || (afterWholeWord && table.isEmpty())) return null
+        val asking = scorer.begin()
+        val alone = asking.score(context, singles) ?: return null
         val model = LinkedHashMap<String, Double>()
         val leading = alone.indices.filter { !alone[it].isNaN() }.sortedByDescending { alone[it] }.take(FIRSTS)
         val asked = ArrayList<String>()
@@ -64,7 +86,7 @@ internal class SentenceContinuations private constructor(
         for (index in leading) words += wordsFrom(singles[index][0])
         words.forEach(asked::addAll)
         // 一个词都没有要问的（不会有，除非词表没读到）：单字照样排。
-        val scores = if (asked.isEmpty()) FloatArray(0) else scorer.score(context, asked) ?: return null
+        val scores = if (asked.isEmpty()) FloatArray(0) else asking.score(context, asked) ?: return null
         val known = HashMap<String, Float>(asked.size * 2)
         asked.forEachIndexed { index, word -> known[word] = scores[index] }
         val singleScores = HashMap<String, Float>(singles.size * 2)
@@ -74,8 +96,9 @@ internal class SentenceContinuations private constructor(
             val first = singles[index]
             // 单字的 P 里含着它开头的词（地 里有 地址、地方）：扣掉，剩下的才是它自己。
             val begins = words[at].sumOf { word -> known.getValue(word).let { if (it.isNaN()) 0.0 else exp((it - alone[index]).toDouble()) } }
-            model[first] = alone[index] + ln((1 - begins).coerceAtLeast(MIN_LEFT))
-            words[at].filter { !known.getValue(it).isNaN() }.sortedByDescending { known.getValue(it) }.take(WORDS_PER_FIRST)
+            if (first in table || !(afterWholeWord && lengthens(context, first)))
+                model[first] = alone[index] + ln((1 - begins).coerceAtLeast(MIN_LEFT))
+            words[at].filter { !known.getValue(it).isNaN() && (it in table || !(afterWholeWord && lengthens(context, it))) }.sortedByDescending { known.getValue(it) }.take(WORDS_PER_FIRST)
                 .forEach { word -> model.putIfAbsent(word, known.getValue(word).toDouble()) }
         }
         // 模型不认识的字：照联想表的分数，不升也不降。
@@ -86,6 +109,14 @@ internal class SentenceContinuations private constructor(
         val scale = model.values.sumOf(::exp).coerceAtMost(1.0) / mixed.values.sum()
         if (!scale.isFinite()) return null
         return mixed.entries.sortedByDescending { it.value }.take(MOST).associateTo(LinkedHashMap()) { it.key to (weight * it.value * scale).toFloat() }
+    }
+
+    /** 上文最后一两个字接上 [word] 是不是一个词，或者长词的头三个字（学 + 生、莫名 + 其）。两个字的 [word] 只看前一个字接上它。 */
+    private fun lengthens(context: String, word: String): Boolean {
+        val last = context[context.length - 1]
+        if (word.length > 1) return triples.binarySearch(triple(last, word[0], word[1])) >= 0
+        if (pairs.binarySearch((last.code shl 16) or word[0].code) >= 0) return true
+        return context.length > 1 && triples.binarySearch(triple(context[context.length - 2], last, word[0])) >= 0
     }
 
     /** 词表里 [first] 开头的两个字的词。 */
@@ -115,9 +146,15 @@ internal class SentenceContinuations private constructor(
             base?.forEachSingleCharacter { if (isHan(it)) single.set(it.code) }
             var packed = IntArray(1 shl 16)
             var count = 0
-            words?.forEachWord { first, second, length ->
+            var triples = LongArray(1 shl 14)
+            var long = 0
+            words?.forEachWord { first, second, third, length ->
                 if (!isHan(first) || !isHan(second)) return@forEachWord
                 single.set(first.code)
+                if (length > 2) {
+                    if (long == triples.size) triples = triples.copyOf(long * 2)
+                    triples[long++] = triple(first, second, third)
+                }
                 if (length == 2) {
                     if (count == packed.size) {
                         // 同一个词报很多次：先去重再看要不要加大。
@@ -132,8 +169,13 @@ internal class SentenceContinuations private constructor(
             val singles = ArrayList<String>(single.cardinality())
             var next = single.nextSetBit(0)
             while (next >= 0) { singles += next.toChar().toString(); next = single.nextSetBit(next + 1) }
-            return SentenceContinuations(singles, packed.copyOf(count))
+            triples.sort(0, long)
+            var kept = 0
+            for (index in 0 until long) if (index == 0 || triples[index] != triples[index - 1]) triples[kept++] = triples[index]
+            return SentenceContinuations(singles, packed.copyOf(count), triples.copyOf(kept))
         }
+
+        private fun triple(a: Char, b: Char, c: Char): Long = (a.code.toLong() shl 32) or (b.code.toLong() shl 16) or c.code.toLong()
 
         /** 升序去重，返回剩几个。头一个字在 U+8000 以后的是负数，排在前面；查的时候也按有符号的比，对得上。 */
         private fun sortedDistinct(values: IntArray, count: Int): Int {

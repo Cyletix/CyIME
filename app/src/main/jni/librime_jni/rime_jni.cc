@@ -4308,10 +4308,16 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeListWaiting(JNIEnv*, jobject) {
     rime::T9ListWaiting();
 }
 
-// 上屏后的联想：整句模型看着 left 往下接，给每个词打分（ln P）。不拿引擎锁。texts 用换行分隔；模型不在内存里、来了按键、
+// 排进过几个键（任何线程，不拿引擎锁）：上屏后的联想开始时记下，中间变了就不再往下算。
+JNIEXPORT jint JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeKeysQueued(JNIEnv*, jobject) {
+    return static_cast<jint>(rime::T9KeysQueued());
+}
+
+// 上屏后的联想：整句模型看着 left 往下接，给每个词打分（ln P）。不拿引擎锁。texts 用换行分隔；模型不在内存里、keys 以后又来了键、
 // 超过 limitMs 时返回 null，照联想表的顺序。
 JNIEXPORT jfloatArray JNICALL
-Java_com_kingzcheung_xime_rime_RimeEngine_nativeScoreContinuations(JNIEnv* env, jobject, jstring left, jstring texts, jint limit_ms) {
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeScoreContinuations(JNIEnv* env, jobject, jstring left, jstring texts, jint keys, jint limit_ms) {
     if (!left || !texts) return nullptr;
     const std::string joined = CandidateUtf8(env, texts);
     std::vector<std::string> words;
@@ -4321,7 +4327,7 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeScoreContinuations(JNIEnv* env, 
         from = to + 1;
     }
     std::vector<double> scores;
-    if (!rime::T9ScoreContinuations(CandidateUtf8(env, left), words, limit_ms, &scores)) return nullptr;
+    if (!rime::T9ScoreContinuations(CandidateUtf8(env, left), words, static_cast<unsigned>(keys), limit_ms, &scores)) return nullptr;
     const std::vector<jfloat> values(scores.begin(), scores.end());
     jfloatArray result = env->NewFloatArray(static_cast<jsize>(values.size()));
     if (result) env->SetFloatArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());

@@ -1205,7 +1205,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         onPredictionResult = ::applyPredictionResult,
         completionLanguage = { uiState.value.let { if (it.isAsciiMode) com.kingzcheung.xime.settings.InputLanguage.ENGLISH else it.inputProfile.language } },
         traditionalBridge = { if (traditionalChineseOutput()) traditionalScriptBridge else null },
-        sentenceScorer = com.kingzcheung.xime.association.TimedContinuations { left, texts, limit -> rimeEngine.scoreContinuations(left, texts, limit) },
+        sentenceScorer = com.kingzcheung.xime.association.TimedContinuations(keys = rimeEngine::keysQueued, ask = rimeEngine::scoreContinuations),
     )
     internal fun applyPredictionResult(candidates: List<String>) {
         // LatestPrediction 已按请求代际排除新按键/换框后的旧结果。上屏与清组词 UI 分两次交给 Main，
