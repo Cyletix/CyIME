@@ -2079,15 +2079,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 设置里装上、换档或删掉词组模型：不用重新启动输入法，下一个键就按新模型（2026-11-27，以前提示重启后生效）。
         serviceScope.launch {
             com.kingzcheung.xime.model.ModelManager.installedRevision.drop(1).collect {
-                withContext(Dispatchers.IO) {
-                    val applied = com.kingzcheung.xime.rime.applyChangedModel(rimeEngine::t9ModelChanged, rimeEngine::isTyping,
-                        rimeEngine::reloadT9ModelIfChanged)
-                    if (applied) {
-                        FileLogger.w(TAG, "sentence model changed, session reopened")
-                        // 重开的会话不带繁体输出、中／西文这些开关。键盘还在准备的，准备完会自己写回。
-                        if (inputReadiness.ticket() != null) sessionController.restorePersistedSchemaOptions()
-                    }
-                }
+                withContext(Dispatchers.IO) { rimeEngine.reloadT9ModelIfChanged() }
             }
         }
         initRimeEngine()
@@ -2190,9 +2182,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
                 if (!quiet) notifyDeploymentStatus(true, "正在准备词库，首次使用需要稍候...")
                 RimeConfigHelper.prepareAutomatically(this@XimeInputMethodService) { notifyDeploymentStatus(true, it) }
-                // 键盘还没弹出过时下好的整句模型（新装的多半这样：在设置里走完推荐配置，才第一次切到 CyIME）：上面那个收不到，
-                // 引擎一直当没有，直到进程重启（2026-12-27）。换上以后会话是新的，下面照常切方案、写回开关。
-                if (rimeEngine.reloadT9ModelIfChanged()) FileLogger.w(TAG, "initRimeEngine: sentence model arrived before the keyboard")
                 check(rimeEngine.ensureSession(180_000L)) { "输入会话未就绪" }
 
                 withContext(Dispatchers.Main) {
