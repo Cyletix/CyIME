@@ -37,6 +37,16 @@ namespace cyime {
 constexpr double kPronounPull = 3.0;
 constexpr double kPronounHalfMinutes = 10.0;  // the talk may have moved on: half as much after this long
 
+// Nothing typed here yet to follow (a new app, the first one of the talk): the models find 他 and 她 about as likely
+// wherever they stand, so a sentence the engine made with 她 where it also made the same with 他 came first one time in
+// three or so whoever was meant. Of two such the one with 她 loses kPronounDefault: 他 is written about far more often,
+// and once 她 is typed or chosen the pull above takes over. 2026-12-26, offline on the sentences the pause chose among
+// (Sentence Eval 51856172227, CPED `tune` half, 9103 sentences), first choice right, changed for the better / worse:
+// at 0.75 nine keys +83 / -16, 14 keys +70 / -13, 26 keys (sentence weight 4, so twice as much) +85 / -22. CrossWOZ
+// and formal sentences, where 她 is rare: +18 / -1 and +4 / -3 or so. 它 is not touched: CrossWOZ writes it of
+// hotels by the hundred, the films of CPED hardly ever.
+constexpr double kPronounDefault = 0.75;
+
 // Minutes on a clock that goes on while the device sleeps.
 inline double PronounMinutes() {
 #if defined(CLOCK_BOOTTIME)
@@ -122,13 +132,20 @@ inline std::string FollowPronoun(const std::string& before, const std::string& t
 }
 
 // Lowers the scores of the sentences, typed after `before`, that turn to another one. A score that is not finite stays as it is.
+// With nothing to follow, the sentences with 她 that the engine also made with 他 lose kPronounDefault.
 inline void WeighPronouns(const std::string& before, const PronounTyped& last, const PronounTyped& many, double now,
                           const std::vector<std::string>& texts, std::vector<double>* scores) {
   if (!scores || scores->size() != texts.size()) return;
   for (size_t i = 0; i < texts.size(); ++i) {
     double pull = 0;
     const std::string follows = FollowPronoun(before, texts[i], last, many, now, &pull);
-    if (!follows.empty() && PronounIn(texts[i], true) != follows) (*scores)[i] -= pull;
+    if (!follows.empty()) {
+      if (PronounIn(texts[i], true) != follows) (*scores)[i] -= pull;
+    } else if (PronounIn(texts[i], true) == "她") {
+      const std::string with_he = PronounAsIn(texts[i], "他");
+      for (const auto& other : texts)
+        if (other == with_he) { (*scores)[i] -= kPronounDefault; break; }
+    }
   }
 }
 
