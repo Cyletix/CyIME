@@ -39,7 +39,7 @@ echo 'apply(from = "build-logic/tasks-chinese.gradle.kts")' > "$chinese/build.gr
 mkdir -p "$work/models"
 # 重排模型要带词表 t9_rerank.vocab，缺了它引擎读不了重排模型，整句只靠词组模型（12-22 以前在云端量的数都是这样）。
 for file in t9_ngram-model-v10d-p1e-08.c3.lm t9_rerank-dr5-pro.onnx t9_rerank-v1.vocab; do
-  [ -s "$work/models/$file" ] || curl -fsSL -o "$work/models/$file" "https://github.com/Cyletix/CyIME/releases/download/models/$file"
+  [ -s "$work/models/$file" ] || curl -fsSL --retry 5 -o "$work/models/$file" "https://github.com/Cyletix/CyIME/releases/download/models/$file"
 done
 
 # 用户目录（像 App 首次启动那样摆放）、回放程序，然后部署一次。
