@@ -18,7 +18,7 @@ index 5242f6d..4a67da8 100644
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
 diff --git a/src/rime/algo/syllabifier.cc b/src/rime/algo/syllabifier.cc
-index a575178..1a37644 100644
+index a575178..4aa052a 100644
 --- a/src/rime/algo/syllabifier.cc
 +++ b/src/rime/algo/syllabifier.cc
 @@ -6,6 +6,7 @@
@@ -197,10 +197,10 @@ index a575178..1a37644 100644
            if (props.type == kNormalSpelling && !props.is_correction) {
              matches.push_back({m.first, m.second.length});
 +            if (m.second.distance > 0) correction_costs[m.first] = m.second.cost;
-             break;
-           }
-         }
-       }
++            break;
++          }
++        }
++      }
 +      if (!corrections.edits.empty()) {
 +        set<std::pair<SyllableId, size_t>> read;
 +        for (const auto& m : matches) read.insert({m.value, m.length});
@@ -213,10 +213,10 @@ index a575178..1a37644 100644
 +            if (props.type != kNormalSpelling || props.is_correction) continue;
 +            matches.push_back({edit.syllable, edit.length});
 +            edit_costs[{edit.syllable, edit.length}] = edit.cost;
-+            break;
-+          }
-+        }
-+      }
+             break;
+           }
+         }
+       }
 +      // CyIME: the final g left off (yianzhuan for 已安装, xiwan for 希望: 600 of the 1500 most common words end
 +      // in ng). Where the letters up to the end of the input spell a syllable in -n and one more g spells another,
 +      // that syllable is a correction over the same letters, weighed like any correction. Only at the end of the
@@ -489,22 +489,41 @@ index a575178..1a37644 100644
  
    if (enable_completion_ && farthest < input.length()) {
      DLOG(INFO) << "completion enabled";
-@@ -298,6 +658,27 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -298,6 +658,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      }
    }
  
-+  // CyIME: a mixed word's syllable typed whole is typed in full, so it costs nothing, unlike an initial (b for 不).
-+  graph->cyime_mixed_starts.clear();
-+  for (auto& from : graph->edges)
-+    for (auto& to : from.second) {
-+      if (!IsWholeMixedSpan(input, from.first, to.first)) continue;
-+      for (auto& s : to.second)
-+        if (s.second.type == kAbbreviation && !s.second.is_correction) {
-+          s.second.credibility = 0;
-+          s.second.cyime_whole_mixed = true;
-+          graph->cyime_mixed_starts.insert(from.first);
++  MarkWholeMixed(input, graph);
++
++  // CyIME: 今儿 typed jinr (build: cyime_erhua) ends in a letter that is also the initial of 日 人 让. Where the letters
++  // read in full through it, that initial counts for less, as a slip does (进入 led 今儿 in nijinrbuqu, 事让 事儿 at the
++  // end of a sentence); it stays, because the letters do not say whether there is such a word (shurfa 输入法,
++  // shengrkuaile 生日快乐). Typed alone nothing changes: the next syllable may be only begun (jinr of jinru).
++  if (!graph->cyime_mixed_starts.empty() && input[0] >= 'a') {
++    constexpr double kCost = 3.0;
++    set<size_t> reached{0};
++    set<size_t> erhua_ends;
++    for (const auto& from : graph->edges) {
++      if (!reached.count(from.first)) continue;
++      for (const auto& to : from.second)
++        for (const auto& s : to.second) {
++          if (s.second.is_correction) continue;
++          if ((to.first < farthest || from.first > 0) && s.second.cyime_whole_mixed && input[to.first - 1] == 'r')
++            erhua_ends.insert(to.first);
++          if (to.first == farthest || s.second.type <= kFuzzySpelling || s.second.cyime_whole_mixed)
++            reached.insert(to.first);
 +        }
 +    }
++    if (reached.count(farthest))
++      for (const size_t end : erhua_ends) {
++        auto from = graph->edges.find(end - 1);
++        if (from == graph->edges.end()) continue;
++        auto to = from->second.find(end);
++        if (to == from->second.end()) continue;
++        for (auto& s : to->second)
++          if (s.second.type == kAbbreviation && !s.second.is_correction) s.second.credibility -= kCost;
++      }
++  }
 +
 +  graph->cyime_stray_initials = false;
 +  graph->cyime_max_word_corrections = corrector_ ? corrector_->MaxWordCorrections() : -1;
@@ -517,7 +536,7 @@ index a575178..1a37644 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    DLOG(INFO) << "input length: " << graph->input_length;
-@@ -427,7 +808,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -427,7 +827,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
    set<int> good;
    good.insert(farthest);
    SpellingType last_type =
@@ -532,7 +551,7 @@ index a575178..1a37644 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -436,15 +823,35 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -436,15 +842,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -557,7 +576,8 @@ index a575178..1a37644 100644
 +        const bool merged_tail_abbreviation =
 +            k->second.type == kAbbreviation && j->first == input.size() && j->first > 0 &&
 +            input[j->first - 1] >= 'A' && input[j->first - 1] <= 'Z';
-+        if (k->second.type > limit && !t9_tail_abbreviation && !merged_tail_abbreviation) {
++        if (k->second.type > limit && !t9_tail_abbreviation && !merged_tail_abbreviation &&
++            !(k->second.type == kAbbreviation && IsWholeMixedSpan(input, i, j->first))) {
            j->second.erase(k++);
          } else {
 +          // The initial reading is kept only behind the full syllable: a word through it must be 20 times
@@ -569,7 +589,7 @@ index a575178..1a37644 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -458,7 +865,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -458,7 +885,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -580,7 +600,15 @@ index a575178..1a37644 100644
        graph->vertices.erase(i);
        graph->edges.erase(i);
        continue;
-@@ -541,6 +950,90 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
+@@ -500,6 +929,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+     }
+   }
+ 
++  MarkWholeMixed(input, graph);
+   graph->input_length = input.length();
+   graph->interpreted_length = farthest;
+   graph->indices.clear();
+@@ -541,6 +971,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
    }
  }
  
@@ -651,10 +679,20 @@ index a575178..1a37644 100644
 +// CyIME: whether an abbreviation spelling over [start, end) is a mixed word's whole syllable (Bzhan for B站, Agu for
 +// A股, ADgai for AD钙奶; the rime_ice speller spells such a syllable as its lowercase letters, an abbreviation, so
 +// that initials-only input keeps its graph: bzd, xgp). rime_ice's own abbreviations are one initial or zh/ch/sh,
-+// so an abbreviation over two or more lowercase letters other than those is a whole syllable. Nine-key digits and
-+// 14-key merged capitals never are.
++// so an abbreviation over two or more lowercase letters other than those is a whole syllable. 14-key merged capitals
++// never are; on nine keys only 儿 typed as r is spelled so (这儿 zher, cyime_erhua), over three keys or more.
 +bool Syllabifier::IsWholeMixedSpan(const string& input, size_t start, size_t end) const {
 +  if (end < start + 2) return false;  // most abbreviation edges: one initial
++  // Nine keys: 9437 for 这儿 (zher, cyime_erhua). An initial is one key there, zh/ch/sh two.
++  if (start < input.length() && input[start] >= '2' && input[start] <= '9') {
++    size_t keys = 0;
++    for (size_t i = start; i < end && i < input.length(); ++i) {
++      if (delimiters_.find(input[i]) != string::npos) continue;
++      if (input[i] < '2' || input[i] > '9') return false;
++      ++keys;
++    }
++    return keys > 2;
++  }
 +  size_t letters = 0;
 +  char first = 0, second = 0;
 +  for (size_t i = start; i < end && i < input.length(); ++i) {
@@ -668,11 +706,28 @@ index a575178..1a37644 100644
 +  return !(letters == 2 && second == 'h' && (first == 'z' || first == 'c' || first == 's'));
 +}
 +
++// CyIME: a mixed word's syllable typed whole is typed in full, so it costs nothing, unlike an initial (b for 不).
++void Syllabifier::MarkWholeMixed(const string& input, SyllableGraph* graph) const {
++  graph->cyime_mixed_starts.clear();
++  const bool digits = !input.empty() && input[0] >= '2' && input[0] <= '9';
++  for (auto& from : graph->edges)
++    for (auto& to : from.second) {
++      if (!IsWholeMixedSpan(input, from.first, to.first)) continue;
++      for (auto& s : to.second)
++        if (s.second.type == kAbbreviation && !s.second.is_correction) {
++          s.second.credibility = 0;
++          s.second.cyime_whole_mixed = true;
++          s.second.cyime_typed_in_full = digits;
++          if (!digits) graph->cyime_mixed_starts.insert(from.first);
++        }
++    }
++}
++
  void Syllabifier::Transpose(SyllableGraph* graph) {
    for (const auto& start : graph->edges) {
      auto& index(graph->indices[start.first]);
 diff --git a/src/rime/algo/syllabifier.h b/src/rime/algo/syllabifier.h
-index 1d7b77a..f353348 100644
+index 1d7b77a..0ee95ef 100644
 --- a/src/rime/algo/syllabifier.h
 +++ b/src/rime/algo/syllabifier.h
 @@ -8,7 +8,10 @@
@@ -686,18 +741,20 @@ index 1d7b77a..f353348 100644
  #include <rime_api.h>
  #include <rime/common.h>
  #include "spelling.h"
-@@ -25,6 +28,10 @@ struct EdgeProperties : SpellingProperties {
+@@ -25,6 +28,12 @@ struct EdgeProperties : SpellingProperties {
    EdgeProperties() = default;
    // 切分歧義編碼段的起始位置
    set<size_t> ambiguous_source_positions;
 +  // CyIME: a mixed word's syllable typed whole (Syllabifier::IsWholeMixedSpan).
 +  bool cyime_whole_mixed = false;
++  // CyIME: such a syllable on nine keys, where a word pays for every key it does not read in full (t9/spelling_penalty).
++  bool cyime_typed_in_full = false;
 +  // CyIME: what the corrector's edit on this edge cost, in nats (Correction::cost); -1 when it is not one.
 +  double cyime_touch_cost = -1.0;
  };
  
  using SpellingMap = map<SyllableId, EdgeProperties>;
-@@ -42,6 +49,33 @@ struct SyllableGraph {
+@@ -42,6 +51,33 @@ struct SyllableGraph {
    VertexMap vertices;
    EdgeMap edges;
    SpellingIndices indices;
@@ -731,7 +788,7 @@ index 1d7b77a..f353348 100644
  };
  
  // ── T9（九键）增量音节图缓存 ──
-@@ -85,6 +119,13 @@ class Syllabifier {
+@@ -85,6 +121,13 @@ class Syllabifier {
                                    SyllableGraph* graph,
                                    SyllableGraphCache* cache);
    RIME_DLL void EnableCorrection(Corrector* corrector);
@@ -745,12 +802,13 @@ index 1d7b77a..f353348 100644
  
   protected:
    bool TryExtendSyllableGraph(const string& input,
-@@ -97,11 +138,17 @@ class Syllabifier {
+@@ -97,11 +140,18 @@ class Syllabifier {
                                 size_t farthest,
                                 SyllableGraphCache* cache);
    void CheckOverlappedSpellings(SyllableGraph* graph, size_t start, size_t end);
 +  void MarkStrayInitials(const string& input, SyllableGraph* graph, size_t farthest);
 +  bool IsWholeMixedSpan(const string& input, size_t start, size_t end) const;
++  void MarkWholeMixed(const string& input, SyllableGraph* graph) const;
 +  bool ReadsInFull(Prism& prism, std::string_view input);
    void Transpose(SyllableGraph* graph);
  
@@ -989,7 +1047,7 @@ index daec1b2..da1e3db 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..1b632b0 100644
+index 85cac5c..922b385 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -1664,7 +1722,7 @@ index 5996ee2..062bd0e 100644
      }
  
 diff --git a/src/rime/dict/dictionary.cc b/src/rime/dict/dictionary.cc
-index 1dc47f8..3cbe85a 100644
+index 1dc47f8..266f079 100644
 --- a/src/rime/dict/dictionary.cc
 +++ b/src/rime/dict/dictionary.cc
 @@ -6,8 +6,10 @@
@@ -1811,7 +1869,7 @@ index 1dc47f8..3cbe85a 100644
 +    // Credit a typed syllable as Table::Query credits the indexed ones: a
 +    // full spelling adds its length, abbreviation/fuzzy/completion add none.
 +    // Predicted (untyped) syllables return above and add nothing.
-+    if (props->type == kNormalSpelling)
++    if (props->type == kNormalSpelling || props->cyime_typed_in_full)
 +      match.quality_len += static_cast<double>(props->end_pos - current_pos);
 +    match.credibility += props->credibility;
 +    if (!best_match.success || match.end_pos > best_match.end_pos ||
@@ -2347,7 +2405,7 @@ index 204878d..87386db 100644
  
  class RIME_DLL StringTableBuilder : public StringTable {
 diff --git a/src/rime/dict/table.cc b/src/rime/dict/table.cc
-index 1b38958..0385846 100644
+index 1b38958..4a80ae8 100644
 --- a/src/rime/dict/table.cc
 +++ b/src/rime/dict/table.cc
 @@ -8,8 +8,10 @@
@@ -2746,8 +2804,12 @@ index 1b38958..0385846 100644
  
          double penalty = 0.0;
          if (false) {
-@@ -651,19 +853,36 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
-         bool is_normal_spelling = props->type == kNormalSpelling;
+@@ -648,22 +850,39 @@ bool Table::QueryMulti(const SyllableGraph& syll_graph,
+         double next_credibility = props->credibility + penalty;
+ 
+         // 全碼匹配長度積分
+-        bool is_normal_spelling = props->type == kNormalSpelling;
++        bool is_normal_spelling = props->type == kNormalSpelling || props->cyime_typed_in_full;
          double delta_quality_len =
              (is_normal_spelling ? 1.0 : 0.0) * (end_pos - current_pos);
 -        if (min_end_pos == 0 || end_pos >= min_end_pos) {
@@ -3137,7 +3199,7 @@ index 6740e99..a9d86f8 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/user_dictionary.cc b/src/rime/dict/user_dictionary.cc
-index 953c59c..1818f50 100644
+index 953c59c..260cbc2 100644
 --- a/src/rime/dict/user_dictionary.cc
 +++ b/src/rime/dict/user_dictionary.cc
 @@ -7,9 +7,14 @@
@@ -3456,7 +3518,7 @@ index 953c59c..1818f50 100644
    if (index == syll_graph.indices.end()) {
      return;
    }
-@@ -235,12 +466,55 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -235,17 +466,60 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
        state->code.pop_back();
      }
      BOOST_SCOPE_EXIT_END
@@ -3514,6 +3576,12 @@ index 953c59c..1818f50 100644
        state->credibility.push_back(state->credibility.back() +
                                     props->credibility);
        size_t end_pos = props->end_pos;
+       // 全碼匹配長度積分
+-      bool is_normal_spelling = props->type == kNormalSpelling;
++      bool is_normal_spelling = props->type == kNormalSpelling || props->cyime_typed_in_full;
+       double delta_quality_len =
+           (is_normal_spelling ? 1.0 : 0.0) * (end_pos - current_pos);
+       state->quality_len.push_back(state->quality_len.back() +
 @@ -256,7 +530,10 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
        }
        BOOST_SCOPE_EXIT_END
@@ -4866,7 +4934,7 @@ index 459f31d..2999cd9 100644
  
  }  // namespace rime
 diff --git a/src/rime/gear/script_translator.cc b/src/rime/gear/script_translator.cc
-index 99e4511..7ed9ed0 100644
+index 99e4511..d17750d 100644
 --- a/src/rime/gear/script_translator.cc
 +++ b/src/rime/gear/script_translator.cc
 @@ -7,10 +7,15 @@
@@ -7301,7 +7369,7 @@ index 99e4511..7ed9ed0 100644
                  (!user_phrase_ || user_phrase_iter_ == user_phrase_->rend()));
    return exhausted();
  }
-@@ -733,15 +2703,197 @@ bool ScriptTranslation::CheckEmpty() {
+@@ -733,15 +2703,199 @@ bool ScriptTranslation::CheckEmpty() {
  template <class QueryResult>
  void ScriptTranslation::EnrollEntries(
      map<int, DictEntryList>& entries_by_end_pos,
@@ -7448,17 +7516,19 @@ index 99e4511..7ed9ed0 100644
 +      // max_homophones places per span, 裁判 always took cpan and 我C盘红了 was never made. The most common mixed
 +      // word of the span is added; which sentence leads stays the weights' and the word model's choice.
 +      if (syllabifier_->syllable_graph().cyime_mixed_starts.count(start)) {
-+        const auto latin = [](const string& text) {
-+          return std::any_of(text.begin(), text.end(),
++        // So does 今儿 typed jinr (one syllable, two characters), behind 进入 and 今日 by their initials.
++        const auto mixed = [](const an<DictEntry>& entry) {
++          const string& text = entry->text;
++          return text.size() > 3 * entry->code.size() ||
++                 std::any_of(text.begin(), text.end(),
 +                             [](char ch) { return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'); });
 +        };
-+        const bool has_one = std::any_of(homophones.begin(), homophones.end(),
-+                                         [&](const an<DictEntry>& entry) { return latin(entry->text); });
++        const bool has_one = std::any_of(homophones.begin(), homophones.end(), mixed);
 +        // Entries come by weight; a mixed word is among the first few of its span (C盘 5th for cpan).
 +        constexpr int kMixedScan = 64;
 +        for (int scanned = 0; !has_one && scanned < kMixedScan && !y.second.exhausted(); ++scanned) {
 +          const auto entry = y.second.Peek();
-+          if (latin(entry->text) && !(enable_correction_ && syllabifier_->IsCorrection(entry->code, y.first, start))) {
++          if (mixed(entry) && !(enable_correction_ && syllabifier_->IsCorrection(entry->code, y.first, start))) {
 +            homophones.push_back(entry);
 +            break;
 +          }
@@ -7501,7 +7571,7 @@ index 99e4511..7ed9ed0 100644
        }
      }
    }
-@@ -761,16 +2913,66 @@ static bool has_completion_edge(const SyllableGraph& graph) {
+@@ -761,16 +2915,66 @@ static bool has_completion_edge(const SyllableGraph& graph) {
  }
  
  // 九键输入特征：纯数字串（用于限定增量回退诊断日志的输出范围）
@@ -7570,7 +7640,7 @@ index 99e4511..7ed9ed0 100644
  bool ScriptTranslator::TryBeginIncremental(const string& input,
                                             UserDictionary* user_dict,
                                             size_t* old_interpreted) {
-@@ -806,7 +3008,7 @@ bool ScriptTranslator::TryBeginIncremental(const string& input,
+@@ -806,7 +3010,7 @@ bool ScriptTranslator::TryBeginIncremental(const string& input,
    if (miss) {
      // 仅诊断九键场景的回退（字母输入每键都会 miss，不打扰）；
      // glog 不进 logcat，用 android log 直出（tag 与 [TIMING] 一致）
@@ -7579,7 +7649,7 @@ index 99e4511..7ed9ed0 100644
        T9_INC_LOG("T9 incremental MISS (%s): '%s'", miss, input.c_str());
      return false;
    }
-@@ -841,8 +3043,163 @@ void ScriptTranslator::CommitIncremental(const string& input,
+@@ -841,8 +3045,163 @@ void ScriptTranslator::CommitIncremental(const string& input,
      inc->lattice.reset();
  }
  
@@ -7743,7 +7813,7 @@ index 99e4511..7ed9ed0 100644
    const auto& syllable_graph = syllabifier_->syllable_graph();
    const size_t interpreted = syllable_graph.interpreted_length;
    const string preceding = translator_->GetPrecedingText(start_);
-@@ -851,10 +3208,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -851,10 +3210,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
    auto* inc = translator_->incremental_state();
    size_t old_interpreted = 0;
    const bool use_incremental =
@@ -7757,7 +7827,7 @@ index 99e4511..7ed9ed0 100644
  
    if (use_incremental) {
      DLOG(INFO) << "T9 incremental MakeSentence: " << old_interpreted
-@@ -865,11 +3223,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -865,11 +3225,11 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
      an<Sentence> sentence;
      {
        T9IncTimer t("stage-inc-poet");
@@ -7771,7 +7841,7 @@ index 99e4511..7ed9ed0 100644
                                         &inc->lattice);
        }
      }
-@@ -877,6 +3235,14 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -877,6 +3237,14 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
        sentence->Offset(start_);
        sentence->set_syllabifier(syllabifier_);
      }
@@ -7786,7 +7856,7 @@ index 99e4511..7ed9ed0 100644
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
      return sentence;
-@@ -884,29 +3250,40 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
+@@ -884,29 +3252,40 @@ an<Sentence> ScriptTranslation::MakeSentence(Dictionary* dict,
  
    WordGraph graph = PrepareForMakingSentence(dict, user_dict);
    an<Sentence> sentence;
@@ -7832,7 +7902,7 @@ index 99e4511..7ed9ed0 100644
    const auto& syllable_graph = syllabifier_->syllable_graph();
    const size_t interpreted = syllable_graph.interpreted_length;
    const string preceding = translator_->GetPrecedingText(start_);
-@@ -915,10 +3292,11 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -915,10 +3294,11 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
    auto* inc = translator_->incremental_state();
    size_t old_interpreted = 0;
    const bool use_incremental =
@@ -7846,7 +7916,7 @@ index 99e4511..7ed9ed0 100644
  
    if (use_incremental) {
      // 多句 Poet 算法的 states 列表没有增量接口，但它在缓存图上整体
-@@ -926,13 +3304,20 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -926,13 +3306,20 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
      // 的增量 + 窗口剪枝覆盖，与 MakeSentence 共享同一套缓存。
      EnrollIncrementalBuckets(dict, user_dict, old_interpreted);
      T9IncTimer t("stage-inc-poet-multi");
@@ -7869,7 +7939,7 @@ index 99e4511..7ed9ed0 100644
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
      return sentences;
-@@ -944,13 +3329,23 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
+@@ -944,13 +3331,23 @@ deque<an<Sentence>> ScriptTranslation::MakeSentences(
    if (inc)
      translator_->CommitIncremental(input, interpreted, user_dict, preceding,
                                     cacheable);
@@ -7895,7 +7965,7 @@ index 99e4511..7ed9ed0 100644
    return sentences;
  }
  
-@@ -980,13 +3375,16 @@ void ScriptTranslation::EnrollIncrementalBuckets(
+@@ -980,13 +3377,16 @@ void ScriptTranslation::EnrollIncrementalBuckets(
          max_span * kMaxSyllablesForUserPhraseQuery;
      const size_t min_start =
          old_interpreted > kReach ? old_interpreted - kReach : 0;
@@ -7913,7 +7983,7 @@ index 99e4511..7ed9ed0 100644
      }
    }
    {
-@@ -999,8 +3397,198 @@ void ScriptTranslation::EnrollIncrementalBuckets(
+@@ -999,8 +3399,198 @@ void ScriptTranslation::EnrollIncrementalBuckets(
                                         &translator_->blacklist(), false,
                                         old_interpreted + 1);
      for (auto& kv : sys_buckets)
@@ -8113,7 +8183,7 @@ index 99e4511..7ed9ed0 100644
  }
  
  // 全量建图（上游 1.17.0 从 MakeSentence 抽出）；这里并入多源查询
-@@ -1011,24 +3599,44 @@ WordGraph ScriptTranslation::PrepareForMakingSentence(
+@@ -1011,24 +3601,44 @@ WordGraph ScriptTranslation::PrepareForMakingSentence(
      UserDictionary* user_dict) {
    const int kMaxSyllablesForUserPhraseQuery = 5;
    const auto& syllable_graph = syllabifier_->syllable_graph();

@@ -190,7 +190,8 @@ data class CustomKeyboardLayout(
                 ?: error("中文26键缺少拼写器配置")
             check(speller.value.contains("  algebra:")) { "中文26键缺少编码规则" }
             val exact = MergedLetterSpelling(mergedGroups, MergedLetterSpelling.reservedKeys(speller.value))
-            val rules = typoRulesAsFuzz(speller.value).replaceFirst("speller:",
+            // 少见的儿化词（头儿 tour）只给一键一个字母的键盘，合并键上会盖过有人这类常用词，同 14 键。
+            val rules = typoRulesAsFuzz(speller.value).replace("abbrev/^[-=](.+)\$/", "abbrev/^-(.+)\$/").replaceFirst("speller:",
                 "speller:\n  cyime_exact_letters: \"${exact.aliases}\"")
             // 最长全拼音节六个字母（如 zhuang），同一音节可以混用点按和精确字母。
             val exactRules = exact.derives(0..5).joinToString("") { "    - \"$it\"\n" }

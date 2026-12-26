@@ -20,6 +20,7 @@
 #include <unordered_set>
 
 #include <boost/algorithm/string/join.hpp>
+#include <boost/algorithm/string/predicate.hpp>
 #include <gram_db.h>
 #include <gram_encoding.h>
 #include <learned_context.h>
@@ -1975,6 +1976,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             const int fuzzy = fuzzy_initials[static_cast<size_t>(&entry - end.second.data())];
             if (fuzzy > 0) score -= o.t9_fuzzy_initial_penalty_ * fuzzy;
           }
+          if (o.t9_erhua_alone_cost_ > 0 && start.first == 0 && static_cast<size_t>(end.first) == total &&
+              entry->code.size() == 1 && entry->text.size() > 3 && boost::algorithm::ends_with(entry->text, "儿"))
+            score -= o.t9_erhua_alone_cost_;
           // Penalize abbreviated/fuzzy spans. A completed last syllable is not spelled out: it pays
           // t9/tail_completion_weight for each key still to type instead.
           double unmatched = static_cast<double>(end.first - start.first) - entry->quality_len;

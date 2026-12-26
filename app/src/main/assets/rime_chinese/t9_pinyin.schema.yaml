@@ -37,6 +37,9 @@ t9:
   # 模糊音全开时，按出的一个键先当声母、再按模糊音换成另一个声母（3 当 f 再当 h），这样读出的词每处扣 6。
   # 打全的模糊音（si 当 shi）不扣。2026-11-29：我今天发烧了额 成了 我今天发烧了好。
   fuzzy_initial_penalty: 6.0
+  # 儿化只打一个 r 的两字词（事儿、玩儿）单独打时（整串按键就是它）扣这么多，和只打声母的一样价：同样的键更常是最后一个字
+  # 只打了声母的常用词（7447 视频、9267 晚上，付 spelling_penalty），谁更常用谁在前。写在句子里不扣。0 为不扣。
+  erhua_alone_cost: 5.0
   word_penalty: 8.0
   # 最后一个音节还没打完（542 是 jia，也是 jian、jiang、jiao 的开头）：整句在最后几个音节里另查一次补全的音节，补全的词按打完了算
   # 词组模型分数，每少打一个键扣这么多（自然对数）。从第一个键起的词要三个音节以上（一段时间），两个音节的（打完 shijia 要的是史嘉）不补。
@@ -327,6 +330,10 @@ speller:
     # 全是大写字母的缩写（PPT、DDL、GMAT）不收：九键上它们的键和日常拼音重得太多，云端回放会在别的句子里冒出来
     # （说好把东西放在礼宾部 → 放在家GMAT，后来 的第三位出 INTJ）；缩写单独打照旧从英文表出。
     - derive/^(AAAji|AAba|AAzhi|ABxing|ADgai|AIman|ATMji|AVnv|Aban|Abei|Achu|Adian|Adong|Aji|Akou|Akuan|Amian|Apian|Aping|Aqu|Axing|Azhao|Azu|Azuo|BBji|BPji|Bban|Bchao|Bchu|Bdian|Bdong|Bge|Bji|Bmian|Bqu|Bxing|Bzhan|Bzu|Bzuo|Cban|Cbei|Cchu|Cdong|Cji|Ckou|Clou|Cluo|Cpan|Cqu|Cxing|Cyu|Czhao|Czu|Czuo|DNAjian|Dban|Dbei|Dchu|Ddong|Dji|Dkou|Dlou|Dmian|Dpan|Dqu|Dzhao|Dzu|Dzuo|Equ|Exing|Fbei|Fqu|Gdian|IPdi|IPka|IThang|Kfen|Kge|Kjin|Lma|Mma|Mxi|Nbian|Nci|Nduo|Nka|Nnian|OKa|OKbu|OKla|OKle|OKma|OKme|OKya|Oxing|PCban|PCduan|Ptu|Pyi|Pzhan|QQfei|QQhao|QQkong|QQqun|QQyin|Qban|Qbi|Qtan|Qwo|Rji|SDka|SIMka|Sji|Sma|Sxing|TVban|Ttai|Txi|Txing|Txu|UUyuan|Udun|Upan|Uxing|VIPhui|Vguai|Vling|Vzi|Xdang|Xguang|Xjiao|Xran|Xshe|Xzhan|Xzhou|Yran|Yzhou|Zzhou)$/\L$1/
+    # 儿化只打一个 r（这儿 zher = 9437），见 build-logic 的 cyime_erhua。写 abbrev 不写 derive：947 能读成 yir 时，
+    # 首字母读法（一个人、应该是）照留；三个键以上的这种拼写引擎当打全的算（Syllabifier::IsWholeMixedSpan）。
+    - abbrev/^-(.+)$/$1r/
+    - erase/^[-=].*$/
     # 九宫格数字映射（derive 创建双向映射：数字↔字母）
     - derive/[abc]/2/
     - derive/[def]/3/
@@ -364,7 +371,8 @@ translator:
   cyime_corrected_word_min_syllables: 2
   spelling_hints: 100
   always_show_comments: true
-  comment_format: []
+  comment_format:
+    - xform/(^| )-([a-z]+)/$1$2r/   # 儿化的音节写作 -hui，给人看的是 huir
   preedit_format:
     - xlit/ABCDEFGHIJKLMNOPQRSTUVWXYZ/abcdefghijklmnopqrstuvwxyz/
 
