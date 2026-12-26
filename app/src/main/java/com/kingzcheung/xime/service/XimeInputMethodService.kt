@@ -7661,7 +7661,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }.getOrNull()
         val removed = (connection as? TrackedInputConnection)?.removed?.let {
             if (com.kingzcheung.xime.settings.IncognitoState.active) { it.clear(); null }
-            else it.read(read.toString(), SENTENCE_CONTEXT_CHARS, after)
+            else it.read(read.toString(), SENTENCE_CONTEXT_CHARS, after?.toString())
         }
         // 光标前没有字、后面有：在开头插字，不是刚发完一条。
         if (read.isEmpty() && !after.isNullOrEmpty()) return CursorText.join("", after, removed)
