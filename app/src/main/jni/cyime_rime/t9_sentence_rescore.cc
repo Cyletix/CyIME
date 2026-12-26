@@ -91,7 +91,7 @@ double TouchSlipAdjustment(const SyllableGraph& graph, const Code& code, size_t 
 struct SlipReading {
   double cost = std::numeric_limits<double>::infinity();
   int slips = 0;
-  bool edit = false;  // through a key left out, one too many or two in the wrong order
+  int edits = 0;  // of those, a key left out, one too many or two in the wrong order
 };
 
 SlipReading ReadSlips(const SyllableGraph& graph, const Code& code, size_t start, size_t target) {
@@ -110,8 +110,10 @@ SlipReading ReadSlips(const SyllableGraph& graph, const Code& code, size_t start
         if (edge.is_correction) {
           value.cost += edge.cyime_touch_cost >= 0 ? edge.cyime_touch_cost : 4.605170185988091;
           // Two keys swapped across two syllables are one slip, in the first of the two (t9_crossed_swap.h).
-          if (T9HalfOf(edge) != Half::kBegins) ++value.slips;
-          value.edit |= edge.cyime_edit;
+          if (T9HalfOf(edge) != Half::kBegins) {
+            ++value.slips;
+            if (edge.cyime_edit) ++value.edits;
+          }
         }
         auto& known = next[to.first];
         if (value.cost < known.cost || (value.cost == known.cost && value.slips < known.slips)) known = value;
@@ -1326,9 +1328,12 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       };
       vector<Reading> readings;
       std::set<string> seen{lead->text()};
+      // A second key left out, one too many or pair swapped (2026-12-26): what t9/pause_edit_doubt takes hardly counts here,
+      // and without more to pay two of them turned a sentence with one, put right already, into another (您 into 你).
+      constexpr double kSecondEdit = 6.0;
       auto weigh = [&](const an<Sentence>& sentence, double engine) {
         const auto read = ReadSlips(q.syllables, sentence->code(), sentence->start() - q.start, sentence->end() - q.start);
-        return engine - kv_opts->touch_weight * read.cost - kv_opts->touch_slip * read.slips;
+        return engine - kv_opts->touch_weight * read.cost - kv_opts->touch_slip * read.slips - kSecondEdit * std::max(0, read.edits - 1);
       };
       auto add = [&](const an<Sentence>& sentence) {
         if (sentence->end() != lead->end() || sentence->fuzzy_spelling() || !corrected(sentence)) return;
@@ -1375,7 +1380,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             double gain = weighed[j].score - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
             if (key_over) {
               const auto& sentence = *weighed[j].sentence;
-              if (ReadSlips(q.syllables, sentence.code(), sentence.start() - q.start, sentence.end() - q.start).edit)
+              if (ReadSlips(q.syllables, sentence.code(), sentence.start() - q.start, sentence.end() - q.start).edits)
                 gain -= std::max(0.0, edit_margin - margin);
             }
             if (gain > best_gain && T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram)) {
