@@ -6,7 +6,7 @@
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/misread_check.py 工作目录
-退出码 0 = 全过。只读工作目录里的 tpl，用户目录每次新建。2026-12-26 改前 54 / 92，改后全过。
+退出码 0 = 全过。只读工作目录里的 tpl，用户目录每次新建。2026-12-26 改前 54 / 92 条对，改后全过。
 """
 from __future__ import annotations
 
@@ -29,7 +29,8 @@ LINES = [("mingtianqudongwanchuchai", "明天去东莞出差"), ("jintiantianqih
 # 读对的、撞键的常用词还在第一。
 KEPT = [("zhanshi", "展示", (1, 1, 0)), ("chengjiu", "成就", (1, 1, 1)), ("jijie", "季节", (1, 0, 0)), ("tongpao", "同袍", (1, 1, 1)),
         ("duicheng", "堆成", (1, 1, 1)), ("naohua", "脑花", (1, 1, 0)), ("zipao", "紫袍", (1, 1, 0)),
-        ("canghuang", "仓皇", (1, 1, 1)), ("xiaoting", "消停", (1, 0, 1)), ("buganjieshiba", "不敢接是吧", (1, 0, 0)), ("fangbiandingfang", "方便订房", (1, 0, 0))]
+        ("canghuang", "仓皇", (1, 1, 1)), ("xiaoting", "消停", (1, 0, 1)), ("buganjieshiba", "不敢接是吧", (1, 0, 0)), ("fangbiandingfang", "方便订房", (1, 0, 0)),
+        ("huangpo", "荒坡", (1, 0, 1)), ("neige", "那个", (2, 6, 0)), ("side", "死得", (5, 0, 0))]
 
 
 def main() -> int:
