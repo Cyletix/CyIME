@@ -27,6 +27,8 @@ internal class TrackedInputConnection(
     internal val typed = TypedTail()
     /** 刚在这里删掉的字，重打时告诉引擎不是它。 */
     internal val removed = RemovedText()
+    /** 系统换连接以前那个框里记的：是同一个框重启输入时接着算（[RemovedText.continueFrom]），用过就放掉。 */
+    internal var removedBefore: RemovedText? = null
     /** 上过屏却什么都读不回来的连接（投屏、远程桌面），见 [emptyShell]。 */
     internal val keepsNoText = KeepsNoText()
 

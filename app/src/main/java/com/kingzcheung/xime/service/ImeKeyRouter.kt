@@ -1905,7 +1905,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                         if ((isLetter || semicolonCode && hasComposing) && isChineseMode) {
                             // 中文模式：字母进 Rime 拼音组合，候选栏选词后经 commitText 重定向进面板输入框
                             val keyCode = if (mergedKey) service.rimeEngine.mergedLetterKeyCode(key[0]) else key.lowercase()[0].code
-                            val result = service.rimeEngine.processKeyAndGetResult(keyCode, 0)
+                            val result = service.rimeEngine.processKeyAndGetResult(keyCode, 0, ownField = true)
                             if (result.processed) {
                                 sendTransformedResult(result)
                             }

@@ -992,6 +992,7 @@ class ClipboardManager private constructor(private val context: Context) {
         scope.launch {
             clipboardPinsReady.await()
             dao.clearHistoryKeeping(groupedRecordIds(ClipboardGroupStore.getInstance(context).state.value))
+            ClipboardDatabase.forgetDamagedCopies(context)
         }
     }
 
@@ -1017,6 +1018,7 @@ class ClipboardManager private constructor(private val context: Context) {
         scope.launch {
             clipboardPinsReady.await()
             dao.clearHistoryKeeping(groupedRecordIds(ClipboardGroupStore.getInstance(context).state.value))
+            ClipboardDatabase.forgetDamagedCopies(context)
         }
     }
 
