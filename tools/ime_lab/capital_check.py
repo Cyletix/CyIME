@@ -37,9 +37,15 @@ SENTENCES = [("gaosuLisa", "告诉Lisa", 1), ("zhizuorenshiLinda", "制作人是
              ("womenxihuanEmma", "我们喜欢Emma", 1), ("woxihuanRihanna", "我喜欢Rihanna", 1), ("woxihuanRihannahenhaoting", "我喜欢Rihanna很好听", 1),
              ("womenqukanMV", "我们去看MV", 1), ("kanNBAzongjuesai", "看NBA总决赛", 1), ("womendePPTzuohaole", "我们的PPT做好了", 1),
              ("wodeUpan", "我的U盘", 1), ("quKge", "去K歌", 1), ("woshiAxing", "我是A型", 1), ("jiaoshizaiAdong", "教室在A栋", 1),
-             ("Bzhanshangkan", "B站上看", 1), ("Dmeishuguanhaowanma", "D美术馆好玩吗", 2), ("woyaomaiTxu", "我要买T恤", 1), ("womenqu", "我们去", 1)]
+             ("Bzhanshangkan", "B站上看", 1), ("Dmeishuguanhaowanma", "D美术馆好玩吗", 2), ("woyaomaiTxu", "我要买T恤", 1), ("womenqu", "我们去", 1),
+             ("wodeBook", "我的Book", 1), ("woaiMac", "我爱Mac", 1), ("woyaomaiPC", "我要买PC", 1), ("taitaiTai", "太太Tai", 1),
+             ("gaosu'Lisa'lai", "Lisalaid", 0)]
 FULL += SENTENCES
 DOUBLE = [("mL", "mL", 1), ("kWh", "kWh", 1), ("PayPal", "PayPal", 1), ("Nintendo", "Nintendo", 1), ("paypal", "PayPal", 0)]
+
+
+# 选过几次的名字，跟在英文词后面照样认得（2026-12-27：Lisagaosuzhangshan 出「张山」）。
+LEARNED = ["R\t3\tzhangshan\t张珊", "M\t1\tLisagaosuzhangshan\tLisa告诉张珊", "M\t1\tgaosuzhangshanTomlaile\t告诉张珊Tom来了"]
 
 
 def main() -> int:
@@ -54,6 +60,8 @@ def main() -> int:
                         str(ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
         for name, schema, cases in (("26键", "rime_ice", FULL), ("小鹤双拼", FLYPY, DOUBLE)):
             text = "".join(f"M\t{most}\t{keys}\t{word}\n" for keys, word, most in cases)
+            if name == "26键":
+                text += "\n".join(LEARNED) + "\n"
             for _, most, keys, word, place, first in run(work, run_dir, schema, text):
                 count += 1
                 good = not 1 <= int(place) <= 5 if most == "0" else 1 <= int(place) <= int(most)
@@ -61,7 +69,7 @@ def main() -> int:
                     bad += 1
                     print(f"{name} {keys} 的「{word}」排第 {place}，应{'不在前五' if most == '0' else '在前 ' + most}：{first}")
     print(f"{count - bad} / {count} 条对")
-    return 1 if bad or count != len(FULL) + len(DOUBLE) else 0
+    return 1 if bad or count != len(FULL) + len(DOUBLE) + 2 else 0
 
 
 if __name__ == "__main__":
