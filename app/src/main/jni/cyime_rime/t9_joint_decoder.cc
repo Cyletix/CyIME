@@ -525,7 +525,8 @@ constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kS
 #endif
 
 // How the keys from `at` to `to` spell `code`: 0 not at all, 1 in full, 2 every syllable by its initial, 3 in full but for
-// the last syllable, its initial alone. A word half in full, half initials, is not how people type.
+// the last syllable, its initial alone. A word half in full, half initials, is not how people type. 这儿 typed zher is in full
+// on nine keys (1742 spoken sentences with such words, 25 righted, 9 lost); on 26 keys that lost 7 and righted 1.
 int HowTyped(const SyllableGraph& graph, const Code& code, size_t at, size_t to) {
   const std::function<bool(size_t, size_t, int)> reads = [&](size_t depth, size_t from, int how) {
     if (depth == code.size()) return from == to;
@@ -536,7 +537,7 @@ int HowTyped(const SyllableGraph& graph, const Code& code, size_t at, size_t to)
       if (end.first > to) break;
       const auto spelling = end.second.find(code[depth]);
       if (spelling == end.second.end() || spelling->second.is_correction || spelling->second.type > kAbbreviation ||
-          (spelling->second.type == kAbbreviation && !spelling->second.cyime_whole_mixed) != initial) continue;
+          (spelling->second.type == kAbbreviation && !spelling->second.cyime_typed_in_full) != initial) continue;
       if (reads(depth + 1, end.first, how)) return true;
     }
     return false;

@@ -2405,7 +2405,7 @@ index 204878d..87386db 100644
  
  class RIME_DLL StringTableBuilder : public StringTable {
 diff --git a/src/rime/dict/table.cc b/src/rime/dict/table.cc
-index 1b38958..67ceb90 100644
+index 1b38958..f06b85b 100644
 --- a/src/rime/dict/table.cc
 +++ b/src/rime/dict/table.cc
 @@ -8,8 +8,10 @@
@@ -2794,7 +2794,7 @@ index 1b38958..67ceb90 100644
 +        auto typed = item.typed;
 +        bool lone_initial = false;
 +        if (syll_graph.cyime_unmixed_words) {
-+          const bool initial = props->type == kAbbreviation && !props->cyime_whole_mixed, last = end_pos == syll_graph.interpreted_length;
++          const bool initial = props->type == kAbbreviation && !props->cyime_typed_in_full, last = end_pos == syll_graph.interpreted_length;
 +          if (props->is_correction || props->type > kAbbreviation) continue;
 +          if (initial ? typed == QueueItem::kInFull && !last : typed == QueueItem::kByInitials) continue;
 +          if (typed == QueueItem::kNothing) typed = initial ? QueueItem::kByInitials : QueueItem::kInFull;
