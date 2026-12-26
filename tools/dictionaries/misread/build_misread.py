@@ -4,7 +4,7 @@
     python3 build_misread.py RIME_ICE_DIR [OUT.tsv]      # RIME_ICE_DIR：prepareChineseDictionaries 的输出（带 cn_dicts）
 
 规则说哪个字常被读成什么；词从基础词库、others 里取，词频够的才补，词库里已经有这个读音的不补。
-权重：原词的 SHARE 倍，再压到同一串拼音、同一串九键上读对的词下面（读对的永远在前），见 weigh()。
+权重：原词的 SHARE 倍，再压到同一串拼音，九键、14 键同一串键上读对的词下面（读对的永远在前），见 weigh()。
 """
 import collections, sys
 from pathlib import Path
@@ -12,6 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 T9 = {c: d for d, cs in zip("23456789", ("abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz")) for c in cs}
 OUT = HERE.parents[2] / "app/data/cyime_misread.tsv"
+K14 = {c: g[0] for g in ("qw", "er", "ty", "ui", "op", "as", "df", "gh", "jk", "l", "zx", "cv", "bn", "m") for c in g}
 LEAST, SHARE = 300, 0.1  # 词频到多少才补；念错的读法占原词几成
 
 
@@ -37,13 +38,13 @@ def entries(root):
 
 def expand(root):
     known, words = {}, collections.defaultdict(dict)
-    by_code, by_digits = collections.Counter(), collections.Counter()
+    by_code, by_digits = collections.Counter(), collections.Counter()  # by_digits：九键、14 键上撞成同一串的
     for name, text, code, weight in entries(root):
         known[(text, code)] = max(weight, known.get((text, code), 0))
         joined = code.replace(" ", "")
         by_code[joined] = max(by_code[joined], weight)
-        digits = "".join(T9.get(c, c) for c in joined)
-        by_digits[digits] = max(by_digits[digits], weight)
+        for keys in merged(joined):
+            by_digits[keys] = max(by_digits[keys], weight)
         if name == "base" and 2 <= len(text) <= 6 and len(code.split()) == len(text):
             words[text][code] = weight
     by_char = collections.defaultdict(set)
@@ -66,12 +67,18 @@ def expand(root):
     return known, by_code, by_digits, found, unused
 
 
+def merged(joined):
+    return ["".join(keys.get(c, c) for c in joined) for keys in (T9, K14)]
+
+
 def weigh(weight, code, by_code, by_digits):
-    joined = code.replace(" ", ""); digits = "".join(T9.get(c, c) for c in joined)
+    joined = code.replace(" ", "")
     limit = weight * SHARE
-    # 和 restored_words.py 手写的那 105 个一样，同音的到 100 才让；九键同一串数字的到 300 才让。
-    for other, common in ((by_code[joined], 100), (by_digits[digits], 300)):
-        if other >= common: limit = min(limit, other * 0.5)
+    # 和 restored_words.py 手写的那 105 个一样，同音的到 100 才让；九键、14 键上同一串键的到 300 才让，让得多一些：
+    # 那两种键盘的先后不只看词频，压到一半时仓皇、消停还会被膀胱、暂停抢掉。
+    if by_code[joined] >= 100: limit = min(limit, by_code[joined] * 0.5)
+    for keys in merged(joined):
+        if by_digits[keys] >= 300: limit = min(limit, by_digits[keys] * 0.2)
     return max(1, int(limit))
 
 
@@ -84,7 +91,7 @@ if __name__ == "__main__":
     rows.sort(key=lambda r: (-r[3], r[0], r[1]))
     if len(sys.argv) > 2:
         head = ("# 常被读错、口语异读的词（词、人们也这样打的读音、权重）。tools/dictionaries/misread/build_misread.py 生成，不要手改；\n"
-                "# 哪个字读成什么写在同目录 rules.txt。权重压在同一串拼音、同一串九键上读对的词下面。\n")
+                "# 哪个字读成什么写在同目录 rules.txt。权重压在同一串拼音，九键、14 键同一串键上读对的词下面。\n")
         Path(sys.argv[2]).write_text(head + "".join(f"{t}\t{c}\t{w}\n" for t, c, w, _, _ in rows), encoding="utf-8")
     else:
         for r in rows: print(*r, sep="\t")
