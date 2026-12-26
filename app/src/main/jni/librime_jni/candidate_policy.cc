@@ -2154,17 +2154,21 @@ class CandidatePolicy : public Filter {
   // each, first choice right before -> now (lost): all but the last syllable in full, nine keys 430 -> 640 (5), 14 keys
   // 617 -> 803 (7), 26 keys 846 -> 958 (8); by initials alone 59 -> 108 (3), 226 -> 401 (9), 420 -> 631 (10). margin 0: 655 (10),
   // 829 (33), 972 (33); 114, 414 (32), 658 (45). Typed in full, 1200, nine keys: cost 0 loses 22, 2 8, 3 6, 4 3; letters none.
-  struct Initials { double cost, margin; size_t read, words; };
+  // `habit`: more still where the first is a word the user picked for such keys (nine keys count their picks below): 150 words
+  // picked three times and typed again after another text lead at 86 of them without it (136 when the text was not read),
+  // 126 with 4; typed on and on, each word picked as it goes (800 words, 26 keys and 14 keys, two sources), 0, 3 and 99 give
+  // 1075, 1073 and 1042 of 1456.
+  struct Initials { double cost, margin, habit; size_t read, words; };
   static const Initials* WeighsInitials(bool numeric) {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_WORD_INITIALS=0 weighs none, as before; _COST, _MARGIN for both.
     static const auto from = [](const char* name, double usual) { const char* v = std::getenv(name); return v ? std::atof(v) : usual; };
     static const bool on = from("CYIME_WORD_INITIALS", 1) != 0;
-    static const Initials letters{from("CYIME_WORD_INITIALS_COST", 2), from("CYIME_WORD_INITIALS_MARGIN", 2), 48, 24};
-    static const Initials nine{from("CYIME_WORD_INITIALS_COST", 4), from("CYIME_WORD_INITIALS_MARGIN", 1), 48, 24};
+    static const Initials letters{from("CYIME_WORD_INITIALS_COST", 2), from("CYIME_WORD_INITIALS_MARGIN", 2), from("CYIME_WORD_INITIALS_HABIT", 3), 48, 24};
+    static const Initials nine{from("CYIME_WORD_INITIALS_COST", 4), from("CYIME_WORD_INITIALS_MARGIN", 1), 0, 48, 24};
     if (!on) return nullptr;
 #else
-    static constexpr Initials letters{2, 2, 48, 24}, nine{4, 1, 48, 24};
+    static constexpr Initials letters{2, 2, 3, 48, 24}, nine{4, 1, 0, 48, 24};
 #endif
     return numeric ? &nine : &letters;
   }
@@ -2553,8 +2557,8 @@ class CandidatePolicy : public Filter {
                           ? kWordPronoun * PronounShare(false) * pull : 0.0);
       values[i] -= turns.back();
     }
-    const double margin = (at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0)) +
-                          (initials && initials_lead ? initials->margin : 0.0);
+    double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
+    if (initials && initials_lead) margin += initials->margin + (picks.front() >= kByHand ? initials->habit : 0.0);
     values.front() += margin;
     // The best few, as close as kSecondWordSpan to the first, read once more by the second model (T9SecondScores): each
     // loses its share of how much less likely that model finds it than the likeliest of them, so the one to lead is one of
