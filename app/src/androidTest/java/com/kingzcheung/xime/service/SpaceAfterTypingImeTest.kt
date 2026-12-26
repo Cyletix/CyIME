@@ -343,15 +343,23 @@ class SpaceAfterTypingImeTest {
     /**
      * 手指点候选，停顿整理刚好这时候换了候选（2026-12-27，#1302「首候选词突然刷新成其他的」）。真的触摸，两种时机：
      * 按着的时候换的；看清了、手指还没落下时刚换的（人来不及反应）。选中的都要是看清的那一版里手指指着的词，不能是换上来的那个。
-     * 撞不上的（整理没换这个位置、换得太早）不算，只数个数。
+     * 撞不上的（整理没换这个位置、换得太早）不算，只数个数。模拟器上整理多半赶在看清以前就换好了（104 次只撞上 2 次，
+     * 51989572474），所以 26 键、14 键把停顿固定推迟到 450 毫秒；九键的停顿是写死的，只有按着时换的撞得上。
      */
     @Test fun aTappedCandidateIsTheOneTheFingerAimedAt(): Unit = withKeyboard {
         val failures = ArrayList<String>()
         var covered = 0; var missed = 0
         val timings = java.util.TreeMap<String, Int>()
+        val controller = service.sessionController
+        val pause = controller.javaClass.getDeclaredField("omissionPause").apply { isAccessible = true }
+        val usual = pause.get(controller)
+        restoreBudget = { pause.set(controller, usual) }
+        pause.set(controller, OmissionPause(minDelayMs = 450L, maxDelayMs = 450L, budgetMs = 5000L))
+        // 改前的代码里没有这一项：那时是 null。点击传到了键盘，瞄准的就用掉了。
+        val aim = runCatching { controller.javaClass.getDeclaredField("tapAim").apply { isAccessible = true } }.getOrNull()
         for ((schema, inputs) in sentences) {
             switchTo(schema)
-            for (letters in inputs) for (index in 0..1) for (holding in listOf(true, false)) repeat(2) {
+            for (letters in inputs) for (index in 0..1) for (holding in listOf(true, false)) {
                 val keys = letters.map { letter ->
                     if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
                 rule.runOnUiThread { editor.setText("") }
@@ -371,9 +379,10 @@ class SpaceAfterTypingImeTest {
                 val at = spot
                 var how = ""
                 if (aimed != null && at != null && !replaced()) {
-                    // 看清以后（比 SEEN_MS 多留一点）才算数。
                     if (holding) {
-                        while (SystemClock.uptimeMillis() < shownAt + 262 && !replaced()) SystemClock.sleep(1)
+                        // 九键换得早，早点按下去；按下时手指底下是它就算。
+                        val from = shownAt + if (schema == "t9_pinyin") 130 else 262
+                        while (SystemClock.uptimeMillis() < from && !replaced()) SystemClock.sleep(1)
                         if (!replaced()) {
                             val down = SystemClock.uptimeMillis()
                             touch(android.view.MotionEvent.ACTION_DOWN, down, at)
@@ -397,6 +406,7 @@ class SpaceAfterTypingImeTest {
                 }
                 val now = service.candidateState.value.candidates
                 drain(); SystemClock.sleep(250); drain()
+                val clicked = aim == null || aim.get(controller) == null
                 var text = ""
                 rule.runOnUiThread { text = editor.text.toString() + service.t9PartialSegments.joinToString("") { it.text } }
                 val after = service.candidateState.value
@@ -408,8 +418,8 @@ class SpaceAfterTypingImeTest {
                     val chosen = front(text).ifEmpty { front(after.preeditText) }
                     val fine = chosen == aimed
                     timings.merge("$schema $how", 1, Int::plus)
-                    if (!fine) failures.add("$schema $letters 第 ${index + 1} 个（$how）：点的是「$aimed」，选中的是「$text${after.preeditText}」")
-                    Log.i(TAG, "$schema $letters tap=$index how=$how fine=$fine aimed=$aimed text=$text preedit=${after.preeditText} now=${now.take(3)}")
+                    if (!fine) failures.add("$schema $letters 第 ${index + 1} 个（$how）：点的是「$aimed」，选中的是「$text${after.preeditText}」（点击传到了 $clicked）")
+                    Log.i(TAG, "$schema $letters tap=$index how=$how fine=$fine clicked=$clicked aimed=$aimed text=$text preedit=${after.preeditText} now=${now.take(3)}")
                 }
                 service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI() }; drain()
             }
