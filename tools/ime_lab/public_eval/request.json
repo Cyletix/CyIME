@@ -1,84 +1,80 @@
 {
  "half": "tune",
- "shards": 14,
+ "shards": 12,
  "list": 30,
  "schemas": "rime_ice,double_pinyin_flypy",
  "touch": [
   {
    "schema": "rime_ice",
    "mode": "wrong",
-   "every": 10
+   "every": 9,
+   "from": 4
   },
   {
    "schema": "rime_ice",
    "mode": "slip",
-   "every": 10
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "swap",
-   "every": 10
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "extra",
-   "every": 10
+   "every": 9,
+   "from": 4
   },
   {
    "schema": "double_pinyin_flypy",
    "mode": "wrong",
-   "every": 10
+   "every": 9,
+   "from": 4
   },
   {
    "schema": "double_pinyin_flypy",
    "mode": "slip",
-   "every": 10
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "swap",
-   "every": 10
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "extra",
-   "every": 10
+   "every": 9,
+   "from": 4
   },
   {
    "schema": "rime_ice",
    "mode": "clean",
    "every": 9,
-   "from": 0
+   "from": 1
   },
   {
    "schema": "rime_ice",
    "mode": "clean",
    "every": 9,
-   "from": 3
+   "from": 2
   },
   {
    "schema": "rime_ice",
    "mode": "clean",
    "every": 9,
-   "from": 6
+   "from": 4
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "clean",
+   "every": 9,
+   "from": 7
   },
   {
    "schema": "double_pinyin_flypy",
    "mode": "clean",
    "every": 9,
-   "from": 0
+   "from": 1
   },
   {
    "schema": "double_pinyin_flypy",
    "mode": "clean",
    "every": 9,
-   "from": 3
+   "from": 2
   },
   {
    "schema": "double_pinyin_flypy",
    "mode": "clean",
    "every": 9,
-   "from": 6
+   "from": 4
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "every": 9,
+   "from": 7
   }
  ],
  "runs": [
@@ -90,22 +86,28 @@
    }
   },
   {
-   "tag": "best",
+   "tag": "r18",
    "ref": "c3f088effd65e6dd90966107c12133d494d558f7",
+   "set": {
+    "rime_ice": {
+     "t9/touch_joint_read_margin": "18"
+    },
+    "double_pinyin_flypy": {
+     "t9/touch_joint_read_margin": "30"
+    }
+   },
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
-   "tag": "mid",
+   "tag": "r20",
    "ref": "c3f088effd65e6dd90966107c12133d494d558f7",
    "set": {
     "rime_ice": {
-     "t9/touch_joint_margin": "7.0",
-     "t9/touch_joint_read_margin": "19"
+     "t9/touch_joint_read_margin": "20"
     },
     "double_pinyin_flypy": {
-     "t9/touch_joint_margin": "10",
      "t9/touch_joint_read_margin": "32"
     }
    },
@@ -114,16 +116,29 @@
    }
   },
   {
-   "tag": "high",
+   "tag": "r22",
    "ref": "c3f088effd65e6dd90966107c12133d494d558f7",
    "set": {
     "rime_ice": {
-     "t9/touch_joint_margin": "8.5",
      "t9/touch_joint_read_margin": "22"
     },
     "double_pinyin_flypy": {
-     "t9/touch_joint_margin": "12",
-     "t9/touch_joint_read_margin": "36"
+     "t9/touch_joint_read_margin": "35"
+    }
+   },
+   "files": {
+    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+   }
+  },
+  {
+   "tag": "r25",
+   "ref": "c3f088effd65e6dd90966107c12133d494d558f7",
+   "set": {
+    "rime_ice": {
+     "t9/touch_joint_read_margin": "25"
+    },
+    "double_pinyin_flypy": {
+     "t9/touch_joint_read_margin": "38"
     }
    },
    "files": {
