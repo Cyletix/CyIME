@@ -19,10 +19,11 @@ class T9DoublePinyinOutputParityTest {
             "lua_filter@*cyime_greek_letters" to "希腊字母名按全拼读音或全拼数字码比对，九键双拼的两键数字码对不上",
         )
 
-        /** 九键全拼 t9 段有、九键双拼故意不写或写得不一样的设置（不一样的值写在冒号后面）。 */
+        /** 九键双拼写得和九键全拼不一样的设置，来由写在方案里（DoublePinyinScheme.t9Schema）。 */
+        val T9_OWN = mapOf("dictionary_beam" to "64", "learned_code_prior" to "3", "more_sentences_min_keys" to "7")
+
+        /** 九键全拼 t9 段有、九键双拼故意不写的设置。 */
         val T9_EXCEPTIONS = mapOf(
-            "dictionary_beam" to "双拼两个数字能读成的音节多，同一串数字的词多：64",
-            "learned_code_prior" to "同上，选一次往前走得多些：3",
             "shorthand_word" to "双拼没有简拼", "shorthand_tail" to "双拼没有简拼", "erhua_alone_cost" to "双拼没有只打一个 r 的儿化",
             "digit_edit_margin" to "漏键、打反不查：两个数字几乎都读得成一个字", "cache_with_correction" to "同上", "correction_penalty" to "同上",
             "border_slip_margin" to "按偏不查，同上", "pause_slip_charge" to "同上", "pause_slip_weight" to "同上",
@@ -49,11 +50,10 @@ class T9DoublePinyinOutputParityTest {
         assertEquals("true", pinyin["joint_decoder"])
         for (scheme in DoublePinyinScheme.BUILTINS) {
             val double = t9Settings(scheme.t9Schema())
-            for ((key, value) in pinyin) if (key !in T9_EXCEPTIONS) assertEquals("${scheme.id} t9/$key", value, double[key])
-            assertEquals("64", double["dictionary_beam"])
-            assertEquals("3", double["learned_code_prior"])
+            for ((key, value) in pinyin) assertEquals("${scheme.id} t9/$key",
+                if (key in T9_EXCEPTIONS) null else T9_OWN[key] ?: value, double[key])
         }
-        for (name in T9_EXCEPTIONS.keys) assertTrue(name, name in pinyin)
+        for (name in T9_EXCEPTIONS.keys + T9_OWN.keys) assertTrue(name, name in pinyin)
     }
 
     private fun repoFile(rel: String): File =

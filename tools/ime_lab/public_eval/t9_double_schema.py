@@ -1,6 +1,6 @@
 """九键双拼的方案（App 里由 DoublePinyinScheme.t9Schema 生成），照 Kotlin 源码里的模板和键位表写进评测用的用户目录。
 
-    python3 -I t9_double_schema.py REPO USER [--scheme FLYPY] [--set 段/键=值 ...]
+    python3 -I t9_double_schema.py REPO USER [--scheme FLYPY]
 
 写出 <方案>_t9.schema.yaml 并加进 default.custom.yaml；之后部署一次（SentenceEvalProbe -Ddeploy.only=true）。
 模板、键位表都从 DoublePinyinScheme.kt 里取，只有 algebra() 是照着写的（那边改了这里要跟着改）。
@@ -81,19 +81,23 @@ def schema(source, name="FLYPY"):
     return s.id + "_t9", text.replace("\0", "$")
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("repo"); p.add_argument("user")
-    p.add_argument("--scheme", default="FLYPY")
-    a = p.parse_args()
-    user = Path(a.user)
-    name, text = schema((Path(a.repo) / SOURCE).read_text(encoding="utf-8"), a.scheme)
+def write(source, user, scheme="FLYPY"):
+    """写进用户目录并加进方案列表，返回方案名。"""
+    name, text = schema(source, scheme)
     (user / f"{name}.schema.yaml").write_text(text, encoding="utf-8")
     custom = user / "default.custom.yaml"
     listed = custom.read_text(encoding="utf-8")
     if f"- schema: {name}\n" not in listed:
         custom.write_text(listed.replace("    - schema: rime_ice\n", f"    - schema: rime_ice\n    - schema: {name}\n", 1), encoding="utf-8")
-    print(name)
+    return name
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("repo"); p.add_argument("user")
+    p.add_argument("--scheme", default="FLYPY")
+    a = p.parse_args()
+    print(write((Path(a.repo) / SOURCE).read_text(encoding="utf-8"), Path(a.user), a.scheme))
 
 
 if __name__ == "__main__":

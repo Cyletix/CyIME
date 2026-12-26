@@ -329,7 +329,8 @@ data class DoublePinyinScheme(
             |  result_budget: 12
             |  display_sentences: 2
             |  display_sentence_margin: 2.0
-            |  more_sentences_min_keys: 9
+            |  # 九键全拼是 9：双拼四个字正好 8 键，写 9 就从不给第二句。
+            |  more_sentences_min_keys: 7
             |  spelling_penalty: 5.0
             |  fuzzy_initial_penalty: 6.0
             |  word_penalty: 8.0

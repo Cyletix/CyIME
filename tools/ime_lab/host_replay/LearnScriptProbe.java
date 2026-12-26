@@ -14,6 +14,7 @@ import java.nio.file.Files;
  * through the app's own JNI path (nine keys: T9 processor, flush, nativeT9SelectCandidate, nativeT9Memorize; other
  * layouts: select by global index, commit; every reading after the pause step). SCRIPT lines, tab separated:
  *   M label keys text   type the keys, read the candidates, commit nothing  -> place of `text` (0: not listed)
+ *                       (nine keys: 7545@q; types 7545 and chooses the reading q; of its first keys on the left rail)
  *   T keys text         type the keys and commit `text`: whole when listed, else the longest pieces left to right
  *                       (what a user does who corrects the sentence by hand)
  *   R n keys text       T, n times
@@ -65,12 +66,18 @@ public final class LearnScriptProbe {
     clear(e);
     e.nativeSetT9LeftContext(left);
     before = left;
+    String reading = keys.contains("@") ? keys.substring(keys.indexOf('@') + 1) : "";
+    if (!reading.isEmpty()) keys = keys.substring(0, keys.indexOf('@'));
     for (char c : keys.toCharArray()) {
       long t = System.nanoTime();
       if (!e.nativeProcessKey(c, 0)) throw new Exception("unhandled key " + c + " in " + keys);
       if (t9) e.nativeT9FlushRimeInput();
       e.nativeInspectCandidates(5);
       RimeEngine.waitForKeyInterval(t, 15);
+    }
+    if (!reading.isEmpty()) {
+      if (!e.nativeT9SelectPinyinDirect(reading, reading.length())) throw new Exception("no reading " + reading + " for " + keys);
+      e.nativeT9FlushRimeInput();
     }
     // The pause after the last key, as on the phone: nine keys finish their refinement, the others take the pause step.
     if (t9) {

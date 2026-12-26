@@ -59,6 +59,14 @@ void T9UseNames(Config* config, const T9NgramModel* ngram) {
   if (ngram && config->GetString("t9/person_names", &names) && !names.empty())
     ngram->UseNames(T9ScriptOptions::T9DeployedPath(names + ".txt"));
 }
+
+// 九键双拼: one key before a ' is the initial of a character (9'6'5' 在哪里); two keys are a syllable.
+bool KeyAlone(const string& input) {
+  size_t from = 0;
+  for (size_t at; (at = input.find('\'', from)) != string::npos; from = at + 1)
+    if (at == from + 1) return true;
+  return false;
+}
 }  // namespace
 
 void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
@@ -97,6 +105,12 @@ void T9ScriptOptions::LoadT9Options(Config* config, Context* context) {
   config->GetDouble("t9/border_slip_margin", &t9_border_slip_margin_);
   config->GetDouble("t9/border_slip_ahead", &t9_border_slip_ahead_);
   config->GetBool("t9/joint_decoder", &t9_joint_);
+  // Words typed by their initials so stay Rime's own: the joint decoder charges every initial, and a' e' o' are syllables
+  // typed in full, so 啊 饿 哦 stood in most sentences (300 common words of three characters, a key and ' each: the first
+  // choice was the word at 188 with Rime, at 22 with the decoder; 2026-12-27).
+  bool two_keys = false;
+  if (t9_joint_ && context && config->GetBool("t9/double_pinyin", &two_keys) && two_keys && KeyAlone(context->input()))
+    t9_joint_ = false;
   config->GetBool("t9/decoded_cache", &t9_decoded_cache_);
   config->GetBool("t9/sentence_rescore", &t9_sentence_rescore_);
   // Rescoring runs on each key, even when generating extra sentences waits for a pause.
