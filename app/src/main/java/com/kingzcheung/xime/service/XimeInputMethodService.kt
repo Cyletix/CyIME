@@ -124,6 +124,7 @@ import com.kingzcheung.xime.plugin.core.api.ToolResult
 import com.kingzcheung.xime.plugin.core.lua.PluginEvent
 import com.kingzcheung.xime.plugin.core.runtime.PluginManager
 import com.kingzcheung.xime.speech.RecognitionState
+import com.kingzcheung.xime.rime.CursorText
 import com.kingzcheung.xime.rime.RimeConfigHelper
 import com.kingzcheung.xime.rime.RimeEngine
 import com.kingzcheung.xime.rime.T9InputController
@@ -7648,13 +7649,19 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /**
      * 整句的前文：光标前 [SENTENCE_CONTEXT_CHARS] 个字；输入框空着时是这个键盘刚在同一个应用里上屏的字（[PreviousMessage]，发完一条接着打）。
-     * 调用方已排除密码框和正在组词的情况。
+     * 调用方已排除密码框和正在组词的情况。光标后面紧跟着汉字时一起带上（[CursorText]）：回头改中间的词，后面的字也说得出是哪个。
      */
     internal fun sentenceContextBefore(): String? {
         val connection = currentInputConnection
-        return PreviousMessage.before(runCatching { connection?.getTextBeforeCursor(SENTENCE_CONTEXT_CHARS, 0) }.getOrNull(),
-            currentInputEditorInfo?.packageName, isSecretEditor(),
-            connection = (connection as? TrackedInputConnection)?.base ?: connection)
+        val read = runCatching { connection?.getTextBeforeCursor(SENTENCE_CONTEXT_CHARS, 0) }.getOrNull() ?: return null
+        val after = runCatching {
+            if (connection is TrackedInputConnection) connection.textAfterForSentence()
+            else connection?.getTextAfterCursor(CursorText.AFTER_CHARS, 0)
+        }.getOrNull()
+        // 光标前没有字、后面有：在开头插字，不是刚发完一条。
+        if (read.isEmpty() && !after.isNullOrEmpty()) return CursorText.join("", after)
+        return CursorText.join(PreviousMessage.before(read, currentInputEditorInfo?.packageName, isSecretEditor(),
+            connection = (connection as? TrackedInputConnection)?.base ?: connection), after)
     }
 
     /** 宿主输入框是终端（见 [TerminalEditor]）；键盘自己的输入框（剪贴板搜索等）不算。 */

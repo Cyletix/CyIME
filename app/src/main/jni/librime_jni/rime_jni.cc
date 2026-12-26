@@ -4244,6 +4244,12 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetT9LeftContext(JNIEnv* env, jo
     Rime::Instance().setT9LeftContext(value);
 }
 
+// 光标后面的字（没有、不知道传 null）：回头改一个词时，停一下的整理连它一起读（t9_sentence_scorer.h T9SetTextAfter）。
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetTextAfter(JNIEnv* env, jobject, jstring text) {
+    rime::T9SetTextAfter(text ? CandidateUtf8(env, text) : std::string());
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeGetOption(
     JNIEnv* env,

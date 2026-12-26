@@ -28,15 +28,33 @@ internal class TrackedInputConnection(
     /** 上过屏却什么都读不回来的连接（投屏、远程桌面），见 [emptyShell]。 */
     internal val keepsNoText = KeepsNoText()
 
+    /** 上一次真去读光标前的字，宿主让人等了很久。 */
+    @Volatile private var slowHost = false
+
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
         if (flags != 0 || n < 0) return super.getTextBeforeCursor(n, flags)
         memory.textBefore(n)?.let { return it }
         // 多要一点，后面要得更长（联想 25 字、九键 16 字）时也能直接回答；给调用方的仍是它要的长度。
         val requested = maxOf(n, EditorTextMemory.CAPACITY)
+        val began = System.nanoTime()
         val read = super.getTextBeforeCursor(requested, flags)
+        slowHost = System.nanoTime() - began > SLOW_HOST_NS
         memory.learn(read, requested)
         keepsNoText.read(read)
         return if (read == null || read.length <= n) read else read.subSequence(read.length - n, read.length)
+    }
+
+    /**
+     * 光标后面几个字，给整句当后文（[XimeInputMethodService.sentenceContextBefore]，刚读完光标前面的字以后问）。记得就不问宿主；
+     * 宿主正忙（刚才读光标前面的字就等了很久）时不再等第二次，返回 null。别处要改字、移光标时照旧用 getTextAfterCursor 现问。
+     */
+    internal fun textAfterForSentence(): String? {
+        memory.textAfter()?.let { return it }
+        if (slowHost) return null
+        val asked = memory.edits
+        val read = super.getTextAfterCursor(EditorTextMemory.AFTER, 0)?.toString()?.take(EditorTextMemory.AFTER)
+        memory.learnAfter(read, asked)
+        return read
     }
 
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean =
@@ -169,6 +187,7 @@ internal class TrackedInputConnection(
     }
 
     companion object {
+        private const val SLOW_HOST_NS = 30_000_000L
         private val raw = ThreadLocal<Boolean>()
 
         /** 本线程正在 [withRawConnection] 里：currentInputConnection 应给宿主的原连接。 */

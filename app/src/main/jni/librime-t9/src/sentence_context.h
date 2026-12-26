@@ -62,6 +62,22 @@ inline std::string HanBefore(const std::string& raw, size_t most, bool stop = fa
   return joined;
 }
 
+// The Han characters right after the cursor, at most `most`: up to the first mark, space or line break, where another
+// clause begins. `raw` is the app's text, without a mark of its own.
+inline std::string HanRightAfter(const std::string& raw, size_t most) {
+  size_t at = 0;
+  for (size_t n = 0; n < most && at < raw.size(); ++n) {
+    size_t end = at + 1;
+    while (end < raw.size() && end - at < 4 && (static_cast<unsigned char>(raw[end]) & 0xC0) == 0x80) ++end;
+    const auto first = raw.begin() + static_cast<std::ptrdiff_t>(at), last = raw.begin() + static_cast<std::ptrdiff_t>(end);
+    if (!utf8::is_valid(first, last)) break;
+    auto next = first;
+    if (!IsHanCode(utf8::unchecked::next(next)) || next != last) break;
+    at = end;
+  }
+  return raw.substr(0, at);
+}
+
 }  // namespace cyime
 
 #endif  // CYIME_SENTENCE_CONTEXT_H_

@@ -815,7 +815,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   const string preceding = q.translator->GetPrecedingText(q.start);
   // Decoded results also depend on the committed text before the composition (n-gram history).
   // With neighbour correction the syllable graph also depends on the measured key geometry.
-  const string cache_context = preceding + '\x1f' + o.t9_left_context_ +
+  const string cache_context = preceding + '\x1f' + o.t9_left_context_ + '\x1f' + T9TextAfter() +
       (q.enable_correction ? '\x1f' + o.t9_neighbors_ : string());
   T9JointCache* cache = nullptr;
   const bool kv = o.t9_joint_ && !shorthand && T9UsesKvScorer(o.t9_sentence_model_) &&

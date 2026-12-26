@@ -147,6 +147,7 @@ public final class SentenceEvalProbe {
     if (!e.nativeCreateSession()) throw new Exception("no session");
     String[] part = a[5].split("/");
     int shard = Integer.parseInt(part[0]), count = Integer.parseInt(part[1]);
+    boolean hadAfter = false;
     long settleMs = Long.getLong("settle.ms", 3000), keyMs = Long.getLong("key.ms", 0);
     boolean noContext = Boolean.getBoolean("context.off");
     int pick = Integer.getInteger("context.pick", 0);
@@ -198,6 +199,12 @@ public final class SentenceEvalProbe {
             given = e.nativeOpenccConvert(toTraditional, given);
             if (readSimplified) given = e.nativeOpenccConvert(toSimplified, given);
           }
+          // build_middle_set.py: U+001C and then the text after the cursor. -Dafter.off=true types the word without it, as
+          // the keyboard did until 2026-12-26.
+          String after = null;
+          int cursor = given == null ? -1 : given.indexOf('\u001c');
+          if (cursor >= 0) { after = given.substring(cursor + 1); given = given.substring(0, cursor); }
+          if (!Boolean.getBoolean("after.off")) { if (after != null || hadAfter) e.nativeSetTextAfter(after); hadAfter = after != null; }
           // -Dcontext.previous=true: the text is the previous message of an empty box, as PreviousMessage.kt gives it.
           e.nativeSetT9LeftContext(given != null && Boolean.getBoolean("context.previous") ? given + "\u001d" : given);
           int fix = Integer.getInteger("nine.fix", 0), at = 0;

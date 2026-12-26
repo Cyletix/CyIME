@@ -394,6 +394,9 @@ class EditLookup : public Engine {
 
 // Nine keys (t9/alone_table, tools/ime_lab/nine_key_alone.py): digits that spell one character and also a word of two, each
 // with how common it is on its own, in the unit of candidate weights.
+// The text on both sides of the input: what a choice after a pause was made by, so the same letters elsewhere ask again.
+static string TextAround(const Context* context) { return TextBefore(context) + '\x1f' + T9TextAfter(); }
+
 using AloneRow = std::unordered_map<string, double>;
 static std::shared_ptr<const std::unordered_map<string, AloneRow>> LoadAlone(const path& file) {
   auto table = std::make_shared<std::unordered_map<string, AloneRow>>();
@@ -1976,13 +1979,13 @@ class CandidatePolicy : public Filter {
       if (row != alone_->end()) context.alone = &row->second;
     }
     if (at_end && !explicit_aux && !chosen_.text.empty() && chosen_.input == input &&
-        RestStart(comp) != kNoRest && chosen_.left == TextBefore(engine_->context())) {
+        RestStart(comp) != kNoRest && chosen_.left == TextAround(engine_->context())) {
       context.chosen = chosen_.text;
       context.chosen_start = comp.back().start;
       context.chosen_from = chosen_.listed;
     }
     if (at_end && !numeric && !explicit_aux && !auto_aux && seen_.first && KeepsSeen() && RestStart(comp) != kNoRest &&
-        seen_.first->start() == comp.back().start && seen_.left == TextBefore(engine_->context()) &&
+        seen_.first->start() == comp.back().start && seen_.left == TextAround(engine_->context()) &&
         !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema()))
       context.seen = seen_.first;
     if (at_end && pieces_by_rest_ && !explicit_aux && !auto_aux && comp.back().start < input.size() &&
@@ -2539,7 +2542,7 @@ class CandidatePolicy : public Filter {
   }
   void SetChosen(const string& text, bool line = false, const string& made_from = {}, bool extra = false) {
     chosen_ = text.empty() ? Chosen() : Chosen{engine_->context()->input(),
-                                               TextBefore(engine_->context()), text, extra ? made_from : string()};
+                                               TextAround(engine_->context()), text, extra ? made_from : string()};
     if (!line) return T9ListSentence({}, {}, {});
     T9ListSentence(chosen_.input.substr(engine_->context()->composition().back().start),
                    cyime::TextRead(engine_->context()), made_from.empty() ? text : made_from);
@@ -2561,14 +2564,14 @@ class CandidatePolicy : public Filter {
     // A menu narrowed by auxiliary codes or a reading chosen on the left shows what fits them, not what led.
     if (!context->get_property("cyime_aux").empty() || !context->get_property("cyime_aux_auto").empty() ||
         cyime::pinyin_selection::HasActiveSelection(*context, engine_->schema())) return;
-    if (seen_.first && seen_.input == input && seen_.left == TextBefore(context)) return;
+    if (seen_.first && seen_.input == input && seen_.left == TextAround(context)) return;
     seen_ = Seen();
     const auto shown = menu->GetCandidateAt(0);
     // Not a reading of a slip added after an earlier pause.
     if (!shown || shown->type() == "cyime_omission" || shown->type() == "cyime_spelling_edit") return;
     const auto first = Candidate::GetGenuineCandidate(shown);
     if (!As<Phrase>(first) || first->end() != input.size() || HanCharacters(first->text()).empty()) return;
-    seen_ = Seen{input, TextBefore(context), first};
+    seen_ = Seen{input, TextAround(context), first};
   }
   // The user deleted a candidate, or what was learned of it: it does not come back.
   void DropSeen() { seen_ = Seen(); }

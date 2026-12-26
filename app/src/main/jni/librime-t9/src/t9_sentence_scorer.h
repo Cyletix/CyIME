@@ -26,6 +26,13 @@ size_t T9MostCharacters();  // host comparisons: CYIME_MOST_CHARACTERS
 #else
 constexpr size_t T9MostCharacters() { return kT9MostCharacters; }
 #endif
+// The text right after the cursor (what the app reports, as it stands; empty: none, or not known), for a word put right or
+// put in in the middle of a sentence (2026-12-26). The models read what is typed together with the Han characters that
+// follow it: 「我们下午去 | 吃饭」 canguan is 餐馆, not the 参观 just deleted. For what is typed up to the last key only: the
+// beginnings of a search (T9ScoreBeginnings) are read without it. Any thread.
+void T9SetTextAfter(const std::string& raw);
+// The characters of it that are read; empty: none. Part of what a choice made earlier was made for.
+std::string T9TextAfter();
 // Inference owns no Rime objects. Requests coalesce to the latest text batch.
 bool T9RequestSentenceScores(const std::string& model, const std::string& left_context,
                              const std::vector<std::string>& texts, std::vector<double>* scores);
