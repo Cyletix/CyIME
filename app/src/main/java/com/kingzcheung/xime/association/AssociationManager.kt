@@ -51,13 +51,14 @@ object AssociationManager {
     }
     
     /** [afterWholeWord]: the last commit was a phrase of two or more characters; see [BaseAssociationModel.predict]. */
-    suspend fun predict(contextText: String, topK: Int = 20, afterWholeWord: Boolean = false): List<AssociationCandidate> = withContext(Dispatchers.Default) {
+    suspend fun predict(contextText: String, topK: Int = 20, afterWholeWord: Boolean = false,
+        scorer: ContinuationScorer? = null): List<AssociationCandidate> = withContext(Dispatchers.Default) {
         val engine = fusionEngine ?: mutex.withLock { fusionEngine } ?: return@withContext emptyList()
         
-        // 联想只用内置 n-gram 联想表和个人学习（11-02 起不再用神经联想模型：离线对比几乎不加分，
-        // 却要单独下载、占内存、键盘收起后重载）。
+        // 联想用内置 n-gram 联想表和个人学习（11-02 起不再用单独下载的神经联想模型：离线对比几乎不加分）；
+        // [scorer] 是停一下整理整句的那个模型，已经在内存里才用（12-26，SentenceContinuations）。
         try {
-            val fusedCandidates = engine.fuseCandidates(contextText, afterWholeWord)
+            val fusedCandidates = engine.fuseCandidates(contextText, afterWholeWord, scorer)
             
             usableCandidates(fusedCandidates).take(topK)
             

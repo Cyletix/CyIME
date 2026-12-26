@@ -70,6 +70,12 @@ void T9SetChoosingWords(bool active);
 // Whether the model can score right now. Not read yet: it is read in the background and this says false, so that the
 // first word after the keyboard starts does not hold up the next key.
 bool T9SentenceModelLoaded(const std::string& model);
+// The suggestions after a commit (2026-12-26): what the sentence model makes of each of `texts` (words, single characters)
+// going on right after `left_context`, ln P; NaN for one with a character the model does not know. Any thread, no engine
+// lock. Only a model that is in memory already is asked, none is read for this. False, and nothing to go by, without one,
+// once a key is queued, and after `limit_ms`.
+bool T9ScoreContinuations(const std::string& left_context, const std::vector<std::string>& texts, double limit_ms,
+                          std::vector<double>* scores);
 // The second opinion (second_opinion in tools/ime_lab, 2026-12-24): where the pause chooses among whole sentences, the best few
 // of today's choice are read once more by another public language model, t9_second.onnx beside t9_rerank.onnx (the same
 // characters, t9_rerank.vocab, and the same network, so T9RerankModel reads it), which learnt from other text than t9_rerank

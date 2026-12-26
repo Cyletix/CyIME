@@ -40,6 +40,8 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
     // distributions. This table counts only adjacent, complete corpus tokens.
     private var nextWordTable: WordContinuationTable? = null
     private val blockList = AssociationBlockList(java.io.File(context.filesDir, AssociationBlockList.FILE_NAME))
+    /** 整句模型按前面一整句话排联想用的词；表没读到时为 null。 */
+    private var sentence: SentenceContinuations? = null
     internal var learningLexicon = LearningLexicon()
         private set
 
@@ -82,6 +84,7 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
                 null
             }
         }
+        sentence = withContext(Dispatchers.Default) { SentenceContinuations.from(baseModel, nextWordTable) }
         learningLexicon = withContext(Dispatchers.IO) {
             LearningLexicon.load(context, wordTable, baseModel?.let { it::hasTwoCharacterContext })
         }
@@ -113,12 +116,49 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
 
     private fun knownWord(word: String): Boolean = learningLexicon.knows(word)
     
-    /** [afterWholeWord]: see [BaseAssociationModel.predict]; only the corpus table depends on it. */
+    /**
+     * [afterWholeWord]: see [BaseAssociationModel.predict]; only the corpus table depends on it.
+     * [scorer]: the sentence model, which puts what the tables give in order by all of [context] and adds words of its
+     * own ([SentenceContinuations]); without it, or when it has no answer in time, the order is that of the tables.
+     */
     fun fuseCandidates(
         context: String,
         afterWholeWord: Boolean = false,
+        scorer: ContinuationScorer? = null,
     ): List<AssociationCandidate> {
         if (!isInitialized) return emptyList()
+        val phrases = userNgramCache.phraseCandidates(context)
+        val phraseConfidence = minOf(1f, phrases.observations / USER_CONFIDENCE_EVENTS)
+        val (tables, matched) = publicCandidates(context, afterWholeWord, phraseConfidence)
+        val ranked = if (scorer == null) null else sentence?.rank(context, tables, BASE_WEIGHT, scorer)
+        val today = withPersonal(context, tables.toMutableMap(), matched, phrases, phraseConfidence)
+        if (ranked == null) return today
+        val order = withPersonal(context, ranked.toMutableMap(), matched, phrases, phraseConfidence)
+        return keepLearned(tables.entries.sortedByDescending { it.value }.map { it.key }, today, order)
+    }
+
+    /**
+     * [ranked] 是按整句排的，[today] 是只按联想表排的，[tables] 是联想表自己的顺序。学习把它往前提过的词，不因为换了排法往后掉：
+     * 模型给公共词的 P 比联想表大，学习那一份照旧加上去也压不住（「明天」后面打过两次的「开会」要在第一个）。
+     * 打过、但学习没提动的词不护着，不然用上几天，常接的词都打过一遍，顺序又全是联想表的了。
+     * 分数按 [today] 的最高分缩放：连续联想什么时候停看的是它（continuesAssociationChain），这次不改。
+     */
+    private fun keepLearned(tables: List<String>, today: List<AssociationCandidate>, ranked: List<AssociationCandidate>): List<AssociationCandidate> {
+        val order = ranked.toMutableList()
+        val before = tables.withIndex().associate { it.value to it.index }
+        today.forEachIndexed { place, candidate ->
+            if (place >= (before[candidate.text] ?: Int.MAX_VALUE)) return@forEachIndexed
+            val now = order.indexOfFirst { it.text == candidate.text }
+            if (now < 0) order.add(minOf(place, order.size), candidate)
+            else if (now > place) order.add(place, order.removeAt(now))
+        }
+        val top = order.maxOfOrNull { it.score } ?: return order
+        val scale = if (top > 0f) (today.firstOrNull()?.score ?: 0f) / top else 0f
+        return order.map { AssociationCandidate(it.text, it.score * scale) }
+    }
+
+    /** 不看个人学习的候选（联想表、词库整词、分词语料的下一个词），和上文认得几个字。 */
+    private fun publicCandidates(context: String, afterWholeWord: Boolean, phraseConfidence: Float): Pair<MutableMap<String, Float>, Int> {
         
         // One scale: every source contributes a probability of the continuation given the
         // context, mixed with fixed weights. The corpus table leads; personal observations only
@@ -133,8 +173,6 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
         val whole = wordTable?.lookup(context)
         mergeWordContinuations(allCandidates, baseLength, whole, BASE_WEIGHT)
         val matched = maxOf(baseLength, whole?.contextLength ?: 0)
-        val phrases = userNgramCache.phraseCandidates(context)
-        val phraseConfidence = minOf(1f, phrases.observations / USER_CONFIDENCE_EVENTS)
         if (afterWholeWord) {
             // The same chat can occur in both tables. Use the stronger estimate,
             // never sum it twice. Preserve the existing personalized distribution.
@@ -146,6 +184,14 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
                 }
             }
         }
+        return allCandidates to matched
+    }
+
+    /** [allCandidates] 加上产品词对和个人学习，去掉忘记的，从高到低。 */
+    private fun withPersonal(
+        context: String, allCandidates: MutableMap<String, Float>, matched: Int, phrases: TypedPhraseTable.Prediction,
+        phraseConfidence: Float,
+    ): List<AssociationCandidate> {
         learningLexicon.domain?.merge(allCandidates, context, matched)
         // Imported personal corpora carry their own counts (0.4·share); typed observations are
         // shares over few events, so they earn weight gradually (n/USER_CONFIDENCE_EVENTS).
@@ -185,7 +231,9 @@ class NgramFusionEngine(private val context: Context, private val userNgramCache
                     }
                 }
             }
-            if (score > 0f) allCandidates[word] = (allCandidates[word] ?: 0f) + score
+            if (score > 0f) {
+                allCandidates[word] = (allCandidates[word] ?: 0f) + score
+                }
         }
 
         return allCandidates.entries.asSequence()

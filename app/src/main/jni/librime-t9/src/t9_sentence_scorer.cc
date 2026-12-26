@@ -789,6 +789,44 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
   }
 }
 
+bool T9ScoreContinuations(const std::string& left_context, const std::vector<std::string>& texts, double limit_ms,
+                          std::vector<double>* scores) {
+  if (texts.empty() || !scores) return false;
+  const auto began = Clock::now();
+  const auto queued = [] {
+    return keys_waiting.load(std::memory_order_relaxed) + commits_waiting.load(std::memory_order_relaxed);
+  };
+  const unsigned before = queued();
+  const auto stop = [&] { return queued() != before || (limit_ms > 0 && MsSince(began) > limit_ms); };
+  try {
+    auto& holder = SharedScorer();
+    // Right after a commit the background may still be reading sentences of the keys before it: waited for, as long as
+    // there is time, but not in line with the engine thread, which would then wait for this.
+    std::unique_lock<std::mutex> lock(holder.infer_mutex, std::try_to_lock);
+    while (!lock.owns_lock()) {
+      if (stop()) return false;
+      std::this_thread::sleep_for(std::chrono::milliseconds(2));
+      lock.try_lock();
+    }
+    auto* s = holder.instance.get();
+    if (!s || !s->kv || !s->own) return false;
+    const auto context = s->Tokens(ExtractTrailingHanContext(left_context));
+    std::vector<std::vector<int32_t>> tokens;
+    tokens.reserve(texts.size());
+    for (const auto& text : texts) {
+      tokens.push_back(s->Tokens(text));
+      auto& t = tokens.back();
+      if (std::find(t.begin(), t.end(), 3) != t.end()) t.clear();  // <unk>: its ln P says nothing of this character
+    }
+    if (stop()) return false;
+    *scores = s->own->Score(context, tokens, stop);
+    return !stop() && scores->size() == texts.size();
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 continuations not scored: " << error.what();
+    return false;
+  }
+}
+
 namespace {
 // The second model: 6 layers 768 wide (uer/gpt2-distil-chinese-cluecorpussmall, 60 M) or more, read by the same class as the
 // rerank model. Public pools of the pause (CrossWOZ, KdConv, reviews: 4043 sentences a keyboard, host engine, 34 MB rerank;

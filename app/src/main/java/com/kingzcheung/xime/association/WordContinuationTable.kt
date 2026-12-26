@@ -63,6 +63,18 @@ class WordContinuationTable private constructor(
         }
     }
 
+    /** 表里每个两个字以上的词（上文和接续，同一个词会报很多次）：头两个字和词长。 */
+    internal fun forEachWord(visit: (first: Char, second: Char, length: Int) -> Unit) {
+        for (row in 0 until contextCount) {
+            val start = contextStart[row]
+            visit(contextText[start], contextText[start + 1], contextStart[row + 1] - start)
+        }
+        for (index in 0 until textStart.size - 1) {
+            val start = textStart[index]
+            if (textStart[index + 1] - start >= 2) visit(text[start], text[start + 1], textStart[index + 1] - start)
+        }
+    }
+
     private fun candidateLength(index: Int) = textStart[index + 1] - textStart[index]
 
     private fun compareCandidates(a: Int, b: Int): Int {

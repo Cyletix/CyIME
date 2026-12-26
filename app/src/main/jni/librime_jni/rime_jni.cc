@@ -4308,6 +4308,26 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeListWaiting(JNIEnv*, jobject) {
     rime::T9ListWaiting();
 }
 
+// 上屏后的联想：整句模型看着 left 往下接，给每个词打分（ln P）。不拿引擎锁。texts 用换行分隔；模型不在内存里、来了按键、
+// 超过 limitMs 时返回 null，照联想表的顺序。
+JNIEXPORT jfloatArray JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeScoreContinuations(JNIEnv* env, jobject, jstring left, jstring texts, jint limit_ms) {
+    if (!left || !texts) return nullptr;
+    const std::string joined = CandidateUtf8(env, texts);
+    std::vector<std::string> words;
+    for (size_t from = 0; from <= joined.size();) {
+        const size_t to = std::min(joined.find('\n', from), joined.size());
+        words.push_back(joined.substr(from, to - from));
+        from = to + 1;
+    }
+    std::vector<double> scores;
+    if (!rime::T9ScoreContinuations(CandidateUtf8(env, left), words, limit_ms, &scores)) return nullptr;
+    const std::vector<jfloat> values(scores.begin(), scores.end());
+    jfloatArray result = env->NewFloatArray(static_cast<jsize>(values.size()));
+    if (result) env->SetFloatArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+    return result;
+}
+
 // 系统缺内存：放掉停顿时帮着挑整句的第二个模型，三分钟后停下来打字再读回。
 JNIEXPORT void JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeRestSecondModel(JNIEnv*, jobject) {
