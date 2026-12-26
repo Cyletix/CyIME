@@ -195,6 +195,8 @@ speller:
     - xlit/Ⓥ/v/
 
 translator:
+  comment_format:
+    - xform/(^| )-([a-z]+)/$1$2r/   # 儿化的音节写作 -hui，给人看的是 huir
   prefer_sentence_prefix: true
   dictionary: rime_ice
   prism: pinyin_14jian

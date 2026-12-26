@@ -63,6 +63,10 @@ struct T9ScriptOptions {
   // t9/fuzzy_initial_penalty (ln units, 0 = off): what a word pays in the nine-key sentence for each key read as the
   // initial of a 模糊音 spelling (T9FuzzyInitials in t9_joint_decoder.cc).
   double t9_fuzzy_initial_penalty_ = 0;
+  // t9/erhua_alone_cost (ln units, 0 = off): what 事儿 typed shir (one syllable for two characters) pays when it is the
+  // whole input. On nine keys the same keys are as often a common word whose last syllable was typed by its initial
+  // (7447: 视频 shi p, 9267: 晚上 wan s), and those pay t9/spelling_penalty for it. Inside a sentence nothing is paid.
+  double t9_erhua_alone_cost_ = 0;
   double t9_sentence_weight_ = 0.25;
   double t9_sentence_margin_ = 4.605170185988091;  // ln(100) default; configurable via t9/sentence_margin
   int t9_sentence_min_syllables_ = 10;             // configurable via t9/sentence_min_syllables

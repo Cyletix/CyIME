@@ -1067,6 +1067,8 @@ val prepareChineseDictionaries by tasks.registering {
             .replace(vuRule, vuRule + "    - abbrev/^(.*[A-Z].*)\$/\\L\$1/\n" +
                 // 儿化只打一个 r（cyime_erhua）：-zhe 打 zher。
                 "    - abbrev/^-(.+)\$/\$1r/\n    - erase/^-/\n")
+            .also { check(it.split("    - xform/^/［/\n").size == 2) { "Upstream rime_ice comment format changed" } }
+            .replace("    - xform/^/［/\n", "    - xform/(^| )-([a-z]+)/\$1\$2r/\n    - xform/^/［/\n")
             .also { check(it.split(vuRule).size == 2) { "Upstream v/u spelling rules changed" } }
             .let { withUserPhraseForms(withGreekLetters(withChemicalFormulas(withSymbolNames(withDatetimeHints(it))))) } +
             "\ncyime:\n  candidate_policy: true\n" +

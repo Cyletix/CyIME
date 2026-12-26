@@ -37,6 +37,9 @@ t9:
   # 模糊音全开时，按出的一个键先当声母、再按模糊音换成另一个声母（3 当 f 再当 h），这样读出的词每处扣 6。
   # 打全的模糊音（si 当 shi）不扣。2026-11-29：我今天发烧了额 成了 我今天发烧了好。
   fuzzy_initial_penalty: 6.0
+  # 儿化只打一个 r 的「事儿、玩儿」单独打时（整串按键就是它）扣这么多：同样的键更常是最后一个字只打了声母的常用词
+  # （7447 视频、9267 晚上，它们付 spelling_penalty）。写在句子里不扣。0 为不扣。
+  erhua_alone_cost: 3.0
   word_penalty: 8.0
   # 最后一个音节还没打完（542 是 jia，也是 jian、jiang、jiao 的开头）：整句在最后几个音节里另查一次补全的音节，补全的词按打完了算
   # 词组模型分数，每少打一个键扣这么多（自然对数）。从第一个键起的词要三个音节以上（一段时间），两个音节的（打完 shijia 要的是史嘉）不补。
@@ -366,7 +369,8 @@ translator:
   cyime_corrected_word_min_syllables: 2
   spelling_hints: 100
   always_show_comments: true
-  comment_format: []
+  comment_format:
+    - xform/(^| )-([a-z]+)/$1$2r/   # 儿化的音节写作 -hui，给人看的是 huir
   preedit_format:
     - xlit/ABCDEFGHIJKLMNOPQRSTUVWXYZ/abcdefghijklmnopqrstuvwxyz/
 
