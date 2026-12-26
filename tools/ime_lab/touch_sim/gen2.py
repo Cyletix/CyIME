@@ -29,6 +29,7 @@ slip = float(a[a.index("--slip") + 1]) if "--slip" in a else None
 def pair(name): return tuple(float(v) for v in a[a.index(name) + 1].split(",")) if name in a else (0.0, 0.0)
 bias, known = pair("--bias"), pair("--known")
 rng = random.Random(seed)
+if set(mode.split("+")) - {"clean", "slip", "wrong", "drop", "extra", "swap"}: raise SystemExit("unknown mode " + mode)
 def spoil(aimed, kind):
     """As in gen_merged.py. False: the sentence has no place for it."""
     if kind == "wrong":

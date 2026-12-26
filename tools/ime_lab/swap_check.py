@@ -44,8 +44,10 @@ SWAPPED = [("mingtian xiawu yiqi qu kan|dianying", "明天下午一起去看电�
            ("xiage yue|women yiqi chuqu wan", "下个月我们一起出去玩", ""),
            ("mingtian xiawu yiqi qu kan dianyi|ng", "明天下午一起去看电影", ""), ("zhe jia canting de fuwu he|n hao", "这家餐厅的服务很好", ""),
            ("mingtian xiawu|yiqi qu kan|dianying", "明天下午一起去看电影", ""), ("min*gtian xiawu yiqi qu kan* dianying", "明天下午一起去看电影", ""),
-           ("wo xi*ang gei ta da ge|dianhua", "我想给他打个电话", ""), ("xi|age yue women yi*qi chuqu wan", "下个月我们一起出去玩", ""),
-           ("zhe jia* canting de fuwu he|n hao", "这家餐厅的服务很好", "")]
+           ("wo xi*ang gei ta da ge|dianhua", "我想给他打个电话", "九键 14键"), ("xi|age yue women yi*qi chuqu wan", "下个月我们一起出去玩", ""),
+           ("zhe jia* canting de fuwu he|n hao", "这家餐厅的服务很好", ""),
+           # 只错一处的，不许被错两处的读法换掉（您 → 你）
+           ("dou zhide* nin qu kan yi kan", "都值得您去看一看", "14键"), ("ruguo xiang chi tuijia*n nin qu", "如果想吃推荐您去", "14键")]
 
 
 def cases(layout: str, schema: str) -> list[list[str]]:
@@ -76,20 +78,20 @@ def cases(layout: str, schema: str) -> list[list[str]]:
             continue
         letters = spelt.replace(" ", "")
         keys = [code[c] for c in letters if c.isalpha()]
-        wrong, at, same = [], 0, False
-        swaps = []
+        wrong, at, swaps, same = [], 0, [], 0
         for c in letters:
             if c == "|":
-                swaps.append(len(wrong)); same = same or keys[at] == keys[at - 1]
+                swaps.append(len(wrong)); same += keys[at] == keys[at - 1]
             elif c == "*":
                 wrong.append(wrong[-1])
             else:
                 wrong.append(keys[at]); at += 1
-        if same:
+        slips = len(swaps) + letters.count("*") - same
+        if not slips:
             continue  # 这种布局上是同一个键，打反了也一样
         for i in swaps:
             wrong[i - 1], wrong[i] = wrong[i], wrong[i - 1]
-        for kind, typed in (("打错两处" if len(swaps) + letters.count("*") > 1 else "打反", wrong), ("打对", keys)):
+        for kind, typed in (("打错两处" if slips > 1 else "打错一处", wrong), ("打对", keys)):
             rows.append([f"{layout}{kind}{len(rows)}", "".join(typed), text, ";".join(tap(k) for k in typed), "".join(keys), ""])
     return rows
 
