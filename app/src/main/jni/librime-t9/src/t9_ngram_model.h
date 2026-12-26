@@ -33,6 +33,8 @@ class T9NgramModel {
   // mapped until that translation goes. Generation() counts the calls, for callers that cache resolved paths too.
   static void ForgetOpened();
   static unsigned Generation();
+  // Bytes of the models opened since then; 0: none (the file is absent, invalid, or was not asked for yet).
+  static size_t OpenedBytes();
   ~T9NgramModel();
 
   int32_t Id(const char* text, size_t size) const;
