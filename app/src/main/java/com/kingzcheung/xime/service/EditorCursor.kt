@@ -116,10 +116,15 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     }
 
     private fun freshSnapshot(ic: InputConnection): ExtractedText? =
-        runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()?.takeIf {
+        if (TerminalEditor.remoteScreen && ic is TrackedInputConnection) null
+        else runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()?.takeIf {
             val length = it.text?.length ?: return@takeIf false
             it.startOffset >= 0 && it.selectionStart in 0..length && it.selectionEnd in 0..length
-        } ?: surroundingSnapshot(ic)
+        } ?: if (emptyShell(ic)) null else surroundingSnapshot(ic)
+
+    /** 投屏、远程桌面的空壳连接：读到的空串不说明任何事，光标只能靠方向键让对面去移（#732）。 */
+    private fun emptyShell(ic: InputConnection): Boolean =
+        ic is TrackedInputConnection && (TerminalEditor.remoteScreen || ic.emptyShell())
 
     private fun dragSnapshot(ic: InputConnection): ExtractedText? {
         val now = clock()
@@ -266,6 +271,7 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
      * 光标已在文字末尾（文首）就算到头。两样都读不出才是 null，由调用方决定（这时只能交给宿主）。
      */
     private fun sideHasText(ic: InputConnection, backwards: Boolean, extracted: () -> ExtractedText?): Boolean? {
+        if (emptyShell(ic)) return null
         runCatching { if (backwards) ic.getTextBeforeCursor(1, 0) else ic.getTextAfterCursor(1, 0) }
             .getOrNull()?.let { return it.isNotEmpty() }
         val current = extracted() ?: return null
@@ -417,7 +423,7 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     fun moveLine(ic: InputConnection, direction: Int, selecting: Boolean = false, multiLine: Boolean = false,
         lines: VisualLines? = null): Boolean {
         if (direction == 0) return false
-        if (lines != null || !multiLine) return moveVertical(ic, direction, selecting, lines)
+        if (lines != null || (!multiLine && !emptyShell(ic))) return moveVertical(ic, direction, selecting, lines)
         val key = if (direction < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
         return sendHostMove(ic, key, selecting, guardEdge = true)
     }
@@ -459,7 +465,7 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
             val adjacent = runCatching {
                 if (backwards) ic.getTextBeforeCursor(1, 0) else ic.getTextAfterCursor(1, 0)
             }.getOrNull()
-            if (adjacent.isNullOrEmpty()) return false
+            if (adjacent.isNullOrEmpty() && !emptyShell(ic)) return false
         }
         return sendKeyPair(ic, key, selecting)
     }

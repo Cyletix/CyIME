@@ -6290,8 +6290,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         digitSeparatorGuess.selectionChanged(newSelStart, newSelEnd)
         // 先对上回执，下面再问光标前文字时才知道记住的那份还算不算数。
-        (currentInputConnection as? TrackedInputConnection)?.memory
-            ?.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        (currentInputConnection as? TrackedInputConnection)?.let {
+            it.memory.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+            it.keepsNoText.selectionReported(newSelStart, newSelEnd)
+        }
         keyRouter.selectedEnglishCompletion.onSelection(newSelStart, newSelEnd) {
             if (isSecretEditor() || com.kingzcheung.xime.settings.IncognitoState.active) null
             else SelectedEnglishCompletion.caret(currentInputConnection)
@@ -7113,6 +7115,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         // 秘密输入框判定（密码/终端，不含 NO_SUGGESTIONS）：英文联想/回删替换的禁用线
         editorSecret = EditorInfoClassifier.isSecretEditor(attribute)
         TerminalEditor.active = EditorInfoClassifier.isTerminalEditor(attribute)
+        TerminalEditor.remoteScreen = EditorInfoClassifier.isRemoteScreenEditor(attribute)
         return editorInputPolicy.begin(attribute, restarting, uiState.value.isAsciiMode, uiState.value.currentSchemaId,
             addressEnglish = SettingsPreferences.getPrefsPublic(this).getBoolean(
                 com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.ADDRESS_FIELDS_ENGLISH_KEY, true),
@@ -7656,6 +7659,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /** 宿主输入框是终端（见 [TerminalEditor]）；键盘自己的输入框（剪贴板搜索等）不算。 */
     internal fun isTerminalEditor(): Boolean = TerminalEditor.active && !uiState.value.inputTarget.isInternal
+
+    /** 终端、远程桌面：光标退不回刚上屏的字中间，补上的成对结尾会留在光标前面。 */
+    internal fun hostSwallowsText(): Boolean = TerminalEditor.noComposing && !uiState.value.inputTarget.isInternal
 
     /** 终端不接系统粘贴菜单：直接上屏剪贴板文字。不是终端返回 false，由调用方照常交给宿主。 */
     internal fun pasteIntoTerminal(): Boolean {
@@ -8740,7 +8746,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /** 退格：开着「输入成对符号」且光标夹在一对空符号中间时两边一起删，否则照常发退格键。 */
     internal fun sendDeleteKey() {
-        if (SettingsPreferences.isPairedSymbolsEnabled(this) && !isTerminalEditor() && deleteEmptyPairAroundCursor()) return
+        if (SettingsPreferences.isPairedSymbolsEnabled(this) && !hostSwallowsText() && deleteEmptyPairAroundCursor()) return
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
     }
 
