@@ -813,7 +813,7 @@ class MixedTranslator : public Translator {
           for (int w : span.second) {
             const std::string wt = w < 0 ? raw_word : WordText(input, at, span.first, Lexicon::Get().word(w));
             // 双拼 spells a character in two keys, not three: as many letters more hold more Chinese.
-            const double price = w < 0 && double_pinyin_ ? kNameLetter / 2 * raw_word.size() :
+            const double price = w < 0 ? (double_pinyin_ ? kNameLetter / 2 * raw_word.size() : 0.0) :  // w < 0: a name, in no list
                                  !keys_.merged && WrittenSo(input, at, Lexicon::Get().word(w)) ? -kWrittenSo : cost;
             options.push_back({wt, price, keys_.merged ? raw_word : wt});
           }
