@@ -26,6 +26,8 @@ WORDS = [("zheige", "这个", (1, 1, 1)), ("dongwan", "东莞", (1, 1, 2)), ("zh
          ("jiaose", "角色", (1, 1, 3)), ("zhujiao", "主角", (4, 8, 10)), ("niantie", "粘贴", (1, 2, 3)), ("nuanhe", "暖和", (1, 2, 3)), ("faxiao", "发酵", (3, 7, 15))]
 LINES = [("mingtianqudongwanchuchai", "明天去东莞出差"), ("jintiantianqihennuanhe", "今天天气很暖和"), ("fuzhiniantieyixia", "复制粘贴一下"), ("biezhuojimanmanlai", "别着急慢慢来"),
          ("zheigeduoshaoqian", "这个多少钱"), ("xiashuidaodusaile", "下水道堵塞了")]
+# 读对的句子：里面有一段正好是误读（zhan ting 也是 暂停），两个模型更喜欢误读那个词也不让它排第一（2026-12-27）。九键同一串键另有读法，不看。
+RIGHT = [("yilouyoushangxialiangcengzhanting", "一楼有上下两层展厅")]
 # 读对的、撞键的常用词还在第一。
 KEPT = [("zhanshi", "展示", (1, 1, 0)), ("chengjiu", "成就", (1, 1, 1)), ("jijie", "季节", (1, 0, 0)), ("tongpao", "同袍", (1, 1, 1)),
         ("duicheng", "堆成", (1, 1, 1)), ("naohua", "脑花", (1, 1, 0)), ("zipao", "紫袍", (1, 1, 0)),
@@ -46,6 +48,7 @@ def main() -> int:
         for index, (name, (schema, keys)) in enumerate(LAYOUTS.items()):
             rows = ["C\t"] + [f"M\t{most[index]}\t{keys(code)}\t{text}" for code, text, most in WORDS + KEPT if most[index]]
             rows += [f"M\t1\t{keys(code)}\t{text}" for code, text in LINES]
+            rows += [f"M\t1\t{keys(code)}\t{text}" for code, text in RIGHT if name != "九键"]
             for _, most, code, word, place, first in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
                 count += 1
                 if not 1 <= int(place) <= int(most):

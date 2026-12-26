@@ -37,7 +37,10 @@ struct T9ScriptOptions {
   bool cylm_long_alternative_ = false;
   // t9/rescore_keys_per_syllable: double pinyin counts syllables by keys (2) for the rescoring's gate.
   size_t t9_rescore_keys_per_syllable_ = 0;
-  using T9Readings = std::unordered_map<string, vector<std::pair<string, double>>>;
+  // One of a word's rarer readings: its code, ln of how rare it is beside the main one, and whether it is a misreading
+  // (data/cyime_misread.tsv: 暂停 zhan ting) and no reading of the word at all.
+  struct T9Reading { string first; double second = 0; bool misread = false; };
+  using T9Readings = std::unordered_map<string, vector<T9Reading>>;
   std::shared_ptr<const T9Readings> t9_readings_;
   bool t9_decoded_cache_ = true;
   size_t t9_source_budget_ = 128;

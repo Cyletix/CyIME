@@ -1869,11 +1869,16 @@ val prepareChineseDictionaries by tasks.registering {
                         .putIfAbsent(fields[1], fields.getOrNull(2)?.trim()?.toDoubleOrNull() ?: 0.0)
                 }
             }
+        val misreadCodes = file("data/cyime_misread.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.substringBeforeLast('\t') }.toSet()
         val readings = firstWeight.flatMap { (text, codes) ->
             val top = codes.values.maxOrNull() ?: 0.0
             if (codes.size < 2 || top <= 0) emptyList() else codes.mapNotNull { (code, weight) ->
                 val share = kotlin.math.ln(maxOf(weight, 1.0) / top)
-                if (share < -1.0) "$text\t$code\t" + String.format(java.util.Locale.ROOT, "%.3f", share) else null
+                // 误读（data/cyime_misread.tsv）另标出来：整句里读对的在前（t9_sentence_rescore.h 的 kT9MisreadMargin）。
+                val misreading = "$text\t$code" in misreadCodes
+                if (share < -1.0 || misreading) "$text\t$code\t" + String.format(java.util.Locale.ROOT, "%.3f", if (share < -1.0) share else 0.0) +
+                    (if (misreading) "\tmisread" else "") else null
             }
         }.sorted()
         check(readings.any { it.startsWith("的\tdi\t") }) { "Minority reading 的 di not found" }
