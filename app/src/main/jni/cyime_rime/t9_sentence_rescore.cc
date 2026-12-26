@@ -1338,7 +1338,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       auto add = [&](const an<Sentence>& sentence) {
         if (sentence->end() != lead->end() || sentence->fuzzy_spelling() || !corrected(sentence)) return;
         const double score = weigh(sentence, total(*sentence));
-        if (std::isfinite(score) && seen.insert(sentence->text()).second) readings.push_back({sentence, score});
+        if (!std::isfinite(score)) return;
+        if (seen.insert(sentence->text()).second) { readings.push_back({sentence, score}); return; }
+        for (auto& reading : readings)
+          if (reading.sentence->text() == sentence->text() && score > reading.score) reading = {sentence, score};
       };
       for (const auto& sentence : *sentences) add(sentence);
       for (const auto& sentence : *fixes) add(sentence);
