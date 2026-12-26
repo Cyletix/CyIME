@@ -43,6 +43,7 @@ class T9RerankModel {
   struct Tree;
   T9RerankModel();
   size_t Room() const;
+  void GiveBack();
   std::vector<double> ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
                                    const std::function<bool()>& stop);
   bool Read(size_t from, const std::function<bool()>& stop);  // false: stopped
