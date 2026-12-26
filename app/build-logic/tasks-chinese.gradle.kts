@@ -174,6 +174,9 @@ val prepareChineseDictionaries by tasks.registering {
     // 常被读错、口语异读的词照那个读音也打得出（着急 zhuo ji、这个 zhei ge），tools/dictionaries/misread/ 生成，见文件头。
     val misread = file("data/cyime_misread.tsv")
     inputs.file(misread)
+    // 儿化的 儿 只打一个 r（这儿 zher、一会儿 yihuir），tools/dictionaries/erhua/ 生成。
+    val erhua = file("data/cyime_erhua.tsv")
+    inputs.file(erhua)
     // 口语「动作 + 时长/动量/结果」短语（讲半天、骂一下、问了一下），词典里没有，逐字拼会出 将半天。同样只往上提，选法见文件头。
     val spokenPhrases = file("data/cyime_spoken_phrases.tsv")
     inputs.file(spokenPhrases)
@@ -1082,7 +1085,11 @@ val prepareChineseDictionaries by tasks.registering {
             // From 11-03 to 12-01 nü and lü also read nu and lu as a fuzzy spelling, and since the fuzzy reading
             // counted as typed, nu showed 女 before 怒 努 and nuer 女儿 before 努尔 (26-key only).
             // A mixed word's syllable (B站 = Bzhan, cyime_mixed above) is typed in lowercase.
-            .replace(vuRule, vuRule + "    - abbrev/^(.*[A-Z].*)\$/\\L\$1/\n")
+            .replace(vuRule, vuRule + "    - abbrev/^(.*[A-Z].*)\$/\\L\$1/\n" +
+                // 儿化只打一个 r（cyime_erhua）：-zhe 打 zher，=tou（头儿）也是，只有 26 键收。
+                "    - abbrev/^[-=](.+)\$/\$1r/\n    - erase/^[-=].*$/\n")
+            .also { check(it.split("    - xform/^/［/\n").size == 2) { "Upstream rime_ice comment format changed" } }
+            .replace("    - xform/^/［/\n", "    - xform/(^| )[-=]([a-z]+)/\$1\$2r/\n    - xform/^/［/\n")
             .also { check(it.split(vuRule).size == 2) { "Upstream v/u spelling rules changed" } }
             .let { withUserPhraseForms(withGreekLetters(withChemicalFormulas(withSymbolNames(withDatetimeHints(it))))) } +
             "\ncyime:\n  candidate_policy: true\n" +
@@ -1837,7 +1844,14 @@ val prepareChineseDictionaries by tasks.registering {
         val iceDict = File(root, "rime_ice.dict.yaml")
         val othersImport = "  - cn_dicts/others   # 一些杂项\n"
         check(iceDict.readText().split(othersImport).size == 2) { "Upstream rime_ice import list changed" }
-        iceDict.writeText(iceDict.readText().replace(othersImport, othersImport + "  - cyime_terms\n  - cyime_di\n  - cyime_mixed\n"))
+        iceDict.writeText(iceDict.readText().replace(othersImport, othersImport + "  - cyime_terms\n  - cyime_di\n  - cyime_mixed\n  - cyime_erhua\n"))
+        // 儿化：前一个字的音节写成 -zhe（一个音节，两个字），26 键、14 键、九键的 speller 里各有一条规则让它打 zher，算打全的。
+        // =tou（头儿）只有 26 键收。别的方案（双拼、注音、导入的）打不出这两个记号；注音的 - 键是 ㄦ，它的方案自己先删。
+        val erhuaRows = erhua.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+        check(erhuaRows.size > 100 && erhuaRows.all { it.matches(Regex("[^\t]*儿[^\t]*\t(?:[a-z]+ )*[-=][a-z]+(?: [a-z]+)*\t\\d+")) }) { "Bad row in data/cyime_erhua.tsv" }
+        File(root, "cyime_erhua.dict.yaml").writeText(
+            "# 儿化只打一个 r 的词（CyIME tools/dictionaries/erhua/）。\n---\nname: cyime_erhua\nversion: \"1\"\nsort: by_weight\n...\n" +
+            erhuaRows.joinToString("\n", postfix = "\n"))
         // Minority readings for the joint decoder (t9/reading_table), same rule as tools/ime_lab/reading_table.py:
         // ln(count / count of the text's main reading) when below -1. The word model scores words, not readings,
         // so 的 (also di, as in 目的) took momodi from 默默地. The first imported table wins, as in Rime;

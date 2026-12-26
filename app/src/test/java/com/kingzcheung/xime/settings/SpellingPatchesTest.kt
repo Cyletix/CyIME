@@ -187,7 +187,7 @@ class SpellingPatchesTest {
         assertTrue(algebra.any { it.contains("[as]") })
         val items = linkedSetOf(SpellingPatches.Fuzzy.S, SpellingPatches.Fuzzy.AN, SpellingPatches.Fuzzy.EN)
         val custom = SpellingPatches.patch("", SpellingPatches.fuzzyLines(algebra, items))!!
-        val erased = algebra.takeWhile { !it.startsWith("xform/") && !it.startsWith("xlit/") }.filter { it.startsWith("erase/") }
+        val erased = algebra.takeWhile { !it.startsWith("xform/") && !it.startsWith("xlit/") }.filter { it.startsWith("erase/") && it != "erase/^[-=].*$/" }
         assertEquals(erased + items.flatMap { it.penalized } + algebra, algebraIn(custom))
     }
 
@@ -219,6 +219,27 @@ class SpellingPatchesTest {
         assertFalse("lCE" in spellingsOf(k14, "lie"))
         val nine = SpellingPatches.algebraOf(java.io.File("src/main/assets/rime_chinese/t9_pinyin.schema.yaml").readText())!!
         assertTrue("九键 lve 应能打 583", "583" in spellingsOf(nine, "lve"))
+    }
+
+    /** 儿化只打一个 r：这儿 = -zhe 打 zher，14 键、九键、26 键都认，开着模糊音也认；=tou（头儿）只有 26 键认；注音的 - 键是 ㄦ，一条不留。 */
+    @Test fun erhuaIsTypedWithOneR() {
+        fun rules(name: String) = SpellingPatches.algebraOf(java.io.File("src/main/assets/rime_chinese/$name.schema.yaml").readText())!!
+        val fuzzy = linkedSetOf(SpellingPatches.Fuzzy.NL, SpellingPatches.Fuzzy.RL)
+        val k14 = rules("pinyin_14jian")
+        val nine = rules("t9_pinyin")
+        val letters = listOf("abbrev/^([a-z]).+$/\$1/", "abbrev/^[-=](.+)$/\$1r/", "erase/^[-=].*$/")
+        for (plain in listOf(false, true)) {
+            fun with(algebra: List<String>) = if (plain) algebra
+                else algebraIn(SpellingPatches.patch("", SpellingPatches.fuzzyLines(algebra, fuzzy))!!)
+            assertTrue(spellingsOf(with(k14), "-zhe").containsAll(listOf("zher", "ZGEE")))
+            assertTrue("9437" in spellingsOf(with(nine), "-zhe"))
+            assertTrue("tour" in spellingsOf(with(letters), "=tou"))
+            for (algebra in listOf(k14, nine)) assertTrue(spellingsOf(with(algebra), "=tou").isEmpty())
+            for (algebra in listOf(k14, nine, letters))
+                assertTrue(spellingsOf(with(algebra), "-zhe").none { it.startsWith("-") || it.length < 3 })
+        }
+        val zhuyin = rules("cyime_zhuyin").takeWhile { it.startsWith("erase/") }
+        for (syllable in listOf("-dian", "-ming", "=tou")) assertTrue(spellingsOf(zhuyin, syllable).isEmpty())
     }
 
     /**

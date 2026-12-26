@@ -77,6 +77,8 @@ speller:
   algebra:
     # 词库里带大写字母的读音（A 股的 A）在大千键盘上打不出，还会撞上下面的注音大写码。
     - erase/^.*[A-Z].*$/
+    # 儿化的音节（-dian、=tou，见 build-logic 的 cyime_erhua）只给拼音键盘；大千键盘的 - 键是 ㄦ，留着会撞上。
+    - erase/^[-=].*$/
     # 拼音 → 注音（rime-bopomofo zhuyin.yaml 的 pinyin_to_zhuyin，雾凇的 ü 写作 v）
     - xform/iu/iou/
     - xform/ui/uei/
