@@ -336,7 +336,8 @@ class SpaceAfterTypingImeTest {
     /** 等一会儿，边等边让键盘照常刷新：测试框架接管了画面的时钟，光睡不刷新，栏上画着的一直是上一个键的候选（52001168162）。 */
     private fun linger(millis: Long) {
         val until = SystemClock.uptimeMillis() + millis
-        do { rule.mainClock.advanceTimeByFrame(); SystemClock.sleep(minOf(8L, millis)) } while (SystemClock.uptimeMillis() < until)
+        // 一帧 16 毫秒，真的也等 16 毫秒：画面的时钟走快了，按着不到 0.4 秒也会被当成长按（52007442735）。
+        do { rule.mainClock.advanceTimeByFrame(); SystemClock.sleep(16) } while (SystemClock.uptimeMillis() < until)
     }
 
     private fun touch(action: Int, down: Long, at: android.graphics.PointF) {
