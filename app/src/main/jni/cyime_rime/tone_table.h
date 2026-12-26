@@ -3,12 +3,14 @@
 #ifndef CYIME_TONE_TABLE_H_
 #define CYIME_TONE_TABLE_H_
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <utf8_safe.h>
@@ -24,11 +26,23 @@ struct ToneSyllable {
 class ToneTable {
  public:
   // Lines of "<syllable>\t<tone 1-5, 6: neutral, but not as the first of a word>\t<characters>"; null when there is no such file or nothing in it.
+  // "=\t0\t<words, a space between them>": words read with a tone their characters take nowhere else (溜達 ㄉㄚˉ).
   static std::shared_ptr<const ToneTable> Load(const std::string& path) {
     std::ifstream in(path);
     auto table = std::make_shared<ToneTable>();
     for (std::string line; std::getline(in, line);) {
       if (!line.empty() && line.back() == '\r') line.pop_back();
+      if (line.compare(0, 4, "=\t0\t") == 0) {
+        for (size_t at = 4; at < line.size();) {
+          const size_t end = std::min(line.find(' ', at), line.size());
+          if (end > at) table->words_.insert(line.substr(at, end - at));
+          size_t characters = 0;
+          for (size_t i = at; i < end; ++i) characters += (static_cast<unsigned char>(line[i]) & 0xC0) != 0x80;
+          table->longest_ = std::max(table->longest_, characters);
+          at = end + 1;
+        }
+        continue;
+      }
       const size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1);
       if (b == std::string::npos || a == 0 || b != a + 2 || line[a + 1] < '1' || line[a + 1] > '6') continue;
       const auto tone = static_cast<uint8_t>(1u << (line[a + 1] - '1'));
@@ -43,6 +57,18 @@ class ToneTable {
   const ToneSyllable* Find(const std::string& syllable) const {
     const auto row = rows_.find(syllable);
     return row == rows_.end() ? nullptr : &row->second;
+  }
+
+  // Whether the `index`th character of `text`, a word or a sentence, stands in one of those words.
+  bool InWord(const std::string& text, size_t index) const {
+    std::vector<size_t> at;
+    for (auto p = text.cbegin(); p != text.cend(); SafeNext(p, text.cend())) at.push_back(static_cast<size_t>(p - text.cbegin()));
+    at.push_back(text.size());
+    if (index + 1 >= at.size()) return false;
+    for (size_t from = index + 1 > longest_ ? index + 1 - longest_ : 0; from <= index; ++from)
+      for (size_t to = index + 1; to < at.size() && to - from <= longest_; ++to)
+        if (words_.count(text.substr(at[from], at[to] - at[from]))) return true;
+    return false;
   }
 
   // The tone (1-5) a 大千 key stands for; 0: the key is no tone. Tone keys only ever end a syllable.
@@ -70,6 +96,8 @@ class ToneTable {
 
  private:
   std::unordered_map<std::string, ToneSyllable> rows_;
+  std::unordered_set<std::string> words_;
+  size_t longest_ = 0;  // characters
 };
 
 }  // namespace cyime
