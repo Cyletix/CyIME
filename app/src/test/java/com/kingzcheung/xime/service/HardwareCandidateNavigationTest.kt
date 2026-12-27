@@ -746,4 +746,31 @@ class HardwareCandidateNavigationTest {
         idle.refined(before, after)
         assertEquals(0, idle.shownStart(before))
     }
+
+    /** 换掉旧的一版以后又自己翻了组：按数字时不能再照旧那一版编号（2026-12-27 复查）。 */
+    @Test fun pagingAfterTheLookCountsFromTheNewList() {
+        val navigation = HardwareCandidateNavigation()
+        assertFalse(navigation.pagedSince(0L))
+        navigation.notePaged(1260L)
+        // 1400 按下：往回看四分之一秒是 1150，那以后翻过组。
+        assertTrue(navigation.pagedSince(1400L - ShownFrame.SEEN_MS))
+        // 1600 按下：往回看是 1350，翻组在那以前，看着的仍可能是换掉的那一版。
+        assertFalse(navigation.pagedSince(1600L - ShownFrame.SEEN_MS))
+    }
+
+    /** 看着的旧一版里那个数字是插件加进去的词：在新的一版里找同一个，找不到就不选，不换成引擎的词。 */
+    @Test fun anAddedWordIsFoundAgainOrNotPicked() {
+        val before = composition.copy(candidates = listOf("测试", "侧室", "😀"),
+            candidateActions = listOf(CandidateAction.engine(0), CandidateAction.engine(1), CandidateAction.plugin("😀")))
+        val after = before.copy(engineRevision = 5L, candidates = listOf("策士", "测试", "侧室", "😀"),
+            candidateActions = listOf(CandidateAction.engine(0), CandidateAction.engine(1), CandidateAction.engine(2),
+                CandidateAction.plugin("😀")))
+        assertNull(before.aimAt(2))
+        assertTrue(before.isAddedRow(2))
+        assertFalse(before.isAddedRow(1))
+        assertEquals(3, before.addedRowIn(after, 2))
+        val gone = after.copy(candidates = after.candidates.take(3), candidateActions = after.candidateActions.take(3))
+        assertNull(before.addedRowIn(gone, 2))
+        assertNull(before.addedRowIn(after.copy(inputText = "ceshib"), 2))
+    }
 }
