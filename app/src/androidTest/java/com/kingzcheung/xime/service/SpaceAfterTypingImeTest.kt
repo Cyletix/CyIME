@@ -402,10 +402,11 @@ class SpaceAfterTypingImeTest {
     }
 
     /**
-     * 手指点候选，停顿整理刚好这时候换了候选（2026-12-27，#1302「首候选词突然刷新成其他的」）。真的触摸，两种时机：
-     * 按着的时候换的；看清了、手指还没落下时刚换的（人来不及反应）。选中的都要是看清的那一版里手指指着的词，不能是换上来的那个。
+     * 手指点候选，停顿整理刚好这时候换了候选（2026-12-27，#1302「首候选词突然刷新成其他的」）。真的触摸，三种时机：
+     * 按着的时候换的；看清了、手指还没落下时刚换的（人来不及反应）；照平常的停顿 0.2 秒就换、0.35 秒左右点下去的（换得早）。
+     * 选中的都要是手指瞄准的那一版里指着的词，不能是换上来的那个。
      * 撞不上的（整理没换这个位置、换得太早）不算，只数个数。模拟器上整理多半赶在看清以前就换好了（104 次只撞上 2 次，
-     * 51989572474），所以 26 键、14 键把停顿固定推迟到 700 毫秒；九键的停顿是写死的，只有按着时换的撞得上。
+     * 51989572474），所以前两种 26 键、14 键把停顿固定推迟到 700 毫秒；九键的停顿是写死的，只有按着时换的撞得上。
      */
     @Test fun aTappedCandidateIsTheOneTheFingerAimedAt(): Unit = withKeyboard {
         val failures = ArrayList<String>()
@@ -415,12 +416,13 @@ class SpaceAfterTypingImeTest {
         val pause = controller.javaClass.getDeclaredField("omissionPause").apply { isAccessible = true }
         val usual = pause.get(controller)
         restoreBudget = { pause.set(controller, usual) }
-        pause.set(controller, OmissionPause(minDelayMs = 700L, maxDelayMs = 700L, budgetMs = 5000L))
         // 改前的代码里没有这一项：那时是 null。点击传到了键盘，瞄准的就用掉了。
         val aim = runCatching { controller.javaClass.getDeclaredField("tapAim").apply { isAccessible = true } }.getOrNull()
         for ((schema, inputs) in sentences) {
             switchTo(schema)
-            for (letters in inputs) for (index in 0..1) for (holding in listOf(true, false)) {
+            for (letters in inputs) for (index in 0..1) for (timing in listOf("按着时换", "刚换就点", "换得早")) {
+                pause.set(controller, if (timing == "换得早") OmissionPause(budgetMs = 5000L)
+                    else OmissionPause(minDelayMs = 700L, maxDelayMs = 700L, budgetMs = 5000L))
                 val keys = letters.map { letter ->
                     if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
                 rule.runOnUiThread { editor.setText("") }
@@ -442,7 +444,19 @@ class SpaceAfterTypingImeTest {
                 val at = spot
                 var how = ""
                 if (aimed != null && at != null && !replaced()) {
-                    if (holding) {
+                    if (timing == "换得早") {
+                        while (!replaced() && SystemClock.uptimeMillis() < shownAt + 250) linger(1)
+                        val swapped = SystemClock.uptimeMillis()
+                        // 按下前四分之一秒落在旧的一版放着的正中间：两头差几帧也不会认错。
+                        val from = shownAt + ShownFrame.SEEN_MS + (swapped - shownAt) / 2
+                        if (replaced() && swapped - shownAt >= 100) {
+                            while (SystemClock.uptimeMillis() < maxOf(from, swapped + 32)) linger(1)
+                            val down = SystemClock.uptimeMillis()
+                            touch(android.view.MotionEvent.ACTION_DOWN, down, at); linger(40)
+                            touch(android.view.MotionEvent.ACTION_UP, down, at)
+                            if (down - ShownFrame.SEEN_MS in shownAt + 25..swapped - 25) how = timing
+                        }
+                    } else if (timing == "按着时换") {
                         // 九键换得早，早点按下去；按下时手指底下是它就算。
                         val from = shownAt + if (schema == "t9_pinyin") 130 else 480
                         while (SystemClock.uptimeMillis() < from && !replaced()) linger(1)
@@ -453,7 +467,7 @@ class SpaceAfterTypingImeTest {
                             val changed = replaced()
                             if (changed) linger(40)
                             touch(android.view.MotionEvent.ACTION_UP, down, at)
-                            if (changed) how = "按着时换"
+                            if (changed) how = timing
                         }
                     } else {
                         while (!replaced() && SystemClock.uptimeMillis() < shownAt + 1500) linger(1)
@@ -463,7 +477,7 @@ class SpaceAfterTypingImeTest {
                             val down = SystemClock.uptimeMillis()
                             touch(android.view.MotionEvent.ACTION_DOWN, down, at); linger(40)
                             touch(android.view.MotionEvent.ACTION_UP, down, at)
-                            if (down - swapped < 230) how = "刚换就点"
+                            if (down - swapped < 230) how = timing
                         }
                     }
                 }
@@ -477,7 +491,7 @@ class SpaceAfterTypingImeTest {
                     missed++
                     linger(800)
                     val last = service.candidateState.value
-                    Log.i(TAG, "$schema $letters tap=$index holding=$holding missed spot=${at != null} revisions=$before,${old.engineRevision},${last.engineRevision} aimed=$aimed last=${last.candidates.take(3)}")
+                    Log.i(TAG, "$schema $letters tap=$index $timing missed spot=${at != null} revisions=$before,${old.engineRevision},${last.engineRevision} aimed=$aimed last=${last.candidates.take(3)}")
                 } else {
                     covered++
                     // 选中的那几个字：整句已经在编辑框里，只选了前半句的在拼音回显开头。要一字不差：第二个候选常是首选的前半截，
@@ -498,7 +512,7 @@ class SpaceAfterTypingImeTest {
         val scoring = service.rimeEngine.t9ScoringStatus()
         Log.i(TAG, "RESULT tap covered=$covered missed=$missed dropped=$dropped timings=$timings failed=${failures.size} scoring=$scoring")
         assertTrue("${failures.size}/$covered\n" + failures.joinToString("\n"), failures.isEmpty())
-        if ("sentence=ready" in scoring.toString()) for (how in listOf("按着时换", "刚换就点"))
+        if ("sentence=ready" in scoring.toString()) for (how in listOf("按着时换", "刚换就点", "换得早"))
             assertTrue("$how 一次都没撞上：$timings", timings.keys.any { it.endsWith(how) })
     }
 
