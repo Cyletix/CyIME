@@ -769,6 +769,11 @@ class HardwareCandidateNavigationTest {
         assertTrue(before.isAddedRow(2))
         assertFalse(before.isAddedRow(1))
         assertEquals(3, before.addedRowIn(after, 2))
+        assertEquals(3, before.aimedIndexIn(after, 2))
+        // 点候选：手指底下旧的一版是那个插件词，认得出是旧的一版的，不换成现在手指底下的词。
+        val drawn = com.kingzcheung.xime.ui.keyboard.BarWord(2, "😀", before.candidates)
+        candidateAim(after, listOf(before), com.kingzcheung.xime.ui.keyboard.BarWord(2, "侧室", after.candidates), drawn)!!
+            .let { assertSame(before, it.state); assertEquals(2, it.index) }
         val gone = after.copy(candidates = after.candidates.take(3), candidateActions = after.candidateActions.take(3))
         assertNull(before.addedRowIn(gone, 2))
         assertNull(before.addedRowIn(after.copy(inputText = "ceshib"), 2))
