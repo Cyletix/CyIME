@@ -15,12 +15,21 @@ runner=$($adb shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrument
 echo "$app $test_apk $runner"
 $adb logcat -G 16M
 status=0
+# 真触摸候选栏的用例要自己一个进程：键盘的画面跟着第一个用例的时钟走，那个用例一结束就不再刷新，后面的用例点到的是几千版以前
+# 画的候选，一律点了没反应（52027708193，2026-12-27）。整个类一起跑时把它挪出来单独跑。
+apart=aTappedCandidateIsTheOneTheFingerAimedAt
 run() {
+  case "$2" in
+    *.SpaceAfterTypingImeTest) one "$1" "$2" -e notClass "$2#$apart"; one "$1-tap" "$2#$apart" ;;
+    *) one "$1" "$2" ;;
+  esac
+}
+one() {
   $adb logcat -c
-  $adb shell am instrument -w -r -e realIme true -e class "$2" "$runner" | tr -d '\r' > "$out/instrument-$1.txt"
+  $adb shell am instrument -w -r -e realIme true -e class "$2" "${@:3}" "$runner" | tr -d '\r' > "$out/instrument-$1.txt"
   grep -v "^INSTRUMENTATION_STATUS: \(class\|current\|id\|numtests\|test\)=" "$out/instrument-$1.txt" | tail -60
   $adb logcat -d > "$out/logcat-$1.txt"
-  grep -E "${2##*.}|SpaceAfterTyping|candidate tap" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-400 | tail -400
+  grep -E "$(echo "${2##*.}" | cut -d'#' -f1)|SpaceAfterTyping|candidate tap" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-400 | tail -400
   grep -q "^OK (" "$out/instrument-$1.txt" || status=1
 }
 echo "== 不带整句模型"; run plain "$1"

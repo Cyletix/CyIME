@@ -1959,7 +1959,10 @@ public:
     bool refineT9Sentences() {
         if (!rime || !session_id_ || rime::T9SentenceRefinementState() != 2) return false;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
-        if (!session || session->context()->input().empty() || session->schema()->schema_id() != "t9_pinyin") return false;
+        // 九键全拼和九键双拼（DoublePinyinScheme.t9Schema）：谁写了 t9/joint_decoder，谁的整句在后台打分（2026-12-27 以前只认 t9_pinyin）。
+        bool nine_keys = false;
+        if (!session || session->context()->input().empty() || !session->schema()->config() ||
+            !session->schema()->config()->GetBool("t9/joint_decoder", &nine_keys) || !nine_keys) return false;
         struct RefinementScope {
             RefinementScope() { rime::T9SetRefiningSentences(true); }
             ~RefinementScope() { rime::T9SetRefiningSentences(false); }
