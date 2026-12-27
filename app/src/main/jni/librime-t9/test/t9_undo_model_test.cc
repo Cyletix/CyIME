@@ -1807,6 +1807,7 @@ struct RandomUndo {
     std::string parted;               // 后面按过分词键的那些键
     std::string trace;
     char next = '!';
+    bool edited = false;
 
     std::string Left() const {
         std::string left;
@@ -1819,7 +1820,24 @@ struct RandomUndo {
         m.DigitPressed(next);
         next = next == '~' ? '!' : static_cast<char>(next + 1);
     }
+    // 在编辑条里把还没选的编码改成别的。改过以后键不再各是各的，分词键只看改之前的。
+    void Edit(const std::string& now) {
+        trace += " 改成" + now;
+        edited = true;
+        EXPECT_TRUE(m.ReplaceEditableSuffix(now)) << trace;
+        std::string keys = now;
+        keys.erase(std::remove(keys.begin(), keys.end(), '\''), keys.end());
+        for (char& key : keys) if (key >= 'a') key = "22233344455566677778889999"[key - 'a'];
+        EXPECT_EQ(Left(), keys) << trace;
+    }
+    // 清空再撤销清空：处理器存的是一份复制。
+    void SaveAndRestore() {
+        T9UndoModel saved = m;
+        m.Clear();
+        m = std::move(saved);
+    }
     void Separate() {
+        if (edited) return;
         if (parted.find(Left().back()) != std::string::npos) return;
         trace += " 分";
         m.SeparatorPressed();
@@ -1830,6 +1848,7 @@ struct RandomUndo {
         const std::string left = Left();
         const T9Buffer buffer = m.ToBuffer();
         std::string behind;
+        if (edited) return behind;
         for (const int pos : buffer.separator_positions) {
             EXPECT_TRUE(pos > 0 && pos <= static_cast<int>(buffer.digit_sequence.size())) << pos << trace;
             if (pos <= 0 || pos > static_cast<int>(buffer.digit_sequence.size())) continue;
@@ -1888,7 +1907,7 @@ struct RandomUndo {
             if (picked.empty()) return false;
             EXPECT_EQ(now, picked.back() + left) << trace;
             const std::string behind = Parted();
-            for (const char key : picked.back())
+            for (const char key : edited ? std::string() : picked.back())
                 if (parted.find(key) != std::string::npos)
                     EXPECT_NE(behind.find(key), std::string::npos) << "「" << key << "」后面的分词键没回来" << trace;
             picked.pop_back();
@@ -1904,9 +1923,14 @@ TEST(T9UndoModelTest, RandomBackspaceKeepsEveryKeyInItsPlace) {
         std::mt19937 random(seed);
         const auto dice = [&](int n) { return static_cast<int>(random() % static_cast<unsigned>(n)); };
         RandomUndo u;
+        const bool edits = seed % 4 == 3;
         for (int step = 0; step < 30; ++step) {
             const int what = dice(seed % 2 ? 10 : 11);
-            if (what == 10) { if (!u.Left().empty()) u.Separate(); }
+            if (dice(8) == 0) u.SaveAndRestore();
+            if (edits && dice(12) == 0) {
+                static const char* const kNow[] = {"", "43", "4'3", "ni", "2345678", "ni'hao'6"};
+                u.Edit(kNow[dice(6)]);
+            } else if (what == 10) { if (!u.Left().empty()) u.Separate(); }
             else if (what < 4) u.Type();
             else if (what < 5 && u.Unread() > 0) u.Read(1 + dice(std::min(4, u.Unread())));
             else if (what < 7 && u.Left().size() > 1) u.Pick(1 + dice(static_cast<int>(u.Left().size()) - 1));

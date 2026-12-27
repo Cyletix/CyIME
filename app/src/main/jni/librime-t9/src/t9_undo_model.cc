@@ -275,6 +275,9 @@ bool T9UndoModel::ReplaceEditableSuffix(const std::string& pinyin) {
         return op.kind == T9SegmentOp::kEditBoundary;
     }), ops_.end());
     while (!segments_.empty() && !segments_.back().IsActive()) segments_.pop_back();
+    for (auto& op : ops_)
+        if (op.kind == T9SegmentOp::kTailConsume)
+            op.segment_index = std::min(op.segment_index, static_cast<int>(segments_.size()));
 
     // The new suffix must be removed before crossing into the old commit chain.
     // In particular, linked RC+TailConsume must not preempt deletion of the new

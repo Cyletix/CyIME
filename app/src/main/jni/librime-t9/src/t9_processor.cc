@@ -1774,8 +1774,13 @@ void T9Processor::ReplaceFullPinyin(const std::string& pinyin) {
 }
 
 bool T9Processor::ReplaceEditableSuffix(const std::string& pinyin) {
+    const int keys_before = static_cast<int>(undo_model_.ToBuffer().digit_sequence.size());
     if (left_panel_mode_ == t9_panel_state::LeftPanelMode::kNone ||
         !undo_model_.ReplaceEditableSuffix(pinyin)) return false;
+    // 改掉的键上拂动固定的字母不算数了，前面选掉的留着。
+    const int edited = static_cast<int>(std::count_if(pinyin.begin(), pinyin.end(), [](char c) { return c != '\''; }));
+    MoveLetterConstraints(keys_before - static_cast<int>(input_buffer_.digit_sequence.size()),
+                          static_cast<int>(undo_model_.ToBuffer().digit_sequence.size()) - edited);
     input_buffer_ = undo_model_.ToBuffer();
     original_digit_sequence_ = input_buffer_.digit_sequence;
     last_commit_digit_sequence_.clear();

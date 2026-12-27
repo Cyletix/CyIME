@@ -1675,7 +1675,7 @@ class PolicyTranslation : public Translation {
     for (size_t i = 0; i < head_.size(); ++i) {
       const auto p = As<Phrase>(Candidate::GetGenuineCandidate(head_[i]));
       if (!p || As<Sentence>(p) || p->start() != start || p->end() >= end_ || p->end() <= start || p->type() == "completion" ||
-          Corrected(p) || HanCharacters(p->text()).empty() || HasLatin(p->text())) continue;
+          Corrected(p) || HanCharacters(p->text()).empty() || HasLatin(p->text()) || p->entry().cyime_unread) continue;
       slots.push_back(i);
       pieces.push_back({head_[i], cyime::PieceScore(p->weight(), HanCharacters(p->text()).size(), rest[p->end() - start])});
     }
