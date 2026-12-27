@@ -14,9 +14,15 @@
 #ifndef CYIME_MIXED_INPUT_H_
 #define CYIME_MIXED_INPUT_H_
 
+#include <memory>
 #include <string>
 
 class T9NgramModel;
+
+namespace rime {
+class Candidate;
+class Engine;
+}  // namespace rime
 
 namespace cyime {
 
@@ -26,6 +32,11 @@ namespace cyime {
 double MixedTextLogProb(const T9NgramModel* model, const std::string& text);
 
 void RegisterMixedInput();
+
+// The mixed sentence that led the menu when the typing stopped (cyime_candidate_policy NoteSeen), for the menu the pause
+// makes again of the same keys after the same text; null when there is none or another input is in the menu. The order
+// filter puts it back third when the new menu has it nowhere (CandidatePolicy KeepSeen does that for the others).
+void SetSeenMixed(const rime::Engine* engine, std::shared_ptr<rime::Candidate> seen);
 
 }  // namespace cyime
 
