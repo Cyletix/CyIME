@@ -388,7 +388,9 @@ class DoublePinyinSchemeTest {
             assertTrue(text.contains("  prism: $id\n"))
             assertTrue(text.contains("  left_panel_mode: pinyin\n  double_pinyin: true\n  isDisplayOriginalPreedit: false\n"))
             assertTrue(text.contains("    - t9_processor\n") && text.contains("    - t9_filter\n"))
-            assertFalse(text.contains("joint_decoder") || text.contains("cylm"))
+            // 整句由九键那套解码拼（2026-12-27 以前没接，见 T9DoublePinyinOutputParityTest）；cylm 的整句按全拼数字码算，不用。
+            assertTrue(text.contains("\n  joint_decoder: true\n"))
+            assertFalse(text.contains("cylm"))
             val rules = text.substringAfter("  algebra:\n").lines().takeWhile { it.startsWith("    - ") }
                 .map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
             assertEquals(scheme.algebra().size + scheme.separatorRules().size + 8, rules.size)

@@ -220,8 +220,9 @@ data class DoublePinyinScheme(
 
     /**
      * 九键版本：每个音节的两个双拼键换成所在的数字键（如小鹤 zhong = vs → 87）。
-     * 只用 Rime 的拼写运算和词库，不开九键拼音的整句解码与左侧拼音栏（它们按全拼计算）。
-     * 词库、学习记录与 26 键双拼共用 rime_ice。
+     * 拼写运算和词库是 Rime 的；整句由九键那套解码（t9/joint_decoder）拼，停一下照样由整句模型整理，和九键全拼一样。
+     * 2026-12-27 以前没接，整句只有 Rime 自己按词频拼的一条，不看前文。按偏、漏键、打反不查：两个数字几乎都读得成一个字，
+     * 分不出是不是按错。词库、学习记录与 26 键双拼共用 rime_ice。
      */
     fun t9Schema(): String {
         require(this == FLYPY || valid())
@@ -316,6 +317,57 @@ data class DoublePinyinScheme(
             |  left_panel_mode: pinyin
             |  double_pinyin: true
             |  isDisplayOriginalPreedit: false
+            |  # 整句（2026-12-27）：词库词、学过的词和词组模型一起从左到右拼，停一下再由整句模型挑，和九键全拼（t9_pinyin.schema.yaml 的
+            |  # t9 段，每一项的来由写在那里）同一套；没写在下面的几项照旧不用：拼法里没有简拼和儿化，按偏、漏键、打反不查，单独发的短话表是全拼的。
+            |  # 没有词组模型（t9_ngram.lm）时按词频拼。
+            |  joint_decoder: true
+            |  source_budget: 128
+            |  pool_budget: 64
+            |  # 九键全拼是 16：双拼两个数字平均能读成六七个音节，同一串数字的词多得多。
+            |  dictionary_beam: 64
+            |  sentence_beam: 24
+            |  result_budget: 12
+            |  display_sentences: 2
+            |  display_sentence_margin: 2.0
+            |  # 九键全拼是 9：双拼四个字正好 8 键，写 9 就从不给第二句。
+            |  more_sentences_min_keys: 7
+            |  # 一个键加分词键打声母的（9'6'5' 在哪里），这么多键以内照词库出词。九键全拼是 11；双拼四个字以上现拼的好得多。
+            |  initials_apart_keys: 7
+            |  spelling_penalty: 5.0
+            |  fuzzy_initial_penalty: 6.0
+            |  word_penalty: 8.0
+            |  tail_completion_weight: -3.0
+            |  pieces_by_rest: true
+            |  sentence_model: t9_rerank
+            |  sentence_weight: 2.05
+            |  sentence_margin: 1.70
+            |  sentence_min_syllables: 4
+            |  sentence_max_candidates: 24
+            |  sentence_reorder_all: true
+            |  sentence_use_context: true
+            |  search_lines: 6
+            |  search_tried: 16
+            |  search_beside: 16
+            |  word_choice_weight: 0.75
+            |  word_choice_margin: 0.5
+            |  ngram_model: t9_ngram
+            |  ngram_sentence_start: true
+            |  ngram_user_weight: 0.05
+            |  ngram_user_input_weight: 0.9
+            |  ngram_dictionary_prior: 0.02
+            |  ngram_typo_bigrams: ["觉 的"]
+            |  learned_evidence_prior: 3000
+            |  # 九键全拼是 10：同一串数字的词多，选一次该往前走得多些。边打边学 2001 段（公开对话）首选对 10 → 1544、3 → 1560、1 → 1560。
+            |  learned_code_prior: 3
+            |  learned_evidence_share: 0.5
+            |  learned_context: true
+            |  whole_word_weight_margin: 1.0
+            |  whole_word_pieces_margin: 3.0
+            |  whole_word_alone_margin: 0
+            |  whole_word_sum_margin: 0.1
+            |  single_key_initial_margin: 3.0
+            |  reading_table: cyime_readings
+            |  person_names: cyime_given_names
             |
             |cyime:
             |  candidate_policy: true
