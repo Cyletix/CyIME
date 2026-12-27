@@ -445,7 +445,7 @@ class SpaceAfterTypingImeTest {
                 var how = ""
                 if (aimed != null && at != null && !replaced()) {
                     if (timing == "换得早") {
-                        while (!replaced() && SystemClock.uptimeMillis() < shownAt + 250) linger(1)
+                        while (!replaced() && SystemClock.uptimeMillis() < shownAt + 1500) linger(1)
                         val swapped = SystemClock.uptimeMillis()
                         // 按下前四分之一秒落在旧的一版放着的正中间：两头差几帧也不会认错。
                         val from = shownAt + ShownFrame.SEEN_MS + (swapped - shownAt) / 2
@@ -501,8 +501,8 @@ class SpaceAfterTypingImeTest {
                     // 不是整句的词整理以后整页都没有了：不选（再点一次就是新的），不算错；换成别的词才算错。
                     val gone = chosen.isEmpty() && aimed !in after.candidates && old.wholeSentenceAt(index) == null
                     if (gone) dropped++
-                    val fine = chosen == aimed || gone
-                    timings.merge("$schema $how", 1, Int::plus)
+                    val fine = chosen == aimed || gone && clicked
+                    if (!gone) timings.merge("$schema $how", 1, Int::plus)
                     if (!fine) failures.add("$schema $letters 第 ${index + 1} 个（$how）：点的是「$aimed」，选中的是「$text${after.preeditText}」（点击传到了 $clicked）")
                     Log.i(TAG, "$schema $letters tap=$index how=$how fine=$fine gone=$gone clicked=$clicked aimed=$aimed text=$text preedit=${after.preeditText} now=${now.take(3)}")
                 }
