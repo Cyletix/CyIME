@@ -3172,10 +3172,19 @@ private fun ScrollableCandidateRow(
     var touching by remember { mutableStateOf(false) }
     val wantedKey = scrollKey to start
     val heldKey = remember { arrayOf<Any?>(wantedKey) }
-    // 只在要换的时候才看手指（看了按下、抬手都要重组这一行）。
-    val listKey = if (wantedKey != heldKey[0] && touching) heldKey[0] else wantedKey
-    SideEffect { if (listKey == wantedKey) heldKey[0] = wantedKey }
+    // 只管同一串编码、只是候选换了一版（停一下的整理）：编码变了、外接键盘那条（scrollKey 不是「编码 to 首选」）照旧当场换，
+    // 不然按着的地方换成了新编码的词，抬手选上的是没瞄准的（独立审查）。正在滑、在甩的也照旧换。
+    // 先偷看再登记：只在真要留住时才让手指的变化重组这一行（每次按下、抬手都重组太费）。
+    val held = heldKey[0] as Pair<*, *>
+    val sameKeys = held.second == start && (held.first as? Pair<*, *>)?.first?.let { it == (scrollKey as? Pair<*, *>)?.first } == true
+    val shownState = remember { arrayOfNulls<androidx.compose.foundation.lazy.LazyListState>(1) }
+    val listKey = if (wantedKey != held && sameKeys && androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+            touching && shownState[0]?.isScrollInProgress != true } && touching) held else wantedKey
     val listState = remember(listKey) { androidx.compose.foundation.lazy.LazyListState(start) }
+    SideEffect {
+        if (listKey == wantedKey) heldKey[0] = wantedKey
+        shownState[0] = listState
+    }
     val rightToLeft = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     // 量位置只读现成的排版结果，不在组合里登记（登记了每键要多重组一遍，见下面 readablePrefix）。
     tapAim?.showing(all, android.os.SystemClock.uptimeMillis()) {
@@ -3192,6 +3201,8 @@ private fun ScrollableCandidateRow(
     var lastKeyboardFocus by remember(listState) { mutableStateOf(focused) }
     LaunchedEffect(listState, focused) {
         if (focused != lastKeyboardFocus) {
+            // 手指按着、栏留在这一版时不滚，免得按着的词被滚出去；抬手换新的一版时从头来。
+            if (listKey != wantedKey) return@LaunchedEffect
             lastKeyboardFocus = focused
             if (focused in all.indices) {
                 val info = listState.layoutInfo
