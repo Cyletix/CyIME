@@ -121,7 +121,7 @@ public final class RandomTypingProbe {
   static void pause() {
     String input = e.nativeGetInput(), left = digits();
     String[][] rows = e.nativeInspectCandidates(60);
-    String first = rows.length == 0 ? null : rows[0][0];
+    String first = rows.length == 0 ? null : rows[0][0], kind = rows.length == 0 ? "" : rows[0][2];
     log("停");
     pauses++;
     long until = System.currentTimeMillis() + 5000;
@@ -138,7 +138,7 @@ public final class RandomTypingProbe {
     if (rows.length == 0) { report("停一下候选没了", input + " 原首选 " + first); return; }
     if (!rows[0][0].equals(first)) changed++;
     for (String[] row : rows) if (row[0].equals(first)) return;
-    report("停一下原首选翻不到了", input + " 原首选 " + first + " 现首选 " + rows[0][0]);
+    report("停一下原首选翻不到了", input + " 原首选 " + first + "（" + kind + "）现首选 " + rows[0][0] + "（" + rows[0][2] + "）");
   }
 
   static char letter() {
