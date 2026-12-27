@@ -114,6 +114,7 @@ class CandidateSwapUnderFingerTest {
         rule.onAllNodesWithTag("bar-candidate:0", useUnmergedTree = true).assertCountEquals(0)
         val item = rule.onNodeWithTag("bar-candidate:$index", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val at = Offset(item.center.x - box.left, box.height / 2f)
+        rule.runOnIdle { touched.clear(); selected.clear() }  // 滑的那一下也报过一次
         strip.performTouchInput { down(at) }
         rule.runOnIdle { words = after }
         rule.waitForIdle()
