@@ -23,6 +23,8 @@ class InterruptedRestoreEngineTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val engine = RimeEngine.getInstance()
         assertTrue("engine ready", RimeConfigHelper.prepareEngine(context))
+        // 刚装好第一次部署以后，准备数据那步还会再补文件，哈希要到第二次才稳定；拿稳定了的作基准。
+        assertTrue(RimeConfigHelper.redeploy(context))
         val rime = File(context.filesDir, "rime")
         val custom = File(rime, "default.custom.yaml")
         val compiled = { File(RimePaths.activeBuild(context), "default.yaml").readText() }
