@@ -167,6 +167,48 @@ class StagingTest(unittest.TestCase):
         self.assertFalse((self.root / cp.RERANK_ONNX_TARGET).exists())
         self.assertFalse((self.root / cp.RERANK_VOCAB_TARGET).exists())
 
+    def test_second_model_is_staged_with_the_rerank_model_only_when_chosen(self):
+        models = self.root / "models"
+        (models / "r6").mkdir(parents=True)
+        (models / "r6/t9_rerank.onnx").write_bytes(b"onnx-int8")
+        (models / "r6/t9_rerank.vocab").write_bytes(b"vocab-8000")
+        (models / "t9_second-v2.onnx").write_bytes(b"second")
+        config = {"modelsDir": str(models)}
+        pair = cp.resolve_rerank("r6", config)
+        # 默认不带；没有重排模型时不能单独带；模型总览里没写最佳时说清楚，不悄悄少带。
+        self.assertIsNone(cp.BuildOptions().t9_second)
+        self.assertIsNone(cp.resolve_second(None, config, pair))
+        for value, rerank in (("t9_second-v2.onnx", None), ("@best_public", pair), ("missing.onnx", pair)):
+            with self.subTest(value=value), self.assertRaises(cp.DeliveryError):
+                cp.resolve_second(value, config, rerank)
+        (models / "model-status.json").write_text(json.dumps({"second": {"best_public": "t9_second-v2.onnx"}}))
+        second = cp.resolve_second("@best_public", config, pair)
+        target = self.root / cp.SECOND_TARGET
+        entries = {"assets/rime_chinese/t9_rerank.onnx": b"onnx-int8", "assets/rime_chinese/t9_rerank.vocab": b"vocab-8000"}
+        with cp.RerankStaging(self.root, pair, self.work, second) as staged:
+            self.assertEqual(target.read_bytes(), b"second")
+            inspect = PackagedInputDataTest().inspect
+            cp.check_input_data(inspect({**entries, "assets/rime_chinese/t9_second.onnx": b"second"}), None, None, None, staged.sha256)
+            with self.assertRaises(cp.DeliveryError):
+                cp.check_input_data(inspect(entries), None, None, None, staged.sha256)
+        self.assertFalse(target.exists())
+        # 没选它、源码目录里却留着一份：不能悄悄进包。
+        target.write_bytes(b"left behind")
+        for chosen in (pair, None):
+            with self.assertRaises(cp.DeliveryError):
+                with cp.RerankStaging(self.root, chosen, self.work):
+                    pass
+        self.assertEqual(target.read_bytes(), b"left behind")
+        self.assertFalse((self.root / cp.RERANK_ONNX_TARGET).exists())
+
+    def test_interrupted_run_with_a_second_model_is_cleaned(self):
+        onnx, vocab, second = (self.root / n for n in ("t9_rerank.onnx", "t9_rerank.vocab", "t9_second.onnx"))
+        for file in (onnx, vocab, second):
+            file.write_bytes(file.name.encode())
+        cp.RerankStaging(self.root, (onnx, vocab), self.work, second).__enter__()
+        with cp.RerankStaging(self.root, None, self.work):
+            self.assertFalse((self.root / cp.SECOND_TARGET).exists())
+
 
 class BanksTest(unittest.TestCase):
     """Handwriting banks are pushed after install; problems never fail the install."""

@@ -65,8 +65,11 @@ val FOURTEEN_KEY_NEIGHBORS = SpellingKeyGeometry(
     touchKeys = LiveMergedKeys.fourteen,
 )
 
-fun encodeLetterNeighbors(keys: Map<Char, LetterKeyRect>): String =
-    encodeKeyNeighbors(keys, ('a'..'z').toSet(), ";")
+val ALL_LETTERS: Set<Char> = ('a'..'z').toSet()
+
+/** [letters]：这块键盘该有的字母，少量到一个就不交；乱序十七只有 17 个。 */
+fun encodeLetterNeighbors(keys: Map<Char, LetterKeyRect>, letters: Set<Char> = ALL_LETTERS): String =
+    encodeKeyNeighbors(keys, letters, ";")
 
 /**
  * [keys] 正好是 [expected] 这些键时，每个键按量出来的位置列出最近的几个（最多 6 个），条目用 [separator] 隔开；
@@ -91,7 +94,8 @@ fun encodeKeyNeighbors(keys: Map<Char, LetterKeyRect>, expected: Set<Char>, sepa
  * What the engine gets (Rime property cyime_neighbors): the layout with correction on, nothing with it off. With
  * [unreadableOnly] (双拼邻键纠错 off) the layout goes marked "~;", and librime's NearSearchCorrector then corrects only
  * where the typed letters start no spelling at all, so a slip into a pair that spells nothing still gives candidates
- * while every pair that reads stays as typed.
+ * while every pair that reads stays as typed. That holds while typing; where the keys rest, eight keys or more are read
+ * through slips all the same (ReadsSlipsOnPause, 2026-12-28).
  */
 fun letterNeighborsForEngine(encoded: String, correction: Boolean, unreadableOnly: Boolean): String = when {
     encoded.isEmpty() -> ""

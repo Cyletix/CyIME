@@ -429,6 +429,7 @@ function presetTags(p){
 function matches(p){
   const want = p.offline_ids || (p.offline_models ? info.offline.map(m => m.id) : []);
   return JSON.stringify([...want].sort()) === JSON.stringify([...offlineIds()].sort()) && (p.t9_model || "none") === (state.t9_model || "none") &&
+    (p.audience || "") === (state.audience || "") &&
     JSON.stringify([...(p.exclude_dicts || [])].sort()) === JSON.stringify([...(state.exclude_dicts || [])].sort()) &&
     (p.install !== false) === (state.install !== false);
 }
@@ -452,6 +453,8 @@ function applyPreset(name){
   const p = info.presets[name]; if (!p) return;
   Object.assign(state, {build_type:"release", offline_models:!!p.offline_models,
     offline_ids:p.offline_ids || (p.offline_models ? info.offline.map(m => m.id) : []), t9_model:p.t9_model || "none",
+    t9_rerank:p.t9_rerank || "none", t9_second:p.t9_second || "none",
+    audience:p.audience || "", dev_tools:!!p.dev_tools,
     exclude_dicts:p.exclude_dicts || [], install:p.install !== false, push_banks:!!p.push_banks});
   render(); save();
 }
@@ -460,6 +463,15 @@ function buildArgs(extra){
   const a = ["build", state.build_type === "debug" ? "--debug" : "--release",
     offlineIds().length ? "--offline-models" : "--no-offline-models", "--bump", state.bump || "auto",
     "--t9-model", state.t9_model || "none"];
+  // The sentence model is a set: packages made here used to carry the word model alone, without the rerank model of the
+  // preset. It goes with the word model (settings saved before this have no t9_rerank: the preset's usual one).
+  const withModel = (state.t9_model || "none") !== "none";
+  a.push("--t9-rerank", withModel ? state.t9_rerank ?? "@best_public" : "none",
+    "--t9-second", withModel && state.t9_rerank !== "none" ? state.t9_second ?? "none" : "none");
+  // 老人包、朋友包 are built and checked against their spec only when the packager is told which one it is.
+  if (state.audience) a.push("--audience", state.audience);
+  // Developer tools: only on one's own device, never in a package for others.
+  if (state.dev_tools && !state.audience && !state.publish && state.install !== false) a.push("--dev-tools");
   for (const d of state.exclude_dicts || []) a.push("--exclude-dict", d);
   // All offline models is the plain offline edition; a subset is listed one by one.
   const ids = offlineIds();

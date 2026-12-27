@@ -755,6 +755,10 @@ object KeysConfigHelper {
         }
     }
 
+    /** 合并键盘段里 [cell] 这个键点按送什么（没写就是键名本身）。按键盘段直接读，不看现在激活的是哪个方案。 */
+    internal fun mergedTapValue(layoutId: String, cell: String): String =
+        _mergedGestureConfigs[layoutId]?.get(cell)?.tap?.value?.takeIf { it.isNotEmpty() } ?: cell
+
     /**
      * 绑定解析：仅认 schemas 声明（xime.yaml / xime.custom.yaml keyboard.<section>.schemas），
      * 未声明的方案一律全键盘（26 键），不做 id 关键字猜测。

@@ -13,20 +13,24 @@ object LiveLetterKeys {
     @Volatile private var keys: Map<Char, LetterKeyRect> = emptyMap()
     @Volatile private var unit: Float = 0f
 
-    fun publish(measured: Map<Char, LetterKeyRect>) {
+    /** [letters]：量到哪些字母才算齐、才交落点；乱序十七只有 17 个字母键，别的都是 26 个。 */
+    fun publish(measured: Map<Char, LetterKeyRect>, letters: Set<Char> = ALL_LETTERS) {
         val clean = measured.filterValues {
             it.x.isFinite() && it.y.isFinite() && it.width.isFinite() && it.height.isFinite() && it.width > 0f && it.height > 0f
         }
         unit = pitch(clean.values)
         rowUnit = rowPitch(clean.values)
+        expected = letters
         keys = clean.toMap()
     }
 
     @Volatile private var rowUnit: Float = 0f
-    /** 26 个字母的键位和每个字母的邻键（和交给引擎的邻键表同一个算法），键盘变了以后第一次用到时才算。 */
-    private class Letters(val of: Map<Char, LetterKeyRect>) {
+    @Volatile private var expected: Set<Char> = ALL_LETTERS
+    /** 字母的键位和每个字母的邻键（和交给引擎的邻键表同一个算法），键盘变了以后第一次用到时才算。 */
+    private class Letters(val of: Map<Char, LetterKeyRect>, expected: Set<Char>) {
         val rects = of.filterKeys { it in 'a'..'z' }
-        val near = encodeLetterNeighbors(rects).split(';').filter { it.length > 2 }.associate { it[0] to it.substring(2) }
+        val complete = rects.keys == expected
+        val near = encodeLetterNeighbors(rects, expected).split(';').filter { it.length > 2 }.associate { it[0] to it.substring(2) }
     }
     @Volatile private var letters: Letters? = null
 
@@ -48,8 +52,8 @@ object LiveLetterKeys {
      */
     fun touchEntry(typed: Char, x: Float, y: Float, use: Boolean = false): String? {
         val k = keys
-        val now = letters?.takeIf { it.of === k } ?: Letters(k).also { letters = it }
-        if (now.rects.size < 26) return null
+        val now = letters?.takeIf { it.of === k } ?: Letters(k, expected).also { letters = it }
+        if (!now.complete) return null
         val habit = TouchHabit.offset(typed, x, y, now.rects, unit, rowUnit, use)
         return TouchCosts.entry(typed, x - habit.x * unit, y - habit.y * rowUnit, now.rects, unit, rowUnit, now.near[typed].orEmpty())
     }

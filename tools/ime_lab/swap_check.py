@@ -35,7 +35,8 @@ DOUBLE = [("反", 2, "wo men ming tian xia wu yi qi qu kan dian ying", "我们�
           ("多", 9, "qing gei wo tui jian yi jia can guan", "请给我推荐一家餐馆"), ("漏", 11, "qing gei wo tui jian yi jia can guan", "请给我推荐一家餐馆"),
           ("漏", 13, "wo men ming tian xia wu yi qi qu kan dian ying", "我们明天下午一起去看电影"),
           ("反反", 3, "wo men ming tian xia wu yi qi qu kan dian ying", "我们明天下午一起去看电影"), ("反反", 4, "qing gei wo tui jian yi jia can guan", "请给我推荐一家餐馆")]
-HALF = [("ni shen me shi hou hui lai", "你什么时候回来"), ("wo xiang qu mai dong xi", "我想去买东西"), ("jin tian wan shang chi shen me", "今天晚上吃什么")]
+HALF = [("ni shen me shi hou hui lai", "你什么时候回来"), ("wo xiang qu mai dong xi", "我想去买东西"), ("jin tian wan shang chi shen me", "今天晚上吃什么"),
+        ("tian tan he gu gong", "天坛和故宫"), ("zhe jia jiu dian de jiu dian she shi shi fou", "这家酒店的酒店设施是否"), ("wo an pai hao zhu su hou da suan zhao ge neng wan", "我安排好住宿后打算找个能玩")]
 # 「|」前后两个字母打反，「*」前面那个键连按了两下；没写布局的三种都要对。
 SWAPPED = [("mingtian xiawu yiqi qu kan|dianying", "明天下午一起去看电影", ""), ("wo xiang|gei ta da ge dianhua", "我想给他打个电话", ""),
            ("zhe jia canting|de fuwu hen hao", "这家餐厅的服务很好", "九键 26键"), ("ni shenme shihou|huijia chifan", "你什么时候回家吃饭", "九键 26键"),
@@ -125,6 +126,8 @@ def main() -> int:
                                env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             near = subprocess.run([sys.executable, "-I", str(SIM / "gen_merged.py"), "neighbors", "k14"] if layout == "14键" else
                                   [sys.executable, "-I", str(SIM / "sim.py"), "neighbors", str(SIM / "geom.json")], check=True, capture_output=True, text=True).stdout.strip()
+            if layout == "双拼":  # 「双拼邻键纠错」默认关着，键盘交的键位表就是这样标的；12-28 以前这里没带，默认设置下其实不过
+                near = "~;" + near
             subprocess.run(["java", "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", str(run / "classes"), "MergedTouchProbe", libraries.split(":")[0], str(user),
                             str(source), str(out), schema, "-" if layout == "九键" else near, "touch"], check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             got = {f[0]: f for f in (line.split("\t") for line in out.read_text(encoding="utf-8").split("\n")) if len(f) > 4}

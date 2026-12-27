@@ -167,8 +167,16 @@ fun KeyboardLayout(
     val glideSemicolon = !isAsciiMode && doublePinyin && schemeUsesSemicolon
     // 14 键也按量出来的键位交邻键表（12-14：所有布局都按实际距离），不再只用方案里写死的表。
     val fourteenKeyNeighbors = !isAsciiMode && uiState.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14
+    // 拼音、双拼：按每个键点按送的字母量键位，不按键帽上写的字。乱序十七 17 个键、键帽写 HP、Zh；自己改过键帽的 26 键也一样。
+    val letterTraits = remember(cfgVer, uiState.inputProfile) { com.kingzcheung.xime.settings.LayoutTraits.of(uiState.inputProfile.layout) }
+    val letterTaps = remember(cfgVer, keyRows, isAsciiMode, letterTraits, doublePinyin, spreadMergedKeys, fourteenKeyNeighbors) {
+        if (isAsciiMode || spreadMergedKeys || fourteenKeyNeighbors ||
+            uiState.inputProfile.scheme != com.kingzcheung.xime.settings.InputScheme.PINYIN && !doublePinyin) null
+        else letterTaps(keyRows) { if (letterTraits.oneKeyPerLetter) it else KeysConfigHelper.mergedTapValue(letterTraits.layoutId, it) }
+    }
+    val ownLetters = letterTaps?.values?.toSet()?.takeIf { !letterTraits.oneKeyPerLetter } ?: com.kingzcheung.xime.keyboard.ALL_LETTERS
     val geometry = remember(cfgVer, keyRows, neighborCorrection, doublePinyin, doublePinyinCorrection, uiState.currentSchemaId, splitKeyboard,
-        zhuyinNeighbors, spreadMergedKeys, glideSemicolon, fourteenKeyNeighbors) {
+        zhuyinNeighbors, spreadMergedKeys, glideSemicolon, fourteenKeyNeighbors, letterTaps, ownLetters) {
         LetterGeometry({ encoded ->
             callbacks.onLetterNeighbors?.invoke(uiState.currentSchemaId,
                 // 14 键双拼照旧整串纠（以前写死的表只跟「邻键纠错」），不按「双拼邻键纠错」只纠拼不成的。
@@ -178,7 +186,7 @@ fun KeyboardLayout(
             zhuyinNeighbors -> com.kingzcheung.xime.service.ZhuyinKeys.neighborGeometry
             fourteenKeyNeighbors -> com.kingzcheung.xime.keyboard.FOURTEEN_KEY_NEIGHBORS
             else -> null
-        }, spreadMergedKeys, glideSemicolon)
+        }, spreadMergedKeys, glideSemicolon, letterTaps, ownLetters)
     }
     DisposableEffect(geometry) {
         callbacks.onLetterNeighbors?.invoke(uiState.currentSchemaId, "")
