@@ -560,7 +560,7 @@ class PolicyTranslation : public Translation {
         reading_chosen_(context.reading_chosen) {
     // Bound the work independently of dictionary size. This is native candidate
     // identity-preserving ordering, not a separate UI list with stale indices.
-    for (size_t i = 0; i < 64 && !source_->exhausted(); ++i) {
+    for (size_t i = 0; i < 64 && MoreToRead(); ++i) {
       auto cand = Prepare(source_->Peek());
       source_->Next();
       if (cand) head_.push_back(cand);
@@ -573,7 +573,7 @@ class PolicyTranslation : public Translation {
     // already have been elected over it (a longer candidate wins), so typing that has no mixed word pays little.
     if (deep_mixed && !numeric && !head_.empty() && head_.back()->start() == 0 && head_.back()->end() == end_ &&
         std::none_of(head_.begin(), head_.end(), [&](const auto& c) { return MixedWord(c, end_); })) {
-      for (size_t i = 0; i < 256 && !source_->exhausted(); ++i) {
+      for (size_t i = 0; i < 256 && MoreToRead(); ++i) {
         auto cand = source_->Peek();
         if (cand && (cand->start() != 0 || cand->end() != end_)) break;
         source_->Next();
@@ -1683,7 +1683,7 @@ class PolicyTranslation : public Translation {
   void OrderPieces(const std::vector<double>& rest, size_t start) {
     if (head_.empty() || head_.front()->end() != end_ || rest.size() != end_ - start + 1) return;
     constexpr size_t kRead = 160;  // 要 came 74th, 于 88th. Fewer than the pins look through (candidate_pins.cc, kScan).
-    while (head_.size() < kRead && !source_->exhausted()) {
+    while (head_.size() < kRead && MoreToRead()) {
       auto cand = Prepare(source_->Peek());
       source_->Next();
       if (cand) head_.push_back(cand);
@@ -1859,6 +1859,8 @@ class PolicyTranslation : public Translation {
     if (hidden.count(cand->text()) || !seen_.insert(cand->text()).second) return nullptr;
     return cand;
   }
+  // Whether reading ahead goes on: not into the characters at the end (last_), some two hundred of them, at every key.
+  bool MoreToRead() const { return last_.empty() && !source_->exhausted(); }
   void Advance() {
     if (position_ < head_.size()) { current_ = head_[position_++]; return; }
     while (tail_position_ < tail_.size()) {
