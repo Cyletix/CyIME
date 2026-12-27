@@ -115,6 +115,9 @@ class XimeApplication : Application(), ImageLoaderFactory {
         cancelDirectBootUnlock = null
 
         FileLogger.init(this)
+        // 恢复备份做到一半进程被杀的，先整份退回，再读设置、开引擎。
+        runCatching { com.kingzcheung.xime.settings.BackupManager.recoverInterruptedRestore(this) }
+            .onFailure { FileLogger.e(TAG, "退回上次没做完的恢复时出错", it) }
         SettingsPreferences.initializeIncognitoForVersion(this, BuildConfig.VERSION_CODE)
         // 上次为什么结束（被划掉、被清理、崩溃）写进日志，见 LastProcessExit。问系统要走一次跨进程调用，放后台。
         if (com.kingzcheung.xime.platform.AndroidPlatform.processExitReasons) applicationScope.launch {

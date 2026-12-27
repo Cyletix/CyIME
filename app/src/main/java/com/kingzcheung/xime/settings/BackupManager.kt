@@ -506,7 +506,39 @@ object BackupManager {
      * 现在写进去之前的文件和设置留一份（[BackupRestoreTransaction.Receipt]），加载或部署失败就整份退回去再部署一次，
      * 报「恢复失败，已退回恢复前的设置」。全部成功才算恢复完成。
      */
-    suspend fun importBackup(context: Context, bytes: ByteArray): Result<Unit> {
+    suspend fun importBackup(context: Context, bytes: ByteArray): Result<Unit> =
+        // 做到一半离开页面也做完：以前页面一关，重新部署那步被取消，刚写进去的又悄悄整份退回，用户以为恢复好了。
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { importWhole(context, bytes) }
+
+    private const val RESTORE_STATE = "restore_state"
+    private const val INTERRUPTED = "interrupted"
+
+    /**
+     * 主进程启动、读设置和开引擎以前叫一次：上次恢复做到一半进程被杀的，退回恢复前
+     * （[BackupRestoreTransaction.recoverInterrupted]），再让引擎完整核对一遍，不走冷启快路。
+     */
+    fun recoverInterruptedRestore(context: Context) {
+        val result = BackupRestoreTransaction.recoverInterrupted(context.filesDir, preferenceStore(context)) { settled ->
+            // 退回来的设置里写着「已部署」，可编译结果可能是照备份编到一半的。
+            SettingsPreferences.setDeploymentDone(context, false)
+            com.kingzcheung.xime.rime.RimeConfigHelper.requireFullStart(context)
+            context.getSharedPreferences(RESTORE_STATE, Context.MODE_PRIVATE).edit().putString(INTERRUPTED, settled.name).commit()
+        }
+        if (result != BackupRestoreTransaction.Interrupted.NONE)
+            com.kingzcheung.xime.util.FileLogger.w(TAG, "上次恢复备份没做完就被中断：$result")
+    }
+
+    /** 「备份与恢复」页打开时说一次上次恢复被打断的结果；没有就是 null。 */
+    fun takeInterruptedNotice(context: Context): String? {
+        val state = context.getSharedPreferences(RESTORE_STATE, Context.MODE_PRIVATE)
+        val result = state.getString(INTERRUPTED, null) ?: return null
+        state.edit().remove(INTERRUPTED).apply()
+        return if (result == BackupRestoreTransaction.Interrupted.UNDONE.name)
+            "上次恢复没做完就被系统中断，已退回恢复前的设置和词库。需要的话请再恢复一次"
+        else "上次恢复没做完就被系统中断，退回恢复前的设置也没成功。请再恢复一次"
+    }
+
+    private suspend fun importWhole(context: Context, bytes: ByteArray): Result<Unit> {
         val receipt = restoreArchiveKeepingUndo(context, bytes).getOrElse { return Result.failure(it) }
         val reloadFailure = runCatching { reloadAfterRestore(context) }.exceptionOrNull()
         val deployed = reloadFailure == null &&
