@@ -35,6 +35,12 @@ std::shared_ptr<const T9Unlisted> T9UnlistedSentences();
 struct T9Weighed {
   string input, before;  // as in T9Unlisted
   vector<std::pair<an<Sentence>, double>> sentences;
+  // By the text of each that has a word read as people misread it (data/cyime_misread.tsv: 暂停 zhan ting), the best one that
+  // has the same characters everywhere else and is read right: 它有三层展厅 for 它有三层暂停. Which of the two was meant the
+  // models cannot tell (暂时回去 is as far ahead of 战士回去), and a margin wide enough for the ones typed right costs
+  // ten times as many typed with the misreading, so where the misread one leads the other stands right behind it
+  // (PolicyTranslation::PutReadRightNext, 2026-12-27).
+  std::map<string, an<Sentence>> read_right;
   std::function<void(const an<Sentence>&)> describe = [](const an<Sentence>&) {};
 };
 std::shared_ptr<const T9Weighed> T9WeighedSentences();

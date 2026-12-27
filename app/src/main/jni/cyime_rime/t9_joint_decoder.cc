@@ -595,10 +595,53 @@ void T9ForgetUnlisted() {
   weighed_sentences.reset();
 }
 
-void T9NoteWeighed(const T9ScriptQuery& q, const string& before, vector<std::pair<an<Sentence>, double>> sentences) {
+bool T9Misread(const T9ScriptOptions::T9Readings& table, Dictionary* dict, const DictEntry& word) {
+  const auto readings = table.find(word.text);
+  if (readings == table.end() || word.commit_count > 0 || word.evidence > 0 ||
+      std::none_of(readings->second.begin(), readings->second.end(), [](const auto& r) { return r.misread; }))
+    return false;
+  vector<string> spelling;
+  if (!dict || !dict->Decode(word.code, &spelling)) return false;
+  const string code = boost::algorithm::join(spelling, " ");
+  return std::any_of(readings->second.begin(), readings->second.end(),
+                     [&](const auto& r) { return r.misread && r.first == code; });
+}
+
+// T9Weighed::read_right of `sentences`.
+static std::map<string, an<Sentence>> ReadRight(const vector<std::pair<an<Sentence>, double>>& sentences,
+                                                const std::function<bool(const DictEntry&)>& misread) {
+  std::map<string, an<Sentence>> right;
+  if (!misread) return right;
+  vector<vector<bool>> wrong;  // by sentence, its words
+  for (const auto& item : sentences) {
+    wrong.emplace_back();
+    for (const auto& word : item.first->components()) wrong.back().push_back(misread(word));
+  }
+  const auto any = [&](size_t i) { return std::find(wrong[i].begin(), wrong[i].end(), true) != wrong[i].end(); };
+  for (size_t i = 0; i < sentences.size(); ++i) {
+    if (!any(i)) continue;
+    const Sentence& mine = *sentences[i].first;
+    double best = -std::numeric_limits<double>::infinity();
+    for (size_t j = 0; j < sentences.size(); ++j) {
+      const string& text = sentences[j].first->text();
+      if (any(j) || text == mine.text() || text.size() != mine.text().size() || !(sentences[j].second > best)) continue;
+      size_t at = 0, word = 0;
+      for (; word < wrong[i].size(); at += mine.components()[word++].text.size())
+        if (!wrong[i][word] && text.compare(at, mine.components()[word].text.size(), mine.components()[word].text) != 0) break;
+      if (word < wrong[i].size()) continue;
+      best = sentences[j].second;
+      right[mine.text()] = sentences[j].first;
+    }
+  }
+  return right;
+}
+
+void T9NoteWeighed(const T9ScriptQuery& q, const string& before, vector<std::pair<an<Sentence>, double>> sentences,
+                   const std::function<bool(const DictEntry&)>& misread) {
   auto weighed = std::make_shared<T9Weighed>();
   weighed->input = q.input;
   weighed->before = before;
+  weighed->read_right = ReadRight(sentences, misread);
   weighed->sentences = std::move(sentences);
   weighed->describe = Describe(q);
   std::lock_guard<std::mutex> lock(unlisted_mutex);
@@ -1209,7 +1252,12 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         sentence->set_syllabifier(q.syllabifier);
         weighed.emplace_back(std::move(sentence), ordered_by[i]);
       }
-      T9NoteWeighed(q, o.t9_left_context_, std::move(weighed));
+      // On nine keys no sentence pays for a misread word here (T9RescoreSentences: kT9MisreadMargin). Of 217 public sentences typed
+      // right that hold the keys of one, none had a misread word first; of 614 typed with one, 8 took 328 right first
+      // choices to 265 (2026-12-27).
+      const auto misread = [&](const DictEntry& word) { return T9Misread(*o.t9_readings_, dict, word); };
+      T9NoteWeighed(q, o.t9_left_context_, std::move(weighed),
+                    o.t9_readings_ ? std::function<bool(const DictEntry&)>(misread) : nullptr);
     }
     if (listed == paths.size() || order.empty() || sentences->empty()) return;
     // The sentences read through a tap near a border, against the one that leads without them. While typing the

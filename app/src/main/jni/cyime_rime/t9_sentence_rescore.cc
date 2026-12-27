@@ -1123,7 +1123,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             for (size_t j = 0; j < cands.size(); ++j)
               if (std::isfinite(neural[j]) && !corrected(cands[j].sent))
                 weighed.emplace_back(cands[j].sent, cands[j].eng_score + kv_opts->weight * neural[j] - held_back(j));
-            T9NoteWeighed(q, left_context, std::move(weighed));
+            T9NoteWeighed(q, left_context, std::move(weighed), misread ? *misread : std::function<bool(const DictEntry&)>());
             size_t win = 0;
             double best_gain = kv_opts->margin;
             for (size_t j = 1; j < cands.size(); ++j) {

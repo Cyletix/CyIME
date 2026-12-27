@@ -29,6 +29,9 @@ LINES = [("mingtianqudongwanchuchai", "明天去东莞出差"), ("jintiantianqih
 # 读对的句子：里面有一段正好是误读（zhan ting 也是 暂停），两个模型更喜欢误读那个词也不让它排第一（2026-12-27）。九键同一串键另有读法，不看。
 # 词典本来就收的口语音（哪 nei）不算误读，不能被扣（tasks-chinese.gradle.kts 的 spokenReadings）。
 RIGHT = [("yilouyoushangxialiangcengzhanting", "一楼有上下两层展厅"), ("jiudianneijiahao", "酒店哪家好")]
+# 两个模型分不出是读对还是误读的（它有三层暂停 / 它有三层展厅）：误读那句排第一时，同一句读对的必须紧跟在第二（2026-12-27）。
+# 九键同一串键还有 小厅、消停，跟在后面的是两个模型更看好的那个，不一定是「展厅」，只看能写成「展厅」的两句。
+NEXT = [("tayousancengzhanting", "它有三层展厅", (2, 2, 0)), ("tayoulianggezhanting", "它有两个展厅", (2, 2, 2)), ("talimianyouliangcengzhanting", "它里面有两层展厅", (2, 2, 2))]
 # 读对的、撞键的常用词还在第一。
 KEPT = [("zhanshi", "展示", (1, 1, 0)), ("chengjiu", "成就", (1, 1, 1)), ("jijie", "季节", (1, 0, 0)), ("tongpao", "同袍", (1, 1, 1)),
         ("duicheng", "堆成", (1, 1, 1)), ("naohua", "脑花", (1, 1, 0)), ("zipao", "紫袍", (1, 1, 0)),
@@ -47,7 +50,7 @@ def main() -> int:
                         str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
                         str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
         for index, (name, (schema, keys)) in enumerate(LAYOUTS.items()):
-            rows = ["C\t"] + [f"M\t{most[index]}\t{keys(code)}\t{text}" for code, text, most in WORDS + KEPT if most[index]]
+            rows = ["C\t"] + [f"M\t{most[index]}\t{keys(code)}\t{text}" for code, text, most in WORDS + KEPT + NEXT if most[index]]
             rows += [f"M\t1\t{keys(code)}\t{text}" for code, text in LINES]
             rows += [f"M\t1\t{keys(code)}\t{text}" for code, text in RIGHT if name != "九键"]
             for _, most, code, word, place, first in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
