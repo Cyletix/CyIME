@@ -85,8 +85,10 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   const std::string before = text.substr(0, at);
   const bool compared = OneOf(text, next, {"这么", "那么"}) &&
                         (before.find("有") != std::string::npos || before.find("没") != std::string::npos);
-  // 你说的都对, 他讲的有道理: what is said is as good a subject as how.
-  if (compared || (!how && EndsWithOneOf(text, at, {"说", "讲"}))) *pull = 0;
+  // 你说的都对, 他讲的有道理: what is said is as good a subject as how. 你选的挺好看, 他送的特别好, 我带的不够: with these it is the
+  // thing itself that is good or too little, not how it was done.
+  if (compared || (!how && EndsWithOneOf(text, at, {"说", "讲"})) ||
+      EndsWithOneOf(text, at, {"选", "挑", "送", "带", "买", "发", "给", "订", "定", "点", "借", "拿", "寄", "租"})) *pull = 0;
   else if (how) *pull = 1.5;
   return true;
 }

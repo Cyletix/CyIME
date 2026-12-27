@@ -30,6 +30,7 @@ int main() {
   CHECK(Pull("说的真是太好了", "说得真是太好了") == 0 && Pull("他讲的很清楚", "他讲得很清楚") == 1.5);
   CHECK(Pull("有你说的那么严重吗", "有你说得那么严重吗") == 0 && Pull("没有想的那么难", "没有想得那么难") == 0);
   CHECK(Pull("穿的那么漂亮", "穿得那么漂亮") == 1.5);
+  CHECK(Pull("你选的挺好看", "你选得挺好看") == 0 && Pull("我带的不够", "我带得不够") == 0 && Pull("他拍的挺好看", "他拍得挺好看") == 1.5);
   // What is 得 or 地 already stays.
   CHECK(Find("说得有道理").empty() && Find("时不时地看一眼").empty());
   // 地, and nouns that are verbs too.
