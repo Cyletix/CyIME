@@ -74,7 +74,7 @@ object CandidateModelCatalog {
             )))),
         ModelInfo(NGRAM_SMALL, "整句模型(精简，49 MB)", "小词组模型配完整版用的 8 层重排，长句首选接近完整版。几档选一。CyIME 自行训练。", ModelCategory.CANDIDATE,
             versions = listOf(
-            // 2026-12-28：同样大小，词组模型小一半、重排大一倍，长句首选更准（开发记录「轻量、精简两档换搭配」）。
+            // 2026-12-28：同样大小，词组模型小一半、重排大一倍，长句首选更准（开发记录「整句模型的轻量、精简两档换搭配」）。
             ModelVersion(version = "v10e-17m-r6pro", size = "49.2 MB", changelog = "一样大，词组模型换小的、重排换成完整版那份 8 层的：长句停一下首选更准，停下来要多等一点。", files =
                 listOf(words17(), rerankVocab(), rerankR6())),
             ModelVersion(version = "v10e-34m-dr5pro", alternative = true, size = "48.5 MB", changelog = "音节冲突加权剪枝词组模型配 6 层树注意力重排，体积减半、长句更准。", files = listOf(
