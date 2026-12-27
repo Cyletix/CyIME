@@ -1,0 +1,34 @@
+# 数词库里的两字词近几年写了多少次（公开语料，只出次数表）：做法见 tools/ime_lab/recent_words/count.py。旁支改到它时跑。
+name: Recent Words
+on:
+  push:
+    branches: [ "claude/autodev-ev-recentwords*" ]
+    paths: [ "tools/ime_lab/recent_words/**", ".github/workflows/recent-words.yml" ]
+permissions:
+  contents: read
+jobs:
+  count:
+    strategy:
+      fail-fast: false
+      matrix: { share: [ 0, 1, 2, 3, 4, 5, 6, 7 ] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip3 install --break-system-packages -q jieba==0.42.1 pyarrow huggingface_hub
+          python3 -W ignore tools/ime_lab/recent_words/count.py . ${{ matrix.share }} 8 1500 counts-${{ matrix.share }}.tsv.xz
+      - uses: actions/upload-artifact@v4
+        with: { name: 'counts-${{ matrix.share }}', path: 'counts-*.tsv.xz', retention-days: 7 }
+  merge:
+    needs: count
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'counts-*', merge-multiple: true }
+      # 表打进日志：开发用的容器读得到日志，下不了附件。
+      - run: |
+          python3 tools/ime_lab/recent_words/merge.py all.tsv.xz counts-*.tsv.xz
+          echo BEGIN; base64 -w 4000 all.tsv.xz; echo END
