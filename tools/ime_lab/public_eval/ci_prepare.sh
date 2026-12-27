@@ -9,6 +9,8 @@ rm -rf "$work/tpl4"; cp -a "$work/tpl" "$work/tpl4"; rm -rf "$work/tpl4/build"
 sed -i 's/^    - schema: rime_ice$/    - schema: rime_ice\n    - schema: double_pinyin_flypy\n    - schema: double_pinyin_flypy_14jian/' "$work/tpl4/default.custom.yaml"
 grep -q 'schema: double_pinyin_flypy_14jian' "$work/tpl4/default.custom.yaml"
 python3 -I "$tools/tools/ime_lab/public_eval/layout_schema.py" "$work/tpl4"
+# 九键小鹤双拼：App 生成的方案，照 REPO 里的 DoublePinyinScheme.kt 写。
+python3 -I "$tools/tools/ime_lab/public_eval/t9_double_schema.py" "$repo" "$work/tpl4"
 java=$tools/tools/ime_lab; J=$work/hostcache/dependencies/javac; mkdir -p "$work/evcls"
 "$J" -d "$work/evcls" "$java/android_replay/RimeEngine.java" "$java/host_replay/T9MixedLearnProbe.java" "$java/public_eval/SentenceEvalProbe.java"
 libs=$(python3 -c "import json; print(':'.join(json.load(open('$work/paths.json')).values()))")

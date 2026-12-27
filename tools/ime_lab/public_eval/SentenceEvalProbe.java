@@ -12,7 +12,7 @@ import java.util.List;
  *
  * SentenceEvalProbe LIB USER CASES OUT SCHEMAS SHARD/COUNT
  *   CASES: keys.tsv of keys.py (id, text, pinyin, flypy); SCHEMAS: comma list of t9_pinyin, pinyin_14jian,
- *   rime_ice, double_pinyin_flypy, double_pinyin_flypy_14jian, and eval_layout, eval_layout_flypy (layout_schema.py: a layout of
+ *   rime_ice, double_pinyin_flypy, double_pinyin_flypy_14jian, double_pinyin_flypy_t9 (t9_double_schema.py), and eval_layout, eval_layout_flypy (layout_schema.py: a layout of
  *   the user's own with two letters on a key, -Dlayout.groups=we,rt,io,sd,fg,jk,xc,bn as given to it); SHARD/COUNT: this process takes rows with index % COUNT == SHARD.
  * Output, one row per schema and case: schema, id, keys, rank right after the last key, rank after the pause
  * (1-based within 100, -1 = absent), first candidate after the pause, first 5 after the pause (| separated),
@@ -85,6 +85,17 @@ public final class SentenceEvalProbe {
     return b.toString();
   }
 
+  /** 九键双拼（小鹤，t9_double_schema.py）：每个字两个键，走的是九键那条路。 */
+  static final String NINE_DOUBLE = "double_pinyin_flypy_t9";
+
+  static boolean nine(String schema) { return schema.equals("t9_pinyin") || schema.equals(NINE_DOUBLE); }
+
+  static String digits(String letters) {
+    StringBuilder b = new StringBuilder();
+    for (char c : letters.toCharArray()) b.append("22233344455566677778889999".charAt(c - 'a'));
+    return b.toString();
+  }
+
   /** The keys of one syllable. */
   static String typed(String schema, String pinyin, String flypy) {
     // The English word of a clause (keys.py --mixed): its own letters, in the case given.
@@ -95,7 +106,10 @@ public final class SentenceEvalProbe {
       case "double_pinyin_flypy_14jian": return merged14(flypy);
       case "eval_layout": return grouped(pinyin);
       case "eval_layout_flypy": return grouped(flypy);
-      default: return schema.equals("t9_pinyin") && Boolean.getBoolean("nine.letters") ? pinyin : T9MixedLearnProbe.digits(pinyin);
+      default: {
+        if (schema.equals(NINE_DOUBLE)) return Boolean.getBoolean("nine.letters") ? flypy : digits(flypy);
+        return schema.equals("t9_pinyin") && Boolean.getBoolean("nine.letters") ? pinyin : T9MixedLearnProbe.digits(pinyin);
+      }
     }
   }
 
@@ -186,7 +200,7 @@ public final class SentenceEvalProbe {
 
   static String typed(String schema, String[] f) {
     String[] syllables = f[2].split("'");
-    int split = Integer.getInteger(schema.equals("t9_pinyin") ? "nine.split" : "type.split", 0);
+    int split = Integer.getInteger(nine(schema) ? "nine.split" : "type.split", 0);
     if (f[3].length() != 2 * syllables.length) throw new IllegalArgumentException("flypy " + f[0]);
     StringBuilder keys = new StringBuilder();
     for (int i = 0; i < syllables.length; i++) {
@@ -235,7 +249,7 @@ public final class SentenceEvalProbe {
         // -Dneighbors=true: 邻键纠错 with each key's neighbours, as the app gives them on 26 keys (without the finger's own costs).
         if (Boolean.getBoolean("neighbors")) e.nativeSetNeighborMap(schema.equals("rime_ice") ? qwertyNeighbors() : schema.equals("double_pinyin_flypy") ? "~;" + qwertyNeighbors() : "");
         T9MixedLearnProbe.schema = schema;
-        boolean nine = schema.equals("t9_pinyin");
+        boolean nine = nine(schema);
         // On a pause the keyboard refines like ChatReplay.settle(): nine keys' queued sentence scores, and the
         // spelling/sentence pass of schemas with an edit or omission schema (14 keys, 26 keys, 双拼).
         boolean idle = e.nativeGetSchemaString(schema, "cyime_edit_schema") != null
@@ -243,7 +257,7 @@ public final class SentenceEvalProbe {
             // 14 键双拼的补查方案是空名（读出来是 null），键盘从 12-25 起停一下照样交给引擎整理（ImeSessionController.pauseRefines）。
             // -Drefine.k14double=true 照这样量；不写 = 以前的键盘，停一下什么也不做。
             || Boolean.getBoolean("refine.k14double") && schema.equals("double_pinyin_flypy_14jian")
-            || schema.startsWith("eval_layout")
+            || schema.startsWith("eval_layout") || schema.equals(NINE_DOUBLE)  // T9InputController 停一下一律再看一遍，不看方案写没写
             || System.getProperty("refine." + schema, "").equals("full");
         // -Dnine.refine=words | none: nine keys after their sentences are weighed, only a word by the text before it, or nothing more.
         String refine = nine ? System.getProperty("nine.refine", "") : System.getProperty("refine." + schema, "");

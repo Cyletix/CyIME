@@ -779,7 +779,8 @@ bool T9HasTouchCosts(const SyllableGraph& graph) {
 // Nine keys with syllables chosen on the left rail: their letters, then the keys left (qing'426789 for 742 6789 with
 // "qing" chosen), or all of it letters (every syllable chosen, or every letter flicked).
 static bool ReadsOnFromLetters(const string& input) {
-  const size_t rest = input.find_first_not_of("abcdefghijklmnopqrstuvwxyz' ");
+  // And ; : ing of 微软双拼, where a reading chosen on the rail is its two keys (q;'9338).
+  const size_t rest = input.find_first_not_of("abcdefghijklmnopqrstuvwxyz;' ");
   return !input.empty() && (rest == string::npos || input.find_first_not_of("23456789' ", rest) == string::npos);
 }
 
