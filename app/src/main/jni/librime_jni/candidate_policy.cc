@@ -1261,6 +1261,7 @@ class PolicyTranslation : public Translation {
     if (!context.rest.empty()) OrderPieces(context.rest, context.rest_start);
     K14EnglishNotFirst();
     KeepSeen(context.seen);
+    PutReadRightNext(context);
     ListPieces(context);
     ListBeginnings(context);
     if (particles) particles->Promote(input, particle_start, head_, hidden, seen_, exact_lookup);
@@ -1295,6 +1296,24 @@ class PolicyTranslation : public Translation {
     while (place < SeenPlace() && place < head_.size() && head_[place]->end() == end_) ++place;
     head_.insert(head_.begin() + place, seen);
     seen_.insert(seen->text());
+  }
+  // A sentence with a word read as people misread it leads (它有三层暂停 for ...zhanting): the same one with that word read right
+  // stands right behind it (T9Weighed::read_right), wherever the order by the word model alone had left it, or listed nowhere.
+  void PutReadRightNext(const PhraseContext& context) {
+    if (!context.weighed || head_.empty() || head_.front()->end() != end_) return;
+    const auto first = As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
+    const auto weighed = first ? context.weighed() : nullptr;
+    if (!weighed) return;
+    const auto found = weighed->read_right.find(first->text());
+    if (found == weighed->read_right.end() || hidden.count(found->second->text())) return;
+    const string& text = found->second->text();
+    const auto old = std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return c->text() == text; });
+    if (old != head_.end() && (*old)->end() == end_) {
+      if (old > head_.begin() + 1) std::rotate(head_.begin() + 1, old, old + 1);
+    } else if (old == head_.end() && seen_.insert(text).second) {
+      weighed->describe(found->second);
+      head_.insert(head_.begin() + 1, found->second);
+    }
   }
   // Two or three characters that no dictionary has as one word (没关火, 有点懒, 投诉我): short input lists one sentence on nine
   // keys and none on letters where a word reads the keys, so when another one was meant it was nowhere, on no page
