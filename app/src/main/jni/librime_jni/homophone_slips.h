@@ -57,7 +57,7 @@ inline bool EndsWithOneOf(const std::string& text, std::size_t end, std::initial
 }
 
 // What 地 stands behind. Not left to the models: 餐馆的评分, 站内的短信, 很多的名演员 and 找个地方的吃饭 became 地 and 得 as well
-// (2026-12-28: 14 of the 55 changed in 1950 spoken sentences with such a 的 were made wrong so).
+// (2026-12-28: 14 of the 57 changed in 2057 spoken sentences with such a 的 were made wrong so).
 inline bool Adverbial(const std::string& text, std::size_t at) {
   if (at < 6) return false;
   const std::string last = text.substr(at - 3, 3);
