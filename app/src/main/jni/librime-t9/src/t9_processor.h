@@ -86,6 +86,7 @@ public:
                                               const std::string& candidate_text);
     bool HasLetterConstraints() const { return !letter_constraints_.empty(); }
     // candidate 占 RIME input 的 [rime_start, rime_end)、拼音注释为 comment 时，是否满足全部字母约束。
+    int KeysBefore(const std::string& rime_input, size_t at) const;
     bool MatchesLetterConstraints(size_t rime_start, size_t rime_end, const std::string& comment) const;
     // 候选停在左栏点过的某个读音中间（T9Filter 不列）。
     bool EndsInsideChosenReading(size_t rime_end) const;

@@ -26,7 +26,9 @@ public final class GoalTypingProbe {
   static String schema, goal, before;
   static Random r;
   static boolean nine, idle;
-  static int sentences, picks, pauses, undone, rails, unclear;
+  static int sentences, picks, pauses, undone, rails, unclear, edits;
+  /** -Dedit=true：九键有时打开编辑条把没选的编码原样改一遍（T9InputController 改编码那一步），以后的选词、退格、拂字母照旧核对。 */
+  static final boolean EDIT = Boolean.getBoolean("edit");
 
   /** 一个字：想打的字、它的键、怎么打的。SHOWN：nativeInspectCandidates 最多给这么多个，再后面的看不到。 */
   static final class Syllable {
@@ -135,6 +137,17 @@ public final class GoalTypingProbe {
         continue;
       }
       if (what < 78) { pause(); if (nine) check(all, done, typed, "停一下"); continue; }
+      if (EDIT && nine && what < 81 && typed > done && railed == 0) {  // 编辑条里改编码：删掉最后一个键再打回来，交回来的是同一串
+        String code = text(e.nativeT9GetRemainingDigits());
+        log("改编码" + code);
+        if (e.nativeT9ReplaceEditableSuffix(code)) {
+          edits++;
+          railed = -1;  // 改过的一段存成一整段，左栏接着列它后面的键，不再列这几个字的读音：这一句不再点
+          e.nativeT9FlushRimeInput();
+          if (!check(all, done, typed, "改编码")) { clear(); return; }
+        }
+        continue;
+      }
       if (what < 84 && typed > done) {  // 退几个键再打回来；九键先撤左栏点的读音、选过的词，再删键
         railed = -1;
         if (nine) {
@@ -310,7 +323,7 @@ public final class GoalTypingProbe {
       for (String sample : samples.get(kind.getKey())) System.out.println("    " + sample);
       if (!kind.getKey().contains("（提示）")) bad += kind.getValue();
     }
-    System.out.println("句 " + sentences + "，选 " + picks + "，停 " + pauses + "，点左栏 " + rails + "，撤回 " + undone + "，只打声母说不准剩几个键的 " + unclear);
+    System.out.println("句 " + sentences + "，选 " + picks + "，停 " + pauses + "，点左栏 " + rails + "，撤回 " + undone + "，改编码 " + edits + "，只打声母说不准剩几个键的 " + unclear);
     System.out.println("VIOLATIONS " + bad);
     if (bad != 0) System.exit(1);
   }

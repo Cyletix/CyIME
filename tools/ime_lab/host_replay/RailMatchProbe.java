@@ -44,6 +44,31 @@ public final class RailMatchProbe {
     return found > 5 ? 0 : 1;
   }
 
+  // Code edited, then the first letter of the next character flicked out (784726 edited as it was, b for 不, then 86364): the words for
+  // the edited part stay listed and the letter counts. Until 2026-12-27 虽然 and 岁 were gone, three were left and the letter was read
+  // on another key (虽然啊 for a flicked b). Returns 1 when wrong.
+  static int flicked(String digits, String letter, String after, String word) throws Exception {
+    type(digits, null, 0);
+    if (!e.nativeT9ReplaceEditableSuffix(digits)) throw new Exception("not edited: " + digits);
+    e.nativeT9FlushRimeInput();
+    if (!e.nativeT9FixLetter(letter)) throw new Exception("not flicked: " + letter);
+    e.nativeT9FlushRimeInput();
+    for (char c : after.toCharArray()) { e.nativeProcessKey(c, 0); e.nativeT9FlushRimeInput(); }
+    String[][] rows = e.nativeInspectCandidates(200);
+    int syllables = -1;
+    for (String[] row : rows) if (row[0].equals(word)) syllables = row[1].trim().split("[' ]+").length;
+    String read = "";
+    for (String[] row : rows) {
+      if (Integer.parseInt(row[6]) <= digits.length() || syllables < 0) continue;
+      String[] parts = row[1].trim().split("[' ]+");
+      read = row[0] + " " + row[1];
+      if (parts.length <= syllables || !parts[syllables].startsWith(letter)) syllables = -2;
+      break;
+    }
+    System.out.println("FLICK " + digits + " " + letter + after + " 共 " + rows.length + "，" + (syllables == -1 ? "没有" + word : "第一个盖过去的 " + read));
+    return syllables >= 0 && rows.length > 5 ? 0 : 1;
+  }
+
   // A key changed inside the code, then a word for part of it tapped: the keys behind it stay, and one backspace brings the word's
   // keys back. Until 2026-12-27 every key behind it was lost.
   static int[] edited(String typed, String edited) throws Exception {
@@ -109,7 +134,8 @@ public final class RailMatchProbe {
     if (!e.nativeCreateSession() || !e.nativeSwitchSchema("t9_pinyin")) throw new Exception("no session");
     Thread.sleep(3000);  // the sentence model loads
     int hidden = shortOnes("改成一串数字", "94369448264", "94369448264", -1) + shortOnes("改成一串字母", "9694482664", "woxihuanni", -1)
-        + shortOnes("光标在点过的读音里", "426583", "", 2);
+        + shortOnes("光标在点过的读音里", "426583", "", 2)
+        + flicked("784726", "b", "86364", "虽然") + flicked("784726", "c", "", "虽然") + flicked("9694482664", "y", "", "我喜欢你");
     int editedTaps = 0, editedWrong = 0;
     for (String[] one : new String[][] {{"42658333674", "426583336748"}, {"9436944826", "94369448264"}, {"42658333674", "gan583336748"},
         {"9694482664", "woxihuanni"}, {"4265833367", "gan'jue'33367"}}) {
