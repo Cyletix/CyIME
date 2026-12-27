@@ -178,19 +178,22 @@ inline T9Ending T9EndingOf(const Sentence& sentence, const string& input, size_t
 // Adds it to the sentence model's `scores` of `texts`, which stand after `left_context`. `sentence(i)`: how texts[i] is read.
 // `begun` (t9/last_key_begun, in the scores' ln units): what a sentence gets besides whose last character is only begun, which
 // says that people pause in the middle of one; below 0: nothing is done. One that ends in a key that is a whole syllable (啊) may be finished as it
-// stands: half of the difference for it.
+// stands: half of the difference for it, none on nine keys.
 // Returns what of it speaks of the characters, for the second model's scores of the same texts (T9ChooseWithSecond).
 template <class Read>
 vector<double> T9WeighLastKey(const string& model, const string& left_context, const string& input, size_t start, Dictionary* dict,
                               const vector<string>& texts, Read sentence, double begun, vector<double>* scores) {
-  double whole_share = 0.5, begun_share = 0.75;
+  // Nine keys: none for 啊, 哦 and 额, which took the place of words typed so on purpose (就不错 with the c of cuo: 就不啊),
+  // 2026-12-27.
+  double whole_share = !input.empty() && input.back() >= '2' && input.back() <= '9' ? 0.0 : 0.5, begun_share = 0.75;
 #if defined(CYIME_T9_WORK_COUNTERS)
   // Host comparisons: CYIME_LAST_KEY=0 is as before.
   const auto setting = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
-  static const double on = setting("CYIME_LAST_KEY", 1), whole_set = setting("CYIME_LAST_KEY_WHOLE", 0.5),
+  static const double on = setting("CYIME_LAST_KEY", 1), whole_set = setting("CYIME_LAST_KEY_WHOLE", -1),
                       begun_set = setting("CYIME_LAST_KEY_SHARE", 0.75), more = setting("CYIME_LAST_KEY_BEGUN", -99);
   if (!(on > 0)) return {};
-  whole_share = whole_set; begun_share = begun_set;
+  if (whole_set >= 0) whole_share = whole_set;
+  begun_share = begun_set;
   if (more > -99) begun = more;
 #endif
   // Text right after the cursor: what is typed there ends in it.
@@ -202,7 +205,7 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
   for (size_t i = 0; i < texts.size(); ++i) {
     if (!std::isfinite((*scores)[i])) continue;
     endings[i] = T9EndingOf(sentence(i), input, start, prism);
-    if (!endings[i].keys.empty()) by_keys[endings[i].keys].push_back(i);
+    if (!endings[i].keys.empty() && (endings[i].begun || whole_share > 0)) by_keys[endings[i].keys].push_back(i);
   }
   for (const auto& group : by_keys) {
     const auto& characters = T9LastKey::Here().Beginning(dict, group.first);
