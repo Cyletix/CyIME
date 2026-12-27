@@ -36,10 +36,11 @@ internal object BackupRestoreTransaction {
         /** 退不了（引擎一直在忙）也不再退：清单作废，免得用户接着用了几天，下次启动把后来的也退掉。 */
         @Synchronized fun abandon() { if (!done) { done = true; giveUp() } }
         @Synchronized fun discard() { if (!done) { done = true; cleanup() } }
-        @Synchronized fun rollback(): Result<Unit> {
+        /** [settled]：退完、清单还在时叫一次，和 [recoverInterrupted] 的一样。 */
+        @Synchronized fun rollback(settled: () -> Unit = {}): Result<Unit> {
             if (done) return Result.failure(IllegalStateException("恢复已经确认或退回过"))
             done = true
-            return runCatching { undo() }.also { if (it.isSuccess) cleanup() }
+            return runCatching { undo() }.also { settled(); if (it.isSuccess) cleanup() }
         }
     }
 

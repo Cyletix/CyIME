@@ -143,7 +143,9 @@ class InterruptedRestoreTest {
         val before = contents(files)
         val receipt = BackupRestoreTransaction.begin(files, store, archive).getOrThrow()
         File(files, "rime/rime_ice.userdb/000011.log").writeText("replayed on open")
-        assertTrue(receipt.rollback().isSuccess)
+        var journaled = false
+        assertTrue(receipt.rollback { journaled = File(staging(files).single(), BackupRestoreTransaction.JOURNAL).isFile }.isSuccess)
+        assertTrue("收尾时清单还在", journaled)
         assertEquals(before, contents(files))
     }
 

@@ -557,7 +557,7 @@ object BackupManager {
         Log.w(TAG, "restore rolled back: $why", reloadFailure)
         fun undo() = com.kingzcheung.xime.rime.RimeEngine.getInstance().restoreUserData {
             // 清单还在时就写好：退完、重新部署完之前被杀，下次启动也会重编。
-            receipt.rollback().also { com.kingzcheung.xime.rime.RimeConfigHelper.forgetDeployment(context) }
+            receipt.rollback { com.kingzcheung.xime.rime.RimeConfigHelper.forgetDeployment(context) }
         }
         var undone = undo()
         // 正在打字或词库还在准备时引擎不让动，等一等再退。

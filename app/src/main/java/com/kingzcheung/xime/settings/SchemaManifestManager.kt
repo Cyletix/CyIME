@@ -332,6 +332,8 @@ object SchemaManifestManager {
         } catch (failure: Exception) {
             // 离开页面取消的，这里的协程已经取消：不隔开，下面第一处挂起就再抛一次，退到一半停下。
             withContext(NonCancellable) {
+                // 下载依赖时失败的，记号已经拿掉：退之前再记上，退到一半被杀下次启动接着退。
+                runCatching { noteInstall(context, schemeId, priorFiles, registryBefore, manifestBefore) }
                 undoInstall(context, schemeId, priorFiles, registryBefore, manifestBefore)
                 installJournal(context).delete()
             }
