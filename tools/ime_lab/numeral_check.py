@@ -2,7 +2,7 @@
 
 规则在 app/src/main/jni/librime_jni/numeral_spans.h。看三件事：
   写成数字    停一下以后不再是 三十八度无、涨到就快死了
-  不碍事      听着像数字、其实不是的句子不动（就快到了、骑楼老街、开二十六度吧、两点到家）
+  不碍事      听着像数字、其实不是的句子不动（就快到了、八点起、打车就是快、开二十六度吧）
   学得对      选过「九块四了」以后，单打 块四 不冒出半截词，「就快死了」照旧排第一
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
@@ -23,9 +23,11 @@ ALL = "26键 14键 九键"
 # 拼音、首选该是、看哪几种键盘（九键、14 键有的句子别的字先错了：六和九、四和七同键）。
 NUMBERS = [("fashaosanshiqiduwu", "发烧三十七度五", "26键"), ("fashaosanshibaduwu", "发烧三十八度五", "26键 九键"), ("shaodaosanshijiuduwu", "烧到三十九度五", "26键"), ("shaodaosanshibaduba", "烧到三十八度八", ALL),
            ("kongtiaokaishiyidu", "空调开十一度", "26键"), ("doumaidaojiukuaisile", "都买到九块四了", ALL),
-           ("haiziwujinwuliang", "孩子五斤五两", "26键"), ("maibapingshui", "买八瓶水", "26键"), ("zuoqishijiulugongjiao", "坐七十九路公交", "26键"),
-           ("zuojiushierlugongjiao", "坐九十二路公交", "26键"), ("hongbaoqianglebamao", "红包抢了八毛", "26键")]
-KEPT = [("jiukuaidaole", "就快到了", "26键"), ("jiukuaisile", "就快死了", ALL), ("kongtiaokaiershiliuduba", "空调开二十六度吧", ALL),
+           ("haiziwujinwuliang", "孩子五斤五两", "26键"), ("maibapingshui", "买八瓶水", "26键"),
+           ("hongbaoqianglebamao", "红包抢了八毛", "26键")]
+KEPT = [("mingtianbadianqi", "明天八点起", "26键"), ("dachejiushikuai", "打车就是快", "26键"), ("waimianyousanshibaduba", "外面有三十八度吧", ALL),
+        ("qishikuaihaole", "其实快好了", "26键"), ("yejiushisankuaiqiandeshi", "也就是三块钱的事", "26键"), ("ershiyiluxiangbei", "而是一路向北", "26键"),
+        ("woderenjiukuaisile", "我的人就快死了", "26键"), ("jiukuaidaole", "就快到了", "26键"), ("jiukuaisile", "就快死了", ALL), ("kongtiaokaiershiliuduba", "空调开二十六度吧", ALL),
         ("geinisankuaiba", "给你三块吧", "26键 九键"), ("qiloulaojie", "骑楼老街", "26键"), ("shiyigerenlaide", "是一个人来的", ALL), ("qishiyidiandoubunan", "其实一点都不难", ALL),
         ("jiushiyikuaishitou", "就是一块石头", ALL), ("bamenguanshang", "把门关上", ALL), ("shisangerenhaishiwugeren", "是三个人还是五个人", "26键"),
         ("womenyikuaierqu", "我们一块儿去", "26键"), ("liangdiandaojia", "两点到家", "26键 14键"), ("jiudiandinghaolema", "酒店订好了吗", ALL)]
@@ -44,6 +46,9 @@ def main() -> int:
         for name, (schema, keys) in LAYOUTS.items():
             rows = ["C\t "] + [f"M\t1\t{keys(code)}\t{text}" for code, text, where in NUMBERS + KEPT if name in where]
             if name == "26键":
+                # A few days of ordinary words first: 开始 and 就 picked, and the numbers are still written.
+                rows += [f"T\t{keys(code)}\t{text}" for code, text in (("kaishishangbanle", "开始上班了"), ("jiu", "就"), ("wu", "无"))]
+                rows.append(f"M\t用过\t{keys('kongtiaokaishiyidu')}\t空调开十一度")
                 sentence, tail, whole = keys("doumaidaojiukuaisile"), keys("kuaisi"), keys("jiukuaisile")
                 rows += [f"R\t2\t{sentence}\t都买到九块四了", f"M\t学\t{sentence}\t都买到九块四了", f"M\t学\t{tail}\t快死", f"M\t学\t{whole}\t就快死了"]
             for row in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):

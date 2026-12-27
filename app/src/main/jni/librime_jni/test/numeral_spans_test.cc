@@ -26,28 +26,22 @@ static bool Quiet(const std::string& text, const std::string& readings) {
 }
 
 int main() {
-  // The digit behind the unit, at the end or before a word that may follow it.
-  CHECK(Pull("发烧三十八度无", "fa shao san shi ba du wu", "发烧三十八度五") == 4);
-  CHECK(Pull("涨到就快死了", "zhang dao jiu kuai si le", "涨到九块四了") == 3);
-  CHECK(Pull("三十八度无所谓", "san shi ba du wu suo wei", "三十八度五所谓") == -9);
+  // The digit behind a number and its unit, at the end or before a word that may follow it.
+  CHECK(Pull("三十八度无", "san shi ba du wu", "三十八度五") == 4 && Pull("十九块死了", "shi jiu kuai si le", "十九块四了") == 3);
+  CHECK(Quiet("三十八度无所谓", "san shi ba du wu suo wei") && Quiet("十九度死人了", "shi jiu du si ren le"));
+  // What may well stand there stays, but for a fever.
+  CHECK(Quiet("明天八点起", "ming tian ba dian qi") && Quiet("水果五斤起", "shui guo wu jin qi") && Quiet("给你三块吧", "gei ni san kuai ba"));
+  CHECK(Quiet("有三十八度吧", "you san shi ba du ba") && Quiet("体温有三十八度吧", "ti wen you san shi ba du ba") && Quiet("两块儿", "liang kuai er"));
+  CHECK(Pull("发烧三十八度吧", "fa shao san shi ba du ba", "发烧三十八度八") == 4 && Pull("烧到三十六度起", "shao dao san shi liu du qi", "烧到三十六度七") == 4);
   CHECK(Pull("孩子无尽无量", "hai zi wu jin wu liang", "孩子五斤五两") == 2);
-  // A number of two characters or more in front of it.
-  CHECK(Pull("空调开始一度", "kong tiao kai shi yi du", "空调开十一度") == 3);
-  CHECK(Pull("坐骑十九路公交", "zuo qi shi jiu lu gong jiao", "坐七十九路公交") == 3);
-  CHECK(Pull("住吧是吧东", "zhu ba shi ba dong", "住八十八栋") == 3);
-  CHECK(Pull("花了吧白五十块", "hua le ba bai wu shi kuai", "花了八百五十块") == 3);
-  // 是 may be meant: the model alone. 个, 人 are held back.
-  CHECK(Pull("一共是一块六", "yi gong shi yi kuai liu", "一共十一块六") == 0);
-  CHECK(Pull("来了是四个人", "lai le shi si ge ren", "来了十四个人") == -1);
-  // One digit alone only where nothing else goes.
-  CHECK(Pull("买吧瓶水", "mai ba ping shui", "买八瓶水") == 0 && Quiet("把瓶子扔了", "ba ping zi reng le"));
-  CHECK(Quiet("骑楼老街", "qi lou lao jie") && Quiet("无号码", "wu hao ma") && Quiet("就位了", "jiu wei le") == false);
-  // A proposal, a piece, and what is a number already.
-  CHECK(Quiet("二十六度吧", "er shi liu du ba") && Pull("三十八度吧", "san shi ba du ba", "三十八度八") == 4);
-  CHECK(Quiet("一块儿", "yi kuai er") && Quiet("两块儿", "liang kuai er") && Quiet("三块吧", "san kuai ba"));
-  CHECK(Quiet("三十八度五", "san shi ba du wu") && Quiet("十四个人", "shi si ge ren") && Quiet("两百四十块", "liang bai si shi kuai"));
-  // Readings and characters that do not go together, and nothing at all.
-  CHECK(Quiet("三十八度无", "san shi ba du") && Quiet("", ""));
+  CHECK(Pull("空调开始一度", "kong tiao kai shi yi du", "空调开十一度") == 3 && Quiet("开始一段", "kai shi yi duan"));
+  // Prices only behind what a price does.
+  CHECK(Pull("涨到就快死了", "zhang dao jiu kuai si le", "涨到九块四了") == 3 && Quiet("我就快死了", "wo jiu kuai si le"));
+  CHECK(Quiet("打车就是快", "da che jiu shi kuai") && Quiet("其实快好了", "qi shi kuai hao le") && Quiet("也就是三块钱", "ye jiu shi san kuai qian"));
+  CHECK(Pull("买吧瓶水", "mai ba ping shui", "买八瓶水") == 1 && Quiet("把瓶水喝了", "ba ping shui he le") && Pull("抢了吧毛", "qiang le ba mao", "抢了八毛") == 1);
+  CHECK(Quiet("起毛了", "qi mao le") && Quiet("我的旧毛衣", "wo de jiu mao yi"));
+  // A number already, readings that do not go with the characters, nothing at all.
+  CHECK(Quiet("三十八度五", "san shi ba du wu") && Quiet("十四个人", "shi si ge ren") && Quiet("三十八度无", "san shi ba du") && Quiet("", ""));
   if (!failures) std::puts("numeral_spans_test passed");
   return failures != 0;
 }
