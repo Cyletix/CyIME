@@ -56,20 +56,24 @@ class ModelAutoUpdaterTest {
     }
 
     /**
-     * #1214、#1229：r6pro 和 r5pro 是同一代里的两种选择，谁装着都不自动换成另一种。2026-12-22 起默认是 r6pro：
-     * 装着 r5pro 的老用户在 Wi-Fi 下也不自动换，想换在版本卡片上换。
+     * #1214、#1229：带不带第二个模型是同一代里的两种选择，谁装着都不自动换成另一种，想换在版本卡片上换。
+     * 上一代（v10d）的两种照常算有新版。
      */
     @Test fun alternativeOfTheNewestVersionIsNotTreatedAsOld() {
         val ngram = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.NGRAM }
-        val r6 = ngram.versions.first { it.version == "v10d-r6pro" }
-        val r5 = ngram.versions.first { it.version == "v10d-dr5pro" }
-        assertEquals(r6, ModelAutoUpdater.latestVersion(ngram))
-        assertTrue(r5.alternative)
-        for (installed in listOf(r5, r6)) {
+        val newest = ngram.versions.first { it.version == "v11b-r6pro-s2" }
+        val plain = ngram.versions.first { it.version == "v11b-r6pro" }
+        assertEquals(newest, ModelAutoUpdater.latestVersion(ngram))
+        assertTrue(plain.alternative)
+        for (old in listOf("v10d-r6pro", "v10d-dr5pro").map { id -> ngram.versions.first { it.version == id } }) {
+            assertEquals(newest, ModelAutoUpdater.pendingUpdate(ngram, old, null))
+            assertNull("自己选定的不换", ModelAutoUpdater.pendingUpdate(ngram, old, old.version))
+        }
+        for (installed in listOf(plain, newest)) {
             assertNull(ModelAutoUpdater.pendingUpdate(ngram, installed, null))
             // 前面出了新一代：照常算有新版，除非用户固定在这一版。
-            val next = ngram.copy(versions = listOf(ModelVersion(version = "v11")) + ngram.versions)
-            assertEquals("v11", ModelAutoUpdater.pendingUpdate(next, installed, null)?.version)
+            val next = ngram.copy(versions = listOf(ModelVersion(version = "v12")) + ngram.versions)
+            assertEquals("v12", ModelAutoUpdater.pendingUpdate(next, installed, null)?.version)
             assertNull(ModelAutoUpdater.pendingUpdate(next, installed, installed.version))
         }
     }

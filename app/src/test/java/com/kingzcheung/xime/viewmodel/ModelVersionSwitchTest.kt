@@ -22,8 +22,9 @@ class ModelVersionSwitchTest {
     }
 
     @Test fun enhancedVersionIsNotOfferedTheDefaultAsAnUpdate() {
-        assertFalse(installed("v10d-r6pro").hasUpdate)
-        assertFalse(installed("v10d-dr5pro").hasUpdate)
+        assertFalse(installed("v11b-r6pro").hasUpdate)
+        assertFalse(installed("v11b-r6pro-s2").hasUpdate)
+        assertTrue(installed("v10d-dr5pro").hasUpdate)
         assertTrue(installed("v3-ls-tri-jue1105-c3").hasUpdate)
     }
 }

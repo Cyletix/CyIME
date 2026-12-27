@@ -33,45 +33,46 @@ class ModelVersionSwitchTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
     private val ngramModel = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.NGRAM }
-    private val r5 = ngramModel.downloadableVersions.first { it.version == "v10d-dr5pro" }
-    private val r6 = ngramModel.downloadableVersions.first { it.version == "v10d-r6pro" }
+    // 同一代里的两种：不带、带停一下再问的第二个模型（默认）。
+    private val plain = ngramModel.downloadableVersions.first { it.version == "v11b-r6pro" }
+    private val newest = ngramModel.downloadableVersions.first { it.version == "v11b-r6pro-s2" }
 
     @After fun cleanUp() {
         app.getSharedPreferences("model_auto_update", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    @Test fun marketCardShowsSwitchWhenSelectingR6WithR5Installed() {
+    @Test fun marketCardShowsSwitchWhenSelectingTheOtherOne() {
         var clicked = false
         val item = ModelItemState(
             model = ngramModel,
             isDownloaded = true,
-            installedVersion = r5.version,
+            installedVersion = plain.version,
         )
         rule.setContent {
             XimeTheme {
                 ModelTrailingButton(
                     item = item,
-                    selectedVersion = r6.version,
+                    selectedVersion = newest.version,
                     onDownload = { clicked = true },
                 )
             }
         }
         rule.onNodeWithText("切换").assertIsDisplayed().performClick()
         assertTrue(clicked)
-        rule.onNodeWithText(r5.version).assertIsDisplayed()
+        rule.onNodeWithText(plain.version).assertIsDisplayed()
     }
 
     @Test fun marketCardShowsInstalledWhenSelectedVersionMatchesInstalled() {
-        val r5Item = ModelItemState(
+        val plainItem = ModelItemState(
             model = ngramModel,
             isDownloaded = true,
-            installedVersion = r5.version,
+            installedVersion = plain.version,
         )
         rule.setContent {
             XimeTheme {
                 ModelTrailingButton(
-                    item = r5Item,
-                    selectedVersion = r5.version,
+                    item = plainItem,
+                    selectedVersion = plain.version,
                     onDownload = {},
                 )
             }
@@ -79,18 +80,18 @@ class ModelVersionSwitchTest {
         rule.onNodeWithText("已安装").assertIsDisplayed()
     }
 
-    @Test fun marketCardShowsInstalledForPinnedR6WhenR6Selected() {
-        val r6Item = ModelItemState(
+    @Test fun marketCardShowsInstalledForThePinnedOne() {
+        val newestItem = ModelItemState(
             model = ngramModel,
             isDownloaded = true,
-            installedVersion = r6.version,
+            installedVersion = newest.version,
             isPinned = true,
         )
         rule.setContent {
             XimeTheme {
                 ModelTrailingButton(
-                    item = r6Item,
-                    selectedVersion = r6.version,
+                    item = newestItem,
+                    selectedVersion = newest.version,
                     onDownload = {},
                 )
             }
@@ -111,7 +112,7 @@ class ModelVersionSwitchTest {
             XimeTheme {
                 ModelTrailingButton(
                     item = legacyItem,
-                    selectedVersion = r6.version,
+                    selectedVersion = newest.version,
                     onDownload = { clicked = true },
                 )
             }
@@ -142,46 +143,46 @@ class ModelVersionSwitchTest {
         assertTrue(clicked)
     }
 
-    @Test fun detailButtonShowsInstalledForR6AndSwitchForR5() {
-        var switchedToR5 = false
+    @Test fun detailButtonShowsInstalledForTheDefaultAndSwitchForTheOther() {
+        var switchedToPlain = false
         val item = ModelItemState(
             model = ngramModel,
             isDownloaded = true,
-            installedVersion = r6.version,
+            installedVersion = newest.version,
             downloadState = ModelDownloadState.Idle,
         )
         rule.setContent {
             XimeTheme {
                 androidx.compose.foundation.layout.Column {
-                    ModelVersionDownloadButton(item = item, version = r5, onDownload = { switchedToR5 = true })
-                    ModelVersionDownloadButton(item = item, version = r6, onDownload = {})
+                    ModelVersionDownloadButton(item = item, version = plain, onDownload = { switchedToPlain = true })
+                    ModelVersionDownloadButton(item = item, version = newest, onDownload = {})
                 }
             }
         }
         rule.onNodeWithText("已安装").assertIsDisplayed()
         rule.onNodeWithText("切换").assertIsDisplayed().performClick()
-        assertTrue(switchedToR5)
+        assertTrue(switchedToPlain)
     }
 
-    @Test fun detailButtonShowsInstalledForR5AndSwitchForR6() {
-        var switchedToR6 = false
+    @Test fun detailButtonShowsInstalledForTheOtherAndSwitchForTheDefault() {
+        var switchedToNewest = false
         val item = ModelItemState(
             model = ngramModel,
             isDownloaded = true,
-            installedVersion = r5.version,
+            installedVersion = plain.version,
             downloadState = ModelDownloadState.Idle,
         )
         rule.setContent {
             XimeTheme {
                 androidx.compose.foundation.layout.Column {
-                    ModelVersionDownloadButton(item = item, version = r5, onDownload = {})
-                    ModelVersionDownloadButton(item = item, version = r6, onDownload = { switchedToR6 = true })
+                    ModelVersionDownloadButton(item = item, version = plain, onDownload = {})
+                    ModelVersionDownloadButton(item = item, version = newest, onDownload = { switchedToNewest = true })
                 }
             }
         }
         rule.onNodeWithText("已安装").assertIsDisplayed()
         rule.onNodeWithText("切换").assertIsDisplayed().performClick()
-        assertTrue(switchedToR6)
+        assertTrue(switchedToNewest)
     }
 
     @Test fun detailButtonShowsDownloadWhenNotInstalled() {
@@ -193,19 +194,19 @@ class ModelVersionSwitchTest {
         )
         rule.setContent {
             XimeTheme {
-                ModelVersionDownloadButton(item = item, version = r6, onDownload = {})
+                ModelVersionDownloadButton(item = item, version = newest, onDownload = {})
             }
         }
         rule.onNodeWithText("下载").assertIsDisplayed()
     }
 
     @Test fun installingR5PinsVersionSoAutoUpdaterDoesNotRevertToR6() {
-        ModelAutoUpdater.onUserInstalled(app, ngramModel, r5)
+        ModelAutoUpdater.onUserInstalled(app, ngramModel, plain)
         val pinned = ModelAutoUpdater.pinnedVersion(app, ngramModel.id)
-        assertEquals(r5.version, pinned)
-        assertNull(ModelAutoUpdater.pendingUpdate(ngramModel, r5, pinned))
+        assertEquals(plain.version, pinned)
+        assertNull(ModelAutoUpdater.pendingUpdate(ngramModel, plain, pinned))
 
-        ModelAutoUpdater.onUserInstalled(app, ngramModel, r6)
+        ModelAutoUpdater.onUserInstalled(app, ngramModel, newest)
         assertNull(ModelAutoUpdater.pinnedVersion(app, ngramModel.id))
     }
 }

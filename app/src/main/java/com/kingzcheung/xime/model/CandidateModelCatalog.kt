@@ -19,22 +19,36 @@ object CandidateModelCatalog {
         mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-v1.vocab"),
     )
 
+    /** 完整档 2026-12-28 起的词组模型 v11b：和 v10d 一样大，对话、新闻更准，平常说话一样。 */
+    private fun wordsV11b() = ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-v11b-190m-v3.c3.lm",
+        "4c2215a1c43bc802a64bc8efdae27251903572d08fed3a21fee158548bcb789f", 189613128L,
+        mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-v11b-190m-v3.c3.lm"))
+    private fun rerankR6() = ModelFile("t9_rerank.onnx", RELEASE + "t9_rerank-r6-pro.onnx",
+        "0ee576ef717815dea1e823c826df9e6fdfa3b34741c23f2174036ed7678ae6b1", 33757851L,
+        mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-r6-pro.onnx"))
+    /** 停一下挑整句时，前几句分不出高下再问的第二个模型。引擎见到 rime/ 里有它才问，词表和重排模型共用。 */
+    private fun second() = ModelFile("t9_second.onnx", RELEASE + "t9_second-v2-orth35.onnx",
+        "6dbb4edcc67457f62ed8fcfeb49be6bec6618185d2316cf88211b0f58cf29b5f", 55188387L,
+        mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_second-v2-orth35.onnx"))
+
     val models = listOf(
         // 2026-12-10 整句大升级：词组 N-gram（v10d / 音节冲突加权 Stolcke V3 v10e）+ 树注意力前缀复用 INT8 神经重排（t9_rerank.onnx）。
         // 引擎按方案的 t9/ngram_model 在 rime 用户目录找 t9_ngram.lm，停顿重排同目录热加载 t9_rerank.vocab + t9_rerank.onnx；
         // 各档首个文件保持为唯一的 t9_ngram.lm（供 activeVariant 区分当前生效档位）。
         // 2026-12-22 完整档默认改成 8 层重排 v10d-r6pro：重排由 cyime::T9RerankModel 自己算以后，它和以前 onnxruntime 算 6 层的差不多快、
         // 内存更少。装着 v10d-dr5pro 的不自动换（alternative），版本卡片上能换；安装包里带哪一个由打包时选，没指定版本时先用包里的那个。
-        ModelInfo(NGRAM, "整句模型(完整，214 MB)", "九键、14 键、26 键、双拼通用：完整词组模型配 8 层树注意力重排（详情页另可选 6 层的，小 16 MB），长句首选最准。", ModelCategory.CANDIDATE,
+        ModelInfo(NGRAM, "整句模型(完整，266 MB)", "九键、14 键、26 键、双拼通用：完整词组模型配 8 层树注意力重排，拿不准时再问一个更大的模型，长句首选最准。详情页另有不带它的（213 MB）和 6 层的（198 MB）。", ModelCategory.CANDIDATE,
             versions = listOf(
+            // 四套公开句子、三种键盘里最好的一套（开发记录「整句模型换哪一套最准」）。
+            ModelVersion(version = "v11b-r6pro-s2", size = "265.7 MB", changelog = "词组模型换新，另带一个停一下拿不准时再问的模型：公开对话里首选错的句子，九键、14 键、26 键各少一成多，新闻、说明这类句子少两成。比不带它的多占约 53 MB 空间、30 MB 内存。", files =
+                listOf(wordsV11b(), rerankVocab(), rerankR6(), second())),
+            ModelVersion(version = "v11b-r6pro", alternative = true, size = "213.1 MB", changelog = "同一套，不带再问的那个模型：小 53 MB、少占约 30 MB 内存，长句首选略差。", files =
+                listOf(wordsV11b(), rerankVocab(), rerankR6())),
             ModelVersion(version = "v10d-r6pro", size = "213.6 MB", changelog = "重排模型换成 8 层：公开对话里首选错的句子，九键少约 9%，26 键和双拼少约一成，14 键少约 5%。以前这一档停顿时要多等，现在和 6 层的差不多快。", files = listOf(
                 ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-model-v10d-p1e-08.c3.lm",
                     "1e213c5513247a14eac69d4c18e1d14838caba7700840ffbf8ada6635e8ce751", 190158296L,
                     mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-model-v10d-p1e-08.c3.lm")),
-                rerankVocab(),
-                ModelFile("t9_rerank.onnx", RELEASE + "t9_rerank-r6-pro.onnx",
-                    "0ee576ef717815dea1e823c826df9e6fdfa3b34741c23f2174036ed7678ae6b1", 33757851L,
-                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-r6-pro.onnx")),
+                rerankVocab(), rerankR6(),
             )),
             ModelVersion(version = "v10d-dr5pro", alternative = true, size = "197.6 MB", changelog = "同一个词组模型配 6 层重排：小 16 MB、少占约 20 MB 内存，长句首选略差。", files = listOf(
                 ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-model-v10d-p1e-08.c3.lm",

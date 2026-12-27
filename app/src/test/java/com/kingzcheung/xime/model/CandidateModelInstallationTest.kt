@@ -88,8 +88,11 @@ class CandidateModelInstallationTest {
 
     @Test fun retiredVersionsStayRecognizableButAreNotOfferedForDownload() {
         val full = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.NGRAM }
-        assertEquals(listOf("v10d-r6pro", "v10d-dr5pro"), full.downloadableVersions.map { it.version })
-        assertEquals("v10d-r6pro", full.resolvedVersion()?.version)
+        assertEquals(listOf("v11b-r6pro-s2", "v11b-r6pro", "v10d-r6pro", "v10d-dr5pro"), full.downloadableVersions.map { it.version })
+        assertEquals("v11b-r6pro-s2", full.resolvedVersion()?.version)
+        // 引擎只在 rime/ 里有叫这个名字的文件时才问第二个模型；第一个文件一直是词组模型（认当前是哪一档用）。
+        assertEquals(listOf("v11b-r6pro-s2"), full.versions.filter { v -> v.files.any { it.name == "t9_second.onnx" } }.map { it.version })
+        assertTrue(full.versions.all { it.files.first().name == "t9_ngram.lm" })
         assertTrue(full.versions.any { it.retired && it.files.single().sizeBytes == 367598664L })
         val sentence = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.SENTENCE }
         assertTrue(sentence.downloadableVersions.isEmpty())
