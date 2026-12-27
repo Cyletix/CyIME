@@ -18,7 +18,7 @@ index 5242f6d..4a67da8 100644
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
 diff --git a/src/rime/algo/syllabifier.cc b/src/rime/algo/syllabifier.cc
-index a575178..1a2d378 100644
+index a575178..a7534f1 100644
 --- a/src/rime/algo/syllabifier.cc
 +++ b/src/rime/algo/syllabifier.cc
 @@ -6,6 +6,7 @@
@@ -187,7 +187,7 @@ index a575178..1a2d378 100644
 +      // With neighbour correction off only a spot where the typed letters start no spelling is searched.
 +      if ((matches.empty() || !corrector_->CorrectsOnlyUnreadable()) &&
 +          (current_input.length() <= 32 || !corrector_->CorrectsStrayInitials() ||
-+           !ReadsInFull(prism, current_input)))
++           !ReadsInFull(prism, current_input) || corrector_->ReadsFarBack()))
 +        corrector_->ToleranceSearch(prism, string{current_input}, &corrections,
 +                                    5);
        for (const auto& m : corrections) {
@@ -1047,7 +1047,7 @@ index daec1b2..da1e3db 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..0ce21f3 100644
+index 85cac5c..bdb6d35 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -1064,7 +1064,7 @@ index 85cac5c..0ce21f3 100644
  
  using namespace rime;
  using namespace corrector;
-@@ -243,45 +247,277 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +247,283 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -1174,6 +1174,12 @@ index 85cac5c..0ce21f3 100644
 +  return engine_->context()->input().size() >= picked + kPauseKeys;
 +}
 +
++bool NearSearchCorrector::ReadsFarBack() {
++  if (!engine_ || !T9RefiningSentences() || engine_->context()->input().size() < kPauseKeys) return false;
++  RefreshTouch();
++  return !touch_letters_.empty();
++}
++
  void NearSearchCorrector::ToleranceSearch(const Prism& prism,
 -                                          const string& key,
 +                                          const string& whole_key,
@@ -1205,7 +1211,7 @@ index 85cac5c..0ce21f3 100644
 +  // Nine keys (digit neighbours) search there too: a sentence runs past 32 digits within a few words, and a row that
 +  // lost its corrections when the input grew made the joint decoder build the whole sentence again on every key.
 +  const bool digits = !merged_neighbors_.empty() && merged_neighbors_[0] >= '2' && merged_neighbors_[0] <= '9';
-+  if (far_from_end && !stray_initials_ && !digits) return;
++  if (far_from_end && !stray_initials_ && !digits && !ReadsFarBack()) return;
 +  const string key = far_from_end ? whole_key.substr(0, 16) : whole_key;
 +  const auto& adjacent = engine_ ? neighbors_ : keyboard_map;
 +  const hash_set<char> empty;
@@ -1354,7 +1360,7 @@ index 85cac5c..0ce21f3 100644
        }
      }
    }
-@@ -299,6 +535,55 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +541,55 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
@@ -1411,7 +1417,7 @@ index 85cac5c..0ce21f3 100644
  #if 0
    if (!ticket.schema) return nullptr;
 diff --git a/src/rime/dict/corrector.h b/src/rime/dict/corrector.h
-index f363419..58683ce 100644
+index f363419..db49a93 100644
 --- a/src/rime/dict/corrector.h
 +++ b/src/rime/dict/corrector.h
 @@ -17,6 +17,7 @@
@@ -1450,7 +1456,7 @@ index f363419..58683ce 100644
  };
  }  // namespace corrector
  
-@@ -60,6 +68,38 @@ class Corrector : public Class<Corrector, const Ticket&> {
+@@ -60,6 +68,40 @@ class Corrector : public Class<Corrector, const Ticket&> {
                                          const string& key,
                                          corrector::Corrections* results,
                                          size_t tolerance) = 0;
@@ -1486,10 +1492,12 @@ index f363419..58683ce 100644
 +  // Whether to read back a key left out, one too many and two in the wrong order too, until told otherwise
 +  // (ScriptTranslator::BuildEditGraph); false: this corrector does not.
 +  virtual bool ReadEdits(bool on) { return false; }
++  // Whether slips more than 32 keys from the end of the input are looked for as well (BuildSyllableGraph).
++  virtual bool ReadsFarBack() { return false; }
  };
  
  class CorrectorComponent : public Corrector::Component {
-@@ -115,11 +155,103 @@ class EditDistanceCorrector : public Corrector, public Prism {
+@@ -115,11 +157,107 @@ class EditDistanceCorrector : public Corrector, public Prism {
  class RIME_DLL NearSearchCorrector : public Corrector {
   public:
    NearSearchCorrector() = default;
@@ -1544,6 +1552,10 @@ index f363419..58683ce 100644
 +  // such place a key, but eight or more ways to leave a key out there.
 +  void set_pause_swap_cost(double cost) { pause_swap_cost_ = cost; }
 +  bool ReadEdits(bool on) override { return reads_edits_ = on && pause_edit_cost_ > 0; }
++  // 2026-12-28: while typing, the keys far from the end stay as they are (time on every key). Where the keys rest and the
++  // sentence is put together once more with the sentence model, a slip in the first half of a long sentence is looked for
++  // like one in its last 32 keys; only with touch points, as that sentence is.
++  bool ReadsFarBack() override;
 +  double WordCorrectionMost() const override { return OnPause() ? touch_border_ : -1; }
 +  int CorrectedWordMinSyllables() const override { return corrected_word_min_syllables_; }
    ~NearSearchCorrector() override = default;
