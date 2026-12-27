@@ -125,6 +125,8 @@ def main() -> int:
                                env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             near = subprocess.run([sys.executable, "-I", str(SIM / "gen_merged.py"), "neighbors", "k14"] if layout == "14键" else
                                   [sys.executable, "-I", str(SIM / "sim.py"), "neighbors", str(SIM / "geom.json")], check=True, capture_output=True, text=True).stdout.strip()
+            if layout == "双拼":  # 「双拼邻键纠错」默认关着，键盘交的键位表就是这样标的；12-28 以前这里没带，默认设置下其实不过
+                near = "~;" + near
             subprocess.run(["java", "-Xmx1g", "-Dfile.encoding=UTF-8", "-cp", str(run / "classes"), "MergedTouchProbe", libraries.split(":")[0], str(user),
                             str(source), str(out), schema, "-" if layout == "九键" else near, "touch"], check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             got = {f[0]: f for f in (line.split("\t") for line in out.read_text(encoding="utf-8").split("\n")) if len(f) > 4}

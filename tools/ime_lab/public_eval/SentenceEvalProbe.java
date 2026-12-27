@@ -96,10 +96,49 @@ public final class SentenceEvalProbe {
     return b.toString();
   }
 
+  /**
+   * The other 双拼 of the app (自然码, 微软, 乱序十七…, and their 14-key versions): -Ddouble.codes=FILE, rows of schema, syllable, code
+   * (double_schemas.py). null for a schema that is not in it.
+   */
+  static java.util.Map<String, String> codes;
+
+  static String doubleCode(String schema, String pinyin) {
+    if (codes == null) {
+      codes = new java.util.HashMap<>();
+      if (System.getProperty("double.codes") != null) try {
+        for (String line : Files.readAllLines(new File(System.getProperty("double.codes")).toPath(), StandardCharsets.UTF_8)) {
+          String[] f = line.split("\t", -1);
+          codes.put(f[0] + " " + f[1], f[2]);
+        }
+      } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+    }
+    boolean merged = schema.endsWith("_14jian") && !schema.equals("pinyin_14jian");
+    String code = codes.get((merged ? schema.substring(0, schema.length() - 7) : schema) + " " + pinyin);
+    // 14 键没有分号键，ing 在分号上的并到 L 键（DoublePinyinScheme.semicolonOnL）。
+    return code == null || !merged ? code : merged14(code.replace(';', 'l'));
+  }
+
+  static java.util.Map<String, String> asGiven;
+
+  /** -Dtyped.keys=FILE, rows of schema, id, keys (double_schemas.py slips): these keys instead of the right ones. */
+  static String given(String schema, String id, String keys) throws java.io.IOException {
+    if (asGiven == null) {
+      asGiven = new java.util.HashMap<>();
+      if (System.getProperty("typed.keys") != null)
+        for (String line : Files.readAllLines(new File(System.getProperty("typed.keys")).toPath(), StandardCharsets.UTF_8)) {
+          String[] f = line.split("\t", -1);
+          asGiven.put(f[0] + " " + f[1], f[2]);
+        }
+    }
+    return asGiven.getOrDefault(schema + " " + id, keys);
+  }
+
   /** The keys of one syllable. */
   static String typed(String schema, String pinyin, String flypy) {
     // The English word of a clause (keys.py --mixed): its own letters, in the case given.
     if (MIXED && flypy.equals("@@") && (schema.equals("double_pinyin_flypy") || schema.equals("rime_ice"))) return pinyin;
+    String other = doubleCode(schema, pinyin);
+    if (other != null) return other;
     switch (schema) {
       case "double_pinyin_flypy": return flypy;
       case "eval_semicolon": return pinyin.endsWith("ing") ? flypy.charAt(0) + ";" : flypy;
@@ -270,7 +309,7 @@ public final class SentenceEvalProbe {
             e.nativeNoteTypedText(f[6]);
           }
           // 14 键小鹤双拼：小鹤的键再按到 14 键的合并键上（键位同 14 键全拼）。
-          String keys = schema.equals("cyime_zhuyin") ? zhuyinKeys(f[0]) : typed(schema, f);
+          String keys = schema.equals("cyime_zhuyin") ? zhuyinKeys(f[0]) : given(schema, f[0], typed(schema, f));
           if (keys == null) continue;
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
           // build_context_set.py cases: the text before the clause is what the app reports in front of the cursor.
