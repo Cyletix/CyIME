@@ -112,7 +112,7 @@ def main() -> int:
             raise SystemExit("读音对得上那几条没跑完")
         print(*[row for row in rows if row.startswith(("INSIDE ", "LEFT "))][:10],
               f"候选停在读音中间：{total[4]} / {total[2]}；点前面的读音，剩下的不对：{total[10]} / {total[8]}", sep="\n")
-        print(*[row for row in rows if row.startswith(("SHORT ", "EDITED "))], f"编码中间改过再选前一截，后面的键不对：{total[16]} / {total[14]}", sep="\n")
+        print(*[row for row in rows if row.startswith(("SHORT ", "FLICK ", "EDITED "))], f"编码中间改过再选前一截，后面的键不对：{total[16]} / {total[14]}", sep="\n")
         left_wrong += int(total[4]) + int(total[10]) + int(total[12]) + int(total[16])
     print(f"{len(CASES) - bad} / {len(CASES)} 条对")
     bad += left_wrong

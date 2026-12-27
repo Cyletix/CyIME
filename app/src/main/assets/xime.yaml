@@ -90,6 +90,7 @@ color_schemes:
 #   long_press: { display: "bubble", values: [ { label: "大写", action: "commit", value: "A" }, { label: "Ä", action: "commit", value: "ä" } ] }
 #   # 也支持字符串简写：
 #   long_press: { display: "bubble", values: ["q", "Q"] }
+#   # 中文里选小写字母：简写 "q" 像点按一样接进拼音；写明 { label: "q", action: "commit", value: "q" } 的直接上屏 q。
 keyboard:
   # ── 键盘颜色配置（可选，不设置则使用内置默认值）──
   # 背景色已由 color_schemes.*.keyboard_background 接管

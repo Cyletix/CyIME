@@ -134,7 +134,8 @@ class KeyboardGestureConfigTest {
         assertEquals("Q", lp.values[1].label)
         assertEquals(GestureAction.COMMIT, lp.values[1].action)
         assertEquals("Q", lp.values[1].value)
-        assertEquals("bubble", lp.display)
+        // 纯数组是旧写法：只显示在键上；要弹气泡写 { display: "bubble", values: [...] }。
+        assertEquals("key", lp.display)
     }
 
     @Test
@@ -155,6 +156,25 @@ class KeyboardGestureConfigTest {
         assertEquals("A", lp.values[2].label)
         assertEquals(GestureAction.COMMIT, lp.values[2].action)
         assertEquals("A", lp.values[2].value)
+    }
+
+    @Test
+    fun `long_press 写明 action commit 的记为照字面上屏，简写和没写 action 的不算`() {
+        // #1309 的配置写法。
+        val keys = parseKeys("""
+            z:
+              long_press:
+                display: bubble
+                values:
+                  - {label: "Z", action: commit, value: "Z"}
+                  - {label: "z", action: commit, value: "z"}
+                  - "f"
+                  - {label: "s", value: "s"}
+                  - {label: "选择输入法", action: command, value: "show_ime_picker"}
+        """.trimIndent())
+        val values = keys["z"]!!.longPress!!.values
+        assertEquals(listOf(true, true, false, false, false), values.map { it.literal })
+        assertEquals(listOf("Z", "z", "f", "s", "show_ime_picker"), values.map { it.value })
     }
 
     @Test
@@ -261,11 +281,11 @@ class KeyboardGestureConfigTest {
     }
 
     @Test
-    fun `对象格式无 display 字段默认为 both`() {
+    fun `对象格式无 display 字段只显示在键上`() {
         val keys = parseKeys("""
             a: { tap: "a", swipe_down: { label: "@", action: "commit" } }
         """.trimIndent())
-        assertEquals(DisplayMode.BOTH, keys["a"]!!.swipeDown!!.display)
+        assertEquals(DisplayMode.KEY, keys["a"]!!.swipeDown!!.display)
     }
 
     @Test
@@ -416,6 +436,7 @@ class KeyboardGestureConfigTest {
 
     // ── 辅助 ──
 
+    /** 解析用的是 App 自己的 [parseKeyGestureConfig]（2026-12-27 以前这里另抄了一份，两边对不上也看不出来）。 */
     private fun parseKeys(yamlFragment: String): Map<String, KeyGestureConfig> {
         val fullYaml = "keyboard:\n  keys:\n    " + yamlFragment.replace("\n", "\n    ")
         val root = Yaml.default.parseToYamlNode(fullYaml) as com.charleskorn.kaml.YamlMap
@@ -428,77 +449,6 @@ class KeyboardGestureConfigTest {
             result[key] = parseKeyGestureConfig(gestureMap)
         }
         return result
-    }
-
-    private fun parseKeyGestureConfig(map: com.charleskorn.kaml.YamlMap): KeyGestureConfig {
-        var tap: GestureDef? = null
-        var swipeUp: GestureDef? = null
-        var swipeDown: GestureDef? = null
-        var longPress: LongPressConfig? = null
-        for ((kNode, vNode) in map.entries) {
-            val name = (kNode as com.charleskorn.kaml.YamlScalar).content
-            when (name) {
-                "tap" -> tap = parseGestureNode(vNode)
-                "swipe_up" -> swipeUp = parseGestureNode(vNode)
-                "swipe_down" -> swipeDown = parseGestureNode(vNode)
-                "long_press" -> longPress = parseLongPress(vNode)
-            }
-        }
-        return KeyGestureConfig(tap = tap, swipeUp = swipeUp, swipeDown = swipeDown, longPress = longPress)
-    }
-
-    private fun parseLongPress(node: com.charleskorn.kaml.YamlNode): LongPressConfig? {
-        if (node is com.charleskorn.kaml.YamlList) {
-            val values = node.items.map { parseGestureNode(it) }
-            return LongPressConfig(display = "bubble", values = values)
-        }
-        if (node is com.charleskorn.kaml.YamlMap) {
-            var display = "bubble"
-            var values: List<GestureDef> = emptyList()
-            for ((k, v) in node.entries) {
-                val key = (k as com.charleskorn.kaml.YamlScalar).content
-                when (key) {
-                    "display" -> display = (v as com.charleskorn.kaml.YamlScalar).content
-                    "values" -> if (v is com.charleskorn.kaml.YamlList) values = v.items.map { parseGestureNode(it) }
-                }
-            }
-            return LongPressConfig(display = display, values = values)
-        }
-        return null
-    }
-
-    private fun parseGestureNode(node: com.charleskorn.kaml.YamlNode): GestureDef {
-        if (node is com.charleskorn.kaml.YamlScalar) {
-            val text = node.content
-            val icon = if (text.startsWith("@")) text.removePrefix("@") else ""
-            val cleanLabel = if (icon.isNotEmpty()) "" else text
-            return GestureDef(label = cleanLabel, action = GestureAction.COMMIT, value = text, icon = icon)
-        }
-        if (node is com.charleskorn.kaml.YamlMap) {
-            var label = ""
-            var action: GestureAction? = GestureAction.COMMIT
-            var value = ""
-            var display = "both"
-            for ((k, v) in node.entries) {
-                val key = (k as com.charleskorn.kaml.YamlScalar).content
-                val vStr = (v as? com.charleskorn.kaml.YamlScalar)?.content
-                when (key) {
-                    "label" -> if (vStr != null) label = vStr
-                    "action" -> action = if (vStr == null) null else GestureAction.fromValue(vStr)
-                    "value" -> if (vStr != null) value = vStr
-                    "display" -> if (vStr != null) display = vStr
-                }
-            }
-            val icon = if (label.startsWith("@")) label.removePrefix("@") else ""
-            val cleanLabel = if (icon.isNotEmpty()) "" else label
-            return GestureDef(label = cleanLabel, action = action, value = value, icon = icon, display = DisplayMode.fromValue(display))
-        }
-        return GestureDef()
-    }
-
-    private fun parseGestureList(node: com.charleskorn.kaml.YamlNode): List<GestureDef>? {
-        val list = node as? com.charleskorn.kaml.YamlList ?: return null
-        return list.items.map { parseGestureNode(it) }
     }
 
     /** 模拟 KeysConfigHelper.parseKeyboardYamlSection，从 keyboard.<section>.keys 提取按键配置。 */

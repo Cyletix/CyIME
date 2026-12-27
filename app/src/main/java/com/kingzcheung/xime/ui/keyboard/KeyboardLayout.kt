@@ -1294,19 +1294,16 @@ fun KeyboardLayout(
                                             }
                                         }
                                     } else null
-                                    val onLongPressSelect: ((String) -> Unit)? = remember(key, letterLayout, longPressGestureMap, onGestureAction, onCommitText, onKeyPress) { { selectedLabel: String ->
+                                    val onLongPressSelect: ((String) -> Unit)? = remember(key, letterLayout, longPressGestureMap, onGestureAction, onCommitText, onKeyPress, isAsciiMode) { { selectedLabel: String ->
                                         val gesture = longPressGestureMap?.get(selectedLabel)
                                         if (gesture != null && gesture.action != GestureAction.COMMIT) {
-                                            onGestureAction?.invoke(
-                                                gesture.action!!,
-                                                gesture.value.ifEmpty { selectedLabel })
+                                            gesture.action?.let { onGestureAction?.invoke(it, gesture.value.ifEmpty { selectedLabel }) }
                                         } else {
                                             // 气泡里显示的是 Shift 后的大写（È），送出的仍是原字母（è），大小写照点按一样由 Shift 决定。
                                             // 自建合并键长按选出键上第一个小写字母（如 we 选 w）时附带精确字母标记，防止被当成合并键点按（#1257）。
-                                            val rawChoice = gesture?.label ?: selectedLabel
-                                            commitLongPressChoice(rawChoice, onCommitText, { letter ->
+                                            commitLongPressGesture(gesture, selectedLabel, onCommitText, { letter ->
                                                 com.kingzcheung.xime.service.CustomMergedSwipe.dispatch(letterLayout, key, letter, onKeyPress)
-                                            }, KeysConfigHelper.longPressLetters(isAsciiMode), shown = selectedLabel)
+                                            }, KeysConfigHelper.longPressLetters(isAsciiMode), isAsciiMode)
                                         }
                                         Unit
                                     } }
@@ -1588,10 +1585,10 @@ fun KeyboardLayout(
                                 { selectedLabel: String ->
                                     val gesture = k2LongPressGestureMap?.get(selectedLabel)
                                     if (gesture != null && gesture.action != GestureAction.COMMIT) {
-                                        onGestureAction?.invoke(gesture.action!!, gesture.value.ifEmpty { selectedLabel })
+                                        gesture.action?.let { onGestureAction?.invoke(it, gesture.value.ifEmpty { selectedLabel }) }
                                     } else {
                                         // 气泡里写的就是要上屏的写法（如全角时选半角 , .），不再随全角/半角转换。
-                                        (callbacks.onCommitExactText ?: onCommitText ?: onKeyPress)(selectedLabel)
+                                        (callbacks.onCommitExactText ?: onCommitText ?: onKeyPress)(longPressValue(gesture, selectedLabel))
                                     }
                                     Unit
                                 }
@@ -1805,13 +1802,13 @@ fun KeyboardLayout(
                                     }
                                 }
                             } else null
-                            val k4OnLongPressSelect: ((String) -> Unit)? = remember(k4LongPressGestureMap, onGestureAction, onCommitText, onKeyPress) {
+                            val k4OnLongPressSelect: ((String) -> Unit)? = remember(k4LongPressGestureMap, onGestureAction, onCommitText, onKeyPress, isAsciiMode) {
                                 { selectedLabel: String ->
                                     val gesture = k4LongPressGestureMap?.get(selectedLabel)
                                     if (gesture != null && gesture.action != GestureAction.COMMIT) {
-                                        onGestureAction.invoke(gesture.action!!, gesture.value.ifEmpty { selectedLabel })
+                                        gesture.action?.let { onGestureAction.invoke(it, gesture.value.ifEmpty { selectedLabel }) }
                                     } else {
-                                        commitLongPressChoice(selectedLabel, onCommitText, onKeyPress)
+                                        commitLongPressGesture(gesture, selectedLabel, onCommitText, onKeyPress, isAsciiMode = isAsciiMode)
                                     }
                                     Unit
                                 }
@@ -2167,19 +2164,16 @@ fun KeyboardRowWithConfig(
                     }
                 }
             } else null
-            val onLongPressSelect: ((String) -> Unit)? = remember(key, customLayout, longPressGestureMap, onGestureAction, onCommitText, onKeyPress) { { selectedLabel: String ->
+            val onLongPressSelect: ((String) -> Unit)? = remember(key, customLayout, longPressGestureMap, onGestureAction, onCommitText, onKeyPress, isAsciiMode) { { selectedLabel: String ->
                 val gesture = longPressGestureMap?.get(selectedLabel)
                 if (gesture != null && gesture.action != GestureAction.COMMIT) {
-                    onGestureAction?.invoke(
-                        gesture.action!!,
-                        gesture.value.ifEmpty { selectedLabel })
+                    gesture.action?.let { onGestureAction?.invoke(it, gesture.value.ifEmpty { selectedLabel }) }
                 } else {
                     // 气泡里显示的是 Shift 后的大写（È），送出的仍是原字母（è），大小写照点按一样由 Shift 决定。
                     // 自建合并键长按选出键上第一个小写字母（如 we 选 w）时附带精确字母标记，防止被当成合并键点按（#1257）。
-                    val rawChoice = gesture?.label ?: selectedLabel
-                    commitLongPressChoice(rawChoice, onCommitText, { letter ->
+                    commitLongPressGesture(gesture, selectedLabel, onCommitText, { letter ->
                         com.kingzcheung.xime.service.CustomMergedSwipe.dispatch(customLayout, key, letter, onKeyPress)
-                    }, KeysConfigHelper.longPressLetters(isAsciiMode), shown = selectedLabel)
+                    }, KeysConfigHelper.longPressLetters(isAsciiMode), isAsciiMode)
                 }
                 Unit
             } }
@@ -2596,15 +2590,13 @@ fun CompactKeyboardRowWithConfig(
                     }
                 }
             } else null
-            val compactOnLongPressSelect: ((String) -> Unit)? = remember(key, longPressGestureMap, onGestureAction, onCommitText, onKeyPress) { { selectedLabel: String ->
+            val compactOnLongPressSelect: ((String) -> Unit)? = remember(key, longPressGestureMap, onGestureAction, onCommitText, onKeyPress, isAsciiMode) { { selectedLabel: String ->
                 val gesture = longPressGestureMap?.get(selectedLabel)
                 if (gesture != null && gesture.action != GestureAction.COMMIT) {
-                    onGestureAction?.invoke(
-                        gesture.action!!,
-                        gesture.value.ifEmpty { selectedLabel })
+                    gesture.action?.let { onGestureAction?.invoke(it, gesture.value.ifEmpty { selectedLabel }) }
                 } else {
                     // 气泡里显示的是 Shift 后的大写（È），送出的仍是原字母（è），大小写照点按一样由 Shift 决定。
-                    commitLongPressChoice(gesture?.label ?: selectedLabel, onCommitText, onKeyPress, KeysConfigHelper.longPressLetters(isAsciiMode), shown = selectedLabel)
+                    commitLongPressGesture(gesture, selectedLabel, onCommitText, onKeyPress, KeysConfigHelper.longPressLetters(isAsciiMode), isAsciiMode)
                 }
                 Unit
             } }
@@ -2690,6 +2682,23 @@ private fun SpaceKey(
 internal fun longPressShownLabel(label: String, isShifted: Boolean, accentLetters: String): String {
     if (!isShifted || label.length != 1 || label[0] !in accentLetters || label[0].isUpperCase()) return label
     return label.uppercase().takeIf { it.length == 1 && it[0] in accentLetters } ?: label
+}
+
+/** 长按气泡里选中的那一项要上屏的内容：配置里写了 value 就是 value（{ label: "大写", value: "A" } 上屏 A），没写用 label。 */
+internal fun longPressValue(gesture: com.kingzcheung.xime.settings.GestureDef?, selectedLabel: String): String =
+    gesture?.let { it.value.ifEmpty { it.label } }?.ifEmpty { selectedLabel } ?: selectedLabel
+
+/**
+ * 长按气泡里选中一项（不是命令的）。xime.custom.yaml 里给它写明了 `action: commit` 的照字面直接上屏，小写字母也不接进拼音
+ * （#1309）；简写 "q" 和没写 action 的照旧由 [commitLongPressChoice] 决定，小写字母像点按一样接着拼。
+ */
+internal fun commitLongPressGesture(gesture: com.kingzcheung.xime.settings.GestureDef?, selectedLabel: String,
+    onCommitText: ((String) -> Unit)?, onKeyPress: (String) -> Unit, accentLetters: String = "", isAsciiMode: Boolean = false) {
+    val value = longPressValue(gesture, selectedLabel)
+    // 只管中文：英文、外语键盘上字母本来就直接上屏，走按键那条路才接得上正在打的词（补全）、跟得上 Shift（气泡写 È 就出 È）。
+    if (gesture?.literal == true && !isAsciiMode && accentLetters.isEmpty()) (onCommitText ?: onKeyPress)(value)
+    else commitLongPressChoice(value, onCommitText, onKeyPress, accentLetters,
+        shown = if (selectedLabel == gesture?.label) value else selectedLabel)
 }
 
 internal fun commitLongPressChoice(label: String, onCommitText: ((String) -> Unit)?, onKeyPress: (String) -> Unit,

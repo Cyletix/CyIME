@@ -26,7 +26,9 @@ public final class GoalTypingProbe {
   static String schema, goal, before;
   static Random r;
   static boolean nine, idle;
-  static int sentences, picks, pauses, undone, rails, unclear;
+  static int sentences, picks, pauses, undone, rails, unclear, edits;
+  /** -Dedit=true：九键有时打开编辑条把没选的编码原样改一遍（T9InputController 改编码那一步），以后的选词、退格、拂字母照旧核对。 */
+  static final boolean EDIT = Boolean.getBoolean("edit");
 
   /** 一个字：想打的字、它的键、怎么打的。SHOWN：nativeInspectCandidates 最多给这么多个，再后面的看不到。 */
   static final class Syllable {
@@ -123,6 +125,9 @@ public final class GoalTypingProbe {
     StringBuilder committed = new StringBuilder();
     int guard = 0;
     boolean picked = false;  // 刚选完，还没再打键
+    // 字母键盘选过一个只打了声母的字，它的读音却多盖了后面的键（打 d 想要「打」，选的「打 da」吃掉了「算」的 s）：同一个字两种盖法，
+    // 候选里只留一个，选它是测试自己说不准，后面的字找不到不算错（2026-12-27，14 键 750 句里 4 处都是这样）。
+    boolean overreached = false;
     while (done < all.size()) {
       if (++guard > 200) { report("打不完", ""); clear(); return; }
       int what = r.nextInt(100);
@@ -135,6 +140,17 @@ public final class GoalTypingProbe {
         continue;
       }
       if (what < 78) { pause(); if (nine) check(all, done, typed, "停一下"); continue; }
+      if (EDIT && nine && what < 81 && typed > done && railed == 0) {  // 编辑条里改编码：删掉最后一个键再打回来，交回来的是同一串
+        String code = text(e.nativeT9GetRemainingDigits());
+        log("改编码" + code);
+        if (e.nativeT9ReplaceEditableSuffix(code)) {
+          edits++;
+          railed = -1;  // 改过的一段存成一整段，左栏接着列它后面的键，不再列这几个字的读音：这一句不再点
+          e.nativeT9FlushRimeInput();
+          if (!check(all, done, typed, "改编码")) { clear(); return; }
+        }
+        continue;
+      }
       if (what < 84 && typed > done) {  // 退几个键再打回来；九键先撤左栏点的读音、选过的词，再删键
         railed = -1;
         if (nine) {
@@ -211,7 +227,7 @@ public final class GoalTypingProbe {
       if (best < 0) {
         if (typed < all.size()) continue;  // 还没打完：接着打，回头再选
         Syllable s = all.get(done);
-        report(rows.length >= SHOWN ? "想要的字在 500 个以后（提示）" : s.full ? "想要的字哪一页都没有" : "只打声母的字没有（提示）", rest + " 键 " + keysOf(all.subList(0, typed), done) + " 编码 " + e.nativeGetInput()
+        report(rows.length >= SHOWN ? "想要的字在 500 个以后（提示）" : overreached ? "选的字盖过了只打声母的那个键，后面的字没有（提示）" : s.full ? "想要的字哪一页都没有" : "只打声母的字没有（提示）", rest + " 键 " + keysOf(all.subList(0, typed), done) + " 编码 " + e.nativeGetInput()
             + " 首选 " + (rows.length > 0 ? rows[0][0] : "无") + " 共 " + rows.length + retyped(keysOf(all.subList(0, typed), done), rest));
         clear();
         return;
@@ -225,6 +241,7 @@ public final class GoalTypingProbe {
       StringBuilder reading = new StringBuilder();
       for (int i = done; i < done + t.length(); i++) { plain &= all.get(i).full; reading.append(all.get(i).pinyin); }
       plain &= rows[best][1].replaceAll("[' ]", "").equals(reading.toString());
+      if (!nine && Integer.parseInt(rows[best][6]) - Integer.parseInt(rows[best][5]) > keysOf(all.subList(0, done + t.length()), done).length()) overreached = true;
       done += t.length();
       picked = true;
       if (railed >= 0) railed = Math.max(0, railed - t.length());
@@ -310,7 +327,7 @@ public final class GoalTypingProbe {
       for (String sample : samples.get(kind.getKey())) System.out.println("    " + sample);
       if (!kind.getKey().contains("（提示）")) bad += kind.getValue();
     }
-    System.out.println("句 " + sentences + "，选 " + picks + "，停 " + pauses + "，点左栏 " + rails + "，撤回 " + undone + "，只打声母说不准剩几个键的 " + unclear);
+    System.out.println("句 " + sentences + "，选 " + picks + "，停 " + pauses + "，点左栏 " + rails + "，撤回 " + undone + "，改编码 " + edits + "，只打声母说不准剩几个键的 " + unclear);
     System.out.println("VIOLATIONS " + bad);
     if (bad != 0) System.exit(1);
   }
