@@ -83,24 +83,23 @@ private fun CandidateState.addedRowIn(current: CandidateState, index: Int): Int?
 }
 
 /**
- * 手指碰到候选栏的那一刻，人瞄准的是哪一版的哪个词。和空格一个规矩（[ShownFrame]）：看清了旧的一版、新的一版刚换上
- * 还来不及看就按下的，瞄准的是旧的那一版；不然就是手指底下现在这个。
+ * 手指碰到候选栏的那一刻，人瞄准的是哪一版的哪个词：新的一版刚换上、来不及看就按下的，瞄准的是换掉的那一版；
+ * 不然就是手指底下现在这个。
  *
- * [shown] 是现在的候选，[seen] 是刚被整理换掉、之前已经看清的那一版（没有是 null）。[current]、[earlier] 是候选栏量出来的：
- * 现在画着的和前一版画着的候选里，手指那个位置上的词。字对不上的（插件换过的、正在过渡的）不猜，返回 null，照旧处理。
+ * [shown] 是现在的候选，[replaced] 是刚被整理换掉的那几版，新的在前。[current]、[earlier] 是候选栏量出来的：现在画着的、
+ * 按下前四分之一秒画着的（已经换掉才有）候选里，手指那个位置上的词；是哪一版，拿整行的字去认。
+ * 字对不上的（插件换过的、正在过渡的、又按了键以前的）不猜，返回 null，照旧处理。
  */
-internal fun candidateAim(shown: CandidateState, seen: CandidateState?,
+internal fun candidateAim(shown: CandidateState, replaced: List<CandidateState>,
     current: com.kingzcheung.xime.ui.keyboard.BarWord?, earlier: com.kingzcheung.xime.ui.keyboard.BarWord?): CandidateAim? {
     // 只对那一个词不够：画着的那一行整行都要是这一版的，不然位置是别的一版量的。
     fun CandidateState.aim(word: com.kingzcheung.xime.ui.keyboard.BarWord?): CandidateAim? = word?.takeIf {
         engineRow(it.index, false)?.text == it.text && it.row.zip(candidates).all { (drawn, own) -> drawn == own }
     }?.let { CandidateAim(this, it.index) }
-    if (seen != null && seen.sameKeysAs(shown)) {
-        seen.aim(earlier)?.let { return it }
-        // 新的一版刚放上来、还没画出来：画着的仍是旧的那一版。
-        if (shown.aim(current) == null) seen.aim(current)?.let { return it }
-    }
-    return shown.aim(current)
+    val before = replaced.filter { it.sameKeysAs(shown) }
+    return before.firstNotNullOfOrNull { it.aim(earlier) } ?: shown.aim(current)
+        // 新的一版刚放上来、还没画出来：画着的仍是旧的那一版。旧的哪怕才放了一下，手指底下的也是它（52043883909 选错的就是这里）。
+        ?: before.firstNotNullOfOrNull { it.aim(current) }
 }
 
 /**

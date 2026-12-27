@@ -330,7 +330,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     }
 
     /** 实体键盘在 [pressedAt] 按下数字键时，看着的是刚被整理换掉的哪一版；看着的就是现在这版（或谁也没看清）是 null。 */
-    internal fun seenBeforeRefined(pressedAt: Long): CandidateState? = shownFrame.seenBeforeReplaced(pressedAt)
+    internal fun seenBeforeRefined(pressedAt: Long): CandidateState? = shownFrame.replacedSinceAimed(pressedAt)
         ?.takeIf { it.isComposing && service.rimeEngine.refinedRevision(it.engineRevision) != null &&
             it.sameKeysAs(service.candidateState.value) }
 
@@ -362,7 +362,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
     }
 
     /**
-     * 手指刚碰到候选栏（还没抬起，也可能是要滑动）：记下人瞄准的是哪一版的哪个词。抬手前整理换了候选，或者刚换上人还来不及看，
+     * 手指刚碰到候选栏（还没抬起，也可能是要滑动）：记下人瞄准的是哪一版的哪个词。抬手前整理换了候选，或者刚换上、人还来不及看，
      * 点中的仍是它，见 [selectAimedCandidate]。只在主线程调用。
      */
     internal fun onCandidateTouch(current: com.kingzcheung.xime.ui.keyboard.BarWord?,
@@ -370,8 +370,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         val now = android.os.SystemClock.uptimeMillis()
         tapAimAt = now
         // 只认整理换掉的：选掉前半句编码也不变，剩下那段的候选不是从旧的一版整理来的。
-        val seen = shownFrame.seenBeforeReplaced(now)?.takeIf { service.rimeEngine.refinedRevision(it.engineRevision) != null }
-        tapAim = candidateAim(service.candidateState.value, seen, current, earlier)
+        val replaced = shownFrame.recentlyReplaced().filter { service.rimeEngine.refinedRevision(it.engineRevision) != null }
+        tapAim = candidateAim(service.candidateState.value, replaced, current, earlier)
     }
 
     /**

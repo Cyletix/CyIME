@@ -66,10 +66,16 @@ internal class ShownFrame {
     private var replaced: CandidateState? = null
     private var replacedAt = 0L
     private var replacedShownAt = 0L
+    /** 同一串编码里换掉不久的那几版，从早到晚：候选、放上去和换掉的时刻。点候选、按数字用。 */
+    private class Past(val state: CandidateState, val shownAt: Long, val goneAt: Long)
+    private val past = ArrayDeque<Past>()
 
     @Synchronized fun onShown(revision: Long, now: Long, state: CandidateState? = null) {
         if (revision == this.revision) return
         val before = this.state
+        while (past.isNotEmpty() && past.first().goneAt <= now - SEEN_MS) past.removeFirst()
+        if (before == null || state == null || !before.sameKeysAs(state)) past.clear()
+        else past.addLast(Past(before, at, now))
         if (before == null || state == null || !before.sameKeysAs(state)) replaced = null
         else if (now - at >= SEEN_MS) {
             replaced = before
@@ -92,6 +98,16 @@ internal class ShownFrame {
      */
     @Synchronized fun seenBeforeReplaced(pressedAt: Long): CandidateState? =
         replaced?.takeIf { pressedAt - replacedAt < SEEN_MS && pressedAt - replacedShownAt >= SEEN_MS }
+
+    /**
+     * 点候选、按数字选词是照着候选挑的，瞄准的是按下前 [SEEN_MS] 时栏上那一版，不管它一共放了多久；已经换掉了才返回。
+     * 空格不用这个：打完马上按的空格不是照着候选按的，见 [seenBeforeReplaced]。
+     */
+    @Synchronized fun replacedSinceAimed(pressedAt: Long): CandidateState? =
+        (pressedAt - SEEN_MS).let { looked -> past.lastOrNull { looked >= it.shownAt && looked < it.goneAt }?.state }
+
+    /** 同一串编码里刚换掉的那几版，新的在前。 */
+    @Synchronized fun recentlyReplaced(): List<CandidateState> = past.map { it.state }.asReversed()
 
     /** 不知道的那一版当作还没画出来：没画出来就没人看过。 */
     @Synchronized fun wasSeen(revision: Long, pressedAt: Long): Boolean =

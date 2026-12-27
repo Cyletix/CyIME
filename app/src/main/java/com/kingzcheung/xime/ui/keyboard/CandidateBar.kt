@@ -2900,7 +2900,7 @@ internal fun FixedCandidateStrip(
         awaitEachGesture {
             val x = awaitFirstDown(requireUnconsumed = false,
                 pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial).position.x
-            currentTouch?.invoke(tapAim.current(x), tapAim.earlier(x))
+            currentTouch?.invoke(tapAim.current(x), tapAim.earlier(x, android.os.SystemClock.uptimeMillis()))
         }
     }
     // 候选栏里这条铺满栏高（见 candidateGapTaps），候选照旧上下居中。

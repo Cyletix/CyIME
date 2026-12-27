@@ -71,6 +71,31 @@ class ShownFrameTest {
         assertNull(frame.seenBeforeReplaced(1_200L))
     }
 
+    /**
+     * 点候选、按数字是照着候选挑的：正常打字时整理 0.2 秒就换了，0.35 秒时按下，瞄准的是换掉的那一版。空格照旧上屏整理后的
+     * （上一条）。按下前四分之一秒最后一个键还没打的，谁也不算。
+     */
+    @Test fun aPickFromTheRowAimsAtWhatWasShownAQuarterSecondEarlier() {
+        val before = CandidateState(candidates = listOf("参观"), inputText = "canguan")
+        val middle = CandidateState(candidates = listOf("餐馆"), inputText = "canguan")
+        val after = CandidateState(candidates = listOf("参观", "餐馆"), inputText = "canguan")
+        val frame = ShownFrame()
+        frame.onShown(6L, 900L, CandidateState(candidates = listOf("惨"), inputText = "cangua"))
+        frame.onShown(7L, 1_000L, before)
+        frame.onShown(8L, 1_200L, middle)
+        assertEquals(before, frame.replacedSinceAimed(1_350L))
+        assertNull(frame.seenBeforeReplaced(1_350L))
+        assertNull(frame.replacedSinceAimed(1_210L))
+        assertNull(frame.replacedSinceAimed(1_450L))
+        frame.onShown(9L, 1_260L, after)
+        assertEquals(before, frame.replacedSinceAimed(1_350L))
+        assertEquals(middle, frame.replacedSinceAimed(1_500L))
+        assertNull(frame.replacedSinceAimed(1_510L))
+        assertEquals(listOf(middle, before), frame.recentlyReplaced())
+        frame.onShown(10L, 1_300L, CandidateState(inputText = "canguanl"))
+        assertEquals(emptyList<CandidateState>(), frame.recentlyReplaced())
+    }
+
     /** 打完 0.15 秒就按空格、整理 0.3 秒后才换上（慢的手机）：按的时候没看清，上屏整理后的。 */
     @Test fun aFastSpaceBeforeASlowRefinementReadNothing() {
         val state = CandidateState(candidates = listOf("把车星河车牌告诉我"), inputText = "bachexinghe")
