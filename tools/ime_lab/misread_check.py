@@ -29,9 +29,10 @@ LINES = [("mingtianqudongwanchuchai", "明天去东莞出差"), ("jintiantianqih
 # 读对的句子：里面有一段正好是误读（zhan ting 也是 暂停），两个模型更喜欢误读那个词也不让它排第一（2026-12-27）。九键同一串键另有读法，不看。
 # 词典本来就收的口语音（哪 nei）不算误读，不能被扣（tasks-chinese.gradle.kts 的 spokenReadings）。
 RIGHT = [("yilouyoushangxialiangcengzhanting", "一楼有上下两层展厅"), ("jiudianneijiahao", "酒店哪家好")]
-# 两个模型分不出是读对还是误读的（它有三层暂停 / 它有三层展厅）：误读那句排第一时，同一句读对的必须紧跟在第二（2026-12-27）。
-# 九键同一串键还有 小厅、消停，跟在后面的是两个模型更看好的那个，不一定是「展厅」，只看能写成「展厅」的两句。
-NEXT = [("tayousancengzhanting", "它有三层展厅", (2, 2, 0)), ("tayoulianggezhanting", "它有两个展厅", (2, 2, 2)), ("talimianyouliangcengzhanting", "它里面有两层展厅", (2, 2, 2))]
+# 两个模型分不出是读对还是误读的：误读那句排第一时，同一句读对的必须紧跟在第二（2026-12-27）。17 MB 那档模型上误读的多半不排第一，
+# 34 MB 那档（t9_rerank-r6-pro.onnx）三句都排第一。九键同一串键另有读法（小厅、消停），不看。
+NEXT = [("tayousancengzhanting", "它有三层暂停", "它有三层展厅"), ("tayoulianggezhanting", "它有两个暂停", "它有两个展厅"),
+        ("talimianyouliangcengzhanting", "它里面有两层暂停", "它里面有两层展厅")]
 # 读对的、撞键的常用词还在第一。
 KEPT = [("zhanshi", "展示", (1, 1, 0)), ("chengjiu", "成就", (1, 1, 1)), ("jijie", "季节", (1, 0, 0)), ("tongpao", "同袍", (1, 1, 1)),
         ("duicheng", "堆成", (1, 1, 1)), ("naohua", "脑花", (1, 1, 0)), ("zipao", "紫袍", (1, 1, 0)),
@@ -50,11 +51,19 @@ def main() -> int:
                         str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
                         str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
         for index, (name, (schema, keys)) in enumerate(LAYOUTS.items()):
-            rows = ["C\t"] + [f"M\t{most[index]}\t{keys(code)}\t{text}" for code, text, most in WORDS + KEPT + NEXT if most[index]]
+            rows = ["C\t"] + [f"M\t{most[index]}\t{keys(code)}\t{text}" for code, text, most in WORDS + KEPT if most[index]]
             rows += [f"M\t1\t{keys(code)}\t{text}" for code, text in LINES]
             rows += [f"M\t1\t{keys(code)}\t{text}" for code, text in RIGHT if name != "九键"]
+            wrong = {keys(code): (misread, right) for code, misread, right in NEXT if name != "九键"}
+            rows += [f"M\tnext\t{code}\t{misread}" for code, (misread, _) in wrong.items()]
             for _, most, code, word, place, first in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
                 count += 1
+                if most == "next":
+                    shown, right = first.split(" | "), wrong[code][1]
+                    if shown[0] == word and shown[1:2] != [right]:
+                        bad += 1
+                        print(f"{name} {code} 首选是照误读读的「{word}」，第二应是「{right}」：{first}")
+                    continue
                 if not 1 <= int(place) <= int(most):
                     bad += 1
                     print(f"{name} {code} 的「{word}」排第 {place}，应在前 {most}：{first}")
