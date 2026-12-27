@@ -61,6 +61,7 @@ public final class RimeEngine {
     public native boolean nativeT9SelectCandidate(String pinyin, String text, int textLength);
     public native boolean nativeT9LeavesDigits(String text);
     public native boolean nativeT9FixLetter(String letter);
+    public native String nativeT9GetLeftPanelState();
     public native int nativeT9RefinementState();
     public native boolean nativeRefineT9Sentences();
     public native boolean nativeRefineOmission();

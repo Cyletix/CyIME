@@ -66,7 +66,7 @@ struct T9Segment {
 // "操作 LIFO + partial-commit RC 延后"的产物，不是纯段反向。
 struct T9SegmentOp {
     enum Kind { kLC, kRC, kTailConsume, kSeparator, kEditBoundary } kind;
-    int segment_index = -1;            // kLC：关联段（-1 = tail）
+    int segment_index = -1;            // kLC：关联段（-1 = tail）；kTailConsume：消费时已有几段（之后的段排在用掉的键后面）
     std::vector<int> commit_indices;   // kRC：一次 commit 涉及的段
     // kRC/kTailConsume：执行后 digit_sequence 长度（P1 判定"digitSeq 未变"）。
     // 被置 -1 表示防连击（undo 一个 commit 后阻止下一 commit 连续 P1，
@@ -233,6 +233,8 @@ private:
     // 栈顶是 linked TC 且其下是 RC → 联动整体撤销（TC 恢复 tail + RC 段回 selected）。
     // 返回是否执行了联动（供 Backspace/AbbrevBackspace 入口调用）。
     bool TryUndoLinkedCommit();
+    bool LinkedCommitOnTop() const;
+    void UndoLinkedCommit();
     // 段 idx 是否为"第一个非空段"（前面所有段 digits 均空）。
     // merge_first/NeedsDefer 用其替代硬编码 idx==0——残留空段（回退后不物理清除）
     // 会使后续输入的新段 idx 偏移，硬编码 idx==0 不稳定（场景16 j=seg0 vs 场景17 j=seg1）。
@@ -248,6 +250,8 @@ private:
     // 删最后分词键（位置元素）：移除 separator_positions 末尾 + 栈中对应 kSeparator op。
     // 供简拼模式（AbbrevBackspace）在段全部撤销后按位置删除分词键。
     bool DeleteLastSeparator();
+    // 撤了左选、还没删的段（kUnassigned）的数字并回 tail 开头：接着打、点左栏、选词都只认 tail，留在段里的键会被跳过去。
+    void FoldUnreadIntoTail();
     // 新输入操作打断删除阶段（delete_mode_/delete_min_pos_ 重置）。
     // 修复（2026-08-05，设备实证）：回退完后 delete_mode_ 残留 true，跨输入序列
     // 未重置 → 第二次回退第一步误走阶段 B（删数字）而非阶段 A（undo 段）。

@@ -10,10 +10,23 @@ namespace rime {
 
 // ── 段创建与消费 ──
 
+void T9UndoModel::FoldUnreadIntoTail() {
+    // 2026-12-27：退格撤了一个左栏读音，它的键留在段里等着删；这时接着打字、点左栏或选词，都从 tail 开头取键，
+    // 越过了段里那几个。选「还是你」退格两下、再选一遍、再选「帮我推荐」退回来，22649… 成了 74449…。
+    for (size_t i = segments_.size(); i-- > 0;) {
+        auto& seg = segments_[i];
+        if (seg.digits.empty()) continue;
+        if (seg.phase != T9Segment::kUnassigned) break;
+        tail_digits_.insert(0, seg.digits);
+        seg.digits.clear();
+    }
+}
+
 void T9UndoModel::DigitPressed(char d) {
     // 数字输入只增长 tail（不作为独立回退 op）——
     // 回退删数字由 DeleteLastActiveElement 按"位置从后往前"执行
     // （设计文档 §5：数字维度 = 删未删元素）。
+    FoldUnreadIntoTail();
     tail_digits_.push_back(d);
     total_digits_entered_++;
     ResetDeletePhase();  // 新输入打断删除阶段
@@ -21,6 +34,7 @@ void T9UndoModel::DigitPressed(char d) {
 
 void T9UndoModel::LeftChoice(const SyllableOption& option) {
     // 从 tail 消费 option.digit_length 位作为段 digits
+    FoldUnreadIntoTail();
     int n = option.digit_length;
     std::string digits;
     if (static_cast<int>(tail_digits_.size()) >= n) {
@@ -59,10 +73,12 @@ void T9UndoModel::RightCommitMulti(const std::vector<int>& indices) {
 }
 
 void T9UndoModel::ConsumeTail(int n, bool linked_rc) {
+    FoldUnreadIntoTail();
     if (n <= 0 || n > static_cast<int>(tail_digits_.size())) {
         return;
     }
     T9SegmentOp op = T9SegmentOp::TailConsume(n, tail_digits_);
+    op.segment_index = static_cast<int>(segments_.size());
     op.linked_rc = linked_rc;  // 与 kRC 同一次右选 → undo 联动整体撤销
     tail_digits_.erase(0, static_cast<size_t>(n));
     op.rc_digit_seq_len = static_cast<int>(ToBuffer().digit_sequence.size());
@@ -95,6 +111,7 @@ void T9UndoModel::SyncRightCommit(const T9Buffer& prev_buf, const T9Buffer& new_
     T9LOG("[UndoModel] SyncRightCommit:        new.digitSeq='%s' sel=%zu consumed=%d unassigned='%s'",
           new_buf.digit_sequence.c_str(), new_buf.selections.size(),
           new_buf.consumed_count, new_buf.unassigned().c_str());
+    FoldUnreadIntoTail();  // 下面放回 tail 开头的键要排在它们前面
     // 2026-08-06 修复（设备实证，场景30/两个单字/价格+公）：removed 查找必须"一一对应"——
     // 每个 new selection 只能匹配一个 prev selection。旧实现"存在即匹配"：相同拼音段
     // （左选 j、g、g 中的两个 g）时，prev 的两个 'g' 都匹配到 new 的同一个 'g' → 中间单字
@@ -328,6 +345,11 @@ bool T9UndoModel::Backspace() {
         return false;
     }
     // 阶段 A：段撤销（操作 LIFO，含 partial commit 延后）
+    if (LinkedCommitOnTop()) {
+        UndoLinkedCommit();
+        delete_mode_ = true;
+        return true;
+    }
     T9SegmentOp op = ops_.back();
     if (op.kind == T9SegmentOp::kRC && NeedsDefer(op)) {
         T9LOG("[UndoModel] Backspace A: RC defer, undo below op");
@@ -406,6 +428,11 @@ bool T9UndoModel::AbbrevBackspace() {
     }
     // 2. 栈顶 RC/TC 优先撤销
     if (stack_has_commit) {
+        // 防连击没拦住（最后是分词键）时也要一起撤：只撤一半的话键回来了，App 却没收到「撤了一个词」，那个词会打两遍（2026-12-27）。
+        if (LinkedCommitOnTop()) {
+            UndoLinkedCommit();
+            return true;
+        }
         T9SegmentOp op = ops_.back();
         if (op.kind == T9SegmentOp::kRC && NeedsDefer(op)) {
             for (size_t i = ops_.size() - 1; i-- > 0;) {
@@ -475,6 +502,11 @@ bool T9UndoModel::IsAbbrevMode() const {
     return true;
 }
 
+bool T9UndoModel::LinkedCommitOnTop() const {
+    return ops_.size() >= 2 && ops_.back().kind == T9SegmentOp::kTailConsume && ops_.back().linked_rc &&
+           ops_[ops_.size() - 2].kind == T9SegmentOp::kRC;
+}
+
 bool T9UndoModel::TryUndoLinkedCommit() {
     // 一次右选（SyncRightCommit）同时 commit 段（kRC）+ 消费 tail（linked kTailConsume）
     // 时，undo 应整体撤销（场景16/17/18：undo"价格/结婚后"一次 backspace 完成）。
@@ -482,23 +514,23 @@ bool T9UndoModel::TryUndoLinkedCommit() {
     // 此时 tail 非空 → merge_first 不触发，拼音保留，符合用户预期"j g hua"）。
     // 防连击：刚撤销过 commit 类（last_backspace_undid_commit_）且还有未分配数字 → 先删数字
     // （场景18：undo 沽 后 ⌫2 应防连击删 2，而非联动 undo 价格；删完数字后才联动）。
-    if (ops_.size() < 2) return false;
-    const T9SegmentOp& top = ops_.back();
-    if (top.kind != T9SegmentOp::kTailConsume || !top.linked_rc) return false;
-    const T9SegmentOp& below = ops_[ops_.size() - 2];
-    if (below.kind != T9SegmentOp::kRC) return false;
+    if (!LinkedCommitOnTop()) return false;
     if (last_backspace_undid_commit_ && LastUnassignedDigitFullPos() >= 0) {
         return false;  // 防连击：先删未分配数字
     }
-    T9SegmentOp tc = top;
-    T9SegmentOp rc = below;
+    UndoLinkedCommit();
+    return true;
+}
+
+void T9UndoModel::UndoLinkedCommit() {
+    T9SegmentOp tc = ops_.back();
     ops_.pop_back();
+    T9SegmentOp rc = ops_.back();
     ops_.pop_back();
     last_backspace_undid_commit_ = true;  // 撤销 commit 类 → 防连击
-    T9LOG("[UndoModel] TryUndoLinkedCommit: undo RC+TC (linked right-commit)");
+    T9LOG("[UndoModel] UndoLinkedCommit: undo RC+TC (linked right-commit)");
     UndoOp(tc);  // tail 恢复（先，保证 undo RC 时 tail 非空 → 非 merge_first）
     UndoOp(rc);
-    return true;
 }
 
 bool T9UndoModel::IsFirstNonEmptySegment(int idx) const {
@@ -512,7 +544,10 @@ bool T9UndoModel::IsFirstNonEmptySegment(int idx) const {
 }
 
 int T9UndoModel::LastUnassignedDigitFullPos() const {
-    // 位置最后的未分配数字（unassigned 段 digits 末位 或 tail 末位）的完整输入位置。
+    // 位置最后的未分配数字（tail 末位，没有 tail 时是最后一个 unassigned 段 digits 末位）的完整输入位置。
+    if (!tail_digits_.empty()) {
+        return FullPos(TotalDigitLength() - 1);
+    }
     for (size_t i = segments_.size(); i-- > 0;) {
         auto& seg = segments_[i];
         if (seg.phase == T9Segment::kUnassigned && !seg.digits.empty()) {
@@ -520,9 +555,6 @@ int T9UndoModel::LastUnassignedDigitFullPos() const {
                        static_cast<int>(seg.digits.size()) - 1;
             return FullPos(dpos);
         }
-    }
-    if (!tail_digits_.empty()) {
-        return FullPos(TotalDigitLength() - 1);
     }
     return -1;
 }
@@ -547,24 +579,22 @@ bool T9UndoModel::UndoOp(const T9SegmentOp& op) {
             // 左选 d 从 tail 借用 '3' → d[3]。undo 口号 时必须把 '3' 收回 he（he[4] → he[43]），
             // 使 he 恢复完整拼音段——随后 undo he → 删 3 → 删 4，'3' 作为 he 的 'e' 处理
             // （用户裁定 543 = k + he，'3' 属于 he，不是 d 的独立数字；2026-08-06）。
-            // 释放的数字按原顺序位于 tail 开头（未借用）或 released_seg 之后第一个非空段
-            // digits 头部（被左选借用，如 d[3]），逐个取回追加到 released_seg。
+            // 释放的数字按原顺序位于 released_seg 之后第一个非空段 digits 头部（被左选借用，如 d[3]）
+            // 或 tail 开头（未借用），逐个取回追加到 released_seg。
             if (op.released_count > 0 && op.released_seg >= 0 &&
                 op.released_seg < static_cast<int>(segments_.size())) {
                 for (int ri = 0; ri < op.released_count; ++ri) {
                     char d = 0;
-                    if (!tail_digits_.empty()) {
+                    // 段都在 tail 前面：先看后面的段，都空了才从 tail 取，不然键的先后就乱了。
+                    for (size_t s = static_cast<size_t>(op.released_seg) + 1;
+                         s < segments_.size() && d == 0; ++s) {
+                        if (segments_[s].digits.empty()) continue;
+                        d = segments_[s].digits.front();
+                        segments_[s].digits.erase(0, 1);
+                    }
+                    if (d == 0 && !tail_digits_.empty()) {
                         d = tail_digits_.front();
                         tail_digits_.erase(0, 1);
-                    } else {
-                        for (size_t s = static_cast<size_t>(op.released_seg) + 1;
-                             s < segments_.size(); ++s) {
-                            if (!segments_[s].digits.empty()) {
-                                d = segments_[s].digits.front();
-                                segments_[s].digits.erase(0, 1);
-                                break;
-                            }
-                        }
                     }
                     if (d == 0) break;  // 防御：无可回收（理论上不会）
                     segments_[op.released_seg].digits.push_back(d);
@@ -640,30 +670,16 @@ bool T9UndoModel::UndoOp(const T9SegmentOp& op) {
         }
         case T9SegmentOp::kTailConsume: {
             // 恢复被消费的 tail 数字到开头。
-            // 修复（2026-08-09）：undo TC 前若存在 undo LC 残留的 unassigned 段，
-            // 其数字一并并入 tail；段数字是 prev_tail 剩余部分的后缀（原位置在被
-            // 恢复数字之后）→ 顺序 = consumed + 段数字，否则段数字 + consumed，
-            // 避免派生 unassigned 顺序错乱（'34' 而非 '43'，预编辑 "k di" 异常）。
-            std::string consumed =
-                op.prev_tail.substr(0, static_cast<size_t>(op.tail_consumed));
-            std::string remaining =
-                op.prev_tail.substr(static_cast<size_t>(op.tail_consumed));
-            std::string seg_digits;
-            for (auto& seg : segments_) {
-                if (seg.phase == T9Segment::kUnassigned && !seg.digits.empty()) {
-                    seg_digits += seg.digits;
-                    seg.digits.clear();
-                }
+            // undo TC 前若存在 undo LC 残留的 unassigned 段，其数字一并并入 tail：消费之后才左选的段排在被恢复的数字后面，
+            // 之前就有的排在前面（2026-08-09 起靠比对数字猜先后，后面又打了或删了键就猜反）。
+            std::string earlier, later;
+            for (size_t i = 0; i < segments_.size(); ++i) {
+                auto& seg = segments_[i];
+                if (seg.phase != T9Segment::kUnassigned || seg.digits.empty()) continue;
+                (static_cast<int>(i) < op.segment_index ? earlier : later) += seg.digits;
+                seg.digits.clear();
             }
-            std::string restored;
-            if (remaining.size() >= seg_digits.size() &&
-                remaining.compare(remaining.size() - seg_digits.size(),
-                                  seg_digits.size(), seg_digits) == 0) {
-                restored = consumed + seg_digits;
-            } else {
-                restored = seg_digits + consumed;
-            }
-            tail_digits_ = restored + tail_digits_;
+            tail_digits_ = earlier + op.prev_tail.substr(0, static_cast<size_t>(op.tail_consumed)) + later + tail_digits_;
             // 和 kRC 同一次选词时由 kRC 计：App 按这个数删已选的词，多计会把前面选好的词也删掉。
             if (!op.linked_rc) undone_commit_count_++;
             return true;
@@ -688,19 +704,20 @@ bool T9UndoModel::UndoOp(const T9SegmentOp& op) {
 }
 
 bool T9UndoModel::DeleteLastActiveDigit() {
-    // 数字维度（设计文档 §4）：删"最后 unassigned 段"digits 最后一位；无则删 tail。
+    // 数字维度（设计文档 §4）：删 tail 最后一位；无则删"最后 unassigned 段"digits 最后一位。
     // 仅删 unassigned 段（P2 前提 = unassigned 非空）——selected/committed 段
     // 必须先 undo LC/RC 回 unassigned 才能删数字。
+    // （tail 在所有段后面，先删它：反过来会删到中间的键。）
+    if (!tail_digits_.empty()) {
+        tail_digits_.pop_back();
+        return true;
+    }
     for (size_t i = segments_.size(); i-- > 0;) {
         auto& seg = segments_[i];
         if (!seg.digits.empty() && seg.phase == T9Segment::kUnassigned) {
             seg.digits.pop_back();
             return true;
         }
-    }
-    if (!tail_digits_.empty()) {
-        tail_digits_.pop_back();
-        return true;
     }
     return false;
 }

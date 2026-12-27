@@ -8,6 +8,11 @@
 // 5. 空闲态查询（committed 段不参与候选）
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <random>
+#include <string>
+#include <vector>
+
 #include "t9_undo_model.h"
 
 using rime::T9Segment;
@@ -1790,4 +1795,105 @@ TEST(T9UndoModelTest, CommitCaptureKeepsWordsAndByHand) {
     const auto last = model.PopLastCommitCapture();
     ASSERT_TRUE(last.has_value());
     EXPECT_EQ(last->text, "吧");
+}
+
+// 随机打、点左栏、选词、退格（2026-12-27）：每个键用不同的字符，键的先后乱了、少了、多了都看得出来。
+// 每一下退格只能是三件事之一：撤一个左栏读音（或分词键），键不变；删最后一个键；撤回最近一次选词，它用掉的键原样回到最前面。
+namespace {
+
+struct RandomUndo {
+    T9UndoModel m;
+    std::vector<std::string> picked;  // 每次选词用掉的键
+    std::string trace;
+    char next = '!';
+
+    std::string Left() const {
+        std::string left;
+        for (const auto& seg : m.segments())
+            if (seg.phase != T9Segment::kCommitted) left += seg.digits;
+        return left + m.tail_digits();
+    }
+    void Type() {
+        trace += std::string(" ") + next;
+        m.DigitPressed(next);
+        next = next == '~' ? '!' : static_cast<char>(next + 1);
+    }
+    void Separate() {
+        trace += " '";
+        m.SeparatorPressed(static_cast<int>(m.ToBuffer().digit_sequence.size()));
+    }
+    // 左栏只接没点过的键。
+    int Unread() const { return static_cast<int>(m.ToBuffer().unassigned().size()); }
+    void Read(int n) {
+        const std::string name(static_cast<size_t>(n), static_cast<char>('a' + picked.size() % 26));
+        trace += " 左" + std::to_string(n);
+        m.LeftChoice(SyllableOption(name, n));
+    }
+    // 选一个用掉前 n 个键的词，照 T9RightCommitHandler 交来的前后两份编码。
+    bool Pick(int n) {
+        const std::string left = Left();
+        std::vector<SyllableOption> now, then;
+        int read = 0, at = 0, kept = 0;
+        for (const auto& seg : m.segments()) {
+            if (seg.phase != T9Segment::kSelected || seg.digits.empty()) continue;
+            const int size = static_cast<int>(seg.digits.size());
+            if (at < n && at + size > n && read + size < m.ToBuffer().consumed_count) return false;  // 切在中间的读音后面还有读音
+            now.push_back(seg.option);
+            if (at >= n) { then.push_back(seg.option); kept += size; }
+            at += size;
+            read += size;
+        }
+        if (at > n && then.size() < now.size() && kept + n < at && !then.empty()) return false;
+        trace += " 选" + std::to_string(n);
+        const T9Buffer before(left, now, read, static_cast<int>(left.size()));
+        const std::string rest = left.substr(static_cast<size_t>(n));
+        m.SyncRightCommit(before, T9Buffer(rest, then, kept, static_cast<int>(rest.size())));
+        picked.push_back(left.substr(0, static_cast<size_t>(n)));
+        EXPECT_EQ(Left(), rest) << trace;
+        return true;
+    }
+    bool Back() {
+        const std::string left = Left();
+        trace += " 退";
+        if (!m.Backspace()) return false;
+        const int undone = m.ConsumeUndoneCommitCount();
+        const std::string now = Left();
+        if (undone == 0) {
+            EXPECT_TRUE(now == left || (!left.empty() && now == left.substr(0, left.size() - 1)))
+                << "「" << left << "」→「" << now << "」" << trace;
+        } else {
+            EXPECT_EQ(undone, 1) << trace;
+            EXPECT_FALSE(picked.empty()) << trace;
+            if (picked.empty()) return false;
+            EXPECT_EQ(now, picked.back() + left) << trace;
+            picked.pop_back();
+        }
+        return true;
+    }
+};
+
+}  // namespace
+
+TEST(T9UndoModelTest, RandomBackspaceKeepsEveryKeyInItsPlace) {
+    for (unsigned seed = 1; seed <= 20000; ++seed) {
+        std::mt19937 random(seed);
+        const auto dice = [&](int n) { return static_cast<int>(random() % static_cast<unsigned>(n)); };
+        RandomUndo u;
+        for (int step = 0; step < 30; ++step) {
+            const int what = dice(seed % 2 ? 10 : 11);
+            if (what == 10) { if (!u.Left().empty()) u.Separate(); }
+            else if (what < 4) u.Type();
+            else if (what < 5 && u.Unread() > 0) u.Read(1 + dice(std::min(4, u.Unread())));
+            else if (what < 7 && u.Left().size() > 1) u.Pick(1 + dice(static_cast<int>(u.Left().size()) - 1));
+            else if (!u.Left().empty()) u.Back();
+            if (HasFailure()) { ADD_FAILURE() << "种子 " << seed; return; }
+        }
+        // 一直退到底：选过的词全部撤回，键全部删光。
+        for (int i = 0; !u.m.IsEmpty() || u.m.HasPendingCommit(); ++i) {
+            ASSERT_LT(i, 300) << "种子 " << seed << u.trace;
+            ASSERT_TRUE(u.Back()) << "种子 " << seed << u.trace;
+            if (HasFailure()) { ADD_FAILURE() << "种子 " << seed; return; }
+        }
+        ASSERT_TRUE(u.picked.empty()) << "种子 " << seed << u.trace;
+    }
 }
