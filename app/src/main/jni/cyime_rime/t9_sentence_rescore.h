@@ -189,6 +189,7 @@ struct T9KvRescoreOptions {
   bool user_fuzzy = false;
   double fuzzy_slip = 1.5;
   double fuzzy_margin = 3.0;
+  double last_key_begun = -1.0;  // t9/last_key_begun: T9WeighLastKey
 };
 
 bool T9InitialsOnly(const string& input);

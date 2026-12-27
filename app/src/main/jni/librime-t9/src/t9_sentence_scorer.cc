@@ -946,6 +946,36 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
   }
 }
 
+bool T9LastCharacterGains(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
+                          const std::vector<std::pair<std::string, float>>& characters, std::vector<double>* gains) {
+  if (texts.empty() || characters.empty() || !gains) return false;
+  const auto waits = [] { return refining && KeyWaits(); };
+  if (waits()) return false;
+  try {
+    std::lock_guard<std::mutex> infer_lock(SharedScorer().infer_mutex);
+    auto* s = SearchScorer(model);
+    if (!s) return false;
+    const auto context = s->Tokens(ExtractTrailingHanContext(left_context));
+    std::vector<std::vector<int32_t>> tokens;
+    for (const auto& text : texts) {
+      tokens.push_back(s->Tokens(text));
+      const size_t count = tokens.back().size();
+      if (count < 2 || tokens.back().back() == 3 || count > T9MostCharacters() || context.size() + count >= 126) tokens.back().clear();
+    }
+    std::vector<std::pair<int32_t, float>> any;
+    any.reserve(characters.size());
+    for (const auto& one : characters) {
+      const auto it = s->vocabulary.find(one.first);
+      if (it != s->vocabulary.end()) any.emplace_back(static_cast<int32_t>(it->second), one.second);
+    }
+    *gains = s->own->InPlaceOfLast(context, tokens, any, waits);
+    return !waits() && gains->size() == texts.size();
+  } catch (const std::exception& error) {
+    LOG(ERROR) << "T9 last key not weighed: " << error.what();
+    return false;
+  }
+}
+
 unsigned T9KeysQueued() {
   return keys_waiting.load(std::memory_order_relaxed) + commits_waiting.load(std::memory_order_relaxed);
 }
@@ -1145,7 +1175,8 @@ std::vector<size_t> T9SecondNear(const std::vector<double>& gains, size_t today)
 }
 
 size_t T9ChooseWithSecond(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
-                          const std::vector<double>& gains, const std::vector<char>& learned, size_t today) {
+                          const std::vector<double>& gains, const std::vector<char>& learned, size_t today,
+                          const std::vector<double>* ending) {
   if (texts.size() != gains.size() || learned.size() != texts.size() || today >= texts.size() || !(SecondShare() > 0)) return today;
   // A key or a commit waiting: today's choice, at once. The second model cannot stop half way (no cancel in Score), so it is
   // not started when a key came since the pause began, with or without a search open (short input, a slow phone that
@@ -1203,7 +1234,8 @@ size_t T9ChooseWithSecond(const std::string& model, const std::string& left_cont
     double best = -std::numeric_limits<double>::infinity();
     for (size_t k = 0; k < near.size(); ++k) {
       if (!std::isfinite(scores[k])) return today;  // all of them or none
-      const double value = gains[near[k]] + SecondShare() * scores[k];
+      const double added = ending && ending->size() == texts.size() ? (*ending)[near[k]] : 0.0;
+      const double value = gains[near[k]] + SecondShare() * (scores[k] + added);
       if (value > best) { best = value; pick = near[k]; }
     }
     return pick;

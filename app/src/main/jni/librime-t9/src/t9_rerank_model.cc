@@ -1247,8 +1247,20 @@ std::vector<double> T9RerankModel::Score(const std::vector<int32_t>& context, co
   }
 }
 
+std::vector<double> T9RerankModel::InPlaceOfLast(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
+                                                 const std::vector<std::pair<int32_t, float>>& characters,
+                                                 const std::function<bool()>& stop) {
+  try {
+    return ReadAndWeigh(context, texts, stop, &characters);
+  } catch (...) {
+    Forget();
+    throw;
+  }
+}
+
 std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
-                                                const std::function<bool()>& stop) {
+                                                const std::function<bool()>& stop,
+                                                const std::vector<std::pair<int32_t, float>>* in_place_of_last) {
   std::vector<double> result(texts.size(), std::numeric_limits<double>::quiet_NaN());
   const auto good = [&](int32_t token) { return token >= 0 && static_cast<size_t>(token) < vocabulary_; };
   if (!std::all_of(context.begin(), context.end(), good)) return result;
@@ -1295,25 +1307,38 @@ std::vector<double> T9RerankModel::ReadAndWeigh(const std::vector<int32_t>& cont
   std::map<std::pair<int32_t, int32_t>, double> known;
   const size_t d = width_;
   std::vector<int8_t> room(head_->halves.empty() ? 0 : d * kOuts);
+  const auto follows = [&](int32_t at, int32_t token_after) {
+    const auto found = known.emplace(std::make_pair(at, token_after), 0.0);
+    if (found.second) {
+      const auto& node = tree_->nodes[static_cast<size_t>(at)];
+      const size_t token = static_cast<size_t>(token_after), o = token / kOuts * kOuts, lane = token % kOuts;
+      const int8_t* x = &tree_->end[static_cast<size_t>(at) * d];
+      const int8_t* w = head_->Weights(o, room.data());
+      int32_t sum = 0;
+      const size_t group = TheKernel().group;
+      for (size_t j = 0; j < d; j += group)
+        for (size_t q = 0; q < group; ++q) sum += static_cast<int32_t>(w[j * kOuts + lane * group + q]) * x[j + q];
+      const float logit = (static_cast<float>(sum) - head_->sum[token] * static_cast<float>(node.scale.zero)) * (node.scale.step * head_->scale);
+      found.first->second = static_cast<double>(logit - node.top) - static_cast<double>(node.whole);
+    }
+    return found.first->second;
+  };
+  std::map<int32_t, double> all_of_them;  // by the character before
   for (size_t i = 0; i < texts.size(); ++i) {
     if (way[i].empty()) continue;
-    double total = 0;
-    for (size_t k = 0; k < way[i].size(); ++k) {
-      const auto found = known.emplace(std::make_pair(way[i][k], texts[i][k]), 0.0);
+    if (in_place_of_last) {
+      const auto found = all_of_them.emplace(way[i].back(), 0.0);
       if (found.second) {
-        const auto& node = tree_->nodes[static_cast<size_t>(way[i][k])];
-        const size_t token = static_cast<size_t>(texts[i][k]), o = token / kOuts * kOuts, lane = token % kOuts;
-        const int8_t* x = &tree_->end[static_cast<size_t>(way[i][k]) * d];
-        const int8_t* w = head_->Weights(o, room.data());
-        int32_t sum = 0;
-        const size_t group = TheKernel().group;
-        for (size_t j = 0; j < d; j += group)
-          for (size_t q = 0; q < group; ++q) sum += static_cast<int32_t>(w[j * kOuts + lane * group + q]) * x[j + q];
-        const float logit = (static_cast<float>(sum) - head_->sum[token] * static_cast<float>(node.scale.zero)) * (node.scale.step * head_->scale);
-        found.first->second = static_cast<double>(logit - node.top) - static_cast<double>(node.whole);
+        double sum = 0;
+        for (const auto& one : *in_place_of_last)
+          if (good(one.first)) sum += std::exp(follows(way[i].back(), one.first) + one.second);
+        found.first->second = sum > 0 ? std::log(sum) : std::numeric_limits<double>::quiet_NaN();
       }
-      total += found.first->second;
+      result[i] = found.first->second - follows(way[i].back(), texts[i].back());
+      continue;
     }
+    double total = 0;
+    for (size_t k = 0; k < way[i].size(); ++k) total += follows(way[i][k], texts[i][k]);
     result[i] = total;
   }
   if (tree_->nodes.size() > std::max(kKept, kept_)) Forget();
@@ -1333,6 +1358,10 @@ std::vector<double> T9RerankModel::Score(const std::vector<int32_t>&, const std:
 }
 void T9RerankModel::Forget() {}
 void T9RerankModel::Remember(size_t) {}
+std::vector<double> T9RerankModel::InPlaceOfLast(const std::vector<int32_t>&, const std::vector<std::vector<int32_t>>& texts,
+                                                 const std::vector<std::pair<int32_t, float>>&, const std::function<bool()>&) {
+  return std::vector<double>(texts.size(), std::numeric_limits<double>::quiet_NaN());
+}
 bool T9RerankModel::Read(size_t, const std::function<bool()>&) { return true; }
 void T9RerankModel::Weigh(const std::vector<int32_t>&) {}
 #endif

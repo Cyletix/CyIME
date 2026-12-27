@@ -44,6 +44,7 @@
 #include <utf8.h>
 #include <utf8_safe.h>
 
+#include "last_key.h"
 #include "t9_crossed_swap.h"
 #include "t9_script_options.h"
 #include "t9_sentence_rescore.h"
@@ -856,6 +857,8 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   const cyime::LearnedContext* learned = q.translator->learned_context();
   if (learned && learned->empty()) learned = nullptr;
   T9AddLearnedCharacters(learned, learned ? q.translator->LearnedBefore(q.start) : string(), texts, &neural);
+  const auto last_key = T9WeighLastKey(o.t9_sentence_model_, context, q.input, q.start, q.translator->dict(), texts,
+                                       [&](size_t j) -> const Sentence& { return *read[j]; }, o.t9_last_key_begun_, &neural);
   size_t winner = 0;
   vector<double> gains(texts.size(), std::numeric_limits<double>::quiet_NaN());
   gains[0] = o.t9_sentence_margin_;
@@ -870,7 +873,7 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
     T9KeepLearnedFromSecond(learned, texts, winner,
                             [&](size_t j) -> const vector<DictEntry>& { return read[j]->components(); }, &gains, &kept,
                             T9TextRemovedAt(context));
-  winner = T9ChooseWithSecond(o.t9_sentence_model_, context, texts, gains, kept, winner);
+  winner = T9ChooseWithSecond(o.t9_sentence_model_, context, texts, gains, kept, winner, &last_key);
   made->lead = lead->text();
   made->first = winner ? read[winner] : nullptr;
   // The last key is a word by itself as typed (哦 on 6, 啊 on 2) and all that differs is what
@@ -1042,6 +1045,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
              : std::isfinite(neural[0]));
     // What the user typed after the same characters, for the sentence model too (learned_characters.h).
     if (apply && kv) T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
+    vector<double> last_key;
+    if (apply && kv)
+      last_key = T9WeighLastKey(o.t9_sentence_model_, kv_ctx, input, 0, dict, texts,
+                                [&](size_t j) -> const Sentence& { return paths[indices[j]].sentence; }, o.t9_last_key_begun_, &neural);
 #if defined(CYIME_T9_WORK_COUNTERS)
     if (apply && kv)
       for (size_t j = 0; j < indices.size(); ++j)
@@ -1085,7 +1092,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           T9KeepLearnedFromSecond(learned_context, texts, winner_j,
                                   [&](size_t j) -> const vector<DictEntry>& { return paths[indices[j]].sentence.components(); },
                                   &gains, &learned, T9TextRemovedAt(kv_ctx));
-        winner_j = T9ChooseWithSecond(o.t9_sentence_model_, kv_ctx, texts, gains, learned, winner_j);
+        winner_j = T9ChooseWithSecond(o.t9_sentence_model_, kv_ctx, texts, gains, learned, winner_j, &last_key);
       }
       const double top_anchor = order[0].second;
       if (winner_j > 0) {

@@ -4,6 +4,7 @@
 #include "t9_crossed_swap.h"
 #include "t9_joint_decoder.h"
 #include "fuzzy_rank.h"
+#include "last_key.h"
 #include "number_before.h"
 
 #include <algorithm>
@@ -1107,6 +1108,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               neural.size() == cands.size() && std::isfinite(neural[0])) {
             // What the user typed after the same characters, for the sentence model too (learned_characters.h).
             T9AddLearnedCharacters(learned_context, learned_before, texts, &neural);
+            const auto last_key = T9WeighLastKey(kv_opts->model, kv_ctx, q.input, q.start, q.translator ? q.translator->dict() : nullptr, texts,
+                                                 [&](size_t j) -> const Sentence& { return *cands[j].sent; }, kv_opts->last_key_begun, &neural);
 #if defined(CYIME_T9_WORK_COUNTERS)
             for (size_t j = 0; j < cands.size(); ++j)
               T9DumpSentence(q.input, j, cands[j].eng_score, 0.0, neural[j], *cands[j].sent);
@@ -1144,7 +1147,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                 T9KeepLearnedFromSecond(learned_context, texts, win,
                                         [&](size_t j) -> const vector<DictEntry>& { return cands[j].sent->components(); },
                                         &gains, &learned, T9TextRemovedAt(kv_ctx));
-              const size_t second = T9ChooseWithSecond(kv_opts->model, kv_ctx, texts, gains, learned, win);
+              const size_t second = T9ChooseWithSecond(kv_opts->model, kv_ctx, texts, gains, learned, win, &last_key);
               // A sentence the second model puts first takes the first place as one today's choice puts there does.
               if (second != win) { win = second; best_gain = std::max(gains[win], kv_opts->margin); }
             }

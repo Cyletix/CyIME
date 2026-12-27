@@ -189,6 +189,36 @@ class RerankModelTest : public ::testing::Test {
   std::mt19937 random_{7};
 };
 
+// The first key of a character that is not typed out yet: any of those it may become in its place.
+TEST_F(RerankModelTest, WeighsAllOfThemInPlaceOfTheLastCharacter) {
+  const auto own = cyime::T9RerankModel::Load(Write(model_.File()));
+  ASSERT_TRUE(own);
+  const auto context = Some(3);
+  std::vector<std::vector<int32_t>> texts{Some(4), Some(5), {}};
+  texts.push_back(texts[0]);
+  texts.back().back() = 7;  // the same but for the last character
+  const std::vector<std::pair<int32_t, float>> any{{9, 0.0f}, {11, std::log(0.25f)}, {kVocabulary + 3, 0.0f}, {40, 0.0f}};
+  const auto usual = own->Score(context, texts);
+  const auto gains = own->InPlaceOfLast(context, texts, any);
+  ASSERT_EQ(gains.size(), texts.size());
+  EXPECT_TRUE(std::isnan(gains[2]));
+  for (const size_t i : {0u, 1u, 3u}) {
+    double sum = 0;
+    for (const auto& one : any) {
+      if (one.first >= kVocabulary) continue;  // a character the model does not have
+      auto other = texts[i];
+      other.back() = one.first;
+      sum += std::exp(model_.Plain(context, other)) * std::exp(one.second);
+    }
+    EXPECT_NEAR(usual[i] + gains[i], std::log(sum), 0.05) << i;
+  }
+  EXPECT_NEAR(usual[0] + gains[0], usual[3] + gains[3], 1e-6);
+  EXPECT_TRUE(std::isnan(own->InPlaceOfLast(context, texts, {})[0]));
+  // Nothing is left behind that moves the usual numbers.
+  EXPECT_EQ(own->Score(context, {texts[0], texts[1]}), (std::vector<double>{usual[0], usual[1]}));
+  EXPECT_TRUE(std::isnan(own->InPlaceOfLast(Some(2), texts, any, [] { return true; })[0]));
+}
+
 TEST_F(RerankModelTest, GivesTheNumbersOfTheNetworkWrittenOutPlainly) {
   for (const bool numbered : {false, true}) for (const bool raw : {true, false}) {
     const auto own = cyime::T9RerankModel::Load(Write(model_.File(raw, numbered)));

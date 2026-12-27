@@ -1,6 +1,7 @@
 #ifndef CYIME_T9_SENTENCE_SCORER_H_
 #define CYIME_T9_SENTENCE_SCORER_H_
 #include <string>
+#include <utility>
 #include <vector>
 namespace rime {
 // Explicit opt-in only. The retired masked model uses a different vocabulary and graph.
@@ -61,7 +62,12 @@ inline bool T9RequestSentenceScores(const std::string& model, const std::vector<
 bool T9ScoreSentencesSync(const std::string& model, const std::string& left_context,
                           const std::vector<std::string>& texts, std::vector<double>* scores,
                           int min_characters = 4);
-// The same for the beginnings of sentences, of any length from one character on, in a search from the first key to the
+// For texts whose last character is typed with its first key only (last_key.h): ln of how likely one of `characters` (with
+// the ln of the share of each that counts) is in its place, less ln P of the one that stands there. Read by the rerank model
+// computed here alone; false, and nothing to go by, where ONNX Runtime does it, or a key waits.
+bool T9LastCharacterGains(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
+                          const std::vector<std::pair<std::string, float>>& characters, std::vector<double>* gains);
+// The same as T9ScoreSentencesSync for the beginnings of sentences, of any length from one character on, in a search from the first key to the
 // last: T9BeginSentenceSearch, then a T9ScoreBeginnings at every place. What one call reads is there for the next, so a
 // beginning costs its last characters only; it is given back when the refinement ends (T9SetRefiningSentences(false)).
 // Begin says whether to search at all: not where ONNX Runtime computes the model (it would read all of it every time),
@@ -106,9 +112,10 @@ unsigned T9KeysQueued();
 // did. `gains`: what today's choice gives each of `texts` (comparable among them, NaN: may not lead), `today` the one it
 // chose; `learned`: the sentence has a word the user chose (those are left as they are). Returns the one to put first:
 // `today` when there is no such file, it is not read yet (it is read in the background the first time it is asked for, and
-// on the host at once), or a key waits.
+// on the host at once), or a key waits. `ending`: what is added to its own score of each (T9WeighLastKey; empty: nothing).
 size_t T9ChooseWithSecond(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
-                          const std::vector<double>& gains, const std::vector<char>& learned, size_t today);
+                          const std::vector<double>& gains, const std::vector<char>& learned, size_t today,
+                          const std::vector<double>* ending = nullptr);
 // The ones T9ChooseWithSecond reads again, best first: of `gains`, the best few as close as it looks to `today`'s.
 std::vector<size_t> T9SecondNear(const std::vector<double>& gains, size_t today);
 // Whether T9ChooseWithSecond may be asked at all: the file is there (it may not be read yet). For the work before it.
