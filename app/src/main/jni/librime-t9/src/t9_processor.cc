@@ -1074,18 +1074,20 @@ bool T9Processor::MatchesLetterConstraints(size_t rime_start, size_t rime_end, c
         else if (rime_input[i] != '\'' && rime_input[i] != ' ' && in_unassigned) return true;  // 不覆盖数字段，放行
     }
     if (rime_start < rime_input.size() && !(rime_input[rime_start] >= '0' && rime_input[rime_start] <= '9')) return true;
+    // 候选头一个键是第几个键。编码改过的，选中段是整串数字（784726）：上面数的数字里有它自己的键，再加上它占的键就算了两遍，
+    // 拂出的字母对到了别的键上。改过编码、再拂一个 b，「虽然」「岁」全被拦掉，只剩三个（2026-12-27 复查，GoalTypingProbe -Dedit=true）。
+    const int first = code_edited_ ? KeysBefore(rime_input, rime_start) : unassigned_offset + digits_before;
     if (double_pinyin_) {
         int covered = 0;
         for (size_t i = rime_start; i < rime_end && i < rime_input.size(); ++i)
             if (rime_input[i] >= '0' && rime_input[i] <= '9') ++covered;
-        return MatchesDoublePinyinConstraints(unassigned_offset + digits_before, covered, comment);
+        return MatchesDoublePinyinConstraints(first, covered, comment);
     }
     // 注释写的是整个读音，简拼的字只占一个键（6687455 出「谋起来了 mou qi lai le」，来、了各按一个 5）。
     // 以前按注释第 j 个字母对第 j 个键，第 7 个键对上 lai 的 a，拂出的 l 就把这类候选全拦掉，
     // 只剩分词前那截短候选，后面打什么都不变（11-18 手机复现）。改成按音节对齐：每个字占整个读音、
     // 只占声母（zh ch sh 可占两个），最后一个字还可以只打了开头；有一种占法让拂出的字母都对上就留下。
     {
-        int first = unassigned_offset + digits_before;
         int covered = 0;
         for (size_t i = rime_start; i < rime_end && i < rime_input.size(); ++i)
             if (rime_input[i] >= '0' && rime_input[i] <= '9') ++covered;
@@ -1129,11 +1131,27 @@ bool T9Processor::MatchesLetterConstraints(size_t rime_start, size_t rime_end, c
     for (char c : comment) {
         if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
         if (c < 'a' || c > 'z') continue;  // 分隔符、声调等
-        const auto it = letter_constraints_.find(unassigned_offset + digits_before + j);
+        const auto it = letter_constraints_.find(first + j);
         if (it != letter_constraints_.end() && it->second != c) return false;
         ++j;
     }
     return true;
+}
+
+// RIME input 里 [at] 前面打了几个键：选中段（点的读音、改过的整串编码）各按它占的键数，后面的数字一个一个数。
+int T9Processor::KeysBefore(const std::string& rime_input, size_t at) const {
+    size_t pos = 0;
+    int keys = 0;
+    for (const auto& sel : input_buffer_.selections) {
+        while (pos < rime_input.size() && (rime_input[pos] == '\'' || rime_input[pos] == ' ')) ++pos;
+        if (pos >= at || sel.pinyin.empty() || rime_input.compare(pos, sel.pinyin.size(), sel.pinyin) != 0) break;
+        if (pos + sel.pinyin.size() > at) return keys + static_cast<int>(at - pos);  // 停在改过的整串数字中间：一个字符一个键
+        keys += sel.digit_length;
+        pos += sel.pinyin.size();
+    }
+    for (; pos < at && pos < rime_input.size(); ++pos)
+        if (rime_input[pos] >= '0' && rime_input[pos] <= '9') ++keys;
+    return keys;
 }
 
 // 读音 → 本方案的双拼键（只要全是字母的两键拼写；数字和半字母半数字的派生是给按键用的）。
