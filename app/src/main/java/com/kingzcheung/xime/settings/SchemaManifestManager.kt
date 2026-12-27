@@ -190,12 +190,72 @@ object SchemaManifestManager {
     private fun keepVersion(context: Context, source: File): String {
         val hash = fileSha256(source) ?: error("无法备份 ${source.name}")
         val backup = versionFile(context, hash)
-        if (!backup.isFile) {
+        // 抄到一半进程被杀会留下半份：名字对、内容不对，以前这个文件从此再也装不了新版（每次都「备份校验失败」）。
+        if (!backup.isFile || fileSha256(backup) != hash) {
             backup.parentFile!!.mkdirs()
-            source.copyTo(backup, overwrite = true)
+            val pending = File(backup.path + ".tmp")
+            source.copyTo(pending, overwrite = true)
+            if (!pending.renameTo(backup)) { pending.copyTo(backup, overwrite = true); pending.delete() }
         }
         check(fileSha256(backup) == hash) { "备份校验失败: ${source.name}" }
         return hash
+    }
+
+    /** 正在往 rime/ 写一个包的文件：写之前落盘，文件和清单都写好就删。启动时还在，说明上次写到一半进程被杀。 */
+    private fun installJournal(context: Context) = File(context.filesDir, ".schema-install.json")
+
+    internal fun noteInstall(context: Context, schemeId: String, prior: Map<String, String?>, registryBefore: String, manifestBefore: String?) {
+        val files = JSONObject()
+        prior.forEach { (name, hash) -> files.put(name, hash ?: JSONObject.NULL) }
+        CellDictionaryStore.writeAtomic(installJournal(context), JSONObject().put("schemeId", schemeId).put("files", files)
+            .put("registry", registryBefore).put("manifest", manifestBefore ?: JSONObject.NULL).toString())
+    }
+
+    /**
+     * 主进程启动、开引擎以前叫一次：上次装方案写到一半进程被杀的，退回装之前。以前写坏的那个方案文件一直留着，
+     * 旧版也被盖掉一半，要重新导入才好。下载依赖那步被杀的不退：那时文件和清单都写好了。
+     * @return 退了哪个包；没有要退的是 null
+     */
+    internal suspend fun recoverInterruptedInstall(context: Context): String? {
+        val journal = installJournal(context)
+        if (!journal.isFile) return null
+        try {
+            val note = JSONObject(journal.readText())
+            val files = note.getJSONObject("files")
+            val prior = files.keys().asSequence().associateWith { if (files.isNull(it)) null else files.getString(it) }
+            val schemeId = note.getString("schemeId")
+            undoInstall(context, schemeId, prior, note.getString("registry"),
+                if (note.isNull("manifest")) null else note.getString("manifest"))
+            return schemeId
+        } finally {
+            journal.delete()
+        }
+    }
+
+    private suspend fun undoInstall(context: Context, schemeId: String, priorFiles: Map<String, String?>,
+        registryBefore: String, manifestBefore: String?) {
+        // 一样退不回去不连累别的。
+        suspend fun undo(what: String, step: suspend () -> Unit) = try { step() } catch (e: Exception) {
+            Log.e(TAG, "rollback of $schemeId: $what failed", e)
+        }
+        val rimeDir = SchemaManager.getRimeDir(context)
+        for ((name, hash) in priorFiles) undo(name) {
+            val dest = safeTarget(rimeDir, name)
+            if (hash == null) dest.delete()
+            else versionFile(context, hash).copyTo(dest, overwrite = true)
+        }
+        undo("registry") {
+            // 只退自己写的那几个文件；下载的依赖登记过的留着。
+            val before = JSONObject(registryBefore).optJSONObject("files") ?: JSONObject()
+            val now = loadRegistry(context)
+            val files = now.optJSONObject("files") ?: JSONObject()
+            for (name in priorFiles.keys) before.optJSONObject(name)?.let { files.put(name, it) } ?: files.remove(name)
+            saveRegistry(context, now.put("files", files))
+        }
+        undo("manifest") {
+            if (manifestBefore == null) deleteManifest(context, schemeId)
+            else saveManifest(context, schemeId, JSONObject(manifestBefore))
+        }
     }
 
     /**
@@ -228,14 +288,19 @@ object SchemaManifestManager {
         val registry = JSONObject(registryBefore)
         val entries = registry.optJSONObject("files") ?: JSONObject()
         try {
-            for (name in targets.distinct()) {
-                if (isProtectedSystemFile(name)) continue
+            val writes = targets.distinct().filter { name ->
+                if (isProtectedSystemFile(name)) return@filter false
                 val source = safeTarget(staged, name)
                 val dest = safeTarget(rimeDir, name)
-                if (!source.isFile) continue
-                if (isUserDataFile(name) && dest.exists() && !(overwriteUserConfig && isImportableUserConfig(name))) continue
-                val previousHash = if (dest.isFile) keepVersion(context, dest) else null
-                priorFiles[name] = previousHash
+                source.isFile && !(isUserDataFile(name) && dest.exists() && !(overwriteUserConfig && isImportableUserConfig(name)))
+            }
+            // 先把要盖掉的都留好底、记下来，再动第一个文件。
+            for (name in writes) priorFiles[name] = safeTarget(rimeDir, name).takeIf { it.isFile }?.let { keepVersion(context, it) }
+            noteInstall(context, schemeId, priorFiles, registryBefore, manifestBefore)
+            for (name in writes) {
+                val source = safeTarget(staged, name)
+                val dest = safeTarget(rimeDir, name)
+                val previousHash = priorFiles[name]
                 if (previousHash != null) {
                     val entry = entries.optJSONObject(name) ?: JSONObject().apply {
                         put("claimedBy", JSONArray(listOf(LOCAL_OWNER)))
@@ -262,31 +327,13 @@ object SchemaManifestManager {
             check(createManifest(context, schemeId, displayName, version, fromMarket, installed)) {
                 "无法保存安装清单"
             }
+            installJournal(context).delete()
             return finish(installed)
         } catch (failure: Exception) {
             // 离开页面取消的，这里的协程已经取消：不隔开，下面第一处挂起就再抛一次，退到一半停下。
             withContext(NonCancellable) {
-                // 一样退不回去不连累别的。
-                suspend fun undo(what: String, step: suspend () -> Unit) = try { step() } catch (e: Exception) {
-                    Log.e(TAG, "rollback of $schemeId: $what failed", e)
-                }
-                for ((name, hash) in priorFiles) undo(name) {
-                    val dest = safeTarget(rimeDir, name)
-                    if (hash == null) dest.delete()
-                    else versionFile(context, hash).copyTo(dest, overwrite = true)
-                }
-                undo("registry") {
-                    // 只退自己写的那几个文件；[finish] 里下载的依赖登记过的留着。
-                    val before = JSONObject(registryBefore).optJSONObject("files") ?: JSONObject()
-                    val now = loadRegistry(context)
-                    val files = now.optJSONObject("files") ?: JSONObject()
-                    for (name in priorFiles.keys) before.optJSONObject(name)?.let { files.put(name, it) } ?: files.remove(name)
-                    saveRegistry(context, now.put("files", files))
-                }
-                undo("manifest") {
-                    if (manifestBefore == null) deleteManifest(context, schemeId)
-                    else saveManifest(context, schemeId, JSONObject(manifestBefore))
-                }
+                undoInstall(context, schemeId, priorFiles, registryBefore, manifestBefore)
+                installJournal(context).delete()
             }
             throw failure
         }
