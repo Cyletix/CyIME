@@ -74,6 +74,21 @@ class ModelAutoUpdaterTest {
         }
     }
 
+    /** 2026-12-28 轻量、精简两档换了搭配：新下的用新的；装着原来那版的不自动重下，两版都能在版本卡片上选。 */
+    @Test fun lighterTiersOfferTheNewPairWithoutReplacingTheInstalledOne() {
+        for ((id, now, before) in listOf(
+            Triple(CandidateModelCatalog.NGRAM_SMALL, "v10e-17m-r6pro", "v10e-34m-dr5pro"),
+            Triple(CandidateModelCatalog.NGRAM_LITE, "v10e-17m-dr5pro", "v10e-17m-rs1"))) {
+            val tier = CandidateModelCatalog.models.first { it.id == id }
+            assertEquals(listOf(now, before), tier.downloadableVersions.map { it.version })
+            val installed = tier.versions.first { it.version == before }
+            assertNull(ModelAutoUpdater.pendingUpdate(tier, installed, null))
+            val retired = tier.versions.last()
+            assertTrue(retired.retired)
+            assertEquals(now, ModelAutoUpdater.pendingUpdate(tier, retired, null)?.version)
+        }
+    }
+
     @Test fun failedAttemptsBackOffAndStopAfterLimit() {
         val now = 10L * ModelAutoUpdater.RETRY_INTERVAL_MS
         assertTrue(ModelAutoUpdater.attemptAllowed(null, "v3", now))

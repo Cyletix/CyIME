@@ -25,7 +25,7 @@ import kotlin.coroutines.coroutineContext
  *
  * 规矩：轻量版手机上任何时候都有一档整句模型（[CandidateModelCatalog.NGRAM_TIERS]），没有就自己下小模型：
  * - 不等推荐配置、不问、没有「以后再说」；应用进程一起来、打开键盘、联网时都会查一次（[ensure]）。
- * - 移动数据也下：小模型只有二十几 MB，键盘和设置首页上写明在用流量、一共多大（[noticeText]）。
+ * - 移动数据也下：小模型只有三十几 MB（12-28 前二十几 MB），键盘和设置首页上写明在用流量、一共多大（[noticeText]）。
  * - 失败自动重试，越等越久，最长 10 分钟一次（[retryDelayMs]）；断点续传由 ModelDownloader 管（backlog-1214 A10）。
  * - 推荐配置里选了完整或精简、正连着 Wi-Fi：直接下选的那一档；移动数据下先下小的，选的那档照旧等 Wi-Fi，下好自动替换。
  * - 最后一档不能删、不能关（[keepsTier]）：模型管理、模型详情、存储清理、推荐配置都不给删，只能下别的档替换。
