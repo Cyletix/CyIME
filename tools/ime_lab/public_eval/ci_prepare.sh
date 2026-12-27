@@ -29,7 +29,8 @@ curl -fsSL --retry 5 -o "$work/sdist/snownlp-0.12.3.tar.gz" https://files.python
 python3 "$java/public_eval/build_stream_set.py" "$work/dialogs" "$work/sdist/snownlp-0.12.3.tar.gz" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_formal_set.py" "$work/formal-text" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"; rm -rf "$work/formal-text"
 [ -d "$work/CPED" ] || git clone -q --depth 1 https://github.com/scutcyr/CPED "$work/CPED"
-python3 "$java/public_eval/build_spoken_set.py" "$work/CPED" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"; rm -rf "$work/CPED"
+python3 "$java/public_eval/build_spoken_set.py" "$work/CPED" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
+python3 "$java/public_eval/build_opener_set.py" "$work/CPED" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"; rm -rf "$work/CPED"
 python3 -I "$java/public_eval/build_misread_set.py" "$tools/app/data/cyime_misread.tsv" "$work/eval/misread-cases.tsv" "$work/eval/cases.tsv" "$work/eval/spoken-cases.tsv"
 python3 -I "$java/public_eval/build_erhua_set.py" "$work/eval/erhua-cases.tsv" "$work/eval/spoken-cases.tsv" "$work/eval/cases.tsv"
 # 回头改句子中间的一个词（build_middle_set.py）。

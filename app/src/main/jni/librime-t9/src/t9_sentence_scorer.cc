@@ -1,5 +1,6 @@
 #ifndef T9_ALGO_ONLY_BUILD
 #include "t9_sentence_scorer.h"
+#include "clause_opener.h"
 #include "learned_context.h"
 #include "number_before.h"
 #include "sentence_context.h"
@@ -336,9 +337,52 @@ struct SentenceScorer {
   // Whole sentences: read after `left_context`, and where a clause begins anew also without it (kAfterMark). Not the
   // beginnings of a search (T9ScoreBeginnings): there are many, and they are only for finding the sentences. `hurry`:
   // somebody waits, the first reading has to do (for all of these texts alike).
+  // Read on (below) and, where a sentence opens with a call or an answer whose comma was left out, also as two (clause_opener.h).
   std::vector<double> ScoreSentences(const std::string& left_context, const std::vector<std::string>& texts,
                                      int min_characters, const std::function<bool()>& hurry,
                                      const std::function<bool()>& stop, const std::string& after) {
+    auto scores = ReadOn(left_context, texts, min_characters, hurry, stop, after);
+    if (min_characters <= 1 || !std::isfinite(cyime::OpenerGain()) || !cyime::ClauseBegins(left_context) || !after.empty() || hurry())
+      return scores;
+    double best = -std::numeric_limits<double>::infinity();
+    for (const double score : scores)
+      if (std::isfinite(score)) best = std::max(best, score);
+    // The openers and what follows them, each once.
+    std::vector<std::string> parts;
+    const auto part = [&](const std::string& text) {
+      const auto at = std::find(parts.begin(), parts.end(), text);
+      if (at != parts.end()) return static_cast<size_t>(at - parts.begin());
+      parts.push_back(text);
+      return parts.size() - 1;
+    };
+    struct Cut { size_t text, opener, rest; };
+    std::vector<Cut> cuts;
+    for (size_t i = 0; i < texts.size() && i < scores.size(); ++i) {
+      if (!(scores[i] >= best - NoHope())) continue;
+      for (const size_t at : cyime::ClauseOpeners(texts[i])) {
+        const size_t opener = part(texts[i].substr(0, at));
+        cuts.push_back({i, opener, part(texts[i].substr(at))});
+      }
+    }
+    if (cuts.empty()) return scores;
+    const auto alone = ScoreKv(std::string(), parts, 1, stop, after);
+    if (alone.size() != parts.size()) return scores;
+    // What reading it apart brings is the same for all openers before the same words: which of 哎 and 唉 stands before 烦死了
+    // is for the sentence read on to say.
+    std::vector<double> gain(parts.size(), 0.0);
+    for (const auto& cut : cuts) {
+      const double apart = alone[cut.opener] + cyime::OpenerGain(parts[cut.opener]) + alone[cut.rest];
+      gain[cut.rest] = std::max(gain[cut.rest], cyime::ReadBothWays(scores[cut.text], apart) - scores[cut.text]);
+    }
+    std::vector<double> gains(scores.size(), 0.0);
+    for (const auto& cut : cuts) gains[cut.text] = std::max(gains[cut.text], gain[cut.rest]);
+    for (size_t i = 0; i < scores.size(); ++i) scores[i] += gains[i];
+    return scores;
+  }
+
+  std::vector<double> ReadOn(const std::string& left_context, const std::vector<std::string>& texts,
+                             int min_characters, const std::function<bool()>& hurry,
+                             const std::function<bool()>& stop, const std::string& after) {
     auto scores = ScoreKv(left_context, texts, min_characters, stop, after);
     // The words after a number go on from it (number_before.h).
     if (left_context.empty() || cyime::EndsInNumber(left_context) || cyime::GoesOnAfterHan(left_context) || ExtractTrailingHanContext(left_context).empty()) return scores;
