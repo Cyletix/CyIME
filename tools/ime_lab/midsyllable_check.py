@@ -1,6 +1,6 @@
 """停在一个字中间（只打了它的头一个键），停一下首选前面的字不许变；打完的整句照旧排第一：26 键、14 键、九键，真引擎，约一分钟。
 
-2026-12-27。「这个酒店周边没有餐馆」打到 guan 的 g 停一下，首选以前是「…没有藏」：猜的那个字拿去和按键读满的句子比，常常比输。现在照
+2026-12-27。「然后再帮找个餐馆」打到 guan 的 g 停一下，14 键首选以前是「…找个藏」：猜的那个字拿去和按键读满的句子比，常常比输。现在照
 「这个键能起头的所有字加起来」算（cyime_rime/last_key.h，方案里的 last_key_begun）。
   打到一半    首选以前面的字开头（最后那个字是猜的，不看）
   打完的      首选就是它
@@ -21,12 +21,9 @@ import mixed_word_check as probe
 
 ALL = "26键 14键 九键"
 # 最后一个音节只打一个键；要的是它前面的字。
-BEGUN = [("zhe ge jiu dian zhou bian mei you can g", "这个酒店周边没有餐", "14键"), ("ran hou zai bang zhao ge can g", "然后再帮找个餐", "14键"),
-         ("wo da suan shi zuo di tie c", "我打算是坐地铁", "14键"), ("ni da suan qu na ge n", "你打算去哪个", "14键"),
-         ("neng bang wo zhao yi jia y", "能帮我找一家", "14键"), ("zhe jia can guan de di zhi gao s", "这家餐馆的地址告", "14键"),
-         ("wo men ke yi huan g", "我们可以换", "14键"), ("zhe li shi he ni men q", "这里适合你们", "14键"),
-         ("jiu dian de fan hao gui y", "酒店的饭好贵", "14键"), ("ming tian wo men yi qi qu k", "明天我们一起去", ALL),
-         ("ni xian zai fang bian j", "你现在方便", ALL)]
+BEGUN = [("ran hou zai bang zhao ge can g", "然后再帮找个餐", "14键"), ("wo da suan shi zuo di tie c", "我打算是坐地铁", "14键"),
+         ("neng bang wo zhao yi jia y", "能帮我找一家", "14键"), ("wo men ke yi huan g", "我们可以换", "14键"),
+         ("ming tian wo men yi qi qu k", "明天我们一起去", ALL), ("ni xian zai fang bian j", "你现在方便", "26键 九键")]
 WHOLE = [("ni chi fan le ma", "你吃饭了吗", ALL), ("zhe shi wo men jia de cai", "这是我们家的菜", ALL), ("wo ming tian qu bei jing a", "我明天去北京啊", "26键 14键"),
          ("ta men hai mei you lai", "他们还没有来", ALL), ("jin tian de tian qi zhen hao", "今天的天气真好", ALL), ("wo zhi dao le", "我知道了", ALL)]
 

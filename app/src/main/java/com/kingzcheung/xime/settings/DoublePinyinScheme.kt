@@ -348,6 +348,7 @@ data class DoublePinyinScheme(
             |  search_lines: 6
             |  search_tried: 16
             |  search_beside: 16
+            |  last_key_begun: 0
             |  word_choice_weight: 0.75
             |  word_choice_margin: 0.5
             |  ngram_model: t9_ngram
