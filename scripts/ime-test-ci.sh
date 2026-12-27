@@ -17,20 +17,26 @@ $adb logcat -G 16M
 status=0
 run() {
   $adb logcat -c
-  $adb shell am instrument -w -r -e realIme true -e class "$2" "$runner" | tr -d '\r' > "$out/instrument-$1.txt"
+  $adb shell am instrument -w -r -e realIme true -e class "$2" "${@:3}" "$runner" | tr -d '\r' > "$out/instrument-$1.txt"
   grep -v "^INSTRUMENTATION_STATUS: \(class\|current\|id\|numtests\|test\)=" "$out/instrument-$1.txt" | tail -60
   $adb logcat -d > "$out/logcat-$1.txt"
-  grep -E "${2##*.}|SpaceAfterTyping|candidate tap" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-400 | tail -400
+  grep -E "${2##*.}|SpaceAfterTyping|InputLatency" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-400 | tail -400
   grep -q "^OK (" "$out/instrument-$1.txt" || status=1
 }
-echo "== 不带整句模型"; run plain "$1"
+# 键盘的画面跟着第一个测试的画面时钟走，那个测试一结束就不再重画，后面的测试里点候选点到的是停住的画面
+# （52031015794：drawn=5297 一直不变）。真的用手指点的那个单独跑，别的不看画面。
+tap=com.kingzcheung.xime.service.SpaceAfterTypingImeTest#aTappedCandidateIsTheOneTheFingerAimedAt
+all() {
+  if [ "$2" = "${tap%%#*}" ]; then run "$1" "$2" -e notClass "$tap"; run "$1-tap" "$tap"; else run "$1" "$2"; fi
+}
+echo "== 不带整句模型"; all plain "$1"
 # 安装包自带的整句模型不在调试包里：从公开的模型发布里取同一份，放进应用自己的目录，再跑一遍。
 models=https://github.com/Cyletix/CyIME/releases/download/models
 put() { curl -fsSL -o /tmp/model "$models/$1" && $adb push /tmp/model "/data/local/tmp/$2" > /dev/null &&
   $adb shell "run-as com.cyletix.cyime sh -c 'cat /data/local/tmp/$2 > files/rime/$2'" && $adb shell "rm /data/local/tmp/$2"; }
 put t9_ngram-model-v10d-p1e-08.c3.lm t9_ngram.lm && put t9_rerank-r6-pro.onnx t9_rerank.onnx && put t9_rerank-v1.vocab t9_rerank.vocab || status=1
 $adb shell run-as com.cyletix.cyime ls -la files/rime | grep "t9_\(ngram\|rerank\)"
-echo "== 带整句模型"; run models "$1"
+echo "== 带整句模型"; all models "$1"
 $adb exec-out screencap -p > "$out/last-screen.png"
 $adb logcat -d -b crash | tail -80 | tee "$out/crash.log"
 exit $status

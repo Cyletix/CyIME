@@ -3077,32 +3077,44 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }
         // This read waits for the engine lock and never consumes commit text. In
         // particular, a rapid letter followed by an arrow cannot see an old empty UI.
-        val composition = service.rimeEngine.readQueuedComposition()
-        if (composition != null &&
-            service.candidateState.value.engineRevision != composition.engineRevision) {
-            val transformed = service.candidateTransform.transform(composition.input, composition.preedit,
-                composition.candidates.toList(), composition.isAsciiMode, firstPage = !composition.hasPrevPage)
-            val injections = if (isT9Schema(service.uiState.value.currentSchemaId)) {
-                service.candidateTransform.transformForT9(com.kingzcheung.xime.rime.RimeProcessResult(
-                    true, "", composition.input, composition.preedit, composition.candidates,
-                    composition.isAsciiMode, composition.hasNextPage, composition.hasPrevPage,
-                    engineRevision = composition.engineRevision,
-                )).orEmpty()
-            } else emptyList()
-            withEditor {
-                if (service.rimeEngine.isCandidateRevisionCurrent(composition.engineRevision)) {
-                    service.sessionController.applyComposition(
-                        transformed?.let { composition.copy(candidates = it.candidates.toTypedArray()) } ?: composition,
-                        transformed?.actions ?: emptyList(), injections,
-                    )
+        suspend fun onScreen(composition: com.kingzcheung.xime.rime.RimeComposition?): HardwareCandidateSnapshot {
+            if (composition != null &&
+                service.candidateState.value.engineRevision != composition.engineRevision) {
+                val transformed = service.candidateTransform.transform(composition.input, composition.preedit,
+                    composition.candidates.toList(), composition.isAsciiMode, firstPage = !composition.hasPrevPage)
+                val injections = if (isT9Schema(service.uiState.value.currentSchemaId)) {
+                    service.candidateTransform.transformForT9(com.kingzcheung.xime.rime.RimeProcessResult(
+                        true, "", composition.input, composition.preedit, composition.candidates,
+                        composition.isAsciiMode, composition.hasNextPage, composition.hasPrevPage,
+                        engineRevision = composition.engineRevision,
+                    )).orEmpty()
+                } else emptyList()
+                withEditor {
+                    if (service.rimeEngine.isCandidateRevisionCurrent(composition.engineRevision)) {
+                        service.sessionController.applyComposition(
+                            transformed?.let { composition.copy(candidates = it.candidates.toTypedArray()) } ?: composition,
+                            transformed?.actions ?: emptyList(), injections,
+                        )
+                    }
                 }
             }
+            return withEditor {
+                val ui = service.uiState.value
+                hardwareCandidateSnapshot(service.candidateState.value,
+                    ui.isAsciiMode || ui.inputProfile.typesLettersDirectly,
+                    service.predictionManager.hasPendingPrediction)
+            }
         }
-        val snapshot = withEditor {
-            val ui = service.uiState.value
-            hardwareCandidateSnapshot(service.candidateState.value,
-                ui.isAsciiMode || ui.inputProfile.typesLettersDirectly,
-                service.predictionManager.hasPendingPrediction)
+        var composition = service.rimeEngine.readQueuedComposition()
+        var snapshot = onScreen(composition)
+        // 读候选、放上界面之间要回主线程，停一下的整理可能就在这个空当换了一版：照新的一版再读，不然数字、空格当成
+        // 没有候选，把拼音字母原样上屏（模拟器撞出来的，2026-12-27）。
+        repeat(2) {
+            if (composition?.let { service.rimeEngine.isCandidateRevisionCurrent(it.engineRevision) } == false) {
+                FileLogger.w("InputLatency", "hardware key: candidates replaced while reading, read again")
+                composition = service.rimeEngine.readQueuedComposition()
+                snapshot = onScreen(composition)
+            }
         }
         val engineHasInput = composition
             ?.takeIf { service.rimeEngine.isCandidateRevisionCurrent(it.engineRevision) }
