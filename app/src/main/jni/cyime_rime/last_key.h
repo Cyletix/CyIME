@@ -196,9 +196,26 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
     for (const size_t i : group.second) ending.push_back(texts[i]);
     vector<double> gains;
     if (!T9LastCharacterGains(model, left_context, ending, characters, &gains)) return {};
-    for (size_t k = 0; k < ending.size(); ++k)
-      if (std::isfinite(gains[k]))
-        added[group.second[k]] = (!endings[group.second[k]].alone ? word_share : endings[group.second[k]].begun ? begun_share : whole_share) * std::max(0.0, gains[k]);
+    // Alike for all that differ in that character only: which of them is shown is for the model to say, as before (好吗, not
+    // 好美), so each gets what the likeliest of them gets.
+    std::map<std::pair<string, bool>, double> least;
+    const auto like = [&](size_t k) {
+      const string& text = ending[k];
+      size_t at = text.size();
+      while (at > 0 && (static_cast<unsigned char>(text[--at]) & 0xC0) == 0x80) {}
+      return std::make_pair(text.substr(0, at), endings[group.second[k]].begun);
+    };
+    for (size_t k = 0; k < ending.size(); ++k) {
+      if (!std::isfinite(gains[k])) continue;
+      const auto found = least.emplace(like(k), gains[k]);
+      if (!found.second) found.first->second = std::min(found.first->second, gains[k]);
+    }
+    for (size_t k = 0; k < ending.size(); ++k) {
+      const auto found = least.find(like(k));
+      if (found == least.end()) continue;
+      const auto& how = endings[group.second[k]];
+      added[group.second[k]] = (!how.alone ? word_share : how.begun ? begun_share : whole_share) * std::max(0.0, found->second);
+    }
   }
   for (size_t i = 0; i < texts.size(); ++i) (*scores)[i] += added[i] + (endings[i].begun ? begun : 0.0);
   return added;
