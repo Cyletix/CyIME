@@ -366,7 +366,10 @@ class SpaceAfterTypingImeTest {
         }
     }
 
-    /** 每一种上屏的办法，选的词都要学到、只学一次：空格、点候选、分两段选、标点、数字、符号页、切到语音手写前。 */
+    /**
+     * 上屏的几种办法，选的词学到了、只学一次：空格、点候选、数字行、开着「标点上屏首选」点逗号。逗号（默认）、符号页上屏的是打的字母，
+     * 切到语音、手写前自己上屏的首选不是人挑的，都不学。
+     */
     @Test fun everyWayOfCommittingIsLearnedOnce() {
         learns = true
         withKeyboard { context ->
@@ -385,6 +388,9 @@ class SpaceAfterTypingImeTest {
                 return found
             }
             fun callbacks() = service.keyboardCallbacks!!
+            val once = setOf("空格", "点第二个", "数字行", "逗号上屏首选")
+            val punctuation = com.kingzcheung.xime.settings.SettingsPreferences.isPunctuationCommitsCandidateEnabled(context)
+            fun commits(on: Boolean) = com.kingzcheung.xime.settings.SettingsPreferences.setPunctuationCommitsCandidateEnabled(context, on)
             val ways = linkedMapOf<String, () -> Unit>(
                 "空格" to { callbacks().onKeyPressDown?.invoke("space"); callbacks().onKeyPress("space", false) },
                 "点第二个" to { service.keyRouter.selectCandidate(1) },
@@ -392,9 +398,10 @@ class SpaceAfterTypingImeTest {
                 "数字行" to { callbacks().onNumberRowText?.invoke("3") ?: callbacks().onCommitText?.invoke("3") },
                 "符号页" to { callbacks().onCommitText?.invoke("！") },
                 "原样符号" to { callbacks().onCommitExactText?.invoke("★") },
+                "逗号上屏首选" to { commits(true); callbacks().onKeyPress("，", false) },
                 "切语音前" to { callbacks().onCommitCandidateBeforeModeChange?.invoke() },
             )
-            val inputs = listOf("huapu", "pingguo", "yangmei", "dianchi", "maoyi", "qianbi", "chuanghu")
+            val inputs = listOf("huapu", "pingguo", "yangmei", "dianchi", "maoyi", "qianbi", "laohu", "chuanghu")
             for (schema in listOf("rime_ice", "pinyin_14jian", "t9_pinyin")) {
                 switchTo(schema)
                 for ((n, way) in ways.entries.withIndex()) {
@@ -407,13 +414,14 @@ class SpaceAfterTypingImeTest {
                     val shown = service.candidateState.value.candidates.take(3)
                     rule.runOnUiThread { way.value() }
                     drain(); SystemClock.sleep(500); drain()
+                    commits(punctuation)
                     val text = editor.text.toString(); val after = rows()
                     val word = text.filter { it.code in 0x3400..0x9fff }
                     val got = (after[word] ?: 0) - (before[word] ?: 0)
                     val changed = after.filter { (key, value) -> value != before[key] }
                     val line = "$schema ${way.key} $pinyin 候选 $shown 上屏「$text」 学了 $got 次，变了的 $changed 还剩 ${service.rimeEngine.getInput()}"
                     Log.i(TAG, "ways $line")
-                    if (word.isEmpty() || got != 1) failures.add(line)
+                    if (if (way.key in once) word.isEmpty() || got != 1 || changed.size != 1 else changed.isNotEmpty()) failures.add(line)
                     service.rimeEngine.clearQueuedComposition(); service.rimeEngine.clearQueuedT9Composition()
                     rule.runOnUiThread { service.updateUI() }; drain()
                 }
