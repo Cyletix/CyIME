@@ -75,11 +75,14 @@ class ClipboardSyncSession(
 
     fun localChanged(snapshot: SyncClipboardSnapshot) {
         if (!active) return
-        if (snapshot == lastObserved) return
+        val previous = lastObserved
+        if (snapshot == previous) return
         lastObserved = snapshot
         generation++
         if (!allowPush()) { pending = null; return }
         if (snapshot.sensitive || snapshot.text.isNullOrBlank()) { pending = null; return }
+        // Leaving a protected field can make the same clipboard readable again. It isn't a new copy.
+        if (previous?.sensitive == true && previous.revision == snapshot.revision && previous.text == snapshot.text) return
         if (snapshot == selfWritten) { pending = null; return }
         selfWritten = null
         pending = PendingPush(snapshot)
@@ -103,6 +106,7 @@ class ClipboardSyncSession(
             // A receive-only connection must not get stuck retrying a forbidden upload.
             if (!allowPush()) pending = null
             val retry = pendingAck
+            val startGeneration = generation
             if (retry != null) {
                 // Resolve the prior receipt before a new push can change the plugin's cursor.
                 if (now() < retryAt || (pending == null && !shouldPull())) return
@@ -127,7 +131,10 @@ class ClipboardSyncSession(
                     succeeded()
                 }
             }
-            if (retry != null || pending != null || !shouldPull() || !active || now() < retryAt) return
+            // A visible refresh that recovered its receipt can still fetch the next delivery.
+            // A new local copy during recovery wins over any remote state in this pump.
+            if (retry != null && (copy != null || generation != startGeneration)) return
+            if (pending != null || !shouldPull() || !active || now() < retryAt) return
             val before = clipboard.read()
             if (before.sensitive) return
             val requestGeneration = generation

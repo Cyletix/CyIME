@@ -189,6 +189,24 @@ class ClipboardSyncSessionTest {
         assertEquals("secret", f.port.value.text)
     }
 
+    @Test fun `leaving a private field does not enqueue old text and a real new copy still sends`() = runBlocking {
+        val f = Fixture()
+        f.copy("unchanged")
+        f.port.value = f.port.value.copy(sensitive = true)
+        f.session.localChanged(f.port.value)
+        f.session.pump { true }
+        assertEquals(0, f.transport.pulls)
+        f.port.value = f.port.value.copy(sensitive = false)
+        f.session.localChanged(f.port.value)
+        f.transport.remote = null
+        f.session.pump { true }
+        assertEquals(1, f.transport.pulls)
+        assertTrue(f.transport.sent.isEmpty())
+        f.copy("unchanged")
+        f.session.pump { false }
+        assertEquals(listOf("unchanged"), f.transport.sent)
+    }
+
     @Test fun `invalid hash and unsupported remote cannot touch clipboard`() = runBlocking {
         val f = Fixture()
         listOf(ClipboardProfile.fromText("hi").copy(hash = "bad"),

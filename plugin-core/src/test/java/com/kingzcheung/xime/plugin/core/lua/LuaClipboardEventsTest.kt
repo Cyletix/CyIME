@@ -134,15 +134,57 @@ class LuaClipboardEventsTest {
         }
     }
 
-    @Test fun `a delivery without an acknowledgement handler cannot touch the clipboard`() {
+    @Test fun `missing acknowledgement prevents pull side effects and a missing pull is an error`() {
         withPlugin("""
-            return {pull = function()
-              return {text = 'remote', hash = '${ClipboardProfile.fromText("remote").hash}', event_id = 'delivery'}
-            end}
-        """) { session, port, _ ->
+            local calls = 0
+            return {
+              pull = function()
+                calls = calls + 1
+                return {text = 'remote', hash = '${ClipboardProfile.fromText("remote").hash}', event_id = 'delivery'}
+              end,
+              count = function() return calls end
+            }
+        """) { session, port, lua ->
+            session.pump { true }
+            assertTrue(session.retryInMs > 0)
+            assertEquals(0, lua.callChecked("count").toint())
+            assertEquals("local", port.current.text)
+        }
+        withPlugin("return {acknowledgePull = function() return true end}") { session, port, _ ->
             session.pump { true }
             assertTrue(session.retryInMs > 0)
             assertEquals("local", port.current.text)
+        }
+    }
+
+    @Test fun `one visible refresh can finish a receipt and pull the next item via metatable exports`() {
+        withPlugin("""
+            local pulls, acks = 0, 0
+            local methods = {}
+            function methods.pull()
+              pulls = pulls + 1
+              if pulls == 1 then
+                return {text = 'one', hash = '${ClipboardProfile.fromText("one").hash}', event_id = 'first'}
+              end
+              assert(acks == 2)
+              return {text = 'two', hash = '${ClipboardProfile.fromText("two").hash}', event_id = 'second'}
+            end
+            function methods.acknowledgePull(id, written)
+              acks = acks + 1
+              assert(written and id == (acks <= 2 and 'first' or 'second'))
+              return acks > 1
+            end
+            function methods.counts() return pulls .. '/' .. acks end
+            return setmetatable({}, {__index = methods})
+        """) { session, port, lua ->
+            session.pump { true }
+            assertEquals("one", port.current.text)
+            assertTrue(session.retryInMs > 0)
+            session.retryNow()
+            session.pump { true }
+            assertEquals("two", port.current.text)
+            assertEquals("2/3", lua.callChecked("counts").checkjstring())
+            assertEquals(0L, session.retryInMs)
         }
     }
 

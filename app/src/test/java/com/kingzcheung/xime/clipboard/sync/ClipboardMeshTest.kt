@@ -40,12 +40,41 @@ class ClipboardMeshTest {
         val fromComputer = unique("电脑的")
         val fromTablet = unique("平板的")
         val now = System.currentTimeMillis()
-        val transport = WindowsSecureTransport({ peer, path, body, _, _ ->
+        val tags = Collections.synchronizedMap(mutableMapOf<String, String?>())
+        val transport = WindowsSecureTransport({ peer, path, body, _, etag ->
             assertEquals("/api/clipboard", path); assertNull(body)
-            if (peer.id == computer.id) 200 to json(fromComputer, now + 1_000) else 200 to json(fromTablet, now + 2_000)
+            tags[peer.id] = etag
+            val item = if (peer.id == computer.id) json(fromComputer, now + 1_000) else json(fromTablet, now + 2_000)
+            if (etag == item.getString("hash")) 304 to null else 200 to item
         }, { computer }, { listOf(computer, tablet) })
         assertEquals(fromTablet, transport.pull()?.profile?.text)
+        val retry = requireNotNull(transport.pull())
+        assertEquals(fromTablet, retry.profile.text)
+        assertEquals(mapOf(computer.id to null, tablet.id to null), tags)
+        assertFalse(ClipboardClock.isCurrent(retry.profile.hash))
+        retry.acknowledge(true)
+        assertTrue(ClipboardClock.isReceived(retry.profile.hash))
+        assertEquals(now + 2_000, ClipboardClock.noteLocal(retry.profile.hash, now + 5_000))
+        assertTrue(transport.push(retry.profile, java.util.UUID.randomUUID().toString()))
         assertNull("both are now seen and the newest is held", transport.pull())
+        assertEquals(mapOf(computer.id to ClipboardProfile.fromText(fromComputer).hash,
+            tablet.id to retry.profile.hash), tags)
+    }
+
+    @Test fun changedSecondaryPairingInvalidatesItsReceipt() = runBlocking {
+        val original = ClipboardProfile.fromText(unique("本机"))
+        ClipboardClock.noteLocal(original.hash, 1)
+        val incoming = unique("平板")
+        var secondary = tablet
+        val transport = WindowsSecureTransport({ target, _, _, _, etag ->
+            assertNull(etag)
+            if (target == computer) 204 to null else 200 to json(incoming, 2)
+        }, { computer }, { listOf(secondary) })
+        val stale = requireNotNull(transport.pull())
+        secondary = tablet.copy(token = "e".repeat(43))
+        stale.acknowledge(true)
+        assertTrue(ClipboardClock.isCurrent(original.hash))
+        assertEquals(incoming, transport.pull()?.profile?.text)
     }
 
     @Test fun aCopyGoesToEveryDeviceButAReceivedOneIsNotSentOn() = runBlocking {

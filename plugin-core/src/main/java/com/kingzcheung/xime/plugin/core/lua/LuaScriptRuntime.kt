@@ -1146,18 +1146,20 @@ class LuaScriptRuntime(
         }
     }
 
-    internal fun hasExport(name: String): Boolean = synchronized(luaLock) {
-        loaded && !poisoned && pluginTable.rawget(name).isfunction()
-    }
-
-    /** Missing optional exports return NIL; load, execution and timeout failures throw. */
-    fun callChecked(name: String, vararg args: LuaValue): LuaValue {
+    /**
+     * Missing optional exports return NIL. When [requires] is set, both functions must exist
+     * before invoking either. Keep metatable lookups inside the same guarded Lua call.
+     */
+    fun callChecked(name: String, vararg args: LuaValue, requires: String? = null): LuaValue {
         check(loaded && !poisoned) { "Plugin $pluginId is not running" }
         return runGuarded(callTimeoutMs, poisonOnTimeout = true) {
             synchronized(luaLock) {
                 val fn = pluginTable.get(name)
-                if (fn.isnil()) return@runGuarded LuaValue.NIL
+                if (fn.isnil() && requires == null) return@runGuarded LuaValue.NIL
                 check(fn.isfunction()) { "Plugin export '$name' is not a function" }
+                if (requires != null) {
+                    check(pluginTable.get(requires).isfunction()) { "Missing plugin export '$requires'" }
+                }
                 fn.invoke(args).arg1()
             }
         } ?: throw IllegalStateException("Plugin '$name' timed out or stopped")

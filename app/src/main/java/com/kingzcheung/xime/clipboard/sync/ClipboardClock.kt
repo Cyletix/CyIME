@@ -13,8 +13,8 @@ object ClipboardClock {
     private var current: Entry? = null
     private var last = 0L
 
-    /** A fresh order number, never smaller than one already seen. */
-    @Synchronized fun now(): Long = maxOf(System.currentTimeMillis(), last + 1).also { last = it }
+    /** A legacy peer has no stamp. Comparing its offer must not advance the clock. */
+    @Synchronized internal fun nextStamp(): Long = maxOf(System.currentTimeMillis(), last + 1)
 
     /**
      * The text now on this device's clipboard. A copy this device just received keeps the sender's
@@ -40,16 +40,29 @@ object ClipboardClock {
      * newer than what this device holds and should be written; the caller then writes it.
      */
     @Synchronized fun accept(hash: String, stamp: Long): Boolean {
+        val receive = offer(hash, stamp) ?: return false
+        receive(true)
+        return true
+    }
+
+    /** Older or identical items need no write. A new item becomes current only on host acceptance. */
+    @Synchronized internal fun offer(hash: String, stamp: Long): ((Boolean) -> Unit)? {
         val held = current
         if (held != null && held.hash == hash) {
             if (stamp > held.stamp) current = Entry(hash, stamp, held.received)
             last = maxOf(last, stamp)
-            return false
+            return null
         }
-        val order = if (stamp > 0) stamp else now()
-        if (held != null && order <= held.stamp) return false
-        last = maxOf(last, order)
-        current = Entry(hash, order, true)
-        return true
+        val order = if (stamp > 0) stamp else nextStamp()
+        if (held != null && order <= held.stamp) return null
+        return { written ->
+            synchronized(this) {
+                // A synchronous notification of our own write may already have called noteLocal.
+                if (current === held || (written && current?.hash == hash && !isReceived(hash))) {
+                    last = maxOf(last, order)
+                    current = Entry(hash, order, written)
+                }
+            }
+        }
     }
 }

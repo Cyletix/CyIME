@@ -29,10 +29,9 @@ class LuaClipboardSyncPluginAdapter(
     }
 
     override suspend fun pull(): ClipboardDelivery? = withContext(Dispatchers.IO) {
-        val result = runtime.callChecked("pull")
+        val result = runtime.callChecked("pull", requires = "acknowledgePull")
         if (result.isnil()) return@withContext null
         check(result.istable()) { "pull must return a profile or nil" }
-        check(runtime.hasExport("acknowledgePull")) { "Missing clipboard acknowledgement" }
         val map = LuaScriptRuntime.tableToMap(result)
         val id = map["event_id"]
         require(id is LuaString && id.length() in 1..256 && (0 until id.length()).all { id.luaByte(it) in 33..126 }) {
