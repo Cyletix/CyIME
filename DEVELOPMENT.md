@@ -35,6 +35,15 @@
 
 需要作者决定：关掉「键盘笔画筛选」后展开页的笔画行也不显示（#1170）。这是以前特意这样设计的，有测试把关，所以没有改。
 
+## #1311「输入方式」面板点中英开关闪退：1.16.13 的原因查清，开发分支 12-22 起已经不会（2026-12-27，会话 1Gpe5Jz4N）
+
+- **报告**（12-27，OPPO Find X8，ColorOS 17，1.16.13）：左上角 › 输入方式，点「开关」里的「词 → ABC」或「中文 → 西文」，键盘闪退
+- **原因**（对着 1.16.13 的代码查的，没有那台手机）：这两个都是 `ascii_mode`。点下去要是换方案（中文和英文单词键盘之间），`switchInputMethod` 最后调 `JapaneseInputController.cancel()`，它要求带着「输入框归属」（`InputCommandOwner.requireOwner()`）。1.16.13 的 `toggleSchemaSwitch` 是在 `serviceScope.launch(keyProcessingDispatcher)` 里直接跑的，没有归属，抛的 `IllegalStateException` 没人接（`serviceScope` 没有异常处理），整个键盘退出。英文用「直接输入」、不换方案的人不会碰上
+- **开发分支**：12-22 的 `76f5e9290` 已改成 `postRimeJob` 排进按键队列，带着归属；队列里出错也只丢这一次（`InputCommandQueue.submit` 接住）。所以没改产品代码，只在 `RimeSchemaSwitchAndCornerContractTest` 加一条固定检查：开关必须排进队列、不能在 `serviceScope` 里直接跑（在 1.16.13 的代码上不过，现在的过；Full Test Suite 52122355813 只跑这个类，过）
+- **同一类全查了一遍**（没写这段代码的子代理只读查，我核对了关键几处）：开发分支里没排队、却会碰到要归属的代码（`requireOwner`、后台线程上的 `postRimeJob`、上屏、切语言）的地方，50 来个 `serviceScope.launch` 和各处回调都看过，**没有第二处**
+- 排序、引擎没动，学习回执不用重放。**未真机**
+- 真机试法：英文选「单词」键盘，左上角 › 输入方式，连点几次「中文 → 西文」「词 → ABC」，键盘不退
+
 ## 用了几个月、学过的词攒到几万条，打字和停一下不再越来越慢（九键、14 键为主，2026-12-27，会话 1Gpe5JyCF）
 
 - **用户能感觉到的**：用得久的人，九键停一下整句早将近一半定下来，长句后半截打字不再一顿一顿。首选不变。刚装上的人没有差别
