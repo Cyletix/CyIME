@@ -1047,7 +1047,7 @@ index daec1b2..da1e3db 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..bdb6d35 100644
+index 85cac5c..18ebff1 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -1064,7 +1064,7 @@ index 85cac5c..bdb6d35 100644
  
  using namespace rime;
  using namespace corrector;
-@@ -243,45 +247,283 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +247,297 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -1169,9 +1169,12 @@ index 85cac5c..bdb6d35 100644
 +bool NearSearchCorrector::ReadsSlipsOnPause() const {
 +  if (!touch_on_pause_only_ || !T9RefiningSentences()) return false;
 +  // The keys still to be read: what was picked before them says nothing of how sure a short word is.
++  return engine_->context()->input().size() >= Picked() + kPauseKeys;
++}
++
++size_t NearSearchCorrector::Picked() const {
 +  const auto& composition = engine_->context()->composition();
-+  const size_t picked = composition.empty() ? 0 : composition.back().start;
-+  return engine_->context()->input().size() >= picked + kPauseKeys;
++  return composition.empty() ? 0 : std::min(composition.back().start, engine_->context()->input().size());
 +}
 +
 +bool NearSearchCorrector::ReadsFarBack() {
@@ -1302,6 +1305,17 @@ index 85cac5c..bdb6d35 100644
 +  string every_key;
 +  if (edit > 0 && border_only) every_key = "23456789";
 +  else if (edit > 0) for (const auto& known : neighbors_) every_key += known.first;
++  // The first key alone where it is a syllable of its own (啊那就去吧, 哦这家): it reads as it was typed. The sentence
++  // without it is a syllable shorter and led on that alone, so as a key too many it pays for that syllable too. Only at the
++  // start: further on (好啊那) this changes nothing for 啊 and 哦, and between two syllables a key too many is common.
++  constexpr double kAlone = 4.0;
++  double alone = 0;
++  if (edit > 0 && whole_key.size() == engine_->context()->input().size() - Picked()) {
++    SyllableId syllable;
++    if (prism.GetValue(key.substr(0, 1), &syllable))
++      for (auto accessor = prism.QuerySpelling(syllable); !accessor.exhausted(); accessor.Next())
++        if (const auto props = accessor.properties(); props.type == kNormalSpelling && !props.is_correction) { alone = kAlone; break; }
++  }
 +  auto edits = [&](size_t node, size_t point, size_t distance, double cost) {
 +    if (!(edit > 0)) return;
 +    const auto step = [&](size_t from, char typed, size_t next, bool ends, double pays) {
@@ -1317,7 +1331,7 @@ index 85cac5c..bdb6d35 100644
 +        size_t from = node, at = 0;
 +        if (prism.trie().traverse(&key[point + 1], from, at, 1) != -2) step(from, key[point], point + 2, true, swap);
 +      }
-+      step(node, key[point + 1], point + 2, true, edit);
++      step(node, key[point + 1], point + 2, true, point == 0 ? edit + alone : edit);
 +    }
 +  };
 +  queue.push({0, 0, 0, key[0], 0.0});
@@ -1360,7 +1374,7 @@ index 85cac5c..bdb6d35 100644
        }
      }
    }
-@@ -299,6 +541,55 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +555,55 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
@@ -1417,7 +1431,7 @@ index 85cac5c..bdb6d35 100644
  #if 0
    if (!ticket.schema) return nullptr;
 diff --git a/src/rime/dict/corrector.h b/src/rime/dict/corrector.h
-index f363419..db49a93 100644
+index f363419..16ab402 100644
 --- a/src/rime/dict/corrector.h
 +++ b/src/rime/dict/corrector.h
 @@ -17,6 +17,7 @@
@@ -1497,7 +1511,7 @@ index f363419..db49a93 100644
  };
  
  class CorrectorComponent : public Corrector::Component {
-@@ -115,11 +157,107 @@ class EditDistanceCorrector : public Corrector, public Prism {
+@@ -115,11 +157,108 @@ class EditDistanceCorrector : public Corrector, public Prism {
  class RIME_DLL NearSearchCorrector : public Corrector {
   public:
    NearSearchCorrector() = default;
@@ -1586,6 +1600,7 @@ index f363419..db49a93 100644
 +  // Double pinyin (touch_on_pause_only_): 「双拼邻键纠错」 off ("~;") keeps pairs that read as they were typed while typing.
 +  // Where the keys rest a long input is read once more with the sentence model, whose own margins guard what was typed.
 +  bool ReadsSlipsOnPause() const;
++  size_t Picked() const;  // the keys already picked, before the ones to be read
 +  void RefreshNeighbors();
 +  // CyIME: touch points of the typed letters (context property cyime_touch, see RefreshTouch). touch_[i] holds, for the
 +  // i-th letter of the input, the letters the finger may have meant and what each costs; an entry without letters means
@@ -2366,6 +2381,32 @@ index 9a2eb3d..01e3de3 100644
  
    bool CommitBatch() {
      auto status = ptr->Write(leveldb::WriteOptions(), &batch);
+diff --git a/src/rime/dict/prism.cc b/src/rime/dict/prism.cc
+index 17d2e58..217d74d 100644
+--- a/src/rime/dict/prism.cc
++++ b/src/rime/dict/prism.cc
+@@ -324,7 +324,7 @@ void Prism::ExpandSearch(std::string_view key,
+   }
+ }
+ 
+-SpellingAccessor Prism::QuerySpelling(SyllableId spelling_id) {
++SpellingAccessor Prism::QuerySpelling(SyllableId spelling_id) const {
+   return SpellingAccessor(spelling_map_, spelling_id);
+ }
+ 
+diff --git a/src/rime/dict/prism.h b/src/rime/dict/prism.h
+index b0fbfb2..efb59fb 100644
+--- a/src/rime/dict/prism.h
++++ b/src/rime/dict/prism.h
+@@ -84,7 +84,7 @@ class Prism : public MappedFile {
+   RIME_DLL void ExpandSearch(std::string_view key,
+                              vector<Match>* result,
+                              size_t limit);
+-  SpellingAccessor QuerySpelling(SyllableId spelling_id);
++  SpellingAccessor QuerySpelling(SyllableId spelling_id) const;
+ 
+   RIME_DLL size_t array_size() const;
+ 
 diff --git a/src/rime/dict/string_table.cc b/src/rime/dict/string_table.cc
 index e8a03dd..b8ffdd1 100644
 --- a/src/rime/dict/string_table.cc
