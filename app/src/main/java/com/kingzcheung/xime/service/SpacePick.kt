@@ -73,7 +73,7 @@ internal class ShownFrame {
     @Synchronized fun onShown(revision: Long, now: Long, state: CandidateState? = null) {
         if (revision == this.revision) return
         val before = this.state
-        while (past.isNotEmpty() && past.first().goneAt <= now - SEEN_MS) past.removeFirst()
+        while (past.isNotEmpty() && past.first().goneAt <= now - 2 * SEEN_MS) past.removeFirst()
         if (before == null || state == null || !before.sameKeysAs(state)) past.clear()
         else past.addLast(Past(before, at, now))
         if (before == null || state == null || !before.sameKeysAs(state)) replaced = null
@@ -100,11 +100,13 @@ internal class ShownFrame {
         replaced?.takeIf { pressedAt - replacedAt < SEEN_MS && pressedAt - replacedShownAt >= SEEN_MS }
 
     /**
-     * 点候选、按数字选词是照着候选挑的，瞄准的是按下前 [SEEN_MS] 时栏上那一版，不管它一共放了多久；已经换掉了才返回。
+     * 点候选、按数字选词是照着候选挑的，瞄准的是按下前 [SEEN_MS] 时栏上那一版；已经换掉了才返回。
+     * 那一版不必放满 [SEEN_MS]，但一闪而过（不到 [GLIMPSE_MS]）的谁也没看清，不算。
      * 空格不用这个：打完马上按的空格不是照着候选按的，见 [seenBeforeReplaced]。
      */
     @Synchronized fun replacedSinceAimed(pressedAt: Long): CandidateState? =
-        (pressedAt - SEEN_MS).let { looked -> past.lastOrNull { looked >= it.shownAt && looked < it.goneAt }?.state }
+        (pressedAt - SEEN_MS).let { looked -> past.lastOrNull {
+            looked >= it.shownAt && looked < it.goneAt && it.goneAt - it.shownAt >= GLIMPSE_MS }?.state }
 
     /** 同一串编码里刚换掉的那几版，新的在前。 */
     @Synchronized fun recentlyReplaced(): List<CandidateState> = past.map { it.state }.asReversed()
@@ -113,5 +115,9 @@ internal class ShownFrame {
     @Synchronized fun wasSeen(revision: Long, pressedAt: Long): Boolean =
         revision == this.revision && pressedAt - at >= SEEN_MS
 
-    companion object { const val SEEN_MS = 250L }
+    companion object {
+        const val SEEN_MS = 250L
+        /** 放了不到这么久就换掉的，当作一闪而过。连着点词时，选掉前半句以后剩下那段的候选几十毫秒就换。 */
+        const val GLIMPSE_MS = 100L
+    }
 }

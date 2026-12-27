@@ -53,10 +53,24 @@ class CandidateTapAimTest {
         assertWord(0, "乙", aim.earlier(10f, 1600))
         assertNull(aim.earlier(10f, 1650))
         assertWord(0, "丙", aim.current(10f))
+        // 一闪而过的谁也没看清。
+        aim.showing(listOf("闪", "甲"), 1700, row(50, 50))
+        aim.showing(listOf("丙", "甲"), 1760, row(50, 50))
+        assertNull(aim.earlier(10f, 1980))
+        assertWord(0, "丙", aim.earlier(10f, 1940))
         // 收起过候选栏的那一段没有词。
         aim.showing(emptyList(), 2000, row())
         aim.showing(listOf("丁"), 2100, row(50))
         assertNull(aim.earlier(10f, 2310))
+    }
+
+    /** 刚放上来就按下、主线程忙，处理到时已经换掉了：手指底下的是换掉的那一行。 */
+    @Test fun aTouchHandledLateStillPointsAtTheRowUnderTheFinger() {
+        val aim = CandidateTapAim()
+        aim.showing(listOf("甲", "乙"), 1000, row(50, 50))
+        aim.showing(listOf("乙", "甲"), 1200, row(50, 50))
+        assertWord(0, "甲", aim.earlier(10f, 1190))
+        assertNull(aim.earlier(10f, 1200))
     }
 
     @Test fun nothingLaidOutMeansNothingAimedAt() {

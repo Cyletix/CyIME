@@ -2898,9 +2898,9 @@ internal fun FixedCandidateStrip(
     val currentTouch by rememberUpdatedState(callbacks.onCandidateTouch)
     val noteTouch = if (callbacks.onCandidateTouch == null) Modifier else Modifier.pointerInput(tapAim) {
         awaitEachGesture {
-            val x = awaitFirstDown(requireUnconsumed = false,
-                pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial).position.x
-            currentTouch?.invoke(tapAim.current(x), tapAim.earlier(x, android.os.SystemClock.uptimeMillis()))
+            val down = awaitFirstDown(requireUnconsumed = false,
+                pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            currentTouch?.invoke(tapAim.current(down.position.x), tapAim.earlier(down.position.x, down.uptimeMillis))
         }
     }
     // 候选栏里这条铺满栏高（见 candidateGapTaps），候选照旧上下居中。

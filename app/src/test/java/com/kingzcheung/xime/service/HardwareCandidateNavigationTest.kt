@@ -728,4 +728,22 @@ class HardwareCandidateNavigationTest {
         assertEquals(group, paged.windowStart(after))
         assertNull(paged.selectedIndex(shown(paged, after)))
     }
+
+    /** 翻到第二组以后整理刚换了候选就按数字：照看着的那一版的那一组编号，不是第一组。 */
+    @Test fun aDigitCountsFromTheGroupThatWasShown() {
+        val before = composition.copy(candidates = List(20) { "词$it" }, candidateComments = List(20) { "ci" }, preeditText = "ci")
+        val after = before.copy(engineRevision = 5L, candidates = listOf("新词") + before.candidates.dropLast(1))
+        val navigation = HardwareCandidateNavigation()
+        navigation.moveWindow(before, 1)
+        val group = navigation.windowStart(before)
+        assertTrue(group > 0)
+        assertEquals(group, navigation.shownStart(before))
+        navigation.refined(before, after)
+        assertEquals(group, navigation.shownStart(before))
+        assertEquals(navigation.windowStart(after), navigation.shownStart(after))
+        // 没翻过组的照旧从头编。
+        val idle = HardwareCandidateNavigation()
+        idle.refined(before, after)
+        assertEquals(0, idle.shownStart(before))
+    }
 }

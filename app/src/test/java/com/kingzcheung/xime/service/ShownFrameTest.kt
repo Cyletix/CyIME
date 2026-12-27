@@ -87,12 +87,15 @@ class ShownFrameTest {
         assertNull(frame.seenBeforeReplaced(1_350L))
         assertNull(frame.replacedSinceAimed(1_210L))
         assertNull(frame.replacedSinceAimed(1_450L))
-        frame.onShown(9L, 1_260L, after)
+        frame.onShown(9L, 1_310L, after)
         assertEquals(before, frame.replacedSinceAimed(1_350L))
         assertEquals(middle, frame.replacedSinceAimed(1_500L))
-        assertNull(frame.replacedSinceAimed(1_510L))
-        assertEquals(listOf(middle, before), frame.recentlyReplaced())
-        frame.onShown(10L, 1_300L, CandidateState(inputText = "canguanl"))
+        assertNull(frame.replacedSinceAimed(1_560L))
+        // 一闪而过的（选掉前半句以后，剩下那段几十毫秒就换）谁也没看清，但栏上还画着它时要认得出。
+        frame.onShown(11L, 1_350L, before)
+        assertNull(frame.replacedSinceAimed(1_570L))
+        assertEquals(listOf(after, middle, before), frame.recentlyReplaced())
+        frame.onShown(12L, 1_400L, CandidateState(inputText = "canguanl"))
         assertEquals(emptyList<CandidateState>(), frame.recentlyReplaced())
     }
 

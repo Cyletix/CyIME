@@ -190,6 +190,8 @@ internal class HardwareCandidateNavigation {
     private data class BackwardPage(val revision: Long, val input: String)
     @Volatile private var window: Window? = null
     @Volatile private var backwardPage: BackwardPage? = null
+    /** 刚被整理换掉的那几版，换掉时翻到了第几个开头的一组（版本号 to 起点），见 [shownStart]。 */
+    @Volatile private var replacedStarts: List<Pair<Long, Int>> = emptyList()
 
     // 候选行实际完整显示了几个（工具条窄、图标多时放不下 10 个）。翻页按这个数走，
     // 否则 +/- 和上下键一次跳 10 个，被栏边裁掉的那几个永远翻不到（用户 11-13，平板接物理键盘）。
@@ -235,6 +237,7 @@ internal class HardwareCandidateNavigation {
             else followed?.takeIf { it.revision == before.engineRevision }?.index
         val moved = index?.takeIf { it > 0 || held == null }?.let { before.aimedIndexIn(after, it) }
         val group = window?.takeIf { it.revision == before.engineRevision && it.candidates == before.candidates }
+        replacedStarts = (replacedStarts + (before.engineRevision to (group?.start ?: 0))).takeLast(4)
         var start = group?.start?.takeIf { it < after.candidates.size } ?: 0
         val history = if (start > 0) group?.previousStarts.orEmpty() else emptyList()
         // 那个词换到了别的组：翻到它在的那一组，不然看不见高亮在哪。
@@ -247,7 +250,9 @@ internal class HardwareCandidateNavigation {
 
     /** 数字键按下时看着的是 [state] 那一版：那时候栏上从第几个开始编号。只看，不改翻到哪里。 */
     fun shownStart(state: CandidateState): Int =
-        window?.takeIf { it.revision == state.engineRevision && it.candidates == state.candidates }?.start ?: 0
+        window?.takeIf { it.revision == state.engineRevision && it.candidates == state.candidates }?.start
+            // 已经换掉的那一版：现在记着的是换上来那一版的，以前当成没翻过组，选成第一组里的词（2026-12-27）。
+            ?: replacedStarts.lastOrNull { it.first == state.engineRevision }?.second ?: 0
 
     fun windowStart(state: CandidateState): Int {
         window?.let { if (it.revision == state.engineRevision && it.candidates == state.candidates) return it.start }
