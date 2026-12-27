@@ -8,8 +8,8 @@
 //
 // Which words: written by hand, forms of address, answers and interjections that stand alone before a pause, and only
 // those that do not sound (or, on nine and 14 keys, fall) like the beginning of an ordinary sentence. A first, longer list
-// lost more than it won: 那个 (哪个更便宜), 得 切 成 (的附近, 且人均消费, 称), 谢谢 (这些), 没事 (美食), 好 哥 去 走 哎 唉, and 不是, which
-// is on the keys of 你是 on 14 keys. A new one has to be measured the same way, on sentences that begin with its keys and are
+// lost more than it won: 那个 (哪个更便宜), 得 切 成 (的附近, 且人均消费, 称), 谢谢 (这些), 没事 (美食), 不行 (步行), 好嘞 (好累),
+// 宝宝 (抱抱), 好 哥 去 走 哎 唉, and 不是, which is on the keys of 你是 on 14 keys. A new one has to be measured the same way, on sentences that begin with its keys and are
 // not it: DEVELOPMENT.md「一句话开头叫人、应一声」.
 //
 // Header only, no Rime types: tested in test/clause_opener_test.cc.
@@ -62,11 +62,11 @@ inline bool IsClauseOpener(std::string_view word) {
   static constexpr std::string_view kOpeners[] = {
       "妈", "爸", "喂", "哦", "噢", "嗯",
       "爸爸", "妈妈", "爷爷", "奶奶", "姐姐", "叔叔", "阿姨", "外婆", "外公", "大哥", "大姐", "老公", "老婆", "老师", "老板",
-      "师傅", "宝贝", "宝宝", "亲爱的", "儿子", "闺女", "兄弟", "姐妹", "同学", "医生",
+      "师傅", "宝贝", "亲爱的", "儿子", "闺女", "兄弟", "同学", "医生",
       "哎呀", "哎哟", "哇塞", "天哪", "天啊",
       "嗯嗯", "哦哦", "哈哈", "哈哈哈", "哈哈哈哈", "嘿嘿", "嘻嘻", "呜呜", "嗯嗯嗯", "哦哦哦",
-      "好的", "好吧", "好啊", "好呀", "好嘞", "行了", "行吧", "对了", "对啊", "对呀", "是的", "是啊", "是呀", "是吗", "真的吗",
-      "不用", "不行", "当然", "算了", "没错", "对不起", "抱歉", "你好", "你看", "等等", "等下", "知道了", "收到", "走吧", "来吧",
+      "好的", "好吧", "好啊", "好呀", "行了", "行吧", "对了", "对啊", "对呀", "是的", "是啊", "是呀", "是吗", "真的吗",
+      "不用", "当然", "算了", "没错", "对不起", "抱歉", "你好", "你看", "等等", "等下", "知道了", "收到", "来吧",
       "好了", "完了", "不好意思", "没关系", "没问题", "辛苦了", "晚安", "早安", "拜拜", "那行", "早上好",
       "行行行", "好好好", "对对对", "来来来", "别别别", "不不不", "走走走", "是是是", "没没没", "去去去", "停停停", "哎哎哎", "喂喂喂",
       "可以可以",
