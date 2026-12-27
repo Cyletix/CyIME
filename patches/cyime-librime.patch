@@ -1059,7 +1059,7 @@ index daec1b2..da1e3db 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..c98a984 100644
+index 85cac5c..706f88c 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -1347,11 +1347,11 @@ index 85cac5c..c98a984 100644
 +    }
 +  };
 +  // 2026-12-28: a long sentence has more places that could be read otherwise, and more of them read better by chance: a slip
-+  // far from the end pays a little more. Public sentences of 15 to 28 characters (tune half, 679 each, three layouts, every
++  // far from the end pays a little more, where it is looked for on the pause only. Public sentences of 15 to 28 characters (tune half, 679 each, three layouts, every
 +  // key right): first choice lost 9 at 0, 4 at 1.0, 2 at 1.6; of 3 x 679 typed with a sixth to a thirtieth of the keys beside the
 +  // one meant, 1138, 1133 and 1127 came out right, 737 before.
 +  constexpr double kFarSlip = 1.6;
-+  const double farther = far_from_end && !digits ? kFarSlip : 0;
++  const double farther = far_from_end && !digits && ReadsFarBack() ? kFarSlip : 0;
 +  queue.push({0, 0, 0, key[0], 0.0});
 +  if (threshold > 0) {
 +    edits(0, 0, 0, 0.0);
