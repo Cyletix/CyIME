@@ -568,6 +568,24 @@ int HowTyped(const SyllableGraph& graph, const Code& code, size_t at, size_t to)
   for (int how = 1; how <= 3; ++how) if (reads(0, at, how)) return how;
   return 0;
 }
+
+// What leads as the typing stops is one word of four characters or more, all of it typed, that the dictionary has often enough
+// (风靡一时, 乐不可支, 飞扬跋扈): it is not put behind a sentence, nearly always one that ends in the middle of a character (等你
+// 一起回, with the h of hui). The sentence models know what people say, not that a whole saying was typed to its last key: of
+// 3000 sayings on nine keys the pause lost 39 and won none so. Of 148 thousand spoken sentences and what each is at every key
+// on the way, 190 spell such a word without being it (2026-12-28). A rare one is no such sign: 我就一个, 你就一个, 真实执法.
+bool WholeWordLeads(const T9ScriptQuery& q, const Sentence& lead) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  // Host comparisons: CYIME_WHOLE_WORD=0 is as before.
+  static const double least = [] { const char* v = std::getenv("CYIME_WHOLE_WORD"); return v && *v ? std::atof(v) : 800.0; }();
+#else
+  constexpr double least = 800;
+#endif
+  const auto& words = lead.components();
+  return least > 0 && words.size() == 1 && words.front().code.size() >= 4 &&
+         words.front().weight >= std::log(least) - 18.420680743952367 &&  // as DictEntryIterator has it, ln 1e8
+         HowTyped(q.syllables, words.front().code, q.start, q.start + q.input.size()) == 1;
+}
 constexpr size_t kUnlisted = 12, kPieceCharacters = 3;
 
 // T9Unlisted::describe. As ScriptTranslation::Peek, whose syllabifier is declared in Rime's own file alone.
@@ -864,6 +882,7 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   const an<Sentence> lead = sentences->front();
   // What the user chose for these keys stays first.
   if (searched.held || (lead->components().size() == 1 && lead->components().front().commit_count > 0)) return;
+  if (WholeWordLeads(q, *lead)) return;
   const auto put_first = [&] {
     if (!made->first) return;
     auto first = New<Sentence>(*made->first);
@@ -1112,7 +1131,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       size_t winner_j = 0;
       double best_gain = o.t9_sentence_margin_;
       // A first sentence the user's choices at a place put there (pinned) stays; the model orders the others.
-      for (size_t j = 1; !paths.front().pinned && j < indices.size(); ++j) {
+      const bool stays = paths.front().pinned || WholeWordLeads(q, paths.front().sentence);
+      for (size_t j = 1; !stays && j < indices.size(); ++j) {
         if (!std::isfinite(neural[j])) continue;
         const double gain = order[indices[j]].second - order[0].second +
                             o.t9_sentence_weight_ * (neural[j] - neural[0]);
@@ -1123,7 +1143,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         }
       }
       // The best few once more by the second model (T9ChooseWithSecond), from the same gains.
-      if (!paths.front().pinned && indices.size() > 1) {
+      if (!stays && indices.size() > 1) {
         vector<double> gains(indices.size(), std::numeric_limits<double>::quiet_NaN());
         vector<char> learned(indices.size(), 0);
         gains[0] = o.t9_sentence_margin_;
