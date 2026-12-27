@@ -86,6 +86,7 @@ public final class RimeEngine {
     public native void nativeSetIncognito(boolean on);
     public native String nativeOpenccConvert(String configPath, String text);
     public native String nativeT9GetRemainingDigits();
+    public native boolean nativeT9ReplaceEditableSuffix(String input);
     public native int nativeT9GetAndConsumeUndoneRightCommitCount();
     public native String[][] nativeInspectCandidates(int limit);
     public native void nativeDestroy();

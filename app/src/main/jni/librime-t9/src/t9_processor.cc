@@ -227,6 +227,7 @@ ProcessResult T9Processor::HandleDigitKey(char ch) {
     if (input_buffer_.is_empty() && state_machine_.is_idle()) AdoptLetterInput();
     if (state_machine_.is_idle()) {
         state_machine_.EnterInput();
+        code_edited_ = false;
         original_digit_sequence_.clear();
         T9LOG(">> HandleDigitKey: idle→input, original_digit_sequence_ cleared");
     }
@@ -612,16 +613,23 @@ bool T9Processor::ChooseWord(const std::string& candidate_pinyin,
                                 &is_t9_user, &candidate_end);
     CaptureFromReading(candidate_pinyin, candidate_text, &captured);
     if (!learn) captured = {};
-    if (rime_consumed >= 0 && !input_buffer_.selections.empty()) {
+    if (const int keys = rime_consumed >= 0 ? SplitEditedCode(candidate_end) : -1; keys >= 0) {
+        BuildHandlerContext(ctx);
+        ctx.by_keys = true;
+        rime_consumed = keys;
+    } else if (rime_consumed >= 0 && !input_buffer_.selections.empty()) {
         // 候选真正盖到第几个键，按 RIME input 数（选中段是字母，后面是数字）。双拼九键的选中段是双拼键位（一个字母一个键），
         // 只选了前半段的候选（选 gua、hao 后选「挂」）不能算成全消费。
         // 全拼九键（2026-12-27）：盖住了全部选中段、后面还有数字时也照它算。按读音和数字对齐只能猜：选 can 后选「参观商」
         //（guan shang 打了 482674）多留一个 4，选「长安」（can 读成 c han）多吃两个键，选 wo、dou 后选「我的偶像」把后面的键全丢了。
-        // 只盖到选中段里面的、对不上的，照旧。
-        const int keys = T9RightCommitHandler::ConsumedKeys(
-            input_buffer_, engine_->context()->input(), candidate_end);
+        // 正好停在前面某个点过的读音末尾的也一样：点 que、shi、hen 后选「去恶 qu e」，按音节数算会把 shi 一起吃掉。
+        // 停在一个读音中间的（T9Filter 平常不列）、对不上的，照旧。
+        const std::string& rime_input = engine_->context()->input();
+        const int keys = T9RightCommitHandler::ConsumedKeys(input_buffer_, rime_input, candidate_end);
         ctx.by_keys = double_pinyin_ ? keys >= 0
-            : keys >= input_buffer_.consumed_count && !input_buffer_.unassigned().empty();
+            // 编码改过的段是整串数字，按读音对不上：切开又撤回来以后（[426583][336748]）选整句，后面那段会留着。
+            : keys >= input_buffer_.consumed_count ? code_edited_ || !input_buffer_.unassigned().empty()
+            : keys > 0 && !T9RightCommitHandler::SelectionCutBy(input_buffer_, rime_input, candidate_end);
         if (ctx.by_keys) {
             rime_consumed = keys;
         } else {
@@ -913,6 +921,7 @@ void T9Processor::AdoptLetterInput() {
         if (!(c >= 'a' && c <= 'z') && !is_delimiter(c)) return;
     }
     state_machine_.EnterInput();
+    code_edited_ = false;
     original_digit_sequence_.clear();
     for (char c : input) {
         const int pos = static_cast<int>(input_buffer_.digit_sequence.size());
@@ -1019,6 +1028,37 @@ bool T9Processor::UndoLetterCommit() {
     pending_action_ = RimePendingAction::kSetInput;
     T9LOG(">> UndoLetterCommit: restore '%s'", pending_input_.c_str());
     return true;
+}
+
+// 编码在中间改过以后，整串数字（426583336748）或字母（ganjue）存成一段。选了只盖住前一截的候选（感觉），把这一段从候选停的地方
+// 切开，后面的键才留得下：以前当成整段都选完了，后面打好的全没了（2026-12-27）。返回选到第几个键；不用切、切不了是 -1。
+int T9Processor::SplitEditedCode(size_t rime_end) {
+    if (!code_edited_ || input_buffer_.selections.empty()) return -1;
+    std::string input = engine_->context()->input();
+    size_t cut_end = 0;
+    const auto* cut = T9RightCommitHandler::SelectionCutBy(input_buffer_, input, rime_end, &cut_end);
+    if (!cut || cut->digit_length != static_cast<int>(cut->pinyin.size())) return -1;
+    std::string code;
+    for (const auto& one : input_buffer_.selections) {
+        if (!code.empty()) code += '\'';
+        code += one.pinyin;
+        if (&one == cut) code.insert(code.size() - (cut_end - rime_end), 1, '\'');
+    }
+    if (const auto rest = input_buffer_.unassigned(); !rest.empty()) code += '\'' + rest;
+    if (!undo_model_.ReplaceEditableSuffix(code)) return -1;
+    input_buffer_ = undo_model_.ToBuffer();
+    DeriveStateMachineFromUndoModel();
+    return T9RightCommitHandler::ConsumedKeys(input_buffer_, input.insert(rime_end, 1, '\''), rime_end);
+}
+
+bool T9Processor::EndsInsideChosenReading(size_t rime_end) const {
+    // 编码改过以后，整串数字（94338462）或字母（woxihuan）也存成一段，见 ReplaceEditableSuffix，那不是点出来的读音。
+    if (code_edited_ || input_buffer_.selections.empty()) return false;
+    const Context* context = engine_->context();
+    size_t reading_end = 0;
+    // 光标停在这个读音里面：只看光标前的编码，照列。
+    return T9RightCommitHandler::SelectionCutBy(input_buffer_, context->input(), rime_end, &reading_end) &&
+        context->caret_pos() >= reading_end;
 }
 
 bool T9Processor::MatchesLetterConstraints(size_t rime_start, size_t rime_end, const std::string& comment) const {
@@ -1632,6 +1672,7 @@ void T9Processor::EnterIdle() {
     // 必须在 state_machine_ 之前清空 input_buffer_，否则 state sync 后
     // stale buffer 会导致后续 backspace 等操作在残留数据上处理。
     input_buffer_ = T9Buffer();
+    code_edited_ = false;
     letter_constraints_.clear();
     letter_commits_.clear();
     T9LOG(">> EnterIdle: clearing original_digit_sequence_='%s', last_commit='%s'",
@@ -1781,6 +1822,7 @@ bool T9Processor::ReplaceEditableSuffix(const std::string& pinyin) {
     const int edited = static_cast<int>(std::count_if(pinyin.begin(), pinyin.end(), [](char c) { return c != '\''; }));
     MoveLetterConstraints(keys_before - static_cast<int>(input_buffer_.digit_sequence.size()),
                           static_cast<int>(undo_model_.ToBuffer().digit_sequence.size()) - edited);
+    code_edited_ = true;
     input_buffer_ = undo_model_.ToBuffer();
     original_digit_sequence_ = input_buffer_.digit_sequence;
     last_commit_digit_sequence_.clear();
@@ -1800,7 +1842,7 @@ T9Processor::ClearUndoState T9Processor::CaptureState() const {
     return ClearUndoState{input_buffer_, letter_constraints_, letter_commits_, state_machine_,
         undo_model_, left_column_locked_, separator_consumed_digits_, last_choice_consumed_digits_,
         last_rime_input_, undone_right_commit_count_, original_digit_sequence_, last_commit_digit_sequence_,
-        digit_recall_key_valid_, pending_fullcommit_capture_};
+        digit_recall_key_valid_, pending_fullcommit_capture_, code_edited_};
 }
 
 void T9Processor::RestoreState(ClearUndoState&& state) {
@@ -1818,6 +1860,7 @@ void T9Processor::RestoreState(ClearUndoState&& state) {
     last_commit_digit_sequence_ = std::move(state.last_commit_digits);
     digit_recall_key_valid_ = state.recall_valid;
     pending_fullcommit_capture_ = std::move(state.pending_capture);
+    code_edited_ = state.code_edited;
     pending_action_ = RimePendingAction::kNone;
     pending_input_.clear();
 }

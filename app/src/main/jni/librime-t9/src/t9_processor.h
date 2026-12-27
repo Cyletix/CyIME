@@ -87,6 +87,8 @@ public:
     bool HasLetterConstraints() const { return !letter_constraints_.empty(); }
     // candidate 占 RIME input 的 [rime_start, rime_end)、拼音注释为 comment 时，是否满足全部字母约束。
     bool MatchesLetterConstraints(size_t rime_start, size_t rime_end, const std::string& comment) const;
+    // 候选停在左栏点过的某个读音中间（T9Filter 不列）。
+    bool EndsInsideChosenReading(size_t rime_end) const;
 
     // ── Phrase 码缓存（t9_filter 预存，右选调频捕获兜底）──
     // t9_filter 位于 filters 最前，此时候选尚为带调 Phrase；后续 lua filter 链
@@ -278,6 +280,7 @@ private:
     T9RightCommitHandler right_commit_handler_;          // §6.2 三层消费算法
 
     bool left_column_locked_ = false;                    // 分词键锁定标记
+    bool code_edited_ = false;                           // 这次编码在编辑条、编码中间改过：选中段可能是整串数字或字母，不是点出来的读音
     std::optional<std::string> separator_consumed_digits_;   // 分词键确认的数字段
     std::optional<std::string> last_choice_consumed_digits_; // 上次左选消费的数字段
     std::string last_rime_input_;                        // 发送去重缓存
@@ -321,6 +324,7 @@ private:
         std::string last_commit_digits;
         bool recall_valid;
         std::optional<std::vector<T9CommitCapture>> pending_capture;
+        bool code_edited;
     };
     std::optional<ClearUndoState> clear_undo_;
     std::optional<ClearUndoState> speculation_undo_;     // 按下先算前的状态（见 SaveSpeculation）
@@ -351,6 +355,7 @@ private:
     // to decode, so it is not read again until the commit is learned or dropped.
     std::string commit_before_;
     void LearnContextOfCommit(const std::vector<T9CommitCapture>& capture);
+    int SplitEditedCode(size_t rime_end);
     void MarkChangedFromOffered(T9CommitCapture* captured) const;
     // 音节→SyllableId 映射（惰性构建，与 UserDictionary::Lookup 的 RecruitEntry
     // 构造方式一致：GetSyllabary 返回顺序即 id）。用于把拼音音节转为原生 Code。

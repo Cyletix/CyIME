@@ -108,6 +108,9 @@ private:
     bool longest_shown_ = false;
     std::vector<an<Candidate>> fallback_;
     std::deque<an<Candidate>> pending_;
+    // 停在左栏点过的读音中间的候选不列；一个别的都没有时才给出这几个。
+    std::vector<an<Candidate>> cut_;
+    bool any_shown_ = false;
 };
 
 class T9Filter : public Filter {

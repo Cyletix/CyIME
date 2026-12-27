@@ -4,6 +4,8 @@
 本来对的长句点一下就变错（请告诉我这个景点的评分 → 这个经典的……）。
   M  打完、点前 N 个字的读音、停一下，排第一
   剩  点前 0～2 个字的读音，再点一个只盖住一部分的候选，剩下的键一个不多一个不少（2026-12-27，RailPickProbe.java）
+  读  点前 1～3 个字的读音，前 30 个候选没有停在点过的读音中间的，点停在前面某个读音末尾的，后面点过的读音都还在（2026-12-27，RailMatchProbe.java）
+  改  光标移回编码中间改过一个键，再点前一截的候选，后面的键都在，退格一次撤得回来（同一个程序）
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/rail_check.py 工作目录
@@ -41,6 +43,10 @@ CASES = [
 # 剩下的键（中间有一个字只打声母）：以前选「参观商」「推荐中」多留一个 4，「长安」多吃两个键，「我的偶像」把后面的键全丢了。
 LEFT = ["can guan ping fen k yi da dao", "tui jian yi jia ren j xiao fei shi", "di yi y you dao de", "wo dou y xiu mei shui le",
         "can guan y shi liang ge", "ta dao ni men j wen shen me zui", "jia ge y xie gui"]
+
+# 读音对得上：以前点了 gan、jue 还列「柑橘 gan ju」，点 que、shi、hen 后选「去恶 qu e」把 shi 也吃掉。
+MATCH = ["gan jue fen shu you dian di", "que shi hen duo", "ting shuo guo de", "bu yuan de di fang", "liao jie ta de fen si",
+         "wo song ni hui jia"]
 
 
 def main() -> int:
@@ -93,6 +99,21 @@ def main() -> int:
             raise SystemExit("剩下的键那几条没跑完")
         print(*[row for row in rows if row.startswith("BAD ")][:10], f"剩下的键：{int(total[1]) - int(total[3])} / {total[1]} 条对", sep="\n")
         left_wrong = int(total[3])
+        subprocess.run([str(work / "hostcache/dependencies/javac"), "-cp", str(classes), "-d", str(classes), str(lab / "host_replay/RailMatchProbe.java")],
+                       check=True, stderr=subprocess.DEVNULL)
+        shutil.rmtree(user)
+        shutil.copytree(work / "tpl", user, symlinks=True)
+        (run / "match.tsv").write_text("".join(f"{digits(line.replace(' ', ''))}\t{line.replace(' ', chr(39))}\n" for line in MATCH), encoding="utf-8")
+        result = subprocess.run(["java", "-Dfile.encoding=UTF-8", "-cp", str(classes), "RailMatchProbe", libraries["engine"], str(user),
+                                 str(run / "match.tsv")], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        rows = result.stdout.decode("utf-8", "replace").splitlines()
+        total = next((row.split() for row in rows if row.startswith("TOTAL ")), None)
+        if not total or int(total[2]) < 200:
+            raise SystemExit("读音对得上那几条没跑完")
+        print(*[row for row in rows if row.startswith(("INSIDE ", "LEFT "))][:10],
+              f"候选停在读音中间：{total[4]} / {total[2]}；点前面的读音，剩下的不对：{total[10]} / {total[8]}", sep="\n")
+        print(*[row for row in rows if row.startswith(("SHORT ", "EDITED "))], f"编码中间改过再选前一截，后面的键不对：{total[16]} / {total[14]}", sep="\n")
+        left_wrong += int(total[4]) + int(total[10]) + int(total[12]) + int(total[16])
     print(f"{len(CASES) - bad} / {len(CASES)} 条对")
     bad += left_wrong
     return 1 if bad else 0
