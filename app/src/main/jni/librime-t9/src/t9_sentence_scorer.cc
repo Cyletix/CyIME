@@ -1018,6 +1018,8 @@ unsigned T9KeysQueued() {
   return keys_waiting.load(std::memory_order_relaxed) + commits_waiting.load(std::memory_order_relaxed);
 }
 
+unsigned T9LettersQueued() { return keys_waiting.load(std::memory_order_relaxed); }
+
 bool T9ScoreContinuations(const std::string& left_context, const std::vector<std::string>& texts, unsigned keys,
                           double limit_ms, std::vector<double>* scores) {
   if (texts.empty() || !scores) return false;
@@ -1395,7 +1397,7 @@ void T9SetChoosingWords(bool active) {
 }
 
 bool T9SentenceModelLoaded(const std::string& model) {
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(CYIME_SECOND_IN_BACKGROUND)  // the latter for the memory and thread checkers
   if (!T9UsesKvScorer(model)) return false;
   try {
     const auto resolved = ModelPathCache().Resolve(model);

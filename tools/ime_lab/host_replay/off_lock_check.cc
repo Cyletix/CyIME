@@ -142,6 +142,11 @@ int main(int argc, char** argv) {
   std::mutex engine;
   std::atomic<bool> stop{false};
   std::atomic<long> keys{0}, pauses{0}, picks{0}, settings{0}, edits{0}, memory{0}, reopened{0}, asked{0}, answered{0};
+  // Pauses in letters that put other candidates in the list, for each scheme: with none, the sentences were never weighed and
+  // the thread checker has seen nothing of that path. Until 2026-12-27 there were none: a key "waited" every 30 ms, and here
+  // such a pause takes a second, so each was given up before the sentence model was asked.
+  std::atomic<long> weighed[3] = {};
+  std::atomic<bool> nobody_types{false};
   using Random = std::mt19937;
   const auto pick = [](Random& r, int n) { return static_cast<int>(r() % n); };
   const auto nap = [&](Random& r, int most) { std::this_thread::sleep_for(std::chrono::microseconds(1 + pick(r, most))); };
@@ -153,6 +158,10 @@ int main(int argc, char** argv) {
   std::thread typing([&] {
     Random r(seed);
     const std::string letters = "aaaeeeiiiinnnoouughhsszzdjxylmwbctqrkfpv";
+    const char* const sentences[] = {"womenxiawuqucanguanchifan", "zhejiadiandedizhishiduoshao", "qingbajiudiandemingzigaosuwo",
+                                     "tashuotamingtianbulaile", "zhoubianyoushenmehaochide", "nikeyibangwodingyijianfangjianma"};
+    // The merged keys of the 14-key layout, as the app sends them: Q for q and w, and so on; l and m have one of their own.
+    const std::string plain = "qwertyuiopasdfghjklzxcvbnm", merged = "QQEETTUUOOAADDGGJJlZZCCBBm";
     for (int turn = 1; !stop; ++turn) {
       if (turn % reopen == 0) {  // restoring a backup closes the engine and opens it again
         std::lock_guard<std::mutex> lock(engine);
@@ -162,13 +171,31 @@ int main(int argc, char** argv) {
         if (!E(nativeCreateSession)) { std::fprintf(stderr, "no session after opening again\n"); std::_Exit(3); }
         ++reopened;
       }
-      const char* schema = schemas[pick(r, 3)];
+      const int at = pick(r, 3);
+      const char* schema = schemas[at];
       const bool nine = !std::strncmp(schema, "t9", 2);
+      std::string sentence;
       { std::lock_guard<std::mutex> lock(engine); Fresh(); E(nativeSwitchSchema, S(schema)); clear(nine); }
       for (int i = 0; i < (reopen < 3 ? 5 : 40) && !stop; ++i) {
         std::lock_guard<std::mutex> lock(engine);
         Fresh();
-        if (i % 14 == 0) { clear(nine); E(nativeSetT9LeftContext, S(before[pick(r, 9)])); E(nativeSetTextAfter, S(before[pick(r, 9)])); E(nativeSetTextRemoved, S(before[pick(r, 9)])); if (pick(r, 6) == 0) E(nativeSetIncognito, pick(r, 2)); }
+        if (i % 14 == 0) { clear(nine); E(nativeSetT9LeftContext, S(before[pick(r, 9)])); E(nativeSetTextAfter, S(before[pick(r, 9)])); E(nativeSetTextRemoved, S(before[pick(r, 9)])); if (pick(r, 6) == 0) E(nativeSetIncognito, pick(r, 2)); if (!nine && pick(r, 2)) sentence = sentences[pick(r, 6)]; }
+        // A sentence spelt out, looked at where it ends or a few keys before.
+        if (!nine && !sentence.empty()) {
+          sentence.resize(sentence.size() - pick(r, 4));
+          for (const char c : sentence) E(nativeProcessKey, at == 2 ? merged[plain.find(c)] : c, 0);
+          keys += static_cast<long>(sentence.size());
+          sentence.clear();
+          nobody_types = pick(r, 4) != 0;
+          if (E(nativeRefineOmission)) ++weighed[at];
+          nobody_types = false;
+          E(nativeInspectCandidates, 20);
+          ++pauses;
+          if (pick(r, 2)) { E(nativeSelectCandidateByGlobalIndex, pick(r, 3)); if (E(nativeRefineOmission)) ++weighed[at]; ++picks; }
+          clear(false);
+          i += 13;
+          continue;
+        }
         // One letter in twelve with Shift: the lists of English words are read on a thread of their own after the first.
         const char letter = letters[pick(r, letters.size())];
         E(nativeProcessKey, nine ? '2' + pick(r, 8) : pick(r, 12) ? letter : letter - 'a' + 'A', 0);
@@ -216,7 +243,7 @@ int main(int argc, char** argv) {
     Random r(seed + 2);
     while (!stop) {
       Fresh();
-      E(nativeKeyWaiting, pick(r, 5) == 0);
+      if (!nobody_types) E(nativeKeyWaiting, pick(r, 5) == 0);
       if (pick(r, 6) == 0) E(nativeListWaiting);
       E(nativeNoteTypedText, S(before[pick(r, 9)]));
       if (pick(r, 10) == 0) E(nativeNoteOtherField, pick(r, 2));
@@ -258,7 +285,6 @@ int main(int argc, char** argv) {
   int wrong = 0;
   {
     Fresh();
-    // Nine keys: the letter schemes of this program do not come to the sentence model (2026-12-26, seen by tracing; why is open).
     E(nativeSwitchSchema, S("t9_pinyin"));
     const auto after = [&](const char* left, const char* texts, jint keys_then) {
       auto* row = Of(E(nativeScoreContinuations, S(left), S(texts), keys_then, 0));
@@ -283,6 +309,8 @@ int main(int argc, char** argv) {
     if (hotel.size() == 3 && book.size() == 3) std::printf("联想：酒店的 地址 %.2f 时候 %.2f，书的 地址 %.2f 作者 %.2f\n", hotel[0], hotel[1], book[0], book[1]);
   }
   E(nativeDestroy);
+  std::printf("停一下换了候选的句子：26 键 %ld，14 键 %ld\n", weighed[1].load(), weighed[2].load());
+  if (reopen >= 3 && (!weighed[1] || !weighed[2])) { std::printf("字母键盘停一下一次都没整理出东西\n"); wrong = 5; }
   std::printf("按键 %ld，整理 %ld，选词 %ld，关开引擎 %ld；不拿锁的：设置 %ld，输入框 %ld，内存 %ld，联想 %ld（答上 %ld）\n", keys.load(), pauses.load(), picks.load(),
               reopened.load(), settings.load(), edits.load(), memory.load(), asked.load(), answered.load());
   return wrong;

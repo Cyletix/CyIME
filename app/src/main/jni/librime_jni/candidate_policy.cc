@@ -3,6 +3,7 @@
 #include "basic_particle_choices.h"
 #include "mixed_input.h"
 #include "fuzzy_rank.h"
+#include "homophone_slips.h"
 #include "mixed_word_rank.h"
 #include <algorithm>
 #include <cctype>
@@ -245,9 +246,15 @@ bool WholeAndSpelt(const an<Candidate>& candidate, size_t end) {
 // `phrase` with its first 他, 她 or 它 written as `pronoun`: the same keys and the same syllable, so the only thing that tells
 // them apart is who is meant. The dictionaries and the sentences the engine makes often have only one of the three (他家的
 // but no 它家的), and then the other could not be typed in one go. What was learned of the word is not said of the new one.
+an<Phrase> Rewritten(const an<Phrase>& phrase, size_t at, const string& pronoun);
 an<Phrase> WithPronoun(const an<Phrase>& phrase, const string& pronoun) {
   const size_t at = phrase ? cyime::PronounAt(phrase->text(), true) : string::npos;
   if (at == string::npos || pronoun.empty() || !phrase->text().compare(at, pronoun.size(), pronoun)) return nullptr;
+  return Rewritten(phrase, at, pronoun);
+}
+
+// `phrase` with what stands at `at` written as `pronoun`, of the same length and read the same.
+an<Phrase> Rewritten(const an<Phrase>& phrase, size_t at, const string& pronoun) {
   const auto write = [&pronoun](DictEntry* word, size_t from) {
     word->text.replace(from, pronoun.size(), pronoun);
     word->weight -= word->evidence_bonus;
@@ -1303,7 +1310,10 @@ class PolicyTranslation : public Translation {
     const auto same = [&](const an<Candidate>& c) { return c->text() == seen->text(); };
     if (std::any_of(head_.begin(), head_.end(), same)) return;
     size_t place = 1;
-    while (place < SeenPlace() && place < head_.size() && head_[place]->end() == end_) ++place;
+    // One that reads the front of the keys only (双拼 with two keys further on that spell nothing: 受虐否呢先拷 for uzntfznexmkcon,
+    // 2026-12-28) stands behind those that read more.
+    while (place < head_.size() && (head_[place]->end() > seen->end() ||
+                                    (place < SeenPlace() && head_[place]->end() == seen->end()))) ++place;
     head_.insert(head_.begin() + place, seen);
     seen_.insert(seen->text());
   }
@@ -2434,6 +2444,87 @@ class CandidatePolicy : public Filter {
     ahead += weight * (scores[1] - scores[0]);
     return ahead + pull > 0 ? text : string();
   }
+  static bool PutsHomophonesRight() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_HOMOPHONES=0 leaves them, as before 2026-12-27.
+    static const bool on = [] { const char* v = std::getenv("CYIME_HOMOPHONES"); return !v || *v != '0'; }();
+    return on;
+#else
+    return true;
+#endif
+  }
+  // The first sentence has a character another one is often written for (homophone_slips.h): the same with that one, when the
+  // models, set right by what they are off, find it likelier. Null: it stays. `shown`: as the user sees it; where that is
+  // another character already (登陸), nothing is asked.
+  an<Phrase> HomophoneToLead(const an<Sentence>& first, const string& shown, const string& before) {
+    const string& was = first->text();
+    const size_t length = HanCharacters(was).size();
+    if (length < 3 || length > T9MostCharacters() || shown.size() != was.size() || !edit_model_ || word_model_.empty() ||
+        !PutsHomophonesRight()) return nullptr;
+    const auto slips = cyime::homophone::Find(was);
+    if (slips.empty() || !T9SentenceModelLoaded(word_model_)) return nullptr;
+    if (!spelling_) {
+      auto* component = Dictionary::Require("dictionary");
+      spelling_.reset(component ? component->Create(Ticket(engine_, "translator")) : nullptr);
+      if (spelling_) spelling_->Load();
+    }
+    vector<string> syllables;
+    if (!spelling_ || !spelling_->Decode(first->code(), &syllables) || syllables.size() != length) return nullptr;
+    constexpr size_t kMost = 8;  // sentences read once more
+    vector<string> texts{was};
+    vector<cyime::homophone::Slip> asked;
+    for (const auto& slip : slips) {
+      const size_t end = slip.at + string(slip.pair->from).size();
+      if (asked.size() == kMost || shown.compare(slip.at, end - slip.at, was, slip.at, end - slip.at) != 0 ||
+          syllables[HanCharacters(was.substr(0, end)).size() - 1] != slip.pair->reading) continue;
+      // All of it in one word, and at the end of it: the inside of a word (静静的顿河) is as the dictionary has it. Nor a word
+      // of several characters that the user has chosen himself.
+      bool whole = false, after_long = false;
+      size_t from = 0;
+      for (const auto& word : first->components()) {
+        const size_t to = from + word.text.size();
+        if (to == slip.at) after_long = word.code.size() >= 4;
+        if (slip.at >= from && end <= to)
+          whole = word.text.size() == end - slip.at ||
+                  (word.choices <= 0 && (string(slip.pair->from) != "的" || end == to));
+        from = to;
+      }
+      string text = cyime::homophone::Written(was, slip);
+      if (!whole || (slip.after_long && !after_long) || hidden.count(text)) continue;
+      texts.push_back(std::move(text));
+      asked.push_back(slip);
+    }
+    if (asked.empty()) return nullptr;
+    vector<double> scores;
+    const bool numeric = NineKeys(engine_->context()->input());
+    const string read = numeric && cyime::GoesOnAfterHan(before) ? cyime::HanRightBefore(before) : before;
+    if (!T9ScoreSentencesSync(word_model_, read, texts, &scores, 1) || !std::isfinite(scores[0])) return nullptr;
+    const auto value = [&](const string& words) {
+      vector<int32_t> parts;
+      edit_model_->Decompose(words, &parts);
+      return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, true, parts, nullptr, nullptr);
+    };
+    const double own = value(was);
+    // The best at each place; the places do not know of each other.
+    std::map<size_t, std::pair<double, size_t>> best;
+    for (size_t i = 0; i < asked.size(); ++i) {
+      if (!std::isfinite(scores[i + 1])) continue;
+      const double words = value(texts[i + 1]) - own, characters = scores[i + 1] - scores[0];
+      const double ahead = cyime::homophone::Ahead(asked[i], words, characters);
+#if defined(CYIME_T9_WORK_COUNTERS)
+      // Host only: CYIME_HOMOPHONE_DUMP=FILE writes what each was worth, to choose the pulls by.
+      static std::FILE* const dump = [] { const char* v = std::getenv("CYIME_HOMOPHONE_DUMP"); return v && *v ? std::fopen(v, "w") : nullptr; }();
+      if (dump) std::fprintf(dump, "%s\t%s\t%s\t%s\t%.3f\t%.3f\n", was.c_str(), texts[i + 1].c_str(), asked[i].pair->from,
+                             asked[i].pair->to, words, characters), std::fflush(dump);
+#endif
+      auto& place = best[asked[i].at];
+      if (ahead > place.first) place = {ahead, i};
+    }
+    an<Phrase> made;
+    for (const auto& [at, place] : best)
+      if (place.first > 0) made = Rewritten(made ? made : an<Phrase>(first), at, asked[place.second].pair->to);
+    return made && !hidden.count(made->text()) ? made : nullptr;
+  }
   // One word at a time (没有 | 一遍, 昨晚 | 刷): the sentence model weighs whole sentences, and a word on its own came
   // first by how common it is, helped only by the two words before (t9/context_weight). After a pause the words that
   // read all the keys are weighed by the same small language model, which reads up to 16 characters of what is
@@ -2919,7 +3010,7 @@ class CandidatePolicy : public Filter {
     const auto first = Candidate::GetGenuineCandidate(shown);
     // Chinese with letters in it as well (我们的KPI还没完成, 词儿KPI澳门 for cirkpiam, 告诉LI萨): until 2026-12-27 only Chinese
     // alone was kept, and such a first one was gone after the pause, on no page (RandomTypingProbe, 26 keys).
-    if ((!As<Phrase>(first) && first->type() != "cyime_mixed") || first->end() != input.size() ||
+    if ((!As<Phrase>(first) && first->type() != "cyime_mixed") || (first->end() != input.size() && !As<Sentence>(first)) ||
         (SeenWithLetters() ? !AnyHanCharacter(first->text()) : HanCharacters(first->text()).empty())) return;
     seen_ = Seen{input, TextAround(context), first};
   }
@@ -2995,6 +3086,7 @@ class CandidatePolicy : public Filter {
     return omission_.get();
   }
   the<Translator> omission_;
+  the<Dictionary> spelling_;  // HomophoneToLead
   the<EditLookup> edits_;
   string edit_id_, omission_id_;
   std::shared_ptr<const T9NgramModel> edit_model_;
@@ -3291,6 +3383,41 @@ bool RefinePronoun(rime::Context* context) {
   if (!menu->Prepare(2)) return false;
   segment.menu = menu;
   registered->second->SetChosen(text);
+  return true;
+}
+
+// The last step of the pause, over the menu as it stands (RefinePronoun): the first sentence with a character put right. Not
+// kept for a menu made again for the same keys (a candidate pinned or forgotten): the next pause does it again.
+bool RefineHomophone(rime::Context* context) {
+  const auto registered = spelling_policies.find(context);
+  if (!context || registered == spelling_policies.end() || !registered->second->ChoosesWords() ||
+      context->caret_pos() != context->input().size() || RestStart(context->composition()) == kNoRest ||
+      context->composition().back().selected_index != 0 || !context->get_property("cyime_aux").empty() ||
+      !context->get_property("cyime_aux_auto").empty()) return false;
+  auto& segment = context->composition().back();
+  const auto shown = segment.menu && segment.menu->Prepare(2) ? segment.menu->GetCandidateAt(0) : nullptr;
+  // Sentences the engine made: what a dictionary has, and what the user picked whole, is meant so.
+  const auto first = shown ? As<Sentence>(Candidate::GetGenuineCandidate(shown)) : nullptr;
+  if (!first || shown->type() == "cyime_omission" || shown->type() == "cyime_spelling_edit" || first->type() == "user_phrase" ||
+      first->components().size() < 2 || first->start() != segment.start || first->end() != context->input().size() ||
+      !first->is_exact_match() || Corrected(first)) return false;
+  const auto made = registered->second->HomophoneToLead(first, shown->text(), TextBefore(context));
+  if (!made) return false;
+  an<Candidate> leads = made;
+  if (shown != first) {  // written otherwise than the dictionary has it: the same characters around the others
+    const string was = first->text(), is = made->text();
+    string as_shown = shown->text();
+    for (size_t i = 0; i < was.size(); ++i)
+      if (was[i] != is[i]) as_shown[i] = is[i];
+    leads = New<AsShown>(made, shown, as_shown);
+  }
+  const string code = pins::ActiveCode(context);
+  if ((!pins::Pinned(code).empty() && pins::PinnedPlace(code, leads->text()) != 0) || pins::Blocked(context, leads->text()) ||
+      pins::Blocked(context, made->text())) return false;
+  auto menu = New<Menu>();
+  menu->AddTranslation(New<OneBefore>(leads, segment.menu));
+  if (!menu->Prepare(2)) return false;
+  segment.menu = menu;
   return true;
 }
 
