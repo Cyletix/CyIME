@@ -13,6 +13,9 @@
 //   只能连着用。打反可以单独定代价（translator/cyime_pause_swap_cost）。
 // - 双拼（12-28，translator/cyime_touch_on_pause_only）：「双拼邻键纠错」关着（默认，键位表前面带 "~;"）时，打字途中读得通的
 //   键照读；停一下、八个键以上，读得通的键也找旁边的键。以前停一下也不找，按偏、多一个键多半救不回来。
+// - 长句（12-28）：离末尾超过 32 个键的地方，打字途中不找旁边的键，停一下、有落点时找。
+// - 开头的「啊」（12-28）：第一个键自己就是一个字时，当成多按的一个键要贵一截；后面的不贵。
+// - 错开一个键以后整段也读得通的（12-28）：漏键、多键那张图不能整张剪空。
 #include <rime_api.h>
 #include <rime/context.h>
 #include <rime/engine.h>
@@ -79,7 +82,7 @@ int main(int argc, char** argv) {
   if (argc != 2 || !std::filesystem::create_directory(argv[1])) return 1;
   const auto root = std::filesystem::absolute(argv[1]);
   std::filesystem::create_directory(root / "user");
-  std::ofstream(root / "default.yaml") << "config_version: '1'\nschema_list:\n  - schema: touch\n  - schema: nine\n  - schema: rests\n";
+  std::ofstream(root / "default.yaml") << "config_version: '1'\nschema_list:\n  - schema: touch\n  - schema: nine\n  - schema: rests\n  - schema: alone\n  - schema: pairs\n";
   std::ofstream(root / "touch.schema.yaml") << R"(schema: {schema_id: touch, name: touch, version: '1'}
 engine:
   processors: [speller, selector, express_editor]
@@ -134,6 +137,40 @@ translator:
   cyime_touch_border_on_pause: 4.5
   cyime_pause_edit_cost: 4.6
 )";
+  std::ofstream(root / "alone.schema.yaml") << R"(schema: {schema_id: alone, name: alone, version: '1'}
+engine:
+  processors: [speller, selector, express_editor]
+  segmentors: [abc_segmentor, fallback_segmentor]
+  translators: [script_translator]
+speller: {alphabet: abcdefghijklmnopqrstuvwxyz}
+translator:
+  dictionary: alone
+  enable_user_dict: false
+  enable_correction: true
+  cyime_neighbor_correction: true
+  cyime_pause_edit_cost: 4.6
+)";
+  std::ofstream(root / "alone.dict.yaml") << "---\nname: alone\nversion: '1'\nsort: by_weight\nuse_preset_vocabulary: false\n...\n\n"
+                                             "啊\ta\t1000\n很\then\t1000\n";
+  std::ofstream(root / "pairs.schema.yaml") << R"(schema: {schema_id: pairs, name: pairs, version: '1'}
+engine:
+  processors: [speller, selector, express_editor]
+  segmentors: [abc_segmentor, fallback_segmentor]
+  translators: [script_translator]
+speller:
+  alphabet: abcdefghijklmnopqrstuvwxyz
+  algebra:
+    - abbrev/^(.).+$/$1/
+translator:
+  dictionary: pairs
+  enable_user_dict: false
+  enable_correction: true
+  cyime_neighbor_correction: true
+  cyime_touch_on_pause_only: true
+  cyime_pause_edit_cost: 4.6
+)";
+  std::ofstream(root / "pairs.dict.yaml") << "---\nname: pairs\nversion: '1'\nsort: by_weight\nuse_preset_vocabulary: false\n...\n\n"
+                                             "一\tab\t1000\n二\tba\t1000\n";
   std::ofstream(root / "letters.dict.yaml") << R"(---
 name: letters
 version: '1'
@@ -253,6 +290,45 @@ use_preset_vocabulary: false
     Expect("关着，选了第一个字、剩下不到八个键", first(off, "hanhanhan", 3), "han");
     Expect("关着，选了第一个字、剩下够八个键", first(off, "hanhanhanhan", 3), "han hen纠");
     Expect("没有键位表（实体键盘、邻键纠错关着）", first("", "hanhanhan"), "han");
+    std::string far;
+    for (int i = 0; i < 12; ++i) far += "han";
+    Expect("长句前半截，停一下，没有落点", first(on, far), "han");
+    std::string touch;
+    for (const char key : far) touch += (touch.empty() ? "" : ";") + std::string(1, key) + (key == 'a' ? "e12" : "");
+    engine->context()->set_property("cyime_touch", touch);
+    Expect("长句前半截，停一下，有落点", first(on, far), "han hen纠");
+    Expect("长句前半截，停一下，关着双拼邻键纠错", first(off, far), "han hen纠");
+    rime::pausing = false;
+    Expect("长句前半截，打字途中不找", first(on, far), "han");
+  }
+  {
+    // 从 from 到 to 读得成 id 吗：改键的写代价，照键读的写 键。
+    const auto reads = [](const char* schema, const std::string& neighbors, const std::string& keys, size_t from, size_t to,
+                          rime::SyllableId id) -> std::string {
+      std::unique_ptr<rime::Engine> engine(rime::Engine::Create());
+      engine->ApplySchema(new rime::Schema(schema));
+      const auto translator = rime::New<rime::ScriptTranslator>(rime::Ticket(engine.get(), "translator"));
+      engine->context()->set_property("cyime_neighbors", neighbors);
+      std::string touch;
+      for (const char key : keys) touch += (touch.empty() ? "" : ";") + std::string(1, key);
+      engine->context()->set_property("cyime_touch", touch);
+      engine->context()->set_input(keys);
+      rime::SyllableGraph graph;
+      if (!translator->BuildEditGraph(keys, &graph)) return "没建";
+      const auto row = graph.edges.find(from);
+      if (row == graph.edges.end() || !row->second.count(to) || !row->second.at(to).count(id)) return "无";
+      const auto& edge = row->second.at(to).at(id);
+      char cost[32];
+      std::snprintf(cost, sizeof(cost), "%.1f", edge.cyime_touch_cost);
+      return edge.cyime_edit ? cost : "键";
+    };
+    rime::pausing = true;
+    const std::string near = "a:s;h:g;e:r;n:b";
+    Expect("开头的啊，照键读", reads("alone", near, "ahenhenhen", 0, 1, 0), "键");
+    Expect("开头的啊当成多按的", reads("alone", near, "ahenhenhen", 0, 4, 1), "8.6");
+    Expect("中间的啊当成多按的", reads("alone", near, "henahenhen", 3, 7, 1), "4.6");
+    Expect("开头多按的不是一个字", reads("alone", near, "nhenhenhen", 0, 4, 1), "4.6");
+    Expect("错开一个键也整段读得通", reads("pairs", "~;a:s;b:v", "abababababababababababababababa", 0, 3, 1), "4.6");
     rime::pausing = false;
   }
   api->destroy_session(session);
