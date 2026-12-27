@@ -11,6 +11,7 @@
 //   音节可以有几种长短；整句最后多的一个键不算（那是下一个字的开头）。
 // - 打反的两个键正好跨在两个字中间（12-26，t9_crossed_swap.h）：前一个字读到「后一个键」为止，后一个字从「前一个键」开始，两半
 //   只能连着用。打反可以单独定代价（translator/cyime_pause_swap_cost）。
+// - 离末尾超过 32 个键的地方（12-28）：打字途中不找旁边的键，停一下也找。以前长句前半截按错一直救不回来。
 // - 双拼（12-28，translator/cyime_touch_on_pause_only）：「双拼邻键纠错」关着（默认，键位表前面带 "~;"）时，打字途中读得通的
 //   键照读；停一下、八个键以上，读得通的键也找旁边的键。以前停一下也不找，按偏、多一个键多半救不回来。
 #include <rime_api.h>
@@ -252,6 +253,12 @@ use_preset_vocabulary: false
     Expect("关着，停一下但不到八个键", first(off, "hanhan"), "han");
     Expect("关着，选了第一个字、剩下不到八个键", first(off, "hanhanhan", 3), "han");
     Expect("关着，选了第一个字、剩下够八个键", first(off, "hanhanhanhan", 3), "han hen纠");
+    // 后面还有 32 个键以上的地方：打字途中不找（省时间），停一下也找（12-28）。
+    const std::string away = "hanhanhanhanhanhanhanhanhanhanhanhan";
+    Expect("长句开头，停一下也找", first(on, away), "han hen纠");
+    rime::pausing = false;
+    Expect("长句开头，打字途中不找", first(on, away), "han");
+    rime::pausing = true;
     Expect("没有键位表（实体键盘、邻键纠错关着）", first("", "hanhanhan"), "han");
     rime::pausing = false;
   }
