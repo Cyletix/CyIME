@@ -2213,6 +2213,16 @@ class CandidatePolicy : public Filter {
     return true;
 #endif
   }
+  // Of a piece put together, against a word of the dictionary (ChooseWord): ln of how much commoner the word may be.
+  static double PieceWordLead() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_PIECE_WORD_LEAD=99 is as before 2026-12-27.
+    static const double lead = [] { const char* v = std::getenv("CYIME_PIECE_WORD_LEAD"); return v ? std::atof(v) : 3.5; }();
+    return lead;
+#else
+    return 3.5;
+#endif
+  }
   // The first word typed after the previous message of an empty box (PreviousMessage.kt) is chosen by that message too,
   // as one after a comma (below), nine keys included, and the first word keeps ln 0.5 more (kAfterMessageMargin). Host
   // comparisons only: CYIME_WORD_AFTER_MESSAGE=0 leaves it as before 2026-12-24, CYIME_WORD_AFTER_MESSAGE_NINE=0 on nine
@@ -2690,6 +2700,14 @@ class CandidatePolicy : public Filter {
     double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
     if (initials && initials_lead) margin += initials->margin + (picks.front() >= kByHand ? initials->habit * picks.front() : 0.0);
     values.front() += margin;
+    // Where a sentence begins, against a word of the dictionary: the sentence model hardly knows the names of things (甲硝唑,
+    // 尿不湿, 钠长石: 7 less likely to it than 驾校做, 鸟不是, 那场是), and by that alone what was put together passed words the
+    // dictionary has e^3 to e^9 times as often. No line passes a word that is that much commoner. Not after a mark, where the
+    // text before says what comes (2,500 pieces: 26 keys 3 righted, 6 lost).
+    if (at_start && !numeric && !made.front())
+      for (size_t i = 1; i < values.size(); ++i)
+        if (made[i] && picks[i] < kByHand && typed[i] <= 0 && alone.front() - alone[i] > PieceWordLead())
+          values[i] = -std::numeric_limits<double>::infinity();
     // The best few, as close as kSecondWordSpan to the first, read once more by the second model (T9SecondScores): each
     // loses its share of how much less likely that model finds it than the likeliest of them, so the one to lead is one of
     // them still. Not where the user picked one of them (learning decides there), and not without the file.
