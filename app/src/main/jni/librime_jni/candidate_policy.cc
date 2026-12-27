@@ -290,7 +290,7 @@ an<Phrase> Rewritten(const an<Phrase>& phrase, size_t at, const string& pronoun)
 
 // `sentence`, `syllables` its reading, with the characters from `at` on written as those of `text`, read the same. They become one
 // word (就 | 快死了 -> 九块四 | 了): learned as they were cut there would be a 块四 to type afterwards. Null where a word whose
-// characters change is what the user has chosen himself, or where the keys of a word cut in two cannot be told apart.
+// characters change is one of several characters that the user has chosen himself, or where the keys of a word cut in two cannot be told apart.
 an<Sentence> RewrittenAcross(const an<Sentence>& sentence, const vector<string>& syllables, size_t at, const string& text) {
   struct Line : Sentence {
     Line(const Sentence& other, const vector<string>& syllables, size_t at, const string& text) : Sentence(other) {
@@ -328,7 +328,7 @@ an<Sentence> RewrittenAcross(const an<Sentence>& sentence, const vector<string>&
           continue;
         }
         const size_t a = std::max(from, at), b = std::min(to, end);
-        if (word.choices > 0 && word.text.compare(kHan * (a - from), kHan * (b - a), text, kHan * (a - at), kHan * (b - a)) != 0) return;
+        if (size > 1 && word.commit_count > 0 && word.text.compare(kHan * (a - from), kHan * (b - a), text, kHan * (a - at), kHan * (b - a)) != 0) return;
         // The keys of each syllable: its letters, or as many for each (double pinyin).
         size_t letters = 0;
         for (size_t k = from; k < to; ++k) letters += syllables[k].size();
@@ -2619,7 +2619,7 @@ class CandidatePolicy : public Filter {
     const string& was = first->text();
     const auto characters = HanCharacters(was);
     if (characters.size() < 3 || characters.size() > T9MostCharacters() || was.size() != 3 * characters.size() || shown != was ||
-        word_model_.empty() || !PutsNumerals() || !T9SentenceModelLoaded(word_model_)) return nullptr;
+        engine_->context()->get_option("traditionalization") || word_model_.empty() || !PutsNumerals() || !T9SentenceModelLoaded(word_model_)) return nullptr;
     const auto syllables = Spelt(first->code());
     if (syllables.size() != characters.size()) return nullptr;
     constexpr size_t kMost = 12;  // sentences read once more
@@ -2627,13 +2627,14 @@ class CandidatePolicy : public Filter {
     std::stable_sort(spans.begin(), spans.end(), [](const auto& a, const auto& b) { return a.text.size() > b.text.size(); });
     if (spans.size() > kMost) spans.resize(kMost);
     vector<string> texts{was};
-    vector<an<Sentence>> made;
+    vector<std::pair<an<Sentence>, double>> made;
     for (const auto& span : spans) {
       const auto sentence = RewrittenAcross(first, syllables, span.at, span.text);
-      made.push_back(sentence && !hidden.count(sentence->text()) ? sentence : nullptr);
-      texts.push_back(made.back() ? made.back()->text() : was);
+      if (!sentence || hidden.count(sentence->text())) continue;
+      texts.push_back(sentence->text());
+      made.emplace_back(sentence, span.pull);
     }
-    if (std::none_of(made.begin(), made.end(), [](const auto& one) { return one != nullptr; })) return nullptr;
+    if (made.empty()) return nullptr;
     vector<double> scores;
     const bool numeric = NineKeys(engine_->context()->input());
     const string read = numeric && cyime::GoesOnAfterHan(before) ? cyime::HanRightBefore(before) : before;
@@ -2641,9 +2642,9 @@ class CandidatePolicy : public Filter {
     an<Phrase> best;
     double most = 0;
     for (size_t i = 0; i < made.size(); ++i) {
-      if (!made[i] || !std::isfinite(scores[i + 1])) continue;
-      const double ahead = scores[i + 1] - scores[0] + spans[i].pull;
-      if (ahead > most) most = ahead, best = made[i];
+      if (!std::isfinite(scores[i + 1])) continue;
+      const double ahead = scores[i + 1] - scores[0] + made[i].second;
+      if (ahead > most) most = ahead, best = made[i].first;
     }
     return best;
   }
@@ -3520,8 +3521,8 @@ bool RefinePronoun(rime::Context* context) {
 }
 
 // The last step of the pause, over the menu as it stands (RefinePronoun): the first sentence with a character put right, or a
-// number written as one. Not
-// kept for a menu made again for the same keys (a candidate pinned or forgotten): the next pause does it again.
+// number written as one. Not kept for a menu made again for the same keys (a candidate pinned or forgotten): the next pause
+// does it again.
 bool RefineHomophone(rime::Context* context) {
   const auto registered = spelling_policies.find(context);
   if (!context || registered == spelling_policies.end() || !registered->second->ChoosesWords() ||
