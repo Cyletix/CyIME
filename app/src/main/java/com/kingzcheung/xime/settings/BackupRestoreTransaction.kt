@@ -101,7 +101,11 @@ internal object BackupRestoreTransaction {
         plan.userDbs.forEach { dir ->
             dir.listFiles().orEmpty().filter { it.isFile && it !in kept && it.name !in LEVELDB_RUNTIME }
                 .forEach { step { check(it.delete()) { "无法清理 ${it.name}" } } }
-            if (kept.none { it.parentFile == dir }) step { dir.deleteRecursively() }
+            // 恢复前没有的词库：只剩引擎自己的锁和日志，删掉以后目录空了才删得掉，还有别的就留着。
+            if (kept.none { it.parentFile == dir }) {
+                LEVELDB_RUNTIME.forEach { File(dir, it).delete() }
+                dir.delete()
+            }
         }
         plan.settings.forEach { (name, data) -> step { preferences.restore(name, data, replace = true) } }
         return clean
