@@ -405,7 +405,7 @@ internal fun NeighborCorrectionSection() {
         if (showDouble) {
             HorizontalDivider()
             SettingsToggleItem(Icons.TwoTone.Spellcheck, "双拼邻键纠错",
-                "双拼按到旁边的键时也能出想打的词",
+                "打字途中就纠；关着时，长句停一下仍会纠",
                 checked = settings.doublePinyinCorrection, onCheckedChange = {
                     settings.copy(doublePinyinCorrection = it).save(context)
                     scope.launch(Dispatchers.IO) { runCatching { SpellingPatches.apply(context) } }

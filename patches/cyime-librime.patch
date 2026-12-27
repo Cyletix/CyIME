@@ -1047,7 +1047,7 @@ index daec1b2..da1e3db 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..922b385 100644
+index 85cac5c..b991f00 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -1064,7 +1064,7 @@ index 85cac5c..922b385 100644
  
  using namespace rime;
  using namespace corrector;
-@@ -243,45 +247,269 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +247,273 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -1149,7 +1149,7 @@ index 85cac5c..922b385 100644
 +  if (!engine_) return false;
 +  RefreshNeighbors();
 +  // An extra letter sits inside letters that read; with correction off those stay as typed.
-+  if (neighbors_.empty() || unreadable_only_) return false;
++  if (neighbors_.empty() || (unreadable_only_ && !ReadsSlipsOnPause())) return false;
 +  if (typed == before || typed == after) return true;
 +  auto it = neighbors_.find(typed);
 +  return it != neighbors_.end() && (it->second.count(before) || it->second.count(after));
@@ -1163,7 +1163,11 @@ index 85cac5c..922b385 100644
 +bool NearSearchCorrector::CorrectsOnlyUnreadable() {
 +  if (!engine_) return false;
 +  RefreshNeighbors();
-+  return unreadable_only_;
++  return unreadable_only_ && !ReadsSlipsOnPause();
++}
++
++bool NearSearchCorrector::ReadsSlipsOnPause() const {
++  return touch_on_pause_only_ && T9RefiningSentences() && engine_->context()->input().size() >= kPauseKeys;
 +}
 +
  void NearSearchCorrector::ToleranceSearch(const Prism& prism,
@@ -1346,7 +1350,7 @@ index 85cac5c..922b385 100644
        }
      }
    }
-@@ -299,6 +527,55 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +531,55 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
@@ -1403,7 +1407,7 @@ index 85cac5c..922b385 100644
  #if 0
    if (!ticket.schema) return nullptr;
 diff --git a/src/rime/dict/corrector.h b/src/rime/dict/corrector.h
-index f363419..df7284a 100644
+index f363419..58683ce 100644
 --- a/src/rime/dict/corrector.h
 +++ b/src/rime/dict/corrector.h
 @@ -17,6 +17,7 @@
@@ -1481,7 +1485,7 @@ index f363419..df7284a 100644
  };
  
  class CorrectorComponent : public Corrector::Component {
-@@ -115,11 +155,100 @@ class EditDistanceCorrector : public Corrector, public Prism {
+@@ -115,11 +155,103 @@ class EditDistanceCorrector : public Corrector, public Prism {
  class RIME_DLL NearSearchCorrector : public Corrector {
   public:
    NearSearchCorrector() = default;
@@ -1563,6 +1567,9 @@ index f363419..df7284a 100644
 +  bool reads_edits_ = false;
 +  static constexpr size_t kPauseKeys = 8;
 +  bool OnPause() const;
++  // Double pinyin (touch_on_pause_only_): 「双拼邻键纠错」 off ("~;") keeps pairs that read as they were typed while typing.
++  // Where the keys rest a long input is read once more with the sentence model, whose own margins guard what was typed.
++  bool ReadsSlipsOnPause() const;
 +  void RefreshNeighbors();
 +  // CyIME: touch points of the typed letters (context property cyime_touch, see RefreshTouch). touch_[i] holds, for the
 +  // i-th letter of the input, the letters the finger may have meant and what each costs; an entry without letters means
