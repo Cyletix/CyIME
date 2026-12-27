@@ -96,7 +96,8 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
         const bool fever = AnyEnd(before, {"发烧", "烧到", "高烧", "低烧", "体温", "体温是", "烧到了"});
         if (digit && unit == "度" && (AnyOf(last, {"无", "物", "务", "而", "死", "似"}) || (fever && AnyOf(last, {"吧", "起", "气", "就", "久", "酒", "儿"}))))
           add(at, number + unit + digit, 4);
-        if (digit && (unit == "块" || unit == "米") && AnyOf(last, {"无", "物", "务", "而", "死", "似"}))
+        // 要死一块死, 咱俩一块儿: together.
+        if (digit && (unit == "块" || unit == "米") && number != "一" && AnyOf(last, {"无", "物", "务", "而", "死", "似"}))
           add(at, number + unit + digit, 3);
       }
       // 无尽无量: 五斤五两.
