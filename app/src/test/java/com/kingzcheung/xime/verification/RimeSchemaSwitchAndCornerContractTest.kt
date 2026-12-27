@@ -225,6 +225,12 @@ class RimeSchemaSwitchAndCornerContractTest {
         assertTrue("applyPunctuationWidth 必须对非日语清 FULL_SHAPE_ASCII_OPTION", sessionSrc.contains("setOption(FULL_SHAPE_ASCII_OPTION, japanese)"))
         assertTrue("applyPunctuationWidth 必须在英文/英文单词方案清 full_shape", sessionSrc.contains("if (asciiMode || language == InputLanguage.ENGLISH)"))
         assertTrue("restorePersistedSchemaOptions 末尾必须回写 applyPunctuationWidth", sessionSrc.contains("applyPunctuationWidth(service.rimeEngine.isAsciiMode())"))
+        // #1311：1.16.13 在「输入方式」面板点「词 → ABC」「中文 → 西文」会换方案，switchInputMethod 末尾
+        // 要用输入框归属（JapaneseInputController.cancel），而那时开关是在 serviceScope 里直接跑的，
+        // 抛的异常没人接，整个键盘退出。开关必须排进按键队列（postRimeJob 带着归属，出错只丢这一次）。
+        val toggle = sessionSrc.substringAfter("internal fun toggleSchemaSwitch(").substringBefore("\n    }\n")
+        assertTrue("toggleSchemaSwitch 必须排进按键队列（#1311）", toggle.contains("service.keyRouter.postRimeJob {"))
+        assertFalse("toggleSchemaSwitch 不能在 serviceScope 里直接跑（#1311）", toggle.contains("serviceScope.launch"))
 
         val schemaCtrlSrc = File("src/main/java/com/kingzcheung/xime/service/ImeSchemaController.kt").readText()
         assertTrue("switchSchema 必须回写 applyPunctuationWidth", schemaCtrlSrc.contains("applyPunctuationWidth(asciiMode = false)"))
