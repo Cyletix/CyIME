@@ -53,6 +53,7 @@
 - 检查：`rail_check` 16 条过；引擎小测试 见 STATUS.md 回执
 - 怎么退回：`MatchesLetterConstraints` 里 `first` 改回 `unassigned_offset + digits_before`
 - 真机试法：九键打 784726（虽然），打开编辑条在末尾删一个 6 再补回来，关掉编辑条，在 2 键上拂出 b，再打 86364，候选第三个应是「虽然」
+
 ## 自定义键盘的长按候选：写明「直接上屏」的小写字母真的直接上屏；上屏的是配置里的 value（#1309，2026-12-27，会话 1Gpe5Jvz4）
 
 - **用户能感觉到的**（只有自己写过 `xime.custom.yaml` 长按候选的人）：中文里长按选小写 z，配置写了 `{ label: "z", action: commit, value: "z" }` 的直接上屏 z，以前接进了拼音；`{ label: "大写", action: commit, value: "A" }` 上屏 A，以前上屏的是「大写」两个字（自带的 `xime.yaml` 注释里就是这个例子）
