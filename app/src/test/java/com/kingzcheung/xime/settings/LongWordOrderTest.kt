@@ -23,7 +23,7 @@ class LongWordOrderTest {
             if (f.size == 3 && !line.startsWith("#")) f[2].toIntOrNull()?.let { weights.merge(f[0] + "\t" + f[1], it, ::maxOf) }
         }
         val rows = repoFile("data/cyime_long_word_order.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
-        assertTrue("${rows.size}", rows.size in 2000..6000)
+        assertTrue("${rows.size}", rows.size in 800..6000)
         for ((text, code, weight, other) in rows) {
             assertTrue("$text $code", text.length >= 3 && code.split(' ').size == text.length)
             assertTrue("$text", (weights["$text\t$code"] ?: 0) >= weight.toInt())

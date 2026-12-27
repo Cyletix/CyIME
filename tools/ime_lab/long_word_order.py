@@ -4,7 +4,7 @@
 起因（2026-12-27）：weixinzhifu 首选是「微信之父」不是「微信支付」，feierzijiang 是「费尔兹奖」不是「菲尔兹奖」。词库（雾凇
 base、ext、tencent）里三个字以上的词权重多半是个位数到一两百，谁前谁后几乎是随机的；词组模型（公开语料，安装包里那一份
 .lm）见过它们各有多常说。一组同音词里，模型认为最常说的那个比词库排第一的那个常见 e^3（二十倍）以上，就把它的权重
-提到后者的 1.1 倍。只提不降，也只越过和它同音、本来排第一的那个词：别的读音、别的键上的词不受影响。
+提到后者的 1.1 倍。模型里只有最低分的（约 -18，只说明分词表收了它，不说明常说：捉贼捉脏、题名道姓）不提。只提不降，也只越过和它同音、本来排第一的那个词：别的读音、别的键上的词不受影响。
 
 不动的：只差 的/地/得、他/她/它、那/哪 的（另有规则）；要提的词只在 tencent 里的（那份没有读音，猜的读音可能不对）。
 
@@ -21,9 +21,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ext_weights import FastModel  # noqa: E402
 
-APART, LEAD = 3.0, 1.1
+APART, LEAD, HEARD = 3.0, 1.1, -17.6
 WORD = re.compile("[\u4e00-\u9fff]{3,7}")
 SAME = str.maketrans("地得她它哪", "的的他他那")
+RUDE = re.compile("[逼屌肏屄]")
 LONGEST = 8
 
 
@@ -82,9 +83,7 @@ def main():
         best = max(sorted(likely), key=likely.get)
         if best == first or (best, code) not in coded or best.translate(SAME) == first.translate(SAME):
             continue
-        if first in likely and likely[best] - likely[first] < APART:
-            continue
-        if first not in likely and likely[best] < -18:  # 两个都没怎么见过，不比
+        if likely[best] < HEARD or RUDE.search(best) or (first in likely and likely[best] - likely[first] < APART):
             continue
         rows.append((best, code, int(words[first] * LEAD) + 1, first))
     head = ("# 同音的三字以上词，词库次序和词组模型明显相反的，把更常说的提到前面。由 tools/ime_lab/long_word_order.py 生成，请勿手改。\n"

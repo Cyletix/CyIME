@@ -2959,8 +2959,14 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // pieces are found in a row anywhere. What the model says for the pieces as a start counts in full against it.
           // Dictionary words of three characters that a sentence led (host engine, 34 MB model, 206 of a sample): 126 put
           // right; 1,200 pieces that people begin a sentence with: 6 right, 4 lost.
+          // Only where nothing is before the cursor (after 今天下雨， the text says what comes), and never against a surname and
+          // a given name (李建平, not 李剑青): the pieces of a name are rare in a row, its likelihood is that of the two kinds.
           constexpr double kMostAgainst = 8.0;  // for a word the model has never seen
-          if (!other_first && cyime::SafeDistance(best->text.begin(), best->text.end()) >= 3) {
+          const string& before = o.t9_left_context_;
+          const auto* people = o.t9_ngram_->Names();
+          if (!other_first && (before.size() <= 1 || before.back() == '\n') &&
+              (!people || people->SurnameOf(top->text) == ::T9NgramModel::kUnseen) &&
+              cyime::SafeDistance(best->text.begin(), best->text.end()) >= 3) {
             const double apart = anywhere(pieces);
             const double against = std::min(kMostAgainst, std::max(0.0, top->score - model_score(best)));
             other_first = std::isfinite(apart) && best->weight - apart - against > LongWordMargin();

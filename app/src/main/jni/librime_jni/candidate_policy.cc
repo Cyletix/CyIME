@@ -2464,6 +2464,7 @@ class CandidatePolicy : public Filter {
     vector<double> values, picks, typed;
     vector<char> lines;
     vector<char> made;     // of several words
+    vector<char> hand;     // of several words, each picked by hand after the one before it
     vector<double> alone;  // after a mark or at the start: the values words are compared by among themselves
     constexpr double kByHand = 0.5;
     bool picked_first = false;  // the first was picked before: after a mark no made-up sentence passes it
@@ -2597,6 +2598,7 @@ class CandidatePolicy : public Filter {
           : sentence->components().size() == 1 ? sentence->components().front().choices
           : others && unlisted->choices.count(p->text()) ? unlisted->choices.at(p->text()) : 0.0);
       typed.push_back(0.0);
+      hand.push_back(false);
       if (sentence && sentence->components().size() > 1 && learned_context_ && language) {
         // 周边 + 有, put together by hand before: the second word was typed after the first.
         const auto* learned = UserDictionary::LearnedContextOf(language->name());
@@ -2607,6 +2609,7 @@ class CandidatePolicy : public Filter {
           if (learned) typed.back() += learned->Bonus(text, part.text, std::exp(model.LogProb(unseen, model.Id(part.text))));
           text += part.text;
         }
+        hand.back() = every;
         by_hand = by_hand || (every && !next && !deleted(p->text()));  // one not in the menu gains by it, and stops nothing
       }
     }
@@ -2641,7 +2644,7 @@ class CandidatePolicy : public Filter {
       const double by_word = alone[i] + read(text, false) - read(words[i], false);
       of.push_back(words[i]);
       words.push_back(text); values.push_back(by_place); alone.push_back(by_word);
-      picks.push_back(0.0); typed.push_back(0.0); lines.push_back(lines[i]); made.push_back(true);
+      picks.push_back(0.0); typed.push_back(0.0); lines.push_back(lines[i]); made.push_back(true); hand.push_back(hand[i]);
     }
     vector<double> scores, turns;
     // Leaves the words of the menu, and those made from them.
@@ -2662,7 +2665,7 @@ class CandidatePolicy : public Filter {
         for (size_t i = 0; i < kept.size(); ++i) (*list)[i] = (*list)[kept[i]];
         list->resize(kept.size());
       };
-      keep(&values); keep(&alone); keep(&picks); keep(&typed); keep(&lines); keep(&made); keep(&scores); keep(&turns);
+      keep(&values); keep(&alone); keep(&picks); keep(&typed); keep(&lines); keep(&made); keep(&hand); keep(&scores); keep(&turns);
       for (size_t i = 0; i < kept.size(); ++i) words[i] = words[kept[i]];
       words.resize(kept.size());
       of.swap(kept_of);
@@ -2704,9 +2707,12 @@ class CandidatePolicy : public Filter {
     // 尿不湿, 钠长石: 7 less likely to it than 驾校做, 鸟不是, 那场是), and by that alone what was put together passed words the
     // dictionary has e^3 to e^9 times as often. No line passes a word that is that much commoner. Not after a mark, where the
     // text before says what comes (2,500 pieces: 26 keys 3 righted, 6 lost).
+    // Nor against a name of a person (李玉英), nor one put together by hand here before (accepting its first word alone, as it
+    // stood, is no such thing).
     if (at_start && !numeric && !made.front())
       for (size_t i = 1; i < values.size(); ++i)
-        if (made[i] && picks[i] < kByHand && typed[i] <= 0 && alone.front() - alone[i] > PieceWordLead())
+        if (made[i] && picks[i] < kByHand && !hand[i] && alone.front() - alone[i] > PieceWordLead() &&
+            !(model.Names() && model.Names()->SurnameOf(words[i]) != unseen))
           values[i] = -std::numeric_limits<double>::infinity();
     // The best few, as close as kSecondWordSpan to the first, read once more by the second model (T9SecondScores): each
     // loses its share of how much less likely that model finds it than the likeliest of them, so the one to lead is one of
