@@ -64,6 +64,8 @@ struct T9Searched {
   map<string, double> paid;  // T9ShorthandSentences: what each sentence paid for its words typed by their initials
 };
 const T9Searched& T9SearchedSentences();
+// Keeps them for T9WeighedSentences (t9_unlisted.h): sentences over all the keys of `q`, with what both models weighed them at.
+void T9NoteWeighed(const T9ScriptQuery& q, const string& before, vector<std::pair<an<Sentence>, double>> sentences);
 
 // Whether any corrected syllable of the graph was charged by where the finger came down.
 bool T9HasTouchCosts(const SyllableGraph& graph);

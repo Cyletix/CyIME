@@ -30,6 +30,15 @@ struct T9Unlisted {
 };
 std::shared_ptr<const T9Unlisted> T9UnlistedSentences();
 
+// The sentences over all the keys not picked yet that the pause weighed by both models, for ListBeginnings
+// (sentence_beginnings.h): in any order, with what they were weighed at.
+struct T9Weighed {
+  string input, before;  // as in T9Unlisted
+  vector<std::pair<an<Sentence>, double>> sentences;
+  std::function<void(const an<Sentence>&)> describe = [](const an<Sentence>&) {};
+};
+std::shared_ptr<const T9Weighed> T9WeighedSentences();
+
 // Drop them: their sentences point at the translator that made them (the syllabifier of a correction reads its
 // dictionary), and that one goes when the engine or its schema does (CandidatePolicy's destructor, 2026-12-24 review).
 void T9ForgetUnlisted();

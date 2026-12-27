@@ -48,6 +48,7 @@
 #include <text_before.h>
 #include "../cyime_rime/t9_unlisted.h"
 #include "../cyime_rime/rest_of_keys.h"
+#include "../cyime_rime/sentence_beginnings.h"
 
 namespace cyime {
 namespace {
@@ -477,6 +478,8 @@ struct PhraseContext {
   std::function<std::shared_ptr<const T9Unlisted>()> pieces;
   std::function<double(const std::string&)> piece_worth;
   std::set<string>* pieces_listed = nullptr;
+  // The sentences of these keys the pause weighed (t9_unlisted.h), once the menu has been read.
+  std::function<std::shared_ptr<const T9Weighed>()> weighed;
 };
 
 // 14 keys (2026-12-08, 「14 键本身就有这种重码，所以尽可能用权重去修」): a key covers two letters, so the keys typed
@@ -511,6 +514,31 @@ static size_t PiecesListed() {
   return 3;
 #endif
 }
+
+// The first words of a sentence (sentence_beginnings.h), read from the same keys as there.
+class SentenceBeginning : public Sentence {
+ public:
+  SentenceBeginning(const Sentence& whole, size_t words) : Sentence(whole.language()) {
+    set_start(whole.start());
+    set_end(whole.start());
+    set_syllabifier(Copy(whole).syllabifier());
+    double weight = 0;
+    for (size_t i = 0; i < words && i < whole.components().size(); ++i) {
+      const auto& word = whole.components()[i];
+      weight += word.weight;
+      entry_->quality_len += word.quality_len;
+      Extend(word, end() + whole.word_lengths()[i], weight);
+    }
+    set_quality(whole.quality());
+  }
+
+ private:
+  // Protected in Phrase: read through a copy.
+  struct Copy : Sentence {
+    explicit Copy(const Sentence& other) : Sentence(other) {}
+    const an<PhraseSyllabifier>& syllabifier() const { return syllabifier_; }
+  };
+};
 
 class PolicyTranslation : public Translation {
  public:
@@ -1233,6 +1261,7 @@ class PolicyTranslation : public Translation {
     K14EnglishNotFirst();
     KeepSeen(context.seen);
     ListPieces(context);
+    ListBeginnings(context);
     if (particles) particles->Promote(input, particle_start, head_, hidden, seen_, exact_lookup);
     Advance();
   }
@@ -1296,6 +1325,68 @@ class PolicyTranslation : public Translation {
       seen_.insert(text);
       context.pieces_listed->insert(text);
       ++listed;
+    }
+  }
+  // The first words of the other sentences the pause weighed, up to and with the one the first candidate has otherwise
+  // (sentence_beginnings.h), behind the candidates that read all the keys. The first candidate and those keep their places.
+  void ListBeginnings(const PhraseContext& context) {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_BEGINNINGS=0 lists none.
+    static const size_t most = [] { const char* v = std::getenv("CYIME_BEGINNINGS"); return v ? static_cast<size_t>(std::atoi(v)) : cyime::kBeginnings; }();
+#else
+    constexpr size_t most = cyime::kBeginnings;
+#endif
+    if (!most || !context.weighed || head_.empty() || head_.front()->end() != end_) return;
+    const auto first = As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
+    const auto weighed = first ? context.weighed() : nullptr;
+    if (!weighed) return;
+    size_t place = 0;
+    while (place < head_.size() && head_[place]->end() == end_) ++place;
+    std::set<string> listed;
+    for (size_t i = 0; i < place; ++i) {
+      const auto phrase = As<Phrase>(Candidate::GetGenuineCandidate(head_[i]));
+      listed.insert(phrase ? phrase->text() : head_[i]->text());
+    }
+    vector<an<Sentence>> sentences;
+    std::vector<cyime::WeighedLine> lines;
+    const auto add = [&](const an<Sentence>& sentence, double worth) {
+      cyime::WeighedLine line;
+      for (const auto& word : sentence->components()) line.words.push_back(word.text);
+      line.worth = worth;
+      line.listed = listed.count(sentence->text()) > 0;
+      lines.push_back(std::move(line));
+      sentences.push_back(sentence);
+    };
+    const auto find = [&](const string& text) {
+      return static_cast<size_t>(std::find_if(sentences.begin(), sentences.end(), [&](const auto& s) { return s->text() == text; }) - sentences.begin());
+    };
+    for (const auto& item : weighed->sentences) add(item.first, item.second);
+    const size_t lead = find(first->text());
+    if (lead == lines.size()) return;
+    // Which of 他, 她 and 它 is meant no model hears: each of the others counts for a part of what the lead does, at least.
+    for (const char* pronoun : {"他", "她", "它"}) {
+      const auto other = As<Sentence>(WithPronoun(sentences[lead], pronoun));
+      if (!other) continue;
+      const double worth = lines[lead].worth + std::log(cyime::kOtherPronoun) / cyime::kSharpness;
+      const size_t same = find(other->text());
+      if (same == lines.size()) add(other, worth);
+      else lines[same].worth = std::max(lines[same].worth, worth);
+    }
+    for (const auto& one : cyime::ChooseBeginnings(lines, lead, most)) {
+      const auto beginning = New<SentenceBeginning>(*sentences[one.line], one.words);
+      const string& text = beginning->text();
+      if (hidden.count(text)) continue;
+      // A word that is one already moves up. (Read from other keys: 西安 for a longer 先. Left where it is.)
+      const auto old = std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return c->text() == text; });
+      if (old != head_.end()) {
+        if (old < head_.begin() + place || (*old)->end() != beginning->end()) continue;
+        std::rotate(head_.begin() + place, old, old + 1);
+      } else {
+        if (!seen_.insert(text).second) continue;
+        weighed->describe(beginning);
+        head_.insert(head_.begin() + place, beginning);
+      }
+      ++place;
     }
   }
   static size_t SeenPlace() {
@@ -2071,6 +2162,11 @@ class CandidatePolicy : public Filter {
       };
     }
     context.pieces_listed = &pieces_listed_;
+    if (context.pieces)
+      context.weighed = [keys = input.substr(comp.back().start), before = cyime::TextRead(engine_->context())] {
+        auto weighed = T9WeighedSentences();
+        return weighed && weighed->input == keys && weighed->before == before ? weighed : nullptr;
+      };
     context.explicit_aux = explicit_aux;
     context.auto_aux = auto_aux;
     context.reading_chosen = cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());

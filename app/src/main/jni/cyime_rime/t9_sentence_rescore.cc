@@ -1119,6 +1119,11 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             const auto held_back = [&](size_t j) {
               return (static_cast<int>(has_misread(*cands[j].sent)) - static_cast<int>(lead_misread)) * T9MisreadMargin();
             };
+            vector<std::pair<an<Sentence>, double>> weighed;
+            for (size_t j = 0; j < cands.size(); ++j)
+              if (std::isfinite(neural[j]) && !corrected(cands[j].sent))
+                weighed.emplace_back(cands[j].sent, cands[j].eng_score + kv_opts->weight * neural[j] - held_back(j));
+            T9NoteWeighed(q, left_context, std::move(weighed));
             size_t win = 0;
             double best_gain = kv_opts->margin;
             for (size_t j = 1; j < cands.size(); ++j) {

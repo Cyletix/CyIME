@@ -509,6 +509,7 @@ namespace {
 // Not the engine thread's own: the keys and the pause after them may come from two threads, one after the other.
 std::mutex unlisted_mutex;
 std::shared_ptr<const T9Unlisted> unlisted;
+std::shared_ptr<const T9Weighed> weighed_sentences;
 struct { string input, before, text; } listed_too;
 thread_local int pieces_wanted = 0;
 thread_local bool making_pieces = false;
@@ -591,6 +592,22 @@ std::shared_ptr<const T9Unlisted> T9UnlistedSentences() {
 void T9ForgetUnlisted() {
   std::lock_guard<std::mutex> lock(unlisted_mutex);
   unlisted.reset();
+  weighed_sentences.reset();
+}
+
+void T9NoteWeighed(const T9ScriptQuery& q, const string& before, vector<std::pair<an<Sentence>, double>> sentences) {
+  auto weighed = std::make_shared<T9Weighed>();
+  weighed->input = q.input;
+  weighed->before = before;
+  weighed->sentences = std::move(sentences);
+  weighed->describe = Describe(q);
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  weighed_sentences = std::move(weighed);
+}
+
+std::shared_ptr<const T9Weighed> T9WeighedSentences() {
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  return weighed_sentences;
 }
 
 void T9ListSentence(const string& input, const string& before, const string& text) {
@@ -1177,6 +1194,17 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       }
       std::lock_guard<std::mutex> lock(unlisted_mutex);
       unlisted = std::move(rest);
+    }
+    if (whole_input && !shorthand && apply && kv) {
+      vector<std::pair<an<Sentence>, double>> weighed;
+      for (const size_t i : indices) {
+        if (!by_sentence_model[i]) continue;
+        auto sentence = New<Sentence>(paths[i].sentence);
+        sentence->Offset(q.start);
+        sentence->set_syllabifier(q.syllabifier);
+        weighed.emplace_back(std::move(sentence), ordered_by[i]);
+      }
+      T9NoteWeighed(q, o.t9_left_context_, std::move(weighed));
     }
     if (listed == paths.size() || order.empty() || sentences->empty()) return;
     // The sentences read through a tap near a border, against the one that leads without them. While typing the

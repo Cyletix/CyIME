@@ -10,7 +10,10 @@ import java.util.List;
  * the clause pick, as a person does, the longest candidate that begins the rest of the clause among the first LOOK;
  * pause again, and so on until the first candidate is all of the rest (one more tap or a space).
  * -Dstrategy=near: not the longest but the one that costs least (cost()): nobody looks through 60 words for a longer one.
+ * -Dstrategy=strip: the same on the phone's candidate strip (steps()): what is wide pushes the rest off the screen, and
+ * every screenful to swipe past costs as much as a tap.
  * -Dseed=FILE: with a user dictionary (*.userdb.txt, as SeedReplay), for someone who has typed for a while.
+ * -Dfresh=false: without typing the rest afresh (faster; those two columns are 0 and empty).
  * -Dtrace=true: a STEP line for every pick, with the first 16 candidates there.
  * After the first pick the rest is also typed afresh behind the picked text (as if that had been committed): what the
  * engine can do for the same keys after the same text, the bar for what follows a pick.
@@ -18,7 +21,8 @@ import java.util.List;
  * FixupProbe LIB USER CASES OUT SCHEMAS SHARD/COUNT      (arguments of SentenceEvalProbe; -Dlook=N, default 100)
  * Output, one row per schema and case: schema, id, text, right at once (1/0), picks in all (-1 = gave up), sum of the
  * places picked at, picked first, rest after it, place of the rest right after the pick, place after the pause, first
- * candidate then, place when the rest is typed afresh, first candidate then, first candidate before any pick.
+ * candidate then, place when the rest is typed afresh, first candidate then, first candidate before any pick, taps and
+ * swipes on the strip in all.
  * Nothing is committed, so nothing is learned.
  */
 public final class FixupProbe {
@@ -50,6 +54,22 @@ public final class FixupProbe {
   /** What picking there costs a person: the tap, looking past the others, less what a longer word saves later. */
   static double cost(int place, String text) { return 1 + place / 6.0 - 0.6 * (text.length() - 1); }
 
+  /** The candidate strip (CandidateBar.kt) of a phone 392 dp wide: 19 dp a character, 8 dp on either side, 4 dp between. */
+  static final int STRIP = 290;
+  /** Swipes until candidate `place` is on the screen, to its end (or it fills the screen by itself). */
+  static int swipes(String[][] rows, int place) {
+    int swipes = 0, x = 0;
+    for (int i = 0; i <= place; i++) {
+      int width = 19 * rows[i][0].codePointCount(0, rows[i][0].length()) + 20;
+      if (x > 0 && x + width > STRIP) { swipes++; x = 0; }
+      x += width;
+    }
+    return swipes;
+  }
+  static double stripCost(String[][] rows, int place) {
+    return 1 + swipes(rows, place) + place / 100.0 - 0.6 * (rows[place][0].length() - 1);
+  }
+
   static String first(String[][] rows) { return rows.length > 0 ? rows[0][0].replace('\t', ' ') : ""; }
 
   public static void main(String[] a) throws Exception {
@@ -73,7 +93,8 @@ public final class FixupProbe {
     String[] part = a[5].split("/");
     int shard = Integer.parseInt(part[0]), count = Integer.parseInt(part[1]), look = Integer.getInteger("look", 100);
     boolean trace = Boolean.getBoolean("trace");
-    boolean near = "near".equals(System.getProperty("strategy"));
+    boolean again = !"false".equals(System.getProperty("fresh"));
+    boolean near = "near".equals(System.getProperty("strategy")), strip = "strip".equals(System.getProperty("strategy"));
     List<String> lines = Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8);
     try (PrintStream out = new PrintStream(new File(a[3]), "UTF-8")) {
       for (String schema : a[4].split(",")) {
@@ -101,18 +122,19 @@ public final class FixupProbe {
           String shown = first(rows);
           boolean right = shown.equals(text);
           String done = "", picked = "", tail = "", tailFirst = "", freshFirst = "";
-          int picks = 0, places = 0, now = 0, after = 0, fresh = 0;
+          int picks = 0, places = 0, steps = 0, now = 0, after = 0, fresh = 0;
           while (true) {
             String rest = text.substring(done.length());
             int best = -1;
             for (int i = 0; i < rows.length; i++) {
               String t = rows[i][0];
-              if (!t.isEmpty() && rest.startsWith(t) && (best < 0 || (near ? cost(i, t) < cost(best, rows[best][0])
+              if (!t.isEmpty() && rest.startsWith(t) && (best < 0 || (strip ? stripCost(rows, i) < stripCost(rows, best) : near ? cost(i, t) < cost(best, rows[best][0])
                                                                             : t.length() > rows[best][0].length()))) best = i;
             }
             if (best < 0) { picks = -1; break; }
             picks++;
             places += best + 1;
+            steps += 1 + swipes(rows, best);
             String t = rows[best][0];
             if (trace) {
               StringBuilder b = new StringBuilder("STEP " + schema + " " + f[0] + " " + rest + " -> " + t + " @" + (best + 1) + " |");
@@ -137,7 +159,7 @@ public final class FixupProbe {
             if (picks == 1) { after = SentenceEvalProbe.rank(rows, tail); tailFirst = first(rows); }
           }
           clear();
-          if (!tail.isEmpty()) {
+          if (!tail.isEmpty() && again) {
             StringBuilder keys = new StringBuilder();
             for (int i = picked.length(); i < codes.length; i++) keys.append(codes[i]);
             e.nativeSetT9LeftContext(left + picked);
@@ -149,7 +171,7 @@ public final class FixupProbe {
             clear();
           }
           out.println(String.join("\t", schema, f[0], text, right ? "1" : "0", "" + picks, "" + places, picked, tail,
-              "" + now, "" + after, tailFirst, "" + fresh, freshFirst, shown));
+              "" + now, "" + after, tailFirst, "" + fresh, freshFirst, shown, "" + steps));
         }
       }
     } finally { e.nativeDestroy(); }
