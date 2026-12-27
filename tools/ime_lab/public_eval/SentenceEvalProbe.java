@@ -151,6 +151,24 @@ public final class SentenceEvalProbe {
     e.nativeSetInput("");
   }
 
+  /** As LearnedSentenceProbe has it. */
+  static String qwertyNeighbors() {
+    String[] rows = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    double[] offset = {0, 0.5, 1.5};
+    StringBuilder out = new StringBuilder();
+    for (int r = 0; r < 3; r++)
+      for (int i = 0; i < rows[r].length(); i++) {
+        if (out.length() > 0) out.append(';');
+        out.append(rows[r].charAt(i)).append(':');
+        for (int r2 = 0; r2 < 3; r2++)
+          for (int j = 0; j < rows[r2].length(); j++) {
+            if (r2 == r && j == i) continue;
+            if (Math.abs(r2 - r) <= 1 && Math.abs(j + offset[r2] - i - offset[r]) <= 1.0) out.append(rows[r2].charAt(j));
+          }
+      }
+    return out.toString();
+  }
+
   static java.util.Map<String, String> zhuyin;
 
   /** Clauses whose keys zhuyin_keys.py has none of are left out (null). */
@@ -214,6 +232,8 @@ public final class SentenceEvalProbe {
         e.nativeSetOption("ascii_mode", false);
         e.nativeSetOption("traditionalization", traditional);
         if (MIXED) e.nativeSetOption("cyime_mixed_input", !System.getProperty("mixed.option", "").equals("false"));
+        // -Dneighbors=true: 邻键纠错 with each key's neighbours, as the app gives them on 26 keys (without the finger's own costs).
+        if (Boolean.getBoolean("neighbors")) e.nativeSetNeighborMap(schema.equals("rime_ice") ? qwertyNeighbors() : schema.equals("double_pinyin_flypy") ? "~;" + qwertyNeighbors() : "");
         T9MixedLearnProbe.schema = schema;
         boolean nine = schema.equals("t9_pinyin");
         // On a pause the keyboard refines like ChatReplay.settle(): nine keys' queued sentence scores, and the
