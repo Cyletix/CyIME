@@ -39,10 +39,12 @@
 
 - **用户能感觉到的**（只有自己写过 `xime.custom.yaml` 长按候选的人）：中文里长按选小写 z，配置写了 `{ label: "z", action: commit, value: "z" }` 的直接上屏 z，以前接进了拼音；`{ label: "大写", action: commit, value: "A" }` 上屏 A，以前上屏的是「大写」两个字（自带的 `xime.yaml` 注释里就是这个例子）
 - **原因**：长按选中以后只看气泡上写的字，不看配置里的 action 写没写、value 是什么；小写字母一律当成点按那个键
-- **顺带修的**（自己找的，没人报过）：① 长按候选里 action 写错字或写成 null，以前一选它键盘就崩，现在这一下不起作用；② 不带引号的 `action: null` 以前被跳过、当成上屏，现在照字面不动作
+- **顺带修的**（自己找的，没人报过）：① 长按候选里 action 写错字或写成 null，以前一选它键盘就崩，现在这一下不起作用；② 下滑、长按写了不带引号的 `action: null`，以前被跳过、当成上屏，现在不动作（上滑和点按写 null 仍会上屏，没改，不要动作请写 `none`）
 - **测试以前没测到真东西**：`KeyboardGestureConfigTest` 自己抄了一份解析代码，三四十条测的都是那份抄的，和 App 里的已经对不上（没写 display 时一个是「都显示」、一个是「只在键上」）。现在直接调 App 的 `parseKeyGestureConfig`
-- **不变的**：自带键盘和简写 `["q", "Q"]`，选小写照旧接着拼（h + 长按选 g 要接到拼音里）；没写 action 的也照旧；外语键盘长按的重音字母照旧接进词里
-- 改了 `KeysConfigHelper.kt`（`GestureDef.literal`：写明了 `action: commit`）和 `KeyboardLayout.kt`（`commitLongPressGesture`、`longPressValue`，竖屏、横屏、逗号键、地球键旁边都走它）；`xime.yaml` 加一行注释说明两种写法的区别
+- **不变的**：自带键盘和简写 `["q", "Q"]`，选小写照旧接着拼（h + 长按选 g 要接到拼音里）；没写 action 的也照旧；外语、英文键盘写不写都照旧走按键，补全接得上、Shift 后出大写（独立审查查出，头一版会断）
+- **行为有变的一种写法**：label 和 value 不一样、又没写 action 的，以前上屏 label，现在照 value 来（`{ label: "Q", value: "q" }` 选了接进拼音 q）
+- **没修的**：注音键盘的逗号键长按仍上屏 label；别的键盘逗号键自己写的长按不起作用（用的是标点设置那一套）。都是以前就这样
+- 改了 `KeysConfigHelper.kt`（`GestureDef.literal`：写明了 `action: commit`）和 `KeyboardLayout.kt`（`commitLongPressGesture`、`longPressValue`，竖屏、横屏的字母键和地球键走它）；`xime.yaml` 加一行注释说明两种写法的区别
 - 证据：单元测试新加三条；完整单元测试见沟通板回执。**未真机**，报告人的配置文件在这里下不下来，按他贴的那段写的测试
 - 同一条 issue 楼下另外两件没动：内置乱序 17 键长按只出第一个声母的大小写、内置 14 键长按不出字母（「长按弹出字母气泡」默认关，每种键盘各设各的），要不要改归作者
 - 真机试法：`xime.custom.yaml` 给某个键写上面那行，重新部署，中文里打着拼音时长按选 z，应直接出 z

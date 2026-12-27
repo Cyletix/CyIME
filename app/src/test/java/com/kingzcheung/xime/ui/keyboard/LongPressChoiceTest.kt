@@ -88,9 +88,9 @@ class LongPressChoiceTest {
         }
     }
 
-    private fun pick(gesture: com.kingzcheung.xime.settings.GestureDef?, shown: String, accentLetters: String = ""): String {
+    private fun pick(gesture: com.kingzcheung.xime.settings.GestureDef?, shown: String, accentLetters: String = "", ascii: Boolean = false): String {
         var value = ""
-        commitLongPressGesture(gesture, shown, { value = "commit:$it" }, { value = "key:$it" }, accentLetters)
+        commitLongPressGesture(gesture, shown, { value = "commit:$it" }, { value = "key:$it" }, accentLetters, ascii)
         com.kingzcheung.xime.service.ExplicitLowercase.consume("")
         return value
     }
@@ -104,6 +104,10 @@ class LongPressChoiceTest {
         assertEquals("key:z", pick(written.copy(literal = false), "z"))
         assertEquals("commit:Z", pick(com.kingzcheung.xime.settings.GestureDef(label = "Z", value = "Z"), "Z"))
         assertEquals("key:z", pick(null, "z"))
+        // 英文、外语键盘照旧走按键：接得上正在打的词，Shift 后气泡写 È 就出 È。
+        assertEquals("key:z", pick(written, "z", ascii = true))
+        val italian = com.kingzcheung.xime.settings.LetterLanguage.ITALIAN.extraLetters
+        assertEquals("key:è", pick(com.kingzcheung.xime.settings.GestureDef(label = "è", value = "è", literal = true), "È", italian))
     }
 
     @Test
