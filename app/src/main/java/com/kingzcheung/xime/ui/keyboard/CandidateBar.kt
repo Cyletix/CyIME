@@ -3166,7 +3166,16 @@ private fun ScrollableCandidateRow(
     val showDividers = candidateDividersShown(itemSpacing, itemPadding)
     val itemDividerColor = candidateDividerColor(visuals.textColor)
     // 新编码或键盘焦点换了一屏：直接从那一屏开始，不带上一次滑到的位置。
-    val listState = remember(scrollKey, start) { androidx.compose.foundation.lazy.LazyListState(start) }
+    // 手指按在栏上时先不换：滑开以后按着后面的词，停一下的整理刚好换了首选，以前栏当场跳回最前面，按着的那个词
+    // 被移出画面，抬手这一下就没了（1Gpe5JzU 复查查出）。按着时照旧这一版的位置，换上来的词由服务按看清的那个认
+    // （ImeSessionController.onCandidateTouch）；抬手、选完再回到最前面。
+    var touching by remember { mutableStateOf(false) }
+    val wantedKey = scrollKey to start
+    val heldKey = remember { arrayOf<Any?>(wantedKey) }
+    // 只在要换的时候才看手指（看了按下、抬手都要重组这一行）。
+    val listKey = if (wantedKey != heldKey[0] && touching) heldKey[0] else wantedKey
+    SideEffect { if (listKey == wantedKey) heldKey[0] = wantedKey }
+    val listState = remember(listKey) { androidx.compose.foundation.lazy.LazyListState(start) }
     val rightToLeft = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     // 量位置只读现成的排版结果，不在组合里登记（登记了每键要多重组一遍，见下面 readablePrefix）。
     tapAim?.showing(all, android.os.SystemClock.uptimeMillis()) {
@@ -3281,6 +3290,18 @@ private fun ScrollableCandidateRow(
     // 点候选选不上，按着时栏尾藏起来的半截候选还会露出来（用户录屏 11-05：有的手机回弹一直收不完，
     // 横滑一下才恢复）。
     LazyRow(Modifier.fillMaxWidth().wheelScroll(listState).gamepadScrollRegion(listState, horizontal = true)
+        .pointerInput(Unit) {
+            // 只看手指在不在，不接手势：滑动、点候选照旧由里面的处理。
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                touching = true
+                try {
+                    do {
+                        val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    } while (event.changes.any { it.pressed })
+                } finally { touching = false }
+            }
+        }
         .testTag("candidate-scroll-row"), state = listState,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(end = tailPadding),
         flingBehavior = if (longVisible) freeFling else snapFling,
