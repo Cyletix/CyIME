@@ -36,6 +36,8 @@ int main() {
   CHECK(Pull("认真的听课", "认真地听课") == 1.25 && Pull("快乐的生活", "快乐地生活") == 0);
   // Never at either end, nor before what follows neither.
   CHECK(Find("的确").empty() && Find("我的").empty() && Find("他买的是").empty() && Find("喜欢的人").empty());
+  // One 的 too many.
+  CHECK(Find("可供您选择的的酒店").empty() && Find("这家餐馆的的地址").empty());
   // Words.
   CHECK(Pull("重新登陆一下", "重新登录一下") == 1.15 && Find("重新登录一下").empty());
   CHECK(Pull("他带着眼镜", "他戴着眼镜") == 0 && Pull("把帐号给我", "把账号给我") == 1.0);

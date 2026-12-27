@@ -60,6 +60,8 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   const std::size_t next = at + 3;
   // 的 ends a sentence as it is, and what stands before the first character is not here to be seen.
   if (at == 0 || next >= text.size()) return false;
+  // 您选择的的酒店, 这家餐馆的的地址: one of the two is one too many, neither is a 得 or a 地.
+  if (OneOf(text, next, {"的"}) || EndsWithOneOf(text, at, {"的"})) return false;
   // Neither 得 nor 地 is followed by one of these: 买的是, 成心的吧, 喜欢的人.
   if (OneOf(text, next, {"是", "就是", "不是", "吧", "了", "呢", "吗", "啊", "呀", "嘛", "人", "时"})) return false;
   if (std::string(pair.to) == "地") {
