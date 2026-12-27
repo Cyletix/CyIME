@@ -35,6 +35,30 @@ namespace {
 // Whether the typed letters read in full syllables without any correction, the last syllable included
 // (aniu reads a'niu, so the corrected 按钮 never leads 阿牛). Abbreviated or unreadable letters do not count,
 // except a mixed word's syllable typed whole (bzhan for B站), which is spelled as an abbreviation.
+// Whether the last syllable is still being typed (canguantuijianm, the m of 吗): no reading in full syllables ends where
+// the letters end, though some does further left. Words typed by their initials in the middle do not count.
+bool LastSyllableUnfinished(const SyllableGraph& graph) {
+  const size_t end = graph.interpreted_length;
+  if (end == 0) return false;
+  bool before = false;
+  for (const auto& from : graph.edges)
+    for (const auto& to : from.second)
+      for (const auto& spelling : to.second) {
+        if (spelling.second.is_correction) continue;
+        const bool full = spelling.second.type <= kFuzzySpelling || spelling.second.cyime_whole_mixed;
+        if (to.first == end && full) return false;
+        if (to.first < end && full) before = true;
+      }
+  return before;
+}
+
+// Without its last character: what the sentence model compares while that one is not typed out (CYIME_TAIL_PREFIX).
+void DropLastCharacter(string* text) {
+  size_t at = text->size();
+  while (at > 0 && (static_cast<unsigned char>((*text)[at - 1]) & 0xC0) == 0x80) --at;
+  if (at > 0) text->resize(at - 1);
+}
+
 bool TypedReadsInFull(const SyllableGraph& graph) {
   const size_t end = graph.interpreted_length;
   if (end == 0) return false;
@@ -1101,6 +1125,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           vector<string> texts;
           texts.reserve(cands.size());
           for (const auto& c : cands) texts.push_back(c.sent->text());
+          // Experiment (host only for now): the last syllable not typed out, the sentence model compares the sentences up to it.
+          static const bool tail_prefix = [] { const char* v = std::getenv("CYIME_TAIL_PREFIX"); return v && *v == '1'; }();
+          if (tail_prefix && LastSyllableUnfinished(q.syllables))
+            for (auto& text : texts) DropLastCharacter(&text);
           vector<double> neural;
           const string kv_ctx = kv_opts->use_context ? left_context : string();
           if (T9ScoreSentencesSync(kv_opts->model, kv_ctx, texts, &neural) &&
