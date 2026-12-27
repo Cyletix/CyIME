@@ -45,7 +45,7 @@ using Found = std::set<std::pair<size_t, string>>;
 using Words = std::map<string, vector<int>>;  // 词 → 音节
 
 // 照定义一条一条比：这些键从头能不能读成这个词，读到哪里为止。
-Found OneByOne(const SyllableGraph& graph, const Words& words) {
+Found OneByOne(const SyllableGraph& graph, const Words& words, size_t start = 0) {
   Found found;
   for (const auto& [text, code] : words) {
     // how：1 整个打全，2 整个首字母，3 打全只差最后一个键；0 不管怎么打。
@@ -66,15 +66,15 @@ Found OneByOne(const SyllableGraph& graph, const Words& words) {
         read(depth + 1, end.first, how);
       }
     };
-    if (graph.cyime_unmixed_words) for (int how = 1; how <= 3; ++how) read(0, 0, how);
-    else read(0, 0, 0);
+    if (graph.cyime_unmixed_words) for (int how = 1; how <= 3; ++how) read(0, start, how);
+    else read(0, start, 0);
   }
   return found;
 }
 
-Found ByLookup(UserDictionary& user, const SyllableGraph& graph) {
+Found ByLookup(UserDictionary& user, const SyllableGraph& graph, size_t start = 0) {
   Found found;
-  if (const auto result = user.Lookup(graph, 0))
+  if (const auto result = user.Lookup(graph, start))
     for (auto& end : *result)
       for (auto& entries = end.second; !entries.exhausted(); entries.Next())
         found.insert({static_cast<size_t>(end.first), entries.Peek()->text});
@@ -142,7 +142,16 @@ int main(int argc, char** argv) {
   const auto compare = [&](int times, const char* when) {
     for (int i = 0; i < times && !failures; ++i) {
       const auto graph = graph_of(2 + static_cast<size_t>(pick(9)), i % 2);
-      const auto wanted = OneByOne(graph, words), found = ByLookup(user, graph);
+      const size_t start = static_cast<size_t>(pick(2));
+      const auto wanted = OneByOne(graph, words, start);
+      Found found;
+      if (pick(2)) {  // 一次按键里几个起点共用一个游标
+        UserDictionary::Batch batch(&user);
+        ByLookup(user, graph, 1 - start);
+        found = ByLookup(user, graph, start);
+      } else {
+        found = ByLookup(user, graph, start);
+      }
       found_words += wanted.size();
       if (wanted == found) continue;
       std::printf("%s，第 %d 次：应有 %zu 个，查出 %zu 个\n", when, i, wanted.size(), found.size());
