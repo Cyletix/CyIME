@@ -1325,7 +1325,7 @@ void T9SetChoosingWords(bool active) {
 }
 
 bool T9SentenceModelLoaded(const std::string& model) {
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(CYIME_SECOND_IN_BACKGROUND)  // the latter for the memory and thread checkers
   if (!T9UsesKvScorer(model)) return false;
   try {
     const auto resolved = ModelPathCache().Resolve(model);
