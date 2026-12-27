@@ -1,0 +1,1298 @@
+# 同音的三字以上词，词库次序和词组模型明显相反的，把更常说的提到前面。由 tools/ime_lab/long_word_order.py 生成，请勿手改。
+# 只往上提权重，提到原来排第一的那个词（第四列，构建时不读）的 1.1 倍。词<TAB>拼音<TAB>权重<TAB>越过谁
+阿奎那	a kui na	46	阿奎纳
+阿丽亚娜	a li ya na	134	阿里亚娜
+埃德蒙顿	ai de meng dun	67	艾德蒙顿
+艾尔多	ai er duo	124	埃尔多
+爱心形	ai xin xing	120	爱心行
+安公子	an gong zi	117	按工资
+按摩法	an mo fa	107	暗魔法
+安全检测	an quan jian ce	106	安全监测
+安全事件	an quan shi jian	124	安全时间
+安志杰	an zhi jie	26	按直接
+安装吗	an zhuang ma	109	安装码
+奥赛罗	ao sai luo	255	奥塞罗
+巴巴羊	ba ba yang	94	巴巴扬
+八代鱼	ba dai yu	91	八带鱼
+八卦田	ba gua tian	116	八卦天
+八角形	ba jiao xing	130	八角型
+巴拉迪	ba la di	130	巴拉蒂
+八思巴	ba si ba	89	八四八
+把政府	ba zheng fu	117	巴政府
+百鬼奕	bai gui yi	79	百鬼弈
+百合园	bai he yuan	100	百合苑
+白面儿	bai mian er	69	掰面儿
+摆牌子	bai pai zi	106	白拍子
+白塔寺	bai ta si	80	百塔寺
+白头盔	bai tou kui	20	白头蝰
+白衣秀士	bai yi xiu shi	90	白衣修士
+白玉京	bai yu jing	56	百喻经
+半个字儿	ban ge zi er	65	半个子儿
+办理登机手续	ban li deng ji shou xu	134	办理登记手续
+半失业	ban shi ye	112	办事业
+保持连接	bao chi lian jie	101	保持廉洁
+保存视频	bao cun shi pin	106	保存食品
+宝岛季	bao dao ji	109	报道集
+宝坻县	bao di xian	103	保底线
+报复性	bao fu xing	134	包覆性
+报过价	bao guo jia	116	报国家
+报价格	bao jia ge	112	保价格
+包家巷	bao jia xiang	107	保家乡
+暴力集团	bao li ji tuan	102	保利集团
+报名参展	bao ming can zhan	89	报名参战
+宝石类	bao shi lei	109	保湿类
+保养过	bao yang guo	130	包养过
+包圆儿	bao yuan er	60	包园儿
+保障线	bao zhang xian	100	保障险
+北安市	bei an shi	130	备案时
+被安置	bei an zhi	103	备案制
+北二街	bei er jie	111	贝尔杰
+卑贱者	bei jian zhe	82	被检者
+背景文化	bei jing wen hua	130	北京文化
+北京鸭	bei jing ya	120	北京亚
+倍受重视	bei shou zhong shi	84	备受重视
+北寺塔	bei si ta	130	贝斯塔
+本市人	ben shi ren	114	本是人
+碧海青天	bi hai qing tian	63	碧海情天
+碧利斯	bi li si	116	碧丽丝
+比手画脚	bi shou hua jiao	217	比手划脚
+边盯着	bian ding zhe	70	编订者
+边改边	bian gai bian	136	便改变
+编辑了	bian ji le	130	变挤了
+便携性	bian xie xing	130	便携型
+边翼卫	bian yi wei	123	编译为
+编造出	bian zao chu	105	变造出
+标签纸	biao qian zhi	105	标签值
+标准舞	biao zhun wu	116	标准五
+别苗头	bie miao tou	34	别描头
+憋死了	bie si le	667	别死了
+病例分析	bing li fen xi	130	病理分析
+并指出	bing zhi chu	92	兵之初
+波动性	bo dong xing	134	搏动性
+拨来拨去	bo lai bo qu	177	播来播去
+波斯特	bo si te	139	博斯特
+博瓦尔	bo wa er	84	伯瓦尔
+不便者	bu bian zhe	109	不变者
+补偿性	bu chang xing	108	补偿型
+不带了	bu dai le	212	不待了
+不懂我	bu dong wo	177	不动窝
+不分离	bu fen li	119	部分离
+不负人	bu fu ren	112	步夫人
+不即不离	bu ji bu li	42	不激不厉
+不可胜数	bu ke sheng shu	53	不可胜书
+不是在	bu shi zai	271	不实在
+捕食植物	bu shi zhi wu	37	不识之无
+不锈钢管	bu xiu gang guan	130	不锈钢罐
+不要放	bu yao fang	299	不要房
+不宜吃	bu yi chi	108	不宜迟
+不做人	bu zuo ren	114	不坐人
+踩踩背	cai cai bei	46	猜猜呗
+采访机	cai fang ji	120	采访记
+财付通	cai fu tong	106	财富通
+才高志广	cai gao zhi guang	17	才高智广
+彩色版	cai se ban	107	彩色板
+彩色画	cai se hua	116	彩色花
+彩图版	cai tu ban	60	彩涂板
+财物价值	cai wu jia zhi	108	财务价值
+参战国	can zhan guo	101	参展国
+插不上	cha bu shang	114	查不上
+差着呢	cha zhe ne	7	插着呢
+拆迁房	chai qian fang	111	拆迁方
+产卵期	chan luan qi	177	产卵器
+产品滞销	chan pin zhi xiao	134	产品直销
+长春功	chang chun gong	189	长春宫
+畅春园	chang chun yuan	107	长春园
+敞开式	chang kai shi	97	常开式
+长平公主	chang ping gong zhu	101	昌平公主
+长期失业	chang qi shi ye	120	长期事业
+长生劫	chang sheng jie	81	昌盛街
+常识课	chang shi ke	140	长时刻
+抄过来	chao guo lai	168	吵过来
+超重量级	chao zhong liang ji	144	超中量级
+撤出去	che chu qu	167	扯出去
+车辆重心	che liang zhong xin	111	车辆中心
+陈百祥	chen bai xiang	2	陈柏祥
+陈明昊	chen ming hao	74	陈名豪
+陈年烈苟	chen nian lie gou	19	陈年烈狗
+撑竿跳高	cheng gan tiao gao	71	撑杆跳高
+惩戒力度	cheng jie li du	93	承接力度
+成平面	cheng ping mian	80	承平面
+程书林	cheng shu lin	114	成熟林
+成长型思维	cheng zhang xing si wei	80	成长性思维
+蚩尤旗	chi you qi	108	持有期
+出漏子	chu lou zi	73	出娄子
+楚文化	chu wen hua	120	出文化
+除雪剂	chu xue ji	103	初学记
+初一位	chu yi wei	94	除异味
+出油量	chu you liang	64	储油量
+传道士	chuan dao shi	91	传导式
+传奇式	chuan qi shi	144	川崎市
+传说任务	chuan shuo ren wu	25	传说人物
+传送者	chuan song zhe	87	传诵着
+创新路	chuang xin lu	89	闯新路
+春蕾计划	chun lei ji hua	92	春雷计划
+词概念	ci gai nian	134	此概念
+摧毁性	cui hui xing	51	催毁性
+崔叡娜	cui rui na	38	崔睿娜
+崔宇植	cui yu zhi	101	崔与之
+错误连接	cuo wu lian jie	104	错误链接
+答辩书	da bian shu	112	大变数
+大饽饽	da bo bo	139	大波波
+打冲锋	da chong feng	130	大冲锋
+达道路	da dao lu	123	大道路
+打嘟噜	da du lu	177	大度路
+达尔富尔	da er fu er	196	达尔福尔
+大和田	da he tian	98	大河田
+搭架子	da jia zi	135	大架子
+大开方便之门	da kai fang bian zhi men	87	打开方便之门
+大丽菊	da li ju	98	大力矩
+打女人	da nv ren	3224	大女人
+大迁移	da qian yi	95	达千亿
+打人柳	da ren liu	114	大人流
+打人者	da ren zhe	120	大人者
+打手势	da shou shi	91	打手式
+大腿根	da tui gen	116	大腿跟
+大尾翼	da wei yi	119	大卫衣
+大巫师	da wu shi	140	大武士
+大细路	da xi lu	115	大西路
+大喜宙	da xi zhou	104	大西洲
+答谢词	da xie ci	109	大写词
+大兴水利	da xing shui li	95	大型水利
+大源村	da yuan cun	93	大元村
+大月氏	da yue zhi	62	大月支
+大致是	da zhi shi	124	大知识
+带电粒子	dai dian li zi	92	带电离子
+淡红色	dan hong se	119	丹红色
+淡化处理	dan hua chu li	87	氮化处理
+单集时长	dan ji shi chang	103	淡季市场
+单循环	dan xun huan	94	氮循环
+单音字	dan yin zi	101	单因子
+单元集	dan yuan ji	101	单元机
+导电率	dao dian lv	65	到店率
+道了声	dao le sheng	133	到了省
+得而达	de er da	101	得儿哒
+德国化	de guo hua	212	德国话
+狄波拉	di bo la	93	底波拉
+第二性	di er xing	138	第二型
+第九点	di jiu dian	91	第九殿
+第六站	di liu zhan	102	第六战
+第七站	di qi zhan	100	第七战
+第三档	di san dang	138	第三党
+第三枪	di san qiang	130	第三强
+第十甫	di shi fu	93	第十幅
+第十九集	di shi jiu ji	89	第十九季
+地摊经济	di tan jing ji	96	低碳经济
+第五稿	di wu gao	113	第五高
+底下人	di xia ren	160	地下人
+第一功	di yi gong	130	第一宫
+帝梓元	di zi yuan	111	低资源
+电报机	dian bao ji	56	电刨机
+点炉子	dian lu zi	134	电炉子
+电气安装	dian qi an zhuang	105	电器安装
+电气部分	dian qi bu fen	109	电器部分
+电器开关	dian qi kai guan	102	电气开关
+电气控制	dian qi kong zhi	111	电器控制
+电器维修	dian qi wei xiu	102	电气维修
+电气系统	dian qi xi tong	116	电器系统
+电气线路	dian qi xian lu	102	电器线路
+电器元件	dian qi yuan jian	95	电气元件
+点下来	dian xia lai	118	垫下来
+电影票房	dian ying piao fang	100	点映票房
+雕刻师	diao ke shi	117	雕刻时
+调研室	diao yan shi	158	调研时
+东方青苍	dong fang qing cang	70	东方清仓
+冬将军	dong jiang jun	107	董将军
+东流路	dong liu lu	93	东六路
+东六区	dong liu qu	107	东流去
+东升村	dong sheng cun	103	东胜村
+董太后	dong tai hou	105	东太后
+都想去	dou xiang qu	208	都想娶
+独不见	du bu jian	75	渡部建
+都察院	du cha yuan	130	督察院
+都市修仙	du shi xiu xian	97	都市休闲
+读死书	du si shu	95	读私塾
+短子线	duan zi xian	81	端子线
+堆在了一起	dui zai le yi qi	189	对在了一起
+多功能性	duo gong neng xing	134	多功能型
+多了去	duo le qu	215	多乐趣
+多肽链	duo tai lian	80	多肽连
+恶心人吗	e xin ren ma	80	恶心人嘛
+二次公式	er ci gong shi	94	二次公示
+二十五史	er shi wu shi	98	二十五师
+法利赛人	fa li sai ren	64	法利塞人
+发没发货呀	fa mei fa huo ya	80	发没发火呀
+发泡剂	fa pao ji	100	发泡机
+法治副校长	fa zhi fu xiao zhang	72	法制副校长
+反射角	fan she jiao	93	泛社交
+樊亦敏	fan yi min	136	反移民
+房大人	fang da ren	115	方大人
+防火板	fang huo ban	106	防火办
+防火期	fang huo qi	97	防火漆
+防空体系	fang kong ti xi	84	防控体系
+防空系统	fang kong xi tong	104	防控系统
+防空演练	fang kong yan lian	93	防控演练
+费安娜	fei an na	106	菲安娜
+废黜太子	fei chu tai zi	95	废除太子
+菲尔兹奖	fei er zi jiang	67	费尔兹奖
+非公版	fei gong ban	100	非公办
+非交不可	fei jiao bu ke	51	非叫不可
+费里尼	fei li ni	196	费利尼
+非实质	fei shi zhi	96	肺实质
+肺循环	fei xun huan	114	非循环
+非英雄	fei ying xiong	112	费英雄
+非洲鲫	fei zhou ji	130	非洲籍
+分不低	fen bu di	140	分布地
+分叉的	fen cha de	13	分岔的
+分栏目	fen lan mu	112	芬兰木
+分离性	fen li xing	130	分离型
+分裂为	fen lie wei	107	分列为
+分三期	fen san qi	103	分散器
+风电场	feng dian chang	103	风电厂
+风洞试验	feng dong shi yan	90	风洞实验
+风力机	feng li ji	94	风力计
+风水术	feng shui shu	108	风水书
+风险评价	feng xian ping jia	91	风险平价
+浮动式	fu dong shi	130	副董事
+复发性	fu fa xing	108	复发型
+赋分制	fu fen zhi	70	父分支
+复合膜	fu he mo	84	复合模
+福华路	fu hua lu	89	富华路
+孵化率	fu hua lv	75	氟化铝
+伏见司	fu jian si	112	附件四
+弗兰德	fu lan de	125	福兰德
+弗里克	fu li ke	136	弗利克
+负利率	fu li lv	203	复利率
+福民新村	fu min xin cun	80	富民新村
+父母官	fu mu guan	129	父母管
+芙蓉石	fu rong shi	87	芙蓉世
+福山县	fu shan xian	130	富山县
+辐射监测	fu she jian ce	103	辐射检测
+辐射线	fu she xian	196	幅射线
+俯首就擒	fu shou jiu qin	13	负手就擒
+服务界	fu wu jie	130	服务节
+服务时	fu wu shi	115	服务式
+负相关	fu xiang guan	100	复相关
+抚养关系	fu yang guan xi	86	扶养关系
+抚养义务	fu yang yi wu	93	扶养义务
+府右街	fu you jie	78	妇幼节
+赋值为	fu zhi wei	118	复制为
+改革开放史	gai ge kai fang shi	120	改革开放时
+改机制	gai ji zhi	117	该机制
+改配置	gai pei zhi	118	该配置
+干巴巴	gan ba ba	180	干爸爸
+甘草粉	gan cao fen	78	干草粉
+干锅鸡	gan guo ji	94	干果机
+赶紧去	gan jin qu	221	赶进去
+甘冒风险	gan mao feng xian	96	敢冒风险
+干洗机	gan xi ji	139	干洗剂
+刚上市	gang shang shi	102	港上市
+钢制品	gang zhi pin	89	港制品
+高度自治	gao du zi zhi	101	高度自制
+搞管理	gao guan li	116	高管理
+高君宇	gao jun yu	75	高君雨
+高力士	gao li shi	97	高丽史
+高山靴	gao shan xue	108	高山雪
+高校合作	gao xiao he zuo	97	高效合作
+高新实验	gao xin shi yan	70	高鑫饰演
+搞政治	gao zheng zhi	115	高政治
+咯咯咯咯	ge ge ge ge	289	哥哥哥哥
+格利扎	ge li zha	90	隔离栅
+哥罗芳	ge luo fang	38	哥罗仿
+革命意志	ge ming yi zhi	98	革命遗址
+革命志士	ge ming zhi shi	107	革命知识
+割席分座	ge xi fen zuo	18	割席分坐
+更多资讯	geng duo zi xun	114	更多咨询
+工程版	gong cheng ban	108	工程板
+工程上	gong cheng shang	104	工程商
+工程实践	gong cheng shi jian	120	工程时间
+攻城战	gong cheng zhan	114	工程站
+供给端	gong ji duan	108	攻击端
+供给方	gong ji fang	113	攻击方
+攻克难关	gong ke nan guan	54	共克难关
+功率大	gong lv da	112	功率达
+功率计	gong lv ji	95	功率级
+功能是	gong neng shi	130	功能室
+功能系统	gong neng xi tong	65	供能系统
+公司收益	gong si shou yi	109	公司受益
+恭维话	gong wei hua	72	宫闱画
+工业路	gong ye lu	100	工业炉
+贡院街	gong yuan jie	134	公园街
+公制单位	gong zhi dan wei	92	供职单位
+骨结核	gu jie he	106	骨结合
+股票机	gu piao ji	134	股票及
+估税员	gu shui yuan	34	谷水苑
+姑爷爷	gu ye ye	112	古爷爷
+灌溉渠	guan gai qu	97	灌溉区
+官官相卫	guan guan xiang wei	39	官官相为
+观音像	guan yin xiang	103	观印象
+咣咣当当	guang guang dang dang	59	光光荡荡
+光明网	guang ming wang	112	光明王
+广元西路	guang yuan xi lu	84	广园西路
+广州去	guang zhou qu	131	广州区
+桂花路	gui hua lu	115	规划路
+郭宝坤	guo bao kun	21	郭保坤
+过渡性	guo du xing	177	过度性
+果戈里	guo ge li	120	国歌里
+国际观	guo ji guan	108	国际馆
+国际事件	guo ji shi jian	124	国际时间
+国际视野	guo ji shi ye	134	国际事业
+国际校区	guo ji xiao qu	112	国际小区
+国际游	guo ji you	116	国际油
+国际语	guo ji yu	98	国际娱
+郭家店	guo jia dian	117	国家电
+国内售价	guo nei shou jia	101	国内首家
+国内同行	guo nei tong hang	96	国内通航
+过热蒸汽	guo re zheng qi	87	过热蒸气
+过一下	guo yi xia	156	国一下
+哈德斯	ha de si	177	哈得斯
+哈利利	ha li li	155	哈里里
+哈奴曼	ha nu man	130	哈努曼
+还不带	hai bu dai	170	还不戴
+海神庙	hai shen miao	79	海参苗
+海因斯	hai yin si	59	海印寺
+汗津津	han jin jin	48	汗浸浸
+含沙量	han sha liang	70	含砂量
+寒食节	han shi jie	114	韩世界
+韩世忠	han shi zhong	62	寒湿重
+航海界	hang hai jie	91	航海节
+河北籍	he bei ji	115	河北及
+和规划	he gui hua	96	合规化
+贺拉斯	he la si	136	赫拉斯
+核垄断	he long duan	84	合龙段
+何美钿	he mei tian	60	褐煤田
+和能力	he neng li	30	核能力
+河升镇	he sheng zhen	48	和盛镇
+核酸证明	he suan zheng ming	87	核算证明
+核心板	he xin ban	112	核心版
+核心机	he xin ji	105	核心级
+弘福寺	hong fu si	83	洪福寺
+后儿个	hou er ge	125	后二个
+厚钢板	hou gang ban	111	后钢板
+后实施	hou shi shi	76	厚实实
+候诊室	hou zhen shi	123	后真实
+槲寄生	hu ji sheng	130	户籍生
+虎将军	hu jiang jun	112	胡将军
+胡塞武装	hu sai wu zhuang	70	胡赛武装
+虎山路	hu shan lu	102	湖山路
+华灯宴	hua deng yan	64	花灯宴
+花和尚	hua he shang	108	华和尚
+画面里	hua mian li	48	花面狸
+花溪路	hua xi lu	103	华西路
+花溪区	hua xi qu	104	华西区
+画像师	hua xiang shi	90	画像石
+化学界	hua xue jie	106	滑雪节
+滑雪胜地	hua xue sheng di	83	滑雪圣地
+花腰带	hua yao dai	62	花腰傣
+花园城	hua yuan cheng	79	花垣城
+黄巴巴	huang ba ba	119	黄爸爸
+皇家加勒比邮轮	huang jia jia le bi you lun	30	皇家加勒比游轮
+恢复能力	hui fu neng li	137	回复能力
+恢复青春	hui fu qing chun	191	回复青春
+汇合处	hui he chu	232	会合处
+徽州大道	hui zhou da dao	101	惠州大道
+徽州府	hui zhou fu	80	惠州府
+火力支援	huo li zhi yuan	93	活力之源
+火头军	huo tou jun	58	伙头军
+机车族	ji che zu	98	机车组
+继承性	ji cheng xing	112	集成型
+疾驰而去	ji chi er qu	40	急驰而去
+及处理	ji chu li	117	机处理
+积分器	ji fen qi	107	及分期
+几个图	ji ge tu	123	几个土
+计划是	ji hua shi	151	计划时
+计划员	ji hua yuan	62	际华园
+季姬击鸡记	ji ji ji ji ji	208	急急急急急
+机甲模式	ji jia mo shi	101	计价模式
+计件工	ji jian gong	177	基建工
+计量院	ji liang yuan	130	计量员
+纪念章	ji nian zhang	113	纪念张
+记事板	ji shi ban	114	及时办
+计数法	ji shu fa	85	奇数法
+给水处理	ji shui chu li	98	及水处理
+集水区	ji shui qu	98	积水区
+机械锁	ji xie suo	116	机械所
+鸡心领	ji xin ling	80	鸡心岭
+急性肝炎	ji xing gan yan	56	己型肝炎
+畸形人	ji xing ren	137	急性人
+集邮册	ji you ce	96	击右侧
+机制性	ji zhi xing	103	机智性
+极坐标	ji zuo biao	72	极座标
+价格暴涨	jia ge bao zhang	108	价格保障
+夹河街	jia he jie	94	嘉禾街
+夹核桃	jia he tao	3	夹河套
+嘉禾舞	jia he wu	89	加合物
+嫁接法	jia jie fa	87	假借法
+佳偶天成	jia ou tian cheng	54	假偶天成
+加速计	jia su ji	112	加速机
+检测表	jian ce biao	113	监测表
+检测人员	jian ce ren yuan	108	监测人员
+监测显示	jian ce xian shi	136	检测显示
+检测员	jian ce yuan	106	检测院
+检测中	jian ce zhong	125	监测中
+监察对象	jian cha dui xiang	118	检查对象
+监察法	jian cha fa	136	检查法
+监察人	jian cha ren	112	检察人
+检查时间	jian cha shi jian	96	检察实践
+剑阁县	jian ge xian	106	间隔线
+建好了	jian hao le	241	见好了
+健康秤	jian kang cheng	114	健康城
+健康权	jian kang quan	115	健康圈
+建设时	jian she shi	108	建设市
+建议是	jian yi shi	144	简易式
+简约型	jian yue xing	100	简约性
+剪指甲	jian zhi jia	130	健之佳
+江安县	jiang an xian	95	江岸线
+降幅达	jiang fu da	120	降幅大
+蒋光太	jiang guang tai	69	蒋光泰
+蒋家村	jiang jia cun	90	江家村
+讲事实	jiang shi shi	111	将适时
+交叉射击	jiao cha she ji	108	交叉设计
+教会法	jiao hui fa	86	交会法
+教学性	jiao xue xing	112	教学型
+交易时间	jiao yi shi jian	130	交易事件
+交织成	jiao zhi cheng	96	教职成
+结晶化	jie jing hua	101	洁净化
+结晶水	jie jing shui	101	洁净水
+解决的	jie jue de	366	姐觉得
+截面积	jie mian ji	102	界面剂
+截面图	jie mian tu	116	界面图
+阶梯式	jie ti shi	115	解题时
+戒严令	jie yan ling	58	解严令
+截止期	jie zhi qi	98	节制器
+金巴利	jin ba li	115	金巴黎
+金采源	jin cai yuan	15	金才园
+晋城市	jin cheng shi	128	进城市
+金桂苑	jin gui yuan	86	金桂园
+紧密连接	jin mi lian jie	87	紧密联结
+金属盾	jin shu dun	100	金属吨
+金属性	jin shu xing	113	金属型
+金锁记	jin suo ji	98	紧缩机
+金圆券	jin yuan quan	177	金元券
+惊慌无措	jing huang wu cuo	41	惊惶无措
+竞技项目	jing ji xiang mu	115	经济项目
+惊醒的	jing xing de	45	警醒的
+竞选中	jing xuan zhong	119	精选中
+经验是	jing yan shi	113	经验式
+精英男	jing ying nan	113	经营难
+经营之道	jing ying zhi dao	108	经营指导
+旧产品	jiu chan pin	130	酒产品
+救生袋	jiu sheng dai	94	救生带
+九十九万	jiu shi jiu wan	90	九十九湾
+就医者	jiu yi zhe	177	就以这
+九洲城	jiu zhou cheng	101	九州城
+九洲港	jiu zhou gang	98	九州港
+剧风行动	ju feng xing dong	103	飓风行动
+具俊晔	ju jun ye	17	具俊烨
+剧情反转	ju qing fan zhuan	102	剧情翻转
+绝无此事	jue wu ci shi	64	决无此事
+郡县制度	jun xian zhi du	100	军衔制度
+均质机	jun zhi ji	90	菌制剂
+开发性	kai fa xing	127	开发行
+凯里市	kai li shi	123	开历史
+开学仪式	kai xue yi shi	97	开学伊始
+看风驶船	kan feng shi chuan	34	看风使船
+考察学生	kao cha xue sheng	102	考查学生
+靠知识	kao zhi shi	115	考知识
+可不就	ke bu jiu	10	可补救
+科迪亚克	ke di ya ke	76	柯迪亚克
+可可儿	ke ke er	158	克克尔
+可可树	ke ke shu	90	棵棵树
+科雷亚	ke lei ya	92	克蕾雅
+柯立芝	ke li zhi	79	克力芝
+克洛德	ke luo de	251	克罗德
+科摩罗	ke mo luo	136	科摩洛
+可以问	ke yi wen	139	可以闻
+可证实	ke zheng shi	125	可正式
+空间上	kong jian shang	106	空间商
+孔令奇	kong ling qi	32	孔令麒
+空置房	kong zhi fang	114	控制方
+控制杆	kong zhi gan	138	控制感
+控制项	kong zhi xiang	101	空纸箱
+口罩姬	kou zhao ji	111	口罩机
+库马尔	ku ma er	120	库玛尔
+扩散性	kuo san xing	105	扩散型
+烂得出奇	lan de chu qi	62	蓝得出奇
+朗费罗	lang fei luo	53	郎费罗
+朗尼克	lang ni ke	85	朗尼科
+了什么	le shen me	248	乐什么
+雷电击	lei dian ji	82	雷电计
+累积量	lei ji liang	109	累计量
+雷击木	lei ji mu	61	垒积木
+雷属性	lei shu xing	83	类属性
+冷冻剂	leng dong ji	104	冷冻鸡
+犁鼻器	li bi qi	52	李璧琦
+里程达到	li cheng da dao	73	荔城大道
+李夫人	li fu ren	112	黎夫人
+立基于	li ji yu	65	李己雨
+李景隆	li jing long	63	李景珑
+李乐琪	li le qi	30	李乐祺
+莉莉娅	li li ya	131	丽莉亚
+李丽珍	li li zhen	86	黎里镇
+李洛克	li luo ke	105	力洛克
+沥青路	li qing lu	86	李清露
+李晟敏	li sheng min	62	李圣旻
+历史古迹	li shi gu ji	95	历史古籍
+李施嬅	li shi hua	118	历史画
+李世英	li shi ying	89	李是英
+立项书	li xiang shu	106	立项数
+理想值	li xiang zhi	96	李湘之
+李孝利	li xiao li	107	李小莉
+李小双	li xiao shuang	69	李肖爽
+利亚纳	li ya na	126	莉亚娜
+李妍熙	li yan xi	40	李沇熹
+离子浓度	li zi nong du	189	粒子浓度
+连城镇	lian cheng zhen	103	莲城镇
+联动性	lian dong xing	106	联动型
+连根拔除	lian gen ba chu	232	连根拔出
+连接关系	lian jie guan xi	118	链接关系
+连接口	lian jie kou	112	连接扣
+连接性	lian jie xing	113	连接型
+联络官	lian luo guan	189	连络官
+联锁装置	lian suo zhuang zhi	104	连锁装置
+连通性	lian tong xing	107	联通性
+两百几	liang bai ji	91	两百级
+两大主题	liang da zhu ti	103	两大主体
+靓丽风景线	liang li feng jing xian	83	亮丽风景线
+临时组	lin shi zu	112	临时租
+林予曦	lin yu xi	51	林予晞
+灵公主	ling gong zhu	107	凌公主
+凌凌乱乱	ling ling luan luan	50	零零乱乱
+凌虚子	ling xu zi	76	灵虚子
+灵异咒	ling yi zhou	52	凌异洲
+零用金	ling yong jin	96	零佣金
+流芳千古	liu fang qian gu	43	留芳千古
+硫化汞	liu hua gong	87	硫化工
+溜滑梯	liu hua ti	46	硫化锑
+刘教官	liu jiao guan	97	六角管
+刘清扬	liu qing yang	106	柳青阳
+柳似伊	liu si yi	104	六四一
+刘思媛	liu si yuan	94	刘思缘
+六星街	liu xing jie	106	流星街
+流行曲	liu xing qu	127	流行区
+六祖惠能大师	liu zu hui neng da shi	67	六祖慧能大师
+龙驭上宾	long yu shang bin	14	龙御上宾
+录取书	lu qu shu	107	录取数
+录制视频	lu zhi shi pin	86	卤制食品
+罗贝尔	luo bei er	128	罗贝儿
+罗迪克	luo di ke	97	洛迪克
+洛江区	luo jiang qu	92	罗江区
+珞瑜路	luo yu lu	50	珞喻路
+旅发会	lv fa hui	104	绿发会
+律师界	lv shi jie	118	绿世界
+骂得狠	ma de hen	137	麻得很
+马格南	ma ge nan	94	玛格南
+马卡洛夫	ma ka luo fu	130	马卡罗夫
+马来语	ma lai yu	95	马来玉
+马奇诺	ma qi nuo	2	玛琪诺
+脉冲星	mai chong xing	104	脉冲型
+卖萝卜	mai luo bo	170	买萝卜
+麦芽茶	mai ya cha	90	脉压差
+毛家湾	mao jia wan	68	卯家湾
+贸易界	mao yi jie	111	贸易街
+美妇人	mei fu ren	114	梅夫人
+没过去	mei guo qu	120	美国区
+美国议员	mei guo yi yuan	133	美国医院
+美国众议院	mei guo zhong yi yuan	134	美国众议员
+梅里斯	mei li si	91	梅丽丝
+梅琳娜	mei lin na	101	美琳娜
+没视频	mei shi pin	116	美食品
+美术界	mei shu jie	106	美术节
+美学观	mei xue guan	94	美学馆
+门诊室	men zhen shi	119	门诊时
+密闭性	mi bi xing	96	密闭型
+蜜汁鸡腿	mi zhi ji tui	76	秘制鸡腿
+缅甸语	mian dian yu	98	缅甸玉
+灭菌剂	mie jun ji	103	灭菌机
+民间工艺	min jian gong yi	104	民间公益
+民主意识	min zhu yi shi	91	民主议事
+明日花	ming ri hua	108	明日华
+明与暗	ming yu an	100	名誉案
+抹得开	mo de kai	106	磨得开
+摩尔根	mo er gen	91	墨尔根
+魔法科	mo fa ke	120	魔法课
+墨菲特	mo fei te	139	莫菲特
+磨光机	mo guang ji	57	抹光机
+摩肩接踵	mo jian jie zhong	177	磨肩接踵
+末节之王	mo jie zhi wang	130	魔界之王
+莫提斯	mo ti si	95	墨提斯
+某项目	mou xiang mu	109	谋项目
+慕容复	mu rong fu	94	慕容府
+那拉氏	na la shi	57	纳喇氏
+纳兰迦	na lan jia	103	纳兰家
+耐火性	nai huo xing	98	耐火型
+南澳洲	nan ao zhou	95	南澳州
+难以估计	nan yi gu ji	103	难以顾及
+内蒙古高原	nei meng gu gao yuan	86	内蒙古高院
+内置弹舱	nei zhi dan cang	58	内置弹仓
+能把我	neng ba wo	146	能把握
+呢大衣	ni da yi	943	你大衣
+你反应	ni fan ying	189	逆反应
+年代记	nian dai ji	95	年代际
+年轻着	nian qing zhe	119	年轻者
+涅槃经	nie pan jing	84	涅槃境
+怒吼着	nu hou zhe	87	怒吼者
+帕罗特	pa luo te	93	帕洛特
+培训学院	pei xun xue yuan	130	培训学员
+枇杷露	pi pa lu	84	琵琶录
+皮制手套	pi zhi shou tao	93	皮质手套
+朴振英	piao zhen ying	43	朴镇英
+平方寸	ping fang cun	101	平房村
+平衡论	ping heng lun	100	平衡轮
+破碎险	po sui xian	101	破碎线
+菩提迦耶	pu ti jia ye	20	菩提伽耶
+普通弹	pu tong dan	130	普通单
+扑下去	pu xia qu	118	铺下去
+气包子	qi bao zi	78	七保子
+骑车出行	qi che chu xing	108	汽车出行
+启动开关	qi dong kai guan	65	气动开关
+汽缸盖	qi gang gai	86	气缸盖
+齐将军	qi jiang jun	113	七将军
+栖居于	qi ju yu	134	齐聚于
+齐闵王	qi min wang	46	齐湣王
+骑士礼	qi shi li	130	七十里
+栖息处	qi xi chu	64	憩息处
+栖息着	qi xi zhe	130	奇袭者
+七星阵	qi xing zhen	100	七星镇
+琪娅拉	qi ya la	117	奇亚拉
+谦大爷	qian da ye	109	钱大爷
+千山区	qian shan qu	101	浅山区
+牵上来	qian shang lai	177	潜上来
+签完名	qian wan ming	136	千万名
+签一份	qian yi fen	9	前一份
+潜渊症	qian yuan zheng	97	仟元整
+牵制性	qian zhi xing	102	前置性
+强力击	qiang li ji	108	强力机
+抢占式	qiang zhan shi	112	枪战士
+敲下去	qiao xia qu	117	翘下去
+巧着呢	qiao zhe ne	13	瞧着呢
+情报室	qing bao shi	106	情报师
+轻财好施	qing cai hao shi	13	轻财好士
+清纯美女	qing chun mei nv	112	青春美女
+清纯系	qing chun xi	133	青春系
+清纯玉女	qing chun yu nv	136	青春玉女
+氰化氢	qing hua qing	38	氢化氰
+清晖园	qing hui yuan	112	轻会员
+青年报	qing nian bao	117	青年包
+清水岩	qing shui yan	101	清水烟
+青原区	qing yuan qu	78	清苑区
+求爱信	qiu ai xin	120	求爱心
+驱虫剂	qu chong ji	126	去冲击
+驱动着	qu dong zhe	115	驱动者
+趋光性	qu guang xing	64	屈光性
+去人社局	qu ren she ju	91	区人社局
+去太去甚	qu tai qu shen	17	去泰去甚
+曲艺界	qu yi jie	81	曲艺节
+趋于稳定	qu yu wen ding	108	区域稳定
+去之前	qu zhi qian	128	去致歉
+全国纪录	quan guo ji lu	130	全国记录
+全力保障	quan li bao zhang	112	权利保障
+全连接	quan lian jie	113	全链接
+全面继承	quan mian ji cheng	103	全面集成
+全面通缉	quan mian tong ji	106	全面统计
+全身乏力	quan shen fa li	98	全身法力
+全县第一	quan xian di yi	108	全线第一
+妊高症	ren gao zheng	50	妊高征
+任光晞	ren guang xi	105	任广西
+人力部	ren li bu	83	任吏部
+人物志	ren wu zhi	123	任务之
+如意街	ru yi jie	104	如意结
+萨满祭司	sa man ji si	85	萨满祭祀
+萨索洛	sa suo luo	119	萨索罗
+赛里木	sai li mu	114	塞利姆
+三分场	san fen chang	97	三分厂
+三个梨	san ge li	118	三个力
+三角井	san jiao jing	80	三焦经
+三角牌	san jiao pai	107	三角派
+三色堇	san se jin	104	三色金
+三山岛	san shan dao	87	三善道
+三十的	san shi de	13	散失的
+厦禾路	sha he lu	102	沙河路
+沙利叶	sha li ye	136	莎莉叶
+砂石路	sha shi lu	98	沙石路
+煽动性	shan dong xing	127	山东行
+山南路	shan nan lu	90	山南麓
+山水苑	shan shui yuan	105	山水园
+山西传媒	shan xi chuan mei	96	陕西传媒
+山西教育	shan xi jiao yu	111	陕西教育
+闪耀出	shan yao chu	96	山腰处
+上海有	shang hai you	137	上海游
+商河县	shang he xian	103	上和线
+上没有	shang mei you	138	尚没有
+伤面子	shang mian zi	92	赏面子
+商品性	shang pin xing	117	上品行
+上什么	shang shen me	658	伤什么
+上下川	shang xia chuan	130	上下船
+烧垃圾	shao la ji	122	少垃圾
+杓状软骨	shao zhuang ruan gu	14	勺状软骨
+舍甫琴科	she fu qin ke	64	舍夫琴科
+射击比赛	she ji bi sai	119	设计比赛
+射击馆	she ji guan	109	设计馆
+设计规划	she ji gui hua	109	涉及规划
+设计界	she ji jie	113	设计节
+神机雷	shen ji lei	115	审计类
+神经炎	shen jing yan	86	深井盐
+申请吗	shen qing ma	113	申请码
+伸缩性	shen suo xing	101	伸缩型
+身陷重围	shen xian chong wei	50	深陷重围
+生存性	sheng cun xing	112	生存型
+圣公会	sheng gong hui	93	省工会
+生化药	sheng hua yao	83	升华钥
+晟华苑	sheng hua yuan	83	圣华苑
+生活俭朴	sheng huo jian pu	94	生活简朴
+升级性	sheng ji xing	113	升级型
+升降屏	sheng jiang ping	89	升降平
+圣马力诺	sheng ma li nuo	189	圣马利诺
+十边形	shi bian xing	43	食变星
+石长线	shi chang xian	115	市场线
+史丹利	shi dan li	213	士丹利
+施甸县	shi dian xian	89	试点县
+适度控制	shi du kong zhi	189	湿度控制
+十二礼	shi er li	128	十二里
+十二亿	shi er yi	118	十二一
+施公案	shi gong an	101	市公安
+施工车	shi gong che	95	市公车
+实际产品	shi ji chan pin	97	试剂产品
+十几帧	shi ji zhen	70	石基镇
+实际支出	shi ji zhi chu	136	世纪之初
+时间价值	shi jian jia zhi	108	实践价值
+尸检结果	shi jian jie guo	137	事件结果
+时间去	shi jian qu	112	实践区
+世界名画	shi jie ming hua	94	世界名花
+市井文化	shi jing wen hua	94	诗经文化
+视觉性	shi jue xing	113	视觉型
+视觉影响	shi jue ying xiang	196	视觉影像
+实况报道	shi kuang bao dao	71	市况报道
+石墨化	shi mo hua	130	石漠化
+视频分类	shi pin fen lei	104	食品分类
+视频设置	shi pin she zhi	92	视频摄制
+视频时长	shi pin shi chang	117	食品市场
+视频信息	shi pin xin xi	109	食品信息
+视频制作	shi pin zhi zuo	107	食品制作
+十拳剑	shi quan jian	50	十全剑
+十三科	shi san ke	109	十三课
+市三院	shi san yuan	221	十三元
+时尚家居	shi shang jia ju	107	时尚家具
+实时动态	shi shi dong tai	107	实施动态
+实时控制	shi shi kong zhi	113	实施控制
+施氏食狮史	shi shi shi shi shi	281	是是是是是
+实时性	shi shi xing	203	时事性
+十数载	shi shu zai	95	史书载
+视死如生	shi si ru sheng	18	事死如生
+石炭酸	shi tan suan	78	石碳酸
+石头山	shi tou shan	80	狮头山
+施瓦布	shi wa bu	102	史瓦布
+使文明	shi wen ming	108	市文明
+是问题	shi wen ti	83	诗文体
+失效前	shi xiao qian	85	石小倩
+石小群	shi xiao qun	58	石筱群
+实验表明	shi yan biao ming	134	试验表明
+实验点	shi yan dian	122	试验点
+石岩湖	shi yan hu	72	石燕湖
+实验技术	shi yan ji shu	112	试验技术
+实用角度	shi yong jiao du	130	使用角度
+实用类	shi yong lei	120	使用类
+石油王	shi you wang	109	石油网
+侍御史	shi yu shi	85	时与势
+史语所	shi yu suo	75	十余所
+石长老	shi zhang lao	92	十长老
+施政报告	shi zheng bao gao	108	市政报告
+市值达	shi zhi da	112	市值大
+手持着	shou chi zhe	100	受持者
+受法律	shou fa lv	111	守法率
+受罚者	shou fa zhe	122	守法者
+手夹着	shou jia zhe	93	售假者
+受理人	shou li ren	105	收礼人
+手腕带	shou wan dai	86	手挽袋
+兽医院	shou yi yuan	105	手艺员
+数百步	shu bai bu	104	数百部
+梳得像	shu de xiang	91	熟得像
+数据清洗	shu ju qing xi	108	数据清晰
+树形图	shu xing tu	115	属性图
+数学史	shu xue shi	98	输血式
+数值化	shu zhi hua	26	数智化
+双龙巷	shuang long xiang	94	双龙乡
+水管车	shui guan che	98	水罐车
+水泥机	shui ni ji	130	水泥基
+水牛记	shui niu ji	93	水牛机
+税务人	shui wu ren	111	水务人
+水之精华	shui zhi jing hua	100	水质净化
+四大板块	si da ban kuai	98	四大版块
+四大部洲	si da bu zhou	104	四大步骤
+司法界	si fa jie	72	四法界
+四方脸	si fang lian	93	四方联
+丝瓜子	si gua zi	35	丝挂子
+四季宝	si ji bao	109	四季报
+死就死	si jiu si	94	四九四
+饲料鸡	si liao ji	109	饲料机
+四十七中	si shi qi zhong	72	四十七种
+思想活动	si xiang huo dong	106	四项活动
+松江鲈	song jiang lu	67	淞江路
+嵩山路	song shan lu	100	松山路
+送原石	song yuan shi	100	宋元时
+宋允儿	song yun er	81	宋芸儿
+苏玛丽	su ma li	114	苏玛利
+诉讼人	su song ren	91	宿松人
+太和镇	tai he zhen	85	太河镇
+台积电	tai ji dian	93	太极殿
+泰利斯	tai li si	125	泰丽丝
+太子参	tai zi shen	100	太子申
+探索性	tan suo xing	113	探索型
+檀香树	tan xiang shu	69	檀香属
+唐生明	tang sheng ming	19	唐盛铭
+桃花涧	tao hua jian	101	桃花尖
+特别地香	te bie de xiang	177	特别地想
+特蕾西娅	te lei xi ya	92	特雷西亚
+特吕弗	te lv fu	203	特吕福
+特色性	te se xing	111	特色型
+踢下去	ti xia qu	177	题下去
+填充剂	tian chong ji	106	填充机
+天地之始	tian di zhi shi	40	天地之势
+天平秤	tian ping cheng	102	天平称
+天然铀	tian ran you	113	天然油
+甜甜花	tian tian hua	131	天天花
+天天有	tian tian you	30	天天游
+天下闻名	tian xia wen ming	109	天下文明
+天祥院	tian xiang yuan	98	天香园
+条件是	tiao jian shi	32	条件式
+调解人	tiao jie ren	147	调节人
+调节性	tiao jie xing	114	调节型
+贴福字	tie fu zi	83	铁斧子
+铁公鸡	tie gong ji	80	铁公基
+听不见吗	ting bu jian ma	217	听不见嘛
+同长度	tong chang du	85	通畅度
+痛风石	tong feng shi	119	通风时
+统计员	tong ji yuan	105	统计源
+铜仁市	tong ren shi	98	同仁市
+通水管	tong shui guan	96	铜水管
+通信机	tong xin ji	50	同心髻
+同心结	tong xin jie	106	通信界
+通行权	tong xing quan	80	通行券
+同一等级	tong yi deng ji	103	统一登记
+统一市场	tong yi shi chang	91	同一市场
+投资股市	tou zi gu shi	114	投资故事
+途径地	tu jing di	118	途经地
+脱密期	tuo mi qi	105	托米奇
+拓展性	tuo zhan xing	118	拓展型
+佤咖啡	wa ka fei	161	哇咖啡
+歪点子	wai dian zi	109	外电子
+烷基八氮	wan ji ba dan	63	玩鸡巴蛋
+万里城	wan li cheng	130	万里程
+完全继承	wan quan ji cheng	113	完全集成
+完全性	wan quan xing	135	完全型
+完颜氏	wan yan shi	94	晚延时
+网络手机	wang luo shou ji	140	网络收集
+网络战	wang luo zhan	109	网络展
+王齐铭	wang qi ming	90	旺妻命
+网前球	wang qian qiu	81	王浅秋
+王世贞	wang shi zhen	13	王士禛
+妄言妄语	wang yan wang yu	35	网言网语
+王绎龙	wang yi long	2	汪一龙
+王致和	wang zhi he	95	王智和
+为标题	wei biao ti	134	未标题
+未成形	wei cheng xing	136	未成型
+未定型	wei ding xing	97	未定性
+魏都区	wei du qu	203	为读取
+为公司	wei gong si	117	微公司
+为基点	wei ji dian	97	微机电
+伪纪录片	wei ji lu pian	102	微纪录片
+危急情况	wei ji qing kuang	136	危机情况
+危机事件	wei ji shi jian	103	违纪事件
+为建设	wei jian she	108	未建设
+为开展	wei kai zhan	107	未开展
+纬来体育	wei lai ti yu	114	未来体育
+未命名	wei ming ming	115	为命名
+未名市	wei ming shi	130	未明示
+味事达	wei shi da	123	威士达
+唯心论	wei xin lun	72	违心论
+微信支付	wei xin zhi fu	105	微信之父
+魏嬿婉	wei yan wan	41	卫嬿婉
+伪元素	wei yuan su	105	微元素
+未阅读	wei yue du	108	微阅读
+未指定	wei zhi ding	106	未制定
+温布利	wen bu li	117	温布里
+问答式	wen da shi	120	问大师
+文德斯	wen de si	74	文德嗣
+文化祭	wen hua ji	107	文化季
+文化主题	wen hua zhu ti	105	文化主体
+文明之师	wen ming zhi shi	177	文明知识
+文学馆	wen xue guan	105	文学观
+我滴队友	wo di dui you	94	卧底队友
+我没呀	wo mei ya	142	我没压
+我们会	wo men hui	21347	我们回
+我们谨向	wo men jin xiang	125	我们尽享
+我是要	wo shi yao	151	我是妖
+我下去	wo xia qu	113	握下去
+五八八	wu ba ba	115	吴爸爸
+五代史	wu dai shi	112	五代时
+舞蹈者	wu dao zhe	96	悟道者
+无敌于	wu di yu	119	无地域
+五歌仙	wu ge xian	106	五个县
+五冠王	wu guan wang	82	污管网
+乌龟山	wu gui shan	51	五桂山
+污秽物	wu hui wu	196	舞会舞
+无机酸	wu ji suan	105	雾计算
+无酵饼	wu jiao bing	50	乌脚病
+武进区	wu jin qu	106	无禁区
+无精力	wu jing li	331	吴经理
+唔可以	wu ke yi	134	无可疑
+五灵王	wu ling wang	89	武陵王
+无奈是	wu nai shi	126	无奈时
+无气泡	wu qi pao	105	无起泡
+武契奇	wu qi qi	106	五七七
+吴起镇	wu qi zhen	13	梧栖镇
+污染性	wu ran xing	112	污染型
+武三思	wu san si	104	五三四
+无色彩	wu se cai	112	五色彩
+巫师帽	wu shi mao	72	舞狮帽
+武威市	wu wei shi	100	无为市
+无限长	wu xian chang	122	无现场
+无线连接	wu xian lian jie	109	无限连接
+五弦琴	wu xian qin	97	无弦琴
+无限生机	wu xian sheng ji	111	无线升级
+无限维	wu xian wei	109	无纤维
+无限性	wu xian xing	113	无线型
+无相水	wu xiang shui	100	五箱水
+五行阵	wu xing zhen	102	五星镇
+无烟燃烧	wu yan ran shao	58	无焰燃烧
+乌夜啼	wu ye ti	112	无液体
+无忧节	wu you jie	117	无忧姐
+无支祁	wu zhi qi	48	巫支祁
+吴智强	wu zhi qiang	113	物质枪
+无重力	wu zhong li	60	五重礼
+西安地区	xi an di qu	189	西岸地区
+西北军	xi bei jun	101	西北郡
+西北路	xi bei lu	71	西北麓
+西城路	xi cheng lu	68	锡澄路
+戏法师	xi fa shi	111	洗发时
+喜峰口	xi feng kou	95	吸风口
+吸睛度	xi jing du	101	洗净度
+喜剧人物	xi ju ren wu	102	戏剧人物
+喜剧色彩	xi ju se cai	101	戏剧色彩
+戏剧艺术	xi ju yi shu	106	喜剧艺术
+西里斯	xi li si	124	希莉丝
+系列性	xi lie xing	123	系列型
+希律王	xi lv wang	92	细滤网
+吸入式	xi ru shi	100	吸入室
+吸湿器	xi shi qi	90	细石器
+系统上	xi tong shang	109	系统商
+希望集团	xi wang ji tuan	76	西王集团
+洗眼水	xi yan shui	93	稀盐水
+西洋琴	xi yang qin	62	西洋芹
+夕阳余晖	xi yang yu hui	134	夕阳余辉
+稀有植物	xi you zhi wu	130	稀有之物
+戏园子	xi yuan zi	93	锡原子
+闲得要死	xian de yao si	96	咸得要死
+纤维组织	xian wei zu zhi	112	县委组织
+显影剂	xian ying ji	97	县应急
+现在完成时	xian zai wan cheng shi	203	现在完成式
+现正式	xian zheng shi	92	宪政史
+县重点	xian zhong dian	159	先重点
+向东南	xiang dong nan	93	湘东南
+香港股市	xiang gang gu shi	114	香港故事
+香港南	xiang gang nan	115	香港男
+相关事件	xiang guan shi jian	117	相关时间
+享过福	xiang guo fu	84	相国府
+相互保	xiang hu bao	127	相互宝
+相互连接	xiang hu lian jie	106	相互链接
+想继承	xiang ji cheng	49	香鸡城
+橡胶垫	xiang jiao dian	108	相交点
+橡胶木	xiang jiao mu	80	橡胶模
+项目是	xiang mu shi	113	项目式
+象棋子	xiang qi zi	140	像妻子
+向人间	xiang ren jian	122	像人间
+香山公园	xiang shan gong yuan	111	象山公园
+香山路	xiang shan lu	107	象山路
+象山区	xiang shan qu	103	香山区
+像一部	xiang yi bu	130	想一步
+响应式	xiang ying shi	104	响应市
+笑发财	xiao fa cai	151	小发财
+小娇夫	xiao jiao fu	125	小教父
+小便宜	xiao pian yi	74	小偏宜
+小骑手	xiao qi shou	106	小棋手
+消声器	xiao sheng qi	136	小生气
+销售精英	xiao shou jing ying	107	销售经营
+小土坡	xiao tu po	129	小突破
+小圆肌	xiao yuan ji	177	校园祭
+小月儿	xiao yue er	89	萧月儿
+协作模式	xie zuo mo shi	128	写作模式
+协作任务	xie zuo ren wu	111	写作任务
+新板子	xin ban zi	108	新班子
+新城校区	xin cheng xiao qu	103	新城小区
+新合村	xin he cun	98	新河村
+新华桥	xin hua qiao	105	新华侨
+新见解	xin jian jie	107	新建街
+新康园	xin kang yuan	102	新抗原
+信陵君	xin ling jun	103	新领军
+新乡县	xin xiang xian	96	新乡贤
+新兴城市	xin xing cheng shi	113	新型城市
+新兴国家	xin xing guo jia	114	新型国家
+新兴技术	xin xing ji shu	130	新型技术
+新兴职业	xin xing zhi ye	111	新型职业
+新一线	xin yi xian	19	信宜县
+新预告	xin yu gao	113	信誉高
+新愿景	xin yuan jing	106	新远景
+新主题	xin zhu ti	114	新主体
+性别转换	xing bie zhuan huan	27	型别转换
+行房事	xing fang shi	111	性方式
+形势变化	xing shi bian hua	109	形式变化
+形式系统	xing shi xi tong	104	行驶系统
+行是行	xing shi xing	108	形式性
+性文化	xing wen hua	113	星文化
+幸运咖	xing yun ka	20	幸运卡
+行政监察	xing zheng jian cha	123	行政检查
+雄性化	xiong xing hua	107	雄性花
+修仙班	xiu xian ban	130	休闲版
+修正后	xiu zheng hou	111	修整后
+需承担	xu cheng dan	102	须承担
+徐皇后	xu huang hou	106	许皇后
+虚拟环境	xu ni huan jing	92	虚拟幻境
+学生自治	xue sheng zi zhi	112	学生自制
+巡回检查	xun hui jian cha	89	巡回检察
+训练科目	xun lian ke mu	90	训练课目
+寻情记	xun qing ji	79	殉情记
+亚原子	ya yuan zi	43	氩原子
+亚洲狮	ya zhou shi	113	亚洲史
+沿岸地区	yan an di qu	96	延安地区
+演化史	yan hua shi	101	烟花市
+研究馆	yan jiu guan	112	研究官
+研究站	yan jiu zhan	112	研究展
+演示版	yan shi ban	104	演示板
+延时器	yan shi qi	103	演示器
+偃鼠饮河	yan shu yin he	17	鼹鼠饮河
+堰头村	yan tou cun	78	岩头村
+严正花	yan zheng hua	93	严正化
+验证器	yan zheng qi	105	验证期
+炎症性	yan zheng xing	106	验证性
+氧化钇	yang hua yi	52	氧化铱
+羊奶粉	yang nai fen	94	洋奶粉
+姚贝娜	yao bei na	1634	要被那
+要到四	yao dao si	87	摇到四
+药事管理	yao shi guan li	111	钥匙管理
+叶警官	ye jing guan	105	夜景观
+也没钱	ye mei qian	17	也没签
+野无遗贤	ye wu yi xian	105	业务一线
+野着呢	ye zhe ne	3	掖着呢
+已部署	yi bu shu	148	一部书
+已采集	yi cai ji	91	一财季
+已登机	yi deng ji	118	以登记
+以高速	yi gao su	125	一高速
+以高效	yi gao xiao	125	一高校
+一公斤	yi gong jin	130	亿公斤
+颐和路	yi he lu	92	沂河路
+艺画开天	yi hua kai tian	51	一画开天
+以缓解	yi huan jie	136	一环节
+已汇报	yi hui bao	21	医惠保
+壹基金	yi ji jin	122	一基金
+一紧张	yi jin zhang	112	易紧张
+一开局	yi kai ju	96	已开具
+一开盘	yi kai pan	105	已开盘
+一开始是	yi kai shi shi	149	一开始时
+伊犁人	yi li ren	106	伊利人
+医疗站	yi liao zhan	105	医疗展
+一码事	yi ma shi	119	姨妈时
+一念间	yi nian jian	114	一年间
+以女性	yi nv xing	124	一女性
+一千瓦	yi qian wa	93	亿千瓦
+疫情爆发	yi qing bao fa	65	疫情暴发
+逸趣横生	yi qu heng sheng	35	异趣横生
+一人一首	yi ren yi shou	93	一人一兽
+一上网	yi shang wang	114	易上网
+已生成	yi sheng cheng	115	以生成
+一提醒	yi ti xing	125	已提醒
+一桶桶	yi tong tong	141	一通通
+以投资	yi tou zi	104	宜投资
+一拖五	yi tuo wu	106	依托物
+以完善	yi wan shan	116	已完善
+以西结	yi xi jie	126	一细节
+一下车	yi xia che	135	以下车
+医学史	yi xue shi	100	医学士
+一月一瓶	yi yue yi ping	83	一月一评
+一直就	yi zhi jiu	134	一至九
+以致谢意	yi zhi xie yi	96	一纸协议
+因变量	yin bian liang	93	隐变量
+因公负伤	yin gong fu shang	83	因工负伤
+引过去	yin guo qu	131	印过去
+音你心动	yin ni xin dong	82	因你心动
+饮品行业	yin pin hang ye	97	音频行业
+尹姝贻	yin shu yi	74	殷淑仪
+引水工程	yin shui gong cheng	98	饮水工程
+音乐合集	yin yue he ji	83	音乐合辑
+英格丽	ying ge li	106	硬隔离
+英国管	ying guo guan	111	英国馆
+应激反应	ying ji fan ying	134	应急反应
+应急食物	ying ji shi wu	101	应急事务
+盈利模式	ying li mo shi	103	营利模式
+影视展	ying shi zhan	109	影视站
+影像产品	ying xiang chan pin	114	影响产品
+影像技术	ying xiang ji shu	117	影响技术
+用事实	yong shi shi	120	勇士时
+又爱又痛	you ai you tong	69	有爱有痛
+有产品	you chan pin	117	由产品
+有点肥	you dian fei	37	邮电费
+由官方	you guan fang	95	攸关方
+右归丸	you gui wan	80	幽鬼丸
+有进有出	you jin you chu	51	右进右出
+有理化	you li hua	71	油里滑
+有链接	you lian jie	48	右连接
+有两天	you liang tian	189	有良田
+有美女	you mei nv	103	尤美女
+有名望	you ming wang	96	幽冥王
+由台湾	you tai wan	101	游台湾
+有线网	you xian wang	74	右贤王
+优先于	you xian yu	136	有限域
+有一场	you yi chang	32	游艺场
+幽影龙	you ying long	43	游盈隆
+由于是	you yu shi	36	有虞氏
+有政策	you zheng ce	114	由政策
+预测器	yu ce qi	108	预测期
+遇见飞天	yu jian fei tian	52	御剑飞天
+玉剑仙	yu jian xian	63	御剑仙
+盂兰节	yu lan jie	62	浴兰节
+娱乐榜	yu le bang	111	娱乐帮
+娱乐馆	yu le guan	91	娱乐观
+娱乐资讯	yu le zi xun	98	娱乐咨询
+玉林路	yu lin lu	7	榆林路
+预热器	yu re qi	94	预热期
+预设值	yu she zhi	102	预设置
+鱼尾狮	yu wei shi	98	鱼尾式
+雨无声	yu wu sheng	105	于无声
+裕西公园	yu xi gong yuan	41	语溪公园
+与娱乐	yu yu le	74	娱娱乐
+育种学	yu zhong xue	26	彧中穴
+圆球形	yuan qiu xing	130	圆球型
+元素力	yuan su li	17	元素里
+原型设计	yuan xing she ji	106	圆形设计
+援助者	yuan zhu zhe	94	原著者
+圆锥形	yuan zhui xing	100	圆锥型
+越来越狠	yue lai yue hen	129	越来越恨
+越南话	yue nan hua	116	越南化
+运动检测	yun dong jian ce	108	运动监测
+运动时长	yun dong shi chang	116	运动市场
+运沙船	yun sha chuan	57	运砂船
+云中君	yun zhong jun	91	云中郡
+扎纸匠	za zhi jiang	112	杂志奖
+再刺激	zai ci ji	115	再次集
+再生缘	zai sheng yuan	100	再生元
+再生纸	zai sheng zhi	111	再生之
+皂君庙	zao jun miao	82	灶君庙
+怎么出	zen me chu	144	怎么处
+增强实力	zeng qiang shi li	130	增强视力
+展示着	zhan shi zhe	134	展示者
+张杨路	zhang yang lu	106	张扬路
+找财务	zhao cai wu	85	招财舞
+找茬儿	zhao cha er	95	找碴儿
+照抄不误	zhao chao bu wu	21	照炒不误
+找到没	zhao dao mei	38	找倒霉
+照顾家	zhao gu jia	101	招股价
+召唤灵	zhao huan ling	106	召唤令
+招集会议	zhao ji hui yi	134	召集会议
+这个鞋	zhe ge xie	205	这个邪
+这个也	zhe ge ye	149	这个夜
+折光率	zhe guang lv	64	遮光率
+这设计	zhe she ji	93	折射计
+哲学化	zhe xue hua	183	这雪花
+这一家	zhe yi jia	84	折溢价
+这一条	zhe yi tiao	144	这一跳
+浙一医院	zhe yi yi yuan	43	浙医一院
+折中法	zhe zhong fa	63	折衷法
+真的会谢	zhen de hui xie	137	真的会写
+蒸汽加热	zheng qi jia re	97	蒸气加热
+蒸汽压力	zheng qi ya li	103	蒸气压力
+证券资讯	zheng quan zi xun	108	证券咨询
+整上瘾	zheng shang yin	127	正上瘾
+郑伊健	zheng yi jian	87	征意见
+政治目标	zheng zhi mu biao	108	整治目标
+政治事件	zheng zhi shi jian	116	整治时间
+直板手机	zhi ban shou ji	116	值班手机
+纸包鸡	zhi bao ji	92	植保机
+只表示	zhi biao shi	91	制表师
+支撑结构	zhi cheng jie gou	104	职称结构
+支持性	zhi chi xing	120	支持型
+指导方式	zhi dao fang shi	96	制导方式
+指定项目	zhi ding xiang mu	107	制定项目
+脂肪险	zhi fang xian	177	脂肪腺
+只会到	zhi hui dao	163	只回到
+指挥调度	zhi hui diao du	87	智慧调度
+指挥学校	zhi hui xue xiao	136	智慧学校
+直降到	zhi jiang dao	124	只降到
+直角坐标	zhi jiao zuo biao	57	直角座标
+直接到	zhi jie dao	106	只借到
+直接是	zhi jie shi	125	直接式
+直觉力	zhi jue li	85	知觉力
+直觉性	zhi jue xing	82	知觉性
+制冷业	zhi leng ye	130	制冷液
+智力型	zhi li xing	101	直立型
+滞留到	zhi liu dao	196	只留到
+芝麻酥	zhi ma su	105	芝麻素
+致命伴侣	zhi ming ban lv	52	致命伴旅
+支奴干	zhi nu gan	189	支努干
+知识阶级	zhi shi jie ji	40	智识阶级
+知识系统	zhi shi xi tong	115	指示系统
+纸业公司	zhi ye gong si	101	置业公司
+只占到	zhi zhan dao	126	只站到
+智障者	zhi zhang zhe	101	执掌者
+质子数	zhi zi shu	142	质子束
+中村悠一	zhong cun you yi	73	中村优一
+重点练习	zhong dian lian xi	135	重点联系
+中毒的	zhong du de	45	中度的
+终端上	zhong duan shang	102	终端商
+中国船舶	zhong guo chuan bo	109	中国传播
+中国风	zhong guo feng	224	中过风
+中国广电	zhong guo guang dian	98	中国光电
+中国通史	zhong guo tong shi	114	中国同事
+中国行	zhong guo xing	114	中国星
+中国有	zhong guo you	115	中国油
+中国语	zhong guo yu	130	中国玉
+中和街	zhong he jie	101	中和节
+重机厂	zhong ji chang	92	种鸡场
+中间期	zhong jian qi	107	中间漆
+重力场	zhong li chang	128	中立场
+中山医院	zhong shan yi yuan	90	中山一院
+中芯国际	zhong xin guo ji	109	中心国际
+中信控股	zhong xin kong gu	73	中新控股
+中性点	zhong xing dian	106	中型店
+中性化	zhong xing hua	108	中性花
+重型卡车	zhong xing ka che	100	中型卡车
+重型战斗机	zhong xing zhan dou ji	94	中型战斗机
+重型直升机	zhong xing zhi sheng ji	98	中型直升机
+中央军	zhong yang jun	103	中央郡
+中药企业	zhong yao qi ye	105	重要企业
+重要人士	zhong yao ren shi	96	重要人事
+重要事件	zhong yao shi jian	172	重要时间
+重资产	zhong zi chan	117	中资产
+种子公司	zhong zi gong si	130	中资公司
+钟子期	zhong zi qi	107	种子期
+中资企业	zhong zi qi ye	107	种子企业
+周立齐	zhou li qi	51	周励淇
+主服务器	zhu fu wu qi	82	主副武器
+祝贺信	zhu he xin	84	朱鹤新
+主机上	zhu ji shang	103	主机商
+朱利安尼	zhu li an ni	96	朱莉安妮
+伫立着	zhu li zhe	103	助力者
+逐梦前行	zhu meng qian xing	57	筑梦前行
+主使人	zhu shi ren	104	主事人
+主水晶	zhu shui jing	92	注水井
+朱载坖	zhu zai ji	60	朱载基
+转机处	zhuan ji chu	103	砖基础
+专项技术	zhuan xiang ji shu	112	转向技术
+卓越性	zhuo yue xing	107	卓越型
+资料夹	zi liao jia	112	资料架
+自然纯朴	zi ran chun pu	97	自然淳朴
+自然率	zi ran lv	98	自然律
+资源限制	zi yuan xian zhi	97	资源闲置
+紫云县	zi yun xian	95	紫云仙
+自治权	zi zhi quan	116	资质全
+自助服务	zi zhu fu wu	112	自主服务
+综合考察	zong he kao cha	92	综合考查
+总汇报	zong hui bao	135	总回报
+总监督	zong jian du	67	总碱度
+总监理	zong jian li	106	总监李
+总统令	zong tong ling	113	总统领
+走进群众	zou jin qun zhong	101	走近群众
+最近是	zui jin shi	144	最近时
+最重感情	zui zhong gan qing	119	最终感情
+坐标轴	zuo biao zhou	113	座标轴
+做道场	zuo dao chang	104	坐道场
+坐沙发	zuo sha fa	131	做沙发
+昨天是	zuo tian shi	111	座天使
+做吸脂	zuo xi zhi	119	做细致
