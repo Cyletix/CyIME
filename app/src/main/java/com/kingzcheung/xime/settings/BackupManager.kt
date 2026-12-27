@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import android.net.Uri
 import com.kingzcheung.xime.BuildConfig
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.OutputStream
 import java.util.zip.ZipEntry
@@ -509,7 +510,12 @@ object BackupManager {
     suspend fun importBackup(context: Context, bytes: ByteArray): Result<Unit> =
         // 做到一半离开页面也做完：以前页面一关，重新部署那步被取消，刚写进去的又悄悄整份退回，用户以为恢复好了。
         // 也不在主线程做：从云端恢复以前整段都在主线程，部署要好几秒，界面卡死，系统可能就在半路把进程关掉。
-        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) { importWhole(context, bytes) }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+            // 离开页面后还在做，回来又点一次：排队，不交叉着写。
+            importMutex.withLock { importWhole(context, bytes) }
+        }
+
+    private val importMutex = kotlinx.coroutines.sync.Mutex()
 
     private const val RESTORE_STATE = "restore_state"
     private const val INTERRUPTED = "interrupted"
@@ -520,9 +526,7 @@ object BackupManager {
      */
     fun recoverInterruptedRestore(context: Context) {
         val result = BackupRestoreTransaction.recoverInterrupted(context.filesDir, preferenceStore(context)) { settled ->
-            // 退回来的设置里写着「已部署」，可编译结果可能是照备份编到一半的。
-            SettingsPreferences.setDeploymentDone(context, false)
-            com.kingzcheung.xime.rime.RimeConfigHelper.requireFullStart(context)
+            com.kingzcheung.xime.rime.RimeConfigHelper.forgetDeployment(context)
             context.getSharedPreferences(RESTORE_STATE, Context.MODE_PRIVATE).edit().putString(INTERRUPTED, settled.name).commit()
         }
         if (result != BackupRestoreTransaction.Interrupted.NONE)
@@ -551,7 +555,15 @@ object BackupManager {
         }
         val why = reloadFailure?.let { "布局或按键配置加载失败：${it.message ?: it.javaClass.simpleName}" } ?: "输入方案重新部署失败"
         Log.w(TAG, "restore rolled back: $why", reloadFailure)
-        val undone = com.kingzcheung.xime.rime.RimeEngine.getInstance().restoreUserData { receipt.rollback() }
+        fun undo() = com.kingzcheung.xime.rime.RimeEngine.getInstance().restoreUserData {
+            // 清单还在时就写好：退完、重新部署完之前被杀，下次启动也会重编。
+            receipt.rollback().also { com.kingzcheung.xime.rime.RimeConfigHelper.forgetDeployment(context) }
+        }
+        var undone = undo()
+        // 正在打字或词库还在准备时引擎不让动，等一等再退。
+        var tries = 0
+        while (receipt.pending && tries++ < 10) { kotlinx.coroutines.delay(500); undone = undo() }
+        receipt.abandon()
         val rollbackReloadOk = runCatching { reloadAfterRestore(context) }
             .onFailure { Log.w(TAG, "reload after rollback failed", it) }
             .isSuccess

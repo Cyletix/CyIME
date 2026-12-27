@@ -29,8 +29,12 @@ internal object BackupRestoreTransaction {
      * 已经写进去、还留着写之前那份的恢复。调用方确认恢复后的设置真能用（布局加载、方案部署都成功）再 [discard]；
      * 不能用就 [rollback] 整份退回去（12-13 P0 排查：以前写进去就算完，部署失败坏设置留在机器上）。
      */
-    class Receipt internal constructor(private val undo: () -> Unit, private val cleanup: () -> Unit) {
+    class Receipt internal constructor(private val undo: () -> Unit, private val giveUp: () -> Unit, private val cleanup: () -> Unit) {
         private var done = false
+        /** 还没确认也没退回。 */
+        val pending: Boolean @Synchronized get() = !done
+        /** 退不了（引擎一直在忙）也不再退：清单作废，免得用户接着用了几天，下次启动把后来的也退掉。 */
+        @Synchronized fun abandon() { if (!done) { done = true; giveUp() } }
         @Synchronized fun discard() { if (!done) { done = true; cleanup() } }
         @Synchronized fun rollback(): Result<Unit> {
             if (done) return Result.failure(IllegalStateException("恢复已经确认或退回过"))
@@ -110,8 +114,13 @@ internal object BackupRestoreTransaction {
     }
 
     private fun keepForRescue(staging: File) {
+        dropIncoming(staging)
         File(staging, JOURNAL).takeIf { it.isFile }?.renameTo(File(staging, JOURNAL_FAILED))
     }
+
+    /** 备份里解出来的那份退回时用不上：先删，腾出地方写旧文件。 */
+    private fun dropIncoming(staging: File) =
+        staging.listFiles { file -> file.name.startsWith("new-") }.orEmpty().forEach { it.delete() }
 
     private fun File.sync() = java.io.RandomAccessFile(this, "rw").use { it.fd.sync() }
 
@@ -168,8 +177,11 @@ internal object BackupRestoreTransaction {
     fun recoverInterrupted(filesDir: File, preferences: BackupPreferenceStore,
         settled: (Interrupted) -> Unit = {}): Interrupted {
         var result = Interrupted.NONE
-        filesDir.listFiles { file -> file.isDirectory && file.name.startsWith(STAGING_PREFIX) }.orEmpty().forEach { staging ->
+        filesDir.listFiles { file -> file.isDirectory && file.name.startsWith(STAGING_PREFIX) }.orEmpty()
+            // 不止一份时后写的先退，最后回到最早那次以前。
+            .sortedByDescending { File(it, JOURNAL).lastModified() }.forEach { staging ->
             if (File(staging, JOURNAL).isFile) {
+                dropIncoming(staging)
                 val clean = runCatching {
                     undo(readJournal(staging, filesDir), preferences, IllegalStateException("退回恢复前的设置时出错"))
                 }.getOrDefault(false)
@@ -365,6 +377,7 @@ internal object BackupRestoreTransaction {
                     undoInto(failure)
                     if (failure.suppressed.isNotEmpty()) throw failure
                 },
+                giveUp = { keepForRescue(staging) },
                 cleanup = { if (!preserveRecovery) dispose(staging) },
             ))
         } catch (failure: Exception) {

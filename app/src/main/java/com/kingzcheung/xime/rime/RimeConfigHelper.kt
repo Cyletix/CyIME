@@ -795,6 +795,17 @@ object RimeConfigHelper {
             .putLong(FULL_START_ASKED_AT, System.currentTimeMillis()).apply()
     }
 
+    /**
+     * 恢复备份退回以后用：设置和源文件都回到从前，记着的哈希又对得上了，可 build/ 是照备份编的。
+     * 把「上次部署成什么样」全忘掉，下次启动一定重编。当场写盘：进程可能马上又被杀。
+     */
+    fun forgetDeployment(context: Context) {
+        SettingsPreferences.setDeploymentDone(context, false)
+        SettingsPreferences.setDeploymentHash(context, "")
+        SettingsPreferences.getPrefsPublic(context).edit().remove(DEPLOYMENT_PARTS)
+            .putLong(DEPLOYMENT_HASH_AT, 1L).putLong(FULL_START_ASKED_AT, System.currentTimeMillis()).commit()
+    }
+
     /** 这次核对开始（[checkedAt]）以后才要求过完整核对：正在跑的部署记下结果时不能把那个记号盖掉（12-26 复查）。 */
     private fun fullStartAskedSince(context: Context, checkedAt: Long): Boolean =
         SettingsPreferences.getPrefsPublic(context).getLong(FULL_START_ASKED_AT, 0L) >= checkedAt - 50L

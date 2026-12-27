@@ -84,10 +84,14 @@ class InterruptedRestoreTest {
         val killed = tmp.newFolder()
         onWrite = { files.copyRecursively(killed, overwrite = true) }
         BackupRestoreTransaction.begin(files, store, archive).getOrThrow()
+        // 再往回拨一点：第一个文件换了，后面的还没轮到
         assertEquals("new", File(killed, "rime/default.custom.yaml").readText())
+        assertTrue(File(killed, "rime/added.yaml").delete())
+        File(killed, "rime/rime_ice.userdb/CURRENT").writeText("MANIF")
 
         assertEquals(Interrupted.UNDONE, BackupRestoreTransaction.recoverInterrupted(killed, store))
         assertEquals(before, contents(killed))
+        assertEquals(MINE, settings["kime_settings"])
         assertTrue(staging(killed).isEmpty())
     }
 
@@ -141,6 +145,32 @@ class InterruptedRestoreTest {
         File(files, "rime/rime_ice.userdb/000011.log").writeText("replayed on open")
         assertTrue(receipt.rollback().isSuccess)
         assertEquals(before, contents(files))
+    }
+
+    @Test
+    fun `两次恢复都没做完：退到第一次以前`() {
+        val files = phone()
+        val before = contents(files)
+        BackupRestoreTransaction.begin(files, store, archive).getOrThrow()
+        val first = staging(files).single()
+        BackupRestoreTransaction.begin(files, store, archive).getOrThrow()
+        File(first, BackupRestoreTransaction.JOURNAL).setLastModified(System.currentTimeMillis() - 60_000)
+        assertEquals(Interrupted.UNDONE, BackupRestoreTransaction.recoverInterrupted(files, store))
+        assertEquals(before, contents(files))
+        assertEquals(MINE, settings["kime_settings"])
+    }
+
+    @Test
+    fun `退不了、清单作废以后：下次启动不动后来的设置`() {
+        val files = phone()
+        val receipt = BackupRestoreTransaction.begin(files, store, archive).getOrThrow()
+        assertTrue(receipt.pending)
+        receipt.abandon()
+        assertFalse(receipt.pending)
+        File(files, "rime/default.custom.yaml").writeText("later")
+        assertEquals(Interrupted.NONE, BackupRestoreTransaction.recoverInterrupted(files, store))
+        assertEquals("later", File(files, "rime/default.custom.yaml").readText())
+        assertTrue("备份解出来的那份不占地方", staging(files).single().list().orEmpty().none { it.startsWith("new-") })
     }
 
     private companion object { const val MINE = """{"k":{"t":"s","v":"mine"}}""" }
