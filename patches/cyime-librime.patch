@@ -3001,18 +3001,20 @@ index 56d4eef..4fa8559 100644
  
    uint32_t dict_file_checksum() const;
 diff --git a/src/rime/dict/user_db.cc b/src/rime/dict/user_db.cc
-index e8f6788..ebfc5a6 100644
+index e8f6788..5617e24 100644
 --- a/src/rime/dict/user_db.cc
 +++ b/src/rime/dict/user_db.cc
-@@ -5,6 +5,7 @@
+@@ -5,13 +5,18 @@
  // 2011-11-02 GONG Chen <chen.sst@gmail.com>
  //
  #include <algorithm>
++#include <cerrno>
 +#include <cmath>
  #include <cstdlib>
++#include <limits>
  #include <sstream>
  #include <boost/algorithm/string.hpp>
-@@ -12,6 +13,8 @@
+ #include <rime/service.h>
  #include <rime/algo/dynamics.h>
  #include <rime/dict/text_db.h>
  #include <rime/dict/user_db.h>
@@ -3021,7 +3023,7 @@ index e8f6788..ebfc5a6 100644
  
  namespace rime {
  
-@@ -22,6 +25,10 @@ UserDbValue::UserDbValue(const string& value) {
+@@ -22,10 +27,48 @@ UserDbValue::UserDbValue(const string& value) {
  string UserDbValue::Pack() const {
    std::ostringstream packed;
    packed << "c=" << commits << " d=" << dee << " t=" << tick;
@@ -3032,7 +3034,45 @@ index e8f6788..ebfc5a6 100644
    return packed.str();
  }
  
-@@ -41,6 +48,13 @@ bool UserDbValue::Unpack(const string& value) {
++// CyIME (2026-12-27): what Pack writes, read in place. Every learned word a key looks at was cut into strings for this, a
++// twelfth of the time of a key on 14 keys with 76,000 learned words. False, and nothing set, for any other text.
++static bool UnpackPacked(const string& value, UserDbValue* out) {
++  UserDbValue v = *out;
++  const char* at = value.c_str();
++  const char* const end = at + value.size();
++  while (at < end) {
++    if (end - at < 3 || at[1] != '=' || !(at[2] == '-' || (at[2] >= '0' && at[2] <= '9'))) return false;
++    const char name = *at;
++    const char* const number = at + 2;
++    char* past = nullptr;
++    errno = 0;
++    if (name == 'c') {
++      const long commits = std::strtol(number, &past, 10);
++      if (commits < (std::numeric_limits<int>::min)() || commits > (std::numeric_limits<int>::max)()) return false;
++      v.commits = static_cast<int>(commits);
++    } else if (name == 't') {
++      v.tick = std::strtoul(number, &past, 10);
++    } else if (name == 'd' || name == 'l' || name == 'r') {
++      const double amount = std::strtod(number, &past);
++      if (!std::isfinite(amount)) return false;
++      if (name == 'd') v.dee = (std::min)(10000.0, amount);
++      else (name == 'l' ? v.lee : v.cee) = (std::max)(0.0, amount);
++    } else {
++      return false;
++    }
++    if (errno || past == number || (past != end && *past != ' ')) return false;
++    at = past == end ? end : past + 1;
++  }
++  *out = v;
++  return true;
++}
++
+ bool UserDbValue::Unpack(const string& value) {
++  if (UnpackPacked(value, this)) return true;
+   vector<string> kv;
+   boost::split(kv, value, boost::is_any_of(" "));
+   for (const string& k_eq_v : kv) {
+@@ -41,6 +84,13 @@ bool UserDbValue::Unpack(const string& value) {
          dee = (std::min)(10000.0, std::stod(v));
        } else if (k == "t") {
          tick = std::stoul(v);
@@ -3046,7 +3086,7 @@ index e8f6788..ebfc5a6 100644
        }
      } catch (...) {
        LOG(ERROR) << "failed in parsing key-value from userdb entry '" << k_eq_v
-@@ -51,6 +65,24 @@ bool UserDbValue::Unpack(const string& value) {
+@@ -51,6 +101,24 @@ bool UserDbValue::Unpack(const string& value) {
    return true;
  }
  
@@ -3071,7 +3111,7 @@ index e8f6788..ebfc5a6 100644
  static const string plain_userdb_extension(".userdb.txt");
  
  template <>
-@@ -190,6 +222,41 @@ UserDbMerger::~UserDbMerger() {
+@@ -190,6 +258,41 @@ UserDbMerger::~UserDbMerger() {
    CloseMerge();
  }
  
@@ -3113,7 +3153,7 @@ index e8f6788..ebfc5a6 100644
  bool UserDbMerger::MetaPut(const string& key, const string& value) {
    if (key == "/tick") {
      try {
-@@ -198,6 +265,7 @@ bool UserDbMerger::MetaPut(const string& key, const string& value) {
+@@ -198,6 +301,7 @@ bool UserDbMerger::MetaPut(const string& key, const string& value) {
      } catch (...) {
      }
    }
@@ -3121,7 +3161,7 @@ index e8f6788..ebfc5a6 100644
    return true;
  }
  
-@@ -216,9 +284,13 @@ bool UserDbMerger::Put(const string& key, const string& value) {
+@@ -216,9 +320,13 @@ bool UserDbMerger::Put(const string& key, const string& value) {
    if (o.tick < our_tick_) {
      o.dee = algo::formula_d(0, (double)our_tick_, o.dee, (double)o.tick);
    }
@@ -3135,7 +3175,7 @@ index e8f6788..ebfc5a6 100644
    o.tick = max_tick_;
    return db_->Update(key, o.Pack()) && ++merged_entries_;
  }
-@@ -242,6 +314,7 @@ void UserDbMerger::CloseMerge() {
+@@ -242,6 +350,7 @@ void UserDbMerger::CloseMerge() {
  UserDbImporter::UserDbImporter(Db* db) : db_(db) {}
  
  bool UserDbImporter::MetaPut(const string& key, const string& value) {
@@ -3143,7 +3183,7 @@ index e8f6788..ebfc5a6 100644
    return true;
  }
  
-@@ -255,10 +328,21 @@ bool UserDbImporter::Put(const string& key, const string& value) {
+@@ -255,10 +364,21 @@ bool UserDbImporter::Put(const string& key, const string& value) {
      o.Unpack(old_value);
    }
    if (v.commits > 0) {
@@ -3218,7 +3258,7 @@ index 6740e99..a9d86f8 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/user_dictionary.cc b/src/rime/dict/user_dictionary.cc
-index 953c59c..a0eb8b0 100644
+index 953c59c..4f8a79b 100644
 --- a/src/rime/dict/user_dictionary.cc
 +++ b/src/rime/dict/user_dictionary.cc
 @@ -7,9 +7,15 @@
@@ -3310,7 +3350,7 @@ index 953c59c..a0eb8b0 100644
  struct DfsState {
    size_t depth_limit;
    size_t predict_word_from_depth;
-@@ -35,6 +104,8 @@ struct DfsState {
+@@ -35,14 +104,19 @@ struct DfsState {
    vector<double> credibility;
    vector<double> quality_len;
    hash_map<int, DictEntryList> query_result;
@@ -3319,7 +3359,9 @@ index 953c59c..a0eb8b0 100644
    an<DbAccessor> accessor;
    string key;
    string value;
-@@ -42,7 +113,8 @@ struct DfsState {
++  // CyIME: how the syllables so far are typed (SyllableGraph::cyime_unmixed_words).
++  enum Typed { kNothing, kInFull, kByInitials } typed = kNothing;
+ 
    size_t depth() const { return code.size(); }
  
    bool IsExactMatch(const string& prefix) {
@@ -3329,7 +3371,32 @@ index 953c59c..a0eb8b0 100644
    }
    bool IsPrefixMatch(const string& prefix) {
      return boost::starts_with(key, prefix);
-@@ -74,7 +146,7 @@ struct DfsState {
+@@ -58,11 +132,24 @@ struct DfsState {
+     return true;
+   }
+   bool ForwardScan(const string& prefix) {
++    placed = true;
+     if (!accessor->Jump(prefix)) {
++      key.clear();
++      value.clear();
+       return false;
+     }
+     return NextEntry();
+   }
++  // CyIME: a scan was made: `key` is the first record at or after what was scanned for, empty past the last one.
++  bool placed = false;
++  // Where the record at hand is to those that begin with `prefix` + `syllable` + ' ', given that it begins with `prefix`
++  // (its length): before them (< 0), one of them (0) or past them.
++  int AgainstChild(size_t prefix, const string& syllable) const {
++    const int order = key.compare(prefix, syllable.size(), syllable);
++    if (order) return order;
++    const size_t at = prefix + syllable.size();
++    return at == key.size() ? -1 : static_cast<int>(static_cast<unsigned char>(key[at])) - ' ';
++  }
+   bool Backdate(const string& prefix) {
+     DLOG(INFO) << "backdate; prefix: " << prefix;
+     if (!accessor->Reset()) {
+@@ -74,7 +161,7 @@ struct DfsState {
  };
  
  void DfsState::RecruitEntry(size_t pos,
@@ -3338,7 +3405,7 @@ index 953c59c..a0eb8b0 100644
    string full_code;
    auto e = UserDictionary::CreateDictEntry(
        key, value, present_tick, credibility.back(), quality_len.back(),
-@@ -98,6 +170,8 @@ void DfsState::RecruitEntry(size_t pos,
+@@ -98,6 +185,8 @@ void DfsState::RecruitEntry(size_t pos,
      } else {
        e->code = code;
      }
@@ -3347,7 +3414,7 @@ index 953c59c..a0eb8b0 100644
      DLOG(INFO) << "add entry at pos " << pos;
      query_result[pos].push_back(e);
    }
-@@ -117,6 +191,24 @@ void UserDictEntryIterator::SortRange(size_t start, size_t count) {
+@@ -117,6 +206,24 @@ void UserDictEntryIterator::SortRange(size_t start, size_t count) {
    cache_.SortRange(start, count);
  }
  
@@ -3372,7 +3439,7 @@ index 953c59c..a0eb8b0 100644
  void UserDictEntryIterator::AddFilter(DictEntryFilter filter) {
    DictEntryFilterBinder::AddFilter(filter);
    // the introduced filter could invalidate the current or even all the
-@@ -169,8 +261,77 @@ void UserDictionary::Attach(const an<Table>& table, const an<Prism>& prism) {
+@@ -169,8 +276,77 @@ void UserDictionary::Attach(const an<Table>& table, const an<Prism>& prism) {
    prism_ = prism;
  }
  
@@ -3451,7 +3518,7 @@ index 953c59c..a0eb8b0 100644
      return false;
    if (!db_->loaded() && !db_->Open()) {
      // try to recover managed db in available work thread
-@@ -182,10 +343,92 @@ bool UserDictionary::Load() {
+@@ -182,10 +358,92 @@ bool UserDictionary::Load() {
      }
      return false;
    }
@@ -3545,7 +3612,24 @@ index 953c59c..a0eb8b0 100644
    return db_ && !db_->disabled() && db_->loaded();
  }
  
-@@ -220,7 +463,8 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -216,17 +474,38 @@ bool UserDictionary::readonly() const {
+ // note that backdating works only for normal or fuzzy spellings, but not for
+ // abbreviations such as 'shsh' in the previous example.
+ 
++// CyIME: whether a word typed as `typed` so far goes on through this edge where words are typed in full, by their initials
++// alone, or in full but for the last key (SyllableGraph::cyime_unmixed_words), as Table::QueryMulti follows them; `typed`
++// becomes what it is then. The words read half in full, half by initials were dropped again by what asked for them, and
++// took places from the others.
++static bool GoesOnUnmixed(const SyllableGraph& graph, const EdgeProperties& edge, DfsState::Typed* typed) {
++  if (edge.is_correction || edge.type > kAbbreviation) return false;
++  const bool initial = edge.type == kAbbreviation && !edge.cyime_typed_in_full;
++  if (initial ? *typed == DfsState::kInFull && edge.end_pos != graph.interpreted_length : *typed == DfsState::kByInitials)
++    return false;
++  if (*typed == DfsState::kNothing) *typed = initial ? DfsState::kByInitials : DfsState::kInFull;
++  return true;
++}
++
+ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
                                 size_t current_pos,
                                 const string& current_prefix,
                                 DfsState* state) {
@@ -3555,7 +3639,20 @@ index 953c59c..a0eb8b0 100644
    if (index == syll_graph.indices.end()) {
      return;
    }
-@@ -235,17 +479,60 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+   DLOG(INFO) << "dfs lookup starts from " << current_pos;
+   string prefix;
++  const bool unmixed = syll_graph.cyime_unmixed_words;
++  const auto typed_before = state->typed;
++  const string* furthest = nullptr;  // the syllable last scanned for here
+   for (const auto& spelling : index->second) {
++    if (unmixed && std::none_of(spelling.second.begin(), spelling.second.end(), [&](const EdgeProperties* edge) {
++          auto typed = typed_before;
++          return GoesOnUnmixed(syll_graph, *edge, &typed); }))
++      continue;
+     DLOG(INFO) << "prefix: '" << current_prefix << "'"
+                << ", syll_id: " << spelling.first
+                << ", num_spellings: " << spelling.second.size();
+@@ -235,17 +514,82 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
        state->code.pop_back();
      }
      BOOST_SCOPE_EXIT_END
@@ -3572,29 +3669,43 @@ index 953c59c..a0eb8b0 100644
 +    const string& syllable = SyllableSpelling(spelling.first);
 +    if (syllable.empty()) {
 +      LOG(ERROR) << "Error translating syllable_id '" << spelling.first << "'.";
++      continue;
++    }
++    // CyIME (2026-12-27): the record at hand says which of the syllables that follow no entry has here: all up to its own.
++    // They were looked for one by one: with 45,000 learned words 165,000 seeks a pause on nine keys, where a key is an
++    // initial of dozens of syllables, and one in 800 of those after two syllables found something.
++    // (Syllables come in the order of their letters, as records do; where one does not, it is looked for.)
++    const int order = !state->placed || (furthest && syllable < *furthest) ? -1
++                      : state->AgainstChild(current_prefix.size(), syllable);
++    if (order > 0) {
++      RememberPrefix(state->code, false);
        continue;
 +    }
 +    prefix.assign(current_prefix);
 +    prefix += syllable;
 +    prefix += ' ';
-+    // On a cold lookup, reuse the first edge's seek. Loading a scheme must not
-+    // enumerate the whole user database before it can show the first candidate.
-+    if (known == kPrefixUnknown) {
-+      if (missing_prefixes_.count(prefix)) {
++    if (order < 0) {
++      if (known == kPrefixUnknown && state->code.size() <= 2 && missing_prefixes_.count(prefix)) {
 +        RememberPrefix(state->code, false);
 +        continue;
 +      }
-+      const bool present = state->ForwardScan(prefix) && state->IsPrefixMatch(prefix);
-+      RememberPrefix(state->code, present);
-+      if (!present) {
++      furthest = &syllable;
++      if (!state->ForwardScan(prefix) || !state->IsPrefixMatch(prefix)) {
++        RememberPrefix(state->code, false);
 +        // Short misses are also kept here so a local write can invalidate just
 +        // the new word's prefixes even when the syllable-id tables are cleared.
-+        if (missing_prefixes_.size() >= 65536)
-+          missing_prefixes_.clear();
-+        missing_prefixes_.insert(prefix);
++        if (state->code.size() <= 2) {
++          if (missing_prefixes_.size() >= 65536)
++            missing_prefixes_.clear();
++          missing_prefixes_.insert(prefix);
++        }
++        if (!state->IsPrefixMatch(current_prefix) || state->key.empty())
++          return;  // nothing more begins with it
 +        continue;
 +      }
 +    }
++    RememberPrefix(state->code, true);
++    bool scanned = true;  // the record at hand is the first with this prefix
 +    bool typed_taken = false;
      for (size_t i = 0; i < spelling.second.size(); ++i) {
        auto props = spelling.second[i];
@@ -3602,12 +3713,20 @@ index 953c59c..a0eb8b0 100644
 +      // As upstream, later abbreviated spellings are skipped once one edge was looked up, but a
 +      // neighbour-corrected edge listed first (ending elsewhere) must not hide the typed one:
 +      // with correction on, zdky never found the learned 这都可以.
-+      if (i > 0 && props->type >= kAbbreviation && typed_taken)
-+        continue;
++      // (Not where only words typed one way are followed: there the initial is another way, and there are few.)
++      if (i > 0 && props->type >= kAbbreviation && typed_taken && !unmixed)
+         continue;
 +      if (props->is_correction && ((props->cyime_edit && !syll_graph.cyime_edits) ||
 +                                   (syll_graph.cyime_word_correction_most >= 0 &&
 +                                    props->cyime_touch_cost > syll_graph.cyime_word_correction_most)))
-         continue;
++        continue;
++      bool lone_initial = false;  // one character by its initial, more keys to come: not a way to type a word
++      if (unmixed) {
++        state->typed = typed_before;
++        if (!GoesOnUnmixed(syll_graph, *props, &state->typed)) continue;
++        lone_initial = state->typed == DfsState::kByInitials && state->depth() == 1 &&
++                       props->end_pos != syll_graph.interpreted_length;
++      }
 +      if (!props->is_correction)
 +        typed_taken = true;
        state->credibility.push_back(state->credibility.back() +
@@ -3619,19 +3738,22 @@ index 953c59c..a0eb8b0 100644
        double delta_quality_len =
            (is_normal_spelling ? 1.0 : 0.0) * (end_pos - current_pos);
        state->quality_len.push_back(state->quality_len.back() +
-@@ -256,7 +543,10 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -256,18 +600,20 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
        }
        BOOST_SCOPE_EXIT_END
        DLOG(INFO) << "edge: [" << current_pos << ", " << end_pos << ")";
 -      if (prefix != state->key) {  // 'a b c |d ' > 'a b c \tabracadabra'
-+      // CyIME: an abbreviated edge stands for dozens of syllables; seeking the database for each one
-+      // that no entry starts with made sentence making with a few thousand learned words several
-+      // times slower. Skipping them finds the same entries (checked above, once for the syllable).
-+      if ((known != kPrefixUnknown || i != 0) && prefix != state->key) {  // 'a b c |d ' > 'a b c \tabracadabra'
++      if (!scanned) {  // another way to type the same syllable
          DLOG(INFO) << "forward scanning for '" << prefix << "'.";
          if (!state->ForwardScan(prefix))  // reached the end of db
            continue;
-@@ -268,6 +558,7 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+       }
+-      while (state->IsExactMatch(prefix)) {  // 'b |e ' vs. 'b e \tBe'
++      scanned = false;
++      while (!lone_initial && state->IsExactMatch(prefix)) {  // 'b |e ' vs. 'b e \tBe'
+         if (state->min_end_pos == 0 || end_pos >= state->min_end_pos) {
+           state->RecruitEntry(end_pos);
+         }
          if (!state->NextEntry())  // reached the end of db
            break;
        }
@@ -3639,7 +3761,14 @@ index 953c59c..a0eb8b0 100644
        auto next_index = syll_graph.indices.find(end_pos);
        if (next_index == syll_graph.indices.end()) {
          // reached the end of input, predict word if requested
-@@ -308,6 +599,64 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+@@ -302,12 +648,71 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
+         }
+       }
+     }
++    state->typed = typed_before;
+     if (!state->IsPrefixMatch(current_prefix))  // 'b |' vs. 'g o \tGo'
+       return;
+     // 'b |e ' vs. 'b y \tBy'
    }
  }
  
@@ -3704,7 +3833,7 @@ index 953c59c..a0eb8b0 100644
  static an<UserDictEntryCollector> collect(
      hash_map<int, DictEntryList>* source) {
    auto result = New<UserDictEntryCollector>();
-@@ -317,6 +666,21 @@ static an<UserDictEntryCollector> collect(
+@@ -317,6 +722,21 @@ static an<UserDictEntryCollector> collect(
    return result;
  }
  
@@ -3726,7 +3855,7 @@ index 953c59c..a0eb8b0 100644
  an<UserDictEntryCollector> UserDictionary::Lookup(
      const SyllableGraph& syll_graph,
      size_t start_pos,
-@@ -327,21 +691,43 @@ an<UserDictEntryCollector> UserDictionary::Lookup(
+@@ -327,21 +747,43 @@ an<UserDictEntryCollector> UserDictionary::Lookup(
    if (!table_ || !prism_ || !loaded() ||
        start_pos >= syll_graph.interpreted_length)
      return nullptr;
@@ -3775,7 +3904,7 @@ index 953c59c..a0eb8b0 100644
    for (auto& v : state.query_result) {
      auto& entries = v.second;
      entries.Sort();
-@@ -368,6 +754,9 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
+@@ -368,6 +810,9 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
                                     bool predictive,
                                     size_t limit,
                                     string* resume_key) {
@@ -3785,7 +3914,7 @@ index 953c59c..a0eb8b0 100644
    TickCount present_tick = tick_ + 1;
    size_t len = input.length();
    size_t start = result->cache_size();
-@@ -430,9 +819,254 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
+@@ -430,9 +875,254 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
    return UpdateEntry(entry, commits, "");
  }
  
@@ -4040,7 +4169,7 @@ index 953c59c..a0eb8b0 100644
    string code_str(entry.custom_code);
    if (code_str.empty() && !TranslateCodeToString(entry.code, &code_str))
      return false;
-@@ -448,23 +1082,104 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry,
+@@ -448,23 +1138,104 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry,
      key.insert(0, new_entry_prefix);
    }
    if (commits > 0) {
@@ -4147,7 +4276,7 @@ index 953c59c..a0eb8b0 100644
    tick_ += increment;
    try {
      return db_->MetaUpdate("/tick", std::to_string(tick_));
-@@ -496,6 +1211,18 @@ bool UserDictionary::NewTransaction() {
+@@ -496,6 +1267,18 @@ bool UserDictionary::NewTransaction() {
    if (!db)
      return false;
    CommitPendingTransaction();
@@ -4166,7 +4295,7 @@ index 953c59c..a0eb8b0 100644
    transaction_time_ = time(NULL);
    return db->BeginTransaction();
  }
-@@ -506,7 +1233,26 @@ bool UserDictionary::RevertRecentTransaction() {
+@@ -506,7 +1289,26 @@ bool UserDictionary::RevertRecentTransaction() {
      return false;
    if (time(NULL) - transaction_time_ > 3 /*seconds*/)
      return false;
@@ -4194,7 +4323,7 @@ index 953c59c..a0eb8b0 100644
  }
  
  bool UserDictionary::CommitPendingTransaction() {
-@@ -522,10 +1268,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
+@@ -522,10 +1324,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
      return false;
    result->clear();
    for (const SyllableId& syllable_id : code) {
@@ -4206,7 +4335,7 @@ index 953c59c..a0eb8b0 100644
      if (spelling.empty()) {
        LOG(ERROR) << "Error translating syllable_id '" << syllable_id << "'.";
        result->clear();
-@@ -565,6 +1308,8 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
+@@ -565,6 +1364,8 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
    e = New<DictEntry>();
    e->text = key.substr(separator_pos + 1);
    e->commit_count = v.commits;
