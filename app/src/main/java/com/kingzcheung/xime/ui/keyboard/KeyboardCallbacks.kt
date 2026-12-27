@@ -121,6 +121,7 @@ data class KeyboardCallbacks(
     val handwritingOutput: () -> ((String) -> String)? get() = glide.handwritingOutput
     // T9Callbacks
     val t9LeftContext: () -> String? get() = t9.t9LeftContext
+    val t9ListWaiting: () -> Boolean get() = t9.t9ListWaiting
     val onT9CommitIdleOne: (suspend () -> Boolean)? get() = t9.onT9CommitIdleOne
     val onT9ConsumeAuxDelete: (() -> Boolean)? get() = t9.onT9ConsumeAuxDelete
     val onT9UnconsumedDelete: (suspend (com.kingzcheung.xime.keyboard.RepeatInput?) -> Unit)? get() = t9.onT9UnconsumedDelete
@@ -286,6 +287,8 @@ data class GlideCallbacks(
 data class T9Callbacks(
     /** 九键组句和中文滑行选编码的上文：组合为空时光标前的已上屏文字；null 表示未知或正在组合。 */
     val t9LeftContext: () -> String? = { null },
+    /** 展开页正在读候选（不走按键队列）：九键停顿整理据此算有没有人在等。 */
+    val t9ListWaiting: () -> Boolean = { false },
     /** 在原按键队列里提交空闲状态的 1，返回 false 时仍按分词键处理。 */
     val onT9CommitIdleOne: (suspend () -> Boolean)? = null,
     /** 九键退格前先退当前末尾的辅助码（声调、笔画或引导态），返回 true 表示本次退格已消费。 */
