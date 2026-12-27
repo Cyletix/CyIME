@@ -1816,6 +1816,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 it.usesT9CandidateNavigation(service.uiState.value.inputProfile)
         }
         val spacePress = if (key == "space" && hardwareEvent == null) service.sessionController.takeSpacePress() else null
+        val enterPress = if (key == "enter" && hardwareEvent == null) service.sessionController.takeEnterPress() else null
         // A language key does not edit text. Keep an outstanding voice final while the
         // language observer decides whether this is the same native/English pair.
         if (key != "ime_switch") service.voiceRecognitionHandler.abandonPendingOnManualInput()
@@ -2029,11 +2030,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     hardwareEvent.isShiftPressed, hardwareEvent.isCtrlPressed, hardwareEvent.isAltPressed,
                     hardwareEvent.isMetaPressed) != null) {
                 if (service.rimeEngine.readQueuedInput()?.isNotEmpty() == true) {
-                    processHardwareCandidateKey(KeyEvent(KeyEvent.ACTION_DOWN, hardwareEvent.keyCode), associationDigits = true)
+                    processHardwareCandidateKey(hardwareEvent.pressedAs(hardwareEvent.keyCode), associationDigits = true)
                     hardwareNavigation.releasePress(HardwareCandidateKey.DIGIT)
                 } else {
                     // 前面的键已经把字上屏了：出着联想就选第 N 个联想，没选中时 Shift+数字照旧打标点（ZhuyinKeys.chordSelects）。
-                    val picked = processHardwareCandidateKey(KeyEvent(KeyEvent.ACTION_DOWN, hardwareEvent.keyCode), associationDigits = true)
+                    val picked = processHardwareCandidateKey(hardwareEvent.pressedAs(hardwareEvent.keyCode), associationDigits = true)
                     hardwareNavigation.releasePress(HardwareCandidateKey.DIGIT)
                     if (ZhuyinKeys.chordTypesPunctuation(picked, hardwareEvent.isShiftPressed)) {
                         keyCodeToKey(hardwareEvent.keyCode, true)?.let { routeZhuyinPunctuation(it) }
@@ -2074,7 +2075,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     service.rimeEngine.readQueuedInput()?.isNotEmpty() == true) {
                     // 注音（大千）打字中按回车：上屏转好的字，和空格选词同一条（Rime 注音、微软注音都这样）；
                     // 以前回车上屏的是注音符号本身（注音用户 11-20：ㄅㄨˋㄓˉㄉㄠˋ… 回车发不出去）。没在打字时回车照旧发送、换行。
-                    processHardwareCandidateKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE))
+                    processHardwareCandidateKey(hardwareEvent.pressedAs(KeyEvent.KEYCODE_SPACE))
                     hardwareNavigation.releasePress(HardwareCandidateKey.SPACE)
                     return@command
                 }
@@ -2468,7 +2469,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                             composing = candState.isComposing, candidateCount = candState.candidates.size)) {
                         // 和空格上屏一样，打完马上按的先整理再上屏（看清了才按的上屏看见的那个，2026-12-27）。
                         val pick = service.sessionController.refineForSpace(candState,
-                            candState.spaceCandidateIndex(state.inputProfile), SpacePress(android.os.SystemClock.uptimeMillis()))
+                            candState.spaceCandidateIndex(state.inputProfile),
+                            enterPress ?: SpacePress(android.os.SystemClock.uptimeMillis()))
                         if (pick.text != null) commitPreparedText(pick.text, t9 = false)
                         else selectCandidateAsync(pick.index, snapshot = pick.state)
                         return@command
@@ -3016,6 +3018,30 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             state.inputProfile.mode == com.kingzcheung.xime.settings.InputMode.KEYBOARD
     }
 
+    /** 同一次按下，当成不带 Shift、Ctrl 的 [code] 键处理。按下的时刻要带着：看没看清候选照它算。 */
+    private fun KeyEvent.pressedAs(code: Int) = KeyEvent(downTime, eventTime, KeyEvent.ACTION_DOWN, code, 0)
+
+    /** 停一下的整理把 [before] 换成了 [after]：实体键盘移开首选的高亮跟着原来那个词。在主线程调用。 */
+    internal fun onCandidatesRefined(before: CandidateState, after: CandidateState) = hardwareNavigation.refined(before, after)
+
+    /**
+     * 实体键盘按数字选词：看清了旧的一版、整理刚好在这之前换上新的，选的仍是看见的那一版的第几个（和空格、点候选一个规矩）。
+     * 没有这种情形返回 false，照平常的选。看见的词已经不在、又不能照字上屏的，这一下不选，不换成别的词。
+     */
+    private suspend fun selectSeenHardwareDigit(event: KeyEvent, digit: Int, now: CandidateState): Boolean {
+        val (seen, start) = withEditor {
+            service.sessionController.seenBeforeRefined(event.eventTime)?.let {
+                it to if (service.uiState.value.isCompact) hardwareNavigation.shownStart(it) else 0
+            }
+        } ?: return false
+        val aim = seen.aimAt(start + digit) ?: return false
+        val moved = seen.aimedIndexIn(now, aim.index)
+        if (moved != null) selectCandidateAsync(moved, snapshot = now)
+        else if (!commitReplacedSentence(seen, aim.index))
+            FileLogger.w("InputLatency", "candidate digit dropped: aimed word replaced")
+        return true
+    }
+
     /** Returns false when the key should continue through ordinary input handling. */
     private suspend fun processHardwareCandidateKey(event: KeyEvent, pageAtBoundary: Boolean = false,
         associationDigits: Boolean = false): Boolean {
@@ -3175,7 +3201,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                     selectCandidateGlobalAsync(snapshot.expandedGlobalIndices[decision.index], snapshot.state)
                     withEditor { publishHardwareCandidateSelection() }
                 } else {
-                    selectCandidateAsync(snapshot.windowStart + decision.index, snapshot = snapshot.state)
+                    if (key != HardwareCandidateKey.DIGIT || !selectSeenHardwareDigit(event, decision.index, snapshot.state))
+                        selectCandidateAsync(snapshot.windowStart + decision.index, snapshot = snapshot.state)
                     withEditor { publishHardwareCandidateSelection() }
                 }
             }

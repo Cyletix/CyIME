@@ -205,4 +205,20 @@ class T9CandidateNavigationTest {
         assertEquals("mi'gao", moved.shownPreedit(profile, apostropheSeparator = true))
         assertEquals("migao", rawCompositionCommitText("64426", moved.shownPreedit(profile, apostropheSeparator = true), true))
     }
+
+    /** 按「下一项」移到第二个以后，停一下的整理才换上：高亮跟着那个词，不跳回首选；那个词没了从首选开始。 */
+    @Test fun theHighlightFollowsItsWordWhenThePauseSwapsTheList() {
+        val second = composing.advanceT9Candidate(profile)
+        val refined = composing.copy(engineRevision = 8, candidateFocus = null,
+            candidates = listOf("不是意氧吗", "促使一样吗", "不是一样吗"),
+            candidateComments = listOf("bu shi yi yang ma", "cu shi yi yang ma", "bu shi yi yang ma"))
+        val followed = refined.keepingFocusOf(second)
+        assertEquals("不是一样吗", followed.candidates[followed.spaceCandidateIndex(profile)])
+        // 没移开过首选的照旧上屏整理后的首选。
+        assertEquals(0, refined.keepingFocusOf(composing).spaceCandidateIndex(profile))
+        // 词不在了、又按了键：从首选开始。
+        assertEquals(0, refined.copy(candidates = listOf("不是意氧吗", "促使一样吗", "不是一样嘛"))
+            .keepingFocusOf(second).spaceCandidateIndex(profile))
+        assertEquals(0, refined.copy(inputText = "287449264622").keepingFocusOf(second).spaceCandidateIndex(profile))
+    }
 }

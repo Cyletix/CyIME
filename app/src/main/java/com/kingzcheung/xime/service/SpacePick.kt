@@ -6,23 +6,33 @@ package com.kingzcheung.xime.service
  */
 internal data class SpacePick(val state: CandidateState, val index: Int, val text: String? = null)
 
+/** 回显里已经选好的字。注音符号也排在汉字那一带，但它是还没转的读音，不是选好的字。 */
+private fun Char.isChosenText(): Boolean = code >= 0x2E80 && this !in '\u3100'..'\u312F' && this !in '\u31A0'..'\u31BF'
+
 /** 先选好、还没上屏的前半句：拼音回显里开头的那些字（「我想qu chi」的「我想」）。 */
-internal val CandidateState.chosenFront: String get() = preeditText.takeWhile { it.code >= 0x2E80 }
+internal val CandidateState.chosenFront: String get() = preeditText.takeWhile { it.isChosenText() }
+
+/** 占几个音节：一个字算一个，夹着的英文词（告诉Lisa，回显 gao su Lisa）一整段算一个。 */
+private fun spokenUnits(text: String): Int {
+    val latin = ENGLISH_RUN.findAll(text).toList()
+    return text.codePointCount(0, text.length) - latin.sumOf { it.value.length } + latin.size
+}
+private val ENGLISH_RUN = Regex("[A-Za-z]+")
 
 /**
- * 第 [index] 个候选的字，只在它把（剩下的）拼音全用上时给（音节数和字数一样）；只用掉一部分的不能直接上屏文字。
+ * 第 [index] 个候选的字，只在它把（剩下的）拼音全用上时给（音节数和字数一样，见 [spokenUnits]）；只用掉一部分的不能直接上屏文字。
  * 不含先选好的前半句（[chosenFront]），上屏时要接在前面。不是首选的再看读音有没有用完：打 xian shi 时「西安」也是两个字，
  * 只用掉了 xian。
  */
 internal fun CandidateState.wholeSentenceAt(index: Int): String? = candidates.getOrNull(index)?.takeIf { text ->
     val rest = preeditText.drop(chosenFront.length)
     val reading = candidateComments.getOrNull(index).orEmpty()
-    text.isNotEmpty() && rest.none { it.code >= 0x2E80 } &&
-        text.codePointCount(0, text.length) == rest.split(' ', '\'').count { it.isNotEmpty() } &&
+    text.isNotEmpty() && rest.none { it.isChosenText() } &&
+        spokenUnits(text) == rest.split(' ', '\'').count { it.isNotEmpty() } &&
         (index == 0 || reading.isBlank() || reading.count(Char::isLetter) == rest.count(Char::isLetter))
 }
 
-/** 一次空格：什么时候按下的（uptime 毫秒），按下时已经看清的是哪个候选（来不及看是 null）。 */
+/** 一次空格（注音的回车也是）：什么时候按下的（uptime 毫秒），按下时已经看清的是哪个候选（来不及看是 null）。 */
 internal class SpacePress(val at: Long, val seen: SpacePick? = null)
 
 /**

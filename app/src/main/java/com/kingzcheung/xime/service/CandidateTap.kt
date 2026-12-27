@@ -59,6 +59,20 @@ internal inline fun CandidateState.refinedTapGlobalIndex(
 /** 手指碰到候选栏时指着的词：[state] 是那一版候选，[index] 是它在那一版里第几个。 */
 internal class CandidateAim(val state: CandidateState, val index: Int)
 
+/** 这一版里第 [index] 个：引擎的普通候选才给，插件、私有候选、超出一页的是 null。 */
+internal fun CandidateState.aimAt(index: Int): CandidateAim? = engineRow(index, false)?.let { CandidateAim(this, index) }
+
+/**
+ * 用「下一项」移开了首选、停一下的整理才换上这一版：高亮跟着原来那个词走，不跳回首选（跳回去以后按空格，
+ * 上屏的是人没选的那个）。[before] 是换掉的那一版；那个词不在了，照旧从首选开始。
+ */
+internal fun CandidateState.keepingFocusOf(before: CandidateState): CandidateState {
+    if (!isComposing || !before.isComposing || hasPrevPage) return this
+    val index = before.highlightedCandidateIndex.takeIf { it > 0 } ?: return this
+    val moved = before.aimedIndexIn(this, index) ?: return this
+    return copy(candidateFocus = CandidateFocus.at(moved, this))
+}
+
 /**
  * 手指碰到候选栏的那一刻，人瞄准的是哪一版的哪个词。和空格一个规矩（[ShownFrame]）：看清了旧的一版、新的一版刚换上
  * 还来不及看就按下的，瞄准的是旧的那一版；不然就是手指底下现在这个。

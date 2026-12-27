@@ -676,4 +676,33 @@ class HardwareCandidateNavigationTest {
             navigation.decide(HardwareCandidateKey.SPACE, backToFirst, true, pageAtBoundary = true),
         )
     }
+
+    /** 用 Tab、方向键移开首选以后，停一下的整理才换上：高亮跟着那个词，空格上屏的是它。 */
+    @Test fun theHighlightFollowsItsWordWhenThePauseSwapsTheList() {
+        val before = composition.copy(candidateComments = listOf("ce shi", "ce shi", "ce shi"), preeditText = "ce shi")
+        val after = before.copy(engineRevision = 5L, candidates = listOf("策士", "测试", "侧室", "测视"),
+            candidateComments = List(4) { "ce shi" })
+        val navigation = HardwareCandidateNavigation()
+        assertEquals(HardwareCandidateDecision.Highlight(1), navigation.decide(HardwareCandidateKey.RIGHT, snapshot(before), true))
+        navigation.refined(before, after)
+        assertEquals(2, navigation.selectedIndex(snapshot(after)))
+        // 又整理一次照样跟着。
+        val again = after.copy(engineRevision = 6L, candidates = listOf("侧室", "测试", "策士"), candidateComments = List(3) { "ce shi" })
+        navigation.refined(after, again)
+        assertEquals(0, navigation.selectedIndex(snapshot(again)))
+        assertEquals(HardwareCandidateDecision.Confirm(0, false), navigation.decide(HardwareCandidateKey.SPACE, snapshot(again), true))
+        // 接着往右走，从跟过去的那个算起。
+        val other = HardwareCandidateNavigation()
+        other.decide(HardwareCandidateKey.RIGHT, snapshot(before), true)
+        other.refined(before, after)
+        assertEquals(HardwareCandidateDecision.Highlight(3), other.decide(HardwareCandidateKey.RIGHT, snapshot(after), true))
+        // 没移开过首选、那个词没了：照旧从首选开始。
+        val idle = HardwareCandidateNavigation()
+        idle.refined(before, after)
+        assertNull(idle.selectedIndex(snapshot(after)))
+        val gone = HardwareCandidateNavigation()
+        gone.decide(HardwareCandidateKey.RIGHT, snapshot(before), true)
+        gone.refined(before, after.copy(candidates = listOf("策士", "测试", "册氏", "测视")))
+        assertNull(gone.selectedIndex(snapshot(after.copy(candidates = listOf("策士", "测试", "册氏", "测视")))))
+    }
 }
