@@ -21,7 +21,7 @@ import java.util.List;
  * e.g. t9_rerank.vocab missing, and the run does not measure the shipped engine).
  * -Dkey.ms=N waits N ms per key like a typist (default 0); -Dsettle.ms caps the pause wait (default 3000).
  * A sixth CASES column (keys.py of build_context_set.py cases) is set as the text before the cursor; -Dcontext.off=true
- * types the same clauses without it. Texts separated by U+001F: -Dcontext.pick=N takes the Nth; -Dcontext.last=N keeps its
+ * types the same clauses without it, -Dcontext.empty=true at the start of an empty box where there is none. Texts separated by U+001F: -Dcontext.pick=N takes the Nth; -Dcontext.last=N keeps its
  * last N chars.
  * A seventh column (build_pronoun_set.py): with -Dnote.last=true the engine is told that it was typed before the clause, as
  * the keyboard tells it of every commit; clauses without one ("-") are left out, for nothing takes the one before back.
@@ -56,6 +56,7 @@ import java.util.List;
 public final class SentenceEvalProbe {
   static final boolean MIXED = Boolean.getBoolean("mixed");
   static final boolean MIXED_CASE = Boolean.getBoolean("mixed.case");
+  static final boolean EMPTY = Boolean.getBoolean("context.empty");
   static final int LAST_KEYS = Integer.getInteger("last.keys", -1);
 
   static int rank(String[][] rows, String text) {
@@ -317,7 +318,7 @@ public final class SentenceEvalProbe {
           String[] row = f;
           if (Boolean.getBoolean("context.shuffle")) row = lines.get(1 + (n - 1 + (lines.size() - 1) / 2) % (lines.size() - 1)).split("\t", -1);
           String[] before = row.length > 5 ? row[5].split("\u001f", -1) : new String[0];
-          String given = noContext || before.length == 0 ? null : before[Math.min(pick, before.length - 1)];
+          String given = noContext || before.length == 0 ? (EMPTY ? "" : null) : before[Math.min(pick, before.length - 1)];
           // -Dcontext.last=N: only its last N chars, as the app reads them (getTextBeforeCursor(N), PreviousMessage.MAX_CHARS).
           int last = Integer.getInteger("context.last", 0);
           if (given != null && last > 0 && given.length() > last) given = given.substring(given.length() - last);

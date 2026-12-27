@@ -108,6 +108,26 @@ class NgramVariantTest {
         assertEquals(emptyList<File>(), leftoverFiles(runtime, without, tiers, ours))
     }
 
+    /** 轻量、精简两档的词组模型是同一份：换档时 rime/ 里的它也要改指到新下的那一档，不然认不出现在用的是哪档。 */
+    @Test fun changingToATierWithTheSameWordModelIsStillAttributedToTheNewOne() {
+        val digest = { text: String -> java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
+            .joinToString("") { "%02x".format(it) } }
+        fun tier(id: String, rerank: String) = ModelInfo(id, id, "", ModelCategory.CANDIDATE, versions = listOf(ModelVersion("v1", files =
+            listOf("t9_ngram.lm" to "words", "t9_rerank.onnx" to rerank).map { (name, text) ->
+                ModelFile(name, "", digest(text), text.length.toLong()) })))
+        fun download(name: String, rerank: String) = stored(name, "words").apply { File(this, "t9_rerank.onnx").writeText(rerank) }
+        val lite = tier("t9-ngram-lite", "six layers"); val compact = tier("t9-ngram-small", "eight layers")
+        val liteDir = download("lite", "six layers"); val compactDir = download("compact", "eight layers")
+        val variants = listOf(compact to compactDir, lite to liteDir)
+        val runtime = temporary.newFolder("rime")
+        val ours = { _: String, _: File -> true }
+        for ((model, dir) in listOf(lite to liteDir, compact to compactDir, lite to liteDir)) {
+            installCandidateModel(dir, runtime, model.versions.single(), ours)
+            assertEquals(model.id, activeVariant(runtime, variants)?.id)
+            assertEquals(File(dir, "t9_rerank.onnx").readText(), File(runtime, "t9_rerank.onnx").readText())
+        }
+    }
+
     @Test fun failureTextTellsWhatToDoNext() {
         assertEquals("连不上下载服务器，请检查网络后点重试",
             modelFailureText(java.io.IOException("x", java.net.UnknownHostException("github.com"))))

@@ -1,5 +1,6 @@
 #ifndef T9_ALGO_ONLY_BUILD
 #include "t9_sentence_scorer.h"
+#include "clause_opener.h"
 #include "learned_context.h"
 #include "number_before.h"
 #include "sentence_context.h"
@@ -336,9 +337,57 @@ struct SentenceScorer {
   // Whole sentences: read after `left_context`, and where a clause begins anew also without it (kAfterMark). Not the
   // beginnings of a search (T9ScoreBeginnings): there are many, and they are only for finding the sentences. `hurry`:
   // somebody waits, the first reading has to do (for all of these texts alike).
+  // Read on (below) and, where a sentence opens with a call or an answer whose comma was left out, also as two (clause_opener.h).
   std::vector<double> ScoreSentences(const std::string& left_context, const std::vector<std::string>& texts,
                                      int min_characters, const std::function<bool()>& hurry,
                                      const std::function<bool()>& stop, const std::string& after) {
+    auto scores = ReadOn(left_context, texts, min_characters, hurry, stop, after);
+    if (min_characters <= 1 || !std::isfinite(cyime::OpenerGain()) || !cyime::ClauseBegins(left_context) || !after.empty() || hurry())
+      return scores;
+    double best = -std::numeric_limits<double>::infinity();
+    for (const double score : scores)
+      if (std::isfinite(score)) best = std::max(best, score);
+    // What it brings is for the opener, by the likeliest sentence with it: which words follow 行行行 is for the sentence read on
+    // to say, and stays as it was.
+    std::map<std::string, size_t> likeliest;
+    std::vector<std::vector<size_t>> openers(texts.size());
+    for (size_t i = 0; i < texts.size() && i < scores.size(); ++i) {
+      if (!std::isfinite(scores[i])) continue;
+      openers[i] = cyime::ClauseOpeners(texts[i]);
+      for (const size_t at : openers[i]) {
+        size_t& top = likeliest.emplace(texts[i].substr(0, at), i).first->second;
+        if (scores[i] > scores[top]) top = i;
+      }
+    }
+    std::vector<std::string> parts;
+    for (auto at = likeliest.begin(); at != likeliest.end();) {
+      if (scores[at->second] < best - NoHope()) { at = likeliest.erase(at); continue; }
+      parts.push_back(at->first);
+      parts.push_back(texts[at->second].substr(at->first.size()));
+      ++at;
+    }
+    if (parts.empty()) return scores;
+    const auto alone = ScoreKv(std::string(), parts, 1, stop, after);
+    if (alone.size() != parts.size()) return scores;
+    std::map<std::string, double> gains;
+    size_t n = 0;
+    for (const auto& one : likeliest) {
+      const double apart = alone[n] + cyime::OpenerGain(one.first) + alone[n + 1];
+      gains[one.first] = cyime::ReadBothWays(scores[one.second], apart) - scores[one.second];
+      n += 2;
+    }
+    for (size_t i = 0; i < openers.size(); ++i) {
+      double gain = 0;
+      for (const size_t at : openers[i])
+        if (const auto found = gains.find(texts[i].substr(0, at)); found != gains.end()) gain = std::max(gain, found->second);
+      scores[i] += gain;
+    }
+    return scores;
+  }
+
+  std::vector<double> ReadOn(const std::string& left_context, const std::vector<std::string>& texts,
+                             int min_characters, const std::function<bool()>& hurry,
+                             const std::function<bool()>& stop, const std::string& after) {
     auto scores = ScoreKv(left_context, texts, min_characters, stop, after);
     // The words after a number go on from it (number_before.h).
     if (left_context.empty() || cyime::EndsInNumber(left_context) || cyime::GoesOnAfterHan(left_context) || ExtractTrailingHanContext(left_context).empty()) return scores;

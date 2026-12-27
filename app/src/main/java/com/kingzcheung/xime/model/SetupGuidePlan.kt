@@ -455,7 +455,7 @@ object SetupGuidePlanner {
             else -> "${facts.device}剩余空间不到 3 GB，先用「停顿后出字」可少占 226 MB。"
         }
 
-        // 整句模型：完整 214 MB、精简 49 MB、小 24 MB。已经有哪一档就留哪一档。
+        // 整句模型：完整 214 MB、精简 49 MB、小 33 MB。已经有哪一档就留哪一档。
         // 全拼选了九键就是用九键，“用九键打字吗”那题不再问。用拼音打中文就要它：26 键全拼、双拼的整句也用。
         val usesModel = keepsSentenceModel(facts, answers)
         // 有内存焦虑用小模型；手机上只有更大的一档、又没联网下不了小模型时先留着，不让打字没模型可用。
@@ -565,7 +565,7 @@ object SetupGuidePlanner {
         BuiltinModelCatalog.SPEAKER_MODEL -> "用于区分字幕中的说话人。"
         CandidateModelCatalog.NGRAM -> "根据常用表达调整整句候选顺序，支持九键、14 键、26 键和双拼。"
         CandidateModelCatalog.NGRAM_SMALL -> "支持九键、14 键、26 键和双拼，占用约 49 MB。"
-        CandidateModelCatalog.NGRAM_LITE -> "支持九键、14 键、26 键和双拼，占用 24 MB。"
+        CandidateModelCatalog.NGRAM_LITE -> "支持九键、14 键、26 键和双拼，占用 33 MB。"
         HANDWRITING -> "手写输入所需，占用 7 MB。"
         else -> ""
     }
@@ -578,7 +578,7 @@ object SetupGuidePlanner {
             SpeechModelCatalog.XASR -> "优先节省内存：移除整句定稿模型（136 MB）。可在语音设置中重新下载。"
                 .takeIf { answers.voice != VoiceUse.NEVER }
             CandidateModelCatalog.NGRAM, CandidateModelCatalog.NGRAM_SMALL ->
-                "优先节省内存：改用轻量版整句模型（24 MB）。".takeIf { t9Model == CandidateModelCatalog.NGRAM_LITE }
+                "优先节省内存：改用轻量版整句模型（33 MB）。".takeIf { t9Model == CandidateModelCatalog.NGRAM_LITE }
             else -> null
         }
     }
