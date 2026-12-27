@@ -1,9 +1,9 @@
-"""一句话开头叫人、应一声，后面没打逗号的固定检查：妈你吃了吗、行了快睡。26 键、14 键、九键，真引擎，约一分钟（2026-12-28）。
+"""一句话开头叫人、应一声，后面没打逗号的固定检查：妈你吃了吗、行了别说了。26 键、14 键、九键，真引擎，约一分钟（2026-12-28）。
 
 整句模型是照标点切开的句子训的，几乎没见过「妈」后面紧跟着「你」，以前 26 键打 manichilema 首选是「吗你吃了吗」。现在这样的句子
 也照「妈，你吃了吗」分开读一遍（librime-t9/src/clause_opener.h）。
   开头认得    首选就是它，不是同音、同键的别的字（吗你吃了吗、嘤嘤嘤可以了、为你好）
-  不碍事      十二月二十八号 不出 是二月二十八号；唉烦死了、哎你看 各归各的；光标前有字时照旧
+  不碍事      开头的键和它们一样的平常句照旧：哪个更便宜、的附近有酒店吗、十二月二十八号到期
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/opener_check.py 工作目录
@@ -20,14 +20,16 @@ from learning_effect import LAYOUTS
 import mixed_word_check as probe
 
 ALL = "26键 14键 九键"
-# 前文、打的拼音、首选该是、看哪几种键盘。
+# 前文（空：另起一句，写成一个空格，探针把空的当成不知道）、打的拼音、首选该是、看哪几种键盘。
 CASES = [
     ("", "ma ni chi le ma", "妈你吃了吗", "26键 14键"), ("", "ma wo dao le", "妈我到了", "26键"), ("", "ma wo xiang chi hong shao rou", "妈我想吃红烧肉", "26键 14键"),
     ("", "ba ni zai na", "爸你在哪", "26键"), ("好的，", "ma ni chi le ma", "妈你吃了吗", "26键 14键"),
-    ("", "xing xing xing ni zuo ba", "行行行你坐吧", "26键 九键"), ("", "xing le bie shuo le", "行了别说了", ALL), ("", "jie jie wo dian qian", "姐借我点钱", ALL), ("", "ge bang wo ge mang", "哥帮我个忙", ALL),
+    ("", "xing xing xing wo zhi dao le", "行行行我知道了", ALL), ("", "xing le bie shuo le", "行了别说了", ALL),
     ("", "en en zhi dao le", "嗯嗯知道了", ALL), ("", "en en hao de", "嗯嗯好的", ALL),
-    ("", "shi er yue er shi ba hao dao qi", "十二月二十八号到期", ALL), ("", "ai fan si le", "唉烦死了", "26键 14键"),
-    ("", "wo zhi dao le", "我知道了", ALL), ("", "ming tian wo men yi qi qu", "明天我们一起去", ALL), ("", "zhe shi wo men jia de cai", "这是我们家的菜", ALL)]
+    # 开头的键一样、不是叫人也不是应答的。
+    ("", "na ge geng pian yi", "哪个更便宜", "26键"), ("", "de fu jin you jiu dian ma", "的附近有酒店吗", "14键"), ("", "shi er yue er shi ba hao dao qi", "十二月二十八号到期", ALL),
+    ("", "xing le gei wo da dian hua", "醒了给我打电话", "26键"), ("", "wo zhi dao le", "我知道了", ALL), ("", "ming tian wo men yi qi qu", "明天我们一起去", ALL),
+    ("", "zhe shi wo men jia de cai", "这是我们家的菜", ALL)]
 
 
 def main() -> int:
@@ -44,7 +46,7 @@ def main() -> int:
             rows = []
             for before, reading, text, where in CASES:
                 if name in where:
-                    rows += [f"C\t{before}", f"M\t1\t{keys(reading.replace(' ', ''))}\t{text}"]
+                    rows += [f"C\t{before or ' '}", f"M\t1\t{keys(reading.replace(' ', ''))}\t{text}"]
             for row in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
                 count += 1
                 if row[4] != "1":

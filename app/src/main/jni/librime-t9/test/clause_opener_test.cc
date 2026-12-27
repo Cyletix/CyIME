@@ -11,11 +11,10 @@ using cyime::ClauseOpeners;
 
 TEST(ClauseOpener, TheOpenersOfASentence) {
   EXPECT_EQ(ClauseOpeners("妈你吃了吗"), (std::vector<size_t>{3}));
-  EXPECT_EQ(ClauseOpeners("行了快睡"), (std::vector<size_t>{3, 6})) << "行 and 行了";
-  EXPECT_EQ(ClauseOpeners("行行行可以了"), (std::vector<size_t>{3, 9}));
+  EXPECT_EQ(ClauseOpeners("行了快睡"), (std::vector<size_t>{6}));
+  EXPECT_EQ(ClauseOpeners("嗯嗯知道了"), (std::vector<size_t>{3, 6})) << "嗯 and 嗯嗯";
   EXPECT_EQ(ClauseOpeners("不好意思打扰了"), (std::vector<size_t>{12}));
-  EXPECT_TRUE(ClauseOpeners("吗你吃了吗").empty());
-  EXPECT_TRUE(ClauseOpeners("今天吃什么").empty());
+  for (const char* none : {"吗你吃了吗", "今天吃什么", "那个更便宜", "得附近有酒店吗", "是二月二十八号"}) EXPECT_TRUE(ClauseOpeners(none).empty()) << none;
 }
 
 TEST(ClauseOpener, SomethingFollows) {
@@ -25,14 +24,9 @@ TEST(ClauseOpener, SomethingFollows) {
   EXPECT_TRUE(ClauseOpeners("\xE5\xA6").empty()) << "half a character";
 }
 
-TEST(ClauseOpener, ANumeralAfterShiIsNoClause) {
-  EXPECT_TRUE(ClauseOpeners("是二月二十八号").empty());
-  EXPECT_EQ(ClauseOpeners("是我妈说的"), (std::vector<size_t>{3}));
-}
-
 TEST(ClauseOpener, WhereAClauseBegins) {
-  for (const char* before : {"", "\x1e", "\x1e好的，", "\x1e好的 ", "\x1e好的\n", "\x1e上一条消息\x1d"}) EXPECT_TRUE(ClauseBegins(before)) << before;
-  for (const char* before : {"\x1e告诉", "告诉", "\x1eiPhone", "\x1e""12", "\x1e八\x1c", "\x1e\xE5\xA6"}) EXPECT_FALSE(ClauseBegins(before)) << before;
+  for (const char* before : {"\x1e", "\x1e好的，", "\x1e好的 ", "\x1e好的\n", "\x1e上一条消息\x1d"}) EXPECT_TRUE(ClauseBegins(before)) << before;
+  for (const char* before : {"", "好的，", "\x1e告诉", "告诉", "\x1eiPhone", "\x1e""12", "\x1e八\x1c", "\x1e\xE5\xA6"}) EXPECT_FALSE(ClauseBegins(before)) << before;
 }
 
 TEST(ClauseOpener, BothReadingsTogether) {

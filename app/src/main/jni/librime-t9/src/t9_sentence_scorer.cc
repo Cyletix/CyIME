@@ -367,17 +367,11 @@ struct SentenceScorer {
     if (cuts.empty()) return scores;
     const auto alone = ScoreKv(std::string(), parts, 1, stop, after);
     if (alone.size() != parts.size()) return scores;
-    // What reading it apart brings is the same for all openers before the same words: which of 哎 and 唉 stands before 烦死了
-    // is for the sentence read on to say.
-    std::vector<double> gain(parts.size(), 0.0);
-    for (const auto& cut : cuts) {
-      const double apart = alone[cut.opener] + cyime::OpenerGain(parts[cut.opener]) + alone[cut.rest];
-      gain[cut.rest] = std::max(gain[cut.rest], cyime::ReadBothWays(scores[cut.text], apart) - scores[cut.text]);
-    }
-    std::vector<double> gains(scores.size(), 0.0);
-    for (const auto& cut : cuts) gains[cut.text] = std::max(gains[cut.text], gain[cut.rest]);
-    for (size_t i = 0; i < scores.size(); ++i) scores[i] += gains[i];
-    return scores;
+    auto apart = scores;
+    for (const auto& cut : cuts)
+      apart[cut.text] = std::max(apart[cut.text], cyime::ReadBothWays(scores[cut.text], alone[cut.opener] + cyime::OpenerGain(parts[cut.opener]) +
+                                                                                            alone[cut.rest]));
+    return apart;
   }
 
   std::vector<double> ReadOn(const std::string& left_context, const std::vector<std::string>& texts,
