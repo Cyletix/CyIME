@@ -2,31 +2,10 @@
  "list": 15,
  "half": "final",
  "schemas": "t9_pinyin",
- "every": 2,
+ "cases": "shorthand-cases.tsv",
+ "short": true,
  "shards": 4,
  "runs": [
-  {
-   "tag": "mid0",
-   "ref": "04e86103223927ccaca23cf4c22f08e3c519abb4",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true",
-    "last.keys": "1"
-   }
-  },
-  {
-   "tag": "mid1",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "java": {
-    "refine.k14double": "true",
-    "last.keys": "1"
-   }
-  },
   {
    "tag": "full0",
    "ref": "04e86103223927ccaca23cf4c22f08e3c519abb4",
