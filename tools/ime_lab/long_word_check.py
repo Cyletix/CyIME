@@ -28,6 +28,9 @@ CASES = [
     (None, "duodeduo", "多得多", NINE), (None, "shisange", "十三个", NINE),
     # 读音一样的，更常说的在前。
     (None, "weixinzhifu", "微信支付", LETTERS), (None, "feierzijiang", "菲尔兹奖", LETTERS), (None, "neimenggugaoyuan", "内蒙古高原", LETTERS),
+    # 四个字的成语、常用词打全了，停一下不被「最后一个字才打了头一个键」的句子换掉（等你一起回、可不可以给，2026-12-28）。
+    (None, "fengmiyishi", "风靡一时", NINE), (None, "lebukezhi", "乐不可支", NINE), (None, "feiyangbahu", "飞扬跋扈", NINE),
+    (None, "chuantongyiqi", "串通一气", NINE), (None, "kuxinguyi", "苦心孤诣", NINE),
     # 照旧的：开头常说的、人名、标点后面。
     (None, "gongsishi", "公司是", LETTERS), (None, "yuyanshi", "语言是", LETTERS), (None, "lijianping", "李建平", NINE), (None, "liyuxin", "李雨欣", NINE),
     ("今天下雨，", "danduifang", "但对方", NINE)]
