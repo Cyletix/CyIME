@@ -35,7 +35,18 @@ internal fun CandidateState.wholeSentenceAt(index: Int): String? = candidates.ge
     val segments = rest.split(' ', '\'').filter { it.isNotEmpty() }
     text.isNotEmpty() && rest.none { it.isChosenText() } && segments.all(::wholeSyllable) &&
         spokenUnits(text) == segments.size &&
-        (index == 0 || reading.isBlank() || reading.count(Char::isLetter) == rest.count(Char::isLetter))
+        (index == 0 || reading.isBlank() || reading.count(Char::isLetter) == rest.count(Char::isLetter) ||
+            readsToTheEnd(reading, segments))
+}
+
+/**
+ * 纠过拼写的整句（打 guang guang、读 guan guang 的「观光」）：字母数对不上，可音节一个对一个，也用完了拼音。四个音节以上、
+ * 最后一个一样、每四个里最多一个不同才算；「西安」对 xian shi 这种切开了前一个音节、没用到最后的不算。
+ */
+private fun readsToTheEnd(reading: String, segments: List<String>): Boolean {
+    val read = reading.split(' ', '\'').filter { it.isNotEmpty() }
+    return segments.size >= 4 && read.size == segments.size && read.last() == segments.last() &&
+        read.indices.count { read[it] != segments[it] } * 4 <= segments.size
 }
 
 /** 一次空格（注音的回车也是）：什么时候按下的（uptime 毫秒），按下时已经看清的是哪个候选（来不及看是 null）。 */
@@ -66,10 +77,16 @@ internal class ShownFrame {
     private var replaced: CandidateState? = null
     private var replacedAt = 0L
     private var replacedShownAt = 0L
+    /** 同一串编码里换掉不久的那几版，从早到晚：候选、放上去和换掉的时刻。点候选、按数字用。 */
+    private class Past(val state: CandidateState, val shownAt: Long, val goneAt: Long)
+    private val past = ArrayDeque<Past>()
 
     @Synchronized fun onShown(revision: Long, now: Long, state: CandidateState? = null) {
         if (revision == this.revision) return
         val before = this.state
+        while (past.isNotEmpty() && past.first().goneAt <= now - 2 * SEEN_MS) past.removeFirst()
+        if (before == null || state == null || !before.sameKeysAs(state)) past.clear()
+        else past.addLast(Past(before, at, now))
         if (before == null || state == null || !before.sameKeysAs(state)) replaced = null
         else if (now - at >= SEEN_MS) {
             replaced = before
@@ -93,9 +110,25 @@ internal class ShownFrame {
     @Synchronized fun seenBeforeReplaced(pressedAt: Long): CandidateState? =
         replaced?.takeIf { pressedAt - replacedAt < SEEN_MS && pressedAt - replacedShownAt >= SEEN_MS }
 
+    /**
+     * 点候选、按数字选词是照着候选挑的，瞄准的是按下前 [SEEN_MS] 时栏上那一版；已经换掉了才返回。
+     * 那一版不必放满 [SEEN_MS]，但一闪而过（不到 [GLIMPSE_MS]）的谁也没看清，不算。
+     * 空格不用这个：打完马上按的空格不是照着候选按的，见 [seenBeforeReplaced]。
+     */
+    @Synchronized fun replacedSinceAimed(pressedAt: Long): CandidateState? =
+        (pressedAt - SEEN_MS).let { looked -> past.lastOrNull {
+            looked >= it.shownAt && looked < it.goneAt && it.goneAt - it.shownAt >= GLIMPSE_MS }?.state }
+
+    /** 同一串编码里刚换掉的那几版，新的在前。 */
+    @Synchronized fun recentlyReplaced(): List<CandidateState> = past.map { it.state }.asReversed()
+
     /** 不知道的那一版当作还没画出来：没画出来就没人看过。 */
     @Synchronized fun wasSeen(revision: Long, pressedAt: Long): Boolean =
         revision == this.revision && pressedAt - at >= SEEN_MS
 
-    companion object { const val SEEN_MS = 250L }
+    companion object {
+        const val SEEN_MS = 250L
+        /** 放了不到这么久就换掉的，当作一闪而过。连着点词时，选掉前半句以后剩下那段的候选几十毫秒就换。 */
+        const val GLIMPSE_MS = 100L
+    }
 }

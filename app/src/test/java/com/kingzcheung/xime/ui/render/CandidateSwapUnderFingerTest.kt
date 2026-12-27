@@ -52,6 +52,8 @@ class CandidateSwapUnderFingerTest {
                 fontSize = 19.sp, modifier = Modifier.width(600.dp).height(44.dp),
                 scrollable = scrollable, itemPadding = 10.dp, scrollKey = "bache" to words.first())
         }
+        // 测试框架注入的触摸用它自己的时钟：和系统时钟错开，键盘就照现在的时刻算。
+        android.os.SystemClock.sleep(60_000)
         for (index in 0..1) {
             rule.runOnIdle { words = shown; touched.clear(); selected.clear() }
             val strip = rule.onNodeWithTag("candidate-fixed-strip", useUnmergedTree = true)

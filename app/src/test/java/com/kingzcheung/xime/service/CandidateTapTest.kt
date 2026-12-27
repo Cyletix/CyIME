@@ -112,7 +112,7 @@ class CandidateTapTest {
         val seen = old.copy(candidates = listOf("我想去吃饭", "我想去", "我"))
         val now = seen.copy(candidates = listOf("我想去吃饭", "我想去", "窝"), engineRevision = 8)
         val stale = com.kingzcheung.xime.ui.keyboard.BarWord(1, "我想去", listOf("我想去吃", "我想去"))
-        candidateAim(now, seen, com.kingzcheung.xime.ui.keyboard.BarWord(0, "我想去吃饭", listOf("我想去吃饭", "我想去")), stale)!!
+        candidateAim(now, listOf(seen), com.kingzcheung.xime.ui.keyboard.BarWord(0, "我想去吃饭", listOf("我想去吃饭", "我想去")), stale)!!
             .let { assertEquals(0, it.index) }
     }
 
@@ -132,18 +132,30 @@ class CandidateTapTest {
 
     @Test fun theFingerAimsAtTheListThatWasReadNotTheOneThatJustReplacedIt() {
         // 没有刚换过：就是手指底下这个。
-        candidateAim(old, null, word(old, 1), null)!!.let { assertSame(old, it.state); assertEquals(1, it.index) }
+        candidateAim(old, emptyList(), word(old, 1), null)!!.let { assertSame(old, it.state); assertEquals(1, it.index) }
         // 刚换上来不及看：是前一版那个位置上的词。候选长短不一，前一版的位置和现在的不一定同一个序号。
-        candidateAim(moved, old, word(moved, 0), word(old, 1))!!.let { assertSame(old, it.state); assertEquals(1, it.index) }
+        candidateAim(moved, listOf(old), word(moved, 0), word(old, 1))!!.let { assertSame(old, it.state); assertEquals(1, it.index) }
         // 新的一版还没画出来：栏上画着的仍是旧的。
         val longer = moved.copy(candidates = listOf("妮", "你", "泥"))
-        candidateAim(longer, old, word(old, 0), null)!!.let { assertSame(old, it.state); assertEquals(0, it.index) }
+        candidateAim(longer, listOf(old), word(old, 0), null)!!.let { assertSame(old, it.state); assertEquals(0, it.index) }
         // 后来又按了键的，不是同一串，不算前一版。
-        candidateAim(moved.copy(inputText = "nin"), old, word(moved, 0), word(old, 0))!!.let { assertEquals(0, it.index); assertNotSame(old, it.state) }
+        candidateAim(moved.copy(inputText = "nin"), listOf(old), word(moved, 0), word(old, 0))!!.let { assertEquals(0, it.index); assertNotSame(old, it.state) }
         // 画着的字和候选对不上，不猜。
-        assertNull(candidateAim(old, null, com.kingzcheung.xime.ui.keyboard.BarWord(0, "他"), null))
-        assertNull(candidateAim(old, null, null, null))
-        assertNull(candidateAim(old.copy(isShowingRecentClipboard = true), null, word(old, 0), null))
+        assertNull(candidateAim(old, emptyList(), com.kingzcheung.xime.ui.keyboard.BarWord(0, "他"), null))
+        assertNull(candidateAim(old, emptyList(), null, null))
+        assertNull(candidateAim(old.copy(isShowingRecentClipboard = true), emptyList(), word(old, 0), null))
+    }
+
+    /** 一次停顿连换两版：是哪一版拿画着的整行去认，两版都不是（又按了键以前的）就算现在这一版。 */
+    @Test fun theDrawnRowTellsWhichReplacedListWasAimedAt() {
+        val middle = moved.copy(candidates = listOf("泥", "妮", "你"), engineRevision = 8)
+        val now = moved.copy(engineRevision = 9)
+        candidateAim(now, listOf(middle, old), word(now, 0), word(old, 1))!!.let { assertSame(old, it.state); assertEquals(1, it.index) }
+        candidateAim(now, listOf(middle, old), word(now, 0), word(middle, 1))!!.let { assertSame(middle, it.state); assertEquals(1, it.index) }
+        candidateAim(now, listOf(middle, old), word(now, 0),
+            com.kingzcheung.xime.ui.keyboard.BarWord(0, "那", listOf("那", "你")))!!.let { assertSame(now, it.state); assertEquals(0, it.index) }
+        // 引擎换了两版、栏上还画着最早那版。
+        candidateAim(now, listOf(middle, old), word(old, 1), null)!!.let { assertSame(old, it.state); assertEquals(1, it.index) }
     }
 
     @Test fun theAimedWordIsFoundByWordAndReadingAndAWholeSentenceByWordOnly() {
