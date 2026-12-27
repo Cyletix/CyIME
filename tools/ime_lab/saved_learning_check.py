@@ -23,7 +23,7 @@ from unlearn_check import entries
 
 # 先选的两次写进去了，最后一次选的是要看的。
 PICKS = [("quanli", "权利"), ("women", "我们"), ("zige", "资格")]
-SENTENCE = ("mingtianxiawuyiqichifan", "明天下午一起吃饭")
+LASTS = [PICKS[-1], ("mingtianxiawuyiqichifan", "明天下午一起吃饭"), ("qiuyuheng", "邱禹珩")]  # 词、整句、一个字一个字选出来的名字
 
 
 def main() -> int:
@@ -49,7 +49,7 @@ def main() -> int:
                            env=env, check="X" not in rows, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
         for name, (schema, keys) in LAYOUTS.items():
-            for last in (PICKS[-1], SENTENCE):
+            for last in LASTS:
                 shutil.rmtree(run_dir / schema, ignore_errors=True)
                 shutil.copytree(work / "tpl", run_dir / schema, symlinks=True, ignore=shutil.ignore_patterns("*.userdb"))
                 shot = run_dir / "shot.txt"
