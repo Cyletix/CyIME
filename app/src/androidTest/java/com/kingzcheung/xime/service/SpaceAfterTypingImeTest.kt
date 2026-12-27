@@ -366,6 +366,63 @@ class SpaceAfterTypingImeTest {
         }
     }
 
+    /** 每一种上屏的办法，选的词都要学到、只学一次：空格、点候选、分两段选、标点、数字、符号页、切到语音手写前。 */
+    @Test fun everyWayOfCommittingIsLearnedOnce() {
+        learns = true
+        withKeyboard { context ->
+            val failures = ArrayList<String>()
+            val file = java.io.File(context.cacheDir, "learned.txt")
+            fun rows(): Map<String, Int> {
+                service.rimeEngine.saveLearning()
+                assertTrue("读不出选词记录", service.rimeEngine.exportUserDict(file.path))
+                val found = HashMap<String, Int>()
+                for (line in file.readLines()) {
+                    val parts = line.split('\t')
+                    if (line.startsWith("#") || parts.size < 3) continue
+                    val count = Regex("""(?:^| )c=(-?\d+)""").find(parts[2])?.groupValues?.get(1)?.toInt() ?: 0
+                    found[parts[1]] = (found[parts[1]] ?: 0) + count
+                }
+                return found
+            }
+            fun callbacks() = service.keyboardCallbacks!!
+            val ways = linkedMapOf<String, () -> Unit>(
+                "空格" to { callbacks().onKeyPressDown?.invoke("space"); callbacks().onKeyPress("space", false) },
+                "点第二个" to { service.keyRouter.selectCandidate(1) },
+                "逗号" to { callbacks().onKeyPress("，", false) },
+                "数字行" to { callbacks().onNumberRowText?.invoke("3") ?: callbacks().onCommitText?.invoke("3") },
+                "符号页" to { callbacks().onCommitText?.invoke("！") },
+                "原样符号" to { callbacks().onCommitExactText?.invoke("★") },
+                "切语音前" to { callbacks().onCommitCandidateBeforeModeChange?.invoke() },
+            )
+            val inputs = listOf("huapu", "pingguo", "yangmei", "dianchi", "maoyi", "qianbi", "chuanghu")
+            for (schema in listOf("rime_ice", "pinyin_14jian", "t9_pinyin")) {
+                switchTo(schema)
+                for ((n, way) in ways.entries.withIndex()) {
+                    val pinyin = inputs[n]
+                    val letters = if (schema == "t9_pinyin") pinyin.map { "22233344455566677778889999"[it - 'a'] }.joinToString("") else pinyin
+                    rule.runOnUiThread { editor.setText("") }
+                    drain()
+                    val before = rows()
+                    firstAfterPause(schema, letters)
+                    val shown = service.candidateState.value.candidates.take(3)
+                    rule.runOnUiThread { way.value() }
+                    drain(); SystemClock.sleep(500); drain()
+                    val text = editor.text.toString(); val after = rows()
+                    val word = text.filter { it.code in 0x3400..0x9fff }
+                    val got = (after[word] ?: 0) - (before[word] ?: 0)
+                    val changed = after.filter { (key, value) -> value != before[key] }
+                    val line = "$schema ${way.key} $pinyin 候选 $shown 上屏「$text」 学了 $got 次，变了的 $changed 还剩 ${service.rimeEngine.getInput()}"
+                    Log.i(TAG, "ways $line")
+                    if (word.isEmpty() || got != 1) failures.add(line)
+                    service.rimeEngine.clearQueuedComposition(); service.rimeEngine.clearQueuedT9Composition()
+                    rule.runOnUiThread { service.updateUI() }; drain()
+                }
+            }
+            file.delete()
+            assertTrue(failures.joinToString("\n"), failures.isEmpty())
+        }
+    }
+
     /**
      * 打得快、打完就按：上屏整理好的那一句，和停够了再按一样。看清候选才按（停顿整理还没到）：上屏当时候选栏上的首选。
      * 顺带记下空格到出字的时间：马上按的和早就整理好的（1500 毫秒）比。
