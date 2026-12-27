@@ -36,9 +36,9 @@ namespace {
 // Whether the typed letters read in full syllables without any correction, the last syllable included
 // (aniu reads a'niu, so the corrected 按钮 never leads 阿牛). Abbreviated or unreadable letters do not count,
 // except a mixed word's syllable typed whole (bzhan for B站), which is spelled as an abbreviation.
-bool TypedReadsInFull(const SyllableGraph& graph) {
-  const size_t end = graph.interpreted_length;
-  if (end == 0) return false;
+bool TypedReadsInFull(const SyllableGraph& graph, size_t left_over = 0) {
+  if (graph.interpreted_length <= left_over) return false;
+  const size_t end = graph.interpreted_length - left_over;
   std::set<size_t> reached{0};
   for (const auto& from : graph.edges) {
     if (!reached.count(from.first)) continue;
@@ -1392,6 +1392,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         // syllable. A sentence with a key left out or one too many has to be better by as much as one that reads in full asks
         // for (2026-12-26).
         const bool key_over = keys_per_syllable > 1 && q.syllables.interpreted_length % keys_per_syllable;
+        // So does any other slip where the keys before that one read as typed (2026-12-28): with 「双拼邻键纠错」 off, as it is
+        // for nearly everybody, slips are looked for since then, and 9 of 435 right halves of a sentence were given up for one.
+        const bool half_typed = key_over && !corrected(lead) && TypedReadsInFull(q.syllables, 1);
         const double edit_margin = corrected(lead) ? kv_opts->touch_margin : kv_opts->touch_read_margin;
         vector<string> texts{lead->text()};
         vector<Reading> weighed;
@@ -1413,7 +1416,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             double gain = weighed[j].score - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
             if (key_over) {
               const auto& sentence = *weighed[j].sentence;
-              if (ReadSlips(q.syllables, sentence.code(), sentence.start() - q.start, sentence.end() - q.start).edits)
+              if (half_typed ||
+                  ReadSlips(q.syllables, sentence.code(), sentence.start() - q.start, sentence.end() - q.start).edits)
                 gain -= std::max(0.0, edit_margin - margin);
             }
             if (gain > best_gain && T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram)) {
