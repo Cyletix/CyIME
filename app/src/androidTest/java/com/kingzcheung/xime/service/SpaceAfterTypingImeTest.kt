@@ -846,8 +846,9 @@ class SpaceAfterTypingImeTest {
                     failures.add("$schema $letters 移到「$chosen」，整理以后高亮在「${held()}」")
                 clear()
 
-                // 二、看清了首选，整理刚换上就按 1：选的是看清的那个。九键的数字是编码，不试。
-                if (schema == "t9_pinyin") continue
+                // 二、看清了首选，整理刚换上就按 1：选的是看清的那个。只试 26 键：九键的数字是编码；14 键接上外接键盘会换成
+                // 26 键方案，它自己的编码是大写代表字母，按数字照「整串大写原样上屏」走（52039667233）。
+                if (schema != "rime_ice") continue
                 keys.forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(300) }
                 val limit = SystemClock.uptimeMillis() + 3000
                 var revision = -1L; var first = ""; var since = 0L
