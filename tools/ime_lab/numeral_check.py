@@ -1,0 +1,63 @@
+"""句子里用拼音打的数字和单位（发烧三十八度五、油价涨到九块四了）的固定检查：九键、14 键、26 键，真引擎，约一分钟（2026-12-28）。
+
+规则在 app/src/main/jni/librime_jni/numeral_spans.h。看三件事：
+  写成数字    停一下以后不再是 三十八度无、涨到就快死了
+  不碍事      听着像数字、其实不是的句子不动（就快到了、骑楼老街、开二十六度吧、两点到家）
+  学得对      选过「九块四了」以后，单打 块四 不冒出半截词，「就快死了」照旧排第一
+
+用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
+    python3 tools/ime_lab/numeral_check.py 工作目录
+退出码 0 = 全过。只读工作目录里的 tpl，用户目录每次新建。
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from learning_effect import LAYOUTS
+import mixed_word_check as probe
+
+ALL = "26键 14键 九键"
+# 拼音、首选该是、看哪几种键盘（九键、14 键有的句子别的字先错了：六和九、四和七同键）。
+NUMBERS = [("fashaosanshiqiduwu", "发烧三十七度五", "26键"), ("fashaosanshibaduwu", "发烧三十八度五", "26键 九键"), ("shaodaosanshijiuduwu", "烧到三十九度五", "26键"), ("shaodaosanshibaduba", "烧到三十八度八", ALL),
+           ("kongtiaokaishiyidu", "空调开十一度", "26键"), ("doumaidaojiukuaisile", "都买到九块四了", ALL),
+           ("haiziwujinwuliang", "孩子五斤五两", "26键"), ("maibapingshui", "买八瓶水", "26键"), ("zuoqishijiulugongjiao", "坐七十九路公交", "26键"),
+           ("zuojiushierlugongjiao", "坐九十二路公交", "26键"), ("hongbaoqianglebamao", "红包抢了八毛", "26键")]
+KEPT = [("jiukuaidaole", "就快到了", "26键"), ("jiukuaisile", "就快死了", ALL), ("kongtiaokaiershiliuduba", "空调开二十六度吧", ALL),
+        ("geinisankuaiba", "给你三块吧", "26键 九键"), ("qiloulaojie", "骑楼老街", "26键"), ("shiyigerenlaide", "是一个人来的", ALL), ("qishiyidiandoubunan", "其实一点都不难", ALL),
+        ("jiushiyikuaishitou", "就是一块石头", ALL), ("bamenguanshang", "把门关上", ALL), ("shisangerenhaishiwugeren", "是三个人还是五个人", "26键"),
+        ("womenyikuaierqu", "我们一块儿去", "26键"), ("liangdiandaojia", "两点到家", "26键 14键"), ("jiudiandinghaolema", "酒店订好了吗", ALL)]
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    work, bad, count = Path(sys.argv[1]).resolve(), 0, 0
+    with tempfile.TemporaryDirectory(dir=work) as directory:
+        run_dir = Path(directory)
+        (run_dir / "classes").mkdir()
+        subprocess.run([str(work / "hostcache/dependencies/javac"), "-d", str(run_dir / "classes"),
+                        str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
+                        str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
+        for name, (schema, keys) in LAYOUTS.items():
+            rows = ["C\t "] + [f"M\t1\t{keys(code)}\t{text}" for code, text, where in NUMBERS + KEPT if name in where]
+            if name == "26键":
+                sentence, tail, whole = keys("doumaidaojiukuaisile"), keys("kuaisi"), keys("jiukuaisile")
+                rows += [f"R\t2\t{sentence}\t都买到九块四了", f"M\t学\t{sentence}\t都买到九块四了", f"M\t学\t{tail}\t快死", f"M\t学\t{whole}\t就快死了"]
+            for row in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
+                if row[0] != "M":
+                    continue
+                count += 1
+                if row[4] != "1":
+                    bad += 1
+                    print(f"{name} {row[1]} {row[2]} 的「{row[3]}」排第 {row[4]}：{row[5]}")
+                elif "-v" in sys.argv:
+                    print(name, *row[1:], sep="\t")
+    print(f"{count - bad} / {count} 条对")
+    return 1 if bad or not count else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

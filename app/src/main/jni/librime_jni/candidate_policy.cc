@@ -4,6 +4,7 @@
 #include "mixed_input.h"
 #include "fuzzy_rank.h"
 #include "homophone_slips.h"
+#include "numeral_spans.h"
 #include "mixed_word_rank.h"
 #include <algorithm>
 #include <cctype>
@@ -285,6 +286,86 @@ an<Phrase> Rewritten(const an<Phrase>& phrase, size_t at, const string& pronoun)
   };
   if (const auto sentence = As<Sentence>(phrase)) return New<Line>(*sentence, at, pronoun, write);
   return New<Word>(*phrase, at, write);
+}
+
+// `sentence`, `syllables` its reading, with the characters from `at` on written as those of `text`, read the same. They become one
+// word (就 | 快死了 -> 九块四 | 了): learned as they were cut there would be a 块四 to type afterwards. Null where a word whose
+// characters change is what the user has chosen himself, or where the keys of a word cut in two cannot be told apart.
+an<Sentence> RewrittenAcross(const an<Sentence>& sentence, const vector<string>& syllables, size_t at, const string& text) {
+  struct Line : Sentence {
+    Line(const Sentence& other, const vector<string>& syllables, size_t at, const string& text) : Sentence(other) {
+      constexpr size_t kHan = 3;
+      const size_t end = at + text.size() / kHan;
+      vector<DictEntry> words;
+      vector<size_t> lengths;
+      const auto add = [&](const DictEntry& of, size_t from, size_t to, size_t keys) {  // characters of `of`
+        DictEntry word = of;
+        word.text = of.text.substr(kHan * from, kHan * (to - from));
+        word.code = Code();
+        word.code.insert(word.code.end(), of.code.begin() + from, of.code.begin() + to);
+        word.quality_len = keys;
+        word.weight -= word.evidence_bonus;
+        word.comment.clear();
+        word.preedit.clear();
+        word.commit_count = word.remaining_code_length = word.matching_code_size = 0;
+        word.near_homophone = false;
+        word.learned = word.choices = word.choice_worth = word.evidence = word.evidence_bonus = 0.0;
+        word.sentence_weight = word.user_weight = 0.0;
+        words.push_back(std::move(word));
+        lengths.push_back(keys);
+      };
+      if (components_.size() != word_lengths_.size()) return;
+      size_t from = 0;
+      bool opened = false;
+      for (size_t i = 0; i < components_.size(); ++i) {
+        const auto& word = components_[i];
+        const size_t size = word.code.size(), to = from + size;
+        if (word.text.size() != kHan * size || to > syllables.size()) return;
+        if (to <= at || from >= end) {
+          words.push_back(word);
+          lengths.push_back(word_lengths_[i]);
+          from = to;
+          continue;
+        }
+        const size_t a = std::max(from, at), b = std::min(to, end);
+        if (word.choices > 0 && word.text.compare(kHan * (a - from), kHan * (b - a), text, kHan * (a - at), kHan * (b - a)) != 0) return;
+        // The keys of each syllable: its letters, or as many for each (double pinyin).
+        size_t letters = 0;
+        for (size_t k = from; k < to; ++k) letters += syllables[k].size();
+        const bool spelt = letters == word_lengths_[i];
+        if (size > b - a && !spelt && word_lengths_[i] % size) return;
+        const auto keys = [&](size_t first, size_t last) {
+          if (!spelt) return word_lengths_[i] * (last - first) / size;
+          size_t sum = 0;
+          for (size_t k = first; k < last; ++k) sum += syllables[k].size();
+          return sum;
+        };
+        if (a > from) add(word, 0, a - from, keys(from, a));
+        if (!opened) {
+          add(word, a - from, b - from, keys(a, b));
+          opened = true;
+          number = words.size() - 1;
+        } else {
+          auto& one = words[number];
+          one.code.insert(one.code.end(), word.code.begin() + (a - from), word.code.begin() + (b - from));
+          one.quality_len += keys(a, b);
+          lengths[number] += keys(a, b);
+        }
+        if (to > b) add(word, b - from, size, keys(b, to));
+        from = to;
+      }
+      if (!opened || from < end) return;
+      words[number].text = text;
+      components_ = std::move(words);
+      word_lengths_ = std::move(lengths);
+      entry_->text.replace(kHan * at, text.size(), text);
+      written = true;
+    }
+    size_t number = 0;
+    bool written = false;
+  };
+  auto made = New<Line>(*sentence, syllables, at, text);
+  return made->written ? made : nullptr;
 }
 
 // A sentence reading every key left (all of the input, or what follows the part already chosen) with full syllables, as
@@ -2466,13 +2547,8 @@ class CandidatePolicy : public Filter {
         !PutsHomophonesRight()) return nullptr;
     const auto slips = cyime::homophone::Find(was);
     if (slips.empty() || !T9SentenceModelLoaded(word_model_)) return nullptr;
-    if (!spelling_) {
-      auto* component = Dictionary::Require("dictionary");
-      spelling_.reset(component ? component->Create(Ticket(engine_, "translator")) : nullptr);
-      if (spelling_) spelling_->Load();
-    }
-    vector<string> syllables;
-    if (!spelling_ || !spelling_->Decode(first->code(), &syllables) || syllables.size() != length) return nullptr;
+    const vector<string> syllables = Spelt(first->code());
+    if (syllables.size() != length) return nullptr;
     constexpr size_t kMost = 8;  // sentences read once more
     vector<string> texts{was};
     vector<cyime::homophone::Slip> asked;
@@ -2527,6 +2603,60 @@ class CandidatePolicy : public Filter {
     for (const auto& [at, place] : best)
       if (place.first > 0) made = Rewritten(made ? made : an<Phrase>(first), at, asked[place.second].pair->to);
     return made && !hidden.count(made->text()) ? made : nullptr;
+  }
+  static bool PutsNumerals() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_NUMERALS=0 leaves them, as before 2026-12-28.
+    static const bool on = [] { const char* v = std::getenv("CYIME_NUMERALS"); return !v || *v != '0'; }();
+    return on;
+#else
+    return true;
+#endif
+  }
+  // The first sentence has other characters where its reading says a number with its unit (numeral_spans.h): the same with the
+  // number, when the sentence model, set right by what it is off, finds it likelier. Null: it stays. As HomophoneToLead.
+  an<Phrase> NumeralToLead(const an<Sentence>& first, const string& shown, const string& before) {
+    const string& was = first->text();
+    const auto characters = HanCharacters(was);
+    if (characters.size() < 3 || characters.size() > T9MostCharacters() || was.size() != 3 * characters.size() || shown != was ||
+        word_model_.empty() || !PutsNumerals() || !T9SentenceModelLoaded(word_model_)) return nullptr;
+    const auto syllables = Spelt(first->code());
+    if (syllables.size() != characters.size()) return nullptr;
+    constexpr size_t kMost = 12;  // sentences read once more
+    auto spans = cyime::numeral::Find({characters.begin(), characters.end()}, syllables);
+    std::stable_sort(spans.begin(), spans.end(), [](const auto& a, const auto& b) { return a.text.size() > b.text.size(); });
+    if (spans.size() > kMost) spans.resize(kMost);
+    vector<string> texts{was};
+    vector<an<Sentence>> made;
+    for (const auto& span : spans) {
+      const auto sentence = RewrittenAcross(first, syllables, span.at, span.text);
+      made.push_back(sentence && !hidden.count(sentence->text()) ? sentence : nullptr);
+      texts.push_back(made.back() ? made.back()->text() : was);
+    }
+    if (std::none_of(made.begin(), made.end(), [](const auto& one) { return one != nullptr; })) return nullptr;
+    vector<double> scores;
+    const bool numeric = NineKeys(engine_->context()->input());
+    const string read = numeric && cyime::GoesOnAfterHan(before) ? cyime::HanRightBefore(before) : before;
+    if (!T9ScoreSentencesSync(word_model_, read, texts, &scores, 1) || !std::isfinite(scores[0])) return nullptr;
+    an<Phrase> best;
+    double most = 0;
+    for (size_t i = 0; i < made.size(); ++i) {
+      if (!made[i] || !std::isfinite(scores[i + 1])) continue;
+      const double ahead = scores[i + 1] - scores[0] + spans[i].pull;
+      if (ahead > most) most = ahead, best = made[i];
+    }
+    return best;
+  }
+  // The syllables of `code` as the dictionary spells them; empty when it cannot.
+  vector<string> Spelt(const Code& code) {
+    if (!spelling_) {
+      auto* component = Dictionary::Require("dictionary");
+      spelling_.reset(component ? component->Create(Ticket(engine_, "translator")) : nullptr);
+      if (spelling_) spelling_->Load();
+    }
+    vector<string> syllables;
+    if (!spelling_ || !spelling_->Decode(code, &syllables)) syllables.clear();
+    return syllables;
   }
   // One word at a time (没有 | 一遍, 昨晚 | 刷): the sentence model weighs whole sentences, and a word on its own came
   // first by how common it is, helped only by the two words before (t9/context_weight). After a pause the words that
@@ -3389,7 +3519,8 @@ bool RefinePronoun(rime::Context* context) {
   return true;
 }
 
-// The last step of the pause, over the menu as it stands (RefinePronoun): the first sentence with a character put right. Not
+// The last step of the pause, over the menu as it stands (RefinePronoun): the first sentence with a character put right, or a
+// number written as one. Not
 // kept for a menu made again for the same keys (a candidate pinned or forgotten): the next pause does it again.
 bool RefineHomophone(rime::Context* context) {
   const auto registered = spelling_policies.find(context);
@@ -3404,7 +3535,8 @@ bool RefineHomophone(rime::Context* context) {
   if (!first || shown->type() == "cyime_omission" || shown->type() == "cyime_spelling_edit" || first->type() == "user_phrase" ||
       first->components().size() < 2 || first->start() != segment.start || first->end() != context->input().size() ||
       !first->is_exact_match() || Corrected(first)) return false;
-  const auto made = registered->second->HomophoneToLead(first, shown->text(), TextBefore(context));
+  auto made = registered->second->HomophoneToLead(first, shown->text(), TextBefore(context));
+  if (!made) made = registered->second->NumeralToLead(first, shown->text(), TextBefore(context));
   if (!made) return false;
   an<Candidate> leads = made;
   if (shown != first) {  // written otherwise than the dictionary has it: the same characters around the others
