@@ -2217,10 +2217,10 @@ class CandidatePolicy : public Filter {
   static double PieceWordLead() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_PIECE_WORD_LEAD=99 is as before 2026-12-27.
-    static const double lead = [] { const char* v = std::getenv("CYIME_PIECE_WORD_LEAD"); return v ? std::atof(v) : 3.5; }();
+    static const double lead = [] { const char* v = std::getenv("CYIME_PIECE_WORD_LEAD"); return v ? std::atof(v) : 4.25; }();
     return lead;
 #else
-    return 3.5;
+    return 4.25;
 #endif
   }
   // The first word typed after the previous message of an empty box (PreviousMessage.kt) is chosen by that message too,
@@ -2703,10 +2703,11 @@ class CandidatePolicy : public Filter {
     double margin = at_start ? kStartMargin : word_margin_ + (after_message ? AfterMessageMargin() : 0.0);
     if (initials && initials_lead) margin += initials->margin + (picks.front() >= kByHand ? initials->habit * picks.front() : 0.0);
     values.front() += margin;
-    // Where a sentence begins, against a word of the dictionary: the sentence model hardly knows the names of things (甲硝唑,
-    // 尿不湿, 钠长石: 7 less likely to it than 驾校做, 鸟不是, 那场是), and by that alone what was put together passed words the
-    // dictionary has e^3 to e^9 times as often. No line passes a word that is that much commoner. Not after a mark, where the
-    // text before says what comes (2,500 pieces: 26 keys 3 righted, 6 lost).
+    // Where a sentence begins, against a word of the dictionary: the sentence model hardly knows the names of things (回民街,
+    // 乌审旗, 摩苏尔: up to 10 less likely to it than 慧敏姐, 无神奇, 莫艾尔), and by that alone what was put together passed words
+    // the dictionary has e^4 to e^9 times as often. No line passes a word that is that much commoner. Host engine, pieces that
+    // people begin with, 2,000: 26 keys 3 righted, none lost, 14 keys 9 and none; at 3.5 语言是 lost to 体验式. Not after a
+    // mark, where the text before says what comes (2,500 pieces: 26 keys 3 righted, 6 lost).
     // Nor against a name of a person (李玉英), nor one put together by hand here before (accepting its first word alone, as it
     // stood, is no such thing).
     if (at_start && !numeric && !made.front())
