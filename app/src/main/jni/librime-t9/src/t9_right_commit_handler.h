@@ -69,9 +69,9 @@ public:
         std::optional<std::string> separator_consumed_digits;
         std::optional<std::string> last_choice_consumed_digits;
         char manual_delimiter = '\'';   // 分隔符字符，从 speller.delimiter 配置读取
-        // 双拼九键：左栏选中的段存的是双拼键位（小鹤 hao → hc），候选注释却是全拼，
-        // 按拼音字母算消费对不上，有选中段时只按 RIME 候选 end 换算的键数消费。
-        bool double_pinyin = false;
+        // 有选中段时按 RIME 候选 end 换算的键数消费（rime_consumed_digits），不按拼音和数字对齐去猜。双拼九键都这样（左栏
+        // 选中的段存的是双拼键位，小鹤 hao → hc，候选注释却是全拼）；全拼九键在候选盖住全部选中段时这样（T9Processor::ChooseWord）。
+        bool by_keys = false;
 
         // 回调（由 T9Processor 注入）
         std::function<void()> sync_state = []{};
@@ -142,10 +142,10 @@ public:
 
     // ── 策略共享静态工具 ──
 
-    // 双拼九键：RIME input 是已选段的双拼键位（' 隔开）加未分配数字。
+    // RIME input 是已选段的字母（全拼，双拼九键是双拼键位，' 隔开）加未分配数字。
     // 把候选 end 换算成整段按键里消费到第几个键（含之前已右选掉的前缀）；
     // input 和已选段对不上时返回 -1。
-    static int DoublePinyinConsumedKeys(const T9Buffer& buf,
+    static int ConsumedKeys(const T9Buffer& buf,
                                         const std::string& rime_input,
                                         size_t end);
 
@@ -199,8 +199,8 @@ private:
         int rime_consumed_digits = -1,
         bool is_t9_user_word = false);
 
-    // 双拼九键有选中段时按键数消费（consumed_keys 来自 DoublePinyinConsumedKeys）。
-    bool HandleDoublePinyinCommit(
+    // 有选中段时按键数消费（consumed_keys 来自 ConsumedKeys）。
+    bool HandleCommitByKeys(
         Context& ctx,
         int consumed_keys,
         const std::optional<SyllableOption>& prev_selected_option,

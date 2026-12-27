@@ -436,10 +436,10 @@ T9RightCommitHandler::ComputeRightCommitConsumption(
 }
 
 // ════════════════════════════════════════════════════════════════
-// 双拼九键：按键数消费
+// 按候选盖到的键数消费（双拼九键；全拼九键盖住全部选中段时）
 // ════════════════════════════════════════════════════════════════
 
-int T9RightCommitHandler::DoublePinyinConsumedKeys(const T9Buffer& buf,
+int T9RightCommitHandler::ConsumedKeys(const T9Buffer& buf,
                                                    const std::string& rime_input,
                                                    size_t end) {
     if (buf.selections.empty()) return -1;
@@ -464,7 +464,7 @@ int T9RightCommitHandler::DoublePinyinConsumedKeys(const T9Buffer& buf,
     return consumed;
 }
 
-bool T9RightCommitHandler::HandleDoublePinyinCommit(
+bool T9RightCommitHandler::HandleCommitByKeys(
     Context& ctx,
     int consumed_keys,
     const std::optional<SyllableOption>& prev_selected_option,
@@ -493,13 +493,13 @@ bool T9RightCommitHandler::HandleDoublePinyinCommit(
         std::vector<SyllableOption> rest(buf.selections.begin() + cut, buf.selections.end());
         ctx.input_buffer = T9Buffer(buf.digit_sequence, rest, buf.consumed_count,
                                     buf.total_digits_entered);
-        RCLOG(">>   doublePinyin: cut=%zu, keep %zu selections", cut, rest.size());
+        RCLOG(">>   by keys: cut=%zu, keep %zu selections", cut, rest.size());
         return RestorePrevState(ctx, prev_selected_option,
                                 prev_selection_candidate_digits, prev_confirmed_pinyin);
     }
     // 选中段全部覆盖，未分配数字消费了一部分：剩下的数字重新输入（同 WithRemainingDigits）。
     const std::string remaining = buf.digit_sequence.substr(consumed_keys);
-    RCLOG(">>   doublePinyin: all selections covered, remaining='%s'", remaining.c_str());
+    RCLOG(">>   by keys: all selections covered, remaining='%s'", remaining.c_str());
     ctx.input_buffer = buf.WithRemainingDigits(remaining, buf);
     ctx.TransitionToInput(false);
     return ctx.input_buffer.is_empty();
@@ -560,9 +560,9 @@ bool T9RightCommitHandler::HandleRightCommit(
     // 消除 ParseSyllables / PinyinToDigitCode 重复调用（S7 目标）。
     auto alignment = SyllableAlignment::FromCandidatePinyin(candidate_pinyin);
 
-    // 双拼九键有选中段：选中段是双拼键位，下面按全拼字母算的消费对不上
+    // 按键数消费（Context::by_keys）。双拼九键有选中段：选中段是双拼键位，下面按全拼字母算的消费对不上
     // （选 gua、hao 后选「挂号」剩下一个 2），改按 RIME 候选 end 换算的键数消费。
-    const bool by_keys = ctx.double_pinyin && has_selections && rime_consumed_digits >= 0;
+    const bool by_keys = ctx.by_keys && has_selections && rime_consumed_digits >= 0;
     auto consumption = by_keys
         ? std::pair<std::string, std::string>{}
         : ComputeRightCommitConsumption(
@@ -602,8 +602,8 @@ bool T9RightCommitHandler::HandleRightCommit(
     // 三层分流（策略模式，S3：基于 ClassifyRoute 结果 switch 分发）
     bool is_full_commit = false;
     if (by_keys) {
-        RCLOG(">> BRANCH: doublePinyin keys (consumedKeys=%d)", rime_consumed_digits);
-        is_full_commit = HandleDoublePinyinCommit(
+        RCLOG(">> BRANCH: by keys (consumedKeys=%d)", rime_consumed_digits);
+        is_full_commit = HandleCommitByKeys(
             ctx, rime_consumed_digits, prev_opt, prev_digits, prev_conf);
     } else switch (route) {
         case RouteType::kLetterBuffer_Selection:

@@ -606,14 +606,16 @@ bool T9Processor::ChooseWord(const std::string& candidate_pinyin,
     CaptureFromReading(candidate_pinyin, candidate_text, &captured);
     if (!learn) captured = {};
     if (rime_consumed >= 0 && !input_buffer_.selections.empty()) {
-        // 双拼九键：选中段在 RIME input 里是双拼键位（一个字母一个键），按段换算成键数，
-        // 只选了前半段的候选（选 gua、hao 后选「挂」）不能算成全消费。对不上时照旧。
-        const int keys = double_pinyin_
-            ? T9RightCommitHandler::DoublePinyinConsumedKeys(
-                  input_buffer_, engine_->context()->input(), candidate_end)
-            : -1;
-        ctx.double_pinyin = keys >= 0;
-        if (keys >= 0) {
+        // 候选真正盖到第几个键，按 RIME input 数（选中段是字母，后面是数字）。双拼九键的选中段是双拼键位（一个字母一个键），
+        // 只选了前半段的候选（选 gua、hao 后选「挂」）不能算成全消费。
+        // 全拼九键（2026-12-27）：盖住了全部选中段、后面还有数字时也照它算。按读音和数字对齐只能猜：选 can 后选「参观商」
+        //（guan shang 打了 482674）多留一个 4，选「长安」（can 读成 c han）多吃两个键，选 wo、dou 后选「我的偶像」把后面的键全丢了。
+        // 只盖到选中段里面的、对不上的，照旧。
+        const int keys = T9RightCommitHandler::ConsumedKeys(
+            input_buffer_, engine_->context()->input(), candidate_end);
+        ctx.by_keys = double_pinyin_ ? keys >= 0
+            : keys >= input_buffer_.consumed_count && !input_buffer_.unassigned().empty();
+        if (ctx.by_keys) {
             rime_consumed = keys;
         } else {
             // 左选场景时 RIME input 含左选拼音前缀，需加 consumed_count 得到总消费位数。
