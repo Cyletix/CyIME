@@ -705,4 +705,27 @@ class HardwareCandidateNavigationTest {
         gone.refined(before, after.copy(candidates = listOf("策士", "测试", "册氏", "测视")))
         assertNull(gone.selectedIndex(snapshot(after.copy(candidates = listOf("策士", "测试", "册氏", "测视")))))
     }
+
+    /** 翻到第二组、移开高亮以后整理换了候选：留在那个词在的那一组，不回到第一组的首选。 */
+    @Test fun aLaterGroupStaysWhenThePauseSwapsTheList() {
+        val before = composition.copy(candidates = List(20) { "词$it" }, candidateComments = List(20) { "ci" }, preeditText = "ci")
+        val after = before.copy(engineRevision = 5L, candidates = listOf("新词") + before.candidates.dropLast(1))
+        fun shown(navigation: HardwareCandidateNavigation, state: CandidateState) =
+            snapshot(state).copy(windowStart = navigation.windowStart(state))
+        val navigation = HardwareCandidateNavigation()
+        assertTrue(navigation.moveWindow(before, 1))
+        val group = navigation.windowStart(before)
+        assertTrue(group > 0)
+        navigation.decide(HardwareCandidateKey.RIGHT, shown(navigation, before), true)
+        val word = before.candidates[group + 1]
+        navigation.refined(before, after)
+        val now = shown(navigation, after)
+        assertEquals(word, now.words[navigation.selectedIndex(now)!!])
+        // 只翻了组、没移高亮：也留在那一组，还没选别的词。
+        val paged = HardwareCandidateNavigation()
+        paged.moveWindow(before, 1)
+        paged.refined(before, after)
+        assertEquals(group, paged.windowStart(after))
+        assertNull(paged.selectedIndex(shown(paged, after)))
+    }
 }

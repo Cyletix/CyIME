@@ -19,6 +19,11 @@ private fun spokenUnits(text: String): Int {
 }
 private val ENGLISH_RUN = Regex("[A-Za-z]+")
 
+/** 注音的一个音节。还没并进整句的那段键接在最后一个音节后面、中间没有空格（ㄍㄜˋㄈㄚˇㄌ），不是一个音节。 */
+private val ZHUYIN_SYLLABLE = Regex("[ㄅ-ㄙ]?[ㄧㄨㄩ]?[ㄚ-ㄦ]?[ˉˊˇˋ˙]?")
+private fun wholeSyllable(segment: String) =
+    segment.none { it in '\u3100'..'\u312F' } || ZHUYIN_SYLLABLE.matches(segment)
+
 /**
  * 第 [index] 个候选的字，只在它把（剩下的）拼音全用上时给（音节数和字数一样，见 [spokenUnits]）；只用掉一部分的不能直接上屏文字。
  * 不含先选好的前半句（[chosenFront]），上屏时要接在前面。不是首选的再看读音有没有用完：打 xian shi 时「西安」也是两个字，
@@ -27,8 +32,9 @@ private val ENGLISH_RUN = Regex("[A-Za-z]+")
 internal fun CandidateState.wholeSentenceAt(index: Int): String? = candidates.getOrNull(index)?.takeIf { text ->
     val rest = preeditText.drop(chosenFront.length)
     val reading = candidateComments.getOrNull(index).orEmpty()
-    text.isNotEmpty() && rest.none { it.isChosenText() } &&
-        spokenUnits(text) == rest.split(' ', '\'').count { it.isNotEmpty() } &&
+    val segments = rest.split(' ', '\'').filter { it.isNotEmpty() }
+    text.isNotEmpty() && rest.none { it.isChosenText() } && segments.all(::wholeSyllable) &&
+        spokenUnits(text) == segments.size &&
         (index == 0 || reading.isBlank() || reading.count(Char::isLetter) == rest.count(Char::isLetter))
 }
 
@@ -73,6 +79,11 @@ internal class ShownFrame {
         this.revision = revision
         this.state = state
         at = now
+    }
+
+    /** 栏上这一版（[state]）里高亮移到了别的词：换掉以后要记得人看着的是哪个。 */
+    @Synchronized fun onFocus(state: CandidateState) {
+        if (state.engineRevision == revision && this.state != null) this.state = state
     }
 
     /**

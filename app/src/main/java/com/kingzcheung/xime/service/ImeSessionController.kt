@@ -334,14 +334,17 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         ?.takeIf { it.isComposing && service.rimeEngine.refinedRevision(it.engineRevision) != null &&
             it.sameKeysAs(service.candidateState.value) }
 
-    /** 停一下的整理把 [before] 换成了现在这一版：用「下一项」、Tab、方向键移开首选的，高亮跟着那个词走。 */
-    private fun followFocus(before: CandidateState) {
+    /** 停一下的整理把 [before] 换成了现在这一版：用「下一项」、Tab、方向键移开首选的，高亮跟着那个词走。返回九键的高亮跟了没有。 */
+    private fun followFocus(before: CandidateState): Boolean {
         val state = service.candidateState.value
         if (before.engineRevision == state.engineRevision || !before.sameKeysAs(state) ||
-            service.rimeEngine.refinedRevision(before.engineRevision) == null) return
+            service.rimeEngine.refinedRevision(before.engineRevision) == null) return false
+        // 刚换上就按空格的，看着的是移过去的那个，不是首选。
+        shownFrame.onFocus(before)
         val kept = state.keepingFocusOf(before)
         if (kept !== state) service.candidateState.value = kept
         service.keyRouter.onCandidatesRefined(before, kept)
+        return kept !== state
     }
 
     /** 空格松开或滑走以后，按下时记的就作废（同一次松手里的点击先用掉它）。 */
@@ -718,7 +721,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         if (isAsciiMode != service.uiState.value.isAsciiMode) {
             FileLogger.i(XimeInputMethodService.TAG, "applyComposition: ascii ${service.uiState.value.isAsciiMode}->$isAsciiMode")
         }
-        followFocus(before)
+        val followed = followFocus(before)
         scheduleWordsFixes(inputText, isAsciiMode, hasPrevPage)
         // 展开态时刷新跨页全量候选并重置页码（编码已变化）
         scheduleOmission(isAsciiMode, viaT9Controller)
@@ -734,7 +737,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         if (codeInInputBox && !service.uiState.value.toolPanelInputFocused) {
             val ic = service.currentInputConnection
             if (isComposing && displayText.isNotEmpty()) {
-                showInputBoxComposition(ic, displayText)
+                // 高亮跟着的词读音不同时，框里写的是它的拼音（同「下一项」）。
+                if (followed) refreshInputBoxComposition() else showInputBoxComposition(ic, displayText)
             } else {
                 service.endComposingInputBox()
             }
@@ -885,7 +889,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             } else bar.actions
         )
         service.uiState.value = service.uiState.value.copy(isAsciiMode = isAsciiMode)
-        followFocus(before)
+        val followed = followFocus(before)
         scheduleWordsFixes(result.inputText, isAsciiMode, result.hasPrevPage)
         // 展开态时刷新跨页全量候选并重置页码（编码已变化）
         scheduleOmission(isAsciiMode)
@@ -906,7 +910,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             TerminalEditor.inputTextLocation(service) == SettingsPreferences.INPUT_TEXT_INPUT_BOX) {
             val ic = service.currentInputConnection
             if (isComposing && displayText.isNotEmpty()) {
-                showInputBoxComposition(ic, displayText)
+                // 高亮跟着的词读音不同时，框里写的是它的拼音（同「下一项」）。
+                if (followed) refreshInputBoxComposition() else showInputBoxComposition(ic, displayText)
             } else {
                 service.endComposingInputBox()
             }

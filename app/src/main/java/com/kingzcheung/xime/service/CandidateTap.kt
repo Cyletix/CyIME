@@ -69,8 +69,17 @@ internal fun CandidateState.aimAt(index: Int): CandidateAim? = engineRow(index, 
 internal fun CandidateState.keepingFocusOf(before: CandidateState): CandidateState {
     if (!isComposing || !before.isComposing || hasPrevPage) return this
     val index = before.highlightedCandidateIndex.takeIf { it > 0 } ?: return this
-    val moved = before.aimedIndexIn(this, index) ?: return this
+    val moved = before.aimedIndexIn(this, index) ?: before.addedRowIn(this, index) ?: return this
     return copy(candidateFocus = CandidateFocus.at(moved, this))
+}
+
+/** 第 [index] 个是插件、通讯录、滑行备选这类加进去的词时，它在 [current] 里排第几。 */
+private fun CandidateState.addedRowIn(current: CandidateState, index: Int): Int? {
+    fun CandidateState.added(i: Int) = candidateActions.getOrNull(i)?.takeIf { it.isPluginCandidate || it.isPrivate || it.glideInput != null }
+    val action = added(index) ?: return null
+    return current.candidates.indices.singleOrNull {
+        current.added(it) == action && current.candidates[it] == candidates.getOrNull(index)
+    }
 }
 
 /**

@@ -110,6 +110,8 @@ class ShownFrameTest {
         val picked = CandidateState(candidates = listOf("声明"), preeditText = "我的ㄕㄥ ㄇㄧㄥˊ")
         assertEquals("我的", picked.chosenFront)
         assertEquals("声明", picked.wholeSentenceAt(0))
+        // 后面还有没并进整句的键（粘在最后一个音节后面）：不是整句，照字上屏会丢掉它们。
+        assertNull(CandidateState(candidates = listOf("给他"), preeditText = "ㄍㄟˇ ㄊㄚㄈㄚˇㄌ").wholeSentenceAt(0))
         assertEquals("告诉Lisa", CandidateState(candidates = listOf("告诉Lisa"), preeditText = "gao su Lisa").wholeSentenceAt(0))
         assertNull(CandidateState(candidates = listOf("告诉Lisa"), preeditText = "gao su Lisa lai").wholeSentenceAt(0))
     }

@@ -226,14 +226,21 @@ internal class HardwareCandidateNavigation {
 
     /**
      * 停一下的整理把 [before] 换成了 [after]：用 Tab、方向键移开首选的，高亮跟着原来那个词，不跳回首选。
-     * 那个词不在了就照旧从首选开始。
+     * 那个词不在了就照旧从首选开始。翻到了后面一组的，留在那一组。
      */
     fun refined(before: CandidateState, after: CandidateState) {
         val held = focus
         val index = if (held != null && held.source.state.engineRevision == before.engineRevision && !held.source.expanded &&
             !held.source.presentation.association && !held.source.english) held.source.windowStart + held.index
             else followed?.takeIf { it.revision == before.engineRevision }?.index
-        val moved = index?.takeIf { it > 0 }?.let { before.aimedIndexIn(after, it) } ?: return
+        val moved = index?.takeIf { it > 0 || held == null }?.let { before.aimedIndexIn(after, it) }
+        val group = window?.takeIf { it.revision == before.engineRevision && it.candidates == before.candidates }
+        var start = group?.start?.takeIf { it < after.candidates.size } ?: 0
+        val history = if (start > 0) group?.previousStarts.orEmpty() else emptyList()
+        // 那个词换到了别的组：翻到它在的那一组，不然看不见高亮在哪。
+        if (moved != null && moved !in start until start + estimate()) start = if (moved < estimate()) 0 else moved
+        if (start > 0) window = Window(after.engineRevision, after.candidates, start, history.filter { it < start })
+        if (moved == null) return
         focus = null
         followed = Followed(after.engineRevision, moved)
     }

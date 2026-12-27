@@ -3063,7 +3063,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             val ready = withEditor {
                 service.candidateState.value.takeIf { it.isComposing && it.pendingEnglishText.isEmpty() &&
                     !service.sessionController.wasSeen(it, event.eventTime) &&
-                    (hardwareNavigation.selectedIndex(hardwareCandidateSnapshot(it, false, false)) ?: 0) == 0 }
+                    hardwareNavigation.selectedIndex(hardwareCandidateSnapshot(it, false, false)) == null }
             }
             val pick = ready?.let { service.sessionController.refineForSpace(it, 0, SpacePress(event.eventTime)) }
             // 看清了才按、首选却刚好在按下前被整理换掉：和屏幕上的空格一样，上屏看见的那个。
