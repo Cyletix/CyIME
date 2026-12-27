@@ -1310,7 +1310,10 @@ class PolicyTranslation : public Translation {
     const auto same = [&](const an<Candidate>& c) { return c->text() == seen->text(); };
     if (std::any_of(head_.begin(), head_.end(), same)) return;
     size_t place = 1;
-    while (place < SeenPlace() && place < head_.size() && head_[place]->end() == end_) ++place;
+    // One that reads the front of the keys only (双拼 with two keys further on that spell nothing: 受虐否呢先拷 for uzntfznexmkcon,
+    // 2026-12-28) stands behind those that read more.
+    while (place < head_.size() && (head_[place]->end() > seen->end() ||
+                                    (place < SeenPlace() && head_[place]->end() == seen->end()))) ++place;
     head_.insert(head_.begin() + place, seen);
     seen_.insert(seen->text());
   }
@@ -3006,7 +3009,7 @@ class CandidatePolicy : public Filter {
     const auto first = Candidate::GetGenuineCandidate(shown);
     // Chinese with letters in it as well (我们的KPI还没完成, 词儿KPI澳门 for cirkpiam, 告诉LI萨): until 2026-12-27 only Chinese
     // alone was kept, and such a first one was gone after the pause, on no page (RandomTypingProbe, 26 keys).
-    if ((!As<Phrase>(first) && first->type() != "cyime_mixed") || first->end() != input.size() ||
+    if ((!As<Phrase>(first) && first->type() != "cyime_mixed") || (first->end() != input.size() && !As<Sentence>(first)) ||
         (SeenWithLetters() ? !AnyHanCharacter(first->text()) : HanCharacters(first->text()).empty())) return;
     seen_ = Seen{input, TextAround(context), first};
   }
