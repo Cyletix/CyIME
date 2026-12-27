@@ -184,7 +184,8 @@ t9:
   whole_input_phrases: 16
   prefer_user_entries: true
   ngram_dictionary_prior: 0.02
-  reading_table: cyime_readings
+  # 台湾就这么读的词（暫停 ㄓㄢˋ ㄊㄧㄥˊ、包括 ㄅㄠ ㄍㄨㄚ）不当误读扣分（tasks-chinese.gradle.kts）。
+  reading_table: cyime_readings_tw
   person_names: cyime_given_names
   # 学过的词和前文：同双拼。
   learned_evidence_prior: 3000
