@@ -340,6 +340,7 @@ ProcessResult T9Processor::HandleBackspace() {
     // 分词键删除（作为位置元素，位置从后往前，设计文档 §5/§7）。
     // 旧 P0（末尾分隔符清除）移除：段模型位置删除天然覆盖（"5'" 删 '，
     // "5'4" 删 '4' 保留 '，位置逻辑决定）。
+    const int keys_before = static_cast<int>(undo_model_.ToBuffer().digit_sequence.size());
     bool handled = undo_model_.Backspace();
     // 纯字母输入（整句拂动）选掉的一段：剩下的删光后再退格，把这段的字母还回来。
     if (!handled && UndoLetterCommit()) {
@@ -352,7 +353,13 @@ ProcessResult T9Processor::HandleBackspace() {
         undone_right_commit_count_ += undone;
         for (int i = 0; i < undone; ++i) undo_model_.PopLastCommitCapture();
         if (undone > 0) pending_fullcommit_capture_.reset();
+        const int shown_before = static_cast<int>(input_buffer_.digit_sequence.size());
         input_buffer_ = undo_model_.ToBuffer();
+        const int keys_after = static_cast<int>(input_buffer_.digit_sequence.size());
+        // 选词后留下的那份编码前面还带着选掉的键，退格换成段模型的这份就不带了，撤回选词又会带回来：两份的末尾是同一个键，
+        // 拂动固定的字母照末尾对齐。不挪的话字母落到别的键上，对不上的字、词一个都不列（2026-12-27：选了「我们」「喜欢」
+        // 再撤回「喜欢」，后面拂出来的 j 就不算数了）。选掉的键上的字母留着（位置是负数），撤回来还用得上。
+        MoveLetterConstraints(keys_before - shown_before + (undone > 0 ? keys_after - keys_before : 0), keys_after);
         DeriveStateMachineFromUndoModel();
         // 分隔符删空后解锁左侧面板（分词键锁定状态）
         if (input_buffer_.separator_positions.empty()) {
@@ -933,6 +940,13 @@ bool T9Processor::KeepsLetterConstraint(int pos, char letter) const {
         std::find(input_buffer_.separator_positions.begin(), input_buffer_.separator_positions.end(), pos) !=
             input_buffer_.separator_positions.end();
     return !syllable_start;
+}
+
+void T9Processor::MoveLetterConstraints(int by, int end) {
+    std::map<int, char> moved;
+    for (const auto& one : letter_constraints_)
+        if (one.first + by < end) moved.emplace(one.first + by, one.second);
+    letter_constraints_.swap(moved);
 }
 
 bool T9Processor::FixLetter(char letter) {

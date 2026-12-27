@@ -206,7 +206,7 @@ public final class GoalTypingProbe {
         if (typed < all.size()) continue;  // 还没打完：接着打，回头再选
         Syllable s = all.get(done);
         report(s.full ? "想要的字哪一页都没有" : "只打声母的字没有（提示）", rest + " 键 " + keysOf(all.subList(0, typed), done) + " 编码 " + e.nativeGetInput()
-            + " 首选 " + (rows.length > 0 ? rows[0][0] : "无"));
+            + " 首选 " + (rows.length > 0 ? rows[0][0] : "无") + " 共 " + rows.length + retyped(keysOf(all.subList(0, typed), done), rest));
         clear();
         return;
       }
@@ -251,6 +251,16 @@ public final class GoalTypingProbe {
     e.nativeNoteTypedText(goal);
     if (nine) e.nativeT9Memorize(goal, "");
     clear();
+  }
+
+  /** 同一串键清空重打一遍，第一个字在不在：只在接着选、退过格以后才没有的，是状态没理清。 */
+  static String retyped(String keys, String rest) throws Exception {
+    clear();
+    for (char c : keys.toCharArray()) { e.nativeProcessKey(c, 0); if (nine) e.nativeT9FlushRimeInput(); }
+    pause();
+    String[][] rows = e.nativeInspectCandidates(LOOK);
+    for (int i = 0; i < rows.length; i++) if (!rows[i][0].isEmpty() && rest.startsWith(rows[i][0])) return "，重打有（" + i + " " + rows[i][0] + "）";
+    return "，重打也没有（共 " + rows.length + "）";
   }
 
   static boolean check(List<Syllable> all, int done, int typed, String when) {

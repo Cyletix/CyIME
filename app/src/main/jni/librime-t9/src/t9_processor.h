@@ -269,7 +269,7 @@ private:
     // 状态成员（对应 Kotlin T9InputController 的私有字段）
     // ════════════════════════════════════════
     T9Buffer input_buffer_;                              // §2.2 结构化输入模型
-    std::map<int, char> letter_constraints_;             // 拂动固定的字母：digit_sequence 位置 → 字母
+    std::map<int, char> letter_constraints_;             // 拂动固定的字母：digit_sequence 位置 → 字母（负数：已选掉的键）
     std::vector<std::string> letter_commits_;            // 纯字母输入里已选掉的各段字母（撤销用，按选择顺序）
     T9StateMachine state_machine_;                       // §3.2 三态状态机
     // 段模型（2026-08-06 起为回退唯一真相源）：输入操作双写
@@ -293,6 +293,7 @@ private:
     mutable std::unordered_map<std::string, std::vector<std::string>> double_pinyin_codes_;
     const std::vector<std::string>& DoublePinyinCodes(const std::string& syllable) const;
     bool MatchesDoublePinyinConstraints(int first_pos, int covered, const std::string& comment) const;
+    void MoveLetterConstraints(int by, int end);  // 整体挪 by 位，end 以后的（删掉的键）丢掉
     bool KeepsLetterConstraint(int pos, char letter) const;
     std::string original_digit_sequence_;
     std::string last_commit_digit_sequence_;
