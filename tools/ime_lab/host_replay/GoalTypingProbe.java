@@ -176,7 +176,7 @@ public final class GoalTypingProbe {
         }
         continue;
       }
-      if (nine && what < 90 && railed >= 0 && typed > done + railed) {  // 点左栏，接着上次点到的字往后
+      if (nine && what < 90 && railed >= 0 && typed > done + railed && !e.nativeT9GetLeftPanelState().endsWith(";1")) {  // 点左栏，接着上次点到的字往后（按过分词键、左栏锁住时它列的是前一段，不点）
         int n = 1 + r.nextInt(Math.min(3, typed - done - railed));
         for (int i = 0; i < n; i++) {
           Syllable s = all.get(done + railed);

@@ -1675,7 +1675,7 @@ class PolicyTranslation : public Translation {
     for (size_t i = 0; i < head_.size(); ++i) {
       const auto p = As<Phrase>(Candidate::GetGenuineCandidate(head_[i]));
       if (!p || As<Sentence>(p) || p->start() != start || p->end() >= end_ || p->end() <= start || p->type() == "completion" ||
-          Corrected(p) || HanCharacters(p->text()).empty() || HasLatin(p->text()) || p->entry().cyime_unread) continue;
+          Corrected(p) || HanCharacters(p->text()).empty() || HasLatin(p->text())) continue;
       slots.push_back(i);
       pieces.push_back({head_[i], cyime::PieceScore(p->weight(), HanCharacters(p->text()).size(), rest[p->end() - start])});
     }
@@ -1830,6 +1830,11 @@ class PolicyTranslation : public Translation {
         }
       }
     }
+    // Behind everything else, those other translators and the sentence that led while typing included.
+    if (const auto p = As<Phrase>(Candidate::GetGenuineCandidate(cand)); p && p->entry().cyime_unread) {
+      last_.push_back(cand);
+      return nullptr;
+    }
     // Keep the engine's complete predictive word and identity. Trimming to the
     // matched prefix discarded precisely the completion the user could select.
     if (hidden.count(cand->text()) || !seen_.insert(cand->text()).second) return nullptr;
@@ -1845,10 +1850,14 @@ class PolicyTranslation : public Translation {
       current_ = Prepare(source_->Peek()); source_->Next();
       if (current_) return;
     }
+    while (last_position_ < last_.size()) {
+      current_ = last_[last_position_++];
+      if (seen_.insert(current_->text()).second) return;
+    }
     set_exhausted(true);
   }
   an<Translation> source_;
-  size_t end_, position_ = 0, tail_position_ = 0;
+  size_t end_, position_ = 0, tail_position_ = 0, last_position_ = 0;
   bool drop_corrections_ = false;
   bool merged_corrections_ = false;
   // Corrected readings of all the keys listed so far (merged keys); see Prepare.
@@ -1860,6 +1869,7 @@ class PolicyTranslation : public Translation {
   bool reading_chosen_ = false;
   CandidateList head_;
   CandidateList tail_;  // read ahead past the first 64 for a mixed word (deep_mixed), not yet prepared
+  CandidateList last_;  // DictEntry::cyime_unread
   CandidateList unlikely_;  // OrderByLikelihood: put behind everything read ahead
   std::set<std::string> seen_;
   an<Candidate> current_;
