@@ -1299,9 +1299,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         sentence->set_syllabifier(q.syllabifier);
         weighed.emplace_back(std::move(sentence), ordered_by[i]);
       }
-      // On nine keys no sentence pays for a misread word here (T9RescoreSentences: kT9MisreadMargin). Of 217 public sentences typed
-      // right that hold the keys of one, none had a misread word first; of 614 typed with one, 8 took 328 right first
-      // choices to 265 (2026-12-27).
+      // On nine keys no sentence pays for a misread word here (T9RescoreSentences: kT9MisreadMargin). Of 1120 public sentences
+      // typed right that hold the keys of one, a margin of 8 brings 1 back; of 614 typed with one, it takes the right first
+      // choices from 328 to 265 (2026-12-27).
       const auto misread = [&](const DictEntry& word) { return T9Misread(*o.t9_readings_, dict, word); };
       T9NoteWeighed(q, o.t9_left_context_, std::move(weighed),
                     o.t9_readings_ ? std::function<bool(const DictEntry&)>(misread) : nullptr,
