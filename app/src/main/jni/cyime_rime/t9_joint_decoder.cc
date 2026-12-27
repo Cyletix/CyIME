@@ -533,6 +533,18 @@ const size_t kShorthandLooked = ShorthandMost("CYIME_SHORT_LOOKED", 32), kShorth
 constexpr size_t kShorthandLooked = 32, kShorthandBeam = 96, kFullWords = 12, kShorthandWords = 16;
 #endif
 
+// By how much more often (ln) the dictionary must have a word of three characters or more than the words put together that
+// led it, at the start of a text (T9DecodeJoint, t9/whole_word_alone_margin).
+double LongWordMargin() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  // Host comparisons: CYIME_LONG_WORD_MARGIN=99 is as before 2026-12-27.
+  static const double margin = [] { const char* v = std::getenv("CYIME_LONG_WORD_MARGIN"); return v && *v ? std::atof(v) : 1.5; }();
+  return margin;
+#else
+  return 1.5;
+#endif
+}
+
 // How the keys from `at` to `to` spell `code`: 0 not at all, 1 in full, 2 every syllable by its initial, 3 in full but for
 // the last syllable, its initial alone. A word half in full, half initials, is not how people type. 这儿 typed zher is in full
 // on nine keys (1742 spoken sentences with such words, 25 righted, 9 lost); on 26 keys that lost 7 and righted 1.
@@ -3023,8 +3035,10 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           vector<int32_t> pieces;
           bool single = true;
           for (auto line = top; line && line->entry; line = line->previous) {
+            const auto& piece = lm_entry_of(line->entry);
             single = single && cyime::SafeDistance(line->entry->text.begin(), line->entry->text.end()) == 1;
-            pieces.insert(pieces.begin(), lm_entry_of(line->entry).id);
+            if (piece.id != ::T9NgramModel::kUnseen || piece.parts.empty()) pieces.insert(pieces.begin(), piece.id);
+            else pieces.insert(pieces.begin(), piece.parts.begin(), piece.parts.end());
           }
           const auto& other = lm_entry_of(best);
           vector<int32_t> word = other.parts;
@@ -3036,6 +3050,23 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
             return p;
           };
           other_first = single && anywhere(word) > anywhere(pieces) + o.t9_whole_word_alone_margin_;
+          // A word of three characters or more typed with nothing before it (反对党, 炸药包, 入射角): 但对方, 下晚班 and
+          // 宿舍连 led it, likelier as the start of a sentence, though the dictionary has the word far more often than those
+          // pieces are found in a row anywhere. What the model says for the pieces as a start counts in full against it.
+          // Host engine, 34 MB model, the half not tuned on: 900 dictionary words of three characters 654 -> 711 first, none
+          // lost (some by cyime_long_word_order.tsv); 900 pieces that people begin with, 6 righted, 4 lost (最近要, 那除了).
+          // Only where nothing is before the cursor (after 今天下雨， the text says what comes), and never against a surname and
+          // a given name (李建平, not 李剑青): the pieces of a name are rare in a row, its likelihood is that of the two kinds.
+          constexpr double kMostAgainst = 8.0;  // for a word the model has never seen
+          const string& before = o.t9_left_context_;
+          const auto* people = o.t9_ngram_->Names();
+          if (!other_first && (before.size() <= 1 || before.back() == '\n') &&
+              (!people || people->SurnameOf(top->text) == ::T9NgramModel::kUnseen) &&
+              cyime::SafeDistance(best->text.begin(), best->text.end()) >= 3) {
+            const double apart = anywhere(pieces);
+            const double against = std::min(kMostAgainst, std::max(0.0, top->score - model_score(best)));
+            other_first = std::isfinite(apart) && best->weight - apart - against > LongWordMargin();
+          }
         }
         // Before 2026-12-23 they were gone from the menu altogether (家在 behind 加载, 可莉 behind 科技).
         if (other_first && !top->corrected && total < o.t9_more_sentences_min_keys_) pieces_line = top.get();

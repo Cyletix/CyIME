@@ -186,6 +186,9 @@ val prepareChineseDictionaries by tasks.registering {
     // 被 70/30 聊天混合误压的常用词（日本、操作、来了、点赞），tools/ime_lab/chat_floor_table.py 生成，见文件头。同样只往上提。
     val chatFloor = file("data/cyime_chat_floor.tsv")
     inputs.file(chatFloor)
+    // 读音一样的三字以上词，把更常说的提到前面（微信支付 压过 微信之父），tools/ime_lab/long_word_order.py 生成，见文件头。同样只往上提。
+    val longWordOrder = file("data/cyime_long_word_order.tsv")
+    inputs.file(longWordOrder)
     val removedWords = file("data/cyime_removed_words.txt.gz")
     inputs.file(removedWords)
     val removedNames = file("data/cyime_removed_names.txt")
@@ -370,7 +373,7 @@ val prepareChineseDictionaries by tasks.registering {
         // The user's must-pass words (app/data/cyime_user_fixes.tsv) use the same floor, one code each.
         val domainFloors = (restoredWords.readLines() + domainTerms.readLines() + userFixes.readLines() + newWords.readLines() + givenNames.readLines() + spokenPhrases.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.split('\t') }.groupingBy { it[0] + "\t" + it[1] }.fold(0) { most, row -> maxOf(most, row[2].toInt()) }.toMutableMap() // in two lists: the larger (飞书 1470 of user_fixes, 734 of new_words)
-        chatFloor.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
+        (chatFloor.readLines() + longWordOrder.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
             val (text, code, weight) = line.split('\t')
             domainFloors.merge(text + "\t" + code, weight.toInt(), ::maxOf)
         }
