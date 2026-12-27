@@ -134,7 +134,8 @@ class KeyboardGestureConfigTest {
         assertEquals("Q", lp.values[1].label)
         assertEquals(GestureAction.COMMIT, lp.values[1].action)
         assertEquals("Q", lp.values[1].value)
-        assertEquals("bubble", lp.display)
+        // 纯数组是旧写法：只显示在键上；要弹气泡写 { display: "bubble", values: [...] }。
+        assertEquals("key", lp.display)
     }
 
     @Test

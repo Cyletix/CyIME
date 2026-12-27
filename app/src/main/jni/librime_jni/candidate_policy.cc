@@ -109,6 +109,16 @@ std::vector<std::string> HanCharacters(const std::string& text) {
   return chars;
 }
 
+// Some character of the text is Chinese (告诉Lisa, 我们的KPI): HanCharacters is empty for those.
+bool AnyHanCharacter(const std::string& text) {
+  auto it = text.begin();
+  while (it != text.end()) {
+    const auto cp = SafeNext(it, text.end());
+    if ((cp >= 0x3400 && cp <= 0x9fff) || (cp >= 0x20000 && cp <= 0x323af)) return true;
+  }
+  return false;
+}
+
 std::vector<size_t> SyllableEnds(const an<Phrase>& phrase) {
   std::vector<size_t> ends;
   const auto spans = phrase->spans();
@@ -2860,6 +2870,15 @@ class CandidatePolicy : public Filter {
     T9ListSentence(chosen_.input.substr(engine_->context()->composition().back().start),
                    cyime::TextRead(engine_->context()), made_from.empty() ? text : made_from);
   }
+  static bool SeenWithLetters() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_SEEN_LETTERS=0 keeps Chinese alone, as before 2026-12-27.
+    static const bool on = [] { const char* v = std::getenv("CYIME_SEEN_LETTERS"); return !v || *v != '0'; }();
+    return on;
+#else
+    return true;
+#endif
+  }
   static bool KeepsSeen() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_KEEP_SEEN=0 lets it vanish, as before 2026-12-24.
@@ -2883,7 +2902,10 @@ class CandidatePolicy : public Filter {
     // Not a reading of a slip added after an earlier pause.
     if (!shown || shown->type() == "cyime_omission" || shown->type() == "cyime_spelling_edit") return;
     const auto first = Candidate::GetGenuineCandidate(shown);
-    if (!As<Phrase>(first) || first->end() != input.size() || HanCharacters(first->text()).empty()) return;
+    // Chinese with letters in it as well (我们的KPI还没完成, 词儿KPI澳门 for cirkpiam, 告诉LI萨): until 2026-12-27 only Chinese
+    // alone was kept, and such a first one was gone after the pause, on no page (RandomTypingProbe, 26 keys).
+    if (!As<Phrase>(first) || first->end() != input.size() ||
+        (SeenWithLetters() ? !AnyHanCharacter(first->text()) : HanCharacters(first->text()).empty())) return;
     seen_ = Seen{input, TextAround(context), first};
   }
   // The user deleted a candidate, or what was learned of it: it does not come back.
