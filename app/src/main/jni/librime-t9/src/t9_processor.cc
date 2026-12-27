@@ -620,7 +620,8 @@ bool T9Processor::ChooseWord(const std::string& candidate_pinyin,
         const std::string& rime_input = engine_->context()->input();
         const int keys = T9RightCommitHandler::ConsumedKeys(input_buffer_, rime_input, candidate_end);
         ctx.by_keys = double_pinyin_ ? keys >= 0
-            : keys >= input_buffer_.consumed_count ? !input_buffer_.unassigned().empty()
+            // 编码改过的段是整串数字，按读音对不上：切开又撤回来以后（[426583][336748]）选整句，后面那段会留着。
+            : keys >= input_buffer_.consumed_count ? code_edited_ || !input_buffer_.unassigned().empty()
             : keys > 0 && !T9RightCommitHandler::SelectionCutBy(input_buffer_, rime_input, candidate_end);
         if (ctx.by_keys) {
             rime_consumed = keys;
@@ -908,6 +909,7 @@ void T9Processor::AdoptLetterInput() {
         if (!(c >= 'a' && c <= 'z') && !is_delimiter(c)) return;
     }
     state_machine_.EnterInput();
+    code_edited_ = false;
     original_digit_sequence_.clear();
     for (char c : input) {
         const int pos = static_cast<int>(input_buffer_.digit_sequence.size());

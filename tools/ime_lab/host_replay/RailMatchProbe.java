@@ -67,8 +67,14 @@ public final class RailMatchProbe {
       int undone = e.nativeT9GetAndConsumeUndoneRightCommitCount();
       String back = e.nativeT9GetRemainingDigits().replace("'", "");
       ++tapped;
-      if (!full && left.equals(wanted) && undone == 1 && back.equals(edited.replace("'", ""))) continue;
-      if (++wrong <= 10) System.out.println("EDITED " + edited + " 选 " + text + " 应剩 " + wanted + "，实剩 " + left + "，退格 " + undone + " " + back);
+      // Then the whole of it in one: nothing is left.
+      String rest = "";
+      String[][] again = e.nativeInspectCandidates(1);
+      if (again.length > 0 && Integer.parseInt(again[0][6]) == e.nativeGetInput().length()
+          && !e.nativeT9SelectCandidate(again[0][1], again[0][0], again[0][0].codePointCount(0, again[0][0].length())))
+        rest = " 再选整句 " + again[0][0] + " 剩 " + e.nativeT9GetRemainingDigits();
+      if (!full && left.equals(wanted) && undone == 1 && back.equals(edited.replace("'", "")) && rest.isEmpty()) continue;
+      if (++wrong <= 10) System.out.println("EDITED " + edited + " 选 " + text + " 应剩 " + wanted + "，实剩 " + left + "，退格 " + undone + " " + back + rest);
     }
     return new int[] {tapped, wrong};
   }
