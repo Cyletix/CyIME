@@ -129,6 +129,17 @@ class ShownFrameTest {
         assertNull(CandidateState().wholeSentenceAt(0))
     }
 
+    /** 纠过拼写的整句字母数对不上，照样是用完了拼音的整句；切开前面的音节、没用到最后的不是。 */
+    @Test fun aCorrectedSentenceIsWholeToo() {
+        fun second(text: String, reading: String, preedit: String) = CandidateState(candidates = listOf("别的", text),
+            candidateComments = listOf("", reading), preeditText = preedit).wholeSentenceAt(1)
+        assertEquals("想带客户观光景点", second("想带客户观光景点", "xiang dai ke hu guan guang jing dian",
+            "xiang dai ke hu guang guang jing dian"))
+        assertNull(second("西安", "xi an", "xian shi"))
+        assertNull(second("去西安玩", "qu xi an wan", "qu xian wan shi"))
+        assertNull(second("我们去西安玩", "wo men qu xi an wan", "wo men qu xian wan ba"))
+    }
+
     /** 注音的回显是注音符号，不是已经选好的字；夹着的英文词算一个音节。 */
     @Test fun zhuyinAndEnglishSentencesAreWholeToo() {
         val zhuyin = CandidateState(candidates = listOf("我的声明", "我的"), preeditText = "ㄨㄛˇ ㄉㄜ˙ ㄕㄥ ㄇㄧㄥˊ")

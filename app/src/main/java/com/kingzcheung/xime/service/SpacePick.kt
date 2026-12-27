@@ -35,7 +35,18 @@ internal fun CandidateState.wholeSentenceAt(index: Int): String? = candidates.ge
     val segments = rest.split(' ', '\'').filter { it.isNotEmpty() }
     text.isNotEmpty() && rest.none { it.isChosenText() } && segments.all(::wholeSyllable) &&
         spokenUnits(text) == segments.size &&
-        (index == 0 || reading.isBlank() || reading.count(Char::isLetter) == rest.count(Char::isLetter))
+        (index == 0 || reading.isBlank() || reading.count(Char::isLetter) == rest.count(Char::isLetter) ||
+            readsToTheEnd(reading, segments))
+}
+
+/**
+ * 纠过拼写的整句（打 guang guang、读 guan guang 的「观光」）：字母数对不上，可音节一个对一个，也用完了拼音。四个音节以上、
+ * 最后一个一样、每四个里最多一个不同才算；「西安」对 xian shi 这种切开了前一个音节、没用到最后的不算。
+ */
+private fun readsToTheEnd(reading: String, segments: List<String>): Boolean {
+    val read = reading.split(' ', '\'').filter { it.isNotEmpty() }
+    return segments.size >= 4 && read.size == segments.size && read.last() == segments.last() &&
+        read.indices.count { read[it] != segments[it] } * 4 <= segments.size
 }
 
 /** 一次空格（注音的回车也是）：什么时候按下的（uptime 毫秒），按下时已经看清的是哪个候选（来不及看是 null）。 */
