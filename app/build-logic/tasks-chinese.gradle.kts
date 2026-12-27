@@ -1179,6 +1179,8 @@ val prepareChineseDictionaries by tasks.registering {
                     "  search_lines: 6\n  search_tried: 16\n  search_beside: 8\n" +
             // 2026-12-25 一句里夹着简拼（ws 为什么、最后一个字只打声母），见 pinyin_14jian.schema.yaml 的 shorthand_word。
             "  shorthand_word: 4\n  shorthand_tail: 4\n" +
+            // 2026-12-27 停在一个字中间，前面已经对的字更少跟着变，见 pinyin_14jian.schema.yaml 的 last_key_begun。
+            "  last_key_begun: 1\n" +
             // 2026-12-14 停一下后整句再加句尾概率 ln P(</s> | 末两词)（t9/pause_eos_weight，见 T9ScriptOptions）：打字途中不加（句子可能
             // 还没完），停下时只像一句话开头的说法让位给在这里能结束的。typo-correction-1214 打对的长句：调参一半首选 +1/−0，
             // 留出一半 +3/−0（26 键）；每个键耗时不变（只在停顿那一次算）。
@@ -1534,6 +1536,9 @@ val prepareChineseDictionaries by tasks.registering {
                     "  sentence_model: t9_rerank\n  sentence_weight: 4\n  sentence_margin: 1.7\n  sentence_min_syllables: 4\n  sentence_max_candidates: 24\n  sentence_use_context: true\n" +
                     // 2026-12-23 停一下时两个模型一起拼整句，见 t9_pinyin.schema.yaml 的 search_lines。
                     "  search_lines: 6\n  search_tried: 16\n  search_beside: 8\n" +
+                    // 2026-12-27 停在一个字中间（只打了它的头一个键），见 pinyin_14jian.schema.yaml 的 last_key_begun。双拼一个键都不是整个字，
+                    // 另加的分都一样，写 0。
+                    "  last_key_begun: 0\n" +
                     // 2026-12-14 停顿后加句尾概率，同全拼（上面 26 键 t9 段 pause_eos_weight）。小鹤打对的长句：调参一半 +2/−0，留出一半 +3/−0。
                     "  pause_eos_weight: 1\n" +
                     "  joint_requires_ngram: true\n  source_budget: 16\n  pool_budget: 16\n  dictionary_beam: 64\n  sentence_beam: 8\n" +

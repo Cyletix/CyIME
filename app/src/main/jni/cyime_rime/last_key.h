@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <functional>
 #include <map>
+#include <set>
 #include <unordered_map>
 #include <utility>
 
@@ -27,6 +28,28 @@ namespace rime {
 //
 // Those characters: of the syllables that the keys begin or are, each with the ln of how much of its use that reading is.
 // Empty where the keys are nothing but whole syllables, or where they are two that may be one (94 on nine keys: xi, or zh).
+
+// Each syllable the keys spell, and whether in full; what they only begin is an abbreviation of it. 双拼 has no such spelling:
+// one key is never a syllable there, and all that begin with it are meant. `take` returns whether to go on.
+template <class Take>
+void T9SyllablesOf(Prism* prism, const string& keys, Take take) {
+  int spelling = -1;
+  if (prism->GetValue(keys, &spelling)) {
+    for (auto one = prism->QuerySpelling(spelling); !one.exhausted(); one.Next()) {
+      const auto how = one.properties();
+      if (how.is_correction || how.type > kAbbreviation) continue;
+      if (!take(one.syllable_id(), how.type < kAbbreviation, how.type == kFuzzySpelling)) return;
+    }
+    return;
+  }
+  if (keys.size() != 1) return;
+  vector<Prism::Match> longer;
+  prism->ExpandSearch(keys, &longer, 200);
+  for (const auto& match : longer)
+    for (auto one = prism->QuerySpelling(match.value); !one.exhausted(); one.Next())
+      if (!one.properties().is_correction && one.properties().type == kNormalSpelling && !take(one.syllable_id(), false, false)) return;
+}
+
 struct T9LastKey {
   string keys, table;
   vector<std::pair<string, float>> characters;
@@ -54,17 +77,14 @@ struct T9LastKey {
         if (!entries.Next()) break;
       }
     };
-    int spelling = -1;
-    if (!dict->prism()->GetValue(typed, &spelling)) return characters;
-    vector<int> begun;
-    bool whole = false;
-    for (auto one = dict->prism()->QuerySpelling(spelling); !one.exhausted(); one.Next()) {
-      const auto how = one.properties();
-      if (how.is_correction || how.type > kAbbreviation) continue;
-      (how.type == kAbbreviation) ? begun.push_back(one.syllable_id()) : void(whole = true);
-      if (how.type == kNormalSpelling) begun.push_back(one.syllable_id());
-    }
-    if (begun.empty() || (whole && typed.size() > 1)) return characters;
+    std::set<int> begun;
+    bool whole = false, only_begun = false;
+    T9SyllablesOf(dict->prism().get(), typed, [&](int syllable, bool full, bool fuzzy) {
+      (full ? whole : only_begun) = true;
+      if (!fuzzy) begun.insert(syllable);
+      return true;
+    });
+    if (!only_begun || (whole && typed.size() > 1)) return characters;
     if (shares_of != name) {
       used.clear();
       Syllabary all;
@@ -97,13 +117,12 @@ struct T9LastKey {
 
 // How `keys` spell the syllable: 1 in full, 2 they only begin it, 0 not at all (nor by a correction).
 inline int T9KeysSpell(Prism* prism, const string& keys, SyllableId syllable) {
-  int spelling = -1, how = 0;
-  if (!prism || keys.empty() || !prism->GetValue(keys, &spelling)) return 0;
-  for (auto one = prism->QuerySpelling(spelling); !one.exhausted(); one.Next()) {
-    if (one.syllable_id() != syllable || one.properties().is_correction) continue;
-    if (one.properties().type < kAbbreviation) return 1;
-    if (one.properties().type == kAbbreviation) how = 2;
-  }
+  int how = 0;
+  if (!prism || keys.empty()) return 0;
+  T9SyllablesOf(prism, keys, [&](SyllableId one, bool full, bool) {
+    if (one == syllable) how = full ? 1 : 2;
+    return how != 1;
+  });
   return how;
 }
 
@@ -149,14 +168,14 @@ inline T9Ending T9EndingOf(const Sentence& sentence, const string& input, size_t
 template <class Read>
 vector<double> T9WeighLastKey(const string& model, const string& left_context, const string& input, size_t start, Dictionary* dict,
                               const vector<string>& texts, Read sentence, double begun, vector<double>* scores) {
-  double whole_share = 0.5, begun_share = 0.75;
+  double whole_share = 0.5, begun_share = 0.75, word_share = 0.0;
 #if defined(CYIME_T9_WORK_COUNTERS)
   // Host comparisons: CYIME_LAST_KEY=0 is as before.
   const auto setting = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
   static const double on = setting("CYIME_LAST_KEY", 1), whole_set = setting("CYIME_LAST_KEY_WHOLE", 0.5),
-                      begun_set = setting("CYIME_LAST_KEY_SHARE", 0.75), more = setting("CYIME_LAST_KEY_BEGUN", -99);
+                      begun_set = setting("CYIME_LAST_KEY_SHARE", 0.75), word_set = setting("CYIME_LAST_KEY_WORD", 0), more = setting("CYIME_LAST_KEY_BEGUN", -99);
   if (!(on > 0)) return {};
-  whole_share = whole_set; begun_share = begun_set;
+  whole_share = whole_set; begun_share = begun_set; word_share = word_set;
   if (more > -99) begun = more;
 #endif
   // Text right after the cursor: what is typed there ends in it.
@@ -168,7 +187,7 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
   for (size_t i = 0; i < texts.size(); ++i) {
     if (!std::isfinite((*scores)[i])) continue;
     endings[i] = T9EndingOf(sentence(i), input, start, prism);
-    if (endings[i].alone) by_keys[endings[i].keys].push_back(i);
+    if (endings[i].alone || (word_share > 0 && !endings[i].keys.empty())) by_keys[endings[i].keys].push_back(i);
   }
   for (const auto& group : by_keys) {
     const auto& characters = T9LastKey::Here().Beginning(dict, group.first);
@@ -179,7 +198,7 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
     if (!T9LastCharacterGains(model, left_context, ending, characters, &gains)) return {};
     for (size_t k = 0; k < ending.size(); ++k)
       if (std::isfinite(gains[k]))
-        added[group.second[k]] = (endings[group.second[k]].begun ? begun_share : whole_share) * std::max(0.0, gains[k]);
+        added[group.second[k]] = (!endings[group.second[k]].alone ? word_share : endings[group.second[k]].begun ? begun_share : whole_share) * std::max(0.0, gains[k]);
   }
   for (size_t i = 0; i < texts.size(); ++i) (*scores)[i] += added[i] + (endings[i].begun ? begun : 0.0);
   return added;
