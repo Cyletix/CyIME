@@ -73,7 +73,7 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
     // 当前操作（"export"/"import"）：loading 只出现在触发它的按钮上，其余按钮仅禁用
     var busyOp by remember { mutableStateOf<String?>(null) }
     val busy = busyOp != null
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf(BackupManager.takeInterruptedNotice(context)) }
     var pendingImport by remember { mutableStateOf<ByteArray?>(null) }
     var pendingKeyImport by remember { mutableStateOf<KeySettingsBackup.Plan?>(null) }
     var keyMessage by remember { mutableStateOf<String?>(null) }

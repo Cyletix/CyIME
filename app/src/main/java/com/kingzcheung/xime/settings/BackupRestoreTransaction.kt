@@ -29,13 +29,18 @@ internal object BackupRestoreTransaction {
      * 已经写进去、还留着写之前那份的恢复。调用方确认恢复后的设置真能用（布局加载、方案部署都成功）再 [discard]；
      * 不能用就 [rollback] 整份退回去（12-13 P0 排查：以前写进去就算完，部署失败坏设置留在机器上）。
      */
-    class Receipt internal constructor(private val undo: () -> Unit, private val cleanup: () -> Unit) {
+    class Receipt internal constructor(private val undo: () -> Unit, private val giveUp: () -> Unit, private val cleanup: () -> Unit) {
         private var done = false
+        /** 还没确认也没退回。 */
+        val pending: Boolean @Synchronized get() = !done
+        /** 退不了（引擎一直在忙）也不再退：清单作废，免得用户接着用了几天，下次启动把后来的也退掉。 */
+        @Synchronized fun abandon() { if (!done) { done = true; giveUp() } }
         @Synchronized fun discard() { if (!done) { done = true; cleanup() } }
-        @Synchronized fun rollback(): Result<Unit> {
+        /** [settled]：退完、清单还在时叫一次，和 [recoverInterrupted] 的一样。 */
+        @Synchronized fun rollback(settled: () -> Unit = {}): Result<Unit> {
             if (done) return Result.failure(IllegalStateException("恢复已经确认或退回过"))
             done = true
-            return runCatching { undo() }.also { if (it.isSuccess) cleanup() }
+            return runCatching { undo() }.also { settled(); if (it.isSuccess) cleanup() }
         }
     }
 
@@ -64,10 +69,142 @@ internal object BackupRestoreTransaction {
         }
     }
 
+    private const val STAGING_PREFIX = ".restore-"
+    /** 要写进去之前落盘的回退清单。有它，说明上次写到一半或还没确认能用；没有它，说明一个字都没写进去。 */
+    internal const val JOURNAL = "undo.json"
+    /** 退不回去的：改成这个名字，目录留着供手动救回，不再自动退第二次（那时用户已经接着用了）。 */
+    internal const val JOURNAL_FAILED = "undo.failed.json"
+    /** 这一版起建的暂存目录带的记号：没有清单又没有记号的，可能是旧版退回失败特意留下的。 */
+    internal const val STAGING_MARK = "journaled"
+
+    /** 退回写之前要的全部东西；平时退回和下次启动补退回走同一份。 */
+    private class UndoPlan(
+        val files: List<Pair<File, File?>>,
+        val strays: List<Pair<File, File>>,
+        /** 备份里带了的用户词库目录：引擎重开以后会在里面新建文件，退回时要一起删。 */
+        val userDbs: List<File>,
+        val settings: Map<String, ByteArray>,
+    )
+
+    /** 一样退不回去不连累别的；出错的都挂在 [failure] 上。 */
+    private fun undo(plan: UndoPlan, preferences: BackupPreferenceStore, failure: Exception): Boolean {
+        var clean = true
+        fun step(action: () -> Unit) = try { action() } catch (e: Exception) { failure.addSuppressed(e); clean = false }
+        plan.files.asReversed().forEach { (destination, old) ->
+            step {
+                if (old == null) { if (destination.isFile) check(destination.delete()) { "无法删除 ${destination.name}" } }
+                else old.copyTo(destination, overwrite = true)
+            }
+        }
+        plan.strays.forEach { (file, copy) -> step { copy.copyTo(file, overwrite = true) } }
+        // 写进去以后引擎开过词库：它新建的 .log、MANIFEST 留着的话，下次打开会重放进退回来的词库。
+        val kept = (plan.files.filter { it.second != null }.map { it.first } + plan.strays.map { it.first }).toSet()
+        plan.userDbs.forEach { dir ->
+            dir.listFiles().orEmpty().filter { it.isFile && it !in kept && it.name !in LEVELDB_RUNTIME }
+                .forEach { step { check(it.delete()) { "无法清理 ${it.name}" } } }
+            // 恢复前没有的词库：只剩引擎自己的锁和日志，删掉以后目录空了才删得掉，还有别的就留着。
+            if (kept.none { it.parentFile == dir }) {
+                LEVELDB_RUNTIME.forEach { File(dir, it).delete() }
+                dir.delete()
+            }
+        }
+        plan.settings.forEach { (name, data) -> step { preferences.restore(name, data, replace = true) } }
+        return clean
+    }
+
+    /** 先拿掉清单再删目录：反过来的话，删到一半被杀，下次启动会照着缺了文件的清单去退。 */
+    private fun dispose(staging: File) {
+        File(staging, JOURNAL).delete()
+        staging.deleteRecursively()
+    }
+
+    private fun keepForRescue(staging: File) {
+        dropIncoming(staging)
+        File(staging, JOURNAL).takeIf { it.isFile }?.renameTo(File(staging, JOURNAL_FAILED))
+    }
+
+    /** 备份里解出来的那份退回时用不上：先删，腾出地方写旧文件。 */
+    private fun dropIncoming(staging: File) =
+        staging.listFiles { file -> file.name.startsWith("new-") }.orEmpty().forEach { it.delete() }
+
+    private fun File.sync() = java.io.RandomAccessFile(this, "rw").use { it.fd.sync() }
+
+    /** 旧文件的副本都落盘以后才写清单，清单整份写好再改名：看得到清单，就一定退得回去。 */
+    private fun writeJournal(staging: File, filesDir: File, plan: UndoPlan) {
+        val root = filesDir.canonicalFile
+        fun path(file: File) = file.canonicalFile.relativeTo(root).invariantSeparatorsPath
+        val json = org.json.JSONObject()
+        json.put("files", org.json.JSONArray(plan.files.map { (file, old) ->
+            org.json.JSONObject().put("path", path(file)).apply { if (old != null) put("old", old.name) }
+        }))
+        json.put("strays", org.json.JSONArray(plan.strays.map { (file, copy) ->
+            org.json.JSONObject().put("path", path(file)).put("old", copy.name)
+        }))
+        json.put("userDbs", org.json.JSONArray(plan.userDbs.map { path(it) }))
+        json.put("settings", org.json.JSONArray(plan.settings.entries.mapIndexed { index, (name, data) ->
+            val copy = File(staging, "set-$index").apply { writeBytes(data); sync() }
+            org.json.JSONObject().put("name", name).put("old", copy.name)
+        }))
+        plan.files.forEach { it.second?.sync() }
+        plan.strays.forEach { it.second.sync() }
+        val pending = File(staging, "$JOURNAL.tmp").apply { writeText(json.toString()); sync() }
+        check(pending.renameTo(File(staging, JOURNAL))) { "无法保存回退清单" }
+    }
+
+    private fun readJournal(staging: File, filesDir: File): UndoPlan {
+        val json = org.json.JSONObject(File(staging, JOURNAL).readText())
+        val root = filesDir.canonicalFile
+        fun list(name: String) = json.getJSONArray(name).let { all -> (0 until all.length()).map { all.getJSONObject(it) } }
+        fun inside(path: String) = File(root, path).canonicalFile.also {
+            require(it.path.startsWith(root.path + File.separator)) { "回退清单路径越界: $path" }
+        }
+        fun copy(name: String) = File(staging, name).also {
+            require('/' !in name && it.isFile) { "回退清单缺少 $name" }
+        }
+        val dbs = json.getJSONArray("userDbs")
+        // 全部读得出、都在才动手，缺一样就一样都不动。
+        return UndoPlan(
+            files = list("files").map { inside(it.getString("path")) to (if (it.has("old")) copy(it.getString("old")) else null) },
+            strays = list("strays").map { inside(it.getString("path")) to copy(it.getString("old")) },
+            userDbs = (0 until dbs.length()).map { inside(dbs.getString(it)) },
+            settings = list("settings").associate { it.getString("name") to copy(it.getString("old")).readBytes() },
+        )
+    }
+
+    enum class Interrupted { NONE, UNDONE, FAILED }
+
+    /**
+     * 上次恢复做到一半进程被杀：整份退回恢复前，再清掉暂存（可能几百 MB）。
+     * 只在主进程启动、还没读设置也没开引擎时调用；那时目录里的 `.restore-*` 都是上一个进程的。
+     * [settled]：退完、清单还在时叫一次；它做完以前又被杀，下次启动会从头再退一遍。
+     */
+    @Synchronized
+    fun recoverInterrupted(filesDir: File, preferences: BackupPreferenceStore,
+        settled: (Interrupted) -> Unit = {}): Interrupted {
+        var result = Interrupted.NONE
+        filesDir.listFiles { file -> file.isDirectory && file.name.startsWith(STAGING_PREFIX) }.orEmpty()
+            // 不止一份时后写的先退，最后回到最早那次以前。
+            .sortedByDescending { File(it, JOURNAL).lastModified() }.forEach { staging ->
+            if (File(staging, JOURNAL).isFile) {
+                dropIncoming(staging)
+                val clean = runCatching {
+                    undo(readJournal(staging, filesDir), preferences, IllegalStateException("退回恢复前的设置时出错"))
+                }.getOrDefault(false)
+                settled(if (clean) Interrupted.UNDONE else Interrupted.FAILED)
+                if (clean) dispose(staging) else keepForRescue(staging)
+                result = if (!clean) Interrupted.FAILED else if (result == Interrupted.FAILED) result else Interrupted.UNDONE
+            } else if (!File(staging, JOURNAL_FAILED).exists() &&
+                (File(staging, STAGING_MARK).exists() || staging.list().orEmpty().none { it.startsWith("old-") })) {
+                staging.deleteRecursively()
+            }
+        }
+        return result
+    }
+
     @Synchronized
     fun begin(filesDir: File, preferences: BackupPreferenceStore, bytes: ByteArray,
         limits: RestoreLimits = RestoreLimits(), freeSpace: () -> Long = { filesDir.usableSpace }): Result<Receipt> {
-        val staging = File(filesDir, ".restore-${UUID.randomUUID()}")
+        val staging = File(filesDir, "$STAGING_PREFIX${UUID.randomUUID()}")
         val changes = mutableListOf<Pair<File, File>>()
         val oldFiles = linkedMapOf<File, File?>()
         val settings = linkedMapOf<String, ByteArray>()
@@ -86,6 +223,7 @@ internal object BackupRestoreTransaction {
         }
         try {
             check(staging.mkdirs()) { "无法创建恢复暂存目录" }
+            File(staging, STAGING_MARK).createNewFile()
             var count = 0
             var entries = 0
             val unpacked = LongArray(1)
@@ -207,28 +345,18 @@ internal object BackupRestoreTransaction {
             // leveldb 打开时会把多出来的 .log 重放回去，恢复后的词库又带上备份之后学的词（11-04 平板实测）。
             val rimeDir = File(filesDir, "rime").canonicalFile
             val restored = changes.map { it.first }.toSet()
-            val strays = changes.map { it.first.parentFile }
+            val userDbs = changes.map { it.first.parentFile }
                 .filter { it.name.endsWith(".userdb") && it.parentFile?.canonicalFile == rimeDir }
                 .distinct()
-                .flatMap { dir -> dir.listFiles().orEmpty().filter { it.isFile && it !in restored && it.name !in LEVELDB_RUNTIME } }
+            val strays = userDbs.flatMap { dir -> dir.listFiles().orEmpty().filter { it.isFile && it !in restored && it.name !in LEVELDB_RUNTIME } }
             val removed = strays.mapIndexed { index, file -> file to File(staging, "stray-$index").also { file.copyTo(it) } }
+            val plan = UndoPlan(oldFiles.entries.map { it.key to it.value }, removed, userDbs, oldSettings)
             /** 退回写之前：文件、多出来被删的词库碎片、设置。退回本身出错的都挂在 [failure] 上，并保留暂存目录供手动救回。 */
             fun undoInto(failure: Exception) {
-                oldFiles.entries.toList().asReversed().forEach { (destination, old) ->
-                    try {
-                        if (old == null) { if (destination.isFile) check(destination.delete()) }
-                        else old.copyTo(destination, overwrite = true)
-                    } catch (rollback: Exception) { failure.addSuppressed(rollback); preserveRecovery = true }
-                }
-                removed.forEach { (file, copy) ->
-                    try { if (!file.exists()) copy.copyTo(file) }
-                    catch (rollback: Exception) { failure.addSuppressed(rollback); preserveRecovery = true }
-                }
-                oldSettings.forEach { (name, data) ->
-                    try { preferences.restore(name, data, replace = true) }
-                    catch (rollback: Exception) { failure.addSuppressed(rollback); preserveRecovery = true }
-                }
+                if (!undo(plan, preferences, failure)) { preserveRecovery = true; keepForRescue(staging) }
             }
+            // 从这里起目标文件会变；进程这时被杀，下次启动照清单退回（[recoverInterrupted]）。
+            writeJournal(staging, filesDir, plan)
             try {
                 changes.forEach { (destination, staged) ->
                     check(destination.parentFile.isDirectory || destination.parentFile.mkdirs()) { "无法创建恢复目录" }
@@ -254,13 +382,14 @@ internal object BackupRestoreTransaction {
                     undoInto(failure)
                     if (failure.suppressed.isNotEmpty()) throw failure
                 },
-                cleanup = { if (!preserveRecovery) staging.deleteRecursively() },
+                giveUp = { keepForRescue(staging) },
+                cleanup = { if (!preserveRecovery) dispose(staging) },
             ))
         } catch (failure: Exception) {
             return Result.failure(failure)
         } finally {
             // Only this transaction's unique, app-private directory may be deleted.
-            if (!handedOver && !preserveRecovery) staging.deleteRecursively()
+            if (!handedOver && !preserveRecovery) dispose(staging)
         }
     }
 

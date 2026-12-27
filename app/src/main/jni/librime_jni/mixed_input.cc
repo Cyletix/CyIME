@@ -95,6 +95,8 @@ constexpr double kUnrankedExtra = 3.0;
 const std::set<std::string> kTwoLetter = {"ok", "hi", "go", "no", "up", "ai", "id", "pk", "ps", "tv", "pc"};
 const std::set<std::string> kNoPinyin = {"mv", "vr", "vs", "ip", "iq", "it", "ui"};  // not in 双拼: 小鹤 ui is 是, vs 中
 
+const std::set<std::string> kOffTwoLetter = {"ok", "mv", "vr", "vs", "ip", "iq", "tv"};  // with 中英混输 off
+
 bool IsLetter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 char Lower(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 std::string LowerOf(const std::string& s) {
@@ -125,10 +127,17 @@ struct Word {
 
 class Lexicon {
  public:
+  // The lists in use: all of them (18 thousand words), or with 中英混输 off and no capital typed only the words common in
+  // Chinese text (ok, PPT, WiFi), some 1300.
   static Lexicon& Get() {
-    static Lexicon lexicon;
+    if (!Current()) Use(false);
+    Lexicon& lexicon = *Current();
     if (lexicon.reading_.valid()) lexicon.reading_.get();
     return lexicon;
+  }
+  static void Use(bool common) {
+    static Lexicon all(false), few(true);
+    Current() = common ? &few : &all;
   }
   bool Loaded() const { return loaded_ && shared_ == Shared(); }
   void EnsureLoaded() {
@@ -137,7 +146,15 @@ class Lexicon {
   // Read while the next key is typed: a capital by itself is no word yet, and must not wait for the lists.
   void LoadMeanwhile() {
     try {
-      reading_ = std::async(std::launch::async, [this, shared = Shared()] { Load(shared); });
+      reading_ = std::async(std::launch::async, [this, shared = Shared()] {
+        try {
+          Load(shared);
+        } catch (const std::exception&) {  // out of memory: no words, rather than half of them
+          nodes_.assign(1, Node());
+          words_.clear();
+          next_word_.clear();
+        }
+      });
     } catch (const std::system_error&) {  // no thread to be had: the next key reads them
     }
   }
@@ -150,16 +167,29 @@ class Lexicon {
     words_.clear();
     next_word_.clear();
     // 54 thousand lines, 20 ms on a computer.
+    std::unordered_map<std::string, bool> counted;
+    if (common_) counted = CountedWords();
+    // What was not counted stays (UncommonEnglish); of these only names with a capital inside, which the lists hold on
+    // purpose (iPhone, KTV, YouTube: 700).
+    const auto wanted = [&](std::string_view text, std::string_view code) {
+      if (!Usable(text, code)) return false;
+      if (!common_) return true;
+      if (counted.empty()) return false;
+      const auto it = counted.find(std::string(code));
+      if (it != counted.end()) return it->second && code != "ing";
+      // Three letters: only what holds no syllable (KTV, KFC, GPT), not Ian, Ada.
+      return HasCapital(text.substr(1)) && (code.size() > 3 || code.find_first_of("aeiouv") == std::string_view::npos || code == "ktv");
+    };
     const auto english = ReadFile("cyime_english.dict.yaml");
     std::vector<int> weights(1, 0);  // of each node
     ReadDict(english, [&](std::string_view text, std::string_view code, int weight) {
-      if (!Usable(text, code)) return;
+      if (!wanted(text, code)) return;
       const int node = Reach(code);
       if (weights.size() < nodes_.size()) weights.resize(nodes_.size(), 0);
       weights[node] = std::max(weights[node], weight);
     });
     auto add = [&](std::string_view text, std::string_view code, int) {
-      if (!Usable(text, code)) return;
+      if (!wanted(text, code)) return;
       const int node = Reach(code);
       int last = -1;
       for (int at = nodes_[node].word; at >= 0; last = at, at = next_word_[at])
@@ -167,6 +197,8 @@ class Lexicon {
       Word word;
       word.text = text;
       word.weight = static_cast<size_t>(node) < weights.size() && weights[node] > 0 ? weights[node] : 1;
+      // The names kept with 中英混输 off (KTV): some 700 for everybody, not the 18 thousand rare words weight 1 stands for.
+      if (common_ && word.weight == 1 && HasCapital(text.substr(1))) word.weight = 5000;
       word.caps = std::all_of(text.begin(), text.end(), [](char c) { return c >= 'A' && c <= 'Z'; });
       const int index = static_cast<int>(words_.size());
       (last < 0 ? nodes_[node].word : next_word_[last]) = index;
@@ -215,6 +247,30 @@ class Lexicon {
   }
 
  private:
+  explicit Lexicon(bool common) : common_(common) {}
+  static Lexicon*& Current() {
+    static Lexicon* current = nullptr;
+    return current;
+  }
+  // The words the setting promises when 中英混输 is off: as candidate_policy.cc's UncommonEnglish takes them.
+  // True for the common ones, false for the others it has counted.
+  std::unordered_map<std::string, bool> CountedWords() const {
+    const auto file = ReadFile("cyime_english_weights.txt");
+    std::unordered_map<std::string, bool> words;
+    std::string_view rest(file);
+    double common = 0;
+    while (!rest.empty()) {
+      const auto end = std::min(rest.find('\n'), rest.size());
+      const auto line = rest.substr(0, end);
+      rest.remove_prefix(std::min(end + 1, rest.size()));
+      const auto tab = line.find('\t');
+      if (tab == std::string_view::npos) continue;
+      const double number = std::atof(std::string(line.substr(tab + 1)).c_str());
+      if (line.substr(0, tab) == "#! common") common = number;
+      else words.emplace(line.substr(0, tab), common > 0 && number >= common);
+    }
+    return words;
+  }
   std::string ReadFile(const std::string& name) const {
     std::ifstream in(shared_ + "/" + name, std::ios::binary);
     std::string all;
@@ -274,6 +330,7 @@ class Lexicon {
     return node;
   }
 
+  const bool common_;
   std::future<void> reading_;  // LoadMeanwhile; Get() waits for it, so nothing else sees the lists half read
   bool loaded_ = false;
   std::string shared_;
@@ -648,13 +705,21 @@ class MixedTranslator : public Translator {
     if (!segment.HasTag("abc")) return nullptr;
     // With the option off (the default) only words typed with Shift are English inside Chinese: pinyin has no capitals
     // (zhizuorenshiLinda put in 制作人是LI你打). On merged keys a capital is a key.
-    shifted_only_ = !engine_->context()->get_option(kOption);
-    if (shifted_only_ && (keys_.merged || !HasCapital(raw))) return nullptr;
+    // Without a capital, only words common in Chinese text: the setting says they stay (ok没问题 came out 欧卡没问题).
+    const bool off = !engine_->context()->get_option(kOption);
+    if (off && keys_.merged) return nullptr;
+    shifted_only_ = off && HasCapital(raw);
+    common_only_ = off && !shifted_only_;
+    Lexicon::Use(common_only_);
     if (!pinyin_) {
-      if (!shifted_only_) return nullptr;
+      if (!off) return nullptr;
       MakePinyin();
     }
     const size_t n = raw.size();
+    if (common_only_ && n < 3 && !Lexicon::Get().Loaded()) {
+      Lexicon::Get().LoadMeanwhile();
+      return nullptr;
+    }
     if (shifted_only_ && IsCapital(raw.back()) && !HasCapital(std::string_view(raw).substr(0, n - 1)) && !Lexicon::Get().Loaded()) {
       Lexicon::Get().LoadMeanwhile();
       return nullptr;
@@ -706,6 +771,31 @@ class MixedTranslator : public Translator {
     // whole syllables; tail[i]: input[i, n) reads with the last syllable typed in part.
     std::vector<std::set<size_t>> full(n + 1);
     std::vector<int> tail(n + 1, -1);  // -1 no, 0 whole syllables, 1 last syllable in part
+    // With the option off what reads as pinyin to the end is looked at only after a pause (house: hou se), and then not for
+    // the shortest words, which most Chinese holds (hi, ai, you, men): while typing, Chinese typed right neither changes nor
+    // waits.
+    if (common_only_) {
+      Reach(prism, table, input, raw, 0, &full[0], &tail[0]);
+      if (tail[0] >= 0) {
+        if (!T9RefiningSentences()) return nullptr;
+        any = false;
+        for (size_t i = 0; i < n; ++i) {
+          auto& at = spans[i];
+          at.erase(std::remove_if(at.begin(), at.end(), [&](const auto& span) {
+            const size_t length = span.first - i;
+            if (length != 3) return length < 3;
+            std::set<size_t> to;
+            int last = -1;
+            Reach(prism, table, input.substr(0, span.first), raw.substr(0, span.first), i, &to, &last);
+            return to.count(span.first) > 0;
+          }), at.end());
+          any = any || !at.empty();
+        }
+        if (!any) return nullptr;
+      }
+      full[0].clear();
+      tail[0] = -1;
+    }
     std::set<size_t> starts{0};
     for (size_t i = 0; i < n; ++i)
       for (const auto& span : spans[i]) starts.insert(span.first);
@@ -734,6 +824,9 @@ class MixedTranslator : public Translator {
     // Which states can still reach the end with a whole sentence (pieces end where a word starts, or at the end).
     std::vector<char> live((n + 1) * 4, 0);
     live[state_of(n, true, true)] = live[state_of(n, false, true)] = 1;
+    // What is left after 她告诉 was picked may be the name alone (Rihanna).
+    const bool english_alone = shifted_only_ && segment.start > 0;
+    if (english_alone) live[state_of(n, false, false)] = 1;
     for (size_t at = n; at-- > 0;) {
       for (int f = 0; f < 4; ++f) {
         const bool after_piece = f & 2, has_py = f & 1;
@@ -845,8 +938,9 @@ class MixedTranslator : public Translator {
       }
     }
     const Entry* top = nullptr;
-    for (int f : {2 + 1, 0 + 1}) {
-      for (const auto& e : beams[state_of(n, f & 2, true)]) {
+    for (int f : {2 + 1, 0 + 1, 0}) {
+      if (!f && !english_alone) continue;
+      for (const auto& e : beams[state_of(n, f & 2, f & 1)]) {
         if (!top || rank(e) > rank(*top)) top = &e;
       }
     }
@@ -1035,7 +1129,7 @@ class MixedTranslator : public Translator {
         });
       }
       if (raw_size && end == input.size() && !word.empty()) return nullptr;
-      if (word.empty() && chinese && end == input.size() && piece.size() >= 3 && (!shifted_only_ || caps)) {
+      if (word.empty() && chinese && end == input.size() && piece.size() >= 3 && (!(shifted_only_ || common_only_) || caps)) {
         const auto lower = LowerOf(piece);
         const auto saved = personal_.find(lower);
         if (saved != personal_.end()) word = saved->second;
@@ -1199,6 +1293,8 @@ class MixedTranslator : public Translator {
                 const T9NgramModel* model) const {
     const size_t length = end - start;
     if (shifted_only_ && !HasCapital(std::string_view(input).substr(start, length))) return false;
+    // Two letters are a key put wrong or two initials far more often (psde 朴素的, pche 跑车) when nobody asked for English.
+    if (common_only_ && length == 2) return kOffTwoLetter.count(LowerOf(word.text)) > 0;
     if (!keys_.merged && HasCapital(std::string_view(input).substr(start, length))) {
       // The capital starts the word: Emma after waiwenmingcheng, not Gemma. A word with its capital inside may (iPhone, eBay).
       // Two capitals and more, then small letters: the word ended with the capitals (CMdeshengao, not cmd), unless it is
@@ -1422,7 +1518,7 @@ class MixedTranslator : public Translator {
 
   KeyMap keys_;
   bool double_pinyin_ = false;
-  bool shifted_only_ = false;
+  bool shifted_only_ = false, common_only_ = false;
   bool auto_aux_fourteen_ = false;
   std::string auto_aux_spec_;
   std::unordered_map<std::string, std::unordered_set<uint32_t>> auto_aux_;
@@ -1451,6 +1547,12 @@ constexpr double kOtherKeep = 12.0;
 // the same keys (17 keys, a sentence typed with a slip: 会sir啊 took the place of the corrected reading).
 constexpr double kOtherKeepMerged = 8.0;
 constexpr double kOtherDrop = 20.0;
+// With 中英混输 off, where nobody asked for English: kOtherKeep made 60 of 18 thousand Chinese sentences with a slip in them
+// English (有好点的推荐吗, a letter left out: 友好地and推荐码). 33 thousand such sentences, `tune` half, 26 keys and 小鹤: made
+// English at 0, -2, -4, -6: 0, 0, 1, 11; clauses with a common English word right on 26 keys 286, 310, 322, 328 of 843.
+constexpr double kCommonLead = -3.0;
+constexpr double kOffShortLead = 4.0;  // with one character of Chinese: most are a word typed with a slip
+constexpr double kOffSecondKeep = 6.0;
 // When the pure-Chinese parse only reaches the end with an abbreviated final syllable (bu'g -> 不过), compare a
 // trailing-word mixed candidate using partial_gap = gap + kPartialTail rather than treating it like whole syllables.
 constexpr double kPartialTailLead = 0.0;
@@ -1561,6 +1663,9 @@ class MixedOrder : public Filter {
     const bool spelt_whole = mixed->typed_tail() == 0 && !corrected;
     const bool spelt_partial = mixed->typed_tail() == 1 && !corrected;
     const bool partial_win = spelt_partial && !mixed->partial_tail();
+    // 中英混输 off, no capital typed: words common in Chinese text only (MixedTranslator::Make).
+    const bool off = !engine_->context()->get_option(kOption) && mixed->end() <= engine_->context()->input().size() &&
+        !HasCapital(std::string_view(engine_->context()->input()).substr(mixed->start(), mixed->end() - mixed->start()));
     double gap = 0;
     int place;  // 0 first, 1 second, -1 left out
     if (!covers) {
@@ -1606,7 +1711,7 @@ class MixedOrder : public Filter {
           ChainState state;
           Extend(model_.get(), tokens, &state);
           gap = mixed->score() - state.score;
-          if (gap > (letters == Letters::kAlone ? -kOtherKeep : 0.0)) place = 0;
+          if (gap > (off ? kCommonLead : letters == Letters::kAlone ? -kOtherKeep : 0.0)) place = 0;
         }
       }
     } else {
@@ -1629,11 +1734,20 @@ class MixedOrder : public Filter {
           const double keep = keys_merged_ ? kPartialTailKeepMerged : kPartialTailKeep;
           place = partial_gap > lead ? 0 : partial_gap > -keep ? 1 : -1;
         } else {
-          place = gap > -(keys_merged_ ? kOtherKeepMerged : kOtherKeep) ? 0 : gap > -kOtherDrop ? 1 : -1;
+          place = gap > (off ? kCommonLead : -(keys_merged_ ? kOtherKeepMerged : kOtherKeep)) ? 0 : gap > -kOtherDrop ? 1 : -1;
         }
       }
     }
     if (mixed->completion() && first && place == 0) place = 1;
+    // With the option off, English for what reads as pinyin is the first choice or none (最高的ping只有 was second).
+    // With the option off, English that does not lead is only in the way: a slip or initials, and the word meant one place further
+    // back (goz: 工作, go在, 工资). In a longer clause it may be second, unless the letters read as pinyin (最高的ping只有).
+    if (off) {
+      const auto letters = mixed->end() - mixed->start();
+      if (place == 0 && phrase && covers && !As<Sentence>(genuine) && Learned(phrase->entry())) place = 1;  // the user's own word for it
+      if (place == 0 && HanCount(mixed->text()) < 2 && gap <= kOffShortLead) place = 1;
+      if (place == 1 && (mixed->typed_full() || letters < 8 || gap <= -kOffSecondKeep)) place = -1;
+    }
     if (!mixed->completion() && mixed->explicit_word() && genuine && genuine->type() == "sentence" &&
         first->text() != mixed->text()) place = 0;
     if (place == 0 && covers && !corrected) {

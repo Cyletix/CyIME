@@ -178,6 +178,40 @@ class SchemaPackageSafetyTest {
         assertNull(SchemaManifestManager.loadManifest(context, "A"))
     }
 
+    /** 更新方案写到一半进程被杀：下次启动旧版整个回来，新加的文件删掉（2026-12-27）。 */
+    @Test fun killedWhileWritingFilesIsPutBackAtTheNextStart() = runBlocking {
+        install("A", "a.schema.yaml" to "v1", "a.dict.yaml" to "v1 words")
+        val registryBefore = SchemaManifestManager.loadRegistry(context).toString()
+        val manifestBefore = SchemaManifestManager.loadManifest(context, "A").toString()
+        // 装完就没有记号了，启动时什么都不退
+        assertNull(SchemaManifestManager.recoverInterruptedInstall(context))
+        assertEquals("v1", File(rime, "a.schema.yaml").readText())
+
+        val hashes = listOf("a.schema.yaml", "a.dict.yaml").associateWith { SchemaManifestManager.fileSha256(File(rime, it)) }
+        install("A", "a.schema.yaml" to "v2", "a.dict.yaml" to "v2 words", "b.schema.yaml" to "new")
+        // 摆成写到一半的样子：第二个文件只有半截，记号还在
+        write("a.dict.yaml", "v2 wo")
+        SchemaManifestManager.noteInstall(context, "A", hashes + ("b.schema.yaml" to null), registryBefore, manifestBefore)
+        assertEquals("A", SchemaManifestManager.recoverInterruptedInstall(context))
+        assertEquals("v1", File(rime, "a.schema.yaml").readText())
+        assertEquals("v1 words", File(rime, "a.dict.yaml").readText())
+        assertFalse(File(rime, "b.schema.yaml").exists())
+        assertEquals(registryBefore, SchemaManifestManager.loadRegistry(context).toString())
+        assertEquals(manifestBefore, SchemaManifestManager.loadManifest(context, "A").toString())
+        assertNull("只退一次", SchemaManifestManager.recoverInterruptedInstall(context))
+    }
+
+    /** 留底抄到一半进程被杀，留下名字对、内容不对的半份：以后照样装得了新版（以前一直报「备份校验失败」）。 */
+    @Test fun aHalfWrittenRecoveryCopyDoesNotBlockLaterUpdates() {
+        write("a.schema.yaml", "mine")
+        val hash = SchemaManifestManager.fileSha256(File(rime, "a.schema.yaml"))!!
+        File(context.filesDir, ".schema-file-versions/$hash").apply { parentFile!!.mkdirs(); writeText("mi") }
+        install("A", "a.schema.yaml" to "new")
+        assertEquals("new", File(rime, "a.schema.yaml").readText())
+        assertTrue(uninstall("A").success)
+        assertEquals("mine", File(rime, "a.schema.yaml").readText())
+    }
+
     @Test fun missingRecoveryVersionAbortsUninstallBeforeAnyDeletion() = runBlocking {
         write("shared.yaml", "old"); own("builtin", "shared.yaml")
         install("A", "new.schema.yaml" to "new", "shared.yaml" to "market")

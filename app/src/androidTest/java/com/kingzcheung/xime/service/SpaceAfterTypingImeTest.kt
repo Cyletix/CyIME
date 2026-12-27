@@ -732,7 +732,9 @@ class SpaceAfterTypingImeTest {
         switchTo("rime_ice")
         assertTrue("默认应该关着中英混输", !service.rimeEngine.getOption("cyime_mixed_input"))
         val wanted = listOf("gaosuLisa" to "告诉Lisa", "zaiWindowsshang" to "在Windows上", "womenyongWifiba" to "我们用WiFi吧",
-            "woxihuanRihanna" to "我喜欢Rihanna", "womenqukanMV" to "我们去看MV", "wodeUpan" to "我的U盘", "quKge" to "去K歌")
+            "woxihuanRihanna" to "我喜欢Rihanna", "womenqukanMV" to "我们去看MV", "wodeUpan" to "我的U盘", "quKge" to "去K歌",
+            // 小写打的常用英文（关着混输时留着的那些），和读得成拼音的中文。
+            "okmeiwenti" to "ok没问题", "womenyongwifiba" to "我们用WiFi吧", "danshiwomen" to "但是我们")
         val failures = ArrayList<String>()
         for (delay in listOf(0L, 1200L)) for ((letters, sentence) in wanted) {
             val typed = type("rime_ice", letters, 90, delay)
