@@ -87,6 +87,8 @@ public:
     bool HasLetterConstraints() const { return !letter_constraints_.empty(); }
     // candidate 占 RIME input 的 [rime_start, rime_end)、拼音注释为 comment 时，是否满足全部字母约束。
     bool MatchesLetterConstraints(size_t rime_start, size_t rime_end, const std::string& comment) const;
+    // 候选停在左栏点过的某个读音中间（T9Filter 不列）。
+    bool EndsInsideChosenReading(size_t rime_end) const;
 
     // ── Phrase 码缓存（t9_filter 预存，右选调频捕获兜底）──
     // t9_filter 位于 filters 最前，此时候选尚为带调 Phrase；后续 lua filter 链

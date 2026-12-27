@@ -610,11 +610,13 @@ bool T9Processor::ChooseWord(const std::string& candidate_pinyin,
         // 只选了前半段的候选（选 gua、hao 后选「挂」）不能算成全消费。
         // 全拼九键（2026-12-27）：盖住了全部选中段、后面还有数字时也照它算。按读音和数字对齐只能猜：选 can 后选「参观商」
         //（guan shang 打了 482674）多留一个 4，选「长安」（can 读成 c han）多吃两个键，选 wo、dou 后选「我的偶像」把后面的键全丢了。
-        // 只盖到选中段里面的、对不上的，照旧。
-        const int keys = T9RightCommitHandler::ConsumedKeys(
-            input_buffer_, engine_->context()->input(), candidate_end);
+        // 正好停在前面某个点过的读音末尾的也一样：点 que、shi、hen 后选「去恶 qu e」，按音节数算会把 shi 一起吃掉。
+        // 停在一个读音中间的（T9Filter 平常不列）、对不上的，照旧。
+        const std::string& rime_input = engine_->context()->input();
+        const int keys = T9RightCommitHandler::ConsumedKeys(input_buffer_, rime_input, candidate_end);
         ctx.by_keys = double_pinyin_ ? keys >= 0
-            : keys >= input_buffer_.consumed_count && !input_buffer_.unassigned().empty();
+            : keys >= input_buffer_.consumed_count ? !input_buffer_.unassigned().empty()
+            : keys > 0 && !T9RightCommitHandler::EndsInsideSelection(input_buffer_, rime_input, candidate_end);
         if (ctx.by_keys) {
             rime_consumed = keys;
         } else {
@@ -1000,6 +1002,11 @@ bool T9Processor::UndoLetterCommit() {
     pending_action_ = RimePendingAction::kSetInput;
     T9LOG(">> UndoLetterCommit: restore '%s'", pending_input_.c_str());
     return true;
+}
+
+bool T9Processor::EndsInsideChosenReading(size_t rime_end) const {
+    return !input_buffer_.selections.empty() &&
+        T9RightCommitHandler::EndsInsideSelection(input_buffer_, engine_->context()->input(), rime_end);
 }
 
 bool T9Processor::MatchesLetterConstraints(size_t rime_start, size_t rime_end, const std::string& comment) const {

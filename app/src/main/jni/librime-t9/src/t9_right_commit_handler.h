@@ -149,6 +149,11 @@ public:
                                         const std::string& rime_input,
                                         size_t end);
 
+    // 候选停在某个点过的读音中间（gan'jue 下的「柑橘 gan ju」）。input 和已选段对不上时算没有。
+    static bool EndsInsideSelection(const T9Buffer& buf,
+                                    const std::string& rime_input,
+                                    size_t end);
+
     // 谓词：是否为 letter-buffer 模式下的 SELECTION 态。
     // 条件：prev_opt 存在 && selected_pinyin 以 prev_opt.pinyin 结尾且更长。
     // 此时候选词音节覆盖部分 selections + unassigned，应走 LetterBufferStrategy。

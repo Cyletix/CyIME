@@ -446,6 +446,17 @@ void T9Translation::Advance() {
             translation_->Next();
             continue;
         }
+        // 左栏点了 gan、jue，还列「柑橘 gan ju」：读音和点的对不上，选了还多出或少掉一个键（2026-12-27）。
+        // 整段拼得满的（点 xian 的「西安」）照列。
+        if (cand_) {
+            auto* proc = T9ProcessorRequire();
+            if (proc && proc->EndsInsideChosenReading(cand_->end())) {
+                if (!any_shown_ && cut_.size() < 3) cut_.push_back(cand_);
+                translation_->Next();
+                continue;
+            }
+            any_shown_ = true;
+        }
         // 拂动固定的字母：只保留该位置拼音字母一致的候选。
         if (cand_) {
             const size_t end = cand_->end();
@@ -474,6 +485,7 @@ void T9Translation::Advance() {
         ConvertCurrent();
         return;
     }
+    if (!any_shown_ && fallback_.empty()) fallback_.swap(cut_);
     if (!longest_shown_ && !fallback_.empty()) {
         longest_shown_ = true;
         pending_.assign(fallback_.begin(), fallback_.end());

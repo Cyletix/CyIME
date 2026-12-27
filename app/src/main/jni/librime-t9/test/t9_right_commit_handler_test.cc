@@ -768,6 +768,41 @@ TEST(T9RightCommitHandlerTest, FullPinyinConsumesToCandidateEnd) {
     EXPECT_EQ(run("2264826", {{"can", 3}}, "can'4826", 8, "can guan", 2), "full");
 }
 
+// 候选停在点过的读音中间的不列，停在读音末尾的照列（2026-12-27）。
+TEST(T9RightCommitHandlerTest, CandidateInsideChosenReading) {
+    const T9Buffer two("426583336", {SyllableOption("gan", 3), SyllableOption("jue", 3)}, 6, 9);
+    const auto inside = [&](size_t end) { return T9RightCommitHandler::EndsInsideSelection(two, "gan'jue'336", end); };
+    EXPECT_TRUE(inside(2));    // 噶 ga
+    EXPECT_FALSE(inside(3));   // 感 gan，不带分隔符
+    EXPECT_FALSE(inside(4));
+    EXPECT_TRUE(inside(6));    // 柑橘 gan ju
+    EXPECT_FALSE(inside(7));   // 感觉
+    EXPECT_FALSE(inside(8));
+    EXPECT_FALSE(inside(11));  // 盖到后面的数字
+    // 只点了声母：读音就这一个键，没有中间。
+    const T9Buffer initial("946", {SyllableOption("w", 1)}, 1, 3);
+    EXPECT_FALSE(T9RightCommitHandler::EndsInsideSelection(initial, "w'46", 1));
+    // 编码和点过的读音对不上、没点过读音：不管。
+    EXPECT_FALSE(T9RightCommitHandler::EndsInsideSelection(two, "ban'jue'336", 2));
+    EXPECT_FALSE(T9RightCommitHandler::EndsInsideSelection(T9Buffer("426", {}, 0, 3), "426", 2));
+}
+
+// 点了 que、shi、hen 后选「去恶 qu e」（盖住 que）：shi、hen 都还在。以前按两个音节算，shi 也没了。
+TEST(T9RightCommitHandlerTest, TwoSyllablesOnOneChosenReading) {
+    SyllableOption que("que", 3), shi("shi", 3), hen("hen", 3);
+    auto ctx = MakeContext({"783744436386", {que, shi, hen}, 9, T9StateMachine::State::kSelection,
+                            hen, std::string("436386"), "queshi", {que, shi, hen}});
+    const int keys = T9RightCommitHandler::ConsumedKeys(ctx.input_buffer, "que'shi'hen'386", 4);
+    EXPECT_EQ(keys, 3);
+    ctx.by_keys = true;
+    T9RightCommitHandler handler;
+    EXPECT_FALSE(handler.HandleRightCommit(ctx, std::optional<std::string>("qu e"), 2, keys));
+    ASSERT_EQ(ctx.input_buffer.selections.size(), 2u);
+    EXPECT_EQ(ctx.input_buffer.selections[0].pinyin, "shi");
+    EXPECT_EQ(ctx.input_buffer.selections[1].pinyin, "hen");
+    EXPECT_EQ(ctx.input_buffer.unassigned(), "386");
+}
+
 TEST(T9RightCommitHandlerTest, JianpinAlignmentFullCommit) {
     // 场景19：buffer="khe"(selections=[k(1), he(2)])
     // 右选 "ka ha er" textLength=3 → jianpin 对齐 → full commit
