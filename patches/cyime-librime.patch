@@ -18,7 +18,7 @@ index 5242f6d..4a67da8 100644
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
 diff --git a/src/rime/algo/syllabifier.cc b/src/rime/algo/syllabifier.cc
-index a575178..a7534f1 100644
+index a575178..aef4070 100644
 --- a/src/rime/algo/syllabifier.cc
 +++ b/src/rime/algo/syllabifier.cc
 @@ -6,6 +6,7 @@
@@ -102,7 +102,15 @@ index a575178..a7534f1 100644
  // 判断字符串是否全为数字（九键输入特征；全拼等字母输入不命中）
  static bool IsAllDigits(const string& s) {
    if (s.empty())
-@@ -110,26 +177,132 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -79,6 +146,7 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+   }
+ 
+   size_t farthest = 0;
++  bool edited = false;  // CyIME: a key left out, one too many or two swapped were looked for (Corrections::edits)
+   VertexQueue queue;
+   queue.push(Vertex{0, kNormalSpelling});  // start
+ 
+@@ -110,26 +178,133 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      // see where we can go by advancing a syllable
      vector<Prism::Match> matches;
      set<SyllableId> exact_match_syllables;
@@ -202,6 +210,7 @@ index a575178..a7534f1 100644
 +        }
 +      }
 +      if (!corrections.edits.empty()) {
++        edited = true;
 +        set<std::pair<SyllableId, size_t>> read;
 +        for (const auto& m : matches) read.insert({m.value, m.length});
 +        for (const auto& edit : corrections.edits) {
@@ -238,7 +247,7 @@ index a575178..a7534f1 100644
      }
  
      size_t leading_gap = begin_pos - current_pos;
-@@ -161,14 +334,56 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -161,14 +336,56 @@ int Syllabifier::BuildSyllableGraph(const string& input,
              props.end_pos = end_pos;
              // add a syllable with properties to the edge's
              // spelling-to-syllable map
@@ -298,7 +307,7 @@ index a575178..a7534f1 100644
              } else {
                it->second.type = (std::min)(it->second.type, props.type);
              }
-@@ -208,9 +423,81 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -208,9 +425,81 @@ int Syllabifier::BuildSyllableGraph(const string& input,
    DLOG(INFO) << "remove stale vertices and edges";
    set<int> good;
    good.insert(farthest);
@@ -381,7 +390,7 @@ index a575178..a7534f1 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -221,17 +508,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -221,17 +510,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -430,7 +439,7 @@ index a575178..a7534f1 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -245,7 +562,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -245,7 +564,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -441,11 +450,14 @@ index a575178..a7534f1 100644
        DLOG(INFO) << "remove stale vertex at " << i;
        graph->vertices.erase(i);
        graph->edges.erase(i);
-@@ -254,6 +573,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -254,6 +575,50 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      // keep the valid vertex
      good.insert(i);
    }
-+  if (spelled_stretches) {
++  // Not in the graph made to look for a key left out or one too many: there a correction is the only way to the positions
++  // after it (in double pinyin every syllable starts a key later), and where the letters also read in full from the second
++  // key on, all of them went, the start with them (najqqudszwuyrkjk: nothing was found at all; 2026-12-28).
++  if (spelled_stretches && !edited) {
 +    // Positions inside a stretch that only an initial removed above, or only a correction, led to have no
 +    // reading from the start any more; what only led to them goes with them. One key earlier and one key later
 +    // they are not there either.
@@ -489,7 +501,7 @@ index a575178..a7534f1 100644
  
    if (enable_completion_ && farthest < input.length()) {
      DLOG(INFO) << "completion enabled";
-@@ -298,6 +658,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -298,6 +663,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      }
    }
  
@@ -536,7 +548,7 @@ index a575178..a7534f1 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    DLOG(INFO) << "input length: " << graph->input_length;
-@@ -427,7 +827,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -427,7 +832,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
    set<int> good;
    good.insert(farthest);
    SpellingType last_type =
@@ -551,7 +563,7 @@ index a575178..a7534f1 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -436,15 +842,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -436,15 +847,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -589,7 +601,7 @@ index a575178..a7534f1 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -458,7 +885,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -458,7 +890,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -600,7 +612,7 @@ index a575178..a7534f1 100644
        graph->vertices.erase(i);
        graph->edges.erase(i);
        continue;
-@@ -500,6 +929,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -500,6 +934,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
      }
    }
  
@@ -608,7 +620,7 @@ index a575178..a7534f1 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    graph->indices.clear();
-@@ -541,6 +971,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
+@@ -541,6 +976,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
    }
  }
  
@@ -1047,7 +1059,7 @@ index daec1b2..da1e3db 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..18ebff1 100644
+index 85cac5c..0ff0639 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -1064,7 +1076,7 @@ index 85cac5c..18ebff1 100644
  
  using namespace rime;
  using namespace corrector;
-@@ -243,45 +247,297 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +247,299 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -1334,10 +1346,12 @@ index 85cac5c..18ebff1 100644
 +      step(node, key[point + 1], point + 2, true, point == 0 ? edit + alone : edit);
 +    }
 +  };
++  static const double kFarX = std::getenv("FARX") ? std::atof(std::getenv("FARX")) : 0.0;
++  const double farther = far_from_end && !digits ? kFarX : 0;
 +  queue.push({0, 0, 0, key[0], 0.0});
 +  if (threshold > 0) {
 +    edits(0, 0, 0, 0.0);
-+    for (const auto& subst : substitutes(0)) queue.push({0, 0, 1, subst.first, subst.second});
++    for (const auto& subst : substitutes(0)) queue.push({0, 0, 1, subst.first, subst.second + farther});
 +    transpose(0, 0, 0, 0.0);
    }
    for (; !queue.empty(); queue.pop()) {
@@ -1367,14 +1381,14 @@ index 85cac5c..18ebff1 100644
 -        for (auto subst : keyboard_map[key[rec.idx]]) {
 -          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst});
 +        for (const auto& subst : substitutes(rec.idx)) {
-+          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst.first, rec.cost + subst.second});
++          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst.first, rec.cost + subst.second + farther});
          }
 +        transpose(rec.node_pos, rec.idx, rec.distance, rec.cost);
 +        edits(rec.node_pos, rec.idx, rec.distance, rec.cost);
        }
      }
    }
-@@ -299,6 +555,55 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +557,55 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
