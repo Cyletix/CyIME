@@ -170,6 +170,12 @@ public final class GoalTypingProbe {
             if (!e.nativeGetInput().equals(had)) { report("撤回选的词以后编码变了", had + " → " + e.nativeGetInput()); clear(); return; }
             continue;
           }
+          if (e.nativeGetInput().equals(had) && !taken.isEmpty()) {
+            report("选过词又打了键，退格撤回的是选的词，刚打的键还在（提示）", had);  // 14 键、九键现在是这样，26 键、双拼删键：IME-028
+            done = taken.pop()[0];
+            committed.setLength(done);
+            continue;
+          }
           if (r.nextInt(3) == 0) pause();
           key(keys.charAt(keys.length() - 1));
           if (!e.nativeGetInput().replace("'", "").equals(had.replace("'", ""))) { report("退一格再打回来编码变了", had + " → " + e.nativeGetInput()); clear(); return; }
