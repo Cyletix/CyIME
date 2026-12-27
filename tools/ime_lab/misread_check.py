@@ -29,6 +29,14 @@ LINES = [("mingtianqudongwanchuchai", "明天去东莞出差"), ("jintiantianqih
 # 读对的句子：里面有一段正好是误读（zhan ting 也是 暂停），两个模型更喜欢误读那个词也不让它排第一（2026-12-27）。九键同一串键另有读法，不看。
 # 词典本来就收的口语音（哪 nei）不算误读，不能被扣（tasks-chinese.gradle.kts 的 spokenReadings）。
 RIGHT = [("yilouyoushangxialiangcengzhanting", "一楼有上下两层展厅"), ("jiudianneijiahao", "酒店哪家好")]
+# 两个模型分不出是读对还是误读的：误读那句排第一时，同一句、同一串拼音读对的必须紧跟在第二（2026-12-27）。首选不是误读那句的
+# 查不到什么，不计数；17 MB 那档模型上多半如此，34 MB 那档（t9_rerank-r6-pro.onnx）查得到大半。一条都没查到算失败。
+NEXT = [("tayousancengzhanting", "它有三层暂停", ("它有三层展厅",)), ("tayoulianggezhanting", "它有两个暂停", ("它有两个展厅",)),
+        ("talimianyouliangcengzhanting", "它里面有两层暂停", ("它里面有两层展厅",)),
+        # 一句里两个误读词，只改对一个的也算。
+        ("zhanshizaizhantingdengni", "暂时在暂停等你", ("暂时在展厅等你", "战士在暂停等你"))]
+# 照这个读音选过三次的词，不再往后面塞读对的那句（别着急 是词典里另一个词，没选过，也算）。
+PICKED = [("zhuoji", "着急", "biezhuojimanmanlai", "别着急慢慢来", "别捉急慢慢来")]
 # 读对的、撞键的常用词还在第一。
 KEPT = [("zhanshi", "展示", (1, 1, 0)), ("chengjiu", "成就", (1, 1, 1)), ("jijie", "季节", (1, 0, 0)), ("tongpao", "同袍", (1, 1, 1)),
         ("duicheng", "堆成", (1, 1, 1)), ("naohua", "脑花", (1, 1, 0)), ("zipao", "紫袍", (1, 1, 0)),
@@ -39,7 +47,7 @@ KEPT = [("zhanshi", "展示", (1, 1, 0)), ("chengjiu", "成就", (1, 1, 1)), ("j
 def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
-    work, bad, count = Path(sys.argv[1]).resolve(), 0, 0
+    work, bad, count, followed = Path(sys.argv[1]).resolve(), 0, 0, 0
     with tempfile.TemporaryDirectory(dir=work) as directory:
         run_dir = Path(directory)
         (run_dir / "classes").mkdir()
@@ -50,13 +58,32 @@ def main() -> int:
             rows = ["C\t"] + [f"M\t{most[index]}\t{keys(code)}\t{text}" for code, text, most in WORDS + KEPT if most[index]]
             rows += [f"M\t1\t{keys(code)}\t{text}" for code, text in LINES]
             rows += [f"M\t1\t{keys(code)}\t{text}" for code, text in RIGHT if name != "九键"]
-            for _, most, code, word, place, first in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
+            wrong = {keys(code): right for code, _, right in NEXT}
+            rows += [f"M\tnext\t{keys(code)}\t{misread}" for code, misread, _ in NEXT]
+            for code, word, line, misread, _ in PICKED:
+                rows += [f"R\t3\t{keys(code)}\t{word}", f"M\tpicked\t{keys(line)}\t{misread}"]
+            unwanted = {misread: right for *_, misread, right in PICKED}
+            for _, most, code, word, place, first in (r for r in probe.run(work, run_dir, schema, "\n".join(rows) + "\n") if r[0] == "M"):
+                shown = first.split(" | ")
+                if most == "next" and shown[0] != word:
+                    continue
                 count += 1
+                if most == "next":
+                    followed += 1
+                    if shown[1] not in wrong[code]:
+                        bad += 1
+                        print(f"{name} {code} 首选是照误读读的「{word}」，第二应是「{'、'.join(wrong[code])}」：{first}")
+                    continue
+                if most == "picked":
+                    if shown[0] != word or shown[1] == unwanted[word]:
+                        bad += 1
+                        print(f"{name} {code} 选过的读法，首选应是「{word}」，第二不该是「{unwanted[word]}」：{first}")
+                    continue
                 if not 1 <= int(place) <= int(most):
                     bad += 1
                     print(f"{name} {code} 的「{word}」排第 {place}，应在前 {most}：{first}")
-    print(f"{count - bad} / {count} 条对")
-    return 1 if bad or not count else 0
+    print(f"{count - bad} / {count} 条对；首选是误读那句、查了第二位的 {followed} 条")
+    return 1 if bad or not count or not followed else 0
 
 
 if __name__ == "__main__":
