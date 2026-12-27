@@ -1,0 +1,64 @@
+"""整句里的同音错别字（得、地写成的，登录写成登陆，戴写成带，账写成帐）的固定检查：九键、14 键、26 键，真引擎，约一分钟（2026-12-27）。
+
+规则在 app/src/main/jni/librime_jni/homophone_slips.h。看两件事：
+  改过来      写得太潦草了、不停地打电话 停一下以后不再是写错的那句
+  不碍事      的、带、登陆 本来就对的句子（静静的顿河、打的电话、没带钥匙、台风登陆）不被改掉
+
+用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
+    python3 tools/ime_lab/homophone_check.py 工作目录
+退出码 0 = 本来就对的一句没改掉，写错的改过来八成以上（17 MB 的重排少改几句，34 MB 的全改）。只读工作目录里的 tpl，用户目录每次新建。
+只看是哪一种写法：别的字错了（九键常有）不算，会在最后写有几句没查到。
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from learning_effect import LAYOUTS
+import mixed_word_check as probe
+
+# 拼音、对的、不该排第一的。
+RIGHTED = [("xiedetailiaocaole", "写得太潦草了", "写的太潦草了"), ("paodezhenkuai", "跑得真快", "跑的真快"), ("shuidehenxiang", "睡得很香", "睡的很香"),
+           ("toutongdelihai", "头痛得厉害", "头痛的厉害"), ("butingdedadianhua", "不停地打电话", "不停的打电话"),
+           ("chongxindengluyixia", "重新登录一下", "重新登陆一下"), ("zhanghaodenglushibai", "账号登录失败", "账号登陆失败"),
+           ("tadaizheyanjing", "他戴着眼镜", "他带着眼镜")]
+KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdejiaobu", "匆匆的脚步", "匆匆地脚步"), ("jingjingdeyewan", "静静的夜晚", "静静地夜晚"),
+        ("nidadedianhua", "你打的电话", "你打得电话"), ("nichuandeyifu", "你穿的衣服", "你穿得衣服"), ("tasongdezhengui", "他送的真贵", "他送得真贵"),
+        ("tashuodehenduohua", "他说的很多话", "他说得很多话"),
+        ("meiyouxiangdenamenan", "没有想的那么难", "没有想得那么难"), ("kuailedeshenghuo", "快乐的生活", "快乐地生活"), ("ganjingdefangjian", "干净的房间", "干净地房间"),
+        ("womeidaiyaoshi", "我没带钥匙", "我没戴钥匙"), ("tadaizhehaizi", "他带着孩子", "他戴着孩子"), ("taifengmingtiandenglu", "台风明天登陆", "台风明天登录"),
+        ("dazhangpeng", "搭帐篷", "搭账篷"), ("shuodeyoudaoli", "说得有道理", "说地有道理")]
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    work, bad, left, seen, unseen = Path(sys.argv[1]).resolve(), 0, 0, 0, 0
+    with tempfile.TemporaryDirectory(dir=work) as directory:
+        run_dir = Path(directory)
+        (run_dir / "classes").mkdir()
+        subprocess.run([str(work / "hostcache/dependencies/javac"), "-d", str(run_dir / "classes"),
+                        str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
+                        str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
+        for name, (schema, keys) in LAYOUTS.items():
+            wrong = {(keys(code), right): slip for code, right, slip in RIGHTED + KEPT}
+            rows = ["C\t"] + [f"M\t1\t{keys(code)}\t{right}" for code, right, _ in RIGHTED + KEPT]
+            for kind, _, code, right, _, first in (r for r in probe.run(work, run_dir, schema, "\n".join(rows) + "\n") if r[0] == "M"):
+                shown = first.split(" | ")[0]
+                if shown == right:
+                    seen += 1
+                elif shown == wrong[code, right]:
+                    seen += 1
+                    if (code, right) in {(keys(c), t) for c, t, _ in RIGHTED}: left += 1
+                    else: bad += 1
+                    print(f"{name} 应是「{right}」：{first}")
+                else:
+                    unseen += 1
+    print(f"{seen - bad - left} / {seen} 对（没改过来 {left}，本来对的改错 {bad}），另有 {unseen} 句别的字先错了，没查到")
+    return int(bad > 0 or 5 * left > 3 * len(RIGHTED) or seen < 40)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

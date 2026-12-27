@@ -23,14 +23,17 @@ struct Pair {
 // about 0.5 (t9/sentence_weight 2.05), but it is the word model that knows 的 best and 得, 地 least.
 constexpr double kWords = 0.15;
 
-// The figures are from right sentences only, edited text (WMT news and translations, laws) and film subtitles, the tune half
-// of the sets of tools/ime_lab/public_eval (homophones.py there). Fifty more pairs (在再, 做作, 那哪, 坐座, 吗嘛, 是事, 有又
-// ...) were tried: the models are not off there, and asked about the first sentence once more they righted 1 and spoilt 8 of
-// 2160. That is why they are not here.
+// Chosen on right sentences only: edited text and film subtitles, the tune half of the sets of tools/ime_lab/public_eval
+// (build_particle_set.py there), and phrases in which the 的 is right though the other reads as well (静静的顿河, 打的电话, 他送的
+// 真贵). Fifty more pairs (在再, 做作, 那哪, 坐座, 吗嘛, 是事, 有又 ...) were tried: the models are not off there, and asked about
+// the first sentence once more they righted 1 and spoilt 8 of 2160. Nor is 得 or 地 taken back for 的: 时不时地, 说得有道理.
 inline const std::vector<Pair>& Pairs() {
   static const std::vector<Pair> pairs = {
-      {"的", "得", "de", 0.75}, {"的", "地", "de", 1.5},     {"得", "地", "de", 0},      {"地", "得", "de", 0},
-      {"得", "的", "de", 0},    {"登陆", "登录", "lu", 1.7}, {"带", "戴", "dai", 1.3}, {"帐", "账", "zhang", 1.0},
+      {"的", "得", "de", 0.75},
+      {"的", "地", "de", 1.25},
+      {"登陆", "登录", "lu", 1.15},  // 台风今晚登陆 stays
+      {"带", "戴", "dai", 0},        // 没带眼镜 is as good as 没戴眼镜: no help, only asked
+      {"帐", "账", "zhang", 1.0},
   };
   return pairs;
 }
@@ -52,36 +55,37 @@ inline bool EndsWithOneOf(const std::string& text, std::size_t end, std::initial
   return false;
 }
 
-// The pull of `pair` for the particle at `at`; false: not to be asked about there.
+// The pull of `pair` for the 的 at `at`; false: not to be asked about there.
 inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pair, double* pull) {
-  const std::string to = pair.to;
   const std::size_t next = at + 3;
   // 的 ends a sentence as it is, and what stands before the first character is not here to be seen.
   if (at == 0 || next >= text.size()) return false;
-  // 写得太潦草, 过得怎么样, 累得走不动: a noun hardly ever begins so. (他说的很多话, 我说的真是这个: there it does.)
+  // Neither 得 nor 地 is followed by one of these: 买的是, 成心的吧, 喜欢的人.
+  if (OneOf(text, next, {"是", "就是", "不是", "吧", "了", "呢", "吗", "啊", "呀", "嘛", "人", "时"})) return false;
+  if (std::string(pair.to) == "地") {
+    // 快乐的生活, 简单的说明: a noun here more often than a verb.
+    if (OneOf(text, next, {"生活", "工作", "说明", "变化", "影响", "安排", "选择", "要求", "活动", "服务", "建议", "学习", "发展", "努力"}))
+      *pull = 0;
+    return true;
+  }
+  // 好得很: a sentence does not end in 的很.
+  if (text.compare(next, std::string::npos, "很") == 0) {
+    *pull = 4;
+    return true;
+  }
+  // 写得太潦草, 过得怎么样, 累得走不动: a noun hardly ever begins so. (他说的很多话, 我说的真是这个: there it does.) With more than
+  // 1.5 我买的很便宜 and 他送的真贵 are lost, without it 0.75, or 打的电话 and 穿的衣服 are.
   const bool how = OneOf(text, next, {"很", "太", "真", "挺", "更", "怎么", "这么", "那么", "有点", "比较", "越", "非常", "特别", "像",
                                       "受不", "不得了", "不行", "要命", "要死", "走不动", "睡不着", "说不出", "停不下", "喘不过",
                                       "睁不开", "合不拢", "团团转"}) &&
                    !OneOf(text, next, {"很多", "很有", "真是", "真的"});
-  // 你说的都对, 他讲的有道理: what is said is as good a subject as how. The models decide alone, and may take a 得 back, which
-  // they hardly ever put for 的 elsewhere.
-  const bool said = EndsWithOneOf(text, at, {"说", "讲"}) && !how;
-  if (to == "的") return said;
-  // Neither is followed by one of these: 得的是, 成心的吧, 喜欢的人.
-  if (OneOf(text, next, {"是", "就是", "不是", "吧", "了", "呢", "吗", "啊", "呀", "嘛", "人", "时"})) return false;
-  if (said) *pull = 0;
-  if (std::string(pair.from) != "的") return true;
-  if (to == "得") {
-    // 好得很: a sentence does not end in 的很.
-    if (text.compare(next, std::string::npos, "很") == 0) *pull = 4;
-    // Else 0.75: with more, 打的电话 and 穿的衣服 are lost.
-    else if (how) *pull = 2.5;
-  } else if (EndsWithOneOf(text, at, {"不停", "悄悄", "偷偷", "默默", "渐渐", "慢慢", "轻轻", "静静", "狠狠", "牢牢", "紧紧", "匆匆",
-                                      "拼命", "一个劲", "迫不及待", "不由自主", "情不自禁", "毫不犹豫", "小心翼翼"})) {
-    *pull = 3.5;  // words that say how something is done and nothing else
-  } else if (OneOf(text, next, {"生活", "工作", "说明", "变化", "影响", "安排", "选择", "要求", "活动", "服务", "建议", "学习", "发展", "努力"})) {
-    *pull = 0;  // 快乐的生活, 简单的说明: a noun here more often than a verb
-  }
+  // 有你说的那么严重吗, 没有想的那么难: as much as what is said or thought.
+  const std::string before = text.substr(0, at);
+  const bool compared = OneOf(text, next, {"这么", "那么"}) &&
+                        (before.find("有") != std::string::npos || before.find("没") != std::string::npos);
+  // 你说的都对, 他讲的有道理: what is said is as good a subject as how.
+  if (compared || (!how && EndsWithOneOf(text, at, {"说", "讲"}))) *pull = 0;
+  else if (how) *pull = 1.5;
   return true;
 }
 
@@ -90,7 +94,7 @@ inline std::vector<Slip> Find(const std::string& text) {
   std::vector<Slip> found;
   for (const auto& pair : Pairs()) {
     const std::string from = pair.from;
-    const bool particle = from == "的" || from == "得" || from == "地";
+    const bool particle = from == "的";
     for (std::size_t at = text.find(from); at != std::string::npos; at = text.find(from, at + from.size())) {
       double pull = pair.pull;
       if (!particle || ParticlePull(text, at, pair, &pull)) found.push_back({at, &pair, pull});

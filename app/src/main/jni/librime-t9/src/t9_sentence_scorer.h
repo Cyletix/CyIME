@@ -100,6 +100,8 @@ bool T9SentenceModelLoaded(const std::string& model);
 bool T9ScoreContinuations(const std::string& left_context, const std::vector<std::string>& texts, unsigned keys,
                           double limit_ms, std::vector<double>* scores);
 unsigned T9KeysQueued();
+// The same without the commits (space, a punctuation mark), which want the refinement they wait for.
+unsigned T9LettersQueued();
 // The second opinion (second_opinion in tools/ime_lab, 2026-12-24): where the pause chooses among whole sentences, the best few
 // of today's choice are read once more by another public language model, t9_second.onnx beside t9_rerank.onnx (the same
 // characters, t9_rerank.vocab, and the same network, so T9RerankModel reads it), which learnt from other text than t9_rerank

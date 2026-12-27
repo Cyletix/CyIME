@@ -950,6 +950,8 @@ unsigned T9KeysQueued() {
   return keys_waiting.load(std::memory_order_relaxed) + commits_waiting.load(std::memory_order_relaxed);
 }
 
+unsigned T9LettersQueued() { return keys_waiting.load(std::memory_order_relaxed); }
+
 bool T9ScoreContinuations(const std::string& left_context, const std::vector<std::string>& texts, unsigned keys,
                           double limit_ms, std::vector<double>* scores) {
   if (texts.empty() || !scores) return false;

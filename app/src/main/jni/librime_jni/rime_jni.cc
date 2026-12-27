@@ -1938,6 +1938,9 @@ public:
         if (!rime || !session_id_) return false;
         auto session = rime::Service::instance().GetSession(session_id_);
         if (!session) return false;
+        // A key that comes meanwhile makes this list one of the past: nothing more is read for it (and the pause that gave way
+        // to it has to find the list as it was, RimeEngine.refinementGaveWay).
+        const unsigned queued = rime::T9LettersQueued();
         // The word first: making the menu again for it would drop the readings the look-up of slips adds, while the
         // look-up keeps the word chosen here in front.
         const bool chosen = cyime::RefineWordChoice(session->context());
@@ -1946,16 +1949,17 @@ public:
                               session->schema()->config()->GetString("cyime_edit_schema", &schema)) &&
                              cyime::RefineOmission(session->context());
         const bool pronoun = cyime::RefinePronoun(session->context());
-        return cyime::RefineHomophone(session->context()) || pronoun || refined || chosen;
+        return (rime::T9LettersQueued() == queued && cyime::RefineHomophone(session->context())) || pronoun || refined || chosen;
     }
 
     bool refineWords() {
         if (!rime || !session_id_) return false;
         auto session = rime::Service::instance().GetSession(session_id_);
         if (!session) return false;
+        const unsigned queued = rime::T9LettersQueued();
         const bool chosen = cyime::RefineWordChoice(session->context());
         const bool pronoun = cyime::RefinePronoun(session->context());
-        return cyime::RefineHomophone(session->context()) || pronoun || chosen;
+        return (rime::T9LettersQueued() == queued && cyime::RefineHomophone(session->context())) || pronoun || chosen;
     }
 
     bool refineT9Sentences() {
