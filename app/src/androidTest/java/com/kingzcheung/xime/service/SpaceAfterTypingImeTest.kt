@@ -594,19 +594,21 @@ class SpaceAfterTypingImeTest {
     @Test fun zhuyinSentencesFollowTheTones(): Unit = withKeyboard {
         switchTo("cyime_zhuyin")
         val failures = ArrayList<String>()
-        fun enter(keys: String, delay: Long): Pair<String, String> {
+        fun enter(keys: String, delay: Long, gap: Long = 70, hold: Long = 0): Pair<String, String> {
             rule.runOnUiThread { editor.setText("") }
             drain()
             keys.forEach { key ->
                 rule.runOnUiThread { press(service, "cyime_zhuyin", if (key == ' ') "space" else key.toString()) }
-                SystemClock.sleep(70)
+                SystemClock.sleep(gap)
             }
             SystemClock.sleep(delay)
             var shown = ""
             rule.runOnUiThread {
                 shown = service.candidateState.value.candidates.firstOrNull().orEmpty()
-                press(service, "cyime_zhuyin", "enter")
+                service.keyboardCallbacks!!.onKeyPressDown?.invoke("enter")
+                if (hold == 0L) press(service, "cyime_zhuyin", "enter")
             }
+            if (hold > 0) { SystemClock.sleep(hold); rule.runOnUiThread { press(service, "cyime_zhuyin", "enter") } }
             drain(); SystemClock.sleep(300); drain()
             var text = ""
             rule.runOnUiThread { text = editor.text.toString() }
@@ -623,6 +625,10 @@ class SpaceAfterTypingImeTest {
             Log.i(TAG, "zhuyin $keys shown=$shown slow=$slow fast=$fast scoring=${service.rimeEngine.t9ScoringStatus()}")
             if (slow !in wanted || shown != slow) failures.add("$keys 看见「$shown」，上屏「$slow」")
             if (fast != slow) failures.add("$keys 马上按回车上屏「$fast」，停够了是「$slow」")
+            // 一般速度：停顿整理还没到就按下，抬手时候选已经在栏上满 0.25 秒。按住的那一会儿不算在看（2026-12-27）。
+            val (_, usual) = enter(keys, 60, gap = 200, hold = 130)
+            Log.i(TAG, "zhuyin $keys usual=$usual slow=$slow")
+            if (usual != slow) failures.add("$keys 一般速度按回车上屏「$usual」，停够了是「$slow」")
         }
         Log.i(TAG, "RESULT zhuyin failed=${failures.size}")
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
@@ -726,7 +732,9 @@ class SpaceAfterTypingImeTest {
         switchTo("rime_ice")
         assertTrue("默认应该关着中英混输", !service.rimeEngine.getOption("cyime_mixed_input"))
         val wanted = listOf("gaosuLisa" to "告诉Lisa", "zaiWindowsshang" to "在Windows上", "womenyongWifiba" to "我们用WiFi吧",
-            "woxihuanRihanna" to "我喜欢Rihanna", "womenqukanMV" to "我们去看MV", "wodeUpan" to "我的U盘", "quKge" to "去K歌")
+            "woxihuanRihanna" to "我喜欢Rihanna", "womenqukanMV" to "我们去看MV", "wodeUpan" to "我的U盘", "quKge" to "去K歌",
+            // 小写打的常用英文（关着混输时留着的那些），和读得成拼音的中文。
+            "okmeiwenti" to "ok没问题", "womenyongwifiba" to "我们用WiFi吧", "danshiwomen" to "但是我们")
         val failures = ArrayList<String>()
         for (delay in listOf(0L, 1200L)) for ((letters, sentence) in wanted) {
             val typed = type("rime_ice", letters, 90, delay)
@@ -792,5 +800,85 @@ class SpaceAfterTypingImeTest {
         const val TAG = "SpaceAfterTyping"
         /** 离 [ShownFrame.SEEN_MS] 多近就说不清：键盘和测试在两个线程上看候选什么时候换，差几毫秒。 */
         const val BORDER_MS = 10L
+    }
+
+    /**
+     * 停一下的整理换掉候选时，人已经用「下一项」（九键）、方向键（实体键盘）移到别的词，或者看清了正要按数字键（2026-12-27）：
+     * 高亮跟着那个词走、数字选的是看清的那一版。以前高亮跳回首选，按空格上屏的是人没选的那句；数字选中换上来的那个。
+     */
+    @Test fun whatWasPickedStaysPickedWhenThePauseSwapsTheList(): Unit = withKeyboard {
+        val failures = ArrayList<String>()
+        var moved = 0; var digits = 0
+        fun hardware(code: Int) = rule.runOnUiThread {
+            val now = SystemClock.uptimeMillis()
+            service.keyRouter.handleHardwareCandidateKey(code, android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, code, 0))
+        }
+        fun clear() { service.rimeEngine.clearQueuedComposition(); rule.runOnUiThread { service.updateUI(); editor.setText("") }; drain() }
+        for ((schema, inputs) in sentences) {
+            switchTo(schema)
+            for (letters in inputs) {
+                type(schema, letters, 70, 1500)
+                val keys = letters.map { letter ->
+                    if (schema == "pinyin_14jian") groups.firstOrNull { letter in it } ?: letter.toString() else letter.toString() }
+                // 一、移开首选，再等整理换上。
+                rule.runOnUiThread { editor.setText("") }; drain()
+                keys.forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(150) }
+                drain()
+                val before = service.candidateState.value
+                if (schema == "t9_pinyin") rule.runOnUiThread { service.keyRouter.highlightNextCandidate(service.candidateState.value) }
+                else hardware(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+                fun held(): String? {
+                    var word: String? = null
+                    rule.runOnUiThread {
+                        val state = service.candidateState.value
+                        val index = if (schema == "t9_pinyin") state.highlightedCandidateIndex
+                            else service.keyRouter.hardwareCandidateSelection(state, english = false)?.let { it + service.keyRouter.hardwareWindowStart(state) }
+                        word = index?.let(state.candidates::getOrNull)
+                    }
+                    return word
+                }
+                if (schema != "t9_pinyin") drain()
+                val chosen = held()
+                SystemClock.sleep(2000); drain()
+                val after = service.candidateState.value
+                val swapped = after.engineRevision != before.engineRevision && after.candidates.firstOrNull() != before.candidates.firstOrNull()
+                if (swapped) moved++
+                Log.i(TAG, "$schema $letters picked=$chosen held=${held()} swapped=$swapped before=${before.candidates.take(3)} after=${after.candidates.take(4)}")
+                if (chosen != null && chosen in after.candidates && held() != chosen)
+                    failures.add("$schema $letters 移到「$chosen」，整理以后高亮在「${held()}」")
+                clear()
+
+                // 二、看清了首选，整理刚换上就按 1：选的是看清的那个。只试 26 键：九键的数字是编码；14 键接上外接键盘会换成
+                // 26 键方案，它自己的编码是大写代表字母，按数字照「整串大写原样上屏」走（52039667233）。
+                if (schema != "rime_ice") continue
+                keys.forEach { key -> rule.runOnUiThread { press(service, schema, key) }; SystemClock.sleep(300) }
+                val limit = SystemClock.uptimeMillis() + 3000
+                var revision = -1L; var first = ""; var since = 0L
+                while (SystemClock.uptimeMillis() < limit) {
+                    val state = service.candidateState.value
+                    val now = SystemClock.uptimeMillis()
+                    if (state.engineRevision != revision) {
+                        if (revision >= 0 && state.inputText.length == letters.length && now - since >= ShownFrame.SEEN_MS + BORDER_MS &&
+                            state.candidates.firstOrNull() != first) {
+                            hardware(android.view.KeyEvent.KEYCODE_1)
+                            drain(); SystemClock.sleep(200); drain()
+                            var text = ""
+                            rule.runOnUiThread { text = editor.text.toString() }
+                            digits++
+                            Log.i(TAG, "$schema $letters digit: seen=$first now=${state.candidates.firstOrNull()} text=$text")
+                            if (text != first && text != "") failures.add("$schema $letters 看清「$first」按 1，上屏「$text」")
+                            break
+                        }
+                        revision = state.engineRevision; first = state.candidates.firstOrNull().orEmpty(); since = now
+                    }
+                    SystemClock.sleep(2)
+                }
+                clear()
+            }
+        }
+        Log.i(TAG, "RESULT picked moved=$moved digits=$digits failed=${failures.size}")
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+        // 带整句模型时总有几句整理前后首选不同，一句都没碰上说明没考到。
+        assertTrue("没碰上换候选的", moved > 0 || "sentence=ready" !in service.rimeEngine.t9ScoringStatus().toString())
     }
 }

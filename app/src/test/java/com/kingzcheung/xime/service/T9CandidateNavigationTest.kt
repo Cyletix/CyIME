@@ -205,4 +205,48 @@ class T9CandidateNavigationTest {
         assertEquals("mi'gao", moved.shownPreedit(profile, apostropheSeparator = true))
         assertEquals("migao", rawCompositionCommitText("64426", moved.shownPreedit(profile, apostropheSeparator = true), true))
     }
+
+    /** 按「下一项」移到第二个以后，停一下的整理才换上：高亮跟着那个词，不跳回首选；那个词没了从首选开始。 */
+    @Test fun theHighlightFollowsItsWordWhenThePauseSwapsTheList() {
+        val second = composing.advanceT9Candidate(profile)
+        val refined = composing.copy(engineRevision = 8, candidateFocus = null,
+            candidates = listOf("不是意氧吗", "促使一样吗", "不是一样吗"),
+            candidateComments = listOf("bu shi yi yang ma", "cu shi yi yang ma", "bu shi yi yang ma"))
+        val followed = refined.keepingFocusOf(second)
+        assertEquals("不是一样吗", followed.candidates[followed.spaceCandidateIndex(profile)])
+        // 没移开过首选的照旧上屏整理后的首选。
+        assertEquals(0, refined.keepingFocusOf(composing).spaceCandidateIndex(profile))
+        // 词不在了、又按了键：从首选开始。
+        assertEquals(0, refined.copy(candidates = listOf("不是意氧吗", "促使一样吗", "不是一样嘛"))
+            .keepingFocusOf(second).spaceCandidateIndex(profile))
+        assertEquals(0, refined.copy(inputText = "287449264622").keepingFocusOf(second).spaceCandidateIndex(profile))
+    }
+
+    /** 移到第二个、整理又正好把它提到首位，马上按空格：看着的是它，不是原来的首选（独立审查查出）。 */
+    @Test fun aSpaceRightAfterThePickedWordCameFirstStillCommitsIt() {
+        val second = composing.advanceT9Candidate(profile)
+        val refined = composing.copy(engineRevision = 8, candidates = listOf("不是一样吗", "促使一样吗", "不是一样嘛"),
+            candidateComments = listOf("bu shi yi yang ma", "cu shi yi yang ma", "bu shi yi yang ma"))
+        val frame = ShownFrame()
+        frame.onShown(7, 1_000L, composing)
+        frame.onFocus(second)
+        frame.onShown(8, 1_400L, refined)
+        val seen = frame.seenBeforeReplaced(1_500L)!!
+        assertEquals(0, seen.rowIn(refined, seen.spaceCandidateIndex(profile)))
+        // 没移开过高亮的，看着的是原来的首选。
+        val still = ShownFrame()
+        still.onShown(7, 1_000L, composing)
+        still.onShown(8, 1_400L, refined)
+        assertEquals(1, still.seenBeforeReplaced(1_500L)!!.let { it.rowIn(refined, it.spaceCandidateIndex(profile)) })
+    }
+
+    /** 高亮在通讯录、插件加进来的词上：名字还在就跟着。 */
+    @Test fun theHighlightFollowsAnAddedName() {
+        val names = composing.copy(candidates = listOf("促使一样吗", "褚诗怡", "不是一样吗"),
+            candidateActions = listOf(CandidateAction.engine(0), CandidateAction.contact("褚诗怡"), CandidateAction.engine(1)))
+            .advanceT9Candidate(profile)
+        val refined = names.copy(engineRevision = 8, candidateFocus = null, candidates = listOf("不是一样吗", "促使一样吗", "褚诗怡"),
+            candidateActions = listOf(CandidateAction.engine(0), CandidateAction.engine(1), CandidateAction.contact("褚诗怡")))
+        assertEquals(2, refined.keepingFocusOf(names).highlightedCandidateIndex)
+    }
 }

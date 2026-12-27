@@ -174,6 +174,9 @@ val prepareChineseDictionaries by tasks.registering {
     // 常被读错、口语异读的词照那个读音也打得出（着急 zhuo ji、这个 zhei ge），tools/dictionaries/misread/ 生成，见文件头。
     val misread = file("data/cyime_misread.tsv")
     inputs.file(misread)
+    // 上面那些读音里台湾就这么读的，注音整句不扣分。tools/zhuyin/build_readings.py 生成。
+    val zhuyinReadings = file("data/cyime_zhuyin_readings.tsv")
+    inputs.file(zhuyinReadings)
     // 儿化的 儿 只打一个 r（这儿 zher、一会儿 yihuir），tools/dictionaries/erhua/ 生成。
     val erhua = file("data/cyime_erhua.tsv")
     inputs.file(erhua)
@@ -1889,6 +1892,11 @@ val prepareChineseDictionaries by tasks.registering {
         }.sorted()
         check(readings.any { it.startsWith("的\tdi\t") }) { "Minority reading 的 di not found" }
         File(root, "cyime_readings.txt").writeText(readings.joinToString("\n", postfix = "\n"))
+        // 注音那份：台湾就这么读的（暫停 ㄓㄢˋ ㄊㄧㄥˊ、包括 ㄅㄠ ㄍㄨㄚ）不算误读，也不算少见读音。
+        val taiwan = zhuyinReadings.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.toSet()
+        check(taiwan.size > 100 && taiwan.all { it.matches(Regex("[^\t]+\t[a-z]+( [a-z]+)+")) }) { "Bad row in data/cyime_zhuyin_readings.tsv" }
+        File(root, "cyime_readings_tw.txt").writeText(
+            readings.filterNot { it.split('\t', limit = 3).take(2).joinToString("\t") in taiwan }.joinToString("\n", postfix = "\n"))
     }
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(prepareChineseDictionaries) }

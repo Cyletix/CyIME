@@ -292,10 +292,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         val now = android.os.SystemClock.uptimeMillis()
         spaceDownAt = now
         lastSpaceAt = now
-        val state = service.candidateState.value
-        val index = state.spaceCandidateIndex(service.uiState.value.inputProfile)
-        seenAtSpaceDown = if (state.isComposing && state.candidates.isNotEmpty() &&
-            (index != 0 || shownFrame.wasSeen(state.engineRevision, now))) SpacePick(state, index) else seenBefore(now)
+        seenAtSpaceDown = seenAt(now)
         val waiting = unrefined ?: return
         // 注音跟在音节后面的空格是第一声，不上屏：先整理了，抬手时那一声反而要等。
         if (service.uiState.value.inputProfile.scheme == InputScheme.ZHUYIN && ZhuyinKeys.takesTone(waiting.state.inputText)) return
@@ -303,6 +300,51 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         if (waiting.t9 || seenAtSpaceDown != null || !withinBudget(waiting, now, forSpace = true)) return
         omissionJob?.cancel()
         launchOmission(waiting, 0L, forSpace = true)
+    }
+
+    /** 这一刻按下的键，人看清的是哪个候选；没看清是 null。只在主线程调用。 */
+    private fun seenAt(now: Long): SpacePick? {
+        val state = service.candidateState.value
+        val index = state.spaceCandidateIndex(service.uiState.value.inputProfile)
+        return if (state.isComposing && state.candidates.isNotEmpty() &&
+            (index != 0 || shownFrame.wasSeen(state.engineRevision, now))) SpacePick(state, index) else seenBefore(now)
+    }
+
+    /** 注音的回车也上屏首选（[ZhuyinKeys.enterSelectsCandidate]）：和空格一样记按下的时刻，按住的那一会儿不算在看候选。 */
+    private var enterPress: SpacePress? = null
+
+    internal fun onEnterDown() {
+        val now = android.os.SystemClock.uptimeMillis()
+        enterPress = if (service.uiState.value.inputProfile.scheme == InputScheme.ZHUYIN) SpacePress(now, seenAt(now)) else null
+    }
+
+    internal fun onEnterReleased() {
+        service.mainHandler.post { enterPress = null }
+    }
+
+    /** 这次回车是什么时候按下的，见 [takeSpacePress]。只在主线程调用。 */
+    internal fun takeEnterPress(now: Long = android.os.SystemClock.uptimeMillis()): SpacePress {
+        val press = enterPress?.takeIf { now - it.at in 0..SPACE_HOLD_MS } ?: SpacePress(now)
+        enterPress = null
+        return press
+    }
+
+    /** 实体键盘在 [pressedAt] 按下数字键时，看着的是刚被整理换掉的哪一版；看着的就是现在这版（或谁也没看清）是 null。 */
+    internal fun seenBeforeRefined(pressedAt: Long): CandidateState? = shownFrame.seenBeforeReplaced(pressedAt)
+        ?.takeIf { it.isComposing && service.rimeEngine.refinedRevision(it.engineRevision) != null &&
+            it.sameKeysAs(service.candidateState.value) }
+
+    /** 停一下的整理把 [before] 换成了现在这一版：用「下一项」、Tab、方向键移开首选的，高亮跟着那个词走。返回九键的高亮跟了没有。 */
+    private fun followFocus(before: CandidateState): Boolean {
+        val state = service.candidateState.value
+        if (before.engineRevision == state.engineRevision || !before.sameKeysAs(state) ||
+            service.rimeEngine.refinedRevision(before.engineRevision) == null) return false
+        // 刚换上就按空格的，看着的是移过去的那个，不是首选。
+        shownFrame.onFocus(before)
+        val kept = state.keepingFocusOf(before)
+        if (kept !== state) service.candidateState.value = kept
+        service.keyRouter.onCandidatesRefined(before, kept)
+        return kept !== state
     }
 
     /** 空格松开或滑走以后，按下时记的就作废（同一次松手里的点击先用掉它）。 */
@@ -528,6 +570,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         viaT9Controller: Boolean = false,
     ) {
         if (suppressFieldComposition()) return
+        val before = service.candidateState.value
         val inputText = composition.input
         val codeInInputBox = TerminalEditor.inputTextLocation(service) == SettingsPreferences.INPUT_TEXT_INPUT_BOX
         // 日语罗马音显示归一化：末尾未拼完的字母按按下的键显示（与 updateUIWithResult 同一出口规则）
@@ -678,6 +721,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         if (isAsciiMode != service.uiState.value.isAsciiMode) {
             FileLogger.i(XimeInputMethodService.TAG, "applyComposition: ascii ${service.uiState.value.isAsciiMode}->$isAsciiMode")
         }
+        val followed = followFocus(before)
         scheduleWordsFixes(inputText, isAsciiMode, hasPrevPage)
         // 展开态时刷新跨页全量候选并重置页码（编码已变化）
         scheduleOmission(isAsciiMode, viaT9Controller)
@@ -693,7 +737,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         if (codeInInputBox && !service.uiState.value.toolPanelInputFocused) {
             val ic = service.currentInputConnection
             if (isComposing && displayText.isNotEmpty()) {
-                showInputBoxComposition(ic, displayText)
+                // 高亮跟着的词读音不同时，框里写的是它的拼音（同「下一项」）。
+                if (followed) refreshInputBoxComposition() else showInputBoxComposition(ic, displayText)
             } else {
                 service.endComposingInputBox()
             }
@@ -760,6 +805,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
         updateInputBoxComposition: Boolean = true,
     ) {
         if (suppressFieldComposition()) return
+        val before = service.candidateState.value
         val isAsciiMode = result.isAsciiMode
         val candidatesWithComments = result.candidates
         // 日语罗马音显示归一化：末尾未拼完的字母按按下的键显示（引擎回显会给 っ / ん），
@@ -843,6 +889,7 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             } else bar.actions
         )
         service.uiState.value = service.uiState.value.copy(isAsciiMode = isAsciiMode)
+        val followed = followFocus(before)
         scheduleWordsFixes(result.inputText, isAsciiMode, result.hasPrevPage)
         // 展开态时刷新跨页全量候选并重置页码（编码已变化）
         scheduleOmission(isAsciiMode)
@@ -863,7 +910,8 @@ internal class ImeSessionController(private val service: XimeInputMethodService)
             TerminalEditor.inputTextLocation(service) == SettingsPreferences.INPUT_TEXT_INPUT_BOX) {
             val ic = service.currentInputConnection
             if (isComposing && displayText.isNotEmpty()) {
-                showInputBoxComposition(ic, displayText)
+                // 高亮跟着的词读音不同时，框里写的是它的拼音（同「下一项」）。
+                if (followed) refreshInputBoxComposition() else showInputBoxComposition(ic, displayText)
             } else {
                 service.endComposingInputBox()
             }

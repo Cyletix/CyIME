@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import android.net.Uri
 import com.kingzcheung.xime.BuildConfig
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.OutputStream
 import java.util.zip.ZipEntry
@@ -506,7 +507,43 @@ object BackupManager {
      * 现在写进去之前的文件和设置留一份（[BackupRestoreTransaction.Receipt]），加载或部署失败就整份退回去再部署一次，
      * 报「恢复失败，已退回恢复前的设置」。全部成功才算恢复完成。
      */
-    suspend fun importBackup(context: Context, bytes: ByteArray): Result<Unit> {
+    suspend fun importBackup(context: Context, bytes: ByteArray): Result<Unit> =
+        // 做到一半离开页面也做完：以前页面一关，重新部署那步被取消，刚写进去的又悄悄整份退回，用户以为恢复好了。
+        // 也不在主线程做：从云端恢复以前整段都在主线程，部署要好几秒，界面卡死，系统可能就在半路把进程关掉。
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+            // 离开页面后还在做，回来又点一次：排队，不交叉着写。
+            importMutex.withLock { importWhole(context, bytes) }
+        }
+
+    private val importMutex = kotlinx.coroutines.sync.Mutex()
+
+    private const val RESTORE_STATE = "restore_state"
+    private const val INTERRUPTED = "restore_interrupted_notice"
+
+    /**
+     * 主进程启动、读设置和开引擎以前叫一次：上次恢复做到一半进程被杀的，退回恢复前
+     * （[BackupRestoreTransaction.recoverInterrupted]），再让引擎完整核对一遍，不走冷启快路。
+     */
+    fun recoverInterruptedRestore(context: Context) {
+        val result = BackupRestoreTransaction.recoverInterrupted(context.filesDir, preferenceStore(context)) { settled ->
+            com.kingzcheung.xime.rime.RimeConfigHelper.forgetDeployment(context)
+            context.getSharedPreferences(RESTORE_STATE, Context.MODE_PRIVATE).edit().putString(INTERRUPTED, settled.name).commit()
+        }
+        if (result != BackupRestoreTransaction.Interrupted.NONE)
+            com.kingzcheung.xime.util.FileLogger.w(TAG, "上次恢复备份没做完就被中断：$result")
+    }
+
+    /** 「备份与恢复」页打开时说一次上次恢复被打断的结果；没有就是 null。 */
+    fun takeInterruptedNotice(context: Context): String? {
+        val state = context.getSharedPreferences(RESTORE_STATE, Context.MODE_PRIVATE)
+        val result = state.getString(INTERRUPTED, null) ?: return null
+        state.edit().remove(INTERRUPTED).apply()
+        return if (result == BackupRestoreTransaction.Interrupted.UNDONE.name)
+            "上次恢复没做完就被系统中断，已退回恢复前的设置和词库。需要的话请再恢复一次"
+        else "上次恢复没做完就被系统中断，退回恢复前的设置也没成功。请再恢复一次"
+    }
+
+    private suspend fun importWhole(context: Context, bytes: ByteArray): Result<Unit> {
         val receipt = restoreArchiveKeepingUndo(context, bytes).getOrElse { return Result.failure(it) }
         val reloadFailure = runCatching { reloadAfterRestore(context) }.exceptionOrNull()
         val deployed = reloadFailure == null &&
@@ -518,7 +555,15 @@ object BackupManager {
         }
         val why = reloadFailure?.let { "布局或按键配置加载失败：${it.message ?: it.javaClass.simpleName}" } ?: "输入方案重新部署失败"
         Log.w(TAG, "restore rolled back: $why", reloadFailure)
-        val undone = com.kingzcheung.xime.rime.RimeEngine.getInstance().restoreUserData { receipt.rollback() }
+        fun undo() = com.kingzcheung.xime.rime.RimeEngine.getInstance().restoreUserData {
+            // 清单还在时就写好：退完、重新部署完之前被杀，下次启动也会重编。
+            receipt.rollback { com.kingzcheung.xime.rime.RimeConfigHelper.forgetDeployment(context) }
+        }
+        var undone = undo()
+        // 正在打字或词库还在准备时引擎不让动，等一等再退。
+        var tries = 0
+        while (receipt.pending && tries++ < 10) { kotlinx.coroutines.delay(500); undone = undo() }
+        receipt.abandon()
         val rollbackReloadOk = runCatching { reloadAfterRestore(context) }
             .onFailure { Log.w(TAG, "reload after rollback failed", it) }
             .isSuccess

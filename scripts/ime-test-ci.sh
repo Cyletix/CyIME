@@ -29,7 +29,7 @@ one() {
   $adb shell am instrument -w -r -e realIme true -e class "$2" "${@:3}" "$runner" | tr -d '\r' > "$out/instrument-$1.txt"
   grep -v "^INSTRUMENTATION_STATUS: \(class\|current\|id\|numtests\|test\)=" "$out/instrument-$1.txt" | tail -60
   $adb logcat -d > "$out/logcat-$1.txt"
-  grep -E "$(echo "${2##*.}" | cut -d'#' -f1)|SpaceAfterTyping|candidate tap" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-400 | tail -400
+  grep -E "$(echo "${2##*.}" | cut -d'#' -f1)|SpaceAfterTyping|InputLatency" "$out/logcat-$1.txt" | grep -v "TestRunner: *at " | cut -c1-400 | tail -400
   grep -q "^OK (" "$out/instrument-$1.txt" || status=1
 }
 echo "== 不带整句模型"; run plain "$1"

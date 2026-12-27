@@ -124,6 +124,7 @@ class SettingsEffectGateTest {
     private companion object {
         /** 只在设置页自己用的键（理由）。 */
         val exempt = mapOf(
+            "restore_interrupted_notice" to "不是设置：上次恢复备份被中断、已退回的一次性提示，只给「备份与恢复」页看，看过就删",
             "backup_include_personal" to "备份页「包含词库和学习记录」：只在备份页、WebDAV 页点备份时用，备份就在设置页里做",
             "backup_include_clipboard_history" to "备份页「包含剪贴板历史」：同上",
             "launch_ad_easter_egg" to "关于页的开屏彩蛋：只在设置 App 自己打开时用",

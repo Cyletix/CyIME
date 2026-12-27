@@ -100,4 +100,19 @@ class ShownFrameTest {
         assertEquals("你好", CandidateState(candidates = listOf("你好"), preeditText = "ni'hao").wholeSentenceAt(0))
         assertNull(CandidateState().wholeSentenceAt(0))
     }
+
+    /** 注音的回显是注音符号，不是已经选好的字；夹着的英文词算一个音节。 */
+    @Test fun zhuyinAndEnglishSentencesAreWholeToo() {
+        val zhuyin = CandidateState(candidates = listOf("我的声明", "我的"), preeditText = "ㄨㄛˇ ㄉㄜ˙ ㄕㄥ ㄇㄧㄥˊ")
+        assertEquals("", zhuyin.chosenFront)
+        assertEquals("我的声明", zhuyin.wholeSentenceAt(0))
+        assertNull(zhuyin.wholeSentenceAt(1))
+        val picked = CandidateState(candidates = listOf("声明"), preeditText = "我的ㄕㄥ ㄇㄧㄥˊ")
+        assertEquals("我的", picked.chosenFront)
+        assertEquals("声明", picked.wholeSentenceAt(0))
+        // 后面还有没并进整句的键（粘在最后一个音节后面）：不是整句，照字上屏会丢掉它们。
+        assertNull(CandidateState(candidates = listOf("给他"), preeditText = "ㄍㄟˇ ㄊㄚㄈㄚˇㄌ").wholeSentenceAt(0))
+        assertEquals("告诉Lisa", CandidateState(candidates = listOf("告诉Lisa"), preeditText = "gao su Lisa").wholeSentenceAt(0))
+        assertNull(CandidateState(candidates = listOf("告诉Lisa"), preeditText = "gao su Lisa lai").wholeSentenceAt(0))
+    }
 }

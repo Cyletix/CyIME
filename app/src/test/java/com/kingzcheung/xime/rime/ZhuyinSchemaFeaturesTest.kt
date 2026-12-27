@@ -40,6 +40,23 @@ class ZhuyinSchemaFeaturesTest {
         assertTrue("数字键是拼写，不是九键", "\n  digits_spell: true\n" in schema)
     }
 
+    /** 大陆算误读、台湾就这么读的词（暫停 ㄓㄢˋ ㄊㄧㄥˊ、角色 ㄐㄧㄠˇ ㄙㄜˋ），注音整句里不扣分（12-27）；大陆的键盘照旧。 */
+    @Test fun taiwanReadingsAreNotHeldAgainstTheirWords() {
+        val schemas = File("src/main/assets/rime_chinese")
+        assertTrue("\n  reading_table: cyime_readings_tw\n" in File(schemas, "cyime_zhuyin.schema.yaml").readText())
+        assertTrue("\n  reading_table: cyime_readings\n" in File(schemas, "t9_pinyin.schema.yaml").readText())
+        fun rows(path: String) = File(path).readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+        val taiwan = rows("data/cyime_zhuyin_readings.tsv")
+        assertEquals(taiwan.size, taiwan.toSet().size)
+        assertTrue(taiwan.all { it.substringBefore('\t').codePointCount(0, it.indexOf('\t')) == it.substringAfter('\t').split(' ').size })
+        val misread = rows("data/cyime_misread.tsv").map { it.substringBeforeLast('\t') }.toSet()
+        for (row in listOf("暂停\tzhan ting", "包括\tbao gua", "角色\tjiao se", "说服\tshui fu", "不包括\tbu bao gua")) {
+            assertTrue(row, row in taiwan && row in misread)
+        }
+        // 台湾也不这么读的，照旧算误读。
+        for (row in listOf("深圳\tshen chuan", "着急\tzhuo ji")) assertTrue(row, row in misread && row !in taiwan)
+    }
+
     @Test fun zhuyinRunsTheChineseOutputFiltersBeforeTaiwanForms() {
         val zhuyin = filters("cyime_zhuyin")
         val k14 = filters("pinyin_14jian")

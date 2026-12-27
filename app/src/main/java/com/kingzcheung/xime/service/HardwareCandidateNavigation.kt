@@ -175,6 +175,10 @@ internal fun physicalCandidateDecision(
 internal class HardwareCandidateNavigation {
     private data class Focus(val source: HardwareCandidateSnapshot, val index: Int)
     @Volatile private var focus: Focus? = null
+        set(value) { field = value; followed = null }
+    /** 高亮的词在整理后那一版（[revision]）里排第几个，见 [refined]。 */
+    private data class Followed(val revision: Long, val index: Int)
+    @Volatile private var followed: Followed? = null
     private val ownedArrows = mutableSetOf<HardwareCandidateKey>()
 
     // Toolbar window over the engine page (HardwareCandidatePresentation.window). A page turned
@@ -219,6 +223,31 @@ internal class HardwareCandidateNavigation {
     }
 
     fun clear() { focus = null }
+
+    /**
+     * 停一下的整理把 [before] 换成了 [after]：用 Tab、方向键移开首选的，高亮跟着原来那个词，不跳回首选。
+     * 那个词不在了就照旧从首选开始。翻到了后面一组的，留在那一组。
+     */
+    fun refined(before: CandidateState, after: CandidateState) {
+        val held = focus
+        val index = if (held != null && held.source.state.engineRevision == before.engineRevision && !held.source.expanded &&
+            !held.source.presentation.association && !held.source.english) held.source.windowStart + held.index
+            else followed?.takeIf { it.revision == before.engineRevision }?.index
+        val moved = index?.takeIf { it > 0 || held == null }?.let { before.aimedIndexIn(after, it) }
+        val group = window?.takeIf { it.revision == before.engineRevision && it.candidates == before.candidates }
+        var start = group?.start?.takeIf { it < after.candidates.size } ?: 0
+        val history = if (start > 0) group?.previousStarts.orEmpty() else emptyList()
+        // 那个词换到了别的组：翻到它在的那一组，不然看不见高亮在哪。
+        if (moved != null && moved !in start until start + estimate()) start = if (moved < estimate()) 0 else moved
+        if (start > 0) window = Window(after.engineRevision, after.candidates, start, history.filter { it < start })
+        if (moved == null) return
+        focus = null
+        followed = Followed(after.engineRevision, moved)
+    }
+
+    /** 数字键按下时看着的是 [state] 那一版：那时候栏上从第几个开始编号。只看，不改翻到哪里。 */
+    fun shownStart(state: CandidateState): Int =
+        window?.takeIf { it.revision == state.engineRevision && it.candidates == state.candidates }?.start ?: 0
 
     fun windowStart(state: CandidateState): Int {
         window?.let { if (it.revision == state.engineRevision && it.candidates == state.candidates) return it.start }
@@ -283,6 +312,9 @@ internal class HardwareCandidateNavigation {
 
     fun selectedIndex(snapshot: HardwareCandidateSnapshot): Int? = focus
         ?.takeIf { it.source.sameSource(snapshot) && it.index in snapshot.words.indices }?.index
+        ?: followed?.takeIf { it.revision == snapshot.state.engineRevision && !snapshot.expanded &&
+            !snapshot.presentation.association && !snapshot.english }
+            ?.let { it.index - snapshot.windowStart }?.takeIf { it in snapshot.words.indices }
 
     /** 左方向键跨窗口回退到上一组时，高亮落在上一组的最后一个候选，与右方向键逐个前进互为逆操作。 */
     fun highlightTail(snapshot: HardwareCandidateSnapshot) {
