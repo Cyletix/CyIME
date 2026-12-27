@@ -39,6 +39,8 @@
 
 - **用户能感觉到的**（只有自己写过 `xime.custom.yaml` 长按候选的人）：中文里长按选小写 z，配置写了 `{ label: "z", action: commit, value: "z" }` 的直接上屏 z，以前接进了拼音；`{ label: "大写", action: commit, value: "A" }` 上屏 A，以前上屏的是「大写」两个字（自带的 `xime.yaml` 注释里就是这个例子）
 - **原因**：长按选中以后只看气泡上写的字，不看配置里的 action 写没写、value 是什么；小写字母一律当成点按那个键
+- **顺带修的**（自己找的，没人报过）：① 长按候选里 action 写错字或写成 null，以前一选它键盘就崩，现在这一下不起作用；② 不带引号的 `action: null` 以前被跳过、当成上屏，现在照字面不动作
+- **测试以前没测到真东西**：`KeyboardGestureConfigTest` 自己抄了一份解析代码，三四十条测的都是那份抄的，和 App 里的已经对不上（没写 display 时一个是「都显示」、一个是「只在键上」）。现在直接调 App 的 `parseKeyGestureConfig`
 - **不变的**：自带键盘和简写 `["q", "Q"]`，选小写照旧接着拼（h + 长按选 g 要接到拼音里）；没写 action 的也照旧；外语键盘长按的重音字母照旧接进词里
 - 改了 `KeysConfigHelper.kt`（`GestureDef.literal`：写明了 `action: commit`）和 `KeyboardLayout.kt`（`commitLongPressGesture`、`longPressValue`，竖屏、横屏、逗号键、地球键旁边都走它）；`xime.yaml` 加一行注释说明两种写法的区别
 - 证据：单元测试新加三条；完整单元测试见沟通板回执。**未真机**，报告人的配置文件在这里下不下来，按他贴的那段写的测试

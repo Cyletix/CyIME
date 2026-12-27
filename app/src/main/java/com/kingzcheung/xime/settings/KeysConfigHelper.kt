@@ -161,7 +161,7 @@ data class KeyboardColorsConfig(
     }
 }
 
-private fun parseKeyGestureConfig(map: com.charleskorn.kaml.YamlMap): KeyGestureConfig {
+internal fun parseKeyGestureConfig(map: com.charleskorn.kaml.YamlMap): KeyGestureConfig {
     var tap: GestureDef? = null
     var swipeUp: GestureDef? = null
     var swipeDown: GestureDef? = null
@@ -234,7 +234,8 @@ private fun parseGestureNode(node: com.charleskorn.kaml.YamlNode): GestureDef {
                     }
                 }
                 "action" -> {
-                    val vStr = (v as? YamlScalar)?.content ?: continue
+                    // 不带引号的 null 在 YAML 里不是文字，以前被跳过、当成没写 action（也就是上屏）。
+                    val vStr = if (v is com.charleskorn.kaml.YamlNull) "null" else (v as? YamlScalar)?.content ?: continue
                     if (vStr == "null") {
                         action = null
                     } else {
