@@ -99,9 +99,10 @@ class CandidateSwapUnderFingerTest {
         }
         val strip = rule.onNodeWithTag("candidate-fixed-strip", useUnmergedTree = true)
         val row = rule.onNodeWithTag("candidate-scroll-row", useUnmergedTree = true)
+        val atStart = before.indices.filter { i ->
+            rule.onAllNodesWithTag("bar-candidate:$i", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
         row.performTouchInput { swipeLeft(startX = right - 10f, endX = left + 10f, durationMillis = 400) }
-        rule.waitForIdle()
-        android.os.SystemClock.sleep(300)
         rule.waitForIdle()
         val box = strip.fetchSemanticsNode().boundsInRoot
         // 滑开以后画面里、离开头最远的一个整个露出来的词。
@@ -109,7 +110,7 @@ class CandidateSwapUnderFingerTest {
             rule.onAllNodesWithTag("bar-candidate:$i", useUnmergedTree = true).fetchSemanticsNodes().singleOrNull()
                 ?.boundsInRoot?.let { it.left >= box.left && it.right <= box.right } == true
         }
-        org.junit.Assert.assertTrue("滑开了（画面里最后一个是第 $index 个）", index >= 6)
+        org.junit.Assert.assertTrue("滑开了：第 $index 个在开头时没画出来（开头画着 $atStart）", index !in atStart)
         rule.onAllNodesWithTag("bar-candidate:0", useUnmergedTree = true).assertCountEquals(0)
         val item = rule.onNodeWithTag("bar-candidate:$index", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val at = Offset(item.center.x - box.left, box.height / 2f)
