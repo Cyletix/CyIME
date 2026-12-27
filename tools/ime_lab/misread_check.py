@@ -73,6 +73,11 @@ def main() -> int:
                     if shown[1] not in wrong[code]:
                         bad += 1
                         print(f"{name} {code} 首选是照误读读的「{word}」，第二应是「{'、'.join(wrong[code])}」：{first}")
+                    # 九键整句最多两句（作者 11-29 定的），加上打字时的原首选一共三句：读对的那句顶替第二句，不另占一条（2026-12-27 复查）。
+                    whole = sum(len(one) == len(word) for one in shown)
+                    if name == "九键" and whole > 3:
+                        bad += 1
+                        print(f"{name} {code} 整句列了 {whole} 条，最多 3 条：{first}")
                     continue
                 if most == "picked":
                     if shown[0] != word or shown[1] == unwanted[word]:

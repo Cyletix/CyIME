@@ -1261,7 +1261,7 @@ class PolicyTranslation : public Translation {
     if (!context.rest.empty()) OrderPieces(context.rest, context.rest_start);
     K14EnglishNotFirst();
     KeepSeen(context.seen);
-    PutReadRightNext(context);
+    PutReadRightNext(context, numeric);
     ListPieces(context);
     ListBeginnings(context);
     if (particles) particles->Promote(input, particle_start, head_, hidden, seen_, exact_lookup);
@@ -1299,7 +1299,10 @@ class PolicyTranslation : public Translation {
   }
   // A sentence with a word read as people misread it leads (它有三层暂停 for ...zhanting): the same one with that word read right
   // stands right behind it (T9Weighed::read_right), wherever the order by the word model alone had left it, or listed nowhere.
-  void PutReadRightNext(const PhraseContext& context) {
+  // Nine keys (`nine_keys`) list two sentences over all the keys at most (the author's rule of 11-29; more is IME-013): there
+  // the one read right takes the place of the other second one (它有三层小厅 behind 它有三层暂停), not a third place, unless
+  // that one is what led while typing (KeepSeen), which stays; then it is not put in (2026-12-27 review).
+  void PutReadRightNext(const PhraseContext& context, bool nine_keys) {
     if (!context.weighed || head_.empty() || head_.front()->end() != end_) return;
     const auto first = As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
     const auto weighed = first ? context.weighed() : nullptr;
@@ -1310,7 +1313,20 @@ class PolicyTranslation : public Translation {
     const auto old = std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return c->text() == text; });
     if (old != head_.end() && (*old)->end() == end_) {
       if (old > head_.begin() + 1) std::rotate(head_.begin() + 1, old, old + 1);
-    } else if (old == head_.end() && seen_.insert(text).second) {
+    } else if (old == head_.end() && !seen_.count(text)) {
+      if (nine_keys) {
+        size_t whole = 1;
+        while (whole < head_.size() && head_[whole]->end() == end_) ++whole;
+        if (whole >= 2) {
+          // The last of them that is not the one kept from typing goes.
+          size_t out = whole;
+          for (size_t i = whole - 1; i >= 1 && out == whole; --i)
+            if (!context.seen || head_[i]->text() != context.seen->text()) out = i;
+          if (out == whole) return;
+          head_.erase(head_.begin() + out);
+        }
+      }
+      seen_.insert(text);
       weighed->describe(found->second);
       head_.insert(head_.begin() + 1, found->second);
     }
