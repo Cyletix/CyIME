@@ -2200,8 +2200,8 @@ class CandidatePolicy : public Filter {
       context.chosen_start = comp.back().start;
       context.chosen_from = chosen_.listed;
     }
-    if (at_end) {
-      const bool keep = !numeric && !explicit_aux && !auto_aux && seen_.first && KeepsSeen() && RestStart(comp) != kNoRest &&
+    {
+      const bool keep = at_end && !numeric && !explicit_aux && !auto_aux && seen_.first && KeepsSeen() && RestStart(comp) != kNoRest &&
           seen_.first->start() == comp.back().start && seen_.left == TextAround(engine_->context()) &&
           !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
       // 中英混输 made it (cyime_mixed_order puts it in the menu, not this translation): the order filter keeps it.

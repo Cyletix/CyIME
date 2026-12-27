@@ -675,6 +675,7 @@ class MixedTranslator : public Translator {
     commit_ = context->commit_notifier().connect([this](Context*) {
       pieces_.clear();
       MenuFirsts().erase(engine_);
+      SeenMixed().erase(engine_);
     });
     // Cancelling a composition and moving the caret changes the reading of the same keys
     // without a commit; updating indirect/direct auxiliary code properties also changes piece readings.
@@ -691,6 +692,7 @@ class MixedTranslator : public Translator {
   ~MixedTranslator() override {
     Produced().erase(engine_);
     MenuFirsts().erase(engine_);
+    SeenMixed().erase(engine_);
     option_.disconnect();
     commit_.disconnect();
     left_context_.disconnect();
@@ -1797,6 +1799,10 @@ class MixedOrder : public Filter {
     const auto found = SeenMixed().find(engine_);
     if (found == SeenMixed().end() || !found->second || head.empty()) return head;
     const auto& seen = found->second;
+    // Only for the keys it read, all of them and up to the end (not with the caret moved back, nor a segment after).
+    const auto* context = engine_->context();
+    const auto& segment = context->composition().back();
+    if (seen->start() != segment.start || seen->end() != segment.end || seen->end() != context->input().size()) return head;
     if (std::any_of(head.begin(), head.end(), [&](const an<Candidate>& c) { return c->text() == seen->text(); })) return head;
     head.insert(head.begin() + std::min<size_t>(2, head.size()), seen);
     return head;
