@@ -2207,10 +2207,15 @@ class CandidatePolicy : public Filter {
       context.chosen_start = comp.back().start;
       context.chosen_from = chosen_.listed;
     }
-    if (at_end && !numeric && !explicit_aux && !auto_aux && seen_.first && KeepsSeen() && RestStart(comp) != kNoRest &&
-        seen_.first->start() == comp.back().start && seen_.left == TextAround(engine_->context()) &&
-        !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema()))
-      context.seen = seen_.first;
+    {
+      const bool keep = at_end && !numeric && !explicit_aux && !auto_aux && seen_.first && KeepsSeen() && RestStart(comp) != kNoRest &&
+          seen_.first->start() == comp.back().start && seen_.left == TextAround(engine_->context()) &&
+          !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema());
+      // 中英混输 made it (cyime_mixed_order puts it in the menu, not this translation): the order filter keeps it.
+      const bool mixed = keep && seen_.first->type() == "cyime_mixed";
+      if (keep && !mixed) context.seen = seen_.first;
+      cyime::SetSeenMixed(engine_, mixed && SeenMixedToo() ? seen_.first : nullptr);
+    }
     if (at_end && pieces_by_rest_ && !explicit_aux && !auto_aux && comp.back().start < input.size() &&
         !cyime::pinyin_selection::HasActiveSelection(*engine_->context(), engine_->schema())) {
       context.rest_start = comp.back().start;
@@ -2955,6 +2960,15 @@ class CandidatePolicy : public Filter {
     return true;
 #endif
   }
+  static bool SeenMixedToo() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_SEEN_MIXED=0 lets the sentence of 中英混输 vanish, as before 2026-12-27.
+    static const bool on = [] { const char* v = std::getenv("CYIME_SEEN_MIXED"); return !v || *v != '0'; }();
+    return on;
+#else
+    return true;
+#endif
+  }
   static bool KeepsSeen() {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_KEEP_SEEN=0 lets it vanish, as before 2026-12-24.
@@ -2977,10 +2991,11 @@ class CandidatePolicy : public Filter {
     const auto shown = menu->GetCandidateAt(0);
     // Not a reading of a slip added after an earlier pause.
     if (!shown || shown->type() == "cyime_omission" || shown->type() == "cyime_spelling_edit") return;
+    // A mixed sentence of 中英混输 (cyime_mixed, MixedOrder) is no phrase, but leads the same way.
     const auto first = Candidate::GetGenuineCandidate(shown);
     // Chinese with letters in it as well (我们的KPI还没完成, 词儿KPI澳门 for cirkpiam, 告诉LI萨): until 2026-12-27 only Chinese
     // alone was kept, and such a first one was gone after the pause, on no page (RandomTypingProbe, 26 keys).
-    if (!As<Phrase>(first) || first->end() != input.size() ||
+    if ((!As<Phrase>(first) && first->type() != "cyime_mixed") || first->end() != input.size() ||
         (SeenWithLetters() ? !AnyHanCharacter(first->text()) : HanCharacters(first->text()).empty())) return;
     seen_ = Seen{input, TextAround(context), first};
   }

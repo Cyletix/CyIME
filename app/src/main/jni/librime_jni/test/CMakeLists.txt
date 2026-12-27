@@ -39,7 +39,7 @@ foreach(name convert_bad_bytes_test emoji_limit_test fuzzy_rank_test homophone_s
 endforeach()
 # 这几个自己建目录放用户词库，目录必须还不存在。
 foreach(name candidate_learning_test given_name_test incognito_phrase_test learning_symmetry_test long_phrase_table_test portable_user_db_test
-    repeated_letter_test touch_point_test words_in_a_row_test)
+    repeated_letter_test touch_point_test user_lookup_test words_in_a_row_test)
   add_executable(${name} ${name}.cc)
   target_link_libraries(${name} PRIVATE rime)
   add_test(NAME ${name} COMMAND sh -c "rm -rf work-${name} && ./${name} work-${name}")
