@@ -1059,7 +1059,7 @@ index daec1b2..da1e3db 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..706f88c 100644
+index 85cac5c..2a7ebe5 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -1076,7 +1076,7 @@ index 85cac5c..706f88c 100644
  
  using namespace rime;
  using namespace corrector;
-@@ -243,45 +247,303 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +247,306 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -1251,6 +1251,8 @@ index 85cac5c..706f88c 100644
 +    }
 +  }
 +  if (border_only && touch_offset == string::npos) return;  // also when touch points were not read (pause only)
++  // Points that do not line up with these keys are none.
++  if (far_from_end && !stray_initials_ && !digits && touch_offset == string::npos) return;
 +  const double border = border_only && OnPause() ? touch_border_on_pause_ : touch_border_;
 +  // The keys the finger may have meant at `pos` of `key`, each with its cost.
 +  vector<std::pair<char, double>> fallback;
@@ -1351,11 +1353,12 @@ index 85cac5c..706f88c 100644
 +  // key right): first choice lost 9 at 0, 4 at 1.0, 2 at 1.6; of 3 x 679 typed with a sixth to a thirtieth of the keys beside the
 +  // one meant, 1138, 1133 and 1127 came out right, 737 before.
 +  constexpr double kFarSlip = 1.6;
-+  const double farther = far_from_end && !digits && ReadsFarBack() ? kFarSlip : 0;
++  const bool far_slips = far_from_end && !digits && touch_offset != string::npos && ReadsFarBack();
++  const auto farther = [&](size_t pos) { return far_slips && touch_known_[touch_offset + pos] ? kFarSlip : 0.0; };
 +  queue.push({0, 0, 0, key[0], 0.0});
 +  if (threshold > 0) {
 +    edits(0, 0, 0, 0.0);
-+    for (const auto& subst : substitutes(0)) queue.push({0, 0, 1, subst.first, subst.second + farther});
++    for (const auto& subst : substitutes(0)) queue.push({0, 0, 1, subst.first, subst.second + farther(0)});
 +    transpose(0, 0, 0, 0.0);
    }
    for (; !queue.empty(); queue.pop()) {
@@ -1385,14 +1388,14 @@ index 85cac5c..706f88c 100644
 -        for (auto subst : keyboard_map[key[rec.idx]]) {
 -          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst});
 +        for (const auto& subst : substitutes(rec.idx)) {
-+          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst.first, rec.cost + subst.second + farther});
++          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst.first, rec.cost + subst.second + farther(rec.idx)});
          }
 +        transpose(rec.node_pos, rec.idx, rec.distance, rec.cost);
 +        edits(rec.node_pos, rec.idx, rec.distance, rec.cost);
        }
      }
    }
-@@ -299,6 +561,55 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +564,55 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
