@@ -635,6 +635,11 @@ std::map<const Engine*, Made>& Produced() {
   return *produced;
 }
 
+std::map<const Engine*, an<Candidate>>& SeenMixed() {
+  static auto* seen = new std::map<const Engine*, an<Candidate>>;
+  return *seen;
+}
+
 // The menu's first candidates for each input typed so far that read all of it in Chinese, with whether the letters
 // spell each in full: while the letters before the first English word were typed, the menu showed them read with
 // everything the main translator weighs (CyLM, the user dictionary, context). The piece the input starts with takes
@@ -670,6 +675,7 @@ class MixedTranslator : public Translator {
     commit_ = context->commit_notifier().connect([this](Context*) {
       pieces_.clear();
       MenuFirsts().erase(engine_);
+      SeenMixed().erase(engine_);
     });
     // Cancelling a composition and moving the caret changes the reading of the same keys
     // without a commit; updating indirect/direct auxiliary code properties also changes piece readings.
@@ -686,6 +692,7 @@ class MixedTranslator : public Translator {
   ~MixedTranslator() override {
     Produced().erase(engine_);
     MenuFirsts().erase(engine_);
+    SeenMixed().erase(engine_);
     option_.disconnect();
     commit_.disconnect();
     left_context_.disconnect();
@@ -1643,11 +1650,11 @@ class MixedOrder : public Filter {
     }
     Remember(head, composition.back());
     const auto produced = Produced().find(engine_);
-    if (produced == Produced().end()) return Rejoin(head, translation);
+    if (produced == Produced().end()) return Rejoin(KeepSeen(head), translation);
     const an<MixedCandidate> completion = produced->second.completion;
     const an<MixedCandidate> mixed = produced->second.sentence ? produced->second.sentence : completion;
     if (composition.back().start != mixed->start() || composition.back().end != mixed->end())
-      return Rejoin(head, translation);
+      return Rejoin(KeepSeen(head), translation);
     an<Candidate> first = head.empty() ? nullptr : head.front();
     const bool covers = first && first->start() == mixed->start() && first->end() == mixed->end();
     // Whether the first candidate is what was typed, if pinyin was meant: the letters read as whole syllables (the
@@ -1770,7 +1777,7 @@ class MixedOrder : public Filter {
     if (place >= 0) head.insert(head.begin() + std::min<size_t>(place, head.size()), mixed);
     if (completion && completion != mixed && completion->text() != mixed->text())
       head.insert(head.begin() + std::min<size_t>(place == 1 ? 2 : 1, head.size()), completion);
-    return Rejoin(head, translation);
+    return Rejoin(KeepSeen(head), translation);
   }
 
  private:
@@ -1782,6 +1789,23 @@ class MixedOrder : public Filter {
       model_generation_ = generation;
     }
     return model_.get();
+  }
+
+  // The mixed sentence that led as the typing stopped, gone from the menu the pause made again (face最多给他一些丧葬不住 gave
+  // way to …补助, 我就是想养frank吗 to …嘛, and was on no page): back third, as CandidatePolicy::KeepSeen puts the others.
+  // Public dialogue with one English word in it (CPED), 2026-12-27: gone after the pause at 33 of 499 with 中英混输 off and
+  // 45 with it on (26 keys), and it was the one wanted at 3 of those.
+  std::vector<an<Candidate>>& KeepSeen(std::vector<an<Candidate>>& head) const {
+    const auto found = SeenMixed().find(engine_);
+    if (found == SeenMixed().end() || !found->second || head.empty()) return head;
+    const auto& seen = found->second;
+    // Only for the keys it read, all of them and up to the end (not with the caret moved back, nor a segment after).
+    const auto* context = engine_->context();
+    const auto& segment = context->composition().back();
+    if (seen->start() != segment.start || seen->end() != segment.end || seen->end() != context->input().size()) return head;
+    if (std::any_of(head.begin(), head.end(), [&](const an<Candidate>& c) { return c->text() == seen->text(); })) return head;
+    head.insert(head.begin() + std::min<size_t>(2, head.size()), seen);
+    return head;
   }
 
   // Read with a key put right (我的B口看 for wodeBook): not what was typed, and likelier for that than it is.
@@ -1824,6 +1848,11 @@ class MixedOrder : public Filter {
 
 }  // namespace
 
+
+void SetSeenMixed(const rime::Engine* engine, std::shared_ptr<rime::Candidate> seen) {
+  if (seen) SeenMixed()[engine] = std::move(seen);
+  else SeenMixed().erase(engine);
+}
 
 double MixedTextLogProb(const T9NgramModel* model, const std::string& text) {
   std::vector<Token> tokens;
