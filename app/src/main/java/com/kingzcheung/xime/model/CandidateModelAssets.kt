@@ -39,10 +39,13 @@ internal object CandidateModelAssets {
 
     /** 用户下载过同名的候选模型（如九键词组模型）时，安装包自带的那份不再同步回 rime/，免得把用户的选择换回去。 */
     private fun hasEnabledDownload(context: Context, name: String): Boolean = catalog().any { model ->
-        model.versions.any { version -> version.files.any { it.name == name } } &&
+        // 整句模型几档写同一套文件：下的那一档没有第二个模型时，包里带的那个也不放回去，不然小的一档照样多占它的内存。
+        name in namesOf(if (model.id in CandidateModelCatalog.NGRAM_TIERS) ngramTiers() else listOf(model)) &&
             !SettingsPreferences.getPrefsPublic(context).getBoolean(disabledKey(model.id), false) &&
             model.versions.any { hasDownloadedModelFiles(ModelStorage.getModelDir(context, model.id), it) }
     }
+
+    private fun ngramTiers(): List<ModelInfo> = catalog().filter { it.id in CandidateModelCatalog.NGRAM_TIERS }
 
     /** 安装包自带、由 BundledRimeSync 放进 rime/ 的同名文件同样是 CyIME 自己的，用户下载新的一档时可以换掉。 */
     private fun isBundledCopy(context: Context, name: String, file: File): Boolean {
@@ -127,6 +130,9 @@ internal object CandidateModelAssets {
         }
         setDisabled(context, model.id, false)
         if (model.id in CandidateModelCatalog.NGRAM_TIERS) {
+            for (file in leftoverFiles(File(context.filesDir, "rime"), version, ngramTiers()) { name, file ->
+                knownCatalogOwner(name, file) != null || isBundledCopy(context, name, file) || isEarlierBundledCopy(name, file)
+            }) if (!file.delete()) com.kingzcheung.xime.util.FileLogger.w("CandidateModels", "上一版留下的 ${file.name} 未能删除")
             dropSupersededGrammar(context)
             dropUnusedNgramVariant(context)
         }
@@ -147,8 +153,7 @@ internal object CandidateModelAssets {
      * 的下载（100~200 MB）就不再起作用，删掉。不是硬链接（拷贝安装）时无法确认归属，保持原样。
      */
     fun dropUnusedNgramVariant(context: Context) {
-        val variants = catalog()
-            .filter { it.id in CandidateModelCatalog.NGRAM_TIERS }
+        val variants = ngramTiers()
         val runtime = File(context.filesDir, "rime")
         val active = activeVariant(runtime, variants.map { it to ModelStorage.getModelDir(context, it.id) })
             ?.takeUnless { SettingsPreferences.getPrefsPublic(context).getBoolean(disabledKey(it.id), false) } ?: return
@@ -182,8 +187,7 @@ internal object CandidateModelAssets {
      */
     fun dropSupersededGrammar(context: Context) {
         val runtime = File(context.filesDir, "rime")
-        val ngramInstalled = catalog()
-            .filter { it.id in CandidateModelCatalog.NGRAM_TIERS }
+        val ngramInstalled = ngramTiers()
             .any { model -> model.versions.any { hasDownloadedModelFiles(runtime, it) } }
         if (!ngramInstalled) return
         val grammar = catalog().firstOrNull { it.id == CandidateModelCatalog.GRAMMAR } ?: return
@@ -301,6 +305,21 @@ internal fun isBundledCopy(manifest: String, name: String, file: File): Boolean 
     val entry = manifest.lineSequence().map { it.split('\t') }.firstOrNull { it.size == 4 && it[3] == name } ?: return false
     return file.isFile && file.length() == entry[1].toLongOrNull() &&
         runCatching { verifyModelDigest(file, entry[0]) }.isSuccess
+}
+
+/** 这些条目（各版本，含旧的）会往 rime/ 里写的文件名。 */
+internal fun namesOf(models: List<ModelInfo>): Set<String> =
+    models.flatMapTo(LinkedHashSet()) { model -> model.versions.flatMap { it.files }.map { it.name } }
+
+/**
+ * 整句模型几档 [tiers] 写同一套文件，有的版本多带一个（停一下再问的第二个模型 t9_second.onnx）。换成不带它的 [installed] 以后，
+ * 上一版留下的那个引擎照样会读：看着换成了小的，内存却没省，首选也还是混着两版的。返回 [runtime] 里这样留下的文件；
+ * [ours] 认不出的是用户自己放的，不算。
+ */
+internal fun leftoverFiles(
+    runtime: File, installed: ModelVersion, tiers: List<ModelInfo>, ours: (name: String, file: File) -> Boolean,
+): List<File> = (namesOf(tiers) - installed.files.map { it.name }.toSet()).mapNotNull { name ->
+    modelDownloadFile(runtime, name).takeIf { it.isFile && ours(name, it) }
 }
 
 /** rime/ 里的词组模型和哪一档的下载是同一个文件（硬链接）；都不是时返回 null。 */

@@ -38,6 +38,7 @@ CONFIG_PATH = HERE / "config.json"
 T9_TARGET = "app/src/main/assets/rime_chinese/t9_ngram.lm"
 RERANK_ONNX_TARGET = "app/src/main/assets/rime_chinese/t9_rerank.onnx"
 RERANK_VOCAB_TARGET = "app/src/main/assets/rime_chinese/t9_rerank.vocab"
+SECOND_TARGET = "app/src/main/assets/rime_chinese/t9_second.onnx"
 # Private gloss add-on (entries chosen from the user's own messages): bundled only into 装到我的设备, never committed, never public.
 GLOSS_TARGET = "app/src/main/assets/gloss/cyime_gloss-private.tsv"
 # CyLM files (config cylm: target name under rime_chinese -> source path): only 装到我的设备 until the user approves more.
@@ -237,8 +238,8 @@ def inspect_input_data(archive) -> dict:
     meta = json.loads(archive.read(manifest)) if manifest in names else {}
     return {
         "t9Sha256": asset_hash("assets/rime_chinese/t9_ngram.lm"),
-        "rerankSha256": {n.rsplit("/", 1)[-1]: asset_hash(n) for n in ("assets/rime_chinese/t9_rerank.onnx", "assets/rime_chinese/t9_rerank.vocab")
-                         if n in names},
+        "rerankSha256": {n.rsplit("/", 1)[-1]: asset_hash(n) for n in ("assets/rime_chinese/t9_rerank.onnx", "assets/rime_chinese/t9_rerank.vocab",
+                                   "assets/rime_chinese/t9_second.onnx") if n in names},
         "privateGlossSha256": asset_hash("assets/gloss/cyime_gloss-private.tsv"),
         "cylmSha256": {n.rsplit("/", 1)[-1]: asset_hash(n) for n in sorted(names)
                        if n.startswith("assets/rime_chinese/cylm_") and not n.endswith("/")},
@@ -256,7 +257,7 @@ def check_input_data(data, t9_sha, gloss_sha, cylm=None, rerank=None):
     if data["t9Sha256"] != t9_sha:
         raise DeliveryError("包内九键模型与选择的文件不一致。")
     if data.get("rerankSha256", {}) != (rerank or {}):
-        raise DeliveryError("包内神经重排模型（t9_rerank）与所选配置不一致。")
+        raise DeliveryError("包内神经重排模型（t9_rerank、t9_second）与所选配置不一致。")
     if data["privateGlossSha256"] != gloss_sha:
         raise DeliveryError("包内私人释义与所选配置不一致。")
     if data["cylmSha256"] != (cylm or {}):
@@ -324,6 +325,29 @@ def resolve_rerank(value: str | None, config: dict) -> tuple[Path, Path] | None:
     return onnx.resolve(), vocab.resolve()
 
 
+def resolve_second(value: str | None, config: dict, rerank) -> Path | None:
+    """停一下挑整句时再问的第二个模型（t9_second.onnx）。和重排模型用同一份词表、在它之后才问，不能单独带。"""
+    if value in (None, "", "none"):
+        return None
+    if rerank is None:
+        raise DeliveryError("第二个整句模型（t9_second）要和神经重排模型一起带，请先选重排模型。")
+    status = model_status(config, "second")
+    if value.startswith("@"):
+        if not status.get(value[1:]):
+            raise DeliveryError(f"模型总览 second 里没有 {value[1:]}：请先更新 model-status.json")
+        value = status[value[1:]]
+    path = Path(value)
+    if not path.is_absolute():
+        path = Path(config["modelsDir"]) / value
+    if path.is_dir():
+        path = path / "t9_second.onnx"
+    if not path.is_file():
+        raise DeliveryError(f"找不到第二个整句模型文件：{path}")
+    if path.name in set(status.get("retired", [])) or path.parent.name in set(status.get("retired", [])):
+        raise DeliveryError(f"第二个整句模型 {path} 在模型总览里已淘汰，不能再打包")
+    return path.resolve()
+
+
 def resolve_model(value: str | None, config: dict) -> Path | None:
     if value in (None, "", "none"):
         return None
@@ -381,7 +405,7 @@ def list_devices(root: Path = ROOT) -> list[dict]:
 
 class BuildOptions(SimpleNamespace):
     """Everything the GUI can choose. Field names match the CLI flags."""
-    DEFAULTS = dict(build_type="release", offline_models=False, offline_ids=(), t9_model=None, t9_rerank=None, exclude_dicts=(),
+    DEFAULTS = dict(build_type="release", offline_models=False, offline_ids=(), t9_model=None, t9_rerank=None, t9_second=None, exclude_dicts=(),
                     install=True, push_banks=False, serial="", rebuild=False, bump="none", publish=False,
                     latest=False, prerelease=False, keep_draft=False, notes="", yes=False, dry_run=False, check=False,
                     audience="",  # "elder" / "friend": a bundled-model package checked against its spec
@@ -391,7 +415,7 @@ class BuildOptions(SimpleNamespace):
 
     def __init__(self, **values):
         merged = dict(self.DEFAULTS)
-        merged.update({k: v for k, v in values.items() if v is not None or k in ("t9_model", "t9_rerank")})
+        merged.update({k: v for k, v in values.items() if v is not None or k in ("t9_model", "t9_rerank", "t9_second")})
         super().__init__(**merged)
         self.exclude_dicts = tuple(sorted(set(self.exclude_dicts)))
         # Choosing individual offline models implies an offline edition; none chosen means all of them.
@@ -459,12 +483,15 @@ class Staging:
 
 
 class RerankStaging:
-    """Put t9_rerank.onnx + t9_rerank.vocab under assets/rime_chinese and remove them afterwards."""
+    """Put t9_rerank.onnx + t9_rerank.vocab (and t9_second.onnx, if chosen) under assets/rime_chinese and remove them afterwards."""
 
-    def __init__(self, root: Path, pair: tuple[Path, Path] | None, work: Path):
+    def __init__(self, root: Path, pair: tuple[Path, Path] | None, work: Path, second: Path | None = None):
         self.root, self.work = root, work
         self.files = {"t9_rerank.onnx": pair[0], "t9_rerank.vocab": pair[1]} if pair else {}
-        self.targets = {"t9_rerank.onnx": root / RERANK_ONNX_TARGET, "t9_rerank.vocab": root / RERANK_VOCAB_TARGET}
+        if pair and second:
+            self.files["t9_second.onnx"] = second
+        self.targets = {"t9_rerank.onnx": root / RERANK_ONNX_TARGET, "t9_rerank.vocab": root / RERANK_VOCAB_TARGET,
+                        "t9_second.onnx": root / SECOND_TARGET}
         self.marker = work / "staged-rerank.json"
         self.created: list[Path] = []
         self.sha256 = {name: ad.digest(src) for name, src in self.files.items()}
@@ -481,10 +508,11 @@ class RerankStaging:
 
     def __enter__(self):
         self.cleanup_stale()
+        # 没选的那份要是留在源码目录里，会悄悄进包：不带重排时两份都不许在，带重排、不带第二个模型时第二个不许在。
+        existing = [name for name, t in self.targets.items() if name not in self.files and t.exists()]
+        if existing:
+            raise DeliveryError(f"rime_chinese 里已有 {'、'.join(existing)}（不是打包器放的），这个包没有选它，请先移走它。")
         if not self.files:
-            existing = [name for name, t in self.targets.items() if t.exists()]
-            if existing:
-                raise DeliveryError(f"rime_chinese 里已有 {'、'.join(existing)}（不是打包器放的）。选“不带重排模型”前请先移走它。")
             return self
         self.work.mkdir(parents=True, exist_ok=True)
         ad.write_json(self.marker, {name: {"sha256": self.sha256[name], "size": src.stat().st_size}
@@ -500,7 +528,8 @@ class RerankStaging:
             except OSError:
                 shutil.copyfile(src, target)
             self.created.append(target)
-        say(f"[STAGE] 神经重排模型 {self.files['t9_rerank.onnx'].parent.name}/t9_rerank 已临时放入 assets/rime_chinese")
+        say(f"[STAGE] 神经重排模型 {self.files['t9_rerank.onnx'].parent.name}/t9_rerank"
+            f"{'、第二个整句模型 ' + self.files['t9_second.onnx'].name if 't9_second.onnx' in self.files else ''} 已临时放入 assets/rime_chinese")
         return self
 
     def __exit__(self, *exc):
@@ -785,6 +814,7 @@ class Packager(ad.Delivery):
         self.edition = "full" if opts.offline_models else "standard"
         self.model = resolve_model(opts.t9_model, self.config)
         self.rerank = resolve_rerank(opts.t9_rerank, self.config)
+        self.second = resolve_second(opts.t9_second, self.config, self.rerank)
         known = {d["id"] for d in list_dicts(root)}
         unknown = set(opts.exclude_dicts) - known
         if unknown:
@@ -803,7 +833,7 @@ class Packager(ad.Delivery):
         self.state = ad.read_json(self.state_path) if self.state_path.is_file() else {"builds": {}}
         self.state.setdefault("builds", {})
         self.staging = Staging(self.root, self.model, self.work)
-        self.rerank_staging = RerankStaging(self.root, self.rerank, self.work)
+        self.rerank_staging = RerankStaging(self.root, self.rerank, self.work, self.second)
         # 作者的设备装的就是公开包（11-24）：装到设备的包不带私人九键模型、私人释义。老人包另有规格。
         if opts.install and not opts.audience and (opts.private_gloss or opts.t9_model == "@best_private"):
             raise DeliveryError("装到设备的包要和公开包一样：不带私人九键模型（@best_private）和私人释义包。")
@@ -855,7 +885,7 @@ class Packager(ad.Delivery):
 
     def require_committed_sources(self):
         # The staged model is a build input, not a source change; it is removed after the run.
-        staged_targets = {T9_TARGET, RERANK_ONNX_TARGET, RERANK_VOCAB_TARGET}
+        staged_targets = {T9_TARGET, RERANK_ONNX_TARGET, RERANK_VOCAB_TARGET, SECOND_TARGET}
         changes = self.git("diff", "--name-only", "--ignore-submodules=dirty", "HEAD", "--", *ad.SOURCE_PATHS)
         new = self.git("ls-files", "--others", "--exclude-standard", "--", *ad.SOURCE_PATHS)
         paths = [p for p in (changes + "\n" + new).splitlines() if p and ad.source_input(p) and p not in staged_targets]
@@ -1192,6 +1222,9 @@ class Packager(ad.Delivery):
         if self.rerank:
             lines.append(f"神经重排：{self.rerank[0].parent.name}/t9_rerank.onnx（{human(self.rerank[0].stat().st_size)}，"
                          f"SHA256 {self.rerank_staging.sha256['t9_rerank.onnx'][:16]}…）临时放入 {RERANK_ONNX_TARGET}，结束后移除")
+        if self.second:
+            lines.append(f"第二个整句模型：{self.second.name}（{human(self.second.stat().st_size)}，"
+                         f"SHA256 {self.rerank_staging.sha256['t9_second.onnx'][:16]}…）临时放入 {SECOND_TARGET}，结束后移除")
         if self.gloss:
             lines.append(f"私人释义包：{self.gloss.name}（{human(self.gloss.stat().st_size)}，SHA256 {self.gloss_staging.sha256[:16]}…）"
                          f"临时放入 {GLOSS_TARGET}，结束后移除")
@@ -1400,6 +1433,8 @@ def build_options_from_args(a, config) -> BuildOptions:
         values["t9_model"] = a.t9_model
     if getattr(a, "t9_rerank", None) is not None:
         values["t9_rerank"] = a.t9_rerank
+    if getattr(a, "t9_second", None) is not None:
+        values["t9_second"] = a.t9_second
     if a.no_install:
         values["install"] = False
     if getattr(a, "push_banks", None) is False:
@@ -1475,7 +1510,10 @@ def main(argv=None) -> int:
                    help="只放这些离线模型（可重复，ID 见 info 的 offline）；不写则放全部")
     b.add_argument("--t9-model", help="九键词组模型：模型目录里的文件名、完整路径、@best_private／@best_public，或 none")
     b.add_argument("--t9-rerank", help="全布局神经 KV 重排模型：目录或 .onnx 路径、@best_public／@best_max／@best_lite，或 none")
+    b.add_argument("--t9-second", help="停一下再问的第二个整句模型：目录或 .onnx 路径、@best_public，或 none（默认不带；要和 --t9-rerank 一起用）")
     b.add_argument("--audience", choices=["elder", "friend"], help="按老人包／朋友包要求构建并检查（一般由预设给出）")
+    b.add_argument("--dev-tools", dest="dev_tools", action="store_true", default=None,
+                   help="带开发者功能（手写训练）；只用于“装到我的设备”")
     b.add_argument("--exclude-dict", dest="exclude_dicts", action="append", default=[], metavar="ID",
                    help="去掉某个内置词库（可重复），ID 见 info")
     b.add_argument("--no-install", action="store_true", help="只出包，不安装")

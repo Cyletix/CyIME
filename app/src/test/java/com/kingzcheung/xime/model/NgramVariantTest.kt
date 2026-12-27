@@ -87,6 +87,27 @@ class NgramVariantTest {
         assertEquals("my own model", target.readText())
     }
 
+    /** 从带第二个模型的一版换到不带它的：上一版留下的要删掉，不然引擎照样读它；用户自己放的、这一版要用的不动。 */
+    @Test fun switchingToAVersionWithoutTheSecondModelLeavesNoneOfItBehind() {
+        fun files(vararg names: String) = names.map { ModelFile(it, "", "", 0L) }
+        val withSecond = ModelVersion("two", files = files("t9_ngram.lm", "t9_rerank.onnx", "t9_second.onnx"))
+        val without = ModelVersion("one", files = files("t9_ngram.lm", "t9_rerank.onnx"))
+        val tiers = listOf(
+            ModelInfo("t9-ngram", "full", "", ModelCategory.CANDIDATE, versions = listOf(withSecond, without)),
+            ModelInfo("t9-ngram-lite", "lite", "", ModelCategory.CANDIDATE, versions = listOf(without.copy(version = "lite"))))
+        assertEquals(setOf("t9_ngram.lm", "t9_rerank.onnx", "t9_second.onnx"), namesOf(tiers))
+        val runtime = temporary.newFolder("rime")
+        for (name in namesOf(tiers)) File(runtime, name).writeText("model")
+        File(runtime, "custom_phrase.txt").writeText("personal")
+        val ours = { _: String, _: File -> true }
+        assertEquals(emptyList<File>(), leftoverFiles(runtime, withSecond, tiers, ours))
+        assertEquals(listOf(File(runtime, "t9_second.onnx")), leftoverFiles(runtime, without, tiers, ours))
+        assertEquals(listOf(File(runtime, "t9_second.onnx")), leftoverFiles(runtime, tiers[1].versions.single(), tiers, ours))
+        assertEquals("用户自己放的不动", emptyList<File>(), leftoverFiles(runtime, without, tiers) { _, _ -> false })
+        File(runtime, "t9_second.onnx").delete()
+        assertEquals(emptyList<File>(), leftoverFiles(runtime, without, tiers, ours))
+    }
+
     @Test fun failureTextTellsWhatToDoNext() {
         assertEquals("连不上下载服务器，请检查网络后点重试",
             modelFailureText(java.io.IOException("x", java.net.UnknownHostException("github.com"))))
