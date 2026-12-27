@@ -347,31 +347,42 @@ struct SentenceScorer {
     double best = -std::numeric_limits<double>::infinity();
     for (const double score : scores)
       if (std::isfinite(score)) best = std::max(best, score);
-    // The openers and what follows them, each once.
-    std::vector<std::string> parts;
-    const auto part = [&](const std::string& text) {
-      const auto at = std::find(parts.begin(), parts.end(), text);
-      if (at != parts.end()) return static_cast<size_t>(at - parts.begin());
-      parts.push_back(text);
-      return parts.size() - 1;
-    };
-    struct Cut { size_t text, opener, rest; };
-    std::vector<Cut> cuts;
+    // What it brings is for the opener, by the likeliest sentence with it: which words follow 行行行 is for the sentence read on
+    // to say, and stays as it was.
+    std::map<std::string, size_t> likeliest;
+    std::vector<std::vector<size_t>> openers(texts.size());
     for (size_t i = 0; i < texts.size() && i < scores.size(); ++i) {
-      if (!(scores[i] >= best - NoHope())) continue;
-      for (const size_t at : cyime::ClauseOpeners(texts[i])) {
-        const size_t opener = part(texts[i].substr(0, at));
-        cuts.push_back({i, opener, part(texts[i].substr(at))});
+      if (!std::isfinite(scores[i])) continue;
+      openers[i] = cyime::ClauseOpeners(texts[i]);
+      for (const size_t at : openers[i]) {
+        size_t& top = likeliest.emplace(texts[i].substr(0, at), i).first->second;
+        if (scores[i] > scores[top]) top = i;
       }
     }
-    if (cuts.empty()) return scores;
+    std::vector<std::string> parts;
+    for (auto at = likeliest.begin(); at != likeliest.end();) {
+      if (scores[at->second] < best - NoHope()) { at = likeliest.erase(at); continue; }
+      parts.push_back(at->first);
+      parts.push_back(texts[at->second].substr(at->first.size()));
+      ++at;
+    }
+    if (parts.empty()) return scores;
     const auto alone = ScoreKv(std::string(), parts, 1, stop, after);
     if (alone.size() != parts.size()) return scores;
-    auto apart = scores;
-    for (const auto& cut : cuts)
-      apart[cut.text] = std::max(apart[cut.text], cyime::ReadBothWays(scores[cut.text], alone[cut.opener] + cyime::OpenerGain(parts[cut.opener]) +
-                                                                                            alone[cut.rest]));
-    return apart;
+    std::map<std::string, double> gains;
+    size_t n = 0;
+    for (const auto& one : likeliest) {
+      const double apart = alone[n] + cyime::OpenerGain(one.first) + alone[n + 1];
+      gains[one.first] = cyime::ReadBothWays(scores[one.second], apart) - scores[one.second];
+      n += 2;
+    }
+    for (size_t i = 0; i < openers.size(); ++i) {
+      double gain = 0;
+      for (const size_t at : openers[i])
+        if (const auto found = gains.find(texts[i].substr(0, at)); found != gains.end()) gain = std::max(gain, found->second);
+      scores[i] += gain;
+    }
+    return scores;
   }
 
   std::vector<double> ReadOn(const std::string& left_context, const std::vector<std::string>& texts,
