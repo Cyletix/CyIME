@@ -3036,14 +3036,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 it to if (service.uiState.value.isCompact) hardwareNavigation.shownStart(it) else 0
             }
         } ?: return false
-        val aim = seen.aimAt(start + digit)
-        if (aim == null) {
-            // 看见的是插件、通讯录、滑行加进去的词：在新的一版里找同一个，找不到这一下不选，不换成没看过的词。
-            if (!seen.isAddedRow(start + digit)) return false
-            seen.addedRowIn(now, start + digit)?.let { selectCandidateAsync(it, snapshot = now) }
-                ?: FileLogger.w("InputLatency", "candidate digit dropped: aimed word replaced")
-            return true
-        }
+        // 看见的是插件、通讯录、滑行加进去的词也照它找（aimedIndexIn），找不到这一下不选，不换成没看过的词。
+        val aim = seen.aimAt(start + digit) ?: CandidateAim(seen, start + digit).takeIf { seen.isAddedRow(start + digit) }
+            ?: return false
         val moved = seen.aimedIndexIn(now, aim.index)
         if (moved != null) selectCandidateAsync(moved, snapshot = now)
         else if (!commitReplacedSentence(seen, aim.index))

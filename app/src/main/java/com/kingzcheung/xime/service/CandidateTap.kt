@@ -69,7 +69,7 @@ internal fun CandidateState.aimAt(index: Int): CandidateAim? = engineRow(index, 
 internal fun CandidateState.keepingFocusOf(before: CandidateState): CandidateState {
     if (!isComposing || !before.isComposing || hasPrevPage) return this
     val index = before.highlightedCandidateIndex.takeIf { it > 0 } ?: return this
-    val moved = before.aimedIndexIn(this, index) ?: before.addedRowIn(this, index) ?: return this
+    val moved = before.aimedIndexIn(this, index) ?: return this
     return copy(candidateFocus = CandidateFocus.at(moved, this))
 }
 
@@ -100,8 +100,10 @@ internal fun CandidateState.addedRowIn(current: CandidateState, index: Int): Int
 internal fun candidateAim(shown: CandidateState, replaced: List<CandidateState>,
     current: com.kingzcheung.xime.ui.keyboard.BarWord?, earlier: com.kingzcheung.xime.ui.keyboard.BarWord?): CandidateAim? {
     // 只对那一个词不够：画着的那一行整行都要是这一版的，不然位置是别的一版量的。
+    // 插件、通讯录、滑行加进去的词也认（2026-12-27 复查）：以前认不出旧的一版，就换成了现在手指底下那个没看过的词。
     fun CandidateState.aim(word: com.kingzcheung.xime.ui.keyboard.BarWord?): CandidateAim? = word?.takeIf {
-        engineRow(it.index, false)?.text == it.text && it.row.zip(candidates).all { (drawn, own) -> drawn == own }
+        (engineRow(it.index, false)?.text == it.text || (isAddedRow(it.index) && candidates[it.index] == it.text)) &&
+            it.row.zip(candidates).all { (drawn, own) -> drawn == own }
     }?.let { CandidateAim(this, it.index) }
     val before = replaced.filter { it.sameKeysAs(shown) }
     return before.firstNotNullOfOrNull { it.aim(earlier) } ?: shown.aim(current)
@@ -115,7 +117,8 @@ internal fun candidateAim(shown: CandidateState, replaced: List<CandidateState>,
  * 不是同一串按键、找不到或者不止一个，返回 null。
  */
 internal fun CandidateState.aimedIndexIn(current: CandidateState, index: Int): Int? {
-    val target = engineRow(index, false) ?: return null
+    // 插件、通讯录、滑行加进去的词：按同一个动作、同一个字找（[addedRowIn]）。
+    val target = engineRow(index, false) ?: return addedRowIn(current, index)
     if (!sameKeysAs(current)) return null
     current.candidates.indices.uniqueRow(target) { current.engineRow(it, false) }?.let { return it }
     val sentence = wholeSentenceAt(index) ?: return null
