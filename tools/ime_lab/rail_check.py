@@ -3,6 +3,7 @@
 2026-12-25。以前点了读音编码里就有了字母（qing'426789），拼句那一步当成不是九键：两个模型不挑整句，也不看前文，
 本来对的长句点一下就变错（请告诉我这个景点的评分 → 这个经典的……）。
   M  打完、点前 N 个字的读音、停一下，排第一
+  剩  点前 0～2 个字的读音，再点一个只盖住一部分的候选，剩下的键一个不多一个不少（2026-12-27，RailPickProbe.java）
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/rail_check.py 工作目录
@@ -36,6 +37,10 @@ CASES = [
     (1, "", "在这儿等我", "zai zher deng wo"),
     (1, "", "我一会儿去", "wo yi huir qu"),
 ]
+
+# 剩下的键（中间有一个字只打声母）：以前选「参观商」「推荐中」多留一个 4，「长安」多吃两个键，「我的偶像」把后面的键全丢了。
+LEFT = ["can guan ping fen k yi da dao", "tui jian yi jia ren j xiao fei shi", "di yi y you dao de", "wo dou y xiu mei shui le",
+        "can guan y shi liang ge", "ta dao ni men j wen shen me zui", "jia ge y xie gui"]
 
 
 def main() -> int:
@@ -74,7 +79,22 @@ def main() -> int:
                     print(f"{case[1]}｜{case[2]}：点了 {count} 个读音，排第 {row[10]}，首选 {row[11]}（{row[12]}）")
                 elif "-v" in sys.argv:
                     print(count, case[1], case[2], row[12], sep="\t")
+        subprocess.run([str(work / "hostcache/dependencies/javac"), "-cp", str(classes), "-d", str(classes), str(lab / "host_replay/RailPickProbe.java")],
+                       check=True, stderr=subprocess.DEVNULL)
+        user = run / "user"
+        shutil.copytree(work / "tpl", user, symlinks=True)
+        digits = lambda letters: "".join("22233344455566677778889999"[ord(c) - 97] for c in letters)
+        (run / "left.tsv").write_text("".join(f"{digits(line.replace(' ', ''))}\t{line.replace(' ', chr(39))}\n" for line in LEFT), encoding="utf-8")
+        result = subprocess.run(["java", "-Dfile.encoding=UTF-8", "-cp", str(classes), "RailPickProbe", libraries["engine"], str(user),
+                                 str(run / "left.tsv")], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        rows = result.stdout.decode("utf-8", "replace").splitlines()
+        total = next((row.split() for row in rows if row.startswith("TOTAL ")), None)
+        if not total or int(total[1]) < 100:
+            raise SystemExit("剩下的键那几条没跑完")
+        print(*[row for row in rows if row.startswith("BAD ")][:10], f"剩下的键：{int(total[1]) - int(total[3])} / {total[1]} 条对", sep="\n")
+        left_wrong = int(total[3])
     print(f"{len(CASES) - bad} / {len(CASES)} 条对")
+    bad += left_wrong
     return 1 if bad else 0
 
 

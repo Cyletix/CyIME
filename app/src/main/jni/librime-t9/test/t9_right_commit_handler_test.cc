@@ -744,6 +744,30 @@ TEST(T9RightCommitHandlerTest, ApostrophePartialCommitWithRemainingDigits) {
 
 // ── 场景19：jianpin 对齐 full commit ──
 
+// 全拼九键左栏点过读音以后，候选盖住了全部选中段的，剩几个键按候选真正盖到哪儿算（2026-12-27，真引擎上查到的几处）。
+TEST(T9RightCommitHandlerTest, FullPinyinConsumesToCandidateEnd) {
+    const auto run = [](const std::string& digits, std::vector<SyllableOption> chosen, const std::string& input, size_t end,
+                        const char* pinyin, int text) {
+        int before = 0;
+        for (const auto& one : chosen) before += one.digit_length;
+        auto ctx = MakeContext({digits, chosen, before, T9StateMachine::State::kInput, std::nullopt, std::nullopt, "", chosen});
+        const int keys = T9RightCommitHandler::ConsumedKeys(ctx.input_buffer, input, end);
+        EXPECT_GE(keys, before);
+        ctx.by_keys = true;
+        T9RightCommitHandler handler;
+        const bool full = handler.HandleRightCommit(ctx, std::optional<std::string>(pinyin), text, keys);
+        return full ? std::string("full") : ctx.input_buffer.unassigned();
+    };
+    // 参观商：shang 打了 sh（74），以前只算一个键，多留一个 4。
+    EXPECT_EQ(run("2264826746433659432326", {{"can", 3}}, "can'4826746433659432326", 10, "can guan shang", 3), "6433659432326");
+    // 长安：can 读成 c'an，选中的段刚好用完，以前从后面多吃两个键。
+    EXPECT_EQ(run("226482697445426443", {{"can", 3}}, "can'482697445426443", 3, "chang an", 2), "482697445426443");
+    // 我的偶像：dou 读成 d'ou，以前后面的键全没了。
+    EXPECT_EQ(run("963689948634748453", {{"wo", 2}, {"dou", 3}}, "wo'dou'9948634748453", 8, "wo de ou xiang", 4), "948634748453");
+    // 盖到最后一个键：整串上屏。
+    EXPECT_EQ(run("2264826", {{"can", 3}}, "can'4826", 8, "can guan", 2), "full");
+}
+
 TEST(T9RightCommitHandlerTest, JianpinAlignmentFullCommit) {
     // 场景19：buffer="khe"(selections=[k(1), he(2)])
     // 右选 "ka ha er" textLength=3 → jianpin 对齐 → full commit
@@ -1896,17 +1920,17 @@ TEST(T9RightCommitHandlerTest, FuzzyReadingInUnassignedDigitsConsumesWholeSyllab
 
 // ── 双拼九键：左栏选中段是双拼键位（小鹤 gua=gx→49，hao=hc→42），候选注释是全拼 ──
 
-TEST(T9RightCommitHandlerTest, DoublePinyinConsumedKeysCountsSelectionKeys) {
+TEST(T9RightCommitHandlerTest, ConsumedKeysCountsSelectionKeys) {
     T9Buffer both("4942", {SyllableOption("gx", 2), SyllableOption("hc", 2)}, 4, 4);
-    EXPECT_EQ(T9RightCommitHandler::DoublePinyinConsumedKeys(both, "gx'hc", 5), 4);
-    EXPECT_EQ(T9RightCommitHandler::DoublePinyinConsumedKeys(both, "gx'hc", 2), 2);
-    EXPECT_EQ(T9RightCommitHandler::DoublePinyinConsumedKeys(both, "ab'hc", 5), -1);
+    EXPECT_EQ(T9RightCommitHandler::ConsumedKeys(both, "gx'hc", 5), 4);
+    EXPECT_EQ(T9RightCommitHandler::ConsumedKeys(both, "gx'hc", 2), 2);
+    EXPECT_EQ(T9RightCommitHandler::ConsumedKeys(both, "ab'hc", 5), -1);
     T9Buffer first("4942", {SyllableOption("gx", 2)}, 2, 4);
-    EXPECT_EQ(T9RightCommitHandler::DoublePinyinConsumedKeys(first, "gx'42", 5), 4);
-    EXPECT_EQ(T9RightCommitHandler::DoublePinyinConsumedKeys(first, "gx'42", 2), 2);
+    EXPECT_EQ(T9RightCommitHandler::ConsumedKeys(first, "gx'42", 5), 4);
+    EXPECT_EQ(T9RightCommitHandler::ConsumedKeys(first, "gx'42", 2), 2);
     // 前面已经右选掉 2 个键：换算结果含这段前缀。
     T9Buffer after("964942", {SyllableOption("gx", 2)}, 4, 6);
-    EXPECT_EQ(T9RightCommitHandler::DoublePinyinConsumedKeys(after, "gx'42", 5), 6);
+    EXPECT_EQ(T9RightCommitHandler::ConsumedKeys(after, "gx'42", 5), 6);
 }
 
 TEST(T9RightCommitHandlerTest, DoublePinyinBothSyllablesChosenFullCommit) {
@@ -1914,7 +1938,7 @@ TEST(T9RightCommitHandlerTest, DoublePinyinBothSyllablesChosenFullCommit) {
     SyllableOption gx("gx", 2), hc("hc", 2);
     auto ctx = MakeContext({"4942", {gx, hc}, 4, T9StateMachine::State::kSelection,
                             hc, std::string("42"), "gx", {gx, hc}});
-    ctx.double_pinyin = true;
+    ctx.by_keys = true;
     T9RightCommitHandler handler;
     EXPECT_TRUE(handler.HandleRightCommit(ctx, std::optional<std::string>("gua hao"), 2,
                                           /*rime_consumed_digits=*/4));
@@ -1927,7 +1951,7 @@ TEST(T9RightCommitHandlerTest, DoublePinyinFirstSyllableChosenFullCommit) {
     SyllableOption gx("gx", 2);
     auto ctx = MakeContext({"4942", {gx}, 2, T9StateMachine::State::kSelection,
                             gx, std::string("4942"), "", {gx}});
-    ctx.double_pinyin = true;
+    ctx.by_keys = true;
     T9RightCommitHandler handler;
     EXPECT_TRUE(handler.HandleRightCommit(ctx, std::optional<std::string>("gua hao"), 2, 4));
     EXPECT_TRUE(ctx.input_buffer.is_empty());
@@ -1939,7 +1963,7 @@ TEST(T9RightCommitHandlerTest, DoublePinyinSingleCharKeepsLaterSelection) {
     SyllableOption gx("gx", 2), hc("hc", 2);
     auto ctx = MakeContext({"4942", {gx, hc}, 4, T9StateMachine::State::kSelection,
                             hc, std::string("42"), "gx", {gx, hc}});
-    ctx.double_pinyin = true;
+    ctx.by_keys = true;
     T9RightCommitHandler handler;
     EXPECT_FALSE(handler.HandleRightCommit(ctx, std::optional<std::string>("gua"), 1, 2));
     ASSERT_EQ(ctx.input_buffer.selections.size(), 1u);
@@ -1956,7 +1980,7 @@ TEST(T9RightCommitHandlerTest, DoublePinyinPartialLeavesTypedDigitsOnly) {
     SyllableOption gx("gx", 2);
     auto ctx = MakeContext({"494242", {gx}, 2, T9StateMachine::State::kSelection,
                             gx, std::string("494242"), "", {gx}});
-    ctx.double_pinyin = true;
+    ctx.by_keys = true;
     T9RightCommitHandler handler;
     EXPECT_FALSE(handler.HandleRightCommit(ctx, std::optional<std::string>("gua hao"), 2, 4));
     EXPECT_TRUE(ctx.input_buffer.selections.empty());
