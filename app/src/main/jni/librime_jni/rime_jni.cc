@@ -1945,7 +1945,8 @@ public:
         const bool refined = (session->schema()->config()->GetString("cyime_omission_schema", &schema) ||
                               session->schema()->config()->GetString("cyime_edit_schema", &schema)) &&
                              cyime::RefineOmission(session->context());
-        return cyime::RefinePronoun(session->context()) || refined || chosen;
+        const bool pronoun = cyime::RefinePronoun(session->context());
+        return cyime::RefineHomophone(session->context()) || pronoun || refined || chosen;
     }
 
     bool refineWords() {
@@ -1953,7 +1954,8 @@ public:
         auto session = rime::Service::instance().GetSession(session_id_);
         if (!session) return false;
         const bool chosen = cyime::RefineWordChoice(session->context());
-        return cyime::RefinePronoun(session->context()) || chosen;
+        const bool pronoun = cyime::RefinePronoun(session->context());
+        return cyime::RefineHomophone(session->context()) || pronoun || chosen;
     }
 
     bool refineT9Sentences() {

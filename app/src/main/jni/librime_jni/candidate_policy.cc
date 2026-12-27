@@ -3,6 +3,7 @@
 #include "basic_particle_choices.h"
 #include "mixed_input.h"
 #include "fuzzy_rank.h"
+#include "homophone_slips.h"
 #include "mixed_word_rank.h"
 #include <algorithm>
 #include <cctype>
@@ -245,9 +246,15 @@ bool WholeAndSpelt(const an<Candidate>& candidate, size_t end) {
 // `phrase` with its first 他, 她 or 它 written as `pronoun`: the same keys and the same syllable, so the only thing that tells
 // them apart is who is meant. The dictionaries and the sentences the engine makes often have only one of the three (他家的
 // but no 它家的), and then the other could not be typed in one go. What was learned of the word is not said of the new one.
+an<Phrase> Rewritten(const an<Phrase>& phrase, size_t at, const string& pronoun);
 an<Phrase> WithPronoun(const an<Phrase>& phrase, const string& pronoun) {
   const size_t at = phrase ? cyime::PronounAt(phrase->text(), true) : string::npos;
   if (at == string::npos || pronoun.empty() || !phrase->text().compare(at, pronoun.size(), pronoun)) return nullptr;
+  return Rewritten(phrase, at, pronoun);
+}
+
+// `phrase` with what stands at `at` written as `pronoun`, of the same length and read the same.
+an<Phrase> Rewritten(const an<Phrase>& phrase, size_t at, const string& pronoun) {
   const auto write = [&pronoun](DictEntry* word, size_t from) {
     word->text.replace(from, pronoun.size(), pronoun);
     word->weight -= word->evidence_bonus;
@@ -2429,6 +2436,75 @@ class CandidatePolicy : public Filter {
     ahead += weight * (scores[1] - scores[0]);
     return ahead + pull > 0 ? text : string();
   }
+  static bool PutsHomophonesRight() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_HOMOPHONES=0 leaves them, as before 2026-12-27.
+    static const bool on = [] { const char* v = std::getenv("CYIME_HOMOPHONES"); return !v || *v != '0'; }();
+    return on;
+#else
+    return true;
+#endif
+  }
+  // The first candidate has a character another one is often written for (homophone_slips.h): the same with that one, when the
+  // models, set right by what they are off, find it likelier. Null: it stays.
+  an<Phrase> HomophoneToLead(const an<Phrase>& first, const string& before) {
+    const size_t length = HanCharacters(first->text()).size();
+    if (length < 3 || length > T9MostCharacters() || !edit_model_ || word_model_.empty() || !PutsHomophonesRight()) return nullptr;
+    auto slips = cyime::homophone::Find(first->text());
+    if (slips.empty() || !T9SentenceModelLoaded(word_model_)) return nullptr;
+    if (!spelling_) {
+      auto* component = Dictionary::Require("dictionary");
+      spelling_.reset(component ? component->Create(Ticket(engine_, "translator")) : nullptr);
+      if (spelling_) spelling_->Load();
+    }
+    vector<string> syllables;
+    if (!spelling_ || !spelling_->Decode(first->code(), &syllables) || syllables.size() != length) return nullptr;
+    const auto sentence = As<Sentence>(first);
+    vector<string> texts{first->text()};
+    vector<cyime::homophone::Slip> asked;
+    for (const auto& slip : slips) {
+      const size_t end = slip.at + string(slip.pair->from).size();
+      if (syllables[HanCharacters(first->text().substr(0, end)).size() - 1] != slip.pair->reading) continue;
+      // All of it in one word, and not one of several characters that the user has chosen himself.
+      bool whole = !sentence;
+      size_t from = 0;
+      if (sentence) for (const auto& word : sentence->components()) {
+        if (slip.at >= from && end <= from + word.text.size())
+          whole = word.text.size() <= string(slip.pair->from).size() || word.choices <= 0;
+        from += word.text.size();
+      }
+      string text = cyime::homophone::Written(first->text(), slip);
+      if (!whole || hidden.count(text)) continue;
+      texts.push_back(std::move(text));
+      asked.push_back(slip);
+    }
+    if (asked.empty()) return nullptr;
+    vector<double> scores;
+    const bool numeric = NineKeys(engine_->context()->input());
+    const string read = numeric && cyime::GoesOnAfterHan(before) ? cyime::HanRightBefore(before) : before;
+    if (!T9ScoreSentencesSync(word_model_, read, texts, &scores, 1) || !std::isfinite(scores[0])) return nullptr;
+    const auto value = [&](const string& words) {
+      vector<int32_t> parts;
+      edit_model_->Decompose(words, &parts);
+      return edit_model_->Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, true, true, parts, nullptr, nullptr);
+    };
+    const double own = value(texts[0]);
+    size_t best = 0;
+    double most = 0;
+    for (size_t i = 1; i < texts.size(); ++i) {
+      if (!std::isfinite(scores[i])) continue;
+      const double words = value(texts[i]) - own, characters = scores[i] - scores[0];
+      const double ahead = cyime::homophone::Ahead(asked[i - 1], words, characters);
+#if defined(CYIME_T9_WORK_COUNTERS)
+      // For tools/ime_lab/public_eval/homophones.py.
+      static std::FILE* const dump = [] { const char* v = std::getenv("CYIME_HOMOPHONE_DUMP"); return v && *v ? std::fopen(v, "w") : nullptr; }();
+      if (dump) std::fprintf(dump, "%s\t%s\t%s\t%s\t%.3f\t%.3f\n", texts[0].c_str(), texts[i].c_str(), asked[i - 1].pair->from,
+                             asked[i - 1].pair->to, words, characters), std::fflush(dump);
+#endif
+      if (ahead > most) { most = ahead; best = i; }
+    }
+    return best ? Rewritten(first, asked[best - 1].at, asked[best - 1].pair->to) : nullptr;
+  }
   // One word at a time (没有 | 一遍, 昨晚 | 刷): the sentence model weighs whole sentences, and a word on its own came
   // first by how common it is, helped only by the two words before (t9/context_weight). After a pause the words that
   // read all the keys are weighed by the same small language model, which reads up to 16 characters of what is
@@ -2980,6 +3056,7 @@ class CandidatePolicy : public Filter {
     return omission_.get();
   }
   the<Translator> omission_;
+  the<Dictionary> spelling_;  // HomophoneToLead
   the<EditLookup> edits_;
   string edit_id_, omission_id_;
   std::shared_ptr<const T9NgramModel> edit_model_;
@@ -3276,6 +3353,49 @@ bool RefinePronoun(rime::Context* context) {
   if (!menu->Prepare(2)) return false;
   segment.menu = menu;
   registered->second->SetChosen(text);
+  return true;
+}
+
+// The last step of the pause, over the menu as it stands (RefinePronoun): the first sentence with a character put right.
+bool RefineHomophone(rime::Context* context) {
+  const auto registered = spelling_policies.find(context);
+  if (!context || registered == spelling_policies.end() || !registered->second->ChoosesWords() ||
+      context->caret_pos() != context->input().size() || RestStart(context->composition()) == kNoRest ||
+      context->composition().back().selected_index != 0 || !context->get_property("cyime_aux").empty() ||
+      !context->get_property("cyime_aux_auto").empty()) return false;
+  auto& segment = context->composition().back();
+  const auto shown = segment.menu && segment.menu->Prepare(2) ? segment.menu->GetCandidateAt(0) : nullptr;
+  const auto first = shown ? As<Phrase>(Candidate::GetGenuineCandidate(shown)) : nullptr;
+  if (!first || shown->type() == "cyime_omission" || shown->type() == "cyime_spelling_edit" || first->type() == "user_phrase" ||
+      first->start() != segment.start || first->end() != context->input().size() || !first->is_exact_match() ||
+      Corrected(first)) return false;
+  an<Phrase> made = first;
+  // More than one of them in a sentence: one after the other.
+  for (int i = 0; i < 3; ++i) {
+    const auto next = registered->second->HomophoneToLead(made, TextBefore(context));
+    if (!next) break;
+    made = next;
+  }
+  if (made == first) return false;
+  an<Candidate> leads = made;
+  if (shown != first) {  // written otherwise than the dictionary has it: the same characters around the others
+    const string was = first->text(), is = made->text();
+    string as_shown = shown->text();
+    if (as_shown.size() != was.size()) return false;
+    for (size_t i = 0; i < was.size(); ++i) {
+      if (was[i] == is[i]) continue;
+      if (as_shown[i] != was[i]) return false;
+      as_shown[i] = is[i];
+    }
+    leads = New<AsShown>(made, shown, as_shown);
+  }
+  const string code = pins::ActiveCode(context);
+  if ((!pins::Pinned(code).empty() && pins::PinnedPlace(code, leads->text()) != 0) || pins::Blocked(context, leads->text()) ||
+      pins::Blocked(context, made->text())) return false;
+  auto menu = New<Menu>();
+  menu->AddTranslation(New<OneBefore>(leads, segment.menu));
+  if (!menu->Prepare(2)) return false;
+  segment.menu = menu;
   return true;
 }
 

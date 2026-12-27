@@ -15,6 +15,8 @@ bool RefineWordChoice(rime::Context* context);
 // After the sentences are weighed: 他, 她 or 它 in the first one as typed here last (recent_pronoun.h), also where the engine
 // made it with another one only. True when another sentence leads the menu now.
 bool RefinePronoun(rime::Context* context);
+// The first sentence with a homophone put right (homophone_slips.h).
+bool RefineHomophone(rime::Context* context);
 // The word it chose for what is being typed no longer comes first (the user has it forgotten).
 void DropWordChoice(rime::Context* context);
 // Called under the engine lock, before any schema/session is created.
