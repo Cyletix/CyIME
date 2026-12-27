@@ -281,7 +281,7 @@ ProcessResult T9Processor::HandleSeparatorKey() {
 
     // 追加分隔符位置；后续数字键通过 separator_positions 在 ToRimeInputString 中插入分隔符
     input_buffer_.separator_positions.push_back(new_pos);
-    undo_model_.SeparatorPressed(new_pos);  // 段模型双写（kSeparator op，回退按位置删除）
+    undo_model_.SeparatorPressed();  // 段模型双写（kSeparator op，回退按位置删除）
     // 锁定左侧面板为第一个分隔符前的数字段，后续按键不刷新左侧候选区
     separator_consumed_digits_ = input_buffer_.digit_sequence.substr(
         0, input_buffer_.separator_position());
@@ -317,7 +317,7 @@ ProcessResult T9Processor::HandleApostropheKey() {
     }
 
     input_buffer_.separator_positions.push_back(new_pos);
-    undo_model_.SeparatorPressed(new_pos);  // 段模型双写（kSeparator op，回退按位置删除）
+    undo_model_.SeparatorPressed();  // 段模型双写（kSeparator op，回退按位置删除）
     // 锁定左侧面板为第一个分隔符前的数字段
     separator_consumed_digits_ = input_buffer_.digit_sequence.substr(
         0, input_buffer_.separator_position());
@@ -666,6 +666,11 @@ bool T9Processor::ChooseWord(const std::string& candidate_pinyin,
 
     // 必须先把 handler 消费结果回写 input_buffer_（consumed/unassigned 更新）。
     ApplyHandlerContext(ctx);
+    // 点过左栏读音再选的，选掉的键不留在编码里：拂动固定的字母跟着前移，不然落到后面别的键上，
+    // 「这家」点左栏选掉以后，餐的 c 挪到了「馆」上，馆、管 哪一页都没有（2026-12-27）。
+    MoveLetterConstraints(static_cast<int>(input_buffer_.digit_sequence.size()) -
+                              static_cast<int>(digit_seq_before_commit.size()),
+                          static_cast<int>(input_buffer_.digit_sequence.size()));
 
     // 记录召回索引，供 MemorizeEntry 写入用户词典。
     // partial commit 时如果 left_select_key 比已保存的短，保留之前的值不覆盖。
@@ -915,7 +920,7 @@ void T9Processor::AdoptLetterInput() {
             if (pos == 0 || (!input_buffer_.separator_positions.empty() &&
                              input_buffer_.separator_positions.back() == pos)) continue;
             input_buffer_.separator_positions.push_back(pos);
-            undo_model_.SeparatorPressed(pos);
+            undo_model_.SeparatorPressed();
             continue;
         }
         const char digit = kDigitOfLetter[c - 'a'];

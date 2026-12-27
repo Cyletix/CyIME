@@ -21,14 +21,14 @@ public final class GoalTypingProbe {
   static final Map<String, Integer> kinds = new TreeMap<>();
   static final Map<String, List<String>> samples = new HashMap<>();
   static final ArrayDeque<String> trace = new ArrayDeque<>();
-  static final int LOOK = 5000, TRACE = Integer.getInteger("trace", 40);
+  static final int LOOK = 5000, SHOWN = 500, TRACE = Integer.getInteger("trace", 40);
   static RimeEngine e;
   static String schema, goal, before;
   static Random r;
   static boolean nine, idle;
   static int sentences, picks, pauses, undone, rails, unclear;
 
-  /** 一个字：想打的字、它的键、怎么打的。 */
+  /** 一个字：想打的字、它的键、怎么打的。SHOWN：nativeInspectCandidates 最多给这么多个，再后面的看不到。 */
   static final class Syllable {
     String text, pinyin, keys;
     boolean full = true;
@@ -205,7 +205,7 @@ public final class GoalTypingProbe {
       if (best < 0) {
         if (typed < all.size()) continue;  // 还没打完：接着打，回头再选
         Syllable s = all.get(done);
-        report(s.full ? "想要的字哪一页都没有" : "只打声母的字没有（提示）", rest + " 键 " + keysOf(all.subList(0, typed), done) + " 编码 " + e.nativeGetInput()
+        report(rows.length >= SHOWN ? "想要的字在 500 个以后（提示）" : s.full ? "想要的字哪一页都没有" : "只打声母的字没有（提示）", rest + " 键 " + keysOf(all.subList(0, typed), done) + " 编码 " + e.nativeGetInput()
             + " 首选 " + (rows.length > 0 ? rows[0][0] : "无") + " 共 " + rows.length + retyped(keysOf(all.subList(0, typed), done), rest));
         clear();
         return;

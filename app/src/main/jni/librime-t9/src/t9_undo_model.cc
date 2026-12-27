@@ -79,11 +79,45 @@ void T9UndoModel::ConsumeTail(int n, bool linked_rc) {
     }
     T9SegmentOp op = T9SegmentOp::TailConsume(n, tail_digits_);
     op.segment_index = static_cast<int>(segments_.size());
+    TakeSeparators(&op);
     op.linked_rc = linked_rc;  // 与 kRC 同一次右选 → undo 联动整体撤销
     tail_digits_.erase(0, static_cast<size_t>(n));
     op.rc_digit_seq_len = static_cast<int>(ToBuffer().digit_sequence.size());
     ops_.push_back(op);
     ResetDeletePhase();  // 新输入打断删除阶段
+}
+
+// 分词键的位置按 digitSeq 数。选词用掉 tail 开头 n 个键，后面的分词键要跟着前移，夹在用掉的键里的先收起来；
+// 撤回时原样放回（2026-12-27：以前不挪，9468'25 前面选过两个词再退格，成了 94'6825，「周」只剩 zh 两个键）。
+void T9UndoModel::TakeSeparators(T9SegmentOp* consume) {
+    const int start = SegmentDigitStart(consume->segment_index), end = start + consume->tail_consumed;
+    std::vector<int> behind;
+    for (const int pos : separator_positions_) {
+        if (pos <= start) behind.push_back(pos);
+        else if (pos <= end) consume->taken_separators.push_back(pos - start);
+        else behind.push_back(pos - consume->tail_consumed);
+    }
+    separator_positions_ = std::move(behind);
+    for (auto& op : ops_) {
+        if (op.kind != T9SegmentOp::kSeparator || op.pos <= start) continue;
+        op.pos = op.pos <= end ? -1 - (op.pos - start) : op.pos - consume->tail_consumed;
+    }
+}
+
+void T9UndoModel::ReturnSeparators(const T9SegmentOp& consume) {
+    const int start = SegmentDigitStart(consume.segment_index);
+    for (int& pos : separator_positions_) if (pos > start) pos += consume.tail_consumed;
+    for (auto& op : ops_) if (op.kind == T9SegmentOp::kSeparator && op.pos > start) op.pos += consume.tail_consumed;
+    for (const int taken : consume.taken_separators) {
+        separator_positions_.push_back(start + taken);
+        // 收起来的那一下操作：从栈顶往下第一个对得上的就是这次选词收的。
+        for (auto op = ops_.rbegin(); op != ops_.rend(); ++op) {
+            if (op->kind != T9SegmentOp::kSeparator || op->pos != -1 - taken) continue;
+            op->pos = start + taken;
+            break;
+        }
+    }
+    std::sort(separator_positions_.begin(), separator_positions_.end());
 }
 
 void T9UndoModel::SeparatorPressed(int pos) {
@@ -334,6 +368,7 @@ bool T9UndoModel::Backspace() {
             return true;
         }
         delete_mode_ = false;
+        delete_min_pos_ = -1;  // 删空了这一区，前面的分词键也该删得到
     }
     // 无段操作 或 栈顶是分词键 → 位置删除（阶段 B 语义，分词键只在 B 删除）
     if (ops_.empty() || ops_.back().kind == T9SegmentOp::kSeparator) {
@@ -679,6 +714,7 @@ bool T9UndoModel::UndoOp(const T9SegmentOp& op) {
                 (static_cast<int>(i) < op.segment_index ? earlier : later) += seg.digits;
                 seg.digits.clear();
             }
+            ReturnSeparators(op);
             tail_digits_ = earlier + op.prev_tail.substr(0, static_cast<size_t>(op.tail_consumed)) + later + tail_digits_;
             // 和 kRC 同一次选词时由 kRC 计：App 按这个数删已选的词，多计会把前面选好的词也删掉。
             if (!op.linked_rc) undone_commit_count_++;

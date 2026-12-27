@@ -1804,6 +1804,7 @@ namespace {
 struct RandomUndo {
     T9UndoModel m;
     std::vector<std::string> picked;  // 每次选词用掉的键
+    std::string parted;               // 后面按过分词键的那些键
     std::string trace;
     char next = '!';
 
@@ -1819,8 +1820,24 @@ struct RandomUndo {
         next = next == '~' ? '!' : static_cast<char>(next + 1);
     }
     void Separate() {
-        trace += " '";
-        m.SeparatorPressed(static_cast<int>(m.ToBuffer().digit_sequence.size()));
+        if (parted.find(Left().back()) != std::string::npos) return;
+        trace += " 分";
+        m.SeparatorPressed();
+        parted += Left().back();
+    }
+    // 分词键一直在当初那个键后面。
+    std::string Parted() const {
+        const std::string left = Left();
+        const T9Buffer buffer = m.ToBuffer();
+        std::string behind;
+        for (const int pos : buffer.separator_positions) {
+            EXPECT_TRUE(pos > 0 && pos <= static_cast<int>(buffer.digit_sequence.size())) << pos << trace;
+            if (pos <= 0 || pos > static_cast<int>(buffer.digit_sequence.size())) continue;
+            const char key = buffer.digit_sequence[static_cast<size_t>(pos) - 1];
+            EXPECT_NE(parted.find(key), std::string::npos) << "分词键跑到了「" << key << "」后面，还剩 " << left << trace;
+            behind += key;
+        }
+        return behind;
     }
     // 左栏只接没点过的键。
     int Unread() const { return static_cast<int>(m.ToBuffer().unassigned().size()); }
@@ -1853,7 +1870,7 @@ struct RandomUndo {
         return true;
     }
     bool Back() {
-        const std::string left = Left();
+        const std::string left = Left(), before = Parted();
         trace += " 退";
         if (!m.Backspace()) return false;
         const int undone = m.ConsumeUndoneCommitCount();
@@ -1861,11 +1878,19 @@ struct RandomUndo {
         if (undone == 0) {
             EXPECT_TRUE(now == left || (!left.empty() && now == left.substr(0, left.size() - 1)))
                 << "「" << left << "」→「" << now << "」" << trace;
+            // 分词键也是退格删掉的：删了就不再等它回来。
+            const std::string behind = Parted();
+            for (const char key : before)
+                if (behind.find(key) == std::string::npos) parted.erase(std::remove(parted.begin(), parted.end(), key), parted.end());
         } else {
             EXPECT_EQ(undone, 1) << trace;
             EXPECT_FALSE(picked.empty()) << trace;
             if (picked.empty()) return false;
             EXPECT_EQ(now, picked.back() + left) << trace;
+            const std::string behind = Parted();
+            for (const char key : picked.back())
+                if (parted.find(key) != std::string::npos)
+                    EXPECT_NE(behind.find(key), std::string::npos) << "「" << key << "」后面的分词键没回来" << trace;
             picked.pop_back();
         }
         return true;

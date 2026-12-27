@@ -85,7 +85,9 @@ struct T9SegmentOp {
     // 随后 undo he → 删 3 → 删 4——'3' 是 he 的 'e'，不是独立数字）。
     int released_seg = -1;
     int released_count = 0;
-    // kSeparator：分词键在 digitSeq 中的插入位置（分隔符位置）
+    // kTailConsume：夹在用掉的键里的分词键，从用掉的第一个键数起的位置
+    std::vector<int> taken_separators;
+    // kSeparator：分词键在 digitSeq 中的插入位置（分隔符位置）；负数：正被一次选词收着，见 TakeSeparators
     int pos = -1;
 
     static T9SegmentOp LC(int idx) { return {kLC, idx, {}}; }
@@ -137,6 +139,8 @@ public:
     // 分词键（分隔符）：不消费数字，在 digitSeq 中标记插入位置（完整输入位置）。
     // 作为独立操作入栈（kSeparator），回退时按位置从后往前删除。
     void SeparatorPressed(int pos);
+    // 在已有的键后面按。选过词以后，处理器那份编码还带着选掉的键，位置和这里数的不一样。
+    void SeparatorPressed() { SeparatorPressed(TotalDigitLength()); }
 
     // ── 集成辅助（T9Processor / T9RightCommitHandler 渐进集成用）──
 
@@ -259,6 +263,8 @@ private:
     // undo 段后设置删除区最小位置（最早关联段的起始完整位置）；
     // kTailConsume/kSeparator 不改变删除区。
     void SetDeleteMinPosForOp(const T9SegmentOp& op);
+    void TakeSeparators(T9SegmentOp* consume);
+    void ReturnSeparators(const T9SegmentOp& consume);
     // 段 idx 的 digits 在 digitSeq 中的起始位置（前面段 digits 长度之和）
     int SegmentDigitStart(int idx) const;
     // digitSeq 位置 → 完整输入位置（加其前的分隔符数）
