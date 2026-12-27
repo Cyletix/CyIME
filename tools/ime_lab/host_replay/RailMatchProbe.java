@@ -69,6 +69,35 @@ public final class RailMatchProbe {
     return syllables >= 0 && rows.length > 5 ? 0 : 1;
   }
 
+  // The code edited, a letter flicked behind it, two words picked and the second taken back: the flicked letter is still on its own
+  // key (你看 | 是…: 是 is offered again). Until 2026-12-28 it stood as many keys further on as the first word had.
+  static int flickedAndTakenBack() throws Exception {
+    type("64", null, 0);
+    if (!e.nativeT9ReplaceEditableSuffix("64")) throw new Exception("not edited: 64");
+    e.nativeT9FlushRimeInput();
+    for (char c : "526".toCharArray()) { e.nativeProcessKey(c, 0); e.nativeT9FlushRimeInput(); }
+    if (!e.nativeT9FixLetter("s")) throw new Exception("not flicked: s");
+    e.nativeT9FlushRimeInput();
+    for (char c : "44943948264".toCharArray()) { e.nativeProcessKey(c, 0); e.nativeT9FlushRimeInput(); }
+    for (String word : new String[] {"你看", "是"}) if (!pick(word)) { System.out.println("FLICK 你看|是 没有「" + word + "」"); return 1; }
+    e.nativeProcessKey(0xff08, 0);
+    e.nativeT9FlushRimeInput();
+    for (String[] row : e.nativeInspectCandidates(300)) if (row[0].equals("是")) return 0;
+    System.out.println("FLICK 选了 你看、是，退格撤回「是」以后，拂出的 s 对到了别的键上：候选里没有「是」");
+    return 1;
+  }
+
+  static boolean pick(String word) {
+    for (String[] row : e.nativeInspectCandidates(300)) {
+      if (!row[0].equals(word)) continue;
+      e.nativeT9SelectCandidate(row[1], word, word.length());
+      e.nativeT9FlushRimeInput();
+      e.nativeSetInput(e.nativeT9GetRemainingDigits());
+      return true;
+    }
+    return false;
+  }
+
   // A key changed inside the code, then a word for part of it tapped: the keys behind it stay, and one backspace brings the word's
   // keys back. Until 2026-12-27 every key behind it was lost.
   static int[] edited(String typed, String edited) throws Exception {
@@ -135,7 +164,7 @@ public final class RailMatchProbe {
     Thread.sleep(3000);  // the sentence model loads
     int hidden = shortOnes("改成一串数字", "94369448264", "94369448264", -1) + shortOnes("改成一串字母", "9694482664", "woxihuanni", -1)
         + shortOnes("光标在点过的读音里", "426583", "", 2)
-        + flicked("784726", "b", "86364", "虽然") + flicked("784726", "c", "", "虽然") + flicked("9694482664", "y", "", "我喜欢你");
+        + flicked("784726", "b", "86364", "虽然") + flicked("784726", "c", "", "虽然") + flicked("9694482664", "y", "", "我喜欢你") + flickedAndTakenBack();
     int editedTaps = 0, editedWrong = 0;
     for (String[] one : new String[][] {{"42658333674", "426583336748"}, {"9436944826", "94369448264"}, {"42658333674", "gan583336748"},
         {"9694482664", "woxihuanni"}, {"4265833367", "gan'jue'33367"}}) {

@@ -3258,7 +3258,7 @@ index 6740e99..a9d86f8 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/user_dictionary.cc b/src/rime/dict/user_dictionary.cc
-index 953c59c..c934cdd 100644
+index 953c59c..2650282 100644
 --- a/src/rime/dict/user_dictionary.cc
 +++ b/src/rime/dict/user_dictionary.cc
 @@ -7,9 +7,15 @@
@@ -3852,7 +3852,7 @@ index 953c59c..c934cdd 100644
  an<UserDictEntryCollector> UserDictionary::Lookup(
      const SyllableGraph& syll_graph,
      size_t start_pos,
-@@ -327,21 +744,43 @@ an<UserDictEntryCollector> UserDictionary::Lookup(
+@@ -327,21 +744,47 @@ an<UserDictEntryCollector> UserDictionary::Lookup(
    if (!table_ || !prism_ || !loaded() ||
        start_pos >= syll_graph.interpreted_length)
      return nullptr;
@@ -3892,6 +3892,10 @@ index 953c59c..c934cdd 100644
 +    code_prefixes_revision_ = PrefixRevision();
 +    code_prefixes_ready_ = true;
 +  }
++  // CyIME (2026-12-28): a commit being written is not seen by the cursor, and nothing says so when it is written: what is
++  // found missing meanwhile (the next part of the same commit looks for the words that give way to it) is not kept, or the
++  // word just learned was not found again until another one that begins alike was learned.
++  if (const auto db = As<Transactional>(db_); db && db->in_transaction()) code_prefixes_ready_ = false;
    string prefix;
    DfsLookup(syll_graph, start_pos, prefix, &state);
    if (state.query_result.empty())
@@ -3901,7 +3905,7 @@ index 953c59c..c934cdd 100644
    for (auto& v : state.query_result) {
      auto& entries = v.second;
      entries.Sort();
-@@ -368,6 +807,9 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
+@@ -368,6 +811,9 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
                                     bool predictive,
                                     size_t limit,
                                     string* resume_key) {
@@ -3911,7 +3915,7 @@ index 953c59c..c934cdd 100644
    TickCount present_tick = tick_ + 1;
    size_t len = input.length();
    size_t start = result->cache_size();
-@@ -430,9 +872,254 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
+@@ -430,9 +876,254 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
    return UpdateEntry(entry, commits, "");
  }
  
@@ -4166,7 +4170,7 @@ index 953c59c..c934cdd 100644
    string code_str(entry.custom_code);
    if (code_str.empty() && !TranslateCodeToString(entry.code, &code_str))
      return false;
-@@ -448,23 +1135,104 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry,
+@@ -448,23 +1139,104 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry,
      key.insert(0, new_entry_prefix);
    }
    if (commits > 0) {
@@ -4273,7 +4277,7 @@ index 953c59c..c934cdd 100644
    tick_ += increment;
    try {
      return db_->MetaUpdate("/tick", std::to_string(tick_));
-@@ -496,6 +1264,18 @@ bool UserDictionary::NewTransaction() {
+@@ -496,6 +1268,18 @@ bool UserDictionary::NewTransaction() {
    if (!db)
      return false;
    CommitPendingTransaction();
@@ -4292,7 +4296,7 @@ index 953c59c..c934cdd 100644
    transaction_time_ = time(NULL);
    return db->BeginTransaction();
  }
-@@ -506,7 +1286,26 @@ bool UserDictionary::RevertRecentTransaction() {
+@@ -506,7 +1290,26 @@ bool UserDictionary::RevertRecentTransaction() {
      return false;
    if (time(NULL) - transaction_time_ > 3 /*seconds*/)
      return false;
@@ -4320,7 +4324,7 @@ index 953c59c..c934cdd 100644
  }
  
  bool UserDictionary::CommitPendingTransaction() {
-@@ -522,10 +1321,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
+@@ -522,10 +1325,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
      return false;
    result->clear();
    for (const SyllableId& syllable_id : code) {
@@ -4332,7 +4336,7 @@ index 953c59c..c934cdd 100644
      if (spelling.empty()) {
        LOG(ERROR) << "Error translating syllable_id '" << syllable_id << "'.";
        result->clear();
-@@ -565,6 +1361,8 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
+@@ -565,6 +1365,8 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
    e = New<DictEntry>();
    e->text = key.substr(separator_pos + 1);
    e->commit_count = v.commits;

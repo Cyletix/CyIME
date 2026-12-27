@@ -1141,7 +1141,9 @@ bool T9Processor::MatchesLetterConstraints(size_t rime_start, size_t rime_end, c
 // RIME input 里 [at] 前面打了几个键：选中段（点的读音、改过的整串编码）各按它占的键数，后面的数字一个一个数。
 int T9Processor::KeysBefore(const std::string& rime_input, size_t at) const {
     size_t pos = 0;
-    int keys = 0;
+    // 撤回选过的一段以后，编码前面还带着更早选掉的键（RIME 里没有），拂出的字母照整串数：选「你看」「是」再撤回「是」，
+    // 固定在 7 上的 s 落到了两个键后面，「是」一个都不列（2026-12-28）。
+    int keys = std::max(0, input_buffer_.consumed_count - input_buffer_.selections_digit_length());
     for (const auto& sel : input_buffer_.selections) {
         while (pos < rime_input.size() && (rime_input[pos] == '\'' || rime_input[pos] == ' ')) ++pos;
         if (pos >= at || sel.pinyin.empty() || rime_input.compare(pos, sel.pinyin.size(), sel.pinyin) != 0) break;

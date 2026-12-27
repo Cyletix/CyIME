@@ -162,6 +162,30 @@ int main(int argc, char** argv) {
   compare(4, "一个词也没学过");
   check(learn(40), "学不进去");
   compare(300, "学了 40 个");
+  // 一次上屏还没写进库的时候查（同一次上屏的后一段要看有没有别的词让位），查不到刚学的；写进去以后要查得到，不能一直当成没有。
+  {
+    DictEntry entry;
+    entry.text = "w" + std::to_string(words.size());
+    // 开头两个字别的词都没有
+    const auto begins = [&](int a, int b) { return std::any_of(words.begin(), words.end(), [&](const auto& w) {
+      return w.second.size() > 1 && w.second[0] == a && w.second[1] == b; }); };
+    int second = 0;
+    while (begins(3, second)) ++second;
+    for (int id : {3, second, 5}) entry.code.push_back(id);
+    SyllableGraph graph;
+    graph.input_length = graph.interpreted_length = entry.code.size();
+    for (size_t at = 0; at < entry.code.size(); ++at) {
+      auto& edge = graph.edges[at][at + 1][entry.code[at]];
+      edge.type = kNormalSpelling;
+      edge.end_pos = at + 1;
+      graph.indices[at][entry.code[at]].push_back(&edge);
+    }
+    check(user.NewTransaction() && user.UpdateEntry(entry, 1), "学不进去");
+    ByLookup(user, graph);
+    check(user.CommitPendingTransaction(), "写不进去");
+    words[entry.text] = {entry.code.begin(), entry.code.end()};
+    check(ByLookup(user, graph) == OneByOne(graph, words), "上屏途中查过一次，写进去以后就查不到了");
+  }
   for (int i = 0; i < 60; ++i) { check(learn(1), "学不进去"); compare(4, "学一个查几次"); }
   check(learn(2500), "学不进去");
   compare(300, "学了两千多个");
