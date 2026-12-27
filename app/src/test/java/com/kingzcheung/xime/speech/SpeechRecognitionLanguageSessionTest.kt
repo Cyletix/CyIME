@@ -313,6 +313,31 @@ class SpeechRecognitionLanguageSessionTest {
         assertTrue(f.errors.isEmpty())
     }
 
+    /**
+     * The new backend is ready before the stopped recording's finishing reached the main thread (CI 52003257155: the test above
+     * timed out once this way). The start used to be dropped, silently: the button went back to idle.
+     */
+    @Test fun aBackendReadyBeforeTheLastRecordingIsClearedStillStarts() = Fixture().use { f ->
+        f.manager.startRecognition()
+        f.session()
+        f.manager.stopRecognition()
+        f.backend.allowClose.countDown()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (f.backend.completedStops.get() < 1 && System.nanoTime() < deadline) Thread.sleep(5)
+        Thread.sleep(200)  // its finishing is posted right after the backend is let go
+        val held = ArrayList<Runnable>().also { f.queue.drainTo(it) }  // the main thread is busy: none of it has run
+        f.useLocal = false
+        f.pluginId = "online-b"
+        f.manager.startRecognition()
+        val loaded = f.queue.poll(5, TimeUnit.SECONDS)
+        assertNotNull("the new backend never got ready", loaded)
+        loaded!!.run()  // ready first, the old recording's finishing after it
+        held.forEach { it.run() }
+        f.await { f.onlineBackend.sessions.isNotEmpty() }
+        assertEquals(1, f.onlineBackend.events.count { it.startsWith("start:") })
+        assertTrue(f.errors.isEmpty())
+    }
+
     @Test fun changingOnlinePluginReplacesBackendBeforeNextRecording() = Fixture(preload = false).use { f ->
         f.useLocal = false
         f.pluginId = "online-a"

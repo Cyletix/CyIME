@@ -445,6 +445,7 @@ internal fun rememberImeKeyboardCallbacks(
                 handwritingOutput = { if (service.traditionalChineseOutput()) service.rimeEngine::toTraditional else null },
             ),
             t9 = T9Callbacks(
+                t9ListWaiting = { service.expandedCandidatesLoading },
                 t9LeftContext = {
                     if (service.candidateState.value.inputText.isNotEmpty() || service.t9PartialSegments.isNotEmpty() ||
                         service.isSecretEditor()) null
