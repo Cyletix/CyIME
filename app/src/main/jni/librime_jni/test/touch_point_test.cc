@@ -230,10 +230,13 @@ use_preset_vocabulary: false
     const rime::Ticket ticket(engine.get(), "translator");
     const auto translator = rime::New<rime::ScriptTranslator>(ticket);
     std::unique_ptr<rime::Corrector> corrector(rime::CorrectorComponent().Create(ticket));
-    // 第一个 han 还能读成 hen 吗（id 见上）。
-    const auto first = [&](const std::string& neighbors, const std::string& keys) -> std::string {
+    // 第一个 han 还能读成 hen 吗（id 见上）。picked：选掉了前几个键。
+    const auto first = [&](const std::string& neighbors, const std::string& keys, size_t picked = 0) -> std::string {
       engine->context()->set_property("cyime_neighbors", neighbors);
       engine->context()->set_input(keys);
+      rime::Composition composition;  // 前面选掉了 picked 个键
+      composition.push_back(rime::Segment(static_cast<int>(picked), static_cast<int>(keys.size())));
+      engine->context()->set_composition(std::move(composition));
       rime::Syllabifier syllabifier("'");
       syllabifier.EnableCorrection(corrector.get());
       rime::SyllableGraph graph;
@@ -247,13 +250,8 @@ use_preset_vocabulary: false
     rime::pausing = true;
     Expect("关着，停一下找旁边的键", first(off, "hanhanhan"), "han hen纠");
     Expect("关着，停一下但不到八个键", first(off, "hanhan"), "han");
-    {
-      rime::Composition picked;  // 选掉第一个字，剩六个键
-      picked.push_back(rime::Segment(3, 9));
-      engine->context()->set_composition(std::move(picked));
-      Expect("关着，选了前半句、剩下不到八个键", first(off, "hanhanhan"), "han");
-    }
-    engine->context()->Clear();
+    Expect("关着，选了第一个字、剩下不到八个键", first(off, "hanhanhan", 3), "han");
+    Expect("关着，选了第一个字、剩下够八个键", first(off, "hanhanhanhan", 3), "han hen纠");
     Expect("没有键位表（实体键盘、邻键纠错关着）", first("", "hanhanhan"), "han");
     rime::pausing = false;
   }

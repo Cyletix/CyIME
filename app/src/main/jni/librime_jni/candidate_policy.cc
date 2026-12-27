@@ -1033,7 +1033,7 @@ class PolicyTranslation : public Translation {
     if (head_.size() >= 2) {
       const auto top = As<Phrase>(Candidate::GetGenuineCandidate(head_.front()));
       // What is left after the first words were picked too (2026-12-28): the word had to start at the first letter of all, and
-      // behind a pick 水合 gave way to 谁也. Nine keys give the digits left as an input of their own.
+      // behind a pick 朱红 gave way to 珠海. Nine keys give the digits left as an input of their own.
       const size_t from = numeric ? 0 : head_.front()->start();
       if (top && top->end() == end_ &&
           (top->type() != "user_phrase" || ((context.explicit_aux || context.auto_aux) && Corrected(top))) &&
