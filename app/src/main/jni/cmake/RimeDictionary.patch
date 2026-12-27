@@ -1047,7 +1047,7 @@ index daec1b2..da1e3db 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..b991f00 100644
+index 85cac5c..0ce21f3 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -1064,7 +1064,7 @@ index 85cac5c..b991f00 100644
  
  using namespace rime;
  using namespace corrector;
-@@ -243,45 +247,273 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +247,277 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -1167,7 +1167,11 @@ index 85cac5c..b991f00 100644
 +}
 +
 +bool NearSearchCorrector::ReadsSlipsOnPause() const {
-+  return touch_on_pause_only_ && T9RefiningSentences() && engine_->context()->input().size() >= kPauseKeys;
++  if (!touch_on_pause_only_ || !T9RefiningSentences()) return false;
++  // The keys still to be read: what was picked before them says nothing of how sure a short word is.
++  const auto& composition = engine_->context()->composition();
++  const size_t picked = composition.empty() ? 0 : composition.back().start;
++  return engine_->context()->input().size() >= picked + kPauseKeys;
 +}
 +
  void NearSearchCorrector::ToleranceSearch(const Prism& prism,
@@ -1350,7 +1354,7 @@ index 85cac5c..b991f00 100644
        }
      }
    }
-@@ -299,6 +531,55 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +535,55 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {

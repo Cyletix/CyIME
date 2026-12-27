@@ -247,6 +247,13 @@ use_preset_vocabulary: false
     rime::pausing = true;
     Expect("关着，停一下找旁边的键", first(off, "hanhanhan"), "han hen纠");
     Expect("关着，停一下但不到八个键", first(off, "hanhan"), "han");
+    {
+      rime::Composition picked;  // 选掉第一个字，剩六个键
+      picked.push_back(rime::Segment(3, 9));
+      engine->context()->set_composition(std::move(picked));
+      Expect("关着，选了前半句、剩下不到八个键", first(off, "hanhanhan"), "han");
+    }
+    engine->context()->Clear();
     Expect("没有键位表（实体键盘、邻键纠错关着）", first("", "hanhanhan"), "han");
     rime::pausing = false;
   }

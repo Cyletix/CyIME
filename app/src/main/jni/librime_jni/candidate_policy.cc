@@ -1032,13 +1032,16 @@ class PolicyTranslation : public Translation {
     // own keys (spelt_in_full; quality_len stops at three syllables).
     if (head_.size() >= 2) {
       const auto top = As<Phrase>(Candidate::GetGenuineCandidate(head_.front()));
+      // What is left after the first words were picked too (2026-12-28): the word had to start at the first letter of all, and
+      // behind a pick 水合 gave way to 谁也. Nine keys give the digits left as an input of their own.
+      const size_t from = numeric ? 0 : head_.front()->start();
       if (top && top->end() == end_ &&
           (top->type() != "user_phrase" || ((context.explicit_aux || context.auto_aux) && Corrected(top))) &&
           (Corrected(top) || top->fuzzy_spelling())) {
         const auto exact = std::find_if(head_.begin() + 1, head_.end(), [&](const auto& c) {
           const auto p = As<Phrase>(Candidate::GetGenuineCandidate(c));
-          return p && !As<Sentence>(p) && c->start() == 0 && c->end() == end_ &&
-                 ((!numeric && WholeAndSpelt(c, end_)) || p->spelt_in_full()) && !HanCharacters(p->text()).empty() &&
+          return p && !As<Sentence>(p) && c->start() == from && c->end() == end_ &&
+                 ((!numeric && SpellingCoverage(p) >= 1.0) || p->spelt_in_full()) && !HanCharacters(p->text()).empty() &&
                  p->type() != "completion" && !Corrected(p) && !p->fuzzy_spelling();
         });
         if (exact != head_.end() &&

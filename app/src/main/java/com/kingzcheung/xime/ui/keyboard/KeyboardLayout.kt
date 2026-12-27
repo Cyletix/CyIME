@@ -168,14 +168,13 @@ fun KeyboardLayout(
     // 14 键也按量出来的键位交邻键表（12-14：所有布局都按实际距离），不再只用方案里写死的表。
     val fourteenKeyNeighbors = !isAsciiMode && uiState.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14
     // 拼音、双拼：按每个键点按送的字母量键位，不按键帽上写的字。乱序十七 17 个键、键帽写 HP、Zh；自己改过键帽的 26 键也一样。
-    val layoutKind = uiState.inputProfile.layout.kind
-    val letterTaps = remember(cfgVer, keyRows, isAsciiMode, uiState.inputProfile, spreadMergedKeys, fourteenKeyNeighbors) {
+    val letterTraits = remember(cfgVer, uiState.inputProfile) { com.kingzcheung.xime.settings.LayoutTraits.of(uiState.inputProfile.layout) }
+    val letterTaps = remember(cfgVer, keyRows, isAsciiMode, letterTraits, doublePinyin, spreadMergedKeys, fourteenKeyNeighbors) {
         if (isAsciiMode || spreadMergedKeys || fourteenKeyNeighbors ||
             uiState.inputProfile.scheme != com.kingzcheung.xime.settings.InputScheme.PINYIN && !doublePinyin) null
-        else letterTaps(keyRows) { KeysConfigHelper.getKeyCommitValue(it, false) }
+        else letterTaps(keyRows) { if (letterTraits.oneKeyPerLetter) it else KeysConfigHelper.mergedTapValue(letterTraits.layoutId, it) }
     }
-    val ownLetters = letterTaps?.values?.toSet()?.takeIf { layoutKind == com.kingzcheung.xime.settings.LayoutKind.MERGED }
-        ?: com.kingzcheung.xime.keyboard.ALL_LETTERS
+    val ownLetters = letterTaps?.values?.toSet()?.takeIf { !letterTraits.oneKeyPerLetter } ?: com.kingzcheung.xime.keyboard.ALL_LETTERS
     val geometry = remember(cfgVer, keyRows, neighborCorrection, doublePinyin, doublePinyinCorrection, uiState.currentSchemaId, splitKeyboard,
         zhuyinNeighbors, spreadMergedKeys, glideSemicolon, fourteenKeyNeighbors, letterTaps, ownLetters) {
         LetterGeometry({ encoded ->
