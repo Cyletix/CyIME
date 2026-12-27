@@ -53,6 +53,7 @@ void T9SyllablesOf(Prism* prism, const string& keys, Take take) {
 struct T9LastKey {
   string keys, table;
   vector<std::pair<string, float>> characters;
+  vector<DictEntry> words;  // the same, as the dictionary has them in the reading most used of those
   // Per dictionary: how often a character is used in all its readings.
   string shares_of;
   std::unordered_map<string, double> used;
@@ -62,18 +63,19 @@ struct T9LastKey {
   const vector<std::pair<string, float>>& Beginning(Dictionary* dict, const string& typed) {
     static const vector<std::pair<string, float>> none;
     if (!dict || !dict->loaded() || !dict->prism() || dict->tables().empty() || typed.empty() || typed.size() > 2) return none;
-    const auto& words = dict->primary_table();
-    const string name = dict->name() + ' ' + std::to_string(words->dict_file_checksum()) + ' ' +
+    const auto& lexicon = dict->primary_table();
+    const string name = dict->name() + ' ' + std::to_string(lexicon->dict_file_checksum()) + ' ' +
                         std::to_string(dict->prism()->schema_file_checksum());
     if (name == table && typed == keys) return characters;
     characters.clear();
+    this->words.clear();
     keys = typed;
     table = name;
     const auto each = [&](int syllable, const std::function<void(const string&, double)>& take) {
-      auto entries = words->QueryWords(syllable);
+      auto entries = lexicon->QueryWords(syllable);
       while (!entries.exhausted()) {
         const auto* entry = entries.entry();
-        if (entry) take(words->GetEntryText(*entry), std::exp(static_cast<double>(entry->weight)));
+        if (entry) take(lexicon->GetEntryText(*entry), std::exp(static_cast<double>(entry->weight)));
         if (!entries.Next()) break;
       }
     };
@@ -88,13 +90,19 @@ struct T9LastKey {
     if (shares_of != name) {
       used.clear();
       Syllabary all;
-      words->GetSyllabary(&all);
+      lexicon->GetSyllabary(&all);
       for (int i = 0; i < static_cast<int>(all.size()); ++i)
         each(i, [&](const string& text, double weight) { used[text] += weight; });
       shares_of = name;
     }
     std::unordered_map<string, double> found;
-    for (const int syllable : begun) each(syllable, [&](const string& text, double weight) { found[text] += weight; });
+    std::unordered_map<string, std::pair<double, int>> most;
+    for (const int syllable : begun)
+      each(syllable, [&](const string& text, double weight) {
+        found[text] += weight;
+        auto& best = most[text];
+        if (weight > best.first) best = {weight, syllable};
+      });
     // The common ones are enough, and every one of them takes time: those that make up all but half a hundredth of the use.
     vector<std::pair<double, string>> common;
     double all_use = 0;
@@ -110,6 +118,11 @@ struct T9LastKey {
       if (sum > 0.995 * all_use) break;
       sum += one.first;
       characters.emplace_back(one.second, static_cast<float>(std::log(one.first / std::max(one.first, used[one.second]))));
+      DictEntry entry;
+      entry.text = one.second;
+      entry.code.push_back(most[one.second].second);
+      entry.weight = std::log(most[one.second].first) - 18.420680743952367;  // as DictEntryIterator has it, ln 1e8
+      this->words.push_back(std::move(entry));
     }
     return characters;
   }

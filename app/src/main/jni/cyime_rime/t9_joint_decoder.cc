@@ -811,6 +811,41 @@ void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_
   }
 }
 
+void T9GoOnBegun(const deque<an<Sentence>>& before, Dictionary* dict, const ::T9NgramModel& ngram, const string& input,
+                 const Language* language, T9Shorthand* made) {
+  constexpr size_t kSentences = 12, kCharacters = 2;
+  const auto together = searched.sentences;
+  searched.sentences.clear();  // of other keys
+  auto& last = T9LastKey::Here();
+  if (last.Beginning(dict, input.substr(input.size() - 1)).empty()) return;
+  for (const auto& sentence : before) {
+    if (made->costs.size() >= kSentences * kCharacters) break;
+    const auto& words = sentence->components();
+    const auto& lengths = sentence->word_lengths();
+    size_t typed = 0;
+    for (const size_t length : lengths) typed += length;
+    if (words.empty() || lengths.size() != words.size() || typed + 1 != input.size()) continue;
+    int32_t two_back = ::T9NgramModel::kUnseen, one_back = ::T9NgramModel::kUnseen;
+    for (const auto& word : words) { two_back = one_back; one_back = ngram.Id(word.text); }
+    vector<std::pair<double, size_t>> likely;
+    for (size_t i = 0; i < last.words.size(); ++i)
+      if (const int32_t id = ngram.Id(last.words[i].text); id != ::T9NgramModel::kUnseen)
+        likely.emplace_back(ngram.LogProb3(two_back, one_back, id), i);
+    const size_t most = std::min(kCharacters, likely.size());
+    std::partial_sort(likely.begin(), likely.begin() + most, likely.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    const bool found = std::find(together.begin(), together.end(), sentence->text()) != together.end();
+    for (size_t k = 0; k < most; ++k) {
+      auto longer = New<Sentence>(language);
+      size_t stop = 0;
+      for (size_t i = 0; i < words.size(); ++i) longer->Extend(words[i], stop += lengths[i], 0);
+      longer->Extend(last.words[likely[k].second], stop + 1, 0);
+      if (found && !k) made->searched.push_back(longer->text());
+      made->sentences.push_back(std::move(longer));
+      made->costs.push_back(0);
+    }
+  }
+}
+
 void T9JoinSearched(const T9Shorthand& made) {
   searched.sentences.insert(searched.sentences.end(), made.searched.begin(), made.searched.end());
 }

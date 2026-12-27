@@ -7,8 +7,11 @@
 #include "t9_script_options.h"
 #include "t9_script_query.h"
 
+class T9NgramModel;
+
 namespace rime {
 
+class Language;
 class Dictionary;
 class PhraseSyllabifier;
 class Sentence;
@@ -42,6 +45,10 @@ struct T9Shorthand {
 };
 void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_numeric_input)(const string&),
                           Dictionary* dict, UserDictionary* user_dict, T9Shorthand* made);
+// 双拼, after a pause at the first key of a character (ScriptTranslation::MakeBegun): each of `before`, the sentences of the
+// keys before that one (the last decode), goes on with the few characters that begin with it the word model finds likeliest there.
+void T9GoOnBegun(const deque<an<Sentence>>& before, Dictionary* dict, const ::T9NgramModel& ngram, const string& input,
+                 const Language* language, T9Shorthand* made);
 // They join the sentences T9SearchedSentences names (T9RescoreSentences reads those first).
 void T9JoinSearched(const T9Shorthand& made);
 // Nine keys: puts the best of `made` first when the engine's score and the sentence model's together are better than the
