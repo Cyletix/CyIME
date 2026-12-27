@@ -2898,9 +2898,12 @@ internal fun FixedCandidateStrip(
     val currentTouch by rememberUpdatedState(callbacks.onCandidateTouch)
     val noteTouch = if (callbacks.onCandidateTouch == null) Modifier else Modifier.pointerInput(tapAim) {
         awaitEachGesture {
-            val x = awaitFirstDown(requireUnconsumed = false,
-                pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial).position.x
-            currentTouch?.invoke(tapAim.current(x), tapAim.earlier(x))
+            val down = awaitFirstDown(requireUnconsumed = false,
+                pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            // 按下的时刻：主线程忙时处理得晚，不拿处理的时刻算。时刻对不上系统时钟的（别的程序注入的）才用现在。
+            val now = android.os.SystemClock.uptimeMillis()
+            val pressedAt = down.uptimeMillis.takeIf { it in now - 500..now } ?: now
+            currentTouch?.invoke(tapAim.current(down.position.x), tapAim.earlier(down.position.x, pressedAt))
         }
     }
     // 候选栏里这条铺满栏高（见 candidateGapTaps），候选照旧上下居中。

@@ -71,6 +71,34 @@ class ShownFrameTest {
         assertNull(frame.seenBeforeReplaced(1_200L))
     }
 
+    /**
+     * 点候选、按数字是照着候选挑的：正常打字时整理 0.2 秒就换了，0.35 秒时按下，瞄准的是换掉的那一版。空格照旧上屏整理后的
+     * （上一条）。按下前四分之一秒最后一个键还没打的，谁也不算。
+     */
+    @Test fun aPickFromTheRowAimsAtWhatWasShownAQuarterSecondEarlier() {
+        val before = CandidateState(candidates = listOf("参观"), inputText = "canguan")
+        val middle = CandidateState(candidates = listOf("餐馆"), inputText = "canguan")
+        val after = CandidateState(candidates = listOf("参观", "餐馆"), inputText = "canguan")
+        val frame = ShownFrame()
+        frame.onShown(6L, 900L, CandidateState(candidates = listOf("惨"), inputText = "cangua"))
+        frame.onShown(7L, 1_000L, before)
+        frame.onShown(8L, 1_200L, middle)
+        assertEquals(before, frame.replacedSinceAimed(1_350L))
+        assertNull(frame.seenBeforeReplaced(1_350L))
+        assertNull(frame.replacedSinceAimed(1_210L))
+        assertNull(frame.replacedSinceAimed(1_450L))
+        frame.onShown(9L, 1_310L, after)
+        assertEquals(before, frame.replacedSinceAimed(1_350L))
+        assertEquals(middle, frame.replacedSinceAimed(1_500L))
+        assertNull(frame.replacedSinceAimed(1_560L))
+        // 一闪而过的（选掉前半句以后，剩下那段几十毫秒就换）谁也没看清，但栏上还画着它时要认得出。
+        frame.onShown(11L, 1_350L, before)
+        assertNull(frame.replacedSinceAimed(1_570L))
+        assertEquals(listOf(after, middle, before), frame.recentlyReplaced())
+        frame.onShown(12L, 1_400L, CandidateState(inputText = "canguanl"))
+        assertEquals(emptyList<CandidateState>(), frame.recentlyReplaced())
+    }
+
     /** 打完 0.15 秒就按空格、整理 0.3 秒后才换上（慢的手机）：按的时候没看清，上屏整理后的。 */
     @Test fun aFastSpaceBeforeASlowRefinementReadNothing() {
         val state = CandidateState(candidates = listOf("把车星河车牌告诉我"), inputText = "bachexinghe")
@@ -99,6 +127,17 @@ class ShownFrameTest {
         assertNull(shown.wholeSentenceAt(1))
         assertEquals("你好", CandidateState(candidates = listOf("你好"), preeditText = "ni'hao").wholeSentenceAt(0))
         assertNull(CandidateState().wholeSentenceAt(0))
+    }
+
+    /** 纠过拼写的整句字母数对不上，照样是用完了拼音的整句；切开前面的音节、没用到最后的不是。 */
+    @Test fun aCorrectedSentenceIsWholeToo() {
+        fun second(text: String, reading: String, preedit: String) = CandidateState(candidates = listOf("别的", text),
+            candidateComments = listOf("", reading), preeditText = preedit).wholeSentenceAt(1)
+        assertEquals("想带客户观光景点", second("想带客户观光景点", "xiang dai ke hu guan guang jing dian",
+            "xiang dai ke hu guang guang jing dian"))
+        assertNull(second("西安", "xi an", "xian shi"))
+        assertNull(second("去西安玩", "qu xi an wan", "qu xian wan shi"))
+        assertNull(second("我们去西安玩", "wo men qu xi an wan", "wo men qu xian wan ba"))
     }
 
     /** 注音的回显是注音符号，不是已经选好的字；夹着的英文词算一个音节。 */
