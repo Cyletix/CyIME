@@ -1527,10 +1527,10 @@ constexpr double kOtherKeep = 12.0;
 // the same keys (17 keys, a sentence typed with a slip: 会sir啊 took the place of the corrected reading).
 constexpr double kOtherKeepMerged = 8.0;
 constexpr double kOtherDrop = 20.0;
-double CommonLead() {
-  static const double lead = [] { const char* v = std::getenv("CYIME_COMMON_LEAD"); return v ? std::atof(v) : 0.0; }();
-  return lead;
-}
+// With 中英混输 off, where nobody asked for English: kOtherKeep made 60 of 18 thousand Chinese sentences with a slip in them
+// English (有好点的推荐吗, a letter left out: 友好地and推荐码). 33 thousand such sentences, `tune` half, 26 keys and 小鹤: made
+// English at 0, -2, -4, -6: 0, 0, 1, 11; clauses with a common English word right on 26 keys 286, 310, 322, 328 of 843.
+constexpr double kCommonLead = -3.0;
 // When the pure-Chinese parse only reaches the end with an abbreviated final syllable (bu'g -> 不过), compare a
 // trailing-word mixed candidate using partial_gap = gap + kPartialTail rather than treating it like whole syllables.
 constexpr double kPartialTailLead = 0.0;
@@ -1689,7 +1689,7 @@ class MixedOrder : public Filter {
           ChainState state;
           Extend(model_.get(), tokens, &state);
           gap = mixed->score() - state.score;
-          if (gap > (off ? CommonLead() : letters == Letters::kAlone ? -kOtherKeep : 0.0)) place = 0;
+          if (gap > (off ? kCommonLead : letters == Letters::kAlone ? -kOtherKeep : 0.0)) place = 0;
         }
       }
     } else {
@@ -1712,7 +1712,7 @@ class MixedOrder : public Filter {
           const double keep = keys_merged_ ? kPartialTailKeepMerged : kPartialTailKeep;
           place = partial_gap > lead ? 0 : partial_gap > -keep ? 1 : -1;
         } else {
-          place = gap > (off ? CommonLead() : -(keys_merged_ ? kOtherKeepMerged : kOtherKeep)) ? 0 : gap > -kOtherDrop ? 1 : -1;
+          place = gap > (off ? kCommonLead : -(keys_merged_ ? kOtherKeepMerged : kOtherKeep)) ? 0 : gap > -kOtherDrop ? 1 : -1;
         }
       }
     }
