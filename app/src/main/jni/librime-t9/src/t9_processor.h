@@ -280,6 +280,7 @@ private:
     T9RightCommitHandler right_commit_handler_;          // §6.2 三层消费算法
 
     bool left_column_locked_ = false;                    // 分词键锁定标记
+    bool code_edited_ = false;                           // 这次编码在编辑条、编码中间改过：选中段可能是整串数字或字母，不是点出来的读音
     std::optional<std::string> separator_consumed_digits_;   // 分词键确认的数字段
     std::optional<std::string> last_choice_consumed_digits_; // 上次左选消费的数字段
     std::string last_rime_input_;                        // 发送去重缓存
@@ -322,6 +323,7 @@ private:
         std::string last_commit_digits;
         bool recall_valid;
         std::optional<std::vector<T9CommitCapture>> pending_capture;
+        bool code_edited;
     };
     std::optional<ClearUndoState> clear_undo_;
     std::optional<ClearUndoState> speculation_undo_;     // 按下先算前的状态（见 SaveSpeculation）

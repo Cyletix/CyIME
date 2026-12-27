@@ -9,7 +9,7 @@ import java.nio.file.Files;
  * is behind it. No device. Used by rail_check.py.
  *
  * RailMatchProbe LIB USER CASES     (CASES: digits, tab, the readings parted by ')
- * Prints a line for each one that is wrong, then TOTAL listed n inside a other b tapped t left c.
+ * Prints a line for each one that is wrong, then TOTAL listed n inside a other b tapped t left c hidden d.
  */
 public final class RailMatchProbe {
   static RimeEngine e;
@@ -29,6 +29,19 @@ public final class RailMatchProbe {
     if (e.nativeT9RefinementState() == 2) e.nativeRefineT9Sentences();
     e.nativeRefineOmission();
     e.nativeRefineWords();
+  }
+
+  // Code edited by hand is no reading chosen, and with the caret inside a reading only the keys before it count: the words for part
+  // of the code stay listed. Returns 1 when they are gone.
+  static int shortOnes(String what, String digits, String edited, int caret) throws Exception {
+    type(digits, new String[] {"gan", "jue"}, caret < 0 ? 0 : 2);
+    if (caret < 0 && !e.nativeT9ReplaceEditableSuffix(edited)) throw new Exception("not edited: " + edited);
+    e.nativeT9FlushRimeInput();
+    if (caret >= 0) e.nativeSetCaret(caret);
+    int size = e.nativeGetInput().length(), found = 0;
+    for (String[] row : e.nativeInspectCandidates(60)) if (Integer.parseInt(row[6]) < size) ++found;
+    System.out.println("SHORT " + what + " " + e.nativeGetInput() + " " + found);
+    return found > 5 ? 0 : 1;
   }
 
   // -Ddump=true: what is left and offered after the tap, after one backspace and after two, to compare two builds.
@@ -60,6 +73,8 @@ public final class RailMatchProbe {
     }
     if (!e.nativeCreateSession() || !e.nativeSwitchSchema("t9_pinyin")) throw new Exception("no session");
     Thread.sleep(3000);  // the sentence model loads
+    int hidden = shortOnes("改成一串数字", "94369448264", "94369448264", -1) + shortOnes("改成一串字母", "9694482664", "woxihuanni", -1)
+        + shortOnes("光标在点过的读音里", "426583", "", 2);
     boolean show = Boolean.getBoolean("show");
     int listed = 0, inside = 0, other = 0, tapped = 0, wrong = 0;
     for (String line : Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8)) {
@@ -110,7 +125,7 @@ public final class RailMatchProbe {
         }
       }
     }
-    System.out.println("TOTAL listed " + listed + " inside " + inside + " other " + other + " tapped " + tapped + " left " + wrong);
+    System.out.println("TOTAL listed " + listed + " inside " + inside + " other " + other + " tapped " + tapped + " left " + wrong + " hidden " + hidden);
     e.nativeDestroy();
     System.exit(0);
   }

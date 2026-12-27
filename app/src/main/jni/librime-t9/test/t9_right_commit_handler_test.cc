@@ -771,7 +771,7 @@ TEST(T9RightCommitHandlerTest, FullPinyinConsumesToCandidateEnd) {
 // 候选停在点过的读音中间的不列，停在读音末尾的照列（2026-12-27）。
 TEST(T9RightCommitHandlerTest, CandidateInsideChosenReading) {
     const T9Buffer two("426583336", {SyllableOption("gan", 3), SyllableOption("jue", 3)}, 6, 9);
-    const auto inside = [&](size_t end) { return T9RightCommitHandler::EndsInsideSelection(two, "gan'jue'336", end); };
+    const auto inside = [&](size_t end) { return T9RightCommitHandler::SelectionCutBy(two, "gan'jue'336", end) != nullptr; };
     EXPECT_TRUE(inside(2));    // 噶 ga
     EXPECT_FALSE(inside(3));   // 感 gan，不带分隔符
     EXPECT_FALSE(inside(4));
@@ -779,12 +779,15 @@ TEST(T9RightCommitHandlerTest, CandidateInsideChosenReading) {
     EXPECT_FALSE(inside(7));   // 感觉
     EXPECT_FALSE(inside(8));
     EXPECT_FALSE(inside(11));  // 盖到后面的数字
+    size_t reading_end = 0;
+    EXPECT_EQ(T9RightCommitHandler::SelectionCutBy(two, "gan'jue'336", 6, &reading_end), &two.selections[1]);
+    EXPECT_EQ(reading_end, 7u);
     // 只点了声母：读音就这一个键，没有中间。
     const T9Buffer initial("946", {SyllableOption("w", 1)}, 1, 3);
-    EXPECT_FALSE(T9RightCommitHandler::EndsInsideSelection(initial, "w'46", 1));
+    EXPECT_FALSE(T9RightCommitHandler::SelectionCutBy(initial, "w'46", 1));
     // 编码和点过的读音对不上、没点过读音：不管。
-    EXPECT_FALSE(T9RightCommitHandler::EndsInsideSelection(two, "ban'jue'336", 2));
-    EXPECT_FALSE(T9RightCommitHandler::EndsInsideSelection(T9Buffer("426", {}, 0, 3), "426", 2));
+    EXPECT_FALSE(T9RightCommitHandler::SelectionCutBy(two, "ban'jue'336", 2));
+    EXPECT_FALSE(T9RightCommitHandler::SelectionCutBy(T9Buffer("426", {}, 0, 3), "426", 2));
 }
 
 // 点了 que、shi、hen 后选「去恶 qu e」（盖住 que）：shi、hen 都还在。以前按两个音节算，shi 也没了。

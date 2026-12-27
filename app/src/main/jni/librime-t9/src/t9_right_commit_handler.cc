@@ -464,17 +464,21 @@ int T9RightCommitHandler::ConsumedKeys(const T9Buffer& buf,
     return consumed;
 }
 
-bool T9RightCommitHandler::EndsInsideSelection(const T9Buffer& buf,
-                                               const std::string& rime_input,
-                                               size_t end) {
+const SyllableOption* T9RightCommitHandler::SelectionCutBy(const T9Buffer& buf,
+                                                           const std::string& rime_input,
+                                                           size_t end,
+                                                           size_t* selection_end) {
     size_t pos = 0;
     for (const auto& sel : buf.selections) {
         while (pos < rime_input.size() && (rime_input[pos] == '\'' || rime_input[pos] == ' ')) ++pos;
-        if (pos >= end || sel.pinyin.empty() || rime_input.compare(pos, sel.pinyin.size(), sel.pinyin) != 0) return false;
+        if (pos >= end || sel.pinyin.empty() || rime_input.compare(pos, sel.pinyin.size(), sel.pinyin) != 0) return nullptr;
         pos += sel.pinyin.size();
-        if (end < pos) return true;
+        if (end < pos) {
+            if (selection_end) *selection_end = pos;
+            return &sel;
+        }
     }
-    return false;
+    return nullptr;
 }
 
 bool T9RightCommitHandler::HandleCommitByKeys(
