@@ -606,7 +606,11 @@ bool T9Processor::ChooseWord(const std::string& candidate_pinyin,
                                 &is_t9_user, &candidate_end);
     CaptureFromReading(candidate_pinyin, candidate_text, &captured);
     if (!learn) captured = {};
-    if (rime_consumed >= 0 && !input_buffer_.selections.empty()) {
+    if (const int keys = rime_consumed >= 0 ? SplitEditedCode(candidate_end) : -1; keys >= 0) {
+        BuildHandlerContext(ctx);
+        ctx.by_keys = true;
+        rime_consumed = keys;
+    } else if (rime_consumed >= 0 && !input_buffer_.selections.empty()) {
         // 候选真正盖到第几个键，按 RIME input 数（选中段是字母，后面是数字）。双拼九键的选中段是双拼键位（一个字母一个键），
         // 只选了前半段的候选（选 gua、hao 后选「挂」）不能算成全消费。
         // 全拼九键（2026-12-27）：盖住了全部选中段、后面还有数字时也照它算。按读音和数字对齐只能猜：选 can 后选「参观商」
@@ -1003,6 +1007,27 @@ bool T9Processor::UndoLetterCommit() {
     pending_action_ = RimePendingAction::kSetInput;
     T9LOG(">> UndoLetterCommit: restore '%s'", pending_input_.c_str());
     return true;
+}
+
+// 编码在中间改过以后，整串数字（426583336748）或字母（ganjue）存成一段。选了只盖住前一截的候选（感觉），把这一段从候选停的地方
+// 切开，后面的键才留得下：以前当成整段都选完了，后面打好的全没了（2026-12-27）。返回选到第几个键；不用切、切不了是 -1。
+int T9Processor::SplitEditedCode(size_t rime_end) {
+    if (!code_edited_ || input_buffer_.selections.empty()) return -1;
+    std::string input = engine_->context()->input();
+    size_t cut_end = 0;
+    const auto* cut = T9RightCommitHandler::SelectionCutBy(input_buffer_, input, rime_end, &cut_end);
+    if (!cut || cut->digit_length != static_cast<int>(cut->pinyin.size())) return -1;
+    std::string code;
+    for (const auto& one : input_buffer_.selections) {
+        if (!code.empty()) code += '\'';
+        code += one.pinyin;
+        if (&one == cut) code.insert(code.size() - (cut_end - rime_end), 1, '\'');
+    }
+    if (const auto rest = input_buffer_.unassigned(); !rest.empty()) code += '\'' + rest;
+    if (!undo_model_.ReplaceEditableSuffix(code)) return -1;
+    input_buffer_ = undo_model_.ToBuffer();
+    DeriveStateMachineFromUndoModel();
+    return T9RightCommitHandler::ConsumedKeys(input_buffer_, input.insert(rime_end, 1, '\''), rime_end);
 }
 
 bool T9Processor::EndsInsideChosenReading(size_t rime_end) const {

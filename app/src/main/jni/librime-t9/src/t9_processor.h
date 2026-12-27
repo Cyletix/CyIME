@@ -354,6 +354,7 @@ private:
     // to decode, so it is not read again until the commit is learned or dropped.
     std::string commit_before_;
     void LearnContextOfCommit(const std::vector<T9CommitCapture>& capture);
+    int SplitEditedCode(size_t rime_end);
     void MarkChangedFromOffered(T9CommitCapture* captured) const;
     // 音节→SyllableId 映射（惰性构建，与 UserDictionary::Lookup 的 RecruitEntry
     // 构造方式一致：GetSyllabary 返回顺序即 id）。用于把拼音音节转为原生 Code。

@@ -9,7 +9,7 @@ import java.nio.file.Files;
  * is behind it. No device. Used by rail_check.py.
  *
  * RailMatchProbe LIB USER CASES     (CASES: digits, tab, the readings parted by ')
- * Prints a line for each one that is wrong, then TOTAL listed n inside a other b tapped t left c hidden d.
+ * Prints a line for each one that is wrong, then TOTAL listed n inside a other b tapped t left c hidden d edited e lost f.
  */
 public final class RailMatchProbe {
   static RimeEngine e;
@@ -44,6 +44,35 @@ public final class RailMatchProbe {
     return found > 5 ? 0 : 1;
   }
 
+  // A key changed inside the code, then a word for part of it tapped: the keys behind it stay, and one backspace brings the word's
+  // keys back. Until 2026-12-27 every key behind it was lost.
+  static int[] edited(String typed, String edited) throws Exception {
+    int tapped = 0, wrong = 0;
+    String[][] rows = null;
+    for (int i = -1; rows == null || i < rows.length; i++) {
+      if (i >= 0 && (rows[i][1].isEmpty() || Integer.parseInt(rows[i][6]) >= edited.length())) continue;
+      type(typed, null, 0);
+      if (!e.nativeT9ReplaceEditableSuffix(edited)) throw new Exception("not edited: " + edited);
+      e.nativeT9FlushRimeInput();
+      String[][] now = e.nativeInspectCandidates(80);
+      if (rows == null) { rows = now; continue; }
+      String text = rows[i][0], wanted = edited.substring(Integer.parseInt(rows[i][6])).replaceFirst("^'", "");
+      boolean full = e.nativeT9SelectCandidate(rows[i][1], text, text.codePointCount(0, text.length()));
+      e.nativeT9FlushRimeInput();
+      String left = e.nativeT9GetRemainingDigits();
+      e.nativeSetInput(left);
+      e.nativeT9GetAndConsumeUndoneRightCommitCount();
+      e.nativeProcessKey(0xff08, 0);
+      e.nativeT9FlushRimeInput();
+      int undone = e.nativeT9GetAndConsumeUndoneRightCommitCount();
+      String back = e.nativeT9GetRemainingDigits().replace("'", "");
+      ++tapped;
+      if (!full && left.equals(wanted) && undone == 1 && back.equals(edited.replace("'", ""))) continue;
+      if (++wrong <= 10) System.out.println("EDITED " + edited + " 选 " + text + " 应剩 " + wanted + "，实剩 " + left + "，退格 " + undone + " " + back);
+    }
+    return new int[] {tapped, wrong};
+  }
+
   // -Ddump=true: what is left and offered after the tap, after one backspace and after two, to compare two builds.
   static String state(String digits, String[] readings, int chosen, String[] row) throws Exception {
     type(digits, readings, chosen);
@@ -75,6 +104,13 @@ public final class RailMatchProbe {
     Thread.sleep(3000);  // the sentence model loads
     int hidden = shortOnes("改成一串数字", "94369448264", "94369448264", -1) + shortOnes("改成一串字母", "9694482664", "woxihuanni", -1)
         + shortOnes("光标在点过的读音里", "426583", "", 2);
+    int editedTaps = 0, editedWrong = 0;
+    for (String[] one : new String[][] {{"42658333674", "426583336748"}, {"9436944826", "94369448264"}, {"42658333674", "gan583336748"},
+        {"9694482664", "woxihuanni"}, {"4265833367", "gan'jue'33367"}}) {
+      int[] got = edited(one[0], one[1]);
+      editedTaps += got[0];
+      editedWrong += got[1];
+    }
     boolean show = Boolean.getBoolean("show");
     int listed = 0, inside = 0, other = 0, tapped = 0, wrong = 0;
     for (String line : Files.readAllLines(new File(a[2]).toPath(), StandardCharsets.UTF_8)) {
@@ -125,7 +161,7 @@ public final class RailMatchProbe {
         }
       }
     }
-    System.out.println("TOTAL listed " + listed + " inside " + inside + " other " + other + " tapped " + tapped + " left " + wrong + " hidden " + hidden);
+    System.out.println("TOTAL listed " + listed + " inside " + inside + " other " + other + " tapped " + tapped + " left " + wrong + " hidden " + hidden + " edited " + editedTaps + " lost " + editedWrong);
     e.nativeDestroy();
     System.exit(0);
   }

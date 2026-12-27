@@ -5,6 +5,7 @@
   M  打完、点前 N 个字的读音、停一下，排第一
   剩  点前 0～2 个字的读音，再点一个只盖住一部分的候选，剩下的键一个不多一个不少（2026-12-27，RailPickProbe.java）
   读  点前 1～3 个字的读音，前 30 个候选没有停在点过的读音中间的，点停在前面某个读音末尾的，后面点过的读音都还在（2026-12-27，RailMatchProbe.java）
+  改  光标移回编码中间改过一个键，再点前一截的候选，后面的键都在，退格一次撤得回来（同一个程序）
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/rail_check.py 工作目录
@@ -111,8 +112,8 @@ def main() -> int:
             raise SystemExit("读音对得上那几条没跑完")
         print(*[row for row in rows if row.startswith(("INSIDE ", "LEFT "))][:10],
               f"候选停在读音中间：{total[4]} / {total[2]}；点前面的读音，剩下的不对：{total[10]} / {total[8]}", sep="\n")
-        print(*[row for row in rows if row.startswith("SHORT ")], sep="\n")
-        left_wrong += int(total[4]) + int(total[10]) + int(total[12])
+        print(*[row for row in rows if row.startswith(("SHORT ", "EDITED "))], f"编码中间改过再选前一截，后面的键不对：{total[16]} / {total[14]}", sep="\n")
+        left_wrong += int(total[4]) + int(total[10]) + int(total[12]) + int(total[16])
     print(f"{len(CASES) - bad} / {len(CASES)} 条对")
     bad += left_wrong
     return 1 if bad else 0
