@@ -2957,8 +2957,8 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           // A word of three characters or more typed with nothing before it (反对党, 炸药包, 入射角): 但对方, 下晚班 and
           // 宿舍连 led it, likelier as the start of a sentence, though the dictionary has the word far more often than those
           // pieces are found in a row anywhere. What the model says for the pieces as a start counts in full against it.
-          // Dictionary words of three characters that a sentence led (host engine, 34 MB model, 206 of a sample): 126 put
-          // right; 1,200 pieces that people begin a sentence with: 6 right, 4 lost.
+          // Host engine, 34 MB model, the half not tuned on: 900 dictionary words of three characters 654 -> 711 first, none
+          // lost (some by cyime_long_word_order.tsv); 900 pieces that people begin with, 6 righted, 4 lost (最近要, 那除了).
           // Only where nothing is before the cursor (after 今天下雨， the text says what comes), and never against a surname and
           // a given name (李建平, not 李剑青): the pieces of a name are rare in a row, its likelihood is that of the two kinds.
           constexpr double kMostAgainst = 8.0;  // for a word the model has never seen
