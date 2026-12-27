@@ -29,6 +29,7 @@ curl -fsSL --retry 5 -o "$work/sdist/snownlp-0.12.3.tar.gz" https://files.python
 python3 "$java/public_eval/build_stream_set.py" "$work/dialogs" "$work/sdist/snownlp-0.12.3.tar.gz" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_formal_set.py" "$work/formal-text" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 [ -d "$work/CPED" ] || git clone -q --depth 1 https://github.com/scutcyr/CPED "$work/CPED"
+python3 "$java/public_eval/build_opener_set.py" "$work/CPED" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_spoken_set.py" "$work/CPED" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"; rm -rf "$work/CPED"
 pip install -q --break-system-packages jieba
 python3 "$java/public_eval/build_particle_set.py" "$work/formal-text" "$work/eval/spoken-cases.tsv" "$work/eval/particle-cases.tsv"; rm -rf "$work/formal-text"

@@ -1512,6 +1512,8 @@ def main(argv=None) -> int:
     b.add_argument("--t9-rerank", help="全布局神经 KV 重排模型：目录或 .onnx 路径、@best_public／@best_max／@best_lite，或 none")
     b.add_argument("--t9-second", help="停一下再问的第二个整句模型：目录或 .onnx 路径、@best_public，或 none（默认不带；要和 --t9-rerank 一起用）")
     b.add_argument("--audience", choices=["elder", "friend"], help="按老人包／朋友包要求构建并检查（一般由预设给出）")
+    b.add_argument("--dev-tools", dest="dev_tools", action="store_true", default=None,
+                   help="带开发者功能（手写训练）；只用于“装到我的设备”")
     b.add_argument("--exclude-dict", dest="exclude_dicts", action="append", default=[], metavar="ID",
                    help="去掉某个内置词库（可重复），ID 见 info")
     b.add_argument("--no-install", action="store_true", help="只出包，不安装")

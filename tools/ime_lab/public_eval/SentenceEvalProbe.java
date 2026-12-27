@@ -21,7 +21,7 @@ import java.util.List;
  * e.g. t9_rerank.vocab missing, and the run does not measure the shipped engine).
  * -Dkey.ms=N waits N ms per key like a typist (default 0); -Dsettle.ms caps the pause wait (default 3000).
  * A sixth CASES column (keys.py of build_context_set.py cases) is set as the text before the cursor; -Dcontext.off=true
- * types the same clauses without it. Texts separated by U+001F: -Dcontext.pick=N takes the Nth; -Dcontext.last=N keeps its
+ * types the same clauses without it, -Dcontext.empty=true at the start of an empty box where there is none. Texts separated by U+001F: -Dcontext.pick=N takes the Nth; -Dcontext.last=N keeps its
  * last N chars.
  * A seventh column (build_pronoun_set.py): with -Dnote.last=true the engine is told that it was typed before the clause, as
  * the keyboard tells it of every commit; clauses without one ("-") are left out, for nothing takes the one before back.
@@ -56,6 +56,7 @@ import java.util.List;
 public final class SentenceEvalProbe {
   static final boolean MIXED = Boolean.getBoolean("mixed");
   static final boolean MIXED_CASE = Boolean.getBoolean("mixed.case");
+  static final boolean EMPTY = Boolean.getBoolean("context.empty");
   static final int LAST_KEYS = Integer.getInteger("last.keys", -1);
 
   static int rank(String[][] rows, String text) {
@@ -96,10 +97,49 @@ public final class SentenceEvalProbe {
     return b.toString();
   }
 
+  /**
+   * The other 双拼 of the app (自然码, 微软, 乱序十七…, and their 14-key versions): -Ddouble.codes=FILE, rows of schema, syllable, code
+   * (double_schemas.py). null for a schema that is not in it.
+   */
+  static java.util.Map<String, String> codes;
+
+  static String doubleCode(String schema, String pinyin) {
+    if (codes == null) {
+      codes = new java.util.HashMap<>();
+      if (System.getProperty("double.codes") != null) try {
+        for (String line : Files.readAllLines(new File(System.getProperty("double.codes")).toPath(), StandardCharsets.UTF_8)) {
+          String[] f = line.split("\t", -1);
+          codes.put(f[0] + " " + f[1], f[2]);
+        }
+      } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+    }
+    boolean merged = schema.endsWith("_14jian") && !schema.equals("pinyin_14jian");
+    String code = codes.get((merged ? schema.substring(0, schema.length() - 7) : schema) + " " + pinyin);
+    // 14 键没有分号键，ing 在分号上的并到 L 键（DoublePinyinScheme.semicolonOnL）。
+    return code == null || !merged ? code : merged14(code.replace(';', 'l'));
+  }
+
+  static java.util.Map<String, String> asGiven;
+
+  /** -Dtyped.keys=FILE, rows of schema, id, keys (double_schemas.py slips): these keys instead of the right ones. */
+  static String given(String schema, String id, String keys) throws java.io.IOException {
+    if (asGiven == null) {
+      asGiven = new java.util.HashMap<>();
+      if (System.getProperty("typed.keys") != null)
+        for (String line : Files.readAllLines(new File(System.getProperty("typed.keys")).toPath(), StandardCharsets.UTF_8)) {
+          String[] f = line.split("\t", -1);
+          asGiven.put(f[0] + " " + f[1], f[2]);
+        }
+    }
+    return asGiven.getOrDefault(schema + " " + id, keys);
+  }
+
   /** The keys of one syllable. */
   static String typed(String schema, String pinyin, String flypy) {
     // The English word of a clause (keys.py --mixed): its own letters, in the case given.
     if (MIXED && flypy.equals("@@") && (schema.equals("double_pinyin_flypy") || schema.equals("rime_ice"))) return pinyin;
+    String other = doubleCode(schema, pinyin);
+    if (other != null) return other;
     switch (schema) {
       case "double_pinyin_flypy": return flypy;
       case "eval_semicolon": return pinyin.endsWith("ing") ? flypy.charAt(0) + ";" : flypy;
@@ -270,7 +310,7 @@ public final class SentenceEvalProbe {
             e.nativeNoteTypedText(f[6]);
           }
           // 14 键小鹤双拼：小鹤的键再按到 14 键的合并键上（键位同 14 键全拼）。
-          String keys = schema.equals("cyime_zhuyin") ? zhuyinKeys(f[0]) : typed(schema, f);
+          String keys = schema.equals("cyime_zhuyin") ? zhuyinKeys(f[0]) : given(schema, f[0], typed(schema, f));
           if (keys == null) continue;
           if (nine) { e.nativeT9ClearComposition(1); e.nativeT9FlushRimeInput(); } else e.nativeSetInput("");
           // build_context_set.py cases: the text before the clause is what the app reports in front of the cursor.
@@ -278,7 +318,7 @@ public final class SentenceEvalProbe {
           String[] row = f;
           if (Boolean.getBoolean("context.shuffle")) row = lines.get(1 + (n - 1 + (lines.size() - 1) / 2) % (lines.size() - 1)).split("\t", -1);
           String[] before = row.length > 5 ? row[5].split("\u001f", -1) : new String[0];
-          String given = noContext || before.length == 0 ? null : before[Math.min(pick, before.length - 1)];
+          String given = noContext || before.length == 0 ? (EMPTY ? "" : null) : before[Math.min(pick, before.length - 1)];
           // -Dcontext.last=N: only its last N chars, as the app reads them (getTextBeforeCursor(N), PreviousMessage.MAX_CHARS).
           int last = Integer.getInteger("context.last", 0);
           if (given != null && last > 0 && given.length() > last) given = given.substring(given.length() - last);

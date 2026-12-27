@@ -3888,7 +3888,7 @@ Shift、Ctrl、空格、删除键的小技巧	Tips for Shift, Ctrl, Space and De
 占用情况见 设置 → 关于 → 存储空间。	See usage in Settings → About → Storage.
 双字母键左滑输入左边的字母，右滑输入右边的	On two-letter keys, swipe left or right to type that letter
 双拼也用下面的模糊音	Shuangpin also uses the fuzzy groups below
-双拼按到旁边的键时也能出想打的词	Get the intended word when you hit a neighboring key in Shuangpin
+打字途中就纠；关着时，长句停一下仍会纠	Corrects as you type; when off, long sentences are still corrected when you pause
 只发给已配对的设备，不进历史，3 分钟后清除	Sent only to paired devices; not added to history, cleared after 3 minutes
 发送 Ctrl 加这个字母，如 Ctrl+C 复制。	Sends Ctrl plus that letter, e.g. Ctrl+C to copy.
 发送消息，同 Ctrl+回车。	Sends the message, same as Ctrl+Enter.
@@ -5396,6 +5396,11 @@ CyIME 隐私策略	CyIME Privacy Policy
 强烈推荐：仅 24 MB，含词组模型与 4 层树注意力重排，逐键一样快，长句比旧 200 MB 版更准。几档选一。CyIME 自行训练。	Strongly recommended: only 24 MB with phrase model and 4-layer tree-attention reranking, zero per-key overhead, more accurate than the old 200 MB model. Pick one. Trained by CyIME.
 支持九键、14 键、26 键和双拼，占用约 49 MB。	Supports 9-key, 14-key, 26-key, and double Pinyin; uses about 49 MB.
 支持九键、14 键、26 键和双拼，占用 24 MB。	Supports 9-key, 14-key, 26-key, and double Pinyin; uses 24 MB.
+整句模型(小，33 MB)	Sentence model (small, 33 MB)
+强烈推荐：仅 33 MB，含词组模型与 6 层树注意力重排，逐键一样快，长句比旧 200 MB 版更准。几档选一。CyIME 自行训练。	Strongly recommended: only 33 MB with a phrase model and 6-layer tree-attention reranking, just as fast per key, long sentences more accurate than the old 200 MB version. Pick one tier. Trained by CyIME.
+小词组模型配完整版用的 8 层重排，长句首选接近完整版。几档选一。CyIME 自行训练。	A small phrase model with the full version's 8-layer reranking; first choices of long sentences come close to the full version. Pick one tier. Trained by CyIME.
+支持九键、14 键、26 键和双拼，占用 33 MB。	Supports 9-key, 14-key, 26-key, and double Pinyin; uses 33 MB.
+优先节省内存：改用轻量版整句模型（33 MB）。	Save memory by using the lite sentence model (33 MB).
 优先节省内存：改用轻量版整句模型（24 MB）。	Save memory by using the lite sentence model (24 MB).
 已识别为「自定义按键备份」，确认后将仅恢复按键配置	Recognized as "Custom key backup"; confirming will restore key settings only
 已识别为「跨端备份（JSON）」，请选择要合并的项	Recognized as "Cross-device backup (JSON)"; choose items to merge

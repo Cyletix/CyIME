@@ -45,4 +45,52 @@ class LetterGeometryMergedKeysTest {
         layOut(LetterGeometry({ published = it }))
         assertEquals("", published)
     }
+
+    /** 乱序十七：17 个字母键，键帽写 HP、Zh、MS，配置里的键名是点按送的字母。 */
+    private val seventeen = listOf(listOf("h", "s", "z", "b", "x", "m"), listOf("l", "d", "y", "w", "j", "n"), listOf("c", "q", "g", "f", "t"))
+    private val caps = mapOf("h" to "HP", "s" to "Sh", "z" to "Zh", "m" to "MS", "w" to "WZ", "j" to "JK", "n" to "NR", "c" to "Ch", "f" to "FC")
+
+    private fun layOutSeventeen(geometry: LetterGeometry, shifted: Boolean = false) = seventeen.forEachIndexed { row, keys ->
+        keys.forEachIndexed { column, key ->
+            geometry.place(caps[key] ?: key.uppercase(), Rect(column.toFloat(), row.toFloat(), column + 1f, row + 1f),
+                if (shifted) key.uppercase() else key)
+        }
+    }
+
+    /** 2026-12-28 以前按键帽认字母、又要凑齐 26 个：乱序十七的邻键表、落点都是空的，按偏、漏键、多键、打反一样都不纠。 */
+    @Test fun aKeyboardOfSeventeenLettersPublishesItsOwn() {
+        val taps = letterTaps(seventeen) { it }!!
+        assertEquals(17, taps.size)
+        for (shifted in listOf(false, true)) {
+            var published = ""
+            val geometry = LetterGeometry({ published = it }, taps = taps, letters = taps.values.toSet())
+            layOutSeventeen(geometry, shifted)
+            val table = neighbors(published)
+            assertEquals(taps.values.toSet(), table.keys)
+            assertEquals(setOf('s', 'l'), table.getValue('h').toSet())
+            assertEquals('h', geometry.touchCode("HP", if (shifted) "H" else "h"))
+            // 落点也交得出：按在 h 右边缘上，s 几乎不要代价。
+            val entry = com.kingzcheung.xime.keyboard.LiveLetterKeys.touchEntry('h', 0.98f, 0.5f)
+            assertTrue(entry.toString(), entry != null && entry.startsWith("hs"))
+        }
+        com.kingzcheung.xime.keyboard.LiveLetterKeys.publish(emptyMap())
+    }
+
+    @Test fun aSeventeenKeyboardStillBeingLaidOutPublishesNothing() {
+        val taps = letterTaps(seventeen) { it }!!
+        var published = "unset"
+        val geometry = LetterGeometry({ published = it }, taps = taps, letters = taps.values.toSet())
+        geometry.place("HP", Rect(0f, 0f, 1f, 1f), "h")
+        assertEquals("", published)
+        assertEquals(null, com.kingzcheung.xime.keyboard.LiveLetterKeys.touchEntry('h', 0.5f, 0.5f))
+        com.kingzcheung.xime.keyboard.LiveLetterKeys.publish(emptyMap())
+    }
+
+    @Test fun tapsAreGivenOnlyWhereEveryKeySendsItsOwnLetter() {
+        assertEquals(null, letterTaps(listOf(listOf("we", "r"), listOf("s"))) { it.take(1) })
+        assertEquals(null, letterTaps(listOf(listOf("w", "r"))) { "w" })
+        assertEquals(null, letterTaps(listOf(listOf("w", "r"))) { if (it == "w") "，" else it })
+        assertEquals(mapOf("a" to 'a', "l" to 'l'), letterTaps(listOf(listOf("a", "l", ";"), listOf("ㄅ"))) { it })
+        assertEquals(null, letterTaps(emptyList()) { it })
+    }
 }

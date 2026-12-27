@@ -52,6 +52,9 @@ python3 -I tools/ime_lab/public_eval/score.py compare <工作目录>/eval/keys-f
 - 九键首选错的 2404 句（宽口径）：1036 句正确答案在第 2、3 位，1335 句不在候选里。常见混淆：哪/那、呢/么、在/再、评/情、家/俩、菜/才、高/好。
 - 26 键、双拼还没跑全量；先试的 217 句：首选 79.7%、80.6%。
 
+- 小鹤以外的双拼（首道、自然码、智能ABC、拼音加加、微软、乱序十七）：`../double_schemas/write.sh <工作目录> [kotlinc]` 用 App 自己的
+  `DoublePinyinScheme.kt` 写出方案并部署，跑的时候 `PROBE_JAVA="-Ddouble.codes=<工作目录>/eval/codes.tsv"`，方案名照写。
+
 ## 在云端机器上跑
 
 改 `request.json`（写法见 `ci.py` 开头）推到 `claude/autodev-*` 分支就开跑，结果在 Sentence Eval 那次运行 score 一步的日志里。第一次编引擎约 25 分钟，之后同一份引擎不重编。`"pool": true` 会把停顿时挑过的整句连分数记下来，用 `pool.py` 离线比各种权重。
