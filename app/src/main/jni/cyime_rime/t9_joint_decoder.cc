@@ -514,6 +514,7 @@ std::shared_ptr<const T9Weighed> weighed_sentences;
 struct { string input, before, text; } listed_too;
 thread_local int pieces_wanted = 0;
 thread_local bool making_pieces = false;
+thread_local bool before_last_key = false;  // T9BeforeLastKey
 // T9ShorthandSentences: words may be typed by their initials, at this cost each.
 struct Shorthand { double word, tail, rival; };
 thread_local const Shorthand* shorthand = nullptr;
@@ -811,6 +812,11 @@ void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_
   }
 }
 
+bool T9BeginsCharacters(Dictionary* dict, const string& key) { return !T9LastKey::Here().Beginning(dict, key).empty(); }
+
+T9BeforeLastKey::T9BeforeLastKey() { before_last_key = true; }
+T9BeforeLastKey::~T9BeforeLastKey() { before_last_key = false; }
+
 void T9GoOnBegun(const deque<an<Sentence>>& before, Dictionary* dict, const ::T9NgramModel& ngram, const string& input,
                  const Language* language, T9Shorthand* made) {
   constexpr size_t kSentences = 12, kCharacters = 2;
@@ -825,6 +831,8 @@ void T9GoOnBegun(const deque<an<Sentence>>& before, Dictionary* dict, const ::T9
     size_t typed = 0;
     for (const size_t length : lengths) typed += length;
     if (words.empty() || lengths.size() != words.size() || typed + 1 != input.size()) continue;
+    // One read through 模糊音 may not go before one read as typed, and what follows does not tell them apart here.
+    if (sentence->fuzzy_spelling()) continue;
     int32_t two_back = ::T9NgramModel::kUnseen, one_back = ::T9NgramModel::kUnseen;
     for (const auto& word : words) { two_back = one_back; one_back = ngram.Id(word.text); }
     vector<std::pair<double, size_t>> likely;
@@ -1004,7 +1012,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
                          total >= (shorthand ? kShorthandKeys : 8) &&
                          total == input.size() && T9UsesKvScorer(o.t9_sentence_model_) &&
                          T9SentenceModelAvailable(o.t9_sentence_model_);
-  const bool searching = searchable && T9BeginSentenceSearch(o.t9_sentence_model_, total, shorthand != nullptr);
+  const bool searching = searchable && T9BeginSentenceSearch(o.t9_sentence_model_, total, shorthand != nullptr || before_last_key);
   // After a pause the keys are read through more taps than the words are listed through (t9_pause_taps_): one character
   // alone too, and two slips in a word. Only for a search by both models: without one (a key waits, a slow phone) the
   // keys are read as they were while typing, and what was made then is there at once.
@@ -1457,7 +1465,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
   };
   string cache_key = q.input + "#" + std::to_string(q.start) +
-                     "#" + std::to_string(q.end_of_input) + (searching ? "#search" : "") + (q.every_initial ? "#initials" : "") +
+                     "#" + std::to_string(q.end_of_input) + (searching ? "#search" : "") + (before_last_key ? "#begun" : "") + (q.every_initial ? "#initials" : "") +
                      // A reading chosen on the rail is read without 模糊音, the same letters flicked with it.
                      (o.t9_rail_choice_.empty() ? "" : "#rail" + o.t9_rail_choice_);
   // Taps near a border read otherwise (cyime_touch); the places are those of the whole input, this one's start included.
@@ -2757,7 +2765,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       if (finished.size() > known || cut_short) slips_partial = true;
     };
     // Once is enough for words typed by their initials (T9ShorthandSentences).
-    for (int pass = 0; pass < (twice && !shorthand ? 2 : 1) && !search_failed; ++pass) {
+    for (int pass = 0; pass < (twice && !shorthand && !before_last_key ? 2 : 1) && !search_failed; ++pass) {
       if (pass && poor) {
         search_slips();
         if (reads < o.t9_pause_edit_reads_) search_edits();

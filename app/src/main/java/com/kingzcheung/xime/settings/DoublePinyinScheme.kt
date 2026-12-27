@@ -457,9 +457,9 @@ data class DoublePinyinScheme(
                 "  description: |\n    CyIME 双拼方案（由键位表生成）的 14 键版本，词库和按键排列与 14 键小鹤双拼相同。\n")
         check(schemaBlock.contains("  schema_id: $k14\n")) { "14 键小鹤双拼方案缺少 schema_id" }
         text = text.replaceRange(header.range, schemaBlock)
-        // 每个字的两位各自可以换成合并键；词库里的单个大写字母音节与合并键的大写编码同形，14 键用不到，先删掉。
+        // 每个字的两位各自可以换成合并键；词库里大写开头的音节（A、DAU、Dmian）与合并键的大写编码同形，14 键用不到，先删掉。
         val merged = (0..1).flatMap { position -> K14_GROUPS.map { (letters, key) -> "derive/^(.{$position})[$letters](.*)$/\$1$key\$2/" } }
-        text = replaceList(text, "speller", "algebra", listOf("erase/^[A-Z]$/") + algebra() + semicolonOnL() + merged)
+        text = replaceList(text, "speller", "algebra", listOf("erase/^[A-Z].*$/") + algebra() + semicolonOnL() + merged)
         if (usesSemicolon) {
             // 14 键上微软双拼同时支持 L 键（derive/;/l/）与直接输入分号键（外接键盘/角标，#1259）。
             // 分号只进字母表、不进 initials（同 26 键）：方案没写 initials 时 librime 拿字母表当起码，没在打字时按分号就不出「；」。

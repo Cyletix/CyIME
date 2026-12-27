@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <limits>
 #include <map>
 #include <set>
 #include <unordered_map>
@@ -87,13 +88,14 @@ struct T9LastKey {
       return true;
     });
     if (!only_begun || (whole && typed.size() > 1)) return characters;
-    if (shares_of != name) {
+    const string whole_table = dict->name() + ' ' + std::to_string(lexicon->dict_file_checksum());
+    if (shares_of != whole_table) {
       used.clear();
       Syllabary all;
       lexicon->GetSyllabary(&all);
       for (int i = 0; i < static_cast<int>(all.size()); ++i)
         each(i, [&](const string& text, double weight) { used[text] += weight; });
-      shares_of = name;
+      shares_of = whole_table;
     }
     std::unordered_map<string, double> found;
     std::unordered_map<string, std::pair<double, int>> most;
@@ -149,7 +151,7 @@ inline T9Ending T9EndingOf(const Sentence& sentence, const string& input, size_t
   T9Ending ending;
   const auto& words = sentence.components();
   const auto& lengths = sentence.word_lengths();
-  if (words.size() < 2 || lengths.size() != words.size() || sentence.end() != start + input.size() ||
+  if (words.empty() || (words.size() == 1 && words.back().code.size() < 2) || lengths.size() != words.size() || sentence.end() != start + input.size() ||
       lengths.back() > input.size() || lengths.back() == 0) return ending;
   const Code& code = words.back().code;
   if (code.empty() || code.size() > lengths.back()) return ending;
@@ -181,14 +183,14 @@ inline T9Ending T9EndingOf(const Sentence& sentence, const string& input, size_t
 template <class Read>
 vector<double> T9WeighLastKey(const string& model, const string& left_context, const string& input, size_t start, Dictionary* dict,
                               const vector<string>& texts, Read sentence, double begun, vector<double>* scores) {
-  double whole_share = 0.5, begun_share = 0.75, word_share = 0.0;
+  double whole_share = 0.5, begun_share = 0.75;
 #if defined(CYIME_T9_WORK_COUNTERS)
   // Host comparisons: CYIME_LAST_KEY=0 is as before.
   const auto setting = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
   static const double on = setting("CYIME_LAST_KEY", 1), whole_set = setting("CYIME_LAST_KEY_WHOLE", 0.5),
-                      begun_set = setting("CYIME_LAST_KEY_SHARE", 0.75), word_set = setting("CYIME_LAST_KEY_WORD", 0), more = setting("CYIME_LAST_KEY_BEGUN", -99);
+                      begun_set = setting("CYIME_LAST_KEY_SHARE", 0.75), more = setting("CYIME_LAST_KEY_BEGUN", -99);
   if (!(on > 0)) return {};
-  whole_share = whole_set; begun_share = begun_set; word_share = word_set;
+  whole_share = whole_set; begun_share = begun_set;
   if (more > -99) begun = more;
 #endif
   // Text right after the cursor: what is typed there ends in it.
@@ -200,7 +202,7 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
   for (size_t i = 0; i < texts.size(); ++i) {
     if (!std::isfinite((*scores)[i])) continue;
     endings[i] = T9EndingOf(sentence(i), input, start, prism);
-    if (endings[i].alone || (word_share > 0 && !endings[i].keys.empty())) by_keys[endings[i].keys].push_back(i);
+    if (!endings[i].keys.empty()) by_keys[endings[i].keys].push_back(i);
   }
   for (const auto& group : by_keys) {
     const auto& characters = T9LastKey::Here().Beginning(dict, group.first);
@@ -209,9 +211,11 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
     for (const size_t i : group.second) ending.push_back(texts[i]);
     vector<double> gains;
     if (!T9LastCharacterGains(model, left_context, ending, characters, &gains)) return {};
-    // Alike for all that differ in that character only: which of them is shown is for the model to say, as before (好吗, not
-    // 好美), so each gets what the likeliest of them gets.
-    std::map<std::pair<string, bool>, double> least;
+    // Alike for all that differ in that character only: which of them is shown is for the models to say, as before (好吗, not
+    // 好美; 特别多, one word, not 特别 and 的), so each gets what the likeliest of them gets. Nothing where all of them end
+    // inside a word.
+    struct Same { double least = std::numeric_limits<double>::infinity(); bool alone = false; };
+    std::map<std::pair<string, bool>, Same> same;
     const auto like = [&](size_t k) {
       const string& text = ending[k];
       size_t at = text.size();
@@ -220,14 +224,19 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
     };
     for (size_t k = 0; k < ending.size(); ++k) {
       if (!std::isfinite(gains[k])) continue;
-      const auto found = least.emplace(like(k), gains[k]);
-      if (!found.second) found.first->second = std::min(found.first->second, gains[k]);
+      auto& one = same[like(k)];
+      one.least = std::min(one.least, gains[k]);
+      one.alone = one.alone || endings[group.second[k]].alone;
+      // 不错 with the c of cuo speaks for 不, 啊 after it does not have to.
+      if (!endings[group.second[k]].alone) {
+        auto& whole = same[{like(k).first, false}];
+        whole.least = std::min(whole.least, gains[k]);
+      }
     }
     for (size_t k = 0; k < ending.size(); ++k) {
-      const auto found = least.find(like(k));
-      if (found == least.end()) continue;
-      const auto& how = endings[group.second[k]];
-      added[group.second[k]] = (!how.alone ? word_share : how.begun ? begun_share : whole_share) * std::max(0.0, found->second);
+      const auto found = same.find(like(k));
+      if (found != same.end() && found->second.alone)
+        added[group.second[k]] = (found->first.second ? begun_share : whole_share) * std::max(0.0, found->second.least);
     }
   }
   for (size_t i = 0; i < texts.size(); ++i) (*scores)[i] += added[i] + (endings[i].begun ? begun : 0.0);

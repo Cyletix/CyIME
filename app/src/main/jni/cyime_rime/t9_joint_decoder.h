@@ -47,6 +47,13 @@ void T9ShorthandSentences(const T9ScriptQuery& q, T9ScriptOptions& o, bool (*is_
                           Dictionary* dict, UserDictionary* user_dict, T9Shorthand* made);
 // 双拼, after a pause at the first key of a character (ScriptTranslation::MakeBegun): each of `before`, the sentences of the
 // keys before that one (the last decode), goes on with the few characters that begin with it the word model finds likeliest there.
+// `T9BeginsCharacters`: whether there are any. While a T9BeforeLastKey lives, T9DecodeJoint makes sentences for that: in what is
+// left of this pause's time, once.
+bool T9BeginsCharacters(Dictionary* dict, const string& key);
+struct T9BeforeLastKey {
+  T9BeforeLastKey();
+  ~T9BeforeLastKey();
+};
 void T9GoOnBegun(const deque<an<Sentence>>& before, Dictionary* dict, const ::T9NgramModel& ngram, const string& input,
                  const Language* language, T9Shorthand* made);
 // They join the sentences T9SearchedSentences names (T9RescoreSentences reads those first).

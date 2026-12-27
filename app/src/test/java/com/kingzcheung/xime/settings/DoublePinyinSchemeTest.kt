@@ -710,7 +710,7 @@ class DoublePinyinSchemeTest {
                 assertTrue(line, text.contains(line))
             val rules = text.substringAfter("  algebra:\n").lines().takeWhile { it.startsWith("    - ") }
                 .map { it.removePrefix("    - \"").removeSuffix("\"").replace("\\\"", "\"").replace("\\\\", "\\") }
-            assertEquals("erase/^[A-Z]$/", rules.first())
+            assertEquals("erase/^[A-Z].*$/", rules.first())
             assertEquals(1 + scheme.algebra().size + (if (scheme.usesSemicolon) 1 else 0) + 24, rules.size)
             for (syllable in DoublePinyinScheme.SYLLABLES) {
                 val result = spellings(rules, syllable)
