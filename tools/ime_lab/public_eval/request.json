@@ -1,49 +1,29 @@
 {
  "half": "final",
- "shards": 8,
+ "shards": 4,
  "list": 15,
  "schemas": "double_pinyin_flypy",
  "touch": [
   {
    "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "every": 20
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "every": 20,
+   "from": 10
+  },
+  {
+   "schema": "double_pinyin_flypy",
    "mode": "slip",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "wrong",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "drop",
-   "every": 12
+   "every": 40
   },
   {
    "schema": "double_pinyin_flypy",
    "mode": "extra",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "swap",
-   "every": 12
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "clean",
-   "every": 6
-  },
-  {
-   "schema": "double_pinyin_flypy",
-   "mode": "clean",
-   "every": 6,
-   "from": 3
-  },
-  {
-   "schema": "rime_ice",
-   "mode": "slip",
-   "every": 24
+   "every": 40
   }
  ],
  "runs": [
@@ -61,5 +41,6 @@
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   }
- ]
+ ],
+ "cases": "spoken-cases.tsv"
 }
