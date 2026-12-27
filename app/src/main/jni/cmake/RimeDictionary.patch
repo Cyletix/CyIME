@@ -18,7 +18,7 @@ index 5242f6d..4a67da8 100644
    // 疊加運算規則, 將運算規則產生的屬性應用到當前拼寫上
    void Compose(const SpellingProperties& delta);
 diff --git a/src/rime/algo/syllabifier.cc b/src/rime/algo/syllabifier.cc
-index a575178..1a2d378 100644
+index a575178..aef4070 100644
 --- a/src/rime/algo/syllabifier.cc
 +++ b/src/rime/algo/syllabifier.cc
 @@ -6,6 +6,7 @@
@@ -102,7 +102,15 @@ index a575178..1a2d378 100644
  // 判断字符串是否全为数字（九键输入特征；全拼等字母输入不命中）
  static bool IsAllDigits(const string& s) {
    if (s.empty())
-@@ -110,26 +177,132 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -79,6 +146,7 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+   }
+ 
+   size_t farthest = 0;
++  bool edited = false;  // CyIME: a key left out, one too many or two swapped were looked for (Corrections::edits)
+   VertexQueue queue;
+   queue.push(Vertex{0, kNormalSpelling});  // start
+ 
+@@ -110,26 +178,133 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      // see where we can go by advancing a syllable
      vector<Prism::Match> matches;
      set<SyllableId> exact_match_syllables;
@@ -187,7 +195,7 @@ index a575178..1a2d378 100644
 +      // With neighbour correction off only a spot where the typed letters start no spelling is searched.
 +      if ((matches.empty() || !corrector_->CorrectsOnlyUnreadable()) &&
 +          (current_input.length() <= 32 || !corrector_->CorrectsStrayInitials() ||
-+           !ReadsInFull(prism, current_input)))
++           !ReadsInFull(prism, current_input) || corrector_->ReadsFarBack()))
 +        corrector_->ToleranceSearch(prism, string{current_input}, &corrections,
 +                                    5);
        for (const auto& m : corrections) {
@@ -202,6 +210,7 @@ index a575178..1a2d378 100644
 +        }
 +      }
 +      if (!corrections.edits.empty()) {
++        edited = true;
 +        set<std::pair<SyllableId, size_t>> read;
 +        for (const auto& m : matches) read.insert({m.value, m.length});
 +        for (const auto& edit : corrections.edits) {
@@ -238,7 +247,7 @@ index a575178..1a2d378 100644
      }
  
      size_t leading_gap = begin_pos - current_pos;
-@@ -161,14 +334,56 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -161,14 +336,56 @@ int Syllabifier::BuildSyllableGraph(const string& input,
              props.end_pos = end_pos;
              // add a syllable with properties to the edge's
              // spelling-to-syllable map
@@ -298,7 +307,7 @@ index a575178..1a2d378 100644
              } else {
                it->second.type = (std::min)(it->second.type, props.type);
              }
-@@ -208,9 +423,81 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -208,9 +425,81 @@ int Syllabifier::BuildSyllableGraph(const string& input,
    DLOG(INFO) << "remove stale vertices and edges";
    set<int> good;
    good.insert(farthest);
@@ -381,7 +390,7 @@ index a575178..1a2d378 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -221,17 +508,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -221,17 +510,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -430,7 +439,7 @@ index a575178..1a2d378 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -245,7 +562,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -245,7 +564,9 @@ int Syllabifier::BuildSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -441,11 +450,14 @@ index a575178..1a2d378 100644
        DLOG(INFO) << "remove stale vertex at " << i;
        graph->vertices.erase(i);
        graph->edges.erase(i);
-@@ -254,6 +573,47 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -254,6 +575,50 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      // keep the valid vertex
      good.insert(i);
    }
-+  if (spelled_stretches) {
++  // Not in the graph made to look for a key left out or one too many: there a correction is the only way to the positions
++  // after it (in double pinyin every syllable starts a key later), and where the letters also read in full from the second
++  // key on, all of them went, the start with them (najqqudszwuyrkjk: nothing was found at all; 2026-12-28).
++  if (spelled_stretches && !edited) {
 +    // Positions inside a stretch that only an initial removed above, or only a correction, led to have no
 +    // reading from the start any more; what only led to them goes with them. One key earlier and one key later
 +    // they are not there either.
@@ -489,7 +501,7 @@ index a575178..1a2d378 100644
  
    if (enable_completion_ && farthest < input.length()) {
      DLOG(INFO) << "completion enabled";
-@@ -298,6 +658,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
+@@ -298,6 +663,46 @@ int Syllabifier::BuildSyllableGraph(const string& input,
      }
    }
  
@@ -536,7 +548,7 @@ index a575178..1a2d378 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    DLOG(INFO) << "input length: " << graph->input_length;
-@@ -427,7 +827,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -427,7 +832,13 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
    set<int> good;
    good.insert(farthest);
    SpellingType last_type =
@@ -551,7 +563,7 @@ index a575178..1a2d378 100644
    for (int i = farthest - 1; i >= 0; --i) {
      if (graph->vertices.find(i) == graph->vertices.end())
        continue;
-@@ -436,15 +842,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -436,15 +847,36 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          graph->edges[i].erase(j++);
          continue;
        }
@@ -589,7 +601,7 @@ index a575178..1a2d378 100644
            if (k->second.type < edge_type)
              edge_type = k->second.type;
            ++k;
-@@ -458,7 +885,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -458,7 +890,9 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
          ++j;
        }
      }
@@ -600,7 +612,7 @@ index a575178..1a2d378 100644
        graph->vertices.erase(i);
        graph->edges.erase(i);
        continue;
-@@ -500,6 +929,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
+@@ -500,6 +934,7 @@ bool Syllabifier::TryExtendSyllableGraph(const string& input,
      }
    }
  
@@ -608,7 +620,7 @@ index a575178..1a2d378 100644
    graph->input_length = input.length();
    graph->interpreted_length = farthest;
    graph->indices.clear();
-@@ -541,6 +971,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
+@@ -541,6 +976,117 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
    }
  }
  
@@ -1047,7 +1059,7 @@ index daec1b2..da1e3db 100644
  
  }  // namespace rime
 diff --git a/src/rime/dict/corrector.cc b/src/rime/dict/corrector.cc
-index 85cac5c..0ce21f3 100644
+index 85cac5c..2a7ebe5 100644
 --- a/src/rime/dict/corrector.cc
 +++ b/src/rime/dict/corrector.cc
 @@ -9,9 +9,13 @@
@@ -1064,7 +1076,7 @@ index 85cac5c..0ce21f3 100644
  
  using namespace rime;
  using namespace corrector;
-@@ -243,45 +247,277 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
+@@ -243,45 +247,306 @@ bool EditDistanceCorrector::Build(const Syllabary& syllabary,
  EditDistanceCorrector::EditDistanceCorrector(const path& file_path)
      : Prism(file_path) {}
  
@@ -1169,9 +1181,18 @@ index 85cac5c..0ce21f3 100644
 +bool NearSearchCorrector::ReadsSlipsOnPause() const {
 +  if (!touch_on_pause_only_ || !T9RefiningSentences()) return false;
 +  // The keys still to be read: what was picked before them says nothing of how sure a short word is.
++  return engine_->context()->input().size() >= Picked() + kPauseKeys;
++}
++
++size_t NearSearchCorrector::Picked() const {
 +  const auto& composition = engine_->context()->composition();
-+  const size_t picked = composition.empty() ? 0 : composition.back().start;
-+  return engine_->context()->input().size() >= picked + kPauseKeys;
++  return composition.empty() ? 0 : std::min(composition.back().start, engine_->context()->input().size());
++}
++
++bool NearSearchCorrector::ReadsFarBack() {
++  if (!engine_ || !T9RefiningSentences() || engine_->context()->input().size() < kPauseKeys) return false;
++  RefreshTouch();
++  return !touch_letters_.empty();
 +}
 +
  void NearSearchCorrector::ToleranceSearch(const Prism& prism,
@@ -1205,7 +1226,7 @@ index 85cac5c..0ce21f3 100644
 +  // Nine keys (digit neighbours) search there too: a sentence runs past 32 digits within a few words, and a row that
 +  // lost its corrections when the input grew made the joint decoder build the whole sentence again on every key.
 +  const bool digits = !merged_neighbors_.empty() && merged_neighbors_[0] >= '2' && merged_neighbors_[0] <= '9';
-+  if (far_from_end && !stray_initials_ && !digits) return;
++  if (far_from_end && !stray_initials_ && !digits && !ReadsFarBack()) return;
 +  const string key = far_from_end ? whole_key.substr(0, 16) : whole_key;
 +  const auto& adjacent = engine_ ? neighbors_ : keyboard_map;
 +  const hash_set<char> empty;
@@ -1230,6 +1251,8 @@ index 85cac5c..0ce21f3 100644
 +    }
 +  }
 +  if (border_only && touch_offset == string::npos) return;  // also when touch points were not read (pause only)
++  // Points that do not line up with these keys are none.
++  if (far_from_end && !stray_initials_ && !digits && touch_offset == string::npos) return;
 +  const double border = border_only && OnPause() ? touch_border_on_pause_ : touch_border_;
 +  // The keys the finger may have meant at `pos` of `key`, each with its cost.
 +  vector<std::pair<char, double>> fallback;
@@ -1296,6 +1319,17 @@ index 85cac5c..0ce21f3 100644
 +  string every_key;
 +  if (edit > 0 && border_only) every_key = "23456789";
 +  else if (edit > 0) for (const auto& known : neighbors_) every_key += known.first;
++  // The first key alone where it is a syllable of its own (啊那就去吧, 哦这家): it reads as it was typed. The sentence
++  // without it is a syllable shorter and led on that alone, so as a key too many it pays for that syllable too. Only at the
++  // start: further on (好啊那) this changes nothing for 啊 and 哦, and between two syllables a key too many is common.
++  constexpr double kAlone = 4.0;
++  double alone = 0;
++  if (edit > 0 && whole_key.size() == engine_->context()->input().size() - Picked()) {
++    SyllableId syllable;
++    if (prism.GetValue(key.substr(0, 1), &syllable))
++      for (auto accessor = prism.QuerySpelling(syllable); !accessor.exhausted(); accessor.Next())
++        if (const auto props = accessor.properties(); props.type == kNormalSpelling && !props.is_correction) { alone = kAlone; break; }
++  }
 +  auto edits = [&](size_t node, size_t point, size_t distance, double cost) {
 +    if (!(edit > 0)) return;
 +    const auto step = [&](size_t from, char typed, size_t next, bool ends, double pays) {
@@ -1311,13 +1345,20 @@ index 85cac5c..0ce21f3 100644
 +        size_t from = node, at = 0;
 +        if (prism.trie().traverse(&key[point + 1], from, at, 1) != -2) step(from, key[point], point + 2, true, swap);
 +      }
-+      step(node, key[point + 1], point + 2, true, edit);
++      step(node, key[point + 1], point + 2, true, point == 0 ? edit + alone : edit);
 +    }
 +  };
++  // 2026-12-28: a long sentence has more places that could be read otherwise, and more of them read better by chance: a slip
++  // far from the end pays a little more, where it is looked for on the pause only. Public sentences of 15 to 28 characters (tune half, 679 each, three layouts, every
++  // key right): first choice lost 9 at 0, 4 at 1.0, 2 at 1.6; of 3 x 679 typed with a sixth to a thirtieth of the keys beside the
++  // one meant, 1138, 1133 and 1127 came out right, 737 before.
++  constexpr double kFarSlip = 1.6;
++  const bool far_slips = far_from_end && !digits && touch_offset != string::npos && ReadsFarBack();
++  const auto farther = [&](size_t pos) { return far_slips && touch_known_[touch_offset + pos] ? kFarSlip : 0.0; };
 +  queue.push({0, 0, 0, key[0], 0.0});
 +  if (threshold > 0) {
 +    edits(0, 0, 0, 0.0);
-+    for (const auto& subst : substitutes(0)) queue.push({0, 0, 1, subst.first, subst.second});
++    for (const auto& subst : substitutes(0)) queue.push({0, 0, 1, subst.first, subst.second + farther(0)});
 +    transpose(0, 0, 0, 0.0);
    }
    for (; !queue.empty(); queue.pop()) {
@@ -1347,14 +1388,14 @@ index 85cac5c..0ce21f3 100644
 -        for (auto subst : keyboard_map[key[rec.idx]]) {
 -          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst});
 +        for (const auto& subst : substitutes(rec.idx)) {
-+          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst.first, rec.cost + subst.second});
++          queue.push({rec.node_pos, rec.idx, rec.distance + 1, subst.first, rec.cost + subst.second + farther(rec.idx)});
          }
 +        transpose(rec.node_pos, rec.idx, rec.distance, rec.cost);
 +        edits(rec.node_pos, rec.idx, rec.distance, rec.cost);
        }
      }
    }
-@@ -299,6 +535,55 @@ CorrectorComponent::CorrectorComponent()
+@@ -299,6 +564,55 @@ CorrectorComponent::CorrectorComponent()
            {"corrector", "", ".correction.bin"})) {}
  
  Corrector* CorrectorComponent::Create(const Ticket& ticket) noexcept {
@@ -1411,7 +1452,7 @@ index 85cac5c..0ce21f3 100644
  #if 0
    if (!ticket.schema) return nullptr;
 diff --git a/src/rime/dict/corrector.h b/src/rime/dict/corrector.h
-index f363419..58683ce 100644
+index f363419..16ab402 100644
 --- a/src/rime/dict/corrector.h
 +++ b/src/rime/dict/corrector.h
 @@ -17,6 +17,7 @@
@@ -1450,7 +1491,7 @@ index f363419..58683ce 100644
  };
  }  // namespace corrector
  
-@@ -60,6 +68,38 @@ class Corrector : public Class<Corrector, const Ticket&> {
+@@ -60,6 +68,40 @@ class Corrector : public Class<Corrector, const Ticket&> {
                                          const string& key,
                                          corrector::Corrections* results,
                                          size_t tolerance) = 0;
@@ -1486,10 +1527,12 @@ index f363419..58683ce 100644
 +  // Whether to read back a key left out, one too many and two in the wrong order too, until told otherwise
 +  // (ScriptTranslator::BuildEditGraph); false: this corrector does not.
 +  virtual bool ReadEdits(bool on) { return false; }
++  // Whether slips more than 32 keys from the end of the input are looked for as well (BuildSyllableGraph).
++  virtual bool ReadsFarBack() { return false; }
  };
  
  class CorrectorComponent : public Corrector::Component {
-@@ -115,11 +155,103 @@ class EditDistanceCorrector : public Corrector, public Prism {
+@@ -115,11 +157,108 @@ class EditDistanceCorrector : public Corrector, public Prism {
  class RIME_DLL NearSearchCorrector : public Corrector {
   public:
    NearSearchCorrector() = default;
@@ -1544,6 +1587,10 @@ index f363419..58683ce 100644
 +  // such place a key, but eight or more ways to leave a key out there.
 +  void set_pause_swap_cost(double cost) { pause_swap_cost_ = cost; }
 +  bool ReadEdits(bool on) override { return reads_edits_ = on && pause_edit_cost_ > 0; }
++  // 2026-12-28: while typing, the keys far from the end stay as they are (time on every key). Where the keys rest and the
++  // sentence is put together once more with the sentence model, a slip in the first half of a long sentence is looked for
++  // like one in its last 32 keys; only with touch points, as that sentence is.
++  bool ReadsFarBack() override;
 +  double WordCorrectionMost() const override { return OnPause() ? touch_border_ : -1; }
 +  int CorrectedWordMinSyllables() const override { return corrected_word_min_syllables_; }
    ~NearSearchCorrector() override = default;
@@ -1574,6 +1621,7 @@ index f363419..58683ce 100644
 +  // Double pinyin (touch_on_pause_only_): 「双拼邻键纠错」 off ("~;") keeps pairs that read as they were typed while typing.
 +  // Where the keys rest a long input is read once more with the sentence model, whose own margins guard what was typed.
 +  bool ReadsSlipsOnPause() const;
++  size_t Picked() const;  // the keys already picked, before the ones to be read
 +  void RefreshNeighbors();
 +  // CyIME: touch points of the typed letters (context property cyime_touch, see RefreshTouch). touch_[i] holds, for the
 +  // i-th letter of the input, the letters the finger may have meant and what each costs; an entry without letters means
@@ -2354,6 +2402,32 @@ index 9a2eb3d..01e3de3 100644
  
    bool CommitBatch() {
      auto status = ptr->Write(leveldb::WriteOptions(), &batch);
+diff --git a/src/rime/dict/prism.cc b/src/rime/dict/prism.cc
+index 17d2e58..217d74d 100644
+--- a/src/rime/dict/prism.cc
++++ b/src/rime/dict/prism.cc
+@@ -324,7 +324,7 @@ void Prism::ExpandSearch(std::string_view key,
+   }
+ }
+ 
+-SpellingAccessor Prism::QuerySpelling(SyllableId spelling_id) {
++SpellingAccessor Prism::QuerySpelling(SyllableId spelling_id) const {
+   return SpellingAccessor(spelling_map_, spelling_id);
+ }
+ 
+diff --git a/src/rime/dict/prism.h b/src/rime/dict/prism.h
+index b0fbfb2..efb59fb 100644
+--- a/src/rime/dict/prism.h
++++ b/src/rime/dict/prism.h
+@@ -84,7 +84,7 @@ class Prism : public MappedFile {
+   RIME_DLL void ExpandSearch(std::string_view key,
+                              vector<Match>* result,
+                              size_t limit);
+-  SpellingAccessor QuerySpelling(SyllableId spelling_id);
++  SpellingAccessor QuerySpelling(SyllableId spelling_id) const;
+ 
+   RIME_DLL size_t array_size() const;
+ 
 diff --git a/src/rime/dict/string_table.cc b/src/rime/dict/string_table.cc
 index e8a03dd..b8ffdd1 100644
 --- a/src/rime/dict/string_table.cc

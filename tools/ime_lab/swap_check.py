@@ -7,6 +7,8 @@
   双拼漏、多  一句里漏一个键、多一个键，后面的字全错开一个键，也要排第一；打到一半（最后一个字只打了头一个键）不许当成漏键
   一句两处    两处打反、多按的（2026-12-26 起，以前一句只认一处），也要排第一
   打对的      首选不变
+  开头叫一声  「啊那就…」「哦这家…」每个键都按对的，开头那个字不许当成多按的一个键丢掉（2026-12-28 以前 26 键四句里丢一句）
+  长句前半截  离末尾超过 32 个键的地方按重了，也要变回来（2026-12-28 以前 14 键、双拼一概不找）
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/swap_check.py 工作目录 [-v]
@@ -50,6 +52,13 @@ SWAPPED = [("mingtian xiawu yiqi qu kan|dianying", "明天下午一起去看电�
            # 只错一处的，不许被错两处的读法换掉（您 → 你）
            ("dou zhide* nin qu kan yi kan", "都值得您去看一看", "14键"), ("ruguo xiang chi tuijia*n nin qu", "如果想吃推荐您去", "14键")]
 
+OPENERS = [("a zhe ji jia dou ting you tese", "啊这几家都挺有特色", ""), ("a name jiudian sheshi tigong", "啊那么酒店设施提供", "九键"),
+           ("o na jiu bang wo zhao yi jia", "哦那就帮我找一家", ""), ("a qingwen zhe jia jiudian tigong", "啊请问这家酒店提供", ""),
+           ("o zhexie jingdian dou bu tai xiang qu", "哦这些景点都不太想去", "九键 26键"), ("a ni keyi rang pengyou zhujin", "啊你可以让朋友住进", "")]
+LONG = [("qing ban*g wo zhao yi jia pingfen bijiao gao de canguan", "请帮我找一家评分比较高的餐馆", "14键 26键"),
+        ("zhe* jia jiudian de zhoubian you meiyou haowan de jingdian", "这家酒店的周边有没有好玩的景点", "14键 26键"),
+        ("women* mingtian xiawu yiqi qu kan dianying ranhou qu chifan", "我们明天下午一起去看电影然后去吃饭", "14键 26键")]
+
 
 def cases(layout: str, schema: str) -> list[list[str]]:
     if layout in ("26键", "双拼"):
@@ -73,8 +82,17 @@ def cases(layout: str, schema: str) -> list[list[str]]:
         for spelt, text in HALF:
             keys = "".join(flypy(x) for x in spelt.split())
             rows.append([f"双拼半个{len(rows)}", keys[:-1], text[:-1]])  # 最后一个字还没打完：前面的字不许变
+        for spelt, text in (("wo men ming tian xia wu yi qi qu kan dian ying ran hou qu chi fan ni jue de zen me yang", "我们明天下午一起去看电影然后去吃饭你觉得怎么样"),
+                            ("qing bang wo zhao yi jia ping fen bi jiao gao de can guan zai zhao yi jia jiu dian", "请帮我找一家评分比较高的餐馆再找一家酒店")):
+            keys = "".join(flypy(x) for x in spelt.split())
+            rows += [[f"双拼长句{len(rows)}", keys[:4] + keys[3:], text], [f"双拼打对{len(rows)}", keys, text]]
         return [[name, typed, text, ";".join(tap(k) for k in typed), "", ""] for name, typed, text in rows]
-    for spelt, text, where in SWAPPED:
+    for spelt, text, where in OPENERS:
+        if where and layout not in where:
+            continue
+        typed = [code[c] for c in spelt.replace(" ", "")]
+        rows.append([f"{layout}开头{len(rows)}", "".join(typed), text, ";".join(tap(k) for k in typed), "", ""])
+    for spelt, text, where in SWAPPED + LONG:
         if where and layout not in where:
             continue
         letters = spelt.replace(" ", "")
