@@ -20,14 +20,17 @@ static double Pull(const std::string& text, const std::string& to) {
 
 int main() {
   for (const auto& pair : Pairs()) CHECK(std::string(pair.from).size() == std::string(pair.to).size() && pair.reading[0]);
-  // Before 很, 太, 怎么样 a 的 is less often one; after a verb and before a noun it nearly always is.
+  // Before 很, 太, 怎么样 a 的 is less often one; before a noun it is not asked about at all.
   CHECK(Pull("写的太潦草了", "写得太潦草了") == 1.5);
   CHECK(Pull("累的走不动了", "累得走不动了") == 1.5);
-  CHECK(Pull("你打的电话", "你打得电话") == 0.75);
-  CHECK(Pull("好的很", "好得很") == 4);
+  CHECK(Pull("你打的电话", "你打得电话") == -1 && Pull("今天的菜做的好吃吗", "今天的菜做得好吃吗") == 0.75 && Pull("我跑的快", "我跑得快") == 0.75 && Pull("玩的高兴吗", "玩得高兴吗") == 0.75);
+  CHECK(Pull("气的我睡不着", "气得我睡不着") == 0.75 && Pull("考的不错", "考得不错") == 0.75 && Pull("玩的又开心又累", "玩得又开心又累") == 0.75);
+  for (const char* text : {"餐馆的营业时间", "这家餐馆的评分多少", "很多的名演员", "他们的分手", "要的强迫症", "开的快车", "买的漂亮衣服"})
+    CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
+  CHECK(Pull("好的很", "好得很") == 4 && Pull("心里闷的慌", "心里闷得慌") == 4 && Pull("他的慌张", "他得慌张") == -1);
   // 说的, 有想的那么难: the models alone.
-  CHECK(Pull("你说的都对", "你说得都对") == 0 && Pull("他说的很多话", "他说得很多话") == 0);
-  CHECK(Pull("说的真是太好了", "说得真是太好了") == 0 && Pull("他讲的很清楚", "他讲得很清楚") == 1.5);
+  CHECK(Pull("你说的都对", "你说得都对") == -1 && Pull("他说的很多话", "他说得很多话") == -1);
+  CHECK(Pull("说的真是太好了", "说得真是太好了") == -1 && Pull("他讲的很清楚", "他讲得很清楚") == 1.5);
   CHECK(Pull("有你说的那么严重吗", "有你说得那么严重吗") == 0 && Pull("没有想的那么难", "没有想得那么难") == 0);
   CHECK(Pull("穿的那么漂亮", "穿得那么漂亮") == 1.5);
   CHECK(Pull("你选的挺好看", "你选得挺好看") == 0 && Pull("我带的不够", "我带得不够") == 0 && Pull("他拍的挺好看", "他拍得挺好看") == 1.5);
@@ -35,6 +38,14 @@ int main() {
   CHECK(Find("说得有道理").empty() && Find("时不时地看一眼").empty());
   // 地, and nouns that are verbs too.
   CHECK(Pull("认真的听课", "认真地听课") == 1.25 && Pull("快乐的生活", "快乐地生活") == 0);
+  // Only behind what says how something is done, or, where the words are known, a word of four characters or more.
+  const auto Asked = [](const std::string& text) {
+    for (const auto& slip : Find(text))
+      if (std::string(slip.pair->to) == "地") return slip.after_long ? 1 : 2;
+    return 0;
+  };
+  CHECK(Asked("悄悄的走了") == 2 && Asked("一个个的数") == 2 && Asked("一遍一遍的听") == 2 && Asked("笑嘻嘻的说") == 2 && Asked("主动的打招呼") == 2);
+  CHECK(Asked("名正言顺的回来") == 1 && Asked("站内的短信") == 1 && Asked("妈妈的做法") == 1 && Asked("我的看法") == 1);
   // Never at either end, nor before what follows neither.
   CHECK(Find("的确").empty() && Find("我的").empty() && Find("他买的是").empty() && Find("喜欢的人").empty());
   // One 的 too many.

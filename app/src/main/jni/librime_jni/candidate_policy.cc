@@ -2479,17 +2479,18 @@ class CandidatePolicy : public Filter {
           syllables[HanCharacters(was.substr(0, end)).size() - 1] != slip.pair->reading) continue;
       // All of it in one word, and at the end of it: the inside of a word (静静的顿河) is as the dictionary has it. Nor a word
       // of several characters that the user has chosen himself.
-      bool whole = false;
+      bool whole = false, after_long = false;
       size_t from = 0;
       for (const auto& word : first->components()) {
         const size_t to = from + word.text.size();
+        if (to == slip.at) after_long = word.code.size() >= 4;
         if (slip.at >= from && end <= to)
           whole = word.text.size() == end - slip.at ||
                   (word.choices <= 0 && (string(slip.pair->from) != "的" || end == to));
         from = to;
       }
       string text = cyime::homophone::Written(was, slip);
-      if (!whole || hidden.count(text)) continue;
+      if (!whole || (slip.after_long && !after_long) || hidden.count(text)) continue;
       texts.push_back(std::move(text));
       asked.push_back(slip);
     }

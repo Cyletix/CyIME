@@ -42,6 +42,7 @@ struct Slip {
   std::size_t at;  // byte
   const Pair* pair;
   double pull;
+  bool after_long = false;  // only where the word in front has four characters or more (名正言顺, 鞍前马后)
 };
 
 inline bool OneOf(const std::string& text, std::size_t at, std::initializer_list<const char*> words) {
@@ -55,8 +56,55 @@ inline bool EndsWithOneOf(const std::string& text, std::size_t end, std::initial
   return false;
 }
 
+// What 地 stands behind. Not left to the models: 餐馆的评分, 站内的短信, 很多的名演员 and 找个地方的吃饭 became 地 and 得 as well
+// (2026-12-28: 14 of the 55 changed in 1950 spoken sentences with such a 的 were made wrong so).
+inline bool Adverbial(const std::string& text, std::size_t at) {
+  if (at < 6) return false;
+  const std::string last = text.substr(at - 3, 3);
+  if (last == text.substr(at - 6, 3)) return !OneOf(last, 0, {"妈", "爸", "哥", "姐", "弟", "妹", "爷", "奶", "叔", "宝", "星", "人"});  // 悄悄, 笑嘻嘻, 安安心心
+  if (at >= 12 && text.substr(at - 12, 3) == text.substr(at - 9, 3) && text.substr(at - 6, 3) == last) return true;
+  // 一个个, 一遍一遍
+  if (at >= 12 && text.compare(at - 12, 6, text, at - 6, 6) == 0) return true;
+  return EndsWithOneOf(text, at, {
+      "认真", "仔细", "努力", "拼命", "开心", "高兴", "快乐", "愉快", "幸福", "主动", "积极", "诚实", "如实", "老实", "耐心", "细心", "用心",
+      "专心", "小心", "安心", "放心", "安静", "平静", "冷静", "沉默", "不停", "不断", "不住", "大声", "小声", "大力", "大胆", "用力", "使劲", "尽情",
+      "尽力", "迅速", "快速", "飞快", "缓慢", "匆忙", "着急", "焦急", "紧张", "激动", "兴奋", "生气", "愤怒", "伤心", "难过", "痛苦", "悲伤", "痛快",
+      "爽快", "轻松", "轻易", "简单", "直接", "间接", "正式", "公开", "秘密", "彻底", "完全", "完整", "充分", "深入", "深刻", "深情", "温柔", "热情",
+      "热烈", "友好", "礼貌", "客气", "亲切", "真诚", "真心", "诚恳", "严肃", "严格", "严厉", "坚定", "坚决", "勇敢", "大方", "自然", "自由", "自觉",
+      "自动", "随意", "随便", "疯狂", "猛烈", "强烈", "明显", "明确", "清楚", "清晰", "准确", "正确", "详细", "具体", "全面", "系统", "合理", "公平",
+      "客观", "理性", "有效", "顺利", "成功", "及时", "准时", "持续", "反复", "频繁", "无情", "无奈", "无助", "无聊", "无意", "有意", "故意", "刻意",
+      "意外", "惊讶", "惊喜", "惊恐", "好奇", "骄傲", "自豪", "得意", "谦虚", "害羞", "委屈", "孤独", "灵活", "巧妙", "精心", "精确", "完美", "优雅",
+      "潇洒", "从容", "果断", "谨慎", "更好", "更快", "很好", "很快", "长久", "健康", "由衷", "衷心", "郑重", "隆重", "庄严", "公正", "默契", "体面",
+      "突然", "忽然", "茫然", "忐忑", "绝望", "满意", "满足", "疲惫", "懒洋洋", "一下子"});
+}
+
+// What says how, behind 得, up to the end of the text or a word that may follow it: 快, 漂亮, 对了, 清楚吗. Not 快车, 漂亮衣服.
+inline bool SaysHow(const std::string& text, std::size_t next) {
+  // 又着急又紧张
+  if (OneOf(text, next, {"又"})) return text.find("又", next + 3) != std::string::npos;
+  if (OneOf(text, next, {"不好", "不错", "不够", "不太", "不怎么", "不多", "不少", "不对", "不清", "不像", "不一样", "不亦乐乎", "不轻", "不高", "不低",
+                         "不快", "不慢", "不满", "不舒服", "不开心", "不成", "没谱", "没边", "没劲", "没意思", "一塌糊涂", "一清二楚", "一干二净",
+                         "一样", "跟真的", "就像", "好像", "仿佛", "让人", "令人", "死去活来", "淋漓尽致", "头头是道", "津津有味", "乱七八糟", "差不多"})) return true;
+  for (const std::string word :
+       {"好轻松", "好开心", "好好", "好快", "好慢", "好累", "好吃", "好看", "好听", "好玩", "好笑", "好",
+        "对", "错", "早", "晚", "快", "慢", "多", "少", "高", "低", "大", "小", "重", "轻", "深", "浅", "远", "近", "香", "甜", "饱", "准", "稳", "紧",
+        "松", "满", "帅", "美", "丑", "酷", "棒", "牛", "差", "糟糕", "糟", "惨", "疯", "哭", "累", "困", "热", "冷", "烫", "疼", "痛", "红", "黑", "白",
+        "脏", "乱", "干净", "漂亮", "清楚", "明白", "开心", "高兴", "舒服", "舒心", "愉快", "顺利", "及时", "仔细", "认真", "详细", "严实", "严重", "厉害",
+        "精彩", "到位", "周到", "完美", "完整", "整齐", "彻底", "透彻", "自然", "随意", "轻松", "辛苦", "痛苦", "难受", "难过", "难看", "可爱", "可怜",
+        "飞快", "飞起", "起劲", "过火", "过分", "离谱", "热闹", "暖和", "凉快", "结实", "牢", "幸福", "快乐", "潇洒", "优雅", "可笑", "合适", "合理",
+        "专业", "地道", "正宗", "稀烂", "粉碎", "通红", "死死", "狠", "凶", "久", "长", "短", "厚", "薄", "细", "粗", "满意", "尽兴", "习惯"}) {
+    if (text.compare(next, word.size(), word) != 0) continue;
+    const std::size_t end = next + word.size();
+    // 好不好, 快不快
+    if (text.compare(end, 3, "不") == 0 && text.compare(end + 3, word.size(), word) == 0) return true;
+    if (end == text.size() || OneOf(text, end, {"了", "吗", "吧", "啊", "呢", "呀", "哦", "嘛", "的", "点", "一点", "些", "极了", "多了", "很", "不得了"}))
+      return true;
+  }
+  return false;
+}
+
 // The pull of `pair` for the 的 at `at`; false: not to be asked about there.
-inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pair, double* pull) {
+inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pair, double* pull, bool* after_long) {
   const std::size_t next = at + 3;
   // 的 ends a sentence as it is, and what stands before the first character is not here to be seen.
   if (at == 0 || next >= text.size()) return false;
@@ -68,10 +116,11 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
     // 快乐的生活, 简单的说明: a noun here more often than a verb.
     if (OneOf(text, next, {"生活", "工作", "说明", "变化", "影响", "安排", "选择", "要求", "活动", "服务", "建议", "学习", "发展", "努力"}))
       *pull = 0;
+    *after_long = !Adverbial(text, at);
     return true;
   }
-  // 好得很: a sentence does not end in 的很.
-  if (text.compare(next, std::string::npos, "很") == 0) {
+  // 好得很, 闷得慌: a sentence does not end in 的很, nor in 的慌.
+  if (OneOf(text, next, {"慌了", "慌啊", "慌吗", "慌呢"}) || (next + 3 == text.size() && OneOf(text, next, {"很", "慌"}))) {
     *pull = 4;
     return true;
   }
@@ -81,6 +130,9 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
                                       "受不", "不得了", "不行", "要命", "要死", "走不动", "睡不着", "说不出", "停不下", "喘不过",
                                       "睁不开", "合不拢", "团团转"}) &&
                    !OneOf(text, next, {"很多", "很有", "真是", "真的"});
+  // 气得我睡不着, 吓得他一动不动.
+  const bool struck = EndsWithOneOf(text, at, {"气", "吓", "急", "累", "疼", "冻", "饿", "笑", "乐", "激动", "感动", "高兴", "忙", "困", "闹"});
+  if (!how && !struck && !SaysHow(text, next)) return false;
   // 有你说的那么严重吗, 没有想的那么难: as much as what is said or thought.
   const std::string before = text.substr(0, at);
   const bool compared = OneOf(text, next, {"这么", "那么"}) &&
@@ -101,7 +153,8 @@ inline std::vector<Slip> Find(const std::string& text) {
     const bool particle = from == "的";
     for (std::size_t at = text.find(from); at != std::string::npos; at = text.find(from, at + from.size())) {
       double pull = pair.pull;
-      if (!particle || ParticlePull(text, at, pair, &pull)) found.push_back({at, &pair, pull});
+      bool after_long = false;
+      if (!particle || ParticlePull(text, at, pair, &pull, &after_long)) found.push_back({at, &pair, pull, after_long});
     }
   }
   return found;
