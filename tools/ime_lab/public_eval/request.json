@@ -1,9 +1,9 @@
 {
- "list": 6,
- "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
+ "list": 5,
+ "schemas": "double_pinyin_flypy,double_pinyin_flypy_14jian",
  "half": "tune",
  "every": 4,
- "shards": 10,
+ "shards": 5,
  "runs": [
   {
    "tag": "mid0",
@@ -15,109 +15,83 @@
     "CYIME_LAST_KEY": "0"
    },
    "java": {
-    "last.keys": "1"
+    "last.keys": "1",
+    "refine.k14double": "true"
    }
   },
   {
-   "tag": "midb0",
+   "tag": "s25",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "env": {
-    "CYIME_LAST_KEY_BEGUN": "0"
+    "CYIME_LAST_KEY_SHARE": "0.25",
+    "CYIME_LAST_KEY_WORD": "0"
    },
    "java": {
-    "last.keys": "1"
+    "last.keys": "1",
+    "refine.k14double": "true"
    }
   },
   {
-   "tag": "midb1",
+   "tag": "s50",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "env": {
-    "CYIME_LAST_KEY_BEGUN": "1"
+    "CYIME_LAST_KEY_SHARE": "0.5",
+    "CYIME_LAST_KEY_WORD": "0"
    },
    "java": {
-    "last.keys": "1"
+    "last.keys": "1",
+    "refine.k14double": "true"
    }
   },
   {
-   "tag": "midb2",
+   "tag": "s75",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "env": {
-    "CYIME_LAST_KEY_BEGUN": "2"
+    "CYIME_LAST_KEY_SHARE": "0.75",
+    "CYIME_LAST_KEY_WORD": "0"
    },
    "java": {
-    "last.keys": "1"
+    "last.keys": "1",
+    "refine.k14double": "true"
    }
   },
   {
-   "tag": "midb3",
+   "tag": "s100",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "env": {
-    "CYIME_LAST_KEY_BEGUN": "3"
+    "CYIME_LAST_KEY_SHARE": "1",
+    "CYIME_LAST_KEY_WORD": "0"
    },
    "java": {
-    "last.keys": "1"
+    "last.keys": "1",
+    "refine.k14double": "true"
    }
   },
   {
-   "tag": "full0",
+   "tag": "w",
    "ref": "HEAD",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    },
    "env": {
-    "CYIME_LAST_KEY": "0"
-   }
-  },
-  {
-   "tag": "fullb0",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
+    "CYIME_LAST_KEY_SHARE": "0.5",
+    "CYIME_LAST_KEY_WORD": "0.2"
    },
-   "env": {
-    "CYIME_LAST_KEY_BEGUN": "0"
-   }
-  },
-  {
-   "tag": "fullb1",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_LAST_KEY_BEGUN": "1"
-   }
-  },
-  {
-   "tag": "fullb2",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_LAST_KEY_BEGUN": "2"
-   }
-  },
-  {
-   "tag": "fullb3",
-   "ref": "HEAD",
-   "files": {
-    "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
-   },
-   "env": {
-    "CYIME_LAST_KEY_BEGUN": "3"
+   "java": {
+    "last.keys": "1",
+    "refine.k14double": "true"
    }
   }
  ]
