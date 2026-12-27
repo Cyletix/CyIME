@@ -125,6 +125,9 @@ public final class GoalTypingProbe {
     StringBuilder committed = new StringBuilder();
     int guard = 0;
     boolean picked = false;  // 刚选完，还没再打键
+    // 字母键盘选过一个只打了声母的字，它的读音却多盖了后面的键（打 d 想要「打」，选的「打 da」吃掉了「算」的 s）：同一个字两种盖法，
+    // 候选里只留一个，选它是测试自己说不准，后面的字找不到不算错（2026-12-27，14 键 750 句里 4 处都是这样）。
+    boolean overreached = false;
     while (done < all.size()) {
       if (++guard > 200) { report("打不完", ""); clear(); return; }
       int what = r.nextInt(100);
@@ -224,7 +227,7 @@ public final class GoalTypingProbe {
       if (best < 0) {
         if (typed < all.size()) continue;  // 还没打完：接着打，回头再选
         Syllable s = all.get(done);
-        report(rows.length >= SHOWN ? "想要的字在 500 个以后（提示）" : s.full ? "想要的字哪一页都没有" : "只打声母的字没有（提示）", rest + " 键 " + keysOf(all.subList(0, typed), done) + " 编码 " + e.nativeGetInput()
+        report(rows.length >= SHOWN ? "想要的字在 500 个以后（提示）" : overreached ? "选的字盖过了只打声母的那个键，后面的字没有（提示）" : s.full ? "想要的字哪一页都没有" : "只打声母的字没有（提示）", rest + " 键 " + keysOf(all.subList(0, typed), done) + " 编码 " + e.nativeGetInput()
             + " 首选 " + (rows.length > 0 ? rows[0][0] : "无") + " 共 " + rows.length + retyped(keysOf(all.subList(0, typed), done), rest));
         clear();
         return;
@@ -238,6 +241,7 @@ public final class GoalTypingProbe {
       StringBuilder reading = new StringBuilder();
       for (int i = done; i < done + t.length(); i++) { plain &= all.get(i).full; reading.append(all.get(i).pinyin); }
       plain &= rows[best][1].replaceAll("[' ]", "").equals(reading.toString());
+      if (!nine && Integer.parseInt(rows[best][6]) - Integer.parseInt(rows[best][5]) > keysOf(all.subList(0, done + t.length()), done).length()) overreached = true;
       done += t.length();
       picked = true;
       if (railed >= 0) railed = Math.max(0, railed - t.length());
