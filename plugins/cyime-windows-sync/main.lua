@@ -2,7 +2,7 @@
 local plugin = {}
 local MAX_TEXT = 65536
 local MAX_BODY = 262144
-local identity, appliedEtag, pendingHash, pendingEtag
+local identity, appliedEtag, pendingId, pendingEtag
 
 local function connection()
     local base = (host.config.get("serverUrl") or ""):match("^%s*(.-)%s*$"):gsub("/+$", "")
@@ -17,7 +17,7 @@ local function connection()
     end
     local key = base .. "\n" .. password
     if key ~= identity then
-        identity, appliedEtag, pendingHash, pendingEtag = key, nil, nil, nil
+        identity, appliedEtag, pendingId, pendingEtag = key, nil, nil, nil
     end
     return {identity = key, url = base .. "/api/clipboard", headers = {
         Authorization = "Basic " .. host.crypto.base64("cyime:" .. password),
@@ -72,12 +72,14 @@ function plugin.getSettingsSchema()
 end
 
 function plugin.onLoad()
-    if not host.bin or not host.bin.utf8 then error("请先更新支持 Windows 同步的 CyIME 宿主") end
+    assert(host.config.commit and host.bin.utf8, "请先更新 CyIME 宿主")
     return true
 end
-function plugin.onUnload() identity, appliedEtag, pendingHash, pendingEtag = nil, nil, nil, nil end
+function plugin.onUnload() identity, appliedEtag, pendingId, pendingEtag = nil, nil, nil, nil end
 
-function plugin.push(profile)
+function plugin.push(profile, event_id)
+    -- The PC accepts only the content profile. Keep the copy ID on the host.
+    assert(type(event_id) == "string", "缺少复制事件 ID")
     if not validProfile(profile) then error("只同步不超过 64 KiB 的有效文本") end
     local c, reason = connection()
     if not c then error(reason) end
@@ -89,7 +91,7 @@ function plugin.push(profile)
     if not resp or resp.status ~= 200 then error(responseError(resp)) end
     local received = readProfile(resp)
     if not received or received.hash ~= profile.hash then error("电脑未确认接收到相同文本") end
-    appliedEtag, pendingHash, pendingEtag = etag(resp), nil, nil
+    appliedEtag = etag(resp)
     return true
 end
 
@@ -101,22 +103,24 @@ function plugin.pull()
     stillConfigured(c)
     if resp and resp.status == 304 then return nil end
     if resp and resp.status == 204 then
-        appliedEtag, pendingHash, pendingEtag = nil, nil, nil
+        appliedEtag, pendingId, pendingEtag = nil, nil, nil
         return nil -- Empty/image clipboard must never clear the phone clipboard.
     end
     if not resp or resp.status ~= 200 then error(responseError(resp)) end
     local profile = readProfile(resp)
     if not profile then error("电脑返回的剪贴板文本校验失败") end
-    pendingHash, pendingEtag = profile.hash, etag(resp)
+    pendingId, pendingEtag = host.uuid(), etag(resp)
+    profile.event_id = pendingId
     return profile
 end
 
 -- An HTTP read alone is not a delivered clipboard item. Cache only after host acceptance.
-function plugin.acknowledgePull(hash)
-    connection() -- Drop the pending ETag if pairing changed after GET.
-    if hash == pendingHash then
-        appliedEtag, pendingHash, pendingEtag = pendingEtag, nil, nil
-    end
+function plugin.acknowledgePull(event_id, written)
+    -- Only a local cache is involved. A changed pairing or repeated ACK has nothing left to commit.
+    if not connection() or not pendingId then return true end
+    if event_id ~= pendingId then return false end
+    appliedEtag, pendingId, pendingEtag = pendingEtag, nil, nil
+    return true
 end
 
 function plugin.testConnection()

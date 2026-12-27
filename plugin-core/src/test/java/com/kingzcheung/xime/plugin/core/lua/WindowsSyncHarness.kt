@@ -45,7 +45,7 @@ internal class WindowsSyncHarness(http: HttpHostApi) : AutoCloseable {
         override fun resourceList(dir: String) = emptyList<String>()
         override fun jsonEncode(obj: Any?) = SimpleJson.encode(obj)
         override fun jsonDecode(json: String) = SimpleJson.decode(json)
-        override fun uuid() = "test"
+        override fun uuid() = java.util.UUID.randomUUID().toString()
     }
     private val crypto = object : CryptoHostApi {
         override fun sha256(data: ByteArray) = MessageDigest.getInstance("SHA-256").digest(data)
@@ -61,7 +61,7 @@ internal class WindowsSyncHarness(http: HttpHostApi) : AutoCloseable {
     val adapter: LuaClipboardSyncPluginAdapter
     init {
         check(runtime.load())
-        val info = PluginInfo("com.cyime.plugin.windows_clipboard", "Windows", 0, 1, "0.1.0", "", "", type = "clipboard_sync")
+        val info = PluginInfo("com.cyime.plugin.windows_clipboard", "Windows", 0, 1, "0.2.0", "", "", type = "clipboard_sync")
         adapter = LuaClipboardSyncPluginAdapter(runtime, PluginContext(Application(), info, configStore = store))
     }
     override fun close() = runtime.close()

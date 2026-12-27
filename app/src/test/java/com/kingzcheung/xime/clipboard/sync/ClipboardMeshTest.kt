@@ -44,7 +44,7 @@ class ClipboardMeshTest {
             assertEquals("/api/clipboard", path); assertNull(body)
             if (peer.id == computer.id) 200 to json(fromComputer, now + 1_000) else 200 to json(fromTablet, now + 2_000)
         }, { computer }, { listOf(computer, tablet) })
-        assertEquals(fromTablet, transport.pull()?.text)
+        assertEquals(fromTablet, transport.pull()?.profile?.text)
         assertNull("both are now seen and the newest is held", transport.pull())
     }
 
@@ -57,13 +57,13 @@ class ClipboardMeshTest {
         }, { computer }, { listOf(computer, tablet) })
         val copy = ClipboardProfile.fromText(unique("手机复制"))
         ClipboardClock.noteLocal(copy.hash, 0)
-        assertTrue(transport.push(copy))
+        assertTrue(transport.push(copy, java.util.UUID.randomUUID().toString()))
         assertTrue("the tablet gets it too", tabletGot.await(3, TimeUnit.SECONDS))
         assertEquals(setOf(computer.id, tablet.id), sent.toSet())
         sent.clear()
         val received = ClipboardProfile.fromText(unique("平板推来的"))
         assertTrue(ClipboardClock.accept(received.hash, System.currentTimeMillis() + 60_000))
-        assertTrue(transport.push(received))
+        assertTrue(transport.push(received, java.util.UUID.randomUUID().toString()))
         Thread.sleep(200)
         assertTrue("nothing is forwarded", sent.isEmpty())
     }

@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.webdav
 
 import android.content.Context
+import com.kingzcheung.xime.plugin.core.api.ClipboardDelivery
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
 import com.kingzcheung.xime.plugin.core.model.PluginContext
@@ -30,7 +31,7 @@ class WebDavClipboardTransport(context: Context) : ClipboardSyncPlugin {
         if (status == 503) quietUntil = android.os.SystemClock.elapsedRealtime() + RATE_LIMIT_QUIET_MS
     }
 
-    override suspend fun push(profile: ClipboardProfile): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun push(profile: ClipboardProfile, eventId: String): Boolean = withContext(Dispatchers.IO) {
         if (throttled() || !WebDav.isConfigured(appContext)) return@withContext false
         val response = client().put(CLIPBOARD_FILE, profileJson(profile).toByteArray(Charsets.UTF_8), "application/json; charset=utf-8")
         noteStatus(response.status)
@@ -40,7 +41,7 @@ class WebDavClipboardTransport(context: Context) : ClipboardSyncPlugin {
         true
     }
 
-    override suspend fun pull(): ClipboardProfile? = withContext(Dispatchers.IO) {
+    override suspend fun pull(): ClipboardDelivery? = withContext(Dispatchers.IO) {
         if (throttled() || !WebDav.isConfigured(appContext)) return@withContext null
         val config = WebDav.config(appContext)
         val headers = lastEtag?.let { mapOf("If-None-Match" to it) } ?: emptyMap()
@@ -50,8 +51,10 @@ class WebDavClipboardTransport(context: Context) : ClipboardSyncPlugin {
             response.status == 304 || response.status == 404 -> null
             !response.ok -> throw DavException(davStatusMessage(response.status), response.status)
             else -> {
-                response.etag?.let { lastEtag = it }
-                parseProfile(response.text)
+                val etag = response.etag
+                parseProfile(response.text)?.let { profile ->
+                    ClipboardDelivery(profile) { lastEtag = etag }
+                }
             }
         }
     }

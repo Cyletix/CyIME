@@ -3,6 +3,7 @@ package com.kingzcheung.xime.plugin
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Looper
 import com.kingzcheung.xime.plugin.core.config.PluginConfigStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockStatic
 import org.mockito.Mockito.`when`
 import org.mockito.kotlin.verify
 
@@ -57,6 +59,29 @@ class PluginConfigStoreImplTest {
         store.set("apiKey", "secret-123")
 
         assertEquals("enc:secret-123", stored["apiKey"])
+    }
+
+    @Test
+    fun `commit encrypts writes and reports disk results even when memory already changed`() {
+        `when`(editor.commit()).thenReturn(false, true, true)
+
+        assertFalse(store.commit("pending", "event"))
+        assertEquals("enc:event", stored["pending"])
+        assertTrue(store.commit("pending", "event"))
+        assertTrue(store.commit("pending", null))
+        assertNull(stored["pending"])
+        verify(editor, org.mockito.Mockito.never()).apply()
+    }
+
+    @Test
+    fun `commit rejects main thread before editing preferences`() {
+        val main = mock(Looper::class.java)
+        mockStatic(Looper::class.java).use { loopers ->
+            loopers.`when`<Looper> { Looper.myLooper() }.thenReturn(main)
+            loopers.`when`<Looper> { Looper.getMainLooper() }.thenReturn(main)
+            assertFalse(store.commit("pending", "event"))
+            verify(prefs, org.mockito.Mockito.never()).edit()
+        }
     }
 
     @Test

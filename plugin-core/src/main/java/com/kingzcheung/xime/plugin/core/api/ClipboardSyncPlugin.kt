@@ -55,6 +55,12 @@ data class ClipboardProfile(
     }
 }
 
+/** 一次投递及其确认操作。参数表示宿主是否实际写入，已有相同正文时传 false。 */
+class ClipboardDelivery(
+    val profile: ClipboardProfile,
+    val acknowledge: suspend (written: Boolean) -> Unit,
+)
+
 /**
  * 剪贴板同步插件能力接口（宿主侧，由 Lua 适配器实现，协议逻辑在 Lua）。
  *
@@ -67,10 +73,11 @@ interface ClipboardSyncPlugin : IPluginEntryClass, IPluginConfigurable {
     /**
      * 推送本地 profile 到远端（宿主在剪贴板变化时调用）。
      *
-     * @param profile 本地剪贴板 profile（含 hash，引擎已做去重）
+     * @param profile 本地剪贴板内容（含 hash）
+     * @param eventId 本次复制的 UUID，同一事件重试时保持不变
      * @return 成功 true；失败 false（引擎记录错误并退避重试）
      */
-    suspend fun push(profile: ClipboardProfile): Boolean
+    suspend fun push(profile: ClipboardProfile, eventId: String): Boolean
 
     /**
      * 拉取远端 profile（宿主轮询调用）。
@@ -78,12 +85,9 @@ interface ClipboardSyncPlugin : IPluginEntryClass, IPluginConfigurable {
      * ETag / If-None-Match 条件请求由插件 Lua 内部用 `host.config` 自行缓存管理：
      * 远端返回 304 或无变更时返回 null（宿主据此跳过写回）。
      *
-     * @return 远端 profile；无变更返回 null；传输/校验失败应抛出异常，不能伪装成无变更。
+     * @return 宿主接收后再确认的投递。无变更返回 null，传输或校验失败应抛出异常。
      */
-    suspend fun pull(): ClipboardProfile?
-
-    /** The host accepted this item (or already has it). Optional for legacy transports. */
-    suspend fun acknowledgePull(hash: String) {}
+    suspend fun pull(): ClipboardDelivery?
 
     /** 校验配置可用性（连接测试），返回错误消息（null 表示成功）。 */
     suspend fun testConnection(): String?

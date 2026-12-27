@@ -19,7 +19,7 @@ class WindowsSecureTransportTest {
         for (code in listOf(401, 409, 413, 503)) {
             val transport = WindowsSecureTransport({ _, _, _, _, _ -> code to null }, { device })
             for (push in listOf(false, true)) {
-                val error = runCatching { if (push) transport.push(ClipboardProfile.fromText("fixture")) else transport.pull() }.exceptionOrNull()
+                val error = runCatching { if (push) transport.push(ClipboardProfile.fromText("fixture"), java.util.UUID.randomUUID().toString()) else transport.pull() }.exceptionOrNull()
                 assertTrue(error is WindowsSecureTransport.TransferFailure)
                 assertEquals(code, (error as WindowsSecureTransport.TransferFailure).status)
                 assertFalse(error.message.orEmpty().contains("fixture"))
@@ -44,7 +44,7 @@ class WindowsSecureTransportTest {
         assertNull(transport.testConnection())
         assertFalse(transport.sendAllowed)
         assertTrue(transport.receiveAllowed)
-        try { transport.push(ClipboardProfile.fromText("不能发送")); fail("forbidden push was acknowledged") }
+        try { transport.push(ClipboardProfile.fromText("不能发送"), java.util.UUID.randomUUID().toString()); fail("forbidden push was acknowledged") }
         catch (_: WindowsSecureTransport.SyncPaused) { }
         sendOnComputer = false
         assertNull(transport.pull())
@@ -158,7 +158,7 @@ class WindowsSecureTransportTest {
             }
         }, { device })
         val profile = ClipboardProfile.fromText("测试内容")
-        assertTrue(transport.push(profile))
+        assertTrue(transport.push(profile, java.util.UUID.randomUUID().toString()))
         assertNull(transport.testConnection())
         assertNull(transport.pull())
         assertEquals(profile.hash, actualTag)

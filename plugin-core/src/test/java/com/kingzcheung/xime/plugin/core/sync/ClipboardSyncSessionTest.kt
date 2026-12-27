@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.plugin.core.sync
 
+import com.kingzcheung.xime.plugin.core.api.ClipboardDelivery
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
 import com.kingzcheung.xime.plugin.core.model.PluginContext
@@ -19,9 +20,12 @@ class ClipboardSyncSessionTest {
         var pulls = 0
         override fun onLoad(context: PluginContext) {}
         override fun onUnload() {}
-        override suspend fun push(profile: ClipboardProfile): Boolean { sent += profile.text; return pushAction() }
-        override suspend fun pull(): ClipboardProfile? { pulls++; pullAction(); return remote }
-        override suspend fun acknowledgePull(hash: String) { acknowledged += hash }
+        override suspend fun push(profile: ClipboardProfile, eventId: String): Boolean { sent += profile.text; return pushAction() }
+        override suspend fun pull(): ClipboardDelivery? {
+            pulls++
+            pullAction()
+            return remote?.let { profile -> ClipboardDelivery(profile) { acknowledged += profile.hash } }
+        }
         override suspend fun testConnection(): String? = null
     }
     private class Port : SyncClipboardPort {

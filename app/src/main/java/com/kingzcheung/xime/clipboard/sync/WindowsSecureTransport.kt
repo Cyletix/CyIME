@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.clipboard.sync
 
+import com.kingzcheung.xime.plugin.core.api.ClipboardDelivery
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
 import com.kingzcheung.xime.plugin.core.model.PluginContext
@@ -156,7 +157,7 @@ class WindowsSecureTransport internal constructor(
         if (identity != key) { identity = key; acceptedHash = null }
         if (permissionIdentity != key) { permissionIdentity = key; sendAllowed = true; receiveAllowed = true }
     }
-    override suspend fun pull(): ClipboardProfile? = coroutineScope {
+    override suspend fun pull(): ClipboardDelivery? = coroutineScope {
         val p = current()
         // 上线报到：其他设备也一起读，谁的最新用谁的；读不到的不算失败。
         val extra = others().filter { it.id != p.id }.map { o ->
@@ -168,7 +169,8 @@ class WindowsSecureTransport internal constructor(
         val newest = remotes.maxByOrNull { it.stamp } ?: return@coroutineScope null
         // Older than what this device holds, or the same text: leave the clipboard alone.
         if (!ClipboardClock.accept(newest.profile.hash, newest.stamp)) return@coroutineScope null
-        newest.profile
+        val hash = newest.profile.hash
+        ClipboardDelivery(newest.profile) { acceptedHash = hash }
     }
 
     private suspend fun pullPrimary(p: WindowsPeer): Remote? {
@@ -186,8 +188,7 @@ class WindowsSecureTransport internal constructor(
         // An older computer sends no number: what it hands out is its newest copy, as before.
         return Remote(profile, WindowsPairingProtocol.stamp(body).takeIf { it > 0 } ?: ClipboardClock.now()) { acceptedHash = profile.hash }
     }
-    override suspend fun acknowledgePull(hash: String) { acceptedHash = hash }
-    override suspend fun push(profile: ClipboardProfile): Boolean {
+    override suspend fun push(profile: ClipboardProfile, eventId: String): Boolean {
         val p = current()
         // 收到的不再转发：每台只推自己复制的，几台之间不会来回推。
         if (ClipboardClock.isReceived(profile.hash)) { acceptedHash = profile.hash; return true }

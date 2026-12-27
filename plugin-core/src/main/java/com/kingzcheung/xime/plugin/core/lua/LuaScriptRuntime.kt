@@ -591,6 +591,13 @@ class LuaScriptRuntime(
             api.configRemove(args.arg1().checkjstring())
             LuaValue.TRUE
         })
+        config.set("commit", luaFunction { args ->
+            // 必须显式传 nil 才删除，漏传参数不能删掉已有配置。
+            if (args.narg() != 2 || args.arg1() !is LuaString) return@luaFunction LuaValue.FALSE
+            val value = args.arg(2)
+            if (!value.isnil() && value !is LuaString) return@luaFunction LuaValue.FALSE
+            LuaValue.valueOf(api.configCommit(args.arg1().tojstring(), value.optjstring(null)))
+        })
         config.set("keys", luaFunction { _ ->
             val arr = LuaTable()
             api.configKeys().forEachIndexed { index, key -> arr.set(index + 1, key) }
@@ -1137,6 +1144,10 @@ class LuaScriptRuntime(
             api.log("Call '$name' failed: ${e.message}")
             LuaValue.NIL
         }
+    }
+
+    internal fun hasExport(name: String): Boolean = synchronized(luaLock) {
+        loaded && !poisoned && pluginTable.rawget(name).isfunction()
     }
 
     /** Missing optional exports return NIL; load, execution and timeout failures throw. */

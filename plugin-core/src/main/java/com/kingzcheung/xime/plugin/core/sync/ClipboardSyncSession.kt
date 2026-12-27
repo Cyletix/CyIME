@@ -5,6 +5,7 @@ import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import java.util.UUID
 
 /** Clipboard I/O and session state belong to one host dispatcher; transport may suspend on IO. */
 data class SyncClipboardSnapshot(val text: String?, val revision: Long, val sensitive: Boolean = false)
@@ -30,7 +31,15 @@ class ClipboardSyncSession(
      */
     private val retryDelaysMs: LongArray? = null,
 ) {
-    private var pending: SyncClipboardSnapshot? = null
+    private class PendingPush(val snapshot: SyncClipboardSnapshot) {
+        val eventId = UUID.randomUUID().toString()
+        val profile by lazy(LazyThreadSafetyMode.NONE) {
+            ClipboardProfile.fromText(snapshot.text!!, "CyIME-Android")
+        }
+    }
+    private var pending: PendingPush? = null
+    // Keep the receipt and the original outcome, never reapply the text on an ACK retry.
+    private var pendingAck: (suspend () -> Unit)? = null
     private var lastObserved: SyncClipboardSnapshot? = null
     private var selfWritten: SyncClipboardSnapshot? = null
     private var generation = 0L
@@ -73,11 +82,18 @@ class ClipboardSyncSession(
         if (snapshot.sensitive || snapshot.text.isNullOrBlank()) { pending = null; return }
         if (snapshot == selfWritten) { pending = null; return }
         selfWritten = null
-        pending = snapshot
+        pending = PendingPush(snapshot)
         // A new copy replaces stale retries but does not bypass the active backoff.
     }
 
-    fun close() { active = false; pending = null; generation++ }
+    fun close() { active = false; pending = null; pendingAck = null; generation++ }
+
+    private suspend fun acknowledge(receipt: suspend () -> Unit) {
+        pendingAck = receipt
+        receipt()
+        pendingAck = null
+        succeeded()
+    }
 
     suspend fun pump(shouldPull: () -> Boolean) {
         check(!pumping) { "Clipboard sync must have one serial pump" }
@@ -86,54 +102,58 @@ class ClipboardSyncSession(
             if (!active) return
             // A receive-only connection must not get stuck retrying a forbidden upload.
             if (!allowPush()) pending = null
+            val retry = pendingAck
+            if (retry != null) {
+                // Resolve the prior receipt before a new push can change the plugin's cursor.
+                if (now() < retryAt || (pending == null && !shouldPull())) return
+                acknowledge(retry)
+                if (!active) return
+            }
             val copy = pending
             if (copy != null) {
-                if (clipboard.read() != copy) { pending = null }
+                if (clipboard.read() != copy.snapshot) { pending = null }
                 else {
                     if (now() < retryAt) return
-                    val profile = ClipboardProfile.fromText(copy.text!!, "CyIME-Android")
+                    val profile = copy.profile
                     if (profile.size > maxTextBytes || profile.text.contains('\u0000')) {
                         pending = null
                         reportFailure(IllegalArgumentException("文本超出同步服务支持的范围"))
                         return
                     }
-                    try {
-                        check(plugin.push(profile)) { "剪贴板推送未被接收" }
-                        currentCoroutineContext().ensureActive()
-                        if (!active) return
-                        if (pending == copy) pending = null
-                        succeeded()
-                    } catch (cancelled: CancellationException) { throw cancelled }
-                    catch (error: Exception) {
-                        failed(error)
-                        return
-                    }
+                    check(plugin.push(profile, copy.eventId)) { "剪贴板推送未被接收" }
+                    currentCoroutineContext().ensureActive()
+                    if (!active) return
+                    if (pending === copy) pending = null
+                    succeeded()
                 }
             }
-            if (pending != null || !shouldPull() || !active || now() < retryAt) return
+            if (retry != null || pending != null || !shouldPull() || !active || now() < retryAt) return
             val before = clipboard.read()
             if (before.sensitive) return
             val requestGeneration = generation
-            try {
-                val remote = plugin.pull() ?: run { succeeded(); return }
-                currentCoroutineContext().ensureActive()
-                if (!active || !shouldPull() || generation != requestGeneration || clipboard.read() != before) return
-                val bytes = remote.text.toByteArray(Charsets.UTF_8)
-                require(remote.type == "text" && !remote.hasData && remote.dataName == null &&
-                    remote.text.isNotBlank() && !remote.text.contains('\u0000') && bytes.size <= maxTextBytes &&
-                    remote.hash == ClipboardProfile.sha256Hex(bytes)) { "远端剪贴板校验失败" }
-                if (before.text != remote.text) {
-                    if (!clipboard.writeIfUnchanged(before, remote.text)) {
-                        return
-                    }
-                    selfWritten = clipboard.read()
-                    lastObserved = selfWritten
-                    if (pending == selfWritten) pending = null // Also tolerate synchronous host notifications.
+            val delivery = plugin.pull() ?: run { succeeded(); return }
+            val remote = delivery.profile
+            currentCoroutineContext().ensureActive()
+            if (!active || !shouldPull() || generation != requestGeneration || clipboard.read() != before) return
+            val bytes = remote.text.toByteArray(Charsets.UTF_8)
+            require(remote.type == "text" && !remote.hasData && remote.dataName == null &&
+                remote.text.isNotBlank() && !remote.text.contains('\u0000') && bytes.size <= maxTextBytes &&
+                remote.hash == ClipboardProfile.sha256Hex(bytes)) { "远端剪贴板校验失败" }
+            val needsWrite = before.text != remote.text
+            if (needsWrite) {
+                if (!clipboard.writeIfUnchanged(before, remote.text)) {
+                    return
                 }
-                plugin.acknowledgePull(remote.hash)
-                succeeded()
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { failed(error) }
+                selfWritten = clipboard.read()
+                lastObserved = selfWritten
+                if (pending?.snapshot == selfWritten) pending = null // Also tolerate synchronous host notifications.
+            }
+            val receipt = delivery.acknowledge
+            acknowledge { receipt(needsWrite) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failed(error)
         } finally { pumping = false }
     }
 }

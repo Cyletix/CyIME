@@ -1,11 +1,13 @@
 package com.kingzcheung.xime.plugin.core.lua
 
+import com.kingzcheung.xime.plugin.core.api.ClipboardDelivery
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
 import com.kingzcheung.xime.plugin.core.model.PluginContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.luaj.vm2.LuaString
 import org.luaj.vm2.LuaTable
 import org.luaj.vm2.LuaValue
 
@@ -14,7 +16,7 @@ class LuaClipboardSyncPluginAdapter(
     runtime: LuaScriptRuntime,
     pluginContext: PluginContext
 ) : LuaPluginAdapter(runtime, pluginContext), ClipboardSyncPlugin {
-    override suspend fun push(profile: ClipboardProfile): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun push(profile: ClipboardProfile, eventId: String): Boolean = withContext(Dispatchers.IO) {
         val table = LuaTable()
         table.set("type", profile.type)
         table.set("hash", profile.hash)
@@ -23,32 +25,36 @@ class LuaClipboardSyncPluginAdapter(
         if (profile.dataName != null) table.set("data_name", profile.dataName)
         table.set("size", LuaValue.valueOf(profile.size.toDouble()))
         if (profile.source != null) table.set("source", profile.source)
-        runtime.callChecked("push", table).toboolean()
+        runtime.callChecked("push", table, LuaValue.valueOf(eventId)) == LuaValue.TRUE
     }
 
-    override suspend fun pull(): ClipboardProfile? = withContext(Dispatchers.IO) {
+    override suspend fun pull(): ClipboardDelivery? = withContext(Dispatchers.IO) {
         val result = runtime.callChecked("pull")
         if (result.isnil()) return@withContext null
         check(result.istable()) { "pull must return a profile or nil" }
+        check(runtime.hasExport("acknowledgePull")) { "Missing clipboard acknowledgement" }
         val map = LuaScriptRuntime.tableToMap(result)
-        val text = map["text"]?.checkjstring() ?: error("Missing clipboard text")
-        // The legacy WebDAV plugin supports plain text without a supplied hash.
-        val hash = map["hash"]?.tojstring()?.takeIf { it.isNotEmpty() }
-            ?: ClipboardProfile.sha256Hex(text.toByteArray(Charsets.UTF_8))
-        ClipboardProfile(
+        val id = map["event_id"]
+        require(id is LuaString && id.length() in 1..256 && (0 until id.length()).all { id.luaByte(it) in 33..126 }) {
+            "Invalid clipboard event_id"
+        }
+        val eventId = id.tojstring()
+        val text = (map["text"] as? LuaString)?.tojstring() ?: error("Missing clipboard text")
+        val profile = ClipboardProfile(
             type = map["type"]?.tojstring() ?: "text",
-            hash = hash,
+            hash = (map["hash"] as? LuaString)?.tojstring() ?: error("Missing clipboard hash"),
             text = text,
             hasData = map["has_data"]?.toboolean() ?: false,
             dataName = map["data_name"]?.tojstring(),
             size = map["size"]?.tolong() ?: text.toByteArray(Charsets.UTF_8).size.toLong(),
             source = map["source"]?.tojstring()
         )
-    }
-
-    override suspend fun acknowledgePull(hash: String) = withContext(Dispatchers.IO) {
-        runtime.callChecked("acknowledgePull", LuaValue.valueOf(hash))
-        Unit
+        ClipboardDelivery(profile) { written ->
+            withContext(Dispatchers.IO) {
+                val ok = runtime.callChecked("acknowledgePull", LuaValue.valueOf(eventId), LuaValue.valueOf(written))
+                check(ok == LuaValue.TRUE) { "Clipboard delivery was not acknowledged" }
+            }
+        }
     }
 
     override suspend fun testConnection(): String? = withContext(Dispatchers.IO) {

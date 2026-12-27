@@ -4,6 +4,8 @@ interface PluginConfigStore {
     fun get(key: String): String?
     fun set(key: String, value: String)
     fun remove(key: String)
+    /** 同步写入（null 表示删除）。只在确认落盘后返回 true。false 不保证内存已回滚。 */
+    fun commit(key: String, value: String?): Boolean = false
     fun keys(): Set<String>
 
     /**
