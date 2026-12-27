@@ -192,6 +192,17 @@ internal class HardwareCandidateNavigation {
     @Volatile private var backwardPage: BackwardPage? = null
     /** 刚被整理换掉的那几版，换掉时翻到了第几个开头的一组（版本号 to 起点），见 [shownStart]。 */
     @Volatile private var replacedStarts: List<Pair<Long, Int>> = emptyList()
+    /** 最近一次用键翻组、翻页的时刻（uptime 毫秒），见 [pagedSince]。 */
+    @Volatile private var pagedAt = Long.MIN_VALUE
+
+    /** 翻组、翻页成功以后调用：[at] 是那一刻（uptime 毫秒）。 */
+    fun notePaged(at: Long) { pagedAt = at }
+
+    /**
+     * [time] 以后自己翻过组、翻过页没有。按数字时往回看四分之一秒是换掉的那一版，可在那以后又翻了组的，
+     * 看着的是翻过去的那一组，是新的一版，不能再照旧那一版的第一组编号（2026-12-27 复查）。
+     */
+    fun pagedSince(time: Long): Boolean = pagedAt != Long.MIN_VALUE && pagedAt >= time
 
     // 候选行实际完整显示了几个（工具条窄、图标多时放不下 10 个）。翻页按这个数走，
     // 否则 +/- 和上下键一次跳 10 个，被栏边裁掉的那几个永远翻不到（用户 11-13，平板接物理键盘）。

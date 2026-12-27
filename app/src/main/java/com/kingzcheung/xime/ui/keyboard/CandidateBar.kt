@@ -2901,8 +2901,9 @@ internal fun FixedCandidateStrip(
             val down = awaitFirstDown(requireUnconsumed = false,
                 pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
             // 按下的时刻：主线程忙时处理得晚，不拿处理的时刻算。时刻对不上系统时钟的（别的程序注入的）才用现在。
+            // 主线程卡过半秒的慢手机上，按下的时刻正要紧，只有差到 3 秒以上才当成对不上（2026-12-27 复查，以前 0.5 秒）。
             val now = android.os.SystemClock.uptimeMillis()
-            val pressedAt = down.uptimeMillis.takeIf { it in now - 500..now } ?: now
+            val pressedAt = down.uptimeMillis.takeIf { it in now - 3_000..now } ?: now
             currentTouch?.invoke(tapAim.current(down.position.x), tapAim.earlier(down.position.x, pressedAt))
         }
     }

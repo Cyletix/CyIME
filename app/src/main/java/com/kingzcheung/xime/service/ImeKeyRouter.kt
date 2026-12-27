@@ -3030,11 +3030,20 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
      */
     private suspend fun selectSeenHardwareDigit(event: KeyEvent, digit: Int, now: CandidateState): Boolean {
         val (seen, start) = withEditor {
-            service.sessionController.seenBeforeRefined(event.eventTime)?.let {
+            // 换掉旧的一版以后又自己翻过组、翻过页：看着的是翻过去的新一版，照平常的选。
+            if (hardwareNavigation.pagedSince(event.eventTime - ShownFrame.SEEN_MS)) null
+            else service.sessionController.seenBeforeRefined(event.eventTime)?.let {
                 it to if (service.uiState.value.isCompact) hardwareNavigation.shownStart(it) else 0
             }
         } ?: return false
-        val aim = seen.aimAt(start + digit) ?: return false
+        val aim = seen.aimAt(start + digit)
+        if (aim == null) {
+            // 看见的是插件、通讯录、滑行加进去的词：在新的一版里找同一个，找不到这一下不选，不换成没看过的词。
+            if (!seen.isAddedRow(start + digit)) return false
+            seen.addedRowIn(now, start + digit)?.let { selectCandidateAsync(it, snapshot = now) }
+                ?: FileLogger.w("InputLatency", "candidate digit dropped: aimed word replaced")
+            return true
+        }
         val moved = seen.aimedIndexIn(now, aim.index)
         if (moved != null) selectCandidateAsync(moved, snapshot = now)
         else if (!commitReplacedSentence(seen, aim.index))
@@ -3256,11 +3265,15 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 stepOverride = service.hardwareCandidateWindowStep(shown),
                 fixedStride = service.isHardwareBottomDocked(),
             )) {
+            hardwareNavigation.notePaged(android.os.SystemClock.uptimeMillis())
             return false
         }
         val paged = if (direction < 0) service.rimeEngine.hasPrevPage() && service.rimeEngine.pageUp()
             else service.rimeEngine.hasNextPage() && service.rimeEngine.pageDown()
-        if (paged) hardwareNavigation.enginePaged(shown, direction)
+        if (paged) {
+            hardwareNavigation.enginePaged(shown, direction)
+            hardwareNavigation.notePaged(android.os.SystemClock.uptimeMillis())
+        }
         return paged
     }
 

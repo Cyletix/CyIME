@@ -73,9 +73,16 @@ internal fun CandidateState.keepingFocusOf(before: CandidateState): CandidateSta
     return copy(candidateFocus = CandidateFocus.at(moved, this))
 }
 
+private fun CandidateState.added(i: Int) =
+    candidateActions.getOrNull(i)?.takeIf { it.isPluginCandidate || it.isPrivate || it.glideInput != null }
+
+/** 第 [index] 个是插件、通讯录、滑行备选这类加进去的词（同一串编码、第一页上的）。 */
+internal fun CandidateState.isAddedRow(index: Int): Boolean =
+    isComposing && !hasPrevPage && candidates.getOrNull(index) != null && added(index) != null
+
 /** 第 [index] 个是插件、通讯录、滑行备选这类加进去的词时，它在 [current] 里排第几。 */
-private fun CandidateState.addedRowIn(current: CandidateState, index: Int): Int? {
-    fun CandidateState.added(i: Int) = candidateActions.getOrNull(i)?.takeIf { it.isPluginCandidate || it.isPrivate || it.glideInput != null }
+internal fun CandidateState.addedRowIn(current: CandidateState, index: Int): Int? {
+    if (!sameKeysAs(current)) return null
     val action = added(index) ?: return null
     return current.candidates.indices.singleOrNull {
         current.added(it) == action && current.candidates[it] == candidates.getOrNull(index)
