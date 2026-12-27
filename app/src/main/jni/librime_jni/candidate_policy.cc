@@ -1308,9 +1308,9 @@ class PolicyTranslation : public Translation {
     if (found == weighed->read_right.end() || hidden.count(found->second->text())) return;
     const string& text = found->second->text();
     const auto old = std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return c->text() == text; });
-    if (old != head_.end()) {
+    if (old != head_.end() && (*old)->end() == end_) {
       if (old > head_.begin() + 1) std::rotate(head_.begin() + 1, old, old + 1);
-    } else if (seen_.insert(text).second) {
+    } else if (old == head_.end() && seen_.insert(text).second) {
       weighed->describe(found->second);
       head_.insert(head_.begin() + 1, found->second);
     }

@@ -66,9 +66,12 @@ struct T9Searched {
 };
 const T9Searched& T9SearchedSentences();
 // Keeps them for T9WeighedSentences (t9_unlisted.h): sentences over all the keys of `q`, with what both models weighed them at.
-// `misread`: whether a word is read there as people misread it (T9Misread).
+// `misread`: whether a word is read there as people misread it (T9Misread); `reach`: how far behind a misread one the same
+// sentence read right may be to be noted (T9Weighed::read_right), kT9ReadRightReach of what the sentence model gives, weighed;
+// `paid`: what a sentence with a misread word paid already in the numbers given.
+constexpr double kT9ReadRightReach = 4.5;
 void T9NoteWeighed(const T9ScriptQuery& q, const string& before, vector<std::pair<an<Sentence>, double>> sentences,
-                   const std::function<bool(const DictEntry&)>& misread);
+                   const std::function<bool(const DictEntry&)>& misread, double reach, double paid = 0);
 // Whether `word` is read as people misread it (data/cyime_misread.tsv) and the user has not picked it so.
 bool T9Misread(const T9ScriptOptions::T9Readings& table, Dictionary* dict, const DictEntry& word);
 
