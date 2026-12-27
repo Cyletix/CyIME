@@ -28,7 +28,9 @@ CASES = [
     ("", "en en zhi dao le", "嗯嗯知道了", ALL), ("", "en en hao de", "嗯嗯好的", ALL),
     # 开头的键一样、不是叫人也不是应答的。
     ("", "na ge geng pian yi", "哪个更便宜", "26键"), ("", "de fu jin you jiu dian ma", "的附近有酒店吗", "14键"), ("", "shi er yue er shi ba hao dao qi", "十二月二十八号到期", ALL),
-    ("", "xing le gei wo da dian hua", "醒了给我打电话", "26键"), ("", "wo zhi dao le", "我知道了", ALL), ("", "ming tian wo men yi qi qu", "明天我们一起去", ALL),
+    ("", "xing le gei wo da dian hua", "醒了给我打电话", "26键"), ("", "hai cha yi ge qian ming", "还差一个签名", ALL), ("", "hai cha shi fen zhong xia ban", "还差十分钟下班", ALL),
+    ("", "hai cha yi ge mei dao", "还差一个没到", ALL), ("", "wu wu de hua jiu qian zi", "无误的话就签字", "26键"), ("", "qu qu kuai di", "去取快递", "14键"),
+    ("", "wo zhi dao le", "我知道了", ALL), ("", "ming tian wo men yi qi qu", "明天我们一起去", ALL),
     ("", "zhe shi wo men jia de cai", "这是我们家的菜", ALL)]
 
 

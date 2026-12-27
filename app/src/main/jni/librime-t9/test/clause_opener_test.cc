@@ -14,7 +14,7 @@ TEST(ClauseOpener, TheOpenersOfASentence) {
   EXPECT_EQ(ClauseOpeners("行了快睡"), (std::vector<size_t>{6}));
   EXPECT_EQ(ClauseOpeners("嗯嗯知道了"), (std::vector<size_t>{3, 6})) << "嗯 and 嗯嗯";
   EXPECT_EQ(ClauseOpeners("不好意思打扰了"), (std::vector<size_t>{12}));
-  for (const char* none : {"吗你吃了吗", "今天吃什么", "那个更便宜", "得附近有酒店吗", "是二月二十八号"}) EXPECT_TRUE(ClauseOpeners(none).empty()) << none;
+  for (const char* none : {"吗你吃了吗", "今天吃什么", "那个更便宜", "得附近有酒店吗", "是二月二十八号", "哈哈哈五分钟到现", "呜呜的话就签字"}) EXPECT_TRUE(ClauseOpeners(none).empty()) << none;
 }
 
 TEST(ClauseOpener, SomethingFollows) {
