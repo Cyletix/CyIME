@@ -480,6 +480,7 @@ struct PhraseContext {
   std::set<string>* pieces_listed = nullptr;
   // The sentences of these keys the pause weighed (t9_unlisted.h), once the menu has been read.
   std::function<std::shared_ptr<const T9Weighed>()> weighed;
+  std::set<string>* beginnings_listed = nullptr;  // where to note what ListBeginnings listed or moved up
 };
 
 // 14 keys (2026-12-08, 「14 键本身就有这种重码，所以尽可能用权重去修」): a key covers two letters, so the keys typed
@@ -1328,7 +1329,8 @@ class PolicyTranslation : public Translation {
     }
   }
   // The first words of the other sentences the pause weighed, up to and with the one the first candidate has otherwise
-  // (sentence_beginnings.h), behind the candidates that read all the keys. The first candidate and those keep their places.
+  // (sentence_beginnings.h). The first two candidates keep their places, and so do those near the front that read all the
+  // keys: a slip looked up after a pause stands third, behind a word that reads a part.
   void ListBeginnings(const PhraseContext& context) {
 #if defined(CYIME_T9_WORK_COUNTERS)
     // Host comparisons only: CYIME_BEGINNINGS=0 lists none.
@@ -1336,14 +1338,17 @@ class PolicyTranslation : public Translation {
 #else
     constexpr size_t most = cyime::kBeginnings;
 #endif
+    if (context.beginnings_listed) context.beginnings_listed->clear();
     if (!most || !context.weighed || head_.empty() || head_.front()->end() != end_) return;
     const auto first = As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
     const auto weighed = first ? context.weighed() : nullptr;
     if (!weighed) return;
-    size_t place = 0;
-    while (place < head_.size() && head_[place]->end() == end_) ++place;
+    size_t place = std::min<size_t>(2, head_.size());
+    for (size_t i = place; i < head_.size() && i < place + 6; ++i)
+      if (head_[i]->end() == end_) place = i + 1;
     std::set<string> listed;
     for (size_t i = 0; i < place; ++i) {
+      if (head_[i]->end() != end_) continue;
       const auto phrase = As<Phrase>(Candidate::GetGenuineCandidate(head_[i]));
       listed.insert(phrase ? phrase->text() : head_[i]->text());
     }
@@ -1386,6 +1391,7 @@ class PolicyTranslation : public Translation {
         weighed->describe(beginning);
         head_.insert(head_.begin() + place, beginning);
       }
+      if (context.beginnings_listed) context.beginnings_listed->insert(text);
       ++place;
     }
   }
@@ -2162,6 +2168,7 @@ class CandidatePolicy : public Filter {
       };
     }
     context.pieces_listed = &pieces_listed_;
+    context.beginnings_listed = &beginnings_listed_;
     if (context.pieces)
       context.weighed = [keys = input.substr(comp.back().start), before = cyime::TextRead(engine_->context())] {
         auto weighed = T9WeighedSentences();
@@ -2842,6 +2849,9 @@ class CandidatePolicy : public Filter {
   // To go with a menu that is put back.
   const std::set<string>& PiecesInMenu() const { return pieces_listed_; }
   void SetPiecesInMenu(const std::set<string>& listed) { pieces_listed_ = listed; }
+  // Listed or moved up by PolicyTranslation::ListBeginnings in the menu made last.
+  const std::set<string>& BeginningsInMenu() const { return beginnings_listed_; }
+  void SetBeginningsInMenu(const std::set<string>& listed) { beginnings_listed_ = listed; }
   bool ListsPieces(Menu* menu) const {
     if (pieces_listed_.empty()) return false;
     for (size_t i = 0; i < 64; ++i) {
@@ -2898,6 +2908,7 @@ class CandidatePolicy : public Filter {
   bool pause_letters_ = false;
   bool pause_sentences_ = false;
   std::set<string> pieces_listed_;  // PolicyTranslation::ListPieces
+  std::set<string> beginnings_listed_;  // PolicyTranslation::ListBeginnings
   bool pieces_by_rest_ = false;  // t9/pieces_by_rest: PolicyTranslation::OrderPieces
   bool merged_corrections_ = false;
   // How much more common than 2000 times (ln units, either sign) a corrected word must be to lead the word as typed.
@@ -2996,9 +3007,13 @@ bool RefineOmission(rime::Context* context) {
     const bool sentences;
   } scope(context, digit_edit, sentences);
   const auto listed = registered != spelling_policies.end() ? registered->second->PiecesInMenu() : std::set<string>();
+  const auto beginnings = registered != spelling_policies.end() ? registered->second->BeginningsInMenu() : std::set<string>();
   const auto put_back = [&] {
     context->composition().back() = original;
-    if (registered != spelling_policies.end()) registered->second->SetPiecesInMenu(listed);
+    if (registered != spelling_policies.end()) {
+      registered->second->SetPiecesInMenu(listed);
+      registered->second->SetBeginningsInMenu(beginnings);
+    }
   };
   if (!context->RefreshNonConfirmedComposition() || context->composition().empty()) return false;
   auto menu = context->composition().back().menu;
@@ -3011,10 +3026,23 @@ bool RefineOmission(rime::Context* context) {
   }
   // Late filters (e.g. simplified/traditional conversion) run after CandidatePolicy.
   // Keep the menu the user saw if the refresh failed to add anything or displaced a protected choice.
+  // The beginnings of other sentences (ListBeginnings) are passed over in both: three of them behind the first two filled the
+  // first five, and a slip that was found was thrown away.
+  const auto plain = [](Menu* from, const std::set<string>& passed) {
+    vector<an<Candidate>> five;
+    for (size_t i = 0; five.size() < 5 && i < 5 + passed.size() && from->Prepare(i + 1) > i; ++i) {
+      const auto c = from->GetCandidateAt(i);
+      if (c && !passed.count(Candidate::GetGenuineCandidate(c)->text())) five.push_back(c);
+    }
+    five.resize(5);
+    return five;
+  };
+  const auto was = plain(original.menu.get(), beginnings);
+  const auto now = plain(menu.get(), registered != spelling_policies.end() ? registered->second->BeginningsInMenu() : beginnings);
   bool keep = omission_inserted;
   for (size_t i = 0; keep && i < 2; ++i) {
-    auto before = original.menu->GetCandidateAt(i);
-    auto after = menu->GetCandidateAt(i);
+    auto before = was[i];
+    auto after = now[i];
     keep = before && after && before->text() == after->text() && before->end() == after->end();
   }
   if (keep) {
@@ -3022,8 +3050,8 @@ bool RefineOmission(rime::Context* context) {
     // invalidate taps on a menu that still shows the same first five choices.
     keep = false;
     for (size_t i = 2; i < 5; ++i) {
-      auto before = original.menu->GetCandidateAt(i);
-      auto after = menu->GetCandidateAt(i);
+      auto before = was[i];
+      auto after = now[i];
       if (after && (!before || before->text() != after->text() || before->end() != after->end())) {
         keep = true;
         break;
@@ -3208,9 +3236,11 @@ bool RefineWordChoice(rime::Context* context) {
   if (!original.menu || original.menu->Prepare(2) < 2) return false;
   registered->second->NoteSeen(original.menu.get());
   const auto listed = registered->second->PiecesInMenu();
+  const auto beginnings = registered->second->BeginningsInMenu();
   const auto put_back = [&] {
     if (!context->composition().empty()) context->composition().back() = original;
     registered->second->SetPiecesInMenu(listed);
+    registered->second->SetBeginningsInMenu(beginnings);
   };
   // While a space waits for the first candidate only those that may become it.
   const bool pieces = registered->second->WantsPieces(original.menu.get()) &&
@@ -3256,6 +3286,7 @@ void DropWordChoice(rime::Context* context) {
   if (registered == spelling_policies.end()) return;
   registered->second->SetChosen({});
   registered->second->DropSeen();
+  T9ForgetWeighed();  // a word forgotten would come back as the beginning of one of them
 }
 
 void InitializeCandidatePolicy(const std::string& user_dir, const std::string& shared_dir) {

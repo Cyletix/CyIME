@@ -38,6 +38,7 @@ struct T9Weighed {
   std::function<void(const an<Sentence>&)> describe = [](const an<Sentence>&) {};
 };
 std::shared_ptr<const T9Weighed> T9WeighedSentences();
+void T9ForgetWeighed();  // until the next pause
 
 // Drop them: their sentences point at the translator that made them (the syllabifier of a correction reads its
 // dictionary), and that one goes when the engine or its schema does (CandidatePolicy's destructor, 2026-12-24 review).

@@ -605,6 +605,11 @@ void T9NoteWeighed(const T9ScriptQuery& q, const string& before, vector<std::pai
   weighed_sentences = std::move(weighed);
 }
 
+void T9ForgetWeighed() {
+  std::lock_guard<std::mutex> lock(unlisted_mutex);
+  weighed_sentences.reset();
+}
+
 std::shared_ptr<const T9Weighed> T9WeighedSentences() {
   std::lock_guard<std::mutex> lock(unlisted_mutex);
   return weighed_sentences;
