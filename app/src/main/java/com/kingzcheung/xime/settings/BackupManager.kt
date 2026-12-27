@@ -518,7 +518,7 @@ object BackupManager {
     private val importMutex = kotlinx.coroutines.sync.Mutex()
 
     private const val RESTORE_STATE = "restore_state"
-    private const val INTERRUPTED = "interrupted"
+    private const val INTERRUPTED = "restore_interrupted_notice"
 
     /**
      * 主进程启动、读设置和开引擎以前叫一次：上次恢复做到一半进程被杀的，退回恢复前
