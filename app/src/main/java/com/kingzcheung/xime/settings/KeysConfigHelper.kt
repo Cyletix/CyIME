@@ -60,6 +60,8 @@ data class GestureDef(
     val value: String = "",
     val icon: String = "",
     val display: DisplayMode = DisplayMode.BOTH,
+    /** 配置里写明了 `action: commit`：长按气泡选它时照 [value] 直接上屏，小写字母也不接进拼音（#1309）。简写 "q" 不算。 */
+    val literal: Boolean = false,
 )
 
 /**
@@ -218,6 +220,7 @@ private fun parseGestureNode(node: com.charleskorn.kaml.YamlNode): GestureDef {
         var action: GestureAction? = GestureAction.COMMIT
         var value = ""
         var display = "key"
+        var literal = false
         for ((k, v) in node.entries) {
             val key = (k as? com.charleskorn.kaml.YamlScalar)?.content ?: continue
             when (key) {
@@ -236,6 +239,7 @@ private fun parseGestureNode(node: com.charleskorn.kaml.YamlNode): GestureDef {
                         action = null
                     } else {
                         action = GestureAction.fromValue(vStr)
+                        literal = action == GestureAction.COMMIT
                         if (action == null) {
                             Log.w("KeysConfigHelper", "手势配置包含未知 action: \"$vStr\"，该 tap/滑动将不生效")
                         }
@@ -253,7 +257,7 @@ private fun parseGestureNode(node: com.charleskorn.kaml.YamlNode): GestureDef {
         }
         val icon = if (label.startsWith("@")) label.removePrefix("@") else ""
         val cleanLabel = if (icon.isNotEmpty()) "" else label
-        return GestureDef(label = cleanLabel, labels = labels, action = action, value = value, icon = icon, display = DisplayMode.fromValue(display))
+        return GestureDef(label = cleanLabel, labels = labels, action = action, value = value, icon = icon, display = DisplayMode.fromValue(display), literal = literal)
     }
     return GestureDef()
 }

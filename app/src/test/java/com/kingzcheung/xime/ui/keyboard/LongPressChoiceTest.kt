@@ -87,4 +87,34 @@ class LongPressChoiceTest {
             }
         }
     }
+
+    private fun pick(gesture: com.kingzcheung.xime.settings.GestureDef?, shown: String, accentLetters: String = ""): String {
+        var value = ""
+        commitLongPressGesture(gesture, shown, { value = "commit:$it" }, { value = "key:$it" }, accentLetters)
+        com.kingzcheung.xime.service.ExplicitLowercase.consume("")
+        return value
+    }
+
+    @Test
+    fun lowercaseWithAnExplicitCommitActionGoesStraightIn() {
+        // #1309：自定义键盘长按写了 { label: "z", action: commit, value: "z" }，中文里选 z 直接上屏，不接进拼音。
+        val written = com.kingzcheung.xime.settings.GestureDef(label = "z", value = "z", literal = true)
+        assertEquals("commit:z", pick(written, "z"))
+        // 简写 ["z", "Z"]、没写 action 的照旧接着拼；大写照旧直接上屏。
+        assertEquals("key:z", pick(written.copy(literal = false), "z"))
+        assertEquals("commit:Z", pick(com.kingzcheung.xime.settings.GestureDef(label = "Z", value = "Z"), "Z"))
+        assertEquals("key:z", pick(null, "z"))
+    }
+
+    @Test
+    fun theValueIsCommittedNotTheLabel() {
+        // xime.yaml 注释里的例子：气泡写「大写」，上屏 A。以前上屏的是「大写」两个字。
+        assertEquals("commit:A", pick(com.kingzcheung.xime.settings.GestureDef(label = "大写", value = "A", literal = true), "大写"))
+        assertEquals("commit:zh", pick(com.kingzcheung.xime.settings.GestureDef(label = "ZH", value = "zh"), "ZH"))
+        // 没写 value 用 label。
+        assertEquals("commit:——", pick(com.kingzcheung.xime.settings.GestureDef(label = "——"), "——"))
+        // Shift 后气泡显示 È，送出的仍是配置里的 è（大小写由 Shift 决定）。
+        val italian = com.kingzcheung.xime.settings.LetterLanguage.ITALIAN.extraLetters
+        assertEquals("key:è", pick(com.kingzcheung.xime.settings.GestureDef(label = "è", value = "è"), "È", italian))
+    }
 }

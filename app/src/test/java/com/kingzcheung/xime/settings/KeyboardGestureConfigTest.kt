@@ -158,6 +158,25 @@ class KeyboardGestureConfigTest {
     }
 
     @Test
+    fun `long_press 写明 action commit 的记为照字面上屏，简写和没写 action 的不算`() {
+        // #1309 的配置写法。
+        val keys = parseKeys("""
+            z:
+              long_press:
+                display: bubble
+                values:
+                  - {label: "Z", action: commit, value: "Z"}
+                  - {label: "z", action: commit, value: "z"}
+                  - "f"
+                  - {label: "s", value: "s"}
+                  - {label: "选择输入法", action: command, value: "show_ime_picker"}
+        """.trimIndent())
+        val values = keys["z"]!!.longPress!!.values
+        assertEquals(listOf(true, true, false, false, false), values.map { it.literal })
+        assertEquals(listOf("Z", "z", "f", "s", "show_ime_picker"), values.map { it.value })
+    }
+
+    @Test
     fun `long_press flow-style 带变音符号`() {
         val keys = parseKeys("""
             u: { tap: "u", swipe_up: "7", swipe_down: "U", long_press: ["u", "U", "ù", "ú", "û", "ü"] }
