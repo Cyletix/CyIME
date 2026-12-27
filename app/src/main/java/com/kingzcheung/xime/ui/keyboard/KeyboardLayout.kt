@@ -1294,7 +1294,7 @@ fun KeyboardLayout(
                                             }
                                         }
                                     } else null
-                                    val onLongPressSelect: ((String) -> Unit)? = remember(key, letterLayout, longPressGestureMap, onGestureAction, onCommitText, onKeyPress) { { selectedLabel: String ->
+                                    val onLongPressSelect: ((String) -> Unit)? = remember(key, letterLayout, longPressGestureMap, onGestureAction, onCommitText, onKeyPress, isAsciiMode) { { selectedLabel: String ->
                                         val gesture = longPressGestureMap?.get(selectedLabel)
                                         if (gesture != null && gesture.action != GestureAction.COMMIT) {
                                             gesture.action?.let { onGestureAction?.invoke(it, gesture.value.ifEmpty { selectedLabel }) }
@@ -1802,7 +1802,7 @@ fun KeyboardLayout(
                                     }
                                 }
                             } else null
-                            val k4OnLongPressSelect: ((String) -> Unit)? = remember(k4LongPressGestureMap, onGestureAction, onCommitText, onKeyPress) {
+                            val k4OnLongPressSelect: ((String) -> Unit)? = remember(k4LongPressGestureMap, onGestureAction, onCommitText, onKeyPress, isAsciiMode) {
                                 { selectedLabel: String ->
                                     val gesture = k4LongPressGestureMap?.get(selectedLabel)
                                     if (gesture != null && gesture.action != GestureAction.COMMIT) {
@@ -2164,7 +2164,7 @@ fun KeyboardRowWithConfig(
                     }
                 }
             } else null
-            val onLongPressSelect: ((String) -> Unit)? = remember(key, customLayout, longPressGestureMap, onGestureAction, onCommitText, onKeyPress) { { selectedLabel: String ->
+            val onLongPressSelect: ((String) -> Unit)? = remember(key, customLayout, longPressGestureMap, onGestureAction, onCommitText, onKeyPress, isAsciiMode) { { selectedLabel: String ->
                 val gesture = longPressGestureMap?.get(selectedLabel)
                 if (gesture != null && gesture.action != GestureAction.COMMIT) {
                     gesture.action?.let { onGestureAction?.invoke(it, gesture.value.ifEmpty { selectedLabel }) }
@@ -2590,7 +2590,7 @@ fun CompactKeyboardRowWithConfig(
                     }
                 }
             } else null
-            val compactOnLongPressSelect: ((String) -> Unit)? = remember(key, longPressGestureMap, onGestureAction, onCommitText, onKeyPress) { { selectedLabel: String ->
+            val compactOnLongPressSelect: ((String) -> Unit)? = remember(key, longPressGestureMap, onGestureAction, onCommitText, onKeyPress, isAsciiMode) { { selectedLabel: String ->
                 val gesture = longPressGestureMap?.get(selectedLabel)
                 if (gesture != null && gesture.action != GestureAction.COMMIT) {
                     gesture.action?.let { onGestureAction?.invoke(it, gesture.value.ifEmpty { selectedLabel }) }
