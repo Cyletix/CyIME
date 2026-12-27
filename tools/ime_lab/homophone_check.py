@@ -28,6 +28,8 @@ KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdej
         ("nidadedianhua", "你打的电话", "你打得电话"), ("nichuandeyifu", "你穿的衣服", "你穿得衣服"), ("tasongdezhengui", "他送的真贵", "他送得真贵"),
         ("tashuodehenduohua", "他说的很多话", "他说得很多话"),
         ("meiyouxiangdenamenan", "没有想的那么难", "没有想得那么难"), ("kuailedeshenghuo", "快乐的生活", "快乐地生活"), ("ganjingdefangjian", "干净的房间", "干净地房间"),
+        ("zhejiacanguandepingfen", "这家餐馆的评分", "这家餐馆得评分"), ("zhejiacanguandeyingyeshijian", "这家餐馆的营业时间", "这家餐馆得营业时间"),
+        ("zhanneideduanxin", "站内的短信", "站内地短信"), ("youhenduodemingyanyuan", "有很多的名演员", "有很多地名演员"),
         ("womeidaiyaoshi", "我没带钥匙", "我没戴钥匙"), ("tadaizhehaizi", "他带着孩子", "他戴着孩子"), ("taifengmingtiandenglu", "台风明天登陆", "台风明天登录"),
         ("dazhangpeng", "搭帐篷", "搭账篷"), ("shuodeyoudaoli", "说得有道理", "说地有道理")]
 

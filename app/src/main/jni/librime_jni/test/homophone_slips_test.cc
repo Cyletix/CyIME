@@ -46,6 +46,7 @@ int main() {
   };
   CHECK(Asked("悄悄的走了") == 2 && Asked("一个个的数") == 2 && Asked("一遍一遍的听") == 2 && Asked("笑嘻嘻的说") == 2 && Asked("主动的打招呼") == 2);
   CHECK(Asked("名正言顺的回来") == 1 && Asked("站内的短信") == 1 && Asked("妈妈的做法") == 1 && Asked("我的看法") == 1);
+  CHECK(Asked("找个地方的吃饭") == 0 && Asked("感谢你们一如既往的支持") == 0 && Asked("我会尽量的来") == 2);
   // Never at either end, nor before what follows neither.
   CHECK(Find("的确").empty() && Find("我的").empty() && Find("他买的是").empty() && Find("喜欢的人").empty());
   // One 的 too many.
