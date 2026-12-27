@@ -1094,6 +1094,14 @@ class RimeEngine {
         if (nativeHasSession()) nativeClearComposition()
     }
 
+    /**
+     * 刚上屏的那次学习写进库。字母键盘的先留在内存里、等下一个键才写；收起键盘后进程随时会被系统收掉，
+     * 不写就等于最后选的那个词没学到。从输入队列调用，排在已经按下的键后面。
+     */
+    internal fun saveLearning() = locked(keepSpeculation = true) {
+        if (isInitialized && nativeHasSession()) nativeSaveLearning()
+    }
+
     fun clearComposition() {
         if (!nativeHasSession()) return
         tryMutating(Unit) {
@@ -2023,6 +2031,7 @@ class RimeEngine {
     private external fun nativeHasPrevPage(): Boolean
     private external fun nativeCommit(): String?
     private external fun nativeClearComposition()
+    private external fun nativeSaveLearning()
     private external fun nativeSetInput(input: String): Boolean
     private external fun nativeToggleAsciiMode(): Boolean
     private external fun nativeIsAsciiMode(): Boolean

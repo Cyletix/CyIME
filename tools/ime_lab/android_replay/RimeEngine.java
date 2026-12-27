@@ -81,6 +81,7 @@ public final class RimeEngine {
     public native boolean nativeUndoPinyinSyllable(String expectedInput, String expectedSchema);
     public native boolean nativeSelectCandidateByGlobalIndex(int index);
     public native String nativeCommit();
+    public native void nativeSaveLearning();
     public native int nativeForgetCandidate(int index, boolean global);
     public native boolean nativeSetCandidatePinned(String text, boolean pinned);
     public native void nativeSetIncognito(boolean on);

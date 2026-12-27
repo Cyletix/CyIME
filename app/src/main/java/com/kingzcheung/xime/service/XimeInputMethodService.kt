@@ -522,7 +522,13 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             }
             clipboardSyncBridge?.setKeyboardVisible(on)
             if (::clipboardManager.isInitialized) clipboardManager.images.setKeyboardVisible(on)
+            if (!on) saveLearning()
         }
+    }
+
+    /** 键盘收起、熄屏以后不会再有下一个键，进程随时会被系统收掉：刚上屏的那次学习现在就写进库。 */
+    private fun saveLearning() {
+        inputCommands.submit { rimeEngine.saveLearning() }
     }
     /** onStartInput 留下、等 onStartInputView 再做的引擎准备（键盘收着换应用时不做）。 */
     private var pendingEditorPreparation: PendingEditorPreparation? = null
@@ -6922,6 +6928,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         com.kingzcheung.xime.keyboard.TouchHabit.flush()
         com.kingzcheung.xime.report.TypoReports.onEditorEnded()
         com.kingzcheung.xime.association.AssociationManager.flushLearning()
+        saveLearning()
         // App 收起键盘（点了别处）：听写结束，不再自己弹悬浮条；只有收起按钮才出悬浮条（voiceKeepsListeningAfter）。
         voiceKeptAlive = !finishingInput && voiceKeepsAliveOnHide()
         if (!voiceKeptAlive) noteVoicePillInterrupted(VoiceSessionEnd.FOCUS_LEAVES)

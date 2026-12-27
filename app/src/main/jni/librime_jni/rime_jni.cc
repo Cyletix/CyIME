@@ -2032,6 +2032,16 @@ public:
         rime->clear_composition(session_id_);
     }
 
+    // 字母键盘（26 键、14 键、双拼、五笔）刚上屏的那次学习先留在内存里，等下一个键才写进库（上屏后三秒内退格要能退回它）；
+    // 九键当场就写。收起键盘以后不会再有下一个键，进程这时被系统收掉，最后选的那个词就没学到。
+    // 用空的按键走 Memory::OnUnhandledKey：这个会话里每一份用户词典都写，没有要写的什么也不做。
+    void saveLearning() {
+        if (!rime || !session_id_) return;
+        auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
+        if (!session || !session->context()) return;
+        session->context()->unhandled_key_notifier()(session->context(), rime::KeyEvent());
+    }
+
     bool toggleAsciiMode() {
         if (!rime || !session_id_) {
             LOGE("toggleAsciiMode: rime or session not available");
@@ -3686,6 +3696,15 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeClearComposition(
     jobject thiz
 ) {
     Rime::Instance().clearComposition();
+}
+
+// 刚上屏的那次学习写进库，见 saveLearning
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeSaveLearning(
+    JNIEnv* env,
+    jobject thiz
+) {
+    Rime::Instance().saveLearning();
 }
 
 // 切换中英文模式（ascii_mode）

@@ -330,6 +330,43 @@ class SpaceAfterTypingImeTest {
     }
 
     /**
+     * 最后选的那个词，收起键盘就写进库：字母键盘以前要等下一个键才写，发完一条收起键盘、进程被系统收掉，这次选的就没学到。
+     * 不真的收进程，看库里（nativeExportUserDict 只读写进去了的）有没有这一次。
+     */
+    @Test fun theLastWordIsLearnedWhenTheKeyboardIsPutAway() {
+        learns = true
+        withKeyboard { context ->
+            val failures = ArrayList<String>()
+            val file = java.io.File(context.cacheDir, "learned.txt")
+            fun row(word: String): String {
+                assertTrue("读不出选词记录", service.rimeEngine.exportUserDict(file.path))
+                return file.readLines().firstOrNull { "\t$word\t" in it }.orEmpty()
+            }
+            for ((schema, letters) in listOf("rime_ice" to "huapu", "pinyin_14jian" to "pingguo", "t9_pinyin" to "9264634")) {
+                switchTo(schema)
+                rule.runOnUiThread { editor.setText("") }
+                drain()
+                val word = firstAfterPause(schema, letters)
+                val old = row(word)
+                rule.runOnUiThread { service.keyboardCallbacks!!.onKeyPressDown?.invoke("space"); service.keyboardCallbacks!!.onKeyPress("space", false) }
+                drain(); SystemClock.sleep(300); drain()
+                val before = row(word)
+                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                rule.runOnUiThread { imm.hideSoftInputFromWindow(editor.windowToken, 0) }
+                SystemClock.sleep(1_500)
+                val after = row(word)
+                Log.i(TAG, "learned $schema 「$word」 上屏「${editor.text}」 原来 [$old] 收起前 [$before] 收起后 [$after]")
+                if (editor.text.toString() != word || after.isEmpty() || after == old) failures.add("$schema 「$word」收起键盘以后库里是 [$after]，原来 [$old]")
+                rule.runOnUiThread { editor.requestFocus(); imm.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT) }
+                rule.waitUntil(20_000) { service.isInputViewShown }
+                drain()
+            }
+            file.delete()
+            assertTrue(failures.joinToString("\n"), failures.isEmpty())
+        }
+    }
+
+    /**
      * 打得快、打完就按：上屏整理好的那一句，和停够了再按一样。看清候选才按（停顿整理还没到）：上屏当时候选栏上的首选。
      * 顺带记下空格到出字的时间：马上按的和早就整理好的（1500 毫秒）比。
      */

@@ -27,6 +27,8 @@ import java.nio.file.Files;
  *   N 1|0               the keyboard went to another text field (1: of another app), as the app tells the engine:
  *                       what was typed last (他/她/它, recent_pronoun.h) counts half, or no longer
  *   U text              the word just committed was deleted: nativeUnlearn, as 「删掉刚打的词不学习」 calls it
+ *   H                   the keyboard is put away: nativeSaveLearning, as the app calls it
+ *   X                   the system ends the process here, without closing anything (the lines after it are not run)
  *   S file              what the user dictionary holds now, written to `file` (Rime's text snapshot)
  *   # ...               copied to OUT
  * OUT has one row per line: M label keys text place first-five | T keys text whole/pieces/"" rank_before first-four
@@ -219,6 +221,13 @@ public final class LearnScriptProbe {
           out.println("R\t" + n + "\t" + c[2] + "\t" + c[3] + "\tok=" + ok);
         } else if (c[0].equals("U")) {
           out.println("U\t" + c[1] + "\t" + e.nativeUnlearn(c[1] + "\t1"));
+        } else if (c[0].equals("H")) {
+          e.nativeSaveLearning();
+        } else if (c[0].equals("X")) {
+          out.flush();
+          // Not Runtime.halt: that runs the destructors of the engine, which write what is left to write.
+          new ProcessBuilder("kill", "-9", String.valueOf(ProcessHandle.current().pid())).start().waitFor();
+          Thread.sleep(10_000);
         } else if (c[0].equals("S")) {
           out.println("S\t" + c[1] + "\t" + e.nativeExportUserDictForUndo(new File(c[1]).getAbsolutePath()));
         } else if (c[0].equals("F")) {
