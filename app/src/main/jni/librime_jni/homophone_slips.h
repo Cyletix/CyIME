@@ -127,8 +127,8 @@ inline bool FourSayHow(const std::string& text, std::size_t next) {
 // 忍得住, 做得出来, 扛得起, 装得下: whether it can be done, at the end.
 inline bool CanBeDone(const std::string& text, std::size_t next) {
   for (const std::string word : {"出来", "过来", "下来", "起来", "进去", "回来", "起", "住", "下", "通", "动", "见", "到", "懂", "清", "完", "惯", "定", "成", "着"})
-    if (text.compare(next, word.size(), word) == 0 && Closes(text, next + word.size())) return true;
-  return false;
+    if (text.compare(next, word.size(), word) == 0 && !OneOf(text, next + word.size(), {"了"}) && Closes(text, next + word.size())) return true;
+  return false;  // 买的到了
 }
 
 // The pull of `pair` for the 的 at `at`; false: not to be asked about there.
@@ -171,14 +171,14 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   const bool how = OneOf(text, next, {"很", "太", "真", "挺", "更", "怎么", "这么", "那么", "有点", "比较", "越", "非常", "特别", "像",
                                       "受不", "不得了", "不行", "要命", "要死", "走不动", "睡不着", "说不出", "停不下", "喘不过",
                                       "睁不开", "合不拢", "团团转", "直发", "直冒", "直跳", "直哆嗦",
-                                      "发抖", "发慌", "发麻", "发烫", "头疼", "头晕", "肚子疼"}) &&
+                                      "发抖", "发慌", "发麻", "发烫"}) &&
                    !OneOf(text, next, {"很多", "很有", "真是", "真的"});
   // 气得我睡不着, 吓得他一动不动.
   const bool struck = EndsWithOneOf(text, at, {"气", "吓", "急", "累", "疼", "冻", "饿", "笑", "乐", "激动", "感动", "高兴", "忙", "困", "闹"});
   // 长得还挺漂亮, 管得也太严了; 大的也挺好 is as good. Not 磕磕绊绊的也很正常.
   const bool so = OneOf(text, next, {"可"}) && text.find("了", next + 6) != std::string::npos && !OneOf(text, next, {"可以", "可能", "可是", "可爱"});
   const bool too = !whose && (so || OneOf(text, next, {"还挺", "也挺", "也很", "也太", "可真", "还算", "还行", "还可以", "还不错", "还顺利", "还好",
-                                                       "差点", "实在是", "稍微", "无比", "不能再"})) &&
+                                                       "头疼", "头晕", "肚子疼", "差点", "实在是", "稍微", "无比", "不能再"})) &&
                    !(at >= 6 && text.compare(at - 6, 3, text, at - 3, 3) == 0);
   // 弄得我很烦躁, 搞得人家措手不及, 整得跟真的一样, 吵得我睡不着.
   const bool made = EndsWithOneOf(text, at, {"弄", "搞", "整", "闹", "害", "惹", "逗", "吵", "堵", "挤", "晒", "晕", "闷", "哭", "摔", "淋", "吃", "喝", "说"}) &&
@@ -188,7 +188,8 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
                     !(OneOf(text, next, {"跟"}) && EndsWithOneOf(text, at, {"说", "吃", "喝"}));
   const bool like = OneOf(text, next, {"跟", "像"}) && !whose &&
                     (text.find("一样", next) != std::string::npos || text.find("似的", next) != std::string::npos);
-  if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || (!FourSayHow(text, next) && !CanBeDone(text, next)))) return false;
+  if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || (!FourSayHow(text, next) &&
+      (EndsWithOneOf(text, at, {"打"}) || !CanBeDone(text, next))))) return false;  // 我打的回来的: a taxi
   // 有你说的那么严重吗, 没有想的那么难: as much as what is said or thought.
   const std::string before = text.substr(0, at);
   const bool compared = OneOf(text, next, {"这么", "那么"}) &&
