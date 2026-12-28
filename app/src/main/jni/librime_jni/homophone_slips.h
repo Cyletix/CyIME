@@ -176,7 +176,9 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   // 气得我睡不着, 吓得他一动不动.
   const bool struck = EndsWithOneOf(text, at, {"气", "吓", "急", "累", "疼", "冻", "饿", "笑", "乐", "激动", "感动", "高兴", "忙", "困", "闹"});
   // 长得还挺漂亮, 管得也太严了; 大的也挺好 is as good. Not 磕磕绊绊的也很正常.
-  const bool too = !whose && OneOf(text, next, {"还挺", "也挺", "也很", "也太", "可真", "还算"}) &&
+  const bool so = OneOf(text, next, {"可"}) && text.find("了", next + 6) != std::string::npos && !OneOf(text, next, {"可以", "可能", "可是", "可爱"});
+  const bool too = !whose && (so || OneOf(text, next, {"还挺", "也挺", "也很", "也太", "可真", "还算", "还行", "还可以", "还不错", "还顺利", "还好",
+                                                       "差点", "实在是", "稍微", "无比", "不能再"})) &&
                    !(at >= 6 && text.compare(at - 6, 3, text, at - 3, 3) == 0);
   // 弄得我很烦躁, 搞得人家措手不及, 整得跟真的一样, 吵得我睡不着.
   const bool made = EndsWithOneOf(text, at, {"弄", "搞", "整", "闹", "害", "惹", "逗", "吵", "堵", "挤", "晒", "晕", "闷", "哭", "摔", "淋", "吃", "喝", "说"}) &&
