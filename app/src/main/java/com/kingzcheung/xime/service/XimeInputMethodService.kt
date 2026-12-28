@@ -8252,10 +8252,18 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             // A toolbar resting on the bottom edge (Samsung bar or the Gboard pill) is reported as
             // occupied space, so apps lift their input field above it rather than under it.
             // 语音悬浮条靠边的竖条不占 App 底部；拖动和归位期间留空不变，免得 App 每帧跟着上下跳。
+            // 设置页的示例工具条不看用户拖到哪，照示例自己的位置算。
+            val example = settingsPreviewEditor && settingsExample == KeyboardPanelLaunch.Example.Hardware
             val toolbarReserve = hardwareToolbarBounds.value?.takeIf {
-                !(state.voiceCollapsed && it.height() > it.width()) &&
-                ((state.voiceCollapsed && hardwareToolbarPosition.value.yFraction >= 1f) ||
-                    height - it.bottom <= (24 * resources.displayMetrics.density).roundToInt())
+                com.kingzcheung.xime.ui.keyboard.floatingBarReservesBottom(
+                    voice = state.voiceCollapsed, vertical = it.height() > it.width(),
+                    position = when {
+                        state.voiceCollapsed -> hardwareToolbarPosition.value
+                        example -> HardwareToolbarPosition()
+                        else -> hardwareToolbarPositionFor(state.hardwareOptions)
+                    },
+                    dockAtEdge = example || hardwareDocksAtEdge(state.hardwareOptions),
+                    nearBottom = height - it.bottom <= (24 * resources.displayMetrics.density).roundToInt())
             }?.top ?: height
             val candidateBottomReserve = hardwareCandidateBounds?.takeIf {
                 state.isCompact &&
