@@ -75,7 +75,7 @@ jobs:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          pip install --break-system-packages -q pillow
+          sudo pip install --break-system-packages -q pillow
           mkdir -p "$RUNNER_TEMP/models" && cd "$RUNNER_TEMP/models"
           if ${{ matrix.models }}; then
             get() { curl -fsSL --retry 5 -o "$2" "https://github.com/Cyletix/CyIME/releases/download/models/$1"; }
