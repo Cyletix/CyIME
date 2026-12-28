@@ -2,9 +2,9 @@
  "half": "final",
  "list": 15,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
- "every": 10,
+ "every": 2,
  "shards": 4,
- "cases": "spoken-cases.tsv",
+ "cases": "dialog-cases.tsv",
  "runs": [
   {
    "tag": "then",
