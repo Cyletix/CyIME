@@ -1,17 +1,19 @@
-"""整句里的同音错别字（得、地写成的，登录写成登陆，戴写成带，账写成帐）的固定检查：九键、14 键、26 键，真引擎，约一分钟（2026-12-27）。
+"""整句里的同音错别字（得、地写成的，登录写成登陆，戴写成带，账写成帐）的固定检查：九键、14 键、26 键，真引擎，约两分钟（2026-12-27）。
 
-规则在 app/src/main/jni/librime_jni/homophone_slips.h。看两件事：
+规则在 app/src/main/jni/librime_jni/homophone_slips.h。看三件事：
   改过来      写得太潦草了、不停地打电话 停一下以后不再是写错的那句
   不碍事      的、带、登陆 本来就对的句子（静静的顿河、打的电话、没带钥匙、台风登陆）不被改掉
+  学过以后    「写的」照首选单独发过几次，长句里照样改成「写得」；亲手把整句选回「写的太潦草了」以后就不再改这一句
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/homophone_check.py 工作目录
-退出码 0 = 本来就对的一句没改掉，写错的改过来八成以上（17 MB 的重排少改几句，34 MB 的全改）。只读工作目录里的 tpl，用户目录每次新建。
+退出码 0 = 本来就对的一句没改掉，学过以后的一句没错，写错的改过来八成以上（17 MB 的重排少改几句，34 MB 的全改）。只读工作目录里的 tpl，用户目录每次新建。
 只看是哪一种写法：别的字错了（九键常有）不算，会在最后写有几句没查到。
 """
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,11 +35,20 @@ KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdej
         ("womeidaiyaoshi", "我没带钥匙", "我没戴钥匙"), ("tadaizhehaizi", "他带着孩子", "他戴着孩子"), ("taifengmingtiandenglu", "台风明天登陆", "台风明天登录"),
         ("dazhangpeng", "搭帐篷", "搭账篷"), ("shuodeyoudaoli", "说得有道理", "说地有道理")]
 
+# 先做的事（F 打完发首选，T 发这几个字），然后哪一句应排第一。2026-12-28 学习门禁查出：单独发过一次的词，带它的句子就永远不改了。
+LEARNED = [([("F", "xiede")], "xiedetailiaocaole", "写得太潦草了"), ([("T", "xiede", "写的")] * 5, "xiedetailiaocaole", "写得太潦草了"),
+           ([("T", "woxiede", "我写的")] * 3, "woxiedetailiaocaole", "我写得太潦草了"),
+           ([("T", "anpaide", "安排的")] * 3, "anpaidetaiwanle", "安排得太晚了"),
+           ([("T", "xiedetailiaocaole", "写的太潦草了")], "xiedetailiaocaole", "写的太潦草了"),
+           ([("T", "anpaidetaiwanle", "安排的太晚了")], "anpaidetaiwanle", "安排的太晚了"),
+           ([("T", "paodezhenkuai", "跑的真快")], "paodezhenkuai", "跑的真快"),
+           ([("T", "chongxindengluyixia", "重新登陆一下")], "chongxindengluyixia", "重新登陆一下")]
+
 
 def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
-    work, bad, left, seen, unseen = Path(sys.argv[1]).resolve(), 0, 0, 0, 0
+    work, bad, left, seen, unseen, forgot = Path(sys.argv[1]).resolve(), 0, 0, 0, 0, 0
     with tempfile.TemporaryDirectory(dir=work) as directory:
         run_dir = Path(directory)
         (run_dir / "classes").mkdir()
@@ -58,8 +69,18 @@ def main() -> int:
                     print(f"{name} 应是「{right}」：{first}")
                 else:
                     unseen += 1
-    print(f"{seen - bad - left} / {seen} 对（没改过来 {left}，本来对的改错 {bad}），另有 {unseen} 句别的字先错了，没查到")
-    return int(bad > 0 or 5 * left > 3 * len(RIGHTED) or seen < 40)
+            for number, (steps, code, right) in enumerate(LEARNED):  # 每条一个新的用户目录
+                one = run_dir / f"learned-{schema}-{number}"
+                one.mkdir()
+                (one / "classes").symlink_to(run_dir / "classes")
+                rows = ["C\t"] + ["\t".join([kind, keys(typed), *text]) for kind, typed, *text in steps] + [f"M\t1\t{keys(code)}\t{right}"]
+                first = probe.run(work, one, schema, "\n".join(rows) + "\n")[-1][5]
+                shutil.rmtree(one)
+                if first.split(" | ")[0] != right:
+                    forgot += 1
+                    print(f"{name} {steps[0][-1]} 发过 {len(steps)} 次以后应是「{right}」：{first}")
+    print(f"{seen - bad - left} / {seen} 对（没改过来 {left}，本来对的改错 {bad}），另有 {unseen} 句别的字先错了，没查到；学过以后 {3 * len(LEARNED) - forgot} / {3 * len(LEARNED)} 对")
+    return int(bad > 0 or forgot > 0 or 5 * left > 3 * len(RIGHTED) or seen < 40)
 
 
 if __name__ == "__main__":

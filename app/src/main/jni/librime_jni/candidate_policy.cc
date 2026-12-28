@@ -2537,6 +2537,21 @@ class CandidatePolicy : public Filter {
     return true;
 #endif
   }
+  // Whether the user has taken words()[i] of this sentence by hand where it stands here: 登陆 after the characters before it;
+  // a word that ends in 的 with what follows it (写的 | 太潦草了). That a word was typed once by itself (写的, as it was
+  // offered) says nothing about the 的 in the middle of a sentence, and DictEntry::choices does not tell the two apart: it
+  // is 1 after either, and every word sent once kept its 的 for good (2026-12-28).
+  bool ChosenHere(const an<Sentence>& sentence, size_t i, const string& before, bool particle) const {
+    const auto& words = sentence->components();
+    if (words[i].choices <= 0) return false;
+    const auto* learned = learned_context_ && sentence->language() ? UserDictionary::LearnedContextOf(sentence->language()->name()) : nullptr;
+    if (!learned) return true;  // no places to look at: the count is all there is
+    string text = before.empty() ? string(1, cyime::kUnknownBefore) : before.substr(1);
+    for (size_t k = 0; k < i; ++k) text += words[k].text;
+    if (!particle) return cyime::LearnedContext::Amount(learned->At(text).one, words[i].text) >= kByHand;
+    return i + 1 < words.size() &&
+           cyime::LearnedContext::Amount(learned->At(text + words[i].text).two, words[i + 1].text) >= kByHand;
+  }
   // The first sentence has a character another one is often written for (homophone_slips.h): the same with that one, when the
   // models, set right by what they are off, find it likelier. Null: it stays. `shown`: as the user sees it; where that is
   // another character already (登陸), nothing is asked.
@@ -2557,15 +2572,17 @@ class CandidatePolicy : public Filter {
       if (asked.size() == kMost || shown.compare(slip.at, end - slip.at, was, slip.at, end - slip.at) != 0 ||
           syllables[HanCharacters(was.substr(0, end)).size() - 1] != slip.pair->reading) continue;
       // All of it in one word, and at the end of it: the inside of a word (静静的顿河) is as the dictionary has it. Nor a word
-      // of several characters that the user has chosen himself.
+      // of several characters that the user has chosen himself in this place.
+      const bool particle = string(slip.pair->from) == "的";
       bool whole = false, after_long = false;
       size_t from = 0;
-      for (const auto& word : first->components()) {
+      for (size_t i = 0; i < first->components().size(); ++i) {
+        const auto& word = first->components()[i];
         const size_t to = from + word.text.size();
         if (to == slip.at) after_long = word.code.size() >= 4;
         if (slip.at >= from && end <= to)
           whole = word.text.size() == end - slip.at ||
-                  (word.choices <= 0 && (string(slip.pair->from) != "的" || end == to));
+                  ((!particle || end == to) && !ChosenHere(first, i, before, particle));
         from = to;
       }
       string text = cyime::homophone::Written(was, slip);
@@ -2753,7 +2770,6 @@ class CandidatePolicy : public Filter {
     vector<char> made;     // of several words
     vector<char> hand;     // of several words, each picked by hand after the one before it
     vector<double> alone;  // after a mark or at the start: the values words are compared by among themselves
-    constexpr double kByHand = 0.5;
     bool picked_first = false;  // the first was picked before: after a mark no made-up sentence passes it
     bool by_place_too = true;  // the word model's estimate after the text before counts
     bool by_hand = false;  // a line of several words put together by hand here before
@@ -3228,6 +3244,8 @@ class CandidatePolicy : public Filter {
   double phrase_context_weight_ = 0.0;
   // t9/learned_context (PreferInContext).
   bool learned_context_ = false;
+  // What LearnedContext has of a word at a place, or a word's choices, when it was picked by hand: 1; as it was offered: 0.1.
+  static constexpr double kByHand = 0.5;
   // t9/menu_by_likelihood (OrderByLikelihood).
   bool menu_by_likelihood_ = false;
   double edit_margin_ = 0.0;
