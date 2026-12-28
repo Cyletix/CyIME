@@ -18,7 +18,33 @@
    }
   }
  ],
- "every": 5,
+ "every": 12,
  "shards": 5,
- "cases": "spoken-cases.tsv"
+ "touch": [
+  {
+   "schema": "rime_ice",
+   "mode": "clean",
+   "every": 12
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "slip",
+   "every": 12
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "drop",
+   "every": 12
+  },
+  {
+   "schema": "rime_ice",
+   "mode": "extra",
+   "every": 12
+  },
+  {
+   "schema": "double_pinyin_flypy",
+   "mode": "clean",
+   "every": 12
+  }
+ ]
 }
