@@ -1122,11 +1122,18 @@ bool T9UnreadWords(const std::string& model, const std::string& left_context, co
     auto* s = SearchScorer(model);
     if (!s) return false;
     help->assign(words.size(), 0.0);
-    // What it makes of them in the sentences, which it has just read.
+    // Asked about before and nothing missing: most of them, after the first key or two.
+    const auto missing = [&](const T9CountedWord& word) {
+      const auto known = s->alone.find(word.text);
+      return known == s->alone.end() || word.counts - known->second - UnreadSlack() > 0;  // (NaN: nothing)
+    };
+    if (std::none_of(words.begin(), words.end(), missing)) return true;
+    // What it makes of the others in the sentences, which it has just read.
     const auto context = s->Tokens(ExtractTrailingHanContext(left_context));
     std::vector<char> wanted(texts.size(), 0);
     for (const auto& word : words)
-      for (const auto& at : word.at) wanted[at.first] = 1;
+      if (missing(word))
+        for (const auto& at : word.at) wanted[at.first] = 1;
     std::vector<std::vector<int32_t>> tokens(texts.size());
     for (size_t i = 0; i < texts.size(); ++i) {
       if (!wanted[i]) continue;
@@ -1138,6 +1145,7 @@ bool T9UnreadWords(const std::string& model, const std::string& left_context, co
     if (waits() || each.size() != texts.size()) return false;
     std::vector<std::pair<double, size_t>> dear;  // how much too little in the best of them
     for (size_t i = 0; i < words.size(); ++i) {
+      if (!missing(words[i])) continue;
       const auto characters = static_cast<size_t>(cyime::SafeDistance(words[i].text.begin(), words[i].text.end()));
       double best = -std::numeric_limits<double>::infinity();
       for (const auto& at : words[i].at) {
