@@ -38,6 +38,11 @@ class PersonNames {
   // Of the names typed, the share of one the user has picked before. (0.03 to 0.3 hardly differ: a stranger's name of
   // the same keys has a thousandth or less.)
   static constexpr double kKnown = 0.1;
+  // The table gives a form of address its share of the full names; people are called 张姐 and 李总 far more often than
+  // by their full name: this many times (called_names.h has the sentence model's half of it).
+  static constexpr double kAddress = 10.0;
+  // Of all the words typed, the share that are 小 or 老 with a surname behind them (小李, 老王).
+  static constexpr double kPrefixed = 0.0005;
   // However rare the character is otherwise, a given name follows it no more often than this.
   static constexpr double kMost = 0.5;
 
@@ -47,9 +52,11 @@ class PersonNames {
   template <class Id, class Frequency>
   bool Load(const std::string& path, const Id& id, const Frequency& frequency) {
     std::ifstream file(path);
-    double rate = kRate, total = 0;
+    double rate = kRate, total = 0, address = kAddress, prefixed = kPrefixed;
 #if defined(CYIME_T9_WORK_COUNTERS)
     if (const char* v = std::getenv("CYIME_NAME_RATE")) rate = std::atof(v);
+    if (const char* v = std::getenv("CYIME_ADDRESS")) address = std::atof(v);
+    if (const char* v = std::getenv("CYIME_PREFIXED")) prefixed = std::atof(v);
 #endif
     if (!(rate > 0)) return false;
     std::string line;
@@ -61,6 +68,7 @@ class PersonNames {
       const double weight = std::atof(line.c_str() + tab + 1);
       if (text.empty() || !(weight > 0)) continue;
       if (line[0] == 'S') {
+        shares_[text] = weight;
         const int32_t word = id(text);
         if (word >= 0) surnames_[text] = word;
         if (word >= 0) after_[word] = std::log(std::min(kMost, rate * weight / 100 / std::exp(frequency(word))));
@@ -69,7 +77,10 @@ class PersonNames {
         if (line[0] == 'T') address_.insert(text);
       }
     }
-    for (auto& name : given_) name.second = std::log(name.second / total);
+    for (auto& name : given_) name.second = std::log(name.second * (address_.count(name.first) ? address : 1) / total);
+    for (const char* prefix : {"小", "老"})
+      if (const int32_t word = id(prefix); word >= 0 && prefixed > 0)
+        prefixes_[word] = std::log(std::min(kMost, prefixed / std::exp(frequency(word))));
     return !after_.empty() && !given_.empty();
   }
 
@@ -81,13 +92,37 @@ class PersonNames {
   // Whether one of these states (`prev1`: the last word) ends in a surname: most do not, and need no look at the names.
   template <class States>
   bool FollowsAny(const States& states) const {
-    return std::any_of(states.begin(), states.end(), [&](const auto& state) { return after_.count(state.prev1) > 0; });
+    return std::any_of(states.begin(), states.end(), [&](const auto& state) {
+      return after_.count(state.prev1) > 0 || prefixes_.count(state.prev1) > 0;
+    });
   }
   // ln P(this given name | a given name stands here); -inf for a text that is none of the table.
   double Given(const std::string& text) const {
     const auto found = given_.find(text);
     return found == given_.end() ? Never() : found->second;
   }
+  // What a text can be of somebody's name: ln P(it | a given name or a form of address stands here), ln P(it | a surname does).
+  struct Said {
+    double given = Never(), surname = Never();
+    bool Any() const { return std::isfinite(given) || std::isfinite(surname); }
+  };
+  Said Of(const std::string& text) const {
+    const double share = Share(text);
+    return {Given(text), share > 0 ? std::log(share / 100) : Never()};
+  }
+  // ln P(the text as a part of a name | this word before it): 姐 after 张, 张 after 小.
+  double Next(int32_t before, const Said& said) const {
+    if (std::isfinite(said.surname))
+      if (const auto found = prefixes_.find(before); before >= 0 && found != prefixes_.end()) return found->second + said.surname;
+    return std::isfinite(said.given) ? After(before) + said.given : Never();
+  }
+  // A surname's share of the population in percent; 0 for a text that is none.
+  double Share(const std::string& surname) const {
+    const auto found = shares_.find(surname);
+    return found == shares_.end() ? 0 : found->second;
+  }
+  // Whether people are called by it after their surname (总, 老师).
+  bool IsAddress(const std::string& text) const { return address_.count(text) > 0; }
   // The surname's word when the text is a surname and a given name (or 老师, 总) of the table; -1 for any other.
   int32_t SurnameOf(const std::string& text) const {
     const size_t bytes = SurnameBytes(text);
@@ -136,7 +171,8 @@ class PersonNames {
   }
 
   std::unordered_map<std::string, int32_t> surnames_;
-  std::unordered_map<int32_t, double> after_;
+  std::unordered_map<std::string, double> shares_;
+  std::unordered_map<int32_t, double> after_, prefixes_;
   std::unordered_map<std::string, double> given_;
   std::unordered_set<std::string> address_;
 

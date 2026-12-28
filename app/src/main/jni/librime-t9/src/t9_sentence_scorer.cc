@@ -1,5 +1,6 @@
 #ifndef T9_ALGO_ONLY_BUILD
 #include "t9_sentence_scorer.h"
+#include "called_names.h"
 #include "clause_opener.h"
 #include "learned_context.h"
 #include "number_before.h"
@@ -137,6 +138,10 @@ size_t AfterChars() { return kAfterChars; }
 double AfterShare() { return kAfterShare; }
 double AfterGap() { return kAfterGap; }
 #endif
+
+// How many sentences are read again with the commonest surname (called_names.h), those of the likeliest first.
+constexpr size_t kCalledMost = 6;
+size_t CalledMost() { return kCalledMost; }
 
 std::mutex text_after_mutex;
 std::string text_after;    // the Han characters read
@@ -338,9 +343,46 @@ struct SentenceScorer {
   // beginnings of a search (T9ScoreBeginnings): there are many, and they are only for finding the sentences. `hurry`:
   // somebody waits, the first reading has to do (for all of these texts alike).
   // Read on (below) and, where a sentence opens with a call or an answer whose comma was left out, also as two (clause_opener.h).
+  // Somebody called by the surname is also read with the commonest one (called_names.h).
   std::vector<double> ScoreSentences(const std::string& left_context, const std::vector<std::string>& texts,
                                      int min_characters, const std::function<bool()>& hurry,
                                      const std::function<bool()>& stop, const std::string& after) {
+    auto scores = ReadOpened(left_context, texts, min_characters, hurry, stop, after);
+    if (min_characters <= 1 || scores.size() != texts.size() || !std::isfinite(cyime::CalledGain())) return scores;
+    const auto names = cyime::PersonNames::Shared();
+    const double common = names ? names->Share(cyime::kCommonSurname) : 0;
+    if (!(common > 0)) return scores;
+    struct Called { size_t text, as; double less; };
+    std::vector<Called> called;
+    std::vector<std::string> as;  // the sentences with the commonest surname, each once
+    std::vector<size_t> order;
+    for (size_t i = 0; i < texts.size(); ++i)
+      if (std::isfinite(scores[i])) order.push_back(i);
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return scores[a] > scores[b]; });
+    for (const size_t i : order) {
+      for (const auto& name : cyime::CalledNames(texts[i], *names)) {
+        std::string other = texts[i];
+        other.replace(name.at, name.bytes, cyime::kCommonSurname);
+        size_t at = std::find(as.begin(), as.end(), other) - as.begin();
+        if (at == as.size()) {
+          if (as.size() >= CalledMost()) continue;
+          as.push_back(std::move(other));
+        }
+        called.push_back({i, at, std::log(name.share / common)});
+      }
+    }
+    if (called.empty() || hurry()) return scores;
+    const auto read = ReadOn(left_context, as, min_characters, hurry, stop, after);
+    if (read.size() != as.size() || std::any_of(read.begin(), read.end(), [](double v) { return !std::isfinite(v); })) return scores;
+    const auto stands = scores;
+    for (const auto& one : called)
+      scores[one.text] = std::max(scores[one.text], cyime::ReadBothWays(stands[one.text], read[one.as] + one.less + cyime::CalledGain()));
+    return scores;
+  }
+
+  std::vector<double> ReadOpened(const std::string& left_context, const std::vector<std::string>& texts,
+                                 int min_characters, const std::function<bool()>& hurry,
+                                 const std::function<bool()>& stop, const std::string& after) {
     auto scores = ReadOn(left_context, texts, min_characters, hurry, stop, after);
     if (min_characters <= 1 || !std::isfinite(cyime::OpenerGain()) || !cyime::ClauseBegins(left_context) || !after.empty() || hurry())
       return scores;

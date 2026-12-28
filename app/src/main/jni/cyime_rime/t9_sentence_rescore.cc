@@ -783,16 +783,16 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
               ? std::find_if(wholes.begin(), wholes.end(), [&](const Whole& w) { return w.start == start && w.end == end; })
               : wholes.end();
           const bool unread = id == ::T9NgramModel::kUnseen && end - start > 1 && whole == wholes.end();
-          // A given name or a form of address after a surname (person_names.h), whether or not the model has it as a word.
-          const double given = names && end - start <= 2 && names->FollowsAny(states[start])
-              ? names->Given(text.substr(at[start], at[end] - at[start])) : cyime::PersonNames::Never();
-          if (unread && !std::isfinite(given)) continue;
+          // A given name or a form of address after a surname, a surname after 小 (person_names.h), whether or not the model
+          // has it as a word.
+          const auto said = names && end - start <= 2 && names->FollowsAny(states[start])
+              ? names->Of(text.substr(at[start], at[end] - at[start])) : cyime::PersonNames::Said{};
+          if (unread && !said.Any()) continue;
           for (const State& from : states[start]) {
             const auto next_word = [&](int32_t word) {
               return from.started ? ngram->LogProb3(from.prev2, from.prev1, word) : ngram->Start(word, ngram_sentence_start);
             };
-            double as_name = std::isfinite(given) && from.started ? names->After(from.prev1) + given
-                                                                  : cyime::PersonNames::Never();
+            double as_name = said.Any() && from.started ? names->Next(from.prev1, said) : cyime::PersonNames::Never();
             if (whole != wholes.end() && whole->known_by != ::T9NgramModel::kUnseen)
               as_name = next_word(whole->known_by) + names->After(whole->known_by) + std::log(cyime::PersonNames::kKnown);
             if (unread && !std::isfinite(as_name)) continue;
