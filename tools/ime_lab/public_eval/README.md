@@ -14,6 +14,8 @@
 
 - `everyday-cases.tsv`（2026-12-29，`build_everyday_set.py`）：Tatoeba 的中文例句（tatoeba.org，CC BY 2.0 FR），4–20 字的分句 8.9 万句，两半照同一个哈希分。上面几套调了一百多次，这一套谁都没调过，**拿来看有没有调偏**，别拿它挑参数。`request.json` 里写 `"cases": "everyday-cases.tsv"`，`"every": 4` 约一万句
 
+- `wechat-cases.tsv`（2026-12-29，`build_wechat_set.py`）：照现在的人发微信的说法自己写的 1128 句（约人、上班、快递、看病、带娃、租房、吵架安慰、网络说法）。`"cases": "wechat-cases.tsv"`，`"half": "all"`。`tune` 半逐句看过错在哪，`final` 半只记数。34 MB 重排、开发分支 `25985c594`：九键 84.8%、14 键 88.6%、26 键 93.6%；加第二个模型 85.8 / 88.7 / 94.4%
+
 - `long-cases.tsv`（2026-12-23）：一整句话去掉句中标点连着打，15–28 字，两半共 5519 句，挨着店名、价格空缺的半截话不要。`request.json` 里写 `"cases": "long-cases.tsv"`。4–14 字的分句看不出「好句子半路被丢掉」，长句才看得出。
 
 ## 怎么跑
