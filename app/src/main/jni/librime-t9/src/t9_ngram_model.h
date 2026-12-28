@@ -6,6 +6,7 @@
 // Reads the original (version 2) and the compact (version 3) file layout.
 // Pure C++ with no Rime types, so it also links into the algorithm tests.
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -13,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "modern_words.h"
 #include "person_names.h"
 #include "t9_ngram_format.h"
 
@@ -64,6 +66,8 @@ class T9NgramModel {
   // asked. A word the dictionary lacks stays a name whatever its characters (阿楠: two common ones).
   bool LearnedName(const std::string& text, int commits, bool in_dictionary) const {
     if (commits <= 0 || Id(text) != kUnseen) return false;
+    // 千问, 盒马: no name but a word with a weight of its own (modern_words.h). Picked once it stood for 前文, 河马 anywhere.
+    if (std::isfinite(cyime::ModernWord(text))) return false;
     // 杨志刚: 志刚 is a word of the model, so by its parts alone the name would be a phrase until picked three times.
     if (const auto* names = Names(); names && names->PersonsSurname(text) >= 0) return true;
     std::vector<int32_t> parts;
