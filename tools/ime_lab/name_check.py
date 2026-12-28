@@ -5,6 +5,7 @@
   挑过全名    写进句子里是首选；只打名也往前靠，但打多少次全名都不压过同音的常用词（见过 / 建国）
   挑过称呼    向老师、和老师 挑一次以后，「像老师一样」「何老师今天没来」照旧
   称呼写进句子  李哥帮个忙、肖总说可以 新装就是首选；挑过一次的同事（许老师）写进句子排在同音的生人前面，删掉这次学习就不再算；
+              挑过一次全名的人（刘磊、陈轶牧）也一样；
               和老板谈涨薪、这个章节很难 照旧（called_names.h，2026-12-28）
   无痕、退回  无痕时挑名字什么也不记；「删掉刚打的词不学习」连名一起退回
 
@@ -34,7 +35,10 @@ LINES = [("wogenzhangxinyishuoguole", "我跟张心怡说过了"), ("bawenjianfa
 CALLED = [("ligebanggemang", "李哥帮个忙", "26键 九键"), ("xiaozongshuokeyi", "肖总说可以", "26键"),
           ("helaobantanzhangxin", "和老板谈涨薪", "26键 14键"), ("zhegezhangjiehennan", "这个章节很难", "26键 14键 九键"), ("zhaogeshijianliaoliao", "找个时间聊聊", "26键 14键 九键"),
           ("womenquguojie", "我们去过节", "26键"), ("xiaoluhenkeai", "小鹿很可爱", "26键")]
-KNOWN = [("xulaoshi", "许老师", "xiexiexulaoshi", "谢谢许老师", "26键"), ("xiaoqiu", "小邱", "rangxiaoqiulaijieni", "让小邱来接你", "26键"), ("fanjie", "樊姐", "xiexiefanjie", "谢谢樊姐", "26键 14键 九键")]
+KNOWN = [("xulaoshi", "许老师", "xiexiexulaoshi", "谢谢许老师", "26键"), ("xiaoqiu", "小邱", "rangxiaoqiulaijieni", "让小邱来接你", "26键"), ("fanjie", "樊姐", "xiexiefanjie", "谢谢樊姐", "26键 14键 九键"),
+         # 挑过一次的全名写进句子（2026-12-28）；轶牧 不在名的单子里（九键上 轶 排在两百个以后，探针挑不到）
+         ("liulei", "刘磊", "liuleijintianmeilai", "刘磊今天没来", "26键 九键"), ("taoxia", "陶霞", "gentaoxiashuoyisheng", "跟陶霞说一声", "26键 14键 九键"),
+         ("chenyimu", "陈轶牧", "wenjianfageichenyimule", "文件发给陈轶牧了", "26键 14键")]
 ADDRESS = [("xianglaoshi", "向老师"), ("helaoshi", "和老师"), ("chenglaoshi", "成老师")]
 ORDINARY = [("tashuohuaxiangmamayiyangwenrou", "他说话像妈妈一样温柔", (1, 1, 1)), ("helaoshijintianmeilai", "何老师今天没来", (1, 1, 1))]
 

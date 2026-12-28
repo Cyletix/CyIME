@@ -44,6 +44,9 @@ class PersonNames {
   static constexpr double kAddress = 3.0;
   // Of all the words typed, the share that are 小 or 老 with a surname behind them (小李, 老王).
   static constexpr double kPrefixed = 0.0005;
+  // ln: a word of the model is still a person when it is said at most this much more often than its surname and given name
+  // make it (刘磊, 张伟, 刘涛 1.5; 黄金 8.5, 高兴 9, 卫生 11 are not, whoever has them for a name).
+  static constexpr double kWordNoPerson = 3.0;
   // However rare the character is otherwise, a given name follows it no more often than this.
   static constexpr double kMost = 0.5;
 
@@ -70,6 +73,7 @@ class PersonNames {
       if (text.empty() || !(weight > 0)) continue;
       if (line[0] == 'S') {
         shares_[text] = weight;
+        named_[text] = std::log(rate * weight / 100);
         const int32_t word = id(text);
         if (word >= 0) surnames_[text] = word;
         if (word >= 0) after_[word] = std::log(std::min(kMost, rate * weight / 100 / std::exp(frequency(word))));
@@ -152,6 +156,33 @@ class PersonNames {
     const int32_t surname = SurnameOf(text);
     return After(surname) >= std::log(kSurnameAtLeast) ? surname : -1;
   }
+  // PersonsSurname() of somebody the user has picked, where the text is no everyday word besides: 刘磊, 高子安, not 高兴, 夏天,
+  // which everybody has picked. `ln_word`: the model's ln P of the word whatever stands before it, Never() when it has none.
+  int32_t KnownPerson(const std::string& text, double ln_word) const {
+    const int32_t surname = PersonsSurname(text);
+    if (surname < 0 || !std::isfinite(ln_word)) return surname;
+    const size_t bytes = SurnameBytes(text);
+    return ln_word <= named_.at(text.substr(0, bytes)) + Given(text.substr(bytes)) + kWordNoPerson ? surname : -1;
+  }
+  // Whether a given name of the table is a word people say far more often than they name anybody so: 中国, 未来, 成功; not 志强,
+  // 建国, 海洋. `ln_word`: the model's ln P of it.
+  bool EverydayGiven(const std::string& given, double ln_word) const {
+    constexpr double kFarMore = 5.0;
+    return ln_word > std::log(kRate) + Given(given) + kFarMore;
+  }
+  // Whether the character is hardly anything but a surname (陈, 李, 刘; not 于, 向, 方, 高).
+  bool HardlyElse(int32_t surname) const {
+    constexpr double kHardlyElse = 0.4;
+    return After(surname) >= std::log(kHardlyElse);
+  }
+  // The surname's word at the beginning of a text of a surname and two characters more, whether or not the table has the two as a
+  // given name (陈轶牧, 欧阳思珩); -1 for any other text. The caller has to know that the text is no phrase (陈年酒).
+  int32_t SurnameBeforeTwo(const std::string& text) const {
+    constexpr size_t kTwo = 6, kHan = 3;
+    if ((text.size() != kHan + kTwo && text.size() != 2 * kHan + kTwo) || IsAddress(text.substr(text.size() - kTwo))) return -1;
+    const auto found = surnames_.find(text.substr(0, text.size() - kTwo));
+    return found != surnames_.end() && After(found->second) >= std::log(kSurnameAtLeast) ? found->second : -1;
+  }
   // The table read last, for the learning of a commit, which has no model at hand. Every schema names the same one.
   static std::shared_ptr<const PersonNames> Shared() {
     std::lock_guard<std::mutex> hold(SharedLock());
@@ -177,7 +208,7 @@ class PersonNames {
   }
 
   std::unordered_map<std::string, int32_t> surnames_;
-  std::unordered_map<std::string, double> shares_;
+  std::unordered_map<std::string, double> shares_, named_;  // named_: ln P(the surname with a given name behind it)
   std::unordered_map<int32_t, double> after_, prefixes_;
   std::unordered_map<std::string, double> given_;
   std::unordered_set<std::string> address_;

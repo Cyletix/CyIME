@@ -70,3 +70,50 @@ TEST(CalledNames, PeopleTheUserKnows) {
   EXPECT_FALSE(cyime::KnownCalled::Has("许老师"));
   cyime::PersonNames::Share(nullptr);
 }
+
+TEST(CalledNames, PeopleKnownByTheirFullName) {
+  const auto table = std::filesystem::temp_directory_path() / "called_names_people.txt";
+  std::ofstream(table, std::ios::binary) << "S\t刘\t5.1\nS\t高\t1\nS\t和\t0.03\nS\t欧阳\t0.07\nT\t老师\t2400\nG\t欣怡\t8\nG\t磊\t80\nG\t兴\t6\nG\t平\t30\n";
+  auto names = std::make_shared<cyime::PersonNames>();
+  ASSERT_TRUE(names->Load(table.string(), [](const std::string& text) { return text == "刘" ? 1 : text == "高" ? 2 : text == "和" ? 3 : text == "欧阳" ? 4 : -1; },
+                          [](int32_t word) { return word == 3 ? -4.0 : -11.0; }));
+  std::filesystem::remove(table);
+  // Said about as often as the surname and the given name make it, or a word the model lacks: a person. Said far more often: a word.
+  const double unknown = cyime::PersonNames::Never();
+  EXPECT_EQ(1, names->KnownPerson("刘磊", unknown));
+  EXPECT_EQ(1, names->KnownPerson("刘磊", -14.0));
+  EXPECT_EQ(4, names->KnownPerson("欧阳欣怡", unknown));
+  EXPECT_EQ(-1, names->KnownPerson("高兴", -9.0));
+  for (const char* none : {"刘老师", "刘", "磊", "", "和平", "欣怡"}) EXPECT_EQ(-1, names->KnownPerson(none, unknown)) << none;
+  EXPECT_FALSE(names->EverydayGiven("欣怡", -14.0));
+  EXPECT_TRUE(names->EverydayGiven("欣怡", -6.0)) << "said far more often than it names anybody";
+  // A given name the table lacks: whether 刘轶牧 is a phrase is for the word model to say (T9NgramModel::KnownPerson).
+  EXPECT_EQ(1, names->SurnameBeforeTwo("刘轶牧"));
+  EXPECT_EQ(4, names->SurnameBeforeTwo("欧阳轶牧"));
+  for (const char* none : {"", "刘磊", "和轶牧", "轶牧刘", "刘轶牧好"}) EXPECT_EQ(-1, names->SurnameBeforeTwo(none)) << none;
+
+  cyime::PersonNames::Share(names);
+  cyime::KnownCalled::Forget();
+  const auto found = [&](const std::string& text) {
+    std::string out;
+    for (const auto& one : cyime::KnownCalled::PeopleIn(text, *names)) out += text.substr(one.at, one.bytes) + "@" + std::to_string(one.at / 3) + " ";
+    return out;
+  };
+  EXPECT_EQ("", found("这个是刘磊的")) << "nobody picked yet";
+  cyime::KnownCalled::Note("刘磊", true);
+  cyime::KnownCalled::Note("刘老师");
+  cyime::KnownCalled::Note("欧阳欣怡", true);
+  cyime::KnownCalled::Note("高兴", false);
+  cyime::KnownCalled::Note("刘轶牧", true);
+  const unsigned before = cyime::KnownCalled::Revision();
+  cyime::KnownCalled::Note("刘磊", true);
+  EXPECT_EQ(before, cyime::KnownCalled::Revision()) << "known already";
+  EXPECT_EQ("刘磊@3 ", found("这个是刘磊的"));
+  EXPECT_EQ("刘磊@0 欧阳欣怡@3 ", found("刘磊和欧阳欣怡到了"));
+  for (const char* none : {"", "刘", "刘老师好", "今天很高兴", "流泪", "\xE5\x88", "abc"}) EXPECT_EQ("", found(none)) << none;
+  EXPECT_EQ("刘轶牧@1 ", found("跟刘轶牧说"));
+  EXPECT_EQ("刘磊@1 ", found("abc刘磊到了")) << "Latin letters before it";
+  cyime::KnownCalled::Forget();
+  EXPECT_EQ("", found("这个是刘磊的"));
+  cyime::PersonNames::Share(nullptr);
+}

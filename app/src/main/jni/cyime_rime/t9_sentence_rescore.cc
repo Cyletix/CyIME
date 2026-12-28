@@ -675,7 +675,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         for (const auto& sentence : *list) {
           if (!sentence) continue;
           for (const auto& word : sentence->components()) {
-            if (word.commit_count > 0) cyime::KnownCalled::Note(word.text);  // 许老师: somebody he knows (called_names.h)
+            const int32_t id = word_id(word.text);
+            if (word.commit_count > 0)  // 许老师, 刘磊: somebody he knows (called_names.h)
+              cyime::KnownCalled::Note(word.text, ngram->KnownPerson(word.text, id) != ::T9NgramModel::kUnseen);
             // Only what the user typed: a dictionary word the model lacks is weighed by a rough rule
             // (kDictionaryToModel), and shared it put rare words over sentences a new install has right
             // (我要和我姐去住宿 lost to 截污治污).
@@ -689,7 +691,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             if (chars < 2 || chars > 8) continue;
             const bool has_latin = std::any_of(word.text.begin(), word.text.end(),
                                                [](char ch) { return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'); });
-            if (!has_latin && word_id(word.text) != ::T9NgramModel::kUnseen) continue;
+            if (!has_latin && id != ::T9NgramModel::kUnseen) continue;
             auto at = shared_wholes.emplace(word.text, word.weight).first;
             at->second = std::max(at->second, word.weight);
           }
@@ -761,7 +763,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const double weight = shared.second + kDictionaryToModel;
           auto same = std::find_if(wholes.begin(), wholes.end(),
                                    [&](const Whole& w) { return w.start == char_start && w.end == char_end; });
-          const int32_t known_by = names ? names->PersonsSurname(shared.first) : ::T9NgramModel::kUnseen;
+          const int32_t known_by = ngram->KnownPerson(shared.first, ::T9NgramModel::kUnseen);
           if (same == wholes.end()) wholes.push_back({char_start, char_end, weight, known_by});
           else { same->weight = std::max(same->weight, weight); same->known_by = known_by; }
         }
