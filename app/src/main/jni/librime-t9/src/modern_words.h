@@ -9,6 +9,8 @@
 #ifndef CYIME_MODERN_WORDS_H_
 #define CYIME_MODERN_WORDS_H_
 
+#include <cstdlib>
+#include <fstream>
 #include <limits>
 #include <string>
 #include <unordered_map>
@@ -73,6 +75,14 @@ inline double ModernWord(const std::string& word) {
     add(kEverydayWords, kEverydayWord);
     add(kKnownWords, kKnownWord);
     add(kErrandWords, kKnownWord);
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons only: CYIME_WORD_FLOORS=FILE, word<TAB>ln P, on top of the lists.
+    if (const char* path = std::getenv("CYIME_WORD_FLOORS"); path && *path) {
+      std::ifstream file(path);
+      std::string word;
+      for (double value; file >> word >> value;) all.emplace(word, value);
+    }
+#endif
     return all;
   }();
   if (word.size() < 6) return -std::numeric_limits<double>::infinity();
