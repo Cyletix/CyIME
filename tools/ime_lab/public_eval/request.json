@@ -2,8 +2,9 @@
  "half": "final",
  "list": 15,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
- "every": 4,
- "shards": 5,
+ "every": 10,
+ "shards": 4,
+ "cases": "spoken-cases.tsv",
  "runs": [
   {
    "tag": "then",
@@ -18,14 +19,6 @@
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
-  },
-  {
-   "tag": "now17",
-   "ref": "2e775c139133b6c1037d6bf5c6d3a574debe7aab"
-  },
-  {
-   "tag": "old",
-   "ref": "ee3361d6deed8b72da7689f7bf3ce50e9e2051dc"
   }
  ]
 }
