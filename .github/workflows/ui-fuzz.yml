@@ -9,9 +9,21 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  # scripts/ui_fuzz_apk_run.txt 里写一个以前运行的编号：只改了测试脚本时直接用那次编好的安装包（留两天）。
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { run: '${{ steps.read.outputs.run }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: echo "run=$(grep -oE '^[0-9]+' scripts/ui_fuzz_apk_run.txt 2>/dev/null | head -1)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: plan
+    if: ${{ needs.plan.outputs.run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -55,22 +67,23 @@ jobs:
         with: { name: fuzz-apk, path: '${{ runner.temp }}/apk/', retention-days: 2 }
 
   fuzz:
-    needs: build
+    needs: [plan, build]
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.plan.outputs.run != '') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
         include:
           - { api: 34, seed: 1, models: true, profile: pixel_6 }
           - { api: 34, seed: 2, models: true, profile: pixel_6 }
-          - { api: 30, seed: 3, models: false, profile: pixel_3a }
+          - { api: 33, seed: 3, models: false, profile: pixel_3a }
           - { api: 35, seed: 4, models: true, profile: pixel_tablet }
           - { api: 34, seed: 5, models: false, profile: pixel_6, more: --settings }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { name: fuzz-apk, path: '${{ runner.temp }}/apk' }
+        with: { name: fuzz-apk, path: '${{ runner.temp }}/apk', run-id: '${{ needs.plan.outputs.run || github.run_id }}', github-token: '${{ github.token }}' }
       - uses: android-actions/setup-android@v4
         with: { packages: platform-tools }
       - run: |

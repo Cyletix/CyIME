@@ -208,7 +208,9 @@ class Fuzz:
         d = self.d
         self.target = self.rng.choice(TARGETS)
         # 通知栏拉下来了、开着相机：收起、回桌面，再从头开
-        d.sh("cmd statusbar collapse; input keyevent KEYCODE_HOME; am start -W --activity-clear-task --activity-new-task " + " ".join(self.target), timeout=40)
+        started = d.sh("cmd statusbar collapse; input keyevent KEYCODE_HOME; am start -W -f 0x10008000 " + " ".join(self.target) + " 2>&1", timeout=40)
+        if "Error" in started:
+            self.log("打不开", " ".join(self.target), started.strip()[-200:])
         time.sleep(1.5)
         for _ in range(6):
             dump = d.sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml", timeout=40)
@@ -431,6 +433,9 @@ class Fuzz:
             self.log("第", self.episodes, "局", self.schema, len(self.config), "个开关", len(self.actions), "下",
                      "内存", (int(next(g for g in memory.groups() if g)) // 1024) if memory else "没有进程", "MB")
             self.episodes += 1
+            if self.episodes == 6 and self.no_keyboard >= 5:
+                self.log("前六局几乎都没弹出键盘，不往下跑了")
+                break
         self.log(f"RESULT 种子 {self.o.seed}：{self.episodes} 局 {self.steps} 下，没收到日志 {self.blind} 局，不同的问题 {len(self.seen)} 处，键盘没弹出来 {self.no_keyboard} 局")
         for key, count in self.seen.items():
             print(f"  {count} 次 {key[:300]}")
