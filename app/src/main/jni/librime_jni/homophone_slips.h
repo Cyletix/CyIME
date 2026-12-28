@@ -34,9 +34,8 @@ inline const std::vector<Pair>& Pairs() {
       {"登陆", "登录", "lu", 1.15},  // 台风今晚登陆 stays
       {"带", "戴", "dai", 0},        // 没带眼镜 is as good as 没戴眼镜: no help, only asked
       {"帐", "账", "zhang", 1.0},
-      // 你吗来北京吃饭, 我吧又不是潘石屹 in the middle of a sentence: 你妈, 我爸, if it is one sentence (Slip::one).
+      // 你吗身体怎么样: 你妈, if it is one sentence (Slip::one). 我吧, 他吧 are how people begin (我吧反正没事), so not 爸.
       {"吗", "妈", "ma", 1.0},
-      {"吧", "爸", "ba", 0},
       {"是", "事", "shi", 0},  // 那是就算了吧, 你为什么不跟我说这是: where and how much, see MatterPull
   };
   return pairs;
@@ -168,7 +167,7 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
                      !EndsWithOneOf(text, at, {"雨下", "雪下"});
   // 头晕得厉害想吐, 疼得厉害, 头发掉得厉害, 网卡得厉害. (真正的厉害, 台风的厉害, 他说的厉害: none of these.)
   if (OneOf(text, next, {"厉害"}) && EndsWithOneOf(text, at, {"疼", "痛", "晕", "烧", "咳", "抖", "吵", "肿", "痒", "病", "跳", "闹", "累", "困", "渴", "饿", "堵",
-                                                                       "掉", "涨", "跌", "降", "卡", "漏", "胖", "瘦", "酸", "裂", "干", "麻", "胀", "冷", "热",
+                                                                       "掉", "涨", "跌", "卡", "漏", "胖", "瘦", "酸", "裂", "冷",
                                                                        "亏", "输", "褪", "颠", "喘", "晃"})) {
     *pull = 1.5;
     return true;
@@ -222,7 +221,7 @@ inline bool EndsInBelt(const std::string& text, std::size_t at) {
 // 这事, 那事, 我的事 written 这是, 那是, 我的是: the sentence models have read far more 这是 and rather leave a sentence that does not
 // go together. Asked about everywhere, 是 and 事 were as often spoilt as righted; behind 这 and 那 the two lie well apart. The
 // pulls were chosen on 370 sentences people said and 900 made up, half of them to break it: 你这是没完没了啊, 吵架了这是, 我就说这是吧
-// stay. (妈 for 吗 and 嘛 was tried as well: it made 都怪你妈讨厌 of 都怪你嘛讨厌. Do not.)
+// stay. (妈 for 嘛: 都怪你嘛讨厌 became 都怪你妈讨厌. Not to be asked; for 吗 only by IsOne.)
 inline bool MatterPull(const std::string& text, std::size_t at, double* pull) {
   const std::size_t next = at + 3;
   if (next == text.size() && EndsWithOneOf(text, at, {"的"})) {
@@ -279,9 +278,10 @@ inline bool TakesClothes(const std::string& text, std::size_t at) {
   return false;
 }
 
-// 你吗, 我吧 with more of the sentence behind them.
-inline bool WhoseParent(const std::string& text, std::size_t at) {
-  return at + 6 < text.size() && EndsWithOneOf(text, at, {"我", "你", "他", "她", "您", "咱", "给", "跟", "和"});
+// 你吗, 我吗 with more of the sentence behind them. Not 他吗, 她吗: 他妈 is a curse wherever it is wrong (不要他吗孩子怎么办). Nor before who
+// begins the next clause: 忘了我吗我们一起吃过饭.
+inline bool WhoseMother(const std::string& text, std::size_t at) {
+  return at + 6 < text.size() && EndsWithOneOf(text, at, {"我", "你", "您", "咱"}) && !OneOf(text, at + 3, {"我", "你", "您", "咱"});
 }
 
 // Every place of `text` where the other one of a pair may be meant.
@@ -294,8 +294,8 @@ inline std::vector<Slip> Find(const std::string& text) {
       double pull = pair.pull;
       bool after_long = false;
       if (from == "带" && (EndsInBelt(text, at) || TakesClothes(text, at))) continue;
-      if (from == "吗" || from == "吧") {
-        if (WhoseParent(text, at)) found.push_back({at, &pair, pull, false, true});
+      if (from == "吗") {
+        if (WhoseMother(text, at)) found.push_back({at, &pair, pull, false, true});
         continue;
       }
       if (from == "是" && !MatterPull(text, at, &pull)) continue;
@@ -314,9 +314,9 @@ inline std::string Written(std::string text, const Slip& slip) {
 inline double Ahead(const Slip& slip, double words, double characters) { return characters + kWords * words + slip.pull; }
 
 // 是你吗亲生的 is one sentence, 是你妈亲生的; 找我吗什么事, 谢谢你吗真的 are two without the comma between them, and 妈 there is an insult. How well the
-// one reads (`whole`, ln P of the sentence model) against 找我吗 and 什么事 each by itself tells them apart where 找我吗什么事 as a whole does not. Film
-// dialogue, tune half: of 500 pairs of clauses put together 2 would be changed, with 爸 none of 500. `begins`: the sentence starts with 你吗, 我吗,
-// and hardly anybody says just that and goes on: 你吗来北京吃饭, 我吗又怎么了.
-inline bool IsOne(double whole, double head, double tail, bool begins) { return whole - head - tail > (begins ? -3.0 : 2.0); }
+// one reads (`whole`, ln P of the sentence model) against 找我吗 and 什么事 each by itself tells them apart where 找我吗什么事 as a whole does not. The
+// three are read alone, with nothing before or behind the cursor: what stands behind it would count once for the one and twice for the two.
+// `begins`: with 你吗, 我吗 the sentence starts, and few people say just that and go on (你吗生日快到了).
+inline bool IsOne(double whole, double head, double tail, bool begins) { return whole - head - tail > (begins ? 1.25 : 2.0); }
 
 }  // namespace cyime::homophone
