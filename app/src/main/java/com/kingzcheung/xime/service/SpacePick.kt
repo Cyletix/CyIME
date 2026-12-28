@@ -45,7 +45,7 @@ internal fun CandidateState.wholeSentenceAt(index: Int): String? = candidates.ge
  */
 private fun readsToTheEnd(reading: String, segments: List<String>): Boolean {
     val read = reading.split(' ', '\'').filter { it.isNotEmpty() }
-    return segments.size >= 4 && read.size == segments.size && read.last() == segments.last() &&
+    return segments.size >= 4 && read.size == segments.size && read.last() == segments.last() && // p0-ok: 先判了至少四段
         read.indices.count { read[it] != segments[it] } * 4 <= segments.size
 }
 
@@ -84,7 +84,7 @@ internal class ShownFrame {
     @Synchronized fun onShown(revision: Long, now: Long, state: CandidateState? = null) {
         if (revision == this.revision) return
         val before = this.state
-        while (past.isNotEmpty() && past.first().goneAt <= now - 2 * SEEN_MS) past.removeFirst()
+        while (past.isNotEmpty() && past.first().goneAt <= now - 2 * SEEN_MS) past.removeFirst() // p0-ok: 不空才取
         if (before == null || state == null || !before.sameKeysAs(state)) past.clear()
         else past.addLast(Past(before, at, now))
         if (before == null || state == null || !before.sameKeysAs(state)) replaced = null

@@ -358,7 +358,7 @@ class T9InputController(
      * 字母键盘 12-22 起就只算真等的（[com.kingzcheung.xime.service.OmissionPause.onRefined]）。
      */
     private fun waitedWhileRefining(elapsedMs: Long): Long =
-        if (listWaiting()) elapsedMs else (commands.queuedBehindForMillis ?: 0L).coerceIn(0L, elapsedMs)
+        if (listWaiting()) elapsedMs else (commands.queuedBehindForMillis ?: 0L).coerceIn(0L, elapsedMs) // p0-ok: uptimeMillis 只增不减，差不会是负的
 
     /** 停一下后引擎可以再看一遍的输入：六键以上查漏键、按错，再短的只按前面的字重挑首选（引擎自己分）。 */
     private fun rawDigitsForSpelling(input: String, panel: LeftPanelInfo) =
