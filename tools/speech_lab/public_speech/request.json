@@ -1,1 +1,1 @@
-{"groups": ["wild", "ascend"], "models": ["xasr", "xstream", "sense", "para", "frames"]}
+{"groups": ["wild", "ascend", "fleurs", "aishell", "cv"], "more": 3, "parts": 12, "models": ["frames", "sense", "xasr", "xstream", "para", "zip", "qwen3"]}

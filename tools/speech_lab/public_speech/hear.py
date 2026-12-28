@@ -41,6 +41,14 @@ def load(model):
         p = "paraformer-zh-en-int8-8e40c43232a1-"
         return so.OnlineRecognizer.from_paraformer(encoder=get(OURS + p + "encoder.int8.onnx", "pe.onnx"), decoder=get(OURS + p + "decoder.int8.onnx", "pd.onnx"),
             tokens=get(OURS + p + "tokens.txt", "p.txt"), num_threads=1, enable_endpoint_detection=False), True
+    if model == "zip":
+        d = archive("sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30")
+        return so.OnlineRecognizer.from_transducer(encoder=d + "encoder.int8.onnx", decoder=d + "decoder.onnx", joiner=d + "joiner.int8.onnx",
+            tokens=d + "tokens.txt", num_threads=1, enable_endpoint_detection=False), True
+    if model == "qwen3":
+        d = archive("sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25")
+        return so.OfflineRecognizer.from_qwen3_asr(conv_frontend=d + "conv_frontend.onnx", encoder=d + "encoder.int8.onnx",
+            decoder=d + "decoder.int8.onnx", tokenizer=d + "tokenizer", num_threads=1, max_new_tokens=512, max_total_len=768), False
     raise SystemExit("不认识 " + model)
 
 
@@ -68,8 +76,8 @@ def listen(model, folder, rows):
     return said
 
 
-def main(model, folder, out):
-    rows = list(csv.reader(open(Path(folder) / "clips.tsv", encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE))
+def main(model, folder, out, part=0, parts=1):
+    rows = list(csv.reader(open(Path(folder) / "clips.tsv", encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE))[int(part)::int(parts)]
     load(model)  # 先下好模型，四个进程再各开一份
     began = time.time()
     with multiprocessing.get_context("spawn").Pool(4) as pool:
@@ -81,4 +89,4 @@ def main(model, folder, out):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:6])

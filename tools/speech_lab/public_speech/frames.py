@@ -13,7 +13,7 @@ from hear import OURS, get
 KEEP = 12
 
 
-def main(folder, out):
+def main(folder, out, part=0, parts=1):
     p = "sensevoice-multilingual-int8-2365baeacb50-"
     options = ort.SessionOptions(); options.intra_op_num_threads = 4
     s = ort.InferenceSession(get(OURS + p + "model.int8.onnx", "sv.onnx"), options)
@@ -24,7 +24,7 @@ def main(folder, out):
     o = knf.FbankOptions(); o.frame_opts.dither = 0; o.frame_opts.window_type = "hamming"; o.frame_opts.samp_freq = 16000
     o.mel_opts.num_bins = 80; o.frame_opts.snip_edges = True
     with open(Path(folder) / "clips.tsv", encoding="utf-8") as f, open(out, "wb") as g:
-        for _, file, _, _ in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
+        for _, file, _, _ in list(csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE))[int(part)::int(parts)]:
             x, _ = sf.read(Path(folder) / file, dtype="float32")
             b = knf.OnlineFbank(o); b.accept_waveform(16000, (x * 32768).tolist()); b.input_finished()
             fb = np.stack([b.get_frame(i) for i in range(b.num_frames_ready)])
@@ -43,4 +43,4 @@ def main(folder, out):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:5])

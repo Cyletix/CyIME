@@ -40,7 +40,8 @@ def sound(data):
     return x
 
 
-def main(out, groups):
+def main(out, groups, more):
+    """more：每样多取几倍（真实录音每类 130 句 × more）。"""
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     table = open(out / "clips.tsv", "w", encoding="utf-8")
 
@@ -80,17 +81,18 @@ def main(out, groups):
         for part in range(27):
             f = fetch(f"TaurenMountain/Speechio-Formal/resolve/main/data/test-ZH{part:05d}.parquet", "a.parquet")
             t = pq.ParquetFile(f)
-            share = max(1, 130 * 1000 // t.metadata.num_rows)
+            share = max(1, 130 * 1000 * more // t.metadata.num_rows)
             for batch in t.iter_batches(200, columns=["idx", "audio", "original_text"]):
                 for r in batch.to_pylist():
                     if pick(f"{part}-{r['idx']}", share):
                         keep("wild", f"{part}-{r['idx']}", r["original_text"], r["audio"]["bytes"], f"{part:02d}")
     if "ascend" in groups:
-        for r in pq.read_table(fetch("CAiRE/ASCEND/resolve/main/main/test-00000-of-00001.parquet", "a.parquet")).to_pylist():
-            if r["language"] == "zh":
-                keep("ascend", r["id"], r["transcription"], r["audio"]["bytes"])
+        for file in ["test-00000-of-00001"] + (["validation-00000-of-00001", "train-00000-of-00003"] if more > 1 else []):
+            for r in pq.read_table(fetch(f"CAiRE/ASCEND/resolve/main/main/{file}.parquet", "a.parquet")).to_pylist():
+                if r["language"] == "zh":
+                    keep("ascend", r["id"], r["transcription"], r["audio"]["bytes"])
     table.close()
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2].split(","))
+    main(sys.argv[1], sys.argv[2].split(","), int(sys.argv[3]))
