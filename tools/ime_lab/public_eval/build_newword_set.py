@@ -14,7 +14,7 @@ from pathlib import Path
 
 from pypinyin import Style, lazy_pinyin, load_phrases_dict
 
-load_phrases_dict({"教资": [["jiào"], ["zī"]], "嗑糖": [["kè"], ["táng"]], "早点睡": [["zǎo"], ["diǎn"], ["shuì"]], "还没": [["hái"], ["méi"]], "空调房": [["kōng"], ["tiáo"], ["fáng"]],
+load_phrases_dict({"降重": [["jiàng"], ["chóng"]], "排长队": [["pái"], ["cháng"], ["duì"]], "教资": [["jiào"], ["zī"]], "嗑糖": [["kè"], ["táng"]], "早点睡": [["zǎo"], ["diǎn"], ["shuì"]], "还没": [["hái"], ["méi"]], "空调房": [["kōng"], ["tiáo"], ["fáng"]],
                    "薄肌": [["báo"], ["jī"]], "都没": [["dōu"], ["méi"]], "都是": [["dōu"], ["shì"]], "都会唱": [["dōu"], ["huì"], ["chàng"]], "还得多": [["huán"], ["de"], ["duō"]]})
 
 SENTENCES = """

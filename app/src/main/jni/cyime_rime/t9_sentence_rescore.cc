@@ -818,7 +818,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           if (states[start].empty()) continue;
           if (start < closest && std::none_of(wholes.begin(), wholes.end(), [&](const Whole& w) {
                 return w.reach && w.start == start && w.end == end; })) continue;
-          const auto [id, modern] = word_read(text.substr(at[start], at[end] - at[start]));
+          const Read read = word_read(text.substr(at[start], at[end] - at[start]));
+          const int32_t id = read.id;
+          const double modern = read.modern;
           const auto whole = id == ::T9NgramModel::kUnseen
               ? std::find_if(wholes.begin(), wholes.end(), [&](const Whole& w) { return w.start == start && w.end == end; })
               : wholes.end();
@@ -934,10 +936,11 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       if (learned_share > 0 && learned_prior > 0)
         for (const auto& word : sentence.components()) {
           if (!(word.evidence_bonus > 0)) continue;
-          const auto [id, modern] = word_read(word.text);
+          const Read read = word_read(word.text);
+          const int32_t id = read.id;
           if (id == ::T9NgramModel::kUnseen) continue;
           bonus += cyime::LearnedTextBonus(word.evidence_bonus, word.evidence / learned_prior,
-                                           std::max(modern, ngram->LogProb(::T9NgramModel::kUnseen, id)));
+                                           std::max(read.modern, ngram->LogProb(::T9NgramModel::kUnseen, id)));
         }
       return bonus;
     };
@@ -957,7 +960,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         if (const auto where = learned_context->At(before))
           bonus += cyime::LearnedContext::Bonus(
               where, word.text,
-              std::exp(id == ::T9NgramModel::kUnseen ? word.weight : ngram->LogProb(prev, id)));
+              std::exp(std::max(cyime::ModernWord(word.text), id == ::T9NgramModel::kUnseen ? word.weight : ngram->LogProb(prev, id))));
         before += word.text;
         prev = id;
       }
