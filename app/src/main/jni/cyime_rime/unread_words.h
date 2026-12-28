@@ -2,6 +2,8 @@
 // 碘伏 are far less likely to it than the word counts say, and what a pause made of 蒙脱石散一天吃几次 was 能拖十三一天吃几次 although the
 // word model found the right sentence e^12 times as likely. That a word is new to it says nothing about the sentence: the word
 // is looked at by itself (T9UnreadWords), and what is missing is given back wherever the sentence model compares sentences.
+// Host engine, 34 MB model, new install, sentences nothing was tuned on, first choice right / lost, nine keys, 14 keys, 26
+// keys: DEVELOPMENT.md「重排模型不认识的词」.
 #ifndef CYIME_UNREAD_WORDS_H_
 #define CYIME_UNREAD_WORDS_H_
 
@@ -17,12 +19,12 @@
 
 namespace rime {
 
-// Adds to the sentence model's `scores` of `texts` what it lacks of the words it does not know. `each_word(j, use)` calls
+// Adds to the sentence model's `scores` of `texts`, read after `left_context`, what it lacks of the words it does not know. `each_word(j, use)` calls
 // use(word) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
 // 蒙脱石散 stay as far apart as they were.
 template <class EachWord>
-void T9HelpUnreadWords(const std::string& model, const T9NgramModel* ngram, const std::vector<std::string>& texts,
-                       EachWord each_word, std::vector<double>* scores) {
+void T9HelpUnreadWords(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
+                       const std::vector<std::string>& texts, EachWord each_word, std::vector<double>* scores) {
   if (!ngram || scores->size() != texts.size()) return;
   std::map<std::string, double> counted;
   const auto note = [&](const std::string& word) {
@@ -36,21 +38,29 @@ void T9HelpUnreadWords(const std::string& model, const T9NgramModel* ngram, cons
   for (size_t j = 0; j < texts.size(); ++j)
     if (std::isfinite((*scores)[j])) each_word(j, note);
   if (counted.empty()) return;
-  const std::vector<std::pair<std::string, double>> words(counted.begin(), counted.end());
+  // The first few places of each are enough to see what the model makes of it there.
+  constexpr size_t kPlaces = 3;
+  std::vector<T9CountedWord> words;
+  for (const auto& one : counted) {
+    words.push_back({one.first, one.second, {}});
+    for (size_t j = 0; j < texts.size() && words.back().at.size() < kPlaces; ++j)
+      if (const size_t at = texts[j].find(one.first); at != std::string::npos && std::isfinite((*scores)[j]))
+        words.back().at.emplace_back(j, at);
+  }
   std::vector<double> help;
-  if (!T9UnreadWords(model, words, &help)) return;
+  if (!T9UnreadWords(model, left_context, texts, words, &help)) return;
   std::vector<size_t> order;
   for (size_t i = 0; i < words.size(); ++i)
     if (help[i] > 0) order.push_back(i);
   if (order.empty()) return;
   // 枇杷膏 before 枇杷 in it: a character is helped once.
   std::stable_sort(order.begin(), order.end(),
-                   [&](size_t a, size_t b) { return words[a].first.size() > words[b].first.size(); });
+                   [&](size_t a, size_t b) { return words[a].text.size() > words[b].text.size(); });
   for (size_t j = 0; j < texts.size(); ++j) {
     if (!std::isfinite((*scores)[j])) continue;
     std::vector<char> taken(texts[j].size(), 0);
     for (const size_t i : order) {
-      const std::string& word = words[i].first;
+      const std::string& word = words[i].text;
       for (size_t at = texts[j].find(word); at != std::string::npos; at = texts[j].find(word, at + word.size())) {
         const auto from = taken.begin() + static_cast<std::ptrdiff_t>(at), to = from + static_cast<std::ptrdiff_t>(word.size());
         if (std::find(from, to, 1) != to) continue;
@@ -63,9 +73,9 @@ void T9HelpUnreadWords(const std::string& model, const T9NgramModel* ngram, cons
 
 // The same for sentences: `sentence(j)` is the one of `texts[j]`.
 template <class SentenceOf>
-void T9HelpUnreadSentences(const std::string& model, const T9NgramModel* ngram, const std::vector<std::string>& texts,
-                           SentenceOf sentence, std::vector<double>* scores) {
-  T9HelpUnreadWords(model, ngram, texts, [&](size_t j, const auto& use) {
+void T9HelpUnreadSentences(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
+                           const std::vector<std::string>& texts, SentenceOf sentence, std::vector<double>* scores) {
+  T9HelpUnreadWords(model, left_context, ngram, texts, [&](size_t j, const auto& use) {
     for (const auto& word : sentence(j).components()) use(word.text);
   }, scores);
 }

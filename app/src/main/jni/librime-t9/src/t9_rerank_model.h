@@ -29,6 +29,10 @@ class T9RerankModel {
   // model takes a layer of its six where a key would otherwise wait for all of them).
   std::vector<double> Score(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
                             const std::function<bool()>& stop = {});
+  // The same, and `each` gets ln P of the characters one by one (empty where the text has no score). Texts scored by the call
+  // before are there still, unless there were too many of them (Remember), and cost next to nothing.
+  std::vector<double> ScoreEach(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
+                                std::vector<std::vector<float>>* each, const std::function<bool()>& stop = {});
   // For each of `texts` after `context`: ln of what all of `characters` together have in the place of its last character
   // (token and ln of the share that counts), less ln P of that character. NaN as Score has it.
   std::vector<double> InPlaceOfLast(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
@@ -51,7 +55,8 @@ class T9RerankModel {
   T9RerankModel();
   std::vector<double> ReadAndWeigh(const std::vector<int32_t>& context, const std::vector<std::vector<int32_t>>& texts,
                                    const std::function<bool()>& stop,
-                                   const std::vector<std::pair<int32_t, float>>* in_place_of_last = nullptr);
+                                   const std::vector<std::pair<int32_t, float>>* in_place_of_last = nullptr,
+                                   std::vector<std::vector<float>>* each = nullptr);
   bool Read(size_t from, const std::function<bool()>& stop);  // false: stopped
   void Weigh(const std::vector<int32_t>& nodes);
   size_t vocabulary_ = 0, places_ = 0, width_ = 0, last_read_ = 0, kept_ = 0;

@@ -1109,8 +1109,8 @@ double T9UnreadCount() { static const double v = Setting("CYIME_UNREAD_COUNT", k
 double T9UnreadCount() { return kUnreadCount; }
 #endif
 
-bool T9UnreadWords(const std::string& model, const std::vector<std::pair<std::string, double>>& words,
-                   std::vector<double>* help) {
+bool T9UnreadWords(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
+                   const std::vector<T9CountedWord>& words, std::vector<double>* help) {
   if (words.empty() || !help || !(UnreadShare() > 0)) return false;
   const auto waits = [] { return refining && KeyWaits(); };
   if (waits()) return false;
@@ -1118,26 +1118,62 @@ bool T9UnreadWords(const std::string& model, const std::vector<std::pair<std::st
     std::lock_guard<std::mutex> infer_lock(SharedScorer().infer_mutex);
     auto* s = SearchScorer(model);
     if (!s) return false;
-    constexpr size_t kAloneMost = 4096;
-    if (s->alone.size() > kAloneMost) s->alone.clear();
-    std::vector<const std::string*> ask;
-    std::vector<std::vector<int32_t>> tokens;
-    for (const auto& word : words) {
-      if (s->alone.count(word.first)) continue;
-      auto read = s->Tokens(word.first);
-      if (std::find(read.begin(), read.end(), 3) != read.end()) read.clear();  // <unk>: its ln P says nothing of this character
-      ask.push_back(&word.first);
-      tokens.push_back(std::move(read));
-    }
-    if (!ask.empty()) {
-      const auto read = s->own->Score({}, tokens, waits);
-      if (waits() || read.size() != ask.size()) return false;
-      for (size_t i = 0; i < ask.size(); ++i) s->alone[*ask[i]] = static_cast<float>(read[i]);
-    }
     help->assign(words.size(), 0.0);
+    // What it makes of them in the sentences, which it has just read.
+    const auto context = s->Tokens(ExtractTrailingHanContext(left_context));
+    std::vector<char> wanted(texts.size(), 0);
+    for (const auto& word : words)
+      for (const auto& at : word.at) wanted[at.first] = 1;
+    std::vector<std::vector<int32_t>> tokens(texts.size());
+    for (size_t i = 0; i < texts.size(); ++i) {
+      if (!wanted[i]) continue;
+      tokens[i] = s->Tokens(texts[i]);
+      if (tokens[i].size() > T9MostCharacters() || context.size() + tokens[i].size() >= 126) tokens[i].clear();
+    }
+    std::vector<std::vector<float>> each;
+    s->own->ScoreEach(context, tokens, &each, waits);
+    if (waits() || each.size() != texts.size()) return false;
+    std::vector<std::pair<double, size_t>> dear;  // how much too little in the best of them
     for (size_t i = 0; i < words.size(); ++i) {
-      const double less = words[i].second - s->alone[words[i].first] - UnreadSlack();
-      if (less > 0) (*help)[i] = UnreadShare() * less;  // (not for NaN)
+      const auto characters = static_cast<size_t>(cyime::SafeDistance(words[i].text.begin(), words[i].text.end()));
+      double best = -std::numeric_limits<double>::infinity();
+      for (const auto& at : words[i].at) {
+        const auto& read = each[at.first];
+        const auto& text = texts[at.first];
+        const auto from = static_cast<size_t>(cyime::SafeDistance(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(at.second)));
+        if (from + characters > read.size()) continue;
+        double sum = 0;
+        for (size_t k = 0; k < characters; ++k) sum += read[from + k];
+        best = std::max(best, sum);
+      }
+      const double less = words[i].counts - best - UnreadSlack();
+      if (std::isfinite(less) && less > 0) dear.emplace_back(less, i);
+    }
+    if (dear.empty()) return true;
+    std::stable_sort(dear.begin(), dear.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    // Those it was not asked about yet, a few at a time and none once the time of the pause is up.
+    constexpr size_t kAloneMost = 4096, kAskedMost = 8;
+    if (s->alone.size() > kAloneMost) s->alone.clear();
+    std::vector<size_t> ask;
+    std::vector<std::vector<int32_t>> alone;
+    for (const auto& word : dear) {
+      if (ask.size() >= kAskedMost) break;
+      if (s->alone.count(words[word.second].text)) continue;
+      ask.push_back(word.second);
+      alone.push_back(s->Tokens(words[word.second].text));
+      auto& read = alone.back();
+      if (std::find(read.begin(), read.end(), 3) != read.end()) read.clear();  // <unk>: its ln P says nothing of this character
+    }
+    if (!ask.empty() && !(search_open && SearchTimeUp())) {
+      const auto read = s->own->Score({}, alone, waits);
+      if (waits() || read.size() != ask.size()) return false;
+      for (size_t i = 0; i < ask.size(); ++i) s->alone[words[ask[i]].text] = static_cast<float>(read[i]);
+    }
+    for (const auto& word : dear) {
+      const auto known = s->alone.find(words[word.second].text);
+      if (known == s->alone.end()) continue;
+      const double less = words[word.second].counts - known->second - UnreadSlack();
+      if (less > 0) (*help)[word.second] = UnreadShare() * less;  // (not for NaN)
     }
     return true;
   } catch (const std::exception& error) {

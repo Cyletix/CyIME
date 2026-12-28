@@ -3013,7 +3013,7 @@ class CandidatePolicy : public Filter {
     }
     // The Han characters right before the cursor, as the edit model reads them; after a mark, the text with its marks.
     if (!T9ScoreSentencesSync(word_model_, after_mark ? left : string(run, left.end()), words, &scores, 1)) return {};
-    T9HelpUnreadWords(word_model_, edit_model_.get(), words, [&](size_t j, const auto& use) { use(words[j]); }, &scores);
+    T9HelpUnreadWords(word_model_, after_mark ? left : string(run, left.end()), edit_model_.get(), words, [&](size_t j, const auto& use) { use(words[j]); }, &scores);
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
       values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];
