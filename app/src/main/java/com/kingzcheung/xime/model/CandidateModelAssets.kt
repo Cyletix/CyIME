@@ -39,10 +39,12 @@ internal object CandidateModelAssets {
 
     /** 用户下载过同名的候选模型（如九键词组模型）时，安装包自带的那份不再同步回 rime/，免得把用户的选择换回去。 */
     private fun hasEnabledDownload(context: Context, name: String): Boolean = catalog().any { model ->
+        val dir = ModelStorage.getModelDir(context, model.id)
         // 整句模型几档写同一套文件：下的那一档没有第二个模型时，包里带的那个也不放回去，不然小的一档照样多占它的内存。
         name in namesOf(if (model.id in CandidateModelCatalog.NGRAM_TIERS) ngramTiers() else listOf(model)) &&
             !SettingsPreferences.getPrefsPublic(context).getBoolean(disabledKey(model.id), false) &&
-            model.versions.any { hasDownloadedModelFiles(ModelStorage.getModelDir(context, model.id), it) }
+            // 下载的真文件在 rime/ 里（见 [moveIntoRuntime]），用户后来又把它换成自己的：大小对不上哪一版，可也不是包里该换回去的。
+            (model.versions.any { hasDownloadedModelFiles(dir, it) } || isRuntimeLink(File(dir, name)))
     }
 
     private fun ngramTiers(): List<ModelInfo> = catalog().filter { it.id in CandidateModelCatalog.NGRAM_TIERS }
@@ -149,8 +151,8 @@ internal object CandidateModelAssets {
     }
 
     /**
-     * 九键词组模型完整版和精简版二选一：rime/ 里的 t9_ngram.lm 是哪一档的硬链接，另一档留在 models/
-     * 的下载（100~200 MB）就不再起作用，删掉。不是硬链接（拷贝安装）时无法确认归属，保持原样。
+     * 九键词组模型完整版和精简版二选一：rime/ 里的 t9_ngram.lm 和哪一档的下载是同一个文件，另一档留在 models/
+     * 的下载（100~200 MB）就不再起作用，删掉。两边各是一份（拷贝安装）时无法确认归属，保持原样。
      */
     fun dropUnusedNgramVariant(context: Context) {
         val variants = ngramTiers()
@@ -214,7 +216,9 @@ internal object CandidateModelAssets {
         val model = catalog().firstOrNull { it.id == CandidateModelCatalog.GRAMMAR && it.versions.any { v -> v.files.any { f -> f.name == name } } } ?: return
         val stored = File(ModelStorage.getModelDir(context, model.id), name)
         val current = File(context.filesDir, "rime/$name")
-        if (!stored.isFile || !current.isFile || java.nio.file.Files.isSameFile(stored.toPath(), current.toPath())) return
+        // 软链接指着的已经是刚导入的这份：留着会把用户的文件认成下载的，照样删掉（只删链接）。
+        if (!isRuntimeLink(stored) &&
+            (!stored.isFile || !current.isFile || Files.isSameFile(stored.toPath(), current.toPath()))) return
         if (!ModelManager.deleteStoredDownload(context, model))
             com.kingzcheung.xime.util.FileLogger.w("CandidateModels", "被导入的语法模型取代的旧下载未能删除")
     }
@@ -322,29 +326,65 @@ internal fun leftoverFiles(
     modelDownloadFile(runtime, name).takeIf { it.isFile && ours(name, it) }
 }
 
-/** rime/ 里的词组模型和哪一档的下载是同一个文件（硬链接）；都不是时返回 null。 */
+/**
+ * rime/ 里的词组模型和哪一档的下载是同一个文件；都不是时返回 null。
+ * 换过档以后，上一档 models/ 里的软链接也指着同一个名字，可里面已经是新的一档：还要大小对得上那一档的某一版才算。
+ */
 internal fun activeVariant(runtime: File, variants: List<Pair<ModelInfo, File>>): ModelInfo? {
     val name = variants.firstOrNull()?.first?.files?.firstOrNull()?.name ?: return null
     val installed = modelDownloadFile(runtime, name).takeIf { it.isFile } ?: return null
-    return variants.firstOrNull { (_, dir) ->
-        val stored = modelDownloadFile(dir, name)
-        stored.isFile && runCatching { Files.isSameFile(stored.toPath(), installed.toPath()) }.getOrDefault(false)
+    return variants.firstOrNull { (model, dir) ->
+        val stored = File(dir, name)
+        stored.isFile && runCatching { Files.isSameFile(stored.toPath(), installed.toPath()) }.getOrDefault(false) &&
+            (!isRuntimeLink(stored) || model.versions.any { hasDownloadedModelFiles(dir, it) })
     }?.first
 }
 
+/** models/ 里指向 rime/ 同名文件的软链接（[moveIntoRuntime]）；rime/ 那边没了（断开的）也算。 */
+internal fun isRuntimeLink(file: File): Boolean = Files.isSymbolicLink(file.toPath())
+
+/** 同一个文件放两个名字，不多占空间。安卓不许应用建硬链接（SELinux 拦下），那里总是失败，改走 [moveIntoRuntime]。 */
+internal fun hardLink(name: File, existing: File) { Files.createLink(name.toPath(), existing.toPath()) }
+
 /**
- * [existing] 已校验与 [source] 内容相同：不是同一个文件时，原子地换成 [source] 的硬链接。
- * 换不了（存储不支持硬链接等）就保持原样，内容本来就对，只是少省一份空间。
+ * 建不了硬链接时：把下载好的 [stored] 挪到 [destination]（同一个分区，只改名，不拷），models/ 里原来的位置换成指向它的软链接，
+ * 同一个模型只占一份空间。真文件放在 rime/：引擎、备份、升级看到的都是普通文件。
+ * [destination] 已有文件时不覆盖，抛 [FileAlreadyExistsException]。软链接也建不了时退回拷贝，两边各一份。
  */
-internal fun relinkSameContent(source: File, existing: File) {
-    if (runCatching { Files.isSameFile(source.toPath(), existing.toPath()) }.getOrDefault(true)) return
-    val temporary = File(existing.parentFile, ".${existing.name}.${UUID.randomUUID()}.installing")
+internal fun moveIntoRuntime(stored: File, destination: File) {
+    if (destination.exists()) throw FileAlreadyExistsException(destination.path)
+    val link = File(stored.parentFile, ".${stored.name}.${UUID.randomUUID()}.link")
     try {
-        Files.createLink(temporary.toPath(), source.toPath())
-        Files.move(temporary.toPath(), existing.toPath(),
-            java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-    } catch (_: Exception) {
-    } finally { temporary.delete() }
+        // 先把链接备好，两次改名紧挨着，被系统收掉进程时几乎不会停在中间。
+        val linked = runCatching { Files.createSymbolicLink(link.toPath(), destination.absoluteFile.toPath()) }.isSuccess
+        if (!linked) {
+            val copy = File(destination.parentFile, ".${destination.name}.${UUID.randomUUID()}.installing")
+            try { stored.copyTo(copy, overwrite = true); Files.move(copy.toPath(), destination.toPath()) } finally { copy.delete() }
+            return
+        }
+        Files.move(stored.toPath(), destination.toPath())
+        try { Files.move(link.toPath(), stored.toPath()) }
+        catch (error: Exception) { Files.move(destination.toPath(), stored.toPath()); throw error }
+    } finally { Files.deleteIfExists(link.toPath()) }
+}
+
+/**
+ * [existing]（rime/ 里的）已校验与下载的 [stored] 内容相同、却是另一份拷贝时，只留一份：原子地把其中一个名字换成指向另一个的链接。
+ * 换不了就保持原样，内容本来就对，只是少省一份空间。
+ */
+internal fun relinkSameContent(stored: File, existing: File, link: (File, File) -> Unit = ::hardLink) {
+    if (runCatching { Files.isSameFile(stored.toPath(), existing.toPath()) }.getOrDefault(true)) return
+    fun replace(target: File, create: (File) -> Unit): Boolean {
+        val temporary = File(target.parentFile, ".${target.name}.${UUID.randomUUID()}.installing")
+        return try {
+            create(temporary)
+            Files.move(temporary.toPath(), target.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            true
+        } catch (_: Exception) { false } finally { runCatching { Files.deleteIfExists(temporary.toPath()) } }
+    }
+    if (!replace(existing) { link(it, stored) })
+        replace(stored) { Files.createSymbolicLink(it.toPath(), existing.absoluteFile.toPath()) }
 }
 
 /** 同名的模型是用户自己放的，留着没换。 */
@@ -355,8 +395,14 @@ internal fun installCandidateModel(
     source: File, runtime: File, version: ModelVersion,
     /** 已有同名但内容不同的文件可否替换；默认保留（启动时自动应用不替换任何文件）。 */
     canReplace: (name: String, existing: File) -> Boolean = { _, _ -> false },
+): Boolean = installCandidateModel(source, runtime, version, ::hardLink, canReplace)
+
+/** [link]：怎么给同一个文件起第二个名字；测试里换成总是失败的，走安卓上那条路。 */
+internal fun installCandidateModel(
+    source: File, runtime: File, version: ModelVersion,
+    link: (name: File, existing: File) -> Unit, canReplace: (name: String, existing: File) -> Boolean,
 ): Boolean {
-    // Installed hardlinks share exactly the already-verified downloaded bytes, without rehashing
+    // Installed links share exactly the already-verified downloaded bytes, without rehashing
     // hundreds of megabytes every time the settings or IME prepares existing resources.
     if (hasDownloadedModelFiles(source, version) && version.files.all { info ->
             runCatching { Files.isSameFile(modelDownloadFile(source, info.name).toPath(),
@@ -367,9 +413,9 @@ internal fun installCandidateModel(
     val missing = version.files.filter { info ->
         val existing = modelDownloadFile(runtime, info.name)
         if (existing.exists()) {
-            // 内容一样却是另一份拷贝（安装包带的那份、或从别处拷来的）：换成指向下载的硬链接，
-            // 不然同一个模型白占两份空间（九键词组模型约 200 MB），而且每次启动都要把两份各算一遍哈希。
-            try { verifyModelDigest(existing, info.sha256); relinkSameContent(findModelFile(source, version, info.name), existing); false }
+            // 内容一样却是另一份拷贝（安装包带的那份、以前拷来的）：只留一份，
+            // 不然同一个模型白占两份空间（九键词组模型约 200 MB），而且每次完整启动都要把两份各算一遍哈希。
+            try { verifyModelDigest(existing, info.sha256); relinkSameContent(storedFile(source, version, info.name), existing, link); false }
             catch (error: IOException) {
                 if (!canReplace(info.name, existing))
                     throw KeptUserModelException("保留已有不同版本的 ${info.name}，未覆盖；请先移走该文件后重试", error)
@@ -380,32 +426,38 @@ internal fun installCandidateModel(
     }
     if (missing.isEmpty()) return false
     runtime.mkdirs()
-    val pending = mutableListOf<Pair<File, File>>()
+    // 要放的每个文件：建好的硬链接；建不了硬链接时为空，最后一步直接挪过去。
+    val pending = mutableListOf<Triple<File, File?, File>>()
     try {
         // Publish the vocabulary before ONNX so an active resolver never sees a model without it.
         for (info in missing.sortedBy { it.name.endsWith(".onnx") }) {
-            val input = findModelFile(source, version, info.name)
+            val input = storedFile(source, version, info.name)
             val destination = modelDownloadFile(runtime, info.name)
             val temporary = File(destination.parentFile, ".${destination.name}.${UUID.randomUUID()}.installing")
-            pending += temporary to destination
-            try { Files.createLink(temporary.toPath(), input.toPath()) }
-            catch (_: Exception) { input.copyTo(temporary, overwrite = true) }
-            verifyModelDigest(temporary, info.sha256)
+            val linked = try { link(temporary, input); true } catch (_: Exception) { temporary.delete(); false }
+            pending += Triple(input, temporary.takeIf { linked }, destination)
         }
-        for ((temporary, destination) in pending) {
+        for ((input, temporary, destination) in pending) {
             // 新文件已全部校验通过，才移走要替换的旧文件。
             if (destination.name in replaced && destination.exists() && !destination.delete())
                 throw IOException("无法替换旧的 ${destination.name}")
+            if (temporary == null) { moveIntoRuntime(input, destination); continue }
             // A link publishes atomically without replacing a destination created after preflight.
-            try { Files.createLink(destination.toPath(), temporary.toPath()) }
+            try { link(destination, temporary) }
             catch (exists: FileAlreadyExistsException) { throw exists }
-            catch (_: UnsupportedOperationException) { Files.move(temporary.toPath(), destination.toPath()) }
-            catch (error: IOException) {
+            catch (error: Exception) {
                 if (destination.exists()) throw error
                 // No REPLACE_EXISTING / ATOMIC_MOVE: preserve competing files on linkless storage.
                 Files.move(temporary.toPath(), destination.toPath())
             }
         }
         return true
-    } finally { pending.forEach { it.first.delete() } }
+    } finally { pending.forEach { it.second?.delete() } }
+}
+
+/** 下载目录里这个文件自己的名字，不顺着软链接走到 rime/。 */
+private fun storedFile(source: File, version: ModelVersion, name: String): File {
+    modelDownloadFile(source, name) // 只借它检查名字没有跑出目录
+    val direct = File(source, name)
+    return if (direct.isFile) direct else findModelFile(source, version, name)
 }

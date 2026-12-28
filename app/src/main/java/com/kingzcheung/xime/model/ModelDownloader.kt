@@ -131,9 +131,8 @@ object ModelDownloader {
                     staging, onProgress, target.sha256)
             } else {
                 // 候选模型安装后（或安装包自带时）在 rime/ 里，下载过的在 models/ 里：两处都看。
-                val reusable = listOfNotNull(storageDir,
-                    File(context.filesDir, "rime").takeIf { modelInfo.category == ModelCategory.CANDIDATE })
-                downloadFiles(context, target.files, staging, reusable, onProgress)
+                val runtime = File(context.filesDir, "rime").takeIf { modelInfo.category == ModelCategory.CANDIDATE }
+                downloadFiles(context, target.files, staging, listOfNotNull(storageDir, runtime), runtime, onProgress)
             }
             validateDownloadedModel(staging, target)
             currentCoroutineContext().ensureActive()
@@ -163,6 +162,7 @@ object ModelDownloader {
         files: List<ModelFile>,
         targetDir: File,
         reusable: List<File>,
+        runtime: File?,
         onProgress: (ModelDownloadState) -> Unit
     ) {
         val totalFiles = files.size
@@ -170,7 +170,7 @@ object ModelDownloader {
         files.forEachIndexed { index, file ->
             FileLogger.i(TAG, "Downloading ${file.name} (${index + 1}/$totalFiles)")
             val target = modelDownloadFile(targetDir, file.name)
-            if (reuseModelFile(file, reusable, target)) {
+            if (reuseModelFile(file, reusable, target, runtime)) {
                 FileLogger.i(TAG, "${file.name} 手机上已有相同内容，不重新下载")
                 onProgress(ModelDownloadState.Downloading((index + 1f) / totalFiles, 0, -1))
                 return@forEachIndexed

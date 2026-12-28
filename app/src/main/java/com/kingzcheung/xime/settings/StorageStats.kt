@@ -17,7 +17,7 @@ import java.nio.file.attribute.BasicFileAttributes
 /**
  * 存储空间分类统计与清除（设置 → 关于 → 存储空间）。
  *
- * 各类目按顺序统计，同一文件的硬链接（如九键词组模型同时在 models/ 和 rime/）只计入先出现的类目，
+ * 各类目按顺序统计，同一文件的两个名字（如九键词组模型同时在 models/ 和 rime/）只计入先出现的类目，
  * 总数与系统设置里的应用数据一致；外部私有目录（语音调优录音、个人手写模型、训练样本、导出快照等）
  * 拆分为具名类目并全部支持手动清理。
  */
@@ -121,8 +121,11 @@ object StorageStats {
     /** 递归统计目录大小；目录不存在返回 0。 */
     fun directorySize(dir: File?): Long = SizeCounter().count(dir)
 
-    /** 跨多次统计记住已经算过的文件和目录：硬链接和重叠目录只计一次，不跟随符号链接。 */
-    class SizeCounter {
+    /**
+     * 跨多次统计记住已经算过的文件和目录：硬链接和重叠目录只计一次。不跟随符号链接，只有指向 [linkedInto] 里面的例外：
+     * 候选模型的真文件在 rime/，models/ 里是软链接，照样算在模型里（见 CandidateModelAssets 的 moveIntoRuntime）。
+     */
+    class SizeCounter(private val linkedInto: File? = null) {
         private val seen = HashSet<Any>()
 
         fun count(file: File?): Long {
@@ -130,7 +133,10 @@ object StorageStats {
             val attributes = runCatching {
                 Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
             }.getOrNull() ?: return 0
-            if (attributes.isSymbolicLink) return 0
+            if (attributes.isSymbolicLink) {
+                val target = runCatching { file.canonicalFile }.getOrNull() ?: return 0
+                return if (linkedInto != null && target.isFile && target.parentFile == linkedInto.canonicalFile) count(target) else 0
+            }
             // Unix 上 fileKey 是设备号 + inode，硬链接相同；拿不到时退回路径。
             if (!seen.add(attributes.fileKey() ?: file.absoluteFile.normalize().path)) return 0
             if (attributes.isDirectory) return file.listFiles()?.sumOf { count(it) } ?: 0L
@@ -140,8 +146,8 @@ object StorageStats {
 
     /** 汇总各类目占用（IO 耗时，须在后台线程调用）。 */
     fun collectCategories(context: Context): List<Category> {
-        val counter = SizeCounter()
-        // 顺序决定硬链接归属：模型在前，rime/ 里指向同一份模型的链接不再计入方案。
+        val counter = SizeCounter(linkedInto = rimeDir(context))
+        // 顺序决定同一个文件算谁的：模型在前，rime/ 里的同一份模型不再计入方案。
         val modelsSize = counter.count(modelsDir(context)) + counter.count(legacyAsrModelsDir(context))
         val ocrSize = counter.count(context.noBackupFilesDir)
         val speakerSize = counter.count(speakerDir(context))

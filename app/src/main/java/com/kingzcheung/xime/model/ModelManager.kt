@@ -374,6 +374,9 @@ object ModelManager {
                 val file = findModelFile(dir, version!!, fileInfo.name)
                 if (file.exists() && !file.delete()) success = false
             }
+            // rime/ 里的真文件删掉以后，models/ 里指向它的软链接断了，一起拿掉。
+            if (model.category == ModelCategory.CANDIDATE)
+                dir.listFiles().orEmpty().filter(::isRuntimeLink).forEach { if (!it.delete()) success = false }
             if (success) {
                 if (model.category == ModelCategory.ASR) com.kingzcheung.xime.speech.OptimizedEncoder.forget(context, model.id)
                 MarketVersionStore.removeModelVersion(context, model.id)

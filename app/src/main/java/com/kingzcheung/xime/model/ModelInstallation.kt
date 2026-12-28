@@ -99,9 +99,11 @@ internal fun validateDownloadedModel(directory: File, version: ModelVersion) {
 
 /**
  * 手机上已有内容相同的 [file]（[directories] 里同名、大小和 sha256 都一致）时放进 [target]，不用再下载；
- * 换整句模型的重排时，190 MB 的词组模型是同一个文件。优先硬链接，不行再复制。没有可用的返回 false。
+ * 换整句模型的重排时，190 MB 的词组模型是同一个文件。优先硬链接；建不了（安卓都建不了）而那份就在 [runtime]（rime/）里时放一个
+ * 指向它的软链接，安装时认得出是同一个文件；都不行再复制。没有可用的返回 false。
  */
-internal fun reuseModelFile(file: ModelFile, directories: List<File>, target: File): Boolean {
+internal fun reuseModelFile(file: ModelFile, directories: List<File>, target: File, runtime: File? = null,
+    link: (name: File, existing: File) -> Unit = ::hardLink): Boolean {
     if (file.sha256.isBlank() || file.sizeBytes <= 0) return false
     val existing = directories.map { modelDownloadFile(it, file.name) }.firstOrNull { candidate ->
         candidate.isFile && candidate.length() == file.sizeBytes &&
@@ -110,9 +112,12 @@ internal fun reuseModelFile(file: ModelFile, directories: List<File>, target: Fi
     target.parentFile?.mkdirs()
     target.delete()
     return try {
-        java.nio.file.Files.createLink(target.toPath(), existing.toPath())
+        link(target, existing)
         true
     } catch (_: Exception) {
+        // existing 已经顺着链接走到底（modelDownloadFile），models/ 里的软链接在这里也是 rime/ 的那份。
+        if (runtime != null && existing.parentFile == runtime.canonicalFile && runCatching {
+                java.nio.file.Files.createSymbolicLink(target.toPath(), existing.toPath()) }.isSuccess) return true
         runCatching { existing.copyTo(target, overwrite = true) }.onFailure { target.delete() }.isSuccess
     }
 }
