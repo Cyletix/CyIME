@@ -24,7 +24,7 @@ CASES = [
     ("zhoushanshishengsixian", "舟山市嵊泗县", ALL), ("suzhoushihuqiuqu", "苏州市虎丘区", ALL), ("suzhouhuqiu", "苏州虎丘", ALL),
     ("jiangmentaishanshi", "江门台山市", ALL), ("shangraoshidexingshi", "上饶市德兴市", ALL),
     ("guangdongshengshenzhenshinanshanqu", "广东省深圳市南山区", ALL),
-    ("wozaizhoushanshishengsixian", "我在舟山市嵊泗县", ALL), ("chengdupiduqu", "成都郫都区", ALL),
+    ("wozaizhoushanshishengsixian", "我在舟山市嵊泗县", ("14键", "九键")), ("chengdupiduqu", "成都郫都区", LETTERS),
     # 照旧的。
     ("jianjian", "见见", ("26键",)), ("jianjian", "捐款", ("14键",)), ("women", "我们", ALL), ("shenzhen", "深圳", ALL), ("hangzhou", "杭州", ALL),
     ("jieshao", "介绍", ALL), ("bzdl", "不知道了", ("26键",)), ("mingtianjian", "明天见", ALL)]

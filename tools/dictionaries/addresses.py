@@ -29,8 +29,8 @@ READINGS = {"长泰": "chang tai", "长垣": "chang yuan", "会理": "hui li", "
             "会泽": "hui ze", "番禺": "pan yu", "单县": "shan xian", "莘县": "shen xian", "浚县": "xun xian", "蔚县": "yu xian", "尉犁": "yu li",
             "铅山": "yan shan", "东阿": "dong e", "大埔": "da bu", "中牟": "zhong mu", "繁峙": "fan shi", "泌阳": "bi yang", "行唐": "xing tang",
             "洞口县": "dong kou xian", "长子县": "zhang zi xian", "得荣": "de rong", "石柱": "shi zhu", "塘厦": "tang xia", "黔西南": "qian xi nan"}
-# 两种都有人打的（词库收 ling，地名读 leng）。
-TWO = {"丹棱": ("dan ling", "dan leng"), "绥棱": ("sui ling", "sui leng"), "穆棱": ("mu ling", "mu leng")}
+# 两种都有人打的（词库收的是前一种，地名读后一种）。
+TWO = {"称多": ("cheng duo", "chen duo"), "丹棱": ("dan ling", "dan leng"), "绥棱": ("sui ling", "sui leng"), "穆棱": ("mu ling", "mu leng")}
 DROPPED = set("吉安新干 吉安市吉安 吉安市永新 西安鄠邑 西安新城 六安裕安 辽源西安 益阳资阳 淄博淄川 鸡西滴道 遵义桐梓 西安高陵 白山临江 淄博高青 淄博沂源 "
               "淄博博山 林芝波密 吉安峡江 吉安吉水 吉安万安 十堰竹溪".split())
 
