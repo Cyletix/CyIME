@@ -78,7 +78,7 @@ class Fuzz:
         self.actions, self.config, self.seen, self.field = [], {}, {}, None
         self.size = (1080, 2400)
         self.region = None
-        self.steps = self.episodes = self.no_keyboard = self.pictures = 0
+        self.steps = self.episodes = self.no_keyboard = self.pictures = self.blind = 0
 
     # -- 设备 --------------------------------------------------------------
     def log(self, *words):
@@ -114,6 +114,7 @@ class Fuzz:
             time.sleep(1)
         self.log(d.sh(f"ime enable {IME}; ime set {IME}").strip())
         d.run("logcat", "-G", "8M"); d.run("logcat", "-c")
+        self.follow()
         d.sh(f"am start -W -n {PACKAGE}/com.kingzcheung.xime.MainActivity")
         self.wait_deployed(240)
         d.sh(f"am force-stop {PACKAGE}")
@@ -135,6 +136,27 @@ class Fuzz:
         self.wait_deployed(300)
         self.switches = switches()
         self.log(len(self.switches), "个开关")
+
+    def follow(self):
+        """日志一直收进文件：每局现读一遍，机器忙时会超时读成空的，看着就像没崩。"""
+        self.logfile = self.out / "logcat.txt"
+        self.logfile.touch()
+        self.reader = subprocess.Popen([*self.d.adb, "logcat", "-v", "brief", "-b", "crash,main,system"], stdout=self.logfile.open("ab"))
+        self.read_to = getattr(self, "read_to", 0)
+
+    def canary(self):
+        """先故意让应用崩一次：这都查不出来，后面的「没崩」就不能算数。"""
+        self.d.sh(f"am start -W -n {PACKAGE}/com.kingzcheung.xime.MainActivity")
+        time.sleep(3)
+        self.d.sh(f"am crash {PACKAGE}")
+        time.sleep(5)
+        self.schema, print_only = "故意崩一次", self.pictures
+        found = self.check()
+        self.seen, self.pictures = {}, print_only
+        if not found:
+            print("故意崩的那次没查出来：测试自己坏了，这次不算数", flush=True)
+            sys.exit(3)
+        self.log("故意崩的那次查得出来，开始")
 
     def wait_deployed(self, seconds):
         """部署完：build 目录里的文件一阵子没再变，进程也不忙。"""
@@ -185,7 +207,8 @@ class Fuzz:
     def open_field(self):
         d = self.d
         self.target = self.rng.choice(TARGETS)
-        d.sh("am start -W " + " ".join(self.target), timeout=40)
+        # 通知栏拉下来了、开着相机：收起、回桌面，再从头开
+        d.sh("cmd statusbar collapse; input keyevent KEYCODE_HOME; am start -W --activity-clear-task --activity-new-task " + " ".join(self.target), timeout=40)
         time.sleep(1.5)
         for _ in range(6):
             dump = d.sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml", timeout=40)
@@ -242,6 +265,7 @@ class Fuzz:
     def batch(self):
         rng = self.rng
         x0, y0, x1, y1 = self.region
+        y0 = max(y0, 140)  # 不碰状态栏
         w, h = x1 - x0, y1 - y0
         lines = []
 
@@ -318,8 +342,17 @@ class Fuzz:
 
     def check(self):
         d = self.d
-        raw = d.run("logcat", "-d", "-b", "crash,main,system", "-v", "brief", timeout=60).decode("utf-8", "replace")
-        d.run("logcat", "-c")
+        time.sleep(1)
+        with self.logfile.open("rb") as file:
+            file.seek(self.read_to)
+            raw = file.read()
+        self.read_to += len(raw)
+        raw = raw.decode("utf-8", "replace")
+        if self.reader.poll() is not None or not raw:
+            self.blind += 1
+            self.log("这一局没收到日志")
+            if self.reader.poll() is not None:
+                self.follow()
         problems = []
         lines = raw.splitlines()
         java = [l for l in lines if re.match(r"E/AndroidRuntime", l)]
@@ -354,6 +387,7 @@ class Fuzz:
 
     def run(self):
         self.setup()
+        self.canary()
         until = time.time() + 60 * self.o.minutes
         while time.time() < until:
             self.actions = []
@@ -364,8 +398,9 @@ class Fuzz:
                 self.actions = [f"monkey -p {PACKAGE} -s {seed} --throttle 25 --pct-syskeys 0 --pct-appswitch 3 --pct-anyevent 0 --pct-rotation 2 "
                                 "--ignore-crashes --ignore-timeouts --ignore-security-exceptions 4000"]
                 self.steps += 4000
-                self.d.sh(self.actions[0] + " >/dev/null 2>&1", timeout=400)
-                if self.episodes % 5 == 1:
+                done = self.d.sh(self.actions[0] + " 2>&1 | tail -3", timeout=400)
+                self.log(" ".join(done.split())[:160])
+                if self.episodes % 2 == 1:
                     self.picture(f"settings-{self.episodes}")
                 self.check()
                 self.log("第", self.episodes, "局 设置页 种子", seed)
@@ -384,7 +419,7 @@ class Fuzz:
             for _ in range(self.o.batches if shown else 0):
                 self.batch()
                 if not self.look():
-                    self.d.sh("am start " + " ".join(self.target) + " >/dev/null 2>&1")
+                    self.d.sh("cmd statusbar collapse; am start " + " ".join(self.target) + " >/dev/null 2>&1")
                     time.sleep(0.8)
                     self.tap_field()
                     if not self.wait_keyboard(5) and not self.open_field():
@@ -396,11 +431,11 @@ class Fuzz:
             self.log("第", self.episodes, "局", self.schema, len(self.config), "个开关", len(self.actions), "下",
                      "内存", (int(next(g for g in memory.groups() if g)) // 1024) if memory else "没有进程", "MB")
             self.episodes += 1
-        self.log(f"RESULT 种子 {self.o.seed}：{self.episodes} 局 {self.steps} 下，不同的问题 {len(self.seen)} 处，键盘没弹出来 {self.no_keyboard} 局")
+        self.log(f"RESULT 种子 {self.o.seed}：{self.episodes} 局 {self.steps} 下，没收到日志 {self.blind} 局，不同的问题 {len(self.seen)} 处，键盘没弹出来 {self.no_keyboard} 局")
         for key, count in self.seen.items():
             print(f"  {count} 次 {key[:300]}")
-        if not self.o.settings and self.no_keyboard * 2 > self.episodes:
-            print("多半的局键盘没弹出来，这次不算数")
+        if self.blind * 5 > self.episodes or (not self.o.settings and self.no_keyboard * 3 > self.episodes):
+            print("键盘没弹出来或没收到日志的局太多，这次不算数")
             return 2
         return 1 if self.seen else 0
 
