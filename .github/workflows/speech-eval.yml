@@ -55,9 +55,11 @@ jobs:
           mkdir heard
           for m in $(echo '${{ needs.plan.outputs.models }}' | python3 -c "import json,sys; print(*json.load(sys.stdin))"); do
             if [ $m = frames ]; then python3 tools/speech_lab/public_speech/frames.py clips heard/$m.${{ matrix.part }}.tsv ${{ matrix.part }} $parts
-            else python3 tools/speech_lab/public_speech/hear.py $m clips heard/$m.${{ matrix.part }}.tsv ${{ matrix.part }} $parts; fi
+            else python3 tools/speech_lab/public_speech/hear.py $m clips heard/$m.${{ matrix.part }}.tsv ${{ matrix.part }} $parts || { echo "$m 没跑成"; bad=1; }; fi
           done
-      - uses: actions/upload-artifact@v7
+          exit ${bad:-0}
+      - if: always()
+        uses: actions/upload-artifact@v7
         with: { name: 'heard-${{ matrix.part }}', path: heard, retention-days: 14 }
   # 逐句结果压成一行行字写进日志，和 Sentence Eval 的 dump 一样，从日志取。
   tell:

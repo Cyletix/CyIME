@@ -1,5 +1,5 @@
 """一个识别模型把 clips.py 备好的录音全听一遍：hear.py 模型 录音目录 结果.tsv。安装包里用的同一份模型文件（SpeechModelCatalog.kt）。"""
-import csv, multiprocessing, subprocess, sys, time
+import csv, multiprocessing, os, subprocess, sys, time
 from pathlib import Path
 
 import numpy as np
@@ -19,8 +19,9 @@ def get(url, to):
 def archive(name):
     if Path(name).exists():
         return name + "/"
-    get(UP + name + ".tar.bz2", "m.tar.bz2")
-    subprocess.run(["tar", "xf", "m.tar.bz2"], check=True)
+    get(UP + name + ".tar.bz2", name + ".tar.bz2")
+    subprocess.run(["tar", "xf", name + ".tar.bz2"], check=True)
+    Path(name + ".tar.bz2").unlink()
     return name + "/"
 
 
@@ -48,7 +49,7 @@ def load(model):
     if model == "qwen3":
         d = archive("sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25")
         return so.OfflineRecognizer.from_qwen3_asr(conv_frontend=d + "conv_frontend.onnx", encoder=d + "encoder.int8.onnx",
-            decoder=d + "decoder.int8.onnx", tokenizer=d + "tokenizer", num_threads=1, max_new_tokens=512, max_total_len=768), False
+            decoder=d + "decoder.int8.onnx", tokenizer=d + "tokenizer", num_threads=2, max_new_tokens=512, max_total_len=768), False
     raise SystemExit("不认识 " + model)
 
 
@@ -80,12 +81,13 @@ def main(model, folder, out, part=0, parts=1):
     rows = list(csv.reader(open(Path(folder) / "clips.tsv", encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE))[int(part)::int(parts)]
     load(model)  # 先下好模型，四个进程再各开一份
     began = time.time()
-    with multiprocessing.get_context("spawn").Pool(4) as pool:
-        parts = pool.starmap(listen, [(model, folder, rows[k::4]) for k in range(4)])
+    n = int(os.environ.get("HEAR_PROCESSES", 2 if model == "qwen3" else 4))  # 千问一份一个多 GB
+    with multiprocessing.get_context("spawn").Pool(n) as pool:
+        parts = pool.starmap(listen, [(model, folder, rows[k::n]) for k in range(n)])
     with open(out, "w", encoding="utf-8") as g:
         for i in range(len(rows)):
-            g.write(parts[i % 4][i // 4])
-    print(model, "听了", round(sum(float(r[3]) for r in rows)), "秒录音，四个进程用", round(time.time() - began), "秒")
+            g.write(parts[i % n][i // n])
+    print(model, "听了", round(sum(float(r[3]) for r in rows)), "秒录音，用", round(time.time() - began), "秒")
 
 
 if __name__ == "__main__":

@@ -230,6 +230,8 @@ def measure(folder, vocabulary, out):
             for _, file, _, said in rows(folder / f"{FILE[m]}.tsv"): texts.setdefault(file, {})[m] = said
     frames = read_frames(folder / "frames.tsv")
     jobs = [(f, frames[f][0] * .06, t, frames[f]) for f, t in texts.items() if f in frames]
+    with open(Path(out).with_name("seconds.tsv"), "w") as g:
+        g.writelines(f"{j[0]}\t{j[1]:.2f}\n" for j in jobs)
     with multiprocessing.Pool(4, begin, (vocabulary,)) as pool, open(out, "w", encoding="utf-8") as g:
         for s in pool.imap(one, jobs, 32): g.write(s)
 
