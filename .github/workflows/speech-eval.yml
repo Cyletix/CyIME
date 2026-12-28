@@ -17,10 +17,11 @@ jobs:
       models: ${{ steps.plan.outputs.models }}
       from: ${{ steps.plan.outputs.from }}
       clips: ${{ steps.plan.outputs.clips }}
+      groups: ${{ steps.plan.outputs.groups }}
     steps:
       - uses: actions/checkout@v7
       - id: plan
-        run: python3 -c "import json; r=json.load(open('tools/speech_lab/public_speech/request.json')); print('models='+json.dumps(r['models'])); print('from='+str(r.get('from',''))); print('clips='+str(r.get('clips','')))" >> "$GITHUB_OUTPUT"
+        run: python3 -c "import json; r=json.load(open('tools/speech_lab/public_speech/request.json')); print('models='+json.dumps(r['models'])); print('from='+str(r.get('from',''))); print('clips='+str(r.get('clips',''))); print('groups='+','.join(r.get('groups',[])))" >> "$GITHUB_OUTPUT"
   clips:
     needs: plan
     if: needs.plan.outputs.from == '' && needs.plan.outputs.clips == ''
@@ -29,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install -q numpy pyarrow soundfile soxr
-      - run: python3 tools/speech_lab/public_speech/clips.py clips && cut -f1 clips/clips.tsv | sort | uniq -c && du -sh clips
+      - run: python3 tools/speech_lab/public_speech/clips.py clips ${{ needs.plan.outputs.groups }} && cut -f1 clips/clips.tsv | sort | uniq -c && du -sh clips
       - uses: actions/upload-artifact@v7
         with: { name: clips, path: clips, retention-days: 3, compression-level: 1 }
   hear:

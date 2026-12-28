@@ -3,7 +3,8 @@
 fleurs  Google FLEURS cmn_hans_cn test，朗读新闻、百科，CC-BY-4.0
 aishell AISHELL-1 test，朗读短句（财经、家居、体育），Apache-2.0
 cv      Common Voice 19 zh-CN test，网友各自用手机、电脑录的朗读，CC0-1.0
-talk    MagicData 多路自然对话，两个人随口聊天，Apache-2.0
+wild    SpeechIO 中文榜（TaurenMountain/Speechio-Formal，照原话写的那份文字）：27 类真实录音，直播、访谈、讲课、游戏解说、闲聊，CC-BY-4.0
+ascend  ASCEND test，两个人随口聊天，只留全中文的句子，CC-BY-SA-4.0
 """
 import csv, hashlib, io, sys, tarfile, urllib.request
 from pathlib import Path
@@ -39,43 +40,57 @@ def sound(data):
     return x
 
 
-def main(out):
+def main(out, groups):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     table = open(out / "clips.tsv", "w", encoding="utf-8")
 
-    def keep(group, name, text, data):
+    def keep(group, name, text, data, kind=""):
         x = data if isinstance(data, np.ndarray) else sound(data)
         seconds = len(x) / 16000
         if not 0.6 <= seconds <= 28 or not text.strip():
             return
-        file = f"{group}-{hashlib.sha1(name.encode()).hexdigest()[:12]}.wav"
+        file = f"{group}{kind}-{hashlib.sha1(name.encode()).hexdigest()[:12]}.wav"
         sf.write(out / file, x, 16000, subtype="PCM_16")
         table.write(f"{group}\t{file}\t{' '.join(text.split())}\t{seconds:.2f}\n")
 
-    f = fetch("google/fleurs/resolve/main/parquet-data/cmn_hans_cn/test-00000-of-00001.parquet", "a.parquet")
-    for i, r in enumerate(pq.read_table(f).to_pylist()):
-        keep("fleurs", f"{i}-{r['path']}", r["raw_transcription"], r["audio"]["bytes"])
-    for part in range(3):
-        f = fetch(f"AudioLLMs/aishell_1_zh_test/resolve/main/data/test-0000{part}-of-00003.parquet", "a.parquet")
-        t = pq.read_table(f)
-        if part == 0:
-            print(t.schema)
-        for i, r in enumerate(t.to_pylist()):
-            name = f"{part}-{i}"
-            if pick(name, 280):
-                sounds = r.get("context") or r.get("audio")
-                keep("aishell", name, r.get("answer") or r.get("text"), sounds["bytes"])
-    texts = {}
-    with open(fetch("fsicoli/common_voice_19_0/resolve/main/transcript/zh-CN/test.tsv", "cv.tsv"), encoding="utf-8") as g:
-        for r in csv.DictReader(g, delimiter="\t", quoting=csv.QUOTE_NONE):
-            texts[r["path"].split("/")[-1]] = r["sentence"]
-    with tarfile.open(fetch("fsicoli/common_voice_19_0/resolve/main/audio/zh-CN/test/zh-CN_test_0.tar", "cv.tar")) as g:
-        for m in g:
-            name = m.name.split("/")[-1]
-            if m.isfile() and name in texts and pick(name, 200):
-                keep("cv", name, texts[name], g.extractfile(m).read())
+    if "fleurs" in groups:
+        f = fetch("google/fleurs/resolve/main/parquet-data/cmn_hans_cn/test-00000-of-00001.parquet", "a.parquet")
+        for i, r in enumerate(pq.read_table(f).to_pylist()):
+            keep("fleurs", f"{i}-{r['path']}", r["raw_transcription"], r["audio"]["bytes"])
+    if "aishell" in groups:
+        for part in range(3):
+            f = fetch(f"AudioLLMs/aishell_1_zh_test/resolve/main/data/test-0000{part}-of-00003.parquet", "a.parquet")
+            t = pq.read_table(f)
+            for i, r in enumerate(t.to_pylist()):
+                name = f"{part}-{i}"
+                if pick(name, 280):
+                    sounds = r.get("context") or r.get("audio")
+                    keep("aishell", name, r.get("answer") or r.get("text"), sounds["bytes"])
+    if "cv" in groups:
+        texts = {}
+        with open(fetch("fsicoli/common_voice_19_0/resolve/main/transcript/zh-CN/test.tsv", "cv.tsv"), encoding="utf-8") as g:
+            for r in csv.DictReader(g, delimiter="\t", quoting=csv.QUOTE_NONE):
+                texts[r["path"].split("/")[-1]] = r["sentence"]
+        with tarfile.open(fetch("fsicoli/common_voice_19_0/resolve/main/audio/zh-CN/test/zh-CN_test_0.tar", "cv.tar")) as g:
+            for m in g:
+                name = m.name.split("/")[-1]
+                if m.isfile() and name in texts and pick(name, 200):
+                    keep("cv", name, texts[name], g.extractfile(m).read())
+    if "wild" in groups:
+        for part in range(27):
+            f = fetch(f"TaurenMountain/Speechio-Formal/resolve/main/data/test-ZH{part:05d}.parquet", "a.parquet")
+            t = pq.ParquetFile(f)
+            share = max(1, 130 * 1000 // t.metadata.num_rows)
+            for batch in t.iter_batches(200, columns=["idx", "audio", "original_text"]):
+                for r in batch.to_pylist():
+                    if pick(f"{part}-{r['idx']}", share):
+                        keep("wild", f"{part}-{r['idx']}", r["original_text"], r["audio"]["bytes"], f"{part:02d}")
+    if "ascend" in groups:
+        for r in pq.read_table(fetch("CAiRE/ASCEND/resolve/main/main/test-00000-of-00001.parquet", "a.parquet")).to_pylist():
+            if r["language"] == "zh":
+                keep("ascend", r["id"], r["transcription"], r["audio"]["bytes"])
     table.close()
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2].split(","))
