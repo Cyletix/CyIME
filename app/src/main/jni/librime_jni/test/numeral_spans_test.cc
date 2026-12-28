@@ -42,7 +42,7 @@ int main() {
   CHECK(Quiet("起毛了", "qi mao le") && Quiet("我的旧毛衣", "wo de jiu mao yi"));
   CHECK(Quiet("要死一块死", "yao si yi kuai si"));
   // 九十 and 就是: with a digit the model alone decides, without one nothing else can stand there.
-  CHECK(Pull("考了就是八分", "kao le jiu shi ba fen", "考了九十八分") == 0 && Pull("得了就是无分", "de le jiu shi wu fen", "得了九十五分") == 3);
+  CHECK(Pull("考了就是八分", "kao le jiu shi ba fen", "考了九十八分") == 3 && Pull("他就是六斤", "ta jiu shi liu jin", "他九十六斤") == 0 && Pull("得了就是无分", "de le jiu shi wu fen", "得了九十五分") == 3);
   CHECK(Pull("体重就是斤", "ti zhong jiu shi jin", "体重九十斤") == 3 && Pull("高度就是厘米", "gao du jiu shi li mi", "高度九十厘米") == 3);
   CHECK(Pull("一杯酒十毫升", "yi bei jiu shi hao sheng", "一杯九十毫升") == 3 && Pull("奶奶就是碎了", "nai nai jiu shi sui le", "奶奶九十岁了") == 1);
   CHECK(Quiet("那就是五分", "na jiu shi wu fen") && Quiet("重点就是天气", "zhong dian jiu shi tian qi") && Quiet("理由就是分手了", "li you jiu shi fen shou le"));

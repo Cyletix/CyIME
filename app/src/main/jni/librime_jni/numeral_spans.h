@@ -109,6 +109,9 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
     // meant (那就是五分): the model has to like the number better by itself. Without one hardly anything else can stand there.
     if (reads(at, "jiu") && reads(at + 1, "shi") && (between(at, at + 2) == "就是" || characters[at] == "酒")) {
       const bool points = AnyEnd(before, {"那", "这", "也", "不", "还", "都", "只", "可", "要", "说的", "要的", "答案", "其实", "原来"});
+      // 数学就是三分, 体重就是八斤, 爷爷就是一岁了: somebody who says so means the larger number.
+      const bool measured = AnyEnd(before, {"考了", "得了", "打了", "语文", "数学", "英语", "物理", "化学", "平均", "平均分", "总分", "最高", "最低", "体重",
+                                            "一共", "总共", "打折后", "这件", "时速", "爷爷", "奶奶", "外公", "外婆", "姥姥", "姥爷", "老人", "老太太"});
       for (const std::size_t digits : {1, 0}) {
         const char* digit = digits && at + 2 < count ? Digit(readings[at + 2]) : nullptr;
         if (digits && !digit) continue;
@@ -123,7 +126,7 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
           if (!same || end > count || (!unit.clear && !UnitEnds(between(end, count)))) continue;
           // 打车就是快, 西瓜就是甜 are what people say of things; 杯子就是碎了 the model tells from 奶奶九十岁了.
           if (!digits && !unit.clear && AnyOf(between(at + 2, count), {"快", "甜", "紧", "近", "进", "妙", "分了"})) continue;
-          add(at, number + unit.text, meant ? 0 : AnyOf(between(at + 2, count), {"碎"}) ? 1 : 3);
+          add(at, number + unit.text, meant ? (measured ? 3 : 0) : AnyOf(between(at + 2, count), {"碎"}) ? 1 : 3);
         }
       }
     }
