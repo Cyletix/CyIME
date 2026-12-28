@@ -1,0 +1,81 @@
+"""公开中文录音：各取固定的一批，存成 16 kHz 单声道 wav 和一张表（组、编号、人工写的文字、秒数）。只拿来量，不进训练和安装包。
+
+fleurs  Google FLEURS cmn_hans_cn test，朗读新闻、百科，CC-BY-4.0
+aishell AISHELL-1 test，朗读短句（财经、家居、体育），Apache-2.0
+cv      Common Voice 19 zh-CN test，网友各自用手机、电脑录的朗读，CC0-1.0
+talk    MagicData 多路自然对话，两个人随口聊天，Apache-2.0
+"""
+import csv, hashlib, io, sys, tarfile, urllib.request
+from pathlib import Path
+
+import numpy as np
+import pyarrow.parquet as pq
+import soundfile as sf
+
+HUB = "https://huggingface.co/datasets/"
+
+
+def fetch(url, to):
+    for _ in range(4):
+        try:
+            urllib.request.urlretrieve(HUB + url, to)
+            return to
+        except OSError as e:
+            print("retry", url, e, file=sys.stderr)
+    raise SystemExit("下不来 " + url)
+
+
+def pick(name, share):
+    """照编号的哈希取一部分，哪台机器都取同一批。"""
+    return int(hashlib.sha1(name.encode()).hexdigest()[:8], 16) % 1000 < share
+
+
+def sound(data):
+    x, rate = sf.read(io.BytesIO(data), dtype="float32", always_2d=True)
+    x = x.mean(axis=1)
+    if rate != 16000:
+        import soxr
+        x = soxr.resample(x, rate, 16000)
+    return x
+
+
+def main(out):
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    table = open(out / "clips.tsv", "w", encoding="utf-8")
+
+    def keep(group, name, text, data):
+        x = data if isinstance(data, np.ndarray) else sound(data)
+        seconds = len(x) / 16000
+        if not 0.6 <= seconds <= 28 or not text.strip():
+            return
+        file = f"{group}-{hashlib.sha1(name.encode()).hexdigest()[:12]}.wav"
+        sf.write(out / file, x, 16000, subtype="PCM_16")
+        table.write(f"{group}\t{file}\t{' '.join(text.split())}\t{seconds:.2f}\n")
+
+    f = fetch("google/fleurs/resolve/main/parquet-data/cmn_hans_cn/test-00000-of-00001.parquet", "a.parquet")
+    for i, r in enumerate(pq.read_table(f).to_pylist()):
+        keep("fleurs", f"{i}-{r['path']}", r["raw_transcription"], r["audio"]["bytes"])
+    for part in range(3):
+        f = fetch(f"AudioLLMs/aishell_1_zh_test/resolve/main/data/test-0000{part}-of-00003.parquet", "a.parquet")
+        t = pq.read_table(f)
+        if part == 0:
+            print(t.schema)
+        for i, r in enumerate(t.to_pylist()):
+            name = f"{part}-{i}"
+            if pick(name, 280):
+                sounds = r.get("context") or r.get("audio")
+                keep("aishell", name, r.get("answer") or r.get("text"), sounds["bytes"])
+    texts = {}
+    with open(fetch("fsicoli/common_voice_19_0/resolve/main/transcript/zh-CN/test.tsv", "cv.tsv"), encoding="utf-8") as g:
+        for r in csv.DictReader(g, delimiter="\t", quoting=csv.QUOTE_NONE):
+            texts[r["path"].split("/")[-1]] = r["sentence"]
+    with tarfile.open(fetch("fsicoli/common_voice_19_0/resolve/main/audio/zh-CN/test/zh-CN_test_0.tar", "cv.tar")) as g:
+        for m in g:
+            name = m.name.split("/")[-1]
+            if m.isfile() and name in texts and pick(name, 200):
+                keep("cv", name, texts[name], g.extractfile(m).read())
+    table.close()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

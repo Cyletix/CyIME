@@ -10,9 +10,28 @@ on:
     paths: ['tools/speech_lab/public_speech/**']
 
 jobs:
-  probe:
+  clips:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - run: python3 tools/speech_lab/public_speech/probe.py
+      - run: pip install -q numpy pyarrow soundfile soxr
+      - run: python3 tools/speech_lab/public_speech/clips.py clips && cut -f1 clips/clips.tsv | sort | uniq -c && du -sh clips
+      - uses: actions/upload-artifact@v7
+        with: { name: clips, path: clips, retention-days: 3, compression-level: 1 }
+  hear:
+    needs: clips
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [xasr, xstream, sense, para]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: clips, path: clips }
+      - run: pip install -q numpy soundfile sherpa-onnx==1.13.8
+      - run: python3 tools/speech_lab/public_speech/hear.py ${{ matrix.model }} clips ${{ matrix.model }}.tsv
+      - uses: actions/upload-artifact@v7
+        with: { name: 'heard-${{ matrix.model }}', path: '${{ matrix.model }}.tsv', retention-days: 14 }
