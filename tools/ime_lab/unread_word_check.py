@@ -27,10 +27,11 @@ CASES = [
     (None, "mengtuoshisanyitianchijici", "蒙脱石散一天吃几次", ALL), (None, "yunnanbaiyaoyitianchijici", "云南白药一天吃几次", ALL),
     (None, "shaoxiancaoduoshaoqianyifen", "烧仙草多少钱一份", ALL), (None, "wohuizuoshaoxiancao", "我会做烧仙草", ALL),
     (None, "tayouzhiqiguanyan", "他有支气管炎", ALL),
-    (None, "mingtianquzuoweijing", "明天去做胃镜", ALL), (None, "shangzhougangzuowanzhenjiu", "上周刚做完针灸", ALL),
-    ("我会做", "shaoxiancao", "烧仙草", ALL), ("上周刚做完", "zhenjiu", "针灸", ALL),
+    (None, "mingtianquzuoweijing", "明天去做胃镜", ALL), (None, "shangzhougangzuowanzhenjiu", "上周刚做完针灸", ("14键", "九键")),
+    ("我会做", "shaoxiancao", "烧仙草", ALL), ("上周刚做完", "zhenjiu", "针灸", NINE),
     # 照旧的：同音、同键的常用说法不让给它们。
-    (None, "womenmingtianqukanfangzi", "我们明天去看房子", ALL), (None, "zhejianshiwozhendebuzhidao", "这件事我真的不知道", ALL)]
+    (None, "womenmingtianqukanfangzi", "我们明天去看房子", ALL), (None, "zhejianshiwozhendebuzhidao", "这件事我真的不知道", ALL),
+    (None, "nitingwoshuodezhunbuzhun", "你听我说的准不准", ALL), (None, "yaoshifangzaichoutili", "钥匙放在抽屉里", ALL)]
 
 
 def main() -> int:
