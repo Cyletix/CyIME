@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include <person_names.h>
 #include <t9_ngram_model.h>
 #include <t9_sentence_scorer.h>
 
@@ -35,8 +36,19 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
     const double counts = ngram->LogProb(T9NgramModel::kUnseen, id);
     if (counts < T9UnreadCount()) counted.emplace(word, counts);
   };
+  // 张欣怡 typed by itself: more people are called so than write of 张歆艺 alone, whom the word model counts and the sentence
+  // model does not know. Where the whole text is a name and another one of the same surname has a commoner given name, no help.
+  const auto names = cyime::PersonNames::Shared();
+  const auto namesake = [&](const std::string& text) {
+    constexpr size_t kSurname = 3, kName = 9;  // bytes: one Han character, three of them
+    if (!names || text.size() != kName || !(names->Percent(text.substr(0, kSurname)) > 0)) return false;
+    const double given = names->Given(text.substr(kSurname));
+    return std::any_of(texts.begin(), texts.end(), [&](const std::string& other) {
+      return other.size() == kName && !other.compare(0, kSurname, text, 0, kSurname) && names->Given(other.substr(kSurname)) > given;
+    });
+  };
   for (size_t j = 0; j < texts.size(); ++j)
-    if (std::isfinite((*scores)[j])) each_word(j, note);
+    if (std::isfinite((*scores)[j]) && !namesake(texts[j])) each_word(j, note);
   if (counted.empty()) return;
   // The first few places of each are enough to see what the model makes of it there.
   constexpr size_t kPlaces = 3;
