@@ -99,6 +99,36 @@ class LearningGateTest(unittest.TestCase):
         with self.assertRaisesRegex(m.GateError, '重新回放'):
             m.check(self.root)
 
+    def test_every_engine_source_that_ranks_candidates_voids_the_receipt(self):
+        # 2026-12-29: these were missing from a hand-written list, and an old receipt still passed after they changed.
+        jni = self.root / 'app/src/main/jni'
+        for name in ('librime_jni/homophone_slips.h', 'librime-t9/src/t9_sentence_scorer.cc', 'librime-t9/src/brand_new_rule.h'):
+            with self.subTest(name):
+                self.score()
+                path = jni / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('rule\n', encoding='utf-8')
+                with self.assertRaisesRegex(m.GateError, '重新回放'):
+                    m.check(self.root)
+        # Tests and log-only headers rank nothing.
+        self.score()
+        for name in ('librime_jni/test/some_test.cc', 'librime-t9/src/t9_log.h'):
+            path = jni / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('x\n', encoding='utf-8')
+        m.check(self.root)
+
+    def test_dictionary_changes_are_reported_without_voiding_the_receipt(self):
+        table = self.root / 'app/data/cyime_new_words.tsv'
+        table.parent.mkdir(parents=True)
+        table.write_text('词\tci\t1\n', encoding='utf-8')
+        receipt = self.score()
+        self.assertEqual(m.data_note(self.root, receipt), '')
+        table.write_text('词\tci\t2\n', encoding='utf-8')
+        self.assertIn('词库改过', m.data_note(self.root, m.check(self.root)))
+        del receipt['dataFingerprint']
+        self.assertIn('看不出来', m.data_note(self.root, receipt))
+
     def test_learning_that_loses_first_choices_fails(self):
         lost = {f'c{i}' for i in range(10, 10 + m.ALLOWED_LOST + 3)}
         receipt = self.score(learned_wrong={'c1', 'c2'} | lost)

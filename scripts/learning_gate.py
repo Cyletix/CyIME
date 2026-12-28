@@ -60,16 +60,31 @@ EFFECT_MIN_READINGS = 8                   # 每种布局至少量这么多个读
 EFFECT_BROKEN_MARGIN = 2                  # 换一句：被带坏的最多比修好的多这么多句
 
 # 决定「学过的词怎么排」的源码和配置：改了任何一个，旧回执作废。
+# 引擎那三个目录整个算上（2026-12-29）：以前一个一个列，同音字规则（homophone_slips.h）、整句打分
+# （t9_sentence_scorer.cc）这些后来加的都漏了，改了它们、配着改之前的回执，门禁照样说通过。
 FINGERPRINT_GLOBS = (
     "app/src/main/jni/cmake/RimeDictionary.patch",
     "app/src/main/jni/cyime_rime/*.cc",
     "app/src/main/jni/cyime_rime/*.h",
-    "app/src/main/jni/librime-t9/src/learned_*.h",
-    "app/src/main/jni/librime-t9/src/called_names.h",  # 挑过的同事在句子里排在生人前面
-    "app/src/main/jni/librime-t9/src/menu_likelihood.h",
-    "app/src/main/jni/librime_jni/candidate_policy.cc",
+    "app/src/main/jni/librime-t9/src/*.cc",
+    "app/src/main/jni/librime-t9/src/*.h",
+    "app/src/main/jni/librime_jni/*.cc",
+    "app/src/main/jni/librime_jni/*.h",
     "app/build-logic/tasks-chinese.gradle.kts",
     "app/src/main/assets/rime_chinese/*.schema.yaml",
+)
+# 只写日志、只在电脑上回放时导出数据，不碰排序。要往这里加，先确认它一行排序都不决定。
+FINGERPRINT_SKIP = frozenset(("t9_log.h", "sentence_dump.h"))
+
+# 词库、词频表。它们常改，改了不作废回执，但 check 会写明「回放以后词库改过」，别当成量过。
+DATA_GLOBS = (
+    "app/data/*.tsv",
+    "app/data/*.txt",
+    "app/data/*.gz",
+    "app/data/*.lua",
+    "app/src/main/assets/rime_chinese/*.dict.yaml",
+    "app/src/main/assets/rime_chinese/*.tsv",
+    "app/src/main/assets/rime_chinese/cyime_*.txt",
 )
 
 
@@ -77,15 +92,35 @@ class GateError(Exception):
     pass
 
 
-def fingerprint(root: Path) -> str:
+def digest_files(root: Path, globs, skip=frozenset()) -> tuple[str, int]:
     digest = hashlib.sha256()
-    files = sorted({p for pattern in FINGERPRINT_GLOBS for p in root.glob(pattern) if p.is_file()})
-    if not files:
-        raise GateError("找不到引擎源码，指纹算不出来")
+    files = sorted({p for pattern in globs for p in root.glob(pattern) if p.is_file() and p.name not in skip})
     for path in files:
         digest.update(path.relative_to(root).as_posix().encode("utf-8") + b"\0")
-        digest.update(path.read_bytes().replace(b"\r\n", b"\n") + b"\0")  # Windows 检出的换行不算改动
-    return digest.hexdigest()
+        content = path.read_bytes()
+        if path.suffix != ".gz":
+            content = content.replace(b"\r\n", b"\n")  # Windows 检出的换行不算改动
+        digest.update(content + b"\0")
+    return digest.hexdigest(), len(files)
+
+
+def fingerprint(root: Path) -> str:
+    value, count = digest_files(root, FINGERPRINT_GLOBS, FINGERPRINT_SKIP)
+    if not count:
+        raise GateError("找不到引擎源码，指纹算不出来")
+    return value
+
+
+def data_fingerprint(root: Path) -> str:
+    return digest_files(root, DATA_GLOBS)[0]
+
+
+def data_note(root: Path, receipt: dict) -> str:
+    """词库和回放那时不一样时要说的话；一样时为空。"""
+    recorded = receipt.get("dataFingerprint")
+    if recorded is None:
+        return "；注意：这份回执没记词库是哪一版，词库后来改没改过看不出来"
+    return "" if recorded == data_fingerprint(root) else "；注意：回放以后词库改过，新词库没带学习记录量过"
 
 
 def load_ranks(path: Path) -> dict[str, int]:
@@ -225,6 +260,7 @@ def score(root: Path, corpus: Path, layouts: dict[str, tuple[Path, Path]], user_
         results[name]["passed"] = results[name]["passed"] and not results[name]["effectProblems"]
     absent = [name for name in REQUIRED_LAYOUTS if name not in results or "seed" not in results[name]]
     receipt = {"gateVersion": GATE_VERSION, "fingerprint": fingerprint(root),
+               "dataFingerprint": data_fingerprint(root),
                "corpusSha256": hashlib.sha256(corpus.read_bytes()).hexdigest(), "userDictSha256": user_dict_sha,
                "seedDictSha256": hashlib.sha256(seed_dict.read_bytes()).hexdigest(),
                "allowedLost": ALLOWED_LOST, "allowedScore": ALLOWED_SCORE, "fewPicks": FEW_PICKS, "layouts": results,
@@ -310,7 +346,7 @@ def main(argv=None) -> int:
     except GateError as exc:
         print(f"[学习门禁] 没过：{exc}", file=sys.stderr)
         return 1
-    print(f"[学习门禁] {'通过' if receipt['passed'] else '没过'}：{describe(receipt)}")
+    print(f"[学习门禁] {'通过' if receipt['passed'] else '没过'}：{describe(receipt)}{data_note(args.root, receipt)}")
     return 0 if receipt["passed"] else 1
 
 
