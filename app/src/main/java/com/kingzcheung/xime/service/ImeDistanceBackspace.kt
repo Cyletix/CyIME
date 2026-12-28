@@ -19,6 +19,8 @@ internal class ImeDistanceBackspace(private val service: XimeInputMethodService,
     private var code: DragCode? = null
     private var english = ""
     private var invalid = false
+    /** 引擎正忙/编码还没读出来时的连续失手次数：够几次才作废整段手势。 */
+    private var misses = 0
     /** Fixed by the first non-zero count: negative counts are a right swipe (forward delete). */
     private var forward: Boolean? = null
     @Volatile private var desired = -1
@@ -43,6 +45,9 @@ internal class ImeDistanceBackspace(private val service: XimeInputMethodService,
             if (invalid || !current()) return@postRimeJob
             val engine = service.rimeEngine
             val composing = engine.compositionActiveForDeletion()
+            // 引擎正忙（刚定过字、正在重建组合/部署）：这一下先不算，手指继续滑还能接上。以前直接当作废，
+            // 左滑删键就会偶发「什么都没删」（12-28 用户）。
+            if (composing == null) return@postRimeJob
             val romaji = initial.inputProfile.scheme == InputScheme.ROMAJI && !initial.isAsciiMode
             if (romaji && (composing == true || code != null) && !service.japaneseInputController.canDragReading()) {
                 invalid = true
@@ -73,12 +78,22 @@ internal class ImeDistanceBackspace(private val service: XimeInputMethodService,
                         }
                     }
                 }
-                if (document == null && code == null) { invalid = true; return@postRimeJob }
+                if (document == null && code == null) {
+                    // 组合还没读出来（引擎刚忙过一阵）：留着重试，别让整段手势直接作废。
+                    if (++misses < 3) return@postRimeJob
+                    invalid = true
+                    return@postRimeJob
+                }
             }
             if (count != desired) return@postRimeJob
             val preedit = code
             if (preedit != null) {
-                val result = preedit.move(engine, count, ::current) ?: run { invalid = true; return@postRimeJob }
+                val result = preedit.move(engine, count, ::current)
+                if (result == null) {
+                    if (++misses < 3) return@postRimeJob
+                    invalid = true
+                    return@postRimeJob
+                }
                 withContext(Dispatchers.Main) {
                     if (current() && service.editorConnection() === ic) {
                         if (preedit.t9) service.keyboardCallbacks?.onT9RefreshAfterPreeditEdit?.invoke()
@@ -135,11 +150,17 @@ internal class ImeDistanceBackspace(private val service: XimeInputMethodService,
 internal class DragCode private constructor(
     private val original: String, private val caret: Int, private val schema: String, val t9: Boolean,
     private val forward: Boolean, private val romaji: Boolean,
+    /** 已选定（定过字、九键重选、长按分词）那一段的长度：删编码只能删到它后面。 */
+    private val locked: Int = 0,
 ) {
     private var expected = original
     private var revision = 0L
+    /** 有已选定段时按真键回放，记已删了几个；滑回来不恢复（和九键数字同一条规矩）。 */
+    private var applied = 0
+    private var last: RimeProcessResult? = null
 
     fun move(engine: RimeEngine, count: Int, current: () -> Boolean): RimeProcessResult? {
+        if (locked > 0) return moveByKeys(engine, count, current)
         val next = when {
             romaji -> dragRomaji(original, count)
             forward -> original.removeRange(caret, (caret + count).coerceAtMost(original.length))
@@ -160,13 +181,35 @@ internal class DragCode private constructor(
         return result
     }
 
+    /**
+     * 有已选定的一段（定过字 / 九键重选 / 长按分词）：按真实 Backspace 键一个个删。
+     * 走不了 setInput——那会重建整个组合，把定好的字放回候选里去。
+     */
+    private fun moveByKeys(engine: RimeEngine, count: Int, current: () -> Boolean): RimeProcessResult? {
+        val target = count.coerceIn(0, original.length - locked)
+        if (target <= applied) return last
+        val result = engine.deleteDragCodeKeys(expected, target - applied, floor = locked, schema = schema,
+            current = current) ?: return null
+        applied = target
+        expected = result.inputText
+        revision = result.engineRevision
+        last = result
+        return result
+    }
+
     companion object {
         fun open(engine: RimeEngine, state: InputUIState, forward: Boolean = false): DragCode? {
             val (snap, digits) = engine.readDeleteDragInput(state.currentSchemaId) ?: return null
             val raw = snap.getOrNull(0)?.takeIf { it.isNotEmpty() && it.all { ch -> ch.code in 32..126 } } ?: return null
             val caret = snap.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0..raw.length } ?: return null
-            // Rebuilding a selected/locked reading would lose information on undo.
-            if (snap.getOrNull(2) != "0" || !snap.getOrNull(3).isNullOrEmpty()) return null
+            // 有已选定的一段（定过字、九键重选、长按分词）：只删它后面的编码，走按键回放。
+            // 以前这里直接放弃，整段编码被当作「锁定」清空掉，删不掉未上屏的字母（12-28 用户）。
+            val confirmed = snap.getOrNull(2)?.toIntOrNull() ?: return null
+            val confirmedText = snap.getOrNull(3).orEmpty()
+            if (confirmed !in 0..raw.length) return null
+            val locked = if (confirmed > 0 || confirmedText.isNotEmpty()) confirmed else 0
+            // 按键回放只从末尾往回删：光标在中间、往右删、九键都不走这条。
+            if (locked > 0 && (forward || caret != raw.length || locked >= caret)) return null
             val t9 = digits.isNotEmpty()
             val romaji = state.inputProfile.scheme == InputScheme.ROMAJI
             if (romaji && (t9 || forward || caret != raw.length)) return null
@@ -174,7 +217,7 @@ internal class DragCode private constructor(
             if (t9 && (caret != raw.length || !raw.all { it in '2'..'9' } || digits != raw)) return null
             // Nine-key digits always end at the caret: nothing after it to delete.
             if (forward && (t9 || caret == raw.length)) return null
-            return DragCode(raw, caret, state.currentSchemaId, t9, forward, romaji)
+            return DragCode(raw, caret, state.currentSchemaId, t9, forward, romaji, locked)
         }
     }
 }
