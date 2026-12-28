@@ -41,7 +41,14 @@ struct T9Weighed {
   // ten times as many typed with the misreading, so where the misread one leads the other stands right behind it, unless
   // it is far behind or the user picked the word read so before
   // (PolicyTranslation::PutReadRightNext, 2026-12-27).
-  std::map<string, an<Sentence>> read_right;
+  struct ReadRight {
+    an<Sentence> sentence;
+    double behind;  // the misread one, in what the sentence model gives (ln units, before its weight)
+    // Each word read right there is a common one of the dictionary (展厅), not pieces put together (却长 for 怯场) and not a
+    // rare word or a misspelling of the one misread (捉急 for 着急, 一摸一样).
+    bool words;
+  };
+  std::map<string, ReadRight> read_right;
   std::function<void(const an<Sentence>&)> describe = [](const an<Sentence>&) {};
 };
 std::shared_ptr<const T9Weighed> T9WeighedSentences();
