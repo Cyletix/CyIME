@@ -775,7 +775,6 @@ fun KeyboardView(
             Modifier.keyboardBackground(themeScheme.keyboardBackground, state.isDarkTheme, keyboardBgColor,
                 imageSlot = backgroundImageSlot)
         } else null,
-        contentPaintsBackground = contentPaint != null,
         // 分体两半按屏幕对称：挖孔或横屏导航栏只在一边时，另一边也往里让同样多。
         symmetricSides = inputPreferences.splitKeyboardEnabled && !state.handwritingExpanded &&
             splitsFullWidth(state.currentSchemaId, state.isAsciiMode, state.isFloatingMode),
