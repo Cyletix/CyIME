@@ -175,6 +175,14 @@ inline T9Ending T9EndingOf(const Sentence& sentence, const string& input, size_t
   return ending;
 }
 
+// `text` without its last `count` characters.
+inline string T9WithoutLast(const string& text, int count) {
+  size_t at = text.size();
+  for (; count > 0 && at > 0; --count)
+    while (at > 0 && (static_cast<unsigned char>(text[--at]) & 0xC0) == 0x80) {}
+  return text.substr(0, at);
+}
+
 // Adds it to the sentence model's `scores` of `texts`, which stand after `left_context`. `sentence(i)`: how texts[i] is read.
 // `begun` (t9/last_key_begun, in the scores' ln units): what a sentence gets besides whose last character is only begun, which
 // says that people pause in the middle of one; below 0: nothing is done. One that ends in a key that is a whole syllable (啊) may be finished as it
@@ -190,7 +198,8 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
   // Host comparisons: CYIME_LAST_KEY=0 is as before.
   const auto setting = [](const char* name, double usual) { const char* v = std::getenv(name); return v && *v ? std::atof(v) : usual; };
   static const double on = setting("CYIME_LAST_KEY", 1), whole_set = setting("CYIME_LAST_KEY_WHOLE", -1),
-                      begun_set = setting("CYIME_LAST_KEY_SHARE", 0.75), more = setting("CYIME_LAST_KEY_BEGUN", -99);
+                      begun_set = setting("CYIME_LAST_KEY_SHARE", 0.75), more = setting("CYIME_LAST_KEY_BEGUN", -99),
+                      rival = setting("CYIME_LAST_KEY_RIVAL", 1);
   if (!(on > 0)) return {};
   if (whole_set >= 0) whole_share = whole_set;
   begun_share = begun_set;
@@ -205,6 +214,29 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
   for (size_t i = 0; i < texts.size(); ++i) {
     if (!std::isfinite((*scores)[i])) continue;
     endings[i] = T9EndingOf(sentence(i), input, start, prism);
+  }
+  // 很适合您, all of nin typed, is no pause in the middle of 很适合你呢 (2026-12-28): where a sentence ends in 您, nothing speaks
+  // for the same one with 你 and a character that n only begins. All of those together (呢, 能, 那, on 14 keys 吧 as well) had
+  // outweighed it, and 您 closes a sentence three times as often as somebody stops there. No other character needs it, and
+  // done for all it takes back most of what this is for: 有什么藏 for 有什么餐 and the g of 馆.
+  std::set<string> polite;
+  static const string kNin = "您";
+#if defined(CYIME_T9_WORK_COUNTERS)
+  if (rival > 0)
+#endif
+  for (size_t i = 0; i < texts.size(); ++i) {
+    if (endings[i].begun || !std::isfinite((*scores)[i]) || texts[i].size() < kNin.size() ||
+        texts[i].compare(texts[i].size() - kNin.size(), kNin.size(), kNin) != 0) continue;
+    // Typed so, not read for nim, which 你吗 begins with.
+    const auto& words = sentence(i).components();
+    if (words.empty() || words.back().code.empty()) continue;
+    bool typed = false;
+    for (size_t keys = 2; keys <= 3 && !typed; ++keys)
+      typed = input.size() >= keys && T9KeysSpell(prism, input.substr(input.size() - keys), words.back().code.back()) == 1;
+    if (typed) polite.insert(T9WithoutLast(texts[i], 1));
+  }
+  for (size_t i = 0; i < texts.size(); ++i) {
+    if (endings[i].begun && polite.count(T9WithoutLast(texts[i], 2))) endings[i] = T9Ending();
     if (!endings[i].keys.empty() && (endings[i].begun || whole_share > 0)) by_keys[endings[i].keys].push_back(i);
   }
   for (const auto& group : by_keys) {
@@ -220,10 +252,7 @@ vector<double> T9WeighLastKey(const string& model, const string& left_context, c
     struct Same { double least = std::numeric_limits<double>::infinity(); bool alone = false; };
     std::map<std::pair<string, bool>, Same> same;
     const auto like = [&](size_t k) {
-      const string& text = ending[k];
-      size_t at = text.size();
-      while (at > 0 && (static_cast<unsigned char>(text[--at]) & 0xC0) == 0x80) {}
-      return std::make_pair(text.substr(0, at), endings[group.second[k]].begun);
+      return std::make_pair(T9WithoutLast(ending[k], 1), endings[group.second[k]].begun);
     };
     for (size_t k = 0; k < ending.size(); ++k) {
       if (!std::isfinite(gains[k])) continue;
