@@ -69,7 +69,9 @@ struct CalledName {
 
 inline double CalledShare(const PersonNames& names, const std::string& surname) {
   const double share = names.Percent(surname);
-  return share > 0 && names.Surnamelike(surname) >= kHardlyASurname ? share : 0;
+  // 和老板谈, 和老师说 are said more than 何老板, 何老师, on the same keys: a stranger of this name gets no gain (e^-kCalledGain).
+  constexpr double kLikeAnd = 0.135;
+  return share > 0 && names.Surnamelike(surname) >= kHardlyASurname ? share * (surname == "何" ? kLikeAnd : 1) : 0;
 }
 
 // The surnames of `text` with a form of address behind them (张姐, 欧阳老师) or 小, 老 before them (小李, 老王), from the left.
