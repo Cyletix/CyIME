@@ -1861,8 +1861,9 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     }
     if (names) lm.said = names->Of(entry->text);
     if (names && entry->commit_count > 0) {
-      if (lm.id == ::T9NgramModel::kUnseen || std::isfinite(cyime::PersonGain())) lm.known_by = o.t9_ngram_->KnownPerson(entry->text, lm.id);
-      cyime::KnownCalled::Note(entry->text, lm.known_by != ::T9NgramModel::kUnseen);
+      const int32_t surname = o.t9_ngram_->KnownPerson(entry->text, lm.id);
+      if (lm.id == ::T9NgramModel::kUnseen) lm.known_by = surname;  // a word of the model gets LearnedTextBonus below
+      cyime::KnownCalled::Note(entry->text, surname != ::T9NgramModel::kUnseen);
     }
     lm.particle = o.t9_final_particles_ && o.t9_final_particles_->count(entry->text);
     if (evidence && lm.parts.empty() && entry->evidence_bonus > 0)

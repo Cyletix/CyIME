@@ -20,8 +20,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
+#include <map>
 #include <mutex>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -54,7 +54,7 @@ inline double CalledGain() {
 
 // Who stands in for somebody known by the full name.
 constexpr char kPersonAs[] = "王哥";
-constexpr double kPersonGain = 2.0;
+constexpr double kPersonGain = 1.0;
 
 inline double PersonGain() {
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -126,14 +126,19 @@ class KnownCalled {
   // `person`: the text is somebody's full name (T9NgramModel::KnownPerson).
   static void Note(const std::string& text, bool person = false) {
     constexpr size_t kLeast = 6, kMost = 12, kPeople = 256;  // 张姐, 欧阳老师
-    if (text.size() < kLeast || text.size() > kMost || Has(text)) return;
+    if (text.size() < kLeast || text.size() > kMost || (person ? IsPerson(text) : Has(text))) return;
     const auto names = PersonNames::Shared();
     if (!names) return;
     const auto called = CalledNames(text, *names);
     if (!person && (called.size() != 1 || called.front().from != 0 || called.front().length != text.size() ||
         names->Surnamelike(text.substr(called.front().at, called.front().bytes)) < PersonNames::kSurnameAtLeast)) return;
     std::lock_guard<std::mutex> hold(State().lock);
-    if (State().people.size() < kPeople && State().people.insert(text).second) ++State().revision;
+    if (const auto found = State().people.find(text); found != State().people.end()) {
+      if (found->second != person) found->second = person, ++State().revision;
+    } else if (State().people.size() < kPeople) {
+      State().people.emplace(text, person);
+      ++State().revision;
+    }
     State().count.store(State().people.size(), std::memory_order_relaxed);
   }
   // Something learned was taken back or deleted: whoever still has picks is met again by the next look-up.
@@ -161,7 +166,7 @@ class KnownCalled {
       if (names.Percent(text.substr(at, kHan)) > 0 || names.Percent(text.substr(at, 2 * kHan)) > 0)
         for (size_t n = kMost; !length && n >= kLeast; --n)
           if (at + n * kHan <= text.size())
-            if (const std::string whole = text.substr(at, n * kHan); Has(whole) && names.PersonsSurname(whole) >= 0) length = n * kHan;
+            if (IsPerson(text.substr(at, n * kHan))) length = n * kHan;
       if (length) out.push_back({at, length, 0, at, length});
       at += length ? length : kHan;
     }
@@ -169,9 +174,14 @@ class KnownCalled {
   }
 
  private:
+  static bool IsPerson(const std::string& text) {
+    std::lock_guard<std::mutex> hold(State().lock);
+    const auto found = State().people.find(text);
+    return found != State().people.end() && found->second;
+  }
   struct People {
     std::mutex lock;
-    std::set<std::string> people;
+    std::map<std::string, bool> people;  // true: a full name
     std::atomic<size_t> count{0};
     std::atomic<unsigned> revision{0};
   };

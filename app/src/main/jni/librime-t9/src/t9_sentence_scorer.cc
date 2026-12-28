@@ -142,6 +142,7 @@ double AfterGap() { return kAfterGap; }
 // How many sentences are read again with the commonest surname (called_names.h), those of the likeliest first.
 constexpr size_t kCalledMost = 6;
 size_t CalledMost() { return kCalledMost; }
+constexpr size_t kPeopleMost = 4;  // the same with a full name the user knows
 
 std::mutex text_after_mutex;
 std::string text_after;    // the Han characters read
@@ -352,36 +353,35 @@ struct SentenceScorer {
     const auto names = cyime::PersonNames::Shared();
     const double common = names ? names->Percent(cyime::kCommonSurname) : 0;
     if (!(common > 0)) return scores;
-    struct Called { size_t text, as; double less; bool known; };
+    struct Called { size_t text, as; double less; bool known, person; };  // person: by the full name
     std::vector<Called> called;
     std::vector<std::string> as;  // the sentences with the commonest surname, each once
     std::vector<size_t> order;
     for (size_t i = 0; i < texts.size(); ++i)
       if (std::isfinite(scores[i])) order.push_back(i);
     std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return scores[a] > scores[b]; });
+    // Where text `i` stands with `stand_in` for the bytes from `from` on; as.size() when `most` sentences are asked for already.
+    const auto read_as = [&](size_t i, size_t from, size_t bytes, const std::string& stand_in, size_t most) {
+      std::string other = texts[i];
+      other.replace(from, bytes, stand_in);
+      const size_t at = std::find(as.begin(), as.end(), other) - as.begin();
+      if (at == as.size() && as.size() < most) as.push_back(std::move(other));
+      return at;
+    };
+    // First the people known by their full names, whose sentences are far down as yet: six 张总, 李姐 before them would take every place.
+    for (const size_t i : order)
+      for (const auto& person : cyime::KnownCalled::PeopleIn(texts[i], *names))
+        if (const size_t at = read_as(i, person.at, person.bytes, cyime::PersonAs(), kPeopleMost); at < as.size())
+          called.push_back({i, at, std::log(cyime::KnownShare() / common) + cyime::PersonGain(), true, true});
+    const size_t most = as.size() + CalledMost();
     for (const size_t i : order) {
       for (const auto& name : cyime::CalledNames(texts[i], *names)) {
-        std::string other = texts[i];
-        other.replace(name.at, name.bytes, cyime::kCommonSurname);
-        size_t at = std::find(as.begin(), as.end(), other) - as.begin();
-        if (at == as.size()) {
-          if (as.size() >= CalledMost()) continue;
-          as.push_back(std::move(other));
-        }
+        const size_t at = read_as(i, name.at, name.bytes, cyime::kCommonSurname, most);
+        if (at == as.size()) continue;
         // Somebody picked before, or named in the text before.
         const std::string whole = texts[i].substr(name.from, name.length);
         const bool known = cyime::KnownCalled::Has(whole) || left_context.find(whole) != std::string::npos;
-        called.push_back({i, at, std::log((known ? cyime::KnownShare() : name.share) / common) + cyime::CalledGain(), known});
-      }
-      for (const auto& person : cyime::KnownCalled::PeopleIn(texts[i], *names)) {
-        std::string other = texts[i];
-        other.replace(person.at, person.bytes, cyime::PersonAs());
-        size_t at = std::find(as.begin(), as.end(), other) - as.begin();
-        if (at == as.size()) {
-          if (as.size() >= CalledMost()) continue;
-          as.push_back(std::move(other));
-        }
-        called.push_back({i, at, std::log(cyime::KnownShare() / common) + cyime::PersonGain(), true});
+        called.push_back({i, at, std::log((known ? cyime::KnownShare() : name.share) / common) + cyime::CalledGain(), known, false});
       }
     }
     if (called.empty() || hurry()) return scores;
@@ -395,9 +395,9 @@ struct SentenceScorer {
     // The same sentence with a stranger of the same keys (徐老师) says no more than the one with somebody he knows (许老师).
     std::vector<double> strangers(as.size(), -std::numeric_limits<double>::infinity());
     for (const auto& one : called)
-      if (!one.known) strangers[one.as] = std::max(strangers[one.as], scores[one.text]);
+      if (!one.known && !one.person) strangers[one.as] = std::max(strangers[one.as], scores[one.text]);
     for (const auto& one : called)
-      if (one.known && strangers[one.as] - scores[one.text] < cyime::kKnownReach)
+      if (one.known && !one.person && strangers[one.as] - scores[one.text] < cyime::kKnownReach)
         scores[one.text] = std::max(scores[one.text], strangers[one.as] + cyime::kKnownAhead);
     return scores;
   }

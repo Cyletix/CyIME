@@ -645,21 +645,15 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // Words scored once whole in score_text (a mixed word; two characters or more the word model lacks), from every
     // sentence this choice is among, by text: the most any of them weighs.
     std::map<string, double> shared_wholes;
-    // Somebody the user has picked before whose full name the word model has as a word (刘磊, 赵明): by the text, the surname.
-    std::map<string, int32_t> known_people;
     {
-      const bool people = std::isfinite(cyime::PersonGain());
       auto gather = [&](const deque<an<Sentence>>* list) {
         if (!list) return;
         for (const auto& sentence : *list) {
           if (!sentence) continue;
           for (const auto& word : sentence->components()) {
             const int32_t id = word_id(word.text);
-            if (word.commit_count > 0) {  // 许老师, 刘磊: somebody he knows (called_names.h)
-              const int32_t surname = ngram->KnownPerson(word.text, id);
-              cyime::KnownCalled::Note(word.text, surname != ::T9NgramModel::kUnseen);
-              if (people && surname != ::T9NgramModel::kUnseen && id != ::T9NgramModel::kUnseen) known_people[word.text] = surname;
-            }
+            if (word.commit_count > 0)  // 许老师, 刘磊: somebody he knows (called_names.h)
+              cyime::KnownCalled::Note(word.text, ngram->KnownPerson(word.text, id) != ::T9NgramModel::kUnseen);
             // Only what the user typed: a dictionary word the model lacks is weighed by a rough rule
             // (kDictionaryToModel), and shared it put rare words over sentences a new install has right
             // (我要和我姐去住宿 lost to 截污治污).
@@ -741,7 +735,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const double weight = shared.second + kDictionaryToModel;
           auto same = std::find_if(wholes.begin(), wholes.end(),
                                    [&](const Whole& w) { return w.start == char_start && w.end == char_end; });
-          const int32_t known_by = names ? names->PersonsSurname(shared.first) : ::T9NgramModel::kUnseen;
+          const int32_t known_by = ngram->KnownPerson(shared.first, ::T9NgramModel::kUnseen);
           if (same == wholes.end()) wholes.push_back({char_start, char_end, weight, known_by});
           else { same->weight = std::max(same->weight, weight); same->known_by = known_by; }
         }
@@ -769,9 +763,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         kept_start = ngram_sentence_start;
       }
       // Scores after a context are not kept by prefix (the kept states assume no history).
-      const bool someone = std::any_of(known_people.begin(), known_people.end(),
-                                       [&](const auto& person) { return text.find(person.first) != string::npos; });
-      const bool keep = wholes.empty() && !someone && !with_context;
+      const bool keep = wholes.empty() && !with_context;
       vector<vector<State>> states(n + 1);
       if (with_context && after_number) {
         states[0].push_back({-std::log(2.0), context_prev2, context_prev1, true});
@@ -807,9 +799,6 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             double as_name = said.Any() && from.started ? names->Next(from.prev1, said) : cyime::PersonNames::Never();
             if (whole != wholes.end() && whole->known_by != ::T9NgramModel::kUnseen)
               as_name = next_word(whole->known_by) + names->After(whole->known_by) + std::log(cyime::PersonNames::kKnown);
-            if (someone && id != ::T9NgramModel::kUnseen && end - start > 1)
-              if (const auto person = known_people.find(text.substr(at[start], at[end] - at[start])); person != known_people.end())
-                as_name = cyime::PersonNames::Either(as_name, next_word(person->second) + names->After(person->second) + std::log(cyime::PersonNames::kKnown));
             if (unread && !std::isfinite(as_name)) continue;
             const double as_word = unread ? cyime::PersonNames::Never() : whole != wholes.end() ? whole->weight : next_word(id);
             const double value = from.value + cyime::PersonNames::Either(as_word, as_name);

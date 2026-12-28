@@ -263,6 +263,11 @@ TEST_F(NgramModelTest, AGivenNameAfterASurnameIsReadAsAName) {
   EXPECT_EQ(-1, names->PersonsSurname("我老师"));
   EXPECT_EQ(model->Id("的"), names->SurnameOf("的心怡"));
   EXPECT_EQ(-1, names->PersonsSurname("的心怡"));
+  // Somebody the user knows by the full name; a given name the table lacks too, but not a phrase put together.
+  const int32_t none = T9NgramModel::kUnseen;
+  EXPECT_EQ(model->Id("我"), model->KnownPerson("我心怡", none));
+  EXPECT_EQ(model->Id("我"), model->KnownPerson("我轶牧", none));
+  for (const char* phrase : {"我轶的", "我的牧", "的轶牧", "你轶牧", "我老师", "我们", "轶牧", "我", ""}) EXPECT_EQ(none, model->KnownPerson(phrase, none)) << phrase;
   model->UseNames((directory / "missing.txt").string());
   EXPECT_EQ(names, model->Names()) << "read once";
 }
