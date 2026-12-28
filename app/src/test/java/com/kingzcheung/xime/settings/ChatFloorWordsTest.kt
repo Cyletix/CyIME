@@ -70,6 +70,16 @@ class ChatFloorWordsTest {
         )) assertTrue("$common $other", weight(common.first, common.second) > weight(other.first, other.second))
     }
 
+    @Test fun `a verb with the person it is about outweighs the rare word read the same`() {
+        // 2026-12-29：打 fawo 先出「罚我」、laiwo「赖我」、fangge「放歌」。
+        for ((common, rare) in listOf(
+            ("发我" to "fa wo") to ("罚我" to "fa wo"),
+            ("来我" to "lai wo") to ("赖我" to "lai wo"),
+            ("回我" to "hui wo") to ("归我" to "gui wo"),
+            ("放个" to "fang ge") to ("放歌" to "fang ge"),
+        )) assertTrue("$common $rare", weight(common.first, common.second) > weight(rare.first, rare.second))
+    }
+
     @Test fun `a character and a particle can be typed as one`() {
         for ((text, code) in listOf("没啊" to "mei a", "对哇" to "dui wa", "妈耶" to "ma ye", "早呀" to "zao ya", "赞啊" to "zan a", "哎呦" to "ai you"))
             assertTrue(text, weight(text, code) >= 500)
