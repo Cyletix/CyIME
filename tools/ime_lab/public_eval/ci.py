@@ -21,6 +21,8 @@ with "mixed": true has 中英混输 on.
 "touch": [{"schema": "t9_pinyin", "mode": "slip"}, ...] types the sentences of "cases" with a simulated finger instead
 (touch_sim/README.md): one entry a machine ("shards" is their number), "mode" clean | slip | wrong | drop | extra | swap, "args" more arguments for
 gen_merged.py / gen2.py, "half", "every" and "from" as wanted; every run gets the same taps. "points": "plain" keeps them from the engine, as a physical keyboard does.
+"near": ["si ling er", ...] keeps only the clauses whose keys contain those of one of these readings on 26, 14 or nine keys: what new
+dictionary words for these readings could get in the way of. With "half": "all" a few hundred clauses say more than a third of the set.
 "dump": true prints keys.tsv, out-*.tsv and pool-*.tsv tar.zst-compressed in base64 lines "DUMP <line>" at the end of the
 score step's log, for offline work where the run's attachments cannot be downloaded.
 
@@ -88,6 +90,14 @@ def engine_file(engine):
     return str(path if path.exists() else Path("/home/runner/engines/engine.tar.zst"))
 
 
+def near(pinyin, readings):
+    """Whether the keys of `pinyin` (wo'zhu'si) contain those of one of `readings` (si ling er) on some keyboard."""
+    layouts = ({}, str.maketrans("qwertyuiopasdfghjklzxcvbnm", "wwrryyiippaaddhhkklxxvvnnm"),
+               str.maketrans("abcdefghijklmnopqrstuvwxyz", "22233344455566677778889999"))
+    typed = pinyin.replace("'", "")
+    return any(r.replace(" ", "").translate(t) in typed.translate(t) for t in layouts for r in readings)
+
+
 def evaluate_run(request, work, run, engine, shard, out):
     tag = run["tag"]
     work, out = Path(work), Path(out)
@@ -104,6 +114,9 @@ def evaluate_run(request, work, run, engine, shard, out):
                           + (["--short"] if request.get("short") else []))
     lines = keys.read_text(encoding="utf-8").split("\n")
     head, rows = lines[0], [x for x in lines[1:] if x]
+    if request.get("near"):
+        rows = [x for x in rows if near(x.split("\t")[2], request["near"])]
+        lines = [head] + rows + [""]
     keys.write_text("\n".join([head] + rows[int(shard)::request.get("shards", 1)]) + "\n", encoding="utf-8")
     (out / "keys.tsv").write_text("\n".join(lines), encoding="utf-8")
     if run.get("accent"):

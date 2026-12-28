@@ -6,6 +6,16 @@ internal data class HardwareToolbarPosition(val xFraction: Float = 0.5f, val yFr
 /** Only a drop near the bottom centre docks to the bottom; the lower corners dock to the sides. */
 internal fun HardwareToolbarPosition.isBottomDocked(enabled: Boolean) = enabled && yFraction == 1f
 
+/**
+ * 浮条停在屏幕底边附近时，要不要让应用留出这一行。
+ * 外接键盘工具条只有真的停靠在底部（[isBottomDocked]）才占地方：关掉「靠边停靠」，或停在底部两角时，它是浮在应用上面的，
+ * 拖到离底边很近也不能把整个应用往上顶一行（#1066）。语音悬浮条：竖条不占；停在最底下、或离底边很近时占。
+ */
+internal fun floatingBarReservesBottom(
+    voice: Boolean, vertical: Boolean, position: HardwareToolbarPosition, dockAtEdge: Boolean, nearBottom: Boolean,
+): Boolean = if (voice) !vertical && (position.yFraction >= 1f || nearBottom)
+    else nearBottom && position.isBottomDocked(dockAtEdge)
+
 /** Shared by rendering and key routing: hidden suggestions must never capture arrow keys. */
 internal fun hardwareToolbarIsVertical(
     widthDp: Float, heightDp: Float, position: HardwareToolbarPosition, dockAtEdge: Boolean,

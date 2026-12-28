@@ -179,6 +179,69 @@ class EditorCursorTest {
         verify(ic, never()).sendKeyEvent(any())
     }
 
+    // #1241 带出：阿拉伯文、希伯来文从右往左写，往右滑要往前面的字走，光标才跟着手指。
+    @Test fun `left and right follow the screen in right-to-left paragraphs`() {
+        val arabic = "\u0645\u0631\u062d\u0628\u0627" // 五个字母
+        for (text in listOf(arabic, "123 $arabic", "\u05e9\u05dc\u05d5\u05dd abc")) {
+            val drag = editor(3, text = text)
+            EditorCursor().moveWithFeedback(drag, 1) {}
+            verify(drag).setSelection(2, 2)
+            val left = editor(3, text = text)
+            EditorCursor().move(left, -1)
+            verify(left).setSelection(4, 4)
+            val physical = editor(3, text = text)
+            EditorCursor().movePhysical(physical, KeyEvent.KEYCODE_DPAD_RIGHT)
+            verify(physical).setSelection(2, 2)
+        }
+        // 选中一段再按右：停在屏幕右边那一头，也就是文字靠前的一头。
+        val selected = editor(1, 3, text = arabic)
+        EditorCursor().move(selected, 1)
+        verify(selected).setSelection(1, 1)
+        // 扩选：锚点不动，活动端往前走。
+        val extending = editor(3, text = arabic)
+        EditorCursor().move(extending, 1, selecting = true)
+        verify(extending).setSelection(2, 3)
+        // 中文、英文开头的段里夹着阿拉伯文，照旧。
+        for (text in listOf("你好$arabic", "ab $arabic", "123 45")) {
+            val ic = editor(4, text = text)
+            EditorCursor().move(ic, 1)
+            verify(ic).setSelection(5, 5)
+        }
+        // 只看光标所在的那一段。
+        val second = editor(8, text = "$arabic\nabcd")
+        EditorCursor().move(second, 1)
+        verify(second).setSelection(9, 9)
+    }
+
+    @Test fun `a drag keeps its direction across paragraphs and never bounces between them`() {
+        val clock = longArrayOf(0)
+        val cursor = EditorCursor { clock[0] }
+        val ic = editor(5, text = "abc\n\u0645\u0631\u062d")
+        cursor.moveWithFeedback(ic, 4) {}
+        inOrder(ic) { for (at in listOf(4, 3, 2, 1)) verify(ic).setSelection(at, at) }
+        // 同一次拖动往回滑，原路退回。
+        cursor.moveWithFeedback(ic, -4) {}
+        inOrder(ic) { for (at in listOf(1, 2, 3, 4, 5)) verify(ic, atLeastOnce()).setSelection(at, at) }
+        // 停久了算新的一次，按那时光标所在的段重新看。
+        clock[0] += 5_000
+        val latin = editor(1, text = "abc\n\u0645\u0631\u062d")
+        cursor.moveWithFeedback(latin, 1) {}
+        verify(latin).setSelection(2, 2)
+    }
+
+    @Test fun `arrow keys sent to the host in right-to-left text stop at the edge the reader sees`() {
+        val arabic = "\u0645\u0631\u062d"
+        // 宿主不收设光标：光标在文字开头（屏幕最右边），再往右没有字，不发键；往左还有字，发左键。
+        for ((key, times) in listOf(KeyEvent.KEYCODE_DPAD_RIGHT to 0, KeyEvent.KEYCODE_DPAD_LEFT to 2)) {
+            val ic = editor(0, text = arabic)
+            doReturn(false).whenever(ic).setSelection(any(), any())
+            doReturn("").whenever(ic).getTextBeforeCursor(any(), any())
+            doReturn(arabic).whenever(ic).getTextAfterCursor(any(), any())
+            EditorCursor().movePhysical(ic, key)
+            verify(ic, times(times)).sendKeyEvent(any())
+        }
+    }
+
     @Test fun `space drag rereads the editor after a foreign selection, another edit or a long pause`() {
         var now = 0L
         val ic = editor(0, text = "abcdefghij")

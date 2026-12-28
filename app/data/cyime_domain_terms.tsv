@@ -241,3 +241,405 @@
 二零四八年初	er ling si ba nian chu	11
 二零四九年底	er ling si jiu nian di	11
 二零四九年初	er ling si jiu nian chu	11
+# 拼音打的号码（四零二、三零二路、坐三路、六栋一单元、打一二零）和 五折起、涨了百分之，由 tools/dictionaries/spoken_numbers.py 生成（2026-12-29）。
+一零一	yi ling yi	60
+一零二	yi ling er	60
+一零三	yi ling san	60
+一零四	yi ling si	60
+一零五	yi ling wu	60
+一零六	yi ling liu	60
+一零七	yi ling qi	60
+一零八	yi ling ba	60
+一零九	yi ling jiu	60
+二零一	er ling yi	1000
+二零二	er ling er	1000
+二零三	er ling san	1000
+二零四	er ling si	1000
+二零五	er ling wu	1000
+二零六	er ling liu	1000
+二零七	er ling qi	1000
+二零八	er ling ba	1000
+二零九	er ling jiu	1000
+三零一	san ling yi	1000
+三零二	san ling er	1000
+三零三	san ling san	1000
+三零四	san ling si	1000
+三零五	san ling wu	1000
+三零六	san ling liu	1000
+三零七	san ling qi	1000
+三零八	san ling ba	1000
+三零九	san ling jiu	1000
+四零一	si ling yi	60
+四零二	si ling er	1000
+四零三	si ling san	1000
+四零四	si ling si	1000
+四零五	si ling wu	60
+四零六	si ling liu	1000
+四零七	si ling qi	1000
+四零八	si ling ba	1000
+四零九	si ling jiu	1000
+五零一	wu ling yi	1000
+五零二	wu ling er	1000
+五零三	wu ling san	1000
+五零四	wu ling si	1000
+五零五	wu ling wu	60
+五零六	wu ling liu	1000
+五零七	wu ling qi	60
+五零八	wu ling ba	1000
+五零九	wu ling jiu	1000
+六零一	liu ling yi	1000
+六零二	liu ling er	1000
+六零三	liu ling san	1000
+六零四	liu ling si	1000
+六零五	liu ling wu	1000
+六零六	liu ling liu	1000
+六零七	liu ling qi	1000
+六零八	liu ling ba	1000
+六零九	liu ling jiu	1000
+七零一	qi ling yi	1000
+七零二	qi ling er	1000
+七零三	qi ling san	1000
+七零四	qi ling si	1000
+七零五	qi ling wu	60
+七零六	qi ling liu	1000
+七零七	qi ling qi	60
+七零八	qi ling ba	1000
+七零九	qi ling jiu	1000
+八零一	ba ling yi	1000
+八零二	ba ling er	1000
+八零三	ba ling san	1000
+八零四	ba ling si	1000
+八零五	ba ling wu	1000
+八零六	ba ling liu	1000
+八零七	ba ling qi	1000
+八零八	ba ling ba	1000
+八零九	ba ling jiu	1000
+九零一	jiu ling yi	1000
+九零二	jiu ling er	1000
+九零三	jiu ling san	1000
+九零四	jiu ling si	1000
+九零五	jiu ling wu	1000
+九零六	jiu ling liu	1000
+九零七	jiu ling qi	1000
+九零八	jiu ling ba	1000
+九零九	jiu ling jiu	1000
+一零一路	yi ling yi lu	20
+一零二路	yi ling er lu	20
+一零三路	yi ling san lu	20
+一零四路	yi ling si lu	20
+一零五路	yi ling wu lu	20
+一零六路	yi ling liu lu	20
+一零七路	yi ling qi lu	20
+一零八路	yi ling ba lu	20
+一零九路	yi ling jiu lu	20
+二零一路	er ling yi lu	600
+二零二路	er ling er lu	600
+二零三路	er ling san lu	600
+二零四路	er ling si lu	600
+二零五路	er ling wu lu	600
+二零六路	er ling liu lu	600
+二零七路	er ling qi lu	600
+二零八路	er ling ba lu	600
+二零九路	er ling jiu lu	600
+三零一路	san ling yi lu	600
+三零二路	san ling er lu	600
+三零三路	san ling san lu	600
+三零四路	san ling si lu	600
+三零五路	san ling wu lu	600
+三零六路	san ling liu lu	600
+三零七路	san ling qi lu	600
+三零八路	san ling ba lu	600
+三零九路	san ling jiu lu	600
+四零一路	si ling yi lu	600
+四零二路	si ling er lu	600
+四零三路	si ling san lu	600
+四零四路	si ling si lu	600
+四零五路	si ling wu lu	600
+四零六路	si ling liu lu	600
+四零七路	si ling qi lu	600
+四零八路	si ling ba lu	600
+四零九路	si ling jiu lu	600
+五零一路	wu ling yi lu	600
+五零二路	wu ling er lu	600
+五零三路	wu ling san lu	600
+五零四路	wu ling si lu	600
+五零五路	wu ling wu lu	600
+五零六路	wu ling liu lu	600
+五零七路	wu ling qi lu	600
+五零八路	wu ling ba lu	600
+五零九路	wu ling jiu lu	600
+六零一路	liu ling yi lu	600
+六零二路	liu ling er lu	600
+六零三路	liu ling san lu	600
+六零四路	liu ling si lu	600
+六零五路	liu ling wu lu	600
+六零六路	liu ling liu lu	600
+六零七路	liu ling qi lu	600
+六零八路	liu ling ba lu	600
+六零九路	liu ling jiu lu	600
+七零一路	qi ling yi lu	600
+七零二路	qi ling er lu	600
+七零三路	qi ling san lu	600
+七零四路	qi ling si lu	600
+七零五路	qi ling wu lu	600
+七零六路	qi ling liu lu	600
+七零七路	qi ling qi lu	600
+七零八路	qi ling ba lu	600
+七零九路	qi ling jiu lu	600
+八零一路	ba ling yi lu	600
+八零二路	ba ling er lu	600
+八零三路	ba ling san lu	600
+八零四路	ba ling si lu	600
+八零五路	ba ling wu lu	600
+八零六路	ba ling liu lu	600
+八零七路	ba ling qi lu	600
+八零八路	ba ling ba lu	600
+八零九路	ba ling jiu lu	600
+九零一路	jiu ling yi lu	600
+九零二路	jiu ling er lu	600
+九零三路	jiu ling san lu	600
+九零四路	jiu ling si lu	600
+九零五路	jiu ling wu lu	600
+九零六路	jiu ling liu lu	600
+九零七路	jiu ling qi lu	600
+九零八路	jiu ling ba lu	600
+九零九路	jiu ling jiu lu	600
+一一零一	yi yi ling yi	90
+一一零二	yi yi ling er	90
+一一零三	yi yi ling san	90
+一一零四	yi yi ling si	90
+一一零五	yi yi ling wu	90
+一一零六	yi yi ling liu	90
+一一零七	yi yi ling qi	90
+一一零八	yi yi ling ba	90
+一一零九	yi yi ling jiu	90
+一二零一	yi er ling yi	90
+一二零二	yi er ling er	90
+一二零三	yi er ling san	90
+一二零四	yi er ling si	90
+一二零五	yi er ling wu	90
+一二零六	yi er ling liu	90
+一二零七	yi er ling qi	90
+一二零八	yi er ling ba	90
+一二零九	yi er ling jiu	90
+一三零一	yi san ling yi	90
+一三零二	yi san ling er	90
+一三零三	yi san ling san	90
+一三零四	yi san ling si	90
+一三零五	yi san ling wu	30
+一三零六	yi san ling liu	90
+一三零七	yi san ling qi	90
+一三零八	yi san ling ba	90
+一三零九	yi san ling jiu	90
+一四零一	yi si ling yi	90
+一四零二	yi si ling er	90
+一四零三	yi si ling san	90
+一四零四	yi si ling si	90
+一四零五	yi si ling wu	90
+一四零六	yi si ling liu	90
+一四零七	yi si ling qi	90
+一四零八	yi si ling ba	90
+一四零九	yi si ling jiu	90
+一五零一	yi wu ling yi	90
+一五零二	yi wu ling er	90
+一五零三	yi wu ling san	90
+一五零四	yi wu ling si	90
+一五零五	yi wu ling wu	90
+一五零六	yi wu ling liu	90
+一五零七	yi wu ling qi	90
+一五零八	yi wu ling ba	90
+一五零九	yi wu ling jiu	90
+一六零一	yi liu ling yi	90
+一六零二	yi liu ling er	90
+一六零三	yi liu ling san	90
+一六零四	yi liu ling si	90
+一六零五	yi liu ling wu	90
+一六零六	yi liu ling liu	90
+一六零七	yi liu ling qi	90
+一六零八	yi liu ling ba	90
+一六零九	yi liu ling jiu	90
+一七零一	yi qi ling yi	90
+一七零二	yi qi ling er	90
+一七零三	yi qi ling san	90
+一七零四	yi qi ling si	90
+一七零五	yi qi ling wu	90
+一七零六	yi qi ling liu	90
+一七零七	yi qi ling qi	90
+一七零八	yi qi ling ba	90
+一七零九	yi qi ling jiu	90
+一八零一	yi ba ling yi	90
+一八零二	yi ba ling er	90
+一八零三	yi ba ling san	90
+一八零四	yi ba ling si	90
+一八零五	yi ba ling wu	90
+一八零六	yi ba ling liu	90
+一八零七	yi ba ling qi	90
+一八零八	yi ba ling ba	90
+一八零九	yi ba ling jiu	90
+一九零一	yi jiu ling yi	90
+一九零二	yi jiu ling er	90
+一九零三	yi jiu ling san	90
+一九零四	yi jiu ling si	90
+一九零五	yi jiu ling wu	90
+一九零六	yi jiu ling liu	90
+一九零七	yi jiu ling qi	90
+一九零八	yi jiu ling ba	90
+一九零九	yi jiu ling jiu	90
+二一零一	er yi ling yi	90
+二一零二	er yi ling er	90
+二一零三	er yi ling san	90
+二一零四	er yi ling si	90
+二一零五	er yi ling wu	90
+二一零六	er yi ling liu	90
+二一零七	er yi ling qi	90
+二一零八	er yi ling ba	90
+二一零九	er yi ling jiu	90
+二二零一	er er ling yi	90
+二二零二	er er ling er	90
+二二零三	er er ling san	90
+二二零四	er er ling si	90
+二二零五	er er ling wu	90
+二二零六	er er ling liu	90
+二二零七	er er ling qi	90
+二二零八	er er ling ba	90
+二二零九	er er ling jiu	90
+二三零一	er san ling yi	90
+二三零二	er san ling er	90
+二三零三	er san ling san	90
+二三零四	er san ling si	90
+二三零五	er san ling wu	90
+二三零六	er san ling liu	90
+二三零七	er san ling qi	90
+二三零八	er san ling ba	90
+二三零九	er san ling jiu	90
+二四零一	er si ling yi	90
+二四零二	er si ling er	90
+二四零三	er si ling san	90
+二四零四	er si ling si	90
+二四零五	er si ling wu	90
+二四零六	er si ling liu	90
+二四零七	er si ling qi	90
+二四零八	er si ling ba	90
+二四零九	er si ling jiu	90
+二五零一	er wu ling yi	90
+二五零二	er wu ling er	90
+二五零三	er wu ling san	90
+二五零四	er wu ling si	90
+二五零五	er wu ling wu	90
+二五零六	er wu ling liu	90
+二五零七	er wu ling qi	90
+二五零八	er wu ling ba	90
+二五零九	er wu ling jiu	90
+二六零一	er liu ling yi	90
+二六零二	er liu ling er	90
+二六零三	er liu ling san	90
+二六零四	er liu ling si	90
+二六零五	er liu ling wu	90
+二六零六	er liu ling liu	90
+二六零七	er liu ling qi	90
+二六零八	er liu ling ba	90
+二六零九	er liu ling jiu	90
+二七零一	er qi ling yi	90
+二七零二	er qi ling er	90
+二七零三	er qi ling san	90
+二七零四	er qi ling si	90
+二七零五	er qi ling wu	90
+二七零六	er qi ling liu	90
+二七零七	er qi ling qi	90
+二七零八	er qi ling ba	90
+二七零九	er qi ling jiu	90
+二八零一	er ba ling yi	90
+二八零二	er ba ling er	90
+二八零三	er ba ling san	90
+二八零四	er ba ling si	90
+二八零五	er ba ling wu	90
+二八零六	er ba ling liu	90
+二八零七	er ba ling qi	90
+二八零八	er ba ling ba	90
+二八零九	er ba ling jiu	90
+二九零一	er jiu ling yi	90
+二九零二	er jiu ling er	90
+二九零三	er jiu ling san	90
+二九零四	er jiu ling si	90
+二九零五	er jiu ling wu	90
+二九零六	er jiu ling liu	90
+二九零七	er jiu ling qi	90
+二九零八	er jiu ling ba	90
+二九零九	er jiu ling jiu	90
+一一零	yi yi ling	100
+打一一零	da yi yi ling	300
+拨打一一零	bo da yi yi ling	100
+一二零	yi er ling	100
+打一二零	da yi er ling	300
+拨打一二零	bo da yi er ling	100
+一一九	yi yi jiu	100
+打一一九	da yi yi jiu	300
+拨打一一九	bo da yi yi jiu	100
+三折起	san zhe qi	1000
+四折起	si zhe qi	1000
+五折起	wu zhe qi	1000
+六折起	liu zhe qi	1000
+七折起	qi zhe qi	1000
+八折起	ba zhe qi	1000
+九折起	jiu zhe qi	1000
+坐一路	zuo yi lu	300
+坐二路	zuo er lu	300
+坐三路	zuo san lu	300
+坐四路	zuo si lu	300
+坐五路	zuo wu lu	300
+坐六路	zuo liu lu	300
+坐七路	zuo qi lu	300
+坐八路	zuo ba lu	300
+坐九路	zuo jiu lu	300
+坐十路	zuo shi lu	300
+坐十一路	zuo shi yi lu	100
+坐十二路	zuo shi er lu	100
+坐十三路	zuo shi san lu	100
+坐十四路	zuo shi si lu	100
+坐十五路	zuo shi wu lu	100
+坐十六路	zuo shi liu lu	100
+坐十七路	zuo shi qi lu	100
+坐十八路	zuo shi ba lu	100
+坐十九路	zuo shi jiu lu	100
+一栋一单元	yi dong yi dan yuan	100
+一栋二单元	yi dong er dan yuan	100
+一栋三单元	yi dong san dan yuan	100
+一栋四单元	yi dong si dan yuan	100
+二栋一单元	er dong yi dan yuan	100
+二栋二单元	er dong er dan yuan	100
+二栋三单元	er dong san dan yuan	100
+二栋四单元	er dong si dan yuan	100
+三栋一单元	san dong yi dan yuan	100
+三栋二单元	san dong er dan yuan	100
+三栋三单元	san dong san dan yuan	100
+三栋四单元	san dong si dan yuan	100
+四栋一单元	si dong yi dan yuan	100
+四栋二单元	si dong er dan yuan	100
+四栋三单元	si dong san dan yuan	100
+四栋四单元	si dong si dan yuan	100
+五栋一单元	wu dong yi dan yuan	100
+五栋二单元	wu dong er dan yuan	100
+五栋三单元	wu dong san dan yuan	100
+五栋四单元	wu dong si dan yuan	100
+六栋一单元	liu dong yi dan yuan	100
+六栋二单元	liu dong er dan yuan	100
+六栋三单元	liu dong san dan yuan	100
+六栋四单元	liu dong si dan yuan	100
+七栋一单元	qi dong yi dan yuan	100
+七栋二单元	qi dong er dan yuan	100
+七栋三单元	qi dong san dan yuan	100
+七栋四单元	qi dong si dan yuan	100
+八栋一单元	ba dong yi dan yuan	100
+八栋二单元	ba dong er dan yuan	100
+八栋三单元	ba dong san dan yuan	100
+八栋四单元	ba dong si dan yuan	100
+九栋一单元	jiu dong yi dan yuan	100
+九栋二单元	jiu dong er dan yuan	100
+九栋三单元	jiu dong san dan yuan	100
+九栋四单元	jiu dong si dan yuan	100
+十栋一单元	shi dong yi dan yuan	100
+十栋二单元	shi dong er dan yuan	100
+十栋三单元	shi dong san dan yuan	100
+十栋四单元	shi dong si dan yuan	100
+涨了百分之	zhang le bai fen zhi	1000
+降了百分之	jiang le bai fen zhi	1000
