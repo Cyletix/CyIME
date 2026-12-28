@@ -2571,6 +2571,15 @@ class CandidatePolicy : public Filter {
     return i + 1 < words.size() &&
            cyime::LearnedContext::Amount(learned->At(text + words[i].text).two, words[i + 1].text) >= kByHand;
   }
+  // `text`, written with the other character of `slip`, reads better as one sentence than as two (homophone_slips.h, IsOne).
+  bool ReadsAsOne(const string& text, const cyime::homophone::Slip& slip, const string& before) {
+    const string from = slip.pair->from;
+    const size_t end = slip.at + from.size();
+    const T9PieceOnly alone;
+    vector<double> read;
+    return T9ScoreSentencesSync(word_model_, string(), {text, text.substr(0, slip.at) + from, text.substr(end)}, &read, 1) &&
+           cyime::homophone::IsOne(read[0], read[1], read[2], slip.at == 3 && !cyime::GoesOnAfterHan(before));
+  }
   // The first sentence has a character another one is often written for (homophone_slips.h): the same with that one, when the
   // models, set right by what they are off, find it likelier. Null: it stays. `shown`: as the user sees it; where that is
   // another character already (登陸), nothing is asked.
@@ -2610,21 +2619,10 @@ class CandidatePolicy : public Filter {
       asked.push_back(slip);
     }
     if (asked.empty()) return nullptr;
-    // Behind them what a sentence that may be two (Slip::one) ends its first one with; the second starts from nothing.
-    const size_t whole_ones = texts.size();
-    vector<string> tails;
-    for (const auto& slip : asked) {
-      if (!slip.one) continue;
-      const size_t end = slip.at + string(slip.pair->from).size();
-      texts.push_back(was.substr(0, end));
-      tails.push_back(was.substr(end));
-    }
-    vector<double> scores, seconds;
+    vector<double> scores;
     const bool numeric = NineKeys(engine_->context()->input());
     const string read = numeric && cyime::GoesOnAfterHan(before) ? cyime::HanRightBefore(before) : before;
-    if (tails.size() == 1) tails.push_back(was);  // two at least are asked about
-    if (!T9ScoreSentencesSync(word_model_, read, texts, &scores, 1) || !std::isfinite(scores[0]) ||
-        (!tails.empty() && !T9ScoreSentencesSync(word_model_, string(), tails, &seconds, 1))) return nullptr;
+    if (!T9ScoreSentencesSync(word_model_, read, texts, &scores, 1) || !std::isfinite(scores[0])) return nullptr;
     const auto value = [&](const string& words) {
       vector<int32_t> parts;
       edit_model_->Decompose(words, &parts);
@@ -2633,12 +2631,7 @@ class CandidatePolicy : public Filter {
     const double own = value(was);
     // The best at each place; the places do not know of each other.
     std::map<size_t, std::pair<double, size_t>> best;
-    for (size_t i = 0, two = 0; i < asked.size(); ++i) {
-      if (asked[i].one) {
-        const size_t j = two++;
-        const bool begins = asked[i].at == 3 && string(asked[i].pair->to) == "妈" && !cyime::GoesOnAfterHan(before);
-        if (!cyime::homophone::IsOne(scores[i + 1], scores[whole_ones + j], seconds[j], begins)) continue;
-      }
+    for (size_t i = 0; i < asked.size(); ++i) {
       if (!std::isfinite(scores[i + 1])) continue;
       const double words = value(texts[i + 1]) - own, characters = scores[i + 1] - scores[0];
       const double ahead = cyime::homophone::Ahead(asked[i], words, characters);
@@ -2648,6 +2641,7 @@ class CandidatePolicy : public Filter {
       if (dump) std::fprintf(dump, "%s\t%s\t%s\t%s\t%.3f\t%.3f\n", was.c_str(), texts[i + 1].c_str(), asked[i].pair->from,
                              asked[i].pair->to, words, characters), std::fflush(dump);
 #endif
+      if (ahead > 0 && asked[i].one && !ReadsAsOne(texts[i + 1], asked[i], before)) continue;
       auto& place = best[asked[i].at];
       if (ahead > place.first) place = {ahead, i};
     }
