@@ -42,14 +42,15 @@ constexpr char kKnownWords[] =
     "语音条 赛博养生 电子木鱼 八段锦 养生壶 推拿 按摩椅 带薪拉屎 加油鸭 情侣头像 思维链 提示词 知识库 智能体 训练集 "
     "散粉 综测 晚托 降重 普拉提 支原体 深度求索 课后服务 泼天的富贵 团购券 甲流 算法岗 普信男 大小周 备婚 "
     "早八 私教 企微 海投 盒马 问界 "
-    "闪购 备孕 内推 代驾 元宇宙 医保卡 转账 花呗 借呗 秋招 春招 ";
+    "闪购 备孕 内推 代驾 元宇宙 医保卡 转账 花呗 借呗 秋招 春招 甲醛 ";
 
 // At home, at work, at the counter: everybody types them to each other, and hardly anybody posts them, which is what the word model was
-// counted on (报销单 -15.0, 取件码 -15.0, 尿不湿 -14.0 in it, 洗衣液 -12.3).
+// counted on. Two that share their nine keys are both here, for the sentence to choose: 报销单, 保险单. Left out for what they hide: 血脂 (学制), 充电头
+// (充电投币), 班味 (班委), 质检 (之间). (报销单 -15.0, 取件码 -15.0, 尿不湿 -14.0 in it, 洗衣液 -12.3).
 constexpr double kErrandWord = -12.5;
 constexpr char kErrandWords[] =
-    "取件码 群公告 报销单 发货单 报价单 排班表 离职证明 收货地址 中介费 物业费 挂号费 停车费 高速费 社保卡 居住证 营业执照 "
-    "体检报告 尿不湿 拉拉裤 抽纸 插线板 充电头 充电线 晾衣架 油烟机 净水器 黄焖鸡 精装修 毛坯房 甲醛 血脂 血糖 抄送 尾款 "
+    "取件码 群公告 报销单 保险单 发货单 报价单 排班表 离职证明 收货地址 中介费 物业费 挂号费 停车费 高速费 社保卡 居住证 营业执照 "
+    "体检报告 尿不湿 拉拉裤 抽纸 插线板 充电线 晾衣架 油烟机 净水器 黄焖鸡 精装修 毛坯房 血糖 抄送 尾款 "
     "创可贴 退烧 兴趣班 车险 登机牌 学区房 ";
 
 // ln P of `word` when it is one of these; -infinity for any other.
