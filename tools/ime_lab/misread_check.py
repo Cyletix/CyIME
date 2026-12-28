@@ -35,6 +35,12 @@ NEXT = [("tayousancengzhanting", "它有三层暂停", ("它有三层展厅",)),
         ("talimianyouliangcengzhanting", "它里面有两层暂停", ("它里面有两层展厅",)),
         # 一句里两个误读词，只改对一个的也算。
         ("zhanshizaizhantingdengni", "暂时在暂停等你", ("暂时在展厅等你", "战士在暂停等你"))]
+# 其中读对的是个常用词、误读那句又没领先多少的，读对的排第一、误读的第二（作者的规矩：打对的在前；2026-12-28）。14 键上「它有三层暂停」领先得多，不看；
+# 只在 34 MB 那档重排（t9_rerank-r6-pro.onnx）上看，17 MB 那档这几句首选本来就是「他有…」。
+FIRST = [("tayousancengzhanting", "它有三层展厅", "它有三层暂停"), ("tayoulianggezhanting", "它有两个展厅", "它有两个暂停"),
+         ("talimianyouliangcengzhanting", "它里面有两层展厅", "它里面有两层暂停")]
+# 照误读选过一次，以后就照他的（放在最后打，前面的不受影响）；没选过的词照旧。
+ONCE = [("tayousancengzhanting", "它有三层暂停"), ("zhanshihuiqu", "暂时回去")]
 # 照这个读音选过三次的词，不再往后面塞读对的那句（别着急 是词典里另一个词，没选过，也算）。
 PICKED = [("zhuoji", "着急", "biezhuojimanmanlai", "别着急慢慢来", "别捉急慢慢来")]
 # 读对的、撞键的常用词还在第一。
@@ -62,12 +68,21 @@ def main() -> int:
             rows += [f"M\tnext\t{keys(code)}\t{misread}" for code, misread, _ in NEXT]
             for code, word, line, misread, _ in PICKED:
                 rows += [f"R\t3\t{keys(code)}\t{word}", f"M\tpicked\t{keys(line)}\t{misread}"]
+            if name != "14键" and (work / "tpl/t9_rerank.onnx").resolve().stat().st_size > 25_000_000:
+                rows[1:1] = [f"M\tfirst\t{keys(code)}\t{right}" for code, right, _ in FIRST]
+            rows += [row for code, text in ONCE for row in (f"R\t1\t{keys(code)}\t{text}", f"M\t1\t{keys(code)}\t{text}")]
+            behind = {right: misread for _, right, misread in FIRST}
             unwanted = {misread: right for *_, misread, right in PICKED}
             for _, most, code, word, place, first in (r for r in probe.run(work, run_dir, schema, "\n".join(rows) + "\n") if r[0] == "M"):
                 shown = first.split(" | ")
                 if most == "next" and shown[0] != word:
                     continue
                 count += 1
+                if most == "first":
+                    if shown[:2] != [word, behind[word]]:
+                        bad += 1
+                        print(f"{name} {code} 前两个应是「{word}」「{behind[word]}」：{first}")
+                    continue
                 if most == "next":
                     followed += 1
                     if shown[1] not in wrong[code]:

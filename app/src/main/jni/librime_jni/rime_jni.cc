@@ -3698,6 +3698,7 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeCommit(
     jobject thiz
 ) {
     std::string text = Rime::Instance().commit();
+    if (!text.empty()) cyime::DropWeighedSentences();
     return CandidateString(env, text);
 }
 
@@ -4620,6 +4621,7 @@ static jboolean T9DictUpdate(JNIEnv* env, jstring text, jstring pinyin, bool mem
     }
     bool result = memorize ? proc->MemorizeEntry(t, p)
                            : proc->ForgetEntry(t, p);
+    cyime::DropWeighedSentences();
     return result ? JNI_TRUE : JNI_FALSE;
 }
 

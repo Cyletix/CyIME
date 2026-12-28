@@ -662,11 +662,14 @@ static bool PickedSo(const T9ScriptQuery& q, const Sentence& sentence, const vec
   return false;
 }
 
+// How often a word stands in the dictionary's counts to go before a misread one (T9Weighed::ReadRight::words).
+constexpr double kReadRightCommon = 10000;
+
 // T9Weighed::read_right of `sentences`. `reach`: how far behind one read right may be; `paid`: what those with a misread
 // word paid already in the numbers beside them, left out of that.
-static std::map<string, an<Sentence>> ReadRight(const T9ScriptQuery& q, const vector<std::pair<an<Sentence>, double>>& sentences,
+static std::map<string, T9Weighed::ReadRight> ReadRight(const T9ScriptQuery& q, const vector<std::pair<an<Sentence>, double>>& sentences,
                                                 const std::function<bool(const DictEntry&)>& misread, double reach, double paid) {
-  std::map<string, an<Sentence>> right;
+  std::map<string, T9Weighed::ReadRight> right;
   if (!misread) return right;
   struct Wrong { size_t from, to; };  // bytes of the text
   vector<vector<Wrong>> wrong(sentences.size());
@@ -711,7 +714,21 @@ static std::map<string, an<Sentence>> ReadRight(const T9ScriptQuery& q, const ve
       first = from;
       last = to;
     }
-    if (found && !PickedSo(q, mine, at, first, last)) right[text] = found;
+    if (found && !PickedSo(q, mine, at, first, last)) {
+      const string& now = found->text();
+      const bool words = std::all_of(wrong[i].begin(), wrong[i].end(), [&](const Wrong& w) {
+        if (text.compare(w.from, w.to - w.from, now, w.from, w.to - w.from) == 0) return true;  // misread in both
+        size_t begin = 0;
+        for (const auto& word : found->components()) {
+          const size_t end = begin + word.text.size();
+          if (begin <= w.from && w.to <= end)
+            return word.weight >= std::log(kReadRightCommon) - 18.420680743952367;  // as DictEntryIterator has it, ln 1e8
+          begin = end;
+        }
+        return false;
+      });
+      right[text] = {found, (worth(i) - best) / reach * kT9ReadRightReach, words};
+    }
   }
   return right;
 }
