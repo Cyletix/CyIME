@@ -101,6 +101,12 @@ data class KeyboardColorScheme(
     val useThemeColors: Boolean = false,
     val enterKeyLight: Color? = null,
     val enterKeyDark: Color? = null,
+    val enterKeyTextColorLight: Color? = null,
+    val enterKeyTextColorDark: Color? = null,
+    val deleteKeyLight: Color? = null,
+    val deleteKeyDark: Color? = null,
+    val deleteKeyTextColorLight: Color? = null,
+    val deleteKeyTextColorDark: Color? = null,
     val specialKeyTextColorLight: Color? = null,
     val specialKeyTextColorDark: Color? = null,
     /** 莫奈取色（Material You）的原生完整 Material 3 浅/深色板，设置页直接使用不再走手写 HSL 推导。 */
@@ -490,10 +496,17 @@ object KeyboardThemes {
     val themes: List<KeyboardColorScheme>
         get() = themesCache
 
+    internal fun normalizeId(id: String): String = when (id) {
+        FlatThemes.LEGACY_SAGE_ID -> FlatThemes.SAGE_ID
+        FlatThemes.LEGACY_AMBER_ID -> FlatThemes.AMBER_ID
+        else -> id
+    }
+
     fun getThemeById(id: String): KeyboardColorScheme {
         // 先读一次状态化缓存建立 Compose 订阅，动态配色重建后 UI 自动重组
         val cache = themesCache
-        return themesMapCache[id] ?: cache.first { it.id == SoftBlueTheme.ID }
+        val normalized = normalizeId(id)
+        return themesMapCache[normalized] ?: cache.first { it.id == SoftBlueTheme.ID }
     }
 
     /** Rendering overrides do not change the stored theme or the theme catalogue. */
@@ -510,18 +523,36 @@ object KeyboardThemes {
         return if (isDark) theme.accentDark else theme.accentLight
     }
 
-    /** 特殊键文字颜色：暗色用强调色，亮色用更深的版本以提高对比度。 */
+    /** 特殊键文字颜色：暗色优先取主题显式值，未定义时用白色；亮色用更深的版本以提高对比度。 */
     fun getEnterKeyColor(themeId: String, isDark: Boolean): Color {
         val theme = getRenderingScheme(themeId)
         return if (isDark) theme.enterKeyDark ?: theme.specialKeyDark
         else theme.enterKeyLight ?: theme.specialKeyLight
     }
 
+    fun getEnterKeyTextColor(themeId: String, isDark: Boolean): Color {
+        val theme = getRenderingScheme(themeId)
+        (if (isDark) theme.enterKeyTextColorDark else theme.enterKeyTextColorLight)?.let { return it }
+        return if (isDark) Color.White else getSpecialKeyTextColor(themeId, false)
+    }
+
+    fun getDeleteKeyColor(themeId: String, isDark: Boolean): Color {
+        val theme = getRenderingScheme(themeId)
+        (if (isDark) theme.deleteKeyDark else theme.deleteKeyLight)?.let { return it }
+        return getSpecialKeyColor(themeId, isDark)
+    }
+
+    fun getDeleteKeyTextColor(themeId: String, isDark: Boolean): Color {
+        val theme = getRenderingScheme(themeId)
+        (if (isDark) theme.deleteKeyTextColorDark else theme.deleteKeyTextColorLight)?.let { return it }
+        return getSpecialKeyTextColor(themeId, isDark)
+    }
+
     fun getSpecialKeyTextColor(themeId: String, isDark: Boolean): Color {
         val theme = getRenderingScheme(themeId)
         (if (isDark) theme.specialKeyTextColorDark else theme.specialKeyTextColorLight)?.let { return it }
         val accent = getAccentColor(themeId, isDark)
-        return if (isDark) accent else Color(
+        return if (isDark) Color.White else Color(
             red = accent.red * 0.6f, green = accent.green * 0.6f, blue = accent.blue * 0.6f
         )
     }
@@ -579,8 +610,9 @@ object KeyboardThemes {
 
     /** 完整调色板直接从主题缓存取色，避免固定蓝和低版本回退又混入旧全局颜色。 */
     private inline fun dynamicThemeColor(themeId: String, selector: (KeyboardColorScheme) -> Color): Color? {
+        val normalized = normalizeId(themeId)
         // 从状态化缓存查找以建立 Compose 订阅：缓存整体替换后 UI 自动重组
-        val theme = themesCache.firstOrNull { it.id == themeId } ?: return null
+        val theme = themesCache.firstOrNull { it.id == normalized } ?: return null
         if (!theme.isDynamic && !theme.useThemeColors) return null
         return selector(theme)
     }

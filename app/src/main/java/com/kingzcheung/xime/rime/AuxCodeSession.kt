@@ -40,7 +40,12 @@ internal class AuxCodeSession {
     fun conditions(): List<Condition> = conditions.toList()
 
     /** 只有键上划下 / 笔画行点下的笔画（横竖撇点折），没开着补码：辅助码开关都关着时也要留到上屏。 */
-    fun strokesOnly(): Boolean = !isOpen && leading == null && conditions.all { c -> c.codes.all { it in "HSPNZ" } }
+    fun strokesOnly(): Boolean {
+        val lead = leading
+        return !isOpen &&
+            (lead == null || lead.all { it in "HSPNZ" }) &&
+            conditions.all { c -> c.codes.all { it in "HSPNZ" } }
+    }
 
     fun reset() {
         conditions.clear(); snapshot = ""; openOffset = null; autoClosedOffset = null
@@ -166,6 +171,25 @@ internal class AuxCodeSession {
     }
 
     /**
+     * 键盘上划笔画、展开页笔画行统一入口：
+     * - [fromFirst] = true（逐字筛选）：挂在 [leading] 筛第一个未确定字，选定后自动清空，不强制锁定补码态；
+     * - [fromFirst] = false（末字筛选）：沿用 [addStrokeAtEnd] 筛当前输入结尾那个字。
+     */
+    fun addStroke(input: String, stroke: Char, fromFirst: Boolean): Boolean {
+        if (stroke !in "HSPNZ" || input.isEmpty()) return false
+        prune(input)
+        if (leadingOpen) return add(stroke)
+        if (fromFirst) {
+            if (openOffset != null) close()
+            autoClosedOffset = null
+            snapshot = input
+            leading = (leading ?: "") + stroke
+            return true
+        }
+        return addStrokeAtEnd(input, stroke)
+    }
+
+    /**
      * 键盘上划笔画、展开页笔画行（12-13 他：两套笔画筛选要统一）：给当前输入结尾那个字加一笔，不打开补码态，
      * 后面的字母照常是拼音；和「辅」小键盘的笔画是同一条条件，整句候选都按它筛，退格一笔一笔退。
      */
@@ -226,9 +250,16 @@ internal class AuxCodeSession {
         else { conditions.add(Condition(offset, codes)); conditions.sortBy { it.offset } }
     }
 
-    /** 交给引擎的条件（每行“位置\t对得上的字”，筛第一个字的那行位置写“^”）；码还没打、或一个字都对不上的条不写。 */
+    /**
+     * 交给引擎的条件（每行“位置\t对得上的字”，筛第一个字的那行位置写“^”）。
+     * 逐字筛选（leading）下若当前笔画/形码没有匹配任何字，写入私有区占位符 [NO_MATCH_SENTINEL] 触发明确空候选，
+     * 保留当前输入供用户退格，绝不突然退回未筛选整句。
+     */
     fun spec(allowed: (String) -> String?): String = buildString {
-        leading?.takeIf { it.isNotEmpty() }?.let(allowed)?.let { append("^\t").append(it) }
+        leading?.takeIf { it.isNotEmpty() }?.let { codes ->
+            val chars = allowed(codes) ?: NO_MATCH_SENTINEL
+            append("^\t").append(chars)
+        }
         for (c in conditions) {
             if (c.codes.isEmpty()) continue
             val chars = allowed(c.codes) ?: continue
@@ -250,6 +281,8 @@ internal class AuxCodeSession {
     }
 
     companion object {
+        /** 逐字筛选无匹配时送给引擎的私有区占位符（不会命中任何真实汉字或词），保留输入并提示无匹配。 */
+        const val NO_MATCH_SENTINEL = "\uE000"
         // 只在会话中用全角标记合并键点按，不能与精确左滑、笔画大写码混淆。
         fun isShape(code: Char) = code in 'a'..'z' || code in 'ａ'..'ｚ'
         fun mergedShape(letter: Char) = 'ａ' + (letter - 'a')

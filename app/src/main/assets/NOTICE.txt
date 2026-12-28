@@ -98,20 +98,20 @@ word and word-pair frequencies derived (counts only, no text) by tools/glide_lab
 Changes: only word and word-pair counts were kept and turned into scores; no sentence text is included.
 
 ================================================================================
-Spanish, German, French, Italian, Russian, Vietnamese and Malay word lists
+Spanish, German, French, Italian, Portuguese (Brazil), Russian, Vietnamese and Malay word lists
 ================================================================================
 
 cyime-words-es-v1.txt, cyime-words-de-v1.txt, cyime-words-fr-v1.txt, cyime-words-it-v1.txt,
-cyime-words-ru-v1.txt, cyime-words-vi-v1.txt, cyime-words-ms-v1.txt and cyime-words-ko-v1.txt are the completion word lists of the
+cyime-words-pt-v1.txt, cyime-words-ru-v1.txt, cyime-words-vi-v1.txt, cyime-words-ms-v1.txt and cyime-words-ko-v1.txt are the completion word lists of the
 letter-by-letter languages (one word per line, most frequent first). They are optional market downloads, not part
 of the APK, built by tools/wordlists/build_words.py:
-- Word frequencies: Hermit Dave, FrequencyWords (content/2018/<es|de|fr|it|ru|vi|ms|ko>/<lang>_50k.txt, from
+- Word frequencies: Hermit Dave, FrequencyWords (content/2018/<es|de|fr|it|pt_br|ru|vi|ms|ko>/<lang>_50k.txt, from
   OpenSubtitles 2018), commit 525f9b560de45753a5ea01069454e72e9aa541c6. Code MIT; word lists CC-BY-SA-4.0.
   https://github.com/hermitdave/FrequencyWords
   The Vietnamese and Malay lists are filtered with the en, id, es, fr, de, it, pt and nl lists of the same
   commit (only to drop English words, Indonesian spellings and names; nothing from them is shipped).
 - Spelling filter only (not shipped): the LibreOffice spelling dictionaries as packaged in the npm modules
-  dictionary-es 4.0.0, dictionary-de 3.0.0, dictionary-fr 3.0.0, dictionary-it 2.0.0 and dictionary-ru 3.0.0,
+  dictionary-es 4.0.0, dictionary-de 3.0.0, dictionary-fr 3.0.0, dictionary-it 2.0.0, dictionary-pt 4.0.0 and dictionary-ru 3.0.0,
   checked with spylls.
   https://github.com/wooorm/dictionaries
 
@@ -213,3 +213,23 @@ handwriting contributions (CC0-1.0), and Japanese frequency priors from KANJIDIC
 
 The address entries of the Chinese dictionaries (cyime_addresses, built by tools/dictionaries/addresses.py) are
 made from china-division 2.7.0 (WTFPL): https://github.com/modood/Administrative-divisions-of-China
+
+CyInk-Zh optional Chinese neural handwriting models (handwriting-chinese-neural,
+not bundled in the base APK) are trained on stroke trajectories from Make Me a Hanzi
+(Arphic Public License), AnimCJK (Arphic Public License), CyIME community handwriting
+contributions (CC0-1.0), teacher distillation from ochwpro (MIT), and Chinese word
+frequency priors from rime-ice / LCCC (MIT).
+
+================================================================================
+Design theme keycap fonts
+================================================================================
+
+cyime_soft_sage.ttf (rounded bold Latin, digit and punctuation keycap font for the Soft Sage
+design theme) is a static Bold subset derived from Nunito by Vernon Adams, Cyreal and
+Jacques Le Bailly, released under the SIL Open Font License 1.1:
+Source: https://github.com/googlefonts/nunito (Google Fonts ofl/nunito)
+Full license text: licenses/Nunito-OFL-1.1.txt.
+
+cyime_geo_amber.ttf (geometric monoline Latin, digit and punctuation keycap font for the
+Geo Amber design theme) is a first-party vector font generated directly from mathematical
+contours for CyIME.

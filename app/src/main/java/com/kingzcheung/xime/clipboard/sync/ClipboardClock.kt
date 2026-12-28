@@ -66,6 +66,15 @@ object ClipboardClock {
         return held.hash != hash && (stamp <= 0 || stamp > held.stamp)
     }
 
+    enum class ReceiveOutcome {
+        /** 比手头新且本地写入成功，已推进时钟。 */
+        ACCEPTED,
+        /** 旧条或同 hash，未触发写入（也不算失败）。 */
+        IGNORED_STALE,
+        /** 比手头新但本地写入返回 false，时钟保持不变以便后续重试。 */
+        WRITE_FAILED,
+    }
+
     /**
      * 收到一条：比手头的新才 [write] 进剪贴板，写成了才记下。先记后写的话，没写成的那条会被当成已经收下，
      * 对方再发来也不要，这台就一直粘不出它。主线程调用。
@@ -73,5 +82,19 @@ object ClipboardClock {
     inline fun receive(hash: String, stamp: Long, write: () -> Unit): Boolean {
         if (isNewer(hash, stamp)) write()
         return accept(hash, stamp)
+    }
+
+    /**
+     * 收到带布尔返回值的条目（如同步图片落盘）：只有比手头新且 [write] 返回 true 才推进时钟；
+     * [write] 返回 false 或抛异常时绝不推进时钟，保证同一条消息后续可重试。
+     */
+    inline fun receiveChecked(hash: String, stamp: Long, write: () -> Boolean): ReceiveOutcome {
+        if (!isNewer(hash, stamp)) {
+            accept(hash, stamp)
+            return ReceiveOutcome.IGNORED_STALE
+        }
+        if (!write()) return ReceiveOutcome.WRITE_FAILED
+        accept(hash, stamp)
+        return ReceiveOutcome.ACCEPTED
     }
 }

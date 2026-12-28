@@ -694,6 +694,9 @@ internal fun rememberImeKeyboardCallbacks(
                 // 同 onShowQuickSendForm：编辑入口在剪贴板面板内，先退出 Overlay 防表单被盖
                 onQuickSendEditItem = { id, text, code -> service.openQuickSend(itemId = id, text = text, code = code) },
                 onReviewOcrText = { text -> service.openQuickSend(text = text, ocr = true) },
+                onCommitOcrText = { text -> service.commitOcrText(text) },
+                onCloseOcrReview = { service.closeOcrReview() },
+                canCommitOcrToHost = { service.canCommitOcrToHost() },
                 onAddPersonalKaomoji = {
                     com.kingzcheung.xime.data.ExpressionPanelMemory.setKaomojiMode(service, true)
                     com.kingzcheung.xime.data.ExpressionPanelMemory.setKaomojiPage(service, "personal")

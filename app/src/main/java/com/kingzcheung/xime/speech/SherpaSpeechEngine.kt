@@ -24,10 +24,12 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
      * 2026-11-15 合成语音测评（asr-lexicon-1115）：300 个用户词召回 106→245（10 dB 93→243），对照句字错率不变、无误加；
      * 不加词时与 sherpa-onnx 字错率相同（9.92 / 9.85，对照 6.08 / 5.97，差别是 onnxruntime 版本间的近似平局）。
      */
-    private val ctcSenseVoice: Boolean get() = selection.recognitionLanguage == "zh" && selection.secondDir != null &&
+    private val noSpinProvider: String = SherpaProvider.cpuNoSpin(appContext)
+    private val ctcSenseVoice: Boolean get() = selection.secondDir != null &&
         !SpeechModelCatalog.isJapaneseZipformer(selection.mode) &&
         // 有流式首遍时也走这条路：二次校正要每帧概率做声音证据（[EvidenceFusion]，speech-arch-1214）。
-        (selection.first != null || VoiceWords.forFiles(filesDir).isNotEmpty())
+        ((selection.recognitionLanguage == "zh" && (selection.first != null || VoiceWords.forFiles(filesDir).isNotEmpty())) ||
+            SenseVoiceQnn.isCandidate(appContext, selection.secondDir))
     @Volatile private var senseVoiceCtc: SenseVoiceCtc? = null
     /** 整句定稿是 X-ASR 时，旁边再装一份 SenseVoice 一起听（[fuseFinalizer]）：在自己的线程里装，装好以前照旧只用 X-ASR。 */
     private val besideLock = Any()
@@ -68,7 +70,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
                 offline = OfflineRecognizer(config = OfflineRecognizerConfig(modelConfig = OfflineModelConfig(
                     transducer = OfflineTransducerModelConfig(requireFile(dir, info.encoderFile),
                         requireFile(dir, info.decoderFile), requireFile(dir, info.joinerFile)),
-                    tokens = requireFile(dir, "tokens.txt"), numThreads = 2, provider = "cpu"),
+                    tokens = requireFile(dir, "tokens.txt"), numThreads = 2, provider = noSpinProvider),
                     decodingMethod = "greedy_search"))
                 japaneseVad = Vad(context.assets, japaneseVadConfig())
             } else if (first != null) {
@@ -76,10 +78,10 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
                 fun path(name: String) = requireFile(dir, name)
                 fun model(encoder: String) = if (first.modelType == "paraformer") OnlineModelConfig(
                     paraformer = OnlineParaformerModelConfig(encoder, path(first.decoderFile)),
-                    tokens = path("tokens.txt"), numThreads = 1,
+                    tokens = path("tokens.txt"), numThreads = 1, provider = noSpinProvider,
                 ) else OnlineModelConfig(
                     transducer = OnlineTransducerModelConfig(encoder, path(first.decoderFile), path(first.joinerFile)),
-                    tokens = path("tokens.txt"), numThreads = 1,
+                    tokens = path("tokens.txt"), numThreads = 1, provider = noSpinProvider,
                 )
                 val loadingAt = System.nanoTime()
                 val original = path(first.encoderFile)
@@ -108,7 +110,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
             }
             vad = Vad(context.assets, if (japanese) japaneseVadConfig() else VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(
                 model = "speech/silero_vad.onnx", threshold = .6f, minSilenceDuration = .064f,
-                minSpeechDuration = .15f, windowSize = 512, maxSpeechDuration = 30f)))
+                minSpeechDuration = .15f, windowSize = 512, maxSpeechDuration = 30f), provider = noSpinProvider))
         } catch (error: Throwable) { close(); throw error }
     }
 
@@ -315,14 +317,15 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         return OfflineRecognizer(config = OfflineRecognizerConfig(modelConfig = OfflineModelConfig(
             transducer = OfflineTransducerModelConfig(requireFile(dir, "encoder-epoch-99-avg-1.int8.onnx"),
                 requireFile(dir, "decoder-epoch-99-avg-1.onnx"), requireFile(dir, "joiner-epoch-99-avg-1.int8.onnx")),
-            tokens = requireFile(dir, "tokens.txt"), numThreads = 2, provider = "cpu",
+            tokens = requireFile(dir, "tokens.txt"), numThreads = 2, provider = noSpinProvider,
             modelingUnit = if (vocab != null) "bpe" else "", bpeVocab = vocab?.absolutePath ?: ""),
             decodingMethod = if (vocab != null) "modified_beam_search" else "greedy_search",
             hotwordsScore = VoiceWords.CELL_SCORE))
     }
     private fun ctc(): SenseVoiceCtc = senseVoiceCtc ?: run {
         offline?.release(); offline = null
-        SenseVoiceCtc(checkNotNull(selection.secondDir)).also { senseVoiceCtc = it }
+        SenseVoiceCtc(checkNotNull(selection.secondDir), context = appContext, language = selection.recognitionLanguage)
+            .also { senseVoiceCtc = it }
     }
 
     /** 逐处融合的判定模型和调度表（assets/speech/，两端共用）。 */
@@ -478,7 +481,9 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     private fun decodeCtc(samples: FloatArray, words: Boolean): RichTranscript {
         val sv = ctc()
         val r = sv.run(samples)
-        if (words) return RichTranscript(sv.text(withUserWords(sv, VoiceWords.forFiles(filesDir), r.frames)), r.lang, r.event)
+        if (words && selection.recognitionLanguage == "zh") {
+            return RichTranscript(sv.text(withUserWords(sv, VoiceWords.forFiles(filesDir), r.frames)), r.lang, r.event)
+        }
         val ids = ArrayList<Int>(); val times = ArrayList<Float>(); var prev = -1
         r.frames.forEachIndexed { t, f ->
             val id = f.ids[0]
@@ -492,12 +497,12 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         senseVoice = OfflineSenseVoiceModelConfig(
             model = requireFile(dir, "model.int8.onnx"), language = selection.recognitionLanguage, useInverseTextNormalization = true),
         // Runs only at a pause/stop, beside the one streaming thread; two threads shorten the final wait.
-        tokens = requireFile(dir, "tokens.txt"), numThreads = 2,
+        tokens = requireFile(dir, "tokens.txt"), numThreads = 2, provider = noSpinProvider,
     )))
     override fun close() { dropBeside(); reset(); online?.release(); online = null; offline?.release(); offline = null; finalizer?.release(); finalizer = null; punctuator?.release(); punctuator = null; vad?.release(); vad = null; japaneseVad?.release(); japaneseVad = null }
     private fun japaneseVadConfig() = VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(
         model = "speech/silero_vad.onnx", threshold = .5f, minSilenceDuration = .2f,
-        minSpeechDuration = .15f, windowSize = 512, maxSpeechDuration = 30f))
+        minSpeechDuration = .15f, windowSize = 512, maxSpeechDuration = 30f), provider = noSpinProvider)
     private fun requireFile(dir: File, name: String): String = File(dir, name).also {
         require(it.isFile && it.length() > 0) { "语音模型文件缺失：$name" }
     }.absolutePath

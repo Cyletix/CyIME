@@ -586,9 +586,16 @@ object DeviceHost {
                     if (incoming.size > MAX_IMAGE_BYTES) return Response(413)
                     val existing = synchronized(blobLock) { imageBlobs[incoming.hash] }
                     if (existing != null) {
-                        if (ClipboardClock.accept(incoming.hash, stamp)) {
-                            runBlocking { ClipboardManager.getInstance(context).receiveSyncedImage(existing, incoming.dataName ?: "clipboard.png", incoming.hash) }
+                        val status = receiveSyncedImageStatus(incoming.hash, stamp) {
+                            runBlocking {
+                                ClipboardManager.getInstance(context).receiveSyncedImage(
+                                    existing,
+                                    incoming.dataName ?: "clipboard.png",
+                                    incoming.hash,
+                                )
+                            }
                         }
+                        if (status != 200) return Response(status)
                         return Response(200, json(incoming, ClipboardClock.stampOf(incoming.hash) ?: stamp, needBlob = false), incoming.hash)
                     }
                     if (!ClipboardClock.wouldAccept(incoming.hash, stamp)) {
@@ -627,10 +634,10 @@ object DeviceHost {
                     }
                     if (pendingBlob?.hash == hash) pendingBlob = null
                 }
-                if (ClipboardClock.accept(hash, reservation.stamp)) {
-                    val ok = runBlocking { ClipboardManager.getInstance(context).receiveSyncedImage(body, reservation.dataName, hash) }
-                    if (!ok) return Response(400)
+                val status = receiveSyncedImageStatus(hash, reservation.stamp) {
+                    runBlocking { ClipboardManager.getInstance(context).receiveSyncedImage(body, reservation.dataName, hash) }
                 }
+                if (status != 200) return Response(status)
                 val profile = ClipboardProfile.fromImage(hash, reservation.size, reservation.dataName, "CyIME-Android")
                 Response(200, json(profile, ClipboardClock.stampOf(hash) ?: reservation.stamp, needBlob = false), hash)
             }
@@ -642,6 +649,19 @@ object DeviceHost {
             }
             else -> Response(404)
         }
+    }
+
+    /**
+     * 同步图片写入与时钟原子联动：只有比手头新且本地写入成功时才推进 [ClipboardClock] 并答 200；
+     * 写入返回 false 或抛异常时绝不推进时钟，统一答 503 让发送方按重试队列补推。
+     */
+    internal fun receiveSyncedImageStatus(hash: String, stamp: Long, write: () -> Boolean): Int {
+        val outcome = runCatching {
+            ClipboardClock.receiveChecked(hash, stamp, write)
+        }.getOrElse {
+            ClipboardClock.ReceiveOutcome.WRITE_FAILED
+        }
+        return if (outcome == ClipboardClock.ReceiveOutcome.WRITE_FAILED) 503 else 200
     }
 
     private fun json(profile: ClipboardProfile, stamp: Long, needBlob: Boolean = false) = JSONObject()

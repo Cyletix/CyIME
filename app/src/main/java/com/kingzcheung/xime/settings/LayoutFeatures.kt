@@ -30,8 +30,8 @@ enum class LayoutFeature(
     SYLLABLE_RAIL("左栏选读音", PINYIN_FAMILY, setOf(LayoutNeed.LETTER_KEYS)),
     /** 「辅」键 / 实体键盘 ` 后面接形码、笔画、声调筛字。 */
     AUX_CODE("辅助码", PINYIN_FAMILY, setOf(LayoutNeed.LETTER_OR_DIGIT_KEYS)),
-    /** 中文滑行输入（字母键上划过一串字母出词）。 */
-    CHINESE_GLIDE("中文滑行输入", PINYIN_FAMILY + InputScheme.EXTERNAL, setOf(LayoutNeed.ONE_KEY_PER_LETTER)),
+    /** 中文滑行输入（字母键、14/17/18 键、乱序十七与自建合并键上划过一串编码出词）。 */
+    CHINESE_GLIDE("中文滑行输入", PINYIN_FAMILY + InputScheme.EXTERNAL, setOf(LayoutNeed.LETTER_KEYS, LayoutNeed.TAP_EXTENDS_CODE)),
     /** 键上滑动选了「笔画筛选」：打拼音时在键上划横竖撇点折筛字（12-13 按键盘选，见 ui/keyboard/KeySlides）。 */
     KEY_SLIDE_STROKE("打拼音时划笔画", PINYIN_FAMILY, setOf(LayoutNeed.LETTER_OR_DIGIT_KEYS)),
     /** 键上滑动选了「键盘手写」：在字母键上直接写字（12-13 起合并键也能，GitHub 1044）。 */
@@ -242,8 +242,6 @@ object LayoutFeatures {
             "九键英文一个键三四个字母，长按出这个键的大写、数字、小写，是九键自己的一套") { t, _ ->
             t.tap == TapCode.DIGIT
         },
-        LayoutException(LayoutFeature.CHINESE_GLIDE, "有合并键的布局（14/17/18 键、自建十八键等）", LayoutExceptionKind.NOT_YET,
-            "一个键上几个字母，滑过的轨迹要像九键滑行那样按键组解码，还没做") { t, _ -> t.mergedKeys },
         LayoutException(LayoutFeature.KEY_LETTER_SLIDE, "内置 17/18 键、导入的合并键布局", LayoutExceptionKind.NOT_YET,
             "这些方案的编码要么整条是原字母、要么整条换成每个键的代表字母，滑出的右边字母和别的键混在一个音节里对不上，引擎还没做") { t, _ ->
             t.mergedKeys && !t.slideOutLetters

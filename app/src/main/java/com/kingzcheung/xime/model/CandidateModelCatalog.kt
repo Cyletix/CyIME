@@ -5,10 +5,12 @@ object CandidateModelCatalog {
     const val GRAMMAR = "t9-grammar"
     const val SENTENCE = "t9-sentence"
     const val NGRAM = "t9-ngram"
+    const val NGRAM_ENHANCED = "t9-ngram-enhanced"
     const val NGRAM_SMALL = "t9-ngram-small"
     const val NGRAM_LITE = "t9-ngram-lite"
-    /** 整句模型的几档，写同一套 rime/t9_ngram.lm + t9_rerank.onnx + t9_rerank.vocab，只用一档。 */
-    val NGRAM_TIERS = listOf(NGRAM, NGRAM_SMALL, NGRAM_LITE)
+    const val SECOND_OPINION = "t9-second"
+    /** 整句模型的四档可选增强包（加上安装包零下载内置的 3.84 MB 底座共五档用户可见矩阵），写同一套 rime/t9_ngram.lm + t9_rerank.onnx + t9_rerank.vocab，只用一档。 */
+    val NGRAM_TIERS = listOf(NGRAM_ENHANCED, NGRAM, NGRAM_SMALL, NGRAM_LITE)
     private const val RELEASE = "https://github.com/Cyletix/CyIME/releases/download/models/"
     private const val SOURCE = "https://raw.githubusercontent.com/Cyletix/CyIME/6cc85b1c08a90a68eca0bd8d018fdb33e7e3d791/app/src/main/assets/rime_chinese/"
     private fun rerankVocab() = ModelFile(
@@ -19,27 +21,31 @@ object CandidateModelCatalog {
         mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-v1.vocab"),
     )
 
-    private fun words17() = ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-v10e-17m-v3.c3.lm",
-        "3c83b5f4956e601a4f7f412dfe2525d0bd4753b86a98938c1b23a0f3fa51b293", 17756968L,
-        mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-v10e-17m-v3.c3.lm"))
-    /** 6 层重排，17 MB。 */
-    private fun rerankDr5() = ModelFile("t9_rerank.onnx", RELEASE + "t9_rerank-dr5-pro.onnx",
-        "2755e269e578482e6c826a7d9e2316e50782d966ed150d234e69df1418110a06", 17021836L,
-        mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-dr5-pro.onnx"))
-    /** 8 层重排，34 MB，完整档默认的那份。 */
-    private fun rerankR6() = ModelFile("t9_rerank.onnx", RELEASE + "t9_rerank-r6-pro.onnx",
-        "0ee576ef717815dea1e823c826df9e6fdfa3b34741c23f2174036ed7678ae6b1", 33757851L,
-        mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-r6-pro.onnx"))
-
     val models = listOf(
-        // 2026-12-10 整句大升级：词组 N-gram（v10d / 音节冲突加权 Stolcke V3 v10e）+ 树注意力前缀复用 INT8 神经重排（t9_rerank.onnx）。
-        // 引擎按方案的 t9/ngram_model 在 rime 用户目录找 t9_ngram.lm，停顿重排同目录热加载 t9_rerank.vocab + t9_rerank.onnx；
-        // 各档首个文件保持为唯一的 t9_ngram.lm（供 activeVariant 区分当前生效档位）。
-        // 2026-12-22 完整档默认改成 8 层重排 v10d-r6pro：重排由 cyime::T9RerankModel 自己算以后，它和以前 onnxruntime 算 6 层的差不多快、
-        // 内存更少。装着 v10d-dr5pro 的不自动换（alternative），版本卡片上能换；安装包里带哪一个由打包时选，没指定版本时先用包里的那个。
-        ModelInfo(NGRAM, "整句模型(完整，214 MB)", "九键、14 键、26 键、双拼通用：完整词组模型配 8 层树注意力重排（详情页另可选 6 层的，小 16 MB），长句首选最准。", ModelCategory.CANDIDATE,
+        // 2026-12-25 冻结五档产品矩阵（内置 3.84 MB 零下载 + 轻量 16.1 MB + 均衡 50.8 MB + 增强 100.5 MB 默认推荐 + 旗舰 223.4 MB，另附独立可选第二意见 55.2 MB）。
+        ModelInfo(NGRAM_ENHANCED, "整句模型(增强·推荐，96 MB)", "默认推荐：67 MB 多领域知识蒸馏词组模型配 8 层树注意力重排，准确率逼近旗舰档，体积与内存省一半以上。几档选一。", ModelCategory.CANDIDATE,
             versions = listOf(
-            ModelVersion(version = "v10d-r6pro", size = "213.6 MB", changelog = "重排模型换成 8 层：公开对话里首选错的句子，九键少约 9%，26 键和双拼少约一成，14 键少约 5%。以前这一档停顿时要多等，现在和 6 层的差不多快。", files = listOf(
+            ModelVersion(version = "v11b-67m-r7pro", size = "95.8 MB", changelog = "多领域联合词组模型（v11b-67m）配新一代 8 层树注意力重排（r7_pro），跨书面语与日常对话首选最佳性价比档位。", files = listOf(
+                ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-v11b-67m-v3.c3.lm",
+                    "aa5cad923d3486de6f4b630d70efe3037aac37a8eec5f6d15ed3677ab105fc71", 66694056L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-v11b-67m-v3.c3.lm")),
+                rerankVocab(),
+                ModelFile("t9_rerank.onnx", RELEASE + "t9_rerank-r7-pro.onnx",
+                    "a6d042e0c99086bf1bd489dbb7bf49d02b1c9d3f83364e0c3e333a6aa54c9727", 33757851L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-r7-pro.onnx")),
+            )))),
+        ModelInfo(NGRAM, "整句模型(旗舰，213 MB)", "追求最高准确率：190 MB 完整多领域词组模型配 8 层树注意力重排（r7_pro），九键、14 键、26 键、双拼通用。", ModelCategory.CANDIDATE,
+            versions = listOf(
+            ModelVersion(version = "v11b-190m-r7pro", size = "213.1 MB", changelog = "升级 v11b 完整多领域词组模型与 r7_pro 8 层树注意力重排，长句与专业书面语首选精度最高。", files = listOf(
+                ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-v11b-190m-v3.c3.lm",
+                    "4c2215a1c43bc802a64bc8efdae27251903572d08fed3a21fee158548bcb789f", 189613128L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-v11b-190m-v3.c3.lm")),
+                rerankVocab(),
+                ModelFile("t9_rerank.onnx", RELEASE + "t9_rerank-r7-pro.onnx",
+                    "a6d042e0c99086bf1bd489dbb7bf49d02b1c9d3f83364e0c3e333a6aa54c9727", 33757851L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-r7-pro.onnx")),
+            )),
+            ModelVersion(version = "v10d-r6pro", alternative = true, size = "213.6 MB", changelog = "上一代 8 层重排完整版，保留供对比切换。", files = listOf(
                 ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-model-v10d-p1e-08.c3.lm",
                     "1e213c5513247a14eac69d4c18e1d14838caba7700840ffbf8ada6635e8ce751", 190158296L,
                     mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-model-v10d-p1e-08.c3.lm")),
@@ -72,12 +78,18 @@ object CandidateModelCatalog {
                 ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-v3-ls-tri.lm",
                     "766c21385a6d3e5ad22a0367373531d0c7bed4bc31074a5265da8ad1a3d46f12", 367598664L),
             )))),
-        ModelInfo(NGRAM_SMALL, "整句模型(精简，49 MB)", "小词组模型配完整版用的 8 层重排，长句首选接近完整版。几档选一。CyIME 自行训练。", ModelCategory.CANDIDATE,
+        ModelInfo(NGRAM_SMALL, "整句模型(均衡，48 MB)", "移动设备标准档：34 MB 知识蒸馏词组模型配 6 层树注意力重排（dr6_pro），准确率超越旧 200 MB 完整版。几档选一。", ModelCategory.CANDIDATE,
             versions = listOf(
-            // 2026-12-28：同样大小，词组模型小一半、重排大一倍，长句首选更准（开发记录「整句模型的轻量、精简两档换搭配」）。
-            ModelVersion(version = "v10e-17m-r6pro", size = "49.2 MB", changelog = "一样大，词组模型换小的、重排换成完整版那份 8 层的：长句停一下首选更准，停下来要多等一点。", files =
-                listOf(words17(), rerankVocab(), rerankR6())),
-            ModelVersion(version = "v10e-34m-dr5pro", alternative = true, size = "48.5 MB", changelog = "音节冲突加权剪枝词组模型配 6 层树注意力重排，体积减半、长句更准。", files = listOf(
+            ModelVersion(version = "v11b-34m-dr6pro", size = "48.5 MB", changelog = "升级 v11b-34m 多领域蒸馏词组模型与 dr6_pro 6 层重排，书面与口语均衡提升。", files = listOf(
+                ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-v11b-34m-v3.c3.lm",
+                    "d5e3cbb07a6ccf7cf0ee722c1fff75fb87b59f240d04477bfa12dd501fb09855", 33753352L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-v11b-34m-v3.c3.lm")),
+                rerankVocab(),
+                ModelFile("t9_rerank.onnx", RELEASE + "t9_rerank-dr6-pro.onnx",
+                    "533ae680064dad6572674f9d360a89f1acebb738872b80f1f0d43535a0aaf473", 17021836L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-dr6-pro.onnx")),
+            )),
+            ModelVersion(version = "v10e-34m-dr5pro", retired = true, size = "48.5 MB", changelog = "已被 v11b-34m-dr6pro 取代。", files = listOf(
                 ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-v10e-34m-v3.c3.lm",
                     "2c458d0d52ce87bdbbd02e062bf7d58b23b6c5c806d0366f51e3a7667c363397", 33753368L,
                     mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-v10e-34m-v3.c3.lm")),
@@ -86,19 +98,25 @@ object CandidateModelCatalog {
                     "2755e269e578482e6c826a7d9e2316e50782d966ed150d234e69df1418110a06", 17021836L,
                     mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-dr5-pro.onnx")),
             )),
-            ModelVersion(version = "v4-ls-p5e-8-c3", retired = true, size = "104.6 MB", changelog = "旧精简版，已被体积更小更准的 v10e-17m-r6pro 取代。", files = listOf(
+            ModelVersion(version = "v4-ls-p5e-8-c3", retired = true, size = "104.6 MB", changelog = "旧精简版，已被体积更小更准的 v10e-34m-dr5pro 取代。", files = listOf(
                 ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-v4-ls-p5e-8-c3.lm",
                     "7d346a1fa2b332bdd764d1b91bc8002526cb7d563fea091f6b861279be025c4e", 109685894L,
                     mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-v4-ls-p5e-8-c3.lm")),
             )))),
         // 2026-12-10 小模型升级（v10e-17m-v3 + 4 层树注意力重排 rs1_dr5，合共 24.0 MiB）：
         // 在未见全布局评测（九键 / 14 键 / 26 键 / 双拼）上越级超越旧 200 MB 完整版，逐键零额外耗时。
-        // 2026-12-28 重排换成 6 层（多 9 MB）：装着 24 MB 那版的不自动换（alternative），版本卡片上能换。
-        ModelInfo(NGRAM_LITE, "整句模型(小，33 MB)", "强烈推荐：仅 33 MB，含词组模型与 6 层树注意力重排，逐键一样快，长句比旧 200 MB 版更准。几档选一。CyIME 自行训练。", ModelCategory.CANDIDATE,
+        ModelInfo(NGRAM_LITE, "整句模型(轻量，15 MB)", "低资源设备专档（16.1 MB）：9 MB 知识蒸馏词组模型配 4 层树注意力重排（rs2_pro），跨端内存友好且逐键零额外耗时。几档选一。", ModelCategory.CANDIDATE,
             versions = listOf(
-            ModelVersion(version = "v10e-17m-dr5pro", size = "33.2 MB", changelog = "重排从 4 层换成 6 层，多 9 MB：长句停一下首选更准，停下来要多等一点。", files =
-                listOf(words17(), rerankVocab(), rerankDr5())),
-            ModelVersion(version = "v10e-17m-rs1", alternative = true, size = "24.0 MB", changelog = "升级音节冲突加权词组模型与 4 层树注意力重排，全布局整句首选大幅提升。", files = listOf(
+            ModelVersion(version = "v11b-9m-rs2pro", size = "15.4 MB", changelog = "升级 16.1 MB 轻量多领域蒸馏专档（9m 词组模型 + rs2_pro 4 层重排），流量与内存占用更低。", files = listOf(
+                ModelFile("t9_ngram.lm", RELEASE + "t9_ngram_ios-v11b-9m.c3.lm",
+                    "573ebb9bdfd06a78bbb702605d9e99faa0d39cd05bf3fb5585a2f41ab4d7e1e1", 8747320L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram_ios-v11b-9m.c3.lm")),
+                rerankVocab(),
+                ModelFile("t9_rerank.onnx", RELEASE + "t9_rerank-rs2-pro.onnx",
+                    "5803924f19300e4b95a3e6f1f636e628bc013025394646974e13c6568e1f0a79", 7390421L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-rs2-pro.onnx")),
+            )),
+            ModelVersion(version = "v10e-17m-rs1", alternative = true, size = "24.0 MB", changelog = "实验保留的 25 MB 轻量档（17m 词组模型 + 4 层重排）。", files = listOf(
                 ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-v10e-17m-v3.c3.lm",
                     "3c83b5f4956e601a4f7f412dfe2525d0bd4753b86a98938c1b23a0f3fa51b293", 17756968L,
                     mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-v10e-17m-v3.c3.lm")),
@@ -107,10 +125,18 @@ object CandidateModelCatalog {
                     "7cd96bf53a456873062e729cfd3f914928b93bf06d3e6b896a3031b46a759bb8", 7390421L,
                     mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_rerank-rs1-dr5.onnx")),
             )),
-            ModelVersion(version = "v10d-s1", retired = true, size = "16.9 MB", changelog = "旧小模型，已被带树注意力重排的 v10e-17m-dr5pro 取代。", files = listOf(
+            ModelVersion(version = "v10d-s1", retired = true, size = "16.9 MB", changelog = "旧小模型，已被带树注意力重排的 v10e-17m-rs1 取代。", files = listOf(
                 ModelFile("t9_ngram.lm", RELEASE + "t9_ngram-v10d-s1.lm",
                     "921a684bb6569c343ae897bde7a6e729af3e05756214aa0c4c0a35029417d87b", 17756968L,
                     mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_ngram-v10d-s1.lm")),
+            )))),
+        // 独立可选第二意见模型（55.19 MB，不默认加载）：仅在用户主动安装后，于停顿长句高歧义候选间做二次仲裁。
+        ModelInfo(SECOND_OPINION, "长句第二意见模型(可选，53 MB)", "独立可选增强组件（默认不加载）：安装后在停顿长句候选分差接近时，用异源语料训练的 10 层模型做二次消歧。", ModelCategory.CANDIDATE,
+            versions = listOf(
+            ModelVersion(version = "v2-orth35", size = "52.7 MB", changelog = "零 UNK 异源正交语料 10 层树注意力模型，仅在高歧义停顿候选间按门控触发。", files = listOf(
+                ModelFile("t9_second.onnx", RELEASE + "t9_second-v2-orth35.onnx",
+                    "6dbb4edcc67457f62ed8fcfeb49be6bec6618185d2316cf88211b0f58cf29b5f", 55188387L,
+                    mirrors = listOf(DownloadMirrors.CYIME_MODELSCOPE + "t9_second-v2-orth35.onnx")),
             )))),
         // 九键词组模型在全部回放测试集上都比它准（t9-ngram-handover-20261010.md），体积不到它的三分之一：不再提供下载。
         // 条目保留：认出已下载的文件；没装词组模型的人它仍在起作用，装了词组模型后由 dropSupersededGrammar 删掉。

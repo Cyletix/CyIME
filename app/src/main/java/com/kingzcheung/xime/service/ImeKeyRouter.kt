@@ -106,6 +106,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         }.getOrNull()
     }
     @Volatile internal var letterNeighbors: Pair<String, String> = "" to ""
+    /** A04: worker 在 DEL #1 刚把引擎组合删空时的 engineRevision，供紧邻的 DEL #2 识别尚未落地的旧 uiComposing。 */
+    @Volatile private var compositionClearedByWorkerRev: Long = -1L
     private val hardwareNavigation = HardwareCandidateNavigation()
     private val hardwareSelectionRevision = androidx.compose.runtime.mutableIntStateOf(0)
     internal val usesDirectFieldInput: Boolean get() = service.editorInputPolicy.directInput &&
@@ -1496,7 +1498,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
     private fun prepareGlideAlternatives(code: String, alternatives: List<String>,
         contact: com.kingzcheung.xime.glide.GlideEndpoints?) {
         val holder = service.candidateTransform.glideAlternatives
-        val codes = alternatives.filter { it.isNotEmpty() && it != code }.distinct().take(GlideAlternatives.MAX)
+        val cap = if (alternatives.size > GlideAlternatives.MAX) GlideAlternatives.LOW_CONFIDENCE_MAX else GlideAlternatives.MAX
+        val codes = alternatives.filter { it.isNotEmpty() && it != code }.distinct().take(cap)
         if (codes.isEmpty()) { holder.clear(); return }
         val schema = service.uiState.value.currentSchemaId
         val session = service.uiState.value.inputSessionId
@@ -3805,9 +3808,14 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         // 「退格不删建议条」打开时条不算挡退格的候选（#929）；关着（默认）时和以前一样，退格先收起条。
         val keepBar = com.kingzcheung.xime.clipboard.clipboardBarKeepsOnDelete(service)
         val strip = if (keepBar) clipboardStripOnly(candState) else CandidateState()
+        val engineComposing = service.rimeEngine.compositionActiveForDeletion()
+        // A04: 快速连按退格时，上一拍 DEL #1 已在 worker 清空引擎组合但主线程 uiEventChannel 尚未消费；
+        // 识别该已清空 revision，避免 DEL #2 被过期的 uiComposing 误判成 COMPOSITION 而静默吞掉。
+        val uiComposing = (candState.isComposing || candState.inputText.isNotEmpty() || candState.preeditText.isNotEmpty()) &&
+            !(engineComposing == false && candState.engineRevision != 0L && candState.engineRevision == compositionClearedByWorkerRev)
         val target = deletionTarget(
-            engineComposing = service.rimeEngine.compositionActiveForDeletion(),
-            uiComposing = candState.isComposing || candState.inputText.isNotEmpty() || candState.preeditText.isNotEmpty(),
+            engineComposing = engineComposing,
+            uiComposing = uiComposing,
             partialSegments = service.t9PartialSegments.isNotEmpty(),
             pendingEnglish = candState.pendingEnglishText.isNotEmpty(),
             // 删字后放回的那一组、打数字给的短语不挡退格：接着删照常删字（见 DeletionRecovery、DigitPhrases）。
@@ -3909,6 +3917,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 val result = service.rimeEngine.deleteCompositionAndGetResult()
                 if (owner != service.uiState.value.inputSessionId) return
                 if (result.inputText.isEmpty()) {
+                    if (service.t9PartialSegments.isEmpty()) {
+                        compositionClearedByWorkerRev = candState.engineRevision
+                    }
                     // T9 部分提交：剩余编码删完后，已上屏/ composing 的部分候选词无法用
                     // RIME 退格删除，会一直卡在候选栏。这里撤销最近一次部分提交：
                     // 清空自己持有的 composing 区域并从累积列表移除，不删除宿主正文。
@@ -3939,16 +3950,19 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 sendTransformedResult(result) { if (service.calculatorEngine.isActive()) updateCalculatorCandidates() }
             }
 
-            // 3. 联想词或剪贴板：仅清空候选栏，不回删已上屏字符
+            // 3. 联想词或剪贴板：仅清空候选栏，不回删已上屏字符（A04: 切回主线程改 Compose State，不跨线程竞争）
             target == DeletionTarget.CANDIDATES -> {
-                service.candidateState.value = service.candidateState.value.copy(
-                    candidates = emptyList(),
-                    candidateComments = emptyList(),
-                    associationCandidates = emptyList(),
-                    isShowingRecentClipboard = false
-                )
-                // 候选展开页：联想/剪贴板候选清空后无内容，收起
-                service.maybeCollapseCandidatePage()
+                withEditor {
+                    if (owner != service.uiState.value.inputSessionId) return@withEditor
+                    service.candidateState.value = service.candidateState.value.copy(
+                        candidates = emptyList(),
+                        candidateComments = emptyList(),
+                        associationCandidates = emptyList(),
+                        isShowingRecentClipboard = false
+                    )
+                    // 候选展开页：联想/剪贴板候选清空后无内容，收起
+                    service.maybeCollapseCandidatePage()
+                }
             }
 
             // 4. 无候选也无编码：直接回删已上屏文本
@@ -4023,7 +4037,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             commandOwner(service.inputReadiness.ticket() ?: return)
         }
         service.inputCommands.submit(owner.context(), kind = kind) {
-            owner.requireCurrent(service.inputReadiness, service.uiState.value.inputSessionId)
+            owner.requireCurrent(service.inputReadiness, service.uiState.value.inputSessionId) {
+                service.noteInputDropped("command_session_expired")
+            }
             block()
         }
     }
@@ -4569,7 +4585,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 candidateComments = emptyList()
             )
         } else {
-            val snapshot = service.candidateState.value
+            val snapshot = CandidatePressSnapshot.consume(index, global = false, fallback = service.candidateState.value)
             if (commitHeldCandidateEnglish(snapshot, index)) return
             postRimeJob("select") {
                 selectCandidateAsync(index, snapshot = snapshot, fromTap = true)
@@ -4896,7 +4912,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         service.composeViewRef?.let { service.feedbackManager.performKeyPressEffect(view = it) }
         // 入队前先按全局索引取全量候选：调用线程读到的 expandedCandidates 正是
         // UI 渲染的同一份列表；入队后再取可能被编码刷新清空/重建而扑空
-        val snapshot = service.candidateState.value
+        val snapshot = CandidatePressSnapshot.consume(globalIndex, global = true, fallback = service.candidateState.value)
         if (commitHeldCandidateEnglish(snapshot, globalIndex, global = true)) return
         postRimeJob("select") {
             selectCandidateGlobalAsync(globalIndex, snapshot)

@@ -178,7 +178,7 @@ class LayoutGesturesTest {
         prefs.edit().remove(LayoutGestures.KEY).commit()
         assertEquals(emptyMap<String, LayoutGestures>(), stored().cornerSettings.layouts)
         val good = "$k17\tMERGED\tOFF\tLONG_ONLY"
-        val bad = listOf("", "x", "$k14\tMERGED\tCORNER", "$k14\tNOPE\tCORNER\tSWIPE", "$k14\tMERGED\tGLIDE\tSWIPE", "$k14\tMERGED\tCURSOR+KEY_LETTERS\tSWIPE",
+        val bad = listOf("", "x", "$k14\tMERGED\tCORNER", "$k14\tNOPE\tCORNER\tSWIPE", "$k14\tOTHER_LETTERS\tSTROKE\tSWIPE", "$k14\tMERGED\tCURSOR+KEY_LETTERS\tSWIPE",
             "$k14\tMERGED\tCORNER\tNOPE", "qwerty_14\tMERGED\tCORNER\tSWIPE")
         prefs.edit().putString(LayoutGestures.KEY, (bad + good).joinToString("\n")).commit()
         assertEquals(mapOf(k17 to LayoutGestures(merged, emptySet(), CornerMode.LONG_ONLY)), stored().cornerSettings.layouts)

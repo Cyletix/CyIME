@@ -1283,6 +1283,7 @@ class RimeEngine {
     internal fun applyPinyinEdit(expectedInput: String, newInput: String, caret: Int,
         protectedLength: Int = 0, protectedText: String = "", expectedSchema: String? = null,
         visibleReading: String? = null,
+        onFullPreedit: ((preedit: String, confirmedText: String) -> Unit)? = null,
         isStillCurrent: () -> Boolean = { true },
     ): Boolean = mutateLocked {
         if (!nativeHasSession() || !isStillCurrent() || nativeIsAsciiMode() ||
@@ -1291,8 +1292,21 @@ class RimeEngine {
         val snapshot = nativePinyinEditSnapshot()
         if (snapshot.getOrNull(2)?.toIntOrNull() != protectedLength || snapshot.getOrNull(3).orEmpty() != protectedText) return@mutateLocked false
         // A cursor step must not rebuild unchanged code or discard confirmed segments.
-        if (newInput != expectedInput && !nativeSetInput(newInput)) return@mutateLocked false
-        nativeSetCaret(caret.coerceIn(0, newInput.length))
+        val inputChanged = newInput != expectedInput
+        if (inputChanged) {
+            if (!nativeSetInput(newInput)) return@mutateLocked false
+            // nativeSetInput 已在末尾完成整串分词；在光标置回中间前取走整串读音，避免被光标截断。
+            if (onFullPreedit != null) {
+                val full = nativePinyinEditSnapshot()
+                onFullPreedit(full.getOrNull(4).orEmpty(), full.getOrNull(3).orEmpty())
+            }
+        }
+        val clampedCaret = caret.coerceIn(0, newInput.length)
+        nativeSetCaret(clampedCaret)
+        if (!inputChanged && onFullPreedit != null && clampedCaret >= newInput.length) {
+            val full = nativePinyinEditSnapshot()
+            onFullPreedit(full.getOrNull(4).orEmpty(), full.getOrNull(3).orEmpty())
+        }
         mergedEditReading = visibleReading?.takeIf { caret < newInput.length }?.let { newInput to it }
         true
     }

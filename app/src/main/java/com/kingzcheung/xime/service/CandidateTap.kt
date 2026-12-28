@@ -26,7 +26,7 @@ internal fun CandidateState.updatedTapIndex(
         return index.takeIf { stillOffers(current, index, if (global) target else null) &&
             current.engineRow(index, global) != null }
     }
-    if (refinedRevision != current.engineRevision || inputText != current.inputText) return null
+    if (refinedRevision != current.engineRevision || !sameKeysAs(current)) return null
     val indices = if (global) current.expandedCandidates.indices else current.candidates.indices
     return indices.uniqueRow(target) { current.engineRow(it, global) }
 }
@@ -51,8 +51,8 @@ internal inline fun CandidateState.refinedTapGlobalIndex(
 ): Int? {
     val target = engineRow(index, global) ?: return null
     val oldIndex = if (global) index else candidateActions.getOrNull(index)?.engineIndex ?: index
-    val offset = (oldIndex - 8).coerceAtLeast(0)
-    val rows = read(offset, 16) ?: return null
+    val offset = (oldIndex - 12).coerceAtLeast(0)
+    val rows = read(offset, 32) ?: return null
     return rows.indices.uniqueRow(target) { rows[it] }?.plus(offset)
 }
 
@@ -132,4 +132,68 @@ internal fun CandidateState.aimedIndexIn(current: CandidateState, index: Int): I
  */
 internal fun CandidateState.sentenceToCommit(index: Int): String? = wholeSentenceAt(index)?.takeIf {
     engineRow(index, false) != null && (index == 0 || !candidateComments.getOrNull(index).isNullOrBlank())
+}
+
+/**
+ * A02: 手指按下候选槽位（ACTION_DOWN）瞬间锁定当时渲染的 [CandidateState] 快照。
+ * 若 ACTION_DOWN 与 ACTION_UP 之间异步停顿重排把 0 号「书后面」换成了「树后面」，抬手触发选词时
+ * 仍取按下瞬间快照交由 [updatedTapIndex] 精准重定位到「书后面」，原词消失时取消而非误上屏「树后面」。
+ */
+internal object CandidatePressSnapshot {
+    private const val MAX_HOLD_MS = 1_500L
+    @Volatile private var capturedIndex: Int = -1
+    @Volatile private var capturedGlobal: Boolean = false
+    @Volatile private var capturedState: CandidateState? = null
+    @Volatile private var capturedAtMs: Long = 0L
+
+    fun capture(
+        index: Int,
+        global: Boolean,
+        state: CandidateState,
+        nowMs: Long = android.os.SystemClock.uptimeMillis(),
+    ) {
+        capturedIndex = index
+        capturedGlobal = global
+        capturedState = state
+        capturedAtMs = nowMs
+    }
+
+    fun consume(
+        index: Int,
+        global: Boolean,
+        fallback: CandidateState,
+        nowMs: Long = android.os.SystemClock.uptimeMillis(),
+    ): CandidateState {
+        val state = capturedState
+        val match = state != null &&
+            capturedIndex == index &&
+            capturedGlobal == global &&
+            nowMs >= capturedAtMs &&
+            nowMs - capturedAtMs <= MAX_HOLD_MS
+        clear()
+        return if (match && state != null) state else fallback
+    }
+
+    fun clear() {
+        capturedIndex = -1
+        capturedState = null
+        capturedAtMs = 0L
+    }
+}
+
+/**
+ * 防「伸手点第一个候选瞬间被异步停顿重排偷换」：
+ * 若旧候选帧已在屏幕上稳定显示 >= [ShownFrame.SEEN_MS]（250 ms，眼睛已看清并瞄准），
+ * 而手指落点（ACTION_DOWN）前不足 250 ms 内刚被同一编码的异步重排替换掉，则按用户真正看见并瞄准的旧帧解析选词，
+ * 由 [updatedTapIndex] / [refinedTapGlobalIndex] 自动在重排后列表中重定位原词（与空格 [ShownFrame.seenBeforeReplaced] 同源）。
+ */
+internal fun resolveTappedCandidateSnapshot(
+    current: CandidateState,
+    shownFrame: ShownFrame,
+    global: Boolean,
+    nowMs: Long = android.os.SystemClock.uptimeMillis(),
+): CandidateState {
+    if (global) return current
+    val seen = shownFrame.seenBeforeReplaced(nowMs) ?: return current
+    return if (seen.isComposing && seen.candidates.isNotEmpty() && seen.sameKeysAs(current)) seen else current
 }

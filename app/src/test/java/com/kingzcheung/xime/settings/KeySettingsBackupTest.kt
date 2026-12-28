@@ -859,7 +859,7 @@ class KeySettingsBackupTest {
         KeySettingsBackup.apply(app, KeySettingsBackup.decode(old.toString().toByteArray(Charsets.UTF_8)))
         assertEquals(own, layouts())
 
-        old.getJSONObject("settings").put(LayoutGestures.KEY, JSONObject().put("t", "s").put("v", "zh/qwerty_17\tMERGED\tGLIDE\tSWIPE"))
+        old.getJSONObject("settings").put(LayoutGestures.KEY, JSONObject().put("t", "s").put("v", "zh/qwerty_17\tMERGED\tGLIDE+KEY_LETTERS\tSWIPE"))
         assertThrows(IllegalArgumentException::class.java) { KeySettingsBackup.decode(old.toString().toByteArray(Charsets.UTF_8)) }
     }
 

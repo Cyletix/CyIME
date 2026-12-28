@@ -1950,10 +1950,8 @@ public:
         // The word first: making the menu again for it would drop the readings the look-up of slips adds, while the
         // look-up keeps the word chosen here in front.
         const bool chosen = cyime::RefineWordChoice(session->context());
-        std::string schema;
-        const bool refined = (session->schema()->config()->GetString("cyime_omission_schema", &schema) ||
-                              session->schema()->config()->GetString("cyime_edit_schema", &schema)) &&
-                             cyime::RefineOmission(session->context());
+        // CandidatePolicy 已按自身是否启用了纠错或停顿整句重排自主注册；不再用 cyime_omission_schema 哨兵挡门（F3）。
+        const bool refined = cyime::RefineOmission(session->context());
         const bool pronoun = cyime::RefinePronoun(session->context());
         return (rime::T9LettersQueued() == queued && cyime::RefineHomophone(session->context())) || pronoun || refined || chosen;
     }

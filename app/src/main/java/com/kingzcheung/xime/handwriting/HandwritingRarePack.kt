@@ -60,18 +60,40 @@ object HandwritingRarePack {
             ?.firstOrNull { it.name == "ochwpro.onnx" }?.sha256?.takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * 判断是否应当自动排队下载/升级生僻字模板：
+     * - 未缺失/未失配时不下；
+     * - 用户在模型管理中已手动删除（未安装且已标记 handled）时，后续 ochwpro 升级也不静默补回；
+     * - 已安装旧模板且对同一版 ochwpro 哈希已经尝试换过一次时，不再反复重下。
+     */
+    internal fun shouldAutoRequest(
+        isMissing: Boolean,
+        packDownloaded: Boolean,
+        isHandled: Boolean,
+        modelSha: String?,
+        triedForSha: String?,
+    ): Boolean {
+        if (!isMissing) return false
+        if (!packDownloaded && isHandled) return false
+        if (packDownloaded && modelSha != null && triedForSha == modelSha) return false
+        return true
+    }
+
     /** 排进默认模型队列（没网、失败时以后自动再试；在模型管理里删掉就不再自动补），并马上开始下。 */
     fun request(context: Context) {
         val app = context.applicationContext ?: context
         // 下载器、队列和它记的「删掉了、处理过」都只在主进程里算数；别的进程（:inference）叫进来会和主进程抢同一批文件。
         if (!DefaultModelInstaller.isMainProcess(app)) return
-        if (!missing(app)) return
         val pack = ModelManager.getModel(BuiltinModelCatalog.HANDWRITING_RARE) ?: return
-        // 已经下着一份模板、只是配不上现在的手写模型：同一版手写模型只换一次。
         val sha = modelSha(app)
         val prefs = SettingsPreferences.getPrefsPublic(app)
-        if (sha != null && ModelManager.isModelDownloaded(app, pack)) {
-            if (prefs.getString(KEY_TRIED_FOR, null) == sha) return
+        val packDownloaded = ModelManager.isModelDownloaded(app, pack)
+        val handled = DefaultModelInstaller.isHandled(app, pack.id)
+        if (!shouldAutoRequest(missing(app), packDownloaded, handled, sha, prefs.getString(KEY_TRIED_FOR, null))) {
+            return
+        }
+        // 已经下着一份模板、只是配不上现在的手写模型：同一版手写模型只换一次。
+        if (sha != null && packDownloaded) {
             prefs.edit().putString(KEY_TRIED_FOR, sha).apply()
         }
         DefaultModelInstaller.requestGuided(app, setOf(pack.id), allowMetered = false)
@@ -81,13 +103,18 @@ object HandwritingRarePack {
             ModelManager.loadFromRemote(app)
             if (!missing(app)) return@launch
             val fresh = ModelManager.getModel(BuiltinModelCatalog.HANDWRITING_RARE) ?: return@launch
-            ModelManager.downloadModelInBackground(app, fresh, version = fresh.resolvedVersion())
+            ModelManager.downloadModelInBackground(app, fresh, version = fresh.resolvedVersion(), onlyIfDefaultPending = true)
         }
     }
 
-    /** 模型下载装好以后（ModelManager / ModelAutoUpdater 调用）：是汉字手写模型就把匹配的生僻字模板也补上。 */
+    /** 模型下载装好以后（ModelManager / ModelAutoUpdater 调用）：汉字手写模型或生僻字模板变动时刷新缓存并按需补齐。 */
     internal fun afterInstall(context: Context, model: ModelInfo) {
-        if (model.id == HANDWRITING_MODEL) request(context)
+        if (model.id == BuiltinModelCatalog.HANDWRITING_RARE) {
+            CyInkZhRecognizer.invalidateRareTemplates()
+        } else if (model.id == HANDWRITING_MODEL) {
+            CyInkZhRecognizer.invalidateRareTemplates()
+            request(context)
+        }
     }
 
     /** 升级到不带模板的轻量版时补下一次；若手写模型后续自动升了新版导致已下模板哈希失配，也自动升级模板（手动删掉模板的不补）。 */

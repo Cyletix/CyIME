@@ -81,7 +81,7 @@ class FrostedKeyColorsTest {
             val panel = Color.Black.copy(alpha = glass.backgroundOpacity).compositeOver(host)
             for (key in listOf(normalKey, functionKey)) {
                 val fill = frostedKeyColor(key, Color.White, glass).compositeOver(panel)
-                assertTrue("near-black key stays dark on $host", fill.red - panel.red < 0.1f)
+                assertTrue("near-black key stays dark on $host", fill.red - panel.red < 0.17f)
                 assertTrue("but is still told apart from the panel on $host", fill.red - panel.red > 0.01f)
                 assertTrue(textContrast(Color.White, fill) >= 4.5f)
             }
@@ -172,13 +172,15 @@ class FrostedKeyColorsTest {
     }
 
     @Test fun iosGradientGlassUsesTheEarlyNearBlackKeys() {
-        // 玻璃下 iOS 渐变深色键按早期近黑键提亮：字母键 #1C1C1C → #8C8C8C，功能键更亮（2026-10-30 用户反馈）。
+        // 玻璃下 iOS 深色键按早期近黑键提亮：20% 时字母键 #1C1C1C → #8C8C8C，默认 30% 时同比例提亮，功能键更亮（2026-10-30 用户反馈）。
         val glass = FrostedGlassConfig.defaults(isDark = true, enabled = true)
         val letter = frostedKeyColor(Color(0xFF55555A), Color.White, glass)
         val function = frostedKeyColor(Color(0xFF3A3A3C), Color.White, glass)
-        assertEquals(0x8C / 255f, letter.red, tolerance)
-        assertEquals(0.2f, letter.alpha, tolerance)
+        assertEquals((0x1C / 255f) / 0.3f, letter.red, tolerance)
+        assertEquals(0.3f, letter.alpha, tolerance)
         assertTrue(function.red > letter.red + 0.3f)
+        val legacy20 = glass.copy(keyOpacity = 0.2f)
+        assertEquals(0x8C / 255f, frostedKeyColor(Color(0xFF55555A), Color.White, legacy20).red, tolerance)
         // 不开玻璃或按键不透明时仍用灰键，保留与渐变底的对比。
         assertEquals(Color(0xFF55555A), frostedKeyColor(Color(0xFF55555A), Color.White, glass.copy(enabled = false)))
         assertEquals(Color(0xFF55555A), frostedKeyColor(Color(0xFF55555A), Color.White, glass.copy(keyOpacity = 1f)))
@@ -211,7 +213,8 @@ class FrostedKeyColorsTest {
             val function = frostedKeyColor(Color(0xFFD4D4D8), text, config,
                 functionDepth = WHITE_GLASS_FUNCTION_DEPTH).compositeOver(panel)
             assertTrue(letter.red > panel.red && function.red < panel.red - .02f)
-            assertTrue(function.red > .6f)
+            assertTrue(function.red > .55f)
+            assertTrue(textContrast(text, function) >= GLASS_LABEL_CONTRAST)
         }
     }
 
@@ -240,11 +243,11 @@ class FrostedKeyColorsTest {
         // 仅 iOS 浅色功能键在玻璃下免叠乘 1.5 倍加深，其他主题不变。
         assertTrue(com.kingzcheung.xime.ui.theme.TransparentGlassTheme.isLightFunctionKey(ios.specialKeyLight))
         assertTrue(!com.kingzcheung.xime.ui.theme.TransparentGlassTheme.isLightFunctionKey(pureBlack.specialKeyLight))
-        // 玻璃下冷灰功能键不再叠乘 1.5 倍加深，保持清晰层次与高对比度。
+        // 玻璃下冷灰功能键不再叠乘加深，30% 按键不透明度下仍保持三层明度层次与高对比度。
         val lightGlass = FrostedGlassConfig.defaults(isDark = false, enabled = true)
         val glassLetter = frostedKeyColor(ios.keyBgLight, ios.keyTextColorLight, lightGlass).compositeOver(ios.surfaceLight)
         val glassFn = frostedKeyColor(ios.specialKeyLight, ios.keyTextColorLight, lightGlass, functionDepth = 1f).compositeOver(ios.surfaceLight)
-        assertTrue(glassLetter.luminance() > ios.surfaceLight.luminance() + 0.15f)
+        assertTrue(glassLetter.luminance() > ios.surfaceLight.luminance() + 0.08f)
         assertTrue(ios.surfaceLight.luminance() > glassFn.luminance() + 0.12f)
         assertTrue(textContrast(ios.keyTextColorLight, glassFn) >= 7f)
     }

@@ -307,6 +307,7 @@ object SpellingPatches {
                     Part("cyime_particle_shortcuts", shortcuts),
                     Part(CORRECTION, if (correction) listOf("\"$CORRECTION\": true") else emptyList()),
                     Part(PREEDIT_FORMAT, if (rawPreedit) rawPreeditLines(preeditFormatOf(schema()).orEmpty()) else emptyList()),
+                    Part(LEAD_BIAS, leadLines(schema, lead)),
                     Part(SymbolShortcodes.KEY, SymbolShortcodes.lines(schema()))) +
                     // 12-01 统一辅助码：形码不再靠方案里的 search.lua 筛（只能筛第一个字、整句被丢掉），改由输入法交给引擎
                     // （AuxCodeController）；这里只把以前写进去的那几项清掉，方案恢复原样。
@@ -317,7 +318,8 @@ object SpellingPatches {
             changed = write(rimeDir, id) { schema ->
                 listOf(doublePinyinPart(schema, doublePinyinFuzzy, abbreviation, id) ?: return@write null,
                     Part(USER_FUZZY, userFuzzyLines(doublePinyinFuzzy)),
-                    Part(LEAD_BIAS, leadLines(schema, lead)))
+                    Part(LEAD_BIAS, leadLines(schema, lead)),
+                    Part(SymbolShortcodes.KEY, SymbolShortcodes.lines(schema())))
             } || changed
         }
         // 笔画：开着（默认）时编码换成 一丨丿丶乛；关掉时什么都不写，方案自己显示 h s p n z。

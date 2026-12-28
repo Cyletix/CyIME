@@ -961,7 +961,7 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   if (T9SecondWanted(o.t9_sentence_model_))
     T9KeepLearnedFromSecond(learned, texts, winner,
                             [&](size_t j) -> const vector<DictEntry>& { return read[j]->components(); }, &gains, &kept,
-                            T9TextRemovedAt(context));
+                            T9TextRemovedAt(context), !(o.t9_learned_evidence_prior_ > 0));
   winner = T9ChooseWithSecond(o.t9_sentence_model_, context, texts, gains, kept, winner, &last_key);
   made->lead = lead->text();
   made->first = winner ? read[winner] : nullptr;
@@ -1101,7 +1101,13 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
           indices.push_back(i);
           texts.push_back(paths[i].sentence.text());
         }
-        if (texts.size() < 2) { texts.clear(); indices.clear(); }
+        if (texts.size() < 2 ||
+            (!found && o.t9_sentence_skip_margin_ > 0.0 &&
+             paths[indices[0]].sentence.entry().weight - paths[indices[1]].sentence.entry().weight >=
+                 o.t9_sentence_skip_margin_)) {
+          texts.clear();
+          indices.clear();
+        }
       }
       // The keys as typed are not spelt out by two sentences (请帮我 with a 7 pressed for the 4: 上坡噶昂我), but a tap near
       // a border reads as another key: without a request there is no pause to weigh the two against each other in
@@ -1177,14 +1183,16 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         vector<double> gains(indices.size(), std::numeric_limits<double>::quiet_NaN());
         vector<char> learned(indices.size(), 0);
         gains[0] = o.t9_sentence_margin_;
-        for (size_t j = 1; j < indices.size(); ++j)
-          if (std::isfinite(neural[j]) &&
+        const bool legacy_learned_out = !(o.t9_learned_evidence_prior_ > 0);
+        for (size_t j = 0; j < indices.size(); ++j) {
+          if (j && std::isfinite(neural[j]) &&
               T9KeepsLearnedNames(paths[0].sentence, paths[indices[j]].sentence, o.t9_ngram_.get()))
             gains[j] = order[indices[j]].second - order[0].second + o.t9_sentence_weight_ * (neural[j] - neural[0]);
+        }
         if (T9SecondWanted(o.t9_sentence_model_))
           T9KeepLearnedFromSecond(learned_context, texts, winner_j,
                                   [&](size_t j) -> const vector<DictEntry>& { return paths[indices[j]].sentence.components(); },
-                                  &gains, &learned, T9TextRemovedAt(kv_ctx));
+                                  &gains, &learned, T9TextRemovedAt(kv_ctx), legacy_learned_out);
         winner_j = T9ChooseWithSecond(o.t9_sentence_model_, kv_ctx, texts, gains, learned, winner_j, &last_key);
       }
       const double top_anchor = order[0].second;
@@ -2479,7 +2487,23 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
   // its place halfway, to beginnings that only the word model prefers. Here both weigh every beginning. The lines keep
   // the word model's score alone, so that everything below compares them with the others as before; they only join.
   // The sentence model reads no sentence of more than T9MostCharacters().
-  if (searching && states.count(0) && !states.at(0).empty() && states.count(total) && !states.at(total).empty() &&
+  bool skip_neural_search = false;
+  if (searching && o.t9_sentence_skip_margin_ > 0 && states.count(total)) {
+    const auto& end_lines = states.at(total);
+    const T9Line* first_uncorr = nullptr;
+    double best_other = -std::numeric_limits<double>::infinity();
+    for (const auto& ln : end_lines) {
+      if (!first_uncorr && !ln->corrected) {
+        first_uncorr = ln.get();
+      } else if (first_uncorr && ln->text != first_uncorr->text) {
+        best_other = std::max(best_other, ln->score);
+      }
+    }
+    if (first_uncorr && (!std::isfinite(best_other) || first_uncorr->score - best_other >= o.t9_sentence_skip_margin_)) {
+      skip_neural_search = true;
+    }
+  }
+  if (searching && !skip_neural_search && states.count(0) && !states.at(0).empty() && states.count(total) && !states.at(total).empty() &&
       states.at(total).front()->code.size() <= T9MostCharacters()) {
     // Most places are worth nothing: the best sentence through them, each word by its frequency alone, is far behind
     // the best of all. One pass from each side finds that out, without the sentence model, which only has to read the

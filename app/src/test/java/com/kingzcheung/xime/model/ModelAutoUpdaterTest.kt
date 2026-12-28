@@ -61,32 +61,31 @@ class ModelAutoUpdaterTest {
      */
     @Test fun alternativeOfTheNewestVersionIsNotTreatedAsOld() {
         val ngram = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.NGRAM }
+        val r7 = ngram.versions.first { it.version == "v11b-190m-r7pro" }
         val r6 = ngram.versions.first { it.version == "v10d-r6pro" }
         val r5 = ngram.versions.first { it.version == "v10d-dr5pro" }
-        assertEquals(r6, ModelAutoUpdater.latestVersion(ngram))
+        assertEquals(r7, ModelAutoUpdater.latestVersion(ngram))
+        assertTrue(r6.alternative)
         assertTrue(r5.alternative)
-        for (installed in listOf(r5, r6)) {
+        for (installed in listOf(r5, r6, r7)) {
             assertNull(ModelAutoUpdater.pendingUpdate(ngram, installed, null))
             // 前面出了新一代：照常算有新版，除非用户固定在这一版。
-            val next = ngram.copy(versions = listOf(ModelVersion(version = "v11")) + ngram.versions)
-            assertEquals("v11", ModelAutoUpdater.pendingUpdate(next, installed, null)?.version)
+            val next = ngram.copy(versions = listOf(ModelVersion(version = "v12")) + ngram.versions)
+            assertEquals("v12", ModelAutoUpdater.pendingUpdate(next, installed, null)?.version)
             assertNull(ModelAutoUpdater.pendingUpdate(next, installed, installed.version))
         }
     }
 
-    /** 2026-12-28 轻量、精简两档换了搭配：新下的用新的；装着原来那版的不自动重下，两版都能在版本卡片上选。 */
-    @Test fun lighterTiersOfferTheNewPairWithoutReplacingTheInstalledOne() {
-        for ((id, now, before) in listOf(
-            Triple(CandidateModelCatalog.NGRAM_SMALL, "v10e-17m-r6pro", "v10e-34m-dr5pro"),
-            Triple(CandidateModelCatalog.NGRAM_LITE, "v10e-17m-dr5pro", "v10e-17m-rs1"))) {
-            val tier = CandidateModelCatalog.models.first { it.id == id }
-            assertEquals(listOf(now, before), tier.downloadableVersions.map { it.version })
-            val installed = tier.versions.first { it.version == before }
-            assertNull(ModelAutoUpdater.pendingUpdate(tier, installed, null))
-            val retired = tier.versions.last()
-            assertTrue(retired.retired)
-            assertEquals(now, ModelAutoUpdater.pendingUpdate(tier, retired, null)?.version)
-        }
+    /** 冻结的五档（1.16.14）：轻量档装着 24 MB 那版的不自动重下；均衡档的旧版换成新版。 */
+    @Test fun lighterTiersOfferTheFrozenPairs() {
+        val lite = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.NGRAM_LITE }
+        assertEquals(listOf("v11b-9m-rs2pro", "v10e-17m-rs1"), lite.downloadableVersions.map { it.version })
+        assertNull(ModelAutoUpdater.pendingUpdate(lite, lite.versions.first { it.version == "v10e-17m-rs1" }, null))
+        assertEquals("v11b-9m-rs2pro", ModelAutoUpdater.pendingUpdate(lite, lite.versions.last(), null)?.version)
+        val small = CandidateModelCatalog.models.first { it.id == CandidateModelCatalog.NGRAM_SMALL }
+        assertEquals(listOf("v11b-34m-dr6pro"), small.downloadableVersions.map { it.version })
+        assertEquals("v11b-34m-dr6pro",
+            ModelAutoUpdater.pendingUpdate(small, small.versions.first { it.version == "v10e-34m-dr5pro" }, null)?.version)
     }
 
     @Test fun failedAttemptsBackOffAndStopAfterLimit() {

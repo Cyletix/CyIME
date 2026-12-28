@@ -77,16 +77,16 @@ class ImportedLayoutAndAuxTest {
         KeyboardThemes.initFromConfig(app)
         AppFonts.initialize(app)
         rule.setContent { XimeTheme(darkTheme = false) { AuxCodeSettingsContent {} } }
-        rule.onNodeWithText("引导后筛哪个字").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("筛刚打完的那个字，整句照样出；收起后接着打拼音").performScrollTo().assertIsDisplayed()
-        shot("guide-last-character")
-        // 滚到底边的那一格会被浮着的「显示键盘」盖住，所以不按位置点。
-        rule.onNodeWithTag("aux-code-from-first:true").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
-        rule.onNodeWithText("整串拼音打完再筛，候选只留词和单字；选一个就清空辅助码，接着筛下一个字").performScrollTo().assertIsDisplayed()
-        assertTrue(prefs.getBoolean(AuxCodeController.FROM_FIRST_KEY, false))
+        rule.onNodeWithText("筛选方式").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("逐字筛选 · 输入完整拼音后，从第一个未确定的字开始筛选", substring = true).performScrollTo().assertIsDisplayed()
         shot("guide-first-character")
+        // 滚到底边的那一格会被浮着的「显示键盘」盖住，所以不按位置点。
         rule.onNodeWithTag("aux-code-from-first:false").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("末字筛选 · 对刚刚输入的字添加筛选条件", substring = true).performScrollTo().assertIsDisplayed()
         assertFalse(prefs.getBoolean(AuxCodeController.FROM_FIRST_KEY, true))
+        shot("guide-last-character")
+        rule.onNodeWithTag("aux-code-from-first:true").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        assertTrue(prefs.getBoolean(AuxCodeController.FROM_FIRST_KEY, false))
     }
 
     @Test @Config(qualifiers = "w1024dp-h640dp-mdpi")

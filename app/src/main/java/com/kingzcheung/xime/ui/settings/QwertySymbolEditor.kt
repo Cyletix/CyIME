@@ -322,6 +322,7 @@ internal fun QwertySymbolEditor(onBack: () -> Unit, initialTarget: String? = nul
             follows = follows,
             variant = variant,
             cornerHintOpacity = inputSettings.cornerHintOpacity,
+            cornerHintScale = inputSettings.cornerHintScale,
             editing = editing,
             clickable = loaded && !busy,
             onSelectKey = { key -> editing = key; message = "" },
@@ -503,6 +504,7 @@ internal fun LetterSymbolBoardPreview(
     follows: Set<String>,
     variant: CornerVariant,
     cornerHintOpacity: Float,
+    cornerHintScale: Float = 1f,
     editing: String?,
     clickable: Boolean,
     onSelectKey: (String) -> Unit,
@@ -546,7 +548,7 @@ internal fun LetterSymbolBoardPreview(
                         boundUp ?: values["up.$key"].orEmpty(), boundDown ?: values["down.$key"].orEmpty(),
                         Modifier.weight(keyWeight).height(56.dp).testTag("symbol-editor-key:$key")
                             .clickable(enabled = clickable) { onSelectKey(key) },
-                        mainSize = 18.sp, cornerSize = 10.sp,
+                        mainSize = 18.sp, cornerSize = (10f * cornerHintScale).sp,
                         upperShown = variant.showsUp, lowerShown = variant.showsDown,
                         upperAction = boundUp != null, lowerAction = boundDown != null,
                         upperUnderline = boundUp == null && "up.$key" in follows,
@@ -612,9 +614,10 @@ private fun KeySymbolDialog(key: String, subtitle: String, up: String, down: Str
                     val draft = swipeDraft.orEmpty()
                     val upperBound = upperSlot?.let { LetterSwipeBindings.label(draft["$letter.$it"]) }
                     val lowerBound = lowerSlot?.let { LetterSwipeBindings.label(draft["$letter.$it"]) }
+                    val previewScale = rememberKeyboardInputPreferences().cornerHintScale
                     SettingsKeyFace(key.uppercase(), upperBound ?: upText, lowerBound ?: downText,
                         Modifier.size(width = 72.dp, height = 84.dp).testTag("symbol-editor-keycap"),
-                        mainSize = 26.sp, cornerSize = 13.sp, upperShown = upShown, lowerShown = downShown,
+                        mainSize = 26.sp, cornerSize = (13f * previewScale).sp, upperShown = upShown, lowerShown = downShown,
                         upperAction = upperBound != null, lowerAction = lowerBound != null)
                     Column(Modifier.padding(start = 14.dp)) {
                         Text("${key.uppercase()} 键", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -794,6 +797,8 @@ private fun KeyEditorSettingsSections(cornerSample: Triple<String, String, Strin
                 HorizontalDivider()
             }
             CornerHintVisibilitySettings()
+            HorizontalDivider()
+            CornerHintScaleSetting()
             HorizontalDivider()
             CornerHintOpacitySetting()
         }

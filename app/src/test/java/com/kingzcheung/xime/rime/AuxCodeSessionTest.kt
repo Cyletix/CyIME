@@ -312,4 +312,75 @@ class AuxCodeSessionTest {
         assertFalse('再' in t.allowed("S")!!)
         assertTrue('再' in t.allowed("HS4")!!)
     }
+
+    /** TouchPal 风格逐字笔画筛选（34269428426 diao zha tian → 刁栅添）：左到右逐字筛、选定后自动清笔画、后缀保持自由、退格先清笔画。 */
+    @Test fun perCharacterStrokeFilterFlowsLeftToRightAndClearsAfterEachPick() {
+        val s = AuxCodeSession()
+        // Step 1: full T9 code 34269428426 (diao zha tian), swipe/tap 乛 (Z) in per-character mode
+        assertTrue(s.addStroke("34269428426", 'Z', fromFirst = true))
+        assertTrue(s.isLeading)
+        assertFalse("stroke buttons/gestures do not lock open aux pad", s.isOpen)
+        assertTrue("key-slide-only users must retain leading stroke across presses", s.strokesOnly())
+        assertEquals("^\t刁", s.spec { if (it == "Z") "刁" else null })
+        assertEquals("辅 乛", s.label())
+
+        // Step 2: user selects 刁 -> remaining digits 9428426 re-segment freely as zha tian, stroke cleared
+        assertTrue(s.chosen("9428426"))
+        assertTrue(s.isEmpty)
+        assertEquals("", s.spec { it })
+
+        // Step 3: stroke 一 (H), then 丨 (S) for 栅 -> multi-stroke narrows first undecided syllable
+        assertTrue(s.addStroke("9428426", 'H', fromFirst = true))
+        assertTrue(s.addStroke("9428426", 'S', fromFirst = true))
+        assertEquals("辅 一丨", s.label())
+        assertEquals("^\t栅", s.spec { if (it == "HS") "栅" else null })
+
+        // Backspace removes one stroke at a time before deleting pinyin
+        assertTrue(s.backspace("9428426"))
+        assertEquals("辅 一", s.label())
+        assertTrue(s.addStroke("9428426", 'S', fromFirst = true))
+
+        // Step 4: select 栅 -> remaining 8426 (tian), stroke cleared
+        assertTrue(s.chosen("8426"))
+        assertTrue(s.isEmpty)
+
+        // Step 5: stroke 丶 (N) for 添 -> select 添 -> empty input resets session
+        assertTrue(s.addStroke("8426", 'N', fromFirst = true))
+        assertEquals("^\t添", s.spec { if (it == "N") "添" else null })
+        assertTrue(s.chosen(""))
+        assertTrue(s.isEmpty)
+    }
+
+    /** 逐字筛选无匹配时送私有区占位符触发明确无匹配，绝不突然放行未筛选整句，退格删去多划笔画即恢复。 */
+    @Test fun perCharacterNoMatchEmitsSentinelAndRecoversOnBackspace() {
+        val s = AuxCodeSession()
+        assertTrue(s.addStroke("34269428426", 'Z', fromFirst = true))
+        assertTrue(s.addStroke("34269428426", 'Z', fromFirst = true))
+        assertEquals("^\t${AuxCodeSession.NO_MATCH_SENTINEL}", s.spec { if (it == "Z") "刁" else null })
+        assertTrue(s.backspace("34269428426"))
+        assertEquals("^\t刁", s.spec { if (it == "Z") "刁" else null })
+    }
+
+    /** 末字筛选模式保持原有行为：笔画挂在当前输入结尾，不因选前半段而走 leading 路径。 */
+    @Test fun tailStrokeFilterKeepsExistingEndOffsetSemantics() {
+        val s = AuxCodeSession()
+        assertTrue(s.addStroke("diaozhatian", 'N', fromFirst = false))
+        assertFalse(s.isLeading)
+        assertEquals("11\t添", s.spec { if (it == "N") "添" else null })
+    }
+
+    /** 逐字筛选预编辑区着色：已确认前缀置灰、当前首个未确定音节主题强调色、后缀保持正常、无锁形图标。 */
+    @Test fun leadingAuxPreeditStylesConfirmedPrefixAndActiveSyllable() {
+        val text = androidx.compose.ui.graphics.Color.Black
+        val accent = androidx.compose.ui.graphics.Color.Blue
+        val styled = com.kingzcheung.xime.ui.keyboard.styleLeadingAuxPreedit("刁 zha tian 辅 一", text, accent)
+        assertEquals("刁 zha tian 辅 一", styled.text)
+        assertFalse("must not inject lock emoji", styled.text.contains("🔒"))
+        // "刁" (0..1) muted gray
+        assertTrue(styled.spanStyles.any { it.start == 0 && it.end == 1 && it.item.color == text.copy(alpha = 0.55f) })
+        // "zha" (2..5) accent color
+        assertTrue(styled.spanStyles.any { it.start == 2 && it.end == 5 && it.item.color == accent })
+        // "辅 一" (11..14) accent color
+        assertTrue(styled.spanStyles.any { it.start == 11 && it.end == 14 && it.item.color == accent })
+    }
 }

@@ -201,6 +201,17 @@ data class CustomKeyboardLayout(
             val letters = "abcdefghijklmnopqrstuvwxyz"
             text = text.replace("cyime_particle_shortcuts:/common\n  alphabet: $letters",
                 "cyime_particle_shortcuts:/common\n  alphabet: ${encode(letters)}")
+            // 自建合并键全拼不查 26 键纠错棱镜，只跑停顿整句重排（F3），并对齐合并键束宽与学习占比。
+            text = text
+                .replace(Regex("(?m)^    - cyime_omission[ \\t]*\\n"), "")
+                .replace(Regex("(?m)^    - cyime_letter_swap[ \\t]*\\n"), "")
+                .replace(Regex("(?m)^cyime_edit_schema:.*\\n"), "")
+                .replace(Regex("(?m)^cyime_omission_schema:.*$"), "cyime_omission_schema: \"\"")
+                .replace(Regex("(?m)^  sentence_beam: \\d+$"), "  sentence_beam: 16")
+                .replace(Regex("(?m)^  learned_evidence_share: [0-9.]+$"), "  learned_evidence_share: 0")
+            if (!text.contains("cyime_rare_merged_keys:")) {
+                text = text.trimEnd() + "\ncyime_rare_merged_keys: true\n"
+            }
             englishSchemaId?.let { text = withLayoutEnglish(text, it) }
             text = refineOnly(text)
         }
@@ -231,16 +242,8 @@ data class CustomKeyboardLayout(
      * 主方案里的英文翻译器改查 [prism]，并把它列进依赖让部署编出来。和 14 键英文一样不补全：合并键上几个键
      * 对得上的长词很多（geren 补出 greenland），只给拼全了的词（ij → ok，giid → good）。找不到这两处时原样不动。
      */
-    internal fun withLayoutEnglish(text: String, prism: String): String {
-        val section = Regex("(?ms)^melt_eng:[ \\t]*\\r?\\n.*?(?=^[a-zA-Z_][a-zA-Z_0-9]*:|\\z)")
-        val block = section.find(text) ?: return text
-        if (!Regex("(?m)^  dependencies:[ \\t]*\\r?\\n").containsMatchIn(text)) return text
-        val body = block.value.substringAfter('\n').replace(Regex("(?m)^  (?:prism|enable_completion):.*\\r?\\n"), "")
-        val rewired = text.replaceRange(block.range,
-            "melt_eng:\n  prism: $prism\n  enable_completion: false\n$body")
-        if (Regex("(?m)^    - ${Regex.escape(prism)}[ \\t]*\\r?$").containsMatchIn(rewired)) return rewired
-        return rewired.replaceFirst(Regex("(?m)^  dependencies:[ \\t]*\\r?\\n"), "  dependencies:\n    - $prism\n")
-    }
+    internal fun withLayoutEnglish(text: String, prism: String): String =
+        rewireLayoutEnglish(text, prism)
     /**
      * 合并键的拼写规则：每组派生一条，把组里其他字母换成代表字母（键上第一个字母，点按送的就是它），原拼写保留。
      * 点按打出的全是代表字母，和原来整表 xlit 一样；长按气泡选的另一个字母（如 we 键的 e）也照原拼音认，
@@ -277,6 +280,20 @@ data class CustomKeyboardLayout(
         const val EMPTY_SLOT = "_"
         /** 自建合并键布局的英文拼写表方案名前缀（[englishSchemaId]），只给部署编表用，不在方案列表里。 */
         const val ENGLISH_PREFIX = "cyime_layout_eng_"
+
+        /**
+         * 主方案（全拼或双拼自建合并键布局）里的英文翻译器改查 [prism]，并把它列进依赖让部署编出来（F8）。
+         */
+        internal fun rewireLayoutEnglish(text: String, prism: String): String {
+            val section = Regex("(?ms)^melt_eng:[ \\t]*\\r?\\n.*?(?=^[a-zA-Z_][a-zA-Z_0-9]*:|\\z)")
+            val block = section.find(text) ?: return text
+            if (!Regex("(?m)^  dependencies:[ \\t]*\\r?\\n").containsMatchIn(text)) return text
+            val body = block.value.substringAfter('\n').replace(Regex("(?m)^  (?:prism|enable_completion):.*\\r?\\n"), "")
+            val rewired = text.replaceRange(block.range,
+                "melt_eng:\n  prism: $prism\n  enable_completion: false\n$body")
+            if (Regex("(?m)^    - ${Regex.escape(prism)}[ \\t]*\\r?$").containsMatchIn(rewired)) return rewired
+            return rewired.replaceFirst(Regex("(?m)^  dependencies:[ \\t]*\\r?\\n"), "  dependencies:\n    - $prism\n")
+        }
         const val SHIFT = "@shift"
         const val DELETE = "@delete"
         const val MIN_SIDE_WIDTH = 0.8f
