@@ -33,6 +33,7 @@ KEEP = {"bottom_punctuation_swipe_up_v3", "candidate_emoji_v2", "glide_typing_v2
 TARGETS = [
     ["-a", "android.intent.action.INSERT", "-t", "vnd.android.cursor.dir/contact"],
     ["-a", "android.intent.action.SENDTO", "-d", "sms:10086"],
+    ["-a", "android.intent.action.SENDTO", "-d", "sms:10086"],
     ["-n", f"{PACKAGE}/com.kingzcheung.xime.MainActivity"],
 ]
 
@@ -164,9 +165,10 @@ class Fuzz:
                 chosen[name] = not self.switches[name] if rng.random() < 0.8 else self.switches[name]
             schema = rng.choice(self.schemas)
             text = re.sub(r"\s*<map\s*/>", "\n<map>\n</map>", text)
-            for name in [*self.config, *chosen, "current_schema", "current_schema_dual"]:
+            for name in [*self.config, *chosen, "current_schema", "current_schema_dual", "setup_completed", "setup_guide_shown"]:
                 text = re.sub(rf'\s*<\w+ name="{re.escape(name)}"[^>]*?(?:/>|>[^<]*</\w+>)', "", text)
             body = "".join(f'    <boolean name="{name}" value="{str(value).lower()}" />\n' for name, value in chosen.items())
+            body += '    <boolean name="setup_completed" value="true" />\n    <boolean name="setup_guide_shown" value="true" />\n'
             body += f'    <string name="current_schema">{schema}</string>\n    <boolean name="current_schema_dual" value="true" />\n'
             self.write(PREFS, text.replace("</map>", body + "</map>"))
             self.fix_owner()
@@ -174,6 +176,8 @@ class Fuzz:
             self.schema = schema
         else:
             self.schema = "默认"
+        # 强行停止默认输入法，系统会把默认换回自带的键盘：不设回来，点的就是别人的键盘（第一次跑四个任务全是这样空过的）。
+        d.sh(f"ime enable {IME}; ime set {IME}")
         d.sh(f"settings put system user_rotation {1 if rng.random() < 0.15 else 0}; cmd uimode night {'yes' if rng.random() < 0.3 else 'no'};"
              f"settings put system font_scale {rng.choice([1.0, 1.0, 1.0, 0.85, 1.3])}")
 
@@ -183,11 +187,15 @@ class Fuzz:
         self.target = self.rng.choice(TARGETS)
         d.sh("am start -W " + " ".join(self.target), timeout=40)
         time.sleep(1.5)
-        for _ in range(3):
-            dump = d.sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml", timeout=40)
-            boxes = re.findall(r'<node [^>]*?class="android\.widget\.(?:AutoComplete|MultiAutoComplete)?(?:EditText|TextView)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', dump) \
-                if "EditText" in dump or "AutoComplete" in dump else []
-            boxes = re.findall(r'class="[\w.]*(?:EditText|AutoCompleteTextView)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', dump) or boxes
+        for _ in range(6):
+            dump = d.sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml", timeout=40)
+            # 「给旧版安卓做的」「不是正式安装包」这类弹窗挡着输入框
+            button = re.search(r'text="(?:OK|Got it|知道了|确定|Skip|跳过|Allow|While using the app)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', dump)
+            if button:
+                x0, y0, x1, y1 = map(int, button.groups())
+                d.sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}"); time.sleep(1)
+                continue
+            boxes = re.findall(r'class="[\w.]*(?:EditText|AutoCompleteTextView)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', dump)
             if boxes:
                 x0, y0, x1, y1 = map(int, self.rng.choice(boxes))
                 self.field = ((x0 + x1) // 2, (y0 + y1) // 2)
@@ -202,7 +210,7 @@ class Fuzz:
 
     def look(self):
         """键盘窗口能点的地方；没弹出来是 None。"""
-        state = self.d.sh("dumpsys window InputMethod; echo ======; dumpsys input_method | grep -E 'mInputShown|mWindowVisible'; wm size", timeout=30)
+        state = self.d.sh("dumpsys window InputMethod; echo ======; dumpsys input_method | grep -E 'mInputShown|mWindowVisible'; settings get secure default_input_method; wm size", timeout=30)
         size = re.findall(r"(\d+)x(\d+)", state.split("======")[-1])
         if size:
             w, h = map(int, size[-1])
@@ -210,7 +218,7 @@ class Fuzz:
             if frame:
                 w, h = [int(v) for v in frame.groups() if v][:2]
             self.size = (w, h)
-        if not re.search(r"mInputShown=true|mWindowVisible=true", state):
+        if IME not in state.split("======")[-1] or not re.search(r"mInputShown=true|mWindowVisible=true", state):
             self.region = None
             return None
         found = re.findall(r"touchable region=SkRegion\((.*)\)", state)
@@ -391,6 +399,9 @@ class Fuzz:
         self.log(f"RESULT 种子 {self.o.seed}：{self.episodes} 局 {self.steps} 下，不同的问题 {len(self.seen)} 处，键盘没弹出来 {self.no_keyboard} 局")
         for key, count in self.seen.items():
             print(f"  {count} 次 {key[:300]}")
+        if not self.o.settings and self.no_keyboard * 2 > self.episodes:
+            print("多半的局键盘没弹出来，这次不算数")
+            return 2
         return 1 if self.seen else 0
 
 
