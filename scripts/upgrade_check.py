@@ -272,14 +272,28 @@ class Check(p0_gate.EmulatorGate):
         return value.strip()
 
     def crashes(self, since: str) -> None:
-        log = self.sh("logcat", "-d", "-T", since, "-b", "crash,main", timeout=60, check=False)
+        log = self.logcat_since(since, "-b", "crash,main,system")
         bad = [line for line in log.splitlines() if PACKAGE in line and
                ("ANR in" in line or "Process: " + PACKAGE in line or "pid:" in line and ">>> " in line)]
         if bad:
             raise GateError("期间有崩溃或没有响应：\n" + "\n".join(bad[:8]))
 
+    def preparing(self, what: str, since: str) -> None:
+        """第一次弹键盘准备词库用了多久、这个进程内存最多占过多少（#980）。只记下来，不判过没过：模拟器不代表手机。"""
+        log = self.logcat_since(since, "-s", "RimeConfigHelper:W", "CyIMECheck:E")
+        for line in log.splitlines():
+            found = re.search(r"RimeConfigHelper: ((?:prepareEngine: data|Bundled assets updated|Incremental maintenance done|"
+                              r"Build directory missing|Quick path skipped).*)", line)
+            if found:
+                self.note(f"{what}：{found.group(1)}")
+        pid = self.sh("pidof", PACKAGE, check=False).split()
+        if pid:
+            peak = re.search(r"VmHWM:\s*(\d+)", self.sh("cat", f"/proc/{pid[0]}/status", check=False))
+            if peak:
+                self.note(f"{what}：进程内存最多到过 {int(peak.group(1)) // 1024} MB")
+
     def now(self) -> str:
-        return self.sh("date", "+%m-%d %H:%M:%S.000").strip()
+        return self.device_time()
 
     def pull(self, name: str) -> Path:
         """停下输入法，把个人数据拍一份到电脑上。"""
@@ -346,8 +360,10 @@ class Check(p0_gate.EmulatorGate):
         self.root_shell()
         self.adb_run("uninstall", PACKAGE, check=False)
         self.adb_run("install", str(self.old), timeout=600)
+        since = self.now()
         self.start()
         self.ready()
+        self.preparing("旧版新装", since)
         for code in LEARN:
             before = after = self.commit(code + " ")
             picks = 0
@@ -370,6 +386,7 @@ class Check(p0_gate.EmulatorGate):
         self.adb_run("install", "-r", str(self.new), timeout=600)
         self.start()
         self.ready()
+        self.preparing("升级后第一次", since)
         problems = []
         for code, want in self.first_choice.items():
             got = self.commit(code + " ")

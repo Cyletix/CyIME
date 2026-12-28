@@ -18,6 +18,7 @@
 #include <t9_sentence_scorer.h>
 
 #include "t9_script_query.h"
+#include "unread_words.h"
 
 class T9NgramModel;
 

@@ -1,0 +1,62 @@
+"""整句重排模型不认识的词写在句子里的固定检查：26 键、14 键、九键，真引擎，约一分钟（2026-12-28）。
+
+  写得出      蒙脱石散、板蓝根、碘伏这些词，词组模型认得、按字读的重排模型不认得，写在句子里停一下首选就是它
+  不碍事      常说的话照旧
+
+用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
+    python3 tools/ime_lab/unread_word_check.py 工作目录
+退出码 0 = 全过。只读工作目录里的 tpl，用户目录每次新建。
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from learning_effect import LAYOUTS
+import mixed_word_check as probe
+
+LETTERS, NINE = ("26键", "14键"), ("九键",)
+ALL = LETTERS + NINE
+# 前文（None：什么都没有）、打的拼音、第一个该是、看哪几种键盘。
+CASES = [
+    (None, "wozairuixingmenkoudengni", "我在瑞幸门口等你", NINE), (None, "quruixingmaidiandongxi", "去瑞幸买点东西", LETTERS),
+    (None, "banlangenyitianchijici", "板蓝根一天吃几次", ALL), (None, "banlangenkuaiyongwanle", "板蓝根快用完了", ALL),
+    (None, "lvleitadingkuaiyongwanle", "氯雷他定快用完了", ALL), (None, "erjiashuangguakuaiyongwanle", "二甲双胍快用完了", ALL),
+    (None, "mengtuoshisanyitianchijici", "蒙脱石散一天吃几次", ALL), (None, "yunnanbaiyaoyitianchijici", "云南白药一天吃几次", ALL),
+    (None, "shaoxiancaoduoshaoqianyifen", "烧仙草多少钱一份", ALL), (None, "wohuizuoshaoxiancao", "我会做烧仙草", ALL),
+    (None, "tayouzhiqiguanyan", "他有支气管炎", ALL),
+    (None, "mingtianquzuoweijing", "明天去做胃镜", ALL), (None, "shangzhougangzuowanzhenjiu", "上周刚做完针灸", ("14键", "九键")),
+    ("我会做", "shaoxiancao", "烧仙草", ALL), ("上周刚做完", "zhenjiu", "针灸", NINE),
+    # 照旧的：同音、同键的常用说法不让给它们。
+    (None, "womenmingtianqukanfangzi", "我们明天去看房子", ALL), (None, "zhejianshiwozhendebuzhidao", "这件事我真的不知道", ALL),
+    (None, "nitingwoshuodezhunbuzhun", "你听我说的准不准", ALL), (None, "yaoshifangzaichoutili", "钥匙放在抽屉里", ALL)]
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    work, bad, count = Path(sys.argv[1]).resolve(), 0, 0
+    with tempfile.TemporaryDirectory(dir=work) as directory:
+        run_dir = Path(directory)
+        (run_dir / "classes").mkdir()
+        subprocess.run([str(work / "hostcache/dependencies/javac"), "-d", str(run_dir / "classes"),
+                        str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
+                        str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
+        for name, (schema, keys) in LAYOUTS.items():
+            rows = []
+            for before, code, word, where in CASES:
+                if name in where:
+                    rows += [f"C\t{before or ''}", f"M\t1\t{keys(code)}\t{word}"]
+            for _, _, code, word, place, first in probe.run(work, run_dir, schema, "\n".join(rows) + "\n"):
+                count += 1
+                if place != "1":
+                    bad += 1
+                    print(f"{name} {code} 的「{word}」排第 {place}：{first}")
+    print(f"{count - bad} / {count} 条对")
+    return 1 if bad or not count else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

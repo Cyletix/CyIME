@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -24,6 +25,7 @@ class FakeRunner:
         self.slow, self.measured = slow, measured
         self.qemu, self.raw_first = qemu, raw_first  # raw_first：词库还没编完，前几次只出字母
         self.calls = []
+        self.marker, self.log_unreadable = '', False
         self.dumps = 0
         self.default_ime = 'other.ime/.Service'
 
@@ -37,7 +39,10 @@ class FakeRunner:
             out = 'List of devices attached\nTABLET\tdevice\nemulator-5554\tdevice\n'
         elif args[0] == 'adb' and 'shell' in args:
             cmd = args[args.index('shell') + 1:]
-            if cmd[:2] == ['settings', 'get']:
+            if cmd[0] == 'date':
+                # 手机上的 sh 照空格重新分词：没引起来时 date 只认第一段。
+                out = '12-28 05:38:00.000\n' if ' ' in shlex.split(' '.join(cmd))[1] else '12-28\n'
+            elif cmd[:2] == ['settings', 'get']:
                 out = self.default_ime + '\n'
             elif cmd[:2] == ['ime', 'set']:
                 self.default_ime = cmd[2]
@@ -58,8 +63,14 @@ class FakeRunner:
                 out = self.qemu + '\n'
             elif cmd[0] == 'pidof':
                 out = '1234\n'
+            elif cmd[0] == 'log':
+                self.marker = cmd[-1]
             elif cmd[0] == 'logcat':
-                out = self.crash
+                # 手机上的 sh 照空格重新分词；-T 的日期和时间分开了，logcat 报错、什么也不输出。
+                words = shlex.split(' '.join(cmd))
+                if ' ' not in words[words.index('-T') + 1]:
+                    raise m.GateError('logcat: -T "12-28" not in time format')
+                out = self.crash + ('' if self.log_unreadable else '\nE CyIMECheck: ' + self.marker)
         elif any(a.endswith('driver.py') for a in args):
             out_dir = Path(args[args.index('--out-dir') + 1])
             sha = self.measured or m.digest(self.root / 'out/app-release.apk')
@@ -136,6 +147,10 @@ class GateTest(unittest.TestCase):
         self.assertFalse(self.run_gate(FakeRunner(self.root, shown=False))['passed'])
         crash = 'E AndroidRuntime: Process: com.cyletix.cyime, PID: 1234\n'
         self.assertFalse(self.run_gate(FakeRunner(self.root, crash=crash))['passed'])
+        # 日志没读成，不能当没有崩溃。
+        unreadable = FakeRunner(self.root)
+        unreadable.log_unreadable = True
+        self.assertFalse(self.run_gate(unreadable)['passed'])
 
     def test_slow_wrong_or_unmeasured_latency_blocks(self):
         artifact = dict(path=str(self.apk), sha256=m.digest(self.apk))

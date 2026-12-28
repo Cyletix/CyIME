@@ -67,6 +67,21 @@ bool T9ScoreSentencesSync(const std::string& model, const std::string& left_cont
 // computed here alone; false, and nothing to go by, where ONNX Runtime does it, or a key waits.
 bool T9LastCharacterGains(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
                           const std::vector<std::pair<std::string, float>>& characters, std::vector<double>* gains);
+// How much too little the sentence model makes of each of `words`, ln, 0 for nearly all of them. It reads characters and
+// learnt from chat: 氯雷他定 standing alone is e^-36 to it where the word counts say e^-16, and a sentence with such a word lost
+// to any other reading of its keys, however little sense that made (旅客划定快用完了). That is its not knowing the word, not
+// something about the sentence: a word that is dear in the sentence (`at`: where some of `texts`, read after `left_context`,
+// have it) is asked about standing alone, once, and what is missing there is the same wherever it stands. 抽屉里 is dear
+// alone, and not after 放在: nothing is missing. False, and nothing to go by, where ONNX Runtime does it, or a key waits.
+struct T9CountedWord {
+  std::string text;
+  double counts;                              // ln P by the word counts
+  std::vector<std::pair<size_t, size_t>> at;  // number of the text, bytes before the word in it
+};
+bool T9UnreadWords(const std::string& model, const std::string& left_context, const std::vector<std::string>& texts,
+                   const std::vector<T9CountedWord>& words, std::vector<double>* help);
+// The most the counts may say of a word that is asked about: the model knows every common one.
+double T9UnreadCount();
 // The same as T9ScoreSentencesSync for the beginnings of sentences, of any length from one character on, in a search from the first key to the
 // last: T9BeginSentenceSearch, then a T9ScoreBeginnings at every place. What one call reads is there for the next, so a
 // beginning costs its last characters only; it is given back when the refinement ends (T9SetRefiningSentences(false)).
