@@ -21,7 +21,7 @@ import tempfile
 from learning_effect import LAYOUTS
 import mixed_word_check as probe
 
-ALL = "26键 14键 九键"
+ALL, LETTERS = "26键 14键 九键", "26键 14键"
 # 拼音、首选该是、看哪几种键盘（九键、14 键有的句子别的字先错了：六和九、四和七同键）。
 NUMBERS = [("fashaosanshiqiduwu", "发烧三十七度五", "26键"), ("fashaosanshibaduwu", "发烧三十八度五", "26键 九键"), ("shaodaosanshijiuduwu", "烧到三十九度五", "26键"), ("shaodaosanshibaduba", "烧到三十八度八", ALL),
            ("kongtiaokaishiyidu", "空调开十一度", "26键"), ("doumaidaojiukuaisile", "都买到九块四了", ALL),
@@ -48,7 +48,11 @@ ROOMS = [("wozhusilinger", "我住四零二", "26键 九键"), ("wozaisanlingyid
          ("balingyigegeiwo", "把另一个给我", ALL), ("yijingyidianle", "已经一点了", "26键 14键"), ("yijingyiluzoudaozheli", "已经一路走到这里", ALL),
          ("yijingshi", "已经是", ALL), ("yilingqu", "已领取", "26键 14键"), ("silingyu", "私领域", ALL), ("conglingyilushanglai", "从另一路上来", "26键"),
          ("jintianqizheqi", "今天七折起", ALL), ("sanzheqi", "三折起", ALL), ("liudongyidanyuan", "六栋一单元", ALL), ("zuoliuluche", "坐六路车", "26键 14键"),
-         ("zhanglebaifenzhisan", "涨了百分之三", ALL), ("jianglebaifenzhiwu", "降了百分之五", "26键 九键")]
+         ("zhanglebaifenzhisan", "涨了百分之三", ALL), ("jianglebaifenzhiwu", "降了百分之五", "26键 九键"),
+         # 九十 和 就是 同音（2026-12-29，numeral_spans.h）：后面是分数、斤、岁、厘米时写成 九十，别的照旧
+         ("tizhongjiushijiujin", "体重九十九斤", "26键"), ("laolaojiushisansuile", "姥姥九十三岁了", ALL), ("yibeijiushihaosheng", "一杯九十毫升", LETTERS),
+         ("gaodujiushilimi", "高度九十厘米", LETTERS), ("shuolejiushishuole", "说了就是说了", ALL), ("yuwenjiushibafenzhongdetingli", "语文就是八分钟的听力", "26键"),
+         ("tajiushibafenzhongredu", "他就是八分钟热度", "26键"), ("nainaijiushizheyang", "奶奶就是这样", ALL)]
 
 
 def main() -> int:

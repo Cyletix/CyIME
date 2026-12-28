@@ -41,7 +41,20 @@ CASES = [
     (None, "wodezhijiataichangle", "我的指甲太长了", ALL), (None, "zhongwuchijiaozihaishimiantiao", "中午吃饺子还是面条", ALL),
     (None, "tasiweihenkuai", "他思维很快", ALL), (None, "womenzuoxialaitantanxin", "我们坐下来谈谈心", LETTERS), (None, "tajingranmeilai", "他竟然没来", ALL),
     (None, "zhelihesuanma", "这里合算吗", ("26键",)), (None, "yidianyebuhesuan", "一点也不合算", ALL),
-    (None, "nitingwoshuodezhunbuzhun", "你听我说的准不准", ALL), (None, "yaoshifangzaichoutili", "钥匙放在抽屉里", ALL)]
+    (None, "nitingwoshuodezhunbuzhun", "你听我说的准不准", ALL), (None, "yaoshifangzaichoutili", "钥匙放在抽屉里", ALL),
+    # 看病、租房、上班时说的词（modern_words.h 的 kErrandWords，2026-12-29），后一半是同键的常用词，照旧。
+    (None, "tangshihaishiwaidai", "堂食还是外带", ALL), (None, "diaodingzuobuzuo", "吊顶做不做", LETTERS), (None, "zhangyaliukoushui", "长牙流口水", ALL),
+    (None, "guacengleyixia", "剐蹭了一下", ALL), (None, "geimaoquchong", "给猫驱虫", ("26键",)), (None, "niaobushimaidayihao", "尿不湿买大一号", LETTERS),
+    (None, "gongzitiaofale", "工资条发了", ALL), (None, "qishoudaolouxiale", "骑手到楼下了", ALL), (None, "baogaodangeiyishengkan", "报告单给医生看", ALL),
+    (None, "binglibenwangdaile", "病历本忘带了", ALL), (None, "jinwanchaqin", "今晚查寝", ALL), (None, "chongdianzhanzaina", "充电站在哪", ALL),
+    (None, "ketingdiaodingduoshaoqian", "客厅吊顶多少钱", ALL), (None, "denghuierququcan", "等会儿去取餐", ALL),
+    (None, "beitangshisanbaishou", "背唐诗三百首", ALL), (None, "jiagekuohaojiuxing", "加个括号就行", ALL), (None, "dianfuwoderenzhi", "颠覆我的认知", LETTERS),
+    (None, "weijingyunxubunengjin", "未经允许不能进", ALL), (None, "weijingshaofangdian", "味精少放点", ALL), (None, "chiwanwucanzaishuo", "吃完午餐再说", ALL),
+    (None, "zaolianbeifaxianle", "早恋被发现了", ALL), (None, "chileyipanchaofan", "吃了一盘炒饭", ALL), (None, "diandinglejichu", "奠定了基础", ALL),
+    (None, "zhuwoshengrikuaile", "祝我生日快乐", ALL),
+    # 东西后面的「发我」（thing_sent.h，2026-12-29）：九键、14 键不写成 打我，26 键不写成 罚我；真是 打、罚 的照旧。
+    (None, "huiyijiyaofawo", "会议纪要发我", ALL), (None, "shoukuanmafawo", "收款码发我", ALL), (None, "kuaididanhaofawo", "快递单号发我", ALL),
+    (None, "lianjiefanile", "链接发你了", LETTERS), (None, "tadongshoudawo", "他动手打我", ALL), (None, "youshidawodianhua", "有事打我电话", LETTERS), (None, "womadawo", "我妈打我", LETTERS)]
 
 
 def main() -> int:

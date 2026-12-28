@@ -14,12 +14,14 @@ TEST(ModernWords, WhatTheyAreWorth) {
   EXPECT_DOUBLE_EQ(ModernWord("表情包"), cyime::kEverydayWord) << "the last of the first list";
   EXPECT_DOUBLE_EQ(ModernWord("企微"), cyime::kKnownWord);
   EXPECT_DOUBLE_EQ(ModernWord("春招"), cyime::kKnownWord) << "the last of the second";
+  EXPECT_DOUBLE_EQ(ModernWord("抄送"), cyime::kKnownWord);
+  EXPECT_DOUBLE_EQ(ModernWord("长牙"), cyime::kKnownWord) << "the last of the third";
   for (const char* none : {"", "拼", "拼多", "拼多多 ", "饺子", "指甲", "思维", "上压力", "\xE6\x8B"}) EXPECT_FALSE(std::isfinite(ModernWord(none))) << none;
 }
 
 TEST(ModernWords, TheLists) {
   std::set<std::string> seen;
-  for (const char* list : {cyime::kEverydayWords, cyime::kKnownWords}) {
+  for (const char* list : {cyime::kEverydayWords, cyime::kKnownWords, cyime::kErrandWords}) {
     const std::string text = list;
     ASSERT_FALSE(text.empty());
     EXPECT_EQ(text.back(), ' ') << "the last word would be lost";

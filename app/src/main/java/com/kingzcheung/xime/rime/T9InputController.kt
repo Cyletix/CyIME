@@ -395,10 +395,24 @@ class T9InputController(
                         mainHandler.post { scheduleRefinement(revision, generation, admission, epoch, data, since ?: now) }
                         return@withContext
                     }
-                    val ranked = if (state == 2) rimeEngine.refineQueuedT9Result(revision) else null
-                    val edited = refineWhenPaused(data, ranked?.engineRevision ?: revision)
-                    if (edited || ranked != null) {
-                        refreshOnBackground(result = if (edited) null else ranked, admission = admission,
+                    var ranked: RimeProcessResult? = null
+                    var latest: RimeProcessResult? = null
+                    if (state == 2) try {
+                        ranked = rimeEngine.refineQueuedT9Result(revision, leaveLook = true)
+                        latest = ranked
+                        // 已经有键在等就不补了：和以前做到一半来了键一样，那个键自己会排。
+                        if (rimeEngine.t9FurtherLookLeft() && commands.queuedBehindForMillis == null) {
+                            // 整句已经拼好，先放上来：后面找夹简拼的、查漏键的多半只往后面加候选，不让首选等它们。
+                            if (ranked != null) {
+                                refreshOnBackground(result = ranked, admission = admission, epoch = epoch, refineWhenIdle = false)
+                                latest = null
+                            }
+                            rimeEngine.takeT9FurtherLook(ranked?.engineRevision ?: revision)?.let { latest = it }
+                        }
+                    } finally { rimeEngine.dropT9FurtherLook() }
+                    val edited = refineWhenPaused(data, latest?.engineRevision ?: ranked?.engineRevision ?: revision)
+                    if (edited || latest != null) {
+                        refreshOnBackground(result = if (edited) null else latest, admission = admission,
                             epoch = epoch, refineWhenIdle = false)
                     }
                 }

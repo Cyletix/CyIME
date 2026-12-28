@@ -36,6 +36,7 @@ int main() {
   CHECK(Pull("该说的我都说了", "该说得我都说了") == 0 && Pull("干什么吃的你", "干什么吃得你") == 0);
   for (const char* text : {"我的也很好", "别人的一模一样", "真的跟新的一样", "买的一模一样的手链", "这么多的男男女女", "你的下来了", "磕磕绊绊的也很正常", "他的厉害之处", "做的可以了", "都是你害的你逼的", "那你说的跟财政大权有什么关系", "电话铃铃铃的响了起来", "我打的回来的", "买的到了"})
     CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
+  CHECK(Pull("最近头发掉的厉害", "最近头发掉得厉害") == 1.5 && Pull("手机卡的厉害", "手机卡得厉害") == 1.5 && Pull("不知道高热的厉害", "不知道高热得厉害") == 0.75 && Pull("知道台风的厉害", "知道台风得厉害") == 0.75);
   // 说的, 有想的那么难: the models alone.
   CHECK(Pull("你说的都对", "你说得都对") == -1 && Pull("他说的很多话", "他说得很多话") == -1);
   CHECK(Pull("说的真是太好了", "说得真是太好了") == -1 && Pull("他讲的很清楚", "他讲得很清楚") == 1.5);
@@ -67,6 +68,14 @@ int main() {
   CHECK(Pull("带上你的外套以防下雨", "戴上你的外套以防下雨") == -1 && Pull("多带一件厚毛衣", "多戴一件厚毛衣") == -1);
   CHECK(Pull("带上你的帽子", "戴上你的帽子") == 0 && Pull("带上帽子换衣服", "戴上帽子换衣服") == 0);
   CHECK(Find("出门别忘了带口罩").size() == 1 && Find("耳机一带谁也不理").size() == 1 && Find("注意安全带好头盔").size() == 1);
+  // 妈, 爸 in the middle of a sentence, if it is one; at the end 吗, 吧 are what they are.
+  const auto One = [](const std::string& text) {
+    const auto found = Find(text);
+    return found.size() == 1 && found[0].one;
+  };
+  CHECK(One("我吗对你说了") && One("就说是你吗不让去") && One("找我吗什么事") && !One("他带着眼镜"));
+  CHECK(Find("还记得我吗").empty() && Find("你爱我吗亲").empty() && Find("睡了吗睡不着").empty() && Find("他吧挺不容易的").empty() && Find("给吗多少钱").empty() && Find("不要他吗孩子怎么办").empty() && Find("忘了我吗我们见过").empty() && Find("我妈说了").empty());
+  CHECK(cyime::homophone::IsOne(-20, -9, -14, false) && !cyime::homophone::IsOne(-20, -9, -12, false) && cyime::homophone::IsOne(-20, -9, -12.5, true) && !cyime::homophone::IsOne(-20, -9, -12, true));
   // 事 behind 这, 那: the models decide, helped more where no 是 is said.
   CHECK(Pull("这是你怎么能忘了他", "这事你怎么能忘了他") == 0.75 && Pull("那是就算了吧", "那事就算了吧") == 0.75);
   CHECK(Pull("那是后来怎么样了", "那事后来怎么样了") == 5 && Pull("这是怎么跟他说", "这事怎么跟他说") == 3);
@@ -74,7 +83,7 @@ int main() {
   CHECK(Pull("都是我的是", "都是我的事") == 0.5 && Pull("还有一件重要的是", "还有一件重要的事") == 0.5);
   CHECK(Pull("你这是急不可耐啊", "你这事急不可耐啊") == -1.25 && Pull("这是有点离谱了", "这事有点离谱了") == -1);
   for (const char* text : {"这是", "那是", "更重要的是", "没想到的是", "但是重要的是", "价格是很亲民的是", "有的是", "可是不行", "是不是", "吵架了这是",
-                           "我就说这是吧", "谁说那是了", "都怪你嘛讨厌", "陪陪我嘛", "你吗怎么了"})
+                           "我就说这是吧", "谁说那是了", "都怪你嘛讨厌", "陪陪我嘛", "都怪他嘛非要去"})
     CHECK(Find(text).empty());
   // Every place is asked about.
   size_t places = 0;

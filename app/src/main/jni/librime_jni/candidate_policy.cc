@@ -2571,6 +2571,15 @@ class CandidatePolicy : public Filter {
     return i + 1 < words.size() &&
            cyime::LearnedContext::Amount(learned->At(text + words[i].text).two, words[i + 1].text) >= kByHand;
   }
+  // `text`, written with the other character of `slip`, reads better as one sentence than as two (homophone_slips.h, IsOne).
+  bool ReadsAsOne(const string& text, const cyime::homophone::Slip& slip, const string& before) {
+    const string from = slip.pair->from;
+    const size_t end = slip.at + from.size();
+    const T9PieceOnly alone;
+    vector<double> read;
+    return T9ScoreSentencesSync(word_model_, string(), {text, text.substr(0, slip.at) + from, text.substr(end)}, &read, 1) &&
+           cyime::homophone::IsOne(read[0], read[1], read[2], slip.at == 3 && !cyime::GoesOnAfterHan(before));
+  }
   // The first sentence has a character another one is often written for (homophone_slips.h): the same with that one, when the
   // models, set right by what they are off, find it likelier. Null: it stays. `shown`: as the user sees it; where that is
   // another character already (登陸), nothing is asked.
@@ -2632,6 +2641,7 @@ class CandidatePolicy : public Filter {
       if (dump) std::fprintf(dump, "%s\t%s\t%s\t%s\t%.3f\t%.3f\n", was.c_str(), texts[i + 1].c_str(), asked[i].pair->from,
                              asked[i].pair->to, words, characters), std::fflush(dump);
 #endif
+      if (ahead > 0 && asked[i].one && !ReadsAsOne(texts[i + 1], asked[i], before)) continue;
       auto& place = best[asked[i].at];
       if (ahead > place.first) place = {ahead, i};
     }
@@ -3319,6 +3329,32 @@ bool TakeRefineOmissionGaveWay() { return std::exchange(omission_gave_way, false
 // Letters a pause looks at: more than sentences of kT9MostCharacters take (some 3 a character, at most 6), so that their own
 // limit decides. ImeSessionController.MAX_PAUSE_KEYS is the same.
 constexpr size_t kMostPauseKeys = 240;
+
+bool TakeFurtherLook(rime::Context* context) {
+  if (context->composition().empty() || !rime::T9GoOnToLook()) return false;
+  const auto original = context->composition().back();
+  const auto registered = spelling_policies.find(context);
+  const bool known = registered != spelling_policies.end();
+  const auto listed = known ? registered->second->PiecesInMenu() : std::set<string>();
+  const auto beginnings = known ? registered->second->BeginningsInMenu() : std::set<string>();
+  bool stopped = false;
+  {
+    struct Scope {
+      Scope() { rime::T9SetRefiningSentences(true); }
+      ~Scope() { rime::T9SetRefiningSentences(false); }
+    } scope;
+    context->RefreshNonConfirmedComposition();
+    stopped = rime::T9KeyCame();
+  }
+  if (!stopped) return true;
+  // Half done: the sentences found before are shown already, not weighed again they would be back to what typing made.
+  if (!context->composition().empty()) context->composition().back() = original;
+  if (known) {
+    registered->second->SetPiecesInMenu(listed);
+    registered->second->SetBeginningsInMenu(beginnings);
+  }
+  return false;
+}
 
 bool RefineOmission(rime::Context* context) {
   omission_gave_way = false;
