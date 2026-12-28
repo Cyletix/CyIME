@@ -48,6 +48,10 @@ internal interface LocalSpeechEngine : AutoCloseable {
     val refinementLoaded: Boolean get() = true
     /** 在定稿线程上加载第二遍识别器，不挡流式出字；第一次停顿时就不用再等加载。 */
     fun prepareRefinement() {}
+    /** 一次语音输入开始，第二遍识别器已经在内存里。不能耽误录音。 */
+    fun sessionStarted() {}
+    /** 只放掉旁边陪着听的那份 SenseVoice（整句定稿是 X-ASR 时）；没有会话用引擎时调用，返回是否放了。 */
+    fun releaseBeside(): Boolean = false
 }
 
 /** Text in a script Chinese speech never produces: kana, Hangul, Thai, Lao, Myanmar, Khmer, Indic, Arabic, Cyrillic, Hebrew. */
@@ -205,7 +209,8 @@ internal class LocalSpeechSession(
     private val wholeSettled = java.util.concurrent.CountDownLatch(1)
     init {
         // 流式模型一就绪就开始出字；SenseVoice / X-ASR 在定稿线程上接着加载，赶在第一次停顿前。
-        if (engine.hasRefinement && engine.isStreaming && !engine.refinementLoaded) refinement.execute {
+        if (engine.hasRefinement && engine.isStreaming && engine.refinementLoaded) engine.sessionStarted()
+        else if (engine.hasRefinement && engine.isStreaming) refinement.execute {
             if (!abandoned.get()) try { engine.prepareRefinement() } catch (_: Exception) { } // 定稿时再加载并报错
         }
     }
@@ -431,15 +436,16 @@ internal class LocalSpeechSession(
             held.forEach { (id, v) -> transcript.update(id, v.first, v.second) }
             held.isNotEmpty().also { held.clear() }
         }
-        val whole = try {
+        var stopFallbackApplied = false
+        val whole = try { val reread = try {
             if (wholeSentenceActive && drained && refined && !failed.get() && !abandoned.get()) wholeSessionText(deadline)
             else { if (wholeSentenceActive) wholeOutcome = "skipped(drained=$drained refined=$refined failed=${failed.get()})"; null }
-        } catch (e: Exception) { wholeOutcome = "error ${e.javaClass.simpleName}"; null } finally { wholeSettled.countDown() }
-        var stopFallbackApplied = false
-        if (whole == null && drained && refined && !failed.get() && !abandoned.get()) {
+        } catch (e: Exception) { wholeOutcome = "error ${e.javaClass.simpleName}"; null }
+        if (reread == null && drained && refined && !failed.get() && !abandoned.get()) {
             val stopPart = skippedStopRegion
             if (stopPart != null && engine.hasRefinement && remaining() > TimeUnit.MILLISECONDS.toNanos(400)) {
-                runCatching {
+                // 和整段重识别一样拿着 wholeLock、算完才放行 awaitIdle：不然下一次说话会在这里还在算时重置、放掉引擎。
+                synchronized(wholeLock) { if (!abandoned.get()) runCatching {
                     val (stopId, stopSamples, stopPreview) = stopPart
                     val fused = if (engine.isStreaming && engine.lockedChinese && stopPreview.isNotBlank())
                         engine.refineAgainst(stopSamples, stopPreview, wholeSentenceActive) else null
@@ -451,9 +457,10 @@ internal class LocalSpeechSession(
                         unconfirmed.remove(stopId)
                         stopFallbackApplied = true
                     }
-                }
+                } }
             }
         }
+        reread } finally { wholeSettled.countDown() }
         // 只记走了哪条路和耗时，不记文字。整句没用上时，最后一句留的是边说边出的预览（离线定稿没跑），平板慢时会这样。
         android.util.Log.i("CyIME-AsrTiming", "finish whole=$wholeSentenceActive outcome=$wholeOutcome " +
             "audio=${sessionSamples / 16000}s streaming=${engine.isStreaming} refine=${engine.hasRefinement}")

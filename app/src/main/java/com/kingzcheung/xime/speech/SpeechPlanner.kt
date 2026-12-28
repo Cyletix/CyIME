@@ -84,6 +84,18 @@ internal object SpeechPlanner {
     /** 融合要用 SenseVoice 的每帧概率当声音证据。 */
     const val ACOUSTIC_SCORER = "sensevoice"
 
+    /**
+     * 安卓这一场景接上了的模型。X-ASR 整句只有听写接了；字幕、录音转文字排上它就等于什么都不做
+     * （12-28 审查查出：没装 SenseVoice、装了千问和 X-ASR 的，录音转文字会整篇空白）。
+     * 中文听写装了 X-ASR 整句、却不能两个一起听的（[roomForTwo]：内存装不下；或没有流式初稿，那条路没接），照旧只用 X-ASR。
+     */
+    fun wired(policy: SpeechPolicy, scenario: SpeechScenario, language: String, installed: Set<String>, roomForTwo: Boolean): Set<String> = when {
+        scenario != SpeechScenario.DICTATION -> installed - "xasr"
+        language == "zh" && "xasr" in installed && !(roomForTwo && installed.any { it in policy.draftOrder["zh"].orEmpty() }) ->
+            installed - ACOUSTIC_SCORER
+        else -> installed
+    }
+
     /** 模型目录里的 id → 调度表和判定模型里的名字；调度表不认识的模型返回 null。 */
     fun policyId(catalogId: String?): String? = when (catalogId) {
         SpeechModelCatalog.PARAFORMER -> "paraformer"
