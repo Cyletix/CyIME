@@ -351,6 +351,7 @@ public:
         if (rime->get_commit(session_id_, &commit)) {
             result.committedText = commit.text ? commit.text : "";
             rime->free_commit(&commit);
+            if (!result.committedText.empty()) cyime::DropWeighedSentences();
         }
 
     RIME_STRUCT(RimeContext, context);
@@ -2033,6 +2034,7 @@ public:
             result = commit.text ? commit.text : "";
             LOGD("commit: '%s'", result.c_str());
             rime->free_commit(&commit);
+            if (!result.empty()) cyime::DropWeighedSentences();
         }
         return result;
     }
@@ -3698,7 +3700,6 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeCommit(
     jobject thiz
 ) {
     std::string text = Rime::Instance().commit();
-    if (!text.empty()) cyime::DropWeighedSentences();
     return CandidateString(env, text);
 }
 

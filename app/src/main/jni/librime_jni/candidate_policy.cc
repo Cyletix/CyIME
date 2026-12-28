@@ -1447,8 +1447,10 @@ class PolicyTranslation : public Translation {
       head_.insert(head_.begin() + 1, right);
     }
     // What is typed right goes first (the author's rule) where the word read right is a common one and the misread sentence is
-    // not far ahead; the misread one follows, and once it is picked the word counts as misread no more (T9Misread, PickedSo).
-    if (found->second.words && found->second.behind <= ReadRightFirst() && head_.size() > 1 && head_[1]->text() == text)
+    // not far ahead; the misread one follows. Letters: once it is picked the word counts as misread no more (T9Misread). Nine
+    // keys learn the sentence whole and not its words, so there that holds for the same keys and after the same character.
+    if (found->second.words && found->second.behind <= ReadRightFirst() && head_.size() > 1 && head_[1]->text() == text &&
+        head_[1]->end() == end_)
       std::swap(head_[0], head_[1]);
   }
   // Two or three characters that no dictionary has as one word (没关火, 有点懒, 投诉我): short input lists one sentence on nine
