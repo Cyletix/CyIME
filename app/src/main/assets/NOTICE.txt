@@ -210,3 +210,6 @@ CyInk-Ja optional Japanese neural handwriting models (handwriting-japanese-neura
 not bundled in the base APK) are trained on stroke trajectories from KanjiVG (CC BY-SA 3.0),
 AnimCJK (Arphic Public License), Make Me a Hanzi (Arphic Public License), CyIME community
 handwriting contributions (CC0-1.0), and Japanese frequency priors from KANJIDIC2 / JMdict.
+
+The address entries of the Chinese dictionaries (cyime_addresses, built by tools/dictionaries/addresses.py) are
+made from china-division 2.7.0 (WTFPL): https://github.com/modood/Administrative-divisions-of-China
