@@ -257,13 +257,13 @@ class AsrModelManager(private val context: Context) {
     }
 
     private fun evaluated(id: String, language: String): SpeechPlan? = runCatching {
-        SpeechPlanner.evaluate(SpeechPolicy.load(context), language, id, SpeechPlanner.ACOUSTIC_SCORER in plannedInstalled())
+        SpeechPlanner.evaluate(SpeechPolicy.load(context), language, id, SpeechPlanner.ACOUSTIC_SCORER in plannedInstalled() && canFuse(id))
     }.getOrNull()
 
     /** 设置页小字：这个组合在表里的实测数（这台手机算多快用平板的先验）。 */
     internal fun choiceNumbers(id: String, language: String): String = runCatching {
         val policy = SpeechPolicy.load(context)
-        SpeechPlanner.numbers(policy, SpeechPlanner.evaluate(policy, language, id, true), DeviceTier.PHONE, language)
+        SpeechPlanner.numbers(policy, SpeechPlanner.evaluate(policy, language, id, canFuse(id)), DeviceTier.PHONE, language)
     }.getOrDefault("")
 
     /** 设置页「千问再听」那几项的小字：中英日并排，按这条路径实际有没有融合取数（见 [SpeechPlanner.numbersByLanguage]）。 */
@@ -317,8 +317,20 @@ class AsrModelManager(private val context: Context) {
     }
 
     private fun planned(scenario: SpeechScenario, language: String): SpeechPlan? = runCatching {
-        SpeechPlanner.plan(SpeechPolicy.load(context), scenario, language, DeviceTier.PHONE, plannedInstalled())
+        val policy = SpeechPolicy.load(context)
+        SpeechPlanner.plan(policy, scenario, language, DeviceTier.PHONE,
+            SpeechPlanner.wired(policy, scenario, language, plannedInstalled(), roomForTwo))
     }.getOrNull()
+
+    /** 两个整句模型（SenseVoice、X-ASR）这台手机装不装得下。 */
+    private val roomForTwo: Boolean by lazy {
+        val manager = context.getSystemService(android.app.ActivityManager::class.java)
+        manager != null && !manager.isLowRamDevice &&
+            AsrMemoryPressure.sizedForBeside(android.app.ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem)
+    }
+
+    /** 这个组合在这台手机上真的会逐处融合：X-ASR 那一步要装得下两个，还要有流式初稿（只有那条路接了）。 */
+    private fun canFuse(id: String): Boolean = !id.endsWith("sensevoice,xasr") || roomForTwo && !id.startsWith(":")
 
     /** 这一场景、这种语言，调度表选不选 [model] 再认一遍；表里没有这种语言（没测过）时不选，留初稿。 */
     internal fun refinesWith(model: String, scenario: SpeechScenario, language: String): Boolean {

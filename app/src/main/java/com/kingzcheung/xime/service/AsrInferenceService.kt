@@ -289,12 +289,16 @@ class AsrInferenceService : Service() {
             try { getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(memory) ?: return }
             catch (_: Exception) { return }
             if (!AsrMemoryPressure.isTight(memory.availMem, memory.threshold, memory.totalMem, memory.lowMemory)) return
-            synchronized(lock) {
-                if (captionOwner != null || !sessions.isIdle) return
+            fun releaseAll() = synchronized(lock) {
+                if (captionOwner != null || !sessions.isIdle) return@synchronized
                 FileLogger.w("AsrInferenceService", "keyboard hidden, memory tight (avail=${memory.availMem shr 20} MB " +
                     "threshold=${memory.threshold shr 20} MB total=${memory.totalMem shr 20} MB): releasing voice models")
                 releaseIdleModels()
             }
+            // 只紧一点点时先放掉陪着听的那份 SenseVoice，流式和 X-ASR 留着，下次按话筒不用重新装。
+            if (AsrMemoryPressure.besideIsEnough(memory.availMem, memory.threshold, memory.totalMem, memory.lowMemory))
+                sessions.releaseBesideIfIdle(::releaseAll)
+            else releaseAll()
         }
         override fun releaseIdleModelsNow(): Boolean = synchronized(lock) {
             if (captionOwner != null || !sessions.isIdle) return false

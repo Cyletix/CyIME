@@ -16,7 +16,7 @@ class EvidenceFusionTest {
     private val policy by lazy { SpeechPolicy.parse(asset("speech-policy.json")) }
 
     /**
-     * 金标准（bench/export.py 从训练脚本导出，Windows 端同一份）：同样的两段文字和每处 dA，
+     * 金标准（tools/speech_lab/public_speech/fit.py 写出，Windows 端同一份）：同样的两段文字和每处 dA，
      * 对齐出的分歧、每处概率、换不换回、最终文字都必须一致。
      */
     @Test fun goldenCases_matchTheTrainingScript() {
@@ -84,10 +84,17 @@ class EvidenceFusionTest {
     private fun plan(s: SpeechScenario, tier: DeviceTier, vararg installed: String) =
         SpeechPlanner.plan(policy, s, "zh", tier, installed.toSet())
 
-    @Test fun phoneDictation_withXasr_usesItsResultDirectly() {
-        // Paraformer>X-ASR 逐处融合 8.09% 不如直接用 X-ASR 7.98%；千问在手机上 10 秒音频要约 11 秒，超出预算。
+    @Test fun phoneDictation_withXasr_fusesItWithSenseVoice() {
+        // SenseVoice>X-ASR 逐处融合 4.39%，只用 X-ASR 4.74%，比不装 X-ASR 的（流式 X-ASR>SenseVoice 4.67%）还差；
+        // 千问在手机上 10 秒音频要约 11 秒，超出预算。
         val p = plan(SpeechScenario.DICTATION, DeviceTier.PHONE, "paraformer", "sensevoice", "xasr", "qwen3")!!
-        assertEquals("paraformer", p.draft); assertEquals(listOf(SpeechPlan.Step("xasr", false)), p.steps)
+        assertEquals("paraformer", p.draft)
+        assertEquals(listOf(SpeechPlan.Step("sensevoice", false), SpeechPlan.Step("xasr", true)), p.steps); assertEquals("xasr", p.finalModel)
+    }
+
+    @Test fun phoneDictation_xasrWithoutSenseVoice_isUsedAlone() {
+        val p = plan(SpeechScenario.DICTATION, DeviceTier.PHONE, "xstream", "xasr")!!
+        assertEquals("xstream", p.draft); assertEquals(listOf(SpeechPlan.Step("xasr", false)), p.steps)
     }
 
     @Test fun phoneDictation_withoutXasr_fusesSenseVoiceWithTheDraft() {
@@ -129,7 +136,7 @@ class EvidenceFusionTest {
     }
 
     @Test fun pcCaptions_fuseQwenWithSenseVoice() {
-        // 实测：千问>SenseVoice 逐处融合 7.65%，比 SenseVoice>千问 7.77%、Paraformer>千问 7.90% 都好。
+        // 实测：千问>SenseVoice 逐处融合 4.25%，比 SenseVoice>千问 4.29%、Paraformer>千问 4.28% 都好。
         val p = plan(SpeechScenario.CAPTION, DeviceTier.PC, "paraformer", "sensevoice", "qwen3")!!
         assertEquals(listOf(SpeechPlan.Step("qwen3", false), SpeechPlan.Step("sensevoice", true)), p.steps)
     }
@@ -180,31 +187,31 @@ class EvidenceFusionTest {
         assertEquals("zipformer-ja-int8", SpeechPlanner.choose(policy, SpeechScenario.DICTATION, "ja", DeviceTier.PHONE,
             setOf("zipformer-ja-int8", "sensevoice"), SpeechPlanner.AUTO)!!.draft)
         val fused = SpeechPlanner.evaluate(policy, "zh", "paraformer:sensevoice", true)
-        assertTrue(fused.steps[0].fuse); assertEquals(8.88, fused.expectedCer, 1e-9)
-        assertEquals("错字率 8.9% · 参照人工文稿（公开录音） · 每秒语音算 0.21 秒", SpeechPlanner.numbers(policy, fused, DeviceTier.PC, "zh"))
-        assertEquals("错字率 8.9% · 参照人工文稿（公开录音） · 每秒语音算 0.27 秒", SpeechPlanner.numbers(policy, fused, DeviceTier.PHONE, "zh"))
+        assertTrue(fused.steps[0].fuse); assertEquals(4.79, fused.expectedCer, 1e-9)
+        assertEquals("错字率 4.8% · 参照人工文稿（公开录音） · 每秒语音算 0.21 秒", SpeechPlanner.numbers(policy, fused, DeviceTier.PC, "zh"))
+        assertEquals("错字率 4.8% · 参照人工文稿（公开录音） · 每秒语音算 0.27 秒", SpeechPlanner.numbers(policy, fused, DeviceTier.PHONE, "zh"))
         assertTrue(SpeechPlanner.numbers(policy, SpeechPlanner.evaluate(policy, "en", "paraformer:", true), DeviceTier.PC, "en").startsWith("错字率没测过 · 每秒语音算"))
         assertTrue(SpeechPlanner.numbers(policy, SpeechPlanner.evaluate(policy, "ja", "zipformer-ja-fp32:", true), DeviceTier.PHONE, "ja").endsWith("速度没测过"))
         assertEquals("千问 0.6B → SenseVoice", SpeechPlanner.label(":qwen3,sensevoice"))
         assertEquals(null to listOf("sensevoice"), SpeechPlanner.parseId(":sensevoice"))
         assertEquals("paraformer:sensevoice,xasr", SpeechPlanner.idOf("paraformer", listOf("sensevoice", "xasr")))
         // 不融合（没有 SenseVoice 做声音证据）时用表里「直接用后一个」的数。
-        assertEquals(8.96, SpeechPlanner.evaluate(policy, "zh", "paraformer:sensevoice", false).expectedCer, 1e-9)
-        assertEquals(7.77, SpeechPlanner.evaluate(policy, "zh", ":sensevoice,qwen3", true).expectedCer, 1e-9)
+        assertEquals(5.03, SpeechPlanner.evaluate(policy, "zh", "paraformer:sensevoice", false).expectedCer, 1e-9)
+        assertEquals(4.29, SpeechPlanner.evaluate(policy, "zh", ":sensevoice,qwen3", true).expectedCer, 1e-9)
     }
 
     // 小字按实际走的路径取数（Windows 0007 在电脑上发现：没有融合那一步时仍按融合取数）。安卓千问走把关器替换、不融合。
     @Test fun pathNumbers_followTheRealPath() {
-        assertEquals("错字率 中文 8.0% / 英文 5.5% / 日语 17.3% · 参照人工文稿（公开录音） · 每秒语音算 1.37 秒",
+        assertEquals("错字率 中文 4.8% / 英文 5.5% / 日语 17.3% · 参照人工文稿（公开录音） · 每秒语音算 1.37 秒",
             SpeechPlanner.numbersByLanguage(policy, SpeechScenario.CAPTION, "paraformer:sensevoice,qwen3", false, DeviceTier.PHONE))
-        assertEquals("错字率 中文 8.9% / 英文 7.5% / 日语 11.2% · 参照人工文稿（公开录音） · 每秒语音算 0.27 秒",
+        assertEquals("错字率 中文 4.8% / 英文 7.5% / 日语 11.2% · 参照人工文稿（公开录音） · 每秒语音算 0.27 秒",
             SpeechPlanner.numbersByLanguage(policy, SpeechScenario.CAPTION, "paraformer:sensevoice", true, DeviceTier.PHONE))
-        assertEquals("错字率 中文 9.0% / 英文 7.5% / 日语 11.2% · 参照人工文稿（公开录音） · 每秒语音算 0.27 秒",
+        assertEquals("错字率 中文 5.0% / 英文 7.5% / 日语 11.2% · 参照人工文稿（公开录音） · 每秒语音算 0.27 秒",
             SpeechPlanner.numbersByLanguage(policy, SpeechScenario.CAPTION, "paraformer:sensevoice", false, DeviceTier.PHONE))
         // 录音转文字是长录音：日语查 ja-long 那一栏（会议录音上的实测），不拿短句听写的数。
-        assertEquals("错字率 中文 9.0% / 英文 7.5% / 日语 37.9% · 中文、英文参照人工文稿（公开录音）；日语参照 Whisper large-v3 机器稿（一段日语会议，不是人工稿，turbo 的错字率会显得偏低） · 每秒语音算 0.27 秒",
+        assertEquals("错字率 中文 5.0% / 英文 7.5% / 日语 37.9% · 中文、英文参照人工文稿（公开录音）；日语参照 Whisper large-v3 机器稿（一段日语会议，不是人工稿，turbo 的错字率会显得偏低） · 每秒语音算 0.27 秒",
             SpeechPlanner.numbersByLanguage(policy, SpeechScenario.FILE, "paraformer:sensevoice", false, DeviceTier.PHONE))
-        assertEquals("错字率 中文 8.0% / 英文 5.5% / 日语 59.2% · 中文、英文参照人工文稿（公开录音）；日语参照 Whisper large-v3 机器稿（一段日语会议，不是人工稿，turbo 的错字率会显得偏低） · 每秒语音算 1.37 秒",
+        assertEquals("错字率 中文 4.8% / 英文 5.5% / 日语 59.2% · 中文、英文参照人工文稿（公开录音）；日语参照 Whisper large-v3 机器稿（一段日语会议，不是人工稿，turbo 的错字率会显得偏低） · 每秒语音算 1.37 秒",
             SpeechPlanner.numbersByLanguage(policy, SpeechScenario.FILE, "paraformer:sensevoice,qwen3", false, DeviceTier.PHONE))
     }
 

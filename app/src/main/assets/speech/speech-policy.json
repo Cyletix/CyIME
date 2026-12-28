@@ -1,7 +1,7 @@
 {
  "version": 2,
  "measured": {
-  "zh": "2026-12-14 公开人工标注 600 段（ASCEND/FLEURS/WenetSpeech 会议/网络各 150，14,714 字），同机同数据，sherpa-onnx 1.13.8；见 架构.md 第二节",
+  "zh": "2026-12-28 公开录音 15,573 段，人工文稿：直播、访谈、讲课、闲聊等真实录音 9,673 段（SpeechIO 中文榜），ASCEND 闲聊、FLEURS、AISHELL-1、Common Voice 朗读共 5,900 段；字错率按念法算数字，标点不算；融合的数是没参与训练的那一份。同机同数据，sherpa-onnx 1.13.8；怎么量的见 tools/speech_lab/public_speech/README.md。（12-14 那次是 600 段，数字口径不同，不能直接比。）",
   "ja": "2026-12-15 日语短句听写（只拿这类数据定听写和字幕初稿，会议录音的结果不套过来）：FLEURS ja 32 段朗读 + Common Voice 8 ja 测试集 1～10 秒的前 600 句，共 632 句、12,248 字，人工文稿，按字合计；sherpa-onnx 1.13.8，云端 4 核同机同数据。FLEURS / Common Voice：日语 Zipformer 原版 8.70 / 8.84，轻量 9.40 / 9.28，SenseVoice（日语）8.19 / 11.63（自动判语言 8.38 / 11.61），千问 0.6B 12.54 / 18.03。四组公开数据（加混响噪声、电视节目）和真实远场会议录音上千问也都不如 SenseVoice。没有日语的两两融合数据。脚本和逐句结果见 架构.md 日语一节。",
   "en": "2026-12-15 FLEURS en 32 段（人工文稿），千问/Zipformer 线程测：SenseVoice 7.50、千问 0.6B 5.48。没有英文的两两融合数据，也没测流式模型的英文。",
   "ja-long": "2026-12-15 日语长录音（会议）：一段 30 分 45 秒的远场研究室组会（录音只在本机，不外传），参照稿是 Whisper large-v3 的机器稿（去掉它自己循环、套话的 11 窗），只能比高低，且偏向 Whisper 一家（turbo 的优势会被高估）。SenseVoice 按程序切的段（初稿）37.9；相邻段合到 28 秒以内再听：SenseVoice 34.1，Whisper turbo q5（whisper.cpp Vulkan）27.1，千问 0.6B 59.2；turbo 按窗口把关（见 pairs ja-long）25.1。公开集上 turbo 也比 SenseVoice 准（FLEURS 4.93 / 8.57，电视节目 19.38 / 26.12；电视节目上 Parakeet 10.95 最好，但那组数据偏向它）。见 架构.md 日语一节、千问线程 turbo-windows-1215。"
@@ -22,7 +22,7 @@
    "firstPartialSec": 1.2,
    "hotwords": "decoder",
    "cer": {
-    "zh": 9.35
+    "zh": 6.37
    }
   },
   "paraformer": {
@@ -34,7 +34,7 @@
    "firstPartialSec": 0.7,
    "hotwords": "none",
    "cer": {
-    "zh": 13.92
+    "zh": 7.34
    }
   },
   "zipformer": {
@@ -46,7 +46,7 @@
    "firstPartialSec": 0.8,
    "hotwords": "none",
    "cer": {
-    "zh": 15.98
+    "zh": 8.54
    }
   },
   "zipformer-ja-fp32": {
@@ -79,7 +79,7 @@
    },
    "hotwords": "decoder",
    "cer": {
-    "zh": 8.96,
+    "zh": 5.03,
     "ja": 11.19,
     "en": 7.5,
     "ja-long": 37.9
@@ -94,7 +94,7 @@
    "hotwords": "decoder",
    "maxSegmentSec": 20,
    "cer": {
-    "zh": 7.98
+    "zh": 4.74
    }
   },
   "qwen3": {
@@ -106,7 +106,7 @@
    "hotwords": "prompt",
    "maxSegmentSec": 24,
    "cer": {
-    "zh": 7.97,
+    "zh": 4.75,
     "ja": 17.33,
     "en": 5.48,
     "ja-long": 59.2
@@ -130,63 +130,63 @@
   "zh": {
    "xasr>qwen3": {
     "fuse": true,
-    "cer": 7.39,
-    "secondAlone": 7.97
-   },
-   "xstream>qwen3": {
-    "fuse": true,
-    "cer": 7.54,
-    "secondAlone": 7.97
+    "cer": 4.21,
+    "secondAlone": 4.75
    },
    "qwen3>sensevoice": {
     "fuse": true,
-    "cer": 7.65,
-    "secondAlone": 8.96
-   },
-   "sensevoice>qwen3": {
-    "fuse": true,
-    "cer": 7.77,
-    "secondAlone": 7.97
+    "cer": 4.25,
+    "secondAlone": 5.03
    },
    "paraformer>qwen3": {
     "fuse": true,
-    "cer": 7.9,
-    "secondAlone": 7.97
+    "cer": 4.28,
+    "secondAlone": 4.75
    },
-   "xstream>xasr": {
-    "fuse": false,
-    "cer": 7.98,
-    "secondAlone": 7.98
+   "sensevoice>qwen3": {
+    "fuse": true,
+    "cer": 4.29,
+    "secondAlone": 4.75
    },
-   "paraformer>xasr": {
-    "fuse": false,
-    "cer": 7.98,
-    "secondAlone": 7.98
-   },
-   "zipformer>xasr": {
-    "fuse": false,
-    "cer": 7.98,
-    "secondAlone": 7.98
+   "xstream>qwen3": {
+    "fuse": true,
+    "cer": 4.31,
+    "secondAlone": 4.75
    },
    "sensevoice>xasr": {
-    "fuse": false,
-    "cer": 7.98,
-    "secondAlone": 7.98
+    "fuse": true,
+    "cer": 4.39,
+    "secondAlone": 4.74
    },
    "xstream>sensevoice": {
     "fuse": true,
-    "cer": 8.14,
-    "secondAlone": 8.96
+    "cer": 4.67,
+    "secondAlone": 5.03
    },
    "paraformer>sensevoice": {
     "fuse": true,
-    "cer": 8.88,
-    "secondAlone": 8.96
+    "cer": 4.79,
+    "secondAlone": 5.03
    },
    "zipformer>sensevoice": {
+    "fuse": true,
+    "cer": 4.86,
+    "secondAlone": 5.03
+   },
+   "xstream>xasr": {
     "fuse": false,
-    "cer": 8.96,
-    "secondAlone": 8.96
+    "cer": 4.74,
+    "secondAlone": 4.74
+   },
+   "paraformer>xasr": {
+    "fuse": false,
+    "cer": 4.74,
+    "secondAlone": 4.74
+   },
+   "zipformer>xasr": {
+    "fuse": false,
+    "cer": 4.74,
+    "secondAlone": 4.74
    }
   },
   "ja": {},
@@ -257,6 +257,7 @@
  },
  "notes": [
   "pairs：前 > 后。fuse=true 表示逐处融合比直接用后一个更准；false 表示直接用后一个（实测融合不更好）。表里没有的一对：直接用错字率低的那个。",
+  "流式初稿 > xasr：离线算融合也更好（paraformer 4.35、zipformer 4.48、xstream 4.62，单用 xasr 4.74），程序里接的是 sensevoice > xasr（4.39），三个一起只再好 0.06，所以这三对写 false。",
   "rtf = 每秒音频的计算秒数（先验）。本机第一次解码后以本机实测为准。phone 来自平板（千问/Zipformer 线程 12-15），pc 来自云端 4 核。",
   "budgetSec：停顿后到定稿能等多久；background=true 的场景，超出预算的模型改在后台跑，结果到了再改已显示的文字；-1 不限。",
   "cer、pairs、draftOrder 都按语言分开；某语言下没有 cer 的模型 = 不支持这种语言。pairs 里没有的一对不算两步组合（只比单个模型）。",

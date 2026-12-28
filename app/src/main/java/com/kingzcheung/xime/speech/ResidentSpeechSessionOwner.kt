@@ -170,6 +170,19 @@ internal class ResidentSpeechSessionOwner(
         }
     }
 
+    /** 空闲时只放掉旁边陪着听的那份 SenseVoice；没有可放的时叫 [onNothing]。 */
+    fun releaseBesideIfIdle(onNothing: () -> Unit) {
+        if (!isIdle) return
+        retire {
+            val nothing = synchronized(engineLock) {
+                if (!isIdle) return@synchronized false
+                synchronized(stateLock) { last }?.session?.awaitIdle()
+                isIdle && engine?.releaseBeside() != true
+            }
+            if (nothing) onNothing()
+        }
+    }
+
     private fun isLatest(ticket: Long): Boolean = synchronized(stateLock) { request == ticket }
 
     private fun closeEngine() {
