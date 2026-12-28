@@ -272,7 +272,7 @@ class Check(p0_gate.EmulatorGate):
         return value.strip()
 
     def crashes(self, since: str) -> None:
-        log = self.sh("logcat", "-d", "-T", since, "-b", "crash,main", timeout=60, check=False)
+        log = self.logcat_since(since, "-b", "crash,main,system")
         bad = [line for line in log.splitlines() if PACKAGE in line and
                ("ANR in" in line or "Process: " + PACKAGE in line or "pid:" in line and ">>> " in line)]
         if bad:
@@ -280,7 +280,7 @@ class Check(p0_gate.EmulatorGate):
 
     def preparing(self, what: str, since: str) -> None:
         """第一次弹键盘准备词库用了多久、这个进程内存最多占过多少（#980）。只记下来，不判过没过：模拟器不代表手机。"""
-        log = self.sh("logcat", "-d", "-T", since, "-s", "RimeConfigHelper:W", timeout=60, check=False)
+        log = self.logcat_since(since, "-s", "RimeConfigHelper:W", "CyIMECheck:E")
         for line in log.splitlines():
             found = re.search(r"RimeConfigHelper: ((?:prepareEngine: data|Bundled assets updated|Incremental maintenance done|"
                               r"Build directory missing|Quick path skipped).*)", line)

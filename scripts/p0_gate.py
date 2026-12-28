@@ -163,6 +163,15 @@ class Gate:
     def sh(self, *args, timeout=60, check=True) -> str:
         return self.r.run([self.adb, "-s", self.serial, "shell", *args], timeout=timeout, check=check).stdout
 
+    def logcat_since(self, since: str, *args) -> str:
+        """[since] 以后的日志。adb shell 把参数用空格接起来交给手机，日期和时间当中的空格要引起来：以前没引，
+        logcat 报错、什么也没输出，「期间有没有崩溃」就一直算没有。先写一行记号，读不到它说明日志没读成，不能当没有崩溃。"""
+        self.sh("log", "-p", "e", "-t", "CyIMECheck", "logcat-works")
+        log = self.sh("logcat", "-d", "-T", f"'{since}'", *args, timeout=60)
+        if "logcat-works" not in log:
+            raise GateError("读不到设备日志，查不了期间有没有崩溃：\n" + log[-300:])
+        return log
+
     def step(self, name, fn):
         started = time.time()
         self.log(f"[P0] {name} …")
@@ -327,8 +336,8 @@ class Gate:
             time.sleep(0.5)
         if not self.sh("pidof", PACKAGE, check=False).strip():
             raise GateError("收起再弹几次后输入法进程没了")
-        crash = self.sh("logcat", "-d", "-T", since, "-b", "crash,main",
-                        "-s", "AndroidRuntime:E", "ActivityManager:E", timeout=60, check=False)
+        crash = self.logcat_since(since, "-b", "crash,main,system",
+                                  "-s", "AndroidRuntime:E", "ActivityManager:E", "CyIMECheck:E")
         bad = [line for line in crash.splitlines()
                if PACKAGE in line and ("FATAL" in line or "ANR in" in line or "Process:" in line)]
         if bad:
