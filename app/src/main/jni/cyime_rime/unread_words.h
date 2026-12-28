@@ -38,6 +38,8 @@ void T9HelpUnreadWords(const std::string& model, const std::string& left_context
   const auto note = [&](const std::string& word, double weight) {
     // Two to eight Han characters.
     if (word.size() < 6 || word.size() > 24 || static_cast<unsigned char>(word[0]) < 0xE0 || counted.count(word)) return;
+    // 二〇二三年 (2026-12-29): no word new to it but another way to write 二零二三年, which is how people write it.
+    if (word.find("〇") != std::string::npos) return;
     const int32_t id = ngram->Id(word);
     const double modern = cyime::ModernWord(word);
     double counts = std::isfinite(modern) ? modern + T9ModernToModel() : modern;

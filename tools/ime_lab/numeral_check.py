@@ -1,8 +1,9 @@
 """句子里用拼音打的数字和单位（发烧三十八度五、油价涨到九块四了）的固定检查：九键、14 键、26 键，真引擎，约一分钟（2026-12-28）。
 
-规则在 app/src/main/jni/librime_jni/numeral_spans.h。看三件事：
+规则在 app/src/main/jni/librime_jni/numeral_spans.h。看四件事：
   写成数字    停一下以后不再是 三十八度无、涨到就快死了
   不碍事      听着像数字、其实不是的句子不动（就快到了、八点起、打车就是快、开二十六度吧）
+  年份        句子里写成 二零二六年，不写成 二〇二六年；年底、年初 的 年 不给年份吃掉（2026-12-29，restored_words、cyime_domain_terms）
   学得对      选过「九块四了」以后，单打 块四 不冒出半截词，「就快死了」照旧排第一
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
@@ -32,6 +33,10 @@ KEPT = [("mingtianbadianqi", "明天八点起", "26键"), ("dachejiushikuai", "�
         ("jiushiyikuaishitou", "就是一块石头", ALL), ("bamenguanshang", "把门关上", ALL), ("shisangerenhaishiwugeren", "是三个人还是五个人", "26键"),
         ("womenyikuaierqu", "我们一块儿去", "26键"), ("liangdiandaojia", "两点到家", "26键 14键"), ("jiudiandinghaolema", "酒店订好了吗", ALL)]
 
+YEARS = [("jinnianshierlingerliunian", "今年是二零二六年", ALL), ("woerlingyijiunianbiyede", "我二零一九年毕业的", ALL), ("erlingersannianditiekaitong", "二零二三年地铁开通", ALL),
+         ("erlingerwuniandi", "二零二五年底", ALL), ("erlingerliunianchu", "二零二六年初", ALL), ("erlinglingyinianchusheng", "二零零一年出生", ALL),
+         ("erlingsanlingniandeshihou", "二零三零年的时候", ALL)]
+
 
 def main() -> int:
     if len(sys.argv) < 2:
@@ -44,7 +49,7 @@ def main() -> int:
                         str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
                         str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
         for name, (schema, keys) in LAYOUTS.items():
-            rows = ["C\t "] + [f"M\t1\t{keys(code)}\t{text}" for code, text, where in NUMBERS + KEPT if name in where]
+            rows = ["C\t "] + [f"M\t1\t{keys(code)}\t{text}" for code, text, where in NUMBERS + KEPT + YEARS if name in where]
             if name == "26键":
                 # A few days of ordinary words first: 开始 and 就 picked, and the numbers are still written.
                 rows += [f"T\t{keys(code)}\t{text}" for code, text in (("kaishishangbanle", "开始上班了"), ("jiu", "就"), ("wu", "无"))]
