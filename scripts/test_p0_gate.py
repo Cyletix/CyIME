@@ -40,7 +40,8 @@ class FakeRunner:
         elif args[0] == 'adb' and 'shell' in args:
             cmd = args[args.index('shell') + 1:]
             if cmd[0] == 'date':
-                out = '12-28 05:38:00.000\n'
+                # 手机上的 sh 照空格重新分词：没引起来时 date 只认第一段。
+                out = '12-28 05:38:00.000\n' if ' ' in shlex.split(' '.join(cmd))[1] else '12-28\n'
             elif cmd[:2] == ['settings', 'get']:
                 out = self.default_ime + '\n'
             elif cmd[:2] == ['ime', 'set']:

@@ -293,7 +293,7 @@ class Check(p0_gate.EmulatorGate):
                 self.note(f"{what}：进程内存最多到过 {int(peak.group(1)) // 1024} MB")
 
     def now(self) -> str:
-        return self.sh("date", "+%m-%d %H:%M:%S.000").strip()
+        return self.device_time()
 
     def pull(self, name: str) -> Path:
         """停下输入法，把个人数据拍一份到电脑上。"""

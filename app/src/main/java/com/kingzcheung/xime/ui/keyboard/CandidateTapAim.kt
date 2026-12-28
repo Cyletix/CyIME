@@ -34,7 +34,7 @@ internal class CandidateTapAim {
      */
     fun showing(words: List<String>, now: Long, places: () -> List<Place>) {
         if (words != this.words) {
-            while (past.isNotEmpty() && past.first().goneAt <= now - 2 * ShownFrame.SEEN_MS) past.removeFirst()
+            while (past.isNotEmpty() && past.first().goneAt <= now - 2 * ShownFrame.SEEN_MS) past.removeFirst() // p0-ok: 不空才取
             if (this.words.isNotEmpty()) past.addLast(Past(this.words, shownAt, now, this.places()))
             this.words = words
             shownAt = now

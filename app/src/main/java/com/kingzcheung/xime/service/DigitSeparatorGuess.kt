@@ -163,7 +163,7 @@ internal class DigitSeparatorGuess {
             val lineStart = before.lastIndexOf('\n') + 1
             if (lineStart == 0 && !readsToStart) return false
             val line = before.substring(lineStart).trimStart(' ', '\t', '\u3000')
-            return line.length in 2..3 && line.last() == '.' && line.dropLast(1).all { it.isAsciiOrWideDigit() }
+            return line.length in 2..3 && line.last() == '.' && line.dropLast(1).all { it.isAsciiOrWideDigit() } // p0-ok: 先判了 2 到 3 个字
         }
 
         /** 编号后面会接的：空格、字和字母、左括号左引号。句末标点、换行不算。 */

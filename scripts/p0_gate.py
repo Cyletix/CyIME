@@ -163,9 +163,17 @@ class Gate:
     def sh(self, *args, timeout=60, check=True) -> str:
         return self.r.run([self.adb, "-s", self.serial, "shell", *args], timeout=timeout, check=check).stdout
 
+    def device_time(self) -> str:
+        """手机现在的时间，logcat -T 认的写法。adb shell 把参数用空格接起来交给手机再拆开，当中的空格要引起来：
+        以前没引，拿到的只有「12-28」。"""
+        now = self.sh("date", "'+%m-%d %H:%M:%S.000'").strip()
+        if not re.fullmatch(r"\d\d-\d\d \d\d:\d\d:\d\d\.000", now):
+            raise GateError(f"读不到设备时间：「{now}」")
+        return now
+
     def logcat_since(self, since: str, *args) -> str:
-        """[since] 以后的日志。adb shell 把参数用空格接起来交给手机，日期和时间当中的空格要引起来：以前没引，
-        logcat 报错、什么也没输出，「期间有没有崩溃」就一直算没有。先写一行记号，读不到它说明日志没读成，不能当没有崩溃。"""
+        """[since]（[device_time]）以后的日志。以前日期和时间被拆开，logcat 报错、什么也没输出，「期间有没有崩溃」就一直
+        算没有。先写一行记号，读不到它说明日志没读成，不能当没有崩溃。"""
         self.sh("log", "-p", "e", "-t", "CyIMECheck", "logcat-works")
         log = self.sh("logcat", "-d", "-T", f"'{since}'", *args, timeout=60)
         if "logcat-works" not in log:
@@ -310,7 +318,7 @@ class Gate:
         ime = self.find_ime()
         self.sh("ime", "enable", ime)
         self.sh("ime", "set", ime)
-        since = self.sh("date", "+%m-%d %H:%M:%S.000").strip()
+        since = self.device_time()
         self.sh("am", "force-stop", PACKAGE)
         self.sh("am", "start", "-W", "-n", f"{PACKAGE}/com.kingzcheung.xime.MainActivity", timeout=60)
         time.sleep(2)
