@@ -16,13 +16,14 @@ jobs:
     outputs:
       models: ${{ steps.plan.outputs.models }}
       from: ${{ steps.plan.outputs.from }}
+      clips: ${{ steps.plan.outputs.clips }}
     steps:
       - uses: actions/checkout@v7
       - id: plan
-        run: python3 -c "import json; r=json.load(open('tools/speech_lab/public_speech/request.json')); print('models='+json.dumps(r['models'])); print('from='+str(r.get('from','')))" >> "$GITHUB_OUTPUT"
+        run: python3 -c "import json; r=json.load(open('tools/speech_lab/public_speech/request.json')); print('models='+json.dumps(r['models'])); print('from='+str(r.get('from',''))); print('clips='+str(r.get('clips','')))" >> "$GITHUB_OUTPUT"
   clips:
     needs: plan
-    if: needs.plan.outputs.from == ''
+    if: needs.plan.outputs.from == '' && needs.plan.outputs.clips == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -33,6 +34,7 @@ jobs:
         with: { name: clips, path: clips, retention-days: 3, compression-level: 1 }
   hear:
     needs: [plan, clips]
+    if: ${{ !cancelled() && needs.plan.outputs.from == '' && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
@@ -42,9 +44,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { name: clips, path: clips }
-      - run: pip install -q numpy soundfile sherpa-onnx==1.13.8
-      - run: python3 tools/speech_lab/public_speech/hear.py ${{ matrix.model }} clips ${{ matrix.model }}.tsv
+        with: { name: clips, path: clips, run-id: '${{ needs.plan.outputs.clips || github.run_id }}', github-token: '${{ github.token }}' }
+      - run: pip install -q numpy soundfile sherpa-onnx==1.13.8 kaldi-native-fbank onnxruntime
+      - run: |
+          if [ ${{ matrix.model }} = frames ]; then python3 tools/speech_lab/public_speech/frames.py clips frames.tsv
+          else python3 tools/speech_lab/public_speech/hear.py ${{ matrix.model }} clips ${{ matrix.model }}.tsv; fi
       - uses: actions/upload-artifact@v7
         with: { name: 'heard-${{ matrix.model }}', path: '${{ matrix.model }}.tsv', retention-days: 14 }
   # 逐句结果压成一行行字写进日志，和 Sentence Eval 的 dump 一样，从日志取。
@@ -61,6 +65,6 @@ jobs:
           merge-multiple: true
           run-id: ${{ needs.plan.outputs.from || github.run_id }}
           github-token: ${{ github.token }}
-      - run: pip install -q pypinyin && python3 tools/speech_lab/public_speech/wrong.py heard/*.tsv
+      - run: pip install -q pypinyin && python3 tools/speech_lab/public_speech/wrong.py $(ls heard/*.tsv | grep -v frames)
       - run: |
           for f in heard/*.tsv; do xz -9e -c "$f" | base64 -w 4000 | sed "s/^/DUMP $(basename "$f") /"; done

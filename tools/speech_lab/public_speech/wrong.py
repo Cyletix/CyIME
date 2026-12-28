@@ -99,7 +99,8 @@ def kind(a, b):
 
 
 def compare(ref, hyp):
-    """最接近的一种念法：错了几处、对齐、两边的字。"""
+    """最接近的一种念法：错了几处、对齐、两边的字。括号里注的外文没人念，不算漏字。"""
+    ref = re.sub(r"[（(][^（()）]*[A-Za-z][^（()）]*[)）]", "", ref)
     return min(((*align(r, h), r, h) for r in said(ref) for h in said(hyp)), key=lambda t: t[0])
 
 
