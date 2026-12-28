@@ -26,6 +26,7 @@
 不河里	bu he li	3000
 与辉同行	yu hui tong xing	3000
 丑橘	chou ju	580
+专家号	zhuan jia hao	3000
 专属红包	zhuan shu hong bao	3000
 专武	zhuan wu	3000
 世界是个草台班子	shi jie shi ge cao tai ban zi	3000
@@ -39,6 +40,7 @@
 中古店	zhong gu dian	3000
 中岛	zhong dao	595
 中期答辩	zhong qi da bian	3000
+中辣	zhong la	1378
 丰巢	feng chao	3000
 主动降噪	zhu dong jiang zao	3000
 主打陪伴	zhu da pei ban	3000
@@ -59,6 +61,7 @@
 于丹	yu dan	800
 五分糖	wu fen tang	3000
 五险一金	wu xian yi jin	3000
+交接班	jiao jie ban	3000
 享界	xiang jie	3000
 京东外卖	jing dong wai mai	3000
 京东自营	jing dong zi ying	3000
@@ -83,6 +86,7 @@
 企微	qi wei	3000
 众包	zhong bao	3000
 优雅永不过时	you ya yong bu guo shi	3000
+会议号	hui yi hao	3000
 伪素颜	wei su yan	3000
 伴手礼	ban shou li	3000
 低空经济	di kong jing ji	3000
@@ -98,6 +102,7 @@
 侧方停车	ce fang ting che	3000
 侯明昊	hou ming hao	800
 保交楼	bao jiao lou	3000
+保险杠	bao xian gang	3000
 俞敏洪	yu min hong	800
 倒车入库	dao che ru ku	3000
 倒逼	dao bi	3000
@@ -111,6 +116,7 @@
 元宇宙	yuan yu zhou	3000
 元梦之星	yuan meng zhi xing	3000
 元气森林	yuan qi sen lin	3000
+充电站	chong dian zhan	3000
 光猫	guang mao	3000
 光腿神器	guang tui shen qi	3000
 光遇	guang yu	1110
@@ -132,6 +138,7 @@
 兰州拉面	lan zhou la mian	3000
 关晓彤	guan xiao tong	800
 关税战	guan shui zhan	3000
+兴趣班	xing qu ban	3000
 具身智能	ju shen zhi neng	3000
 典中典	dian zhong dian	3000
 养号	yang hao	3000
@@ -181,6 +188,7 @@
 包浆	bao jiang	3000
 包的	bao de	3000
 包的包的	bao de bao de	3000
+化验单	hua yan dan	3000
 北交所	bei jiao suo	3000
 匹克球	pi ke qiu	3000
 十三薪	shi san xin	3000
@@ -351,6 +359,7 @@
 始祖鸟	shi zu niao	3000
 婆媳关系	po xi guan xi	3000
 婚闹	hun nao	3000
+婴儿车	ying er che	3000
 孔乙己文学	kong yi ji wen xue	3000
 存量房贷	cun liang fang dai	3000
 孙颖莎	sun ying sha	800
@@ -362,6 +371,7 @@
 宇树科技	yu shu ke ji	3000
 安兔兔	an tu tu	3000
 安可	an ke	3000
+安抚奶嘴	an fu nai zui	3000
 宋令东	song ling dong	800
 宋威龙	song wei long	800
 宗馥莉	zong fu li	367
@@ -373,6 +383,7 @@
 实名认证	shi ming ren zheng	3000
 客制化	ke zhi hua	3000
 家人们谁懂啊	jia ren men shui dong a	3000
+家委会	jia wei hui	3000
 密室逃脱	mi shi tao tuo	3000
 对等关税	dui deng guan shui	3000
 寿喜烧	shou xi shao	3000
@@ -403,6 +414,7 @@
 尔滨	er bin	3000
 尾号限行	wei hao xian xing	3000
 尾款人	wei kuan ren	3000
+尿不湿	niao bu shi	3000
 屠呦呦	tu you you	800
 山姆会员店	shan mu hui yuan dian	3000
 山顶票	shan ding piao	3000
@@ -414,6 +426,8 @@
 工具人	gong ju ren	3000
 工装裤	gong zhuang ku	3000
 工贼	gong zei	3000
+工资卡	gong zi ka	3000
+工资条	gong zi tiao	3000
 巩立姣	gong li jiao	800
 巫师三	wu shi san	3000
 已老实	yi lao shi	3000
@@ -433,6 +447,7 @@
 干饭人	gan fan ren	3000
 平台期	ping tai qi	3000
 平替	ping ti	3000
+平板支撑	ping ban zhi cheng	3000
 年上	nian shang	1058
 幻兽帕鲁	huan shou pa lu	3000
 幻塔	huan ta	1660
@@ -473,6 +488,7 @@
 影之刃	ying zhi ren	3000
 影之刃零	ying zhi ren ling	3000
 影像旗舰	ying xiang qi jian	3000
+待产包	dai chan bao	3000
 徐嘉余	xu jia yu	800
 徐小平	xu xiao ping	800
 徐峥	xu zheng	800
@@ -484,6 +500,8 @@
 微氪	wei ke	1448
 微粒贷	wei li dai	3000
 德训鞋	de xun xie	3000
+心电图	xin dian tu	3000
+快递单号	kuai di dan hao	3000
 快递柜	kuai di gui	3000
 思维链	si wei lian	3000
 怪物猎人	guai wu lie ren	3000
@@ -518,18 +536,21 @@
 打工牛马	da gong niu ma	3000
 打底裤	da di ku	504
 打新	da xin	3000
+打疫苗	da yi miao	871
 打铁花	da tie hua	3000
 托特包	tuo te bao	3000
 托班	tuo ban	1055
 托管班	tuo guan ban	3000
 扫地机器人	sao di ji qi ren	3000
 扫拖一体	sao tuo yi ti	3000
+投屏	tou ping	3000
 投简历	tou jian li	3000
 抖音商城	dou yin shang cheng	3000
 抗糖	kang tang	3000
 折叠屏	zhe die ping	3000
 折耳根	zhe er gen	3000
 抢红包	qiang hong bao	3000
+报销单	bao xiao dan	2060
 抱石	bao shi	3000
 押一付三	ya yi fu san	3000
 抽卡	chou ka	3000
@@ -537,6 +558,7 @@
 拉布布	la bu bu	3000
 拉胯	la kua	1508
 拉通	la tong	3000
+拎包入住	lin bao ru zhu	3000
 拒稿	ju gao	2154
 拓展坞	tuo zhan wu	3000
 拔草	ba cao	3000
@@ -583,6 +605,8 @@
 攒金豆	zan jin dou	3000
 收款码	shou kuan ma	3000
 收纳盒	shou na he	3000
+收纳箱	shou na xiang	3000
+收货地址	shou huo di zhi	3000
 改需求	gai xu qiu	3000
 敏感肌	min gan ji	3000
 敖丙	ao bing	1824
@@ -633,6 +657,7 @@
 星露谷	xing lu gu	3000
 春节申遗	chun jie shen yi	3000
 显眼包	xian yan bao	3000
+晒单	shai dan	3000
 晚安好梦	wan an hao meng	3000
 晚托	wan tuo	1174
 晚高峰	wan gao feng	3000
@@ -699,6 +724,7 @@
 梁晓声	liang xiao sheng	800
 梨形身材	li xing shen cai	3000
 森空岛	sen kong dao	3000
+椭圆机	tuo yuan ji	3000
 椰乳	ye ru	3000
 榜一	bang yi	3000
 榜一大哥	bang yi da ge	3000
@@ -707,6 +733,7 @@
 欧包	ou bao	3000
 欧阳娜娜	ou yang na na	800
 欺骗餐	qi pian can	980
+止痛药	zhi tong yao	3000
 止盈	zhi ying	3000
 正畸	zheng ji	3000
 武大靖	wu da jing	800
@@ -765,6 +792,7 @@
 海后	hai hou	2390
 海投	hai tou	3000
 海淀妈妈	hai dian ma ma	3000
+消炎药	xiao yan yao	3000
 淀粉肠	dian fen chang	3000
 淄博烧烤	zi bo shao kao	3000
 淘宝闪购	tao bao shan gou	3000
@@ -807,6 +835,7 @@
 煎饼果子	jian bing guo zi	567
 煤气灯效应	mei qi deng xiao ying	3000
 熊市	xiong shi	3000
+燃气费	ran qi fei	3000
 燕云十六声	yan yun shi liu sheng	3000
 燕麦奶	yan mai nai	3000
 燕麦拿铁	yan mai na tie	3000
@@ -828,6 +857,7 @@
 狼牙土豆	lang ya tu dou	3000
 猪脚饭	zhu jiao fan	3000
 猫山王	mao shan wang	3000
+猫抓板	mao zhua ban	3000
 王一博	wang yi bo	800
 王亚平	wang ya ping	800
 王传福	wang chuan fu	800
@@ -871,6 +901,7 @@
 疯牛	feng niu	3000
 疯狂动物城	feng kuang dong wu cheng	3000
 疯狂星期四	feng kuang xing qi si	3000
+病历本	bing li ben	3000
 痛包	tong bao	3000
 痛楼	tong lou	1060
 痛车	tong che	3000
@@ -914,6 +945,7 @@
 离离原上谱	li li yuan shang pu	3000
 私域	si yu	3000
 私教	si jiao	3000
+私教课	si jiao ke	3000
 私生饭	si sheng fan	3000
 秃黄油	tu huang you	3000
 种植牙	zhong zhi ya	3000
@@ -925,6 +957,7 @@
 秒送	miao song	3000
 秘塔	mi ta	3000
 秘塔搜索	mi ta sou suo	3000
+租房合同	zu fang he tong	3000
 稳定币	wen ding bi	3000
 空仓	kong cang	3000
 空气刘海	kong qi liu hai	3000
@@ -1017,6 +1050,7 @@
 肉毒素	rou du su	3000
 肌酸	ji suan	3000
 肝度	gan du	856
+育儿嫂	yu er sao	3000
 育儿补贴	yu er bu tie	3000
 背调	bei diao	2517
 胖东来	pang dong lai	3000
@@ -1086,6 +1120,7 @@
 蜜桃臀	mi tao tun	3000
 螺蛳粉	luo si fen	3000
 蟹黄面	xie huang mian	3000
+血常规	xue chang gui	3000
 血氧	xue yang	3200
 血糯米	xue nuo mi	3000
 行程单	xing cheng dan	3000
@@ -1112,6 +1147,7 @@
 贝果	bei guo	3000
 贝贝南瓜	bei bei nan gua	3000
 财务自由	cai wu zi you	3000
+账单日	zhang dan ri	3000
 货基	huo ji	3000
 贾跃亭	jia yue ting	800
 赋能	fu neng	3000
@@ -1122,6 +1158,7 @@
 赛博菩萨	sai bo pu sa	3000
 赛季皮肤	sai ji pi fu	3000
 赣超	gan chao	3000
+走流程	zou liu cheng	3000
 赵丽颖	zhao li ying	800
 赵心童	zhao xin tong	800
 赵露思	zhao lu si	800
@@ -1131,6 +1168,7 @@
 跌停	die ting	3000
 跑刀	pao dao	3000
 路转粉	lu zhuan fen	3000
+踢脚线	ti jiao xian	3000
 蹲一个	dun yi ge	3000
 蹲蹲	dun dun	3000
 车机	che ji	3000
@@ -1145,7 +1183,9 @@
 边界感	bian jie gan	3000
 迈从	mai cong	3000
 运费险	yun fei xian	3000
+还款日	huan kuan ri	3000
 这河里吗	zhe he li ma	3000
+违停	wei ting	3000
 连板	lian ban	1606
 连滚带爬	lian gun dai pa	3000
 连花清瘟	lian hua qing wen	3000
@@ -1210,9 +1250,13 @@
 降本增效	jiang ben zeng xiao	3000
 降薪	jiang xin	6000
 降重	jiang chong	2361
+除甲醛	chu jia quan	3000
+除霜	chu shuang	3000
+陪诊	pei zhen	3000
 隆江猪脚饭	long jiang zhu jiao fan	3000
 隐形牙套	yin xing ya tao	3000
 隐藏款	yin cang kuan	3000
+隔断间	ge duan jian	3000
 隔离霜	ge li shuang	3000
 难蚌	nan beng	3000
 雄竞	xiong jing	605
@@ -1259,6 +1303,7 @@
 马面裙	ma mian qun	3000
 骨传导	gu chuan dao	3000
 高级感	gao ji gan	3000
+高速口	gao su kou	3000
 高铁票	gao tie piao	3000
 高铁站	gao tie zhan	3000
 高阶智驾	gao jie zhi jia	3000
