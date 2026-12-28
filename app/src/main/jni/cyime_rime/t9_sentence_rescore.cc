@@ -648,13 +648,18 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
     // Somebody the user has picked before whose full name the word model has as a word (刘磊, 赵明): by the text, the surname.
     std::map<string, int32_t> known_people;
     {
-      const cyime::PersonNames* const names = std::isfinite(cyime::PersonGain()) ? ngram->Names() : nullptr;
+      const bool people = std::isfinite(cyime::PersonGain());
       auto gather = [&](const deque<an<Sentence>>* list) {
         if (!list) return;
         for (const auto& sentence : *list) {
           if (!sentence) continue;
           for (const auto& word : sentence->components()) {
-            if (word.commit_count > 0) cyime::KnownCalled::Note(word.text);  // 许老师: somebody he knows (called_names.h)
+            const int32_t id = word_id(word.text);
+            if (word.commit_count > 0) {  // 许老师, 刘磊: somebody he knows (called_names.h)
+              const int32_t surname = ngram->KnownPerson(word.text, id);
+              cyime::KnownCalled::Note(word.text, surname != ::T9NgramModel::kUnseen);
+              if (people && surname != ::T9NgramModel::kUnseen && id != ::T9NgramModel::kUnseen) known_people[word.text] = surname;
+            }
             // Only what the user typed: a dictionary word the model lacks is weighed by a rough rule
             // (kDictionaryToModel), and shared it put rare words over sentences a new install has right
             // (我要和我姐去住宿 lost to 截污治污).
@@ -668,11 +673,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             if (chars < 2 || chars > 8) continue;
             const bool has_latin = std::any_of(word.text.begin(), word.text.end(),
                                                [](char ch) { return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'); });
-            if (!has_latin && word_id(word.text) != ::T9NgramModel::kUnseen) {
-              if (names && word.commit_count > 0)
-                if (const int32_t surname = names->PersonsSurname(word.text); surname >= 0) known_people[word.text] = surname;
-              continue;
-            }
+            if (!has_latin && id != ::T9NgramModel::kUnseen) continue;
             auto at = shared_wholes.emplace(word.text, word.weight).first;
             at->second = std::max(at->second, word.weight);
           }

@@ -373,7 +373,7 @@ struct SentenceScorer {
         const bool known = cyime::KnownCalled::Has(whole) || left_context.find(whole) != std::string::npos;
         called.push_back({i, at, std::log((known ? cyime::KnownShare() : name.share) / common) + cyime::CalledGain(), known});
       }
-      for (const auto& person : cyime::KnownCalled::PeopleIn(texts[i], left_context, *names)) {
+      for (const auto& person : cyime::KnownCalled::PeopleIn(texts[i], *names)) {
         std::string other = texts[i];
         other.replace(person.at, person.bytes, cyime::PersonAs());
         size_t at = std::find(as.begin(), as.end(), other) - as.begin();

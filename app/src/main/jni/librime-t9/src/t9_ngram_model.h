@@ -78,6 +78,11 @@ class T9NgramModel {
   // load of a pointer. Without the file, or before the call, there are none.
   void UseNames(const std::string& path) const;
   const cyime::PersonNames* Names() const { return names_.load(std::memory_order_acquire); }
+  // PersonNames::KnownPerson of a word the user has picked; `id` is its Id().
+  int32_t KnownPerson(const std::string& text, int32_t id) const {
+    const auto* names = Names();
+    return names ? names->KnownPerson(text, id == kUnseen ? cyime::PersonNames::Never() : LnMl(id)) : kUnseen;
+  }
   // Word pairs that are mostly a corpus misspelling (觉 的 for 觉得); a short list, scanned linearly.
   using Pairs = std::vector<std::pair<int32_t, int32_t>>;
   static bool HasPair(const Pairs& pairs, int32_t first, int32_t second) {
