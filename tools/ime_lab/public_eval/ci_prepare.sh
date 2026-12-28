@@ -40,6 +40,10 @@ python3 -I "$java/public_eval/build_erhua_set.py" "$work/eval/erhua-cases.tsv" "
 python3 "$java/public_eval/build_middle_set.py" --sample "$work/eval/cases.tsv" "$work/eval/spoken-cases.tsv" "$work/eval/middle-sentences.tsv"
 python3 "$java/public_eval/build_middle_set.py" "$work/eval/middle-sentences.tsv" "$work/eval/middle-cases.tsv" --all
 python3 "$java/public_eval/build_nova_set.py" "$work/nova" "$work/eval"; rm -rf "$work/nova"
+# 日常句子（Tatoeba，build_everyday_set.py）：别的几套调了一百多次，这一套谁都没用过，拿来看有没有调偏。
+pip install -q --break-system-packages opencc-python-reimplemented
+curl -fsSL --retry 5 -o "$work/sdist/cmn_sentences.tsv.bz2" https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences.tsv.bz2
+python3 "$java/public_eval/build_everyday_set.py" "$work/sdist/cmn_sentences.tsv.bz2" "$work/chinese/build/generated/chinese-assets/rime_ice" "$work/eval"
 python3 "$java/public_eval/build_numeral_set.py" "$work/eval"
 python3 "$java/public_eval/build_thing_set.py" "$work/eval"
 python3 "$java/public_eval/build_newword_set.py" "$work/eval"
