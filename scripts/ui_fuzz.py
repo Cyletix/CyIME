@@ -350,6 +350,19 @@ class Fuzz:
         while time.time() < until:
             self.actions = []
             self.configure()
+            if self.o.settings:  # 设置页和别的页面：系统自带的 monkey，只许待在本应用里
+                self.schema = "设置页"
+                seed = self.rng.randint(1, 10 ** 6)
+                self.actions = [f"monkey -p {PACKAGE} -s {seed} --throttle 25 --pct-syskeys 0 --pct-appswitch 3 --pct-anyevent 0 --pct-rotation 2 "
+                                "--ignore-crashes --ignore-timeouts --ignore-security-exceptions 4000"]
+                self.steps += 4000
+                self.d.sh(self.actions[0] + " >/dev/null 2>&1", timeout=400)
+                if self.episodes % 5 == 1:
+                    self.picture(f"settings-{self.episodes}")
+                self.check()
+                self.log("第", self.episodes, "局 设置页 种子", seed)
+                self.episodes += 1
+                continue
             shown = self.open_field()
             if not shown:
                 self.no_keyboard += 1
@@ -390,6 +403,7 @@ def main():
     parser.add_argument("--batches", type=int, default=12)
     parser.add_argument("--pictures", type=int, default=10)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--settings", action="store_true", help="点设置页，不点键盘")
     parser.add_argument("--models")
     parser.add_argument("--mapping")
     parser.add_argument("--retrace")
