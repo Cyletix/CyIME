@@ -196,8 +196,11 @@ bool T9InitialsOnly(const string& input);
 
 // Whether `other` still has every learned word of `led` that the word model does not know (a name: 徐梓菡). The small
 // language model finds such a name unlikely wherever it stands and put a common one in its place: a sentence that
-// drops one does not go before. Nor one that drops a long name of the dictionary's that is typed in full (苏州虎丘区; ListedName).
-bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9NgramModel* ngram);
+// drops one does not go before. Nor one that drops an address the dictionary lists (苏州虎丘区; ListedName), when `led` reads the
+// keys as they were typed (`as_typed`). The model put 我在舟山市生死线 for 我在舟山市嵊泗县 (2026-12-28).
+bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9NgramModel* ngram, bool as_typed = true);
+// The count app/build-logic writes for every address; hardly any other long word of the dictionary has so few.
+constexpr double kT9ListedCount = 10;
 
 void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool ngram_sentence_start,
                         size_t keys_per_syllable, double rime_weight, double tail_correction_margin,

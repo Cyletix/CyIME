@@ -1,7 +1,7 @@
 """Build address-cases.tsv: addresses as people type them in one go (苏州市虎丘区, 江苏省苏州市虎丘区, 苏州虎丘, 我家住在苏州虎丘区那边).
 
 The other sets have next to none, and the sentence models are trained on chat: 「舟山市嵊泗县」 came out as 「周前是生死战」 on nine keys
-(2026-12-28). Source: china-division 2.7.0 (npm, MIT). The shapes come from the table the dictionary's own address entries are made of,
+(2026-12-28). Source: china-division 2.7.0 (npm, WTFPL). The shapes come from the table the dictionary's own address entries are made of,
 so the set shows that they are reached, not that addresses outside it are; 街道 and the shapes with text before the cursor are not in it.
 
     python3 -I build_address_set.py china-division/dist DICT_DIR OUT_DIR [HOW_MANY]

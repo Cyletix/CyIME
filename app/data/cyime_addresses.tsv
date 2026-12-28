@@ -1,4 +1,4 @@
-# 地址连着打的写法（苏州市虎丘区、江苏省苏州市虎丘区、苏州虎丘区、苏州虎丘），tools/dictionaries/addresses.py 生成，数据来自 china-division（MIT）。
+# 地址连着打的写法（苏州市虎丘区、江苏省苏州市虎丘区、苏州虎丘区、苏州虎丘），tools/dictionaries/addresses.py 生成，数据来自 china-division（WTFPL）。
 # 写法、拼音。权重都是 10，在 tasks-chinese.gradle.kts 里写，只打声母时排在常说的词后面。
 北京市东城区	bei jing shi dong cheng qu
 北京东城区	bei jing dong cheng qu
@@ -251,7 +251,6 @@
 秦皇岛市青龙满族自治县	qin huang dao shi qing long man zu zi zhi xian
 河北省秦皇岛市青龙满族自治县	he bei sheng qin huang dao shi qing long man zu zi zhi xian
 秦皇岛青龙满族自治县	qin huang dao qing long man zu zi zhi xian
-秦皇岛青龙满族自治	qin huang dao qing long man zu zi zhi
 秦皇岛市昌黎县	qin huang dao shi chang li xian
 河北省秦皇岛市昌黎县	he bei sheng qin huang dao shi chang li xian
 秦皇岛昌黎县	qin huang dao chang li xian
@@ -572,15 +571,12 @@
 承德市丰宁满族自治县	cheng de shi feng ning man zu zi zhi xian
 河北省承德市丰宁满族自治县	he bei sheng cheng de shi feng ning man zu zi zhi xian
 承德丰宁满族自治县	cheng de feng ning man zu zi zhi xian
-承德丰宁满族自治	cheng de feng ning man zu zi zhi
 承德市宽城满族自治县	cheng de shi kuan cheng man zu zi zhi xian
 河北省承德市宽城满族自治县	he bei sheng cheng de shi kuan cheng man zu zi zhi xian
 承德宽城满族自治县	cheng de kuan cheng man zu zi zhi xian
-承德宽城满族自治	cheng de kuan cheng man zu zi zhi
 承德市围场满族蒙古族自治县	cheng de shi wei chang man zu meng gu zu zi zhi xian
 河北省承德市围场满族蒙古族自治县	he bei sheng cheng de shi wei chang man zu meng gu zu zi zhi xian
 承德围场满族蒙古族自治县	cheng de wei chang man zu meng gu zu zi zhi xian
-承德围场满族蒙古族自治	cheng de wei chang man zu meng gu zu zi zhi
 承德市平泉市	cheng de shi ping quan shi
 河北省承德市平泉市	he bei sheng cheng de shi ping quan shi
 承德平泉市	cheng de ping quan shi
@@ -629,7 +625,6 @@
 沧州市孟村回族自治县	cang zhou shi meng cun hui zu zi zhi xian
 河北省沧州市孟村回族自治县	he bei sheng cang zhou shi meng cun hui zu zi zhi xian
 沧州孟村回族自治县	cang zhou meng cun hui zu zi zhi xian
-沧州孟村回族自治	cang zhou meng cun hui zu zi zhi
 沧州市泊头市	cang zhou shi bo tou shi
 河北省沧州市泊头市	he bei sheng cang zhou shi bo tou shi
 沧州泊头市	cang zhou bo tou shi
@@ -677,7 +672,6 @@
 廊坊市大厂回族自治县	lang fang shi da chang hui zu zi zhi xian
 河北省廊坊市大厂回族自治县	he bei sheng lang fang shi da chang hui zu zi zhi xian
 廊坊大厂回族自治县	lang fang da chang hui zu zi zhi xian
-廊坊大厂回族自治	lang fang da chang hui zu zi zhi
 廊坊市霸州市	lang fang shi ba zhou shi
 河北省廊坊市霸州市	he bei sheng lang fang shi ba zhou shi
 廊坊霸州市	lang fang ba zhou shi
@@ -1191,7 +1185,6 @@
 呼和浩特市土默特左旗	hu he hao te shi tu mo te zuo qi
 内蒙古自治区呼和浩特市土默特左旗	nei meng gu zi zhi qu hu he hao te shi tu mo te zuo qi
 呼和浩特土默特左旗	hu he hao te tu mo te zuo qi
-呼和浩特土默特左	hu he hao te tu mo te zuo
 呼和浩特市托克托县	hu he hao te shi tuo ke tuo xian
 内蒙古自治区呼和浩特市托克托县	nei meng gu zi zhi qu hu he hao te shi tuo ke tuo xian
 呼和浩特托克托县	hu he hao te tuo ke tuo xian
@@ -1231,7 +1224,6 @@
 包头市土默特右旗	bao tou shi tu mo te you qi
 内蒙古自治区包头市土默特右旗	nei meng gu zi zhi qu bao tou shi tu mo te you qi
 包头土默特右旗	bao tou tu mo te you qi
-包头土默特右	bao tou tu mo te you
 包头市固阳县	bao tou shi gu yang xian
 内蒙古自治区包头市固阳县	nei meng gu zi zhi qu bao tou shi gu yang xian
 包头固阳县	bao tou gu yang xian
@@ -1239,7 +1231,6 @@
 包头市达尔罕茂明安联合旗	bao tou shi da er han mao ming an lian he qi
 内蒙古自治区包头市达尔罕茂明安联合旗	nei meng gu zi zhi qu bao tou shi da er han mao ming an lian he qi
 包头达尔罕茂明安联合旗	bao tou da er han mao ming an lian he qi
-包头达尔罕茂明安联合	bao tou da er han mao ming an lian he
 乌海市海勃湾区	wu hai shi hai bo wan qu
 内蒙古自治区乌海市海勃湾区	nei meng gu zi zhi qu wu hai shi hai bo wan qu
 乌海海勃湾区	wu hai hai bo wan qu
@@ -1271,11 +1262,9 @@
 赤峰市巴林左旗	chi feng shi ba lin zuo qi
 内蒙古自治区赤峰市巴林左旗	nei meng gu zi zhi qu chi feng shi ba lin zuo qi
 赤峰巴林左旗	chi feng ba lin zuo qi
-赤峰巴林左	chi feng ba lin zuo
 赤峰市巴林右旗	chi feng shi ba lin you qi
 内蒙古自治区赤峰市巴林右旗	nei meng gu zi zhi qu chi feng shi ba lin you qi
 赤峰巴林右旗	chi feng ba lin you qi
-赤峰巴林右	chi feng ba lin you
 赤峰市林西县	chi feng shi lin xi xian
 内蒙古自治区赤峰市林西县	nei meng gu zi zhi qu chi feng shi lin xi xian
 赤峰林西县	chi feng lin xi xian
@@ -1307,11 +1296,9 @@
 通辽市科尔沁左翼中旗	tong liao shi ke er qin zuo yi zhong qi
 内蒙古自治区通辽市科尔沁左翼中旗	nei meng gu zi zhi qu tong liao shi ke er qin zuo yi zhong qi
 通辽科尔沁左翼中旗	tong liao ke er qin zuo yi zhong qi
-通辽科尔沁左翼中	tong liao ke er qin zuo yi zhong
 通辽市科尔沁左翼后旗	tong liao shi ke er qin zuo yi hou qi
 内蒙古自治区通辽市科尔沁左翼后旗	nei meng gu zi zhi qu tong liao shi ke er qin zuo yi hou qi
 通辽科尔沁左翼后旗	tong liao ke er qin zuo yi hou qi
-通辽科尔沁左翼后	tong liao ke er qin zuo yi hou
 通辽市开鲁县	tong liao shi kai lu xian
 内蒙古自治区通辽市开鲁县	nei meng gu zi zhi qu tong liao shi kai lu xian
 通辽开鲁县	tong liao kai lu xian
@@ -1351,7 +1338,6 @@
 鄂尔多斯市鄂托克前旗	e er duo si shi e tuo ke qian qi
 内蒙古自治区鄂尔多斯市鄂托克前旗	nei meng gu zi zhi qu e er duo si shi e tuo ke qian qi
 鄂尔多斯鄂托克前旗	e er duo si e tuo ke qian qi
-鄂尔多斯鄂托克前	e er duo si e tuo ke qian
 鄂尔多斯市鄂托克旗	e er duo si shi e tuo ke qi
 内蒙古自治区鄂尔多斯市鄂托克旗	nei meng gu zi zhi qu e er duo si shi e tuo ke qi
 鄂尔多斯鄂托克旗	e er duo si e tuo ke qi
@@ -1383,15 +1369,12 @@
 呼伦贝尔市莫力达瓦达斡尔族自治旗	hu lun bei er shi mo li da wa da wo er zu zi zhi qi
 内蒙古自治区呼伦贝尔市莫力达瓦达斡尔族自治旗	nei meng gu zi zhi qu hu lun bei er shi mo li da wa da wo er zu zi zhi qi
 呼伦贝尔莫力达瓦达斡尔族自治旗	hu lun bei er mo li da wa da wo er zu zi zhi qi
-呼伦贝尔莫力达瓦达斡尔族自治	hu lun bei er mo li da wa da wo er zu zi zhi
 呼伦贝尔市鄂伦春自治旗	hu lun bei er shi e lun chun zi zhi qi
 内蒙古自治区呼伦贝尔市鄂伦春自治旗	nei meng gu zi zhi qu hu lun bei er shi e lun chun zi zhi qi
 呼伦贝尔鄂伦春自治旗	hu lun bei er e lun chun zi zhi qi
-呼伦贝尔鄂伦春自治	hu lun bei er e lun chun zi zhi
 呼伦贝尔市鄂温克族自治旗	hu lun bei er shi e wen ke zu zi zhi qi
 内蒙古自治区呼伦贝尔市鄂温克族自治旗	nei meng gu zi zhi qu hu lun bei er shi e wen ke zu zi zhi qi
 呼伦贝尔鄂温克族自治旗	hu lun bei er e wen ke zu zi zhi qi
-呼伦贝尔鄂温克族自治	hu lun bei er e wen ke zu zi zhi
 呼伦贝尔市陈巴尔虎旗	hu lun bei er shi chen ba er hu qi
 内蒙古自治区呼伦贝尔市陈巴尔虎旗	nei meng gu zi zhi qu hu lun bei er shi chen ba er hu qi
 呼伦贝尔陈巴尔虎旗	hu lun bei er chen ba er hu qi
@@ -1399,11 +1382,9 @@
 呼伦贝尔市新巴尔虎左旗	hu lun bei er shi xin ba er hu zuo qi
 内蒙古自治区呼伦贝尔市新巴尔虎左旗	nei meng gu zi zhi qu hu lun bei er shi xin ba er hu zuo qi
 呼伦贝尔新巴尔虎左旗	hu lun bei er xin ba er hu zuo qi
-呼伦贝尔新巴尔虎左	hu lun bei er xin ba er hu zuo
 呼伦贝尔市新巴尔虎右旗	hu lun bei er shi xin ba er hu you qi
 内蒙古自治区呼伦贝尔市新巴尔虎右旗	nei meng gu zi zhi qu hu lun bei er shi xin ba er hu you qi
 呼伦贝尔新巴尔虎右旗	hu lun bei er xin ba er hu you qi
-呼伦贝尔新巴尔虎右	hu lun bei er xin ba er hu you
 呼伦贝尔市满洲里市	hu lun bei er shi man zhou li shi
 内蒙古自治区呼伦贝尔市满洲里市	nei meng gu zi zhi qu hu lun bei er shi man zhou li shi
 呼伦贝尔满洲里市	hu lun bei er man zhou li shi
@@ -1439,19 +1420,15 @@
 巴彦淖尔市乌拉特前旗	ba yan nao er shi wu la te qian qi
 内蒙古自治区巴彦淖尔市乌拉特前旗	nei meng gu zi zhi qu ba yan nao er shi wu la te qian qi
 巴彦淖尔乌拉特前旗	ba yan nao er wu la te qian qi
-巴彦淖尔乌拉特前	ba yan nao er wu la te qian
 巴彦淖尔市乌拉特中旗	ba yan nao er shi wu la te zhong qi
 内蒙古自治区巴彦淖尔市乌拉特中旗	nei meng gu zi zhi qu ba yan nao er shi wu la te zhong qi
 巴彦淖尔乌拉特中旗	ba yan nao er wu la te zhong qi
-巴彦淖尔乌拉特中	ba yan nao er wu la te zhong
 巴彦淖尔市乌拉特后旗	ba yan nao er shi wu la te hou qi
 内蒙古自治区巴彦淖尔市乌拉特后旗	nei meng gu zi zhi qu ba yan nao er shi wu la te hou qi
 巴彦淖尔乌拉特后旗	ba yan nao er wu la te hou qi
-巴彦淖尔乌拉特后	ba yan nao er wu la te hou
 巴彦淖尔市杭锦后旗	ba yan nao er shi hang jin hou qi
 内蒙古自治区巴彦淖尔市杭锦后旗	nei meng gu zi zhi qu ba yan nao er shi hang jin hou qi
 巴彦淖尔杭锦后旗	ba yan nao er hang jin hou qi
-巴彦淖尔杭锦后	ba yan nao er hang jin hou
 乌兰察布市集宁区	wu lan cha bu shi ji ning qu
 内蒙古自治区乌兰察布市集宁区	nei meng gu zi zhi qu wu lan cha bu shi ji ning qu
 乌兰察布集宁区	wu lan cha bu ji ning qu
@@ -1479,15 +1456,12 @@
 乌兰察布市察哈尔右翼前旗	wu lan cha bu shi cha ha er you yi qian qi
 内蒙古自治区乌兰察布市察哈尔右翼前旗	nei meng gu zi zhi qu wu lan cha bu shi cha ha er you yi qian qi
 乌兰察布察哈尔右翼前旗	wu lan cha bu cha ha er you yi qian qi
-乌兰察布察哈尔右翼前	wu lan cha bu cha ha er you yi qian
 乌兰察布市察哈尔右翼中旗	wu lan cha bu shi cha ha er you yi zhong qi
 内蒙古自治区乌兰察布市察哈尔右翼中旗	nei meng gu zi zhi qu wu lan cha bu shi cha ha er you yi zhong qi
 乌兰察布察哈尔右翼中旗	wu lan cha bu cha ha er you yi zhong qi
-乌兰察布察哈尔右翼中	wu lan cha bu cha ha er you yi zhong
 乌兰察布市察哈尔右翼后旗	wu lan cha bu shi cha ha er you yi hou qi
 内蒙古自治区乌兰察布市察哈尔右翼后旗	nei meng gu zi zhi qu wu lan cha bu shi cha ha er you yi hou qi
 乌兰察布察哈尔右翼后旗	wu lan cha bu cha ha er you yi hou qi
-乌兰察布察哈尔右翼后	wu lan cha bu cha ha er you yi hou
 乌兰察布市四子王旗	wu lan cha bu shi si zi wang qi
 内蒙古自治区乌兰察布市四子王旗	nei meng gu zi zhi qu wu lan cha bu shi si zi wang qi
 乌兰察布四子王旗	wu lan cha bu si zi wang qi
@@ -1504,10 +1478,8 @@
 兴安盟阿尔山	xing an meng a er shan
 兴安盟科尔沁右翼前旗	xing an meng ke er qin you yi qian qi
 内蒙古自治区兴安盟科尔沁右翼前旗	nei meng gu zi zhi qu xing an meng ke er qin you yi qian qi
-兴安盟科尔沁右翼前	xing an meng ke er qin you yi qian
 兴安盟科尔沁右翼中旗	xing an meng ke er qin you yi zhong qi
 内蒙古自治区兴安盟科尔沁右翼中旗	nei meng gu zi zhi qu xing an meng ke er qin you yi zhong qi
-兴安盟科尔沁右翼中	xing an meng ke er qin you yi zhong
 兴安盟扎赉特旗	xing an meng zha lai te qi
 内蒙古自治区兴安盟扎赉特旗	nei meng gu zi zhi qu xing an meng zha lai te qi
 兴安盟扎赉特	xing an meng zha lai te
@@ -1525,10 +1497,8 @@
 锡林郭勒盟阿巴嘎	xi lin guo le meng a ba ga
 锡林郭勒盟苏尼特左旗	xi lin guo le meng su ni te zuo qi
 内蒙古自治区锡林郭勒盟苏尼特左旗	nei meng gu zi zhi qu xi lin guo le meng su ni te zuo qi
-锡林郭勒盟苏尼特左	xi lin guo le meng su ni te zuo
 锡林郭勒盟苏尼特右旗	xi lin guo le meng su ni te you qi
 内蒙古自治区锡林郭勒盟苏尼特右旗	nei meng gu zi zhi qu xi lin guo le meng su ni te you qi
-锡林郭勒盟苏尼特右	xi lin guo le meng su ni te you
 锡林郭勒盟东乌珠穆沁旗	xi lin guo le meng dong wu zhu mu qin qi
 内蒙古自治区锡林郭勒盟东乌珠穆沁旗	nei meng gu zi zhi qu xi lin guo le meng dong wu zhu mu qin qi
 锡林郭勒盟东乌珠穆沁	xi lin guo le meng dong wu zhu mu qin
@@ -1552,10 +1522,8 @@
 锡林郭勒盟多伦	xi lin guo le meng duo lun
 阿拉善盟阿拉善左旗	a la shan meng a la shan zuo qi
 内蒙古自治区阿拉善盟阿拉善左旗	nei meng gu zi zhi qu a la shan meng a la shan zuo qi
-阿拉善盟阿拉善左	a la shan meng a la shan zuo
 阿拉善盟阿拉善右旗	a la shan meng a la shan you qi
 内蒙古自治区阿拉善盟阿拉善右旗	nei meng gu zi zhi qu a la shan meng a la shan you qi
-阿拉善盟阿拉善右	a la shan meng a la shan you
 阿拉善盟额济纳旗	a la shan meng e ji na qi
 内蒙古自治区阿拉善盟额济纳旗	nei meng gu zi zhi qu a la shan meng e ji na qi
 阿拉善盟额济纳	a la shan meng e ji na
@@ -1670,7 +1638,6 @@
 鞍山市岫岩满族自治县	an shan shi xiu yan man zu zi zhi xian
 辽宁省鞍山市岫岩满族自治县	liao ning sheng an shan shi xiu yan man zu zi zhi xian
 鞍山岫岩满族自治县	an shan xiu yan man zu zi zhi xian
-鞍山岫岩满族自治	an shan xiu yan man zu zi zhi
 鞍山市海城市	an shan shi hai cheng shi
 辽宁省鞍山市海城市	liao ning sheng an shan shi hai cheng shi
 鞍山海城市	an shan hai cheng shi
@@ -1697,11 +1664,9 @@
 抚顺市新宾满族自治县	fu shun shi xin bin man zu zi zhi xian
 辽宁省抚顺市新宾满族自治县	liao ning sheng fu shun shi xin bin man zu zi zhi xian
 抚顺新宾满族自治县	fu shun xin bin man zu zi zhi xian
-抚顺新宾满族自治	fu shun xin bin man zu zi zhi
 抚顺市清原满族自治县	fu shun shi qing yuan man zu zi zhi xian
 辽宁省抚顺市清原满族自治县	liao ning sheng fu shun shi qing yuan man zu zi zhi xian
 抚顺清原满族自治县	fu shun qing yuan man zu zi zhi xian
-抚顺清原满族自治	fu shun qing yuan man zu zi zhi
 本溪市平山区	ben xi shi ping shan qu
 辽宁省本溪市平山区	liao ning sheng ben xi shi ping shan qu
 本溪平山区	ben xi ping shan qu
@@ -1721,11 +1686,9 @@
 本溪市本溪满族自治县	ben xi shi ben xi man zu zi zhi xian
 辽宁省本溪市本溪满族自治县	liao ning sheng ben xi shi ben xi man zu zi zhi xian
 本溪本溪满族自治县	ben xi ben xi man zu zi zhi xian
-本溪本溪满族自治	ben xi ben xi man zu zi zhi
 本溪市桓仁满族自治县	ben xi shi huan ren man zu zi zhi xian
 辽宁省本溪市桓仁满族自治县	liao ning sheng ben xi shi huan ren man zu zi zhi xian
 本溪桓仁满族自治县	ben xi huan ren man zu zi zhi xian
-本溪桓仁满族自治	ben xi huan ren man zu zi zhi
 丹东市元宝区	dan dong shi yuan bao qu
 辽宁省丹东市元宝区	liao ning sheng dan dong shi yuan bao qu
 丹东元宝区	dan dong yuan bao qu
@@ -1741,7 +1704,6 @@
 丹东市宽甸满族自治县	dan dong shi kuan dian man zu zi zhi xian
 辽宁省丹东市宽甸满族自治县	liao ning sheng dan dong shi kuan dian man zu zi zhi xian
 丹东宽甸满族自治县	dan dong kuan dian man zu zi zhi xian
-丹东宽甸满族自治	dan dong kuan dian man zu zi zhi
 丹东市东港市	dan dong shi dong gang shi
 辽宁省丹东市东港市	liao ning sheng dan dong shi dong gang shi
 丹东东港市	dan dong dong gang shi
@@ -1824,7 +1786,6 @@
 阜新市阜新蒙古族自治县	fu xin shi fu xin meng gu zu zi zhi xian
 辽宁省阜新市阜新蒙古族自治县	liao ning sheng fu xin shi fu xin meng gu zu zi zhi xian
 阜新阜新蒙古族自治县	fu xin fu xin meng gu zu zi zhi xian
-阜新阜新蒙古族自治	fu xin fu xin meng gu zu zi zhi
 阜新市彰武县	fu xin shi zhang wu xian
 辽宁省阜新市彰武县	liao ning sheng fu xin shi zhang wu xian
 阜新彰武县	fu xin zhang wu xian
@@ -1917,7 +1878,6 @@
 朝阳市喀喇沁左翼蒙古族自治县	chao yang shi ka la qin zuo yi meng gu zu zi zhi xian
 辽宁省朝阳市喀喇沁左翼蒙古族自治县	liao ning sheng chao yang shi ka la qin zuo yi meng gu zu zi zhi xian
 朝阳喀喇沁左翼蒙古族自治县	chao yang ka la qin zuo yi meng gu zu zi zhi xian
-朝阳喀喇沁左翼蒙古族自治	chao yang ka la qin zuo yi meng gu zu zi zhi
 朝阳市北票市	chao yang shi bei piao shi
 辽宁省朝阳市北票市	liao ning sheng chao yang shi bei piao shi
 朝阳北票市	chao yang bei piao shi
@@ -2045,7 +2005,6 @@
 四平市伊通满族自治县	si ping shi yi tong man zu zi zhi xian
 吉林省四平市伊通满族自治县	ji lin sheng si ping shi yi tong man zu zi zhi xian
 四平伊通满族自治县	si ping yi tong man zu zi zhi xian
-四平伊通满族自治	si ping yi tong man zu zi zhi
 四平市双辽市	si ping shi shuang liao shi
 吉林省四平市双辽市	ji lin sheng si ping shi shuang liao shi
 四平双辽市	si ping shuang liao shi
@@ -2111,7 +2070,6 @@
 白山市长白朝鲜族自治县	bai shan shi chang bai chao xian zu zi zhi xian
 吉林省白山市长白朝鲜族自治县	ji lin sheng bai shan shi chang bai chao xian zu zi zhi xian
 白山长白朝鲜族自治县	bai shan chang bai chao xian zu zi zhi xian
-白山长白朝鲜族自治	bai shan chang bai chao xian zu zi zhi
 白山市临江市	bai shan shi lin jiang shi
 吉林省白山市临江市	ji lin sheng bai shan shi lin jiang shi
 白山临江市	bai shan lin jiang shi
@@ -2122,7 +2080,6 @@
 松原市前郭尔罗斯蒙古族自治县	song yuan shi qian guo er luo si meng gu zu zi zhi xian
 吉林省松原市前郭尔罗斯蒙古族自治县	ji lin sheng song yuan shi qian guo er luo si meng gu zu zi zhi xian
 松原前郭尔罗斯蒙古族自治县	song yuan qian guo er luo si meng gu zu zi zhi xian
-松原前郭尔罗斯蒙古族自治	song yuan qian guo er luo si meng gu zu zi zhi
 松原市长岭县	song yuan shi chang ling xian
 吉林省松原市长岭县	ji lin sheng song yuan shi chang ling xian
 松原长岭县	song yuan chang ling xian
@@ -2277,7 +2234,6 @@
 齐齐哈尔市梅里斯达斡尔族区	qi qi ha er shi mei li si da wo er zu qu
 黑龙江省齐齐哈尔市梅里斯达斡尔族区	hei long jiang sheng qi qi ha er shi mei li si da wo er zu qu
 齐齐哈尔梅里斯达斡尔族区	qi qi ha er mei li si da wo er zu qu
-齐齐哈尔梅里斯达斡尔族	qi qi ha er mei li si da wo er zu
 齐齐哈尔市龙江县	qi qi ha er shi long jiang xian
 黑龙江省齐齐哈尔市龙江县	hei long jiang sheng qi qi ha er shi long jiang xian
 齐齐哈尔龙江县	qi qi ha er long jiang xian
@@ -2448,7 +2404,6 @@
 大庆市杜尔伯特蒙古族自治县	da qing shi du er bo te meng gu zu zi zhi xian
 黑龙江省大庆市杜尔伯特蒙古族自治县	hei long jiang sheng da qing shi du er bo te meng gu zu zi zhi xian
 大庆杜尔伯特蒙古族自治县	da qing du er bo te meng gu zu zi zhi xian
-大庆杜尔伯特蒙古族自治	da qing du er bo te meng gu zu zi zhi
 伊春市伊美区	yi chun shi yi mei qu
 黑龙江省伊春市伊美区	hei long jiang sheng yi chun shi yi mei qu
 伊春伊美区	yi chun yi mei qu
@@ -3443,7 +3398,6 @@
 丽水市景宁畲族自治县	li shui shi jing ning she zu zi zhi xian
 浙江省丽水市景宁畲族自治县	zhe jiang sheng li shui shi jing ning she zu zi zhi xian
 丽水景宁畲族自治县	li shui jing ning she zu zi zhi xian
-丽水景宁畲族自治	li shui jing ning she zu zi zhi
 丽水市龙泉市	li shui shi long quan shi
 浙江省丽水市龙泉市	zhe jiang sheng li shui shi long quan shi
 丽水龙泉市	li shui long quan shi
@@ -5128,7 +5082,6 @@
 郑州市管城回族区	zheng zhou shi guan cheng hui zu qu
 河南省郑州市管城回族区	he nan sheng zheng zhou shi guan cheng hui zu qu
 郑州管城回族区	zheng zhou guan cheng hui zu qu
-郑州管城回族	zheng zhou guan cheng hui zu
 郑州市金水区	zheng zhou shi jin shui qu
 河南省郑州市金水区	he nan sheng zheng zhou shi jin shui qu
 郑州金水区	zheng zhou jin shui qu
@@ -5172,7 +5125,6 @@
 开封市顺河回族区	kai feng shi shun he hui zu qu
 河南省开封市顺河回族区	he nan sheng kai feng shi shun he hui zu qu
 开封顺河回族区	kai feng shun he hui zu qu
-开封顺河回族	kai feng shun he hui zu
 开封市鼓楼区	kai feng shi gu lou qu
 河南省开封市鼓楼区	he nan sheng kai feng shi gu lou qu
 开封鼓楼区	kai feng gu lou qu
@@ -5211,7 +5163,6 @@
 洛阳市瀍河回族区	luo yang shi chan he hui zu qu
 河南省洛阳市瀍河回族区	he nan sheng luo yang shi chan he hui zu qu
 洛阳瀍河回族区	luo yang chan he hui zu qu
-洛阳瀍河回族	luo yang chan he hui zu
 洛阳市涧西区	luo yang shi jian xi qu
 河南省洛阳市涧西区	he nan sheng luo yang shi jian xi qu
 洛阳涧西区	luo yang jian xi qu
@@ -5863,11 +5814,9 @@
 宜昌市长阳土家族自治县	yi chang shi chang yang tu jia zu zi zhi xian
 湖北省宜昌市长阳土家族自治县	hu bei sheng yi chang shi chang yang tu jia zu zi zhi xian
 宜昌长阳土家族自治县	yi chang chang yang tu jia zu zi zhi xian
-宜昌长阳土家族自治	yi chang chang yang tu jia zu zi zhi
 宜昌市五峰土家族自治县	yi chang shi wu feng tu jia zu zi zhi xian
 湖北省宜昌市五峰土家族自治县	hu bei sheng yi chang shi wu feng tu jia zu zi zhi xian
 宜昌五峰土家族自治县	yi chang wu feng tu jia zu zi zhi xian
-宜昌五峰土家族自治	yi chang wu feng tu jia zu zi zhi
 宜昌市宜都市	yi chang shi yi du shi
 湖北省宜昌市宜都市	hu bei sheng yi chang shi yi du shi
 宜昌宜都市	yi chang yi du shi
@@ -6280,7 +6229,6 @@
 邵阳市城步苗族自治县	shao yang shi cheng bu miao zu zi zhi xian
 湖南省邵阳市城步苗族自治县	hu nan sheng shao yang shi cheng bu miao zu zi zhi xian
 邵阳城步苗族自治县	shao yang cheng bu miao zu zi zhi xian
-邵阳城步苗族自治	shao yang cheng bu miao zu zi zhi
 邵阳市武冈市	shao yang shi wu gang shi
 湖南省邵阳市武冈市	hu nan sheng shao yang shi wu gang shi
 邵阳武冈市	shao yang wu gang shi
@@ -6479,7 +6427,6 @@
 永州市江华瑶族自治县	yong zhou shi jiang hua yao zu zi zhi xian
 湖南省永州市江华瑶族自治县	hu nan sheng yong zhou shi jiang hua yao zu zi zhi xian
 永州江华瑶族自治县	yong zhou jiang hua yao zu zi zhi xian
-永州江华瑶族自治	yong zhou jiang hua yao zu zi zhi
 永州市祁阳市	yong zhou shi qi yang shi
 湖南省永州市祁阳市	hu nan sheng yong zhou shi qi yang shi
 永州祁阳市	yong zhou qi yang shi
@@ -6511,23 +6458,18 @@
 怀化市麻阳苗族自治县	huai hua shi ma yang miao zu zi zhi xian
 湖南省怀化市麻阳苗族自治县	hu nan sheng huai hua shi ma yang miao zu zi zhi xian
 怀化麻阳苗族自治县	huai hua ma yang miao zu zi zhi xian
-怀化麻阳苗族自治	huai hua ma yang miao zu zi zhi
 怀化市新晃侗族自治县	huai hua shi xin huang dong zu zi zhi xian
 湖南省怀化市新晃侗族自治县	hu nan sheng huai hua shi xin huang dong zu zi zhi xian
 怀化新晃侗族自治县	huai hua xin huang dong zu zi zhi xian
-怀化新晃侗族自治	huai hua xin huang dong zu zi zhi
 怀化市芷江侗族自治县	huai hua shi zhi jiang dong zu zi zhi xian
 湖南省怀化市芷江侗族自治县	hu nan sheng huai hua shi zhi jiang dong zu zi zhi xian
 怀化芷江侗族自治县	huai hua zhi jiang dong zu zi zhi xian
-怀化芷江侗族自治	huai hua zhi jiang dong zu zi zhi
 怀化市靖州苗族侗族自治县	huai hua shi jing zhou miao zu dong zu zi zhi xian
 湖南省怀化市靖州苗族侗族自治县	hu nan sheng huai hua shi jing zhou miao zu dong zu zi zhi xian
 怀化靖州苗族侗族自治县	huai hua jing zhou miao zu dong zu zi zhi xian
-怀化靖州苗族侗族自治	huai hua jing zhou miao zu dong zu zi zhi
 怀化市通道侗族自治县	huai hua shi tong dao dong zu zi zhi xian
 湖南省怀化市通道侗族自治县	hu nan sheng huai hua shi tong dao dong zu zi zhi xian
 怀化通道侗族自治县	huai hua tong dao dong zu zi zhi xian
-怀化通道侗族自治	huai hua tong dao dong zu zi zhi
 怀化市洪江市	huai hua shi hong jiang shi
 湖南省怀化市洪江市	hu nan sheng huai hua shi hong jiang shi
 怀化洪江市	huai hua hong jiang shi
@@ -6647,7 +6589,6 @@
 韶关市乳源瑶族自治县	shao guan shi ru yuan yao zu zi zhi xian
 广东省韶关市乳源瑶族自治县	guang dong sheng shao guan shi ru yuan yao zu zi zhi xian
 韶关乳源瑶族自治县	shao guan ru yuan yao zu zi zhi xian
-韶关乳源瑶族自治	shao guan ru yuan yao zu zi zhi
 韶关市新丰县	shao guan shi xin feng xian
 广东省韶关市新丰县	guang dong sheng shao guan shi xin feng xian
 韶关新丰县	shao guan xin feng xian
@@ -6994,11 +6935,9 @@
 清远市连山壮族瑶族自治县	qing yuan shi lian shan zhuang zu yao zu zi zhi xian
 广东省清远市连山壮族瑶族自治县	guang dong sheng qing yuan shi lian shan zhuang zu yao zu zi zhi xian
 清远连山壮族瑶族自治县	qing yuan lian shan zhuang zu yao zu zi zhi xian
-清远连山壮族瑶族自治	qing yuan lian shan zhuang zu yao zu zi zhi
 清远市连南瑶族自治县	qing yuan shi lian nan yao zu zi zhi xian
 广东省清远市连南瑶族自治县	guang dong sheng qing yuan shi lian nan yao zu zi zhi xian
 清远连南瑶族自治县	qing yuan lian nan yao zu zi zhi xian
-清远连南瑶族自治	qing yuan lian nan yao zu zi zhi
 清远市英德市	qing yuan shi ying de shi
 广东省清远市英德市	guang dong sheng qing yuan shi ying de shi
 清远英德市	qing yuan ying de shi
@@ -7175,9 +7114,13 @@
 中山板芙镇	zhong shan ban fu zhen
 中山板芙	zhong shan ban fu
 中山市大涌镇	zhong shan shi da yong zhen
+中山市大涌镇	zhong shan shi da chong zhen
 广东省中山市大涌镇	guang dong sheng zhong shan shi da yong zhen
+广东省中山市大涌镇	guang dong sheng zhong shan shi da chong zhen
 中山大涌镇	zhong shan da yong zhen
+中山大涌镇	zhong shan da chong zhen
 中山大涌	zhong shan da yong
+中山大涌	zhong shan da chong
 中山市神湾镇	zhong shan shi shen wan zhen
 广东省中山市神湾镇	guang dong sheng zhong shan shi shen wan zhen
 中山神湾镇	zhong shan shen wan zhen
@@ -7321,11 +7264,9 @@
 柳州市融水苗族自治县	liu zhou shi rong shui miao zu zi zhi xian
 广西壮族自治区柳州市融水苗族自治县	guang xi zhuang zu zi zhi qu liu zhou shi rong shui miao zu zi zhi xian
 柳州融水苗族自治县	liu zhou rong shui miao zu zi zhi xian
-柳州融水苗族自治	liu zhou rong shui miao zu zi zhi
 柳州市三江侗族自治县	liu zhou shi san jiang dong zu zi zhi xian
 广西壮族自治区柳州市三江侗族自治县	guang xi zhuang zu zi zhi qu liu zhou shi san jiang dong zu zi zhi xian
 柳州三江侗族自治县	liu zhou san jiang dong zu zi zhi xian
-柳州三江侗族自治	liu zhou san jiang dong zu zi zhi
 桂林市秀峰区	gui lin shi xiu feng qu
 广西壮族自治区桂林市秀峰区	guang xi zhuang zu zi zhi qu gui lin shi xiu feng qu
 桂林秀峰区	gui lin xiu feng qu
@@ -7377,7 +7318,6 @@
 桂林市龙胜各族自治县	gui lin shi long sheng ge zu zi zhi xian
 广西壮族自治区桂林市龙胜各族自治县	guang xi zhuang zu zi zhi qu gui lin shi long sheng ge zu zi zhi xian
 桂林龙胜各族自治县	gui lin long sheng ge zu zi zhi xian
-桂林龙胜各族自治	gui lin long sheng ge zu zi zhi
 桂林市资源县	gui lin shi zi yuan xian
 广西壮族自治区桂林市资源县	guang xi zhuang zu zi zhi qu gui lin shi zi yuan xian
 桂林资源县	gui lin zi yuan xian
@@ -7389,7 +7329,6 @@
 桂林市恭城瑶族自治县	gui lin shi gong cheng yao zu zi zhi xian
 广西壮族自治区桂林市恭城瑶族自治县	guang xi zhuang zu zi zhi qu gui lin shi gong cheng yao zu zi zhi xian
 桂林恭城瑶族自治县	gui lin gong cheng yao zu zi zhi xian
-桂林恭城瑶族自治	gui lin gong cheng yao zu zi zhi
 桂林市荔浦市	gui lin shi li pu shi
 广西壮族自治区桂林市荔浦市	guang xi zhuang zu zi zhi qu gui lin shi li pu shi
 桂林荔浦市	gui lin li pu shi
@@ -7555,7 +7494,6 @@
 百色市隆林各族自治县	bai se shi long lin ge zu zi zhi xian
 广西壮族自治区百色市隆林各族自治县	guang xi zhuang zu zi zhi qu bai se shi long lin ge zu zi zhi xian
 百色隆林各族自治县	bai se long lin ge zu zi zhi xian
-百色隆林各族自治	bai se long lin ge zu zi zhi
 百色市靖西市	bai se shi jing xi shi
 广西壮族自治区百色市靖西市	guang xi zhuang zu zi zhi qu bai se shi jing xi shi
 百色靖西市	bai se jing xi shi
@@ -7583,7 +7521,6 @@
 贺州市富川瑶族自治县	he zhou shi fu chuan yao zu zi zhi xian
 广西壮族自治区贺州市富川瑶族自治县	guang xi zhuang zu zi zhi qu he zhou shi fu chuan yao zu zi zhi xian
 贺州富川瑶族自治县	he zhou fu chuan yao zu zi zhi xian
-贺州富川瑶族自治	he zhou fu chuan yao zu zi zhi
 河池市金城江区	he chi shi jin cheng jiang qu
 广西壮族自治区河池市金城江区	guang xi zhuang zu zi zhi qu he chi shi jin cheng jiang qu
 河池金城江区	he chi jin cheng jiang qu
@@ -7611,23 +7548,18 @@
 河池市罗城仫佬族自治县	he chi shi luo cheng mu lao zu zi zhi xian
 广西壮族自治区河池市罗城仫佬族自治县	guang xi zhuang zu zi zhi qu he chi shi luo cheng mu lao zu zi zhi xian
 河池罗城仫佬族自治县	he chi luo cheng mu lao zu zi zhi xian
-河池罗城仫佬族自治	he chi luo cheng mu lao zu zi zhi
 河池市环江毛南族自治县	he chi shi huan jiang mao nan zu zi zhi xian
 广西壮族自治区河池市环江毛南族自治县	guang xi zhuang zu zi zhi qu he chi shi huan jiang mao nan zu zi zhi xian
 河池环江毛南族自治县	he chi huan jiang mao nan zu zi zhi xian
-河池环江毛南族自治	he chi huan jiang mao nan zu zi zhi
 河池市巴马瑶族自治县	he chi shi ba ma yao zu zi zhi xian
 广西壮族自治区河池市巴马瑶族自治县	guang xi zhuang zu zi zhi qu he chi shi ba ma yao zu zi zhi xian
 河池巴马瑶族自治县	he chi ba ma yao zu zi zhi xian
-河池巴马瑶族自治	he chi ba ma yao zu zi zhi
 河池市都安瑶族自治县	he chi shi du an yao zu zi zhi xian
 广西壮族自治区河池市都安瑶族自治县	guang xi zhuang zu zi zhi qu he chi shi du an yao zu zi zhi xian
 河池都安瑶族自治县	he chi du an yao zu zi zhi xian
-河池都安瑶族自治	he chi du an yao zu zi zhi
 河池市大化瑶族自治县	he chi shi da hua yao zu zi zhi xian
 广西壮族自治区河池市大化瑶族自治县	guang xi zhuang zu zi zhi qu he chi shi da hua yao zu zi zhi xian
 河池大化瑶族自治县	he chi da hua yao zu zi zhi xian
-河池大化瑶族自治	he chi da hua yao zu zi zhi
 来宾市兴宾区	lai bin shi xing bin qu
 广西壮族自治区来宾市兴宾区	guang xi zhuang zu zi zhi qu lai bin shi xing bin qu
 来宾兴宾区	lai bin xing bin qu
@@ -7647,7 +7579,6 @@
 来宾市金秀瑶族自治县	lai bin shi jin xiu yao zu zi zhi xian
 广西壮族自治区来宾市金秀瑶族自治县	guang xi zhuang zu zi zhi qu lai bin shi jin xiu yao zu zi zhi xian
 来宾金秀瑶族自治县	lai bin jin xiu yao zu zi zhi xian
-来宾金秀瑶族自治	lai bin jin xiu yao zu zi zhi
 来宾市合山市	lai bin shi he shan shi
 广西壮族自治区来宾市合山市	guang xi zhuang zu zi zhi qu lai bin shi he shan shi
 来宾合山市	lai bin he shan shi
@@ -7891,16 +7822,12 @@
 重庆巫溪	chong qing wu xi
 重庆市石柱土家族自治县	chong qing shi shi zhu tu jia zu zi zhi xian
 重庆石柱土家族自治县	chong qing shi zhu tu jia zu zi zhi xian
-重庆石柱土家族自治	chong qing shi zhu tu jia zu zi zhi
 重庆市秀山土家族苗族自治县	chong qing shi xiu shan tu jia zu miao zu zi zhi xian
 重庆秀山土家族苗族自治县	chong qing xiu shan tu jia zu miao zu zi zhi xian
-重庆秀山土家族苗族自治	chong qing xiu shan tu jia zu miao zu zi zhi
 重庆市酉阳土家族苗族自治县	chong qing shi you yang tu jia zu miao zu zi zhi xian
 重庆酉阳土家族苗族自治县	chong qing you yang tu jia zu miao zu zi zhi xian
-重庆酉阳土家族苗族自治	chong qing you yang tu jia zu miao zu zi zhi
 重庆市彭水苗族土家族自治县	chong qing shi peng shui miao zu tu jia zu zi zhi xian
 重庆彭水苗族土家族自治县	chong qing peng shui miao zu tu jia zu zi zhi xian
-重庆彭水苗族土家族自治	chong qing peng shui miao zu tu jia zu zi zhi
 成都市锦江区	cheng du shi jin jiang qu
 四川省成都市锦江区	si chuan sheng cheng du shi jin jiang qu
 成都锦江区	cheng du jin jiang qu
@@ -8100,7 +8027,6 @@
 绵阳市北川羌族自治县	mian yang shi bei chuan qiang zu zi zhi xian
 四川省绵阳市北川羌族自治县	si chuan sheng mian yang shi bei chuan qiang zu zi zhi xian
 绵阳北川羌族自治县	mian yang bei chuan qiang zu zi zhi xian
-绵阳北川羌族自治	mian yang bei chuan qiang zu zi zhi
 绵阳市平武县	mian yang shi ping wu xian
 四川省绵阳市平武县	si chuan sheng mian yang shi ping wu xian
 绵阳平武县	mian yang ping wu xian
@@ -8212,11 +8138,9 @@
 乐山市峨边彝族自治县	le shan shi e bian yi zu zi zhi xian
 四川省乐山市峨边彝族自治县	si chuan sheng le shan shi e bian yi zu zi zhi xian
 乐山峨边彝族自治县	le shan e bian yi zu zi zhi xian
-乐山峨边彝族自治	le shan e bian yi zu zi zhi
 乐山市马边彝族自治县	le shan shi ma bian yi zu zi zhi xian
 四川省乐山市马边彝族自治县	si chuan sheng le shan shi ma bian yi zu zi zhi xian
 乐山马边彝族自治县	le shan ma bian yi zu zi zhi xian
-乐山马边彝族自治	le shan ma bian yi zu zi zhi
 乐山市峨眉山市	le shan shi e mei shan shi
 四川省乐山市峨眉山市	si chuan sheng le shan shi e mei shan shi
 乐山峨眉山市	le shan e mei shan shi
@@ -8536,7 +8460,6 @@
 凉山彝族自治州会理	liang shan yi zu zi zhi zhou hui li
 凉山彝族自治州木里藏族自治县	liang shan yi zu zi zhi zhou mu li zang zu zi zhi xian
 四川省凉山彝族自治州木里藏族自治县	si chuan sheng liang shan yi zu zi zhi zhou mu li zang zu zi zhi xian
-凉山彝族自治州木里藏族自治	liang shan yi zu zi zhi zhou mu li zang zu zi zhi
 凉山彝族自治州盐源县	liang shan yi zu zi zhi zhou yan yuan xian
 四川省凉山彝族自治州盐源县	si chuan sheng liang shan yi zu zi zhi zhou yan yuan xian
 凉山彝族自治州盐源	liang shan yi zu zi zhi zhou yan yuan
@@ -8626,7 +8549,6 @@
 六盘水市六枝特区	liu pan shui shi liu zhi te qu
 贵州省六盘水市六枝特区	gui zhou sheng liu pan shui shi liu zhi te qu
 六盘水六枝特区	liu pan shui liu zhi te qu
-六盘水六枝特	liu pan shui liu zhi te
 六盘水市水城区	liu pan shui shi shui cheng qu
 贵州省六盘水市水城区	gui zhou sheng liu pan shui shi shui cheng qu
 六盘水水城区	liu pan shui shui cheng qu
@@ -8661,11 +8583,9 @@
 遵义市道真仡佬族苗族自治县	zun yi shi dao zhen ge lao zu miao zu zi zhi xian
 贵州省遵义市道真仡佬族苗族自治县	gui zhou sheng zun yi shi dao zhen ge lao zu miao zu zi zhi xian
 遵义道真仡佬族苗族自治县	zun yi dao zhen ge lao zu miao zu zi zhi xian
-遵义道真仡佬族苗族自治	zun yi dao zhen ge lao zu miao zu zi zhi
 遵义市务川仡佬族苗族自治县	zun yi shi wu chuan ge lao zu miao zu zi zhi xian
 贵州省遵义市务川仡佬族苗族自治县	gui zhou sheng zun yi shi wu chuan ge lao zu miao zu zi zhi xian
 遵义务川仡佬族苗族自治县	zun yi wu chuan ge lao zu miao zu zi zhi xian
-遵义务川仡佬族苗族自治	zun yi wu chuan ge lao zu miao zu zi zhi
 遵义市凤冈县	zun yi shi feng gang xian
 贵州省遵义市凤冈县	gui zhou sheng zun yi shi feng gang xian
 遵义凤冈县	zun yi feng gang xian
@@ -8705,15 +8625,12 @@
 安顺市镇宁布依族苗族自治县	an shun shi zhen ning bu yi zu miao zu zi zhi xian
 贵州省安顺市镇宁布依族苗族自治县	gui zhou sheng an shun shi zhen ning bu yi zu miao zu zi zhi xian
 安顺镇宁布依族苗族自治县	an shun zhen ning bu yi zu miao zu zi zhi xian
-安顺镇宁布依族苗族自治	an shun zhen ning bu yi zu miao zu zi zhi
 安顺市关岭布依族苗族自治县	an shun shi guan ling bu yi zu miao zu zi zhi xian
 贵州省安顺市关岭布依族苗族自治县	gui zhou sheng an shun shi guan ling bu yi zu miao zu zi zhi xian
 安顺关岭布依族苗族自治县	an shun guan ling bu yi zu miao zu zi zhi xian
-安顺关岭布依族苗族自治	an shun guan ling bu yi zu miao zu zi zhi
 安顺市紫云苗族布依族自治县	an shun shi zi yun miao zu bu yi zu zi zhi xian
 贵州省安顺市紫云苗族布依族自治县	gui zhou sheng an shun shi zi yun miao zu bu yi zu zi zhi xian
 安顺紫云苗族布依族自治县	an shun zi yun miao zu bu yi zu zi zhi xian
-安顺紫云苗族布依族自治	an shun zi yun miao zu bu yi zu zi zhi
 毕节市七星关区	bi jie shi qi xing guan qu
 贵州省毕节市七星关区	gui zhou sheng bi jie shi qi xing guan qu
 毕节七星关区	bi jie qi xing guan qu
@@ -8737,7 +8654,6 @@
 毕节市威宁彝族回族苗族自治县	bi jie shi wei ning yi zu hui zu miao zu zi zhi xian
 贵州省毕节市威宁彝族回族苗族自治县	gui zhou sheng bi jie shi wei ning yi zu hui zu miao zu zi zhi xian
 毕节威宁彝族回族苗族自治县	bi jie wei ning yi zu hui zu miao zu zi zhi xian
-毕节威宁彝族回族苗族自治	bi jie wei ning yi zu hui zu miao zu zi zhi
 毕节市赫章县	bi jie shi he zhang xian
 贵州省毕节市赫章县	gui zhou sheng bi jie shi he zhang xian
 毕节赫章县	bi jie he zhang xian
@@ -8761,7 +8677,6 @@
 铜仁市玉屏侗族自治县	tong ren shi yu ping dong zu zi zhi xian
 贵州省铜仁市玉屏侗族自治县	gui zhou sheng tong ren shi yu ping dong zu zi zhi xian
 铜仁玉屏侗族自治县	tong ren yu ping dong zu zi zhi xian
-铜仁玉屏侗族自治	tong ren yu ping dong zu zi zhi
 铜仁市石阡县	tong ren shi shi qian xian
 贵州省铜仁市石阡县	gui zhou sheng tong ren shi shi qian xian
 铜仁石阡县	tong ren shi qian xian
@@ -8773,7 +8688,6 @@
 铜仁市印江土家族苗族自治县	tong ren shi yin jiang tu jia zu miao zu zi zhi xian
 贵州省铜仁市印江土家族苗族自治县	gui zhou sheng tong ren shi yin jiang tu jia zu miao zu zi zhi xian
 铜仁印江土家族苗族自治县	tong ren yin jiang tu jia zu miao zu zi zhi xian
-铜仁印江土家族苗族自治	tong ren yin jiang tu jia zu miao zu zi zhi
 铜仁市德江县	tong ren shi de jiang xian
 贵州省铜仁市德江县	gui zhou sheng tong ren shi de jiang xian
 铜仁德江县	tong ren de jiang xian
@@ -8781,11 +8695,9 @@
 铜仁市沿河土家族自治县	tong ren shi yan he tu jia zu zi zhi xian
 贵州省铜仁市沿河土家族自治县	gui zhou sheng tong ren shi yan he tu jia zu zi zhi xian
 铜仁沿河土家族自治县	tong ren yan he tu jia zu zi zhi xian
-铜仁沿河土家族自治	tong ren yan he tu jia zu zi zhi
 铜仁市松桃苗族自治县	tong ren shi song tao miao zu zi zhi xian
 贵州省铜仁市松桃苗族自治县	gui zhou sheng tong ren shi song tao miao zu zi zhi xian
 铜仁松桃苗族自治县	tong ren song tao miao zu zi zhi xian
-铜仁松桃苗族自治	tong ren song tao miao zu zi zhi
 黔西南布依族苗族自治州兴义市	qian xi nan bu yi zu miao zu zi zhi zhou xing yi shi
 贵州省黔西南布依族苗族自治州兴义市	gui zhou sheng qian xi nan bu yi zu miao zu zi zhi zhou xing yi shi
 黔西南布依族苗族自治州兴义	qian xi nan bu yi zu miao zu zi zhi zhou xing yi
@@ -8893,7 +8805,6 @@
 黔南布依族苗族自治州惠水	qian nan bu yi zu miao zu zi zhi zhou hui shui
 黔南布依族苗族自治州三都水族自治县	qian nan bu yi zu miao zu zi zhi zhou san du shui zu zi zhi xian
 贵州省黔南布依族苗族自治州三都水族自治县	gui zhou sheng qian nan bu yi zu miao zu zi zhi zhou san du shui zu zi zhi xian
-黔南布依族苗族自治州三都水族自治	qian nan bu yi zu miao zu zi zhi zhou san du shui zu zi zhi
 昆明市五华区	kun ming shi wu hua qu
 云南省昆明市五华区	yun nan sheng kun ming shi wu hua qu
 昆明五华区	kun ming wu hua qu
@@ -8933,7 +8844,6 @@
 昆明市石林彝族自治县	kun ming shi shi lin yi zu zi zhi xian
 云南省昆明市石林彝族自治县	yun nan sheng kun ming shi shi lin yi zu zi zhi xian
 昆明石林彝族自治县	kun ming shi lin yi zu zi zhi xian
-昆明石林彝族自治	kun ming shi lin yi zu zi zhi
 昆明市嵩明县	kun ming shi song ming xian
 云南省昆明市嵩明县	yun nan sheng kun ming shi song ming xian
 昆明嵩明县	kun ming song ming xian
@@ -8941,11 +8851,9 @@
 昆明市禄劝彝族苗族自治县	kun ming shi lu quan yi zu miao zu zi zhi xian
 云南省昆明市禄劝彝族苗族自治县	yun nan sheng kun ming shi lu quan yi zu miao zu zi zhi xian
 昆明禄劝彝族苗族自治县	kun ming lu quan yi zu miao zu zi zhi xian
-昆明禄劝彝族苗族自治	kun ming lu quan yi zu miao zu zi zhi
 昆明市寻甸回族彝族自治县	kun ming shi xun dian hui zu yi zu zi zhi xian
 云南省昆明市寻甸回族彝族自治县	yun nan sheng kun ming shi xun dian hui zu yi zu zi zhi xian
 昆明寻甸回族彝族自治县	kun ming xun dian hui zu yi zu zi zhi xian
-昆明寻甸回族彝族自治	kun ming xun dian hui zu yi zu zi zhi
 昆明市安宁市	kun ming shi an ning shi
 云南省昆明市安宁市	yun nan sheng kun ming shi an ning shi
 昆明安宁市	kun ming an ning shi
@@ -9009,15 +8917,12 @@
 玉溪市峨山彝族自治县	yu xi shi e shan yi zu zi zhi xian
 云南省玉溪市峨山彝族自治县	yun nan sheng yu xi shi e shan yi zu zi zhi xian
 玉溪峨山彝族自治县	yu xi e shan yi zu zi zhi xian
-玉溪峨山彝族自治	yu xi e shan yi zu zi zhi
 玉溪市新平彝族傣族自治县	yu xi shi xin ping yi zu dai zu zi zhi xian
 云南省玉溪市新平彝族傣族自治县	yun nan sheng yu xi shi xin ping yi zu dai zu zi zhi xian
 玉溪新平彝族傣族自治县	yu xi xin ping yi zu dai zu zi zhi xian
-玉溪新平彝族傣族自治	yu xi xin ping yi zu dai zu zi zhi
 玉溪市元江哈尼族彝族傣族自治县	yu xi shi yuan jiang ha ni zu yi zu dai zu zi zhi xian
 云南省玉溪市元江哈尼族彝族傣族自治县	yun nan sheng yu xi shi yuan jiang ha ni zu yi zu dai zu zi zhi xian
 玉溪元江哈尼族彝族傣族自治县	yu xi yuan jiang ha ni zu yi zu dai zu zi zhi xian
-玉溪元江哈尼族彝族傣族自治	yu xi yuan jiang ha ni zu yi zu dai zu zi zhi
 玉溪市澄江市	yu xi shi cheng jiang shi
 云南省玉溪市澄江市	yun nan sheng yu xi shi cheng jiang shi
 玉溪澄江市	yu xi cheng jiang shi
@@ -9093,7 +8998,6 @@
 丽江市玉龙纳西族自治县	li jiang shi yu long na xi zu zi zhi xian
 云南省丽江市玉龙纳西族自治县	yun nan sheng li jiang shi yu long na xi zu zi zhi xian
 丽江玉龙纳西族自治县	li jiang yu long na xi zu zi zhi xian
-丽江玉龙纳西族自治	li jiang yu long na xi zu zi zhi
 丽江市永胜县	li jiang shi yong sheng xian
 云南省丽江市永胜县	yun nan sheng li jiang shi yong sheng xian
 丽江永胜县	li jiang yong sheng xian
@@ -9105,7 +9009,6 @@
 丽江市宁蒗彝族自治县	li jiang shi ning lang yi zu zi zhi xian
 云南省丽江市宁蒗彝族自治县	yun nan sheng li jiang shi ning lang yi zu zi zhi xian
 丽江宁蒗彝族自治县	li jiang ning lang yi zu zi zhi xian
-丽江宁蒗彝族自治	li jiang ning lang yi zu zi zhi
 普洱市思茅区	pu er shi si mao qu
 云南省普洱市思茅区	yun nan sheng pu er shi si mao qu
 普洱思茅区	pu er si mao qu
@@ -9113,39 +9016,30 @@
 普洱市宁洱哈尼族彝族自治县	pu er shi ning er ha ni zu yi zu zi zhi xian
 云南省普洱市宁洱哈尼族彝族自治县	yun nan sheng pu er shi ning er ha ni zu yi zu zi zhi xian
 普洱宁洱哈尼族彝族自治县	pu er ning er ha ni zu yi zu zi zhi xian
-普洱宁洱哈尼族彝族自治	pu er ning er ha ni zu yi zu zi zhi
 普洱市墨江哈尼族自治县	pu er shi mo jiang ha ni zu zi zhi xian
 云南省普洱市墨江哈尼族自治县	yun nan sheng pu er shi mo jiang ha ni zu zi zhi xian
 普洱墨江哈尼族自治县	pu er mo jiang ha ni zu zi zhi xian
-普洱墨江哈尼族自治	pu er mo jiang ha ni zu zi zhi
 普洱市景东彝族自治县	pu er shi jing dong yi zu zi zhi xian
 云南省普洱市景东彝族自治县	yun nan sheng pu er shi jing dong yi zu zi zhi xian
 普洱景东彝族自治县	pu er jing dong yi zu zi zhi xian
-普洱景东彝族自治	pu er jing dong yi zu zi zhi
 普洱市景谷傣族彝族自治县	pu er shi jing gu dai zu yi zu zi zhi xian
 云南省普洱市景谷傣族彝族自治县	yun nan sheng pu er shi jing gu dai zu yi zu zi zhi xian
 普洱景谷傣族彝族自治县	pu er jing gu dai zu yi zu zi zhi xian
-普洱景谷傣族彝族自治	pu er jing gu dai zu yi zu zi zhi
 普洱市镇沅彝族哈尼族拉祜族自治县	pu er shi zhen yuan yi zu ha ni zu la hu zu zi zhi xian
 云南省普洱市镇沅彝族哈尼族拉祜族自治县	yun nan sheng pu er shi zhen yuan yi zu ha ni zu la hu zu zi zhi xian
 普洱镇沅彝族哈尼族拉祜族自治县	pu er zhen yuan yi zu ha ni zu la hu zu zi zhi xian
-普洱镇沅彝族哈尼族拉祜族自治	pu er zhen yuan yi zu ha ni zu la hu zu zi zhi
 普洱市江城哈尼族彝族自治县	pu er shi jiang cheng ha ni zu yi zu zi zhi xian
 云南省普洱市江城哈尼族彝族自治县	yun nan sheng pu er shi jiang cheng ha ni zu yi zu zi zhi xian
 普洱江城哈尼族彝族自治县	pu er jiang cheng ha ni zu yi zu zi zhi xian
-普洱江城哈尼族彝族自治	pu er jiang cheng ha ni zu yi zu zi zhi
 普洱市孟连傣族拉祜族佤族自治县	pu er shi meng lian dai zu la hu zu wa zu zi zhi xian
 云南省普洱市孟连傣族拉祜族佤族自治县	yun nan sheng pu er shi meng lian dai zu la hu zu wa zu zi zhi xian
 普洱孟连傣族拉祜族佤族自治县	pu er meng lian dai zu la hu zu wa zu zi zhi xian
-普洱孟连傣族拉祜族佤族自治	pu er meng lian dai zu la hu zu wa zu zi zhi
 普洱市澜沧拉祜族自治县	pu er shi lan cang la hu zu zi zhi xian
 云南省普洱市澜沧拉祜族自治县	yun nan sheng pu er shi lan cang la hu zu zi zhi xian
 普洱澜沧拉祜族自治县	pu er lan cang la hu zu zi zhi xian
-普洱澜沧拉祜族自治	pu er lan cang la hu zu zi zhi
 普洱市西盟佤族自治县	pu er shi xi meng wa zu zi zhi xian
 云南省普洱市西盟佤族自治县	yun nan sheng pu er shi xi meng wa zu zi zhi xian
 普洱西盟佤族自治县	pu er xi meng wa zu zi zhi xian
-普洱西盟佤族自治	pu er xi meng wa zu zi zhi
 临沧市临翔区	lin cang shi lin xiang qu
 云南省临沧市临翔区	yun nan sheng lin cang shi lin xiang qu
 临沧临翔区	lin cang lin xiang qu
@@ -9168,15 +9062,12 @@
 临沧市双江拉祜族佤族布朗族傣族自治县	lin cang shi shuang jiang la hu zu wa zu bu lang zu dai zu zi zhi xian
 云南省临沧市双江拉祜族佤族布朗族傣族自治县	yun nan sheng lin cang shi shuang jiang la hu zu wa zu bu lang zu dai zu zi zhi xian
 临沧双江拉祜族佤族布朗族傣族自治县	lin cang shuang jiang la hu zu wa zu bu lang zu dai zu zi zhi xian
-临沧双江拉祜族佤族布朗族傣族自治	lin cang shuang jiang la hu zu wa zu bu lang zu dai zu zi zhi
 临沧市耿马傣族佤族自治县	lin cang shi geng ma dai zu wa zu zi zhi xian
 云南省临沧市耿马傣族佤族自治县	yun nan sheng lin cang shi geng ma dai zu wa zu zi zhi xian
 临沧耿马傣族佤族自治县	lin cang geng ma dai zu wa zu zi zhi xian
-临沧耿马傣族佤族自治	lin cang geng ma dai zu wa zu zi zhi
 临沧市沧源佤族自治县	lin cang shi cang yuan wa zu zi zhi xian
 云南省临沧市沧源佤族自治县	yun nan sheng lin cang shi cang yuan wa zu zi zhi xian
 临沧沧源佤族自治县	lin cang cang yuan wa zu zi zhi xian
-临沧沧源佤族自治	lin cang cang yuan wa zu zi zhi
 楚雄彝族自治州楚雄市	chu xiong yi zu zi zhi zhou chu xiong shi
 云南省楚雄彝族自治州楚雄市	yun nan sheng chu xiong yi zu zi zhi zhou chu xiong shi
 楚雄彝族自治州楚雄	chu xiong yi zu zi zhi zhou chu xiong
@@ -9221,7 +9112,6 @@
 红河哈尼族彝族自治州弥勒	hong he ha ni zu yi zu zi zhi zhou mi le
 红河哈尼族彝族自治州屏边苗族自治县	hong he ha ni zu yi zu zi zhi zhou ping bian miao zu zi zhi xian
 云南省红河哈尼族彝族自治州屏边苗族自治县	yun nan sheng hong he ha ni zu yi zu zi zhi zhou ping bian miao zu zi zhi xian
-红河哈尼族彝族自治州屏边苗族自治	hong he ha ni zu yi zu zi zhi zhou ping bian miao zu zi zhi
 红河哈尼族彝族自治州建水县	hong he ha ni zu yi zu zi zhi zhou jian shui xian
 云南省红河哈尼族彝族自治州建水县	yun nan sheng hong he ha ni zu yi zu zi zhi zhou jian shui xian
 红河哈尼族彝族自治州建水	hong he ha ni zu yi zu zi zhi zhou jian shui
@@ -9239,13 +9129,11 @@
 红河哈尼族彝族自治州红河	hong he ha ni zu yi zu zi zhi zhou hong he
 红河哈尼族彝族自治州金平苗族瑶族傣族自治县	hong he ha ni zu yi zu zi zhi zhou jin ping miao zu yao zu dai zu zi zhi xian
 云南省红河哈尼族彝族自治州金平苗族瑶族傣族自治县	yun nan sheng hong he ha ni zu yi zu zi zhi zhou jin ping miao zu yao zu dai zu zi zhi xian
-红河哈尼族彝族自治州金平苗族瑶族傣族自治	hong he ha ni zu yi zu zi zhi zhou jin ping miao zu yao zu dai zu zi zhi
 红河哈尼族彝族自治州绿春县	hong he ha ni zu yi zu zi zhi zhou lv chun xian
 云南省红河哈尼族彝族自治州绿春县	yun nan sheng hong he ha ni zu yi zu zi zhi zhou lv chun xian
 红河哈尼族彝族自治州绿春	hong he ha ni zu yi zu zi zhi zhou lv chun
 红河哈尼族彝族自治州河口瑶族自治县	hong he ha ni zu yi zu zi zhi zhou he kou yao zu zi zhi xian
 云南省红河哈尼族彝族自治州河口瑶族自治县	yun nan sheng hong he ha ni zu yi zu zi zhi zhou he kou yao zu zi zhi xian
-红河哈尼族彝族自治州河口瑶族自治	hong he ha ni zu yi zu zi zhi zhou he kou yao zu zi zhi
 文山壮族苗族自治州文山市	wen shan zhuang zu miao zu zi zhi zhou wen shan shi
 云南省文山壮族苗族自治州文山市	yun nan sheng wen shan zhuang zu miao zu zi zhi zhou wen shan shi
 文山壮族苗族自治州文山	wen shan zhuang zu miao zu zi zhi zhou wen shan
@@ -9284,7 +9172,6 @@
 大理白族自治州大理	da li bai zu zi zhi zhou da li
 大理白族自治州漾濞彝族自治县	da li bai zu zi zhi zhou yang bi yi zu zi zhi xian
 云南省大理白族自治州漾濞彝族自治县	yun nan sheng da li bai zu zi zhi zhou yang bi yi zu zi zhi xian
-大理白族自治州漾濞彝族自治	da li bai zu zi zhi zhou yang bi yi zu zi zhi
 大理白族自治州祥云县	da li bai zu zi zhi zhou xiang yun xian
 云南省大理白族自治州祥云县	yun nan sheng da li bai zu zi zhi zhou xiang yun xian
 大理白族自治州祥云	da li bai zu zi zhi zhou xiang yun
@@ -9296,10 +9183,8 @@
 大理白族自治州弥渡	da li bai zu zi zhi zhou mi du
 大理白族自治州南涧彝族自治县	da li bai zu zi zhi zhou nan jian yi zu zi zhi xian
 云南省大理白族自治州南涧彝族自治县	yun nan sheng da li bai zu zi zhi zhou nan jian yi zu zi zhi xian
-大理白族自治州南涧彝族自治	da li bai zu zi zhi zhou nan jian yi zu zi zhi
 大理白族自治州巍山彝族回族自治县	da li bai zu zi zhi zhou wei shan yi zu hui zu zi zhi xian
 云南省大理白族自治州巍山彝族回族自治县	yun nan sheng da li bai zu zi zhi zhou wei shan yi zu hui zu zi zhi xian
-大理白族自治州巍山彝族回族自治	da li bai zu zi zhi zhou wei shan yi zu hui zu zi zhi
 大理白族自治州永平县	da li bai zu zi zhi zhou yong ping xian
 云南省大理白族自治州永平县	yun nan sheng da li bai zu zi zhi zhou yong ping xian
 大理白族自治州永平	da li bai zu zi zhi zhou yong ping
@@ -9337,10 +9222,8 @@
 怒江傈僳族自治州福贡	nu jiang li su zu zi zhi zhou fu gong
 怒江傈僳族自治州贡山独龙族怒族自治县	nu jiang li su zu zi zhi zhou gong shan du long zu nu zu zi zhi xian
 云南省怒江傈僳族自治州贡山独龙族怒族自治县	yun nan sheng nu jiang li su zu zi zhi zhou gong shan du long zu nu zu zi zhi xian
-怒江傈僳族自治州贡山独龙族怒族自治	nu jiang li su zu zi zhi zhou gong shan du long zu nu zu zi zhi
 怒江傈僳族自治州兰坪白族普米族自治县	nu jiang li su zu zi zhi zhou lan ping bai zu pu mi zu zi zhi xian
 云南省怒江傈僳族自治州兰坪白族普米族自治县	yun nan sheng nu jiang li su zu zi zhi zhou lan ping bai zu pu mi zu zi zhi xian
-怒江傈僳族自治州兰坪白族普米族自治	nu jiang li su zu zi zhi zhou lan ping bai zu pu mi zu zi zhi
 迪庆藏族自治州香格里拉市	di qing zang zu zi zhi zhou xiang ge li la shi
 云南省迪庆藏族自治州香格里拉市	yun nan sheng di qing zang zu zi zhi zhou xiang ge li la shi
 迪庆藏族自治州香格里拉	di qing zang zu zi zhi zhou xiang ge li la
@@ -9349,7 +9232,6 @@
 迪庆藏族自治州德钦	di qing zang zu zi zhi zhou de qin
 迪庆藏族自治州维西傈僳族自治县	di qing zang zu zi zhi zhou wei xi li su zu zi zhi xian
 云南省迪庆藏族自治州维西傈僳族自治县	yun nan sheng di qing zang zu zi zhi zhou wei xi li su zu zi zhi xian
-迪庆藏族自治州维西傈僳族自治	di qing zang zu zi zhi zhou wei xi li su zu zi zhi
 拉萨市城关区	la sa shi cheng guan qu
 西藏自治区拉萨市城关区	xi zang zi zhi qu la sa shi cheng guan qu
 拉萨城关区	la sa cheng guan qu
@@ -10147,7 +10029,6 @@
 天水市张家川回族自治县	tian shui shi zhang jia chuan hui zu zi zhi xian
 甘肃省天水市张家川回族自治县	gan su sheng tian shui shi zhang jia chuan hui zu zi zhi xian
 天水张家川回族自治县	tian shui zhang jia chuan hui zu zi zhi xian
-天水张家川回族自治	tian shui zhang jia chuan hui zu zi zhi
 武威市凉州区	wu wei shi liang zhou qu
 甘肃省武威市凉州区	gan su sheng wu wei shi liang zhou qu
 武威凉州区	wu wei liang zhou qu
@@ -10163,7 +10044,6 @@
 武威市天祝藏族自治县	wu wei shi tian zhu zang zu zi zhi xian
 甘肃省武威市天祝藏族自治县	gan su sheng wu wei shi tian zhu zang zu zi zhi xian
 武威天祝藏族自治县	wu wei tian zhu zang zu zi zhi xian
-武威天祝藏族自治	wu wei tian zhu zang zu zi zhi
 张掖市甘州区	zhang ye shi gan zhou qu
 甘肃省张掖市甘州区	gan su sheng zhang ye shi gan zhou qu
 张掖甘州区	zhang ye gan zhou qu
@@ -10171,7 +10051,6 @@
 张掖市肃南裕固族自治县	zhang ye shi su nan yu gu zu zi zhi xian
 甘肃省张掖市肃南裕固族自治县	gan su sheng zhang ye shi su nan yu gu zu zi zhi xian
 张掖肃南裕固族自治县	zhang ye su nan yu gu zu zi zhi xian
-张掖肃南裕固族自治	zhang ye su nan yu gu zu zi zhi
 张掖市民乐县	zhang ye shi min le xian
 甘肃省张掖市民乐县	gan su sheng zhang ye shi min le xian
 张掖民乐县	zhang ye min le xian
@@ -10231,11 +10110,9 @@
 酒泉市肃北蒙古族自治县	jiu quan shi su bei meng gu zu zi zhi xian
 甘肃省酒泉市肃北蒙古族自治县	gan su sheng jiu quan shi su bei meng gu zu zi zhi xian
 酒泉肃北蒙古族自治县	jiu quan su bei meng gu zu zi zhi xian
-酒泉肃北蒙古族自治	jiu quan su bei meng gu zu zi zhi
 酒泉市阿克塞哈萨克族自治县	jiu quan shi a ke sai ha sa ke zu zi zhi xian
 甘肃省酒泉市阿克塞哈萨克族自治县	gan su sheng jiu quan shi a ke sai ha sa ke zu zi zhi xian
 酒泉阿克塞哈萨克族自治县	jiu quan a ke sai ha sa ke zu zi zhi xian
-酒泉阿克塞哈萨克族自治	jiu quan a ke sai ha sa ke zu zi zhi
 酒泉市玉门市	jiu quan shi yu men shi
 甘肃省酒泉市玉门市	gan su sheng jiu quan shi yu men shi
 酒泉玉门市	jiu quan yu men shi
@@ -10350,10 +10227,8 @@
 临夏回族自治州和政	lin xia hui zu zi zhi zhou he zheng
 临夏回族自治州东乡族自治县	lin xia hui zu zi zhi zhou dong xiang zu zi zhi xian
 甘肃省临夏回族自治州东乡族自治县	gan su sheng lin xia hui zu zi zhi zhou dong xiang zu zi zhi xian
-临夏回族自治州东乡族自治	lin xia hui zu zi zhi zhou dong xiang zu zi zhi
 临夏回族自治州积石山保安族东乡族撒拉族自治县	lin xia hui zu zi zhi zhou ji shi shan bao an zu dong xiang zu sa la zu zi zhi xian
 甘肃省临夏回族自治州积石山保安族东乡族撒拉族自治县	gan su sheng lin xia hui zu zi zhi zhou ji shi shan bao an zu dong xiang zu sa la zu zi zhi xian
-临夏回族自治州积石山保安族东乡族撒拉族自治	lin xia hui zu zi zhi zhou ji shi shan bao an zu dong xiang zu sa la zu zi zhi
 甘南藏族自治州合作市	gan nan zang zu zi zhi zhou he zuo shi
 甘肃省甘南藏族自治州合作市	gan su sheng gan nan zang zu zi zhi zhou he zuo shi
 甘南藏族自治州合作	gan nan zang zu zi zhi zhou he zuo
@@ -10401,7 +10276,6 @@
 西宁市大通回族土族自治县	xi ning shi da tong hui zu tu zu zi zhi xian
 青海省西宁市大通回族土族自治县	qing hai sheng xi ning shi da tong hui zu tu zu zi zhi xian
 西宁大通回族土族自治县	xi ning da tong hui zu tu zu zi zhi xian
-西宁大通回族土族自治	xi ning da tong hui zu tu zu zi zhi
 西宁市湟源县	xi ning shi huang yuan xian
 青海省西宁市湟源县	qing hai sheng xi ning shi huang yuan xian
 西宁湟源县	xi ning huang yuan xian
@@ -10417,22 +10291,17 @@
 海东市民和回族土族自治县	hai dong shi min he hui zu tu zu zi zhi xian
 青海省海东市民和回族土族自治县	qing hai sheng hai dong shi min he hui zu tu zu zi zhi xian
 海东民和回族土族自治县	hai dong min he hui zu tu zu zi zhi xian
-海东民和回族土族自治	hai dong min he hui zu tu zu zi zhi
 海东市互助土族自治县	hai dong shi hu zhu tu zu zi zhi xian
 青海省海东市互助土族自治县	qing hai sheng hai dong shi hu zhu tu zu zi zhi xian
 海东互助土族自治县	hai dong hu zhu tu zu zi zhi xian
-海东互助土族自治	hai dong hu zhu tu zu zi zhi
 海东市化隆回族自治县	hai dong shi hua long hui zu zi zhi xian
 青海省海东市化隆回族自治县	qing hai sheng hai dong shi hua long hui zu zi zhi xian
 海东化隆回族自治县	hai dong hua long hui zu zi zhi xian
-海东化隆回族自治	hai dong hua long hui zu zi zhi
 海东市循化撒拉族自治县	hai dong shi xun hua sa la zu zi zhi xian
 青海省海东市循化撒拉族自治县	qing hai sheng hai dong shi xun hua sa la zu zi zhi xian
 海东循化撒拉族自治县	hai dong xun hua sa la zu zi zhi xian
-海东循化撒拉族自治	hai dong xun hua sa la zu zi zhi
 海北藏族自治州门源回族自治县	hai bei zang zu zi zhi zhou men yuan hui zu zi zhi xian
 青海省海北藏族自治州门源回族自治县	qing hai sheng hai bei zang zu zi zhi zhou men yuan hui zu zi zhi xian
-海北藏族自治州门源回族自治	hai bei zang zu zi zhi zhou men yuan hui zu zi zhi
 海北藏族自治州祁连县	hai bei zang zu zi zhi zhou qi lian xian
 青海省海北藏族自治州祁连县	qing hai sheng hai bei zang zu zi zhi zhou qi lian xian
 海北藏族自治州祁连	hai bei zang zu zi zhi zhou qi lian
@@ -10453,7 +10322,6 @@
 黄南藏族自治州泽库	huang nan zang zu zi zhi zhou ze ku
 黄南藏族自治州河南蒙古族自治县	huang nan zang zu zi zhi zhou he nan meng gu zu zi zhi xian
 青海省黄南藏族自治州河南蒙古族自治县	qing hai sheng huang nan zang zu zi zhi zhou he nan meng gu zu zi zhi xian
-黄南藏族自治州河南蒙古族自治	huang nan zang zu zi zhi zhou he nan meng gu zu zi zhi
 海南藏族自治州共和县	hai nan zang zu zi zhi zhou gong he xian
 青海省海南藏族自治州共和县	qing hai sheng hai nan zang zu zi zhi zhou gong he xian
 海南藏族自治州共和	hai nan zang zu zi zhi zhou gong he
@@ -10528,7 +10396,6 @@
 海西蒙古族藏族自治州天峻	hai xi meng gu zu zang zu zi zhi zhou tian jun
 海西蒙古族藏族自治州大柴旦行政委员会	hai xi meng gu zu zang zu zi zhi zhou da chai dan xing zheng wei yuan hui
 青海省海西蒙古族藏族自治州大柴旦行政委员会	qing hai sheng hai xi meng gu zu zang zu zi zhi zhou da chai dan xing zheng wei yuan hui
-海西蒙古族藏族自治州大柴旦行政委员	hai xi meng gu zu zang zu zi zhi zhou da chai dan xing zheng wei yuan
 银川市兴庆区	yin chuan shi xing qing qu
 宁夏回族自治区银川市兴庆区	ning xia hui zu zi zhi qu yin chuan shi xing qing qu
 银川兴庆区	yin chuan xing qing qu
@@ -10682,7 +10549,6 @@
 哈密市巴里坤哈萨克自治县	ha mi shi ba li kun ha sa ke zi zhi xian
 新疆维吾尔自治区哈密市巴里坤哈萨克自治县	xin jiang wei wu er zi zhi qu ha mi shi ba li kun ha sa ke zi zhi xian
 哈密巴里坤哈萨克自治县	ha mi ba li kun ha sa ke zi zhi xian
-哈密巴里坤哈萨克自治	ha mi ba li kun ha sa ke zi zhi
 哈密市伊吾县	ha mi shi yi wu xian
 新疆维吾尔自治区哈密市伊吾县	xin jiang wei wu er zi zhi qu ha mi shi yi wu xian
 哈密伊吾县	ha mi yi wu xian
@@ -10707,7 +10573,6 @@
 昌吉回族自治州吉木萨尔	chang ji hui zu zi zhi zhou ji mu sa er
 昌吉回族自治州木垒哈萨克自治县	chang ji hui zu zi zhi zhou mu lei ha sa ke zi zhi xian
 新疆维吾尔自治区昌吉回族自治州木垒哈萨克自治县	xin jiang wei wu er zi zhi qu chang ji hui zu zi zhi zhou mu lei ha sa ke zi zhi xian
-昌吉回族自治州木垒哈萨克自治	chang ji hui zu zi zhi zhou mu lei ha sa ke zi zhi
 博尔塔拉蒙古自治州博乐市	bo er ta la meng gu zi zhi zhou bo le shi
 新疆维吾尔自治区博尔塔拉蒙古自治州博乐市	xin jiang wei wu er zi zhi qu bo er ta la meng gu zi zhi zhou bo le shi
 博尔塔拉蒙古自治州博乐	bo er ta la meng gu zi zhi zhou bo le
@@ -10737,7 +10602,6 @@
 巴音郭楞蒙古自治州且末	ba yin guo leng meng gu zi zhi zhou qie mo
 巴音郭楞蒙古自治州焉耆回族自治县	ba yin guo leng meng gu zi zhi zhou yan qi hui zu zi zhi xian
 新疆维吾尔自治区巴音郭楞蒙古自治州焉耆回族自治县	xin jiang wei wu er zi zhi qu ba yin guo leng meng gu zi zhi zhou yan qi hui zu zi zhi xian
-巴音郭楞蒙古自治州焉耆回族自治	ba yin guo leng meng gu zi zhi zhou yan qi hui zu zi zhi
 巴音郭楞蒙古自治州和静县	ba yin guo leng meng gu zi zhi zhou he jing xian
 新疆维吾尔自治区巴音郭楞蒙古自治州和静县	xin jiang wei wu er zi zhi qu ba yin guo leng meng gu zi zhi zhou he jing xian
 巴音郭楞蒙古自治州和静	ba yin guo leng meng gu zi zhi zhou he jing
@@ -10821,7 +10685,6 @@
 喀什地区巴楚	ka shi di qu ba chu
 喀什地区塔什库尔干塔吉克自治县	ka shi di qu ta shi ku er gan ta ji ke zi zhi xian
 新疆维吾尔自治区喀什地区塔什库尔干塔吉克自治县	xin jiang wei wu er zi zhi qu ka shi di qu ta shi ku er gan ta ji ke zi zhi xian
-喀什地区塔什库尔干塔吉克自治	ka shi di qu ta shi ku er gan ta ji ke zi zhi
 和田地区和田市	he tian di qu he tian shi
 新疆维吾尔自治区和田地区和田市	xin jiang wei wu er zi zhi qu he tian di qu he tian shi
 和田地区和田	he tian di qu he tian
@@ -10858,7 +10721,6 @@
 新疆维吾尔自治区伊犁哈萨克自治州伊宁县	xin jiang wei wu er zi zhi qu yi li ha sa ke zi zhi zhou yi ning xian
 伊犁哈萨克自治州察布查尔锡伯自治县	yi li ha sa ke zi zhi zhou cha bu cha er xi bo zi zhi xian
 新疆维吾尔自治区伊犁哈萨克自治州察布查尔锡伯自治县	xin jiang wei wu er zi zhi qu yi li ha sa ke zi zhi zhou cha bu cha er xi bo zi zhi xian
-伊犁哈萨克自治州察布查尔锡伯自治	yi li ha sa ke zi zhi zhou cha bu cha er xi bo zi zhi
 伊犁哈萨克自治州霍城县	yi li ha sa ke zi zhi zhou huo cheng xian
 新疆维吾尔自治区伊犁哈萨克自治州霍城县	xin jiang wei wu er zi zhi qu yi li ha sa ke zi zhi zhou huo cheng xian
 伊犁哈萨克自治州霍城	yi li ha sa ke zi zhi zhou huo cheng
@@ -10897,7 +10759,6 @@
 塔城地区裕民	ta cheng di qu yu min
 塔城地区和布克赛尔蒙古自治县	ta cheng di qu he bu ke sai er meng gu zi zhi xian
 新疆维吾尔自治区塔城地区和布克赛尔蒙古自治县	xin jiang wei wu er zi zhi qu ta cheng di qu he bu ke sai er meng gu zi zhi xian
-塔城地区和布克赛尔蒙古自治	ta cheng di qu he bu ke sai er meng gu zi zhi
 阿勒泰地区阿勒泰市	a le tai di qu a le tai shi
 新疆维吾尔自治区阿勒泰地区阿勒泰市	xin jiang wei wu er zi zhi qu a le tai di qu a le tai shi
 阿勒泰地区阿勒泰	a le tai di qu a le tai

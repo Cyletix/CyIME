@@ -4,7 +4,7 @@
 词库里单个的「苏州市」「虎丘区」都有，连着打却常常不对（九键「舟山市嵊泗县」出「周前是生死战」）：整句模型是聊天训的，少见的地名
 它觉得哪都不像。把市和区县连着的写法当一个词收进来，就不用两个少见的词各输一次。
 
-    npm pack china-division@2.7.0 && tar xzf china-division-2.7.0.tgz   # 行政区划（MIT）
+    npm pack china-division@2.7.0 && tar xzf china-division-2.7.0.tgz   # 行政区划（LICENSE 是 WTFPL，npm 上标 MIT）
     pip install pypinyin==0.56.0                                        # 词库里没有整名的读音（MIT）
     python3 tools/dictionaries/addresses.py package/dist <雾凇构建产物目录 rime_ice>
 
@@ -25,12 +25,14 @@ OUT = ROOT / "app/data/cyime_addresses.tsv"
 MUNICIPAL = {"北京市", "天津市", "上海市", "重庆市"}
 SKIP = re.compile("天衢|渤海|冀南|滨湖新|市辖|直辖|开发区|园区|管理区|示范|高新|产业|工业|集聚|度假|合作区|农场|林场|林区$|矿区$|"
                   "学院|生态园|新区$|新城$|物流|实验区|名胜|街道|风景")
+# 去掉最后一个字不成话的（岫岩满族自治、六枝特、土默特左），不出简称。
+WHOLE = re.compile("自治[县旗]$|[左右前后中]旗$|联合旗$|特区$|族区$|委员会$")
 READINGS = {"长泰": "chang tai", "长垣": "chang yuan", "会理": "hui li", "会东": "hui dong", "会同": "hui tong", "会宁": "hui ning", "会昌": "hui chang",
             "会泽": "hui ze", "番禺": "pan yu", "单县": "shan xian", "莘县": "shen xian", "浚县": "xun xian", "蔚县": "yu xian", "尉犁": "yu li",
             "铅山": "yan shan", "东阿": "dong e", "大埔": "da bu", "中牟": "zhong mu", "繁峙": "fan shi", "泌阳": "bi yang", "行唐": "xing tang",
             "洞口县": "dong kou xian", "长子县": "zhang zi xian", "得荣": "de rong", "石柱": "shi zhu", "塘厦": "tang xia", "黔西南": "qian xi nan"}
 # 两种都有人打的（词库收的是前一种，地名读后一种）。
-TWO = {"称多": ("cheng duo", "chen duo"), "丹棱": ("dan ling", "dan leng"), "绥棱": ("sui ling", "sui leng"), "穆棱": ("mu ling", "mu leng")}
+TWO = {"大涌": ("da yong", "da chong"), "称多": ("cheng duo", "chen duo"), "丹棱": ("dan ling", "dan leng"), "绥棱": ("sui ling", "sui leng"), "穆棱": ("mu ling", "mu leng")}
 DROPPED = set("吉安新干 吉安市吉安 吉安市永新 西安鄠邑 西安新城 六安裕安 辽源西安 益阳资阳 淄博淄川 鸡西滴道 遵义桐梓 西安高陵 白山临江 淄博高青 淄博沂源 "
               "淄博博山 林芝波密 吉安峡江 吉安吉水 吉安万安 十堰竹溪".split())
 
@@ -86,9 +88,9 @@ def main():
                 if city != province:
                     add(province + city + area, reading(province) + spelled + ending)
                 add(short + area, spelled[:len(short)] + ending)
-                if len(area) > 2 and area[:-1] != short:
+                if len(area) > 2 and area[:-1] != short and not WHOLE.search(area):
                     add(short + area[:-1], spelled[:len(short)] + ending[:-1])
-    header = ("# 地址连着打的写法（苏州市虎丘区、江苏省苏州市虎丘区、苏州虎丘区、苏州虎丘），tools/dictionaries/addresses.py 生成，数据来自 china-division（MIT）。\n"
+    header = ("# 地址连着打的写法（苏州市虎丘区、江苏省苏州市虎丘区、苏州虎丘区、苏州虎丘），tools/dictionaries/addresses.py 生成，数据来自 china-division（WTFPL）。\n"
               "# 写法、拼音。权重都是 10，在 tasks-chinese.gradle.kts 里写，只打声母时排在常说的词后面。\n")
     OUT.write_text(header + "".join(f"{name}\t{spelled}\n" for name, spelled in rows), encoding="utf-8", newline="\n")
     print(len(rows), "条")

@@ -469,6 +469,18 @@ val prepareChineseDictionaries by tasks.registering {
                 else fields.dropLast(1).joinToString("\t") + "\t" + floor
             })
         }
+        // 地址表里有、上游也收了的长写法（南京溧水区 118、厦门思明区 189）统一成地址的 10：引擎按这个数认地址，两头不靠的照样被拆开。
+        // 800 以上的（苏州工业园区）是常说的，不动。
+        val addressTexts = addresses.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.substringBefore('\t') }.filterTo(HashSet()) { it.length >= 5 }
+        for (name in listOf("base", "ext", "tencent")) {
+            val dict = File(root, "cn_dicts/$name.dict.yaml")
+            dict.writeText(dict.readLines().joinToString("\n", postfix = "\n") { line ->
+                val fields = line.split('\t')
+                if (fields.size < 2 || fields[0] !in addressTexts || (fields.last().trim().toIntOrNull() ?: 0) !in 11..799) line
+                else fields.dropLast(1).joinToString("\t") + "\t10"
+            })
+        }
         // 念错、口语念法：雾凇 others 表手收的（角色 jiao se、粘贴 nian tie）没写词频，算 0，九键上翻不到；提到表里的权重，
         // 词库里没有这个读音的（东莞 dong wan）加进 cyime_terms。不进 domainFloors：那张表按词找拼音，正确读音会被念错的顶掉。
         val misreadFloors = misread.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.associate { line ->
@@ -1863,8 +1875,9 @@ val prepareChineseDictionaries by tasks.registering {
         // 900 时 14 键只打四个声母，一千九百串里六百串先出地名。
         val addressRows = addresses.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
         check(addressRows.size > 10000 && addressRows.all { it.matches(Regex("[\u4e00-\u9fff]{4,}\t[a-z]+(?: [a-z]+){3,}")) }) { "Bad row in data/cyime_addresses.tsv" }
+        check(addressRows.all { row -> row.substringBefore('\t').length == row.substringAfter('\t').split(' ').size }) { "A syllable missing in data/cyime_addresses.tsv" }
         File(root, "cyime_addresses.dict.yaml").writeText(
-            "# 地址连着打的写法（CyIME tools/dictionaries/addresses.py，数据来自 china-division，MIT）。\n---\nname: cyime_addresses\nversion: \"1\"\nsort: by_weight\n...\n" +
+            "# 地址连着打的写法（CyIME tools/dictionaries/addresses.py，数据来自 china-division，WTFPL）。\n---\nname: cyime_addresses\nversion: \"1\"\nsort: by_weight\n...\n" +
             addressRows.joinToString("\n", postfix = "\n") { "$it\t10" })
         // 儿化：前一个字的音节写成 -zhe（一个音节，两个字），26 键、14 键、九键的 speller 里各有一条规则让它打 zher，算打全的。
         // =tou（头儿）只有 26 键收。别的方案（双拼、注音、导入的）打不出这两个记号；注音的 - 键是 ㄦ，它的方案自己先删。
