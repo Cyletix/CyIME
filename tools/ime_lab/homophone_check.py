@@ -30,7 +30,7 @@ RIGHTED = [("xiedetailiaocaole", "写得太潦草了", "写的太潦草了"), ("
            ("touyundelihaixiangtu", "头晕得厉害想吐", "头晕的厉害想吐"), ("nongdewohenfanzao", "弄得我很烦躁", "弄的我很烦躁"),
            ("tazhangdekepiaoliangle", "她长得可漂亮了", "她长的可漂亮了"), ("zhengdegenzhendeyiyang", "整得跟真的一样", "整的跟真的一样"),
            ("erjiyidaishuiyebuli", "耳机一戴谁也不理", "耳机一带谁也不理"),
-           ("womaduinibuhaoma", "我妈对你不好吗", "我吗对你不好吗"), ("nijiushuoshinimaburangqu", "你就说是你妈不让去", "你就说是你吗不让去"),
+           ("womaduinibuhaoma", "我妈对你不好吗", "我吗对你不好吗"), ("nimashengrikuaidaole", "你妈生日快到了", "你吗生日快到了"), ("nimashentizenmeyang", "你妈身体怎么样", "你吗身体怎么样"),
            ("zuijindiaotoufadiaodelihai", "最近掉头发掉得厉害", "最近掉头发掉的厉害"),
            ("nashijiusuanleba", "那事就算了吧", "那是就算了吧"), ("zheshizenmegentashuo", "这事怎么跟他说", "这是怎么跟他说"), ("wozaozhidaozheshi", "我早知道这事", "我早知道这是"),
            ("doushiwodeshi", "都是我的事", "都是我的是")]
@@ -43,7 +43,7 @@ KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdej
         ("womeidaiyaoshi", "我没带钥匙", "我没戴钥匙"), ("tadaizhehaizi", "他带着孩子", "他戴着孩子"), ("taifengmingtiandenglu", "台风明天登陆", "台风明天登录"),
         ("dazhangpeng", "搭帐篷", "搭账篷"),
         ("tabazidandaiguazaixiongqian", "他把子弹带挂在胸前", "他把子弹戴挂在胸前"), ("anquandaiyaojihao", "安全带要系好", "安全戴要系好"), ("daishangnidewaitaoyifangxiayu", "带上你的外套以防下雨", "戴上你的外套以防下雨"), ("gaishuodewodoushuole", "该说的我都说了", "该说得我都说了"), ("wodeyehenhao", "我的也很好", "我得也很好"),
-        ("kanjianwomawozaimenkou", "看见我吗我在门口", "看见我妈我在门口"), ("shuilemawoshuibuzhao", "睡了吗我睡不着", "睡了妈我睡不着"),
+        ("shuilemawoshuibuzhao", "睡了吗我睡不着", "睡了妈我睡不着"), ("haijidewomahaojiumeijianle", "还记得我吗好久没见了", "还记得我妈好久没见了"), ("baobaowomahaobuhao", "抱抱我嘛好不好", "抱抱我妈好不好"),
         ("xiangxinwobameiwentide", "相信我吧没问题的", "相信我爸没问题的"), ("rangnichangchangwodelihai", "让你尝尝我的厉害", "让你尝尝我得厉害"),
         ("zheshiwoyemeixiangdaode", "这是我也没想到的", "这事我也没想到的"), ("jiuyinweizheshizangwu", "就因为这是赃物", "就因为这事赃物"), ("danshizhongyaodeshi", "但是重要的是", "但是重要的事"),
         ("nijuedezheshihaoshima", "你觉得这是好事吗", "你觉得这事好事吗"), ("nizheshiyoudianshangtoule", "你这是有点上头了", "你这事有点上头了"),
