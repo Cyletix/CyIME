@@ -102,12 +102,14 @@ void T9NgramModel::UsePairs(const std::string& path) const {
   static std::mutex mutex;
   std::lock_guard<std::mutex> lock(mutex);
   if (pairs_read_.load(std::memory_order_relaxed)) return;
-  double share = cyime::WordPairs::kShare;
+  double share = cyime::WordPairs::kShare, word_share = cyime::WordPairs::kWordShare;
 #if defined(CYIME_T9_WORK_COUNTERS)
   if (const char* v = std::getenv("CYIME_WEB_PAIRS_SHARE")) share = std::atof(v);
+  if (const char* v = std::getenv("CYIME_WEB_WORDS_SHARE")) word_share = std::atof(v);
 #endif
   auto pairs = std::make_unique<cyime::WordPairs>();
-  if (pairs->Load(path, words_count_, share, [&](const std::string& text) { return Id(text); })) {
+  if (pairs->Load(path, words_count_, share, word_share, [&](const std::string& text) { return Id(text); },
+                  [&](int32_t word) { return LnLower(word); })) {
     pairs_kept_ = std::move(pairs);
     pairs_.store(pairs_kept_.get(), std::memory_order_release);
   }
@@ -279,15 +281,13 @@ double T9NgramModel::Start(int32_t word, bool sentence_start) const {
 }
 
 double T9NgramModel::LogProb(int32_t history, int32_t word) const {
-  const double lower = word == kUnseen ? unseen_lower_ : LnLower(word);
+  if (word == kUnseen) return history == kUnseen ? unseen_lower_ : LnBackoff(history) + unseen_lower_;
+  const auto* pairs = WebPairs();
+  const double lower = LnLower(word) + (pairs ? pairs->Lift(word) : 0.0);
   if (history == kUnseen) return lower;
-  if (word != kUnseen) {
-    const int64_t found = FindBigram(begin_[history], begin_[history + 1], static_cast<uint32_t>(word));
-    const double own = found >= 0 ? BigramLogp(static_cast<uint64_t>(found)) : LnBackoff(history) + lower;
-    const auto* pairs = WebPairs();
-    return pairs ? pairs->Raise(history, word, own) : own;
-  }
-  return LnBackoff(history) + lower;
+  const int64_t found = FindBigram(begin_[history], begin_[history + 1], static_cast<uint32_t>(word));
+  const double own = found >= 0 ? BigramLogp(static_cast<uint64_t>(found)) : LnBackoff(history) + lower;
+  return pairs ? pairs->Raise(history, word, own) : own;
 }
 
 double T9NgramModel::LogProb3(int32_t history2, int32_t history, int32_t word) const {

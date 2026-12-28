@@ -6,13 +6,16 @@
 // falls back to how common the second word is by itself, and 到过 is commoner than 到货 anywhere. The table gives
 // ln P(second | first) as counted on the web (tools/ime_lab/web_pairs); the model takes the larger of its own value and
 // this one less kShare: a pair the model knows well keeps its own weight, and no pair gets rarer.
+// Most pairs are too rare for any table (苏州 发货), so the words are weighed as well: where the model falls back to the
+// second word by itself, that is the sum of its own ln_lower and the web's share of the word less kWordShare.
 // Not every model has the same words, so the table is kept as text and tied to a model's own numbers when read.
 //
-// cyime_web_pairs.bin: "CYWP1\n", uint32 bytes of the word list, the words one a line, then for every word that comes
-// first, in the order of the list: varint how many words before this one have none, varint n, n times (varint distance
+// cyime_web_pairs.bin: "CYWP1\n", uint32 bytes of the word list, the words one a line, one byte a word (-ln of its share
+// on the web * 10, 255: not known), then for every word that comes first, in the order of the list: varint how many words before this one have none, varint n, n times (varint distance
 // to the previous second word in the list, one byte -ln P * 16).
 #include <algorithm>
 #include <bitset>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -27,10 +30,11 @@ class WordPairs {
  public:
   // ln of the share a web pair is given against what the model has seen itself.
   static constexpr double kShare = -1.2;
+  static constexpr double kWordShare = -1.2;
 
-  // `id(text)`: the model's word, negative when it has none. `words`: how many the model has.
-  template <class Id>
-  bool Load(const std::string& path, uint32_t words, double share, const Id& id) {
+  // `id(text)`: the model's word, negative when it has none. `words`: how many the model has. `lower(id)`: its ln_lower.
+  template <class Id, class Lower>
+  bool Load(const std::string& path, uint32_t words, double share, double word_share, const Id& id, const Lower& lower) {
     std::ifstream file(path, std::ios::binary);
     if (!file) return false;
     const std::string data{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
@@ -49,6 +53,14 @@ class WordPairs {
       at = stop + 1;
     }
     at = end;
+    if (data.size() - at < ids.size()) return false;
+    std::vector<uint8_t> lift(words, 0);
+    for (size_t i = 0; i < ids.size(); ++i) {
+      const auto byte = static_cast<unsigned char>(data[at++]);
+      if (ids[i] < 0 || byte == 255) continue;
+      const double more = std::log1p(std::exp(word_share - byte / 10.0 - lower(ids[i])));
+      lift[ids[i]] = static_cast<uint8_t>(std::min(255.0, more * kLiftScale + 0.5));
+    }
     bool good = true;
     const auto number = [&]() {
       uint32_t value = 0;
@@ -74,7 +86,8 @@ class WordPairs {
           rows.push_back({ids[first], static_cast<uint32_t>(ids[second]), static_cast<float>(value)});
       }
     }
-    if (!good || rows.empty()) return false;
+    if (!good) return false;
+    lift_ = std::move(lift);
     std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
       return a.first != b.first ? a.first < b.first : a.second < b.second;
     });
@@ -105,10 +118,14 @@ class WordPairs {
     return found == to || *found != static_cast<uint32_t>(second)
         ? own : std::max<double>(own, value_[static_cast<size_t>(found - next_.begin())]);
   }
+  // How much commoner a word is, by itself, than the model's ln_lower says.
+  double Lift(int32_t word) const { return lift_[word] / kLiftScale; }
   size_t Size() const { return next_.size(); }
 
  private:
+  static constexpr double kLiftScale = 32;
   static uint32_t Bits(uint64_t value) { return static_cast<uint32_t>(std::bitset<64>(value).count()); }
+  std::vector<uint8_t> lift_;             // of every word of the model
   std::vector<uint64_t> has_;             // one bit a word of the model: whether it comes first in a pair
   std::vector<uint32_t> rank_, begin_;    // how many such words before each 64; where the pairs of each start
   std::vector<uint32_t> next_;            // the second words, ascending within each first

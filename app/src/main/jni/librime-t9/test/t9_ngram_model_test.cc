@@ -278,6 +278,7 @@ TEST_F(NgramModelTest, APairOfTheWebRaisesWhatTheModelFindsRare) {
   std::string data = "CYWP1\n";
   const uint32_t bytes = static_cast<uint32_t>(words.size());
   data.append(reinterpret_cast<const char*>(&bytes), 4).append(words);
+  data += "\xFF\xFF\x05\xFF";                  // 火星 is weighed by itself, for nothing
   data += std::string("\0\2\1\1\2\xF0", 6);  // 我: 们 at -1/16, 的 at -15
   data += std::string("\0\1\2\1", 4);          // 们: 火星
   data += std::string("\1\1\0\1", 4);          // 火星 has none; 的: 我 at -1/16
@@ -303,9 +304,26 @@ TEST_F(NgramModelTest, APairOfTheWebRaisesWhatTheModelFindsRare) {
   for (size_t cut = 0; cut < data.size(); ++cut) {
     std::ofstream(table, std::ios::binary) << data.substr(0, cut);
     cyime::WordPairs pairs;
-    pairs.Load(table, model->Words(), 0, [&](const std::string& text) { return model->Id(text); });
+    pairs.Load(table, model->Words(), 0, 0, [&](const std::string& text) { return model->Id(text); }, [](int32_t) { return -9.0; });
     EXPECT_LE(pairs.Size(), 3u);
   }
+}
+
+// 们 is as common on the web as one word in e: raised where the model falls back to it, not where it has the pair.
+TEST_F(NgramModelTest, AWordOfTheWebIsRaisedWhereTheModelFallsBackToIt) {
+  const std::string path = (directory / "words.lm").string(), table = (directory / "words.bin").string();
+  cyime_t9_ngram::WriteStats stats;
+  ASSERT_TRUE(cyime_t9_ngram::WriteV3(path, TinyModel(), &stats));
+  auto model = T9NgramModel::Open(path);
+  ASSERT_TRUE(model);
+  const int32_t wo = model->Id("我"), men = model->Id("们"), de = model->Id("的");
+  const double alone = model->LogProb(T9NgramModel::kUnseen, men), back = model->LogProb(de, men), known = model->LogProb(wo, men);
+  std::ofstream(table, std::ios::binary) << std::string("CYWP1\n\4\0\0\0", 10) << "们\n" << "\x0A";
+  model->UsePairs(table);
+  const double lift = std::log1p(std::exp(-1 + cyime::WordPairs::kWordShare - alone));
+  EXPECT_NEAR(alone + lift, model->LogProb(T9NgramModel::kUnseen, men), 0.02);
+  EXPECT_NEAR(back + lift, model->LogProb(de, men), 0.02);
+  EXPECT_EQ(known, model->LogProb(wo, men));
 }
 
 TEST_F(NgramModelTest, WithoutATableThereAreNoNames) {
