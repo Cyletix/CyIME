@@ -39,7 +39,7 @@ NEXT = [("tayousancengzhanting", "它有三层暂停", ("它有三层展厅",)),
 # 只在 34 MB 那档重排（t9_rerank-r6-pro.onnx）上看，17 MB 那档这几句首选本来就是「他有…」。
 FIRST = [("tayousancengzhanting", "它有三层展厅", "它有三层暂停"), ("tayoulianggezhanting", "它有两个展厅", "它有两个暂停"),
          ("talimianyouliangcengzhanting", "它里面有两层展厅", "它里面有两层暂停")]
-# 误读那句领先得多的不换（没选过也是第一）：战士回去、别捉急 读得对，可多半不是要打的。
+# 误读那句领先得多的不换（没选过也是第一）：战士回去、别捉急 读得对，可多半不是要打的。14 键上 捉急 本来就在前（误读扣的 8 分扣出来的，2026-12-27 起），不看那句。
 FAR = [("zhanshihuiqu", "暂时回去"), ("woxianzaihenzhuoji", "我现在很着急")]
 # 照误读选过一次，同一句以后就照他的（放在最后打，前面的不受影响）。字母键盘换一句也认；九键只学整句，换了前面的字还会问一次。
 ONCE = [("tayousancengzhanting", "它有三层暂停", ("gongsiyousigezhanting", "公司有四个暂停"))]
@@ -72,7 +72,7 @@ def main() -> int:
                 rows += [f"R\t3\t{keys(code)}\t{word}", f"M\tpicked\t{keys(line)}\t{misread}"]
             if name != "14键" and (work / "tpl/t9_rerank.onnx").resolve().stat().st_size > 25_000_000:
                 rows[1:1] = [f"M\tfirst\t{keys(code)}\t{right}" for code, right, _ in FIRST]
-            rows[1:1] = [f"M\t1\t{keys(code)}\t{text}" for code, text in FAR]
+            rows[1:1] = [f"M\t1\t{keys(code)}\t{text}" for code, text in FAR if name != "14键" or "着急" not in text]
             for code, text, (other, there) in ONCE:
                 rows += [f"R\t1\t{keys(code)}\t{text}", f"M\t1\t{keys(code)}\t{text}"]
                 rows += [f"M\t1\t{keys(other)}\t{there}"] if name != "九键" else []
