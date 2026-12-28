@@ -2787,6 +2787,7 @@ class CandidatePolicy : public Filter {
     vector<double> values, picks, typed;
     vector<char> lines;
     vector<char> made;     // of several words
+    std::map<string, double> listed;  // what the dictionary gives those that are one word of it (unread_words.h)
     vector<char> hand;     // of several words, each picked by hand after the one before it
     vector<double> alone;  // after a mark or at the start: the values words are compared by among themselves
     bool picked_first = false;  // the first was picked before: after a mark no made-up sentence passes it
@@ -2909,6 +2910,7 @@ class CandidatePolicy : public Filter {
       const double common = !sentence ? p->weight()
           : sentence->components().size() == 1 ? sentence->components().front().weight : anywhere;
       words.push_back(p->text());
+      if (one_word(p)) listed.emplace(p->text(), T9DictionaryWeight(sentence ? sentence->components().front() : p->entry()));
       lines.push_back(sentence != nullptr);
       made.push_back(sentence && sentence->components().size() > 1);
       by_place_too = !(after_mark && (numeric || characters < 3 || !PiecesAtStart()));
@@ -3013,7 +3015,10 @@ class CandidatePolicy : public Filter {
     }
     // The Han characters right before the cursor, as the edit model reads them; after a mark, the text with its marks.
     if (!T9ScoreSentencesSync(word_model_, after_mark ? left : string(run, left.end()), words, &scores, 1)) return {};
-    T9HelpUnreadWords(word_model_, after_mark ? left : string(run, left.end()), edit_model_.get(), words, [&](size_t j, const auto& use) { use(words[j]); }, &scores);
+    T9HelpUnreadWords(word_model_, after_mark ? left : string(run, left.end()), edit_model_.get(), words, [&](size_t j, const auto& use) {
+      const auto at = listed.find(words[j]);
+      use(words[j], at == listed.end() ? -std::numeric_limits<double>::infinity() : at->second);
+    }, &scores);
     for (size_t i = 0; i < words.size(); ++i) {
       if (!std::isfinite(scores[i])) return {};
       values[i] += (after_mark ? kAfterMarkWeight : word_weight_) * scores[i];

@@ -14,26 +14,35 @@
 #include <utility>
 #include <vector>
 
+#include <modern_words.h>
+#include <rime/dict/vocabulary.h>
 #include <t9_ngram_model.h>
 #include <t9_sentence_scorer.h>
 
 namespace rime {
 
+// What the dictionary alone gives a word, ln P without what the user's picks added. A word only the user has comes out as an unknown one.
+inline double T9DictionaryWeight(const DictEntry& word) {
+  return word.evidence > 0 ? word.sentence_weight - word.evidence_bonus : word.weight;
+}
+
 // Adds to the sentence model's `scores` of `texts`, read after `left_context`, what it lacks of the words it does not know. `each_word(j, use)` calls
-// use(word) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
+// use(word, its T9DictionaryWeight) for the words `texts[j]` was made of. A word of one of them is helped in all that spell it: two sentences with
 // 蒙脱石散 stay as far apart as they were.
 template <class EachWord>
 void T9HelpUnreadWords(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
                        const std::vector<std::string>& texts, EachWord each_word, std::vector<double>* scores) {
   if (!ngram || scores->size() != texts.size()) return;
   std::map<std::string, double> counted;
-  const auto note = [&](const std::string& word) {
+  const auto note = [&](const std::string& word, double weight) {
     // Two to eight Han characters.
     if (word.size() < 6 || word.size() > 24 || static_cast<unsigned char>(word[0]) < 0xE0 || counted.count(word)) return;
     const int32_t id = ngram->Id(word);
-    if (id == T9NgramModel::kUnseen) return;
-    const double counts = ngram->LogProb(T9NgramModel::kUnseen, id);
-    if (counts < T9UnreadCount()) counted.emplace(word, counts);
+    const double modern = cyime::ModernWord(word);
+    double counts = std::isfinite(modern) ? modern + T9ModernToModel() : modern;
+    if (id != T9NgramModel::kUnseen) counts = std::max(counts, ngram->LogProb(T9NgramModel::kUnseen, id));
+    else if (weight >= T9UncountedWeight()) counts = std::max(counts, weight + T9UncountedToModel());  // (not for NaN)
+    if (std::isfinite(counts) && (id == T9NgramModel::kUnseen || counts < T9UnreadCount() || std::isfinite(modern))) counted.emplace(word, counts);
   };
   for (size_t j = 0; j < texts.size(); ++j)
     if (std::isfinite((*scores)[j])) each_word(j, note);
@@ -76,7 +85,7 @@ template <class SentenceOf>
 void T9HelpUnreadSentences(const std::string& model, const std::string& left_context, const T9NgramModel* ngram,
                            const std::vector<std::string>& texts, SentenceOf sentence, std::vector<double>* scores) {
   T9HelpUnreadWords(model, left_context, ngram, texts, [&](size_t j, const auto& use) {
-    for (const auto& word : sentence(j).components()) use(word.text);
+    for (const auto& word : sentence(j).components()) use(word.text, T9DictionaryWeight(word));
   }, scores);
 }
 

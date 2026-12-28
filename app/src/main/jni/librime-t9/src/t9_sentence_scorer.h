@@ -82,6 +82,11 @@ bool T9UnreadWords(const std::string& model, const std::string& left_context, co
                    const std::vector<T9CountedWord>& words, std::vector<double>* help);
 // The most the counts may say of a word that is asked about: the model knows every common one.
 double T9UnreadCount();
+// A word the word model has never seen (its corpus ends about 2020: 拼多多, 科目二, 盒马) counts for what the dictionary weighs it at plus
+// T9UncountedToModel(); one below T9UncountedWeight() for nothing.
+double T9UncountedWeight();
+double T9UncountedToModel();
+double T9ModernToModel();
 // The same as T9ScoreSentencesSync for the beginnings of sentences, of any length from one character on, in a search from the first key to the
 // last: T9BeginSentenceSearch, then a T9ScoreBeginnings at every place. What one call reads is there for the next, so a
 // beginning costs its last characters only; it is given back when the refinement ends (T9SetRefiningSentences(false)).

@@ -27,6 +27,7 @@
 #include <rime/gear/script_translator.h>
 #include <rime/gear/translator_commons.h>
 #include <sentence_dump.h>
+#include <modern_words.h>
 #include <t9_ngram_model.h>
 #include <called_names.h>
 #include <t9_sentence_scorer.h>
@@ -618,16 +619,18 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
   const bool initials = consonants_only && !keys_per_syllable && initials_choices > 0 && T9InitialsOnly(in);
   if (ngram && (initials || (!consonants_only && groups >= 2))) {
     // Substring -> model word id, kept across keys (consecutive n-bests share most substrings).
-    thread_local std::unordered_map<string, int32_t> ids;
+    struct Read { int32_t id; double modern; };  // modern_words.h
+    thread_local std::unordered_map<string, Read> ids;
     thread_local const T9NgramModel* ids_model = nullptr;
     if (ids_model != ngram || ids.size() > 65536) { ids.clear(); ids_model = ngram; }
-    auto word_id = [&](const string& word) {
+    auto word_read = [&](const string& word) {
       auto found = ids.find(word);
       if (found != ids.end()) return found->second;
-      const int32_t id = ngram->Id(word);
-      ids.emplace(word, id);
-      return id;
+      const Read read{ngram->Id(word), cyime::ModernWord(word)};
+      ids.emplace(word, read);
+      return read;
     };
+    auto word_id = [&](const string& word) { return word_read(word).id; };
     // ln P(text): summed over its splits into model words (words up to 8 characters) under the
     // bigram/trigram chain, so 被嫌弃了 and 被掀起了 compare as text whatever words Rime used; plus the
     // sentence-position rules Rime applied while making it (吧 not first, 被 not last). A small beam of
@@ -815,7 +818,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           if (states[start].empty()) continue;
           if (start < closest && std::none_of(wholes.begin(), wholes.end(), [&](const Whole& w) {
                 return w.reach && w.start == start && w.end == end; })) continue;
-          const int32_t id = word_id(text.substr(at[start], at[end] - at[start]));
+          const auto [id, modern] = word_read(text.substr(at[start], at[end] - at[start]));
           const auto whole = id == ::T9NgramModel::kUnseen
               ? std::find_if(wholes.begin(), wholes.end(), [&](const Whole& w) { return w.start == start && w.end == end; })
               : wholes.end();
@@ -824,7 +827,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           // has it as a word.
           const auto said = names && end - start <= 2 && names->FollowsAny(states[start])
               ? names->Of(text.substr(at[start], at[end] - at[start])) : cyime::PersonNames::Said{};
-          if (unread && !said.Any()) continue;
+          if (unread && !said.Any() && !std::isfinite(modern)) continue;
           for (const State& from : states[start]) {
             const auto next_word = [&](int32_t word) {
               return from.started ? ngram->LogProb3(from.prev2, from.prev1, word) : ngram->Start(word, ngram_sentence_start);
@@ -832,8 +835,9 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             double as_name = said.Any() && from.started ? names->Next(from.prev1, said) : cyime::PersonNames::Never();
             if (whole != wholes.end() && whole->known_by != ::T9NgramModel::kUnseen)
               as_name = next_word(whole->known_by) + names->After(whole->known_by) + std::log(cyime::PersonNames::kKnown);
-            if (unread && !std::isfinite(as_name)) continue;
-            const double as_word = unread ? cyime::PersonNames::Never() : whole != wholes.end() ? whole->weight : next_word(id);
+            if (unread && !std::isfinite(as_name) && !std::isfinite(modern)) continue;
+            const double as_word = cyime::PersonNames::Either(
+                unread ? cyime::PersonNames::Never() : whole != wholes.end() ? whole->weight : next_word(id), modern);
             const double value = from.value + cyime::PersonNames::Either(as_word, as_name);
             const State next{value, from.started ? from.prev1 : root, id, true};
             // One state per last word (it decides the next transition), the best kStates kept.
@@ -930,10 +934,10 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       if (learned_share > 0 && learned_prior > 0)
         for (const auto& word : sentence.components()) {
           if (!(word.evidence_bonus > 0)) continue;
-          const int32_t id = word_id(word.text);
+          const auto [id, modern] = word_read(word.text);
           if (id == ::T9NgramModel::kUnseen) continue;
           bonus += cyime::LearnedTextBonus(word.evidence_bonus, word.evidence / learned_prior,
-                                           ngram->LogProb(::T9NgramModel::kUnseen, id));
+                                           std::max(modern, ngram->LogProb(::T9NgramModel::kUnseen, id)));
         }
       return bonus;
     };

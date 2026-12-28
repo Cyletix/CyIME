@@ -1,0 +1,35 @@
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <set>
+#include <sstream>
+#include <string>
+
+#include "modern_words.h"
+
+using cyime::ModernWord;
+
+TEST(ModernWords, WhatTheyAreWorth) {
+  EXPECT_DOUBLE_EQ(ModernWord("拼多多"), cyime::kEverydayWord);
+  EXPECT_DOUBLE_EQ(ModernWord("表情包"), cyime::kEverydayWord) << "the last of the first list";
+  EXPECT_DOUBLE_EQ(ModernWord("企微"), cyime::kKnownWord);
+  EXPECT_DOUBLE_EQ(ModernWord("裸辞"), cyime::kKnownWord) << "the last of the second";
+  for (const char* none : {"", "拼", "拼多", "拼多多 ", "饺子", "指甲", "思维", "上压力", "\xE6\x8B"}) EXPECT_FALSE(std::isfinite(ModernWord(none))) << none;
+}
+
+TEST(ModernWords, TheLists) {
+  std::set<std::string> seen;
+  for (const char* list : {cyime::kEverydayWords, cyime::kKnownWords}) {
+    const std::string text = list;
+    ASSERT_FALSE(text.empty());
+    EXPECT_EQ(text.back(), ' ') << "the last word would be lost";
+    EXPECT_EQ(text.find("  "), std::string::npos);
+    std::istringstream words(text);
+    for (std::string word; words >> word;) {
+      EXPECT_TRUE(seen.insert(word).second) << word << " twice";
+      EXPECT_EQ(word.size() % 3, 0u) << word;
+      EXPECT_GE(word.size(), 6u) << word;
+      EXPECT_LE(word.size(), 24u) << word << ": the sentences are read in words of eight characters at most";
+    }
+  }
+}
