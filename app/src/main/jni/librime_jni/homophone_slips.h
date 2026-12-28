@@ -100,7 +100,7 @@ inline bool SaysHow(const std::string& text, std::size_t next) {
         "脏", "乱", "干净", "漂亮", "清楚", "明白", "开心", "高兴", "舒服", "舒心", "愉快", "顺利", "及时", "仔细", "认真", "详细", "严实", "严重", "厉害",
         "精彩", "到位", "周到", "完美", "完整", "整齐", "彻底", "透彻", "自然", "随意", "轻松", "辛苦", "痛苦", "难受", "难过", "难看", "可爱", "可怜",
         "飞快", "飞起", "起劲", "过火", "过分", "离谱", "热闹", "暖和", "凉快", "结实", "牢", "幸福", "快乐", "潇洒", "优雅", "可笑", "合适", "合理",
-        "胖", "瘦", "软", "烂", "软烂", "硬", "脆", "透", "嫩", "浓", "淡", "亮", "响", "圆", "直", "生动", "踏实", "体面", "恶心",
+        "胖", "瘦", "软", "烂", "软烂", "硬", "脆", "透", "嫩", "浓", "淡", "生动", "踏实", "体面", "恶心",
         "专业", "地道", "正宗", "稀烂", "粉碎", "通红", "死死", "狠", "凶", "久", "长", "短", "厚", "薄", "细", "粗", "满意", "尽兴", "习惯"}) {
     if (text.compare(next, word.size(), word) != 0) continue;
     const std::size_t end = next + word.size();
@@ -182,7 +182,10 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
                    !(at >= 6 && text.compare(at - 6, 3, text, at - 3, 3) == 0);
   // 弄得我很烦躁, 搞得人家措手不及, 整得跟真的一样, 吵得我睡不着.
   const bool made = EndsWithOneOf(text, at, {"弄", "搞", "整", "闹", "害", "惹", "逗", "吵", "堵", "挤", "晒", "晕", "闷", "哭", "摔", "淋", "吃", "喝", "说"}) &&
-                    OneOf(text, next, {"我", "你", "他", "她", "大家", "人家", "自己", "跟", "像", "满", "浑身", "头"});
+                    OneOf(text, next, {"我", "你", "他", "她", "大家", "人家", "自己", "跟", "像", "满", "浑身", "头"}) &&
+                    // 都是你害的你逼的, 是我说的我不想说; 那你说的跟财政大权有什么关系.
+                    !(at >= 6 && text.compare(at - 6, 3, text, next, 3) == 0) &&
+                    !(OneOf(text, next, {"跟"}) && EndsWithOneOf(text, at, {"说", "吃", "喝"}));
   const bool like = OneOf(text, next, {"跟", "像"}) && !whose &&
                     (text.find("一样", next) != std::string::npos || text.find("似的", next) != std::string::npos);
   if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || (!FourSayHow(text, next) && !CanBeDone(text, next)))) return false;
