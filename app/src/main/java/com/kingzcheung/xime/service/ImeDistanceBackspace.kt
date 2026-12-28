@@ -158,8 +158,14 @@ internal class DragCode private constructor(
     /** 有已选定段时按真键回放，记已删了几个；滑回来不恢复（和九键数字同一条规矩）。 */
     private var applied = 0
     private var last: RimeProcessResult? = null
+    /**
+     * 已经删到没有可删的（未上屏那段删空了）。组合这时已经被引擎清掉，
+     * 再从原始编码算回去就等于把 bkvayj 整个写回来，所以后面滑动一律不动。
+     */
+    private var exhausted = false
 
     fun move(engine: RimeEngine, count: Int, current: () -> Boolean): RimeProcessResult? {
+        if (exhausted) return last
         if (locked > 0) return moveByKeys(engine, count, current)
         val next = when {
             romaji -> dragRomaji(original, count)
@@ -178,6 +184,8 @@ internal class DragCode private constructor(
         } ?: return null
         expected = result.inputText
         revision = result.engineRevision
+        if (result.inputText.isEmpty()) exhausted = true
+        last = result
         return result
     }
 
@@ -193,6 +201,7 @@ internal class DragCode private constructor(
         applied = target
         expected = result.inputText
         revision = result.engineRevision
+        if (expected.length <= locked) exhausted = true
         last = result
         return result
     }
