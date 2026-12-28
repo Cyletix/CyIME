@@ -125,6 +125,52 @@ class AuxCodeSessionTest {
         assertTrue(s.isEmpty)
     }
 
+    /** GitHub 1272、1282：展开页笔画行筛还没选的第一个字，选掉一段就清，接着点就是筛下一个字。 */
+    @Test fun pageStrokesFilterTheFirstCharacterAndGoWithTheChoice() {
+        val s = AuxCodeSession()
+        assertTrue(s.addStrokeToFirst("zhongguo", 'S'))
+        assertFalse("不打开补码", s.isOpen)
+        assertTrue("辅助码开关都关着也留着", s.strokesOnly())
+        assertEquals("^\tS", s.spec { it })
+        assertEquals("辅 丨", s.label())
+        assertTrue(s.addStrokeToFirst("zhongguo", 'Z'))
+        assertEquals("^\tSZ", s.spec { it })
+        // 选「中」，26 键编码不变：笔画清了，剩下的不再被它筛。
+        assertTrue(s.chosen("zhongguo"))
+        assertTrue(s.isEmpty)
+        assertEquals("", s.label())
+        // 接着点就是筛「国」。
+        assertTrue(s.addStrokeToFirst("zhongguo", 'S'))
+        assertEquals("^\tS", s.spec { it })
+        // 退格一笔一笔退，退空了再退就是删拼音。
+        assertTrue(s.backspace("zhongguo"))
+        assertTrue(s.isEmpty)
+        assertFalse(s.backspace("zhongguo"))
+        // 又打了拼音：作废，和引擎同一条规则。
+        s.addStrokeToFirst("zhong", 'S')
+        assertTrue(s.prune("zhongg"))
+        assertTrue(s.isEmpty)
+        assertFalse(s.addStrokeToFirst("zhong", 'x'))
+        assertFalse(s.addStrokeToFirst("", 'S'))
+    }
+
+    /** 键上划的笔画照旧管刚打完的那个字，和展开页点的各管各的；「辅」开着时点的加进开着的那条。 */
+    @Test fun pageStrokesLeaveKeyStrokesAndTheOpenConditionAlone() {
+        val s = AuxCodeSession()
+        s.addStrokeAtEnd("zaitao", 'P')
+        s.addStrokeToFirst("zaitao", 'H')
+        assertEquals("^\tH\n6\tP", s.spec { it })
+        assertTrue(s.strokesOnly())
+        s.chosen("zaitao")
+        assertEquals(listOf(AuxCodeSession.Condition(6, "P")), s.conditions())
+        assertFalse(s.isLeading)
+        val open = AuxCodeSession()
+        open.toggle("zai")
+        assertTrue(open.addStrokeToFirst("zai", 'N'))
+        assertEquals(listOf(AuxCodeSession.Condition(3, "N")), open.conditions())
+        assertFalse(open.isLeading)
+    }
+
     /** 不用引导的条件（大写形码、划笔画、数字声调）照旧管最后一个字，能和筛第一个字同时在。 */
     @Test fun fromFirstKeepsConditionsAlreadyOnOtherCharacters() {
         val s = AuxCodeSession()

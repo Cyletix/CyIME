@@ -847,12 +847,15 @@ fun KeyboardView(
         var strokeDrawing by remember { mutableStateOf(false) }
         var strokeRevision by remember { mutableIntStateOf(0) }
         fun clearCandidateStroke() { strokeCode = ""; strokeWindow = false }
-        fun addCandidateStroke(code: Char) {
+        fun addCandidateStroke(code: Char, first: Boolean) {
             // 12-13（GitHub 991，他：两套笔画筛选要统一）：正在打拼音时，键盘上划的笔画、展开页笔画行点的笔画都交给引擎，
             // 和「辅」小键盘的笔画是同一条条件：整句候选都筛，空格上屏的是筛过的，退格一笔一笔退。
+            // [first]：展开页笔画行筛还没选的第一个字，选掉一段就清（GitHub 1272）；键上划的管刚打完的那个字。
             // 只剩联想词（已上屏）或在改句子里某个词时，没有引擎输入可挂，照旧在界面上筛眼前这几个词。
             if (candidateState.value.isComposing && sentenceEdit == null) {
-                callbacks.onKeyPress(com.kingzcheung.xime.service.AuxCodeController.STROKE_FILTER_PREFIX + code.lowercaseChar(), false)
+                val prefix = if (first) com.kingzcheung.xime.service.AuxCodeController.STROKE_FIRST_PREFIX
+                    else com.kingzcheung.xime.service.AuxCodeController.STROKE_FILTER_PREFIX
+                callbacks.onKeyPress(prefix + code.lowercaseChar(), false)
                 return
             }
             if (strokeTable == null) return
@@ -866,6 +869,8 @@ fun KeyboardView(
                 callbacks.onExtendCandidateStrip?.invoke()
             }
         }
+        fun addKeyStroke(code: Char) = addCandidateStroke(code, first = false)
+        fun addPageStroke(code: Char) = addCandidateStroke(code, first = true)
         LaunchedEffect(strokeRevision, strokeDrawing) {
             if (strokeWindow && !strokeDrawing) { kotlinx.coroutines.delay(1000); strokeWindow = false }
         }
@@ -2687,7 +2692,7 @@ fun KeyboardView(
                         engineRevision = displayedExpandedRevision,
                         associationCandidates = if (sentenceEdit != null) emptyList() else barAssociationWords.drop(barAssociationCount),
                         // 笔画筛选仅在开启了「笔画与声调辅助」或「笔画辅助」时显示，关闭后不干扰双拼直接辅助或普通展开选词。
-                        onStroke = if (expandedStrokeFilterAllowed) ::addCandidateStroke else null,
+                        onStroke = if (expandedStrokeFilterAllowed) ::addPageStroke else null,
                         strokeCode = strokeCode,
                         onClearStrokes = ::clearCandidateStroke,
                         backgroundColor = keyboardBgColor,
@@ -3082,7 +3087,7 @@ fun KeyboardView(
                                 Modifier.weight(1f).penKeyboardInk(inputPreferences.penKeyboardInk, keyboardInk, keyboardPalm)
                                     .keyboardStrokeAssistGesture(
                                     enabled = strokeSlideOn,
-                                    onStroke = ::addCandidateStroke,
+                                    onStroke = ::addKeyStroke,
                                     onDrawing = { strokeDrawing = it },
                                     onInk = ::updateCandidateStrokeInk,
                                 )

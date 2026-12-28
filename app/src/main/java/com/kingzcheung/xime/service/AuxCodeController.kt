@@ -87,11 +87,13 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
         const val CANCEL = "aux_cancel"
         const val BACK = "aux_back"
         /**
-         * 键盘上划的一笔、展开页笔画行点的一笔（"stroke_filter:h"）：直接给当前输入结尾那个字加笔画条件，走引擎，整句候选都筛
+         * 键盘上划的一笔（"stroke_filter:h"）：直接给当前输入结尾那个字加笔画条件，走引擎，整句候选都筛
          * （以前只在界面上筛已经载入的候选，空格上屏的还是没筛的，GitHub 991）。不以 aux_ 开头，免得被当成「辅」小键盘的键。
          * 只要布局能用辅助码就收，不看「笔画筛选」开关：这是用户在「键上滑动」里自己选的。
          */
         const val STROKE_FILTER_PREFIX = "stroke_filter:"
+        /** 展开页笔画行点的一笔（"stroke_first:h"）：筛还没选的第一个字，选掉一段就清（[AuxCodeSession.addStrokeToFirst]）。 */
+        const val STROKE_FIRST_PREFIX = "stroke_first:"
         /** 旧版合并开关（笔画+声调），仅用于向后兼容读取默认值；新版拆分为 [STROKE_KEY] 与 [TONE_KEY]。 */
         const val ENABLED_KEY = "aux_code_enabled"
         /** 笔画筛选开关（展开候选页底部五笔画 + 引导输入 hspnz + 无形码表时的双拼直接笔画），默认关。 */
@@ -400,7 +402,7 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
         val toneDigitCandidate = !hardware && tone != null && toneDigitsOn() &&
             service.keyboardViewModel.keyboardState.value !is com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState.Number &&
             !service.keyRouter.unicodeCodeDigit(key) && !service.keyRouter.continuesPhraseCode(key)
-        val strokeFilter = key.startsWith(STROKE_FILTER_PREFIX)
+        val strokeFilter = key.startsWith(STROKE_FILTER_PREFIX) || key.startsWith(STROKE_FIRST_PREFIX)
         val candidate = key == KEY || key.startsWith(PAD_PREFIX) || strokeFilter || (key == SpellingPatches.AUX_CODE_TRIGGER && hardware) ||
             semicolonAux || toneDigitCandidate || (uppercaseChar != null && uppercaseAuxOn()) || !session.isEmpty
         if (!candidate) return false
@@ -486,6 +488,11 @@ internal class AuxCodeController(private val service: XimeInputMethodService) {
             key.startsWith(STROKE_FILTER_PREFIX) -> {
                 val stroke = key.removePrefix(STROKE_FILTER_PREFIX).singleOrNull()?.uppercaseChar() ?: return true
                 session.addStrokeAtEnd(input, stroke)
+                return true
+            }
+            key.startsWith(STROKE_FIRST_PREFIX) -> {
+                val stroke = key.removePrefix(STROKE_FIRST_PREFIX).singleOrNull()?.uppercaseChar() ?: return true
+                session.addStrokeToFirst(input, stroke)
                 return true
             }
             key.startsWith(PAD_PREFIX) -> {

@@ -40,7 +40,8 @@ internal class AuxCodeSession {
     fun conditions(): List<Condition> = conditions.toList()
 
     /** 只有键上划下 / 笔画行点下的笔画（横竖撇点折），没开着补码：辅助码开关都关着时也要留到上屏。 */
-    fun strokesOnly(): Boolean = !isOpen && leading == null && conditions.all { c -> c.codes.all { it in "HSPNZ" } }
+    fun strokesOnly(): Boolean = !isOpen && leading.orEmpty().all { it in "HSPNZ" } &&
+        conditions.all { c -> c.codes.all { it in "HSPNZ" } }
 
     fun reset() {
         conditions.clear(); snapshot = ""; openOffset = null; autoClosedOffset = null
@@ -179,6 +180,20 @@ internal class AuxCodeSession {
         val offset = input.length
         snapshot = input
         put(offset, codesAt(offset) + stroke)
+        return true
+    }
+
+    /**
+     * 展开页笔画行点的一笔（GitHub 1272、1282）：看着候选点笔画，想的是还没选的第一个字，1.16.11 就是这样，选掉一段笔画就清、
+     * 接着筛下一个；1.16.12 起和键上划的笔画并成一条，成了筛最后一个字，选掉以后也不清。「辅」开着时照旧加进开着的那条。
+     */
+    fun addStrokeToFirst(input: String, stroke: Char): Boolean {
+        if (stroke !in "HSPNZ" || input.isEmpty()) return false
+        prune(input)
+        if (isOpen) return add(stroke)
+        autoClosedOffset = null
+        snapshot = input
+        leading = leading.orEmpty() + stroke
         return true
     }
 
