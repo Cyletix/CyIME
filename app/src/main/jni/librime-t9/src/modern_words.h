@@ -44,8 +44,8 @@ constexpr char kKnownWords[] =
     "早八 私教 企微 海投 盒马 问界 "
     "闪购 备孕 内推 代驾 元宇宙 医保卡 转账 花呗 借呗 秋招 春招 ";
 
-// Not new, but said to a landlord, a doctor or a colleague, hardly in the public replies the word model learnt from: 抄送 stands at
-// -14.8 there, 会议纪要 at -15.4, 还款日 at -18.4, and in a sentence they lost to 便送, 罚我 and 还乱七 (2026-12-29). How common they are is
+// Not new, but said to a landlord, a doctor or a colleague and hardly in the public replies the word model learnt from: 抄送 stands at
+// -14.8 there, 取餐 at -15.3, 还款日 at -18.4, and in a sentence they lost to 便送, 午餐 and 还乱七 (2026-12-29). How common they are is
 // a guess, as above. Those that share their keys with a common word are left out (税号 and 睡好, 理财 and 几百), but for a few that
 // the rest of the sentence tells apart (堂食 and 唐诗, 挂号 and 括号).
 constexpr char kErrandWords[] =
