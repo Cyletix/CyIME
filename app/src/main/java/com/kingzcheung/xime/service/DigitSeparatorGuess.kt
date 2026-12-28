@@ -10,6 +10,7 @@ import android.view.inputmethod.InputConnection
  * - 是数字：留着半角；
  * - 是别的（汉字、假名、标点、空格、回车、发送）：先把那个半角改回原来的全角 。，：再上屏它；
  * - 是同一个键再点一次（「。」「，」「：」「、」）：只把半角改成全角，不再多一个。
+ * 行首的一两位数字加点是列表编号（1. 买菜），不是句子：接着打空格、字、左括号时留着半角（#1318），[isListNumber]。
  * 改完紧接着按退格是撤销这次改动：改回半角，连同改动时跟着上屏的空格、换行一起退掉。
  * 关掉自动半角时直接上屏全角，同时记下一次退格转半角（[armDirectFullWidth]）。
  * 改之前都核对光标前确实是「数字 + 刚上的那个符号」，光标挪过、应用改过文字就不动。
@@ -61,6 +62,7 @@ internal class DigitSeparatorGuess {
         val full = active.full
         if (!ic.endsWithDigitAnd(active.half)) return false
         val sameKey = text == full.toString()
+        if (active.half == '.' && text[0].startsListItem() && ic.endsWithListNumber()) return false
         val trailing = when {
             sameKey -> ""
             text == " " || text == "\n" -> text
@@ -152,6 +154,28 @@ internal class DigitSeparatorGuess {
         fun digitBefore(before: CharSequence?): Boolean = before?.lastOrNull()?.isAsciiOrWideDigit() == true
 
         private fun Char.isAsciiOrWideDigit() = this in '0'..'9' || this in '０'..'９'
+
+        /**
+         * [before] 是光标前的字，[readsToStart] 表示已经读到输入框开头：最后一行只有一两位数字和一个半角点，就是列表编号。
+         * 三位以上的多半是句子里的数（100。），前面有别的字的也是（价格是5。）。
+         */
+        fun isListNumber(before: String, readsToStart: Boolean): Boolean {
+            val lineStart = before.lastIndexOf('\n') + 1
+            if (lineStart == 0 && !readsToStart) return false
+            val line = before.substring(lineStart).trimStart(' ', '\t', '\u3000')
+            return line.length in 2..3 && line.last() == '.' && line.dropLast(1).all { it.isAsciiOrWideDigit() }
+        }
+
+        /** 编号后面会接的：空格、字和字母、左括号左引号。句末标点、换行不算。 */
+        private fun Char.startsListItem() = this == ' ' || this == '\u3000' || isLetter() ||
+            category == CharCategory.START_PUNCTUATION || category == CharCategory.INITIAL_QUOTE_PUNCTUATION
+
+        private const val LIST_LINE = 16
+
+        private fun InputConnection.endsWithListNumber(): Boolean {
+            val before = runCatching { getTextBeforeCursor(LIST_LINE, 0)?.toString() }.getOrNull() ?: return false
+            return isListNumber(before, readsToStart = before.length < LIST_LINE)
+        }
 
         private fun InputConnection.endsWithDigitAnd(half: Char): Boolean {
             val before = runCatching { getTextBeforeCursor(2, 0)?.toString() }.getOrNull() ?: return false
