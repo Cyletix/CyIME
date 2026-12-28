@@ -44,6 +44,14 @@ constexpr char kKnownWords[] =
     "早八 私教 企微 海投 盒马 问界 "
     "闪购 备孕 内推 代驾 元宇宙 医保卡 转账 花呗 借呗 秋招 春招 ";
 
+// At home, at work, at the counter: everybody types them to each other, and hardly anybody posts them, which is what the word model was
+// counted on (报销单 -15.0, 取件码 -15.0, 尿不湿 -14.0 in it, 洗衣液 -12.3).
+constexpr double kErrandWord = -12.5;
+constexpr char kErrandWords[] =
+    "取件码 群公告 报销单 发货单 报价单 排班表 离职证明 收货地址 中介费 物业费 挂号费 停车费 高速费 社保卡 居住证 营业执照 "
+    "体检报告 尿不湿 拉拉裤 抽纸 插线板 充电头 充电线 晾衣架 油烟机 净水器 黄焖鸡 精装修 毛坯房 甲醛 血脂 血糖 抄送 尾款 "
+    "创可贴 退烧 兴趣班 车险 登机牌 学区房 ";
+
 // ln P of `word` when it is one of these; -infinity for any other.
 inline double ModernWord(const std::string& word) {
   static const std::unordered_map<std::string, double> words = [] {
@@ -58,6 +66,7 @@ inline double ModernWord(const std::string& word) {
     };
     add(kEverydayWords, kEverydayWord);
     add(kKnownWords, kKnownWord);
+    add(kErrandWords, kErrandWord);
     return all;
   }();
   if (word.size() < 6) return -std::numeric_limits<double>::infinity();
