@@ -355,7 +355,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 FileLogger.w("InputLatencyKind", "kind=${s.kind} n=${s.samples} total_p50_ms=${s.totalP50} " +
                     "total_p95_ms=${s.totalP95} total_max_ms=${s.totalMax} queue_p95_ms=${s.waitP95} " +
                     "exec_p50_ms=${s.executionP50} exec_p95_ms=${s.executionP95} " +
-                    "engine_p50_ms=${s.engineP50} engine_p95_ms=${s.engineP95} engine_max_ms=${s.engineMax}")
+                    "engine_p50_ms=${s.engineP50} engine_p95_ms=${s.engineP95} engine_max_ms=${s.engineMax} " +
+                    // 等主线程、在主线程上（改界面、等应用的输入框回应）各多久。
+                    "main_wait_p95_ms=${s.mainWaitP95} main_p50_ms=${s.mainP50} main_p95_ms=${s.mainP95}")
             }
         }, onQueued = { kind ->
             // 空格、标点要的就是整理好的那句，多等它一会儿；别的动作不等。

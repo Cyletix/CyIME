@@ -699,8 +699,8 @@ class T9InputController(
             DeleteResult.DELETED else DeleteResult.NOT_CONSUMED
         if (deleteResult == DeleteResult.DELETED) hold?.allowsDeletion(imeContent = true)
         val gen = uiGeneration.incrementAndGet()
-        kotlinx.coroutines.withContext(Dispatchers.Main) {
-            if (!accepts(admission, epoch)) return@withContext
+        EngineTimeMeter.onMain {
+            if (!accepts(admission, epoch)) return@onMain
             // 撤销计数与退格结果始终回调；仅当刷新仍是最新代际时应用，
             // 避免后续更快的按键刷新被本退格的旧状态覆盖。
             if (undoneCount > 0) {

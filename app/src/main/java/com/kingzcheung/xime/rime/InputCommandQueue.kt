@@ -6,13 +6,32 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.ContinuationInterceptor
 
-/** One finished queued action: a coarse kind label, queue wait, total execution and engine-lock time. No key or text. */
-data class InputCommandSample(val kind: String, val waitMillis: Long, val executionMillis: Long, val engineMillis: Long)
+/**
+ * One finished queued action: a coarse kind label, queue wait, total execution and engine-lock time. No key or text.
+ * [mainWaitMillis]：执行里等主线程空出来的时间；[mainMillis]：在主线程上做事的时间（改界面，和向应用的输入框读写、等它回应）。
+ */
+data class InputCommandSample(val kind: String, val waitMillis: Long, val executionMillis: Long, val engineMillis: Long,
+    val mainWaitMillis: Long = 0, val mainMillis: Long = 0)
 
 /** Engine-lock time of the queued action running on this thread; installed per action as a coroutine context element. */
 object EngineTimeMeter {
     internal val current = ThreadLocal<LongArray?>()
+    internal const val PARTS = 3
     fun add(nanos: Long) { current.get()?.let { it[0] += nanos } }
+
+    /**
+     * 切到主线程做 [block]，分开记等主线程多久、在主线程上多久（#1316：退格一下 124 毫秒、引擎 0 毫秒，
+     * 日志里看不出是主线程忙，还是应用的输入框回得慢）。
+     */
+    internal suspend fun <T> onMain(block: suspend CoroutineScope.() -> T): T {
+        val asked = System.nanoTime()
+        return withContext(Dispatchers.Main) {
+            val started = System.nanoTime()
+            val meter = current.get()
+            meter?.let { it[1] += started - asked }
+            try { block() } finally { meter?.let { it[2] += System.nanoTime() - started } }
+        }
+    }
 }
 
 /** One FIFO for a complete input action, including its suspended editor delivery and cleanup. */
@@ -52,7 +71,8 @@ class InputCommandQueue(
             val wait = (started - enqueued) / 1_000_000
             val execution = (nanoTime() - started) / 1_000_000
             runCatching { reportLatency(wait, execution) }
-            runCatching { reportSample(InputCommandSample(kind, wait, execution, meter[0] / 1_000_000)) }
+            runCatching { reportSample(InputCommandSample(kind, wait, execution, meter[0] / 1_000_000,
+                meter[1] / 1_000_000, meter[2] / 1_000_000)) }
         }
     }
 
@@ -73,7 +93,7 @@ class InputCommandQueue(
     ): Job {
         val turn = CompletableDeferred<Unit>()
         val enqueued = nanoTime()
-        val meter = LongArray(1)
+        val meter = LongArray(EngineTimeMeter.PARTS)
         val job = scope.launch(context + current.asContextElement(this) + EngineTimeMeter.current.asContextElement(meter)) {
             turn.await()
             try { measured(enqueued, kind, meter) { block() } }
@@ -93,7 +113,7 @@ class InputCommandQueue(
         val caller = currentCoroutineContext().minusKey(Job).minusKey(ContinuationInterceptor)
         val turn = CompletableDeferred<Unit>()
         val enqueued = nanoTime()
-        val meter = LongArray(1)
+        val meter = LongArray(EngineTimeMeter.PARTS)
         val result = scope.async(caller + current.asContextElement(this) + EngineTimeMeter.current.asContextElement(meter)) {
             turn.await(); measured(enqueued, kind, meter, block)
         }

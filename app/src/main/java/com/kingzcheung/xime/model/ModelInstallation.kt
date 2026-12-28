@@ -59,9 +59,14 @@ internal class ModelInstallGuard {
     }
 }
 
+/**
+ * [directory] 里名叫 [name] 的文件；名字跑出目录的（../、中间夹着指到外面的链接）一律拒绝。
+ * 最后一级不顺着链接走：models/ 里装好的候选模型是指向 rime/ 的软链接（[moveIntoRuntime]），要的是链接自己。
+ */
 internal fun modelDownloadFile(directory: File, name: String): File {
     val root = directory.canonicalFile
-    val file = File(root, name).canonicalFile
+    val named = File(root, name).toPath().normalize().toFile()
+    val file = named.parentFile?.let { File(it.canonicalFile, named.name) } ?: named
     if (name.isBlank() || name.startsWith('/') || name.startsWith('\\') ||
         Regex("^[A-Za-z]:").containsMatchIn(name) || file == root || !file.toPath().startsWith(root.toPath())) {
         throw IOException("模型文件路径超出下载目录")
@@ -99,9 +104,11 @@ internal fun validateDownloadedModel(directory: File, version: ModelVersion) {
 
 /**
  * 手机上已有内容相同的 [file]（[directories] 里同名、大小和 sha256 都一致）时放进 [target]，不用再下载；
- * 换整句模型的重排时，190 MB 的词组模型是同一个文件。优先硬链接，不行再复制。没有可用的返回 false。
+ * 换整句模型的重排时，190 MB 的词组模型是同一个文件。优先硬链接；建不了（安卓都建不了）而那份就在 [runtime]（rime/）里时放一个
+ * 指向它的软链接，安装时认得出是同一个文件；都不行再复制。没有可用的返回 false。
  */
-internal fun reuseModelFile(file: ModelFile, directories: List<File>, target: File): Boolean {
+internal fun reuseModelFile(file: ModelFile, directories: List<File>, target: File, runtime: File? = null,
+    link: (name: File, existing: File) -> Unit = ::hardLink): Boolean {
     if (file.sha256.isBlank() || file.sizeBytes <= 0) return false
     val existing = directories.map { modelDownloadFile(it, file.name) }.firstOrNull { candidate ->
         candidate.isFile && candidate.length() == file.sizeBytes &&
@@ -110,9 +117,13 @@ internal fun reuseModelFile(file: ModelFile, directories: List<File>, target: Fi
     target.parentFile?.mkdirs()
     target.delete()
     return try {
-        java.nio.file.Files.createLink(target.toPath(), existing.toPath())
+        link(target, existing.canonicalFile)
         true
     } catch (_: Exception) {
+        // models/ 里的是链接时顺着走到底，就是 rime/ 的那份。
+        val real = existing.canonicalFile
+        if (runtime != null && real.parentFile == runtime.canonicalFile && runCatching {
+                java.nio.file.Files.createSymbolicLink(target.toPath(), real.toPath()) }.isSuccess) return true
         runCatching { existing.copyTo(target, overwrite = true) }.onFailure { target.delete() }.isSuccess
     }
 }

@@ -11,12 +11,15 @@ internal class InputLatencyByKind(private val size: Int = 32) {
         val kind: String, val samples: Int,
         val totalP50: Long, val totalP95: Long, val totalMax: Long, val waitP95: Long,
         val executionP50: Long, val executionP95: Long, val engineP50: Long, val engineP95: Long, val engineMax: Long,
+        val mainWaitP95: Long, val mainP50: Long, val mainP95: Long,
     )
 
     private class Window(size: Int) {
         val waits = LongArray(size)
         val executions = LongArray(size)
         val engines = LongArray(size)
+        val mainWaits = LongArray(size)
+        val mains = LongArray(size)
         var count = 0
     }
 
@@ -27,6 +30,8 @@ internal class InputLatencyByKind(private val size: Int = 32) {
         window.waits[window.count] = sample.waitMillis.coerceAtLeast(0)
         window.executions[window.count] = sample.executionMillis.coerceAtLeast(0)
         window.engines[window.count] = sample.engineMillis.coerceAtLeast(0)
+        window.mainWaits[window.count] = sample.mainWaitMillis.coerceAtLeast(0)
+        window.mains[window.count] = sample.mainMillis.coerceAtLeast(0)
         window.count++
         if (window.count < size) return null
         val n = window.count
@@ -34,10 +39,13 @@ internal class InputLatencyByKind(private val size: Int = 32) {
         val waits = window.waits.copyOf(n).apply { sort() }
         val executions = window.executions.copyOf(n).apply { sort() }
         val engines = window.engines.copyOf(n).apply { sort() }
+        val mainWaits = window.mainWaits.copyOf(n).apply { sort() }
+        val mains = window.mains.copyOf(n).apply { sort() }
         val p50 = (n - 1) / 2
         val p95 = (n * 95 + 99) / 100 - 1
         window.count = 0
         return Summary(sample.kind, n, totals[p50], totals[p95], totals.last(), waits[p95],
-            executions[p50], executions[p95], engines[p50], engines[p95], engines.last())
+            executions[p50], executions[p95], engines[p50], engines[p95], engines.last(),
+            mainWaits[p95], mains[p50], mains[p95])
     }
 }
