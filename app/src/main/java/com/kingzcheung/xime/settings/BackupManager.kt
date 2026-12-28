@@ -697,13 +697,21 @@ object BackupManager {
         }
     }
 
+    private fun sameKind(now: Any?, restored: Any): Boolean = when (now) {
+        null -> true
+        is Set<*> -> restored is Set<*>
+        else -> now.javaClass == restored.javaClass
+    }
+
     fun restorePrefsJson(
         prefs: SharedPreferences,
         json: ByteArray,
         replace: Boolean = false,
         removeKeys: Set<String> = emptySet(),
     ) {
-        val values = parsePrefs(json)
+        // 本机已有的设置，备份里却是另一种类型（老版本换过存法、备份坏了）：写进去以后一读就崩，留着本机的。
+        val now = if (replace) emptyMap() else prefs.all.orEmpty()
+        val values = parsePrefs(json).filter { (key, value) -> sameKind(now[key], value) }
         val editor = prefs.edit()
         if (replace) editor.clear()
         removeKeys.forEach { editor.remove(it) }

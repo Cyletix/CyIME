@@ -710,7 +710,10 @@ object DeviceHost {
         val timestamp = description?.timestamp ?: 0L
         if (description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true ||
             description?.label == VerificationCodeSmsReceiver.CLIP_LABEL) return RawClip.Fresh(timestamp, null)
-        return RawClip.Fresh(timestamp, clip.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString())
+        val text = clip.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+        // 无痕、密码框里复制的，关了无痕以后也不给。
+        if (com.kingzcheung.xime.clipboard.PrivateCopies.contains(context, timestamp, text)) return RawClip.Fresh(timestamp, null)
+        return RawClip.Fresh(timestamp, text)
     }
 
     private fun profileOf(text: String?): ClipboardProfile? {

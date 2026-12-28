@@ -1169,8 +1169,11 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_HAPTIC_ON_KEYUP, enabled).apply()
     }
 
+    /** 每按一键都读：恢复过坏备份、类型不对时当没设，不能让键盘一按就退（GitHub 1035）。 */
+    private inline fun intOrZero(read: () -> Int): Int = try { read() } catch (_: ClassCastException) { 0 }
+
     fun getVibrationPressDuration(context: Context): Int {
-        return VibrationStrength.safeDuration(getPrefs(context).getInt(KEY_VIBRATION_PRESS_DURATION, 0))
+        return VibrationStrength.safeDuration(intOrZero { getPrefs(context).getInt(KEY_VIBRATION_PRESS_DURATION, 0) })
     }
 
     fun setVibrationPressDuration(context: Context, duration: Int) {
@@ -1178,7 +1181,7 @@ object SettingsPreferences {
     }
 
     fun getVibrationLongPressDuration(context: Context): Int {
-        return VibrationStrength.safeDuration(getPrefs(context).getInt(KEY_VIBRATION_LONG_PRESS_DURATION, 0))
+        return VibrationStrength.safeDuration(intOrZero { getPrefs(context).getInt(KEY_VIBRATION_LONG_PRESS_DURATION, 0) })
     }
 
     fun setVibrationLongPressDuration(context: Context, duration: Int) {
@@ -1186,7 +1189,7 @@ object SettingsPreferences {
     }
 
     fun getVibrationPressAmplitude(context: Context): Int {
-        return VibrationStrength.safeAmplitude(getPrefs(context).getInt(KEY_VIBRATION_PRESS_AMPLITUDE, 0))
+        return VibrationStrength.safeAmplitude(intOrZero { getPrefs(context).getInt(KEY_VIBRATION_PRESS_AMPLITUDE, 0) })
     }
 
     fun setVibrationPressAmplitude(context: Context, amplitude: Int) {
@@ -1194,7 +1197,7 @@ object SettingsPreferences {
     }
 
     fun getVibrationLongPressAmplitude(context: Context): Int {
-        return VibrationStrength.safeAmplitude(getPrefs(context).getInt(KEY_VIBRATION_LONG_PRESS_AMPLITUDE, 0))
+        return VibrationStrength.safeAmplitude(intOrZero { getPrefs(context).getInt(KEY_VIBRATION_LONG_PRESS_AMPLITUDE, 0) })
     }
 
     fun setVibrationLongPressAmplitude(context: Context, amplitude: Int) {

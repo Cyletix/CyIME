@@ -7,6 +7,7 @@ import android.util.Log
 import android.widget.Toast
 import com.kingzcheung.xime.clipboard.VerificationCodeSmsReceiver
 import com.kingzcheung.xime.clipboard.ClipboardManager
+import com.kingzcheung.xime.clipboard.PrivateCopies
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
 import com.kingzcheung.xime.plugin.core.sync.ClipboardSyncSession
@@ -78,11 +79,17 @@ class ClipboardSyncBridge(
             // A copy made while the keyboard was private (password field, incognito) stays on this phone,
             // like one the system marks sensitive: history may keep it hidden (#95), sync never sends it.
             // 「允许其他设备连接本机」 already follows the same rule.
-            return SyncClipboardSnapshot(text, description?.timestamp ?: 0,
+            val copiedAt = description?.timestamp ?: 0
+            val incognito = com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(appContext)
+            val privateNow = incognito || com.kingzcheung.xime.settings.IncognitoState.active
+            // 只记手动无痕的。浏览器无痕页、密码框打开着不等于这一条是在那里复制的：记下去平常复制的字就进不了历史了。
+            // 复制那一刻就在密码框里的，剪贴板历史那边记（ClipboardManager.readClipboard 的 live）。
+            if (incognito && clip != null) PrivateCopies.remember(appContext, copiedAt, text)
+            return SyncClipboardSnapshot(text, copiedAt,
                 description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true ||
                     description?.label == VerificationCodeSmsReceiver.CLIP_LABEL ||
-                    com.kingzcheung.xime.settings.IncognitoState.active ||
-                    com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(appContext) ||
+                    // 关了无痕再读到的还是那一条（同步关了又开、键盘重新弹出）：照旧不发。
+                    privateNow || PrivateCopies.contains(appContext, copiedAt, text) ||
                     // 通讯录插件开着时，联系人的名字、号码不发到别的设备。
                     com.kingzcheung.xime.contacts.ContactSuggestions.isContactText(text)).also { lastRead = it }
         }
