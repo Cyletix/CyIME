@@ -121,6 +121,37 @@ class ModelOnePlaceTest {
         onlyInRuntime(compactDir, runtime, "t9_ngram.lm", "t9_rerank.onnx")
     }
 
+    /** 换档换到一半进程被收掉：词组模型相同、重排还没换，不能认成新的一档，不然旧档的下载会被清掉。 */
+    @Test fun aHalfFinishedTierChangeBelongsToNobodyNew() {
+        val runtime = temporary.newFolder("rime")
+        val lite = tier("lite", version(words, rerank)); val liteDir = download(words, rerank)
+        val compact = tier("compact", version(words, "t9_rerank.onnx" to "eight layers")); val compactDir = download("t9_rerank.onnx" to "eight layers")
+        installCandidateModel(liteDir, runtime, lite.versions.single(), refused, ours)
+        Files.createSymbolicLink(File(compactDir, "t9_ngram.lm").toPath(), File(runtime, "t9_ngram.lm").toPath())
+        assertEquals("lite", activeVariant(runtime, listOf(compact to compactDir, lite to liteDir))?.id)
+    }
+
+    /** 「清除离线模型」会逐档删：rime/ 里整套是轻量档在用时，删精简档不能拆掉它。 */
+    @Test fun deletingOneTierLeavesTheTierInUseAlone() {
+        val lite = tier("lite", version(words, rerank)); val compact = tier("compact", version(words, "t9_rerank.onnx" to "eight layers"))
+        val tiers = listOf(lite, compact); val runtime = download(words, rerank)
+        assertTrue(usedByAnotherTier(runtime, compact, tiers))
+        assertFalse(usedByAnotherTier(runtime, lite, tiers))
+        assertFalse("谁都不完整时照旧按文件认", usedByAnotherTier(download(words), compact, tiers))
+    }
+
+    @Test fun aMoveCutOffBetweenItsTwoStepsIsFinishedNextTime() {
+        val source = download(rerank); val runtime = download(words)
+        val id = java.util.UUID.randomUUID()
+        Files.createSymbolicLink(File(source, ".t9_ngram.lm.$id.link").toPath(), File(runtime, "t9_ngram.lm").toPath())
+        Files.createSymbolicLink(File(source, ".t9_rerank.onnx.$id.link").toPath(), File(runtime, "t9_rerank.onnx").toPath())
+        finishInterruptedMoves(source)
+        assertTrue(isRuntimeLink(File(source, "t9_ngram.lm")))
+        assertEquals("rerank", File(source, "t9_rerank.onnx").readText())
+        assertTrue(hasDownloadedModelFiles(source, version(words, rerank)))
+        clean(source)
+    }
+
     @Test fun storagePageCountsTheModelOnceUnderModels() {
         val files = temporary.newFolder("files"); val runtime = File(files, "rime").apply { mkdirs() }
         val stored = File(files, "models/t9-ngram"); download(words, rerank).copyRecursively(stored)

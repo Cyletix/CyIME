@@ -44,7 +44,15 @@ internal object CandidateModelAssets {
         name in namesOf(if (model.id in CandidateModelCatalog.NGRAM_TIERS) ngramTiers() else listOf(model)) &&
             !SettingsPreferences.getPrefsPublic(context).getBoolean(disabledKey(model.id), false) &&
             // 下载的真文件在 rime/ 里（见 [moveIntoRuntime]），用户后来又把它换成自己的：大小对不上哪一版，可也不是包里该换回去的。
-            (model.versions.any { hasDownloadedModelFiles(dir, it) } || isRuntimeLink(File(dir, name)))
+            (model.versions.any { hasDownloadedModelFiles(dir, it) } || (isRuntimeLink(File(dir, name)) && File(dir, name).isFile) ||
+                // 换手机时系统备份不带软链接，只带 rime/ 里的真文件：按记着的版本认，不拿包里的盖掉用户选的那一档。
+                recordedInRuntime(context, model))
+    }
+
+    private fun recordedInRuntime(context: Context, model: ModelInfo): Boolean {
+        val recorded = com.kingzcheung.xime.settings.MarketVersionStore.getModelVersion(context, model.id) ?: return false
+        val version = model.versions.firstOrNull { it.version == recorded } ?: return false
+        return hasDownloadedModelFiles(File(context.filesDir, "rime"), version)
     }
 
     private fun ngramTiers(): List<ModelInfo> = catalog().filter { it.id in CandidateModelCatalog.NGRAM_TIERS }
@@ -101,6 +109,7 @@ internal object CandidateModelAssets {
 
     fun installAvailable(context: Context, models: List<ModelInfo> = catalog()) {
         for (model in models) {
+            runCatching { finishInterruptedMoves(ModelStorage.getModelDir(context, model.id)) }
             if (SettingsPreferences.getPrefsPublic(context).getBoolean(disabledKey(model.id), false)) continue
             val source = ModelStorage.getModelDir(context, model.id)
             val version = model.versions.firstOrNull { hasDownloadedModelFiles(source, it) } ?: continue
@@ -266,6 +275,11 @@ internal object CandidateModelAssets {
     /** Explicit deletion only removes known catalog content, never a custom same-name file. */
     fun removeRuntimeCopy(context: Context, model: ModelInfo): Boolean {
         val root = File(context.filesDir, "rime")
+        // 整句模型几档写同一套文件名，有的文件还是同一份：rime/ 里整套是别的档在用时，删这一档不能把它拆掉。
+        if (model.id in CandidateModelCatalog.NGRAM_TIERS && usedByAnotherTier(root, model, ngramTiers())) {
+            setDisabled(context, model.id, true)
+            return true
+        }
         // 任一已知版本（含旧格式）都算本条目的内容，才能删掉老版本留下的文件。
         val files = model.versions.flatMap { it.files }.map { it.name }.distinct().map { it to modelDownloadFile(root, it) }
         if (files.any { (name, file) -> file.exists() && !matchesAnyVersion(model, name, file) }) return false
@@ -336,8 +350,32 @@ internal fun activeVariant(runtime: File, variants: List<Pair<ModelInfo, File>>)
     return variants.firstOrNull { (model, dir) ->
         val stored = modelDownloadFile(dir, name)
         stored.isFile && runCatching { Files.isSameFile(stored.toPath(), installed.toPath()) }.getOrDefault(false) &&
-            (!isRuntimeLink(stored) || model.versions.any { hasDownloadedModelFiles(dir, it) })
+            (!isRuntimeLink(stored) || model.versions.any { version ->
+                // 换档换到一半（词组模型换了、重排还没换）时哪一档都不算。
+                hasDownloadedModelFiles(dir, version) && version.files.all { info -> runCatching {
+                    Files.isSameFile(modelDownloadFile(dir, info.name).toPath(), modelDownloadFile(runtime, info.name).toPath())
+                }.getOrDefault(false) }
+            })
     }?.first
+}
+
+/** [runtime] 里整套文件对得上别的一档的某一版，对不上 [model] 的任何一版。 */
+internal fun usedByAnotherTier(runtime: File, model: ModelInfo, tiers: List<ModelInfo>): Boolean {
+    fun complete(tier: ModelInfo) = tier.versions.any { hasDownloadedModelFiles(runtime, it) }
+    return !complete(model) && tiers.any { it.id != model.id && complete(it) }
+}
+
+private val MOVE_LINK = Regex("^\\.(.+)\\.[0-9a-fA-F-]{36}\\.link$")
+
+/** [moveIntoRuntime] 两次改名之间进程被收掉：文件已经到了 rime/，下载目录里只剩备好的链接，把它放到位；用不上的删掉。 */
+internal fun finishInterruptedMoves(dir: File) {
+    for (link in dir.listFiles().orEmpty()) {
+        val name = MOVE_LINK.matchEntire(link.name)?.groupValues?.get(1) ?: continue
+        if (!isRuntimeLink(link)) continue
+        val stored = File(dir, name)
+        if (!stored.exists() && !isRuntimeLink(stored) && link.isFile) Files.move(link.toPath(), stored.toPath())
+        else Files.deleteIfExists(link.toPath())
+    }
 }
 
 /** models/ 里指向 rime/ 同名文件的软链接（[moveIntoRuntime]）；rime/ 那边没了（断开的）也算。 */
@@ -353,6 +391,7 @@ internal fun hardLink(name: File, existing: File) { Files.createLink(name.toPath
  * 软链接也建不了时退回拷贝，两边各一份。
  */
 internal fun moveIntoRuntime(stored: File, destination: File, replace: Boolean = false) {
+    if (isRuntimeLink(stored)) throw IOException("${stored.name} 已经是指向 rime/ 的链接")
     if (!replace && destination.exists()) throw FileAlreadyExistsException(destination.path)
     fun publish(file: File) {
         if (replace) Files.move(file.toPath(), destination.toPath(),
