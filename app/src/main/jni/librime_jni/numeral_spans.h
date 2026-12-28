@@ -66,6 +66,25 @@ inline bool AnyEnd(const std::string& text, std::initializer_list<const char*> e
   return false;
 }
 
+// What is counted by the ninety. `clear`: nothing else reads so, whatever follows.
+struct Unit {
+  const char* text;
+  const char* readings[3];
+  bool clear;
+};
+constexpr Unit kUnits[] = {
+    {"平米", {"ping", "mi", ""}, true},   {"平方", {"ping", "fang", ""}, true}, {"厘米", {"li", "mi", ""}, true},
+    {"毫升", {"hao", "sheng", ""}, true}, {"公里", {"gong", "li", ""}, true},   {"公斤", {"gong", "jin", ""}, true},
+    {"分钟", {"fen", "zhong", ""}, true}, {"多斤", {"duo", "jin", ""}, true},   {"多块", {"duo", "kuai", ""}, true},
+    {"多岁", {"duo", "sui", ""}, true},   {"多分", {"duo", "fen", ""}, false},  {"多天", {"duo", "tian", ""}, false},
+    {"岁", {"sui", "", ""}, false},       {"斤", {"jin", "", ""}, false},       {"分", {"fen", "", ""}, false},
+    {"块", {"kuai", "", ""}, false},      {"天", {"tian", "", ""}, false},      {"度", {"du", "", ""}, false},
+    {"秒", {"miao", "", ""}, false}};
+// What may come right after a unit: 九十分以上, 九十块钱的油. Not 就是天气, 就是分手了.
+inline bool UnitEnds(const std::string& rest) {
+  return rest.empty() || AnyOf(rest, {"了", "的", "吗", "吧", "左右", "以上", "以下", "以内", "钱", "放假", "没"});
+}
+
 // `characters` of a sentence and the reading of each, without tones. Each kind says which characters it may take the place of:
 // a first version that left it to the sentence model (2026-12-28, not released) was right on the made-up numbers and made
 // 八点起 八点七, 打车就是快 打车九十块 and 有三十八度吧 有三十八度八.
@@ -86,6 +105,28 @@ inline std::vector<Span> Find(const std::vector<std::string>& characters, const 
   };
   for (std::size_t at = 0; at < count; ++at) {
     const std::string before = between(0, at);
+    // 考了就是八分, 体重就是斤, 高度就是厘米: 九十八分, 九十斤, 九十厘米 (2026-12-29). With a digit behind it 就是 may well be
+    // meant (那就是五分): the model has to like the number better by itself. Without one hardly anything else can stand there.
+    if (reads(at, "jiu") && reads(at + 1, "shi") && (between(at, at + 2) == "就是" || characters[at] == "酒")) {
+      const bool points = AnyEnd(before, {"那", "这", "也", "不", "还", "都", "只", "可", "要", "说的", "要的", "答案", "其实", "原来"});
+      for (const std::size_t digits : {1, 0}) {
+        const char* digit = digits && at + 2 < count ? Digit(readings[at + 2]) : nullptr;
+        if (digits && !digit) continue;
+        const std::string number = std::string("九十") + (digit ? digit : "");
+        const bool meant = digits && characters[at + 2] == digit;  // 就是八, not 就是吧
+        if (points || (at == 0 && meant)) continue;
+        for (const auto& unit : kUnits) {
+          std::size_t end = at + 2 + digits;
+          bool same = true;
+          for (const char* reading : unit.readings)
+            if (*reading) same = same && reads(end, reading), ++end;
+          if (!same || end > count || (!unit.clear && !UnitEnds(between(end, count)))) continue;
+          // 打车就是快, 西瓜就是甜 are what people say of things; 杯子就是碎了 the model tells from 奶奶九十岁了.
+          if (!digits && !unit.clear && AnyOf(between(at + 2, count), {"快", "甜", "紧", "近", "进", "妙", "分了"})) continue;
+          add(at, number + unit.text, meant ? 0 : AnyOf(between(at + 2, count), {"碎"}) ? 1 : 3);
+        }
+      }
+    }
     for (const auto& number : Numbers(readings, at)) {
       const std::size_t size = number.size() / 3, place = at + size;
       const std::string was = between(at, place), unit = place < count ? characters[place] : std::string();
