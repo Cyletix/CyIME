@@ -110,6 +110,38 @@ class T9RefineAfterDeleteTest {
         verify(engine).refineOmission(eq(revision), any())
     }
 
+    /** 停一下：整句拼好先放上来，夹简拼的那一遍做完有变化再换一次（2026-12-29 以前等全做完才一起放）。 */
+    private fun refineInTwo(look: () -> RimeProcessResult?) {
+        whenever(engine.t9RefinementState()).thenAnswer { 2 }
+        whenever(engine.refineQueuedT9Result(any(), any(), eq(true))).thenAnswer { revision++; snapshot().copy(preeditText = "sentence") }
+        whenever(engine.t9FurtherLookLeft()).thenAnswer { true }
+        whenever(engine.takeT9FurtherLook(any())).thenAnswer { look() }
+    }
+
+    @Test fun theSentenceIsShownBeforeTheLookThatFollows() {
+        var shownBeforeLook = -1
+        refineInTwo { shownBeforeLook = shown.size; revision++; snapshot().copy(preeditText = "look") }
+        "9466448673".forEach { controller.onDigitPressed(it.toString()); idle(50) }
+        val typed = revision
+        shown.clear()
+        // 整理和放上来都在这一格里：放上来是排给主线程的，做那一遍时已经排好了。
+        idle(1_000)
+        verify(engine).takeT9FurtherLook(eq(typed + 1))
+        verify(engine).refineOmission(eq(typed + 2), any())
+        assertEquals(0, shownBeforeLook)
+        assertEquals("look", shown.last().preedit)
+    }
+
+    @Test fun aLookThatChangesNothingLeavesTheSentenceAlone() {
+        refineInTwo { null }
+        "9466448673".forEach { controller.onDigitPressed(it.toString()); idle(50) }
+        shown.clear()
+        val typed = revision
+        idle(1_000)
+        assertEquals(listOf("sentence"), shown.map { it.preedit })
+        verify(engine).refineOmission(eq(typed + 1), any())
+    }
+
     @Test fun flickedSentenceIsHandedToTheKeyboard() {
         input = "womenquchifanx"; panel = "IDLE;;;;;0"; revision = 5
         delete()

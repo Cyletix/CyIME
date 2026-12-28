@@ -395,10 +395,19 @@ class T9InputController(
                         mainHandler.post { scheduleRefinement(revision, generation, admission, epoch, data, since ?: now) }
                         return@withContext
                     }
-                    val ranked = if (state == 2) rimeEngine.refineQueuedT9Result(revision) else null
-                    val edited = refineWhenPaused(data, ranked?.engineRevision ?: revision)
-                    if (edited || ranked != null) {
-                        refreshOnBackground(result = if (edited) null else ranked, admission = admission,
+                    val ranked = if (state == 2) rimeEngine.refineQueuedT9Result(revision, leaveLook = true) else null
+                    var latest = ranked
+                    if (state == 2 && rimeEngine.t9FurtherLookLeft()) {
+                        // 整句已经拼好，先放上来：后面找夹简拼的、查漏键的多半只往后面加候选，不让首选等它们。
+                        if (ranked != null && commands.queuedBehindForMillis == null) {
+                            refreshOnBackground(result = ranked, admission = admission, epoch = epoch, refineWhenIdle = false)
+                            latest = null
+                        }
+                        rimeEngine.takeT9FurtherLook(ranked?.engineRevision ?: revision)?.let { latest = it }
+                    }
+                    val edited = refineWhenPaused(data, latest?.engineRevision ?: ranked?.engineRevision ?: revision)
+                    if (edited || latest != null) {
+                        refreshOnBackground(result = if (edited) null else latest, admission = admission,
                             epoch = epoch, refineWhenIdle = false)
                     }
                 }

@@ -95,6 +95,11 @@ double T9ModernToModel();
 bool T9BeginSentenceSearch(const std::string& model, size_t keys, bool further = false);
 // Whether there is time in this pause for one more look (nobody waits, less than three quarters of its time gone).
 bool T9SearchMayAdd();
+// The next refinement leaves that further look out (T9SearchMayAdd is false) and T9FurtherLookLeft says so afterwards: the keyboard
+// shows what the search found first, then refines once more for the look, which has what is left of the time and of what was read.
+// Taken by one refinement; none is left out when nothing else was asked for (T9WantRefinement).
+void T9LeaveFurtherLook(bool leave);
+bool T9FurtherLookLeft();
 // False: no more of this search (a key waits, or its time is up); take what there is without it.
 bool T9ScoreBeginnings(const std::string& model, const std::string& left_context,
                        const std::vector<std::string>& texts, std::vector<double>* scores);

@@ -2821,12 +2821,25 @@ class RimeEngine {
         isInitialized && nativeHasSession() && nativeT9GetLeftPanelState().orEmpty().let { it.isEmpty() || it.startsWith("IDLE") }
     }
 
-    internal fun refineQueuedT9Result(revision: Long, awaited: Boolean = false): RimeProcessResult? = locked(keepSpeculation = true) {
+    /**
+     * 换上后台给整句打的分。[leaveLook]：最后找一遍夹简拼的句子留到 [takeT9FurtherLook]，拼好的整句先给人看
+     * （那一遍占停顿的三成左右，全拼打的句子几乎从不因它换首选）；有没有留下看 [t9FurtherLookLeft]。
+     */
+    internal fun refineQueuedT9Result(revision: Long, awaited: Boolean = false, leaveLook: Boolean = false): RimeProcessResult? =
+        refineT9(revision) { awaiting(awaited) { if (leaveLook) nativeLeaveFurtherLook(); nativeRefineT9Sentences() } }
+
+    /** 上一次 [refineQueuedT9Result] 把夹简拼的那一遍留下了，还没做。在按键线程上紧接着问。 */
+    internal fun t9FurtherLookLeft(): Boolean = locked(keepSpeculation = true) { isInitialized && nativeFurtherLookLeft() }
+
+    /** 补做留下的那一遍。编码变了、没留下、候选没有变时返回 null。 */
+    internal fun takeT9FurtherLook(revision: Long): RimeProcessResult? = refineT9(revision) { nativeTakeFurtherLook() }
+
+    private inline fun refineT9(revision: Long, crossinline native: () -> Boolean): RimeProcessResult? = locked(keepSpeculation = true) {
         if (speculationPending()) return@locked null
         settleSpeculation()
         if (!isCandidateRevisionCurrent(revision) || !isInitialized || !nativeHasSession() || nativeIsMaintaining()) return@locked null
         val before = nativeGetProcessResult(true)
-        if (!awaiting(awaited) { nativeRefineT9Sentences() }) return@locked null
+        if (!native()) return@locked null
         val after = nativeGetProcessResult(true)
         // 重排没有改变候选与编码时不升版本、不重新发布：此前看到的候选仍然有效，点击不会被当作过期丢弃。
         if (before.preeditText == after.preeditText && before.candidates.contentEquals(after.candidates)) return@locked null
@@ -2836,6 +2849,9 @@ class RimeEngine {
     private external fun nativeReloadSessionAfterMaintenance(): Boolean
     private external fun nativeT9RefinementState(): Int
     private external fun nativeRefineT9Sentences(): Boolean
+    private external fun nativeLeaveFurtherLook()
+    private external fun nativeFurtherLookLeft(): Boolean
+    private external fun nativeTakeFurtherLook(): Boolean
     private external fun nativeRefineOmission(): Boolean
     private external fun nativeRefineWords(): Boolean
     private external fun nativeKeyWaiting(commit: Boolean)

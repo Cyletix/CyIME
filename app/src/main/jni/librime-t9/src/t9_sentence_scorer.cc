@@ -984,6 +984,10 @@ size_t search_keys = 0;
 Clock::time_point search_began, commit_seen;
 bool commit_waits = false;
 double ms_per_key = 0;  // of recent searches; 0: none yet
+// T9LeaveFurtherLook: asked for the next refinement, in force for this one, and whether it left one out; how long its search
+// took, for the one that makes up for it, and that what it read is still kept.
+bool leave_next = false, leaves_look = false, look_left = false, still_read = false;
+double search_took = 0, search_resumes = 0;
 
 double MsSince(Clock::time_point from) { return std::chrono::duration<double, std::milli>(Clock::now() - from).count(); }
 
@@ -1523,7 +1527,7 @@ bool T9BeginSentenceSearch(const std::string& model, size_t keys, bool further) 
     search_open = true;
     search_reached_end = false;
     search_keys = std::max<size_t>(1, keys);
-    search_began = Clock::now();
+    search_began = Clock::now() - std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double, std::milli>(search_resumes));
     return true;
   } catch (const std::exception& error) {
     LOG(ERROR) << "T9 sentence search unavailable: " << error.what();
@@ -1565,8 +1569,13 @@ void T9SentenceSearchDone() {
 
 bool T9SearchMayAdd() {
   if (!refining || awaited || KeyWaits() || commits_waiting.load(std::memory_order_relaxed) != commits_before) return false;
-  return !kTimed || !search_open || 4 * MsSince(search_began) < 3 * kIdleMs;
+  if (kTimed && search_open && 4 * MsSince(search_began) >= 3 * kIdleMs) return false;
+  if (!leaves_look) return true;
+  look_left = true;
+  return false;
 }
+void T9LeaveFurtherLook(bool leave) { leave_next = leave; }
+bool T9FurtherLookLeft() { return look_left; }
 
 bool T9SearchHasTime() { return search_open && !awaited && !KeyWaits() && !SearchTimeUp() && !WiderTimeUp(); }
 
@@ -1644,11 +1653,18 @@ void T9SetRefiningSentences(bool active) {
     lists_before = lists_waiting.load(std::memory_order_relaxed);
     awaited = awaited_next;
     commit_waits = false;
+    leaves_look = leave_next && !awaited && !only_wanted;
+    search_resumes = look_left && !leaves_look ? search_took : 0;
+    leave_next = look_left = false;
     return;
   }
-  awaited = false;
-  if (!search_open) return;
+  awaited = leaves_look = false;
+  if (!search_open && !still_read) return;
+  search_took = search_open ? MsSince(search_began) : 0;
   search_open = false;
+  search_resumes = 0;
+  still_read = look_left;
+  if (still_read) return;  // the look that follows reads on from there
   std::lock_guard<std::mutex> lock(SharedScorer().infer_mutex);
   if (SharedScorer().instance && SharedScorer().instance->own) SharedScorer().instance->own->Remember(0);
 }
@@ -1669,6 +1685,7 @@ void T9ReleaseSentenceScorer() {
   ModelPathCache().Reset();
   grammar_loaded = false;
   refining = false;
+  look_left = still_read = false;
   requested = false;
 }
 void T9SetGrammarStatus(bool loaded) { grammar_loaded = loaded; }
