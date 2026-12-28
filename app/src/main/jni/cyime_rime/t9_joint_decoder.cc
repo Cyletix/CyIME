@@ -574,7 +574,12 @@ int HowTyped(const SyllableGraph& graph, const Code& code, size_t at, size_t to)
 // 一起回, with the h of hui). The sentence models know what people say, not that a whole saying was typed to its last key: of
 // 3000 sayings on nine keys the pause lost 39 and won none so. Of 148 thousand spoken sentences and what each is at every key
 // on the way, 190 spell such a word without being it (2026-12-28). A rare one is no such sign: 我就一个, 你就一个, 真实执法.
+// One of five characters or more is, when it is next to never written: such an entry is a name or an address (苏州虎丘区), which
+// the sentence models do not know. Of 200 thousand sentences, the keys of 222 were those of such a word and the sentence was the
+// word; of 5 they were and it was not. Between the two counts stand ways of speaking (应该怎么做, 你说得都对), and there the
+// models choose better: 79 of 2425 were something else.
 bool WholeWordLeads(const T9ScriptQuery& q, const Sentence& lead) {
+  constexpr double kNamed = 100;
 #if defined(CYIME_T9_WORK_COUNTERS)
   // Host comparisons: CYIME_WHOLE_WORD=0 is as before.
   static const double least = [] { const char* v = std::getenv("CYIME_WHOLE_WORD"); return v && *v ? std::atof(v) : 800.0; }();
@@ -582,8 +587,11 @@ bool WholeWordLeads(const T9ScriptQuery& q, const Sentence& lead) {
   constexpr double least = 800;
 #endif
   const auto& words = lead.components();
-  return least > 0 && words.size() == 1 && words.front().code.size() >= 4 &&
-         words.front().weight >= std::log(least) - 18.420680743952367 &&  // as DictEntryIterator has it, ln 1e8
+  if (least <= 0 || words.size() != 1) return false;
+  const auto& word = words.front();
+  const auto often = [](double count) { return std::log(count) - 18.420680743952367; };  // as DictEntryIterator has it, ln 1e8
+  return (word.weight >= often(least) ? word.code.size() >= 4
+                                      : word.code.size() >= 5 && word.weight < often(kNamed) && word.commit_count == 0) &&
          HowTyped(q.syllables, words.front().code, q.start, q.start + q.input.size()) == 1;
 }
 constexpr size_t kUnlisted = 12, kPieceCharacters = 3;
