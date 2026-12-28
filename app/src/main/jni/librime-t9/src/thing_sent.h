@@ -2,7 +2,7 @@
 //
 // 打我 stands on the same keys as 发我 on nine and 14 keys, 罚我 sounds the same, and in the public replies both models learnt from people
 // say 打我 far more often. After the name of a thing that is sent by phone it is hardly ever that (2026-12-29: of 43 such sentences
-// 22 were right on nine keys, 28 on 14; what came first was 收款码打我, 菜单打我, 会议纪要罚我). So the sentence model's score of a sentence that
+// 22 were right on nine keys, 28 on 14, with this 30 and 40; what came first was 收款码打我, 菜单打我, 会议纪要罚我). So the sentence model's score of a sentence that
 // says 发 right after such a thing gets this much on top. Only for ordering sentences made for the same keys.
 //
 // The things: written by hand. None that also hits or calls (电话打我, 手机), and a text needs the thing right before 发, or one of the
@@ -19,7 +19,7 @@
 
 namespace cyime {
 
-constexpr double kThingSentGain = 3.0;
+constexpr double kThingSentGain = 5.0;
 
 inline double ThingSentGain() {
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -40,7 +40,7 @@ inline bool EndsWithThing(std::string_view text) {
       "表格", "简历", "账号", "帐号", "密码", "款码", "二维码", "验证码", "邀请码", "取件码", "单号", "房间号", "会议号", "身份证", "证号", "卡号",
       "手机号", "微信号", "号码", "答案", "作业", "课件", "讲义", "笔记", "菜单", "歌单", "报价单", "订单", "发票", "合同", "图纸", "方案",
       "报告", "纪要", "通知", "行程", "攻略", "路线", "价格", "报价", "尺寸", "内容", "结果", "成绩", "成绩单", "病历", "化验单", "网址", "教程",
-      "代码", "日程", "时间表", "课表", "模板", "稿子", "初稿", "论文", "红包", "消息", "信息", "邮件", "名片", "表情包", "明细", "账单", "数据",
+      "代码", "日程", "时间表", "课表", "抬头", "模板", "稿子", "初稿", "论文", "红包", "消息", "信息", "邮件", "名片", "表情包", "明细", "账单", "数据",
   };
   for (const auto thing : kThings)
     if (text.size() >= thing.size() && text.substr(text.size() - thing.size()) == thing) return true;

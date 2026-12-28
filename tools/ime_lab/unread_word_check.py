@@ -51,7 +51,10 @@ CASES = [
     (None, "beitangshisanbaishou", "背唐诗三百首", ALL), (None, "jiagekuohaojiuxing", "加个括号就行", ALL), (None, "dianfuwoderenzhi", "颠覆我的认知", LETTERS),
     (None, "weijingyunxubunengjin", "未经允许不能进", ALL), (None, "weijingshaofangdian", "味精少放点", ALL), (None, "chiwanwucanzaishuo", "吃完午餐再说", ALL),
     (None, "zaolianbeifaxianle", "早恋被发现了", ALL), (None, "chileyipanchaofan", "吃了一盘炒饭", ALL), (None, "diandinglejichu", "奠定了基础", ALL),
-    (None, "zhuwoshengrikuaile", "祝我生日快乐", ALL)]
+    (None, "zhuwoshengrikuaile", "祝我生日快乐", ALL),
+    # 东西后面的「发我」（thing_sent.h，2026-12-29）：九键、14 键不写成 打我，26 键不写成 罚我；真是 打、罚 的照旧。
+    (None, "huiyijiyaofawo", "会议纪要发我", ALL), (None, "shoukuanmafawo", "收款码发我", ALL), (None, "kuaididanhaofawo", "快递单号发我", ALL),
+    (None, "lianjiefanile", "链接发你了", LETTERS), (None, "tadongshoudawo", "他动手打我", ALL), (None, "youshidawodianhua", "有事打我电话", LETTERS), (None, "womadawo", "我妈打我", LETTERS)]
 
 
 def main() -> int:
