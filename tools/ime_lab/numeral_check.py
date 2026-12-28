@@ -4,6 +4,7 @@
   写成数字    停一下以后不再是 三十八度无、涨到就快死了
   不碍事      听着像数字、其实不是的句子不动（就快到了、八点起、打车就是快、开二十六度吧）
   年份        句子里写成 二零二六年，不写成 二〇二六年；年底、年初 的 年 不给年份吃掉（2026-12-29，restored_words、cyime_domain_terms）
+  号码        房间号、公交照念的写：四零二、三零二路，不写成 四灵儿、三菱二路；同键的 已经是、把另一个、已领取 不动（2026-12-29）
   学得对      选过「九块四了」以后，单打 块四 不冒出半截词，「就快死了」照旧排第一
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
@@ -38,6 +39,16 @@ YEARS = [("jinnianshierlingerliunian", "今年是二零二六年", ALL), ("woerl
          ("erlingsanlingniandeshihou", "二零三零年的时候", ALL)]
 
 
+# 一个字一个字念的号码（2026-12-29，cyime_domain_terms 最后一段）；后面几句和它们同键，不能给抢走。
+ROOMS = [("wozhusilinger", "我住四零二", "26键 九键"), ("wozaisanlingyidengni", "我在三零一等你", ALL), ("laierlingbahuiyishi", "来二零八会议室", ALL),
+         ("tazaibalingwukaihui", "他在八零五开会", ALL), ("sanlingsideyaoshigeiwo", "三零四的钥匙给我", ALL), ("bingfangshiqilinger", "病房是七零二", ALL),
+         ("wojiashiyierlingsan", "我家是一二零三", "26键"), ("erlingwuyourenma", "二零五有人吗", ALL),
+         ("dengsanlingerluche", "等三零二路车", ALL), ("jiulingyilumobanchejidian", "九零一路末班车几点", ALL), ("zuowulingerludaoyiyuan", "坐五零二路到医院", ALL),
+         ("dayierlingjiaojiuhuche", "打一二零叫救护车", ALL), ("bodayiyijiu", "拨打一一九", ALL),
+         ("balingyigegeiwo", "把另一个给我", ALL), ("yijingyidianle", "已经一点了", "26键 14键"), ("yijingyiluzoudaozheli", "已经一路走到这里", ALL),
+         ("yijingshi", "已经是", ALL), ("yilingqu", "已领取", "26键 14键"), ("silingyu", "私领域", ALL), ("conglingyilushanglai", "从另一路上来", "26键")]
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
@@ -49,7 +60,7 @@ def main() -> int:
                         str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
                         str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
         for name, (schema, keys) in LAYOUTS.items():
-            rows = ["C\t "] + [f"M\t1\t{keys(code)}\t{text}" for code, text, where in NUMBERS + KEPT + YEARS if name in where]
+            rows = ["C\t "] + [f"M\t1\t{keys(code)}\t{text}" for code, text, where in NUMBERS + KEPT + YEARS + ROOMS if name in where]
             if name == "26键":
                 # A few days of ordinary words first: 开始 and 就 picked, and the numbers are still written.
                 rows += [f"T\t{keys(code)}\t{text}" for code, text in (("kaishishangbanle", "开始上班了"), ("jiu", "就"), ("wu", "无"))]
