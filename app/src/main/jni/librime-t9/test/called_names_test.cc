@@ -90,7 +90,7 @@ TEST(CalledNames, PeopleKnownByTheirFullName) {
   // A given name the table lacks: whether 刘轶牧 is a phrase is for the word model to say (T9NgramModel::KnownPerson).
   EXPECT_EQ(1, names->SurnameBeforeTwo("刘轶牧"));
   EXPECT_EQ(4, names->SurnameBeforeTwo("欧阳轶牧"));
-  for (const char* none : {"", "刘磊", "和轶牧", "轶牧刘", "刘轶牧好"}) EXPECT_EQ(-1, names->SurnameBeforeTwo(none)) << none;
+  for (const char* none : {"", "刘磊", "和轶牧", "轶牧刘", "刘轶牧好", "刘直-10", "刘abcdef"}) EXPECT_EQ(-1, names->SurnameBeforeTwo(none)) << none;
 
   cyime::PersonNames::Share(names);
   cyime::KnownCalled::Forget();
