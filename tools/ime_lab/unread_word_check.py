@@ -1,4 +1,4 @@
-"""整句重排模型不认识的词写在句子里的固定检查：26 键、14 键、九键，真引擎，约一分钟（2026-12-28）。
+"""模型不认识的词写在句子里的固定检查：26 键、14 键、九键，真引擎，约一分钟（2026-12-28）。
 
   写得出      蒙脱石散、板蓝根、碘伏这些词，词组模型认得、按字读的重排模型不认得，写在句子里停一下首选就是它
   不碍事      常说的话照旧
@@ -29,8 +29,17 @@ CASES = [
     (None, "tayouzhiqiguanyan", "他有支气管炎", ALL),
     (None, "mingtianquzuoweijing", "明天去做胃镜", ALL), (None, "shangzhougangzuowanzhenjiu", "上周刚做完针灸", ("14键", "九键")),
     ("我会做", "shaoxiancao", "烧仙草", ALL), ("上周刚做完", "zhenjiu", "针灸", NINE),
+    # 词组模型的语料里没有、现在天天说的（modern_words.h）。
+    (None, "wokemuergualeliangci", "我科目二挂了两次", ALL), (None, "nijiawoqiweiba", "你加我企微吧", ALL),
+    (None, "wozaipinduoduoshangmaide", "我在拼多多上买的", ALL), (None, "wogangfaleshipinhao", "我刚发了视频号", ALL),
+    (None, "gongsilouxiayoujiakudi", "公司楼下有家库迪", ("26键", "九键")), (None, "wowenleyixiadamoxing", "我问了一下大模型", ALL),
+    (None, "kaiwanhuizuodongwoguoqu", "开完会坐动卧过去", LETTERS), (None, "tashigelianainao", "他是个恋爱脑", ALL),
+    (None, "wozaihemamailezhipangxie", "我在盒马买了只螃蟹", ("14键", "九键")),
+    (None, "pinglunqudouzaichaojia", "评论区都在吵架", ALL), (None, "wotoulejifenjianlidouyaobeidiao", "我投了几份简历都要背调", LETTERS),
     # 照旧的：同音、同键的常用说法不让给它们。
     (None, "womenmingtianqukanfangzi", "我们明天去看房子", ALL), (None, "zhejianshiwozhendebuzhidao", "这件事我真的不知道", ALL),
+    (None, "wodezhijiataichangle", "我的指甲太长了", ALL), (None, "zhongwuchijiaozihaishimiantiao", "中午吃饺子还是面条", ALL),
+    (None, "tasiweihenkuai", "他思维很快", ALL), (None, "womenzuoxialaitantanxin", "我们坐下来谈谈心", LETTERS), (None, "tajingranmeilai", "他竟然没来", ALL),
     (None, "nitingwoshuodezhunbuzhun", "你听我说的准不准", ALL), (None, "yaoshifangzaichoutili", "钥匙放在抽屉里", ALL)]
 
 
