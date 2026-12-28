@@ -54,6 +54,9 @@ int main() {
   // Words.
   CHECK(Pull("重新登陆一下", "重新登录一下") == 1.15 && Find("重新登录一下").empty());
   CHECK(Pull("他带着眼镜", "他戴着眼镜") == 0 && Pull("把帐号给我", "把账号给我") == 1.0);
+  // 带 that ends a word.
+  CHECK(Find("他把子弹带挂在胸前").empty() && Find("系好安全带再走").empty() && Find("这一带都是海鲜店").empty());
+  CHECK(Find("出门别忘了带口罩").size() == 1 && Find("耳机一带谁也不理").size() == 1 && Find("注意安全带好头盔").size() == 1);
   // Every place is asked about.
   size_t places = 0;
   for (const auto& slip : Find("我们认真的听了然后开心的回家了")) places += std::string(slip.pair->to) == "地";
