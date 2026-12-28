@@ -3,8 +3,8 @@
  "list": 15,
  "schemas": "t9_pinyin,pinyin_14jian,rime_ice,double_pinyin_flypy",
  "every": 2,
- "shards": 4,
- "cases": "dialog-cases.tsv",
+ "shards": 3,
+ "cases": "formal-cases.tsv",
  "runs": [
   {
    "tag": "then",
