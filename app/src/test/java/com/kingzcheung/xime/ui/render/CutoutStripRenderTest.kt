@@ -111,6 +111,8 @@ class CutoutStripRenderTest {
             val x = keys.left + 1f
             check("按键区底边和导航条", bitmap.px(x, nav.top - 2f), bitmap.px(x, nav.top + 1f),
                 own = diff(bitmap.px(x, nav.top - 5f), bitmap.px(x, nav.top - 2f)))
+            if (failures.any { it.startsWith("$name：") }) failures += "$name：从上到下 " +
+                (-8..6).joinToString(" ") { "%06x".format(bitmap.px(x, nav.top + it) and 0xFFFFFF) }
             // 底色确实画了，不是三处都透出宿主。
             assertTrue("$name：按键区应有底色", diff(bitmap.px(x, y), HOST_ARGB) > 3)
         }

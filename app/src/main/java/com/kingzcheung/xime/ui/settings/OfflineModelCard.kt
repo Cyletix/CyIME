@@ -83,12 +83,6 @@ internal data class ReplayComparisonMetric(
     val onCer: String,
 )
 
-/** 兼容旧设备测试直接挂载 OfflineModelCard()。 */
-@Composable
-fun OfflineModelCard() {
-    SpeechDictationModelSubPage()
-}
-
 internal fun enabledSpeechChoiceLanguages(context: android.content.Context): List<InputLanguage> =
     InputLanguage.speech.filter {
         when (it) {

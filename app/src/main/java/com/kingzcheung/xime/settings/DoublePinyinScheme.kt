@@ -342,6 +342,7 @@ data class DoublePinyinScheme(
             |  sentence_model: t9_rerank
             |  sentence_weight: 2.05
             |  sentence_margin: 1.70
+            |  sentence_skip_margin: 4.50
             |  sentence_min_syllables: 4
             |  sentence_max_candidates: 24
             |  sentence_reorder_all: true
@@ -351,7 +352,7 @@ data class DoublePinyinScheme(
             |  search_beside: 16
             |  last_key_begun: 0
             |  word_choice_weight: 0.75
-            |  word_choice_margin: 0.5
+            |  word_choice_margin: 1.5
             |  ngram_model: t9_ngram
             |  ngram_sentence_start: true
             |  ngram_user_weight: 0.05
