@@ -508,12 +508,36 @@ bool T9InitialsOnly(const string& input) {
   return true;
 }
 
-bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9NgramModel* ngram) {
-  return !ngram || std::all_of(led.components().begin(), led.components().end(), [&](const DictEntry& word) {
-    return other.text().find(word.text) != string::npos ||
-           !ngram->LearnedName(word.text, word.commit_count,
-                               cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus));
-  });
+// Host comparisons only: CYIME_LISTED_NAMES=0 is the engine before 2026-12-28.
+static bool ListedNames() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const bool on = [] { const char* v = std::getenv("CYIME_LISTED_NAMES"); return !v || *v != '0'; }();
+  return on;
+#else
+  return true;
+#endif
+}
+
+// Word i of `sentence`: five characters or more that the dictionary lists at kT9ListedCount or less, an address or a name
+// (苏州虎丘区, app/data/cyime_addresses.tsv), with two keys or more to a character on the whole, which an abbreviation has not.
+static bool ListedName(const Sentence& sentence, size_t i) {
+  const auto& word = sentence.components()[i];
+  const auto& lengths = sentence.word_lengths();
+  return word.code.size() >= 5 && word.commit_count <= 0 && word.evidence <= 0 &&
+         word.weight <= std::log(kT9ListedCount) - 18.420680743952367 + 1e-6 &&  // as DictEntryIterator has it, ln 1e8
+         lengths.size() == sentence.components().size() && lengths[i] >= 2 * word.code.size() && ListedNames();
+}
+
+bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9NgramModel* ngram, bool as_typed) {
+  if (!ngram) return true;
+  for (size_t i = 0; i < led.components().size(); ++i) {
+    const auto& word = led.components()[i];
+    if (other.text().find(word.text) != string::npos) continue;
+    if (ngram->LearnedName(word.text, word.commit_count,
+                           cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus)) ||
+        (as_typed && ListedName(led, i) && ngram->Id(word.text) == T9NgramModel::kUnseen)) return false;
+  }
+  return true;
 }
 
 void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool ngram_sentence_start,
@@ -698,12 +722,14 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       constexpr double kInContext = 2.1;
       constexpr double kDictionaryToModel = -3.75 + kInContext;
       // known_by: the surname of a name the user has picked before (person_names.h), kUnseen for any other word.
-      struct Whole { size_t start, end; double weight; int32_t known_by = ::T9NgramModel::kUnseen; };
+      // reach: read although longer than the eight characters below: an address of three levels (江苏省镇江市丹阳市).
+      struct Whole { size_t start, end; double weight; int32_t known_by = ::T9NgramModel::kUnseen; bool reach = false; };
       vector<Whole> wholes;
       const cyime::PersonNames* const names = ngram->Names();
       {
         size_t byte = 0;
-        for (const auto& word : sentence.components()) {
+        for (size_t index = 0; index < sentence.components().size(); ++index) {
+          const auto& word = sentence.components()[index];
           const size_t from = byte;
           byte += word.text.size();
           const bool has_latin = std::any_of(word.text.begin(), word.text.end(),
@@ -715,9 +741,11 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const size_t char_end = static_cast<size_t>(last - at.begin());
           if (!has_latin) {
             if (char_end - char_start < 2 || word_id(word.text) != ::T9NgramModel::kUnseen) continue;
-            if (word.commit_count <= 0 && word.weight < -13.5) continue;
+            // A rare one only when it is an address: its parts are a guess (九江市濂溪区, -35 where the entry says -18).
+            if (word.commit_count <= 0 && word.weight < -13.5 && !ListedName(sentence, index)) continue;
           }
-          wholes.push_back({char_start, char_end, word.weight + kDictionaryToModel});
+          wholes.push_back({char_start, char_end, word.weight + kDictionaryToModel, ::T9NgramModel::kUnseen,
+                            !has_latin && ListedName(sentence, index)});
         }
       }
       // The same whole wherever its text stands in this sentence, though it was made through other words there
@@ -780,8 +808,13 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       }
       for (size_t end = first; end <= n; ++end) {
         auto& here = states[end];
-        for (size_t start = end > 8 ? end - 8 : 0; start < end; ++start) {
+        const size_t closest = end > 8 ? end - 8 : 0;
+        size_t lowest = closest;
+        for (const Whole& w : wholes) if (w.reach && w.end == end) lowest = std::min(lowest, w.start);
+        for (size_t start = lowest; start < end; ++start) {
           if (states[start].empty()) continue;
+          if (start < closest && std::none_of(wholes.begin(), wholes.end(), [&](const Whole& w) {
+                return w.reach && w.start == start && w.end == end; })) continue;
           const int32_t id = word_id(text.substr(at[start], at[end] - at[start]));
           const auto whole = id == ::T9NgramModel::kUnseen
               ? std::find_if(wholes.begin(), wholes.end(), [&](const Whole& w) { return w.start == start && w.end == end; })
@@ -1424,7 +1457,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
                   ReadSlips(q.syllables, sentence.code(), sentence.start() - q.start, sentence.end() - q.start).edits)
                 gain -= std::max(0.0, edit_margin - margin);
             }
-            if (gain > best_gain && T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram)) {
+            if (gain > best_gain && T9KeepsLearnedNames(*lead, *weighed[j].sentence, ngram, !corrected(lead))) {
               best_gain = gain;
               winner = weighed[j].sentence;
             }
@@ -1503,7 +1536,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
             if (!std::isfinite(neural[j + 1])) continue;
             const double gain =
                 readings[j].engine - readings[j].cost - lead_score + kv_opts->weight * (neural[j + 1] - neural[0]);
-            if (gain > best_gain && T9KeepsLearnedNames(*lead, *readings[j].sentence, ngram)) {
+            if (gain > best_gain && T9KeepsLearnedNames(*lead, *readings[j].sentence, ngram, false)) {
               best_gain = gain;
               joint.winner = readings[j].sentence;
               winner_score = readings[j].engine - readings[j].cost;

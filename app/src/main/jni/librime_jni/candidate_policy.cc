@@ -1406,14 +1406,26 @@ class PolicyTranslation : public Translation {
   // Nine keys (`nine_keys`) list two sentences over all the keys at most (the author's rule of 11-29; more is IME-013): there
   // the one read right takes the place of the other second one (它有三层小厅 behind 它有三层暂停), not a third place, unless
   // that one is what led while typing (KeepSeen), which stays; then it is not put in (2026-12-27 review).
+  // In ln units of the sentence model. 它有三层暂停, 一楼有上下两层暂停 and the like are 2.0 to 2.8 ahead of the same with 展厅; 暂时回去,
+  // which is mostly meant, is 3.7 ahead of 战士回去 (2026-12-28).
+  static double ReadRightFirst() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+    // Host comparisons: CYIME_READ_RIGHT_FIRST=-1 is as before, the misread one first.
+    static const double most = [] { const char* v = std::getenv("CYIME_READ_RIGHT_FIRST"); return v && *v ? std::atof(v) : 2.8; }();
+    return most;
+#else
+    return 2.8;
+#endif
+  }
   void PutReadRightNext(const PhraseContext& context, bool nine_keys) {
     if (!context.weighed || head_.empty() || head_.front()->end() != end_) return;
     const auto first = As<Sentence>(Candidate::GetGenuineCandidate(head_.front()));
     const auto weighed = first ? context.weighed() : nullptr;
     if (!weighed) return;
     const auto found = weighed->read_right.find(first->text());
-    if (found == weighed->read_right.end() || hidden.count(found->second->text())) return;
-    const string& text = found->second->text();
+    if (found == weighed->read_right.end() || hidden.count(found->second.sentence->text())) return;
+    const auto& right = found->second.sentence;
+    const string& text = right->text();
     const auto old = std::find_if(head_.begin(), head_.end(), [&](const auto& c) { return c->text() == text; });
     if (old != head_.end() && (*old)->end() == end_) {
       if (old > head_.begin() + 1) std::rotate(head_.begin() + 1, old, old + 1);
@@ -1431,9 +1443,15 @@ class PolicyTranslation : public Translation {
         }
       }
       seen_.insert(text);
-      weighed->describe(found->second);
-      head_.insert(head_.begin() + 1, found->second);
+      weighed->describe(right);
+      head_.insert(head_.begin() + 1, right);
     }
+    // What is typed right goes first (the author's rule) where the word read right is a common one and the misread sentence is
+    // not far ahead; the misread one follows. Letters: once it is picked the word counts as misread no more (T9Misread). Nine
+    // keys learn the sentence whole and not its words, so there that holds for the same keys and after the same character.
+    if (found->second.words && found->second.behind <= ReadRightFirst() && head_.size() > 1 && head_[1]->text() == text &&
+        head_[1]->end() == end_)
+      std::swap(head_[0], head_[1]);
   }
   // Two or three characters that no dictionary has as one word (没关火, 有点懒, 投诉我): short input lists one sentence on nine
   // keys and none on letters where a word reads the keys, so when another one was meant it was nowhere, on no page
@@ -3670,6 +3688,8 @@ bool RefineWordChoice(rime::Context* context) {
   put_back();
   return false;
 }
+
+void DropWeighedSentences() { T9ForgetWeighed(); }
 
 void DropWordChoice(rime::Context* context) {
   const auto registered = spelling_policies.find(context);

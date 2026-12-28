@@ -177,6 +177,9 @@ val prepareChineseDictionaries by tasks.registering {
     // 上面那些读音里台湾就这么读的，注音整句不扣分。tools/zhuyin/build_readings.py 生成。
     val zhuyinReadings = file("data/cyime_zhuyin_readings.tsv")
     inputs.file(zhuyinReadings)
+    // 地址连着打的写法（苏州市虎丘区、苏州虎丘），tools/dictionaries/addresses.py 生成。
+    val addresses = file("data/cyime_addresses.tsv")
+    inputs.file(addresses)
     // 儿化的 儿 只打一个 r（这儿 zher、一会儿 yihuir），tools/dictionaries/erhua/ 生成。
     val erhua = file("data/cyime_erhua.tsv")
     inputs.file(erhua)
@@ -464,6 +467,18 @@ val prepareChineseDictionaries by tasks.registering {
                 val weight = fields.last().toIntOrNull()
                 if (floor == null || weight == null || weight >= floor) line
                 else fields.dropLast(1).joinToString("\t") + "\t" + floor
+            })
+        }
+        // 地址表里有、上游也收了的长写法（南京溧水区 118、厦门思明区 189）统一成地址的 10：引擎按这个数认地址，两头不靠的照样被拆开。
+        // 800 以上的（苏州工业园区）是常说的，不动。
+        val addressTexts = addresses.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.substringBefore('\t') }.filterTo(HashSet()) { it.length >= 5 }
+        for (name in listOf("base", "ext", "tencent")) {
+            val dict = File(root, "cn_dicts/$name.dict.yaml")
+            dict.writeText(dict.readLines().joinToString("\n", postfix = "\n") { line ->
+                val fields = line.split('\t')
+                if (fields.size < 2 || fields[0] !in addressTexts || (fields.last().trim().toIntOrNull() ?: 0) !in 11..799) line
+                else fields.dropLast(1).joinToString("\t") + "\t10"
             })
         }
         // 念错、口语念法：雾凇 others 表手收的（角色 jiao se、粘贴 nian tie）没写词频，算 0，九键上翻不到；提到表里的权重，
@@ -1855,7 +1870,15 @@ val prepareChineseDictionaries by tasks.registering {
         val iceDict = File(root, "rime_ice.dict.yaml")
         val othersImport = "  - cn_dicts/others   # 一些杂项\n"
         check(iceDict.readText().split(othersImport).size == 2) { "Upstream rime_ice import list changed" }
-        iceDict.writeText(iceDict.readText().replace(othersImport, othersImport + "  - cyime_terms\n  - cyime_di\n  - cyime_mixed\n  - cyime_erhua\n"))
+        iceDict.writeText(iceDict.readText().replace(othersImport, othersImport + "  - cyime_terms\n  - cyime_di\n  - cyime_mixed\n  - cyime_erhua\n  - cyime_addresses\n"))
+        // 权重一律 10：词组模型没见过的词另加一份词库的常用度（t9/ngram_dictionary_prior），10 就够整句里赢过拆开的两个少见地名；
+        // 900 时 14 键只打四个声母，一千九百串里六百串先出地名。
+        val addressRows = addresses.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+        check(addressRows.size > 10000 && addressRows.all { it.matches(Regex("[\u4e00-\u9fff]{4,}\t[a-z]+(?: [a-z]+){3,}")) }) { "Bad row in data/cyime_addresses.tsv" }
+        check(addressRows.all { row -> row.substringBefore('\t').length == row.substringAfter('\t').split(' ').size }) { "A syllable missing in data/cyime_addresses.tsv" }
+        File(root, "cyime_addresses.dict.yaml").writeText(
+            "# 地址连着打的写法（CyIME tools/dictionaries/addresses.py，数据来自 china-division，WTFPL）。\n---\nname: cyime_addresses\nversion: \"1\"\nsort: by_weight\n...\n" +
+            addressRows.joinToString("\n", postfix = "\n") { "$it\t10" })
         // 儿化：前一个字的音节写成 -zhe（一个音节，两个字），26 键、14 键、九键的 speller 里各有一条规则让它打 zher，算打全的。
         // =tou（头儿）只有 26 键收。别的方案（双拼、注音、导入的）打不出这两个记号；注音的 - 键是 ㄦ，它的方案自己先删。
         val erhuaRows = erhua.readLines().filter { it.isNotBlank() && !it.startsWith("#") }

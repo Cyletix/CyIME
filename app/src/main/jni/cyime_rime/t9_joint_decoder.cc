@@ -575,6 +575,9 @@ int HowTyped(const SyllableGraph& graph, const Code& code, size_t at, size_t to)
 // 一起回, with the h of hui). The sentence models know what people say, not that a whole saying was typed to its last key: of
 // 3000 sayings on nine keys the pause lost 39 and won none so. Of 148 thousand spoken sentences and what each is at every key
 // on the way, 190 spell such a word without being it (2026-12-28). A rare one is no such sign: 我就一个, 你就一个, 真实执法.
+// One of five characters or more is, when the dictionary lists it at kT9ListedCount or less: an address or a name (苏州虎丘区,
+// app/data/cyime_addresses.tsv), which the sentence models do not know. Between the two counts stand ways of speaking (应该怎么做,
+// 感兴趣的产品), and there the models choose better.
 bool WholeWordLeads(const T9ScriptQuery& q, const Sentence& lead) {
 #if defined(CYIME_T9_WORK_COUNTERS)
   // Host comparisons: CYIME_WHOLE_WORD=0 is as before.
@@ -583,8 +586,11 @@ bool WholeWordLeads(const T9ScriptQuery& q, const Sentence& lead) {
   constexpr double least = 800;
 #endif
   const auto& words = lead.components();
-  return least > 0 && words.size() == 1 && words.front().code.size() >= 4 &&
-         words.front().weight >= std::log(least) - 18.420680743952367 &&  // as DictEntryIterator has it, ln 1e8
+  if (least <= 0 || words.size() != 1) return false;
+  const auto& word = words.front();
+  const auto often = [](double count) { return std::log(count) - 18.420680743952367; };  // as DictEntryIterator has it, ln 1e8
+  return (word.weight >= often(least) ? word.code.size() >= 4
+                                      : word.code.size() >= 5 && word.weight <= often(kT9ListedCount) + 1e-6 && word.commit_count == 0) &&
          HowTyped(q.syllables, words.front().code, q.start, q.start + q.input.size()) == 1;
 }
 constexpr size_t kUnlisted = 12, kPieceCharacters = 3;
@@ -662,11 +668,14 @@ static bool PickedSo(const T9ScriptQuery& q, const Sentence& sentence, const vec
   return false;
 }
 
+// How often a word stands in the dictionary's counts to go before a misread one (T9Weighed::ReadRight::words).
+constexpr double kReadRightCommon = 10000;
+
 // T9Weighed::read_right of `sentences`. `reach`: how far behind one read right may be; `paid`: what those with a misread
 // word paid already in the numbers beside them, left out of that.
-static std::map<string, an<Sentence>> ReadRight(const T9ScriptQuery& q, const vector<std::pair<an<Sentence>, double>>& sentences,
+static std::map<string, T9Weighed::ReadRight> ReadRight(const T9ScriptQuery& q, const vector<std::pair<an<Sentence>, double>>& sentences,
                                                 const std::function<bool(const DictEntry&)>& misread, double reach, double paid) {
-  std::map<string, an<Sentence>> right;
+  std::map<string, T9Weighed::ReadRight> right;
   if (!misread) return right;
   struct Wrong { size_t from, to; };  // bytes of the text
   vector<vector<Wrong>> wrong(sentences.size());
@@ -711,7 +720,21 @@ static std::map<string, an<Sentence>> ReadRight(const T9ScriptQuery& q, const ve
       first = from;
       last = to;
     }
-    if (found && !PickedSo(q, mine, at, first, last)) right[text] = found;
+    if (found && !PickedSo(q, mine, at, first, last)) {
+      const string& now = found->text();
+      const bool words = std::all_of(wrong[i].begin(), wrong[i].end(), [&](const Wrong& w) {
+        if (text.compare(w.from, w.to - w.from, now, w.from, w.to - w.from) == 0) return true;  // misread in both
+        size_t begin = 0;
+        for (const auto& word : found->components()) {
+          const size_t end = begin + word.text.size();
+          if (begin <= w.from && w.to <= end)
+            return word.weight >= std::log(kReadRightCommon) - 18.420680743952367;  // as DictEntryIterator has it, ln 1e8
+          begin = end;
+        }
+        return false;
+      });
+      right[text] = {found, (worth(i) - best) / reach * kT9ReadRightReach, words};
+    }
   }
   return right;
 }
@@ -926,8 +949,9 @@ void T9PreferShorthand(const T9ScriptQuery& q, const T9ScriptOptions& o, T9Short
   vector<double> gains(texts.size(), std::numeric_limits<double>::quiet_NaN());
   gains[0] = o.t9_sentence_margin_;
   double best = gains[0];
+  const bool as_typed = !q.IsCorrection(lead->code(), q.input.size());
   for (size_t j = 1; j < texts.size(); ++j) {
-    if (!std::isfinite(neural[j]) || !T9KeepsLearnedNames(*lead, *read[j], o.t9_ngram_.get())) continue;
+    if (!std::isfinite(neural[j]) || !T9KeepsLearnedNames(*lead, *read[j], o.t9_ngram_.get(), as_typed)) continue;
     gains[j] = read[j]->weight() - weight->second + o.t9_sentence_weight_ * (neural[j] - neural[0]);
     if (gains[j] > best) { best = gains[j]; winner = j; }
   }
