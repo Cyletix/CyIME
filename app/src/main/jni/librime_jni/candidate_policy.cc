@@ -2571,6 +2571,15 @@ class CandidatePolicy : public Filter {
     return i + 1 < words.size() &&
            cyime::LearnedContext::Amount(learned->At(text + words[i].text).two, words[i + 1].text) >= kByHand;
   }
+  // `text`, written with the other character of `slip`, reads better as one sentence than as two (homophone_slips.h, IsOne).
+  bool ReadsAsOne(const string& text, const cyime::homophone::Slip& slip, const string& before) {
+    const string from = slip.pair->from;
+    const size_t end = slip.at + from.size();
+    const T9PieceOnly alone;
+    vector<double> read;
+    return T9ScoreSentencesSync(word_model_, string(), {text, text.substr(0, slip.at) + from, text.substr(end)}, &read, 1) &&
+           cyime::homophone::IsOne(read[0], read[1], read[2], slip.at == 3 && !cyime::GoesOnAfterHan(before));
+  }
   // The first sentence has a character another one is often written for (homophone_slips.h): the same with that one, when the
   // models, set right by what they are off, find it likelier. Null: it stays. `shown`: as the user sees it; where that is
   // another character already (登陸), nothing is asked.
@@ -2632,6 +2641,7 @@ class CandidatePolicy : public Filter {
       if (dump) std::fprintf(dump, "%s\t%s\t%s\t%s\t%.3f\t%.3f\n", was.c_str(), texts[i + 1].c_str(), asked[i].pair->from,
                              asked[i].pair->to, words, characters), std::fflush(dump);
 #endif
+      if (ahead > 0 && asked[i].one && !ReadsAsOne(texts[i + 1], asked[i], before)) continue;
       auto& place = best[asked[i].at];
       if (ahead > place.first) place = {ahead, i};
     }
