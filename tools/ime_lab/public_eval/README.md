@@ -12,6 +12,8 @@
 
 - `shop-cases.tsv`（2026-12-28，`build_shop_set.py`）：网购、快递、退换货、客服这类话，SnowNLP 自带的购物评论（PyPI `snownlp` 0.12.3，MIT）里带「发货、到货、下单、收货、客服……」的 4–14 字分句，795 句，两半照同一个哈希分。别的几套几乎没有这类话，整句模型又是聊天训的。`request.json` 里写 `"cases": "shop-cases.tsv"`，`"half": "all"`。同样只用来量
 
+- `everyday-cases.tsv`（2026-12-29，`build_everyday_set.py`）：Tatoeba 的中文例句（tatoeba.org，CC BY 2.0 FR），4–20 字的分句 8.9 万句，两半照同一个哈希分。上面几套调了一百多次，这一套谁都没调过，**拿来看有没有调偏**，别拿它挑参数。`request.json` 里写 `"cases": "everyday-cases.tsv"`，`"every": 4` 约一万句
+
 - `long-cases.tsv`（2026-12-23）：一整句话去掉句中标点连着打，15–28 字，两半共 5519 句，挨着店名、价格空缺的半截话不要。`request.json` 里写 `"cases": "long-cases.tsv"`。4–14 字的分句看不出「好句子半路被丢掉」，长句才看得出。
 
 ## 怎么跑

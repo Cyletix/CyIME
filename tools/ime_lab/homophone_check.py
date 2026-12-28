@@ -40,7 +40,7 @@ KEPT = [("jingjingdedunhe", "静静的顿河", "静静地顿河"), ("congcongdej
         ("zhanneideduanxin", "站内的短信", "站内地短信"), ("youhenduodemingyanyuan", "有很多的名演员", "有很多地名演员"),
         ("womeidaiyaoshi", "我没带钥匙", "我没戴钥匙"), ("tadaizhehaizi", "他带着孩子", "他戴着孩子"), ("taifengmingtiandenglu", "台风明天登陆", "台风明天登录"),
         ("dazhangpeng", "搭帐篷", "搭账篷"),
-        ("tabazidandaiguazaixiongqian", "他把子弹带挂在胸前", "他把子弹戴挂在胸前"), ("anquandaiyaojihao", "安全带要系好", "安全戴要系好"), ("gaishuodewodoushuole", "该说的我都说了", "该说得我都说了"), ("wodeyehenhao", "我的也很好", "我得也很好"),
+        ("tabazidandaiguazaixiongqian", "他把子弹带挂在胸前", "他把子弹戴挂在胸前"), ("anquandaiyaojihao", "安全带要系好", "安全戴要系好"), ("daishangnidewaitaoyifangxiayu", "带上你的外套以防下雨", "戴上你的外套以防下雨"), ("gaishuodewodoushuole", "该说的我都说了", "该说得我都说了"), ("wodeyehenhao", "我的也很好", "我得也很好"),
         ("zheshiwoyemeixiangdaode", "这是我也没想到的", "这事我也没想到的"), ("jiuyinweizheshizangwu", "就因为这是赃物", "就因为这事赃物"), ("danshizhongyaodeshi", "但是重要的是", "但是重要的事"),
         ("nijuedezheshihaoshima", "你觉得这是好事吗", "你觉得这事好事吗"), ("nizheshiyoudianshangtoule", "你这是有点上头了", "你这事有点上头了"),
         ("nizheshimeiwanmeiliaoa", "你这是没完没了啊", "你这事没完没了啊"), ("chaojialezheshi", "吵架了这是", "吵架了这事"), ("wojiushuozheshiba", "我就说这是吧", "我就说这事吧"),
