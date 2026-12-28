@@ -110,6 +110,59 @@ class T9RefineAfterDeleteTest {
         verify(engine).refineOmission(eq(revision), any())
     }
 
+    /** 停一下做的事，按先后：放上来的候选（show …）、补夹简拼的那一遍（look）、还内存（drop）、查漏键（slips）。 */
+    private val steps = mutableListOf<String>()
+    private lateinit var queue: InputCommandQueue
+
+    /** 停一下：整句拼好先放上来，夹简拼的那一遍做完有变化再换一次（2026-12-29 以前等全做完才一起放）。 */
+    private fun pauseInTwo(between: () -> Unit = {}, look: () -> RimeProcessResult?): T9InputController {
+        whenever(engine.t9RefinementState()).thenAnswer { 2 }
+        whenever(engine.refineQueuedT9Result(any(), any(), eq(true))).thenAnswer {
+            revision++; between(); snapshot().copy(preeditText = "sentence")
+        }
+        whenever(engine.t9FurtherLookLeft()).thenAnswer { true }
+        whenever(engine.takeT9FurtherLook(any())).thenAnswer { steps += "look"; look() }
+        whenever(engine.dropT9FurtherLook()).thenAnswer { steps += "drop" }
+        whenever(engine.refineOmission(any(), any())).thenAnswer { steps += "slips"; false }
+        queue = InputCommandQueue(CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined)
+        return T9InputController(engine, onCompositionRefresh = { composition, _ -> shown += composition },
+            candidateTransform = { result -> steps += "show ${result.preeditText}"; emptyList() }, inputCommands = queue)
+    }
+
+    private fun typeThenPause(two: T9InputController) {
+        "9466448673".forEach { two.onDigitPressed(it.toString()); idle(50) }
+        steps.clear(); shown.clear()
+        idle(1_000)
+        two.close()
+    }
+
+    @Test fun theSentenceIsShownBeforeTheLookThatFollows() {
+        typeThenPause(pauseInTwo { revision++; snapshot().copy(preeditText = "look") })
+        assertEquals(listOf("show sentence", "look", "drop", "slips", "show look"), steps)
+        assertEquals("look", shown.last().preedit)
+    }
+
+    @Test fun aLookThatChangesNothingLeavesTheSentenceAlone() {
+        typeThenPause(pauseInTwo { null })
+        assertEquals(listOf("show sentence", "look", "drop", "slips"), steps)
+        assertEquals(listOf("sentence"), shown.map { it.preedit })
+    }
+
+    /** 拼整句的时候排进来一个键：不补那一遍，内存照样还，不让那个键多等。 */
+    @Test fun aKeyThatCameMeanwhileSkipsTheLook() {
+        var waiting = false
+        typeThenPause(pauseInTwo({ if (!waiting) { waiting = true; queue.submit { steps += "key" } } }) { null })
+        assertTrue("$steps", "look" !in steps)
+        assertTrue("$steps", steps.indexOf("drop") in 0 until steps.indexOf("key"))
+    }
+
+    /** 拼完整句刚好换了输入框：后面都不做了，留着的内存也要还。 */
+    @Test fun aCancelledPauseGivesTheMemoryBack() {
+        val two = pauseInTwo({ throw kotlinx.coroutines.CancellationException("editor changed") }) { null }
+        typeThenPause(two)
+        assertEquals(listOf("drop"), steps)
+    }
+
     @Test fun flickedSentenceIsHandedToTheKeyboard() {
         input = "womenquchifanx"; panel = "IDLE;;;;;0"; revision = 5
         delete()

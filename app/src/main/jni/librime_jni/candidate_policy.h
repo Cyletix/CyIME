@@ -6,6 +6,9 @@ namespace rime { class Context; }
 
 namespace cyime {
 bool RefineOmission(rime::Context* context);
+// Nine keys: the look the last refinement left out (T9LeaveFurtherLook). False, and the menu as it was, when a key or a commit
+// waits by then or comes meanwhile.
+bool TakeFurtherLook(rime::Context* context);
 // The last RefineOmission stopped half way for a key and left the menu as it was: it is worth doing again. Asked once: the next
 // pause may be of a scheme that has no such look-up.
 bool TakeRefineOmissionGaveWay();
