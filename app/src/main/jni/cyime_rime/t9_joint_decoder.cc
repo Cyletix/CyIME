@@ -39,6 +39,7 @@
 #include <t9_lookup_trace.h>
 #include <t9_ngram_model.h>
 #include <sentence_context.h>
+#include <called_names.h>
 #include <t9_sentence_scorer.h>
 #include <t9_suppression.h>
 #include <utf8.h>
@@ -1859,6 +1860,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
         if (::T9NgramModel::HasPair(*typos, lm.parts[k - 1], lm.parts[k])) lm.typo = true;
     }
     if (names) lm.said = names->Of(entry->text);
+    if (names && entry->commit_count > 0) cyime::KnownCalled::Note(entry->text);
     if (names && entry->commit_count > 0 && lm.id == ::T9NgramModel::kUnseen) lm.known_by = names->PersonsSurname(entry->text);
     lm.particle = o.t9_final_particles_ && o.t9_final_particles_->count(entry->text);
     if (evidence && lm.parts.empty() && entry->evidence_bonus > 0)

@@ -30,6 +30,7 @@
 #include "context_brought.h"
 #include "t9_patch_utils.h"
 #include "t9_suppression.h"
+#include "called_names.h"
 #include "t9_sentence_scorer.h"
 #include "t9_ngram_model.h"
 #include <jni.h>
@@ -1563,6 +1564,7 @@ public:
     // 按候选列表全局索引删除（跨页，与 candidate_list 遍历顺序一致），
     // 供候选展开页本地分页长按删除自造词。
     bool deleteCandidateByGlobalIndex(int index) {
+        cyime::KnownCalled::Forget();
         if (!rime || !session_id_ || index < 0) {
             LOGD("deleteCandidateByGlobalIndex: invalid state, index=%d", index);
             return false;
@@ -1592,6 +1594,7 @@ public:
     // Developer tool: takes back what automated typing taught the user dictionary of the current schema
     // (rows "text<TAB>commits"); returns the number of commits taken back, or -1.
     int unlearn(const std::string& rows) {
+        cyime::KnownCalled::Forget();
         if (!rime || !session_id_) return -1;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session || !session->schema()) return -1;
@@ -1756,6 +1759,7 @@ public:
     }
 
     int forgetLearning(int index, bool global) {
+        cyime::KnownCalled::Forget();
         if (!rime || !session_id_ || index < 0) return 0;
         auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
         if (!session) return 0;

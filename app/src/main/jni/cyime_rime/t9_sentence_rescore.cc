@@ -28,6 +28,7 @@
 #include <rime/gear/translator_commons.h>
 #include <sentence_dump.h>
 #include <t9_ngram_model.h>
+#include <called_names.h>
 #include <t9_sentence_scorer.h>
 
 namespace rime {
@@ -650,6 +651,7 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
         for (const auto& sentence : *list) {
           if (!sentence) continue;
           for (const auto& word : sentence->components()) {
+            if (word.commit_count > 0) cyime::KnownCalled::Note(word.text);  // 许老师: somebody he knows (called_names.h)
             // Only what the user typed: a dictionary word the model lacks is weighed by a rough rule
             // (kDictionaryToModel), and shared it put rare words over sentences a new install has right
             // (我要和我姐去住宿 lost to 截污治污).

@@ -6,14 +6,20 @@
 // from elsewhere. So a sentence with a surname and a form of address is also read with the commonest surname in its place:
 //   P(秦姐在吗) = P(read as it stands) + e^CalledGain * P(王姐在吗) * share(秦) / share(王).
 // Where nobody can be called (你像老师一样, never 向老师) the sentence with 王 is as unlikely, and nothing changes.
+// Somebody the user has picked before (许老师, 小邱) is one of the few people he writes about, and no longer has the share of
+// everybody of that surname but kKnownShare, and comes before a stranger of the same keys in the same sentence (kKnownAhead):
+// 谢谢许老师 went back to 徐老师 after 许老师 had been picked twice.
 //
 // Header only, no Rime types: tested in test/called_names_test.cc.
 #ifndef CYIME_CALLED_NAMES_H_
 #define CYIME_CALLED_NAMES_H_
 
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
+#include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -21,8 +27,14 @@
 
 namespace cyime {
 
-constexpr double kCalledGain = 1.0;
+constexpr double kCalledGain = 2.0;
 constexpr char kCommonSurname[] = "王";
+// Percent, on the scale of the surnames' shares.
+constexpr double kKnownShare = 30.0;
+constexpr double kKnownAhead = 0.5;
+// A character a name follows less often than this (和, 时, 全: PersonNames::Surnamelike) is not read as a surname here at all, and
+// one below PersonNames::kSurnameAtLeast is not taken for somebody known: 和老师, picked once, is a phrase.
+constexpr double kHardlyASurname = 0.01;
 
 inline double CalledGain() {
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -37,11 +49,27 @@ inline double CalledGain() {
 #endif
 }
 
-// Where a surname somebody is called by stands: its first byte and length, and its share of the population.
+inline double KnownShare() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const double share = [] { const char* v = std::getenv("CYIME_KNOWN_SHARE"); return v ? std::atof(v) : kKnownShare; }();
+  return share;
+#else
+  return kKnownShare;
+#endif
+}
+
+// Where a surname somebody is called by stands: its first byte and length, its share of the population, and where the whole
+// (张姐, 小李) begins and how long it is.
 struct CalledName {
   size_t at = 0, bytes = 0;
   double share = 0;
+  size_t from = 0, length = 0;
 };
+
+inline double CalledShare(const PersonNames& names, const std::string& surname) {
+  const double share = names.Percent(surname);
+  return share > 0 && names.Surnamelike(surname) >= kHardlyASurname ? share : 0;
+}
 
 // The surnames of `text` with a form of address behind them (张姐, 欧阳老师) or 小, 老 before them (小李, 老王), from the left.
 inline std::vector<CalledName> CalledNames(const std::string& text, const PersonNames& names) {
@@ -51,18 +79,58 @@ inline std::vector<CalledName> CalledNames(const std::string& text, const Person
     if ((static_cast<unsigned char>(text[at]) & 0xF0) != 0xE0) { ++at; continue; }
     CalledName found;
     for (const size_t bytes : {2 * kHan, kHan}) {
-      const double share = at + bytes < text.size() ? names.Share(text.substr(at, bytes)) : 0;
+      const double share = at + bytes < text.size() ? CalledShare(names, text.substr(at, bytes)) : 0;
       for (size_t n = kLongest; share > 0 && !found.bytes && n; --n)
-        if (at + bytes + n * kHan <= text.size() && names.IsAddress(text.substr(at + bytes, n * kHan))) found = {at, bytes, share};
+        if (at + bytes + n * kHan <= text.size() && names.IsAddress(text.substr(at + bytes, n * kHan))) found = {at, bytes, share, at, bytes + n * kHan};
     }
     const std::string first = text.substr(at, kHan);
     if (!found.bytes && (first == "小" || first == "老"))
-      if (const double share = names.Share(text.substr(at + kHan, kHan)); share > 0) found = {at + kHan, kHan, share};
+      if (const double share = CalledShare(names, text.substr(at + kHan, kHan)); share > 0) found = {at + kHan, kHan, share, at, 2 * kHan};
     if (found.bytes) out.push_back(found);
     at = found.bytes ? found.at + found.bytes : at + kHan;
   }
   return out;
 }
+
+// The people the user has picked before, as the look-ups of this process met them (an entry with picks). Asked for on the thread
+// that scores, noted on the one that looks up.
+class KnownCalled {
+ public:
+  static void Note(const std::string& text) {
+    constexpr size_t kLeast = 6, kMost = 12, kPeople = 256;  // 张姐, 欧阳老师
+    if (text.size() < kLeast || text.size() > kMost || Has(text)) return;
+    const auto names = PersonNames::Shared();
+    if (!names) return;
+    const auto called = CalledNames(text, *names);
+    if (called.size() != 1 || called.front().from != 0 || called.front().length != text.size() ||
+        names->Surnamelike(text.substr(called.front().at, called.front().bytes)) < PersonNames::kSurnameAtLeast) return;
+    std::lock_guard<std::mutex> hold(State().lock);
+    if (State().people.size() < kPeople) State().people.insert(text);
+    State().count.store(State().people.size(), std::memory_order_relaxed);
+  }
+  // Something learned was taken back or deleted: whoever still has picks is met again by the next look-up.
+  static void Forget() {
+    std::lock_guard<std::mutex> hold(State().lock);
+    State().people.clear();
+    State().count.store(0, std::memory_order_relaxed);
+  }
+  static bool Has(const std::string& text) {
+    if (!State().count.load(std::memory_order_relaxed)) return false;
+    std::lock_guard<std::mutex> hold(State().lock);
+    return State().people.count(text) > 0;
+  }
+
+ private:
+  struct People {
+    std::mutex lock;
+    std::set<std::string> people;
+    std::atomic<size_t> count{0};
+  };
+  static People& State() {
+    static People people;
+    return people;
+  }
+};
 
 }  // namespace cyime
 

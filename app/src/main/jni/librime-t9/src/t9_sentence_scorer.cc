@@ -350,9 +350,9 @@ struct SentenceScorer {
     auto scores = ReadOpened(left_context, texts, min_characters, hurry, stop, after);
     if (min_characters <= 1 || scores.size() != texts.size() || !std::isfinite(cyime::CalledGain())) return scores;
     const auto names = cyime::PersonNames::Shared();
-    const double common = names ? names->Share(cyime::kCommonSurname) : 0;
+    const double common = names ? names->Percent(cyime::kCommonSurname) : 0;
     if (!(common > 0)) return scores;
-    struct Called { size_t text, as; double less; };
+    struct Called { size_t text, as; double less; bool known; };
     std::vector<Called> called;
     std::vector<std::string> as;  // the sentences with the commonest surname, each once
     std::vector<size_t> order;
@@ -368,7 +368,8 @@ struct SentenceScorer {
           if (as.size() >= CalledMost()) continue;
           as.push_back(std::move(other));
         }
-        called.push_back({i, at, std::log(name.share / common)});
+        const bool known = cyime::KnownCalled::Has(texts[i].substr(name.from, name.length));
+        called.push_back({i, at, std::log((known ? cyime::KnownShare() : name.share) / common), known});
       }
     }
     if (called.empty() || hurry()) return scores;
@@ -377,6 +378,12 @@ struct SentenceScorer {
     const auto stands = scores;
     for (const auto& one : called)
       scores[one.text] = std::max(scores[one.text], cyime::ReadBothWays(stands[one.text], read[one.as] + one.less + cyime::CalledGain()));
+    // The same sentence with a stranger of the same keys (徐老师) says no more than the one with somebody he knows (许老师).
+    std::vector<double> strangers(as.size(), -std::numeric_limits<double>::infinity());
+    for (const auto& one : called)
+      if (!one.known) strangers[one.as] = std::max(strangers[one.as], scores[one.text]);
+    for (const auto& one : called)
+      if (one.known) scores[one.text] = std::max(scores[one.text], strangers[one.as] + cyime::kKnownAhead);
     return scores;
   }
 

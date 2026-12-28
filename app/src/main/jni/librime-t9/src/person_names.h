@@ -40,7 +40,7 @@ class PersonNames {
   static constexpr double kKnown = 0.1;
   // The table gives a form of address its share of the full names; people are called 张姐 and 李总 far more often than
   // by their full name: this many times (called_names.h has the sentence model's half of it).
-  static constexpr double kAddress = 10.0;
+  static constexpr double kAddress = 3.0;
   // Of all the words typed, the share that are 小 or 老 with a surname behind them (小李, 老王).
   static constexpr double kPrefixed = 0.0005;
   // However rare the character is otherwise, a given name follows it no more often than this.
@@ -107,7 +107,7 @@ class PersonNames {
     bool Any() const { return std::isfinite(given) || std::isfinite(surname); }
   };
   Said Of(const std::string& text) const {
-    const double share = Share(text);
+    const double share = Percent(text);
     return {Given(text), share > 0 ? std::log(share / 100) : Never()};
   }
   // ln P(the text as a part of a name | this word before it): 姐 after 张, 张 after 小.
@@ -116,8 +116,13 @@ class PersonNames {
       if (const auto found = prefixes_.find(before); before >= 0 && found != prefixes_.end()) return found->second + said.surname;
     return std::isfinite(said.given) ? After(before) + said.given : Never();
   }
+  // How often a name follows the character, 0 to kMost: 王 0.5, 白 0.04, 和 0.0003.
+  double Surnamelike(const std::string& surname) const {
+    const auto found = surnames_.find(surname);
+    return found == surnames_.end() ? 0 : std::exp(After(found->second));
+  }
   // A surname's share of the population in percent; 0 for a text that is none.
-  double Share(const std::string& surname) const {
+  double Percent(const std::string& surname) const {
     const auto found = shares_.find(surname);
     return found == shares_.end() ? 0 : found->second;
   }
