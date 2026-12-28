@@ -23,7 +23,7 @@ jobs:
           curl -fsSL --retry 5 -o "$MODEL" "https://github.com/Cyletix/CyIME/releases/download/models/$MODEL"
           g++ -O2 -std=c++17 -I$J tools/ime_lab/web_pairs/count_pairs.cc $J/t9_ngram_model.cc -o count_pairs
           for k in 0 1 2 3; do
-            (python3 -W ignore tools/ime_lab/web_pairs/read_web.py $((${{ matrix.share }} * 4 + k)) 40 2700 | ./count_pairs "$MODEL" p-${{ matrix.share }}-$k 27 3) &
+            (python3 -W ignore tools/ime_lab/web_pairs/read_web.py $((${{ matrix.share }} * 4 + k)) 40 1500 | ./count_pairs "$MODEL" p-${{ matrix.share }}-$k 27 2) &
           done
           wait
           ls -l p-*

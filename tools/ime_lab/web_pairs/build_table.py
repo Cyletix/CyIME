@@ -57,9 +57,9 @@ def main():
     parser.add_argument("--words", type=int, default=60000)
     args = parser.parse_args()
     found = [line.rstrip("\n").split("\t") for line in open(args.table + ".words", encoding="utf-8")]
-    kinds, lifts = sum(int(f[2]) for f in found), []
-    for word, _, k, lower in found:
-        web = math.log(int(k) / kinds)
+    total, lifts = sum(int(f[1]) for f in found), []
+    for word, k, _, lower in found:
+        web = math.log(int(k) / total)
         lifts.append((-int(k) * math.log1p(math.exp(web + SHARE - float(lower))), word, web))
     alone = {word: web for _, word, web in sorted(lifts)[:args.words]}
     rows = []

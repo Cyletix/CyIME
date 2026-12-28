@@ -39,6 +39,22 @@ struct Table {  // (前词, 后词) → 篇数；连着两篇同一个网站只�
     }
   }
 };
+
+// 见过的句子（布隆过滤器）：同一句话在几万个网站上照抄（版权声明、中介广告），只算一次。
+struct Seen {
+  std::vector<uint64_t> bits;
+  uint64_t mask;
+  explicit Seen(int log2_bits) : bits(1ull << (log2_bits - 6)), mask((1ull << log2_bits) - 1) {}
+  bool Before(uint64_t hash) {
+    bool all = true;
+    for (int k = 0; k < 4; ++k) {
+      const uint64_t bit = Table::Mix(hash + 0x9E3779B97F4A7C15ull * k) & mask;
+      all = all && (bits[bit / 64] >> (bit % 64) & 1);
+      bits[bit / 64] |= 1ull << (bit % 64);
+    }
+    return all;
+  }
+};
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -46,12 +62,13 @@ int main(int argc, char** argv) {
   if (!model) { std::fprintf(stderr, "no model\n"); return 1; }
   const std::string prefix = argv[2];
   Table table(argc > 3 ? std::atoi(argv[3]) : 27);
+  Seen seen_runs(32);
+  uint64_t copied = 0;
   const uint32_t least = argc > 4 ? std::atoi(argv[4]) : 3;
   std::vector<uint64_t> hist(2 * static_cast<size_t>(model->Words()));
   std::vector<std::string> texts(model->Words());
   std::string line;
   uint64_t docs = 0, skipped = 0, chars = 0, prunes = 0;
-  std::vector<std::pair<int32_t, int32_t>> seen;
   std::vector<uint64_t> doc;
   std::vector<double> best;
   std::vector<int> back;
@@ -77,6 +94,7 @@ int main(int argc, char** argv) {
       while (is_han(stop)) stop += 3;
       const size_t n = (stop - at) / 3;
       han += n;
+      if (n >= 6 && seen_runs.Before(cyime_t9_ngram::Hash(text + at, stop - at))) { ++copied; at = stop; continue; }
       if (n >= 2 && n <= 60) {
         best.assign(n + 1, -1e18); back.assign(n + 1, 0); ids.assign(n + 1, -1);
         best[0] = 0;
@@ -117,6 +135,6 @@ int main(int argc, char** argv) {
   out = std::fopen((prefix + ".words").c_str(), "wb");
   for (size_t i = 0; i < texts.size(); ++i) if (!texts[i].empty()) std::fprintf(out, "%zu\t%s\n", i, texts[i].c_str());
   std::fclose(out);
-  std::fprintf(stderr, "docs %llu skipped %llu han %llu pairs %llu kept %llu prunes %llu\n", (unsigned long long)docs,
-               (unsigned long long)skipped, (unsigned long long)chars, (unsigned long long)table.used, (unsigned long long)kept, (unsigned long long)prunes);
+  std::fprintf(stderr, "docs %llu skipped %llu han %llu pairs %llu kept %llu prunes %llu copied runs %llu\n", (unsigned long long)docs,
+               (unsigned long long)skipped, (unsigned long long)chars, (unsigned long long)table.used, (unsigned long long)kept, (unsigned long long)prunes, (unsigned long long)copied);
 }

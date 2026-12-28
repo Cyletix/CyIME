@@ -38,7 +38,8 @@ int main(int argc, char** argv) {
     }
   }
   uint64_t pairs = 0, enough = 0, unseen = 0, tokens = 0, low = 0;
-  uint64_t all_kinds = 0;
+  uint64_t all_next = 0;
+  for (const uint64_t n : next) all_next += n;
   for (uint32_t step = 0; step < 16; ++step) {
     const uint32_t part = step % 8;  // 头一遍只数每个词前面有过几种词，第二遍才挑
     const bool pick = step >= 8;
@@ -57,12 +58,12 @@ int main(int argc, char** argv) {
       size_t j = i + 1;
       for (; j < rows.size() && rows[j].a == sum.a && rows[j].b == sum.b; ++j) sum.n += rows[j].n;
       i = j;
-      if (!pick) { ++kinds[sum.b]; ++all_kinds; continue; }
+      if (!pick) { ++kinds[sum.b]; continue; }
       ++pairs; tokens += sum.n;
       if (sum.n < least) continue;
       ++enough;
       const double lower = model->LogProb(-1, sum.b), own = model->LogProb(sum.a, sum.b);
-      const double padded = std::log(std::exp(lower) + std::exp(kShare) * kinds[sum.b] / all_kinds);
+      const double padded = std::log(std::exp(lower) + std::exp(kShare) * next[sum.b] / all_next);
       const double now = model->HasBigram(sum.a, sum.b) ? own : own - lower + padded;
       const double web = std::log(static_cast<double>(sum.n) / hist[sum.a]) + kShare;
       if (web - now < 0.5) continue;
