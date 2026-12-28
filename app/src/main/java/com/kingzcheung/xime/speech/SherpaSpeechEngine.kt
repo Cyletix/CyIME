@@ -28,7 +28,13 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         !SpeechModelCatalog.isJapaneseZipformer(selection.mode) &&
         // 有流式首遍时也走这条路：二次校正要每帧概率做声音证据（[EvidenceFusion]，speech-arch-1214）。
         (selection.first != null || VoiceWords.forFiles(filesDir).isNotEmpty())
-    private var senseVoiceCtc: SenseVoiceCtc? = null
+    @Volatile private var senseVoiceCtc: SenseVoiceCtc? = null
+    /** 整句定稿是 X-ASR 时，旁边再装一份 SenseVoice 一起听（[fuseFinalizer]）：在自己的线程里装，装好以前照旧只用 X-ASR。 */
+    private val besideLock = Any()
+    private var besideRound = 0
+    private var besideLoading = false
+    /** SenseVoice 听一秒录音要多少毫秒，上一次量的；0 = 还没量过。 */
+    private var senseVoiceMsPerSec = 0.0
     private var ctcWords: List<VoiceWords.Word>? = null
     private var ctcSearch: CtcHotwordSearch? = null
     private var online: OnlineRecognizer? = null
@@ -188,16 +194,25 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
     }
     override fun refinePunctuated(samples: FloatArray): String {
         if (japanese) return refine(samples)
-        val xasrPair = selection.finalizerDir?.let { activeXasr(it) }
-        if (xasrPair == null && ctcSenseVoice) return decodeCtc(samples, words = true).let { cleanSenseVoiceText(it.text, it.language, keepMarks = true) }
-        val recognizer = xasrPair?.first ?: refiner()
-        val hotwords = xasrPair?.second.orEmpty()
-        val s = if (xasrPair != null && hotwords.isNotEmpty()) recognizer.createStream(hotwords) else recognizer.createStream()
+        selection.finalizerDir?.let { return cleanSenseVoiceText(xasrText(it, samples), keepMarks = true) }
+        if (ctcSenseVoice) return decodeCtc(samples, words = true).let { cleanSenseVoiceText(it.text, it.language, keepMarks = true) }
+        val recognizer = refiner()
+        val s = recognizer.createStream()
         try {
-            s.acceptWaveform(if (xasrPair != null && samples.size < XASR_MIN_SAMPLES) samples.copyOf(XASR_MIN_SAMPLES) else samples, 16000)
+            s.acceptWaveform(samples, 16000)
             recognizer.decode(s)
             val result = recognizer.getResult(s)
             return cleanSenseVoiceText(result.text, result.lang, keepMarks = true)
+        } finally { s.release() }
+    }
+    /** X-ASR 整句识别的原文（没清理）。 */
+    private fun xasrText(dir: File, samples: FloatArray): String {
+        val (recognizer, hotwords) = activeXasr(dir)
+        val s = if (hotwords.isNotEmpty()) recognizer.createStream(hotwords) else recognizer.createStream()
+        try {
+            s.acceptWaveform(if (samples.size < XASR_MIN_SAMPLES) samples.copyOf(XASR_MIN_SAMPLES) else samples, 16000)
+            recognizer.decode(s)
+            return recognizer.getResult(s).text
         } finally { s.release() }
     }
     override fun refineRich(samples: FloatArray): RichTranscript {
@@ -262,12 +277,13 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         if (xasr != null) finalizer = createXasr(xasr) else if (ctcSenseVoice) ctc() else refiner()
         android.util.Log.i("CyIME-AsrTiming", "second pass ${if (xasr != null) "X-ASR" else "SenseVoice"} loaded in background in " +
             "${(System.nanoTime() - loadingAt) / 1_000_000} ms")
+        if (xasr != null) loadBeside()
     }
     override fun releaseRefinement(): Boolean {
         if (japanese || selection.first == null || selection.secondDir == null) return false
-        if (offline == null && finalizer == null && senseVoiceCtc == null) return false
+        val beside = dropBeside()
+        if (offline == null && finalizer == null && !beside) return false
         offline?.release(); offline = null
-        senseVoiceCtc?.close(); senseVoiceCtc = null
         finalizer?.release(); finalizer = null
         xasrBpeEnabled = false; xasrWordsRef = null; xasrHotwords = ""
         return true
@@ -319,17 +335,77 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
      * 二次校正逐处融合（[EvidenceFusion]，speech-arch-1214）：第二遍照常解码（有用户词时用户词在解码里加分，这是真的
      * 解码热词，跟着声音一起打分），再和首遍 [first] 每一处分歧交给判定模型。用户词所在位置不再无条件保护。
      * 调度表里这一对（首遍>SenseVoice）实测融合不更好时直接用第二遍。只在中文、有流式首遍、SenseVoice 由 onnxruntime
-     * 跑时可用；整句定稿交给 X-ASR 时（[punctuated] 且已下载）返回 null，调用方照旧 [refine] / [refinePunctuated]。
+     * 跑时可用；整句定稿交给 X-ASR 时（[punctuated] 且已下载）走 [fuseFinalizer]。返回 null 时调用方照旧 [refine] / [refinePunctuated]。
      */
     override fun refineAgainst(samples: FloatArray, first: String, punctuated: Boolean): String? {
         if (japanese || !ctcSenseVoice || online == null) return null
-        if (punctuated && selection.finalizerDir != null) return null
+        if (punctuated) selection.finalizerDir?.let { return fuseFinalizer(it, samples) }
         val sv = ctc()
         val r = sv.run(samples)
         val words = VoiceWords.forFiles(filesDir)
         val ids = if (words.isEmpty()) greedy(r.frames) else withUserWords(sv, words, r.frames)
         val second = sv.text(ids)
         return cleanSenseVoiceText(fuseWith(first, second, r.frames, sv, samples.size), r.lang, keepMarks = punctuated)
+    }
+
+    /**
+     * 整句定稿：X-ASR 和 SenseVoice 各听一遍，每一处分歧交给判定模型（[EvidenceFusion]，SenseVoice > X-ASR）。两个同时听，
+     * 等的是慢的那个，不是两个相加。12-28 公开录音一万多句：错字比只用 X-ASR 少约一成（tools/speech_lab/public_speech）。
+     * SenseVoice 没装好、这台手机听得慢、调度表说这一对不融合时返回 null，调用方照旧只用 X-ASR。
+     */
+    private fun fuseFinalizer(dir: File, samples: FloatArray): String? {
+        val sv = senseVoiceCtc ?: return null
+        if (!fusesFinalizer || !SpeechPlanner.affordsBeside(samples.size / 16000.0, senseVoiceMsPerSec)) return null
+        val heard = java.util.concurrent.FutureTask {
+            val startedAt = System.nanoTime()
+            sv.run(samples).also { senseVoiceMsPerSec = (System.nanoTime() - startedAt) / 1e6 / (samples.size / 16000.0).coerceAtLeast(.5) }
+        }
+        Thread(heard, "CyIME-SenseVoice").apply { isDaemon = true }.start()
+        val second = try { xasrText(dir, samples) } catch (error: Throwable) { runCatching { heard.get() }; throw error }
+        val r = try { heard.get() } catch (_: java.util.concurrent.ExecutionException) { null }
+        if (r == null || r.frames.isEmpty() || second.isBlank()) return cleanSenseVoiceText(second, keepMarks = true)
+        val words = VoiceWords.forFiles(filesDir)
+        val first = sv.text(if (words.isEmpty()) greedy(r.frames) else withUserWords(sv, words, r.frames))
+        // SenseVoice 觉得没人说话时不拿它的字，X-ASR 的照旧。
+        if (cleanSenseVoiceText(first, r.lang).isEmpty()) return cleanSenseVoiceText(second, keepMarks = true)
+        val scorer = CtcScorer(r.frames, SenseVoiceCtc.BLANK)
+        val decision = EvidenceFusion.fuse(fusionModel, first, second, SpeechPlanner.ACOUSTIC_SCORER, "xasr", samples.size / 16000.0) { text ->
+            sv.encodeText(text)?.let(scorer::logLikelihood) }
+        android.util.Log.i("CyIME-AsrFusion", "finalizer regions=${decision.regions} keptFirst=${decision.keptFirst} " +
+            "sensevoice=${senseVoiceMsPerSec.toInt()} ms/s")
+        return cleanSenseVoiceText(decision.text, keepMarks = true)
+    }
+
+    /** 调度表里中文 SenseVoice > X-ASR 逐处融合实测更好。 */
+    private val fusesFinalizer by lazy {
+        policy.pair(SpeechPlanner.spoken(selection.recognitionLanguage), SpeechPlanner.ACOUSTIC_SCORER, "xasr")?.fuse == true }
+
+    /** 内存够才在旁边多装一份 SenseVoice（约 300 MB），不挡第一句定稿。 */
+    private fun loadBeside() {
+        if (!ctcSenseVoice || online == null || senseVoiceCtc != null || !fusesFinalizer || !roomForBeside()) return
+        val dir = selection.secondDir ?: return
+        val round = synchronized(besideLock) { if (besideLoading) return; besideLoading = true; besideRound }
+        Thread({
+            val loaded = runCatching { SenseVoiceCtc(dir) }.getOrNull()
+            val unused = synchronized(besideLock) {
+                besideLoading = false
+                if (round == besideRound && senseVoiceCtc == null) { senseVoiceCtc = loaded; null } else loaded
+            }
+            unused?.close()
+        }, "CyIME-SenseVoiceLoad").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+    }
+
+    /** 放掉 SenseVoice，正在装的装完也马上放。只在没有会话用引擎时调用。 */
+    private fun dropBeside(): Boolean {
+        val old = synchronized(besideLock) { besideRound++; senseVoiceCtc.also { senseVoiceCtc = null } }
+        old?.close()
+        return old != null
+    }
+
+    private fun roomForBeside(): Boolean {
+        val manager = appContext.getSystemService(android.app.ActivityManager::class.java) ?: return false
+        val info = android.app.ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
+        return !manager.isLowRamDevice && AsrMemoryPressure.roomForBeside(info.availMem, info.threshold, info.totalMem, info.lowMemory)
     }
 
     /** 首遍 [first] 与 SenseVoice 结果 [second] 逐处融合；调度表说这一对不融合（或这种语言没测过）时原样返回 [second]。 */
@@ -404,7 +480,7 @@ internal class SherpaSpeechEngine(context: Context, val selection: AsrModelManag
         // Runs only at a pause/stop, beside the one streaming thread; two threads shorten the final wait.
         tokens = requireFile(dir, "tokens.txt"), numThreads = 2,
     )))
-    override fun close() { senseVoiceCtc?.close(); senseVoiceCtc = null; reset(); online?.release(); online = null; offline?.release(); offline = null; finalizer?.release(); finalizer = null; punctuator?.release(); punctuator = null; vad?.release(); vad = null; japaneseVad?.release(); japaneseVad = null }
+    override fun close() { dropBeside(); reset(); online?.release(); online = null; offline?.release(); offline = null; finalizer?.release(); finalizer = null; punctuator?.release(); punctuator = null; vad?.release(); vad = null; japaneseVad?.release(); japaneseVad = null }
     private fun japaneseVadConfig() = VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(
         model = "speech/silero_vad.onnx", threshold = .5f, minSilenceDuration = .2f,
         minSpeechDuration = .15f, windowSize = 512, maxSpeechDuration = 30f))

@@ -18,4 +18,13 @@ internal object AsrMemoryPressure {
         if (thresholdBytes > 0 && availBytes < thresholdBytes * 2) return true
         return totalBytes > 0 && availBytes < totalBytes / 8
     }
+
+    /**
+     * 整句定稿用 X-ASR 时，旁边能不能再装一份 SenseVoice 一起听：总内存标称 8 GB 起（系统报的少一截，按 7 GB 算），
+     * 而且装完（约 [BESIDE_BYTES]）还不缺。拿不到总内存时不装。
+     */
+    fun roomForBeside(availBytes: Long, thresholdBytes: Long, totalBytes: Long, lowMemory: Boolean): Boolean =
+        totalBytes >= 7L shl 30 && !isTight(availBytes - BESIDE_BYTES, thresholdBytes, totalBytes, lowMemory)
+
+    const val BESIDE_BYTES = 350L shl 20
 }

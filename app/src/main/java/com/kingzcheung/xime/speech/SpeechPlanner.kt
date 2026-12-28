@@ -84,6 +84,12 @@ internal object SpeechPlanner {
     /** 融合要用 SenseVoice 的每帧概率当声音证据。 */
     const val ACOUSTIC_SCORER = "sensevoice"
 
+    /**
+     * 整句定稿时 SenseVoice 陪着 X-ASR 一起听，等得起吗：[audioSec] 秒录音、它上次听一秒要 [msPerSec] 毫秒（0 = 没量过，先听一次）。
+     * 短句最多等 0.6 秒；长的按每秒录音 0.15 秒（平板实测 0.07）。慢手机自己就不用了。
+     */
+    fun affordsBeside(audioSec: Double, msPerSec: Double): Boolean = msPerSec * audioSec <= maxOf(600.0, 150.0 * audioSec)
+
     /** 模型目录里的 id → 调度表和判定模型里的名字；调度表不认识的模型返回 null。 */
     fun policyId(catalogId: String?): String? = when (catalogId) {
         SpeechModelCatalog.PARAFORMER -> "paraformer"
