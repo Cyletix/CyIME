@@ -393,6 +393,10 @@ class Fuzz:
         self.canary()
         until = time.time() + 60 * self.o.minutes
         while time.time() < until:
+            if self.d.run("get-state", timeout=20).strip() != b"device":
+                self.log("模拟器自己没了，停在这里：只算前面的局")
+                self.episodes = max(0, self.episodes - 1)  # 它死的那一局不算
+                break
             self.actions = []
             self.configure()
             if self.o.settings:  # 设置页和别的页面：系统自带的 monkey，只许待在本应用里
@@ -437,11 +441,12 @@ class Fuzz:
             if self.episodes == 6 and self.no_keyboard >= 5:
                 self.log("前六局几乎都没弹出键盘，不往下跑了")
                 break
-        self.log(f"RESULT 种子 {self.o.seed}：{self.episodes} 局 {self.steps} 下，没收到日志 {self.blind} 局，不同的问题 {len(self.seen)} 处，键盘没弹出来 {self.no_keyboard} 局")
+        good = self.episodes - self.no_keyboard - self.blind
+        self.log(f"RESULT 真点到、收到日志的 {good} 局。种子 {self.o.seed}：{self.episodes} 局 {self.steps} 下，没收到日志 {self.blind} 局，不同的问题 {len(self.seen)} 处，键盘没弹出来 {self.no_keyboard} 局")
         for key, count in self.seen.items():
             print(f"  {count} 次 {key[:300]}")
-        if self.blind * 5 > self.episodes or (not self.o.settings and self.no_keyboard * 3 > self.episodes):
-            print("键盘没弹出来或没收到日志的局太多，这次不算数")
+        if good < 3:
+            print("真点到的局太少，这次不算数")
             return 2
         return 1 if self.seen else 0
 
