@@ -136,6 +136,29 @@ class HardwareToolbarGeometryTest {
         assertTrue(!HardwareToolbarPosition().isBottomDocked(false))
     }
 
+    // #1066：关掉「靠边停靠」、或停在底部两角时，工具条浮在应用上面，离底边再近也不把应用往上顶。
+    @Test fun onlyADockedToolbarReservesTheBottomRow() {
+        fun toolbar(position: HardwareToolbarPosition, dock: Boolean, near: Boolean = true) =
+            floatingBarReservesBottom(voice = false, vertical = false, position = position, dockAtEdge = dock, nearBottom = near)
+        assertTrue(toolbar(HardwareToolbarPosition(), dock = true))
+        assertTrue(!toolbar(HardwareToolbarPosition(), dock = false))
+        assertTrue(!toolbar(HardwareToolbarPosition(0.3f, Math.nextDown(1f)), dock = true))
+        assertTrue(!toolbar(HardwareToolbarPosition(0f, 0.99f), dock = true))
+        // 从底部拖起来、还没松手：位置还记着停靠，离开底边就放开。
+        assertTrue(!toolbar(HardwareToolbarPosition(), dock = true, near = false))
+        // 设置里固定在底部。
+        assertTrue(toolbar(com.kingzcheung.xime.settings.HardwareToolbarEdge.BOTTOM.toolbarPosition(), dock = true))
+    }
+
+    @Test fun voiceBarKeepsItsOwnReserveRule() {
+        fun voice(position: HardwareToolbarPosition, vertical: Boolean, near: Boolean) =
+            floatingBarReservesBottom(voice = true, vertical = vertical, position = position, dockAtEdge = false, nearBottom = near)
+        assertTrue(voice(HardwareToolbarPosition(), vertical = false, near = false))
+        assertTrue(voice(HardwareToolbarPosition(0.3f, 0.9f), vertical = false, near = true))
+        assertTrue(!voice(HardwareToolbarPosition(0.3f, 0.5f), vertical = false, near = false))
+        assertTrue(!voice(HardwareToolbarPosition(), vertical = true, near = true))
+    }
+
     @Test fun bottomStripFitsPortraitLandscapeAndSplitHosts() {
         for (width in listOf(336, 600, 1400)) {
             val stripWidth = minOf(720, width - 16)
