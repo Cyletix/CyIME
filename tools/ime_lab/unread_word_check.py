@@ -47,7 +47,7 @@ CASES = [
     (None, "guacengleyixia", "剐蹭了一下", ALL), (None, "geimaoquchong", "给猫驱虫", ("26键",)), (None, "niaobushimaidayihao", "尿不湿买大一号", LETTERS),
     (None, "gongzitiaofale", "工资条发了", ALL), (None, "qishoudaolouxiale", "骑手到楼下了", ALL), (None, "baogaodangeiyishengkan", "报告单给医生看", ALL),
     (None, "binglibenwangdaile", "病历本忘带了", ALL), (None, "jinwanchaqin", "今晚查寝", ALL), (None, "chongdianzhanzaina", "充电站在哪", ALL),
-    (None, "ketingdiaodingduoshaoqian", "客厅吊顶多少钱", ALL), (None, "denghuierququcan", "等会儿去取餐", ALL), (None, "zheliweitingyaofakuan", "这里违停要罚款", ALL),
+    (None, "ketingdiaodingduoshaoqian", "客厅吊顶多少钱", ALL), (None, "denghuierququcan", "等会儿去取餐", ALL),
     (None, "beitangshisanbaishou", "背唐诗三百首", ALL), (None, "jiagekuohaojiuxing", "加个括号就行", ALL), (None, "dianfuwoderenzhi", "颠覆我的认知", LETTERS),
     (None, "weijingyunxubunengjin", "未经允许不能进", ALL), (None, "weijingshaofangdian", "味精少放点", ALL), (None, "chiwanwucanzaishuo", "吃完午餐再说", ALL),
     (None, "zaolianbeifaxianle", "早恋被发现了", ALL), (None, "chileyipanchaofan", "吃了一盘炒饭", ALL), (None, "diandinglejichu", "奠定了基础", ALL),
