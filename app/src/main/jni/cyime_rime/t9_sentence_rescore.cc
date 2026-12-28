@@ -508,12 +508,51 @@ bool T9InitialsOnly(const string& input) {
   return true;
 }
 
+// Host comparisons only: CYIME_LISTED_NAMES=0 is the engine before 2026-12-28.
+static bool ListedNames() {
+#if defined(CYIME_T9_WORK_COUNTERS)
+  static const bool on = [] { const char* v = std::getenv("CYIME_LISTED_NAMES"); return !v || *v != '0'; }();
+  return on;
+#else
+  return true;
+#endif
+}
+
+// Word i of `sentence`: one of the dictionary's of five characters or more, with two keys or more to a character: hardly ever
+// an abbreviation. Not with an adverb's 地 (踏踏实实地, 非常地满意): 的 is written there as often.
+static bool LongTypedWord(const Sentence& sentence, size_t i) {
+  const auto& word = sentence.components()[i];
+  const auto& lengths = sentence.word_lengths();
+  if (word.code.size() < 5 || lengths.size() != sentence.components().size() || lengths[i] < 2 * word.code.size()) return false;
+  static const string kAdverb = "地", kDistrict = "区";
+  const size_t at = word.text.find(kAdverb);
+  return at == string::npos || word.text.compare(at + kAdverb.size(), kDistrict.size(), kDistrict) == 0;
+}
+
+// A long word the dictionary lists and next to nobody writes, typed to its last key inside `led`: 苏州虎丘区, 克利斯朵夫. By its
+// parts the word model finds it less likely than a word it has never seen, and the sentence model knows such names no better: it
+// put 我在舟山市生死线 for 我在舟山市嵊泗县. Of 200 thousand public sentences, the keys of such an entry stand in 2565 that have the
+// word there and in 166 that say something else (nine keys; 14 keys 2563 and 121, 26 keys 2562 and 77; 2026-12-28).
+static bool ListedName(const Sentence& led, size_t i, const T9NgramModel& ngram) {
+  const auto& word = led.components()[i];
+  if (word.commit_count > 0 || !(word.weight < std::log(100.0) - 18.420680743952367) || !LongTypedWord(led, i) ||
+      ngram.Id(word.text) != T9NgramModel::kUnseen) return false;
+  vector<int32_t> parts;
+  ngram.Decompose(word.text, &parts);
+  return ngram.Chain(T9NgramModel::kUnseen, T9NgramModel::kUnseen, false, false, parts, nullptr, nullptr) <
+         ngram.LogProb(T9NgramModel::kUnseen, T9NgramModel::kUnseen);
+}
+
 bool T9KeepsLearnedNames(const Sentence& led, const Sentence& other, const T9NgramModel* ngram) {
-  return !ngram || std::all_of(led.components().begin(), led.components().end(), [&](const DictEntry& word) {
-    return other.text().find(word.text) != string::npos ||
-           !ngram->LearnedName(word.text, word.commit_count,
-                               cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus));
-  });
+  if (!ngram) return true;
+  for (size_t i = 0; i < led.components().size(); ++i) {
+    const auto& word = led.components()[i];
+    if (other.text().find(word.text) != string::npos) continue;
+    if (ngram->LearnedName(word.text, word.commit_count,
+                           cyime::DictionaryKnows(word.evidence, word.sentence_weight, word.evidence_bonus)) ||
+        (ListedNames() && ListedName(led, i, *ngram))) return false;
+  }
+  return true;
 }
 
 void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool ngram_sentence_start,
@@ -701,7 +740,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
       const cyime::PersonNames* const names = ngram->Names();
       {
         size_t byte = 0;
-        for (const auto& word : sentence.components()) {
+        for (size_t index = 0; index < sentence.components().size(); ++index) {
+          const auto& word = sentence.components()[index];
           const size_t from = byte;
           byte += word.text.size();
           const bool has_latin = std::any_of(word.text.begin(), word.text.end(),
@@ -713,7 +753,8 @@ void T9RescoreSentences(const T9ScriptQuery& q, const T9NgramModel* ngram, bool 
           const size_t char_end = static_cast<size_t>(last - at.begin());
           if (!has_latin) {
             if (char_end - char_start < 2 || word_id(word.text) != ::T9NgramModel::kUnseen) continue;
-            if (word.commit_count <= 0 && word.weight < -13.5) continue;
+            // A rare one only when it is long: its parts are a guess (九江市濂溪区, -35 where the entry says -18).
+            if (word.commit_count <= 0 && word.weight < -13.5 && !(ListedNames() && LongTypedWord(sentence, index))) continue;
           }
           wholes.push_back({char_start, char_end, word.weight + kDictionaryToModel});
         }
