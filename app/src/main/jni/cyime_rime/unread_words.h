@@ -2,8 +2,8 @@
 // 碘伏 are far less likely to it than the word counts say, and what a pause made of 蒙脱石散一天吃几次 was 能拖十三一天吃几次 although the
 // word model found the right sentence e^12 times as likely. That a word is new to it says nothing about the sentence: the word
 // is looked at by itself (T9UnreadWords), and what is missing is given back wherever the sentence model compares sentences.
-// Host engine, 34 MB model, new install, sentences nothing was tuned on, first choice right / lost, nine keys, 14 keys, 26
-// keys: DEVELOPMENT.md「重排模型不认识的词」.
+// Host engine, 34 MB model, new install, sentences nothing was tuned on, first choice righted / lost, nine keys, 14 keys, 26 keys:
+// 10964 of film dialogue 22 / 3, 17 / 2, 9 / 1; 852 with things people name 34 / 0, 15 / 1, 23 / 0 (DEVELOPMENT.md「重排模型不认识的词」).
 #ifndef CYIME_UNREAD_WORDS_H_
 #define CYIME_UNREAD_WORDS_H_
 

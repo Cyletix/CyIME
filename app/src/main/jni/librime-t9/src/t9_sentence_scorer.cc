@@ -1093,17 +1093,16 @@ bool T9LastCharacterGains(const std::string& model, const std::string& left_cont
 }
 
 namespace {
-// kUnreadDear: how much less than the counts say it has to be worth in the sentence to be asked about at all.
-constexpr double kUnreadShare = 1.0, kUnreadSlack = 3.5, kUnreadDear = 2.0, kUnreadCount = -11.0;
+// kUnreadSlack: how much less than the counts say a word has to be worth, in the sentence to be asked about at all, and alone to
+// be helped. Asked from 2 or 0.5 on, 4500 + 7802 sentences of the `tune` halves came out the same within 5, for a longer pause.
+constexpr double kUnreadShare = 1.0, kUnreadSlack = 3.5, kUnreadCount = -11.0;
 #if defined(CYIME_T9_WORK_COUNTERS)
-// Host comparisons: CYIME_UNREAD_SHARE (0: off), CYIME_UNREAD_SLACK, CYIME_UNREAD_DEAR, CYIME_UNREAD_COUNT.
+// Host comparisons: CYIME_UNREAD_SHARE (0: off), CYIME_UNREAD_SLACK, CYIME_UNREAD_COUNT.
 double UnreadShare() { static const double v = Setting("CYIME_UNREAD_SHARE", kUnreadShare); return v; }
 double UnreadSlack() { static const double v = Setting("CYIME_UNREAD_SLACK", kUnreadSlack); return v; }
-double UnreadDear() { static const double v = Setting("CYIME_UNREAD_DEAR", kUnreadDear); return v; }
 #else
 double UnreadShare() { return kUnreadShare; }
 double UnreadSlack() { return kUnreadSlack; }
-double UnreadDear() { return kUnreadDear; }
 #endif
 }  // namespace
 #if defined(CYIME_T9_WORK_COUNTERS)
@@ -1157,7 +1156,7 @@ bool T9UnreadWords(const std::string& model, const std::string& left_context, co
         for (size_t k = 0; k < characters; ++k) sum += read[from + k];
         best = std::max(best, sum);
       }
-      const double less = words[i].counts - best - UnreadDear();
+      const double less = words[i].counts - best - UnreadSlack();
       if (std::isfinite(less) && less > 0) dear.emplace_back(less, i);
     }
     if (dear.empty()) return true;
