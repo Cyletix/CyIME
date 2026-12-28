@@ -1878,7 +1878,7 @@ index f363419..16ab402 100644
  
  template <class... Cs>
 diff --git a/src/rime/dict/dict_compiler.cc b/src/rime/dict/dict_compiler.cc
-index 5996ee2..8942f6a 100644
+index 5996ee2..7bda01d 100644
 --- a/src/rime/dict/dict_compiler.cc
 +++ b/src/rime/dict/dict_compiler.cc
 @@ -8,6 +8,9 @@
@@ -2002,7 +2002,7 @@ index 5996ee2..8942f6a 100644
    // build .table.bin
    {
      map<string, SyllableId> syllable_to_id;
-@@ -239,31 +310,34 @@ bool DictCompiler::BuildTable(int table_index,
+@@ -239,33 +310,37 @@ bool DictCompiler::BuildTable(int table_index,
      for (const auto& s : collector.syllabary) {
        syllable_to_id[s] = syllable_id++;
      }
@@ -2058,8 +2058,19 @@ index 5996ee2..8942f6a 100644
 +    if (!table->Build(collector.syllabary, &sorted, collector.num_entries,
                        dict_file_checksum) ||
          !table->Save()) {
++      table->Remove();  // CyIME: do not keep a full disk full
        return false;
-@@ -317,12 +391,18 @@ bool DictCompiler::BuildPrism(const path& schema_file,
+     }
+   }
+@@ -288,6 +363,7 @@ bool DictCompiler::BuildReverseDb(DictSettings* settings,
+                         collector.stems, dict_file_checksum) ||
+       !reverse_db.Save()) {
+     LOG(ERROR) << "error building reversedb.";
++    reverse_db.Remove();
+     return false;
+   }
+   return true;
+@@ -317,12 +393,18 @@ bool DictCompiler::BuildPrism(const path& schema_file,
      }
      Projection p;
      auto algebra = config.GetList("speller/algebra");
@@ -2083,6 +2094,14 @@ index 5996ee2..8942f6a 100644
        }
      }
  
+@@ -359,6 +441,7 @@ bool DictCompiler::BuildPrism(const path& schema_file,
+     if (!prism_->Build(syllabary, script.empty() ? nullptr : &script,
+                        dict_file_checksum, schema_file_checksum) ||
+         !prism_->Save()) {
++      prism_->Remove();
+       return false;
+     }
+   }
 diff --git a/src/rime/dict/dictionary.cc b/src/rime/dict/dictionary.cc
 index 1dc47f8..20af48d 100644
 --- a/src/rime/dict/dictionary.cc
@@ -3171,6 +3190,155 @@ index 9a2eb3d..01e3de3 100644
  
    bool CommitBatch() {
      auto status = ptr->Write(leveldb::WriteOptions(), &batch);
+diff --git a/src/rime/dict/mapped_file.cc b/src/rime/dict/mapped_file.cc
+index 5a5f75c..c09a2f2 100644
+--- a/src/rime/dict/mapped_file.cc
++++ b/src/rime/dict/mapped_file.cc
+@@ -6,11 +6,15 @@
+ //
+ // 2011-06-30 GONG Chen <chen.sst@gmail.com>
+ //
++#include <cerrno>
+ #include <fstream>
+ #include <filesystem>
+ #include <boost/interprocess/file_mapping.hpp>
+ #include <boost/interprocess/mapped_region.hpp>
+ #include <rime/dict/mapped_file.h>
++#ifdef __linux__
++#include <fcntl.h>
++#endif
+ 
+ namespace rime {
+ 
+@@ -37,12 +41,27 @@ class MappedFileImpl {
+   bool Flush() { return region_->flush(); }
+   void* get_address() const { return region_->get_address(); }
+   size_t get_size() const { return region_->get_size(); }
++  boost::interprocess::mapping_handle_t handle() const {
++    return file_->get_mapping_handle();
++  }
+ 
+  private:
+   the<boost::interprocess::file_mapping> file_;
+   the<boost::interprocess::mapped_region> region_;
+ };
+ 
++// CyIME: null when the file cannot be opened or mapped (empty because the disk is full, say). The exception was caught
++// by nobody and ended the process, which on a phone is the keyboard.
++static MappedFileImpl* TryOpen(const path& file_path,
++                               MappedFileImpl::OpenMode mode) {
++  try {
++    return new MappedFileImpl(file_path, mode);
++  } catch (const boost::interprocess::interprocess_exception& e) {
++    LOG(ERROR) << "Error mapping file '" << file_path << "': " << e.what();
++    return nullptr;
++  }
++}
++
+ MappedFile::MappedFile(const path& file_path) : file_path_(file_path) {}
+ 
+ MappedFile::~MappedFile() {
+@@ -52,6 +71,7 @@ MappedFile::~MappedFile() {
+ }
+ 
+ bool MappedFile::Create(size_t capacity) {
++  reserved_ = 0;
+   if (Exists()) {
+     LOG(INFO) << "overwriting file '" << file_path_ << "'.";
+     Resize(capacity);
+@@ -68,7 +88,7 @@ bool MappedFile::Create(size_t capacity) {
+     fbuf.close();
+   }
+   LOG(INFO) << "opening file for read/write access.";
+-  file_.reset(new MappedFileImpl(file_path_, MappedFileImpl::kOpenReadWrite));
++  file_.reset(TryOpen(file_path_, MappedFileImpl::kOpenReadWrite));
+   size_ = 0;
+   return bool(file_);
+ }
+@@ -78,8 +98,8 @@ bool MappedFile::OpenReadOnly() {
+     LOG(ERROR) << "attempt to open non-existent file '" << file_path_ << "'.";
+     return false;
+   }
+-  file_.reset(new MappedFileImpl(file_path_, MappedFileImpl::kOpenReadOnly));
+-  size_ = file_->get_size();
++  file_.reset(TryOpen(file_path_, MappedFileImpl::kOpenReadOnly));
++  size_ = file_ ? file_->get_size() : 0;
+   return bool(file_);
+ }
+ 
+@@ -88,7 +108,7 @@ bool MappedFile::OpenReadWrite() {
+     LOG(ERROR) << "attempt to open non-existent file '" << file_path_ << "'.";
+     return false;
+   }
+-  file_.reset(new MappedFileImpl(file_path_, MappedFileImpl::kOpenReadWrite));
++  file_.reset(TryOpen(file_path_, MappedFileImpl::kOpenReadWrite));
+   size_ = 0;
+   return bool(file_);
+ }
+@@ -114,6 +134,33 @@ bool MappedFile::Flush() {
+   return file_->Flush();
+ }
+ 
++// CyIME: Create and Resize only set the size of the file; its blocks are given out as the mapped memory is written, and
++// when the disk is full by then the system ends the process (SIGBUS). After an update on a phone with little space left
++// that was the keyboard, on every start. Ask for the blocks first, a few megabytes at a time.
++bool MappedFile::Reserve(size_t end) {
++#ifdef __linux__
++  if (end <= reserved_)
++    return true;
++  const size_t kStep = size_t(4) << 20;
++  const size_t target =
++      (std::max)(end, (std::min)(reserved_ + kStep, capacity()));
++  int error = 0;
++  do {
++    error = posix_fallocate(file_->handle().handle, reserved_,
++                            target - reserved_);
++  } while (error == EINTR);
++  // Any other error: this file system cannot say, write as before.
++  if (error != ENOSPC && error != EDQUOT && error != EFBIG && error != EIO) {
++    reserved_ = target;
++    return true;
++  }
++  LOG(ERROR) << "no space left for '" << file_path_ << "' (" << error << ")";
++  return false;
++#else
++  return true;
++#endif
++}
++
+ bool MappedFile::ShrinkToFit() {
+   LOG(INFO) << "shrinking file to fit data size. capacity: " << capacity();
+   return Resize(size_);
+diff --git a/src/rime/dict/mapped_file.h b/src/rime/dict/mapped_file.h
+index bd469ee..e6e72d5 100644
+--- a/src/rime/dict/mapped_file.h
++++ b/src/rime/dict/mapped_file.h
+@@ -92,6 +92,8 @@ class RIME_DLL MappedFile {
+   bool Flush();
+   bool Resize(size_t capacity);
+   bool ShrinkToFit();
++  // CyIME: makes sure the bytes before `end` have a place on the disk.
++  bool Reserve(size_t end);
+ 
+   template <class T>
+   T* Allocate(size_t count = 1);
+@@ -124,6 +126,7 @@ class RIME_DLL MappedFile {
+  private:
+   path file_path_;
+   size_t size_ = 0;
++  size_t reserved_ = 0;  // CyIME: the bytes Reserve has seen to
+   the<MappedFileImpl> file_;
+ };
+ 
+@@ -145,6 +148,8 @@ T* MappedFile::Allocate(size_t count) {
+     if (!Resize(new_size) || !OpenReadWrite())
+       return NULL;
+   }
++  if (!Reserve(used_space + required_space))
++    return NULL;
+   T* ptr = reinterpret_cast<T*>(address() + used_space);
+   std::memset((void*)ptr, 0, required_space);
+   size_ = used_space + required_space;
 diff --git a/src/rime/dict/prism.cc b/src/rime/dict/prism.cc
 index 17d2e58..217d74d 100644
 --- a/src/rime/dict/prism.cc

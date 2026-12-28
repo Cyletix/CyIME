@@ -9,8 +9,10 @@
 #include <rime/dict/entry_collector.h>
 #include <rime/dict/preset_vocabulary.h>
 #include <rime/dict/table.h>
+#include <sys/resource.h>
 #include <cfloat>
 #include <cmath>
+#include <csignal>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -298,6 +300,35 @@ void DeadEnds(const std::filesystem::path& root) {
   collector.Collect(vector<path>{source});
   Check(collector.num_entries == 8 + 32, "拼不通的词条马上放弃，别的照常");
 }
+// 写不下（这里用文件大小上限代替磁盘满）：报失败，不许把进程带走。以前是没人接的异常，或者写到一半被系统杀掉。
+void NoSpace(const std::filesystem::path& root) {
+  std::signal(SIGXFSZ, SIG_IGN);
+  rlimit before;
+  getrlimit(RLIMIT_FSIZE, &before);
+  const rlimit small{64 << 10, before.rlim_max};
+  Syllabary syllabary = {"a", "b"};
+  auto entries = [] {
+    cyime::CompactEntries words;
+    const SyllableId code[] = {0, 1, 0, 1, 1};
+    for (int i = 0; i < 40000; ++i) {
+      const string text = "词" + std::to_string(i);
+      words.Add(text.data(), text.size(), code, 1 + i % 5, i);
+    }
+    return words;
+  };
+  for (const bool full : {true, false}) {
+    cyime::SortedEntries sorted(entries(), true);
+    setrlimit(RLIMIT_FSIZE, full ? &small : &before);
+    Table table(path(root / "full.table.bin"));
+    const bool built = table.Build(syllabary, &sorted, 40000, 7) && table.Save();
+    setrlimit(RLIMIT_FSIZE, &before);
+    Check(built == !full, full ? "写不下时报失败" : "写得下时照常");
+    table.Remove();
+  }
+  { std::ofstream(root / "empty.table.bin"); }
+  Table empty(path(root / "empty.table.bin"));
+  Check(!empty.Load(), "空文件读不了，不抛异常");
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -306,5 +337,6 @@ int main(int argc, char** argv) {
   Algebra();
   Dictionaries(argv[1]);
   DeadEnds(argv[1]);
+  NoSpace(argv[1]);
   return failures ? 2 : 0;
 }
