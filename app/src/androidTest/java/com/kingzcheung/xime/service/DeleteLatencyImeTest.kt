@@ -101,6 +101,10 @@ class DeleteLatencyImeTest {
             rule.runOnUiThread { length = editor.text.length }
             assertTrue("打了 $round 轮，输入框里只有 $length 个字", length >= 12)
             memory("round $round typed")
+            Log.i(TAG, "models: " + java.io.File(context.filesDir, "rime").listFiles().orEmpty().filter { it.name.startsWith("t9_") }
+                .joinToString { "${it.name} ${it.length() shr 20}MB" })
+            // 上屏以后候选栏上有联想时，第一下退格只收起联想，不算。
+            delete(); drain(); SystemClock.sleep(300)
             // 正文一个字一个字删。
             repeat(12) {
                 changedAt = 0L
