@@ -34,6 +34,12 @@ inline const std::vector<Pair>& Pairs() {
       {"登陆", "登录", "lu", 1.15},  // 台风今晚登陆 stays
       {"带", "戴", "dai", 0},        // 没带眼镜 is as good as 没戴眼镜: no help, only asked
       {"帐", "账", "zhang", 1.0},
+      // 你吗来北京吃饭, 我吧又不是潘石屹 in the middle of a sentence: 你妈, 我爸, if it is one sentence (Slip::one).
+      {"吗", "妈", "ma", 1.0},
+      {"吧", "爸", "ba", 0},
+      // 这件衣服好看嘛 at the end of a sentence: where chat has 嘛 for a question, edited text has 吗. Film dialogue, tune half: of 67 sentences
+      // that came out with 嘛 there 48 were questions; with 1.75 28 of them come right and 9 of the 19 others go wrong.
+      {"嘛", "吗", "ma", 1.75},
   };
   return pairs;
 }
@@ -43,6 +49,7 @@ struct Slip {
   const Pair* pair;
   double pull;
   bool after_long = false;  // only where the word in front has four characters or more (名正言顺, 鞍前马后)
+  bool one = false;         // only where it reads better as one sentence than as two (IsOne)
 };
 
 inline bool OneOf(const std::string& text, std::size_t at, std::initializer_list<const char*> words) {
@@ -161,8 +168,10 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   // 我的, 这的: nothing was done there.
   const bool whose = EndsWithOneOf(text, at, {"我", "你", "您", "他", "她", "它", "们", "谁", "这", "那", "里", "上", "下", "天", "人", "家", "真", "多", "男", "女", "别", "目"}) &&
                      !EndsWithOneOf(text, at, {"雨下", "雪下"});
-  // 头晕得厉害想吐, 疼得厉害.
-  if (OneOf(text, next, {"厉害"}) && EndsWithOneOf(text, at, {"疼", "痛", "晕", "烧", "咳", "抖", "吵", "肿", "痒", "病", "跳", "闹", "累", "困", "渴", "饿", "堵"})) {
+  // 头晕得厉害想吐, 疼得厉害, 头发掉得厉害, 网卡得厉害. (真正的厉害, 台风的厉害, 他说的厉害: none of these.)
+  if (OneOf(text, next, {"厉害"}) && EndsWithOneOf(text, at, {"疼", "痛", "晕", "烧", "咳", "抖", "吵", "肿", "痒", "病", "跳", "闹", "累", "困", "渴", "饿", "堵",
+                                                                       "掉", "涨", "跌", "降", "卡", "漏", "胖", "瘦", "酸", "裂", "干", "麻", "胀", "冷", "热",
+                                                                       "亏", "输", "褪", "颠", "喘", "晃"})) {
     *pull = 1.5;
     return true;
   }
@@ -227,6 +236,16 @@ inline bool TakesClothes(const std::string& text, std::size_t at) {
   return false;
 }
 
+// 你吗, 我吧 with more of the sentence behind them.
+inline bool WhoseParent(const std::string& text, std::size_t at) {
+  return at + 6 < text.size() && EndsWithOneOf(text, at, {"我", "你", "他", "她", "您", "咱", "给", "跟", "和"});
+}
+
+// The last character of a sentence of three or more, and not 干嘛.
+inline bool AsksAtTheEnd(const std::string& text, std::size_t at) {
+  return at + 3 == text.size() && at >= 6 && !EndsWithOneOf(text, at, {"干"});
+}
+
 // Every place of `text` where the other one of a pair may be meant.
 inline std::vector<Slip> Find(const std::string& text) {
   std::vector<Slip> found;
@@ -237,6 +256,12 @@ inline std::vector<Slip> Find(const std::string& text) {
       double pull = pair.pull;
       bool after_long = false;
       if (from == "带" && (EndsInBelt(text, at) || TakesClothes(text, at))) continue;
+      if (std::string(pair.to) == "吗") {
+        if (!AsksAtTheEnd(text, at)) continue;
+      } else if (from == "吗" || from == "吧") {
+        if (WhoseParent(text, at)) found.push_back({at, &pair, pull, false, true});
+        continue;
+      }
       if (!particle || ParticlePull(text, at, pair, &pull, &after_long)) found.push_back({at, &pair, pull, after_long});
     }
   }
@@ -250,5 +275,10 @@ inline std::string Written(std::string text, const Slip& slip) {
 // How far the other one is ahead: `words`, `characters`: what the word model and the sentence model make of it, less what they
 // make of the sentence as it stands (ln P).
 inline double Ahead(const Slip& slip, double words, double characters) { return characters + kWords * words + slip.pull; }
+
+// 你吗来北京吃饭 is one sentence, 你妈来北京吃饭; 找我吗什么事, 谢谢你吗真的 are two without the comma between them, and 妈 there is an insult. How well
+// the one reads (`characters`, ln P of the sentence model) against 找我吗 and 什么事 each by itself tells them apart where 找我吗什么事 as a whole does
+// not. Film dialogue, tune half: of 500 pairs of clauses put together 2 would be changed, 0 with 爸, and 27 of 33 written sentences about 妈 are.
+inline bool IsOne(double whole, double head, double tail) { return whole - head - tail > 2.0; }
 
 }  // namespace cyime::homophone

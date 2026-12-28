@@ -2610,10 +2610,20 @@ class CandidatePolicy : public Filter {
       asked.push_back(slip);
     }
     if (asked.empty()) return nullptr;
-    vector<double> scores;
+    // Behind them what a sentence that may be two (Slip::one) ends its first one with; the second starts from nothing.
+    const size_t whole_ones = texts.size();
+    vector<string> tails;
+    for (const auto& slip : asked) {
+      if (!slip.one) continue;
+      const size_t end = slip.at + string(slip.pair->from).size();
+      texts.push_back(was.substr(0, end));
+      tails.push_back(was.substr(end));
+    }
+    vector<double> scores, seconds;
     const bool numeric = NineKeys(engine_->context()->input());
     const string read = numeric && cyime::GoesOnAfterHan(before) ? cyime::HanRightBefore(before) : before;
-    if (!T9ScoreSentencesSync(word_model_, read, texts, &scores, 1) || !std::isfinite(scores[0])) return nullptr;
+    if (!T9ScoreSentencesSync(word_model_, read, texts, &scores, 1) || !std::isfinite(scores[0]) ||
+        (!tails.empty() && !T9ScoreSentencesSync(word_model_, string(), tails, &seconds, 1))) return nullptr;
     const auto value = [&](const string& words) {
       vector<int32_t> parts;
       edit_model_->Decompose(words, &parts);
@@ -2622,7 +2632,11 @@ class CandidatePolicy : public Filter {
     const double own = value(was);
     // The best at each place; the places do not know of each other.
     std::map<size_t, std::pair<double, size_t>> best;
-    for (size_t i = 0; i < asked.size(); ++i) {
+    for (size_t i = 0, two = 0; i < asked.size(); ++i) {
+      if (asked[i].one) {
+        const size_t j = two++;
+        if (!cyime::homophone::IsOne(scores[i + 1], scores[whole_ones + j], seconds[j])) continue;
+      }
       if (!std::isfinite(scores[i + 1])) continue;
       const double words = value(texts[i + 1]) - own, characters = scores[i + 1] - scores[0];
       const double ahead = cyime::homophone::Ahead(asked[i], words, characters);

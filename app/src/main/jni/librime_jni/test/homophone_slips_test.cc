@@ -36,6 +36,7 @@ int main() {
   CHECK(Pull("该说的我都说了", "该说得我都说了") == 0 && Pull("干什么吃的你", "干什么吃得你") == 0);
   for (const char* text : {"我的也很好", "别人的一模一样", "真的跟新的一样", "买的一模一样的手链", "这么多的男男女女", "你的下来了", "磕磕绊绊的也很正常", "他的厉害之处", "做的可以了", "都是你害的你逼的", "那你说的跟财政大权有什么关系", "电话铃铃铃的响了起来", "我打的回来的", "买的到了"})
     CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
+  CHECK(Pull("最近头发掉的厉害", "最近头发掉得厉害") == 1.5 && Pull("手机卡的厉害", "手机卡得厉害") == 1.5 && Pull("知道台风的厉害", "知道台风得厉害") == 0.75);
   // 说的, 有想的那么难: the models alone.
   CHECK(Pull("你说的都对", "你说得都对") == -1 && Pull("他说的很多话", "他说得很多话") == -1);
   CHECK(Pull("说的真是太好了", "说得真是太好了") == -1 && Pull("他讲的很清楚", "他讲得很清楚") == 1.5);
@@ -67,6 +68,16 @@ int main() {
   CHECK(Pull("带上你的外套以防下雨", "戴上你的外套以防下雨") == -1 && Pull("多带一件厚毛衣", "多戴一件厚毛衣") == -1);
   CHECK(Pull("带上你的帽子", "戴上你的帽子") == 0 && Pull("带上帽子换衣服", "戴上帽子换衣服") == 0);
   CHECK(Find("出门别忘了带口罩").size() == 1 && Find("耳机一带谁也不理").size() == 1 && Find("注意安全带好头盔").size() == 1);
+  // 妈, 爸 in the middle of a sentence, if it is one; at the end 吗, 吧 are what they are.
+  const auto One = [](const std::string& text) {
+    const auto found = Find(text);
+    return found.size() == 1 && found[0].one;
+  };
+  CHECK(One("我吗对你说了") && One("就说是你吗不让去") && One("他吧就是太老实") && One("找我吗什么事") && !One("他带着眼镜"));
+  CHECK(Find("还记得我吗").empty() && Find("你爱我吗亲").empty() && Find("睡了吗睡不着").empty() && Find("去酒吧等你").empty() && Find("我妈说了").empty());
+  CHECK(cyime::homophone::IsOne(-20, -9, -14) && !cyime::homophone::IsOne(-20, -9, -12));
+  // A question ends in 吗.
+  CHECK(Pull("这件衣服好看嘛", "这件衣服好看吗") == 1.75 && Find("你在干嘛").empty() && Find("好嘛").empty() && Find("你嘛就是懒").empty());
   // Every place is asked about.
   size_t places = 0;
   for (const auto& slip : Find("我们认真的听了然后开心的回家了")) places += std::string(slip.pair->to) == "地";
