@@ -46,7 +46,9 @@ ROOMS = [("wozhusilinger", "我住四零二", "26键 九键"), ("wozaisanlingyid
          ("dengsanlingerluche", "等三零二路车", ALL), ("jiulingyilumobanchejidian", "九零一路末班车几点", ALL), ("zuowulingerludaoyiyuan", "坐五零二路到医院", ALL),
          ("dayierlingjiaojiuhuche", "打一二零叫救护车", ALL), ("bodayiyijiu", "拨打一一九", ALL),
          ("balingyigegeiwo", "把另一个给我", ALL), ("yijingyidianle", "已经一点了", "26键 14键"), ("yijingyiluzoudaozheli", "已经一路走到这里", ALL),
-         ("yijingshi", "已经是", ALL), ("yilingqu", "已领取", "26键 14键"), ("silingyu", "私领域", ALL), ("conglingyilushanglai", "从另一路上来", "26键")]
+         ("yijingshi", "已经是", ALL), ("yilingqu", "已领取", "26键 14键"), ("silingyu", "私领域", ALL), ("conglingyilushanglai", "从另一路上来", "26键"),
+         ("jintianqizheqi", "今天七折起", ALL), ("sanzheqi", "三折起", ALL), ("liudongyidanyuan", "六栋一单元", ALL), ("zuoliuluche", "坐六路车", "26键 14键"),
+         ("zhanglebaifenzhisan", "涨了百分之三", ALL), ("jianglebaifenzhiwu", "降了百分之五", ALL)]
 
 
 def main() -> int:
