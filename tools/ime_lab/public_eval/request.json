@@ -134,14 +134,14 @@
  "runs": [
   {
    "tag": "base",
-   "ref": "cea74e2de0af69ce6fc271bb5ac0c9cf2852367a",
+   "ref": "23122b61b4917a8576696d91a46932334aa62b3a",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
   },
   {
    "tag": "errand",
-   "ref": "315f8d1d45499b0b2dd4a7781ca0893e0d04485f",
+   "ref": "282a9d3a947f3f36fb3b41d7964d52133edae69b",
    "files": {
     "t9_rerank.onnx": "t9_rerank-r6-pro.onnx"
    }
