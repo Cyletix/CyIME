@@ -85,8 +85,8 @@ int main() {
   // Never 是 before these.
   for (const char* rest : {"没那么简单", "没那么严重啊", "别告诉别人", "谁说了算", "听我的", "听我的吧", "我知道", "我听说了", "谁负责", "要紧吗", "挺急的", "解决了吗", "你别放心上",
                            "你跟他说了没", "过去很久了", "都过去了", "先别提", "改天再聊"})
-    CHECK(Pull((std::string("那是") + rest).c_str(), (std::string("那事") + rest).c_str()) == 3);
-  CHECK(Pull("你这是没那么简单", "你这事没那么简单") == 3);
+    CHECK(Pull((std::string("那是") + rest).c_str(), (std::string("那事") + rest).c_str()) == 5);
+  CHECK(Pull("你这是没那么简单", "你这事没那么简单") == 5);
   // 这是我知道的 and the like go on.
   for (const char* rest : {"我知道的", "谁负责的", "要紧的事", "听你的建议", "你别墅吗", "你跟他的事", "你跟他说的", "没那么难", "不急的", "解决办法", "我听说的"})
     CHECK(Pull((std::string("这是") + rest).c_str(), (std::string("这事") + rest).c_str()) < 1);

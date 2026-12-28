@@ -269,7 +269,7 @@ inline bool MatterPull(const std::string& text, std::size_t at, double* pull) {
   }
   if (OneOf(rest, 0, {"吧", "了", "啊", "呢", "呀", "嘛"}) && rest.size() <= 6) return false;
   if (NoIsBefore(rest)) {
-    *pull = 3;
+    *pull = 5;  // 3 left 这是谁说了算, 那是过去很久了, 那是先别提
     return true;
   }
   // 你这是没完没了啊, 他这是早就知道了: what somebody is doing.
