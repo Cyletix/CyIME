@@ -64,6 +64,10 @@ public final class RimeEngine {
     public native String nativeT9GetLeftPanelState();
     public native int nativeT9RefinementState();
     public native boolean nativeRefineT9Sentences();
+    public native void nativeLeaveFurtherLook();
+    public native boolean nativeFurtherLookLeft();
+    public native boolean nativeTakeFurtherLook();
+    public native void nativeDropFurtherLook();
     public native boolean nativeRefineOmission();
     public native boolean nativeRefineWords();
     public native String nativeT9ScoringStatus();

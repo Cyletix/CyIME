@@ -46,6 +46,8 @@ import java.util.List;
  * scores took to be put on (nativeRefineT9Sentences), the first candidate then, microseconds of the look-up after it
  * (nativeRefineOmission), and the first candidate before the pause. Tells how long the last step holds back a first choice
  * that is final already.
+ * -Dlook.later=true: nine keys, as the keyboard does since 2026-12-29: the sentences first, the look at words typed by their initials
+ * with the look-up after it (nativeLeaveFurtherLook, nativeTakeFurtherLook). The lists at the end are to be the same either way.
  * Schema cyime_zhuyin (注音): the keys are read from -Dzhuyin.keys=FILE (zhuyin_keys.py), -Dzhuyin.tones=typed (default) | none |
  * mainland; run it with -Dtraditional=true, as that keyboard writes, and -Drefine.cyime_zhuyin=full.
  * -Dmixed=true: 中英混输 on, and English in the candidates counts in any case (build_mixed_set.py: iphone for iPhone).
@@ -379,10 +381,12 @@ public final class SentenceEvalProbe {
           while (state == 1 && (System.nanoTime() - w0) / 1_000_000 < settleMs) { Thread.sleep(5); state = e.nativeT9RefinementState(); }
           boolean stages = Boolean.getBoolean("stages");
           long w1 = System.nanoTime();
+          if (state == 2 && Boolean.getBoolean("look.later")) e.nativeLeaveFurtherLook();
           if (state == 2) e.nativeRefineT9Sentences();
           long w2 = System.nanoTime();
           String afterScores = stages ? first(e) : "";
           long w3 = System.nanoTime();
+          if (nine && state == 2 && Boolean.getBoolean("look.later") && e.nativeFurtherLookLeft()) e.nativeTakeFurtherLook();
           if (refine.equals("words")) e.nativeRefineWords();
           else if (idle && state != 1 && !refine.equals("none")) e.nativeRefineOmission();
           long w4 = System.nanoTime();

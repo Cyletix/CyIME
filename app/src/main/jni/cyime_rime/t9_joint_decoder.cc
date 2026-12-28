@@ -1572,6 +1572,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
       T9_WORK_COUNT(joint_cache_hits);
       for (const auto& path : *paths) if (path.searched) searched.sentences.push_back(path.sentence.text());
       restore(*paths);
+      if (searching) T9SentencesKept();
       return !sentences->empty();
     }
   }
@@ -3629,6 +3630,7 @@ bool T9DecodeJoint(const T9ScriptQuery& q, const T9ScriptOptions& o, bool (*is_n
     size_t bytes = paths.capacity() * sizeof(T9Path);
     for (const auto& path : paths) bytes += T9SentenceBytes(path.sentence);
     cache->results.Put(cache_key, std::move(paths), bytes);
+    if (searching) T9SentencesKept();
   }
   return !sentences->empty();
 }

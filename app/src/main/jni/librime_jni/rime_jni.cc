@@ -1956,6 +1956,28 @@ public:
         return (rime::T9LettersQueued() == queued && cyime::RefineHomophone(session->context())) || pronoun || refined || chosen;
     }
 
+    // What refineT9Sentences left out (T9LeaveFurtherLook) for the same keys; the sentences found then are kept, only the look is made.
+    bool takeFurtherLook() {
+        const std::string input = std::exchange(look_left_for_, std::string());
+        struct Drop { ~Drop() { rime::T9DropFurtherLook(); } } drop;  // however this ends, what was read is given back
+        if (!rime || !session_id_ || input.empty()) return false;
+        auto session = rime::Service::instance().GetSession(static_cast<rime::SessionId>(session_id_));
+        return session && session->context()->input() == input && cyime::TakeFurtherLook(session->context());
+    }
+
+    void dropFurtherLook() {
+        look_left_for_.clear();
+        rime::T9DropFurtherLook();
+    }
+
+    bool furtherLookLeft() const { return !look_left_for_.empty(); }
+
+    struct RefinementScope {
+        RefinementScope() { rime::T9SetRefiningSentences(true); }
+        ~RefinementScope() { rime::T9SetRefiningSentences(false); }
+    };
+    std::string look_left_for_;  // the keys, while the look is still to be made
+
     bool refineWords() {
         if (!rime || !session_id_) return false;
         auto session = rime::Service::instance().GetSession(session_id_);
@@ -1973,11 +1995,11 @@ public:
         bool nine_keys = false;
         if (!session || session->context()->input().empty() || !session->schema()->config() ||
             !session->schema()->config()->GetBool("t9/joint_decoder", &nine_keys) || !nine_keys) return false;
-        struct RefinementScope {
-            RefinementScope() { rime::T9SetRefiningSentences(true); }
-            ~RefinementScope() { rime::T9SetRefiningSentences(false); }
-        } scope;
-        session->context()->RefreshNonConfirmedComposition();
+        {
+            const RefinementScope scope;
+            session->context()->RefreshNonConfirmedComposition();
+        }
+        look_left_for_ = rime::T9FurtherLookLeft() ? session->context()->input() : std::string();
         return true;
     }
 
@@ -4398,9 +4420,30 @@ Java_com_kingzcheung_xime_rime_RimeEngine_nativeSetRefinementAwaited(JNIEnv*, jo
     rime::T9SetRefinementAwaited(awaited == JNI_TRUE);
 }
 
+// The next nativeRefineT9Sentences leaves its last look out (words typed by their initials) and nativeFurtherLookLeft says so:
+// nativeTakeFurtherLook, called right after, makes it. The keyboard shows the sentences found in between.
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeLeaveFurtherLook(JNIEnv*, jobject) { rime::T9LeaveFurtherLook(true); }
+
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeTakeFurtherLook(JNIEnv*, jobject) {
+    return Rime::Instance().takeFurtherLook() ? JNI_TRUE : JNI_FALSE;
+}
+
+// Nothing is left out any more, made or not (the input changed hands in between).
+JNIEXPORT void JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeDropFurtherLook(JNIEnv*, jobject) { Rime::Instance().dropFurtherLook(); }
+
+JNIEXPORT jboolean JNICALL
+Java_com_kingzcheung_xime_rime_RimeEngine_nativeFurtherLookLeft(JNIEnv*, jobject) {
+    return Rime::Instance().furtherLookLeft() ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_kingzcheung_xime_rime_RimeEngine_nativeRefineT9Sentences(JNIEnv*, jobject) {
-    return Rime::Instance().refineT9Sentences() ? JNI_TRUE : JNI_FALSE;
+    const bool refined = Rime::Instance().refineT9Sentences();
+    rime::T9LeaveFurtherLook(false);  // for this one only
+    return refined ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL
