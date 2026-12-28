@@ -43,6 +43,10 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     private var dragText: ExtractedText? = null
     private var dragTextAt = 0L
     private val dragSelections = HashSet<Long>()
+    /** 这一次拖动里左右要不要反过来，见 [rightToLeftAt]。拖动中不改，免得跨过两段的交界时来回跳。 */
+    private var dragReversed: Boolean? = null
+    /** 上一次 [move] 时光标所在的段是不是从右往左；读不到文字时算不是。 */
+    private var lastReversed = false
 
     fun observeSelection(ic: InputConnection, start: Int, end: Int) {
         bind(ic)
@@ -162,6 +166,29 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         dragSelections.clear()
     }
 
+    /**
+     * 光标所在这一段是不是从右往左写的（阿拉伯文、希伯来文、维吾尔文）：看段里第一个分得出方向的字，和安卓排版的规矩一样。
+     * 这种段里往右就是往前面的字走，左右要反过来，光标才跟着手指、方向键走（#1241）。
+     * 按整段定，不按光标旁边那个字定：夹着数字、英文时逐字判断会在交界处来回跳，走不过去。
+     */
+    private fun rightToLeftAt(text: CharSequence, position: Int): Boolean {
+        var index = position.coerceIn(0, text.length)
+        while (index > 0 && !isParagraphSeparator(text[index - 1])) index--
+        while (index < text.length && !isParagraphSeparator(text[index])) {
+            val code = Character.codePointAt(text, index)
+            when (Character.getDirectionality(code)) {
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return false
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return true
+            }
+            index += Character.charCount(code)
+        }
+        return false
+    }
+
+    private fun reversedAt(text: CharSequence, position: Int): Boolean =
+        if (dragging) dragReversed ?: rightToLeftAt(text, position).also { dragReversed = it }
+        else rightToLeftAt(text, position)
+
     private fun selectionKey(start: Int, end: Int): Long = (start.toLong() shl 32) or (end.toLong() and 0xffffffffL)
 
     private fun syncSelection(extracted: ExtractedText) {
@@ -201,6 +228,8 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
     /** 每一个成功的字符步长独立通知，边界和失败不产生额外触觉。 */
     fun moveWithFeedback(ic: InputConnection, steps: Int, selecting: Boolean = false, onStep: () -> Unit) {
         bind(ic)
+        // 停顿过久、换了输入框、打过字以后算新的一次拖动，重新看方向。
+        if (dragText == null || clock() - dragTextAt > DRAG_TEXT_TTL_MS) dragReversed = null
         dragging = true
         try {
             repeat(abs(steps)) {
@@ -212,16 +241,20 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         }
     }
 
-    fun move(ic: InputConnection, steps: Int, selecting: Boolean = false, allowKeyEventFallback: Boolean = true): Boolean {
-        if (steps == 0) return false
+    /** [visualSteps] 按屏幕上的左右算：负的往左，正的往右。 */
+    fun move(ic: InputConnection, visualSteps: Int, selecting: Boolean = false, allowKeyEventFallback: Boolean = true): Boolean {
+        if (visualSteps == 0) return false
         bind(ic)
         if (!selecting) resetSelection()
         val extracted = snapshot(ic)
         val text = extracted?.text
+        lastReversed = false
         if (text != null && extracted.selectionStart in 0..text.length && extracted.selectionEnd in 0..text.length) {
             val start = extracted.selectionStart
             val end = extracted.selectionEnd
             if (selecting) syncSelection(extracted)
+            lastReversed = reversedAt(text, if (selecting) active!! - extracted.startOffset else end)
+            val steps = if (lastReversed) -visualSteps else visualSteps
             val collapsed = !selecting && start != end
             val from = if (collapsed) {
                 if (steps < 0) minOf(start, end) else maxOf(start, end)
@@ -246,10 +279,11 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
         if (!allowKeyEventFallback) return false
         val wasDragging = dragging
         dragging = false
-        try { return moveByKeys(ic, steps, selecting) } finally { dragging = wasDragging }
+        try { return moveByKeys(ic, visualSteps, selecting, lastReversed) } finally { dragging = wasDragging }
     }
 
-    private fun moveByKeys(ic: InputConnection, steps: Int, selecting: Boolean): Boolean {
+    /** 方向键由宿主按屏幕上的左右走，发哪个键不用反；只有「这一侧还有没有字」要按文字的先后问。 */
+    private fun moveByKeys(ic: InputConnection, steps: Int, selecting: Boolean, reversed: Boolean): Boolean {
         val key = if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         var moved = false
         repeat(abs(steps)) {
@@ -257,7 +291,7 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
             val hasSelection = current?.let { it.selectionStart != it.selectionEnd }
                 ?: runCatching { !ic.getSelectedText(0).isNullOrEmpty() }.getOrDefault(false)
             // 有选区、不扩选时方向键只是折叠选区，宿主不会把焦点移走；其余情况到头了就停（#403）。
-            if ((selecting || !hasSelection) && sideHasText(ic, steps < 0) { current } == false) return moved
+            if ((selecting || !hasSelection) && sideHasText(ic, (steps < 0) != reversed) { current } == false) return moved
             moved = sendDirection(ic, key, selecting) || moved
         }
         return moved
@@ -319,7 +353,9 @@ internal class EditorCursor(private val clock: () -> Long = { System.nanoTime() 
 
     /** 自己没移动时交给宿主；光标这一侧确定没有字时不交（自己没动是因为到头了）。 */
     private fun hostArrow(ic: InputConnection, keyCode: Int, backwards: Boolean, selecting: Boolean): Boolean {
-        if (sideHasText(ic, backwards) { snapshot(ic) } == false) return false
+        // 左右键走到这里以前 [move] 刚看过方向。
+        val reversed = lastReversed && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+        if (sideHasText(ic, backwards != reversed) { snapshot(ic) } == false) return false
         dropDragText()
         return sendKeyPair(ic, keyCode, selecting)
     }
