@@ -78,6 +78,12 @@ inline bool Adverbial(const std::string& text, std::size_t at) {
       "突然", "忽然", "茫然", "忐忑", "绝望", "满意", "满足", "疲惫", "懒洋洋", "一下子"});
 }
 
+// Nothing more behind `end` than a word that closes a sentence.
+inline bool Closes(const std::string& text, std::size_t end) {
+  return end == text.size() || OneOf(text, end, {"了", "吗", "吧", "啊", "呢", "呀", "哦", "嘛", "哈"}) ||
+         (end + 3 == text.size() && OneOf(text, end, {"的"}));  // 戴的一模一样的手链 does not end there
+}
+
 // What says how, behind 得, up to the end of the text or a word that may follow it: 快, 漂亮, 对了, 清楚吗. Not 快车, 漂亮衣服.
 inline bool SaysHow(const std::string& text, std::size_t next) {
   // 又着急又紧张
@@ -85,6 +91,8 @@ inline bool SaysHow(const std::string& text, std::size_t next) {
   if (OneOf(text, next, {"不好", "不错", "不够", "不太", "不怎么", "不多", "不少", "不对", "不清", "不像", "不一样", "不亦乐乎", "不轻", "不高", "不低",
                          "不快", "不慢", "不满", "不舒服", "不开心", "不成", "没谱", "没边", "没劲", "没意思", "一塌糊涂", "一清二楚", "一干二净",
                          "一样", "跟真的", "就像", "好像", "仿佛", "让人", "令人", "死去活来", "淋漓尽致", "头头是道", "津津有味", "乱七八糟", "差不多"})) return true;
+  if (OneOf(text, next, {"好胖", "好瘦", "好脆", "好软", "好响", "好亮", "好香", "好甜", "好多", "好大", "好早", "好晚", "好远", "好久", "好惨", "好丑", "好美", "好帅"}) &&
+      Closes(text, next + 6)) return true;
   for (const std::string word :
        {"好轻松", "好开心", "好好", "好快", "好慢", "好累", "好吃", "好看", "好听", "好玩", "好笑", "好",
         "对", "错", "早", "晚", "快", "慢", "多", "少", "高", "低", "大", "小", "重", "轻", "深", "浅", "远", "近", "香", "甜", "饱", "准", "稳", "紧",
@@ -92,6 +100,7 @@ inline bool SaysHow(const std::string& text, std::size_t next) {
         "脏", "乱", "干净", "漂亮", "清楚", "明白", "开心", "高兴", "舒服", "舒心", "愉快", "顺利", "及时", "仔细", "认真", "详细", "严实", "严重", "厉害",
         "精彩", "到位", "周到", "完美", "完整", "整齐", "彻底", "透彻", "自然", "随意", "轻松", "辛苦", "痛苦", "难受", "难过", "难看", "可爱", "可怜",
         "飞快", "飞起", "起劲", "过火", "过分", "离谱", "热闹", "暖和", "凉快", "结实", "牢", "幸福", "快乐", "潇洒", "优雅", "可笑", "合适", "合理",
+        "胖", "瘦", "软", "烂", "软烂", "硬", "脆", "透", "嫩", "浓", "淡", "亮", "响", "圆", "直", "生动", "踏实", "体面", "恶心",
         "专业", "地道", "正宗", "稀烂", "粉碎", "通红", "死死", "狠", "凶", "久", "长", "短", "厚", "薄", "细", "粗", "满意", "尽兴", "习惯"}) {
     if (text.compare(next, word.size(), word) != 0) continue;
     const std::size_t end = next + word.size();
@@ -103,6 +112,25 @@ inline bool SaysHow(const std::string& text, std::size_t next) {
   return false;
 }
 
+// 收拾得干干净净, 写得歪歪扭扭, 堵得一动不动, 下得没完没了, 打得你死我活: four characters of these shapes that end the sentence say how.
+inline bool FourSayHow(const std::string& text, std::size_t next) {
+  if (next + 12 > text.size() || !Closes(text, next + 12)) return false;
+  const std::string a = text.substr(next, 3), b = text.substr(next + 3, 3), c = text.substr(next + 6, 3), d = text.substr(next + 9, 3);
+  if (a == b && c == d) return !OneOf(a, 0, {"爸", "妈", "爷", "奶", "哥", "姐", "弟", "妹", "宝"});
+  if (a == c && b != d) return OneOf(a, 0, {"没", "不", "又", "一", "半", "有", "大", "七", "无"});  // 没完没了, 不三不四, 一模一样, 有模有样
+  return OneOf(text, next, {"一动不动", "一干二净", "一言难尽", "一身是汗", "满头大汗", "满身是汗", "前仰后合", "稀里哗啦", "鼻青脸肿", "不可开交", "井井有条",
+                            "滚瓜烂熟", "面红耳赤", "一塌糊涂", "目瞪口呆", "眼花缭乱", "精疲力尽", "筋疲力尽", "手忙脚乱", "心惊肉跳", "屁滚尿流", "语无伦次",
+                            "四分五裂", "天翻地覆", "五体投地", "晕头转向", "热泪盈眶", "措手不及", "妥妥当当", "干脆利落", "东倒西歪", "歪七扭八", "乌烟瘴气",
+                            "满城风雨", "遮遮掩掩", "狗血淋头", "落花流水", "体无完肤", "水泄不通", "密密麻麻", "皮包骨头", "神魂颠倒", "心服口服"});
+}
+
+// 忍得住, 做得出来, 扛得起, 装得下: whether it can be done, at the end.
+inline bool CanBeDone(const std::string& text, std::size_t next) {
+  for (const std::string word : {"出来", "过来", "下来", "起来", "进去", "回来", "起", "住", "下", "通", "动", "见", "到", "懂", "清", "完", "惯", "定", "成", "着"})
+    if (text.compare(next, word.size(), word) == 0 && Closes(text, next + word.size())) return true;
+  return false;
+}
+
 // The pull of `pair` for the 的 at `at`; false: not to be asked about there.
 inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pair, double* pull, bool* after_long) {
   const std::size_t next = at + 3;
@@ -111,7 +139,9 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
   // 您选择的的酒店, 这家餐馆的的地址: one of the two is one too many, neither is a 得 or a 地.
   if (OneOf(text, next, {"的"}) || EndsWithOneOf(text, at, {"的"})) return false;
   // Neither 得 nor 地 is followed by one of these: 买的是, 成心的吧, 喜欢的人.
-  if (OneOf(text, next, {"是", "就是", "不是", "吧", "了", "呢", "吗", "啊", "呀", "嘛", "人", "时"})) return false;
+  // 搞得人家措手不及.
+  if (OneOf(text, next, {"是", "就是", "不是", "吧", "了", "呢", "吗", "啊", "呀", "嘛", "人", "时"}) &&
+      !(OneOf(text, next, {"人家"}) && EndsWithOneOf(text, at, {"弄", "搞", "闹", "害", "惹", "吵"}))) return false;
   if (std::string(pair.to) == "地") {
     // 快乐的生活, 简单的说明: a noun here more often than a verb.
     if (OneOf(text, next, {"生活", "工作", "说明", "变化", "影响", "安排", "选择", "要求", "活动", "服务", "建议", "学习", "发展", "努力"}))
@@ -128,22 +158,40 @@ inline bool ParticlePull(const std::string& text, std::size_t at, const Pair& pa
     *pull = 4;
     return true;
   }
+  // 我的, 这的: nothing was done there.
+  const bool whose = EndsWithOneOf(text, at, {"我", "你", "您", "他", "她", "它", "们", "谁", "这", "那", "里", "上", "下", "天", "人", "家", "真", "多", "男", "女", "别", "目"}) &&
+                     !EndsWithOneOf(text, at, {"雨下", "雪下"});
+  // 头晕得厉害想吐, 疼得厉害.
+  if (OneOf(text, next, {"厉害"}) && EndsWithOneOf(text, at, {"疼", "痛", "晕", "烧", "咳", "抖", "吵", "肿", "痒", "病", "跳", "闹", "累", "困", "渴", "饿", "堵"})) {
+    *pull = 1.5;
+    return true;
+  }
   // 写得太潦草, 过得怎么样, 累得走不动: a noun hardly ever begins so. (他说的很多话, 我说的真是这个: there it does.) With more than
   // 1.5 我买的很便宜 and 他送的真贵 are lost, without it 0.75, or 打的电话 and 穿的衣服 are.
   const bool how = OneOf(text, next, {"很", "太", "真", "挺", "更", "怎么", "这么", "那么", "有点", "比较", "越", "非常", "特别", "像",
                                       "受不", "不得了", "不行", "要命", "要死", "走不动", "睡不着", "说不出", "停不下", "喘不过",
-                                      "睁不开", "合不拢", "团团转"}) &&
+                                      "睁不开", "合不拢", "团团转", "直发", "直冒", "直跳", "直哆嗦",
+                                      "发抖", "发慌", "发麻", "发烫", "头疼", "头晕", "肚子疼"}) &&
                    !OneOf(text, next, {"很多", "很有", "真是", "真的"});
   // 气得我睡不着, 吓得他一动不动.
   const bool struck = EndsWithOneOf(text, at, {"气", "吓", "急", "累", "疼", "冻", "饿", "笑", "乐", "激动", "感动", "高兴", "忙", "困", "闹"});
-  if (!how && !struck && !SaysHow(text, next)) return false;
+  // 长得还挺漂亮, 管得也太严了; 大的也挺好 is as good. Not 磕磕绊绊的也很正常.
+  const bool too = !whose && OneOf(text, next, {"还挺", "也挺", "也很", "也太", "可真", "还算"}) &&
+                   !(at >= 6 && text.compare(at - 6, 3, text, at - 3, 3) == 0);
+  // 弄得我很烦躁, 搞得人家措手不及, 整得跟真的一样, 吵得我睡不着.
+  const bool made = EndsWithOneOf(text, at, {"弄", "搞", "整", "闹", "害", "惹", "逗", "吵", "堵", "挤", "晒", "晕", "闷", "哭", "摔", "淋", "吃", "喝", "说"}) &&
+                    OneOf(text, next, {"我", "你", "他", "她", "大家", "人家", "自己", "跟", "像", "满", "浑身", "头"});
+  const bool like = OneOf(text, next, {"跟", "像"}) && !whose &&
+                    (text.find("一样", next) != std::string::npos || text.find("似的", next) != std::string::npos);
+  if (!how && !struck && !too && !made && !like && !SaysHow(text, next) && (whose || (!FourSayHow(text, next) && !CanBeDone(text, next)))) return false;
   // 有你说的那么严重吗, 没有想的那么难: as much as what is said or thought.
   const std::string before = text.substr(0, at);
   const bool compared = OneOf(text, next, {"这么", "那么"}) &&
                         (before.find("有") != std::string::npos || before.find("没") != std::string::npos);
   // 你说的都对, 他讲的有道理: what is said is as good a subject as how. 你选的挺好看, 他送的特别好, 我带的不够: with these it is the
   // thing itself that is good or too little, not how it was done.
-  if (compared || (!how && EndsWithOneOf(text, at, {"说", "讲"})) ||
+  // 该说的我都说了, 干什么吃的你.
+  if (compared || (!how && EndsWithOneOf(text, at, {"说", "讲", "吃", "喝"})) ||
       EndsWithOneOf(text, at, {"选", "挑", "送", "带", "买", "发", "给", "订", "定", "点", "借", "拿", "寄", "租"})) *pull = 0;
   else if (how) *pull = 1.5;
   return true;

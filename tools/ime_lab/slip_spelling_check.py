@@ -6,6 +6,7 @@
   真打反了    知道 hzidao、中国 zhognguo、明白 mignbai：照旧排第一
   少打一个 g  送给 songei、各种各样 gezhongeyang：照旧排第一。字母照字面也读得全（送诶、恶样），以前改的时候差点把这一种整个删掉
   省着打      东西 doxi、用户 yonhu：照旧排第一
+  选过几次    只 hzi、桌 hzuo、冷 len：单个字让出了首位，选五次以内要回得来（以前选九次也回不来）
 
 用法：先跑一次 host_replay/cloud_setup.sh 仓库 工作目录，然后
     python3 tools/ime_lab/slip_spelling_check.py 工作目录 [-v]
@@ -25,6 +26,7 @@ FIRST = {"只打声母": "hzi 孩子|hzai 还在|hzuo 合作|zuh 组合|wodehzi 
          "少打一个 g": "songei 送给|yongan 勇敢|gongao 公告|konge 空格|gezhongeyang 各种各样|zhezhonganjue 这种感觉|"
                     "putongaozhong 普通高中|zhonganmao 重感冒|woxiangsongeita 我想送给他|tenai 疼爱|xinagai 相爱",
          "省着打": "doxi 东西|lon 龙|doshi 都是|yonhu 用户|xiton 系统"}
+PICKED = "hzi 只|hzuo 桌|hse 社|len 冷|hzong 种|ceh 车|zuh 住|shuzih 数值"  # 各选五次
 SECOND = {"只打声母": "hse 红色|sih 似乎", "少打一个 g": "tongan 同感|dongan 动感|zhongao 忠告"}  # 首选是照字面读得全的 同安、东岸、中澳
 
 
@@ -34,13 +36,18 @@ def main() -> int:
     work, bad, count = Path(sys.argv[1]).resolve(), 0, 0
     lines = [f"M\t{most} {kind}\t" + "\t".join(case.split()) for most, table in ((1, FIRST), (2, SECOND))
              for kind, cases in table.items() for case in cases.split("|")]
+    learned = [case.split() for case in PICKED.split("|")]
+    lines += [line for code, word in learned for line in (f"R\t5\t{code}\t{word}", f"M\t1 选过五次\t{code}\t{word}")]
     with tempfile.TemporaryDirectory(dir=work) as directory:
         run_dir = Path(directory)
         (run_dir / "classes").mkdir()
         subprocess.run([str(work / "hostcache/dependencies/javac"), "-d", str(run_dir / "classes"),
                         str(probe.ROOT / "tools/ime_lab/android_replay/RimeEngine.java"),
                         str(probe.ROOT / "tools/ime_lab/host_replay/LearnScriptProbe.java")], check=True, stderr=subprocess.DEVNULL)
-        for _, label, code, word, place, first in probe.run(work, run_dir, "rime_ice", "\n".join(lines) + "\n"):
+        for row in probe.run(work, run_dir, "rime_ice", "\n".join(lines) + "\n"):
+            if row[0] != "M":
+                continue
+            _, label, code, word, place, first = row
             most, kind = label.split(" ", 1)
             count += 1
             wrong = not 1 <= int(place) <= int(most)
@@ -48,7 +55,7 @@ def main() -> int:
             if wrong or "-v" in sys.argv:
                 print(f"{kind}：打 {code} 要「{word}」，排第 {place}（应在前 {most}），前几个 {first}")
     print(f"{count - bad} / {count} 条对")
-    return 1 if bad or count != len(lines) else 0
+    return 1 if bad or count != len(lines) - len(learned) else 0
 
 
 if __name__ == "__main__":

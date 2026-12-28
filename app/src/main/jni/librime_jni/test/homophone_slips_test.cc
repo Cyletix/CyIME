@@ -28,6 +28,14 @@ int main() {
   for (const char* text : {"餐馆的营业时间", "这家餐馆的评分多少", "很多的名演员", "他们的分手", "要的强迫症", "开的快车", "买的漂亮衣服"})
     CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
   CHECK(Pull("好的很", "好得很") == 4 && Pull("心里闷的慌", "心里闷得慌") == 4 && Pull("他的慌张", "他得慌张") == -1);
+  // Four characters that say how, up to the end; whether it can be done; what it made of somebody; what it is like (2026-12-28).
+  for (const char* text : {"路上堵的一动不动", "字写的歪歪扭扭的", "这雨下的没完没了", "屋里收拾的干干净净", "我憋的住", "你也做的出来", "我扛的起吗", "弄的我很烦躁",
+                           "搞的人家措手不及", "整的跟真的一样", "瘦的跟猴似的", "拍照把我拍的好胖", "日子过的踏实"})
+    CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == 0.75);
+  CHECK(Pull("头晕的厉害想吐", "头晕得厉害想吐") == 1.5 && Pull("太阳晒的头疼", "太阳晒得头疼") == 1.5 && Pull("她长的还挺漂亮", "她长得还挺漂亮") == 0.75);
+  CHECK(Pull("该说的我都说了", "该说得我都说了") == 0 && Pull("干什么吃的你", "干什么吃得你") == 0);
+  for (const char* text : {"我的也很好", "别人的一模一样", "真的跟新的一样", "买的一模一样的手链", "这么多的男男女女", "你的下来了", "磕磕绊绊的也很正常", "他的厉害之处"})
+    CHECK(Pull(text, std::string(text).replace(std::string(text).find("的"), 3, "得")) == -1);
   // 说的, 有想的那么难: the models alone.
   CHECK(Pull("你说的都对", "你说得都对") == -1 && Pull("他说的很多话", "他说得很多话") == -1);
   CHECK(Pull("说的真是太好了", "说得真是太好了") == -1 && Pull("他讲的很清楚", "他讲得很清楚") == 1.5);

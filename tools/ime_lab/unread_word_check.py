@@ -40,6 +40,7 @@ CASES = [
     (None, "womenmingtianqukanfangzi", "我们明天去看房子", ALL), (None, "zhejianshiwozhendebuzhidao", "这件事我真的不知道", ALL),
     (None, "wodezhijiataichangle", "我的指甲太长了", ALL), (None, "zhongwuchijiaozihaishimiantiao", "中午吃饺子还是面条", ALL),
     (None, "tasiweihenkuai", "他思维很快", ALL), (None, "womenzuoxialaitantanxin", "我们坐下来谈谈心", LETTERS), (None, "tajingranmeilai", "他竟然没来", ALL),
+    (None, "zongpinghenhao", "总评很好", LETTERS), (None, "zhelihesuanma", "这里合算吗", ("26键",)), (None, "yidianyebuhesuan", "一点也不合算", ALL),
     (None, "nitingwoshuodezhunbuzhun", "你听我说的准不准", ALL), (None, "yaoshifangzaichoutili", "钥匙放在抽屉里", ALL)]
 
 
